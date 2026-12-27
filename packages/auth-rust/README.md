@@ -1,18 +1,27 @@
 # zitadel-auth
 
-Login and API protection with [ZITADEL](https://zitadel.com) for Rust. It works with any `tower` server, has extractors for axum (feature `axum`), a gate for MCP servers (feature `mcp`) and an adapter for [Actix Web](actix/README.md). The library is not released yet.
+Login and API protection with [ZITADEL](https://zitadel.com) for Rust. It works with any `tower` server and has a gate for MCP servers (feature `mcp`). axum and Actix Web have their own crates. The library is not released yet.
+
+## Supported frameworks
+
+| Framework | Crate | What it gives |
+| --- | --- | --- |
+| Any `tower` server | `zitadel-auth` | guard layers, the session middleware and the login routes as services |
+| [axum](https://github.com/tokio-rs/axum) | [`zitadel-auth-axum`](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/axum/README.md) | the extractors `ZitadelCurrentSession` and `ZitadelCurrentPrincipal`, next to the `tower` services |
+| [Actix Web](https://actix.rs) | [`zitadel-auth-actix`](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/actix/README.md) | the guard, the session middleware, the login routes and extractors |
 
 ## Install
 
 ```toml
 [dependencies]
-zitadel-auth = { version = "0.1", features = ["axum", "mcp"] }
+zitadel-auth = { version = "0.1", features = ["mcp"] }
+zitadel-auth-axum = "0.1" # for axum
 
 [dev-dependencies]
 zitadel-auth = { version = "0.1", features = ["testkit"] }
 ```
 
-The features `tokio` and `reqwest` are on by default. The other features are `axum`, `mcp`, `opentelemetry` and `testkit`. For Actix Web, add the crate `zitadel-auth-actix`.
+The features `tokio` and `reqwest` are on by default. The other features are `mcp`, `opentelemetry` and `testkit`. For Actix Web, add the crate `zitadel-auth-actix` instead of `zitadel-auth-axum`.
 
 ## Quick start
 
@@ -41,9 +50,9 @@ use axum::Router;
 use axum::routing::get;
 use zitadel_auth::auth::ZitadelAuth;
 use zitadel_auth::guard::ZitadelGuardExt as _;
-use zitadel_auth::session::ZitadelUserSession;
+use zitadel_auth_axum::ZitadelCurrentSession;
 
-async fn account(session: ZitadelUserSession) -> String {
+async fn account(session: ZitadelCurrentSession) -> String {
     format!("Hello {}", session.user_id)
 }
 
@@ -60,14 +69,13 @@ The routes below `/auth` are `login`, `callback` (the path of the redirect addre
 You can start a login in your own handler, and a command-line tool can use a loopback address (RFC 8252).
 
 ```rust,no_run
-use axum::response::IntoResponse as _;
 use zitadel_auth::auth::ZitadelAuth;
 use zitadel_auth::login::{ZitadelLoginStartOptions, ZitadelLoopbackLogin, ZitadelPrompt};
 
 async fn web(auth: &ZitadelAuth) -> Result<(), Box<dyn std::error::Error>> {
     let options = ZitadelLoginStartOptions::new().return_to("/orders").prompt(ZitadelPrompt::Login);
     let redirect = auth.login().start(options).await?;
-    let response = redirect.into_response(); // status 302 with the cookies of the attempt
+    let response = redirect.found::<zitadel_auth::port::ZitadelBody>(); // status 302 with the cookies of the attempt
     drop(response);
     Ok(())
 }
@@ -112,7 +120,7 @@ fn app(auth: &ZitadelAuth) -> Result<Router, Box<dyn std::error::Error>> {
 }
 ```
 
-`login` sends a `GET` or `HEAD` request without a session to the login page and answers other requests with 401. `reject` answers 401 or 403 without a login page. `step_up` asks for a stronger or newer login (RFC 9470). You can implement `ZitadelGuard` for your own rule. See [guards](docs/guards.md). Actix Web uses `ZitadelRequire`, see [actix/README.md](actix/README.md).
+`login` sends a `GET` or `HEAD` request without a session to the login page and answers other requests with 401. `reject` answers 401 or 403 without a login page. `step_up` asks for a stronger or newer login (RFC 9470). You can implement `ZitadelGuard` for your own rule. See [guards](docs/guards.md). Actix Web uses `ZitadelRequire`, see [its README](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/actix/README.md).
 
 ## Protect an API
 
@@ -122,10 +130,10 @@ An API accepts access tokens. The address of the API is the audience of its toke
 use axum::Router;
 use axum::routing::get;
 use zitadel_auth::auth::ZitadelAuth;
-use zitadel_auth::dialect::ZitadelPrincipal;
 use zitadel_auth::guard::ZitadelGuardExt as _;
+use zitadel_auth_axum::ZitadelCurrentPrincipal;
 
-async fn orders(caller: ZitadelPrincipal) -> String {
+async fn orders(caller: ZitadelCurrentPrincipal) -> String {
     format!("Orders of {}", caller.id)
 }
 
@@ -150,11 +158,10 @@ use std::sync::Arc;
 
 use axum::Router;
 use rmcp::transport::streamable_http_server::session::local::LocalSessionManager;
-use rmcp::transport::streamable_http_server::{StreamableHttpServerConfig, StreamableHttpService};
+use rmcp::transport::streamable_http_server::StreamableHttpServerConfig;
 use rmcp::{ServerHandler, tool, tool_handler, tool_router};
-use tower_layer::Layer as _;
 use zitadel_auth::auth::ZitadelAuth;
-use zitadel_auth::mcp::{ZitadelAccess, ZitadelMcpGate, rule};
+use zitadel_auth::mcp::{ZitadelAccess, ZitadelMcpGate, ZitadelMcpServer, rule};
 
 #[derive(Clone)]
 struct Todos;
@@ -175,15 +182,16 @@ fn app(auth: &ZitadelAuth) -> Result<Router, Box<dyn std::error::Error>> {
     let gate = ZitadelMcpGate::builder(auth)
         .resource_url("https://mcp.example.com/mcp".parse()?)
         .tools(Todos::tool_router())
-        .build(|| Ok(Todos))?;
-    let service = StreamableHttpService::new(
-        || Ok(Todos),
+        .build()?;
+    // The factory gets the request. A session keeps its server and the rules of that server.
+    let service = gate.serve(
+        |_| Ok(ZitadelMcpServer::new(Todos)),
         Arc::new(LocalSessionManager::default()),
         StreamableHttpServerConfig::default(),
     );
     Ok(Router::new()
         .route_service("/.well-known/oauth-protected-resource/mcp", gate.metadata())
-        .route_service("/mcp", gate.layer(service)))
+        .route_service("/mcp", service))
 }
 ```
 
@@ -227,7 +235,6 @@ fn build(config: ZitadelAuthConfig) -> Result<ZitadelAuth, Box<dyn std::error::E
 `POST /auth/logout` ends the session in the application and then at ZITADEL. You can also start a logout in your own handler.
 
 ```rust,no_run
-use axum::response::IntoResponse as _;
 use http::request::Parts;
 use zitadel_auth::auth::ZitadelAuth;
 use zitadel_auth::logout::ZitadelLogoutStartOptions;
@@ -235,12 +242,45 @@ use zitadel_auth::logout::ZitadelLogoutStartOptions;
 async fn leave(auth: &ZitadelAuth, request: &Parts) -> Result<(), Box<dyn std::error::Error>> {
     let options = ZitadelLogoutStartOptions::new().return_to("/").revoke_tokens();
     let redirect = auth.logout()?.start(request, options).await?;
-    drop(redirect.into_response());
+    drop(redirect.found::<zitadel_auth::port::ZitadelBody>());
     Ok(())
 }
 ```
 
 See [sessions](docs/sessions.md), [logout](docs/logout.md) and, for the hosted login, [web components](docs/web-components.md).
+
+## Hosted login
+
+A hosted session is for the login that runs in the Zitadel web components on your own page. It needs no OIDC client. Set the address of the server, the project and its secret in `ZITADEL_URL`, `ZITADEL_PROJECT_ID` and `ZITADEL_PROJECT_SECRET`. A set `ZITADEL_CLIENT_ID` keeps the OIDC settings.
+
+```rust,no_run
+use zitadel_auth::auth::ZitadelAuth;
+use zitadel_auth::config::ZitadelAuthConfig;
+
+fn build() -> Result<ZitadelAuth, Box<dyn std::error::Error>> {
+    let config = ZitadelAuthConfig::from_env(std::env::vars_os())?;
+    let auth = ZitadelAuth::builder(config).build()?;
+    // The logout route, the proxy under /__nextgen and the OAuth metadata.
+    let _routes = auth.routes()?;
+    // Protects a page, and keeps signed-in users away from the login page.
+    let _login = auth.guards().login()?;
+    let _guest = auth.guards().signed_out("/")?;
+    Ok(auth)
+}
+```
+
+The application serves the login page itself, at the login path (default `/login`), with the web components. Do not protect that page with the login guard: it answers 500. Protect it with `signed_out("/")`, which sends a signed-in user away unless the query has work to finish (`auth_request`, `flow`, or a `flow_purpose` of `profiling`, `reauth` or `link_account`).
+
+- The login guard sends a page load without a session to the login page, with `next`, `account_name`, `flow_purpose` and `team_id`. `auth.guards().login_with(options)` sets the last three for one guard. A write without a session gets 401.
+- When the server cannot be asked, the guard answers 503 and keeps the cookie. Public pages still render. The signed-out guard lets the request pass.
+- The session names the user with `identifier`, `identifier_property` and `display`. Show `display`, else `identifier`, else `user_id`.
+- `auth.me(&session)` reads the own data of the user: `profile`, `user_schema`, `session_details`, `sessions`, `passkeys`, `identity_links`, `consents`, `password_state`, `access_tokens` and `teams`. Each returns the JSON document of the server.
+- The cookie is `__Host-zitadel_session_<project>`, without the prefix over http on a loopback address. A session of the project in the cookie `zitadel_session` of the server is copied into it, and retired at sign-in and sign-out.
+- A hosted session names no assurance, so `step_up` refuses it. Session tokens are opaque: the library does not read JWT session tokens.
+
+Behind a proxy, call `trust_forwarded_headers()` on the settings, so that `X-Forwarded-Host`, `-Proto` and `-For` are read, or set `redirect_url(url)` to fix the public address. Each call of the hosted login ends after `proxy_timeout` (5 seconds).
+
+To build the hosted session yourself, give `ZitadelHostedSession::new` to `.session_source(..)`. The application then uses the hosted login, also with OIDC settings.
 
 ## Permissions
 
@@ -284,8 +324,11 @@ A decider that cannot answer means no, with status 403. An outage of the decider
 | `ZITADEL_SECRET` | with web login | Cookie keys of 32 bytes or more, separated by commas. The first one writes. |
 | `ZITADEL_SESSION_IDLE` | with web login | The longest time between two requests, in seconds. |
 | `ZITADEL_SESSION_MAX` | with web login | The longest life of a session, in seconds. |
+| `ZITADEL_URL` | hosted login | The address of the server. |
+| `ZITADEL_PROJECT_ID` | hosted login | The project. Without `ZITADEL_CLIENT_ID`, it turns on the hosted login. |
+| `ZITADEL_PROJECT_SECRET` | hosted login | The secret of the project. |
 
-In code, the same settings are `ZitadelAuthConfig::new(issuer, client_id)` with `.web_login(..)`, `.scopes(..)` (scopes of every login, which replace the default `offline_access`) and `.leeway(..)` (accepted clock difference, default 60 seconds). `ZitadelWebLogin::new(redirect_url, secrets, lifetime)` has `.default_return_to(path)` (default `/`). The lifetime is `ZitadelLifetime::idle(..).max(..)`.
+In code, the same settings are `ZitadelAuthConfig::new(issuer, client_id)` with `.web_login(..)`, `.scopes(..)` (scopes of every login, which replace the default `offline_access`) and `.leeway(..)` (accepted clock difference, default 60 seconds). The hosted login uses `ZitadelAuthConfig::hosted(url, project_id, project_secret)` with `.login_path(..)` (default `/login`), `.sign_in(..)`, `.default_return_to(path)` (the page after a logout, default `/`), `.redirect_url(..)`, `.trust_forwarded_headers()` and `.proxy_timeout(..)` (default 5 seconds). `ZitadelWebLogin::new(redirect_url, secrets, lifetime)` has `.default_return_to(path)` (default `/`). The lifetime is `ZitadelLifetime::idle(..).max(..)`.
 
 ```rust,no_run
 use std::time::Duration;
@@ -322,15 +365,16 @@ The builder `ZitadelAuth::builder(config)` has these options.
 | `algorithm` | Accepted signature type (the first call replaces the list) | standard list |
 | `authorize_step` | Own step of the login request | none |
 | `login_hook` | Own step after each login | none |
-| `logout_receiver` | Own logout message below `/auth` | none |
+| `logout_receiver` | Own logout message below `/auth`, at a path such as `/messages` | none |
 | `token_verifier` | Turns an access token into a caller | local, then remote |
 | `decider` | Answers questions about actions | roles and scopes |
-| `default_guard` | Guard of a route that names none | login |
+| `default_guard` | Guard of a route that names none | login, or 401 without web login |
 | `dialect` | Claims of another ZITADEL version | `ZitadelV4Dialect` |
 | `mfa_acr_values` | `acr` values that count as MFA | `mfa` |
 | `allowed_private_hosts` | Hosts that can resolve to a private address, for development | none |
 | `server_metadata` | Addresses of the server, instead of discovery | discovery |
 | `signing_keys` | Signing keys, instead of `jwks_uri` | `jwks_uri` |
+| `decorator` | Wraps the parts after all settings | none |
 | `projects` | Projects that the tokens of a login must name | none |
 
 Other builders have their own options.
@@ -340,7 +384,8 @@ Other builders have their own options.
 | `auth.resource(address)` | `audiences`, `issuer`, `token_type`, `scopes`, `roles`, `callers` (default users), `verifier`, `proof`, `problem_details` |
 | `ZitadelLoginStartOptions` | `return_to`, `scopes`, `resource`, `resources`, `project`, `team`, `login_hint`, `idp_hint`, `ui_locales`, `prompt`, `assurance` |
 | `ZitadelLogoutStartOptions` | `return_to`, `revoke_tokens` |
-| `ZitadelMcpGate::builder` | `resource_url`, `metadata_url`, `audiences`, `scopes`, `callers`, `proof`, `verifier`, `hosts`, `mfa_acr_values`, `body_limit`, `anonymous_listing` (default on), `coaz`, `expression_evaluator`, `tools`, `prompts`, `resource_rules` |
+| `ZitadelMcpGate::builder` | `resource_url`, `metadata_url`, `audiences`, `scopes`, `callers`, `proof`, `verifier`, `hosts`, `mfa_acr_values`, `body_limit`, `anonymous_listing` (default on), `visible_to_everyone` (default off), `coaz`, `expression_evaluator`, `tools`, `allowed_origins` |
+| `ZitadelMcpServer::new` | `prompts`, `resource_rules`, `resource_mappings` |
 | `ZitadelMcpClient` | `registration`, `store`, `redirect_url`, `scopes`, `allowed_issuers`, `max_step_ups` (default 2) |
 | `ZitadelAuthZenDecider::builder` | `endpoint`, `token_source`, `max_evaluations` (default 20), `id_encoding`, `timeout` |
 | `ZitadelWebhookVerifier::new` | `tolerance` (default 5 minutes), `body_limit` (default 1 MiB), `replay_guard`, `decrypter` |
@@ -378,8 +423,8 @@ cargo test --workspace --all-features
 
 ## Examples
 
-The folder [`examples/`](examples) has a [web application](examples/web) (port 3000), an [API](examples/api) (port 3001) and an [MCP server](examples/mcp) (port 3002).
+Each framework crate has one web example: [axum](https://github.com/zitadel/nextgen/tree/main/packages/auth-rust/axum/examples/web) and [Actix Web](https://github.com/zitadel/nextgen/tree/main/packages/auth-rust/actix/examples/web). The folder [`examples/`](https://github.com/zitadel/nextgen/tree/main/packages/auth-rust/examples) shows this crate alone, on `tower` and `hyper`. It has a [web application](https://github.com/zitadel/nextgen/tree/main/packages/auth-rust/examples/web) (port 3000), one with the [hosted login](https://github.com/zitadel/nextgen/tree/main/packages/auth-rust/examples/hosted) (port 3000), an [API](https://github.com/zitadel/nextgen/tree/main/packages/auth-rust/examples/api) (port 3001) and an [MCP server](https://github.com/zitadel/nextgen/tree/main/packages/auth-rust/examples/mcp) (port 3002).
 
 ## License
 
-MIT, see [LICENSE](LICENSE).
+MIT, see [LICENSE](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/LICENSE).

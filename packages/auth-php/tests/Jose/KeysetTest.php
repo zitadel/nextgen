@@ -1,0 +1,185 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Zitadel\Auth\Tests\Jose;
+
+use PHPUnit\Framework\Attributes\DataProvider;
+use Psr\Http\Message\RequestInterface;
+use Zitadel\Auth\Credential\ZitadelSecret;
+use Zitadel\Auth\Failure\ZitadelServerUnavailableException;
+use Zitadel\Auth\Failure\ZitadelTokenInvalidException;
+use Zitadel\Auth\Identifier\ZitadelKeyId;
+use Zitadel\Auth\Jose\ZitadelKeySet;
+use Zitadel\Auth\Jose\ZitadelPemSigner;
+use Zitadel\Auth\Jose\ZitadelStandardAlgorithms;
+use Zitadel\Auth\Metadata\ZitadelDiscovery;
+use Zitadel\Auth\Tests\AuthTestCase;
+
+final class KeysetTest extends AuthTestCase
+{
+    /** @param \Closure(self): void $case */
+    #[DataProvider('keySetCachesAndLimitsRequestsCases')]
+    public function testKeySetCachesAndLimitsRequests(\Closure $case): void
+    {
+        $case($this);
+    }
+
+    /** @return iterable<string, array{\Closure(self): void}> */
+    public static function keySetCachesAndLimitsRequestsCases(): iterable
+    {
+        yield 'asks once' => [static function (self $t): void {
+            $keys = $t->keys();
+            $id = $t->issuer->signer->publicKey()->keyId;
+            $t->issuer->answer('/keys', ['keys' => [$t->issuer->signer->publicKey()->toJwk(), ['kty' => 'new']]]);
+            $counts = $t->lookups(static function () use ($keys, $id): void {
+                $keys->key($id);
+                $keys->key($id);
+                $keys->key(null);
+            });
+
+            self::assertSame(1, $counts['keys:miss'] ?? null);
+            self::assertSame(2, $counts['keys:hit'] ?? null);
+        }];
+        yield 'limits the requests for unknown keys' => [static function (self $t): void {
+            $keys = $t->keys();
+            $id = $t->issuer->signer->publicKey()->keyId;
+            $t->issuer->answer('/keys', ['keys' => [$t->issuer->signer->publicKey()->toJwk(), ['kty' => 'new']]]);
+            $keys->key($id);
+            for ($i = 0; $i < 3; $i++) {
+                try {
+                    $keys->key(new ZitadelKeyId('unknown'));
+                    self::fail('An unknown key was found.');
+                } catch (ZitadelTokenInvalidException) {
+                }
+            }
+
+            self::assertLessThanOrEqual(2, $t->fetches());
+        }];
+        yield 'asks again after ten minutes' => [static function (self $t): void {
+            $keys = $t->keys();
+            $id = $t->issuer->signer->publicKey()->keyId;
+            $t->issuer->answer('/keys', ['keys' => [$t->issuer->signer->publicKey()->toJwk(), ['kty' => 'new']]]);
+            $keys->key($id);
+            $t->clock->advance(660);
+            $before = $t->fetches();
+            $keys->key($id);
+
+            self::assertSame($before + 1, $t->fetches());
+        }];
+        yield 'keeps the cached key when a fetch fails' => [static function (self $t): void {
+            $keys = $t->keys();
+            $id = $t->issuer->signer->publicKey()->keyId;
+            $t->issuer->answer('/keys', ['keys' => [$t->issuer->signer->publicKey()->toJwk(), ['kty' => 'new']]]);
+            $keys->key($id);
+            $t->clock->advance(660);
+            $t->issuer->answer('/keys', [], 500);
+
+            self::assertSame($id?->value, $keys->key($id)->keyId?->value);
+        }];
+        yield 'refuses a key that the server withdrew' => [static function (self $t): void {
+            $keys = $t->keys();
+            $id = $t->issuer->signer->publicKey()->keyId;
+            $t->issuer->answer('/keys', ['keys' => [$t->issuer->signer->publicKey()->toJwk(), ['kty' => 'new']]]);
+            $keys->key($id);
+            $t->clock->advance(660);
+            $t->serve('other');
+            $t->expectException(ZitadelTokenInvalidException::class);
+            $keys->key($id);
+        }];
+    }
+
+    public function testKeySetUnavailable(): void
+    {
+        $this->issuer->answer('/keys', [], 500);
+        $this->expectException(ZitadelServerUnavailableException::class);
+
+        $this->keys()->key(new ZitadelKeyId('k'));
+    }
+
+    /** @param \Closure(self): void $case */
+    #[DataProvider('fixedKeySetCases')]
+    public function testFixedKeySet(\Closure $case): void
+    {
+        $case($this);
+    }
+
+    /** @return iterable<string, array{\Closure(self): void}> */
+    public static function fixedKeySetCases(): iterable
+    {
+        yield 'gives the key without a request' => [static function (self $t): void {
+            $given = $t->issuer->signer->publicKey();
+            $discovery = new ZitadelDiscovery($t->issuer->issuer, $t->http(), $t->cache);
+            $keys = new ZitadelKeySet($discovery, $t->http(), $t->cache, [], [$given]);
+
+            self::assertSame($given, $keys->key($given->keyId));
+            self::assertSame($given, $keys->key(null));
+            self::assertSame([], $t->issuer->requests);
+        }];
+        yield 'the key verifies its algorithm only' => [static function (self $t): void {
+            $given = $t->issuer->signer->publicKey();
+
+            self::assertFalse(ZitadelStandardAlgorithms::named('RS256')?->verify($given, 'd', $t->issuer->signer->sign('d')));
+        }];
+        yield 'refuses another key' => [static function (self $t): void {
+            $given = $t->issuer->signer->publicKey();
+            $discovery = new ZitadelDiscovery($t->issuer->issuer, $t->http(), $t->cache);
+            $keys = new ZitadelKeySet($discovery, $t->http(), $t->cache, [], [$given]);
+
+            $t->expectException(ZitadelTokenInvalidException::class);
+            $keys->key(new ZitadelKeyId('other'));
+        }];
+    }
+
+    public function testKeySetLoad(): void
+    {
+        $this->issuer->answer('/.well-known/openid-configuration', [], 503);
+        $this->expectException(ZitadelServerUnavailableException::class);
+
+        $this->keys()->key(null);
+    }
+
+    /**
+     * A process that starts with the keys of the shared cache still fetches when a token names a new key.
+     *
+     * @param list<string> $asked
+     */
+    #[DataProvider('rotations')]
+    public function testKeySetFetchesARotatedKeyAfterTheSharedCache(array $asked): void
+    {
+        $this->serve('old');
+        $this->keys()->key(new ZitadelKeyId('old'));
+        $this->serve('new');
+        $keys = $this->keys();
+        foreach ($asked as $id) {
+            self::assertSame($id, $keys->key(new ZitadelKeyId($id))->keyId?->value);
+        }
+    }
+
+    /** @return iterable<string, array{list<string>}> */
+    public static function rotations(): iterable
+    {
+        yield 'the new key first' => [['new']];
+        yield 'a cached key first' => [['old', 'new']];
+    }
+
+    private function serve(string $id): void
+    {
+        $key = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
+        self::assertNotFalse($key);
+        openssl_pkey_export($key, $pem);
+        self::assertIsString($pem);
+        $signer = new ZitadelPemSigner(new ZitadelSecret($pem), 'ES256', new ZitadelKeyId($id));
+        $this->issuer->answer('/keys', ['keys' => [$signer->publicKey()->toJwk()]]);
+    }
+
+    private function keys(): ZitadelKeySet
+    {
+        return new ZitadelKeySet(new ZitadelDiscovery($this->issuer->issuer, $this->http(), $this->cache), $this->http(), $this->cache);
+    }
+
+    private function fetches(): int
+    {
+        return count(array_filter($this->issuer->requests, static fn(RequestInterface $r): bool => $r->getUri()->getPath() === '/keys'));
+    }
+}

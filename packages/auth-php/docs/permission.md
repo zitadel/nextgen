@@ -22,7 +22,7 @@ function mayRefund(ZitadelAuth $auth, ZitadelPrincipal $principal): bool
 
 ## Object questions
 
-An action needs a decider. Without one, the answer is no.
+An action or a question about an object needs a decider. Without one, `can()` and `canAll()` throw `ZitadelConfigInvalidException`. A decider that answers too few or too many questions makes them throw `ZitadelServerRefusedException`.
 
 ```php
 use Zitadel\Auth\Dialect\ZitadelPrincipal;

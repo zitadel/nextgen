@@ -20,6 +20,8 @@ description: Use when adding Zitadel login, logout, token checks, permissions or
 go get go.zitadel.com/auth
 ```
 
+The one module holds login, API protection, MCP (`mcpauth`) and OpenTelemetry (`otelauth`). The library supports `net/http` and routers that take `func(http.Handler) http.Handler` with `guard.Middleware`. For Gin, also run `go get go.zitadel.com/auth/gin`, a separate module: call `ginauth.Register(router, a)` for the login routes and add `ginauth.Require(guard)` to a route. Import it as `ginauth "go.zitadel.com/auth/gin"`. The folder `gin/examples/web` has a full example with login, a protected page and logout: run `make serve` there.
+
 `auth.New` checks the configuration and does no network call. The file `examples/README.md` lists the variables.
 
 ```go
@@ -104,7 +106,7 @@ if err != nil {
 own := a.Guards().Actor(nil) // nobody can act for the user
 ```
 
-`Login` sends a browser to the login page. `Reject` answers 401 or 403. `StepUp` asks for a stronger or newer login. Implement `guard.ZitadelGuard` for your own rule. In Gin, use the module `ginauth`.
+`Login` sends a browser to the login page. `Reject` answers 401 or 403. `StepUp` asks for a stronger or newer login. Implement `guard.ZitadelGuard` for your own rule. In Gin, use the package `ginauth` of the module `go.zitadel.com/auth/gin`.
 
 ```go
 router := gin.New()
@@ -186,7 +188,7 @@ Each tool, resource and prompt can have a rule. An entry without a rule needs a 
 server := mcp.NewServer(&mcp.Implementation{Name: "todos", Version: "1"}, nil)
 mcp.AddTool(server, &mcp.Tool{Name: "delete", Meta: mcpauth.Rule(mcpauth.ZitadelAccess{Roles: []string{"admin"}})}, deleteTool)
 gate, err := mcpauth.Serve(a, func(*http.Request) *mcp.Server { return server },
-	mcpauth.WithResourceURL("https://api.example.com/mcp"))
+	mcpauth.WithResourceURL("https://api.example.com/mcp")) // add mcpauth.WithAllowedOrigins for web pages of other origins
 if err != nil {
 	return err
 }
@@ -201,6 +203,8 @@ if err != nil {
 }
 web, err := client.Connect(ctx, "https://tools.example.com/mcp", "user-1")
 ```
+
+A caller without a token can list the public entries and the entries without a rule or a mapping. `mcpauth.WithVisibleToEveryone(true)`, or `VisibleToEveryone` on a rule, shows an entry to every caller who can list. It never allows a call. The first caller with a token claims a session that was opened without one.
 
 ## Sessions and logout
 
@@ -217,7 +221,38 @@ if err != nil {
 a, err := auth.New(cfg, auth.WithSessionSource(source))
 ```
 
-A hosted session is for the login that Zitadel hosts under `/__nextgen`.
+## Hosted login
+
+A hosted session is for the login that runs in the Zitadel web components on your own page. It needs no OIDC client. Set the address of the server, the project and its secret.
+
+```go
+cfg, err := config.FromEnv(os.LookupEnv) // ZITADEL_URL, ZITADEL_PROJECT_ID, ZITADEL_PROJECT_SECRET
+if err != nil {
+	return err
+}
+a, err := auth.New(cfg)
+if err != nil {
+	return err
+}
+// The logout route, the proxy under /__nextgen and the OAuth metadata.
+for _, pattern := range a.RoutePatterns() {
+	mux.Handle(pattern, a.Routes())
+}
+mux.Handle("/", guard.Middleware(a.Guards().Login())(handler))
+```
+
+The application serves the login page itself, at `LoginPath` (default `/login`), with the web components. Do not protect that page with the login guard: it answers 500. Protect it with `a.Guards().SignedOut("/")`, which sends a signed-in user away unless the query has work to finish (`auth_request`, `flow`, or a `flow_purpose` of `profiling`, `reauth` or `link_account`).
+
+- The login guard sends a page load without a session to the login page, with `next`, `account_name`, `flow_purpose` and `team_id`. `guard.WithSignIn` sets the last three for one guard. A write without a session gets 401.
+- When the server cannot be asked, the guard answers 503 and keeps the cookie. Public pages still render. The signed-out guard lets the request pass.
+- The session names the user with `Identifier`, `IdentifierProperty` and `Display`. Show `Display`, else `Identifier`, else `UserID`.
+- `a.Me(ctx)` reads the own data of the user: `Profile`, `UserSchema`, `SessionDetails`, `Sessions`, `Passkeys`, `IdentityLinks`, `Consents`, `PasswordState`, `AccessTokens` and `Teams`. Each returns the JSON document of the server.
+- The cookie is `__Host-zitadel_session_<project>`, without the prefix over http on a loopback address. A session of the project in the cookie `zitadel_session` of the server is copied into it, and retired at sign-in and sign-out.
+- A hosted session names no assurance, so `StepUp` refuses it. Session tokens are opaque: the library does not read JWT session tokens, because the server does not serve their keys.
+
+Behind a proxy, set `TrustForwardedHeaders`, so that `X-Forwarded-Host`, `-Proto` and `-For` are read, or set `RedirectURL` to fix the public address. Each call of the hosted mode ends after `ProxyTimeout` (5 seconds).
+
+To build the hosted session yourself, use `session.NewHosted` with `auth.WithSessionSource`. Its options are `session.PerRequestOrigin`, `session.TrustForwardedHeaders` and `session.CallTimeout`, which `auth.New` sets from the settings. A proxy that you build takes `proxy.WithLoginPath`.
 
 ```go
 hosted, err := session.NewHosted("project-id", projectSecret, http.DefaultClient, time.Now)
@@ -226,6 +261,8 @@ if err != nil {
 }
 a, err := auth.New(cfg, auth.WithSessionSource(hosted))
 ```
+
+## Logout
 
 ```go
 redirect, err := a.Logout().Start(r, logout.ZitadelLogoutStartOptions{ReturnTo: "/", RevokeTokens: true})
@@ -252,7 +289,7 @@ if err != nil {
 a, err = auth.New(cfg, auth.WithDecider(decider))
 ```
 
-Each part that can change is a small interface, and an option of `auth.New` takes your implementation. With more than one server, share the cache and the lock. The module `otelauth` sends spans and metrics.
+Each part that can change is a small interface, and an option of `auth.New` takes your implementation. With more than one server, share the cache and the lock. The package `otelauth` sends spans and metrics.
 
 ```go
 a, err := auth.New(cfg, otelauth.Instrument(nil, nil))
@@ -284,6 +321,6 @@ token := issuer.Token(testkit.NewFakeUser("ada", testkit.WithRole("admin")), "ht
 testkit.TestCache(t, func(*testing.T) port.ZitadelCache { return port.NewMemoryCache(time.Now, 0) })
 ```
 
-The package `mcpauth/testkit` has `TestRegistration` and `TestTokenStore`.
+The package `mcp/testkit` has `TestRegistration` and `TestTokenStore`.
 
 The option `testkit.AsService()` makes the fake caller a service. The request then holds a principal and no session.

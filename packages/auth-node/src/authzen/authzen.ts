@@ -8,6 +8,9 @@ import type {
 } from "../permission/permission.ts";
 import type { ZitadelCallOptions, ZitadelServices } from "../port/port.ts";
 import type { ZitadelTokenSource } from "../token/token.ts";
+import { celSubset, type ZitadelExpressionEvaluator } from "./expression.ts";
+
+export { celSubset, type ZitadelExpressionEvaluator };
 
 /**
  * The type and ID of a subject or resource.
@@ -76,8 +79,39 @@ interface Endpoints {
   readonly all: string | undefined;
 }
 
+// An address with a user name could send the token to another place.
 function isEndpoint(value: unknown): value is string {
-  return typeof value === "string" && isSecureUrl(value);
+  if (typeof value !== "string" || !isSecureUrl(value)) {
+    return false;
+  }
+  const { username, password } = new URL(value);
+  return username === "" && password === "";
+}
+
+const answerLimit = 1 << 20;
+
+// A part of a longer answer is no answer.
+async function limitedJson(response: Response): Promise<unknown> {
+  const decoder = new TextDecoder();
+  let text = "";
+  let size = 0;
+  for await (const chunk of (response.body ?? []) as AsyncIterable<Uint8Array>) {
+    size += chunk.byteLength;
+    if (size > answerLimit) {
+      throw new ZitadelAuthError("server_unavailable", {});
+    }
+    text += decoder.decode(chunk, { stream: true });
+  }
+  return JSON.parse(text + decoder.decode());
+}
+
+// An answer without a decision is no answer.
+function answerOf(value: unknown): ZitadelAnswer {
+  const decision = (value as { readonly decision?: unknown } | null | undefined)?.decision;
+  if (typeof decision !== "boolean") {
+    throw new ZitadelAuthError("server_unavailable", {});
+  }
+  return { allowed: decision };
 }
 
 // The well-known part goes between the host and the path of the identifier of
@@ -103,7 +137,7 @@ export class ZitadelAuthZenDecider implements ZitadelDecider, ZitadelCoazEvaluat
   #endpoints: Endpoints | undefined;
 
   constructor(auth: ZitadelAuthZenSource, options: ZitadelAuthZenConfig = {}) {
-    if (options.endpoint !== undefined && !isSecureUrl(options.endpoint)) {
+    if (options.endpoint !== undefined && !isEndpoint(options.endpoint)) {
       throw new ZitadelAuthError("config_invalid", { field: "endpoint" });
     }
     if (options.maxEvaluations !== undefined && !(options.maxEvaluations >= 1)) {
@@ -117,15 +151,18 @@ export class ZitadelAuthZenDecider implements ZitadelDecider, ZitadelCoazEvaluat
     questions: readonly ZitadelQuestion[],
     options?: ZitadelCallOptions,
   ): Promise<readonly ZitadelAnswer[]> {
-    // An action question needs every answer.
-    return this.#ask(
-      "execute_all",
-      questions.map(({ principal, subject, object }) => ({
-        subject: { type: "identity", id: principal.id },
-        action: subject.value,
-        resource: { type: object?.type ?? "application", id: object?.id ?? this.#source.issuer },
-        context: {},
-      })),
+    return this.evaluateAll(
+      questions.map(({ principal, subject, object, team }) => {
+        if (subject.kind !== "action" || object === undefined) {
+          throw new ZitadelAuthError("config_invalid", { field: "decider" });
+        }
+        return {
+          subject: { type: "identity", id: principal.id },
+          action: subject.value,
+          resource: { type: object.type, id: object.id },
+          context: team === undefined ? {} : { team },
+        };
+      }),
       options,
     );
   }
@@ -138,6 +175,17 @@ export class ZitadelAuthZenDecider implements ZitadelDecider, ZitadelCoazEvaluat
     options?: ZitadelCallOptions,
   ): Promise<readonly ZitadelAnswer[]> {
     return this.#ask("deny_on_first_deny", questions, options);
+  }
+
+  /**
+   * Answers every question, also the ones after a no. A list of entries needs
+   * that.
+   */
+  evaluateAll(
+    questions: readonly ZitadelEvaluation[],
+    options?: ZitadelCallOptions,
+  ): Promise<readonly ZitadelAnswer[]> {
+    return this.#ask("execute_all", questions, options);
   }
 
   async #ask(
@@ -162,9 +210,6 @@ export class ZitadelAuthZenDecider implements ZitadelDecider, ZitadelCoazEvaluat
       context: one.context,
     }));
     const { one: single, all } = await this.#find(options);
-    const answer = (one: unknown): ZitadelAnswer => ({
-      allowed: (one as { readonly decision?: unknown } | undefined)?.decision === true,
-    });
     if (evaluations.length > 1 && all !== undefined) {
       const body = await this.#call(
         all,
@@ -173,9 +218,9 @@ export class ZitadelAuthZenDecider implements ZitadelDecider, ZitadelCoazEvaluat
         true,
       );
       if (body !== undefined) {
-        const found = Array.isArray(body.evaluations) ? body.evaluations.map(answer) : [];
+        const found = Array.isArray(body.evaluations) ? body.evaluations.map(answerOf) : [];
         const stopped = semantic === "deny_on_first_deny" && found.at(-1)?.allowed === false;
-        if (found.length !== questions.length && !stopped) {
+        if (found.length > questions.length || (found.length < questions.length && !stopped)) {
           throw new ZitadelAuthError("server_unavailable", {});
         }
         return questions.map((_, at) => found[at] ?? { allowed: false });
@@ -184,7 +229,7 @@ export class ZitadelAuthZenDecider implements ZitadelDecider, ZitadelCoazEvaluat
     // A server without the plural address answers one question at a time.
     const found: ZitadelAnswer[] = [];
     for (const one of evaluations) {
-      found.push(answer(await this.#call(single, one, options)));
+      found.push(answerOf(await this.#call(single, one, options)));
     }
     return found;
   }
@@ -260,7 +305,7 @@ export class ZitadelAuthZenDecider implements ZitadelDecider, ZitadelCoazEvaluat
         redirect: "error",
         signal: options?.signal ? AbortSignal.any([options.signal, timeout]) : timeout,
       });
-      value = response.ok ? await response.json() : undefined;
+      value = response.status === 200 ? await limitedJson(response) : undefined;
     } catch (cause) {
       options?.signal?.throwIfAborted();
       throw new ZitadelAuthError("server_unavailable", {}, { cause });
@@ -277,73 +322,6 @@ export class ZitadelAuthZenDecider implements ZitadelDecider, ZitadelCoazEvaluat
     return value as Record<string, unknown>;
   }
 }
-
-/**
- * Fills the `$` expressions of a COAZ mapping.
- */
-export interface ZitadelExpressionEvaluator {
-  evaluate(
-    expression: string,
-    input: { readonly token: unknown; readonly params: unknown },
-  ): { readonly present: boolean; readonly value: unknown };
-}
-
-const quoted = /^('[^'\\]*'|"[^"\\]*")$/;
-const keywords: Readonly<Record<string, boolean | null>> = { true: true, false: false, null: null };
-
-// The value of a literal expression, in a box, or `undefined` for another one.
-function literal(expression: string): { readonly value: unknown } | undefined {
-  if (Object.hasOwn(keywords, expression)) {
-    return { value: keywords[expression] };
-  }
-  if (quoted.test(expression)) {
-    return { value: expression.slice(1, -1) };
-  }
-  return /^-?\d+(\.\d+)?([eE][+-]?\d+)?$/.test(expression)
-    ? { value: Number(expression) }
-    : undefined;
-}
-
-const path = /^\$(token|params)((?:\.\??[A-Za-z_][A-Za-z0-9_]*)+)$/;
-
-/**
- * The CEL subset that all libraries share: selection on `token` and `params`,
- * optional selection with `.?`, and literals. `$$` starts a literal `$`.
- *
- * @throws ZitadelAuthError `config_invalid` for any other expression, or for a
- * missing key without `.?`.
- */
-export const celSubset: ZitadelExpressionEvaluator = Object.freeze({
-  evaluate(expression: string, input: { readonly token: unknown; readonly params: unknown }) {
-    if (!expression.startsWith("$")) {
-      return { present: true, value: expression };
-    }
-    if (expression.startsWith("$$")) {
-      return { present: true, value: expression.slice(1) };
-    }
-    const constant = literal(expression.slice(1));
-    if (constant !== undefined) {
-      return { present: true, value: constant.value };
-    }
-    const found = path.exec(expression);
-    if (found === null) {
-      throw new ZitadelAuthError("config_invalid", { field: "expression" });
-    }
-    let value: unknown = input[found[1] as "token" | "params"];
-    for (const step of (found[2] as string).slice(1).split(".")) {
-      const optional = step.startsWith("?");
-      const name = optional ? step.slice(1) : step;
-      if (typeof value !== "object" || value === null || !Object.hasOwn(value, name)) {
-        if (optional) {
-          return { present: false, value: undefined };
-        }
-        throw new ZitadelAuthError("config_invalid", { field: "expression" });
-      }
-      value = (value as Record<string, unknown>)[name];
-    }
-    return { present: true, value };
-  },
-});
 
 /**
  * The resource of a COAZ question.
@@ -366,7 +344,7 @@ export interface ZitadelCoazEvaluation {
 export type ZitadelCoazMapping =
   | { readonly evaluation: ZitadelCoazEvaluation }
   | (Partial<ZitadelCoazEvaluation> & {
-      readonly evaluations: readonly Partial<ZitadelCoazEvaluation>[];
+      readonly evaluations: readonly Partial<Omit<ZitadelCoazEvaluation, "subject">>[];
     });
 
 /**
@@ -392,7 +370,13 @@ export function coazQuestions(mapping: unknown): readonly ZitadelCoazEvaluation[
   let list: readonly unknown[];
   if (evaluation !== undefined && Object.keys(top).length === 1) {
     list = [evaluation];
-  } else if (evaluation === undefined && Array.isArray(evaluations) && evaluations.length > 0) {
+  } else if (
+    evaluation === undefined &&
+    Array.isArray(evaluations) &&
+    evaluations.length > 0 &&
+    // The subject is the caller of all questions, never of one.
+    evaluations.every((one) => record(one).subject === undefined)
+  ) {
     list = evaluations.map((one) => ({ ...shared, ...record(one) }));
   } else {
     throw invalidMapping();

@@ -12,14 +12,15 @@ use rmcp::model::{
 use rmcp::service::RequestContext;
 use rmcp::transport::StreamableHttpClientTransport;
 use rmcp::transport::streamable_http_client::StreamableHttpClientTransportConfig;
+use rmcp::transport::streamable_http_server::StreamableHttpServerConfig;
 use rmcp::transport::streamable_http_server::session::local::LocalSessionManager;
-use rmcp::transport::streamable_http_server::{StreamableHttpServerConfig, StreamableHttpService};
 use rmcp::{ErrorData, RoleServer, ServerHandler, ServiceExt as _};
-use tower_layer::Layer as _;
 use zitadel_auth::auth::ZitadelAuth;
 use zitadel_auth::config::ZitadelAuthConfig;
 use zitadel_auth::failure::ZitadelAuthError;
-use zitadel_auth::mcp::{ZitadelAccess, ZitadelMcpClient, ZitadelMcpGate, caller, rule};
+use zitadel_auth::mcp::{
+    ZitadelAccess, ZitadelMcpClient, ZitadelMcpGate, ZitadelMcpServer, caller, rule,
+};
 use zitadel_auth::port::{ZitadelHttpClient, ZitadelReqwestClient};
 use zitadel_auth::testkit::{ZitadelFakeIssuer, ZitadelFakeUser, ZitadelFixedClock};
 
@@ -133,17 +134,17 @@ async fn a_client_logs_in_and_calls_a_tool_behind_the_gate() {
         .unwrap();
     let gate = ZitadelMcpGate::builder(&auth)
         .resource_url(address.parse().unwrap())
-        .build(|| Ok(Todos))
+        .build()
         .unwrap();
     let config = StreamableHttpServerConfig::default();
-    let service = StreamableHttpService::new(
-        || Ok(Todos),
+    let service = gate.serve(
+        |_| Ok(ZitadelMcpServer::new(Todos)),
         Arc::new(LocalSessionManager::default()),
         config,
     );
     let app = Router::new()
         .route_service("/.well-known/oauth-protected-resource/mcp", gate.metadata())
-        .route_service("/mcp", gate.layer(service));
+        .route_service("/mcp", service);
     tokio::spawn(async move { axum::serve(listener, app).await });
 
     let client = ZitadelMcpClient::new(&auth)
@@ -158,7 +159,7 @@ async fn a_client_logs_in_and_calls_a_tool_behind_the_gate() {
         panic!("{refused:?}");
     };
     let transport = client
-        .finish(&answer(login.as_str(), &issuer), "ada")
+        .finish(&answer(&login.to_string(), &issuer), "ada")
         .await
         .unwrap();
     let transport = StreamableHttpClientTransport::with_client(
@@ -186,8 +187,9 @@ async fn a_client_logs_in_and_calls_a_tool_behind_the_gate() {
         }
         assert!(text.contains("LoginRequired"), "{login}: {text}");
         let query = text
-            .split_once("query: Some(\"")
-            .and_then(|(_, rest)| rest.split('"').next())
+            .split_once("login_url: Some(")
+            .and_then(|(_, rest)| rest.split_once('?'))
+            .and_then(|(_, rest)| rest.split(')').next())
             .unwrap();
         let login_page = format!("https://issuer.test/authorize?{query}");
         let transport = client

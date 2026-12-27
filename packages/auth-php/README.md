@@ -10,7 +10,17 @@ The library is not on Packagist. Add it as a Composer `path` repository, as the 
 composer require zitadel/auth:@dev guzzlehttp/guzzle nyholm/psr7
 ```
 
-For an MCP server, also require `mcp/sdk:^0.10`. For Laravel, use the package in [laravel/](laravel/README.md).
+For an MCP server, also require `mcp/sdk:^0.10`.
+
+## Supported frameworks
+
+| Framework | Package |
+| --- | --- |
+| Every PSR-15 framework, such as Slim or Mezzio | `zitadel/auth` (built in) |
+| Laravel 12 and 13 | [`zitadel/auth-laravel`](laravel/README.md) |
+| Symfony 7.4 and 8.1 or later | [`zitadel/auth-symfony`](symfony/README.md) |
+
+MCP support is part of `zitadel/auth`.
 
 ## Quick start
 
@@ -159,6 +169,8 @@ function deleteRule(): array
 }
 ```
 
+The gate lets a caller without a token list the entries that need no rule or are public, shows in a list only what the caller can call unless `visibleToEveryone` says otherwise, refuses an `Origin` that is not listed in `origins`, and refuses an entry with a COAZ mapping when it has no decision point. A role rule needs an active team in the token. See [docs/mcp.md](docs/mcp.md).
+
 ## Sessions and logout
 
 The session is an encrypted cookie by default. Logout is `POST /auth/logout`, so use a form. Back-channel logout needs a stored session. See [docs/sessions.md](docs/sessions.md) and [docs/logout.md](docs/logout.md).
@@ -196,6 +208,10 @@ function backChannel(ZitadelAuth $auth, ServerRequestInterface $request): Respon
     return $auth->logout->backChannel()->receive($request);
 }
 ```
+
+## Hosted login
+
+The login can run in the Zitadel web components on your own page, with no OIDC client. Set `ZITADEL_URL`, `ZITADEL_PROJECT_ID` and `ZITADEL_PROJECT_SECRET`, and no client ID. Guard your login page with `$auth->guards->signedOut()` and other pages with `$auth->guards->login()`. `$auth->me($request)` reads the own data of the user. Read [web components](docs/web-components.md), or start from the [example](examples/hosted/README.md).
 
 ## Permissions
 
@@ -245,6 +261,13 @@ function mayRefund(ZitadelAuth $auth, ZitadelPrincipal $principal): bool
 | `scopes` | none | Scopes of every login, besides `openid` | `offline_access` |
 | `defaultReturnTo` | none | The page after login and logout, a path | `/` |
 | `leeway` | none | Accepted clock difference, a `DateInterval` | 60 seconds |
+| `projectId` | `ZITADEL_PROJECT_ID` | Without a client ID, turns on the [hosted mode](docs/web-components.md) | none |
+| `projectSecret` | `ZITADEL_PROJECT_SECRET` | The secret of the project | required in hosted mode |
+| `issuer` | `ZITADEL_URL` | The address of ZITADEL in hosted mode | required in hosted mode |
+| `loginPath` | none | Your login page in hosted mode | `/login` |
+| `signIn` | none | Account name, purpose and team for that page | empty |
+| `trustForwardedHeaders` | none | Read the `X-Forwarded-*` headers of your proxy | off |
+| `proxyTimeout` | none | Time limit of a call in hosted mode, applied by your client | 5 seconds |
 
 `ZitadelAuthOptions` replaces parts.
 
@@ -306,6 +329,7 @@ function adminRequest(ZitadelFakeIssuer $issuer): ServerRequestInterface
 | Example | Content | Run |
 | --- | --- | --- |
 | [web](examples/web/README.md) | Login, profile, admin page, logout | `php -S localhost:3000 -t public public/index.php` |
+| [hosted](examples/hosted/README.md) | The [hosted mode](docs/web-components.md): your own login page | `make serve` |
 | [api](examples/api/README.md) | An API with a scope and a role | `php -S localhost:3001 -t public public/index.php` |
 | [mcp](examples/mcp/README.md) | The to-do demo: an MCP server with AuthZEN decisions | `php -S localhost:3002 public/index.php` |
 

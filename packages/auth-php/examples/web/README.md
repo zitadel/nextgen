@@ -21,3 +21,7 @@ php -S localhost:3000 -t public public/index.php
 ```
 
 Open `http://localhost:3000`.
+
+## Quick start
+
+Run `make serve` in this folder. It starts the mock login server and the application on <http://localhost:3000>. You do not need a `.env` file for this.

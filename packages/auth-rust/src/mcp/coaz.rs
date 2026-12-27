@@ -22,6 +22,16 @@ const MEMBERS: [&str; 4] = ["subject", "action", "resource", "context"];
 pub trait ZitadelCoazEvaluator: Send + Sync {
     /// One answer for each question, in the order of the questions.
     async fn evaluate(&self, questions: &[ZitadelEvaluation]) -> Result<Vec<ZitadelAnswer>>;
+
+    /// Answers every question, also the ones after a no, as a list of entries needs. `None`
+    /// for an engine that cannot; the gate then asks the questions after a no again.
+    async fn evaluate_all(
+        &self,
+        questions: &[ZitadelEvaluation],
+    ) -> Option<Result<Vec<ZitadelAnswer>>> {
+        let _ = questions;
+        None
+    }
 }
 
 #[async_trait]
@@ -31,6 +41,13 @@ impl ZitadelCoazEvaluator for ZitadelAuthZenDecider {
             return Err(ZitadelAuthError::config_invalid("max_evaluations"));
         }
         self.ask_evaluations(questions, true).await
+    }
+
+    async fn evaluate_all(
+        &self,
+        questions: &[ZitadelEvaluation],
+    ) -> Option<Result<Vec<ZitadelAnswer>>> {
+        Some(self.ask_evaluations(questions, false).await)
     }
 }
 
@@ -125,9 +142,14 @@ pub(super) fn mapping(
         (None, Some(Value::Array(many))) if !many.is_empty() => many
             .iter()
             .map(|item| {
+                let item = item.as_object().ok_or_else(malformed)?;
+                // One call has one subject, which only the top of the mapping can name.
+                if item.contains_key("subject") {
+                    return Err(malformed());
+                }
                 let mut merged = top.clone();
                 merged.remove("evaluations");
-                merged.extend(item.as_object().ok_or_else(malformed)?.clone());
+                merged.extend(item.clone());
                 Ok(merged)
             })
             .collect::<Result<_>>()?,
@@ -141,6 +163,55 @@ pub(super) fn mapping(
         template.values().try_for_each(|v| check(v, cel))?;
     }
     Ok(Some(templates))
+}
+
+/// The names of the tool arguments that the expressions of a mapping read.
+pub(super) fn arguments(templates: Option<&[Map<String, Value>]>) -> Vec<String> {
+    fn word(text: &str) -> usize {
+        text.find(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+            .unwrap_or(text.len())
+    }
+    fn read(value: &Value, out: &mut Vec<String>) {
+        match value {
+            Value::String(text) if text.starts_with('$') && !text.starts_with("$$") => {
+                for mut rest in text.split("arguments").skip(1) {
+                    loop {
+                        rest = rest.trim_start_matches('?');
+                        if let Some(after) = rest.strip_prefix('.') {
+                            let after = after.trim_start_matches('?');
+                            let (name, next) = after.split_at(word(after));
+                            if name.is_empty() {
+                                break;
+                            }
+                            out.push(name.to_owned());
+                            rest = next;
+                        } else if let Some(after) = rest.strip_prefix('[') {
+                            let after = after.trim_start();
+                            let Some(quote) = after.chars().next().filter(|c| "\"'".contains(*c))
+                            else {
+                                break;
+                            };
+                            let Some((name, next)) = after[1..].split_once(quote) else {
+                                break;
+                            };
+                            out.push(name.to_owned());
+                            rest = next.trim_start().trim_start_matches(']');
+                        } else {
+                            break;
+                        }
+                    }
+                }
+            }
+            Value::Object(map) => map.values().for_each(|v| read(v, out)),
+            Value::Array(list) => list.iter().for_each(|v| read(v, out)),
+            _ => {}
+        }
+    }
+    let mut out = Vec::new();
+    for template in templates.into_iter().flatten() {
+        template.values().for_each(|v| read(v, &mut out));
+    }
+    out
 }
 
 /// Replaces the expressions of a template. A missing optional value leaves its member out.
@@ -228,7 +299,9 @@ fn defaults(server: &str, message: &Message) -> Result<Option<Vec<Map<String, Va
         | "resources/list"
         | "resources/templates/list"
         | "prompts/list"
-        | "tasks/list" => one("mcp_server", data(server)),
+        | "tasks/list"
+        // The gate asks about each resource on its own, so that its mapping counts.
+        | "subscriptions/listen" => one("mcp_server", data(server)),
         "logging/setLevel" => {
             let mut question = template(method, "mcp_server", &data(server));
             if let Some(context) = question.get_mut("context").and_then(Value::as_object_mut) {
@@ -246,15 +319,6 @@ fn defaults(server: &str, message: &Message) -> Result<Option<Vec<Map<String, Va
         }
         "completion/complete" => one("resource", data(&message.uri)),
         "tasks/get" | "tasks/result" | "tasks/cancel" => one("task", text("taskId")),
-        "subscriptions/listen" => {
-            let mut questions = vec![template(method, "mcp_server", &data(server))];
-            for uri in super::gate::subscribed(message)
-                .ok_or_else(|| ZitadelAuthError::config_invalid("resourceSubscriptions"))?
-            {
-                questions.push(template("resources/subscribe", "resource", &data(&uri)));
-            }
-            Ok(Some(questions))
-        }
         _ => Ok(None),
     }
 }
@@ -335,140 +399,5 @@ pub(super) fn questions(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::authzen::ZitadelCelSubset;
-    use crate::dialect::{ZitadelDialect, ZitadelV4Dialect};
-    use crate::jose::ZitadelClaims;
-
-    fn principal() -> ZitadelPrincipal {
-        let claims: ZitadelClaims =
-            serde_json::from_value(json!({"sub": "ada", "aud": ["mcp"]})).unwrap();
-        ZitadelV4Dialect.principal(&claims).unwrap()
-    }
-
-    #[allow(clippy::needless_pass_by_value)]
-    fn call(arguments: Value) -> Message {
-        super::super::message::parse(
-            json!({"method": "tools/call", "params": {"name": "refund", "arguments": arguments}})
-                .to_string()
-                .as_bytes(),
-        )
-        .unwrap()
-    }
-
-    fn ask(meta: Option<&MetaObject>, message: &Message) -> Result<Vec<ZitadelEvaluation>> {
-        let server = Server {
-            address: "https://mcp.test/mcp",
-            audiences: &[],
-        };
-        let declared = mapping(meta, &ZitadelCelSubset)?;
-        Ok(questions(&principal(), declared, message, &server, &ZitadelCelSubset)?.unwrap())
-    }
-
-    #[test]
-    fn a_declared_mapping_is_filled_from_the_call_and_the_token() {
-        let meta = coaz(
-            ZitadelCoazEvaluation::new("can_refund", "invoice", "$params.arguments.invoiceId")
-                .context("agent", "$token.?client_id")
-                .context("price", "$$5"),
-        );
-        let got = ask(Some(&meta), &call(json!({"invoiceId": "7"}))).unwrap();
-        assert_eq!(got[0].subject.id, "ada");
-        assert_eq!(got[0].resource.id, "7");
-        assert_eq!(
-            got[0].context,
-            json!({"price": "$5"}).as_object().unwrap().clone()
-        );
-        assert!(ask(Some(&meta), &call(json!({}))).is_err());
-    }
-
-    #[test]
-    fn a_method_without_mapping_asks_the_default_question() {
-        let got = ask(None, &call(json!({}))).unwrap();
-        assert_eq!(
-            (
-                got[0].action.as_str(),
-                got[0].resource.kind.as_str(),
-                got[0].resource.id.as_str()
-            ),
-            ("tools/call", "tool", "refund")
-        );
-    }
-
-    #[test]
-    fn mappings_that_cannot_be_filled_later_are_refused() {
-        for bad in [
-            json!({}),
-            json!({"evaluation": {"action": {"name": "a"}}}),
-            json!({"evaluation": {"action": {"name": "a"}, "resource": {}, "for_each": "x"}}),
-            json!({"evaluation": {"action": {"name": "a"}, "resource": {"id": "$size(token)"}}}),
-            json!({"evaluations": []}),
-        ] {
-            let meta = MetaObject(Map::from_iter([(KEY.to_owned(), bad.clone())]));
-            assert!(mapping(Some(&meta), &ZitadelCelSubset).is_err(), "{bad}");
-        }
-    }
-
-    #[test]
-    fn a_mapping_cannot_name_another_subject() {
-        let meta = MetaObject(Map::from_iter([(
-            KEY.to_owned(),
-            json!({"evaluation": {
-                "subject": {"type": "identity", "id": "bob"},
-                "action": {"name": "a"},
-                "resource": {"type": "t", "id": "1"},
-            }}),
-        )]));
-        assert!(ask(Some(&meta), &call(json!({}))).is_err());
-    }
-
-    #[test]
-    fn the_shared_mappings_hold() {
-        let vectors = crate::vectors::load("coaz.json");
-        let (token, params) = (&vectors["token"], &vectors["params"]);
-        for case in vectors["expressions"].as_array().unwrap() {
-            let expression = case["expression"].as_str().unwrap();
-            let value = ZitadelCelSubset
-                .evaluate(expression, token, params)
-                .unwrap();
-            if case["absent"] == true {
-                assert_eq!(value, None, "{expression}");
-            } else {
-                assert_eq!(value.as_ref(), Some(&case["value"]), "{expression}");
-            }
-        }
-        for expression in vectors["refused"].as_array().unwrap() {
-            let expression = expression.as_str().unwrap();
-            let value = ZitadelCelSubset.evaluate(expression, token, params);
-            assert!(value.is_err(), "{expression}");
-        }
-        let meta = vectors["mapping"].as_object().unwrap().clone();
-        let declared = mapping(Some(&MetaObject(meta)), &ZitadelCelSubset).unwrap();
-        let claims: ZitadelClaims = serde_json::from_value(token.clone()).unwrap();
-        let principal = ZitadelV4Dialect.principal(&claims).unwrap();
-        let message = super::super::message::parse(
-            json!({"method": "tools/call", "params": params})
-                .to_string()
-                .as_bytes(),
-        )
-        .unwrap();
-        let server = Server {
-            address: "https://mcp.test",
-            audiences: &[],
-        };
-        let asked = questions(&principal, declared, &message, &server, &ZitadelCelSubset)
-            .unwrap()
-            .unwrap();
-        let want = &vectors["evaluation"];
-        let [only] = asked.as_slice() else {
-            panic!("one question");
-        };
-        assert_eq!(only.subject.kind, want["subject"]["type"]);
-        assert_eq!(only.subject.id, want["subject"]["id"]);
-        assert_eq!(only.action, want["action"]["name"]);
-        assert_eq!(only.resource.kind, want["resource"]["type"]);
-        assert_eq!(only.resource.id, want["resource"]["id"]);
-        assert_eq!(Value::Object(only.context.clone()), want["context"]);
-    }
-}
+#[path = "coaz_test.rs"]
+mod tests;

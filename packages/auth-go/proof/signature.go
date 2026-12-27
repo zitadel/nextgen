@@ -4,6 +4,7 @@ package proof
 
 import (
 	"bytes"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
 	"io"
@@ -15,6 +16,7 @@ import (
 	"go.zitadel.com/auth/credential"
 	"go.zitadel.com/auth/failure"
 	"go.zitadel.com/auth/jose"
+	"go.zitadel.com/auth/port"
 )
 
 // ZitadelProofSender adds a proof to a request. The nonce is the one that the
@@ -27,6 +29,14 @@ type ZitadelProofSender interface {
 // the answer, also when the check fails.
 type ZitadelProofChecker interface {
 	Check(request *http.Request, claims jose.ZitadelClaims) (http.Header, error)
+}
+
+// ZitadelBindingChecker is a checker that refuses a token whose cnf claim names
+// another key than the one of the proof. A token with a cnf claim is accepted
+// only when such a checker is in place.
+type ZitadelBindingChecker interface {
+	ZitadelProofChecker
+	ChecksBinding() bool
 }
 
 const (
@@ -90,6 +100,11 @@ func body(r *http.Request) ([]byte, error) {
 	r.Body = io.NopCloser(bytes.NewReader(data))
 	r.GetBody = func() (io.ReadCloser, error) { return io.NopCloser(bytes.NewReader(data)), nil }
 	return data, nil
+}
+
+// hasBody reports the methods whose body is signed also when it is empty.
+func hasBody(method string) bool {
+	return method == http.MethodPost || method == http.MethodPut || method == http.MethodPatch
 }
 
 func digest(data []byte) string {
@@ -166,7 +181,7 @@ func (s *ZitadelHTTPSignatureSender) Prove(request *http.Request, token *credent
 		r.Header.Set("Authorization", "Bearer "+token.Reveal())
 		names = append(names, "authorization")
 	}
-	if data != nil {
+	if data != nil || hasBody(r.Method) {
 		r.Header.Set("Content-Digest", digest(data))
 		names = append(names, "content-digest")
 	}
@@ -177,9 +192,11 @@ func (s *ZitadelHTTPSignatureSender) Prove(request *http.Request, token *credent
 	key := s.signer.PublicKey()
 	params := "(" + strings.Join(quoted, " ") + ");created=" + strconv.FormatInt(s.clock().Unix(), 10) +
 		";keyid=" + strconv.Quote(string(key.KeyID)) + ";alg=" + strconv.Quote(httpAlgorithms[key.Algorithm])
-	if nonce != "" {
-		params += ";nonce=" + strconv.Quote(nonce)
+	if nonce == "" {
+		// Two equal requests of the same second are two proofs, not a replay.
+		nonce = rand.Text()
 	}
+	params += ";nonce=" + strconv.Quote(nonce)
 	if s.tag != "" {
 		params += ";tag=" + strconv.Quote(s.tag)
 	}
@@ -210,9 +227,26 @@ func WithMaxAge(d time.Duration) ZitadelCheckerOption {
 	return func(c *ZitadelHTTPSignatureChecker) { c.maxAge = d }
 }
 
-// WithReplayGuard refuses a signature that was used before.
+// WithReplayGuard replaces the cache that refuses a signature that was used
+// before, which is in memory by default.
 func WithReplayGuard(g ZitadelReplayGuard) ZitadelCheckerOption {
 	return func(c *ZitadelHTTPSignatureChecker) { c.replay = &g }
+}
+
+// ChecksBinding reports that Check compares the cnf claim with the key.
+func (c *ZitadelHTTPSignatureChecker) ChecksBinding() bool { return true }
+
+// bound reports whether the claims allow the key: without a cnf claim every key
+// of the checker, with one only the key with that thumbprint.
+func bound(claims jose.ZitadelClaims, key jose.ZitadelPublicKey) bool {
+	value, ok := claims["cnf"]
+	if !ok {
+		return true
+	}
+	cnf, _ := value.(map[string]any)
+	want, _ := cnf["jkt"].(string)
+	got, err := jose.Thumbprint(key)
+	return err == nil && want != "" && want == string(got)
 }
 
 // NewHTTPSignatureChecker needs the keys of the accepted senders.
@@ -222,6 +256,10 @@ func NewHTTPSignatureChecker(keys []jose.ZitadelPublicKey, clock func() time.Tim
 	}
 	c := &ZitadelHTTPSignatureChecker{keys: append([]jose.ZitadelPublicKey(nil), keys...),
 		algorithms: jose.StandardAlgorithms(), clock: clock, maxAge: time.Minute}
+	// Replay protection is on. Several servers need WithReplayGuard with a
+	// shared cache.
+	guard := NewReplayGuard(port.NewMemoryCache(clock, 0))
+	c.replay = &guard
 	for _, o := range opts {
 		o(c)
 	}
@@ -265,8 +303,9 @@ func parseInput(value string) (input, bool) {
 }
 
 // Check verifies the signature. It must cover the method, the address, the
-// token and, when there is a body, its digest.
-func (c *ZitadelHTTPSignatureChecker) Check(r *http.Request, _ jose.ZitadelClaims) (http.Header, error) {
+// token and the digest of the body, which POST, PUT and PATCH need also when it
+// is empty. A multipart body is refused.
+func (c *ZitadelHTTPSignatureChecker) Check(r *http.Request, claims jose.ZitadelClaims) (http.Header, error) {
 	in, ok := parseInput(r.Header.Get("Signature-Input"))
 	if !ok {
 		return nil, failure.New(failure.CodeProofInvalid, failure.Standard(sigError))
@@ -274,6 +313,11 @@ func (c *ZitadelHTTPSignatureChecker) Check(r *http.Request, _ jose.ZitadelClaim
 	covered := map[string]bool{}
 	for _, n := range in.names {
 		covered[n] = true
+	}
+	// The parts of a form are read by others than this check.
+	media := strings.ToLower(strings.TrimSpace(r.Header.Get("Content-Type")))
+	if strings.HasPrefix(media, "multipart/") {
+		return nil, invalid()
 	}
 	data, err := body(r)
 	if err != nil {
@@ -283,7 +327,8 @@ func (c *ZitadelHTTPSignatureChecker) Check(r *http.Request, _ jose.ZitadelClaim
 	if r.Header.Get("Authorization") != "" {
 		required = append(required, "authorization")
 	}
-	if len(data) > 0 {
+	// An empty body counts too, so that nobody can take a signed body away.
+	if len(data) > 0 || hasBody(r.Method) || covered["content-digest"] || r.Header.Get("Content-Digest") != "" {
 		required = append(required, "content-digest")
 		if r.Header.Get("Content-Digest") != digest(data) {
 			return nil, invalid()
@@ -313,12 +358,13 @@ func (c *ZitadelHTTPSignatureChecker) Check(r *http.Request, _ jose.ZitadelClaim
 			continue
 		}
 		algorithm, found := c.algorithms.Find(key.Algorithm)
-		if !found || algorithm.Verify(key, signed, signature) != nil {
+		if !found || algorithm.Verify(key, signed, signature) != nil || !bound(claims, key) {
 			continue
 		}
 		if c.replay != nil {
 			// The signed data, not the signature: an ECDSA signature has a second valid form.
-			first, err := c.replay.First(r.Context(), "signature", string(signed), 2*c.maxAge)
+			// The entry must outlive the last moment at which the signature is fresh.
+			first, err := c.replay.First(r.Context(), "signature", string(signed), 2*c.maxAge+time.Second)
 			if err != nil {
 				return nil, err
 			}

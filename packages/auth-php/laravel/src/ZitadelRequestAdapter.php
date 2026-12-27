@@ -7,6 +7,7 @@ namespace Zitadel\Auth\Laravel;
 use GuzzleHttp\Psr7\HttpFactory;
 use GuzzleHttp\Psr7\Response as PsrResponse;
 use GuzzleHttp\Psr7\ServerRequest;
+use GuzzleHttp\Psr7\Utils;
 use Illuminate\Http\Request;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -17,6 +18,7 @@ use Symfony\Bridge\PsrHttpMessage\Factory\PsrHttpFactory;
 use Symfony\Component\HttpFoundation\Cookie;
 use Symfony\Component\HttpFoundation\Response;
 use Zitadel\Auth\Dialect\ZitadelPrincipal;
+use Zitadel\Auth\Session\ZitadelSessions;
 use Zitadel\Auth\Session\ZitadelUserSession;
 
 /**
@@ -41,7 +43,7 @@ final readonly class ZitadelRequestAdapter
         $psr = new ServerRequest($request->getMethod(), $address, $headers, null, '1.1', $request->server->all())
             ->withCookieParams($request->cookies->all())
             ->withQueryParams($request->query->all());
-        foreach ([ZitadelUserSession::class, ZitadelPrincipal::class] as $name) {
+        foreach ([ZitadelUserSession::class, ZitadelPrincipal::class, ZitadelSessions::CHECKED] as $name) {
             $value = $request->attributes->get($name);
             if ($value !== null) {
                 $psr = $psr->withAttribute($name, $value);
@@ -51,12 +53,16 @@ final readonly class ZitadelRequestAdapter
         return $psr;
     }
 
-    /** The whole request, for the routes that read a body. */
+    /** The whole request, for the parts that read a body. */
     public function toPsrWithBody(Request $request): ServerRequestInterface
     {
         $factory = new HttpFactory();
+        $whole = new PsrHttpFactory($factory, $factory, $factory, $factory)->createRequest($request);
 
-        return new PsrHttpFactory($factory, $factory, $factory, $factory)->createRequest($request);
+        return $this->toPsr($request)
+            ->withBody($whole->getBody())
+            ->withParsedBody($whole->getParsedBody())
+            ->withUploadedFiles($whole->getUploadedFiles());
     }
 
     public function toLaravel(ResponseInterface $response): Response
@@ -66,7 +72,8 @@ final readonly class ZitadelRequestAdapter
 
     /**
      * Runs a PSR-15 middleware around the rest of a Laravel pipeline. The response of Laravel is
-     * never converted, so streams and files stay as they are.
+     * never converted, so streams and files stay as they are. The middleware gets the body, so
+     * that a proof over it can be checked.
      *
      * @param \Closure(Request): Response $next
      */
@@ -82,16 +89,20 @@ final readonly class ZitadelRequestAdapter
             public function handle(ServerRequestInterface $request): ResponseInterface
             {
                 $this->request->attributes->set(ZitadelUserSession::class, $request->getAttribute(ZitadelUserSession::class));
-                $principal = $request->getAttribute(ZitadelPrincipal::class);
-                if ($principal !== null) {
-                    $this->request->attributes->set(ZitadelPrincipal::class, $principal);
+                foreach ([ZitadelPrincipal::class, ZitadelSessions::CHECKED] as $name) {
+                    $value = $request->getAttribute($name);
+                    if ($value !== null) {
+                        $this->request->attributes->set($name, $value);
+                    }
                 }
                 $this->response = ($this->next)($this->request);
 
                 return new PsrResponse();
             }
         };
-        $added = $middleware->process($this->toPsr($request), $handler);
+        // A stream of its own, so nothing is read into memory unless the middleware reads it.
+        $read = $this->toPsr($request)->withBody(Utils::streamFor($request->getContent(true)));
+        $added = $middleware->process($read, $handler);
         if ($handler->response === null) {
             return $this->toLaravel($added);
         }

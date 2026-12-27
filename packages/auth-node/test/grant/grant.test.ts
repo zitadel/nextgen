@@ -17,7 +17,8 @@ import {
 } from "../../src/grant/grant.ts";
 import { parseServerMetadata } from "../../src/metadata/metadata.ts";
 import { createServices } from "../../src/port/port.ts";
-import { fakeSigner, ZitadelFakeIssuer } from "../../src/testkit/testkit.ts";
+import { fakeSigner } from "../../src/testkit/fakes.ts";
+import { ZitadelFakeIssuer } from "../../src/testkit/issuer.ts";
 
 async function setup() {
   const issuer = await ZitadelFakeIssuer.create();
@@ -46,54 +47,71 @@ async function setup() {
 const text = async (grant: { parameters(): Promise<URLSearchParams> }) =>
   (await grant.parameters()).toString();
 
-describe("grants", () => {
-  it("write their parameters", async () => {
-    expect(await text(new ZitadelCodeGrant({ code: "c", verifier: "v", redirectUrl: "r" }))).toBe(
-      "grant_type=authorization_code&code=c&code_verifier=v&redirect_uri=r",
-    );
-    expect(await text(new ZitadelServiceGrant({ resources: ["https://a" as never] }))).toBe(
-      "grant_type=client_credentials&resource=https%3A%2F%2Fa",
-    );
-    const assertion = new ZitadelAssertionGrant({
-      signer: await fakeSigner(),
-      subject: "s",
-      audience: "a",
-    });
-    expect(await text(assertion)).toContain("jwt-bearer&assertion=ey");
-  });
+const vectors = <T>(name: string): T =>
+  JSON.parse(
+    readFileSync(new URL(`../../../auth-testdata/vectors/${name}.json`, import.meta.url), "utf8"),
+  ) as T;
 
-  it("round trip the sealed form", async () => {
-    const { set } = await setup();
-    expect(toWireTokens(fromWireTokens(toWireTokens(set)))).toEqual(toWireTokens(set));
-  });
-});
+type Case = { name: string; status: number; body: unknown; error: string | null };
 
-describe("ZitadelTokenClient", () => {
+describe("Send", () => {
   it("returns a token set with its expiry", async () => {
     const { issuer, set } = await setup();
     expect(set.expiresAt).toEqual(new Date(issuer.clock.now().getTime() + 300_000));
     expect(set.refreshToken?.reveal()).toBe("refresh-1");
   });
 
+  it("round trip the sealed form", async () => {
+    const { set } = await setup();
+    expect(toWireTokens(fromWireTokens(toWireTokens(set)))).toEqual(toWireTokens(set));
+  });
+
+  it("sends the client ID, the grant and the scopes", async () => {
+    const { issuer, client } = await setup();
+    issuer.answers.set("/token", () =>
+      Response.json({ access_token: "at", token_type: "bearer", expires_in: 60, scope: "a b" }),
+    );
+    const sent = await client.request(new ZitadelServiceGrant({ scopes: ["a", "b"] as never }));
+    const form = issuer.requests.at(-1)?.body;
+    expect(form?.get("client_id")).toBe("c");
+    expect(form?.get("grant_type")).toBe("client_credentials");
+    expect(form?.get("scope")).toBe("a b");
+    expect(sent.accessToken.reveal()).toBe("at");
+    expect(sent.scopes).toHaveLength(2);
+  });
+});
+
+describe("SendRefusals", () => {
   it.each([
     [400, { error: "invalid_client", error_description: "secret" }, "server_refused"],
     [500, {}, "server_unavailable"],
-    [200, {}, "server_refused"],
+    [200, {}, "token_invalid"],
   ])("maps the answer %s", async (status, body, code) => {
     const { issuer, client } = await setup();
     issuer.answers.set("/token", () => Response.json(body, { status }));
     await expect(client.request(new ZitadelServiceGrant())).rejects.toMatchObject({ code });
   });
 
+  it.each([{ access_token: "at", token_type: "DPoP" }, { token_type: "Bearer" }])(
+    "refuses the tokens %j",
+    async (body) => {
+      const { issuer, client } = await setup();
+      issuer.answers.set("/token", () => Response.json(body));
+      await expect(client.request(new ZitadelServiceGrant())).rejects.toMatchObject({
+        code: "token_invalid",
+      });
+    },
+  );
+});
+
+describe("Revoke", () => {
   it("introspects and revokes with the right hint", async () => {
     const { issuer, client, set } = await setup();
     await expect(client.introspect(set.accessToken)).resolves.toMatchObject({ active: true });
     await client.revoke(set.refreshToken as never);
     expect(issuer.requests.at(-1)?.body.get("token_type_hint")).toBe("refresh_token");
   });
-});
 
-describe("ZitadelRevocation", () => {
   it("revokes through the client", async () => {
     const { issuer, client, set } = await setup();
     await new ZitadelRevocation(client).revoke(set.accessToken);
@@ -101,7 +119,7 @@ describe("ZitadelRevocation", () => {
   });
 });
 
-describe("ZitadelTokenRenewer", () => {
+describe("RenewOnceForParallelCallers", () => {
   it("renews once for parallel calls and keeps the result for late ones", async () => {
     const { issuer, renewer, set } = await setup();
     const [a, b] = await Promise.all([renewer.renew(set), renewer.renew(set)]);
@@ -109,6 +127,13 @@ describe("ZitadelTokenRenewer", () => {
     expect(issuer.requests).toHaveLength(1);
     expect(b.accessToken.reveal()).toBe(a.accessToken.reveal());
     expect(late.accessToken.reveal()).toBe(a.accessToken.reveal());
+  });
+
+  it("renews once for twenty parallel callers", async () => {
+    const { issuer, renewer, set } = await setup();
+    const all = await Promise.all(Array.from({ length: 20 }, () => renewer.renew(set)));
+    expect(issuer.requests).toHaveLength(1);
+    expect(new Set(all.map((one) => one.accessToken.reveal())).size).toBe(1);
   });
 
   it("keeps the new tokens when the cache fails", async () => {
@@ -123,51 +148,12 @@ describe("ZitadelTokenRenewer", () => {
     await expect(renewer.renew(set)).resolves.toMatchObject({ idToken: expect.anything() });
   });
 
-  it("uses the successor of a spent token for another resource", async () => {
-    const { issuer, renewer, set } = await setup();
-    await renewer.renew(set, { resource: "https://a.example" as never });
-    await renewer.renew(set, { resource: "https://b.example" as never });
-    expect(issuer.requests.map((one) => one.body.get("refresh_token"))).toEqual([
-      "refresh-1",
-      "refresh-2",
-    ]);
-    // The session of the first call holds refresh-2, which the second call spent.
-    await renewer.renew(
-      { ...set, refreshToken: { reveal: () => "refresh-2" } as never },
-      {
-        resource: "https://a.example" as never,
-      },
-    );
-    expect(issuer.requests).toHaveLength(2);
-  });
-
   it("keeps the scopes when the answer names none", async () => {
     const { renewer, set } = await setup();
     const scopes = ["openid", "orders"] as never;
     await expect(renewer.renew({ ...set, scopes })).resolves.toMatchObject({ scopes });
   });
 
-  it.each(["invalid_grant", "invalid_request"])("treats %s as a refused renewal", async (error) => {
-    const { issuer, renewer, set } = await setup();
-    issuer.answers.set("/token", () => Response.json({ error }, { status: 400 }));
-    await expect(renewer.renew(set)).rejects.toMatchObject({ code: "renewal_refused" });
-  });
-
-  it("refuses a set without a refresh token", async () => {
-    const { renewer, set } = await setup();
-    await expect(renewer.renew({ ...set, refreshToken: undefined })).rejects.toMatchObject({
-      code: "renewal_refused",
-    });
-  });
-
-  it("asks for the given scopes", async () => {
-    const { set } = await setup();
-    const grant = new ZitadelRefreshGrant(set.refreshToken as never, { scopes: ["a" as never] });
-    expect(await text(grant)).toContain("refresh_token=refresh-1&scope=a");
-  });
-});
-
-describe("the cached renewal", () => {
   it("has the form and the key that all libraries share", async () => {
     const { renewer, set, sealer, services } = await setup();
     const put = vi.spyOn(services.cache, "put");
@@ -189,14 +175,123 @@ describe("the cached renewal", () => {
   });
 });
 
-const vectors = <T>(name: string): T =>
-  JSON.parse(
-    readFileSync(new URL(`../../../auth-testdata/vectors/${name}.json`, import.meta.url), "utf8"),
-  ) as T;
+describe("RenewRefused", () => {
+  it.each(["invalid_grant", "invalid_request"])("treats %s as a refused renewal", async (error) => {
+    const { issuer, renewer, set } = await setup();
+    issuer.answers.set("/token", () => Response.json({ error }, { status: 400 }));
+    await expect(renewer.renew(set)).rejects.toMatchObject({ code: "renewal_refused" });
+  });
 
-describe("the shared refresh vectors", () => {
-  type Case = { name: string; status: number; body: unknown; error: string | null };
+  it("refuses a set without a refresh token", async () => {
+    const { renewer, set } = await setup();
+    await expect(renewer.renew({ ...set, refreshToken: undefined })).rejects.toMatchObject({
+      code: "renewal_refused",
+    });
+  });
 
+  it("is unavailable, not refused, when the server is down", async () => {
+    const { issuer, renewer, set } = await setup();
+    issuer.answers.set("/token", () => new Response(null, { status: 503 }));
+    await expect(renewer.renew(set)).rejects.toMatchObject({ code: "server_unavailable" });
+  });
+});
+
+describe("Parameters", () => {
+  it("write their parameters", async () => {
+    expect(await text(new ZitadelCodeGrant({ code: "c", verifier: "v", redirectUrl: "r" }))).toBe(
+      "grant_type=authorization_code&code=c&code_verifier=v&redirect_uri=r",
+    );
+    expect(await text(new ZitadelServiceGrant({ resources: ["https://a" as never] }))).toBe(
+      "grant_type=client_credentials&resource=https%3A%2F%2Fa",
+    );
+    const assertion = new ZitadelAssertionGrant({
+      signer: await fakeSigner(),
+      subject: "s",
+      audience: "a",
+    });
+    expect(await text(assertion)).toContain("jwt-bearer&assertion=ey");
+  });
+
+  it("asks for the given scopes", async () => {
+    const { set } = await setup();
+    const grant = new ZitadelRefreshGrant(set.refreshToken as never, { scopes: ["a" as never] });
+    expect(await text(grant)).toContain("refresh_token=refresh-1&scope=a");
+  });
+
+  it("needs a login without a refresh token", async () => {
+    await expect(new ZitadelRefreshGrant(undefined as never).parameters()).rejects.toMatchObject({
+      code: "login_required",
+    });
+  });
+
+  it("needs a signer and a subject for an assertion", async () => {
+    await expect(new ZitadelAssertionGrant({} as never).parameters()).rejects.toMatchObject({
+      code: "config_invalid",
+    });
+  });
+
+  it("signs the subject and the audience into the assertion", async () => {
+    const form = await new ZitadelAssertionGrant({
+      signer: await fakeSigner(),
+      subject: "u",
+      audience: "https://id",
+    }).parameters();
+    const payload = form.get("assertion")?.split(".")[1] as string;
+    expect(JSON.parse(atob(payload.replaceAll("-", "+").replaceAll("_", "/")))).toMatchObject({
+      sub: "u",
+      aud: "https://id",
+    });
+  });
+});
+
+describe("RenewTwoAPIsWithOneUseRefreshTokens", () => {
+  it("uses the successor of a spent token for another resource", async () => {
+    const { issuer, renewer, set } = await setup();
+    await renewer.renew(set, { resource: "https://a.example" as never });
+    await renewer.renew(set, { resource: "https://b.example" as never });
+    expect(issuer.requests.map((one) => one.body.get("refresh_token"))).toEqual([
+      "refresh-1",
+      "refresh-2",
+    ]);
+    // The session of the first call holds refresh-2, which the second call spent.
+    await renewer.renew(
+      { ...set, refreshToken: { reveal: () => "refresh-2" } as never },
+      {
+        resource: "https://a.example" as never,
+      },
+    );
+    expect(issuer.requests).toHaveLength(2);
+  });
+
+  it("renews each of two APIs once for twenty callers", async () => {
+    const { issuer, renewer, set } = await setup();
+    let valid = "refresh-1";
+    let calls = 0;
+    issuer.answers.set("/token", () => {
+      const form = issuer.requests.at(-1)?.body;
+      if (form?.get("refresh_token") !== valid) {
+        return Response.json({ error: "invalid_grant" }, { status: 400 });
+      }
+      calls += 1;
+      valid = `next-${calls}`;
+      return Response.json({
+        access_token: form.get("resource"),
+        token_type: "Bearer",
+        refresh_token: valid,
+      });
+    });
+    await Promise.all(
+      Array.from({ length: 20 }, async (_, at) => {
+        const resource = (at % 2 ? "https://b.example" : "https://a.example") as never;
+        const next = await renewer.renew(set, { resource });
+        expect(next.accessToken.reveal()).toBe(resource);
+      }),
+    );
+    expect(calls).toBe(2);
+  });
+});
+
+describe("RefreshVectors", () => {
   it.each(vectors<{ cases: Case[] }>("refresh").cases)("$name", async (one) => {
     const { issuer, renewer, set } = await setup();
     issuer.answers.set("/token", () => Response.json(one.body, { status: one.status }));

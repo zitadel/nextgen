@@ -4,24 +4,54 @@ declare(strict_types=1);
 
 namespace Zitadel\Auth\Laravel\Tests;
 
+use GuzzleHttp\Psr7\Response;
 use Illuminate\Auth\Middleware\Authenticate;
 use Illuminate\Contracts\Encryption\Encrypter;
 use Illuminate\Cookie\Middleware\EncryptCookies;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use Orchestra\Testbench\TestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Psr\Http\Message\RequestInterface;
+use Psr\Http\Message\ResponseInterface;
+use Symfony\Component\HttpKernel\Exception\HttpException;
+use Zitadel\Auth\Authorize\ZitadelAuthorizeStepInterface;
+use Zitadel\Auth\Config\ZitadelSignInOptions;
+use Zitadel\Auth\Dialect\ZitadelPrincipal;
+use Zitadel\Auth\Dialect\ZitadelPrincipalKind;
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
+use Zitadel\Auth\Failure\ZitadelErrorCode;
+use Zitadel\Auth\Failure\ZitadelServerUnavailableException;
+use Zitadel\Auth\Failure\ZitadelWebhookInvalidException;
+use Zitadel\Auth\Guard\ZitadelGuardInterface;
+use Zitadel\Auth\Guard\ZitadelRefuse;
+use Zitadel\Auth\Identifier\ZitadelScope;
+use Zitadel\Auth\Identifier\ZitadelTeamId;
+use Zitadel\Auth\Identifier\ZitadelUserId;
+use Zitadel\Auth\Jose\ZitadelClaims;
 use Zitadel\Auth\Laravel\Auth\ZitadelSessionGuard;
+use Zitadel\Auth\Laravel\Auth\ZitadelUser;
+use Zitadel\Auth\Laravel\Http\Middleware\ZitadelRequire;
 use Zitadel\Auth\Laravel\Port\ZitadelLaravelCache;
 use Zitadel\Auth\Laravel\Port\ZitadelLaravelLocker;
 use Zitadel\Auth\Laravel\Port\ZitadelLaravelSessionStore;
+use Zitadel\Auth\Laravel\ZitadelRequestAdapter;
 use Zitadel\Auth\Laravel\ZitadelServiceProvider;
+use Zitadel\Auth\Login\ZitadelLoginHookInterface;
+use Zitadel\Auth\Logout\ZitadelLogoutReceiverInterface;
+use Zitadel\Auth\Permission\ZitadelDeciderInterface;
 use Zitadel\Auth\Port\ZitadelCacheInterface;
 use Zitadel\Auth\Port\ZitadelFileLocker;
 use Zitadel\Auth\Port\ZitadelLockerInterface;
+use Zitadel\Auth\Proof\ZitadelProofSenderInterface;
+use Zitadel\Auth\Proof\ZitadelReplayGuard;
+use Zitadel\Auth\Resource\ZitadelProtectedResource;
 use Zitadel\Auth\Session\ZitadelUserSessionStoreInterface;
+use Zitadel\Auth\Testkit\ZitadelScriptedTransport;
+use Zitadel\Auth\Webhook\ZitadelWebhookVerifier;
 use Zitadel\Auth\ZitadelAuth;
 use Zitadel\Auth\ZitadelAuthOptions;
 
@@ -37,6 +67,7 @@ final class ZitadelServiceProviderTest extends TestCase
     protected function defineEnvironment($app): void
     {
         config()->set('app.key', 'base64:' . base64_encode(str_repeat('k', 32)));
+        config()->set('zitadel.resources', ['orders' => ['url' => 'https://api.example.com/orders', 'scopes' => ['orders:read']]]);
     }
 
     public function testBootsWithoutSettingsAndResolvesNothing(): void
@@ -197,9 +228,9 @@ final class ZitadelServiceProviderTest extends TestCase
         $config = require __DIR__ . '/../config/zitadel.php';
 
         self::assertIsArray($config);
-        foreach ($config as $value) {
+        array_walk_recursive($config, static function (mixed $value): void {
             self::assertTrue($value === null || is_scalar($value));
-        }
+        });
     }
 
     /** @param array<string, mixed> $more */
@@ -214,5 +245,276 @@ final class ZitadelServiceProviderTest extends TestCase
             'session_max' => 7200,
             ...$more,
         ]);
+    }
+
+    public function testRemembersSignedMessagesInTheNamedStore(): void
+    {
+        $this->settings(['replay_store' => 'file']);
+        $value = bin2hex(random_bytes(8));
+
+        self::assertTrue(app(ZitadelReplayGuard::class)->first('signature', $value, 60));
+        self::assertFalse(app(ZitadelReplayGuard::class)->first('signature', $value, 60));
+    }
+
+    public function testAcceptsAWebhookCallOnce(): void
+    {
+        $this->settings(['webhook' => ['signing_key' => 'key', 'tolerance' => 300]]);
+        $time = (string) time();
+        $body = '{"n":"' . bin2hex(random_bytes(4)) . '"}';
+        $call = Request::create('/webhooks', 'POST', server: [
+            'HTTP_ZITADEL_SIGNATURE' => 't=' . $time . ',v1=' . hash_hmac('sha256', $time . '.' . $body, 'key'),
+        ], content: $body);
+        $psr = app(ZitadelRequestAdapter::class)->toPsrWithBody($call);
+
+        self::assertSame($body, app(ZitadelWebhookVerifier::class)->verify($psr));
+        $this->expectException(ZitadelWebhookInvalidException::class);
+        app(ZitadelWebhookVerifier::class)->verify($psr);
+    }
+
+    public function testRefusesAnUnknownReplayStore(): void
+    {
+        $this->settings(['replay_store' => 'nowhere']);
+        $this->expectExceptionMessage('nowhere');
+
+        app(ZitadelReplayGuard::class);
+    }
+
+    public function testRefusesAnEmptyWebhookKey(): void
+    {
+        $this->settings(['webhook' => ['signing_key' => '']]);
+        $this->expectExceptionMessage('webhook.signing_key');
+
+        app(ZitadelWebhookVerifier::class);
+    }
+
+    public function testBuildsTheProtectedApisOfTheSettings(): void
+    {
+        $this->settings(['resources' => ['orders' => ['url' => 'https://api.example.com/orders', 'scopes' => ['orders:read']]]]);
+        app()->instance('zitadel.client', new \Zitadel\Auth\Testkit\ZitadelFakeIssuer(new \GuzzleHttp\Psr7\HttpFactory(), new \GuzzleHttp\Psr7\HttpFactory(), 'https://issuer.example.com'));
+
+        $this->get('/.well-known/oauth-protected-resource/orders')->assertOk()->assertJsonPath('resource', 'https://api.example.com/orders');
+        $this->get('/.well-known/oauth-protected-resource/nothing')->assertNotFound();
+        \Illuminate\Support\Facades\Route::get('/api', static fn(): string => 'ok')->middleware(\Zitadel\Auth\Laravel\Http\Middleware\ZitadelRequire::api('orders'));
+        $this->getJson('/api')->assertUnauthorized();
+        $resource = app('zitadel.resource.orders');
+
+        self::assertInstanceOf(ZitadelProtectedResource::class, $resource);
+        self::assertSame('https://api.example.com/.well-known/oauth-protected-resource/orders', $resource->metadataUrl);
+    }
+
+    public function testAsksAnAuthZenServerWhenOneIsNamed(): void
+    {
+        $this->settings(['authzen' => ['endpoint' => 'https://pdp.example.com']]);
+
+        self::assertNotNull(app(ZitadelAuth::class)->options->decider);
+    }
+
+    public function testRunsTheTaggedLoginHooksAndSteps(): void
+    {
+        $this->settings();
+        $step = self::createStub(ZitadelAuthorizeStepInterface::class);
+        $hook = self::createStub(ZitadelLoginHookInterface::class);
+        app()->instance('own.step', $step);
+        app()->instance('own.hook', $hook);
+        app()->tag(['own.step'], 'zitadel.authorize_step');
+        app()->tag(['own.hook'], 'zitadel.login_hook');
+
+        $options = app(ZitadelAuth::class)->options;
+
+        self::assertContains($step, $options->authorizeSteps);
+        self::assertContains($hook, $options->loginHooks);
+    }
+
+    public function testGivesTheCallerToTheCodeThatAsksForIt(): void
+    {
+        $principal = new ZitadelPrincipal(ZitadelPrincipalKind::User, new ZitadelUserId('u'), new ZitadelClaims([]), team: new ZitadelTeamId('t'), roles: ['admin' => ['t']], scopes: [new ZitadelScope('read')]);
+        $this->settings();
+        request()->attributes->set(ZitadelPrincipal::class, $principal);
+        $user = new ZitadelUser($principal);
+
+        self::assertSame($principal, app(ZitadelPrincipal::class));
+        self::assertTrue(Gate::forUser($user)->allows('zitadel.role:admin'));
+        // Another user than the caller gets no answer about the caller.
+        self::assertFalse(Gate::forUser(new \Illuminate\Foundation\Auth\User())->allows('zitadel.role:admin'));
+        self::assertTrue(Gate::forUser($user)->allows('zitadel.role:admin', 't'));
+        self::assertFalse(Gate::forUser($user)->allows('zitadel.role:admin', 'other'));
+        self::assertTrue(Gate::forUser($user)->allows('zitadel.scope:read'));
+        self::assertFalse(Gate::forUser($user)->allows('zitadel.scope:write'));
+        self::assertTrue(Gate::forUser($user)->allows('zitadel.no_actor'));
+        self::assertFalse(Gate::forUser($user)->allows('zitadel.mfa'));
+        config()->set('zitadel.assurances', ['strong' => ['mfa' => true]]);
+        self::assertFalse(Gate::forUser($user)->allows('zitadel.step_up:strong'));
+    }
+
+    public function testRefusesAGateQuestionAboutAnotherUserOfTheDefaultGuard(): void
+    {
+        $principal = self::principal();
+        $this->settings();
+        request()->attributes->set(ZitadelPrincipal::class, $principal);
+        $local = new \Illuminate\Foundation\Auth\User();
+        Auth::guard('web')->setUser($local);
+
+        self::assertFalse(Gate::forUser($local)->allows('zitadel.role:admin'));
+    }
+
+    public function testAnswersForTheUserModelOfTheZitadelGuard(): void
+    {
+        $principal = self::principal();
+        $this->settings();
+        request()->attributes->set(ZitadelPrincipal::class, $principal);
+        $own = new \Illuminate\Foundation\Auth\User();
+        Auth::guard('zitadel')->setUser($own);
+        // The guard keeps a user that was set for this caller.
+
+        self::assertSame('web', Auth::getDefaultDriver());
+        self::assertTrue(Gate::forUser($own)->allows('zitadel.role:admin'));
+    }
+
+    public function testRefusesAnActionWithoutADecider(): void
+    {
+        $this->settings();
+        $this->expectException(ZitadelConfigInvalidException::class);
+
+        Gate::forUser(new ZitadelUser(self::principal()))->allows('zitadel.action:delete');
+    }
+
+    public function testAnswers503WhenTheDecisionPointFails(): void
+    {
+        $decider = self::createStub(ZitadelDeciderInterface::class);
+        $decider->method('decide')->willThrowException(new ZitadelServerUnavailableException('down'));
+        app()->instance(ZitadelDeciderInterface::class, $decider);
+        $this->settings();
+
+        try {
+            Gate::forUser(new ZitadelUser(self::principal()))->allows('zitadel.action:delete');
+            self::fail('The question was answered.');
+        } catch (HttpException $e) {
+            self::assertSame(503, $e->getStatusCode());
+            self::assertSame('5', $e->getHeaders()['Retry-After'] ?? null);
+        }
+    }
+
+    public function testKeepsTheOptionsOfTheApplication(): void
+    {
+        $this->settings();
+        $sender = self::createStub(ZitadelProofSenderInterface::class);
+        $receiver = self::createStub(ZitadelLogoutReceiverInterface::class);
+        $guard = self::createStub(ZitadelGuardInterface::class);
+        app()->instance(ZitadelAuthOptions::class, new ZitadelAuthOptions(
+            proofSender: $sender,
+            logoutReceivers: ['own' => $receiver],
+            defaultGuard: $guard,
+        ));
+
+        $options = app(ZitadelAuth::class)->options;
+
+        self::assertSame($sender, $options->proofSender);
+        self::assertSame(['own' => $receiver], $options->logoutReceivers);
+        self::assertSame($guard, $options->defaultGuard);
+    }
+
+    public function testUsesAReplacedProtectedApi(): void
+    {
+        $this->settings(['resources' => ['orders' => ['url' => 'https://api.example.com/orders']]]);
+        $own = self::createStub(ZitadelGuardInterface::class);
+        $own->method('decide')->willReturn(new ZitadelRefuse(418, ZitadelErrorCode::PermissionMissing));
+        app()->instance('zitadel.resource.orders', $own);
+        \Illuminate\Support\Facades\Route::get('/api', static fn(): string => 'ok')->middleware(\Zitadel\Auth\Laravel\Http\Middleware\ZitadelRequire::api('orders'));
+
+        $this->getJson('/api')->assertStatus(418);
+    }
+
+    private static function principal(): ZitadelPrincipal
+    {
+        return new ZitadelPrincipal(ZitadelPrincipalKind::User, new ZitadelUserId('u'), new ZitadelClaims([]), team: new ZitadelTeamId('t'), roles: ['admin' => ['t']]);
+    }
+
+    /** @param array<string, mixed> $settings */
+    #[DataProvider('weakAssurances')]
+    public function testRefusesAnAssuranceThatWouldNotAsk(array $settings): void
+    {
+        $this->settings(['assurances' => ['strong' => $settings]]);
+        $this->expectException(ZitadelConfigInvalidException::class);
+
+        Gate::forUser(new ZitadelUser(self::principal()))->allows('zitadel.step_up:strong');
+    }
+
+    /** @return iterable<string, array{array<string, mixed>}> */
+    public static function weakAssurances(): iterable
+    {
+        yield 'another spelling' => [['maxAge' => 300]];
+        yield 'an age as text' => [['max_age' => '300']];
+        yield 'mfa as text' => [['mfa' => '1']];
+        yield 'one acr as text' => [['mfa' => true, 'acr' => 'x']];
+        yield 'an unknown key beside a good one' => [['mfa' => true, 'maxage' => 300]];
+        yield 'nothing' => [[]];
+    }
+
+    /** @param array<string, mixed> $settings */
+    #[DataProvider('weakResources')]
+    public function testRefusesAResourceThatWouldAskLess(array $settings): void
+    {
+        $this->settings(['resources' => ['orders' => ['url' => 'https://api.example.com', ...$settings]]]);
+        $this->expectException(ZitadelConfigInvalidException::class);
+
+        ZitadelServiceProvider::resource(app(), 'orders');
+    }
+
+    /** @return iterable<string, array{array<string, mixed>}> */
+    public static function weakResources(): iterable
+    {
+        yield 'another spelling' => [['role' => ['admin']]];
+        yield 'a number as a role' => [['roles' => [1]]];
+        yield 'remote as text' => [['remote' => '1']];
+    }
+
+    public function testAGuestOfTheHostedModeGoesToTheLoginPage(): void
+    {
+        $this->hosted();
+        Route::get('/orders', static fn(): string => 'orders')->middleware('web', Authenticate::class . ':zitadel');
+        Route::get('/reports', static fn(): string => 'reports')->middleware(ZitadelRequire::login(new ZitadelSignInOptions(teamId: 'acme')));
+
+        $this->get('/orders')->assertRedirect('/login?next=%2Forders');
+        $this->get('/reports')->assertRedirect('/login?next=%2Freports&team_id=acme');
+    }
+
+    public function testASessionOfTheHostedModeIsTheUser(): void
+    {
+        $server = $this->hosted();
+        Route::get('/me', static fn(): string => (string) Auth::guard('zitadel')->id())->middleware(ZitadelRequire::login());
+        Route::get('/login', static fn(): string => 'login')->middleware(ZitadelRequire::signedOut('/me'));
+
+        $this->disableCookieEncryption()->withUnencryptedCookie('zitadel_session_abc', 'tok');
+        $this->get('/me')->assertOk()->assertContent('ada');
+        $this->get('/login')->assertRedirect('/me');
+        self::assertCount(2, $server->requests);
+    }
+
+    public function testTheHostedModeProxiesAndLogsOut(): void
+    {
+        $server = $this->hosted();
+        $this->disableCookieEncryption()->withUnencryptedCookie('zitadel_session_abc', 'tok');
+
+        $this->get('/.well-known/oauth-authorization-server/__nextgen/oauth/abc')->assertOk();
+        $this->get('/auth/login')->assertNotFound();
+        $this->post('/auth/logout')->assertStatus(303)->assertHeader('Location', '/');
+        self::assertContains('DELETE', array_map(static fn(RequestInterface $r): string => $r->getMethod(), $server->requests));
+    }
+
+    private function hosted(): ZitadelScriptedTransport
+    {
+        config()->set('zitadel.url', 'https://id.example.com');
+        config()->set('zitadel.project_id', 'abc');
+        config()->set('zitadel.project_secret', 'secret');
+        $server = new ZitadelScriptedTransport(static fn(RequestInterface $r): ResponseInterface => new Response(
+            200,
+            [],
+            (string) json_encode(['session_id' => 's', 'project_id' => 'abc', 'user_id' => 'ada', 'csrf_token' => 'c']),
+        ));
+        app()->instance('zitadel.client', $server);
+        // The settings were not there when the provider booted.
+        EncryptCookies::except('zitadel_session_abc');
+
+        return $server;
     }
 }

@@ -19,6 +19,7 @@ use Zitadel\Auth\Identifier\ZitadelClientId;
 use Zitadel\Auth\Identifier\ZitadelIssuer;
 use Zitadel\Auth\Identifier\ZitadelKeyId;
 use Zitadel\Auth\Identifier\ZitadelScope;
+use Zitadel\Auth\Identifier\ZitadelServerSessionId;
 use Zitadel\Auth\Identifier\ZitadelSessionId;
 use Zitadel\Auth\Identifier\ZitadelUserId;
 use Zitadel\Auth\Internal\SystemClock;
@@ -82,6 +83,21 @@ final class ZitadelFakeIssuer implements ClientInterface
         );
     }
 
+    /** A back-channel logout token for a user, for a server session or for both. */
+    public function logoutToken(?ZitadelUserId $user = null, ?ZitadelServerSessionId $session = null): string
+    {
+        $now = $this->now();
+
+        return $this->sign([
+            'aud' => ['app'],
+            'jti' => bin2hex(random_bytes(16)),
+            'exp' => $now + 60,
+            'events' => ['http://schemas.openid.net/event/backchannel-logout' => new \stdClass()],
+            ...($user === null ? [] : ['sub' => $user->value]),
+            ...($session === null ? [] : ['sid' => $session->value]),
+        ], $now, 'logout+jwt');
+    }
+
     /** A fake issuer with the factories of `nyholm/psr7`. */
     public static function create(?ClockInterface $clock = null): self
     {
@@ -131,8 +147,8 @@ final class ZitadelFakeIssuer implements ClientInterface
             clock: $this->clock ?? new SystemClock(),
             team: $user->team,
             authTime: $now,
-            acr: 'pwd',
-            amr: ['pwd'],
+            acr: $user->mfa ? 'mfa' : 'pwd',
+            amr: $user->mfa ? ['pwd', 'mfa'] : ['pwd'],
             claims: new ZitadelClaims($this->claims($user, $now)),
         );
     }
@@ -149,7 +165,7 @@ final class ZitadelFakeIssuer implements ClientInterface
 
         return [
             'sub' => $user->id->value,
-            ...($user->service ? [] : ['auth_time' => $now, 'acr' => 'pwd', 'amr' => ['pwd']]),
+            ...($user->service ? [] : ['auth_time' => $now, 'acr' => $user->mfa ? 'mfa' : 'pwd', 'amr' => $user->mfa ? ['pwd', 'mfa'] : ['pwd']]),
             ...($user->team === null ? [] : ['urn:zitadel:iam:user:resourceowner:id' => $user->team->value]),
             ...($roles === [] ? [] : ['urn:zitadel:iam:org:project:roles' => $roles]),
             ...($scopes === '' ? [] : ['scope' => $scopes]),

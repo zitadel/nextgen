@@ -2,20 +2,17 @@ import dns from "node:dns";
 import { ZitadelAuth } from "../../src/auth.ts";
 import { ZitadelSealer } from "../../src/credential/credential.ts";
 import type { ZitadelAuthError } from "../../src/failure/failure.ts";
-import { ZitadelResourceUrl } from "../../src/identifier/identifiers.ts";
-import {
-  ZitadelMcpClient,
-  type ZitadelMcpClientOptions,
-  ZitadelMemoryTokenStore,
-} from "../../src/mcp/client.ts";
-import { ZitadelFakeIssuer, ZitadelFixedClock } from "../../src/testkit/testkit.ts";
+import { ZitadelResourceUrl } from "../../src/identifier/identifier.ts";
+import { ZitadelMcpClient, type ZitadelMcpClientOptions } from "../../src/mcp/client.ts";
+import { ZitadelMemoryTokenStore } from "../../src/mcp/store.ts";
+import { ZitadelFakeIssuer } from "../../src/testkit/index.ts";
 
 const server = ZitadelResourceUrl.from("https://mcp.example.com/mcp");
 const metadataUrl = "https://mcp.example.com/.well-known/oauth-protected-resource/mcp";
-
 async function setup(
   options: ZitadelMcpClientOptions & { allowedPrivateHosts?: string[] } = {},
   extra: Record<string, unknown> = {},
+  published: string = server,
 ) {
   const issuer = await ZitadelFakeIssuer.create();
   const answers: Response[] = [];
@@ -25,7 +22,7 @@ async function setup(
     const url = new URL(request.url);
     if (url.href === metadataUrl) {
       return Response.json({
-        resource: server,
+        resource: published,
         authorization_servers: [issuer.issuer],
         scopes_supported: ["a"],
       });
@@ -77,20 +74,9 @@ async function setup(
   return { issuer, client, answers, sent, loginUrl, callback, login, auth, stored };
 }
 
-describe("ZitadelMemoryTokenStore", () => {
-  it("gives a value once and not after its life", async () => {
-    const clock = new ZitadelFixedClock();
-    const store = new ZitadelMemoryTokenStore({ clock });
-    await store.put("a", "1", 10);
-    await expect(store.take("a")).resolves.toBe("1");
-    await expect(store.take("a")).resolves.toBeUndefined();
-    await store.put("b", "2", 10);
-    clock.advance(10);
-    await expect(store.get("b")).resolves.toBeUndefined();
-  });
-});
+afterEach(() => vi.restoreAllMocks());
 
-describe("ZitadelMcpClient", () => {
+describe("ConnectLogsInAndCallsTheServer", () => {
   it("asks for a login with PKCE, resource and the scopes of the server", async () => {
     const { client, loginUrl } = await setup();
     const url = await loginUrl(client.connect(server, { owner: "ada" }));
@@ -110,6 +96,58 @@ describe("ZitadelMcpClient", () => {
     );
   });
 
+  it("completes a login once, and only for its owner", async () => {
+    const { client, loginUrl, callback } = await setup();
+    const url = await loginUrl(client.connect(server, { owner: "ada" }));
+    await expect(client.finish(callback(url), { owner: "eve" })).rejects.toMatchObject({
+      code: "callback_invalid",
+    });
+    await expect(client.finish(callback(url), { owner: "ada" })).rejects.toMatchObject({
+      code: "callback_invalid",
+    });
+  });
+
+  it("refuses an answer of another issuer", async () => {
+    const { client, loginUrl, callback } = await setup();
+    const url = await loginUrl(client.connect(server, { owner: "ada" }));
+    const answer = callback(url, "code=c&iss=https://evil.example");
+    await expect(client.finish(answer, { owner: "ada" })).rejects.toMatchObject({
+      code: "issuer_mismatch",
+    });
+  });
+
+  it("have the form and the keys that all libraries share", async () => {
+    const { auth, stored, login } = await setup();
+    await login();
+    const sealer = new ZitadelSealer(auth.config.secrets ?? []);
+    const records = await Promise.all(
+      stored.mock.calls.map(async ([key, value]) => {
+        expect(key).toMatch(/^zitadel:mcp:[0-9a-f]{64}$/);
+        return JSON.parse((await sealer.open("mcp-client", value)) as string) as object;
+      }),
+    );
+    const shared = { owner: "ada", server, issuer: auth.config.issuer };
+    expect(records[0]).toMatchObject({ ...shared, verifier: expect.any(String) });
+    expect(records[1]).toMatchObject({
+      ...shared,
+      clientId: auth.config.clientId,
+      access: expect.any(String),
+      expires: expect.any(Number),
+    });
+    expect(records[1]).not.toHaveProperty("verifier");
+  });
+
+  it("sends a token of the client credentials grant", async () => {
+    const { issuer, client, sent } = await setup();
+    const call = await client.connectService(server);
+    expect((await call(server)).status).toBe(200);
+    const token = issuer.requests.find((one) => one.url.pathname === "/token");
+    expect(token?.body.get("grant_type")).toBe("client_credentials");
+    expect(sent.at(-1)?.headers.get("authorization")).toMatch(/^Bearer /);
+  });
+});
+
+describe("TheTokenStaysBelowTheServerAddress", () => {
   it("never sends the token elsewhere", async () => {
     const { login } = await setup();
     const fetch = await login();
@@ -121,6 +159,40 @@ describe("ZitadelMcpClient", () => {
     });
   });
 
+  it.each(["..%2fadmin", "%2e%2e%2fadmin", "..%5Cadmin", "a%2Fb"])(
+    "never sends the token to the encoded path %s",
+    async (path) => {
+      const { login } = await setup();
+      const fetch = await login();
+      await expect(fetch(`${server}/${path}`)).rejects.toMatchObject({ code: "config_invalid" });
+    },
+  );
+
+  it("takes a server that publishes its address with the default port", async () => {
+    const { client, loginUrl } = await setup({}, {}, "https://mcp.example.com:443/mcp");
+    await expect(loginUrl(client.connect(server, { owner: "ada" }))).resolves.toBeDefined();
+  });
+
+  it.each(["https://mcp.example.com:8443/mcp", "not an address"])(
+    "refuses a server that publishes the address %s",
+    async (published) => {
+      const { client } = await setup({}, {}, published);
+      await expect(client.connect(server, { owner: "ada" })).rejects.toMatchObject({
+        code: "server_refused",
+      });
+    },
+  );
+
+  it("sends the token to no other address", async () => {
+    const { client } = await setup();
+    const call = await client.connectService(server);
+    await expect(call("https://other.example.com/")).rejects.toMatchObject({
+      code: "config_invalid",
+    });
+  });
+});
+
+describe("RenewalAndStepUps", () => {
   it("renews before expiry and after invalid_token", async () => {
     const { login, issuer, answers } = await setup();
     const fetch = await login();
@@ -151,97 +223,6 @@ describe("ZitadelMcpClient", () => {
     await expect(fetch(server)).rejects.toMatchObject({ code: "permission_missing" });
   });
 
-  it("completes a login once, and only for its owner", async () => {
-    const { client, loginUrl, callback } = await setup();
-    const url = await loginUrl(client.connect(server, { owner: "ada" }));
-    await expect(client.finish(callback(url), { owner: "eve" })).rejects.toMatchObject({
-      code: "callback_invalid",
-    });
-    await expect(client.finish(callback(url), { owner: "ada" })).rejects.toMatchObject({
-      code: "callback_invalid",
-    });
-  });
-
-  it("refuses an answer of another issuer", async () => {
-    const { client, loginUrl, callback } = await setup();
-    const url = await loginUrl(client.connect(server, { owner: "ada" }));
-    const answer = callback(url, "code=c&iss=https://evil.example");
-    await expect(client.finish(answer, { owner: "ada" })).rejects.toMatchObject({
-      code: "issuer_mismatch",
-    });
-  });
-
-  it.each([
-    [{ allowedIssuers: [] }, {}, "issuer_not_allowed"],
-    [{}, { code_challenge_methods_supported: [] }, "server_refused"],
-    [{ allowedPrivateHosts: [] }, {}, "server_refused"],
-  ])("fails with %j and %j by %s", async (options, extra, code) => {
-    const { client } = await setup(options as never, extra);
-    const target = "https://127.0.0.1/mcp" as never;
-    const address = "allowedPrivateHosts" in options ? target : server;
-    await expect(client.connect(address, { owner: "ada" })).rejects.toMatchObject({ code });
-  });
-
-  it("refuses a name that does not resolve", async () => {
-    const { client } = await setup({ allowedPrivateHosts: [] });
-    await expect(
-      client.connect("https://nowhere.invalid/mcp" as never, { owner: "ada" }),
-    ).rejects.toMatchObject({
-      code: "server_refused",
-    });
-  });
-
-  it.each([
-    [{ registrations: [] }, "registrations"],
-    [{ redirectUrl: "http://app.example.com/cb" }, "redirectUrl"],
-  ])("refuses to start with %j", async (options, field) => {
-    await expect(setup(options)).rejects.toThrow(`config_invalid (${field})`);
-  });
-});
-
-describe("ZitadelMcpClient connections", () => {
-  afterEach(() => vi.restoreAllMocks());
-
-  it("refuses a name that answers with a private address while it connects", async () => {
-    vi.spyOn(dns, "lookup").mockImplementation(((
-      _host: string,
-      _options: unknown,
-      callback: (error: null, found: readonly object[]) => void,
-    ) => callback(null, [{ address: "169.254.169.254", family: 4 }])) as typeof dns.lookup);
-    const issuer = await ZitadelFakeIssuer.create();
-    const auth = new ZitadelAuth(issuer.config(), { clock: issuer.clock });
-    const client = new ZitadelMcpClient(auth, { store: new ZitadelMemoryTokenStore() });
-    await expect(client.connect(server, { owner: "ada" })).rejects.toMatchObject({
-      code: "server_refused",
-    });
-    expect(dns.lookup).toHaveBeenCalledOnce();
-  });
-});
-
-describe("the stored login and token of the MCP client", () => {
-  it("have the form and the keys that all libraries share", async () => {
-    const { auth, stored, login } = await setup();
-    await login();
-    const sealer = new ZitadelSealer(auth.config.secrets ?? []);
-    const records = await Promise.all(
-      stored.mock.calls.map(async ([key, value]) => {
-        expect(key).toMatch(/^zitadel:mcp:[0-9a-f]{64}$/);
-        return JSON.parse((await sealer.open("mcp-client", value)) as string) as object;
-      }),
-    );
-    const shared = { owner: "ada", server, issuer: auth.config.issuer };
-    expect(records[0]).toMatchObject({ ...shared, verifier: expect.any(String) });
-    expect(records[1]).toMatchObject({
-      ...shared,
-      clientId: auth.config.clientId,
-      access: expect.any(String),
-      expires: expect.any(Number),
-    });
-    expect(records[1]).not.toHaveProperty("verifier");
-  });
-});
-
-describe("the count of new logins", () => {
   it("keeps a token that was renewed while a call was running", async () => {
     const { auth, stored, login, answers, loginUrl, issuer } = await setup();
     const fetch = await login();
@@ -270,17 +251,6 @@ describe("the count of new logins", () => {
     const used = refreshed[0]?.body.get("refresh_token");
     expect(saved).not.toHaveProperty("refresh", used);
   });
-});
-
-describe("ZitadelMcpClient.connectService", () => {
-  it("sends a token of the client credentials grant", async () => {
-    const { issuer, client, sent } = await setup();
-    const call = await client.connectService(server);
-    expect((await call(server)).status).toBe(200);
-    const token = issuer.requests.find((one) => one.url.pathname === "/token");
-    expect(token?.body.get("grant_type")).toBe("client_credentials");
-    expect(sent.at(-1)?.headers.get("authorization")).toMatch(/^Bearer /);
-  });
 
   it("gets a new token once for invalid_token", async () => {
     const { issuer, client, answers } = await setup();
@@ -299,12 +269,76 @@ describe("ZitadelMcpClient.connectService", () => {
     answers.push(new Response(null, { status: 403, headers: header }));
     await expect(call(server)).rejects.toMatchObject({ code: "permission_missing" });
   });
+});
 
-  it("sends the token to no other address", async () => {
-    const { client } = await setup();
-    const call = await client.connectService(server);
-    await expect(call("https://other.example.com/")).rejects.toMatchObject({
-      code: "config_invalid",
+describe("ConnectRefusesPrivateAndPlainAddresses", () => {
+  it.each([
+    [{ allowedIssuers: [] }, {}, "issuer_not_allowed"],
+    [{}, { code_challenge_methods_supported: [] }, "server_refused"],
+    [{ allowedPrivateHosts: [] }, {}, "server_refused"],
+  ] as const)("fails with %j and %j by %s", async (options, extra, code) => {
+    const { client } = await setup(options as never, extra);
+    const target = "https://127.0.0.1/mcp" as never;
+    const address = "allowedPrivateHosts" in options ? target : server;
+    await expect(client.connect(address, { owner: "ada" })).rejects.toMatchObject({ code });
+  });
+
+  it("refuses a name that does not resolve", async () => {
+    const { client } = await setup({ allowedPrivateHosts: [] });
+    await expect(
+      client.connect("https://nowhere.invalid/mcp" as never, { owner: "ada" }),
+    ).rejects.toMatchObject({
+      code: "server_refused",
     });
   });
+
+  it.each([
+    [{ registrations: [] }, "registrations"],
+    [{ redirectUrl: "http://app.example.com/cb" }, "redirectUrl"],
+  ] as const)("refuses to start with %j", async (options, field) => {
+    await expect(setup(options)).rejects.toThrow(`config_invalid (${field})`);
+  });
+});
+
+describe("OnlyPublicAddressesAreDialed", () => {
+  it.each([
+    "127.0.0.1",
+    "::1",
+    "169.254.169.254",
+    "10.0.0.1",
+    "100.100.100.200",
+    "0.0.0.0",
+    "::ffff:127.0.0.1",
+    "64:ff9b::a9fe:a9fe",
+    "64:ff9b:1::a00:1",
+    "2002:7f00:1::",
+    "::127.0.0.1",
+    "198.18.0.1",
+    "198.19.255.1",
+    "192.0.0.192",
+    "240.0.0.1",
+    "2001::1",
+  ])(
+    "refuses a name that answers with a private address while it connects: %s",
+    async (address) => {
+      const lookup = vi
+        .spyOn(dns, "lookup")
+        .mockImplementation(((
+          _host: string,
+          _options: unknown,
+          callback: (error: null, found: readonly object[]) => void,
+        ) =>
+          callback(null, [
+            { address, family: address.includes(":") ? 6 : 4 },
+          ])) as typeof dns.lookup);
+      const issuer = await ZitadelFakeIssuer.create();
+      const auth = new ZitadelAuth(issuer.config(), { clock: issuer.clock });
+      const client = new ZitadelMcpClient(auth, { store: new ZitadelMemoryTokenStore() });
+      await expect(client.connect(server, { owner: "ada" }), address).rejects.toMatchObject({
+        code: "server_refused",
+      });
+      expect(lookup).toHaveBeenCalledOnce();
+      lookup.mockRestore();
+    },
+  );
 });

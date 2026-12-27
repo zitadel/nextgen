@@ -28,7 +28,7 @@ it('lets a login with two factors pass', function (): void {
 it('asks for a stronger login', function (): void {
     $app = zitadelStrongRoute('zitadel', new ZitadelAssurance(mfa: true));
 
-    $response = $app->get('/transfer');
+    $response = $app->send('POST', '/transfer');
 
     expect($response->getHeaderLine('WWW-Authenticate'))->toBe('Bearer error="insufficient_user_authentication", acr_values="mfa"');
 });
@@ -36,9 +36,17 @@ it('asks for a stronger login', function (): void {
 it('asks for a newer login', function (): void {
     $app = zitadelStrongRoute('old', new ZitadelAssurance(maxAge: new \DateInterval('PT5M')));
 
+    $response = $app->send('POST', '/transfer');
+
+    expect($response->getHeaderLine('WWW-Authenticate'))->toBe('Bearer error="insufficient_user_authentication", max_age=300');
+});
+
+it('sends a browser with a weak login to a new login', function (): void {
+    $app = zitadelStrongRoute('zitadel', new ZitadelAssurance(mfa: true));
+
     $response = $app->get('/transfer');
 
-    expect($response->getHeaderLine('WWW-Authenticate'))->toBe('Bearer error="insufficient_user_authentication", max_age="300"');
+    expect($response->getHeaderLine('Location'))->toContain('acr_values=mfa');
 });
 
 it('asks the login server for the strength', function (): void {

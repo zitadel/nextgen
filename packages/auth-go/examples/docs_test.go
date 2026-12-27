@@ -18,7 +18,7 @@ import (
 
 	_ "github.com/gin-gonic/gin"
 
-	_ "go.zitadel.com/auth/ginauth"
+	_ "go.zitadel.com/auth/gin"
 	_ "go.zitadel.com/auth/otelauth"
 )
 
@@ -35,8 +35,8 @@ const context = `func _(t *testing.T, ctx context.Context, w http.ResponseWriter
 `
 
 var paths = map[string]string{
-	"auth": "go.zitadel.com/auth", "ginauth": "go.zitadel.com/auth/ginauth", "otelauth": "go.zitadel.com/auth/otelauth",
-	"mcpauth": "go.zitadel.com/auth/mcpauth", "gin": "github.com/gin-gonic/gin",
+	"auth": "go.zitadel.com/auth", "ginauth": "go.zitadel.com/auth/gin", "otelauth": "go.zitadel.com/auth/otelauth",
+	"mcpauth": "go.zitadel.com/auth/mcp", "gin": "github.com/gin-gonic/gin",
 	"mcp": "github.com/modelcontextprotocol/go-sdk/mcp", "context": "context", "errors": "errors", "fmt": "fmt",
 	"log": "log", "http": "net/http", "os": "os", "time": "time", "testing": "testing",
 }

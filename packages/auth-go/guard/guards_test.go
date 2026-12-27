@@ -3,13 +3,18 @@ package guard_test
 import (
 	"context"
 	"errors"
+	"go.zitadel.com/auth/config"
+	"go.zitadel.com/auth/credential"
 	"go.zitadel.com/auth/failure"
 	"go.zitadel.com/auth/identifier"
 	"go.zitadel.com/auth/permission"
 	"go.zitadel.com/auth/port"
 	"go.zitadel.com/auth/session"
 	"go.zitadel.com/auth/telemetry"
+	"io"
 	"net/http"
+	"net/http/httptest"
+	"net/url"
 	"testing"
 	"time"
 
@@ -167,5 +172,160 @@ func TestPermissionGuard(t *testing.T) {
 	}
 	if _, err := guards.Permission(permission.Scope("a"), object); !errors.Is(err, failure.CodeConfigInvalid) {
 		t.Error("an object without a decider", err)
+	}
+}
+
+// A role belongs to a team. Without an active team, no role counts.
+func TestARoleGuardNeedsATeam(t *testing.T) {
+	t.Parallel()
+	admin, err := guard.NewGuards(parts()).Role("admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ada := testkit.NewFakeUser("ada", testkit.WithRole("admin"))
+	if w := serve(admin, ada.Request(http.MethodGet, "/")); w.Code != http.StatusForbidden {
+		t.Error(w.Code)
+	}
+}
+
+// hosted are the parts of the hosted mode. The server answers each probe with
+// the status, and with a user of the project on 200.
+func hosted(t *testing.T, status int) guard.ZitadelGuardParts {
+	t.Helper()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(status)
+		_, _ = io.WriteString(w, `{"session_id":"s","project_id":"abc","user_id":"ada"}`)
+	}))
+	t.Cleanup(server.Close)
+	secret, _ := credential.NewSecret("x")
+	source, err := session.NewHosted("abc", secret, server.Client(), time.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	address, _ := url.Parse(server.URL)
+	return guard.ZitadelGuardParts{
+		Sessions: session.NewSessions(source.ForServer(address, false), nil, time.Now, nil),
+		Dialect:  dialect.NewV4(), LoginPath: "/login",
+	}
+}
+
+func decide(g guard.ZitadelGuard, method, target string) *httptest.ResponseRecorder {
+	r := httptest.NewRequest(method, target, nil)
+	r.AddCookie(&http.Cookie{Name: "__Host-zitadel_session_abc", Value: "tok"})
+	w := httptest.NewRecorder()
+	g.Decide(r).Write(w, r)
+	return w
+}
+
+func TestAHostedUserPassesTheLoginGuard(t *testing.T) {
+	t.Parallel()
+	r := httptest.NewRequest(http.MethodGet, "/a", nil)
+	r.AddCookie(&http.Cookie{Name: "__Host-zitadel_session_abc", Value: "tok"})
+	p, ok := guard.NewGuards(hosted(t, http.StatusOK)).Login().Decide(r).Principal()
+	if !ok || p.ID() != "ada" {
+		t.Fatal(p.ID(), ok)
+	}
+}
+
+func TestAHostedGuardSendsToTheLoginPage(t *testing.T) {
+	t.Parallel()
+	parts := hosted(t, http.StatusUnauthorized)
+	parts.SignIn = config.ZitadelSignInOptions{TeamID: "acme"}
+	w := decide(guard.NewGuards(parts).Login(), http.MethodGet, "/reports?tab=open")
+	if w.Code != http.StatusFound || w.Header().Get("Location") != "/login?next=%2Freports%3Ftab%3Dopen&team_id=acme" {
+		t.Fatal(w.Code, w.Header())
+	}
+	// The refused cookie is cleared, and no cache keeps that answer.
+	if c := w.Result().Cookies(); len(c) != 1 || c[0].MaxAge >= 0 || w.Header().Get("Cache-Control") != "private, no-store" {
+		t.Fatal(w.Header())
+	}
+}
+
+func TestAGuardCanHaveItsOwnSignInOptions(t *testing.T) {
+	t.Parallel()
+	g := guard.NewGuards(hosted(t, http.StatusUnauthorized)).
+		Login(guard.WithSignIn(config.ZitadelSignInOptions{FlowPurpose: "reauth"}))
+	if w := decide(g, http.MethodGet, "/a"); w.Header().Get("Location") != "/login?flow_purpose=reauth&next=%2Fa" {
+		t.Fatal(w.Header())
+	}
+}
+
+func TestAHostedGuardRefusesAWrite(t *testing.T) {
+	t.Parallel()
+	if w := decide(guard.NewGuards(hosted(t, http.StatusUnauthorized)).Login(), http.MethodPost, "/a"); w.Code != http.StatusUnauthorized {
+		t.Fatal(w.Code)
+	}
+}
+
+func TestALoginPageBehindItsGuardIsAnError(t *testing.T) {
+	t.Parallel()
+	if w := decide(guard.NewGuards(hosted(t, http.StatusUnauthorized)).Login(), http.MethodGet, "/login/"); w.Code != http.StatusInternalServerError {
+		t.Fatal(w.Code, w.Header())
+	}
+}
+
+func TestAHostedGuardAnswers503WithoutAVerdict(t *testing.T) {
+	t.Parallel()
+	w := decide(guard.NewGuards(hosted(t, http.StatusInternalServerError)).Login(), http.MethodGet, "/a")
+	if w.Code != http.StatusServiceUnavailable || len(w.Result().Cookies()) != 0 {
+		t.Fatal(w.Code, w.Header())
+	}
+}
+
+func TestSignedOutGuard(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		status, code int
+		target, to   string
+	}{
+		"signed in":     {200, http.StatusFound, "/login", "/home"},
+		"signed out":    {401, http.StatusOK, "/login", ""},
+		"undecided":     {500, http.StatusOK, "/login", ""},
+		"flow":          {200, http.StatusOK, "/login?flow=1", ""},
+		"auth request":  {200, http.StatusOK, "/login?auth_request=1", ""},
+		"reauth":        {200, http.StatusOK, "/login?flow_purpose=reauth", ""},
+		"another login": {200, http.StatusFound, "/login?flow_purpose=login", "/home"},
+		"own target":    {200, http.StatusInternalServerError, "/home/", ""},
+	} {
+		g, err := guard.NewGuards(hosted(t, c.status)).SignedOut("/home")
+		if err != nil {
+			t.Fatal(err)
+		}
+		w := decide(g, http.MethodGet, c.target)
+		if w.Code != c.code || w.Header().Get("Location") != c.to {
+			t.Error(name, w.Code, w.Header())
+		}
+	}
+}
+
+func TestAVisitorOfTheSignedOutPageHasNoCaller(t *testing.T) {
+	t.Parallel()
+	for name, status := range map[string]int{"signed out": 401, "undecided": 500} {
+		g, err := guard.NewGuards(hosted(t, status)).SignedOut("/home")
+		if err != nil {
+			t.Fatal(err)
+		}
+		r := httptest.NewRequest(http.MethodGet, "/login", nil)
+		r.AddCookie(&http.Cookie{Name: "__Host-zitadel_session_abc", Value: "tok"})
+		reached := false
+		guard.Middleware(g)(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+			reached = true
+			if p, ok := guard.PrincipalFrom(r.Context()); ok {
+				t.Error(name, p)
+			}
+			if s, ok := session.From(r.Context()); ok {
+				t.Error(name, s)
+			}
+		})).ServeHTTP(httptest.NewRecorder(), r)
+		if !reached {
+			t.Error(name, "did not pass")
+		}
+	}
+}
+
+func TestASignedOutGuardNeedsALocalTarget(t *testing.T) {
+	t.Parallel()
+	if _, err := guard.NewGuards(hosted(t, 200)).SignedOut("//evil.example"); !errors.Is(err, failure.CodeConfigInvalid) {
+		t.Fatal(err)
 	}
 }

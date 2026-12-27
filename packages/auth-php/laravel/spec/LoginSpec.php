@@ -25,7 +25,7 @@ it('sends a guest of auth:zitadel to the login and back', function (): void {
 it('answers 401 to a guest that is not a browser', function (): void {
     $app = SpecFixture::start();
 
-    $response = $app->send('GET', '/orders', ['HTTP_ACCEPT' => 'application/json']);
+    $response = $app->send('POST', '/submit', ['HTTP_ACCEPT' => 'application/json']);
 
     expect($response->getStatusCode())->toBe(401);
 });

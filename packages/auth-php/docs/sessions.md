@@ -8,7 +8,7 @@ A `ZitadelUserSession` is the login of one person. It never changes: each change
 | --- | --- | --- |
 | `ZitadelCookieSession` (default) | The whole session, sealed, in up to 9 parts | No |
 | `ZitadelStoredSession` | The sealed session ID | Yes, when the store implements `ZitadelSessionIndexInterface` |
-| `ZitadelHostedSession` | The session token of ZITADEL | No, see [web components](web-components.md) |
+| `ZitadelHostedSession` | The session token of ZITADEL | No, see [hosted mode](web-components.md) |
 
 `ZitadelStoredSession` takes your store. `ZitadelMemoryStore` is for tests.
 

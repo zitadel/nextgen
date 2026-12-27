@@ -12,27 +12,31 @@ use Psr\Http\Message\ServerRequestInterface;
  */
 final readonly class ZitadelCookie
 {
-    /** @param int $maxAge seconds; zero or less deletes the cookie */
+    /** @param int|null $maxAge seconds; zero or less deletes the cookie, null keeps it for the browser session */
     public function __construct(
         public string $name,
         #[\SensitiveParameter]
         public string $value,
-        public int $maxAge,
+        public ?int $maxAge,
         public bool $secure = true,
     ) {}
 
     public function toHeader(): string
     {
         return sprintf(
-            '%s=%s; Path=/; Max-Age=%d; HttpOnly%s; SameSite=Lax',
+            '%s=%s; Path=/%s; HttpOnly%s; SameSite=Lax',
             $this->name,
             $this->value,
-            max(0, $this->maxAge),
+            $this->maxAge === null ? '' : '; Max-Age=' . max(0, $this->maxAge),
             $this->secure ? '; Secure' : '',
         );
     }
 
-    /** @param list<self> $cookies */
+    /**
+     * A response that writes a cookie of a session is kept by no cache.
+     *
+     * @param list<self> $cookies
+     */
     #[\NoDiscard]
     public static function apply(array $cookies, ResponseInterface $response): ResponseInterface
     {
@@ -40,7 +44,7 @@ final readonly class ZitadelCookie
             $response = $response->withAddedHeader('Set-Cookie', $cookie->toHeader());
         }
 
-        return $response;
+        return $cookies === [] ? $response : $response->withHeader('Cache-Control', 'private, no-store');
     }
 
     /** The value of a cookie of the request, or null. */

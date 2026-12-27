@@ -7,7 +7,6 @@ export {
   ZitadelJwt,
   type ZitadelJwtExpectation,
   ZitadelKeyFileSigner,
-  ZitadelKeySet,
   ZitadelPemDecrypter,
   ZitadelPemSigner,
   type ZitadelPublicKey,
@@ -15,3 +14,4 @@ export {
   ZitadelStandardAlgorithms,
   ZitadelThumbprint,
 } from "./jose.ts";
+export { ZitadelKeySet } from "./keyset.ts";

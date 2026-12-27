@@ -11,7 +11,7 @@ cp -R "$repo/packages/auth-php" "$repo/packages/auth-testdata" "$work/"
 
 export COMPOSER_ROOT_VERSION=dev-main
 
-for package in "$work/auth-php" "$work/auth-php/laravel"; do
+for package in "$work/auth-php" "$work/auth-php/laravel" "$work/auth-php/symfony"; do
   cd "$package"
   for bound in --prefer-lowest --prefer-stable; do
     composer update "$bound" --no-interaction --no-progress

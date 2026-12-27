@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeSet, HashMap};
 use std::fmt::Write as _;
-use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
+use std::net::{IpAddr, Ipv6Addr};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -60,13 +60,21 @@ fn private(ip: IpAddr) -> bool {
                 || a >= 240
                 // RFC 6598, which some clouds use for their metadata service.
                 || (a == 100 && (64..128).contains(&b))
-                || v4 == Ipv4Addr::new(192, 0, 0, 192)
+                // RFC 6890, for protocol assignments.
+                || v4.octets()[..3] == [192, 0, 0]
+                // RFC 2544, for tests of network devices.
+                || (a == 198 && (b == 18 || b == 19))
         }
         IpAddr::V6(v6) => {
             let first = v6.segments()[0];
             v6.is_loopback()
                 || v6 == Ipv6Addr::UNSPECIFIED
                 || v6.is_multicast()
+                // 6to4 and the old IPv4-compatible form carry an IPv4 address.
+                || first == 0x2002
+                // Teredo does too.
+                || v6.segments()[..2] == [0x2001, 0]
+                || v6.segments().iter().take(6).all(|s| *s == 0)
                 || (first & 0xfe00) == 0xfc00
                 || (first & 0xffc0) == 0xfe80
                 // The NAT64 prefix reaches IPv4 addresses.
@@ -195,7 +203,14 @@ impl Record {
         if let Some(refresh) = &set.refresh_token {
             refresh.reveal().clone_into(&mut self.refresh);
         }
-        self.expires = set.expires_at;
+        // A server that names no lifetime gets one hour, as in the other libraries.
+        self.expires = if set.expires_at == 0 {
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |d| d.as_secs() + 3600)
+        } else {
+            set.expires_at
+        };
     }
 }
 
@@ -776,6 +791,33 @@ where
     }
 }
 
+/// True when a server can read the path of the address in another way than it looks.
+pub(super) fn disguised(url: &str) -> bool {
+    let path = url
+        .split(['?', '#'])
+        .next()
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    path.contains('\\')
+        || path.contains("%2f")
+        || path.contains("%5c")
+        || path
+            .split('/')
+            .any(|s| matches!(s.replace("%2e", ".").as_str(), "." | ".."))
+}
+
+/// True when the address is the server or below its path.
+fn within(server: &Url, url: &str) -> bool {
+    if disguised(url) {
+        return false;
+    }
+    Url::parse(url).is_ok_and(|u| {
+        let path = server.path().trim_end_matches('/');
+        u.origin() == server.origin()
+            && (u.path().trim_end_matches('/') == path || u.path().starts_with(&format!("{path}/")))
+    })
+}
+
 struct Link {
     settings: Arc<Settings>,
     owner: String,
@@ -786,12 +828,7 @@ struct Link {
 
 impl Link {
     fn covers(&self, url: &str) -> bool {
-        Url::parse(url).is_ok_and(|u| {
-            let path = self.server.path().trim_end_matches('/');
-            u.origin() == self.server.origin()
-                && (u.path().trim_end_matches('/') == path
-                    || u.path().starts_with(&format!("{path}/")))
-        })
+        within(&self.server, url)
     }
 
     fn name(&self) -> String {
@@ -1161,70 +1198,5 @@ where
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn internal_addresses_are_private() {
-        for ip in [
-            "127.0.0.1",
-            "10.0.0.1",
-            "169.254.169.254",
-            "100.100.100.200",
-            "192.168.1.1",
-            "::1",
-            "fd00::1",
-            "fe80::1",
-            "::ffff:127.0.0.1",
-            "64:ff9b::a9fe:a9fe",
-        ] {
-            assert!(private(ip.parse().unwrap()), "{ip}");
-        }
-        assert!(!private("93.184.216.34".parse().unwrap()));
-        assert!(!private("2606:4700::1111".parse().unwrap()));
-    }
-
-    #[tokio::test]
-    async fn no_request_reaches_a_private_address() {
-        struct Sent;
-        #[async_trait]
-        impl ZitadelHttpClient for Sent {
-            async fn send(&self, _: http::Request<Bytes>) -> Result<http::Response<Bytes>> {
-                Ok(http::Response::new(Bytes::new()))
-            }
-        }
-        let guard = Guard {
-            inner: Arc::new(Sent),
-            allowed: vec!["dev.internal".to_owned()].into(),
-            resolve: false,
-        };
-        let send = async |address: &str| {
-            let request = http::Request::get(address).body(Bytes::new()).unwrap();
-            guard.send(request).await
-        };
-        for refused in [
-            "https://127.0.0.1/",
-            "https://[::1]/",
-            "http://169.254.169.254/",
-        ] {
-            assert!(send(refused).await.is_err(), "{refused}");
-        }
-        for allowed in ["https://93.184.216.34/", "https://dev.internal/"] {
-            assert!(send(allowed).await.is_ok(), "{allowed}");
-        }
-    }
-
-    #[test]
-    fn an_mcp_server_address_loses_its_trailing_slash() {
-        assert_eq!(
-            address(&canonical("https://m.test/").unwrap()),
-            "https://m.test"
-        );
-        assert_eq!(
-            address(&canonical("https://m.test/a/").unwrap()),
-            "https://m.test/a"
-        );
-        assert!(canonical("http://m.test/a").is_err());
-        assert!(canonical("https://m.test/a#f").is_err());
-    }
-}
+#[path = "client_test.rs"]
+mod tests;

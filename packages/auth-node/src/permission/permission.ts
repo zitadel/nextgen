@@ -1,6 +1,6 @@
 import type { ZitadelPrincipal } from "../dialect/dialect.ts";
 import { ZitadelAuthError } from "../failure/failure.ts";
-import type { ZitadelRole, ZitadelScope, ZitadelTeamId } from "../identifier/identifiers.ts";
+import type { ZitadelRole, ZitadelScope, ZitadelTeamId } from "../identifier/identifier.ts";
 import type { ZitadelCallOptions } from "../port/port.ts";
 
 /**
@@ -121,7 +121,7 @@ export class ZitadelRoleDecider implements ZitadelDecider {
   async decide(questions: readonly ZitadelQuestion[]): Promise<readonly ZitadelAnswer[]> {
     return questions.map(({ principal, subject, team }) => {
       if (subject.kind !== "role") {
-        return no("not a role");
+        throw new ZitadelAuthError("config_invalid", { field: "decider" });
       }
       return principal.holds(subject, team) ? { allowed: true } : no("role missing");
     });
@@ -140,11 +140,12 @@ export class ZitadelScopeDecider implements ZitadelDecider {
   readonly answers: readonly ZitadelSubject["kind"][] = ["scope"];
 
   async decide(questions: readonly ZitadelQuestion[]): Promise<readonly ZitadelAnswer[]> {
-    return questions.map(({ principal, subject }) =>
-      subject.kind === "scope" && principal.hasScope(subject)
-        ? { allowed: true }
-        : no("scope missing"),
-    );
+    return questions.map(({ principal, subject }) => {
+      if (subject.kind !== "scope") {
+        throw new ZitadelAuthError("config_invalid", { field: "decider" });
+      }
+      return principal.hasScope(subject) ? { allowed: true } : no("scope missing");
+    });
   }
 }
 
@@ -192,8 +193,11 @@ export class ZitadelPermissions implements ZitadelDecider {
         indexes.map((index) => questions[index] as ZitadelQuestion),
         options,
       );
+      if (found.length !== indexes.length) {
+        throw new ZitadelAuthError("server_refused", {});
+      }
       indexes.forEach((index, position) => {
-        // Only a true `allowed` allows, so a short or odd answer denies.
+        // Only a true `allowed` allows, so an odd answer denies.
         const answer = found[position];
         answers[index] =
           answer?.allowed === true

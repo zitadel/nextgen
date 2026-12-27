@@ -25,7 +25,35 @@ export default new ZitadelMcpGate(auth, createMcpHandler(createServer), {
 });
 ```
 
-A rule has `public`, `roles`, `scopes`, `permission`, `team`, or `login`. A tool without a rule needs a valid token. `caller(context)` gives the user inside a tool.
+A rule has `public`, `roles`, `scopes`, `callers`, `team`, `login`, or `visibleToEveryone`. A tool without a rule needs a valid token. `caller(context)` gives the user inside a tool. A role counts only in the active team of the caller, so a caller without a team has no role. The role guard and the protected resource follow the same rule.
+
+To let a policy decision point allow or refuse a tool, put `coaz(...)` in its `_meta` and set the `coaz` option of the gate. A mapping without the `coaz` option gives 500, so that the tool never runs unchecked.
+
+## What the gate does
+
+By default the list methods show only what the caller can call. A caller without a token can list. It sees the `public` entries, the entries with no rule and no mapping, and the entries that are visible to everyone. An entry that needs only one more scope or a stronger login stays in the list, so the client learns how to get it. With `coaz`, the gate asks the decision point about each listed entry of a caller with a token, except templates and mappings that read arguments.
+
+You decide who sees an entry. The `visibleToEveryone` option of the gate sets it for all entries, default `false`. `visibleToEveryone` in a rule overrides it for one tool, prompt or resource. An entry that is visible to everyone is listed also to a caller who cannot call it. A resource that templates also match is listed this way only when each of these rules allows it. `public` stands alone, so it takes no `visibleToEveryone`. Visibility never lets a call pass.
+
+```ts
+import { rule } from "@zitadel/auth/mcp";
+
+rule({ roles: ["admin"], visibleToEveryone: true });
+```
+
+Set `anonymousListing` to `false` to refuse each list without a token.
+
+The gate filters every list that leaves the server, also one that a stream replays after `Last-Event-ID` or that answers another request. It reads all pages and returns them as one list without a cursor. A server with more than 100 pages gets the error -32603, and so does a list that the gate cannot read.
+
+A call needs a token for each entry that is not `public` or has a mapping. A caller without a token can also read and end a session that was opened without a token, unless `anonymousListing` is `false`. At most 1,000 such sessions are open at a time. One more gets 429. A session without use for 30 minutes no longer counts.
+
+A resource template serves an address only as a handler reads it: without dot or empty segments, backslash, fragment, needless percent encoding or upper case scheme. An address that differs from a single resource only in its query, its trailing slash, a user before the host, or a dot after the host is refused. The gate answers 400 to a key that repeats or differs from a protocol key, or from a declared argument, only in its letter case.
+
+A server that keeps sessions, and answers a list only inside one, is asked for its rules in the session of the caller, after the gate has checked that the caller owns it.
+
+A browser request must come from an allowed `Origin`, else it gets 403. The origin of `resourceUrl` is always allowed. Set `origins` for web clients on other origins. A default port (`:443` or `:80`) counts as no port, also in the `Host` header. The gate answers the CORS preflight of an allowed origin and adds the CORS headers, so your application adds none. The preflight allows each `Mcp-Param-*` header that the browser asks for.
+
+One `subscriptions/listen` call can name 19 resources at most. A server session belongs to the caller who opened it. Anybody else gets 404. A session that was opened without a token goes to the first caller who sends a token, so a client can log in without a new session. That also ends the GET stream that was opened without a token. After that, each other caller gets 404, also one without a token. Several servers need a shared cache and a shared locker for this.
 
 ## Connect to a protected server
 

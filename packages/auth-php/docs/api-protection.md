@@ -49,7 +49,7 @@ A token counts as a person when it has `auth_time`, `acr`, `amr` or `sid`, or wh
 
 ## Answers
 
-A request without a token gets 401 with `resource_metadata` in `WWW-Authenticate`; a bad or expired token gets 401 with `error="invalid_token"`; a missing scope gets 403 with `error="insufficient_scope"`; a missing role or a wrong kind of caller gets 403; an unreachable server gets 503. A token in the query, or two `Authorization` headers, gets 400 (RFC 6750). A token that is bound to a key (`cnf`) is refused.
+A request without a token gets 401 with `resource_metadata` in `WWW-Authenticate`; a bad or expired token gets 401 with `error="invalid_token"`; a missing scope gets 403 with `error="insufficient_scope"`; a missing role or a wrong kind of caller gets 403; an unreachable server gets 503. A token in the query, or two `Authorization` headers, gets 400 (RFC 6750). A token that is bound to a key (`cnf`) is refused, unless one of the `proofs` checks that key.
 
 ## Local or at the server
 
@@ -88,7 +88,7 @@ function adminOnly(ZitadelProtectedResource $api): ZitadelAllGuards
 
 ## A stronger login for one action (RFC 9470)
 
-`stepUp()` on `$auth->guards`, or `ZitadelAssuranceGuard` without web login, answers 401 with `error="insufficient_user_authentication"`, `acr_values` and `max_age`.
+`stepUp()` redirects a GET or HEAD request of a session to a new login. For a token, for another method, or without web login, it answers 401 with `error="insufficient_user_authentication"`, `acr_values` and `max_age`.
 
 ```php
 use Zitadel\Auth\Authorize\ZitadelAssurance;
@@ -107,7 +107,7 @@ function transfer(ZitadelAuth $auth, ZitadelProtectedResource $api): ZitadelAllG
 
 ## Signed requests (RFC 9421)
 
-`ZitadelHttpSignatureChecker` accepts only requests that a known sender signed over the method, the address, the token and the digest of the body. With a replay guard, each signature works once.
+`ZitadelHttpSignatureChecker` accepts only requests that a known sender signed over the method, the address, the token and the digest of the body. An empty body needs a digest too, except for GET and HEAD. It refuses `multipart` requests, because PHP does not give their bytes. With a replay guard, each signature works once.
 
 ```php
 use Zitadel\Auth\Identifier\ZitadelResourceUrl;
@@ -122,19 +122,23 @@ function signedOnly(ZitadelAuth $auth, ZitadelPublicKey $sender): ZitadelProtect
     $checker = new ZitadelHttpSignatureChecker(
         [$sender],
         $auth->services->clock,
-        new \DateInterval('PT1M'),
         new ZitadelReplayGuard($auth->services->cache),
+        new \DateInterval('PT1M'),
     );
 
     return $auth->resource(new ZitadelResourceUrl('https://api.example.com/webhooks'), proofs: [$checker]);
 }
 ```
 
+The checker accepts each signature once. Give the replay guard a cache that all servers share. A cache in memory does not work with PHP-FPM, because each request starts with an empty one.
+
+The introspection answer of the server must have `exp` and `iss`. An answer with the `token_type` `refresh_token` is refused.
+
 The sending side is in [tokens](tokens.md).
 
 ## Webhooks of ZITADEL
 
-`ZitadelWebhookVerifier` checks the `ZITADEL-Signature` header and the age of the call, and with a cache it accepts each call once. It returns the body.
+`ZitadelWebhookVerifier` checks the `ZITADEL-Signature` header and the age of the call, and it accepts each call once. Give it a cache that all servers share. It returns the body.
 
 ```php
 use Psr\Http\Message\ServerRequestInterface;

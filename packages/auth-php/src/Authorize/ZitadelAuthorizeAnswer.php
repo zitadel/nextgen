@@ -17,6 +17,8 @@ final readonly class ZitadelAuthorizeAnswer
         public string $state,
         public ZitadelIssuer $issuer,
         public bool $issuerRequired = false,
+        #[\SensitiveParameter]
+        public ?string $verifier = null,
     ) {}
 
     /** Null when the parameter is missing or is not one text. */

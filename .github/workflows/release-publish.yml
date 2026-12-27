@@ -239,7 +239,8 @@ jobs:
           owner: zitadel
           repositories: |
             auth-php
-            laravel-auth
+            auth-laravel
+            auth-symfony
 
       - name: Publish the auth libraries
         if: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && ! inputs.dry_run) }}

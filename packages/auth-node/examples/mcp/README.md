@@ -13,4 +13,6 @@ To start this server, run `pnpm install` and `pnpm turbo run build --filter=@zit
 | `add_todo` | An editor of the list |
 | `delete_todo` | An owner of the list |
 
+A client sees all four tools before the login, because the gate has `visibleToEveryone`. Each call is still checked.
+
 The gate asks about the list that the call names. The tool `delete_todo` then looks for the to-do in that list only. Without this check, the owner of one list can delete a to-do of another list.

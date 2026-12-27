@@ -13,12 +13,15 @@ use Zitadel\Auth\Dialect\ZitadelPrincipal;
 use Zitadel\Auth\Failure\ZitadelTemporaryException;
 use Zitadel\Auth\Failure\ZitadelTokenInvalidException;
 use Zitadel\Auth\Port\ZitadelHttp;
+use Zitadel\Auth\Proxy\ZitadelHostedProxy;
 use Zitadel\Auth\Session\ZitadelCookie;
 use Zitadel\Auth\Session\ZitadelSessions;
 use Zitadel\Auth\Session\ZitadelUserSession;
 
 /**
- * Loads and renews the session before the handler runs, and writes the cookies.
+ * Loads and renews the session before the handler runs, and writes the cookies. In the hosted mode
+ * it does not ask ZITADEL for the calls that the proxy passes on or for logout, and a session that
+ * cannot be read does not stop a public page.
  */
 final readonly class ZitadelSessionMiddleware implements MiddlewareInterface
 {
@@ -31,14 +34,26 @@ final readonly class ZitadelSessionMiddleware implements MiddlewareInterface
     #[\Override]
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
-        try {
-            [$session, $cookies] = $this->sessions->fresh($request);
-        } catch (ZitadelTemporaryException) {
-            return $this->http->responseFactory->createResponse(503)->withHeader('Retry-After', '5');
-        }
+        $hosted = $this->sessions->hosted();
         $request = $request
             ->withoutAttribute(ZitadelUserSession::class)
-            ->withoutAttribute(ZitadelPrincipal::class);
+            ->withoutAttribute(ZitadelPrincipal::class)
+            ->withoutAttribute(ZitadelSessions::CHECKED);
+        if ($hosted && self::ownRoute($request->getUri()->getPath())) {
+            return $handler->handle($request);
+        }
+        $checked = true;
+        try {
+            [$session, $cookies] = $this->sessions->fresh($request);
+        } catch (ZitadelTemporaryException $e) {
+            if (!$hosted) {
+                return $this->http->responseFactory->createResponse(503)->withHeader('Retry-After', '5');
+            }
+            [$session, $cookies, $checked] = [null, [], $e];
+        }
+        if ($hosted) {
+            $request = $request->withAttribute(ZitadelSessions::CHECKED, $checked);
+        }
         if ($session !== null) {
             $request = $request->withAttribute(ZitadelUserSession::class, $session);
             try {
@@ -58,5 +73,11 @@ final readonly class ZitadelSessionMiddleware implements MiddlewareInterface
             array_values(array_filter($cookies, static fn(ZitadelCookie $c): bool => !in_array($c->name, $set, true))),
             $response,
         );
+    }
+
+    private static function ownRoute(string $path): bool
+    {
+        return str_starts_with($path, ZitadelHostedProxy::PATH . '/') || str_starts_with($path, ZitadelHostedProxy::WELL_KNOWN_PATH)
+            || rtrim($path, '/') === ZitadelRouteHandler::LOGOUT;
     }
 }

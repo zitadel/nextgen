@@ -1,15 +1,16 @@
-import { ZitadelScope } from "../../src/identifier/identifiers.ts";
-import { ZitadelProjectId } from "../../src/identifier/identifiers.ts";
-import { ZitadelResourceUrl } from "../../src/identifier/identifiers.ts";
-import { readFileSync } from "node:fs";
 import { ZitadelAuth } from "../../src/auth.ts";
-import { ZitadelSealer, ZitadelSecret } from "../../src/credential/credential.ts";
-import { ZitadelAttemptCookie, ZitadelReturnTo } from "../../src/login/login.ts";
-import { createServices } from "../../src/port/port.ts";
+import {
+  ZitadelProjectId,
+  ZitadelResourceUrl,
+  ZitadelScope,
+  ZitadelTeamId,
+} from "../../src/identifier/identifier.ts";
 import type { ZitadelAuthOptions } from "../../src/options.ts";
-import { ZitadelFakeIssuer } from "../../src/testkit/testkit.ts";
+import { ZitadelFakeUser } from "../../src/testkit/fakes.ts";
+import { ZitadelFakeIssuer } from "../../src/testkit/issuer.ts";
 
 const callback = "https://app.example.com/auth/callback";
+const cookieOf = (cookies: readonly string[]) => cookies[0]?.split(";")[0] as string;
 
 async function setup(options: ZitadelAuthOptions = {}) {
   const issuer = await ZitadelFakeIssuer.create();
@@ -23,7 +24,7 @@ async function setup(options: ZitadelAuthOptions = {}) {
     const location = new URL(redirect.location);
     issuer.nonce = location.searchParams.get("nonce") as string;
     const state = location.searchParams.get("state") as string;
-    const cookie = redirect.cookies[0]?.split(";")[0] as string;
+    const cookie = cookieOf(redirect.cookies);
     const answer = (query = `code=c&state=${state}`) =>
       new Request(`${callback}?${query}`, { headers: { cookie } });
     return { redirect, location, state, answer };
@@ -31,31 +32,18 @@ async function setup(options: ZitadelAuthOptions = {}) {
   return { issuer, auth, begin };
 }
 
-describe("ZitadelReturnTo", () => {
-  it.each(["/orders?a=1#b", "/"])("keeps %s", (value) => {
-    expect(ZitadelReturnTo.resolve(value, callback, "/d")).toBe(value);
-  });
+async function fresh() {
+  const issuer = await ZitadelFakeIssuer.create();
+  const auth = new ZitadelAuth(issuer.config(), { fetch: issuer.fetch, clock: issuer.clock });
+  return { issuer, auth };
+}
 
-  it.each([
-    undefined,
-    "https://evil.example",
-    "//evil.example",
-    "/\\evil.com",
-    "\\\\evil.com",
-    "/%5Cevil.com",
-    "/a\tb",
-    "/a\nb",
-    "orders",
-  ])("refuses %j", (value) => {
-    expect(ZitadelReturnTo.resolve(value, callback, "/d")).toBe("/d");
-  });
-});
-
-describe("ZitadelLogin", () => {
+describe("Login", () => {
   it("starts with PKCE, state, nonce and the scopes", async () => {
     const { begin } = await setup();
     const { location, redirect } = await begin({ team: "t1", loginHint: "a@b.c", prompt: "login" });
     const params = location.searchParams;
+    expect(params.get("response_type")).toBe("code");
     expect(params.get("code_challenge_method")).toBe("S256");
     expect(params.get("scope")).toContain("openid offline_access");
     expect(params.get("scope")).toContain("urn:zitadel:iam:org:id:t1");
@@ -93,6 +81,33 @@ describe("ZitadelLogin", () => {
     ).toBeDefined();
   });
 
+  it("takes the user and the team of the login", async () => {
+    const { auth, begin, issuer } = await setup();
+    issuer.logIn(ZitadelFakeUser.named("ada").inTeam(ZitadelTeamId.from("acme")));
+    const { answer } = await begin();
+    const { session } = await auth.login.finish(answer());
+    expect([session.userId, session.team, session.serverSessionId]).toEqual([
+      "ada",
+      "acme",
+      "session-of-ada",
+    ]);
+    expect(session.claims.nonce).toBeUndefined();
+    expect(session.tokens.refreshToken).toBeDefined();
+  });
+
+  it("are the scopes of a session whose answer names none", async () => {
+    const { auth, issuer, begin } = await setup();
+    const { answer, location } = await begin({ scopes: [ZitadelScope.from("orders")] });
+    const id = await issuer.token({ aud: issuer.config().clientId, nonce: issuer.nonce });
+    issuer.answers.set("/token", () =>
+      Response.json({ access_token: "opaque", token_type: "Bearer", id_token: id, expires_in: 60 }),
+    );
+    const { session } = await auth.login.finish(answer());
+    expect(session.tokens.scopes.map(String).join(" ")).toBe(location.searchParams.get("scope"));
+  });
+});
+
+describe("FinishRefusals", () => {
   it("uses an attempt once", async () => {
     const { auth, begin } = await setup();
     const { answer } = await begin();
@@ -114,6 +129,13 @@ describe("ZitadelLogin", () => {
     expect(issuer.requests.some((one) => one.url.pathname === "/token")).toBe(false);
   });
 
+  it("refuses an answer without the attempt cookie", async () => {
+    const { auth, begin } = await setup();
+    const { state } = await begin();
+    const request = new Request(`${callback}?code=c&state=${state}`);
+    await expect(auth.login.finish(request)).rejects.toMatchObject({ code: "callback_invalid" });
+  });
+
   it("refuses an expired attempt", async () => {
     const { auth, begin, issuer } = await setup();
     const { answer } = await begin();
@@ -133,7 +155,9 @@ describe("ZitadelLogin", () => {
     const { answer } = await begin({ team: "t1" });
     await expect(auth.login.finish(answer())).rejects.toMatchObject({ code: "login_refused" });
   });
+});
 
+describe("HookRefuses", () => {
   it("runs the hooks and keeps the cause of a refusal", async () => {
     const cause = new Error("blocked");
     const { auth, begin } = await setup({
@@ -155,7 +179,17 @@ describe("ZitadelLogin", () => {
     const { answer } = await begin();
     await expect(auth.login.finish(answer())).rejects.toMatchObject({ code: "config_invalid" });
   });
+});
 
+describe("AssuranceRefused", () => {
+  it("refuses a login that is too weak", async () => {
+    const { auth, begin } = await setup();
+    const { answer } = await begin({ assurance: { mfa: true } });
+    await expect(auth.login.finish(answer())).rejects.toMatchObject({ code: "assurance_required" });
+  });
+});
+
+describe("OwnStepCannotReplaceSecurityValues", () => {
   it("does not let an own step replace a security value", async () => {
     const step = {
       prepare: async (request: { params: URLSearchParams }) => {
@@ -170,93 +204,54 @@ describe("ZitadelLogin", () => {
   });
 });
 
-describe("ZitadelAttemptCookie", () => {
-  const secret = [ZitadelSecret.from("a".repeat(32))];
-  const sealer = new ZitadelSealer(secret);
-  const attempts = new ZitadelAttemptCookie(sealer, createServices());
-  const attempt = {
-    state: "s",
-    nonce: "n",
-    verifier: "v",
-    return_to: "/",
-    created_at: Math.floor(Date.now() / 1000),
-  };
-
-  it("writes the assurance in the form that all libraries share", async () => {
-    const header = await attempts.write([
-      { ...attempt, assurance: { mfa: true, maxAgeSeconds: 2, acr: ["x"] } },
-    ]);
-    const value = header.slice(header.indexOf("=") + 1, header.indexOf(";"));
-    expect(JSON.parse((await sealer.open("attempt", value)) as string)).toEqual([
-      { ...attempt, assurance: { MFA: true, MaxAge: 2_000_000_000, ACRValues: ["x"] } },
-    ]);
-  });
-
-  it.each([
-    [{ MFA: false, MaxAge: 0, ACRValues: null }, undefined],
-    [
-      { MFA: true, MaxAge: 3e9, ACRValues: ["x"] },
-      { mfa: true, maxAgeSeconds: 3, acr: ["x"] },
-    ],
-  ])("reads the assurance %o", async (wire, expected) => {
-    const value = await sealer.seal("attempt", JSON.stringify([{ ...attempt, assurance: wire }]));
-    const request = new Request("https://app.example.com/", {
-      headers: { cookie: `__Host-zitadel-attempt=${value}` },
+describe("SecondTabStaysValid", () => {
+  it("finishes the first login after a second one started", async () => {
+    const { auth, issuer, begin } = await setup();
+    const first = await begin();
+    const second = await auth.login.start(
+      {},
+      { request: new Request(callback, { headers: { cookie: cookieOf(first.redirect.cookies) } }) },
+    );
+    issuer.nonce = first.location.searchParams.get("nonce") as string;
+    const request = new Request(`${callback}?code=c&state=${first.state}`, {
+      headers: { cookie: cookieOf(second.cookies) },
     });
-    const [found] = await attempts.read(request);
-    expect(found?.assurance).toEqual(expected);
+    await expect(auth.login.finish(request)).resolves.toBeDefined();
   });
 });
 
-const vectors = <T>(name: string): T =>
-  JSON.parse(
-    readFileSync(new URL(`../../../auth-testdata/vectors/${name}.json`, import.meta.url), "utf8"),
-  ) as T;
-
-describe("the shared return address vectors", () => {
-  const file = vectors<{
-    origin: string;
-    safe: { value: string; path: string }[];
-    refused: string[];
-  }>("return_to");
-
-  it.each(file.safe)("accepts $value", ({ value, path }) => {
-    const result = ZitadelReturnTo.resolve(value, file.origin, "/fallback");
-    expect(new URL(result, file.origin).pathname).toBe(path);
-  });
-
-  it.each(file.refused)("refuses %j", (value) => {
-    expect(ZitadelReturnTo.resolve(value, file.origin, "/fallback")).toBe("/fallback");
-  });
-});
-
-describe("the projects of a login", () => {
+describe("TheSessionKeepsTheResourcesOfTheLogin", () => {
   const resource = ZitadelResourceUrl.from("https://pay.example.com");
   const projects = new Map([[resource, ZitadelProjectId.from("287")]]);
 
   it("asks for the audience of the project of each resource", async () => {
-    const issuer = await ZitadelFakeIssuer.create();
-    const auth = new ZitadelAuth(issuer.config(), { fetch: issuer.fetch, clock: issuer.clock });
+    const { auth } = await fresh();
     const { location } = await auth.login.start({ resources: [resource], projects });
     expect(new URL(location).searchParams.get("scope")).toContain("project:id:287:aud");
   });
 
   it("refuses a project of a resource that the login does not ask for", async () => {
-    const issuer = await ZitadelFakeIssuer.create();
-    const auth = new ZitadelAuth(issuer.config(), { fetch: issuer.fetch, clock: issuer.clock });
+    const { auth } = await fresh();
     await expect(auth.login.start({ projects })).rejects.toMatchObject({ code: "config_invalid" });
   });
-});
 
-describe("the asked scopes", () => {
-  it("are the scopes of a session whose answer names none", async () => {
+  it("names every resource in the code exchange", async () => {
+    const calendar = ZitadelResourceUrl.from("https://calendar.example.com");
     const { auth, issuer, begin } = await setup();
-    const { answer, location } = await begin({ scopes: [ZitadelScope.from("orders")] });
-    const id = await issuer.token({ aud: issuer.config().clientId, nonce: issuer.nonce });
-    issuer.answers.set("/token", () =>
-      Response.json({ access_token: "opaque", id_token: id, expires_in: 60 }),
-    );
+    const { answer } = await begin({ resources: [resource, calendar], projects });
+    await auth.login.finish(answer());
+    const exchange = issuer.requests.find((one) => one.url.pathname === "/token");
+    expect(exchange?.body.getAll("resource")).toEqual([resource, calendar]);
+  });
+
+  it("keeps the resources and their projects in the session", async () => {
+    const calendar = ZitadelResourceUrl.from("https://calendar.example.com");
+    const { auth, begin } = await setup();
+    const { answer } = await begin({ resources: [resource, calendar], projects });
     const { session } = await auth.login.finish(answer());
-    expect(session.tokens.scopes.map(String).join(" ")).toBe(location.searchParams.get("scope"));
+    expect([...session.requestedResources]).toEqual([
+      [resource, "287"],
+      [calendar, undefined],
+    ]);
   });
 });

@@ -9,6 +9,7 @@ use Psr\Http\Message\RequestInterface;
 use Zitadel\Auth\Credential\ZitadelAccessToken;
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
 use Zitadel\Auth\Failure\ZitadelProofInvalidException;
+use Zitadel\Auth\Internal\Base64Url;
 use Zitadel\Auth\Internal\SignatureBase;
 use Zitadel\Auth\Internal\SystemClock;
 use Zitadel\Auth\Jose\ZitadelSignerInterface;
@@ -50,16 +51,16 @@ final readonly class ZitadelHttpSignatureSender implements ZitadelProofSenderInt
             $request = $request->withHeader('Authorization', 'Bearer ' . $token->reveal());
             $names[] = 'authorization';
         }
-        if ($body !== '') {
-            $request = $request->withHeader('Content-Digest', SignatureBase::digest($body));
-            $names[] = 'content-digest';
-        }
+        $request = $request->withHeader('Content-Digest', SignatureBase::digest($body));
+        $names[] = 'content-digest';
         $quote = static fn(string $v): string => '"' . addcslashes($v, '"\\') . '"';
         $parameters = '(' . implode(' ', array_map($quote, $names)) . ');created=' . $this->clock->now()->getTimestamp();
         $keyId = $this->signer->publicKey()->keyId;
         $parameters .= $keyId === null ? '' : ';keyid=' . $quote($keyId->value);
         $parameters .= ';alg=' . $quote($this->algorithm);
-        $parameters .= $nonce === null ? '' : ';nonce=' . $quote($nonce);
+        // A new nonce makes two signatures of the same request differ, so neither looks replayed.
+        $once = $nonce === null || $nonce === '' ? Base64Url::encode(random_bytes(16)) : $nonce;
+        $parameters .= ';nonce=' . $quote($once);
         $parameters .= $this->tag === '' ? '' : ';tag=' . $quote($this->tag);
         $base = SignatureBase::build($request, $names, $parameters)
             ?? throw new ZitadelProofInvalidException('The request cannot be signed.');

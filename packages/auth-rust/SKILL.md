@@ -17,11 +17,12 @@ description: Use when adding ZITADEL login, logout, token checks, permissions or
 
 ## Getting started
 
-Add the crate. The features `axum`, `mcp` and `testkit` are optional.
+Add the crate. The features `mcp` and `testkit` are optional. Guards, the session middleware and the login routes are `tower` services, so any `tower` server uses them. For axum, add `zitadel-auth-axum` for the extractors. For Actix Web, add `zitadel-auth-actix`. Each of these two crates has its own `SKILL.md` and `README.md`.
 
 ```toml
 [dependencies]
-zitadel-auth = { version = "0.1", features = ["axum", "mcp"] }
+zitadel-auth = { version = "0.1", features = ["mcp"] }
+zitadel-auth-axum = "0.1"
 ```
 
 ```rust,no_run
@@ -47,9 +48,9 @@ use axum::Router;
 use axum::routing::get;
 use zitadel_auth::auth::ZitadelAuth;
 use zitadel_auth::guard::ZitadelGuardExt as _;
-use zitadel_auth::session::ZitadelUserSession;
+use zitadel_auth_axum::ZitadelCurrentSession;
 
-async fn account(session: ZitadelUserSession) -> String {
+async fn account(session: ZitadelCurrentSession) -> String {
     format!("Hello {}", session.user_id)
 }
 
@@ -61,16 +62,15 @@ fn app(auth: &ZitadelAuth) -> Result<Router, Box<dyn std::error::Error>> {
 }
 ```
 
-To start a login from your own code, call `auth.login().start(..)` and send `redirect.into_response()`.
+To start a login from your own code, call `auth.login().start(..)` and send `redirect.found()`.
 
 ```rust,no_run
-use axum::response::IntoResponse as _;
 use zitadel_auth::auth::ZitadelAuth;
 use zitadel_auth::login::ZitadelLoginStartOptions;
 
 async fn login(auth: &ZitadelAuth) -> Result<(), Box<dyn std::error::Error>> {
     let redirect = auth.login().start(ZitadelLoginStartOptions::new().return_to("/orders")).await?;
-    drop(redirect.into_response());
+    drop(redirect.found::<zitadel_auth::port::ZitadelBody>());
     Ok(())
 }
 ```
@@ -111,10 +111,10 @@ The permission and step-up guards find the session themselves. For Actix Web use
 use axum::Router;
 use axum::routing::get;
 use zitadel_auth::auth::ZitadelAuth;
-use zitadel_auth::dialect::ZitadelPrincipal;
 use zitadel_auth::guard::ZitadelGuardExt as _;
+use zitadel_auth_axum::ZitadelCurrentPrincipal;
 
-async fn orders(caller: ZitadelPrincipal) -> String {
+async fn orders(caller: ZitadelCurrentPrincipal) -> String {
     format!("Orders of {}", caller.id)
 }
 
@@ -137,11 +137,10 @@ use std::sync::Arc;
 
 use axum::Router;
 use rmcp::transport::streamable_http_server::session::local::LocalSessionManager;
-use rmcp::transport::streamable_http_server::{StreamableHttpServerConfig, StreamableHttpService};
+use rmcp::transport::streamable_http_server::StreamableHttpServerConfig;
 use rmcp::{ServerHandler, tool, tool_handler, tool_router};
-use tower_layer::Layer as _;
 use zitadel_auth::auth::ZitadelAuth;
-use zitadel_auth::mcp::{ZitadelAccess, ZitadelMcpGate, rule};
+use zitadel_auth::mcp::{ZitadelAccess, ZitadelMcpGate, ZitadelMcpServer, rule};
 
 #[derive(Clone)]
 struct Todos;
@@ -162,38 +161,69 @@ fn app(auth: &ZitadelAuth) -> Result<Router, Box<dyn std::error::Error>> {
     let gate = ZitadelMcpGate::builder(auth)
         .resource_url("https://mcp.example.com/mcp".parse()?)
         .tools(Todos::tool_router())
-        .build(|| Ok(Todos))?;
-    let service = StreamableHttpService::new(
-        || Ok(Todos),
+        .build()?;
+    // The factory gets the request. A session keeps its server and the rules of that server.
+    let service = gate.serve(
+        |_| Ok(ZitadelMcpServer::new(Todos)),
         Arc::new(LocalSessionManager::default()),
         StreamableHttpServerConfig::default(),
     );
     Ok(Router::new()
         .route_service("/.well-known/oauth-protected-resource/mcp", gate.metadata())
-        .route_service("/mcp", gate.layer(service)))
+        .route_service("/mcp", service))
 }
 ```
 
-A tool without a rule needs a token. `.tools(router)` lists the rules of the tools in the metadata. A tool reads the caller with `mcp::caller(&parts)`. A program connects to other MCP servers with `ZitadelMcpClient`, and on `LoginRequired` it sends the user to the login address.
+A tool without a rule needs a token to call, and a list without a token shows it. A page of another origin gets 403 unless it is in `allowed_origins`. A list shows a caller only what that caller can use, unless the gate or a rule sets `visible_to_everyone`, which allows no call. The first token claims a session that was opened without one. The factory returns a `ZitadelMcpServer`, which holds the server with the rules of its prompts and resources. A resource address that is not a key of `resource_rules` must be in normal form. `.tools(router)` lists the rules of the tools in the metadata. A tool reads the caller with `mcp::caller(&parts)`. A program connects to other MCP servers with `ZitadelMcpClient`, and on `LoginRequired` it sends the user to the login address.
 
 ## Sessions and logout
 
 The default session is a sealed cookie. `.session_store(store)` keeps sessions on the server, which back-channel logout needs. A store implements `ZitadelUserSessionStore` and `ZitadelSessionIndex`.
 
 ```rust,no_run
-use axum::response::IntoResponse as _;
 use http::request::Parts;
 use zitadel_auth::auth::ZitadelAuth;
 use zitadel_auth::logout::ZitadelLogoutStartOptions;
 
 async fn leave(auth: &ZitadelAuth, request: &Parts) -> Result<(), Box<dyn std::error::Error>> {
     let options = ZitadelLogoutStartOptions::new().return_to("/").revoke_tokens();
-    drop(auth.logout()?.start(request, options).await?.into_response());
+    drop(auth.logout()?.start(request, options).await?.found::<zitadel_auth::port::ZitadelBody>());
     Ok(())
 }
 ```
 
-For the login that ZITADEL hosts under `/__nextgen`, use `ZitadelHostedSession` as the session source. See `docs/web-components.md`.
+## Hosted login
+
+A hosted session is for the login that runs in the Zitadel web components on your own page. It needs no OIDC client. Set the address of the server, the project and its secret in `ZITADEL_URL`, `ZITADEL_PROJECT_ID` and `ZITADEL_PROJECT_SECRET`. A set `ZITADEL_CLIENT_ID` keeps the OIDC settings.
+
+```rust,no_run
+use zitadel_auth::auth::ZitadelAuth;
+use zitadel_auth::config::ZitadelAuthConfig;
+
+fn build() -> Result<ZitadelAuth, Box<dyn std::error::Error>> {
+    let config = ZitadelAuthConfig::from_env(std::env::vars_os())?;
+    let auth = ZitadelAuth::builder(config).build()?;
+    // The logout route, the proxy under /__nextgen and the OAuth metadata.
+    let _routes = auth.routes()?;
+    // Protects a page, and keeps signed-in users away from the login page.
+    let _login = auth.guards().login()?;
+    let _guest = auth.guards().signed_out("/")?;
+    Ok(auth)
+}
+```
+
+The application serves the login page itself, at the login path (default `/login`), with the web components. Do not protect that page with the login guard: it answers 500. Protect it with `signed_out("/")`, which sends a signed-in user away unless the query has work to finish (`auth_request`, `flow`, or a `flow_purpose` of `profiling`, `reauth` or `link_account`).
+
+- The login guard sends a page load without a session to the login page, with `next`, `account_name`, `flow_purpose` and `team_id`. `auth.guards().login_with(options)` sets the last three for one guard. A write without a session gets 401.
+- When the server cannot be asked, the guard answers 503 and keeps the cookie. Public pages still render. The signed-out guard lets the request pass.
+- The session names the user with `identifier`, `identifier_property` and `display`. Show `display`, else `identifier`, else `user_id`.
+- `auth.me(&session)` reads the own data of the user: `profile`, `user_schema`, `session_details`, `sessions`, `passkeys`, `identity_links`, `consents`, `password_state`, `access_tokens` and `teams`. Each returns the JSON document of the server.
+- The cookie is `__Host-zitadel_session_<project>`, without the prefix over http on a loopback address. A session of the project in the cookie `zitadel_session` of the server is copied into it, and retired at sign-in and sign-out.
+- A hosted session names no assurance, so `step_up` refuses it. Session tokens are opaque: the library does not read JWT session tokens.
+
+Behind a proxy, call `trust_forwarded_headers()` on the settings, so that `X-Forwarded-Host`, `-Proto` and `-For` are read, or set `redirect_url(url)` to fix the public address. Each call of the hosted login ends after `proxy_timeout` (5 seconds).
+
+To build the hosted session yourself, give `ZitadelHostedSession::new` to `.session_source(..)`.
 
 ## Permissions
 

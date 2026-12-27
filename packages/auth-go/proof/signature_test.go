@@ -176,3 +176,156 @@ func TestASecondFormOfTheSignatureIsStillAReplay(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestReplayProtectionIsOnByDefault(t *testing.T) {
+	t.Parallel()
+	key := signer(t)
+	sender, err := proof.NewHTTPSignatureSender(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	checker, err := proof.NewHTTPSignatureChecker([]jose.ZitadelPublicKey{key.PublicKey()}, time.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, _ := http.NewRequest(http.MethodGet, "https://shop.example.com/orders", nil)
+	signed := func() *http.Request {
+		out, err := sender.Prove(r, nil, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	first := signed()
+	if _, err := checker.Check(first, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := checker.Check(first, nil); !errors.Is(err, failure.CodeProofRepeated) {
+		t.Error("a second use", err)
+	}
+	// Two requests of the same second are two proofs.
+	if _, err := checker.Check(signed(), nil); err != nil {
+		t.Error(err)
+	}
+}
+
+func TestABoundTokenNeedsTheKeyOfTheSignature(t *testing.T) {
+	t.Parallel()
+	key := signer(t)
+	sender, err := proof.NewHTTPSignatureSender(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	checker, err := proof.NewHTTPSignatureChecker([]jose.ZitadelPublicKey{key.PublicKey()}, time.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	own, err := jose.Thumbprint(key.PublicKey())
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, _ := http.NewRequest(http.MethodGet, "https://shop.example.com/orders", nil)
+	for name, c := range map[string]struct {
+		binding any
+		ok      bool
+	}{
+		"own key":   {map[string]any{"jkt": string(own)}, true},
+		"other key": {map[string]any{"jkt": "other"}, false},
+		"other way": {map[string]any{"x5t#S256": "abc"}, false},
+		"empty":     {map[string]any{}, false},
+	} {
+		out, err := sender.Prove(r, nil, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := checker.Check(out, jose.ZitadelClaims{"cnf": c.binding}); (err == nil) != c.ok {
+			t.Error(name, err)
+		}
+	}
+}
+
+// A signature of a sender whose clock is ahead stays fresh for twice the age.
+func TestAReplayAtTheLastMomentIsRefused(t *testing.T) {
+	t.Parallel()
+	now := time.Unix(1_800_000_000, 0)
+	clock := func() time.Time { return now }
+	key := signer(t)
+	sender, err := proof.NewHTTPSignatureSender(key, proof.WithSenderClock(func() time.Time { return now.Add(time.Minute) }))
+	if err != nil {
+		t.Fatal(err)
+	}
+	checker, err := proof.NewHTTPSignatureChecker([]jose.ZitadelPublicKey{key.PublicKey()}, clock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, _ := http.NewRequest(http.MethodGet, "https://shop.example.com/orders", nil)
+	signed, err := sender.Prove(r, nil, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := checker.Check(signed, nil); err != nil {
+		t.Fatal(err)
+	}
+	now = now.Add(2 * time.Minute)
+	if _, err := checker.Check(signed, nil); !errors.Is(err, failure.CodeProofRepeated) {
+		t.Error(err)
+	}
+}
+
+// An empty body is signed too, so that nobody can take a signed body away.
+func TestAnEmptyBodyHasADigest(t *testing.T) {
+	t.Parallel()
+	key := signer(t)
+	sender, err := proof.NewHTTPSignatureSender(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	checker, err := proof.NewHTTPSignatureChecker([]jose.ZitadelPublicKey{key.PublicKey()}, time.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	signed := func(method, body, kind string) *http.Request {
+		var reader io.Reader
+		if body != "" {
+			reader = strings.NewReader(body)
+		}
+		r, _ := http.NewRequest(method, "https://shop.example.com/orders", reader)
+		if kind != "" {
+			r.Header.Set("Content-Type", kind)
+		}
+		out, err := sender.Prove(r, nil, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	for _, method := range []string{http.MethodPost, http.MethodPut, http.MethodPatch} {
+		r := signed(method, "", "")
+		if r.Header.Get("Content-Digest") == "" || !strings.Contains(r.Header.Get("Signature-Input"), `"content-digest"`) {
+			t.Error(method, "not signed", r.Header)
+		}
+		if _, err := checker.Check(r, nil); err != nil {
+			t.Error(method, err)
+		}
+	}
+	added := signed(http.MethodGet, "", "")
+	added.Header.Set("Content-Digest", "sha-256=:AAAA:")
+	taken := signed(http.MethodDelete, `{"a":1}`, "")
+	taken.Body = http.NoBody
+	for name, r := range map[string]*http.Request{
+		"a digest that was not signed": added,
+		"a signed body taken away":     taken,
+		"multipart":                    signed(http.MethodPost, "--x--", "multipart/form-data; boundary=x"),
+		"multipart in capitals":        signed(http.MethodPost, "--x--", " Multipart/Mixed; boundary=x"),
+	} {
+		if _, err := checker.Check(r, nil); err == nil {
+			t.Error(name)
+		}
+	}
+	// A signature over a POST without a digest is refused.
+	r := signed(http.MethodGet, "", "")
+	r.Method = http.MethodPost
+	if _, err := checker.Check(r, nil); err == nil {
+		t.Error("a POST without a digest")
+	}
+}

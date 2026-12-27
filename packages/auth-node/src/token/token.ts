@@ -1,7 +1,18 @@
-import type { ZitadelTokenSet } from "../grant/grant.ts";
-import type { ZitadelProjectId } from "../identifier/identifiers.ts";
+import {
+  type ZitadelTokenSet,
+  ZitadelTokenRenewer,
+  ZitadelAssertionGrant,
+  type ZitadelGrant,
+  ZitadelServiceGrant,
+  type ZitadelTokenClient,
+} from "../grant/grant.ts";
+import type {
+  ZitadelProjectId,
+  ZitadelResourceUrl,
+  ZitadelScope,
+  ZitadelUserId,
+} from "../identifier/identifier.ts";
 import type { ZitadelProofSender } from "../proof/signature.ts";
-import { ZitadelTokenRenewer } from "../grant/grant.ts";
 import {
   ZitadelAccessToken,
   type ZitadelCredential,
@@ -10,14 +21,7 @@ import {
   ZitadelSecret,
 } from "../credential/credential.ts";
 import { ZitadelAuthError } from "../failure/failure.ts";
-import type { ZitadelResourceUrl, ZitadelScope, ZitadelUserId } from "../identifier/identifiers.ts";
 import { base64Url, type ZitadelSigner } from "../jose/jose.ts";
-import {
-  ZitadelAssertionGrant,
-  type ZitadelGrant,
-  ZitadelServiceGrant,
-  type ZitadelTokenClient,
-} from "../grant/grant.ts";
 import type { ZitadelCallOptions, ZitadelServices } from "../port/port.ts";
 import type { ZitadelUserSession } from "../session/session.ts";
 
@@ -436,45 +440,4 @@ function names(token: string, audience: string): boolean {
     return true;
   }
   return [claims.aud].flat().includes(audience);
-}
-
-/**
- * A `fetch` that adds the token and its proof. The token goes only to the
- * allowed origins: the given ones, or else the origin of the first call.
- *
- * @throws ZitadelAuthError `config_invalid` for a request to another origin.
- * @example
- * ```ts
- * const api = authorizedFetch(source, { origins: ["https://orders.example.com"] });
- * await api("https://orders.example.com/orders");
- * ```
- */
-export function authorizedFetch(
-  source: ZitadelTokenSource,
-  options: {
-    readonly proof?: ZitadelProofSender | undefined;
-    readonly origins?: readonly string[] | undefined;
-    readonly fetch?: typeof fetch | undefined;
-  } = {},
-): typeof fetch {
-  const allowed = new Set(options.origins?.map((origin) => new URL(origin).origin));
-  return async (input, init) => {
-    let request = new Request(input, init);
-    const url = new URL(request.url);
-    if (allowed.size === 0) {
-      allowed.add(url.origin);
-    }
-    if (!allowed.has(url.origin)) {
-      throw new ZitadelAuthError("config_invalid", { field: "origins" });
-    }
-    const token = await source.token({ signal: request.signal });
-    const proof = options.proof ?? source.proof;
-    if (proof === undefined) {
-      request.headers.set("authorization", `Bearer ${token.reveal()}`);
-    } else {
-      request = await proof.prove(request, token, undefined, { signal: request.signal });
-    }
-    // A redirect could take the token to another origin.
-    return (options.fetch ?? globalThis.fetch)(new Request(request, { redirect: "error" }));
-  };
 }

@@ -32,13 +32,19 @@ fn strings(value: &Value) -> BTreeSet<String> {
         .collect()
 }
 
+/// A file of unit tests, which declares no public name.
+fn is_test(path: &Path) -> bool {
+    let name = path.file_stem().unwrap().to_string_lossy();
+    name.ends_with("_test") || name.ends_with("_tests")
+}
+
 fn sources(directory: &Path) -> Vec<PathBuf> {
     let mut files = Vec::new();
     for entry in std::fs::read_dir(directory).unwrap() {
         let path = entry.unwrap().path();
         if path.is_dir() {
             files.extend(sources(&path));
-        } else if path.extension().is_some_and(|e| e == "rs") {
+        } else if path.extension().is_some_and(|e| e == "rs") && !is_test(&path) {
             files.push(path);
         }
     }
@@ -88,8 +94,8 @@ fn area(path: &Path) -> Option<String> {
     let relative = path.strip_prefix(root()).unwrap();
     let mut parts = relative.iter().map(|part| part.to_str().unwrap());
     let package = parts.next()?;
-    if package == "actix" {
-        return Some("actix".into());
+    if package == "actix" || package == "axum" {
+        return Some(package.into());
     }
     let module = parts.next()?.trim_end_matches(".rs");
     (module != "lib" && module != "vectors").then(|| module.to_owned())
@@ -98,7 +104,8 @@ fn area(path: &Path) -> Option<String> {
 fn public_names() -> BTreeMap<String, BTreeSet<String>> {
     let mut names: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     let files = sources(&root().join("src"));
-    for path in files.iter().chain(&sources(&root().join("actix/src"))) {
+    let packages = ["actix/src", "axum/src"].map(|p| sources(&root().join(p)));
+    for path in files.iter().chain(packages.iter().flatten()) {
         let Some(area) = area(path) else { continue };
         let mut in_macro = false;
         for line in code(path).lines() {
@@ -173,8 +180,10 @@ fn the_error_codes_are_those_of_the_vectors() {
 
 #[test]
 fn the_variables_and_settings_are_the_shared_ones() {
-    let config = code(&root().join("src/config.rs"));
-    let auth = code(&root().join("src/auth.rs"));
+    let config = code(&root().join("src/config/config.rs"));
+    let auth = ["auth", "options"]
+        .map(|file| code(&root().join(format!("src/auth/{file}.rs"))))
+        .concat();
     let variables: BTreeSet<String> = config
         .split("\"ZITADEL_")
         .skip(1)

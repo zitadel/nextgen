@@ -1,0 +1,158 @@
+use super::*;
+use crate::dialect::{ZitadelDialect, ZitadelV4Dialect, ZitadelV5Dialect};
+use crate::failure::ZitadelErrorCode;
+use serde_json::{Value, json};
+
+fn principal(claims: Value) -> ZitadelPrincipal {
+    let claims = serde_json::from_value(claims).unwrap();
+    ZitadelV4Dialect.principal(&claims).unwrap()
+}
+
+/// A decider of the application that gives this many yes answers.
+struct Allow(usize);
+
+#[async_trait]
+impl ZitadelDecider for Allow {
+    async fn decide(&self, _: &[ZitadelQuestion]) -> Result<Vec<ZitadelAnswer>> {
+        Ok(vec![ZitadelAnswer::new(true, "own"); self.0])
+    }
+}
+
+fn deciders(own: Option<Allow>) -> Deciders {
+    Deciders {
+        actions: own.map(|own| Arc::new(own) as Arc<dyn ZitadelDecider>),
+    }
+}
+
+fn ada() -> ZitadelPrincipal {
+    principal(json!({
+        "sub": "ada", "auth_time": 1, "scope": "orders:read",
+        "urn:zitadel:iam:user:resourceowner:id": "acme",
+        "urn:zitadel:iam:org:project:roles": {"admin": {"acme": "x"}},
+    }))
+}
+
+fn admin() -> ZitadelQuestion {
+    ZitadelQuestion::new(ada(), ZitadelRole::new("admin"))
+}
+
+fn object() -> ZitadelObjectRef {
+    ZitadelObjectRef::new("document", "42")
+}
+
+fn edit() -> ZitadelQuestion {
+    ZitadelQuestion::new(ada(), ZitadelAction::new("edit")).object(object())
+}
+
+mod decide {
+    use super::*;
+
+    async fn allowed(question: ZitadelQuestion) -> bool {
+        deciders(Some(Allow(1)))
+            .ask(question)
+            .await
+            .unwrap()
+            .allowed
+    }
+
+    #[tokio::test]
+    async fn a_role_of_the_token() {
+        assert!(allowed(admin()).await);
+    }
+
+    #[tokio::test]
+    async fn a_role_in_another_team() {
+        assert!(!allowed(admin().team(ZitadelTeamId::new("other"))).await);
+    }
+
+    #[tokio::test]
+    async fn a_scope_of_the_token() {
+        assert!(
+            allowed(ZitadelQuestion::new(
+                ada(),
+                ZitadelScope::new("orders:read")
+            ))
+            .await
+        );
+    }
+
+    #[tokio::test]
+    async fn a_scope_not_in_the_token() {
+        assert!(!allowed(ZitadelQuestion::new(ada(), ZitadelScope::new("owner"))).await);
+    }
+
+    #[tokio::test]
+    async fn a_scope_never_passes_a_role_check() {
+        assert!(!allowed(ZitadelQuestion::new(ada(), ZitadelRole::new("orders:read"))).await);
+    }
+
+    #[tokio::test]
+    async fn an_action_goes_to_the_application() {
+        assert!(allowed(edit()).await);
+    }
+
+    #[tokio::test]
+    async fn a_role_about_an_object_goes_to_the_application() {
+        assert!(allowed(admin().object(object())).await);
+    }
+
+    #[tokio::test]
+    async fn ask_refuses_no_answer() {
+        let error = deciders(Some(Allow(0))).ask(edit()).await.unwrap_err();
+        assert_eq!(error.code(), ZitadelErrorCode::ServerRefused);
+    }
+
+    #[tokio::test]
+    async fn ask_refuses_two_answers() {
+        let error = deciders(Some(Allow(2))).ask(edit()).await.unwrap_err();
+        assert_eq!(error.code(), ZitadelErrorCode::ServerRefused);
+    }
+
+    #[tokio::test]
+    async fn ask_all_refuses_no_answer() {
+        let result = deciders(Some(Allow(0))).ask_all(&[edit()]).await;
+        assert_eq!(result.unwrap_err().code(), ZitadelErrorCode::ServerRefused);
+    }
+
+    #[tokio::test]
+    async fn ask_all_refuses_two_answers() {
+        let result = deciders(Some(Allow(2))).ask_all(&[edit()]).await;
+        assert_eq!(result.unwrap_err().code(), ZitadelErrorCode::ServerRefused);
+    }
+
+    #[tokio::test]
+    async fn an_action_needs_a_decider() {
+        let error = deciders(None).ask(edit()).await.unwrap_err();
+        assert_eq!(error.code(), ZitadelErrorCode::ConfigInvalid);
+    }
+
+    #[tokio::test]
+    async fn the_scope_decider_refuses_a_role() {
+        assert!(ZitadelScopeDecider.decide(&[admin()]).await.is_err());
+    }
+}
+
+mod a_role_needs_a_team {
+    use super::*;
+
+    async fn allowed(p: ZitadelPrincipal) -> bool {
+        assert!(p.team.is_none());
+        let question = ZitadelQuestion::new(p, ZitadelRole::new("admin"));
+        ZitadelRoleDecider.decide(&[question]).await.unwrap()[0].allowed
+    }
+
+    #[tokio::test]
+    async fn v4() {
+        let v4 = principal(json!({
+            "sub": "ada", "auth_time": 1,
+            "urn:zitadel:iam:org:project:roles": {"admin": {"acme": "x"}},
+        }));
+        assert!(!allowed(v4).await);
+    }
+
+    #[tokio::test]
+    async fn v5() {
+        let claims = serde_json::from_value(json!({"sub": "u", "roles": ["admin"]})).unwrap();
+        assert!(!allowed(ZitadelV5Dialect.principal(&claims).unwrap()).await);
+    }
+}

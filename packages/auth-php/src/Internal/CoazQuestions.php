@@ -27,11 +27,26 @@ final readonly class CoazQuestions
      * @param array<array-key, mixed> $meta `_meta` of the entry
      * @param array<array-key, mixed> $params
      * @param string $server the audience that names this MCP server
+     * @param array<string, array<array-key, mixed>> $subscribed `_meta` of each resource that
+     *                                                         `subscriptions/listen` names
      * @return list<ZitadelEvaluation>|null null when the method has no mapping, so it is refused
      * @throws ZitadelConfigInvalidException when a mapping cannot be read or filled
      */
-    public function questions(ZitadelPrincipal $principal, array $meta, string $method, array $params, string $server): ?array
+    public function questions(ZitadelPrincipal $principal, array $meta, string $method, array $params, string $server, array $subscribed = []): ?array
     {
+        // A resource with its own mapping is asked as declared, not with the default.
+        $own = [];
+        if ($method === 'subscriptions/listen') {
+            foreach ($subscribed as $uri => $entry) {
+                if (!array_key_exists(ZitadelCoaz::KEY, $entry)) {
+                    continue;
+                }
+                array_push($own, ...$this->questions($principal, $entry, 'resources/subscribe', ['uri' => $uri], $server) ?? []);
+                $notifications = Json::map($params['notifications'] ?? null) ?? [];
+                $notifications['resourceSubscriptions'] = array_values(array_diff(Json::strings($notifications['resourceSubscriptions'] ?? []), [$uri]));
+                $params['notifications'] = $notifications;
+            }
+        }
         $templates = array_key_exists(ZitadelCoaz::KEY, $meta)
             ? $this->declared($meta[ZitadelCoaz::KEY])
             : $this->defaults($method, $params, $server);
@@ -62,7 +77,27 @@ final readonly class CoazQuestions
             );
         }
 
-        return $questions;
+        return [...$questions, ...$own];
+    }
+
+    /**
+     * Refuses a mapping that cannot be filled later: one that is not well formed, or one with an
+     * expression that an evaluator with a `check` method does not know.
+     *
+     * @throws ZitadelConfigInvalidException
+     */
+    public function check(mixed $mapping): void
+    {
+        $check = [$this->expressions, 'check'];
+        $declared = $this->declared($mapping);
+        if (!is_callable($check)) {
+            return;
+        }
+        array_walk_recursive($declared, static function (mixed $value) use ($check): void {
+            if (is_string($value) && str_starts_with($value, '$') && !str_starts_with($value, '$$')) {
+                $check(substr($value, 1));
+            }
+        });
     }
 
     private function entity(mixed $value): ZitadelEntity
@@ -87,7 +122,15 @@ final readonly class CoazQuestions
             $list = [Json::map($top['evaluation']) ?? throw $bad];
         } elseif (is_array($many) && $many !== []) {
             unset($top['evaluations']);
-            $list = array_values(array_map(static fn(mixed $item): array => [...$top, ...(Json::map($item) ?? throw $bad)], $many));
+            $list = [];
+            foreach ($many as $item) {
+                $entry = Json::map($item) ?? throw $bad;
+                // The subject is the caller, so an entry of a batch cannot name one.
+                if (array_key_exists('subject', $entry)) {
+                    throw $bad;
+                }
+                $list[] = [...$top, ...$entry];
+            }
         } else {
             throw $bad;
         }

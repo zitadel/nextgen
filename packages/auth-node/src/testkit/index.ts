@@ -1,13 +1,11 @@
 export {
-  fakeOpaqueToken,
   fakeSigner,
-  ZitadelFakeIssuer,
-  type ZitadelFakeRequest,
   ZitadelFixedClock,
   ZitadelFakeUser,
   ZitadelFixedRandom,
   ZitadelScriptedTransport,
-} from "./testkit.ts";
+} from "./fakes.ts";
+export { fakeOpaqueToken, ZitadelFakeIssuer, type ZitadelFakeRequest } from "./issuer.ts";
 export {
   algorithmContract,
   authorizeStepContract,

@@ -1,0 +1,2292 @@
+use std::cell::RefCell;
+use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::sync::Once;
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+
+use base64::Engine as _;
+use rmcp::handler::server::router::prompt::PromptRoute;
+use rmcp::model::{
+    CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, GetPromptRequestParams,
+    GetPromptResponse, GetPromptResult, ListPromptsResult, ListResourceTemplatesResult,
+    ListResourcesResult, ListToolsResult, MetaObject, PaginatedRequestParams,
+    ReadResourceRequestParams, ReadResourceResponse, ReadResourceResult, Resource,
+    ResourceContents, ResourceTemplate, SubscribeRequestParams,
+};
+use rmcp::service::RequestContext;
+use rmcp::transport::streamable_http_server::session::local::LocalSessionManager;
+use rmcp::transport::streamable_http_server::{StreamableHttpServerConfig, StreamableHttpService};
+use rmcp::{ErrorData, RoleServer, ServerHandler};
+use tower_service::Service as _;
+use tracing::field::{Field, Visit};
+use tracing::span::{Attributes, Id, Record};
+use tracing::{Event, Metadata, Subscriber};
+
+use super::*;
+use crate::authzen::ZitadelEvaluation;
+use crate::config::ZitadelAuthConfig;
+use crate::dialect::ZitadelDialect as _;
+use crate::permission::ZitadelAnswer;
+use crate::testkit::{ZitadelFakeIssuer, ZitadelFakeUser, ZitadelFixedClock};
+
+pub(in crate::mcp) const API: &str = "https://mcp.test/mcp";
+pub(in crate::mcp) const START: u64 = 1_800_000_000;
+
+pub(in crate::mcp) fn object(value: &Value) -> Option<MetaObject> {
+    value.as_object().cloned().map(MetaObject)
+}
+
+pub(in crate::mcp) fn ruled(rule: &Value) -> Value {
+    if rule.is_null() {
+        json!({})
+    } else {
+        json!({ ZitadelAccess::KEY: rule })
+    }
+}
+
+/// What a test server has: each entry with its `_meta`.
+#[derive(Clone, Default)]
+pub(in crate::mcp) struct Todos {
+    pub(in crate::mcp) tools: Arc<Mutex<BTreeMap<String, Value>>>,
+    pub(in crate::mcp) prompts: BTreeMap<String, Value>,
+    pub(in crate::mcp) resources: BTreeMap<String, Value>,
+    pub(in crate::mcp) templates: BTreeMap<String, Value>,
+    /// The names of resources and templates, when they differ from the address.
+    pub(in crate::mcp) names: BTreeMap<String, String>,
+    pub(in crate::mcp) rules: Vec<(String, ZitadelAccess)>,
+    pub(in crate::mcp) mappings: Vec<(String, ZitadelCoazEvaluation)>,
+    pub(in crate::mcp) page: usize,
+    /// The arguments that every tool declares.
+    pub(in crate::mcp) arguments: Vec<&'static str>,
+}
+
+impl Todos {
+    pub(in crate::mcp) fn with_tools(tools: &Value) -> Self {
+        let todos = Self::default();
+        for (name, meta) in tools.as_object().unwrap() {
+            todos.set_tool(name, meta.clone());
+        }
+        todos
+    }
+
+    pub(in crate::mcp) fn set_tool(&self, name: &str, meta: Value) {
+        self.tools.lock().unwrap().insert(name.to_owned(), meta);
+    }
+
+    fn tool(&self, name: &str) -> Option<Tool> {
+        let meta = self.tools.lock().unwrap().get(name)?.clone();
+        let properties: serde_json::Map<String, Value> = self
+            .arguments
+            .iter()
+            .map(|a| ((*a).to_owned(), json!({"type": "string"})))
+            .collect();
+        let schema = json!({"type": "object", "properties": properties});
+        let mut tool = Tool::new(
+            name.to_owned(),
+            "",
+            schema.as_object().cloned().unwrap_or_default(),
+        );
+        tool.meta = object(&meta).filter(|m| !m.0.is_empty());
+        Some(tool)
+    }
+
+    fn name_of(&self, address: &str) -> String {
+        self.names
+            .get(address)
+            .map_or_else(|| address.to_owned(), Clone::clone)
+    }
+
+    /// One page of a list, and the cursor of the next.
+    fn page<T>(
+        &self,
+        all: Vec<T>,
+        request: Option<PaginatedRequestParams>,
+    ) -> (Vec<T>, Option<String>) {
+        let from = request
+            .and_then(|r| r.cursor)
+            .map_or(0, |c| c.parse().unwrap());
+        let size = if self.page == 0 { all.len() } else { self.page };
+        let next = (from + size < all.len()).then(|| (from + size).to_string());
+        (all.into_iter().skip(from).take(size).collect(), next)
+    }
+
+    /// This server with the rules of its prompts and resources.
+    pub(in crate::mcp) fn hosted(&self) -> ZitadelMcpServer<Self> {
+        let mut prompts = PromptRouter::<Self>::new();
+        for prompt in self.prompt_list() {
+            prompts.add_route(PromptRoute::new_dyn(prompt, |_| {
+                Box::pin(async { Ok(GetPromptResult::new(Vec::new()).into()) })
+            }));
+        }
+        ZitadelMcpServer::new(self.clone())
+            .prompts(prompts)
+            .resource_rules(self.rules.clone())
+            .resource_mappings(self.mappings.clone())
+    }
+
+    fn prompt_list(&self) -> Vec<Prompt> {
+        self.prompts
+            .iter()
+            .map(|(name, meta)| {
+                let mut prompt = Prompt::new(name.clone(), None::<String>, None);
+                prompt.meta = object(meta);
+                prompt
+            })
+            .collect()
+    }
+}
+
+macro_rules! paged {
+    ($kind:ident, $member:ident, $entries:expr, $next:expr) => {{
+        let mut result = $kind::with_all_items($entries);
+        result.next_cursor = $next;
+        debug_assert!(result.$member.len() < 10_000);
+        Ok(result)
+    }};
+}
+
+#[allow(clippy::unused_async_trait_impl)]
+impl ServerHandler for Todos {
+    fn get_tool(&self, name: &str) -> Option<Tool> {
+        self.tool(name)
+    }
+
+    async fn list_tools(
+        &self,
+        request: Option<PaginatedRequestParams>,
+        _: RequestContext<RoleServer>,
+    ) -> std::result::Result<ListToolsResult, ErrorData> {
+        let names: Vec<String> = self.tools.lock().unwrap().keys().cloned().collect();
+        let all = names.iter().filter_map(|n| self.tool(n)).collect();
+        let (entries, next) = self.page(all, request);
+        paged!(ListToolsResult, tools, entries, next)
+    }
+
+    async fn list_prompts(
+        &self,
+        request: Option<PaginatedRequestParams>,
+        _: RequestContext<RoleServer>,
+    ) -> std::result::Result<ListPromptsResult, ErrorData> {
+        let (entries, next) = self.page(self.prompt_list(), request);
+        paged!(ListPromptsResult, prompts, entries, next)
+    }
+
+    async fn list_resources(
+        &self,
+        request: Option<PaginatedRequestParams>,
+        _: RequestContext<RoleServer>,
+    ) -> std::result::Result<ListResourcesResult, ErrorData> {
+        let all = self
+            .resources
+            .keys()
+            .map(|uri| Resource::new(uri.clone(), self.name_of(uri)))
+            .collect();
+        let (entries, next) = self.page(all, request);
+        paged!(ListResourcesResult, resources, entries, next)
+    }
+
+    async fn list_resource_templates(
+        &self,
+        request: Option<PaginatedRequestParams>,
+        _: RequestContext<RoleServer>,
+    ) -> std::result::Result<ListResourceTemplatesResult, ErrorData> {
+        let all = self
+            .templates
+            .keys()
+            .map(|uri| ResourceTemplate::new(uri.clone(), self.name_of(uri)))
+            .collect();
+        let (entries, next) = self.page(all, request);
+        paged!(
+            ListResourceTemplatesResult,
+            resource_templates,
+            entries,
+            next
+        )
+    }
+
+    async fn get_prompt(
+        &self,
+        _: GetPromptRequestParams,
+        _: RequestContext<RoleServer>,
+    ) -> std::result::Result<GetPromptResponse, ErrorData> {
+        Ok(GetPromptResult::new(Vec::new()).into())
+    }
+
+    async fn read_resource(
+        &self,
+        request: ReadResourceRequestParams,
+        _: RequestContext<RoleServer>,
+    ) -> std::result::Result<ReadResourceResponse, ErrorData> {
+        let contents = ResourceContents::text("content", request.uri);
+        Ok(ReadResourceResult::new(vec![contents]).into())
+    }
+
+    async fn subscribe(
+        &self,
+        _: SubscribeRequestParams,
+        _: RequestContext<RoleServer>,
+    ) -> std::result::Result<(), ErrorData> {
+        Ok(())
+    }
+
+    async fn call_tool(
+        &self,
+        _: CallToolRequestParams,
+        context: RequestContext<RoleServer>,
+    ) -> std::result::Result<CallToolResponse, ErrorData> {
+        let who = context
+            .extensions
+            .get::<http::request::Parts>()
+            .and_then(super::super::caller)
+            .map_or_else(|| "anonymous".to_owned(), |p| p.id.to_string());
+        Ok(CallToolResult::success(vec![ContentBlock::text(format!("caller={who}"))]).into())
+    }
+}
+
+/// Allows every question but those about `deny`, and keeps what was asked.
+#[derive(Clone, Default)]
+pub(in crate::mcp) struct Policy {
+    pub(in crate::mcp) deny: HashSet<&'static str>,
+    pub(in crate::mcp) asked: Arc<Mutex<Vec<ZitadelEvaluation>>>,
+}
+
+impl Policy {
+    pub(in crate::mcp) fn denying(deny: &[&'static str]) -> Self {
+        Self {
+            deny: deny.iter().copied().collect(),
+            ..Self::default()
+        }
+    }
+
+    pub(in crate::mcp) fn asked(&self) -> Vec<String> {
+        self.asked
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|q| format!("{} {}:{}", q.action, q.resource.kind, q.resource.id))
+            .collect()
+    }
+}
+
+#[async_trait::async_trait]
+impl ZitadelCoazEvaluator for Policy {
+    async fn evaluate(&self, questions: &[ZitadelEvaluation]) -> Result<Vec<ZitadelAnswer>> {
+        self.asked.lock().unwrap().extend_from_slice(questions);
+        Ok(questions
+            .iter()
+            .map(|q| {
+                let entry = format!("{}/{}", q.resource.kind, q.resource.id);
+                ZitadelAnswer::new(!self.deny.contains(entry.as_str()), "x")
+            })
+            .collect())
+    }
+}
+
+pub(in crate::mcp) fn application(clock: &ZitadelFixedClock) -> (ZitadelFakeIssuer, ZitadelAuth) {
+    let issuer = ZitadelFakeIssuer::new(clock.clone());
+    let variables = [
+        ("ZITADEL_ISSUER", ZitadelFakeIssuer::ISSUER),
+        ("ZITADEL_CLIENT_ID", "client"),
+    ]
+    .map(|(k, v)| (k.into(), v.into()));
+    let auth = ZitadelAuth::builder(ZitadelAuthConfig::from_env(variables).unwrap())
+        .http_client(issuer.clone())
+        .clock(clock.clone())
+        .build()
+        .unwrap();
+    (issuer, auth)
+}
+
+pub(in crate::mcp) type Answered = (u16, http::HeaderMap, String);
+
+/// A gate over a test server, with its login server.
+pub(in crate::mcp) struct World {
+    pub(in crate::mcp) issuer: ZitadelFakeIssuer,
+    pub(in crate::mcp) clock: ZitadelFixedClock,
+    pub(in crate::mcp) gate: ZitadelMcpGate,
+    pub(in crate::mcp) service:
+        ZitadelMcpGateService<StreamableHttpService<Arc<Todos>, LocalSessionManager>>,
+    pub(in crate::mcp) todos: Todos,
+}
+
+pub(in crate::mcp) fn builder(auth: &ZitadelAuth) -> ZitadelMcpGateBuilder {
+    ZitadelMcpGate::builder(auth).resource_url(API.parse().unwrap())
+}
+
+/// Tools only, without a session.
+pub(in crate::mcp) fn serve(tools: &Value) -> World {
+    world(Todos::with_tools(tools), false, |b| b)
+}
+
+pub(in crate::mcp) fn world(
+    todos: Todos,
+    stateful: bool,
+    setup: impl FnOnce(ZitadelMcpGateBuilder) -> ZitadelMcpGateBuilder,
+) -> World {
+    let clock = ZitadelFixedClock::at(START);
+    let (issuer, auth) = application(&clock);
+    let factory = {
+        let todos = todos.clone();
+        move |_: &http::request::Parts| Ok(todos.hosted())
+    };
+    let gate = setup(builder(&auth)).build().unwrap();
+    let config = StreamableHttpServerConfig::default()
+        .with_legacy_session_mode(stateful)
+        .with_json_response(true)
+        .with_allowed_hosts(["mcp.test"]);
+    let service = gate.serve(factory, Arc::new(LocalSessionManager::default()), config);
+    World {
+        issuer,
+        clock,
+        gate,
+        service,
+        todos,
+    }
+}
+
+impl World {
+    pub(in crate::mcp) async fn token(&self, name: &str) -> String {
+        self.token_of(&ZitadelFakeUser::new(name)).await
+    }
+
+    pub(in crate::mcp) async fn token_of(&self, user: &ZitadelFakeUser) -> String {
+        self.issuer.access_token(user, API, 600).await
+    }
+
+    /// The answer of the gate, whose body is not read yet.
+    pub(in crate::mcp) async fn head(
+        &self,
+        method: &str,
+        path: &str,
+        token: Option<&str>,
+        headers: &[(&str, &str)],
+        body: Vec<u8>,
+    ) -> Response {
+        let mut request = http::Request::builder()
+            .method(method)
+            .uri(path)
+            .header("host", "mcp.test")
+            .header("content-type", "application/json")
+            .header("accept", "application/json, text/event-stream")
+            .header("mcp-protocol-version", "2025-06-18")
+            .body(Full::new(Bytes::from(body)))
+            .unwrap();
+        if let Some(token) = token {
+            let value = format!("Bearer {token}").parse().unwrap();
+            request.headers_mut().insert(header::AUTHORIZATION, value);
+        }
+        for (name, value) in headers {
+            let name: http::HeaderName = name.parse().unwrap();
+            request.headers_mut().insert(name, value.parse().unwrap());
+        }
+        self.service.clone().call(request).await.unwrap()
+    }
+
+    pub(in crate::mcp) async fn request(
+        &self,
+        method: &str,
+        path: &str,
+        token: Option<&str>,
+        headers: &[(&str, &str)],
+        body: Vec<u8>,
+    ) -> Answered {
+        let response = self.head(method, path, token, headers, body).await;
+        let status = response.status().as_u16();
+        let head = response.headers().clone();
+        let body = response.into_body().collect().await.unwrap().to_bytes();
+        (status, head, String::from_utf8_lossy(&body).into_owned())
+    }
+
+    /// One `POST`. The text holds the challenge and the body.
+    pub(in crate::mcp) async fn send(
+        &self,
+        token: Option<&str>,
+        body: impl Into<Vec<u8>>,
+    ) -> (u16, String) {
+        let (status, head, text) = self.request("POST", "/mcp", token, &[], body.into()).await;
+        let challenge = head
+            .get(header::WWW_AUTHENTICATE)
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or_default();
+        (status, format!("{challenge}{text}"))
+    }
+
+    /// Opens a session and returns its ID.
+    pub(in crate::mcp) async fn open(&self, token: Option<&str>) -> String {
+        let (status, head, text) = self
+            .request("POST", "/mcp", token, &[], initialize().into_bytes())
+            .await;
+        let id = head
+            .get(SESSION)
+            .unwrap_or_else(|| panic!("{status} {text}"));
+        let id = id.to_str().unwrap().to_owned();
+        let ready = json!({"jsonrpc": "2.0", "method": "notifications/initialized"});
+        self.request(
+            "POST",
+            "/mcp",
+            token,
+            &[(SESSION, &id)],
+            ready.to_string().into(),
+        )
+        .await;
+        id
+    }
+
+    /// The status of one request of a session.
+    pub(in crate::mcp) async fn step(
+        &self,
+        token: Option<&str>,
+        method: &str,
+        session: &str,
+        body: &str,
+    ) -> u16 {
+        self.head(method, "/mcp", token, &[(SESSION, session)], body.into())
+            .await
+            .status()
+            .as_u16()
+    }
+}
+
+pub(in crate::mcp) fn rpc(method: &str, params: &Value) -> String {
+    json!({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).to_string()
+}
+
+pub(in crate::mcp) fn call(name: &str, arguments: &Value) -> String {
+    rpc("tools/call", &json!({"name": name, "arguments": arguments}))
+}
+
+pub(in crate::mcp) fn list() -> String {
+    rpc("tools/list", &json!({}))
+}
+
+pub(in crate::mcp) fn read(uri: &str) -> String {
+    rpc("resources/read", &json!({ "uri": uri }))
+}
+
+pub(in crate::mcp) fn initialize() -> String {
+    rpc(
+        "initialize",
+        &json!({"protocolVersion": "2025-06-18", "capabilities": {},
+            "clientInfo": {"name": "c", "version": "1"}}),
+    )
+}
+
+pub(in crate::mcp) fn shared() -> Value {
+    crate::vectors::load("mcp_gate.json")
+}
+
+/// A user of a shared vector file.
+pub(in crate::mcp) fn user(name: &str, spec: &Value) -> ZitadelFakeUser {
+    let team = spec["team"].as_str().unwrap();
+    let mut user =
+        ZitadelFakeUser::new(name).claim("urn:zitadel:iam:user:resourceowner:id", json!(team));
+    for role in spec["roles"].as_array().unwrap() {
+        user = user.role(role.as_str().unwrap(), team);
+    }
+    let scopes: Vec<_> = spec["scopes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(Value::as_str)
+        .collect();
+    user = user.claim("scope", json!(scopes.join(" ")));
+    if spec["mfa"] == true {
+        user = user.mfa();
+    }
+    user
+}
+
+pub(in crate::mcp) async fn tokens(world: &World, vectors: &Value) -> BTreeMap<String, String> {
+    let mut tokens = BTreeMap::new();
+    for (name, spec) in vectors["callers"].as_object().unwrap() {
+        let token = world.token_of(&user(name, spec)).await;
+        tokens.insert(name.clone(), token);
+    }
+    tokens
+}
+
+/// The token of the caller that a case names.
+pub(in crate::mcp) fn of<'a>(
+    tokens: &'a BTreeMap<String, String>,
+    caller: &Value,
+) -> Option<&'a str> {
+    caller.as_str().map(|c| tokens[c].as_str())
+}
+
+/// The users of the guarded server.
+async fn boss(world: &World) -> String {
+    let user = ZitadelFakeUser::new("boss")
+        .team("acme")
+        .role("admin", "acme");
+    world.token_of(&user).await
+}
+
+/// Tools, resources, templates and, with a policy, mappings.
+pub(in crate::mcp) fn guarded_with(
+    stateful: bool,
+    policy: Option<Policy>,
+    setup: impl FnOnce(ZitadelMcpGateBuilder) -> ZitadelMcpGateBuilder,
+) -> World {
+    let mapped = policy.is_some();
+    let question =
+        |action: &str, kind: &str, id: &str| ZitadelCoazEvaluation::new(action, kind, id);
+    let mapping = |id: &str, kind: &str| {
+        let meta = super::super::coaz(question("use", kind, id)).0;
+        Value::Object(if mapped { meta } else { serde_json::Map::new() })
+    };
+    let mut both = mapping("both", "tool");
+    both[ZitadelAccess::KEY] = json!({"public": true});
+    let mut todos = Todos::with_tools(&json!({
+        "open": ruled(&json!({"public": true})),
+        "plain": {},
+        "secret": ruled(&json!({"roles": ["admin"]})),
+        "both": both,
+        "onlist": mapping("$params.arguments.listId", "list"),
+    }));
+    todos.arguments = vec!["listId"];
+    let admin = || ZitadelAccess::new().roles(["admin"]);
+    let mut rules: Vec<(String, ZitadelAccess)> = [
+        "file:///docs/admin",
+        "file:///docs/top secret",
+        "file:///docs/caf\u{e9}",
+        "file:///docs/a%20b",
+        "doc://secret",
+    ]
+    .into_iter()
+    .map(|uri| (uri.to_owned(), admin()))
+    .collect();
+    for template in [
+        "doc://{+path}",
+        "file:///docs/{+name}",
+        "file:///items/{name}",
+        "note://{id}",
+    ] {
+        rules.push((template.to_owned(), ZitadelAccess::new()));
+    }
+    for (uri, _) in &rules {
+        if uri.contains('{') {
+            todos.templates.insert(uri.clone(), json!({}));
+        } else {
+            todos.resources.insert(uri.clone(), json!({}));
+        }
+    }
+    if mapped {
+        todos.resources.insert("file:///mapped".into(), json!({}));
+    }
+    todos.rules = rules;
+    if mapped {
+        todos.mappings = vec![("file:///mapped".into(), question("read", "doc", "mapped"))];
+    }
+    world(todos, stateful, |b| {
+        setup(match policy {
+            Some(policy) => b.coaz(policy),
+            None => b,
+        })
+    })
+}
+
+pub(in crate::mcp) fn guarded(stateful: bool, policy: Option<Policy>) -> World {
+    guarded_with(stateful, policy, |b| b)
+}
+
+mod gate {
+    use super::*;
+
+    #[derive(Clone, Copy)]
+    enum Caller {
+        Nobody,
+        Ada,
+        Boss,
+        Forged,
+        Garbage,
+    }
+
+    async fn check(caller: Caller, body: String, status: u16, says: &str) {
+        let rule = |rule: Value| ruled(&rule);
+        let mut todos = Todos::with_tools(&json!({
+            "open": rule(json!({"public": true})),
+            "plain": {},
+            "admin": rule(json!({"roles": ["admin", "owner"]})),
+            "scoped": rule(json!({"scopes": ["todos:delete"]})),
+            "strong": rule(json!({"login": {"mfa": true}})),
+            "team": rule(json!({"team": {"argument": "team_id"}})),
+            "broken": rule(json!({"public": "yes"})),
+        }));
+        todos.arguments = vec!["team_id"];
+        let world = world(todos, false, |b| b);
+        let user = |name: &str| ZitadelFakeUser::new(name).team("acme");
+        let boss = user("boss")
+            .role("owner", "acme")
+            .mfa()
+            .scope("todos:delete");
+        let token = match caller {
+            Caller::Nobody => None,
+            Caller::Ada => Some(world.token_of(&user("ada")).await),
+            Caller::Boss => Some(world.token_of(&boss).await),
+            Caller::Forged => Some(format!("{}x", world.token_of(&user("ada")).await)),
+            Caller::Garbage => Some("bad".to_owned()),
+        };
+        let (got, text) = world.send(token.as_deref(), body).await;
+        assert_eq!(got, status, "{text}");
+        assert!(text.contains(says), "{text}");
+    }
+
+    fn bare_call(name: &str) -> String {
+        call(name, &json!({}))
+    }
+
+    #[tokio::test]
+    async fn a_list_without_a_token() {
+        check(Caller::Nobody, list(), 200, "open").await;
+    }
+
+    #[tokio::test]
+    async fn a_public_tool_without_a_token() {
+        check(Caller::Nobody, bare_call("open"), 200, "caller=anonymous").await;
+    }
+
+    #[tokio::test]
+    async fn a_tool_without_a_token() {
+        check(Caller::Nobody, bare_call("plain"), 401, "resource_metadata").await;
+    }
+
+    #[tokio::test]
+    async fn a_tool_with_a_token() {
+        check(Caller::Ada, bare_call("plain"), 200, "caller=ada").await;
+    }
+
+    #[tokio::test]
+    async fn a_forged_token() {
+        check(Caller::Forged, bare_call("open"), 401, "invalid_token").await;
+    }
+
+    #[tokio::test]
+    async fn a_missing_role() {
+        check(Caller::Ada, bare_call("admin"), 403, "").await;
+    }
+
+    #[tokio::test]
+    async fn a_held_role() {
+        check(Caller::Boss, bare_call("admin"), 200, "caller=boss").await;
+    }
+
+    #[tokio::test]
+    async fn a_missing_scope() {
+        check(Caller::Ada, bare_call("scoped"), 403, "insufficient_scope").await;
+    }
+
+    #[tokio::test]
+    async fn a_held_scope() {
+        check(Caller::Boss, bare_call("scoped"), 200, "caller=boss").await;
+    }
+
+    #[tokio::test]
+    async fn a_weak_login() {
+        check(
+            Caller::Ada,
+            bare_call("strong"),
+            401,
+            "insufficient_user_authentication",
+        )
+        .await;
+    }
+
+    #[tokio::test]
+    async fn a_strong_login() {
+        check(Caller::Boss, bare_call("strong"), 200, "caller=boss").await;
+    }
+
+    #[tokio::test]
+    async fn the_own_team() {
+        check(
+            Caller::Ada,
+            call("team", &json!({"team_id": "acme"})),
+            200,
+            "caller=ada",
+        )
+        .await;
+    }
+
+    #[tokio::test]
+    async fn another_team() {
+        check(
+            Caller::Ada,
+            call("team", &json!({"team_id": "evil"})),
+            403,
+            "",
+        )
+        .await;
+    }
+
+    #[tokio::test]
+    async fn an_unknown_tool() {
+        check(Caller::Ada, bare_call("nope"), 403, "").await;
+    }
+
+    #[tokio::test]
+    async fn a_broken_rule() {
+        check(Caller::Ada, bare_call("broken"), 500, "").await;
+    }
+
+    #[tokio::test]
+    async fn a_repeated_key() {
+        check(
+            Caller::Boss,
+            r#"{"jsonrpc":"2.0","id":1,"method":"ping","method":"tools/call"}"#.to_owned(),
+            400,
+            "",
+        )
+        .await;
+    }
+
+    #[tokio::test]
+    async fn a_too_large_message() {
+        check(
+            Caller::Ada,
+            format!(r#"{{"method":"{}"}}"#, "a".repeat(2 << 20)),
+            413,
+            "",
+        )
+        .await;
+    }
+
+    #[tokio::test]
+    async fn what_is_no_token() {
+        check(Caller::Garbage, "{}".to_owned(), 401, "").await;
+    }
+}
+
+mod discovery_documents_and_hosts {
+    use super::*;
+
+    fn world() -> World {
+        serve(&json!({"scoped": ruled(&json!({"scopes": ["todos:do"]}))}))
+    }
+
+    async fn serves(world: &World, kind: ZitadelMcpDocument, path: &str, says: &str) {
+        let (status, _, text) = world.request("GET", path, None, &[], Vec::new()).await;
+        assert_eq!(status, 200, "{path}: {text}");
+        assert!(text.contains(says), "{path}: {text}");
+        let mut document = kind;
+        let request = http::Request::get(path).body(()).unwrap();
+        assert_eq!(document.call(request).await.unwrap().status(), 200);
+        let preflight = [
+            ("origin", "https://any.test"),
+            ("access-control-request-method", "GET"),
+        ];
+        let (status, head, _) = world
+            .request("OPTIONS", path, None, &preflight, Vec::new())
+            .await;
+        assert_eq!(status, 204);
+        assert_eq!(head["access-control-allow-origin"], "*");
+        assert_eq!(head["access-control-allow-headers"], "*");
+    }
+
+    #[tokio::test]
+    async fn the_resource_metadata() {
+        let world = world();
+        let path = "/.well-known/oauth-protected-resource/mcp";
+        serves(&world, world.gate.metadata(), path, "authorization_servers").await;
+    }
+
+    #[tokio::test]
+    async fn the_server_metadata() {
+        let world = world();
+        let path = "/.well-known/oauth-authorization-server";
+        serves(&world, world.gate.server_metadata(), path, "token_endpoint").await;
+    }
+
+    #[tokio::test]
+    async fn an_unknown_host() {
+        let world = world();
+        let host = [("host", "evil.example.com")];
+        let (status, _, _) = world
+            .request("POST", "/mcp", None, &host, b"{}".to_vec())
+            .await;
+        assert_eq!(status, 421);
+    }
+}
+
+mod configuration {
+    use super::*;
+
+    fn refused(setup: impl FnOnce(ZitadelMcpGateBuilder) -> ZitadelMcpGateBuilder) {
+        let (_, auth) = application(&ZitadelFixedClock::at(START));
+        assert!(setup(builder(&auth)).build().is_err());
+    }
+
+    #[test]
+    fn no_resource_address() {
+        let (_, auth) = application(&ZitadelFixedClock::at(START));
+        let built = ZitadelMcpGate::builder(&auth).build();
+        assert!(built.is_err());
+    }
+
+    #[test]
+    fn a_plain_resource_address() {
+        let address = "http://mcp.example.com/mcp".parse::<ZitadelResourceUrl>();
+        assert!(address.is_err());
+    }
+
+    #[test]
+    fn a_body_limit_that_is_too_small() {
+        refused(|b| b.body_limit(1));
+    }
+
+    #[test]
+    fn no_callers() {
+        refused(|b| b.callers([]));
+    }
+}
+
+mod subscriptions_and_callers_without_a_token {
+    use super::*;
+
+    fn world() -> World {
+        let rules = json!({
+            "broken": ruled(&json!({"public": "yes"})),
+            "admin": ruled(&json!({"roles": ["admin"]})),
+        });
+        let mut todos = Todos::with_tools(&rules);
+        todos.rules = vec![("todo://{id}".into(), ZitadelAccess::new())];
+        super::world(todos, false, |b| b)
+    }
+
+    async fn listen(uris: &[String]) -> (u16, String) {
+        let world = world();
+        let ada = world.token("ada").await;
+        let body = rpc(
+            "subscriptions/listen",
+            &json!({"notifications": {"resourceSubscriptions": uris}}),
+        );
+        world.send(Some(&ada), body).await
+    }
+
+    fn todos(count: usize) -> Vec<String> {
+        (0..count).map(|i| format!("todo://{i}")).collect()
+    }
+
+    async fn asks_for_a_token(name: &str) {
+        let (status, text) = world().send(None, call(name, &json!({}))).await;
+        assert_eq!(status, 401, "{text}");
+    }
+
+    #[tokio::test]
+    async fn an_unknown_resource_is_refused() {
+        let (status, text) = listen(&["note://secret".to_owned()]).await;
+        assert_eq!(status, 403, "{text}");
+    }
+
+    #[tokio::test]
+    async fn nineteen_resources_are_read() {
+        let (status, text) = listen(&todos(19)).await;
+        assert_ne!(status, 400, "{text}");
+    }
+
+    #[tokio::test]
+    async fn twenty_resources_are_refused() {
+        let (status, text) = listen(&todos(20)).await;
+        assert_eq!(status, 400, "{text}");
+    }
+
+    #[tokio::test]
+    async fn an_unknown_tool_asks_for_a_token() {
+        asks_for_a_token("nope").await;
+    }
+
+    #[tokio::test]
+    async fn a_broken_rule_asks_for_a_token() {
+        asks_for_a_token("broken").await;
+    }
+
+    #[tokio::test]
+    async fn a_protected_tool_asks_for_a_token() {
+        asks_for_a_token("admin").await;
+    }
+}
+
+#[cfg(feature = "reqwest")]
+#[tokio::test]
+async fn a_stateful_session_works_with_the_sdk_client() {
+    use rmcp::ServiceExt as _;
+    use rmcp::handler::server::router::tool::ToolRoute;
+    use rmcp::transport::StreamableHttpClientTransport;
+    use rmcp::transport::streamable_http_client::StreamableHttpClientTransportConfig;
+    let rules = json!({"do": ruled(&json!({"scopes": ["todos:do"]}))});
+    let todos = Todos::with_tools(&rules);
+    let mut router = ToolRouter::<Todos>::new();
+    if let Some(tool) = todos.tool("do") {
+        router.add_route(ToolRoute::new_dyn(tool, |_| {
+            Box::pin(async { Ok(CallToolResult::success(Vec::new()).into()) })
+        }));
+    }
+    let (issuer, auth) = application(&ZitadelFixedClock::at(START));
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = format!("http://{}/mcp", listener.local_addr().unwrap());
+    let factory = {
+        let todos = todos.clone();
+        move |_: &http::request::Parts| Ok(todos.hosted())
+    };
+    let gate = ZitadelMcpGate::builder(&auth)
+        .resource_url(address.parse().unwrap())
+        .tools(router)
+        .build()
+        .unwrap();
+    let service = gate.serve(
+        factory,
+        Arc::new(LocalSessionManager::default()),
+        StreamableHttpServerConfig::default(),
+    );
+    let document = "/.well-known/oauth-protected-resource/mcp";
+    let app = axum::Router::new()
+        .route_service(document, gate.metadata())
+        .route_service("/mcp", service);
+    tokio::spawn(async move { axum::serve(listener, app).await });
+    let user = ZitadelFakeUser::new("ada").scope("todos:do");
+    let token = issuer.access_token(&user, &address, 600).await;
+    let config = StreamableHttpClientTransportConfig::with_uri(address.as_str()).auth_header(token);
+    let session = ().serve(StreamableHttpClientTransport::from_config(config)).await.unwrap();
+    let result = session
+        .call_tool(CallToolRequestParams::new("do"))
+        .await
+        .unwrap();
+    let result = serde_json::to_string(&result).unwrap();
+    assert!(result.contains("caller=ada"), "{result}");
+    session.cancel().await.unwrap();
+    let request = http::Request::get(document).body(()).unwrap();
+    let response = gate.metadata().call(request).await.unwrap();
+    let body = response.into_body().collect().await.unwrap().to_bytes();
+    assert!(String::from_utf8_lossy(&body).contains("todos:do"));
+}
+
+mod mcp_vectors {
+    use super::*;
+
+    /// The server of the vector file, with a tool for each malformed rule.
+    async fn fixture() -> (Value, World, BTreeMap<String, String>) {
+        let vectors = crate::vectors::load("mcp.json");
+        let table = |key: &str| -> BTreeMap<String, Value> {
+            let entries = vectors[key].as_object().unwrap();
+            entries
+                .iter()
+                .map(|(name, rule)| (name.clone(), ruled(rule)))
+                .collect()
+        };
+        let mut todos = Todos {
+            prompts: table("prompts"),
+            resources: table("resources"),
+            templates: table("resourceTemplates"),
+            arguments: vec!["team_id"],
+            ..Todos::default()
+        };
+        for (name, meta) in table("rules") {
+            todos.set_tool(&name, meta);
+        }
+        let malformed = vectors["malformedRules"].as_array().unwrap();
+        for (i, rule) in malformed.iter().enumerate() {
+            todos.set_tool(
+                &format!("malformed{i}"),
+                json!({ ZitadelAccess::KEY: rule }),
+            );
+        }
+        // `rmcp` has no list of templates for the gate, so both go into the one table.
+        let resources: Vec<_> = todos
+            .resources
+            .iter()
+            .chain(&todos.templates)
+            .map(|(uri, meta)| {
+                let access = ZitadelAccess::of(object(meta).as_ref()).unwrap();
+                (uri.clone(), access.unwrap())
+            })
+            .collect();
+        todos.names = resources
+            .iter()
+            .map(|(u, _)| (u.clone(), "r".into()))
+            .collect();
+        todos.rules = resources;
+        let world = world(todos, false, |b| b);
+        let tokens = tokens(&world, &vectors).await;
+        (vectors, world, tokens)
+    }
+
+    #[tokio::test]
+    async fn the_shared_cases() {
+        let (vectors, world, tokens) = fixture().await;
+        for case in vectors["cases"].as_array().unwrap() {
+            let body = if let Some(text) = case["requestBase64"].as_str() {
+                base64::engine::general_purpose::STANDARD
+                    .decode(text)
+                    .unwrap()
+            } else if let Some(text) = case["request"].as_str() {
+                text.as_bytes().to_vec()
+            } else {
+                case["body"].to_string().into_bytes()
+            };
+            let (status, text) = world.send(of(&tokens, &case["caller"]), body).await;
+            assert_eq!(
+                u64::from(status),
+                case["status"],
+                "{}: {text}",
+                case["name"]
+            );
+            if let Some(part) = case["contains"].as_str() {
+                assert!(text.contains(part), "{}: {text}", case["name"]);
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn the_malformed_rules() {
+        let (vectors, world, tokens) = fixture().await;
+        let malformed = vectors["malformedRules"].as_array().unwrap();
+        for (i, rule) in malformed.iter().enumerate() {
+            let body = call(&format!("malformed{i}"), &json!({}));
+            let (status, text) = world.send(Some(&tokens["boss"]), body).await;
+            assert_eq!(status, 500, "{rule}: {text}");
+        }
+    }
+}
+
+mod the_rules_are_read_once_and_again_after_a_change {
+    use super::*;
+
+    /// The gate and `rmcp` share the server of a session.
+    #[tokio::test]
+    async fn the_server_is_built_once() {
+        let clock = ZitadelFixedClock::at(START);
+        let (issuer, auth) = application(&clock);
+        let gate = builder(&auth).build().unwrap();
+        let todos = Todos::with_tools(&json!({"plain": {}}));
+        let built = Arc::new(AtomicUsize::new(0));
+        let factory = {
+            let (built, todos) = (Arc::clone(&built), todos.clone());
+            move |_: &http::request::Parts| {
+                built.fetch_add(1, Ordering::Relaxed);
+                Ok(todos.hosted())
+            }
+        };
+        let config = StreamableHttpServerConfig::default()
+            .with_json_response(true)
+            .with_allowed_hosts(["mcp.test"]);
+        let service = gate.serve(factory, Arc::new(LocalSessionManager::default()), config);
+        let world = World {
+            issuer,
+            clock,
+            gate,
+            service,
+            todos,
+        };
+        let ada = world.token("ada").await;
+        let id = world.open(Some(&ada)).await;
+        for _ in 0..3 {
+            let body = call("plain", &json!({}));
+            assert_eq!(world.step(Some(&ada), "POST", &id, &body).await, 200);
+        }
+        assert_eq!(built.load(Ordering::Relaxed), 1);
+    }
+
+    #[tokio::test]
+    async fn a_changed_rule_applies() {
+        let world = serve(&json!({"plain": {}}));
+        let ada = world.token("ada").await;
+        for _ in 0..3 {
+            let (status, text) = world.send(Some(&ada), call("plain", &json!({}))).await;
+            assert_eq!(status, 200, "{text}");
+        }
+        world
+            .todos
+            .set_tool("plain", ruled(&json!({"roles": ["admin"]})));
+        let (status, text) = world.send(Some(&ada), call("plain", &json!({}))).await;
+        assert_eq!(status, 403, "{text}");
+    }
+}
+
+thread_local! {
+    static CODES: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Keeps the error codes of the spans of MCP calls. There is one for all tests, because a
+/// subscriber of one thread can miss a span that another thread met first.
+#[derive(Default)]
+pub(in crate::mcp) struct Spans {
+    calls: Mutex<HashSet<u64>>,
+    next: AtomicU64,
+}
+
+impl Spans {
+    pub(in crate::mcp) fn install() {
+        static ONCE: Once = Once::new();
+        ONCE.call_once(|| tracing::subscriber::set_global_default(Self::default()).unwrap());
+        CODES.with_borrow_mut(Vec::clear);
+    }
+
+    /// The latest code that a span got on this thread.
+    pub(in crate::mcp) fn last() -> Option<String> {
+        CODES.with_borrow_mut(Vec::pop)
+    }
+}
+
+struct Code;
+
+impl Visit for Code {
+    fn record_debug(&mut self, field: &Field, value: &dyn std::fmt::Debug) {
+        if field.name() == telemetry::ATTRIBUTE_ERROR_CODE {
+            let code = format!("{value:?}").trim_matches('"').to_owned();
+            CODES.with_borrow_mut(|codes| codes.push(code));
+        }
+    }
+}
+
+impl Subscriber for Spans {
+    fn enabled(&self, _: &Metadata<'_>) -> bool {
+        true
+    }
+    fn new_span(&self, span: &Attributes<'_>) -> Id {
+        let id = self.next.fetch_add(1, Ordering::Relaxed) + 1;
+        if span.metadata().name() == telemetry::SPAN_MCP_CALL {
+            self.calls.lock().unwrap().insert(id);
+        }
+        Id::from_u64(id)
+    }
+    fn record(&self, span: &Id, values: &Record<'_>) {
+        if self.calls.lock().unwrap().contains(&span.into_u64()) {
+            values.record(&mut Code);
+        }
+    }
+    fn record_follows_from(&self, _: &Id, _: &Id) {}
+    fn event(&self, _: &Event<'_>) {}
+    fn enter(&self, _: &Id) {}
+    fn exit(&self, _: &Id) {}
+}
+
+mod a_span_carries_the_reason_of_a_refusal {
+    use super::*;
+
+    async fn reason(token: impl FnOnce(String) -> Option<String>) -> Option<String> {
+        let world = serve(&json!({"strong": ruled(&json!({"login": {"mfa": true}}))}));
+        let ada = world.token("ada").await;
+        Spans::install();
+        let token = token(ada);
+        world
+            .send(token.as_deref(), call("strong", &json!({})))
+            .await;
+        Spans::last()
+    }
+
+    #[tokio::test]
+    async fn a_weak_login() {
+        assert_eq!(reason(Some).await.as_deref(), Some("assurance_required"));
+    }
+
+    #[tokio::test]
+    async fn a_forged_token() {
+        assert_eq!(
+            reason(|ada| Some(format!("{ada}x"))).await.as_deref(),
+            Some("token_invalid")
+        );
+    }
+
+    #[tokio::test]
+    async fn no_token() {
+        assert_eq!(reason(|_| None).await.as_deref(), Some("login_required"));
+    }
+}
+
+#[tokio::test]
+async fn an_entry_of_a_new_kind_is_found_after_the_first_read() {
+    let world = serve(&json!({}));
+    let ada = world.token("ada").await;
+    let body = call("late", &json!({}));
+    let (status, text) = world.send(Some(&ada), body.clone()).await;
+    assert_eq!(status, 403, "{text}");
+    world.todos.set_tool("late", json!({}));
+    let (status, text) = world.send(Some(&ada), body).await;
+    assert_eq!(status, 200, "{text}");
+}
+
+mod the_named_entry_is_the_one_that_is_checked {
+    use super::*;
+
+    /// The status of a call, with or without a token.
+    async fn status(logged_in: bool, body: String) -> u16 {
+        let world = guarded(false, Some(Policy::default()));
+        let low = world.token("low").await;
+        world.send(logged_in.then_some(low.as_str()), body).await.0
+    }
+
+    fn other(name: &str) -> String {
+        rpc(
+            "tools/call",
+            &json!({"name": "secret", "ref": {"name": name}}),
+        )
+    }
+
+    #[tokio::test]
+    async fn a_ref_that_names_a_public_tool() {
+        assert_eq!(status(false, other("open")).await, 401);
+    }
+
+    #[tokio::test]
+    async fn a_ref_with_a_type() {
+        let body = rpc(
+            "tools/call",
+            &json!({"name": "secret", "ref": {"type": "x", "name": "open"}}),
+        );
+        assert_eq!(status(true, body).await, 403);
+    }
+
+    #[tokio::test]
+    async fn a_ref_that_names_a_free_tool() {
+        assert_eq!(status(true, other("plain")).await, 403);
+    }
+
+    #[tokio::test]
+    async fn an_argument_in_another_case() {
+        assert_eq!(
+            status(true, call("onlist", &json!({"ListId": "work"}))).await,
+            400
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_role_rule_needs_an_active_team() {
+    let world = guarded(false, None);
+    let user = ZitadelFakeUser::new("low")
+        .role("admin", "acme")
+        .claim("urn:zitadel:iam:user:resourceowner:id", Value::Null);
+    let token = world.token_of(&user).await;
+    let (status, text) = world.send(Some(&token), call("secret", &json!({}))).await;
+    assert_eq!(status, 403, "{text}");
+}
+
+mod a_resource_address_must_be_in_normal_form {
+    use super::*;
+
+    async fn read_as_low(uri: &str) -> (u16, String) {
+        let world = guarded(false, None);
+        let low = world.token("low").await;
+        world.send(Some(&low), read(uri)).await
+    }
+
+    #[test]
+    fn normal_addresses() {
+        for uri in [
+            "file:///etc/x",
+            "doc://a",
+            "doc://a/b/",
+            "doc://Team/x?q=..//%20",
+            "urn:isbn:1",
+            "https://a.test:8/x",
+        ] {
+            assert!(normal(uri), "{uri}");
+        }
+    }
+
+    #[test]
+    fn other_addresses_are_not_normal() {
+        for uri in [
+            "a/b",
+            "doc://a//b",
+            "doc://a/..",
+            "urn:a/../b",
+            "https://A.test/x",
+            "doc://a/%41",
+            "doc://a/%25",
+            "doc://a/%00",
+            "doc://a b",
+            "doc://a/%4",
+        ] {
+            assert!(!normal(uri), "{uri}");
+        }
+    }
+
+    #[test]
+    fn a_simple_expression_takes_one_segment() {
+        for uri in ["doc://secret?x", "doc://secret#x", "doc://a/b"] {
+            assert!(!matches("doc://{name}", uri), "{uri}");
+        }
+    }
+
+    #[test]
+    fn templates_match_their_expansions() {
+        for (template, uri, want) in [
+            ("todo://{id}", "todo://1", true),
+            ("todo://{id}", "todo://1/2", false),
+            ("todo://{id}/x{?q}", "todo://1/x", true),
+            ("todo://archive", "todo://archive", true),
+            ("todo://archive", "todo://archive2", false),
+            ("todo://{id}/x", "note://1/x", false),
+            ("doc://{+path}", "doc://a/b?x#y", true),
+            ("doc://a{?q}", "doc://a?q=1", true),
+            ("doc://a{?q}", "doc://ab", false),
+            ("doc://a{/b}{#c}", "doc://a/b#c", true),
+        ] {
+            assert_eq!(matches(template, uri), want, "{template} {uri}");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_normal_address_is_read() {
+        let world = guarded(false, None);
+        let low = world.token("low").await;
+        for uri in [
+            "file:///docs/a/b",
+            "file:///docs/my%20file",
+            "note://AbC123",
+            "file:///items/a",
+        ] {
+            let (status, text) = world.send(Some(&low), read(uri)).await;
+            assert!(text.contains("content"), "{uri}: {status} {text}");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_query_fragment_or_segment_is_refused() {
+        for uri in [
+            "file:///items/a?x",
+            "file:///items/a#x",
+            "file:///items/a/b",
+        ] {
+            let (status, text) = read_as_low(uri).await;
+            assert_eq!(status, 403, "{uri}: {text}");
+        }
+    }
+
+    #[tokio::test]
+    async fn another_spelling_is_refused() {
+        let world = guarded(false, None);
+        let low = world.token("low").await;
+        for uri in [
+            "file:///docs/a/../secret",
+            "file:///docs/%2e%2e/secret",
+            "file:///docs/a%2Fb",
+            "file:///docs/%61",
+            "file:///docs//a",
+            "file:///docs/a#x",
+            "FILE:///docs/a",
+            "file:///docs/a\\b",
+        ] {
+            let (status, text) = world.send(Some(&low), read(uri)).await;
+            assert_eq!(status, 403, "{uri}: {text}");
+        }
+    }
+}
+
+// A broader template must not serve what a rule of a single resource protects.
+mod a_template_does_not_bypass_the_rule_of_a_resource {
+    use super::*;
+
+    fn world_of_rules<const N: usize>(rules: [(&str, ZitadelAccess); N]) -> World {
+        let todos = Todos {
+            rules: rules.into_iter().map(|(t, r)| (t.to_owned(), r)).collect(),
+            ..Todos::default()
+        };
+        world(todos, false, |b| b)
+    }
+
+    async fn ruled_resources() -> (World, String) {
+        let admin = || ZitadelAccess::new().roles(["admin"]);
+        let rules = [
+            ("https://api.test/secret", admin()),
+            ("http://api.test/secret", admin()),
+            ("https://[::1]/secret", admin()),
+            ("https://{+rest}", ZitadelAccess::new()),
+            ("http://{+rest}", ZitadelAccess::new()),
+            ("doc://files/{+path}", ZitadelAccess::new()),
+            ("doc://files/secret", admin()),
+            ("doc://files/secret/{+rest}", admin()),
+            ("doc://files/closed/", admin()),
+            ("doc://list", ZitadelAccess::new()),
+            ("doc://key", ZitadelAccess::new().scopes(["admin"])),
+            ("doc://{+path}", ZitadelAccess::new()),
+            ("todo:///{id}", ZitadelAccess::new()),
+        ];
+        let world = world_of_rules(rules);
+        let token = world.token("ada").await;
+        (world, token)
+    }
+
+    #[tokio::test]
+    async fn the_protected_resource_is_read_by_its_role() {
+        let world = guarded(false, None);
+        let boss = boss(&world).await;
+        let (status, text) = world.send(Some(&boss), read("file:///docs/admin")).await;
+        assert_eq!(status, 200, "{text}");
+    }
+
+    #[tokio::test]
+    async fn no_spelling_of_the_resource_passes() {
+        let world = guarded(false, None);
+        let low = world.token("low").await;
+        for uri in [
+            "file:///docs/admin",
+            "file:///docs/admin?x=1",
+            "file:///docs/admin?",
+            "file:///docs/admin/",
+            "file:///docs/admin/?x",
+            "file:///docs//admin",
+            "file:///docs/admin//",
+            "file:///docs/top%20secret",
+            "file:///docs/top secret",
+            "file:///docs/caf%C3%A9",
+            "file:///docs/caf%c3%a9",
+            "file:///docs/caf\u{e9}",
+            "file:///docs/a b",
+            "doc://secret/",
+            "doc://./secret",
+            "doc://../secret",
+            "doc:///secret",
+            "doc:///secret/",
+            "doc:/secret",
+            "doc:secret",
+            "doc://%2E/secret",
+            "doc://%2e%2e/secret",
+            "file:/docs/admin",
+            "file://docs/admin",
+        ] {
+            for body in [
+                read(uri),
+                rpc("resources/subscribe", &json!({ "uri": uri })),
+                rpc(
+                    "subscriptions/listen",
+                    &json!({"notifications": {"resourceSubscriptions": [uri]}}),
+                ),
+                rpc(
+                    "completion/complete",
+                    &json!({"ref": {"type": "ref/resource", "uri": uri},
+                    "argument": {"name": "a", "value": ""}}),
+                ),
+            ] {
+                let (status, text) = world.send(Some(&low), body.clone()).await;
+                assert_eq!(status, 403, "{body}: {text}");
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn no_spelling_of_the_host_passes() {
+        let (world, token) = ruled_resources().await;
+        for uri in [
+            "https://api.test./secret",
+            "https://user@api.test/secret",
+            "https://user:pw@api.test/secret",
+            "https://api.test:443/secret",
+            "https://api.test:0443/secret",
+            "https://api.test:/secret",
+            "https://user@api.test.:443/secret/",
+            "http://api.test:80/secret",
+            "https://[::1]:443/secret",
+        ] {
+            let (status, text) = world.send(Some(&token), read(uri)).await;
+            assert_eq!(status, 403, "{uri:?}: {text}");
+        }
+    }
+
+    #[tokio::test]
+    async fn no_spelling_of_the_path_passes() {
+        let (world, token) = ruled_resources().await;
+        for uri in [
+            "doc://files/secret/",
+            "doc://files/secret/?x=1",
+            "doc://files/%73ecret/",
+            "doc://files/closed",
+            "doc://files//secret",
+            "doc://files/secret//x",
+            "doc://files/a/../secret/x",
+            "doc://files/a/%2e%2e/secret/x",
+            "doc://files/a/%2E./secret",
+            "doc://files/./secret/x",
+            "doc://files/a%2f..%2fsecret",
+            "doc://files/a\\..\\secret",
+            "doc://files/a/.\t./secret",
+            "doc://files/secret#x",
+            "doc://files/%zz",
+            "DOC://files/open",
+            "doc://list?page=2",
+            "doc://key?x",
+            "doc://key#x",
+            "doc://k%65y",
+            "doc://files/s%65cret",
+        ] {
+            let (status, text) = world.send(Some(&token), read(uri)).await;
+            assert_eq!(status, 403, "{uri:?}: {text}");
+        }
+    }
+
+    #[tokio::test]
+    async fn other_resources_stay_open() {
+        let (world, token) = ruled_resources().await;
+        for uri in [
+            "https://api.test:8443/secret",
+            "https://api.test.example/secret",
+            "doc://files/open",
+            "doc://files/open/",
+            "doc://files/a%20b",
+            "todo:///1",
+        ] {
+            let (status, text) = world.send(Some(&token), read(uri)).await;
+            assert_eq!(status, 200, "{uri}: {text}");
+        }
+    }
+}
+
+// A mapping asks for a policy engine. Without one the entry is not served.
+mod a_mapping_needs_a_policy_engine {
+    use super::*;
+
+    fn mapping() -> ZitadelCoazEvaluation {
+        ZitadelCoazEvaluation::new("can_refund", "invoice", "1")
+    }
+
+    async fn answer(body: String) -> (u16, String) {
+        let meta = Value::Object(crate::mcp::coaz(mapping()).0);
+        let world = serve(&json!({"refund": meta, "plain": {}}));
+        let token = world.token("ada").await;
+        world.send(Some(&token), body).await
+    }
+
+    #[tokio::test]
+    async fn a_mapped_tool_does_not_run() {
+        let (status, text) = answer(call("refund", &json!({}))).await;
+        assert_eq!(status, 500, "{text}");
+        assert!(!text.contains("caller="), "{text}");
+    }
+
+    #[tokio::test]
+    async fn a_mapped_tool_is_not_listed() {
+        let (_, text) = answer(list()).await;
+        assert!(!text.contains("refund") && text.contains("plain"), "{text}");
+    }
+
+    /// The status of a request to a server that asks for a policy engine which is not there.
+    async fn unmapped(todos: Todos, body: String) -> u16 {
+        let world = world(todos, false, |b| b);
+        let ada = world.token("ada").await;
+        world.send(Some(&ada), body).await.0
+    }
+
+    #[tokio::test]
+    async fn a_mapped_prompt_is_refused() {
+        let mut todos = Todos::default();
+        let meta = Value::Object(crate::mcp::coaz(mapping()).0);
+        todos.prompts = BTreeMap::from([("p".to_owned(), meta)]);
+        let body = rpc("prompts/get", &json!({"name": "p"}));
+        assert_eq!(unmapped(todos, body).await, 500);
+    }
+
+    #[tokio::test]
+    async fn a_mapped_resource_is_refused() {
+        let todos = Todos {
+            mappings: vec![("doc://a".into(), mapping())],
+            ..Todos::default()
+        };
+        assert_eq!(unmapped(todos, read("doc://a")).await, 500);
+    }
+}
+
+mod another_site_is_refused {
+    use super::*;
+
+    fn world() -> World {
+        let app: Url = "https://app.example.com".parse().unwrap();
+        guarded_with(false, None, |b| b.allowed_origins([app]))
+    }
+
+    fn preflight(origin: &'static str, asked: &'static str) -> [(&'static str, &'static str); 3] {
+        [
+            ("origin", origin),
+            ("access-control-request-method", "POST"),
+            ("access-control-request-headers", asked),
+        ]
+    }
+
+    #[tokio::test]
+    async fn a_default_port_names_the_same_origin() {
+        for (address, allowed, origins) in [
+            (
+                "https://mcp.test:443/mcp",
+                "https://app.test:443",
+                ["https://mcp.test", "https://app.test"],
+            ),
+            (
+                "https://mcp.test/mcp",
+                "https://app.test",
+                ["https://mcp.test:443", "https://app.test:443"],
+            ),
+            (
+                "http://localhost:80/mcp",
+                "http://app.test:80",
+                ["http://localhost", "http://app.test"],
+            ),
+        ] {
+            let web: Url = allowed.parse().unwrap();
+            let world = super::world(Todos::default(), false, |b| {
+                b.resource_url(address.parse().unwrap())
+                    .hosts(["mcp.test"])
+                    .allowed_origins([web])
+            });
+            for origin in origins {
+                let headers = [
+                    ("origin", origin),
+                    ("access-control-request-method", "POST"),
+                ];
+                let (status, _, _) = world
+                    .request("OPTIONS", "/mcp", None, &headers, Vec::new())
+                    .await;
+                assert_eq!(status, 204, "{address} {origin}");
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn only_accepted_origins_call_the_server() {
+        let world = world();
+        let low = world.token("low").await;
+        for (origin, want) in [
+            ("https://evil.example", 403),
+            ("null", 403),
+            ("https://mcp.test:8443", 403),
+            ("https://app.example.com", 200),
+            ("https://mcp.test", 200),
+        ] {
+            let (status, head, text) = world
+                .request(
+                    "POST",
+                    "/mcp",
+                    Some(&low),
+                    &[("origin", origin)],
+                    list().into(),
+                )
+                .await;
+            assert_eq!(status, want, "{origin}: {text}");
+            if want == 200 {
+                assert_eq!(head["access-control-allow-origin"], origin);
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn a_preflight_of_an_accepted_origin() {
+        let world = world();
+        for origin in ["https://app.example.com", "https://mcp.test"] {
+            let (status, head, _) = world
+                .request("OPTIONS", "/mcp", None, &preflight(origin, ""), Vec::new())
+                .await;
+            assert_eq!(status, 204);
+            for (name, value) in [
+                ("access-control-allow-origin", origin),
+                ("vary", "Origin"),
+                ("access-control-allow-methods", "GET, POST, DELETE"),
+                (
+                    "access-control-allow-headers",
+                    "Authorization, Content-Type, Accept, DPoP, Last-Event-ID, Mcp-Session-Id, \
+                 Mcp-Protocol-Version, Mcp-Method, Mcp-Name",
+                ),
+                (
+                    "access-control-expose-headers",
+                    "Mcp-Session-Id, WWW-Authenticate",
+                ),
+                ("access-control-max-age", "600"),
+            ] {
+                assert_eq!(head[name], value, "{name}");
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn a_preflight_allows_the_parameter_headers() {
+        let world = world();
+        let asked = "authorization, mcp-param-region, Mcp-Param-Id, x-other";
+        let headers = preflight("https://app.example.com", asked);
+        let (_, head, _) = world
+            .request("OPTIONS", "/mcp", None, &headers, Vec::new())
+            .await;
+        let allowed = head["access-control-allow-headers"].to_str().unwrap();
+        assert!(
+            allowed.ends_with(", Mcp-Name, mcp-param-region, Mcp-Param-Id"),
+            "{allowed}"
+        );
+        assert!(!allowed.contains("x-other"), "{allowed}");
+    }
+
+    #[tokio::test]
+    async fn a_preflight_of_another_origin() {
+        let world = world();
+        let headers = preflight("https://evil.example", "");
+        let (status, head, _) = world
+            .request("OPTIONS", "/mcp", None, &headers, Vec::new())
+            .await;
+        assert_eq!(status, 403);
+        assert!(!head.contains_key("access-control-allow-origin"));
+    }
+
+    #[tokio::test]
+    async fn a_page_can_read_a_refusal() {
+        let world = world();
+        // A page can read a refusal of the gate.
+        let headers = [("origin", "https://mcp.test")];
+        let (status, head, _) = world
+            .request("POST", "/mcp", None, &headers, Vec::new())
+            .await;
+        assert_eq!(status, 400);
+        assert_eq!(head["access-control-allow-origin"], "https://mcp.test");
+        assert_eq!(
+            head["access-control-expose-headers"],
+            "Mcp-Session-Id, WWW-Authenticate"
+        );
+    }
+}
+
+mod the_challenge_names_the_scopes {
+    use super::*;
+
+    #[tokio::test]
+    async fn every_401_names_the_scopes() {
+        let world = guarded_with(false, None, |b| b.scopes(["todos:read".parse().unwrap()]));
+        for token in [None, Some("x.y.z"), Some("bad")] {
+            let (status, text) = world.send(token, call("plain", &json!({}))).await;
+            assert_eq!(status, 401, "{text}");
+            assert!(text.contains("scope=\"todos:read\""), "{token:?}: {text}");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_scope_is_named_once() {
+        // A scope of the gate and of the rule is named once.
+        let rules = json!({"plain": ruled(&json!({"scopes": ["b", "a"]}))});
+        let world = world(Todos::with_tools(&rules), false, |b| {
+            b.scopes(["a".parse().unwrap()])
+        });
+        let (_, text) = world.send(None, call("plain", &json!({}))).await;
+        assert!(text.contains("scope=\"a b\""), "{text}");
+    }
+}
+
+mod a_session_belongs_to_one_caller {
+    use super::*;
+
+    /// Alice and Bob use a session that was opened with or without a token.
+    async fn shared_by(opened_with_a_token: bool) {
+        let world = guarded(true, None);
+        let alice = world.token("alice").await;
+        let bob = world.token("bob").await;
+        let alice = Some(alice.as_str());
+        let bob = Some(bob.as_str());
+        let plain = call("plain", &json!({}));
+        let cancel = json!({"jsonrpc": "2.0", "method": "notifications/cancelled",
+        "params": {"requestId": 1}})
+        .to_string();
+        let opener = alice.filter(|_| opened_with_a_token);
+        let id = world.open(opener).await;
+        let mut steps = Vec::new();
+        if opener.is_none() {
+            steps.push(("POST", None, list(), 200));
+        }
+        steps.extend([
+            ("POST", alice, plain.clone(), 200),
+            ("POST", bob, plain.clone(), 404),
+            ("GET", bob, String::new(), 404),
+            ("DELETE", bob, String::new(), 404),
+            ("POST", None, list(), 404),
+            ("POST", None, cancel.clone(), 404),
+            ("POST", None, plain.clone(), 401),
+            ("POST", alice, plain.clone(), 200),
+        ]);
+        for (i, (method, token, body, want)) in steps.into_iter().enumerate() {
+            let status = world.step(token, method, &id, &body).await;
+            assert_eq!(status, want, "{opener:?} {i}");
+        }
+    }
+
+    #[tokio::test]
+    async fn opened_without_a_token() {
+        shared_by(false).await;
+    }
+
+    #[tokio::test]
+    async fn opened_with_a_token() {
+        shared_by(true).await;
+    }
+
+    #[tokio::test]
+    async fn a_claim_stays_within_the_limit() {
+        let world = serve(&json!({}));
+        let claims = serde_json::from_value(json!({"sub": "ada"})).unwrap();
+        let ada = crate::dialect::ZitadelV4Dialect.principal(&claims).unwrap();
+        let server: Backend = Arc::new(world.todos.hosted());
+        for i in 0..MAX_SESSIONS {
+            world
+                .gate
+                .remember(&format!("owned{i}"), Some(&ada), server.clone());
+        }
+        world.gate.remember("claimed", None, server);
+        assert!(world.gate.session_allowed("claimed", Some(&ada)));
+        assert_eq!(world.gate.sessions().0.len(), MAX_SESSIONS);
+        assert!(world.gate.server_of("claimed").is_some());
+    }
+
+    #[tokio::test]
+    async fn an_unknown_session() {
+        let world = guarded(true, None);
+        let alice = world.token("alice").await;
+        let plain = call("plain", &json!({}));
+        let status = world.step(Some(&alice), "POST", "unknown", &plain).await;
+        assert_eq!(status, 404);
+    }
+}
+
+/// Opens a session for every request, as the server does for `initialize`.
+#[derive(Clone, Default)]
+struct Opens(Arc<AtomicUsize>);
+
+impl tower_service::Service<http::Request<ZitadelBody>> for Opens {
+    type Response = Response;
+    type Error = Infallible;
+    type Future = std::future::Ready<std::result::Result<Response, Infallible>>;
+
+    fn poll_ready(&mut self, _: &mut Context<'_>) -> Poll<std::result::Result<(), Infallible>> {
+        Poll::Ready(Ok(()))
+    }
+
+    fn call(&mut self, request: http::Request<ZitadelBody>) -> Self::Future {
+        let mut response = status(StatusCode::OK);
+        if !request.headers().contains_key(SESSION) {
+            let next = self.0.fetch_add(1, Ordering::Relaxed);
+            response
+                .headers_mut()
+                .insert(SESSION, HeaderValue::from(next));
+        }
+        std::future::ready(Ok(response))
+    }
+}
+
+#[tokio::test]
+async fn sessions_without_a_token_are_bounded() {
+    let world = serve(&json!({}));
+    let service = world.gate.over(world.todos.clone(), Opens::default());
+    let send = async |session: Option<&str>, token: Option<&str>| {
+        let body = r#"{"jsonrpc":"2.0","id":1,"method":"ping"}"#;
+        let mut request = http::Request::post(API).header(header::HOST, "mcp.test");
+        if let Some(session) = session {
+            request = request.header(SESSION, session);
+        }
+        if let Some(token) = token {
+            request = request.header(header::AUTHORIZATION, format!("Bearer {token}"));
+        }
+        let request = request.body(Full::new(Bytes::from(body))).unwrap();
+        service.clone().call(request).await.unwrap().status()
+    };
+    let ada = world.token("ada").await;
+    // A session of a caller does not count, and is not pushed out.
+    assert_eq!(send(None, Some(&ada)).await, 200);
+    for _ in 0..1000 {
+        assert_eq!(send(None, None).await, 200);
+    }
+    assert_eq!(send(None, None).await, 429);
+    assert_eq!(send(Some("0"), Some(&ada)).await, 200);
+    assert_eq!(send(Some("1"), None).await, 200);
+    assert_eq!(send(None, Some(&ada)).await, 200);
+    world.clock.advance(std::time::Duration::from_mins(25));
+    assert_eq!(send(Some("1"), None).await, 200);
+    world.clock.advance(std::time::Duration::from_secs(400));
+    let ada = world.token("ada").await;
+    assert_eq!(send(None, None).await, 200);
+    assert_eq!(send(Some("1"), None).await, 200);
+    assert_eq!(send(Some("2"), None).await, 404);
+    assert_eq!(send(Some("0"), Some(&ada)).await, 200);
+}
+
+#[tokio::test]
+async fn shared_session_vectors() {
+    let vectors = shared();
+    for case in vectors["sessions"].as_array().unwrap() {
+        let world = guarded(true, None);
+        let tokens = tokens(&world, &vectors).await;
+        let id = world.open(of(&tokens, &case["opener"])).await;
+        for (i, step) in case["requests"].as_array().unwrap().iter().enumerate() {
+            let body = if step["method"] == "tools/call" {
+                call("plain", &json!({}))
+            } else {
+                list()
+            };
+            let token = of(&tokens, &step["caller"]);
+            let status = world.step(token, "POST", &id, &body).await;
+            assert_eq!(u64::from(status), step["status"], "{} {i}", case["name"]);
+        }
+    }
+}
+
+#[tokio::test]
+async fn shared_uri_vectors() {
+    let vectors = shared();
+    let uris = &vectors["uris"];
+    let mut todos = Todos::default();
+    let mut rules = Vec::new();
+    for (uri, rule) in uris["resources"].as_object().unwrap() {
+        let access = if rule.is_null() {
+            ZitadelAccess::new()
+        } else {
+            ZitadelAccess::read(rule).unwrap()
+        };
+        rules.push((uri.clone(), access));
+        todos.resources.insert(uri.clone(), json!({}));
+    }
+    for template in uris["templates"].as_array().unwrap() {
+        let template = template.as_str().unwrap().to_owned();
+        rules.push((template.clone(), ZitadelAccess::new()));
+        todos.templates.insert(template, json!({}));
+    }
+    todos.rules = rules;
+    let world = world(todos, false, |b| b);
+    let tokens = tokens(&world, &vectors).await;
+    for case in uris["cases"].as_array().unwrap() {
+        let uri = case["uri"].as_str().unwrap();
+        let (status, text) = world.send(of(&tokens, &case["caller"]), read(uri)).await;
+        assert_eq!(u64::from(status), case["status"], "{case}: {text}");
+        assert!(
+            status != 200 || text.contains("\"result\""),
+            "{case}: {text}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn shared_address_vectors() {
+    for case in shared()["addresses"].as_array().unwrap() {
+        let text = |key: &str| case[key].as_str().unwrap();
+        let allowed: Vec<Url> = serde_json::from_value(case["allowed"].clone()).unwrap();
+        let world = world(Todos::default(), false, |b| {
+            b.resource_url(text("resource").parse().unwrap())
+                .allowed_origins(allowed)
+        });
+        let headers = [
+            ("host", text("host")),
+            ("origin", text("origin")),
+            ("access-control-request-method", "POST"),
+        ];
+        let (status, _, _) = world
+            .request("OPTIONS", "/mcp", None, &headers, Vec::new())
+            .await;
+        assert_eq!(u64::from(status), case["status"], "{case}");
+    }
+}
+
+#[tokio::test]
+async fn a_client_that_logs_in_after_connecting_keeps_its_session() {
+    let world = world(Todos::with_tools(&json!({"plain": {}})), true, |b| b);
+    let id = world.open(None).await;
+    assert_eq!(world.step(None, "POST", &id, &list()).await, 200);
+    let body = call("plain", &json!({}));
+    assert_eq!(world.step(None, "POST", &id, &body).await, 401);
+    let ada = world.token("ada").await;
+    let headers = [(SESSION, id.as_str())];
+    for (body, says) in [(list(), "plain"), (body, "caller=ada")] {
+        let (status, _, text) = world
+            .request("POST", "/mcp", Some(&ada), &headers, body.into())
+            .await;
+        assert_eq!(status, 200, "{text}");
+        assert!(text.contains(says), "{text}");
+    }
+}
+
+#[tokio::test]
+async fn shared_no_anonymous_listing_vectors() {
+    let want = &shared()["noAnonymousListing"];
+    for policy in [None, Some(Policy::default())] {
+        let engine = policy.is_some();
+        let world = guarded_with(false, policy, |b| b.anonymous_listing(false));
+        // The public entries of the server are refused with such a gate, so it lists only.
+        let body = rpc(want["method"].as_str().unwrap(), &json!({}));
+        let (status, text) = world.send(None, body).await;
+        assert_eq!(u64::from(status), want["status"], "{engine}: {text}");
+        let (status, _, _) = world.request("GET", "/mcp", None, &[], Vec::new()).await;
+        assert_eq!(status, 401, "{engine}");
+    }
+}
+
+// A `GET` reads the stream of a session and a `DELETE` ends it. Neither needs a token for a
+// session that was opened without one.
+#[tokio::test]
+async fn a_caller_without_a_token_reads_and_ends_its_session() {
+    let vectors = shared();
+    for case in vectors["streams"].as_array().unwrap() {
+        let world = guarded(true, None);
+        let tokens = tokens(&world, &vectors).await;
+        let id = world.open(of(&tokens, &case["opener"])).await;
+        let method = case["method"].as_str().unwrap();
+        // The answer of a stream stays open, so only its head is read.
+        let status = world
+            .step(of(&tokens, &case["caller"]), method, &id, "")
+            .await;
+        assert_eq!(u64::from(status), case["status"], "{case}");
+    }
+    let names: BTreeSet<_> = vectors["streams"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|c| c["method"].as_str())
+        .collect();
+    assert_eq!(names, BTreeSet::from(["DELETE", "GET"]));
+}
+
+mod a_claimed_session_closes_its_anonymous_stream {
+    use super::*;
+
+    const STREAM: [(&str, &str); 1] = [("accept", "text/event-stream")];
+
+    async fn listen(world: &World, id: &str, token: Option<&str>) -> Response {
+        let headers = [STREAM[0], (SESSION, id)];
+        world.head("GET", "/mcp", token, &headers, Vec::new()).await
+    }
+
+    async fn ends(response: Response) -> bool {
+        let body = response.into_body().collect();
+        tokio::time::timeout(std::time::Duration::from_secs(2), body)
+            .await
+            .is_ok()
+    }
+
+    #[tokio::test]
+    async fn the_anonymous_stream_ends() {
+        let world = guarded(true, None);
+        let id = world.open(None).await;
+        let stream = listen(&world, &id, None).await;
+        assert_eq!(stream.status(), 200);
+        let reader = tokio::spawn(ends(stream));
+        let ada = world.token("ada").await;
+        let plain = call("plain", &json!({}));
+        assert_eq!(world.step(Some(&ada), "POST", &id, &plain).await, 200);
+        assert!(reader.await.unwrap());
+    }
+
+    /// The claim can come while `rmcp` still opens the stream.
+    #[tokio::test]
+    async fn a_session_that_has_an_owner_by_now() {
+        let world = guarded(true, None);
+        let ada = world.token("ada").await;
+        let id = world.open(Some(&ada)).await;
+        let body = ZitadelBody::empty();
+        assert!(world.gate.anonymous_stream(&id, body).is_none());
+    }
+
+    #[tokio::test]
+    async fn the_owner_gets_the_stream() {
+        let world = guarded(true, None);
+        let id = world.open(None).await;
+        let unread = listen(&world, &id, None).await;
+        let ada = world.token("ada").await;
+        let plain = call("plain", &json!({}));
+        assert_eq!(world.step(Some(&ada), "POST", &id, &plain).await, 200);
+        let owned = listen(&world, &id, Some(&ada)).await;
+        assert_eq!(owned.status(), 200);
+        assert!(!ends(owned).await);
+        assert!(ends(unread).await);
+    }
+}
+
+mod a_session_keeps_the_rules_of_its_server {
+    use super::*;
+
+    /// A gate whose factory gives an open server to requests with `x-open`, and a strict one
+    /// to all others.
+    fn two_servers() -> World {
+        let server = |rule: Value, access: ZitadelAccess| {
+            let mut todos = Todos::with_tools(&json!({"do": ruled(&rule), "only": ruled(&rule)}));
+            todos.prompts = BTreeMap::from([("ask".to_owned(), ruled(&rule))]);
+            todos.resources.insert("doc://a".into(), json!({}));
+            todos.rules = vec![("doc://a".into(), access)];
+            todos
+        };
+        let admin = ZitadelAccess::new().roles(["admin"]);
+        let mut public = ZitadelAccess::new();
+        public.public = true;
+        let strict = server(json!({"roles": ["admin"]}), admin);
+        let mut open = server(json!({"public": true}), public);
+        open.set_tool("open_only", ruled(&json!({"public": true})));
+        open.prompts.insert("open_ask".into(), json!({}));
+        let clock = ZitadelFixedClock::at(START);
+        let (issuer, auth) = application(&clock);
+        let gate = builder(&auth).build().unwrap();
+        let config = StreamableHttpServerConfig::default()
+            .with_json_response(true)
+            .with_allowed_hosts(["mcp.test"]);
+        let factory = move |parts: &http::request::Parts| {
+            let chosen = parts.headers.contains_key("x-open");
+            Ok(if chosen {
+                open.hosted()
+            } else {
+                strict.hosted()
+            })
+        };
+        let service = gate.serve(factory, Arc::new(LocalSessionManager::default()), config);
+        World {
+            issuer,
+            clock,
+            gate,
+            service,
+            todos: Todos::default(),
+        }
+    }
+
+    /// The answer to a request of `ada` in a session that was opened with or without `x-open`.
+    async fn in_session(opened_open: bool, then_open: bool, body: &str) -> (u16, String) {
+        let world = two_servers();
+        let ada = world.token("ada").await;
+        let header = |open: bool| if open { "x-open" } else { "x-other" };
+        let first = [(header(opened_open), "1")];
+        let (_, head, _) = world
+            .request(
+                "POST",
+                "/mcp",
+                Some(&ada),
+                &first,
+                initialize().into_bytes(),
+            )
+            .await;
+        let id = head[SESSION].to_str().unwrap().to_owned();
+        let ready = json!({"jsonrpc": "2.0", "method": "notifications/initialized"});
+        world
+            .step(Some(&ada), "POST", &id, &ready.to_string())
+            .await;
+        let next = [(SESSION, id.as_str()), (header(then_open), "1")];
+        let (status, _, text) = world
+            .request("POST", "/mcp", Some(&ada), &next, body.into())
+            .await;
+        (status, text)
+    }
+
+    #[tokio::test]
+    async fn the_rules_of_another_server_do_not_apply() {
+        let (status, _) = in_session(false, true, &call("do", &json!({}))).await;
+        assert_eq!(status, 403);
+    }
+
+    #[tokio::test]
+    async fn the_rules_of_the_own_server_stay() {
+        let (status, _) = in_session(true, false, &call("do", &json!({}))).await;
+        assert_eq!(status, 200);
+    }
+
+    #[tokio::test]
+    async fn a_tool_of_another_server_is_unknown() {
+        let (status, _) = in_session(false, true, &call("open_only", &json!({}))).await;
+        assert_eq!(status, 403);
+    }
+
+    #[tokio::test]
+    async fn a_list_follows_the_rules_of_the_session() {
+        let (status, text) = in_session(false, true, &list()).await;
+        assert_eq!(status, 200, "{text}");
+        assert!(!text.contains("\"only\""), "{text}");
+    }
+
+    #[tokio::test]
+    async fn a_list_shows_the_entries_of_the_session() {
+        let (status, text) = in_session(true, false, &list()).await;
+        assert_eq!(status, 200, "{text}");
+        assert!(text.contains("\"open_only\""), "{text}");
+    }
+
+    fn get_prompt(name: &str) -> String {
+        rpc("prompts/get", &json!({ "name": name }))
+    }
+
+    #[tokio::test]
+    async fn a_prompt_follows_the_rules_of_the_session() {
+        let (status, _) = in_session(false, true, &get_prompt("ask")).await;
+        assert_eq!(status, 403);
+    }
+
+    #[tokio::test]
+    async fn a_prompt_of_another_server_is_unknown() {
+        let (status, _) = in_session(false, true, &get_prompt("open_ask")).await;
+        assert_eq!(status, 403);
+    }
+
+    #[tokio::test]
+    async fn a_prompt_of_the_own_server_stays_open() {
+        let (status, text) = in_session(true, false, &get_prompt("ask")).await;
+        assert_eq!(status, 200, "{text}");
+    }
+
+    #[tokio::test]
+    async fn a_prompt_list_follows_the_rules_of_the_session() {
+        let body = rpc("prompts/list", &json!({}));
+        let (status, text) = in_session(false, true, &body).await;
+        assert_eq!(status, 200, "{text}");
+        assert!(!text.contains("\"ask\""), "{text}");
+    }
+
+    #[tokio::test]
+    async fn a_resource_follows_the_rules_of_the_session() {
+        let (status, _) = in_session(false, true, &read("doc://a")).await;
+        assert_eq!(status, 403);
+    }
+
+    #[tokio::test]
+    async fn a_resource_of_the_own_server_stays_open() {
+        let (status, text) = in_session(true, false, &read("doc://a")).await;
+        assert_eq!(status, 200, "{text}");
+    }
+
+    #[tokio::test]
+    async fn a_session_header_that_is_no_text() {
+        let world = two_servers();
+        let request = http::Request::post(API)
+            .header(header::HOST, "mcp.test")
+            .header(SESSION, HeaderValue::from_bytes(b"\xff").unwrap())
+            .body(Full::new(Bytes::from(initialize())))
+            .unwrap();
+        let response = world.service.clone().call(request).await.unwrap();
+        assert_eq!(response.status(), 404);
+    }
+
+    #[tokio::test]
+    async fn a_request_without_a_session_uses_its_own_server() {
+        let world = two_servers();
+        let ada = world.token("ada").await;
+        let mut statuses = Vec::new();
+        for header in ["x-open", "x-other"] {
+            let head = [(header, "1")];
+            let (status, _, _) = world
+                .request("POST", "/mcp", Some(&ada), &head, initialize().into_bytes())
+                .await;
+            statuses.push(status);
+        }
+        assert_eq!(statuses, [200, 200]);
+    }
+
+    #[tokio::test]
+    async fn without_sessions_the_header_means_nothing() {
+        let world = serve(&json!({"plain": {}}));
+        let ada = world.token("ada").await;
+        let body = call("plain", &json!({}));
+        assert_eq!(world.step(Some(&ada), "POST", "unknown", &body).await, 200);
+    }
+
+    #[tokio::test]
+    async fn a_factory_that_fails() {
+        let world = two_servers();
+        let failing = |_: &http::request::Parts| {
+            Err::<ZitadelMcpServer<Todos>, _>(std::io::Error::other("down"))
+        };
+        let config = StreamableHttpServerConfig::default().with_allowed_hosts(["mcp.test"]);
+        let service = world
+            .gate
+            .serve(failing, Arc::new(LocalSessionManager::default()), config);
+        let request = http::Request::post(API)
+            .header(header::HOST, "mcp.test")
+            .body(Full::new(Bytes::from(initialize())))
+            .unwrap();
+        let response = service.clone().call(request).await.unwrap();
+        assert_eq!(response.status(), 500);
+    }
+
+    #[tokio::test]
+    async fn an_unknown_session() {
+        let world = two_servers();
+        let ada = world.token("ada").await;
+        let body = call("do", &json!({}));
+        assert_eq!(world.step(Some(&ada), "POST", "unknown", &body).await, 404);
+    }
+}

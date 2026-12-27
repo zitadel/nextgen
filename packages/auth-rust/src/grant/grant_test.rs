@@ -1,0 +1,437 @@
+use super::*;
+use crate::credential::{ZitadelPublicCredential, ZitadelSecret};
+use crate::port::ZitadelHttpClient;
+use crate::testkit::{ZitadelFixedClock, ec_signer, services};
+use std::collections::HashMap;
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+pub(crate) fn client(services: &ZitadelServices) -> (ZitadelTokenClient, ZitadelDiscovery) {
+    let issuer: ZitadelIssuer = "https://issuer.test".parse().unwrap();
+    let discovery = ZitadelDiscovery::new(issuer.clone(), services.clone());
+    let client = ZitadelTokenClient::new(
+        issuer,
+        "app".parse().unwrap(),
+        Arc::new(ZitadelPublicCredential),
+        discovery.clone(),
+        services.clone(),
+    );
+    (client, discovery)
+}
+
+type Form = HashMap<String, String>;
+
+/// A login server whose token and revocation endpoints answer with `answer`.
+struct Server(Box<Answer>);
+
+type Answer = dyn Fn(&str, &Form) -> (u16, Value) + Send + Sync;
+
+#[async_trait]
+impl ZitadelHttpClient for Server {
+    async fn send(&self, request: http::Request<Bytes>) -> Result<http::Response<Bytes>> {
+        let path = request.uri().path().to_owned();
+        let (status, body) = if path.starts_with("/.well-known/") {
+            let at = |path: &str| format!("https://issuer.test{path}");
+            (
+                200,
+                json!({"issuer": "https://issuer.test", "token_endpoint": at("/token"),
+                    "revocation_endpoint": at("/revoke"), "jwks_uri": at("/keys")}),
+            )
+        } else {
+            let form = url::form_urlencoded::parse(request.body())
+                .into_owned()
+                .collect();
+            (self.0)(&path, &form)
+        };
+        let mut response = http::Response::new(Bytes::from(body.to_string()));
+        *response.status_mut() = http::StatusCode::from_u16(status).unwrap();
+        Ok(response)
+    }
+}
+
+fn server(
+    answer: impl Fn(&str, &Form) -> (u16, Value) + Send + Sync + 'static,
+) -> (ZitadelTokenClient, ZitadelServices) {
+    let services = services(Server(Box::new(answer)), ZitadelFixedClock::at(1000));
+    (client(&services).0, services)
+}
+
+fn sealer() -> ZitadelSealer {
+    ZitadelSealer::new(&[ZitadelSecret::new("s".repeat(32))]).unwrap()
+}
+
+fn renewer(
+    answer: impl Fn(&str, &Form) -> (u16, Value) + Send + Sync + 'static,
+) -> ZitadelTokenRenewer {
+    let (client, services) = server(answer);
+    ZitadelTokenRenewer::new(client, Some(sealer()), services)
+}
+
+fn old() -> ZitadelRefreshGrant {
+    ZitadelRefreshGrant::new(ZitadelRefreshToken::new("old"))
+}
+
+fn scopes() -> Vec<ZitadelScope> {
+    vec!["a".parse().unwrap(), "b".parse().unwrap()]
+}
+
+mod send {
+    use super::*;
+
+    fn service() -> ZitadelTokenClient {
+        server(|_, form| {
+            let field = |name: &str| form.get(name).map(String::as_str);
+            if field("client_id") != Some("app")
+                || field("grant_type") != Some("client_credentials")
+                || field("scope") != Some("a b")
+            {
+                return (400, json!({"error": "invalid_request"}));
+            }
+            (
+                200,
+                json!({"access_token": "at", "token_type": "bearer", "expires_in": 60,
+                    "scope": "a b"}),
+            )
+        })
+        .0
+    }
+
+    #[tokio::test]
+    async fn an_answer_is_the_token_set() {
+        let set = service()
+            .send(&ZitadelServiceGrant::new(scopes(), Vec::new()))
+            .await
+            .unwrap();
+
+        assert_eq!(set.access_token.reveal(), "at");
+        assert_eq!(set.expires_at, 1060);
+        assert_eq!(set.scopes, scopes());
+    }
+
+    #[tokio::test]
+    async fn an_answer_without_a_lifetime_does_not_expire() {
+        let (client, _) =
+            server(|_, _| (200, json!({"access_token": "at", "token_type": "Bearer"})));
+
+        let set = client.send(&ZitadelServiceGrant::default()).await.unwrap();
+
+        assert_eq!(set.expires_at, 0);
+    }
+}
+
+mod send_refusals {
+    use super::*;
+
+    async fn refused(answer: Value) {
+        let (client, _) = server(move |_, _| (200, answer.clone()));
+        let error = client
+            .send(&ZitadelServiceGrant::default())
+            .await
+            .unwrap_err();
+        assert_eq!(error.code().as_str(), "token_invalid");
+    }
+
+    #[tokio::test]
+    async fn another_token_type() {
+        refused(json!({"access_token": "at", "token_type": "DPoP"})).await;
+    }
+
+    #[tokio::test]
+    async fn no_token_type() {
+        refused(json!({"access_token": "at"})).await;
+    }
+
+    #[tokio::test]
+    async fn no_access_token() {
+        refused(json!({"token_type": "Bearer"})).await;
+    }
+
+    #[tokio::test]
+    async fn a_lifetime_that_is_no_number() {
+        let (client, _) = server(|_, _| {
+            (
+                200,
+                json!({"access_token": "at", "token_type": "Bearer", "expires_in": "60"}),
+            )
+        });
+        let error = client
+            .send(&ZitadelServiceGrant::default())
+            .await
+            .unwrap_err();
+        assert_eq!(error.code().as_str(), "server_refused");
+    }
+}
+
+mod revoke {
+    use super::*;
+
+    fn revocation() -> ZitadelRevocation {
+        let (client, _) = server(|path, form| {
+            if path != "/revoke" || form.get("token").map(String::as_str) != Some("rt") {
+                return (400, json!({"error": "invalid_request"}));
+            }
+            (200, json!({}))
+        });
+        ZitadelRevocation::new(client)
+    }
+
+    #[tokio::test]
+    async fn a_token_is_revoked() {
+        revocation().revoke("rt").await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_token_is_revoked_again() {
+        let revocation = revocation();
+        revocation.revoke("rt").await.unwrap();
+
+        revocation.revoke("rt").await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_refusal_of_the_server_is_an_error() {
+        assert!(revocation().revoke("other").await.is_err());
+    }
+}
+
+mod renew_once_for_parallel_callers {
+    use super::*;
+
+    /// A renewer whose server counts the calls.
+    fn counting() -> (ZitadelTokenRenewer, Arc<AtomicUsize>) {
+        let calls = Arc::new(AtomicUsize::new(0));
+        let counted = Arc::clone(&calls);
+        let renewer = renewer(move |_, _| {
+            counted.fetch_add(1, Ordering::SeqCst);
+            (
+                200,
+                json!({"access_token": "new", "token_type": "Bearer", "expires_in": 60,
+                    "refresh_token": "next"}),
+            )
+        });
+        (renewer, calls)
+    }
+
+    #[tokio::test]
+    async fn one_call_serves_all_callers() {
+        let (renewer, calls) = counting();
+
+        let jobs: Vec<_> = (0..20)
+            .map(|_| {
+                let renewer = renewer.clone();
+                tokio::spawn(async move { renewer.renew(old()).await })
+            })
+            .collect();
+        for job in jobs {
+            let set = job.await.unwrap().unwrap();
+            assert_eq!(set.refresh_token.unwrap().reveal(), "next");
+            assert_eq!(set.expires_at, 1060);
+        }
+
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+    }
+
+    /// Other libraries read these values from a shared cache.
+    #[tokio::test]
+    async fn the_cache_has_the_shared_format() {
+        let (renewer, _) = counting();
+        renewer.renew(old()).await.unwrap();
+
+        let stored = stored(&renewer).await;
+
+        assert_eq!(stored["RefreshToken"], "next");
+        assert_eq!(stored["Sets"][""]["AccessToken"], "new");
+        assert_eq!(stored["Sets"][""]["ExpiresAt"], "1970-01-01T00:17:40Z");
+    }
+
+    #[tokio::test]
+    async fn no_expiry_is_cached_as_the_other_libraries_write_it() {
+        let renewer = renewer(|_, _| (200, json!({"access_token": "new", "token_type": "Bearer"})));
+        renewer.renew(old()).await.unwrap();
+
+        let stored = stored(&renewer).await;
+
+        assert_eq!(stored["Sets"][""]["ExpiresAt"], "0001-01-01T00:00:00Z");
+        assert_eq!(renewer.renew(old()).await.unwrap().expires_at, 0);
+    }
+
+    #[tokio::test]
+    async fn an_answer_without_a_refresh_token_keeps_the_old_one() {
+        let renewer = renewer(|_, _| (200, json!({"access_token": "new", "token_type": "Bearer"})));
+
+        let set = renewer.renew(old()).await.unwrap();
+
+        assert_eq!(set.refresh_token.unwrap().reveal(), "old");
+    }
+
+    async fn stored(renewer: &ZitadelTokenRenewer) -> Value {
+        let key = format!(
+            "zitadel:renewal:{}",
+            crate::jose::encode(&crate::jose::sha256(b"old"))
+        );
+        let value = renewer.services.cache.get(&key).await.unwrap().unwrap();
+        let plain = sealer()
+            .open("renewal", std::str::from_utf8(&value).unwrap())
+            .unwrap();
+        serde_json::from_slice(&plain).unwrap()
+    }
+}
+
+mod renew_refused {
+    use super::*;
+
+    async fn code(status: u16, error: &'static str) -> ZitadelAuthError {
+        let renewer = renewer(move |_, _| (status, json!({"error": error})));
+        renewer.renew(old()).await.unwrap_err()
+    }
+
+    #[tokio::test]
+    async fn invalid_grant() {
+        let error = code(400, "invalid_grant").await;
+        assert_eq!(error.code().as_str(), "renewal_refused");
+    }
+
+    #[tokio::test]
+    async fn invalid_request() {
+        let error = code(400, "invalid_request").await;
+        assert_eq!(error.code().as_str(), "renewal_refused");
+    }
+
+    #[tokio::test]
+    async fn an_outage_is_temporary() {
+        let error = code(503, "").await;
+        assert_eq!(error.code().as_str(), "server_unavailable");
+        assert!(error.is_temporary());
+    }
+}
+
+mod parameters {
+    use super::*;
+
+    #[tokio::test]
+    async fn a_code_grant() {
+        let redirect = Url::parse("https://app.test/cb").unwrap();
+        let form = ZitadelCodeGrant::new("c", "v", &redirect)
+            .parameters()
+            .await
+            .unwrap();
+        assert!(form.contains(&("code_verifier".into(), "v".into())));
+        assert!(!form.iter().any(|(name, _)| name == "resource"));
+    }
+
+    #[tokio::test]
+    async fn a_service_grant() {
+        let resources = vec!["https://api.test".parse().unwrap()];
+        let form = ZitadelServiceGrant::new(scopes(), resources)
+            .parameters()
+            .await
+            .unwrap();
+        assert_eq!(
+            form,
+            pairs(&[
+                ("grant_type", "client_credentials"),
+                ("scope", "a b"),
+                ("resource", "https://api.test"),
+            ])
+        );
+    }
+
+    #[tokio::test]
+    async fn a_refresh_grant_sends_its_scopes() {
+        let form = old().scopes(scopes()).parameters().await.unwrap();
+        assert_eq!(
+            form,
+            pairs(&[
+                ("grant_type", "refresh_token"),
+                ("refresh_token", "old"),
+                ("scope", "a b"),
+            ])
+        );
+    }
+
+    #[tokio::test]
+    async fn a_refresh_grant_without_a_token() {
+        let empty = ZitadelRefreshGrant::new(ZitadelRefreshToken::new(""));
+        let error = empty.parameters().await.unwrap_err();
+        assert_eq!(error.code().as_str(), "login_required");
+    }
+
+    fn assertion(subject: &str) -> ZitadelAssertionGrant {
+        let issuer: ZitadelIssuer = "https://issuer.test".parse().unwrap();
+        let server = Server(Box::new(|_, _| (404, json!({}))));
+        ZitadelAssertionGrant::new(
+            ec_signer(),
+            subject,
+            issuer,
+            Vec::new(),
+            services(server, ZitadelFixedClock::at(1000)),
+        )
+    }
+
+    #[tokio::test]
+    async fn an_assertion_grant_signs_for_the_subject() {
+        let form = assertion("u").parameters().await.unwrap();
+        let signed = &form.iter().find(|(name, _)| name == "assertion").unwrap().1;
+        let token = ZitadelJwt::parse(signed).unwrap();
+        assert_eq!(token.unverified_claims().string("sub"), Some("u"));
+        assert_eq!(
+            token.unverified_claims().strings("aud"),
+            ["https://issuer.test"]
+        );
+    }
+
+    #[tokio::test]
+    async fn an_assertion_grant_without_a_subject() {
+        let error = assertion("").parameters().await.unwrap_err();
+        assert_eq!(error.code().as_str(), "config_invalid");
+    }
+}
+
+#[tokio::test]
+async fn renew_two_apis_with_one_use_refresh_tokens() {
+    let state = Arc::new(Mutex::new(("r0".to_owned(), 0)));
+    let shared = Arc::clone(&state);
+    let renewer = renewer(move |_, form| {
+        let mut state = shared.lock().unwrap();
+        if form.get("refresh_token") != Some(&state.0) {
+            return (400, json!({"error": "invalid_grant"}));
+        }
+        state.1 += 1;
+        state.0 = format!("r{}", state.1);
+        (
+            200,
+            json!({"access_token": form.get("resource"), "token_type": "Bearer",
+                "expires_in": 60, "refresh_token": state.0}),
+        )
+    });
+
+    let jobs: Vec<_> = (0..20)
+        .map(|i| {
+            let renewer = renewer.clone();
+            let resource = ["https://a", "https://b"][i % 2];
+            tokio::spawn(async move {
+                let grant = ZitadelRefreshGrant::new(ZitadelRefreshToken::new("r0"))
+                    .resource(resource.parse().unwrap());
+                let set = renewer.renew(grant).await.unwrap();
+                assert_eq!(set.access_token.reveal(), resource);
+            })
+        })
+        .collect();
+    for job in jobs {
+        job.await.unwrap();
+    }
+
+    assert_eq!(state.lock().unwrap().1, 2);
+}
+
+#[tokio::test]
+async fn refresh_vectors() {
+    let vectors = crate::vectors::load("refresh.json");
+    for case in vectors["cases"].as_array().unwrap() {
+        let status = u16::try_from(case["status"].as_u64().unwrap()).unwrap();
+        let body = case["body"].clone();
+        let renewer = renewer(move |_, _| (status, body.clone()));
+        let code = renewer.renew(old()).await.err().map(|e| e.code().as_str());
+        assert_eq!(code, case["error"].as_str(), "{}", case["name"]);
+    }
+}

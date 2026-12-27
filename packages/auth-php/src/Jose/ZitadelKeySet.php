@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Zitadel\Auth\Jose;
 
 use Psr\Http\Message\RequestInterface;
+use Zitadel\Auth\Failure\ZitadelAuthException;
 use Zitadel\Auth\Failure\ZitadelServerRefusedException;
 use Zitadel\Auth\Failure\ZitadelTokenInvalidException;
 use Zitadel\Auth\Identifier\ZitadelKeyId;
@@ -12,6 +13,7 @@ use Zitadel\Auth\Internal\Json;
 use Zitadel\Auth\Internal\Telemetry;
 use Zitadel\Auth\Internal\Transport;
 use Zitadel\Auth\Metadata\ZitadelDiscovery;
+use Zitadel\Auth\Metadata\ZitadelServerMetadata;
 use Zitadel\Auth\Port\ZitadelCacheInterface;
 use Zitadel\Auth\Port\ZitadelHttp;
 use Zitadel\Auth\Telemetry\ZitadelAttributes;
@@ -19,13 +21,15 @@ use Zitadel\Auth\Telemetry\ZitadelAttributes;
 /**
  * The signing keys of the login server (`jwks_uri`), cached.
  *
- * An unknown key ID loads the keys again, at most once a minute, so a forged key ID cannot
+ * An unknown key ID loads the keys again, at most once in 30 seconds, so a forged key ID cannot
  * flood the server.
  */
 final readonly class ZitadelKeySet
 {
-    private const int LIFE_SECONDS = 3600;
-    private const int REFRESH_SECONDS = 60;
+    private const int LIFE_SECONDS = 86_400;
+    /** Cached keys are fetched again after this time, also when the key is among them. */
+    private const int STALE_SECONDS = 600;
+    private const int REFRESH_SECONDS = 30;
 
     /**
      * @param list<string> $allowedPrivateHosts hosts that can have a private address
@@ -54,12 +58,32 @@ final readonly class ZitadelKeySet
         $found = $cached === null ? null : self::find($cached, $keyId);
         Telemetry::lookup('keys', $found !== null);
         if ($found !== null) {
-            return $found;
+            if (!$this->cache->addIfAbsent($key . ':fresh', self::STALE_SECONDS)) {
+                return $found;
+            }
+            try {
+                return $this->load($metadata, $address, $key, 'refresh', $keyId);
+            } catch (ZitadelTokenInvalidException $e) {
+                // The server answered, and it no longer has the key.
+                throw $e;
+            } catch (ZitadelAuthException) {
+                // The cached key still works, so an outage does not stop requests.
+                return $found;
+            }
         }
         if ($cached !== null && !$this->cache->addIfAbsent($key . ':refresh', self::REFRESH_SECONDS)) {
             throw new ZitadelTokenInvalidException('The signing key of the token is unknown.');
         }
-        $reason = $cached === null ? 'start' : 'unknown_key';
+        return $this->load($metadata, $address, $key, $cached === null ? 'start' : 'unknown_key', $keyId);
+    }
+
+    private function load(
+        ZitadelServerMetadata $metadata,
+        \Uri\Rfc3986\Uri $address,
+        string $key,
+        string $reason,
+        ?ZitadelKeyId $keyId,
+    ): ZitadelPublicKey {
         Telemetry::count(ZitadelAttributes::METRIC_KEY_FETCHES, [ZitadelAttributes::KEYS_REASON => $reason]);
         $body = Telemetry::span(
             ZitadelAttributes::SPAN_KEYS_FETCH,
@@ -70,12 +94,12 @@ final readonly class ZitadelKeySet
             ),
         );
         $this->cache->put($key, $body, self::LIFE_SECONDS);
+        $this->cache->put($key . ':fresh', '1', self::STALE_SECONDS);
 
         return self::find($body, $keyId)
             ?? throw new ZitadelTokenInvalidException('The signing key of the token is unknown.');
     }
 
-    /** A key without a key ID can have signed any token, when it is the only one. */
     private function given(?ZitadelKeyId $keyId): ZitadelPublicKey
     {
         $matching = array_values(array_filter(
@@ -110,10 +134,14 @@ final readonly class ZitadelKeySet
                 $jwk !== null && ($jwk['use'] ?? 'sig') === 'sig'
                 && ($keyId === null || ($jwk['kid'] ?? null) === $keyId->value)
             ) {
-                $matching[] = $jwk;
+                // A key of an unknown type is skipped, so new types do not break old ones.
+                try {
+                    $matching[] = ZitadelPublicKey::fromJwk($jwk);
+                } catch (ZitadelTokenInvalidException) {
+                }
             }
         }
 
-        return count($matching) === 1 ? ZitadelPublicKey::fromJwk($matching[0]) : null;
+        return count($matching) === 1 ? $matching[0] : null;
     }
 }

@@ -12,6 +12,7 @@ use Zitadel\Auth\Credential\ZitadelTokenRequest;
 use Zitadel\Auth\Failure\ZitadelAuthException;
 use Zitadel\Auth\Failure\ZitadelCredentialFailedException;
 use Zitadel\Auth\Failure\ZitadelServerRefusedException;
+use Zitadel\Auth\Failure\ZitadelTokenInvalidException;
 use Zitadel\Auth\Identifier\ZitadelScope;
 use Zitadel\Auth\Internal\Form;
 use Zitadel\Auth\Internal\Json;
@@ -123,7 +124,7 @@ final readonly class ZitadelTokenClient
         $type = $answer['token_type'] ?? null;
         $access = $answer['access_token'] ?? null;
         if (!is_string($access) || $access === '' || !is_string($type) || strcasecmp($type, 'Bearer') !== 0) {
-            throw new ZitadelServerRefusedException('The server answered with no usable token.');
+            throw new ZitadelTokenInvalidException('The server answered with no usable token.');
         }
         $refresh = $answer['refresh_token'] ?? null;
         $id = $answer['id_token'] ?? null;

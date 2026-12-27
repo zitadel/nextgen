@@ -1,8 +1,14 @@
 import { ZitadelAuth } from "../../src/auth.ts";
+import { ZitadelSecret } from "../../src/credential/credential.ts";
+import { wrap } from "../../src/guard/guard.ts";
+import { ZitadelProjectId } from "../../src/identifier/identifier.ts";
 import { ZitadelAuthError } from "../../src/failure/failure.ts";
-import { fakeUser, ZitadelFakeIssuer } from "../../src/testkit/testkit.ts";
+import { ZitadelRouteHandler } from "../../src/middleware/middleware.ts";
+import { fakeUser } from "../../src/testkit/fakes.ts";
+import { ZitadelFakeIssuer } from "../../src/testkit/issuer.ts";
 
-const base = "https://app.example.com/auth";
+const app = "https://app.example.com";
+const base = `${app}/auth`;
 
 async function setup() {
   const issuer = await ZitadelFakeIssuer.create();
@@ -12,10 +18,29 @@ async function setup() {
   return { issuer, auth, cookie, routes: auth.routes() };
 }
 
-describe("ZitadelRouteHandler", () => {
+describe("RouteConfiguration", () => {
+  const receiver = { receive: async () => new Response() };
+
+  it.each([
+    ["without a handler", { a: undefined }],
+    ["at a path that is not below the base", { "/a": receiver }],
+    ["at a pattern", { "{x}": receiver }],
+  ])("refuses a receiver %s", async (_name, receivers) => {
+    const { auth } = await setup();
+    expect(
+      () =>
+        new ZitadelRouteHandler({
+          redirectUrl: `${base}/callback`,
+          logout: auth.logout,
+          receivers: receivers as never,
+        }),
+    ).toThrow("config_invalid (logoutReceivers)");
+  });
+
   it("starts and finishes a login", async () => {
     const { routes, issuer } = await setup();
-    const start = await routes(new Request(`${base}/login?returnTo=/orders`));
+    const start = await routes(new Request(`${base}/login?return_to=/orders`));
+    expect(start.status).toBe(302);
     const location = new URL(start.headers.get("location") as string);
     issuer.nonce = location.searchParams.get("nonce") as string;
     const cookie = start.headers.getSetCookie()[0]?.split(";")[0] as string;
@@ -23,8 +48,15 @@ describe("ZitadelRouteHandler", () => {
     const done = await routes(
       new Request(`${base}/callback?code=c&state=${state}`, { headers: { cookie } }),
     );
-    expect(done.status).toBe(302);
+    expect(done.status).toBe(303);
     expect(done.headers.get("location")).toBe("/orders");
+  });
+
+  it("passes the login hint on", async () => {
+    const { routes } = await setup();
+    const start = await routes(new Request(`${base}/login?login_hint=a@b.c`));
+    const location = new URL(start.headers.get("location") as string);
+    expect(location.searchParams.get("login_hint")).toBe("a@b.c");
   });
 
   it("logs out on POST from its own origin only", async () => {
@@ -32,8 +64,19 @@ describe("ZitadelRouteHandler", () => {
     const post = (origin: string) =>
       routes(new Request(`${base}/logout`, { method: "POST", headers: { cookie, origin } }));
     expect((await post("https://evil.example")).status).toBe(403);
-    expect((await post("https://app.example.com")).status).toBe(302);
+    expect((await post(app)).status).toBe(303);
     expect((await routes(new Request(`${base}/logout`, { headers: { cookie } }))).status).toBe(404);
+  });
+
+  it("refuses a logout of another site of the same domain", async () => {
+    const { routes, cookie } = await setup();
+    const out = await routes(
+      new Request(`${base}/logout`, {
+        method: "POST",
+        headers: { cookie, "sec-fetch-site": "same-site" },
+      }),
+    );
+    expect(out.status).toBe(403);
   });
 
   it("starts a login for the named team", async () => {
@@ -58,27 +101,6 @@ describe("ZitadelRouteHandler", () => {
     const { routes } = await setup();
     expect((await routes(new Request(`${base}/callback?state=x`))).status).toBe(400);
   });
-});
-
-describe("ZitadelSessionMiddleware", () => {
-  it("runs the handler once and lets its errors through", async () => {
-    const { auth, cookie } = await setup();
-    const next = vi.fn(async () => Promise.reject(new ZitadelAuthError("renewal_refused", {})));
-    const request = new Request("https://app.example.com/", { headers: { cookie } });
-    await expect(auth.middleware().handle(request, next)).rejects.toMatchObject({
-      code: "renewal_refused",
-    });
-    expect(next).toHaveBeenCalledOnce();
-  });
-
-  it("hands the session to the handler", async () => {
-    const { auth, cookie } = await setup();
-    const request = new Request("https://app.example.com/", { headers: { cookie } });
-    const response = await auth
-      .middleware()
-      .handle(request, async (_request, { session }) => new Response(session?.userId));
-    expect(await response.text()).toBe("user-1");
-  });
 
   it("answers a refused login with 403", async () => {
     const { routes } = await setup();
@@ -89,5 +111,118 @@ describe("ZitadelSessionMiddleware", () => {
       new Request(`${base}/callback?error=access_denied&state=${state}`, { headers: { cookie } }),
     );
     expect(refused.status).toBe(403);
+  });
+});
+
+describe("SessionMiddleware", () => {
+  it("runs the handler once and lets its errors through", async () => {
+    const { auth, cookie } = await setup();
+    const next = vi.fn(async () => Promise.reject(new ZitadelAuthError("renewal_refused", {})));
+    const request = new Request(`${app}/`, { headers: { cookie } });
+    await expect(auth.middleware().handle(request, next)).rejects.toMatchObject({
+      code: "renewal_refused",
+    });
+    expect(next).toHaveBeenCalledOnce();
+  });
+
+  it("hands the session to the handler", async () => {
+    const { auth, cookie } = await setup();
+    const request = new Request(`${app}/`, { headers: { cookie } });
+    const response = await auth
+      .middleware()
+      .handle(request, async (_request, { session }) => new Response(session?.userId));
+    expect(await response.text()).toBe("user-1");
+  });
+
+  it("hands the caller to the handler", async () => {
+    const { auth, cookie } = await setup();
+    const request = new Request(`${app}/`, { headers: { cookie } });
+    const response = await auth
+      .middleware()
+      .handle(request, async (_request, { principal }) => new Response(principal?.id));
+    expect(await response.text()).toBe("user-1");
+  });
+
+  it("passes a request without a session on", async () => {
+    const { auth } = await setup();
+    const response = await auth
+      .middleware()
+      .handle(new Request(`${app}/`), async (_request, { session }) =>
+        Response.json({ session: session ?? null }),
+      );
+    expect(await response.json()).toEqual({ session: null });
+  });
+});
+
+// An application of the hosted mode behind the middleware, whose server answers
+// each probe with the status.
+function hosted(status: number) {
+  const calls: string[] = [];
+  const auth = new ZitadelAuth(
+    {
+      issuer: "https://id.example.com" as never,
+      projectId: ZitadelProjectId.from("abc"),
+      projectSecret: ZitadelSecret.from("x"),
+    },
+    {
+      fetch: async (input) => {
+        calls.push(String(input));
+        return Response.json({ session_id: "s", project_id: "abc", user_id: "ada" }, { status });
+      },
+    },
+  );
+  const visit = (path: string, cookie: string, guarded = false) => {
+    const page = async () => new Response("page");
+    const next = guarded ? wrap(auth.guards.login(), page) : page;
+    const request = new Request(`https://app.example.com${path}`, {
+      headers: { cookie: `${cookie}=tok` },
+    });
+    return auth.middleware().handle(request, (passed) => next(passed));
+  };
+  return { visit, calls };
+}
+
+describe("APublicPageRendersWithoutAVerdict", () => {
+  it("keeps the cookie", async () => {
+    const response = await hosted(500).visit("/", "__Host-zitadel_session_abc");
+    await expect(response.text()).resolves.toBe("page");
+    expect(response.headers.getSetCookie()).toEqual([]);
+  });
+});
+
+describe("AGuardBehindTheMiddlewareAsksOnce", () => {
+  it.each([
+    [200, 200, 0],
+    [401, 302, 1],
+    [500, 503, 0],
+  ])("answers %i of the server with %i", async (status, want, cookies) => {
+    const { visit, calls } = hosted(status);
+    const response = await visit("/a", "__Host-zitadel_session_abc", true);
+    expect(response.status).toBe(want);
+    expect(response.headers.getSetCookie()).toHaveLength(cookies);
+    expect(calls).toHaveLength(1);
+    if (cookies > 0) {
+      expect(response.headers.get("cache-control")).toBe("private, no-store");
+    }
+  });
+});
+
+describe("ACopiedSessionIsNotCached", () => {
+  it.each([false, true])("sets the cookie once, guarded: %s", async (guarded) => {
+    const response = await hosted(200).visit("/", "__Host-zitadel_session", guarded);
+    expect(response.headers.getSetCookie()).toHaveLength(1);
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+  });
+});
+
+describe("TheProxiedCallsAreNotProbed", () => {
+  it.each([
+    "/__nextgen/api/v1/x",
+    "/.well-known/oauth-authorization-server/__nextgen/oauth/abc",
+    "/auth/logout",
+  ])("asks nothing for %s", async (path) => {
+    const { visit, calls } = hosted(200);
+    await visit(path, "__Host-zitadel_session");
+    expect(calls).toEqual([]);
   });
 });

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Zitadel\Auth\AuthZen\ZitadelAuthZenDecider;
 use Zitadel\Auth\Dialect\ZitadelPrincipal;
+use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
 use Zitadel\Auth\Failure\ZitadelServerUnavailableException;
 use Zitadel\Auth\Identifier\ZitadelRole;
 use Zitadel\Auth\Identifier\ZitadelTeamId;
@@ -68,11 +69,6 @@ it('allows nothing when the decision point cannot be reached', function (): void
 
 it('refuses an action without a decision point', function (): void {
     $app = SpecFixture::start();
-    $app->visit('/orders');
-    $guards = $app->auth->guards;
-    $app->protect('/refunds', $guards->all($guards->login(), $guards->can(new ZitadelAction('refund'))));
 
-    $response = $app->get('/refunds');
-
-    expect($response->getStatusCode())->toBe(403);
+    expect(fn() => $app->auth->guards->can(new ZitadelAction('refund')))->toThrow(ZitadelConfigInvalidException::class);
 });

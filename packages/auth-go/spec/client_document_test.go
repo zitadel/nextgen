@@ -7,7 +7,7 @@ import (
 	"net/http"
 	"testing"
 
-	"go.zitadel.com/auth/mcpauth"
+	mcpauth "go.zitadel.com/auth/mcp"
 )
 
 func TestTheClientDocumentIsServed(t *testing.T) {

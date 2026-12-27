@@ -21,14 +21,14 @@ import type { ZitadelLogoutReceiver } from "../logout/logout.ts";
 import type { ZitadelDecider, ZitadelQuestion } from "../permission/permission.ts";
 import type { ZitadelCache, ZitadelClock, ZitadelLocker } from "../port/port.ts";
 import type { ZitadelProofChecker, ZitadelProofSender } from "../proof/signature.ts";
+import type { ZitadelUserSessionSource } from "../session/session.ts";
 import type {
   ZitadelSessionIndex,
   ZitadelUserSessionRecord,
-  ZitadelUserSessionSource,
   ZitadelUserSessionStore,
-} from "../session/session.ts";
+} from "../session/sources.ts";
 import type { ZitadelTokenSource } from "../token/token.ts";
-import { fakeUser } from "./testkit.ts";
+import { fakeUser } from "./fakes.ts";
 
 /**
  * One rule of a contract. `run` rejects when the rule is broken. It works with

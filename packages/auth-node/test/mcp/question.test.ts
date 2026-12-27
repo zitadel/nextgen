@@ -1,13 +1,11 @@
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
-
 import { ZitadelAuth } from "../../src/auth.ts";
-import { ZitadelAudience, ZitadelResourceUrl } from "../../src/identifier/identifiers.ts";
+import { ZitadelAudience, ZitadelResourceUrl } from "../../src/identifier/identifier.ts";
 import { ZitadelMcpGate } from "../../src/mcp/gate.ts";
 import type { ZitadelUrlQuestion } from "../../src/mcp/question.ts";
-import { ZitadelFakeIssuer, ZitadelFakeUser } from "../../src/testkit/testkit.ts";
+import { ZitadelFakeIssuer, ZitadelFakeUser } from "../../src/testkit/index.ts";
 
 const url = "https://mcp.example.com/mcp";
-
 async function setup(question: Partial<ZitadelUrlQuestion> = {}) {
   const issuer = await ZitadelFakeIssuer.create();
   const auth = new ZitadelAuth(issuer.config(), { fetch: issuer.fetch, clock: issuer.clock });
@@ -73,7 +71,7 @@ async function setup(question: Partial<ZitadelUrlQuestion> = {}) {
   return { gate, issuer, call, link, open };
 }
 
-describe("ZitadelUrlQuestions", () => {
+describe("AskURL", () => {
   it("asks with a link, and takes the answer of that user once", async () => {
     const { call, link, open } = await setup();
     const address = await link();

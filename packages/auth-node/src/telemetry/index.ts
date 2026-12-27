@@ -1,2 +1,2 @@
-export { ZitadelAttributes } from "./attributes.ts";
+export { ZitadelAttributes } from "./telemetry.ts";
 export { instrument } from "./instrument.ts";

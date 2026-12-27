@@ -10,11 +10,10 @@ axum = "0.8"
 schemars = "1"
 serde = { version = "1", features = ["derive"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "net"] }
-zitadel-auth = { path = "../..", features = ["axum", "mcp"] }
+zitadel-auth = { path = "../..", features = ["mcp"] }
 rmcp = { version = "3", default-features = false, features = [
     "server",
     "macros",
     "transport-streamable-http-server",
 ] }
-tower-layer = "0.3"
 http = "1"

@@ -4,15 +4,15 @@ import type { AddressInfo } from "node:net";
 import { inject } from "vitest";
 
 import { ZitadelAuth } from "../src/auth.ts";
-import type { ZitadelLoginStartOptions } from "../src/login/login.ts";
+import type { ZitadelLoginStartOptions } from "../src/login/redirect.ts";
 import { ZitadelFakeIssuer } from "../src/node/fake-issuer.ts";
 import { ZitadelSealer, ZitadelSecret } from "../src/credential/credential.ts";
 import { wrap, type ZitadelGuard } from "../src/guard/guard.ts";
-import { ZitadelClientId, ZitadelIssuer } from "../src/identifier/identifiers.ts";
+import { ZitadelClientId, ZitadelIssuer } from "../src/identifier/identifier.ts";
 import { toNodeHandler } from "../src/node/node-handler.ts";
 import type { ZitadelAuthConfig } from "../src/config/config.ts";
 import type { ZitadelAuthOptions } from "../src/options.ts";
-import { ZitadelMemoryStore, ZitadelStoredSession } from "../src/session/session.ts";
+import { ZitadelMemoryStore, ZitadelStoredSession } from "../src/session/sources.ts";
 
 export const server: string = inject("server");
 export const api = "https://orders.example.com";

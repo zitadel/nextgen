@@ -1,7 +1,7 @@
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 
-import { ZitadelResourceUrl } from "../src/identifier/identifiers.ts";
-import { rule } from "../src/mcp/access.ts";
+import { ZitadelResourceUrl } from "../src/identifier/identifier.ts";
+import { rule } from "../src/mcp/rule.ts";
 import { ZitadelMcpGate } from "../src/mcp/gate.ts";
 import { api, application } from "./fixture.ts";
 

@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import {
   meetsAssurance,
+  randomValue,
   ZitadelAssuranceStep,
   type ZitadelAuthorizeAnswer,
   ZitadelIssuerStep,
@@ -8,6 +9,9 @@ import {
   ZitadelResourceStep,
   ZitadelStateStep,
 } from "../../src/authorize/authorize.ts";
+import { ZitadelSealer, ZitadelSecret } from "../../src/credential/credential.ts";
+import { ZitadelAttemptCookie } from "../../src/login/redirect.ts";
+import { createServices } from "../../src/port/port.ts";
 
 const answer: ZitadelAuthorizeAnswer = {
   params: new URLSearchParams({ state: "s" }),
@@ -19,7 +23,34 @@ const answer: ZitadelAuthorizeAnswer = {
 };
 const request = { params: new URLSearchParams() };
 
-describe("ZitadelStateStep", () => {
+async function challengeOf(verifier: string): Promise<string> {
+  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
+  return Buffer.from(hash).toString("base64url");
+}
+
+const vectors = <T>(name: string): T =>
+  JSON.parse(
+    readFileSync(new URL(`../../../auth-testdata/vectors/${name}.json`, import.meta.url), "utf8"),
+  ) as T;
+
+const fixedRandom = (bytes: Uint8Array) => ({
+  getRandomValues: <T extends ArrayBufferView | null>(out: T) => {
+    (out as unknown as Uint8Array).set(bytes);
+    return out;
+  },
+});
+
+describe("PKCEVectorOfRFC7636", () => {
+  it("gives the challenge of the RFC", async () => {
+    const verifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
+    const step = new ZitadelPkceStep(fixedRandom(Buffer.from(verifier, "base64url")));
+    const out = await step.prepare(request);
+    expect(out.verifier).toBe(verifier);
+    expect(out.params.get("code_challenge")).toBe("E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM");
+  });
+});
+
+describe("StateStep", () => {
   it("adds a new state and nonce without changing the request", async () => {
     const out = await new ZitadelStateStep().prepare(request);
     expect(out.params.get("state")).toBe(out.state);
@@ -27,26 +58,43 @@ describe("ZitadelStateStep", () => {
     expect(request.params.size).toBe(0);
   });
 
+  it("accepts the state of the attempt", async () => {
+    await expect(new ZitadelStateStep().accept(answer)).resolves.toBeDefined();
+  });
+
   it.each(["", "state=x", "state=s&state=s"])("refuses the answer %s", async (query) => {
     const step = new ZitadelStateStep();
     await expect(
       step.accept({ ...answer, params: new URLSearchParams(query) }),
-    ).rejects.toMatchObject({
+    ).rejects.toMatchObject({ code: "callback_invalid" });
+  });
+
+  it("fails without random bytes", () => {
+    const random = {
+      getRandomValues: () => {
+        throw new Error("no random");
+      },
+    };
+    expect(() => randomValue(random)).toThrow("no random");
+  });
+});
+
+describe("PKCEStep", () => {
+  it("sends the S256 challenge and never the verifier", async () => {
+    const out = await new ZitadelPkceStep().prepare(request);
+    expect(out.params.get("code_challenge_method")).toBe("S256");
+    expect(out.params.get("code_challenge")).toBe(await challengeOf(out.verifier as string));
+    expect(out.params.toString()).not.toContain(out.verifier);
+  });
+
+  it("refuses an answer without a verifier", async () => {
+    await expect(new ZitadelPkceStep().accept({ ...answer, verifier: "" })).rejects.toMatchObject({
       code: "callback_invalid",
     });
   });
 });
 
-describe("ZitadelPkceStep", () => {
-  it("sends the S256 challenge and never the verifier", async () => {
-    const out = await new ZitadelPkceStep().prepare(request);
-    expect(out.params.get("code_challenge_method")).toBe("S256");
-    expect(out.params.get("code_challenge")).toHaveLength(43);
-    expect(out.params.toString()).not.toContain(out.verifier);
-  });
-});
-
-describe("ZitadelIssuerStep", () => {
+describe("IssuerStep", () => {
   const step = new ZitadelIssuerStep();
 
   it("accepts the right issuer, or none if not announced", async () => {
@@ -66,7 +114,7 @@ describe("ZitadelIssuerStep", () => {
   });
 });
 
-describe("ZitadelResourceStep and ZitadelAssuranceStep", () => {
+describe("ResourceAndAssuranceSteps", () => {
   it("add their parameters", async () => {
     const resource = await new ZitadelResourceStep([
       "https://a/1" as never,
@@ -82,7 +130,7 @@ describe("ZitadelResourceStep and ZitadelAssuranceStep", () => {
   });
 });
 
-describe("meetsAssurance", () => {
+describe("AssuranceMet", () => {
   const rules = { now: new Date(100_000), leewaySeconds: 0, mfaAcrValues: ["mfa"] };
 
   it.each([
@@ -99,30 +147,55 @@ describe("meetsAssurance", () => {
   });
 });
 
-const vectors = <T>(name: string): T =>
-  JSON.parse(
-    readFileSync(new URL(`../../../auth-testdata/vectors/${name}.json`, import.meta.url), "utf8"),
-  ) as T;
+describe("AssuranceHasOneJSONForm", () => {
+  const assurance = { mfa: true, maxAgeSeconds: 300, acr: ["a"] };
 
-describe("the shared PKCE vectors", () => {
+  async function written() {
+    const sealer = new ZitadelSealer([ZitadelSecret.from("a".repeat(32))]);
+    const cookies = new ZitadelAttemptCookie(sealer, createServices());
+    const header = await cookies.write([
+      {
+        state: "s",
+        nonce: "n",
+        verifier: "v",
+        return_to: "/",
+        created_at: Math.floor(Date.now() / 1000),
+        assurance,
+      },
+    ]);
+    return { sealer, cookies, header };
+  }
+
+  it("writes the shared names", async () => {
+    const { sealer, header } = await written();
+    const value = header.slice(header.indexOf("=") + 1, header.indexOf(";"));
+    expect(await sealer.open("attempt", value)).toContain(
+      '"assurance":{"mfa":true,"maxAgeSeconds":300,"acrValues":["a"]}',
+    );
+  });
+
+  it("reads what it wrote", async () => {
+    const { cookies, header } = await written();
+    const request = new Request("https://app.example.com/", {
+      headers: { cookie: header.split(";")[0] as string },
+    });
+    const [back] = await cookies.read(request);
+    expect(back?.assurance).toEqual(assurance);
+  });
+});
+
+describe("PKCEVectors", () => {
   it.each(vectors<{ cases: { verifier: string; challenge: string }[] }>("pkce").cases)(
     "gives the challenge of $verifier",
     async ({ verifier, challenge }) => {
       // The verifier is made of the random bytes, so the bytes give it back.
       const bytes = Buffer.from(verifier, "base64url");
       if (bytes.toString("base64url") !== verifier) {
-        const hash = await crypto.subtle.digest("SHA-256", Buffer.from(verifier));
-        expect(Buffer.from(hash).toString("base64url")).toBe(challenge);
+        expect(await challengeOf(verifier)).toBe(challenge);
         return;
       }
-      const step = new ZitadelPkceStep({
-        getRandomValues: <T extends ArrayBufferView | null>(out: T) => {
-          (out as unknown as Uint8Array).set(bytes);
-          return out;
-        },
-      });
-      const request = await step.prepare({ params: new URLSearchParams() });
-      expect(request.params.get("code_challenge")).toBe(challenge);
+      const out = await new ZitadelPkceStep(fixedRandom(bytes)).prepare(request);
+      expect(out.params.get("code_challenge")).toBe(challenge);
     },
   );
 });

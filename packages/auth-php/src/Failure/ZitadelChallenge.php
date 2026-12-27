@@ -30,24 +30,26 @@ final readonly class ZitadelChallenge
         }
     }
 
-    /** The header value, with every parameter as a quoted string. */
+    /** The header value, with every parameter but `max_age` as a quoted string (RFC 9470). */
     public function toHeader(): string
     {
         $parts = [];
         foreach ($this->parameters as $name => $value) {
-            $parts[] = $name . '="' . addcslashes($value, '"\\') . '"';
+            $parts[] = $name === 'max_age' && ctype_digit($value)
+                ? $name . '=' . $value
+                : $name . '="' . addcslashes($value, '"\\') . '"';
         }
 
         return $parts === [] ? $this->scheme : $this->scheme . ' ' . implode(', ', $parts);
     }
 
     /**
-     * Reads a header value that holds one challenge. Returns null when it is unreadable,
-     * repeats a parameter, or holds more than one challenge.
+     * Reads a header value that holds one `Bearer` or `DPoP` challenge. Returns null for another
+     * scheme and when it is unreadable, repeats a parameter, or holds more than one challenge.
      */
     public static function fromHeader(string $header): ?self
     {
-        if (preg_match('/^\s*([A-Za-z0-9!#$%&\'*+.^_`|~-]+)(?:[ \t]+(.*?))?\s*$/sD', $header, $match) !== 1) {
+        if (preg_match('/^\s*([A-Za-z0-9!#$%&\'*+.^_`|~-]+)(?:[ \t]+(.*?))?\s*$/sD', $header, $match) !== 1 || !in_array(strtolower($match[1]), ['bearer', 'dpop'], true)) {
             return null;
         }
         $rest = $match[2] ?? '';

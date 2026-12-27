@@ -13,12 +13,14 @@ use Psr\Http\Message\StreamFactoryInterface;
  */
 final readonly class ZitadelProblem
 {
+    /** @param array<string, mixed> $extensions further members; they never replace a member above */
     public function __construct(
         public string $type,
         public string $title,
         public int $status,
         public ?string $detail = null,
         public ?ZitadelErrorCode $code = null,
+        public array $extensions = [],
     ) {}
 
     /** Writes the problem as `application/problem+json`. */
@@ -36,6 +38,7 @@ final readonly class ZitadelProblem
 
         return $responses->createResponse($this->status)
             ->withHeader('Content-Type', 'application/problem+json')
-            ->withBody($streams->createStream(json_encode($body, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES)));
+            ->withHeader('Cache-Control', 'no-store')
+            ->withBody($streams->createStream(json_encode($body + $this->extensions, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES)));
     }
 }

@@ -9,7 +9,7 @@ import (
 
 	"go.zitadel.com/auth/dialect"
 	"go.zitadel.com/auth/identifier"
-	"go.zitadel.com/auth/mcpauth"
+	mcpauth "go.zitadel.com/auth/mcp"
 )
 
 // serveMCP puts an MCP server with one tool behind the gate of the application.

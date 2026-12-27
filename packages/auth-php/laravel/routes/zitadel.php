@@ -18,7 +18,14 @@ Route::middleware('web')->group(static function (): void {
     Route::any(ZitadelRouteHandler::LOGOUT_RETURN, ZitadelRouteController::class)->name('zitadel.logout.callback');
 });
 
+// The protected resource metadata (RFC 9728) of the APIs in `zitadel.resources`.
+if (Config::get('zitadel.resources') !== [] && Config::get('zitadel.resources') !== null) {
+    Route::get('/.well-known/oauth-protected-resource/{path?}', ZitadelRouteController::class)
+        ->where('path', '.*')->name('zitadel.resource-metadata');
+}
+
 // Calls of servers and of the web components. They carry their own proof, so no CSRF check
 // and no Laravel session runs for them.
 Route::any(ZitadelRouteHandler::BACK_CHANNEL, ZitadelRouteController::class)->name('zitadel.backchannel-logout');
 Route::any(ZitadelHostedProxy::PATH . '/{path}', ZitadelRouteController::class)->where('path', '.*')->name('zitadel.proxy');
+Route::any(ZitadelHostedProxy::WELL_KNOWN_PATH . '{project}', ZitadelRouteController::class)->name('zitadel.proxy.metadata');

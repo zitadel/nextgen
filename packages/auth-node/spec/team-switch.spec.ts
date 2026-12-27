@@ -1,4 +1,4 @@
-import { ZitadelTeamId } from "../src/identifier/identifiers.ts";
+import { ZitadelTeamId } from "../src/identifier/identifier.ts";
 import { application, stored } from "./fixture.ts";
 
 describe("a change of the team", () => {

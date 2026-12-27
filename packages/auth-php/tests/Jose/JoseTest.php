@@ -1,0 +1,415 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Zitadel\Auth\Tests\Jose;
+
+use PHPUnit\Framework\Attributes\DataProvider;
+use Zitadel\Auth\Credential\ZitadelSecret;
+use Zitadel\Auth\Failure\ZitadelAuthException;
+use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
+use Zitadel\Auth\Failure\ZitadelTokenExpiredException;
+use Zitadel\Auth\Failure\ZitadelTokenInvalidException;
+use Zitadel\Auth\Identifier\ZitadelAudience;
+use Zitadel\Auth\Internal\Base64Url;
+use Zitadel\Auth\Internal\Json;
+use Zitadel\Auth\Jose\ZitadelClaims;
+use Zitadel\Auth\Jose\ZitadelJwt;
+use Zitadel\Auth\Jose\ZitadelKeyFileSigner;
+use Zitadel\Auth\Jose\ZitadelPemDecrypter;
+use Zitadel\Auth\Jose\ZitadelPemSigner;
+use Zitadel\Auth\Jose\ZitadelPublicKey;
+use Zitadel\Auth\Jose\ZitadelStandardAlgorithms;
+use Zitadel\Auth\Jose\ZitadelThumbprint;
+use Zitadel\Auth\Tests\AuthTestCase;
+use Zitadel\Auth\Tests\Vectors;
+
+final class JoseTest extends AuthTestCase
+{
+    private const int NOW = 1_800_000_000;
+
+    /** @param array<string, mixed>|null $options no options for a name that is no algorithm */
+    #[DataProvider('algorithms')]
+    public function testSignAndVerifyEveryAlgorithm(string $name, ?array $options): void
+    {
+        if ($options === null) {
+            self::assertNull(ZitadelStandardAlgorithms::named($name));
+            self::assertCount(10, ZitadelStandardAlgorithms::all());
+
+            return;
+        }
+        $other = new ZitadelPemSigner(new ZitadelSecret(self::pem(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1'])), 'ES256');
+        $signer = new ZitadelPemSigner(new ZitadelSecret(self::pem($options)), $name);
+        $jwt = ZitadelJwt::parse(ZitadelJwt::sign($signer, ['sub' => 'ada']));
+
+        $jwt->verify($signer->publicKey(), ZitadelStandardAlgorithms::all());
+        $jwt->verify(ZitadelPublicKey::fromJwk($signer->publicKey()->toJwk()), ZitadelStandardAlgorithms::all());
+        self::assertSame('ada', $jwt->claims->string('sub'));
+        $algorithm = ZitadelStandardAlgorithms::named($name);
+        $signature = $signer->sign('data');
+        self::assertTrue($algorithm?->verify($signer->publicKey(), 'data', $signature));
+        self::assertFalse($algorithm->verify($signer->publicKey(), 'other', $signature));
+        $this->expectException(ZitadelTokenInvalidException::class);
+        $jwt->verify($other->publicKey(), ZitadelStandardAlgorithms::all());
+    }
+
+    /** @return iterable<string, array{string, array<string, mixed>|null}> */
+    public static function algorithms(): iterable
+    {
+        $rsa = ['private_key_type' => OPENSSL_KEYTYPE_RSA, 'private_key_bits' => 2048];
+        yield 'RS256' => ['RS256', $rsa];
+        yield 'PS256' => ['PS256', $rsa];
+        yield 'ES256' => ['ES256', ['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']];
+        yield 'ES384' => ['ES384', ['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'secp384r1']];
+        yield 'ES512' => ['ES512', ['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'secp521r1']];
+        yield 'EdDSA' => ['EdDSA', ['private_key_type' => OPENSSL_KEYTYPE_ED25519]];
+        yield 'HS256 is not one' => ['HS256', null];
+        yield 'none is not one' => ['none', null];
+    }
+
+    /** @param \Closure(self): void $case */
+    #[DataProvider('verifyRefusesNoneAndCriticalCases')]
+    public function testVerifyRefusesNoneAndCritical(\Closure $case): void
+    {
+        $case($this);
+    }
+
+    /** @return iterable<string, array{\Closure(self): void}> */
+    public static function verifyRefusesNoneAndCriticalCases(): iterable
+    {
+        yield 'none' => [static function (self $t): void {
+            $t->refusesToVerify(Base64Url::encode('{"alg":"none"}') . '.' . Base64Url::encode('{}') . '.');
+        }];
+        yield 'changed' => [static function (self $t): void {
+            [$header, , $signature] = explode('.', $t->issuer->sign(['sub' => 'u'], self::NOW));
+            $t->refusesToVerify($header . '.' . Base64Url::encode('{"sub":"admin"}') . '.' . $signature);
+        }];
+        yield 'critical' => [static function (self $t): void {
+            $t->refusesToVerify(ZitadelJwt::sign($t->issuer->signer, [], ['crit' => ['x']]));
+        }];
+    }
+
+    private function refusesToVerify(string $token): void
+    {
+        try {
+            ZitadelJwt::parse($token)->verify($this->issuer->signer->publicKey(), ZitadelStandardAlgorithms::all());
+            self::fail('The token was accepted.');
+        } catch (ZitadelTokenInvalidException $e) {
+            self::assertStringNotContainsString($token, $e->getMessage());
+        }
+    }
+
+    /** @param \Closure(self): void $case */
+    #[DataProvider('parseRefusesBadTokensCases')]
+    public function testParseRefusesBadTokens(\Closure $case): void
+    {
+        $case($this);
+    }
+
+    /** @return iterable<string, array{\Closure(self): void}> */
+    public static function parseRefusesBadTokensCases(): iterable
+    {
+        yield 'empty' => [static function (self $t): void {
+            $t->expectException(ZitadelTokenInvalidException::class);
+            ZitadelJwt::parse('');
+        }];
+        yield 'a.b' => [static function (self $t): void {
+            $t->expectException(ZitadelTokenInvalidException::class);
+            ZitadelJwt::parse('a.b');
+        }];
+        yield 'a.b.c' => [static function (self $t): void {
+            $t->expectException(ZitadelTokenInvalidException::class);
+            ZitadelJwt::parse('a.b.c');
+        }];
+        yield 'e30.bnVsbA.x' => [static function (self $t): void {
+            $t->expectException(ZitadelTokenInvalidException::class);
+            ZitadelJwt::parse('e30.bnVsbA.x');
+        }];
+        yield 'opaque' => [static function (self $t): void {
+            $t->expectException(ZitadelTokenInvalidException::class);
+            ZitadelJwt::parse('opaque');
+        }];
+        yield 'a symmetric key' => [static function (self $t): void {
+            $t->expectException(ZitadelTokenInvalidException::class);
+            ZitadelPublicKey::fromJwk(['kty' => 'oct', 'k' => 'c2VjcmV0']);
+        }];
+    }
+
+    /** @param array<string, mixed> $claims */
+    #[DataProvider('times')]
+    public function testCheckTime(array $claims, ?string $expected): void
+    {
+        $now = self::NOW;
+        $jwt = ZitadelJwt::parse($this->issuer->sign(['aud' => 'api', ...$claims], $now));
+        $thrown = null;
+        try {
+            $jwt->validate($this->issuer->issuer, [new ZitadelAudience('api')], $now, 'at+jwt', 60);
+        } catch (ZitadelAuthException $e) {
+            $thrown = $e::class;
+        }
+
+        self::assertSame($expected, $thrown);
+        self::assertSame('fake-1', $jwt->keyId()?->value);
+    }
+
+    /** @return iterable<string, array{array<string, mixed>, ?class-string<ZitadelAuthException>}> */
+    public static function times(): iterable
+    {
+        $now = self::NOW;
+        yield 'ok' => [['exp' => $now + 100], null];
+        yield 'leeway' => [['exp' => $now - 10], null];
+        yield 'expired' => [['exp' => $now - 100], ZitadelTokenExpiredException::class];
+        yield 'no exp' => [['exp' => null], ZitadelTokenInvalidException::class];
+        yield 'not before' => [['exp' => $now + 1000, 'nbf' => $now + 500], ZitadelTokenInvalidException::class];
+        yield 'future iat' => [['exp' => $now + 1000, 'iat' => $now + 500], ZitadelTokenInvalidException::class];
+        yield 'issuer' => [['iss' => 'https://evil.example.com'], ZitadelTokenInvalidException::class];
+        yield 'audience' => [['aud' => 'other'], ZitadelTokenInvalidException::class];
+        yield 'an audience list' => [['aud' => ['api'], 'sub' => 'u'], null];
+    }
+
+
+    /** @param \Closure(self): void $case */
+    #[DataProvider('claimsCases')]
+    public function testClaims(\Closure $case): void
+    {
+        $case($this);
+    }
+
+    /** @return iterable<string, array{\Closure(self): void}> */
+    public static function claimsCases(): iterable
+    {
+        yield 'a list' => [static function (self $t): void {
+            $claims = new ZitadelClaims(['aud' => ['a', 'b'], 'sub' => 'x', 'one' => 'y', 'n' => 5, 'e' => '', 'm' => ['k' => 1]]);
+
+            self::assertCount(2, $claims->strings('aud'));
+        }];
+        yield 'a string' => [static function (self $t): void {
+            $claims = new ZitadelClaims(['aud' => ['a', 'b'], 'sub' => 'x', 'one' => 'y', 'n' => 5, 'e' => '', 'm' => ['k' => 1]]);
+
+            self::assertSame('x', $claims->string('sub'));
+        }];
+        yield 'one string as a list' => [static function (self $t): void {
+            $claims = new ZitadelClaims(['aud' => ['a', 'b'], 'sub' => 'x', 'one' => 'y', 'n' => 5, 'e' => '', 'm' => ['k' => 1]]);
+
+            self::assertSame(['y'], $claims->strings('one'));
+        }];
+        yield 'a missing list' => [static function (self $t): void {
+            $claims = new ZitadelClaims(['aud' => ['a', 'b'], 'sub' => 'x', 'one' => 'y', 'n' => 5, 'e' => '', 'm' => ['k' => 1]]);
+
+            self::assertSame([], $claims->strings('none'));
+        }];
+        yield 'a number is no string' => [static function (self $t): void {
+            $claims = new ZitadelClaims(['aud' => ['a', 'b'], 'sub' => 'x', 'one' => 'y', 'n' => 5, 'e' => '', 'm' => ['k' => 1]]);
+
+            self::assertNull($claims->string('n'));
+        }];
+        yield 'an empty string' => [static function (self $t): void {
+            $claims = new ZitadelClaims(['aud' => ['a', 'b'], 'sub' => 'x', 'one' => 'y', 'n' => 5, 'e' => '', 'm' => ['k' => 1]]);
+
+            self::assertNull($claims->string('e'));
+        }];
+        yield 'a time' => [static function (self $t): void {
+            $claims = new ZitadelClaims(['aud' => ['a', 'b'], 'sub' => 'x', 'one' => 'y', 'n' => 5, 'e' => '', 'm' => ['k' => 1]]);
+
+            self::assertSame(5, $claims->time('n'));
+        }];
+        yield 'a string is no time' => [static function (self $t): void {
+            $claims = new ZitadelClaims(['aud' => ['a', 'b'], 'sub' => 'x', 'one' => 'y', 'n' => 5, 'e' => '', 'm' => ['k' => 1]]);
+
+            self::assertNull($claims->time('sub'));
+        }];
+        yield 'a map' => [static function (self $t): void {
+            $claims = new ZitadelClaims(['aud' => ['a', 'b'], 'sub' => 'x', 'one' => 'y', 'n' => 5, 'e' => '', 'm' => ['k' => 1]]);
+
+            self::assertSame(['k' => 1], $claims->map('m'));
+        }];
+        yield 'a string is no map' => [static function (self $t): void {
+            $claims = new ZitadelClaims(['aud' => ['a', 'b'], 'sub' => 'x', 'one' => 'y', 'n' => 5, 'e' => '', 'm' => ['k' => 1]]);
+
+            self::assertNull($claims->map('sub'));
+        }];
+        yield 'a missing claim' => [static function (self $t): void {
+            $claims = new ZitadelClaims(['aud' => ['a', 'b'], 'sub' => 'x', 'one' => 'y', 'n' => 5, 'e' => '', 'm' => ['k' => 1]]);
+
+            self::assertNull($claims->get('nope'));
+        }];
+        yield 'all claims' => [static function (self $t): void {
+            $claims = new ZitadelClaims(['aud' => ['a', 'b'], 'sub' => 'x', 'one' => 'y', 'n' => 5, 'e' => '', 'm' => ['k' => 1]]);
+
+            self::assertCount(6, $claims->all());
+        }];
+    }
+
+    /** @param \Closure(self): void $case */
+    #[DataProvider('signerRefusesWrongAlgorithmCases')]
+    public function testSignerRefusesWrongAlgorithm(\Closure $case): void
+    {
+        $case($this);
+    }
+
+    /** @return iterable<string, array{\Closure(self): void}> */
+    public static function signerRefusesWrongAlgorithmCases(): iterable
+    {
+        yield 'another type' => [static function (self $t): void {
+            $ec = self::pem(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
+            $t->expectException(ZitadelConfigInvalidException::class);
+            new ZitadelPemSigner(new ZitadelSecret($ec), 'RS256');
+        }];
+        yield 'not a key' => [static function (self $t): void {
+            $t->expectException(ZitadelConfigInvalidException::class);
+            new ZitadelPemSigner(new ZitadelSecret('not a key'), 'RS256');
+        }];
+        yield 'a signature of another algorithm' => [static function (self $t): void {
+            $ec = self::pem(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
+            $signer = new ZitadelPemSigner(new ZitadelSecret($ec), 'ES256');
+            self::assertFalse(ZitadelStandardAlgorithms::named('RS256')?->verify($signer->publicKey(), 'd', $signer->sign('d')));
+        }];
+        yield 'a signature of other data' => [static function (self $t): void {
+            $ec = self::pem(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
+            $signer = new ZitadelPemSigner(new ZitadelSecret($ec), 'ES256');
+            self::assertFalse(ZitadelStandardAlgorithms::named('ES256')?->verify($signer->publicKey(), 'other', $signer->sign('d')));
+        }];
+    }
+
+    /** @param \Closure(self): void $case */
+    #[DataProvider('keyFileSignerCases')]
+    public function testKeyFileSigner(\Closure $case): void
+    {
+        $case($this);
+    }
+
+    /** @return iterable<string, array{\Closure(self): void}> */
+    public static function keyFileSignerCases(): iterable
+    {
+        yield 'a service account' => [static function (self $t): void {
+            $pem = self::pem(['private_key_type' => OPENSSL_KEYTYPE_RSA, 'private_key_bits' => 2048]);
+            $file = json_encode(['type' => 'serviceaccount', 'keyId' => '7', 'userId' => '42', 'key' => $pem], JSON_THROW_ON_ERROR);
+            $signer = new ZitadelKeyFileSigner(new ZitadelSecret($file));
+
+            self::assertSame('42', $signer->subject());
+            self::assertSame('42', $signer->userId->value);
+            self::assertSame('7', $signer->publicKey()->keyId?->value);
+            self::assertSame(256, strlen($signer->sign('x')));
+        }];
+        yield 'an application' => [static function (self $t): void {
+            $pem = self::pem(['private_key_type' => OPENSSL_KEYTYPE_RSA, 'private_key_bits' => 2048]);
+            $application = json_encode(['type' => 'application', 'keyId' => 'k', 'key' => $pem, 'clientId' => 'web'], JSON_THROW_ON_ERROR);
+
+            self::assertSame('web', new ZitadelKeyFileSigner(new ZitadelSecret($application))->subject());
+        }];
+        yield 'no JSON' => [static function (self $t): void {
+            $t->expectException(ZitadelConfigInvalidException::class);
+            new ZitadelKeyFileSigner(new ZitadelSecret('{'));
+        }];
+        yield 'an empty object' => [static function (self $t): void {
+            $t->expectException(ZitadelConfigInvalidException::class);
+            new ZitadelKeyFileSigner(new ZitadelSecret('{}'));
+        }];
+        yield 'a key that is none' => [static function (self $t): void {
+            $t->expectException(ZitadelConfigInvalidException::class);
+            new ZitadelKeyFileSigner(new ZitadelSecret('{"keyId":"1","userId":"2","key":"x"}'));
+        }];
+        yield 'a file that is missing' => [static function (self $t): void {
+            $t->expectException(ZitadelConfigInvalidException::class);
+            ZitadelKeyFileSigner::open('does-not-exist.json');
+        }];
+    }
+
+    /** @param \Closure(self): void $case */
+    #[DataProvider('PEMDecrypterCases')]
+    public function testPEMDecrypter(\Closure $case): void
+    {
+        $case($this);
+    }
+
+    /** @return iterable<string, array{\Closure(self): void}> */
+    public static function PEMDecrypterCases(): iterable
+    {
+        yield 'opens the vectors of the EC key' => [static function (self $t): void {
+            $file = Vectors::file('jwe');
+            $opened = [];
+            foreach (Vectors::cases('jwe') as [$case]) {
+                if (($case['key'] ?? null) === 'ec' && $case['plaintext'] !== null) {
+                    $opened[] = ZitadelPemDecrypter::fromPem(Vectors::text($file['ecPrivateKeyPem']))->decrypt(Vectors::text($case['token']))
+                        === $case['plaintext'];
+                }
+            }
+
+            self::assertContains(true, $opened);
+            self::assertNotContains(false, $opened);
+        }];
+        yield 'a text that is no key' => [static function (self $t): void {
+            $t->expectException(ZitadelConfigInvalidException::class);
+            ZitadelPemDecrypter::fromPem('not a key');
+        }];
+        yield 'a file that is missing' => [static function (self $t): void {
+            $t->expectException(ZitadelConfigInvalidException::class);
+            ZitadelPemDecrypter::fromFile(__DIR__ . '/missing.pem');
+        }];
+        yield 'a token that is none' => [static function (self $t): void {
+            $t->expectException(ZitadelTokenInvalidException::class);
+            ZitadelPemDecrypter::fromPem(Vectors::text(Vectors::file('jwe')['privateKeyPem']))->decrypt('junk');
+        }];
+    }
+
+    /** @param array<string, string> $jwk */
+    #[DataProvider('thumbprints')]
+    public function testThumbprintRFC7638Vector(array $jwk, string $thumbprint): void
+    {
+        self::assertSame($thumbprint, ZitadelThumbprint::of(ZitadelPublicKey::fromJwk($jwk)));
+    }
+
+    /** @return iterable<string, array{array<string, string>, string}> */
+    public static function thumbprints(): iterable
+    {
+        yield 'RFC 7638' => [[
+            'kty' => 'RSA',
+            'n' => '0vx7agoebGcQSuuPiLJXZptN9nndrQmbXEps2aiAFbWhM78LhWx4cbbfAAtVT86zwu1RK7aPFFxuhDR1L6tSoc_BJECPebWKRXjBZCiFV4n3oknjhMstn64tZ_2W-5JsGY4Hc5n9yBXArwl93lqt7_RN5w6Cf0h4QyQ5v-65YGjQR0_FDW2QvzqY368QQMicAtaSqzs8KJZgnYb9c7d0zgdAZHzu6qMQvRL5hajrn1n91CbOpbISD08qNLyrdkt-bFTWhAI4vMQFh6WeZu0fM4lFd2NcRwr3XPksINHaQ-G_xBniIqbw0Ls1jF44-csFCur-kEgU8awapJzKnqDKgw',
+            'e' => 'AQAB',
+        ], 'NzbLsXh8uDCcd-6MNwXF4W_7noWXFZAfHkxZsRGC9Xs'];
+        yield 'RFC 8037' => [['kty' => 'OKP', 'crv' => 'Ed25519', 'x' => '11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo'], 'kPrK_qmxVWaYVA9wwBF6Iuo3vVzz7TxHCTwXBygrS4k'];
+    }
+
+    /** @param array<string, mixed> $case */
+    #[DataProvider('thumbprintCases')]
+    public function testThumbprintVectors(array $case): void
+    {
+        self::assertSame($case['thumbprint'], ZitadelThumbprint::of(ZitadelPublicKey::fromJwk(Json::map($case['jwk']) ?? [])));
+    }
+
+    /** @return iterable<string, array{array<string, mixed>}> */
+    public static function thumbprintCases(): iterable
+    {
+        return Vectors::cases('thumbprint');
+    }
+
+    /** @return iterable<string, array{array<string, mixed>}> */
+    public static function shared(): iterable
+    {
+        return Vectors::cases('jwe');
+    }
+
+    /** @param array<string, mixed> $case */
+    #[DataProvider('shared')]
+    public function testJWEVectors(array $case): void
+    {
+        $file = Vectors::file('jwe');
+        $pem = Vectors::text($file[($case['key'] ?? null) === 'ec' ? 'ecPrivateKeyPem' : 'privateKeyPem']);
+        if ($case['plaintext'] === null) {
+            $this->expectException(ZitadelTokenInvalidException::class);
+        }
+
+        self::assertSame($case['plaintext'], ZitadelPemDecrypter::fromPem($pem)->decrypt(Vectors::text($case['token'])));
+    }
+
+    /** @param array<string, mixed> $options */
+    private static function pem(array $options): string
+    {
+        $key = openssl_pkey_new($options);
+        self::assertNotFalse($key);
+        openssl_pkey_export($key, $pem);
+        self::assertIsString($pem);
+
+        return $pem;
+    }
+}

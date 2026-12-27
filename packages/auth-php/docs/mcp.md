@@ -96,7 +96,26 @@ function openMeta(): array
 }
 ```
 
-Entries without a rule need a token. With `anonymousListing: true`, a caller without a token may initialize and list, and call public entries.
+Entries without a rule need a token. A caller without a token may initialize and list, and call public entries. Its lists show the public entries and the entries that have no rule and no mapping. Set `anonymousListing: false` to ask for a token from the start. Scopes in `scopes` on the gate are needed for each call with a token, and a request for a login names them.
+
+A list shows each caller only what that caller may use; To show an entry to every caller who can list, set `visibleToEveryone: true` in its `ZitadelAccess`, or set it on the gate for all entries and `false` on a rule to keep one out. It only changes the list: a call still needs what the rule asks for.
+
+## What the gate refuses
+
+Unless an entry is visible to everyone, a list holds only what the caller can call. The gate removes an entry when the kind of caller, the role, the team or the policy refuses it. An entry stays when the user only needs more scope or a stronger login, because the refusal of the call tells the client how to get it. Entries of resource templates, and COAZ mappings that read the arguments of a call, are decided at the call. The policy is asked once for each listed entry.
+
+- An entry with a COAZ mapping needs `coaz`. Without a decision point the gate answers 500.
+- A public entry with a COAZ mapping still needs a token.
+- A role rule needs an active team in the token. ZITADEL v4 sends it when the `urn:zitadel:iam:user:resourceowner` scope is requested.
+- `subscriptions/listen` can name 19 resources at most.
+- A session that a token opened stays with that caller. Another caller gets 404.
+- At most 1000 sessions that were opened without a token exist at one time. The next one gets 429. A session stops to count when a caller with a token claims it, when it ends, and after 30 minutes without use. The count is in the `cache` and changes under the `locker` of the library. The default locker covers one host, so give a shared one for several hosts.
+- The gate reads a list to its end and answers one page without a cursor. A list of more than 100 pages of your server is refused.
+- A resource address is looked up as the server does it. An address with control characters gets 403. A resource template gets 403 for an address that a handler can read as another one, such as with dot segments or needless encoding, and for another spelling of a single resource.
+- A method that the gate does not know, and that names an entry, gets 403.
+- A tool or prompt argument that differs from a declared name only in letter case gets 400.
+- A session that was opened without a token goes on after a login: the first caller with a token claims it. It then never changes its owner, and another caller, also one without a token, gets 404. The gate keeps this in the `cache` of the library for a day of no use, so processes and servers must share the cache. With `ZitadelMemoryCache` under PHP-FPM every request after an anonymous `initialize` gets 404, also in a new session: use a shared cache, or set `anonymousListing: false`.
+- A request with an `Origin` header gets 403, unless it is the origin of the server or is in `origins`. Set `origins` for a web client on another origin. The gate answers the CORS preflight of these origins and adds the CORS headers to its answers. If you also use `CorsMiddleware` or `DnsRebindingProtectionMiddleware` of the SDK, give them the same list.
 
 ## Read the caller inside a tool
 

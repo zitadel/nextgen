@@ -1,0 +1,186 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Zitadel\Auth\Tests\Middleware;
+
+use Nyholm\Psr7\Response;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\MiddlewareInterface;
+use Psr\Http\Server\RequestHandlerInterface;
+use Zitadel\Auth\Dialect\ZitadelPrincipal;
+use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
+use Zitadel\Auth\Logout\ZitadelLogoutReceiverInterface;
+use Zitadel\Auth\Middleware\ZitadelRouteHandler;
+use Zitadel\Auth\Session\ZitadelUserSession;
+use Zitadel\Auth\Tests\AuthTestCase;
+use Zitadel\Auth\Tests\HostedFixture;
+
+final class MiddlewareTest extends AuthTestCase
+{
+    use HostedFixture;
+
+    /** @param \Closure(self): void $case */
+    #[DataProvider('sessionMiddlewareCases')]
+    public function testSessionMiddleware(\Closure $case): void
+    {
+        $case($this);
+    }
+
+    /** @return iterable<string, array{\Closure(self): void}> */
+    public static function sessionMiddlewareCases(): iterable
+    {
+        yield 'gives the principal and the session' => [static function (self $t): void {
+            $auth = $t->auth();
+            $cookies = $t->logIn($auth)->cookies;
+
+            self::assertSame('user-1+session', (string) $auth->sessionMiddleware()->process($t->request($cookies), self::echoing())->getBody());
+        }];
+        yield 'gives nothing without a session' => [static function (self $t): void {
+            self::assertSame('', (string) $t->auth()->sessionMiddleware()->process($t->request(), self::echoing())->getBody());
+        }];
+        yield 'a cookie that the handler set wins over a renewal' => [static function (self $t): void {
+            $auth = $t->auth();
+            $cookies = $t->logIn($auth)->cookies;
+            $t->clock->advance(400);
+            $t->issuer->answer('/token', ['access_token' => 'b', 'token_type' => 'Bearer', 'expires_in' => 300]);
+            $deleting = new class implements RequestHandlerInterface {
+                public function handle(ServerRequestInterface $request): ResponseInterface
+                {
+                    $status = $request->getAttribute(ZitadelPrincipal::class) instanceof ZitadelPrincipal ? 200 : 401;
+
+                    return new Response($status, ['Set-Cookie' => '__Host-zitadel-session=; Max-Age=0']);
+                }
+            };
+            $response = $auth->sessionMiddleware()->process($t->request($cookies), $deleting);
+
+            self::assertSame(200, $response->getStatusCode());
+            self::assertSame(['__Host-zitadel-session=; Max-Age=0'], $response->getHeader('Set-Cookie'));
+        }];
+    }
+
+    /** A handler that writes who is logged in. */
+    private static function echoing(): RequestHandlerInterface
+    {
+        return new class implements RequestHandlerInterface {
+            public function handle(ServerRequestInterface $request): ResponseInterface
+            {
+                $principal = $request->getAttribute(ZitadelPrincipal::class);
+                $session = $request->getAttribute(ZitadelUserSession::class);
+
+                return new Response(200, [], ($principal instanceof ZitadelPrincipal ? $principal->id->value : '')
+                    . ($session instanceof ZitadelUserSession ? '+session' : ''));
+            }
+        };
+    }
+
+    /** @param \Closure(self): void $case */
+    #[DataProvider('routeConfigurationCases')]
+    public function testRouteConfiguration(\Closure $case): void
+    {
+        $case($this);
+    }
+
+    /** @return iterable<string, array{\Closure(self): void}> */
+    public static function routeConfigurationCases(): iterable
+    {
+        yield 'a relative receiver path' => [static function (self $t): void {
+            $t->refusesAReceiverAt('a');
+        }];
+        yield 'a pattern as receiver path' => [static function (self $t): void {
+            $t->refusesAReceiverAt('/{x}');
+        }];
+        yield 'GET /auth/login' => [static function (self $t): void {
+            self::assertSame(302, $t->auth()->routes()->handle($t->request(method: 'GET', path: '/auth/login'))->getStatusCode());
+        }];
+        yield 'GET /auth/callback' => [static function (self $t): void {
+            self::assertSame(400, $t->auth()->routes()->handle($t->request(method: 'GET', path: '/auth/callback'))->getStatusCode());
+        }];
+        yield 'GET /auth/logout' => [static function (self $t): void {
+            self::assertSame(405, $t->auth()->routes()->handle($t->request(method: 'GET', path: '/auth/logout'))->getStatusCode());
+        }];
+        yield 'POST /auth/logout' => [static function (self $t): void {
+            self::assertSame(303, $t->auth()->routes()->handle($t->request(method: 'POST', path: '/auth/logout'))->getStatusCode());
+        }];
+        yield 'GET /auth/logout/callback' => [static function (self $t): void {
+            self::assertSame(400, $t->auth()->routes()->handle($t->request(method: 'GET', path: '/auth/logout/callback'))->getStatusCode());
+        }];
+        yield 'GET /auth/backchannel-logout' => [static function (self $t): void {
+            self::assertSame(404, $t->auth()->routes()->handle($t->request(method: 'GET', path: '/auth/backchannel-logout'))->getStatusCode());
+        }];
+        yield 'GET /other' => [static function (self $t): void {
+            self::assertSame(404, $t->auth()->routes()->handle($t->request(method: 'GET', path: '/other'))->getStatusCode());
+        }];
+        yield 'the login takes a resource' => [static function (self $t): void {
+            $request = $t->request(query: ['resource' => 'https://pay.test'], path: '/auth/login');
+
+            self::assertStringContainsString('resource=https%3A%2F%2Fpay.test', $t->auth()->routes()->handle($request)->getHeaderLine('Location'));
+        }];
+    }
+
+    private function refusesAReceiverAt(string $path): void
+    {
+        $auth = $this->auth();
+        $receiver = new class implements ZitadelLogoutReceiverInterface {
+            public function receive(ServerRequestInterface $request): ResponseInterface
+            {
+                return new Response();
+            }
+        };
+        try {
+            new ZitadelRouteHandler($auth->login, $auth->logout, $this->http(), receivers: [$path => $receiver]);
+            self::fail('The routes were accepted: ' . $path);
+        } catch (ZitadelConfigInvalidException $e) {
+            self::assertStringContainsString('logoutReceivers', $e->getMessage());
+        }
+    }
+
+    public function testACopiedSessionIsNotCached(): void
+    {
+        $response = $this->hostedAuth()->sessionMiddleware()->process($this->browse('GET', '/', [self::SHARED => 'live']), self::page());
+
+        self::assertSame('ada', (string) $response->getBody());
+        self::assertStringStartsWith(self::OWN . '=live;', $response->getHeaderLine('Set-Cookie'));
+        self::assertSame('private, no-store', $response->getHeaderLine('Cache-Control'));
+    }
+
+    public function testAPublicPageRendersWithoutAVerdict(): void
+    {
+        $this->override = static fn(): ResponseInterface => self::json(500, []);
+        $response = $this->hostedAuth()->sessionMiddleware()->process($this->browse('GET', '/', [self::OWN => 'live']), self::page());
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame('visitor', (string) $response->getBody());
+        self::assertSame([], $response->getHeader('Set-Cookie'));
+    }
+
+    public function testAGuardBehindTheMiddlewareAsksOnce(): void
+    {
+        $this->override = static fn(): ResponseInterface => self::json(500, []);
+        $auth = $this->hostedAuth();
+        $guarded = new readonly class ($auth->guards->middleware($auth->guards->login()), self::page()) implements RequestHandlerInterface {
+            public function __construct(private MiddlewareInterface $guard, private RequestHandlerInterface $page) {}
+
+            public function handle(ServerRequestInterface $request): ResponseInterface
+            {
+                return $this->guard->process($request, $this->page);
+            }
+        };
+        $response = $auth->sessionMiddleware()->process($this->browse('GET', '/', [self::OWN => 'live']), $guarded);
+
+        self::assertSame(503, $response->getStatusCode());
+        self::assertCount(1, $this->server()->requests);
+    }
+
+    public function testTheProxiedCallsAreNotProbed(): void
+    {
+        $middleware = $this->hostedAuth()->sessionMiddleware();
+        foreach (['/__nextgen/api/v1/x', '/.well-known/oauth-authorization-server/__nextgen/oauth/abc', '/auth/logout'] as $path) {
+            $middleware->process($this->browse('GET', $path, [self::OWN => 'live']), self::page());
+        }
+
+        self::assertSame([], $this->server()->requests);
+    }
+}

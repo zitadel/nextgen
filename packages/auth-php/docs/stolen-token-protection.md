@@ -30,6 +30,8 @@ function signedClient(
 }
 ```
 
+The sender adds a random `nonce` to each signature, so two equal requests have different signatures.
+
 The API checks the signature. The replay guard accepts each signature one time.
 
 ```php

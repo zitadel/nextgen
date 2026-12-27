@@ -13,6 +13,7 @@ use Zitadel\Auth\Failure\ZitadelTryAgainException;
 use Zitadel\Auth\Grant\ZitadelTokenSet;
 use Zitadel\Auth\Identifier\ZitadelProjectId;
 use Zitadel\Auth\Identifier\ZitadelResourceUrl;
+use Zitadel\Auth\Identifier\ZitadelScope;
 use Zitadel\Auth\Identifier\ZitadelServerSessionId;
 use Zitadel\Auth\Identifier\ZitadelSessionId;
 use Zitadel\Auth\Identifier\ZitadelTeamId;
@@ -32,6 +33,8 @@ final readonly class ZitadelUserSession
      * @param int $chunks the number of cookie chunks that the request held
      * @param bool $stored true when the session was loaded, so saving must not create it again
      * @param \Throwable|null $unavailable why a renewal failed for a short time
+     * @param string|null $identifier names the user; only the hosted session knows it, `identifierProperty`
+     *                                and `display`. Show the display, else the identifier, else the user ID.
      */
     public function __construct(
         public ZitadelSessionId $id,
@@ -52,6 +55,9 @@ final readonly class ZitadelUserSession
         public bool $stored = false,
         public ?\Throwable $unavailable = null,
         public array $resourceProjects = [],
+        public ?string $identifier = null,
+        public ?string $identifierProperty = null,
+        public ?string $display = null,
     ) {}
 
     /**
@@ -74,6 +80,11 @@ final readonly class ZitadelUserSession
     {
         // A session always comes from the login of a person.
         $claims = [...$this->claims->all(), 'sub' => $this->userId->value, 'sid' => $this->id->value];
+
+        // The ID token does not name the granted scopes. The token set does.
+        if (!isset($claims['scope']) && $this->tokens->scopes !== []) {
+            $claims['scope'] = implode(' ', array_map(static fn(ZitadelScope $s): string => $s->value, $this->tokens->scopes));
+        }
 
         return $dialect->principal(new ZitadelClaims($claims))->withToken($this->tokens->accessToken);
     }

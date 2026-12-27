@@ -11,6 +11,8 @@ The to-do demo as an MCP server at http://localhost:3002/mcp. The mock server lo
 | `add_todo` | An editor of the list |
 | `delete_todo` | An owner of the list |
 
+The demo sets `visibleToEveryone`, so a client sees the four tools before it logs in; a call still needs a login.
+
 The gate asks about the list that the call names. The tool `delete_todo` then looks for the to-do in that list only. Without this check, the owner of one list can delete a to-do of another list.
 
 The to-dos are in a file in the temporary folder, because PHP forgets everything between two requests. Each new server process starts with the start data.

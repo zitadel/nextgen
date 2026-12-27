@@ -6,20 +6,20 @@
       "command": ["composer", "format:check"]
     },
     "lint": {
-      "dependsOn": ["format", "lint-laravel"],
+      "dependsOn": ["format", "lint-laravel", "lint-symfony"],
       "command": ["composer", "lint"]
     },
     "build": {
       "extends": false
     },
     "test": {
-      "dependsOn": ["test-laravel"],
+      "dependsOn": ["test-laravel", "test-symfony"],
       "outputs": [],
       "command": ["composer", "test"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/auth-testdata/**"]
     },
     "spec": {
-      "dependsOn": ["spec-laravel"],
+      "dependsOn": ["spec-laravel", "spec-symfony"],
       "outputs": [],
       "command": ["composer", "spec"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/auth-testdata/**"]
@@ -47,6 +47,26 @@
       "dependsOn": ["install-laravel"],
       "outputs": [],
       "command": ["composer", "spec", "--working-dir=laravel"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/auth-testdata/**"]
+    },
+    "install-symfony": {
+      "cache": false,
+      "command": ["composer", "install", "--working-dir=symfony", "--no-interaction"]
+    },
+    "lint-symfony": {
+      "dependsOn": ["install-symfony"],
+      "outputs": [],
+      "command": ["composer", "lint", "--working-dir=symfony"]
+    },
+    "test-symfony": {
+      "dependsOn": ["install-symfony"],
+      "outputs": [],
+      "command": ["composer", "test", "--working-dir=symfony"]
+    },
+    "spec-symfony": {
+      "dependsOn": ["install-symfony"],
+      "outputs": [],
+      "command": ["composer", "spec", "--working-dir=symfony"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/auth-testdata/**"]
     }
   }

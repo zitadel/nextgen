@@ -1,28 +1,21 @@
 export {
-  caller,
   parseAccess,
-  coaz,
   rule,
   type ZitadelAccess,
   type ZitadelAccessInput,
   type ZitadelLoginRule,
   type ZitadelTeamRule,
-} from "./access.ts";
+} from "./rule.ts";
+export { coaz } from "./coaz.ts";
 export {
+  caller,
   ZitadelMcpGate,
   type ZitadelMcpAuthInfo,
   type ZitadelMcpGateOptions,
   type ZitadelMcpHandler,
 } from "./gate.ts";
-export {
-  ZitadelFixedRegistration,
-  ZitadelMcpClient,
-  type ZitadelMcpClientOptions,
-  ZitadelMemoryTokenStore,
-  type ZitadelRegisteredClient,
-  type ZitadelRegistration,
-  type ZitadelTokenStore,
-} from "./client.ts";
+export { ZitadelMcpClient, type ZitadelMcpClientOptions } from "./client.ts";
+export { ZitadelMemoryTokenStore, type ZitadelTokenStore } from "./store.ts";
 export type {
   ZitadelQuestionResult,
   ZitadelUrlQuestionState,
@@ -30,5 +23,11 @@ export type {
   ZitadelUrlAnswer,
   ZitadelUrlQuestion,
 } from "./question.ts";
-export { ZitadelClientDocument, type ZitadelClientInfo } from "./client-document.ts";
+export {
+  ZitadelClientDocument,
+  type ZitadelClientInfo,
+  ZitadelFixedRegistration,
+  type ZitadelRegisteredClient,
+  type ZitadelRegistration,
+} from "./registration.ts";
 export type { ZitadelServerCard } from "./card.ts";

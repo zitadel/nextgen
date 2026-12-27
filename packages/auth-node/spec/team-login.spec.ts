@@ -5,7 +5,7 @@ describe("a login for a team", () => {
     await using app = await application("zitadel");
     app.protect("/orders", app.auth.guards.login());
     await (
-      await app.browser.get(`${app.url}/auth/login?team=acme&returnTo=/orders`)
+      await app.browser.get(`${app.url}/auth/login?team=acme&return_to=/orders`)
     ).body?.cancel();
     await expect((await app.browser.get(`${app.url}/orders`)).text()).resolves.toBe("ada");
   });

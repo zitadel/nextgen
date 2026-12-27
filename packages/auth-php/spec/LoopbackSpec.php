@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use Zitadel\Auth\Failure\ZitadelCallbackInvalidException;
 use Zitadel\Auth\Failure\ZitadelLoginRefusedException;
-use Zitadel\Auth\Failure\ZitadelLoginRequiredException;
+use Zitadel\Auth\Failure\ZitadelTryAgainException;
 use Zitadel\Auth\Grant\ZitadelTokenSet;
 use Zitadel\Auth\Login\ZitadelLoginStartOptions;
 use Zitadel\Auth\Login\ZitadelLoopbackLogin;
@@ -58,5 +58,5 @@ it('gives up when no answer arrives', function (): void {
     $login = new ZitadelLoopbackLogin($app->auth->login);
 
     expect(SpecFixture::watch(fn() => $login->login(static function (): void {}, new ZitadelLoginStartOptions(), new \DateInterval('PT1S'))))
-        ->toThrow(ZitadelLoginRequiredException::class);
+        ->toThrow(ZitadelTryAgainException::class);
 });

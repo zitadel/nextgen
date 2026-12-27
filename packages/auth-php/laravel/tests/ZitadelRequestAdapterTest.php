@@ -15,6 +15,7 @@ use Symfony\Component\HttpFoundation\Cookie;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Zitadel\Auth\Laravel\ZitadelRequestAdapter;
+use Zitadel\Auth\Session\ZitadelSessions;
 use Zitadel\Auth\Session\ZitadelUserSession;
 
 final class ZitadelRequestAdapterTest extends TestCase
@@ -116,5 +117,48 @@ final class ZitadelRequestAdapterTest extends TestCase
                 return ($this->change)($handler->handle($request));
             }
         };
+    }
+
+    public function testGivesTheMiddlewareTheBody(): void
+    {
+        $seen = null;
+        $middleware = self::middleware(static function (ResponseInterface $response): ResponseInterface {
+            return $response;
+        });
+        $reader = new class ($seen) implements MiddlewareInterface {
+            public function __construct(private ?string &$seen) {}
+
+            #[\Override]
+            public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
+            {
+                $this->seen = (string) $request->getBody();
+
+                return $handler->handle($request);
+            }
+        };
+        $request = Request::create('https://app.example.com/pay', 'POST', content: '{"amount":1}');
+
+        new ZitadelRequestAdapter()->through($reader, $request, static fn(Request $r): Response => new Response((string) $r->getContent()));
+
+        self::assertSame('{"amount":1}', $seen);
+        self::assertSame('{"amount":1}', $request->getContent());
+    }
+
+    public function testKeepsTheOrderOfTheQueryWithTheBody(): void
+    {
+        $request = Request::create('https://app.example.com/pay?b=2&a=1&a=0', 'POST', content: 'x');
+
+        $psr = new ZitadelRequestAdapter()->toPsrWithBody($request);
+
+        self::assertSame('b=2&a=1&a=0', $psr->getUri()->getQuery());
+        self::assertSame('x', (string) $psr->getBody());
+    }
+
+    public function testCarriesTheVerdictOfTheHostedMode(): void
+    {
+        $request = Request::create('https://app.example.com/a');
+        $request->attributes->set(ZitadelSessions::CHECKED, true);
+
+        self::assertTrue(new ZitadelRequestAdapter()->toPsr($request)->getAttribute(ZitadelSessions::CHECKED));
     }
 }

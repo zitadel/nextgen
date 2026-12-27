@@ -1,3 +1,4 @@
+import { withoutDefaultPort } from "../identifier/identifier.ts";
 import { type ZitadelAuth, warn } from "../auth.ts";
 import {
   randomValue,
@@ -5,12 +6,7 @@ import {
   ZitadelPkceStep,
   ZitadelStateStep,
 } from "../authorize/authorize.ts";
-import {
-  type ZitadelCredential,
-  ZitadelPublicCredential,
-  ZitadelSealer,
-  ZitadelSecret,
-} from "../credential/credential.ts";
+import { ZitadelSealer, ZitadelSecret } from "../credential/credential.ts";
 import { ZitadelAuthError, ZitadelChallenge } from "../failure/failure.ts";
 import {
   ZitadelCodeGrant,
@@ -20,124 +16,22 @@ import {
   type ZitadelTokenSet,
 } from "../grant/grant.ts";
 import { ZitadelRefreshToken } from "../credential/credential.ts";
-import type {
+import {
   ZitadelClientId,
-  ZitadelIssuer,
-  ZitadelResourceUrl,
-  ZitadelScope,
-} from "../identifier/identifiers.ts";
+  type ZitadelIssuer,
+  type ZitadelResourceUrl,
+  type ZitadelScope,
+} from "../identifier/identifier.ts";
 import { base64Url } from "../jose/jose.ts";
 import { parseServerMetadata, type ZitadelServerMetadata } from "../metadata/metadata.ts";
 import { checkedFetch, isPrivateAddress, resolveHost } from "../node/address-resolver.ts";
+import type { ZitadelCallOptions, ZitadelServices } from "../port/port.ts";
 import {
-  type ZitadelCallOptions,
-  type ZitadelClock,
-  systemClock,
-  type ZitadelServices,
-} from "../port/port.ts";
-
-/**
- * What the MCP client keeps: registrations, login attempts and tokens.
- */
-export interface ZitadelTokenStore {
-  get(key: string, options?: ZitadelCallOptions): Promise<string | undefined>;
-
-  put(key: string, value: string, lifeSeconds: number, options?: ZitadelCallOptions): Promise<void>;
-
-  /**
-   * Reads and deletes in one atomic step.
-   */
-  take(key: string, options?: ZitadelCallOptions): Promise<string | undefined>;
-}
-
-/**
- * A token store in memory. Everything in it is lost on restart.
- *
- * @example
- * ```ts
- * const store = new ZitadelMemoryTokenStore();
- * ```
- */
-export class ZitadelMemoryTokenStore implements ZitadelTokenStore {
-  readonly #entries = new Map<string, { value: string; until: number }>();
-  readonly #clock: ZitadelClock;
-
-  constructor(options: { readonly clock?: ZitadelClock | undefined } = {}) {
-    this.#clock = options.clock ?? systemClock;
-  }
-
-  async get(key: string): Promise<string | undefined> {
-    const entry = this.#entries.get(key);
-    if (entry !== undefined && entry.until <= this.#clock.now().getTime()) {
-      this.#entries.delete(key);
-      return undefined;
-    }
-    return entry?.value;
-  }
-
-  async put(key: string, value: string, lifeSeconds: number): Promise<void> {
-    this.#entries.set(key, { value, until: this.#clock.now().getTime() + lifeSeconds * 1000 });
-  }
-
-  async take(key: string): Promise<string | undefined> {
-    const value = this.get(key);
-    this.#entries.delete(key);
-    return value;
-  }
-}
-
-/**
- * The client ID and credential that a registration returns.
- */
-export interface ZitadelRegisteredClient {
-  readonly clientId: ZitadelClientId;
-  readonly credential: ZitadelCredential;
-}
-
-/**
- * Makes the application known to a login server.
- */
-export interface ZitadelRegistration {
-  /**
-   * `undefined` if this way does not apply to the server.
-   */
-  client(
-    server: ZitadelServerMetadata,
-    options?: ZitadelCallOptions,
-  ): Promise<ZitadelRegisteredClient | undefined>;
-}
-
-/**
- * A client ID that an administrator created for one login server.
- *
- * @example
- * ```ts
- * const registration = new ZitadelFixedRegistration({ issuer, clientId });
- * ```
- */
-export class ZitadelFixedRegistration implements ZitadelRegistration {
-  readonly #issuer: ZitadelIssuer;
-  readonly #client: ZitadelRegisteredClient;
-
-  constructor(options: {
-    readonly issuer: ZitadelIssuer;
-    readonly clientId: ZitadelClientId;
-    /**
-     * Default: a public client.
-     */
-    readonly credential?: ZitadelCredential | undefined;
-  }) {
-    this.#issuer = options.issuer;
-    this.#client = {
-      clientId: options.clientId,
-      credential: options.credential ?? new ZitadelPublicCredential(options.clientId),
-    };
-  }
-
-  async client(server: ZitadelServerMetadata): Promise<ZitadelRegisteredClient | undefined> {
-    return server.issuer === this.#issuer ? this.#client : undefined;
-  }
-}
+  ZitadelFixedRegistration,
+  type ZitadelRegisteredClient,
+  type ZitadelRegistration,
+} from "./registration.ts";
+import { ZitadelMemoryTokenStore, type ZitadelTokenStore } from "./store.ts";
 
 /**
  * What is stored for one owner and server, and for one login attempt. All
@@ -237,7 +131,7 @@ export class ZitadelMcpClient {
     this.#registrations = options.registrations ?? [
       new ZitadelFixedRegistration({
         issuer: config.issuer,
-        clientId: config.clientId,
+        clientId: ZitadelClientId.from(config.clientId ?? ""),
         credential: auth.credential,
       }),
     ];
@@ -342,8 +236,11 @@ export class ZitadelMcpClient {
    */
   #covered(base: URL, request: Request): string {
     const target = new URL(request.url);
+    // A server can decode an encoded slash and then leave the path. The dot
+    // segments without one are resolved by now.
     const under =
       target.origin === base.origin &&
+      !/%2f|%5c/i.test(target.pathname) &&
       (target.pathname === base.pathname ||
         target.pathname.startsWith(`${base.pathname.replace(/\/$/, "")}/`));
     if (!under) {
@@ -590,7 +487,11 @@ export class ZitadelMcpClient {
       if (document === undefined) {
         continue;
       }
-      if (document.resource !== expected) {
+      // A server can write the default port, which names the same address.
+      if (
+        typeof document.resource !== "string" ||
+        withoutDefaultPort(document.resource) !== withoutDefaultPort(expected)
+      ) {
         break;
       }
       const issuers = (document.authorization_servers as string[] | undefined) ?? [];

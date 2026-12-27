@@ -1,0 +1,128 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Zitadel\Auth\Tests\Mcp;
+
+use Mcp\Schema\Prompt;
+use Mcp\Schema\PromptArgument;
+use Mcp\Schema\ResourceDefinition;
+use Mcp\Schema\Tool;
+use Mcp\Server\Capability\Registry;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Zitadel\Auth\Identifier\ZitadelResourceUrl;
+use Zitadel\Auth\Mcp\ZitadelAccess;
+use Zitadel\Auth\Mcp\ZitadelMcpGate;
+
+final class MessageTest extends McpTestCase
+{
+    #[DataProvider('parseCases')]
+    public function testParse(\Closure $case): void
+    {
+        $case($this);
+    }
+
+    /** @return iterable<string, array{\Closure(self): void}> */
+    public static function parseCases(): iterable
+    {
+        foreach (self::badMessages() as $name => $row) {
+            yield 'refused: ' . self::named($name, $row) => [static fn(self $t) => $t->refusesABadRequest(...$row)];
+        }
+        foreach ([
+            '[{"method":"ping"}]',
+            '{"method":"ping","method":"tools/call"}',
+            '{"method":"ping","Method":"tools/call"}',
+            '{"Method":"tools/call"}',
+            '{"method":"tools/call","params":{"Name":"x"}}',
+            '{"method":"tools/call","params":{"name":"a","arguments":{"t":1,"t":2}}}',
+            '{"method":"ping"} {}',
+            '',
+        ] as $body) {
+            yield 'bad body: ' . $body => [static fn(self $t) => $t->refusesTheBody($body, 400)];
+        }
+        // A method that is no text names nothing, so it needs a login like every unknown one.
+        yield 'a method that is no text' => [static fn(self $t) => $t->refusesTheBody('{"method":1}', 401)];
+    }
+
+    #[DataProvider('parseAgreesWithTheServerCases')]
+    public function testParseAgreesWithTheServer(\Closure $case): void
+    {
+        $case($this);
+    }
+
+    /** @return iterable<string, array{\Closure(self): void}> */
+    public static function parseAgreesWithTheServerCases(): iterable
+    {
+        foreach ([
+            ['tools/call', ['name' => 'a', 'ref' => ['name' => 'b']], 200],
+            ['prompts/get', ['name' => 'a', 'ref' => ['type' => 'ref/prompt', 'name' => 'b']], 200],
+            ['completion/complete', ['ref' => ['type' => 'ref/prompt', 'name' => 'b']], 403],
+            ['resources/read', ['uri' => 'file:///a', 'ref' => ['uri' => 'file:///b']], 200],
+        ] as [$method, $params, $status]) {
+            yield $method => [static fn(self $t) => $t->readsTheNameAsTheServerDoes($method, $params, $status)];
+        }
+        foreach ([
+            'another case' => ['tools/call', 'list', ['ListId' => 'x']],
+            'another case below' => ['tools/call', 'list', ['filter' => ['SIZE' => 1]]],
+            'a look-alike letter' => ['tools/call', 'list', ["li\u{17F}tId" => 'x']],
+            'a prompt argument' => ['prompts/get', 'ask', ['Topic' => 'x']],
+        ] as $label => [$method, $name, $arguments]) {
+            yield 'argument: ' . $label => [static fn(self $t) => $t->checksTheArguments($method, $name, $arguments, 400)];
+        }
+        yield 'argument: an unknown name' => [static fn(self $t) => $t->checksTheArguments('tools/call', 'list', ['listId' => 'x', 'Other' => 1], 200)];
+    }
+
+    private function refusesABadRequest(string $body, string $host, int $status): void
+    {
+        $seen = null;
+        $response = $this->gate()->process($this->message($body)->withHeader('Host', $host), $this->handler($seen));
+
+        self::assertSame($status, $response->getStatusCode());
+        self::assertNull($seen);
+    }
+
+    /** @return iterable<string, array{string, string, int}> */
+    public static function badMessages(): iterable
+    {
+        yield 'batch' => ['[{"method":"ping"}]', 'mcp.example.com', 400];
+        yield 'not json' => ['x', 'mcp.example.com', 400];
+        yield 'too long' => ['{"a":"' . str_repeat('a', 70_000) . '"}', 'mcp.example.com', 413];
+        yield 'another host' => ['{}', 'evil.test', 421];
+    }
+
+    private function refusesTheBody(string $body, int $status): void
+    {
+        $seen = null;
+
+        self::assertSame($status, $this->gate()->process($this->message($body), $this->handler($seen))->getStatusCode());
+        self::assertNull($seen);
+    }
+
+    /** @param array<string, mixed> $params */
+    private function readsTheNameAsTheServerDoes(string $method, array $params, int $status): void
+    {
+        $registry = new Registry();
+        $registry->registerTool($this->tool('a'), static fn(): string => '');
+        $registry->registerTool($this->tool('b', ['roles' => ['admin']]), static fn(): string => '');
+        $registry->registerPrompt(new Prompt('a'), static fn(): string => '');
+        $registry->registerPrompt(new Prompt('b', meta: ZitadelAccess::meta(roles: ['admin'])), static fn(): string => '');
+        $registry->registerResource(new ResourceDefinition('file:///a', 'a'), static fn(): string => '');
+        $registry->registerResource(new ResourceDefinition('file:///b', 'b', meta: ZitadelAccess::meta(roles: ['admin'])), static fn(): string => '');
+        $gate = new ZitadelMcpGate($this->auth(), $registry, new ZitadelResourceUrl(self::URL));
+        self::assertSame($status, $this->send($gate, $this->bearer(), $method, $params)->getStatusCode());
+    }
+
+    /** @param array<array-key, mixed> $arguments */
+    private function checksTheArguments(string $method, string $name, array $arguments, int $status): void
+    {
+        $registry = new Registry();
+        $registry->registerTool(
+            new Tool('list', null, ['type' => 'object', 'properties' => ['listId' => ['type' => 'string'], 'filter' => ['type' => 'object', 'properties' => ['size' => ['type' => 'integer']]]], 'required' => null], null, null),
+            static fn(): string => '',
+        );
+        $registry->registerPrompt(new Prompt('ask', arguments: [new PromptArgument('topic')]), static fn(): string => '');
+        $gate = new ZitadelMcpGate($this->auth(), $registry, new ZitadelResourceUrl(self::URL));
+
+        self::assertSame($status, $this->send($gate, $this->bearer(), $method, ['name' => $name, 'arguments' => $arguments])->getStatusCode());
+    }
+}

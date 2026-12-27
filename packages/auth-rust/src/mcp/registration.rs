@@ -1,5 +1,6 @@
 //! How the MCP client gets a client ID at a login server.
 
+use super::client::disguised;
 use std::convert::Infallible;
 use std::future::{Ready, ready};
 use std::sync::Arc;
@@ -110,19 +111,12 @@ impl ZitadelClientDocument {
     /// `config_invalid` for another address, an empty name or no callback address.
     pub fn new(url: Url, info: ZitadelClientInfo) -> Result<Self> {
         let invalid = || ZitadelAuthError::config_invalid("client_document");
-        let dotted = url
-            .as_str()
-            .split(['?', '#'])
-            .next()
-            .unwrap_or_default()
-            .split('/')
-            .any(|s| matches!(s, "." | ".."));
         if url.scheme() != "https"
             || url.path() == "/"
             || url.fragment().is_some()
             || !url.username().is_empty()
             || url.password().is_some()
-            || dotted
+            || disguised(url.as_str())
             || info.name.is_empty()
             || info.redirect_urls.is_empty()
         {
@@ -237,32 +231,5 @@ impl ZitadelRegistration for ZitadelClientDocument {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn info() -> ZitadelClientInfo {
-        ZitadelClientInfo::new("agent", [Url::parse("https://a.test/callback").unwrap()])
-    }
-
-    #[test]
-    fn only_an_https_address_with_a_path_is_a_client_id() {
-        for bad in [
-            "http://a.test/c.json",
-            "https://a.test/",
-            "https://a.test",
-            "https://u@a.test/c.json",
-            "https://a.test/c.json#f",
-        ] {
-            assert!(
-                ZitadelClientDocument::new(Url::parse(bad).unwrap(), info()).is_err(),
-                "{bad}"
-            );
-        }
-        let ok = Url::parse("https://a.test/oauth/client.json").unwrap();
-        let document = ZitadelClientDocument::new(ok, info()).unwrap();
-        assert_eq!(
-            document.document["client_id"],
-            "https://a.test/oauth/client.json"
-        );
-    }
-}
+#[path = "registration_test.rs"]
+mod tests;

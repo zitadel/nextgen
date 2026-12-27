@@ -1,0 +1,348 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Zitadel\Auth\Tests\Logout;
+
+use Nyholm\Psr7\Response;
+use Nyholm\Psr7\ServerRequest;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Log\NullLogger;
+use Zitadel\Auth\Failure\ZitadelCallbackInvalidException;
+use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
+use Zitadel\Auth\Failure\ZitadelTokenInvalidException;
+use Zitadel\Auth\Identifier\ZitadelClientId;
+use Zitadel\Auth\Identifier\ZitadelIssuer;
+use Zitadel\Auth\Identifier\ZitadelResourceUrl;
+use Zitadel\Auth\Identifier\ZitadelServerSessionId;
+use Zitadel\Auth\Identifier\ZitadelSessionId;
+use Zitadel\Auth\Identifier\ZitadelUserId;
+use Zitadel\Auth\Internal\Json;
+use Zitadel\Auth\Jose\ZitadelKeySet;
+use Zitadel\Auth\Jose\ZitadelPublicKey;
+use Zitadel\Auth\Jose\ZitadelStandardAlgorithms;
+use Zitadel\Auth\Logout\ZitadelBackChannelReceiver;
+use Zitadel\Auth\Logout\ZitadelLogoutStartOptions;
+use Zitadel\Auth\Logout\ZitadelLogoutTarget;
+use Zitadel\Auth\Metadata\ZitadelDiscovery;
+use Zitadel\Auth\Port\ZitadelFileLocker;
+use Zitadel\Auth\Port\ZitadelHttp;
+use Zitadel\Auth\Port\ZitadelMemoryCache;
+use Zitadel\Auth\Port\ZitadelServices;
+use Zitadel\Auth\Session\ZitadelCookie;
+use Zitadel\Auth\Session\ZitadelMemoryStore;
+use Zitadel\Auth\Session\ZitadelStoredSession;
+use Zitadel\Auth\Session\ZitadelUserSessionRecord;
+use Zitadel\Auth\Testkit\ZitadelFixedClock;
+use Zitadel\Auth\Testkit\ZitadelScriptedTransport;
+use Zitadel\Auth\Tests\AuthTestCase;
+use Zitadel\Auth\Tests\HostedFixture;
+use Zitadel\Auth\Tests\Vectors;
+use Zitadel\Auth\ZitadelAuth;
+use Zitadel\Auth\ZitadelAuthOptions;
+
+final class LogoutTest extends AuthTestCase
+{
+    use HostedFixture;
+
+    private const array EVENTS = ['http://schemas.openid.net/event/backchannel-logout' => []];
+
+    private ZitadelMemoryStore $store;
+
+    /** @param \Closure(self): void $case */
+    #[DataProvider('startAndFinishCases')]
+    public function testStartAndFinish(\Closure $case): void
+    {
+        $case($this);
+    }
+
+    /** @return iterable<string, array{\Closure(self): void}> */
+    public static function startAndFinishCases(): iterable
+    {
+        yield 'goes to the end session endpoint' => [static function (self $t): void {
+            $auth = $t->stored();
+            $login = $t->logIn($auth);
+            $redirect = $auth->logout->start($t->request($login->cookies), new ZitadelLogoutStartOptions('/goodbye', revokeTokens: true));
+            parse_str((string) $redirect->location->getRawQuery(), $query);
+
+            self::assertSame('/logout', $redirect->location->getPath());
+            self::assertIsString($query['state'] ?? null);
+        }];
+        yield 'sends the ID token' => [static function (self $t): void {
+            $auth = $t->stored();
+            $login = $t->logIn($auth);
+            $redirect = $auth->logout->start($t->request($login->cookies), new ZitadelLogoutStartOptions('/goodbye', revokeTokens: true));
+            parse_str((string) $redirect->location->getRawQuery(), $query);
+
+            self::assertSame($login->session->tokens->idToken?->reveal(), $query['id_token_hint'] ?? null);
+        }];
+        yield 'names the callback' => [static function (self $t): void {
+            $auth = $t->stored();
+            $login = $t->logIn($auth);
+            $redirect = $auth->logout->start($t->request($login->cookies), new ZitadelLogoutStartOptions('/goodbye', revokeTokens: true));
+            parse_str((string) $redirect->location->getRawQuery(), $query);
+
+            self::assertSame('https://app.example.com/auth/logout/callback', $query['post_logout_redirect_uri'] ?? null);
+        }];
+        yield 'ends the session' => [static function (self $t): void {
+            $auth = $t->stored();
+            $login = $t->logIn($auth);
+            $redirect = $auth->logout->start($t->request($login->cookies), new ZitadelLogoutStartOptions('/goodbye', revokeTokens: true));
+            parse_str((string) $redirect->location->getRawQuery(), $query);
+
+            self::assertNull($t->store->read($login->session->id));
+        }];
+        yield 'revokes the tokens' => [static function (self $t): void {
+            $auth = $t->stored();
+            $login = $t->logIn($auth);
+            $redirect = $auth->logout->start($t->request($login->cookies), new ZitadelLogoutStartOptions('/goodbye', revokeTokens: true));
+            parse_str((string) $redirect->location->getRawQuery(), $query);
+
+            self::assertSame(['refresh-1', 'access-1'], $t->revoked());
+        }];
+        yield 'removes the cookie' => [static function (self $t): void {
+            $auth = $t->stored();
+            $login = $t->logIn($auth);
+            $redirect = $auth->logout->start($t->request($login->cookies), new ZitadelLogoutStartOptions('/goodbye', revokeTokens: true));
+            parse_str((string) $redirect->location->getRawQuery(), $query);
+
+            self::assertSame(0, $redirect->cookies[0]->maxAge);
+        }];
+        yield 'returns to the asked page' => [static function (self $t): void {
+            $auth = $t->stored();
+            $login = $t->logIn($auth);
+            $redirect = $auth->logout->start($t->request($login->cookies), new ZitadelLogoutStartOptions('/goodbye', revokeTokens: true));
+            parse_str((string) $redirect->location->getRawQuery(), $query);
+
+            self::assertIsString($query['state'] ?? null);
+            $back = $auth->logout->finish($t->request($redirect->cookies, ['state' => $query['state']]));
+
+            self::assertSame('/goodbye', $back->location->toString());
+        }];
+        yield 'refuses another state' => [static function (self $t): void {
+            $auth = $t->stored();
+            $login = $t->logIn($auth);
+            $redirect = $auth->logout->start($t->request($login->cookies), new ZitadelLogoutStartOptions('/goodbye', revokeTokens: true));
+            parse_str((string) $redirect->location->getRawQuery(), $query);
+
+            $t->expectException(ZitadelCallbackInvalidException::class);
+            $auth->logout->finish($t->request($redirect->cookies, ['state' => 'x']));
+        }];
+    }
+
+    public function testRevocationSkipsAResourceWithoutAToken(): void
+    {
+        $auth = $this->stored();
+        $login = $this->logIn($auth);
+        $asked = $login->session->withResource(new ZitadelResourceUrl('https://payroll.example.com'), null);
+        self::assertNotSame([], $auth->sessions->save($asked));
+        self::assertCount(1, $auth->sessions->load($this->request($login->cookies))->resources ?? []);
+
+        $auth->logout->start($this->request($login->cookies), new ZitadelLogoutStartOptions(revokeTokens: true));
+
+        self::assertSame(['refresh-1', 'access-1'], $this->revoked());
+    }
+
+    /** @param \Closure(self): void $case */
+    #[DataProvider('startWithoutSessionAndForeignReturnCases')]
+    public function testStartWithoutSessionAndForeignReturn(\Closure $case): void
+    {
+        $case($this);
+    }
+
+    /** @return iterable<string, array{\Closure(self): void}> */
+    public static function startWithoutSessionAndForeignReturnCases(): iterable
+    {
+        yield 'drops a foreign return address' => [static function (self $t): void {
+            $redirect = $t->auth()->logout->start($t->request(), new ZitadelLogoutStartOptions('https://evil.example.com'));
+
+            self::assertSame('/', $redirect->location->toString());
+            self::assertSame([], $redirect->cookies);
+        }];
+        yield 'keeps the tokens by default' => [static function (self $t): void {
+            self::assertFalse(new ZitadelLogoutStartOptions()->revokeTokens);
+        }];
+        yield 'refuses a callback that it did not start' => [static function (self $t): void {
+            $t->expectException(ZitadelCallbackInvalidException::class);
+            $t->auth()->logout->finish($t->request(query: ['state' => 'x']));
+        }];
+    }
+
+    /** @param \Closure(self): void $case */
+    #[DataProvider('backChannelCases')]
+    public function testBackChannel(\Closure $case): void
+    {
+        $case($this);
+    }
+
+    /** @return iterable<string, array{\Closure(self): void}> */
+    public static function backChannelCases(): iterable
+    {
+        yield 'an access token' => [static function (self $t): void {
+            $token = $t->issuer->sign(['aud' => 'https://api', 'sub' => 'u'], $t->clock->now()->getTimestamp());
+
+            self::assertSame(400, $t->receiver()->receive($t->post($token))->getStatusCode());
+        }];
+        yield 'nonsense' => [static function (self $t): void {
+            self::assertSame(400, $t->receiver()->receive($t->post('nonsense'))->getStatusCode());
+        }];
+        yield 'a nonce' => [static function (self $t): void {
+            $receiver = $t->receiver();
+
+            self::assertSame(400, $receiver->receive($t->message(['nonce' => 'n']))->getStatusCode());
+            self::assertNotNull($t->store->read(new ZitadelSessionId('local')));
+        }];
+        yield 'no event' => [static function (self $t): void {
+            $receiver = $t->receiver();
+
+            self::assertSame(400, $receiver->receive($t->message(['events' => []]))->getStatusCode());
+            self::assertNotNull($t->store->read(new ZitadelSessionId('local')));
+        }];
+        yield 'another audience' => [static function (self $t): void {
+            $receiver = $t->receiver();
+
+            self::assertSame(400, $receiver->receive($t->message(['aud' => 'other']))->getStatusCode());
+            self::assertNotNull($t->store->read(new ZitadelSessionId('local')));
+        }];
+        yield 'no id' => [static function (self $t): void {
+            $receiver = $t->receiver();
+
+            self::assertSame(400, $receiver->receive($t->message(['jti' => null]))->getStatusCode());
+            self::assertNotNull($t->store->read(new ZitadelSessionId('local')));
+        }];
+        yield 'no subject' => [static function (self $t): void {
+            $receiver = $t->receiver();
+
+            self::assertSame(400, $receiver->receive($t->message(['sid' => null]))->getStatusCode());
+            self::assertNotNull($t->store->read(new ZitadelSessionId('local')));
+        }];
+        yield 'a message ends the session' => [static function (self $t): void {
+            $receiver = $t->receiver();
+
+            self::assertSame(200, $receiver->receive($t->message([]))->getStatusCode());
+            self::assertNull($t->store->read(new ZitadelSessionId('local')));
+        }];
+        yield 'a message counts once' => [static function (self $t): void {
+            $receiver = $t->receiver();
+            $message = $t->message([]);
+            $receiver->receive($message);
+
+            self::assertSame(400, $receiver->receive($message)->getStatusCode());
+        }];
+        yield 'only a POST' => [static function (self $t): void {
+            self::assertSame(405, $t->receiver()->receive($t->request())->getStatusCode());
+        }];
+        yield 'only the named sessions end' => [static function (self $t): void {
+            $t->receiver();
+            foreach (['1' => 'a', '2' => 'b'] as $id => $server) {
+                $t->store->create(new ZitadelUserSessionRecord(new ZitadelSessionId((string) $id), new ZitadelUserId('u'), 'd', PHP_INT_MAX, new ZitadelServerSessionId($server)));
+            }
+            new ZitadelLogoutTarget(new ZitadelUserId('u'), new ZitadelServerSessionId('a'))->end($t->store);
+
+            self::assertNull($t->store->read(new ZitadelSessionId('1')));
+            self::assertNotNull($t->store->read(new ZitadelSessionId('2')));
+        }];
+        yield 'a target names somebody' => [static function (self $t): void {
+            $t->expectException(ZitadelTokenInvalidException::class);
+            new ZitadelLogoutTarget();
+        }];
+    }
+
+    public function testBackChannelNeedsAnIndex(): void
+    {
+        $this->expectException(ZitadelConfigInvalidException::class);
+
+        $this->auth()->logout->backChannel();
+    }
+
+    /** @return iterable<string, array{array<string, mixed>}> */
+    public static function shared(): iterable
+    {
+        return Vectors::cases('logout');
+    }
+
+    /** @param array<string, mixed> $case */
+    #[DataProvider('shared')]
+    public function testLogoutVectors(array $case): void
+    {
+        $file = Vectors::file('logout');
+        $issuer = new ZitadelIssuer(Vectors::text($file['issuer']));
+        $clock = new ZitadelFixedClock(new \DateTimeImmutable('@' . Vectors::number($file['now'])));
+        $http = ZitadelHttp::from(new ZitadelScriptedTransport(static fn(): Response => new Response()), $this->factory);
+        $cache = new ZitadelMemoryCache(clock: $clock);
+        $services = new ZitadelServices($http, $clock, new \Random\Engine\Secure(), $cache, new ZitadelFileLocker(), new NullLogger());
+        $keys = new ZitadelKeySet(
+            new ZitadelDiscovery($issuer, $http, $cache),
+            $http,
+            $cache,
+            [],
+            array_values(array_map(
+                static fn(mixed $k): ZitadelPublicKey => ZitadelPublicKey::fromJwk(Json::map($k) ?? []),
+                (array) (Json::map($file['jwks'])['keys'] ?? []),
+            )),
+        );
+        $receiver = new ZitadelBackChannelReceiver($services, $keys, new ZitadelMemoryStore(), $issuer, new ZitadelClientId(Vectors::text($file['clientId'])), ZitadelStandardAlgorithms::all());
+
+        self::assertSame($case['accepted'] === true ? 200 : 400, $receiver->receive($this->post(Vectors::text($case['token'])))->getStatusCode());
+    }
+
+    private function stored(): ZitadelAuth
+    {
+        $this->store = new ZitadelMemoryStore();
+        $config = $this->config();
+        self::assertNotNull($config->lifetime);
+        $source = new ZitadelStoredSession($this->store, new \Zitadel\Auth\Credential\ZitadelSealer($config->secrets), $config->lifetime, $this->clock, true);
+
+        return $this->auth(new ZitadelAuthOptions(sessionSource: $source, clock: $this->clock));
+    }
+
+    /** @return list<string> */
+    private function revoked(): array
+    {
+        $tokens = [];
+        foreach ($this->issuer->requests as $request) {
+            if ($request->getUri()->getPath() === '/revoke') {
+                parse_str((string) $request->getBody(), $form);
+                $tokens[] = is_string($form['token'] ?? null) ? $form['token'] : '';
+            }
+        }
+
+        return $tokens;
+    }
+
+    private function receiver(): ZitadelBackChannelReceiver
+    {
+        $this->store = new ZitadelMemoryStore();
+        $this->store->create(new ZitadelUserSessionRecord(new ZitadelSessionId('local'), new ZitadelUserId('u'), 'd', PHP_INT_MAX, new ZitadelServerSessionId('sid-1')));
+        $keys = new ZitadelKeySet(new ZitadelDiscovery($this->issuer->issuer, $this->http(), $this->cache), $this->http(), $this->cache);
+
+        return new ZitadelBackChannelReceiver($this->auth()->services, $keys, $this->store, $this->issuer->issuer, new ZitadelClientId(self::CLIENT), ZitadelStandardAlgorithms::all());
+    }
+
+    /** @param array<string, mixed> $claims */
+    private function message(array $claims): ServerRequestInterface
+    {
+        return $this->post($this->issuer->sign(
+            [...['aud' => self::CLIENT, 'jti' => 'j1', 'sid' => 'sid-1', 'events' => self::EVENTS], ...$claims],
+            $this->clock->now()->getTimestamp(),
+            'logout+jwt',
+        ));
+    }
+
+    private function post(string $token): ServerRequestInterface
+    {
+        return new ServerRequest('POST', 'https://app.example.com/auth/backchannel-logout')
+            ->withParsedBody(['logout_token' => $token]);
+    }
+
+    public function testAHostedLogoutClearsTheCookieWhenTheServerIsDown(): void
+    {
+        $this->override = static fn(): ResponseInterface => self::json(500, []);
+        $redirect = $this->hostedAuth()->logout->start($this->browse('POST', '/auth/logout', [self::OWN => 'live', self::SHARED => 'live']));
+
+        self::assertSame('/', $redirect->location->toRawString());
+        self::assertSame([self::OWN], array_map(static fn(ZitadelCookie $c): string => $c->name, $redirect->cookies));
+    }
+}

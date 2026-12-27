@@ -1,20 +1,24 @@
 export {
-  cookieName,
   decodeSession,
   encodeSession,
+  type ZitadelOpenedSession,
+  ZitadelSessions,
+  ZitadelUserSession,
+  type ZitadelUserSessionFields,
+  type ZitadelUserSessionSource,
+} from "./session.ts";
+export {
+  cookieName,
   readCookies,
   setCookie,
   withCookies,
   ZitadelCookieSession,
+  ZitadelHostedSession,
+  type ZitadelHostedSessionOptions,
   ZitadelMemoryStore,
-  type ZitadelOpenedSession,
   type ZitadelSessionIndex,
-  ZitadelSessions,
   ZitadelStoredSession,
-  ZitadelUserSession,
-  type ZitadelUserSessionFields,
   type ZitadelUserSessionRecord,
-  type ZitadelUserSessionSource,
   type ZitadelUserSessionStore,
-} from "./session.ts";
-export { ZitadelHostedSession, type ZitadelHostedSessionOptions } from "./hosted.ts";
+} from "./sources.ts";
+export { ZitadelMe } from "./me.ts";

@@ -45,11 +45,20 @@ it('cancels the tokens at logout when asked', function (): void {
     expect(zitadelRefreshError($app, $token))->toBe('invalid_grant');
 });
 
-it('leaves the tokens alone at logout by default', function (): void {
+it('cancels the tokens at the logout route', function (): void {
     $app = SpecFixture::start();
     $token = zitadelRefreshToken($app);
 
     $app->send('POST', '/auth/logout');
+
+    expect(zitadelRefreshError($app, $token))->toBe('invalid_grant');
+});
+
+it('leaves the tokens alone at logout in code by default', function (): void {
+    $app = SpecFixture::start();
+    $token = zitadelRefreshToken($app);
+
+    $app->auth->logout->start($app->request('POST', '/auth/logout'));
 
     expect(zitadelRefreshError($app, $token))->toBeNull();
 });

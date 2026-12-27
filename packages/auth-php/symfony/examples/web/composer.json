@@ -1,0 +1,21 @@
+{
+    "name": "zitadel/auth-example-symfony",
+    "type": "project",
+    "license": "MIT",
+    "require": {
+        "php": "^8.5",
+        "symfony/dotenv": "^7.4 || ^8.1",
+        "symfony/framework-bundle": "^7.4 || ^8.1",
+        "symfony/lock": "^7.4 || ^8.1",
+        "symfony/security-bundle": "^7.4 || ^8.1",
+        "symfony/security-csrf": "^7.4 || ^8.1",
+        "symfony/yaml": "^7.4 || ^8.1",
+        "zitadel/auth": "@dev",
+        "zitadel/auth-symfony": "@dev"
+    },
+    "autoload": { "psr-4": { "App\\": "src/" } },
+    "repositories": [{ "type": "path", "url": "../.." }, { "type": "path", "url": "../../.." }],
+    "config": { "lock": false, "sort-packages": true },
+    "minimum-stability": "dev",
+    "prefer-stable": true
+}

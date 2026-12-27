@@ -28,13 +28,13 @@ describe("revocation at logout", () => {
     expect(app.issuer.revoked.length).toBeGreaterThan(0);
   });
 
-  it("leaves the tokens alone at logout by default", async () => {
+  it("revokes the tokens at the logout route", async () => {
     await using app = await faked();
     await logIn(app);
     await (
       await app.browser.get(`${app.url}/auth/logout`, false, { method: "POST" })
     ).body?.cancel();
-    expect(app.issuer.revoked).toHaveLength(0);
+    expect(app.issuer.revoked.length).toBeGreaterThan(0);
   });
 
   it("ends the session although the token could not be revoked", async () => {

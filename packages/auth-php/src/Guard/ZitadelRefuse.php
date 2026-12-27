@@ -10,13 +10,17 @@ use Psr\Http\Message\StreamFactoryInterface;
 use Zitadel\Auth\Failure\ZitadelChallenge;
 use Zitadel\Auth\Failure\ZitadelErrorCode;
 use Zitadel\Auth\Failure\ZitadelProblem;
+use Zitadel\Auth\Session\ZitadelCookie;
 
 /**
  * The request is refused.
  */
 final readonly class ZitadelRefuse
 {
-    /** @param array<string, string> $headers */
+    /**
+     * @param array<string, string> $headers
+     * @param list<ZitadelCookie> $cookies cookies to set on the response
+     */
     public function __construct(
         public int $status,
         public ZitadelErrorCode $errorCode,
@@ -24,12 +28,15 @@ final readonly class ZitadelRefuse
         public ?ZitadelProblem $problem = null,
         public array $headers = [],
         public ?\Throwable $previous = null,
+        public array $cookies = [],
     ) {}
 
     #[\NoDiscard]
     public function toResponse(ResponseFactoryInterface $responses, StreamFactoryInterface $streams): ResponseInterface
     {
-        $response = $this->problem?->toResponse($responses, $streams)->withStatus($this->status) ?? $responses->createResponse($this->status);
+        // A refusal never reads as success.
+        $status = $this->status < 400 ? 500 : $this->status;
+        $response = $this->problem?->toResponse($responses, $streams)->withStatus($status) ?? $responses->createResponse($status);
         if ($this->challenge !== null) {
             $response = $response->withHeader('WWW-Authenticate', $this->challenge->toHeader());
         }
@@ -37,6 +44,6 @@ final readonly class ZitadelRefuse
             $response = $response->withHeader($name, $value);
         }
 
-        return $response;
+        return ZitadelCookie::apply($this->cookies, $response->withHeader('Cache-Control', 'no-store'));
     }
 }

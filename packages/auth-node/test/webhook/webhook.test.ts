@@ -2,11 +2,10 @@ import { ZitadelAuthError } from "../../src/failure/failure.ts";
 import { ZitadelReplayGuard } from "../../src/proof/replay.ts";
 import { readFileSync } from "node:fs";
 import { createHmac } from "node:crypto";
-
 import { ZitadelSecret } from "../../src/credential/credential.ts";
 import { ZitadelJwt } from "../../src/jose/jose.ts";
 import { createServices } from "../../src/port/port.ts";
-import { fakeSigner, ZitadelFixedClock } from "../../src/testkit/testkit.ts";
+import { fakeSigner, ZitadelFixedClock } from "../../src/testkit/fakes.ts";
 import { ZitadelWebhookVerifier } from "../../src/webhook/webhook.ts";
 
 const key = "signing-key";
@@ -26,26 +25,58 @@ function setup(replay?: ZitadelReplayGuard) {
   return { verifier, call };
 }
 
-describe("ZitadelWebhookVerifier", () => {
-  it("returns the signed body", async () => {
-    const { verifier, call } = setup();
-    const body = await verifier.verify(call('{"a":1}'));
-    expect(new TextDecoder().decode(body)).toBe('{"a":1}');
-  });
+const vectors = <T>(name: string): T =>
+  JSON.parse(
+    readFileSync(new URL(`../../../auth-testdata/vectors/${name}.json`, import.meta.url), "utf8"),
+  ) as T;
 
-  it.each([
-    ["changed", "b", "a", 0],
-    ["old", "a", "a", 301],
-    ["from the future", "a", "a", -301],
-    ["too large", "a".repeat(101), "a".repeat(101), 0],
-    ["encrypted without a decrypter", "a.b.c.d.e", "a.b.c.d.e", 0],
-  ])("refuses a %s call", async (_name, body, signed, age) => {
-    const { verifier, call } = setup();
-    await expect(verifier.verify(call(body, signed, age))).rejects.toMatchObject({
-      code: "webhook_invalid",
-    });
-  });
+const file = vectors<{
+  secret: string;
+  now: number;
+  toleranceSeconds: number;
+  cases: { name: string; header: string; body: string; valid: boolean }[];
+}>("webhook");
 
+const services = createServices();
+
+const settingsKey = ZitadelSecret.from("k".repeat(32));
+
+describe("AChangedHeaderIsStillAReplay", () => {
+  it("is refused when the header has one more signature", async () => {
+    const { verifier, call } = setup(new ZitadelReplayGuard(createServices().cache));
+    await verifier.verify(call("1"));
+    const again = call("1");
+    again.headers.set("zitadel-signature", `${again.headers.get("zitadel-signature")},v1=00`);
+    await expect(verifier.verify(again)).rejects.toMatchObject({ code: "webhook_invalid" });
+  });
+});
+
+describe("AReplayAtTheLastMomentIsRefused", () => {
+  it("is refused at the last moment of its window", async () => {
+    const clock = new ZitadelFixedClock();
+    const start = clock.now().getTime() / 1000;
+    let now = start;
+    const moving = { now: () => new Date(now * 1000) };
+    const verifier = new ZitadelWebhookVerifier(
+      ZitadelSecret.from(key),
+      createServices({ clock: moving }),
+      { replay: new ZitadelReplayGuard(createServices({ clock: moving }).cache) },
+    );
+    const time = start + 300;
+    const mac = createHmac("sha256", key).update(`${time}.1`).digest("hex");
+    const call = () =>
+      new Request("https://app.example.com/hook", {
+        method: "POST",
+        headers: { "zitadel-signature": `t=${time},v1=${mac}` },
+        body: "1",
+      });
+    await verifier.verify(call());
+    now = time + 300;
+    await expect(verifier.verify(call())).rejects.toMatchObject({ code: "webhook_invalid" });
+  });
+});
+
+describe("EncryptedBody", () => {
   it("opens an encrypted body only with a good signature inside", async () => {
     const clock = new ZitadelFixedClock();
     const signer = await fakeSigner();
@@ -68,6 +99,50 @@ describe("ZitadelWebhookVerifier", () => {
     await expect(verify(other)).rejects.toMatchObject({ code: "webhook_invalid" });
   });
 
+  it("passes on that the keys cannot be read now", async () => {
+    const clock = new ZitadelFixedClock();
+    const inner = await new ZitadelJwt({ clock }).sign({ a: 1 }, await fakeSigner());
+    const verifier = new ZitadelWebhookVerifier(
+      settingsKey,
+      { clock },
+      {
+        decrypter: { decrypt: async () => inner },
+        keys: () => Promise.reject(new ZitadelAuthError("server_unavailable", {})),
+      },
+    );
+    const time = Math.floor(clock.now().getTime() / 1000);
+    const mac = createHmac("sha256", settingsKey.reveal())
+      .update(`${time}.a.b.c.d.e`)
+      .digest("hex");
+    const request = new Request("https://app.example.com/hook", {
+      method: "POST",
+      body: "a.b.c.d.e",
+      headers: { "zitadel-signature": `t=${time},v1=${mac}` },
+    });
+    await expect(verifier.verify(request)).rejects.toMatchObject({ code: "server_unavailable" });
+  });
+});
+
+describe("Verify", () => {
+  it("returns the signed body", async () => {
+    const { verifier, call } = setup();
+    const body = await verifier.verify(call('{"a":1}'));
+    expect(new TextDecoder().decode(body)).toBe('{"a":1}');
+  });
+
+  it.each([
+    ["changed", "b", "a", 0],
+    ["old", "a", "a", 301],
+    ["from the future", "a", "a", -301],
+    ["too large", "a".repeat(101), "a".repeat(101), 0],
+    ["encrypted without a decrypter", "a.b.c.d.e", "a.b.c.d.e", 0],
+  ])("refuses a %s call", async (_name, body, signed, age) => {
+    const { verifier, call } = setup();
+    await expect(verifier.verify(call(body, signed, age))).rejects.toMatchObject({
+      code: "webhook_invalid",
+    });
+  });
+
   it("refuses a repeated call and one without a signature", async () => {
     const { verifier, call } = setup(new ZitadelReplayGuard(createServices().cache));
     await verifier.verify(call("1"));
@@ -75,9 +150,7 @@ describe("ZitadelWebhookVerifier", () => {
     const unsigned = new Request("https://app.example.com/hook", { method: "POST", body: "a" });
     await expect(verifier.verify(unsigned)).rejects.toMatchObject({ code: "webhook_invalid" });
   });
-});
 
-describe("a signed body that is not JSON", () => {
   it("is refused", async () => {
     const key = "k".repeat(32);
     const clock = { now: () => new Date(1_000_000) };
@@ -101,21 +174,20 @@ describe("a signed body that is not JSON", () => {
     });
     await expect(verifier.verify(request)).rejects.toMatchObject({ code: "webhook_invalid" });
   });
+
+  it.each([
+    ["tolerance", { toleranceSeconds: 0 }],
+    ["bodyLimit", { bodyLimit: 0 }],
+    ["decrypter", { decrypter: { decrypt: async () => "" } }],
+    ["decrypter", { keys: () => [] }],
+  ])("refuses a wrong %s", (field, options) => {
+    expect(() => new ZitadelWebhookVerifier(settingsKey, services, options)).toThrow(
+      expect.objectContaining({ details: { field } }),
+    );
+  });
 });
 
-const vectors = <T>(name: string): T =>
-  JSON.parse(
-    readFileSync(new URL(`../../../auth-testdata/vectors/${name}.json`, import.meta.url), "utf8"),
-  ) as T;
-
-describe("the shared webhook vectors", () => {
-  const file = vectors<{
-    secret: string;
-    now: number;
-    toleranceSeconds: number;
-    cases: { name: string; header: string; body: string; valid: boolean }[];
-  }>("webhook");
-
+describe("WebhookVectors", () => {
   it.each(file.cases)("$name", async ({ header, body, valid }) => {
     const verifier = new ZitadelWebhookVerifier(
       ZitadelSecret.from(file.secret),
@@ -132,52 +204,5 @@ describe("the shared webhook vectors", () => {
       () => false,
     );
     expect(passed).toBe(valid);
-  });
-});
-
-describe("the settings of a verifier", () => {
-  const services = createServices();
-  const key = ZitadelSecret.from("k".repeat(32));
-
-  it.each([
-    ["tolerance", { toleranceSeconds: 0 }],
-    ["bodyLimit", { bodyLimit: 0 }],
-    ["decrypter", { decrypter: { decrypt: async () => "" } }],
-    ["decrypter", { keys: () => [] }],
-  ])("refuses a wrong %s", (field, options) => {
-    expect(() => new ZitadelWebhookVerifier(key, services, options)).toThrow(
-      expect.objectContaining({ details: { field } }),
-    );
-  });
-
-  it("passes on that the keys cannot be read now", async () => {
-    const clock = new ZitadelFixedClock();
-    const inner = await new ZitadelJwt({ clock }).sign({ a: 1 }, await fakeSigner());
-    const verifier = new ZitadelWebhookVerifier(
-      key,
-      { clock },
-      {
-        decrypter: { decrypt: async () => inner },
-        keys: () => Promise.reject(new ZitadelAuthError("server_unavailable", {})),
-      },
-    );
-    const time = Math.floor(clock.now().getTime() / 1000);
-    const mac = createHmac("sha256", key.reveal()).update(`${time}.a.b.c.d.e`).digest("hex");
-    const request = new Request("https://app.example.com/hook", {
-      method: "POST",
-      body: "a.b.c.d.e",
-      headers: { "zitadel-signature": `t=${time},v1=${mac}` },
-    });
-    await expect(verifier.verify(request)).rejects.toMatchObject({ code: "server_unavailable" });
-  });
-});
-
-describe("a repeated delivery", () => {
-  it("is refused when the header has one more signature", async () => {
-    const { verifier, call } = setup(new ZitadelReplayGuard(createServices().cache));
-    await verifier.verify(call("1"));
-    const again = call("1");
-    again.headers.set("zitadel-signature", `${again.headers.get("zitadel-signature")},v1=00`);
-    await expect(verifier.verify(again)).rejects.toMatchObject({ code: "webhook_invalid" });
   });
 });

@@ -16,7 +16,7 @@ const api = authorizedFetch(source, { origins: ["https://orders.example.com"] })
 await api("https://orders.example.com/orders");
 ```
 
-The source caches the token and renews it before it expires. The token goes only to the listed origins.
+The source caches the token and renews it before it expires. The token goes only to the listed origins. A request to another origin is sent without it.
 
 ## A service account with a key file
 

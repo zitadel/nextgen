@@ -1,0 +1,32 @@
+[package]
+name = "zitadel-auth-axum"
+version = "0.1.0"
+description = "Login and API protection with ZITADEL for axum."
+edition = "2024"
+rust-version = "1.98"
+license = "MIT"
+repository = "https://github.com/zitadel/nextgen"
+readme = "README.md"
+
+[dependencies]
+axum-core = "0.5"
+http = "1"
+zitadel-auth = { path = "..", version = "0.1.0" }
+
+[dev-dependencies]
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net"] }
+
+[lints.rust]
+missing_docs = "deny"
+unsafe_code = "forbid"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "deny", priority = -1 }
+unwrap_used = "deny"
+module_name_repetitions = "allow"
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
+must_use_candidate = "allow"
+doc_markdown = "allow"

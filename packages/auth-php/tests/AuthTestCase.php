@@ -81,7 +81,7 @@ abstract class AuthTestCase extends TestCase
     ): ServerRequest {
         $jar = [];
         foreach ($cookies as $cookie) {
-            if ($cookie->maxAge > 0) {
+            if ($cookie->maxAge === null || $cookie->maxAge > 0) {
                 $jar[$cookie->name] = $cookie->value;
             }
         }

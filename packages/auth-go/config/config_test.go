@@ -7,7 +7,9 @@ import (
 	"time"
 
 	"go.zitadel.com/auth/config"
+	"go.zitadel.com/auth/credential"
 	"go.zitadel.com/auth/failure"
+	"go.zitadel.com/auth/internal/vectors"
 )
 
 func field(err error) string {
@@ -92,6 +94,107 @@ func TestValidateWebLogin(t *testing.T) {
 		}
 		if err := c.ValidateWebLogin(); !errors.Is(err, failure.CodeConfigInvalid) || field(err) != want {
 			t.Error(want, err)
+		}
+	}
+}
+
+func hostedEnv() map[string]string {
+	return map[string]string{
+		"ZITADEL_URL": "https://id.example.com", "ZITADEL_PROJECT_ID": "abc", "ZITADEL_PROJECT_SECRET": "s",
+	}
+}
+
+func TestHostedSettingsFromEnv(t *testing.T) {
+	t.Parallel()
+	c, err := config.FromEnv(env(hostedEnv()))
+	if err != nil || !c.Hosted() || c.Issuer != "https://id.example.com" || c.ProjectID != "abc" || c.ProjectSecret.IsZero() {
+		t.Fatal(c, err)
+	}
+	for _, name := range []string{"ZITADEL_URL", "ZITADEL_PROJECT_SECRET"} {
+		m := hostedEnv()
+		delete(m, name)
+		if _, err := config.FromEnv(env(m)); field(err) != name {
+			t.Error(name, err)
+		}
+	}
+}
+
+func TestAClientIDKeepsTheOIDCSettings(t *testing.T) {
+	t.Parallel()
+	m := full()
+	m["ZITADEL_PROJECT_ID"] = "abc"
+	c, err := config.FromEnv(env(m))
+	if err != nil || c.Hosted() || c.Issuer != "https://id.example.com" || c.ClientID != "app" {
+		t.Fatal(c, err)
+	}
+}
+
+func TestHostedDefaults(t *testing.T) {
+	t.Parallel()
+	c, err := config.FromEnv(env(hostedEnv()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err = c.WithDefaults()
+	if err != nil || c.LoginPath != "/login" || c.ProxyTimeout != 5*time.Second || c.TrustForwardedHeaders {
+		t.Fatal(c, err)
+	}
+	for want, change := range map[string]func(*config.ZitadelAuthConfig){
+		"projectSecret": func(c *config.ZitadelAuthConfig) { c.ProjectSecret = credential.ZitadelSecret{} },
+		"proxyTimeout":  func(c *config.ZitadelAuthConfig) { c.ProxyTimeout = -time.Second },
+		"flowPurpose":   func(c *config.ZitadelAuthConfig) { c.SignIn.FlowPurpose = "other" },
+	} {
+		bad := c
+		change(&bad)
+		if _, err := bad.WithDefaults(); field(err) != want {
+			t.Error(want, err)
+		}
+	}
+}
+
+func TestLoginPathVectors(t *testing.T) {
+	t.Parallel()
+	var v struct {
+		LoginPaths struct{ Valid, Invalid []string }
+	}
+	vectors.Load(t, "hosted.json", &v)
+	base := config.ZitadelAuthConfig{Issuer: "https://id.example.com", ClientID: "app"}
+	for _, path := range v.LoginPaths.Valid {
+		c := base
+		c.LoginPath = path
+		if _, err := c.WithDefaults(); err != nil {
+			t.Errorf("%q: %v", path, err)
+		}
+	}
+	for _, path := range v.LoginPaths.Invalid {
+		c := base
+		c.LoginPath = path
+		if path == "" {
+			continue // Empty means the default.
+		}
+		if _, err := c.WithDefaults(); field(err) != "loginPath" {
+			t.Errorf("%q: %v", path, err)
+		}
+		if _, ok := config.ParseLocalPath(path); ok {
+			t.Errorf("%q is accepted", path)
+		}
+	}
+}
+
+func TestSignInOptionVectors(t *testing.T) {
+	t.Parallel()
+	var v struct {
+		SignInOptions struct{ Valid, Invalid []config.ZitadelSignInOptions }
+	}
+	vectors.Load(t, "hosted.json", &v)
+	for _, o := range v.SignInOptions.Valid {
+		if err := o.Validate(); err != nil {
+			t.Error(o, err)
+		}
+	}
+	for _, o := range v.SignInOptions.Invalid {
+		if err := o.Validate(); !errors.Is(err, failure.CodeConfigInvalid) {
+			t.Error(o, err)
 		}
 	}
 }

@@ -25,6 +25,8 @@ Every part that talks to the outside is an interface. Pass yours through `Zitade
 | `ZitadelRegistrationInterface` | `ZitadelMcpClient` | `ZitadelRegistrationContract` |
 | `ZitadelTokenStoreInterface` | `ZitadelMcpClient` | `ZitadelTokenStoreContract` |
 
+A `ZitadelProofCheckerInterface` returns `true` from `bindsKey()` only if it refuses a token whose `cnf` does not name the key that signed the request. A token that is bound to a key is accepted only with such a checker.
+
 The network, the clock and the random source are PSR-18, PSR-17, PSR-20 and `Random\CryptoSafeEngine`.
 
 ## A cache

@@ -5,6 +5,7 @@ use zitadel_auth::auth::ZitadelAuth;
 use zitadel_auth::dialect::ZitadelPrincipal;
 use zitadel_auth::guard::ZitadelGuardExt as _;
 use zitadel_auth::permission::ZitadelSubject;
+use zitadel_auth_axum::ZitadelCurrentPrincipal;
 
 use crate::fixture::app;
 
@@ -24,7 +25,7 @@ async fn the_roles_of_a_token_answer_questions() {
     let mut app = app("zitadel").await;
     let auth = app.auth.clone();
     let guard = app.auth.guards().login().unwrap().into_layer();
-    let can = get(move |who: ZitadelPrincipal| answers(auth.clone(), who));
+    let can = get(move |who: ZitadelCurrentPrincipal| answers(auth.clone(), who.into_inner()));
     app.serve(Router::new().route("/can", can.route_layer(guard)));
 
     let response = app.get("/can").await;

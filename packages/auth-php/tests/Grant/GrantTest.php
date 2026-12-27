@@ -1,0 +1,334 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Zitadel\Auth\Tests\Grant;
+
+use PHPUnit\Framework\Attributes\DataProvider;
+use Zitadel\Auth\Credential\ZitadelRefreshToken;
+use Zitadel\Auth\Credential\ZitadelSealer;
+use Zitadel\Auth\Credential\ZitadelSecret;
+use Zitadel\Auth\Failure\ZitadelAuthException;
+use Zitadel\Auth\Failure\ZitadelRenewalRefusedException;
+use Zitadel\Auth\Failure\ZitadelServerRefusedException;
+use Zitadel\Auth\Failure\ZitadelServerUnavailableException;
+use Zitadel\Auth\Failure\ZitadelTokenInvalidException;
+use Zitadel\Auth\Grant\ZitadelAssertionGrant;
+use Zitadel\Auth\Grant\ZitadelCodeGrant;
+use Zitadel\Auth\Grant\ZitadelRefreshGrant;
+use Zitadel\Auth\Grant\ZitadelRevocation;
+use Zitadel\Auth\Grant\ZitadelServiceGrant;
+use Zitadel\Auth\Grant\ZitadelTokenRenewer;
+use Zitadel\Auth\Grant\ZitadelTokenSet;
+use Zitadel\Auth\Identifier\ZitadelResourceUrl;
+use Zitadel\Auth\Identifier\ZitadelScope;
+use Zitadel\Auth\Identifier\ZitadelUserId;
+use Zitadel\Auth\Internal\Base64Url;
+use Zitadel\Auth\Internal\Json;
+use Zitadel\Auth\Jose\ZitadelJwt;
+use Zitadel\Auth\Tests\AuthTestCase;
+use Zitadel\Auth\Tests\Vectors;
+
+final class GrantTest extends AuthTestCase
+{
+    /** @param \Closure(self): void $case */
+    #[DataProvider('sendCases')]
+    public function testSend(\Closure $case): void
+    {
+        $case($this);
+    }
+
+    /** @return iterable<string, array{\Closure(self): void}> */
+    public static function sendCases(): iterable
+    {
+        yield 'gives the token set' => [static function (self $t): void {
+            $set = $t->sendServiceGrant();
+
+            self::assertSame('at', $set->accessToken->reveal());
+            self::assertCount(2, $set->scopes);
+        }];
+        yield 'counts the expiry from now' => [static function (self $t): void {
+            self::assertSame($t->clock->now()->getTimestamp() + 60, $t->sendServiceGrant()->expiresAt);
+        }];
+        yield 'authenticates with basic credentials' => [static function (self $t): void {
+            $t->sendServiceGrant();
+
+            self::assertSame('Basic ' . base64_encode('app:client-secret'), array_last($t->issuer->requests)?->getHeaderLine('Authorization'));
+        }];
+        yield 'posts the grant and the scopes' => [static function (self $t): void {
+            $t->sendServiceGrant();
+
+            self::assertSame(['grant_type' => 'client_credentials', 'scope' => 'a b'], $t->issuer->lastForm());
+        }];
+    }
+
+    /**
+     * @param array<string, string> $body
+     * @param class-string<ZitadelAuthException> $expected
+     */
+    #[DataProvider('refusals')]
+    public function testSendRefusals(array $body, int $status, string $expected, ?string $serverError): void
+    {
+        $this->issuer->answer('/token', $body, $status);
+        try {
+            $this->auth()->tokenClient->send(new ZitadelServiceGrant());
+            self::fail('The answer was accepted.');
+        } catch (ZitadelAuthException $e) {
+            self::assertInstanceOf($expected, $e);
+            self::assertSame($serverError, $e->serverError);
+            self::assertStringNotContainsString('private detail', $e->getMessage());
+        }
+    }
+
+    /** @return iterable<string, array{array<string, string>, int, class-string<ZitadelAuthException>, ?string}> */
+    public static function refusals(): iterable
+    {
+        yield 'another token type' => [['access_token' => 'at', 'token_type' => 'DPoP'], 200, ZitadelTokenInvalidException::class, null];
+        yield 'no token' => [['token_type' => 'Bearer'], 200, ZitadelTokenInvalidException::class, null];
+        yield 'a refused scope' => [['error' => 'invalid_scope', 'error_description' => 'private detail'], 400, ZitadelServerRefusedException::class, 'invalid_scope'];
+        yield 'a refused credential' => [['error' => 'invalid_client'], 401, ZitadelServerRefusedException::class, 'invalid_client'];
+    }
+
+    public function testRevoke(): void
+    {
+        new ZitadelRevocation($this->auth()->tokenClient)->revoke(new ZitadelRefreshToken('rt'));
+
+        self::assertSame('/revoke', array_last($this->issuer->requests)?->getUri()->getPath());
+        self::assertSame(['token' => 'rt'], $this->issuer->lastForm());
+    }
+
+    /** @param \Closure(self): void $case */
+    #[DataProvider('renewOnceForParallelCallersCases')]
+    public function testRenewOnceForParallelCallers(\Closure $case): void
+    {
+        $case($this);
+    }
+
+    /** @return iterable<string, array{\Closure(self): void}> */
+    public static function renewOnceForParallelCallersCases(): iterable
+    {
+        yield 'asks once and gives every caller the same token' => [static function (self $t): void {
+            $t->issuer->answer('/token', ['access_token' => 'new', 'refresh_token' => 'next', 'token_type' => 'Bearer']);
+            $renewer = $t->renewer();
+            $sets = [];
+            for ($i = 0; $i < 20; $i++) {
+                $sets[] = $renewer->renew(new ZitadelRefreshGrant(new ZitadelRefreshToken('old')));
+            }
+
+            self::assertSame(['next'], array_values(array_unique(array_map(static fn(ZitadelTokenSet $s): ?string => $s->refreshToken?->reveal(), $sets))));
+            self::assertCount(1, $t->tokenRequests());
+        }];
+        yield 'writes the cache entry that every library reads' => [static function (self $t): void {
+            $t->issuer->answer('/token', ['access_token' => 'new', 'refresh_token' => 'next', 'token_type' => 'Bearer', 'expires_in' => 60]);
+            $t->renewer()->renew(new ZitadelRefreshGrant(new ZitadelRefreshToken('old')));
+
+            self::assertSame(
+                ['RefreshToken' => 'next', 'Sets' => ['' => [
+                    'AccessToken' => 'new',
+                    'ExpiresAt' => gmdate('Y-m-d\TH:i:s\Z', $t->clock->now()->getTimestamp() + 60),
+                    'IDToken' => '',
+                    'Scopes' => null,
+                ]]],
+                Json::object(self::cacheSealer()->open('renewal', (string) $t->cache->get(self::cacheKey()))),
+            );
+        }];
+        yield 'reads the cache entry of another library' => [static function (self $t): void {
+            // A time with a fraction and an offset.
+            $t->cache->put(self::cacheKey(), self::cacheSealer()->seal('renewal', Json::encode(['RefreshToken' => 'r2', 'Sets' => ['' => [
+                'AccessToken' => 'theirs',
+                'ExpiresAt' => '2030-01-02T04:04:05.123456789+01:00',
+                'IDToken' => '',
+                'Scopes' => ['a'],
+            ]]])), 60);
+            $set = $t->renewer()->renew(new ZitadelRefreshGrant(new ZitadelRefreshToken('old')));
+
+            self::assertSame('theirs', $set->accessToken->reveal());
+            self::assertSame(gmmktime(3, 4, 5, 1, 2, 2030), $set->expiresAt);
+            self::assertSame('r2', $set->refreshToken?->reveal());
+        }];
+    }
+
+    private static function cacheSealer(): ZitadelSealer
+    {
+        return new ZitadelSealer([new ZitadelSecret(str_repeat('s', 32))]);
+    }
+
+    private static function cacheKey(): string
+    {
+        return 'zitadel:renewal:' . Base64Url::encode(hash('sha256', 'old', true));
+    }
+
+    private function sendServiceGrant(): ZitadelTokenSet
+    {
+        $this->issuer->answer('/token', ['access_token' => 'at', 'token_type' => 'bearer', 'expires_in' => 60, 'scope' => 'a b']);
+
+        return $this->auth()->tokenClient->send(new ZitadelServiceGrant([new ZitadelScope('a'), new ZitadelScope('b')]));
+    }
+
+    /** @param \Closure(self): void $case */
+    #[DataProvider('renewRefusedCases')]
+    public function testRenewRefused(\Closure $case): void
+    {
+        $case($this);
+    }
+
+    /** @return iterable<string, array{\Closure(self): void}> */
+    public static function renewRefusedCases(): iterable
+    {
+        yield 'invalid grant' => [static function (self $t): void {
+            $t->refusesTheRenewal('invalid_grant');
+        }];
+        yield 'invalid request' => [static function (self $t): void {
+            $t->refusesTheRenewal('invalid_request');
+        }];
+        yield 'a server that is down is no refusal' => [static function (self $t): void {
+            $t->issuer->answer('/token', [], 503);
+            $t->expectException(ZitadelServerUnavailableException::class);
+            $t->renewer()->renew(new ZitadelRefreshGrant(new ZitadelRefreshToken('old')));
+        }];
+    }
+
+    private function refusesTheRenewal(string $code): void
+    {
+        $this->issuer->answer('/token', ['error' => $code], 400);
+        try {
+            $this->renewer()->renew(new ZitadelRefreshGrant(new ZitadelRefreshToken('old')));
+            self::fail('The refusal was ignored.');
+        } catch (ZitadelRenewalRefusedException $e) {
+            self::assertSame($code, $e->serverError);
+        }
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function refusedRenewals(): iterable
+    {
+        yield 'invalid grant' => ['invalid_grant'];
+        yield 'invalid request' => ['invalid_request'];
+    }
+
+
+    /** @param \Closure(self): void $case */
+    #[DataProvider('parametersCases')]
+    public function testParameters(\Closure $case): void
+    {
+        $case($this);
+    }
+
+    /** @return iterable<string, array{\Closure(self): void}> */
+    public static function parametersCases(): iterable
+    {
+        yield 'of a code' => [static function (self $t): void {
+            self::assertSame(
+                ['grant_type' => 'authorization_code', 'code' => 'c', 'redirect_uri' => 'r', 'code_verifier' => 'v'],
+                new ZitadelCodeGrant('c', 'r', 'v')->parameters(),
+            );
+        }];
+        yield 'of a refresh token' => [static function (self $t): void {
+            self::assertSame(
+                ['grant_type' => 'refresh_token', 'refresh_token' => 'r'],
+                new ZitadelRefreshGrant(new ZitadelRefreshToken('r'))->parameters(),
+            );
+        }];
+        yield 'of a service' => [static function (self $t): void {
+            self::assertSame(
+                ['grant_type' => 'client_credentials', 'scope' => 'a'],
+                new ZitadelServiceGrant([new ZitadelScope('a')])->parameters(),
+            );
+        }];
+        yield 'of an assertion' => [static function (self $t): void {
+            $fields = new ZitadelAssertionGrant($t->issuer->signer, new ZitadelUserId('u'), $t->issuer->issuer, $t->clock)->parameters();
+            self::assertSame('urn:ietf:params:oauth:grant-type:jwt-bearer', $fields['grant_type'] ?? null);
+            $claims = ZitadelJwt::parse(is_string($fields['assertion'] ?? null) ? $fields['assertion'] : '')->claims;
+            self::assertSame('u', $claims->string('iss'));
+            self::assertSame('u', $claims->string('sub'));
+            self::assertSame($t->issuer->issuer->value, $claims->string('aud'));
+        }];
+        yield 'a token set is read back' => [static function (self $t): void {
+            $set = ['access_token' => 'a', 'expires_at' => 5, 'refresh_token' => 'r', 'id_token' => 'i', 'scopes' => ['s']];
+            self::assertSame($set, ZitadelTokenSet::fromArray($set)?->toArray());
+        }];
+        yield 'an empty token set is none' => [static function (self $t): void {
+            self::assertNull(ZitadelTokenSet::fromArray([]));
+        }];
+    }
+
+    public function testRenewTwoAPIsWithOneUseRefreshTokens(): void
+    {
+        // Each refresh token works once, and the access token names the API.
+        $valid = 'r0';
+        $used = 0;
+        $factory = $this->factory;
+        $this->transport = new \Zitadel\Auth\Testkit\ZitadelScriptedTransport(
+            function (\Psr\Http\Message\RequestInterface $request) use (&$valid, &$used, $factory): \Psr\Http\Message\ResponseInterface {
+                if ($request->getUri()->getPath() !== '/token') {
+                    return $this->issuer->sendRequest($request);
+                }
+                parse_str((string) $request->getBody(), $form);
+                $ok = ($form['refresh_token'] ?? null) === $valid;
+                if ($ok) {
+                    $valid = 'r' . ++$used;
+                }
+                $body = $ok
+                    ? ['access_token' => $form['resource'] ?? '', 'token_type' => 'Bearer', 'refresh_token' => $valid]
+                    : ['error' => 'invalid_grant'];
+
+                return $factory->createResponse($ok ? 200 : 400)->withBody($factory->createStream(json_encode($body, JSON_THROW_ON_ERROR)));
+            },
+        );
+        $renewer = $this->renewer();
+
+        for ($i = 0; $i < 20; $i++) {
+            $resource = ['https://a', 'https://b'][$i % 2];
+            $set = $renewer->renew(new ZitadelRefreshGrant(new ZitadelRefreshToken('r0'), resource: new ZitadelResourceUrl($resource)));
+
+            self::assertSame($resource, $set->accessToken->reveal());
+        }
+        self::assertSame(2, $used);
+    }
+
+    /** @return iterable<string, array{array<string, mixed>}> */
+    public static function shared(): iterable
+    {
+        return Vectors::cases('refresh');
+    }
+
+    /** @param array<string, mixed> $case */
+    #[DataProvider('shared')]
+    public function testRefreshVectors(array $case): void
+    {
+        $this->issuer->answer('/token', Json::map($case['body']) ?? [], Vectors::number($case['status']));
+        $error = null;
+        try {
+            $set = $this->renewer()->renew(new ZitadelRefreshGrant(new ZitadelRefreshToken('old')));
+            self::assertSame('new', $set->accessToken->reveal());
+        } catch (ZitadelAuthException $e) {
+            $error = $e->errorCode->value;
+        }
+
+        self::assertSame($case['error'], $error);
+    }
+
+    private ?\Zitadel\Auth\Testkit\ZitadelScriptedTransport $transport = null;
+
+    #[\Override]
+    protected function http(): \Zitadel\Auth\Port\ZitadelHttp
+    {
+        return $this->transport === null ? parent::http() : \Zitadel\Auth\Port\ZitadelHttp::from($this->transport, $this->factory);
+    }
+
+    private function renewer(): ZitadelTokenRenewer
+    {
+        $auth = $this->auth();
+
+        return new ZitadelTokenRenewer($auth->tokenClient, new ZitadelSealer([new ZitadelSecret(str_repeat('s', 32))]), $auth->services);
+    }
+
+    /** @return list<\Psr\Http\Message\RequestInterface> */
+    private function tokenRequests(): array
+    {
+        return array_values(array_filter(
+            $this->issuer->requests,
+            static fn(\Psr\Http\Message\RequestInterface $r): bool => $r->getUri()->getPath() === '/token',
+        ));
+    }
+}

@@ -53,17 +53,23 @@ final readonly class ZitadelRemoteVerifier implements ZitadelTokenVerifierInterf
     {
         $claims = new ZitadelClaims($this->introspect($token));
         $now = $this->clock->now()->getTimestamp();
-        $expiry = $claims->time('exp');
-        if ($expiry !== null && $expiry + $this->leeway <= $now) {
+        $invalid = new ZitadelTokenInvalidException('The token is not valid for this API.');
+        // A refresh token can be active too, but it gives no permission to call an API.
+        if ($claims->get('active') !== true || $claims->get('token_type') === 'refresh_token') {
+            throw $invalid;
+        }
+        $expiry = $claims->time('exp') ?? throw $invalid;
+        if ($expiry + $this->leeway <= $now) {
             throw new ZitadelTokenExpiredException('The token expired.');
         }
+        $start = $claims->time('nbf');
         $wanted = array_map(static fn(ZitadelAudience $a): string => $a->value, $want->audiences);
         if (
-            $claims->get('active') !== true
-            || ($claims->string('iss') !== null && $claims->string('iss') !== $want->issuer->value)
+            ($claims->get('nbf') !== null && ($start === null || $start - $this->leeway > $now))
+            || $claims->string('iss') !== $want->issuer->value
             || array_intersect($wanted, $claims->strings('aud')) === []
         ) {
-            throw new ZitadelTokenInvalidException('The token is not valid for this API.');
+            throw $invalid;
         }
 
         return $this->dialect->principal($claims)->withToken($token);

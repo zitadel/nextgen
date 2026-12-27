@@ -9,10 +9,10 @@ use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Zitadel\Auth\Authorize\ZitadelAssurance;
+use Zitadel\Auth\Config\ZitadelSignInOptions;
 use Zitadel\Auth\Dialect\ZitadelPrincipal;
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
 use Zitadel\Auth\Guard\ZitadelActorGuard;
-use Zitadel\Auth\Guard\ZitadelAllGuards;
 use Zitadel\Auth\Guard\ZitadelAssuranceGuard;
 use Zitadel\Auth\Guard\ZitadelGuardInterface;
 use Zitadel\Auth\Guard\ZitadelGuardMiddleware;
@@ -21,6 +21,7 @@ use Zitadel\Auth\Identifier\ZitadelRole;
 use Zitadel\Auth\Identifier\ZitadelScope;
 use Zitadel\Auth\Identifier\ZitadelTeamId;
 use Zitadel\Auth\Laravel\ZitadelRequestAdapter;
+use Zitadel\Auth\Laravel\ZitadelServiceProvider;
 use Zitadel\Auth\Permission\ZitadelAction;
 use Zitadel\Auth\Permission\ZitadelRoleDecider;
 use Zitadel\Auth\Permission\ZitadelScopeDecider;
@@ -37,9 +38,16 @@ final readonly class ZitadelRequire
 {
     public function __construct(private Application $app, private ZitadelRequestAdapter $adapter) {}
 
-    public static function login(): string
+    /** @param ZitadelSignInOptions|null $signIn goes on the login page of the hosted mode */
+    public static function login(?ZitadelSignInOptions $signIn = null): string
     {
-        return self::named(['login']);
+        return self::named($signIn === null ? ['login'] : ['login', $signIn->accountName, $signIn->flowPurpose, $signIn->teamId]);
+    }
+
+    /** For a page of signed-out users, such as the login page: a signed-in user goes to `$redirectTo`. */
+    public static function signedOut(string $redirectTo = '/'): string
+    {
+        return self::named(['signedOut', $redirectTo]);
     }
 
     public static function role(string $role, ?string $team = null): string
@@ -71,6 +79,12 @@ final readonly class ZitadelRequire
     public static function reject(): string
     {
         return self::named(['reject']);
+    }
+
+    /** The protected API of one entry of `zitadel.resources`. */
+    public static function api(string $name): string
+    {
+        return self::named(['api', $name]);
     }
 
     /**
@@ -116,7 +130,12 @@ final readonly class ZitadelRequire
         $team = $parts[2] ?? null;
 
         return match (true) {
-            $kind === 'login' => $auth->guards->login(),
+            $kind === 'login' => $auth->guards->login(signIn: count($parts) === 1 ? null : new ZitadelSignInOptions(
+                is_string($text) ? $text : null,
+                is_string($team) ? $team : null,
+                is_string($parts[3] ?? null) ? $parts[3] : null,
+            )),
+            $kind === 'signedOut' && is_string($text) => $auth->guards->signedOut($text),
             $kind === 'reject' => $auth->guards->reject(),
             $kind === 'noActor' => new ZitadelActorGuard(),
             $kind === 'role' && is_string($text) => new ZitadelPermissionGuard(
@@ -125,12 +144,10 @@ final readonly class ZitadelRequire
                 is_string($team) ? new ZitadelTeamId($team) : null,
             ),
             $kind === 'scope' && is_string($text) => new ZitadelPermissionGuard(new ZitadelScopeDecider(), new ZitadelScope($text)),
-            // Without a decider nothing is allowed, and a set of no guards refuses every request.
-            $kind === 'can' && is_string($text) => $auth->options->decider === null
-                ? new ZitadelAllGuards()
-                : new ZitadelPermissionGuard($auth->options->decider, new ZitadelAction($text)),
+            $kind === 'can' && is_string($text) => $auth->guards->can(new ZitadelAction($text)),
             $kind === 'stepUp' => $this->assuranceGuard($auth, $parts),
             $kind === 'guard' && is_string($text) => $this->own($text),
+            $kind === 'api' && is_string($text) => $this->configured($text),
             default => throw new ZitadelConfigInvalidException('middleware', 'build it with a method of ZitadelRequire'),
         };
     }
@@ -145,7 +162,16 @@ final readonly class ZitadelRequire
             acr: is_array($acr) ? array_values(array_filter($acr, is_string(...))) : [],
         );
 
-        return new ZitadelAssuranceGuard($assurance, $auth->options->clock, $auth->options->mfaAcrValues, $auth->config->leewaySeconds());
+        return $auth->guards->stepUp($assurance);
+    }
+
+    private function configured(string $name): ZitadelGuardInterface
+    {
+        $api = ZitadelServiceProvider::protectedApi($this->app, $name);
+
+        return $api instanceof ZitadelGuardInterface
+            ? $api
+            : throw new ZitadelConfigInvalidException('zitadel.resource.' . $name, 'is not a ZitadelGuardInterface');
     }
 
     private function own(string $abstract): ZitadelGuardInterface

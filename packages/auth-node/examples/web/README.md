@@ -2,10 +2,12 @@
 
 A web application with login and one protected page.
 
-Copy `.env.example` to `.env` and fill in the values. Then run `pnpm install` and `pnpm turbo run build --filter=@zitadel/auth` in the repository, and `pnpm start` in this folder.
+## Start it with the mock login server
 
-## Try it without a ZITADEL server
+You need Docker. In this folder, run `make serve`. Then open `http://localhost:3000/`, type any name in the login form and leave the second field empty. The page shows `Hello` and the name.
 
-Run `node src/fake-login.ts` in a second terminal and keep it open. Copy the two printed variables to `.env`, then run `pnpm start`.
+The command builds the library and starts the mock server on port 8080 and the application on port 3000. Press Ctrl+C to stop both.
 
-Set `ZITADEL_REDIRECT_URL` to `http://localhost:3000/auth/callback`, `ZITADEL_SECRET` to 32 characters or more, `ZITADEL_SESSION_IDLE` to `3600` and `ZITADEL_SESSION_MAX` to `7200`. Set `ZITADEL_CLIENT_SECRET` to any text. Then open `http://localhost:3000/`. The page shows `Hello user-1`.
+## Start it with ZITADEL
+
+Copy `.env.example` to `.env` and fill in the values. `ZITADEL_REDIRECT_URL` is `http://localhost:3000/auth/callback` and `ZITADEL_SECRET` has 32 characters or more. Then run `pnpm install` and `pnpm turbo run build --filter=@zitadel/auth` in the repository, and `pnpm start` in this folder.

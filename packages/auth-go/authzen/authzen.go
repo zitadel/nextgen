@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -170,6 +171,8 @@ func (d *ZitadelAuthZenDecider) endpoints(ctx context.Context) (string, string, 
 	return d.one, d.all, nil
 }
 
+const answerLimit = 1 << 20
+
 func (d *ZitadelAuthZenDecider) call(ctx context.Context, method, address, bearer string, body []byte, into any) (int, error) {
 	r, err := http.NewRequestWithContext(ctx, method, address, bytes.NewReader(body))
 	if err != nil {
@@ -190,7 +193,15 @@ func (d *ZitadelAuthZenDecider) call(ctx context.Context, method, address, beare
 	if res.StatusCode != http.StatusOK {
 		return res.StatusCode, nil
 	}
-	return res.StatusCode, json.NewDecoder(io.LimitReader(res.Body, 1<<20)).Decode(into)
+	// A part of a longer answer is no answer.
+	raw, err := io.ReadAll(io.LimitReader(res.Body, answerLimit+1))
+	if err != nil {
+		return res.StatusCode, err
+	}
+	if len(raw) > answerLimit {
+		return res.StatusCode, errors.New("the answer is too long")
+	}
+	return res.StatusCode, json.Unmarshal(raw, into)
 }
 
 func (d *ZitadelAuthZenDecider) encode(value string) string {
@@ -231,6 +242,12 @@ type decision struct {
 // are not allowed. Every error means that no question is allowed.
 func (d *ZitadelAuthZenDecider) Evaluate(ctx context.Context, questions []ZitadelEvaluation) ([]permission.ZitadelAnswer, error) {
 	return d.evaluate(ctx, "deny_on_first_deny", questions)
+}
+
+// EvaluateAll answers every question, also the ones after a no. A list of
+// entries needs that.
+func (d *ZitadelAuthZenDecider) EvaluateAll(ctx context.Context, questions []ZitadelEvaluation) ([]permission.ZitadelAnswer, error) {
+	return d.evaluate(ctx, "execute_all", questions)
 }
 
 func (d *ZitadelAuthZenDecider) evaluate(ctx context.Context, semantic string, questions []ZitadelEvaluation) ([]permission.ZitadelAnswer, error) {

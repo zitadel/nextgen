@@ -211,10 +211,7 @@ function wait(
 ): Promise<void> {
   return new Promise((resolve, reject) => {
     const stop = (): void => reject(signal?.reason);
-    const timer = setTimeout(
-      () => reject(new ZitadelAuthError("store_unavailable", {})),
-      seconds * 1000,
-    );
+    const timer = setTimeout(() => reject(new ZitadelAuthError("try_again", {})), seconds * 1000);
     signal?.addEventListener("abort", stop, { once: true });
     void previous.then(() => {
       clearTimeout(timer);

@@ -6,6 +6,7 @@ namespace Zitadel\Auth\Guard;
 
 use Psr\Clock\ClockInterface;
 use Zitadel\Auth\Authorize\ZitadelAssurance;
+use Zitadel\Auth\Config\ZitadelSignInOptions;
 use Zitadel\Auth\Dialect\ZitadelDialectInterface;
 use Zitadel\Auth\Dialect\ZitadelExpectation;
 use Zitadel\Auth\Dialect\ZitadelPrincipalKind;
@@ -14,9 +15,12 @@ use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
 use Zitadel\Auth\Identifier\ZitadelRole;
 use Zitadel\Auth\Identifier\ZitadelScope;
 use Zitadel\Auth\Identifier\ZitadelTeamId;
+use Zitadel\Auth\Identifier\ZitadelUserId;
 use Zitadel\Auth\Internal\RefuseAll;
+use Zitadel\Auth\Login\ZitadelLogin;
 use Zitadel\Auth\Permission\ZitadelAction;
 use Zitadel\Auth\Permission\ZitadelDeciderInterface;
+use Zitadel\Auth\Permission\ZitadelObjectRef;
 use Zitadel\Auth\Permission\ZitadelRoleDecider;
 use Zitadel\Auth\Permission\ZitadelScopeDecider;
 use Zitadel\Auth\Port\ZitadelHttp;
@@ -37,14 +41,35 @@ final readonly class ZitadelGuards
         private ?ZitadelTokenVerifierInterface $verifier = null,
         private ?ZitadelHttp $http = null,
         private int $leeway = 60,
+        private ?ZitadelLogin $webLogin = null,
+        private ?string $loginPath = null,
+        private ?ZitadelSignInOptions $signIn = null,
     ) {}
 
-    public function login(string $loginPath = '/auth/login'): ZitadelLoginGuard
+    /**
+     * @param string|null $loginPath the login page; by default `/auth/login`, and in the hosted mode
+     *                               the `loginPath` of the configuration
+     * @param ZitadelSignInOptions|null $signIn goes on the login page of the hosted mode
+     */
+    public function login(?string $loginPath = null, ?ZitadelSignInOptions $signIn = null): ZitadelLoginGuard
     {
         return new ZitadelLoginGuard(
             $this->sessions ?? throw new ZitadelConfigInvalidException('redirectUrl', 'is required for web login'),
             $this->dialect,
-            $loginPath,
+            $loginPath ?? $this->loginPath ?? '/auth/login',
+            $signIn ?? $this->signIn,
+        );
+    }
+
+    /**
+     * For a page of signed-out users, such as the login page: a signed-in user goes to `redirectTo`.
+     */
+    public function signedOut(string $redirectTo = '/'): ZitadelSignedOutGuard
+    {
+        return new ZitadelSignedOutGuard(
+            $this->sessions ?? throw new ZitadelConfigInvalidException('sessionSource', 'is required'),
+            $this->dialect,
+            $redirectTo,
         );
     }
 
@@ -58,15 +83,19 @@ final readonly class ZitadelGuards
         return new ZitadelPermissionGuard(new ZitadelScopeDecider(), $scope);
     }
 
-    /** Needs the `decider` option; without one the action is refused. */
-    public function can(ZitadelAction $action): ZitadelGuardInterface
+    /** @throws ZitadelConfigInvalidException without the `decider` option */
+    public function can(ZitadelAction $action, ?ZitadelObjectRef $object = null): ZitadelPermissionGuard
     {
-        return $this->decider === null ? new RefuseAll() : new ZitadelPermissionGuard($this->decider, $action);
+        return new ZitadelPermissionGuard(
+            $this->decider ?? throw new ZitadelConfigInvalidException('decider', 'is required for an action'),
+            $action,
+            object: $object,
+        );
     }
 
     public function stepUp(ZitadelAssurance $assurance): ZitadelAssuranceGuard
     {
-        return new ZitadelAssuranceGuard($assurance, $this->clock, $this->mfaAcrValues, $this->leeway);
+        return new ZitadelAssuranceGuard($assurance, $this->clock, $this->mfaAcrValues, $this->leeway, $this->webLogin);
     }
 
     /**
@@ -93,9 +122,12 @@ final readonly class ZitadelGuards
         return new ZitadelGuardMiddleware($guard, $this->http ?? throw new ZitadelConfigInvalidException('http', 'is required'));
     }
 
-    public function noActor(): ZitadelActorGuard
+    /**
+     * @param (\Closure(ZitadelUserId): bool)|null $allowed which other person may act
+     */
+    public function noActor(?\Closure $allowed = null): ZitadelActorGuard
     {
-        return new ZitadelActorGuard();
+        return new ZitadelActorGuard($allowed);
     }
 
     public function all(ZitadelGuardInterface ...$guards): ZitadelAllGuards

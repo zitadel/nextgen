@@ -17,6 +17,7 @@ final readonly class ZitadelPemSigner implements ZitadelSignerInterface
 {
     private const array ALGORITHMS = [
         'RS256' => [OPENSSL_KEYTYPE_RSA, OPENSSL_ALGO_SHA256, 0],
+        'PS256' => [OPENSSL_KEYTYPE_RSA, OPENSSL_ALGO_SHA256, 0],
         'ES256' => [OPENSSL_KEYTYPE_EC, OPENSSL_ALGO_SHA256, 32],
         'ES384' => [OPENSSL_KEYTYPE_EC, OPENSSL_ALGO_SHA384, 48],
         'ES512' => [OPENSSL_KEYTYPE_EC, OPENSSL_ALGO_SHA512, 66],
@@ -66,7 +67,7 @@ final readonly class ZitadelPemSigner implements ZitadelSignerInterface
         [$type, $digest, $size] = self::ALGORITHMS[$this->algorithm];
         $key = openssl_pkey_get_private($this->privateKey->reveal());
         $signature = '';
-        if ($key === false || !openssl_sign($data, $signature, $key, $digest) || !is_string($signature)) {
+        if ($key === false || !openssl_sign($data, $signature, $key, $digest, $this->algorithm === 'PS256' ? OPENSSL_PKCS1_PSS_PADDING : 0) || !is_string($signature)) {
             throw new ZitadelConfigInvalidException('privateKey', 'cannot sign');
         }
 

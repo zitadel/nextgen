@@ -12,4 +12,4 @@ export {
   ZitadelSessionId,
   ZitadelTeamId,
   ZitadelUserId,
-} from "./identifiers.ts";
+} from "./identifier.ts";

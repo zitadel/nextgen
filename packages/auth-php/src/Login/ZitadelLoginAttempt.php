@@ -36,11 +36,7 @@ final readonly class ZitadelLoginAttempt
     /** @return array<string, mixed> */
     public function toArray(): array
     {
-        $assurance = $this->assurance === null ? null : array_filter([
-            'mfa' => $this->assurance->mfa,
-            'maxAgeSeconds' => $this->assurance->maxAgeSeconds,
-            'acrValues' => $this->assurance->acr,
-        ], static fn(mixed $v): bool => $v !== null && $v !== false && $v !== []);
+        $assurance = (array) $this->assurance?->jsonSerialize();
 
         return array_filter([
             'state' => $this->state,
@@ -67,14 +63,6 @@ final readonly class ZitadelLoginAttempt
         if (!is_string($state) || !is_string($nonce) || !is_string($verifier) || !is_string($returnTo) || !is_int($createdAt)) {
             return null;
         }
-        $assurance = null;
-        $rule = $data['assurance'] ?? null;
-        if (is_array($rule)) {
-            $age = $rule['maxAgeSeconds'] ?? null;
-            $acr = Json::strings($rule['acrValues'] ?? null);
-            $assurance = new ZitadelAssurance(($rule['mfa'] ?? false) === true, is_int($age) && $age > 0 ? new \DateInterval('PT' . $age . 'S') : null, $acr);
-        }
-
         $team = $data['team'] ?? null;
         $projects = [];
         foreach (Json::map($data['projects'] ?? null) ?? [] as $resource => $project) {
@@ -89,7 +77,7 @@ final readonly class ZitadelLoginAttempt
             $verifier,
             $returnTo,
             $createdAt,
-            $assurance,
+            ZitadelAssurance::fromArray($data['assurance'] ?? null),
             Json::strings($data['scopes'] ?? null),
             is_string($team) ? $team : null,
             Json::strings($data['resources'] ?? null),

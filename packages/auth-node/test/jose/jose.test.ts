@@ -1,4 +1,3 @@
-import { createServices } from "../../src/port/port.ts";
 import { readFileSync } from "node:fs";
 import { generateKeyPairSync } from "node:crypto";
 import { CompactEncrypt, exportPKCS8, generateKeyPair } from "jose";
@@ -7,16 +6,17 @@ import {
   fromBase64Url,
   ZitadelJwt,
   ZitadelKeyFileSigner,
-  ZitadelKeySet,
   ZitadelPemDecrypter,
   ZitadelPemSigner,
   ZitadelStandardAlgorithms,
   ZitadelThumbprint,
 } from "../../src/jose/jose.ts";
-import { ZitadelFixedClock, fakeSigner } from "../../src/testkit/testkit.ts";
+import { ZitadelFixedClock, fakeSigner } from "../../src/testkit/fakes.ts";
 
 const clock = new ZitadelFixedClock();
+
 const now = () => Math.floor(clock.now().getTime() / 1000);
+
 const jwt = new ZitadelJwt({ clock });
 
 async function signed(claims: Record<string, unknown>, header: Record<string, unknown> = {}) {
@@ -25,26 +25,22 @@ async function signed(claims: Record<string, unknown>, header: Record<string, un
   return { token, keys: () => [signer.publicKey()] };
 }
 
-describe("base64url", () => {
-  it("round trips and refuses other text", () => {
-    const bytes = new Uint8Array([251, 255, 254]);
-    expect(base64Url(bytes)).toBe("-__-");
-    expect(fromBase64Url("-__-")).toEqual(bytes);
-    expect(() => fromBase64Url("a+b=")).toThrow("not base64url");
-  });
-});
+const bad = "-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----";
 
-describe("ZitadelJwt", () => {
-  it("accepts a valid token", async () => {
-    const { token, keys } = await signed(
-      { iss: "i", aud: "a", exp: now() + 10 },
-      { typ: "at+jwt" },
-    );
-    await expect(
-      jwt.verify(token, keys, { issuer: "i", audiences: ["a"], types: ["application/at+jwt"] }),
-    ).resolves.toMatchObject({ iss: "i" });
-  });
+const vectors = <T>(name: string): T =>
+  JSON.parse(
+    readFileSync(new URL(`../../../auth-testdata/vectors/${name}.json`, import.meta.url), "utf8"),
+  ) as T;
 
+type Thumb = { jwk: Record<string, string>; thumbprint: string };
+
+const jwe = vectors<{
+  privateKeyPem: string;
+  ecPrivateKeyPem: string;
+  cases: { name: string; key?: string; token: string; plaintext: string | null }[];
+}>("jwe");
+
+describe("CheckTime", () => {
   it.each([
     ["expired", { exp: -100 }, {}, "token_expired"],
     ["without expiry", {}, {}, "token_invalid"],
@@ -62,56 +58,48 @@ describe("ZitadelJwt", () => {
     await expect(jwt.verify(token, keys, want)).rejects.toMatchObject({ code });
   });
 
-  it("refuses a changed token, another key, none and crit", async () => {
-    const { token, keys } = await signed({ exp: now() + 10 });
-    const [head, , signature] = token.split(".");
-    const changed = `${head}.${base64Url(JSON.stringify({ exp: now() + 99 }))}.${signature}`;
-    const none = `${base64Url('{"alg":"none"}')}.${base64Url("{}")}.`;
-    const other = await signed({ exp: now() + 10 });
-    const crit = await signed({ exp: now() + 10 }, { crit: ["x"] });
-    for (const bad of [changed, none, other.token, "a.b", "!.!.!"]) {
-      await expect(jwt.verify(bad, keys)).rejects.toMatchObject({ code: "token_invalid" });
+  it("refuses a token of the future", async () => {
+    const { token, keys } = await signed({ exp: now() + 2000, iat: now() + 500 });
+    await expect(jwt.verify(token, keys)).rejects.toMatchObject({ code: "token_invalid" });
+    const slightly = await signed({ exp: now() - 10, iat: now() + 10 });
+    await expect(jwt.verify(slightly.token, slightly.keys)).resolves.toBeDefined();
+  });
+});
+
+describe("Claims", () => {
+  it("accepts a valid token", async () => {
+    const { token, keys } = await signed(
+      { iss: "i", aud: "a", exp: now() + 10 },
+      { typ: "at+jwt" },
+    );
+    await expect(
+      jwt.verify(token, keys, { issuer: "i", audiences: ["a"], types: ["application/at+jwt"] }),
+    ).resolves.toMatchObject({ iss: "i" });
+  });
+
+  it("reads an audience that is text or a list", async () => {
+    for (const aud of ["a", ["b", "a"]]) {
+      const { token, keys } = await signed({ aud, sub: "x", exp: now() + 10 });
+      await expect(jwt.verify(token, keys, { audiences: ["a"] })).resolves.toMatchObject({
+        sub: "x",
+        aud,
+      });
     }
-    await expect(jwt.verify(crit.token, crit.keys)).rejects.toMatchObject({
-      code: "token_invalid",
-    });
-  });
-
-  it("tells a JWT from an opaque token", () => {
-    expect(ZitadelJwt.looksLike("a.b.c")).toBe(true);
-    expect(ZitadelJwt.looksLike("abc")).toBe(false);
-    expect(() => ZitadelJwt.peek("abc")).toThrow("token_invalid");
   });
 });
 
-describe("ZitadelStandardAlgorithms", () => {
-  it("lists only asymmetric algorithms", () => {
-    expect(ZitadelStandardAlgorithms.map((one) => one.name)).toEqual([
-      "RS256",
-      "PS256",
-      "ES256",
-      "ES384",
-      "EdDSA",
-    ]);
+describe("JWEVectors", () => {
+  it.each(jwe.cases)("$name", async ({ key, token, plaintext }) => {
+    const decrypter =
+      key === "ec"
+        ? new ZitadelPemDecrypter(jwe.ecPrivateKeyPem, { algorithm: "ECDH-ES+A256KW" })
+        : new ZitadelPemDecrypter(jwe.privateKeyPem);
+    const opened = await decrypter.decrypt(token).catch(() => null);
+    expect(opened).toBe(plaintext);
   });
 });
 
-describe("ZitadelPemSigner", () => {
-  it("signs with a PEM key and shows only the public key", async () => {
-    const pair = await generateKeyPair("ES256", { extractable: true });
-    const signer = new ZitadelPemSigner(await exportPKCS8(pair.privateKey), { algorithm: "ES256" });
-    expect(() => signer.publicKey()).toThrow("config_invalid");
-    const token = await jwt.sign({ exp: now() + 10 }, signer);
-    expect(signer.publicKey().jwk).not.toHaveProperty("d");
-    await expect(jwt.verify(token, () => [signer.publicKey()])).resolves.toBeDefined();
-  });
-
-  it("refuses what is not a private key", () => {
-    expect(() => new ZitadelPemSigner("hello")).toThrow("config_invalid (signer)");
-  });
-});
-
-describe("ZitadelKeyFileSigner", () => {
+describe("KeyFileSigner", () => {
   it("reads a ZITADEL key file with a PKCS#1 key", async () => {
     const { generateKeyPairSync } = await import("node:crypto");
     const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
@@ -127,7 +115,7 @@ describe("ZitadelKeyFileSigner", () => {
   });
 });
 
-describe("ZitadelPemDecrypter", () => {
+describe("PEMDecrypter", () => {
   it("opens a JWE and refuses a foreign one", async () => {
     const pair = await generateKeyPair("RSA-OAEP-256", { extractable: true });
     const jwe = await new CompactEncrypt(new TextEncoder().encode("hello"))
@@ -136,61 +124,6 @@ describe("ZitadelPemDecrypter", () => {
     const decrypter = new ZitadelPemDecrypter(await exportPKCS8(pair.privateKey));
     await expect(decrypter.decrypt(jwe)).resolves.toBe("hello");
     await expect(decrypter.decrypt("a.b.c.d.e")).rejects.toMatchObject({ code: "token_invalid" });
-  });
-});
-
-describe("ZitadelKeySet", () => {
-  async function setup() {
-    const signer = await fakeSigner();
-    const time = new ZitadelFixedClock();
-    const fetch = vi.fn<typeof globalThis.fetch>(async () =>
-      Response.json({ keys: [{ ...signer.publicKey().jwk, kid: "key-1" }] }),
-    );
-    const set = new ZitadelKeySet("https://a.example/keys", {
-      fetch,
-      clock: time,
-      timeoutMs: 1000,
-    });
-    return { set, fetch, time };
-  }
-
-  it("caches the keys and limits reads for unknown key IDs", async () => {
-    const { set, fetch, time } = await setup();
-    await set.keys("key-1");
-    await set.keys("key-1");
-    await set.keys("other");
-    expect(fetch).toHaveBeenCalledTimes(1);
-    time.advance(11);
-    await set.keys("other");
-    expect(fetch).toHaveBeenCalledTimes(2);
-  });
-
-  it("gives server_unavailable without any key", async () => {
-    const { set, fetch } = await setup();
-    fetch.mockResolvedValue(new Response(null, { status: 500 }));
-    await expect(set.keys()).rejects.toMatchObject({ code: "server_unavailable" });
-  });
-});
-
-describe("ZitadelThumbprint", () => {
-  it("matches the example of RFC 7638", async () => {
-    const n =
-      "0vx7agoebGcQSuuPiLJXZptN9nndrQmbXEps2aiAFbWhM78LhWx4cbbfAAtVT86zwu1RK7aPFFxuhDR1L6tSoc_BJECPebWKRXjBZCiFV4n3oknjhMstn64tZ_2W-5JsGY4Hc5n9yBXArwl93lqt7_RN5w6Cf0h4QyQ5v-65YGjQR0_FDW2QvzqY368QQMicAtaSqzs8KJZgnYb9c7d0zgdAZHzu6qMQvRL5hajrn1n91CbOpbISD08qNLyrdkt-bFTWhAI4vMQFh6WeZu0fM4lFd2NcRwr3XPksINHaQ-G_xBniIqbw0Ls1jF44-csFCur-kEgU8awapJzKnqDKgw";
-    const key = { jwk: { kty: "RSA", n, e: "AQAB" }, algorithm: "RS256" };
-    await expect(ZitadelThumbprint.of(key)).resolves.toBe(
-      "NzbLsXh8uDCcd-6MNwXF4W_7noWXFZAfHkxZsRGC9Xs",
-    );
-  });
-});
-
-describe("fromPem", () => {
-  const bad = "-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----";
-
-  it.each([
-    ["signer", () => ZitadelPemSigner.fromPem(bad)],
-    ["decrypter", () => ZitadelPemDecrypter.fromPem(bad)],
-  ])("refuses a %s key that cannot be read", async (field, make) => {
-    await expect(make()).rejects.toMatchObject({ code: "config_invalid", details: { field } });
   });
 
   it("gives a signer and a decrypter with their keys read", async () => {
@@ -202,14 +135,96 @@ describe("fromPem", () => {
   });
 });
 
-const vectors = <T>(name: string): T =>
-  JSON.parse(
-    readFileSync(new URL(`../../../auth-testdata/vectors/${name}.json`, import.meta.url), "utf8"),
-  ) as T;
+describe("ParseRefusesBadTokens", () => {
+  it("round trips and refuses other text", () => {
+    const bytes = new Uint8Array([251, 255, 254]);
+    expect(base64Url(bytes)).toBe("-__-");
+    expect(fromBase64Url("-__-")).toEqual(bytes);
+    expect(() => fromBase64Url("a+b=")).toThrow("not base64url");
+  });
 
-describe("the shared key vectors", () => {
-  type Thumb = { jwk: Record<string, string>; thumbprint: string };
+  it("tells a JWT from an opaque token", () => {
+    expect(ZitadelJwt.looksLike("a.b.c")).toBe(true);
+    expect(ZitadelJwt.looksLike("abc")).toBe(false);
+    expect(() => ZitadelJwt.peek("abc")).toThrow("token_invalid");
+  });
 
+  it("refuses bad tokens", async () => {
+    const { keys } = await signed({ exp: now() + 10 });
+    for (const token of ["", "a.b", "a.b.c", "e30.bnVsbA.x"]) {
+      await expect(jwt.verify(token, keys), token).rejects.toMatchObject({ code: "token_invalid" });
+    }
+  });
+});
+
+describe("SignAndVerifyEveryAlgorithm", () => {
+  it("signs with a PEM key and shows only the public key", async () => {
+    const pair = await generateKeyPair("ES256", { extractable: true });
+    const signer = new ZitadelPemSigner(await exportPKCS8(pair.privateKey), { algorithm: "ES256" });
+    expect(() => signer.publicKey()).toThrow("config_invalid");
+    const token = await jwt.sign({ exp: now() + 10 }, signer);
+    expect(signer.publicKey().jwk).not.toHaveProperty("d");
+    await expect(jwt.verify(token, () => [signer.publicKey()])).resolves.toBeDefined();
+  });
+
+  it("signs and verifies every algorithm", async () => {
+    const other = await fakeSigner();
+    for (const { name } of ZitadelStandardAlgorithms) {
+      const pair = await generateKeyPair(name === "EdDSA" ? "Ed25519" : name, {
+        extractable: true,
+      });
+      const signer = await ZitadelPemSigner.fromPem(await exportPKCS8(pair.privateKey), {
+        algorithm: name,
+      });
+      const token = await jwt.sign({ sub: "ada", exp: now() + 10 }, signer);
+      await expect(
+        jwt.verify(token, () => [signer.publicKey()]),
+        name,
+      ).resolves.toMatchObject({
+        sub: "ada",
+      });
+      await expect(
+        jwt.verify(token, () => [other.publicKey()]),
+        name,
+      ).rejects.toMatchObject({
+        code: "token_invalid",
+      });
+    }
+  });
+});
+
+describe("SignerRefusesWrongAlgorithm", () => {
+  it("refuses what is not a private key", () => {
+    expect(() => new ZitadelPemSigner("hello")).toThrow("config_invalid (signer)");
+  });
+
+  it.each([
+    ["signer", () => ZitadelPemSigner.fromPem(bad)],
+    ["decrypter", () => ZitadelPemDecrypter.fromPem(bad)],
+  ])("refuses a %s key that cannot be read", async (field, make) => {
+    await expect(make()).rejects.toMatchObject({ code: "config_invalid", details: { field } });
+  });
+
+  it("refuses a key of another algorithm", async () => {
+    const pair = await generateKeyPair("ES256", { extractable: true });
+    await expect(
+      ZitadelPemSigner.fromPem(await exportPKCS8(pair.privateKey), { algorithm: "RS256" }),
+    ).rejects.toMatchObject({ code: "config_invalid" });
+  });
+});
+
+describe("ThumbprintRFC7638Vector", () => {
+  it("matches the example of RFC 7638", async () => {
+    const n =
+      "0vx7agoebGcQSuuPiLJXZptN9nndrQmbXEps2aiAFbWhM78LhWx4cbbfAAtVT86zwu1RK7aPFFxuhDR1L6tSoc_BJECPebWKRXjBZCiFV4n3oknjhMstn64tZ_2W-5JsGY4Hc5n9yBXArwl93lqt7_RN5w6Cf0h4QyQ5v-65YGjQR0_FDW2QvzqY368QQMicAtaSqzs8KJZgnYb9c7d0zgdAZHzu6qMQvRL5hajrn1n91CbOpbISD08qNLyrdkt-bFTWhAI4vMQFh6WeZu0fM4lFd2NcRwr3XPksINHaQ-G_xBniIqbw0Ls1jF44-csFCur-kEgU8awapJzKnqDKgw";
+    const key = { jwk: { kty: "RSA", n, e: "AQAB" }, algorithm: "RS256" };
+    await expect(ZitadelThumbprint.of(key)).resolves.toBe(
+      "NzbLsXh8uDCcd-6MNwXF4W_7noWXFZAfHkxZsRGC9Xs",
+    );
+  });
+});
+
+describe("ThumbprintVectors", () => {
   it.each(vectors<{ cases: Thumb[] }>("thumbprint").cases)(
     "gives the thumbprint $thumbprint",
     async ({ jwk, thumbprint }) => {
@@ -217,50 +232,31 @@ describe("the shared key vectors", () => {
       await expect(ZitadelThumbprint.of(key)).resolves.toBe(thumbprint);
     },
   );
-
-  const jwe = vectors<{
-    privateKeyPem: string;
-    ecPrivateKeyPem: string;
-    cases: { name: string; key?: string; token: string; plaintext: string | null }[];
-  }>("jwe");
-
-  it.each(jwe.cases)("$name", async ({ key, token, plaintext }) => {
-    const decrypter =
-      key === "ec"
-        ? new ZitadelPemDecrypter(jwe.ecPrivateKeyPem, { algorithm: "ECDH-ES+A256KW" })
-        : new ZitadelPemDecrypter(jwe.privateKeyPem);
-    const opened = await decrypter.decrypt(token).catch(() => null);
-    expect(opened).toBe(plaintext);
-  });
 });
 
-describe("the key cache", () => {
-  it("lets a second key set start without a request", async () => {
-    const jwk = (await fakeSigner()).publicKey().jwk;
-    const services = createServices();
-    let requests = 0;
-    const counted = {
-      ...services,
-      fetch: async () => {
-        requests += 1;
-        return Response.json({ keys: [{ ...jwk, kid: "1" }] });
-      },
-    };
-    await new ZitadelKeySet("https://a.example/keys", counted).keys("1" as never);
-    await new ZitadelKeySet("https://a.example/keys", counted).keys("1" as never);
-    expect(requests).toBe(1);
+describe("VerifyRefusesNoneAndCritical", () => {
+  it("refuses a changed token, another key, none and crit", async () => {
+    const { token, keys } = await signed({ exp: now() + 10 });
+    const [head, , signature] = token.split(".");
+    const changed = `${head}.${base64Url(JSON.stringify({ exp: now() + 99 }))}.${signature}`;
+    const none = `${base64Url('{"alg":"none"}')}.${base64Url("{}")}.`;
+    const other = await signed({ exp: now() + 10 });
+    const crit = await signed({ exp: now() + 10 }, { crit: ["x"] });
+    for (const bad of [changed, none, other.token, "a.b", "!.!.!"]) {
+      await expect(jwt.verify(bad, keys)).rejects.toMatchObject({ code: "token_invalid" });
+    }
+    await expect(jwt.verify(crit.token, crit.keys)).rejects.toMatchObject({
+      code: "token_invalid",
+    });
   });
-});
 
-describe("a cached key set", () => {
-  it("is read again from the server for a key that it lacks", async () => {
-    const jwk = (await fakeSigner()).publicKey().jwk;
-    const services = createServices();
-    let kid = "old";
-    const rotating = { ...services, fetch: async () => Response.json({ keys: [{ ...jwk, kid }] }) };
-    await new ZitadelKeySet("https://b.example/keys", rotating).keys("old" as never);
-    kid = "new";
-    const keys = await new ZitadelKeySet("https://b.example/keys", rotating).keys("new" as never);
-    expect(keys.map((key) => key.keyId)).toEqual(["new"]);
+  it("lists only asymmetric algorithms", () => {
+    expect(ZitadelStandardAlgorithms.map((one) => one.name)).toEqual([
+      "RS256",
+      "PS256",
+      "ES256",
+      "ES384",
+      "EdDSA",
+    ]);
   });
 });

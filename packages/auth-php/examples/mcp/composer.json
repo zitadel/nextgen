@@ -4,6 +4,7 @@
     "license": "MIT",
     "require": {
         "php": "^8.5",
+        "ext-pdo_sqlite": "*",
         "mcp/sdk": "^0.10",
         "guzzlehttp/guzzle": "^7.9",
         "laminas/laminas-httphandlerrunner": "^2.11",

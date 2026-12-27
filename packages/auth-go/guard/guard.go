@@ -120,6 +120,13 @@ func (r ZitadelGuardResult) Write(w http.ResponseWriter, request *http.Request) 
 	for _, c := range r.cookies {
 		http.SetCookie(w, c)
 	}
+	// The cookies of a guard are those of a session, which no cache may keep.
+	// The middleware in front of the guard can have written them already.
+	caching := "no-store"
+	if len(w.Header().Values("Set-Cookie")) > 0 {
+		caching = "private, no-store"
+		w.Header().Set("Cache-Control", caching)
+	}
 	switch r.outcome {
 	case proceed:
 	case redirect:
@@ -130,7 +137,7 @@ func (r ZitadelGuardResult) Write(w http.ResponseWriter, request *http.Request) 
 			http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
 			return
 		}
-		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("Cache-Control", caching)
 		http.Redirect(w, request, r.redirect.Location.String(), http.StatusFound)
 	case refuse:
 		for name, values := range r.header {

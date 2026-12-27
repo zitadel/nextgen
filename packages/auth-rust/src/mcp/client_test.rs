@@ -1,0 +1,490 @@
+use std::sync::Mutex;
+
+use rmcp::transport::streamable_http_client::{AuthRequiredError, InsufficientScopeError};
+use serde_json::json;
+
+use super::*;
+use crate::config::ZitadelAuthConfig;
+use crate::testkit::{ZitadelFakeIssuer, ZitadelFakeUser, ZitadelFixedClock};
+
+const CALLBACK: &str = "https://app.test/callback";
+const SERVER: &str = "https://mcp.test/mcp";
+
+/// The login server is in memory. `mcp.test` is an MCP server in memory, and every other host
+/// is on a socket.
+#[derive(Clone)]
+struct Network {
+    issuer: ZitadelFakeIssuer,
+    /// Refuses every renewal.
+    ended: Arc<std::sync::atomic::AtomicBool>,
+}
+
+#[async_trait]
+impl ZitadelHttpClient for Network {
+    async fn send(&self, request: http::Request<Bytes>) -> Result<http::Response<Bytes>> {
+        let answer = |status: u16, body: String| {
+            let response = http::Response::builder().status(status);
+            Ok(response.body(Bytes::from(body))?)
+        };
+        match request.uri().host() {
+            Some("issuer.test") => {
+                let form = String::from_utf8_lossy(request.body()).into_owned();
+                if self.ended.load(std::sync::atomic::Ordering::Relaxed)
+                    && form.contains("grant_type=refresh_token")
+                {
+                    return answer(400, json!({"error": "invalid_grant"}).to_string());
+                }
+                self.issuer.send(request).await
+            }
+            Some("mcp.test") if request.uri().path().starts_with(PROTECTED_PREFIX) => answer(
+                200,
+                json!({"resource": SERVER, "authorization_servers": [ZitadelFakeIssuer::ISSUER]})
+                    .to_string(),
+            ),
+            Some("mcp.test") => answer(401, String::new()),
+            #[cfg(feature = "reqwest")]
+            _ => {
+                crate::port::ZitadelReqwestClient::new()?
+                    .send(request)
+                    .await
+            }
+            #[cfg(not(feature = "reqwest"))]
+            _ => answer(404, String::new()),
+        }
+    }
+}
+
+fn setup(private: &[&str]) -> (Network, ZitadelAuth, ZitadelFixedClock) {
+    let clock = ZitadelFixedClock::at(1_800_000_000);
+    let issuer = ZitadelFakeIssuer::new(clock.clone());
+    issuer.sign_in(ZitadelFakeUser::new("ada"));
+    let network = Network {
+        issuer,
+        ended: Arc::default(),
+    };
+    let variables = [
+        ("ZITADEL_ISSUER", ZitadelFakeIssuer::ISSUER),
+        ("ZITADEL_CLIENT_ID", "client"),
+    ]
+    .map(|(k, v)| (k.into(), v.into()));
+    let auth = ZitadelAuth::builder(ZitadelAuthConfig::from_env(variables).unwrap())
+        .http_client(network.clone())
+        .allowed_private_hosts(private.iter().map(ToString::to_string))
+        .clock(clock.clone())
+        .build()
+        .unwrap();
+    (network, auth, clock)
+}
+
+/// Logs in at the fake issuer and returns the callback request.
+fn follow(issuer: &ZitadelFakeIssuer, error: ZitadelAuthError) -> http::request::Parts {
+    let ZitadelAuthError::LoginRequired {
+        login_url: Some(login),
+        ..
+    } = error
+    else {
+        panic!("{error:?}");
+    };
+    let query = issuer.authorize(&login.to_string());
+    http::Request::get(format!("{CALLBACK}?{query}"))
+        .body(())
+        .unwrap()
+        .into_parts()
+        .0
+}
+
+#[cfg(feature = "reqwest")]
+#[tokio::test]
+async fn connect_logs_in_and_calls_the_server() {
+    use rmcp::ServiceExt as _;
+    use rmcp::model::CallToolRequestParams;
+    use rmcp::transport::StreamableHttpClientTransport;
+    use rmcp::transport::streamable_http_client::StreamableHttpClientTransportConfig;
+    use rmcp::transport::streamable_http_server::StreamableHttpServerConfig;
+    use rmcp::transport::streamable_http_server::session::local::LocalSessionManager;
+
+    use crate::mcp::ZitadelMcpGate;
+    use crate::mcp::gate::tests::Todos;
+
+    let (network, auth, _) = setup(&["127.0.0.1", "issuer.test"]);
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = format!("http://{}/mcp", listener.local_addr().unwrap());
+    let todos = Todos::with_tools(&json!({"plain": {}}));
+    let factory = move |_: &http::request::Parts| Ok(todos.hosted());
+    let gate = ZitadelMcpGate::builder(&auth)
+        .resource_url(address.parse().unwrap())
+        .build()
+        .unwrap();
+    let service = gate.serve(
+        factory,
+        Arc::new(LocalSessionManager::default()),
+        StreamableHttpServerConfig::default(),
+    );
+    let app = axum::Router::new()
+        .route_service("/.well-known/oauth-protected-resource/mcp", gate.metadata())
+        .route_service("/mcp", service);
+    tokio::spawn(async move { axum::serve(listener, app).await });
+
+    let client = ZitadelMcpClient::new(&auth)
+        .unwrap()
+        .redirect_url(CALLBACK.parse().unwrap());
+    let refused = client.connect(&address, "user-1").await.err().unwrap();
+    let callback = follow(&network.issuer, refused);
+    let other = client.finish(&callback, "user-2").await.err().unwrap();
+    assert!(
+        matches!(other, ZitadelAuthError::CallbackInvalid),
+        "{other:?}"
+    );
+    // The attempt is used up, also for the right owner.
+    assert!(client.finish(&callback, "user-1").await.is_err());
+    let refused = client.connect(&address, "user-1").await.err().unwrap();
+    let callback = follow(&network.issuer, refused);
+    client.finish(&callback, "user-1").await.unwrap();
+    let transport = client.connect(&address, "user-1").await.unwrap();
+    let transport = StreamableHttpClientTransport::with_client(
+        transport,
+        StreamableHttpClientTransportConfig::with_uri(address.as_str()),
+    );
+    let session = ().serve(transport).await.unwrap();
+    let result = session
+        .call_tool(CallToolRequestParams::new("plain"))
+        .await
+        .unwrap();
+    let result = serde_json::to_string(&result).unwrap();
+    assert!(result.contains("caller=ada"), "{result}");
+    let refused = client.connect(&address, "user-3").await.err().unwrap();
+    assert!(
+        matches!(refused, ZitadelAuthError::LoginRequired { .. }),
+        "the token of another owner: {refused:?}"
+    );
+}
+
+mod connect_refuses_private_and_plain_addresses {
+    use super::*;
+
+    async fn refused(address: &str, owner: &str) -> ZitadelAuthError {
+        let (_, auth, _) = setup(&[]);
+        let client = ZitadelMcpClient::with_client(&auth, Server::default())
+            .redirect_url(CALLBACK.parse().unwrap());
+        client.connect(address, owner).await.err().unwrap()
+    }
+
+    #[tokio::test]
+    async fn a_loopback_address() {
+        let error = refused("http://127.0.0.1:9/mcp", "u").await;
+        assert!(
+            matches!(error, ZitadelAuthError::ServerRefused { .. }),
+            "{error:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_metadata_address() {
+        let error = refused("https://169.254.169.254/x", "u").await;
+        assert!(
+            matches!(error, ZitadelAuthError::ServerRefused { .. }),
+            "{error:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn plain_http() {
+        let error = refused("http://mcp.example.com/x", "u").await;
+        assert!(
+            matches!(error, ZitadelAuthError::ConfigInvalid { .. }),
+            "{error:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_fragment() {
+        let error = refused("https://mcp.example.com/x#f", "u").await;
+        assert!(
+            matches!(error, ZitadelAuthError::ConfigInvalid { .. }),
+            "{error:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn another_scheme() {
+        let error = refused("ftp://x", "u").await;
+        assert!(
+            matches!(error, ZitadelAuthError::ConfigInvalid { .. }),
+            "{error:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_connection_without_an_owner() {
+        refused(SERVER, "").await;
+    }
+
+    #[test]
+    fn a_trailing_slash_does_not_make_another_server() {
+        let url = |text: &str| address(&canonical(text).unwrap());
+        assert_eq!(url("https://m.test/"), "https://m.test");
+        assert_eq!(url("https://m.test/a/"), "https://m.test/a");
+    }
+}
+
+mod only_public_addresses_are_dialed {
+    use super::*;
+
+    async fn send(host: &str) -> Result<http::Response<Bytes>> {
+        let guard = Guard {
+            inner: Arc::new(Network {
+                issuer: ZitadelFakeIssuer::new(ZitadelFixedClock::at(0)),
+                ended: Arc::default(),
+            }),
+            allowed: vec!["mcp.test".to_owned()].into(),
+            resolve: false,
+        };
+        let request = http::Request::get(format!("https://{host}/")).body(Bytes::new());
+        guard.send(request.unwrap()).await
+    }
+
+    #[tokio::test]
+    async fn private_addresses_are_refused() {
+        for ip in [
+            "127.0.0.1",
+            "::1",
+            "169.254.169.254",
+            "10.0.0.1",
+            "192.168.1.1",
+            "100.100.100.200",
+            "0.0.0.0",
+            "fd00::1",
+            "fe80::1",
+            "::ffff:127.0.0.1",
+            "64:ff9b::a9fe:a9fe",
+            "64:ff9b:1::a00:1",
+            "2002:7f00:1::",
+            "2002:a9fe:a9fe::1",
+            "::127.0.0.1",
+            "::a9fe:a9fe",
+            "198.18.0.1",
+            "198.19.255.1",
+            "192.0.0.192",
+            "192.0.0.1",
+            "240.0.0.1",
+            "2001::1",
+        ] {
+            let parsed: IpAddr = ip.parse().unwrap();
+            assert!(private(parsed), "{ip}");
+            let host = if parsed.is_ipv6() {
+                format!("[{ip}]")
+            } else {
+                ip.to_owned()
+            };
+            assert!(send(&host).await.is_err(), "{ip}");
+        }
+    }
+
+    #[test]
+    fn public_addresses_are_not_private() {
+        for ip in ["93.184.216.34", "198.20.0.1", "2606:4700::1111"] {
+            assert!(!private(ip.parse().unwrap()), "{ip}");
+        }
+    }
+
+    #[tokio::test]
+    async fn an_allowed_host_is_dialed() {
+        assert!(send("mcp.test").await.is_ok());
+    }
+}
+
+/// What the MCP server answers to the next calls.
+#[derive(Default)]
+enum Mood {
+    #[default]
+    Fine,
+    MissingScope,
+    /// Refuses the token once, then accepts.
+    OldToken,
+}
+
+/// The streaming client of an MCP server.
+#[derive(Clone, Default)]
+struct Server {
+    mood: Arc<Mutex<Mood>>,
+    tokens: Arc<Mutex<Vec<String>>>,
+}
+
+#[allow(clippy::unused_async_trait_impl)]
+impl StreamableHttpClient for Server {
+    type Error = std::io::Error;
+
+    async fn post_message(
+        &self,
+        _: Arc<str>,
+        _: ClientJsonRpcMessage,
+        _: Option<Arc<str>>,
+        token: Option<String>,
+        _: Headers,
+    ) -> std::result::Result<StreamableHttpPostResponse, StreamableHttpError<Self::Error>> {
+        self.tokens.lock().unwrap().push(token.unwrap_or_default());
+        let mut mood = self.mood.lock().unwrap();
+        match *mood {
+            Mood::Fine => Ok(StreamableHttpPostResponse::Accepted),
+            Mood::MissingScope => Err(StreamableHttpError::InsufficientScope(
+                InsufficientScopeError::new(
+                    r#"Bearer error="insufficient_scope", scope="more""#.to_owned(),
+                    Some("more".to_owned()),
+                ),
+            )),
+            Mood::OldToken => {
+                *mood = Mood::Fine;
+                Err(StreamableHttpError::AuthRequired(AuthRequiredError::new(
+                    r#"Bearer error="invalid_token""#.to_owned(),
+                )))
+            }
+        }
+    }
+
+    async fn delete_session(
+        &self,
+        _: Arc<str>,
+        _: Arc<str>,
+        _: Option<String>,
+        _: Headers,
+    ) -> std::result::Result<(), StreamableHttpError<Self::Error>> {
+        Ok(())
+    }
+
+    async fn get_stream(
+        &self,
+        _: Arc<str>,
+        _: Option<Arc<str>>,
+        _: Option<String>,
+        _: Option<String>,
+        _: Headers,
+    ) -> std::result::Result<Events, StreamableHttpError<Self::Error>> {
+        Err(StreamableHttpError::ServerDoesNotSupportSse)
+    }
+}
+
+/// One tool call. The error is the one of the login.
+async fn call(client: &ZitadelMcpClient<Server>) -> std::result::Result<(), ZitadelAuthError> {
+    let transport = client.connect(SERVER, "u").await?;
+    let message = serde_json::from_value(
+        json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "x"}}),
+    )
+    .unwrap();
+    let answer = transport
+        .post_message(SERVER.into(), message, None, None, Headers::new())
+        .await;
+    match answer {
+        Ok(_) => Ok(()),
+        Err(StreamableHttpError::Client(ZitadelMcpClientError::Auth(error))) => Err(error),
+        Err(error) => panic!("{error:?}"),
+    }
+}
+
+mod renewal_and_step_ups {
+    use super::*;
+
+    struct Connected {
+        network: Network,
+        clock: ZitadelFixedClock,
+        server: Server,
+        client: ZitadelMcpClient<Server>,
+    }
+
+    impl Connected {
+        async fn new() -> Self {
+            let (network, auth, clock) = setup(&["mcp.test", "issuer.test"]);
+            let server = Server::default();
+            let client = ZitadelMcpClient::with_client(&auth, server.clone())
+                .redirect_url(CALLBACK.parse().unwrap());
+            let connected = Self {
+                network,
+                clock,
+                server,
+                client,
+            };
+            let refused = connected.client.connect(SERVER, "u").await.err().unwrap();
+            connected.login(refused).await;
+            connected
+        }
+
+        async fn login(&self, error: ZitadelAuthError) {
+            let callback = follow(&self.network.issuer, error);
+            self.client.finish(&callback, "u").await.unwrap();
+        }
+
+        fn answer_with(&self, mood: Mood) {
+            *self.server.mood.lock().unwrap() = mood;
+        }
+    }
+
+    #[tokio::test]
+    async fn a_missing_scope_starts_a_login_every_time() {
+        let it = Connected::new().await;
+        for _ in 0..3 {
+            it.answer_with(Mood::MissingScope);
+            let error = call(&it.client).await.unwrap_err();
+            it.login(error).await;
+            it.answer_with(Mood::Fine);
+            call(&it.client).await.unwrap();
+        }
+    }
+
+    #[tokio::test]
+    async fn a_refused_token_is_renewed_and_the_call_sent_again() {
+        let it = Connected::new().await;
+        it.clock.advance(Duration::from_secs(1));
+        it.answer_with(Mood::OldToken);
+        call(&it.client).await.unwrap();
+        let sent = it.server.tokens.lock().unwrap().clone();
+        assert_eq!(sent.len(), 2);
+        assert_ne!(sent[0], sent[1]);
+    }
+
+    #[tokio::test]
+    async fn a_refused_renewal_starts_a_new_login() {
+        let it = Connected::new().await;
+        it.network
+            .ended
+            .store(true, std::sync::atomic::Ordering::Relaxed);
+        it.answer_with(Mood::OldToken);
+        let refused = call(&it.client).await.unwrap_err();
+        assert!(
+            matches!(refused, ZitadelAuthError::LoginRequired { .. }),
+            "{refused:?}"
+        );
+    }
+}
+
+mod the_token_stays_below_the_server_address {
+    use super::*;
+
+    fn covers(path: &str) -> bool {
+        let server = Url::parse(SERVER).unwrap();
+        within(&server, &format!("https://mcp.test{path}"))
+    }
+
+    #[test]
+    fn paths_below_the_address() {
+        for path in ["/mcp", "/mcp/x", "/mcp/a?x=%2f"] {
+            assert!(covers(path), "{path}");
+        }
+    }
+
+    #[test]
+    fn paths_that_leave_the_address() {
+        for path in [
+            "/mcpx",
+            "/mcp/../other",
+            "/mcp/%2e%2e/other",
+            "/mcp/x%2F..%2F..%2Fother",
+            "/mcp/x%5c..",
+            "/mcp/./x",
+            "/mcp/..%2fadmin",
+            "/mcp/a%2Fb",
+            "/mcp/../mcp/a",
+            "/mcp/%2e%2e/mcp",
+        ] {
+            assert!(!covers(path), "{path}");
+        }
+    }
+}

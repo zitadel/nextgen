@@ -7,16 +7,17 @@ use std::time::Duration;
 use axum::Router;
 use rmcp::handler::server::tool::Extension;
 use rmcp::handler::server::wrapper::Parameters;
+use rmcp::transport::streamable_http_server::StreamableHttpServerConfig;
 use rmcp::transport::streamable_http_server::session::local::LocalSessionManager;
-use rmcp::transport::streamable_http_server::{StreamableHttpServerConfig, StreamableHttpService};
 use rmcp::{ServerHandler, tool, tool_handler, tool_router};
 use schemars::JsonSchema;
 use serde::Deserialize;
-use tower_layer::Layer as _;
 use zitadel_auth::auth::ZitadelAuth;
 use zitadel_auth::authzen::{ZitadelAuthZenDecider, ZitadelIdEncoding};
 use zitadel_auth::config::ZitadelAuthConfig;
-use zitadel_auth::mcp::{ZitadelAccess, ZitadelCoazEvaluation, ZitadelMcpGate, caller, coaz, rule};
+use zitadel_auth::mcp::{
+    ZitadelAccess, ZitadelCoazEvaluation, ZitadelMcpGate, ZitadelMcpServer, caller, coaz, rule,
+};
 
 // The address is the same for the demo server of every language.
 const ADDRESS: &str = "localhost:3002";
@@ -146,20 +147,22 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .timeout(Duration::from_secs(3))
         .build()?;
     let todos = Todos::new();
-    let server = move || Ok(todos.clone());
+    let server = move |_: &_| Ok(ZitadelMcpServer::new(todos.clone()));
     let gate = ZitadelMcpGate::builder(&auth)
         .resource_url(RESOURCE.parse()?)
         .tools(Todos::tool_router())
         .coaz(decider)
-        .build(server.clone())?;
-    let service = StreamableHttpService::new(
+        // A client sees the tools before the login. A call still needs a token and the rules.
+        .visible_to_everyone(true)
+        .build()?;
+    let service = gate.serve(
         server,
         Arc::new(LocalSessionManager::default()),
         StreamableHttpServerConfig::default(),
     );
     let app = Router::new()
         .route_service("/.well-known/oauth-protected-resource/mcp", gate.metadata())
-        .route_service("/mcp", gate.layer(service));
+        .route_service("/mcp", service);
     let listener = tokio::net::TcpListener::bind(ADDRESS).await?;
     println!("listening on {RESOURCE}");
     axum::serve(listener, app).await?;

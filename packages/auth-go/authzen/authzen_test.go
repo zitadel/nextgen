@@ -196,3 +196,29 @@ func discovers(t *testing.T, path string) {
 		t.Fatal("a plain address")
 	}
 }
+
+func TestAnAnswerThatIsTooLongIsNoAnswer(t *testing.T) {
+	t.Parallel()
+	for name, response := range map[string]string{
+		"more after the answer": `{"decision":true}{"decision":false}`,
+		"too large":             `{"decision":true,"context":"` + strings.Repeat("a", 2<<20) + `"}`,
+		"cut off":               `{"decision":true}` + strings.Repeat(" ", 2<<20) + `x`,
+	} {
+		p := newPDP(t)
+		p.response = response
+		got, err := decider(t, authzen.ZitadelAuthZenConfig{Endpoint: p.url}).Evaluate(t.Context(), []authzen.ZitadelEvaluation{question("a")})
+		if err == nil || got[0].Allowed {
+			t.Error(name, got, err)
+		}
+	}
+}
+
+func TestEvaluateAllAsksForEveryAnswer(t *testing.T) {
+	t.Parallel()
+	p := newPDP(t)
+	d := decider(t, authzen.ZitadelAuthZenConfig{Endpoint: p.url})
+	two := []authzen.ZitadelEvaluation{question("a"), question("b")}
+	if got, err := d.EvaluateAll(t.Context(), two); err != nil || !got[0].Allowed || got[1].Allowed || !strings.Contains(p.bodies[0], "execute_all") {
+		t.Fatal(got, err, p.bodies)
+	}
+}

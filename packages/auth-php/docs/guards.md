@@ -4,10 +4,10 @@ A guard decides about one request: it proceeds, redirects or refuses. `ZitadelGu
 
 | Guard | Lets through |
 | --- | --- |
-| `login()` | A session. A browser that reads a page goes to the login, other requests get 401 |
+| `login()` | A session. A GET or HEAD request goes to the login, other requests get 401 |
 | `reject()` | A session, or an access token when services are allowed. No login starts |
 | `role()`, `scope()`, `can()` | A caller with the role, the scope or the permission |
-| `stepUp()` | A strong or recent enough login |
+| `stepUp()` | A strong or recent enough login. A GET or HEAD with a session starts a new login, other requests get the challenge |
 | `noActor()` | A caller who is not acting for somebody else |
 | `all()` | A request that every guard lets through, in order |
 
@@ -36,7 +36,9 @@ function deleteOrder(ZitadelAuth $auth, ServerRequestInterface $request, Request
 }
 ```
 
-A guard that needs a principal runs after `login()` or `reject()`. A `can()` guard without a `decider` option refuses everything.
+In the [hosted mode](web-components.md), `login()` sends a page load to your login page, and `signedOut('/')` keeps signed-in users away from that page. A guard answers 503 when ZITADEL cannot be asked. A hosted session names no assurance, so `stepUp()` refuses it.
+
+A guard that needs a principal runs after `login()` or `reject()`. `can()` needs the `decider` option. Without it, `$auth->guards->can()` throws `ZitadelConfigInvalidException`.
 
 ## An API of a web application
 

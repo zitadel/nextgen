@@ -11,6 +11,7 @@ import (
 	"unicode"
 
 	"go.zitadel.com/auth/authorize"
+	"go.zitadel.com/auth/config"
 	"go.zitadel.com/auth/credential"
 	"go.zitadel.com/auth/failure"
 	"go.zitadel.com/auth/identifier"
@@ -190,4 +191,46 @@ func (c *ZitadelAttemptCookie) Write(list []ZitadelLoginAttempt) (*http.Cookie, 
 		}
 	}
 	return cookie, nil
+}
+
+// LoginPageURL is the address of the login page of the hosted mode for a
+// request: loginPath with the requested path and query in next, and the sign-in
+// options. A next of the request or of loginPath is left out, so that redirects
+// do not nest.
+func LoginPageURL(loginPath string, request *url.URL, o config.ZitadelSignInOptions) *url.URL {
+	page, err := url.Parse(loginPath)
+	if err != nil {
+		page = &url.URL{Path: config.DefaultLoginPath}
+	}
+	var kept []string
+	for pair := range strings.SplitSeq(request.RawQuery, "&") {
+		name, _, _ := strings.Cut(pair, "=")
+		if name, err = url.QueryUnescape(name); pair != "" && (err != nil || name != "next") {
+			kept = append(kept, pair)
+		}
+	}
+	// The slashes are collapsed, so that next is never read as another host.
+	next := "/" + strings.TrimLeft(request.EscapedPath(), "/")
+	if len(kept) > 0 {
+		next += "?" + strings.Join(kept, "&")
+	}
+	q := page.Query()
+	q.Set("next", next)
+	for name, value := range map[string]string{"account_name": o.AccountName, "flow_purpose": o.FlowPurpose, "team_id": o.TeamID} {
+		if value != "" {
+			q.Set(name, value)
+		}
+	}
+	page.RawQuery = q.Encode()
+	return page
+}
+
+// PendingSignIn reports whether the query opens the login page with work to
+// finish, so that a signed-in user must see the page too.
+func PendingSignIn(query url.Values) bool {
+	switch query.Get("flow_purpose") {
+	case "profiling", "reauth", "link_account":
+		return true
+	}
+	return query.Has("auth_request") || query.Has("flow")
 }

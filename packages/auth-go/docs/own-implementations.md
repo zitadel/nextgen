@@ -18,7 +18,7 @@ With more than one server, share the cache and the lock, for example in Redis. A
 
 ## Traces and metrics
 
-The module `go.zitadel.com/auth/otelauth` sends spans and metrics to OpenTelemetry. No span holds a token or an account name.
+The package `go.zitadel.com/auth/otelauth` sends spans and metrics to OpenTelemetry. No span holds a token or an account name.
 
 ```go
 a, err := auth.New(cfg, otelauth.Instrument(nil, nil))

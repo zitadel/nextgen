@@ -20,6 +20,7 @@ use Zitadel\Auth\Login\ZitadelRedirect;
 use Zitadel\Auth\Login\ZitadelReturnTo;
 use Zitadel\Auth\Port\ZitadelServices;
 use Zitadel\Auth\Session\ZitadelCookie;
+use Zitadel\Auth\Session\ZitadelHostedSession;
 use Zitadel\Auth\Session\ZitadelUserSession;
 use Zitadel\Auth\Session\ZitadelUserSessionSourceInterface;
 use Zitadel\Auth\Telemetry\ZitadelAttributes;
@@ -41,7 +42,7 @@ final readonly class ZitadelLogout
         private ZitadelServices $services,
         private ZitadelTokenClient $tokens,
         private ZitadelUserSessionSourceInterface $sessions,
-        private ZitadelSealer $sealer,
+        private ?ZitadelSealer $sealer,
         private ZitadelClientId $clientId,
         private ?string $returnUrl = null,
         private string $defaultReturnTo = '/',
@@ -69,6 +70,10 @@ final readonly class ZitadelLogout
     ): ZitadelRedirect {
         $returnTo = $this->returnTo($options->returnTo);
         $local = new \Uri\Rfc3986\Uri($returnTo);
+        // ZITADEL is asked for no session first: the cookies go also when it does not answer.
+        if ($this->sessions instanceof ZitadelHostedSession) {
+            return new ZitadelRedirect($local, $this->sessions->signOut($request));
+        }
         $session = $this->sessions->load($request);
         if ($session === null) {
             return new ZitadelRedirect($local);
@@ -95,7 +100,7 @@ final readonly class ZitadelLogout
             $query['state'] = $state;
             $cookies[] = new ZitadelCookie(
                 $this->stateName,
-                $this->sealer->seal(self::PURPOSE, $state . "\n" . $returnTo),
+                $this->sealer()->seal(self::PURPOSE, $state . "\n" . $returnTo),
                 self::STATE_SECONDS,
                 $this->secure,
             );
@@ -116,7 +121,7 @@ final readonly class ZitadelLogout
         $value = ZitadelCookie::read($request, $this->stateName);
         $state = $request->getQueryParams()['state'] ?? null;
         try {
-            $parts = $value === null ? [] : explode("\n", $this->sealer->open(self::PURPOSE, $value), 2);
+            $parts = $value === null ? [] : explode("\n", $this->sealer()->open(self::PURPOSE, $value), 2);
         } catch (ZitadelTokenInvalidException) {
             $parts = [];
         }
@@ -128,6 +133,11 @@ final readonly class ZitadelLogout
             new \Uri\Rfc3986\Uri($this->returnTo($parts[1])),
             [new ZitadelCookie($this->stateName, '', 0, $this->secure)],
         );
+    }
+
+    private function sealer(): ZitadelSealer
+    {
+        return $this->sealer ?? throw new ZitadelConfigInvalidException('secrets', 'is required for logout at ZITADEL');
     }
 
     private function returnTo(?string $value): string

@@ -96,6 +96,17 @@ func New(cfg config.ZitadelAuthConfig, opts ...ZitadelOption) (*ZitadelAuth, err
 		return nil, failure.ConfigInvalid("clientSecret")
 	}
 
+	if s.parts.SessionSource == nil && cfg.Hosted() {
+		hosted, err := session.NewHosted(cfg.ProjectID, cfg.ProjectSecret, s.parts.Services.HTTPClient, s.parts.Services.Clock)
+		if err != nil {
+			return nil, err
+		}
+		s.parts.SessionSource = hosted
+	}
+	// In hosted mode the login runs in the web components, so there is no OIDC
+	// login.
+	_, isHosted := s.parts.SessionSource.(*session.ZitadelHostedSession)
+
 	var sealer credential.ZitadelSealer
 	if len(cfg.Secrets) > 0 {
 		if sealer, err = credential.NewSealer(cfg.Secrets); err != nil {
@@ -115,7 +126,7 @@ func New(cfg config.ZitadelAuthConfig, opts ...ZitadelOption) (*ZitadelAuth, err
 	if insecure {
 		cookieOptions = append(cookieOptions, session.Insecure())
 	}
-	web := app != nil && !sealer.IsZero()
+	web := app != nil && !sealer.IsZero() && !isHosted
 	issuer, err := url.Parse(string(cfg.Issuer))
 	if err != nil {
 		return nil, failure.ConfigInvalid("issuer")
@@ -128,7 +139,14 @@ func New(cfg config.ZitadelAuthConfig, opts ...ZitadelOption) (*ZitadelAuth, err
 			}
 		}
 	case *session.ZitadelHostedSession:
-		s.parts.SessionSource = source.ForServer(issuer, insecure)
+		opts := []session.ZitadelHostedOption{session.CallTimeout(cfg.ProxyTimeout)}
+		if app == nil {
+			opts = append(opts, session.PerRequestOrigin())
+		}
+		if cfg.TrustForwardedHeaders {
+			opts = append(opts, session.TrustForwardedHeaders())
+		}
+		s.parts.SessionSource = source.ForServer(issuer, insecure).With(opts...)
 	}
 	s.parts.Issuer = cfg.Issuer
 	for _, decorate := range s.decorators {
@@ -189,6 +207,16 @@ func New(cfg config.ZitadelAuthConfig, opts ...ZitadelOption) (*ZitadelAuth, err
 	if web {
 		guardLogin = a.login
 	}
+	loginPath := ""
+	if isHosted {
+		loginPath = cfg.LoginPath
+		loginURL = func(team identifier.ZitadelTeamID) *url.URL {
+			o := cfg.SignIn
+			o.TeamID = string(team)
+			u := login.LoginPageURL(cfg.LoginPath, &url.URL{Path: "/"}, o)
+			return u
+		}
+	}
 	var sessionRenewer *grant.ZitadelTokenRenewer
 	if !sealer.IsZero() {
 		sessionRenewer = renewer
@@ -201,7 +229,7 @@ func New(cfg config.ZitadelAuthConfig, opts ...ZitadelOption) (*ZitadelAuth, err
 		verifier = a.localVerifier()
 	}
 	a.guards = guard.NewGuards(guard.ZitadelGuardParts{
-		Sessions: a.sessions, Login: guardLogin, Dialect: a.parts.Dialect, Verifier: verifier,
+		Sessions: a.sessions, Login: guardLogin, LoginPath: loginPath, SignIn: cfg.SignIn, Dialect: a.parts.Dialect, Verifier: verifier,
 		Clock: services.Clock, Leeway: cfg.Leeway, MFAValues: cfg.MFAAcrValues, Observer: services.Observer, Decider: a.parts.Decider,
 	})
 	a.defaults = s.defaultGuard
@@ -227,18 +255,22 @@ func (a *ZitadelAuth) buildRoutes(app, issuer *url.URL, receivers []receiver) (h
 			parts.Receivers[BackChannelLogoutPath] = back
 		}
 	}
+	hosted, isHosted := a.parts.SessionSource.(*session.ZitadelHostedSession)
 	if a.parts.SessionSource != nil {
 		parts.Logout = a.logout
-		parts.Routes.Logout, parts.Routes.LogoutReturn = LogoutPath, LogoutReturnPath
-	}
-	if hosted, ok := a.parts.SessionSource.(*session.ZitadelHostedSession); ok {
-		if app != nil {
-			p, err := proxy.NewHostedProxy(hosted, issuer, app, a.parts.Services.HTTPClient.Transport)
-			if err != nil {
-				return nil, err
-			}
-			parts.Proxy, parts.ProxyPath = p, proxy.Path
+		parts.Routes.Logout = LogoutPath
+		// A hosted session ends without a visit of the server.
+		if !isHosted {
+			parts.Routes.LogoutReturn = LogoutReturnPath
 		}
+	}
+	if isHosted {
+		p, err := proxy.NewHostedProxy(hosted, issuer, app, a.parts.Services.HTTPClient.Transport,
+			proxy.WithLoginPath(a.config.LoginPath))
+		if err != nil {
+			return nil, err
+		}
+		parts.Proxy, parts.ProxyPath = p, proxy.Path
 	} else if app != nil && a.parts.SessionSource != nil {
 		parts.Login = a.login
 		callback := app.Path
@@ -248,6 +280,18 @@ func (a *ZitadelAuth) buildRoutes(app, issuer *url.URL, receivers []receiver) (h
 		parts.Routes.Login, parts.Routes.Callback = LoginPath, strings.TrimSuffix(callback, "/")
 	}
 	return middleware.NewRouteHandler(parts)
+}
+
+// Me reads the own data of the signed-in user of the hosted mode. It needs the
+// session of the request, so call it behind a guard or the session middleware,
+// and it reports false without one.
+func (a *ZitadelAuth) Me(ctx context.Context) (*session.ZitadelMe, bool) {
+	hosted, isHosted := a.parts.SessionSource.(*session.ZitadelHostedSession)
+	s, found := session.From(ctx)
+	if !isHosted || !found {
+		return nil, false
+	}
+	return hosted.Me(s)
 }
 
 // Metadata returns the metadata of the server, read at the first use.
@@ -283,6 +327,10 @@ func (a *ZitadelAuth) KeySet(ctx context.Context) (*jose.ZitadelKeySet, error) {
 // Ready reads the metadata and the keys, so that a start-up check finds a wrong
 // issuer.
 func (a *ZitadelAuth) Ready(ctx context.Context) error {
+	// The hosted mode has no metadata or keys to read.
+	if a.config.Hosted() {
+		return nil
+	}
 	keys, err := a.KeySet(ctx)
 	if err != nil {
 		return err

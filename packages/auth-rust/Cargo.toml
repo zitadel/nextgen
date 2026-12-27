@@ -19,17 +19,16 @@ tokio = ["tokio/rt", "tokio/time", "tokio/net", "tokio/io-util"]
 reqwest = ["dep:reqwest", "rmcp?/transport-streamable-http-client-reqwest"]
 # Fakes and contract checks for tests of applications and own implementations.
 testkit = []
-axum = ["axum-core-0_5"]
 opentelemetry = ["opentelemetry-0_33"]
 opentelemetry-0_33 = ["dep:opentelemetry"]
 mcp = ["mcp-rmcp-3"]
 mcp-rmcp-3 = ["dep:rmcp", "dep:futures-core", "dep:sse-stream", "tokio", "tokio/sync"]
-axum-core-0_5 = ["dep:axum-core"]
 
 [dependencies]
 opentelemetry = { version = "0.33", default-features = false, features = ["metrics"], optional = true }
 futures-core = { version = "0.3", optional = true }
 rmcp = { version = "3", default-features = false, features = [
+    "transport-streamable-http-server",
     "server",
     "client",
     "transport-streamable-http-client",
@@ -61,12 +60,13 @@ tower-service = "0.3"
 tracing = "0.1"
 url = { version = "2", features = ["serde"] }
 zeroize = { version = "1", features = ["serde"] }
-axum-core = { version = "0.5", optional = true }
 reqwest = { version = "0.13", default-features = false, features = ["rustls"], optional = true }
 aes-kw = "0.3.1"
 
 [dev-dependencies]
 trybuild = "1"
+# The documents and the specs use the axum crate.
+zitadel-auth-axum = { path = "axum" }
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
 rmcp = { version = "3", default-features = false, features = [
     "server",
@@ -91,7 +91,7 @@ url = "2"
 [[test]]
 name = "spec"
 path = "tests/spec/main.rs"
-required-features = ["axum", "mcp", "testkit", "reqwest"]
+required-features = ["mcp", "testkit", "reqwest"]
 
 [lints.rust]
 missing_docs = "deny"
@@ -102,6 +102,8 @@ unexpected_cfgs = { level = "warn", check-cfg = ["cfg(fuzzing)"] }
 pedantic = { level = "deny", priority = -1 }
 unwrap_used = "deny"
 module_name_repetitions = "allow"
+# Each module has a file of its own name, as in the other libraries.
+module_inception = "allow"
 missing_errors_doc = "allow"
 missing_panics_doc = "allow"
 must_use_candidate = "allow"
@@ -112,5 +114,6 @@ doc_markdown = "allow"
 opt-level = 3
 
 [workspace]
-members = ["actix", "examples/api", "examples/mcp", "examples/web"]
+members = ["actix", "actix/examples/web", "axum", "axum/examples/web", "examples/api",
+    "examples/hosted", "examples/mcp", "examples/web"]
 exclude = ["fuzz"]

@@ -11,7 +11,6 @@ use serde_json::Value;
 use crate::credential::ZitadelSealer;
 use crate::failure::{Result, ZitadelAuthError};
 
-use super::QUESTION_LIFE;
 use super::gate::{CalledTool, ZitadelMcpGate};
 
 const PURPOSE: &str = "mcp-question";
@@ -129,7 +128,8 @@ impl ZitadelMcpGate {
         parts: &http::request::Parts,
         question: ZitadelUrlQuestion,
     ) -> Result<ZitadelUrlQuestionState> {
-        let caller = super::caller(parts).ok_or_else(|| ZitadelAuthError::login_required(None))?;
+        let caller =
+            super::rule::caller(parts).ok_or_else(|| ZitadelAuthError::login_required(None))?;
         let tool = parts
             .extensions
             .get::<CalledTool>()
@@ -232,148 +232,8 @@ impl ZitadelMcpGate {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use async_trait::async_trait;
-    use http::HeaderValue;
-    use serde_json::json;
+#[path = "question_test.rs"]
+mod tests;
 
-    use crate::auth::ZitadelAuth;
-    use crate::config::ZitadelAuthConfig;
-    use crate::credential::ZitadelAccessToken;
-    use crate::dialect::{ZitadelDialect as _, ZitadelV4Dialect};
-    use crate::grant::ZitadelTokenSet;
-    use crate::session::{ZitadelUserSession, ZitadelUserSessionSource};
-    use crate::testkit::{ZitadelFakeIssuer, ZitadelFixedClock};
-
-    /// The web session of one user, named by the header `x-user`.
-    struct Signed;
-
-    #[async_trait]
-    impl ZitadelUserSessionSource for Signed {
-        async fn load(&self, parts: &http::request::Parts) -> Result<Option<ZitadelUserSession>> {
-            let Some(user) = parts.headers.get("x-user") else {
-                return Ok(None);
-            };
-            let tokens = ZitadelTokenSet::new(ZitadelAccessToken::new("a"), u64::MAX / 2);
-            Ok(Some(ZitadelUserSession::new(
-                "s".parse()?,
-                user.to_str().unwrap().parse()?,
-                tokens,
-                0,
-            )))
-        }
-        async fn save(&self, _: &ZitadelUserSession) -> Result<Vec<HeaderValue>> {
-            Ok(Vec::new())
-        }
-        async fn end(&self, _: ZitadelUserSession) -> Result<Vec<HeaderValue>> {
-            Ok(Vec::new())
-        }
-    }
-
-    #[derive(Clone)]
-    struct Server;
-
-    impl rmcp::ServerHandler for Server {}
-
-    fn gate(clock: &ZitadelFixedClock) -> ZitadelMcpGate {
-        let secret = "s".repeat(32);
-        let variables = [
-            ("ZITADEL_ISSUER", ZitadelFakeIssuer::ISSUER),
-            ("ZITADEL_CLIENT_ID", "client"),
-            ("ZITADEL_REDIRECT_URL", "https://app.test/auth/callback"),
-            ("ZITADEL_SECRET", &secret),
-            ("ZITADEL_SESSION_IDLE", "600"),
-            ("ZITADEL_SESSION_MAX", "600"),
-        ]
-        .map(|(k, v)| (k.into(), v.into()));
-        let auth = ZitadelAuth::builder(ZitadelAuthConfig::from_env(variables).unwrap())
-            .http_client(ZitadelFakeIssuer::new(clock.clone()))
-            .clock(clock.clone())
-            .session_source(Signed)
-            .build()
-            .unwrap();
-        ZitadelMcpGate::builder(&auth)
-            .resource_url("https://app.test/mcp".parse().unwrap())
-            .build(|| Ok(Server))
-            .unwrap()
-    }
-
-    fn call(amount: u32) -> http::request::Parts {
-        let mut parts = http::Request::new(()).into_parts().0;
-        let claims = serde_json::from_value(json!({"sub": "ada"})).unwrap();
-        parts
-            .extensions
-            .insert(ZitadelV4Dialect.principal(&claims).unwrap());
-        parts.extensions.insert(CalledTool {
-            name: "pay".into(),
-            arguments: json!({"amount": amount}),
-        });
-        parts
-    }
-
-    fn page(address: &str, user: &str) -> http::request::Parts {
-        http::Request::get(address)
-            .header("x-user", user)
-            .body(())
-            .unwrap()
-            .into_parts()
-            .0
-    }
-
-    #[tokio::test]
-    async fn only_the_asked_user_answers_and_the_answer_counts_once() {
-        let clock = ZitadelFixedClock::at(1000);
-        let gate = gate(&clock);
-        let question = || ZitadelUrlQuestion::new("/confirm", "Confirm the payment");
-
-        let asked = gate.ask_url(&call(5), question()).await.unwrap();
-        assert!(!asked.answered);
-        let result = serde_json::to_value(asked.result.unwrap()).unwrap();
-        let address = result["inputRequests"]["url"]["params"]["url"]
-            .as_str()
-            .unwrap()
-            .to_owned();
-        assert!(address.starts_with("https://app.test/confirm?question="));
-
-        let other = gate.url_answer(&page(&address, "eve")).await;
-        assert!(matches!(
-            other,
-            Err(ZitadelAuthError::PermissionMissing { .. })
-        ));
-        let answer = gate.url_answer(&page(&address, "ada")).await.unwrap();
-        answer.complete().await.unwrap();
-
-        // Other arguments ask again.
-        assert!(!gate.ask_url(&call(6), question()).await.unwrap().answered);
-        assert!(gate.ask_url(&call(5), question()).await.unwrap().answered);
-        assert!(!gate.ask_url(&call(5), question()).await.unwrap().answered);
-    }
-
-    #[tokio::test]
-    async fn an_old_question_and_a_leading_away_path_are_refused() {
-        let clock = ZitadelFixedClock::at(1000);
-        let gate = gate(&clock);
-        for path in ["//evil.test", "https://evil.test", "/\\evil.test"] {
-            let question = ZitadelUrlQuestion::new(path, "Confirm");
-            assert!(gate.ask_url(&call(1), question).await.is_err(), "{path}");
-        }
-        let question = ZitadelUrlQuestion::new("/confirm", "Confirm");
-        let asked = gate.ask_url(&call(1), question).await.unwrap();
-        let result = serde_json::to_value(asked.result.unwrap()).unwrap();
-        let address = result["inputRequests"]["url"]["params"]["url"]
-            .as_str()
-            .unwrap();
-        clock.advance(Duration::from_secs(3600));
-        let late = gate.url_answer(&page(address, "ada")).await;
-        assert!(matches!(late, Err(ZitadelAuthError::CallbackInvalid)));
-    }
-
-    #[test]
-    fn the_order_of_arguments_does_not_matter() {
-        let a: Value = serde_json::from_str(r#"{"a":1,"b":{"d":2,"c":3}}"#).unwrap();
-        let b: Value = serde_json::from_str(r#"{"b":{"c":3,"d":2},"a":1}"#).unwrap();
-        assert_eq!(canonical(&a), canonical(&b));
-        assert_ne!(canonical(&a), canonical(&json!({"a": 2})));
-    }
-}
+/// The default lifetime of a URL question.
+const QUESTION_LIFE: Duration = Duration::from_mins(10);

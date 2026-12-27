@@ -82,7 +82,7 @@ final readonly class ZitadelMcpClient
         $this->redirectUrl = $redirectUrl ?? $auth->config->redirectUrl?->toRawString();
         $this->registrations = $registrations !== [] ? $registrations : [new ZitadelFixedRegistration(
             $auth->config->issuer,
-            $auth->config->clientId,
+            $auth->config->clientId ?? throw new ZitadelConfigInvalidException('clientId', 'is required for this client'),
             $auth->credential,
         )];
     }
@@ -195,7 +195,26 @@ final readonly class ZitadelMcpClient
             return $this->deliver($request, $this->token($server, $owner, $this->text($current, 'access')));
         }
 
+        // A successful answer ends the operation, so the limit counts for each one and not for
+        // the life of the token.
+        if ($owner !== null && $status < 400 && $this->number($current, 'stepUps') > 0) {
+            $this->settled($server, $owner);
+        }
+
         return $response;
+    }
+
+    private function settled(ZitadelResourceUrl $server, string $owner): void
+    {
+        $name = $this->key('token', $owner, $server->value);
+        $this->auth->services->locker->withLock($name, 30, 30, function () use ($name): null {
+            $record = $this->load($name);
+            if ($record !== null) {
+                $this->save($name, [...$record, 'stepUps' => 0], self::RECORD_SECONDS);
+            }
+
+            return null;
+        });
     }
 
     /** @param array<string, mixed> $record */
@@ -250,7 +269,7 @@ final readonly class ZitadelMcpClient
         return strcasecmp($uri->getScheme(), (string) $base->getScheme()) === 0
             && strcasecmp($uri->getHost(), (string) $base->getRawHost()) === 0
             && ($uri->getPort() ?? $default) === ($base->getPort() ?? $default)
-            && !str_contains($uri->getPath(), '/../') && !str_ends_with($uri->getPath(), '/..')
+            && array_all(explode('/', $uri->getPath()), self::isPlain(...))
             && ($uri->getPath() === $path || str_starts_with($uri->getPath(), $path . '/'));
     }
 
@@ -486,6 +505,14 @@ final readonly class ZitadelMcpClient
         } catch (ZitadelTokenInvalidException) {
             return null;
         }
+    }
+
+    /** True for a path segment that no server can read as another path. */
+    private static function isPlain(string $segment): bool
+    {
+        $decoded = rawurldecode($segment);
+
+        return $decoded !== '.' && $decoded !== '..' && !str_contains($decoded, '/') && !str_contains($decoded, '\\');
     }
 
     private function key(string ...$parts): string

@@ -1,0 +1,539 @@
+{
+  "description": "One layout and one list of tests for the four auth libraries. Each module has the same source files, and each source file has one mirrored test file with the same test cases. parity.test.mjs checks this.",
+  "testNames": "A test name is compared without its prefix (Test in Go), lower case, letters and digits only. So AClientThatLogsIn equals a_client_that_logs_in.",
+  "groups": "A name in modules is a group of separate test cases, never one case that holds them all. Go: func TestName with t.Run. Rust: fn name, or mod name with its test fns. Node: a top level describe('Name') with one it or it.each row per case. PHP: method testName, with data provider rows.",
+  "naming": {
+    "go": "<module>/<file>.go, test <module>/<file>_test.go; the module auth is the root folder.",
+    "rust": "<module>/mod.rs and <module>/<file>.rs; test <module>/<file>_test.rs, declared with #[cfg(test)] #[path = \"<file>_test.rs\"].",
+    "node": "src/<module>/<file>.ts, test test/<module>/<file>.test.ts.",
+    "php": "src/<Module>/ keeps one class per file; test tests/<Module>/<Name>Test.php. The module folder and the test case names must match, not the file names."
+  },
+  "modules": {
+    "auth": {
+      "auth": [
+        "AHostedLogoutEndsTheSessionThroughTheRoute",
+        "AHostedStepUpRefuses",
+        "AHostedTeamSwitchGoesToTheLoginPage",
+        "Configuration",
+        "CrossSiteLogoutIsRefused",
+        "DecoratorRunsAfterAllOptions",
+        "HostedModeFromTheEnvironment",
+        "HostedModeHasNoOIDCRoutes",
+        "LoginAndLogoutThroughTheRoutes",
+        "MeNeedsTheSessionOfTheRequest",
+        "ProtectedAPI"
+      ],
+      "options": [
+        "MissingPartsAreRefused"
+      ],
+      "parts": [
+        "PartsHaveDefaultsAndADecoratorSeesThem"
+      ]
+    },
+    "authorize": {
+      "authorize": [
+        "AssuranceHasOneJSONForm",
+        "AssuranceMet",
+        "IssuerStep",
+        "PKCEStep",
+        "PKCEVectorOfRFC7636",
+        "PKCEVectors",
+        "ResourceAndAssuranceSteps",
+        "StateStep"
+      ]
+    },
+    "authzen": {
+      "authzen": [
+        "AnAnswerThatIsTooLongIsNoAnswer",
+        "DecideAsksForEveryAnswerAndFindsTheDecisionPoint",
+        "DiscoveryOfTheDecisionPoint",
+        "Evaluate",
+        "EvaluateAllAsksForEveryAnswer",
+        "EvaluateFailsClosed"
+      ],
+      "expression": [
+        "CELSubset"
+      ]
+    },
+    "config": {
+      "config": [
+        "AClientIDKeepsTheOIDCSettings",
+        "FromEnv",
+        "FromEnvNamesTheVariable",
+        "HostedDefaults",
+        "HostedSettingsFromEnv",
+        "LoginPathVectors",
+        "SignInOptionVectors",
+        "ValidateWebLogin",
+        "WithDefaults"
+      ]
+    },
+    "credential": {
+      "credential": [
+        "PublicCredential",
+        "SecretCredential",
+        "SignedCredential"
+      ],
+      "sealer": [
+        "OpenSharedVectors",
+        "SealerNeedsLongSecrets",
+        "SealerRotationAndPurpose"
+      ],
+      "token": [
+        "EmptyValuesAreRefused",
+        "SecretsNeverPrint"
+      ]
+    },
+    "dialect": {
+      "dialect": [
+        "ASignedV4TokenIsAUserOnlyWithTheApplicationInItsAudience",
+        "AnIntrospectedMachineIsNotAUser",
+        "Expectation",
+        "RoleVectors",
+        "Scopes",
+        "ServiceIsNeverTakenForAUser",
+        "V4Principal",
+        "V5Principal"
+      ]
+    },
+    "failure": {
+      "failure": [
+        "ChallengeCannotInjectHeaderLines",
+        "ChallengeRoundTrip",
+        "ChallengeVectors",
+        "CodeOf",
+        "Codes",
+        "ErrorMatchesCodeAndCause",
+        "ErrorMessageHidesServerDescription",
+        "ErrorVectors",
+        "ParseChallengeWithoutBearer",
+        "ProblemWrite"
+      ]
+    },
+    "grant": {
+      "grant": [
+        "Parameters",
+        "RefreshVectors",
+        "RenewOnceForParallelCallers",
+        "RenewRefused",
+        "RenewTwoAPIsWithOneUseRefreshTokens",
+        "Revoke",
+        "Send",
+        "SendRefusals"
+      ]
+    },
+    "guard": {
+      "guard": [
+        "ARefusalHasNoBodyWithoutProblemDetails",
+        "BearerToken",
+        "RejectConfiguration",
+        "Results"
+      ],
+      "guards": [
+        "AGuardCanHaveItsOwnSignInOptions",
+        "AHostedGuardAnswers503WithoutAVerdict",
+        "AHostedGuardRefusesAWrite",
+        "AHostedGuardSendsToTheLoginPage",
+        "AHostedUserPassesTheLoginGuard",
+        "ALoginPageBehindItsGuardIsAnError",
+        "ARefusalWithoutACauseIsRecorded",
+        "ARoleGuardNeedsATeam",
+        "ASignedOutGuardNeedsALocalTarget",
+        "AVisitorOfTheSignedOutPageHasNoCaller",
+        "ActorGuard",
+        "BuiltInGuards",
+        "PermissionGuard",
+        "SignedOutGuard"
+      ]
+    },
+    "identifier": {
+      "identifier": [
+        "ResourceURLAudienceKeepsText",
+        "StringsAndFromRoundTrip"
+      ]
+    },
+    "jose": {
+      "jose": [
+        "CheckTime",
+        "Claims",
+        "JWEVectors",
+        "KeyFileSigner",
+        "PEMDecrypter",
+        "ParseRefusesBadTokens",
+        "SignAndVerifyEveryAlgorithm",
+        "SignerRefusesWrongAlgorithm",
+        "ThumbprintRFC7638Vector",
+        "ThumbprintVectors",
+        "VerifyRefusesNoneAndCritical"
+      ],
+      "keyset": [
+        "FixedKeySet",
+        "KeySetCachesAndLimitsRequests",
+        "KeySetFetchesARotatedKeyAfterTheSharedCache",
+        "KeySetLoad",
+        "KeySetUnavailable"
+      ]
+    },
+    "login": {
+      "login": [
+        "AssuranceRefused",
+        "FinishRefusals",
+        "HookRefuses",
+        "Login",
+        "Loopback",
+        "OwnStepCannotReplaceSecurityValues",
+        "SecondTabStaysValid",
+        "TheSessionKeepsTheResourcesOfTheLogin"
+      ],
+      "redirect": [
+        "AttemptCookie",
+        "AttemptVectors",
+        "LoginPageVectors",
+        "ParseReturnTo",
+        "PendingSignInVectors",
+        "ResourceVectorAttempt",
+        "ReturnToVectors"
+      ]
+    },
+    "logout": {
+      "logout": [
+        "AHostedLogoutClearsTheCookieWhenTheServerIsDown",
+        "BackChannel",
+        "BackChannelNeedsAnIndex",
+        "LogoutVectors",
+        "RevocationSkipsAResourceWithoutAToken",
+        "StartAndFinish",
+        "StartWithoutSessionAndForeignReturn"
+      ]
+    },
+    "mcp": {
+      "card": [
+        "ServerCardAndCatalog"
+      ],
+      "client": [
+        "ConnectLogsInAndCallsTheServer",
+        "ConnectRefusesPrivateAndPlainAddresses",
+        "OnlyPublicAddressesAreDialed",
+        "RenewalAndStepUps",
+        "TheTokenStaysBelowTheServerAddress"
+      ],
+      "coaz": [
+        "AnonymousCallersDoNotSkipThePolicy",
+        "Coaz",
+        "CoazMappingVectors",
+        "CoazVectors",
+        "SubscriptionsFollowTheMappings"
+      ],
+      "filter": [
+        "ADenialDoesNotHideTheEntriesAfterIt",
+        "AFilteredListIsOnePageWithoutACursor",
+        "AListWithoutAPolicyAnswerFails",
+        "AtMost100PagesAreRead",
+        "ListsShowWhatTheCallerCanCall",
+        "SharedMalformedVisibilityIsRefused",
+        "SharedPolicyVisibilityVectors",
+        "SharedVisibilityVectors",
+        "TheFirstRequestsAreFilteredToo",
+        "ThePolicyFiltersLists"
+      ],
+      "gate": [
+        "AClaimedSessionClosesItsAnonymousStream",
+        "ACallerWithoutATokenReadsAndEndsItsSession",
+        "AClientThatLogsInAfterConnectingKeepsItsSession",
+        "AMappingNeedsAPolicyEngine",
+        "AResourceAddressMustBeInNormalForm",
+        "ARoleRuleNeedsAnActiveTeam",
+        "ASessionBelongsToOneCaller",
+        "ASessionKeepsTheRulesOfItsServer",
+        "ASpanCarriesTheReasonOfARefusal",
+        "AStatefulSessionWorksWithTheSDKClient",
+        "ATemplateDoesNotBypassTheRuleOfAResource",
+        "AnEntryOfANewKindIsFoundAfterTheFirstRead",
+        "AnotherSiteIsRefused",
+        "Configuration",
+        "DiscoveryDocumentsAndHosts",
+        "Gate",
+        "MCPVectors",
+        "SessionsWithoutATokenAreBounded",
+        "SharedAddressVectors",
+        "SharedNoAnonymousListingVectors",
+        "SharedSessionVectors",
+        "SharedURIVectors",
+        "SubscriptionsAndCallersWithoutAToken",
+        "TheChallengeNamesTheScopes",
+        "TheNamedEntryIsTheOneThatIsChecked",
+        "TheRulesAreReadOnceAndAgainAfterAChange"
+      ],
+      "message": [
+        "Parse",
+        "ParseAgreesWithTheServer"
+      ],
+      "question": [
+        "AskURL"
+      ],
+      "registration": [
+        "ClientDocument"
+      ],
+      "rule": [
+        "ParseRule",
+        "RuleWritesTheVisibility"
+      ],
+      "store": [
+        "MemoryTokenStore"
+      ]
+    },
+    "mcp/testkit": {
+      "registration_contract": [
+        "FixedRegistration"
+      ],
+      "token_store_contract": [
+        "MemoryTokenStore"
+      ]
+    },
+    "metadata": {
+      "metadata": [
+        "AServerThatIsDownIsNotARefusal",
+        "DiscoverCachesAndFallsBack",
+        "DocumentRoundTrip",
+        "MetadataVectors",
+        "ParseRefusals"
+      ]
+    },
+    "middleware": {
+      "middleware": [
+        "ACopiedSessionIsNotCached",
+        "AGuardBehindTheMiddlewareAsksOnce",
+        "APublicPageRendersWithoutAVerdict",
+        "RouteConfiguration",
+        "SessionMiddleware",
+        "TheProxiedCallsAreNotProbed"
+      ]
+    },
+    "permission": {
+      "permission": [
+        "ARoleNeedsATeam",
+        "Decide"
+      ]
+    },
+    "port": {
+      "port": [
+        "MemoryCacheAddIfAbsent",
+        "MemoryCacheExpires",
+        "MemoryCacheRefusesWhenFull",
+        "MemoryLockerRunsOneAtATime",
+        "MemoryLockerWaiterGivesUp",
+        "Observe",
+        "WithDefaults"
+      ]
+    },
+    "proof": {
+      "replay": [
+        "ReplayGuard"
+      ],
+      "signature": [
+        "ABoundTokenNeedsTheKeyOfTheSignature",
+        "AReplayAtTheLastMomentIsRefused",
+        "ASecondFormOfTheSignatureIsStillAReplay",
+        "AnEmptyBodyHasADigest",
+        "ReplayProtectionIsOnByDefault",
+        "Signature",
+        "SignatureVectors"
+      ]
+    },
+    "proxy": {
+      "proxy": [
+        "AProbedSharedSessionIsCopied",
+        "ARedirectStaysOnTheApplication",
+        "ASlowServerIsCutOff",
+        "AnAnswerWithoutACookieKeepsItsCacheControl",
+        "AnotherIssuerIsRefusedLikeTheServerRefusesIt",
+        "ForwardedForVectors",
+        "OnlyTheOwnSessionCookieGoesUp",
+        "OtherCallsDoNotGetTheSecret",
+        "ProxyPathVectors",
+        "SigningInOrOutRetiresTheSharedSession",
+        "TheAuthorizationOfTheCallerPasses",
+        "TheCookieOfTheServerBecomesTheOneOfTheApplication",
+        "TheExchangeGetsTheSecretOfTheProject",
+        "TheLoginPathIsSlashLoginByDefault",
+        "TheMetadataOutsideTheReservedPathIsAsked",
+        "TheServerIsToldHowItWasReached",
+        "TheSharedCookieGoesUpWithTheSessionProbeOnly",
+        "WithoutAFixedAddressTheRequestNamesIt"
+      ]
+    },
+    "resource": {
+      "resource": [
+        "ABoundTokenNeedsACheckOfItsKey",
+        "ARoleNeedsAnActiveTeam",
+        "DocumentAndConfiguration",
+        "EveryChallengeNamesTheScopes",
+        "ExpiredAndBoundAndForgedTokens",
+        "Guard"
+      ],
+      "verifier": [
+        "IntrospectionNeedsExpiryIssuerAndStart",
+        "IntrospectionRefusesInactive",
+        "JWTVectors"
+      ]
+    },
+    "session": {
+      "session": [
+        "FreshRenews",
+        "PrincipalAndContext",
+        "RefusedRenewalEndsAStoredSession",
+        "RefusedRenewalKeepsTheCookie",
+        "SwitchTeam",
+        "TheGrantedScopesOfASessionAreThoseOfItsPrincipal"
+      ],
+      "sources": [
+        "AHostedSessionNamesItsUser",
+        "AHostedSessionNeedsItsSettings",
+        "AServerThatIsNotReachedDecidesNothing",
+        "ASessionOfAnotherProjectIsAskedOnce",
+        "ASharedSessionIsCopiedToTheCookieOfTheApplication",
+        "CookieChunksAndLimit",
+        "CookieEnds",
+        "CookieNameVectors",
+        "CookieRoundTrip",
+        "CookieVectorPayloadsAndChunks",
+        "CookieVectors",
+        "OnlyARefusedSharedCookieIsCleared",
+        "ProbeVectors",
+        "ResourceVectorSession",
+        "SignOutEndsTheSessionWithItsCSRFToken",
+        "SignOutRetiresTheSharedSessionOfTheProject",
+        "StoredSession",
+        "TheCookieNameFollowsTheRequest"
+      ],
+      "me": [
+        "MeFailsWhenTheServerRefuses",
+        "MeNeedsASession",
+        "MeReadVectors",
+        "MeSendsTheQueryAndTheNamedProject"
+      ]
+    },
+    "telemetry": {
+      "telemetry": [
+        "MetricNames"
+      ]
+    },
+    "testkit": {
+      "contracts": [
+        "ApplicationContracts",
+        "CredentialAndGrantContracts",
+        "DeciderContract",
+        "KeyContracts",
+        "PortContracts",
+        "ProofAndStepContracts",
+        "SessionContracts"
+      ],
+      "fakes": [
+        "AServiceIsAPrincipalWithoutASession",
+        "ClockAndRandom",
+        "FakeUserIsInTheContextOfItsRequest",
+        "FakeUserRequest",
+        "FixedClockMovesOnlyOnAdvance",
+        "FixedRandomRepeats",
+        "ScriptedTransportFailsAsAsked"
+      ],
+      "issuer": [
+        "FakeIssuerSignsTokens",
+        "TransportAndIssuer"
+      ]
+    },
+    "token": {
+      "client": [
+        "ClientSendsTheTokenToOneOriginOnly"
+      ],
+      "token": [
+        "AResourceWithoutAGrantOnNextgenNeedsALogin",
+        "AccessTokenForAnotherAPI",
+        "AccessTokenForChecksTheAudienceOfANewToken",
+        "AccessTokenForRefusesAResourceThatTheLoginDidNotAskFor",
+        "AssertionAndRevoke",
+        "OnlyZitadelV4NamesTheProjectAndReplacesTheAccessToken",
+        "ResourceVectorAudiences",
+        "ServiceTokensAreCachedUntilTheyExpire"
+      ]
+    },
+    "webhook": {
+      "webhook": [
+        "AChangedHeaderIsStillAReplay",
+        "AReplayAtTheLastMomentIsRefused",
+        "EncryptedBody",
+        "Verify",
+        "WebhookVectors"
+      ]
+    }
+  },
+  "checked": [
+    "go",
+    "php",
+    "rust",
+    "node"
+  ],
+  "exceptions": {
+    "go": {
+      "**/doc.go": "Package documentation, a Go convention.",
+      "**/export_test.go": "Gives the tests of a package its private names, a Go convention.",
+      "errors.go": "Type aliases that keep the public error names in the root package.",
+      "errors_test.go": "Test of errors.go.",
+      "example_test.go": "Go runnable examples of the root package.",
+      "mixups_test.go": "Compile check of testdata/mixups, with no source file.",
+      "parity_test.go": "Compares the public names with parity.json, with no source file.",
+      "internal/": "Helpers that Go hides from users.",
+      "otelauth/": "Its own package, so that the core does not import OpenTelemetry.",
+      "gin/": "Framework module with its own go.mod.",
+      "spec/": "End to end specs, their own module.",
+      "examples/": "Example programs, their own module.",
+      "testdata/": "Source that must not compile.",
+      "dist/": "Build output."
+    },
+    "rust": {
+      "lib.rs": "The crate root.",
+      "vectors.rs": "Reads the shared vectors in tests."
+    },
+    "node": {
+      "src/node/": "Parts that need Node.js, kept out of edge builds.",
+      "test/node/": "Tests of src/node/.",
+      "test/types/": "Compile checks of the types.",
+      "test/index.test.ts": "Test of the public entry points, which Node has as index.ts files.",
+      "src/telemetry/channel.ts": "The diagnostics channel of Node.js.",
+      "src/telemetry/instrument.ts": "Wraps calls for the diagnostics channel.",
+      "test/telemetry/channel.test.ts": "Test of telemetry/channel.ts.",
+      "test/telemetry/instrument.test.ts": "Test of telemetry/instrument.ts."
+    },
+    "php": {
+      "src/Internal/": "Helpers that are not public.",
+      "tests/Internal/": "Tests of src/Internal/.",
+      "tests/Types/": "Compile checks of the types.",
+      "tests/AuthTestCase.php": "Base class of the tests.",
+      "tests/Vectors.php": "Reads the shared vectors in tests.",
+      "tests/ParityTest.php": "Compares the public names with parity.json.",
+      "tests/Port/ZitadelPdoCacheTest.php": "The PDO cache is a PHP adapter, which Go does not have.",
+      "tests/Port/ZitadelRedisCacheTest.php": "The Redis cache is a PHP adapter, which Go does not have."
+    }
+  },
+  "missingModules": {
+    "rust": {
+      "mcp/testkit": "Rust has the MCP contracts in testkit."
+    },
+    "php": {
+      "mcp/testkit": "PHP has the MCP contracts in Testkit."
+    }
+  },
+  "testExceptions": {
+    "go": {},
+    "rust": {},
+    "node": {
+      "auth/auth#DecoratorRunsAfterAllOptions": "Node has no decorator: ZitadelAuthOptions replaces the parts.",
+      "login/login#Loopback": "The loopback login needs Node; test/node/loopback-login.test.ts covers it.",
+      "testkit/fakes#AServiceIsAPrincipalWithoutASession": "Node has no request context that carries a principal; the request of a fake service holds a session cookie."
+    },
+    "php": {
+      "auth/auth#DecoratorRunsAfterAllOptions": "PHP has no decorator: every part is a named argument of ZitadelAuthOptions.",
+      "mcp/gate#AClaimedSessionClosesItsAnonymousStream": "The PHP MCP SDK has no standalone stream: StreamableHttpTransport answers GET with 405, so a claimed session has no anonymous stream to close."
+    }
+  }
+}

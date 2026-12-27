@@ -44,7 +44,7 @@ final class ZitadelRequireTest extends TestCase
         Route::get('/required', $who)->middleware(ZitadelRequire::login());
         Route::get('/authenticated', $who)->middleware('auth:zitadel');
         Route::get('/open', $who);
-        Route::get('/login', $ok)->middleware(ZitadelRequire::login());
+        Route::match(['GET', 'POST'], '/login', $ok)->middleware(ZitadelRequire::login());
         Route::get('/role', $ok)->middleware(ZitadelRequire::role('admin'));
         Route::get('/team-role', $ok)->middleware(ZitadelRequire::role('admin', team: 'other'));
         Route::get('/scope', $ok)->middleware(ZitadelRequire::scope('urn:orders,read'));
@@ -89,9 +89,8 @@ final class ZitadelRequireTest extends TestCase
         yield 'the role' => ['/role', 200];
         yield 'the role in another team' => ['/team-role', 403];
         yield 'a scope with a comma' => ['/scope', 200];
-        yield 'an action without a decider' => ['/can', 403];
-        yield 'a login without a second factor' => ['/mfa', 401];
-        yield 'a login of long ago' => ['/recent', 401];
+        yield 'a login without a second factor' => ['/mfa', 302];
+        yield 'a login of long ago' => ['/recent', 302];
         yield 'no actor' => ['/self', 200];
         yield 'a session at an API' => ['/reject', 200];
     }
@@ -102,21 +101,23 @@ final class ZitadelRequireTest extends TestCase
         $this->actingAsZitadel('ada', ['admin'], ['urn:orders,read'], 'acme')->get($path)->assertStatus($status);
     }
 
-    /** @return iterable<string, array{string}> */
+    /** @return iterable<string, array{string, string}> */
     public static function guarded(): iterable
     {
-        foreach (['/login', '/role', '/scope', '/mfa', '/self', '/reject'] as $path) {
-            yield $path => [$path];
+        // Only the login guard sends a GET to the login page.
+        yield '/login' => ['POST', '/login'];
+        foreach (['/role', '/scope', '/mfa', '/self', '/reject'] as $path) {
+            yield $path => ['GET', $path];
         }
     }
 
     #[DataProvider('guarded')]
-    public function testRefusesACallerWithoutASession(string $path): void
+    public function testRefusesACallerWithoutASession(string $method, string $path): void
     {
         $this->actingAsZitadel();
         $this->unencryptedCookies = [];
 
-        $this->get($path, ['Accept' => 'application/json'])->assertUnauthorized();
+        $this->call($method, $path, server: ['HTTP_ACCEPT' => 'application/json'])->assertUnauthorized();
     }
 
     public function testSendsABrowserToTheLogin(): void
@@ -161,6 +162,7 @@ final class ZitadelRequireTest extends TestCase
     /** @return iterable<string, array{string}> */
     public static function mistakes(): iterable
     {
+        yield 'an action without a decider' => ['/can'];
         yield 'a binding that is no guard' => ['/wrong'];
         yield 'a hand-written parameter' => ['/plain'];
     }
@@ -178,5 +180,18 @@ final class ZitadelRequireTest extends TestCase
     {
         $this->expectException(ZitadelConfigInvalidException::class);
         ZitadelRequire::role('');
+    }
+
+    public function testSendsAGuestOfTheHostedModeToTheLoginPageWithoutALoop(): void
+    {
+        config()->set('zitadel.url', 'https://id.example.com');
+        config()->set('zitadel.project_id', 'abc');
+        config()->set('zitadel.project_secret', 'secret');
+        Route::get('/sign-in', static fn(): string => 'sign in')->middleware('auth:zitadel');
+        config()->set('zitadel.login_path', '/sign-in');
+
+        $this->get('/required')->assertRedirect('/sign-in?next=%2Frequired');
+        $this->get('/authenticated')->assertRedirect('/sign-in?next=%2Fauthenticated');
+        $this->get('/sign-in')->assertStatus(500);
     }
 }

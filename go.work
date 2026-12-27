@@ -7,10 +7,8 @@ use (
 	./apps/terraform-provider
 	./packages/auth-go
 	./packages/auth-go/examples
-	./packages/auth-go/ginauth
-	./packages/auth-go/ginauth/spec
-	./packages/auth-go/mcpauth
-	./packages/auth-go/otelauth
+	./packages/auth-go/gin
+	./packages/auth-go/gin/spec
 	./packages/auth-go/spec
 	./packages/config/defaults
 	./packages/design-tokens

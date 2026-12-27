@@ -1,8 +1,8 @@
-import { readFileSync } from "node:fs";
-import { celSubset, coaz, fillCoaz, ZitadelAuthZenDecider } from "../../src/authzen/authzen.ts";
+import { ZitadelAuthZenDecider } from "../../src/authzen/authzen.ts";
+import { ZitadelPrincipal } from "../../src/dialect/dialect.ts";
+import { ZitadelAction } from "../../src/permission/permission.ts";
 import { createServices } from "../../src/port/port.ts";
 
-const input = { token: { sub: "u" }, params: { arguments: { id: "7", list: [1] } } };
 const question = {
   subject: { type: "identity", id: "u:1" },
   action: "read",
@@ -20,64 +20,40 @@ function setup(answer: unknown, options = {}) {
   return { decider, fetch, body };
 }
 
-describe("celSubset", () => {
-  it.each([
-    ["$token.sub", "u"],
-    ["$params.arguments.id", "7"],
-    ["literal", "literal"],
-    ["$$x", "$x"],
-  ])("fills %s", (expression, value) => {
-    expect(celSubset.evaluate(expression, input)).toEqual({ present: true, value });
-  });
+const endpoint = "https://pdp.example/v1/one";
 
-  it("leaves a missing optional key out", () => {
-    expect(celSubset.evaluate("$token.?client_id", input).present).toBe(false);
-  });
+function discovery(issuer: string, document: Record<string, unknown>) {
+  const fetch = vi.fn<typeof globalThis.fetch>(async (url) =>
+    String(url).includes("authzen-configuration")
+      ? Response.json(document)
+      : Response.json({ decision: true }),
+  );
+  const decider = new ZitadelAuthZenDecider({ issuer, services: createServices({ fetch }) });
+  const asked = () => fetch.mock.calls.map(([url]) => String(url));
+  return { decider, asked };
+}
+const two = [question, { ...question, action: "write" }];
+const asked = {
+  principal: new ZitadelPrincipal({ kind: "user", id: "ada" as never }),
+  subject: ZitadelAction.from("read"),
+  object: { type: "doc", id: "1" },
+};
 
-  it.each([
-    "$token.missing",
-    "$token.constructor",
-    "$other.x",
-    "$token.sub + 'x'",
-    "$params.arguments.list[0]",
-  ])("refuses %s", (expression) => {
-    expect(() => celSubset.evaluate(expression, input)).toThrow("config_invalid (expression)");
-  });
+const answers = (...decisions: boolean[]) => ({
+  evaluations: decisions.map((decision) => ({ decision })),
 });
 
-describe("coaz and fillCoaz", () => {
-  const evaluation = {
-    action: { name: "refund" },
-    resource: { type: "invoice", id: "$params.arguments.id" },
-    context: { agent: "$token.?client_id" },
-  };
-
-  it("builds the meta key and fills the question", () => {
-    expect(coaz({ evaluation })).toHaveProperty(["net.openid.authzen/coaz-mcp"]);
-    expect(fillCoaz(evaluation, input)).toEqual({
-      subject: { type: "identity", id: "u" },
-      action: "refund",
-      resource: { type: "invoice", id: "7" },
-      context: {},
-    });
-  });
-
-  it.each([
-    { subject: { type: "identity", id: "someone" } },
-    { resource: { type: "x", id: "$a.b" } },
-    { for_each: "x" },
-  ])("refuses the mapping %j", (change) => {
-    expect(() => coaz({ evaluation: { ...evaluation, ...change } as never })).toThrow(
-      "config_invalid (coaz)",
-    );
-  });
-});
-
-describe("ZitadelAuthZenDecider", () => {
+describe("Evaluate", () => {
   it("asks one question and reads the decision", async () => {
     const { decider, fetch } = setup({ decision: true });
     await expect(decider.evaluate([question])).resolves.toEqual([{ allowed: true }]);
     expect(String(fetch.mock.calls[0]?.[0])).toBe("https://pdp.example/access/v1/evaluation");
+  });
+
+  it("asks several questions in one call", async () => {
+    const { decider, fetch } = setup(answers(true, false));
+    await expect(decider.evaluate(two)).resolves.toEqual([{ allowed: true }, { allowed: false }]);
+    expect(String(fetch.mock.calls[0]?.[0])).toBe("https://pdp.example/access/v1/evaluations");
   });
 
   it("encodes IDs for OpenFGA", async () => {
@@ -86,10 +62,33 @@ describe("ZitadelAuthZenDecider", () => {
     expect(body().subject).toEqual({ type: "identity", id: "u%3A1" });
   });
 
-  it("denies anything but true", async () => {
+  it("asks one by one where the server has no plural address", async () => {
+    const { decider, fetch } = setup({});
+    fetch
+      .mockResolvedValueOnce(new Response(null, { status: 404 }))
+      .mockResolvedValueOnce(Response.json({ decision: true }))
+      .mockResolvedValueOnce(Response.json({ decision: true }));
+    await expect(decider.evaluate(two)).resolves.toEqual([{ allowed: true }, { allowed: true }]);
+    expect(fetch).toHaveBeenCalledTimes(3);
+  });
+
+  // OpenFGA answers only the questions up to the first no.
+  it("reads a yes and then a no as a refusal of the rest", async () => {
+    const { decider } = setup({ evaluations: [{ decision: true }, { decision: false }] });
+    await expect(decider.evaluate([...two, question])).resolves.toEqual([
+      { allowed: true },
+      { allowed: false },
+      { allowed: false },
+    ]);
+  });
+});
+
+describe("EvaluateFailsClosed", () => {
+  it("fails on anything but a boolean decision", async () => {
     const { decider } = setup({ evaluations: [{ decision: "true" }, { decision: true }] });
-    const answers = await decider.evaluate([question, question]);
-    expect(answers.map((one) => one.allowed)).toEqual([false, true]);
+    await expect(decider.evaluate([question, question])).rejects.toMatchObject({
+      code: "server_unavailable",
+    });
   });
 
   it.each([{ evaluations: [] }, "x"])("fails on the answer %j", async (answer) => {
@@ -107,19 +106,67 @@ describe("ZitadelAuthZenDecider", () => {
     );
   });
 
-  const endpoint = "https://pdp.example/v1/one";
+  it.each([[[true, true, false]], [[true, true, true]]])(
+    "refuses the longer answer %j",
+    async (decisions) => {
+      const { decider } = setup({ evaluations: decisions.map((decision) => ({ decision })) });
+      await expect(decider.evaluate([question, question])).rejects.toMatchObject({
+        code: "server_unavailable",
+      });
+    },
+  );
 
-  function discovery(issuer: string, document: Record<string, unknown>) {
-    const fetch = vi.fn<typeof globalThis.fetch>(async (url) =>
-      String(url).includes("authzen-configuration")
-        ? Response.json(document)
-        : Response.json({ decision: true }),
-    );
-    const decider = new ZitadelAuthZenDecider({ issuer, services: createServices({ fetch }) });
-    const asked = () => fetch.mock.calls.map(([url]) => String(url));
-    return { decider, asked };
-  }
+  it.each([
+    ["status 500", () => new Response("{}", { status: 500 })],
+    ["a redirect", () => new Response(null, { status: 302 })],
+    ["status 201", () => Response.json({ decision: true }, { status: 201 })],
+    ["no decision", () => Response.json({})],
+    ["a text as the decision", () => Response.json({ decision: "true" })],
+    ["not JSON", () => new Response("yes")],
+  ] as const)("fails closed for %s", async (_name, answer) => {
+    const { decider, fetch } = setup({});
+    fetch.mockImplementation(async () => answer());
+    await expect(decider.evaluate([question])).rejects.toThrow();
+  });
+});
 
+describe("DecideAsksForEveryAnswerAndFindsTheDecisionPoint", () => {
+  it("takes a short answer that ends with a no, only for MCP calls", async () => {
+    const answer = { evaluations: [{ decision: false }] };
+    const { decider, body } = setup(answer);
+    await expect(decider.evaluate(two)).resolves.toEqual([{ allowed: false }, { allowed: false }]);
+    expect(body().options).toEqual({ evaluations_semantic: "deny_on_first_deny" });
+  });
+
+  it("asks for every answer of a decision", async () => {
+    const { decider, body } = setup(answers(true, false));
+    await expect(decider.decide([asked, asked])).resolves.toEqual([
+      { allowed: true },
+      { allowed: false },
+    ]);
+    expect(body().options).toEqual({ evaluations_semantic: "execute_all" });
+  });
+
+  it("refuses a short answer to a decision", async () => {
+    const { decider } = setup(answers(false));
+    await expect(decider.decide([asked, asked])).rejects.toThrow();
+  });
+
+  it("refuses a decision without an object", async () => {
+    const { decider } = setup({ decision: true });
+    const { principal, subject } = asked;
+    await expect(decider.decide([{ principal, subject }])).rejects.toMatchObject({
+      code: "config_invalid",
+    });
+  });
+
+  it("fails without a decision point", async () => {
+    const { decider } = discovery("https://a.example", {});
+    await expect(decider.evaluate([question])).rejects.toThrow();
+  });
+});
+
+describe("DiscoveryOfTheDecisionPoint", () => {
   it.each([
     ["https://a.example", "https://a.example/.well-known/authzen-configuration"],
     ["https://a.example/", "https://a.example/.well-known/authzen-configuration"],
@@ -149,61 +196,36 @@ describe("ZitadelAuthZenDecider", () => {
     await expect(decider.evaluate([question])).rejects.toMatchObject({ code: "config_invalid" });
     expect(asked()).toHaveLength(1);
   });
+
+  it.each(["http://localhost:x@evil.example.com", "https://a@pdp.example"])(
+    "refuses the endpoint %s",
+    (address) => {
+      expect(() => setup({}, { endpoint: address })).toThrow("config_invalid (endpoint)");
+    },
+  );
 });
 
-describe("ZitadelAuthZenDecider with several questions", () => {
-  const two = [question, { ...question, action: "write" }];
-
-  it("takes a short answer that ends with a no, only for MCP calls", async () => {
-    const answer = { evaluations: [{ decision: false }] };
-    const { decider, body } = setup(answer);
-    await expect(decider.evaluate(two)).resolves.toEqual([{ allowed: false }, { allowed: false }]);
-    expect(body().options).toEqual({ evaluations_semantic: "deny_on_first_deny" });
+describe("AnAnswerThatIsTooLongIsNoAnswer", () => {
+  it.each([
+    ["more after the answer", '{"decision":true}{"decision":false}'],
+    ["too large", `{"decision":true,"context":"${"a".repeat(2 << 20)}"}`],
+    ["cut off", `{"decision":true}${" ".repeat(2 << 20)}x`],
+  ])("refuses an answer that is %s", async (_name, text) => {
+    const { decider, fetch } = setup({});
+    fetch.mockImplementation(async () => new Response(text));
+    await expect(decider.evaluate([question])).rejects.toMatchObject({
+      code: "server_unavailable",
+    });
   });
+});
 
-  // OpenFGA answers only the questions up to the first no.
-  it("reads a yes and then a no as a refusal of the rest", async () => {
-    const { decider } = setup({ evaluations: [{ decision: true }, { decision: false }] });
-    await expect(decider.evaluate([...two, question])).resolves.toEqual([
+describe("EvaluateAllAsksForEveryAnswer", () => {
+  it("asks for every answer", async () => {
+    const { decider, body } = setup(answers(true, false));
+    await expect(decider.evaluateAll(two)).resolves.toEqual([
       { allowed: true },
       { allowed: false },
-      { allowed: false },
     ]);
-  });
-
-  it("asks one by one where the server has no plural address", async () => {
-    const { decider, fetch } = setup({});
-    fetch
-      .mockResolvedValueOnce(new Response(null, { status: 404 }))
-      .mockResolvedValueOnce(Response.json({ decision: true }))
-      .mockResolvedValueOnce(Response.json({ decision: true }));
-    await expect(decider.evaluate(two)).resolves.toEqual([{ allowed: true }, { allowed: true }]);
-    expect(fetch).toHaveBeenCalledTimes(3);
-  });
-});
-
-const vectors = <T>(name: string): T =>
-  JSON.parse(
-    readFileSync(new URL(`../../../auth-testdata/vectors/${name}.json`, import.meta.url), "utf8"),
-  ) as T;
-
-describe("the shared expression vectors", () => {
-  const file = vectors<{
-    token: unknown;
-    params: unknown;
-    expressions: { expression: string; value?: unknown; absent?: boolean }[];
-    refused: string[];
-  }>("coaz");
-  const run = (expression: string) =>
-    celSubset.evaluate(expression, { token: file.token, params: file.params });
-
-  it.each(file.expressions)("$expression", ({ expression, value, absent }) => {
-    const found = run(`$${expression}`);
-    expect(found.present).toBe(!absent);
-    expect(absent ? undefined : found.value).toEqual(value);
-  });
-
-  it.each(file.refused)("refuses %s", (expression) => {
-    expect(() => run(`$${expression}`)).toThrow();
+    expect(body().options).toEqual({ evaluations_semantic: "execute_all" });
   });
 });

@@ -16,9 +16,14 @@ use Zitadel\Auth\Guard\ZitadelRefuse;
  */
 final readonly class RefuseAll implements ZitadelGuardInterface
 {
+    public function __construct(
+        private int $status = 403,
+        private ZitadelErrorCode $code = ZitadelErrorCode::PermissionMissing,
+    ) {}
+
     #[\Override]
     public function decide(ServerRequestInterface $request): ZitadelRefuse
     {
-        return new ZitadelRefuse(403, ZitadelErrorCode::PermissionMissing);
+        return new ZitadelRefuse($this->status, $this->code);
     }
 }

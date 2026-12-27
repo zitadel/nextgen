@@ -1,11 +1,8 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 
-import {
-  fakeSigner,
-  ZitadelFixedClock,
-  ZitadelFakeIssuer as ZitadelInProcessIssuer,
-} from "../testkit/testkit.ts";
+import { fakeSigner, ZitadelFixedClock } from "../testkit/fakes.ts";
+import { ZitadelFakeIssuer as ZitadelInProcessIssuer } from "../testkit/issuer.ts";
 import { toNodeHandler } from "./node-handler.ts";
 
 // An application on a real port reads the system time, so this server does too.

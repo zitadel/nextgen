@@ -1,6 +1,6 @@
-import { ZitadelAttributes } from "../telemetry/attributes.ts";
+import { ZitadelAttributes } from "../telemetry/telemetry.ts";
 import { observe, server } from "../telemetry/channel.ts";
-import type { ZitadelProofChecker } from "../proof/signature.ts";
+import { checkProofs, type ZitadelProofChecker } from "../proof/signature.ts";
 import { type ZitadelAuth, warn } from "../auth.ts";
 import {
   coazKey,
@@ -10,10 +10,10 @@ import {
 } from "../authzen/authzen.ts";
 import { type ZitadelAssurance, meetsAssurance } from "../authorize/authorize.ts";
 import { ZitadelAccessToken } from "../credential/credential.ts";
-import type {
+import {
   ZitadelPrincipal,
-  ZitadelPrincipalKind,
-  ZitadelTokenVerifier,
+  type ZitadelPrincipalKind,
+  type ZitadelTokenVerifier,
 } from "../dialect/dialect.ts";
 import {
   ZitadelAuthError,
@@ -27,10 +27,12 @@ import {
   type ZitadelResourceUrl,
   ZitadelRole,
   ZitadelScope,
-} from "../identifier/identifiers.ts";
+} from "../identifier/identifier.ts";
 import type { ZitadelCallOptions } from "../port/port.ts";
 import { ZitadelResourceDocument } from "../resource/resource.ts";
-import { accessKey, parseAccess, type ZitadelAccess } from "./access.ts";
+import { type Context, type Entry, ListFilter, maxPages, type Rules } from "./filter.ts";
+import { listings, type Message, open, parseStrict, record, fold } from "./message.ts";
+import { accessKey, parseAccess, type ZitadelAccess } from "./rule.ts";
 import {
   type ZitadelUrlQuestionState,
   type ZitadelToolCall,
@@ -97,9 +99,23 @@ export interface ZitadelMcpGateOptions {
    */
   readonly hosts?: readonly string[] | undefined;
   /**
-   * Default true.
+   * The `Origin` values of browsers that the gate serves, next to the origin of
+   * `resourceUrl`. A request without `Origin` is not from a browser page.
+   */
+  readonly origins?: readonly string[] | undefined;
+  /**
+   * Whether a caller without a token can connect, list the entries that have no
+   * rule and no mapping or are visible to everyone, and read and end a session
+   * that was opened without a token. Default true. At most 1,000 such sessions
+   * are open at a time, one more gets 429.
    */
   readonly anonymousListing?: boolean | undefined;
+  /**
+   * Lists every entry to every caller who can list, also one that the caller
+   * cannot call. A rule can override it per entry. Default false. It never lets
+   * a call pass.
+   */
+  readonly visibleToEveryone?: boolean | undefined;
   /**
    * Read the rules on every request, for a server whose tools differ per caller.
    */
@@ -110,7 +126,8 @@ export interface ZitadelMcpGateOptions {
    */
   readonly proofs?: readonly ZitadelProofChecker[] | undefined;
   /**
-   * Turns on COAZ: every method with a token is asked about.
+   * Turns on COAZ: every method with a token is asked about. A caller without
+   * a token can connect and call public entries without a mapping.
    */
   readonly coaz?: ZitadelCoazEvaluator | undefined;
   /**
@@ -119,90 +136,127 @@ export interface ZitadelMcpGateOptions {
   readonly expressionEvaluator?: ZitadelExpressionEvaluator | undefined;
 }
 
-interface Entry {
-  readonly match: (name: string) => boolean;
-  readonly meta: unknown;
-}
-
-interface Rules {
-  readonly tools: Entry[];
-  readonly prompts: Entry[];
-  readonly resources: Entry[];
-}
-
-type Message = Readonly<Record<string, unknown>>;
-
-const open = new Set([
-  "initialize",
-  "ping",
-  "server/discover",
-  "tools/list",
-  "prompts/list",
-  "resources/list",
-  "resources/templates/list",
-]);
-const protocolKeys = ["method", "params", "name", "uri", "ref"];
-const maxDepth = 64;
+// With the question about the server, one call stays within one batch of 20.
+const maxSubscriptions = 19;
+// What a browser needs of an answer, and what it can send.
+const exposedHeaders = "Mcp-Session-Id, WWW-Authenticate";
+const preflightHeaders: Readonly<Record<string, string>> = {
+  "access-control-allow-methods": "GET, POST, DELETE",
+  "access-control-allow-headers":
+    "Authorization, Content-Type, Accept, DPoP, Last-Event-ID, Mcp-Session-Id, " +
+    "Mcp-Protocol-Version, Mcp-Method, Mcp-Name",
+  "access-control-max-age": "600",
+};
+// A header for one argument of a tool. Its name is only known from the request.
+const parameterHeader = /^mcp-param-[!#$%&'*+.^_`|~0-9a-z-]+$/i;
+const sessionSeconds = 24 * 60 * 60;
+// The most sessions without a token, and how long an unused one counts.
+const maxAnonymous = 1000;
+const idleSeconds = 30 * 60;
+const maxSessionRules = 100;
+const modernProtocol = "2026-07-28";
 
 /**
- * Reads JSON strictly, so that the gate and the SDK never see two different
- * messages: no repeated key, no protocol key in another letter case, and at
- * most 64 levels.
- *
- * @example
- * ```ts
- * const body = parseStrict('{"a":1}');
- * ```
+ * Whether a key differs from a known name only in its letter case. A handler
+ * that reads without case would take it, and the gate would not.
  */
-export function parseStrict(text: string): unknown {
-  const tokens = text.match(/"(?:\\.|[^"\\])*"|[{}[\]:,]/g) ?? [];
-  const value: unknown = JSON.parse(text);
-  const stack: { keys: Set<string> | undefined; key: string }[] = [];
-  for (let index = 0; index < tokens.length; index++) {
-    const token = tokens[index] as string;
-    if (token === "{" || token === "[") {
-      stack.push({ keys: token === "{" ? new Set() : undefined, key: "" });
-      if (stack.length > maxDepth) {
-        throw new SyntaxError("too deep");
-      }
-    } else if (token === "}" || token === "]") {
-      stack.pop();
-    } else if (token.startsWith('"') && tokens[index + 1] === ":") {
-      const object = stack.at(-1);
-      const key = JSON.parse(token) as string;
-      if (object?.keys === undefined || object.keys.has(key)) {
-        throw new SyntaxError("repeated key");
-      }
-      object.keys.add(key);
-      object.key = key;
-      // Arguments of a tool are case-sensitive, so only the protocol levels count.
-      const protocol = stack
-        .slice(0, -1)
-        .every((level) => level.keys === undefined || level.key === "params");
-      const lower = key.toLowerCase();
-      if (protocol && lower !== key && protocolKeys.includes(lower)) {
-        throw new SyntaxError("key in another case");
-      }
+function misspelled(value: unknown, names: readonly string[]): boolean {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  return Object.entries(value).some(
+    ([key, item]) =>
+      (!Array.isArray(value) &&
+        !names.includes(key) &&
+        names.some((name) => fold(name) === fold(key))) ||
+      misspelled(item, names),
+  );
+}
+
+/**
+ * The names of the properties that a schema declares, at any depth.
+ */
+function properties(schema: unknown): readonly string[] {
+  if (typeof schema !== "object" || schema === null) {
+    return [];
+  }
+  const declared = Object.keys(record(record(schema).properties));
+  return [...declared, ...Object.values(schema).flatMap(properties)];
+}
+
+/**
+ * The names of the arguments that the expressions of a mapping read.
+ */
+function mapped(mapping: unknown): readonly string[] {
+  const paths = JSON.stringify(mapping).matchAll(
+    /arguments((?:\??\.\??[A-Za-z_]\w*|\[\s*\\?["'][^"'\\]*\\?["']\s*\])+)/g,
+  );
+  return [...paths].flatMap(([, path]) => path?.match(/[A-Za-z_]\w*/g) ?? []);
+}
+
+/**
+ * Whether a handler reads an address as it is written: no dot or empty
+ * segments, no backslash, fragment or control character, no needless or
+ * separator encoding, a lower case scheme and, for a web address, a lower case
+ * host.
+ */
+function readAsWritten(address: string): boolean {
+  const url = URL.parse(address);
+  if (url === null || /[\p{Cc}\\#]/u.test(address)) {
+    return false;
+  }
+  const scheme = url.protocol.slice(0, -1);
+  let rest = address.slice(scheme.length + 1);
+  if (!address.startsWith(`${scheme}:`)) {
+    return false;
+  }
+  if (rest.startsWith("//")) {
+    const host = /^\/\/([^/?]*)/.exec(rest)?.[1] ?? "";
+    // In other schemes the host is an identifier, whose letter case counts.
+    if (["http", "https", "ws", "wss", "file"].includes(scheme) && host !== host.toLowerCase()) {
+      return false;
+    }
+    rest = rest.slice(2 + host.length);
+  }
+  for (let at = address.indexOf("%"); at >= 0; at = address.indexOf("%", at + 1)) {
+    const hex = address.slice(at + 1, at + 3);
+    const code = /^[0-9A-Fa-f]{2}$/.test(hex) ? Number.parseInt(hex, 16) : 0;
+    if (code < 0x20 || code === 0x7f || /[/\\%\-._~0-9A-Za-z]/.test(String.fromCharCode(code))) {
+      return false;
     }
   }
-  return value;
+  const segments = (rest.split("?")[0] as string).split("/");
+  return segments.every(
+    (segment, at) =>
+      segment !== "." &&
+      segment !== ".." &&
+      (segment !== "" || at === 0 || at === segments.length - 1),
+  );
 }
 
-function record(value: unknown): Message {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-    ? (value as Message)
-    : {};
-}
-
-function template(uri: string): (name: string) => boolean {
-  const parts = uri.split(/(\{[^}]*\})/).map((part) => {
-    if (!part.startsWith("{")) {
-      return part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    }
-    return /^\{[+#]/.test(part) ? ".*" : "[^/?#]*";
-  });
-  const pattern = new RegExp(`^${parts.join("")}$`);
-  return (name) => name === uri || pattern.test(name);
+/**
+ * An address in one form for all its spellings: decoded, without its query,
+ * and without empty and dot segments, also where the host is one.
+ */
+function bare(address: string): string {
+  // A user before the host names the same resource.
+  const href = (URL.parse(address)?.href ?? address).replace(/^([^:/?#]+:\/\/)[^/?#]*@/, "$1");
+  let path = href.split("?")[0] as string;
+  try {
+    path = decodeURIComponent(path);
+  } catch {
+    // It stays as it is written.
+  }
+  const colon = path.indexOf(":") + 1;
+  const segments = path
+    .slice(colon)
+    .split("/")
+    .filter((segment) => segment !== "" && segment !== "." && segment !== "..");
+  // So does a host with a trailing dot.
+  if (path.slice(colon).startsWith("//") && segments[0] !== undefined) {
+    segments[0] = segments[0].replace(/\.*(?::(?=$))?$/, "").replace(/\.+(?=:\d+$)/, "");
+  }
+  return `${path.slice(0, colon)}${segments.join("/")}`;
 }
 
 /**
@@ -231,6 +285,27 @@ async function readLimited(
 }
 
 /**
+ * The caller that the gate checked, or `undefined` for a call without a token.
+ *
+ * @example
+ * ```ts
+ * const principal = caller(ctx);
+ * ```
+ */
+export function caller(context: {
+  readonly http?:
+    | {
+        readonly authInfo?:
+          | { readonly extra?: Readonly<Record<string, unknown>> | undefined }
+          | undefined;
+      }
+    | undefined;
+}): ZitadelPrincipal | undefined {
+  const principal = context.http?.authInfo?.extra?.principal;
+  return principal instanceof ZitadelPrincipal ? principal : undefined;
+}
+
+/**
  * Checks every MCP request before the SDK runs it, and serves the metadata of
  * the MCP server, RFC 9728.
  *
@@ -250,8 +325,17 @@ export class ZitadelMcpGate {
   readonly #bodyLimit: number;
   readonly #hosts: ReadonlySet<string>;
   readonly #callers: readonly ZitadelPrincipalKind[];
+  readonly #origins: ReadonlySet<string>;
   readonly #questions: ZitadelUrlQuestions;
+  readonly #lists: ListFilter;
   #rules: Promise<Rules> | undefined;
+  readonly #refusals = new WeakMap<Response, ZitadelErrorCode>();
+  // The sessions that were opened without a token, and when each was last used.
+  readonly #anonymous = new Map<string, number>();
+  // What ends the streams that were opened without a token, by session.
+  readonly #streams = new Map<string, Set<() => void>>();
+  // The rules of a server that lists them only inside a session.
+  readonly #sessions = new Map<string, Promise<Rules>>();
 
   /**
    * @throws ZitadelAuthError `config_invalid`
@@ -281,15 +365,38 @@ export class ZitadelMcpGate {
       // Every token for a shared audience works at each server that accepts it.
       warn(invalid("audiences"));
     }
+    if (![undefined, true, false].includes(options.visibleToEveryone)) {
+      throw invalid("visibleToEveryone");
+    }
+    const origins = [resource.origin, ...(options.origins ?? [])].map(
+      (one) => URL.parse(one)?.origin,
+    );
+    if (origins.some((one) => one === undefined || one === "null")) {
+      throw invalid("origins");
+    }
+    this.#origins = new Set(origins as string[]);
+    this.#resource = resource;
     this.#auth = auth;
     this.#handler = handler;
     this.#options = options;
-    this.#resource = resource;
     this.#metadataUrl = metadataUrl;
     this.#bodyLimit = limit;
-    this.#hosts = new Set((options.hosts ?? [resource.host]).map((host) => host.toLowerCase()));
+    this.#hosts = new Set((options.hosts ?? [resource.host]).map((host) => this.#hostOf(host)));
     this.#callers = options.callers ?? ["user"];
     this.#questions = new ZitadelUrlQuestions(auth, options.resourceUrl);
+    this.#lists = new ListFilter({
+      coaz: options.coaz,
+      visibleToEveryone: options.visibleToEveryone,
+      changed: () => {
+        this.#rules = undefined;
+        this.#sessions.clear();
+      },
+      load: (as, context) => this.#load(as, context),
+      call: (method, params, as, context) => this.#call(method, params, as, context),
+      mayCall: (meta, principal, list) => this.#mayCall(meta, principal, list),
+      questionsOf: (principal, message, mappings) =>
+        this.#questionsOf(principal, message, mappings),
+    });
   }
 
   /**
@@ -353,7 +460,18 @@ export class ZitadelMcpGate {
   /**
    * The metadata document, for a router that routes by path.
    */
-  readonly metadata = async (): Promise<Response> => {
+  readonly metadata = async (): Promise<Response> =>
+    new ZitadelResourceDocument({
+      resource: this.#options.resourceUrl,
+      issuers: [this.#auth.issuer],
+      scopes: (await this.#scopes()).map((scope) => ZitadelScope.from(scope)),
+    }).toResponse();
+
+  /**
+   * The scopes of the gate and of all rules. A server whose rules cannot be
+   * read has only those of the gate.
+   */
+  async #scopes(): Promise<string[]> {
     const rules = await this.#load(undefined).catch(() => undefined);
     const scopes = new Set((this.#options.scopes ?? []).map(String));
     for (const entry of [rules?.tools, rules?.prompts, rules?.resources].flat()) {
@@ -363,55 +481,90 @@ export class ZitadelMcpGate {
         scopes.add(String(scope));
       }
     }
-    return new ZitadelResourceDocument({
-      resource: this.#options.resourceUrl,
-      issuers: [this.#auth.issuer],
-      scopes: [...scopes].map((scope) => ZitadelScope.from(scope)),
-    }).toResponse();
-  };
-
-  // A token that is bound to a key is never accepted as a bearer token without its checker.
-  async #checkProofs(request: Request, principal: ZitadelPrincipal): Promise<void> {
-    const { proofs = [] } = this.#options;
-    if (principal.claims.cnf !== undefined && proofs.length === 0) {
-      throw new ZitadelAuthError("proof_invalid", {});
-    }
-    for (const checker of proofs) {
-      await checker.check(request, principal.claims, { signal: request.signal });
-    }
+    return [...scopes];
   }
 
-  readonly fetch = async (request: Request): Promise<Response> => {
+  /**
+   * Every 401 says which scopes a new login can ask for. A refusal that knows
+   * the scopes of its entry has them already.
+   */
+  async #withScopes(response: Response): Promise<Response> {
+    const challenge = response.headers.get("www-authenticate");
+    if (response.status !== 401 || challenge === null || challenge.includes('scope="')) {
+      return response;
+    }
+    const scopes = await this.#scopes();
+    if (scopes.length > 0) {
+      response.headers.set(
+        "www-authenticate",
+        challenge.replace("resource_metadata=", `scope="${scopes.join(" ")}", resource_metadata=`),
+      );
+    }
+    return response;
+  }
+
+  readonly fetch = async (request: Request): Promise<Response> =>
+    this.#shared(request, await this.#withScopes(await this.#serve(request)));
+
+  /**
+   * Lets the page of an allowed origin read the answer.
+   */
+  #shared(request: Request, response: Response): Response {
+    const origin = request.headers.get("origin");
+    // The metadata document is open to every origin.
+    if (
+      origin === null ||
+      !this.#allowsOrigin(origin) ||
+      new URL(request.url).pathname === new URL(this.#metadataUrl).pathname
+    ) {
+      return response;
+    }
+    const shared = new Response(response.body, response);
+    shared.headers.set("access-control-allow-origin", origin);
+    shared.headers.set("access-control-expose-headers", exposedHeaders);
+    shared.headers.append("vary", "Origin");
+    return shared;
+  }
+
+  /**
+   * A browser leaves out a default port, other callers can write it.
+   */
+  #allowsOrigin(header: string): boolean {
+    // Only scheme, host and port: a user or a path makes it no origin.
+    const bare = /^[a-z][a-z0-9+.-]*:\/\/[^/?#@\\]+$/i.test(header);
+    const origin = bare ? URL.parse(header)?.origin : undefined;
+    return origin !== undefined && this.#origins.has(origin);
+  }
+
+  #hostOf(host: string): string {
+    const port = this.#resource.protocol === "https:" ? ":443" : ":80";
+    const lower = host.toLowerCase();
+    return lower.endsWith(port) ? lower.slice(0, -port.length) : lower;
+  }
+
+  async #serve(request: Request): Promise<Response> {
     const url = new URL(request.url);
     if (request.method === "GET" && url.pathname === new URL(this.#metadataUrl).pathname) {
       return this.metadata();
     }
     const host = request.headers.get("host") ?? url.host;
-    if (!this.#hosts.has(host.toLowerCase())) {
+    if (!this.#hosts.has(this.#hostOf(host))) {
       return new Response(null, { status: 421 });
     }
-    const header = request.headers.get("authorization");
-    const found = header === null ? null : /^Bearer +([A-Za-z0-9._~+/=-]+)$/i.exec(header);
-    if (url.searchParams.has("access_token") || (header !== null && found === null)) {
-      return this.#refuse(400, "token_invalid", { error: "invalid_request" });
+    const origin = request.headers.get("origin");
+    if (origin !== null && !this.#allowsOrigin(origin)) {
+      return new Response(null, { status: 403 });
     }
-    let principal: ZitadelPrincipal | undefined;
-    if (found?.[1] !== undefined) {
-      try {
-        principal = await this.#verify(found[1], request.signal);
-        await this.#checkProofs(request, principal);
-      } catch (error) {
-        if (!ZitadelAuthError.is(error)) {
-          throw error;
-        }
-        return error.temporary
-          ? this.#response(refuse(503, error.code, { headers: { "retry-after": "1" } }))
-          : this.#refuse(401, error.code, { error: "invalid_token" });
-      }
+    // A browser sends no token with a preflight.
+    if (
+      origin !== null &&
+      request.method === "OPTIONS" &&
+      request.headers.has("access-control-request-method")
+    ) {
+      return new Response(null, { status: 204, headers: preflight(request) });
     }
     let body: Uint8Array<ArrayBuffer> | undefined;
     let parsed: unknown;
-    const calls = new Map<unknown, ZitadelToolCall>();
     if (request.method === "POST") {
       body = await readLimited(request, this.#bodyLimit);
       if (body === undefined) {
@@ -422,13 +575,91 @@ export class ZitadelMcpGate {
       } catch {
         return new Response(null, { status: 400 });
       }
+    }
+    const { method } = record(parsed);
+    if (method !== "tools/call") {
+      return this.#handle(request, url, body, parsed, {});
+    }
+    // A refused call has a span too, with its reason. The tool is only named
+    // when the server knows it, because any other name is free text.
+    const attributes = {
+      [ZitadelAttributes.mcpMethod]: method,
+      ...server(this.#auth.issuer),
+    };
+    return observe(ZitadelAttributes.spanMcpCall, attributes, async (published) => {
+      const response = await this.#handle(request, url, body, parsed, published);
+      const code =
+        this.#refusals.get(response) ??
+        (response.status >= 500
+          ? "server_unavailable"
+          : response.status >= 400
+            ? "token_invalid"
+            : undefined);
+      if (code !== undefined) {
+        throw new Refused(code, response);
+      }
+      return response;
+    }).catch((error: unknown) => {
+      if (error instanceof Refused) {
+        return error.response;
+      }
+      throw error;
+    });
+  }
+
+  async #handle(
+    request: Request,
+    url: URL,
+    body: Uint8Array<ArrayBuffer> | undefined,
+    message: unknown,
+    attributes: Record<string, unknown>,
+  ): Promise<Response> {
+    let parsed = message;
+    const header = request.headers.get("authorization");
+    const found = header === null ? null : /^Bearer +([A-Za-z0-9._~+/=-]+)$/i.exec(header);
+    if (url.searchParams.has("access_token") || (header !== null && found === null)) {
+      return this.#refuse(400, "token_invalid", { error: "invalid_request" });
+    }
+    let principal: ZitadelPrincipal | undefined;
+    if (found?.[1] !== undefined) {
+      try {
+        principal = await this.#verify(found[1], request.signal);
+        await checkProofs(this.#options.proofs ?? [], request, principal.claims);
+      } catch (error) {
+        if (!ZitadelAuthError.is(error)) {
+          throw error;
+        }
+        return error.temporary
+          ? this.#response(refuse(503, error.code, { headers: { "retry-after": "1" } }), error.code)
+          : this.#refuse(401, error.code, { error: "invalid_token" });
+      }
+    }
+    const session = request.headers.get("mcp-session-id");
+    const calls = new Map<unknown, ZitadelToolCall>();
+    let context: Context | undefined;
+    const version = request.headers.get("mcp-protocol-version");
+    if (request.method === "POST") {
       // MCP has no batches, and one rule check for many messages invites mistakes.
       if (Array.isArray(parsed)) {
         return new Response(null, { status: 400 });
       }
+      // The gate reads all pages itself, so a client has no cursor to send. A
+      // guessed one could still ask about hidden names.
+      const { method, params } = record(parsed);
+      if (Object.hasOwn(listings, String(method)) && record(params).cursor !== undefined) {
+        const { cursor: _dropped, ...rest } = record(params);
+        parsed = { ...record(parsed), params: rest };
+        body = new TextEncoder().encode(JSON.stringify(parsed));
+      }
       const messages = [parsed];
       const caller = principal && authInfo(principal, found?.[1] as string);
       const decisions: { message: Message; mappings: unknown[] }[] = [];
+      // The rules can be read in the session, but only in one that is owned.
+      const stranger =
+        session === null ? undefined : await this.#checkSession(session, principal, request.signal);
+      if (session !== null && stranger === undefined) {
+        context = { session, version };
+      }
       for (const one of messages) {
         const { id, method, params } = record(one);
         if (method === "tools/call") {
@@ -441,12 +672,22 @@ export class ZitadelMcpGate {
         }
         for (const message of targets) {
           const mappings: unknown[] = [];
-          const refused = await this.#check(message, principal, caller, mappings);
+          const refused = await this.#check(message, principal, caller, mappings, context);
           if (refused !== undefined) {
-            return refused;
+            // A client must learn that its session is gone, so that it starts
+            // a new one. Without the session the rules can be unreadable.
+            return refused.status === 503 ? (stranger ?? refused) : refused;
           }
-          decisions.push({ message, mappings });
+          for (const asked of asServed(message)) {
+            decisions.push({ message: asked, mappings });
+          }
         }
+      }
+      if (stranger !== undefined) {
+        return stranger;
+      }
+      if (session === null && principal === undefined && this.#crowded()) {
+        return new Response(null, { status: 429 });
       }
       // The policy decision point is asked last, when every rule has passed.
       for (const { message, mappings } of decisions) {
@@ -455,13 +696,27 @@ export class ZitadelMcpGate {
           return refused;
         }
       }
-    } else if (principal === undefined) {
+    } else if (
+      // A GET reads the stream of a session and a DELETE ends it. Neither needs
+      // a token for a session that was opened without one.
+      principal === undefined &&
+      !(
+        (this.#options.anonymousListing ?? true) &&
+        (request.method === "GET" || request.method === "DELETE")
+      )
+    ) {
       return this.#refuse(401, "login_required");
     } else {
-      const refused = this.#checkCaller(principal);
+      const refused = principal && this.#checkCaller(principal);
       if (refused !== undefined) {
         return refused;
       }
+      const stranger =
+        session === null ? undefined : await this.#checkSession(session, principal, request.signal);
+      if (stranger !== undefined) {
+        return stranger;
+      }
+      context = session === null ? undefined : { session, version };
     }
     const forwarded = new Request(request.url, {
       method: request.method,
@@ -477,48 +732,254 @@ export class ZitadelMcpGate {
         ...(parsed !== undefined && { parsedBody: parsed }),
       });
     const [call] = calls.values();
-    const answer = await (call === undefined
-      ? run()
-      : observe(
-          ZitadelAttributes.spanMcpCall,
-          {
-            [ZitadelAttributes.mcpMethod]: "tools/call",
-            [ZitadelAttributes.mcpTool]: call.name,
-            ...server(this.#auth.issuer),
-          },
-          run,
-        ));
-    return this.#watch(answer);
-  };
+    if (call !== undefined) {
+      attributes[ZitadelAttributes.mcpTool] = call.name;
+    }
+    let answer = await run();
+    if (request.method === "GET" && principal === undefined && session !== null && answer.ok) {
+      answer = await this.#endWhenClaimed(await this.#sessionKey(session), answer);
+    }
+    if (request.method === "DELETE" && session !== null && answer.ok) {
+      this.#anonymous.delete(await this.#sessionKey(session));
+    }
+    const made = answer.headers.get("mcp-session-id");
+    if (made !== null && made !== session) {
+      const refused = await this.#bindSession(made, principal);
+      if (refused !== undefined) {
+        await answer.body?.cancel();
+        return refused;
+      }
+    }
+    const method = String(record(parsed).method ?? "");
+    return this.#lists.filtered(answer, {
+      listing: Object.hasOwn(listings, method) ? listings[method] : undefined,
+      principal,
+      listAs: principal && authInfo(principal, found?.[1] as string),
+      context,
+      id: record(parsed).id,
+      signal: request.signal,
+    });
+  }
+
+  async #sessionKey(session: string): Promise<string> {
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(session));
+    const hex = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0"));
+    return `zitadel:mcp:session:${hex.join("")}`;
+  }
+
+  /**
+   * A session that was opened without a token goes to the first caller with one,
+   * so that a client can log in without a new session. After that it never
+   * changes its owner. Anybody else learns nothing about it, so the answer is
+   * the one for an unknown session.
+   */
+  async #checkSession(
+    session: string,
+    principal: ZitadelPrincipal | undefined,
+    signal: AbortSignal,
+  ): Promise<Response | undefined> {
+    const mine = ownerOf(principal);
+    const unknown = () => this.#refused(new Response(null, { status: 404 }), "permission_missing");
+    try {
+      const key = await this.#sessionKey(session);
+      const { cache, locker } = this.#auth.services;
+      const owner = await cache.get(key);
+      if (owner === mine && principal !== undefined) {
+        this.#anonymous.delete(key);
+        return this.#bindSession(session, principal);
+      }
+      if (owner !== "anonymous") {
+        return unknown();
+      }
+      // Under a lock, so that no late write undoes a claim.
+      return await locker.withLock(
+        key,
+        async (lease) => {
+          const now = await cache.get(key);
+          if (now !== "anonymous" && now !== mine) {
+            return unknown();
+          }
+          // A caller that the gate refuses anyway claims nothing.
+          if (principal === undefined || this.#checkCaller(principal) === undefined) {
+            await cache.put(key, mine, sessionSeconds, { signal: lease });
+            if (principal !== undefined) {
+              this.#anonymous.delete(key);
+              this.#endStreams(key);
+            } else if (this.#anonymous.has(key)) {
+              this.#anonymous.set(key, this.#auth.services.clock.now().getTime());
+            }
+          }
+          return undefined;
+        },
+        { leaseSeconds: 10, waitSeconds: 5, signal },
+      );
+    } catch (error) {
+      warn(error);
+      return this.#unavailable();
+    }
+  }
+
+  /**
+   * A stream that was opened without a token ends when its session gets an
+   * owner, so that whoever opened it reads nothing of that caller.
+   */
+  async #endWhenClaimed(key: string, answer: Response): Promise<Response> {
+    if (answer.body === null) {
+      return answer;
+    }
+    const reader = (answer.body as ReadableStream<Uint8Array>).getReader();
+    const streams = this.#streams;
+    let open = true;
+    let end = (): void => {};
+    const close = () => {
+      open = false;
+      const ends = streams.get(key);
+      ends?.delete(end);
+      if (ends?.size === 0) {
+        streams.delete(key);
+      }
+    };
+    const body = new ReadableStream<Uint8Array>({
+      start: (controller) => {
+        end = () => {
+          close();
+          controller.close();
+          void reader.cancel().catch(warn);
+        };
+        streams.set(key, (streams.get(key) ?? new Set()).add(end));
+      },
+      pull: async (controller) => {
+        const { done, value } = await reader.read();
+        if (!open) {
+          return;
+        }
+        if (done) {
+          close();
+          controller.close();
+        } else {
+          controller.enqueue(value);
+        }
+      },
+      cancel: async (reason) => {
+        close();
+        await reader.cancel(reason);
+      },
+    });
+    // A claim may have come between the check of the session and here.
+    try {
+      if ((await this.#auth.services.cache.get(key)) !== "anonymous") {
+        end();
+      }
+    } catch (error) {
+      warn(error);
+      end();
+    }
+    return new Response(body, answer);
+  }
+
+  #endStreams(key: string): void {
+    for (const end of this.#streams.get(key) ?? []) {
+      end();
+    }
+  }
+
+  async #bindSession(
+    session: string,
+    principal: ZitadelPrincipal | undefined,
+  ): Promise<Response | undefined> {
+    try {
+      const key = await this.#sessionKey(session);
+      await this.#auth.services.cache.put(key, ownerOf(principal), sessionSeconds);
+      if (principal === undefined) {
+        this.#anonymous.set(key, this.#auth.services.clock.now().getTime());
+      }
+    } catch (error) {
+      warn(error);
+      return this.#unavailable();
+    }
+    return undefined;
+  }
+
+  /**
+   * Whether there is no room for one more session without a token. An idle one
+   * is closed by the SDK, so it does not count.
+   */
+  #crowded(): boolean {
+    const idle = this.#auth.services.clock.now().getTime() - idleSeconds * 1000;
+    for (const [key, seen] of this.#anonymous) {
+      if (seen < idle) {
+        this.#anonymous.delete(key);
+      }
+    }
+    return this.#anonymous.size >= maxAnonymous;
+  }
+
+  #unavailable(): Response {
+    return this.#response(
+      refuse(503, "server_unavailable", { headers: { "retry-after": "1" } }),
+      "server_unavailable",
+    );
+  }
+
+  #questionsOf(
+    principal: ZitadelPrincipal,
+    message: Message,
+    mappings: readonly unknown[],
+  ): ReturnType<typeof questionsOf> {
+    return questionsOf({
+      principal,
+      message,
+      mappings,
+      audiences: [
+        String(this.#options.resourceUrl),
+        ...(this.#options.audiences ?? []).map(String),
+      ],
+      evaluator: this.#options.expressionEvaluator,
+    });
+  }
+
+  /**
+   * Whether a call of the entry can pass. A missing scope or a weak login stays
+   * in the list, because the refusal of the call tells the client how to get it.
+   */
+  #mayCall(meta: unknown, principal: ZitadelPrincipal | undefined, list: keyof Rules): boolean {
+    const { [coazKey]: mapping, [accessKey]: value } = record(meta);
+    const { coaz } = this.#options;
+    if (mapping !== undefined && (coaz === undefined || principal === undefined)) {
+      return false;
+    }
+    let access: ZitadelAccess;
+    try {
+      access = value === undefined ? {} : parseAccess(value);
+    } catch {
+      return false;
+    }
+    if (access.public === true) {
+      return true;
+    }
+    if (principal === undefined || (access.team?.argument !== undefined && list === "resources")) {
+      return false;
+    }
+    const needsTeam = access.team?.required === true || access.team?.argument !== undefined;
+    return (
+      this.#isCaller(access, principal) &&
+      hasRole(access, principal) &&
+      !(needsTeam && principal.team === undefined) &&
+      // A service has no login, so no new login can help it.
+      !(principal.kind === "service" && this.#checkLogin(access, principal, []) !== undefined)
+    );
+  }
+
+  #isCaller(access: ZitadelAccess, principal: ZitadelPrincipal): boolean {
+    return (
+      this.#callers.includes(principal.kind) &&
+      (access.callers ?? this.#callers).includes(principal.kind)
+    );
+  }
 
   /**
    * Forgets the rules when the server says that its lists changed.
    */
-  #watch(response: Response): Response {
-    if (
-      response.body === null ||
-      !response.headers.get("content-type")?.startsWith("text/event-stream")
-    ) {
-      return response;
-    }
-    const decoder = new TextDecoder();
-    let tail = "";
-    const body = response.body.pipeThrough(
-      new TransformStream<Uint8Array, Uint8Array>({
-        transform: (chunk, controller) => {
-          const text = tail + decoder.decode(chunk, { stream: true });
-          if (/"notifications\/(tools|prompts|resources)\/list_changed"/.test(text)) {
-            this.#rules = undefined;
-          }
-          // A name can be cut between two chunks.
-          tail = text.slice(-48);
-          controller.enqueue(chunk);
-        },
-      }),
-    );
-    return new Response(body, response);
-  }
-
   #verify(token: string, signal: AbortSignal): Promise<ZitadelPrincipal> {
     const audiences = this.#options.audiences ?? [
       this.#options.resourceUrl as string as ZitadelAudience,
@@ -530,11 +991,20 @@ export class ZitadelMcpGate {
     );
   }
 
-  #response(refused: ZitadelRefuse): Response {
-    return (
+  #response(refused: ZitadelRefuse, code: ZitadelErrorCode): Response {
+    return this.#refused(
       refused.problem?.toResponse(refused.headers) ??
-      new Response(null, { status: refused.status, headers: refused.headers })
+        new Response(null, { status: refused.status, headers: refused.headers }),
+      code,
     );
+  }
+
+  /**
+   * Keeps why the gate refuses, for the span of the call.
+   */
+  #refused(response: Response, code: ZitadelErrorCode): Response {
+    this.#refusals.set(response, code);
+    return response;
   }
 
   #refuse(
@@ -548,7 +1018,10 @@ export class ZitadelMcpGate {
         ? new ZitadelChallenge({ ...values, resourceMetadata: this.#metadataUrl })
         : undefined;
     // Only a broken rule has a body, the fault is in the server.
-    return this.#response(refuse(status, code, { challenge, problemDetails: status === 500 }));
+    return this.#response(
+      refuse(status, code, { challenge, problemDetails: status === 500 }),
+      code,
+    );
   }
 
   /**
@@ -573,6 +1046,7 @@ export class ZitadelMcpGate {
     principal: ZitadelPrincipal | undefined,
     listAs: ZitadelMcpAuthInfo | undefined,
     mappings: unknown[],
+    context: Context | undefined,
   ): Promise<Response | undefined> {
     const method = message.method;
     const params = record(message.params);
@@ -593,12 +1067,19 @@ export class ZitadelMcpGate {
       if (principal !== undefined) {
         return this.#checkCaller(principal);
       }
-      return anonymous ? undefined : this.#refuse(401, "login_required");
+      // A caller without a token has no subject for the decision point.
+      // A list is cut down to the open entries, so it needs no decision.
+      const decided =
+        this.#options.coaz !== undefined &&
+        needsDecision(method) &&
+        !Object.hasOwn(listings, String(method));
+      return anonymous && !decided ? undefined : this.#refuse(401, "login_required");
     }
     let rules: Rules;
     let entries: ZitadelAccess[];
+    const names: string[] = [];
     try {
-      rules = await this.#load(principal === undefined ? undefined : listAs);
+      rules = await this.#load(principal === undefined ? undefined : listAs, context);
       // The SDK can look a URI up in its normal form, so both forms count.
       const forms = typeof named.name === "string" ? [named.name] : [];
       const normal =
@@ -608,26 +1089,63 @@ export class ZitadelMcpGate {
       if (normal !== undefined) {
         forms.push(normal);
       }
-      const matches = rules[named.list].filter((entry) => forms.some((form) => entry.match(form)));
-      if (matches.length === 0) {
+      const find = () =>
+        rules[named.list].filter((entry) => forms.some((form) => entry.match(form)));
+      let matches = find();
+      if (matches.length === 0 && !this.#options.rulesPerRequest) {
+        // The server can have an entry since the rules were read.
+        this.#rules = undefined;
+        rules = await this.#load(principal === undefined ? undefined : listAs, context);
+        matches = find();
+      }
+      // A completion names a template as text. Every other method is served in the normal form.
+      const served = method === "completion/complete" ? undefined : normal;
+      // A template can match another spelling of a single resource, whose
+      // rule a handler would then not get. A completion names a template.
+      const address = named.list === "resources" && method !== "completion/complete";
+      const written = address ? forms[0] : undefined;
+      const single = rules.resources.flatMap((entry) => entry.address ?? []);
+      const disguised =
+        written !== undefined &&
+        !single.includes(written) &&
+        (!readAsWritten(written) || single.some((other) => bare(other) === bare(written)));
+      if (
+        matches.length === 0 ||
+        disguised ||
+        (served !== undefined && !matches.some((entry) => entry.match(served)))
+      ) {
         return principal === undefined
           ? this.#refuse(401, "login_required")
           : this.#refuse(403, "permission_missing");
       }
       entries = matches.map((entry) => {
         const mapping = record(entry.meta)[coazKey];
-        if (this.#options.coaz !== undefined && mapping !== undefined) {
+        if (mapping !== undefined) {
+          // A mapping that nobody checks must not let the call pass.
+          if (this.#options.coaz === undefined) {
+            throw new ZitadelAuthError("config_invalid", { field: "coaz" });
+          }
           coazQuestions(mapping);
           mappings.push(mapping);
         }
         const value = record(entry.meta)[accessKey];
-        return value === undefined ? {} : parseAccess(value);
+        const access = value === undefined ? {} : parseAccess(value);
+        const team = access.team?.argument;
+        names.push(...entry.names, ...(team === undefined ? [] : [team]));
+        names.push(...(mapping === undefined ? [] : mapped(mapping)));
+        return access;
       });
     } catch (error) {
       warn(error);
       return ZitadelAuthError.is(error, "config_invalid")
         ? this.#refuse(500, "config_invalid")
-        : this.#response(refuse(503, "server_unavailable", { headers: { "retry-after": "1" } }));
+        : this.#response(
+            refuse(503, "server_unavailable", { headers: { "retry-after": "1" } }),
+            "server_unavailable",
+          );
+    }
+    if (principal === undefined && mappings.length > 0) {
+      return this.#refuse(401, "login_required");
     }
     for (const access of entries) {
       const refused = this.#apply(access, principal, record(params.arguments), named.list);
@@ -635,7 +1153,10 @@ export class ZitadelMcpGate {
         return refused;
       }
     }
-    return undefined;
+    const takes = method === "tools/call" || method === "prompts/get";
+    return takes && misspelled(params.arguments, names)
+      ? new Response(null, { status: 400 })
+      : undefined;
   }
 
   /**
@@ -647,37 +1168,35 @@ export class ZitadelMcpGate {
     mappings: readonly unknown[],
     request: Request,
   ): Promise<Response | undefined> {
-    const { coaz, expressionEvaluator } = this.#options;
+    const { coaz } = this.#options;
     if (coaz === undefined || !needsDecision(message.method)) {
       return undefined;
     }
     const { id } = message;
     try {
-      const questions = questionsOf({
-        principal,
-        message,
-        mappings,
-        audiences: [
-          String(this.#options.resourceUrl),
-          ...(this.#options.audiences ?? []).map(String),
-        ],
-        evaluator: expressionEvaluator,
-      });
+      const questions = this.#questionsOf(principal, message, mappings);
       if (questions === undefined) {
-        return coazError(id, -32001);
+        return this.#coaz(id, -32001);
       }
       if (questions.some((one) => one.resource.id === "")) {
-        return coazError(id, -32602);
+        return this.#coaz(id, -32602);
       }
       const answers = await coaz.evaluate(questions, { signal: request.signal });
       if (answers.length !== questions.length) {
-        return coazError(id, -32603);
+        return this.#coaz(id, -32603);
       }
-      return answers.every((one) => one.allowed) ? undefined : coazError(id, -32001);
+      return answers.every((one) => one.allowed) ? undefined : this.#coaz(id, -32001);
     } catch (error) {
       warn(error);
-      return coazError(id, ZitadelAuthError.is(error, "config_invalid") ? -32602 : -32603);
+      return this.#coaz(id, ZitadelAuthError.is(error, "config_invalid") ? -32602 : -32603);
     }
+  }
+
+  #coaz(id: unknown, code: -32001 | -32602 | -32603): Response {
+    return this.#refused(
+      coazError(id, code),
+      code === -32602 ? "config_invalid" : "permission_missing",
+    );
   }
 
   /**
@@ -703,14 +1222,7 @@ export class ZitadelMcpGate {
         scope === "" ? undefined : { scope: scope.split(" ") },
       );
     }
-    if (
-      !this.#callers.includes(principal.kind) ||
-      !(access.callers ?? this.#callers).includes(principal.kind)
-    ) {
-      return this.#refuse(403, "permission_missing");
-    }
-    const roles = access.roles ?? [];
-    if (roles.length > 0 && !roles.some((role) => principal.holds(ZitadelRole.from(role)))) {
+    if (!this.#isCaller(access, principal) || !hasRole(access, principal)) {
       return this.#refuse(403, "permission_missing");
     }
     const team = access.team;
@@ -730,10 +1242,14 @@ export class ZitadelMcpGate {
         scope: scope.split(" "),
       });
     }
-    return this.#checkLogin(access, principal);
+    return this.#checkLogin(access, principal, scopes);
   }
 
-  #checkLogin(access: ZitadelAccess, principal: ZitadelPrincipal): Response | undefined {
+  #checkLogin(
+    access: ZitadelAccess,
+    principal: ZitadelPrincipal,
+    scopes: readonly string[],
+  ): Response | undefined {
     const login = access.login;
     if (
       login === undefined ||
@@ -762,42 +1278,74 @@ export class ZitadelMcpGate {
     const acr = login.acr?.length ? login.acr : login.mfa ? mfaAcrValues : [];
     return this.#refuse(401, "assurance_required", {
       error: "insufficient_user_authentication",
+      ...(scopes.length > 0 && { scope: scopes }),
       ...(acr.length > 0 && { acrValues: acr }),
       ...(login.maxAgeSeconds !== undefined && { maxAgeSeconds: login.maxAgeSeconds }),
     });
   }
 
-  #load(as: ZitadelMcpAuthInfo | undefined): Promise<Rules> {
+  /**
+   * The rules of the server. A server that answers no list without a session
+   * is asked again inside the session of the caller.
+   */
+  #load(as: ZitadelMcpAuthInfo | undefined, context?: Context): Promise<Rules> {
     if (this.#options.rulesPerRequest) {
-      return this.#list(as);
+      const rules = this.#list(as);
+      return context === undefined ? rules : rules.catch(() => this.#list(as, context));
     }
     // The rules of the server are the same for every caller, so they are read once.
     this.#rules ??= this.#list(undefined).catch((error: unknown) => {
       this.#rules = undefined;
       throw error;
     });
-    return this.#rules;
+    return context === undefined ? this.#rules : this.#rules.catch(() => this.#inSession(context));
   }
 
-  async #list(as: ZitadelMcpAuthInfo | undefined): Promise<Rules> {
+  #inSession(context: Context): Promise<Rules> {
+    let rules = this.#sessions.get(context.session);
+    if (rules === undefined) {
+      rules = this.#list(undefined, context).catch((error: unknown) => {
+        this.#sessions.delete(context.session);
+        throw error;
+      });
+      if (this.#sessions.size === maxSessionRules) {
+        this.#sessions.delete(this.#sessions.keys().next().value as string);
+      }
+      this.#sessions.set(context.session, rules);
+    }
+    return rules;
+  }
+
+  async #list(as: ZitadelMcpAuthInfo | undefined, context?: Context): Promise<Rules> {
     const all = async (method: string, field: string, key: string): Promise<Entry[]> => {
       const out: Entry[] = [];
       let cursor: unknown;
-      for (let page = 0; page < 100; page++) {
-        const result = await this.#call(method, cursor === undefined ? {} : { cursor }, as);
+      for (let page = 0; page < maxPages; page++) {
+        const result = await this.#call(
+          method,
+          cursor === undefined ? {} : { cursor },
+          as,
+          context,
+        );
         for (const item of (result[field] as unknown[] | undefined) ?? []) {
           const name = String(record(item)[key]);
+          const declared = record(item).arguments;
           out.push({
-            match: key === "uriTemplate" ? template(name) : (other) => other === name,
+            match: key === "uriTemplate" ? await template(name) : (other) => other === name,
             meta: record(item)._meta,
+            address: key === "uri" ? name : undefined,
+            names: Array.isArray(declared)
+              ? declared.map((one) => String(record(one).name))
+              : properties(record(item).inputSchema),
           });
         }
-        cursor = result.nextCursor;
+        cursor = result.nextCursor ?? undefined;
         if (cursor === undefined) {
-          break;
+          return out;
         }
       }
-      return out;
+      // A rule that was not read cannot protect its entry.
+      throw new ZitadelAuthError("server_unavailable", {});
     };
     const [tools, prompts, resources, templates] = await Promise.all([
       all("tools/list", "tools", "name"),
@@ -809,22 +1357,62 @@ export class ZitadelMcpGate {
   }
 
   /**
-   * One list call through the `fetch` of the SDK, answered as JSON or as events.
+   * One list call through the `fetch` of the SDK. A server that rejects the
+   * 2025 protocol is asked again in the newer form.
    */
   async #call(
     method: string,
     params: Message,
     as: ZitadelMcpAuthInfo | undefined,
+    context?: Context,
   ): Promise<Message> {
+    const session: Record<string, string> = context
+      ? {
+          "mcp-session-id": context.session,
+          ...(context.version !== null && { "mcp-protocol-version": context.version }),
+        }
+      : {};
+    const answered =
+      (await this.#post(method, params, session, as)) ??
+      (await this.#post(
+        method,
+        {
+          ...params,
+          _meta: {
+            "io.modelcontextprotocol/protocolVersion": modernProtocol,
+            "io.modelcontextprotocol/clientInfo": { name: "zitadel-gate", version: "1" },
+            "io.modelcontextprotocol/clientCapabilities": {},
+          },
+        },
+        { "mcp-protocol-version": modernProtocol, "mcp-method": method },
+        as,
+      ));
+    if (answered === undefined) {
+      throw new ZitadelAuthError("server_unavailable", {});
+    }
+    return answered;
+  }
+
+  /**
+   * The result of a call, answered as JSON or as events, or `undefined`.
+   */
+  async #post(
+    method: string,
+    params: Message,
+    headers: Readonly<Record<string, string>>,
+    as: ZitadelMcpAuthInfo | undefined,
+  ): Promise<Message | undefined> {
     const request = new Request(this.#options.resourceUrl, {
       method: "POST",
       headers: {
         accept: "application/json, text/event-stream",
         "content-type": "application/json",
         host: this.#resource.host,
+        ...headers,
         ...(as && { authorization: `Bearer ${as.token}` }),
       },
-      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+      // A transport routes answers by id, so it must not be that of a caller.
+      body: JSON.stringify({ jsonrpc: "2.0", id: crypto.randomUUID(), method, params }),
     });
     const response = await this.#handler.fetch(request, as && { authInfo: as });
     const text = await response.text();
@@ -844,13 +1432,97 @@ export class ZitadelMcpGate {
         return {};
       }
     }
-    throw new ZitadelAuthError("server_unavailable", {});
+    return undefined;
   }
 }
 
 /**
+ * Carries a refusal through the span of a tool call.
+ */
+class Refused extends ZitadelAuthError {
+  readonly response: Response;
+
+  constructor(code: ZitadelErrorCode, response: Response) {
+    super(code, {});
+    this.response = response;
+  }
+}
+
+/**
+ * The matcher of a resource template, the one of the SDK, so that the gate and
+ * the server never read a URI in two ways.
+ */
+async function template(uri: string): Promise<(name: string) => boolean> {
+  const { UriTemplate } = await import("@modelcontextprotocol/server");
+  const compiled = new UriTemplate(uri);
+  return (name) => {
+    try {
+      return name === uri || compiled.match(name) !== null;
+    } catch {
+      // The SDK refuses a URI that is too long.
+      return false;
+    }
+  };
+}
+
+/**
+ * The messages that the decision point is asked about for one message. The
+ * SDK reads a resource in the normal form of its URI, so that form is asked
+ * about. A subscription can keep the URI as written, so both forms are.
+ */
+function asServed(message: Message): readonly Message[] {
+  const { method } = message;
+  const params = record(message.params);
+  const { uri } = params;
+  const normal = typeof uri === "string" ? URL.parse(uri)?.href : undefined;
+  if (normal === undefined || normal === uri) {
+    return [message];
+  }
+  const served = { ...message, params: { ...params, uri: normal } };
+  switch (method) {
+    case "resources/read":
+      return [served];
+    case "resources/subscribe":
+    case "resources/unsubscribe":
+      return [message, served];
+    default:
+      return [message];
+  }
+}
+
+/**
+ * The answer to a preflight, with the parameter headers that it asks for.
+ */
+function preflight(request: Request): Record<string, string> {
+  const asked = (request.headers.get("access-control-request-headers") ?? "")
+    .split(",")
+    .map((name) => name.trim())
+    .filter((name) => parameterHeader.test(name));
+  return {
+    ...preflightHeaders,
+    "access-control-allow-headers": [
+      preflightHeaders["access-control-allow-headers"],
+      ...asked,
+    ].join(", "),
+  };
+}
+
+/**
+ * Who a session belongs to.
+ */
+function ownerOf(principal: ZitadelPrincipal | undefined): string {
+  return principal === undefined ? "anonymous" : `${principal.kind}:${principal.id}`;
+}
+
+function hasRole(access: ZitadelAccess, principal: ZitadelPrincipal): boolean {
+  const roles = access.roles ?? [];
+  return roles.length === 0 || roles.some((role) => principal.holds(ZitadelRole.from(role)));
+}
+
+/**
  * The message, and one subscription for every resource that it listens to.
- * `undefined` for a malformed list.
+ * `undefined` for a malformed list, or for more resources than one call can
+ * have checked.
  */
 function subscribed(message: Message): readonly Message[] | undefined {
   if (message.method !== "subscriptions/listen") {
@@ -862,6 +1534,9 @@ function subscribed(message: Message): readonly Message[] | undefined {
   }
   const uris = record(notifications).resourceSubscriptions ?? [];
   if (!Array.isArray(uris) || uris.some((uri) => typeof uri !== "string")) {
+    return undefined;
+  }
+  if (uris.length > maxSubscriptions) {
     return undefined;
   }
   return [
@@ -912,7 +1587,10 @@ function authInfo(
     extra: {
       principal,
       team,
-      roles: principal.roles(team).map(String),
+      roles: principal
+        .roles(team)
+        .filter((role) => principal.holds(role))
+        .map(String),
       acr,
       amr,
       authTime,

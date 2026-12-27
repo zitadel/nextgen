@@ -1,0 +1,126 @@
+import { createServices } from "../../src/port/port.ts";
+import { ZitadelJwt } from "../../src/jose/jose.ts";
+import { ZitadelKeySet } from "../../src/jose/keyset.ts";
+import { ZitadelFixedClock, fakeSigner } from "../../src/testkit/fakes.ts";
+
+const clock = new ZitadelFixedClock();
+
+const now = () => Math.floor(clock.now().getTime() / 1000);
+
+const jwt = new ZitadelJwt({ clock });
+
+async function setup() {
+  const signer = await fakeSigner();
+  const time = new ZitadelFixedClock();
+  const fetch = vi.fn<typeof globalThis.fetch>(async () =>
+    Response.json({ keys: [{ ...signer.publicKey().jwk, kid: "key-1" }] }),
+  );
+  const set = new ZitadelKeySet("https://a.example/keys", {
+    fetch,
+    clock: time,
+    timeoutMs: 1000,
+  });
+  return { set, fetch, time };
+}
+
+describe("FixedKeySet", () => {
+  it("takes the key of a fixed list", async () => {
+    const signer = await fakeSigner("a");
+    const fixed = () => [signer.publicKey()];
+    const token = await jwt.sign({ exp: now() + 10 }, signer);
+    await expect(jwt.verify(token, fixed)).resolves.toBeDefined();
+    const another = () => [{ ...signer.publicKey(), algorithm: "RS256" }];
+    await expect(jwt.verify(token, another)).rejects.toMatchObject({ code: "token_invalid" });
+  });
+});
+
+describe("KeySetCachesAndLimitsRequests", () => {
+  it("caches the keys and limits reads for unknown key IDs", async () => {
+    const { set, fetch, time } = await setup();
+    await set.keys("key-1");
+    await set.keys("key-1");
+    await set.keys("other");
+    expect(fetch).toHaveBeenCalledTimes(1);
+    time.advance(29);
+    await set.keys("other");
+    expect(fetch).toHaveBeenCalledTimes(1);
+    time.advance(2);
+    await set.keys("other");
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    [599, 1],
+    [601, 2],
+  ])("reads known keys again %i seconds later: %i reads", async (seconds, reads) => {
+    const { set, fetch, time } = await setup();
+    await set.keys("key-1");
+    time.advance(seconds);
+    await set.keys("key-1");
+    expect(fetch).toHaveBeenCalledTimes(reads);
+  });
+});
+
+describe("KeySetFetchesARotatedKeyAfterTheSharedCache", () => {
+  it("lets a second key set start without a request", async () => {
+    const jwk = (await fakeSigner()).publicKey().jwk;
+    const services = createServices();
+    let requests = 0;
+    const counted = {
+      ...services,
+      fetch: async () => {
+        requests += 1;
+        return Response.json({ keys: [{ ...jwk, kid: "1" }] });
+      },
+    };
+    await new ZitadelKeySet("https://a.example/keys", counted).keys("1" as never);
+    await new ZitadelKeySet("https://a.example/keys", counted).keys("1" as never);
+    expect(requests).toBe(1);
+  });
+
+  it("is read again from the server for a key that it lacks", async () => {
+    const jwk = (await fakeSigner()).publicKey().jwk;
+    const services = createServices();
+    let kid = "old";
+    const rotating = { ...services, fetch: async () => Response.json({ keys: [{ ...jwk, kid }] }) };
+    await new ZitadelKeySet("https://b.example/keys", rotating).keys("old" as never);
+    kid = "new";
+    const keys = await new ZitadelKeySet("https://b.example/keys", rotating).keys("new" as never);
+    expect(keys.map((key) => key.keyId)).toEqual(["new"]);
+  });
+
+  it("reads a rotated key after a cached one", async () => {
+    const jwk = (await fakeSigner()).publicKey().jwk;
+    let kid = "old";
+    const services = {
+      ...createServices(),
+      fetch: async () => Response.json({ keys: [{ ...jwk, kid }] }),
+    };
+    const address = "https://c.example/keys";
+    await new ZitadelKeySet(address, services).keys("old");
+    kid = "new";
+    const second = new ZitadelKeySet(address, services);
+    await second.keys("old");
+    const keys = await second.keys("new");
+    expect(keys.map((key) => key.keyId)).toEqual(["new"]);
+  });
+});
+
+describe("KeySetLoad", () => {
+  it("gives server unavailable when the server cannot be reached", async () => {
+    const set = new ZitadelKeySet("https://unreachable.example/keys", {
+      fetch: () => Promise.reject(new TypeError("fetch failed")),
+      clock: new ZitadelFixedClock(),
+      timeoutMs: 1000,
+    });
+    await expect(set.keys()).rejects.toMatchObject({ code: "server_unavailable" });
+  });
+});
+
+describe("KeySetUnavailable", () => {
+  it("gives server_unavailable without any key", async () => {
+    const { set, fetch } = await setup();
+    fetch.mockResolvedValue(new Response(null, { status: 500 }));
+    await expect(set.keys()).rejects.toMatchObject({ code: "server_unavailable" });
+  });
+});

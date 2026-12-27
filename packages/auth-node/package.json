@@ -210,12 +210,18 @@
   },
   "devDependencies": {
     "@edge-runtime/vm": "catalog:",
+    "@hono/node-server": "catalog:",
     "@modelcontextprotocol/client": "catalog:",
     "@modelcontextprotocol/server": "catalog:",
     "@opentelemetry/api": "^1.9.1",
+    "@types/express": "catalog:",
     "@types/node": "catalog:",
     "@vitest/coverage-v8": "catalog:",
     "@zitadel/vitest-config": "workspace:*",
+    "express": "catalog:",
+    "express-5": "catalog:",
+    "h3": "catalog:",
+    "hono": "catalog:",
     "testcontainers": "^11.5.1",
     "typescript": "catalog:",
     "unplugin-dts": "catalog:",
@@ -224,9 +230,13 @@
     "zod": "catalog:"
   },
   "peerDependencies": {
+    "@modelcontextprotocol/server": "^2.4.0",
     "@opentelemetry/api": "^1.9.0"
   },
   "peerDependenciesMeta": {
+    "@modelcontextprotocol/server": {
+      "optional": true
+    },
     "@opentelemetry/api": {
       "optional": true
     }

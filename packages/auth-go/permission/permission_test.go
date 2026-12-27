@@ -68,3 +68,19 @@ func TestDecide(t *testing.T) {
 		t.Fatal("role for the scope decider")
 	}
 }
+
+// A role belongs to a team. Without an active team, no role counts.
+func TestARoleNeedsATeam(t *testing.T) {
+	t.Parallel()
+	p, err := dialect.NewV4().Principal(jose.ZitadelClaims{
+		"sub": "ada", "auth_time": float64(1),
+		"urn:zitadel:iam:org:project:roles": map[string]any{"admin": map[string]any{"acme": "x"}},
+	}, credential.ZitadelAccessToken{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := permission.ZitadelRoleDecider{}.Decide(t.Context(), []permission.ZitadelQuestion{{Principal: p, Subject: permission.Role("admin")}})
+	if err != nil || got[0].Allowed {
+		t.Error(got, err)
+	}
+}

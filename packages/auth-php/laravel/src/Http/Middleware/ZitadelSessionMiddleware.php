@@ -40,7 +40,7 @@ final readonly class ZitadelSessionMiddleware
             return $next($request);
         }
         $auth = $this->app->make(ZitadelAuth::class);
-        if ($auth->config->redirectUrl === null) {
+        if ($auth->config->redirectUrl === null && !$auth->hosted) {
             return $next($request);
         }
 
@@ -60,7 +60,8 @@ final readonly class ZitadelSessionMiddleware
             ZitadelServiceProvider::callbackPath($redirectUrl),
         ];
 
-        return in_array($path, $own, true) || str_starts_with($path, ZitadelHostedProxy::PATH . '/');
+        return in_array($path, $own, true) || str_starts_with($path, ZitadelHostedProxy::PATH . '/')
+            || str_starts_with($path, ZitadelHostedProxy::WELL_KNOWN_PATH);
     }
 
     private function hasOwnSource(): bool
@@ -73,7 +74,7 @@ final readonly class ZitadelSessionMiddleware
     {
         return $this->hasOwnSource() || array_any(
             array_keys($request->cookies->all()),
-            static fn(int|string $name): bool => str_contains((string) $name, 'zitadel-session'),
+            static fn(int|string $name): bool => preg_match('/zitadel[-_]session/', (string) $name) === 1,
         );
     }
 }

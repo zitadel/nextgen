@@ -74,7 +74,7 @@ it('serves no login of its own', function (): void {
 it('passes the calls of the web components on to ZITADEL', function (): void {
     [$app, $api] = zitadelHosted();
 
-    $response = $app->send('GET', '/__nextgen/api/v1/sessions/me');
+    $response = $app->send('GET', '/__nextgen/api/v1/projects/project-1/sessions/me');
 
     expect($response->getStatusCode())->toBe(200)->and($api->requests)->toHaveCount(1);
 });
@@ -82,7 +82,7 @@ it('passes the calls of the web components on to ZITADEL', function (): void {
 it('keeps the project secret away from other calls of the browser', function (): void {
     [$app, $api] = zitadelHosted();
 
-    $app->send('GET', '/__nextgen/api/v1/sessions/me');
+    $app->send('GET', '/__nextgen/api/v1/projects/project-1/sessions/me');
 
     expect($api->requests[0]->getHeaderLine('Authorization'))->toBe('');
 });

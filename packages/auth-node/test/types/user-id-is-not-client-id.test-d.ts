@@ -1,4 +1,4 @@
-import { type ZitadelClientId, ZitadelUserId } from "../../src/identifier/identifiers.ts";
+import { type ZitadelClientId, ZitadelUserId } from "../../src/identifier/identifier.ts";
 
 it("keeps a user ID and a client ID apart", () => {
   expectTypeOf(ZitadelUserId.from("1")).not.toExtend<ZitadelClientId>();

@@ -13,11 +13,15 @@ use Zitadel\Auth\Failure\ZitadelErrorCode;
  */
 final class ParityTest extends TestCase
 {
-    private const array AREAS = ['' => 'auth', 'Mcp' => 'mcpauth', 'Laravel' => 'laravel'];
+    private const array AREAS = ['' => 'auth', 'Laravel' => 'laravel', 'Symfony' => 'symfony'];
 
     public function testThePublicNamesAreThoseOfTheParityFile(): void
     {
-        $names = [...$this->names(__DIR__ . '/../src', ''), ...$this->names(__DIR__ . '/../laravel/src', 'Laravel')];
+        $names = [
+            ...$this->names(__DIR__ . '/../src', ''),
+            ...$this->names(__DIR__ . '/../laravel/src', 'Laravel'),
+            ...$this->names(__DIR__ . '/../symfony/src', 'Symfony'),
+        ];
         $found = [];
         foreach ($names as [$area, $name]) {
             $found[$area][] = $name;

@@ -9,7 +9,22 @@ type key int
 const (
 	sessionKey key = iota
 	principalKey
+	checkedKey
 )
+
+type checked struct{ err error }
+
+// WithChecked notes that the hosted session of the request was asked for, so
+// that a guard does not ask again. err says that nothing was decided.
+func WithChecked(ctx context.Context, err error) context.Context {
+	return context.WithValue(ctx, checkedKey, checked{err})
+}
+
+// Checked returns what WithChecked noted.
+func Checked(ctx context.Context) (ok bool, err error) {
+	c, ok := ctx.Value(checkedKey).(checked)
+	return ok, c.err
+}
 
 // WithSession puts the session into the context.
 func WithSession(ctx context.Context, s any) context.Context {

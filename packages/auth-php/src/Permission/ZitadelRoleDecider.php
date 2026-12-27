@@ -15,10 +15,12 @@ final readonly class ZitadelRoleDecider implements ZitadelDeciderInterface
     public function decide(array $questions): array
     {
         return array_map(static function (ZitadelQuestion $q): ZitadelAnswer {
-            if (!$q->subject instanceof ZitadelRole) {
+            if (!$q->subject instanceof ZitadelRole || $q->object !== null) {
                 return new ZitadelAnswer(false, 'not a role question');
             }
-            $held = $q->principal->hasRole($q->subject, $q->team);
+            // A role belongs to a team. Without an active team, no role counts.
+            $team = $q->team ?? $q->principal->team;
+            $held = $team !== null && $q->principal->hasRole($q->subject, $team);
 
             return new ZitadelAnswer($held, $held ? 'role held' : 'role missing');
         }, $questions);

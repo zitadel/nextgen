@@ -1,7 +1,19 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 
-import { nodeClientAddress, toNodeHandler } from "../../src/node/node-handler.ts";
+import express from "express";
+
+import { ZitadelAuth } from "../../src/auth.ts";
+import type { ZitadelGuard } from "../../src/guard/guard.ts";
+import { ZitadelResourceUrl } from "../../src/identifier/identifier.ts";
+import {
+  nodeClientAddress,
+  nodeContext,
+  toNodeHandler,
+  toNodeMiddleware,
+} from "../../src/node/node-handler.ts";
+import { fakeUser } from "../../src/testkit/fakes.ts";
+import { ZitadelFakeIssuer } from "../../src/testkit/issuer.ts";
 
 async function serve(handler: (request: Request) => Promise<Response>) {
   const server = createServer(toNodeHandler(handler)).listen(0, "127.0.0.1");
@@ -11,6 +23,25 @@ async function serve(handler: (request: Request) => Promise<Response>) {
 }
 
 describe("toNodeHandler", () => {
+  it.each([
+    ["127.0.0.1", "127.0.0.1"],
+    ["::", "127.0.0.1"],
+  ])("tells the hosted proxy the peer of a listener on %s", async (listen, peer) => {
+    const server = createServer(
+      toNodeHandler(async (request) => {
+        const noted = (request as Request & { [key: symbol]: unknown })[
+          Symbol.for("zitadel.auth.peer")
+        ];
+        return new Response(String(noted));
+      }),
+    ).listen(0, listen);
+    await new Promise((resolve) => server.once("listening", resolve));
+    const { port } = server.address() as AddressInfo;
+    const response = await fetch(`http://127.0.0.1:${port}/`);
+    await expect(response.text()).resolves.toBe(peer);
+    server.close();
+  });
+
   it("passes the request and writes the response with all cookies", async () => {
     const app = await serve(async (request) => {
       const headers = new Headers({ "x-address": nodeClientAddress(request) ?? "" });
@@ -60,5 +91,144 @@ describe("toNodeHandler", () => {
     expect(response.status).toBe(500);
     await expect(response.text()).resolves.toBe("");
     app.close();
+  });
+});
+
+// Express 5 has no types of its own, and its API is the same here.
+const express5 = (await import("express-5" as string)) as { readonly default: typeof express };
+
+describe.each([
+  ["Express 4", express],
+  ["Express 5", express5.default],
+])("toNodeMiddleware on %s", (_name, framework) => {
+  async function start() {
+    const issuer = await ZitadelFakeIssuer.create();
+    const auth = new ZitadelAuth(issuer.config(), { fetch: issuer.fetch, clock: issuer.clock });
+    const app = framework();
+    app.use("/auth", toNodeHandler(auth.routes()));
+    app.get("/me", toNodeMiddleware(auth.guards.login()), (req, res) => {
+      res.send(nodeContext(req)?.session?.userId);
+    });
+    app.get(
+      "/both",
+      toNodeMiddleware(auth.middleware()),
+      toNodeMiddleware(auth.guards.login()),
+      (req, res) => {
+        res.send(nodeContext(req)?.principal?.id);
+      },
+    );
+    app.get("/guest", toNodeMiddleware(auth.middleware()), (req, res) => {
+      res.send(nodeContext(req)?.session?.userId ?? "nobody");
+    });
+    const api = auth.resource(ZitadelResourceUrl.from("https://orders.example.com"), {
+      audiences: [issuer.clientId as never],
+    });
+    app.post("/api", toNodeMiddleware(api.guard()), framework.json(), (req, res) => {
+      res.json({ user: nodeContext(req)?.principal?.id, body: req.body });
+    });
+    const reads: ZitadelGuard = {
+      async decide(request) {
+        await request.clone().text();
+        return { kind: "proceed" };
+      },
+    };
+    app.post("/signed", toNodeMiddleware(reads), (req, res) => {
+      res.send(String(req.body));
+    });
+    app.post("/parsed", framework.text(), toNodeMiddleware(reads), (req, res) => {
+      res.send(req.body);
+    });
+    app.get(
+      "/broken",
+      toNodeMiddleware({ decide: async () => Promise.reject(new Error("secret")) }),
+    );
+    app.use(((error, _req, res, _next) => {
+      res.status(500).send(`caught ${(error as Error).message}`);
+    }) as express.ErrorRequestHandler);
+    const server = app.listen(0, "127.0.0.1");
+    await new Promise((resolve) => server.once("listening", resolve));
+    const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const get = (path: string, cookie = "", init: RequestInit = {}) =>
+      fetch(`${origin}${path}`, {
+        redirect: "manual",
+        ...init,
+        headers: { cookie, ...(init.headers as Record<string, string>) },
+      });
+    const cookie = async () =>
+      (await auth.sessions.save(fakeUser({ clock: issuer.clock })))
+        .map((one) => one.split(";")[0])
+        .join("; ");
+    return { issuer, auth, get, cookie, [Symbol.dispose]: () => void server.close() };
+  }
+
+  it("logs in through the mounted routes and passes the login guard", async () => {
+    using app = await start();
+    const guest = await app.get("/me");
+    expect(guest.status).toBe(302);
+    const begin = await app.get("/auth/login?return_to=/me");
+    const location = new URL(begin.headers.get("location") as string);
+    app.issuer.nonce = location.searchParams.get("nonce") as string;
+    const attempt = begin.headers.getSetCookie()[0]?.split(";")[0] as string;
+    const done = await app.get(
+      `/auth/callback?code=c&state=${location.searchParams.get("state")}`,
+      attempt,
+    );
+    expect(done.headers.get("location")).toBe("/me");
+    const session = done.headers
+      .getSetCookie()
+      .map((one) => one.split(";")[0] as string)
+      .filter((one) => !one.endsWith("="))
+      .join("; ");
+    await expect((await app.get("/me", session)).text()).resolves.toBe("user-1");
+  });
+
+  it("logs out on POST", async () => {
+    using app = await start();
+    const out = await app.get("/auth/logout", await app.cookie(), { method: "POST" });
+    expect(out.status).toBe(303);
+    expect(out.headers.getSetCookie().length).toBeGreaterThan(0);
+  });
+
+  it("gives the session to the handler, also behind two steps", async () => {
+    using app = await start();
+    const cookie = await app.cookie();
+    await expect((await app.get("/guest")).text()).resolves.toBe("nobody");
+    const answer = await app.get("/both", cookie);
+    await expect(answer.text()).resolves.toBe("user-1");
+    const set = answer.headers.getSetCookie();
+    expect(new Set(set).size).toBe(set.length);
+  });
+
+  it("guards an API and leaves the body to the parser", async () => {
+    using app = await start();
+    const post = (authorization?: string) =>
+      app.get("/api", "", {
+        method: "POST",
+        body: '{"a":1}',
+        headers: { "content-type": "application/json", ...(authorization && { authorization }) },
+      });
+    const refused = await post();
+    expect(refused.status).toBe(401);
+    expect(refused.headers.get("www-authenticate")).toContain("Bearer");
+    const answer = await post(`Bearer ${await app.issuer.token()}`);
+    await expect(answer.json()).resolves.toEqual({ user: "user-1", body: { a: 1 } });
+  });
+
+  it.each(["/signed", "/parsed"])(
+    "keeps the body for the handler of %s when a guard reads it",
+    async (path) => {
+      using app = await start();
+      const answer = await app.get(path, "", {
+        method: "POST",
+        body: "hello",
+        headers: { "content-type": "text/plain" },
+      });
+      await expect(answer.text()).resolves.toBe("hello");
+    },
+  );
+
+  it("passes a failure to the error handler", async () => {
+    using app = await start();
+    await expect((await app.get("/broken")).text()).resolves.toBe("caught secret");
   });
 });

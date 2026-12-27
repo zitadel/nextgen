@@ -103,6 +103,8 @@ const decider = new ZitadelAuthZenDecider(auth, {
 const gate = new ZitadelMcpGate(auth, createMcpHandler(createServer), {
   resourceUrl: ZitadelResourceUrl.from(resource),
   coaz: decider,
+  // A client sees the tools before the login. Each call is still checked.
+  visibleToEveryone: true,
 });
 
 const handle = toNodeHandler((request) => {

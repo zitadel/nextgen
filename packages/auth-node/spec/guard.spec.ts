@@ -1,6 +1,6 @@
-import { ZitadelResourceUrl, ZitadelScope, ZitadelRole } from "../src/identifier/identifiers.ts";
+import { ZitadelResourceUrl, ZitadelScope, ZitadelRole } from "../src/identifier/identifier.ts";
 import type { ZitadelProtectedResourceOptions } from "../src/resource/resource.ts";
-import { ZitadelRemoteVerifier } from "../src/resource/resource.ts";
+import { ZitadelRemoteVerifier } from "../src/resource/verifier.ts";
 import { api, type App, application } from "./fixture.ts";
 
 async function call(

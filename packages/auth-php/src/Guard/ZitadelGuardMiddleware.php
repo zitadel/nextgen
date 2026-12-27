@@ -65,6 +65,9 @@ final readonly class ZitadelGuardMiddleware implements MiddlewareInterface
                     default => 'refuse',
                 };
                 $set(ZitadelAttributes::GUARD_RESULT, $outcome);
+                if ($result instanceof ZitadelRefuse) {
+                    $set(ZitadelAttributes::ERROR_CODE, $result->errorCode->value);
+                }
                 Telemetry::count(
                     ZitadelAttributes::METRIC_GUARD_RESULTS,
                     [ZitadelAttributes::GUARD_NAME => $name, ZitadelAttributes::GUARD_RESULT => $outcome],

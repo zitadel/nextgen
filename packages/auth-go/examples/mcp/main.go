@@ -18,7 +18,7 @@ import (
 	"go.zitadel.com/auth"
 	"go.zitadel.com/auth/authzen"
 	"go.zitadel.com/auth/config"
-	"go.zitadel.com/auth/mcpauth"
+	mcpauth "go.zitadel.com/auth/mcp"
 )
 
 // The address is the same for the demo server of every language.

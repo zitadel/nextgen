@@ -5,6 +5,7 @@ A guard decides whether a request can continue. It is a `tower` layer.
 | Guard | Use |
 | --- | --- |
 | `auth.guards().login()` | a user with a session |
+| `auth.guards().signed_out(path)` | a page for users without a session |
 | `auth.guards().permission(subject)` | a role, a scope or an action |
 | `auth.guards().step_up(assurance)` | a stronger or newer login (RFC 9470) |
 | `auth.guards().reject()` | a session or a token, with 401 or 403 and no login page |
@@ -12,12 +13,14 @@ A guard decides whether a request can continue. It is a `tower` layer.
 
 Your own guard implements `ZitadelGuard`. Test it with `testkit::test_guard`.
 
-In a handler with feature `axum`, take `ZitadelPrincipal` or `ZitadelUserSession` as an argument. A request without a guard gets 401.
+In an axum handler, take `ZitadelCurrentPrincipal` or `ZitadelCurrentSession` from the crate `zitadel-auth-axum` as an argument. A request without a guard gets 401.
 
 The login guard sends a `GET` or `HEAD` request without a session to the login page, with status 302. Other methods get 401.
 
 The permission and step-up guards of `auth.guards()` find the session themselves. You do not add the login guard before them. The step-up guard sends a page load to a stronger login, and answers other requests with a challenge.
 
-`reject()` passes users with a session. To pass access tokens too, add `tokens(verifier, expectation)`. To pass services, call `callers` after it. A request without a session or a token gets 401. A caller of another kind gets 403.
+`reject()` passes users with a session. To pass access tokens too, add `tokens(verifier, expectation)`. To pass services, call `callers` after it. A request without a session or a token gets 401. A caller of another kind gets 403. A token that is bound to a key (`cnf`) gets 401, because this guard does not prove the key.
+
+In the hosted login, `login()` sends a page load to your login page, and `signed_out(path)` keeps signed-in users away from it. A guard answers 503 when the server cannot be asked.
 
 A decider that cannot answer means no, with status 403. An outage of the decider gives 503.

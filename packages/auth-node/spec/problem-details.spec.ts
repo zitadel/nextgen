@@ -1,4 +1,4 @@
-import { ZitadelResourceUrl, ZitadelRole } from "../src/identifier/identifiers.ts";
+import { ZitadelResourceUrl, ZitadelRole } from "../src/identifier/identifier.ts";
 import { api, application } from "./fixture.ts";
 
 describe("a refusal of an API", () => {

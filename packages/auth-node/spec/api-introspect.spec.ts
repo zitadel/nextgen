@@ -1,6 +1,6 @@
 import { faked } from "./fixture.ts";
-import { ZitadelResourceUrl } from "../src/identifier/identifiers.ts";
-import { ZitadelRemoteVerifier } from "../src/resource/resource.ts";
+import { ZitadelResourceUrl } from "../src/identifier/identifier.ts";
+import { ZitadelRemoteVerifier } from "../src/resource/verifier.ts";
 import { api, application } from "./fixture.ts";
 
 describe("token checks at the server", () => {

@@ -5,18 +5,21 @@ export {
   refuse,
   sessionCookies,
   wrap,
+  type ZitadelGuard,
+  type ZitadelGuardContext,
+  type ZitadelGuardResult,
+  type ZitadelProceed,
+  type ZitadelRefuse,
+} from "./guard.ts";
+export {
   ZitadelActorGuard,
   ZitadelAllGuards,
   ZitadelAssuranceGuard,
-  type ZitadelGuard,
-  type ZitadelGuardContext,
   type ZitadelGuardParts,
-  type ZitadelGuardResult,
   ZitadelGuards,
   ZitadelLoginGuard,
   ZitadelPermissionGuard,
-  type ZitadelProceed,
-  type ZitadelRefuse,
   ZitadelRejectGuard,
   type ZitadelRejectOptions,
-} from "./guard.ts";
+  ZitadelSignedOutGuard,
+} from "./guards.ts";

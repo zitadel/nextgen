@@ -6,6 +6,7 @@ namespace Zitadel\Auth\Laravel\Tests\Http\Middleware;
 
 use GuzzleHttp\Psr7\HttpFactory;
 use GuzzleHttp\Psr7\Response as PsrResponse;
+use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Orchestra\Testbench\TestCase;
@@ -15,6 +16,7 @@ use Zitadel\Auth\Credential\ZitadelSecret;
 use Zitadel\Auth\Dialect\ZitadelPrincipal;
 use Zitadel\Auth\Failure\ZitadelStoreUnavailableException;
 use Zitadel\Auth\Identifier\ZitadelProjectId;
+use Zitadel\Auth\Laravel\Http\Middleware\ZitadelRequire;
 use Zitadel\Auth\Laravel\Testing\InteractsWithZitadel;
 use Zitadel\Auth\Laravel\ZitadelServiceProvider;
 use Zitadel\Auth\Port\ZitadelHttp;
@@ -153,5 +155,45 @@ final class ZitadelSessionMiddlewareTest extends TestCase
         $clock->advance(120);
 
         return $this;
+    }
+
+    public function testAsksOnceAndKeepsTheCookieWhenZitadelFails(): void
+    {
+        $server = $this->hostedServer(500);
+        Route::get('/public', static fn(): string => 'public')->middleware('web');
+        Route::get('/guarded', static fn(): string => 'guarded')->middleware(ZitadelRequire::login());
+
+        $this->disableCookieEncryption()->withUnencryptedCookie('zitadel_session_abc', 'tok');
+        $this->get('/public')->assertOk()->assertCookieMissing('zitadel_session_abc');
+        self::assertCount(1, $server->requests);
+        $this->get('/guarded')->assertStatus(503)->assertCookieMissing('zitadel_session_abc');
+        self::assertCount(2, $server->requests);
+    }
+
+    public function testCopiesTheSharedCookieOfTheHostedMode(): void
+    {
+        $this->hostedServer();
+        Route::get('/guarded', static fn(): string => 'guarded')->middleware(ZitadelRequire::login());
+
+        $response = $this->disableCookieEncryption()->withUnencryptedCookie('zitadel_session', 'tok')->get('/guarded');
+
+        $response->assertOk()->assertPlainCookie('zitadel_session_abc', 'tok');
+        self::assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
+        self::assertStringContainsString('private', (string) $response->headers->get('Cache-Control'));
+    }
+
+    private function hostedServer(int $status = 200): ZitadelScriptedTransport
+    {
+        config()->set('zitadel.url', 'https://id.example.com');
+        config()->set('zitadel.project_id', 'abc');
+        config()->set('zitadel.project_secret', 'secret');
+        $server = new ZitadelScriptedTransport(static fn(): PsrResponse => new PsrResponse($status, [], (string) json_encode(
+            ['session_id' => 's', 'project_id' => 'abc', 'user_id' => 'ada', 'csrf_token' => 'c'],
+        )));
+        app()->instance('zitadel.client', $server);
+        // The settings were not there when the provider booted.
+        EncryptCookies::except(['zitadel_session_abc', 'zitadel_session']);
+
+        return $server;
     }
 }

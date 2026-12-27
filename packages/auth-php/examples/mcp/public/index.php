@@ -25,7 +25,7 @@ use Zitadel\Auth\Mcp\ZitadelCoazEvaluation;
 use Zitadel\Auth\Mcp\ZitadelCoazResource;
 use Zitadel\Auth\Mcp\ZitadelMcpGate;
 use Zitadel\Auth\Port\ZitadelHttp;
-use Zitadel\Auth\Port\ZitadelMemoryCache;
+use Zitadel\Auth\Port\ZitadelPdoCache;
 use Zitadel\Auth\ZitadelAuth;
 
 require __DIR__ . '/../vendor/autoload.php';
@@ -134,10 +134,16 @@ $factory = new Psr17Factory();
 // The time limit also counts for the questions to the decision point.
 $client = new Client(['timeout' => 3, 'allow_redirects' => false]);
 
+// PHP forgets everything between two requests, so the cache is in a file. The gate keeps there
+// which session was opened without a login.
+$database = new PDO('sqlite:' . sys_get_temp_dir() . '/zitadel-example-mcp.sqlite');
+$database->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+$database->exec('CREATE TABLE IF NOT EXISTS zitadel_cache (cache_key VARCHAR(255) PRIMARY KEY, value TEXT NOT NULL, expires_at BIGINT NOT NULL)');
+
 $auth = new ZitadelAuth(
     ZitadelAuthConfig::fromEnv($env),
     ZitadelHttp::from($client, $factory),
-    new ZitadelMemoryCache(),
+    new ZitadelPdoCache($database),
 );
 
 $endpoint = $env['AUTHZEN_ENDPOINT'] ?? '';
@@ -150,6 +156,8 @@ $gate = new ZitadelMcpGate(
     $auth,
     $registry,
     new ZitadelResourceUrl(RESOURCE),
+    // The demo shows its tools before the login. A call still needs what its rule asks for.
+    visibleToEveryone: true,
     // A direct call to OpenFGA needs encoded IDs.
     coaz: new ZitadelAuthZenDecider($auth, $endpoint, idEncoding: ZitadelIdEncoding::OpenFga),
 );

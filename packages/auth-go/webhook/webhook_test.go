@@ -170,3 +170,24 @@ func TestWebhookVectors(t *testing.T) {
 		}
 	}
 }
+
+// A call with a time ahead of this clock stays fresh for twice the tolerance.
+func TestAReplayAtTheLastMomentIsRefused(t *testing.T) {
+	t.Parallel()
+	now := time.Unix(1000, 0)
+	clock := func() time.Time { return now }
+	key, _ := credential.NewSecret("signing")
+	v, err := webhook.NewVerifier(key, clock, webhook.WithTolerance(time.Minute),
+		webhook.WithReplayGuard(proof.NewReplayGuard(port.NewMemoryCache(clock, 10))))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ahead := now.Add(time.Minute)
+	if _, err := v.Verify(call("signing", `{}`, ahead)); err != nil {
+		t.Fatal(err)
+	}
+	now = now.Add(2 * time.Minute)
+	if _, err := v.Verify(call("signing", `{}`, ahead)); !errors.Is(err, failure.CodeWebhookInvalid) {
+		t.Error(err)
+	}
+}

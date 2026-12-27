@@ -1,13 +1,14 @@
 use axum::Router;
-use axum::response::IntoResponse as _;
 use axum::routing::get;
 use zitadel_auth::auth::ZitadelAuth;
 use zitadel_auth::failure::ZitadelAuthError;
 use zitadel_auth::guard::ZitadelGuardExt as _;
 use zitadel_auth::login::ZitadelLoginStartOptions;
+use zitadel_auth::port::ZitadelBody;
 use zitadel_auth::session::ZitadelUserSession;
 
 use crate::fixture::{API, app};
+use zitadel_auth_axum::ZitadelCurrentSession;
 
 const BILLING: &str = "https://billing.example.com";
 
@@ -22,11 +23,11 @@ async fn token(auth: ZitadelAuth, session: ZitadelUserSession, api: &str) -> Str
     }
 }
 
-async fn start(auth: ZitadelAuth, asked: &str) -> axum::response::Response {
+async fn start(auth: ZitadelAuth, asked: &str) -> http::Response<ZitadelBody> {
     let options = ZitadelLoginStartOptions::new()
         .resource(asked.parse().unwrap())
         .return_to("/token");
-    auth.login().start(options).await.unwrap().into_response()
+    auth.login().start(options).await.unwrap().into()
 }
 
 /// Logs in for `asked`, then asks for a token of `wanted`.
@@ -34,7 +35,9 @@ async fn run(asked: &'static str, wanted: &'static str) -> String {
     let mut app = app("zitadel").await;
     let guard = app.auth.guards().login().unwrap().into_layer();
     let auth = app.auth.clone();
-    let route = get(move |session: ZitadelUserSession| token(auth.clone(), session, wanted));
+    let route = get(move |session: ZitadelCurrentSession| {
+        token(auth.clone(), session.into_inner(), wanted)
+    });
     let auth = app.auth.clone();
     let login = get(move || start(auth.clone(), asked));
     app.serve(

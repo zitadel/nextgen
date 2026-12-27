@@ -112,8 +112,11 @@ final readonly class ZitadelProtectedResource implements ZitadelGuardInterface
         } catch (ZitadelAuthException $e) {
             return $this->refuse(401, $e->errorCode, 'invalid_token', $e);
         }
-        // A bound token needs a proof, which this version cannot check.
-        if ($principal->claims->get('cnf') !== null) {
+        // A token that is bound to a key is worthless without a check of that key.
+        if (
+            $principal->claims->get('cnf') !== null
+            && !array_any($this->proofs, static fn(ZitadelProofCheckerInterface $p): bool => $p->bindsKey())
+        ) {
             return $this->refuse(401, ZitadelErrorCode::ProofInvalid, 'invalid_token');
         }
         try {
@@ -131,7 +134,8 @@ final readonly class ZitadelProtectedResource implements ZitadelGuardInterface
         if (array_any($this->scopes, static fn(ZitadelScope $s): bool => !$principal->hasScope($s))) {
             return $this->refuse(403, ZitadelErrorCode::PermissionMissing, 'insufficient_scope');
         }
-        if ($this->roles !== [] && !array_any($this->roles, static fn(ZitadelRole $r): bool => $principal->hasRole($r, $principal->team))) {
+        $team = $principal->team;
+        if ($this->roles !== [] && ($team === null || !array_any($this->roles, static fn(ZitadelRole $r): bool => $principal->hasRole($r, $team)))) {
             return $this->refuse(403, ZitadelErrorCode::PermissionMissing);
         }
 
@@ -145,7 +149,7 @@ final readonly class ZitadelProtectedResource implements ZitadelGuardInterface
         ?\Throwable $previous = null,
     ): ZitadelRefuse {
         $parameters = $error === null ? [] : ['error' => $error];
-        if ($error === 'insufficient_scope') {
+        if ($this->scopes !== [] && ($status === 401 || $error === 'insufficient_scope')) {
             $parameters['scope'] = implode(' ', array_map(static fn(ZitadelScope $s): string => $s->value, $this->scopes));
         }
         $parameters['resource_metadata'] = $this->metadataUrl;

@@ -1,17 +1,30 @@
 import { readFileSync } from "node:fs";
-import { ZitadelRole, ZitadelTeamId } from "../../src/identifier/identifiers.ts";
+import { ZitadelAccessToken } from "../../src/credential/credential.ts";
+import { ZitadelRole, ZitadelTeamId } from "../../src/identifier/identifier.ts";
+import { ZitadelJwt } from "../../src/jose/jose.ts";
+import { fakeSigner } from "../../src/testkit/fakes.ts";
 import { checkExpectation, ZitadelV4Dialect, ZitadelV5Dialect } from "../../src/dialect/dialect.ts";
-import { ZitadelScope } from "../../src/identifier/identifiers.ts";
+import { ZitadelScope } from "../../src/identifier/identifier.ts";
 
-describe("ZitadelV4Dialect", () => {
-  const dialect = new ZitadelV4Dialect();
+const vectors = <T>(name: string): T =>
+  JSON.parse(
+    readFileSync(new URL(`../../../auth-testdata/vectors/${name}.json`, import.meta.url), "utf8"),
+  ) as T;
 
-  it("builds the scopes of a team, a provider and a project", () => {
-    const scopes = dialect.scopes("t" as never, "i" as never, ["p" as never]).map(String);
-    expect(scopes).toContain("urn:zitadel:iam:org:id:t");
-    expect(scopes).toContain("urn:zitadel:iam:org:idp:id:i");
-    expect(scopes).toContain("urn:zitadel:iam:org:project:id:p:aud");
-  });
+interface RoleCase {
+  name: string;
+  dialect: string;
+  claims: Record<string, unknown>;
+  kind: string;
+  team: string;
+  roles: Record<string, string[]>;
+}
+
+const v4 = new ZitadelV4Dialect();
+const v5 = new ZitadelV5Dialect();
+
+describe("V4Principal", () => {
+  const dialect = v4;
 
   it("reads roles with their organizations", () => {
     const principal = dialect.principal({
@@ -33,14 +46,49 @@ describe("ZitadelV4Dialect", () => {
     expect(principal.withTeam("t2" as never).holds(admin)).toBe(true);
   });
 
+  it("reads no role of another project and keeps the token out of the JSON", () => {
+    const principal = v4.principal(
+      { sub: "u", "urn:zitadel:iam:org:project:999:roles": { owner: { t1: "x" } } },
+      ZitadelAccessToken.from("secret-token"),
+    );
+    expect(principal.hasRole(ZitadelRole.from("owner"))).toBe(false);
+    expect(JSON.stringify(principal)).not.toContain("secret-token");
+  });
+});
+
+describe("ServiceIsNeverTakenForAUser", () => {
+  const dialect = v4;
+
   it("knows a service token and refuses a token without a subject", () => {
     expect(dialect.principal({ sub: "s", client_id: "s" }).kind).toBe("service");
     expect(() => dialect.principal({})).toThrow("token_invalid");
   });
+
+  it.each([
+    { sub: "job", client_id: "job", auth_time: 1 },
+    { sub: "123", client_id: "job" },
+  ])("takes %j for a service", (claims) => {
+    expect(v4.principal(claims).kind).toBe("service");
+  });
 });
 
-describe("ZitadelV5Dialect", () => {
-  const dialect = new ZitadelV5Dialect();
+describe("Scopes", () => {
+  const dialect = v4;
+
+  it("builds the scopes of a team, a provider and a project", () => {
+    const scopes = dialect.scopes("t" as never, "i" as never, ["p" as never]).map(String);
+    expect(scopes).toContain("urn:zitadel:iam:org:id:t");
+    expect(scopes).toContain("urn:zitadel:iam:org:idp:id:i");
+    expect(scopes).toContain("urn:zitadel:iam:org:project:id:p:aud");
+  });
+
+  it("adds no scope on v5 without a team", () => {
+    expect(v5.scopes(undefined, undefined)).toEqual([]);
+  });
+});
+
+describe("V5Principal", () => {
+  const dialect = v5;
 
   it("uses team claims and scopes", () => {
     expect(dialect.scopes("t" as never, undefined).map(String)).toEqual(["team:t"]);
@@ -49,7 +97,7 @@ describe("ZitadelV5Dialect", () => {
   });
 });
 
-describe("checkExpectation", () => {
+describe("Expectation", () => {
   it("needs an issuer and an audience", () => {
     expect(() => checkExpectation({ issuer: "i" as never, audiences: [] as never })).toThrow(
       "expectation",
@@ -58,23 +106,54 @@ describe("checkExpectation", () => {
       checkExpectation({ issuer: "i" as never, audiences: ["a" as never] }),
     ).not.toThrow();
   });
+
+  it.each([
+    [{ iss: "i", aud: "a" }, true],
+    [{ iss: "i", aud: ["x", "a"] }, true],
+    [{ iss: "i", aud: "a/" }, false],
+    [{ iss: "i/", aud: "a" }, false],
+    [{ iss: "i" }, false],
+  ] as const)("matches %j: %s", async (claims, accepted) => {
+    const signer = await fakeSigner();
+    const jwt = new ZitadelJwt();
+    const exp = Math.floor(Date.now() / 1000) + 60;
+    const token = await jwt.sign({ ...claims, exp }, signer, {});
+    const want = { issuer: "i", audiences: ["a"] };
+    const taken = await jwt
+      .verify(token, () => [signer.publicKey()], want)
+      .then(
+        () => true,
+        () => false,
+      );
+    expect(taken).toBe(accepted);
+  });
 });
 
-const vectors = <T>(name: string): T =>
-  JSON.parse(
-    readFileSync(new URL(`../../../auth-testdata/vectors/${name}.json`, import.meta.url), "utf8"),
-  ) as T;
+describe("ASignedV4TokenIsAUserOnlyWithTheApplicationInItsAudience", () => {
+  // The claims of signed access tokens of ZITADEL v4.2.0: no claim of the login.
+  // Only the audience tells a person from a machine.
+  it.each([
+    ["person", { sub: "1", client_id: "2", aud: ["9", "2", "7"] }, "user"],
+    ["machine", { sub: "3", client_id: "job", aud: ["7"] }, "service"],
+    ["no audience", { sub: "1", client_id: "2" }, "service"],
+    ["own name is the sub", { sub: "job", client_id: "job", aud: ["job"] }, "service"],
+    ["no client_id, no login", { sub: "1", aud: ["7"] }, "service"],
+  ] as const)("reads %s", (_name, claims, kind) => {
+    expect(v4.principal(claims).kind).toBe(kind);
+  });
+});
 
-interface RoleCase {
-  name: string;
-  dialect: string;
-  claims: Record<string, unknown>;
-  kind: string;
-  team: string;
-  roles: Record<string, string[]>;
-}
+describe("AnIntrospectedMachineIsNotAUser", () => {
+  it.each([
+    ["a machine", { sub: "3", client_id: "job", username: "job" }, "service"],
+    ["a person", { sub: "1", client_id: "2@shop", username: "ada" }, "user"],
+  ] as const)("reads %s", (_name, claims, kind) => {
+    const login = { amr: ["pwd"], auth_time: 1_700_000_000 };
+    expect(v4.principal({ ...claims, ...login }).kind).toBe(kind);
+  });
+});
 
-describe("the shared role vectors", () => {
+describe("RoleVectors", () => {
   it.each(vectors<{ cases: RoleCase[] }>("roles").cases)("$name", (one) => {
     const dialect = one.dialect === "v5" ? new ZitadelV5Dialect() : new ZitadelV4Dialect();
     const principal = dialect.principal(one.claims);
@@ -87,6 +166,15 @@ describe("the shared role vectors", () => {
     for (const [role, teams] of Object.entries(one.roles)) {
       for (const team of teams) {
         expect(principal.hasRole(ZitadelRole.from(role), ZitadelTeamId.from(team))).toBe(true);
+      }
+    }
+  });
+
+  it.each(vectors<{ cases: RoleCase[] }>("roles").cases)("$name has no other role", (one) => {
+    const principal = (one.dialect === "v5" ? v5 : v4).principal(one.claims);
+    for (const team of Object.values(one.roles).flat()) {
+      for (const role of principal.roles(ZitadelTeamId.from(team))) {
+        expect(one.roles[String(role)]).toContain(team);
       }
     }
   });

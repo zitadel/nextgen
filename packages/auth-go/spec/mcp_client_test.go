@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"go.zitadel.com/auth"
-	"go.zitadel.com/auth/mcpauth"
+	mcpauth "go.zitadel.com/auth/mcp"
 )
 
 func TestAnAgentLogsInBeforeItCallsAnMCPServer(t *testing.T) {

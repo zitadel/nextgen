@@ -14,6 +14,7 @@ use Zitadel\Auth\Identifier\ZitadelUserId;
 use Zitadel\Auth\Internal\CoazQuestions;
 use Zitadel\Auth\Internal\Json;
 use Zitadel\Auth\Jose\ZitadelClaims;
+use Zitadel\Auth\Mcp\ZitadelCoaz;
 use Zitadel\Auth\Tests\Vectors;
 
 final class CoazQuestionsTest extends TestCase
@@ -72,6 +73,22 @@ final class CoazQuestionsTest extends TestCase
                 'resource' => ['type' => $question->resource->type, 'id' => $question->resource->id],
                 'context' => $question->context,
             ],
+        );
+    }
+
+    public function testRefusesASubjectInsideAnEvaluationsEntry(): void
+    {
+        $subject = ['type' => 'identity', 'id' => '$token.sub'];
+        $entry = ['subject' => $subject, 'action' => ['name' => 'a'], 'resource' => ['type' => 'd', 'id' => 'x']];
+        $principal = new ZitadelPrincipal(ZitadelPrincipalKind::User, new ZitadelUserId('u'), new ZitadelClaims(['sub' => 'u']));
+        $this->expectException(ZitadelConfigInvalidException::class);
+
+        new CoazQuestions(new ZitadelCelSubset())->questions(
+            $principal,
+            [ZitadelCoaz::KEY => ['evaluations' => [$entry]]],
+            'tools/call',
+            [],
+            'server',
         );
     }
 }

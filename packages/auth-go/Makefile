@@ -7,7 +7,7 @@ PORT := 6061
 docs:
 	mkdir -p dist/api-docs
 	GOWORK=off GOBIN=$(CURDIR)/dist/bin go install $(PKGSITE)
-	dist/bin/pkgsite -http=localhost:$(PORT) . ./ginauth ./mcpauth ./otelauth >dist/pkgsite.log 2>&1 & server=$$!; \
+	dist/bin/pkgsite -http=localhost:$(PORT) . ./gin >dist/pkgsite.log 2>&1 & server=$$!; \
 	trap 'kill $$server' EXIT; \
 	for i in $$(seq 120); do curl -sfo /dev/null http://localhost:$(PORT)/go.zitadel.com/auth && break; sleep 1; done; \
 	wget -q -r -l 6 -p -k -E -nH -P dist/api-docs -I /go.zitadel.com,/static,/third_party --reject-regex '[?](tab|GOOS)=' http://localhost:$(PORT)/go.zitadel.com/auth || true

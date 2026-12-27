@@ -6,17 +6,18 @@ namespace Zitadel\Auth\Port;
 
 use Psr\Clock\ClockInterface;
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
+use Zitadel\Auth\Failure\ZitadelStoreUnavailableException;
 
 /**
  * A cache in the memory of one process.
  *
  * Under PHP-FPM it lives for one request only, so use a shared cache for replay protection.
- * When it is full, the value that was written first is dropped. A claim of `addIfAbsent` is never
- * dropped before it expires: a full cache refuses new claims, so a replay check fails closed.
+ * When it is full, a new key is refused with `ZitadelStoreUnavailableException` until an entry
+ * expires: an entry is never dropped early, so a replay check fails closed.
  */
 final class ZitadelMemoryCache implements ZitadelCacheInterface
 {
-    /** @var array<string, array{string, int, bool}> */
+    /** @var array<string, array{string, int}> */
     private array $entries = [];
 
     public function __construct(
@@ -47,40 +48,33 @@ final class ZitadelMemoryCache implements ZitadelCacheInterface
     #[\Override]
     public function put(string $key, string $value, int $lifeSeconds): void
     {
-        unset($this->entries[$key]);
-        if ($this->makeRoom()) {
-            $this->entries[$key] = [$value, $this->now() + $lifeSeconds, false];
+        if (!isset($this->entries[$key])) {
+            $this->makeRoom();
         }
+        $this->entries[$key] = [$value, $this->now() + $lifeSeconds];
     }
 
     #[\Override]
     public function addIfAbsent(string $key, int $lifeSeconds): bool
     {
-        if ($this->get($key) !== null || !$this->makeRoom()) {
+        if ($this->get($key) !== null) {
             return false;
         }
-        $this->entries[$key] = ['', $this->now() + $lifeSeconds, true];
+        $this->put($key, '', $lifeSeconds);
 
         return true;
     }
 
-    private function makeRoom(): bool
+    private function makeRoom(): void
     {
         if (count($this->entries) < $this->maxEntries) {
-            return true;
+            return;
         }
         $now = $this->now();
         $this->entries = array_filter($this->entries, static fn(array $entry): bool => $entry[1] > $now);
-        if (count($this->entries) < $this->maxEntries) {
-            return true;
+        if (count($this->entries) >= $this->maxEntries) {
+            throw new ZitadelStoreUnavailableException('The memory cache is full.');
         }
-        $oldest = array_find_key($this->entries, static fn(array $entry): bool => !$entry[2]);
-        if ($oldest === null) {
-            return false;
-        }
-        unset($this->entries[$oldest]);
-
-        return true;
     }
 
     private function now(): int

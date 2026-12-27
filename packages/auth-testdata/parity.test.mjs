@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 
 // Each library compares its own code with its own section of parity.json. This
@@ -35,5 +35,157 @@ test("every library has the same types", {
 test("every difference has a written reason", () => {
   for (const [name, reason] of Object.entries(parity.differences)) {
     assert.ok(typeof reason === "string" && reason.length > 0, name);
+  }
+});
+
+// layout.json is the one list of modules, source files and test cases. Each
+// library has one entry here: where it lives, which of its files count, and how
+// to read the name of a file and of its test cases. `checked` in layout.json
+// names the libraries that must match; PARITY_LANGUAGES=rust,node checks others
+// by hand. A library in `checked` also needs its files in the `inputs` of the
+// parity task in turbo.json.
+const layout = JSON.parse(readFileSync(new URL("layout.json", import.meta.url), "utf8"));
+
+// "<module>/<file>"; a file in the root folder belongs to the module auth.
+const qualify = (name) => (name.includes("/") ? name : `auth/${name}`);
+
+const libraries = {
+  go: {
+    root: new URL("../auth-go/", import.meta.url),
+    folders: ["."],
+    file: /\.go$/,
+    parse: (path) => {
+      const test = path.endsWith("_test.go");
+      return { key: qualify(path.slice(0, test ? -"_test.go".length : -".go".length)), test };
+    },
+    testCase: /^func (?:Test|Fuzz|Benchmark)(\w+)\(/gm,
+  },
+  rust: {
+    root: new URL("../auth-rust/src/", import.meta.url),
+    folders: ["."],
+    file: /\.rs$/,
+    index: /(^|\/)mod\.rs$/,
+    parse: (path) => {
+      const test = path.endsWith("_test.rs");
+      return { key: qualify(path.slice(0, test ? -"_test.rs".length : -".rs".length)), test };
+    },
+    // A group is a test fn or a mod at the top level; fns inside a mod are its
+    // cases, and are indented.
+    testCase:
+      /^(?:#\[(?:tokio::)?test\b[^\]]*\]\s*(?:#\[[^\]]*\]\s*)*(?:async )?fn |(?:pub )?mod (?=\w+\s*\{))(\w+)/gm,
+  },
+  node: {
+    root: new URL("../auth-node/", import.meta.url),
+    folders: ["src", "test"],
+    file: /\.ts$/,
+    index: /^src\/(.*\/)?index\.ts$/,
+    parse: (path) => ({
+      key: qualify(path.replace(/^(src|test)\//, "").replace(/(\.test)?\.ts$/, "")),
+      test: path.startsWith("test/"),
+    }),
+    // A group is a `describe` at the top level, which holds one `it` for each
+    // case. A top level `it` counts too, so that it fails the comparison.
+    testCase: /^(?:describe|it|test)(?:\.each\([\s\S]*?\))?\(\s*["'`](.+?)["'`]\s*,/gm,
+  },
+  php: {
+    root: new URL("../auth-php/", import.meta.url),
+    folders: ["src", "tests"],
+    file: /\.php$/,
+    // One class per file: the module folders and the test cases count, not the
+    // file names.
+    byModule: true,
+    parse: (path) => {
+      const parts = path.split("/");
+      return {
+        key: parts.length > 2 ? parts[1].toLowerCase() : "auth",
+        test: parts[0] === "tests",
+      };
+    },
+    testCase: /function test(\w+)\(/g,
+  },
+};
+
+const normalize = (name) => name.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+// An exception that ends in "/" is a folder, one that starts with "**/" is a
+// file name in any folder, and any other one is one path.
+const excepted = (path, exceptions) =>
+  Object.keys(exceptions).some((name) => {
+    if (name.startsWith("**/")) {
+      return path === name.slice(3) || path.endsWith(name.slice(2));
+    }
+    return name.endsWith("/") ? path.startsWith(name) : path === name;
+  });
+
+const found = ({ root, folders, file, index, parse, testCase }, exceptions) => {
+  const sources = new Set();
+  const tests = {};
+  const paths = folders.flatMap((folder) =>
+    readdirSync(new URL(`${folder}/`, root), { recursive: true }).map((path) =>
+      `${folder === "." ? "" : `${folder}/`}${path}`.replaceAll("\\", "/"),
+    ),
+  );
+  for (const path of paths) {
+    if (!file.test(path) || index?.test(path) || excepted(path, exceptions)) {
+      continue;
+    }
+    const { key, test: isTest } = parse(path);
+    if (isTest) {
+      const text = readFileSync(new URL(path, root), "utf8");
+      const names = [...text.matchAll(testCase)].map((match) => normalize(match[1]));
+      tests[key] = [...(tests[key] ?? []), ...names];
+    } else {
+      sources.add(key);
+    }
+  }
+  return { sources: [...sources].sort(), tests };
+};
+
+// The source files and test cases that one library must have.
+const wanted = (language, { byModule }) => {
+  const missing = layout.missingModules[language] ?? {};
+  const skipped = Object.keys(layout.testExceptions[language] ?? {});
+  const sources = new Set();
+  const tests = {};
+  for (const [module, files] of Object.entries(layout.modules)) {
+    if (module in missing) {
+      continue;
+    }
+    for (const [name, cases] of Object.entries(files)) {
+      const key = byModule ? module : `${module}/${name}`;
+      sources.add(key);
+      const kept = cases.filter((one) => !skipped.includes(`${module}/${name}#${one}`));
+      if (kept.length > 0) {
+        tests[key] = [...(tests[key] ?? []), ...kept.map(normalize)];
+      }
+    }
+  }
+  return { sources: [...sources].sort(), tests };
+};
+
+const sorted = (tests) =>
+  Object.fromEntries(Object.entries(tests).map(([key, cases]) => [key, cases.toSorted()]));
+
+const checked = process.env.PARITY_LANGUAGES?.split(",") ?? layout.checked;
+for (const language of checked) {
+  const library = libraries[language];
+  const exceptions = layout.exceptions[language] ?? {};
+  test(`${language} has the source files of layout.json`, () => {
+    assert.deepEqual(found(library, exceptions).sources, wanted(language, library).sources);
+  });
+  test(`${language} has the test files and test cases of layout.json`, () => {
+    assert.deepEqual(
+      sorted(found(library, exceptions).tests),
+      sorted(wanted(language, library).tests),
+    );
+  });
+}
+
+test("every exception has a written reason", () => {
+  const all = [layout.exceptions, layout.missingModules, layout.testExceptions];
+  for (const reasons of all.flatMap((group) => Object.values(group))) {
+    for (const [name, reason] of Object.entries(reasons)) {
+      assert.ok(typeof reason === "string" && reason.length > 0, name);
+    }
   }
 });

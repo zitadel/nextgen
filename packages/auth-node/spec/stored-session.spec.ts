@@ -1,6 +1,6 @@
 import { faked, logIn } from "./fixture.ts";
 import { ZitadelSealer, ZitadelSecret } from "../src/credential/credential.ts";
-import { ZitadelMemoryStore, ZitadelStoredSession } from "../src/session/session.ts";
+import { ZitadelMemoryStore, ZitadelStoredSession } from "../src/session/sources.ts";
 import { application, stored } from "./fixture.ts";
 
 describe("a stored session", () => {

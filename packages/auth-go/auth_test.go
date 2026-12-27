@@ -2,11 +2,15 @@ package auth_test
 
 import (
 	"errors"
+	"go.zitadel.com/auth/failure"
 	"io"
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
 	"net/url"
+	"slices"
+	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -172,5 +176,153 @@ func TestDecoratorRunsAfterAllOptions(t *testing.T) {
 	}), auth.WithDecider(nil))
 	if seen.SessionSource == nil || seen.Credential == nil || seen.Dialect == nil {
 		t.Fatal("parts not resolved")
+	}
+}
+
+// hostedApp starts an application of the hosted mode from the environment, with
+// a server that signs ada in.
+func hostedApp(t *testing.T) (*httptest.Server, *auth.ZitadelAuth) {
+	t.Helper()
+	var ended atomic.Bool
+	zitadel := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if c, err := r.Cookie("__Host-zitadel_session"); err != nil || c.Value != "tok" || ended.Load() {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		switch {
+		case r.Method == http.MethodDelete:
+			ended.Store(r.Header.Get("X-Zitadel-CSRF") == "c")
+			w.WriteHeader(http.StatusNoContent)
+			return
+		case strings.HasSuffix(r.URL.Path, "/csrf"):
+			_, _ = io.WriteString(w, `{"csrf_token":"c"}`)
+			return
+		}
+		_, _ = io.WriteString(w, `{"session_id":"s","project_id":"abc","user_id":"ada"}`)
+	}))
+	t.Cleanup(zitadel.Close)
+	env := map[string]string{"ZITADEL_URL": zitadel.URL, "ZITADEL_PROJECT_ID": "abc", "ZITADEL_PROJECT_SECRET": "s"}
+	cfg, err := config.FromEnv(func(name string) (string, bool) { v, ok := env[name]; return v, ok })
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err := auth.New(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mux := http.NewServeMux()
+	for _, pattern := range a.RoutePatterns() {
+		mux.Handle(pattern, a.Routes())
+	}
+	mux.Handle("/orders", guard.Middleware(a.Guards().Login())(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		me, ok := a.Me(r.Context())
+		if !ok {
+			w.WriteHeader(http.StatusInternalServerError)
+			return
+		}
+		document, err := me.Profile(r.Context())
+		if err != nil {
+			w.WriteHeader(http.StatusBadGateway)
+			return
+		}
+		_, _ = w.Write(document)
+	})))
+	server := httptest.NewServer(mux)
+	t.Cleanup(server.Close)
+	return server, a
+}
+
+func TestHostedModeFromTheEnvironment(t *testing.T) {
+	t.Parallel()
+	server, a := hostedApp(t)
+	if err := a.Ready(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	for _, c := range []struct {
+		cookie, location string
+		status           int
+	}{{"", "/login?next=%2Forders", http.StatusFound}, {"tok", "", http.StatusOK}} {
+		r, _ := http.NewRequestWithContext(t.Context(), http.MethodGet, server.URL+"/orders", nil)
+		if c.cookie != "" {
+			r.AddCookie(&http.Cookie{Name: "zitadel_session_abc", Value: c.cookie})
+		}
+		res, err := client.Do(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = res.Body.Close()
+		if res.StatusCode != c.status || res.Header.Get("Location") != c.location {
+			t.Error(res.StatusCode, res.Header)
+		}
+	}
+}
+
+func TestHostedModeHasNoOIDCRoutes(t *testing.T) {
+	t.Parallel()
+	_, a := hostedApp(t)
+	want := []string{"POST /auth/logout", "/__nextgen/", "/.well-known/oauth-authorization-server/__nextgen/oauth/"}
+	if !slices.Equal(a.RoutePatterns(), want) {
+		t.Fatal(a.RoutePatterns())
+	}
+}
+
+func TestMeNeedsTheSessionOfTheRequest(t *testing.T) {
+	t.Parallel()
+	_, a := hostedApp(t)
+	if _, ok := a.Me(t.Context()); ok {
+		t.Fatal("reads without a session")
+	}
+}
+
+func TestAHostedLogoutEndsTheSessionThroughTheRoute(t *testing.T) {
+	t.Parallel()
+	server, _ := hostedApp(t)
+	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	send := func(method, path string) *http.Response {
+		r, _ := http.NewRequestWithContext(t.Context(), method, server.URL+path, nil)
+		r.Header.Set("Sec-Fetch-Site", "same-origin")
+		r.AddCookie(&http.Cookie{Name: "zitadel_session_abc", Value: "tok"})
+		res, err := client.Do(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = res.Body.Close()
+		return res
+	}
+	res := send(http.MethodPost, "/auth/logout")
+	cookies := res.Cookies()
+	if res.StatusCode != http.StatusSeeOther || res.Header.Get("Location") != "/" || len(cookies) != 1 || cookies[0].MaxAge >= 0 {
+		t.Fatal(res.StatusCode, res.Header)
+	}
+	// ZITADEL no longer holds the session.
+	if again := send(http.MethodGet, "/orders"); again.StatusCode != http.StatusFound {
+		t.Fatal(again.StatusCode)
+	}
+}
+
+func TestAHostedStepUpRefuses(t *testing.T) {
+	t.Parallel()
+	_, a := hostedApp(t)
+	g, err := a.Guards().StepUp(authorize.ZitadelAssurance{MFA: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := httptest.NewRequest(http.MethodGet, "/a", nil)
+	r.AddCookie(&http.Cookie{Name: "__Host-zitadel_session_abc", Value: "tok"})
+	w := httptest.NewRecorder()
+	g.Decide(r).Write(w, r)
+	if w.Code != http.StatusUnauthorized || w.Header().Get("Location") != "" {
+		t.Fatal(w.Code, w.Header())
+	}
+}
+
+func TestAHostedTeamSwitchGoesToTheLoginPage(t *testing.T) {
+	t.Parallel()
+	_, a := hostedApp(t)
+	_, err := a.Sessions().SwitchTeam(t.Context(), session.ZitadelUserSession{Team: "a"}, "acme")
+	e, ok := errors.AsType[*failure.ZitadelAuthError](err)
+	if !ok || e.LoginURL == nil || e.LoginURL.String() != "/login?next=%2F&team_id=acme" {
+		t.Fatal(err)
 	}
 }

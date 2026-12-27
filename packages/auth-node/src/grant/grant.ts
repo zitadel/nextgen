@@ -1,6 +1,6 @@
-import type { ZitadelClientId } from "../identifier/identifiers.ts";
+import type { ZitadelClientId } from "../identifier/identifier.ts";
 import { server } from "../telemetry/channel.ts";
-import { ZitadelAttributes } from "../telemetry/attributes.ts";
+import { ZitadelAttributes } from "../telemetry/telemetry.ts";
 import { observe } from "../telemetry/channel.ts";
 import {
   ZitadelAccessToken,
@@ -11,7 +11,7 @@ import {
   type ZitadelTokenRequest,
 } from "../credential/credential.ts";
 import { ZitadelAuthError } from "../failure/failure.ts";
-import { type ZitadelResourceUrl, ZitadelScope } from "../identifier/identifiers.ts";
+import { type ZitadelResourceUrl, ZitadelScope } from "../identifier/identifier.ts";
 import { base64Url, ZitadelJwt, type ZitadelSigner } from "../jose/jose.ts";
 import type { ZitadelServerMetadata } from "../metadata/metadata.ts";
 import type { ZitadelCallOptions, ZitadelServices } from "../port/port.ts";
@@ -109,6 +109,9 @@ export class ZitadelRefreshGrant implements ZitadelGrant {
   }
 
   async parameters(): Promise<URLSearchParams> {
+    if (this.#token === undefined) {
+      throw new ZitadelAuthError("login_required", { loginUrl: undefined });
+    }
     return params(
       { grant_type: "refresh_token", refresh_token: this.#token.reveal() },
       this.#scopes,
@@ -173,6 +176,9 @@ export class ZitadelAssertionGrant implements ZitadelGrant {
 
   async parameters(options?: ZitadelCallOptions): Promise<URLSearchParams> {
     const { signer, subject, audience, scopes, clock } = this.#options;
+    if (signer === undefined || !subject) {
+      throw new ZitadelAuthError("config_invalid", { field: "assertion" });
+    }
     const now = Math.floor((clock?.now() ?? new Date()).getTime() / 1000);
     const assertion = await new ZitadelJwt().sign(
       {
@@ -354,9 +360,10 @@ export class ZitadelTokenClient {
       refresh_token: refresh,
       id_token: id,
       scope,
+      token_type: type,
     } = body;
-    if (typeof access !== "string" || access === "") {
-      throw new ZitadelAuthError("server_refused", {});
+    if (typeof access !== "string" || access === "" || String(type).toLowerCase() !== "bearer") {
+      throw new ZitadelAuthError("token_invalid", {});
     }
     const seconds = Number(expires);
     return Object.freeze({

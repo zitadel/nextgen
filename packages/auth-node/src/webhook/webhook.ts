@@ -112,7 +112,7 @@ export class ZitadelWebhookVerifier {
     const { replay } = this.#options;
     if (
       replay !== undefined &&
-      !(await replay.first("webhook", await digest(data), tolerance * 2))
+      !(await replay.first("webhook", await digest(data), tolerance * 2 + 1))
     ) {
       throw invalid();
     }

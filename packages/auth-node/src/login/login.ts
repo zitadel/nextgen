@@ -1,10 +1,9 @@
-import type { ZitadelProjectId, ZitadelIdpId } from "../identifier/identifiers.ts";
+import type { ZitadelClientId, ZitadelProjectId } from "../identifier/identifier.ts";
 import { server } from "../telemetry/channel.ts";
-import { ZitadelAttributes } from "../telemetry/attributes.ts";
+import { ZitadelAttributes } from "../telemetry/telemetry.ts";
 import { observe } from "../telemetry/channel.ts";
 import {
   randomValue,
-  type ZitadelAssurance,
   ZitadelAssuranceStep,
   type ZitadelAuthorizeAnswer,
   type ZitadelAuthorizeRequest,
@@ -16,7 +15,6 @@ import {
   ZitadelStateStep,
 } from "../authorize/authorize.ts";
 import type { ZitadelAuthConfig } from "../config/config.ts";
-import type { ZitadelSealer } from "../credential/credential.ts";
 import type { ZitadelDialect } from "../dialect/dialect.ts";
 import { ZitadelAuthError } from "../failure/failure.ts";
 import {
@@ -24,64 +22,23 @@ import {
   ZitadelScope,
   type ZitadelServerSessionId,
   type ZitadelSessionId,
-  type ZitadelTeamId,
   type ZitadelUserId,
-} from "../identifier/identifiers.ts";
-import { base64Url, type ZitadelAlgorithm, ZitadelJwt, type ZitadelKeySet } from "../jose/jose.ts";
+} from "../identifier/identifier.ts";
+import { base64Url, type ZitadelAlgorithm, ZitadelJwt } from "../jose/jose.ts";
+import type { ZitadelKeySet } from "../jose/keyset.ts";
 import { ZitadelCodeGrant, type ZitadelTokenClient, type ZitadelTokenSet } from "../grant/grant.ts";
 import type { ZitadelServerMetadata } from "../metadata/metadata.ts";
 import type { ZitadelCallOptions, ZitadelServices } from "../port/port.ts";
+import { type ZitadelSessions, ZitadelUserSession } from "../session/session.ts";
 import {
-  cookieName,
-  readCookies,
-  setCookie,
-  type ZitadelSessions,
-  ZitadelUserSession,
-} from "../session/session.ts";
-
-/**
- * What the login page must ask.
- */
-export const ZitadelPrompt: {
-  readonly None: "none";
-  readonly Login: "login";
-  readonly Consent: "consent";
-  readonly SelectAccount: "select_account";
-  readonly Create: "create";
-} = Object.freeze({
-  None: "none",
-  Login: "login",
-  Consent: "consent",
-  SelectAccount: "select_account",
-  Create: "create",
-});
-
-export type ZitadelPrompt = (typeof ZitadelPrompt)[keyof typeof ZitadelPrompt];
-
-/**
- * What one login asks for.
- */
-export interface ZitadelLoginStartOptions {
-  /**
-   * A path on the same site. A refused address is replaced by the default.
-   */
-  readonly returnTo?: string | undefined;
-  readonly scopes?: readonly ZitadelScope[] | undefined;
-  readonly team?: ZitadelTeamId | undefined;
-  /**
-   * The account name that the login page fills in.
-   */
-  readonly loginHint?: string | undefined;
-  readonly idpHint?: ZitadelIdpId | undefined;
-  readonly uiLocales?: readonly string[] | undefined;
-  readonly prompt?: ZitadelPrompt | undefined;
-  readonly assurance?: ZitadelAssurance | undefined;
-  readonly resources?: readonly ZitadelResourceUrl[] | undefined;
-  /**
-   * Names the ZITADEL v4 project of each resource.
-   */
-  readonly projects?: ReadonlyMap<ZitadelResourceUrl, ZitadelProjectId> | undefined;
-}
+  attemptSeconds,
+  type ZitadelAttemptCookie,
+  type ZitadelLoginAttempt,
+  type ZitadelLoginResult,
+  type ZitadelLoginStartOptions,
+  type ZitadelRedirect,
+  ZitadelReturnTo,
+} from "./redirect.ts";
 
 // The projects of the resources that this login asks for.
 function projectsOf(start: ZitadelLoginStartOptions): readonly ZitadelProjectId[] {
@@ -94,24 +51,6 @@ function projectsOf(start: ZitadelLoginStartOptions): readonly ZitadelProjectId[
 }
 
 /**
- * A location and the cookies to set.
- */
-export interface ZitadelRedirect {
-  readonly kind: "redirect";
-  readonly location: string;
-  readonly cookies: readonly string[];
-}
-
-/**
- * The result of a finished login.
- */
-export interface ZitadelLoginResult {
-  readonly session: ZitadelUserSession;
-  readonly cookies: readonly string[];
-  readonly returnTo: string;
-}
-
-/**
  * An own step after each login. It returns the session, a changed copy, or
  * throws to refuse the login.
  */
@@ -120,157 +59,6 @@ export interface ZitadelLoginHook {
     session: ZitadelUserSession,
     options?: ZitadelCallOptions,
   ): Promise<ZitadelUserSession>;
-}
-
-/**
- * Accepts a path of this site, or an address with the same origin as the
- * application. It refuses every form that a browser could read as another site.
- */
-export const ZitadelReturnTo: {
-  readonly resolve: (value: string | undefined, redirectUrl: string, fallback: string) => string;
-} = Object.freeze({
-  resolve(value: string | undefined, redirectUrl: string, fallback: string): string {
-    // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are refused.
-    if (!value || value !== value.trim() || /[\x00-\x1f\x7f\\]/.test(value)) {
-      return fallback;
-    }
-    const base = new URL(redirectUrl);
-    // Only a path, or a full address with a scheme: "orders" is neither.
-    if (!value.startsWith("/") && !/^https?:\/\//i.test(value)) {
-      return fallback;
-    }
-    const url = URL.parse(value, base);
-    if (url === null || url.origin !== base.origin || url.username || url.password) {
-      return fallback;
-    }
-    let path: string;
-    try {
-      path = decodeURIComponent(url.pathname);
-    } catch {
-      return fallback;
-    }
-    return path.startsWith("//") || path.startsWith("/\\")
-      ? fallback
-      : `${url.pathname}${url.search}${url.hash}`;
-  },
-});
-
-/**
- * The record of one login. It never leaves the browser unsealed.
- */
-export interface ZitadelLoginAttempt {
-  readonly state: string;
-  readonly nonce: string;
-  readonly verifier: string;
-  readonly return_to: string;
-  readonly created_at: number;
-  readonly team?: string | undefined;
-  readonly assurance?: ZitadelAssurance | undefined;
-  readonly resources?: readonly string[] | undefined;
-  /**
-   * The scopes of the login. A server does not repeat them in its answer when
-   * it granted all of them.
-   */
-  readonly scopes?: readonly string[] | undefined;
-  /**
-   * The ZITADEL v4 project of each resource.
-   */
-  readonly projects?: Readonly<Record<string, string>> | undefined;
-}
-
-/**
- * The form of the assurance in the cookie, which all libraries share.
- */
-interface WireAssurance {
-  readonly MFA?: boolean | undefined;
-  /**
-   * Nanoseconds. Zero means no limit.
-   */
-  readonly MaxAge?: number | undefined;
-  readonly ACRValues?: readonly string[] | null | undefined;
-}
-
-type WireAttempt = Omit<ZitadelLoginAttempt, "assurance"> & {
-  readonly assurance: WireAssurance;
-};
-
-function toWireAttempt({ assurance, ...rest }: ZitadelLoginAttempt): WireAttempt {
-  return {
-    ...rest,
-    assurance: {
-      MFA: assurance?.mfa ?? false,
-      // The other libraries read a whole number.
-      MaxAge: Math.round((assurance?.maxAgeSeconds ?? 0) * 1e9),
-      ACRValues: assurance?.acr ?? null,
-    },
-  };
-}
-
-function fromWireAttempt({ assurance, ...rest }: WireAttempt): ZitadelLoginAttempt {
-  const { MFA, MaxAge, ACRValues } = assurance ?? {};
-  if (!MFA && !MaxAge && !ACRValues?.length) {
-    return rest;
-  }
-  return {
-    ...rest,
-    assurance: {
-      ...(MFA && { mfa: true }),
-      ...(MaxAge && { maxAgeSeconds: MaxAge / 1e9 }),
-      ...(ACRValues?.length && { acr: ACRValues }),
-    },
-  };
-}
-
-const attemptName = "zitadel-attempt";
-const attemptSeconds = 600;
-const maxAttempts = 5;
-
-/**
- * Keeps up to five login attempts in one sealed cookie, so that logins in two
- * tabs both succeed. An attempt is valid for ten minutes.
- *
- * @example
- * ```ts
- * const cookie = new ZitadelAttemptCookie(sealer, auth.services);
- * ```
- */
-export class ZitadelAttemptCookie {
-  readonly #sealer: ZitadelSealer;
-  readonly #services: Pick<ZitadelServices, "clock">;
-  readonly #secure: boolean;
-
-  constructor(sealer: ZitadelSealer, services: Pick<ZitadelServices, "clock">, secure = true) {
-    this.#sealer = sealer;
-    this.#services = services;
-    this.#secure = secure;
-  }
-
-  async read(request: Request): Promise<readonly ZitadelLoginAttempt[]> {
-    const value = readCookies(request).get(cookieName(attemptName, this.#secure));
-    const plain = value === undefined ? undefined : await this.#sealer.open("attempt", value);
-    if (plain === undefined) {
-      return [];
-    }
-    const now = this.#services.clock.now().getTime() / 1000;
-    return (JSON.parse(plain) as WireAttempt[])
-      .filter((one) => now < one.created_at + attemptSeconds)
-      .map(fromWireAttempt);
-  }
-
-  /**
-   * The `Set-Cookie` value. An empty list clears the cookie.
-   */
-  async write(attempts: readonly ZitadelLoginAttempt[]): Promise<string> {
-    const name = cookieName(attemptName, this.#secure);
-    // The oldest attempts are dropped until the cookie fits the browser limit.
-    for (let list = attempts.slice(-maxAttempts); list.length > 0; list = list.slice(1)) {
-      const value = await this.#sealer.seal("attempt", JSON.stringify(list.map(toWireAttempt)));
-      if (value.length <= 4000) {
-        return setCookie(name, value, attemptSeconds, this.#secure);
-      }
-    }
-    return setCookie(name, "", 0, this.#secure);
-  }
 }
 
 /**
@@ -372,7 +160,7 @@ export class ZitadelLogin {
     ];
     const params = new URLSearchParams({
       response_type: "code",
-      client_id: config.clientId,
+      client_id: config.clientId as ZitadelClientId,
       redirect_uri: redirectUrl,
       scope: [...new Set(scopes.map(String))].join(" "),
     });
@@ -559,7 +347,7 @@ export class ZitadelLogin {
       algorithms: this.#parts.algorithms,
     }).verify(set.idToken.reveal(), (kid) => keys.keys(kid), {
       issuer: metadata.issuer,
-      audiences: [config.clientId],
+      audiences: [config.clientId as ZitadelClientId],
     });
     if (claims.nonce !== nonce) {
       throw new ZitadelAuthError("token_invalid", {});

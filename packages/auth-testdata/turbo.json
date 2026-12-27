@@ -3,6 +3,15 @@
   "extends": ["//"],
   "tasks": {
     "parity": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/packages/auth-go/**/*.go",
+        "$TURBO_ROOT$/packages/auth-node/src/**/*.ts",
+        "$TURBO_ROOT$/packages/auth-node/test/**/*.ts",
+        "$TURBO_ROOT$/packages/auth-rust/src/**/*.rs",
+        "$TURBO_ROOT$/packages/auth-php/src/**/*.php",
+        "$TURBO_ROOT$/packages/auth-php/tests/**/*.php"
+      ],
       "outputs": []
     }
   }

@@ -1,0 +1,400 @@
+import { ZitadelAuth } from "../../src/auth.ts";
+import type { ZitadelAuthConfig } from "../../src/config/config.ts";
+import { ZitadelSecret } from "../../src/credential/credential.ts";
+import { ZitadelAuthError } from "../../src/failure/failure.ts";
+import { wrap, type ZitadelGuard } from "../../src/guard/guard.ts";
+import { ZitadelAllGuards } from "../../src/guard/guards.ts";
+import { ZitadelProjectId, ZitadelRole, ZitadelScope } from "../../src/identifier/identifier.ts";
+import { ZitadelAction, ZitadelObjectRef } from "../../src/permission/permission.ts";
+import type { ZitadelAuthOptions } from "../../src/options.ts";
+import { fakeUser } from "../../src/testkit/fakes.ts";
+import { ZitadelFakeIssuer } from "../../src/testkit/issuer.ts";
+import { diagnostics, type ZitadelOperation } from "../../src/telemetry/channel.ts";
+
+const url = "https://app.example.com/orders?a=1";
+
+async function setup(
+  session: Parameters<typeof fakeUser>[0] = {},
+  options: ZitadelAuthOptions = {},
+) {
+  const issuer = await ZitadelFakeIssuer.create();
+  const auth = new ZitadelAuth(issuer.config(), {
+    fetch: issuer.fetch,
+    clock: issuer.clock,
+    ...options,
+  });
+  const user = fakeUser({ clock: issuer.clock, ...session });
+  const cookie = (await auth.sessions.save(user)).map((one) => one.split(";")[0]).join("; ");
+  const expectation = {
+    issuer: issuer.issuer as never,
+    audiences: [issuer.clientId as never] as [never],
+  };
+  const call = (guard: ZitadelGuard, headers: Record<string, string> = {}, method = "GET") =>
+    wrap(
+      guard,
+      async (_request, { principal }) => new Response(principal?.id),
+    )(new Request(url, { headers, method }));
+  return { issuer, auth, cookie, call, expectation };
+}
+
+const admin = ZitadelRole.from("admin");
+const roles = { "urn:zitadel:iam:org:project:roles": { admin: { t: "x" } } };
+
+const session = { team: "t" as never, claims: { ...roles, scope: "orders:read" } };
+const apiToken = (issuer: ZitadelFakeIssuer) =>
+  issuer.token({ sub: "ada", aud: [issuer.clientId], amr: ["pwd"] });
+
+describe("BuiltInGuards", () => {
+  it("lets a session through", async () => {
+    const { auth, call, cookie } = await setup();
+    const response = await call(auth.guards.login(), { cookie });
+    expect(await response.text()).toBe("user-1");
+  });
+
+  it("sends a user without a session to the login", async () => {
+    const { auth, call } = await setup();
+    const response = await call(auth.guards.login());
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toContain("/authorize?");
+    expect(response.headers.getSetCookie()[0]).toContain("zitadel-attempt");
+  });
+
+  it("answers 401 on an API route", async () => {
+    const { auth, call } = await setup();
+    const response = await call(auth.guards.reject());
+    expect(response.status).toBe(401);
+    expect(response.headers.get("www-authenticate")).toBe("Bearer");
+  });
+
+  it("accepts a session on an API route", async () => {
+    const { auth, call, cookie } = await setup();
+    expect((await call(auth.guards.reject(), { cookie })).status).toBe(200);
+  });
+
+  it("accepts a service token only where services are callers", async () => {
+    const { auth, call, issuer, expectation } = await setup();
+    issuer.claims = { sub: "svc", client_id: "svc" };
+    const authorization = `Bearer ${await issuer.token()}`;
+    const open = auth.guards.reject({ callers: ["user", "service"], expectation });
+    expect(await (await call(open, { authorization })).text()).toBe("svc");
+    const users = auth.guards.reject({ expectation });
+    expect((await call(users, { authorization })).status).toBe(403);
+  });
+
+  it("answers an API caller with a challenge after the guard of the API", async () => {
+    const { auth, issuer, expectation, call } = await setup();
+    const api = auth.guards.reject({ expectation });
+    const response = await call(auth.guards.stepUp({ mfa: true }, api), {
+      authorization: `Bearer ${await apiToken(issuer)}`,
+    });
+    expect(response.headers.get("www-authenticate")).toContain("insufficient_user_authentication");
+  });
+
+  it("starts a new login for a web session that is too weak", async () => {
+    const { auth, call, cookie } = await setup();
+    const response = await call(auth.guards.stepUp({ mfa: true }), { cookie });
+    expect(response.headers.get("location")).toContain("acr_values=mfa");
+  });
+
+  it("lets a strong enough login pass", async () => {
+    const { auth, call, cookie } = await setup({ amr: ["mfa"] });
+    expect((await call(auth.guards.stepUp({ mfa: true }), { cookie })).status).toBe(200);
+  });
+
+  it("refuses to build a step up with a maximum age of 0", async () => {
+    const { auth } = await setup();
+    expect(() => auth.guards.stepUp({ maxAgeSeconds: 0 })).toThrow("config_invalid");
+  });
+
+  it("passes a request that every guard passes", async () => {
+    const { auth, call, cookie } = await setup(session);
+    const all = new ZitadelAllGuards(auth.guards.login(), auth.guards.role(admin));
+    expect((await call(all, { cookie })).status).toBe(200);
+  });
+
+  it("stops at the first guard that does not proceed", async () => {
+    const second = vi.fn<ZitadelGuard["decide"]>();
+    const refusing: ZitadelGuard = {
+      decide: async () => ({
+        kind: "refuse",
+        status: 403,
+        code: "permission_missing",
+        headers: new Headers(),
+      }),
+    };
+    const { call } = await setup();
+    expect((await call(new ZitadelAllGuards(refusing, { decide: second }))).status).toBe(403);
+    expect(second).not.toHaveBeenCalled();
+  });
+
+  it("refuses an empty list", () => {
+    expect(() => new ZitadelAllGuards()).toThrow("config_invalid (guards)");
+  });
+
+  it("answers a session that cannot be renewed with 401", async () => {
+    const { auth, call } = await setup();
+    vi.spyOn(auth.sessions, "open").mockRejectedValue(new ZitadelAuthError("renewal_refused", {}));
+    expect((await call(auth.guards.reject())).status).toBe(401);
+  });
+
+  it("names a bad bearer token in the challenge", async () => {
+    const { auth, call, expectation } = await setup();
+    const response = await call(auth.guards.reject({ expectation }), {
+      authorization: "Bearer nonsense",
+    });
+    expect(response.headers.get("www-authenticate")).toBe('Bearer error="invalid_token"');
+  });
+
+  it("answers an ambiguous bearer with 400", async () => {
+    const { auth, call, expectation, cookie } = await setup();
+    const response = await call(auth.guards.reject({ expectation }), {
+      authorization: "Bearer a b",
+      cookie,
+    });
+    expect([response.status, response.headers.get("www-authenticate")]).toEqual([
+      400,
+      'Bearer error="invalid_request"',
+    ]);
+  });
+
+  it("checks the caller of the guard before it", async () => {
+    const { auth, issuer, call, expectation } = await setup();
+    const guard = new ZitadelAllGuards(
+      auth.guards.reject({ expectation }),
+      auth.guards.stepUp({ mfa: true }),
+    );
+    const response = await call(guard, { authorization: `Bearer ${await apiToken(issuer)}` });
+    expect(response.headers.get("www-authenticate")).toContain("insufficient_user_authentication");
+  });
+
+  it.each([
+    ["login", (guards: ZitadelAuth["guards"]) => guards.login(), {}],
+    ["step-up", (guards: ZitadelAuth["guards"]) => guards.stepUp({ mfa: true }), "session"],
+  ])("does not send a POST to the login page: %s", async (_name, guard, kind) => {
+    const { auth, cookie } = await setup();
+    const response = await wrap(
+      guard(auth.guards),
+      async () => new Response(),
+    )(new Request(url, { method: "POST", headers: kind === "session" ? { cookie } : {} }));
+    expect(response.status).toBe(401);
+  });
+});
+
+describe("ActorGuard", () => {
+  it("refuses a caller that acts for another person", async () => {
+    const { auth, call, cookie } = await setup({ actor: "boss" as never });
+    expect((await call(auth.guards.actor(), { cookie })).status).toBe(403);
+    expect((await call(auth.guards.actor({ allowed: ["boss" as never] }), { cookie })).status).toBe(
+      200,
+    );
+  });
+
+  it("lets a caller that acts for nobody pass", async () => {
+    const { auth, call, cookie } = await setup();
+    expect((await call(auth.guards.actor(), { cookie })).status).toBe(200);
+  });
+
+  it("refuses an actor that is not allowed", async () => {
+    const { auth, call, cookie } = await setup({ actor: "eve" as never });
+    const guard = auth.guards.actor({ allowed: ["support" as never] });
+    expect((await call(guard, { cookie })).status).toBe(403);
+  });
+});
+
+describe("ARefusalWithoutACauseIsRecorded", () => {
+  it("records the code on the span of the guard", async () => {
+    const { auth, call, cookie } = await setup();
+    const codes: unknown[] = [];
+    const channel = diagnostics()?.tracingChannel<string, ZitadelOperation>("zitadel.guard.decide");
+    const listeners = {
+      start: () => undefined,
+      end: () => undefined,
+      asyncStart: () => undefined,
+      asyncEnd: (operation: ZitadelOperation) =>
+        codes.push(operation.attributes["zitadel.error.code"]),
+      error: () => undefined,
+    };
+    channel?.subscribe(listeners);
+    try {
+      expect((await call(auth.guards.role(admin), { cookie })).status).toBe(403);
+    } finally {
+      channel?.unsubscribe(listeners);
+    }
+    // A runtime without diagnostics channels records nothing.
+    if (channel !== undefined) {
+      expect(codes).toEqual(["permission_missing"]);
+    }
+  });
+});
+
+describe("PermissionGuard", () => {
+  const object = new ZitadelObjectRef("order", "1");
+  const edit = ZitadelAction.from("edit");
+  const decides = (allowed: boolean) => ({
+    decide: async (questions: readonly unknown[]) => questions.map(() => ({ allowed })),
+  });
+  const failing = (error: Error) => ({ decide: () => Promise.reject(error) });
+
+  it.each([
+    ["orders:read", 200],
+    ["admin", 403],
+  ])("answers the scope %s with %s", async (scope, status) => {
+    const { auth, call, cookie } = await setup(session);
+    const guard = auth.guards.scope(ZitadelScope.from(scope));
+    expect((await call(guard, { cookie })).status).toBe(status);
+  });
+
+  it.each([
+    ["allows", decides(true), undefined, 200],
+    ["refuses", decides(false), undefined, 403],
+    ["allows for an object", decides(true), object, 200],
+    ["is down", failing(new ZitadelAuthError("server_unavailable", {})), undefined, 503],
+    ["is broken", failing(new Error("boom")), undefined, 403],
+  ])("follows a decider that %s", async (_name, decider, on, status) => {
+    const { auth, call, cookie } = await setup(session, { decider });
+    expect((await call(auth.guards.permission(edit, on), { cookie })).status).toBe(status);
+  });
+
+  it("refuses to build for an action without a decider", async () => {
+    const { auth } = await setup();
+    expect(() => auth.guards.permission(ZitadelAction.from("read"))).toThrow(
+      "config_invalid (decider)",
+    );
+  });
+});
+
+describe("ARoleGuardNeedsATeam", () => {
+  it.each([
+    [{ team: "t", claims: roles }, 200],
+    [{ team: "other", claims: roles }, 403],
+    [{}, 403],
+    [{ claims: roles }, 403],
+  ])("answers %j with %s", async (fields, status) => {
+    const { auth, call, cookie } = await setup(fields as never);
+    expect((await call(auth.guards.role(admin), { cookie })).status).toBe(status);
+  });
+
+  it("looks at the named team", async () => {
+    const { auth, call, cookie } = await setup(session);
+    const guard = auth.guards.role(admin, { team: "other" as never });
+    expect((await call(guard, { cookie })).status).toBe(403);
+  });
+});
+
+// An application of the hosted mode. The server answers each probe with the
+// status, and with a user of the project on 200.
+function hosted(status: number, config: Partial<ZitadelAuthConfig> = {}) {
+  const auth = new ZitadelAuth(
+    {
+      issuer: "https://id.example.com" as never,
+      projectId: ZitadelProjectId.from("abc"),
+      projectSecret: ZitadelSecret.from("x"),
+      ...config,
+    },
+    {
+      fetch: async () =>
+        Response.json({ session_id: "s", project_id: "abc", user_id: "ada" }, { status }),
+    },
+  );
+  const decide = (guard: ZitadelGuard, target: string, method = "GET") =>
+    wrap(
+      guard,
+      async (_request, { principal }) => new Response(principal?.id ?? "nobody"),
+    )(
+      new Request(`https://app.example.com${target}`, {
+        method,
+        headers: { cookie: "__Host-zitadel_session_abc=tok" },
+      }),
+    );
+  return { guards: auth.guards, decide };
+}
+
+describe("AHostedUserPassesTheLoginGuard", () => {
+  it("names the caller", async () => {
+    const { guards, decide } = hosted(200);
+    await expect((await decide(guards.login(), "/a")).text()).resolves.toBe("ada");
+  });
+});
+
+describe("AHostedGuardSendsToTheLoginPage", () => {
+  it("keeps the requested page and clears the refused cookie", async () => {
+    const { guards, decide } = hosted(401, { signIn: { teamId: "acme" } });
+    const response = await decide(guards.login(), "/reports?tab=open");
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toBe(
+      "/login?next=%2Freports%3Ftab%3Dopen&team_id=acme",
+    );
+    expect(response.headers.getSetCookie()).toHaveLength(1);
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+  });
+});
+
+describe("AGuardCanHaveItsOwnSignInOptions", () => {
+  it("replaces those of the settings", async () => {
+    const { guards, decide } = hosted(401);
+    const guard = guards.login({ signIn: { flowPurpose: "reauth" } });
+    const response = await decide(guard, "/a");
+    expect(response.headers.get("location")).toBe("/login?flow_purpose=reauth&next=%2Fa");
+  });
+
+  it("refuses wrong ones", async () => {
+    const { guards, decide } = hosted(401);
+    const guard = guards.login({ signIn: { flowPurpose: "other" } });
+    expect((await decide(guard, "/a")).status).toBe(500);
+  });
+});
+
+describe("AHostedGuardRefusesAWrite", () => {
+  it("answers 401", async () => {
+    const { guards, decide } = hosted(401);
+    expect((await decide(guards.login(), "/a", "POST")).status).toBe(401);
+  });
+});
+
+describe("ALoginPageBehindItsGuardIsAnError", () => {
+  it("answers 500 instead of a loop", async () => {
+    const { guards, decide } = hosted(401);
+    expect((await decide(guards.login(), "/login/")).status).toBe(500);
+  });
+});
+
+describe("AHostedGuardAnswers503WithoutAVerdict", () => {
+  it("keeps the cookie", async () => {
+    const { guards, decide } = hosted(500);
+    const response = await decide(guards.login(), "/a");
+    expect(response.status).toBe(503);
+    expect(response.headers.getSetCookie()).toEqual([]);
+  });
+});
+
+describe("SignedOutGuard", () => {
+  it.each([
+    ["signed in", 200, "/login", 302, "/home"],
+    ["signed out", 401, "/login", 200, null],
+    ["undecided", 500, "/login", 200, null],
+    ["a flow", 200, "/login?flow=1", 200, null],
+    ["an auth request", 200, "/login?auth_request=1", 200, null],
+    ["a reauthentication", 200, "/login?flow_purpose=reauth", 200, null],
+    ["another login", 200, "/login?flow_purpose=login", 302, "/home"],
+    ["the target itself", 200, "/home/", 500, null],
+  ])("handles %s", async (_name, status, target, want, location) => {
+    const { guards, decide } = hosted(status);
+    const response = await decide(guards.signedOut("/home"), target);
+    expect([response.status, response.headers.get("location")]).toEqual([want, location]);
+  });
+});
+
+describe("AVisitorOfTheSignedOutPageHasNoCaller", () => {
+  it.each([401, 500])("passes without one after %i", async (status) => {
+    const { guards, decide } = hosted(status);
+    const response = await decide(guards.signedOut("/home"), "/login");
+    await expect(response.text()).resolves.toBe("nobody");
+  });
+});
+
+describe("ASignedOutGuardNeedsALocalTarget", () => {
+  it("refuses another site", () => {
+    const { guards } = hosted(200);
+    expect(() => guards.signedOut("//evil.example")).toThrow("config_invalid (redirectTo)");
+  });
+});

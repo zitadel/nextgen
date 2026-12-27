@@ -1,0 +1,6 @@
+framework:
+    # Symfony needs a secret of its own. The one of the library is long and random enough.
+    secret: '%env(ZITADEL_SECRET)%'
+    csrf_protection:
+        stateless_token_ids: ['logout']
+    lock: flock

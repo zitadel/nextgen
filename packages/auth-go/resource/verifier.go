@@ -148,15 +148,16 @@ func (v *ZitadelRemoteVerifier) Verify(ctx context.Context, token credential.Zit
 	if err != nil {
 		return principal, err
 	}
-	if claims["iss"] == nil {
-		claims["iss"] = string(want.Issuer)
+	// A refresh token is for the token endpoint only, never for an API.
+	if kind, _ := claims["token_type"].(string); strings.EqualFold(kind, "refresh_token") {
+		return principal, failure.New(failure.CodeTokenInvalid)
 	}
+	// The answer must name its issuer and expiry, as a signed token does.
 	if err := want.Match(claims); err != nil {
 		return principal, err
 	}
-	now := v.services.Clock()
-	if expires, ok := claims.Time("exp"); ok && !now.Before(expires.Add(v.leeway)) {
-		return principal, failure.New(failure.CodeTokenExpired)
+	if err := claims.CheckTime(v.services.Clock(), v.leeway); err != nil {
+		return principal, err
 	}
 	return v.dialect.Principal(claims, token)
 }

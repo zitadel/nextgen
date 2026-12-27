@@ -3,11 +3,51 @@
 // still load this file.
 import { ZitadelAuthError } from "../failure/failure.ts";
 
-const privateAddress =
-  /^(0\.|10\.|127\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|::1?$|f[cd][0-9a-f]{2}:|fe[89ab][0-9a-f]:|::ffff:|64:ff9b:)/i;
+// The IPv4 ranges that are not on the public internet, as address and prefix
+// length, from the special-purpose registry of IANA.
+const special: readonly (readonly [string, number])[] = [
+  ["0.0.0.0", 8],
+  ["10.0.0.0", 8],
+  ["100.64.0.0", 10],
+  ["127.0.0.0", 8],
+  ["169.254.0.0", 16],
+  ["172.16.0.0", 12],
+  ["192.0.0.0", 24],
+  ["192.0.2.0", 24],
+  ["192.88.99.0", 24],
+  ["192.168.0.0", 16],
+  ["198.18.0.0", 15],
+  ["198.51.100.0", 24],
+  ["203.0.113.0", 24],
+  // Multicast, and the reserved addresses with the broadcast address.
+  ["224.0.0.0", 3],
+];
+
+function ipv4(text: string): number | undefined {
+  const parts = text.split(".");
+  if (parts.length !== 4 || !parts.every((part) => /^\d{1,3}$/.test(part) && Number(part) < 256)) {
+    return undefined;
+  }
+  return parts.reduce((value, part) => value * 256 + Number(part), 0);
+}
 
 /**
- * Loopback, private, link-local, carrier and mapped addresses.
+ * The first two groups of an IPv6 address, or `undefined` if the text is not one.
+ */
+function ipv6Start(text: string): readonly [number, number] | undefined {
+  // The URL parser writes every IPv6 address in one form.
+  const host = /^[0-9a-f:.]+$/i.test(text) ? URL.parse(`http://[${text}]`)?.hostname : undefined;
+  if (host === undefined) {
+    return undefined;
+  }
+  const [first, second] = host.slice(1, -1).split(":");
+  return [Number.parseInt(first || "0", 16), Number.parseInt(second || "0", 16)];
+}
+
+/**
+ * Whether an address is not a public one: loopback, private, link-local,
+ * carrier, multicast, reserved, or a form that carries another address, such as
+ * 6to4 and NAT64. A text that is not an address counts as private.
  *
  * @example
  * ```ts
@@ -15,7 +55,27 @@ const privateAddress =
  * ```
  */
 export function isPrivateAddress(address: string): boolean {
-  return privateAddress.test(address);
+  const four = ipv4(address);
+  if (four !== undefined) {
+    return special.some(([start, length]) => {
+      const size = 2 ** (32 - length);
+      return Math.floor(four / size) === Math.floor((ipv4(start) as number) / size);
+    });
+  }
+  const six = ipv6Start(address);
+  if (six === undefined) {
+    return true;
+  }
+  const [first, second] = six;
+  // Only 2000::/3 is public, without protocol assignments with Teredo
+  // (2001::/23), documentation (2001:db8::/32, 3fff::/20) and 6to4 (2002::/16).
+  return (
+    first < 0x2000 ||
+    first > 0x3fff ||
+    (first === 0x2001 && (second < 0x200 || second === 0xdb8)) ||
+    first === 0x2002 ||
+    (first === 0x3fff && second < 0x1000)
+  );
 }
 
 function builtin<T>(name: string): T | undefined {

@@ -1,0 +1,14 @@
+security:
+    firewalls:
+        main:
+            # The session lives in the encrypted cookie of the library, not in a PHP session.
+            stateless: true
+            custom_authenticators: [zitadel.authenticator.session]
+            entry_point: zitadel.authenticator.session
+            access_denied_handler: zitadel.access_denied_handler
+            logout:
+                path: /auth/logout
+                enable_csrf: true
+
+    access_control:
+        - { path: '^/profile', roles: IS_AUTHENTICATED_FULLY }

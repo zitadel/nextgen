@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-$finder = new PhpCsFixer\Finder()->in([__DIR__ . '/config', __DIR__ . '/routes', __DIR__ . '/src', __DIR__ . '/spec', __DIR__ . '/tests']);
+$finder = new PhpCsFixer\Finder()->in([__DIR__ . '/config', __DIR__ . '/routes', __DIR__ . '/src', __DIR__ . '/spec', __DIR__ . '/tests', __DIR__ . '/examples/web/public', __DIR__ . '/examples/web/routes']);
 
 return new PhpCsFixer\Config()
     ->setRules(['@PER-CS3x0' => true, 'no_unused_imports' => true, 'ordered_imports' => true])

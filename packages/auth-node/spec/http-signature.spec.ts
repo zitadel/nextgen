@@ -3,7 +3,7 @@ import { faked } from "./fixture.ts";
 import { ZitadelReplayGuard } from "../src/proof/replay.ts";
 import { generateKeyPairSync } from "node:crypto";
 
-import { ZitadelKeyId, ZitadelResourceUrl } from "../src/identifier/identifiers.ts";
+import { ZitadelKeyId, ZitadelResourceUrl } from "../src/identifier/identifier.ts";
 import { ZitadelPemSigner } from "../src/jose/jose.ts";
 import { ZitadelHttpSignatureChecker, ZitadelHttpSignatureSender } from "../src/proof/signature.ts";
 import { api, application } from "./fixture.ts";

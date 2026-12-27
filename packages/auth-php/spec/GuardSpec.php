@@ -15,10 +15,18 @@ it('sends a browser without a session to the login page', function (): void {
     expect($response->getHeaderLine('Location'))->toBe('/auth/login?return_to=%2Forders%3Fpage%3D2');
 });
 
-it('answers 401 to a request that is no page', function (): void {
+it('sends a request for JSON without a session to the login page', function (): void {
     $app = SpecFixture::start();
 
     $response = $app->send('GET', '/orders', ['Accept' => 'application/json']);
+
+    expect($response->getStatusCode())->toBe(302);
+});
+
+it('answers 401 to a request that is no page', function (): void {
+    $app = SpecFixture::start();
+
+    $response = $app->send('POST', '/orders', ['Accept' => 'application/json']);
 
     expect($response->getStatusCode())->toBe(401);
 });

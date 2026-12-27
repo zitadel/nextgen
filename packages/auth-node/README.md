@@ -109,6 +109,26 @@ export const pay = auth.guards.stepUp({ mfa: true, maxAgeSeconds: 300 });
 
 More: [guards](docs/guards.md).
 
+### Frameworks
+
+The tests cover Express 4 and 5, H3 2 and Hono 5. In Express, `toNodeHandler` serves the routes, and `toNodeMiddleware` puts a guard or the session middleware in front of a handler.
+
+```ts
+import type { ZitadelAuth } from "@zitadel/auth";
+import { nodeContext, toNodeHandler, toNodeMiddleware } from "@zitadel/auth/node";
+import express from "express";
+
+declare const auth: ZitadelAuth;
+
+const app = express();
+app.use("/auth", toNodeHandler(auth.routes()));
+app.get("/orders", toNodeMiddleware(auth.guards.login()), (req, res) => {
+  res.send(nodeContext(req)?.session?.userId);
+});
+```
+
+H3 takes `event.req`, and Hono takes `context.req.raw`. See [frameworks](docs/frameworks.md).
+
 ## Protect an API
 
 `auth.resource` names one API. Its guard checks the access token.
@@ -183,6 +203,26 @@ const auth = new ZitadelAuth(config, {
 
 More: [sessions](docs/sessions.md) and [logout](docs/logout.md).
 
+## Hosted login
+
+A hosted session is for the login that runs in the Zitadel web components on your own page. It needs no OIDC client. Set `ZITADEL_URL`, `ZITADEL_PROJECT_ID` and `ZITADEL_PROJECT_SECRET`.
+
+```ts
+import { ZitadelAuth, ZitadelAuthConfig } from "@zitadel/auth";
+import { wrap } from "@zitadel/auth/guard";
+
+const auth = new ZitadelAuth(ZitadelAuthConfig.fromEnv(process.env));
+// The logout route, the proxy under /__nextgen and the OAuth metadata.
+export const routes = auth.routes();
+export const home = wrap(auth.guards.login(), async (_request, { session }) => {
+  return new Response(await auth.me(session)?.profile().then(JSON.stringify));
+});
+```
+
+The application serves the login page itself, at `loginPath`, with the web components. Protect that page with `auth.guards.signedOut("/")`, never with the login guard, which answers 500 there.
+
+More: [web components](docs/web-components.md).
+
 ## Permissions
 
 `auth.can` answers from the roles and scopes of the token.
@@ -217,33 +257,42 @@ More: [permission](docs/permission.md).
 
 ## Configuration
 
-The library reads these variables with `ZitadelAuthConfig.fromEnv`. If you set one of the last four, you must set all four.
+The library reads these variables with `ZitadelAuthConfig.fromEnv`. For a web login, the four variables from `ZITADEL_REDIRECT_URL` to `ZITADEL_SESSION_MAX` go together.
 
 | Variable | Meaning |
 | --- | --- |
-| `ZITADEL_ISSUER` | Address of your ZITADEL instance. Required. |
-| `ZITADEL_CLIENT_ID` | Client ID of the application. Required. |
+| `ZITADEL_ISSUER` | Address of your ZITADEL instance. OIDC login only. |
+| `ZITADEL_CLIENT_ID` | Client ID of the application. OIDC login only. |
 | `ZITADEL_CLIENT_SECRET` | Client secret. Leave it unset for a public client. An empty value is an error. |
 | `ZITADEL_REDIRECT_URL` | Public address of the callback route. Web login only. |
 | `ZITADEL_SECRET` | Seals the cookies. 32 bytes or more. Commas separate old secrets, and the first one encrypts. Web login only. |
 | `ZITADEL_SESSION_IDLE` | Longest time between two requests, in seconds. Web login only. |
 | `ZITADEL_SESSION_MAX` | Longest life of a session, in seconds. Web login only. |
+| `ZITADEL_URL` | Address of your ZITADEL instance. Hosted login only. |
+| `ZITADEL_PROJECT_ID` | Project of the application. It selects the hosted login when `ZITADEL_CLIENT_ID` is not set. |
+| `ZITADEL_PROJECT_SECRET` | Secret of the project. Hosted login only. |
 
-The library reads no other variable. `ZITADEL_PROJECT_ID`, `ZITADEL_PROJECT_SECRET` and `ZITADEL_SIGNING_KEY` in the examples are names that your own code reads.
+The library reads no other variable. `ZITADEL_SIGNING_KEY` in the examples is a name that your own code reads.
 
 ### `ZitadelAuthConfig`
 
 | Option | Meaning |
 | --- | --- |
-| `issuer` | As `ZITADEL_ISSUER`. |
-| `clientId` | As `ZITADEL_CLIENT_ID`. |
+| `issuer` | As `ZITADEL_ISSUER`, or `ZITADEL_URL` for the hosted login. |
+| `clientId` | As `ZITADEL_CLIENT_ID`. OIDC login only. |
 | `clientSecret` | As `ZITADEL_CLIENT_SECRET`. |
 | `redirectUrl` | As `ZITADEL_REDIRECT_URL`. |
 | `secrets` | As `ZITADEL_SECRET`, as a list. |
 | `lifetime` | `idleSeconds` and `maxSeconds`. No default. |
-| `scopes` | Scopes of every login, next to `openid`. |
+| `scopes` | Scopes of every login, next to `openid`. Default `offline_access`. A list replaces it. |
 | `defaultReturnTo` | A relative path. Default `/`. |
 | `leewaySeconds` | Accepted clock difference. Default 60. |
+| `projectId` | As `ZITADEL_PROJECT_ID`. |
+| `projectSecret` | As `ZITADEL_PROJECT_SECRET`. |
+| `loginPath` | The login page of the hosted login. Default `/login`. |
+| `signIn` | `accountName`, `flowPurpose` and `teamId` for the login page. |
+| `trustForwardedHeaders` | Reads `X-Forwarded-Host`, `-Proto` and `-For`. Default off. |
+| `proxyTimeoutMs` | Time limit of each call of the hosted login. Default 5000. |
 
 ### `ZitadelAuth` options
 
@@ -290,11 +339,11 @@ The library reads no other variable. `ZITADEL_PROJECT_ID`, `ZITADEL_PROJECT_SECR
 | `resources` | APIs that the tokens are for. |
 | `projects` | ZITADEL v4 project of each resource. |
 
-`auth.logout.start` takes `returnTo` and `revokeTokens`. `ZitadelLoopbackLogin.login` takes `open`, `request` and `signal`.
+`auth.logout.start` takes `returnTo` and `revokeTokens`. The `POST logout` route revokes the tokens and reads `return_to`. `ZitadelLoopbackLogin.login` takes `open`, `request` and `signal`.
 
 ### Sessions
 
-`ZitadelStoredSession` and `ZitadelCookieSession` take `sealer`, `lifetime`, `clock` and `secure`. `ZitadelStoredSession` also takes `store`. `ZitadelHostedSession` takes `projectId`, `projectSecret`, `fetch` and `clock`.
+`ZitadelStoredSession` and `ZitadelCookieSession` take `sealer`, `lifetime`, `clock` and `secure`. `ZitadelStoredSession` also takes `store`. `ZitadelHostedSession` takes `projectId`, `projectSecret`, `fetch`, `clock`, `perRequestOrigin`, `trustForwardedHeaders` and `timeoutMs`.
 
 ### APIs and guards
 
@@ -312,9 +361,9 @@ The library reads no other variable. `ZITADEL_PROJECT_ID`, `ZITADEL_PROJECT_SECR
 | `proofs` | Extra proofs. Each one must pass. |
 | `problemDetails` | Answer with problem details (RFC 9457). |
 
-`guards.reject`, `guards.role` and `guards.scope` take `callers`, `expectation` and `problemDetails`. `guards.role` also takes `team`. `guards.actor` takes `allowed`.
+`guards.login` takes `signIn`, and `guards.signedOut` takes the path for signed-in users. `guards.reject`, `guards.role` and `guards.scope` take `callers`, `expectation` and `problemDetails`. `guards.role` also takes `team`. `guards.actor` takes `allowed`.
 
-`ZitadelRemoteVerifier` takes `cacheForSeconds` and `dialect`. `ZitadelHttpSignatureChecker` takes `clock`, `maxAgeSeconds` and `replay`. `ZitadelHttpSignatureSender` takes `clock` and `tag`. `ZitadelWebhookVerifier` takes `toleranceSeconds`, `bodyLimit`, `decrypter`, `replay` and `keys`.
+`ZitadelRemoteVerifier` takes `cacheForSeconds` and `dialect`, and it needs `exp` in each introspection answer. `ZitadelHttpSignatureChecker` takes `clock`, `maxAgeSeconds` and `replay` (on by default, `false` turns it off). `ZitadelHttpSignatureSender` takes `clock` and `tag`. `ZitadelWebhookVerifier` takes `toleranceSeconds`, `bodyLimit`, `decrypter`, `replay` and `keys`.
 
 ### Tokens
 
@@ -334,7 +383,9 @@ The library reads no other variable. `ZITADEL_PROJECT_ID`, `ZITADEL_PROJECT_SECR
 | `callers` | Default: users only. |
 | `bodyLimit` | Default 1 MiB, from 64 KiB to 16 MiB. |
 | `hosts` | Accepted `Host` values. |
-| `anonymousListing` | List tools without a token. Default true. |
+| `origins` | More accepted `Origin` values of browsers. The origin of `resourceUrl` is always accepted. |
+| `anonymousListing` | Connect, list, and read and end a session without a token. Default true. At most 1,000 such sessions. |
+| `visibleToEveryone` | List entries also to callers who cannot call them. Default false. |
 | `rulesPerRequest` | Read the rules on every request. |
 | `mfaAcrValues` | `acr` values that count as a second factor. |
 | `proofs` | Extra proofs of each call. |
@@ -364,7 +415,13 @@ More: [testing](docs/testing.md).
 
 ## Examples
 
-[`examples/web`](examples/web/README.md), [`examples/api`](examples/api/README.md) and [`examples/mcp`](examples/mcp/README.md). Each one runs against a fake login server. The guides are in `docs/`, and [standards](docs/standards.md) lists the standards.
+| Example | Start it |
+| --- | --- |
+| [`examples/web`](examples/web/README.md) | `make serve`, with the mock login server. Needs Docker. |
+| [`examples/hosted`](examples/hosted/README.md) | `make serve`, with your own ZITADEL server |
+| [`examples/api`](examples/api/README.md) | `pnpm start`, with a fake login server |
+| [`examples/mcp`](examples/mcp/README.md) | `make demo`, with the mock login server and OpenFGA. Needs Docker. |
+ The guides are in `docs/`, and [standards](docs/standards.md) lists the standards.
 
 ## License
 

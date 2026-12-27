@@ -1,9 +1,8 @@
-import { checkConfig, type ZitadelAuthConfig } from "./config/config.ts";
+import { checkConfig, isHosted, type ZitadelAuthConfig } from "./config/config.ts";
 import {
   type ZitadelCredential,
-  ZitadelPublicCredential,
   ZitadelSealer,
-  ZitadelSecretCredential,
+  type ZitadelSecret,
 } from "./credential/credential.ts";
 import {
   type ZitadelDialect,
@@ -12,17 +11,28 @@ import {
   ZitadelV4Dialect,
 } from "./dialect/dialect.ts";
 import { ZitadelAuthError } from "./failure/failure.ts";
-import type { ZitadelResourceUrl, ZitadelTeamId } from "./identifier/identifiers.ts";
-import { ZitadelKeySet } from "./jose/jose.ts";
+import type {
+  ZitadelClientId,
+  ZitadelProjectId,
+  ZitadelResourceUrl,
+  ZitadelTeamId,
+} from "./identifier/identifier.ts";
+import { ZitadelKeySet } from "./jose/keyset.ts";
 import { ZitadelTokenClient, ZitadelTokenRenewer } from "./grant/grant.ts";
-import { ZitadelGuards, type ZitadelGuard } from "./guard/guard.ts";
+import type { ZitadelGuard } from "./guard/guard.ts";
+import { ZitadelGuards } from "./guard/guards.ts";
 import { ZitadelHostedProxy } from "./proxy/proxy.ts";
-import { ZitadelHostedSession } from "./session/hosted.ts";
-import { ZitadelAttemptCookie, ZitadelLogin, type ZitadelLoginParts } from "./login/login.ts";
+import { ZitadelLogin, type ZitadelLoginParts } from "./login/login.ts";
+import { loginPageUrl, ZitadelAttemptCookie } from "./login/redirect.ts";
 import { ZitadelLogout, type ZitadelLogoutReceiver } from "./logout/logout.ts";
 import { ZitadelDiscovery, isSecureUrl, type ZitadelServerMetadata } from "./metadata/metadata.ts";
-import { ZitadelRouteHandler, ZitadelSessionMiddleware } from "./middleware/middleware.ts";
+import {
+  checkReceivers,
+  ZitadelRouteHandler,
+  ZitadelSessionMiddleware,
+} from "./middleware/middleware.ts";
 import type { ZitadelAuthOptions } from "./options.ts";
+import { createParts } from "./parts.ts";
 import {
   type ZitadelAction,
   type ZitadelAnswer,
@@ -32,20 +42,27 @@ import {
   ZitadelScopeDecider,
   type ZitadelSubject,
 } from "./permission/permission.ts";
-import { createServices, type ZitadelCallOptions, type ZitadelServices } from "./port/port.ts";
+import type { ZitadelCallOptions, ZitadelServices } from "./port/port.ts";
 import {
-  ZitadelLocalVerifier,
   ZitadelProtectedResource,
   type ZitadelProtectedResourceOptions,
-  ZitadelRemoteVerifier,
-  ZitadelTokenFormVerifier,
 } from "./resource/resource.ts";
 import {
-  ZitadelCookieSession,
+  ZitadelLocalVerifier,
+  ZitadelRemoteVerifier,
+  ZitadelTokenFormVerifier,
+} from "./resource/verifier.ts";
+import {
   ZitadelSessions,
-  ZitadelStoredSession,
+  type ZitadelUserSession,
   type ZitadelUserSessionSource,
 } from "./session/session.ts";
+import type { ZitadelMe } from "./session/me.ts";
+import {
+  ZitadelCookieSession,
+  ZitadelHostedSession,
+  ZitadelStoredSession,
+} from "./session/sources.ts";
 import { ZitadelTokens, type ZitadelTokenSource } from "./token/token.ts";
 
 /**
@@ -101,22 +118,21 @@ export class ZitadelAuth {
   readonly #web:
     | {
         readonly sessions: ZitadelSessions;
-        readonly login: ZitadelLogin;
+        readonly login?: ZitadelLogin | undefined;
         readonly logout: ZitadelLogout;
-        readonly guards: ZitadelGuards;
       }
     | undefined;
+  readonly #guards: ZitadelGuards;
 
   constructor(config: ZitadelAuthConfig, options: ZitadelAuthOptions = {}) {
     this.config = checkConfig(config);
     this.options = options;
-    const { clientId, clientSecret, leewaySeconds = 60 } = this.config;
-    if (clientSecret !== undefined && options.credential !== undefined) {
-      throw new ZitadelAuthError("config_invalid", { field: "clientSecret, credential" });
-    }
+    const { clientId, leewaySeconds = 60 } = this.config;
     this.#checkMetadata(options.serverMetadata);
-    this.services = createServices(options);
-    this.dialect = options.dialect ?? new ZitadelV4Dialect();
+    checkReceivers(options.logoutReceivers ?? {});
+    const { services, dialect, credential } = createParts(this.config, options);
+    this.services = services;
+    this.dialect = dialect;
     this.#discovery = new ZitadelDiscovery(this.services);
     let keySet: ZitadelKeySet | undefined;
     const given = options.signingKeys;
@@ -133,11 +149,6 @@ export class ZitadelAuth {
       }
       return keySet;
     };
-    const credential: ZitadelCredential =
-      options.credential ??
-      (clientSecret
-        ? new ZitadelSecretCredential(clientId, clientSecret)
-        : new ZitadelPublicCredential(clientId));
     this.credential = credential;
     const metadata = (call?: ZitadelCallOptions): Promise<ZitadelServerMetadata> =>
       this.metadata(call);
@@ -153,13 +164,13 @@ export class ZitadelAuth {
       client: this.tokenClient,
       services: this.services,
       sealer,
-      clientId,
+      clientId: clientId as ZitadelClientId,
       renewer,
       replacesAccessToken: this.dialect instanceof ZitadelV4Dialect,
       issuer: this.config.issuer,
       proof: options.proofSender,
       loginUrl: (resource) => {
-        if (this.config.redirectUrl === undefined) {
+        if (this.config.redirectUrl === undefined || isHosted(this.config)) {
           return undefined;
         }
         const url = new URL("login", this.config.redirectUrl);
@@ -185,10 +196,26 @@ export class ZitadelAuth {
       new ZitadelRoleDecider(),
       new ZitadelScopeDecider(),
     ]);
-    this.#web =
-      sealer === undefined
-        ? undefined
-        : this.#buildWeb(sealer, metadata, renewer as ZitadelTokenRenewer);
+    const hosted = this.#hostedSource();
+    if (hosted !== undefined) {
+      this.#web = this.#buildHosted(hosted, metadata);
+    } else if (sealer !== undefined) {
+      this.#web = this.#buildWeb(sealer, metadata, renewer as ZitadelTokenRenewer);
+    }
+    this.#guards = new ZitadelGuards({
+      sessions: this.#web?.sessions,
+      dialect: this.dialect,
+      login: this.#web?.login,
+      verifier: this.tokenVerifier,
+      permissions: this.permissions,
+      clock: this.services.clock,
+      leewaySeconds,
+      mfaAcrValues: options.mfaAcrValues ?? ["mfa"],
+      ...(hosted !== undefined && {
+        loginPath: this.config.loginPath,
+        signIn: this.config.signIn,
+      }),
+    });
   }
 
   get issuer(): string {
@@ -210,10 +237,18 @@ export class ZitadelAuth {
   }
 
   /**
+   * Reads the own data of the signed-in user of the hosted mode. It takes the
+   * session of the request, and there are no reads without one.
+   */
+  me(session: ZitadelUserSession | undefined): ZitadelMe | undefined {
+    return this.#web?.sessions.hosted?.me(session);
+  }
+
+  /**
    * The ready-made guards. Without web settings only API guards work.
    */
   get guards(): ZitadelGuards {
-    return this.#needWeb().guards;
+    return this.#guards;
   }
 
   /**
@@ -241,6 +276,10 @@ export class ZitadelAuth {
    * Reads the metadata and the keys now, not at the first request.
    */
   async ready(options?: ZitadelCallOptions): Promise<void> {
+    // The hosted mode has no metadata or keys to read.
+    if (isHosted(this.config)) {
+      return;
+    }
     await this.metadata(options);
     await (await this.#keys(options)).keys();
   }
@@ -249,27 +288,31 @@ export class ZitadelAuth {
    * The login, callback, logout and back-channel routes.
    */
   routes(): (request: Request) => Promise<Response> {
-    const { login, logout } = this.#needWeb();
+    const { sessions, login, logout } = this.#needWeb();
+    const { redirectUrl, issuer, loginPath } = this.config;
     const source = this.#source;
-    const hosted = source instanceof ZitadelHostedSession ? source : undefined;
+    const { hosted } = sessions;
     const receivers: Readonly<Record<string, ZitadelLogoutReceiver>> =
       this.options.logoutReceivers ??
       (source instanceof ZitadelStoredSession && source.index !== undefined
         ? { "backchannel-logout": logout.backChannel() }
         : {});
+    const { clientAddress } = this.options;
     const handler = new ZitadelRouteHandler({
-      redirectUrl: this.config.redirectUrl as string,
-      login: hosted === undefined ? login : undefined,
+      redirectUrl,
+      login,
       logout,
       receivers,
-      proxy:
-        hosted === undefined
-          ? undefined
-          : new ZitadelHostedProxy({
-              hosted,
-              server: this.config.issuer,
-              app: this.config.redirectUrl as string,
-            }).fetch,
+      ...(hosted !== undefined && {
+        host: (request: Request) => hosted.origin(request).host,
+        proxy: new ZitadelHostedProxy({
+          hosted,
+          server: issuer,
+          app: redirectUrl,
+          loginPath,
+          clientAddress,
+        }).fetch,
+      }),
     });
     return (request) => handler.handle(request);
   }
@@ -278,7 +321,7 @@ export class ZitadelAuth {
    * The middleware that loads and renews the session before the handler.
    */
   middleware(): ZitadelSessionMiddleware {
-    return new ZitadelSessionMiddleware(this.sessions);
+    return new ZitadelSessionMiddleware(this.sessions, this.dialect);
   }
 
   clientAddress(request: Request, ...rest: readonly unknown[]): string | undefined {
@@ -350,6 +393,62 @@ export class ZitadelAuth {
     }
   }
 
+  // The source of the hosted mode: the own one, or that of the settings.
+  #hostedSource(): ZitadelHostedSession | undefined {
+    const { config, services, options } = this;
+    let source = options.sessionSource;
+    if (source === undefined && isHosted(config)) {
+      source = new ZitadelHostedSession({
+        projectId: config.projectId as ZitadelProjectId,
+        projectSecret: config.projectSecret as ZitadelSecret,
+        fetch: services.fetch,
+        clock: services.clock,
+      });
+    }
+    if (!(source instanceof ZitadelHostedSession)) {
+      return undefined;
+    }
+    const { redirectUrl, trustForwardedHeaders, proxyTimeoutMs } = config;
+    return source.forServer(config.issuer, redirectUrl?.startsWith("http:") === true, {
+      timeoutMs: proxyTimeoutMs,
+      ...(redirectUrl === undefined && { perRequestOrigin: true }),
+      ...(trustForwardedHeaders && { trustForwardedHeaders }),
+    });
+  }
+
+  // In hosted mode the login runs in the web components, so there is no OIDC
+  // login and no sealed state.
+  #buildHosted(
+    source: ZitadelHostedSession,
+    metadata: (call?: ZitadelCallOptions) => Promise<ZitadelServerMetadata>,
+  ): { sessions: ZitadelSessions; logout: ZitadelLogout } {
+    const { config, services, options } = this;
+    this.#source = source;
+    const sessions = new ZitadelSessions({
+      source,
+      clock: services.clock,
+      loginUrl: (team, origin) => {
+        const base = config.redirectUrl ?? origin;
+        const page = loginPageUrl(config.loginPath as string, new URL("http://app.invalid/"), {
+          ...config.signIn,
+          teamId: team,
+        });
+        return base === undefined ? undefined : new URL(page, base);
+      },
+    });
+    const logout = new ZitadelLogout({
+      config,
+      services,
+      metadata,
+      keys: this.#keys,
+      algorithms: options.algorithms,
+      sessions,
+      tokenClient: this.tokenClient,
+      warn,
+    });
+    return { sessions, logout };
+  }
+
   #buildWeb(
     sealer: ZitadelSealer,
     metadata: (call?: ZitadelCallOptions) => Promise<ZitadelServerMetadata>,
@@ -358,17 +457,14 @@ export class ZitadelAuth {
     sessions: ZitadelSessions;
     login: ZitadelLogin;
     logout: ZitadelLogout;
-    guards: ZitadelGuards;
   } {
-    const { config, services, options, dialect } = this;
+    const { config, services, options } = this;
     const lifetime = config.lifetime as NonNullable<ZitadelAuthConfig["lifetime"]>;
     const redirectUrl = config.redirectUrl as string;
     const secure = redirectUrl.startsWith("https:");
-    const chosen = options.sessionSource;
     const source: ZitadelUserSessionSource =
-      chosen instanceof ZitadelHostedSession
-        ? chosen.forServer(config.issuer, !secure)
-        : (chosen ?? new ZitadelCookieSession({ sealer, lifetime, clock: services.clock, secure }));
+      options.sessionSource ??
+      new ZitadelCookieSession({ sealer, lifetime, clock: services.clock, secure });
     this.#source = source;
     const sessions = new ZitadelSessions({
       source,
@@ -401,17 +497,7 @@ export class ZitadelAuth {
       index: source instanceof ZitadelStoredSession ? source.index : undefined,
       warn,
     });
-    const guards = new ZitadelGuards({
-      sessions,
-      dialect,
-      login,
-      verifier: this.tokenVerifier,
-      permissions: this.permissions,
-      clock: services.clock,
-      leewaySeconds: config.leewaySeconds ?? 60,
-      mfaAcrValues: options.mfaAcrValues ?? ["mfa"],
-    });
-    return { sessions, login, logout, guards };
+    return { sessions, login, logout };
   }
 
   #loginParts(): ZitadelLoginParts {
@@ -432,9 +518,8 @@ export class ZitadelAuth {
 
   #needWeb(): {
     readonly sessions: ZitadelSessions;
-    readonly login: ZitadelLogin;
+    readonly login?: ZitadelLogin | undefined;
     readonly logout: ZitadelLogout;
-    readonly guards: ZitadelGuards;
   } {
     if (this.#web === undefined) {
       throw new ZitadelAuthError("config_invalid", { field: "redirectUrl" });

@@ -82,7 +82,7 @@ func (ZitadelRoleDecider) Decide(_ context.Context, questions []ZitadelQuestion)
 		if team == "" {
 			team = q.Principal.Team()
 		}
-		answers[i].Allowed = !q.Principal.IsZero() && q.Principal.HasRole(identifier.ZitadelRole(role), team)
+		answers[i].Allowed = !q.Principal.IsZero() && team != "" && q.Principal.HasRole(identifier.ZitadelRole(role), team)
 	}
 	return answers, nil
 }

@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"go.zitadel.com/auth/config"
 	"go.zitadel.com/auth/credential"
 	"go.zitadel.com/auth/internal/vectors"
 	"go.zitadel.com/auth/login"
@@ -149,5 +150,50 @@ func TestResourceVectorAttempt(t *testing.T) {
 	list := c.Read([]*http.Cookie{{Name: login.AttemptName, Value: p.Sealed}})
 	if len(list) != 1 || len(list[0].Resources) != 2 || list[0].Projects["https://payroll.example.com"] != "287456" {
 		t.Fatal(list)
+	}
+}
+
+func TestLoginPageVectors(t *testing.T) {
+	t.Parallel()
+	var v struct {
+		LoginRedirects []struct {
+			Name, LoginPath, Request, Path string
+			Options                        config.ZitadelSignInOptions
+			Query                          map[string]string
+		}
+	}
+	vectors.Load(t, "hosted.json", &v)
+	for _, c := range v.LoginRedirects {
+		request, err := url.Parse(c.Request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := login.LoginPageURL(c.LoginPath, request, c.Options)
+		want := url.Values{}
+		for name, value := range c.Query {
+			want.Set(name, value)
+		}
+		if got.Path != c.Path || got.Query().Encode() != want.Encode() || got.Host != "" {
+			t.Error(c.Name, got)
+		}
+	}
+}
+
+func TestPendingSignInVectors(t *testing.T) {
+	t.Parallel()
+	var v struct {
+		PendingSignIn struct{ Pending, None []string }
+	}
+	vectors.Load(t, "hosted.json", &v)
+	for want, queries := range map[bool][]string{true: v.PendingSignIn.Pending, false: v.PendingSignIn.None} {
+		for _, raw := range queries {
+			q, err := url.ParseQuery(raw)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if login.PendingSignIn(q) != want {
+				t.Errorf("%q: not %v", raw, want)
+			}
+		}
 	}
 }

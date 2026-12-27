@@ -15,6 +15,7 @@ use Zitadel\Auth\Authorize\ZitadelPkceStep;
 use Zitadel\Auth\Authorize\ZitadelResourceStep;
 use Zitadel\Auth\Authorize\ZitadelStateStep;
 use Zitadel\Auth\Config\ZitadelAuthConfig;
+use Zitadel\Auth\Config\ZitadelSignInOptions;
 use Zitadel\Auth\Dialect\ZitadelDialectInterface;
 use Zitadel\Auth\Failure\ZitadelAssuranceRequiredException;
 use Zitadel\Auth\Failure\ZitadelAuthException;
@@ -26,6 +27,7 @@ use Zitadel\Auth\Grant\ZitadelCodeGrant;
 use Zitadel\Auth\Grant\ZitadelTokenClient;
 use Zitadel\Auth\Grant\ZitadelTokenSet;
 use Zitadel\Auth\Identifier\ZitadelAudience;
+use Zitadel\Auth\Identifier\ZitadelClientId;
 use Zitadel\Auth\Identifier\ZitadelProjectId;
 use Zitadel\Auth\Identifier\ZitadelResourceUrl;
 use Zitadel\Auth\Identifier\ZitadelScope;
@@ -119,7 +121,7 @@ final readonly class ZitadelLogin
         $scopes = $this->scopes($options);
         $authorize = new ZitadelAuthorizeRequest([
             'response_type' => 'code',
-            'client_id' => $this->config->clientId->value,
+            'client_id' => $this->client()->value,
             'redirect_uri' => $redirectUrl,
             'scope' => implode(' ', $scopes),
         ]);
@@ -228,7 +230,7 @@ final readonly class ZitadelLogin
     {
         $tokens ??= $this->publicTokens ?? $this->tokens;
         $metadata = $this->tokens->metadata();
-        $answer = new ZitadelAuthorizeAnswer($query, $attempt->state, $metadata->issuer, $metadata->sendsIssuerInAnswer());
+        $answer = new ZitadelAuthorizeAnswer($query, $attempt->state, $metadata->issuer, $metadata->sendsIssuerInAnswer(), $attempt->verifier);
         foreach ([...$this->builtIn(new ZitadelLoginStartOptions()), ...$this->steps] as $step) {
             $answer = $step->accept($answer);
         }
@@ -338,7 +340,7 @@ final readonly class ZitadelLogin
         $token = $set->idToken ?? throw new ZitadelTokenInvalidException('The server sent no ID token.');
         $jwt = ZitadelJwt::parse($token->reveal());
         $jwt->verify($this->keys->key($jwt->keyId()), $this->algorithms);
-        $client = $this->config->clientId->value;
+        $client = $this->client()->value;
         $jwt->validate($this->config->issuer, [new ZitadelAudience($client)], $this->services->clock->now()->getTimestamp(), leeway: $this->config->leewaySeconds());
         $claims = $jwt->claims;
         $party = $claims->string('azp');
@@ -386,5 +388,69 @@ final readonly class ZitadelLogin
             actor: $principal->actor,
             claims: $kept,
         );
+    }
+
+    /**
+     * The address of the login page of the hosted mode for a request: the requested path and query in `next`, and the
+     * sign-in options. A `next` of the request or of the login path is left out, so that redirects
+     * do not nest.
+     */
+    public static function loginPageUrl(
+        string $loginPath,
+        \Uri\Rfc3986\Uri|string $request,
+        ZitadelSignInOptions $options = new ZitadelSignInOptions(),
+    ): \Uri\Rfc3986\Uri {
+        [$path, $query] = $request instanceof \Uri\Rfc3986\Uri
+            ? [$request->getRawPath(), $request->getRawQuery() ?? '']
+            : [...explode('?', $request, 2), ''];
+        // The slashes are collapsed, so that `next` is never read as another host.
+        $next = '/' . ltrim($path, '/');
+        $kept = self::without($query, ['next']);
+        $next .= $kept === [] ? '' : '?' . implode('&', $kept);
+
+        $set = array_filter(
+            ['next' => $next, 'account_name' => $options->accountName, 'flow_purpose' => $options->flowPurpose, 'team_id' => $options->teamId],
+            static fn(?string $value): bool => $value !== null && $value !== '',
+        );
+        $page = substr($loginPath, 0, strcspn($loginPath, '#'));
+        $fragment = substr($loginPath, strlen($page));
+        [$page, $own] = [...explode('?', $page, 2), ''];
+        $pairs = [...self::without($own, array_keys($set)), http_build_query($set, '', '&', PHP_QUERY_RFC3986)];
+
+        return new \Uri\Rfc3986\Uri($page . '?' . implode('&', $pairs) . $fragment);
+    }
+
+    /** True when the query opens the login page with work to finish, so a signed-in user sees it too. */
+    public static function pendingSignIn(string $query): bool
+    {
+        foreach (explode('&', $query) as $pair) {
+            [$name, $value] = [...explode('=', $pair, 2), ''];
+            $name = urldecode($name);
+            if (
+                $name === 'auth_request' || $name === 'flow'
+                || ($name === 'flow_purpose' && in_array(urldecode($value), ['profiling', 'reauth', 'link_account'], true))
+            ) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param list<string> $names
+     * @return list<string> the pairs of the query that have another name
+     */
+    private static function without(string $query, array $names): array
+    {
+        return array_values(array_filter(
+            explode('&', $query),
+            static fn(string $pair): bool => $pair !== '' && !in_array(urldecode(explode('=', $pair, 2)[0]), $names, true),
+        ));
+    }
+
+    private function client(): ZitadelClientId
+    {
+        return $this->config->clientId ?? throw new ZitadelConfigInvalidException('clientId', 'is required for web login');
     }
 }

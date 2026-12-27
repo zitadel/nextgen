@@ -4,6 +4,8 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -54,6 +56,83 @@ func TestRouteConfiguration(t *testing.T) {
 	} {
 		if _, err := middleware.NewRouteHandler(parts); err == nil {
 			t.Error(name)
+		}
+	}
+}
+
+// hostedSessions are those of a server that answers each probe with the status.
+func hostedSessions(t *testing.T, status int, calls *atomic.Int32) *session.ZitadelSessions {
+	t.Helper()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		calls.Add(1)
+		w.WriteHeader(status)
+		_, _ = io.WriteString(w, `{"session_id":"s","project_id":"abc","user_id":"ada"}`)
+	}))
+	t.Cleanup(server.Close)
+	secret, _ := credential.NewSecret("x")
+	source, err := session.NewHosted("abc", secret, server.Client(), time.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	address, _ := url.Parse(server.URL)
+	return session.NewSessions(source.ForServer(address, false), nil, time.Now, nil)
+}
+
+// visit runs a page behind the middleware, and also behind a guard when asked.
+func visit(sessions *session.ZitadelSessions, path string, cookie string, guarded bool) *httptest.ResponseRecorder {
+	var page http.Handler = http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, "page")
+	})
+	if guarded {
+		page = guard.Middleware(guard.NewLogin(guard.ZitadelGuardParts{Sessions: sessions, Dialect: dialect.NewV4(), LoginPath: "/login"}))(page)
+	}
+	r := httptest.NewRequest(http.MethodGet, path, nil)
+	r.AddCookie(&http.Cookie{Name: cookie, Value: "tok"})
+	w := httptest.NewRecorder()
+	middleware.NewSessionMiddleware(sessions, dialect.NewV4()).Handler(page).ServeHTTP(w, r)
+	return w
+}
+
+func TestAPublicPageRendersWithoutAVerdict(t *testing.T) {
+	t.Parallel()
+	var calls atomic.Int32
+	w := visit(hostedSessions(t, 500, &calls), "/", "__Host-zitadel_session_abc", false)
+	if w.Code != http.StatusOK || w.Body.String() != "page" || len(w.Result().Cookies()) != 0 {
+		t.Fatal(w.Code, w.Header())
+	}
+}
+
+func TestAGuardBehindTheMiddlewareAsksOnce(t *testing.T) {
+	t.Parallel()
+	for status, want := range map[int]int{200: 200, 401: 302, 500: 503} {
+		var calls atomic.Int32
+		w := visit(hostedSessions(t, status, &calls), "/a", "__Host-zitadel_session_abc", true)
+		cleared := len(w.Result().Cookies()) > 0
+		if cleared && w.Header().Get("Cache-Control") != "private, no-store" {
+			t.Error(status, w.Header())
+		}
+		if w.Code != want || calls.Load() != 1 {
+			t.Error(status, w.Code, calls.Load())
+		}
+	}
+}
+
+func TestACopiedSessionIsNotCached(t *testing.T) {
+	t.Parallel()
+	var calls atomic.Int32
+	w := visit(hostedSessions(t, 200, &calls), "/", "__Host-zitadel_session", false)
+	if len(w.Result().Cookies()) != 1 || w.Header().Get("Cache-Control") != "private, no-store" {
+		t.Fatal(w.Header())
+	}
+}
+
+func TestTheProxiedCallsAreNotProbed(t *testing.T) {
+	t.Parallel()
+	for _, path := range []string{"/__nextgen/api/v1/x", "/.well-known/oauth-authorization-server/__nextgen/oauth/abc", "/auth/logout"} {
+		var calls atomic.Int32
+		visit(hostedSessions(t, 200, &calls), path, "__Host-zitadel_session", false)
+		if calls.Load() != 0 {
+			t.Error(path)
 		}
 	}
 }

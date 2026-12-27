@@ -65,3 +65,25 @@ func TestAServiceIsAPrincipalWithoutASession(t *testing.T) {
 		t.Fatal(ok, p.Kind(), p.ID())
 	}
 }
+
+func TestClockAndRandom(t *testing.T) {
+	t.Parallel()
+	c := testkit.NewFixedClock(time.Unix(10, 0))
+	c.Advance(time.Second)
+	if c.Now().Unix() != 11 {
+		t.Fatal(c.Now())
+	}
+	got := make([]byte, 3)
+	if _, err := io.ReadFull(testkit.NewFixedRandom([]byte("ab")), got); err != nil || string(got) != "aba" {
+		t.Fatal(string(got), err)
+	}
+}
+
+func TestFakeUserRequest(t *testing.T) {
+	t.Parallel()
+	r := testkit.NewFakeUser("ada", testkit.WithMFA()).Request(http.MethodGet, "/x")
+	s, ok := session.From(r.Context())
+	if !ok || s.UserID != "ada" || s.ACR != "mfa" {
+		t.Fatal(s, ok)
+	}
+}

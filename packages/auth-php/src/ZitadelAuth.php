@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Zitadel\Auth;
 
+use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Zitadel\Auth\Config\ZitadelAuthConfig;
 use Zitadel\Auth\Credential\ZitadelCredentialInterface;
@@ -15,17 +16,21 @@ use Zitadel\Auth\Dialect\ZitadelPrincipal;
 use Zitadel\Auth\Dialect\ZitadelPrincipalKind;
 use Zitadel\Auth\Dialect\ZitadelTokenVerifierInterface;
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
+use Zitadel\Auth\Failure\ZitadelErrorCode;
+use Zitadel\Auth\Failure\ZitadelServerRefusedException;
 use Zitadel\Auth\Grant\ZitadelServiceGrant;
 use Zitadel\Auth\Grant\ZitadelTokenClient;
 use Zitadel\Auth\Grant\ZitadelTokenRenewer;
 use Zitadel\Auth\Guard\ZitadelGuardInterface;
 use Zitadel\Auth\Guard\ZitadelGuards;
 use Zitadel\Auth\Identifier\ZitadelAudience;
+use Zitadel\Auth\Identifier\ZitadelClientId;
 use Zitadel\Auth\Identifier\ZitadelIssuer;
 use Zitadel\Auth\Identifier\ZitadelResourceUrl;
 use Zitadel\Auth\Identifier\ZitadelRole;
 use Zitadel\Auth\Identifier\ZitadelScope;
 use Zitadel\Auth\Identifier\ZitadelTeamId;
+use Zitadel\Auth\Internal\RefuseAll;
 use Zitadel\Auth\Jose\ZitadelKeySet;
 use Zitadel\Auth\Jose\ZitadelStandardAlgorithms;
 use Zitadel\Auth\Login\ZitadelAttemptCookie;
@@ -51,9 +56,11 @@ use Zitadel\Auth\Resource\ZitadelProtectedResource;
 use Zitadel\Auth\Resource\ZitadelVerifiers;
 use Zitadel\Auth\Session\ZitadelCookieSession;
 use Zitadel\Auth\Session\ZitadelHostedSession;
+use Zitadel\Auth\Session\ZitadelMe;
 use Zitadel\Auth\Session\ZitadelSessionIndexInterface;
 use Zitadel\Auth\Session\ZitadelSessions;
 use Zitadel\Auth\Session\ZitadelStoredSession;
+use Zitadel\Auth\Session\ZitadelUserSession;
 use Zitadel\Auth\Token\ZitadelServiceTokenSource;
 use Zitadel\Auth\Token\ZitadelTokens;
 
@@ -81,6 +88,8 @@ final class ZitadelAuth
     /** The public keys of the login server. */
     public readonly ZitadelKeySet $keys;
 
+    private readonly ?ZitadelHostedSession $hostedSource;
+
     public function __construct(
         public readonly ZitadelAuthConfig $config,
         ZitadelHttp $http,
@@ -93,11 +102,13 @@ final class ZitadelAuth
         if ($options->credential !== null && $config->clientSecret !== null) {
             throw new ZitadelConfigInvalidException('clientSecret', 'cannot be set together with a credential');
         }
+        // The hosted mode has no client. Its project stands in where the token endpoint wants a name.
+        $client = $config->clientId ?? new ZitadelClientId($config->projectId->value ?? '');
         $credential = $options->credential instanceof ZitadelSignedCredential
-            ? $options->credential->bound($config->clientId, $config->issuer, $options->clock)
+            ? $options->credential->bound($client, $config->issuer, $options->clock)
             : $options->credential ?? ($config->clientSecret === null
-            ? new ZitadelPublicCredential($config->clientId)
-            : new ZitadelSecretCredential($config->clientId, $config->clientSecret));
+            ? new ZitadelPublicCredential($client)
+            : new ZitadelSecretCredential($client, $config->clientSecret));
         $this->credential = $credential;
         $this->tokenClient = new ZitadelTokenClient($this->services, $this->discovery, $credential, $hosts);
         $keys = new ZitadelKeySet($this->discovery, $http, $cache, $options->allowedPrivateHosts, $options->signingKeys);
@@ -106,9 +117,23 @@ final class ZitadelAuth
         $this->verifiers = new ZitadelVerifiers($keys, $this->tokenClient, $options->dialect, $cache, $options->clock, $algorithms, $config->leewaySeconds());
 
         // A tool without web login still logs in through the loopback login, as a public client.
-        $publicTokens = new ZitadelTokenClient($this->services, $this->discovery, new ZitadelPublicCredential($config->clientId), $hosts);
+        $publicTokens = new ZitadelTokenClient($this->services, $this->discovery, new ZitadelPublicCredential($client), $hosts);
         $redirectUrl = $config->redirectUrl;
-        if ($redirectUrl === null || $config->lifetime === null) {
+        $source = $options->sessionSource;
+        if ($source === null && $config->hosted()) {
+            $source = new ZitadelHostedSession(
+                $config->projectId ?? throw new ZitadelConfigInvalidException('projectId', 'is required'),
+                $config->projectSecret ?? throw new ZitadelConfigInvalidException('projectSecret', 'is required'),
+                $http,
+                $options->clock,
+            );
+        }
+        $hosted = $source instanceof ZitadelHostedSession;
+        $this->hostedSource = $source instanceof ZitadelHostedSession
+            ? $source->forServer($config->issuer, $redirectUrl?->getScheme() !== 'http')
+                ->with($cache, $redirectUrl === null, $config->trustForwardedHeaders || $source->trustForwardedHeaders)
+            : null;
+        if ($hosted || $redirectUrl === null || $config->lifetime === null) {
             $this->webLogin = new ZitadelLogin(
                 $config,
                 $this->services,
@@ -123,20 +148,30 @@ final class ZitadelAuth
                 $options->mfaAcrValues,
                 $publicTokens,
             );
-            $this->webLogout = null;
-            $this->webSessions = null;
             $this->webTokens = null;
             $this->backChannel = null;
+            if ($this->hostedSource === null) {
+                $this->webLogout = null;
+                $this->webSessions = null;
+
+                return;
+            }
+            $this->webSessions = new ZitadelSessions($this->hostedSource, null, $options->clock, $config->loginPath, $config->signIn);
+            $this->webLogout = new ZitadelLogout(
+                $this->services,
+                $this->tokenClient,
+                $this->hostedSource,
+                null,
+                $client,
+                defaultReturnTo: $config->defaultReturnTo,
+            );
 
             return;
         }
         // Only the address check of the configuration allows http, and only on loopback.
         $secure = $redirectUrl->getScheme() === 'https';
         $sealer = new ZitadelSealer($config->secrets);
-        $source = $options->sessionSource ?? new ZitadelCookieSession($sealer, $config->lifetime, $options->clock, $secure);
-        if ($source instanceof ZitadelHostedSession) {
-            $source = $source->forServer($config->issuer, $secure);
-        }
+        $source ??= new ZitadelCookieSession($sealer, $config->lifetime, $options->clock, $secure);
         $renewer = new ZitadelTokenRenewer($this->tokenClient, $sealer, $this->services);
         $this->webSessions = new ZitadelSessions($source, $renewer, $options->clock, '/auth/login');
         $this->webTokens = new ZitadelTokens($renewer, $this->tokenClient, $this->discovery, $this->services, $config->secrets, $hosts, $options->proofSender, $options->dialect);
@@ -156,19 +191,24 @@ final class ZitadelAuth
         );
         $index = $source instanceof ZitadelStoredSession ? $source->store : $source;
         $this->backChannel = $index instanceof ZitadelSessionIndexInterface
-            ? new ZitadelBackChannelReceiver($this->services, $keys, $index, $config->issuer, $config->clientId, $algorithms, $config->leewaySeconds())
+            ? new ZitadelBackChannelReceiver($this->services, $keys, $index, $config->issuer, $client, $algorithms, $config->leewaySeconds())
             : null;
         $this->webLogout = new ZitadelLogout(
             $this->services,
             $this->tokenClient,
             $source,
             $sealer,
-            $config->clientId,
+            $client,
             $redirectUrl->withPath(ZitadelRouteHandler::LOGOUT_RETURN)->withQuery(null)->toRawString(),
             $config->defaultReturnTo,
             $secure,
             $this->backChannel,
         );
+    }
+
+    /** True when ZITADEL holds the sessions and the web components log the user in. */
+    public bool $hosted {
+        get => $this->hostedSource !== null;
     }
 
     public ZitadelLogin $login {
@@ -197,6 +237,9 @@ final class ZitadelAuth
             $this->options->tokenVerifier ?? $this->verifiers->local(),
             $this->services->http,
             $this->config->leewaySeconds(),
+            $this->webSessions === null || $this->hostedSource !== null ? null : $this->webLogin,
+            $this->hostedSource === null ? null : $this->config->loginPath,
+            $this->hostedSource === null ? null : $this->config->signIn,
         );
     }
 
@@ -213,10 +256,25 @@ final class ZitadelAuth
      */
     public function ready(): void
     {
+        // The hosted mode needs no discovery.
+        if ($this->hostedSource !== null) {
+            return;
+        }
         $metadata = $this->discovery->metadata();
         if ($this->options->signingKeys === []) {
             $metadata->endpoint('jwks_uri');
         }
+    }
+
+    /**
+     * The reads of the own data of the signed-in user, for the hosted mode. Null without a session
+     * of the request, which the session middleware or a guard loads.
+     */
+    public function me(ServerRequestInterface $request): ?ZitadelMe
+    {
+        $session = $request->getAttribute(ZitadelUserSession::class);
+
+        return $this->hostedSource?->me($session instanceof ZitadelUserSession ? $session : null);
     }
 
     /** May this caller do this? Roles and scopes need no network; an action needs the decider. */
@@ -253,16 +311,19 @@ final class ZitadelAuth
             return [];
         }
         $decider = match (true) {
-            $first->subject instanceof ZitadelRole => new ZitadelRoleDecider(),
-            $first->subject instanceof ZitadelScope => new ZitadelScopeDecider(),
+            $first->object === null && $first->subject instanceof ZitadelRole => new ZitadelRoleDecider(),
+            $first->object === null && $first->subject instanceof ZitadelScope => new ZitadelScopeDecider(),
             default => $this->options->decider,
         };
-        $answers = $decider?->decide($questions) ?? [];
+        if ($decider === null) {
+            throw new ZitadelConfigInvalidException('decider', 'is required for this question');
+        }
+        $answers = $decider->decide($questions);
 
         // A missing or a surplus answer never allows anything.
         return count($answers) === count($questions)
             ? $answers
-            : array_map(static fn(): ZitadelAnswer => new ZitadelAnswer(false, 'no decider'), $questions);
+            : throw new ZitadelServerRefusedException('The decider did not answer every question.');
     }
 
     /** Serves `/auth/login`, the callback, logout and, with a session index, back-channel logout. */
@@ -270,22 +331,22 @@ final class ZitadelAuth
     {
         $path = $this->config->redirectUrl?->getRawPath() ?? '';
 
-        $source = $this->options->sessionSource;
-        $redirectUrl = $this->config->redirectUrl;
-        $proxy = $source instanceof ZitadelHostedSession && $redirectUrl !== null
-            ? new ZitadelHostedProxy(
-                $source->forServer($this->config->issuer, $redirectUrl->getScheme() === 'https'),
-                $this->config->issuer,
-                $redirectUrl,
-                $this->services->http,
-            )
-            : null;
+        $proxy = $this->hostedSource === null ? null : new ZitadelHostedProxy(
+            $this->hostedSource,
+            $this->config->issuer,
+            $this->config->redirectUrl,
+            $this->services->http,
+            $this->config->loginPath,
+        );
 
         $receivers = [];
         $given = $this->options->logoutReceivers
             ?? ($this->backChannel === null ? [] : ['backchannel-logout' => $this->backChannel]);
         foreach ($given as $below => $receiver) {
             $full = '/auth/' . trim($below, '/');
+            if (trim($below, '/') === '') {
+                throw new ZitadelConfigInvalidException('logoutReceivers', 'has a receiver without a path');
+            }
             if (isset($receivers[$full])) {
                 throw new ZitadelConfigInvalidException('logoutReceivers', 'has two receivers on one path');
             }
@@ -351,12 +412,14 @@ final class ZitadelAuth
      */
     public function serviceTokens(array $scopes = [], ?ZitadelResourceUrl $resource = null): ZitadelServiceTokenSource
     {
+        $client = $this->config->clientId ?? throw new ZitadelConfigInvalidException('clientId', 'is required for service tokens');
+
         return ZitadelServiceTokenSource::cached(
             $this->tokenClient,
             new ZitadelServiceGrant($scopes, $resource),
             $this->services,
             $this->config->secrets,
-            $this->config->clientId->value,
+            $client->value,
             $this->options->proofSender,
         );
     }
@@ -364,7 +427,10 @@ final class ZitadelAuth
     /** The guard of a route that names no guard: the `defaultGuard` option, else the login guard. */
     public function defaultGuard(): ZitadelGuardInterface
     {
-        return $this->options->defaultGuard ?? $this->guards->login();
+        // Without web login no request has a session, so the default guard refuses each one.
+        return $this->options->defaultGuard ?? ($this->webSessions === null
+            ? new RefuseAll(401, ZitadelErrorCode::LoginRequired)
+            : $this->guards->login());
     }
 
     private static function noWebLogin(): ZitadelConfigInvalidException

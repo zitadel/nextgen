@@ -8,6 +8,7 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Zitadel\Auth\Failure\ZitadelAuthException;
+use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
 use Zitadel\Auth\Failure\ZitadelProblem;
 use Zitadel\Auth\Failure\ZitadelTemporaryException;
 use Zitadel\Auth\Identifier\ZitadelResourceUrl;
@@ -39,17 +40,28 @@ final readonly class ZitadelRouteHandler implements RequestHandlerInterface
         private string $callbackPath = '/auth/callback',
         private array $receivers = [],
         private ?RequestHandlerInterface $proxy = null,
-    ) {}
+    ) {
+        foreach (array_keys($receivers) as $path) {
+            // Paths are matched as they are, so a pattern would never match.
+            if (preg_match('#^/[^{}?\#\s]*$#D', $path) !== 1) {
+                throw new ZitadelConfigInvalidException('logoutReceivers', 'needs an absolute path for each receiver');
+            }
+        }
+    }
 
     #[\Override]
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         $path = rtrim($request->getUri()->getPath(), '/');
-        if ($this->proxy !== null && str_starts_with($path, ZitadelHostedProxy::PATH . '/')) {
+        $raw = $request->getUri()->getPath();
+        if (
+            $this->proxy !== null
+            && (str_starts_with($raw, ZitadelHostedProxy::PATH . '/') || str_starts_with($raw, '/.well-known/oauth-authorization-server' . ZitadelHostedProxy::PATH . '/'))
+        ) {
             return $this->proxy->handle($request);
         }
         // With the hosted login, the web components log the user in.
-        if ($this->proxy !== null && ($path === self::LOGIN || $path === $this->callbackPath)) {
+        if ($this->proxy !== null && in_array($path, [self::LOGIN, $this->callbackPath, self::LOGOUT_RETURN], true)) {
             return $this->http->responseFactory->createResponse(404);
         }
         if (isset($this->receivers[$path])) {
@@ -63,6 +75,9 @@ final readonly class ZitadelRouteHandler implements RequestHandlerInterface
         if ($request->getMethod() !== $allowed) {
             return $this->http->responseFactory->createResponse(405)->withHeader('Allow', $allowed);
         }
+        if ($path === self::LOGOUT && self::crossSite($request)) {
+            return $this->http->responseFactory->createResponse(403);
+        }
         try {
             return $this->serve($path, $request);
         } catch (ZitadelAuthException $e) {
@@ -73,6 +88,27 @@ final readonly class ZitadelRouteHandler implements RequestHandlerInterface
 
             return $e instanceof ZitadelTemporaryException ? $response->withHeader('Retry-After', '5') : $response;
         }
+    }
+
+    /** True when the browser says that a page of another origin sent the request. */
+    private static function crossSite(ServerRequestInterface $request): bool
+    {
+        $site = $request->getHeaderLine('Sec-Fetch-Site');
+        if ($site !== '') {
+            return $site !== 'same-origin' && $site !== 'none';
+        }
+        $origin = $request->getHeaderLine('Origin');
+        if ($origin === '') {
+            return false;
+        }
+        $uri = \Uri\Rfc3986\Uri::parse($origin);
+        $host = $request->getHeaderLine('Host');
+        $host = $host !== '' ? $host : $request->getUri()->getAuthority();
+
+        return $uri === null || strcasecmp(
+            $uri->getRawHost() . ($uri->getPort() === null ? '' : ':' . $uri->getPort()),
+            $host,
+        ) !== 0;
     }
 
     private function serve(string $path, ServerRequestInterface $request): ResponseInterface
@@ -97,7 +133,7 @@ final readonly class ZitadelRouteHandler implements RequestHandlerInterface
         if ($path === self::LOGOUT) {
             $body = $request->getParsedBody();
             $posted = is_array($body) ? ($body['return_to'] ?? null) : null;
-            $options = new ZitadelLogoutStartOptions(is_string($posted) ? $posted : $returnTo);
+            $options = new ZitadelLogoutStartOptions(is_string($posted) ? $posted : $returnTo, revokeTokens: true);
 
             return $this->logout->start($request, $options)->toResponse($responses)->withStatus(303);
         }

@@ -1,27 +1,33 @@
 //! The check in front of the MCP endpoint.
 
+use std::any::Any;
 use std::collections::HashMap;
 use std::convert::Infallible;
 use std::future::Future;
 use std::pin::Pin;
-use std::sync::{Arc, Mutex, PoisonError};
-use std::task::{Context, Poll};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError, Weak};
+use std::task::{Context, Poll, Waker};
 
 use bytes::Bytes;
 use http::{HeaderValue, Method, StatusCode, header};
 use http_body_util::{BodyExt, Full, Limited};
 use rmcp::handler::server::router::prompt::PromptRouter;
 use rmcp::handler::server::router::tool::ToolRouter;
-use rmcp::model::{MetaObject, Prompt, Tool};
+use rmcp::model::{Prompt, Tool};
+use rmcp::transport::streamable_http_server::session::SessionManager;
+use rmcp::transport::streamable_http_server::{StreamableHttpServerConfig, StreamableHttpService};
 use serde_json::{Value, json};
 use url::Url;
 
 use crate::auth::ZitadelAuth;
 use crate::authorize::ZitadelAssurance;
+use crate::authzen::ZitadelEvaluation;
 use crate::authzen::{ZitadelCelSubset, ZitadelExpressionEvaluator};
 use crate::dialect::ZitadelTokenVerifier;
 use crate::dialect::{ZitadelPrincipal, ZitadelPrincipalKind};
-use crate::failure::{Result, ZitadelAuthError, ZitadelChallenge, ZitadelProblem};
+use crate::failure::{
+    Result, ZitadelAuthError, ZitadelChallenge, ZitadelErrorCode, ZitadelProblem,
+};
 use crate::guard::{ZitadelGuard, ZitadelGuardRequest, ZitadelGuardResult};
 use crate::identifier::{
     ZitadelAudience, ZitadelResourceUrl, ZitadelRole, ZitadelScope, ZitadelUserId,
@@ -31,7 +37,8 @@ use crate::proof::ZitadelProofChecker;
 use crate::resource::{ZitadelProtectedResource, ZitadelResourceDocument};
 use crate::telemetry::{self, Operation};
 
-use super::coaz::{self, ZitadelCoazEvaluator};
+use super::coaz::{self, ZitadelCoazEvaluation, ZitadelCoazEvaluator};
+use super::filter;
 use super::message::{self, Message};
 use super::{ZitadelAccess, ZitadelServerCard};
 
@@ -39,10 +46,20 @@ const RESOURCE_PREFIX: &str = "/.well-known/oauth-protected-resource";
 const SERVER_PATH: &str = "/.well-known/oauth-authorization-server";
 const SESSION: &str = "mcp-session-id";
 const MAX_SESSIONS: usize = 10_000;
+/// The most sessions that were opened without a token.
+const MAX_ANONYMOUS: usize = 1000;
+/// An anonymous session that is not used for this long no longer counts, in seconds.
+const SESSION_TIMEOUT: u64 = 30 * 60;
+/// The most resources of one `subscriptions/listen`. With the question about the server it stays
+/// within one batch of 20.
+const MAX_SUBSCRIPTIONS: usize = 19;
 const DEFAULT_LIMIT: usize = 1024 * 1024;
 const PROTOCOL_VERSIONS: [&str; 3] = ["2026-07-28", "2025-11-25", "2025-06-18"];
 
-type ToolMeta = Box<dyn Fn(&str) -> Option<Option<MetaObject>> + Send + Sync>;
+/// The request headers that a web page can send to the endpoint.
+const PAGE_HEADERS: &str = "Authorization, Content-Type, Accept, DPoP, Last-Event-ID, \
+                            Mcp-Session-Id, Mcp-Protocol-Version, Mcp-Method, Mcp-Name";
+
 type Response = http::Response<ZitadelBody>;
 
 /// The tool of the request, for the URL question.
@@ -71,33 +88,196 @@ pub(super) fn subscribed(message: &Message) -> Option<Vec<String>> {
 
 /// A URI matches a template. A variable holds any text, so that more templates match and none
 /// is missed.
-fn matches(template: &str, uri: &str) -> bool {
-    let mut literals = Vec::new();
-    let mut rest = template;
-    while let Some((before, after)) = rest.split_once('{') {
-        let Some((_, next)) = after.split_once('}') else {
-            break;
-        };
-        literals.push(before);
-        rest = next;
+/// What the expansion of one expression of RFC 6570 starts with, and what it cannot hold.
+fn expansion(expression: &str) -> (Option<u8>, &'static [u8]) {
+    match expression.bytes().next() {
+        Some(b'+') => (None, b""),
+        Some(b'#') => (Some(b'#'), b""),
+        Some(b'/') => (Some(b'/'), b"?#"),
+        Some(lead @ (b'.' | b';')) => (Some(lead), b"/?#"),
+        Some(lead @ (b'?' | b'&')) => (Some(lead), b"#"),
+        _ => (None, b"/?#"),
     }
-    literals.push(rest);
-    let [first, middle @ .., last] = literals.as_slice() else {
-        return template == uri;
-    };
-    let Some(mut remaining) = uri.strip_prefix(first) else {
-        return false;
-    };
-    for literal in middle {
-        let Some(at) = remaining.find(literal) else {
-            return false;
-        };
-        remaining = remaining.get(at + literal.len()..).unwrap_or_default();
-    }
-    remaining.ends_with(last)
 }
 
-/// Methods that a caller without a token can use when listing is anonymous.
+/// True when the URI can be an expansion of the template. It follows every position at once, so
+/// that a long URI costs no more than its length for each part.
+fn matches(template: &str, uri: &str) -> bool {
+    let uri = uri.as_bytes();
+    // The ends that the parts so far can have.
+    let mut ends = vec![false; uri.len() + 1];
+    ends.iter_mut().take(1).for_each(|end| *end = true);
+    let mut rest = template;
+    loop {
+        let split = rest
+            .split_once('{')
+            .and_then(|(literal, after)| Some((literal, after.split_once('}')?)));
+        let literal = split.map_or(rest, |(literal, _)| literal).as_bytes();
+        if !literal.is_empty() {
+            let mut next = vec![false; uri.len() + 1];
+            for (at, _) in ends.iter().enumerate().filter(|(_, end)| **end) {
+                if uri.get(at..).is_some_and(|u| u.starts_with(literal))
+                    && let Some(end) = next.get_mut(at + literal.len())
+                {
+                    *end = true;
+                }
+            }
+            ends = next;
+        }
+        let Some((_, (expression, after))) = split else {
+            return ends.last() == Some(&true);
+        };
+        let (lead, refused) = expansion(expression);
+        let mut next = ends.clone();
+        let mut inside = false;
+        for (at, byte) in uri.iter().enumerate() {
+            inside |= ends.get(at) == Some(&true) && lead.is_none_or(|l| l == *byte);
+            inside &= !refused.contains(byte);
+            if inside && let Some(end) = next.get_mut(at + 1) {
+                *end = true;
+            }
+        }
+        ends = next;
+        rest = after;
+    }
+}
+
+/// A host without a user, a default or empty port and a final dot.
+fn host_name(scheme: &str, host: &str) -> String {
+    let mut host = host.rsplit('@').next().unwrap_or_default();
+    let web = matches!(scheme, "http" | "https" | "ws" | "wss" | "file");
+    // The port follows the last colon outside of an IPv6 address.
+    if web
+        && let Some((name, port)) = host.rsplit_once(':')
+        && !port.contains(']')
+    {
+        let default = match scheme {
+            "http" | "ws" => Some(80),
+            "https" | "wss" => Some(443),
+            _ => None,
+        };
+        if port.is_empty() || default.is_some_and(|d| port.parse() == Ok(d)) {
+            host = name;
+        }
+    }
+    let host = host.trim_end_matches('.');
+    if web {
+        host.to_lowercase()
+    } else {
+        host.to_owned()
+    }
+}
+
+/// The URI without query and fragment, and without percent encoding. A server can read the same
+/// resource under it.
+fn plain(uri: &str) -> String {
+    let mut rest = uri.split(['?', '#']).next().unwrap_or_default().as_bytes();
+    let mut out = Vec::with_capacity(rest.len());
+    while let Some((&byte, after)) = rest.split_first() {
+        let decoded = (byte == b'%')
+            .then(|| after.split_at_checked(2))
+            .flatten()
+            .and_then(|(hex, after)| {
+                let hex = std::str::from_utf8(hex).ok()?;
+                Some((u8::from_str_radix(hex, 16).ok()?, after))
+            });
+        let (byte, after) = decoded.unwrap_or((byte, after));
+        out.push(byte);
+        rest = after;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+/// True for an address that a handler reads as it is written, so that the rules see what is
+/// served: no dot or empty segments, no backslash or fragment, no needless or separator
+/// encoding, a lower case scheme and, for a web address, a lower case host. The string itself
+/// is read, because a URL parser resolves dot segments first.
+fn normal(address: &str) -> bool {
+    let Some((scheme, rest)) = address.split_once(':') else {
+        return false;
+    };
+    if !scheme.starts_with(|c: char| c.is_ascii_lowercase())
+        || !scheme
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b"+-.".contains(&b))
+        || address
+            .chars()
+            .any(|c| c.is_control() || c == '\\' || c == '#')
+    {
+        return false;
+    }
+    let encoded_safely = address.split('%').skip(1).all(|part| {
+        part.get(..2)
+            .filter(|hex| hex.bytes().all(|b| b.is_ascii_hexdigit()))
+            .and_then(|hex| u8::from_str_radix(hex, 16).ok())
+            .is_some_and(|byte| {
+                !(byte < 0x20
+                    || byte == 0x7f
+                    || byte.is_ascii_alphanumeric()
+                    || b"/\\%-._~".contains(&byte))
+            })
+    });
+    let rest = rest.split('?').next().unwrap_or_default();
+    let (authority, path) = match rest.strip_prefix("//") {
+        Some(after) => after.split_at(after.find('/').unwrap_or(after.len())),
+        None => ("", rest),
+    };
+    // In other schemes the host is an identifier, whose letter case counts.
+    let web = matches!(scheme, "http" | "https" | "ws" | "wss" | "file");
+    let host = authority.rsplit('@').next().unwrap_or_default();
+    let last = path.split('/').count() - 1;
+    encoded_safely
+        && !(matches!(host, "." | "..")
+            || authority.contains(' ')
+            || web && host.chars().any(char::is_uppercase))
+        && path.split('/').enumerate().all(|(at, segment)| {
+            !(matches!(segment, "." | "..") || segment.is_empty() && at > 0 && at < last)
+        })
+}
+
+/// The spellings under which a server can read the resource of a URI: as written and without
+/// encoding, with no or one slash before the host or path, and with or without a slash at the
+/// end. A rule of any of them applies, so a further form can only refuse.
+fn forms(uri: &str) -> Vec<String> {
+    let other = plain(uri);
+    let mut starts = vec![other.clone()];
+    if let Some((scheme, rest)) = other.split_once("://") {
+        let rest = rest.trim_start_matches('/');
+        starts.extend([format!("{scheme}://{rest}"), format!("{scheme}:///{rest}")]);
+    }
+    let mut forms = vec![uri.to_owned()];
+    for start in starts {
+        let bare = start.trim_end_matches('/');
+        forms.extend([format!("{bare}/"), bare.to_owned(), start]);
+    }
+    forms
+}
+
+/// What a handler can make of an address: the scheme and the names of its host and path,
+/// decoded, without the query and without empty and dot parts. A host is read without userinfo,
+/// default port and trailing dot.
+fn bare(address: &str) -> String {
+    let address = plain(address);
+    let (scheme, rest) = address.split_once(':').unwrap_or(("", &address));
+    let mut names: Vec<String> = rest
+        .split('/')
+        .filter(|name| !matches!(*name, "" | "." | ".."))
+        .map(str::to_owned)
+        .collect();
+    // The first name after a slash is the host, which has other spellings. One that is empty
+    // without them, as in `file://user@/a`, is no host at all.
+    while rest.starts_with('/')
+        && let Some(first) = names.first_mut()
+    {
+        *first = host_name(scheme, first);
+        if !first.is_empty() {
+            break;
+        }
+        names.remove(0);
+    }
+    format!("{scheme}:{}", names.join("/"))
+}
+
 fn open(method: &str) -> bool {
     matches!(
         method,
@@ -118,9 +298,234 @@ enum RuleError {
 }
 
 /// The rules of one target of a message.
+type Templates = Vec<serde_json::Map<String, Value>>;
+
 struct Found {
     rules: Vec<ZitadelAccess>,
-    mapping: Option<Vec<serde_json::Map<String, Value>>>,
+    mapping: Option<Templates>,
+    /// The arguments that the entry, its rule and its mapping read.
+    names: Vec<String>,
+}
+
+/// A server of the factory with the rules of its prompts and resources. The rules of its tools
+/// are in the tools themselves. Each server has its own rules, and the gate checks a session
+/// against those of the server that the session was opened with.
+///
+/// A prompt or resource without an entry here is unknown to the gate, which answers 403.
+#[must_use]
+pub struct ZitadelMcpServer<S> {
+    server: Arc<S>,
+    prompts: Vec<Prompt>,
+    resources: Vec<(String, ZitadelAccess)>,
+    resource_mappings: Vec<(String, ZitadelCoazEvaluation)>,
+}
+
+impl<S> ZitadelMcpServer<S> {
+    /// A server without prompts and resources.
+    pub fn new(server: S) -> Self {
+        Self {
+            server: Arc::new(server),
+            prompts: Vec::new(),
+            resources: Vec::new(),
+            resource_mappings: Vec::new(),
+        }
+    }
+
+    /// Where the rules of prompts are read.
+    #[allow(clippy::needless_pass_by_value)]
+    pub fn prompts<T: Send + Sync + 'static>(mut self, router: PromptRouter<T>) -> Self {
+        self.prompts = router.list_all();
+        self
+    }
+
+    /// The rules of resources, by URI or URI template.
+    pub fn resource_rules(
+        mut self,
+        rules: impl IntoIterator<Item = (impl Into<String>, ZitadelAccess)>,
+    ) -> Self {
+        self.resources = rules.into_iter().map(|(t, r)| (t.into(), r)).collect();
+        self
+    }
+
+    /// Asks the policy with these mappings for the resources of a URI or URI template, in place
+    /// of the default question. Needs [`ZitadelMcpGateBuilder::coaz`].
+    pub fn resource_mappings(
+        mut self,
+        mappings: impl IntoIterator<Item = (impl Into<String>, ZitadelCoazEvaluation)>,
+    ) -> Self {
+        self.resource_mappings = mappings.into_iter().map(|(t, m)| (t.into(), m)).collect();
+        self
+    }
+}
+
+/// One server of the factory, as far as the rules need it.
+pub(super) trait Hosted: Any + Send + Sync {
+    fn tool(&self, name: &str) -> Option<Tool>;
+    fn prompts(&self) -> &[Prompt];
+    fn resources(&self) -> &[(String, ZitadelAccess)];
+    fn resource_mappings(&self) -> &[(String, ZitadelCoazEvaluation)];
+}
+
+impl<S: rmcp::ServerHandler> Hosted for ZitadelMcpServer<S> {
+    fn tool(&self, name: &str) -> Option<Tool> {
+        self.server.get_tool(name)
+    }
+
+    fn prompts(&self) -> &[Prompt] {
+        &self.prompts
+    }
+
+    fn resources(&self) -> &[(String, ZitadelAccess)] {
+        &self.resources
+    }
+
+    fn resource_mappings(&self) -> &[(String, ZitadelCoazEvaluation)] {
+        &self.resource_mappings
+    }
+}
+
+pub(super) type Backend = Arc<dyn Hosted>;
+
+tokio::task_local! {
+    /// The server whose rules the gate checked, which is the one that has to answer.
+    static CHECKED: Backend;
+}
+
+/// The factory that `rmcp` gets. It only hands out the checked server.
+fn checked<S: rmcp::ServerHandler>() -> std::result::Result<Arc<S>, std::io::Error> {
+    CHECKED
+        .try_with(Clone::clone)
+        .ok()
+        .and_then(|server| {
+            let server: Arc<dyn Any + Send + Sync> = server;
+            server.downcast::<ZitadelMcpServer<S>>().ok()
+        })
+        .map(|hosted| Arc::clone(&hosted.server))
+        .ok_or_else(|| std::io::Error::other("the gate checked no server for this request"))
+}
+
+/// Builds the server of one request without a session.
+type Open = Arc<
+    dyn Fn(&http::request::Parts) -> std::result::Result<Backend, std::io::Error> + Send + Sync,
+>;
+
+/// The body of a stream that was opened without a token, which the claim of its session ends.
+#[derive(Default)]
+struct Stream {
+    state: Mutex<(Option<ZitadelBody>, Option<Waker>)>,
+}
+
+impl Stream {
+    fn state(&self) -> std::sync::MutexGuard<'_, (Option<ZitadelBody>, Option<Waker>)> {
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Drops the body now, so that the server frees the stream, and wakes the reader.
+    fn end(&self) {
+        let (body, waker) = std::mem::take(&mut *self.state());
+        drop(body);
+        if let Some(waker) = waker {
+            waker.wake();
+        }
+    }
+}
+
+struct Closable(Arc<Stream>);
+
+impl http_body::Body for Closable {
+    type Data = Bytes;
+    type Error = BoxError;
+
+    fn poll_frame(
+        self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+    ) -> Poll<Option<std::result::Result<http_body::Frame<Bytes>, BoxError>>> {
+        let mut state = self.0.state();
+        let Some(body) = state.0.as_mut() else {
+            return Poll::Ready(None);
+        };
+        let frame = Pin::new(body).poll_frame(cx);
+        if frame.is_pending() {
+            state.1 = Some(cx.waker().clone());
+        }
+        frame
+    }
+}
+
+/// What the gate keeps about one session.
+struct Session {
+    server: Backend,
+    /// The caller who opened it, or the first one with a token.
+    owner: Option<ZitadelUserId>,
+    /// When a session without an owner was last used.
+    seen: u64,
+    /// The open streams that came without a token.
+    streams: Vec<Weak<Stream>>,
+}
+
+#[derive(Default)]
+struct Sessions(HashMap<String, Session>);
+
+impl Sessions {
+    fn count(&self, owned: bool) -> usize {
+        self.0
+            .values()
+            .filter(|s| s.owner.is_some() == owned)
+            .count()
+    }
+
+    /// Makes room for one more session with an owner, for a new one and for a claimed one. A
+    /// dropped session gets 404, and the client opens a new one.
+    fn make_room(&mut self) {
+        if self.0.len() >= MAX_SESSIONS
+            && self.count(true) >= MAX_SESSIONS
+            && let Some(any) = self
+                .0
+                .iter()
+                .find_map(|(id, s)| s.owner.is_some().then(|| id.clone()))
+        {
+            self.0.remove(&any);
+        }
+    }
+
+    fn own(&mut self, id: &str, user: ZitadelUserId, server: Backend) {
+        self.make_room();
+        let session = Session {
+            server,
+            owner: Some(user),
+            seen: 0,
+            streams: Vec::new(),
+        };
+        self.0.insert(id.to_owned(), session);
+    }
+}
+
+/// A request that passed the gate.
+struct Checked {
+    request: http::Request<ZitadelBody>,
+    principal: Option<ZitadelPrincipal>,
+    /// The `id` of a tool call.
+    call: Option<Value>,
+    server: Backend,
+    /// The session of a `GET` without a token, whose stream the claim of the session ends.
+    anonymous_stream: Option<String>,
+}
+
+/// The most questions of a list in one call of the engine.
+const LIST_BATCH: usize = 20;
+
+/// Whether a list shows an entry.
+enum Listed {
+    Shown,
+    Hidden,
+    /// Shown when the policy allows all of these.
+    Asked(Vec<ZitadelEvaluation>),
+}
+
+impl Listed {
+    fn when(shown: bool) -> Self {
+        if shown { Self::Shown } else { Self::Hidden }
+    }
 }
 
 struct Inner {
@@ -135,14 +540,14 @@ struct Inner {
     mfa_values: Vec<String>,
     body_limit: usize,
     anonymous: bool,
+    visible: bool,
     coaz: Option<Arc<dyn ZitadelCoazEvaluator>>,
     cel: Arc<dyn ZitadelExpressionEvaluator>,
-    tool: ToolMeta,
-    prompts: Vec<Prompt>,
     listed_tools: Vec<Tool>,
-    resources: Vec<(String, ZitadelAccess)>,
-    /// Who opened a session. `rmcp` does not bind a session to its caller.
-    sessions: Mutex<HashMap<String, Option<ZitadelUserId>>>,
+    /// The factory of `serve`, whose servers name scopes in the metadata.
+    open: OnceLock<Open>,
+    origins: Vec<url::Origin>,
+    sessions: Mutex<Sessions>,
 }
 
 /// Collects the settings of a gate.
@@ -160,11 +565,11 @@ pub struct ZitadelMcpGateBuilder {
     mfa_values: Option<Vec<String>>,
     body_limit: usize,
     anonymous: bool,
+    visible: bool,
     coaz: Option<Arc<dyn ZitadelCoazEvaluator>>,
     cel: Arc<dyn ZitadelExpressionEvaluator>,
-    prompts: Vec<Prompt>,
     listed_tools: Vec<Tool>,
-    resources: Vec<(String, ZitadelAccess)>,
+    origins: Vec<Url>,
 }
 
 impl ZitadelMcpGateBuilder {
@@ -234,6 +639,13 @@ impl ZitadelMcpGateBuilder {
         self
     }
 
+    /// Lists every entry to every caller who can list, also an entry that the caller cannot
+    /// call. It allows no call. A rule can override it per entry. Default false.
+    pub fn visible_to_everyone(mut self, everyone: bool) -> Self {
+        self.visible = everyone;
+        self
+    }
+
     /// Asks a policy engine about every request with a token.
     pub fn coaz(mut self, evaluator: impl ZitadelCoazEvaluator + 'static) -> Self {
         self.coaz = Some(Arc::new(evaluator));
@@ -257,32 +669,19 @@ impl ZitadelMcpGateBuilder {
         self
     }
 
-    /// Where the rules of prompts are read.
-    #[allow(clippy::needless_pass_by_value)]
-    pub fn prompts<S: Send + Sync + 'static>(mut self, router: PromptRouter<S>) -> Self {
-        self.prompts = router.list_all();
+    /// The other origins whose pages can call the server. A browser names the origin of a page,
+    /// and only the origin of the server itself is accepted without this.
+    pub fn allowed_origins(mut self, origins: impl IntoIterator<Item = Url>) -> Self {
+        self.origins = origins.into_iter().collect();
         self
     }
 
-    /// The rules of resources, by URI or URI template.
-    pub fn resource_rules(
-        mut self,
-        rules: impl IntoIterator<Item = (impl Into<String>, ZitadelAccess)>,
-    ) -> Self {
-        self.resources = rules.into_iter().map(|(t, r)| (t.into(), r)).collect();
-        self
-    }
-
-    /// Checks the settings and builds the gate. `factory` is the one of `rmcp`; the gate calls
-    /// it once and reads the rules of tools from that server.
+    /// Checks the settings and builds the gate. [`ZitadelMcpGate::serve`] puts it in front of
+    /// a server.
     ///
     /// # Errors
-    /// `config_invalid` for a wrong setting or a factory that fails.
-    pub fn build<F, S>(self, factory: F) -> Result<ZitadelMcpGate>
-    where
-        F: Fn() -> std::result::Result<S, std::io::Error> + Clone + Send + Sync + 'static,
-        S: rmcp::ServerHandler,
-    {
+    /// `config_invalid` for a wrong setting.
+    pub fn build(self) -> Result<ZitadelMcpGate> {
         let resource_url = self
             .resource_url
             .ok_or_else(|| ZitadelAuthError::config_invalid("resource_url"))?;
@@ -300,9 +699,13 @@ impl ZitadelMcpGateBuilder {
         if self.callers.is_empty() {
             return Err(ZitadelAuthError::config_invalid("callers"));
         }
-        let public = |r: &ZitadelAccess| r.public;
-        if !self.anonymous && self.resources.iter().any(|(_, r)| public(r)) {
-            return Err(ZitadelAuthError::config_invalid(ZitadelAccess::KEY));
+        // A mapping that nothing reads would leave its entry without the decision it asks for.
+        let mapped = self
+            .listed_tools
+            .iter()
+            .any(|t| t.meta.as_ref().is_some_and(|m| m.0.contains_key(coaz::KEY)));
+        if self.coaz.is_none() && mapped {
+            return Err(ZitadelAuthError::config_invalid(coaz::KEY));
         }
         let mut resource = self
             .auth
@@ -317,7 +720,6 @@ impl ZitadelMcpGateBuilder {
             resource = resource.verifier(verifier);
         }
         resource.proofs.extend(self.proofs);
-        let server = factory().map_err(|_| ZitadelAuthError::config_invalid("server factory"))?;
         let hosts = if self.hosts.is_empty() {
             let host = address.host_str().unwrap_or_default();
             vec![
@@ -344,20 +746,20 @@ impl ZitadelMcpGateBuilder {
                 mfa_values,
                 body_limit: self.body_limit,
                 anonymous: self.anonymous,
+                visible: self.visible,
                 coaz: self.coaz,
                 cel: self.cel,
-                tool: Box::new(move |name| server.get_tool(name).map(|t| t.meta)),
-                prompts: self.prompts,
                 listed_tools: self.listed_tools,
-                resources: self.resources,
+                open: OnceLock::new(),
+                origins: self.origins.iter().map(Url::origin).collect(),
                 sessions: Mutex::default(),
             }),
         })
     }
 }
 
-/// The policy enforcement point in front of one MCP endpoint. It is a `tower::Layer` around the
-/// service of `rmcp`, and it answers its well-known paths itself.
+/// The policy enforcement point in front of one MCP endpoint. [`serve`](Self::serve) puts it in
+/// front of the server of `rmcp`, and it answers its well-known paths itself.
 #[derive(Clone)]
 pub struct ZitadelMcpGate {
     inner: Arc<Inner>,
@@ -395,11 +797,60 @@ fn json_answer(content_type: &'static str, value: &Value) -> Response {
     response
 }
 
-fn rpc_error(id: Option<&Value>, code: i64, reason: &str) -> Response {
-    json_answer(
+/// Names why the gate refuses, for the span of the call.
+fn because(mut response: Response, reason: ZitadelErrorCode) -> Response {
+    response.extensions_mut().insert(reason);
+    response
+}
+
+fn rpc_error(id: Option<&Value>, code: i64, reason: ZitadelErrorCode) -> Response {
+    let answer = json_answer(
         "application/json",
-        &json!({"jsonrpc": "2.0", "id": id, "error": {"code": code, "message": reason}}),
-    )
+        &json!({"jsonrpc": "2.0", "id": id, "error": {"code": code, "message": reason.as_str()}}),
+    );
+    because(answer, reason)
+}
+
+/// The reason of a refusal, also of one that only its status names.
+fn refusal(response: &Response) -> Option<ZitadelErrorCode> {
+    let status = response.status();
+    let reason = response.extensions().get::<ZitadelErrorCode>().copied();
+    reason.or_else(|| {
+        if status.is_server_error() {
+            Some(ZitadelErrorCode::ServerUnavailable)
+        } else {
+            status
+                .is_client_error()
+                .then_some(ZitadelErrorCode::TokenInvalid)
+        }
+    })
+}
+
+/// The names of all properties of a JSON schema.
+fn properties(schema: &Value, out: &mut Vec<String>) {
+    match schema {
+        Value::Object(map) => {
+            if let Some(Value::Object(declared)) = map.get("properties") {
+                out.extend(declared.keys().cloned());
+            }
+            map.values().for_each(|v| properties(v, out));
+        }
+        Value::Array(list) => list.iter().for_each(|v| properties(v, out)),
+        _ => {}
+    }
+}
+
+/// True for a key that differs from a known name only in its letter case. A handler that
+/// decodes without case would read it, and the gate not.
+fn misspelled(value: &Value, names: &[String]) -> bool {
+    match value {
+        Value::Object(map) => map.iter().any(|(key, item)| {
+            let close = || names.iter().any(|n| message::fold(n) == message::fold(key));
+            (!names.contains(key) && close()) || misspelled(item, names)
+        }),
+        Value::Array(list) => list.iter().any(|item| misspelled(item, names)),
+        _ => false,
+    }
 }
 
 impl ZitadelMcpGate {
@@ -418,11 +869,54 @@ impl ZitadelMcpGate {
             mfa_values: None,
             body_limit: DEFAULT_LIMIT,
             anonymous: true,
+            visible: false,
             coaz: None,
             cel: Arc::new(ZitadelCelSubset),
-            prompts: Vec::new(),
             listed_tools: Vec::new(),
-            resources: Vec::new(),
+            origins: Vec::new(),
+        }
+    }
+
+    /// Puts the gate in front of the server of `rmcp`. `factory` builds the server of a
+    /// request that has no session. A session keeps that server, and every request of the
+    /// session is checked against its rules.
+    pub fn serve<F, S, M>(
+        &self,
+        factory: F,
+        sessions: Arc<M>,
+        config: StreamableHttpServerConfig,
+    ) -> ZitadelMcpGateService<StreamableHttpService<Arc<S>, M>>
+    where
+        F: Fn(&http::request::Parts) -> std::result::Result<ZitadelMcpServer<S>, std::io::Error>
+            + Send
+            + Sync
+            + 'static,
+        S: rmcp::ServerHandler,
+        M: SessionManager,
+    {
+        let open: Open =
+            Arc::new(move |parts| factory(parts).map(|server| Arc::new(server) as Backend));
+        // The metadata names the scopes of the first factory.
+        let _ = self.inner.open.set(Arc::clone(&open));
+        ZitadelMcpGateService {
+            gate: self.clone(),
+            stateful: config.legacy_session_mode,
+            inner: StreamableHttpService::new(checked::<S>, sessions, config),
+            open,
+        }
+    }
+
+    /// A gate in front of a service that stands for the one of `rmcp`.
+    #[cfg(test)]
+    pub(super) fn over<S, H>(&self, server: H, inner: S) -> ZitadelMcpGateService<S>
+    where
+        H: rmcp::ServerHandler + Clone,
+    {
+        ZitadelMcpGateService {
+            gate: self.clone(),
+            stateful: true,
+            inner,
+            open: Arc::new(move |_| Ok(Arc::new(ZitadelMcpServer::new(server.clone())) as Backend)),
         }
     }
 
@@ -466,12 +960,16 @@ impl ZitadelMcpGate {
         self.document_of(Kind::Catalog(cards))
     }
 
-    fn resource_document(&self) -> Response {
+    fn resource_document(&self, parts: &http::request::Parts) -> Response {
         let mut document = self.inner.resource.document();
-        let rules = self
-            .inner
-            .prompts
-            .iter()
+        let server = self.inner.open.get().and_then(|open| {
+            open(parts)
+                .inspect_err(|error| tracing::error!(%error, "the server factory failed"))
+                .ok()
+        });
+        let prompts = server.iter().flat_map(|s| s.prompts());
+        let resources = server.iter().flat_map(|s| s.resources());
+        let rules = prompts
             .filter_map(|p| ZitadelAccess::of(p.meta.as_ref()).ok().flatten())
             .chain(
                 self.inner
@@ -479,7 +977,7 @@ impl ZitadelMcpGate {
                     .iter()
                     .filter_map(|t| ZitadelAccess::of(t.meta.as_ref()).ok().flatten()),
             )
-            .chain(self.inner.resources.iter().map(|(_, r)| r.clone()));
+            .chain(resources.map(|(_, r)| r.clone()));
         let mut scopes: Vec<String> = self.inner.scopes.clone();
         scopes.extend(rules.flat_map(|r| r.scopes));
         scopes.sort();
@@ -491,7 +989,22 @@ impl ZitadelMcpGate {
         )
     }
 
-    async fn serve_document(&self, kind: &Kind, method: &Method) -> Response {
+    async fn serve_document(&self, kind: &Kind, parts: &http::request::Parts) -> Response {
+        let method = &parts.method;
+        // The documents are public, so a page of any origin can read them.
+        if *method == Method::OPTIONS {
+            let mut preflight = status(StatusCode::NO_CONTENT);
+            let headers = preflight.headers_mut();
+            for (name, value) in [
+                (header::ACCESS_CONTROL_ALLOW_ORIGIN, "*"),
+                (header::ACCESS_CONTROL_ALLOW_METHODS, "GET, HEAD, OPTIONS"),
+                (header::ACCESS_CONTROL_ALLOW_HEADERS, "*"),
+                (header::ACCESS_CONTROL_MAX_AGE, "600"),
+            ] {
+                headers.insert(name, HeaderValue::from_static(value));
+            }
+            return preflight;
+        }
         if !matches!(*method, Method::GET | Method::HEAD) {
             let mut refused = status(StatusCode::METHOD_NOT_ALLOWED);
             refused
@@ -500,7 +1013,7 @@ impl ZitadelMcpGate {
             return refused;
         }
         match kind {
-            Kind::Resource => self.resource_document(),
+            Kind::Resource => self.resource_document(parts),
             Kind::Server => match self.inner.auth.metadata().await {
                 Ok(metadata) => serde_json::to_value(metadata.as_ref()).map_or_else(
                     |_| status(StatusCode::SERVICE_UNAVAILABLE),
@@ -557,6 +1070,72 @@ impl ZitadelMcpGate {
             .any(|a| a.eq_ignore_ascii_case(host) || a.eq_ignore_ascii_case(name))
     }
 
+    /// Lets the page of an accepted origin read the answer. A document keeps its `*`.
+    fn expose(origin: Option<HeaderValue>, response: &mut Response) {
+        let headers = response.headers_mut();
+        let Some(origin) = origin else {
+            return;
+        };
+        if headers.contains_key(header::ACCESS_CONTROL_ALLOW_ORIGIN) {
+            return;
+        }
+        headers.insert(header::ACCESS_CONTROL_ALLOW_ORIGIN, origin);
+        headers.append(header::VARY, HeaderValue::from_static("Origin"));
+        headers.insert(
+            header::ACCESS_CONTROL_EXPOSE_HEADERS,
+            HeaderValue::from_static("Mcp-Session-Id, WWW-Authenticate"),
+        );
+    }
+
+    /// The answer to the question of a browser before a request of a page.
+    fn preflight(request: &http::HeaderMap) -> Response {
+        let mut response = status(StatusCode::NO_CONTENT);
+        let headers = response.headers_mut();
+        // A tool can name headers of its own, which all start with `Mcp-Param-`.
+        let mut allowed = PAGE_HEADERS.to_owned();
+        let asked = request.get_all(header::ACCESS_CONTROL_REQUEST_HEADERS);
+        for name in asked
+            .iter()
+            .filter_map(|v| v.to_str().ok())
+            .flat_map(|v| v.split(','))
+            .map(str::trim)
+        {
+            if name.to_ascii_lowercase().starts_with("mcp-param-")
+                && http::HeaderName::try_from(name).is_ok()
+            {
+                allowed.push_str(", ");
+                allowed.push_str(name);
+            }
+        }
+        if let Ok(allowed) = HeaderValue::try_from(allowed) {
+            headers.insert(header::ACCESS_CONTROL_ALLOW_HEADERS, allowed);
+        }
+        for (name, value) in [
+            (header::ACCESS_CONTROL_ALLOW_METHODS, "GET, POST, DELETE"),
+            (header::ACCESS_CONTROL_MAX_AGE, "600"),
+        ] {
+            headers.insert(name, HeaderValue::from_static(value));
+        }
+        response
+    }
+
+    /// True without an `Origin`, which only a browser sends, or with an accepted one.
+    fn origin_allowed(&self, headers: &http::HeaderMap) -> bool {
+        let mut values = headers.get_all(header::ORIGIN).iter();
+        let Some(value) = values.next() else {
+            return true;
+        };
+        let origin = value
+            .to_str()
+            .ok()
+            .and_then(|v| Url::parse(v).ok())
+            .map(|url| url.origin());
+        values.next().is_none()
+            && origin.is_some_and(|origin| {
+                origin == self.inner.address.origin() || self.inner.origins.contains(&origin)
+            })
+    }
+
     /// The document that a path asks for.
     fn well_known(&self, path: &str) -> Option<Kind> {
         let own = self.inner.metadata_url.as_ref().map_or_else(
@@ -576,6 +1155,13 @@ impl ZitadelMcpGate {
 
     /// A refusal that tells the client where to log in.
     fn challenge(&self, code: StatusCode, challenge: ZitadelChallenge) -> Response {
+        let named = challenge.to_string().contains("scope=\"");
+        let challenge =
+            if code == StatusCode::UNAUTHORIZED && !named && !self.inner.scopes.is_empty() {
+                challenge.with("scope", self.inner.scopes.join(" "))
+            } else {
+                challenge
+            };
         let address = self
             .inner
             .metadata_url
@@ -592,45 +1178,32 @@ impl ZitadelMcpGate {
         response
     }
 
-    fn entry(&self, message: &Message) -> std::result::Result<Found, RuleError> {
+    fn entry(&self, message: &Message, server: &Backend) -> std::result::Result<Found, RuleError> {
         let bad = RuleError::Malformed;
         let none = Found {
             rules: Vec::new(),
             mapping: None,
+            names: Vec::new(),
         };
+        let mut names = Vec::new();
         let meta = match (message.method.as_str(), message.ref_type.as_str()) {
-            ("tools/call", _) => (self.inner.tool)(&message.name).ok_or(RuleError::Unknown)?,
-            ("prompts/get", _) | ("completion/complete", "ref/prompt") => self
-                .inner
-                .prompts
-                .iter()
-                .find(|p| p.name == message.name)
-                .ok_or(RuleError::Unknown)?
-                .meta
-                .clone(),
+            ("tools/call", _) => {
+                let tool = server.tool(&message.name).ok_or(RuleError::Unknown)?;
+                properties(&Value::Object((*tool.input_schema).clone()), &mut names);
+                tool.meta
+            }
+            ("prompts/get", _) | ("completion/complete", "ref/prompt") => {
+                let prompt = server
+                    .prompts()
+                    .iter()
+                    .find(|p| p.name == message.name)
+                    .ok_or(RuleError::Unknown)?;
+                names.extend(prompt.arguments.iter().flatten().map(|a| a.name.clone()));
+                prompt.meta.clone()
+            }
             ("resources/read" | "resources/subscribe" | "resources/unsubscribe", _)
             | ("completion/complete", "ref/resource") => {
-                // Every matching rule must pass.
-                let rules: Vec<_> = self
-                    .inner
-                    .resources
-                    .iter()
-                    .filter(|(t, _)| *t == message.uri || matches(t, &message.uri))
-                    .map(|(_, r)| r.clone())
-                    .collect();
-                if rules.is_empty() {
-                    return Err(RuleError::Unknown);
-                }
-                if rules
-                    .iter()
-                    .any(|r| r.team.as_ref().is_some_and(|t| t.argument.is_some()))
-                {
-                    return Err(bad(ZitadelAuthError::config_invalid(ZitadelAccess::KEY)));
-                }
-                return Ok(Found {
-                    rules,
-                    mapping: None,
-                });
+                return self.resource_entry(&message.uri, server);
             }
             ("completion/complete", _) => return Err(RuleError::Unknown),
             _ => return Ok(none),
@@ -639,14 +1212,298 @@ impl ZitadelMcpGate {
         if !self.inner.anonymous && rule.as_ref().is_some_and(|r| r.public) {
             return Err(bad(ZitadelAuthError::config_invalid(ZitadelAccess::KEY)));
         }
-        let mapping = match &self.inner.coaz {
-            Some(_) => coaz::mapping(meta.as_ref(), self.inner.cel.as_ref()).map_err(bad)?,
-            None => None,
-        };
+        // `build` sees no server, so a tool can still declare a mapping here.
+        let declared = meta.as_ref().is_some_and(|m| m.0.contains_key(coaz::KEY));
+        if self.inner.coaz.is_none() && declared {
+            return Err(bad(ZitadelAuthError::config_invalid(coaz::KEY)));
+        }
+        let mapping = coaz::mapping(meta.as_ref(), self.inner.cel.as_ref()).map_err(bad)?;
+        names.extend(
+            rule.iter()
+                .filter_map(|r| r.team.as_ref()?.argument.clone()),
+        );
+        if self.inner.coaz.is_some() {
+            names.extend(coaz::arguments(mapping.as_deref()));
+        }
         Ok(Found {
             rules: rule.into_iter().collect(),
             mapping,
+            names,
         })
+    }
+
+    /// Every matching rule must pass, also one that matches the plain form of the URI, with or
+    /// without a slash at the end. A URI that is no key of a table must be in normal form, and
+    /// must not be another spelling of a single resource.
+    fn resource_entry(&self, uri: &str, server: &Backend) -> std::result::Result<Found, RuleError> {
+        let hit = |template: &str, uri: &str| template == uri || matches(template, uri);
+        let rules = server.resources();
+        let mappings = server.resource_mappings();
+        let known =
+            rules.iter().any(|(t, _)| hit(t, uri)) || mappings.iter().any(|(t, _)| hit(t, uri));
+        let listed = rules.iter().any(|(t, _)| t == uri) || mappings.iter().any(|(t, _)| t == uri);
+        // A template can match another spelling of a single resource, whose rule a handler would
+        // then not get.
+        let other = bare(uri);
+        let mut single = rules
+            .iter()
+            .map(|(t, _)| t)
+            .chain(mappings.iter().map(|(t, _)| t))
+            .filter(|t| !t.contains('{'));
+        if !known || !(listed || normal(uri) && !single.any(|t| bare(t) == other)) {
+            return Err(RuleError::Unknown);
+        }
+        let forms = forms(uri);
+        let applies = |template: &str| forms.iter().any(|form| hit(template, form));
+        let rules: Vec<_> = rules
+            .iter()
+            .filter(|(t, _)| applies(t))
+            .map(|(_, r)| r.clone())
+            .collect();
+        if !self.inner.anonymous && rules.iter().any(|r| r.public) {
+            return Err(RuleError::Malformed(ZitadelAuthError::config_invalid(
+                ZitadelAccess::KEY,
+            )));
+        }
+        if self.inner.coaz.is_none() && mappings.iter().any(|(t, _)| applies(t)) {
+            return Err(RuleError::Malformed(ZitadelAuthError::config_invalid(
+                coaz::KEY,
+            )));
+        }
+        if rules
+            .iter()
+            .any(|r| r.team.as_ref().is_some_and(|t| t.argument.is_some()))
+        {
+            return Err(RuleError::Malformed(ZitadelAuthError::config_invalid(
+                ZitadelAccess::KEY,
+            )));
+        }
+        let mut mapping = Vec::new();
+        for (_, evaluation) in mappings.iter().filter(|(t, _)| applies(t)) {
+            let meta = super::coaz(evaluation.clone());
+            let declared = coaz::mapping(Some(&meta), self.inner.cel.as_ref())
+                .map_err(RuleError::Malformed)?;
+            mapping.extend(declared.unwrap_or_default());
+        }
+        Ok(Found {
+            rules,
+            mapping: (!mapping.is_empty()).then_some(mapping),
+            names: Vec::new(),
+        })
+    }
+
+    /// Takes the entries that the caller may not call out of the result of a list. True when
+    /// the message changed. An error means that the policy gave no answer.
+    pub(super) async fn filter_list(
+        &self,
+        principal: Option<&ZitadelPrincipal>,
+        message: &mut Value,
+        server: &Backend,
+    ) -> Result<bool> {
+        let Some(result) = message.get_mut("result").and_then(Value::as_object_mut) else {
+            return Ok(false);
+        };
+        let (mut changed, mut listed) = (false, false);
+        for (list, key, method) in [
+            ("tools", "name", "tools/call"),
+            ("prompts", "name", "prompts/get"),
+            ("resources", "uri", "resources/read"),
+            ("resourceTemplates", "uriTemplate", "resources/read"),
+        ] {
+            let Some(entries) = result.get_mut(list).and_then(Value::as_array_mut) else {
+                continue;
+            };
+            listed = true;
+            let before = entries.len();
+            // A template names no resource yet, so the policy has no answer for it.
+            let asked = list != "resourceTemplates";
+            let mut candidates = Vec::with_capacity(before);
+            let mut questions = Vec::new();
+            for entry in std::mem::take(entries) {
+                let Some(name) = entry.get(key).and_then(Value::as_str) else {
+                    continue;
+                };
+                match self.visible(principal, method, name, asked, server) {
+                    Listed::Shown => candidates.push((entry, 0)),
+                    Listed::Asked(about) => {
+                        candidates.push((entry, about.len()));
+                        questions.extend(about);
+                    }
+                    Listed::Hidden => {}
+                }
+            }
+            let mut answers = match &self.inner.coaz {
+                Some(evaluator) => Self::ask(evaluator.as_ref(), &questions).await?,
+                None => Vec::new(),
+            }
+            .into_iter();
+            let mut kept = Vec::with_capacity(candidates.len());
+            for (entry, count) in candidates {
+                // Every answer of the entry is taken, also after a no.
+                let denied = answers.by_ref().take(count).filter(|a| !a).count();
+                if denied == 0 {
+                    kept.push(entry);
+                }
+            }
+            changed |= kept.len() != before;
+            if let Some(entries) = result.get_mut(list) {
+                *entries = Value::Array(kept);
+            }
+        }
+        // A cursor names an entry of the server, which can be a hidden one.
+        if listed && result.remove("nextCursor").is_some() {
+            changed = true;
+        }
+        // The list differs from caller to caller, so no shared cache must keep it.
+        if listed && let Some(scope) = result.get_mut("cacheScope") {
+            *scope = json!("private");
+            changed = true;
+        }
+        Ok(changed)
+    }
+
+    /// True when a list can show the entry to this caller: an entry that is visible to everyone,
+    /// else one that the caller may use. Without a token these are the public entries.
+    fn visible(
+        &self,
+        principal: Option<&ZitadelPrincipal>,
+        method: &str,
+        key: &str,
+        asked: bool,
+        server: &Backend,
+    ) -> Listed {
+        let entry = Message {
+            method: method.to_owned(),
+            name: key.to_owned(),
+            uri: key.to_owned(),
+            params: serde_json::Map::from_iter([
+                ("name".to_owned(), key.into()),
+                ("uri".to_owned(), key.into()),
+            ]),
+            ..Message::default()
+        };
+        let everyone =
+            |rule: &ZitadelAccess| rule.visible_to_everyone.unwrap_or(self.inner.visible);
+        // The table of resources cannot say "no rule", so an empty rule there means that.
+        let found = self.entry(&entry, server).map(|mut found| {
+            if method == "resources/read" {
+                found.rules.retain(|r| *r != ZitadelAccess::new());
+            }
+            found
+        });
+        let found = match found {
+            Ok(found) if found.rules.is_empty() && self.inner.visible => return Listed::Shown,
+            Ok(found) if !found.rules.is_empty() && found.rules.iter().all(everyone) => {
+                return Listed::Shown;
+            }
+            Ok(found) => found,
+            // A resource that the server knows and the table does not.
+            Err(RuleError::Unknown) => return Listed::when(self.inner.visible),
+            Err(RuleError::Malformed(_)) => return Listed::Hidden,
+        };
+        // Without a token only an entry that nothing restricts is listed. A mapped entry needs
+        // a policy, which cannot be asked about nobody.
+        let Some(principal) = principal else {
+            return Listed::when(found.mapping.is_none() && found.rules.iter().all(|r| r.public));
+        };
+        if !Self::passes(principal, &found.rules) {
+            return Listed::Hidden;
+        }
+        if self.inner.coaz.is_some() && asked {
+            self.asked_about(principal, found.mapping, &entry)
+        } else {
+            Listed::Shown
+        }
+    }
+
+    /// What the policy has to answer before a list shows the entry. A mapping that reads
+    /// arguments has no answer before the call, so the entry stays.
+    fn asked_about(
+        &self,
+        principal: &ZitadelPrincipal,
+        mapping: Option<Templates>,
+        entry: &Message,
+    ) -> Listed {
+        if Self::needs_arguments(mapping.as_deref()) {
+            return Listed::Shown;
+        }
+        let server = coaz::Server {
+            address: self.inner.resource_url.as_str(),
+            audiences: &self.inner.audiences,
+        };
+        let cel = self.inner.cel.as_ref();
+        match coaz::questions(principal, mapping, entry, &server, cel) {
+            Ok(Some(questions)) => Listed::Asked(questions),
+            _ => Listed::Hidden,
+        }
+    }
+
+    /// Gets an answer to every question. An engine may stop at its first no, so without
+    /// `evaluate_all` the questions after a no are asked again.
+    async fn ask(
+        evaluator: &dyn ZitadelCoazEvaluator,
+        questions: &[ZitadelEvaluation],
+    ) -> Result<Vec<bool>> {
+        let mut allowed = vec![false; questions.len()];
+        let mut start = 0;
+        while start < questions.len() {
+            let batch = &questions[start..questions.len().min(start + LIST_BATCH)];
+            let (answers, complete) = match evaluator.evaluate_all(batch).await {
+                Some(answers) => (answers?, true),
+                None => (evaluator.evaluate(batch).await?, false),
+            };
+            if answers.len() != batch.len() {
+                return Err(ZitadelAuthError::unavailable());
+            }
+            let mut used = batch.len();
+            for (i, answer) in answers.iter().enumerate() {
+                allowed[start + i] = answer.allowed;
+                if !answer.allowed && !complete {
+                    used = i + 1;
+                    break;
+                }
+            }
+            start += used;
+        }
+        Ok(allowed)
+    }
+
+    fn needs_arguments(mapping: Option<&[serde_json::Map<String, Value>]>) -> bool {
+        mapping
+            .into_iter()
+            .flatten()
+            .any(|t| json!(t).to_string().contains("params.arguments"))
+            || !coaz::arguments(mapping).is_empty()
+    }
+
+    fn passes(principal: &ZitadelPrincipal, rules: &[ZitadelAccess]) -> bool {
+        rules
+            .iter()
+            .filter(|r| !r.public)
+            .all(|rule| Self::holds(principal, rule))
+    }
+
+    /// Kind, role and team. A missing scope or a weak login does not hide an entry, because the
+    /// refusal of the call tells the client how to get it.
+    fn holds(principal: &ZitadelPrincipal, rule: &ZitadelAccess) -> bool {
+        let team = principal.team.as_ref();
+        let accepted = rule
+            .callers
+            .as_ref()
+            .is_none_or(|c| c.contains(&principal.kind));
+        let in_a_role = rule.roles.is_empty()
+            || rule.roles.iter().any(|role| {
+                team.is_some()
+                    && role
+                        .parse::<ZitadelRole>()
+                        .is_ok_and(|role| principal.has_role(&role, team))
+            });
+        let in_a_team = team.is_some()
+            || rule
+                .team
+                .as_ref()
+                .is_none_or(|t| !(t.required || t.argument.is_some()));
+        accepted && in_a_role && in_a_team
     }
 
     /// Kind, role, team, scopes and login, in this order.
@@ -656,7 +1513,12 @@ impl ZitadelMcpGate {
         rule: &ZitadelAccess,
         message: &Message,
     ) -> std::result::Result<(), Response> {
-        let forbidden = || status(StatusCode::FORBIDDEN);
+        let forbidden = || {
+            because(
+                status(StatusCode::FORBIDDEN),
+                ZitadelErrorCode::PermissionMissing,
+            )
+        };
         if rule
             .callers
             .as_ref()
@@ -697,11 +1559,12 @@ impl ZitadelMcpGate {
                 .is_ok_and(|s| principal.has_scope(&s))
         };
         if !rule.scopes.iter().all(has) {
-            return Err(self.challenge(
-                StatusCode::FORBIDDEN,
-                ZitadelChallenge::bearer()
-                    .with("error", "insufficient_scope")
-                    .with("scope", rule.scopes.join(" ")),
+            let challenge = ZitadelChallenge::bearer()
+                .with("error", "insufficient_scope")
+                .with("scope", rule.scopes.join(" "));
+            return Err(because(
+                self.challenge(StatusCode::FORBIDDEN, challenge),
+                ZitadelErrorCode::PermissionMissing,
             ));
         }
         let Some(login) = &rule.login else {
@@ -715,7 +1578,10 @@ impl ZitadelMcpGate {
         need.check(&principal.claims, &self.inner.mfa_values, now)
             .map_err(|error| {
                 ZitadelChallenge::for_error(&error).map_or_else(forbidden, |challenge| {
-                    self.challenge(StatusCode::UNAUTHORIZED, challenge)
+                    because(
+                        self.challenge(StatusCode::UNAUTHORIZED, challenge),
+                        error.code(),
+                    )
                 })
             })
     }
@@ -724,7 +1590,7 @@ impl ZitadelMcpGate {
     async fn decide(
         &self,
         principal: &ZitadelPrincipal,
-        mapping: Option<Vec<serde_json::Map<String, Value>>>,
+        targets: Vec<(Message, Option<Templates>)>,
         message: &Message,
     ) -> std::result::Result<(), Response> {
         let Some(evaluator) = &self.inner.coaz else {
@@ -741,29 +1607,29 @@ impl ZitadelMcpGate {
             address: self.inner.resource_url.as_str(),
             audiences: &self.inner.audiences,
         };
-        let questions = match coaz::questions(
-            principal,
-            mapping,
-            message,
-            &server,
-            self.inner.cel.as_ref(),
-        ) {
-            Ok(Some(questions)) => questions,
-            Ok(None) => return deny(-32001, "permission_missing"),
-            Err(_) => return deny(-32602, "config_invalid"),
-        };
+        let mut questions = Vec::new();
+        for (target, mapping) in targets {
+            let cel = self.inner.cel.as_ref();
+            match coaz::questions(principal, mapping, &target, &server, cel) {
+                Ok(Some(asked)) => questions.extend(asked),
+                Ok(None) => return deny(-32001, ZitadelErrorCode::PermissionMissing),
+                Err(_) => return deny(-32602, ZitadelErrorCode::ConfigInvalid),
+            }
+        }
         match evaluator.evaluate(&questions).await {
             Ok(answers) if answers.len() == questions.len() => {
                 if answers.iter().all(|a| a.allowed) {
                     Ok(())
                 } else {
-                    deny(-32001, "permission_missing")
+                    deny(-32001, ZitadelErrorCode::PermissionMissing)
                 }
             }
-            Err(ZitadelAuthError::ConfigInvalid { .. }) => deny(-32602, "config_invalid"),
+            Err(ZitadelAuthError::ConfigInvalid { .. }) => {
+                deny(-32602, ZitadelErrorCode::ConfigInvalid)
+            }
             _ => {
                 tracing::error!("the policy decision point gave no answer");
-                deny(-32603, "permission_missing")
+                deny(-32603, ZitadelErrorCode::PermissionMissing)
             }
         }
     }
@@ -773,114 +1639,201 @@ impl ZitadelMcpGate {
         &self,
         principal: Option<&ZitadelPrincipal>,
         message: &Message,
-    ) -> std::result::Result<Option<Vec<serde_json::Map<String, Value>>>, Response> {
+        stream: bool,
+        server: &Backend,
+    ) -> std::result::Result<Vec<(Message, Option<Templates>)>, Response> {
         let mut targets = vec![message.clone()];
         if message.method == "subscriptions/listen" {
             let uris = subscribed(message).ok_or_else(|| status(StatusCode::BAD_REQUEST))?;
+            if uris.len() > MAX_SUBSCRIPTIONS {
+                return Err(status(StatusCode::BAD_REQUEST));
+            }
             targets.extend(uris.into_iter().map(|uri| Message {
                 method: "resources/subscribe".into(),
+                params: serde_json::Map::from_iter([("uri".to_owned(), uri.clone().into())]),
                 uri,
                 ..message.clone()
             }));
         }
-        let mut mapping = None;
-        for (i, target) in targets.iter().enumerate() {
-            let found = self.entry(target);
+        let mut checked = Vec::with_capacity(targets.len());
+        for target in targets {
+            let found = self.entry(&target, server);
             if principal.is_none() {
                 let public = |f: &Found| !f.rules.is_empty() && f.rules.iter().all(|r| r.public);
-                let listed = self.inner.anonymous && open(&target.method);
+                let listed = self.inner.anonymous && (stream || open(&target.method));
+                // A policy decides about a caller, so it needs a token for every entry with a
+                // mapping. A list asks no policy without one.
+                let policy = |f: &Found| self.inner.coaz.is_some() && f.mapping.is_some();
                 let allowed = found
                     .as_ref()
-                    .is_ok_and(|f| public(f) || (listed && f.rules.is_empty()));
+                    .is_ok_and(|f| !policy(f) && (public(f) || (listed && f.rules.is_empty())));
                 if !allowed {
                     let mut challenge = ZitadelChallenge::bearer();
                     if let Ok(found) = &found {
-                        let scopes: Vec<_> =
-                            found.rules.iter().flat_map(|r| r.scopes.clone()).collect();
+                        let mut scopes = self.inner.scopes.clone();
+                        for scope in found.rules.iter().flat_map(|r| &r.scopes) {
+                            if !scopes.contains(scope) {
+                                scopes.push(scope.clone());
+                            }
+                        }
                         if !scopes.is_empty() {
                             challenge = challenge.with("scope", scopes.join(" "));
                         }
                     }
-                    return Err(self.challenge(StatusCode::UNAUTHORIZED, challenge));
+                    return Err(because(
+                        self.challenge(StatusCode::UNAUTHORIZED, challenge),
+                        ZitadelErrorCode::LoginRequired,
+                    ));
                 }
             }
             let found = found.map_err(|error| match error {
-                RuleError::Unknown => status(StatusCode::FORBIDDEN),
+                RuleError::Unknown => because(
+                    status(StatusCode::FORBIDDEN),
+                    ZitadelErrorCode::PermissionMissing,
+                ),
                 RuleError::Malformed(error) => {
                     tracing::error!(
                         code = error.code().as_str(),
                         "an access rule cannot be read"
                     );
-                    ZitadelProblem::new("access rule cannot be read", 500).map_or_else(
-                        |_| status(StatusCode::INTERNAL_SERVER_ERROR),
-                        |problem| problem.to_response().map(ZitadelBody::from),
-                    )
+                    let answer = ZitadelProblem::new("access rule cannot be read", 500)
+                        .map_or_else(
+                            |_| status(StatusCode::INTERNAL_SERVER_ERROR),
+                            |problem| problem.to_response().map(ZitadelBody::from),
+                        );
+                    because(answer, ZitadelErrorCode::ConfigInvalid)
                 }
             })?;
             if let Some(principal) = principal {
                 for rule in found.rules.iter().filter(|r| !r.public) {
-                    self.allow(principal, rule, target)?;
+                    self.allow(principal, rule, &target)?;
                 }
             }
-            if i == 0 {
-                mapping = found.mapping;
+            if matches!(target.method.as_str(), "tools/call" | "prompts/get")
+                && target
+                    .params
+                    .get("arguments")
+                    .is_some_and(|a| misspelled(a, &found.names))
+            {
+                return Err(status(StatusCode::BAD_REQUEST));
             }
+            checked.push((target, found.mapping));
         }
-        Ok(mapping)
+        Ok(checked)
     }
 
-    /// True when the caller may use the session of the request.
-    fn session_allowed(&self, id: &str, principal: Option<&ZitadelPrincipal>) -> bool {
-        let mut sessions = self
-            .inner
-            .sessions
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
-        let Some(owner) = sessions.get_mut(id) else {
-            return false;
-        };
-        match (owner.as_ref(), principal) {
-            (Some(owner), Some(p)) => *owner == p.id,
-            // A session without a caller belongs to the first one who logs in.
-            (None, Some(p)) => {
-                *owner = Some(p.id.clone());
-                true
-            }
-            // Without a caller, only a session that has none.
-            (Some(_), None) => false,
-            (None, None) => true,
-        }
-    }
-
-    fn remember(&self, id: &str, principal: Option<&ZitadelPrincipal>) {
-        let mut sessions = self
-            .inner
-            .sessions
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
-        // A dropped session gets 404, and the client opens a new one.
-        if sessions.len() >= MAX_SESSIONS
-            && let Some(any) = sessions.keys().next().cloned()
-        {
-            sessions.remove(&any);
-        }
-        sessions.insert(id.to_owned(), principal.map(|p| p.id.clone()));
-    }
-
-    fn forget(&self, id: &str) {
+    fn sessions(&self) -> std::sync::MutexGuard<'_, Sessions> {
         self.inner
             .sessions
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .remove(id);
     }
 
-    /// The rules and the policy decision, in one span. The tool is named only when it exists.
-    async fn authorize(
+    /// The server of a session, `None` for an unknown session.
+    fn server_of(&self, id: &str) -> Option<Backend> {
+        self.sessions().0.get(id).map(|s| s.server.clone())
+    }
+
+    /// True when the caller may use the session of the request. The first caller with a token
+    /// claims a session that was opened without one, so that a client can log in without a new
+    /// session. After that the session never changes its owner. The claim ends the streams
+    /// that were opened without a token.
+    fn session_allowed(&self, id: &str, principal: Option<&ZitadelPrincipal>) -> bool {
+        let now = self.inner.auth.services().unix_now();
+        let mut streams = Vec::new();
+        let allowed = {
+            let mut sessions = self.sessions();
+            // Before the claim, so that the claimed session is not the one that is dropped.
+            if principal.is_some() && sessions.0.get(id).is_some_and(|s| s.owner.is_none()) {
+                sessions.make_room();
+            }
+            let Some(session) = sessions.0.get_mut(id) else {
+                return false;
+            };
+            let live = now.saturating_sub(session.seen) < SESSION_TIMEOUT;
+            match principal {
+                Some(p) if session.owner.is_some() => session.owner.as_ref() == Some(&p.id),
+                Some(p) if live => {
+                    session.owner = Some(p.id.clone());
+                    streams = std::mem::take(&mut session.streams);
+                    true
+                }
+                None if session.owner.is_none() && live => {
+                    session.seen = now;
+                    true
+                }
+                _ => false,
+            }
+        };
+        // Outside the lock, because this drops the bodies of the server.
+        for stream in streams.iter().filter_map(Weak::upgrade) {
+            stream.end();
+        }
+        allowed
+    }
+
+    /// The body of a stream without a token. `None` when the session has an owner by now.
+    fn anonymous_stream(&self, id: &str, body: ZitadelBody) -> Option<ZitadelBody> {
+        let stream = Arc::new(Stream {
+            state: Mutex::new((Some(body), None)),
+        });
+        let mut sessions = self.sessions();
+        let session = sessions.0.get_mut(id).filter(|s| s.owner.is_none())?;
+        session.streams.retain(|s| s.strong_count() > 0);
+        session.streams.push(Arc::downgrade(&stream));
+        Some(ZitadelBody::new(Closable(stream)))
+    }
+
+    /// True when no further anonymous session can open. A live session is never dropped, because
+    /// a caller without a token must not end the sessions of others.
+    fn crowded(&self) -> bool {
+        let now = self.inner.auth.services().unix_now();
+        let mut sessions = self.sessions();
+        if sessions.0.len() < MAX_ANONYMOUS {
+            return false;
+        }
+        if sessions.count(false) >= MAX_ANONYMOUS {
+            sessions
+                .0
+                .retain(|_, s| s.owner.is_some() || now.saturating_sub(s.seen) < SESSION_TIMEOUT);
+        }
+        sessions.count(false) >= MAX_ANONYMOUS
+    }
+
+    /// True for a request that would open one anonymous session too many.
+    fn refuses_session(
         &self,
+        parts: &http::request::Parts,
         principal: Option<&ZitadelPrincipal>,
-        message: &Message,
-    ) -> std::result::Result<(), Response> {
+    ) -> bool {
+        principal.is_none()
+            && parts.method == Method::POST
+            && !parts.headers.contains_key(SESSION)
+            && self.crowded()
+    }
+
+    fn remember(&self, id: &str, principal: Option<&ZitadelPrincipal>, server: Backend) {
+        let Some(principal) = principal else {
+            if !self.crowded() {
+                let session = Session {
+                    server,
+                    owner: None,
+                    seen: self.inner.auth.services().unix_now(),
+                    streams: Vec::new(),
+                };
+                self.sessions().0.insert(id.to_owned(), session);
+            }
+            return;
+        };
+        self.sessions().own(id, principal.id.clone(), server);
+    }
+
+    fn forget(&self, id: &str) {
+        self.sessions().0.remove(id);
+    }
+
+    /// The span of one call. The tool is named only when it exists.
+    fn operation(&self, message: &Message, server: Option<&Backend>) -> Operation {
         let mut operation = Operation::new(
             telemetry::SPAN_MCP_CALL,
             telemetry::span!(telemetry::SPAN_MCP_CALL, mcp.method.name, zitadel.mcp.tool),
@@ -889,30 +1842,113 @@ impl ZitadelMcpGate {
         if !message.method.is_empty() {
             operation.set(telemetry::ATTRIBUTE_MCP_METHOD, message.method.clone());
         }
-        if message.method == "tools/call" && (self.inner.tool)(&message.name).is_some() {
+        if message.method == "tools/call" && server.and_then(|s| s.tool(&message.name)).is_some() {
             operation.set(telemetry::ATTRIBUTE_MCP_TOOL, message.name.clone());
         }
-        let outcome = operation
-            .run(async {
-                let mapping = self.rules(principal, message)?;
-                if let Some(principal) = principal {
-                    self.decide(principal, mapping, message).await?;
+        operation
+    }
+
+    /// The rules and the policy decision.
+    async fn authorize(
+        &self,
+        principal: Option<&ZitadelPrincipal>,
+        message: &Message,
+        stream: bool,
+        server: &Backend,
+    ) -> std::result::Result<(), Response> {
+        let targets = self.rules(principal, message, stream, server)?;
+        if let Some(principal) = principal {
+            self.decide(principal, targets, message).await?;
+        }
+        Ok(())
+    }
+
+    /// The session and the rules. Without a token the rules answer first: a call that needs a
+    /// token gets 401 in every session, so that the client logs in.
+    async fn admit(
+        &self,
+        parts: &http::request::Parts,
+        principal: Option<&ZitadelPrincipal>,
+        message: &Message,
+        server: &Backend,
+        id: Option<&str>,
+    ) -> std::result::Result<(), Response> {
+        // A `GET` and a `DELETE` carry no message: they read the stream of a session and end it.
+        let stream = matches!(parts.method, Method::GET | Method::DELETE);
+        if principal.is_none() {
+            self.authorize(None, message, stream, server).await?;
+        }
+        if let Some(id) = id
+            && !self.session_allowed(id, principal)
+        {
+            return Err(because(
+                status(StatusCode::NOT_FOUND),
+                ZitadelErrorCode::PermissionMissing,
+            ));
+        }
+        if principal.is_some() {
+            self.authorize(principal, message, stream, server).await?;
+        }
+        Ok(())
+    }
+
+    /// The caller of a request with a token.
+    async fn authenticate(
+        &self,
+        parts: &http::request::Parts,
+        bytes: &Bytes,
+    ) -> std::result::Result<Option<ZitadelPrincipal>, Response> {
+        let present = parts.headers.contains_key(header::AUTHORIZATION)
+            || parts.uri.query().is_some_and(|q| {
+                url::form_urlencoded::parse(q.as_bytes()).any(|(k, _)| k == "access_token")
+            });
+        if !present {
+            return Ok(None);
+        }
+        let challenge = || {
+            because(
+                self.challenge(StatusCode::UNAUTHORIZED, ZitadelChallenge::bearer()),
+                ZitadelErrorCode::LoginRequired,
+            )
+        };
+        let mut copy = http::Request::new(()).into_parts().0;
+        copy.method = parts.method.clone();
+        copy.uri = parts.uri.clone();
+        copy.headers = parts.headers.clone();
+        let mut guarded = ZitadelGuardRequest::new(copy);
+        guarded.body = Some(bytes.clone());
+        match self.inner.resource.decide(guarded).await {
+            ZitadelGuardResult::Proceed(proceed) => {
+                proceed.principal.map(Some).ok_or_else(challenge)
+            }
+            ZitadelGuardResult::Refuse(refuse) => {
+                let reason = refuse.code;
+                let mut response = refuse.into_response();
+                if let Some(address) = &self.inner.metadata_url
+                    && let Ok(default) = ZitadelResourceDocument::address(&self.inner.resource_url)
+                    && let Some(value) = response
+                        .headers()
+                        .get(header::WWW_AUTHENTICATE)
+                        .and_then(|v| v.to_str().ok())
+                    && let Ok(value) = value.replace(default.as_str(), address.as_str()).parse()
+                {
+                    response
+                        .headers_mut()
+                        .insert(header::WWW_AUTHENTICATE, value);
                 }
-                Ok(())
-            })
-            .await;
-        let refused = outcome.as_ref().err().map_or(Ok(()), |_| {
-            Err(ZitadelAuthError::permission_missing(Vec::new()))
-        });
-        operation.end(&refused);
-        outcome
+                Err(because(response, reason))
+            }
+            ZitadelGuardResult::Redirect(_) => Err(challenge()),
+        }
     }
 
     /// Everything before the service of `rmcp`. The error is the answer of the gate.
     async fn check<B>(
         &self,
         request: http::Request<B>,
-    ) -> std::result::Result<(http::Request<ZitadelBody>, Option<ZitadelPrincipal>), Response>
+        open: &Open,
+        stateful: bool,
+    ) -> std::result::Result<Checked, Response>
     where
         B: http_body::Body<Data = Bytes> + Send + 'static,
         B::Error: Into<BoxError>,
@@ -922,7 +1958,20 @@ impl ZitadelMcpGate {
             return Err(status(StatusCode::MISDIRECTED_REQUEST));
         }
         if let Some(kind) = self.well_known(parts.uri.path()) {
-            return Err(self.serve_document(&kind, &parts.method).await);
+            return Err(self.serve_document(&kind, &parts).await);
+        }
+        // A page of another site must not reach the server of a user (DNS rebinding).
+        if !self.origin_allowed(&parts.headers) {
+            return Err(status(StatusCode::FORBIDDEN));
+        }
+        // A browser sends a preflight without a token. It asks and does nothing.
+        if parts.method == Method::OPTIONS
+            && parts.headers.contains_key(header::ORIGIN)
+            && parts
+                .headers
+                .contains_key(header::ACCESS_CONTROL_REQUEST_METHOD)
+        {
+            return Err(Self::preflight(&parts.headers));
         }
         let mut message = Message::default();
         let mut bytes = Bytes::new();
@@ -940,53 +1989,46 @@ impl ZitadelMcpGate {
                 .to_bytes();
             message = message::parse(&bytes).ok_or_else(|| status(StatusCode::BAD_REQUEST))?;
         }
+        // In a session the rules are those of the server that the session was opened with.
+        // Without sessions the header means nothing.
+        let id = parts
+            .headers
+            .get(SESSION)
+            .filter(|_| stateful)
+            // A header that is no text names no session, so it gets 404.
+            .map(|v| String::from_utf8_lossy(v.as_bytes()).into_owned());
+        let server = match &id {
+            Some(id) => self.server_of(id),
+            None => Some(open(&parts).map_err(|error| {
+                tracing::error!(%error, "the server factory failed");
+                status(StatusCode::INTERNAL_SERVER_ERROR)
+            })?),
+        };
         // The token is checked before the rules are read, so that a caller without one learns
         // nothing about the entries.
-        let present = parts.headers.contains_key(header::AUTHORIZATION)
-            || parts.uri.query().is_some_and(|q| {
-                url::form_urlencoded::parse(q.as_bytes()).any(|(k, _)| k == "access_token")
-            });
-        let mut principal = None;
-        if present {
-            let mut copy = http::Request::new(()).into_parts().0;
-            copy.method = parts.method.clone();
-            copy.uri = parts.uri.clone();
-            copy.headers = parts.headers.clone();
-            let mut guarded = ZitadelGuardRequest::new(copy);
-            guarded.body = Some(bytes.clone());
-            match self.inner.resource.decide(guarded).await {
-                ZitadelGuardResult::Proceed(proceed) => principal = proceed.principal,
-                ZitadelGuardResult::Refuse(refuse) => {
-                    let mut response = refuse.into_response();
-                    if let Some(address) = &self.inner.metadata_url
-                        && let Ok(default) =
-                            ZitadelResourceDocument::address(&self.inner.resource_url)
-                        && let Some(value) = response
-                            .headers()
-                            .get(header::WWW_AUTHENTICATE)
-                            .and_then(|v| v.to_str().ok())
-                        && let Ok(value) = value.replace(default.as_str(), address.as_str()).parse()
-                    {
-                        response
-                            .headers_mut()
-                            .insert(header::WWW_AUTHENTICATE, value);
-                    }
-                    return Err(response);
-                }
-                ZitadelGuardResult::Redirect(_) => {
-                    return Err(status(StatusCode::UNAUTHORIZED));
-                }
-            }
-            if principal.is_none() {
-                return Err(status(StatusCode::UNAUTHORIZED));
-            }
+        let operation = self.operation(&message, server.as_ref());
+        let outcome = operation
+            .run(async {
+                // Somebody else's session and an unknown one have the same answer.
+                let unknown = || {
+                    because(
+                        status(StatusCode::NOT_FOUND),
+                        ZitadelErrorCode::PermissionMissing,
+                    )
+                };
+                let server = server.clone().ok_or_else(unknown)?;
+                let principal = self.authenticate(&parts, &bytes).await?;
+                self.admit(&parts, principal.as_ref(), &message, &server, id.as_deref())
+                    .await?;
+                Ok::<_, Response>((principal, server))
+            })
+            .await;
+        operation.end_code(outcome.as_ref().err().and_then(refusal));
+        let (principal, server) = outcome?;
+        let anonymous_stream = id.filter(|_| principal.is_none() && parts.method == Method::GET);
+        if self.refuses_session(&parts, principal.as_ref()) {
+            return Err(status(StatusCode::TOO_MANY_REQUESTS));
         }
-        if let Some(id) = parts.headers.get(SESSION).and_then(|v| v.to_str().ok())
-            && !self.session_allowed(id, principal.as_ref())
-        {
-            return Err(status(StatusCode::NOT_FOUND));
-        }
-        self.authorize(principal.as_ref(), &message).await?;
         // A caller cannot bring its own values.
         parts.extensions.remove::<ZitadelPrincipal>();
         parts.extensions.remove::<CalledTool>();
@@ -1000,7 +2042,14 @@ impl ZitadelMcpGate {
             });
         }
         let body = ZitadelBody::new(Full::new(bytes));
-        Ok((http::Request::from_parts(parts, body), principal))
+        let request = http::Request::from_parts(parts, body);
+        Ok(Checked {
+            request,
+            principal,
+            call: message.id,
+            server,
+            anonymous_stream,
+        })
     }
 }
 
@@ -1018,27 +2067,18 @@ where
 
     fn call(&mut self, request: http::Request<B>) -> Self::Future {
         let document = self.clone();
-        let method = request.method().clone();
-        Box::pin(async move { Ok(document.gate.serve_document(&document.kind, &method).await) })
+        let parts = request.into_parts().0;
+        Box::pin(async move { Ok(document.gate.serve_document(&document.kind, &parts).await) })
     }
 }
 
-impl<S> tower_layer::Layer<S> for ZitadelMcpGate {
-    type Service = ZitadelMcpGateService<S>;
-
-    fn layer(&self, inner: S) -> Self::Service {
-        ZitadelMcpGateService {
-            gate: self.clone(),
-            inner,
-        }
-    }
-}
-
-/// The service of `rmcp` behind the gate.
+/// The service of `rmcp` behind the gate, which [`ZitadelMcpGate::serve`] builds.
 #[derive(Clone)]
 pub struct ZitadelMcpGateService<S> {
     gate: ZitadelMcpGate,
     inner: S,
+    open: Open,
+    stateful: bool,
 }
 
 impl<S, B, R> tower_service::Service<http::Request<B>> for ZitadelMcpGateService<S>
@@ -1062,18 +2102,42 @@ where
 
     fn call(&mut self, request: http::Request<B>) -> Self::Future {
         let gate = self.gate.clone();
+        let open = self.open.clone();
+        let stateful = self.stateful;
         let clone = self.inner.clone();
         let mut inner = std::mem::replace(&mut self.inner, clone);
         Box::pin(async move {
-            let (request, principal) = match gate.check(request).await {
+            let origin = request
+                .headers()
+                .get(header::ORIGIN)
+                .filter(|_| gate.origin_allowed(request.headers()))
+                .cloned();
+            let checked = match gate.check(request, &open, stateful).await {
                 Ok(checked) => checked,
-                Err(answer) => return Ok(answer),
+                Err(mut answer) => {
+                    ZitadelMcpGate::expose(origin, &mut answer);
+                    return Ok(answer);
+                }
             };
+            let Checked {
+                request,
+                principal,
+                call,
+                server,
+                anonymous_stream,
+            } = checked;
             let ends = (request.method() == Method::DELETE)
                 .then(|| request.headers().get(SESSION).cloned())
                 .flatten();
             let had_session = request.headers().contains_key(SESSION);
-            let response = inner.call(request).await.map_err(Into::into)?;
+            // Every server that `rmcp` asks for during this request is the checked one.
+            let mut response = CHECKED
+                .scope(server.clone(), filter::all_pages(&mut inner, request))
+                .await;
+            // The end of a session has no content.
+            if ends.is_some() && response.status() == StatusCode::ACCEPTED {
+                *response.status_mut() = StatusCode::NO_CONTENT;
+            }
             if response.status().is_success() {
                 if let Some(id) = ends.as_ref().and_then(|v| v.to_str().ok()) {
                     gate.forget(id);
@@ -1083,267 +2147,30 @@ where
                         .get(SESSION)
                         .and_then(|v| v.to_str().ok())
                 {
-                    gate.remember(id, principal.as_ref());
+                    gate.remember(id, principal.as_ref(), server.clone());
                 }
             }
-            Ok(response.map(ZitadelBody::new))
+            // `rmcp` routes an answer by the `id`, and replays it on a `GET`, so every answer
+            // is read, whatever the request asked for.
+            let mut response = filter::filter(response, gate.clone(), principal, call, server);
+            if let Some(id) = anonymous_stream
+                && response.status().is_success()
+            {
+                let (parts, body) = response.into_parts();
+                response = match gate.anonymous_stream(&id, body) {
+                    Some(body) => http::Response::from_parts(parts, body),
+                    None => because(
+                        status(StatusCode::NOT_FOUND),
+                        ZitadelErrorCode::PermissionMissing,
+                    ),
+                };
+            }
+            ZitadelMcpGate::expose(origin, &mut response);
+            Ok(response)
         })
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use std::sync::Arc;
-
-    use rmcp::handler::server::router::prompt::PromptRoute;
-    use rmcp::model::{
-        CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock,
-        GetPromptRequestParams, GetPromptResponse, GetPromptResult, ListToolsResult,
-        PaginatedRequestParams, Tool,
-    };
-    use rmcp::service::RequestContext;
-    use rmcp::transport::streamable_http_server::session::local::LocalSessionManager;
-    use rmcp::transport::streamable_http_server::{
-        StreamableHttpServerConfig, StreamableHttpService,
-    };
-    use rmcp::{ErrorData, RoleServer, ServerHandler};
-    use tower_layer::Layer as _;
-
-    use crate::config::ZitadelAuthConfig;
-    use crate::testkit::{ZitadelFakeIssuer, ZitadelFakeUser, ZitadelFixedClock};
-
-    const API: &str = "https://mcp.test/mcp";
-
-    #[derive(Clone)]
-    struct Todos {
-        rules: Arc<serde_json::Map<String, Value>>,
-    }
-
-    impl Todos {
-        fn tool(&self, name: &str) -> Option<Tool> {
-            let rule = self.rules.get(name)?;
-            let mut tool = Tool::new(
-                name.to_owned(),
-                name.to_owned(),
-                serde_json::Map::from_iter([("type".to_owned(), json!("object"))]),
-            );
-            if !rule.is_null() {
-                let mut meta = serde_json::Map::new();
-                meta.insert(ZitadelAccess::KEY.to_owned(), rule.clone());
-                tool.meta = Some(MetaObject(meta));
-            }
-            Some(tool)
-        }
-    }
-
-    #[allow(clippy::unused_async_trait_impl)]
-    impl ServerHandler for Todos {
-        fn get_tool(&self, name: &str) -> Option<Tool> {
-            self.tool(name)
-        }
-
-        async fn get_prompt(
-            &self,
-            _: GetPromptRequestParams,
-            _: RequestContext<RoleServer>,
-        ) -> std::result::Result<GetPromptResponse, ErrorData> {
-            Ok(GetPromptResult::new(Vec::new()).into())
-        }
-
-        async fn list_tools(
-            &self,
-            _: Option<PaginatedRequestParams>,
-            _: RequestContext<RoleServer>,
-        ) -> std::result::Result<ListToolsResult, ErrorData> {
-            Ok(ListToolsResult::with_all_items(
-                self.rules.keys().filter_map(|n| self.tool(n)).collect(),
-            ))
-        }
-
-        async fn call_tool(
-            &self,
-            _: CallToolRequestParams,
-            context: RequestContext<RoleServer>,
-        ) -> std::result::Result<CallToolResponse, ErrorData> {
-            let who = context
-                .extensions
-                .get::<http::request::Parts>()
-                .and_then(super::super::caller)
-                .map_or_else(|| "anonymous".to_owned(), |p| p.id.to_string());
-            Ok(CallToolResult::success(vec![ContentBlock::text(format!("caller={who}"))]).into())
-        }
-    }
-
-    fn vectors() -> Value {
-        let file = concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../auth-testdata/vectors/mcp.json"
-        );
-        serde_json::from_slice(&std::fs::read(file).unwrap()).unwrap()
-    }
-
-    fn application(clock: &ZitadelFixedClock) -> (ZitadelFakeIssuer, ZitadelAuth) {
-        let issuer = ZitadelFakeIssuer::new(clock.clone());
-        let variables = [
-            ("ZITADEL_ISSUER", ZitadelFakeIssuer::ISSUER),
-            ("ZITADEL_CLIENT_ID", "client"),
-        ]
-        .map(|(k, v)| (k.into(), v.into()));
-        let auth = ZitadelAuth::builder(ZitadelAuthConfig::from_env(variables).unwrap())
-            .http_client(issuer.clone())
-            .clock(clock.clone())
-            .build()
-            .unwrap();
-        (issuer, auth)
-    }
-
-    fn user(name: &str, spec: &Value) -> ZitadelFakeUser {
-        let team = spec["team"].as_str().unwrap();
-        let mut user =
-            ZitadelFakeUser::new(name).claim("urn:zitadel:iam:user:resourceowner:id", json!(team));
-        for role in spec["roles"].as_array().unwrap() {
-            user = user.role(role.as_str().unwrap(), team);
-        }
-        let scopes: Vec<_> = spec["scopes"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .filter_map(Value::as_str)
-            .collect();
-        user = user.claim("scope", json!(scopes.join(" ")));
-        if spec["mfa"] == true {
-            user = user.mfa();
-        }
-        user
-    }
-
-    async fn ask(
-        service: &mut (
-                 impl tower_service::Service<
-            http::Request<Full<Bytes>>,
-            Response = Response,
-            Error = Infallible,
-        > + Clone
-             ),
-        token: Option<&str>,
-        body: String,
-    ) -> (u16, String) {
-        let mut request = http::Request::post("/mcp")
-            .header("host", "mcp.test")
-            .header("content-type", "application/json")
-            .header("accept", "application/json, text/event-stream")
-            .header("mcp-protocol-version", "2025-06-18");
-        if let Some(token) = token {
-            request = request.header("authorization", format!("Bearer {token}"));
-        }
-        let request = request.body(Full::new(Bytes::from(body))).unwrap();
-        let response = service.clone().call(request).await.unwrap();
-        let status = response.status().as_u16();
-        let header = response
-            .headers()
-            .get(header::WWW_AUTHENTICATE)
-            .and_then(|v| v.to_str().ok())
-            .unwrap_or_default()
-            .to_owned();
-        let body = response.into_body().collect().await.unwrap().to_bytes();
-        (
-            status,
-            format!("{header}{}", String::from_utf8_lossy(&body)),
-        )
-    }
-
-    #[tokio::test]
-    async fn the_shared_cases_hold() {
-        let vectors = vectors();
-        let clock = ZitadelFixedClock::at(1_800_000_000);
-        let (issuer, auth) = application(&clock);
-        let todos = Todos {
-            rules: Arc::new(vectors["rules"].as_object().unwrap().clone()),
-        };
-        let factory = {
-            let todos = todos.clone();
-            move || Ok(todos.clone())
-        };
-        let rule = |value: &Value| {
-            let mut meta = serde_json::Map::new();
-            meta.insert(ZitadelAccess::KEY.to_owned(), value.clone());
-            MetaObject(meta)
-        };
-        let mut prompts = PromptRouter::<Todos>::new();
-        for (name, value) in vectors["prompts"].as_object().unwrap() {
-            let mut prompt = Prompt::new(name.clone(), None::<String>, None);
-            prompt.meta = Some(rule(value));
-            prompts.add_route(PromptRoute::new_dyn(prompt, |_| {
-                Box::pin(async { Ok(GetPromptResult::new(Vec::new()).into()) })
-            }));
-        }
-        let resources = vectors["resources"]
-            .as_object()
-            .unwrap()
-            .iter()
-            .map(|(uri, v)| {
-                let access = ZitadelAccess::of(Some(&rule(v))).unwrap().unwrap();
-                (uri.clone(), access)
-            });
-        let gate = ZitadelMcpGate::builder(&auth)
-            .resource_url(API.parse().unwrap())
-            .prompts(prompts)
-            .resource_rules(resources)
-            .build(factory.clone())
-            .unwrap();
-        let config = StreamableHttpServerConfig::default()
-            .with_legacy_session_mode(false)
-            .with_json_response(true)
-            .with_allowed_hosts(["mcp.test"]);
-        let mut service = gate.layer(StreamableHttpService::new(
-            factory,
-            Arc::new(LocalSessionManager::default()),
-            config,
-        ));
-        let mut tokens = HashMap::new();
-        for (name, spec) in vectors["callers"].as_object().unwrap() {
-            let token = issuer.access_token(&user(name, spec), API, 600).await;
-            tokens.insert(name.clone(), token);
-        }
-        for case in vectors["cases"].as_array().unwrap() {
-            let body = case["request"]
-                .as_str()
-                .map_or_else(|| case["body"].to_string(), str::to_owned);
-            let token = case["caller"].as_str().map(|c| tokens[c].as_str());
-            let (status, text) = ask(&mut service, token, body).await;
-            assert_eq!(
-                u64::from(status),
-                case["status"],
-                "{}: {text}",
-                case["name"]
-            );
-            if let Some(part) = case["contains"].as_str() {
-                assert!(text.contains(part), "{}: {text}", case["name"]);
-            }
-        }
-        let (status, _) = ask(&mut service, Some("bad"), "{}".to_owned()).await;
-        assert_eq!(status, 401);
-    }
-
-    #[test]
-    fn the_shared_malformed_rules_are_refused() {
-        for rule in vectors()["malformedRules"].as_array().unwrap() {
-            let mut meta = serde_json::Map::new();
-            meta.insert(ZitadelAccess::KEY.to_owned(), rule.clone());
-            assert!(
-                ZitadelAccess::of(Some(&MetaObject(meta))).is_err(),
-                "{rule}"
-            );
-        }
-    }
-
-    #[test]
-    fn templates_match_broadly() {
-        assert!(matches("todo://{id}", "todo://1/2"));
-        assert!(matches("todo://{id}/x{?q}", "todo://1/x"));
-        assert!(matches("todo://archive", "todo://archive"));
-        assert!(!matches("todo://archive", "todo://archive2"));
-        assert!(!matches("todo://{id}/x", "note://1/x"));
-    }
-}
+#[path = "gate_test.rs"]
+pub(super) mod tests;

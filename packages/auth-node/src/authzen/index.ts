@@ -1,5 +1,4 @@
 export {
-  celSubset,
   checkCoaz,
   coaz,
   coazKey,
@@ -14,6 +13,6 @@ export {
   type ZitadelCoazResource,
   type ZitadelEntity,
   type ZitadelEvaluation,
-  type ZitadelExpressionEvaluator,
   type ZitadelIdEncoding,
 } from "./authzen.ts";
+export { celSubset, type ZitadelExpressionEvaluator } from "./expression.ts";

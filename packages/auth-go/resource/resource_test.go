@@ -2,6 +2,9 @@ package resource_test
 
 import (
 	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
 	"errors"
 	"io"
 	"net/http"
@@ -19,6 +22,7 @@ import (
 	"go.zitadel.com/auth/jose"
 	"go.zitadel.com/auth/metadata"
 	"go.zitadel.com/auth/port"
+	"go.zitadel.com/auth/proof"
 	"go.zitadel.com/auth/resource"
 	"go.zitadel.com/auth/testkit"
 )
@@ -167,6 +171,63 @@ func TestDocumentAndConfiguration(t *testing.T) {
 	for _, bad := range []string{"http://orders.example.com", "nonsense", api + "?a=1"} {
 		if _, err := resource.NewProtectedResource(a.parts, identifier.ZitadelResourceURL(bad)); !errors.Is(err, failure.CodeConfigInvalid) {
 			t.Error(bad, err)
+		}
+	}
+}
+
+type ignoresTheKey struct{}
+
+func (ignoresTheKey) Check(*http.Request, jose.ZitadelClaims) (http.Header, error) { return nil, nil }
+
+func TestABoundTokenNeedsACheckOfItsKey(t *testing.T) {
+	t.Parallel()
+	a := newApp(t)
+	now := float64(a.clock.Now().Unix())
+	token := a.issuer.Sign("at+jwt", jose.ZitadelClaims{"iss": a.issuer.URL, "aud": api, "sub": "ada", "auth_time": now,
+		"jti": "1", "exp": now + 60, "cnf": map[string]any{"jkt": "someoneElsesKey"}})
+	if w := a.call(t, "/", []string{"Bearer " + token}, resource.WithProofs(ignoresTheKey{})); w.Code != 401 {
+		t.Error(w.Code)
+	}
+	signature, err := proof.NewHTTPSignatureChecker([]jose.ZitadelPublicKey{key(t)}, a.clock.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, both := range [][]proof.ZitadelProofChecker{{ignoresTheKey{}, signature}, {signature, ignoresTheKey{}}} {
+		if w := a.call(t, "/", []string{"Bearer " + token}, resource.WithProofs(both...)); w.Code != 401 {
+			t.Error("with a second checker", w.Code)
+		}
+	}
+}
+
+func key(t *testing.T) jose.ZitadelPublicKey {
+	t.Helper()
+	private, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	signer, err := jose.FromCryptoSigner(private, jose.ES256, "agent")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return signer.PublicKey()
+}
+
+func TestARoleNeedsAnActiveTeam(t *testing.T) {
+	t.Parallel()
+	a := newApp(t)
+	token := a.issuer.Token(testkit.NewFakeUser("ada", testkit.WithRole("admin")), api)
+	if w := a.call(t, "/", []string{"Bearer " + token}, resource.WithRoles("admin")); w.Code != 403 {
+		t.Error(w.Code)
+	}
+}
+
+func TestEveryChallengeNamesTheScopes(t *testing.T) {
+	t.Parallel()
+	a := newApp(t)
+	for name, header := range map[string][]string{"none": nil, "bad": {"Bearer x.y.z"}} {
+		w := a.call(t, "/", header, resource.WithScopes("orders:read"))
+		if got := w.Header().Get("WWW-Authenticate"); w.Code != 401 || !strings.Contains(got, `scope="orders:read"`) {
+			t.Error(name, w.Code, got)
 		}
 	}
 }

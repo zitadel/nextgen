@@ -1,4 +1,4 @@
-import { ZitadelClientDocument } from "../src/mcp/client-document.ts";
+import { ZitadelClientDocument } from "../src/mcp/registration.ts";
 
 describe("a client ID metadata document", () => {
   it("is served at its own address", async () => {

@@ -6,6 +6,10 @@ publish = false
 license = "MIT"
 
 [dependencies]
-axum = "0.8"
+http = "1"
+hyper = { version = "1", features = ["http1", "server"] }
+hyper-util = { version = "0.1", features = ["service", "tokio"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "net"] }
-zitadel-auth = { path = "../..", features = ["axum"] }
+tower = { version = "0.5", features = ["util"] }
+tower-layer = "0.3"
+zitadel-auth = { path = "../.." }

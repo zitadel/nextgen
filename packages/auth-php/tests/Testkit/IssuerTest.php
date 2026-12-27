@@ -1,0 +1,88 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Zitadel\Auth\Tests\Testkit;
+
+use Nyholm\Psr7\Request;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Zitadel\Auth\Dialect\ZitadelPrincipalKind;
+use Zitadel\Auth\Dialect\ZitadelV4Dialect;
+use Zitadel\Auth\Identifier\ZitadelRole;
+use Zitadel\Auth\Identifier\ZitadelServerSessionId;
+use Zitadel\Auth\Identifier\ZitadelUserId;
+use Zitadel\Auth\Jose\ZitadelJwt;
+use Zitadel\Auth\Testkit\ZitadelScriptedTransport;
+use Zitadel\Auth\Tests\AuthTestCase;
+
+final class IssuerTest extends AuthTestCase
+{
+    #[DataProvider('tokens')]
+    public function testFakeIssuerSignsTokens(string $kind, string $claim, string $want): void
+    {
+        $api = 'https://api.example.com';
+        $token = match ($kind) {
+            'service' => $this->issuer->user('job')->asService()->token($api)->reveal(),
+            'logout' => $this->issuer->logoutToken(new ZitadelUserId('ada'), new ZitadelServerSessionId('sid')),
+            default => $this->issuer->user('ada')->token($api)->reveal(),
+        };
+        $claims = ZitadelJwt::parse($token)->claims;
+
+        self::assertSame($want, $claims->string($claim));
+        self::assertSame($this->issuer->issuer->value, $claims->string('iss'));
+        if ($kind === 'person') {
+            self::assertSame(ZitadelPrincipalKind::User, new ZitadelV4Dialect()->principal($claims)->kind);
+        }
+    }
+
+    /** @return iterable<string, array{string, string, string}> */
+    public static function tokens(): iterable
+    {
+        yield 'user' => ['user', 'sub', 'ada'];
+        yield 'service' => ['service', 'sub', 'job'];
+        yield 'logout' => ['logout', 'sid', 'sid'];
+        yield 'a user counts as a person' => ['person', 'sub', 'ada'];
+    }
+
+    #[DataProvider('transportAndIssuerCases')]
+    public function testTransportAndIssuer(\Closure $case): void
+    {
+        $case($this);
+    }
+
+    /** @return iterable<string, array{\Closure}> */
+    public static function transportAndIssuerCases(): iterable
+    {
+        yield 'the next call fails' => [static function (self $t): void {
+            $transport = new ZitadelScriptedTransport($t->issuer);
+            $discovery = new Request('GET', $t->issuer->issuer->value . '/.well-known/openid-configuration');
+            $transport->failNext(1);
+            $t->expectException(\Psr\Http\Client\ClientExceptionInterface::class);
+            $transport->sendRequest($discovery);
+        }];
+        yield 'the issuer answers after it' => [static function (self $t): void {
+            $transport = new ZitadelScriptedTransport($t->issuer);
+            $discovery = new Request('GET', $t->issuer->issuer->value . '/.well-known/openid-configuration');
+            $transport->failNext(1);
+            try {
+                $transport->sendRequest($discovery);
+            } catch (\Psr\Http\Client\ClientExceptionInterface) {
+            }
+            self::assertSame(200, $transport->sendRequest($discovery)->getStatusCode());
+        }];
+        yield 'a token names the user and roles' => [static function (self $t): void {
+            $token = $t->issuer->user('ada')->withRole(new ZitadelRole('admin'))->token('https://api')->reveal();
+            $claims = ZitadelJwt::parse($token)->claims;
+            self::assertSame('ada', $claims->string('sub'));
+            self::assertArrayHasKey('urn:zitadel:iam:org:project:roles', $claims->all());
+        }];
+        yield 'a set answer and the last form' => [static function (self $t): void {
+            $t->issuer->answer('/token', ['a' => 1], 400);
+            self::assertSame(400, $t->issuer->sendRequest(new Request('POST', 'https://issuer.example.com/token', body: 'x=1'))->getStatusCode());
+            self::assertSame(['x' => '1'], $t->issuer->lastForm());
+        }];
+        yield 'an unknown address' => [static function (self $t): void {
+            self::assertSame(404, $t->issuer->sendRequest(new Request('GET', 'https://issuer.example.com/nope'))->getStatusCode());
+        }];
+    }
+}

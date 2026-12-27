@@ -7,6 +7,8 @@ namespace Zitadel\Auth\Token;
 use Psr\Http\Client\ClientInterface;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
+use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
+use Zitadel\Auth\Internal\Address;
 use Zitadel\Auth\Internal\ProofSource;
 use Zitadel\Auth\Proof\ZitadelProofSenderInterface;
 
@@ -46,6 +48,9 @@ final readonly class ZitadelAuthorizedClient implements ClientInterface
         $uri = $request->getUri();
         $request = $request->withoutHeader('Authorization');
         if (in_array(self::origin($uri->getScheme(), $uri->getHost(), $uri->getPort()), $this->origins, true)) {
+            if ($uri->getScheme() !== 'https' && !Address::isLoopback($uri->getHost())) {
+                throw new ZitadelConfigInvalidException('origins', 'must use https, or http on loopback');
+            }
             $token = $this->source->token();
             $request = $request->withHeader('Authorization', 'Bearer ' . $token->reveal());
             // The proof signs the request with its token, so it comes last.

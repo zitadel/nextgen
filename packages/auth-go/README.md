@@ -8,12 +8,31 @@ Login, sessions, API protection and MCP server protection for Go applications th
 go get go.zitadel.com/auth
 ```
 
-| Module | Content |
+This one module holds the packages below. You import only what you use.
+
+| Package | Content |
 | --- | --- |
 | `go.zitadel.com/auth` | Login with PKCE, sessions, logout, guards, token checks, job tokens, webhooks, AuthZEN |
-| `go.zitadel.com/auth/mcpauth` | Protects an MCP server, and connects to other MCP servers |
-| `go.zitadel.com/auth/ginauth` | Gin |
+| `go.zitadel.com/auth/mcp` (package `mcpauth`) | Protects an MCP server, and connects to other MCP servers |
 | `go.zitadel.com/auth/otelauth` | OpenTelemetry |
+
+## Supported frameworks
+
+| Framework | What to install | How to integrate |
+| --- | --- | --- |
+| `net/http` | Nothing more, it is built in | `a.Routes()` serves the login routes, and `guard.Middleware` wraps a handler |
+| Routers that take `func(http.Handler) http.Handler` | Nothing more, it is built in | Give `guard.Middleware(g)` to the router as middleware |
+| [Gin](https://gin-gonic.com) | `go get go.zitadel.com/auth/gin` | `ginauth.Register` adds the login routes, and `ginauth.Require` applies a guard |
+
+The module `go.zitadel.com/auth/gin` (package `ginauth`) is separate, so that only Gin users depend on Gin. Import it as `ginauth "go.zitadel.com/auth/gin"`. Its [example](gin/examples/web/README.md) has a login, a protected page and a logout: run `make serve` in `gin/examples/web`.
+
+```go
+router := gin.New()
+ginauth.Register(router, a)
+router.GET("/orders", ginauth.Require(a.Guards().Login()), func(c *gin.Context) {
+	c.String(http.StatusOK, string(ginauth.CurrentPrincipal(c).ID()))
+})
+```
 
 ## Quick start
 
@@ -105,7 +124,7 @@ if err != nil {
 own := a.Guards().Actor(nil) // nobody can act for the user
 ```
 
-The module `ginauth` uses the same guards in Gin.
+The package `ginauth` uses the same guards in Gin.
 
 ```go
 router := gin.New()
@@ -193,6 +212,47 @@ a, err := auth.New(cfg, auth.WithSessionSource(source))
 redirect, err := a.Logout().Start(r, logout.ZitadelLogoutStartOptions{ReturnTo: "/", RevokeTokens: true})
 ```
 
+## Hosted login
+
+A hosted session is for the login that runs in the Zitadel web components on your own page. It needs no OIDC client. Set the address of the server, the project and its secret.
+
+```go
+cfg, err := config.FromEnv(os.LookupEnv) // ZITADEL_URL, ZITADEL_PROJECT_ID, ZITADEL_PROJECT_SECRET
+if err != nil {
+	return err
+}
+a, err := auth.New(cfg)
+if err != nil {
+	return err
+}
+// The logout route, the proxy under /__nextgen and the OAuth metadata.
+for _, pattern := range a.RoutePatterns() {
+	mux.Handle(pattern, a.Routes())
+}
+mux.Handle("/", guard.Middleware(a.Guards().Login())(handler))
+```
+
+The application serves the login page itself, at `LoginPath` (default `/login`), with the web components. Do not protect that page with the login guard: it answers 500. Protect it with `a.Guards().SignedOut("/")`, which sends a signed-in user away unless the query has work to finish (`auth_request`, `flow`, or a `flow_purpose` of `profiling`, `reauth` or `link_account`).
+
+- The login guard sends a page load without a session to the login page, with `next`, `account_name`, `flow_purpose` and `team_id`. `guard.WithSignIn` sets the last three for one guard. A write without a session gets 401.
+- When the server cannot be asked, the guard answers 503 and keeps the cookie. Public pages still render. The signed-out guard lets the request pass.
+- The session names the user with `Identifier`, `IdentifierProperty` and `Display`. Show `Display`, else `Identifier`, else `UserID`.
+- `a.Me(ctx)` reads the own data of the user: `Profile`, `UserSchema`, `SessionDetails`, `Sessions`, `Passkeys`, `IdentityLinks`, `Consents`, `PasswordState`, `AccessTokens` and `Teams`. Each returns the JSON document of the server.
+- The cookie is `__Host-zitadel_session_<project>`, without the prefix over http on a loopback address. A session of the project in the cookie `zitadel_session` of the server is copied into it, and retired at sign-in and sign-out.
+- A hosted session names no assurance, so `StepUp` refuses it. Session tokens are opaque: the library does not read JWT session tokens, because the server does not serve their keys.
+
+Behind a proxy, set `TrustForwardedHeaders`, so that `X-Forwarded-Host`, `-Proto` and `-For` are read, or set `RedirectURL` to fix the public address. Each call of the hosted mode ends after `ProxyTimeout` (5 seconds).
+
+To build the hosted session yourself, use `session.NewHosted` with `auth.WithSessionSource`. Its options are `session.PerRequestOrigin`, `session.TrustForwardedHeaders` and `session.CallTimeout`, which `auth.New` sets from the settings. A proxy that you build takes `proxy.WithLoginPath`.
+
+```go
+hosted, err := session.NewHosted("project-id", projectSecret, http.DefaultClient, time.Now)
+if err != nil {
+	return err
+}
+a, err := auth.New(cfg, auth.WithSessionSource(hosted))
+```
+
 ## Permissions
 
 ```go
@@ -222,13 +282,16 @@ a, err = auth.New(cfg, auth.WithDecider(decider))
 
 | Variable | Required | Meaning |
 | --- | --- | --- |
-| ZITADEL_ISSUER | yes | Address of your Zitadel |
-| ZITADEL_CLIENT_ID | yes | Client ID of the application |
+| ZITADEL_ISSUER | OIDC login | Address of your Zitadel |
+| ZITADEL_CLIENT_ID | OIDC login | Client ID of the application |
 | ZITADEL_CLIENT_SECRET | no | Client secret. An empty value is refused, so delete the line if there is none |
 | ZITADEL_REDIRECT_URL | web login | Public address of the callback, such as `https://app.example.com/auth/callback` |
 | ZITADEL_SECRET | web login | 32 bytes or more that seal cookies. Several values are separated by commas, and the first one encrypts |
 | ZITADEL_SESSION_IDLE | web login | Seconds between two requests before the session ends |
 | ZITADEL_SESSION_MAX | web login | Longest life of a session in seconds |
+| ZITADEL_URL | hosted login | Address of your Zitadel |
+| ZITADEL_PROJECT_ID | hosted login | Project of the application. It selects the hosted login when ZITADEL_CLIENT_ID is not set |
+| ZITADEL_PROJECT_SECRET | hosted login | Secret of the project |
 
 ### Settings
 
@@ -236,8 +299,8 @@ a, err = auth.New(cfg, auth.WithDecider(decider))
 
 | Field | Variable | Default |
 | --- | --- | --- |
-| Issuer | `ZITADEL_ISSUER` | required |
-| ClientID | `ZITADEL_CLIENT_ID` | required |
+| Issuer | `ZITADEL_ISSUER`, or `ZITADEL_URL` for hosted login | required |
+| ClientID | `ZITADEL_CLIENT_ID` | required for OIDC login |
 | ClientSecret | `ZITADEL_CLIENT_SECRET` | none |
 | RedirectURL | `ZITADEL_REDIRECT_URL` | required for web login |
 | Secrets | `ZITADEL_SECRET` | required for web login |
@@ -247,6 +310,12 @@ a, err = auth.New(cfg, auth.WithDecider(decider))
 | Leeway |  | 60 seconds, `config.NoLeeway` for none |
 | Timeout |  | 10 seconds |
 | MFAAcrValues |  | `mfa` |
+| ProjectID | `ZITADEL_PROJECT_ID` | required for hosted login |
+| ProjectSecret | `ZITADEL_PROJECT_SECRET` | required for hosted login |
+| LoginPath |  | `/login` |
+| SignIn (AccountName, FlowPurpose, TeamID) |  | none |
+| TrustForwardedHeaders |  | off |
+| ProxyTimeout |  | 5 seconds |
 
 ### Options
 
@@ -273,6 +342,15 @@ Options of `auth.New`:
 - `WithSigningKeys(keys ...jose.ZitadelPublicKey)`
 - `WithAllowedPrivateHosts(prefixes ...netip.Prefix)`
 - `WithDecorator(decorate func(ZitadelParts) ZitadelParts)`
+
+Options of the built-in guards include `WithSignIn(o config.ZitadelSignInOptions)`.
+
+Options of the hosted login:
+
+- `session.PerRequestOrigin()`
+- `session.TrustForwardedHeaders()`
+- `session.CallTimeout(d time.Duration)`
+- `proxy.WithLoginPath(path string)`
 
 Options of `a.Resource`:
 
@@ -335,8 +413,10 @@ Options of `mcpauth.Serve`:
 - `WithProofs(checkers ...proof.ZitadelProofChecker)`
 - `WithHosts(hosts ...string)`
 - `WithMFAAcrValues(values ...string)`
+- `WithAllowedOrigins(origins ...string)`
 - `WithBodyLimit(bytes int64)`
 - `WithAnonymousListing(allowed bool)`
+- `WithVisibleToEveryone(everyone bool)`
 - `WithIntrospection()`
 - `WithCoaz(evaluator ZitadelCoazEvaluator)`
 - `WithExpressionEvaluator(evaluator authzen.ZitadelExpressionEvaluator)`
@@ -365,7 +445,7 @@ Options of `proof.NewHTTPSignatureSender`:
 Options of `proof.NewHTTPSignatureChecker`:
 
 - `WithMaxAge(d time.Duration)`
-- `WithReplayGuard(g ZitadelReplayGuard)`
+- `WithReplayGuard(g ZitadelReplayGuard)` (the default keeps proofs in memory. Give several servers one shared cache.)
 
 Options of `webhook.NewVerifier`:
 
@@ -424,7 +504,7 @@ testkit.TestCache(t, func(*testing.T) port.ZitadelCache { return port.NewMemoryC
 
 ## Examples
 
-The folder `examples/` has a web application, an API and an MCP server. `examples/README.md` shows how to run them with a mock server or your Zitadel. The folder `docs/` explains each feature, and `SKILL.md` is for AI agents.
+The folder `examples/` has a web application, an API, an MCP server and a web application with the hosted login. `examples/README.md` shows how to run them with a mock server or your Zitadel. The folder `gin/examples/web` has the web application for Gin. The folder `docs/` explains each feature, and `SKILL.md` is for AI agents.
 
 ## License
 

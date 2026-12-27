@@ -1,0 +1,13 @@
+//! Fakes for tests of applications and own implementations.
+
+#[cfg(feature = "tokio")]
+mod contracts;
+mod fakes;
+#[cfg(feature = "tokio")]
+mod issuer;
+
+#[cfg(feature = "tokio")]
+pub use contracts::*;
+pub use fakes::*;
+#[cfg(feature = "tokio")]
+pub use issuer::*;

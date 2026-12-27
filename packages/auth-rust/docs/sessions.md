@@ -6,4 +6,4 @@ By default the whole session is in an encrypted cookie, split into at most nine 
 
 The library renews the access token shortly before it expires. When several servers run, give them a shared `cache` and `locker`, so that one refresh token is used only once.
 
-A hosted session keeps the session at the server. See [web components](web-components.md).
+A hosted session keeps the session at the server. The settings of the [hosted login](web-components.md) build it.

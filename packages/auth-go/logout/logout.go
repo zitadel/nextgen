@@ -98,6 +98,10 @@ func (l *ZitadelLogout) Start(r *http.Request, o ZitadelLogoutStartOptions) (red
 	if l.parts.Sessions == nil {
 		return redirect, failure.ConfigInvalid("sessionSource")
 	}
+	// The hosted session ends at ZITADEL, also when its check fails.
+	if hosted, ok := l.parts.Sessions.(*session.ZitadelHostedSession); ok {
+		return login.ZitadelRedirect{Location: local, Cookies: hosted.SignOut(r)}, nil
+	}
 	s, found, err := l.parts.Sessions.Load(r)
 	if err != nil {
 		return redirect, err
@@ -113,7 +117,7 @@ func (l *ZitadelLogout) Start(r *http.Request, o ZitadelLogoutStartOptions) (red
 		return redirect, err
 	}
 	redirect = login.ZitadelRedirect{Location: local, Cookies: cookies}
-	// The hosted session has no ID token and ends at ZITADEL with End.
+	// A session without an ID token ends with End.
 	if s.Tokens.IDToken.IsZero() {
 		return redirect, nil
 	}

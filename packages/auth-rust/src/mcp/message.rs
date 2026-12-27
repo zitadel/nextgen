@@ -22,17 +22,39 @@ const KNOWN: [&str; 11] = [
 ];
 const MAX_DEPTH: usize = 100;
 
+/// The same text for every key that a decoder without case can take for another one, such as
+/// U+017F for s.
+pub(super) fn fold(text: &str) -> String {
+    let only = |mut chars: std::char::ToUppercase| chars.next().filter(|_| chars.next().is_none());
+    text.chars()
+        .map(|c| {
+            let upper = only(c.to_uppercase()).unwrap_or(c);
+            let mut lower = upper.to_lowercase();
+            lower.next().filter(|_| lower.next().is_none()).unwrap_or(c)
+        })
+        .collect()
+}
+
+/// A letter outside ASCII that folds to an ASCII letter.
+fn lookalike(key: &str) -> bool {
+    key.chars()
+        .any(|c| !c.is_ascii() && fold(c.encode_utf8(&mut [0; 4])).is_ascii())
+}
+
+/// The largest integer that every reader understands the same way.
+const EXACT: u64 = 1 << 53;
+
 /// One message. A message without a method is a response.
 #[derive(Debug, Clone, Default)]
 pub(super) struct Message {
     pub(super) method: String,
     pub(super) id: Option<Value>,
     pub(super) params: Map<String, Value>,
-    /// The tool or prompt name, also the one of `ref`.
+    /// The tool or prompt name. For a completion, the one of `ref`.
     pub(super) name: String,
-    /// The resource URI, also the one of `ref`.
+    /// The resource URI. For a completion, the one of `ref`.
     pub(super) uri: String,
-    /// The type of `ref`.
+    /// The type of the `ref` of a completion.
     pub(super) ref_type: String,
 }
 
@@ -56,6 +78,17 @@ impl<'de> DeserializeSeed<'de> for Unambiguous {
     }
 }
 
+impl Unambiguous {
+    /// Numbers count in the arguments, which the gate and the server must read alike.
+    fn number<E: Error>(&self, exact: bool) -> Result<(), E> {
+        if self.protected || exact {
+            Ok(())
+        } else {
+            Err(E::custom("inexact number"))
+        }
+    }
+}
+
 impl<'de> Visitor<'de> for Unambiguous {
     type Value = ();
 
@@ -66,14 +99,15 @@ impl<'de> Visitor<'de> for Unambiguous {
     fn visit_bool<E>(self, _: bool) -> Result<(), E> {
         Ok(())
     }
-    fn visit_i64<E>(self, _: i64) -> Result<(), E> {
-        Ok(())
+    fn visit_i64<E: Error>(self, n: i64) -> Result<(), E> {
+        self.number(n.unsigned_abs() <= EXACT)
     }
-    fn visit_u64<E>(self, _: u64) -> Result<(), E> {
-        Ok(())
+    fn visit_u64<E: Error>(self, n: u64) -> Result<(), E> {
+        self.number(n <= EXACT)
     }
-    fn visit_f64<E>(self, _: f64) -> Result<(), E> {
-        Ok(())
+    fn visit_f64<E: Error>(self, n: f64) -> Result<(), E> {
+        // An integer beyond 64 bits arrives here, and has lost digits.
+        self.number(n.abs() < 18_446_744_073_709_551_615.0)
     }
     fn visit_str<E>(self, _: &str) -> Result<(), E> {
         Ok(())
@@ -100,9 +134,9 @@ impl<'de> Visitor<'de> for Unambiguous {
         }
         let mut seen = std::collections::HashSet::new();
         while let Some(key) = entries.next_key::<String>()? {
-            let folded = key.to_lowercase();
+            let folded = fold(&key);
             let disguised = self.protected && key != folded && KNOWN.contains(&folded.as_str());
-            if disguised || !seen.insert(folded) {
+            if disguised || lookalike(&key) || !seen.insert(folded) {
                 return Err(A::Error::custom("ambiguous key"));
             }
             entries.next_value_seed(Unambiguous {
@@ -151,7 +185,12 @@ pub(super) fn parse(data: &[u8]) -> Option<Message> {
     let mut name = text(&params, "name")?;
     let mut uri = text(&params, "uri")?;
     let mut ref_type = String::new();
-    match params.get("ref") {
+    // Only a completion names its entry in `ref`. In any other method a server does not read it,
+    // so the gate must not read it either.
+    let reference = (method == "completion/complete")
+        .then(|| params.get("ref"))
+        .flatten();
+    match reference {
         None | Some(Value::Null) => {}
         Some(Value::Object(reference)) => {
             ref_type = text(reference, "type")?;
@@ -159,6 +198,10 @@ pub(super) fn parse(data: &[u8]) -> Option<Message> {
             uri = text(reference, "uri")?;
         }
         Some(_) => return None,
+    }
+    // A broken escape is replaced differently by different decoders.
+    if name.contains('\u{fffd}') || uri.contains('\u{fffd}') {
+        return None;
     }
     Some(Message {
         method,
@@ -171,37 +214,11 @@ pub(super) fn parse(data: &[u8]) -> Option<Message> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
+#[path = "message_test.rs"]
+mod tests;
 
-    #[test]
-    fn a_message_is_read() {
-        let m = parse(br#"{"jsonrpc":"2.0","id":1,"method":"completion/complete","params":{"ref":{"type":"ref/prompt","name":"p"}}}"#)
-            .unwrap();
-        assert_eq!((m.name.as_str(), m.ref_type.as_str()), ("p", "ref/prompt"));
-    }
-
-    #[test]
-    fn ambiguous_messages_and_batches_are_refused() {
-        for bad in [
-            r#"{"method":"a","method":"b"}"#,
-            r#"{"method":"a","Method":"b"}"#,
-            r#"{"Method":"tools/call"}"#,
-            r#"{"method":"tools/call","params":{"name":"a","name":"b"}}"#,
-            r#"{"method":"tools/call","params":{"Name":"a"}}"#,
-            r#"[{"method":"ping"}]"#,
-            r#"{"method":"ping"} {}"#,
-            r#"{"method":1}"#,
-            r#"{"method":"a","params":[]}"#,
-        ] {
-            assert!(parse(bad.as_bytes()).is_none(), "{bad}");
-        }
-        let deep = "[".repeat(200) + &"]".repeat(200);
-        assert!(parse(format!(r#"{{"params":{{"a":{deep}}}}}"#).as_bytes()).is_none());
-        // Keys of tool arguments are data.
-        assert!(
-            parse(br#"{"method":"tools/call","params":{"name":"a","arguments":{"Name":1}}}"#)
-                .is_some()
-        );
-    }
+/// The entry of the fuzz target of the JSON-RPC reader.
+#[cfg(fuzzing)]
+pub fn fuzz_json_rpc(data: &[u8]) {
+    let _ = parse(data);
 }

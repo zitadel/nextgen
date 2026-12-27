@@ -10,6 +10,8 @@ A secret is sent in the `Authorization` header. `ZitadelSecretCredential::in_bod
 
 `ZitadelAuthorizedClient` adds the token to requests for your API only.
 
+A secret or a token that you serialize is written as `[redacted]`. `reveal()` returns the value.
+
 `auth.assertion_tokens(user, signer, scopes, resources)` returns a token for a user from a signed assertion (RFC 7523).
 
 `ZitadelServiceTokenSource::credential(credential)` uses another credential for one source. That source has no shared cache.

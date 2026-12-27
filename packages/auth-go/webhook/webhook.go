@@ -134,7 +134,7 @@ func (v *ZitadelWebhookVerifier) Verify(r *http.Request) ([]byte, error) {
 	if v.replay != nil {
 		// The header is not signed, so the key is made of the signed data.
 		sum := sha256.Sum256(append([]byte(stamp+"."), body...))
-		first, err := v.replay.First(r.Context(), "webhook", base64.RawURLEncoding.EncodeToString(sum[:]), 2*v.tolerance)
+		first, err := v.replay.First(r.Context(), "webhook", base64.RawURLEncoding.EncodeToString(sum[:]), 2*v.tolerance+time.Second)
 		if err != nil {
 			return nil, err
 		}

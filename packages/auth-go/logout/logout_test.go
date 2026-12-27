@@ -254,3 +254,21 @@ func TestLogoutVectors(t *testing.T) {
 		}
 	}
 }
+
+func TestAHostedLogoutClearsTheCookieWhenTheServerIsDown(t *testing.T) {
+	t.Parallel()
+	secret, _ := credential.NewSecret("x")
+	source, err := session.NewHosted("abc", secret, http.DefaultClient, time.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	address, _ := url.Parse("http://127.0.0.1:1")
+	l := logout.NewLogout(logout.ZitadelLogoutParts{Sessions: source.ForServer(address, false),
+		Services: port.ZitadelServices{}.WithDefaults(), DefaultReturnTo: "/bye"})
+	r := httptest.NewRequest(http.MethodPost, "/auth/logout", nil)
+	r.AddCookie(&http.Cookie{Name: "__Host-zitadel_session_abc", Value: "tok"})
+	redirect, err := l.Start(r, logout.ZitadelLogoutStartOptions{})
+	if err != nil || redirect.Location.String() != "/bye" || len(redirect.Cookies) != 1 || redirect.Cookies[0].MaxAge >= 0 {
+		t.Fatal(redirect, err)
+	}
+}

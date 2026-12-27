@@ -1,9 +1,8 @@
 import { readFileSync } from "node:fs";
 import { generateKeyPairSync } from "node:crypto";
-
 import { ZitadelAccessToken } from "../../src/credential/credential.ts";
-import { ZitadelKeyId } from "../../src/identifier/identifiers.ts";
-import { ZitadelPemSigner } from "../../src/jose/jose.ts";
+import { ZitadelKeyId } from "../../src/identifier/identifier.ts";
+import { ZitadelPemSigner, ZitadelThumbprint } from "../../src/jose/jose.ts";
 import { ZitadelMemoryCache } from "../../src/port/port.ts";
 import { ZitadelReplayGuard } from "../../src/proof/replay.ts";
 import {
@@ -12,11 +11,14 @@ import {
 } from "../../src/proof/signature.ts";
 
 const { privateKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
+
 const signer = new ZitadelPemSigner(privateKey.export({ type: "pkcs8", format: "pem" }) as string, {
   algorithm: "ES256",
   keyId: ZitadelKeyId.from("k1"),
 });
+
 const clock = { now: () => new Date(1_767_225_600_000) };
+
 const token = ZitadelAccessToken.from("access");
 
 function prove(init: RequestInit = { method: "POST", body: "{}" }) {
@@ -37,12 +39,141 @@ function secondForm(header: string): string {
   return `sig1=:${Buffer.concat([bytes.subarray(0, 32), other]).toString("base64")}:`;
 }
 
-async function checker(options: { replay?: ZitadelReplayGuard; maxAgeSeconds?: number } = {}) {
+async function checker(
+  options: { replay?: ZitadelReplayGuard | false; maxAgeSeconds?: number } = {},
+) {
   await signer.ready();
   return new ZitadelHttpSignatureChecker([signer.publicKey()], { clock, ...options });
 }
 
-describe("ZitadelHttpSignatureSender and ZitadelHttpSignatureChecker", () => {
+const vectors = <T>(name: string): T =>
+  JSON.parse(
+    readFileSync(new URL(`../../../auth-testdata/vectors/${name}.json`, import.meta.url), "utf8"),
+  ) as T;
+
+const file = vectors<{
+  now: number;
+  maxAgeSeconds: number;
+  jwks: { keys: Record<string, string>[] };
+  cases: {
+    name: string;
+    method: string;
+    url: string;
+    headers: Record<string, string>;
+    body?: string;
+    valid: boolean;
+  }[];
+}>("http_signature");
+
+const keys = file.jwks.keys.map((jwk) => ({
+  jwk,
+  algorithm: jwk.alg as string,
+  keyId: jwk.kid as never,
+}));
+
+describe("ABoundTokenNeedsTheKeyOfTheSignature", () => {
+  it("accepts a bound token only from the key that it is bound to", async () => {
+    const check = await checker();
+    const jkt = await ZitadelThumbprint.of(signer.publicKey());
+    expect(check.bindsKey).toBe(true);
+    await expect(check.check(await prove(), { cnf: { jkt } })).resolves.toBeInstanceOf(Headers);
+    for (const cnf of [{ jkt: "another" }, { "x5t#S256": jkt }, {}]) {
+      await expect(check.check(await prove(), { cnf })).rejects.toMatchObject({
+        code: "proof_invalid",
+      });
+    }
+  });
+});
+
+describe("AReplayAtTheLastMomentIsRefused", () => {
+  it("remembers a signature until after the end of its window", async () => {
+    let now = 1_767_225_600_000 - 60_000;
+    const moving = { now: () => new Date(now) };
+    await signer.ready();
+    const check = new ZitadelHttpSignatureChecker([signer.publicKey()], { clock: moving });
+    const request = await prove();
+    await check.check(request, {});
+    now += 120_000;
+    await expect(check.check(request, {})).rejects.toMatchObject({ code: "proof_repeated" });
+  });
+});
+
+describe("ASecondFormOfTheSignatureIsStillAReplay", () => {
+  // ECDSA accepts (r, s) and (r, n - s) for the same signed data.
+  it("refuses a used request that has the second form of its signature", async () => {
+    const check = await checker({ replay: new ZitadelReplayGuard(new ZitadelMemoryCache()) });
+    const request = await prove();
+    const again = new Request(request.clone(), { headers: request.headers });
+    again.headers.set("signature", secondForm(request.headers.get("signature") as string));
+    expect(again.headers.get("signature")).not.toBe(request.headers.get("signature"));
+    await check.check(request, {});
+    await expect(check.check(again, {})).rejects.toMatchObject({ code: "proof_repeated" });
+  });
+});
+
+describe("AnEmptyBodyHasADigest", () => {
+  it.each(["POST", "PUT", "PATCH"])("signs the digest of an empty %s", async (method) => {
+    const request = await prove({ method });
+    expect(request.headers.get("signature-input")).toContain('"content-digest"');
+    await expect((await checker()).check(request, {})).resolves.toBeInstanceOf(Headers);
+  });
+
+  it("refuses a body that was added to a signed request", async () => {
+    const signed = await prove({});
+    const added = new Request(signed.url, { method: "POST", headers: signed.headers, body: "x" });
+    await expect((await checker()).check(added, {})).rejects.toMatchObject({
+      code: "proof_invalid",
+    });
+  });
+
+  it.each([
+    ["removed", undefined],
+    ["replaced with an empty one", ""],
+  ])("refuses a signed request whose body was %s", async (_name, body) => {
+    const signed = await prove({ method: "POST", body: '{"amount":1}' });
+    const stripped = new Request(signed.url, {
+      method: "POST",
+      headers: signed.headers,
+      ...(body !== undefined && { body }),
+    });
+    await expect((await checker()).check(stripped, {})).rejects.toMatchObject({
+      code: "proof_invalid",
+    });
+  });
+
+  it("refuses a multipart body", async () => {
+    const form = new FormData();
+    form.set("a", "1");
+    const request = await prove({ method: "POST", body: form });
+    await expect((await checker()).check(request, {})).rejects.toMatchObject({
+      code: "proof_invalid",
+    });
+  });
+});
+
+describe("ReplayProtectionIsOnByDefault", () => {
+  it("refuses a repeated request without a configured replay guard", async () => {
+    const check = await checker();
+    const request = await prove();
+    await check.check(request, {});
+    await expect(check.check(request, {})).rejects.toMatchObject({ code: "proof_repeated" });
+  });
+
+  it("accepts a repeated request when the replay check is off", async () => {
+    const check = await checker({ replay: false });
+    const request = await prove();
+    await check.check(request, {});
+    await expect(check.check(request, {})).resolves.toBeInstanceOf(Headers);
+  });
+
+  it("accepts two equal requests of the same second", async () => {
+    const check = await checker();
+    await check.check(await prove(), {});
+    await expect(check.check(await prove(), {})).resolves.toBeInstanceOf(Headers);
+  });
+});
+
+describe("Signature", () => {
   it("accepts a signed request and leaves its body readable", async () => {
     const request = await prove();
     await expect((await checker()).check(request, {})).resolves.toBeInstanceOf(Headers);
@@ -103,19 +234,16 @@ describe("ZitadelHttpSignatureSender and ZitadelHttpSignatureChecker", () => {
     await expect(check.check(request, {})).rejects.toMatchObject({ code: "proof_repeated" });
   });
 
-  // ECDSA accepts (r, s) and (r, n - s) for the same signed data.
-  it("refuses a used request that has the second form of its signature", async () => {
-    const check = await checker({ replay: new ZitadelReplayGuard(new ZitadelMemoryCache()) });
-    const request = await prove();
-    const again = new Request(request.clone(), { headers: request.headers });
-    again.headers.set("signature", secondForm(request.headers.get("signature") as string));
-    expect(again.headers.get("signature")).not.toBe(request.headers.get("signature"));
-    await check.check(request, {});
-    await expect(check.check(again, {})).rejects.toMatchObject({ code: "proof_repeated" });
-  });
-
   it("refuses a body over 1 MiB", async () => {
     await expect(prove({ method: "POST", body: "x".repeat((1 << 20) + 1) })).rejects.toMatchObject({
+      code: "proof_invalid",
+    });
+  });
+
+  it("refuses a body that was read before the check", async () => {
+    const request = await prove();
+    await request.text();
+    await expect((await checker()).check(request, {})).rejects.toMatchObject({
       code: "proof_invalid",
     });
   });
@@ -125,31 +253,7 @@ describe("ZitadelHttpSignatureSender and ZitadelHttpSignatureChecker", () => {
   });
 });
 
-const vectors = <T>(name: string): T =>
-  JSON.parse(
-    readFileSync(new URL(`../../../auth-testdata/vectors/${name}.json`, import.meta.url), "utf8"),
-  ) as T;
-
-describe("the shared signature vectors", () => {
-  const file = vectors<{
-    now: number;
-    maxAgeSeconds: number;
-    jwks: { keys: Record<string, string>[] };
-    cases: {
-      name: string;
-      method: string;
-      url: string;
-      headers: Record<string, string>;
-      body?: string;
-      valid: boolean;
-    }[];
-  }>("http_signature");
-  const keys = file.jwks.keys.map((jwk) => ({
-    jwk,
-    algorithm: jwk.alg as string,
-    keyId: jwk.kid as never,
-  }));
-
+describe("SignatureVectors", () => {
   it.each(file.cases)("$name", async (one) => {
     const checker = new ZitadelHttpSignatureChecker(keys, {
       clock: { now: () => new Date(file.now * 1000) },

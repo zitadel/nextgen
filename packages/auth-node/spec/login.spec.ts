@@ -67,7 +67,7 @@ describe("a login that fails", () => {
   it("never returns to another site", async () => {
     await using app = await faked();
     const response = await app.browser.get(
-      `${app.url}/auth/login?returnTo=https://evil.example.com/`,
+      `${app.url}/auth/login?return_to=https://evil.example.com/`,
     );
     expect(new URL(response.url).origin).toBe(app.url);
   });

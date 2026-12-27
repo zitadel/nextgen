@@ -1,6 +1,6 @@
 # Try the Rust library
 
-You need Rust and Docker. This page shows two programs: a web application (port 3000) and an API (port 3001). The [MCP server](mcp/README.md) has its own page.
+You need Rust and Docker. These programs use only `zitadel-auth`, on `tower` and `hyper`. For a framework, see the [axum example](../axum/examples/web) or the [Actix Web example](../actix/examples/web). This page shows two programs: a web application (port 3000) and an API (port 3001). The [MCP server](mcp/README.md) and the [hosted login](hosted/README.md) have their own pages.
 
 ## Start the mock login server
 

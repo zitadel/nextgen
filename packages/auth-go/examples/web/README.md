@@ -10,3 +10,7 @@ go run .
 ```
 
 The page http://localhost:3000/token shows your access token, for a try of the API and the MCP server. Do not copy that page into a real application.
+
+## Quick start
+
+Run `make serve` in this folder. It starts the mock login server and the application on <http://localhost:3000>. You do not need a `.env` file for this.

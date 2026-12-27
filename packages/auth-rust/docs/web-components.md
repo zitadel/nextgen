@@ -1,17 +1,21 @@
-# Web components and the hosted session
+# Web components
 
-With a hosted session the server keeps the session. Your application only passes requests to it.
+The login of the next version of Zitadel runs in web components on your own page. The library serves a proxy under `/__nextgen`, serves the OAuth metadata of your project, and reads the session cookie. It needs no OIDC client.
 
-```rust,ignore
-let hosted = ZitadelHostedSession::new(project_id, secret, http_client, clock);
-let auth = ZitadelAuth::builder(config).session_source(hosted).build()?;
-let app = Router::new()
-    .route_service("/__nextgen/{*path}", auth.routes()?)
-    .route_service("/auth/{*path}", auth.routes()?);
+```sh
+ZITADEL_URL=http://localhost:8080
+ZITADEL_PROJECT_ID=your-project
+ZITADEL_PROJECT_SECRET=your-secret
 ```
 
-The proxy removes the `Authorization` header and cookies of other parts of your application. It adds the secret of the project only to the login exchange of your application. It refuses bodies over 1 MiB.
+```rust,ignore
+let auth = ZitadelAuth::builder(ZitadelAuthConfig::from_env(std::env::vars_os())?).build()?;
+```
 
-With `actix`, `configure(auth)` serves this path.
+Send these paths to `auth.routes()`: everything below `/__nextgen/`, everything below `/.well-known/oauth-authorization-server/__nextgen/oauth/`, and `/auth/logout`. With `actix`, `configure(auth)` mounts them.
+
+Serve your login page at the login path (default `/login`), behind `auth.guards().signed_out("/")`. The section "Hosted login" of the [README](../README.md) has the rules.
+
+The proxy sends the address of the caller to ZITADEL when the request has a `std::net::SocketAddr` in its extensions. `actix` adds it. With `hyper` or `axum`, add it in your own code.
 
 To build your own proxy, use `ZitadelHostedProxy::new(&hosted, server, app)` and its `handle` method. `ZitadelProxyHeaders` changes only the headers.

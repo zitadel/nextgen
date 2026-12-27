@@ -40,3 +40,7 @@ export const payApi = auth.guards.stepUp({ mfa: true }, auth.guards.reject());
 ```
 
 A page is sent to a new login. An API answers 401 with `insufficient_user_authentication` (RFC 9470).
+
+## Signed-out pages
+
+`auth.guards.signedOut("/home")` passes a request without a session, and sends a signed-in user to the path that you give. It serves pages such as the login page of the [hosted login](web-components.md). In that mode `auth.guards.login({ signIn })` sends a page load without a session to the login page of your application.

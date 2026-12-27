@@ -5,6 +5,16 @@ description: Add ZITADEL login, sessions, logout, route guards, API protection a
 
 # Zitadel auth for PHP
 
+## Supported frameworks
+
+| Framework | Package |
+| --- | --- |
+| Every PSR-15 framework, such as Slim or Mezzio | `zitadel/auth` (built in) |
+| Laravel 12 and 13 | `zitadel/auth-laravel`, see `laravel/SKILL.md` |
+| Symfony 7.4 and 8.1 or later | `zitadel/auth-symfony`, see `symfony/SKILL.md` |
+
+MCP support is part of `zitadel/auth`. In a Laravel or Symfony application, use its package and do not write your own middleware.
+
 ## Rules
 
 - PHP 8.5 with strict types. Read the signature in `src/` before you use a class. Public names start with `Zitadel`.
@@ -79,6 +89,8 @@ function startLogin(ZitadelAuth $auth, ResponseFactoryInterface $responses): Res
 ```
 
 Details: [login](docs/login.md), [web components](docs/web-components.md).
+
+For the hosted mode (your own login page with the web components and no OIDC client), set `ZITADEL_URL`, `ZITADEL_PROJECT_ID` and `ZITADEL_PROJECT_SECRET`, and no client ID. Route `/auth/logout`, `/__nextgen/` and `/.well-known/oauth-authorization-server/__nextgen/` to `$auth->routes()`. Guard the login page with `$auth->guards->signedOut()`, other pages with `$auth->guards->login()`, and read the user with `$auth->me($request)`.
 
 ## Protect routes
 
@@ -166,6 +178,8 @@ function deleteRule(): array
 ```
 
 Details: [MCP](docs/mcp.md).
+
+The gate lets a caller without a token list the entries that need no rule or are public, shows in a list only what the caller can call unless `visibleToEveryone` says otherwise, refuses an `Origin` that is not listed in `origins`, and refuses an entry with a COAZ mapping when it has no decision point. A role rule needs an active team in the token. `ZitadelHttpSignatureChecker` needs a `ZitadelReplayGuard` and `ZitadelWebhookVerifier` needs a cache, both shared by all servers.
 
 ## Sessions and logout
 

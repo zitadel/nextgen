@@ -6,6 +6,10 @@ namespace Zitadel\Auth\Laravel\Tests\Auth;
 
 use Illuminate\Http\Request;
 use Orchestra\Testbench\TestCase;
+use Zitadel\Auth\Dialect\ZitadelPrincipal;
+use Zitadel\Auth\Dialect\ZitadelPrincipalKind;
+use Zitadel\Auth\Identifier\ZitadelUserId;
+use Zitadel\Auth\Jose\ZitadelClaims;
 use Zitadel\Auth\Laravel\Auth\ZitadelSessionGuard;
 use Zitadel\Auth\Laravel\Auth\ZitadelUser;
 use Zitadel\Auth\Laravel\Auth\ZitadelUserResolverInterface;
@@ -98,5 +102,16 @@ final class ZitadelSessionGuardTest extends TestCase
             app(ZitadelRequestAdapter::class),
             $request,
         );
+    }
+
+    public function testGivesTheCallerThatAGuardPassedLater(): void
+    {
+        $request = $this->signedIn();
+        $guard = $this->guardFor($request);
+        self::assertSame('ada', $guard->id());
+
+        $request->attributes->set(ZitadelPrincipal::class, new ZitadelPrincipal(ZitadelPrincipalKind::User, new ZitadelUserId('mallory'), new ZitadelClaims([])));
+
+        self::assertSame('mallory', $guard->id());
     }
 }

@@ -1,0 +1,9 @@
+zitadel:
+    issuer: '%env(ZITADEL_ISSUER)%'
+    client_id: '%env(ZITADEL_CLIENT_ID)%'
+    # For a public application, delete this line.
+    client_secret: '%env(ZITADEL_CLIENT_SECRET)%'
+    redirect_url: '%env(ZITADEL_REDIRECT_URL)%'
+    secret: '%env(ZITADEL_SECRET)%'
+    session_idle: '%env(ZITADEL_SESSION_IDLE)%'
+    session_max: '%env(ZITADEL_SESSION_MAX)%'

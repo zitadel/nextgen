@@ -1,0 +1,362 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Zitadel\Auth\Tests\Mcp;
+
+use Nyholm\Psr7\Response;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Psr\Http\Client\ClientInterface;
+use Psr\Http\Message\RequestInterface;
+use Psr\Http\Message\ResponseInterface;
+use Zitadel\Auth\Failure\ZitadelCallbackInvalidException;
+use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
+use Zitadel\Auth\Failure\ZitadelLoginRequiredException;
+use Zitadel\Auth\Failure\ZitadelPermissionMissingException;
+use Zitadel\Auth\Failure\ZitadelServerRefusedException;
+use Zitadel\Auth\Identifier\ZitadelResourceUrl;
+use Zitadel\Auth\Internal\Transport;
+use Zitadel\Auth\Mcp\ZitadelMcpClient;
+use Zitadel\Auth\Port\ZitadelHttp;
+use Zitadel\Auth\Testkit\ZitadelScriptedTransport;
+use Zitadel\Auth\ZitadelAuth;
+use Zitadel\Auth\ZitadelAuthOptions;
+
+final class ClientTest extends McpTestCase
+{
+    private const string SERVER = 'https://mcp.test/mcp';
+
+    private ZitadelScriptedTransport $transport;
+
+    private int $issued = 0;
+
+    private bool $refused = false;
+
+    /** @var list<array{int, string}> the next answers of the MCP server: status and challenge */
+    private array $challenges = [];
+
+    #[DataProvider('connectLogsInAndCallsTheServerCases')]
+    public function testConnectLogsInAndCallsTheServer(\Closure $case): void
+    {
+        $case($this);
+    }
+
+    /** @return iterable<string, array{\Closure(self): void}> */
+    public static function connectLogsInAndCallsTheServerCases(): iterable
+    {
+        yield 'logs in and adds the token' => [static fn(self $t) => $t->logsInAndAddsTheTokenForThisServerOnly()];
+        yield 'a metadata document of another server' => [static fn(self $t) => $t->refusesAMetadataDocumentOfAnotherServer()];
+        yield 'another owner at the callback' => [static fn(self $t) => $t->refusesAnotherOwnerAtTheCallback()];
+        yield 'the attempt is used up' => [static fn(self $t) => $t->usesTheAttemptUp()];
+        yield 'a connection belongs to its owner' => [static fn(self $t) => $t->connectsTheOwnerOnly()];
+    }
+
+    #[DataProvider('connectRefusesPrivateAndPlainAddressesCases')]
+    public function testConnectRefusesPrivateAndPlainAddresses(\Closure $case): void
+    {
+        $case($this);
+    }
+
+    /** @return iterable<string, array{\Closure(self): void}> */
+    public static function connectRefusesPrivateAndPlainAddressesCases(): iterable
+    {
+        foreach (['http://127.0.0.1:9/mcp', 'https://169.254.169.254/x'] as $address) {
+            yield 'private: ' . $address => [static fn(self $t) => $t->refusesAServer($address, 'u', ZitadelServerRefusedException::class)];
+        }
+        foreach (['http://mcp.example.com/x', 'https://mcp.example.com/x#f', 'ftp://x'] as $address) {
+            yield 'not an address: ' . $address => [static fn(self $t) => $t->refusesAServer($address, 'u', ZitadelConfigInvalidException::class)];
+        }
+        yield 'no owner' => [static fn(self $t) => $t->refusesAServer('https://mcp.example.com/x', '', ZitadelConfigInvalidException::class)];
+    }
+
+    #[DataProvider('onlyPublicAddressesAreDialedCases')]
+    public function testOnlyPublicAddressesAreDialed(\Closure $case): void
+    {
+        $case($this);
+    }
+
+    /** @return iterable<string, array{\Closure(self): void}> */
+    public static function onlyPublicAddressesAreDialedCases(): iterable
+    {
+        foreach ([
+            '127.0.0.1', '[::1]', '169.254.169.254', '10.0.0.1', '100.100.100.200', '0.0.0.0',
+            '[::ffff:127.0.0.1]', '[64:ff9b::a9fe:a9fe]', '[64:ff9b:1::a00:1]', '[2002:7f00:1::]',
+            '[::127.0.0.1]', '198.18.0.1', '198.19.255.1', '192.0.0.192', '240.0.0.1', '[2001::1]',
+        ] as $host) {
+            yield $host => [static fn(self $t) => $t->neverDials($host)];
+        }
+    }
+
+    #[DataProvider('renewalAndStepUpsCases')]
+    public function testRenewalAndStepUps(\Closure $case): void
+    {
+        $case($this);
+    }
+
+    /** @return iterable<string, array{\Closure(self): void}> */
+    public static function renewalAndStepUpsCases(): iterable
+    {
+        yield 'renews a token' => [static fn(self $t) => $t->renewsAnExpiringOrRejectedToken()];
+        yield 'a higher scope at most twice' => [static fn(self $t) => $t->asksForAHigherScopeAtMostTwice()];
+        yield 'a step-up for each operation' => [static fn(self $t) => $t->countsStepUpsForEachOperation()];
+        yield 'a refused renewal' => [static fn(self $t) => $t->logsInAgainAfterARefusedRenewal()];
+    }
+
+    /** The state of the login that the request asks for. */
+    private function newLogin(ClientInterface $connected, RequestInterface $request): string
+    {
+        try {
+            $connected->sendRequest($request);
+        } catch (\Throwable $e) {
+            self::assertInstanceOf(ZitadelLoginRequiredException::class, $e);
+            parse_str((string) $e->loginUrl?->getRawQuery(), $query);
+            self::assertIsString($query['state'] ?? null);
+
+            return $query['state'];
+        }
+        self::fail('No login was asked for.');
+    }
+
+    #[DataProvider('theTokenStaysBelowTheServerAddressCases')]
+    public function testTheTokenStaysBelowTheServerAddress(\Closure $case): void
+    {
+        $case($this);
+    }
+
+    /** @return iterable<string, array{\Closure(self): void}> */
+    public static function theTokenStaysBelowTheServerAddressCases(): iterable
+    {
+        foreach (self::targets() as $name => $row) {
+            yield 'target: ' . self::named($name, $row) => [static fn(self $t) => $t->addsTheTokenOnlyUnderTheAddressOfTheServer(...$row)];
+        }
+    }
+
+    private function logsInAndAddsTheTokenForThisServerOnly(): void
+    {
+        $client = $this->client();
+        $server = new ZitadelResourceUrl(self::SERVER);
+        try {
+            $client->connect($server, 'owner');
+            self::fail('A login was not asked for.');
+        } catch (\Throwable $e) {
+            self::assertInstanceOf(ZitadelLoginRequiredException::class, $e);
+            parse_str((string) $e->loginUrl?->getRawQuery(), $query);
+        }
+        self::assertSame(self::SERVER, $query['resource'] ?? null);
+        self::assertSame('S256', $query['code_challenge_method'] ?? null);
+        self::assertIsString($query['state'] ?? null);
+
+        $callback = $this->request(query: ['code' => 'c', 'state' => $query['state']]);
+        $client->finish($callback, 'owner');
+        $connected = $client->connect($server, 'owner');
+        $connected->sendRequest(new \Nyholm\Psr7\Request('POST', self::SERVER));
+        self::assertSame('Bearer a1', $this->lastRequest()->getHeaderLine('Authorization'));
+        $connected->sendRequest(new \Nyholm\Psr7\Request('POST', 'https://evil.test/mcp'));
+        self::assertSame('', $this->lastRequest()->getHeaderLine('Authorization'));
+
+        $this->throws(ZitadelCallbackInvalidException::class, fn() => $client->finish($callback, 'owner'));
+    }
+
+    private function refusesAMetadataDocumentOfAnotherServer(): void
+    {
+        $this->throws(ZitadelServerRefusedException::class, fn() => $this->client(resource: 'https://evil.test/mcp')->connect(new ZitadelResourceUrl(self::SERVER), 'owner'));
+    }
+
+    private function lastRequest(): RequestInterface
+    {
+        return array_last($this->transport->requests) ?? self::fail('No request was sent.');
+    }
+
+    private function client(string $resource = self::SERVER, int $stepUps = 2): ZitadelMcpClient
+    {
+        $this->transport = new ZitadelScriptedTransport(function (RequestInterface $request) use ($resource): ResponseInterface {
+            $json = static fn(array $body): Response => new Response(200, [], (string) json_encode($body));
+
+            return match ((string) $request->getUri()) {
+                'https://mcp.test/.well-known/oauth-protected-resource/mcp' => $json(['resource' => $resource, 'authorization_servers' => ['https://login.test']]),
+                'https://login.test/.well-known/oauth-authorization-server' => $json([
+                    'issuer' => 'https://login.test',
+                    'authorization_endpoint' => 'https://login.test/authorize',
+                    'token_endpoint' => 'https://login.test/token',
+                    'code_challenge_methods_supported' => ['S256'],
+                ]),
+                'https://login.test/.well-known/openid-configuration' => new Response(404),
+                'https://login.test/token' => $this->refused ? new Response(400, [], '{"error":"invalid_grant"}') : $json(['access_token' => 'a' . ++$this->issued, 'refresh_token' => 'r', 'token_type' => 'Bearer', 'expires_in' => 300]),
+                default => $this->api($request),
+            };
+        });
+        $auth = new ZitadelAuth(
+            $this->config(),
+            ZitadelHttp::from($this->transport, $this->factory),
+            $this->cache,
+            // The test names do not resolve, so they count as private hosts that are allowed.
+            new ZitadelAuthOptions(clock: $this->clock, allowedPrivateHosts: ['mcp.test', 'login.test']),
+        );
+        $registration = new \Zitadel\Auth\Mcp\ZitadelFixedRegistration(
+            new \Zitadel\Auth\Identifier\ZitadelIssuer('https://login.test'),
+            new \Zitadel\Auth\Identifier\ZitadelClientId('c'),
+        );
+
+        return new ZitadelMcpClient($auth, [$registration], maxStepUps: $stepUps);
+    }
+
+    private function renewsAnExpiringOrRejectedToken(): void
+    {
+        $connected = $this->loggedIn();
+        $this->clock->advance(280);
+        $connected->sendRequest(new \Nyholm\Psr7\Request('GET', self::SERVER));
+        self::assertSame('Bearer a2', $this->lastRequest()->getHeaderLine('Authorization'));
+
+        $this->challenges = [[401, 'Bearer error="invalid_token"']];
+        $response = $connected->sendRequest(new \Nyholm\Psr7\Request('GET', self::SERVER));
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame('Bearer a3', $this->lastRequest()->getHeaderLine('Authorization'));
+    }
+
+    private function asksForAHigherScopeAtMostTwice(): void
+    {
+        $connected = $this->loggedIn();
+        $this->challenges = [[403, 'Bearer error="insufficient_scope", scope="admin"']];
+        try {
+            $connected->sendRequest(new \Nyholm\Psr7\Request('GET', self::SERVER));
+            self::fail('No login was asked for.');
+        } catch (ZitadelLoginRequiredException $e) {
+            self::assertStringContainsString('scope=admin', (string) $e->loginUrl?->getRawQuery());
+        }
+
+        $client = $this->client(stepUps: 0);
+        $this->challenges = [[403, 'Bearer error="insufficient_scope", scope="admin"']];
+        $this->throws(ZitadelPermissionMissingException::class, fn() => $client->connectService(new ZitadelResourceUrl(self::SERVER))->sendRequest(new \Nyholm\Psr7\Request('GET', self::SERVER)));
+    }
+
+    private function refusesAnotherOwnerAtTheCallback(): void
+    {
+        $client = $this->client();
+        $state = $this->startLogin($client);
+        $this->throws(ZitadelCallbackInvalidException::class, fn() => $client->finish($this->request(query: ['code' => 'c', 'state' => $state]), 'intruder'));
+    }
+
+    private function loggedIn(): \Psr\Http\Client\ClientInterface
+    {
+        $client = $this->client();
+        $state = $this->startLogin($client);
+        $client->finish($this->request(query: ['code' => 'c', 'state' => $state]), 'owner');
+
+        return $client->connect(new ZitadelResourceUrl(self::SERVER), 'owner');
+    }
+
+    private function startLogin(ZitadelMcpClient $client): string
+    {
+        try {
+            $client->connect(new ZitadelResourceUrl(self::SERVER), 'owner');
+        } catch (\Throwable $e) {
+            self::assertInstanceOf(ZitadelLoginRequiredException::class, $e);
+            parse_str((string) $e->loginUrl?->getRawQuery(), $query);
+
+            return is_string($query['state'] ?? null) ? $query['state'] : '';
+        }
+        self::fail('A login was not asked for.');
+    }
+
+    private function api(RequestInterface $request): ResponseInterface
+    {
+        if ($request->getHeaderLine('Authorization') === '') {
+            return new Response(401);
+        }
+        [$status, $challenge] = array_shift($this->challenges) ?? [200, ''];
+
+        return new Response($status, $challenge === '' ? [] : ['WWW-Authenticate' => $challenge]);
+    }
+
+    private function addsTheTokenOnlyUnderTheAddressOfTheServer(string $target, bool $covered): void
+    {
+        $client = new ZitadelMcpClient($this->auth());
+        $covers = new \ReflectionMethod($client, 'covers');
+
+        self::assertSame($covered, $covers->invoke(
+            $client,
+            new ZitadelResourceUrl('https://mcp.example.com/mcp'),
+            new \Nyholm\Psr7\Request('GET', $target),
+        ));
+    }
+
+    /** @return iterable<string, array{string, bool}> */
+    public static function targets(): iterable
+    {
+        $base = 'https://mcp.example.com/mcp';
+        yield 'below' => [$base . '/a/b.c', true];
+        yield 'escaped space' => [$base . '/a%20b', true];
+        yield 'encoded dots' => [$base . '/%2e%2e/other', false];
+        yield 'mixed dots' => [$base . '/.%2E/other', false];
+        yield 'one dot' => [$base . '/%2e/other', false];
+        yield 'encoded slash' => [$base . '/..%2fother', false];
+        yield 'encoded backslash' => [$base . '/..%5Cother', false];
+        yield 'the address' => [$base, true];
+        yield 'longer name' => [$base . 'x', false];
+        yield 'dots' => [$base . '/../other', false];
+        yield 'encoded path' => [$base . '/x%2F..%2F..%2Fother', false];
+        yield 'plain dot' => [$base . '/./x', false];
+    }
+
+    private function usesTheAttemptUp(): void
+    {
+        $client = $this->client();
+        $callback = $this->request(query: ['code' => 'c', 'state' => $this->startLogin($client)]);
+        $this->throws(ZitadelCallbackInvalidException::class, static fn() => $client->finish($callback, 'intruder'));
+        // The attempt is used up, also for the right owner.
+        $this->throws(ZitadelCallbackInvalidException::class, static fn() => $client->finish($callback, 'owner'));
+    }
+
+    private function connectsTheOwnerOnly(): void
+    {
+        $client = $this->client();
+        $client->finish($this->request(query: ['code' => 'c', 'state' => $this->startLogin($client)]), 'owner');
+        $client->connect(new ZitadelResourceUrl(self::SERVER), 'owner');
+        $this->throws(ZitadelLoginRequiredException::class, static fn() => $client->connect(new ZitadelResourceUrl(self::SERVER), 'another'));
+    }
+
+    /** @param class-string<\Throwable> $error */
+    private function refusesAServer(string $address, string $owner, string $error): void
+    {
+        $client = new ZitadelMcpClient($this->auth());
+        $this->throws($error, static fn() => $client->connect(new ZitadelResourceUrl($address), $owner));
+    }
+
+    private function neverDials(string $host): void
+    {
+        try {
+            new Transport($this->http())->send(new \Nyholm\Psr7\Request('GET', 'https://' . $host . '/'));
+            self::fail($host . ' was called.');
+        } catch (ZitadelServerRefusedException $e) {
+            self::assertStringContainsString('not public', $e->getMessage(), $host);
+        }
+    }
+
+    private function connected(ZitadelMcpClient $client): ClientInterface
+    {
+        $client->finish($this->request(query: ['code' => 'c', 'state' => $this->startLogin($client)]), 'owner');
+
+        return $client->connect(new ZitadelResourceUrl(self::SERVER), 'owner');
+    }
+
+    private function countsStepUpsForEachOperation(): void
+    {
+        $request = new \Nyholm\Psr7\Request('GET', self::SERVER);
+        $client = $this->client();
+        $connected = $this->connected($client);
+        // The limit counts for each operation, so a third step-up later on is still possible.
+        for ($round = 0; $round < 3; ++$round) {
+            $this->challenges = [[403, 'Bearer error="insufficient_scope", scope="more"']];
+            $client->finish($this->request(query: ['code' => 'c', 'state' => $this->newLogin($connected, $request)]), 'owner');
+            self::assertSame(200, $connected->sendRequest($request)->getStatusCode(), 'after a step-up');
+        }
+    }
+
+    private function logsInAgainAfterARefusedRenewal(): void
+    {
+        $connected = $this->connected($this->client());
+        $this->refused = true;
+        $this->challenges = [[401, 'Bearer error="invalid_token"']];
+        $this->throws(ZitadelLoginRequiredException::class, static fn() => $connected->sendRequest(new \Nyholm\Psr7\Request('GET', self::SERVER)));
+    }
+}

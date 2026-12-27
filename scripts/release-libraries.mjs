@@ -25,15 +25,17 @@ const repoRoot = fileURLToPath(new URL("..", import.meta.url));
 const GO_ROOT = "go.zitadel.com/auth";
 // The released Go modules, as folders below packages/auth-go. The root comes
 // first: the others require it.
-export const GO_MODULES = ["", "otelauth", "mcpauth", "ginauth"];
-// In publish order: the Actix crate depends on the core crate.
+export const GO_MODULES = ["", "gin"];
+// In publish order: the framework crates depend on the core crate.
 export const CRATES = [
   { name: "zitadel-auth", manifest: "Cargo.toml" },
+  { name: "zitadel-auth-axum", manifest: "axum/Cargo.toml" },
   { name: "zitadel-auth-actix", manifest: "actix/Cargo.toml" },
 ];
 export const PHP_MIRRORS = [
   { repository: "zitadel/auth-php", prefix: "packages/auth-php" },
-  { repository: "zitadel/laravel-auth", prefix: "packages/auth-php/laravel" },
+  { repository: "zitadel/auth-laravel", prefix: "packages/auth-php/laravel" },
+  { repository: "zitadel/auth-symfony", prefix: "packages/auth-php/symfony" },
 ];
 
 // Replaces the one match of `pattern`, and fails when the file no longer has
@@ -61,11 +63,13 @@ export async function syncVersions({ versions, read, write }) {
   const cargo = versions.cargo;
   const ownVersion = /^(\[package\]\n(?:(?!\[).*\n)*?version = ")[^"]*(")/m;
   await edit("packages/auth-rust/Cargo.toml", [[ownVersion, cargo]]);
-  await edit("packages/auth-rust/actix/Cargo.toml", [
-    [ownVersion, cargo],
-    // The released requirement is exact; the dev-dependency names no version.
-    [/^(zitadel-auth = \{ path = "\.\.", version = ")=?[^"]*(")/m, `=${cargo}`],
-  ]);
+  for (const name of ["axum", "actix"]) {
+    await edit(`packages/auth-rust/${name}/Cargo.toml`, [
+      [ownVersion, cargo],
+      // The released requirement is exact; the dev-dependency names no version.
+      [/^(zitadel-auth = \{ path = "\.\.", version = ")=?[^"]*(")/m, `=${cargo}`],
+    ]);
+  }
   const locked = (name) => [new RegExp(`(name = "${name}"\\nversion = ")[^"]*(")`), cargo];
   await edit(
     "packages/auth-rust/Cargo.lock",
@@ -78,7 +82,7 @@ export async function syncVersions({ versions, read, write }) {
       [/^((?:require )?\s*go\.zitadel\.com\/auth )v\S+/m, `v${versions.go}`],
     ]);
   }
-  // The Laravel package requires `zitadel/auth` at `self.version`, so
+  // The framework packages require `zitadel/auth` at `self.version`, so
   // Composer files hold no version: Packagist reads the mirror's tag.
 }
 
@@ -138,7 +142,7 @@ async function publishGo({ version, dryRun, exec, log, verify }) {
     await exec("git", ["push", "--atomic", "origin", ...missing.map((tag) => `refs/tags/${tag}`)]);
   }
   if (dryRun) {
-    log("dry run: would build a module that requires the four tagged versions");
+    log("dry run: would build a module that requires the tagged versions");
   } else {
     await verify(version);
   }

@@ -6,6 +6,7 @@ namespace Zitadel\Auth\Authorize;
 
 use Random\CryptoSafeEngine;
 use Random\Randomizer;
+use Zitadel\Auth\Failure\ZitadelCallbackInvalidException;
 use Zitadel\Auth\Internal\Base64Url;
 
 /**
@@ -29,6 +30,11 @@ final readonly class ZitadelPkceStep implements ZitadelAuthorizeStepInterface
     #[\Override]
     public function accept(ZitadelAuthorizeAnswer $answer): ZitadelAuthorizeAnswer
     {
+        // Without the verifier of the attempt the code cannot be exchanged.
+        if (($answer->verifier ?? '') === '') {
+            throw new ZitadelCallbackInvalidException('The login has no PKCE verifier.', standard: 'RFC 7636');
+        }
+
         return $answer;
     }
 }

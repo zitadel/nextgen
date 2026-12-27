@@ -93,7 +93,7 @@
         "id": 1,
         "method": "tools/list"
       },
-      "contains": "admin"
+      "contains": "open"
     },
     {
       "name": "public without a token",
@@ -490,9 +490,144 @@
           "uri": "todo://item/7"
         }
       }
+    },
+    {
+      "name": "a template serves another address",
+      "caller": "ada",
+      "status": 200,
+      "body": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "resources/read",
+        "params": {
+          "uri": "doc://public"
+        }
+      }
+    },
+    {
+      "name": "the static resource with the role",
+      "caller": "boss",
+      "status": 200,
+      "body": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "resources/read",
+        "params": {
+          "uri": "doc://secret"
+        }
+      }
+    },
+    {
+      "name": "another spelling of a static resource: doc://secret/",
+      "caller": "ada",
+      "status": 403,
+      "body": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "resources/read",
+        "params": {
+          "uri": "doc://secret/"
+        }
+      }
+    },
+    {
+      "name": "another spelling of a static resource: doc://secret?x=1",
+      "caller": "ada",
+      "status": 403,
+      "body": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "resources/read",
+        "params": {
+          "uri": "doc://secret?x=1"
+        }
+      }
+    },
+    {
+      "name": "another spelling of a static resource: doc://./secret",
+      "caller": "ada",
+      "status": 403,
+      "body": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "resources/read",
+        "params": {
+          "uri": "doc://./secret"
+        }
+      }
+    },
+    {
+      "name": "another spelling of a static resource: doc://../secret",
+      "caller": "ada",
+      "status": 403,
+      "body": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "resources/read",
+        "params": {
+          "uri": "doc://../secret"
+        }
+      }
+    },
+    {
+      "name": "another spelling of a static resource: doc:///secret",
+      "caller": "ada",
+      "status": 403,
+      "body": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "resources/read",
+        "params": {
+          "uri": "doc:///secret"
+        }
+      }
+    },
+    {
+      "name": "another spelling of a static resource: doc:/secret",
+      "caller": "ada",
+      "status": 403,
+      "body": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "resources/read",
+        "params": {
+          "uri": "doc:/secret"
+        }
+      }
+    },
+    {
+      "name": "another spelling of a static resource: doc:secret",
+      "caller": "ada",
+      "status": 403,
+      "body": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "resources/read",
+        "params": {
+          "uri": "doc:secret"
+        }
+      }
+    },
+    {
+      "name": "another spelling of a static resource: doc://%2E/secret",
+      "caller": "ada",
+      "status": 403,
+      "body": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "resources/read",
+        "params": {
+          "uri": "doc://%2E/secret"
+        }
+      }
     }
   ],
   "resources": {
+    "doc://secret": {
+      "roles": [
+        "owner"
+      ]
+    },
     "todo://secret": {
       "roles": [
         "owner"
@@ -507,6 +642,7 @@
     }
   },
   "resourceTemplates": {
+    "doc://{+path}": {},
     "todo://item/{id}": {
       "roles": [
         "owner"

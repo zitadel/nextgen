@@ -1,1 +1,6 @@
-export { hostedProxyPath, ZitadelHostedProxy, ZitadelProxyHeaders } from "./proxy.ts";
+export {
+  hostedProxyPath,
+  wellKnownPath,
+  ZitadelHostedProxy,
+  ZitadelProxyHeaders,
+} from "./proxy.ts";

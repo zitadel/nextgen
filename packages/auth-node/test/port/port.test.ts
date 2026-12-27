@@ -1,4 +1,5 @@
 import { createServices, ZitadelMemoryCache, ZitadelMemoryLocker } from "../../src/port/port.ts";
+import { diagnostics, observe } from "../../src/telemetry/channel.ts";
 
 function setup(maxEntries = 10) {
   let time = 0;
@@ -6,7 +7,9 @@ function setup(maxEntries = 10) {
   return { cache, advance: (seconds: number) => (time += seconds * 1000) };
 }
 
-describe("ZitadelMemoryCache", () => {
+const options = { leaseSeconds: 5, waitSeconds: 5 };
+
+describe("MemoryCacheExpires", () => {
   it("expires an entry", async () => {
     const { cache, advance } = setup();
     await cache.put("a", "1", 10);
@@ -14,7 +17,9 @@ describe("ZitadelMemoryCache", () => {
     advance(10);
     expect(await cache.get("a")).toBeUndefined();
   });
+});
 
+describe("MemoryCacheAddIfAbsent", () => {
   it("adds only if absent", async () => {
     const { cache, advance } = setup();
     expect(await cache.addIfAbsent("a", 10)).toBe(true);
@@ -22,7 +27,9 @@ describe("ZitadelMemoryCache", () => {
     advance(11);
     expect(await cache.addIfAbsent("a", 10)).toBe(true);
   });
+});
 
+describe("MemoryCacheRefusesWhenFull", () => {
   it("drops the oldest entry on put but fails closed on add", async () => {
     const { cache } = setup(1);
     await cache.put("a", "1", 10);
@@ -53,9 +60,7 @@ describe("ZitadelMemoryCache", () => {
   });
 });
 
-const options = { leaseSeconds: 5, waitSeconds: 5 };
-
-describe("ZitadelMemoryLocker", () => {
+describe("MemoryLockerRunsOneAtATime", () => {
   it("runs one job at a time for a key", async () => {
     const locker = new ZitadelMemoryLocker();
     const order: string[] = [];
@@ -78,13 +83,24 @@ describe("ZitadelMemoryLocker", () => {
     await expect(locker.withLock("k", async () => 1, options)).resolves.toBe(1);
   });
 
-  it("gives store_unavailable when the wait runs out", async () => {
+  it("runs fifty jobs of one key", async () => {
+    const locker = new ZitadelMemoryLocker();
+    let count = 0;
+    await Promise.all(
+      Array.from({ length: 50 }, () => locker.withLock("k", async () => ++count, options)),
+    );
+    expect(count).toBe(50);
+  });
+});
+
+describe("MemoryLockerWaiterGivesUp", () => {
+  it("gives try_again when the wait runs out", async () => {
     const locker = new ZitadelMemoryLocker();
     const gate = Promise.withResolvers<void>();
     const first = locker.withLock("k", () => gate.promise, options);
     await expect(
       locker.withLock("k", async () => 1, { leaseSeconds: 5, waitSeconds: 0.01 }),
-    ).rejects.toMatchObject({ code: "store_unavailable" });
+    ).rejects.toMatchObject({ code: "try_again" });
     const later = locker.withLock("k", async () => 2, options);
     gate.resolve();
     await first;
@@ -131,7 +147,7 @@ describe("ZitadelMemoryLocker", () => {
   });
 });
 
-describe("createServices", () => {
+describe("WithDefaults", () => {
   it("fills the defaults and freezes the result", () => {
     const services = createServices();
     expect(services.timeoutMs).toBe(10_000);
@@ -142,5 +158,29 @@ describe("createServices", () => {
   it("keeps what was passed", () => {
     const fetch = vi.fn<typeof globalThis.fetch>();
     expect(createServices({ fetch, timeoutMs: 1 })).toMatchObject({ fetch, timeoutMs: 1 });
+  });
+});
+
+describe("Observe", () => {
+  // Node has no observer in the services: it publishes on diagnostics channels.
+  it("runs the work unchanged when nothing listens", async () => {
+    await expect(observe("zitadel.none", { a: 1 }, async (seen) => seen.a)).resolves.toBe(1);
+  });
+
+  it("publishes the operation to a listener", async () => {
+    const channel = diagnostics()?.tracingChannel("zitadel.login.start");
+    if (channel === undefined) {
+      return;
+    }
+    let seen = 0;
+    const handlers = {
+      start: () => {
+        seen += 1;
+      },
+    };
+    channel.subscribe(handlers as never);
+    await observe("zitadel.login.start", {}, async () => undefined);
+    channel.unsubscribe(handlers as never);
+    expect(seen).toBe(1);
   });
 });

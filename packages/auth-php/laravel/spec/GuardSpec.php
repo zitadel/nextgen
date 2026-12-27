@@ -33,10 +33,17 @@ it('asks for a stronger login', function (): void {
     $app = zitadelOrders();
     $app->visit('/orders');
 
-    $response = $app->get('/mfa');
+    $response = $app->send('POST', '/submit');
 
     expect($response->getStatusCode())->toBe(401)
         ->and($response->headers->get('WWW-Authenticate'))->toContain('insufficient_user_authentication');
+});
+
+it('sends a browser with a weak login to a new login', function (): void {
+    $app = zitadelOrders();
+    $app->visit('/orders');
+
+    expect($app->get('/mfa')->headers->get('Location'))->toContain('acr_values=mfa');
 });
 
 it('accepts the access token of the login at an API', function (): void {

@@ -12,6 +12,14 @@ use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
  */
 final readonly class ZitadelCelSubset implements ZitadelExpressionEvaluatorInterface
 {
+    /** Refuses an expression outside the subset, before a request needs it. */
+    public function check(string $expression): void
+    {
+        if (preg_match('/^(?:true|false|null|\'[^\'\\\\]*\'|"[^"\\\\]*"|-?\d+(\.\d+)?|(token|params)(\.\??[A-Za-z_][A-Za-z0-9_]*)+)$/D', $expression) !== 1) {
+            throw new ZitadelConfigInvalidException('coaz', 'has an expression outside the subset');
+        }
+    }
+
     #[\Override]
     public function evaluate(string $expression, array $token, array $params): array
     {

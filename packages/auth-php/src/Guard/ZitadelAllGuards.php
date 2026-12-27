@@ -36,8 +36,12 @@ final readonly class ZitadelAllGuards implements ZitadelGuardInterface
         $headers = [];
         foreach ($this->guards as $guard) {
             $result = $guard->decide($request);
-            if (!$result instanceof ZitadelProceed) {
-                return $result;
+            // A renewed session of an earlier guard must reach the browser with the redirect.
+            if ($result instanceof ZitadelRedirect) {
+                return new ZitadelRedirect($result->location, [...$cookies, ...$result->cookies]);
+            }
+            if ($result instanceof ZitadelRefuse) {
+                return new ZitadelRefuse($result->status, $result->errorCode, $result->challenge, $result->problem, $result->headers, $result->previous, [...$cookies, ...$result->cookies]);
             }
             if ($result->principal !== null) {
                 $principal = $result->principal;

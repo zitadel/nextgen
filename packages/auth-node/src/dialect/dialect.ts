@@ -10,7 +10,7 @@ import {
   type ZitadelTeamId,
   type ZitadelUserId,
   type ZitadelIdpId,
-} from "../identifier/identifiers.ts";
+} from "../identifier/identifier.ts";
 import type { ZitadelClaims } from "../jose/jose.ts";
 import type { ZitadelCallOptions } from "../port/port.ts";
 
@@ -102,12 +102,12 @@ export class ZitadelPrincipal {
   }
 
   /**
-   * The authorization check of a role: in the named team, else in the own team.
-   * Without any team, a role that belongs to some team does not count.
+   * The authorization check of a role: in the named team, else in the active
+   * team. A caller without an active team holds no role.
    */
   holds(role: ZitadelRole, team: ZitadelTeamId | undefined = this.team): boolean {
     const teams = this.#roles.get(role.value);
-    return teams !== undefined && (team === undefined ? teams.length === 0 : teams.includes(team));
+    return teams !== undefined && team !== undefined && teams.includes(team);
   }
 
   /**

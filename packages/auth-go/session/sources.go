@@ -2,6 +2,11 @@ package session
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -365,9 +370,40 @@ func (m *ZitadelMemoryStore) DeleteByServerSession(_ context.Context, id identif
 
 // The cookie names of the hosted session.
 const (
-	hostedCookie = "__Host-zitadel_session"
+	serverCookie = "zitadel_session"
+	hostedCookie = "__Host-" + serverCookie
 	csrfHeader   = "X-Zitadel-CSRF"
 )
+
+// The answers of another project are remembered, so that the server is asked
+// once for them.
+const (
+	foreignFor = 5 * time.Minute
+	foreignMax = 1024
+)
+
+type foreignTokens struct {
+	mu    sync.Mutex
+	until map[[sha256.Size]byte]time.Time
+}
+
+func (f *foreignTokens) knows(token string, now time.Time) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return now.Before(f.until[sha256.Sum256([]byte(token))])
+}
+
+func (f *foreignTokens) remember(token string, now time.Time) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for key, until := range f.until {
+		if len(f.until) < foreignMax && now.Before(until) {
+			break
+		}
+		delete(f.until, key)
+	}
+	f.until[sha256.Sum256([]byte(token))] = now.Add(foreignFor)
+}
 
 // ZitadelHostedSession reads the session of the Zitadel web components. The
 // session lives at ZITADEL, and the cookie holds its token.
@@ -377,7 +413,12 @@ type ZitadelHostedSession struct {
 	client    *http.Client
 	clock     func() time.Time
 	server    *url.URL
-	names     cookieNames
+	foreign   *foreignTokens
+	// insecure is the choice for one fixed address of the application.
+	insecure   bool
+	perRequest bool
+	trust      bool
+	timeout    time.Duration
 }
 
 // NewHosted needs the project, its secret, the client and the clock. The
@@ -393,16 +434,41 @@ func NewHosted(projectID identifier.ZitadelProjectID, secret credential.ZitadelS
 		return nil, failure.ConfigInvalid("httpClient")
 	}
 	return &ZitadelHostedSession{projectID: projectID, secret: secret, client: client, clock: clock,
-		names: cookieNames{name: hostedCookie + "_" + string(projectID), secure: true}}, nil
+		timeout: config.DefaultProxyTimeout, foreign: &foreignTokens{until: map[[sha256.Size]byte]time.Time{}}}, nil
 }
 
 // ForServer returns a copy that asks this server. With insecure the cookie has
 // no __Host- prefix.
 func (h *ZitadelHostedSession) ForServer(server *url.URL, insecure bool) *ZitadelHostedSession {
 	c := *h
-	c.server = server
-	if insecure {
-		c.names = cookieNames{name: strings.TrimPrefix(h.names.name, "__Host-")}
+	c.server, c.insecure = server, insecure
+	return &c
+}
+
+// ZitadelHostedOption changes a hosted session.
+type ZitadelHostedOption func(*ZitadelHostedSession)
+
+// PerRequestOrigin reads the address of the application, and with it the cookie
+// name, from each request. Use it without a fixed redirect address.
+func PerRequestOrigin() ZitadelHostedOption {
+	return func(h *ZitadelHostedSession) { h.perRequest = true }
+}
+
+// TrustForwardedHeaders reads the address from X-Forwarded-Host and -Proto.
+func TrustForwardedHeaders() ZitadelHostedOption {
+	return func(h *ZitadelHostedSession) { h.trust = true }
+}
+
+// CallTimeout limits each call to ZITADEL. The default is five seconds.
+func CallTimeout(d time.Duration) ZitadelHostedOption {
+	return func(h *ZitadelHostedSession) { h.timeout = d }
+}
+
+// With returns a copy with the options.
+func (h *ZitadelHostedSession) With(opts ...ZitadelHostedOption) *ZitadelHostedSession {
+	c := *h
+	for _, o := range opts {
+		o(&c)
 	}
 	return &c
 }
@@ -413,8 +479,83 @@ func (h *ZitadelHostedSession) ProjectID() identifier.ZitadelProjectID { return 
 // ProjectSecret is the secret that the proxy adds to the exchange call.
 func (h *ZitadelHostedSession) ProjectSecret() credential.ZitadelSecret { return h.secret }
 
-// CookieName is the name of the cookie of the application.
-func (h *ZitadelHostedSession) CookieName() string { return h.names.name }
+// Timeout is the time limit of each call to ZITADEL.
+func (h *ZitadelHostedSession) Timeout() time.Duration { return h.timeout }
+
+// TrustsForwardedHeaders reports whether X-Forwarded headers are read.
+func (h *ZitadelHostedSession) TrustsForwardedHeaders() bool { return h.trust }
+
+func first(header http.Header, name string) string {
+	value, _, _ := strings.Cut(header.Get(name), ",")
+	return strings.TrimSpace(value)
+}
+
+// Origin is the scheme and host under which the browser reached the
+// application.
+func (h *ZitadelHostedSession) Origin(r *http.Request) (scheme, host string) {
+	scheme, host = "http", r.Host
+	if r.TLS != nil {
+		scheme = "https"
+	}
+	if h.trust {
+		if v := first(r.Header, "X-Forwarded-Proto"); v != "" {
+			scheme = strings.ToLower(v)
+		}
+		if v := first(r.Header, "X-Forwarded-Host"); v != "" {
+			host = v
+		}
+	}
+	return scheme, host
+}
+
+// secure is false only over plain http on a loopback address.
+func (h *ZitadelHostedSession) secure(r *http.Request) bool {
+	if !h.perRequest || r == nil {
+		return !h.insecure
+	}
+	scheme, host := h.Origin(r)
+	return scheme != "http" || !wire.Loopback((&url.URL{Host: host}).Hostname())
+}
+
+// escapeName keeps A-Z, a-z, 0-9, _ and -, and percent-encodes every other
+// byte, so that any project ID gives a cookie name.
+func escapeName(value string) string {
+	var out strings.Builder
+	for _, b := range []byte(value) {
+		if b == '_' || b == '-' || b >= '0' && b <= '9' || b >= 'a' && b <= 'z' || b >= 'A' && b <= 'Z' {
+			out.WriteByte(b)
+		} else {
+			fmt.Fprintf(&out, "%%%02X", b)
+		}
+	}
+	return out.String()
+}
+
+func (h *ZitadelHostedSession) cookieNames(secure bool) (own, shared string) {
+	shared = serverCookie
+	if secure {
+		shared = hostedCookie
+	}
+	return shared + "_" + escapeName(string(h.projectID)), shared
+}
+
+// Cookies are the names of the session cookie of the application and of the
+// cookie of the server, for one request.
+func (h *ZitadelHostedSession) Cookies(r *http.Request) (own, shared string) {
+	return h.cookieNames(h.secure(r))
+}
+
+// CookieName is the name of the cookie of the application at its fixed address.
+func (h *ZitadelHostedSession) CookieName() string {
+	own, _ := h.cookieNames(!h.insecure)
+	return own
+}
+
+// Cookie builds a session cookie of one request. A negative maxAge clears it,
+// and zero keeps it for the browser session.
+func (h *ZitadelHostedSession) Cookie(r *http.Request, name, value string, maxAge int) *http.Cookie {
+	return &http.Cookie{Name: name, Value: value, Path: "/", MaxAge: maxAge, Secure: h.secure(r), HttpOnly: true, SameSite: http.SameSiteLaxMode}
+}
 
 func (h *ZitadelHostedSession) call(ctx context.Context, method, path, token string, header http.Header) (wire.Response, error) {
 	if h.server == nil {
@@ -429,46 +570,226 @@ func (h *ZitadelHostedSession) call(ctx context.Context, method, path, token str
 		req.Header = header
 	}
 	req.AddCookie(&http.Cookie{Name: hostedCookie, Value: token})
-	return wire.Do(ctx, h.client, 10*time.Second, req)
+	return wire.Do(ctx, h.client, h.timeout, req)
 }
 
-// Load asks ZITADEL about the session of the cookie.
-func (h *ZitadelHostedSession) Load(r *http.Request) (ZitadelUserSession, bool, error) {
-	cookie, err := r.Cookie(h.names.name)
-	if err != nil {
-		return ZitadelUserSession{}, false, nil
-	}
-	res, err := h.call(r.Context(), http.MethodGet, "sessions/me", cookie.Value, nil)
-	if err != nil {
-		return ZitadelUserSession{}, false, err
-	}
-	if res.Status == http.StatusUnauthorized || res.Status == http.StatusForbidden || res.Status == http.StatusNotFound {
-		return ZitadelUserSession{}, false, nil
-	}
+type verdict int
+
+const (
+	undecided verdict = iota
+	live
+	anonymous
+	refused
+)
+
+type hostedAnswer struct {
+	SessionID string `json:"session_id"`
+	ProjectID string `json:"project_id"`
+	UserID    string `json:"user_id"`
+	ExpiresAt string `json:"expires_at"`
+	User      struct {
+		Identifier         string `json:"identifier"`
+		IdentifierProperty string `json:"identifier_property"`
+		Display            string `json:"display"`
+	} `json:"user"`
+}
+
+func errorCode(body []byte) string {
 	var answer struct {
-		SessionID string    `json:"session_id"`
-		ProjectID string    `json:"project_id"`
-		UserID    string    `json:"user_id"`
-		ExpiresAt time.Time `json:"expires_at"`
+		Code string `json:"code"`
 	}
-	if err := wire.JSON(res, &answer); err != nil {
-		return ZitadelUserSession{}, false, err
+	_ = json.Unmarshal(body, &answer)
+	return answer.Code
+}
+
+// judge reads the answer of GET sessions/me.
+func (h *ZitadelHostedSession) judge(token string, res wire.Response) (hostedAnswer, verdict) {
+	var answer hostedAnswer
+	switch {
+	case res.Status == http.StatusUnauthorized,
+		res.Status == http.StatusNotFound && errorCode(res.Body) == "sess.not_found":
+		return answer, refused
+	case res.Status == http.StatusForbidden && errorCode(res.Body) == "sess.project_mismatch":
+		h.foreign.remember(token, h.clock())
+		return answer, anonymous
+	case res.Status != http.StatusOK || json.Unmarshal(res.Body, &answer) != nil:
+		return hostedAnswer{}, undecided
+	case answer.ProjectID != string(h.projectID):
+		h.foreign.remember(token, h.clock())
+		return answer, anonymous
 	}
-	// A session of another project does not count.
-	if answer.ProjectID != string(h.projectID) || answer.UserID == "" ||
-		(!answer.ExpiresAt.IsZero() && !h.clock().Before(answer.ExpiresAt)) {
-		return ZitadelUserSession{}, false, nil
+	if expires, err := time.Parse(time.RFC3339, answer.ExpiresAt); answer.UserID == "" || err == nil && !h.clock().Before(expires) {
+		return answer, anonymous
 	}
-	token, err := credential.NewAccessToken(cookie.Value)
+	return answer, live
+}
+
+func (h *ZitadelHostedSession) lifetime(answer hostedAnswer) int {
+	expires, err := time.Parse(time.RFC3339, answer.ExpiresAt)
 	if err != nil {
-		return ZitadelUserSession{}, false, nil
+		return 0
+	}
+	return max(1, int(expires.Sub(h.clock())/time.Second))
+}
+
+// stored is the token of the request: the one of the cookie of the application,
+// else the one of the cookie of the server.
+func (h *ZitadelHostedSession) stored(r *http.Request) (name, token string, shared bool) {
+	own, server := h.Cookies(r)
+	if c, err := r.Cookie(own); err == nil && c.Value != "" {
+		return own, c.Value, false
+	}
+	if c, err := r.Cookie(server); err == nil && c.Value != "" {
+		return server, c.Value, true
+	}
+	return "", "", false
+}
+
+// probe asks ZITADEL about the session of the request. It gives a cookie to set
+// when the session is copied from the cookie of the server or when it is
+// refused, and server_unavailable when nothing could be decided.
+func (h *ZitadelHostedSession) probe(r *http.Request) (ZitadelUserSession, bool, []*http.Cookie, error) {
+	var none ZitadelUserSession
+	name, value, shared := h.stored(r)
+	if value == "" || h.foreign.knows(value, h.clock()) {
+		return none, false, nil, nil
+	}
+	token, err := credential.NewAccessToken(value)
+	if err != nil {
+		return none, false, nil, nil
+	}
+	res, err := h.call(r.Context(), http.MethodGet, "sessions/me", value, nil)
+	if err != nil {
+		if errors.Is(err, failure.CodeConfigInvalid) {
+			return none, false, nil, err
+		}
+		return none, false, nil, failure.New(failure.CodeServerUnavailable, failure.Cause(err))
+	}
+	answer, decided := h.judge(value, res)
+	switch decided {
+	case undecided:
+		return none, false, nil, failure.New(failure.CodeServerUnavailable, failure.Cause(fmt.Errorf("status %d", res.Status)))
+	case refused:
+		return none, false, []*http.Cookie{h.Cookie(r, name, "", -1)}, nil
+	case anonymous:
+		return none, false, nil, nil
 	}
 	s := ZitadelUserSession{
 		ID: identifier.ZitadelSessionID(answer.SessionID), UserID: identifier.ZitadelUserID(answer.UserID),
-		ServerSessionID: identifier.ZitadelServerSessionID(answer.SessionID), stored: true, clock: h.clock,
+		ServerSessionID: identifier.ZitadelServerSessionID(answer.SessionID),
+		Identifier:      answer.User.Identifier, IdentifierProperty: answer.User.IdentifierProperty, Display: answer.User.Display,
+		stored: true, clock: h.clock,
 	}
-	s.Tokens.AccessToken, s.Tokens.ExpiresAt = token, answer.ExpiresAt
-	return s, true, nil
+	s.Tokens.AccessToken = token
+	s.Tokens.ExpiresAt, _ = time.Parse(time.RFC3339, answer.ExpiresAt)
+	var cookies []*http.Cookie
+	if shared {
+		own, _ := h.Cookies(r)
+		cookies = []*http.Cookie{h.Cookie(r, own, value, h.lifetime(answer))}
+	}
+	return s, true, cookies, nil
+}
+
+// Load asks ZITADEL about the session of the request.
+func (h *ZitadelHostedSession) Load(r *http.Request) (ZitadelUserSession, bool, error) {
+	s, found, _, err := h.probe(r)
+	return s, found, err
+}
+
+// Copy is the cookie of the application for a session that the cookie of the
+// server holds, from the answer of GET sessions/me. It is nil when the answer
+// signs in no user of this project.
+func (h *ZitadelHostedSession) Copy(r *http.Request, token string, status int, body []byte) *http.Cookie {
+	answer, decided := h.judge(token, wire.Response{Status: status, Body: body})
+	if decided != live {
+		return nil
+	}
+	own, _ := h.Cookies(r)
+	return h.Cookie(r, own, token, h.lifetime(answer))
+}
+
+// Retire reports whether the cookie of the server must be cleared when the
+// application signs a user in or out: it holds a session of this project, which
+// a sign-out also ends, or a dead one. A session of another project, and one
+// that the server says nothing about, stays.
+func (h *ZitadelHostedSession) Retire(ctx context.Context, token string, signOut bool) bool {
+	if isJWT(token) {
+		return false
+	}
+	res, err := h.call(ctx, http.MethodGet, "sessions/me", token, nil)
+	if err != nil {
+		return false
+	}
+	switch res.Status {
+	case http.StatusUnauthorized:
+		return true
+	case http.StatusNotFound, http.StatusForbidden:
+		return errorCode(res.Body) == "sess.not_found"
+	}
+	var answer hostedAnswer
+	if res.Status != http.StatusOK || json.Unmarshal(res.Body, &answer) != nil || answer.ProjectID != string(h.projectID) {
+		return false
+	}
+	if signOut {
+		// The browser drops the cookie also when the server does not answer.
+		_ = h.revoke(ctx, token)
+	}
+	return true
+}
+
+// isJWT reports whether a token has the form of a JWT: a header with an
+// algorithm, then two more parts.
+func isJWT(token string) bool {
+	parts := strings.Split(token, ".")
+	if len(parts) < 3 {
+		return false
+	}
+	raw, err := base64.RawURLEncoding.DecodeString(parts[0])
+	var header struct {
+		Alg string `json:"alg"`
+	}
+	return err == nil && json.Unmarshal(raw, &header) == nil && header.Alg != ""
+}
+
+// revoke ends a session at ZITADEL. A sign-out needs the CSRF token.
+func (h *ZitadelHostedSession) revoke(ctx context.Context, token string) error {
+	res, err := h.call(ctx, http.MethodGet, "sessions/me/csrf", token, nil)
+	if err != nil {
+		return err
+	}
+	if res.Status == http.StatusUnauthorized {
+		return nil
+	}
+	var csrf struct {
+		Token string `json:"csrf_token"`
+	}
+	if err := wire.JSON(res, &csrf); err != nil {
+		return err
+	}
+	res, err = h.call(ctx, http.MethodDelete, "sessions/me", token, http.Header{csrfHeader: {csrf.Token}})
+	if err != nil {
+		return err
+	}
+	if res.Status >= 300 && res.Status != http.StatusUnauthorized && res.Status != http.StatusNotFound {
+		return wire.Refused(res)
+	}
+	return nil
+}
+
+// SignOut ends the session of the request and returns the cookies to clear,
+// also the one of the server when it holds a session of this project. The
+// cookies are cleared also when ZITADEL does not answer.
+func (h *ZitadelHostedSession) SignOut(r *http.Request) []*http.Cookie {
+	own, server := h.Cookies(r)
+	var cookies []*http.Cookie
+	if c, err := r.Cookie(own); err == nil && c.Value != "" {
+		_ = h.revoke(r.Context(), c.Value)
+		cookies = append(cookies, h.Cookie(r, own, "", -1))
+	}
+	if c, err := r.Cookie(server); err == nil && c.Value != "" && h.Retire(r.Context(), c.Value, true) {
+		cookies = append(cookies, h.Cookie(r, server, "", -1))
+	}
+	return cookies
 }
 
 // Save changes nothing, because ZITADEL holds the session.
@@ -478,30 +799,12 @@ func (h *ZitadelHostedSession) Save(context.Context, ZitadelUserSession) ([]*htt
 
 // End ends the session at ZITADEL and clears the cookie.
 func (h *ZitadelHostedSession) End(ctx context.Context, s ZitadelUserSession) ([]*http.Cookie, error) {
-	clear := []*http.Cookie{h.names.cookie(h.names.name, "", -1)}
-	token := s.Tokens.AccessToken.Reveal()
-	if token == "" {
-		return clear, nil
-	}
-	res, err := h.call(ctx, http.MethodGet, "sessions/me/csrf", token, nil)
-	if err != nil {
-		return nil, err
-	}
-	if res.Status == http.StatusUnauthorized {
-		return clear, nil
-	}
-	var csrf struct {
-		Token string `json:"csrf_token"`
-	}
-	if err := wire.JSON(res, &csrf); err != nil {
-		return nil, err
-	}
-	res, err = h.call(ctx, http.MethodDelete, "sessions/me", token, http.Header{csrfHeader: {csrf.Token}})
-	if err != nil {
-		return nil, err
-	}
-	if res.Status >= 300 && res.Status != http.StatusUnauthorized && res.Status != http.StatusNotFound {
-		return nil, wire.Refused(res)
+	name := h.CookieName()
+	clear := []*http.Cookie{h.Cookie(nil, name, "", -1)}
+	if token := s.Tokens.AccessToken.Reveal(); token != "" {
+		if err := h.revoke(ctx, token); err != nil {
+			return nil, err
+		}
 	}
 	return clear, nil
 }

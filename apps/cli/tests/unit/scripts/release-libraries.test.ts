@@ -60,33 +60,35 @@ describe("library release", () => {
     });
 
     expect(written.get("packages/auth-rust/Cargo.toml")).toContain('\nversion = "1.3.0"');
-    expect(written.get("packages/auth-rust/actix/Cargo.toml")).toContain(
-      'zitadel-auth = { path = "..", version = "=1.3.0" }',
-    );
-    expect(written.get("packages/auth-rust/Cargo.lock")).toContain(
-      'name = "zitadel-auth-actix"\nversion = "1.3.0"',
-    );
-    for (const module of ["otelauth", "mcpauth", "ginauth"]) {
+    for (const framework of ["axum", "actix"]) {
+      expect(written.get(`packages/auth-rust/${framework}/Cargo.toml`)).toContain(
+        'zitadel-auth = { path = "..", version = "=1.3.0" }',
+      );
+      expect(written.get("packages/auth-rust/Cargo.lock")).toContain(
+        `name = "zitadel-auth-${framework}"\nversion = "1.3.0"`,
+      );
+    }
+    for (const module of ["gin"]) {
       expect(written.get(`packages/auth-go/${module}/go.mod`)).toContain(
         "go.zitadel.com/auth v1.2.0",
       );
     }
   });
 
-  it("dry-runs four Go tags, the crates in order and two mirror pushes", async () => {
+  it("dry-runs two Go tags, the crates in order and three mirror pushes", async () => {
     const { commands, lines } = await publish({ dryRun: true });
 
     expect(commands).toEqual([]);
     expect(lines).toEqual([
       "dry run: would push Go tag packages/auth-go/v1.2.0",
-      "dry run: would push Go tag packages/auth-go/otelauth/v1.2.0",
-      "dry run: would push Go tag packages/auth-go/mcpauth/v1.2.0",
-      "dry run: would push Go tag packages/auth-go/ginauth/v1.2.0",
-      "dry run: would build a module that requires the four tagged versions",
+      "dry run: would push Go tag packages/auth-go/gin/v1.2.0",
+      "dry run: would build a module that requires the tagged versions",
       "dry run: would publish crate zitadel-auth 1.3.0",
+      "dry run: would publish crate zitadel-auth-axum 1.3.0",
       "dry run: would publish crate zitadel-auth-actix 1.3.0",
       "dry run: would push packages/auth-php to zitadel/auth-php with tag v1.4.0",
-      "dry run: would push packages/auth-php/laravel to zitadel/laravel-auth with tag v1.4.0",
+      "dry run: would push packages/auth-php/laravel to zitadel/auth-laravel with tag v1.4.0",
+      "dry run: would push packages/auth-php/symfony to zitadel/auth-symfony with tag v1.4.0",
     ]);
   });
 

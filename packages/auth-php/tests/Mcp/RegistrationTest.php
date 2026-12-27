@@ -1,0 +1,133 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Zitadel\Auth\Tests\Mcp;
+
+use PHPUnit\Framework\Attributes\DataProvider;
+use Zitadel\Auth\Credential\ZitadelPublicCredential;
+use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
+use Zitadel\Auth\Identifier\ZitadelClientId;
+use Zitadel\Auth\Identifier\ZitadelIssuer;
+use Zitadel\Auth\Mcp\ZitadelClientDocument;
+use Zitadel\Auth\Mcp\ZitadelClientDocumentHandler;
+use Zitadel\Auth\Mcp\ZitadelClientInfo;
+use Zitadel\Auth\Mcp\ZitadelFixedRegistration;
+use Zitadel\Auth\Mcp\ZitadelRegisteredClient;
+use Zitadel\Auth\Metadata\ZitadelServerMetadata;
+
+final class RegistrationTest extends McpTestCase
+{
+    #[DataProvider('clientDocumentCases')]
+    public function testClientDocument(\Closure $case): void
+    {
+        $case($this);
+    }
+
+    /** @return iterable<string, array{\Closure(self): void}> */
+    public static function clientDocumentCases(): iterable
+    {
+        yield 'describes a public client' => [static fn(self $t) => $t->describesAPublicClientForServersThatReadDocuments()];
+        foreach (self::badIds() as $name => $row) {
+            yield 'bad address: ' . self::named($name, $row) => [static fn(self $t) => $t->refusesABadAddress(...$row)];
+        }
+        yield 'a negative cache time' => [static fn(self $t) => $t->refusesANegativeCacheTime()];
+        yield 'the key of its signer' => [static fn(self $t) => $t->publishesTheKeyOfItsSigner()];
+        yield 'needs a redirect address' => [static fn(self $t) => $t->needsARedirectAddress()];
+        yield 'readers only' => [static fn(self $t) => $t->servesTheDocumentToReadersOnly()];
+        yield 'the cache time' => [static fn(self $t) => $t->saysHowLongToCache()];
+        yield 'its login server only' => [static fn(self $t) => $t->appliesToItsLoginServerOnly()];
+        yield 'id and credential' => [static fn(self $t) => $t->keepsIdAndCredential()];
+    }
+
+    private function describesAPublicClientForServersThatReadDocuments(): void
+    {
+        $document = new ZitadelClientDocument('https://app.test/client.json', new ZitadelClientInfo('App', ['https://app.test/cb']));
+        $issuer = new ZitadelIssuer('https://a.test');
+        $reads = ZitadelServerMetadata::fromArray($issuer, ['issuer' => 'https://a.test', 'client_id_metadata_document_supported' => true]);
+
+        self::assertSame('none', $document->jsonSerialize()['token_endpoint_auth_method']);
+        self::assertSame('https://app.test/client.json', $document->client($reads)?->clientId->value);
+        self::assertNull($document->client(ZitadelServerMetadata::fromArray($issuer, ['issuer' => 'https://a.test'])));
+    }
+
+    private function refusesABadAddress(string $url): void
+    {
+        $this->throws(ZitadelConfigInvalidException::class, fn() => new ZitadelClientDocument($url, new ZitadelClientInfo('App', ['https://app.test/cb'])));
+    }
+
+    /** @return iterable<array{string}> */
+    public static function badIds(): iterable
+    {
+        yield ['http://app.test/client.json'];
+        yield ['https://app.test'];
+        yield ['https://app.test/'];
+        yield ['https://app.test/a/../b'];
+        yield ['https://user@app.test/c'];
+        yield ['https://app.test/c#f'];
+    }
+
+    private function refusesANegativeCacheTime(): void
+    {
+        $negative = new \DateInterval('PT1H');
+        $negative->invert = 1;
+        $this->throws(\Zitadel\Auth\Failure\ZitadelConfigInvalidException::class, fn() => new ZitadelClientDocument('https://app.example.com/client.json', new \Zitadel\Auth\Mcp\ZitadelClientInfo('App', ['https://app.example.com/cb']), $negative));
+    }
+
+    private function publishesTheKeyOfItsSigner(): void
+    {
+        $key = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
+        self::assertNotFalse($key);
+        openssl_pkey_export($key, $pem);
+        self::assertIsString($pem);
+        $signer = new \Zitadel\Auth\Jose\ZitadelPemSigner(new \Zitadel\Auth\Credential\ZitadelSecret($pem), 'ES256');
+        $document = new ZitadelClientDocument(
+            'https://app.example.com/client.json',
+            new \Zitadel\Auth\Mcp\ZitadelClientInfo('App', ['https://app.example.com/cb']),
+            signer: $signer,
+        )->jsonSerialize();
+
+        self::assertSame('private_key_jwt', $document['token_endpoint_auth_method']);
+        self::assertArrayHasKey('jwks', $document);
+    }
+
+    private function needsARedirectAddress(): void
+    {
+        $this->throws(ZitadelConfigInvalidException::class, fn() => new ZitadelClientInfo('App', []));
+    }
+
+    private function servesTheDocumentToReadersOnly(): void
+    {
+        $document = new ZitadelClientDocument('https://app.test/c', new ZitadelClientInfo('App', ['https://app.test/cb']));
+        $handler = new ZitadelClientDocumentHandler($document, $this->http());
+
+        self::assertStringContainsString('"client_id":"https://app.test/c"', (string) $handler->handle($this->request())->getBody());
+        self::assertSame(405, $handler->handle($this->request(method: 'POST'))->getStatusCode());
+    }
+
+    private function appliesToItsLoginServerOnly(): void
+    {
+        $registration = new ZitadelFixedRegistration(new ZitadelIssuer('https://a.test'), new ZitadelClientId('c'));
+        $metadata = static fn(string $i): ZitadelServerMetadata => ZitadelServerMetadata::fromArray(new ZitadelIssuer($i), ['issuer' => $i]);
+
+        self::assertSame('c', $registration->client($metadata('https://a.test'))?->clientId->value);
+        self::assertNull($registration->client($metadata('https://b.test')));
+    }
+
+    private function keepsIdAndCredential(): void
+    {
+        $id = new ZitadelClientId('c');
+
+        self::assertSame($id, new ZitadelRegisteredClient($id, new ZitadelPublicCredential($id))->clientId);
+    }
+
+    private function saysHowLongToCache(): void
+    {
+        $cached = new ZitadelClientDocumentHandler(
+            new ZitadelClientDocument('https://a.example.com/oauth/client.json', new ZitadelClientInfo('Agent', ['https://a.example.com/cb']), new \DateInterval('PT1M')),
+            $this->http(),
+        );
+
+        self::assertSame('public, max-age=60', $cached->handle($this->request())->getHeaderLine('Cache-Control'));
+    }
+}

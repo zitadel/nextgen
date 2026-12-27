@@ -6,6 +6,7 @@ use actix_web::{App, test, web};
 use serde_json::json;
 use zitadel_auth::auth::ZitadelAuth;
 use zitadel_auth::config::ZitadelAuthConfig;
+use zitadel_auth::port::ZitadelHttpClient as _;
 use zitadel_auth::session::ZitadelMemoryStore;
 use zitadel_auth::testkit::{ZitadelFakeIssuer, ZitadelFakeUser, ZitadelFixedClock};
 use zitadel_auth_actix::{
@@ -178,4 +179,156 @@ async fn a_logout_message_ends_the_stored_session() {
 
     assert_eq!(sent.status().as_u16(), 200);
     assert_ne!(get_me!(app, cookie).status().as_u16(), 200);
+}
+
+async fn refresh_token(session: ZitadelCurrentSession) -> String {
+    let token = session.tokens.refresh_token.as_ref();
+    token.map_or_else(String::new, |token| token.reveal().to_owned())
+}
+
+#[actix_web::test]
+async fn a_refused_renewal_clears_the_cookie_of_a_stored_session() {
+    let (auth, issuer, clock) = auth(true);
+    let app = test::init_service(
+        App::new()
+            .configure(configure(auth.clone()))
+            .service(
+                web::resource("/me")
+                    .wrap(ZitadelRequire::new(auth.guards().login().unwrap()))
+                    .to(refresh_token),
+            )
+            .wrap(ZitadelSessionMiddleware::new(auth.clone())),
+    )
+    .await;
+    let cookie = log_in!(app, issuer);
+    let token = test::read_body(get_me!(app, cookie)).await;
+    let revoke = http::Request::post(format!("{}/revoke", ZitadelFakeIssuer::ISSUER))
+        .body(bytes::Bytes::from([&b"token="[..], &token].concat()))
+        .unwrap();
+    issuer.send(revoke).await.unwrap();
+    clock.advance(std::time::Duration::from_secs(7200));
+
+    let response = get_me!(app, cookie);
+
+    assert!(
+        response
+            .headers()
+            .get_all(SET_COOKIE)
+            .any(|v| v.to_str().unwrap().starts_with("zitadel-session=;"))
+    );
+}
+
+#[actix_web::test]
+async fn the_paths_of_the_hosted_login_reach_the_server() {
+    let transport = zitadel_auth::testkit::ZitadelScriptedTransport::default();
+    let config = zitadel_auth::config::ZitadelAuthConfig::hosted(
+        "https://zitadel.test".parse().unwrap(),
+        "abc".parse().unwrap(),
+        zitadel_auth::credential::ZitadelSecret::new("x"),
+    );
+    let auth = ZitadelAuth::builder(config)
+        .http_client(transport.clone())
+        .build()
+        .unwrap();
+    let app = actix_web::test::init_service(actix_web::App::new().configure(configure(auth))).await;
+    for (path, upstream) in [
+        ("/__nextgen/api/v1/x", "/api/v1/x"),
+        (
+            "/.well-known/oauth-authorization-server/__nextgen/oauth/abc",
+            "/.well-known/oauth-authorization-server/oauth/abc",
+        ),
+    ] {
+        transport.answer(200, &serde_json::json!({}));
+        let request = actix_web::test::TestRequest::get().uri(path).to_request();
+
+        let answer = actix_web::test::call_service(&app, request).await;
+
+        assert_eq!(answer.status().as_u16(), 200, "{path}");
+        let (_, address, _) = transport.requests().pop().unwrap();
+        assert_eq!(address, format!("https://zitadel.test{upstream}"));
+    }
+}
+
+/// A hosted application with a public and a guarded page.
+macro_rules! hosted_app {
+    ($transport:expr) => {{
+        let config = zitadel_auth::config::ZitadelAuthConfig::hosted(
+            "https://zitadel.test".parse().unwrap(),
+            "abc".parse().unwrap(),
+            zitadel_auth::credential::ZitadelSecret::new("x"),
+        );
+        let auth = ZitadelAuth::builder(config)
+            .http_client($transport.clone())
+            .build()
+            .unwrap();
+        test::init_service(
+            App::new()
+                .service(
+                    web::resource("/me")
+                        .wrap(ZitadelRequire::new(auth.guards().login().unwrap()))
+                        .to(me),
+                )
+                .service(web::resource("/public").to(|| async { "public" }))
+                .wrap(ZitadelSessionMiddleware::new(auth)),
+        )
+        .await
+    }};
+}
+
+const LIVE: &str = r#"{"session_id":"s","user_id":"ada","project_id":"abc"}"#;
+
+fn carrying(path: &str, cookie: &str) -> test::TestRequest {
+    test::TestRequest::get()
+        .uri(path)
+        .insert_header(("host", "app.test"))
+        .insert_header((COOKIE, format!("{cookie}=tok")))
+}
+
+#[actix_web::test]
+async fn a_hosted_server_that_cannot_be_asked_keeps_public_pages() {
+    let transport = zitadel_auth::testkit::ZitadelScriptedTransport::default();
+    let app = hosted_app!(transport);
+    for (path, status) in [("/public", 200), ("/me", 503)] {
+        let before = transport.requests().len();
+        transport.answer(500, &json!({}));
+        let request = carrying(path, "__Host-zitadel_session_abc").to_request();
+
+        let answer = test::call_service(&app, request).await;
+
+        assert_eq!(answer.status().as_u16(), status, "{path}");
+        assert_eq!(cookies(&answer), "", "{path}");
+        assert_eq!(transport.requests().len(), before + 1, "{path}");
+    }
+}
+
+#[actix_web::test]
+async fn a_copied_shared_session_is_for_one_browser() {
+    let transport = zitadel_auth::testkit::ZitadelScriptedTransport::default();
+    let app = hosted_app!(transport);
+    transport.answer(200, &serde_json::from_str(LIVE).unwrap());
+    let request = carrying("/me", "__Host-zitadel_session").to_request();
+
+    let answer = test::call_service(&app, request).await;
+
+    assert_eq!(answer.status().as_u16(), 200);
+    assert_eq!(cookies(&answer), "__Host-zitadel_session_abc=tok");
+    assert_eq!(
+        answer.headers().get("cache-control").unwrap(),
+        "private, no-store"
+    );
+}
+
+#[actix_web::test]
+async fn a_forwarded_host_is_not_believed_without_trust() {
+    let transport = zitadel_auth::testkit::ZitadelScriptedTransport::default();
+    let app = hosted_app!(transport);
+    transport.answer(200, &serde_json::from_str(LIVE).unwrap());
+    let request = carrying("/me", "__Host-zitadel_session")
+        .insert_header(("x-forwarded-host", "127.0.0.1"))
+        .insert_header(("x-forwarded-proto", "http"))
+        .to_request();
+
+    let answer = test::call_service(&app, request).await;
+
+    assert_eq!(cookies(&answer), "__Host-zitadel_session_abc=tok");
 }

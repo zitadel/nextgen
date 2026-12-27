@@ -1,12 +1,11 @@
 use std::sync::Arc;
 
 use axum::Router;
+use rmcp::transport::streamable_http_server::StreamableHttpServerConfig;
 use rmcp::transport::streamable_http_server::session::local::LocalSessionManager;
-use rmcp::transport::streamable_http_server::{StreamableHttpServerConfig, StreamableHttpService};
 use rmcp::{ServerHandler, tool, tool_handler, tool_router};
-use tower_layer::Layer as _;
 use zitadel_auth::dialect::ZitadelPrincipalKind;
-use zitadel_auth::mcp::ZitadelMcpGate;
+use zitadel_auth::mcp::{ZitadelMcpGate, ZitadelMcpServer};
 
 use crate::fixture::{API, App, app};
 
@@ -33,17 +32,17 @@ pub fn serve_mcp(app: &mut App) -> String {
         .resource_url(address.parse().unwrap())
         .audiences([API.parse().unwrap()])
         .callers([ZitadelPrincipalKind::User, ZitadelPrincipalKind::Service])
-        .build(|| Ok(Orders))
+        .build()
         .unwrap();
-    let service = StreamableHttpService::new(
-        || Ok(Orders),
+    let service = gate.serve(
+        |_| Ok(ZitadelMcpServer::new(Orders)),
         Arc::new(LocalSessionManager::default()),
         StreamableHttpServerConfig::default(),
     );
     app.serve(
         Router::new()
             .route_service("/.well-known/oauth-protected-resource/mcp", gate.metadata())
-            .route_service("/mcp", gate.layer(service)),
+            .route_service("/mcp", service),
     );
     address
 }

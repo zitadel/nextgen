@@ -9,7 +9,7 @@ import {
 } from "@opentelemetry/api";
 
 import { ZitadelAuthError } from "../failure/failure.ts";
-import { ZitadelAttributes as names } from "./attributes.ts";
+import { ZitadelAttributes as names } from "./telemetry.ts";
 import { cacheChannel, diagnostics, type ZitadelOperation } from "./channel.ts";
 
 const scope = "@zitadel/auth";

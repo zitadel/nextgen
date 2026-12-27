@@ -1,5 +1,5 @@
 import { ZitadelV5Dialect } from "../src/dialect/dialect.ts";
-import { ZitadelResourceUrl } from "../src/identifier/identifiers.ts";
+import { ZitadelResourceUrl } from "../src/identifier/identifier.ts";
 import { api, application, logIn, logInWith, stored } from "./fixture.ts";
 
 const resource = ZitadelResourceUrl.from(api);

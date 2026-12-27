@@ -6,14 +6,15 @@ namespace Zitadel\Auth\Guard;
 
 use Psr\Http\Message\ServerRequestInterface;
 use Zitadel\Auth\Dialect\ZitadelPrincipal;
-use Zitadel\Auth\Failure\ZitadelAuthException;
 use Zitadel\Auth\Failure\ZitadelChallenge;
 use Zitadel\Auth\Failure\ZitadelErrorCode;
+use Zitadel\Auth\Failure\ZitadelTemporaryException;
 use Zitadel\Auth\Identifier\ZitadelRole;
 use Zitadel\Auth\Identifier\ZitadelScope;
 use Zitadel\Auth\Identifier\ZitadelTeamId;
 use Zitadel\Auth\Permission\ZitadelAction;
 use Zitadel\Auth\Permission\ZitadelDeciderInterface;
+use Zitadel\Auth\Permission\ZitadelObjectRef;
 use Zitadel\Auth\Permission\ZitadelQuestion;
 
 /**
@@ -25,6 +26,7 @@ final readonly class ZitadelPermissionGuard implements ZitadelGuardInterface
         private ZitadelDeciderInterface $decider,
         private ZitadelRole|ZitadelScope|ZitadelAction $subject,
         private ?ZitadelTeamId $team = null,
+        private ?ZitadelObjectRef $object = null,
     ) {}
 
     #[\Override]
@@ -35,9 +37,12 @@ final readonly class ZitadelPermissionGuard implements ZitadelGuardInterface
             return new ZitadelRefuse(401, ZitadelErrorCode::LoginRequired);
         }
         try {
-            $answers = $this->decider->decide([new ZitadelQuestion($principal, $this->subject, team: $this->team)]);
-        } catch (ZitadelAuthException $e) {
+            $answers = $this->decider->decide([new ZitadelQuestion($principal, $this->subject, $this->object, $this->team)]);
+        } catch (ZitadelTemporaryException $e) {
             return new ZitadelRefuse(503, $e->errorCode, headers: ['Retry-After' => '5'], previous: $e);
+        } catch (\Throwable $e) {
+            // A decider that fails never allows anything.
+            return new ZitadelRefuse(403, ZitadelErrorCode::PermissionMissing, previous: $e);
         }
         if (count($answers) !== 1 || !$answers[0]->allowed) {
             $challenge = $this->subject instanceof ZitadelScope

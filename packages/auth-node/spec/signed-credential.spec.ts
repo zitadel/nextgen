@@ -2,7 +2,7 @@ import { faked } from "./fixture.ts";
 import { generateKeyPairSync } from "node:crypto";
 
 import { ZitadelSignedCredential } from "../src/credential/credential.ts";
-import { ZitadelKeyId } from "../src/identifier/identifiers.ts";
+import { ZitadelKeyId } from "../src/identifier/identifier.ts";
 import { ZitadelPemSigner } from "../src/jose/jose.ts";
 import { application } from "./fixture.ts";
 

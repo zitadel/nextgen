@@ -1,109 +1,348 @@
+import { readFileSync } from "node:fs";
 import { ZitadelSecret } from "../../src/credential/credential.ts";
-import { ZitadelProjectId } from "../../src/identifier/identifiers.ts";
+import { ZitadelProjectId } from "../../src/identifier/identifier.ts";
 import { ZitadelHostedProxy, ZitadelProxyHeaders } from "../../src/proxy/proxy.ts";
-import { ZitadelHostedSession } from "../../src/session/hosted.ts";
+import { ZitadelHostedSession } from "../../src/session/sources.ts";
 
-const projectSecret = ZitadelSecret.from("p".repeat(32));
+const vectors = JSON.parse(
+  readFileSync(new URL("../../../auth-testdata/vectors/hosted.json", import.meta.url), "utf8"),
+) as {
+  readonly proxyPaths: { readonly forwarded: string[]; readonly refused: string[] };
+  readonly forwardedFor: readonly {
+    readonly name: string;
+    readonly trust: boolean;
+    readonly peer: string;
+    readonly sent: string;
+    readonly forwarded: string;
+  }[];
+};
 
-function proxy(answer: () => Response | Promise<Response> = () => new Response("ok")) {
-  const seen: Request[] = [];
-  const hosted = new ZitadelHostedSession({
-    projectId: ZitadelProjectId.from("proj-1"),
-    projectSecret,
-    fetch: async (input, init) => {
-      seen.push(new Request(input, init));
-      return answer();
-    },
-  }).forServer("https://zitadel.example.com", false);
-  const made = new ZitadelHostedProxy({
-    hosted,
-    server: "https://zitadel.example.com",
-    app: "https://app.example.com/auth/callback",
-  });
-  const call = (path: string, init?: RequestInit) =>
-    made.fetch(new Request(`https://app.example.com${path}`, init));
-  return { call, seen };
+const exchange = "/__nextgen/api/v1/projects/abc/sessions/exchange";
+const probe = "/__nextgen/api/v1/projects/abc/sessions/me";
+const own = "__Host-zitadel_session_abc";
+const shared = "__Host-zitadel_session";
+const answer = {
+  session_id: "s",
+  project_id: "abc",
+  user_id: "ada",
+  expires_at: "2100-01-01T00:00:00Z",
+};
+
+interface Setup {
+  // `null` reads the address of the application from each request.
+  readonly app?: string | null;
+  readonly loginPath?: string;
+  readonly trust?: boolean;
+  readonly timeoutMs?: number;
+  readonly peer?: string;
+  readonly project?: string;
+  readonly reply?: (request: Request, signal: AbortSignal) => Response | Promise<Response>;
 }
 
-const exchange = "/__nextgen/api/v1/projects/proj-1/sessions/exchange";
-
-describe("ZitadelHostedProxy", () => {
-  it("adds the project secret to the exchange of the own origin only", async () => {
-    const { call, seen } = proxy();
-    await call(exchange, { method: "POST", body: "{}", headers: { authorization: "Bearer x" } });
-    await call(exchange, {
-      method: "POST",
-      body: "{}",
-      headers: { "sec-fetch-site": "cross-site" },
-    });
-    await call("/__nextgen/api/v1/projects/proj-1", { headers: { authorization: "Bearer x" } });
-    expect(seen.map((one) => one.headers.get("authorization"))).toEqual([
-      `Bearer ${"p".repeat(32)}`,
-      null,
-      null,
-    ]);
-    expect(seen[0]?.url).toBe(
-      "https://zitadel.example.com/api/v1/projects/proj-1/sessions/exchange",
+// A ZITADEL behind a proxy.
+function world(setup: Setup = {}) {
+  const got: Request[] = [];
+  const hosted = new ZitadelHostedSession({
+    projectId: ZitadelProjectId.from(setup.project ?? "abc"),
+    projectSecret: ZitadelSecret.from("project-secret"),
+    fetch: async (input, init) => {
+      const request = new Request(input, init);
+      got.push(request);
+      return setup.reply?.(request, init?.signal as AbortSignal) ?? new Response("ok");
+    },
+  }).forServer("https://zitadel.example.com", false, {
+    perRequestOrigin: setup.app === null,
+    trustForwardedHeaders: setup.trust,
+    timeoutMs: setup.timeoutMs,
+  });
+  const proxy = new ZitadelHostedProxy({
+    hosted,
+    server: "https://zitadel.example.com",
+    app: setup.app === null ? undefined : (setup.app ?? "https://app.example.com/auth/callback"),
+    loginPath: setup.loginPath,
+    clientAddress: () => setup.peer,
+  });
+  const call = (
+    method: string,
+    path: string,
+    headers: Record<string, string> = {},
+    body?: string,
+  ) => {
+    got.length = 0;
+    const sent = body ?? (method === "GET" ? undefined : "{}");
+    return proxy.fetch(
+      new Request(`http://app.internal${path}`, { method, headers, body: sent ?? null }),
     );
+  };
+  return { call, got };
+}
+
+const sent = (got: readonly Request[], name: string) => got[0]?.headers.get(name) ?? null;
+
+describe("ProxyPathVectors", () => {
+  it.each(vectors.proxyPaths.forwarded)("passes %s on", async (path) => {
+    const { call, got } = world();
+    expect((await call("GET", path)).status).toBe(200);
+    expect(got).toHaveLength(1);
   });
 
-  it.each([
-    "/other",
-    "/__nextgen/admin/v1/users",
-    "/__nextgen/oauth/another/token",
-    "/__nextgen/api%2fv1/x",
-  ])("answers %s with 404 and calls nothing", async (path) => {
-    const { call, seen } = proxy();
-    expect((await call(path)).status).toBe(404);
-    expect(seen).toHaveLength(0);
+  it.each(vectors.proxyPaths.refused)("answers %s with 404 and calls nothing", async (path) => {
+    const { call, got } = world();
+    expect((await call("GET", path)).status).toBe(404);
+    expect(got).toHaveLength(0);
   });
 
-  it("answers 502 when ZITADEL cannot be reached, and 413 for a large body", async () => {
-    const { call } = proxy(() => Promise.reject(new Error("down")));
-    expect((await call("/__nextgen/api/v1/x")).status).toBe(502);
-    const body = "x".repeat((1 << 20) + 1);
-    expect((await call("/__nextgen/api/v1/x", { method: "POST", body })).status).toBe(413);
+  it.each(["/other", "/__nextgen", "/__nextgen/api%2fv1/x", "/__nextgen/api/v1/%zz"])(
+    "answers %s with 404",
+    async (path) => {
+      expect((await world().call("GET", path)).status).toBe(404);
+    },
+  );
+});
+
+describe("AnotherIssuerIsRefusedLikeTheServerRefusesIt", () => {
+  it("answers as ZITADEL does", async () => {
+    const response = await world().call("GET", "/__nextgen/oauth/abcd/token");
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    await expect(response.json()).resolves.toEqual({
+      error: "invalid_request",
+      error_description: "no authorization server at this issuer",
+    });
   });
 });
 
-describe("ZitadelProxyHeaders", () => {
-  const headers = new ZitadelProxyHeaders({
-    appCookie: "__Host-zitadel_session_proj-1",
-    app: new URL("https://app.example.com"),
-  });
-
-  it("passes no cookie or header that must not reach ZITADEL", () => {
-    const out = headers.request(
-      new Headers({
-        cookie: "__Host-zitadel_session_proj-1=a; zitadel_session_other=b; zitadel-attempt=c; k=v",
-        "x-zitadel-user": "admin",
-        "x-zitadel-csrf": "c",
-        "x-forwarded-for": "1.2.3.4",
-      }),
+describe("TheMetadataOutsideTheReservedPathIsAsked", () => {
+  it("asks for the metadata of the project", async () => {
+    const { call, got } = world();
+    await call("GET", "/.well-known/oauth-authorization-server/__nextgen/oauth/abc");
+    expect(new URL(got[0]?.url as string).pathname).toBe(
+      "/.well-known/oauth-authorization-server/oauth/abc",
     );
-    expect(out.get("cookie")).toBe("__Host-zitadel_session=a; k=v");
-    expect(out.get("x-zitadel-user")).toBeNull();
-    expect(out.get("x-zitadel-csrf")).toBe("c");
-    expect(out.get("x-forwarded-for")).toBeNull();
-    expect(out.get("x-forwarded-host")).toBe("app.example.com");
   });
+});
 
-  it("renames the session cookie of the server and moves redirects", () => {
-    const incoming = new Headers({ location: "https://evil.example/ui/login?a=1" });
-    incoming.append("set-cookie", "__Host-zitadel_session=t; Domain=x; Max-Age=60; Path=/p");
-    incoming.append("set-cookie", "zitadel_session_other=u");
-    const out = headers.response(incoming, new URL("https://app.example.com/__nextgen/api/v1/x"));
-    expect(out.getSetCookie()).toEqual([
-      "__Host-zitadel_session_proj-1=t; Path=/; Max-Age=60; HttpOnly; SameSite=Lax; Secure",
+describe("TheServerIsToldHowItWasReached", () => {
+  it("replaces what the caller says", async () => {
+    const { call, got } = world({ loginPath: "/sign-in?lang=de" });
+    await call("GET", probe, {
+      "x-zitadel-login-path": "/evil",
+      "x-zitadel-user": "admin",
+      "x-forwarded-host": "evil.example",
+      "x-zitadel-csrf": "c",
+    });
+    expect(["login-path", "user", "csrf"].map((name) => sent(got, `x-zitadel-${name}`))).toEqual([
+      "/sign-in",
+      null,
+      "c",
     ]);
-    expect(out.get("location")).toBe("/ui/login?a=1");
+    expect(["prefix", "host", "proto"].map((name) => sent(got, `x-forwarded-${name}`))).toEqual([
+      "/__nextgen",
+      "app.example.com",
+      "https",
+    ]);
+  });
+});
+
+describe("TheLoginPathIsSlashLoginByDefault", () => {
+  it("tells ZITADEL /login", async () => {
+    const { call, got } = world();
+    await call("GET", probe);
+    expect(sent(got, "x-zitadel-login-path")).toBe("/login");
+  });
+});
+
+describe("WithoutAFixedAddressTheRequestNamesIt", () => {
+  it.each([
+    ["not trusted", false, "app.internal", "http"],
+    ["trusted", true, "app.example.com", "https"],
+  ])("reads headers that are %s", async (_name, trust, host, proto) => {
+    const { call, got } = world({ app: null, trust });
+    await call("GET", probe, {
+      "x-forwarded-host": "app.example.com",
+      "x-forwarded-proto": "https",
+    });
+    expect([sent(got, "x-forwarded-host"), sent(got, "x-forwarded-proto")]).toEqual([host, proto]);
+  });
+});
+
+describe("ForwardedForVectors", () => {
+  it.each(vectors.forwardedFor)("sends the chain: $name", async (one) => {
+    const { call, got } = world({ trust: one.trust, peer: one.peer });
+    await call("GET", probe, one.sent ? { "x-forwarded-for": one.sent } : {});
+    expect(sent(got, "x-forwarded-for")).toBe(one.forwarded);
+  });
+});
+
+describe("TheExchangeGetsTheSecretOfTheProject", () => {
+  it.each<[string, Record<string, string>]>([
+    ["same origin fetch", { "sec-fetch-site": "same-origin" }],
+    ["same origin", { origin: "https://app.example.com" }],
+    ["no browser", {}],
+  ])("adds it for %s", async (_name, headers) => {
+    const { call, got } = world();
+    await call("POST", exchange, headers);
+    expect(sent(got, "authorization")).toBe("Bearer project-secret");
   });
 
-  it("drops a redirect with another scheme", () => {
-    const out = headers.response(
-      new Headers({ location: "javascript:alert(1)" }),
-      new URL("https://app.example.com/"),
+  it("adds it for a project ID that a path escapes", async () => {
+    const { call, got } = world({ project: "a b" });
+    await call("POST", "/__nextgen/api/v1/projects/a%20b/sessions/exchange");
+    expect(sent(got, "authorization")).toBe("Bearer project-secret");
+  });
+});
+
+describe("OtherCallsDoNotGetTheSecret", () => {
+  it.each<[string, string, string, Record<string, string>]>([
+    ["cross site", "POST", exchange, { "sec-fetch-site": "cross-site" }],
+    ["another origin", "POST", exchange, { origin: "https://evil.example" }],
+    ["not a post", "GET", exchange, {}],
+    ["another path", "POST", probe, {}],
+    [
+      "another project",
+      "POST",
+      "/__nextgen/api/v1/projects/abcd/sessions/exchange",
+      { "sec-fetch-site": "same-origin" },
+    ],
+  ])("gives none for %s", async (_name, method, path, headers) => {
+    const { call, got } = world();
+    await call(method, path, headers);
+    expect(got).toHaveLength(1);
+    expect(sent(got, "authorization")).toBeNull();
+  });
+});
+
+describe("TheAuthorizationOfTheCallerPasses", () => {
+  it.each([exchange, "/__nextgen/oauth/abc/token"])("keeps it on %s", async (path) => {
+    const { call, got } = world();
+    await call("POST", path, { authorization: "Bearer mine", "proxy-authorization": "Basic eA==" });
+    expect([sent(got, "authorization"), sent(got, "proxy-authorization")]).toEqual([
+      "Bearer mine",
+      null,
+    ]);
+  });
+});
+
+describe("OnlyTheOwnSessionCookieGoesUp", () => {
+  it("passes no cookie or header that must not reach ZITADEL", async () => {
+    const { call, got } = world();
+    await call("POST", exchange, {
+      connection: "x-foo",
+      "x-foo": "hop",
+      cookie: `${own}=tok; ${shared}=planted; __Host-zitadel-session=lib; zitadel_session_x=1; app=1`,
+    });
+    expect(sent(got, "x-foo")).toBeNull();
+    expect(sent(got, "cookie")).toBe(`app=1; ${shared}=tok`);
+  });
+});
+
+describe("TheSharedCookieGoesUpWithTheSessionProbeOnly", () => {
+  it.each([
+    [probe, `${shared}=console`],
+    ["/__nextgen/api/v1/projects/abc/users/me", null],
+  ])("handles %s", async (path, want) => {
+    const { call, got } = world();
+    await call("GET", path, { cookie: `${shared}=console` });
+    expect(sent(got, "cookie")).toBe(want);
+  });
+});
+
+describe("TheCookieOfTheServerBecomesTheOneOfTheApplication", () => {
+  it("renames it and keeps it out of caches", async () => {
+    const headers = new Headers();
+    headers.append("set-cookie", `${shared}=new; Path=/x; Domain=id.example.com; Max-Age=60`);
+    headers.append("set-cookie", "zitadel_session_other=x");
+    const { call } = world({ reply: () => new Response(null, { headers }) });
+    const response = await call("POST", exchange);
+    expect(response.headers.getSetCookie()).toEqual([
+      `${own}=new; Path=/; Max-Age=60; HttpOnly; SameSite=Lax; Secure`,
+    ]);
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+  });
+});
+
+describe("AnAnswerWithoutACookieKeepsItsCacheControl", () => {
+  it("leaves the answer cacheable", async () => {
+    const cache = { "cache-control": "public, max-age=60" };
+    const { call } = world({ reply: () => new Response("x", { headers: cache }) });
+    const response = await call("GET", "/__nextgen/api/v1/x");
+    expect(response.headers.get("cache-control")).toBe("public, max-age=60");
+  });
+});
+
+describe("AProbedSharedSessionIsCopied", () => {
+  it("copies the session and passes the answer on", async () => {
+    const { call } = world({ reply: () => Response.json(answer) });
+    const response = await call("GET", probe, { cookie: `${shared}=tok` });
+    expect(response.headers.getSetCookie()[0]).toMatch(new RegExp(`^${own}=tok; .*Max-Age=[1-9]`));
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    await expect(response.json()).resolves.toEqual(answer);
+  });
+});
+
+describe("SigningInOrOutRetiresTheSharedSession", () => {
+  it.each([
+    ["sign in", "POST", exchange, "abc", true, false],
+    ["sign out", "DELETE", probe, "abc", true, true],
+    ["sign out of another project", "DELETE", probe, "abcd", false, false],
+  ] as const)("handles %s", async (_name, method, path, project, cleared, revoked) => {
+    const { call, got } = world({
+      reply: (request) => {
+        if (request.method === "POST") {
+          return new Response(null, { headers: { "set-cookie": `${shared}=new` } });
+        }
+        if (request.method === "DELETE") {
+          return new Response(null, { status: 204 });
+        }
+        return request.url.endsWith("/csrf")
+          ? Response.json({ csrf_token: "c" })
+          : Response.json({ project_id: project, user_id: "ada" });
+      },
+    });
+    const response = await call(method, path, { cookie: `${shared}=old` });
+    const gone = response.headers
+      .getSetCookie()
+      .some((one) => one.startsWith(`${shared}=; Path=/; Max-Age=0`));
+    expect(gone).toBe(cleared);
+    expect(got.slice(1).some((one) => one.method === "DELETE")).toBe(revoked);
+  });
+});
+
+describe("ARedirectStaysOnTheApplication", () => {
+  it.each([
+    ["https://evil.example.com//x?a=1", "/x?a=1"],
+    ["next?flow=1", "/__nextgen/idp/google/next?flow=1"],
+    ["javascript:alert(1)", null],
+    ["", null],
+  ])("moves the redirect %j", async (location, want) => {
+    const { call } = world({ reply: () => new Response("ok", { headers: { location } }) });
+    const response = await call("GET", "/__nextgen/idp/google/callback");
+    expect(response.headers.get("location")).toBe(want);
+  });
+
+  it("moves a redirect of the headers alone", () => {
+    const headers = new ZitadelProxyHeaders({ appCookie: own, app: new URL("https://a.example") });
+    const moved = headers.response(
+      new Headers({ location: "https://evil.example/ui/login?a=1" }),
+      new URL("https://a.example/__nextgen/api/v1/x"),
     );
-    expect(out.get("location")).toBeNull();
+    expect(moved.get("location")).toBe("/ui/login?a=1");
+  });
+});
+
+describe("ASlowServerIsCutOff", () => {
+  it("answers 502 after the time limit", async () => {
+    const { call } = world({
+      timeoutMs: 10,
+      reply: (_request, signal) =>
+        new Promise((_done, fail) => signal.addEventListener("abort", () => fail(signal.reason))),
+    });
+    expect((await call("GET", probe)).status).toBe(502);
+  });
+
+  it("answers 502 when ZITADEL cannot be reached, and 413 for a large body", async () => {
+    const { call } = world({ reply: () => Promise.reject(new Error("down")) });
+    expect((await call("GET", "/__nextgen/api/v1/x")).status).toBe(502);
+    const body = "x".repeat((1 << 20) + 1);
+    expect((await call("POST", "/__nextgen/api/v1/x", {}, body)).status).toBe(413);
   });
 });

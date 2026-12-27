@@ -12,8 +12,8 @@ use zitadel_auth::config::ZitadelAuthConfig;
 use zitadel_auth::credential::ZitadelAccessToken;
 use zitadel_auth::guard::ZitadelGuardExt as _;
 use zitadel_auth::jose::ZitadelPemSigner;
-use zitadel_auth::session::ZitadelUserSession;
 use zitadel_auth::token::ZitadelTokenSource as _;
+use zitadel_auth_axum::ZitadelCurrentSession;
 
 pub const API: &str = "https://orders.example.com";
 pub const SECRET: &str = "0123456789abcdef0123456789abcdef";
@@ -140,7 +140,7 @@ pub async fn app_with(
 }
 
 /// Answers with the user of the session and their access token.
-pub async fn whoami(session: ZitadelUserSession) -> ([(&'static str, String); 1], String) {
+pub async fn whoami(session: ZitadelCurrentSession) -> ([(&'static str, String); 1], String) {
     let token = session.access_token().unwrap().reveal().to_owned();
     ([("x-token", token)], session.user_id.to_string())
 }

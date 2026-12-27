@@ -1,6 +1,8 @@
 import {
+  checkCoaz,
   coazQuestions,
   fillCoaz,
+  type ZitadelCoazEvaluation,
   type ZitadelEvaluation,
   type ZitadelExpressionEvaluator,
 } from "../authzen/authzen.ts";
@@ -108,9 +110,15 @@ export function questionsOf(input: ZitadelCoazInput): readonly ZitadelEvaluation
     case "tasks/result":
     case "tasks/cancel":
       return [question(method, "task", params.taskId)];
-    case "subscriptions/listen":
+    case "subscriptions/listen": {
       // Each resource is asked about as its own message.
-      return [question(method, "mcp_server", server)];
+      const { notifications } = params;
+      return [
+        question(method, "mcp_server", server, {
+          ...(notifications !== undefined && { notifications }),
+        }),
+      ];
+    }
     default:
       return undefined;
   }
@@ -130,4 +138,26 @@ export function coazError(id: unknown, code: -32001 | -32602 | -32603): Response
     id: id ?? null,
     error: { code, message: code === -32602 ? "config_invalid" : "permission_missing" },
   });
+}
+
+/**
+ * The `_meta` of a tool whose every call the policy decision point allows or
+ * refuses. The subject is always the caller.
+ *
+ * @throws ZitadelAuthError `config_invalid`
+ * @example
+ * ```ts
+ * server.registerTool(
+ *   "refund",
+ *   { _meta: coaz({ action: { name: "refund" }, resource: { type: "invoice", id: "1" } }) },
+ *   refund,
+ * );
+ * ```
+ */
+export function coaz(evaluation: ZitadelCoazEvaluation): {
+  "net.openid.authzen/coaz-mcp": { evaluation: ZitadelCoazEvaluation };
+} {
+  const filled = { ...evaluation, subject: { type: "identity", id: "$token.sub" } };
+  checkCoaz(filled);
+  return { "net.openid.authzen/coaz-mcp": { evaluation: filled } };
 }

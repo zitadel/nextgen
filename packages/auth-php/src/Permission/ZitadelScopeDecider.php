@@ -15,7 +15,7 @@ final readonly class ZitadelScopeDecider implements ZitadelDeciderInterface
     public function decide(array $questions): array
     {
         return array_map(static function (ZitadelQuestion $q): ZitadelAnswer {
-            if (!$q->subject instanceof ZitadelScope) {
+            if (!$q->subject instanceof ZitadelScope || $q->object !== null) {
                 return new ZitadelAnswer(false, 'not a scope question');
             }
             $held = $q->principal->hasScope($q->subject);

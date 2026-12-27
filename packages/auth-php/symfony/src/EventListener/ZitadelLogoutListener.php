@@ -1,0 +1,38 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Zitadel\Auth\Symfony\EventListener;
+
+use Symfony\Component\EventDispatcher\EventSubscriberInterface;
+use Symfony\Component\Security\Http\Event\LogoutEvent;
+use Zitadel\Auth\Middleware\ZitadelRouteHandler;
+use Zitadel\Auth\Symfony\ZitadelRequestAdapter;
+use Zitadel\Auth\ZitadelAuth;
+
+/**
+ * Serves the logout of the firewall: the library ends the session, and the browser goes on to
+ * ZITADEL. Set `logout.path` of the firewall to `/auth/logout`.
+ */
+final readonly class ZitadelLogoutListener implements EventSubscriberInterface
+{
+    public function __construct(private ZitadelAuth $auth, private ZitadelRequestAdapter $adapter) {}
+
+    /** @return array<string, array{string, int}> */
+    #[\Override]
+    public static function getSubscribedEvents(): array
+    {
+        // Before the listener of Symfony that redirects to `logout.target`.
+        return [LogoutEvent::class => ['onLogout', 128]];
+    }
+
+    public function onLogout(LogoutEvent $event): void
+    {
+        $request = $event->getRequest();
+        if (rtrim($request->getPathInfo(), '/') !== ZitadelRouteHandler::LOGOUT) {
+            return;
+        }
+        $response = $this->auth->routes()->handle($this->adapter->toPsrWithBody($request));
+        $event->setResponse($this->adapter->toSymfony($response));
+    }
+}

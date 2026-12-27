@@ -1,6 +1,6 @@
 # Your own parts
 
-You can replace the parts of the library with your own, through `ZitadelAuthBuilder`. Each trait has a contract test in `testkit`. Run the contract in a `tokio` test.
+You can replace the parts of the library with your own, through `ZitadelAuthBuilder`. To wrap a part, give `decorator` a function. It gets `ZitadelParts` after all settings, and `ZitadelAuth::parts()` returns them. Each trait has a contract test in `testkit`. Run the contract in a `tokio` test.
 
 | Trait | Contract |
 | --- | --- |

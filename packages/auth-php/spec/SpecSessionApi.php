@@ -25,6 +25,13 @@ final class SpecSessionApi implements RequestHandlerInterface
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         $this->requests[] = $request;
+        $base = '/zitadel/api/v1/projects/' . rawurlencode($this->projectId) . '/sessions/me';
+        if (!in_array($request->getUri()->getPath(), [$base, $base . '/csrf'], true)) {
+            // The path of another project is served too, and refuses the session of this one.
+            return preg_match('#^/zitadel/api/v1/projects/[^/]+/sessions/me$#D', $request->getUri()->getPath()) === 1
+                ? new Response(403, [], '{"code":"sess.project_mismatch"}')
+                : new Response(404, [], '{"code":"req.not_found"}');
+        }
         if (!$this->live || $request->getHeaderLine('Cookie') !== '__Host-zitadel_session=hosted-token') {
             return new Response(401);
         }

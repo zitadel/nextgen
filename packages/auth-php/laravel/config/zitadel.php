@@ -26,4 +26,46 @@ return [
     // Whole seconds.
     'session_idle' => env('ZITADEL_SESSION_IDLE'),
     'session_max' => env('ZITADEL_SESSION_MAX'),
+
+    // Hosted mode: a project ID without a client ID. The web components log the user in on the
+    // login page of the application, and no OIDC setting is read.
+    'url' => env('ZITADEL_URL'),
+    'project_id' => env('ZITADEL_PROJECT_ID'),
+    'project_secret' => env('ZITADEL_PROJECT_SECRET'),
+    // The login page of the application, `/login` when unset.
+    'login_path' => null,
+    // What goes on the login page: `account_name`, `flow_purpose` and `team_id`.
+    'sign_in' => [],
+    // Read X-Forwarded-Host, -Proto and -For. Only behind a proxy that writes them.
+    'trust_forwarded_headers' => false,
+    // The time limit of a call to ZITADEL in whole seconds, 5 when unset.
+    'proxy_timeout' => null,
+
+    // The cache store that remembers signed messages, so that each is accepted once. All servers
+    // must share it, so not `array`. The default store when unset.
+    'replay_store' => null,
+    'webhook' => [
+        // The signing key of a webhook target of ZITADEL.
+        'signing_key' => env('ZITADEL_WEBHOOK_KEY'),
+        // Accepted age of a call in whole seconds.
+        'tolerance' => 300,
+    ],
+    'mcp' => [
+        // Further origins of browser clients of an MCP server, such as `https://app.example.com`.
+        'origins' => [],
+        // Lists every entry to every caller who can list. It allows no call.
+        'visible_to_everyone' => false,
+    ],
+    // An AuthZEN decision point. Set `endpoint` to '' to find it through the issuer.
+    'authzen' => [
+        'endpoint' => null,
+        // `none` or `openfga`.
+        'id_encoding' => 'none',
+    ],
+    // Named step ups for `zitadel.step_up:<name>`: `['payment' => ['mfa' => true, 'max_age' => 300]]`.
+    'assurances' => [],
+    // Protected APIs: `['orders' => ['url' => 'https://api.example.com', 'scopes' => ['orders:read']]]`.
+    // Also `audiences`, `roles`, `callers`, `proofs` (container names), `remote`, `problem_details`
+    // and `token_type`. Guard a route with `ZitadelRequire::api('orders')`.
+    'resources' => [],
 ];

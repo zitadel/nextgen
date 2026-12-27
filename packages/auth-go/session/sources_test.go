@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -124,45 +125,233 @@ func TestStoredSession(t *testing.T) {
 	}
 }
 
-func TestHostedSession(t *testing.T) {
-	t.Parallel()
-	w := newWorld()
-	var deleted bool
+// zitadel stands for the session server. The answer is that of GET
+// sessions/me.
+type zitadel struct {
+	status int
+	body   any
+	calls  []string
+}
+
+const liveAnswer = `{"session_id":"s","project_id":"abc","user_id":"ada","expires_at":"2100-01-01T00:00:00Z",` +
+	`"user":{"identifier":"ada@example.com","identifier_property":"email","display":"Ada"}}`
+
+func hostedWorld(t *testing.T, z *zitadel, opts ...session.ZitadelHostedOption) *session.ZitadelHostedSession {
+	t.Helper()
 	server := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
-		c, err := r.Cookie("__Host-zitadel_session")
-		if err != nil || c.Value != "tok" {
-			rw.WriteHeader(401)
-			return
-		}
+		z.calls = append(z.calls, r.Method+" "+r.URL.RequestURI())
 		switch {
-		case r.Method == http.MethodDelete:
-			deleted = r.Header.Get("X-Zitadel-CSRF") == "c"
 		case strings.HasSuffix(r.URL.Path, "/csrf"):
 			fmt.Fprint(rw, `{"csrf_token":"c"}`)
-		case r.URL.Path == "/api/v1/projects/p/sessions/me":
-			fmt.Fprint(rw, `{"session_id":"s","project_id":"p","user_id":"ada"}`)
+		case r.Method == http.MethodDelete:
+			if r.Header.Get("X-Zitadel-CSRF") != "c" {
+				rw.WriteHeader(http.StatusForbidden)
+				return
+			}
+			rw.WriteHeader(http.StatusNoContent)
+		default:
+			if z.status != 0 {
+				rw.WriteHeader(z.status)
+			}
+			switch body := z.body.(type) {
+			case nil:
+				fmt.Fprint(rw, liveAnswer)
+			case string:
+				fmt.Fprint(rw, body)
+			default:
+				_ = json.NewEncoder(rw).Encode(body)
+			}
 		}
 	}))
-	defer server.Close()
+	t.Cleanup(server.Close)
 	secret, _ := credential.NewSecret("x")
-	h, err := session.NewHosted("p", secret, server.Client(), w.clock)
+	h, err := session.NewHosted("abc", secret, server.Client(), time.Now)
 	if err != nil {
 		t.Fatal(err)
 	}
 	address, _ := url.Parse(server.URL)
-	h = h.ForServer(address, false)
-	r := request([]*http.Cookie{{Name: "__Host-zitadel_session_p", Value: "tok"}})
-	s, found, err := h.Load(r)
-	if err != nil || !found || s.UserID != "ada" {
-		t.Fatal(found, err)
+	return h.ForServer(address, false).With(opts...)
+}
+
+const (
+	ownCookie    = "__Host-zitadel_session_abc"
+	sharedCookie = "__Host-zitadel_session"
+)
+
+func fresh(h *session.ZitadelHostedSession, name, token string) (session.ZitadelUserSession, bool, []*http.Cookie, error) {
+	return session.NewSessions(h, nil, time.Now, nil).Fresh(request([]*http.Cookie{{Name: name, Value: token}}))
+}
+
+func TestAHostedSessionNamesItsUser(t *testing.T) {
+	t.Parallel()
+	s, found, cookies, err := fresh(hostedWorld(t, &zitadel{}), ownCookie, "tok")
+	if err != nil || !found || len(cookies) != 0 || s.UserID != "ada" || s.Identifier != "ada@example.com" ||
+		s.IdentifierProperty != "email" || s.Display != "Ada" {
+		t.Fatal(found, err, cookies, s.Identifier)
 	}
-	if _, err := h.End(t.Context(), s); err != nil || !deleted {
-		t.Fatal(deleted, err)
+}
+
+func TestProbeVectors(t *testing.T) {
+	t.Parallel()
+	var v struct {
+		Probe []struct {
+			Name, Verdict string
+			Status        int
+			Body          any
+		}
 	}
-	if _, found, _ := h.Load(request([]*http.Cookie{{Name: "__Host-zitadel_session_p", Value: "bad"}})); found {
-		t.Fatal("accepted")
+	vectors.Load(t, "hosted.json", &v)
+	for _, c := range v.Probe {
+		s, found, cookies, err := fresh(hostedWorld(t, &zitadel{status: c.Status, body: c.Body}), ownCookie, "tok")
+		got := "anonymous"
+		switch {
+		case err != nil && errors.Is(err, failure.CodeServerUnavailable) && len(cookies) == 0:
+			got = "undecided"
+		case found && s.UserID == "ada":
+			got = "live"
+		case len(cookies) == 1 && cookies[0].Name == ownCookie && cookies[0].MaxAge < 0:
+			got = "refused"
+		}
+		if got != c.Verdict {
+			t.Error(c.Name, got, err, cookies)
+		}
 	}
-	if _, err := session.NewHosted("", secret, server.Client(), w.clock); !errors.Is(err, failure.CodeConfigInvalid) {
+}
+
+func TestAServerThatIsNotReachedDecidesNothing(t *testing.T) {
+	t.Parallel()
+	secret, _ := credential.NewSecret("x")
+	h, _ := session.NewHosted("abc", secret, http.DefaultClient, time.Now)
+	address, _ := url.Parse("http://127.0.0.1:1")
+	_, found, cookies, err := fresh(h.ForServer(address, false), ownCookie, "tok")
+	if found || len(cookies) != 0 || !errors.Is(err, failure.CodeServerUnavailable) {
+		t.Fatal(found, cookies, err)
+	}
+}
+
+func TestASessionOfAnotherProjectIsAskedOnce(t *testing.T) {
+	t.Parallel()
+	z := &zitadel{status: http.StatusForbidden, body: map[string]string{"code": "sess.project_mismatch"}}
+	h := hostedWorld(t, z)
+	for range 3 {
+		if _, found, cookies, err := fresh(h, sharedCookie, "console"); found || err != nil || len(cookies) != 0 {
+			t.Fatal(found, err, cookies)
+		}
+	}
+	if len(z.calls) != 1 {
+		t.Fatal(z.calls)
+	}
+}
+
+func TestASharedSessionIsCopiedToTheCookieOfTheApplication(t *testing.T) {
+	t.Parallel()
+	_, found, cookies, err := fresh(hostedWorld(t, &zitadel{}), sharedCookie, "tok")
+	if err != nil || !found || len(cookies) != 1 {
+		t.Fatal(found, err, cookies)
+	}
+	c := cookies[0]
+	if c.Name != ownCookie || c.Value != "tok" || c.MaxAge <= 0 || !c.HttpOnly || !c.Secure || c.Path != "/" ||
+		c.SameSite != http.SameSiteLaxMode || c.Domain != "" {
+		t.Fatal(c)
+	}
+}
+
+func TestOnlyARefusedSharedCookieIsCleared(t *testing.T) {
+	t.Parallel()
+	_, _, cookies, err := fresh(hostedWorld(t, &zitadel{status: http.StatusUnauthorized}), sharedCookie, "dead")
+	if err != nil || len(cookies) != 1 || cookies[0].Name != sharedCookie || cookies[0].MaxAge >= 0 {
+		t.Fatal(cookies, err)
+	}
+}
+
+func TestCookieNameVectors(t *testing.T) {
+	t.Parallel()
+	var v struct {
+		CookieNames []struct {
+			Project, Name, Shared string
+			Secure                bool
+		}
+	}
+	vectors.Load(t, "hosted.json", &v)
+	secret, _ := credential.NewSecret("x")
+	for _, c := range v.CookieNames {
+		h, err := session.NewHosted(identifier.ZitadelProjectID(c.Project), secret, http.DefaultClient, time.Now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		own, shared := h.ForServer(&url.URL{}, !c.Secure).Cookies(nil)
+		if own != c.Name || shared != c.Shared {
+			t.Error(own, shared)
+		}
+	}
+}
+
+func TestTheCookieNameFollowsTheRequest(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		host, proto string
+		trust       bool
+		want        string
+	}{
+		"loopback http":         {"localhost:3000", "", false, "zitadel_session_abc"},
+		"public host":           {"app.example.com", "", false, ownCookie},
+		"forwarded not trusted": {"localhost:3000", "https", false, "zitadel_session_abc"},
+		"forwarded trusted":     {"localhost:3000", "https", true, ownCookie},
+	} {
+		opts := []session.ZitadelHostedOption{session.PerRequestOrigin()}
+		if c.trust {
+			opts = append(opts, session.TrustForwardedHeaders())
+		}
+		r := httptest.NewRequest(http.MethodGet, "http://"+c.host+"/", nil)
+		if c.proto != "" {
+			r.Header.Set("X-Forwarded-Proto", c.proto)
+		}
+		if own, _ := hostedWorld(t, &zitadel{}, opts...).Cookies(r); own != c.want {
+			t.Error(name, own)
+		}
+	}
+}
+
+func TestSignOutEndsTheSessionWithItsCSRFToken(t *testing.T) {
+	t.Parallel()
+	z := &zitadel{}
+	cookies := hostedWorld(t, z).SignOut(request([]*http.Cookie{{Name: ownCookie, Value: "tok"}}))
+	if len(cookies) != 1 || cookies[0].Name != ownCookie || cookies[0].MaxAge >= 0 ||
+		!slices.Contains(z.calls, "DELETE /api/v1/projects/abc/sessions/me") {
+		t.Fatal(cookies, z.calls)
+	}
+}
+
+func TestSignOutRetiresTheSharedSessionOfTheProject(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		answer *zitadel
+		want   int
+	}{
+		"this project":    {&zitadel{}, 2},
+		"dead":            {&zitadel{status: http.StatusUnauthorized}, 2},
+		"another project": {&zitadel{status: http.StatusForbidden, body: map[string]string{"code": "sess.project_mismatch"}}, 1},
+		"no verdict":      {&zitadel{status: http.StatusInternalServerError}, 1},
+		// A JWT is not the server's to judge, so it stays.
+		"a JWT": {&zitadel{status: http.StatusUnauthorized}, 1},
+	} {
+		shared := "other"
+		if name == "a JWT" {
+			shared = "eyJhbGciOiJSUzI1NiJ9.e30.sig"
+		}
+		cookies := hostedWorld(t, c.answer).SignOut(request([]*http.Cookie{
+			{Name: ownCookie, Value: "tok"}, {Name: sharedCookie, Value: shared},
+		}))
+		if len(cookies) != c.want {
+			t.Error(name, cookies)
+		}
+	}
+}
+
+func TestAHostedSessionNeedsItsSettings(t *testing.T) {
+	t.Parallel()
+	secret, _ := credential.NewSecret("x")
+	if _, err := session.NewHosted("", secret, http.DefaultClient, time.Now); !errors.Is(err, failure.CodeConfigInvalid) {
 		t.Fatal(err)
 	}
 }

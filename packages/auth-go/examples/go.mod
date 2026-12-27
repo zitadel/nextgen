@@ -4,18 +4,14 @@ go 1.27.0
 
 replace (
 	go.zitadel.com/auth => ../
-	go.zitadel.com/auth/ginauth => ../ginauth
-	go.zitadel.com/auth/mcpauth => ../mcpauth
-	go.zitadel.com/auth/otelauth => ../otelauth
+	go.zitadel.com/auth/gin => ../gin
 )
 
 require (
 	github.com/gin-gonic/gin v1.13.0
 	github.com/modelcontextprotocol/go-sdk v1.9.1
 	go.zitadel.com/auth v0.0.0
-	go.zitadel.com/auth/ginauth v0.0.0-00010101000000-000000000000
-	go.zitadel.com/auth/mcpauth v0.0.0-00010101000000-000000000000
-	go.zitadel.com/auth/otelauth v0.0.0-00010101000000-000000000000
+	go.zitadel.com/auth/gin v0.0.0-00010101000000-000000000000
 )
 
 require (

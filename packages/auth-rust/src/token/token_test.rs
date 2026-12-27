@@ -1,0 +1,580 @@
+use super::*;
+use crate::auth::ZitadelAuth;
+use crate::credential::{ZitadelRefreshToken, ZitadelSecret};
+use crate::dialect::{ZitadelV4Dialect, ZitadelV5Dialect};
+use crate::grant::tests::client;
+use crate::grant::{
+    ZitadelAssertionGrant, ZitadelRevocation, ZitadelServiceGrant, ZitadelTokenRenewer,
+    ZitadelTokenSet,
+};
+use crate::identifier::{ZitadelResourceUrl, ZitadelUserId};
+use crate::session::tests::web_config;
+use crate::testkit::{
+    ZitadelFakeIssuer, ZitadelFixedClock, ZitadelScriptedTransport, ec_signer, services,
+};
+use serde_json::{Value, json};
+
+const API: &str = "https://api.example.com";
+const PAYROLL: &str = "https://payroll.example.com";
+const NOW: u64 = 1_700_000_000;
+
+fn resource(address: &str) -> ZitadelResourceUrl {
+    address.parse().unwrap()
+}
+
+/// An application of a fake login server.
+struct App {
+    auth: ZitadelAuth,
+    issuer: ZitadelFakeIssuer,
+    clock: ZitadelFixedClock,
+    services: ZitadelServices,
+}
+
+impl App {
+    fn new() -> Self {
+        let clock = ZitadelFixedClock::at(NOW);
+        let issuer = ZitadelFakeIssuer::new(clock.clone());
+        let auth = ZitadelAuth::builder(web_config())
+            .http_client(issuer.clone())
+            .clock(clock.clone())
+            .build()
+            .unwrap();
+        let services = services(issuer.clone(), clock.clone());
+        Self {
+            auth,
+            issuer,
+            clock,
+            services,
+        }
+    }
+
+    fn tokens(&self) -> ZitadelTokens {
+        let (client, _) = client(&self.services);
+        ZitadelTokens::new(
+            ZitadelTokenRenewer::new(client, None, self.services.clone()),
+            self.services.clone(),
+            &ZitadelV4Dialect,
+        )
+    }
+
+    fn token_calls(&self) -> usize {
+        let calls = self.issuer.calls();
+        calls.iter().filter(|path| *path == "/token").count()
+    }
+}
+
+/// A login of `ada` that asked for [`PAYROLL`].
+fn session(refresh_token: Option<&str>) -> ZitadelUserSession {
+    let mut login = ZitadelTokenSet::new(ZitadelAccessToken::new("main"), NOW + 3600);
+    login.refresh_token = refresh_token.map(ZitadelRefreshToken::new);
+    let mut session =
+        ZitadelUserSession::new("s".parse().unwrap(), "ada".parse().unwrap(), login, NOW);
+    let held = ZitadelTokenSet::new(ZitadelAccessToken::new(""), 0);
+    session.resources.insert(resource(PAYROLL), held);
+    session
+}
+
+/// The tokens of a server whose token endpoint gives one answer.
+fn answering(status: u16, answer: &Value, dialect: &dyn ZitadelDialect) -> ZitadelTokens {
+    let transport = ZitadelScriptedTransport::default();
+    let services = services(transport.clone(), ZitadelFixedClock::at(NOW));
+    transport.answer(
+        200,
+        &json!({"issuer": "https://issuer.test", "token_endpoint": "https://issuer.test/token",
+                "jwks_uri": "https://issuer.test/keys"}),
+    );
+    transport.answer(status, answer);
+    let (client, _) = client(&services);
+    ZitadelTokens::new(
+        ZitadelTokenRenewer::new(client, None, services.clone()),
+        services,
+        dialect,
+    )
+    .login_url("https://app.test/auth/login".parse().unwrap())
+}
+
+/// The result of asking for [`PAYROLL`] when the server gives this token.
+async fn renewed(
+    access: &str,
+    project: Option<&str>,
+    dialect: &dyn ZitadelDialect,
+    api: &ZitadelResourceUrl,
+) -> std::result::Result<ZitadelUserSession, ZitadelResourceTokenError> {
+    let answer = json!({"access_token": access, "token_type": "Bearer", "expires_in": 3600,
+        "refresh_token": "rotated"});
+    let mut session = session(Some("r"));
+    let mut held = session.resources.remove(&resource(PAYROLL)).unwrap();
+    held.project = project.map(|p| p.parse().unwrap());
+    session.resources.insert(api.clone(), held);
+    answering(200, &answer, dialect)
+        .access_token_for(&session, api)
+        .await
+}
+
+async fn signed(claims: Value) -> String {
+    let issuer = ZitadelFakeIssuer::new(ZitadelFixedClock::at(NOW));
+    issuer.sign("at+jwt", &claims).await
+}
+
+mod service_tokens_are_cached_until_they_expire {
+    use super::*;
+
+    #[tokio::test]
+    async fn sources_share_one_token() {
+        let app = App::new();
+        let source = app.auth.service_tokens(Vec::new(), vec![resource(API)]);
+        let first = source.token().await.unwrap();
+        let other = app.auth.service_tokens(Vec::new(), vec![resource(API)]);
+
+        for again in [&source, &other] {
+            assert_eq!(again.token().await.unwrap().reveal(), first.reveal());
+        }
+
+        assert_eq!(app.token_calls(), 1);
+    }
+
+    #[tokio::test]
+    async fn an_expired_token_is_replaced() {
+        let app = App::new();
+        let source = app.auth.service_tokens(Vec::new(), vec![resource(API)]);
+        let first = source.token().await.unwrap();
+
+        app.clock.advance(Duration::from_hours(2));
+
+        assert_ne!(source.token().await.unwrap().reveal(), first.reveal());
+        assert_eq!(app.token_calls(), 2);
+    }
+
+    /// A source at the time 1000 whose server gives `a`, then `b`.
+    struct Scripted {
+        source: ZitadelServiceTokenSource,
+        clock: ZitadelFixedClock,
+        services: ZitadelServices,
+    }
+
+    fn scripted(expires_in: Option<u64>) -> Scripted {
+        let transport = ZitadelScriptedTransport::default();
+        let clock = ZitadelFixedClock::at(1000);
+        let services = services(transport.clone(), clock.clone());
+        transport.answer(
+            200,
+            &json!({"issuer": "https://issuer.test",
+                "token_endpoint": "https://issuer.test/token",
+                "jwks_uri": "https://issuer.test/keys"}),
+        );
+        for token in ["a", "b"] {
+            let mut answer = json!({"access_token": token, "token_type": "Bearer"});
+            if let Some(life) = expires_in {
+                answer["expires_in"] = json!(life);
+            }
+            transport.answer(200, &answer);
+        }
+        let (client, _) = client(&services);
+        let source = ZitadelServiceTokenSource::new(
+            client,
+            ZitadelServiceGrant::default(),
+            Some(sealer()),
+            services.clone(),
+            "",
+        );
+        Scripted {
+            source,
+            clock,
+            services,
+        }
+    }
+
+    fn sealer() -> ZitadelSealer {
+        ZitadelSealer::new(&[ZitadelSecret::new("s".repeat(32))]).unwrap()
+    }
+
+    async fn cached(services: &ZitadelServices) -> Option<Value> {
+        let key = format!(
+            "zitadel:token:{}",
+            crate::jose::encode(&crate::jose::sha256(b""))
+        );
+        let value = services.cache.get(&key).await.unwrap()?;
+        let plain = sealer()
+            .open(
+                ZitadelServiceTokenSource::PURPOSE,
+                std::str::from_utf8(&value).unwrap(),
+            )
+            .unwrap();
+        serde_json::from_slice(&plain).ok()
+    }
+
+    /// Other libraries read this value from a shared cache.
+    #[tokio::test]
+    async fn the_cache_has_the_shared_format() {
+        let world = scripted(Some(120));
+        world.source.token().await.unwrap();
+
+        let value = cached(&world.services).await.unwrap();
+
+        assert_eq!(
+            value,
+            json!({"Token": "a", "Expires": "1970-01-01T00:18:40Z"})
+        );
+    }
+
+    #[tokio::test]
+    async fn a_token_is_reused_until_30_seconds_before_its_end() {
+        let world = scripted(Some(120));
+        world.source.token().await.unwrap();
+
+        world.clock.advance(Duration::from_secs(89));
+        assert_eq!(world.source.token().await.unwrap().reveal(), "a");
+        world.clock.advance(Duration::from_secs(1));
+
+        assert_eq!(world.source.token().await.unwrap().reveal(), "b");
+    }
+
+    /// A cache that keeps nothing, and cannot store a token.
+    struct Broken;
+
+    #[async_trait::async_trait]
+    impl crate::port::ZitadelCache for Broken {
+        async fn get(&self, _: &str) -> crate::failure::Result<Option<bytes::Bytes>> {
+            Ok(None)
+        }
+        async fn put(&self, key: &str, _: bytes::Bytes, _: Duration) -> crate::failure::Result<()> {
+            if key.starts_with("zitadel:token:") {
+                return Err(ZitadelAuthError::TryAgain);
+            }
+            Ok(())
+        }
+        async fn add_if_absent(&self, _: &str, _: Duration) -> crate::failure::Result<bool> {
+            Ok(true)
+        }
+    }
+
+    #[tokio::test]
+    async fn a_failing_cache_does_not_lose_the_token() {
+        let app = App::new();
+        let mut services = app.services.clone();
+        services.cache = std::sync::Arc::new(Broken);
+        let (client, _) = client(&services);
+        let source = ZitadelServiceTokenSource::new(
+            client,
+            ZitadelServiceGrant::default(),
+            Some(sealer()),
+            services,
+            "",
+        );
+
+        let first = source.token().await.unwrap();
+
+        assert_eq!(source.token().await.unwrap().reveal(), first.reveal());
+        assert_eq!(app.token_calls(), 1);
+    }
+
+    #[tokio::test]
+    async fn a_token_about_to_end_is_not_cached() {
+        let world = scripted(Some(30));
+
+        world.source.token().await.unwrap();
+
+        assert_eq!(cached(&world.services).await, None);
+    }
+
+    #[tokio::test]
+    async fn a_token_without_a_lifetime_stays_and_is_not_cached() {
+        let world = scripted(None);
+        world.source.token().await.unwrap();
+
+        world.clock.advance(Duration::from_hours(48));
+
+        assert_eq!(world.source.token().await.unwrap().reveal(), "a");
+        assert_eq!(cached(&world.services).await, None);
+    }
+}
+
+mod assertion_and_revoke {
+    use super::*;
+
+    #[tokio::test]
+    async fn an_assertion_gets_a_token() {
+        let app = App::new();
+        let robot: ZitadelUserId = "robot".parse().unwrap();
+        let source = app
+            .auth
+            .assertion_tokens(&robot, ec_signer(), Vec::new(), Vec::new());
+
+        assert_ne!(source.token().await.unwrap().reveal(), "");
+    }
+
+    /// A user ID is never empty, and the grant refuses an empty subject.
+    #[tokio::test]
+    async fn an_empty_subject_is_refused() {
+        let app = App::new();
+        assert!("".parse::<ZitadelUserId>().is_err());
+        let (client, _) = client(&app.services);
+        let grant = ZitadelAssertionGrant::new(
+            ec_signer(),
+            "",
+            ZitadelFakeIssuer::ISSUER.parse().unwrap(),
+            Vec::new(),
+            app.services.clone(),
+        );
+        let nobody = ZitadelServiceTokenSource::new(client, grant, None, app.services.clone(), "");
+
+        let error = nobody.token().await.unwrap_err();
+
+        assert_eq!(error.code().as_str(), "config_invalid");
+    }
+
+    #[tokio::test]
+    async fn a_token_is_revoked() {
+        let app = App::new();
+        let (client, _) = client(&app.services);
+
+        ZitadelRevocation::new(client).revoke("r").await.unwrap();
+
+        assert_eq!(app.issuer.revoked(), ["r"]);
+    }
+}
+
+mod access_token_for_another_api {
+    use super::*;
+
+    async fn code(session: ZitadelUserSession) -> &'static str {
+        let app = App::new();
+        let error = app
+            .tokens()
+            .access_token_for(&session, &resource(PAYROLL))
+            .await
+            .unwrap_err();
+        error.code().as_str()
+    }
+
+    #[tokio::test]
+    async fn without_a_refresh_token() {
+        assert_eq!(code(session(None)).await, "login_required");
+    }
+
+    #[tokio::test]
+    async fn with_a_refused_refresh_token() {
+        assert_eq!(code(session(Some("unknown"))).await, "renewal_refused");
+    }
+
+    #[tokio::test]
+    async fn a_token_that_is_still_good_is_kept() {
+        let app = App::new();
+        let api = resource(PAYROLL);
+        let mut held = session(Some("unknown"));
+        let set = ZitadelTokenSet::new(ZitadelAccessToken::new("payroll"), NOW + 3600);
+        held.resources.insert(api.clone(), set);
+
+        let next = app.tokens().access_token_for(&held, &api).await.unwrap();
+
+        assert_eq!(next.resources[&api].access_token.reveal(), "payroll");
+    }
+
+    /// The server is asked for the granted scopes of this API.
+    #[tokio::test]
+    async fn a_new_token_asks_for_its_granted_scopes() {
+        let transport = ZitadelScriptedTransport::default();
+        let services = services(transport.clone(), ZitadelFixedClock::at(NOW));
+        transport.answer(
+            200,
+            &json!({"issuer": "https://issuer.test",
+                "token_endpoint": "https://issuer.test/token",
+                "jwks_uri": "https://issuer.test/keys"}),
+        );
+        transport.answer(200, &json!({"access_token": "a", "token_type": "Bearer"}));
+        let (client, _) = client(&services);
+        let tokens = ZitadelTokens::new(
+            ZitadelTokenRenewer::new(client, None, services.clone()),
+            services,
+            &ZitadelV4Dialect,
+        );
+        let mut held = session(Some("r"));
+        let set = held.resources.get_mut(&resource(PAYROLL)).unwrap();
+        set.scopes = vec!["orders".parse().unwrap()];
+
+        tokens
+            .access_token_for(&held, &resource(PAYROLL))
+            .await
+            .unwrap();
+
+        let requests = transport.requests();
+        assert!(requests.last().unwrap().2.contains("scope=orders"));
+    }
+}
+
+mod access_token_for_refuses_a_resource_that_the_login_did_not_ask_for {
+    use super::*;
+
+    async fn code(address: &str) -> &'static str {
+        let app = App::new();
+        let error = app
+            .tokens()
+            .access_token_for(&session(Some("r")), &resource(address))
+            .await
+            .unwrap_err();
+        error.code().as_str()
+    }
+
+    #[tokio::test]
+    async fn another_api() {
+        assert_eq!(code("https://other.example.com").await, "config_invalid");
+    }
+
+    #[tokio::test]
+    async fn another_spelling_of_the_api() {
+        let spelled = "https://payroll.example.com/";
+        assert_eq!(code(spelled).await, "config_invalid");
+    }
+}
+
+mod access_token_for_checks_the_audience_of_a_new_token {
+    use super::*;
+
+    async fn check(project: Option<&str>, claims: Option<Value>, refused: bool) {
+        let payroll = resource(PAYROLL);
+        let access = match claims {
+            Some(claims) => signed(claims).await,
+            None => "opaque-token".to_owned(),
+        };
+        let result = renewed(&access, project, &ZitadelV4Dialect, &payroll).await;
+        let next = match result {
+            Ok(next) => {
+                assert!(!refused);
+                assert_eq!(next.resources[&payroll].access_token.reveal(), access);
+                next
+            }
+            Err(error) => {
+                assert!(refused);
+                assert_eq!(error.code().as_str(), "token_invalid");
+                let next = *error.session.unwrap();
+                assert_eq!(next.resources[&payroll].access_token.reveal(), "");
+                next
+            }
+        };
+        assert_eq!(next.tokens.access_token.reveal(), access);
+        assert_eq!(next.tokens.refresh_token.unwrap().reveal(), "rotated");
+    }
+
+    #[tokio::test]
+    async fn the_resource() {
+        check(None, Some(json!({"aud": [PAYROLL]})), false).await;
+    }
+
+    #[tokio::test]
+    async fn another_resource() {
+        check(None, Some(json!({"aud": API})), true).await;
+    }
+
+    #[tokio::test]
+    async fn no_audience() {
+        check(None, Some(json!({"sub": "ada"})), true).await;
+    }
+
+    #[tokio::test]
+    async fn the_project() {
+        check(Some("287456"), Some(json!({"aud": ["287456"]})), false).await;
+    }
+
+    #[tokio::test]
+    async fn another_project() {
+        check(Some("287456"), Some(json!({"aud": [PAYROLL, "1"]})), true).await;
+    }
+
+    #[tokio::test]
+    async fn an_opaque_token() {
+        check(None, None, false).await;
+    }
+}
+
+#[tokio::test]
+async fn only_zitadel_v4_names_the_project_and_replaces_the_access_token() {
+    let payroll = resource(PAYROLL);
+    let access = signed(json!({"aud": [PAYROLL]})).await;
+
+    let next = renewed(&access, Some("287456"), &ZitadelV5Dialect, &payroll)
+        .await
+        .unwrap();
+
+    assert_eq!(next.tokens.access_token.reveal(), "main");
+    assert_eq!(next.resources[&payroll].access_token.reveal(), access);
+}
+
+#[tokio::test]
+async fn resource_vector_audiences() {
+    let vectors = crate::vectors::load("resources.json");
+    for case in vectors["audience"].as_array().unwrap() {
+        let dialect: &dyn ZitadelDialect = if case["dialect"] == "v5" {
+            &ZitadelV5Dialect
+        } else {
+            &ZitadelV4Dialect
+        };
+        let api = resource(case["resource"].as_str().unwrap());
+        let access = signed(json!({"aud": case["aud"]})).await;
+        let result = renewed(&access, case["project"].as_str(), dialect, &api).await;
+        assert_eq!(
+            Some(result.is_ok()),
+            case["accepted"].as_bool(),
+            "{}",
+            case["name"]
+        );
+    }
+}
+
+mod a_resource_without_a_grant_on_nextgen_needs_a_login {
+    use super::*;
+
+    const LOGIN: &str = "https://app.test/auth/login?resource=https%3A%2F%2Fpayroll.example.com";
+
+    async fn refused(dialect: &dyn ZitadelDialect, held: &str, refusal: &str) -> ZitadelAuthError {
+        let mut session = session(Some("r"));
+        let set = ZitadelTokenSet::new(ZitadelAccessToken::new(held), 1);
+        session.resources.insert(resource(PAYROLL), set);
+        let answer = json!({"error": refusal, "error_description": "why"});
+        let error = answering(400, &answer, dialect)
+            .access_token_for(&session, &resource(PAYROLL))
+            .await
+            .unwrap_err();
+        error.error
+    }
+
+    /// The login that is needed, with what the server said.
+    fn assert_login(error: ZitadelAuthError) {
+        let ZitadelAuthError::LoginRequired { login_url, server } = error else {
+            panic!("{error}");
+        };
+        assert_eq!(login_url.unwrap().to_string(), LOGIN);
+        let (refused, why) = *server.unwrap();
+        assert_eq!(refused, "invalid_target");
+        assert_eq!(why.as_deref(), Some("why"));
+    }
+
+    fn assert_refused(error: ZitadelAuthError, refusal: &str) {
+        let ZitadelAuthError::ServerRefused { server_error, .. } = error else {
+            panic!("{error}");
+        };
+        assert_eq!(server_error.as_deref(), Some(refusal));
+    }
+
+    #[tokio::test]
+    async fn the_first_token() {
+        assert_login(refused(&ZitadelV5Dialect, "", "invalid_target").await);
+    }
+
+    /// The grant can also end after the first token.
+    #[tokio::test]
+    async fn a_later_token() {
+        assert_login(refused(&ZitadelV5Dialect, "old", "invalid_target").await);
+    }
+
+    #[tokio::test]
+    async fn another_refusal_on_nextgen() {
+        let error = refused(&ZitadelV5Dialect, "", "invalid_scope").await;
+        assert_refused(error, "invalid_scope");
+    }
+
+    #[tokio::test]
+    async fn zitadel_v4() {
+        let error = refused(&ZitadelV4Dialect, "", "invalid_target").await;
+        assert_refused(error, "invalid_target");
+    }
+}

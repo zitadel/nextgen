@@ -2,7 +2,7 @@
 
 `auth.routes()` serves `/auth/login`, `/auth/callback` and `/auth/logout`. The login is the authorization code flow with PKCE. The library also checks the issuer of the answer (RFC 9207).
 
-`/auth/login?returnTo=/orders&team=acme` returns to `/orders` and asks for the team `acme`. The library refuses an answer for another team. `returnTo` must be a path of the application. `?resource=https://api.example.com` asks for a token of that API (RFC 8707).
+`/auth/login?return_to=/orders&team=acme` returns to `/orders` and asks for the team `acme`. The library refuses an answer for another team. `return_to` must be a path of the application. `?resource=https://api.example.com` asks for a token of that API (RFC 8707).
 
 ## Run own rules after a login
 

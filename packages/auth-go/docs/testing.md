@@ -20,4 +20,4 @@ Each interface has one contract test. Run it against your own implementation.
 testkit.TestCache(t, func(*testing.T) port.ZitadelCache { return port.NewMemoryCache(time.Now, 0) })
 ```
 
-The package `mcpauth/testkit` has `TestRegistration` and `TestTokenStore`.
+The package `mcp/testkit` has `TestRegistration` and `TestTokenStore`.

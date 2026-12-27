@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Zitadel\Auth\Credential\ZitadelSecret;
 use Zitadel\Auth\Failure\ZitadelWebhookInvalidException;
+use Zitadel\Auth\Port\ZitadelMemoryCache;
 use Zitadel\Auth\Spec\SpecFixture;
 use Zitadel\Auth\Webhook\ZitadelWebhookVerifier;
 
@@ -50,7 +51,7 @@ it('accepts each call once', function (): void {
 
 it('refuses a call without a signature', function (): void {
     $app = SpecFixture::start();
-    $verifier = new ZitadelWebhookVerifier(new ZitadelSecret(ZITADEL_WEBHOOK_KEY), $app->clock);
+    $verifier = new ZitadelWebhookVerifier(new ZitadelSecret(ZITADEL_WEBHOOK_KEY), $app->clock, new ZitadelMemoryCache());
 
     expect(SpecFixture::watch(fn() => $verifier->verify($app->request('POST', '/webhooks', body: '{}'))))->toThrow(ZitadelWebhookInvalidException::class);
 });

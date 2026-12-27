@@ -8,6 +8,13 @@ Authentication for Node and web runtimes: web login, sessions, logout, route gua
 - `pnpm run test:e2e`: end-to-end specs. They need Docker and start the mock OAuth 2 server with `../auth-testdata/navikt/`.
 - `pnpm run typecheck` and `pnpm run build`.
 
+## Frameworks
+
+- Express 4 and 5 use `toNodeHandler` and `toNodeMiddleware` of `@zitadel/auth/node`, tested in `test/node/node-handler.test.ts`.
+- H3 2 and Hono 5 take the `Request` of the framework, tested in `spec/middleware.spec.ts`.
+- `docs/frameworks.md` names only frameworks that a test proves.
+- A framework that needs more than this gets its own package, `@zitadel/auth-<framework>`. The main package gets no runtime dependency for a framework.
+
 ## Rules
 
 - `node:` imports live only in `src/node/` and `src/telemetry/`.

@@ -10,7 +10,7 @@ Logout is `POST /auth/logout`, so a link or an image on another site cannot star
 </form>
 ```
 
-In code, `revokeTokens` also cancels the tokens at once (RFC 7009).
+The route also cancels the tokens at once (RFC 7009). In code, ask for that with `revokeTokens`.
 
 ```php
 use Psr\Http\Message\ResponseFactoryInterface;
@@ -28,6 +28,8 @@ function logout(ZitadelAuth $auth, ServerRequestInterface $request, ResponseFact
 ```
 
 `finish` checks the answer of ZITADEL at the callback; `routes()` does that for you.
+
+In the [hosted mode](web-components.md), the same route ends the session at ZITADEL and clears the cookie, also when ZITADEL does not answer. There is no post logout redirect address and no back-channel logout.
 
 ## Cancel one refresh token
 

@@ -3,7 +3,8 @@ import type { AddressInfo } from "node:net";
 
 import { ZitadelAuthError } from "../failure/failure.ts";
 import type { ZitadelTokenSet } from "../grant/grant.ts";
-import type { ZitadelLogin, ZitadelLoginStartOptions } from "../login/login.ts";
+import type { ZitadelLogin } from "../login/login.ts";
+import type { ZitadelLoginStartOptions } from "../login/redirect.ts";
 
 const waitMs = 5 * 60_000;
 

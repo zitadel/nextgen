@@ -22,6 +22,7 @@ use crate::guard::{ZitadelGuard, ZitadelGuardRequest, ZitadelGuardResult};
 use crate::identifier::{ZitadelAudience, ZitadelSessionId};
 use crate::jose::{
     ZitadelAlgorithm, ZitadelClaims, ZitadelDecrypter, ZitadelPublicKey, ZitadelSigner,
+    ZitadelStandardAlgorithms,
 };
 use crate::login::ZitadelLoginHook;
 use crate::logout::ZitadelLogoutReceiver;
@@ -124,6 +125,13 @@ pub async fn test_locker(locker: Arc<dyn ZitadelLocker>) {
         .await;
     assert!(second.is_err(), "a waiter gives up");
     held.release().await;
+    let short = locker
+        .lock(&key, Duration::from_millis(50), Duration::from_secs(1))
+        .await
+        .expect("holds");
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert!(!short.is_held(), "a lease ends");
+    short.release().await;
 }
 
 /// The contract of [`ZitadelAlgorithm`], with a valid signature of the data.
@@ -146,11 +154,47 @@ pub fn test_algorithm(
     assert!(algorithm.verify(key, data, &[]).is_err());
 }
 
-/// The contract of [`ZitadelSigner`]: its signatures verify with its public key.
+/// The examples of RFC 7515 appendix A.3 and RFC 8037 appendix A.4: a public key, the signed
+/// bytes and the signature.
+const PUBLISHED: [(&str, &str, &str); 2] = [
+    (
+        r#"{"kty":"EC","crv":"P-256","alg":"ES256","x":"f83OJ3D2xF1Bg8vub9tLe1gHMzV76e8Tus9uPHvRVEU","y":"x_FEzRu9m36HLN_tue659LNpXW6pCyStikYjKIWI5a0"}"#,
+        "eyJhbGciOiJFUzI1NiJ9.eyJpc3MiOiJqb2UiLA0KICJleHAiOjEzMDA4MTkzODAsDQogImh0dHA6Ly9leGFtcGxlLmNvbS9pc19yb290Ijp0cnVlfQ",
+        "DtEhU3ljbEg8L38VWAfUAqOyKAM6-Xx-F4GawxaepmXFCgfTjDxw5djxLa8ISlSApmWQxfKTUJqPP3-Kg6NU1Q",
+    ),
+    (
+        r#"{"kty":"OKP","crv":"Ed25519","alg":"EdDSA","x":"11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"}"#,
+        "eyJhbGciOiJFZERTQSJ9.RXhhbXBsZSBvZiBFZDI1NTE5IHNpZ25pbmc",
+        "hgyY0il_MGCjP0JzlnLWG1PPOt7-09PGcvMg3AIbQR6dWbhijcNR4ki4iylGjg5BhVsPt9g7sVvpAr_MuM0KAg",
+    ),
+];
+
+/// The contract of [`ZitadelSigner`]: its signatures verify with its public key, and have the
+/// form of RFC 7518.
 pub async fn test_signer(signer: &dyn ZitadelSigner, algorithm: &dyn ZitadelAlgorithm) {
     let data = b"header.payload";
     let signature = signer.sign(data).await.expect("the signer signs");
     test_algorithm(algorithm, signer.public_key(), data, &signature);
+    // An ECDSA signature is r and s side by side, not DER.
+    let size = match algorithm.name() {
+        "ES256" => Some(64),
+        "ES384" => Some(96),
+        "ES512" => Some(132),
+        _ => None,
+    };
+    if let Some(size) = size {
+        assert_eq!(signature.len(), size, "signature length");
+    }
+    for (key, input, signature) in PUBLISHED {
+        let jwk = serde_json::from_str(key).expect("a key");
+        let key = ZitadelPublicKey::from_jwk(&jwk).expect("a key");
+        let algorithm = ZitadelStandardAlgorithms::all()
+            .into_iter()
+            .find(|a| a.name() == key.algorithm())
+            .expect("a known algorithm");
+        let signature = crate::jose::decode(signature).expect("base64url");
+        test_algorithm(algorithm.as_ref(), &key, input.as_bytes(), &signature);
+    }
 }
 
 /// The contract of [`ZitadelDecrypter`], with a token for its key.
@@ -270,7 +314,7 @@ pub async fn test_token_source(source: &dyn ZitadelTokenSource) {
     }
 }
 
-fn session() -> ZitadelUserSession {
+pub(super) fn session() -> ZitadelUserSession {
     let mut tokens = ZitadelTokenSet::new(ZitadelAccessToken::new("access"), u64::MAX / 2);
     tokens.refresh_token = Some(ZitadelRefreshToken::new("refresh"));
     let now = std::time::SystemTime::now()
@@ -469,10 +513,13 @@ pub async fn test_guard(guard: &dyn ZitadelGuard) {
         let result = guard
             .decide(ZitadelGuardRequest { parts, body: None })
             .await;
-        assert!(
-            !matches!(result, ZitadelGuardResult::Proceed(_)),
-            "passes without a caller"
-        );
+        match result {
+            ZitadelGuardResult::Proceed(_) => panic!("passes without a caller"),
+            ZitadelGuardResult::Refuse(refusal) => {
+                assert!(refusal.status.as_u16() >= 300, "no answer");
+            }
+            ZitadelGuardResult::Redirect(_) => {}
+        }
     }
 }
 
@@ -567,77 +614,5 @@ pub async fn test_registration(
 
 #[cfg(test)]
 #[cfg(feature = "tokio")]
-mod tests {
-    use super::*;
-    use crate::authorize::{ZitadelPkceStep, ZitadelStateStep};
-    use crate::credential::{ZitadelPublicCredential, ZitadelSecret, ZitadelSecretCredential};
-    use crate::dialect::{ZitadelV4Dialect, ZitadelV5Dialect};
-    use crate::guard::ZitadelRejectGuard;
-    use crate::permission::ZitadelRoleDecider;
-    use crate::port::{ZitadelMemoryCache, ZitadelMemoryLocker};
-    use crate::session::ZitadelMemoryStore;
-    use crate::testkit::ec_signer;
-
-    #[tokio::test]
-    async fn the_memory_cache_and_locker_hold_their_contracts() {
-        test_cache(Arc::new(ZitadelMemoryCache::default())).await;
-        let locker = ZitadelMemoryLocker::new(
-            Arc::new(crate::port::ZitadelTokioRuntime),
-            Arc::new(crate::port::ZitadelSystemClock),
-        );
-        test_locker(Arc::new(locker)).await;
-    }
-
-    #[cfg(feature = "mcp")]
-    #[tokio::test]
-    async fn the_mcp_store_and_registration_hold_their_contracts() {
-        use crate::mcp::{ZitadelFixedRegistration, ZitadelMemoryTokenStore};
-
-        let clock = Arc::new(crate::port::ZitadelSystemClock);
-        test_token_store(Arc::new(ZitadelMemoryTokenStore::new(clock))).await;
-        let issuer: crate::identifier::ZitadelIssuer = "https://login.test".parse().unwrap();
-        let server = ZitadelServerMetadata::new(
-            &issuer,
-            "https://login.test/token".parse().unwrap(),
-            "https://login.test/keys".parse().unwrap(),
-        );
-        let registration = ZitadelFixedRegistration::new(issuer, "app".parse().unwrap());
-        test_registration(&registration, &server).await;
-    }
-
-    #[tokio::test]
-    async fn the_memory_store_holds_its_contracts() {
-        let store = ZitadelMemoryStore::default();
-        test_session_store(&store).await;
-        test_session_index(&store).await;
-    }
-
-    #[tokio::test]
-    async fn the_credentials_steps_and_guards_hold_their_contracts() {
-        test_credential(&ZitadelPublicCredential).await;
-        let secret = ZitadelSecretCredential::new(ZitadelSecret::new("secret"));
-        test_credential(&secret).await;
-        test_credential(&secret.in_body()).await;
-        test_authorize_step(&ZitadelStateStep::new("state", "nonce")).await;
-        test_authorize_step(&ZitadelPkceStep::new("verifier")).await;
-        test_guard(&ZitadelRejectGuard::new(std::sync::Arc::new(
-            crate::dialect::ZitadelV5Dialect,
-        )))
-        .await;
-        test_dialect(&ZitadelV4Dialect);
-        test_dialect(&ZitadelV5Dialect);
-        test_decider(&ZitadelRoleDecider, &[]).await;
-        let signer = ec_signer();
-        let algorithm = crate::jose::ZitadelStandardAlgorithms::all()
-            .into_iter()
-            .find(|a| a.name() == signer.public_key().algorithm())
-            .unwrap();
-        test_signer(&signer, algorithm.as_ref()).await;
-    }
-
-    #[tokio::test]
-    async fn the_clocks_of_the_library_hold_their_contract() {
-        test_clock(&crate::port::ZitadelSystemClock).await;
-        test_clock(&crate::testkit::ZitadelFixedClock::at(1000)).await;
-    }
-}
+#[path = "contracts_test.rs"]
+mod tests;

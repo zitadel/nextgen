@@ -1,10 +1,13 @@
 {
   "differences": {
+    "ZitadelHostedOption": "Go uses functional options. PHP uses named arguments, Rust builder methods and Node an options object.",
+    "ZitadelProxyOption": "Go uses functional options. PHP uses named arguments, Rust builder methods and Node an options object.",
     "ZitadelAccessInput": "TypeScript names the object argument. Go, Rust and PHP pass the values as parameters.",
     "ZitadelActixError": "Rust tower and Actix need a named type for each layer, service and extension trait. The other frameworks take a function or a handler.",
     "ZitadelAlgorithmContract": "PHPUnit runs a contract as an abstract test case class. The others export test functions.",
     "ZitadelAssuranceRequired": "PHP has one exception class for each error code. The others have one error type with the code.",
     "ZitadelAttribute": "Go attribute is a key and value pair. Node exports the attribute names as ZitadelAttributes and sets plain objects.",
+    "ZitadelBindingChecker": "A Go checker is an interface value, so a second interface says that it compares the cnf claim with the key.",
     "ZitadelAttributes": "Go attribute is a key and value pair. Node exports the attribute names as ZitadelAttributes and sets plain objects.",
     "ZitadelAuthBuilder": "Rust builds an object with a builder. Go uses functional options, PHP named arguments and Node an options object.",
     "ZitadelAuthError": "PHP calls its error ZitadelAuthException.",
@@ -22,7 +25,7 @@
     "ZitadelCallOptions": "Options object of a Node constructor or function. Go uses functional options or a config struct, Rust a builder and PHP named arguments.",
     "ZitadelCELSubset": "Node exports the object celSubset, which is a ZitadelExpressionEvaluator.",
     "ZitadelChallengeFields": "TypeScript names the object argument. Go, Rust and PHP pass the values as parameters.",
-    "ZitadelCheckCommand": "Laravel package. The class plugs into a Laravel extension point, or keeps data in a Laravel service. Gin and Actix need no such class.",
+    "ZitadelCheckCommand": "Framework packages for Laravel and Symfony. The class plugs into an extension point of the framework. Gin and Actix need no such class.",
     "ZitadelCheckerOption": "Go functional option. Rust uses builder methods, PHP named arguments and Node an options object.",
     "ZitadelClientDocumentHandler": "PHP serves the client document with a PSR-15 handler class. The others return a handler from a function or method.",
     "ZitadelClientOption": "Go functional option. Rust uses builder methods, PHP named arguments and Node an options object.",
@@ -89,6 +92,7 @@
     "ZitadelMcpGateBuilder": "Rust builds an object with a builder. Go uses functional options, PHP named arguments and Node an options object.",
     "ZitadelMcpGateOptions": "Options object of a Node constructor or function. Go uses functional options or a config struct, Rust a builder and PHP named arguments.",
     "ZitadelMcpGateService": "Rust tower and Actix need a named type for each layer, service and extension trait. The other frameworks take a function or a handler.",
+    "ZitadelMcpServer": "The factory of rmcp returns only the handler, and a handler cannot name the rules of its prompts and resources for the gate, so Rust returns the handler together with them. The other SDKs read these rules from their server.",
     "ZitadelMcpHandler": "Shape of the TypeScript MCP SDK. The others use the types of their own MCP SDK.",
     "ZitadelMcpTransportClient": "Rust types of the MCP client and gate. The others use the types of their MCP SDK or return plain values.",
     "ZitadelMemoryLocker": "PHP processes share no memory, so a memory locker locks nothing. PHP has ZitadelFileLocker.",
@@ -117,14 +121,14 @@
     "ZitadelRejectOptions": "Options object of a Node constructor or function. Go uses functional options or a config struct, Rust a builder and PHP named arguments.",
     "ZitadelRenewalRefused": "PHP has one exception class for each error code. The others have one error type with the code.",
     "ZitadelRenewedSession": "Rust returns the session and its cookies in a struct. Go returns several values, PHP and Node an array or object.",
-    "ZitadelRequestAdapter": "Laravel package. The class plugs into a Laravel extension point, or keeps data in a Laravel service. Gin and Actix need no such class.",
+    "ZitadelRequestAdapter": "Framework packages for Laravel and Symfony. The class plugs into an extension point of the framework. Gin and Actix need no such class.",
     "ZitadelRequire": "Framework package. Actix and Laravel need a class that puts a guard in front of a route. Gin uses the function ginauth.Require. Node has no framework package.",
     "ZitadelReqwestClient": "Rust has no standard type for this, so the library defines the port. Go uses io, net/http and context, PHP the PSR interfaces and Node the web platform.",
     "ZitadelResourceGuard": "Node guard() returns a ZitadelGuard. No named class is needed.",
     "ZitadelResourceOption": "Go functional option. Rust uses builder methods, PHP named arguments and Node an options object.",
     "ZitadelResourceParts": "Go struct for manual wiring. Node takes an inline object type, PHP constructor arguments and Rust arguments or a builder.",
     "ZitadelResourceTokenError": "Rust error of accessTokenFor that also holds the session, so that a rotated refresh token survives a refusal, because a Result holds either the session or the error. Go returns the session together with the error.",
-    "ZitadelRouteController": "Laravel package. The class plugs into a Laravel extension point, or keeps data in a Laravel service. Gin and Actix need no such class.",
+    "ZitadelRouteController": "Framework packages for Laravel and Symfony. The class plugs into an extension point of the framework. Gin and Actix need no such class.",
     "ZitadelRouteParts": "Go struct for manual wiring. Node takes an inline object type, PHP constructor arguments and Rust arguments or a builder.",
     "ZitadelRoutes": "Go passes the route paths to its route handler when an application wires it by hand. PHP and Rust serve the shared paths, and Node derives them from the callback address.",
     "ZitadelRuntime": "Rust has no standard type for this, so the library defines the port. Go uses io, net/http and context, PHP the PSR interfaces and Node the web platform.",
@@ -156,7 +160,7 @@
     "ZitadelTryAgain": "PHP has one exception class for each error code. The others have one error type with the code.",
     "ZitadelURLQuestionState": "PHP returns ZitadelUrlAnswer from both calls: the same answered flag and result.",
     "ZitadelUrlQuestionState": "PHP returns ZitadelUrlAnswer from both calls: the same answered flag and result.",
-    "ZitadelUser": "Laravel package. The class plugs into a Laravel extension point, or keeps data in a Laravel service. Gin and Actix need no such class.",
+    "ZitadelUser": "Framework packages for Laravel and Symfony. The class plugs into an extension point of the framework. Gin and Actix need no such class.",
     "ZitadelUserResolver": "Laravel package. The class plugs into a Laravel extension point, or keeps data in a Laravel service. Gin and Actix need no such class.",
     "ZitadelUserSessionFields": "TypeScript names the object argument. Go, Rust and PHP pass the values as parameters.",
     "ZitadelUserSessionSourceContract": "PHPUnit runs a contract as an abstract test case class. The others export test functions.",
@@ -166,7 +170,25 @@
     "ZitadelWebhookOption": "Go functional option. Rust uses builder methods, PHP named arguments and Node an options object.",
     "ZitadelWebhookOptions": "Options object of a Node constructor or function. Go uses functional options or a config struct, Rust a builder and PHP named arguments.",
     "ZitadelWebLogin": "Rust builds an object with a builder. Go uses functional options, PHP named arguments and Node an options object.",
-    "ZitadelWireTokens": "Plain form of a token set for sealing. Go has no exported type for this."
+    "ZitadelWireTokens": "Plain form of a token set for sealing. Go has no exported type for this.",
+    "ZitadelAccessDeniedHandler": "Framework package for Symfony. The class plugs into a Symfony extension point or is part of the bundle. Gin and Actix need no such class.",
+    "ZitadelAuthFactory": "Framework package for Symfony. The class plugs into a Symfony extension point or is part of the bundle. Gin and Actix need no such class.",
+    "ZitadelBearerAuthenticator": "Framework package for Symfony. The class plugs into a Symfony extension point or is part of the bundle. Gin and Actix need no such class.",
+    "ZitadelBundle": "Framework package for Symfony. The class plugs into a Symfony extension point or is part of the bundle. Gin and Actix need no such class.",
+    "ZitadelLazyDecider": "Framework package for Symfony. The class plugs into a Symfony extension point or is part of the bundle. Gin and Actix need no such class.",
+    "ZitadelLogoutListener": "Framework package for Symfony. The class plugs into a Symfony extension point or is part of the bundle. Gin and Actix need no such class.",
+    "ZitadelMcpGateFactory": "Framework packages for Laravel and Symfony. The class builds the MCP gate with the settings of the framework. Gin and Actix need no such class.",
+    "ZitadelPrincipalResolver": "Framework package for Symfony. The class plugs into a Symfony extension point or is part of the bundle. Gin and Actix need no such class.",
+    "ZitadelResourceMetadataController": "Framework package for Symfony. The class plugs into a Symfony extension point or is part of the bundle. Gin and Actix need no such class.",
+    "ZitadelServices": "Framework package for Symfony. The class plugs into a Symfony extension point or is part of the bundle. Gin and Actix need no such class.",
+    "ZitadelSessionAuthenticator": "Framework package for Symfony. The class plugs into a Symfony extension point or is part of the bundle. Gin and Actix need no such class.",
+    "ZitadelSessionListener": "Framework package for Symfony. The class plugs into a Symfony extension point or is part of the bundle. Gin and Actix need no such class.",
+    "ZitadelSymfonyCache": "Framework package for Symfony. The class plugs into a Symfony extension point or is part of the bundle. Gin and Actix need no such class.",
+    "ZitadelSymfonyLocker": "Framework package for Symfony. The class plugs into a Symfony extension point or is part of the bundle. Gin and Actix need no such class.",
+    "ZitadelSymfonySessionStore": "Framework package for Symfony. The class plugs into a Symfony extension point or is part of the bundle. Gin and Actix need no such class.",
+    "ZitadelToken": "Framework package for Symfony. The class plugs into a Symfony extension point or is part of the bundle. Gin and Actix need no such class.",
+    "ZitadelUserFactory": "Framework package for Symfony. The class plugs into a Symfony extension point or is part of the bundle. Gin and Actix need no such class.",
+    "ZitadelVoter": "Framework package for Symfony. The class plugs into a Symfony extension point or is part of the bundle. Gin and Actix need no such class."
   },
   "go": {
     "auth": [
@@ -252,10 +274,14 @@
     ],
     "config": [
       "DefaultLeeway",
+      "DefaultLoginPath",
+      "DefaultProxyTimeout",
       "FromEnv",
       "NoLeeway",
+      "ParseLocalPath",
       "ZitadelAuthConfig",
-      "ZitadelLifetime"
+      "ZitadelLifetime",
+      "ZitadelSignInOptions"
     ],
     "credential": [
       "MinSecretLength",
@@ -331,7 +357,7 @@
       "ZitadelErrorOption",
       "ZitadelProblem"
     ],
-    "ginauth": [
+    "gin": [
       "CurrentPrincipal",
       "CurrentSession",
       "Register",
@@ -339,7 +365,7 @@
       "Routes",
       "Session"
     ],
-    "ginauth/ginauthtest": [
+    "gin/ginauthtest": [
       "NewFakeUser",
       "ZitadelFakeUser"
     ],
@@ -370,6 +396,7 @@
       "NewReject",
       "NewRole",
       "NewSessionReject",
+      "NewSignedOut",
       "NewStepUp",
       "PrincipalFrom",
       "Proceed",
@@ -381,6 +408,7 @@
       "WithExpectation",
       "WithHeader",
       "WithProblem",
+      "WithSignIn",
       "ZitadelActorGuard",
       "ZitadelAllGuards",
       "ZitadelAssuranceGuard",
@@ -393,7 +421,8 @@
       "ZitadelLoginGuard",
       "ZitadelPermissionGuard",
       "ZitadelRefuseOption",
-      "ZitadelRejectGuard"
+      "ZitadelRejectGuard",
+      "ZitadelSignedOutGuard"
     ],
     "identifier": [
       "From",
@@ -447,10 +476,12 @@
     "login": [
       "AttemptName",
       "KeySource",
+      "LoginPageURL",
       "NewAttemptCookie",
       "NewLogin",
       "NewLoopbackLogin",
       "ParseReturnTo",
+      "PendingSignIn",
       "PromptConsent",
       "PromptCreate",
       "PromptLogin",
@@ -480,7 +511,7 @@
       "ZitadelLogoutStartOptions",
       "ZitadelLogoutTarget"
     ],
-    "mcpauth": [
+    "mcp": [
       "AccessKey",
       "CallerFrom",
       "Coaz",
@@ -493,6 +524,7 @@
       "Rule",
       "Serve",
       "WithAllowedIssuers",
+      "WithAllowedOrigins",
       "WithAnonymousListing",
       "WithAudiences",
       "WithBodyLimit",
@@ -513,6 +545,7 @@
       "WithSigner",
       "WithStore",
       "WithStreamableHTTPOptions",
+      "WithVisibleToEveryone",
       "ZitadelAccess",
       "ZitadelClientDocument",
       "ZitadelClientInfo",
@@ -536,7 +569,7 @@
       "ZitadelURLQuestion",
       "ZitadelURLQuestionState"
     ],
-    "mcpauth/testkit": [
+    "mcp/testkit": [
       "TestRegistration",
       "TestTokenStore"
     ],
@@ -595,6 +628,7 @@
       "WithReplayGuard",
       "WithSenderClock",
       "WithTag",
+      "ZitadelBindingChecker",
       "ZitadelCheckerOption",
       "ZitadelHTTPSignatureChecker",
       "ZitadelHTTPSignatureSender",
@@ -606,8 +640,11 @@
     "proxy": [
       "NewHostedProxy",
       "Path",
+      "WellKnownPath",
+      "WithLoginPath",
       "ZitadelHostedProxy",
-      "ZitadelProxyHeaders"
+      "ZitadelProxyHeaders",
+      "ZitadelProxyOption"
     ],
     "resource": [
       "CacheFor",
@@ -633,6 +670,7 @@
       "ZitadelResourceParts"
     ],
     "session": [
+      "CallTimeout",
       "CookieName",
       "From",
       "Insecure",
@@ -641,10 +679,14 @@
       "NewMemoryStore",
       "NewSessions",
       "NewStored",
+      "PerRequestOrigin",
+      "TrustForwardedHeaders",
       "WithSession",
       "ZitadelCookieOption",
       "ZitadelCookieSession",
+      "ZitadelHostedOption",
       "ZitadelHostedSession",
+      "ZitadelMe",
       "ZitadelMemoryStore",
       "ZitadelSessionIndex",
       "ZitadelSessions",
@@ -807,7 +849,12 @@
     "config": [
       "ZitadelAuthConfig",
       "ZitadelLifetime",
-      "checkConfig"
+      "ZitadelSignInOptions",
+      "checkConfig",
+      "checkSignInOptions",
+      "defaultLoginPath",
+      "defaultProxyTimeout",
+      "parseLocalPath"
     ],
     "credential": [
       "ZitadelAccessToken",
@@ -870,6 +917,7 @@
       "ZitadelRefuse",
       "ZitadelRejectGuard",
       "ZitadelRejectOptions",
+      "ZitadelSignedOutGuard",
       "bearerToken",
       "openSession",
       "refusal",
@@ -919,7 +967,9 @@
       "ZitadelLoginStartOptions",
       "ZitadelPrompt",
       "ZitadelRedirect",
-      "ZitadelReturnTo"
+      "ZitadelReturnTo",
+      "loginPageUrl",
+      "pendingSignIn"
     ],
     "logout": [
       "ZitadelBackChannelReceiver",
@@ -978,7 +1028,9 @@
       "ZitadelLoopbackLogin",
       "ZitadelLoopbackOptions",
       "nodeClientAddress",
-      "toNodeHandler"
+      "nodeContext",
+      "toNodeHandler",
+      "toNodeMiddleware"
     ],
     "permission": [
       "ZitadelAction",
@@ -1012,7 +1064,8 @@
     "proxy": [
       "ZitadelHostedProxy",
       "ZitadelProxyHeaders",
-      "hostedProxyPath"
+      "hostedProxyPath",
+      "wellKnownPath"
     ],
     "resource": [
       "ZitadelLocalVerifier",
@@ -1026,6 +1079,7 @@
       "ZitadelCookieSession",
       "ZitadelHostedSession",
       "ZitadelHostedSessionOptions",
+      "ZitadelMe",
       "ZitadelMemoryStore",
       "ZitadelOpenedSession",
       "ZitadelSessionIndex",
@@ -1118,7 +1172,8 @@
     ],
     "config": [
       "ZitadelAuthConfig",
-      "ZitadelLifetime"
+      "ZitadelLifetime",
+      "ZitadelSignInOptions"
     ],
     "credential": [
       "ZitadelAccessToken",
@@ -1191,7 +1246,8 @@
       "ZitadelPermissionGuard",
       "ZitadelProceed",
       "ZitadelRefuse",
-      "ZitadelRejectGuard"
+      "ZitadelRejectGuard",
+      "ZitadelSignedOutGuard"
     ],
     "identifier": [
       "ZitadelAudience",
@@ -1228,6 +1284,7 @@
       "ZitadelLaravelCache",
       "ZitadelLaravelLocker",
       "ZitadelLaravelSessionStore",
+      "ZitadelMcpGateFactory",
       "ZitadelRequestAdapter",
       "ZitadelRequire",
       "ZitadelRouteController",
@@ -1256,7 +1313,7 @@
       "ZitadelLogoutStartOptions",
       "ZitadelLogoutTarget"
     ],
-    "mcpauth": [
+    "mcp": [
       "ZitadelAccess",
       "ZitadelClientDocument",
       "ZitadelClientDocumentHandler",
@@ -1327,6 +1384,7 @@
       "ZitadelCookie",
       "ZitadelCookieSession",
       "ZitadelHostedSession",
+      "ZitadelMe",
       "ZitadelMemoryStore",
       "ZitadelSessionIndexInterface",
       "ZitadelSessions",
@@ -1335,6 +1393,33 @@
       "ZitadelUserSessionRecord",
       "ZitadelUserSessionSourceInterface",
       "ZitadelUserSessionStoreInterface"
+    ],
+    "symfony": [
+      "InteractsWithZitadel",
+      "ZitadelAccessDeniedHandler",
+      "ZitadelAuthFactory",
+      "ZitadelBearerAuthenticator",
+      "ZitadelBundle",
+      "ZitadelCheckCommand",
+      "ZitadelLazyDecider",
+      "ZitadelLogoutListener",
+      "ZitadelMcpGateFactory",
+      "ZitadelPermissions",
+      "ZitadelPrincipalResolver",
+      "ZitadelRequestAdapter",
+      "ZitadelResourceMetadataController",
+      "ZitadelRouteController",
+      "ZitadelServices",
+      "ZitadelSessionAuthenticator",
+      "ZitadelSessionListener",
+      "ZitadelSymfonyCache",
+      "ZitadelSymfonyLocker",
+      "ZitadelSymfonySessionStore",
+      "ZitadelToken",
+      "ZitadelUser",
+      "ZitadelUserFactory",
+      "ZitadelUserFactoryInterface",
+      "ZitadelVoter"
     ],
     "telemetry": [
       "ZitadelAttributes"
@@ -1396,7 +1481,8 @@
       "LOGOUT_RETURN_PATH",
       "ZitadelAuth",
       "ZitadelAuthBuilder",
-      "ZitadelGuards"
+      "ZitadelGuards",
+      "ZitadelParts"
     ],
     "authorize": [
       "ZitadelAssurance",
@@ -1419,9 +1505,13 @@
       "ZitadelIdEncoding"
     ],
     "config": [
+      "DEFAULT_LOGIN_PATH",
+      "DEFAULT_PROXY_TIMEOUT",
       "ZitadelAuthConfig",
       "ZitadelLifetime",
-      "ZitadelWebLogin"
+      "ZitadelSignInOptions",
+      "ZitadelWebLogin",
+      "parse_local_path"
     ],
     "credential": [
       "ZitadelAccessToken",
@@ -1478,12 +1568,8 @@
       "ZitadelProceed",
       "ZitadelRefuse",
       "ZitadelRejectGuard",
+      "ZitadelSignedOutGuard",
       "from_fn"
-    ],
-    "hosted": [
-      "ZitadelHostedProxy",
-      "ZitadelHostedSession",
-      "ZitadelProxyHeaders"
     ],
     "identifier": [
       "ZitadelAudience",
@@ -1551,6 +1637,7 @@
       "ZitadelMcpGate",
       "ZitadelMcpGateBuilder",
       "ZitadelMcpGateService",
+      "ZitadelMcpServer",
       "ZitadelMcpTransportClient",
       "ZitadelMemoryTokenStore",
       "ZitadelRegisteredClient",
@@ -1611,6 +1698,10 @@
       "ZitadelProofSender",
       "ZitadelReplayGuard"
     ],
+    "proxy": [
+      "ZitadelHostedProxy",
+      "ZitadelProxyHeaders"
+    ],
     "resource": [
       "ZitadelLocalVerifier",
       "ZitadelProtectedResource",
@@ -1620,6 +1711,8 @@
     "session": [
       "SESSION_COOKIE",
       "ZitadelCookieSession",
+      "ZitadelHostedSession",
+      "ZitadelMe",
       "ZitadelMemoryStore",
       "ZitadelRenewedSession",
       "ZitadelSessionIndex",
@@ -1705,7 +1798,10 @@
       "ZITADEL_REDIRECT_URL",
       "ZITADEL_SECRET",
       "ZITADEL_SESSION_IDLE",
-      "ZITADEL_SESSION_MAX"
+      "ZITADEL_SESSION_MAX",
+      "ZITADEL_URL",
+      "ZITADEL_PROJECT_ID",
+      "ZITADEL_PROJECT_SECRET"
     ],
     "settings": [
       "issuer",
@@ -1718,7 +1814,13 @@
       "defaultReturnTo",
       "leeway",
       "timeout",
-      "mfaAcrValues"
+      "mfaAcrValues",
+      "projectId",
+      "projectSecret",
+      "loginPath",
+      "signIn",
+      "trustForwardedHeaders",
+      "proxyTimeout"
     ],
     "routes": {
       "login": "/auth/login",
@@ -1791,14 +1893,26 @@
       "The scopes of a session are those of the token set. A login answer without scope means that all asked scopes were granted. A renewal answer without scope keeps the earlier ones. The login attempt cookie holds the asked scopes in \"scopes\".",
       "An action or a question about an object needs a decider, else config_invalid at start. No session: the answer of the login guard. Allowed: pass. Denied or a decider error: 403 permission_missing, the error is the cause. server_unavailable or store_unavailable: 503.",
       "A session with another actor is refused with 403, unless the function of the application allows that actor. A session without an actor passes.",
-      "webhookReplayKey: the replay value of a webhook call is base64url(SHA-256(\"\u003ct\u003e.\" + body)), never the signature header.",
+      "webhookReplayKey: the replay value of a webhook call is base64url(SHA-256(\"<t>.\" + body)), never the signature header.",
       "sharedKeyCache: keys that come from the shared cache do not stop a fetch for an unknown key ID.",
       "authzenMetadataURL: /.well-known/authzen-configuration goes between the host and the path of the decision point identifier (AuthZEN 1.0 section 9.2). A trailing slash of the path is removed.",
       "signatureReplayKey: the replay value of an HTTP message signature is the signature base (the signed data), never the signature bytes.",
       "requestedResources (vectors/resources.json): accessTokenFor serves only a resource that the login asked for, compared as text, else config_invalid. The login attempt cookie holds them in \"resources\" and their ZITADEL v4 projects in \"projects\" (resource to project ID). The session has one entry in \"resources\" for each one, with no access_token until it is fetched, and the v4 project in \"project\". A new JWT must name the resource in \"aud\", or with the v4 dialect the project of the resource when there is one, else token_invalid: the token is not kept for the resource, but the returned session holds the rotated refresh token and the application saves it. An opaque token is not checked. With the v4 dialect the new access token also replaces the access token of the login, also when it is refused for the resource, because v4 cancels the old one.",
       "loginScopes: a login asks for openid, the configured scopes or, when none are configured, offline_access, then the scopes of the login and of the dialect. Configured scopes replace offline_access.",
       "A refusal of a guard has an empty body, unless the problem details option is set.",
-      "nextgenResourceWithoutGrant: with any dialect but v4, an invalid_target answer to the renewal of accessTokenFor gives login_required. Its loginUrl is the login route with \"resource=\u003cthe resource\u003e\", and the login route sends each \"resource\" value of its query as a resource of the login. With v4 the answer stays server_refused. Without web routes the loginUrl is empty."
+      "nextgenResourceWithoutGrant: with any dialect but v4, an invalid_target answer to the renewal of accessTokenFor gives login_required. Its loginUrl is the login route with \"resource=<the resource>\", and the login route sends each \"resource\" value of its query as a resource of the login. With v4 the answer stays server_refused. Without web routes the loginUrl is empty.",
+      "visibleToEveryone (vectors/mcp_gate.json): a gate setting, off by default, and a rule field and _meta key that overrides it for its entry, in the casing of the language. It shows an entry in lists to every caller who can list and never allows a call. false shows it only to callers that the rule of kind, role and team allows. A policy is not asked about an entry that everyone sees.",
+      "anonymousListing (vectors/mcp_gate.json): on by default. A caller without a token sees in lists the public entries, the entries without a rule and without a mapping, and the visibleToEveryone entries, with or without a policy engine. Restricted and mapped entries are hidden unless visible to everyone, and the engine is not asked. Listing never allows a call.",
+      "sessionClaim (vectors/mcp_gate.json): the first caller with a token claims a session that was opened without one. After that any other caller gets 404, and a request without a token that needs one gets 401. While a session has no owner, a GET or DELETE without a token passes, unless anonymousListing is off. The claim closes a stream that was opened without a token.",
+      "addresses and uris (vectors/mcp_gate.json): a default port in the resource URL or an allowed origin equals the portless form. A user before the host, a default port or a final dot does not step around the rule of a single resource.",
+      "Hosted mode: ZITADEL_PROJECT_ID without ZITADEL_CLIENT_ID. ZITADEL_URL and ZITADEL_PROJECT_SECRET are required, no OIDC setting is read. There are no login, callback, logout-callback or back-channel routes, and ready needs no network call. loginPath (default /login) is a relative path (vectors/hosted.json loginPaths). proxyTimeout is 5 seconds and limits each call to ZITADEL.",
+      "Hosted proxy: it serves /__nextgen/ and /.well-known/oauth-authorization-server/__nextgen/oauth/{project} (vectors/hosted.json proxyPaths, forwardedFor). Another issuer gets 404 {\"error\":\"invalid_request\",\"error_description\":\"no authorization server at this issuer\"}. It sends x-zitadel-login-path (the path of loginPath), x-forwarded-prefix, -host, -proto and -for, keeps the Authorization of the caller, and adds the project secret only to a POST of the session exchange without an Authorization, and then only when: Sec-Fetch-Site is present and is same-origin; else Origin is present and its host equals the application host; else (neither header) always. A failed or slow call is 502.",
+      "Hosted session probe (GET /api/v1/projects/{project}/sessions/me): vectors/hosted.json probe. Only a refused cookie is cleared. undecided (no answer): public pages render, the login guard answers 503 with the cookie kept, the signed-out guard passes. A request is probed once.",
+      "Hosted cookies (vectors/hosted.json cookieNames): __Host-zitadel_session_{project}, without __Host- only over http on loopback. Without it, the cookie zitadel_session of the server is probed, and copied when it is live and of this project. At sign-in and sign-out it is cleared when it is dead or of this project (sign-out also ends it), also when the DELETE of the caller was refused. A JWT-shaped shared cookie stays. A response that writes a session cookie has Cache-Control private, no-store.",
+      "Hosted guards (vectors/hosted.json loginRedirects, pendingSignIn): GET and HEAD without a session redirect to loginPath with next, account_name, flow_purpose and team_id; other methods get 401. A guard on loginPath is 500 config_invalid. StepUp refuses. The signed-out guard (redirectTo default /, local path only) passes anonymous and pending sign-ins, else 302; redirectTo equal to the request path is 500. Team switch goes to loginPath with team_id.",
+      "Hosted logout: no probe. The session and a shared one of the project end at ZITADEL with the CSRF token, the cookies are cleared also when ZITADEL does not answer, and the redirect goes to the local return path.",
+      "Hosted identity and me reads: the session has identifier, identifierProperty and display from user in the probe answer. me has ten reads (vectors/hosted.json meReads) that send the session cookie __Host-zitadel_session, take extra query values (project_id replaces the project of the path) and fail with server_unavailable (5xx, no answer) or server_refused.",
+      "Session tokens of the hosted mode are opaque. JWT session tokens are not read: ZITADEL serves no keys for them."
     ]
   }
 }

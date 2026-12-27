@@ -6,7 +6,6 @@ require (
 	github.com/modelcontextprotocol/go-sdk v1.9.1
 	github.com/testcontainers/testcontainers-go v0.45.0
 	go.zitadel.com/auth v0.0.0
-	go.zitadel.com/auth/mcpauth v0.0.0
 )
 
 require (
@@ -70,5 +69,3 @@ require (
 )
 
 replace go.zitadel.com/auth => ../
-
-replace go.zitadel.com/auth/mcpauth => ../mcpauth

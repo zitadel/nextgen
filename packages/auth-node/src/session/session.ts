@@ -1,5 +1,4 @@
-import type { ZitadelLifetime } from "../config/config.ts";
-import type { ZitadelAccessToken, ZitadelSealer } from "../credential/credential.ts";
+import type { ZitadelAccessToken } from "../credential/credential.ts";
 import type { ZitadelDialect, ZitadelPrincipal } from "../dialect/dialect.ts";
 import { ZitadelAuthError } from "../failure/failure.ts";
 import type {
@@ -9,7 +8,7 @@ import type {
   ZitadelTeamId,
   ZitadelUserId,
   ZitadelProjectId,
-} from "../identifier/identifiers.ts";
+} from "../identifier/identifier.ts";
 import type { ZitadelClaims } from "../jose/jose.ts";
 import {
   fromWireTokens,
@@ -25,6 +24,7 @@ import {
   systemClock,
   ZitadelMemoryLocker,
 } from "../port/port.ts";
+import { ZitadelHostedSession, ZitadelStoredSession } from "./sources.ts";
 
 /**
  * The values of one {@link ZitadelUserSession}.
@@ -39,6 +39,12 @@ export interface ZitadelUserSessionFields {
   readonly amr?: readonly string[] | undefined;
   readonly actor?: ZitadelUserId | undefined;
   readonly claims?: ZitadelClaims | undefined;
+  /**
+   * These three name the user. Only the hosted session knows them.
+   */
+  readonly identifier?: string | undefined;
+  readonly identifierProperty?: string | undefined;
+  readonly display?: string | undefined;
   readonly tokens: ZitadelTokenSet;
   readonly resourceTokens?: ReadonlyMap<ZitadelResourceUrl, ZitadelTokenSet> | undefined;
   /**
@@ -63,11 +69,15 @@ interface Storage {
    * How many cookie chunks the browser holds.
    */
   chunks: number;
+  /**
+   * The address of the application, for a login page of a hosted session.
+   */
+  origin?: string | undefined;
 }
 
 const storage = new WeakMap<ZitadelUserSession, Storage>();
 
-function storageOf(session: ZitadelUserSession): Storage {
+export function storageOf(session: ZitadelUserSession): Storage {
   let found = storage.get(session);
   if (found === undefined) {
     found = { stored: false, chunks: 0 };
@@ -142,6 +152,21 @@ export class ZitadelUserSession {
     return this.#fields.claims ?? {};
   }
 
+  get identifier(): string | undefined {
+    return this.#fields.identifier;
+  }
+
+  get identifierProperty(): string | undefined {
+    return this.#fields.identifierProperty;
+  }
+
+  /**
+   * The name to show. Without it, show `identifier`, else `userId`.
+   */
+  get display(): string | undefined {
+    return this.#fields.display;
+  }
+
   get tokens(): ZitadelTokenSet {
     return this.#fields.tokens;
   }
@@ -204,6 +229,9 @@ export class ZitadelUserSession {
       ...this.claims,
       sub: this.userId,
       sid: this.serverSessionId ?? this.id,
+      // The ID token does not name the granted scopes. The token set does.
+      ...(this.claims.scope === undefined &&
+        this.tokens.scopes.length > 0 && { scope: this.tokens.scopes.join(" ") }),
       ...(this.acr !== undefined && { acr: this.acr }),
       ...(this.amr.length > 0 && { amr: this.amr }),
       ...(this.authTime !== undefined && { auth_time: Math.floor(this.authTime.getTime() / 1000) }),
@@ -248,6 +276,7 @@ interface WireSession {
 }
 
 const seconds = (date: Date): number => Math.floor(date.getTime() / 1000);
+
 const date = (value: number): Date => new Date(value * 1000);
 
 /**
@@ -329,83 +358,6 @@ export function decodeSession(
   }
 }
 
-const sessionName = "zitadel-session";
-const chunkSize = 4000;
-const maxChunks = 9;
-
-/**
- * The cookies of a request. The first of two equal names wins.
- *
- * @example
- * ```ts
- * const cookies = readCookies(request);
- * ```
- */
-export function readCookies(request: Request): ReadonlyMap<string, string> {
-  const found = new Map<string, string>();
-  for (const part of (request.headers.get("cookie") ?? "").split(";")) {
-    const at = part.indexOf("=");
-    const name = part.slice(0, at).trim();
-    if (at > 0 && !found.has(name)) {
-      found.set(name, part.slice(at + 1).trim());
-    }
-  }
-  return found;
-}
-
-/**
- * The name and attributes of one cookie. Over `http` on a loopback address it
- * has no `__Host-` prefix and no `Secure`.
- *
- * @example
- * ```ts
- * const name = cookieName("session", true);
- * ```
- */
-export function cookieName(name: string, secure: boolean): string {
-  return secure ? `__Host-${name}` : name;
-}
-
-/**
- * A `Set-Cookie` value. A maximum age of 0 clears the cookie.
- *
- * @example
- * ```ts
- * const header = setCookie(name, value, 3600, true);
- * ```
- */
-export function setCookie(
-  name: string,
-  value: string,
-  maxAgeSeconds: number,
-  secure: boolean,
-): string {
-  return `${name}=${value}; Path=/; Max-Age=${maxAgeSeconds}; HttpOnly; SameSite=Lax${secure ? "; Secure" : ""}`;
-}
-
-/**
- * The response with the cookies added.
- *
- * @example
- * ```ts
- * return withCookies(response, redirect.cookies);
- * ```
- */
-export function withCookies(response: Response, cookies: readonly string[]): Response {
-  if (cookies.length === 0) {
-    return response;
-  }
-  const headers = new Headers(response.headers);
-  for (const cookie of cookies) {
-    headers.append("set-cookie", cookie);
-  }
-  return new Response(response.body, {
-    status: response.status,
-    statusText: response.statusText,
-    headers,
-  });
-}
-
 /**
  * Where sessions live. `save` and `end` return the cookies to apply.
  */
@@ -415,317 +367,6 @@ export interface ZitadelUserSessionSource {
   save(session: ZitadelUserSession, options?: ZitadelCallOptions): Promise<readonly string[]>;
 
   end(session: ZitadelUserSession, options?: ZitadelCallOptions): Promise<readonly string[]>;
-}
-
-interface SourceOptions {
-  readonly sealer: ZitadelSealer;
-  readonly lifetime: ZitadelLifetime;
-  readonly clock?: ZitadelClock | undefined;
-  /**
-   * False only over `http` on a loopback address. Default true.
-   */
-  readonly secure?: boolean | undefined;
-}
-
-function ended(session: ZitadelUserSession, lifetime: ZitadelLifetime, now: Date): boolean {
-  return (
-    now.getTime() >= session.createdAt.getTime() + lifetime.maxSeconds * 1000 ||
-    now.getTime() >= session.lastUsed.getTime() + lifetime.idleSeconds * 1000
-  );
-}
-
-function remaining(session: ZitadelUserSession, lifetime: ZitadelLifetime, now: Date): number {
-  return Math.max(
-    1,
-    Math.floor((session.createdAt.getTime() - now.getTime()) / 1000) + lifetime.maxSeconds,
-  );
-}
-
-/**
- * Keeps the whole session in an encrypted cookie, split into at most nine chunks.
- *
- * @example
- * ```ts
- * const source = new ZitadelCookieSession({ sealer, lifetime });
- * ```
- */
-export class ZitadelCookieSession implements ZitadelUserSessionSource {
-  readonly #sealer: ZitadelSealer;
-  readonly #lifetime: ZitadelLifetime;
-  readonly #clock: ZitadelClock;
-  readonly #secure: boolean;
-
-  constructor(options: SourceOptions) {
-    this.#sealer = options.sealer;
-    this.#lifetime = options.lifetime;
-    this.#clock = options.clock ?? systemClock;
-    this.#secure = options.secure ?? true;
-  }
-
-  async load(
-    request: Request,
-    options?: ZitadelCallOptions,
-  ): Promise<ZitadelUserSession | undefined> {
-    options?.signal?.throwIfAborted();
-    const cookies = readCookies(request);
-    const name = cookieName(sessionName, this.#secure);
-    let value = cookies.get(name) ?? "";
-    let chunks = 0;
-    if (value === "") {
-      for (let index = 1; index <= maxChunks; index++) {
-        const part = cookies.get(`${name}.${index}`);
-        if (part === undefined) {
-          break;
-        }
-        value += part;
-        chunks = index;
-      }
-    }
-    const plain = value === "" ? undefined : await this.#sealer.open("session", value);
-    const session = plain === undefined ? undefined : decodeSession(plain, this.#clock);
-    if (session === undefined || ended(session, this.#lifetime, this.#clock.now())) {
-      return undefined;
-    }
-    storageOf(session).chunks = chunks;
-    return session;
-  }
-
-  async save(
-    session: ZitadelUserSession,
-    options?: ZitadelCallOptions,
-  ): Promise<readonly string[]> {
-    options?.signal?.throwIfAborted();
-    const value = await this.#sealer.seal("session", encodeSession(session));
-    if (value.length > chunkSize * maxChunks) {
-      throw new ZitadelAuthError("session_too_large", {});
-    }
-    const name = cookieName(sessionName, this.#secure);
-    const age = remaining(session, this.#lifetime, this.#clock.now());
-    const old = storageOf(session).chunks;
-    const out: string[] = [];
-    let used = 0;
-    if (value.length <= chunkSize) {
-      out.push(setCookie(name, value, age, this.#secure));
-    } else {
-      for (; used * chunkSize < value.length; used++) {
-        const part = value.slice(used * chunkSize, (used + 1) * chunkSize);
-        out.push(setCookie(`${name}.${used + 1}`, part, age, this.#secure));
-      }
-      out.push(setCookie(name, "", 0, this.#secure));
-    }
-    for (let index = used + 1; index <= old; index++) {
-      out.push(setCookie(`${name}.${index}`, "", 0, this.#secure));
-    }
-    storageOf(session).chunks = used;
-    return out;
-  }
-
-  async end(session: ZitadelUserSession, options?: ZitadelCallOptions): Promise<readonly string[]> {
-    options?.signal?.throwIfAborted();
-    const name = cookieName(sessionName, this.#secure);
-    const out = [setCookie(name, "", 0, this.#secure)];
-    for (let index = 1; index <= storageOf(session).chunks; index++) {
-      out.push(setCookie(`${name}.${index}`, "", 0, this.#secure));
-    }
-    return out;
-  }
-}
-
-/**
- * The stored form of a session. The data is sealed, so the store sees no token.
- */
-export interface ZitadelUserSessionRecord {
-  readonly id: ZitadelSessionId;
-  readonly userId: ZitadelUserId;
-  readonly serverSessionId?: ZitadelServerSessionId | undefined;
-  readonly data: string;
-  /**
-   * When the store can delete the record.
-   */
-  readonly expiresAt: Date;
-}
-
-/**
- * The own store of the developer.
- */
-export interface ZitadelUserSessionStore {
-  create(record: ZitadelUserSessionRecord, options?: ZitadelCallOptions): Promise<void>;
-
-  read(
-    id: ZitadelSessionId,
-    options?: ZitadelCallOptions,
-  ): Promise<ZitadelUserSessionRecord | undefined>;
-
-  /**
-   * Never creates a deleted session again.
-   */
-  updateIfPresent(record: ZitadelUserSessionRecord, options?: ZitadelCallOptions): Promise<boolean>;
-
-  delete(id: ZitadelSessionId, options?: ZitadelCallOptions): Promise<void>;
-}
-
-/**
- * Finds sessions for back-channel logout.
- */
-export interface ZitadelSessionIndex {
-  deleteByUser(id: ZitadelUserId, options?: ZitadelCallOptions): Promise<void>;
-
-  deleteByServerSession(id: ZitadelServerSessionId, options?: ZitadelCallOptions): Promise<void>;
-}
-
-/**
- * A store and index in memory, for tests and development only.
- *
- * @example
- * ```ts
- * const store = new ZitadelMemoryStore();
- * ```
- */
-export class ZitadelMemoryStore implements ZitadelUserSessionStore, ZitadelSessionIndex {
-  readonly #records = new Map<ZitadelSessionId, ZitadelUserSessionRecord>();
-
-  async create(record: ZitadelUserSessionRecord): Promise<void> {
-    this.#records.set(record.id, record);
-  }
-
-  async read(id: ZitadelSessionId): Promise<ZitadelUserSessionRecord | undefined> {
-    return this.#records.get(id);
-  }
-
-  async updateIfPresent(record: ZitadelUserSessionRecord): Promise<boolean> {
-    if (!this.#records.has(record.id)) {
-      return false;
-    }
-    this.#records.set(record.id, record);
-    return true;
-  }
-
-  async delete(id: ZitadelSessionId): Promise<void> {
-    this.#records.delete(id);
-  }
-
-  async deleteByUser(id: ZitadelUserId): Promise<void> {
-    this.#deleteWhere((record) => record.userId === id);
-  }
-
-  async deleteByServerSession(id: ZitadelServerSessionId): Promise<void> {
-    this.#deleteWhere((record) => record.serverSessionId === id);
-  }
-
-  #deleteWhere(matches: (record: ZitadelUserSessionRecord) => boolean): void {
-    for (const [id, record] of this.#records) {
-      if (matches(record)) {
-        this.#records.delete(id);
-      }
-    }
-  }
-}
-
-async function stored<T>(work: () => Promise<T>): Promise<T> {
-  try {
-    return await work();
-  } catch (cause) {
-    if (ZitadelAuthError.is(cause)) {
-      throw cause;
-    }
-    throw new ZitadelAuthError("store_unavailable", {}, { cause });
-  }
-}
-
-/**
- * Keeps sessions in an own store. The cookie holds only the sealed session ID.
- *
- * @example
- * ```ts
- * const source = new ZitadelStoredSession({ store, sealer, lifetime });
- * ```
- */
-export class ZitadelStoredSession implements ZitadelUserSessionSource {
-  readonly #store: ZitadelUserSessionStore;
-  readonly #sealer: ZitadelSealer;
-  readonly #lifetime: ZitadelLifetime;
-  readonly #clock: ZitadelClock;
-  readonly #secure: boolean;
-
-  constructor(options: SourceOptions & { readonly store: ZitadelUserSessionStore }) {
-    this.#store = options.store;
-    this.#sealer = options.sealer;
-    this.#lifetime = options.lifetime;
-    this.#clock = options.clock ?? systemClock;
-    this.#secure = options.secure ?? true;
-  }
-
-  /**
-   * The index of the store, if it has one.
-   */
-  get index(): ZitadelSessionIndex | undefined {
-    const store = this.#store as Partial<ZitadelSessionIndex>;
-    return typeof store.deleteByUser === "function" &&
-      typeof store.deleteByServerSession === "function"
-      ? (store as ZitadelSessionIndex)
-      : undefined;
-  }
-
-  async load(
-    request: Request,
-    options?: ZitadelCallOptions,
-  ): Promise<ZitadelUserSession | undefined> {
-    const value = readCookies(request).get(cookieName(sessionName, this.#secure));
-    const id = value === undefined ? undefined : await this.#sealer.open("session-id", value);
-    return id === undefined ? undefined : this.read(id as ZitadelSessionId, options);
-  }
-
-  /**
-   * Reads one session again, such as after a refused renewal.
-   */
-  async read(
-    id: ZitadelSessionId,
-    options?: ZitadelCallOptions,
-  ): Promise<ZitadelUserSession | undefined> {
-    const record = await stored(() => this.#store.read(id, options));
-    const plain =
-      record === undefined ? undefined : await this.#sealer.open("session", record.data);
-    const session = plain === undefined ? undefined : decodeSession(plain, this.#clock);
-    // The record must belong to the ID, so that a store mix-up ends the session.
-    if (
-      session === undefined ||
-      session.id !== id ||
-      ended(session, this.#lifetime, this.#clock.now())
-    ) {
-      return undefined;
-    }
-    storageOf(session).stored = true;
-    return session;
-  }
-
-  async save(
-    session: ZitadelUserSession,
-    options?: ZitadelCallOptions,
-  ): Promise<readonly string[]> {
-    const record: ZitadelUserSessionRecord = {
-      id: session.id,
-      userId: session.userId,
-      serverSessionId: session.serverSessionId,
-      data: await this.#sealer.seal("session", encodeSession(session)),
-      expiresAt: new Date(session.createdAt.getTime() + this.#lifetime.maxSeconds * 1000),
-    };
-    if (storageOf(session).stored) {
-      if (!(await stored(() => this.#store.updateIfPresent(record, options)))) {
-        throw new ZitadelAuthError("login_required", { loginUrl: undefined });
-      }
-    } else {
-      await stored(() => this.#store.create(record, options));
-      storageOf(session).stored = true;
-    }
-    const id = await this.#sealer.seal("session-id", session.id);
-    const age = remaining(session, this.#lifetime, this.#clock.now());
-    return [setCookie(cookieName(sessionName, this.#secure), id, age, this.#secure)];
-  }
-
-  async end(session: ZitadelUserSession, options?: ZitadelCallOptions): Promise<readonly string[]> {
-    await stored(() => this.#store.delete(session.id, options));
-    return [setCookie(cookieName(sessionName, this.#secure), "", 0, this.#secure)];
-  }
 }
 
 /**
@@ -748,7 +389,7 @@ export class ZitadelSessions {
   readonly #source: ZitadelUserSessionSource;
   readonly #renewer: ZitadelTokenRenewer | undefined;
   readonly #clock: ZitadelClock;
-  readonly #loginUrl: (team: ZitadelTeamId | undefined) => URL | undefined;
+  readonly #loginUrl: (team: ZitadelTeamId | undefined, origin?: string) => URL | undefined;
   readonly #locker: ZitadelLocker;
   readonly #leaseSeconds: number;
 
@@ -759,7 +400,9 @@ export class ZitadelSessions {
     /**
      * The address that starts a login, for `login_required`.
      */
-    readonly loginUrl?: ((team: ZitadelTeamId | undefined) => URL | undefined) | undefined;
+    readonly loginUrl?:
+      | ((team: ZitadelTeamId | undefined, origin?: string) => URL | undefined)
+      | undefined;
     /**
      * Lets one server at a time renew a stored session. Default: this process only.
      */
@@ -775,10 +418,21 @@ export class ZitadelSessions {
   }
 
   /**
+   * The source of the hosted login, if the sessions are those of it.
+   */
+  get hosted(): ZitadelHostedSession | undefined {
+    return this.#source instanceof ZitadelHostedSession ? this.#source : undefined;
+  }
+
+  /**
    * Loads the session and renews its token when it is about to expire. Apply the
    * returned cookies to the response.
    */
   async open(request: Request, options?: ZitadelCallOptions): Promise<ZitadelOpenedSession> {
+    // The hosted session needs no renewal, and says what to do with its cookie.
+    if (this.#source instanceof ZitadelHostedSession) {
+      return this.#source.probe(request, options);
+    }
     const session = await this.#source.load(request, options);
     if (session === undefined) {
       return { session: undefined, cookies: [] };
@@ -872,7 +526,8 @@ export class ZitadelSessions {
     if (session.team === team) {
       return session;
     }
-    throw new ZitadelAuthError("login_required", { loginUrl: this.#loginUrl(team) });
+    const loginUrl = this.#loginUrl(team, storageOf(session).origin);
+    throw new ZitadelAuthError("login_required", { loginUrl });
   }
 
   async #renew(

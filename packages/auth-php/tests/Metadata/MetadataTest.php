@@ -1,0 +1,158 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Zitadel\Auth\Tests\Metadata;
+
+use Nyholm\Psr7\Response;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Zitadel\Auth\Failure\ZitadelAuthException;
+use Zitadel\Auth\Failure\ZitadelIssuerMismatchException;
+use Zitadel\Auth\Failure\ZitadelServerRefusedException;
+use Zitadel\Auth\Failure\ZitadelServerUnavailableException;
+use Zitadel\Auth\Identifier\ZitadelIssuer;
+use Zitadel\Auth\Metadata\ZitadelDiscovery;
+use Zitadel\Auth\Port\ZitadelHttp;
+use Zitadel\Auth\Port\ZitadelMemoryCache;
+use Zitadel\Auth\Testkit\ZitadelScriptedTransport;
+use Zitadel\Auth\Tests\AuthTestCase;
+use Zitadel\Auth\Tests\Vectors;
+
+final class MetadataTest extends AuthTestCase
+{
+    #[DataProvider('documents')]
+    public function testDiscoverCachesAndFallsBack(string $name): void
+    {
+        $this->issuer->answer('/.well-known/openid-configuration', [], 404);
+        $this->issuer->answer('/.well-known/' . $name, [
+            'issuer' => $this->issuer->issuer->value,
+            'token_endpoint' => $this->issuer->issuer->value . '/token',
+            'authorization_response_iss_parameter_supported' => true,
+        ]);
+        $discovery = new ZitadelDiscovery($this->issuer->issuer, $this->http(), $this->cache);
+        $sent = null;
+        for ($i = 0; $i < 2; $i++) {
+            $metadata = $discovery->metadata();
+
+            self::assertSame('/token', $metadata->endpoint('token_endpoint')->getPath());
+            self::assertTrue($metadata->sendsIssuerInAnswer());
+            $sent ??= count($this->issuer->requests);
+        }
+        self::assertCount($sent ?? 0, $this->issuer->requests);
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function documents(): iterable
+    {
+        yield 'the OpenID document' => ['openid-configuration'];
+        yield 'the OAuth document' => ['oauth-authorization-server'];
+    }
+
+    /** @param class-string<ZitadelAuthException> $expected */
+    #[DataProvider('refusedDocuments')]
+    public function testParseRefusals(string $body, string $expected): void
+    {
+        $this->expectException($expected);
+        $this->serving($body === '' ? 404 : 200, $body)->metadata();
+    }
+
+    /** @return iterable<string, array{string, class-string<ZitadelAuthException>}> */
+    public static function refusedDocuments(): iterable
+    {
+        yield 'another issuer' => ['{"issuer":"https://id.example.com/"}', ZitadelIssuerMismatchException::class];
+        yield 'an endpoint without TLS' => ['{"issuer":"https://id.example.com","token_endpoint":"http://evil.example"}', ZitadelServerRefusedException::class];
+        yield 'no JSON' => ['nope', ZitadelServerRefusedException::class];
+        yield 'not found' => ['', ZitadelServerRefusedException::class];
+    }
+
+    /** @param \Closure(self): void $case */
+    #[DataProvider('documentRoundTripCases')]
+    public function testDocumentRoundTrip(\Closure $case): void
+    {
+        $case($this);
+    }
+
+    /** @return iterable<string, array{\Closure(self): void}> */
+    public static function documentRoundTripCases(): iterable
+    {
+        yield 'keeps every value' => [static function (self $t): void {
+            $document = '{"issuer":"https://id.example.com","token_endpoint":"https://id.example.com/token","jwks_uri":"https://id.example.com/keys","scopes_supported":["openid"]}';
+            $metadata = $t->serving(200, $document)->metadata();
+
+            self::assertSame($document, json_encode($metadata->values, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+        }];
+        yield 'gives an endpoint' => [static function (self $t): void {
+            $document = '{"issuer":"https://id.example.com","token_endpoint":"https://id.example.com/token","jwks_uri":"https://id.example.com/keys","scopes_supported":["openid"]}';
+            $metadata = $t->serving(200, $document)->metadata();
+
+            self::assertSame('https://id.example.com/token', $metadata->endpoint('token_endpoint')->toString());
+            self::assertTrue($metadata->has('token_endpoint'));
+        }];
+        yield 'says nothing of the issuer in the answer' => [static function (self $t): void {
+            $document = '{"issuer":"https://id.example.com","token_endpoint":"https://id.example.com/token","jwks_uri":"https://id.example.com/keys","scopes_supported":["openid"]}';
+            $metadata = $t->serving(200, $document)->metadata();
+
+            self::assertFalse($metadata->sendsIssuerInAnswer());
+        }];
+        yield 'gives a list' => [static function (self $t): void {
+            $document = '{"issuer":"https://id.example.com","token_endpoint":"https://id.example.com/token","jwks_uri":"https://id.example.com/keys","scopes_supported":["openid"]}';
+            $metadata = $t->serving(200, $document)->metadata();
+
+            self::assertSame(['openid'], $metadata->strings('scopes_supported'));
+        }];
+        yield 'refuses a missing endpoint' => [static function (self $t): void {
+            $document = '{"issuer":"https://id.example.com","token_endpoint":"https://id.example.com/token","jwks_uri":"https://id.example.com/keys","scopes_supported":["openid"]}';
+            $metadata = $t->serving(200, $document)->metadata();
+
+            $t->expectException(ZitadelServerRefusedException::class);
+            $metadata->endpoint('end_session_endpoint');
+        }];
+    }
+
+    /** @return iterable<string, array{array<string, mixed>}> */
+    public static function shared(): iterable
+    {
+        return Vectors::cases('metadata');
+    }
+
+    /** @param array<string, mixed> $case */
+    #[DataProvider('shared')]
+    public function testMetadataVectors(array $case): void
+    {
+        $error = null;
+        try {
+            $this->serving(200, json_encode($case['document'], JSON_THROW_ON_ERROR), Vectors::text($case['issuer']))->metadata();
+        } catch (ZitadelAuthException $e) {
+            $error = $e->errorCode->value;
+        }
+
+        self::assertSame($case['error'], $error);
+    }
+
+    #[DataProvider('outages')]
+    public function testAServerThatIsDownIsNotARefusal(int $first, int $second): void
+    {
+        $this->issuer->answer('/.well-known/openid-configuration', [], $first);
+        $this->issuer->answer('/.well-known/oauth-authorization-server', [], $second);
+        try {
+            new ZitadelDiscovery($this->issuer->issuer, $this->http(), $this->cache)->metadata();
+            self::fail('The outage was ignored.');
+        } catch (ZitadelServerUnavailableException $e) {
+            self::assertNull($e->serverError);
+        }
+    }
+
+    /** @return iterable<string, array{int, int}> */
+    public static function outages(): iterable
+    {
+        yield 'openid-configuration' => [503, 404];
+        yield 'oauth-authorization-server' => [404, 503];
+    }
+
+    private function serving(int $status, string $body, string $issuer = 'https://id.example.com'): ZitadelDiscovery
+    {
+        $http = ZitadelHttp::from(new ZitadelScriptedTransport(static fn(): Response => new Response($status, [], $body)), $this->factory);
+
+        return new ZitadelDiscovery(new ZitadelIssuer($issuer), $http, new ZitadelMemoryCache());
+    }
+}

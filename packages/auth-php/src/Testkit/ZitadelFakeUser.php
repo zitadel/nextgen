@@ -7,10 +7,13 @@ namespace Zitadel\Auth\Testkit;
 use Psr\Http\Message\ServerRequestFactoryInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Zitadel\Auth\Credential\ZitadelAccessToken;
+use Zitadel\Auth\Dialect\ZitadelPrincipal;
+use Zitadel\Auth\Dialect\ZitadelV4Dialect;
 use Zitadel\Auth\Identifier\ZitadelRole;
 use Zitadel\Auth\Identifier\ZitadelScope;
 use Zitadel\Auth\Identifier\ZitadelTeamId;
 use Zitadel\Auth\Identifier\ZitadelUserId;
+use Zitadel\Auth\Jose\ZitadelJwt;
 use Zitadel\Auth\Session\ZitadelUserSession;
 
 /**
@@ -32,7 +35,15 @@ final readonly class ZitadelFakeUser
         public ?ZitadelTeamId $team = null,
         public array $scopes = [],
         public bool $service = false,
+        public bool $mfa = false,
     ) {}
+
+    /** Says that the user logged in with two factors. */
+    #[\NoDiscard]
+    public function withMfa(): self
+    {
+        return clone($this, ['mfa' => true]);
+    }
 
     #[\NoDiscard]
     public function withRole(ZitadelRole $role): self
@@ -67,7 +78,7 @@ final readonly class ZitadelFakeUser
 
     /**
      * A request of this caller: it has a token for the address of the request and, for a user,
-     * the session that the guards read.
+     * the session that the guards read, or for a service its principal.
      */
     public function request(ServerRequestFactoryInterface $factory, string $method, string $path): ServerRequestInterface
     {
@@ -75,7 +86,9 @@ final readonly class ZitadelFakeUser
             ->withHeader('Authorization', 'Bearer ' . $this->token($path)->reveal());
 
         return $this->service
-            ? $request
+            ? $request->withAttribute(ZitadelPrincipal::class, new ZitadelV4Dialect()->principal(
+                ZitadelJwt::parse($this->token($path)->reveal())->claims,
+            ))
             : $request->withAttribute(ZitadelUserSession::class, ($this->login)($this));
     }
 }

@@ -1,5 +1,5 @@
 import { faked } from "./fixture.ts";
-import { ZitadelResourceUrl } from "../src/identifier/identifiers.ts";
+import { ZitadelResourceUrl } from "../src/identifier/identifier.ts";
 import { api, application } from "./fixture.ts";
 
 describe("local token checks", () => {

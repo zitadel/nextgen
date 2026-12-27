@@ -191,7 +191,7 @@ type ZitadelResourceGuard struct{ resource *ZitadelProtectedResource }
 
 func (g *ZitadelResourceGuard) refuse(status int, errorName string, code failure.ZitadelErrorCode, cause error, header http.Header) guard.ZitadelGuardResult {
 	challenge := failure.ZitadelChallenge{Error: errorName, ResourceMetadata: g.resource.metadataURL}
-	if errorName == "insufficient_scope" {
+	if status == http.StatusUnauthorized || errorName == "insufficient_scope" {
 		challenge.Scope = identifier.Strings(g.resource.options.scopes)
 	}
 	opts := []guard.ZitadelRefuseOption{guard.WithCause(cause), guard.WithChallenge(challenge)}
@@ -243,7 +243,7 @@ func (g *ZitadelResourceGuard) decide(r *http.Request) guard.ZitadelGuardResult 
 	}
 	claims := principal.Claims()
 	// A token that is bound to a key is worthless without a check of that key.
-	if _, bound := claims["cnf"]; bound && len(g.resource.options.proofs) == 0 {
+	if _, bound := claims["cnf"]; bound && !slices.ContainsFunc(g.resource.options.proofs, binds) {
 		return g.refuse(http.StatusUnauthorized, "invalid_token", failure.CodeProofInvalid, nil, nil)
 	}
 	for _, checker := range g.resource.options.proofs {
@@ -262,11 +262,18 @@ func (g *ZitadelResourceGuard) decide(r *http.Request) guard.ZitadelGuardResult 
 		}
 	}
 	for _, role := range options.roles {
-		if !principal.HasRole(role, principal.Team()) {
+		if principal.Team() == "" || !principal.HasRole(role, principal.Team()) {
 			return g.refuse(http.StatusForbidden, "", failure.CodePermissionMissing, nil, nil)
 		}
 	}
 	return guard.Proceed(principal, nil)
+}
+
+// binds reports a checker that compares the cnf claim with the key of the
+// proof.
+func binds(c proof.ZitadelProofChecker) bool {
+	b, ok := c.(proof.ZitadelBindingChecker)
+	return ok && b.ChecksBinding()
 }
 
 func codeOr(err error, fallback failure.ZitadelErrorCode) failure.ZitadelErrorCode {

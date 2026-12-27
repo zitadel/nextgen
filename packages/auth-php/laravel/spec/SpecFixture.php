@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Zitadel\Auth\Laravel\Spec;
 
 use GuzzleHttp\Client;
+use GuzzleHttp\Psr7\ServerRequest;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Contracts\Http\Kernel;
@@ -18,6 +19,7 @@ use Symfony\Component\HttpFoundation\Response;
 use Zitadel\Auth\Authorize\ZitadelAssurance;
 use Zitadel\Auth\Laravel\Http\Middleware\ZitadelRequire;
 use Zitadel\Auth\Laravel\ZitadelServiceProvider;
+use Zitadel\Auth\ZitadelAuth;
 
 /**
  * A Laravel application that logs in at the mock server, and a browser that visits it. Requests
@@ -78,10 +80,10 @@ final class SpecFixture
      * @param array<string, string> $server headers and server values
      * @param array<string, string> $form
      */
-    public function send(string $method, string $address, array $server = [], array $form = []): Response
+    public function send(string $method, string $address, array $server = [], array $form = [], ?string $content = null): Response
     {
         $address = str_starts_with($address, '/') ? self::APP . $address : $address;
-        $request = Request::create($address, $method, $form, $this->cookies, server: $server);
+        $request = Request::create($address, $method, $form, $this->cookies, server: $server, content: $content);
         $kernel = $this->app->make(Kernel::class);
         $response = $kernel->handle($request);
         $kernel->terminate($request, $response);
@@ -90,6 +92,18 @@ final class SpecFixture
         }
 
         return $response;
+    }
+
+    /** Logs in, and gives the access token of the login to a client without cookies. */
+    public function accessToken(): string
+    {
+        $this->visit('/orders');
+        $session = $this->app->make(ZitadelAuth::class)->sessions->load(
+            new ServerRequest('GET', '/')->withCookieParams($this->cookies),
+        );
+        $this->cookies = [];
+
+        return $session?->accessToken()->reveal() ?? throw new \RuntimeException('The login gave no session.');
     }
 
     /** Submits the logout form of the application, with its CSRF token. */
@@ -154,6 +168,11 @@ final class SpecFixture
                 ZitadelRequire::stepUp(new ZitadelAssurance(mfa: true)),
             ]);
         });
+        // Outside the web group, so no CSRF token is needed.
+        $router->post('/submit', $who)->middleware([
+            ZitadelRequire::login(),
+            ZitadelRequire::stepUp(new ZitadelAssurance(mfa: true)),
+        ]);
         $router->get('/api/orders', $who)->middleware(ZitadelRequire::guard('orders-api'));
     }
 }

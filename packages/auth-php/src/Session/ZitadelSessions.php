@@ -6,6 +6,7 @@ namespace Zitadel\Auth\Session;
 
 use Psr\Clock\ClockInterface;
 use Psr\Http\Message\ServerRequestInterface;
+use Zitadel\Auth\Config\ZitadelSignInOptions;
 use Zitadel\Auth\Failure\ZitadelLoginRequiredException;
 use Zitadel\Auth\Failure\ZitadelRenewalRefusedException;
 use Zitadel\Auth\Failure\ZitadelTemporaryException;
@@ -15,6 +16,7 @@ use Zitadel\Auth\Grant\ZitadelTokenRenewer;
 use Zitadel\Auth\Grant\ZitadelTokenSet;
 use Zitadel\Auth\Identifier\ZitadelTeamId;
 use Zitadel\Auth\Internal\Telemetry;
+use Zitadel\Auth\Login\ZitadelLogin;
 use Zitadel\Auth\Telemetry\ZitadelAttributes;
 
 /**
@@ -25,12 +27,27 @@ final readonly class ZitadelSessions
     private const int RENEW_BEFORE_SECONDS = 30;
     private const int SLIDE_AFTER_SECONDS = 60;
 
+    /**
+     * The request attribute that the session middleware of the hosted mode sets: true, or why the
+     * session could not be read. ZITADEL is then not asked again for the same request.
+     *
+     * @internal
+     */
+    public const string CHECKED = 'zitadel.session.checked';
+
     public function __construct(
         private ZitadelUserSessionSourceInterface $source,
         private ?ZitadelTokenRenewer $renewer,
         private ClockInterface $clock,
         private ?string $loginPath = null,
+        private ?ZitadelSignInOptions $signIn = null,
     ) {}
+
+    /** True when ZITADEL holds the session and the web components log the user in. */
+    public function hosted(): bool
+    {
+        return $this->source instanceof ZitadelHostedSession;
+    }
 
     public function load(ServerRequestInterface $request): ?ZitadelUserSession
     {
@@ -61,6 +78,12 @@ final readonly class ZitadelSessions
         if ($session->team?->value === $team->value) {
             return $session;
         }
+        if ($this->hosted() && $this->loginPath !== null) {
+            $options = $this->signIn ?? new ZitadelSignInOptions();
+            $page = ZitadelLogin::loginPageUrl($this->loginPath, '/', new ZitadelSignInOptions($options->accountName, $options->flowPurpose, $team->value));
+            throw new ZitadelLoginRequiredException($page);
+        }
+
         throw new ZitadelLoginRequiredException($this->loginPath === null
             ? null
             : new \Uri\Rfc3986\Uri($this->loginPath . '?team=' . rawurlencode($team->value)));
@@ -73,6 +96,19 @@ final readonly class ZitadelSessions
      */
     public function fresh(ServerRequestInterface $request): array
     {
+        if ($this->source instanceof ZitadelHostedSession) {
+            $checked = $request->getAttribute(self::CHECKED);
+            if ($checked instanceof ZitadelTemporaryException) {
+                throw $checked;
+            }
+            if ($checked === true) {
+                $found = $request->getAttribute(ZitadelUserSession::class);
+
+                return [$found instanceof ZitadelUserSession ? $found : null, []];
+            }
+
+            return $this->source->probe($request);
+        }
         $session = $this->source->load($request);
         if ($session === null) {
             return [null, []];
@@ -85,7 +121,15 @@ final readonly class ZitadelSessions
             && $tokens->expiresAt - $now < self::RENEW_BEFORE_SECONDS
         ) {
             try {
-                $session = $session->withTokens($this->renew(new ZitadelRefreshGrant($tokens->refreshToken)));
+                $renewed = $this->renew(new ZitadelRefreshGrant($tokens->refreshToken));
+                // An answer without a scope keeps the granted scopes.
+                $session = $session->withTokens($renewed->scopes !== [] ? $renewed : new ZitadelTokenSet(
+                    $renewed->accessToken,
+                    $renewed->expiresAt,
+                    $renewed->refreshToken,
+                    $renewed->idToken,
+                    $tokens->scopes,
+                ));
                 $save = true;
             } catch (ZitadelRenewalRefusedException) {
                 return $this->refused($session, $now);

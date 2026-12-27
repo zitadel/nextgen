@@ -1,7 +1,7 @@
 import { ZitadelSealer } from "../src/credential/credential.ts";
-import { ZitadelMemoryStore, ZitadelStoredSession } from "../src/session/session.ts";
+import { ZitadelMemoryStore, ZitadelStoredSession } from "../src/session/sources.ts";
 import { ZitadelAuth } from "../src/auth.ts";
-import { ZitadelFakeIssuer } from "../src/testkit/testkit.ts";
+import { ZitadelFakeIssuer } from "../src/testkit/issuer.ts";
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
@@ -84,6 +84,7 @@ describe("the names that all libraries share", () => {
     const unit: Readonly<Record<string, string>> = {
       leeway: "leewaySeconds",
       timeout: "timeoutMs",
+      proxyTimeout: "proxyTimeoutMs",
     };
     for (const name of shared.settings) {
       expect(config + options).toContain(` ${unit[name] ?? name}?:`.replace("?:", ""));
@@ -93,7 +94,7 @@ describe("the names that all libraries share", () => {
   it.each([
     ["login", "GET", 302],
     ["callback", "GET", 400],
-    ["logout", "POST", 302],
+    ["logout", "POST", 303],
     ["logoutReturn", "GET", 400],
     ["backChannelLogout", "POST", 400],
   ])("serves the route %s", async (name, method, status) => {
@@ -165,6 +166,7 @@ describe("the guides", () => {
       "Protect an API",
       "Protect an MCP server",
       "Sessions and logout",
+      "Hosted login",
       "Permissions",
       "Configuration",
       "Testing",
@@ -182,6 +184,7 @@ describe("the guides", () => {
       "Protect an API",
       "Protect an MCP server",
       "Sessions and logout",
+      "Hosted login",
       "Permissions",
       "Errors",
       "Testing",

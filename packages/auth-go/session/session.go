@@ -37,6 +37,11 @@ type ZitadelUserSession struct {
 	AMR             []string
 	// Actor is the person who acts for the user, or empty.
 	Actor identifier.ZitadelUserID
+	// Identifier, IdentifierProperty and Display name the user. Only the hosted
+	// session knows them. Show Display, else Identifier, else UserID.
+	Identifier         string
+	IdentifierProperty string
+	Display            string
 	// Claims are the checked claims of the ID token.
 	Claims jose.ZitadelClaims
 	// Tokens are the tokens of the login.
@@ -279,10 +284,26 @@ type reloader interface {
 	reload(ctx context.Context, id identifier.ZitadelSessionID) (ZitadelUserSession, bool, error)
 }
 
+// prober is a source that also says what to do with its cookie.
+type prober interface {
+	probe(r *http.Request) (ZitadelUserSession, bool, []*http.Cookie, error)
+}
+
+// Hosted reports whether the sessions are those of the hosted login.
+func (s *ZitadelSessions) Hosted() bool {
+	_, ok := s.source.(*ZitadelHostedSession)
+	return ok
+}
+
 // Fresh loads the session of the request, renews it when its token is about to
 // expire, and slides its idle limit. It returns the cookies to set. A temporary
 // failure keeps the session.
 func (s *ZitadelSessions) Fresh(r *http.Request) (session ZitadelUserSession, found bool, cookies []*http.Cookie, err error) {
+	// The hosted session needs no renewal. An error means that nothing was
+	// decided, and a cookie to clear comes without a session.
+	if p, ok := s.source.(prober); ok {
+		return p.probe(r)
+	}
 	session, found, err = s.source.Load(r)
 	if err != nil || !found {
 		return ZitadelUserSession{}, false, nil, err

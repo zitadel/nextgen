@@ -1,5 +1,5 @@
 import { ZitadelAuthError } from "../failure/failure.ts";
-import type { ZitadelResourceUrl } from "../identifier/identifiers.ts";
+import type { ZitadelResourceUrl } from "../identifier/identifier.ts";
 import { base64Url } from "../jose/jose.ts";
 import type { ZitadelCallOptions, ZitadelServices } from "../port/port.ts";
 
@@ -126,8 +126,10 @@ export class ZitadelPkceStep implements ZitadelAuthorizeStep {
     };
   }
 
-  async accept(answer: ZitadelAuthorizeAnswer): Promise<ZitadelAuthorizeAnswer> {
-    return answer;
+  accept(answer: ZitadelAuthorizeAnswer): Promise<ZitadelAuthorizeAnswer> {
+    return answer.verifier === ""
+      ? Promise.reject(new ZitadelAuthError("callback_invalid", {}))
+      : Promise.resolve(answer);
   }
 }
 
@@ -197,6 +199,58 @@ export interface ZitadelAssurance {
    * The `acr` claim is one of these.
    */
   readonly acr?: readonly string[] | undefined;
+}
+
+/**
+ * The JSON form of an assurance, which all libraries share.
+ */
+export interface ZitadelWireAssurance {
+  readonly mfa?: boolean | undefined;
+  /**
+   * Whole seconds.
+   */
+  readonly maxAgeSeconds?: number | undefined;
+  readonly acrValues?: readonly string[] | undefined;
+}
+
+/**
+ * The shared form of an assurance. Empty values are left out.
+ *
+ * @example
+ * ```ts
+ * const wire = toWireAssurance({ mfa: true });
+ * ```
+ */
+export function toWireAssurance(assurance: ZitadelAssurance = {}): ZitadelWireAssurance {
+  const { mfa, maxAgeSeconds, acr } = assurance;
+  return {
+    ...(mfa && { mfa: true }),
+    // The other libraries read a whole number.
+    ...(maxAgeSeconds && { maxAgeSeconds: Math.round(maxAgeSeconds) }),
+    ...(acr?.length && { acrValues: acr }),
+  };
+}
+
+/**
+ * The assurance of the shared form, or `undefined` if it asks for nothing.
+ *
+ * @example
+ * ```ts
+ * const assurance = fromWireAssurance({ mfa: true });
+ * ```
+ */
+export function fromWireAssurance(
+  wire: ZitadelWireAssurance | undefined,
+): ZitadelAssurance | undefined {
+  const { mfa, maxAgeSeconds, acrValues } = wire ?? {};
+  if (!mfa && !maxAgeSeconds && !acrValues?.length) {
+    return undefined;
+  }
+  return {
+    ...(mfa && { mfa: true }),
+    ...(maxAgeSeconds && { maxAgeSeconds }),
+    ...(acrValues?.length && { acr: acrValues }),
+  };
 }
 
 /**

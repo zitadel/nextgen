@@ -59,7 +59,12 @@
       "extras": [
         "ZitadelAuthConfig",
         "ZitadelLifetime",
-        "checkConfig"
+        "ZitadelSignInOptions",
+        "checkConfig",
+        "checkSignInOptions",
+        "defaultLoginPath",
+        "defaultProxyTimeout",
+        "parseLocalPath"
       ]
     },
     "./credential": {
@@ -142,6 +147,7 @@
         "ZitadelRefuse",
         "ZitadelRejectGuard",
         "ZitadelRejectOptions",
+        "ZitadelSignedOutGuard",
         "bearerToken",
         "openSession",
         "refusal",
@@ -203,7 +209,9 @@
         "ZitadelLoginStartOptions",
         "ZitadelPrompt",
         "ZitadelRedirect",
-        "ZitadelReturnTo"
+        "ZitadelReturnTo",
+        "loginPageUrl",
+        "pendingSignIn"
       ]
     },
     "./logout": {
@@ -286,7 +294,9 @@
         "ZitadelLoopbackLogin",
         "ZitadelLoopbackOptions",
         "nodeClientAddress",
-        "toNodeHandler"
+        "nodeContext",
+        "toNodeHandler",
+        "toNodeMiddleware"
       ]
     },
     "./permission": {
@@ -336,7 +346,8 @@
       "extras": [
         "ZitadelHostedProxy",
         "ZitadelProxyHeaders",
-        "hostedProxyPath"
+        "hostedProxyPath",
+        "wellKnownPath"
       ]
     },
     "./resource": {
@@ -358,6 +369,7 @@
         "ZitadelCookieSession",
         "ZitadelHostedSession",
         "ZitadelHostedSessionOptions",
+        "ZitadelMe",
         "ZitadelMemoryStore",
         "ZitadelOpenedSession",
         "ZitadelSessionIndex",

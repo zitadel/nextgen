@@ -1,6 +1,6 @@
 # Get started
 
-`zitadel-auth` logs users in and protects APIs with Zitadel. It works with every `tower` server. The crate has extractors for axum (feature `axum`). The crate in `actix/` wraps Actix Web.
+`zitadel-auth` logs users in and protects APIs with Zitadel. It works with every `tower` server. The crate `zitadel-auth-axum` in `axum/` has the extractors for axum. The crate `zitadel-auth-actix` in `actix/` wraps Actix Web.
 
 ## Configure
 
@@ -30,7 +30,6 @@ The examples in `examples/` show an API, a web application and an MCP server.
 | --- | --- |
 | `tokio` (default) | the clock, sleep and tasks of tokio |
 | `reqwest` (default) | the HTTP client |
-| `axum` | extractors and error responses for axum |
 | `mcp` | the MCP gate and the MCP client |
 | `opentelemetry` | metrics on the global meter |
 | `testkit` | a login server in memory and contract tests |

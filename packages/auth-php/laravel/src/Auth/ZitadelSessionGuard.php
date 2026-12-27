@@ -21,6 +21,9 @@ final class ZitadelSessionGuard implements Guard
 {
     private ?Authenticatable $resolved = null;
 
+    /** The principal of the request when the user was resolved or set. */
+    private ?ZitadelPrincipal $resolvedFor = null;
+
     public function __construct(
         private readonly ZitadelAuth $auth,
         private readonly ZitadelUserResolverInterface $users,
@@ -51,7 +54,10 @@ final class ZitadelSessionGuard implements Guard
     #[\Override]
     public function user(): ?Authenticatable
     {
-        if ($this->resolved === null) {
+        // A guard of a route can pass another caller after the user was asked for.
+        $passed = $this->passed();
+        if ($this->resolved === null || ($passed !== null && $passed !== $this->resolvedFor)) {
+            $this->resolvedFor = $passed;
             $principal = $this->principal();
             $this->resolved = $principal === null ? null : $this->users->resolve($principal);
         }
@@ -88,18 +94,26 @@ final class ZitadelSessionGuard implements Guard
     public function setUser(Authenticatable $user): static
     {
         $this->resolved = $user;
+        $this->resolvedFor = $this->passed();
 
         return $this;
     }
 
-    private function principal(): ?ZitadelPrincipal
+    private function passed(): ?ZitadelPrincipal
     {
         $principal = $this->request->attributes->get(ZitadelPrincipal::class);
-        if ($principal instanceof ZitadelPrincipal) {
+
+        return $principal instanceof ZitadelPrincipal ? $principal : null;
+    }
+
+    private function principal(): ?ZitadelPrincipal
+    {
+        $principal = $this->passed();
+        if ($principal !== null) {
             return $principal;
         }
         $session = $this->request->attributes->get(ZitadelUserSession::class);
-        if (!$this->request->attributes->has(ZitadelUserSession::class) && $this->auth->config->redirectUrl !== null) {
+        if (!$this->request->attributes->has(ZitadelUserSession::class) && ($this->auth->config->redirectUrl !== null || $this->auth->hosted)) {
             $session = $this->auth->sessions->load($this->adapter->toPsr($this->request));
         }
 

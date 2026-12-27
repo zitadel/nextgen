@@ -1,7 +1,7 @@
 import { ZitadelAction } from "../src/permission/permission.ts";
 import { ZitadelAuthZenDecider } from "../src/authzen/authzen.ts";
 import { faked, logIn } from "./fixture.ts";
-import { ZitadelRole } from "../src/identifier/identifiers.ts";
+import { ZitadelRole } from "../src/identifier/identifier.ts";
 import { application } from "./fixture.ts";
 
 describe("permissions", () => {

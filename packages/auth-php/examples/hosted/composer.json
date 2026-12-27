@@ -1,0 +1,15 @@
+{
+    "name": "zitadel/auth-example-hosted",
+    "type": "project",
+    "license": "MIT",
+    "require": {
+        "php": "^8.5",
+        "guzzlehttp/guzzle": "^7.9",
+        "laminas/laminas-httphandlerrunner": "^2.11",
+        "nyholm/psr7": "^1.8",
+        "nyholm/psr7-server": "^1.1",
+        "zitadel/auth": "@dev"
+    },
+    "repositories": [{ "type": "path", "url": "../.." }],
+    "config": { "lock": false, "sort-packages": true }
+}

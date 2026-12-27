@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Zitadel\Auth\Login;
 
 use Zitadel\Auth\Failure\ZitadelCallbackInvalidException;
-use Zitadel\Auth\Failure\ZitadelLoginRequiredException;
 use Zitadel\Auth\Failure\ZitadelServerUnavailableException;
+use Zitadel\Auth\Failure\ZitadelTryAgainException;
 use Zitadel\Auth\Grant\ZitadelTokenSet;
 
 /**
@@ -21,7 +21,7 @@ final readonly class ZitadelLoopbackLogin
 
     /**
      * @param \Closure(\Uri\Rfc3986\Uri): void $open opens the address in a browser
-     * @throws ZitadelLoginRequiredException when no answer arrives in time
+     * @throws ZitadelTryAgainException when no answer arrives in time
      * @throws ZitadelCallbackInvalidException when the answer has another state
      */
     public function login(\Closure $open, ZitadelLoginStartOptions $request, \DateInterval $timeout): ZitadelTokenSet
@@ -61,7 +61,7 @@ final readonly class ZitadelLoopbackLogin
                     fclose($connection);
                 }
             }
-            throw new ZitadelLoginRequiredException();
+            throw new ZitadelTryAgainException('No answer arrived in time.');
         } finally {
             fclose($server);
         }

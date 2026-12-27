@@ -11,7 +11,7 @@ if err != nil || !answer.Allowed {
 }
 ```
 
-Roles and scopes come from the token. For rules about single objects, use a policy engine that speaks AuthZEN.
+Roles and scopes come from the token. A role counts only in a team. A caller without an active team has no roles. For rules about single objects, use a policy engine that speaks AuthZEN.
 
 ```go
 decider, err := authzen.New(a, authzen.ZitadelAuthZenConfig{Endpoint: "https://pdp.example.com"})

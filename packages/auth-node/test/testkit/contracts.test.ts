@@ -1,4 +1,18 @@
-import { ZitadelLocalVerifier } from "../../src/resource/resource.ts";
+import { generateKeyPairSync as generatePair } from "node:crypto";
+import { CompactEncrypt, importSPKI } from "jose";
+import {
+  ZitadelIssuerStep,
+  ZitadelResourceStep,
+  ZitadelAssuranceStep,
+} from "../../src/authorize/authorize.ts";
+import { ZitadelRefreshToken } from "../../src/credential/token.ts";
+import {
+  ZitadelAssertionGrant,
+  ZitadelCodeGrant,
+  ZitadelRefreshGrant,
+} from "../../src/grant/grant.ts";
+import { ZitadelPemDecrypter } from "../../src/jose/jose.ts";
+import { ZitadelLocalVerifier } from "../../src/resource/verifier.ts";
 import { generateKeyPairSync } from "node:crypto";
 
 import { ZitadelAuth } from "../../src/auth.ts";
@@ -12,8 +26,9 @@ import {
 } from "../../src/credential/credential.ts";
 import { ZitadelV4Dialect, ZitadelV5Dialect } from "../../src/dialect/dialect.ts";
 import { ZitadelServiceGrant } from "../../src/grant/grant.ts";
-import { ZitadelClientId, ZitadelKeyId } from "../../src/identifier/identifiers.ts";
-import { ZitadelKeySet, ZitadelPemSigner } from "../../src/jose/jose.ts";
+import { ZitadelClientId, ZitadelKeyId } from "../../src/identifier/identifier.ts";
+import { ZitadelPemSigner } from "../../src/jose/jose.ts";
+import { ZitadelKeySet } from "../../src/jose/keyset.ts";
 import { ZitadelRoleDecider } from "../../src/permission/permission.ts";
 import { systemClock, ZitadelMemoryCache, ZitadelMemoryLocker } from "../../src/port/port.ts";
 import {
@@ -24,9 +39,10 @@ import {
   ZitadelCookieSession,
   ZitadelMemoryStore,
   ZitadelStoredSession,
-} from "../../src/session/session.ts";
+} from "../../src/session/sources.ts";
 import * as contracts from "../../src/testkit/contracts.ts";
-import { fakeUser, ZitadelFakeIssuer } from "../../src/testkit/testkit.ts";
+import { fakeUser } from "../../src/testkit/fakes.ts";
+import { ZitadelFakeIssuer } from "../../src/testkit/issuer.ts";
 
 const { privateKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
 const signer = new ZitadelPemSigner(privateKey.export({ type: "pkcs8", format: "pem" }) as string, {
@@ -41,7 +57,7 @@ const sender = () => new ZitadelHttpSignatureSender(signer);
 const secret = ZitadelSecret.from("s".repeat(32));
 const lifetime = { idleSeconds: 3600, maxSeconds: 86_400 };
 
-const cases: Readonly<Record<string, readonly contracts.ZitadelContractCase[]>> = {
+const cases = {
   cache: contracts.cacheContract(() => new ZitadelMemoryCache()),
   locker: contracts.lockerContract(() => new ZitadelMemoryLocker()),
   signer: contracts.signerContract(() => signer),
@@ -110,13 +126,95 @@ const cases: Readonly<Record<string, readonly contracts.ZitadelContractCase[]>> 
   clock: contracts.clockContract(() => systemClock),
 };
 
-describe.each(Object.entries(cases))("the %s contract", (_name, list) => {
-  it.each(list)("$name", async ({ run }) => {
+type Lists = Readonly<Record<string, readonly contracts.ZitadelContractCase[]>>;
+
+const rows = (lists: Lists) =>
+  Object.entries(lists).flatMap(([contract, list]) => list.map((one) => ({ contract, ...one })));
+
+const { privateKey: rsaKey, publicKey: rsaPublic } = generatePair("rsa", { modulusLength: 2048 });
+const jwe = await new CompactEncrypt(new TextEncoder().encode("hello"))
+  .setProtectedHeader({ alg: "RSA-OAEP-256", enc: "A256GCM" })
+  .encrypt(
+    await importSPKI(rsaPublic.export({ type: "spki", format: "pem" }) as string, "RSA-OAEP-256"),
+  );
+const decrypter = () =>
+  new ZitadelPemDecrypter(rsaKey.export({ type: "pkcs8", format: "pem" }) as string);
+
+describe("ApplicationContracts", () => {
+  it.each(
+    rows({
+      tokenSource: cases.tokenSource,
+      loginHook: cases.loginHook,
+      logoutReceiver: cases.logoutReceiver,
+      tokenVerifier: cases.tokenVerifier,
+      guard: cases.guard,
+      dialectV4: cases.dialectV4,
+      dialectV5: cases.dialectV5,
+    }),
+  )("$contract: $name", async ({ run }) => {
     await expect(run()).resolves.toBeUndefined();
   });
 });
 
-describe("a contract", () => {
+describe("CredentialAndGrantContracts", () => {
+  it.each(
+    rows({
+      publicCredential: cases.publicCredential,
+      secretCredential: cases.secretCredential,
+      grant: cases.grant,
+      codeGrant: contracts.grantContract(
+        () =>
+          new ZitadelCodeGrant({
+            code: "c",
+            redirectUrl: "https://app.example.com/cb",
+            verifier: "v",
+          }),
+      ),
+      refreshGrant: contracts.grantContract(
+        () => new ZitadelRefreshGrant(ZitadelRefreshToken.from("r")),
+      ),
+      assertionGrant: contracts.grantContract(
+        () =>
+          new ZitadelAssertionGrant({ signer, subject: "u", audience: "https://id.example.com" }),
+      ),
+    }),
+  )("$contract: $name", async ({ run }) => {
+    await expect(run()).resolves.toBeUndefined();
+  });
+});
+
+describe("DeciderContract", () => {
+  it.each(
+    rows({
+      decider: cases.decider,
+    }),
+  )("$contract: $name", async ({ run }) => {
+    await expect(run()).resolves.toBeUndefined();
+  });
+});
+
+describe("KeyContracts", () => {
+  it.each(
+    rows({
+      signer: cases.signer,
+      decrypter: contracts.decrypterContract(decrypter, jwe, "hello"),
+    }),
+  )("$contract: $name", async ({ run }) => {
+    await expect(run()).resolves.toBeUndefined();
+  });
+});
+
+describe("PortContracts", () => {
+  it.each(
+    rows({
+      cache: cases.cache,
+      locker: cases.locker,
+      clock: cases.clock,
+    }),
+  )("$contract: $name", async ({ run }) => {
+    await expect(run()).resolves.toBeUndefined();
+  });
+
   it("fails for an implementation that breaks a rule", async () => {
     const cache = new ZitadelMemoryCache();
     cache.addIfAbsent = () => Promise.resolve(true);
@@ -126,5 +224,35 @@ describe("a contract", () => {
       decide: async () => ({ kind: "proceed", principal: fakeUser() as never }),
     }));
     await expect(guard?.run()).rejects.toThrow("passes without a caller");
+  });
+});
+
+describe("ProofAndStepContracts", () => {
+  it.each(
+    rows({
+      proofSender: cases.proofSender,
+      proofChecker: cases.proofChecker,
+      stateStep: cases.stateStep,
+      pkceStep: cases.pkceStep,
+      issuerStep: contracts.authorizeStepContract(() => new ZitadelIssuerStep()),
+      resourceStep: contracts.authorizeStepContract(
+        () => new ZitadelResourceStep(["https://api.example.com" as never]),
+      ),
+      assuranceStep: contracts.authorizeStepContract(() => new ZitadelAssuranceStep({})),
+    }),
+  )("$contract: $name", async ({ run }) => {
+    await expect(run()).resolves.toBeUndefined();
+  });
+});
+
+describe("SessionContracts", () => {
+  it.each(
+    rows({
+      cookieSession: cases.cookieSession,
+      sessionStore: cases.sessionStore,
+      sessionIndex: cases.sessionIndex,
+    }),
+  )("$contract: $name", async ({ run }) => {
+    await expect(run()).resolves.toBeUndefined();
   });
 });

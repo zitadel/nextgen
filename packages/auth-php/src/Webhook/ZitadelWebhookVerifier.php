@@ -29,7 +29,8 @@ final readonly class ZitadelWebhookVerifier
     private const int MAX_BYTES = 1_048_576;
 
     /**
-     * @param ZitadelCacheInterface|null $replay with it, each message is accepted once
+     * @param ZitadelCacheInterface $replay remembers each message, so it is accepted once; all servers
+     *                                     must share it
      * @param ZitadelDecrypterInterface|null $decrypter opens encrypted bodies; it needs `$issuerKeys`
      * @param ZitadelKeySet|null $issuerKeys check the signed token inside an encrypted body, such as
      *                                       `$auth->keys`
@@ -37,7 +38,7 @@ final readonly class ZitadelWebhookVerifier
     public function __construct(
         private ZitadelSecret $signingKey,
         private ClockInterface $clock,
-        private ?ZitadelCacheInterface $replay = null,
+        private ZitadelCacheInterface $replay,
         private int $toleranceSeconds = 300,
         private ?ZitadelDecrypterInterface $decrypter = null,
         private ?ZitadelKeySet $issuerKeys = null,
@@ -90,11 +91,10 @@ final readonly class ZitadelWebhookVerifier
         }
         // The header is not signed, so the replay value is made of the signed data.
         if (
-            $this->replay !== null
-            && !new ZitadelReplayGuard($this->replay)->first(
+            !new ZitadelReplayGuard($this->replay)->first(
                 'webhook',
                 Base64Url::encode(hash('sha256', $time . '.' . $body, true)),
-                2 * $this->toleranceSeconds,
+                2 * $this->toleranceSeconds + 1,
             )
         ) {
             throw new ZitadelWebhookInvalidException('The webhook call was received before.');

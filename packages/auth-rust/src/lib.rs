@@ -1,17 +1,19 @@
-//! Login and API protection for applications that use Zitadel.
+#![doc = include_str!("../README.md")]
 
 pub mod auth;
 pub mod authorize;
 pub mod authzen;
-#[cfg(feature = "axum-core-0_5")]
-mod axum;
 pub mod config;
 pub mod credential;
 pub mod dialect;
 pub mod failure;
 pub mod grant;
 pub mod guard;
-pub mod hosted;
+/// The session of the Zitadel web components, and the proxy that serves them.
+pub mod hosted {
+    pub use crate::proxy::{ZitadelHostedProxy, ZitadelProxyHeaders};
+    pub use crate::session::{ZitadelHostedSession, ZitadelMe};
+}
 pub mod identifier;
 pub mod jose;
 pub mod login;
@@ -24,6 +26,7 @@ pub mod middleware;
 pub mod permission;
 pub mod port;
 pub mod proof;
+pub mod proxy;
 pub mod resource;
 pub mod session;
 pub mod telemetry;
@@ -32,7 +35,7 @@ pub mod testkit;
 pub mod token;
 pub mod webhook;
 
-pub use auth::{ZitadelAuth, ZitadelAuthBuilder, ZitadelGuards};
+pub use auth::{ZitadelAuth, ZitadelAuthBuilder, ZitadelGuards, ZitadelParts};
 pub use authorize::{
     ZitadelAssurance, ZitadelAssuranceStep, ZitadelAuthorizeAnswer, ZitadelAuthorizeRequest,
     ZitadelAuthorizeStep, ZitadelIssuerStep, ZitadelPkceStep, ZitadelResourceStep,
@@ -44,7 +47,10 @@ pub use authzen::{
     ZitadelAuthZenDecider, ZitadelAuthZenDeciderBuilder, ZitadelCelSubset, ZitadelEntity,
     ZitadelEvaluation, ZitadelExpressionEvaluator, ZitadelIdEncoding,
 };
-pub use config::{ZitadelAuthConfig, ZitadelLifetime, ZitadelWebLogin};
+pub use config::{
+    DEFAULT_LOGIN_PATH, DEFAULT_PROXY_TIMEOUT, ZitadelAuthConfig, ZitadelLifetime,
+    ZitadelSignInOptions, ZitadelWebLogin, parse_local_path,
+};
 pub use credential::{
     ZitadelAccessToken, ZitadelCredential, ZitadelIdToken, ZitadelPublicCredential,
     ZitadelRefreshToken, ZitadelSealer, ZitadelSecret, ZitadelSecretCredential,
@@ -63,9 +69,9 @@ pub use guard::{
     ZitadelActorGuard, ZitadelAllGuards, ZitadelAssuranceGuard, ZitadelFnGuard, ZitadelGuard,
     ZitadelGuardExt, ZitadelGuardLayer, ZitadelGuardRequest, ZitadelGuardResult,
     ZitadelGuardService, ZitadelLoginGuard, ZitadelPermissionGuard, ZitadelProceed, ZitadelRefuse,
-    ZitadelRejectGuard,
+    ZitadelRejectGuard, ZitadelSignedOutGuard,
 };
-pub use hosted::{ZitadelHostedProxy, ZitadelProxyHeaders};
+pub use hosted::{ZitadelHostedProxy, ZitadelMe, ZitadelProxyHeaders};
 pub use identifier::{
     ZitadelAudience, ZitadelClientId, ZitadelIdpId, ZitadelIssuer, ZitadelKeyId, ZitadelProjectId,
     ZitadelResourceUrl, ZitadelRole, ZitadelScope, ZitadelServerSessionId, ZitadelSessionId,
@@ -123,13 +129,7 @@ pub use token::{
 pub use webhook::ZitadelWebhookVerifier;
 
 /// Compiles the snippets of `README.md` and `SKILL.md`.
-#[cfg(all(
-    doctest,
-    feature = "axum",
-    feature = "mcp",
-    feature = "reqwest",
-    feature = "testkit"
-))]
+#[cfg(all(doctest, feature = "mcp", feature = "reqwest", feature = "testkit"))]
 mod documents {
     #[doc = include_str!("../README.md")]
     struct Readme;

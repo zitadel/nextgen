@@ -1,0 +1,303 @@
+use super::*;
+use serde_json::{Value, json};
+
+const NAMES: [(&str, &str); 7] = [
+    ("realm", "realm"),
+    ("error", "error"),
+    ("errorDescription", "error_description"),
+    ("scope", "scope"),
+    ("acrValues", "acr_values"),
+    ("maxAgeSeconds", "max_age"),
+    ("resourceMetadata", "resource_metadata"),
+];
+
+fn text(value: &Value) -> String {
+    match value {
+        Value::Array(items) => items
+            .iter()
+            .filter_map(Value::as_str)
+            .collect::<Vec<_>>()
+            .join(" "),
+        Value::String(text) => text.clone(),
+        other => other.to_string(),
+    }
+}
+
+fn same(read: &ZitadelChallenge, want: &Value) {
+    for (key, name) in NAMES {
+        let expected = want.get(key).map(text);
+        assert_eq!(read.parameter(name), expected.as_deref(), "{name}");
+    }
+}
+
+mod error_matches_code_and_cause {
+    use super::*;
+
+    fn canceled() -> ZitadelAuthError {
+        ZitadelAuthError::server_unavailable(std::io::Error::other("canceled"))
+    }
+
+    #[test]
+    fn has_its_own_code() {
+        assert_eq!(canceled().code(), ZitadelErrorCode::ServerUnavailable);
+    }
+
+    #[test]
+    fn has_no_other_code() {
+        assert_ne!(canceled().code(), ZitadelErrorCode::TryAgain);
+    }
+
+    #[test]
+    fn keeps_its_cause() {
+        let error = canceled();
+        let source = std::error::Error::source(&error).unwrap();
+        assert_eq!(source.to_string(), "canceled");
+    }
+}
+
+#[test]
+fn error_message_hides_server_description() {
+    let error =
+        ZitadelAuthError::server_refused(Some("invalid_grant".into()), Some("code abc123".into()));
+    assert!(!error.to_string().contains("abc123"));
+}
+
+mod codes {
+    use super::*;
+
+    #[test]
+    fn callback_invalid() {
+        assert_eq!(ZitadelErrorCode::CallbackInvalid.status(), 400);
+        assert!(!ZitadelErrorCode::CallbackInvalid.is_temporary());
+    }
+
+    #[test]
+    fn token_expired() {
+        assert_eq!(ZitadelErrorCode::TokenExpired.status(), 401);
+        assert!(!ZitadelErrorCode::TokenExpired.is_temporary());
+    }
+
+    #[test]
+    fn permission_missing() {
+        assert_eq!(ZitadelErrorCode::PermissionMissing.status(), 403);
+        assert!(!ZitadelErrorCode::PermissionMissing.is_temporary());
+    }
+
+    #[test]
+    fn config_invalid() {
+        assert_eq!(ZitadelErrorCode::ConfigInvalid.status(), 500);
+        assert!(!ZitadelErrorCode::ConfigInvalid.is_temporary());
+    }
+
+    #[test]
+    fn server_refused() {
+        assert_eq!(ZitadelErrorCode::ServerRefused.status(), 502);
+        assert!(!ZitadelErrorCode::ServerRefused.is_temporary());
+    }
+
+    #[test]
+    fn try_again() {
+        assert_eq!(ZitadelErrorCode::TryAgain.status(), 503);
+        assert!(ZitadelErrorCode::TryAgain.is_temporary());
+    }
+
+    #[test]
+    fn store_unavailable() {
+        assert_eq!(ZitadelErrorCode::StoreUnavailable.status(), 503);
+        assert!(ZitadelErrorCode::StoreUnavailable.is_temporary());
+    }
+
+    #[test]
+    fn text_of_a_code() {
+        assert_eq!(ZitadelAuthError::TryAgain.code().to_string(), "try_again");
+    }
+
+    #[test]
+    fn an_unavailable_server_is_temporary() {
+        assert!(ZitadelAuthError::unavailable().is_temporary());
+    }
+
+    #[test]
+    fn a_missing_login_is_not_temporary() {
+        assert!(!ZitadelAuthError::login_required(None).is_temporary());
+    }
+
+    #[test]
+    fn a_session_too_large_is_an_own_fault() {
+        assert_eq!(ZitadelAuthError::SessionTooLarge.status(), 500);
+    }
+}
+
+mod code_of {
+    use super::*;
+
+    fn code(error: &(dyn std::error::Error + 'static)) -> Option<ZitadelErrorCode> {
+        error
+            .downcast_ref::<ZitadelAuthError>()
+            .map(ZitadelAuthError::code)
+    }
+
+    #[test]
+    fn an_error_of_this_library() {
+        let refused = ZitadelAuthError::login_refused("blocked");
+        assert_eq!(code(&refused), Some(ZitadelErrorCode::LoginRefused));
+    }
+
+    #[test]
+    fn another_error() {
+        assert_eq!(code(&std::io::Error::other("x")), None);
+    }
+}
+
+mod problem_write {
+    use super::*;
+
+    fn closed() -> http::Response<bytes::Bytes> {
+        ZitadelProblem::new("Closed", 409)
+            .unwrap()
+            .extension("status", 200)
+            .extension("order", "1")
+            .to_response()
+    }
+
+    #[test]
+    fn refuses_a_success_status() {
+        assert!(ZitadelProblem::new("x", 200).is_err());
+    }
+
+    #[test]
+    fn keeps_the_status() {
+        assert_eq!(closed().status(), 409);
+    }
+
+    #[test]
+    fn has_the_content_type() {
+        assert_eq!(
+            closed().headers()["content-type"],
+            "application/problem+json"
+        );
+    }
+
+    #[test]
+    fn is_not_cached() {
+        assert_eq!(closed().headers()["cache-control"], "no-store");
+    }
+
+    #[test]
+    fn writes_sorted_members_without_a_blank_type() {
+        assert_eq!(
+            closed().body().as_ref(),
+            br#"{"order":"1","status":409,"title":"Closed"}"#
+        );
+    }
+
+    #[test]
+    fn writes_an_own_type() {
+        let typed = ZitadelProblem::new("x", 400)
+            .unwrap()
+            .problem_type("https://a.test/p");
+        assert_eq!(
+            serde_json::to_value(typed).unwrap()["type"],
+            json!("https://a.test/p")
+        );
+    }
+}
+
+mod challenge_round_trip {
+    use super::*;
+
+    #[test]
+    fn reads_what_it_writes() {
+        let built = ZitadelChallenge::bearer()
+            .with("error", "insufficient_user_authentication")
+            .with("error_description", r#"say "hi" \ bye"#)
+            .with("scope", "a b")
+            .with("acr_values", "mfa")
+            .with("max_age", "300")
+            .with(
+                "resource_metadata",
+                "https://x/.well-known/oauth-protected-resource",
+            );
+        let header = built.to_string();
+        let read = ZitadelChallenge::parse(["Basic x", header.as_str()]).unwrap();
+        assert_eq!(read, built);
+    }
+
+    #[test]
+    fn names_the_missing_scopes() {
+        let error = ZitadelAuthError::permission_missing(vec!["a".into(), "b".into()]);
+        let challenge = ZitadelChallenge::for_error(&error).unwrap();
+        assert_eq!(
+            challenge.to_string(),
+            "Bearer error=\"insufficient_scope\", scope=\"a b\""
+        );
+    }
+}
+
+#[test]
+fn challenge_cannot_inject_header_lines() {
+    let header = ZitadelChallenge::bearer()
+        .with("realm", "a\r\nX: y")
+        .to_string();
+    assert!(!header.contains(['\r', '\n']), "{header}");
+}
+
+#[test]
+fn parse_challenge_without_bearer() {
+    assert!(ZitadelChallenge::parse(["Basic realm=\"x\""]).is_none());
+}
+
+#[test]
+fn error_vectors() {
+    let vectors = crate::vectors::load("errors.json");
+    let codes = vectors["codes"].as_array().unwrap();
+    assert_eq!(codes.len(), 20);
+    assert_eq!(codes.len(), ZitadelErrorCode::ALL.len());
+    for case in codes {
+        let code = ZitadelErrorCode::ALL
+            .into_iter()
+            .find(|c| c.as_str() == case["code"].as_str().unwrap())
+            .unwrap();
+        assert_eq!(code.is_temporary(), case["temporary"], "{code}");
+        assert_eq!(
+            u64::from(code.status().as_u16()),
+            case["httpStatus"],
+            "{code}"
+        );
+    }
+}
+
+mod challenge_vectors {
+    use super::*;
+
+    fn load() -> Value {
+        crate::vectors::load("challenge.json")
+    }
+
+    #[test]
+    fn build() {
+        for case in load()["build"].as_array().unwrap() {
+            let mut built = ZitadelChallenge::bearer();
+            for (key, name) in NAMES {
+                if let Some(value) = case["challenge"].get(key) {
+                    built = built.with(name, text(value));
+                }
+            }
+            assert_eq!(Some(built.to_string().as_str()), case["header"].as_str());
+            let read = ZitadelChallenge::parse([built.to_string().as_str()]).unwrap();
+            same(&read, &case["challenge"]);
+        }
+    }
+
+    #[test]
+    fn read() {
+        for case in load()["read"].as_array().unwrap() {
+            let headers = case["headers"].as_array().unwrap();
+            let read = ZitadelChallenge::parse(headers.iter().filter_map(Value::as_str));
+            assert_eq!(Some(read.is_some()), case["found"].as_bool());
+            if let Some(read) = read {
+                same(&read, &case["challenge"]);
+            }
+        }
+    }
+}

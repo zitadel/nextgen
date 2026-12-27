@@ -3,6 +3,7 @@
 package middleware
 
 import (
+	"errors"
 	"net/http"
 	"net/url"
 	"slices"
@@ -14,6 +15,7 @@ import (
 	"go.zitadel.com/auth/internal/requestctx"
 	"go.zitadel.com/auth/login"
 	"go.zitadel.com/auth/logout"
+	"go.zitadel.com/auth/proxy"
 	"go.zitadel.com/auth/session"
 )
 
@@ -33,13 +35,22 @@ func NewSessionMiddleware(sessions *session.ZitadelSessions, d dialect.ZitadelDi
 // session passes too: a guard decides about it.
 func (m *ZitadelSessionMiddleware) Handler(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hosted := m.sessions.Hosted()
+		// The routes of the hosted login handle their cookies themselves.
+		if hosted && ownRoute(r.URL.Path) {
+			next.ServeHTTP(w, r)
+			return
+		}
 		s, found, cookies, err := m.sessions.Fresh(r)
-		if err != nil {
+		// A hosted session that could not be checked does not stop a public
+		// page: a guard answers 503.
+		if err != nil && (!hosted || !errors.Is(err, failure.CodeServerUnavailable)) {
 			fail(w, http.StatusServiceUnavailable, err)
 			return
 		}
-		for _, c := range cookies {
-			http.SetCookie(w, c)
+		setSessionCookies(w, cookies)
+		if hosted {
+			r = r.WithContext(requestctx.WithChecked(r.Context(), err))
 		}
 		if found {
 			ctx := session.WithSession(r.Context(), s)
@@ -50,6 +61,20 @@ func (m *ZitadelSessionMiddleware) Handler(next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+func ownRoute(path string) bool {
+	return strings.HasPrefix(path, proxy.Path+"/") || strings.HasPrefix(path, proxy.WellKnownPath) || path == "/auth/logout"
+}
+
+// setSessionCookies writes the cookies of a session, which no cache may keep.
+func setSessionCookies(w http.ResponseWriter, cookies []*http.Cookie) {
+	for _, c := range cookies {
+		http.SetCookie(w, c)
+	}
+	if len(cookies) > 0 {
+		w.Header().Set("Cache-Control", "private, no-store")
+	}
 }
 
 func fail(w http.ResponseWriter, status int, err error) {
@@ -89,7 +114,7 @@ type ZitadelRouteParts struct {
 	Logout *logout.ZitadelLogout
 	// Receivers are the handlers of logout messages, by path.
 	Receivers map[string]logout.ZitadelLogoutReceiver
-	// Proxy serves the reserved path of the web components.
+	// Proxy serves the reserved path of the web components, and proxy.WellKnownPath.
 	ProxyPath string
 	Proxy     http.Handler
 }
@@ -144,8 +169,10 @@ func NewRouteHandler(parts ZitadelRouteParts) (*ZitadelRouteHandler, error) {
 		}
 	}
 	if parts.Proxy != nil {
-		h.mux.Handle(parts.ProxyPath+"/", parts.Proxy)
-		h.patterns = append(h.patterns, parts.ProxyPath+"/")
+		for _, path := range []string{parts.ProxyPath + "/", proxy.WellKnownPath} {
+			h.mux.Handle(path, parts.Proxy)
+			h.patterns = append(h.patterns, path)
+		}
 	}
 	return h, nil
 }
@@ -160,10 +187,8 @@ func (h *ZitadelRouteHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) 
 }
 
 func send(w http.ResponseWriter, r *http.Request, cookies []*http.Cookie, to *url.URL, code int) {
-	for _, c := range cookies {
-		http.SetCookie(w, c)
-	}
 	w.Header().Set("Cache-Control", "no-store")
+	setSessionCookies(w, cookies)
 	http.Redirect(w, r, to.String(), code)
 }
 

@@ -1,0 +1,353 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Zitadel\Auth\Tests\Mcp;
+
+use Mcp\Schema\Tool;
+use Mcp\Server\Capability\Registry;
+use OpenTelemetry\API\Instrumentation\Configurator;
+use OpenTelemetry\SDK\Trace\SpanDataInterface;
+use OpenTelemetry\SDK\Trace\SpanExporter\InMemoryExporter;
+use OpenTelemetry\SDK\Trace\SpanProcessor\SimpleSpanProcessor;
+use OpenTelemetry\SDK\Trace\TracerProvider;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Psr\Http\Message\ResponseInterface;
+use Zitadel\Auth\AuthZen\ZitadelCelSubset;
+use Zitadel\Auth\AuthZen\ZitadelEvaluation;
+use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
+use Zitadel\Auth\Failure\ZitadelErrorCode;
+use Zitadel\Auth\Failure\ZitadelServerUnavailableException;
+use Zitadel\Auth\Identifier\ZitadelResourceUrl;
+use Zitadel\Auth\Internal\Json;
+use Zitadel\Auth\Mcp\ZitadelCoaz;
+use Zitadel\Auth\Mcp\ZitadelCoazEvaluation;
+use Zitadel\Auth\Mcp\ZitadelCoazEvaluatorInterface;
+use Zitadel\Auth\Mcp\ZitadelCoazResource;
+use Zitadel\Auth\Mcp\ZitadelMcpGate;
+use Zitadel\Auth\Permission\ZitadelAnswer;
+use Zitadel\Auth\Telemetry\ZitadelAttributes;
+use Zitadel\Auth\Tests\Vectors;
+
+final class CoazTest extends McpTestCase
+{
+    #[DataProvider('coazCases')]
+    public function testCoaz(\Closure $case): void
+    {
+        $case($this);
+    }
+
+    /** @return iterable<string, array{\Closure(self): void}> */
+    public static function coazCases(): iterable
+    {
+        yield 'the request is data' => [static fn(self $t) => $t->asksWithTheValuesOfTheRequestAsData()];
+        yield 'the default question' => [static fn(self $t) => $t->asksTheDefaultQuestion()];
+        yield 'the question of a list' => [static fn(self $t) => $t->asksAboutTheServerForAList()];
+        foreach ([
+            'no' => ['tools/call', ['name' => 'plain'], false, '-32001'],
+            'unknown method' => ['things/do', [], false, '-32001'],
+            'unfilled' => ['tools/call', ['name' => 'refund'], false, '-32602'],
+            'pdp down' => ['tools/call', ['name' => 'plain'], true, '-32603'],
+        ] as $name => $row) {
+            yield 'refused: ' . self::named($name, $row) => [static fn(self $t) => $t->refusesWithoutRunningTheTool(...$row)];
+        }
+        yield 'the span of a refusal' => [static fn(self $t) => $t->saysInTheSpanWhyItRefused()];
+        yield 'an expression outside the subset' => [static fn(self $t) => $t->refusesAnExpressionOutsideTheSubset()];
+        yield 'ping is not asked' => [static fn(self $t) => $t->doesNotAskAboutPing()];
+        yield 'asks and fails closed' => [static fn(self $t) => $t->asksThePolicyDecisionPointAndFailsClosed()];
+        yield 'more answers than questions' => [static fn(self $t) => $t->refusesMoreAnswersThanQuestions()];
+        yield 'keeps the context' => [static fn(self $t) => $t->keepsTheContext()];
+        yield 'writes type and id' => [static fn(self $t) => $t->writesTypeAndId()];
+        yield 'the caller is the subject' => [static fn(self $t) => $t->namesTheCallerAsSubject()];
+    }
+
+    #[DataProvider('coazVectorsCases')]
+    public function testCoazVectors(\Closure $case): void
+    {
+        $case($this);
+    }
+
+    /** @return iterable<string, array{\Closure(self): void}> */
+    public static function coazVectorsCases(): iterable
+    {
+        $file = Vectors::file('coaz');
+        foreach (self::entries($file['expressions'] ?? null) as $case) {
+            $expression = Vectors::text($case['expression']);
+            yield 'evaluates ' . $expression => [static fn(self $t) => $t->evaluatesAsTheVector($expression, $case)];
+        }
+        self::assertIsArray($file['refused'] ?? null);
+        foreach ($file['refused'] as $expression) {
+            yield 'refuses ' . Vectors::text($expression) => [static fn(self $t) => $t->refusesTheExpression(Vectors::text($expression))];
+        }
+    }
+
+    public function testCoazMappingVectors(): void
+    {
+        $file = Vectors::file('coaz');
+        $engine = new class implements ZitadelCoazEvaluatorInterface {
+            /** @var list<ZitadelEvaluation> */
+            public array $asked = [];
+
+            public function evaluate(array $questions): array
+            {
+                array_push($this->asked, ...$questions);
+
+                return array_map(static fn(): ZitadelAnswer => new ZitadelAnswer(true), $questions);
+            }
+        };
+        $registry = new Registry();
+        $registry->registerTool(new Tool('refund', null, ['type' => 'object', 'properties' => [], 'required' => []], null, null, meta: Json::object((string) json_encode($file['mapping'] ?? null))), static fn(): string => '');
+        $gate = new ZitadelMcpGate($this->auth(), $registry, new ZitadelResourceUrl(self::URL), coaz: $engine);
+        $response = $this->send($gate, $this->bearer(['sub' => 'ada']), 'tools/call', ['name' => 'refund', 'arguments' => ['invoiceId' => '7', 'amount' => 2]]);
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertCount(1, $engine->asked);
+        $want = self::map($file['evaluation'] ?? null);
+        $got = $engine->asked[0];
+        self::assertSame(self::map($want['subject'] ?? null), ['type' => $got->subject->type, 'id' => $got->subject->id]);
+        self::assertSame(self::map($want['resource'] ?? null), ['type' => $got->resource->type, 'id' => $got->resource->id]);
+        self::assertSame(self::map($want['action'] ?? null)['name'] ?? null, $got->action);
+        self::assertSame(json_encode($want['context'] ?? null), json_encode($got->context));
+    }
+
+    #[DataProvider('anonymousCallersDoNotSkipThePolicyCases')]
+    public function testAnonymousCallersDoNotSkipThePolicy(\Closure $case): void
+    {
+        $case($this);
+    }
+
+    /** @return iterable<string, array{\Closure(self): void}> */
+    public static function anonymousCallersDoNotSkipThePolicyCases(): iterable
+    {
+        yield 'a public entry with a mapping' => [static fn(self $t) => $t->asksAnAnonymousCallerToLogInForAPublicEntryWithAMapping()];
+        yield 'tools' => [static fn(self $t) => $t->listsNoMappedEntryWithoutAToken('tools/list', 'tools', 'name')];
+        yield 'resources' => [static fn(self $t) => $t->listsNoMappedEntryWithoutAToken('resources/list', 'resources', 'uri')];
+    }
+
+    #[DataProvider('subscriptionsFollowTheMappingsCases')]
+    public function testSubscriptionsFollowTheMappings(\Closure $case): void
+    {
+        $case($this);
+    }
+
+    /** @return iterable<string, array{\Closure(self): void}> */
+    public static function subscriptionsFollowTheMappingsCases(): iterable
+    {
+        yield 'asks the mapping of each resource' => [static fn(self $t) => $t->asksTheDeclaredMappingOfEverySubscribedResource()];
+        yield 'too many subscriptions' => [static fn(self $t) => $t->limitsTheSubscriptionsOfOneMessage()];
+    }
+
+    private function asksThePolicyDecisionPointAndFailsClosed(): void
+    {
+        $seen = null;
+        $deny = new class implements ZitadelCoazEvaluatorInterface {
+            public function evaluate(array $questions): array
+            {
+                return [new ZitadelAnswer(false)];
+            }
+        };
+        $response = $this->gate(coaz: $deny)->process($this->call('open', []), $this->handler($seen));
+
+        self::assertStringContainsString('"code":-32001', (string) $response->getBody());
+        self::assertNull($seen);
+    }
+
+    private function refusesMoreAnswersThanQuestions(): void
+    {
+        $coaz = new class implements ZitadelCoazEvaluatorInterface {
+            #[\Override]
+            public function evaluate(array $evaluations): array
+            {
+                return [new ZitadelAnswer(true), new ZitadelAnswer(true)];
+            }
+        };
+        $response = $this->send($this->guard($coaz), $this->bearer(), 'tools/call', ['name' => 'plain']);
+
+        self::assertStringContainsString('permission_missing', (string) $response->getBody());
+    }
+
+    private function keepsTheContext(): void
+    {
+        $evaluation = new ZitadelCoazEvaluation('a', new ZitadelCoazResource('t', '1'), ['k' => 'v']);
+
+        self::assertSame(['k' => 'v'], $evaluation->jsonSerialize()['context'] ?? null);
+    }
+
+    private function writesTypeAndId(): void
+    {
+        self::assertSame(['type' => 't', 'id' => '$params.id'], new ZitadelCoazResource('t', '$params.id')->jsonSerialize());
+    }
+
+    private function namesTheCallerAsSubject(): void
+    {
+        $mapping = new ZitadelCoaz(new ZitadelCoazEvaluation('can', new ZitadelCoazResource('t', '1')))->jsonSerialize();
+
+        self::assertSame(
+            ['evaluation' => [
+                'subject' => ['type' => 'identity', 'id' => '$token.sub'],
+                'action' => ['name' => 'can'],
+                'resource' => ['type' => 't', 'id' => '1'],
+            ]],
+            $mapping,
+        );
+    }
+
+    private function asksAnAnonymousCallerToLogInForAPublicEntryWithAMapping(): void
+    {
+        $response = $this->send($this->guard($this->decider()), null, 'tools/call', ['name' => 'open']);
+
+        self::assertSame(401, $response->getStatusCode());
+    }
+
+    private function asksTheDeclaredMappingOfEverySubscribedResource(): void
+    {
+        $response = $this->send($this->guard($this->decider()), $this->bearer(), 'subscriptions/listen', [
+            'notifications' => ['resourceSubscriptions' => ['doc://mapped']],
+        ]);
+
+        self::assertContains('secret x', $this->asked);
+        self::assertStringContainsString('permission_missing', (string) $response->getBody());
+    }
+
+    private function limitsTheSubscriptionsOfOneMessage(): void
+    {
+        $response = $this->send($this->guard($this->decider()), $this->bearer(), 'subscriptions/listen', [
+            'notifications' => ['resourceSubscriptions' => array_fill(0, 20, 'doc://plain')],
+        ]);
+
+        self::assertSame(400, $response->getStatusCode());
+        self::assertSame([], $this->asked);
+    }
+
+    /**
+     * A gate with a mapped, a plain and a wrong tool, and what its decision point got.
+     *
+     * @param \ArrayObject<int, ZitadelEvaluation> $asked
+     * @param array<array-key, mixed> $params
+     */
+    private function asked(\ArrayObject $asked, string $method, array $params, bool $allow = true, bool $down = false): ResponseInterface
+    {
+        $engine = new readonly class ($asked, $allow, $down) implements ZitadelCoazEvaluatorInterface {
+            /** @param \ArrayObject<int, ZitadelEvaluation> $asked */
+            public function __construct(private \ArrayObject $asked, private bool $allow, private bool $down) {}
+
+            public function evaluate(array $questions): array
+            {
+                if (count($this->asked) === 0) {
+                    foreach ($questions as $question) {
+                        $this->asked->append($question);
+                    }
+                }
+                if ($this->down) {
+                    throw new ZitadelServerUnavailableException('down');
+                }
+
+                return array_map(fn(): ZitadelAnswer => new ZitadelAnswer($this->allow), $questions);
+            }
+        };
+        $registry = new Registry();
+        $mapping = new ZitadelCoaz(new ZitadelCoazEvaluation('can_refund', new ZitadelCoazResource('invoice', '$params.arguments.invoice'), ['note' => '$$5', 'agent' => '$token.?nothing']));
+        $registry->registerTool($this->tool('refund', coaz: $mapping), static fn(): string => '');
+        $registry->registerTool($this->tool('plain'), static fn(): string => '');
+        $registry->registerTool($this->tool('bad', coaz: new ZitadelCoaz(new ZitadelCoazEvaluation('x', new ZitadelCoazResource('t', '$size(params)')))), static fn(): string => '');
+        $gate = new ZitadelMcpGate($this->auth(), $registry, new ZitadelResourceUrl(self::URL), coaz: $engine);
+
+        return $this->send($gate, $this->bearer(), $method, $params);
+    }
+
+    private function asksWithTheValuesOfTheRequestAsData(): void
+    {
+        /** @var \ArrayObject<int, ZitadelEvaluation> $asked */
+        $asked = new \ArrayObject();
+
+        self::assertSame('passed', (string) $this->asked($asked, 'tools/call', ['name' => 'refund', 'arguments' => ['invoice' => '$token.sub']])->getBody());
+        $question = $asked[0];
+        self::assertInstanceOf(ZitadelEvaluation::class, $question);
+        self::assertSame(['can_refund', '$token.sub', 'u', ['note' => '$5']], [$question->action, $question->resource->id, $question->subject->id, $question->context]);
+    }
+
+    private function asksTheDefaultQuestion(): void
+    {
+        /** @var \ArrayObject<int, ZitadelEvaluation> $asked */
+        $asked = new \ArrayObject();
+        $this->asked($asked, 'tools/call', ['name' => 'plain']);
+
+        self::assertSame(['tools/call', 'plain'], [$asked[0]?->action, $asked[0]?->resource->id]);
+    }
+
+    private function asksAboutTheServerForAList(): void
+    {
+        /** @var \ArrayObject<int, ZitadelEvaluation> $asked */
+        $asked = new \ArrayObject();
+        $this->asked($asked, 'tools/list', []);
+
+        self::assertSame(['mcp_server', self::URL], [$asked[0]?->resource->type, $asked[0]?->resource->id]);
+    }
+
+    /** @param array<array-key, mixed> $params */
+    private function refusesWithoutRunningTheTool(string $method, array $params, bool $down, string $code): void
+    {
+        $response = $this->asked(new \ArrayObject(), $method, $params, false, $down);
+
+        self::assertStringNotContainsString('passed', (string) $response->getBody());
+        self::assertSame(200, $response->getStatusCode());
+        self::assertStringContainsString($code, (string) $response->getBody());
+    }
+
+    private function saysInTheSpanWhyItRefused(): void
+    {
+        $exporter = new InMemoryExporter();
+        $scope = Configurator::create()->withTracerProvider(new TracerProvider(new SimpleSpanProcessor($exporter)))->activate();
+        try {
+            $this->asked(new \ArrayObject(), 'tools/call', ['name' => 'plain'], false);
+        } finally {
+            $scope->detach();
+        }
+        // The refusal has status 200, and the span still says why.
+        $span = array_last($exporter->getSpans());
+        self::assertInstanceOf(SpanDataInterface::class, $span);
+        self::assertSame(ZitadelErrorCode::PermissionMissing->value, $span->getAttributes()->get(ZitadelAttributes::ERROR_CODE));
+    }
+
+    private function refusesAnExpressionOutsideTheSubset(): void
+    {
+        self::assertSame(500, $this->asked(new \ArrayObject(), 'tools/call', ['name' => 'bad'])->getStatusCode());
+    }
+
+    private function doesNotAskAboutPing(): void
+    {
+        self::assertSame('passed', (string) $this->asked(new \ArrayObject(), 'ping', [], false)->getBody());
+    }
+
+    /** @param array<array-key, mixed> $case */
+    private function evaluatesAsTheVector(string $expression, array $case): void
+    {
+        $file = Vectors::file('coaz');
+        $token = Json::object((string) json_encode($file['token'] ?? null)) ?? [];
+        $params = Json::object((string) json_encode($file['params'] ?? null)) ?? [];
+        $result = new ZitadelCelSubset()->evaluate($expression, $token, $params);
+
+        self::assertSame(($case['absent'] ?? false) !== true, $result['present']);
+        if ($result['present']) {
+            self::assertSame(json_encode($case['value']), json_encode($result['value']));
+        }
+    }
+
+    private function refusesTheExpression(string $expression): void
+    {
+        $file = Vectors::file('coaz');
+        $token = Json::object((string) json_encode($file['token'] ?? null)) ?? [];
+        $params = Json::object((string) json_encode($file['params'] ?? null)) ?? [];
+        $this->throws(ZitadelConfigInvalidException::class, static fn() => new ZitadelCelSubset()->evaluate($expression, $token, $params));
+    }
+
+    private function listsNoMappedEntryWithoutAToken(string $method, string $member, string $key): void
+    {
+        $response = $this->ask($this->server($this->catalog()), $this->guard($this->decider(), listing: true), null, $method);
+
+        self::assertSame(200, $response->getStatusCode());
+        foreach (self::listed($response, $member, $key) as $name) {
+            self::assertContains($name, ['plain', 'public', 'doc://plain', 'doc://public']);
+        }
+    }
+}

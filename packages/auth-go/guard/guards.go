@@ -7,13 +7,16 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strings"
 	"time"
 
 	"go.zitadel.com/auth/authorize"
+	"go.zitadel.com/auth/config"
 	"go.zitadel.com/auth/credential"
 	"go.zitadel.com/auth/dialect"
 	"go.zitadel.com/auth/failure"
 	"go.zitadel.com/auth/identifier"
+	"go.zitadel.com/auth/internal/requestctx"
 	"go.zitadel.com/auth/login"
 	"go.zitadel.com/auth/permission"
 	"go.zitadel.com/auth/session"
@@ -33,6 +36,10 @@ type ZitadelGuardParts struct {
 	Observer port.ZitadelObserver
 	// Decider answers actions and questions about objects. It can be nil.
 	Decider permission.ZitadelDecider
+	// LoginPath is the login page of the hosted mode, or empty. A user without
+	// a session goes there, with SignIn in the query.
+	LoginPath string
+	SignIn    config.ZitadelSignInOptions
 }
 
 type options struct {
@@ -40,6 +47,7 @@ type options struct {
 	expect    *dialect.ZitadelExpectation
 	team      identifier.ZitadelTeamID
 	teamGiven bool
+	signIn    *config.ZitadelSignInOptions
 }
 
 // ZitadelGuardOption changes a built-in guard.
@@ -60,6 +68,12 @@ func InTeam(team identifier.ZitadelTeamID) ZitadelGuardOption {
 	return func(o *options) { o.team, o.teamGiven = team, true }
 }
 
+// WithSignIn replaces the sign-in options of the settings for one login guard
+// of the hosted mode.
+func WithSignIn(o config.ZitadelSignInOptions) ZitadelGuardOption {
+	return func(g *options) { g.signIn = &o }
+}
+
 func read(opts []ZitadelGuardOption) options {
 	o := options{callers: []dialect.ZitadelPrincipalKind{dialect.UserKind()}}
 	for _, f := range opts {
@@ -78,8 +92,10 @@ func sessionResult(p ZitadelGuardParts, r *http.Request) (result ZitadelGuardRes
 		if p.Sessions == nil {
 			return result, false
 		}
-		var err error
-		s, found, cookies, err = p.Sessions.Fresh(r)
+		checked, err := requestctx.Checked(r.Context())
+		if !checked {
+			s, found, cookies, err = p.Sessions.Fresh(r)
+		}
 		if err != nil {
 			return Refuse(http.StatusServiceUnavailable, codeOf(err), WithCause(err), WithHeader("Retry-After", "5")), true
 		}
@@ -104,8 +120,13 @@ func codeOf(err error) failure.ZitadelErrorCode {
 // ZitadelLoginGuard sends users without a session to the login page.
 type ZitadelLoginGuard struct{ parts ZitadelGuardParts }
 
-// NewLogin needs the parts.
-func NewLogin(parts ZitadelGuardParts) *ZitadelLoginGuard { return &ZitadelLoginGuard{parts: parts} }
+// NewLogin needs the parts. The option WithSignIn changes its sign-in options.
+func NewLogin(parts ZitadelGuardParts, opts ...ZitadelGuardOption) *ZitadelLoginGuard {
+	if o := read(opts); o.signIn != nil {
+		parts.SignIn = *o.signIn
+	}
+	return &ZitadelLoginGuard{parts: parts}
+}
 
 // Decide passes a session and redirects a browser that has none.
 func (g *ZitadelLoginGuard) Decide(r *http.Request) ZitadelGuardResult {
@@ -117,11 +138,39 @@ func (g *ZitadelLoginGuard) decide(r *http.Request) ZitadelGuardResult {
 	if found {
 		return result
 	}
+	if g.parts.LoginPath != "" {
+		return hostedLogin(g.parts, r).WithCookies(result.cookies...)
+	}
 	// Only a page load can go to the login page and come back.
 	if g.parts.Login == nil || (r.Method != http.MethodGet && r.Method != http.MethodHead) {
 		return Refuse(http.StatusUnauthorized, failure.CodeLoginRequired).WithCookies(result.cookies...)
 	}
 	return startLogin(g.parts, r, authorize.ZitadelAssurance{}).WithCookies(result.cookies...)
+}
+
+// samePath compares two paths without their trailing slashes.
+func samePath(a, b string) bool { return strings.TrimRight(a, "/") == strings.TrimRight(b, "/") }
+
+// loop answers a guard that would redirect a page to itself.
+func loop(field string) ZitadelGuardResult {
+	err := failure.ConfigInvalid(field)
+	return Refuse(http.StatusInternalServerError, failure.CodeConfigInvalid, WithCause(err))
+}
+
+// hostedLogin sends a page load to the login page of the application.
+func hostedLogin(p ZitadelGuardParts, r *http.Request) ZitadelGuardResult {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		return Refuse(http.StatusUnauthorized, failure.CodeLoginRequired)
+	}
+	if err := p.SignIn.Validate(); err != nil {
+		return Refuse(http.StatusInternalServerError, failure.CodeConfigInvalid, WithCause(err))
+	}
+	page := login.LoginPageURL(p.LoginPath, r.URL, p.SignIn)
+	// The login page itself is behind this guard.
+	if samePath(page.Path, r.URL.Path) {
+		return loop("loginPath")
+	}
+	return Redirect(login.ZitadelRedirect{Location: page})
 }
 
 func startLogin(p ZitadelGuardParts, r *http.Request, assurance authorize.ZitadelAssurance) ZitadelGuardResult {
@@ -334,7 +383,7 @@ func (g *ZitadelPermissionGuard) decide(r *http.Request) ZitadelGuardResult {
 	if !g.given {
 		team = p.Team()
 	}
-	if !ok || !p.HasRole(g.role, team) {
+	if !ok || team == "" || !p.HasRole(g.role, team) {
 		return Refuse(http.StatusForbidden, failure.CodePermissionMissing).WithCookies(result.cookies...)
 	}
 	return result
@@ -444,7 +493,57 @@ type ZitadelGuards struct{ parts ZitadelGuardParts }
 func NewGuards(parts ZitadelGuardParts) *ZitadelGuards { return &ZitadelGuards{parts: parts} }
 
 // Login sends users without a session to the login page.
-func (g *ZitadelGuards) Login() *ZitadelLoginGuard { return NewLogin(g.parts) }
+func (g *ZitadelGuards) Login(opts ...ZitadelGuardOption) *ZitadelLoginGuard {
+	return NewLogin(g.parts, opts...)
+}
+
+// ZitadelSignedOutGuard keeps signed-in users away from a page for signed-out
+// ones, such as the login page.
+type ZitadelSignedOutGuard struct {
+	parts      ZitadelGuardParts
+	redirectTo *url.URL
+}
+
+// NewSignedOut needs sessions and the page for signed-in users. Empty means /.
+func NewSignedOut(parts ZitadelGuardParts, redirectTo string) (*ZitadelSignedOutGuard, error) {
+	if redirectTo == "" {
+		redirectTo = "/"
+	}
+	value, ok := config.ParseLocalPath(redirectTo)
+	to, err := url.Parse(value)
+	switch {
+	case !ok || err != nil:
+		return nil, failure.ConfigInvalid("redirectTo")
+	case parts.Sessions == nil:
+		return nil, failure.ConfigInvalid("sessionSource")
+	}
+	return &ZitadelSignedOutGuard{parts: parts, redirectTo: to}, nil
+}
+
+// SignedOut passes users without a session.
+func (g *ZitadelGuards) SignedOut(redirectTo string) (*ZitadelSignedOutGuard, error) {
+	return NewSignedOut(g.parts, redirectTo)
+}
+
+// Decide redirects a signed-in user, unless the login page has work to finish
+// for them. A session that could not be checked passes.
+func (g *ZitadelSignedOutGuard) Decide(r *http.Request) ZitadelGuardResult {
+	return observed(g.parts.Observer, "signed_out", r, g.decide)
+}
+
+func (g *ZitadelSignedOutGuard) decide(r *http.Request) ZitadelGuardResult {
+	result, found := sessionResult(g.parts, r)
+	switch {
+	case !found, result.code == failure.CodeServerUnavailable && g.parts.Sessions.Hosted():
+		return Proceed(dialect.ZitadelPrincipal{}, nil).WithCookies(result.cookies...)
+	case !result.Allowed() || login.PendingSignIn(r.URL.Query()):
+		return result
+	case samePath(g.redirectTo.Path, r.URL.Path):
+		return loop("redirectTo").WithCookies(result.cookies...)
+	}
+	to := *g.redirectTo
+	return Redirect(login.ZitadelRedirect{Location: &to}).WithCookies(result.cookies...)
+}
 
 // Reject answers 401 or 403.
 func (g *ZitadelGuards) Reject(opts ...ZitadelGuardOption) (*ZitadelRejectGuard, error) {

@@ -279,6 +279,10 @@ export interface ZitadelProblemFields {
   readonly status: number;
   readonly detail?: string | undefined;
   readonly instance?: URL | string | undefined;
+  /**
+   * More members of the body. They cannot replace the members above.
+   */
+  readonly extensions?: Readonly<Record<string, unknown>> | undefined;
 }
 
 /**
@@ -291,22 +295,35 @@ export interface ZitadelProblemFields {
  * ```
  */
 export class ZitadelProblem {
-  readonly type: string;
+  /**
+   * Left out of the body when unset, which RFC 9457 reads as `about:blank`.
+   */
+  readonly type: string | undefined;
   readonly title: string;
   readonly status: number;
   readonly detail: string | undefined;
   readonly instance: string | undefined;
+  readonly extensions: Readonly<Record<string, unknown>> | undefined;
 
   constructor(fields: ZitadelProblemFields) {
     if (!Number.isInteger(fields.status) || fields.status < 400 || fields.status > 599) {
       throw new ZitadelAuthError("config_invalid", { field: "status" });
     }
-    this.type = fields.type === undefined ? "about:blank" : String(fields.type);
+    this.type = fields.type === undefined ? undefined : String(fields.type) || undefined;
     this.title = fields.title;
     this.status = fields.status;
     this.detail = fields.detail;
     this.instance = fields.instance === undefined ? undefined : String(fields.instance);
+    this.extensions = fields.extensions;
     Object.freeze(this);
+  }
+
+  /**
+   * The body, with the extensions as members of their own.
+   */
+  toJSON(): Readonly<Record<string, unknown>> {
+    const { extensions, ...members } = this;
+    return { ...extensions, ...members };
   }
 
   /**

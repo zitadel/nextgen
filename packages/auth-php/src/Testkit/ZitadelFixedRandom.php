@@ -11,13 +11,21 @@ use Random\CryptoSafeEngine;
  */
 final class ZitadelFixedRandom implements CryptoSafeEngine
 {
-    private int $counter = 0;
+    private int $offset = 0;
 
+    /** @param non-empty-string $bytes given again and again, in this order */
     public function __construct(private readonly string $bytes = 'zitadel') {}
 
     #[\Override]
     public function generate(): string
     {
-        return substr(hash('sha256', $this->bytes . $this->counter++, true), 0, 8);
+        $length = strlen($this->bytes);
+        $next = '';
+        for ($i = 0; $i < 8; $i++) {
+            $next .= $this->bytes[$this->offset % $length];
+            $this->offset++;
+        }
+
+        return $next;
     }
 }

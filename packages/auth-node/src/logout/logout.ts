@@ -1,23 +1,28 @@
 import { server } from "../telemetry/channel.ts";
-import { ZitadelAttributes } from "../telemetry/attributes.ts";
+import { ZitadelAttributes } from "../telemetry/telemetry.ts";
 import { observe } from "../telemetry/channel.ts";
 import type { ZitadelSealer } from "../credential/credential.ts";
 import type { ZitadelAuthConfig } from "../config/config.ts";
 import { ZitadelAuthError } from "../failure/failure.ts";
-import type { ZitadelServerSessionId, ZitadelUserId } from "../identifier/identifiers.ts";
-import { base64Url, type ZitadelAlgorithm, ZitadelJwt, type ZitadelKeySet } from "../jose/jose.ts";
+import type {
+  ZitadelClientId,
+  ZitadelServerSessionId,
+  ZitadelUserId,
+} from "../identifier/identifier.ts";
+import { base64Url, type ZitadelAlgorithm, ZitadelJwt } from "../jose/jose.ts";
+import type { ZitadelKeySet } from "../jose/keyset.ts";
 import type { ZitadelTokenClient } from "../grant/grant.ts";
-import { ZitadelReturnTo, type ZitadelRedirect } from "../login/login.ts";
+import { ZitadelReturnTo, type ZitadelRedirect } from "../login/redirect.ts";
 import type { ZitadelServerMetadata } from "../metadata/metadata.ts";
 import { randomValue } from "../authorize/authorize.ts";
 import type { ZitadelCallOptions, ZitadelServices } from "../port/port.ts";
+import type { ZitadelSessions } from "../session/session.ts";
 import {
   cookieName,
   readCookies,
   setCookie,
   type ZitadelSessionIndex,
-  type ZitadelSessions,
-} from "../session/session.ts";
+} from "../session/sources.ts";
 
 /**
  * What a logout does.
@@ -116,7 +121,11 @@ export class ZitadelBackChannelReceiver implements ZitadelLogoutReceiver {
       token,
       (kid) => keys.keys(kid),
       // ZITADEL v4 sends the type `JWT`, the standard says `logout+jwt`.
-      { issuer: metadata.issuer, audiences: [config.clientId], types: ["logout+jwt", "jwt"] },
+      {
+        issuer: metadata.issuer,
+        audiences: [config.clientId as ZitadelClientId],
+        types: ["logout+jwt", "jwt"],
+      },
     );
     const events = claims.events;
     const { sub, sid, jti, nonce, iat } = claims;
@@ -162,7 +171,7 @@ const stateName = "zitadel-logout";
 export class ZitadelLogout {
   readonly #parts: KeyParts & {
     readonly sessions: ZitadelSessions;
-    readonly sealer: ZitadelSealer;
+    readonly sealer?: ZitadelSealer | undefined;
     readonly tokenClient: ZitadelTokenClient;
     readonly index?: ZitadelSessionIndex | undefined;
     readonly warn?: ((error: unknown) => void) | undefined;
@@ -171,7 +180,10 @@ export class ZitadelLogout {
   constructor(
     parts: KeyParts & {
       readonly sessions: ZitadelSessions;
-      readonly sealer: ZitadelSealer;
+      /**
+       * Absent with a hosted session, which needs no state of its own.
+       */
+      readonly sealer?: ZitadelSealer | undefined;
       readonly tokenClient: ZitadelTokenClient;
       readonly index?: ZitadelSessionIndex | undefined;
       readonly warn?: ((error: unknown) => void) | undefined;
@@ -203,6 +215,17 @@ export class ZitadelLogout {
     options?: ZitadelCallOptions,
   ): Promise<ZitadelRedirect> {
     const { config, sessions, tokenClient, services, warn } = this.#parts;
+    const { hosted } = sessions;
+    // The hosted session ends at ZITADEL, also when its check fails.
+    if (hosted !== undefined) {
+      const origin = config.redirectUrl ?? hosted.origin(request).href;
+      const fallback = config.defaultReturnTo ?? "/";
+      return {
+        kind: "redirect",
+        location: ZitadelReturnTo.resolve(logout.returnTo, origin, fallback),
+        cookies: await hosted.signOut(request, options),
+      };
+    }
     const redirectUrl = this.#redirectUrl();
     const returnTo = ZitadelReturnTo.resolve(
       logout.returnTo,
@@ -219,7 +242,11 @@ export class ZitadelLogout {
       return { kind: "redirect", location: returnTo, cookies: [] };
     }
     if (logout.revokeTokens) {
-      for (const token of [session.tokens.refreshToken, session.tokens.accessToken]) {
+      const tokens = [session.tokens, ...session.resourceTokens.values()].flatMap((set) => [
+        set.refreshToken,
+        set.accessToken,
+      ]);
+      for (const token of tokens) {
         if (token !== undefined) {
           // The local session ends also when the server refuses or cannot be reached.
           await tokenClient.revoke(token, options).catch((error: unknown) => warn?.(error));
@@ -228,7 +255,7 @@ export class ZitadelLogout {
     }
     const cookies = [...(await sessions.end(session, options))];
     const { endSessionEndpoint } = await this.#parts.metadata(options);
-    // The hosted session has no ID token and ends at ZITADEL with `end`.
+    // A session without an ID token ends with `end`.
     if (endSessionEndpoint === undefined || session.tokens.idToken === undefined) {
       return { kind: "redirect", location: returnTo, cookies };
     }
@@ -237,7 +264,7 @@ export class ZitadelLogout {
     cookies.push(
       setCookie(
         cookieName(stateName, secure),
-        await this.#parts.sealer.seal("logout", `${state}\n${returnTo}`),
+        await this.#sealer().seal("logout", `${state}\n${returnTo}`),
         600,
         secure,
       ),
@@ -267,8 +294,7 @@ export class ZitadelLogout {
     const secure = redirectUrl.startsWith("https:");
     const name = cookieName(stateName, secure);
     const stored = readCookies(request).get(name);
-    const plain =
-      stored === undefined ? undefined : await this.#parts.sealer.open("logout", stored);
+    const plain = stored === undefined ? undefined : await this.#sealer().open("logout", stored);
     const [state, returnTo = ""] = plain?.split("\n") ?? [];
     if (!state || new URL(request.url).searchParams.get("state") !== state) {
       throw new ZitadelAuthError("callback_invalid", {});
@@ -292,6 +318,14 @@ export class ZitadelLogout {
       throw new ZitadelAuthError("config_invalid", { field: "sessionSource" });
     }
     return new ZitadelBackChannelReceiver({ ...this.#parts, index });
+  }
+
+  #sealer(): ZitadelSealer {
+    const { sealer } = this.#parts;
+    if (sealer === undefined) {
+      throw new ZitadelAuthError("config_invalid", { field: "secrets" });
+    }
+    return sealer;
   }
 
   #redirectUrl(): string {

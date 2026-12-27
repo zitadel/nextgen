@@ -17,7 +17,7 @@ console.log(allowed);
 
 ## Ask a policy service
 
-`ZitadelAuthZenDecider` asks a service that speaks the OpenID AuthZEN Authorization API.
+`ZitadelAuthZenDecider` asks a service that speaks the OpenID AuthZEN Authorization API. It answers only an action on an object, and every answer of the service must hold a `decision`.
 
 ```ts
 import { ZitadelAuth, ZitadelAuthConfig } from "@zitadel/auth";

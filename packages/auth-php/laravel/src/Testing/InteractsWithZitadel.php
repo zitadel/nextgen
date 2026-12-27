@@ -59,7 +59,7 @@ trait InteractsWithZitadel
         $session = new ZitadelUserSession(
             id: new ZitadelSessionId(bin2hex(random_bytes(16))),
             userId: $user->id,
-            tokens: new ZitadelTokenSet($user->token($auth->config->clientId->value), $now + 3600),
+            tokens: new ZitadelTokenSet($user->token($auth->config->clientId->value ?? 'app'), $now + 3600),
             createdAt: $now,
             lastUsed: $now,
             clock: $auth->services->clock,

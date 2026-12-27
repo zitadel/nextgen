@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"go.zitadel.com/auth/credential"
 	"go.zitadel.com/auth/failure"
@@ -19,6 +21,61 @@ const DefaultLeeway = time.Minute
 
 // NoLeeway turns the leeway off.
 const NoLeeway = time.Duration(-1)
+
+// DefaultLoginPath is the login page of the application in hosted mode.
+const DefaultLoginPath = "/login"
+
+// DefaultProxyTimeout is the time limit of a call of the hosted mode.
+const DefaultProxyTimeout = 5 * time.Second
+
+// ZitadelSignInOptions go on the login page of the hosted mode.
+type ZitadelSignInOptions struct {
+	// AccountName prefills the account.
+	AccountName string
+	// FlowPurpose is one of login, register, recovery, profiling, reauth and
+	// link_account.
+	FlowPurpose string
+	// TeamID signs in to this team.
+	TeamID string
+}
+
+func plain(value string, limit int) bool {
+	return utf8.RuneCountInString(value) <= limit &&
+		!strings.ContainsFunc(value, func(r rune) bool { return unicode.IsControl(r) || unicode.Is(unicode.Bidi_Control, r) })
+}
+
+// Validate checks the values that are set.
+func (o ZitadelSignInOptions) Validate() error {
+	switch {
+	case o.FlowPurpose != "" && !slices.Contains([]string{"login", "register", "recovery", "profiling", "reauth", "link_account"}, o.FlowPurpose):
+		return failure.ConfigInvalid("flowPurpose")
+	case !plain(o.AccountName, 254):
+		return failure.ConfigInvalid("accountName")
+	case !plain(o.TeamID, 128):
+		return failure.ConfigInvalid("teamId")
+	}
+	return nil
+}
+
+// ParseLocalPath accepts a path of this site, with or without a query: it starts
+// with one slash and has no backslash, control character, empty segment or dot
+// segment. It returns the value as it is.
+func ParseLocalPath(value string) (string, bool) {
+	if !strings.HasPrefix(value, "/") || strings.HasPrefix(value, "//") || !utf8.ValidString(value) ||
+		strings.ContainsFunc(value, func(r rune) bool { return r == '\\' || r <= 0x1f || r == 0x7f }) {
+		return "", false
+	}
+	path, _, _ := strings.Cut(value, "#")
+	path, _, _ = strings.Cut(path, "?")
+	segments := strings.Split(path[1:], "/")
+	for i, segment := range segments {
+		segment = strings.ReplaceAll(strings.ToLower(segment), "%2e", ".")
+		if segment == "." || segment == ".." || segment == "" && i != len(segments)-1 {
+			return "", false
+		}
+	}
+	return value, true
+}
 
 // ZitadelLifetime is how long a login lives.
 type ZitadelLifetime struct {
@@ -58,7 +115,27 @@ type ZitadelAuthConfig struct {
 	Timeout time.Duration
 	// MFAAcrValues are the acr values that count as two factors. Nil means mfa.
 	MFAAcrValues []string
+
+	// ProjectID and ProjectSecret select the hosted mode, in which the login
+	// runs in the web components of Zitadel and Issuer is the address of the
+	// server. They need no client.
+	ProjectID     identifier.ZitadelProjectID
+	ProjectSecret credential.ZitadelSecret
+	// LoginPath is the login page of the application in hosted mode. Empty
+	// means /login.
+	LoginPath string
+	// SignIn goes on the login page of each redirect of a guard.
+	SignIn ZitadelSignInOptions
+	// TrustForwardedHeaders reads X-Forwarded-Host, -Proto and -For. Set it
+	// only behind a proxy that writes them.
+	TrustForwardedHeaders bool
+	// ProxyTimeout is the time limit of each call of the hosted mode. Zero
+	// means five seconds.
+	ProxyTimeout time.Duration
 }
+
+// Hosted reports whether the settings are those of the hosted mode.
+func (c ZitadelAuthConfig) Hosted() bool { return c.ClientID == "" && c.ProjectID != "" }
 
 // WithDefaults validates the settings that every application needs and returns
 // a copy that shares no slice with the input.
@@ -67,8 +144,26 @@ func (c ZitadelAuthConfig) WithDefaults() (ZitadelAuthConfig, error) {
 	if err != nil || !wire.Secure(issuer) || issuer.RawQuery != "" || issuer.Fragment != "" {
 		return c, failure.ConfigInvalid("issuer")
 	}
-	if c.ClientID == "" {
+	switch {
+	case c.Hosted() && c.ProjectSecret.IsZero():
+		return c, failure.ConfigInvalid("projectSecret")
+	case !c.Hosted() && c.ClientID == "":
 		return c, failure.ConfigInvalid("clientId")
+	}
+	if c.LoginPath == "" {
+		c.LoginPath = DefaultLoginPath
+	}
+	if _, ok := ParseLocalPath(c.LoginPath); !ok {
+		return c, failure.ConfigInvalid("loginPath")
+	}
+	if err := c.SignIn.Validate(); err != nil {
+		return c, err
+	}
+	switch {
+	case c.ProxyTimeout == 0:
+		c.ProxyTimeout = DefaultProxyTimeout
+	case c.ProxyTimeout < 0:
+		return c, failure.ConfigInvalid("proxyTimeout")
 	}
 	if c.MFAAcrValues == nil {
 		c.MFAAcrValues = []string{"mfa"}
@@ -123,6 +218,12 @@ func FromEnv(lookup func(string) (string, bool)) (ZitadelAuthConfig, error) {
 		}
 		return v, nil
 	}
+	// Without a client ID, a project ID selects the hosted mode.
+	if id, _ := lookup("ZITADEL_CLIENT_ID"); id == "" {
+		if project, _ := lookup("ZITADEL_PROJECT_ID"); project != "" {
+			return hostedFromEnv(required, identifier.ZitadelProjectID(project))
+		}
+	}
 	issuer, err := required("ZITADEL_ISSUER")
 	if err != nil {
 		return c, err
@@ -157,6 +258,23 @@ func FromEnv(lookup func(string) (string, bool)) (ZitadelAuthConfig, error) {
 			return c, failure.ConfigInvalid(name)
 		}
 		*target = time.Duration(seconds) * time.Second
+	}
+	return c, nil
+}
+
+func hostedFromEnv(required func(string) (string, error), project identifier.ZitadelProjectID) (ZitadelAuthConfig, error) {
+	c := ZitadelAuthConfig{ProjectID: project}
+	address, err := required("ZITADEL_URL")
+	if err != nil {
+		return c, err
+	}
+	secret, err := required("ZITADEL_PROJECT_SECRET")
+	if err != nil {
+		return c, err
+	}
+	c.Issuer = identifier.ZitadelIssuer(address)
+	if c.ProjectSecret, err = credential.NewSecret(secret); err != nil {
+		return c, failure.ConfigInvalid("ZITADEL_PROJECT_SECRET")
 	}
 	return c, nil
 }

@@ -1,0 +1,11 @@
+[package]
+name = "zitadel-auth-example-actix-web"
+version = "0.0.0"
+edition = "2024"
+publish = false
+license = "MIT"
+
+[dependencies]
+actix-web = { version = "4", default-features = false, features = ["macros"] }
+zitadel-auth = { path = "../../.." }
+zitadel-auth-actix = { path = "../.." }

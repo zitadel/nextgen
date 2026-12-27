@@ -1,5 +1,5 @@
 {
-  "name": "zitadel/laravel-auth",
+  "name": "zitadel/auth-laravel",
   "description": "Authentication for Laravel applications with Zitadel.",
   "type": "library",
   "license": "MIT",
@@ -20,8 +20,12 @@
     "symfony/psr-http-message-bridge": "^7.2 || ^8.0",
     "zitadel/auth": "self.version"
   },
+  "suggest": {
+    "mcp/sdk": "Needed for `ZitadelMcpGateFactory`, to protect an MCP server"
+  },
   "require-dev": {
     "friendsofphp/php-cs-fixer": "^3.89",
+    "mcp/sdk": "^0.10",
     "orchestra/testbench": "^10.0 || ^11.0",
     "pestphp/pest": "^4.1",
     "phpstan/phpstan": "^2.1",

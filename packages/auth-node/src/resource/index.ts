@@ -1,8 +1,10 @@
 export {
-  ZitadelLocalVerifier,
   ZitadelProtectedResource,
   type ZitadelProtectedResourceOptions,
-  ZitadelRemoteVerifier,
   ZitadelResourceDocument,
-  ZitadelTokenFormVerifier,
 } from "./resource.ts";
+export {
+  ZitadelLocalVerifier,
+  ZitadelRemoteVerifier,
+  ZitadelTokenFormVerifier,
+} from "./verifier.ts";

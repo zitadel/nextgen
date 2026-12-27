@@ -1,6 +1,6 @@
 # Try the Go library
 
-You need Go 1.27 and Docker. There are three programs: a web app (port 3000), an API (port 3001) and an MCP server (port 3002). This page covers the web app and the API.
+You need Go 1.27 and Docker. There are four programs: a web app (port 3000), an API (port 3001), an MCP server (port 3002) and a web app with the hosted login (port 3000). This page covers the web app and the API.
 
 ## Start the mock login server
 
@@ -72,4 +72,6 @@ The program `mcp` is the to-do demo, with its own login server and policy engine
 
 Press Ctrl+C in each terminal, then run `docker stop zitadel-mock`.
 
-Each folder also has its own `README.md` and `.env.example`.
+Each folder also has its own `README.md` and `.env.example`. The web application for Gin is in [`../gin/examples/web`](../gin/examples/web/README.md). Run `make serve` there.
+
+The program `hosted` is for the hosted login of the next version of Zitadel. It needs a server of that version, not the mock server. See [its page](hosted/README.md).

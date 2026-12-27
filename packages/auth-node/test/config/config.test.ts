@@ -1,4 +1,12 @@
-import { checkConfig, ZitadelAuthConfig } from "../../src/config/config.ts";
+import { readFileSync } from "node:fs";
+import {
+  checkConfig,
+  checkSignInOptions,
+  isHosted,
+  parseLocalPath,
+  ZitadelAuthConfig,
+  type ZitadelSignInOptions,
+} from "../../src/config/config.ts";
 import { ZitadelSecret } from "../../src/credential/credential.ts";
 
 const env = {
@@ -10,11 +18,12 @@ const env = {
   ZITADEL_SESSION_MAX: "120",
 };
 
-describe("ZitadelAuthConfig.fromEnv", () => {
+describe("FromEnv", () => {
   it("reads every variable", () => {
     const config = ZitadelAuthConfig.fromEnv(env);
     expect(config.lifetime).toEqual({ idleSeconds: 60, maxSeconds: 120 });
     expect(config.secrets).toHaveLength(2);
+    expect(config.clientSecret).toBeUndefined();
     expect(Object.isFrozen(config)).toBe(true);
   });
 
@@ -25,7 +34,9 @@ describe("ZitadelAuthConfig.fromEnv", () => {
     });
     expect(config.redirectUrl).toBeUndefined();
   });
+});
 
+describe("FromEnvNamesTheVariable", () => {
   it.each([
     "ZITADEL_ISSUER",
     "ZITADEL_CLIENT_ID",
@@ -42,18 +53,152 @@ describe("ZitadelAuthConfig.fromEnv", () => {
       "ZITADEL_CLIENT_SECRET",
     );
   });
+
+  it.each([
+    ["ZITADEL_ISSUER", ""],
+    ["ZITADEL_CLIENT_ID", ""],
+    ["ZITADEL_SESSION_IDLE", "x"],
+    ["ZITADEL_SESSION_MAX", "0"],
+    ["ZITADEL_SECRET", "a,,b"],
+  ])("names the wrong variable %s set to %j", (name, value) => {
+    expect(() => ZitadelAuthConfig.fromEnv({ ...env, [name]: value })).toThrow(name);
+  });
 });
 
-describe("checkConfig", () => {
+describe("WithDefaults", () => {
+  const base = { issuer: "https://a.example" as never, clientId: "app" as never };
+
+  it("fills the leeway and the return address", () => {
+    const config = checkConfig(base);
+    expect(config.leewaySeconds).toBe(60);
+    expect(config.defaultReturnTo).toBe("/");
+    expect(config.redirectUrl).toBeUndefined();
+  });
+
+  it("keeps a leeway of 0", () => {
+    expect(checkConfig({ ...base, leewaySeconds: 0 }).leewaySeconds).toBe(0);
+  });
+
+  it.each([
+    ["issuer", { issuer: "http://id.example.com" }],
+    ["clientId", { clientId: "" }],
+    ["defaultReturnTo", { defaultReturnTo: "//evil.example" }],
+    ["leewaySeconds", { leewaySeconds: -1 }],
+  ])("refuses a wrong %s", (field, change) => {
+    expect(() => checkConfig({ ...base, ...(change as object) })).toThrow(
+      `config_invalid (${field})`,
+    );
+  });
+});
+
+describe("ValidateWebLogin", () => {
   const base = ZitadelAuthConfig.fromEnv(env);
+
+  it("accepts complete web settings", () => {
+    expect(() => checkConfig(base)).not.toThrow();
+  });
 
   it.each([
     ["redirectUrl", { redirectUrl: "http://app.example/cb" }],
     ["secrets", { secrets: [ZitadelSecret.from("short")] }],
-    ["lifetime", { lifetime: { idleSeconds: 10, maxSeconds: 5 } }],
-    ["defaultReturnTo", { defaultReturnTo: "//evil.example" }],
-    ["leewaySeconds", { leewaySeconds: -1 }],
+    ["lifetime.max", { lifetime: { idleSeconds: 10, maxSeconds: 5 } }],
   ])("refuses a wrong %s", (field, change) => {
     expect(() => checkConfig({ ...base, ...change })).toThrow(`config_invalid (${field})`);
+  });
+
+  it.each([
+    ["redirectUrl", { redirectUrl: undefined }],
+    ["secrets", { secrets: undefined }],
+    ["lifetime", { lifetime: undefined }],
+  ])("refuses a missing %s", (field, change) => {
+    expect(() => checkConfig({ ...base, ...change })).toThrow(`config_invalid (${field})`);
+  });
+
+  it("refuses an idle time of 0", () => {
+    const lifetime = { idleSeconds: 0, maxSeconds: 5 };
+    expect(() => checkConfig({ ...base, lifetime })).toThrow("config_invalid (lifetime.idle)");
+  });
+});
+
+const vectors = JSON.parse(
+  readFileSync(new URL("../../../auth-testdata/vectors/hosted.json", import.meta.url), "utf8"),
+) as {
+  readonly loginPaths: { readonly valid: string[]; readonly invalid: string[] };
+  readonly signInOptions: {
+    readonly valid: ZitadelSignInOptions[];
+    readonly invalid: ZitadelSignInOptions[];
+  };
+};
+
+const hostedEnv = {
+  ZITADEL_URL: "https://id.example.com",
+  ZITADEL_PROJECT_ID: "abc",
+  ZITADEL_PROJECT_SECRET: "s",
+};
+
+describe("HostedSettingsFromEnv", () => {
+  it("reads the three variables", () => {
+    const config = ZitadelAuthConfig.fromEnv(hostedEnv);
+    expect(isHosted(config)).toBe(true);
+    expect([config.issuer, config.projectId]).toEqual(["https://id.example.com", "abc"]);
+    expect(config.projectSecret?.reveal()).toBe("s");
+  });
+
+  it.each(["ZITADEL_URL", "ZITADEL_PROJECT_SECRET"])("names the missing variable %s", (name) => {
+    expect(() => ZitadelAuthConfig.fromEnv({ ...hostedEnv, [name]: undefined })).toThrow(name);
+  });
+});
+
+describe("AClientIDKeepsTheOIDCSettings", () => {
+  it("stays in the OIDC mode with a project ID", () => {
+    const config = ZitadelAuthConfig.fromEnv({ ...env, ZITADEL_PROJECT_ID: "abc" });
+    expect(isHosted(config)).toBe(false);
+    expect([config.issuer, config.clientId]).toEqual(["https://a.example", "c"]);
+  });
+});
+
+describe("HostedDefaults", () => {
+  const config = ZitadelAuthConfig.fromEnv(hostedEnv);
+
+  it("fills the login page and the time limit", () => {
+    expect([config.loginPath, config.proxyTimeoutMs]).toEqual(["/login", 5000]);
+    expect(config.trustForwardedHeaders).toBeUndefined();
+  });
+
+  it.each([
+    ["projectSecret", { projectSecret: undefined }],
+    ["proxyTimeout", { proxyTimeoutMs: -1 }],
+    ["flowPurpose", { signIn: { flowPurpose: "other" } }],
+  ])("refuses a wrong %s", (field, change) => {
+    expect(() => checkConfig({ ...config, ...change })).toThrow(`config_invalid (${field})`);
+  });
+
+  it("needs no web secret with a redirect address", () => {
+    const redirectUrl = "https://app.example/auth/callback";
+    expect(() => checkConfig({ ...config, redirectUrl })).not.toThrow();
+  });
+});
+
+describe("LoginPathVectors", () => {
+  const base = { issuer: "https://id.example.com" as never, clientId: "app" as never };
+
+  it.each(vectors.loginPaths.valid)("accepts %j", (loginPath) => {
+    expect(checkConfig({ ...base, loginPath }).loginPath).toBe(loginPath);
+  });
+
+  // Empty means the default.
+  it.each(vectors.loginPaths.invalid.filter((one) => one !== ""))("refuses %j", (loginPath) => {
+    expect(() => checkConfig({ ...base, loginPath })).toThrow("config_invalid (loginPath)");
+    expect(parseLocalPath(loginPath)).toBeUndefined();
+  });
+});
+
+describe("SignInOptionVectors", () => {
+  it.each(vectors.signInOptions.valid)("accepts %j", (options) => {
+    expect(() => checkSignInOptions(options)).not.toThrow();
+  });
+
+  it.each(vectors.signInOptions.invalid)("refuses %j", (options) => {
+    expect(() => checkSignInOptions(options)).toThrow("config_invalid");
   });
 });

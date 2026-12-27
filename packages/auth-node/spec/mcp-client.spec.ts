@@ -1,4 +1,4 @@
-import { ZitadelResourceUrl } from "../src/identifier/identifiers.ts";
+import { ZitadelResourceUrl } from "../src/identifier/identifier.ts";
 import { ZitadelMcpClient } from "../src/mcp/client.ts";
 import { ZitadelMcpGate } from "../src/mcp/gate.ts";
 import { api, application } from "./fixture.ts";

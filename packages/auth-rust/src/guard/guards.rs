@@ -1,0 +1,780 @@
+use super::guard::{
+    ZitadelGuard, ZitadelGuardRequest, ZitadelGuardResult, ZitadelProceed, ZitadelRefuse, refused,
+};
+use crate::authorize::ZitadelAssurance;
+use crate::config::{ZitadelSignInOptions, parse_local_path};
+use crate::dialect::{
+    ZitadelDialect, ZitadelExpectation, ZitadelPrincipal, ZitadelPrincipalKind,
+    ZitadelTokenVerifier,
+};
+use crate::failure::{Result, ZitadelAuthError};
+use crate::identifier::{ZitadelTeamId, ZitadelUserId};
+use crate::login::{
+    ZitadelLogin, ZitadelLoginStartOptions, ZitadelRedirect, login_page_url, pending_sign_in,
+};
+use crate::permission::{Deciders, ZitadelObjectRef, ZitadelQuestion, ZitadelSubject};
+use crate::port::ZitadelClock;
+use crate::session::{Checked, Entry, ZitadelSessions, ZitadelUserSession};
+use async_trait::async_trait;
+use http::{HeaderMap, HeaderValue, StatusCode};
+use std::future::Future;
+use std::sync::Arc;
+
+/// Every guard must let the request proceed. They run in order.
+pub struct ZitadelAllGuards {
+    guards: Vec<Arc<dyn ZitadelGuard>>,
+}
+
+impl ZitadelAllGuards {
+    /// Needs at least one guard.
+    pub fn new(guards: impl IntoIterator<Item = Arc<dyn ZitadelGuard>>) -> Result<Self> {
+        let guards: Vec<_> = guards.into_iter().collect();
+        if guards.is_empty() {
+            return Err(ZitadelAuthError::config_invalid("guards"));
+        }
+        Ok(Self { guards })
+    }
+}
+
+#[async_trait]
+impl ZitadelGuard for ZitadelAllGuards {
+    async fn decide(&self, mut request: ZitadelGuardRequest) -> ZitadelGuardResult {
+        let mut proceed = ZitadelProceed::default();
+        for guard in &self.guards {
+            match guard.decide(request.copy()).await {
+                ZitadelGuardResult::Proceed(next) => {
+                    // Later guards see the caller that an earlier one found.
+                    if let Some(principal) = next.principal {
+                        request.parts.extensions.insert(principal.clone());
+                        proceed.principal = Some(principal);
+                    }
+                    proceed.cookies.extend(next.cookies);
+                    proceed.headers.extend(next.headers);
+                    if let Some(session) = next.session {
+                        request.parts.extensions.insert(session.clone());
+                        proceed.session = Some(session);
+                    }
+                }
+                ZitadelGuardResult::Redirect(mut redirect) => {
+                    redirect.cookies.extend(proceed.cookies);
+                    return ZitadelGuardResult::Redirect(redirect);
+                }
+                ZitadelGuardResult::Refuse(refuse) => {
+                    return refused(refuse, proceed.cookies);
+                }
+            }
+        }
+        ZitadelGuardResult::Proceed(proceed)
+    }
+
+    fn body_limit(&self) -> usize {
+        self.guards
+            .iter()
+            .map(|g| g.as_ref().body_limit())
+            .max()
+            .unwrap_or(0)
+    }
+}
+
+/// A guard from an async closure.
+pub struct ZitadelFnGuard<F> {
+    decide: F,
+}
+
+/// A small guard from an async closure, like `tower::service_fn`.
+pub fn from_fn<F, Fut>(decide: F) -> ZitadelFnGuard<F>
+where
+    F: Fn(ZitadelGuardRequest) -> Fut + Send + Sync + 'static,
+    Fut: Future<Output = ZitadelGuardResult> + Send + 'static,
+{
+    ZitadelFnGuard { decide }
+}
+
+#[async_trait]
+impl<F, Fut> ZitadelGuard for ZitadelFnGuard<F>
+where
+    F: Fn(ZitadelGuardRequest) -> Fut + Send + Sync + 'static,
+    Fut: Future<Output = ZitadelGuardResult> + Send + 'static,
+{
+    async fn decide(&self, request: ZitadelGuardRequest) -> ZitadelGuardResult {
+        (self.decide)(request).await
+    }
+}
+
+/// Lets only requests with a session proceed. A page load is sent to the login page.
+#[derive(Clone)]
+pub struct ZitadelLoginGuard {
+    sessions: ZitadelSessions,
+    login: ZitadelLogin,
+    dialect: Arc<dyn ZitadelDialect>,
+    sign_in: Option<ZitadelSignInOptions>,
+}
+
+impl ZitadelLoginGuard {
+    /// The sessions, the login, and the dialect that reads the caller of a session.
+    pub fn new(
+        sessions: ZitadelSessions,
+        login: ZitadelLogin,
+        dialect: Arc<dyn ZitadelDialect>,
+    ) -> Self {
+        Self {
+            sessions,
+            login,
+            dialect,
+            sign_in: None,
+        }
+    }
+
+    /// What the login page of the hosted login is asked to show, for this guard.
+    #[must_use]
+    pub fn sign_in(mut self, sign_in: ZitadelSignInOptions) -> Self {
+        self.sign_in = Some(sign_in);
+        self
+    }
+
+    /// Sends a page load to the page of the application with the web components.
+    fn send_to_page(
+        &self,
+        parts: &http::request::Parts,
+        path: &str,
+        configured: &ZitadelSignInOptions,
+    ) -> ZitadelGuardResult {
+        let sign_in = self.sign_in.as_ref().unwrap_or(configured);
+        if let Err(error) = sign_in.validate() {
+            return ZitadelGuardResult::refuse(error);
+        }
+        let page = login_page_url(path, &parts.uri, sign_in);
+        let target = page.split('?').next().unwrap_or_default();
+        if same_path(target, parts.uri.path()) {
+            return ZitadelGuardResult::refuse(ZitadelAuthError::config_invalid("login_path"));
+        }
+        match ZitadelRedirect::new(&page, Vec::new()) {
+            Ok(redirect) => ZitadelGuardResult::Redirect(redirect),
+            Err(error) => ZitadelGuardResult::refuse(error),
+        }
+    }
+
+    /// Sends a page load to the login page, and back to the same page afterwards.
+    async fn send_to_login(
+        &self,
+        parts: &http::request::Parts,
+        assurance: Option<ZitadelAssurance>,
+    ) -> ZitadelGuardResult {
+        if let Entry::Page { path, sign_in } = self.sessions.entry() {
+            return self.send_to_page(parts, path, sign_in);
+        }
+        let mut options = ZitadelLoginStartOptions::new();
+        if let Some(path) = parts.uri.path_and_query() {
+            options = options.return_to(path.as_str());
+        }
+        if let Some(assurance) = assurance {
+            options = options.assurance(assurance);
+        }
+        match self.login.start_for(parts, options).await {
+            Ok(redirect) => ZitadelGuardResult::Redirect(redirect),
+            Err(error) => ZitadelGuardResult::refuse(error),
+        }
+    }
+
+    /// Only a page load can go to the login page and come back.
+    fn navigation(parts: &http::request::Parts) -> bool {
+        matches!(parts.method, http::Method::GET | http::Method::HEAD)
+    }
+}
+
+/// The session that the middleware loaded, or else loads and renews it. Without a session, the
+/// cookies are those that clear one which has ended.
+async fn session_of(
+    sessions: &ZitadelSessions,
+    parts: &http::request::Parts,
+) -> Result<(Option<ZitadelUserSession>, Vec<HeaderValue>)> {
+    if let Some(session) = parts.extensions.get::<ZitadelUserSession>() {
+        return Ok((Some(session.clone()), Vec::new()));
+    }
+    if let Some(checked) = parts.extensions.get::<Checked>() {
+        return match &checked.0 {
+            Some(error) => Err(error.clone()),
+            None => Ok((None, Vec::new())),
+        };
+    }
+    match sessions.fresh(parts).await {
+        // The session has ended, so the request goes on as one without a session.
+        Err(ZitadelAuthError::RenewalRefused) => Ok((None, Vec::new())),
+        found => Ok(match found? {
+            (Some(renewed), _) => (Some(renewed.session), renewed.cookies),
+            (None, cleared) => (None, cleared),
+        }),
+    }
+}
+
+/// The result of a request without a session, which also clears an ended one.
+fn clearing(result: ZitadelGuardResult, cleared: Vec<HeaderValue>) -> ZitadelGuardResult {
+    match result {
+        ZitadelGuardResult::Redirect(mut redirect) => {
+            redirect.cookies.extend(cleared);
+            ZitadelGuardResult::Redirect(redirect)
+        }
+        ZitadelGuardResult::Refuse(refuse) => refused(refuse, cleared),
+        proceed @ ZitadelGuardResult::Proceed(_) => proceed,
+    }
+}
+
+#[async_trait]
+impl ZitadelGuard for ZitadelLoginGuard {
+    fn telemetry_name(&self) -> Option<&'static str> {
+        Some("login")
+    }
+
+    async fn decide(&self, request: ZitadelGuardRequest) -> ZitadelGuardResult {
+        match session_of(&self.sessions, &request.parts).await {
+            Ok((Some(session), cookies)) => match session.principal(self.dialect.as_ref()) {
+                Ok(principal) => ZitadelGuardResult::Proceed(ZitadelProceed {
+                    principal: Some(principal),
+                    session: Some(session),
+                    cookies,
+                    headers: HeaderMap::new(),
+                }),
+                Err(error) => ZitadelGuardResult::refuse(error),
+            },
+            Ok((None, cleared)) if Self::navigation(&request.parts) => {
+                clearing(self.send_to_login(&request.parts, None).await, cleared)
+            }
+            Ok((None, cleared)) => clearing(
+                ZitadelGuardResult::refuse(ZitadelAuthError::login_required(None)),
+                cleared,
+            ),
+            Err(error) if self.sessions.is_hosted() => unavailable(error),
+            Err(error) => ZitadelGuardResult::refuse(error),
+        }
+    }
+}
+
+/// Lets only requests without a session proceed, such as the page with the login web
+/// component. A sign-in that is under way passes too.
+pub struct ZitadelSignedOutGuard {
+    sessions: ZitadelSessions,
+    redirect_to: String,
+}
+
+impl ZitadelSignedOutGuard {
+    /// `redirect_to` is the path where a signed-in user goes. An empty one means `/`.
+    ///
+    /// # Errors
+    /// `config_invalid` for an address that is not a path of this application.
+    pub fn new(sessions: ZitadelSessions, redirect_to: &str) -> Result<Self> {
+        let redirect_to = if redirect_to.is_empty() {
+            "/"
+        } else {
+            redirect_to
+        };
+        let redirect_to = parse_local_path(redirect_to)
+            .map_err(|_| ZitadelAuthError::config_invalid("redirect_to"))?;
+        Ok(Self {
+            sessions,
+            redirect_to,
+        })
+    }
+}
+
+#[async_trait]
+impl ZitadelGuard for ZitadelSignedOutGuard {
+    fn telemetry_name(&self) -> Option<&'static str> {
+        Some("signed_out")
+    }
+
+    async fn decide(&self, request: ZitadelGuardRequest) -> ZitadelGuardResult {
+        let pass = |cookies| {
+            ZitadelGuardResult::Proceed(ZitadelProceed {
+                cookies,
+                ..ZitadelProceed::default()
+            })
+        };
+        let parts = &request.parts;
+        let cookies = match session_of(&self.sessions, parts).await {
+            Ok((None, cleared)) => return pass(cleared),
+            Ok((Some(_), cookies)) => cookies,
+            Err(ZitadelAuthError::ServerUnavailable { .. }) if self.sessions.is_hosted() => {
+                return pass(Vec::new());
+            }
+            Err(error) => return ZitadelGuardResult::refuse(error),
+        };
+        if pending_sign_in(parts.uri.query().unwrap_or_default()) {
+            return pass(cookies);
+        }
+        let target = self
+            .redirect_to
+            .split(['?', '#'])
+            .next()
+            .unwrap_or_default();
+        if same_path(target, parts.uri.path()) {
+            return ZitadelGuardResult::refuse(ZitadelAuthError::config_invalid("redirect_to"));
+        }
+        match ZitadelRedirect::new(&self.redirect_to, cookies) {
+            Ok(redirect) => ZitadelGuardResult::Redirect(redirect),
+            Err(error) => ZitadelGuardResult::refuse(error),
+        }
+    }
+}
+
+/// True for the same page, with or without a slash at the end.
+fn same_path(one: &str, other: &str) -> bool {
+    one.trim_end_matches('/') == other.trim_end_matches('/')
+}
+
+/// The refusal of a guard when ZITADEL did not say whether the session is live.
+fn unavailable(error: ZitadelAuthError) -> ZitadelGuardResult {
+    let outage = matches!(error, ZitadelAuthError::ServerUnavailable { .. });
+    let mut refuse = ZitadelRefuse::from(error);
+    if outage {
+        refuse
+            .headers
+            .insert(http::header::RETRY_AFTER, HeaderValue::from_static("5"));
+    }
+    ZitadelGuardResult::Refuse(refuse)
+}
+
+/// The caller of the request: from a token, or from the claims of the session.
+fn caller(parts: &http::request::Parts, dialect: &dyn ZitadelDialect) -> Result<ZitadelPrincipal> {
+    if let Some(principal) = parts.extensions.get::<ZitadelPrincipal>() {
+        return Ok(principal.clone());
+    }
+    parts
+        .extensions
+        .get::<ZitadelUserSession>()
+        .ok_or_else(|| ZitadelAuthError::login_required(None))?
+        .principal(dialect)
+}
+
+/// The caller that an outer guard passed, or else the decision of the guard inside.
+async fn current(
+    inner: Option<&ZitadelLoginGuard>,
+    request: &ZitadelGuardRequest,
+    dialect: &dyn ZitadelDialect,
+) -> ZitadelGuardResult {
+    let extensions = &request.parts.extensions;
+    let found = extensions.get::<ZitadelPrincipal>().is_some()
+        || extensions.get::<ZitadelUserSession>().is_some();
+    if let Some(inner) = inner.filter(|_| !found) {
+        let again = ZitadelGuardRequest {
+            parts: request.parts.clone(),
+            body: request.body.clone(),
+        };
+        return inner.decide(again).await;
+    }
+    match caller(&request.parts, dialect) {
+        Ok(principal) => ZitadelGuardResult::Proceed(ZitadelProceed {
+            principal: Some(principal),
+            session: extensions.get::<ZitadelUserSession>().cloned(),
+            ..ZitadelProceed::default()
+        }),
+        Err(error) => ZitadelGuardResult::refuse(error),
+    }
+}
+
+/// Asks a question about the caller. It runs after a guard that finds the caller.
+pub struct ZitadelPermissionGuard {
+    inner: Option<ZitadelLoginGuard>,
+    subject: ZitadelSubject,
+    object: Option<ZitadelObjectRef>,
+    team: Option<ZitadelTeamId>,
+    deciders: Deciders,
+    dialect: Arc<dyn ZitadelDialect>,
+}
+
+impl ZitadelPermissionGuard {
+    pub(crate) fn new(
+        subject: ZitadelSubject,
+        deciders: Deciders,
+        dialect: Arc<dyn ZitadelDialect>,
+    ) -> Result<Self> {
+        if matches!(&subject, ZitadelSubject::Role(role) if role.as_str().is_empty()) {
+            return Err(ZitadelAuthError::config_invalid("role"));
+        }
+        if matches!(subject, ZitadelSubject::Action(_))
+            && !deciders
+                .actions
+                .as_ref()
+                .is_some_and(|d| d.answers_actions())
+        {
+            return Err(ZitadelAuthError::config_invalid("decider"));
+        }
+        Ok(Self {
+            inner: None,
+            subject,
+            object: None,
+            team: None,
+            deciders,
+            dialect,
+        })
+    }
+
+    /// Finds the caller with this guard when no guard before did it.
+    #[must_use]
+    pub fn after(mut self, inner: ZitadelLoginGuard) -> Self {
+        self.inner = Some(inner);
+        self
+    }
+
+    /// Asks about a role in this team, not in the team of the caller.
+    #[must_use]
+    pub fn team(mut self, team: ZitadelTeamId) -> Self {
+        self.team = Some(team);
+        self
+    }
+
+    /// Asks about one object.
+    ///
+    /// # Errors
+    /// `config_invalid` without a decider of the application.
+    pub fn object(mut self, object: ZitadelObjectRef) -> Result<Self> {
+        if self.deciders.actions.is_none() {
+            return Err(ZitadelAuthError::config_invalid("decider"));
+        }
+        self.object = Some(object);
+        Ok(self)
+    }
+
+    async fn check(
+        &self,
+        principal: &ZitadelPrincipal,
+    ) -> std::result::Result<(), Box<ZitadelRefuse>> {
+        let mut question = ZitadelQuestion::new(principal.clone(), self.subject.clone());
+        question.object.clone_from(&self.object);
+        question.team.clone_from(&self.team);
+        let scopes = match &self.subject {
+            ZitadelSubject::Scope(scope) => vec![scope.to_string()],
+            _ => Vec::new(),
+        };
+        let denied = ZitadelRefuse::from(ZitadelAuthError::permission_missing(scopes));
+        match self.deciders.ask(question).await {
+            Ok(answer) if answer.allowed => Ok(()),
+            Ok(_) => Err(Box::new(denied)),
+            // A decider that cannot answer means no. An outage is not a denial.
+            Err(error) if error.status() == StatusCode::SERVICE_UNAVAILABLE => {
+                Err(Box::new(error.into()))
+            }
+            Err(error) => Err(Box::new(ZitadelRefuse {
+                cause: Some(Arc::new(error)),
+                ..denied
+            })),
+        }
+    }
+}
+
+#[async_trait]
+impl ZitadelGuard for ZitadelPermissionGuard {
+    fn telemetry_name(&self) -> Option<&'static str> {
+        Some("role")
+    }
+
+    async fn decide(&self, request: ZitadelGuardRequest) -> ZitadelGuardResult {
+        let dialect = self.dialect.as_ref();
+        let proceed = match current(self.inner.as_ref(), &request, dialect).await {
+            ZitadelGuardResult::Proceed(proceed) => proceed,
+            other => return other,
+        };
+        let Some(principal) = proceed.principal.as_ref() else {
+            return ZitadelGuardResult::refuse(ZitadelAuthError::login_required(None));
+        };
+        match self.check(principal).await {
+            Ok(()) => ZitadelGuardResult::Proceed(proceed),
+            Err(refuse) => refused(*refuse, proceed.cookies),
+        }
+    }
+}
+
+/// Requires a strong or new enough login (RFC 9470).
+pub struct ZitadelAssuranceGuard {
+    inner: Option<ZitadelLoginGuard>,
+    assurance: ZitadelAssurance,
+    mfa_values: Vec<String>,
+    clock: Arc<dyn ZitadelClock>,
+    dialect: Arc<dyn ZitadelDialect>,
+}
+
+impl ZitadelAssuranceGuard {
+    pub(crate) fn new(
+        assurance: ZitadelAssurance,
+        mfa_values: Vec<String>,
+        clock: Arc<dyn ZitadelClock>,
+        dialect: Arc<dyn ZitadelDialect>,
+    ) -> Self {
+        Self {
+            inner: None,
+            assurance,
+            mfa_values,
+            clock,
+            dialect,
+        }
+    }
+}
+
+#[async_trait]
+impl ZitadelGuard for ZitadelAssuranceGuard {
+    fn telemetry_name(&self) -> Option<&'static str> {
+        Some("step_up")
+    }
+
+    async fn decide(&self, request: ZitadelGuardRequest) -> ZitadelGuardResult {
+        let dialect = self.dialect.as_ref();
+        let proceed = match current(self.inner.as_ref(), &request, dialect).await {
+            ZitadelGuardResult::Proceed(proceed) => proceed,
+            other => return other,
+        };
+        let Some(principal) = proceed.principal.as_ref() else {
+            return ZitadelGuardResult::refuse(ZitadelAuthError::login_required(None));
+        };
+        let now = crate::port::unix_seconds(self.clock.now());
+        let Err(error) = self
+            .assurance
+            .check(&principal.claims, &self.mfa_values, now)
+        else {
+            return ZitadelGuardResult::Proceed(proceed);
+        };
+        // A page load of a session can log in again. A token gets the challenge of RFC 9470.
+        match &self.inner {
+            // The hosted login has no stronger login to send the browser to.
+            Some(login)
+                if proceed.session.is_some()
+                    && !login.sessions.is_hosted()
+                    && ZitadelLoginGuard::navigation(&request.parts) =>
+            {
+                let result = login
+                    .send_to_login(&request.parts, Some(self.assurance.clone()))
+                    .await;
+                match result {
+                    ZitadelGuardResult::Redirect(mut redirect) => {
+                        redirect.cookies.extend(proceed.cookies);
+                        ZitadelGuardResult::Redirect(redirect)
+                    }
+                    ZitadelGuardResult::Refuse(refuse) => refused(refuse, proceed.cookies),
+                    other @ ZitadelGuardResult::Proceed(_) => other,
+                }
+            }
+            _ => refused(error.into(), proceed.cookies),
+        }
+    }
+}
+
+impl ZitadelAssuranceGuard {
+    /// Finds the caller with this guard when no guard before did it, and sends a page load of
+    /// a session to a stronger login.
+    #[must_use]
+    pub fn after(mut self, inner: ZitadelLoginGuard) -> Self {
+        self.inner = Some(inner);
+        self
+    }
+}
+
+/// Which actors can act for a user.
+type AllowActor = Arc<dyn Fn(&ZitadelUserId) -> bool + Send + Sync>;
+
+/// Refuses or allows a caller that acts for another person, such as a support employee. A
+/// caller without an actor passes.
+pub struct ZitadelActorGuard {
+    inner: Option<ZitadelLoginGuard>,
+    allow: AllowActor,
+    dialect: Arc<dyn ZitadelDialect>,
+}
+
+impl ZitadelActorGuard {
+    /// `allow` says which actors can act for a user.
+    pub fn new(
+        allow: impl Fn(&ZitadelUserId) -> bool + Send + Sync + 'static,
+        dialect: Arc<dyn ZitadelDialect>,
+    ) -> Self {
+        Self {
+            inner: None,
+            allow: Arc::new(allow),
+            dialect,
+        }
+    }
+
+    /// Finds the caller with this guard when no guard before did it.
+    #[must_use]
+    pub fn after(mut self, inner: ZitadelLoginGuard) -> Self {
+        self.inner = Some(inner);
+        self
+    }
+}
+
+#[async_trait]
+impl ZitadelGuard for ZitadelActorGuard {
+    fn telemetry_name(&self) -> Option<&'static str> {
+        Some("actor")
+    }
+
+    async fn decide(&self, request: ZitadelGuardRequest) -> ZitadelGuardResult {
+        let dialect = self.dialect.as_ref();
+        let proceed = match current(self.inner.as_ref(), &request, dialect).await {
+            ZitadelGuardResult::Proceed(proceed) => proceed,
+            other => return other,
+        };
+        let actor = proceed.principal.as_ref().and_then(|p| p.actor.as_ref());
+        if actor.is_none_or(|actor| (self.allow)(actor)) {
+            return ZitadelGuardResult::Proceed(proceed);
+        }
+        let error = ZitadelAuthError::permission_missing(Vec::new());
+        refused(error.into(), proceed.cookies)
+    }
+}
+
+/// Answers 401 or 403 instead of sending a browser to the login page. It passes a session, and
+/// an access token when [`tokens`](Self::tokens) says which.
+pub struct ZitadelRejectGuard {
+    callers: Vec<ZitadelPrincipalKind>,
+    tokens: Option<(Arc<dyn ZitadelTokenVerifier>, ZitadelExpectation)>,
+    sessions: Option<ZitadelSessions>,
+    dialect: Arc<dyn ZitadelDialect>,
+}
+
+impl ZitadelRejectGuard {
+    /// Passes users with a session. The dialect reads the caller of a session.
+    pub fn new(dialect: Arc<dyn ZitadelDialect>) -> Self {
+        Self {
+            callers: vec![ZitadelPrincipalKind::User],
+            tokens: None,
+            sessions: None,
+            dialect,
+        }
+    }
+
+    /// Opens the session when no middleware did it.
+    #[must_use]
+    pub fn sessions(mut self, sessions: ZitadelSessions) -> Self {
+        self.sessions = Some(sessions);
+        self
+    }
+
+    /// Also passes access tokens of this issuer and these audiences. A token that is bound to a
+    /// key (`cnf`) is refused.
+    #[must_use]
+    pub fn tokens(
+        mut self,
+        verifier: Arc<dyn ZitadelTokenVerifier>,
+        expectation: ZitadelExpectation,
+    ) -> Self {
+        self.tokens = Some((verifier, expectation));
+        self
+    }
+
+    /// The kinds of callers that pass. The default is users only.
+    ///
+    /// # Errors
+    /// `config_invalid` for no kind, and for services without [`tokens`](Self::tokens).
+    pub fn callers(
+        mut self,
+        callers: impl IntoIterator<Item = ZitadelPrincipalKind>,
+    ) -> Result<Self> {
+        self.callers = callers.into_iter().collect();
+        if self.callers.is_empty() {
+            return Err(ZitadelAuthError::config_invalid("callers"));
+        }
+        if self.tokens.is_none() && self.callers.contains(&ZitadelPrincipalKind::Service) {
+            return Err(ZitadelAuthError::config_invalid("expectation"));
+        }
+        Ok(self)
+    }
+
+    /// A refusal for a token, with the `error` of RFC 6750.
+    fn unauthorized(error: ZitadelAuthError, name: &str) -> ZitadelGuardResult {
+        let mut refuse = ZitadelRefuse::from(error);
+        refuse.status = StatusCode::UNAUTHORIZED;
+        if name == "invalid_request" {
+            refuse.status = StatusCode::BAD_REQUEST;
+        }
+        if let Ok(value) = HeaderValue::from_str(&format!("Bearer error=\"{name}\"")) {
+            refuse.headers.insert(http::header::WWW_AUTHENTICATE, value);
+        }
+        ZitadelGuardResult::Refuse(refuse)
+    }
+
+    /// Passes only the accepted kinds of callers.
+    fn pass(&self, proceed: ZitadelProceed) -> ZitadelGuardResult {
+        match &proceed.principal {
+            Some(principal) if self.callers.contains(&principal.kind) => {
+                ZitadelGuardResult::Proceed(proceed)
+            }
+            _ => refused(
+                ZitadelAuthError::permission_missing(Vec::new()).into(),
+                proceed.cookies,
+            ),
+        }
+    }
+}
+
+#[async_trait]
+impl ZitadelGuard for ZitadelRejectGuard {
+    fn telemetry_name(&self) -> Option<&'static str> {
+        Some("reject")
+    }
+
+    async fn decide(&self, request: ZitadelGuardRequest) -> ZitadelGuardResult {
+        if let Some((verifier, expectation)) = &self.tokens {
+            match crate::resource::bearer_token(&request.parts) {
+                Err(error) => return Self::unauthorized(error, "invalid_request"),
+                Ok(Some(token)) => {
+                    return match verifier.verify(&token, expectation).await {
+                        // Nothing here proves the key that a token is bound to.
+                        Ok(principal) if principal.claims.get("cnf").is_some() => {
+                            Self::unauthorized(ZitadelAuthError::ProofInvalid, "invalid_token")
+                        }
+                        Ok(principal) => self.pass(ZitadelProceed {
+                            principal: Some(principal),
+                            ..ZitadelProceed::default()
+                        }),
+                        Err(error) if error.status() == StatusCode::SERVICE_UNAVAILABLE => {
+                            ZitadelGuardResult::refuse(error)
+                        }
+                        Err(error) => Self::unauthorized(error, "invalid_token"),
+                    };
+                }
+                Ok(None) => {}
+            }
+        }
+        let found = match &self.sessions {
+            Some(sessions) => session_of(sessions, &request.parts).await,
+            None => Ok((
+                request
+                    .parts
+                    .extensions
+                    .get::<ZitadelUserSession>()
+                    .cloned(),
+                Vec::new(),
+            )),
+        };
+        match found {
+            Ok((Some(session), cookies)) => match session.principal(self.dialect.as_ref()) {
+                Ok(principal) => self.pass(ZitadelProceed {
+                    principal: Some(principal),
+                    session: Some(session),
+                    cookies,
+                    headers: HeaderMap::new(),
+                }),
+                Err(error) => ZitadelGuardResult::refuse(error),
+            },
+            Ok((None, cleared)) => {
+                let mut refuse = ZitadelRefuse::from(ZitadelAuthError::login_required(None));
+                refuse.headers.insert(
+                    http::header::WWW_AUTHENTICATE,
+                    HeaderValue::from_static("Bearer"),
+                );
+                refused(refuse, cleared)
+            }
+            Err(error)
+                if self
+                    .sessions
+                    .as_ref()
+                    .is_some_and(ZitadelSessions::is_hosted) =>
+            {
+                unavailable(error)
+            }
+            Err(error) => ZitadelGuardResult::refuse(error),
+        }
+    }
+}
+
+#[cfg(test)]
+#[cfg(feature = "tokio")]
+#[path = "guards_test.rs"]
+mod tests;

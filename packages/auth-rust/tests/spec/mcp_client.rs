@@ -25,7 +25,7 @@ async fn an_agent_logs_in_before_it_calls_an_mcp_server() {
         panic!("{refused:?}");
     };
 
-    let at_server = app.still.get(login).send().await.unwrap();
+    let at_server = app.still.get(login.to_string()).send().await.unwrap();
     let callback = http::Request::get(location(&at_server))
         .body(())
         .unwrap()

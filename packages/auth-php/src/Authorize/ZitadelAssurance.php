@@ -5,11 +5,12 @@ declare(strict_types=1);
 namespace Zitadel\Auth\Authorize;
 
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
+use Zitadel\Auth\Internal\Json;
 
 /**
  * How strong and how new a login must be (RFC 9470).
  */
-final readonly class ZitadelAssurance
+final readonly class ZitadelAssurance implements \JsonSerializable
 {
     public ?int $maxAgeSeconds;
 
@@ -50,6 +51,32 @@ final readonly class ZitadelAssurance
         }
 
         return $this->maxAgeSeconds === null
-            || ($authTime !== null && $authTime + $this->maxAgeSeconds + $leeway > $now);
+            || ($authTime !== null && $authTime + $this->maxAgeSeconds + $leeway >= $now);
+    }
+
+    /** Reads the form that every Zitadel auth library writes. */
+    public static function fromArray(mixed $data): ?self
+    {
+        if (!is_array($data)) {
+            return null;
+        }
+        $age = $data['maxAgeSeconds'] ?? null;
+
+        return new self(
+            ($data['mfa'] ?? false) === true,
+            is_int($age) && $age > 0 ? new \DateInterval('PT' . $age . 'S') : null,
+            Json::strings($data['acrValues'] ?? null),
+        );
+    }
+
+    /** The form that every Zitadel auth library writes, with whole seconds. */
+    #[\Override]
+    public function jsonSerialize(): \stdClass
+    {
+        return (object) array_filter([
+            'mfa' => $this->mfa,
+            'maxAgeSeconds' => $this->maxAgeSeconds,
+            'acrValues' => $this->acr,
+        ], static fn(mixed $v): bool => $v !== null && $v !== false && $v !== []);
     }
 }

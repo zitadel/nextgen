@@ -29,7 +29,7 @@ final class ZitadelCheckCommand extends Command
 
             return self::FAILURE;
         }
-        $this->info($auth->config->redirectUrl === null
+        $this->info($auth->config->redirectUrl === null && !$auth->hosted
             ? 'The settings are valid. Web login is off, because ZITADEL_REDIRECT_URL is not set.'
             : 'The settings are valid.');
 

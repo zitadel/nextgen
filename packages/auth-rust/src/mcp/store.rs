@@ -90,3 +90,7 @@ impl ZitadelTokenStore for ZitadelMemoryTokenStore {
         Ok(self.alive(entry.as_ref()))
     }
 }
+
+#[cfg(test)]
+#[path = "store_test.rs"]
+mod tests;

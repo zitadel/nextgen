@@ -19,6 +19,6 @@ if err != nil {
 a, err := auth.New(cfg, auth.WithSessionSource(source))
 ```
 
-A hosted session is for the login that Zitadel hosts under `/__nextgen`. Build it with `session.NewHosted`.
+A hosted session is for the login that Zitadel hosts under `/__nextgen`. The settings of the [hosted login](web-components.md) build it.
 
 The memory store is for development. Implement `session.ZitadelUserSessionStore` for a database.

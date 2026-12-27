@@ -113,6 +113,8 @@ export const pay = auth.guards.stepUp({ mfa: true, maxAgeSeconds: 300 });
 
 `stepUp` asks for a stronger or newer login. Details: [guards](docs/guards.md).
 
+In Express, mount `toNodeHandler(auth.routes())` before any body parser. Put `toNodeMiddleware(guard)` or `toNodeMiddleware(auth.middleware())` in front of a handler, and read `nodeContext(req)`. Both come from `@zitadel/auth/node`. H3 2 takes `event.req`, and Hono takes `context.req.raw`. Details: [frameworks](docs/frameworks.md).
+
 ## Protect an API
 
 ```ts
@@ -144,6 +146,7 @@ declare const auth: ZitadelAuth;
 declare const callerKeys: readonly ZitadelPublicKey[];
 
 export const orders = auth.resource(ZitadelResourceUrl.from("https://orders.example.com"), {
+  // Check the signature before any code reads the body. Multipart is refused.
   proofs: [new ZitadelHttpSignatureChecker(callerKeys)],
 });
 ```
@@ -223,7 +226,7 @@ export default new ZitadelMcpGate(auth, createMcpHandler(createServer), {
 });
 ```
 
-A rule has `public`, `roles`, `scopes`, `permission`, `team` or `login`. A tool without a rule needs a valid token.
+A rule has `public`, `roles`, `scopes`, `callers`, `team`, `login` or `visibleToEveryone`. A tool without a rule needs a valid token. A tool with `coaz(...)` needs the `coaz` option of the gate. A browser client on another origin needs the `origins` option. A list shows only what the caller can call, unless `visibleToEveryone` is `true` in a rule or in the gate options. Visibility never lets a call pass. A list is one list without a cursor. A caller without a token can list, unless `anonymousListing` is `false`. It sees the `public` entries, the entries with no rule and no mapping, and the entries that are visible to everyone. It can also read and end a session that was opened without a token. At most 1,000 such sessions are open at a time, and one more gets 429. A session opened without a token goes to the first caller with one, which ends the GET stream opened without a token. The gate refuses arguments whose keys differ from declared names only in letter case.
 
 Your application can also call protected MCP servers.
 
@@ -272,26 +275,32 @@ export default (request: Request) =>
 
 `POST /auth/logout` ends the session. `POST /auth/backchannel-logout` needs stored sessions.
 
-With the web components, ZITADEL holds the session.
+Details: [sessions](docs/sessions.md), [logout](docs/logout.md) and [web components](docs/web-components.md).
+
+## Hosted login
+
+Use it when the login runs in the Zitadel web components on the own page of the application. It needs no OIDC client. Set `ZITADEL_URL`, `ZITADEL_PROJECT_ID` and `ZITADEL_PROJECT_SECRET`, and no `ZITADEL_CLIENT_ID`.
 
 ```ts
 import { ZitadelAuth, ZitadelAuthConfig } from "@zitadel/auth";
-import { ZitadelSecret } from "@zitadel/auth/credential";
-import { ZitadelProjectId } from "@zitadel/auth/identifier";
-import { ZitadelHostedSession } from "@zitadel/auth/session";
+import { wrap } from "@zitadel/auth/guard";
 
-const auth = new ZitadelAuth(ZitadelAuthConfig.fromEnv(process.env), {
-  sessionSource: new ZitadelHostedSession({
-    projectId: ZitadelProjectId.from(process.env.ZITADEL_PROJECT_ID ?? ""),
-    projectSecret: ZitadelSecret.from(process.env.ZITADEL_PROJECT_SECRET ?? ""),
-    fetch: globalThis.fetch,
-  }),
+const auth = new ZitadelAuth(ZitadelAuthConfig.fromEnv(process.env));
+// POST /auth/logout, /__nextgen/ and the OAuth metadata of that path.
+export const routes = auth.routes();
+export const home = wrap(auth.guards.login(), async (_request, { session }) => {
+  return new Response(session?.display ?? session?.identifier ?? session?.userId);
 });
-
-export default auth.routes();
 ```
 
-Details: [sessions](docs/sessions.md), [logout](docs/logout.md) and [web components](docs/web-components.md).
+- The application serves the login page at `loginPath` (default `/login`). Guard it with `auth.guards.signedOut("/")`, never with the login guard.
+- The signed-out guard passes a signed-in user whose query has `auth_request`, `flow`, or a `flow_purpose` of `profiling`, `reauth` or `link_account`.
+- The login guard sends a page load without a session to the login page, with `next`, `account_name`, `flow_purpose` and `team_id`. Set the last three with `signIn`. A write without a session gets 401.
+- When the server cannot be asked, the guard answers 503 and keeps the cookie. Public pages still render.
+- `auth.me(session)` reads the own data of the user: `profile`, `userSchema`, `sessionDetails`, `sessions`, `passkeys`, `identityLinks`, `consents`, `passwordState`, `accessTokens` and `teams`.
+- The cookie is `__Host-zitadel_session_<project>`, without the prefix over http on a loopback address.
+- A hosted session names no assurance, so `guards.stepUp` refuses it.
+- Behind a proxy, set `trustForwardedHeaders`, or set `redirectUrl` to fix the public address.
 
 ## Permissions
 
@@ -397,4 +406,4 @@ for (const { name, run } of cacheContract(createCache)) {
 }
 ```
 
-Details: [testing](docs/testing.md). Examples: `examples/web`, `examples/api` and `examples/mcp`.
+Details: [testing](docs/testing.md). Examples: in `examples/web` and `examples/mcp`, run `make serve`. Both need Docker. `examples/api` has its steps in its README.

@@ -86,6 +86,17 @@ final class ZitadelAuthZenDecider implements ZitadelDeciderInterface, ZitadelCoa
     }
 
     /**
+     * Answers every question, also after a no.
+     *
+     * @param list<ZitadelEvaluation> $evaluations
+     * @return list<ZitadelAnswer> one for each question, in the same order
+     */
+    public function evaluateAll(array $evaluations): array
+    {
+        return $this->ask('execute_all', $evaluations);
+    }
+
+    /**
      * @param list<ZitadelEvaluation> $evaluations
      * @return list<ZitadelAnswer>
      */

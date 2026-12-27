@@ -1,4 +1,4 @@
-//! Login and API protection with ZITADEL for Actix Web.
+#![doc = include_str!("../README.md")]
 
 use std::future::{Ready, ready};
 use std::rc::Rc;
@@ -30,11 +30,18 @@ const ROUTE_LIMIT: usize = 1024 * 1024;
 
 /// The request in the form of the `http` crate, without the body. Actix uses an older version.
 fn parts(request: &HttpRequest) -> http::request::Parts {
-    let info = request.connection_info();
+    // `connection_info` trusts the forwarded headers of any caller, so it is not used.
+    let config = request.app_config();
+    let scheme = if config.secure() { "https" } else { "http" };
+    let host = request
+        .headers()
+        .get(actix_web::http::header::HOST)
+        .and_then(|h| h.to_str().ok())
+        .unwrap_or_else(|| config.host());
     let path = request.uri().path_and_query().map_or("/", |p| p.as_str());
     let mut builder = http::Request::builder()
         .method(request.method().as_str())
-        .uri(format!("{}://{}{path}", info.scheme(), info.host()));
+        .uri(format!("{scheme}://{host}{path}"));
     for (name, value) in request.headers() {
         builder = builder.header(name.as_str(), value.as_bytes());
     }
@@ -51,7 +58,31 @@ fn parts(request: &HttpRequest) -> http::request::Parts {
     if let Some(session) = extensions.get::<ZitadelUserSession>() {
         parts.extensions.insert(session.clone());
     }
+    if let Some(checked) = extensions.get::<Checked>() {
+        ZitadelSessions::checked(&mut parts.extensions, checked.0.clone());
+    }
+    if let Some(peer) = request.peer_addr() {
+        parts.extensions.insert(peer);
+    }
     parts
+}
+
+/// The session middleware asked about this request, with this outcome.
+struct Checked(Option<ZitadelAuthError>);
+
+/// Appends the cookies of a session. Such an answer is for one browser only.
+fn set_cookies(headers: &mut actix_web::http::header::HeaderMap, cookies: &[http::HeaderValue]) {
+    if cookies.is_empty() {
+        return;
+    }
+    headers.insert(
+        actix_web::http::header::CACHE_CONTROL,
+        HeaderValue::from_static("private, no-store"),
+    );
+    append(
+        headers,
+        cookies.iter().map(|c| ("set-cookie", c.as_bytes())),
+    );
 }
 
 fn append<'a>(
@@ -109,8 +140,12 @@ pub fn configure(auth: ZitadelAuth) -> impl FnOnce(&mut web::ServiceConfig) {
         config
             .app_data(web::Data::new(auth))
             .service(web::resource("/auth/{tail:.*}").to(routes))
-            // The path of a hosted session. It answers 404 without one.
-            .service(web::resource("/__nextgen/{tail:.*}").to(routes));
+            // The paths of a hosted session. They answer 404 without one.
+            .service(web::resource("/__nextgen/{tail:.*}").to(routes))
+            .service(
+                web::resource("/.well-known/oauth-authorization-server/__nextgen/oauth/{tail:.*}")
+                    .to(routes),
+            );
     }
 }
 
@@ -200,10 +235,7 @@ where
                             .iter()
                             .map(|(n, v)| (n.as_str(), v.as_bytes())),
                     );
-                    append(
-                        answer.headers_mut(),
-                        proceed.cookies.iter().map(|c| ("set-cookie", c.as_bytes())),
-                    );
+                    set_cookies(answer.headers_mut(), &proceed.cookies);
                     Ok(answer.map_into_left_body())
                 }
                 ZitadelGuardResult::Redirect(redirect) => {
@@ -272,16 +304,28 @@ where
         let auth = self.auth.clone();
         let service = Rc::clone(&self.service);
         Box::pin(async move {
-            let cookies = match match auth.sessions() {
-                Ok(sessions) => sessions.open(&parts(request.request())).await,
+            let found = match auth.sessions() {
+                // The routes of the library need no session.
+                Ok(sessions) if sessions.is_route(request.path()) => Ok((None, Vec::new())),
+                Ok(sessions) => {
+                    let found = sessions.fresh(&parts(request.request())).await;
+                    let outcome = Checked(found.as_ref().err().cloned());
+                    request.extensions_mut().insert(outcome);
+                    found
+                }
                 Err(error) => Err(error),
-            } {
-                Ok(Some(renewed)) => {
+            };
+            let hosted = auth.sessions().is_ok_and(ZitadelSessions::is_hosted);
+            let cookies = match found {
+                Ok((Some(renewed), _)) => {
                     request.extensions_mut().insert(renewed.session);
                     renewed.cookies
                 }
                 // The session has ended: the guard sends the user to the login.
-                Ok(None) | Err(ZitadelAuthError::RenewalRefused { .. }) => Vec::new(),
+                Ok((None, cleared)) => cleared,
+                Err(ZitadelAuthError::RenewalRefused { .. }) => Vec::new(),
+                // A public page still renders. A guard answers 503.
+                Err(ZitadelAuthError::ServerUnavailable { .. }) if hosted => Vec::new(),
                 Err(error) => {
                     let answer = response(ZitadelRefuse::from(error).into_response()).await;
                     return Ok(request.into_response(answer).map_into_right_body());
@@ -296,10 +340,7 @@ where
                     .map(HeaderValue::as_bytes),
             );
             if !own {
-                append(
-                    answer.headers_mut(),
-                    cookies.iter().map(|c| ("set-cookie", c.as_bytes())),
-                );
+                set_cookies(answer.headers_mut(), &cookies);
             }
             Ok(answer.map_into_left_body())
         })
@@ -396,6 +437,11 @@ pub mod test {
         request
     }
 }
+
+/// Compiles the snippets of `SKILL.md`.
+#[cfg(doctest)]
+#[doc = include_str!("../SKILL.md")]
+struct Skill;
 
 #[cfg(test)]
 mod tests {

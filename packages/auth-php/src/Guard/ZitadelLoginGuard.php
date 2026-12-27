@@ -5,15 +5,21 @@ declare(strict_types=1);
 namespace Zitadel\Auth\Guard;
 
 use Psr\Http\Message\ServerRequestInterface;
+use Zitadel\Auth\Config\ZitadelSignInOptions;
 use Zitadel\Auth\Dialect\ZitadelDialectInterface;
+use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
 use Zitadel\Auth\Failure\ZitadelErrorCode;
 use Zitadel\Auth\Failure\ZitadelTemporaryException;
+use Zitadel\Auth\Login\ZitadelLogin;
 use Zitadel\Auth\Login\ZitadelRedirect;
+use Zitadel\Auth\Session\ZitadelCookie;
 use Zitadel\Auth\Session\ZitadelSessions;
 use Zitadel\Auth\Session\ZitadelUserSession;
 
 /**
- * Needs a session. A browser that reads a page goes to the login page, every other request gets 401.
+ * Needs a session. A GET or HEAD request goes to the login page, every other request gets 401.
+ * In the hosted mode the login page is one of the application, and it gets the requested address
+ * as `next` and the sign-in options.
  */
 final readonly class ZitadelLoginGuard implements ZitadelGuardInterface
 {
@@ -21,6 +27,7 @@ final readonly class ZitadelLoginGuard implements ZitadelGuardInterface
         private ZitadelSessions $sessions,
         private ZitadelDialectInterface $dialect,
         private string $loginPath = '/auth/login',
+        private ?ZitadelSignInOptions $signIn = null,
     ) {}
 
     #[\Override]
@@ -36,9 +43,12 @@ final readonly class ZitadelLoginGuard implements ZitadelGuardInterface
             }
         }
         if ($session === null) {
-            $navigation = $request->getMethod() === 'GET' && str_contains($request->getHeaderLine('Accept'), 'text/html');
-            if (!$navigation) {
-                return new ZitadelRefuse(401, ZitadelErrorCode::LoginRequired);
+            // Only a page load can go to the login page and come back.
+            if (!in_array($request->getMethod(), ['GET', 'HEAD'], true)) {
+                return new ZitadelRefuse(401, ZitadelErrorCode::LoginRequired, cookies: $cookies);
+            }
+            if ($this->sessions->hosted()) {
+                return $this->hosted($request, $cookies);
             }
             $path = $request->getUri()->getPath();
             $target = $path === '' ? '/' : $path;
@@ -47,9 +57,25 @@ final readonly class ZitadelLoginGuard implements ZitadelGuardInterface
 
             return new ZitadelRedirect(new \Uri\Rfc3986\Uri(
                 $this->loginPath . '?' . http_build_query(['return_to' => $target], '', '&', PHP_QUERY_RFC3986),
-            ));
+            ), $cookies);
         }
 
         return new ZitadelProceed($session->principal($this->dialect), $session, $cookies);
+    }
+
+    /** @param list<ZitadelCookie> $cookies */
+    private function hosted(ServerRequestInterface $request, array $cookies): ZitadelRedirect|ZitadelRefuse
+    {
+        $uri = $request->getUri();
+        $query = $uri->getQuery();
+        $page = ZitadelLogin::loginPageUrl($this->loginPath, $uri->getPath() . ($query === '' ? '' : '?' . $query), $this->signIn ?? new ZitadelSignInOptions());
+        // The login page itself is behind this guard.
+        if (rtrim($page->getRawPath(), '/') === rtrim($request->getUri()->getPath(), '/')) {
+            $error = new ZitadelConfigInvalidException('loginPath', 'is behind a guard that sends to it');
+
+            return new ZitadelRefuse(500, $error->errorCode, previous: $error);
+        }
+
+        return new ZitadelRedirect($page, $cookies);
     }
 }

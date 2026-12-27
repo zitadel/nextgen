@@ -1,10 +1,16 @@
+import { ZitadelProjectId } from "../../src/identifier/identifier.ts";
 import { readFileSync } from "node:fs";
 import { ZitadelSecret } from "../../src/credential/credential.ts";
-import { ZitadelAccessToken, ZitadelIdToken } from "../../src/credential/credential.ts";
+import {
+  ZitadelAccessToken,
+  ZitadelIdToken,
+  ZitadelRefreshToken,
+} from "../../src/credential/credential.ts";
 import { ZitadelAuth } from "../../src/auth.ts";
 import { ZitadelSealer } from "../../src/credential/credential.ts";
-import { ZitadelMemoryStore, ZitadelStoredSession } from "../../src/session/session.ts";
-import { fakeUser, ZitadelFakeIssuer } from "../../src/testkit/testkit.ts";
+import { ZitadelMemoryStore, ZitadelStoredSession } from "../../src/session/sources.ts";
+import { fakeUser } from "../../src/testkit/fakes.ts";
+import { ZitadelFakeIssuer } from "../../src/testkit/issuer.ts";
 
 async function setup() {
   const issuer = await ZitadelFakeIssuer.create();
@@ -53,7 +59,20 @@ async function setup() {
   return { issuer, store, auth, session, request, post };
 }
 
-describe("ZitadelLogout", () => {
+const vectors = <T>(name: string): T =>
+  JSON.parse(
+    readFileSync(new URL(`../../../auth-testdata/vectors/${name}.json`, import.meta.url), "utf8"),
+  ) as T;
+
+const file = vectors<{
+  issuer: string;
+  clientId: string;
+  now: number;
+  jwks: unknown;
+  cases: { name: string; token: string; accepted: boolean }[];
+}>("logout");
+
+describe("StartAndFinish", () => {
   it("ends the session and sends the user to the server", async () => {
     const { auth, store, session, request } = await setup();
     const redirect = await auth.logout.start(request, { returnTo: "/bye" });
@@ -90,6 +109,61 @@ describe("ZitadelLogout", () => {
     await expect(auth.logout.finish(back)).rejects.toMatchObject({ code: "callback_invalid" });
   });
 
+  it("is refused when the application did not seal it", async () => {
+    const { auth } = await setup();
+    const back = new Request("https://app.example.com/auth/logout/callback?state=x", {
+      headers: { cookie: "__Host-zitadel-logout=x./bye" },
+    });
+    await expect(auth.logout.finish(back)).rejects.toMatchObject({ code: "callback_invalid" });
+  });
+
+  it("sends the ID token and cancels the refresh token", async () => {
+    const { auth, issuer, request } = await setup();
+    const redirect = await auth.logout.start(request, { revokeTokens: true });
+    expect(new URL(redirect.location).searchParams.get("id_token_hint")).toBe("id-token");
+    expect(issuer.requests.some((one) => one.url.pathname === "/revoke")).toBe(true);
+  });
+});
+
+describe("RevocationSkipsAResourceWithoutAToken", () => {
+  it("ends the local session also when a token cannot be cancelled", async () => {
+    const { auth, issuer, store, session, request } = await setup();
+    issuer.answers.set("/revoke", () => new Response(null, { status: 500 }));
+    await auth.logout.start(request, { revokeTokens: true });
+    await expect(store.read(session.id)).resolves.toBeUndefined();
+  });
+
+  it("cancels the tokens of each resource and skips one without a token", async () => {
+    const { auth, issuer, store, session, request } = await setup();
+    const stored = new ZitadelStoredSession({
+      store,
+      sealer: new ZitadelSealer(issuer.config().secrets ?? []),
+      lifetime: { idleSeconds: 3600, maxSeconds: 86_400 },
+      clock: issuer.clock,
+    });
+    await stored.save(
+      session.with({
+        tokens: { ...session.tokens, refreshToken: ZitadelRefreshToken.from("refresh") },
+        requestedResources: new Map([["https://payroll.example.com" as never, undefined]]),
+        resourceTokens: new Map([
+          [
+            "https://orders.example.com" as never,
+            { accessToken: ZitadelAccessToken.from("orders-token"), scopes: [] },
+          ],
+        ]),
+      }),
+    );
+    await auth.logout.start(request, { revokeTokens: true });
+    const revoked = issuer.requests.filter((one) => one.url.pathname === "/revoke");
+    expect(revoked.map((one) => one.body.get("token"))).toEqual([
+      "refresh",
+      "fake-access-token",
+      "orders-token",
+    ]);
+  });
+});
+
+describe("StartWithoutSessionAndForeignReturn", () => {
   it("goes to the return page without a session", async () => {
     const { auth } = await setup();
     const redirect = await auth.logout.start(new Request("https://app.example.com/"), {
@@ -98,21 +172,16 @@ describe("ZitadelLogout", () => {
     expect(redirect).toMatchObject({ location: "/bye", cookies: [] });
   });
 
-  it("ends the local session also when a token cannot be cancelled", async () => {
-    const { auth, issuer, store, session, request } = await setup();
-    issuer.answers.set("/revoke", () => new Response(null, { status: 500 }));
-    await auth.logout.start(request, { revokeTokens: true });
-    await expect(store.read(session.id)).resolves.toBeUndefined();
-  });
-
-  it("has no back channel with the cookie session", async () => {
-    const { issuer } = await setup();
-    const auth = new ZitadelAuth(issuer.config(), { fetch: issuer.fetch });
-    expect(() => auth.logout.backChannel()).toThrow("config_invalid (sessionSource)");
+  it("does not return to a foreign address", async () => {
+    const { auth } = await setup();
+    const redirect = await auth.logout.start(new Request("https://app.example.com/"), {
+      returnTo: "https://evil.example.com",
+    });
+    expect(redirect.location).toBe("/");
   });
 });
 
-describe("ZitadelBackChannelReceiver", () => {
+describe("BackChannel", () => {
   it.each(["JWT", "logout+jwt"])("ends the sessions for a token of type %s", async (type) => {
     const { post, store, session } = await setup();
     await expect(post({}, type)).resolves.toMatchObject({ status: 200 });
@@ -146,9 +215,7 @@ describe("ZitadelBackChannelReceiver", () => {
     const get = new Request("https://app.example.com/auth/backchannel-logout");
     await expect(auth.logout.backChannel().receive(get)).resolves.toMatchObject({ status: 405 });
   });
-});
 
-describe("the stored marks and state", () => {
   it("marks a logout message under the shared replay key", async () => {
     const { post, auth } = await setup();
     const put = vi.spyOn(auth.services.cache, "put");
@@ -159,32 +226,28 @@ describe("the stored marks and state", () => {
       expect.any(Number),
     );
   });
-});
 
-describe("the state cookie of a logout", () => {
-  it("is refused when the application did not seal it", async () => {
+  it("refuses text that is no token", async () => {
     const { auth } = await setup();
-    const back = new Request("https://app.example.com/auth/logout/callback?state=x", {
-      headers: { cookie: "__Host-zitadel-logout=x./bye" },
+    const request = new Request("https://app.example.com/auth/backchannel-logout", {
+      method: "POST",
+      body: new URLSearchParams({ logout_token: "nonsense" }),
     });
-    await expect(auth.logout.finish(back)).rejects.toMatchObject({ code: "callback_invalid" });
+    await expect(auth.logout.backChannel().receive(request)).resolves.toMatchObject({
+      status: 400,
+    });
   });
 });
 
-const vectors = <T>(name: string): T =>
-  JSON.parse(
-    readFileSync(new URL(`../../../auth-testdata/vectors/${name}.json`, import.meta.url), "utf8"),
-  ) as T;
+describe("BackChannelNeedsAnIndex", () => {
+  it("has no back channel with the cookie session", async () => {
+    const { issuer } = await setup();
+    const auth = new ZitadelAuth(issuer.config(), { fetch: issuer.fetch });
+    expect(() => auth.logout.backChannel()).toThrow("config_invalid (sessionSource)");
+  });
+});
 
-describe("the shared logout vectors", () => {
-  const file = vectors<{
-    issuer: string;
-    clientId: string;
-    now: number;
-    jwks: unknown;
-    cases: { name: string; token: string; accepted: boolean }[];
-  }>("logout");
-
+describe("LogoutVectors", () => {
   it.each(file.cases)("$name", async ({ token, accepted }) => {
     const clock = { now: () => new Date(file.now * 1000) };
     const metadata = {
@@ -220,5 +283,29 @@ describe("the shared logout vectors", () => {
       }),
     );
     expect(response.status === 200).toBe(accepted);
+  });
+});
+
+describe("AHostedLogoutClearsTheCookieWhenTheServerIsDown", () => {
+  it("goes to the return page", async () => {
+    const auth = new ZitadelAuth(
+      {
+        issuer: "https://id.example.com" as never,
+        projectId: ZitadelProjectId.from("abc"),
+        projectSecret: ZitadelSecret.from("x"),
+        defaultReturnTo: "/bye",
+      },
+      { fetch: () => Promise.reject(new Error("down")) },
+    );
+    const redirect = await auth.logout.start(
+      new Request("https://app.example.com/auth/logout", {
+        method: "POST",
+        headers: { cookie: "__Host-zitadel_session_abc=tok" },
+      }),
+    );
+    expect(redirect.location).toBe("/bye");
+    expect(redirect.cookies).toEqual([
+      "__Host-zitadel_session_abc=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax; Secure",
+    ]);
   });
 });

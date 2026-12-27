@@ -67,6 +67,10 @@ final readonly class ZitadelPrincipal implements \JsonSerializable
         return $this->claims;
     }
 
+    /**
+     * True when the caller has the role in the team. No team means any team, so a check of
+     * access passes the active team of the token and refuses when there is none.
+     */
     public function hasRole(ZitadelRole $role, ?ZitadelTeamId $team = null): bool
     {
         $teams = $this->roles[$role->value] ?? null;

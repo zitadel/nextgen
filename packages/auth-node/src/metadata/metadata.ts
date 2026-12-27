@@ -1,7 +1,7 @@
-import { ZitadelAttributes } from "../telemetry/attributes.ts";
+import { ZitadelAttributes } from "../telemetry/telemetry.ts";
 import { observe, server } from "../telemetry/channel.ts";
 import { ZitadelAuthError } from "../failure/failure.ts";
-import type { ZitadelIssuer } from "../identifier/identifiers.ts";
+import type { ZitadelIssuer } from "../identifier/identifier.ts";
 import type { ZitadelCallOptions, ZitadelServices } from "../port/port.ts";
 
 /**

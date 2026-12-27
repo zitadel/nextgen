@@ -1,0 +1,733 @@
+use super::super::guard::ZitadelGuardExt as _;
+use super::*;
+use crate::credential::ZitadelAccessToken;
+use crate::dialect::{ZitadelV4Dialect, ZitadelV5Dialect};
+use crate::identifier::{ZitadelRole, ZitadelScope};
+use crate::middleware::tests::App;
+use crate::permission::{ZitadelAction, ZitadelAnswer, ZitadelDecider, ZitadelObjectRef};
+use crate::port::{ZitadelBody, ZitadelSystemClock};
+use crate::testkit::ZitadelFakeUser;
+use http::Method;
+use serde_json::json;
+use std::convert::Infallible;
+use std::fmt::{Debug, Write as _};
+use std::sync::Mutex;
+use std::task::{Context, Poll};
+use std::time::Duration;
+use tower_layer::Layer as _;
+use tower_service::Service;
+use tracing::field::{Field, Visit};
+use tracing::span::{Attributes, Id, Record};
+use tracing::{Event, Metadata, Subscriber};
+
+fn dialect() -> Arc<dyn ZitadelDialect> {
+    Arc::new(ZitadelV4Dialect)
+}
+
+fn request(user: Option<&ZitadelFakeUser>) -> ZitadelGuardRequest {
+    let parts = match user {
+        Some(user) => user.request(Method::GET, "/admin").into_parts().0,
+        None => http::Request::new(()).into_parts().0,
+    };
+    ZitadelGuardRequest::new(parts)
+}
+
+fn status(result: &ZitadelGuardResult) -> u16 {
+    match result {
+        ZitadelGuardResult::Proceed(_) => 200,
+        ZitadelGuardResult::Redirect(_) => 302,
+        ZitadelGuardResult::Refuse(refuse) => refuse.status.as_u16(),
+    }
+}
+
+fn code<T>(result: Result<T>) -> Option<&'static str> {
+    result.err().map(|e| e.code().as_str())
+}
+
+struct Allow(bool);
+
+/// Allows only a question about this object.
+struct About(ZitadelObjectRef);
+
+#[async_trait]
+impl ZitadelDecider for About {
+    async fn decide(&self, questions: &[ZitadelQuestion]) -> Result<Vec<ZitadelAnswer>> {
+        Ok(questions
+            .iter()
+            .map(|q| ZitadelAnswer::new(q.object.as_ref() == Some(&self.0), "test"))
+            .collect())
+    }
+}
+
+#[async_trait]
+impl ZitadelDecider for Allow {
+    async fn decide(&self, questions: &[ZitadelQuestion]) -> Result<Vec<ZitadelAnswer>> {
+        Ok(questions
+            .iter()
+            .map(|_| ZitadelAnswer::new(self.0, "test"))
+            .collect())
+    }
+}
+
+struct Broken(bool);
+
+#[async_trait]
+impl ZitadelDecider for Broken {
+    async fn decide(&self, _: &[ZitadelQuestion]) -> Result<Vec<ZitadelAnswer>> {
+        Err(if self.0 {
+            ZitadelAuthError::unavailable()
+        } else {
+            ZitadelAuthError::config_invalid("decider")
+        })
+    }
+}
+
+fn permission(
+    subject: impl Into<ZitadelSubject>,
+    decider: Option<Arc<dyn ZitadelDecider>>,
+) -> Result<ZitadelPermissionGuard> {
+    let deciders = Deciders { actions: decider };
+    ZitadelPermissionGuard::new(subject.into(), deciders, dialect())
+}
+
+fn role(name: &str) -> ZitadelPermissionGuard {
+    permission(ZitadelRole::new(name), None).unwrap()
+}
+
+fn assured(assurance: ZitadelAssurance) -> ZitadelAssuranceGuard {
+    ZitadelAssuranceGuard::new(
+        assurance,
+        vec!["mfa".into()],
+        Arc::new(ZitadelSystemClock),
+        dialect(),
+    )
+}
+
+fn a_scope(name: &str) -> ZitadelScope {
+    ZitadelScope::try_from(name.to_owned()).unwrap()
+}
+
+fn edit() -> ZitadelAction {
+    ZitadelAction::new("edit")
+}
+
+fn order() -> ZitadelObjectRef {
+    ZitadelObjectRef::new("order", "1")
+}
+
+fn decider(one: impl ZitadelDecider + 'static) -> Arc<dyn ZitadelDecider> {
+    Arc::new(one)
+}
+
+async fn decided(guard: Result<ZitadelPermissionGuard>, want: u16) {
+    let ada = ZitadelFakeUser::new("ada")
+        .role("admin", "acme")
+        .scope("orders:read")
+        .team("acme");
+    let result = guard.unwrap().decide(request(Some(&ada))).await;
+    assert_eq!(status(&result), want, "{result:?}");
+}
+mod permission_guard {
+    use super::*;
+
+    #[tokio::test]
+    async fn scope() {
+        decided(permission(a_scope("orders:read"), None), 200).await;
+    }
+
+    #[tokio::test]
+    async fn missing_scope() {
+        decided(permission(a_scope("admin"), None), 403).await;
+    }
+
+    #[tokio::test]
+    async fn action_allowed() {
+        decided(permission(edit(), Some(decider(Allow(true)))), 200).await;
+    }
+
+    #[tokio::test]
+    async fn action_refused() {
+        decided(permission(edit(), Some(decider(Allow(false)))), 403).await;
+    }
+
+    #[tokio::test]
+    async fn decider_down() {
+        decided(permission(edit(), Some(decider(Broken(true)))), 503).await;
+    }
+
+    #[tokio::test]
+    async fn decider_broken() {
+        decided(permission(edit(), Some(decider(Broken(false)))), 403).await;
+    }
+
+    #[tokio::test]
+    async fn object_reaches_the_decider() {
+        let guard = permission(edit(), Some(decider(About(order()))));
+        decided(guard.and_then(|g| g.object(order())), 200).await;
+    }
+
+    #[test]
+    fn action_without_decider() {
+        let got = permission(edit(), None);
+        assert_eq!(code(got), Some("config_invalid"));
+    }
+
+    #[test]
+    fn object_without_decider() {
+        let got = permission(a_scope("a"), None).and_then(|g| g.object(order()));
+        assert_eq!(code(got), Some("config_invalid"));
+    }
+}
+
+// A role belongs to a team. Without an active team, no role counts.
+#[tokio::test]
+async fn a_role_guard_needs_a_team() {
+    let ada = ZitadelFakeUser::new("ada").claim(
+        "urn:zitadel:iam:org:project:roles",
+        json!({"admin": {"acme": "acme.example.com"}}),
+    );
+    let result = role("admin").decide(request(Some(&ada))).await;
+    assert_eq!(status(&result), 403);
+}
+
+fn support(actor: &ZitadelUserId) -> bool {
+    actor.as_str() == "support"
+}
+
+/// The status for a user for whom `actor` acts.
+async fn acting(guard: ZitadelActorGuard, actor: Option<&str>, want: u16) {
+    let mut ada = ZitadelFakeUser::new("ada");
+    if let Some(actor) = actor {
+        ada = ada.claim("act", json!({"sub": actor}));
+    }
+    let result = guard.decide(request(Some(&ada))).await;
+    assert_eq!(status(&result), want);
+}
+
+fn nobody() -> ZitadelActorGuard {
+    ZitadelActorGuard::new(|_: &ZitadelUserId| false, dialect())
+}
+
+fn supporters() -> ZitadelActorGuard {
+    ZitadelActorGuard::new(support, dialect())
+}
+mod actor_guard {
+    use super::*;
+
+    #[tokio::test]
+    async fn nobody_acts() {
+        acting(nobody(), None, 200).await;
+    }
+
+    #[tokio::test]
+    async fn somebody_acts() {
+        acting(nobody(), Some("support"), 403).await;
+    }
+
+    #[tokio::test]
+    async fn an_allowed_actor() {
+        acting(supporters(), Some("support"), 200).await;
+    }
+
+    #[tokio::test]
+    async fn another_actor() {
+        acting(supporters(), Some("eve"), 403).await;
+    }
+
+    #[tokio::test]
+    async fn each_guard_of_a_pair_has_to_pass() {
+        let reject = ZitadelRejectGuard::new(dialect()).into_shared();
+        let all = ZitadelAllGuards::new([supporters().into_shared(), reject]).unwrap();
+        assert_eq!(status(&all.decide(request(None)).await), 401);
+    }
+}
+
+#[derive(Clone)]
+struct Passed;
+
+impl Service<http::Request<ZitadelBody>> for Passed {
+    type Response = http::Response<ZitadelBody>;
+    type Error = Infallible;
+    type Future = std::future::Ready<std::result::Result<Self::Response, Infallible>>;
+    fn poll_ready(&mut self, _: &mut Context<'_>) -> Poll<std::result::Result<(), Infallible>> {
+        Poll::Ready(Ok(()))
+    }
+    fn call(&mut self, _: http::Request<ZitadelBody>) -> Self::Future {
+        std::future::ready(Ok(http::Response::new(ZitadelBody::empty())))
+    }
+}
+
+/// Keeps the values that the spans record as one text.
+#[derive(Clone, Default)]
+struct Recorder(Arc<Mutex<String>>);
+
+struct Text<'a>(&'a mut String);
+
+impl Visit for Text<'_> {
+    fn record_debug(&mut self, field: &Field, value: &dyn Debug) {
+        let _ = write!(self.0, " {}={value:?}", field.name());
+    }
+}
+
+impl Subscriber for Recorder {
+    fn enabled(&self, _: &Metadata<'_>) -> bool {
+        true
+    }
+    fn new_span(&self, _: &Attributes<'_>) -> Id {
+        Id::from_u64(1)
+    }
+    fn record(&self, _: &Id, values: &Record<'_>) {
+        values.record(&mut Text(&mut self.0.lock().unwrap()));
+    }
+    fn record_follows_from(&self, _: &Id, _: &Id) {}
+    fn event(&self, _: &Event<'_>) {}
+    fn enter(&self, _: &Id) {}
+    fn exit(&self, _: &Id) {}
+}
+
+#[tokio::test]
+async fn a_refusal_without_a_cause_is_recorded() {
+    let recorder = Recorder::default();
+    // With two dispatchers, a thread without one cannot turn a span off for this thread.
+    let _second = tracing::Dispatch::new(Recorder::default());
+    let subscriber = tracing::subscriber::set_default(recorder.clone());
+    let mut service = role("owner").into_layer().layer(Passed);
+    let request = ZitadelFakeUser::new("ada")
+        .request(Method::GET, "/")
+        .map(|()| ZitadelBody::empty());
+    service.call(request).await.unwrap();
+    drop(subscriber);
+    let text = recorder.0.lock().unwrap().clone();
+    assert!(
+        text.contains("zitadel.error.code=\"permission_missing\""),
+        "{text}"
+    );
+}
+
+struct Fixed;
+
+#[async_trait]
+impl ZitadelTokenVerifier for Fixed {
+    async fn verify(
+        &self,
+        token: &ZitadelAccessToken,
+        _: &ZitadelExpectation,
+    ) -> Result<ZitadelPrincipal> {
+        let claims = match token.reveal() {
+            "user" => json!({"sub": "u", "sid": "s"}),
+            "bound" => json!({"sub": "u", "sid": "s", "cnf": {"jkt": "k"}}),
+            _ => return Err(ZitadelAuthError::token_invalid("unknown")),
+        };
+        ZitadelV5Dialect.principal(&serde_json::from_value(claims).unwrap())
+    }
+}
+
+/// The status of a reject guard that also takes access tokens.
+async fn answered(value: &str, uri: &str, want: u16) {
+    let expectation = ZitadelExpectation::new(
+        "https://issuer.test".parse().unwrap(),
+        vec![crate::identifier::ZitadelAudience::new("api")],
+    )
+    .unwrap();
+    let guard = ZitadelRejectGuard::new(dialect()).tokens(Arc::new(Fixed), expectation);
+    let (parts, ()) = http::Request::get(uri)
+        .header("authorization", value)
+        .body(())
+        .unwrap()
+        .into_parts();
+    let result = guard.decide(ZitadelGuardRequest::new(parts)).await;
+    assert_eq!(status(&result), want);
+}
+
+fn cookies(result: &ZitadelGuardResult) -> usize {
+    match result {
+        ZitadelGuardResult::Refuse(refuse) => refuse
+            .headers
+            .get_all(http::header::SET_COOKIE)
+            .iter()
+            .count(),
+        ZitadelGuardResult::Redirect(redirect) => redirect.cookies.len(),
+        ZitadelGuardResult::Proceed(proceed) => proceed.cookies.len(),
+    }
+}
+
+fn browser(app: &App, method: Method) -> ZitadelGuardRequest {
+    let cookies: Vec<_> = app.jar.iter().map(|(k, v)| format!("{k}={v}")).collect();
+    let (parts, ()) = http::Request::builder()
+        .method(method)
+        .uri("https://app.test/orders")
+        .header(http::header::COOKIE, cookies.join("; "))
+        .body(())
+        .unwrap()
+        .into_parts();
+    ZitadelGuardRequest::new(parts)
+}
+
+/// A logged in browser whose access token is due for renewal.
+async fn due() -> App {
+    let mut app = App::new(false);
+    app.log_in().await;
+    app.clock.advance(Duration::from_secs(3590));
+    app
+}
+
+async fn without_session(method: Method, want: u16) {
+    let app = App::new(false);
+    let login = app.auth.guards().login().unwrap();
+    let result = login.decide(browser(&app, method)).await;
+    assert_eq!(status(&result), want);
+}
+
+/// The step up guard answers the due browser, and keeps its renewed cookie.
+async fn weak_login(method: Method, want: u16) {
+    let app = due().await;
+    let assurance = ZitadelAssurance::new().mfa();
+    let strong = app.auth.guards().step_up(assurance).unwrap();
+    let result = strong.decide(browser(&app, method)).await;
+    assert_eq!(status(&result), want);
+    assert!(cookies(&result) > 0);
+}
+
+fn ada() -> ZitadelFakeUser {
+    ZitadelFakeUser::new("ada")
+        .team("acme")
+        .role("admin", "acme")
+}
+
+fn login_guard(app: &App) -> Arc<dyn ZitadelGuard> {
+    app.auth.guards().login().unwrap()
+}
+
+fn admin_of(team: &str) -> ZitadelPermissionGuard {
+    role("admin").team(team.parse().unwrap())
+}
+
+async fn answers(guard: impl ZitadelGuard, user: Option<ZitadelFakeUser>, want: u16) {
+    let result = guard.decide(request(user.as_ref())).await;
+    assert_eq!(status(&result), want, "{result:?}");
+}
+
+/// The status of the login guard together with the role in this team.
+async fn login_and_admin_of(team: &str, want: u16) {
+    let app = App::new(false);
+    let both = [login_guard(&app), admin_of(team).into_shared()];
+    let all = ZitadelAllGuards::new(both).unwrap();
+    answers(all, Some(ada()), want).await;
+}
+mod built_in_guards {
+    use super::*;
+
+    #[tokio::test]
+    async fn login() {
+        answers(login_guard(&App::new(false)), Some(ada()), 200).await;
+    }
+
+    #[tokio::test]
+    async fn login_without_session() {
+        let mut posted = request(None);
+        posted.parts.method = Method::POST;
+        let result = login_guard(&App::new(false)).decide(posted).await;
+        assert_eq!(status(&result), 401);
+    }
+
+    #[tokio::test]
+    async fn role_of_the_team() {
+        answers(admin_of("acme"), Some(ada()), 200).await;
+    }
+
+    #[tokio::test]
+    async fn role_of_another_team() {
+        answers(admin_of("other"), Some(ada()), 403).await;
+    }
+
+    #[tokio::test]
+    async fn reject() {
+        let app = App::new(false);
+        let reject = app.auth.guards().reject().into_shared();
+        let result = reject.decide(request(Some(&ada()))).await;
+        assert_eq!(status(&result), 200);
+    }
+
+    #[tokio::test]
+    async fn reject_without_session() {
+        let app = App::new(false);
+        let reject = app.auth.guards().reject().into_shared();
+        let result = reject.decide(request(None)).await;
+        assert_eq!(status(&result), 401);
+    }
+
+    #[tokio::test]
+    async fn all_of_them() {
+        login_and_admin_of("acme", 200).await;
+    }
+
+    #[tokio::test]
+    async fn one_of_all_refuses() {
+        login_and_admin_of("other", 403).await;
+    }
+
+    #[tokio::test]
+    async fn step_up() {
+        let strong = assured(ZitadelAssurance::new().mfa());
+        let ZitadelGuardResult::Refuse(refuse) = strong.decide(request(Some(&ada()))).await else {
+            panic!("a weak login passed");
+        };
+        assert_eq!(refuse.status, 401);
+        assert_eq!(
+            refuse.headers["www-authenticate"],
+            "Bearer error=\"insufficient_user_authentication\", acr_values=\"mfa\""
+        );
+    }
+
+    #[test]
+    fn all_of_nothing() {
+        assert_eq!(code(ZitadelAllGuards::new([])), Some("config_invalid"));
+    }
+
+    #[test]
+    fn an_empty_role() {
+        let empty = permission(ZitadelRole::new(""), None);
+        assert_eq!(code(empty), Some("config_invalid"));
+    }
+
+    #[test]
+    fn step_up_to_nothing() {
+        let app = App::new(false);
+        let guard = app.auth.guards().step_up(ZitadelAssurance::new());
+        assert_eq!(code(guard), Some("config_invalid"));
+    }
+
+    #[tokio::test]
+    async fn a_user_token() {
+        answered("Bearer user", "/", 200).await;
+    }
+
+    #[tokio::test]
+    async fn a_key_bound_token() {
+        answered("Bearer bound", "/", 401).await;
+    }
+
+    #[tokio::test]
+    async fn a_bad_token() {
+        answered("Bearer bad", "/", 401).await;
+    }
+
+    #[tokio::test]
+    async fn a_malformed_header() {
+        answered("Bearer a b", "/", 400).await;
+    }
+
+    #[tokio::test]
+    async fn a_token_in_the_query() {
+        answered("Bearer user", "/?access_token=x", 400).await;
+    }
+
+    #[tokio::test]
+    async fn another_scheme() {
+        answered("Basic x", "/", 401).await;
+    }
+
+    #[tokio::test]
+    async fn a_page_load_goes_to_the_login() {
+        without_session(Method::GET, 302).await;
+    }
+
+    #[tokio::test]
+    async fn a_head_request_goes_to_the_login() {
+        without_session(Method::HEAD, 302).await;
+    }
+
+    #[tokio::test]
+    async fn a_post_is_refused() {
+        without_session(Method::POST, 401).await;
+    }
+
+    #[tokio::test]
+    async fn a_refused_role_keeps_the_renewed_cookie() {
+        let app = due().await;
+        let admin = app
+            .auth
+            .guards()
+            .permission(ZitadelRole::new("admin"))
+            .unwrap();
+        let result = admin.decide(browser(&app, Method::GET)).await;
+        assert_eq!(status(&result), 403);
+        assert!(cookies(&result) > 0);
+    }
+
+    #[tokio::test]
+    async fn a_weak_call_keeps_the_renewed_cookie() {
+        weak_login(Method::POST, 401).await;
+    }
+
+    #[tokio::test]
+    async fn a_weak_page_load_goes_to_a_stronger_login() {
+        weak_login(Method::GET, 302).await;
+    }
+}
+
+use crate::config::ZitadelSignInOptions;
+use crate::session::source_tests::{LIVE, Zitadel};
+
+const HOSTED_COOKIE: &str = "__Host-zitadel_session_abc=tok";
+
+async fn asked(guard: &dyn ZitadelGuard, method: Method, target: &str) -> ZitadelGuardResult {
+    let request = http::Request::builder()
+        .method(method)
+        .uri(target)
+        .header("host", "app.test")
+        .header("cookie", HOSTED_COOKIE)
+        .body(())
+        .unwrap();
+    guard
+        .decide(ZitadelGuardRequest::new(request.into_parts().0))
+        .await
+}
+
+/// The status, the `Location` and the cookies of an answer.
+async fn answer(
+    guard: &dyn ZitadelGuard,
+    method: Method,
+    target: &str,
+) -> (u16, String, Vec<String>) {
+    let response = match asked(guard, method, target).await {
+        ZitadelGuardResult::Proceed(_) => return (200, String::new(), Vec::new()),
+        ZitadelGuardResult::Redirect(redirect) => redirect.found::<ZitadelBody>(),
+        ZitadelGuardResult::Refuse(refuse) => refuse.into_response(),
+    };
+    let headers = response.headers();
+    let location = headers
+        .get("location")
+        .map_or("", |v| v.to_str().unwrap())
+        .to_owned();
+    let cookies = headers
+        .get_all("set-cookie")
+        .iter()
+        .map(|v| v.to_str().unwrap().to_owned())
+        .collect();
+    (response.status().as_u16(), location, cookies)
+}
+
+fn hosted_guard(status: u16) -> Arc<dyn ZitadelGuard> {
+    let zitadel = Zitadel::answering(status, LIVE);
+    zitadel.auth().guards().login().unwrap()
+}
+
+#[tokio::test]
+async fn a_hosted_user_passes_the_login_guard() {
+    let found = asked(hosted_guard(200).as_ref(), Method::GET, "/reports").await;
+    let ZitadelGuardResult::Proceed(proceed) = found else {
+        panic!("{found:?}");
+    };
+    assert_eq!(proceed.session.unwrap().user_id.as_str(), "ada");
+}
+
+#[tokio::test]
+async fn a_hosted_guard_sends_to_the_login_page() {
+    let config = Zitadel::answering(401, "{}");
+    let auth = config.auth();
+    let guard = auth
+        .guards()
+        .login_with(ZitadelSignInOptions::new().team_id("acme"))
+        .unwrap();
+
+    let (status, location, cookies) = answer(&guard, Method::GET, "/reports?tab=open").await;
+
+    assert_eq!(status, 302);
+    assert_eq!(location, "/login?next=%2Freports%3Ftab%3Dopen&team_id=acme");
+    assert_eq!(cookies.len(), 1);
+}
+
+#[tokio::test]
+async fn a_guard_can_have_its_own_sign_in_options() {
+    let auth = Zitadel::answering(401, "{}").auth();
+    let guard = auth
+        .guards()
+        .login_with(ZitadelSignInOptions::new().flow_purpose("reauth"))
+        .unwrap();
+
+    let (_, location, _) = answer(&guard, Method::GET, "/a").await;
+
+    assert_eq!(location, "/login?flow_purpose=reauth&next=%2Fa");
+}
+
+#[tokio::test]
+async fn a_hosted_guard_refuses_a_write() {
+    let (status, location, _) = answer(hosted_guard(401).as_ref(), Method::POST, "/a").await;
+
+    assert_eq!((status, location.as_str()), (401, ""));
+}
+
+#[tokio::test]
+async fn a_login_page_behind_its_guard_is_an_error() {
+    let (status, ..) = answer(hosted_guard(401).as_ref(), Method::GET, "/login/").await;
+
+    assert_eq!(status, 500);
+}
+
+#[tokio::test]
+async fn a_hosted_guard_answers_503_without_a_verdict() {
+    let (status, _, cookies) = answer(hosted_guard(500).as_ref(), Method::GET, "/a").await;
+
+    assert_eq!(status, 503);
+    assert_eq!(cookies, Vec::<String>::new());
+    let reject = Zitadel::answering(500, LIVE).auth().guards().reject();
+    let request = http::Request::get("https://app.test/a")
+        .header("cookie", "__Host-zitadel_session_abc=tok")
+        .body(())
+        .unwrap()
+        .into_parts()
+        .0;
+    let found = reject.decide(ZitadelGuardRequest::new(request)).await;
+    let ZitadelGuardResult::Refuse(refuse) = found else {
+        panic!("{found:?}");
+    };
+    assert_eq!(refuse.status, 503);
+    assert_eq!(refuse.headers["retry-after"], "5");
+}
+
+#[tokio::test]
+async fn signed_out_guard() {
+    let cases = [
+        (200, "/login", 302),
+        (401, "/login", 200),
+        (500, "/login", 200),
+        (200, "/login?flow=1", 200),
+        (200, "/login?auth_request=1", 200),
+        (200, "/login?flow_purpose=reauth", 200),
+        (200, "/login?flow_purpose=login", 302),
+        (200, "/home/", 500),
+    ];
+    for (status, target, wanted) in cases {
+        let auth = Zitadel::answering(status, LIVE).auth();
+        let guard = auth.guards().signed_out("/home").unwrap();
+
+        let (got, location, _) = answer(&guard, Method::GET, target).await;
+
+        assert_eq!(got, wanted, "{status} {target}");
+        assert_eq!(location == "/home", wanted == 302, "{status} {target}");
+    }
+}
+
+#[tokio::test]
+async fn a_visitor_of_the_signed_out_page_has_no_caller() {
+    for status in [401, 500] {
+        let auth = Zitadel::answering(status, "{}").auth();
+        let guard = auth.guards().signed_out("").unwrap();
+
+        let found = asked(&guard, Method::GET, "/login").await;
+
+        let ZitadelGuardResult::Proceed(proceed) = found else {
+            panic!("{found:?}");
+        };
+        assert!(proceed.principal.is_none() && proceed.session.is_none());
+    }
+}
+
+#[test]
+fn a_signed_out_guard_needs_a_local_target() {
+    let auth = Zitadel::live().auth();
+    let error = auth.guards().signed_out("//evil.example").err().unwrap();
+
+    assert_eq!(error.code().as_str(), "config_invalid");
+}
