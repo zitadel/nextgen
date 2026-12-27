@@ -1,3 +1,5 @@
+import { ZitadelDPoPSender } from "./proof/dpop.ts";
+import type { ZitadelProofSender } from "./proof/signature.ts";
 import { checkConfig, isHosted, type ZitadelAuthConfig } from "./config/config.ts";
 import {
   type ZitadelCredential,
@@ -88,6 +90,20 @@ export function warn(error: unknown): void {
     .publish({ level: "warn", code });
 }
 
+// The sender of proofs: the given one, or one for the DPoP key.
+function proofSenderOf(
+  { dpop, proofSender }: ZitadelAuthOptions,
+  services: ZitadelServices,
+): ZitadelProofSender | undefined {
+  if (dpop === undefined) {
+    return proofSender;
+  }
+  if (proofSender !== undefined) {
+    throw new ZitadelAuthError("config_invalid", { field: "proofSender" });
+  }
+  return new ZitadelDPoPSender(dpop, { clock: services.clock });
+}
+
 /**
  * Everything that the application uses starts here. Building it checks the
  * settings and makes no call.
@@ -152,12 +168,17 @@ export class ZitadelAuth {
     this.credential = credential;
     const metadata = (call?: ZitadelCallOptions): Promise<ZitadelServerMetadata> =>
       this.metadata(call);
-    this.tokenClient = new ZitadelTokenClient({
+    const proofSender = proofSenderOf(options, this.services);
+    const client = new ZitadelTokenClient({
       metadata,
       credential,
       services: this.services,
       clientId: this.config.clientId,
     });
+    this.tokenClient =
+      proofSender !== undefined && "thumbprint" in proofSender
+        ? client.withDpop(proofSender as ZitadelDPoPSender)
+        : client;
     const sealer = this.config.secrets ? new ZitadelSealer(this.config.secrets) : undefined;
     const renewer = sealer && new ZitadelTokenRenewer(this.tokenClient, sealer, this.services);
     this.tokens = new ZitadelTokens({
@@ -168,7 +189,7 @@ export class ZitadelAuth {
       renewer,
       replacesAccessToken: this.dialect instanceof ZitadelV4Dialect,
       issuer: this.config.issuer,
-      proof: options.proofSender,
+      proof: proofSender,
       loginUrl: (resource) => {
         if (this.config.redirectUrl === undefined || isHosted(this.config)) {
           return undefined;

@@ -151,6 +151,22 @@ export const orders = auth.resource(ZitadelResourceUrl.from("https://orders.exam
 });
 ```
 
+DPoP (RFC 9449) is the standard form of the same idea. The token is bound to a key, and every request carries a proof that is signed with that key. Read `docs/stolen-token-protection.md` before you use it.
+
+```ts
+import type { ZitadelAuth } from "@zitadel/auth";
+import { ZitadelResourceUrl } from "@zitadel/auth/identifier";
+import { ZitadelDPoPChecker, ZitadelReplayGuard } from "@zitadel/auth/proof";
+
+declare const auth: ZitadelAuth;
+
+export const orders = auth.resource(ZitadelResourceUrl.from("https://orders.example.com"), {
+  proofs: [new ZitadelDPoPChecker(new ZitadelReplayGuard(auth.services.cache))],
+});
+```
+
+To send proofs, give the application a key for ES256 or EdDSA with the option `dpop`.
+
 Check the signature of a webhook call from ZITADEL.
 
 ```ts

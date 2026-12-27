@@ -17,6 +17,7 @@
 | Protected resource metadata (RFC 9728) | `resource().document()`, `ZitadelMcpGate` |
 | OpenID Connect RP-Initiated Logout and Back-Channel Logout | Logout |
 | HTTP message signatures (RFC 9421), content digest (RFC 9530) | Signature sender and checker |
+| DPoP (RFC 9449), tokens bound to a key | `dpop`, `ZitadelDPoPSender`, `ZitadelDPoPChecker` |
 | Problem details (RFC 9457) | `problemDetails`, `ZitadelProblem` |
 | Client ID Metadata Documents | `ZitadelClientDocument` |
 | MCP authorization | `ZitadelMcpGate`, `ZitadelMcpClient` |

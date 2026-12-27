@@ -183,6 +183,10 @@ export interface ZitadelChallengeFields {
   readonly acrValues?: readonly string[] | undefined;
   readonly maxAgeSeconds?: number | undefined;
   readonly resourceMetadata?: string | undefined;
+  /**
+   * The accepted algorithms of DPoP proofs, RFC 9449.
+   */
+  readonly algs?: readonly string[] | undefined;
 }
 
 /**
@@ -202,6 +206,7 @@ export class ZitadelChallenge {
   readonly acrValues: readonly string[] | undefined;
   readonly maxAgeSeconds: number | undefined;
   readonly resourceMetadata: string | undefined;
+  readonly algs: readonly string[] | undefined;
 
   constructor(fields: ZitadelChallengeFields = {}) {
     this.scheme = fields.scheme ?? "Bearer";
@@ -212,6 +217,7 @@ export class ZitadelChallenge {
     this.acrValues = fields.acrValues;
     this.maxAgeSeconds = fields.maxAgeSeconds;
     this.resourceMetadata = fields.resourceMetadata;
+    this.algs = fields.algs;
     Object.freeze(this);
   }
 
@@ -248,6 +254,7 @@ export class ZitadelChallenge {
         acrValues: list("acr_values"),
         maxAgeSeconds: age !== undefined && /^\d+$/.test(age) ? Number(age) : undefined,
         resourceMetadata: found.get("resource_metadata"),
+        algs: list("algs"),
       });
     }
     return undefined;
@@ -262,6 +269,7 @@ export class ZitadelChallenge {
       ["acr_values", this.acrValues?.join(" ")],
       ["max_age", this.maxAgeSeconds?.toString()],
       ["resource_metadata", this.resourceMetadata],
+      ["algs", this.algs?.join(" ")],
     ]
       .filter((pair): pair is [string, string] => Boolean(pair[1]))
       // A line break would end the header.

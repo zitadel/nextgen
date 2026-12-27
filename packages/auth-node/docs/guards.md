@@ -20,7 +20,7 @@ export default admin;
 | Guard | Proceeds when |
 | --- | --- |
 | `login()` | the request has a session |
-| `reject(options)` | the request has a session or a token. It never redirects |
+| `reject(options)` | the request has a session or a token. It never redirects. With `proofs`, it also checks DPoP proofs |
 | `role`, `scope`, `permission` | the caller holds the role, scope, or action |
 | `assurance` | the login is strong or recent enough |
 | `actor()` | someone acts for the user |

@@ -1,5 +1,5 @@
 import { ZitadelV5Dialect } from "../../src/dialect/dialect.ts";
-import type { ZitadelAccessToken } from "../../src/credential/credential.ts";
+import { ZitadelAccessToken, ZitadelSealer } from "../../src/credential/credential.ts";
 import { ZitadelAuth } from "../../src/auth.ts";
 import { wrap } from "../../src/guard/guard.ts";
 import {
@@ -11,6 +11,15 @@ import {
 import type { ZitadelProtectedResourceOptions } from "../../src/resource/resource.ts";
 import { ZitadelFakeIssuer } from "../../src/testkit/issuer.ts";
 import { ZitadelAuthError } from "../../src/failure/failure.ts";
+import { ZitadelMemoryCache } from "../../src/port/port.ts";
+import { ZitadelDPoPChecker, ZitadelDPoPSender } from "../../src/proof/dpop.ts";
+import { ZitadelReplayGuard } from "../../src/proof/replay.ts";
+import {
+  ZitadelHttpSignatureChecker,
+  ZitadelHttpSignatureSender,
+} from "../../src/proof/signature.ts";
+import { fakeSigner, testSecret } from "../../src/testkit/fakes.ts";
+import { ZitadelSecret } from "../../src/credential/credential.ts";
 
 const address = "https://orders.example.com" as never;
 
@@ -179,9 +188,19 @@ describe("Guard", () => {
     );
   });
 
-  it.each(["Basic abc", "Bearer a, Bearer b"])("answers %s with 400", async (authorization) => {
+  it.each(["Bearer a, Bearer b", "Bearer a b", "DPoP"])(
+    "answers %s with 400",
+    async (authorization) => {
+      const { call } = await setup();
+      expect((await call(authorization)).status).toBe(400);
+    },
+  );
+
+  it("takes another scheme for no token", async () => {
     const { call } = await setup();
-    expect((await call(authorization)).status).toBe(400);
+    const response = await call("Basic abc");
+    expect(response.status).toBe(401);
+    expect(response.headers.get("www-authenticate")).not.toContain("error");
   });
 
   it("refuses a token in the query", async () => {
@@ -215,5 +234,223 @@ describe("Guard", () => {
     );
     expect((await call("Bearer opaque")).status).toBe(200);
     expect(issuer.requests.at(-1)?.url.pathname).toBe("/introspect");
+  });
+});
+
+const checkerOf = (
+  issuer: ZitadelFakeIssuer,
+  options: Omit<ConstructorParameters<typeof ZitadelDPoPChecker>[1], "clock"> = {},
+) =>
+  new ZitadelDPoPChecker(new ZitadelReplayGuard(new ZitadelMemoryCache({ clock: issuer.clock })), {
+    clock: issuer.clock,
+    ...options,
+  });
+
+// An API with a DPoP checker, and a client with its key and bound token.
+async function dpopApp(
+  options: Omit<ConstructorParameters<typeof ZitadelDPoPChecker>[1], "clock"> = {},
+  more: ZitadelProtectedResourceOptions = {},
+  checks = true,
+) {
+  const issuer = await ZitadelFakeIssuer.create();
+  const checker = checkerOf(issuer, options);
+  const auth = new ZitadelAuth(issuer.config(), { fetch: issuer.fetch, clock: issuer.clock });
+  const resource = auth.resource(address, {
+    audiences: [ZitadelAudience.from(issuer.clientId)],
+    ...(checks && { proofs: [checker] }),
+    ...more,
+  });
+  const handler = wrap(resource.guard(), async () => new Response("ok"));
+  const sender = new ZitadelDPoPSender(await fakeSigner(), { clock: issuer.clock });
+  const token = await issuer.token({ cnf: { jkt: await sender.thumbprint() } });
+  const unbound = await issuer.token();
+  // What the server sees: an internal address, and a proof for the given one.
+  const send = async (
+    scheme: string,
+    value: string,
+    signedFor?: string,
+    nonce?: string,
+  ): Promise<Response> => {
+    const headers = new Headers(scheme ? { authorization: `${scheme} ${value}` } : {});
+    if (signedFor !== undefined) {
+      const proven = await sender.prove(
+        new Request(signedFor),
+        ZitadelAccessToken.from(value),
+        nonce,
+      );
+      headers.set("dpop", proven.headers.get("dpop") as string);
+    }
+    return handler(new Request("http://10.0.0.1:8080/orders", { headers }));
+  };
+  return { issuer, resource, sender, token, unbound, send };
+}
+
+const orders = "https://orders.example.com/orders";
+
+describe("DPoP", () => {
+  type App = Awaited<ReturnType<typeof dpopApp>>;
+  const strict = {};
+  const mixed = { allowBearer: true };
+
+  it.each<[string, object, (app: App) => Promise<Response>, number, string[]]>([
+    ["a proven token", strict, (a) => a.send("DPoP", a.token, orders), 200, []],
+    [
+      "the htu of another host",
+      strict,
+      (a) => a.send("DPoP", a.token, "https://evil.example.com/orders"),
+      401,
+      ['DPoP error="invalid_dpop_proof"'],
+    ],
+    ["no proof", strict, (a) => a.send("DPoP", a.token), 401, ['DPoP error="invalid_dpop_proof"']],
+    [
+      "no token",
+      strict,
+      (a) => a.send("", ""),
+      401,
+      ["DPoP resource_metadata=", 'algs="RS256 PS256 ES256 ES384 EdDSA"'],
+    ],
+    [
+      "a stolen token as bearer",
+      strict,
+      (a) => a.send("Bearer", a.token),
+      401,
+      ['DPoP error="invalid_token"'],
+    ],
+    [
+      "a stolen token, bearer allowed",
+      mixed,
+      (a) => a.send("Bearer", a.token),
+      401,
+      ['Bearer error="invalid_token"'],
+    ],
+    [
+      "a bound bearer token with proof",
+      mixed,
+      (a) => a.send("Bearer", a.token, orders),
+      401,
+      ['Bearer error="invalid_token"'],
+    ],
+    [
+      "an unbound token",
+      strict,
+      (a) => a.send("Bearer", a.unbound),
+      401,
+      ['DPoP error="invalid_token"'],
+    ],
+    ["an unbound token, bearer allowed", mixed, (a) => a.send("Bearer", a.unbound), 200, []],
+    [
+      "an unbound token as DPoP",
+      mixed,
+      (a) => a.send("DPoP", a.unbound, orders),
+      401,
+      ['DPoP error="invalid_token"', "Bearer resource_metadata"],
+    ],
+    [
+      "no token, bearer allowed",
+      mixed,
+      (a) => a.send("", ""),
+      401,
+      ["Bearer resource_metadata", "DPoP resource_metadata"],
+    ],
+  ])("answers %s", async (_name, options, send, status, says) => {
+    const response = await send(await dpopApp(options));
+    expect(response.status).toBe(status);
+    for (const text of says) {
+      expect(response.headers.get("www-authenticate")).toContain(text);
+    }
+  });
+
+  it.each(["token", "unbound"] as const)(
+    "refuses the DPoP scheme with the %s on an API without a checker",
+    async (which) => {
+      const app = await dpopApp({}, {}, false);
+      const response = await app.send("DPoP", app[which], orders);
+      expect(response.status).toBe(401);
+      expect(response.headers.get("www-authenticate")).toMatch(/^Bearer error="invalid_token"/);
+    },
+  );
+
+  it("names a missing scope", async () => {
+    const app = await dpopApp({}, { scopes: [ZitadelScope.from("x")] });
+    const response = await app.send("DPoP", app.token, orders);
+    expect(response.status).toBe(403);
+    expect(response.headers.get("www-authenticate")).toContain(
+      'DPoP error="insufficient_scope", scope="x"',
+    );
+  });
+
+  it("answers 503 when the check cannot be done", async () => {
+    const cache = new ZitadelMemoryCache();
+    cache.addIfAbsent = () => Promise.reject(new Error("down"));
+    const down = new ZitadelDPoPChecker(new ZitadelReplayGuard(cache));
+    const app = await dpopApp({}, { proofs: [down] }, false);
+    const sender = new ZitadelDPoPSender(await fakeSigner());
+    const token = await app.issuer.token({ cnf: { jkt: await sender.thumbprint() } });
+    const request = await sender.prove(
+      new Request(orders),
+      ZitadelAccessToken.from(token),
+      undefined,
+    );
+    const response = await wrap(app.resource.guard(), async () => new Response())(request);
+    expect(response.status).toBe(503);
+    expect(response.headers.get("www-authenticate")).toBeNull();
+  });
+});
+
+describe("ADPoPNonceReachesTheClient", () => {
+  it("asks for a nonce, takes it and sends the next one", async () => {
+    const nonce = new ZitadelSealer([ZitadelSecret.from(testSecret)]);
+    const app = await dpopApp({ nonce });
+    const first = await app.send("DPoP", app.token, orders);
+    expect(first.status).toBe(401);
+    expect(first.headers.get("www-authenticate")).toContain('error="use_dpop_nonce"');
+    const asked = first.headers.get("dpop-nonce") as string;
+    expect((await app.send("DPoP", app.token, orders, asked)).status).toBe(200);
+    app.issuer.clock.advance(180);
+    const old = await app.send("DPoP", app.token, orders, asked);
+    expect(old.status).toBe(200);
+    expect(old.headers.get("dpop-nonce")).not.toBeNull();
+  });
+});
+
+describe("TheDocumentOfADPoPAPI", () => {
+  const algorithms = ["RS256", "PS256", "ES256", "ES384", "EdDSA"];
+
+  it.each([
+    ["a bearer API", {}, false, undefined, undefined],
+    ["a DPoP API", {}, true, algorithms, true],
+    ["an API with both", { allowBearer: true }, true, algorithms, undefined],
+  ])("describes %s", async (_name, options, checks, supported, required) => {
+    const { resource } = await dpopApp(options, {}, checks);
+    const document = resource.document.toJSON();
+    expect(document.dpop_signing_alg_values_supported).toEqual(supported);
+    expect(document.dpop_bound_access_tokens_required).toBe(required);
+  });
+});
+
+describe("ABodyStaysReadableAfterACheck", () => {
+  it("leaves the signed body to the handler behind a public address", async () => {
+    const signer = await fakeSigner();
+    const issuer = await ZitadelFakeIssuer.create();
+    const auth = new ZitadelAuth(issuer.config(), { fetch: issuer.fetch, clock: issuer.clock });
+    const resource = auth.resource(address, {
+      audiences: [ZitadelAudience.from(issuer.clientId)],
+      proofs: [new ZitadelHttpSignatureChecker([signer.publicKey()], { clock: issuer.clock })],
+    });
+    const handler = wrap(resource.guard(), async (request) => new Response(await request.text()));
+    const signed = await new ZitadelHttpSignatureSender(signer, { clock: issuer.clock }).prove(
+      new Request(orders, { method: "POST", body: "order" }),
+      ZitadelAccessToken.from(await issuer.token()),
+      undefined,
+    );
+    // The signature covers the public address, the server sees its own.
+    const seen = new Request("http://10.0.0.1:8080/orders", {
+      method: "POST",
+      headers: signed.headers,
+      body: "order",
+    });
+    const response = await handler(seen);
+    expect(response.status).toBe(200);
+    await expect(response.text()).resolves.toBe("order");
   });
 });

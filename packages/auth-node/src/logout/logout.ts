@@ -24,6 +24,14 @@ import {
   type ZitadelSessionIndex,
 } from "../session/sources.ts";
 
+// A path of this site. A browser reads "//" and "/\" as the start of another
+// one, so this is the last check before a value is redirected to.
+function localReturn(value: string | undefined, redirectUrl: string, fallback: string): string {
+  const path = ZitadelReturnTo.resolve(value, redirectUrl, fallback);
+  const local = path.startsWith("/") && !path.startsWith("//") && !path.startsWith("/\\");
+  return local ? path : fallback;
+}
+
 /**
  * What a logout does.
  */
@@ -222,16 +230,12 @@ export class ZitadelLogout {
       const fallback = config.defaultReturnTo ?? "/";
       return {
         kind: "redirect",
-        location: ZitadelReturnTo.resolve(logout.returnTo, origin, fallback),
+        location: localReturn(logout.returnTo, origin, fallback),
         cookies: await hosted.signOut(request, options),
       };
     }
     const redirectUrl = this.#redirectUrl();
-    const returnTo = ZitadelReturnTo.resolve(
-      logout.returnTo,
-      redirectUrl,
-      config.defaultReturnTo ?? "/",
-    );
+    const returnTo = localReturn(logout.returnTo, redirectUrl, config.defaultReturnTo ?? "/");
     const session = await sessions.load(request, options).catch((error: unknown) => {
       if (ZitadelAuthError.is(error, "renewal_refused")) {
         return undefined;
@@ -302,7 +306,7 @@ export class ZitadelLogout {
     const fallback = this.#parts.config.defaultReturnTo ?? "/";
     return {
       kind: "redirect",
-      location: ZitadelReturnTo.resolve(returnTo, redirectUrl, fallback),
+      location: localReturn(returnTo, redirectUrl, fallback),
       cookies: [setCookie(name, "", 0, secure)],
     };
   }

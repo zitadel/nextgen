@@ -22,6 +22,10 @@ export interface ZitadelProceed {
   readonly kind: "proceed";
   readonly principal?: ZitadelPrincipal | undefined;
   readonly session?: ZitadelUserSession | undefined;
+  /**
+   * Added to the answer of the handler, such as a new `DPoP-Nonce`.
+   */
+  readonly headers?: Headers | undefined;
 }
 
 /**
@@ -81,15 +85,18 @@ export function refuse(
   status: ZitadelRefuse["status"],
   code: ZitadelErrorCode,
   options: {
-    readonly challenge?: ZitadelChallenge | undefined;
+    /**
+     * Several challenges make several `WWW-Authenticate` headers.
+     */
+    readonly challenge?: ZitadelChallenge | readonly ZitadelChallenge[] | undefined;
     readonly headers?: HeadersInit | undefined;
     readonly problemDetails?: boolean | undefined;
     readonly cause?: unknown;
   } = {},
 ): ZitadelRefuse {
   const headers = new Headers(options.headers);
-  if (options.challenge !== undefined) {
-    headers.set("www-authenticate", options.challenge.toString());
+  for (const challenge of options.challenge === undefined ? [] : [options.challenge].flat()) {
+    headers.append("www-authenticate", challenge.toString());
   }
   return {
     kind: "refuse",
@@ -169,7 +176,31 @@ export async function openSession(
  * ```
  */
 export function sessionCookies(request: Request): readonly string[] {
-  return opened.get(request)?.cookies ?? [];
+  return secured(request, opened.get(request)?.cookies ?? []);
+}
+
+/**
+ * The host name is the own machine, where development runs on http.
+ */
+export function isLoopback(hostname: string): boolean {
+  return (
+    hostname === "localhost" ||
+    hostname.endsWith(".localhost") ||
+    hostname === "[::1]" ||
+    /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(hostname)
+  );
+}
+
+// A cookie only travels over https, except to the own machine.
+function secured(request: Request, cookies: readonly string[]): readonly string[] {
+  if (isLoopback(new URL(request.url).hostname)) {
+    return cookies;
+  }
+  return cookies.map((cookie) =>
+    cookie.split(";").some((part) => part.trim().toLowerCase() === "secure")
+      ? cookie
+      : `${cookie}; Secure`,
+  );
 }
 
 /**
@@ -195,6 +226,20 @@ export function withSessionCookies(response: Response, cookies: readonly string[
   return new Response(added.body, {
     status: added.status,
     statusText: added.statusText,
+    headers,
+  });
+}
+
+// A copy, because the headers of a response of fetch cannot be changed.
+function withHeaders(response: Response, added: Headers | undefined): Response {
+  if (added === undefined || [...added.keys()].length === 0) {
+    return response;
+  }
+  const headers = new Headers(response.headers);
+  added.forEach((value, name) => void headers.append(name, value));
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
     headers,
   });
 }
@@ -230,7 +275,8 @@ export function wrap<A extends unknown[]>(
     if (result.kind === "redirect") {
       const headers = { location: result.location, "cache-control": "no-store" };
       const response = new Response(null, { status: 302, headers });
-      return withSessionCookies(response, [...sessionCookies(request), ...result.cookies]);
+      const cookies = [...sessionCookies(request), ...secured(request, result.cookies)];
+      return withSessionCookies(response, cookies);
     }
     if (result.kind === "refuse") {
       const status = result.status < 400 ? 500 : result.status;
@@ -248,7 +294,8 @@ export function wrap<A extends unknown[]>(
       session: result.session,
       signal: request.signal,
     };
-    return withSessionCookies(await handler(request, context, ...rest), sessionCookies(request));
+    const answer = withHeaders(await handler(request, context, ...rest), result.headers);
+    return withSessionCookies(answer, sessionCookies(request));
   };
 }
 

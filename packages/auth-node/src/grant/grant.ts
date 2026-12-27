@@ -1,3 +1,4 @@
+import type { ZitadelDPoPSender } from "../proof/dpop.ts";
 import type { ZitadelClientId } from "../identifier/identifier.ts";
 import { server } from "../telemetry/channel.ts";
 import { ZitadelAttributes } from "../telemetry/telemetry.ts";
@@ -292,6 +293,9 @@ export class ZitadelTokenClient {
   readonly #credential: ZitadelCredential;
   readonly #services: ZitadelServices;
   readonly #clientId: ZitadelClientId | undefined;
+  #dpop: ZitadelDPoPSender | undefined;
+  // The last DPoP-Nonce of each endpoint.
+  #nonces = new Map<string, string>();
 
   /**
    * The clock, the cache and the transport that the client uses.
@@ -304,12 +308,25 @@ export class ZitadelTokenClient {
    * A client that proves itself in another way.
    */
   withCredential(credential: ZitadelCredential): ZitadelTokenClient {
-    return new ZitadelTokenClient({
+    const other = new ZitadelTokenClient({
       metadata: this.#metadata,
       credential,
       services: this.#services,
       clientId: this.#clientId,
     });
+    other.#dpop = this.#dpop;
+    other.#nonces = this.#nonces;
+    return other;
+  }
+
+  /**
+   * A client that binds its tokens to the key of the sender, RFC 9449.
+   */
+  withDpop(sender: ZitadelDPoPSender): ZitadelTokenClient {
+    const other = this.withCredential(this.#credential);
+    other.#dpop = sender;
+    other.#nonces = new Map();
+    return other;
   }
 
   constructor(options: {
@@ -353,7 +370,7 @@ export class ZitadelTokenClient {
     const parameters = await grant.parameters(options);
     attributes[ZitadelAttributes.grantType] = parameters.get("grant_type");
     Object.assign(attributes, server(metadata.issuer));
-    const body = await this.#send(metadata.tokenEndpoint, parameters, options);
+    const body = await this.#token(metadata, grant, parameters, options);
     const {
       access_token: access,
       expires_in: expires,
@@ -362,7 +379,12 @@ export class ZitadelTokenClient {
       scope,
       token_type: type,
     } = body;
-    if (typeof access !== "string" || access === "" || String(type).toLowerCase() !== "bearer") {
+    const wanted = this.#dpop === undefined ? "bearer" : "dpop";
+    if (typeof access !== "string" || access === "" || String(type).toLowerCase() !== wanted) {
+      // A bearer token is never used in the place of a bound one.
+      if (this.#dpop !== undefined) {
+        throw new ZitadelAuthError("proof_invalid", {}, { standard: "RFC 9449" });
+      }
       throw new ZitadelAuthError("token_invalid", {});
     }
     const seconds = Number(expires);
@@ -384,6 +406,38 @@ export class ZitadelTokenClient {
           : [],
       ),
     });
+  }
+
+  // The token request. With DPoP, a server that asks for its nonce gets the
+  // request once more, with fresh parameters.
+  async #token(
+    metadata: ZitadelServerMetadata,
+    grant: ZitadelGrant,
+    parameters: URLSearchParams,
+    options: ZitadelCallOptions | undefined,
+  ): Promise<Record<string, unknown>> {
+    const dpop = this.#dpop;
+    const url = metadata.tokenEndpoint;
+    if (dpop === undefined) {
+      return this.#send(url, parameters, options);
+    }
+    // A server without DPoP would give a bearer token.
+    if (!metadata.dpopSigningAlgValuesSupported?.includes(await dpop.algorithm())) {
+      throw new ZitadelAuthError("server_refused", {}, { standard: "RFC 9449" });
+    }
+    const before = this.#nonces.get(url);
+    try {
+      return await this.#send(url, parameters, options, false, dpop);
+    } catch (error) {
+      const asked =
+        ZitadelAuthError.is(error) &&
+        error.serverError === "use_dpop_nonce" &&
+        this.#nonces.get(url) !== before;
+      if (!asked) {
+        throw error;
+      }
+      return this.#send(url, await grant.parameters(options), options, false, dpop);
+    }
   }
 
   /**
@@ -425,6 +479,7 @@ export class ZitadelTokenClient {
     body: URLSearchParams,
     options: ZitadelCallOptions | undefined,
     empty = false,
+    dpop?: ZitadelDPoPSender,
   ): Promise<Record<string, unknown>> {
     const initial: ZitadelTokenRequest = {
       url,
@@ -434,13 +489,23 @@ export class ZitadelTokenClient {
       clientId: this.#clientId,
     };
     const request = await this.#credential.authenticate(initial, options);
+    let headers = request.headers;
+    if (dpop !== undefined) {
+      const proven = await dpop.prove(
+        new Request(request.url, { method: "POST" }),
+        undefined,
+        this.#nonces.get(url),
+        options,
+      );
+      headers = { ...headers, dpop: proven.headers.get("dpop") as string };
+    }
     const timeout = AbortSignal.timeout(this.#services.timeoutMs);
     let response: Response;
     let text: string;
     try {
       response = await this.#services.fetch(request.url, {
         method: "POST",
-        headers: request.headers,
+        headers,
         body: request.body.toString(),
         redirect: "error",
         signal: options?.signal ? AbortSignal.any([options.signal, timeout]) : timeout,
@@ -449,6 +514,10 @@ export class ZitadelTokenClient {
     } catch (cause) {
       options?.signal?.throwIfAborted();
       throw new ZitadelAuthError("server_unavailable", {}, { cause });
+    }
+    const nonce = dpop && response.headers.get("dpop-nonce");
+    if (nonce) {
+      this.#nonces.set(url, nonce);
     }
     let parsed: Record<string, unknown> | undefined;
     try {

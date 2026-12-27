@@ -5,6 +5,7 @@ import {
   type ZitadelGuard,
   type ZitadelGuardResult,
 } from "../../src/guard/guard.ts";
+import { ZitadelChallenge } from "../../src/failure/failure.ts";
 import { ZitadelRejectGuard } from "../../src/guard/guards.ts";
 import { ZitadelAuth } from "../../src/auth.ts";
 import { ZitadelFakeIssuer } from "../../src/testkit/issuer.ts";
@@ -83,5 +84,54 @@ describe("ARefusalHasNoBodyWithoutProblemDetails", () => {
     const response = await serve(fixed(refuse(403, "permission_missing")));
     expect(response.status).toBe(403);
     expect(await response.text()).toBe("");
+  });
+});
+
+describe("ABearerTokenIsNotADPoPToken", () => {
+  it("leaves a token of the DPoP scheme alone", () => {
+    expect(
+      bearerToken(new Request(url, { headers: { authorization: "DPoP at" } })),
+    ).toBeUndefined();
+  });
+});
+
+describe("AResultThatPassesCanAddHeaders", () => {
+  it("adds them to the answer of the handler", async () => {
+    const guard = fixed({ kind: "proceed", headers: new Headers({ "dpop-nonce": "n" }) });
+    const response = await serve(guard);
+    expect([response.status, response.headers.get("dpop-nonce")]).toEqual([299, "n"]);
+  });
+
+  it("writes several challenges of a refusal", () => {
+    const challenge = [new ZitadelChallenge(), new ZitadelChallenge({ scheme: "DPoP" })];
+    const refused = refuse(401, "login_required", { challenge });
+    expect(refused.headers.get("www-authenticate")).toBe("Bearer, DPoP");
+  });
+});
+
+describe("CookiesAreSecureExceptOnTheOwnMachine", () => {
+  const cookie = "a=1; Path=/";
+  const redirect = fixed({ kind: "redirect", location: "/", cookies: [cookie] });
+
+  it.each([
+    ["app.example.com", true],
+    ["localhost.evil.example", true],
+    ["10.0.0.2:8080", true],
+    ["localhost:3000", false],
+    ["127.0.0.1", false],
+    ["[::1]:8080", false],
+    ["app.localhost", false],
+  ])("on %s", async (host, secure) => {
+    const response = await wrap(
+      redirect,
+      async () => new Response(),
+    )(new Request(`http://${host}/`));
+    expect(response.headers.getSetCookie()).toEqual([secure ? `${cookie}; Secure` : cookie]);
+  });
+
+  it("does not add the attribute twice", async () => {
+    const guard = fixed({ kind: "redirect", location: "/", cookies: [`${cookie}; secure`] });
+    const response = await serve(guard);
+    expect(response.headers.getSetCookie()).toEqual([`${cookie}; secure`]);
   });
 });

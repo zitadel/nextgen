@@ -84,9 +84,16 @@ export class ZitadelServiceTokenSource implements ZitadelTokenSource {
     this.#sealer = options.sealer;
     this.#grant = options.grant ?? new ZitadelServiceGrant(options);
     const { id = "" } = options;
+    // A bound token works with one key only, so keys never share a token.
+    const key = async () => {
+      const print = await (
+        options.proof as { thumbprint?(): Promise<string> } | undefined
+      )?.thumbprint?.();
+      return print === undefined ? "" : `\0dpop:${print}`;
+    };
     this.#id = async () =>
       [
-        typeof id === "string" ? id : await id(),
+        (typeof id === "string" ? id : await id()) + (await key()),
         options.resources?.join(" ") ?? "",
         options.scopes?.join(" ") ?? "",
       ].join("\0");

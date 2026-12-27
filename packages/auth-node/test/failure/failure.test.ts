@@ -187,3 +187,16 @@ describe("ChallengeVectors", () => {
     }
   });
 });
+
+describe("ADPoPChallengeNamesTheAlgorithms", () => {
+  it("writes them after the address of the metadata and reads them back", () => {
+    const challenge = new ZitadelChallenge({
+      scheme: "DPoP",
+      resourceMetadata: "https://a.example/m",
+      algs: ["ES256", "EdDSA"],
+    });
+    const header = String(challenge);
+    expect(header).toBe('DPoP resource_metadata="https://a.example/m", algs="ES256 EdDSA"');
+    expect(ZitadelChallenge.parse([header])?.algs).toEqual(["ES256", "EdDSA"]);
+  });
+});

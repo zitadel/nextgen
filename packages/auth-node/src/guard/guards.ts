@@ -1,6 +1,6 @@
 import { checkSignInOptions, parseLocalPath, type ZitadelSignInOptions } from "../config/config.ts";
 import { type ZitadelAssurance, checkAssurance, meetsAssurance } from "../authorize/authorize.ts";
-import type { ZitadelAccessToken } from "../credential/credential.ts";
+import { ZitadelAccessToken } from "../credential/credential.ts";
 import {
   checkExpectation,
   type ZitadelDialect,
@@ -11,6 +11,7 @@ import {
 } from "../dialect/dialect.ts";
 import { ZitadelAuthError, ZitadelChallenge } from "../failure/failure.ts";
 import type {
+  ZitadelResourceUrl,
   ZitadelRole,
   ZitadelScope,
   ZitadelTeamId,
@@ -25,14 +26,17 @@ import type {
   ZitadelSubject,
 } from "../permission/permission.ts";
 import type { ZitadelClock } from "../port/port.ts";
-import type { ZitadelSessions, ZitadelUserSession } from "../session/session.ts";
+import type { ZitadelSessions } from "../session/session.ts";
+import { bindingChallenges, checkBinding, readToken, type SentToken } from "../proof/dpop.ts";
+import type { ZitadelProofChecker } from "../proof/signature.ts";
 import {
-  bearerToken,
+  isLoopback,
   openSession,
   refusal,
   refuse,
   type ZitadelGuard,
   type ZitadelGuardResult,
+  type ZitadelProceed,
 } from "./guard.ts";
 
 // The caller that an outer guard passed, or the decision of the inner guard. So
@@ -235,7 +239,27 @@ export interface ZitadelRejectOptions {
    * Required when `callers` includes `service`.
    */
   readonly expectation?: ZitadelExpectation | undefined;
+  /**
+   * Checks proofs, such as DPoP, on the tokens. It needs the public address of
+   * the API and an expectation. Check a proof only once: in a
+   * {@link ZitadelAllGuards}, the guard with the proofs comes first.
+   */
+  readonly proofs?:
+    | {
+        readonly address: ZitadelResourceUrl;
+        readonly checkers: readonly ZitadelProofChecker[];
+      }
+    | undefined;
   readonly problemDetails?: boolean | undefined;
+}
+
+// An https address, or one of the own machine.
+function secureAddress(address: string): boolean {
+  const url = URL.parse(address);
+  return (
+    url !== null &&
+    (url.protocol === "https:" || (url.protocol === "http:" && isLoopback(url.hostname)))
+  );
 }
 
 /**
@@ -263,65 +287,109 @@ export class ZitadelRejectGuard implements ZitadelGuard {
     } else if (this.#callers.includes("service")) {
       throw new ZitadelAuthError("config_invalid", { field: "expectation" });
     }
+    const { proofs } = options;
+    if (
+      proofs !== undefined &&
+      (!secureAddress(proofs.address) ||
+        options.expectation === undefined ||
+        !proofs.checkers?.length ||
+        proofs.checkers.some((checker) => !checker))
+    ) {
+      throw new ZitadelAuthError("config_invalid", { field: "proofs" });
+    }
   }
 
   async decide(request: Request): Promise<ZitadelGuardResult> {
     const { problemDetails = false, expectation } = this.#options;
-    let token: ZitadelAccessToken | undefined;
     if (expectation !== undefined) {
-      try {
-        token = bearerToken(request);
-      } catch (error) {
+      const sent = readToken(request);
+      if (sent.invalid) {
         return refuse(400, "token_invalid", {
-          challenge: new ZitadelChallenge({ error: "invalid_request" }),
+          challenge: this.#challenges(sent.scheme, "invalid_request"),
           problemDetails,
-          cause: error,
         });
+      }
+      if (sent.scheme !== "") {
+        return this.#token(request, sent, expectation);
       }
     }
     try {
-      let principal: ZitadelPrincipal | undefined;
-      let session: ZitadelUserSession | undefined;
-      if (token !== undefined && expectation !== undefined) {
-        principal = await this.#parts.verifier.verify(token, expectation, {
-          signal: request.signal,
-        });
-      } else {
-        const { sessions } = this.#parts;
-        session = sessions && (await openSession(sessions, request)).session;
-        session?.accessToken();
-        principal = session?.principal(this.#parts.dialect);
-      }
-      if (principal === undefined) {
-        return refuse(401, "login_required", {
-          challenge: new ZitadelChallenge(),
-          problemDetails,
-        });
-      }
-      if (!this.#callers.includes(principal.kind)) {
-        return refuse(403, "permission_missing", { problemDetails });
-      }
-      return { kind: "proceed", principal, session };
+      const { sessions } = this.#parts;
+      const session = sessions && (await openSession(sessions, request)).session;
+      session?.accessToken();
+      const principal = session?.principal(this.#parts.dialect);
+      return principal === undefined
+        ? this.#loginRequired()
+        : this.#pass({ kind: "proceed", principal, session });
     } catch (error) {
       // The session ended, so the caller has to log in again.
       if (
         ZitadelAuthError.is(error, "renewal_refused") ||
         ZitadelAuthError.is(error, "login_required")
       ) {
-        return refuse(401, "login_required", {
-          challenge: new ZitadelChallenge(),
-          problemDetails,
-        });
+        return this.#loginRequired();
       }
-      const refused = refusal(error, problemDetails);
-      if (refused.status === 401 && token !== undefined) {
-        refused.headers.set(
-          "www-authenticate",
-          new ZitadelChallenge({ error: "invalid_token" }).toString(),
-        );
-      }
-      return refused;
+      return refusal(error, problemDetails);
     }
+  }
+
+  async #token(
+    request: Request,
+    sent: SentToken,
+    expectation: ZitadelExpectation,
+  ): Promise<ZitadelGuardResult> {
+    const { problemDetails = false, proofs } = this.#options;
+    let principal: ZitadelPrincipal;
+    try {
+      const token = ZitadelAccessToken.from(sent.token as string);
+      principal = await this.#parts.verifier.verify(token, expectation, {
+        signal: request.signal,
+      });
+    } catch (error) {
+      const refused = refusal(error, problemDetails);
+      return refused.status === 401
+        ? refuse(401, refused.code, {
+            challenge: this.#challenges(sent.scheme, "invalid_token"),
+            problemDetails,
+            cause: error,
+          })
+        : refused;
+    }
+    const { headers, refusal: refused } = await checkBinding(
+      request,
+      proofs?.address,
+      sent.scheme,
+      principal.claims,
+      proofs?.checkers ?? [],
+    );
+    if (refused !== undefined) {
+      return refused.status === 503
+        ? refusal(refused.cause, problemDetails)
+        : refuse(401, refused.code, {
+            challenge: this.#challenges(sent.scheme, refused.name),
+            headers,
+            problemDetails,
+            cause: refused.cause,
+          });
+    }
+    return this.#pass({ kind: "proceed", principal, headers });
+  }
+
+  #challenges(scheme: string, error?: string): ZitadelChallenge[] {
+    return bindingChallenges({ error }, scheme, this.#options.proofs?.checkers ?? []);
+  }
+
+  #loginRequired(): ZitadelGuardResult {
+    return refuse(401, "login_required", {
+      challenge: this.#challenges(""),
+      problemDetails: this.#options.problemDetails,
+    });
+  }
+
+  #pass(result: ZitadelProceed): ZitadelGuardResult {
+    return this.#callers.includes((result.principal as ZitadelPrincipal).kind)
+      ? result
+      : refuse(403, "permission_missing", { problemDetails: this.#options.problemDetails });
   }
 }
 
@@ -509,6 +577,7 @@ export class ZitadelAllGuards implements ZitadelGuard {
   ): Promise<ZitadelGuardResult> {
     let principal = context?.principal;
     let session = context?.session;
+    const headers = new Headers();
     for (const guard of this.#guards) {
       const result = await guard.decide(request, { ...context, principal, session });
       if (result.kind !== "proceed") {
@@ -516,8 +585,9 @@ export class ZitadelAllGuards implements ZitadelGuard {
       }
       principal = result.principal ?? principal;
       session = result.session ?? session;
+      result.headers?.forEach((value, name) => void headers.append(name, value));
     }
-    return { kind: "proceed", principal, session };
+    return { kind: "proceed", principal, session, headers };
   }
 }
 
@@ -589,7 +659,10 @@ export class ZitadelGuards {
     },
   ): ZitadelGuard {
     // With `callers` or an expectation it is an API route, which is refused and never redirected.
-    const api = options.callers !== undefined || options.expectation !== undefined;
+    const api =
+      options.callers !== undefined ||
+      options.expectation !== undefined ||
+      options.proofs !== undefined;
     const first = api ? this.reject(options) : this.login();
     return new ZitadelPermissionGuard(first, this.#parts.permissions, subject, options);
   }

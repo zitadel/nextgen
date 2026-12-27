@@ -1,3 +1,6 @@
+import { ZitadelAccessToken } from "../../src/credential/credential.ts";
+import { ZitadelDPoPSender } from "../../src/proof/dpop.ts";
+import { fakeSigner } from "../../src/testkit/fakes.ts";
 import { ZitadelAuthZenDecider } from "../../src/authzen/authzen.ts";
 import { ZitadelPrincipal } from "../../src/dialect/dialect.ts";
 import { ZitadelAction } from "../../src/permission/permission.ts";
@@ -227,5 +230,27 @@ describe("EvaluateAllAsksForEveryAnswer", () => {
       { allowed: false },
     ]);
     expect(body().options).toEqual({ evaluations_semantic: "execute_all" });
+  });
+});
+
+describe("ABoundTokenGoesWithAProof", () => {
+  it("sends the DPoP scheme and a proof", async () => {
+    const tokenSource = {
+      token: async () => ZitadelAccessToken.from("at"),
+      proof: new ZitadelDPoPSender(await fakeSigner()),
+    };
+    const seen: Request[] = [];
+    const fetch: typeof globalThis.fetch = async (input, init) => {
+      seen.push(new Request(input, init));
+      return Response.json({ decision: true });
+    };
+    const decider = new ZitadelAuthZenDecider(
+      { issuer: "https://a.example", services: createServices({ fetch }) },
+      { endpoint: "https://pdp.example", tokenSource },
+    );
+    const [answer] = await decider.decide([asked]);
+    expect(answer?.allowed).toBe(true);
+    expect(seen[0]?.headers.get("authorization")).toBe("DPoP at");
+    expect(seen[0]?.headers.get("dpop")).not.toBeNull();
   });
 });

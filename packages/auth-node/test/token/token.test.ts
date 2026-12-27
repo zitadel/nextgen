@@ -7,6 +7,8 @@ import { fakeUser, fakeSigner } from "../../src/testkit/fakes.ts";
 import { ZitadelFakeIssuer } from "../../src/testkit/issuer.ts";
 import type { ZitadelResourceTokenError } from "../../src/token/token.ts";
 import { ZitadelRefreshToken } from "../../src/credential/token.ts";
+import { ZitadelMemoryCache } from "../../src/port/port.ts";
+import type { ZitadelSigner } from "../../src/jose/jose.ts";
 
 async function setup() {
   const issuer = await ZitadelFakeIssuer.create();
@@ -291,5 +293,42 @@ describe("ServiceTokensAreCachedUntilTheyExpire", () => {
     });
     await auth.tokens.service({ projects: [ZitadelProjectId.from("287")] }).token();
     expect(new URLSearchParams(bodies[0]).get("scope")).toContain("project:id:287:aud");
+  });
+});
+
+describe("BoundTokensAreNotSharedBetweenKeys", () => {
+  it("caches one token per key", async () => {
+    const { issuer } = await setup();
+    const cache = new ZitadelMemoryCache({ clock: issuer.clock });
+    let count = 0;
+    issuer.answers.set("/token", () => {
+      count += 1;
+      const bound = { token_type: count === 1 ? "Bearer" : "DPoP" };
+      return Response.json({ access_token: `at-${count}`, expires_in: 3600, ...bound });
+    });
+    const serverMetadata = {
+      issuer: issuer.issuer,
+      tokenEndpoint: `${issuer.issuer}/token`,
+      keysUrl: `${issuer.issuer}/keys`,
+      dpopSigningAlgValuesSupported: ["ES256"],
+    };
+    const config = issuer.config();
+    const token = async (dpop?: ZitadelSigner) => {
+      const auth = new ZitadelAuth(config, {
+        fetch: issuer.fetch,
+        clock: issuer.clock,
+        cache,
+        serverMetadata,
+        ...(dpop && { dpop }),
+      });
+      return (await auth.tokens.service().token()).reveal();
+    };
+    const [first, second] = [await fakeSigner(), await fakeSigner()];
+    expect([await token(), await token(first), await token(second)]).toEqual([
+      "at-1",
+      "at-2",
+      "at-3",
+    ]);
+    expect([await token(first), await token()]).toEqual(["at-2", "at-1"]);
   });
 });

@@ -1,3 +1,4 @@
+import { isSecureUrl } from "../metadata/metadata.ts";
 import type { ZitadelAuthConfig } from "../config/config.ts";
 import { ZitadelAccessToken, ZitadelSecret } from "../credential/credential.ts";
 import { ZitadelClientId, ZitadelIssuer } from "../identifier/identifier.ts";
@@ -175,7 +176,12 @@ export class ZitadelFakeIssuer {
         });
       // For a browser: it logs the user in at once and sends a code back.
       case "/authorize": {
-        const back = new URL(url.searchParams.get("redirect_uri") ?? "");
+        // Only to an application on https, or on the own machine.
+        const target = url.searchParams.get("redirect_uri") ?? "";
+        const back = isSecureUrl(target) ? new URL(target) : undefined;
+        if (back === undefined || back.username || back.password || target.includes("#")) {
+          return Response.json({ error: "invalid_request" }, { status: 400 });
+        }
         const code = crypto.randomUUID();
         this.#codes.set(code, url.searchParams.get("nonce") ?? "");
         back.searchParams.set("code", code);

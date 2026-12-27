@@ -1,6 +1,13 @@
+import {
+  allowsBearer,
+  bindingChallenges,
+  checkBinding,
+  readToken,
+  schemeChecker,
+} from "../proof/dpop.ts";
 import { ZitadelAttributes } from "../telemetry/telemetry.ts";
 import { observe, server } from "../telemetry/channel.ts";
-import { checkProofs, type ZitadelProofChecker } from "../proof/signature.ts";
+import type { ZitadelProofChecker } from "../proof/signature.ts";
 import { type ZitadelAuth, warn } from "../auth.ts";
 import {
   coazKey,
@@ -139,7 +146,7 @@ export interface ZitadelMcpGateOptions {
 // With the question about the server, one call stays within one batch of 20.
 const maxSubscriptions = 19;
 // What a browser needs of an answer, and what it can send.
-const exposedHeaders = "Mcp-Session-Id, WWW-Authenticate";
+const exposedHeaders = "Mcp-Session-Id, WWW-Authenticate, DPoP-Nonce";
 const preflightHeaders: Readonly<Record<string, string>> = {
   "access-control-allow-methods": "GET, POST, DELETE",
   "access-control-allow-headers":
@@ -361,6 +368,15 @@ export class ZitadelMcpGate {
     if (options.callers?.length === 0) {
       throw invalid("callers");
     }
+    const proofs = options.proofs ?? [];
+    // Without bearer tokens nothing is served to a caller without one.
+    if (
+      schemeChecker(proofs) !== undefined &&
+      !allowsBearer(proofs) &&
+      (options.anonymousListing ?? true)
+    ) {
+      throw invalid("anonymousListing");
+    }
     if (options.audiences?.some((audience) => String(audience) !== String(options.resourceUrl))) {
       // Every token for a shared audience works at each server that accepts it.
       warn(invalid("audiences"));
@@ -465,6 +481,7 @@ export class ZitadelMcpGate {
       resource: this.#options.resourceUrl,
       issuers: [this.#auth.issuer],
       scopes: (await this.#scopes()).map((scope) => ZitadelScope.from(scope)),
+      proofs: this.#options.proofs,
     }).toResponse();
 
   /**
@@ -497,7 +514,10 @@ export class ZitadelMcpGate {
     if (scopes.length > 0) {
       response.headers.set(
         "www-authenticate",
-        challenge.replace("resource_metadata=", `scope="${scopes.join(" ")}", resource_metadata=`),
+        challenge.replaceAll(
+          "resource_metadata=",
+          `scope="${scopes.join(" ")}", resource_metadata=`,
+        ),
       );
     }
     return response;
@@ -577,8 +597,18 @@ export class ZitadelMcpGate {
       }
     }
     const { method } = record(parsed);
+    // What the checks of the proof add to every answer, such as a new nonce.
+    const added = new Headers();
+    const answered = (response: Response): Response => {
+      if ([...added.keys()].length === 0) {
+        return response;
+      }
+      const out = new Response(response.body, response);
+      added.forEach((value, name) => void out.headers.append(name, value));
+      return out;
+    };
     if (method !== "tools/call") {
-      return this.#handle(request, url, body, parsed, {});
+      return answered(await this.#handle(request, url, body, parsed, {}, added));
     }
     // A refused call has a span too, with its reason. The tool is only named
     // when the server knows it, because any other name is free text.
@@ -587,7 +617,7 @@ export class ZitadelMcpGate {
       ...server(this.#auth.issuer),
     };
     return observe(ZitadelAttributes.spanMcpCall, attributes, async (published) => {
-      const response = await this.#handle(request, url, body, parsed, published);
+      const response = await this.#handle(request, url, body, parsed, published, added);
       const code =
         this.#refusals.get(response) ??
         (response.status >= 500
@@ -599,12 +629,14 @@ export class ZitadelMcpGate {
         throw new Refused(code, response);
       }
       return response;
-    }).catch((error: unknown) => {
-      if (error instanceof Refused) {
-        return error.response;
-      }
-      throw error;
-    });
+    })
+      .catch((error: unknown) => {
+        if (error instanceof Refused) {
+          return error.response;
+        }
+        throw error;
+      })
+      .then(answered);
   }
 
   async #handle(
@@ -613,26 +645,33 @@ export class ZitadelMcpGate {
     body: Uint8Array<ArrayBuffer> | undefined,
     message: unknown,
     attributes: Record<string, unknown>,
+    added: Headers,
   ): Promise<Response> {
     let parsed = message;
-    const header = request.headers.get("authorization");
-    const found = header === null ? null : /^Bearer +([A-Za-z0-9._~+/=-]+)$/i.exec(header);
-    if (url.searchParams.has("access_token") || (header !== null && found === null)) {
-      return this.#refuse(400, "token_invalid", { error: "invalid_request" });
+    const sent = readToken(request);
+    const { scheme, token } = sent;
+    if (sent.invalid) {
+      return this.#refuse(400, "token_invalid", { error: "invalid_request" }, scheme);
     }
     let principal: ZitadelPrincipal | undefined;
-    if (found?.[1] !== undefined) {
+    if (token !== undefined) {
       try {
-        principal = await this.#verify(found[1], request.signal);
-        await checkProofs(this.#options.proofs ?? [], request, principal.claims);
+        principal = await this.#verify(token, request.signal);
       } catch (error) {
         if (!ZitadelAuthError.is(error)) {
           throw error;
         }
         return error.temporary
           ? this.#response(refuse(503, error.code, { headers: { "retry-after": "1" } }), error.code)
-          : this.#refuse(401, error.code, { error: "invalid_token" });
+          : this.#refuse(401, error.code, { error: "invalid_token" }, scheme);
       }
+      const refused = await this.#checkProofs(request, url, body, scheme, principal, added);
+      if (refused !== undefined) {
+        return refused;
+      }
+    } else if (request.headers.get("authorization")) {
+      // Another scheme is no token, and no call without one either.
+      return this.#refuse(401, "login_required");
     }
     const session = request.headers.get("mcp-session-id");
     const calls = new Map<unknown, ZitadelToolCall>();
@@ -652,7 +691,7 @@ export class ZitadelMcpGate {
         body = new TextEncoder().encode(JSON.stringify(parsed));
       }
       const messages = [parsed];
-      const caller = principal && authInfo(principal, found?.[1] as string);
+      const caller = principal && authInfo(principal, token as string);
       const decisions: { message: Message; mappings: unknown[] }[] = [];
       // The rules can be read in the session, but only in one that is owned.
       const stranger =
@@ -672,7 +711,7 @@ export class ZitadelMcpGate {
         }
         for (const message of targets) {
           const mappings: unknown[] = [];
-          const refused = await this.#check(message, principal, caller, mappings, context);
+          const refused = await this.#check(message, principal, caller, mappings, context, scheme);
           if (refused !== undefined) {
             // A client must learn that its session is gone, so that it starts
             // a new one. Without the session the rules can be unreadable.
@@ -707,7 +746,7 @@ export class ZitadelMcpGate {
     ) {
       return this.#refuse(401, "login_required");
     } else {
-      const refused = principal && this.#checkCaller(principal);
+      const refused = principal && this.#checkCaller(principal, scheme);
       if (refused !== undefined) {
         return refused;
       }
@@ -718,16 +757,21 @@ export class ZitadelMcpGate {
       }
       context = session === null ? undefined : { session, version };
     }
+    const headers = new Headers(request.headers);
+    // The SDK reads the Bearer scheme only, and the proof is already checked.
+    if (scheme === "DPoP") {
+      headers.set("authorization", `Bearer ${token as string}`);
+    }
     const forwarded = new Request(request.url, {
       method: request.method,
-      headers: request.headers,
+      headers,
       signal: request.signal,
       ...(body !== undefined && { body }),
     });
     const run = () =>
       this.#handler.fetch(forwarded, {
         ...(principal !== undefined && {
-          authInfo: authInfo(principal, found?.[1] as string, calls),
+          authInfo: authInfo(principal, token as string, calls),
         }),
         ...(parsed !== undefined && { parsedBody: parsed }),
       });
@@ -754,7 +798,7 @@ export class ZitadelMcpGate {
     return this.#lists.filtered(answer, {
       listing: Object.hasOwn(listings, method) ? listings[method] : undefined,
       principal,
-      listAs: principal && authInfo(principal, found?.[1] as string),
+      listAs: principal && authInfo(principal, token as string),
       context,
       id: record(parsed).id,
       signal: request.signal,
@@ -1007,16 +1051,61 @@ export class ZitadelMcpGate {
     return response;
   }
 
+  // The binding of the token of a call. A checker sees the public address of
+  // the server, wherever the gate is mounted.
+  async #checkProofs(
+    request: Request,
+    url: URL,
+    body: Uint8Array<ArrayBuffer> | undefined,
+    scheme: string,
+    principal: ZitadelPrincipal,
+    added: Headers,
+  ): Promise<Response | undefined> {
+    const proofs = this.#options.proofs ?? [];
+    const path = schemeChecker(proofs) === undefined ? url.pathname : this.#resource.pathname;
+    const seen = new Request(new URL(`${url.origin}${path}${url.search}`), {
+      method: request.method,
+      headers: request.headers,
+      signal: request.signal,
+      ...(body !== undefined && { body }),
+    });
+    const { headers, refusal } = await checkBinding(
+      seen,
+      this.#options.resourceUrl,
+      scheme,
+      principal.claims,
+      proofs,
+    );
+    headers.forEach((value, name) => void added.append(name, value));
+    if (refusal === undefined) {
+      return undefined;
+    }
+    return refusal.status === 503
+      ? this.#response(refuse(503, refusal.code, { headers: { "retry-after": "1" } }), refusal.code)
+      : this.#refuse(401, refusal.code, { error: refusal.name }, scheme);
+  }
+
+  /**
+   * With `bound`, only the DPoP scheme is offered, and it carries the error.
+   */
   #refuse(
     status: 400 | 401 | 403 | 500,
     code: ZitadelErrorCode,
     values?: ZitadelChallengeFields,
+    scheme = "",
+    bound = false,
   ): Response {
+    const fields = { ...values, resourceMetadata: this.#metadataUrl };
+    let challenge: ZitadelChallenge[] | undefined;
     // A 403 without a reason has no challenge, or a client logs in again in a loop.
-    const challenge =
-      status === 401 || values !== undefined
-        ? new ZitadelChallenge({ ...values, resourceMetadata: this.#metadataUrl })
-        : undefined;
+    if (status === 401 || values !== undefined) {
+      const all = bindingChallenges(fields, scheme, this.#options.proofs ?? []);
+      challenge = bound
+        ? all
+            .filter((one) => one.scheme === "DPoP")
+            .map((one) => new ZitadelChallenge({ ...one, ...fields, scheme: "DPoP" }))
+        : all;
+    }
     // Only a broken rule has a body, the fault is in the server.
     return this.#response(
       refuse(status, code, { challenge, problemDetails: status === 500 }),
@@ -1027,16 +1116,19 @@ export class ZitadelMcpGate {
   /**
    * The checks of every call with a token, before any rule.
    */
-  #checkCaller(principal: ZitadelPrincipal): Response | undefined {
+  #checkCaller(principal: ZitadelPrincipal, scheme = "", bound = false): Response | undefined {
     if (!this.#callers.includes(principal.kind)) {
       return this.#refuse(403, "permission_missing");
     }
     const scopes = this.#options.scopes ?? [];
     if (!scopes.every((scope) => principal.hasScope(scope))) {
-      return this.#refuse(403, "permission_missing", {
-        error: "insufficient_scope",
-        scope: scopes.map(String),
-      });
+      return this.#refuse(
+        403,
+        "permission_missing",
+        { error: "insufficient_scope", scope: scopes.map(String) },
+        scheme,
+        bound,
+      );
     }
     return undefined;
   }
@@ -1047,6 +1139,7 @@ export class ZitadelMcpGate {
     listAs: ZitadelMcpAuthInfo | undefined,
     mappings: unknown[],
     context: Context | undefined,
+    scheme: string,
   ): Promise<Response | undefined> {
     const method = message.method;
     const params = record(message.params);
@@ -1065,7 +1158,7 @@ export class ZitadelMcpGate {
         (this.#options.anonymousListing ?? true) &&
         (open.has(method) || method.startsWith("notifications/"));
       if (principal !== undefined) {
-        return this.#checkCaller(principal);
+        return this.#checkCaller(principal, scheme);
       }
       // A caller without a token has no subject for the decision point.
       // A list is cut down to the open entries, so it needs no decision.
@@ -1144,11 +1237,23 @@ export class ZitadelMcpGate {
             "server_unavailable",
           );
     }
-    if (principal === undefined && mappings.length > 0) {
-      return this.#refuse(401, "login_required");
+    const proofs = this.#options.proofs ?? [];
+    // A rule that the proofs of the gate cannot serve.
+    const unprovable = entries.some(
+      (access) =>
+        (access.proof === "dpop" && schemeChecker(proofs) === undefined) ||
+        (access.public === true && !allowsBearer(proofs)),
+    );
+    if (principal === undefined && (mappings.length > 0 || unprovable)) {
+      const bound = entries.some((access) => access.proof === "dpop");
+      return this.#refuse(401, "login_required", undefined, scheme, bound);
+    }
+    if (unprovable) {
+      warn(new ZitadelAuthError("config_invalid", { field: "access" }));
+      return this.#refuse(500, "config_invalid");
     }
     for (const access of entries) {
-      const refused = this.#apply(access, principal, record(params.arguments), named.list);
+      const refused = this.#apply(access, principal, record(params.arguments), named.list, scheme);
       if (refused !== undefined) {
         return refused;
       }
@@ -1207,10 +1312,12 @@ export class ZitadelMcpGate {
     principal: ZitadelPrincipal | undefined,
     args: Message,
     list: keyof Rules,
+    scheme: string,
   ): Response | undefined {
     if (access.public === true) {
-      return principal === undefined ? undefined : this.#checkCaller(principal);
+      return principal === undefined ? undefined : this.#checkCaller(principal, scheme);
     }
+    const bound = access.proof === "dpop";
     const scopes = [
       ...new Set([...(this.#options.scopes ?? []).map(String), ...(access.scopes ?? [])]),
     ];
@@ -1220,6 +1327,18 @@ export class ZitadelMcpGate {
         401,
         "login_required",
         scope === "" ? undefined : { scope: scope.split(" ") },
+        scheme,
+        bound,
+      );
+    }
+    // A token that reached this point with the DPoP scheme is bound and proven.
+    if (bound && scheme !== "DPoP") {
+      return this.#refuse(
+        401,
+        "proof_invalid",
+        { error: "invalid_token", ...(scope !== "" && { scope: scope.split(" ") }) },
+        scheme,
+        true,
       );
     }
     if (!this.#isCaller(access, principal) || !hasRole(access, principal)) {
@@ -1237,18 +1356,22 @@ export class ZitadelMcpGate {
       return this.#refuse(403, "permission_missing");
     }
     if (!scopes.every((one) => principal.hasScope(ZitadelScope.from(one)))) {
-      return this.#refuse(403, "permission_missing", {
-        error: "insufficient_scope",
-        scope: scope.split(" "),
-      });
+      return this.#refuse(
+        403,
+        "permission_missing",
+        { error: "insufficient_scope", scope: scope.split(" ") },
+        scheme,
+        bound,
+      );
     }
-    return this.#checkLogin(access, principal, scopes);
+    return this.#checkLogin(access, principal, scopes, scheme);
   }
 
   #checkLogin(
     access: ZitadelAccess,
     principal: ZitadelPrincipal,
     scopes: readonly string[],
+    scheme = "",
   ): Response | undefined {
     const login = access.login;
     if (
@@ -1276,12 +1399,18 @@ export class ZitadelMcpGate {
       return undefined;
     }
     const acr = login.acr?.length ? login.acr : login.mfa ? mfaAcrValues : [];
-    return this.#refuse(401, "assurance_required", {
-      error: "insufficient_user_authentication",
-      ...(scopes.length > 0 && { scope: scopes }),
-      ...(acr.length > 0 && { acrValues: acr }),
-      ...(login.maxAgeSeconds !== undefined && { maxAgeSeconds: login.maxAgeSeconds }),
-    });
+    return this.#refuse(
+      401,
+      "assurance_required",
+      {
+        error: "insufficient_user_authentication",
+        ...(scopes.length > 0 && { scope: scopes }),
+        ...(acr.length > 0 && { acrValues: acr }),
+        ...(login.maxAgeSeconds !== undefined && { maxAgeSeconds: login.maxAgeSeconds }),
+      },
+      scheme,
+      access.proof === "dpop",
+    );
   }
 
   /**

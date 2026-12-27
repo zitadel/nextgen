@@ -311,6 +311,7 @@ The library reads no other variable. `ZITADEL_SIGNING_KEY` in the examples is a 
 | `algorithms` | Signature algorithms. |
 | `authorizeSteps` | Extra parameters of the login request. |
 | `proofSender` | Adds a proof to each call with a token. |
+| `dpop` | A signing key for ES256 or EdDSA. Token requests and `authorizedFetch` then send DPoP proofs. Not with `proofSender`. |
 | `loginHooks` | Your rules at login. |
 | `logoutReceivers` | Receivers by path below the auth routes. |
 | `tokenVerifier` | Replaces the token checks. |
@@ -361,9 +362,9 @@ The library reads no other variable. `ZITADEL_SIGNING_KEY` in the examples is a 
 | `proofs` | Extra proofs. Each one must pass. |
 | `problemDetails` | Answer with problem details (RFC 9457). |
 
-`guards.login` takes `signIn`, and `guards.signedOut` takes the path for signed-in users. `guards.reject`, `guards.role` and `guards.scope` take `callers`, `expectation` and `problemDetails`. `guards.role` also takes `team`. `guards.actor` takes `allowed`.
+`guards.login` takes `signIn`, and `guards.signedOut` takes the path for signed-in users. `guards.reject`, `guards.role` and `guards.scope` take `callers`, `expectation` and `problemDetails`. `guards.reject` also takes `proofs`, with the public `address` of the API and its `checkers`. `guards.role` also takes `team`. `guards.actor` takes `allowed`.
 
-`ZitadelRemoteVerifier` takes `cacheForSeconds` and `dialect`, and it needs `exp` in each introspection answer. `ZitadelHttpSignatureChecker` takes `clock`, `maxAgeSeconds` and `replay` (on by default, `false` turns it off). `ZitadelHttpSignatureSender` takes `clock` and `tag`. `ZitadelWebhookVerifier` takes `toleranceSeconds`, `bodyLimit`, `decrypter`, `replay` and `keys`.
+`ZitadelRemoteVerifier` takes `cacheForSeconds` and `dialect`, and it needs `exp` in each introspection answer. `ZitadelHttpSignatureChecker` takes `clock`, `maxAgeSeconds` and `replay` (on by default, `false` turns it off). `ZitadelHttpSignatureSender` takes `clock` and `tag`. `ZitadelDPoPChecker` takes `algorithms`, `windowSeconds`, `nonce`, `allowBearer` and `clock` (see [stolen token protection](docs/stolen-token-protection.md)). `ZitadelDPoPSender` takes `clock`. `ZitadelWebhookVerifier` takes `toleranceSeconds`, `bodyLimit`, `decrypter`, `replay` and `keys`.
 
 ### Tokens
 

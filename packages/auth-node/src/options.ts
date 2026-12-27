@@ -1,7 +1,7 @@
 import type { ZitadelAuthorizeStep } from "./authorize/authorize.ts";
 import type { ZitadelCredential } from "./credential/credential.ts";
 import type { ZitadelDialect, ZitadelTokenVerifier } from "./dialect/dialect.ts";
-import type { ZitadelAlgorithm, ZitadelPublicKey } from "./jose/jose.ts";
+import type { ZitadelAlgorithm, ZitadelPublicKey, ZitadelSigner } from "./jose/jose.ts";
 import type { ZitadelGuard } from "./guard/guard.ts";
 import type { ZitadelLoginHook } from "./login/login.ts";
 import type { ZitadelLogoutReceiver } from "./logout/logout.ts";
@@ -57,6 +57,11 @@ export interface ZitadelAuthOptions {
    * Adds a proof to each call with a token, such as an HTTP signature.
    */
   readonly proofSender?: ZitadelProofSender | undefined;
+  /**
+   * Binds the tokens of the application to this ES256 or EdDSA key, with DPoP
+   * (RFC 9449). It cannot go with `proofSender`.
+   */
+  readonly dpop?: ZitadelSigner | undefined;
   readonly loginHooks?: readonly ZitadelLoginHook[] | undefined;
   /**
    * By the path below the auth routes. Default: back-channel logout, if the store has an index.

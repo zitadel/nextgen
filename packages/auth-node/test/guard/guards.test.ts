@@ -3,11 +3,16 @@ import type { ZitadelAuthConfig } from "../../src/config/config.ts";
 import { ZitadelSecret } from "../../src/credential/credential.ts";
 import { ZitadelAuthError } from "../../src/failure/failure.ts";
 import { wrap, type ZitadelGuard } from "../../src/guard/guard.ts";
-import { ZitadelAllGuards } from "../../src/guard/guards.ts";
+import { ZitadelAllGuards, ZitadelGuards, ZitadelRejectGuard } from "../../src/guard/guards.ts";
+import { ZitadelAccessToken } from "../../src/credential/credential.ts";
+import { ZitadelV4Dialect } from "../../src/dialect/dialect.ts";
+import { ZitadelMemoryCache, systemClock } from "../../src/port/port.ts";
+import { ZitadelDPoPChecker, ZitadelDPoPSender } from "../../src/proof/dpop.ts";
+import { ZitadelReplayGuard } from "../../src/proof/replay.ts";
 import { ZitadelProjectId, ZitadelRole, ZitadelScope } from "../../src/identifier/identifier.ts";
 import { ZitadelAction, ZitadelObjectRef } from "../../src/permission/permission.ts";
 import type { ZitadelAuthOptions } from "../../src/options.ts";
-import { fakeUser } from "../../src/testkit/fakes.ts";
+import { fakeSigner, fakeUser } from "../../src/testkit/fakes.ts";
 import { ZitadelFakeIssuer } from "../../src/testkit/issuer.ts";
 import { diagnostics, type ZitadelOperation } from "../../src/telemetry/channel.ts";
 
@@ -396,5 +401,97 @@ describe("ASignedOutGuardNeedsALocalTarget", () => {
   it("refuses another site", () => {
     const { guards } = hosted(200);
     expect(() => guards.signedOut("//evil.example")).toThrow("config_invalid (redirectTo)");
+  });
+});
+
+const api = "https://orders.example.com" as never;
+
+async function proofSetup() {
+  const sender = new ZitadelDPoPSender(await fakeSigner());
+  const claims = {
+    sub: "ada",
+    auth_time: 1_700_000_000,
+    cnf: { jkt: await sender.thumbprint() },
+  };
+  const verifier = {
+    verify: async (token: ZitadelAccessToken) => new ZitadelV4Dialect().principal(claims, token),
+  };
+  const parts = { verifier, clock: systemClock, dialect: new ZitadelV4Dialect() } as never;
+  const checker = new ZitadelDPoPChecker(new ZitadelReplayGuard(new ZitadelMemoryCache()));
+  const expectation = { issuer: "https://id.example.com" as never, audiences: [api] as never };
+  const serve = (guard: ZitadelGuard, request: Request) =>
+    wrap(guard, async () => new Response("ok"))(request);
+  const signed = () =>
+    sender.prove(new Request(`${api}/orders`), ZitadelAccessToken.from("at"), undefined);
+  return { parts, checker, expectation, serve, signed };
+}
+
+describe("ARejectGuardChecksProofs", () => {
+  const bearer = () => new Request(`${api}/orders`, { headers: { authorization: "Bearer at" } });
+  type Setup = Awaited<ReturnType<typeof proofSetup>>;
+  const proven = (s: Setup) =>
+    new ZitadelRejectGuard(s.parts, {
+      expectation: s.expectation,
+      proofs: { address: api, checkers: [s.checker] },
+    });
+  const plain = (s: Setup) => new ZitadelRejectGuard(s.parts, { expectation: s.expectation });
+
+  it.each<[string, typeof proven, (s: Setup) => Promise<Request> | Request, number, RegExp]>([
+    ["a proven token", proven, (s) => s.signed(), 200, /^$/],
+    ["a bound token as bearer", proven, bearer, 401, /^DPoP error="invalid_token"/],
+    ["a bound bearer token, no proofs", plain, bearer, 401, /^Bearer error="invalid_token"/],
+    ["DPoP without a checker", plain, (s) => s.signed(), 401, /^Bearer error="invalid_token"/],
+    ["no token", proven, () => new Request(`${api}/orders`), 401, /^DPoP algs=/],
+  ])("answers %s", async (_name, guard, request, status, says) => {
+    const s = await proofSetup();
+    const response = await s.serve(guard(s), await request(s));
+    expect(response.status).toBe(status);
+    expect(response.headers.get("www-authenticate") ?? "").toMatch(says);
+  });
+
+  it.each([
+    ["no expectation", false, api, true],
+    ["plain http", true, "http://orders.example.com" as never, true],
+    ["no checker", true, api, false],
+    ["a missing checker", true, api, undefined],
+  ])("refuses to build with %s", async (_name, expects, address, checks) => {
+    const s = await proofSetup();
+    const checkers = checks === undefined ? [undefined as never] : checks ? [s.checker] : [];
+    expect(
+      () =>
+        new ZitadelRejectGuard(s.parts, {
+          ...(expects && { expectation: s.expectation }),
+          proofs: { address, checkers },
+        }),
+    ).toThrow("config_invalid (proofs)");
+  });
+
+  it("refuses a role guard of an API to redirect", async () => {
+    const s = await proofSetup();
+    const guards = new ZitadelGuards({
+      ...(s.parts as object),
+      permissions: { canAnswer: () => true },
+    } as never);
+    const guard = guards.scope(ZitadelScope.from("a"), {
+      expectation: s.expectation,
+      proofs: { address: api, checkers: [s.checker] },
+    });
+    const response = await s.serve(guard, bearer());
+    expect(response.status).toBe(401);
+  });
+});
+
+describe("AllKeepsTheHeadersOfEveryGuard", () => {
+  const adding = (name: string): ZitadelGuard => ({
+    decide: async () => ({ kind: "proceed", headers: new Headers({ [name]: "1" }) }),
+  });
+
+  it("adds the headers of both guards", async () => {
+    const all = new ZitadelAllGuards(adding("dpop-nonce"), adding("x-other"));
+    const response = await wrap(all, async () => new Response())(new Request(url));
+    expect([response.headers.get("dpop-nonce"), response.headers.get("x-other")]).toEqual([
+      "1",
+      "1",
+    ]);
   });
 });

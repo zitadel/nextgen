@@ -26,3 +26,19 @@ describe("ParseRule", () => {
     expect(() => parseAccess(value)).toThrow("config_invalid (access)");
   });
 });
+
+describe("RuleWritesTheProof", () => {
+  it("writes and reads it", () => {
+    const written = rule({ proof: "dpop" });
+    expect(written).toEqual({ "com.zitadel/access": { proof: "dpop" } });
+    expect(parseAccess(written["com.zitadel/access"])).toEqual({ proof: "dpop" });
+  });
+
+  it.each([["mtls"], [""], ["DPoP"], [true], [null]])("refuses the proof %j", (proof) => {
+    expect(() => parseAccess({ proof })).toThrow("config_invalid (access)");
+  });
+
+  it("refuses a public rule with a proof", () => {
+    expect(() => parseAccess({ public: true, proof: "dpop" })).toThrow("config_invalid (access)");
+  });
+});

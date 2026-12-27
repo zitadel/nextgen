@@ -1,10 +1,69 @@
 # Stolen token protection
 
+A token is bound when only the holder of a private key can use it. The library has two ways to do that. DPoP (RFC 9449) is the standard one, which a Zitadel server and many clients understand. Signed requests (RFC 9421) also cover the body.
+
+## DPoP
+
+A proof is a small signed token in the `DPoP` header. It names the method and the address of one request. The token goes with the scheme `DPoP` in place of `Bearer`.
+
+### Send
+
+Give the application a key for ES256 or EdDSA with the option `dpop`. The token requests then carry proofs, and so does `authorizedFetch`. Keep the key as long as you keep the tokens, because a token only works with the key that it was bound to. Servers that share a token cache need the same key.
+
+```ts
+import { ZitadelAuth, ZitadelAuthConfig } from "@zitadel/auth";
+import type { ZitadelSigner } from "@zitadel/auth/jose";
+import { authorizedFetch } from "@zitadel/auth/token";
+
+declare const signer: ZitadelSigner;
+
+const auth = new ZitadelAuth(ZitadelAuthConfig.fromEnv(process.env), { dpop: signer });
+export const api = authorizedFetch(auth.tokens.service());
+```
+
+The server must list the algorithm in `dpop_signing_alg_values_supported`, and it must answer with `token_type` `DPoP`. A `Bearer` answer is an error, so that a token is never used without its binding. When a server asks for a nonce, the request is sent once more. A request body that cannot be read again is not sent again.
+
+A session of the hosted login and the MCP client do not send proofs.
+
+### Check
+
+The checker needs a replay guard, which refuses a proof that was used before. If you run several servers, give them one shared cache.
+
+```ts
+import type { ZitadelAuth } from "@zitadel/auth";
+import { ZitadelResourceUrl } from "@zitadel/auth/identifier";
+import { ZitadelDPoPChecker, ZitadelReplayGuard } from "@zitadel/auth/proof";
+
+declare const auth: ZitadelAuth;
+
+const dpop = new ZitadelDPoPChecker(new ZitadelReplayGuard(auth.services.cache));
+export const orders = auth.resource(ZitadelResourceUrl.from("https://orders.example.com"), {
+  proofs: [dpop],
+});
+```
+
+The same checker works with `proofs` on a reject guard and on `ZitadelMcpGate`.
+
+Check the proof of a request only one time. In `guards.all`, put one guard that checks proofs first. Add guards that read the caller, such as a role or a step-up guard, after it. A second guard that checks proofs refuses the request, because the proof was used.
+
+By default a token must come with a proof. These options change the checker:
+
+- `allowBearer: true` also accepts tokens that are not bound. A bound token is still refused as `Bearer`.
+- `algorithms` sets the accepted algorithms.
+- `windowSeconds` sets how old a proof can be. The default is 300.
+- `nonce: sealer` makes a client put a value of the server into its proof.
+
+The API compares the address in the proof with the public address that you gave to the library. It does not read the `Host` header. The path is the path of the request that the guard sees. If a router removes a prefix before the guard, the address does not match, so put the guard in front of that router.
+
+## Signed requests
+
 A signature on the request proves that the sender has a private key (RFC 9421). A stolen token is then not enough.
 
 The sender signs each request with `ZitadelHttpSignatureSender` from `@zitadel/auth/proof`. The API checks the signature.
 
-A token with a `cnf` claim is bound to a key. It passes only a checker with `bindsKey`, such as `ZitadelHttpSignatureChecker`, and only if the signing key has the thumbprint in `cnf.jkt`. Your own checker sets `bindsKey: true` only if it does this check.
+A token with a `cnf` claim is bound to a key. It passes only a checker with `bindsKey`, such as `ZitadelHttpSignatureChecker`, and only if the signing key has the thumbprint in `cnf.jkt`. If the API also has a DPoP checker, the DPoP checker alone compares `cnf.jkt`. Your own checker sets `bindsKey: true` only if it does this check.
+
+The signature must cover the public address of the API. A guard of a resource does not read the `Host` header.
 
 The checker refuses a signature that was used before. It keeps them in the memory of one process. With several servers, pass `replay: new ZitadelReplayGuard(auth.services.cache)` with a shared cache. `replay: false` turns the check off.
 

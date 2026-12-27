@@ -1,3 +1,11 @@
+import { ZitadelSealer, ZitadelSecret } from "../../src/credential/credential.ts";
+import { ZitadelDPoPChecker, ZitadelDPoPSender } from "../../src/proof/dpop.ts";
+import { ZitadelReplayGuard } from "../../src/proof/replay.ts";
+import {
+  ZitadelHttpSignatureChecker,
+  ZitadelHttpSignatureSender,
+} from "../../src/proof/signature.ts";
+import { fakeSigner, testSecret } from "../../src/testkit/fakes.ts";
 import { ZitadelAttributes } from "../../src/telemetry/telemetry.ts";
 import { diagnostics } from "../../src/telemetry/channel.ts";
 import { readFileSync } from "node:fs";
@@ -17,7 +25,7 @@ import {
   ZitadelScope,
 } from "../../src/identifier/identifier.ts";
 import { rule } from "../../src/mcp/rule.ts";
-import type { ZitadelAccessToken } from "../../src/credential/credential.ts";
+import { ZitadelAccessToken } from "../../src/credential/credential.ts";
 import { ZitadelV5Dialect, ZitadelPrincipal } from "../../src/dialect/dialect.ts";
 import { caller, ZitadelMcpGate, type ZitadelMcpGateOptions } from "../../src/mcp/gate.ts";
 import { ZitadelMemoryCache } from "../../src/port/port.ts";
@@ -1390,7 +1398,7 @@ describe("AnotherSiteIsRefused", () => {
       "access-control-allow-headers":
         "Authorization, Content-Type, Accept, DPoP, Last-Event-ID, Mcp-Session-Id, " +
         "Mcp-Protocol-Version, Mcp-Method, Mcp-Name",
-      "access-control-expose-headers": "Mcp-Session-Id, WWW-Authenticate",
+      "access-control-expose-headers": "Mcp-Session-Id, WWW-Authenticate, DPoP-Nonce",
       "access-control-max-age": "600",
       vary: "Origin",
     });
@@ -1410,7 +1418,7 @@ describe("AnotherSiteIsRefused", () => {
       expect(response.status).toBe(status);
       expect(response.headers.get("access-control-allow-origin")).toBe("https://app.example");
       expect(response.headers.get("access-control-expose-headers")).toBe(
-        "Mcp-Session-Id, WWW-Authenticate",
+        "Mcp-Session-Id, WWW-Authenticate, DPoP-Nonce",
       );
       expect(response.headers.get("vary")).toContain("Origin");
     },
@@ -1909,5 +1917,216 @@ describe("AClaimedSessionClosesItsAnonymousStream", () => {
     await send(null);
     expect(ended()).toBe(false);
     await reader.cancel();
+  });
+});
+
+// A gate with one entry that needs DPoP, a plain one and a public one.
+async function dpopGate(
+  checker: Omit<ConstructorParameters<typeof ZitadelDPoPChecker>[1], "clock"> | false,
+  options: Partial<ZitadelMcpGateOptions> = {},
+) {
+  const made = () => {
+    const server = new McpServer({ name: "billing", version: "1" });
+    const tool = (name: string, meta?: Record<string, unknown>) =>
+      server.registerTool(name, { ...(meta && { _meta: meta }) }, async (context) => ({
+        content: [{ type: "text" as const, text: `caller=${caller(context)?.id ?? "anonymous"}` }],
+      }));
+    tool("pay", rule({ proof: "dpop", scopes: ["pay"] }));
+    tool("proof", rule({ proof: "dpop" }));
+    tool("plain");
+    tool("open", rule({ public: true }));
+    return server;
+  };
+  const issuer = await ZitadelFakeIssuer.create();
+  const auth = new ZitadelAuth(issuer.config(), { fetch: issuer.fetch, clock: issuer.clock });
+  const proofs = checker
+    ? [
+        new ZitadelDPoPChecker(
+          new ZitadelReplayGuard(new ZitadelMemoryCache({ clock: issuer.clock })),
+          { clock: issuer.clock, ...checker },
+        ),
+      ]
+    : [];
+  const gate = new ZitadelMcpGate(auth, createMcpHandler(made), {
+    resourceUrl: ZitadelResourceUrl.from(url),
+    audiences: [ZitadelAudience.from(issuer.clientId)],
+    proofs,
+    ...options,
+  });
+  const sender = new ZitadelDPoPSender(await fakeSigner(), { clock: issuer.clock });
+  const bound = await issuer.token({ cnf: { jkt: await sender.thumbprint() } });
+  const bearer = await issuer.token({ sub: "bob" });
+  const call = async (
+    scheme: string,
+    token: string,
+    name: string,
+    origin = url,
+    nonce?: string,
+  ) => {
+    const request = new Request(origin, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        accept: "application/json, text/event-stream",
+        ...(scheme === "Bearer" && { authorization: `Bearer ${token}` }),
+      },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name } }),
+    });
+    if (scheme === "DPoP") {
+      const signed = await sender.prove(
+        new Request(url, { method: "POST" }),
+        ZitadelAccessToken.from(token),
+        nonce,
+      );
+      request.headers.set("authorization", `DPoP ${token}`);
+      request.headers.set("dpop", signed.headers.get("dpop") as string);
+    }
+    const response = await gate.fetch(request);
+    return {
+      status: response.status,
+      headers: response.headers,
+      says: `${response.headers.get("www-authenticate") ?? ""}\n${await response.text()}`,
+    };
+  };
+  return { gate, issuer, bound, bearer, call };
+}
+
+describe("AToolThatNeedsDPoP", () => {
+  it.each<[string, string, "bound" | "bearer" | "", string, number, string, string]>([
+    ["a proven call", "DPoP", "bound", "proof", 200, "caller=user-1", ""],
+    ["a plain tool", "DPoP", "bound", "plain", 200, "caller=user-1", ""],
+    ["bearer on a plain tool", "Bearer", "bearer", "plain", 200, "caller=bob", ""],
+    ["a public tool", "", "", "open", 200, "caller=anonymous", ""],
+    ["a bearer token", "Bearer", "bearer", "proof", 401, 'DPoP error="invalid_token"', "Bearer "],
+    ["no token", "", "", "proof", 401, 'DPoP scope="pay", resource_metadata=', "Bearer "],
+    ["a stolen token", "Bearer", "bound", "open", 401, 'Bearer error="invalid_token"', "caller="],
+    [
+      "a missing scope",
+      "DPoP",
+      "bound",
+      "pay",
+      403,
+      'DPoP error="insufficient_scope", scope="pay"',
+      "Bearer ",
+    ],
+    ["no token, plain tool", "", "", "plain", 401, 'Bearer scope="pay", resource_metadata=', ""],
+  ])("answers %s", async (_name, scheme, token, tool, status, says, not) => {
+    const app = await dpopGate({ allowBearer: true });
+    const result = await app.call(scheme, token ? app[token] : "", tool);
+    expect(result.status).toBe(status);
+    expect(result.says).toContain(says);
+    if (not) {
+      expect(result.says).not.toContain(not);
+    }
+  });
+
+  it("checks the proof against the address of the server, wherever it is mounted", async () => {
+    const app = await dpopGate({ allowBearer: true });
+    const result = await app.call("DPoP", app.bound, "proof", "https://mcp.example.com/other");
+    expect(result.status).toBe(200);
+  });
+
+  it("lets a browser read the nonce", async () => {
+    const nonce = new ZitadelSealer([ZitadelSecret.from(testSecret)]);
+    const app = await dpopGate({ allowBearer: true, nonce });
+    const result = await app.call("DPoP", app.bound, "proof");
+    expect(result.status).toBe(401);
+    expect(result.says).toContain('DPoP error="use_dpop_nonce"');
+    expect(result.headers.get("dpop-nonce")).not.toBeNull();
+    const response = await app.gate.fetch(
+      new Request(url, { method: "DELETE", headers: { origin: "https://mcp.example.com" } }),
+    );
+    expect(response.headers.get("access-control-expose-headers")).toContain("DPoP-Nonce");
+  });
+
+  it("sends a new nonce with a served call and with a refusal", async () => {
+    const nonce = new ZitadelSealer([ZitadelSecret.from(testSecret)]);
+    const app = await dpopGate({ allowBearer: true, nonce });
+    const first = await app.call("DPoP", app.bound, "proof");
+    const sealed = first.headers.get("dpop-nonce") as string;
+    app.issuer.clock.advance(200);
+    const served = await app.call("DPoP", app.bound, "proof", url, sealed);
+    expect(served.status).toBe(200);
+    expect(served.headers.get("dpop-nonce")).not.toBeNull();
+    const refused = await app.call("DPoP", app.bound, "pay", url, sealed);
+    expect(refused.status).toBe(403);
+    expect(refused.headers.get("dpop-nonce")).not.toBeNull();
+  });
+
+  it("takes an empty Authorization header as none", async () => {
+    const app = await dpopGate({ allowBearer: true });
+    const response = await app.gate.fetch(
+      new Request(url, {
+        method: "POST",
+        headers: {
+          authorization: "",
+          "content-type": "application/json",
+          accept: "application/json, text/event-stream",
+        },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 1,
+          method: "tools/call",
+          params: { name: "open" },
+        }),
+      }),
+    );
+    expect(response.status).toBe(200);
+  });
+
+  it("leaves a signed body to a checker of signatures", async () => {
+    const signer = await fakeSigner();
+    const issuer = await ZitadelFakeIssuer.create();
+    const auth = new ZitadelAuth(issuer.config(), { fetch: issuer.fetch, clock: issuer.clock });
+    const gate = new ZitadelMcpGate(auth, createMcpHandler(server), {
+      resourceUrl: ZitadelResourceUrl.from(url),
+      audiences: [ZitadelAudience.from(issuer.clientId)],
+      proofs: [new ZitadelHttpSignatureChecker([signer.publicKey()], { clock: issuer.clock })],
+    });
+    const signed = await new ZitadelHttpSignatureSender(signer, { clock: issuer.clock }).prove(
+      new Request(url, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          accept: "application/json, text/event-stream",
+        },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+      }),
+      ZitadelAccessToken.from(await issuer.token()),
+      undefined,
+    );
+    expect((await gate.fetch(signed)).status).toBe(200);
+  });
+});
+
+describe("AGateWithoutBearerTokens", () => {
+  it("refuses to build with anonymous listing", async () => {
+    await expect(dpopGate({})).rejects.toThrow("config_invalid (anonymousListing)");
+  });
+
+  it.each<[string, string, "bound" | "bearer" | "", string, number, string]>([
+    ["a proven call", "DPoP", "bound", "plain", 200, "caller=user-1"],
+    ["a public rule", "DPoP", "bound", "open", 500, ""],
+    ["a bearer token", "Bearer", "bearer", "plain", 401, 'DPoP error="invalid_token"'],
+    ["no token", "", "", "open", 401, 'DPoP scope="pay", resource_metadata='],
+  ])("answers %s", async (_name, scheme, token, tool, status, says) => {
+    const app = await dpopGate({}, { anonymousListing: false });
+    const result = await app.call(scheme, token ? app[token] : "", tool);
+    expect(result.status).toBe(status);
+    expect(result.says).toContain(says);
+    expect(result.says).not.toContain("Bearer ");
+  });
+
+  it("says in its document that tokens must be bound", async () => {
+    const app = await dpopGate({}, { anonymousListing: false });
+    const document = await (await app.gate.metadata()).json();
+    expect(document).toMatchObject({ dpop_bound_access_tokens_required: true });
+  });
+});
+
+describe("ADPoPRuleNeedsAChecker", () => {
+  it("answers 500 for a rule that no checker can serve", async () => {
+    const app = await dpopGate(false);
+    expect((await app.call("Bearer", app.bearer, "proof")).status).toBe(500);
   });
 });

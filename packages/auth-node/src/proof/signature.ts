@@ -42,29 +42,6 @@ export interface ZitadelProofChecker {
   check(request: Request, claims: ZitadelClaims, options?: ZitadelCallOptions): Promise<Headers>;
 }
 
-/**
- * Runs every checker. A token that is bound to a key is never accepted as a
- * bearer token, so one of them must bind the key to the token.
- *
- * @throws ZitadelAuthError `proof_invalid` or `proof_repeated`.
- * @example
- * ```ts
- * await checkProofs(proofs, request, principal.claims);
- * ```
- */
-export async function checkProofs(
-  proofs: readonly ZitadelProofChecker[],
-  request: Request,
-  claims: ZitadelClaims,
-): Promise<void> {
-  if (claims.cnf !== undefined && !proofs.some((checker) => checker.bindsKey === true)) {
-    throw new ZitadelAuthError("proof_invalid", {});
-  }
-  for (const checker of proofs) {
-    await checker.check(request, claims, { signal: request.signal });
-  }
-}
-
 const maxBody = 1 << 20;
 const label = "sig1";
 const standard = "RFC 9421";

@@ -309,3 +309,21 @@ describe("AHostedLogoutClearsTheCookieWhenTheServerIsDown", () => {
     ]);
   });
 });
+
+describe("LogoutOnlyReturnsToThisSite", () => {
+  it.each([
+    ["/orders?page=2", "/orders?page=2"],
+    ["/", "/"],
+    ["//evil.example.com", "/"],
+    ["/\\evil.example.com", "/"],
+    ["/%2F%2Fevil.example.com", "/"],
+    ["/%5Cevil.example.com", "/"],
+    ["https://evil.example.com/a", "/"],
+    ["javascript:alert(1)", "/"],
+    ["orders", "/"],
+  ])("returns from %s to %s", async (returnTo, location) => {
+    const { auth } = await setup();
+    const request = new Request("https://app.example.com/logout");
+    await expect(auth.logout.start(request, { returnTo })).resolves.toMatchObject({ location });
+  });
+});

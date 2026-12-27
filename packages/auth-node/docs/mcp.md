@@ -55,6 +55,28 @@ A browser request must come from an allowed `Origin`, else it gets 403. The orig
 
 One `subscriptions/listen` call can name 19 resources at most. A server session belongs to the caller who opened it. Anybody else gets 404. A session that was opened without a token goes to the first caller who sends a token, so a client can log in without a new session. That also ends the GET stream that was opened without a token. After that, each other caller gets 404, also one without a token. Several servers need a shared cache and a shared locker for this.
 
+## Bound tokens
+
+A gate can ask for a DPoP proof on each request with a token. See [stolen token protection](./stolen-token-protection.md).
+
+```ts
+import type { ZitadelAuth } from "@zitadel/auth";
+import { ZitadelResourceUrl } from "@zitadel/auth/identifier";
+import { ZitadelMcpGate, type ZitadelMcpHandler } from "@zitadel/auth/mcp";
+import { ZitadelDPoPChecker, ZitadelReplayGuard } from "@zitadel/auth/proof";
+
+declare const auth: ZitadelAuth;
+declare const handler: ZitadelMcpHandler;
+
+const replay = new ZitadelReplayGuard(auth.services.cache);
+export const gate = new ZitadelMcpGate(auth, handler, {
+  resourceUrl: ZitadelResourceUrl.from("https://api.example.com/mcp"),
+  proofs: [new ZitadelDPoPChecker(replay, { allowBearer: true })],
+});
+```
+
+To require a proof for some entries only, allow bearer tokens and give those entries the rule `{ proof: "dpop" }`. To require it for every request, leave out `allowBearer` and set `anonymousListing: false`. The gate refuses to start without it. An entry with a DPoP rule needs a checker, else a call gets 500.
+
 ## Connect to a protected server
 
 ```ts

@@ -22,7 +22,7 @@ A JWT token is checked with the keys of the issuer. An opaque token is checked a
 
 ## Require signed requests
 
-See [stolen token protection](./stolen-token-protection.md).
+To accept only tokens that a stolen copy cannot use, add a checker with `proofs`. See [stolen token protection](./stolen-token-protection.md).
 
 ## Check webhooks of ZITADEL Actions
 

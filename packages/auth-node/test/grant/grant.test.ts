@@ -17,6 +17,8 @@ import {
 } from "../../src/grant/grant.ts";
 import { parseServerMetadata } from "../../src/metadata/metadata.ts";
 import { createServices } from "../../src/port/port.ts";
+import { ZitadelAccessToken } from "../../src/credential/token.ts";
+import { ZitadelDPoPSender } from "../../src/proof/dpop.ts";
 import { fakeSigner } from "../../src/testkit/fakes.ts";
 import { ZitadelFakeIssuer } from "../../src/testkit/issuer.ts";
 
@@ -300,5 +302,99 @@ describe("RefreshVectors", () => {
       (error: { code: string }) => error.code,
     );
     expect(code).toBe(one.error);
+  });
+});
+
+async function dpopClient(
+  answer: (request: Request) => Response | Promise<Response>,
+  algorithms: readonly string[] | undefined = ["ES256"],
+) {
+  const calls: { url: string; dpop: string | null }[] = [];
+  const services = createServices({
+    fetch: async (input, init) => {
+      const request = new Request(input as string, init);
+      calls.push({ url: request.url, dpop: request.headers.get("dpop") });
+      return answer(request);
+    },
+  });
+  const client = new ZitadelTokenClient({
+    metadata: async () => ({
+      issuer: "https://id.example",
+      tokenEndpoint: "https://id.example/token",
+      revocationEndpoint: "https://id.example/revoke",
+      dpopSigningAlgValuesSupported: algorithms,
+    }),
+    credential: new ZitadelPublicCredential("app" as never),
+    services,
+    clientId: "app" as never,
+  }).withDpop(new ZitadelDPoPSender(await fakeSigner()));
+  return { client, calls };
+}
+
+const claimsOf = (proof: string | null) =>
+  JSON.parse(
+    atob((proof as string).split(".")[1]?.replace(/-/g, "+").replace(/_/g, "/") ?? ""),
+  ) as Record<string, unknown>;
+
+const grantOfAService = { parameters: async () => new URLSearchParams({ grant_type: "x" }) };
+
+const answer = (status: number, body: object, headers: Record<string, string> = {}) =>
+  Response.json(body, { status, headers });
+
+describe("ADPoPTokenRequest", () => {
+  it("sends a proof, takes the nonce and keeps it, also with another credential", async () => {
+    const { client, calls } = await dpopClient((request) => {
+      if (request.url.endsWith("/revoke")) {
+        return new Response("");
+      }
+      return claimsOf(request.headers.get("dpop")).nonce === "n-1"
+        ? answer(200, { access_token: "at", token_type: "dpop" })
+        : answer(400, { error: "use_dpop_nonce" }, { "dpop-nonce": "n-1" });
+    });
+    await expect(client.request(grantOfAService)).resolves.toMatchObject({});
+    expect(calls).toHaveLength(2);
+    expect(claimsOf(calls[1]?.dpop ?? null)).toMatchObject({
+      htm: "POST",
+      htu: "https://id.example/token",
+    });
+    expect(claimsOf(calls[1]?.dpop ?? null)).not.toHaveProperty("ath");
+    await client.request(grantOfAService);
+    await client
+      .withCredential(new ZitadelPublicCredential("app" as never))
+      .request(grantOfAService);
+    expect(calls).toHaveLength(4);
+    await client.revoke(ZitadelAccessToken.from("at"));
+    expect(calls[4]?.dpop).toBeNull();
+  });
+});
+
+describe("ADPoPClientNeverTakesABearerToken", () => {
+  const bearer = () => answer(200, { access_token: "at", token_type: "Bearer" });
+
+  it("refuses a bearer answer", async () => {
+    const { client } = await dpopClient(bearer);
+    await expect(client.request(grantOfAService)).rejects.toMatchObject({
+      code: "proof_invalid",
+      standard: "RFC 9449",
+    });
+  });
+
+  it.each([[undefined], [["EdDSA"]]])("asks no server that lists %j", async (algorithms) => {
+    const { client, calls } = await dpopClient(bearer, algorithms ?? []);
+    await expect(client.request(grantOfAService)).rejects.toMatchObject({
+      code: "server_refused",
+    });
+    expect(calls).toHaveLength(0);
+  });
+
+  it("tries a server that keeps asking for a nonce only once more", async () => {
+    const { client, calls } = await dpopClient(() =>
+      answer(400, { error: "use_dpop_nonce" }, { "dpop-nonce": "n" }),
+    );
+    await expect(client.request(grantOfAService)).rejects.toMatchObject({
+      code: "server_refused",
+      serverError: "use_dpop_nonce",
+    });
+    expect(calls).toHaveLength(2);
   });
 });

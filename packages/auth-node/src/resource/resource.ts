@@ -1,4 +1,11 @@
-import { checkProofs, type ZitadelProofChecker } from "../proof/signature.ts";
+import {
+  allowsBearer,
+  bindingChallenges,
+  checkBinding,
+  readToken,
+  schemeChecker,
+} from "../proof/dpop.ts";
+import type { ZitadelProofChecker } from "../proof/signature.ts";
 import { ZitadelAccessToken } from "../credential/credential.ts";
 import {
   checkExpectation,
@@ -9,8 +16,8 @@ import {
 } from "../dialect/dialect.ts";
 import {
   ZitadelAuthError,
-  ZitadelChallenge,
   type ZitadelChallengeFields,
+  type ZitadelErrorCode,
 } from "../failure/failure.ts";
 import {
   ZitadelAudience,
@@ -40,15 +47,23 @@ export class ZitadelResourceDocument {
     readonly resource: ZitadelResourceUrl;
     readonly issuers: readonly string[];
     readonly scopes?: readonly ZitadelScope[] | undefined;
+    /**
+     * The checkers of the API. A DPoP checker adds its members.
+     */
+    readonly proofs?: readonly ZitadelProofChecker[] | undefined;
   }) {
     const resource = new URL(options.resource);
     const path = resource.pathname === "/" ? "" : resource.pathname;
     this.url = `${resource.origin}/.well-known/oauth-protected-resource${path}`;
+    const dpop = schemeChecker(options.proofs ?? []);
     this.#fields = Object.freeze({
       resource: options.resource,
       authorization_servers: options.issuers,
       ...(options.scopes?.length && { scopes_supported: options.scopes.map(String) }),
       bearer_methods_supported: ["header"],
+      ...(dpop && { dpop_signing_alg_values_supported: dpop.algorithms }),
+      ...(dpop &&
+        !allowsBearer(options.proofs ?? []) && { dpop_bound_access_tokens_required: true }),
     });
   }
 
@@ -102,6 +117,7 @@ export class ZitadelProtectedResource {
   readonly document: ZitadelResourceDocument;
   readonly #options: ZitadelProtectedResourceOptions;
   readonly #verifier: ZitadelTokenVerifier;
+  readonly #address: ZitadelResourceUrl;
 
   constructor(
     address: ZitadelResourceUrl,
@@ -124,9 +140,11 @@ export class ZitadelProtectedResource {
       resource: address,
       issuers: [options.issuer],
       scopes: options.scopes,
+      proofs: options.proofs,
     });
     this.#options = options;
     this.#verifier = options.verifier;
+    this.#address = address;
   }
 
   guard(): ZitadelGuard {
@@ -142,53 +160,65 @@ export class ZitadelProtectedResource {
       proofs = [],
       problemDetails = false,
     } = this.#options;
-    const challenge = (values: ZitadelChallengeFields = {}): ZitadelChallenge =>
-      new ZitadelChallenge({ ...values, resourceMetadata: this.document.url });
+    const sent = readToken(request);
+    const challenges = (values: ZitadelChallengeFields = {}) =>
+      bindingChallenges({ ...values, resourceMetadata: this.document.url }, sent.scheme, proofs);
     // Every 401 says which scopes a login needs.
     const needed = scopes.length > 0 ? { scope: scopes.map(String) } : {};
-    const header = request.headers.get("authorization");
-    const found = header === null ? null : /^Bearer +([A-Za-z0-9._~+/=-]+)$/i.exec(header);
-    if (
-      new URL(request.url).searchParams.has("access_token") ||
-      (header !== null && found === null)
-    ) {
+    if (sent.invalid) {
       return refuse(400, "token_invalid", {
-        challenge: challenge({ error: "invalid_request" }),
+        challenge: challenges({ error: "invalid_request" }),
         problemDetails,
       });
     }
-    if (found?.[1] === undefined) {
-      return refuse(401, "login_required", { challenge: challenge(needed), problemDetails });
+    if (sent.token === undefined) {
+      return refuse(401, "login_required", { challenge: challenges(needed), problemDetails });
     }
+    const rejected = (code: ZitadelErrorCode, error: string, headers?: Headers, cause?: unknown) =>
+      refuse(401, code, {
+        challenge: challenges({ ...needed, error }),
+        headers,
+        problemDetails,
+        cause,
+      });
     let principal: ZitadelPrincipal;
     try {
-      const call = { signal: request.signal };
       principal = await this.#verifier.verify(
-        ZitadelAccessToken.from(found[1]),
+        ZitadelAccessToken.from(sent.token),
         this.expectation,
-        call,
+        { signal: request.signal },
       );
-      await checkProofs(proofs, request, principal.claims);
     } catch (error) {
       const result = refusal(error, problemDetails);
-      if (result.status === 401) {
-        const again = challenge({ ...needed, error: "invalid_token" });
-        result.headers.set("www-authenticate", again.toString());
-      }
-      return result;
+      return result.status === 401
+        ? rejected(result.code, "invalid_token", undefined, error)
+        : result;
+    }
+    const { headers, refusal: refused } = await checkBinding(
+      request,
+      this.#address,
+      sent.scheme,
+      principal.claims,
+      proofs,
+    );
+    if (refused !== undefined) {
+      return refused.status === 503
+        ? refusal(refused.cause, problemDetails)
+        : rejected(refused.code, refused.name, headers, refused.cause);
     }
     if (!callers.includes(principal.kind)) {
-      return refuse(403, "permission_missing", { problemDetails });
+      return refuse(403, "permission_missing", { headers, problemDetails });
     }
     if (!scopes.every((scope) => principal.hasScope(scope))) {
       return refuse(403, "permission_missing", {
-        challenge: challenge({ error: "insufficient_scope", scope: scopes.map(String) }),
+        challenge: challenges({ error: "insufficient_scope", scope: scopes.map(String) }),
+        headers,
         problemDetails,
       });
     }
     if (roles.length > 0 && !roles.some((role) => principal.holds(role))) {
-      return refuse(403, "permission_missing", { problemDetails });
+      return refuse(403, "permission_missing", { headers, problemDetails });
     }
-    return { kind: "proceed", principal };
+    return { kind: "proceed", principal, headers };
   }
 }

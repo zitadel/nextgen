@@ -242,6 +242,7 @@
         "ZitadelMcpGateOptions",
         "ZitadelMcpHandler",
         "ZitadelMemoryTokenStore",
+        "ZitadelProof",
         "ZitadelQuestionResult",
         "ZitadelRegisteredClient",
         "ZitadelRegistration",
@@ -333,6 +334,8 @@
       "source": "src/proof/index.ts",
       "kind": "other",
       "extras": [
+        "ZitadelDPoPChecker",
+        "ZitadelDPoPSender",
         "ZitadelHttpSignatureChecker",
         "ZitadelHttpSignatureSender",
         "ZitadelProofChecker",

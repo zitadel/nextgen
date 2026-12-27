@@ -1,3 +1,4 @@
+import { authorizedFetch } from "../token/client.ts";
 import { ZitadelAuthError } from "../failure/failure.ts";
 import { isSecureUrl } from "../metadata/metadata.ts";
 import type {
@@ -136,6 +137,8 @@ export class ZitadelAuthZenDecider implements ZitadelDecider, ZitadelCoazEvaluat
   readonly #options: ZitadelAuthZenConfig;
   #endpoints: Endpoints | undefined;
 
+  readonly #clients = new Map<string, typeof fetch>();
+
   constructor(auth: ZitadelAuthZenSource, options: ZitadelAuthZenConfig = {}) {
     if (options.endpoint !== undefined && !isEndpoint(options.endpoint)) {
       throw new ZitadelAuthError("config_invalid", { field: "endpoint" });
@@ -267,6 +270,20 @@ export class ZitadelAuthZenDecider implements ZitadelDecider, ZitadelCoazEvaluat
     return this.#endpoints;
   }
 
+  // One client per origin of the decision point, which keeps its nonce.
+  #bound(source: ZitadelTokenSource, url: string): typeof fetch {
+    const { origin } = new URL(url);
+    let found = this.#clients.get(origin);
+    if (found === undefined) {
+      found = authorizedFetch(source, {
+        origins: [origin],
+        fetch: this.#source.services.fetch,
+      });
+      this.#clients.set(origin, found);
+    }
+    return found;
+  }
+
   async #call(
     url: string,
     body: unknown,
@@ -288,7 +305,9 @@ export class ZitadelAuthZenDecider implements ZitadelDecider, ZitadelCoazEvaluat
     const { services, serviceTokenSource } = this.#source;
     const headers: Record<string, string> = { accept: "application/json" };
     const source = this.#options.tokenSource ?? serviceTokenSource?.();
-    if (body !== undefined && source !== undefined) {
+    // A DPoP-bound token goes with its proof.
+    const bound = body !== undefined && source?.proof !== undefined && "thumbprint" in source.proof;
+    if (body !== undefined && source !== undefined && !bound) {
       headers.authorization = `Bearer ${(await source.token(options)).reveal()}`;
     }
     if (body !== undefined) {
@@ -298,7 +317,8 @@ export class ZitadelAuthZenDecider implements ZitadelDecider, ZitadelCoazEvaluat
     let response: Response;
     let value: unknown;
     try {
-      response = await services.fetch(url, {
+      const send = bound ? this.#bound(source, url) : services.fetch;
+      response = await send(url, {
         method: body === undefined ? "GET" : "POST",
         headers,
         ...(body !== undefined && { body: JSON.stringify(body) }),
@@ -308,6 +328,9 @@ export class ZitadelAuthZenDecider implements ZitadelDecider, ZitadelCoazEvaluat
       value = response.status === 200 ? await limitedJson(response) : undefined;
     } catch (cause) {
       options?.signal?.throwIfAborted();
+      if (ZitadelAuthError.is(cause)) {
+        throw cause;
+      }
       throw new ZitadelAuthError("server_unavailable", {}, { cause });
     }
     if (optional && response.status === 404) {

@@ -87,3 +87,21 @@ describe("TransportAndIssuer", () => {
     expect((await transport.fetch(address)).status).toBe(200);
   });
 });
+
+describe("TheFakeLoginRedirectsOnlyToSafeAddresses", () => {
+  it.each([
+    ["https://app.example.com/auth/callback", 302],
+    ["http://localhost:3000/auth/callback", 302],
+    ["http://evil.example.com/", 400],
+    ["//evil.example.com", 400],
+    ["javascript:alert(1)", 400],
+    ["https://a@app.example.com/", 400],
+    ["https://app.example.com/#x", 400],
+    ["/relative", 400],
+  ])("answers %s with %d", async (redirect, status) => {
+    const issuer = await ZitadelFakeIssuer.create();
+    const query = new URLSearchParams({ client_id: issuer.clientId, redirect_uri: redirect });
+    const response = await issuer.fetch(`${issuer.issuer}/authorize?${query}`);
+    expect(response.status).toBe(status);
+  });
+});

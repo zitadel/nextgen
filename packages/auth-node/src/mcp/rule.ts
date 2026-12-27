@@ -31,6 +31,12 @@ export type ZitadelTeamRule = {
 };
 
 /**
+ * The proof that an entry needs: only DPoP-bound tokens with a valid proof
+ * (RFC 9449).
+ */
+export type ZitadelProof = "dpop";
+
+/**
  * The access rule of one tool, prompt or resource.
  */
 export type ZitadelAccess = {
@@ -49,6 +55,11 @@ export type ZitadelAccess = {
   readonly callers?: readonly ZitadelPrincipalKind[] | undefined;
   readonly team?: ZitadelTeamRule | undefined;
   readonly login?: ZitadelLoginRule | undefined;
+  /**
+   * The proof of possession that the entry needs. The gate needs a checker
+   * for it.
+   */
+  readonly proof?: ZitadelProof | undefined;
   /**
    * Whether a list shows the entry also to a caller who cannot use it. Default:
    * the `visibleToEveryone` of the gate. It never lets a call pass.
@@ -101,6 +112,7 @@ const accessFields: Readonly<Record<string, Check>> = {
   team: (value) => shape(value, teamFields),
   login: (value) => shape(value, loginFields),
   visibleToEveryone: boolean,
+  proof: (value) => value === "dpop",
 };
 
 /**

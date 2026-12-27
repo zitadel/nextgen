@@ -8,6 +8,16 @@ import { ZitadelPemSigner } from "../src/jose/jose.ts";
 import { ZitadelHttpSignatureChecker, ZitadelHttpSignatureSender } from "../src/proof/signature.ts";
 import { api, application } from "./fixture.ts";
 
+// The signature covers the public address of the API. The request arrives at the
+// address of the server, as behind a proxy.
+async function arriving(origin: string, signed: Request): Promise<Request> {
+  return new Request(`${origin}/api`, {
+    method: signed.method,
+    headers: signed.headers,
+    ...(signed.body !== null && { body: await signed.arrayBuffer() }),
+  });
+}
+
 describe("a signed request", () => {
   it("needs the signature when the API checks it", async () => {
     const { privateKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
@@ -27,11 +37,11 @@ describe("a signed request", () => {
       headers: { authorization: `Bearer ${token.reveal()}` },
     });
     expect(unsigned.status).toBe(401);
-    const plain = new Request(`${app.url}/api`, {
+    const plain = new Request(`${api}/api`, {
       headers: { authorization: `Bearer ${token.reveal()}` },
     });
     const signed = await new ZitadelHttpSignatureSender(signer).prove(plain, token, undefined);
-    expect((await fetch(signed)).status).toBe(200);
+    expect((await fetch(await arriving(app.url, signed))).status).toBe(200);
   });
 });
 
@@ -54,11 +64,11 @@ describe("a signed request that is refused", () => {
     app.protect("/api", resource.guard());
     const token = ZitadelAccessToken.from(await app.issuer.token({ aud: api }));
     const request = await new ZitadelHttpSignatureSender(signer).prove(
-      new Request(`${app.url}/api`, { method: "POST", body: "{}" }),
+      new Request(`${api}/api`, { method: "POST", body: "{}" }),
       token,
       undefined,
     );
-    return { app, request };
+    return { app, request: await arriving(app.url, request) };
   }
 
   it("refuses a request whose body was changed", async () => {

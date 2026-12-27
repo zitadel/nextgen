@@ -4,6 +4,7 @@ export {
   type ZitadelAccess,
   type ZitadelAccessInput,
   type ZitadelLoginRule,
+  type ZitadelProof,
   type ZitadelTeamRule,
 } from "./rule.ts";
 export { coaz } from "./coaz.ts";

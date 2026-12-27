@@ -21,6 +21,10 @@ export interface ZitadelServerMetadata {
    */
   readonly authorizationResponseIssParameterSupported?: boolean | undefined;
   readonly clientIdMetadataDocumentSupported?: boolean | undefined;
+  /**
+   * RFC 9449: the algorithms of DPoP proofs that the server accepts.
+   */
+  readonly dpopSigningAlgValuesSupported?: readonly string[] | undefined;
 }
 
 const fields = {
@@ -87,6 +91,10 @@ export function parseServerMetadata(document: unknown, issuer: string): ZitadelS
   found.authorizationResponseIssParameterSupported =
     source.authorization_response_iss_parameter_supported === true;
   found.clientIdMetadataDocumentSupported = source.client_id_metadata_document_supported === true;
+  const algorithms = source.dpop_signing_alg_values_supported;
+  if (Array.isArray(algorithms)) {
+    found.dpopSigningAlgValuesSupported = algorithms.filter((one) => typeof one === "string");
+  }
   return Object.freeze(found) as unknown as ZitadelServerMetadata;
 }
 
