@@ -520,13 +520,28 @@ impl ZitadelLogin {
             ZitadelCodeGrant::new(code, &attempt.verifier, redirect_url),
             ZitadelCodeGrant::resource,
         );
-        let tokens = client.send(&grant).await.map_err(|error| match error {
-            ZitadelAuthError::ServerRefused {
-                server_error: Some(code),
-                ..
-            } if code == "invalid_grant" => ZitadelAuthError::CallbackInvalid,
-            other => other,
-        })?;
+        let tokens = match client.send(&grant).await {
+            Ok(tokens) => tokens,
+            Err(error) => {
+                // Anybody can start a login and send a code that is refused. Such an entry
+                // must not stay, or they fill the cache of the replay checks. The cache has
+                // no delete, so the entry gets a short life.
+                let release =
+                    p.services
+                        .cache
+                        .put(&used, Bytes::new(), std::time::Duration::from_secs(1));
+                if let Err(put) = release.await {
+                    tracing::warn!(code = %put.code(), "a login attempt was not released");
+                }
+                return Err(match error {
+                    ZitadelAuthError::ServerRefused {
+                        server_error: Some(code),
+                        ..
+                    } if code == "invalid_grant" => ZitadelAuthError::CallbackInvalid,
+                    other => other,
+                });
+            }
+        };
         let id_token = tokens
             .id_token
             .as_ref()

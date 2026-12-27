@@ -460,44 +460,79 @@ struct Session {
     owner: Option<ZitadelUserId>,
     /// When a session without an owner was last used.
     seen: u64,
+    /// The order of the last use. The lowest one is dropped first.
+    used: u64,
     /// The open streams that came without a token.
     streams: Vec<Weak<Stream>>,
 }
 
 #[derive(Default)]
-struct Sessions(HashMap<String, Session>);
+struct Sessions {
+    open: HashMap<String, Session>,
+    /// Counts the uses, so that two uses in one second have an order.
+    uses: u64,
+}
+
+/// A session that the gate no longer keeps.
+type Dropped = (String, Session);
 
 impl Sessions {
-    fn count(&self, owned: bool) -> usize {
-        self.0
-            .values()
-            .filter(|s| s.owner.is_some() == owned)
-            .count()
+    fn next_use(&mut self) -> u64 {
+        self.uses += 1;
+        self.uses
     }
 
-    /// Makes room for one more session with an owner, for a new one and for a claimed one. A
-    /// dropped session gets 404, and the client opens a new one.
-    fn make_room(&mut self) {
-        if self.0.len() >= MAX_SESSIONS
-            && self.count(true) >= MAX_SESSIONS
-            && let Some(any) = self
-                .0
-                .iter()
-                .find_map(|(id, s)| s.owner.is_some().then(|| id.clone()))
-        {
-            self.0.remove(&any);
+    /// Forgets the sessions without an owner that are idle and, while there is no room for one
+    /// more, the one that was used longest ago: among those without an owner when `anonymous`
+    /// is true, else among all. A dropped session gets 404, and the client opens a new one.
+    fn make_room(&mut self, anonymous: bool, now: u64) -> Vec<Dropped> {
+        let limit = if anonymous {
+            MAX_ANONYMOUS
+        } else {
+            MAX_SESSIONS
+        };
+        let mut dropped = Vec::new();
+        if self.open.len() < limit {
+            return dropped;
+        }
+        let idle: Vec<String> = self
+            .open
+            .iter()
+            .filter(|(_, s)| s.owner.is_none() && now.saturating_sub(s.seen) >= SESSION_TIMEOUT)
+            .map(|(id, _)| id.clone())
+            .collect();
+        for id in idle {
+            dropped.extend(self.open.remove_entry(&id));
+        }
+        loop {
+            let counted = || {
+                self.open
+                    .iter()
+                    .filter(|(_, s)| !anonymous || s.owner.is_none())
+            };
+            if counted().count() < limit {
+                return dropped;
+            }
+            let Some(oldest) = counted()
+                .min_by_key(|(_, s)| s.used)
+                .map(|(id, _)| id.clone())
+            else {
+                return dropped;
+            };
+            dropped.extend(self.open.remove_entry(&oldest));
         }
     }
 
-    fn own(&mut self, id: &str, user: ZitadelUserId, server: Backend) {
-        self.make_room();
-        let session = Session {
-            server,
-            owner: Some(user),
-            seen: 0,
-            streams: Vec::new(),
-        };
-        self.0.insert(id.to_owned(), session);
+    /// Keeps a new session. The result names those that had to go.
+    fn insert(&mut self, id: &str, mut session: Session, now: u64) -> Vec<Dropped> {
+        let mut dropped = Vec::new();
+        if session.owner.is_none() {
+            dropped = self.make_room(true, now);
+        }
+        dropped.extend(self.make_room(false, now));
+        session.used = self.next_use();
+        self.open.insert(id.to_owned(), session);
+        dropped
     }
 }
 
@@ -908,7 +943,18 @@ impl ZitadelMcpGate {
             Arc::new(move |parts| factory(parts).map(|server| Arc::new(server) as Backend));
         // The metadata names the scopes of the first factory.
         let _ = self.inner.open.set(Arc::clone(&open));
+        let runtime = Arc::clone(&self.inner.auth.services().runtime);
+        let manager = Arc::clone(&sessions);
+        let close: Close = Arc::new(move |id| {
+            let manager = Arc::clone(&manager);
+            runtime.spawn(Box::pin(async move {
+                if let Err(error) = manager.close_session(&id.into()).await {
+                    tracing::warn!(%error, "a session was not closed");
+                }
+            }));
+        });
         ZitadelMcpGateService {
+            close,
             gate: self.clone(),
             stateful: config.legacy_session_mode,
             inner: StreamableHttpService::new(checked::<S>, sessions, config),
@@ -925,6 +971,7 @@ impl ZitadelMcpGate {
         ZitadelMcpGateService {
             gate: self.clone(),
             stateful: true,
+            close: Arc::new(|_| {}),
             inner,
             open: Arc::new(move |_| Ok(Arc::new(ZitadelMcpServer::new(server.clone())) as Backend)),
         }
@@ -1793,7 +1840,7 @@ impl ZitadelMcpGate {
 
     /// The server of a session, `None` for an unknown session.
     fn server_of(&self, id: &str) -> Option<Backend> {
-        self.sessions().0.get(id).map(|s| s.server.clone())
+        self.sessions().open.get(id).map(|s| s.server.clone())
     }
 
     /// True when the caller may use the session of the request. The first caller with a token
@@ -1805,15 +1852,12 @@ impl ZitadelMcpGate {
         let mut streams = Vec::new();
         let allowed = {
             let mut sessions = self.sessions();
-            // Before the claim, so that the claimed session is not the one that is dropped.
-            if principal.is_some() && sessions.0.get(id).is_some_and(|s| s.owner.is_none()) {
-                sessions.make_room();
-            }
-            let Some(session) = sessions.0.get_mut(id) else {
+            let next = sessions.next_use();
+            let Some(session) = sessions.open.get_mut(id) else {
                 return false;
             };
             let live = now.saturating_sub(session.seen) < SESSION_TIMEOUT;
-            match principal {
+            let allowed = match principal {
                 Some(p) if session.owner.is_some() => session.owner.as_ref() == Some(&p.id),
                 Some(p) if live => {
                     session.owner = Some(p.id.clone());
@@ -1825,7 +1869,11 @@ impl ZitadelMcpGate {
                     true
                 }
                 _ => false,
+            };
+            if allowed {
+                session.used = next;
             }
+            allowed
         };
         // Outside the lock, because this drops the bodies of the server.
         for stream in streams.iter().filter_map(Weak::upgrade) {
@@ -1840,58 +1888,43 @@ impl ZitadelMcpGate {
             state: Mutex::new((Some(body), None)),
         });
         let mut sessions = self.sessions();
-        let session = sessions.0.get_mut(id).filter(|s| s.owner.is_none())?;
+        let session = sessions.open.get_mut(id).filter(|s| s.owner.is_none())?;
         session.streams.retain(|s| s.strong_count() > 0);
         session.streams.push(Arc::downgrade(&stream));
         Some(ZitadelBody::new(Closable(stream)))
     }
 
-    /// True when no further anonymous session can open. A live session is never dropped, because
-    /// a caller without a token must not end the sessions of others.
-    fn crowded(&self) -> bool {
-        let now = self.inner.auth.services().unix_now();
-        let mut sessions = self.sessions();
-        if sessions.0.len() < MAX_ANONYMOUS {
-            return false;
-        }
-        if sessions.count(false) >= MAX_ANONYMOUS {
-            sessions
-                .0
-                .retain(|_, s| s.owner.is_some() || now.saturating_sub(s.seen) < SESSION_TIMEOUT);
-        }
-        sessions.count(false) >= MAX_ANONYMOUS
-    }
-
-    /// True for a request that would open one anonymous session too many.
-    fn refuses_session(
+    /// Keeps the session that was just opened. The result names those that the service of
+    /// `rmcp` must close.
+    fn remember(
         &self,
-        parts: &http::request::Parts,
+        id: &str,
         principal: Option<&ZitadelPrincipal>,
-    ) -> bool {
-        principal.is_none()
-            && parts.method == Method::POST
-            && !parts.headers.contains_key(SESSION)
-            && self.crowded()
-    }
-
-    fn remember(&self, id: &str, principal: Option<&ZitadelPrincipal>, server: Backend) {
-        let Some(principal) = principal else {
-            if !self.crowded() {
-                let session = Session {
-                    server,
-                    owner: None,
-                    seen: self.inner.auth.services().unix_now(),
-                    streams: Vec::new(),
-                };
-                self.sessions().0.insert(id.to_owned(), session);
-            }
-            return;
+        server: Backend,
+    ) -> Vec<String> {
+        let now = self.inner.auth.services().unix_now();
+        let session = Session {
+            server,
+            owner: principal.map(|p| p.id.clone()),
+            seen: if principal.is_some() { 0 } else { now },
+            used: 0,
+            streams: Vec::new(),
         };
-        self.sessions().own(id, principal.id.clone(), server);
+        let dropped = self.sessions().insert(id, session, now);
+        // Outside the lock, because this drops the bodies of the server.
+        dropped
+            .into_iter()
+            .map(|(id, session)| {
+                for stream in session.streams.iter().filter_map(Weak::upgrade) {
+                    stream.end();
+                }
+                id
+            })
+            .collect()
     }
 
     fn forget(&self, id: &str) {
-        self.sessions().0.remove(id);
+        self.sessions().open.remove(id);
     }
 
     /// The span of one call. The tool is named only when it exists.
@@ -2133,11 +2166,6 @@ impl ZitadelMcpGate {
         operation.end_code(outcome.as_ref().err().and_then(refusal));
         let (principal, server, headers) = outcome?;
         let anonymous_stream = id.filter(|_| principal.is_none() && parts.method == Method::GET);
-        if self.refuses_session(&parts, principal.as_ref()) {
-            let mut answer = status(StatusCode::TOO_MANY_REQUESTS);
-            binding::append(answer.headers_mut(), headers);
-            return Err(answer);
-        }
         // A caller cannot bring its own values.
         parts.extensions.remove::<ZitadelPrincipal>();
         parts.extensions.remove::<CalledTool>();
@@ -2182,6 +2210,9 @@ where
     }
 }
 
+/// Ends a session in the service of `rmcp`, which would else keep it until it is idle.
+type Close = Arc<dyn Fn(String) + Send + Sync>;
+
 /// The service of `rmcp` behind the gate, which [`ZitadelMcpGate::serve`] builds.
 #[derive(Clone)]
 pub struct ZitadelMcpGateService<S> {
@@ -2189,6 +2220,7 @@ pub struct ZitadelMcpGateService<S> {
     inner: S,
     open: Open,
     stateful: bool,
+    close: Close,
 }
 
 impl<S, B, R> tower_service::Service<http::Request<B>> for ZitadelMcpGateService<S>
@@ -2214,6 +2246,7 @@ where
         let gate = self.gate.clone();
         let open = self.open.clone();
         let stateful = self.stateful;
+        let ending = self.close.clone();
         let clone = self.inner.clone();
         let mut inner = std::mem::replace(&mut self.inner, clone);
         Box::pin(async move {
@@ -2258,7 +2291,9 @@ where
                         .get(SESSION)
                         .and_then(|v| v.to_str().ok())
                 {
-                    gate.remember(id, principal.as_ref(), server.clone());
+                    for dropped in gate.remember(id, principal.as_ref(), server.clone()) {
+                        ending(dropped);
+                    }
                 }
             }
             // `rmcp` routes an answer by the `id`, and replays it on a `GET`, so every answer

@@ -5,11 +5,12 @@ use crate::port::ZitadelServices;
 use crate::telemetry::{self, Operation};
 use bytes::Bytes;
 use serde_json::Value;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
+use tokio::sync::watch;
 use url::Url;
 
-#[derive(serde::Serialize, serde::Deserialize)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 struct Stored {
     fetched: u64,
     keys: Vec<Value>,
@@ -19,8 +20,36 @@ struct Stored {
 #[derive(Clone)]
 pub struct ZitadelKeySet {
     source: KeySource,
-    /// The time of the last fetch of this set. It limits how often the server is asked.
-    fetching: Arc<tokio::sync::Mutex<Option<u64>>>,
+    /// What the clones share. The lock is never held while something waits.
+    state: Arc<Mutex<State>>,
+}
+
+/// The outcome of a fetch, `None` while it runs.
+type Outcome = Option<Result<Arc<Vec<Value>>>>;
+
+#[derive(Default)]
+struct State {
+    /// The keys of the last own fetch. They stay when the cache fails.
+    fetched: Option<Stored>,
+    /// The time of the last fetch. It limits how often the server is asked.
+    tried: Option<u64>,
+    /// The error of the last fetch.
+    failed: Option<ZitadelAuthError>,
+    /// The one fetch that is under way.
+    running: Option<watch::Receiver<Outcome>>,
+}
+
+fn locked(state: &Mutex<State>) -> MutexGuard<'_, State> {
+    state.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Ends the fetch also after a panic in a cache or an observer, and when the job never runs.
+struct Running(Arc<Mutex<State>>);
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        locked(&self.0).running = None;
+    }
 }
 
 #[derive(Clone)]
@@ -38,7 +67,7 @@ impl ZitadelKeySet {
     pub fn fixed(keys: Vec<ZitadelPublicKey>) -> Self {
         Self {
             source: KeySource::Fixed(Arc::new(keys)),
-            fetching: Arc::default(),
+            state: Arc::default(),
         }
     }
 
@@ -46,7 +75,7 @@ impl ZitadelKeySet {
     pub fn remote(url: Url, services: ZitadelServices) -> Self {
         Self {
             source: KeySource::Remote { url, services },
-            fetching: Arc::default(),
+            state: Arc::default(),
         }
     }
 
@@ -59,64 +88,145 @@ impl ZitadelKeySet {
         }
     }
 
-    /// The key that signed a token with this header.
+    /// The key that signed a token with this header. One fetch runs at a time, and it does not
+    /// end with the request that started it. A request whose key is known does not wait for
+    /// the fetch of another one.
     pub async fn key(&self, key_id: Option<&str>, algorithm: &str) -> Result<ZitadelPublicKey> {
         match &self.source {
             KeySource::Fixed(keys) => find(keys, key_id, algorithm),
             KeySource::Remote { url, services } => {
-                let mut last = self.fetching.lock().await;
-                let cache_key = format!("zitadel:keys:{url}");
-                let stored: Option<Stored> = services
-                    .cache
-                    .get(&cache_key)
-                    .await?
-                    .and_then(|bytes| serde_json::from_slice(&bytes).ok());
-                let now = services.unix_now();
-                if let Some(stored) = &stored {
-                    let age = now.saturating_sub(stored.fetched);
-                    let found = find(&parse_keys(&stored.keys), key_id, algorithm);
-                    // Another server can have filled a shared cache just before the keys changed, so
-                    // only an own fetch holds back the fetch for an unknown key.
-                    let asked = last.is_some_and(|at| now.saturating_sub(at) < Self::MIN_INTERVAL);
-                    if (found.is_ok() && age < Self::REFRESH_AFTER) || asked {
-                        return found;
-                    }
-                }
-                let reason = match &stored {
-                    None => "start",
-                    Some(stored) if find(&parse_keys(&stored.keys), key_id, algorithm).is_err() => {
-                        "unknown_key"
-                    }
-                    Some(_) => "refresh",
-                };
-                let mut operation = Operation::new(
-                    telemetry::SPAN_KEYS_FETCH,
-                    telemetry::span!(telemetry::SPAN_KEYS_FETCH, zitadel.keys.reason),
-                );
-                operation.server(url.as_str());
-                operation.set(telemetry::ATTRIBUTE_KEYS_REASON, reason);
-                *last = Some(now);
-                let fetched = operation.run(fetch_keys(url, services)).await;
-                operation.end(&fetched);
-                match fetched {
-                    Ok(keys) => {
-                        let found = find(&parse_keys(&keys), key_id, algorithm);
-                        let value =
-                            serde_json::to_vec(&Stored { fetched: now, keys }).unwrap_or_default();
-                        services
-                            .cache
-                            .put(&cache_key, value.into(), Self::LIFE)
-                            .await?;
-                        found
-                    }
-                    // Old keys keep working while the server is unreachable.
-                    Err(error) => match stored {
-                        Some(stored) => find(&parse_keys(&stored.keys), key_id, algorithm),
-                        None => Err(error),
-                    },
-                }
+                self.remote_key(url, services, key_id, algorithm).await
             }
         }
+    }
+
+    async fn remote_key(
+        &self,
+        url: &Url,
+        services: &ZitadelServices,
+        key_id: Option<&str>,
+        algorithm: &str,
+    ) -> Result<ZitadelPublicKey> {
+        let cache_key = format!("zitadel:keys:{url}");
+        // A failing cache only costs another fetch.
+        let shared: Option<Stored> = services
+            .cache
+            .get(&cache_key)
+            .await
+            .ok()
+            .flatten()
+            .and_then(|bytes| serde_json::from_slice(&bytes).ok());
+        let now = services.unix_now();
+        let (stored, found, mut outcome) = {
+            let mut state = locked(&self.state);
+            let stored = shared.or_else(|| state.fetched.clone());
+            let found = stored
+                .as_ref()
+                .map(|stored| find(&parse_keys(&stored.keys), key_id, algorithm));
+            let fresh = stored
+                .as_ref()
+                .is_some_and(|s| now.saturating_sub(s.fetched) < Self::REFRESH_AFTER);
+            if let Some(Ok(key)) = &found
+                && (fresh || state.running.is_some())
+            {
+                return Ok(key.clone());
+            }
+            let outcome = if let Some(running) = &state.running {
+                running.clone()
+            } else {
+                // Another server can have filled a shared cache just before the keys changed,
+                // so only an own fetch holds back the fetch for an unknown key. Without any
+                // key the next request tries again.
+                let asked = state
+                    .tried
+                    .is_some_and(|at| now.saturating_sub(at) < Self::MIN_INTERVAL);
+                if asked && let Some(found) = found {
+                    // The key can be a new one that the failed fetch would have brought.
+                    return match (found, &state.failed) {
+                        (Err(_), Some(failed)) => Err(failed.clone()),
+                        (found, _) => found,
+                    };
+                }
+                let reason = match &found {
+                    None => "start",
+                    Some(Err(_)) => "unknown_key",
+                    Some(Ok(_)) => "refresh",
+                };
+                let (sender, receiver) = watch::channel(None);
+                state.tried = Some(now);
+                state.running = Some(receiver.clone());
+                let job = Self::fetch(
+                    Running(Arc::clone(&self.state)),
+                    url.clone(),
+                    services.clone(),
+                    reason,
+                    sender,
+                );
+                drop(state);
+                services.runtime.spawn(Box::pin(job));
+                receiver
+            };
+            (stored, found, outcome)
+        };
+        let fetched = outcome
+            .wait_for(Option::is_some)
+            .await
+            .ok()
+            .and_then(|outcome| outcome.clone())
+            .unwrap_or_else(|| Err(ZitadelAuthError::unavailable()));
+        match fetched {
+            Ok(keys) => find(&parse_keys(&keys), key_id, algorithm),
+            // Old keys keep working while the server is unreachable.
+            Err(error) => match (stored, found) {
+                (Some(_), Some(Ok(key))) => Ok(key),
+                _ => Err(error),
+            },
+        }
+    }
+
+    /// Does the one fetch, and tells every request that waits for it.
+    async fn fetch(
+        running: Running,
+        url: Url,
+        services: ZitadelServices,
+        reason: &'static str,
+        sender: watch::Sender<Outcome>,
+    ) {
+        let mut operation = Operation::new(
+            telemetry::SPAN_KEYS_FETCH,
+            telemetry::span!(telemetry::SPAN_KEYS_FETCH, zitadel.keys.reason),
+        );
+        operation.server(url.as_str());
+        operation.set(telemetry::ATTRIBUTE_KEYS_REASON, reason);
+        let fetched = operation.run(fetch_keys(&url, &services)).await;
+        operation.end(&fetched);
+        let fetched = match fetched {
+            Ok(keys) => {
+                let stored = Stored {
+                    fetched: services.unix_now(),
+                    keys,
+                };
+                let value = serde_json::to_vec(&stored).unwrap_or_default();
+                let keys = Arc::new(stored.keys.clone());
+                {
+                    let mut state = locked(&running.0);
+                    state.fetched = Some(stored);
+                    state.failed = None;
+                }
+                let cache_key = format!("zitadel:keys:{url}");
+                let put = services.cache.put(&cache_key, value.into(), Self::LIFE);
+                if let Err(error) = put.await {
+                    tracing::warn!(code = %error.code(), "the keys were not cached");
+                }
+                Ok(keys)
+            }
+            Err(error) => {
+                locked(&running.0).failed = Some(error.clone());
+                Err(error)
+            }
+        };
+        drop(running);
+        let _ = sender.send(Some(fetched));
     }
 }
 

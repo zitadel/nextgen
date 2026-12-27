@@ -130,3 +130,15 @@ async fn a_guard_cookie_is_secure_except_on_the_own_machine() {
         }
     }
 }
+
+/// HTTP/2 names the host in the address and sends no `Host` header.
+#[actix_web::test]
+async fn a_request_without_a_host_header_is_read_by_its_address() {
+    let app = test::init_service(App::new().configure(configure(auth()))).await;
+    let request = test::TestRequest::post()
+        .uri("http://app.test/auth/logout")
+        .insert_header(("origin", "http://app.test"))
+        .to_request();
+    let response = test::call_service(&app, request).await;
+    assert_ne!(response.status(), StatusCode::FORBIDDEN);
+}

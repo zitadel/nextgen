@@ -80,6 +80,99 @@ mod key_set_caches_and_limits_requests {
         set.key(Some("k1"), "ES256").await.unwrap();
         assert_eq!(transport.requests().len(), 2);
     }
+
+    #[tokio::test]
+    async fn a_known_key_does_not_wait_for_the_fetch_of_another_request() {
+        let (transport, set) = slow().await;
+        let unknown = asking(&set, "k2");
+        until_asked(&transport, 2).await;
+
+        let known =
+            tokio::time::timeout(Duration::from_secs(5), set.key(Some("k1"), "ES256")).await;
+
+        known.unwrap().unwrap();
+        transport.gate.add_permits(1);
+        unknown.await.unwrap().unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_fetch_does_not_end_with_the_request_that_started_it() {
+        let (transport, set) = slow().await;
+        let first = asking(&set, "k2");
+        until_asked(&transport, 2).await;
+        first.abort();
+        let second = asking(&set, "k2");
+        transport.gate.add_permits(1);
+
+        second.await.unwrap().unwrap();
+        assert_eq!(transport.asked.load(std::sync::atomic::Ordering::SeqCst), 2);
+    }
+
+    #[tokio::test]
+    async fn a_failed_fetch_keeps_the_limit_and_its_error() {
+        let (transport, clock, set) = caching();
+        set.load().await.unwrap();
+        clock.advance(Duration::from_secs(31));
+        // The second answer of `caching` is taken first.
+        set.key(Some("unknown"), "ES256").await.unwrap_err();
+        clock.advance(Duration::from_secs(31));
+        transport.answer(500, &json!({}));
+        for _ in 0..3 {
+            let got = set.key(Some("new"), "ES256").await;
+            assert_eq!(code(got), Some("server_unavailable"));
+        }
+        assert_eq!(transport.requests().len(), 3);
+    }
+
+    #[tokio::test]
+    async fn a_cache_that_is_down_only_costs_a_fetch() {
+        let transport = ZitadelScriptedTransport::default();
+        transport.answer(200, &jwks("k1"));
+        let mut services = services(transport.clone(), ZitadelFixedClock::at(1000));
+        services.cache = Arc::new(Down);
+        let set = ZitadelKeySet::remote(url(), services);
+
+        for _ in 0..3 {
+            set.key(Some("k1"), "ES256").await.unwrap();
+        }
+
+        assert_eq!(transport.requests().len(), 1);
+    }
+
+    /// A runtime that drops the first job before it runs, as a runtime that shuts down does.
+    #[derive(Default)]
+    struct Stopping(std::sync::atomic::AtomicBool);
+
+    impl crate::port::ZitadelRuntime for Stopping {
+        fn spawn(
+            &self,
+            job: std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send + 'static>>,
+        ) {
+            if self.0.swap(true, std::sync::atomic::Ordering::SeqCst) {
+                tokio::spawn(job);
+            }
+        }
+
+        fn sleep(
+            &self,
+            duration: Duration,
+        ) -> std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send + 'static>> {
+            Box::pin(tokio::time::sleep(duration))
+        }
+    }
+
+    #[tokio::test]
+    async fn a_fetch_that_never_ran_does_not_block_the_next_one() {
+        let transport = ZitadelScriptedTransport::default();
+        transport.answer(200, &jwks("k1"));
+        let mut services = services(transport.clone(), ZitadelFixedClock::at(1000));
+        services.runtime = Arc::new(Stopping::default());
+        let set = ZitadelKeySet::remote(url(), services);
+        let lost = set.key(Some("k1"), "ES256").await;
+        assert_eq!(code(lost), Some("server_unavailable"));
+
+        set.key(Some("k1"), "ES256").await.unwrap();
+    }
 }
 
 #[tokio::test]
@@ -147,5 +240,64 @@ mod key_set_fetches_a_rotated_key_after_the_shared_cache {
     #[tokio::test]
     async fn after_the_old_key() {
         rotated(&["old", "new"]).await;
+    }
+}
+
+/// Answers the first fetch with the key `k1`, and every later one when the gate opens.
+#[derive(Clone)]
+struct Slow {
+    gate: Arc<tokio::sync::Semaphore>,
+    asked: Arc<std::sync::atomic::AtomicUsize>,
+}
+
+#[async_trait::async_trait]
+impl crate::port::ZitadelHttpClient for Slow {
+    async fn send(&self, _: http::Request<Bytes>) -> Result<http::Response<Bytes>> {
+        let first = self.asked.fetch_add(1, std::sync::atomic::Ordering::SeqCst) == 0;
+        if !first {
+            self.gate.acquire().await.unwrap().forget();
+        }
+        let keys = jwks(if first { "k1" } else { "k2" });
+        Ok(http::Response::new(Bytes::from(keys.to_string())))
+    }
+}
+
+/// A loaded set whose next fetch hangs.
+async fn slow() -> (Slow, ZitadelKeySet) {
+    let transport = Slow {
+        gate: Arc::new(tokio::sync::Semaphore::new(0)),
+        asked: Arc::default(),
+    };
+    let clock = ZitadelFixedClock::at(1000);
+    let set = ZitadelKeySet::remote(url(), services(transport.clone(), clock.clone()));
+    set.load().await.unwrap();
+    clock.advance(Duration::from_secs(31));
+    (transport, set)
+}
+
+fn asking(set: &ZitadelKeySet, kid: &'static str) -> tokio::task::JoinHandle<Result<()>> {
+    let set = set.clone();
+    tokio::spawn(async move { set.key(Some(kid), "ES256").await.map(drop) })
+}
+
+async fn until_asked(transport: &Slow, times: usize) {
+    while transport.asked.load(std::sync::atomic::Ordering::SeqCst) < times {
+        tokio::task::yield_now().await;
+    }
+}
+
+/// A cache that is down.
+struct Down;
+
+#[async_trait::async_trait]
+impl crate::port::ZitadelCache for Down {
+    async fn get(&self, _: &str) -> Result<Option<Bytes>> {
+        Err(ZitadelAuthError::unavailable())
+    }
+    async fn put(&self, _: &str, _: Bytes, _: Duration) -> Result<()> {
+        Err(ZitadelAuthError::unavailable())
+    }
+    async fn add_if_absent(&self, _: &str, _: Duration) -> Result<bool> {
+        Err(ZitadelAuthError::unavailable())
     }
 }

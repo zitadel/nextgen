@@ -41,6 +41,14 @@ impl ZitadelAllGuards {
     }
 }
 
+/// The caller that an earlier guard of [`ZitadelAllGuards`] has found. Only that guard sets
+/// it: a principal that a middleware put into the request never replaces a guard.
+#[derive(Clone)]
+struct CheckedCaller {
+    principal: ZitadelPrincipal,
+    session: Option<ZitadelUserSession>,
+}
+
 #[async_trait]
 impl ZitadelGuard for ZitadelAllGuards {
     async fn decide(&self, mut request: ZitadelGuardRequest) -> ZitadelGuardResult {
@@ -50,14 +58,20 @@ impl ZitadelGuard for ZitadelAllGuards {
                 ZitadelGuardResult::Proceed(next) => {
                     // Later guards see the caller that an earlier one found.
                     if let Some(principal) = next.principal {
-                        request.parts.extensions.insert(principal.clone());
-                        proceed.principal = Some(principal);
+                        let first = proceed.principal.get_or_insert(principal);
+                        request.parts.extensions.insert(first.clone());
                     }
                     proceed.cookies.extend(next.cookies);
                     crate::proof::binding::append(&mut proceed.headers, next.headers);
                     if let Some(session) = next.session {
-                        request.parts.extensions.insert(session.clone());
-                        proceed.session = Some(session);
+                        let first = proceed.session.get_or_insert(session);
+                        request.parts.extensions.insert(first.clone());
+                    }
+                    if let Some(principal) = proceed.principal.clone() {
+                        request.parts.extensions.insert(CheckedCaller {
+                            principal,
+                            session: proceed.session.clone(),
+                        });
                     }
                 }
                 ZitadelGuardResult::Redirect(mut redirect) => {
@@ -233,12 +247,15 @@ impl ZitadelGuard for ZitadelLoginGuard {
     async fn decide(&self, request: ZitadelGuardRequest) -> ZitadelGuardResult {
         match session_of(&self.sessions, &request.parts).await {
             Ok((Some(session), cookies)) => match session.principal(self.dialect.as_ref()) {
-                Ok(principal) => ZitadelGuardResult::Proceed(ZitadelProceed {
-                    principal: Some(principal),
-                    session: Some(session),
-                    cookies,
-                    headers: HeaderMap::new(),
-                }),
+                Ok(principal) => own_write(
+                    &request.parts,
+                    ZitadelProceed {
+                        principal: Some(principal),
+                        session: Some(session),
+                        cookies,
+                        headers: HeaderMap::new(),
+                    },
+                ),
                 Err(error) => ZitadelGuardResult::refuse(error),
             },
             Ok((None, cleared)) if Self::navigation(&request.parts) => {
@@ -338,40 +355,57 @@ fn unavailable(error: ZitadelAuthError) -> ZitadelGuardResult {
     ZitadelGuardResult::Refuse(refuse)
 }
 
-/// The caller of the request: from a token, or from the claims of the session.
-fn caller(parts: &http::request::Parts, dialect: &dyn ZitadelDialect) -> Result<ZitadelPrincipal> {
-    if let Some(principal) = parts.extensions.get::<ZitadelPrincipal>() {
-        return Ok(principal.clone());
+/// Refuses a write that a browser sends for another origin. A browser adds the cookie of a
+/// session by itself, so the cookie alone does not show that the application asked. `GET`,
+/// `HEAD` and `OPTIONS` pass, and so does a client that is no browser.
+fn own_write(parts: &http::request::Parts, proceed: ZitadelProceed) -> ZitadelGuardResult {
+    let safe = matches!(
+        parts.method,
+        http::Method::GET | http::Method::HEAD | http::Method::OPTIONS
+    );
+    if safe || !crate::middleware::cross_site(parts) {
+        return ZitadelGuardResult::Proceed(proceed);
     }
-    parts
-        .extensions
-        .get::<ZitadelUserSession>()
-        .ok_or_else(|| ZitadelAuthError::login_required(None))?
-        .principal(dialect)
+    let error = ZitadelAuthError::permission_missing(Vec::new());
+    refused(error.into(), proceed.cookies)
 }
 
-/// The caller that an outer guard passed, or else the decision of the guard inside.
+/// The caller that an earlier guard of [`ZitadelAllGuards`] found, or else the decision of the
+/// guard inside. Without a guard inside, the caller comes from the request.
 async fn current(
     inner: Option<&ZitadelLoginGuard>,
     request: &ZitadelGuardRequest,
     dialect: &dyn ZitadelDialect,
 ) -> ZitadelGuardResult {
     let extensions = &request.parts.extensions;
-    let found = extensions.get::<ZitadelPrincipal>().is_some()
-        || extensions.get::<ZitadelUserSession>().is_some();
-    if let Some(inner) = inner.filter(|_| !found) {
-        let again = ZitadelGuardRequest {
-            parts: request.parts.clone(),
-            body: request.body.clone(),
-        };
-        return inner.decide(again).await;
-    }
-    match caller(&request.parts, dialect) {
-        Ok(principal) => ZitadelGuardResult::Proceed(ZitadelProceed {
-            principal: Some(principal),
-            session: extensions.get::<ZitadelUserSession>().cloned(),
+    if let Some(checked) = extensions.get::<CheckedCaller>() {
+        return ZitadelGuardResult::Proceed(ZitadelProceed {
+            principal: Some(checked.principal.clone()),
+            session: checked.session.clone(),
             ..ZitadelProceed::default()
-        }),
+        });
+    }
+    if let Some(inner) = inner {
+        return inner.decide(request.copy()).await;
+    }
+    let session = extensions.get::<ZitadelUserSession>();
+    let principal = match (extensions.get::<ZitadelPrincipal>(), session) {
+        (Some(principal), _) => Ok(principal.clone()),
+        (None, Some(session)) => session.principal(dialect),
+        (None, None) => Err(ZitadelAuthError::login_required(None)),
+    };
+    match principal {
+        Ok(principal) => {
+            let proceed = ZitadelProceed {
+                principal: Some(principal),
+                session: session.cloned(),
+                ..ZitadelProceed::default()
+            };
+            match session {
+                Some(_) => own_write(&request.parts, proceed),
+                None => ZitadelGuardResult::Proceed(proceed),
+            }
+        }
         Err(error) => ZitadelGuardResult::refuse(error),
     }
 }
@@ -625,7 +659,8 @@ impl ZitadelGuard for ZitadelActorGuard {
 }
 
 /// Answers 401 or 403 instead of sending a browser to the login page. It passes a session, and
-/// an access token when [`tokens`](Self::tokens) says which.
+/// an access token when [`tokens`](Self::tokens) says which. With tokens, it takes a session
+/// only when [`sessions`](Self::sessions) says which.
 pub struct ZitadelRejectGuard {
     callers: Vec<ZitadelPrincipalKind>,
     tokens: Option<(Arc<dyn ZitadelTokenVerifier>, ZitadelExpectation)>,
@@ -810,6 +845,8 @@ impl ZitadelGuard for ZitadelRejectGuard {
         }
         let found = match &self.sessions {
             Some(sessions) => session_of(sessions, &request.parts).await,
+            // A guard for tokens takes no session that a middleware put there.
+            None if self.tokens.is_some() => Ok((None, Vec::new())),
             None => Ok((
                 request
                     .parts
@@ -821,12 +858,15 @@ impl ZitadelGuard for ZitadelRejectGuard {
         };
         match found {
             Ok((Some(session), cookies)) => match session.principal(self.dialect.as_ref()) {
-                Ok(principal) => self.pass(ZitadelProceed {
+                Ok(principal) => match self.pass(ZitadelProceed {
                     principal: Some(principal),
                     session: Some(session),
                     cookies,
                     headers: HeaderMap::new(),
-                }),
+                }) {
+                    ZitadelGuardResult::Proceed(proceed) => own_write(&request.parts, proceed),
+                    refusal => refusal,
+                },
                 Err(error) => ZitadelGuardResult::refuse(error),
             },
             Ok((None, cleared)) => {

@@ -2,13 +2,13 @@
 //! guard, the API guards and the MCP gate share it.
 
 use super::dpop::ZitadelDPoPChecker;
-use super::signature::ZitadelProofChecker;
+use super::signature::{ZitadelProofChecker, without_default_port};
 use crate::credential::ZitadelAccessToken;
 use crate::failure::{ZitadelAuthError, ZitadelChallenge};
 use crate::jose::ZitadelClaims;
 use bytes::Bytes;
 use http::request::Parts;
-use http::{HeaderMap, StatusCode, header};
+use http::{HeaderMap, HeaderValue, StatusCode, header};
 use std::sync::Arc;
 
 /// The scheme of the `Authorization` header.
@@ -100,6 +100,13 @@ pub(crate) fn public(parts: &Parts, address: &str) -> Parts {
             .path_and_query
             .get_or_insert_with(|| http::uri::PathAndQuery::from_static("/"));
         if let Ok(uri) = http::Uri::from_parts(target) {
+            // A client names no default port in the `Host` header that it signs.
+            if let Some(authority) = uri.authority() {
+                let host = without_default_port(uri.scheme_str(), authority.as_str());
+                if let Ok(value) = HeaderValue::from_str(host) {
+                    out.headers.insert(header::HOST, value);
+                }
+            }
             out.uri = uri;
         }
     }
@@ -150,16 +157,19 @@ pub(crate) async fn check(
                     .examine(public.as_ref().unwrap_or(parts), claims)
                     .await
                     .map_err(|r| (r.headers, r.name.to_owned(), r.error)),
-                None => checker.check(parts, body, claims).await.map_err(|error| {
-                    let name = match &error {
-                        ZitadelAuthError::ServerRefused {
-                            server_error: Some(server_error),
-                            ..
-                        } if scheme == Scheme::DPoP => server_error.clone(),
-                        _ => "invalid_token".into(),
-                    };
-                    (HeaderMap::new(), name, error)
-                }),
+                None => checker
+                    .check(public.as_ref().unwrap_or(parts), body, claims)
+                    .await
+                    .map_err(|error| {
+                        let name = match &error {
+                            ZitadelAuthError::ServerRefused {
+                                server_error: Some(server_error),
+                                ..
+                            } if scheme == Scheme::DPoP => server_error.clone(),
+                            _ => "invalid_token".into(),
+                        };
+                        (HeaderMap::new(), name, error)
+                    }),
             };
         match outcome {
             Ok(added) => append(&mut headers, added),

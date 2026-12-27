@@ -17,6 +17,8 @@ struct Network {
     issuer: ZitadelFakeIssuer,
     /// Refuses every renewal.
     ended: Arc<std::sync::atomic::AtomicBool>,
+    /// The scopes of the discovery document.
+    scopes: Arc<Mutex<Vec<String>>>,
 }
 
 #[async_trait]
@@ -38,8 +40,9 @@ impl ZitadelHttpClient for Network {
             }
             Some("mcp.test") if request.uri().path().starts_with(PROTECTED_PREFIX) => answer(
                 200,
-                json!({"resource": SERVER, "authorization_servers": [ZitadelFakeIssuer::ISSUER]})
-                    .to_string(),
+                json!({"resource": SERVER, "authorization_servers": [ZitadelFakeIssuer::ISSUER],
+                    "scopes_supported": *self.scopes.lock().unwrap()})
+                .to_string(),
             ),
             Some("mcp.test") => answer(401, String::new()),
             #[cfg(feature = "reqwest")]
@@ -61,6 +64,7 @@ fn setup(private: &[&str]) -> (Network, ZitadelAuth, ZitadelFixedClock) {
     let network = Network {
         issuer,
         ended: Arc::default(),
+        scopes: Arc::default(),
     };
     let variables = [
         ("ZITADEL_ISSUER", ZitadelFakeIssuer::ISSUER),
@@ -235,6 +239,7 @@ mod only_public_addresses_are_dialed {
             inner: Arc::new(Network {
                 issuer: ZitadelFakeIssuer::new(ZitadelFixedClock::at(0)),
                 ended: Arc::default(),
+                scopes: Arc::default(),
             }),
             allowed: vec!["mcp.test".to_owned()].into(),
             resolve: false,
@@ -453,6 +458,74 @@ mod renewal_and_step_ups {
             "{refused:?}"
         );
     }
+
+    #[tokio::test]
+    async fn a_server_cannot_ask_for_reserved_scopes() {
+        let listed: [ZitadelScope; 2] = [ZitadelScope::new("read"), ZitadelScope::new(PROJECTS)];
+        let both = format!("read {PROJECTS}");
+        for (name, allowed, own, first, second) in [
+            ("by default", None, None, "read x", "more read x"),
+            (
+                "the list",
+                Some(&listed[..]),
+                None,
+                both.as_str(),
+                both.as_str(),
+            ),
+            ("none", Some(&[][..]), None, "", ""),
+            (
+                "the application asks too",
+                None,
+                Some(PROJECTS),
+                "read urn:zitadel:iam:org:project:id:zitadel:aud x",
+                "more read urn:zitadel:iam:org:project:id:zitadel:aud x",
+            ),
+        ] {
+            let (network, auth, _) = setup(&["mcp.test", "issuer.test"]);
+            *network.scopes.lock().unwrap() = [
+                "read".to_owned(),
+                format!("x {PROJECTS}"),
+                "URN:Zitadel:iam:user".to_owned(),
+                "team:other".to_owned(),
+                "idp:evil".to_owned(),
+            ]
+            .into();
+            let server = Server::default();
+            let mut client = ZitadelMcpClient::with_client(&auth, server.clone())
+                .redirect_url(CALLBACK.parse().unwrap())
+                .scopes(own.map(ZitadelScope::new));
+            if let Some(allowed) = allowed {
+                client = client.server_scopes(allowed.iter().cloned());
+            }
+            let refused = client.connect(SERVER, "u").await.err().unwrap();
+            let callback = follow(&network.issuer, refused);
+            assert_eq!(asked_again(&client).await, first, "{name}");
+            client.finish(&callback, "u").await.unwrap();
+            *server.mood.lock().unwrap() = Mood::MissingScope;
+            let step_up = call(&client).await.unwrap_err();
+            assert_eq!(asked(step_up), second, "{name}: step-up");
+        }
+    }
+
+    /// A setting that is made after a connection still counts.
+    #[tokio::test]
+    async fn settings_after_a_connection_are_not_ignored() {
+        let (network, auth, _) = setup(&["mcp.test", "issuer.test"]);
+        *network.scopes.lock().unwrap() = vec!["read".to_owned()];
+        let client = ZitadelMcpClient::with_client(&auth, Server::default())
+            .redirect_url(CALLBACK.parse().unwrap());
+        let refused = client.connect(SERVER, "u").await.err().unwrap();
+        client
+            .finish(&follow(&network.issuer, refused), "u")
+            .await
+            .unwrap();
+        let kept = client.connect(SERVER, "u").await.unwrap();
+
+        let client = client.server_scopes([]);
+
+        assert_eq!(asked_again_as(&client, "other").await, "");
+        drop(kept);
+    }
 }
 
 mod the_token_stays_below_the_server_address {
@@ -487,4 +560,29 @@ mod the_token_stays_below_the_server_address {
             assert!(!covers(path), "{path}");
         }
     }
+}
+
+const PROJECTS: &str = "urn:zitadel:iam:org:project:id:zitadel:aud";
+
+/// The scopes of the login address.
+fn asked(error: ZitadelAuthError) -> String {
+    let ZitadelAuthError::LoginRequired {
+        login_url: Some(login),
+        ..
+    } = error
+    else {
+        panic!("{error:?}");
+    };
+    let login = Url::parse(&login.to_string()).unwrap();
+    let scope = login.query_pairs().find(|(n, _)| n == "scope");
+    scope.map_or_else(String::new, |(_, v)| v.into_owned())
+}
+
+/// The scopes of a further login before the first one ends.
+async fn asked_again(client: &ZitadelMcpClient<Server>) -> String {
+    asked(client.connect(SERVER, "u").await.err().unwrap())
+}
+
+async fn asked_again_as(client: &ZitadelMcpClient<Server>, owner: &str) -> String {
+    asked(client.connect(SERVER, owner).await.err().unwrap())
 }

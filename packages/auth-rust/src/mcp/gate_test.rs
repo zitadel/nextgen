@@ -759,6 +759,39 @@ mod gate {
     async fn what_is_no_token() {
         check(Caller::Garbage, "{}".to_owned(), 401, "").await;
     }
+
+    /// The service of `rmcp` must not keep what the gate has dropped, or nothing limits its memory.
+    #[tokio::test]
+    async fn a_dropped_session_is_closed_in_the_server() {
+        use rmcp::transport::streamable_http_server::session::SessionManager as _;
+
+        let world = serve(&json!({}));
+        let todos = world.todos.clone();
+        let factory = move |_: &http::request::Parts| Ok(todos.hosted());
+        let manager = Arc::new(LocalSessionManager::default());
+        let config = StreamableHttpServerConfig::default()
+            .with_legacy_session_mode(true)
+            .with_json_response(true)
+            .with_allowed_hosts(["mcp.test"]);
+        let service = world.gate.serve(factory, Arc::clone(&manager), config);
+        let world = World { service, ..world };
+
+        let first = world.open(None).await;
+        let id = first.clone().into();
+        assert!(manager.has_session(&id).await.unwrap());
+        for _ in 0..MAX_ANONYMOUS {
+            world.open(None).await;
+        }
+
+        let closed = async {
+            while manager.has_session(&id).await.unwrap() {
+                tokio::task::yield_now().await;
+            }
+        };
+        tokio::time::timeout(std::time::Duration::from_secs(5), closed)
+            .await
+            .unwrap();
+    }
 }
 
 mod discovery_documents_and_hosts {
@@ -1827,7 +1860,7 @@ mod a_session_belongs_to_one_caller {
         }
         world.gate.remember("claimed", None, server);
         assert!(world.gate.session_allowed("claimed", Some(&ada)));
-        assert_eq!(world.gate.sessions().0.len(), MAX_SESSIONS);
+        assert_eq!(world.gate.sessions().open.len(), MAX_SESSIONS);
         assert!(world.gate.server_of("claimed").is_some());
     }
 
@@ -1888,7 +1921,10 @@ async fn sessions_without_a_token_are_bounded() {
     for _ in 0..1000 {
         assert_eq!(send(None, None).await, 200);
     }
-    assert_eq!(send(None, None).await, 429);
+    // The second one is now the one that was used longest ago, and goes for a new one.
+    assert_eq!(send(Some("1"), None).await, 200);
+    assert_eq!(send(None, None).await, 200);
+    assert_eq!(send(Some("2"), None).await, 404);
     assert_eq!(send(Some("0"), Some(&ada)).await, 200);
     assert_eq!(send(Some("1"), None).await, 200);
     assert_eq!(send(None, Some(&ada)).await, 200);

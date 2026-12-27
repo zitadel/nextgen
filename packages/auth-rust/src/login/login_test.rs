@@ -252,6 +252,43 @@ mod finish_refusals {
         assert_eq!(started.finish(&started.query).await, "ok");
         assert_eq!(started.finish(&started.query).await, "callback_invalid");
     }
+
+    /// A refused code must not stay in the cache for the life of the attempt.
+    #[tokio::test]
+    async fn a_refused_code_exchange_releases_the_attempt_after_a_second() {
+        let clock = ZitadelFixedClock::at(1_700_000_000);
+        let server = Recording {
+            issuer: ZitadelFakeIssuer::new(clock.clone()),
+            last: Arc::default(),
+        };
+        server.issuer.sign_in(ZitadelFakeUser::new("ada"));
+        let auth = ZitadelAuth::builder(config(&[]))
+            .http_client(server.clone())
+            .clock(clock.clone())
+            .build()
+            .unwrap();
+        let app = App { auth, server };
+        let redirect = app.start(ZitadelLoginStartOptions::new()).await;
+        let good = app.server.issuer.authorize(&redirect.location.to_string());
+        let bad: String = url::form_urlencoded::Serializer::new(String::new())
+            .extend_pairs(url::form_urlencoded::parse(good.as_bytes()).map(|(n, v)| {
+                if n == "code" {
+                    (n, "bad".into())
+                } else {
+                    (n, v)
+                }
+            }))
+            .finish();
+        let finish = async |query: &str| {
+            let request = callback(query, &redirect.cookies);
+            code(app.auth.login().finish(request).await)
+        };
+
+        assert_eq!(finish(&bad).await, "callback_invalid");
+        clock.advance(Duration::from_secs(2));
+
+        assert_eq!(finish(&good).await, "ok");
+    }
 }
 
 struct Refusing;

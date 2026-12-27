@@ -153,6 +153,56 @@ mod signature {
         let got = unsigned.check(&pair(ec_signer()).checker).await;
         assert_eq!(got, Some("proof_invalid"));
     }
+
+    #[tokio::test]
+    async fn signed_names_and_data_are_limited() {
+        let many: Vec<String> = (0..29).map(|i| format!("x-{i}")).collect();
+        let many: Vec<&str> = many.iter().map(String::as_str).collect();
+        let large = "a".repeat(40 * 1024);
+        for (case, names, value, want) in [
+            ("32 names", &many[..28], "a", None),
+            ("33 names", &many[..29], "a", Some("proof_invalid")),
+            (
+                "one name twice",
+                &["x-a", "x-a"][..],
+                "a",
+                Some("proof_invalid"),
+            ),
+            (
+                "in another case",
+                &["x-a", "X-A"][..],
+                "a",
+                Some("proof_invalid"),
+            ),
+            (
+                "too much data",
+                &["x-a", "x-b"][..],
+                large.as_str(),
+                Some("proof_invalid"),
+            ),
+        ] {
+            let (it, request) = signed_over(names, value).await;
+            assert_eq!(request.check(&it.checker).await, want, "{case}");
+        }
+        assert_eq!(covering("\"@method\"").await, Some("proof_invalid"));
+    }
+
+    #[tokio::test]
+    async fn the_sender_signs_the_host_without_a_default_port() {
+        let it = pair(ec_signer());
+        let request = http::Request::get("https://shop.example.com:443/orders")
+            .body(Bytes::new())
+            .unwrap();
+        let request = it.sender.prove(request, None, None).await.unwrap();
+        let (mut parts, body) = request.into_parts();
+        parts
+            .headers
+            .insert("host", "shop.example.com".parse().unwrap());
+        parts.uri = "/orders".parse().unwrap();
+        let request = Signed { parts, body };
+
+        assert_eq!(request.check(&it.checker).await, None);
+    }
 }
 
 #[tokio::test]
@@ -366,4 +416,59 @@ mod an_empty_body_has_a_digest {
     async fn a_signature_of_a_get_for_a_post() {
         refused("GET", "", None, |r| r.parts.method = http::Method::POST).await;
     }
+}
+
+/// The check of a signed request whose covered list is replaced.
+async fn covering(extra: &str) -> Option<&'static str> {
+    let it = pair(ec_signer());
+    let mut request = signed(&it.sender, "GET", "", None, None).await;
+    let input = request.parts.headers["signature-input"]
+        .to_str()
+        .unwrap()
+        .replace("\"@query\"", &format!("\"@query\" {extra}"));
+    request.set("signature-input", &input);
+    request.check(&it.checker).await
+}
+
+/// A request that is signed over these names.
+async fn signed_over(names: &[&str], value: &str) -> (Pair, Signed) {
+    let it = pair(ec_signer());
+    let mut covered = vec!["@method", "@authority", "@path", "@query"];
+    covered.extend_from_slice(names);
+    let mut request = http::Request::get(URL).body(()).unwrap();
+    for name in names {
+        let name = http::HeaderName::from_bytes(name.to_ascii_lowercase().as_bytes()).unwrap();
+        request.headers_mut().insert(name, value.parse().unwrap());
+    }
+    let mut parts = request.into_parts().0;
+    let list: Vec<_> = covered.iter().map(|c| format!("\"{c}\"")).collect();
+    let parameters = format!("({});created=1000", list.join(" "));
+    // The base is written here, because the sender refuses what the checker must refuse.
+    let mut base = String::new();
+    for name in &covered {
+        let value = match *name {
+            "@method" => "GET",
+            "@authority" => "shop.example.com",
+            "@path" => "/orders",
+            "@query" => "?",
+            _ => value,
+        };
+        let _ = std::fmt::Write::write_fmt(&mut base, format_args!("\"{name}\": {value}\n"));
+    }
+    base.push_str("\"@signature-params\": ");
+    base.push_str(&parameters);
+    let signature = STANDARD.encode(it.sender.signer.sign(base.as_bytes()).await.unwrap());
+    let input = format!("sig1={parameters}");
+    parts
+        .headers
+        .insert("signature-input", input.parse().unwrap());
+    let signature = format!("sig1=:{signature}:");
+    parts
+        .headers
+        .insert("signature", signature.parse().unwrap());
+    let request = Signed {
+        parts,
+        body: Bytes::new(),
+    };
+    (it, request)
 }

@@ -103,7 +103,7 @@ fn app(auth: &ZitadelAuth) -> Result<Router, Box<dyn std::error::Error>> {
 }
 ```
 
-The permission and step-up guards find the session themselves. For Actix Web use `zitadel-auth-actix` with `ZitadelRequire` and `ZitadelSessionMiddleware`.
+The permission and step-up guards find the session themselves. A guard refuses a write with a session from another origin with 403, so call such a route with a token. For Actix Web use `zitadel-auth-actix` with `ZitadelRequire` and `ZitadelSessionMiddleware`.
 
 ## Protect an API
 

@@ -21,6 +21,10 @@ The permission and step-up guards of `auth.guards()` find the session themselves
 
 `reject()` passes users with a session. To pass access tokens too, add `tokens(verifier, expectation)`. To pass services, call `callers` after it. A request without a session or a token gets 401. A caller of another kind gets 403. A token that is bound to a key (`cnf`) gets 401, because this guard does not prove the key. With `proofs(address, checkers)` after `tokens`, the guard checks DPoP proofs against the public address of the API.
 
+A guard always runs the guards inside it, also after a session middleware. Only `ZitadelAllGuards` gives the caller of one guard to the next one, so that the library checks a proof once. `ZitadelRejectGuard::new(..)` with `tokens` and without `sessions` takes a token only. `auth.guards().reject()` also takes a session.
+
+A guard refuses a `POST`, `PUT`, `PATCH` or `DELETE` with a session when a browser sends it for another origin. Another subdomain of your site is also another origin. The guard answers 403. This rule does not apply to a request with a token.
+
 In the hosted login, `login()` sends a page load to your login page, and `signed_out(path)` keeps signed-in users away from it. A guard answers 503 when the server cannot be asked.
 
 A decider that cannot answer means no, with status 403. An outage of the decider gives 503.

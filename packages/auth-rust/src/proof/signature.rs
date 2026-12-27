@@ -80,6 +80,21 @@ fn content_digest(body: &[u8]) -> String {
     format!("sha-256=:{}:", STANDARD.encode(crate::jose::sha256(body)))
 }
 
+/// The names and the size of the signed data are limited, because an attacker writes the list
+/// and the data is built before the signature is checked.
+const MAX_COMPONENTS: usize = 32;
+const MAX_BASE: usize = 64 * 1024;
+
+/// The host without the default port of the scheme.
+pub(super) fn without_default_port<'a>(scheme: Option<&str>, host: &'a str) -> &'a str {
+    let port = match scheme {
+        Some("https") => ":443",
+        Some("http") => ":80",
+        _ => return host,
+    };
+    host.strip_suffix(port).unwrap_or(host)
+}
+
 /// Signs complete outgoing requests (RFC 9421).
 #[derive(Clone)]
 pub struct ZitadelHttpSignatureSender {
@@ -161,7 +176,18 @@ impl ZitadelProofSender for ZitadelHttpSignatureSender {
         if let Some(tag) = &self.tag {
             let _ = write!(parameters, ";tag=\"{tag}\"");
         }
-        let (parts, body) = request.into_parts();
+        let (mut parts, body) = request.into_parts();
+        // A checker knows the public address without a default port.
+        let named = parts
+            .headers
+            .get(http::header::HOST)
+            .and_then(|h| h.to_str().ok())
+            .or_else(|| parts.uri.authority().map(http::uri::Authority::as_str));
+        if let Some(host) = named {
+            let host = without_default_port(parts.uri.scheme_str(), host);
+            let value = HeaderValue::from_str(host)?;
+            parts.headers.insert(http::header::HOST, value);
+        }
         let base = signature_base(&parts, &covered, &parameters)?;
         let signature = STANDARD.encode(self.signer.sign(base.as_bytes()).await?);
         let mut request = http::Request::from_parts(parts, body);
@@ -235,14 +261,21 @@ fn signature_base(
                     .map(|v| v.to_str().map(str::trim))
                     .collect::<std::result::Result<_, _>>()
                     .map_err(|_| ZitadelAuthError::ProofInvalid)?;
-                if values.is_empty() {
+                let size: usize = values.iter().map(|v| v.len() + 2).sum();
+                if values.is_empty() || size > MAX_BASE {
                     return Err(ZitadelAuthError::ProofInvalid);
                 }
                 values.join(", ")
             }
             _ => return Err(ZitadelAuthError::ProofInvalid),
         };
+        if base.len() + value.len() > MAX_BASE {
+            return Err(ZitadelAuthError::ProofInvalid);
+        }
         let _ = writeln!(base, "\"{component}\": {value}");
+    }
+    if base.len() + parameters.len() > MAX_BASE {
+        return Err(ZitadelAuthError::ProofInvalid);
     }
     let _ = write!(base, "\"@signature-params\": {parameters}");
     Ok(base)
@@ -330,8 +363,16 @@ impl ZitadelProofChecker for ZitadelHttpSignatureChecker {
             .ok_or_else(invalid)?;
         let covered: Vec<&str> = list
             .split_whitespace()
+            .take(MAX_COMPONENTS + 1)
             .map(|c| c.trim_matches('"'))
             .collect();
+        // A header is named without regard to case, so each name is taken once.
+        let mut seen = std::collections::HashSet::new();
+        if covered.len() > MAX_COMPONENTS
+            || !covered.iter().all(|c| seen.insert(c.to_ascii_lowercase()))
+        {
+            return Err(invalid());
+        }
         let parameter = |name: &str| {
             rest.split(';')
                 .filter_map(|p| p.split_once('='))

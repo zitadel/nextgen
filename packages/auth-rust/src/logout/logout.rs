@@ -374,15 +374,25 @@ impl ZitadelBackChannelReceiver {
             .ok_or_else(|| ZitadelAuthError::token_invalid("jti"))?;
         let life = claims.number("exp").unwrap_or_default() + self.leeway;
         let life = life.saturating_sub(self.services.unix_now()).max(1);
-        ZitadelReplayGuard::new(Arc::clone(&self.services.cache))
-            .first_use("logout", jti, Duration::from_secs(life))
-            .await?;
+        // The message counts as used only after the sessions ended, so that the server can
+        // send it again after a failure.
+        let replay = ZitadelReplayGuard::new(Arc::clone(&self.services.cache));
+        if replay.used("logout", jti).await? {
+            return Err(ZitadelAuthError::ProofRepeated);
+        }
         match target {
             ZitadelLogoutTarget::User(id) => self.index.delete_by_user(&id).await,
             ZitadelLogoutTarget::ServerSession(id) => {
                 self.index.delete_by_server_session(&id).await
             }
         }
+        .map_err(|error| match error {
+            ZitadelAuthError::StoreUnavailable { .. } => error,
+            other => ZitadelAuthError::store_unavailable(other),
+        })?;
+        replay
+            .first_use("logout", jti, Duration::from_secs(life))
+            .await
     }
 }
 
@@ -402,7 +412,16 @@ impl ZitadelLogoutReceiver for ZitadelBackChannelReceiver {
                 Ok(()) => http::StatusCode::OK,
                 Err(error) => {
                     tracing::warn!(code = %error.code(), "a logout message was refused");
-                    http::StatusCode::BAD_REQUEST
+                    // The message can be good, so the server sends it again.
+                    if matches!(
+                        error,
+                        ZitadelAuthError::StoreUnavailable { .. }
+                            | ZitadelAuthError::ServerUnavailable { .. }
+                    ) {
+                        http::StatusCode::SERVICE_UNAVAILABLE
+                    } else {
+                        http::StatusCode::BAD_REQUEST
+                    }
                 }
             }
         } else {

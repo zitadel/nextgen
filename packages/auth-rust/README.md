@@ -387,9 +387,9 @@ Other builders have their own options.
 | `ZitadelLogoutStartOptions` | `return_to`, `revoke_tokens` |
 | `ZitadelMcpGate::builder` | `resource_url`, `metadata_url`, `audiences`, `scopes`, `callers`, `proof`, `verifier`, `hosts`, `mfa_acr_values`, `body_limit`, `anonymous_listing` (default on), `visible_to_everyone` (default off), `coaz`, `expression_evaluator`, `tools`, `allowed_origins` |
 | `ZitadelMcpServer::new` | `prompts`, `resource_rules`, `resource_mappings` |
-| `ZitadelMcpClient` | `registration`, `store`, `redirect_url`, `scopes`, `allowed_issuers`, `max_step_ups` (default 2) |
+| `ZitadelMcpClient` | `registration`, `store`, `redirect_url`, `scopes`, `allowed_issuers`, `server_scopes` (the scopes that an MCP server can ask for; by default every scope but the reserved `urn:zitadel:`, `team:` and `idp:` ones), `max_step_ups` (default 2) |
 | `ZitadelAuthZenDecider::builder` | `endpoint`, `token_source`, `max_evaluations` (default 20), `id_encoding`, `timeout` |
-| `ZitadelWebhookVerifier::new` | `tolerance` (default 5 minutes), `body_limit` (default 1 MiB), `replay_guard`, `decrypter` |
+| `ZitadelWebhookVerifier::new` | `tolerance` (default 5 minutes), `body_limit` (default 1 MiB), `replay_guard`, `decrypter` (a body that is not encrypted is then refused) |
 | `ZitadelHttpSignatureSender`, `ZitadelHttpSignatureChecker` | `clock`, `tag`, `max_age` (default 1 minute), `replay_guard` |
 | `ZitadelDPoPSender` | `clock` |
 | `ZitadelDPoPChecker` | `algorithms`, `window` (default 5 minutes), `nonce`, `allow_bearer` |

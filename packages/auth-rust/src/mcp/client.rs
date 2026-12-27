@@ -255,6 +255,7 @@ fn words(text: Option<&String>) -> Vec<String> {
     })
 }
 
+#[derive(Clone)]
 struct Settings {
     auth: ZitadelAuth,
     /// The services with the guarded transport.
@@ -264,6 +265,9 @@ struct Settings {
     store: Arc<dyn ZitadelTokenStore>,
     redirect: Option<Url>,
     scopes: Vec<ZitadelScope>,
+    /// The scopes that a server may ask for. `None` means every scope that ZITADEL does not
+    /// reserve.
+    server_scopes: Option<Vec<ZitadelScope>>,
     issuers: Vec<ZitadelIssuer>,
     max_step_ups: u64,
 }
@@ -278,7 +282,28 @@ struct ResourceDocument {
     scopes_supported: Vec<String>,
 }
 
+/// The scopes with a meaning of ZITADEL: the urn scopes of v4, and the team and identity
+/// provider scopes of v5.
+const RESERVED: [&str; 3] = ["urn:zitadel:", "team:", "idp:"];
+
 impl Settings {
+    /// Keeps the scopes that a server may ask for. One entry of a server can hold several
+    /// scopes, because a space separates them in the request.
+    fn keep_allowed(&self, entries: &[String]) -> Vec<String> {
+        entries
+            .iter()
+            .flat_map(|entry| entry.split_whitespace())
+            .filter(|scope| {
+                if let Some(allowed) = &self.server_scopes {
+                    return allowed.iter().any(|a| a.to_string() == *scope);
+                }
+                let lower = scope.to_ascii_lowercase();
+                !RESERVED.iter().any(|start| lower.starts_with(start))
+            })
+            .map(str::to_owned)
+            .collect()
+    }
+
     fn sealer(&self) -> Result<Option<ZitadelSealer>> {
         self.auth
             .config()
@@ -393,7 +418,10 @@ impl Settings {
         if scopes.is_empty() {
             scopes = document.scopes_supported;
         }
-        Ok((self.login_server(&issuer).await?, scopes))
+        Ok((
+            self.login_server(&issuer).await?,
+            self.keep_allowed(&scopes),
+        ))
     }
 
     async fn login_server(&self, issuer: &ZitadelIssuer) -> Result<ZitadelServerMetadata> {
@@ -631,6 +659,7 @@ where
                 store,
                 redirect: None,
                 scopes: Vec::new(),
+                server_scopes: None,
                 issuers: Vec::new(),
                 max_step_ups: 2,
             }),
@@ -639,10 +668,8 @@ where
     }
 
     fn change(mut self, change: impl FnOnce(&mut Settings)) -> Self {
-        // The builder methods run before the first connection shares the settings.
-        if let Some(settings) = Arc::get_mut(&mut self.settings) {
-            change(settings);
-        }
+        // A connection that is open already keeps the settings that it was made with.
+        change(Arc::make_mut(&mut self.settings));
         self
     }
 
@@ -672,6 +699,17 @@ where
     #[must_use]
     pub fn scopes(self, scopes: impl IntoIterator<Item = ZitadelScope>) -> Self {
         self.change(|s| s.scopes = scopes.into_iter().collect())
+    }
+
+    /// The scopes that an MCP server may ask for, in its discovery document or in a
+    /// challenge. Without it a server may ask for every scope except the reserved
+    /// `urn:zitadel:`, `team:` and `idp:` ones, which give access to ZITADEL and to other
+    /// projects, or choose the team and the login. With it, only the listed scopes are taken
+    /// from a server, and a listed reserved scope is taken too. It does not limit
+    /// [`scopes`](Self::scopes).
+    #[must_use]
+    pub fn server_scopes(self, scopes: impl IntoIterator<Item = ZitadelScope>) -> Self {
+        self.change(|s| s.server_scopes = Some(scopes.into_iter().collect()))
     }
 
     /// The accepted login servers. Default: every `https` one.
@@ -947,6 +985,7 @@ impl Link {
             .collect();
         let mut scopes = current.scopes.clone();
         scopes.extend(words(parameter(header, "scope").as_ref()));
+        let scopes = self.settings.keep_allowed(&scopes);
         self.settings
             .start_login(
                 &self.owner,

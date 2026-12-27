@@ -337,6 +337,22 @@ mod back_channel {
         assert_eq!(answer.status(), http::StatusCode::METHOD_NOT_ALLOWED);
         assert_eq!(answer.headers()[http::header::ALLOW], "POST");
     }
+
+    #[tokio::test]
+    async fn a_logout_message_can_come_again_after_a_failure_of_the_store() {
+        let app = app();
+        let (_, discovery) = crate::grant::tests::client(&app.services);
+        let mut receiver = receiver(&app, discovery);
+        receiver.index = Arc::new(FailsOnce::default());
+        let token = app.issuer.logout_token(None, Some("sid-ada")).await;
+
+        let mut statuses = Vec::new();
+        for _ in 0..3 {
+            statuses.push(receiver.receive(post(&token)).await.status().as_u16());
+        }
+
+        assert_eq!(statuses, [503, 200, 400]);
+    }
 }
 
 /// Sessions that live in cookies cannot be ended from outside, so there is no receiver.
@@ -453,5 +469,23 @@ async fn logout_only_returns_to_this_site() {
         let options = ZitadelLogoutStartOptions::new().return_to(asked);
         let redirect = app.logout.start(&request("/", &[]), options).await.unwrap();
         assert_eq!(redirect.location.to_string(), expected, "{asked}");
+    }
+}
+
+/// An index whose first deletion fails.
+#[derive(Default)]
+struct FailsOnce(std::sync::atomic::AtomicBool);
+
+#[async_trait]
+impl ZitadelSessionIndex for FailsOnce {
+    async fn delete_by_user(&self, _: &ZitadelUserId) -> Result<()> {
+        Ok(())
+    }
+    async fn delete_by_server_session(&self, _: &ZitadelServerSessionId) -> Result<()> {
+        if self.0.swap(true, std::sync::atomic::Ordering::Relaxed) {
+            Ok(())
+        } else {
+            Err(ZitadelAuthError::unavailable())
+        }
     }
 }

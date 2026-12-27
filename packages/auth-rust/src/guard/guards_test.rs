@@ -572,6 +572,109 @@ mod built_in_guards {
     async fn a_weak_page_load_goes_to_a_stronger_login() {
         weak_login(Method::GET, 302).await;
     }
+
+    #[tokio::test]
+    async fn a_principal_of_the_request_skips_no_inner_guard() {
+        let app = App::new(false);
+        // Without a session the inner login guard must say no, whatever the request holds.
+        let mut claimed = request(None);
+        claimed.parts.method = Method::POST;
+        let claims = serde_json::from_value(json!({"sub": "eve"})).unwrap();
+        let eve = ZitadelV4Dialect.principal(&claims).unwrap();
+        claimed.parts.extensions.insert(eve);
+        let guard = app.auth.guards().actor(|_| true);
+
+        let got = guard.decide(claimed).await;
+
+        assert_eq!(status(&got), 401);
+    }
+
+    #[tokio::test]
+    async fn a_write_of_a_session_comes_from_the_application() {
+        let app = App::new(false);
+        let guards = app.auth.guards();
+        let login: Arc<dyn ZitadelGuard> = guards.login().unwrap();
+        let actor = guards.actor(|_| true).into_shared();
+        let reject = guards.reject().into_shared();
+        let stacked = ZitadelAllGuards::new([Arc::clone(&login), Arc::clone(&actor)])
+            .unwrap()
+            .into_shared();
+        let bare = ZitadelActorGuard::new(|_| true, dialect()).into_shared();
+        for (method, header, want) in [
+            (Method::POST, ("sec-fetch-site", "cross-site"), 403),
+            (Method::DELETE, ("sec-fetch-site", "same-site"), 403),
+            (Method::PUT, ("origin", "https://evil.example"), 403),
+            (Method::POST, ("sec-fetch-site", "same-origin"), 200),
+            (Method::GET, ("sec-fetch-site", "cross-site"), 200),
+            (Method::POST, ("accept", "*/*"), 200),
+        ] {
+            for (name, guard) in [
+                ("login", &login),
+                ("actor", &actor),
+                ("reject", &reject),
+                ("all", &stacked),
+                ("no inner guard", &bare),
+            ] {
+                let got = guard.decide(behind(method.clone(), &[header]).await).await;
+                assert_eq!(status(&got), want, "{name} {method} {header:?}");
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn a_guard_for_tokens_takes_no_session_of_a_middleware() {
+        let got = tokens_of("ada")
+            .decide(behind(Method::GET, &[]).await)
+            .await;
+
+        assert_eq!(status(&got), 401);
+    }
+
+    #[tokio::test]
+    async fn all_keeps_the_first_caller() {
+        let guards = [
+            Arc::new(SessionOf("ada")) as Arc<dyn ZitadelGuard>,
+            Arc::new(SessionOf("bob")),
+            tokens_of("ada").into_shared(),
+            tokens_of("bob").into_shared(),
+            Arc::new(SeesOnly("ada")),
+            // It answers 403 when the caller that it sees is not the first one.
+            ZitadelActorGuard::new(|_| true, dialect()).into_shared(),
+        ];
+        let all = ZitadelAllGuards::new(guards).unwrap();
+        let mut with_token = request(None);
+        with_token
+            .parts
+            .headers
+            .insert("authorization", "Bearer at".parse().unwrap());
+
+        let ZitadelGuardResult::Proceed(proceed) = all.decide(with_token).await else {
+            panic!("refused");
+        };
+
+        assert_eq!(proceed.principal.unwrap().id.as_str(), "ada");
+        assert_eq!(proceed.session.unwrap().user_id.as_str(), "ada");
+    }
+}
+
+/// A guard that passes with the session of this user, and names no caller.
+struct SessionOf(&'static str);
+
+#[async_trait::async_trait]
+impl ZitadelGuard for SessionOf {
+    async fn decide(&self, _: ZitadelGuardRequest) -> ZitadelGuardResult {
+        let tokens =
+            crate::ZitadelTokenSet::new(crate::credential::ZitadelAccessToken::new("at"), 0);
+        ZitadelGuardResult::Proceed(ZitadelProceed {
+            session: Some(crate::session::ZitadelUserSession::new(
+                "s1".parse().unwrap(),
+                self.0.parse().unwrap(),
+                tokens,
+                0,
+            )),
+            ..ZitadelProceed::default()
+        })
+    }
 }
 
 use crate::config::ZitadelSignInOptions;
@@ -867,4 +970,55 @@ async fn all_keeps_the_headers_of_every_guard() {
     };
     assert_eq!(proceed.headers["dpop-nonce"], "n");
     assert_eq!(proceed.headers.get_all("x-other").iter().count(), 2);
+}
+
+/// The request as a session middleware leaves it.
+async fn behind(method: Method, headers: &[(&'static str, &str)]) -> ZitadelGuardRequest {
+    let mut app = App::new(false);
+    app.log_in().await;
+    let login = app.auth.guards().login().unwrap();
+    let found = login.decide(browser(&app, Method::GET)).await;
+    let ZitadelGuardResult::Proceed(proceed) = found else {
+        panic!("{found:?}");
+    };
+    let mut request = browser(&app, method);
+    request.parts.extensions.insert(proceed.principal.unwrap());
+    request.parts.extensions.insert(proceed.session.unwrap());
+    for (name, value) in headers {
+        request.parts.headers.insert(*name, value.parse().unwrap());
+    }
+    request
+}
+
+/// A reject guard that takes every token as this user.
+fn tokens_of(sub: &str) -> ZitadelRejectGuard {
+    let expectation = ZitadelExpectation::new(
+        "https://id.example.com".parse().unwrap(),
+        vec![ZitadelAudience::new("api")],
+    )
+    .unwrap();
+    ZitadelRejectGuard::new(dialect()).tokens(
+        Arc::new(Claimed(json!({"sub": sub, "auth_time": 1_700_000_000}))),
+        expectation,
+    )
+}
+
+/// A guard that refuses a request whose caller or session is of another user.
+struct SeesOnly(&'static str);
+
+#[async_trait::async_trait]
+impl ZitadelGuard for SeesOnly {
+    async fn decide(&self, request: ZitadelGuardRequest) -> ZitadelGuardResult {
+        let extensions = &request.parts.extensions;
+        let caller = extensions.get::<crate::dialect::ZitadelPrincipal>();
+        let session = extensions.get::<crate::session::ZitadelUserSession>();
+        if caller.is_some_and(|c| c.id.as_str() == self.0)
+            && session.is_some_and(|s| s.user_id.as_str() == self.0)
+        {
+            ZitadelGuardResult::Proceed(ZitadelProceed::default())
+        } else {
+            let error = ZitadelAuthError::permission_missing(Vec::new());
+            ZitadelGuardResult::Refuse(ZitadelRefuse::from(error))
+        }
+    }
 }

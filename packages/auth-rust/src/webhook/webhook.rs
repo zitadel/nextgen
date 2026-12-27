@@ -61,7 +61,7 @@ impl ZitadelWebhookVerifier {
         self
     }
 
-    /// Opens encrypted bodies. `keys` are the keys of the issuer, which signed the content.
+    /// Opens encrypted bodies, and refuses a body that is not encrypted. `keys` are the keys of the issuer, which signed the content.
     #[must_use]
     pub fn decrypter(
         mut self,
@@ -125,11 +125,15 @@ impl ZitadelWebhookVerifier {
                     other => other,
                 })?;
         }
-        // A body that is not JSON is an encrypted one, when the settings have a decrypter.
+        // With a decrypter only an encrypted body passes, so that nobody can leave the
+        // encryption away.
+        if self.decrypter.is_some() {
+            return self.open(&body).await;
+        }
         if serde_json::from_slice::<serde::de::IgnoredAny>(&body).is_ok() {
             return Ok(body);
         }
-        self.open(&body).await
+        Err(ZitadelAuthError::webhook_invalid())
     }
 
     /// The content of an encrypted body. The reason of a failure is never shown.

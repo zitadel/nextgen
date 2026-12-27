@@ -165,6 +165,32 @@ mod introspection_needs_expiry_issuer_and_start {
         let token = ZitadelAccessToken::new("cached");
         assert!(verifier.verify(&token, &want).await.is_err());
     }
+
+    #[tokio::test]
+    async fn a_cache_that_is_down_only_costs_a_call() {
+        let (auth, answer) = app();
+        *answer.lock().unwrap() = good_answer();
+        let mut services = auth.services().clone();
+        services.cache = Arc::new(Down);
+        let verifier = ZitadelRemoteVerifier::new(
+            auth.remote_verifier().client,
+            Arc::new(crate::dialect::ZitadelV5Dialect),
+            services,
+            60,
+        )
+        .cache_for(Duration::from_secs(60));
+        let want = ZitadelExpectation::new(
+            ZitadelFakeIssuer::ISSUER.parse().unwrap(),
+            vec![ZitadelAudience::new("https://api.test")],
+        )
+        .unwrap();
+
+        let got = verifier
+            .verify(&ZitadelAccessToken::new("opaque"), &want)
+            .await;
+
+        assert!(got.is_ok(), "{got:?}");
+    }
 }
 
 mod jwt_vectors {
@@ -250,5 +276,21 @@ mod jwt_vectors {
     fn a_required_type() {
         let token = jwt("JWT", r#"{"jti":"1"}"#);
         assert!(!access_type(&token, Some("at+jwt")));
+    }
+}
+
+/// A cache that is down.
+struct Down;
+
+#[async_trait]
+impl crate::port::ZitadelCache for Down {
+    async fn get(&self, _: &str) -> Result<Option<Bytes>> {
+        Err(ZitadelAuthError::unavailable())
+    }
+    async fn put(&self, _: &str, _: Bytes, _: Duration) -> Result<()> {
+        Err(ZitadelAuthError::unavailable())
+    }
+    async fn add_if_absent(&self, _: &str, _: Duration) -> Result<bool> {
+        Err(ZitadelAuthError::unavailable())
     }
 }

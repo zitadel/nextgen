@@ -285,7 +285,7 @@ fn query(parts: &http::request::Parts, name: &str) -> Option<String> {
 
 /// True when the browser says that another origin sent the request. A browser without
 /// `Sec-Fetch-Site` names the origin, whose host must be the one of the request.
-fn cross_site(parts: &http::request::Parts) -> bool {
+pub(crate) fn cross_site(parts: &http::request::Parts) -> bool {
     let header = |name: http::HeaderName| parts.headers.get(name).filter(|v| !v.is_empty());
     if let Some(site) = header(http::HeaderName::from_static("sec-fetch-site")) {
         return site != "same-origin" && site != "none";

@@ -57,7 +57,7 @@ To require a proof for some entries only, allow bearer tokens and give those ent
 
 ## Sessions and origins
 
-A session belongs to the caller who opened it. Another caller gets 404. An unknown session also gets 404. A session that was opened without a token goes to the first caller who sends a token with it, so a client can log in without a new session. After that, every other caller gets 404, also one without a token. The claim closes each `GET` stream that was opened without a token. A request without a token that the rules refuse gets 401 in every session. A caller without a token can also `GET` and `DELETE` a session that it opened, unless `anonymous_listing(false)` is set. `DELETE` answers 204. The gate keeps at most 1000 sessions without a token. After that, it answers 429 to a new one. A session without a token stops after 30 minutes without use.
+A session belongs to the caller who opened it. Another caller gets 404. An unknown session also gets 404. A session that was opened without a token goes to the first caller who sends a token with it, so a client can log in without a new session. After that, every other caller gets 404, also one without a token. The claim closes each `GET` stream that was opened without a token. A request without a token that the rules refuse gets 401 in every session. A caller without a token can also `GET` and `DELETE` a session that it opened, unless `anonymous_listing(false)` is set. `DELETE` answers 204. The gate keeps at most 1000 sessions without a token. The next one closes the session that was used longest ago, and that session then gets 404. A session without a token stops after 30 minutes without use.
 
 A request with an `Origin` header must name the origin of the server, or one of `allowed_origins`. Other origins get 403. The gate answers the CORS preflight of an accepted origin and sets the CORS headers of each answer, so you do not need a CORS layer. The preflight also allows the `Mcp-Param-` headers that the page asks for.
 
@@ -74,3 +74,9 @@ match client.connect("https://mcp.example.com/mcp", "ada").await {
 At the redirect address call `client.finish(&parts, "ada")`. The client reaches public addresses only, and it sends a token only to the server that the token belongs to. `connect_service` uses client credentials and needs a secret or a signed key.
 
 Without `.store(..)` tokens stay in memory and are lost on restart. A shared store must pass `testkit::test_token_store`.
+
+## Scopes that a server asks for
+
+The MCP server names the scopes that the client asks the login server for. It names them in its discovery document and in a challenge. By default the client takes no reserved scope from a server. `urn:zitadel:` scopes give access to ZITADEL or to another project. `team:` and `idp:` scopes choose the team and the login. `.server_scopes(["orders:read".parse()?])` limits a server to the listed scopes, and the client then also takes a listed reserved scope. `.scopes(..)` adds scopes of your own.
+
+The client does not check the audience of the token that it receives. A ZITADEL token can name the project and other clients of it as audiences, so such a check refuses normal tokens. Use `.allowed_issuers(..)` to limit the login servers.

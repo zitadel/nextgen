@@ -39,6 +39,13 @@ fn parts(request: &HttpRequest) -> http::request::Parts {
         .headers()
         .get(actix_web::http::header::HOST)
         .and_then(|h| h.to_str().ok())
+        // HTTP/2 names the host in the address.
+        .or_else(|| {
+            request
+                .uri()
+                .authority()
+                .map(actix_web::http::uri::Authority::as_str)
+        })
         .unwrap_or_else(|| config.host());
     let path = request.uri().path_and_query().map_or("/", |p| p.as_str());
     let mut builder = http::Request::builder()

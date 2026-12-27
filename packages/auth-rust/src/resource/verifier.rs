@@ -182,8 +182,9 @@ impl ZitadelRemoteVerifier {
     async fn answer(&self, token: &ZitadelAccessToken) -> Result<Value> {
         let hash = crate::jose::sha256(token.reveal().as_bytes());
         let key = format!("zitadel:introspection:{}", crate::jose::encode(&hash));
+        // A failing cache only costs another call.
         if !self.cache_for.is_zero()
-            && let Some(cached) = self.services.cache.get(&key).await?
+            && let Ok(Some(cached)) = self.services.cache.get(&key).await
             && let Ok(body) = serde_json::from_slice(&cached)
         {
             return Ok(body);
@@ -191,10 +192,10 @@ impl ZitadelRemoteVerifier {
         let body = self.client.introspect(token.reveal()).await?;
         if !self.cache_for.is_zero() && body.get("active") == Some(&json!(true)) {
             let bytes = serde_json::to_vec(&body).unwrap_or_default();
-            self.services
-                .cache
-                .put(&key, bytes.into(), self.cache_for)
-                .await?;
+            let put = self.services.cache.put(&key, bytes.into(), self.cache_for);
+            if let Err(error) = put.await {
+                tracing::warn!(code = %error.code(), "the answer about a token was not cached");
+            }
         }
         Ok(body)
     }

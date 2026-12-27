@@ -15,12 +15,19 @@ impl ZitadelReplayGuard {
         Self { cache }
     }
 
+    fn key(kind: &str, value: &str) -> String {
+        let digest = crate::jose::encode(&crate::jose::sha256(value.as_bytes()));
+        format!("zitadel:replay:{kind}:{digest}")
+    }
+
+    /// True when the ID was used before. It does not record a use.
+    pub(crate) async fn used(&self, kind: &str, value: &str) -> Result<bool> {
+        Ok(self.cache.get(&Self::key(kind, value)).await?.is_some())
+    }
+
     /// Fails with `proof_repeated` when the ID was already used within `life`.
     pub async fn first_use(&self, kind: &str, value: &str, life: Duration) -> Result<()> {
-        let key = format!(
-            "zitadel:replay:{kind}:{}",
-            crate::jose::encode(&crate::jose::sha256(value.as_bytes()))
-        );
+        let key = Self::key(kind, value);
         if self
             .cache
             .add_if_absent(&key, life.max(Duration::from_secs(1)))

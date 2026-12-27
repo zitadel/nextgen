@@ -39,3 +39,15 @@ fn challenges_without_a_dpop_checker() {
     let got: Vec<_> = got.iter().map(ToString::to_string).collect();
     assert_eq!(got, [r#"Bearer error="invalid_token""#]);
 }
+
+#[test]
+fn public_names_no_default_port_in_the_host() {
+    for (address, host) in [
+        ("https://api.example.com:443", "api.example.com"),
+        ("http://api.example.com:80", "api.example.com"),
+        ("https://api.example.com:8443", "api.example.com:8443"),
+    ] {
+        let got = public(&parts("Bearer a", "/"), address);
+        assert_eq!(got.headers["host"], host, "{address}");
+    }
+}
