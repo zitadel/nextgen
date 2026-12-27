@@ -3,17 +3,22 @@
 `resource()` describes one API: its address, who may call, and what a token needs. It is a guard, and `document()` serves the protected resource metadata (RFC 9728).
 
 ```php
+use Nyholm\Psr7\Factory\Psr17Factory;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Zitadel\Auth\Dialect\ZitadelPrincipalKind;
-use Zitadel\Auth\Guard\ZitadelGuardMiddleware;
 use Zitadel\Auth\Identifier\ZitadelAudience;
 use Zitadel\Auth\Identifier\ZitadelResourceUrl;
 use Zitadel\Auth\Identifier\ZitadelScope;
 use Zitadel\Auth\ZitadelAuth;
 
-function orders(ZitadelAuth $auth, ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
+function orders(
+    ZitadelAuth $auth,
+    ServerRequestInterface $request,
+    RequestHandlerInterface $handler,
+    Psr17Factory $factory,
+): ResponseInterface
 {
     $api = $auth->resource(
         new ZitadelResourceUrl('https://api.example.com'),
@@ -24,10 +29,10 @@ function orders(ZitadelAuth $auth, ServerRequestInterface $request, RequestHandl
         problemDetails: true,
     );
     if ($request->getUri()->getPath() === parse_url($api->metadataUrl, PHP_URL_PATH)) {
-        return $api->document()->toResponse($auth->services->http->responseFactory, $auth->services->http->streamFactory);
+        return $api->document()->toResponse($factory, $factory);
     }
 
-    return new ZitadelGuardMiddleware($api, $auth->services->http)->process($request, $handler);
+    return $auth->guards->middleware($api)->process($request, $handler);
 }
 ```
 
@@ -93,7 +98,6 @@ function adminOnly(ZitadelProtectedResource $api): ZitadelAllGuards
 ```php
 use Zitadel\Auth\Authorize\ZitadelAssurance;
 use Zitadel\Auth\Guard\ZitadelAllGuards;
-use Zitadel\Auth\Guard\ZitadelAssuranceGuard;
 use Zitadel\Auth\Resource\ZitadelProtectedResource;
 use Zitadel\Auth\ZitadelAuth;
 
@@ -101,7 +105,8 @@ function transfer(ZitadelAuth $auth, ZitadelProtectedResource $api): ZitadelAllG
 {
     $assurance = new ZitadelAssurance(mfa: true, maxAge: new \DateInterval('PT5M'));
 
-    return new ZitadelAllGuards($api, new ZitadelAssuranceGuard($assurance, $auth->services->clock));
+    // `stepUp` applies the `mfaAcrValues`, the leeway and the web login of the application.
+    return $auth->guards->all($api, $auth->guards->stepUp($assurance));
 }
 ```
 
@@ -121,8 +126,8 @@ function signedOnly(ZitadelAuth $auth, ZitadelPublicKey $sender): ZitadelProtect
 {
     $checker = new ZitadelHttpSignatureChecker(
         [$sender],
-        $auth->services->clock,
-        new ZitadelReplayGuard($auth->services->cache),
+        $auth->clock(),
+        new ZitadelReplayGuard($auth->cache()),
         new \DateInterval('PT1M'),
     );
 
@@ -148,7 +153,7 @@ use Zitadel\Auth\ZitadelAuth;
 
 function webhook(ZitadelAuth $auth, ZitadelSecret $signingKey, ServerRequestInterface $request): string
 {
-    $verifier = new ZitadelWebhookVerifier($signingKey, $auth->services->clock, $auth->services->cache);
+    $verifier = new ZitadelWebhookVerifier($signingKey, $auth->clock(), $auth->cache());
 
     return $verifier->verify($request);
 }
@@ -163,8 +168,8 @@ use Zitadel\Auth\Jose\ZitadelPemDecrypter;
 
 $verifier = new ZitadelWebhookVerifier(
     $signingKey,
-    $auth->services->clock,
-    $auth->services->cache,
+    $auth->clock(),
+    $auth->cache(),
     decrypter: ZitadelPemDecrypter::fromFile('/run/secrets/webhook.pem'),
     issuerKeys: $auth->keys,
 );

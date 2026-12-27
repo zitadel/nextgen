@@ -36,7 +36,7 @@ import { ZitadelDPoPChecker, ZitadelReplayGuard } from "@zitadel/auth/proof";
 
 declare const auth: ZitadelAuth;
 
-const dpop = new ZitadelDPoPChecker(new ZitadelReplayGuard(auth.services.cache));
+const dpop = new ZitadelDPoPChecker(new ZitadelReplayGuard(auth.cache));
 export const orders = auth.resource(ZitadelResourceUrl.from("https://orders.example.com"), {
   proofs: [dpop],
 });
@@ -44,7 +44,7 @@ export const orders = auth.resource(ZitadelResourceUrl.from("https://orders.exam
 
 The same checker works with `proofs` on a reject guard and on `ZitadelMcpGate`.
 
-Check the proof of a request only one time. In `guards.all`, put one guard that checks proofs first. Add guards that read the caller, such as a role or a step-up guard, after it. A second guard that checks proofs refuses the request, because the proof was used.
+Check the proof of a request only one time. In a `ZitadelAllGuards`, put one guard that checks proofs first. Add guards that read the caller, such as a role or a step-up guard, after it. A second guard that checks proofs refuses the request, because the proof was used.
 
 By default a token must come with a proof. These options change the checker:
 
@@ -67,7 +67,7 @@ The signature must cover the public address of the API. A guard of a resource do
 
 It also refuses a signature that covers one name twice, more than 32 names, or more than 64 KiB of signed data.
 
-The checker refuses a signature that was used before. It keeps them in the memory of one process. With several servers, pass `replay: new ZitadelReplayGuard(auth.services.cache)` with a shared cache. `replay: false` turns the check off.
+The checker refuses a signature that was used before. It keeps them in the memory of one process. With several servers, pass `replay: new ZitadelReplayGuard(auth.cache)` with a shared cache. `replay: false` turns the check off.
 
 The signature covers the digest of the body. `POST`, `PUT` and `PATCH` need it also with an empty body, so a signed body cannot be removed. The checker refuses a multipart body and a request whose body was read before, so check the signature before any code reads the body.
 

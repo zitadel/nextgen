@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"go.zitadel.com/auth/telemetry"
 	"io"
 	"maps"
 	"net"
@@ -22,7 +21,6 @@ import (
 	sdkauth "github.com/modelcontextprotocol/go-sdk/auth"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/yosida95/uritemplate/v3"
-
 	"go.zitadel.com/auth"
 	"go.zitadel.com/auth/authorize"
 	"go.zitadel.com/auth/authzen"
@@ -31,8 +29,13 @@ import (
 	"go.zitadel.com/auth/guard"
 	"go.zitadel.com/auth/identifier"
 	"go.zitadel.com/auth/internal/binding"
+	"go.zitadel.com/auth/internal/bridge"
+	"go.zitadel.com/auth/internal/fail"
+	"go.zitadel.com/auth/internal/ids"
+	"go.zitadel.com/auth/internal/observe"
 	"go.zitadel.com/auth/proof"
 	"go.zitadel.com/auth/resource"
+	"go.zitadel.com/auth/telemetry"
 )
 
 const (
@@ -158,14 +161,14 @@ type serverKey struct{}
 // SDK.
 func Serve(a *auth.ZitadelAuth, factory func(*http.Request) *mcp.Server, opts ...ZitadelGateOption) (*ZitadelMCPGate, error) {
 	if a == nil || factory == nil {
-		return nil, failure.ConfigInvalid("server")
+		return nil, fail.ConfigInvalid("server")
 	}
 	o := gateOptions{callers: []dialect.ZitadelPrincipalKind{dialect.UserKind()}, bodyLimit: defaultLimit, anonymous: true, cel: authzen.ZitadelCELSubset{}}
 	for _, f := range opts {
 		f(&o)
 	}
 	if o.bodyLimit < 64<<10 || o.bodyLimit > 16<<20 {
-		return nil, failure.ConfigInvalid("bodyLimit")
+		return nil, fail.ConfigInvalid("bodyLimit")
 	}
 	if o.mfa == nil {
 		o.mfa = a.Config().MFAAcrValues
@@ -176,7 +179,7 @@ func Serve(a *auth.ZitadelAuth, factory func(*http.Request) *mcp.Server, opts ..
 	}
 	if _, dpop := binding.Scheme(o.proofs); dpop && !binding.AllowsBearer(o.proofs) && o.anonymous {
 		// Without bearer tokens nothing is served to a caller without one.
-		return nil, failure.ConfigInvalid("anonymousListing")
+		return nil, fail.ConfigInvalid("anonymousListing")
 	}
 	if o.introspect {
 		ro = append(ro, resource.WithIntrospection())
@@ -187,7 +190,7 @@ func Serve(a *auth.ZitadelAuth, factory func(*http.Request) *mcp.Server, opts ..
 	}
 	address, err := url.Parse(string(o.url))
 	if err != nil {
-		return nil, failure.ConfigInvalid("resourceUrl")
+		return nil, fail.ConfigInvalid("resourceUrl")
 	}
 	if len(o.hosts) == 0 {
 		o.hosts = []string{address.Host}
@@ -196,7 +199,7 @@ func Serve(a *auth.ZitadelAuth, factory func(*http.Request) *mcp.Server, opts ..
 		o.hosts[i] = portless(address.Scheme, host)
 	}
 	if len(o.audiences) > 0 {
-		a.Services().Logger.Warn("the MCP server accepts a shared audience")
+		bridge.Internals(a).Services.Logger.Warn("the MCP server accepts a shared audience")
 	}
 	g := &ZitadelMCPGate{auth: a, factory: factory, options: o, resource: protected, address: address, sessions: map[string]*gateSession{},
 		lists: map[*mcp.Server]*serverLists{}, filtered: map[weak.Pointer[mcp.Server]]*sync.Once{}}
@@ -229,7 +232,7 @@ func Serve(a *auth.ZitadelAuth, factory func(*http.Request) *mcp.Server, opts ..
 			expires = soonest
 		}
 		return &sdkauth.TokenInfo{
-			UserID: string(p.ID()), Scopes: identifier.Strings(p.Scopes()), Expiration: expires,
+			UserID: string(p.ID()), Scopes: ids.Strings(p.Scopes()), Expiration: expires,
 			Extra: map[string]any{principalKey: p},
 		}, nil
 	}, nil)(handler)
@@ -404,7 +407,7 @@ func (g *ZitadelMCPGate) endpoint(w http.ResponseWriter, r *http.Request) {
 	// other name is free text of the caller.
 	tool := ""
 	if m.method == "tools/call" {
-		ctx, end := g.auth.Services().Observe(r.Context(), telemetry.SpanMCPCall)
+		ctx, end := observe.Start(r.Context(), bridge.Internals(g.auth).Services.Observer, telemetry.SpanMCPCall)
 		status := &statusWriter{ResponseWriter: w}
 		w = status
 		defer func() {
@@ -534,7 +537,7 @@ func (g *ZitadelMCPGate) endpoint(w http.ResponseWriter, r *http.Request) {
 
 // needed are the scopes that a challenge names.
 func (g *ZitadelMCPGate) needed(rule ZitadelAccess) []string {
-	out := append(identifier.Strings(g.options.scopes), rule.Scopes...)
+	out := append(ids.Strings(g.options.scopes), rule.Scopes...)
 	slices.Sort(out)
 	return slices.Compact(out)
 }
@@ -777,7 +780,7 @@ func (g *ZitadelMCPGate) ruleScopes(r *http.Request) []identifier.ZitadelScope {
 	if server == nil {
 		return nil
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), g.auth.Services().Timeout)
+	ctx, cancel := context.WithTimeout(r.Context(), bridge.Internals(g.auth).Services.Timeout)
 	defer cancel()
 	var out []identifier.ZitadelScope
 	err := g.serverLists(server).use(ctx, server, func(e entries) error {
@@ -788,13 +791,13 @@ func (g *ZitadelMCPGate) ruleScopes(r *http.Request) []identifier.ZitadelScope {
 		}
 		for _, meta := range metas {
 			if rule, ok, err := parseRule(meta); ok && err == nil {
-				out = append(out, identifier.From[identifier.ZitadelScope](rule.Scopes)...)
+				out = append(out, ids.From[identifier.ZitadelScope](rule.Scopes)...)
 			}
 		}
 		return nil
 	})
 	if err != nil {
-		g.auth.Services().Logger.Error("the scopes of the rules cannot be read", "code", failure.CodeOf(err))
+		bridge.Internals(g.auth).Services.Logger.Error("the scopes of the rules cannot be read", "code", failure.CodeOf(err))
 	}
 	return out
 }
@@ -1067,7 +1070,7 @@ func named(m message) ([]message, error) {
 func (g *ZitadelMCPGate) provable(rule ZitadelAccess) error {
 	_, dpop := binding.Scheme(g.options.proofs)
 	if rule.Proof == ProofDPoP() && !dpop || rule.Public && !binding.AllowsBearer(g.options.proofs) {
-		return failure.ConfigInvalid(AccessKey)
+		return fail.ConfigInvalid(AccessKey)
 	}
 	return nil
 }
@@ -1106,7 +1109,7 @@ func (g *ZitadelMCPGate) broken(w http.ResponseWriter, err error) {
 		return
 	}
 	refused(w, failure.CodeConfigInvalid)
-	g.auth.Services().Logger.Error("an access rule cannot be read", "code", failure.CodeOf(err))
+	bridge.Internals(g.auth).Services.Logger.Error("an access rule cannot be read", "code", failure.CodeOf(err))
 	problem := failure.ZitadelProblem{Status: http.StatusInternalServerError, Title: "access rule cannot be read"}
 	problem.Write(w)
 }
@@ -1136,7 +1139,7 @@ func (g *ZitadelMCPGate) allow(w http.ResponseWriter, p dialect.ZitadelPrincipal
 	need := authorize.ZitadelAssurance{
 		MFA: rule.Login.MFA, MaxAge: time.Duration(rule.Login.MaxAgeSeconds) * time.Second, ACRValues: rule.Login.Acr,
 	}
-	services := g.auth.Services()
+	services := bridge.Internals(g.auth).Services
 	if need.IsZero() || need.Met(p.ACR(), p.AMR(), p.AuthTime(), g.options.mfa, services.Clock(), g.auth.Config().Leeway) {
 		return true
 	}
@@ -1199,7 +1202,7 @@ func (g *ZitadelMCPGate) rule(ctx context.Context, server *mcp.Server, m message
 	default:
 		return entry{}, nil
 	}
-	ctx, cancel := context.WithTimeout(ctx, g.auth.Services().Timeout)
+	ctx, cancel := context.WithTimeout(ctx, bridge.Internals(g.auth).Services.Timeout)
 	defer cancel()
 	var meta mcp.Meta
 	var out entry
@@ -1216,12 +1219,12 @@ func (g *ZitadelMCPGate) rule(ctx context.Context, server *mcp.Server, m message
 	if err == nil && out.rule.Team.Argument != "" {
 		out.names = append(out.names, out.rule.Team.Argument)
 		if kind == "resource" {
-			err = failure.ConfigInvalid(AccessKey)
+			err = fail.ConfigInvalid(AccessKey)
 		}
 	}
 	// A mapping asks for a policy. Without an engine nobody can answer it.
 	if _, mapped := meta[CoazKey]; err == nil && mapped && g.options.coaz == nil {
-		err = failure.ConfigInvalid(CoazKey)
+		err = fail.ConfigInvalid(CoazKey)
 	}
 	if err == nil && g.options.coaz != nil {
 		out.mapping, err = g.mapping(meta)

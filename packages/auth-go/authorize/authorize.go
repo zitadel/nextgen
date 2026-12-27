@@ -17,6 +17,7 @@ import (
 
 	"go.zitadel.com/auth/failure"
 	"go.zitadel.com/auth/identifier"
+	"go.zitadel.com/auth/internal/fail"
 )
 
 // ZitadelAssurance says how strong and how recent a login must be.
@@ -95,7 +96,7 @@ type ZitadelAuthorizeStep interface {
 func random(r io.Reader) (string, error) {
 	var b [32]byte
 	if _, err := io.ReadFull(r, b[:]); err != nil {
-		return "", failure.ConfigInvalid("random", failure.Cause(err))
+		return "", fail.ConfigInvalid("random", failure.Cause(err))
 	}
 	return base64.RawURLEncoding.EncodeToString(b[:]), nil
 }

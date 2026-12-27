@@ -11,7 +11,7 @@ readme = "README.md"
 [dependencies]
 axum-core = "0.5"
 http = "1"
-zitadel-auth = { path = "..", version = "0.1.0" }
+zitadel-auth = { path = "..", version = "=0.1.0" }
 
 [dev-dependencies]
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
@@ -20,6 +20,10 @@ tokio = { version = "1", features = ["macros", "rt-multi-thread", "net"] }
 [lints.rust]
 missing_docs = "deny"
 unsafe_code = "forbid"
+
+[lints.rustdoc]
+broken_intra_doc_links = "deny"
+private_intra_doc_links = "deny"
 
 [lints.clippy]
 all = { level = "deny", priority = -1 }

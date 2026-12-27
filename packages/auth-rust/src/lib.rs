@@ -71,7 +71,7 @@ pub use guard::{
     ZitadelGuardService, ZitadelLoginGuard, ZitadelPermissionGuard, ZitadelProceed, ZitadelRefuse,
     ZitadelRejectGuard, ZitadelSignedOutGuard,
 };
-pub use hosted::{ZitadelHostedProxy, ZitadelMe, ZitadelProxyHeaders};
+pub use hosted::{ZitadelHostedProxy, ZitadelHostedSession, ZitadelMe, ZitadelProxyHeaders};
 pub use identifier::{
     ZitadelAudience, ZitadelClientId, ZitadelIdpId, ZitadelIssuer, ZitadelKeyId, ZitadelProjectId,
     ZitadelResourceUrl, ZitadelRole, ZitadelScope, ZitadelServerSessionId, ZitadelSessionId,
@@ -83,14 +83,13 @@ pub use jose::{
     ZitadelStandardAlgorithms, ZitadelThumbprint,
 };
 pub use login::{
-    ATTEMPT_COOKIE, ZitadelAttemptCookie, ZitadelLogin, ZitadelLoginAttempt, ZitadelLoginHook,
-    ZitadelLoginResult, ZitadelLoginStartOptions, ZitadelPrompt, ZitadelRedirect, ZitadelReturnTo,
+    ATTEMPT_COOKIE, ZitadelLogin, ZitadelLoginHook, ZitadelLoginResult, ZitadelLoginStartOptions,
+    ZitadelPrompt, ZitadelRedirect, ZitadelReturnTo,
 };
 #[cfg(feature = "tokio")]
 pub use login::{ZitadelLoopbackLogin, ZitadelLoopbackRequest};
 pub use logout::{
-    ZitadelBackChannelReceiver, ZitadelLogout, ZitadelLogoutReceiver, ZitadelLogoutStartOptions,
-    ZitadelLogoutTarget,
+    ZitadelLogout, ZitadelLogoutReceiver, ZitadelLogoutStartOptions, ZitadelLogoutTarget,
 };
 pub use metadata::{ZitadelDiscovery, ZitadelServerMetadata};
 pub use middleware::{ZitadelRouteHandler, ZitadelSessionMiddleware, ZitadelSessionService};

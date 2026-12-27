@@ -6,16 +6,6 @@ import (
 	"crypto/elliptic"
 	"crypto/rand"
 	"errors"
-	"go.zitadel.com/auth/config"
-	"go.zitadel.com/auth/credential"
-	"go.zitadel.com/auth/failure"
-	"go.zitadel.com/auth/identifier"
-	"go.zitadel.com/auth/jose"
-	"go.zitadel.com/auth/permission"
-	"go.zitadel.com/auth/port"
-	"go.zitadel.com/auth/proof"
-	"go.zitadel.com/auth/session"
-	"go.zitadel.com/auth/telemetry"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -25,8 +15,19 @@ import (
 	"time"
 
 	"go.zitadel.com/auth/authorize"
+	"go.zitadel.com/auth/config"
+	"go.zitadel.com/auth/credential"
 	"go.zitadel.com/auth/dialect"
+	"go.zitadel.com/auth/failure"
 	"go.zitadel.com/auth/guard"
+	"go.zitadel.com/auth/identifier"
+	"go.zitadel.com/auth/internal/requestctx"
+	"go.zitadel.com/auth/jose"
+	"go.zitadel.com/auth/permission"
+	"go.zitadel.com/auth/port"
+	"go.zitadel.com/auth/proof"
+	"go.zitadel.com/auth/session"
+	"go.zitadel.com/auth/telemetry"
 	"go.zitadel.com/auth/testkit"
 )
 
@@ -150,7 +151,7 @@ func TestActorGuard(t *testing.T) {
 			s.Claims["act"] = map[string]any{"sub": string(actor)}
 		}
 		r := get()
-		return r.WithContext(session.WithSession(r.Context(), s))
+		return r.WithContext(requestctx.WithSession(r.Context(), s))
 	}
 	support := func(actor identifier.ZitadelUserID) bool { return actor == "support" }
 	for name, c := range map[string]struct {

@@ -3,18 +3,19 @@ package jose
 import (
 	"context"
 	"encoding/json"
-	"go.zitadel.com/auth/telemetry"
 	"net/http"
 	"net/url"
 	"sync"
 	"time"
 
 	gojose "github.com/go-jose/go-jose/v4"
-
 	"go.zitadel.com/auth/failure"
 	"go.zitadel.com/auth/identifier"
+	"go.zitadel.com/auth/internal/fail"
+	"go.zitadel.com/auth/internal/observe"
 	"go.zitadel.com/auth/internal/wire"
 	"go.zitadel.com/auth/port"
+	"go.zitadel.com/auth/telemetry"
 )
 
 const (
@@ -215,11 +216,11 @@ func (s *ZitadelKeySet) load(ctx context.Context, fetched time.Time) (keys []Zit
 	default:
 		reason = "unknown_key"
 	}
-	ctx, end := port.ZitadelServices{Observer: s.observer}.Observe(ctx, telemetry.SpanKeysFetch)
+	ctx, end := observe.Start(ctx, s.observer, telemetry.SpanKeysFetch)
 	defer func() { end(err, telemetry.ZitadelAttribute{Key: telemetry.AttributeKeysReason, Value: reason}) }()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.url.String(), nil)
 	if err != nil {
-		return nil, nil, failure.ConfigInvalid("keysUrl", failure.Cause(err))
+		return nil, nil, fail.ConfigInvalid("keysUrl", failure.Cause(err))
 	}
 	res, err := wire.Do(ctx, s.client, port.DefaultTimeout, req)
 	if err != nil {

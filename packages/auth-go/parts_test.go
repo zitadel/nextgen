@@ -15,9 +15,11 @@ func TestPartsHaveDefaultsAndADecoratorSeesThem(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p := a.Parts()
-	if seen.Issuer != "https://id.example.com" || p.Services.Cache == nil || p.Services.Locker == nil ||
-		p.Credential == nil || p.Dialect == nil || len(p.Algorithms) == 0 {
-		t.Fatal(p)
+	if seen.Issuer != "https://id.example.com" || seen.Services.Locker == nil ||
+		seen.Credential == nil || seen.Dialect == nil || len(seen.Algorithms) == 0 {
+		t.Fatal(seen)
+	}
+	if a.Cache() == nil || a.Cache() != seen.Services.Cache || a.Clock() == nil || a.Clock()().IsZero() {
+		t.Fatal(a.Cache())
 	}
 }

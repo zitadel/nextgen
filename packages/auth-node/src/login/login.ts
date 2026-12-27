@@ -74,6 +74,7 @@ export interface ZitadelLoginParts {
    * Without sessions and attempts only a loopback login works.
    */
   readonly sessions?: ZitadelSessions | undefined;
+  /** @internal */
   readonly attempts?: ZitadelAttemptCookie | undefined;
   readonly metadata: (options?: ZitadelCallOptions) => Promise<ZitadelServerMetadata>;
   readonly keys: (options?: ZitadelCallOptions) => Promise<Pick<ZitadelKeySet, "keys">>;
@@ -141,6 +142,7 @@ export class ZitadelLogin {
   /**
    * The address of one login and what must be kept until its answer. For a
    * login that keeps it itself, such as the loopback login.
+   * @internal
    */
   async prepare(
     start: ZitadelLoginStartOptions,
@@ -248,6 +250,7 @@ export class ZitadelLogin {
   /**
    * Checks the answer of one login and exchanges the code. Each attempt works
    * once.
+   * @internal
    */
   async accept(
     params: URLSearchParams,
@@ -307,7 +310,7 @@ export class ZitadelLogin {
             ...answered,
             scopes: (attempt.scopes ?? []).map((scope) => ZitadelScope.from(scope)),
           };
-    let session = await this.newSession(set, attempt.nonce, options);
+    let session = await this.#newSession(set, attempt.nonce, options);
     this.#checkAsked(session, attempt);
     if (attempt.resources?.length) {
       // Only these can get an own token later.
@@ -337,7 +340,7 @@ export class ZitadelLogin {
   /**
    * Checks the ID token and builds the session. Also used by the loopback login.
    */
-  async newSession(
+  async #newSession(
     set: ZitadelTokenSet,
     nonce: string,
     options?: ZitadelCallOptions,

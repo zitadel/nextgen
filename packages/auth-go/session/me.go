@@ -8,6 +8,7 @@ import (
 	"net/url"
 
 	"go.zitadel.com/auth/failure"
+	"go.zitadel.com/auth/internal/fail"
 	"go.zitadel.com/auth/internal/wire"
 )
 
@@ -22,8 +23,8 @@ type ZitadelMe struct {
 	token  string
 }
 
-// Me reads the data of the user of the session. It reports false without one.
-func (h *ZitadelHostedSession) Me(s ZitadelUserSession) (*ZitadelMe, bool) {
+// me reads the data of the user of the session. It reports false without one.
+func (h *ZitadelHostedSession) me(s ZitadelUserSession) (*ZitadelMe, bool) {
 	token := s.Tokens.AccessToken.Reveal()
 	if token == "" {
 		return nil, false
@@ -33,7 +34,7 @@ func (h *ZitadelHostedSession) Me(s ZitadelUserSession) (*ZitadelMe, bool) {
 
 func (m *ZitadelMe) read(ctx context.Context, path string, inProject bool, query []url.Values) (json.RawMessage, error) {
 	if m.hosted.server == nil {
-		return nil, failure.ConfigInvalid("server")
+		return nil, fail.ConfigInvalid("server")
 	}
 	q := url.Values{}
 	for _, values := range query {
@@ -52,7 +53,7 @@ func (m *ZitadelMe) read(ctx context.Context, path string, inProject bool, query
 	address.RawQuery = q.Encode()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, address.String(), nil)
 	if err != nil {
-		return nil, failure.ConfigInvalid("server", failure.Cause(err))
+		return nil, fail.ConfigInvalid("server", failure.Cause(err))
 	}
 	req.AddCookie(&http.Cookie{Name: hostedCookie, Value: m.token})
 	res, err := wire.Do(ctx, m.hosted.client, m.hosted.timeout, req)

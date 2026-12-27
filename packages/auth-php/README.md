@@ -116,7 +116,6 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Zitadel\Auth\Dialect\ZitadelPrincipalKind;
-use Zitadel\Auth\Guard\ZitadelGuardMiddleware;
 use Zitadel\Auth\Identifier\ZitadelAudience;
 use Zitadel\Auth\Identifier\ZitadelResourceUrl;
 use Zitadel\Auth\Identifier\ZitadelScope;
@@ -131,13 +130,13 @@ function api(ZitadelAuth $auth, ServerRequestInterface $request, RequestHandlerI
         callers: [ZitadelPrincipalKind::User, ZitadelPrincipalKind::Service],
     );
 
-    return new ZitadelGuardMiddleware($api, $auth->services->http)->process($request, $app);
+    return $auth->guards->middleware($api)->process($request, $app);
 }
 ```
 
 ## Protect an MCP server
 
-`ZitadelMcpGate` is PSR-15 middleware in front of the server of `mcp/sdk`. It checks every token and applies the rule in the `_meta` of each tool, prompt and resource. `metadata()` serves the RFC 9728 document. See [docs/mcp.md](docs/mcp.md), also for the MCP client.
+`ZitadelMcpGate` is PSR-15 middleware in front of the server of `mcp/sdk`. It checks every token and applies the rule in the `_meta` of each tool, prompt and resource. `metadata()` serves the RFC 9728 document. The [guide to secure an MCP server](docs/mcp.md) covers scopes, tool visibility, policies, bound tokens, sessions and a production checklist. It also covers the MCP client. [examples/mcp](examples/mcp/README.md) is a server that you can run.
 
 ```php
 use Mcp\Server\Capability\Registry;

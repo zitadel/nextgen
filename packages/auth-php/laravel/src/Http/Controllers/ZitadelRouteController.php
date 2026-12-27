@@ -22,6 +22,8 @@ use Zitadel\Auth\ZitadelAuth;
 
 /**
  * Serves the routes of the library: login, callback, logout, logout messages and the proxy.
+ *
+ * @internal
  */
 final readonly class ZitadelRouteController
 {

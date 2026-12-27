@@ -33,6 +33,8 @@ use Zitadel\Auth\Telemetry\ZitadelAttributes;
  */
 final readonly class ZitadelTokenClient
 {
+    private Nonces $nonces;
+
     /**
      * @param list<string>|null $trustedHosts hosts that can be private; the issuer host by default
      * @param ZitadelDPoPSender|null $dpop binds the tokens of the grants to its key (RFC 9449)
@@ -43,14 +45,15 @@ final readonly class ZitadelTokenClient
         private ZitadelCredentialInterface $credential,
         private ?array $trustedHosts = null,
         private ?ZitadelDPoPSender $dpop = null,
-        private Nonces $nonces = new Nonces(),
-    ) {}
+    ) {
+        $this->nonces = new Nonces();
+    }
 
     /** A client that proves itself in another way, and keeps the binding of its tokens. */
     public function withCredential(ZitadelCredentialInterface $credential): self
     {
         // The server and its nonces stay the same.
-        return new self($this->services, $this->discovery, $credential, $this->trustedHosts, $this->dpop, $this->nonces);
+        return clone($this, ['credential' => $credential]);
     }
 
     public function metadata(): ZitadelServerMetadata
@@ -59,22 +62,26 @@ final readonly class ZitadelTokenClient
     }
 
     /**
-     * Posts a form to an endpoint of the server.
+     * Asks the server about a token (RFC 7662).
      *
-     * @param non-empty-string $endpoint the metadata name, such as `token_endpoint`
-     * @param array<string, string|list<string>> $form
-     * @return array<string, mixed> the JSON answer; empty when the answer has no body
+     * @return array<string, mixed> the JSON answer
      * @throws ZitadelServerRefusedException when the server refuses
      * @throws ZitadelCredentialFailedException when the credential cannot be made
      */
-    public function post(string $endpoint, #[\SensitiveParameter] array $form): array
+    public function introspect(#[\SensitiveParameter] string $token): array
     {
-        if ($endpoint !== 'token_endpoint') {
-            return $this->request($endpoint, $form);
-        }
-        $grant = $form['grant_type'] ?? '';
+        return $this->request('introspection_endpoint', ['token' => $token]);
+    }
 
-        return $this->measured(is_string($grant) ? $grant : '', fn(): array => $this->request($endpoint, $form));
+    /**
+     * Revokes a token at the server (RFC 7009).
+     *
+     * @throws ZitadelServerRefusedException when the server refuses
+     * @throws ZitadelCredentialFailedException when the credential cannot be made
+     */
+    public function revoke(#[\SensitiveParameter] string $token, ?string $hint = null): void
+    {
+        $this->request('revocation_endpoint', ['token' => $token] + ($hint === null ? [] : ['token_type_hint' => $hint]));
     }
 
     /**

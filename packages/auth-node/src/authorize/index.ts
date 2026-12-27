@@ -1,7 +1,6 @@
 export {
   checkAssurance,
   meetsAssurance,
-  randomValue,
   type ZitadelAssurance,
   ZitadelAssuranceStep,
   type ZitadelAuthorizeAnswer,

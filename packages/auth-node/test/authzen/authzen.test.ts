@@ -16,7 +16,7 @@ const question = {
 function setup(answer: unknown, options = {}) {
   const fetch = vi.fn<typeof globalThis.fetch>(async () => Response.json(answer));
   const decider = new ZitadelAuthZenDecider(
-    { issuer: "https://a.example", services: createServices({ fetch }) },
+    { issuer: "https://a.example", fetch, timeoutMs: createServices().timeoutMs },
     { endpoint: "https://pdp.example", ...options },
   );
   const body = () => JSON.parse(String(fetch.mock.calls[0]?.[1]?.body)) as Record<string, unknown>;
@@ -31,7 +31,11 @@ function discovery(issuer: string, document: Record<string, unknown>) {
       ? Response.json(document)
       : Response.json({ decision: true }),
   );
-  const decider = new ZitadelAuthZenDecider({ issuer, services: createServices({ fetch }) });
+  const decider = new ZitadelAuthZenDecider({
+    issuer,
+    fetch,
+    timeoutMs: createServices().timeoutMs,
+  });
   const asked = () => fetch.mock.calls.map(([url]) => String(url));
   return { decider, asked };
 }
@@ -245,7 +249,7 @@ describe("ABoundTokenGoesWithAProof", () => {
       return Response.json({ decision: true });
     };
     const decider = new ZitadelAuthZenDecider(
-      { issuer: "https://a.example", services: createServices({ fetch }) },
+      { issuer: "https://a.example", fetch, timeoutMs: createServices().timeoutMs },
       { endpoint: "https://pdp.example", tokenSource },
     );
     const [answer] = await decider.decide([asked]);

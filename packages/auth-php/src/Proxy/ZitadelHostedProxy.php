@@ -19,6 +19,8 @@ use Zitadel\Auth\Session\ZitadelHostedSession;
  * Serves the web components on the origin of the application, under `/__nextgen`, and passes the
  * calls to ZITADEL. It also answers `WELL_KNOWN_PATH`, where RFC 8414 puts the metadata of the
  * OAuth issuer that is served under `/__nextgen`.
+ *
+ * @internal
  */
 final readonly class ZitadelHostedProxy implements RequestHandlerInterface
 {

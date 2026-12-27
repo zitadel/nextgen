@@ -7,6 +7,8 @@ use crate::authorize::{
 use crate::config::ZitadelWebLogin;
 use crate::credential::ZitadelAccessToken;
 use crate::dialect::ZitadelDialect;
+#[cfg(feature = "tokio")]
+use crate::failure::Invalid as _;
 use crate::failure::{Result, ZitadelAuthError};
 use crate::grant::{ZitadelCodeGrant, ZitadelTokenClient, ZitadelTokenSet};
 use crate::identifier::{
@@ -686,7 +688,8 @@ where
             .local_addr()
             .map_err(ZitadelAuthError::server_unavailable)?
             .port();
-        let redirect_url = Url::parse(&format!("http://127.0.0.1:{port}/callback"))?;
+        let redirect_url =
+            Url::parse(&format!("http://127.0.0.1:{port}/callback")).invalid("url")?;
         let (location, attempt) = self
             .login
             .authorize(&redirect_url, "/".into(), self.options)

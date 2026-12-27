@@ -33,6 +33,7 @@ final readonly class ZitadelBearerAuthenticator implements AuthenticatorInterfac
 {
     private const string REFUSAL = '_zitadel_refusal';
 
+    /** @internal */
     public function __construct(
         private ZitadelProtectedResource $resource,
         private ZitadelRequestAdapter $adapter,

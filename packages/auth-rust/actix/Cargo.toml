@@ -19,7 +19,7 @@ futures-util = "0.3"
 http = "1"
 http-body-util = "0.1"
 tower-service = "0.3"
-zitadel-auth = { path = "..", version = "0.1.0" }
+zitadel-auth = { path = "..", version = "=0.1.0" }
 
 [dev-dependencies]
 zitadel-auth = { path = "..", features = ["testkit"] }
@@ -29,6 +29,10 @@ serde_json = "1"
 [lints.rust]
 missing_docs = "deny"
 unsafe_code = "forbid"
+
+[lints.rustdoc]
+broken_intra_doc_links = "deny"
+private_intra_doc_links = "deny"
 
 [lints.clippy]
 all = { level = "deny", priority = -1 }

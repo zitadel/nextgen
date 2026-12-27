@@ -7,7 +7,7 @@ import type {
   ZitadelQuestion,
   ZitadelSubject,
 } from "../permission/permission.ts";
-import type { ZitadelCallOptions, ZitadelServices } from "../port/port.ts";
+import type { ZitadelCallOptions } from "../port/port.ts";
 import type { ZitadelTokenSource } from "../token/token.ts";
 import { celSubset, type ZitadelExpressionEvaluator } from "./expression.ts";
 
@@ -71,7 +71,11 @@ export interface ZitadelAuthZenConfig {
  */
 export interface ZitadelAuthZenSource {
   readonly issuer: string;
-  readonly services: ZitadelServices;
+  readonly fetch: typeof fetch;
+  /**
+   * The time limit of a call.
+   */
+  readonly timeoutMs: number;
   readonly serviceTokenSource?: (() => ZitadelTokenSource) | undefined;
 }
 
@@ -277,7 +281,7 @@ export class ZitadelAuthZenDecider implements ZitadelDecider, ZitadelCoazEvaluat
     if (found === undefined) {
       found = authorizedFetch(source, {
         origins: [origin],
-        fetch: this.#source.services.fetch,
+        fetch: this.#source.fetch,
       });
       this.#clients.set(origin, found);
     }
@@ -302,7 +306,7 @@ export class ZitadelAuthZenDecider implements ZitadelDecider, ZitadelCoazEvaluat
     options?: ZitadelCallOptions,
     optional?: boolean,
   ): Promise<Record<string, unknown> | undefined> {
-    const { services, serviceTokenSource } = this.#source;
+    const { fetch, timeoutMs, serviceTokenSource } = this.#source;
     const headers: Record<string, string> = { accept: "application/json" };
     const source = this.#options.tokenSource ?? serviceTokenSource?.();
     // A DPoP-bound token goes with its proof.
@@ -313,11 +317,11 @@ export class ZitadelAuthZenDecider implements ZitadelDecider, ZitadelCoazEvaluat
     if (body !== undefined) {
       headers["content-type"] = "application/json";
     }
-    const timeout = AbortSignal.timeout(this.#options.timeoutMs ?? services.timeoutMs);
+    const timeout = AbortSignal.timeout(this.#options.timeoutMs ?? timeoutMs);
     let response: Response;
     let value: unknown;
     try {
-      const send = bound ? this.#bound(source, url) : services.fetch;
+      const send = bound ? this.#bound(source, url) : fetch;
       response = await send(url, {
         method: body === undefined ? "GET" : "POST",
         headers,

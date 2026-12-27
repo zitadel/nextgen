@@ -20,3 +20,5 @@ You can replace the parts of the library with your own, through `ZitadelAuthBuil
 | `ZitadelRegistration` | `test_registration` |
 
 `testkit` also has contracts for authorize steps, grants, token sources, login hooks, logout receivers, proof senders and proof checkers.
+
+For a part of your own that needs the same cache or time as the library, such as a replay guard, use `auth.cache()` and `auth.clock()`.

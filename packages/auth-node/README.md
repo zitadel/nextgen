@@ -178,7 +178,7 @@ export default new ZitadelMcpGate(auth, createMcpHandler(createServer), {
 });
 ```
 
-More: [MCP](docs/mcp.md).
+A call without a token gets 401 and a pointer to the login server. A call without a needed scope or role gets 403. The [guide to secure an MCP server](docs/mcp.md) covers scopes, tool visibility, fine-grained authorization, DPoP and a production checklist.
 
 ## Sessions and logout
 

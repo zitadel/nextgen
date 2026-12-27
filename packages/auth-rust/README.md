@@ -25,7 +25,7 @@ The features `tokio` and `reqwest` are on by default. The other features are `mc
 
 ## Quick start
 
-Set the variables of [`.env.example`](.env.example) in the environment. Then build one `ZitadelAuth` when the program starts.
+Set the variables of [`.env.example`](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/.env.example) in the environment. Then build one `ZitadelAuth` when the program starts.
 
 ```rust,no_run
 use zitadel_auth::auth::ZitadelAuth;
@@ -120,7 +120,7 @@ fn app(auth: &ZitadelAuth) -> Result<Router, Box<dyn std::error::Error>> {
 }
 ```
 
-`login` sends a `GET` or `HEAD` request without a session to the login page and answers other requests with 401. `reject` answers 401 or 403 without a login page. `step_up` asks for a stronger or newer login (RFC 9470). You can implement `ZitadelGuard` for your own rule. See [guards](docs/guards.md). Actix Web uses `ZitadelRequire`, see [its README](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/actix/README.md).
+`login` sends a `GET` or `HEAD` request without a session to the login page and answers other requests with 401. `reject` answers 401 or 403 without a login page. `step_up` asks for a stronger or newer login (RFC 9470). You can implement `ZitadelGuard` for your own rule. See [guards](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/docs/guards.md). Actix Web uses `ZitadelRequire`, see [its README](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/actix/README.md).
 
 ## Protect an API
 
@@ -147,11 +147,11 @@ fn app(auth: &ZitadelAuth) -> Result<Router, Box<dyn std::error::Error>> {
 }
 ```
 
-The guard accepts users only. Use `.callers(..)` to accept services. Signed tokens are checked with the keys of the server, and opaque tokens are checked at the server. Use `.verifier(auth.remote_verifier())` to ask the server about every token. The document follows RFC 9728. See [API protection](docs/api-protection.md) and [tokens](docs/tokens.md).
+The guard accepts users only. Use `.callers(..)` to accept services. Signed tokens are checked with the keys of the server, and opaque tokens are checked at the server. Use `.verifier(auth.remote_verifier())` to ask the server about every token. The document follows RFC 9728. See [API protection](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/docs/api-protection.md) and [tokens](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/docs/tokens.md).
 
 ## Protect an MCP server
 
-The gate checks the token before the server sees the request. A tool, prompt or resource can have its own rule.
+The gate checks the token before the server sees the request. A tool, prompt or resource can have its own rule for scopes, roles, team or login, and a policy server can decide about single objects. The guide [Secure an MCP server](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/docs/mcp.md) goes through each step.
 
 ```rust,no_run
 use std::sync::Arc;
@@ -212,7 +212,7 @@ async fn connect(auth: &ZitadelAuth) -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-At the redirect address call `client.finish(&parts, "user-1")`. See [MCP](docs/mcp.md).
+At the redirect address call `client.finish(&parts, "user-1")`. See [MCP](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/docs/mcp.md).
 
 ## Sessions and logout
 
@@ -247,7 +247,7 @@ async fn leave(auth: &ZitadelAuth, request: &Parts) -> Result<(), Box<dyn std::e
 }
 ```
 
-See [sessions](docs/sessions.md), [logout](docs/logout.md) and, for the hosted login, [web components](docs/web-components.md).
+See [sessions](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/docs/sessions.md), [logout](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/docs/logout.md) and, for the hosted login, [web components](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/docs/web-components.md).
 
 ## Hosted login
 
@@ -309,7 +309,7 @@ fn with_policy_server(config: ZitadelAuthConfig) -> Result<ZitadelAuth, Box<dyn 
 }
 ```
 
-A decider that cannot answer means no, with status 403. An outage of the decider gives 503. See [permissions](docs/permission.md).
+A decider that cannot answer means no, with status 403. An outage of the decider gives 503. See [permissions](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/docs/permission.md).
 
 ## Configuration
 
@@ -395,7 +395,7 @@ Other builders have their own options.
 | `ZitadelDPoPChecker` | `algorithms`, `window` (default 5 minutes), `nonce`, `allow_bearer` |
 | `auth.guards().reject()` | `tokens`, `callers`, `proofs` |
 
-The other parts are in [docs/](docs/getting-started.md): tokens of the application itself, [stolen token protection](docs/stolen-token-protection.md) (DPoP and RFC 9421), [your own implementations](docs/own-implementations.md), [standards](docs/standards.md) and [errors](docs/errors.md).
+The other parts are in [docs/](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/docs/getting-started.md): tokens of the application itself, [stolen token protection](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/docs/stolen-token-protection.md) (DPoP and RFC 9421), [your own implementations](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/docs/own-implementations.md), [standards](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/docs/standards.md) and [errors](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/docs/errors.md).
 
 ## Testing
 
@@ -417,7 +417,7 @@ async fn token() -> Result<String, Box<dyn std::error::Error>> {
 }
 ```
 
-Each interface that you implement has a contract function, such as `testkit::contracts::test_cache`. See [testing](docs/testing.md).
+Each interface that you implement has a contract function, such as `testkit::test_cache`. See [testing](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/docs/testing.md).
 
 The tests of this library start the ZITADEL mock server in a container, so Docker must run.
 

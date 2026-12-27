@@ -13,6 +13,8 @@ use Zitadel\Auth\Port\ZitadelLockerInterface;
 
 /**
  * The locks of `symfony/lock`. With more than one server, the lock store must be shared.
+ *
+ * @internal
  */
 final readonly class ZitadelSymfonyLocker implements ZitadelLockerInterface
 {

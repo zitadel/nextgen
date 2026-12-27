@@ -1,5 +1,6 @@
 use crate::config::ZitadelLifetime;
 use crate::credential::{ZitadelAccessToken, ZitadelSealer, ZitadelSecret};
+use crate::failure::Invalid as _;
 use crate::failure::{Result, ZitadelAuthError};
 use crate::grant::ZitadelTokenSet;
 use crate::identifier::{
@@ -54,7 +55,8 @@ impl Cookies {
         let secure = if self.secure { "; Secure" } else { "" };
         let mut header = HeaderValue::from_str(&format!(
             "{name}={value}; Path=/; Max-Age={max_age}; HttpOnly; SameSite=Lax{secure}"
-        ))?;
+        ))
+        .invalid("header")?;
         header.set_sensitive(true);
         Ok(header)
     }
@@ -577,7 +579,7 @@ impl ZitadelHostedSession {
     ///
     /// # Errors
     /// `config_invalid` without a project or a secret, or for a server without `https`.
-    pub fn for_server(&self, server: Url, secure: bool) -> Result<Self> {
+    pub(crate) fn for_server(&self, server: Url, secure: bool) -> Result<Self> {
         if self.project_id.as_str().is_empty() {
             return Err(ZitadelAuthError::config_invalid("project_id"));
         }
@@ -596,7 +598,7 @@ impl ZitadelHostedSession {
     /// Takes the public address of the application, and with it the name of the cookie, from
     /// each request.
     #[must_use]
-    pub fn per_request_origin(mut self) -> Self {
+    pub(crate) fn per_request_origin(mut self) -> Self {
         self.per_request = true;
         self
     }
@@ -604,14 +606,14 @@ impl ZitadelHostedSession {
     /// Reads that address from `X-Forwarded-Proto` and `-Host`, behind a proxy that sets
     /// them.
     #[must_use]
-    pub fn trust_forwarded_headers(mut self) -> Self {
+    pub(crate) fn trust_forwarded_headers(mut self) -> Self {
         self.trust = true;
         self
     }
 
     /// The time limit of each call to ZITADEL.
     #[must_use]
-    pub fn call_timeout(mut self, timeout: Duration) -> Self {
+    pub(crate) fn call_timeout(mut self, timeout: Duration) -> Self {
         self.timeout = timeout;
         self
     }
@@ -675,12 +677,12 @@ impl ZitadelHostedSession {
     }
 
     /// The name of the cookie of the application, for its configured address.
-    pub fn cookie_name(&self) -> String {
+    pub(crate) fn cookie_name(&self) -> String {
         self.own_name(self.secure)
     }
 
     /// The names of the cookie of the application and of the one of ZITADEL, for a request.
-    pub fn cookies(&self, request: &Parts) -> (String, String) {
+    pub(crate) fn cookies(&self, request: &Parts) -> (String, String) {
         let secure = self.secure_for(request);
         (self.own_name(secure), shared_name(secure))
     }
@@ -712,7 +714,8 @@ impl ZitadelHostedSession {
         token: &str,
         csrf: Option<&str>,
     ) -> Result<http::Request<Bytes>> {
-        let mut cookie = HeaderValue::from_str(&format!("__Host-{SERVER_COOKIE}={token}"))?;
+        let mut cookie =
+            HeaderValue::from_str(&format!("__Host-{SERVER_COOKIE}={token}")).invalid("header")?;
         cookie.set_sensitive(true);
         let mut request = http::Request::builder()
             .method(method)
@@ -721,7 +724,7 @@ impl ZitadelHostedSession {
         if let Some(csrf) = csrf {
             request = request.header(CSRF_HEADER, csrf);
         }
-        Ok(request.body(Bytes::new())?)
+        request.body(Bytes::new()).invalid("http")
     }
 
     /// Sends with the time limit, so that a server that stalls does not hang a page.
@@ -929,7 +932,7 @@ impl ZitadelHostedSession {
 
     /// Ends the sessions of a request at ZITADEL, and returns the cookies to clear. They are
     /// cleared also when ZITADEL does not answer.
-    pub async fn sign_out(&self, request: &Parts) -> Vec<HeaderValue> {
+    pub(crate) async fn sign_out(&self, request: &Parts) -> Vec<HeaderValue> {
         let (own, shared) = self.cookies(request);
         let jar = Cookies::read(request);
         let mut names = Vec::new();
@@ -967,7 +970,8 @@ pub(crate) fn hosted_cookie(name: &str, value: &str, age: Option<u64>) -> Result
     };
     let mut header = HeaderValue::from_str(&format!(
         "{name}={value}; Path=/{age}; HttpOnly; SameSite=Lax{secure}"
-    ))?;
+    ))
+    .invalid("header")?;
     header.set_sensitive(true);
     Ok(header)
 }

@@ -17,6 +17,9 @@ import (
 	"go.zitadel.com/auth/grant"
 	"go.zitadel.com/auth/guard"
 	"go.zitadel.com/auth/identifier"
+	"go.zitadel.com/auth/internal/bridge"
+	"go.zitadel.com/auth/internal/fail"
+	"go.zitadel.com/auth/internal/routes"
 	"go.zitadel.com/auth/internal/wire"
 	"go.zitadel.com/auth/jose"
 	"go.zitadel.com/auth/login"
@@ -82,7 +85,7 @@ func New(cfg config.ZitadelAuthConfig, opts ...ZitadelOption) (*ZitadelAuth, err
 	s.parts.Services = s.parts.Services.WithDefaults()
 	if s.dpopGiven {
 		if s.proofSender != nil {
-			return nil, failure.ConfigInvalid("proofSender")
+			return nil, fail.ConfigInvalid("proofSender")
 		}
 		if s.proofSender, err = proof.NewDPoPSender(s.dpop, s.parts.Services.Clock); err != nil {
 			return nil, err
@@ -102,7 +105,7 @@ func New(cfg config.ZitadelAuthConfig, opts ...ZitadelOption) (*ZitadelAuth, err
 			}
 		}
 	} else if !cfg.ClientSecret.IsZero() {
-		return nil, failure.ConfigInvalid("clientSecret")
+		return nil, fail.ConfigInvalid("clientSecret")
 	}
 
 	if s.parts.SessionSource == nil && cfg.Hosted() {
@@ -127,7 +130,7 @@ func New(cfg config.ZitadelAuthConfig, opts ...ZitadelOption) (*ZitadelAuth, err
 	if cfg.RedirectURL != "" {
 		app, err = url.Parse(cfg.RedirectURL)
 		if err != nil || !wire.Secure(app) || app.Fragment != "" {
-			return nil, failure.ConfigInvalid("redirectUrl")
+			return nil, fail.ConfigInvalid("redirectUrl")
 		}
 		insecure = loopbackHTTP(app)
 	}
@@ -138,7 +141,7 @@ func New(cfg config.ZitadelAuthConfig, opts ...ZitadelOption) (*ZitadelAuth, err
 	web := app != nil && !sealer.IsZero() && !isHosted
 	issuer, err := url.Parse(string(cfg.Issuer))
 	if err != nil {
-		return nil, failure.ConfigInvalid("issuer")
+		return nil, fail.ConfigInvalid("issuer")
 	}
 	switch source := s.parts.SessionSource.(type) {
 	case nil:
@@ -160,7 +163,7 @@ func New(cfg config.ZitadelAuthConfig, opts ...ZitadelOption) (*ZitadelAuth, err
 	s.parts.Issuer = cfg.Issuer
 	for _, decorate := range s.decorators {
 		if decorate == nil {
-			return nil, failure.ConfigInvalid("decorator")
+			return nil, fail.ConfigInvalid("decorator")
 		}
 		s.parts = decorate(s.parts)
 	}
@@ -188,15 +191,13 @@ func New(cfg config.ZitadelAuthConfig, opts ...ZitadelOption) (*ZitadelAuth, err
 		},
 	})
 
-	var attempts *login.ZitadelAttemptCookie
+	var attemptSealer credential.ZitadelSealer
 	if web {
-		if attempts, err = login.NewAttemptCookie(sealer, services.Clock, insecure); err != nil {
-			return nil, err
-		}
+		attemptSealer = sealer
 	}
 	a.login = login.NewLogin(login.ZitadelLoginParts{
 		Config: cfg, Services: services, Tokens: a.tokenClient, Keys: a.KeySet, Algorithms: a.parts.Algorithms,
-		Dialect: a.parts.Dialect, Attempts: attempts, Sessions: a.parts.SessionSource,
+		Dialect: a.parts.Dialect, Sealer: attemptSealer, Insecure: insecure, Sessions: a.parts.SessionSource,
 		Steps: a.parts.AuthorizeSteps, Hooks: a.parts.LoginHooks,
 	})
 	returnURL := ""
@@ -255,10 +256,10 @@ func New(cfg config.ZitadelAuthConfig, opts ...ZitadelOption) (*ZitadelAuth, err
 }
 
 func (a *ZitadelAuth) buildRoutes(app, issuer *url.URL, receivers []receiver) (http.Handler, error) {
-	parts := middleware.ZitadelRouteParts{Receivers: map[string]logout.ZitadelLogoutReceiver{}}
+	parts := routes.Parts{Receivers: map[string]logout.ZitadelLogoutReceiver{}}
 	for _, r := range receivers {
 		if _, twice := parts.Receivers[r.path]; twice {
-			return nil, failure.ConfigInvalid("logoutReceivers")
+			return nil, fail.ConfigInvalid("logoutReceivers")
 		}
 		parts.Receivers[r.path] = r.handler
 	}
@@ -291,7 +292,7 @@ func (a *ZitadelAuth) buildRoutes(app, issuer *url.URL, receivers []receiver) (h
 		}
 		parts.Routes.Login, parts.Routes.Callback = LoginPath, strings.TrimSuffix(callback, "/")
 	}
-	return middleware.NewRouteHandler(parts)
+	return routes.New(parts)
 }
 
 // Me reads the own data of the signed-in user of the hosted mode. It needs the
@@ -303,7 +304,9 @@ func (a *ZitadelAuth) Me(ctx context.Context) (*session.ZitadelMe, bool) {
 	if !isHosted || !found {
 		return nil, false
 	}
-	return hosted.Me(s)
+	me, found := bridge.Hosted(hosted).Me(s)
+	typed, _ := me.(*session.ZitadelMe)
+	return typed, found
 }
 
 // Metadata returns the metadata of the server, read at the first use.
@@ -363,7 +366,7 @@ func (a *ZitadelAuth) Routes() http.Handler { return a.routes }
 // RoutePatterns lists what Routes serves, as "METHOD path". An entry without a
 // method serves every path below it.
 func (a *ZitadelAuth) RoutePatterns() []string {
-	if h, ok := a.routes.(*middleware.ZitadelRouteHandler); ok {
+	if h, ok := a.routes.(*routes.Handler); ok {
 		return h.Patterns()
 	}
 	return nil
@@ -383,7 +386,7 @@ func (a *ZitadelAuth) Sessions() *session.ZitadelSessions { return a.sessions }
 // source.
 func (a *ZitadelAuth) SessionMiddleware() (*middleware.ZitadelSessionMiddleware, error) {
 	if a.sessions == nil {
-		return nil, failure.ConfigInvalid("sessionSource")
+		return nil, fail.ConfigInvalid("sessionSource")
 	}
 	return middleware.NewSessionMiddleware(a.sessions, a.parts.Dialect), nil
 }
@@ -403,14 +406,15 @@ func (a *ZitadelAuth) DefaultGuard() guard.ZitadelGuard { return a.defaults }
 // Config returns the settings with their defaults.
 func (a *ZitadelAuth) Config() config.ZitadelAuthConfig { return a.config }
 
-// Services returns the shared helpers.
-func (a *ZitadelAuth) Services() port.ZitadelServices { return a.parts.Services }
+// Cache is the cache of the library, such as for the replay guard of a proof
+// checker.
+func (a *ZitadelAuth) Cache() port.ZitadelCache { return a.parts.Services.Cache }
+
+// Clock gives the time that the library uses.
+func (a *ZitadelAuth) Clock() func() time.Time { return a.parts.Services.Clock }
 
 // Dialect reads the claims of the server.
 func (a *ZitadelAuth) Dialect() dialect.ZitadelDialect { return a.parts.Dialect }
-
-// AllowedPrivateHosts are the private networks that remote addresses can use.
-func (a *ZitadelAuth) AllowedPrivateHosts() []netip.Prefix { return slices.Clone(a.privateHosts) }
 
 func (a *ZitadelAuth) localVerifier() *resource.ZitadelLocalVerifier {
 	return resource.NewLocalVerifierFrom(a.KeySet, a.parts.Dialect, a.parts.Algorithms, a.parts.Services.Clock, a.config.Leeway).
@@ -452,6 +456,13 @@ func (a *ZitadelAuth) CanAll(ctx context.Context, p dialect.ZitadelPrincipal, su
 	return permission.Decide(ctx, a.parts.Decider, questions)
 }
 
-// Parts returns the replaceable parts, for packages that build further helpers
-// on them.
-func (a *ZitadelAuth) Parts() ZitadelParts { return a.parts }
+func init() {
+	bridge.Internals = func(auth any) bridge.Auth {
+		a, _ := auth.(*ZitadelAuth)
+		return bridge.Auth{
+			Credential:   a.parts.Credential,
+			PrivateHosts: slices.Clone(a.privateHosts),
+			Services:     a.parts.Services,
+		}
+	}
+}

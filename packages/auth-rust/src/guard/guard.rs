@@ -79,6 +79,7 @@ impl ZitadelProceed {
     /// The cookie of a guard as the answer to this host carries it. It only travels over
     /// `https`, except to the own machine, where development runs on `http`.
     #[doc(hidden)]
+    #[doc(hidden)]
     pub fn secure_cookie(request: &http::request::Parts, cookie: HeaderValue) -> HeaderValue {
         secure(own_machine(request), cookie)
     }

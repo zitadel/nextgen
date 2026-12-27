@@ -1,4 +1,5 @@
 use crate::credential::{ZitadelRefreshToken, ZitadelSealer};
+use crate::failure::Invalid as _;
 use crate::failure::{Result, ZitadelAuthError};
 use crate::grant::ZitadelTokenClient;
 use crate::identifier::{ZitadelClientId, ZitadelIssuer, ZitadelServerSessionId, ZitadelUserId};
@@ -190,7 +191,7 @@ impl ZitadelLogout {
             .seal(PURPOSE, format!("{state}\n{target}").as_bytes())?;
         let jar = Cookies::for_address(&p.redirect_url);
         cookies.push(jar.set(jar.name(STATE_COOKIE), &sealed, STATE_LIFE)?);
-        let back = p.redirect_url.join("logout/callback")?;
+        let back = p.redirect_url.join("logout/callback").invalid("url")?;
         url.query_pairs_mut()
             .append_pair("id_token_hint", &id_token)
             .append_pair("client_id", p.client_id.as_str())
@@ -272,7 +273,7 @@ impl<T: ZitadelLogoutReceiver + ?Sized> ZitadelLogoutReceiver for Arc<T> {
 
 /// OpenID Connect Back-Channel Logout.
 #[derive(Clone)]
-pub struct ZitadelBackChannelReceiver {
+pub(crate) struct ZitadelBackChannelReceiver {
     issuer: ZitadelIssuer,
     client_id: ZitadelClientId,
     discovery: ZitadelDiscovery,

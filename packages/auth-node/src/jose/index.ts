@@ -1,6 +1,4 @@
 export {
-  base64Url,
-  fromBase64Url,
   type ZitadelAlgorithm,
   type ZitadelClaims,
   type ZitadelDecrypter,

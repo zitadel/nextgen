@@ -161,7 +161,7 @@ import { ZitadelDPoPChecker, ZitadelReplayGuard } from "@zitadel/auth/proof";
 declare const auth: ZitadelAuth;
 
 export const orders = auth.resource(ZitadelResourceUrl.from("https://orders.example.com"), {
-  proofs: [new ZitadelDPoPChecker(new ZitadelReplayGuard(auth.services.cache))],
+  proofs: [new ZitadelDPoPChecker(new ZitadelReplayGuard(auth.cache))],
 });
 ```
 
@@ -178,7 +178,7 @@ declare const auth: ZitadelAuth;
 
 const verifier = new ZitadelWebhookVerifier(
   ZitadelSecret.from(process.env.ZITADEL_SIGNING_KEY ?? ""),
-  auth.services,
+  auth,
 );
 
 export default async (request: Request) => {
@@ -259,7 +259,7 @@ const userFetch = await client.connect(server, { owner: "ada" });
 const jobFetch = await client.connectService(server);
 ```
 
-Details: [MCP](docs/mcp.md).
+Details and a production checklist: [secure an MCP server](docs/mcp.md).
 
 ## Sessions and logout
 

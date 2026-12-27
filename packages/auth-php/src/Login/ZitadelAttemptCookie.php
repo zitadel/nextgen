@@ -13,6 +13,8 @@ use Zitadel\Auth\Session\ZitadelCookie;
 
 /**
  * Keeps up to five login attempts in one sealed cookie, so logins in two tabs both succeed.
+ *
+ * @internal
  */
 final readonly class ZitadelAttemptCookie
 {

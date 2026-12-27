@@ -271,8 +271,8 @@ impl ZitadelTokens {
                         .append_pair("resource", resource.as_str());
                     url
                 });
-                let server = server_error.map(|error| Box::new((error, server_description)));
                 let login_url = login_url.and_then(|url| url.as_str().parse().ok());
+                let server = server_error.map(|error| Box::new((error, server_description)));
                 return Err(ZitadelAuthError::LoginRequired { login_url, server }.into());
             }
             Err(error) => return Err(error.into()),

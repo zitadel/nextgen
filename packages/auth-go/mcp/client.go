@@ -27,6 +27,9 @@ import (
 	"go.zitadel.com/auth/failure"
 	"go.zitadel.com/auth/grant"
 	"go.zitadel.com/auth/identifier"
+	"go.zitadel.com/auth/internal/bridge"
+	"go.zitadel.com/auth/internal/fail"
+	"go.zitadel.com/auth/internal/ids"
 	"go.zitadel.com/auth/metadata"
 	"go.zitadel.com/auth/port"
 )
@@ -143,7 +146,7 @@ var special = []netip.Prefix{
 // NewClient returns a client. It makes no network call.
 func NewClient(a *auth.ZitadelAuth, opts ...ZitadelClientOption) (*ZitadelMCPClient, error) {
 	if a == nil {
-		return nil, failure.ConfigInvalid("auth")
+		return nil, fail.ConfigInvalid("auth")
 	}
 	o := clientOptions{redirect: a.Config().RedirectURL, maxStepUps: 2}
 	for _, f := range opts {
@@ -152,15 +155,15 @@ func NewClient(a *auth.ZitadelAuth, opts ...ZitadelClientOption) (*ZitadelMCPCli
 	if o.redirect != "" {
 		u, err := url.Parse(o.redirect)
 		if err != nil || !secureAddress(u) {
-			return nil, failure.ConfigInvalid("redirectUrl")
+			return nil, fail.ConfigInvalid("redirectUrl")
 		}
 	}
 	if o.store == nil {
 		o.store = NewMemoryTokenStore()
-		a.Services().Logger.Warn("the MCP client keeps tokens in memory, so they are lost on restart")
+		bridge.Internals(a).Services.Logger.Warn("the MCP client keeps tokens in memory, so they are lost on restart")
 	}
 	if len(o.registrations) == 0 && a.Config().ClientID != "" {
-		c := a.Parts().Credential
+		c := bridge.Internals(a).Credential
 		fixed, err := NewFixedRegistration(a.Config().Issuer, a.Config().ClientID, c)
 		if err != nil {
 			return nil, err
@@ -168,8 +171,8 @@ func NewClient(a *auth.ZitadelAuth, opts ...ZitadelClientOption) (*ZitadelMCPCli
 		o.registrations = []ZitadelRegistration{fixed}
 	}
 	client := &ZitadelMCPClient{auth: a, options: o, http: &http.Client{
-		Transport:     guardedTransport(a.AllowedPrivateHosts()),
-		Timeout:       a.Services().Timeout,
+		Transport:     guardedTransport(bridge.Internals(a).PrivateHosts),
+		Timeout:       bridge.Internals(a).Services.Timeout,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}}
 	if len(a.Config().Secrets) > 0 {
@@ -196,7 +199,7 @@ func secureAddress(u *url.URL) bool {
 func canonical(server string) (*url.URL, error) {
 	u, err := url.Parse(server)
 	if err != nil || !secureAddress(u) {
-		return nil, failure.ConfigInvalid("server")
+		return nil, fail.ConfigInvalid("server")
 	}
 	u.Scheme, u.Host = strings.ToLower(u.Scheme), strings.ToLower(u.Host)
 	u.Path, u.RawPath = strings.TrimSuffix(u.Path, "/"), ""
@@ -398,7 +401,7 @@ func (c *ZitadelMCPClient) register(ctx context.Context, m metadata.ZitadelServe
 }
 
 func (c *ZitadelMCPClient) tokens(m metadata.ZitadelServerMetadata, client ZitadelRegisteredClient) *grant.ZitadelTokenClient {
-	services := c.auth.Services()
+	services := bridge.Internals(c.auth).Services
 	services.HTTPClient = c.http
 	return grant.NewTokenClient(services, func(context.Context) (metadata.ZitadelServerMetadata, error) { return m, nil },
 		client.Credential, client.ClientID)
@@ -413,7 +416,7 @@ func random() string {
 // startLogin records an attempt and returns the error that carries its address.
 func (c *ZitadelMCPClient) startLogin(ctx context.Context, owner string, server *url.URL, extra []string, parameters url.Values, stepUps int) error {
 	if c.options.redirect == "" {
-		return failure.ConfigInvalid("redirectUrl")
+		return fail.ConfigInvalid("redirectUrl")
 	}
 	m, scopes, err := c.discover(ctx, server)
 	if err != nil {
@@ -424,7 +427,7 @@ func (c *ZitadelMCPClient) startLogin(ctx context.Context, owner string, server 
 		return err
 	}
 	all := append(slices.Clone(scopes), extra...)
-	all = append(all, identifier.Strings(c.options.scopes)...)
+	all = append(all, ids.Strings(c.options.scopes)...)
 	if slices.Contains(m.ScopesSupported, "offline_access") {
 		all = append(all, "offline_access")
 	}
@@ -459,7 +462,7 @@ func (c *ZitadelMCPClient) startLogin(ctx context.Context, owner string, server 
 // login address.
 func (c *ZitadelMCPClient) Connect(ctx context.Context, server, owner string) (*http.Client, error) {
 	if owner == "" {
-		return nil, failure.ConfigInvalid("owner")
+		return nil, fail.ConfigInvalid("owner")
 	}
 	u, err := canonical(server)
 	if err != nil {
@@ -613,7 +616,7 @@ func (t *transport) token(ctx context.Context, rejected string) (record, error) 
 			return record{}, err
 		}
 		set, err := c.tokens(m, client).Send(ctx, grant.ZitadelServiceGrant{
-			Scopes:   append(identifier.From[identifier.ZitadelScope](scopes), c.options.scopes...),
+			Scopes:   append(ids.From[identifier.ZitadelScope](scopes), c.options.scopes...),
 			Resource: identifier.ZitadelResourceURL(t.server.String()),
 		})
 		if err != nil {
@@ -623,7 +626,7 @@ func (t *transport) token(ctx context.Context, rejected string) (record, error) 
 		return t.cached, nil
 	}
 	var out record
-	services := c.auth.Services()
+	services := bridge.Internals(c.auth).Services
 	err := services.Locker.WithLock(ctx, name, services.Timeout*3, func(ctx context.Context) (err error) {
 		out, err = t.renew(ctx, name, fresh)
 		return err
@@ -739,7 +742,7 @@ func (t *transport) RoundTrip(r *http.Request) (*http.Response, error) {
 // for each operation and not for the life of the token.
 func (t *transport) settled(ctx context.Context) {
 	name := key("token", t.owner, t.server.String())
-	services := t.client.auth.Services()
+	services := bridge.Internals(t.client.auth).Services
 	err := services.Locker.WithLock(ctx, name, services.Timeout, func(ctx context.Context) error {
 		r, found, err := t.client.load(ctx, name)
 		if err != nil || !found {

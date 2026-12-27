@@ -1,4 +1,5 @@
 use crate::config::DEFAULT_LOGIN_PATH;
+use crate::failure::Invalid as _;
 use crate::failure::{Result, ZitadelAuthError, ZitadelProblem};
 use crate::session::{CSRF_HEADER, ZitadelHostedSession, hosted_cookie, path_segment};
 use bytes::Bytes;
@@ -248,13 +249,15 @@ impl ZitadelHostedProxy {
         let mut request = http::Request::builder()
             .method(parts.method.clone())
             .uri(address)
-            .body(body)?;
+            .body(body)
+            .invalid("http")?;
         *request.headers_mut() = headers.request(&parts.headers)?;
         if !request.headers().contains_key(header::AUTHORIZATION)
             && self.needs_secret(parts, rest, &app)
         {
             let mut value =
-                HeaderValue::from_str(&format!("Bearer {}", self.hosted.secret.reveal()))?;
+                HeaderValue::from_str(&format!("Bearer {}", self.hosted.secret.reveal()))
+                    .invalid("header")?;
             value.set_sensitive(true);
             request.headers_mut().insert(header::AUTHORIZATION, value);
         }
@@ -391,7 +394,10 @@ impl ZitadelProxyHeaders {
             cookies.push(format!("__Host-{SERVER_COOKIE}={token}"));
         }
         if !cookies.is_empty() {
-            out.insert(header::COOKIE, HeaderValue::from_str(&cookies.join("; "))?);
+            out.insert(
+                header::COOKIE,
+                HeaderValue::from_str(&cookies.join("; ")).invalid("header")?,
+            );
         }
         let host = self.app.host_str().unwrap_or_default();
         let host = self
@@ -399,14 +405,17 @@ impl ZitadelProxyHeaders {
             .port()
             .map_or_else(|| host.to_owned(), |port| format!("{host}:{port}"));
         out.insert("x-forwarded-prefix", HeaderValue::from_static(PROXY_PATH));
-        out.insert("x-forwarded-host", HeaderValue::from_str(&host)?);
+        out.insert(
+            "x-forwarded-host",
+            HeaderValue::from_str(&host).invalid("header")?,
+        );
         out.insert(
             "x-forwarded-proto",
-            HeaderValue::from_str(self.app.scheme())?,
+            HeaderValue::from_str(self.app.scheme()).invalid("header")?,
         );
         out.insert(
             "x-zitadel-login-path",
-            HeaderValue::from_str(&self.login_path)?,
+            HeaderValue::from_str(&self.login_path).invalid("header")?,
         );
         let chain: Vec<&str> = given
             .get_all("x-forwarded-for")
@@ -420,7 +429,7 @@ impl ZitadelProxyHeaders {
         if !forwarded.is_empty() {
             out.insert(
                 "x-forwarded-for",
-                HeaderValue::from_str(&forwarded.join(", "))?,
+                HeaderValue::from_str(&forwarded.join(", ")).invalid("header")?,
             );
         }
         Ok(out)
@@ -455,7 +464,10 @@ impl ZitadelProxyHeaders {
             .remove(header::LOCATION)
             .and_then(|v| v.to_str().ok().and_then(|v| moved(v, request_path)));
         if let Some(location) = location {
-            headers.insert(header::LOCATION, HeaderValue::from_str(&location)?);
+            headers.insert(
+                header::LOCATION,
+                HeaderValue::from_str(&location).invalid("header")?,
+            );
         }
         Ok(())
     }
@@ -478,7 +490,7 @@ impl ZitadelProxyHeaders {
         if self.app_cookie.starts_with("__Host-") {
             out.push_str("; Secure");
         }
-        let mut header = HeaderValue::from_str(&out)?;
+        let mut header = HeaderValue::from_str(&out).invalid("header")?;
         header.set_sensitive(true);
         Ok(header)
     }

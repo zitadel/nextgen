@@ -299,6 +299,7 @@ export class ZitadelTokenClient {
 
   /**
    * The clock, the cache and the transport that the client uses.
+   * @internal
    */
   get services(): ZitadelServices {
     return this.#services;
@@ -306,6 +307,7 @@ export class ZitadelTokenClient {
 
   /**
    * A client that proves itself in another way.
+   * @internal
    */
   withCredential(credential: ZitadelCredential): ZitadelTokenClient {
     const other = new ZitadelTokenClient({
@@ -321,6 +323,7 @@ export class ZitadelTokenClient {
 
   /**
    * A client that binds its tokens to the key of the sender, RFC 9449.
+   * @internal
    */
   withDpop(sender: ZitadelDPoPSender): ZitadelTokenClient {
     const other = this.withCredential(this.#credential);

@@ -12,7 +12,7 @@ import type {
   ZitadelUserId,
 } from "../identifier/identifier.ts";
 import { type ZitadelCallOptions, type ZitadelClock, systemClock } from "../port/port.ts";
-import { type ZitadelMeQuery, ZitadelMe } from "./me.ts";
+import { ZitadelMe } from "./me.ts";
 import { boundedText } from "../metadata/metadata.ts";
 import {
   storageOf,
@@ -104,16 +104,6 @@ export function withCookies(response: Response, cookies: readonly string[]): Res
   });
 }
 
-interface SourceOptions {
-  readonly sealer: ZitadelSealer;
-  readonly lifetime: ZitadelLifetime;
-  readonly clock?: ZitadelClock | undefined;
-  /**
-   * False only over `http` on a loopback address. Default true.
-   */
-  readonly secure?: boolean | undefined;
-}
-
 function ended(session: ZitadelUserSession, lifetime: ZitadelLifetime, now: Date): boolean {
   return (
     now.getTime() >= session.createdAt.getTime() + lifetime.maxSeconds * 1000 ||
@@ -142,7 +132,15 @@ export class ZitadelCookieSession implements ZitadelUserSessionSource {
   readonly #clock: ZitadelClock;
   readonly #secure: boolean;
 
-  constructor(options: SourceOptions) {
+  constructor(options: {
+    readonly sealer: ZitadelSealer;
+    readonly lifetime: ZitadelLifetime;
+    readonly clock?: ZitadelClock | undefined;
+    /**
+     * False only over `http` on a loopback address. Default true.
+     */
+    readonly secure?: boolean | undefined;
+  }) {
     this.#sealer = options.sealer;
     this.#lifetime = options.lifetime;
     this.#clock = options.clock ?? systemClock;
@@ -334,7 +332,16 @@ export class ZitadelStoredSession implements ZitadelUserSessionSource {
   readonly #clock: ZitadelClock;
   readonly #secure: boolean;
 
-  constructor(options: SourceOptions & { readonly store: ZitadelUserSessionStore }) {
+  constructor(options: {
+    readonly sealer: ZitadelSealer;
+    readonly lifetime: ZitadelLifetime;
+    readonly clock?: ZitadelClock | undefined;
+    /**
+     * False only over `http` on a loopback address. Default true.
+     */
+    readonly secure?: boolean | undefined;
+    readonly store: ZitadelUserSessionStore;
+  }) {
     this.#store = options.store;
     this.#sealer = options.sealer;
     this.#lifetime = options.lifetime;
@@ -573,10 +580,15 @@ export interface ZitadelHostedSessionOptions {
  * ```
  */
 export class ZitadelHostedSession implements ZitadelUserSessionSource {
+  /** @internal */
   readonly projectId: ZitadelProjectId;
+  /** @internal */
   readonly projectSecret: ZitadelSecret;
+  /** @internal */
   readonly fetch: typeof fetch;
+  /** @internal */
   readonly timeoutMs: number;
+  /** @internal */
   readonly trustsForwardedHeaders: boolean;
   readonly #options: ZitadelHostedSessionOptions;
   readonly #clock: ZitadelClock;
@@ -605,6 +617,7 @@ export class ZitadelHostedSession implements ZitadelUserSessionSource {
   /**
    * A copy that asks this server. The constructor of `ZitadelAuth` calls it with
    * the issuer. With `insecure` the cookie has no `__Host-` prefix.
+   * @internal
    */
   forServer(
     server: string,
@@ -620,6 +633,7 @@ export class ZitadelHostedSession implements ZitadelUserSessionSource {
 
   /**
    * The scheme and host under which the browser reached the application.
+   * @internal
    */
   origin(request: Request): URL {
     const url = new URL(request.url);
@@ -636,6 +650,7 @@ export class ZitadelHostedSession implements ZitadelUserSessionSource {
   /**
    * The names of the cookie of the application and of the cookie of the server,
    * for one request.
+   * @internal
    */
   cookies(request?: Request): { readonly own: string; readonly shared: string } {
     const shared = cookieName(serverCookie, this.#secure(request));
@@ -644,6 +659,7 @@ export class ZitadelHostedSession implements ZitadelUserSessionSource {
 
   /**
    * The name of the cookie of the application at its fixed address.
+   * @internal
    */
   get cookieName(): string {
     return this.cookies().own;
@@ -651,6 +667,7 @@ export class ZitadelHostedSession implements ZitadelUserSessionSource {
 
   /**
    * The `Set-Cookie` value of a session cookie of one request.
+   * @internal
    */
   cookie(
     request: Request | undefined,
@@ -676,6 +693,7 @@ export class ZitadelHostedSession implements ZitadelUserSessionSource {
    * refused.
    *
    * @throws ZitadelAuthError `server_unavailable` if nothing could be decided.
+   * @internal
    */
   async probe(request: Request, options?: ZitadelCallOptions): Promise<ZitadelOpenedSession> {
     const none = { session: undefined, cookies: [] };
@@ -742,6 +760,7 @@ export class ZitadelHostedSession implements ZitadelUserSessionSource {
    * The cookie of the application for a session that the cookie of the server
    * holds, from the answer of `GET sessions/me`. There is none when the answer
    * signs in no user of this project.
+   * @internal
    */
   async copy(
     request: Request,
@@ -760,6 +779,7 @@ export class ZitadelHostedSession implements ZitadelUserSessionSource {
    * a user in or out: it holds a session of this project, which a sign-out also
    * ends, or a dead one. A session of another project, and one that the server
    * says nothing about, stays.
+   * @internal
    */
   async retire(token: string, signOut: boolean): Promise<boolean> {
     if (isJwt(token)) {
@@ -791,6 +811,7 @@ export class ZitadelHostedSession implements ZitadelUserSessionSource {
    * Ends the session of the request and gives the cookies to clear, also the one
    * of the server when it holds a session of this project. The cookies are
    * cleared also when ZITADEL does not answer.
+   * @internal
    */
   async signOut(request: Request, options?: ZitadelCallOptions): Promise<readonly string[]> {
     options?.signal?.throwIfAborted();
@@ -830,6 +851,7 @@ export class ZitadelHostedSession implements ZitadelUserSessionSource {
   /**
    * Reads the own data of the user of the session. There is none without a
    * session.
+   * @internal
    */
   me(session: ZitadelUserSession | undefined): ZitadelMe | undefined {
     const token = session?.tokens.accessToken?.reveal();
@@ -842,7 +864,7 @@ export class ZitadelHostedSession implements ZitadelUserSessionSource {
     token: string,
     path: string,
     inProject: boolean,
-    query: ZitadelMeQuery = {},
+    query: Readonly<Record<string, string>> | URLSearchParams = {},
   ): Promise<unknown> {
     const values = new URLSearchParams(query as Record<string, string>);
     let base = "api/v1/platform";

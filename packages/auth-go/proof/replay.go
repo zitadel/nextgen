@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"go.zitadel.com/auth/failure"
+	"go.zitadel.com/auth/internal/fail"
 	"go.zitadel.com/auth/port"
 )
 
@@ -22,13 +23,13 @@ func NewReplayGuard(cache port.ZitadelCache) ZitadelReplayGuard {
 // failing cache gives an error, so that the check fails closed.
 func (g ZitadelReplayGuard) First(ctx context.Context, kind, value string, ttl time.Duration) (bool, error) {
 	if g.cache == nil {
-		return false, failure.ConfigInvalid("cache")
+		return false, fail.ConfigInvalid("cache")
 	}
 	sum := sha256.Sum256([]byte(value))
 	added, err := g.cache.AddIfAbsent(ctx, "zitadel:replay:"+kind+":"+base64.RawURLEncoding.EncodeToString(sum[:]), max(ttl, time.Second))
 	if err != nil {
 		if failure.CodeOf(err) == "" {
-			err = failure.StoreUnavailable(err)
+			err = fail.StoreUnavailable(err)
 		}
 		return false, err
 	}

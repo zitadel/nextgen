@@ -4,7 +4,6 @@ package metadata
 import (
 	"context"
 	"encoding/json"
-	"go.zitadel.com/auth/telemetry"
 	"net/http"
 	"net/url"
 	"strings"
@@ -13,8 +12,11 @@ import (
 
 	"go.zitadel.com/auth/failure"
 	"go.zitadel.com/auth/identifier"
+	"go.zitadel.com/auth/internal/fail"
+	"go.zitadel.com/auth/internal/observe"
 	"go.zitadel.com/auth/internal/wire"
 	"go.zitadel.com/auth/port"
+	"go.zitadel.com/auth/telemetry"
 )
 
 // ZitadelServerMetadata holds the addresses of one login server.
@@ -166,7 +168,7 @@ func (d *ZitadelDiscovery) Discover(ctx context.Context, issuer identifier.Zitad
 }
 
 func (d *ZitadelDiscovery) fetch(ctx context.Context, issuer identifier.ZitadelIssuer, key string) (m ZitadelServerMetadata, err error) {
-	ctx, end := port.ZitadelServices{Observer: d.observer}.Observe(ctx, telemetry.SpanMetadataFetch)
+	ctx, end := observe.Start(ctx, d.observer, telemetry.SpanMetadataFetch)
 	status := 0
 	defer func() {
 		var attributes []telemetry.ZitadelAttribute
@@ -183,7 +185,7 @@ func (d *ZitadelDiscovery) fetch(ctx context.Context, issuer identifier.ZitadelI
 	for _, address := range addresses {
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
 		if err != nil {
-			return ZitadelServerMetadata{}, failure.ConfigInvalid("issuer", failure.Cause(err))
+			return ZitadelServerMetadata{}, fail.ConfigInvalid("issuer", failure.Cause(err))
 		}
 		res, err := wire.Do(ctx, d.client, port.DefaultTimeout, req)
 		if err != nil {
@@ -210,7 +212,7 @@ func (d *ZitadelDiscovery) fetch(ctx context.Context, issuer identifier.ZitadelI
 func wellKnown(issuer identifier.ZitadelIssuer) ([]string, error) {
 	u, err := url.Parse(string(issuer))
 	if err != nil || !wire.Secure(u) {
-		return nil, failure.ConfigInvalid("issuer")
+		return nil, fail.ConfigInvalid("issuer")
 	}
 	path := strings.TrimSuffix(u.Path, "/")
 	openid, oauth := *u, *u

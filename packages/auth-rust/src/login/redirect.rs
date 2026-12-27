@@ -187,7 +187,7 @@ pub(crate) fn pending_sign_in(query: &str) -> bool {
 
 /// One login that has started. It is kept in the attempt cookie.
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
-pub struct ZitadelLoginAttempt {
+pub(crate) struct ZitadelLoginAttempt {
     pub(crate) state: String,
     pub(crate) nonce: String,
     pub(crate) verifier: String,
@@ -215,7 +215,7 @@ impl ZitadelLoginAttempt {
 
 /// Seals the open attempts of one browser into a cookie.
 #[derive(Clone)]
-pub struct ZitadelAttemptCookie {
+pub(crate) struct ZitadelAttemptCookie {
     sealer: ZitadelSealer,
     cookies: Cookies,
 }
@@ -226,7 +226,7 @@ impl ZitadelAttemptCookie {
     const MAX_LENGTH: usize = 4000;
 
     /// `redirect_url` decides whether the cookie is `Secure`.
-    pub fn new(sealer: ZitadelSealer, redirect_url: &Url) -> Self {
+    pub(crate) fn new(sealer: ZitadelSealer, redirect_url: &Url) -> Self {
         Self {
             sealer,
             cookies: Cookies::for_address(redirect_url),

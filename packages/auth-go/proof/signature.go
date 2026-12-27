@@ -15,6 +15,7 @@ import (
 
 	"go.zitadel.com/auth/credential"
 	"go.zitadel.com/auth/failure"
+	"go.zitadel.com/auth/internal/fail"
 	"go.zitadel.com/auth/jose"
 	"go.zitadel.com/auth/port"
 )
@@ -83,7 +84,7 @@ var httpAlgorithms = map[string]string{
 // NewHTTPSignatureSender needs a key with an algorithm that RFC 9421 names.
 func NewHTTPSignatureSender(signer jose.ZitadelSigner, opts ...ZitadelSignatureOption) (*ZitadelHTTPSignatureSender, error) {
 	if signer == nil || httpAlgorithms[signer.PublicKey().Algorithm] == "" {
-		return nil, failure.ConfigInvalid("signer")
+		return nil, fail.ConfigInvalid("signer")
 	}
 	s := &ZitadelHTTPSignatureSender{signer: signer, clock: time.Now}
 	for _, o := range opts {
@@ -282,7 +283,7 @@ func bound(claims jose.ZitadelClaims, key jose.ZitadelPublicKey) bool {
 // NewHTTPSignatureChecker needs the keys of the accepted senders.
 func NewHTTPSignatureChecker(keys []jose.ZitadelPublicKey, clock func() time.Time, opts ...ZitadelCheckerOption) (*ZitadelHTTPSignatureChecker, error) {
 	if len(keys) == 0 || clock == nil {
-		return nil, failure.ConfigInvalid("keys")
+		return nil, fail.ConfigInvalid("keys")
 	}
 	c := &ZitadelHTTPSignatureChecker{keys: append([]jose.ZitadelPublicKey(nil), keys...),
 		algorithms: jose.StandardAlgorithms(), clock: clock, maxAge: time.Minute}

@@ -26,6 +26,8 @@ use Zitadel\Auth\ZitadelAuth;
  *
  * It runs for every request with a session cookie, also on public pages and behind a lazy
  * firewall: a renewal that came after the response would lose the new refresh token.
+ *
+ * @internal
  */
 final readonly class ZitadelSessionListener implements EventSubscriberInterface
 {

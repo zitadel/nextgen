@@ -44,7 +44,12 @@ import {
   ZitadelScopeDecider,
   type ZitadelSubject,
 } from "./permission/permission.ts";
-import type { ZitadelCallOptions, ZitadelServices } from "./port/port.ts";
+import type {
+  ZitadelCache,
+  ZitadelCallOptions,
+  ZitadelClock,
+  ZitadelServices,
+} from "./port/port.ts";
 import {
   ZitadelProtectedResource,
   type ZitadelProtectedResourceOptions,
@@ -115,6 +120,7 @@ function proofSenderOf(
  * ```
  */
 export class ZitadelAuth {
+  /** @internal */
   readonly services: ZitadelServices;
   readonly tokenClient: ZitadelTokenClient;
   readonly tokens: ZitadelTokens;
@@ -241,6 +247,34 @@ export class ZitadelAuth {
 
   get issuer(): string {
     return this.config.issuer;
+  }
+
+  /**
+   * The cache of the application, for a replay guard of its own.
+   */
+  get cache(): ZitadelCache {
+    return this.services.cache;
+  }
+
+  /**
+   * The clock of the library.
+   */
+  get clock(): ZitadelClock {
+    return this.services.clock;
+  }
+
+  /**
+   * The time limit of each call of the library.
+   */
+  get timeoutMs(): number {
+    return this.services.timeoutMs;
+  }
+
+  /**
+   * The function that makes the calls of the library.
+   */
+  get fetch(): typeof fetch {
+    return this.services.fetch;
   }
 
   get sessions(): ZitadelSessions {

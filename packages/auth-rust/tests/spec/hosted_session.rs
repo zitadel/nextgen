@@ -1,13 +1,21 @@
-use std::sync::Arc;
-
 use axum::Router;
 use axum::routing::get;
-use zitadel_auth::credential::ZitadelSecret;
-use zitadel_auth::hosted::ZitadelHostedSession;
-use zitadel_auth::port::{ZitadelReqwestClient, ZitadelSystemClock};
-use zitadel_auth::session::ZitadelUserSessionSource as _;
+use zitadel_auth::auth::ZitadelAuth;
+use zitadel_auth::config::ZitadelAuthConfig;
 
 use crate::fixture::SECRET;
+
+/// An application with the hosted login of the server at this address.
+fn hosted_app(address: &str) -> ZitadelAuth {
+    let config = ZitadelAuthConfig::hosted(
+        address.parse().expect("an address"),
+        "p1".parse().unwrap(),
+        zitadel_auth::credential::ZitadelSecret::new(SECRET),
+    );
+    ZitadelAuth::builder(config)
+        .build()
+        .expect("an application")
+}
 
 // The session server of the next generation is not in the mock server, so a small server stands
 // for it.
@@ -23,36 +31,24 @@ async fn a_session_that_the_server_holds_is_read() {
     };
     let sessions = Router::new().fallback(get(answer).post(answer));
     tokio::spawn(async move { axum::serve(listener, sessions).await });
-    let hosted = ZitadelHostedSession::new(
-        "p1".parse().unwrap(),
-        ZitadelSecret::new(SECRET),
-        Arc::new(ZitadelReqwestClient::new().unwrap()),
-        Arc::new(ZitadelSystemClock),
-    )
-    .for_server(address.parse().unwrap(), false)
-    .unwrap();
+    let auth = hosted_app(&address);
     let request = http::Request::get("/")
-        .header("cookie", format!("{}=token", hosted.cookie_name()))
+        .header("cookie", "zitadel_session_p1=token")
         .body(())
         .unwrap();
 
-    let session = hosted.load(&request.into_parts().0).await.unwrap();
+    let sessions = auth.sessions().unwrap();
+    let session = sessions.load(&request.into_parts().0).await.unwrap();
 
     assert_eq!(session.expect("a session").user_id.as_str(), "ada");
 }
 
 #[tokio::test]
 async fn a_request_without_the_cookie_has_no_session() {
-    let hosted = ZitadelHostedSession::new(
-        "p1".parse().unwrap(),
-        ZitadelSecret::new(SECRET),
-        Arc::new(ZitadelReqwestClient::new().unwrap()),
-        Arc::new(ZitadelSystemClock),
-    )
-    .for_server("http://127.0.0.1:1".parse().unwrap(), false)
-    .unwrap();
+    let auth = hosted_app("http://127.0.0.1:1");
 
-    let session = hosted.load(&http::Request::new(()).into_parts().0).await;
+    let sessions = auth.sessions().unwrap();
+    let session = sessions.load(&http::Request::new(()).into_parts().0).await;
 
     assert!(session.unwrap().is_none());
 }

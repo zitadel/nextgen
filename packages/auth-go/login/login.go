@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/base64"
-	"go.zitadel.com/auth/telemetry"
 	"io"
 	"maps"
 	"net"
@@ -21,10 +20,14 @@ import (
 	"go.zitadel.com/auth/failure"
 	"go.zitadel.com/auth/grant"
 	"go.zitadel.com/auth/identifier"
+	"go.zitadel.com/auth/internal/fail"
+	"go.zitadel.com/auth/internal/ids"
+	"go.zitadel.com/auth/internal/observe"
 	"go.zitadel.com/auth/jose"
 	"go.zitadel.com/auth/metadata"
 	"go.zitadel.com/auth/port"
 	"go.zitadel.com/auth/session"
+	"go.zitadel.com/auth/telemetry"
 )
 
 // ZitadelLoginHook is an own step that can change or refuse a login.
@@ -35,8 +38,8 @@ type ZitadelLoginHook interface {
 // KeySource returns the keys of the issuer.
 type KeySource func(ctx context.Context) (*jose.ZitadelKeySet, error)
 
-// ZitadelLoginParts are all helpers of a ZitadelLogin. Attempts and Sessions
-// are only needed for web login.
+// ZitadelLoginParts are all helpers of a ZitadelLogin. Sealer and Sessions are
+// only needed for web login. Insecure is for http on a loopback address only.
 type ZitadelLoginParts struct {
 	Config     config.ZitadelAuthConfig
 	Services   port.ZitadelServices
@@ -44,19 +47,27 @@ type ZitadelLoginParts struct {
 	Keys       KeySource
 	Algorithms jose.ZitadelStandardAlgorithms
 	Dialect    dialect.ZitadelDialect
-	Attempts   *ZitadelAttemptCookie
+	Sealer     credential.ZitadelSealer
+	Insecure   bool
 	Sessions   session.ZitadelUserSessionSource
 	Steps      []authorize.ZitadelAuthorizeStep
 	Hooks      []ZitadelLoginHook
 }
 
 // ZitadelLogin starts and finishes logins.
-type ZitadelLogin struct{ parts ZitadelLoginParts }
+type ZitadelLogin struct {
+	parts    ZitadelLoginParts
+	attempts *attemptCookie
+}
 
 // NewLogin needs the parts. The configuration must have its defaults.
 func NewLogin(parts ZitadelLoginParts) *ZitadelLogin {
 	parts.Steps, parts.Hooks = slices.Clone(parts.Steps), slices.Clone(parts.Hooks)
-	return &ZitadelLogin{parts: parts}
+	l := &ZitadelLogin{parts: parts}
+	if !parts.Sealer.IsZero() {
+		l.attempts = &attemptCookie{sealer: parts.Sealer, clock: parts.Services.Clock, secure: !parts.Insecure}
+	}
+	return l
 }
 
 func (l *ZitadelLogin) metadata(ctx context.Context) (metadata.ZitadelServerMetadata, error) {
@@ -64,7 +75,7 @@ func (l *ZitadelLogin) metadata(ctx context.Context) (metadata.ZitadelServerMeta
 }
 
 func (l *ZitadelLogin) web() error {
-	if l.parts.Attempts == nil || l.parts.Sessions == nil {
+	if l.attempts == nil || l.parts.Sessions == nil {
 		return l.parts.Config.ValidateWebLogin()
 	}
 	return nil
@@ -122,24 +133,24 @@ func (l *ZitadelLogin) scopes(o ZitadelLoginStartOptions) []identifier.ZitadelSc
 // guarded are the parameters that no own step can change.
 var guarded = [...]string{"response_type", "client_id", "redirect_uri", "scope", "state", "nonce", "code_challenge", "code_challenge_method"}
 
-func (l *ZitadelLogin) prepare(ctx context.Context, o ZitadelLoginStartOptions, redirect string) (*url.URL, ZitadelLoginAttempt, error) {
+func (l *ZitadelLogin) prepare(ctx context.Context, o ZitadelLoginStartOptions, redirect string) (*url.URL, loginAttempt, error) {
 	server, err := l.metadata(ctx)
 	if err != nil {
-		return nil, ZitadelLoginAttempt{}, err
+		return nil, loginAttempt{}, err
 	}
 	if server.AuthorizationEndpoint == nil {
-		return nil, ZitadelLoginAttempt{}, failure.New(failure.CodeServerRefused)
+		return nil, loginAttempt{}, failure.New(failure.CodeServerRefused)
 	}
 	for resource := range o.Projects {
 		if !slices.Contains(o.Resources, resource) {
-			return nil, ZitadelLoginAttempt{}, failure.ConfigInvalid("projects")
+			return nil, loginAttempt{}, fail.ConfigInvalid("projects")
 		}
 	}
 	request := authorize.ZitadelAuthorizeRequest{Params: url.Values{
 		"response_type": {"code"},
 		"client_id":     {string(l.parts.Config.ClientID)},
 		"redirect_uri":  {redirect},
-		"scope":         {strings.Join(identifier.Strings(l.scopes(o)), " ")},
+		"scope":         {strings.Join(ids.Strings(l.scopes(o)), " ")},
 	}}
 	for name, value := range map[string]string{"login_hint": o.LoginHint, "ui_locales": strings.Join(o.UILocales, " "), "prompt": string(o.Prompt)} {
 		if value != "" {
@@ -154,19 +165,19 @@ func (l *ZitadelLogin) prepare(ctx context.Context, o ZitadelLoginStartOptions, 
 			secured = cloneValues(request.Params)
 		}
 		if request, err = step.Prepare(ctx, request); err != nil {
-			return nil, ZitadelLoginAttempt{}, err
+			return nil, loginAttempt{}, err
 		}
 	}
 	for _, name := range guarded {
 		if secured != nil && !slices.Equal(secured[name], request.Params[name]) {
-			return nil, ZitadelLoginAttempt{}, failure.ConfigInvalid("authorizeSteps")
+			return nil, loginAttempt{}, fail.ConfigInvalid("authorizeSteps")
 		}
 	}
 	address := *server.AuthorizationEndpoint
 	query := address.Query()
 	maps.Copy(query, request.Params)
 	address.RawQuery = query.Encode()
-	return &address, ZitadelLoginAttempt{
+	return &address, loginAttempt{
 		State: request.State, Nonce: request.Nonce, Verifier: request.Verifier,
 		ReturnTo: l.returnTo(o.ReturnTo), CreatedAt: l.parts.Services.Clock().Unix(),
 		Team: o.Team, Assurance: o.Assurance, Scopes: l.scopes(o),
@@ -207,7 +218,7 @@ func stepNames(steps []authorize.ZitadelAuthorizeStep) []string {
 
 // Start returns the address of the login page and the attempt cookie.
 func (l *ZitadelLogin) Start(ctx context.Context, o ZitadelLoginStartOptions) (redirect ZitadelRedirect, err error) {
-	ctx, end := l.parts.Services.Observe(ctx, telemetry.SpanLoginStart)
+	ctx, end := observe.Start(ctx, l.parts.Services.Observer, telemetry.SpanLoginStart)
 	defer func() {
 		end(err, telemetry.ZitadelAttribute{Key: telemetry.AttributeAuthorizeSteps, Value: stepNames(l.steps(o))})
 	}()
@@ -218,7 +229,7 @@ func (l *ZitadelLogin) Start(ctx context.Context, o ZitadelLoginStartOptions) (r
 	if err != nil {
 		return redirect, err
 	}
-	cookie, err := l.parts.Attempts.Write(append(l.parts.Attempts.Read(o.Previous), attempt))
+	cookie, err := l.attempts.write(append(l.attempts.read(o.Previous), attempt))
 	if err != nil {
 		return redirect, err
 	}
@@ -227,7 +238,7 @@ func (l *ZitadelLogin) Start(ctx context.Context, o ZitadelLoginStartOptions) (r
 
 // accept checks the callback parameters against the attempt and exchanges the
 // code.
-func (l *ZitadelLogin) accept(ctx context.Context, params url.Values, attempt ZitadelLoginAttempt, redirect string) (grant.ZitadelTokenSet, jose.ZitadelClaims, error) {
+func (l *ZitadelLogin) accept(ctx context.Context, params url.Values, attempt loginAttempt, redirect string) (grant.ZitadelTokenSet, jose.ZitadelClaims, error) {
 	var none grant.ZitadelTokenSet
 	server, err := l.metadata(ctx)
 	if err != nil {
@@ -253,7 +264,7 @@ func (l *ZitadelLogin) accept(ctx context.Context, params url.Values, attempt Zi
 	key := "zitadel:attempt:" + base64.RawURLEncoding.EncodeToString(sum[:])
 	added, err := l.parts.Services.Cache.AddIfAbsent(ctx, key, attemptLife)
 	if err != nil {
-		return none, nil, failure.StoreUnavailable(err)
+		return none, nil, fail.StoreUnavailable(err)
 	}
 	if !added {
 		return none, nil, failure.New(failure.CodeCallbackInvalid)
@@ -325,7 +336,7 @@ var protocolClaims = [...]string{"nonce", "at_hash", "c_hash", "iss", "aud", "ex
 func (l *ZitadelLogin) newSession(set grant.ZitadelTokenSet, claims jose.ZitadelClaims) (session.ZitadelUserSession, error) {
 	var id [32]byte
 	if _, err := io.ReadFull(l.parts.Services.Random, id[:]); err != nil {
-		return session.ZitadelUserSession{}, failure.ConfigInvalid("random", failure.Cause(err))
+		return session.ZitadelUserSession{}, fail.ConfigInvalid("random", failure.Cause(err))
 	}
 	for _, name := range protocolClaims {
 		delete(claims, name)
@@ -356,14 +367,14 @@ func (l *ZitadelLogin) newSession(set grant.ZitadelTokenSet, claims jose.Zitadel
 // Finish reads the callback, checks it, exchanges the code, runs the hooks and
 // saves the session.
 func (l *ZitadelLogin) Finish(r *http.Request) (result ZitadelLoginResult, err error) {
-	ctx, end := l.parts.Services.Observe(r.Context(), telemetry.SpanLoginCallback)
+	ctx, end := observe.Start(r.Context(), l.parts.Services.Observer, telemetry.SpanLoginCallback)
 	defer func() { end(err) }()
 	if err := l.web(); err != nil {
 		return result, err
 	}
 	params := r.URL.Query()
-	attempts := l.parts.Attempts.Read(r.Cookies())
-	i := slices.IndexFunc(attempts, func(a ZitadelLoginAttempt) bool { return a.State == params.Get("state") })
+	attempts := l.attempts.read(r.Cookies())
+	i := slices.IndexFunc(attempts, func(a loginAttempt) bool { return a.State == params.Get("state") })
 	if i < 0 {
 		return result, failure.New(failure.CodeCallbackInvalid)
 	}
@@ -393,7 +404,7 @@ func (l *ZitadelLogin) Finish(r *http.Request) (result ZitadelLoginResult, err e
 	if err != nil {
 		return result, err
 	}
-	cleared, err := l.parts.Attempts.Write(slices.Delete(attempts, i, i+1))
+	cleared, err := l.attempts.write(slices.Delete(attempts, i, i+1))
 	if err != nil {
 		return result, err
 	}
@@ -441,7 +452,7 @@ func (l *ZitadelLoopbackLogin) Login(ctx context.Context, open func(string) erro
 	defer cancel()
 	listener, err := (&net.ListenConfig{}).Listen(ctx, "tcp", "127.0.0.1:0")
 	if err != nil {
-		return none, failure.ConfigInvalid("loopback", failure.Cause(err))
+		return none, fail.ConfigInvalid("loopback", failure.Cause(err))
 	}
 	redirect := "http://" + listener.Addr().String() + "/callback"
 	address, attempt, err := l.login.prepare(ctx, o.options, redirect)

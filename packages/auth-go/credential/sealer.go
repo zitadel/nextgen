@@ -9,6 +9,7 @@ import (
 	"errors"
 
 	"go.zitadel.com/auth/failure"
+	"go.zitadel.com/auth/internal/fail"
 )
 
 // MinSecretLength is the shortest secret that seals.
@@ -31,11 +32,11 @@ type ZitadelSealer struct{ secrets []ZitadelSecret }
 // NewSealer needs at least one secret of 32 bytes or more.
 func NewSealer(secrets []ZitadelSecret) (ZitadelSealer, error) {
 	if len(secrets) == 0 {
-		return ZitadelSealer{}, failure.ConfigInvalid("secrets")
+		return ZitadelSealer{}, fail.ConfigInvalid("secrets")
 	}
 	for _, s := range secrets {
 		if len(s.value) < MinSecretLength {
-			return ZitadelSealer{}, failure.ConfigInvalid("secrets")
+			return ZitadelSealer{}, fail.ConfigInvalid("secrets")
 		}
 	}
 	return ZitadelSealer{secrets: append([]ZitadelSecret(nil), secrets...)}, nil
@@ -59,11 +60,11 @@ func gcm(secret ZitadelSecret, purpose string) (cipher.AEAD, error) {
 // Seal encrypts plain for one purpose.
 func (s ZitadelSealer) Seal(purpose string, plain []byte) (string, error) {
 	if s.IsZero() {
-		return "", failure.ConfigInvalid("secrets")
+		return "", fail.ConfigInvalid("secrets")
 	}
 	aead, err := gcm(s.secrets[0], purpose)
 	if err != nil {
-		return "", failure.ConfigInvalid("secrets", failure.Cause(err))
+		return "", fail.ConfigInvalid("secrets", failure.Cause(err))
 	}
 	out := aead.Seal([]byte{sealVersion}, nil, plain, []byte(purpose))
 	return base64.RawURLEncoding.EncodeToString(out), nil

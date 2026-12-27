@@ -3,8 +3,6 @@ package guard
 import (
 	"context"
 	"errors"
-	"go.zitadel.com/auth/port"
-	"go.zitadel.com/auth/telemetry"
 	"net/http"
 	"net/url"
 	"reflect"
@@ -19,12 +17,16 @@ import (
 	"go.zitadel.com/auth/failure"
 	"go.zitadel.com/auth/identifier"
 	"go.zitadel.com/auth/internal/binding"
+	"go.zitadel.com/auth/internal/fail"
+	"go.zitadel.com/auth/internal/observe"
 	"go.zitadel.com/auth/internal/requestctx"
 	"go.zitadel.com/auth/internal/wire"
 	"go.zitadel.com/auth/login"
 	"go.zitadel.com/auth/permission"
+	"go.zitadel.com/auth/port"
 	"go.zitadel.com/auth/proof"
 	"go.zitadel.com/auth/session"
+	"go.zitadel.com/auth/telemetry"
 )
 
 // ZitadelGuardParts are the helpers of the built-in guards.
@@ -183,7 +185,7 @@ func samePath(a, b string) bool { return strings.TrimRight(a, "/") == strings.Tr
 
 // loop answers a guard that would redirect a page to itself.
 func loop(field string) ZitadelGuardResult {
-	err := failure.ConfigInvalid(field)
+	err := fail.ConfigInvalid(field)
 	return Refuse(http.StatusInternalServerError, failure.CodeConfigInvalid, WithCause(err))
 }
 
@@ -250,23 +252,23 @@ func NewSessionReject(parts ZitadelGuardParts, opts ...ZitadelGuardOption) (*Zit
 func newReject(parts ZitadelGuardParts, verifier dialect.ZitadelTokenVerifier, opts []ZitadelGuardOption) (*ZitadelRejectGuard, error) {
 	o := read(opts)
 	if len(o.callers) == 0 {
-		return nil, failure.ConfigInvalid("callers")
+		return nil, fail.ConfigInvalid("callers")
 	}
 	if o.expect != nil {
 		if verifier == nil {
-			return nil, failure.ConfigInvalid("verifier")
+			return nil, fail.ConfigInvalid("verifier")
 		}
 		if err := o.expect.Validate(); err != nil {
 			return nil, err
 		}
 	} else if slices.Contains(o.callers, dialect.ServiceKind()) {
-		return nil, failure.ConfigInvalid("expectation")
+		return nil, fail.ConfigInvalid("expectation")
 	}
 	g := &ZitadelRejectGuard{parts: parts, verifier: verifier, options: o}
 	if o.proved {
 		u, err := url.Parse(string(o.address))
 		if err != nil || !wire.Secure(u) || o.expect == nil || len(o.proofs) == 0 || slices.Contains(o.proofs, nil) {
-			return nil, failure.ConfigInvalid("proofs")
+			return nil, fail.ConfigInvalid("proofs")
 		}
 		g.address = u
 	}
@@ -467,7 +469,7 @@ func current(inner ZitadelGuard, r *http.Request) ZitadelGuardResult {
 }
 
 func observed(observer port.ZitadelObserver, name string, r *http.Request, decide func(*http.Request) ZitadelGuardResult) ZitadelGuardResult {
-	ctx, end := port.ZitadelServices{Observer: observer}.Observe(r.Context(), telemetry.SpanGuardDecide)
+	ctx, end := observe.Start(r.Context(), observer, telemetry.SpanGuardDecide)
 	observedRequest := r.WithContext(ctx)
 	result := decide(observedRequest)
 	// A checker that reads the body leaves it readable for the handler.
@@ -507,14 +509,14 @@ type ZitadelPermissionGuard struct {
 // the application.
 func NewPermission(parts ZitadelGuardParts, inner ZitadelGuard, subject permission.ZitadelSubject, opts ...permission.ZitadelQuestionOption) (*ZitadelPermissionGuard, error) {
 	if subject == nil {
-		return nil, failure.ConfigInvalid("subject")
+		return nil, fail.ConfigInvalid("subject")
 	}
 	var q permission.ZitadelQuestion
 	for _, o := range opts {
 		o(&q)
 	}
 	if _, action := subject.(permission.ZitadelAction); (action || q.Object != nil) && parts.Decider == nil {
-		return nil, failure.ConfigInvalid("decider")
+		return nil, fail.ConfigInvalid("decider")
 	}
 	return &ZitadelPermissionGuard{inner: inner, observer: parts.Observer, subject: subject, options: slices.Clone(opts), decider: parts.Decider}, nil
 }
@@ -528,10 +530,10 @@ func (g *ZitadelGuards) Permission(subject permission.ZitadelSubject, opts ...pe
 func NewRole(inner ZitadelGuard, role identifier.ZitadelRole, opts ...ZitadelGuardOption) (*ZitadelPermissionGuard, error) {
 	o := read(opts)
 	if role == "" {
-		return nil, failure.ConfigInvalid("role")
+		return nil, fail.ConfigInvalid("role")
 	}
 	if o.teamGiven && o.team == "" {
-		return nil, failure.ConfigInvalid("team")
+		return nil, fail.ConfigInvalid("team")
 	}
 	var observer port.ZitadelObserver
 	if part, ok := inner.(*ZitadelLoginGuard); ok {
@@ -595,7 +597,7 @@ type ZitadelAssuranceGuard struct {
 // NewStepUp checks the login after inner has found the caller.
 func NewStepUp(parts ZitadelGuardParts, inner ZitadelGuard, assurance authorize.ZitadelAssurance) (*ZitadelAssuranceGuard, error) {
 	if assurance.IsZero() || parts.Clock == nil {
-		return nil, failure.ConfigInvalid("assurance")
+		return nil, fail.ConfigInvalid("assurance")
 	}
 	return &ZitadelAssuranceGuard{parts: parts, inner: inner, assurance: assurance}, nil
 }
@@ -635,7 +637,7 @@ type ZitadelAllGuards struct{ guards []ZitadelGuard }
 // All passes a request that every guard passes. The first refusal wins.
 func All(guards ...ZitadelGuard) (*ZitadelAllGuards, error) {
 	if len(guards) == 0 || slices.Contains(guards, nil) {
-		return nil, failure.ConfigInvalid("guards")
+		return nil, fail.ConfigInvalid("guards")
 	}
 	return &ZitadelAllGuards{slices.Clone(guards)}, nil
 }
@@ -698,9 +700,9 @@ func NewSignedOut(parts ZitadelGuardParts, redirectTo string) (*ZitadelSignedOut
 	to, err := url.Parse(value)
 	switch {
 	case !ok || err != nil:
-		return nil, failure.ConfigInvalid("redirectTo")
+		return nil, fail.ConfigInvalid("redirectTo")
 	case parts.Sessions == nil:
-		return nil, failure.ConfigInvalid("sessionSource")
+		return nil, fail.ConfigInvalid("sessionSource")
 	}
 	return &ZitadelSignedOutGuard{parts: parts, redirectTo: to}, nil
 }

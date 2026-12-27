@@ -27,6 +27,8 @@ use Zitadel\Auth\Telemetry\ZitadelAttributes;
 
 /**
  * Ends sessions when ZITADEL sends a logout message (OpenID Connect Back-Channel Logout).
+ *
+ * @internal
  */
 final readonly class ZitadelBackChannelReceiver implements ZitadelLogoutReceiverInterface
 {

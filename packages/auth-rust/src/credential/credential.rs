@@ -1,4 +1,5 @@
 use super::token::ZitadelSecret;
+use crate::failure::Invalid as _;
 use crate::failure::{Result, ZitadelAuthError};
 use crate::identifier::{ZitadelClientId, ZitadelIssuer};
 use crate::jose::{ZitadelJwt, ZitadelSigner};
@@ -137,7 +138,8 @@ impl ZitadelCredential for ZitadelSecretCredential {
         let mut value = http::HeaderValue::from_str(&format!(
             "Basic {}",
             base64::engine::general_purpose::STANDARD.encode(pair.as_bytes())
-        ))?;
+        ))
+        .invalid("header")?;
         value.set_sensitive(true);
         request.form.retain(|(name, _)| name != "client_id");
         request.headers.insert(http::header::AUTHORIZATION, value);

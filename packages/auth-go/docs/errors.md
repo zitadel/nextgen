@@ -8,4 +8,4 @@ if errors.Is(err, auth.ErrLoginRequired) {
 }
 ```
 
-`Temporary` tells that the same call can work later. `HTTPStatus` gives the status that a guard sends. The file `auth-testdata/vectors/errors.json` lists every code.
+`Temporary` tells that the same call can work later. `HTTPStatus` gives the status that a guard sends. The `failure.Code…` constants list every code.

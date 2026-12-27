@@ -1,6 +1,7 @@
 use super::dpop::{ZitadelDPoPChecker, ZitadelDPoPSender};
 use super::replay::ZitadelReplayGuard;
 use crate::credential::ZitadelAccessToken;
+use crate::failure::Invalid as _;
 use crate::failure::{Result, ZitadelAuthError};
 use crate::jose::{
     ZitadelAlgorithm, ZitadelClaims, ZitadelPublicKey, ZitadelSigner, ZitadelStandardAlgorithms,
@@ -141,7 +142,8 @@ impl ZitadelProofSender for ZitadelHttpSignatureSender {
             .ok_or_else(|| ZitadelAuthError::config_invalid("signer"))?;
         let mut covered = vec!["@method", "@authority", "@path", "@query"];
         if let Some(token) = token {
-            let value = HeaderValue::from_str(&format!("Bearer {}", token.reveal()))?;
+            let value =
+                HeaderValue::from_str(&format!("Bearer {}", token.reveal())).invalid("header")?;
             request
                 .headers_mut()
                 .insert(http::header::AUTHORIZATION, value);
@@ -149,7 +151,8 @@ impl ZitadelProofSender for ZitadelHttpSignatureSender {
         }
         // An empty body is signed too, so that nobody can take a signed body away.
         if !request.body().is_empty() || has_body(request.method()) {
-            let digest = HeaderValue::from_str(&content_digest(request.body()))?;
+            let digest =
+                HeaderValue::from_str(&content_digest(request.body())).invalid("header")?;
             request.headers_mut().insert("content-digest", digest);
             covered.push("content-digest");
         }
@@ -185,7 +188,7 @@ impl ZitadelProofSender for ZitadelHttpSignatureSender {
             .or_else(|| parts.uri.authority().map(http::uri::Authority::as_str));
         if let Some(host) = named {
             let host = without_default_port(parts.uri.scheme_str(), host);
-            let value = HeaderValue::from_str(host)?;
+            let value = HeaderValue::from_str(host).invalid("header")?;
             parts.headers.insert(http::header::HOST, value);
         }
         let base = signature_base(&parts, &covered, &parameters)?;
@@ -194,11 +197,11 @@ impl ZitadelProofSender for ZitadelHttpSignatureSender {
         let headers = request.headers_mut();
         headers.insert(
             "signature-input",
-            HeaderValue::from_str(&format!("sig1={parameters}"))?,
+            HeaderValue::from_str(&format!("sig1={parameters}")).invalid("header")?,
         );
         headers.insert(
             "signature",
-            HeaderValue::from_str(&format!("sig1=:{signature}:"))?,
+            HeaderValue::from_str(&format!("sig1=:{signature}:")).invalid("header")?,
         );
         Ok(request)
     }

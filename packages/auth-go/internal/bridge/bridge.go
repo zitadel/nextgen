@@ -1,0 +1,45 @@
+// Package bridge gives one package of the library access to what another one
+// keeps from users. The owning package sets each function when it is loaded.
+package bridge
+
+import (
+	"context"
+	"net/http"
+	"net/netip"
+	"time"
+
+	"go.zitadel.com/auth/credential"
+	"go.zitadel.com/auth/identifier"
+	"go.zitadel.com/auth/port"
+)
+
+// HostedSession is what the proxy and the logout need of a hosted session.
+type HostedSession interface {
+	ProjectID() identifier.ZitadelProjectID
+	ProjectSecret() credential.ZitadelSecret
+	Timeout() time.Duration
+	TrustsForwardedHeaders() bool
+	Origin(r *http.Request) (scheme, host string)
+	Cookies(r *http.Request) (own, shared string)
+	Cookie(r *http.Request, name, value string, maxAge int) *http.Cookie
+	Copy(r *http.Request, token string, status int, body []byte) *http.Cookie
+	Retire(ctx context.Context, token string, signOut bool) bool
+	SignOut(r *http.Request) []*http.Cookie
+	// Me takes a session.ZitadelUserSession and gives a *session.ZitadelMe,
+	// which this package cannot name.
+	Me(userSession any) (me any, found bool)
+}
+
+// Auth is what packages built on a ZitadelAuth need of it.
+type Auth struct {
+	Credential   credential.ZitadelCredential
+	PrivateHosts []netip.Prefix
+	Services     port.ZitadelServices
+}
+
+var (
+	// Hosted is set by package session for a *ZitadelHostedSession.
+	Hosted func(hosted any) HostedSession
+	// Internals is set by the root package for a *ZitadelAuth.
+	Internals func(auth any) Auth
+)

@@ -7,24 +7,22 @@ import { boundedText } from "../metadata/metadata.ts";
 import type { ZitadelPublicKey } from "./jose.ts";
 
 /**
- * What reading keys needs. With a cache, a new process starts with the keys
- * that another process read.
- */
-export type ZitadelKeyServices = Pick<ZitadelServices, "fetch" | "clock" | "timeoutMs"> &
-  Partial<Pick<ZitadelServices, "cache">>;
-
-/**
  * The signing keys of one server. It caches them, reads them again after ten minutes
  * or for an unknown key ID, and asks at most once in 30 seconds.
  *
  * @example
  * ```ts
- * const keys = new ZitadelKeySet(jwksUri, auth.services);
+ * const keys = new ZitadelKeySet(jwksUri, {
+ *   fetch: auth.fetch,
+ *   clock: auth.clock,
+ *   timeoutMs: 10_000,
+ * });
  * ```
  */
 export class ZitadelKeySet {
   readonly #url: string;
-  readonly #services: ZitadelKeyServices;
+  readonly #services: Pick<ZitadelServices, "fetch" | "clock" | "timeoutMs"> &
+    Partial<Pick<ZitadelServices, "cache">>;
   #keys: readonly ZitadelPublicKey[] = [];
   #readAt = Number.NEGATIVE_INFINITY;
   #triedAt = Number.NEGATIVE_INFINITY;
@@ -32,7 +30,11 @@ export class ZitadelKeySet {
   // The error of the last fetch, none after a success.
   #failed: ZitadelAuthError | undefined;
 
-  constructor(url: string, services: ZitadelKeyServices) {
+  constructor(
+    url: string,
+    services: Pick<ZitadelServices, "fetch" | "clock" | "timeoutMs"> &
+      Partial<Pick<ZitadelServices, "cache">>,
+  ) {
     this.#url = url;
     this.#services = services;
   }

@@ -167,6 +167,8 @@ client := token.Client(source)
 
 ## Protect an MCP server
 
+The gate checks the token of each request, publishes where to log in, and applies the rule of each tool. [docs/mcp.md](docs/mcp.md) shows scopes, visibility, fine-grained authorization, DPoP and a test run with curl.
+
 ```go
 server := mcp.NewServer(&mcp.Implementation{Name: "todos", Version: "1"}, nil)
 mcp.AddTool(server, &mcp.Tool{Name: "delete", Meta: mcpauth.Rule(mcpauth.ZitadelAccess{Roles: []string{"admin"}})}, deleteTool)
@@ -496,7 +498,7 @@ A signed access token of v4 has no `scope`, `amr` or `auth_time` claim. The libr
 
 ## Testing
 
-The package `testkit` has fakes and one contract test for each interface. Import it in test files only.
+The package `testkit` has fakes and contract tests for the interfaces. Import it in test files only.
 
 ```go
 clock := testkit.NewFixedClock(time.Now())

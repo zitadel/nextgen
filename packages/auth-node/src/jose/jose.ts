@@ -3,8 +3,6 @@ import { ZitadelAuthError } from "../failure/failure.ts";
 import { ZitadelKeyId } from "../identifier/identifier.ts";
 import { type ZitadelCallOptions, type ZitadelClock, systemClock } from "../port/port.ts";
 
-type Bytes = Uint8Array<ArrayBuffer>;
-
 const encoder = new TextEncoder();
 
 const decoder = new TextDecoder("utf-8", { fatal: true });
@@ -36,7 +34,7 @@ export function base64Url(value: Uint8Array | string): string {
  * const bytes = fromBase64Url(text);
  * ```
  */
-export function fromBase64Url(value: string): Bytes {
+export function fromBase64Url(value: string): Uint8Array<ArrayBuffer> {
   if (!/^[A-Za-z0-9_-]*$/.test(value)) {
     throw new Error("not base64url");
   }
@@ -102,7 +100,12 @@ function algorithm(name: string): ZitadelAlgorithm {
       try {
         const { alg: _alg, use: _use, key_ops: _ops, ...jwk } = key.jwk;
         const imported = await crypto.subtle.importKey("jwk", jwk, found.key, false, ["verify"]);
-        return await crypto.subtle.verify(found.use, imported, signature as Bytes, data as Bytes);
+        return await crypto.subtle.verify(
+          found.use,
+          imported,
+          signature as Uint8Array<ArrayBuffer>,
+          data as Uint8Array<ArrayBuffer>,
+        );
       } catch {
         return false;
       }
@@ -117,7 +120,7 @@ export const ZitadelStandardAlgorithms: readonly ZitadelAlgorithm[] = Object.fre
   Object.keys(parameters).map(algorithm),
 );
 
-function der(tag: number, ...parts: readonly Uint8Array[]): Bytes {
+function der(tag: number, ...parts: readonly Uint8Array[]): Uint8Array<ArrayBuffer> {
   const length = parts.reduce((total, part) => total + part.length, 0);
   const size: number[] = [];
   if (length >= 128) {
@@ -200,7 +203,7 @@ export class ZitadelPemSigner implements ZitadelSigner {
     options?.signal?.throwIfAborted();
     const key = await this.#load();
     const use = (parameters[this.#algorithm] as Parameters).use;
-    return new Uint8Array(await crypto.subtle.sign(use, key, data as Bytes));
+    return new Uint8Array(await crypto.subtle.sign(use, key, data as Uint8Array<ArrayBuffer>));
   }
 
   /**
@@ -454,7 +457,7 @@ export class ZitadelJwt {
     }
     let header: Record<string, unknown>;
     let claims: Record<string, unknown>;
-    let bytes: Bytes;
+    let bytes: Uint8Array<ArrayBuffer>;
     try {
       header = record(head);
       claims = record(body);

@@ -305,17 +305,20 @@ impl ZitadelSessions {
 
     /// True when ZITADEL holds the sessions.
     #[doc(hidden)]
+    #[doc(hidden)]
     pub fn is_hosted(&self) -> bool {
         self.source.hosted().is_some()
     }
 
     /// Notes that a middleware asked about this request, so that no guard asks again.
     #[doc(hidden)]
+    #[doc(hidden)]
     pub fn checked(extensions: &mut http::Extensions, outcome: Option<ZitadelAuthError>) {
         extensions.insert(Checked(outcome));
     }
 
     /// True for the login routes, which must work without a usable session.
+    #[doc(hidden)]
     #[doc(hidden)]
     pub fn is_route(&self, path: &str) -> bool {
         match &self.entry {
@@ -328,6 +331,7 @@ impl ZitadelSessions {
     }
 
     /// True when `Set-Cookie` values of an answer already write the session cookie.
+    #[doc(hidden)]
     pub fn writes_cookie<'a>(values: impl IntoIterator<Item = &'a [u8]>) -> bool {
         values.into_iter().any(|v| {
             let name = v.split(|b| *b == b'=').next().unwrap_or_default();

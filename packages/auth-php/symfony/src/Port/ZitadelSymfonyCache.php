@@ -12,6 +12,8 @@ use Zitadel\Auth\Port\ZitadelLockerInterface;
 /**
  * A cache pool of Symfony. Use a pool that all processes share. A pool has no atomic add, so
  * `addIfAbsent` checks and writes under a lock.
+ *
+ * @internal
  */
 final readonly class ZitadelSymfonyCache implements ZitadelCacheInterface
 {

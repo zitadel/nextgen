@@ -11,7 +11,6 @@ import (
 	"go.opentelemetry.io/otel/sdk/metric/metricdata"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
-
 	"go.zitadel.com/auth"
 	"go.zitadel.com/auth/login"
 	"go.zitadel.com/auth/otelauth"
@@ -44,7 +43,7 @@ func TestInstrument(t *testing.T) {
 	if result := api.Guard().Decide(request); !result.Allowed() {
 		t.Fatal(result.Cause())
 	}
-	replay := proof.NewReplayGuard(a.Services().Cache)
+	replay := proof.NewReplayGuard(a.Cache())
 	for range 2 {
 		if _, err := replay.First(t.Context(), "webhook", "once", time.Minute); err != nil {
 			t.Fatal(err)

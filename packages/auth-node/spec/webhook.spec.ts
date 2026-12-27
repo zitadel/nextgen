@@ -9,8 +9,8 @@ describe("a webhook", () => {
   it("accepts a signed call once", async () => {
     await using app = await application("zitadel");
     const key = "k".repeat(32);
-    const verifier = new ZitadelWebhookVerifier(ZitadelSecret.from(key), app.auth.services, {
-      replay: new ZitadelReplayGuard(app.auth.services.cache),
+    const verifier = new ZitadelWebhookVerifier(ZitadelSecret.from(key), app.auth, {
+      replay: new ZitadelReplayGuard(app.auth.cache),
     });
     const time = Math.floor(Date.now() / 1000);
     const mac = createHmac("sha256", key).update(`${time}.{}`).digest("hex");
@@ -30,7 +30,7 @@ describe("a webhook that is refused", () => {
 
   async function refusal(body: string, age = 0, header = true) {
     await using app = await application("zitadel");
-    const verifier = new ZitadelWebhookVerifier(ZitadelSecret.from(key), app.auth.services);
+    const verifier = new ZitadelWebhookVerifier(ZitadelSecret.from(key), app.auth);
     const time = Math.floor(Date.now() / 1000) - age;
     const mac = createHmac("sha256", key).update(`${time}.{}`).digest("hex");
     const headers: Record<string, string> = header

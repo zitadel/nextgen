@@ -14,7 +14,7 @@ Each part that can change is a small interface. Pass your implementation to `aut
 | `dialect.ZitadelTokenVerifier` | `auth.WithTokenVerifier` |
 | `guard.ZitadelGuard` | `auth.WithDefaultGuard` |
 
-With more than one server, share the cache and the lock, for example in Redis. A contract test in `testkit` checks each implementation.
+With more than one server, share the cache and the lock, for example in Redis. The contract tests in `testkit` check your implementation.
 
 ## Traces and metrics
 

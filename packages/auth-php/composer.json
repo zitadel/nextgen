@@ -18,6 +18,7 @@
   "suggest": {
     "open-telemetry/api": "Sends spans and metrics to OpenTelemetry",
     "nyholm/psr7": "Needed for ZitadelFakeIssuer::create in tests",
+    "phpunit/phpunit": "Needed for the contract classes in Zitadel\\Auth\\Testkit",
     "ext-pdo": "Needed for ZitadelPdoCache",
     "ext-redis": "Needed for ZitadelRedisCache",
     "mcp/sdk": "Needed for the Mcp classes, to protect an MCP server"

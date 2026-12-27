@@ -46,6 +46,8 @@ use Zitadel\Auth\ZitadelAuth;
 
 /**
  * The services of the bundle, built from the checked configuration.
+ *
+ * @internal
  */
 final class ZitadelServices
 {

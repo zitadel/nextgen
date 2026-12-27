@@ -12,9 +12,10 @@ import (
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-
 	"go.zitadel.com/auth/credential"
 	"go.zitadel.com/auth/failure"
+	"go.zitadel.com/auth/internal/bridge"
+	"go.zitadel.com/auth/internal/fail"
 	"go.zitadel.com/auth/session"
 )
 
@@ -69,7 +70,7 @@ func (g *ZitadelMCPGate) AskURL(ctx context.Context, req *mcp.CallToolRequest, q
 	if err != nil || q.Message == "" || q.TTL < 0 || q.TTL > questionMaximum ||
 		!strings.HasPrefix(q.Path, "/") || strings.HasPrefix(q.Path, "//") || strings.Contains(q.Path, `\`) ||
 		page.Scheme != "" || page.Host != "" {
-		return state, failure.ConfigInvalid("question")
+		return state, fail.ConfigInvalid("question")
 	}
 	sealer, err := g.questionSealer()
 	if err != nil {
@@ -79,7 +80,7 @@ func (g *ZitadelMCPGate) AskURL(ctx context.Context, req *mcp.CallToolRequest, q
 	var arguments any
 	if len(req.Params.Arguments) > 0 {
 		if err := json.Unmarshal(req.Params.Arguments, &arguments); err != nil {
-			return state, failure.ConfigInvalid("arguments")
+			return state, fail.ConfigInvalid("arguments")
 		}
 	}
 	bound, err := json.Marshal([]any{caller.ID(), req.Params.Name, arguments, q.Path})
@@ -88,7 +89,7 @@ func (g *ZitadelMCPGate) AskURL(ctx context.Context, req *mcp.CallToolRequest, q
 	}
 	sum := sha256.Sum256(bound)
 	name := "zitadel:mcp:question:" + hex.EncodeToString(sum[:])
-	cache := g.auth.Services().Cache
+	cache := bridge.Internals(g.auth).Services.Cache
 	answer, answered, err := cache.Get(ctx, name+":answered")
 	if err != nil {
 		return state, err
@@ -104,7 +105,7 @@ func (g *ZitadelMCPGate) AskURL(ctx context.Context, req *mcp.CallToolRequest, q
 			return state, nil
 		}
 	}
-	expires := g.auth.Services().Clock().Add(q.TTL)
+	expires := bridge.Internals(g.auth).Services.Clock().Add(q.TTL)
 	raw, err := json.Marshal(question{Key: name, User: string(caller.ID()), Expires: expires.Unix()})
 	if err != nil {
 		return state, err
@@ -133,11 +134,11 @@ type ZitadelURLAnswer struct {
 
 // Complete marks the question as done.
 func (a ZitadelURLAnswer) Complete(ctx context.Context) error {
-	life := time.Unix(a.q.Expires, 0).Sub(a.gate.auth.Services().Clock())
+	life := time.Unix(a.q.Expires, 0).Sub(bridge.Internals(a.gate.auth).Services.Clock())
 	if life <= 0 {
 		return failure.New(failure.CodeCallbackInvalid)
 	}
-	return a.gate.auth.Services().Cache.Put(ctx, a.q.Key+":answered", []byte(rand.Text()), life)
+	return bridge.Internals(a.gate.auth).Services.Cache.Put(ctx, a.q.Key+":answered", []byte(rand.Text()), life)
 }
 
 // URLAnswer reads the question of the page request. The request must carry the
@@ -154,7 +155,7 @@ func (g *ZitadelMCPGate) URLAnswer(r *http.Request) (ZitadelURLAnswer, error) {
 		return ZitadelURLAnswer{}, invalid
 	}
 	var q question
-	if json.Unmarshal(raw, &q) != nil || g.auth.Services().Clock().Unix() >= q.Expires {
+	if json.Unmarshal(raw, &q) != nil || bridge.Internals(g.auth).Services.Clock().Unix() >= q.Expires {
 		return ZitadelURLAnswer{}, invalid
 	}
 	s, ok := session.From(r.Context())

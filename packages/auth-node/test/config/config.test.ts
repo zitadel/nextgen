@@ -19,6 +19,12 @@ const env = {
 };
 
 describe("FromEnv", () => {
+  it("keeps the internal parts out of the public module", async () => {
+    const found = Object.keys(await import("../../src/config/index.ts"));
+    for (const name of ["checkConfig", "checkSignInOptions"]) {
+      expect(found).not.toContain(name);
+    }
+  });
   it("reads every variable", () => {
     const config = ZitadelAuthConfig.fromEnv(env);
     expect(config.lifetime).toEqual({ idleSeconds: 60, maxSeconds: 120 });

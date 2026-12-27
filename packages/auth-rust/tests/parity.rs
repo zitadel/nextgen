@@ -257,3 +257,18 @@ fn the_routes_are_the_shared_ones() {
         zitadel_auth::auth::BACK_CHANNEL_LOGOUT_PATH
     );
 }
+
+#[test]
+fn the_readmes_link_with_full_addresses() {
+    // The crate pages show these files, where a relative address leads nowhere.
+    for file in ["README.md", "axum/README.md", "actix/README.md"] {
+        let text = std::fs::read_to_string(root().join(file)).unwrap();
+        for target in text.split("](").skip(1) {
+            assert!(
+                target.starts_with("https://") || target.starts_with('#'),
+                "{file}: {}",
+                &target[..target.find(')').unwrap_or(target.len())]
+            );
+        }
+    }
+}

@@ -13,6 +13,8 @@ use Zitadel\Auth\ZitadelAuth;
 /**
  * Serves the routes of the library: login, callback, the return from a logout, logout messages
  * and the proxy. The logout itself belongs to the firewall, which checks its CSRF token.
+ *
+ * @internal
  */
 final readonly class ZitadelRouteController
 {

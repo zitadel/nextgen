@@ -4,8 +4,6 @@ package resource
 import (
 	"context"
 	"encoding/json"
-	"go.zitadel.com/auth/port"
-	"go.zitadel.com/auth/telemetry"
 	"net/http"
 	"net/url"
 	"slices"
@@ -18,8 +16,13 @@ import (
 	"go.zitadel.com/auth/guard"
 	"go.zitadel.com/auth/identifier"
 	"go.zitadel.com/auth/internal/binding"
+	"go.zitadel.com/auth/internal/fail"
+	"go.zitadel.com/auth/internal/ids"
+	"go.zitadel.com/auth/internal/observe"
 	"go.zitadel.com/auth/internal/wire"
+	"go.zitadel.com/auth/port"
 	"go.zitadel.com/auth/proof"
+	"go.zitadel.com/auth/telemetry"
 )
 
 // PrincipalFrom returns the caller that the guard put into the context.
@@ -140,20 +143,20 @@ type ZitadelProtectedResource struct {
 func NewProtectedResource(parts ZitadelResourceParts, address identifier.ZitadelResourceURL, opts ...ZitadelResourceOption) (*ZitadelProtectedResource, error) {
 	u, err := url.Parse(string(address))
 	if err != nil || !wire.Secure(u) || u.RawQuery != "" || u.Fragment != "" {
-		return nil, failure.ConfigInvalid("resource")
+		return nil, fail.ConfigInvalid("resource")
 	}
 	o := options{callers: []dialect.ZitadelPrincipalKind{dialect.UserKind()}}
 	for _, f := range opts {
 		f(&o)
 	}
 	if len(o.callers) == 0 {
-		return nil, failure.ConfigInvalid("callers")
+		return nil, fail.ConfigInvalid("callers")
 	}
 	if slices.Contains(o.proofs, nil) {
-		return nil, failure.ConfigInvalid("proofs")
+		return nil, fail.ConfigInvalid("proofs")
 	}
 	if parts.Local == nil || (o.introspect && parts.Remote == nil) {
-		return nil, failure.ConfigInvalid("verifier")
+		return nil, fail.ConfigInvalid("verifier")
 	}
 	o.audiences = append([]identifier.ZitadelAudience{address.Audience()}, o.audiences...)
 	metadataURL := &url.URL{Scheme: u.Scheme, Host: u.Host, Path: "/.well-known/oauth-protected-resource" + strings.TrimSuffix(u.Path, "/")}
@@ -206,7 +209,7 @@ type ZitadelResourceGuard struct{ resource *ZitadelProtectedResource }
 func (g *ZitadelResourceGuard) refuse(status int, scheme, errorName string, code failure.ZitadelErrorCode, cause error, header http.Header) guard.ZitadelGuardResult {
 	challenge := failure.ZitadelChallenge{Error: errorName, ResourceMetadata: g.resource.metadataURL}
 	if status == http.StatusUnauthorized || errorName == "insufficient_scope" {
-		challenge.Scope = identifier.Strings(g.resource.options.scopes)
+		challenge.Scope = ids.Strings(g.resource.options.scopes)
 	}
 	opts := []guard.ZitadelRefuseOption{guard.WithCause(cause)}
 	for _, c := range binding.Challenges(challenge, scheme, g.resource.options.proofs) {
@@ -223,7 +226,7 @@ func (g *ZitadelResourceGuard) refuse(status int, scheme, errorName string, code
 // Decide accepts exactly one access token in the Authorization header, with
 // the Bearer scheme, or with the DPoP scheme and a DPoP checker.
 func (g *ZitadelResourceGuard) Decide(r *http.Request) guard.ZitadelGuardResult {
-	ctx, end := port.ZitadelServices{Observer: g.resource.parts.Observer}.Observe(r.Context(), telemetry.SpanGuardDecide)
+	ctx, end := observe.Start(r.Context(), g.resource.parts.Observer, telemetry.SpanGuardDecide)
 	public := binding.Public(r.WithContext(ctx), g.resource.address)
 	result := g.decide(public)
 	// A checker that reads the body leaves it readable for the handler.

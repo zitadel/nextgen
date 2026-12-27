@@ -69,7 +69,6 @@ func newApp(t *testing.T, change func(*login.ZitadelLoginParts)) app {
 	if err != nil {
 		t.Fatal(err)
 	}
-	attempts, _ := login.NewAttemptCookie(sealer, clock.Now, true)
 	sessions, err := session.NewCookie(sealer, cfg.Lifetime, clock.Now, session.Insecure())
 	if err != nil {
 		t.Fatal(err)
@@ -88,7 +87,7 @@ func newApp(t *testing.T, change func(*login.ZitadelLoginParts)) app {
 			}
 			return jose.NewKeySet(services.HTTPClient, m.KeysURL, services.Cache, clock.Now), nil
 		},
-		Algorithms: jose.StandardAlgorithms(), Dialect: dialect.NewV4(), Attempts: attempts, Sessions: sessions,
+		Algorithms: jose.StandardAlgorithms(), Dialect: dialect.NewV4(), Sealer: sealer, Insecure: true, Sessions: sessions,
 	}
 	if change != nil {
 		change(&parts)

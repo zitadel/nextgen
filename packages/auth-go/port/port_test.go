@@ -3,14 +3,15 @@ package port_test
 import (
 	"context"
 	"errors"
-	"go.zitadel.com/auth/telemetry"
 	"sync"
 	"testing"
 	"testing/synctest"
 	"time"
 
 	"go.zitadel.com/auth/failure"
+	"go.zitadel.com/auth/internal/observe"
 	"go.zitadel.com/auth/port"
+	"go.zitadel.com/auth/telemetry"
 )
 
 func TestMemoryCacheExpires(t *testing.T) {
@@ -103,7 +104,7 @@ func TestWithDefaults(t *testing.T) {
 
 func TestObserve(t *testing.T) {
 	t.Parallel()
-	ctx, end := port.ZitadelServices{}.Observe(t.Context(), "x")
+	ctx, end := observe.Start(t.Context(), nil, "x")
 	end(nil)
 	if ctx != t.Context() {
 		t.Fatal("changed context")
@@ -112,7 +113,7 @@ func TestObserve(t *testing.T) {
 	s := port.ZitadelServices{Observer: func(ctx context.Context, op string) (context.Context, port.ZitadelOperationEnd) {
 		return ctx, func(error, ...telemetry.ZitadelAttribute) { seen = op }
 	}}
-	_, end = s.Observe(t.Context(), "zitadel.login.start")
+	_, end = observe.Start(t.Context(), s.Observer, "zitadel.login.start")
 	end(nil)
 	if seen != "zitadel.login.start" {
 		t.Fatal(seen)

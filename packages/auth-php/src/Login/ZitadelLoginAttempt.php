@@ -9,6 +9,8 @@ use Zitadel\Auth\Internal\Json;
 
 /**
  * The record of one login, valid for 10 minutes and for one use.
+ *
+ * @internal
  */
 final readonly class ZitadelLoginAttempt
 {

@@ -16,6 +16,6 @@ final readonly class ZitadelRevocation
 
     public function revoke(#[\SensitiveParameter] ZitadelAccessToken|ZitadelRefreshToken $token): void
     {
-        $this->client->post('revocation_endpoint', ['token' => $token->reveal()]);
+        $this->client->revoke($token->reveal());
     }
 }

@@ -22,9 +22,9 @@ import (
 	"time"
 
 	gojose "github.com/go-jose/go-jose/v4"
-
 	"go.zitadel.com/auth/failure"
 	"go.zitadel.com/auth/identifier"
+	"go.zitadel.com/auth/internal/fail"
 )
 
 // The names of the standard algorithms.
@@ -153,7 +153,7 @@ func FromCryptoSigner(s crypto.Signer, alg string, keyID identifier.ZitadelKeyID
 		ok = alg == EdDSA
 	}
 	if !ok {
-		return nil, failure.ConfigInvalid("algorithm")
+		return nil, fail.ConfigInvalid("algorithm")
 	}
 	return cryptoSigner{signer: s, public: ZitadelPublicKey{Key: s.Public(), Algorithm: alg, KeyID: keyID}}, nil
 }
@@ -198,7 +198,7 @@ func (c cryptoSigner) Sign(_ context.Context, payload []byte) ([]byte, error) {
 func parsePrivateKey(data []byte) (any, error) {
 	block, _ := pem.Decode(data)
 	if block == nil {
-		return nil, failure.ConfigInvalid("privateKey")
+		return nil, fail.ConfigInvalid("privateKey")
 	}
 	if k, err := x509.ParsePKCS8PrivateKey(block.Bytes); err == nil {
 		return k, nil
@@ -209,7 +209,7 @@ func parsePrivateKey(data []byte) (any, error) {
 	if k, err := x509.ParseECPrivateKey(block.Bytes); err == nil {
 		return k, nil
 	}
-	return nil, failure.ConfigInvalid("privateKey")
+	return nil, fail.ConfigInvalid("privateKey")
 }
 
 // ZitadelPEMSigner signs with a PEM key.
@@ -223,7 +223,7 @@ func NewPEMSigner(data []byte, alg string, keyID identifier.ZitadelKeyID) (*Zita
 	}
 	signer, ok := key.(crypto.Signer)
 	if !ok {
-		return nil, failure.ConfigInvalid("privateKey")
+		return nil, fail.ConfigInvalid("privateKey")
 	}
 	s, err := FromCryptoSigner(signer, alg, keyID)
 	if err != nil {
@@ -252,14 +252,14 @@ func NewKeyFileSigner(data []byte) (*ZitadelKeyFileSigner, error) {
 		ClientID string `json:"clientId"`
 	}
 	if err := json.Unmarshal(data, &file); err != nil {
-		return nil, failure.ConfigInvalid("keyFile")
+		return nil, fail.ConfigInvalid("keyFile")
 	}
 	subject := file.UserID
 	if subject == "" {
 		subject = file.ClientID
 	}
 	if subject == "" || file.KeyID == "" {
-		return nil, failure.ConfigInvalid("keyFile")
+		return nil, fail.ConfigInvalid("keyFile")
 	}
 	s, err := NewPEMSigner([]byte(file.Key), RS256, identifier.ZitadelKeyID(file.KeyID))
 	if err != nil {
@@ -272,7 +272,7 @@ func NewKeyFileSigner(data []byte) (*ZitadelKeyFileSigner, error) {
 func OpenKeyFile(path string) (*ZitadelKeyFileSigner, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return nil, failure.ConfigInvalid("keyFile", failure.Cause(err))
+		return nil, fail.ConfigInvalid("keyFile", failure.Cause(err))
 	}
 	return NewKeyFileSigner(data)
 }
@@ -318,7 +318,7 @@ func Thumbprint(key ZitadelPublicKey) (ZitadelThumbprint, error) {
 	jwk := gojose.JSONWebKey{Key: key.Key}
 	sum, err := jwk.Thumbprint(crypto.SHA256)
 	if err != nil {
-		return "", failure.ConfigInvalid("publicKey", failure.Cause(err))
+		return "", fail.ConfigInvalid("publicKey", failure.Cause(err))
 	}
 	return ZitadelThumbprint(base64.RawURLEncoding.EncodeToString(sum)), nil
 }
@@ -392,11 +392,11 @@ func Sign(ctx context.Context, signer ZitadelSigner, header, claims map[string]a
 	maps.Copy(h, header)
 	head, err := json.Marshal(h)
 	if err != nil {
-		return "", failure.ConfigInvalid("header", failure.Cause(err))
+		return "", fail.ConfigInvalid("header", failure.Cause(err))
 	}
 	body, err := json.Marshal(claims)
 	if err != nil {
-		return "", failure.ConfigInvalid("claims", failure.Cause(err))
+		return "", fail.ConfigInvalid("claims", failure.Cause(err))
 	}
 	input := base64.RawURLEncoding.EncodeToString(head) + "." + base64.RawURLEncoding.EncodeToString(body)
 	signature, err := signer.Sign(ctx, []byte(input))

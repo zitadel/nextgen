@@ -73,6 +73,12 @@ const file = vectors<{
 }>("logout");
 
 describe("StartAndFinish", () => {
+  it("keeps the internal parts out of the public module", async () => {
+    const found = Object.keys(await import("../../src/logout/index.ts"));
+    for (const name of ["ZitadelBackChannelReceiver"]) {
+      expect(found).not.toContain(name);
+    }
+  });
   it("ends the session and sends the user to the server", async () => {
     const { auth, store, session, request } = await setup();
     const redirect = await auth.logout.start(request, { returnTo: "/bye" });

@@ -10,10 +10,10 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-
 	"go.zitadel.com/auth/authzen"
 	"go.zitadel.com/auth/dialect"
 	"go.zitadel.com/auth/failure"
+	"go.zitadel.com/auth/internal/bridge"
 	"go.zitadel.com/auth/permission"
 )
 
@@ -111,7 +111,7 @@ func (g *ZitadelMCPGate) addFilter(server *mcp.Server, key weak.Pointer[mcp.Serv
 				r.CacheScope = "private"
 			}
 			if err != nil {
-				g.auth.Services().Logger.Error("the policy decision point gave no answer")
+				bridge.Internals(g.auth).Services.Logger.Error("the policy decision point gave no answer")
 				return nil, &jsonrpc.Error{Code: -32603, Message: string(failure.CodePermissionMissing)}
 			}
 			return result, err

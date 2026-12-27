@@ -79,7 +79,7 @@ final readonly class ZitadelRemoteVerifier implements ZitadelTokenVerifierInterf
     private function introspect(ZitadelAccessToken $token): array
     {
         if ($this->cacheForSeconds < 1) {
-            return $this->client->post('introspection_endpoint', ['token' => $token->reveal()]);
+            return $this->client->introspect($token->reveal());
         }
         $key = 'zitadel:introspection:' . Base64Url::encode(hash('sha256', $token->reveal(), true));
         $cached = $this->cache->get($key);
@@ -88,7 +88,7 @@ final readonly class ZitadelRemoteVerifier implements ZitadelTokenVerifierInterf
         if ($answer !== null) {
             return $answer;
         }
-        $answer = $this->client->post('introspection_endpoint', ['token' => $token->reveal()]);
+        $answer = $this->client->introspect($token->reveal());
         if (($answer['active'] ?? false) === true) {
             $expiry = $answer['exp'] ?? null;
             $life = is_int($expiry)

@@ -132,6 +132,8 @@ The guard accepts users only. Add `.callers(..)` for services, and `.verifier(au
 
 ## Protect an MCP server
 
+The full guide is `docs/mcp.md`.
+
 ```rust,no_run
 use std::sync::Arc;
 
@@ -267,4 +269,4 @@ async fn token() -> String {
 }
 ```
 
-Test each own implementation with its function in `testkit::contracts`, such as `test_cache`, `test_session_store` or `test_guard`.
+Test each own implementation with its function in `testkit`, such as `test_cache`, `test_session_store` or `test_guard`.

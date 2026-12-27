@@ -6,6 +6,33 @@ The to-do demo as an MCP server at http://localhost:3002/mcp. The mock server lo
 
 To start this server, run `pnpm install` and `pnpm turbo run build --filter=@zitadel/auth` in the repository. Then run `pnpm start` in this folder, with the variables of `.env.example` in the terminal or in `.env`.
 
+## How it is secured
+
+- `ZitadelMcpGate` in `src/main.ts` checks the token before the MCP server sees a call. The token must name `http://localhost:3002/mcp` as its audience.
+- `list_todos` has a rule with the scope `todos:read`.
+- `add_todo` and `delete_todo` have a `coaz` mapping. The gate asks OpenFGA through AuthZEN about the list in the call.
+- `delete_todo` looks for the to-do only in the list that the gate checked.
+
+The [guide to secure an MCP server](../../docs/mcp.md) explains each step.
+
+## Try it without a token
+
+With the server running:
+
+```sh
+curl -i http://localhost:3002/.well-known/oauth-protected-resource/mcp
+```
+
+The answer is 200 and names the login server.
+
+```sh
+curl -i http://localhost:3002/mcp -H "content-type: application/json" -H "accept: application/json, text/event-stream" -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"whoami","arguments":{}}}'
+```
+
+The answer is 401.
+
+## Tools
+
 | Tool | Who can call it |
 |---|---|
 | `whoami` | Every logged-in user |

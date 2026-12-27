@@ -41,6 +41,12 @@ const jwe = vectors<{
 }>("jwe");
 
 describe("CheckTime", () => {
+  it("keeps the internal parts out of the public module", async () => {
+    const found = Object.keys(await import("../../src/jose/index.ts"));
+    for (const name of ["base64Url", "fromBase64Url"]) {
+      expect(found).not.toContain(name);
+    }
+  });
   it.each([
     ["expired", { exp: -100 }, {}, "token_expired"],
     ["without expiry", {}, {}, "token_invalid"],

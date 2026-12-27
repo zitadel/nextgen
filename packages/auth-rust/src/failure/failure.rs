@@ -354,21 +354,15 @@ impl ZitadelAuthError {
     }
 }
 
-impl From<url::ParseError> for ZitadelAuthError {
-    fn from(_: url::ParseError) -> Self {
-        Self::config_invalid("url")
-    }
+/// Names the value that another library refused. It is not public, so no application can
+/// turn such an error into one of these by accident.
+pub(crate) trait Invalid<T> {
+    fn invalid(self, field: &'static str) -> Result<T>;
 }
 
-impl From<http::Error> for ZitadelAuthError {
-    fn from(_: http::Error) -> Self {
-        Self::config_invalid("http")
-    }
-}
-
-impl From<http::header::InvalidHeaderValue> for ZitadelAuthError {
-    fn from(_: http::header::InvalidHeaderValue) -> Self {
-        Self::config_invalid("header")
+impl<T, E: std::error::Error> Invalid<T> for std::result::Result<T, E> {
+    fn invalid(self, field: &'static str) -> Result<T> {
+        self.map_err(|_| ZitadelAuthError::config_invalid(field))
     }
 }
 

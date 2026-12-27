@@ -161,7 +161,7 @@ const maxAttempts = 5;
  *
  * @example
  * ```ts
- * const cookie = new ZitadelAttemptCookie(sealer, auth.services);
+ * const cookie = new ZitadelAttemptCookie(sealer, auth);
  * ```
  */
 export class ZitadelAttemptCookie {

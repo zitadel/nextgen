@@ -15,6 +15,8 @@ import (
 
 	"go.zitadel.com/auth/config"
 	"go.zitadel.com/auth/failure"
+	"go.zitadel.com/auth/internal/bridge"
+	"go.zitadel.com/auth/internal/fail"
 	"go.zitadel.com/auth/internal/wire"
 	"go.zitadel.com/auth/session"
 )
@@ -167,7 +169,7 @@ func WithLoginPath(path string) ZitadelProxyOption {
 
 // ZitadelHostedProxy is the handler of the reserved path and of WellKnownPath.
 type ZitadelHostedProxy struct {
-	hosted    *session.ZitadelHostedSession
+	hosted    bridge.HostedSession
 	app       *url.URL
 	loginPath string
 	proxy     *httputil.ReverseProxy
@@ -178,13 +180,13 @@ type ZitadelHostedProxy struct {
 func NewHostedProxy(hosted *session.ZitadelHostedSession, server, app *url.URL, transport http.RoundTripper, opts ...ZitadelProxyOption) (*ZitadelHostedProxy, error) {
 	switch {
 	case hosted == nil:
-		return nil, failure.ConfigInvalid("sessionSource")
+		return nil, fail.ConfigInvalid("sessionSource")
 	case server == nil || !wire.Secure(server):
-		return nil, failure.ConfigInvalid("issuer")
+		return nil, fail.ConfigInvalid("issuer")
 	case app != nil && app.Host == "":
-		return nil, failure.ConfigInvalid("redirectUrl")
+		return nil, fail.ConfigInvalid("redirectUrl")
 	}
-	p := &ZitadelHostedProxy{hosted: hosted, app: app, loginPath: config.DefaultLoginPath}
+	p := &ZitadelHostedProxy{hosted: bridge.Hosted(hosted), app: app, loginPath: config.DefaultLoginPath}
 	for _, o := range opts {
 		o(p)
 	}
@@ -199,7 +201,7 @@ func NewHostedProxy(hosted *session.ZitadelHostedSession, server, app *url.URL, 
 			// Only the exchange of a login that the application itself makes
 			// carries the secret of the project.
 			if r.Out.Header.Get("Authorization") == "" && p.needsSecret(r.In, c) {
-				r.Out.Header.Set("Authorization", "Bearer "+hosted.ProjectSecret().Reveal())
+				r.Out.Header.Set("Authorization", "Bearer "+p.hosted.ProjectSecret().Reveal())
 			}
 		},
 		ModifyResponse: p.answer,

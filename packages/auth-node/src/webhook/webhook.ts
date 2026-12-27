@@ -46,7 +46,7 @@ const fromHex = (hex: string): Uint8Array<ArrayBuffer> | undefined =>
  *
  * @example
  * ```ts
- * const verifier = new ZitadelWebhookVerifier(signingKey, auth.services);
+ * const verifier = new ZitadelWebhookVerifier(signingKey, auth);
  * const body = await verifier.verify(request);
  * ```
  */

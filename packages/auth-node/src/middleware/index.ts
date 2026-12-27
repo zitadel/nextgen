@@ -1,1 +1,1 @@
-export { ZitadelRouteHandler, ZitadelSessionMiddleware } from "./middleware.ts";
+export { ZitadelSessionMiddleware } from "./middleware.ts";

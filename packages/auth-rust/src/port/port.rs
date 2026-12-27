@@ -1,3 +1,5 @@
+#[cfg(feature = "reqwest")]
+use crate::failure::Invalid as _;
 use crate::failure::{Result, ZitadelAuthError};
 use async_trait::async_trait;
 use bytes::Bytes;
@@ -158,7 +160,10 @@ pub struct ZitadelServices {
 
 impl ZitadelServices {
     /// Sends a request with the time limit.
-    pub async fn send(&self, request: http::Request<Bytes>) -> Result<http::Response<Bytes>> {
+    pub(crate) async fn send(
+        &self,
+        request: http::Request<Bytes>,
+    ) -> Result<http::Response<Bytes>> {
         let call = self.http_client.send(request);
         self.limit(call).await?
     }
@@ -169,19 +174,19 @@ impl ZitadelServices {
     }
 
     /// The current time in seconds since 1970.
-    pub fn unix_now(&self) -> u64 {
+    pub(crate) fn unix_now(&self) -> u64 {
         unix_seconds(self.clock.now())
     }
 
     /// Random bytes.
-    pub fn random_bytes<const N: usize>(&self) -> Result<[u8; N]> {
+    pub(crate) fn random_bytes<const N: usize>(&self) -> Result<[u8; N]> {
         let mut bytes = [0; N];
         self.random.fill(&mut bytes)?;
         Ok(bytes)
     }
 
     /// A random URL-safe value with 256 bits.
-    pub fn random_token(&self) -> Result<String> {
+    pub(crate) fn random_token(&self) -> Result<String> {
         Ok(crate::jose::encode(&self.random_bytes::<32>()?))
     }
 }
@@ -543,7 +548,7 @@ impl ZitadelHttpClient for ZitadelReqwestClient {
             }
             body.extend_from_slice(&chunk);
         }
-        Ok(builder.body(Bytes::from(body))?)
+        Ok(builder.body(Bytes::from(body)).invalid("http")?)
     }
 }
 

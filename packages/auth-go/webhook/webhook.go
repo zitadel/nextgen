@@ -19,6 +19,7 @@ import (
 	"go.zitadel.com/auth/credential"
 	"go.zitadel.com/auth/failure"
 	"go.zitadel.com/auth/identifier"
+	"go.zitadel.com/auth/internal/fail"
 	"go.zitadel.com/auth/jose"
 	"go.zitadel.com/auth/proof"
 )
@@ -77,15 +78,15 @@ func NewVerifier(signingKey credential.ZitadelSecret, clock func() time.Time, op
 	}
 	switch {
 	case signingKey.IsZero():
-		return nil, failure.ConfigInvalid("signingKey")
+		return nil, fail.ConfigInvalid("signingKey")
 	case clock == nil:
-		return nil, failure.ConfigInvalid("clock")
+		return nil, fail.ConfigInvalid("clock")
 	case v.tolerance <= 0:
-		return nil, failure.ConfigInvalid("tolerance")
+		return nil, fail.ConfigInvalid("tolerance")
 	case v.limit <= 0:
-		return nil, failure.ConfigInvalid("bodyLimit")
+		return nil, fail.ConfigInvalid("bodyLimit")
 	case (v.decrypter == nil) != (v.keys == nil):
-		return nil, failure.ConfigInvalid("decrypter")
+		return nil, fail.ConfigInvalid("decrypter")
 	}
 	return v, nil
 }

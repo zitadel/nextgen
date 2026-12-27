@@ -26,7 +26,7 @@ impl ZitadelHttpClient for Network {
     async fn send(&self, request: http::Request<Bytes>) -> Result<http::Response<Bytes>> {
         let answer = |status: u16, body: String| {
             let response = http::Response::builder().status(status);
-            Ok(response.body(Bytes::from(body))?)
+            response.body(Bytes::from(body)).invalid("http")
         };
         match request.uri().host() {
             Some("issuer.test") => {

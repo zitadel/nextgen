@@ -39,6 +39,12 @@ async function fresh() {
 }
 
 describe("Login", () => {
+  it("keeps the internal parts out of the public module", async () => {
+    const found = Object.keys(await import("../../src/login/index.ts"));
+    for (const name of ["ZitadelAttemptCookie"]) {
+      expect(found).not.toContain(name);
+    }
+  });
   it("starts with PKCE, state, nonce and the scopes", async () => {
     const { begin } = await setup();
     const { location, redirect } = await begin({ team: "t1", loginHint: "a@b.c", prompt: "login" });

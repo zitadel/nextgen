@@ -42,6 +42,8 @@ use Zitadel\Auth\ZitadelAuthOptions;
 /**
  * The factories of the container. They run when a service is first used, when the values of
  * `%env()%` are known.
+ *
+ * @internal
  */
 final class ZitadelAuthFactory
 {

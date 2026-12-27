@@ -18,7 +18,7 @@ export default wrap(orders.guard(), async (_request, { principal }) => Response.
 
 A JWT token is checked with the keys of the issuer. An opaque token is checked at the server (introspection).
 
-`orders.document().toResponse()` serves the protected resource metadata (RFC 9728).
+`orders.document.toResponse()` serves the protected resource metadata (RFC 9728).
 
 ## Require signed requests
 
@@ -35,7 +35,7 @@ import { ZitadelWebhookVerifier } from "@zitadel/auth/webhook";
 
 const verifier = new ZitadelWebhookVerifier(
   ZitadelSecret.from(process.env.ZITADEL_SIGNING_KEY ?? ""),
-  auth.services,
+  auth,
 );
 
 export default async (request: Request) => {
@@ -44,4 +44,4 @@ export default async (request: Request) => {
 };
 ```
 
-`verify` checks the signature and the age. To refuse a second delivery of the same call, pass `replay: new ZitadelReplayGuard(auth.services.cache)` from `@zitadel/auth/proof`. With a `decrypter`, a body that is not encrypted is refused.
+`verify` checks the signature and the age. To refuse a second delivery of the same call, pass `replay: new ZitadelReplayGuard(auth.cache)` from `@zitadel/auth/proof`. With a `decrypter`, a body that is not encrypted is refused.

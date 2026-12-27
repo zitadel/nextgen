@@ -19,6 +19,8 @@ use Zitadel\Auth\ZitadelAuth;
 /**
  * Builds the gate in front of an MCP server of this application. The gate is a PSR-15 middleware
  * for the transport of `mcp/sdk`; `ZitadelRequestAdapter` converts the request and the response.
+ *
+ * @internal
  */
 final readonly class ZitadelMcpGateFactory
 {

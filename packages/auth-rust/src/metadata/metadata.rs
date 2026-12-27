@@ -1,3 +1,4 @@
+use crate::failure::Invalid as _;
 use crate::failure::{Result, ZitadelAuthError};
 use crate::identifier::{ZitadelIssuer, secure_url};
 use crate::port::ZitadelServices;
@@ -197,7 +198,8 @@ impl ZitadelDiscovery {
     async fn get(&self, url: &str) -> Result<http::Response<Bytes>> {
         let request = http::Request::get(url)
             .header(http::header::ACCEPT, "application/json")
-            .body(Bytes::new())?;
+            .body(Bytes::new())
+            .invalid("http")?;
         self.services.send(request).await
     }
 
@@ -225,7 +227,7 @@ impl ZitadelDiscovery {
             && status != http::StatusCode::TOO_MANY_REQUESTS
         {
             // RFC 8414 section 3.1 puts the path of the issuer after the well-known part.
-            let url = Url::parse(issuer)?;
+            let url = Url::parse(issuer).invalid("url")?;
             let path = url.path().trim_end_matches('/');
             let origin = url.origin().ascii_serialization();
             response = self

@@ -24,6 +24,7 @@ final readonly class ZitadelStoredSession implements ZitadelUserSessionSourceInt
     private string $name;
 
     public function __construct(
+        /** @internal */
         public ZitadelUserSessionStoreInterface $store,
         private ZitadelSealer $sealer,
         private ZitadelLifetime $lifetime,
@@ -49,7 +50,11 @@ final readonly class ZitadelStoredSession implements ZitadelUserSessionSourceInt
         return $id === '' ? null : $this->reload(new ZitadelSessionId($id));
     }
 
-    /** Reads the session from the store again. */
+    /**
+     * Reads the session from the store again.
+     *
+     * @internal
+     */
     public function reload(ZitadelSessionId $id): ?ZitadelUserSession
     {
         $record = $this->store->read($id);

@@ -108,7 +108,7 @@ export class ZitadelRemoteVerifier implements ZitadelTokenVerifier {
   readonly #cacheForSeconds: number;
 
   constructor(
-    client: Pick<ZitadelTokenClient, "introspect" | "services">,
+    client: ZitadelTokenClient,
     options: {
       readonly cacheForSeconds?: number | undefined;
       /**

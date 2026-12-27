@@ -26,8 +26,7 @@
         "ZitadelResourceStep",
         "ZitadelStateStep",
         "checkAssurance",
-        "meetsAssurance",
-        "randomValue"
+        "meetsAssurance"
       ]
     },
     "./authzen": {
@@ -60,8 +59,6 @@
         "ZitadelAuthConfig",
         "ZitadelLifetime",
         "ZitadelSignInOptions",
-        "checkConfig",
-        "checkSignInOptions",
         "defaultLoginPath",
         "defaultProxyTimeout",
         "parseLocalPath"
@@ -191,18 +188,14 @@
         "ZitadelPublicKey",
         "ZitadelSigner",
         "ZitadelStandardAlgorithms",
-        "ZitadelThumbprint",
-        "base64Url",
-        "fromBase64Url"
+        "ZitadelThumbprint"
       ]
     },
     "./login": {
       "source": "src/login/index.ts",
       "kind": "other",
       "extras": [
-        "ZitadelAttemptCookie",
         "ZitadelLogin",
-        "ZitadelLoginAttempt",
         "ZitadelLoginHook",
         "ZitadelLoginParts",
         "ZitadelLoginResult",
@@ -218,7 +211,6 @@
       "source": "src/logout/index.ts",
       "kind": "other",
       "extras": [
-        "ZitadelBackChannelReceiver",
         "ZitadelLogout",
         "ZitadelLogoutReceiver",
         "ZitadelLogoutStartOptions",
@@ -282,7 +274,6 @@
       "source": "src/middleware/index.ts",
       "kind": "other",
       "extras": [
-        "ZitadelRouteHandler",
         "ZitadelSessionMiddleware"
       ]
     },

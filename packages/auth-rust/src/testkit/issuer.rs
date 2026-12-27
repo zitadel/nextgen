@@ -1,4 +1,5 @@
 use super::fakes::{ZitadelFakeUser, ZitadelFixedClock, ec_signer, lock};
+use crate::failure::Invalid as _;
 use crate::failure::{Result, ZitadelAuthError};
 use crate::jose::{ZitadelJwt, ZitadelPemSigner, ZitadelSigner};
 use crate::port::{ZitadelClock, ZitadelHttpClient};
@@ -252,7 +253,8 @@ impl ZitadelHttpClient for ZitadelFakeIssuer {
         Ok(http::Response::builder()
             .status(status)
             .header(http::header::CONTENT_TYPE, "application/json")
-            .body(Bytes::from(body.to_string()))?)
+            .body(Bytes::from(body.to_string()))
+            .invalid("http")?)
     }
 }
 

@@ -31,7 +31,7 @@ A session of the hosted login and the MCP client do not send proofs.
 The checker needs a replay guard, which refuses a proof that was used before. If you run several servers, give them one shared cache.
 
 ```go
-dpop, err := proof.NewDPoPChecker(proof.NewReplayGuard(a.Services().Cache), time.Now)
+dpop, err := proof.NewDPoPChecker(proof.NewReplayGuard(a.Cache()), time.Now)
 if err != nil {
 	return err
 }

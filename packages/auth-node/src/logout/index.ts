@@ -1,5 +1,4 @@
 export {
-  ZitadelBackChannelReceiver,
   ZitadelLogout,
   type ZitadelLogoutReceiver,
   type ZitadelLogoutStartOptions,

@@ -17,6 +17,51 @@ The gate asks about the list that the call names. The tool `delete_todo` then lo
 
 The to-dos are in a file in the temporary folder, because PHP forgets everything between two requests. Each new server process starts with the start data.
 
+## How it is secured
+
+All of it is in `public/index.php`.
+
+- `ZitadelMcpGate` checks the token of every call and serves the discovery document at `/.well-known/oauth-protected-resource/mcp`.
+- `list_todos` needs the scope `todos:read`, set with `ZitadelAccess::meta`.
+- `add_todo` and `delete_todo` ask OpenFGA through AuthZEN about the list in the arguments, set with `ZitadelCoaz`.
+- The sessions and the cache are in files, because PHP keeps no memory between two requests.
+
+The [guide](../../docs/mcp.md) explains each part.
+
+## Try it
+
+Run `make serve`, then use a second terminal.
+
+The discovery document returns 200:
+
+```sh
+curl -i http://localhost:3002/.well-known/oauth-protected-resource/mcp
+```
+
+A call without a token returns 401. The `WWW-Authenticate` header names the discovery document:
+
+```sh
+curl -i http://localhost:3002/mcp -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"whoami","arguments":{}}}'
+```
+
+A token that is not valid returns 401:
+
+```sh
+curl -i http://localhost:3002/mcp -H 'Authorization: Bearer nonsense' -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
+```
+
+A page of another origin gets 403:
+
+```sh
+curl -i http://localhost:3002/mcp -H 'Origin: https://evil.example' -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
+```
+
+To call tools with a token, log in through your browser with the script of the demo:
+
+```sh
+python3 ../../../auth-testdata/demo/todo.py call whoami
+```
+
 ## Run
 
 You need Docker, Python 3, PHP 8.5 and Composer. Run these commands in this folder:

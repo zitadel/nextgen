@@ -11,8 +11,8 @@ import (
 	"unicode/utf8"
 
 	"go.zitadel.com/auth/credential"
-	"go.zitadel.com/auth/failure"
 	"go.zitadel.com/auth/identifier"
+	"go.zitadel.com/auth/internal/fail"
 	"go.zitadel.com/auth/internal/wire"
 )
 
@@ -48,11 +48,11 @@ func plain(value string, limit int) bool {
 func (o ZitadelSignInOptions) Validate() error {
 	switch {
 	case o.FlowPurpose != "" && !slices.Contains([]string{"login", "register", "recovery", "profiling", "reauth", "link_account"}, o.FlowPurpose):
-		return failure.ConfigInvalid("flowPurpose")
+		return fail.ConfigInvalid("flowPurpose")
 	case !plain(o.AccountName, 254):
-		return failure.ConfigInvalid("accountName")
+		return fail.ConfigInvalid("accountName")
 	case !plain(o.TeamID, 128):
-		return failure.ConfigInvalid("teamId")
+		return fail.ConfigInvalid("teamId")
 	}
 	return nil
 }
@@ -89,9 +89,9 @@ type ZitadelLifetime struct {
 func (l ZitadelLifetime) Validate() error {
 	switch {
 	case l.Idle <= 0:
-		return failure.ConfigInvalid("lifetime.idle")
+		return fail.ConfigInvalid("lifetime.idle")
 	case l.Max <= 0 || l.Max < l.Idle:
-		return failure.ConfigInvalid("lifetime.max")
+		return fail.ConfigInvalid("lifetime.max")
 	}
 	return nil
 }
@@ -142,19 +142,19 @@ func (c ZitadelAuthConfig) Hosted() bool { return c.ClientID == "" && c.ProjectI
 func (c ZitadelAuthConfig) WithDefaults() (ZitadelAuthConfig, error) {
 	issuer, err := url.Parse(string(c.Issuer))
 	if err != nil || !wire.Secure(issuer) || issuer.RawQuery != "" || issuer.Fragment != "" {
-		return c, failure.ConfigInvalid("issuer")
+		return c, fail.ConfigInvalid("issuer")
 	}
 	switch {
 	case c.Hosted() && c.ProjectSecret.IsZero():
-		return c, failure.ConfigInvalid("projectSecret")
+		return c, fail.ConfigInvalid("projectSecret")
 	case !c.Hosted() && c.ClientID == "":
-		return c, failure.ConfigInvalid("clientId")
+		return c, fail.ConfigInvalid("clientId")
 	}
 	if c.LoginPath == "" {
 		c.LoginPath = DefaultLoginPath
 	}
 	if _, ok := ParseLocalPath(c.LoginPath); !ok {
-		return c, failure.ConfigInvalid("loginPath")
+		return c, fail.ConfigInvalid("loginPath")
 	}
 	if err := c.SignIn.Validate(); err != nil {
 		return c, err
@@ -163,7 +163,7 @@ func (c ZitadelAuthConfig) WithDefaults() (ZitadelAuthConfig, error) {
 	case c.ProxyTimeout == 0:
 		c.ProxyTimeout = DefaultProxyTimeout
 	case c.ProxyTimeout < 0:
-		return c, failure.ConfigInvalid("proxyTimeout")
+		return c, fail.ConfigInvalid("proxyTimeout")
 	}
 	if c.MFAAcrValues == nil {
 		c.MFAAcrValues = []string{"mfa"}
@@ -174,13 +174,13 @@ func (c ZitadelAuthConfig) WithDefaults() (ZitadelAuthConfig, error) {
 	case c.Leeway == NoLeeway:
 		c.Leeway = 0
 	case c.Leeway < 0:
-		return c, failure.ConfigInvalid("leeway")
+		return c, fail.ConfigInvalid("leeway")
 	}
 	if c.DefaultReturnTo == "" {
 		c.DefaultReturnTo = "/"
 	}
 	if !strings.HasPrefix(c.DefaultReturnTo, "/") || strings.HasPrefix(c.DefaultReturnTo, "//") || strings.Contains(c.DefaultReturnTo, `\`) {
-		return c, failure.ConfigInvalid("defaultReturnTo")
+		return c, fail.ConfigInvalid("defaultReturnTo")
 	}
 	if c.MFAAcrValues == nil {
 		c.MFAAcrValues = []string{"mfa"}
@@ -200,7 +200,7 @@ func (c ZitadelAuthConfig) WebLogin() bool {
 func (c ZitadelAuthConfig) ValidateWebLogin() error {
 	u, err := url.Parse(c.RedirectURL)
 	if c.RedirectURL == "" || err != nil || !wire.Secure(u) || u.Fragment != "" {
-		return failure.ConfigInvalid("redirectUrl")
+		return fail.ConfigInvalid("redirectUrl")
 	}
 	if _, err := credential.NewSealer(c.Secrets); err != nil {
 		return err
@@ -214,7 +214,7 @@ func FromEnv(lookup func(string) (string, bool)) (ZitadelAuthConfig, error) {
 	required := func(name string) (string, error) {
 		v, ok := lookup(name)
 		if !ok || v == "" {
-			return "", failure.ConfigInvalid(name)
+			return "", fail.ConfigInvalid(name)
 		}
 		return v, nil
 	}
@@ -235,7 +235,7 @@ func FromEnv(lookup func(string) (string, bool)) (ZitadelAuthConfig, error) {
 	c.Issuer, c.ClientID = identifier.ZitadelIssuer(issuer), identifier.ZitadelClientID(client)
 	if v, ok := lookup("ZITADEL_CLIENT_SECRET"); ok {
 		if c.ClientSecret, err = credential.NewSecret(v); err != nil {
-			return c, failure.ConfigInvalid("ZITADEL_CLIENT_SECRET")
+			return c, fail.ConfigInvalid("ZITADEL_CLIENT_SECRET")
 		}
 	}
 	c.RedirectURL, _ = lookup("ZITADEL_REDIRECT_URL")
@@ -243,7 +243,7 @@ func FromEnv(lookup func(string) (string, bool)) (ZitadelAuthConfig, error) {
 		for part := range strings.SplitSeq(v, ",") {
 			s, err := credential.NewSecret(strings.TrimSpace(part))
 			if err != nil {
-				return c, failure.ConfigInvalid("ZITADEL_SECRET")
+				return c, fail.ConfigInvalid("ZITADEL_SECRET")
 			}
 			c.Secrets = append(c.Secrets, s)
 		}
@@ -255,7 +255,7 @@ func FromEnv(lookup func(string) (string, bool)) (ZitadelAuthConfig, error) {
 		}
 		seconds, err := strconv.ParseInt(v, 10, 32)
 		if err != nil || seconds <= 0 {
-			return c, failure.ConfigInvalid(name)
+			return c, fail.ConfigInvalid(name)
 		}
 		*target = time.Duration(seconds) * time.Second
 	}
@@ -274,7 +274,7 @@ func hostedFromEnv(required func(string) (string, error), project identifier.Zit
 	}
 	c.Issuer = identifier.ZitadelIssuer(address)
 	if c.ProjectSecret, err = credential.NewSecret(secret); err != nil {
-		return c, failure.ConfigInvalid("ZITADEL_PROJECT_SECRET")
+		return c, fail.ConfigInvalid("ZITADEL_PROJECT_SECRET")
 	}
 	return c, nil
 }

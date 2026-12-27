@@ -6,6 +6,7 @@ use crate::credential::{
     ZitadelCredential, ZitadelPublicCredential, ZitadelSealer, ZitadelSecretCredential,
 };
 use crate::dialect::{ZitadelDialect, ZitadelPrincipal, ZitadelTokenVerifier};
+use crate::failure::Invalid as _;
 use crate::failure::{Result, ZitadelAuthError};
 use crate::grant::{
     ZitadelAssertionGrant, ZitadelServiceGrant, ZitadelTokenClient, ZitadelTokenRenewer,
@@ -26,7 +27,10 @@ use crate::middleware::{Routes, ZitadelRouteHandler, ZitadelSessionMiddleware};
 use crate::permission::{
     Deciders, ZitadelAction, ZitadelAnswer, ZitadelObjectRef, ZitadelQuestion, ZitadelSubject,
 };
-use crate::port::{ZitadelMemoryCache, ZitadelMemoryLocker, ZitadelRuntime, ZitadelServices};
+use crate::port::{
+    ZitadelCache, ZitadelClock, ZitadelMemoryCache, ZitadelMemoryLocker, ZitadelRuntime,
+    ZitadelServices,
+};
 use crate::resource::{
     DefaultVerifier, ZitadelLocalVerifier, ZitadelProtectedResource, ZitadelRemoteVerifier,
 };
@@ -254,7 +258,7 @@ impl ZitadelAuthBuilder {
         let renewer = ZitadelTokenRenewer::new(client.clone(), sealer.clone(), services.clone());
         let verifier = parts.token_verifier.unwrap_or_else(|| {
             Arc::new(DefaultVerifier {
-                local: ZitadelLocalVerifier::new(
+                local: ZitadelLocalVerifier::with_keys(
                     discovery.clone(),
                     Arc::clone(&keys),
                     algorithms.clone(),
@@ -426,7 +430,7 @@ fn configure_hosted(
 ) -> Result<ZitadelHostedSession> {
     config.check_pages()?;
     let app = public_address(config);
-    let server = Url::parse(config.issuer.as_str())?;
+    let server = Url::parse(config.issuer.as_str()).invalid("url")?;
     let secure = app.is_none_or(|url| url.scheme() == "https");
     let mut session = session
         .for_server(server, secure)?
@@ -566,8 +570,12 @@ impl WebDraft {
             .map_or("/", |(base, _)| base)
             .to_owned()
             + "/";
-        let sessions =
-            ZitadelSessions::new(source, parts.renewer, services, redirect_url.join("login")?);
+        let sessions = ZitadelSessions::new(
+            source,
+            parts.renewer,
+            services,
+            redirect_url.join("login").invalid("url")?,
+        );
         let logout = ZitadelLogout::new(LogoutParts {
             client_id: parts.client_id,
             redirect_url: redirect_url.clone(),
@@ -1006,9 +1014,19 @@ impl ZitadelAuth {
         &self.inner.config
     }
 
-    /// The resolved parts.
-    pub fn services(&self) -> &ZitadelServices {
+    /// The resolved transport, time, cache and locker.
+    pub(crate) fn services(&self) -> &ZitadelServices {
         &self.inner.services
+    }
+
+    /// The cache that the library uses, for own parts such as a replay guard.
+    pub fn cache(&self) -> Arc<dyn ZitadelCache> {
+        Arc::clone(&self.inner.services.cache)
+    }
+
+    /// The clock that the library uses, for own parts.
+    pub fn clock(&self) -> Arc<dyn ZitadelClock> {
+        Arc::clone(&self.inner.services.clock)
     }
 
     /// The dialect.

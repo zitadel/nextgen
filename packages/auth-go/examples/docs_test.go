@@ -1,4 +1,4 @@
-// The Go code of README.md and SKILL.md must compile, and the README must name
+// The Go code of README.md, SKILL.md and docs/mcp.md must compile, and the README must name
 // every option and variable.
 package examples_test
 
@@ -26,7 +26,7 @@ import (
 const context = `func _(t *testing.T, ctx context.Context, w http.ResponseWriter, r *http.Request, mux *http.ServeMux,
 	handler http.Handler, cfg config.ZitadelAuthConfig, a *auth.ZitadelAuth, err error, signer jose.ZitadelSigner,
 	senderKeys []jose.ZitadelPublicKey, projectSecret, signingKey credential.ZitadelSecret,
-	source token.ZitadelTokenSource, deleteTool mcp.ToolHandlerFor[struct{}, any]) error {
+	source token.ZitadelTokenSource, server *mcp.Server, deleteTool mcp.ToolHandlerFor[struct{}, any]) error {
 	{
 %s
 	}
@@ -69,7 +69,7 @@ func TestSnippetsCompile(t *testing.T) {
 	files := token.NewFileSet()
 	source := importer.ForCompiler(files, "source", nil)
 	blocks := regexp.MustCompile("(?s)```go\n(.*?)```")
-	for _, document := range []string{"README.md", "SKILL.md"} {
+	for _, document := range []string{"README.md", "SKILL.md", "docs/mcp.md"} {
 		text, err := os.ReadFile(filepath.Join("..", document))
 		if err != nil {
 			t.Fatal(err)

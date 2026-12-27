@@ -1,4 +1,5 @@
 use crate::auth::ZitadelAuth;
+use crate::failure::Invalid as _;
 use crate::failure::{Result, ZitadelAuthError};
 use crate::identifier::secure_url;
 use crate::permission::{ZitadelAnswer, ZitadelDecider, ZitadelQuestion, ZitadelSubject};
@@ -178,16 +179,13 @@ fn failed() -> ZitadelAuthError {
 }
 
 fn below(base: impl AsRef<str>, path: &str) -> Result<Url> {
-    Ok(Url::parse(&format!(
-        "{}{path}",
-        base.as_ref().trim_end_matches('/')
-    ))?)
+    Url::parse(&format!("{}{path}", base.as_ref().trim_end_matches('/'))).invalid("url")
 }
 
 /// The well-known part goes between the host and the path of the identifier of the decision
 /// point (AuthZEN 1.0, section 9.2).
 fn configuration_url(identifier: &str) -> Result<Url> {
-    let mut url = Url::parse(identifier)?;
+    let mut url = Url::parse(identifier).invalid("url")?;
     let path = format!(
         "/.well-known/authzen-configuration{}",
         url.path().trim_end_matches('/')
@@ -242,7 +240,9 @@ impl ZitadelAuthZenDecider {
         self.discovered
             .get_or_try_init(|| async {
                 let address = configuration_url(&self.issuer)?;
-                let request = http::Request::get(address.as_str()).body(Bytes::new())?;
+                let request = http::Request::get(address.as_str())
+                    .body(Bytes::new())
+                    .invalid("http")?;
                 let document = self.call(request).await?.ok_or_else(failed)?;
                 let text = |name: &str| document.get(name).and_then(Value::as_str);
                 // A configuration for another decision point is not trusted.
@@ -266,7 +266,8 @@ impl ZitadelAuthZenDecider {
         let token = self.token_source.token().await?;
         let message = http::Request::post(address.as_str())
             .header(http::header::CONTENT_TYPE, "application/json")
-            .body(Bytes::from(serde_json::to_vec(body).map_err(|_| failed())?))?;
+            .body(Bytes::from(serde_json::to_vec(body).map_err(|_| failed())?))
+            .invalid("http")?;
         // A bound token goes with a proof.
         if let Some(sender) = self.token_source.dpop() {
             let engine = Engine(&self.services);
@@ -274,7 +275,8 @@ impl ZitadelAuthZenDecider {
                 crate::token::proven(&engine, &sender, &self.nonce, message, &token).await?;
             return Self::read(&response);
         }
-        let mut bearer = http::HeaderValue::from_str(&format!("Bearer {}", token.reveal()))?;
+        let mut bearer =
+            http::HeaderValue::from_str(&format!("Bearer {}", token.reveal())).invalid("header")?;
         bearer.set_sensitive(true);
         let mut request = message;
         request

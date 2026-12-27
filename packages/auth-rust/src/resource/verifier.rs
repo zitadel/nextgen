@@ -27,8 +27,26 @@ pub struct ZitadelLocalVerifier {
 }
 
 impl ZitadelLocalVerifier {
-    /// Reads the keys at `jwks_uri` when `keys` is empty.
+    /// Reads the keys at `jwks_uri` on the first use.
     pub fn new(
+        discovery: ZitadelDiscovery,
+        algorithms: Vec<Arc<dyn ZitadelAlgorithm>>,
+        dialect: Arc<dyn ZitadelDialect>,
+        services: ZitadelServices,
+        leeway: u64,
+    ) -> Self {
+        Self::with_keys(
+            discovery,
+            Arc::new(tokio::sync::OnceCell::new()),
+            algorithms,
+            dialect,
+            services,
+            leeway,
+        )
+    }
+
+    /// Shares the keys with the other parts of one application.
+    pub(crate) fn with_keys(
         discovery: ZitadelDiscovery,
         keys: Arc<tokio::sync::OnceCell<ZitadelKeySet>>,
         algorithms: Vec<Arc<dyn ZitadelAlgorithm>>,

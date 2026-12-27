@@ -120,16 +120,6 @@ func New(code ZitadelErrorCode, opts ...ZitadelErrorOption) *ZitadelAuthError {
 	return e
 }
 
-// ConfigInvalid says that the named setting or part is wrong or missing.
-func ConfigInvalid(field string, opts ...ZitadelErrorOption) *ZitadelAuthError {
-	return New(CodeConfigInvalid, append(opts, Field(field))...)
-}
-
-// StoreUnavailable is the error of an own store or cache that cannot answer.
-func StoreUnavailable(cause error) *ZitadelAuthError {
-	return New(CodeStoreUnavailable, Cause(cause))
-}
-
 // LoginRefused is the error of an own login hook that refuses a login.
 func LoginRefused(reason string) *ZitadelAuthError {
 	return New(CodeLoginRefused, Server(reason, ""))

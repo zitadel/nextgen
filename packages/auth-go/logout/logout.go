@@ -7,7 +7,6 @@ import (
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/base64"
-	"go.zitadel.com/auth/telemetry"
 	"io"
 	"net/http"
 	"net/url"
@@ -19,11 +18,15 @@ import (
 	"go.zitadel.com/auth/failure"
 	"go.zitadel.com/auth/grant"
 	"go.zitadel.com/auth/identifier"
+	"go.zitadel.com/auth/internal/bridge"
+	"go.zitadel.com/auth/internal/fail"
+	"go.zitadel.com/auth/internal/observe"
 	"go.zitadel.com/auth/jose"
 	"go.zitadel.com/auth/login"
 	"go.zitadel.com/auth/port"
 	"go.zitadel.com/auth/proof"
 	"go.zitadel.com/auth/session"
+	"go.zitadel.com/auth/telemetry"
 )
 
 // ZitadelLogoutStartOptions are the choices of one logout.
@@ -95,21 +98,21 @@ func isLocalURL(value string) bool {
 // it at ZITADEL. A failed cancellation of a token is logged and does not keep
 // the session.
 func (l *ZitadelLogout) Start(r *http.Request, o ZitadelLogoutStartOptions) (redirect login.ZitadelRedirect, err error) {
-	ctx, end := l.parts.Services.Observe(r.Context(), telemetry.SpanLogoutStart)
+	ctx, end := observe.Start(r.Context(), l.parts.Services.Observer, telemetry.SpanLogoutStart)
 	defer func() {
 		end(err, telemetry.ZitadelAttribute{Key: telemetry.AttributeLogoutRevoke, Value: o.RevokeTokens})
 	}()
 	returnTo := l.returnTo(o.ReturnTo)
 	local, err := url.Parse(returnTo)
 	if err != nil {
-		return redirect, failure.ConfigInvalid("defaultReturnTo")
+		return redirect, fail.ConfigInvalid("defaultReturnTo")
 	}
 	if l.parts.Sessions == nil {
-		return redirect, failure.ConfigInvalid("sessionSource")
+		return redirect, fail.ConfigInvalid("sessionSource")
 	}
 	// The hosted session ends at ZITADEL, also when its check fails.
 	if hosted, ok := l.parts.Sessions.(*session.ZitadelHostedSession); ok {
-		return login.ZitadelRedirect{Location: local, Cookies: hosted.SignOut(r)}, nil
+		return login.ZitadelRedirect{Location: local, Cookies: bridge.Hosted(hosted).SignOut(r)}, nil
 	}
 	s, found, err := l.parts.Sessions.Load(r)
 	if err != nil {
@@ -142,7 +145,7 @@ func (l *ZitadelLogout) Start(r *http.Request, o ZitadelLogoutStartOptions) (red
 	if l.parts.ReturnURL != "" {
 		var random [32]byte
 		if _, err := io.ReadFull(l.parts.Services.Random, random[:]); err != nil {
-			return redirect, failure.ConfigInvalid("random", failure.Cause(err))
+			return redirect, fail.ConfigInvalid("random", failure.Cause(err))
 		}
 		state := base64.RawURLEncoding.EncodeToString(random[:])
 		value, err := l.parts.Sealer.Seal(statePurpose, []byte(state+"\n"+returnTo))
@@ -201,7 +204,7 @@ func (l *ZitadelLogout) Finish(r *http.Request) (login.ZitadelRedirect, error) {
 
 // BackChannel returns the receiver of back-channel logout messages. It needs a
 // session store with a session index.
-func (l *ZitadelLogout) BackChannel() (*ZitadelBackChannelReceiver, error) {
+func (l *ZitadelLogout) BackChannel() (ZitadelLogoutReceiver, error) {
 	var index session.ZitadelSessionIndex
 	if stored, ok := l.parts.Sessions.(interface {
 		Index() session.ZitadelSessionIndex
@@ -209,9 +212,9 @@ func (l *ZitadelLogout) BackChannel() (*ZitadelBackChannelReceiver, error) {
 		index = stored.Index()
 	}
 	if index == nil {
-		return nil, failure.ConfigInvalid("sessionSource")
+		return nil, fail.ConfigInvalid("sessionSource")
 	}
-	return &ZitadelBackChannelReceiver{parts: l.parts, index: index, replay: proof.NewReplayGuard(l.parts.Services.Cache)}, nil
+	return &backChannelReceiver{parts: l.parts, index: index, replay: proof.NewReplayGuard(l.parts.Services.Cache)}, nil
 }
 
 // ZitadelLogoutTarget names the sessions that must end: one session of the
@@ -228,8 +231,8 @@ func (t ZitadelLogoutTarget) end(ctx context.Context, index session.ZitadelSessi
 	return index.DeleteByUser(ctx, t.UserID)
 }
 
-// ZitadelBackChannelReceiver is OpenID Connect Back-Channel Logout 1.0.
-type ZitadelBackChannelReceiver struct {
+// backChannelReceiver is OpenID Connect Back-Channel Logout 1.0.
+type backChannelReceiver struct {
 	parts  ZitadelLogoutParts
 	index  session.ZitadelSessionIndex
 	replay proof.ZitadelReplayGuard
@@ -239,14 +242,14 @@ const logoutEvent = "http://schemas.openid.net/event/backchannel-logout"
 
 // ServeHTTP answers 200 when the sessions ended, 503 when they could not be
 // ended now, and 400 for a message that is refused.
-func (b *ZitadelBackChannelReceiver) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+func (b *backChannelReceiver) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	if r.Method != http.MethodPost {
 		w.Header().Set("Allow", http.MethodPost)
 		w.WriteHeader(http.StatusMethodNotAllowed)
 		return
 	}
-	ctx, end := b.parts.Services.Observe(r.Context(), telemetry.SpanLogoutReceive)
+	ctx, end := observe.Start(r.Context(), b.parts.Services.Observer, telemetry.SpanLogoutReceive)
 	err := b.receive(ctx, w, r)
 	end(err, telemetry.ZitadelAttribute{Key: telemetry.AttributeLogoutKind, Value: "back_channel"})
 	if err != nil {
@@ -261,7 +264,7 @@ func (b *ZitadelBackChannelReceiver) ServeHTTP(w http.ResponseWriter, r *http.Re
 	}
 }
 
-func (b *ZitadelBackChannelReceiver) receive(ctx context.Context, w http.ResponseWriter, r *http.Request) error {
+func (b *backChannelReceiver) receive(ctx context.Context, w http.ResponseWriter, r *http.Request) error {
 	invalid := failure.New(failure.CodeTokenInvalid)
 	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
 	if err := r.ParseForm(); err != nil {
@@ -309,14 +312,14 @@ func (b *ZitadelBackChannelReceiver) receive(ctx context.Context, w http.Respons
 	// server can send it again after a failure.
 	sum := sha256.Sum256([]byte(jti))
 	if _, seen, err := b.parts.Services.Cache.Get(ctx, "zitadel:replay:logout:"+base64.RawURLEncoding.EncodeToString(sum[:])); err != nil {
-		return failure.StoreUnavailable(err)
+		return fail.StoreUnavailable(err)
 	} else if seen {
 		return invalid
 	}
 	target := ZitadelLogoutTarget{UserID: identifier.ZitadelUserID(sub), ServerSessionID: identifier.ZitadelServerSessionID(sid)}
 	err = target.end(ctx, b.index)
 	if err != nil {
-		return failure.StoreUnavailable(err)
+		return fail.StoreUnavailable(err)
 	}
 	first, err := b.replay.First(ctx, "logout", jti, expires.Sub(now)+b.parts.Leeway)
 	if err != nil {
@@ -328,4 +331,4 @@ func (b *ZitadelBackChannelReceiver) receive(ctx context.Context, w http.Respons
 	return nil
 }
 
-var _ ZitadelLogoutReceiver = (*ZitadelBackChannelReceiver)(nil)
+var _ ZitadelLogoutReceiver = (*backChannelReceiver)(nil)

@@ -5,9 +5,6 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
-	"go.zitadel.com/auth/telemetry"
-	"net/http"
-	"net/url"
 	"slices"
 	"strings"
 	"time"
@@ -17,10 +14,10 @@ import (
 	"go.zitadel.com/auth/failure"
 	"go.zitadel.com/auth/grant"
 	"go.zitadel.com/auth/identifier"
-	"go.zitadel.com/auth/internal/wire"
+	"go.zitadel.com/auth/internal/observe"
 	"go.zitadel.com/auth/jose"
-	"go.zitadel.com/auth/metadata"
 	"go.zitadel.com/auth/port"
+	"go.zitadel.com/auth/telemetry"
 )
 
 func invalid() error { return failure.New(failure.CodeTokenInvalid) }
@@ -79,7 +76,7 @@ func (v *ZitadelLocalVerifier) Observed(observer port.ZitadelObserver) *ZitadelL
 
 // Verify checks the signature, the type, the issuer, the audience and the time.
 func (v *ZitadelLocalVerifier) Verify(ctx context.Context, token credential.ZitadelAccessToken, want dialect.ZitadelExpectation) (principal dialect.ZitadelPrincipal, err error) {
-	ctx, end := port.ZitadelServices{Observer: v.observer}.Observe(ctx, telemetry.SpanTokenVerify)
+	ctx, end := observe.Start(ctx, v.observer, telemetry.SpanTokenVerify)
 	defer func() {
 		end(err, telemetry.ZitadelAttribute{Key: telemetry.AttributeTokenKind, Value: string(principal.Kind())})
 	}()
@@ -135,7 +132,7 @@ func (v *ZitadelRemoteVerifier) Verify(ctx context.Context, token credential.Zit
 	if err := want.Validate(); err != nil {
 		return principal, err
 	}
-	ctx, end := v.services.Observe(ctx, telemetry.SpanTokenIntrospect)
+	ctx, end := observe.Start(ctx, v.services.Observer, telemetry.SpanTokenIntrospect)
 	status := 0
 	defer func() {
 		var attributes []telemetry.ZitadelAttribute
@@ -173,17 +170,9 @@ func (v *ZitadelRemoteVerifier) claims(ctx context.Context, token credential.Zit
 			return claims, nil
 		}
 	}
-	res, err := v.client.Post(ctx, func(m metadata.ZitadelServerMetadata) *url.URL { return m.IntrospectionEndpoint },
-		url.Values{"token": {token.Reveal()}, "token_type_hint": {"access_token"}})
+	claims, asked, err := v.client.Introspect(ctx, token)
+	*status = asked
 	if err != nil {
-		return nil, err
-	}
-	*status = res.Status
-	if res.Status != http.StatusOK {
-		return nil, wire.Refused(res)
-	}
-	claims = nil
-	if err := wire.JSON(res, &claims); err != nil {
 		return nil, err
 	}
 	if active, _ := claims["active"].(bool); !active {

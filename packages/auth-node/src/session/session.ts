@@ -419,6 +419,7 @@ export class ZitadelSessions {
 
   /**
    * The source of the hosted login, if the sessions are those of it.
+   * @internal
    */
   get hosted(): ZitadelHostedSession | undefined {
     return this.#source instanceof ZitadelHostedSession ? this.#source : undefined;

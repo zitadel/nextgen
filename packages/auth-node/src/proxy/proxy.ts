@@ -74,9 +74,61 @@ function location(value: string, request: URL): string | undefined {
 export class ZitadelProxyHeaders {
   readonly appCookie: string;
   readonly app: URL;
-  readonly #options: ProxyHeaderOptions;
+  readonly #options: {
+    /**
+     * The name of the session cookie of the application.
+     */
+    readonly appCookie: string;
+    /**
+     * The public address of the application.
+     */
+    readonly app: URL;
+    /**
+     * The login page of the application.
+     */
+    readonly loginPath?: string | undefined;
+    /**
+     * The address that the request came from.
+     */
+    readonly peer?: string | undefined;
+    /**
+     * Keeps the `X-Forwarded-For` of the request.
+     */
+    readonly trusted?: boolean | undefined;
+    /**
+     * The value of the cookie of the server that goes up, only with the session
+     * probe of a browser without a cookie of the application.
+     */
+    readonly sharedCookie?: string | undefined;
+  };
 
-  constructor(options: ProxyHeaderOptions) {
+  constructor(options: {
+    /**
+     * The name of the session cookie of the application.
+     */
+    readonly appCookie: string;
+    /**
+     * The public address of the application.
+     */
+    readonly app: URL;
+    /**
+     * The login page of the application.
+     */
+    readonly loginPath?: string | undefined;
+    /**
+     * The address that the request came from.
+     */
+    readonly peer?: string | undefined;
+    /**
+     * Keeps the `X-Forwarded-For` of the request.
+     */
+    readonly trusted?: boolean | undefined;
+    /**
+     * The value of the cookie of the server that goes up, only with the session
+     * probe of a browser without a cookie of the application.
+     */
+    readonly sharedCookie?: string | undefined;
+  }) {
     this.appCookie = options.appCookie;
     this.app = options.app;
     this.#options = options;
@@ -180,34 +232,6 @@ export class ZitadelProxyHeaders {
     }
     return out;
   }
-}
-
-interface ProxyHeaderOptions {
-  /**
-   * The name of the session cookie of the application.
-   */
-  readonly appCookie: string;
-  /**
-   * The public address of the application.
-   */
-  readonly app: URL;
-  /**
-   * The login page of the application.
-   */
-  readonly loginPath?: string | undefined;
-  /**
-   * The address that the request came from.
-   */
-  readonly peer?: string | undefined;
-  /**
-   * Keeps the `X-Forwarded-For` of the request.
-   */
-  readonly trusted?: boolean | undefined;
-  /**
-   * The value of the cookie of the server that goes up, only with the session
-   * probe of a browser without a cookie of the application.
-   */
-  readonly sharedCookie?: string | undefined;
 }
 
 async function limited(request: Request): Promise<Uint8Array<ArrayBuffer> | undefined> {

@@ -13,7 +13,6 @@ use Zitadel\Auth\Config\ZitadelAuthConfig;
 use Zitadel\Auth\Dialect\ZitadelPrincipal;
 use Zitadel\Auth\Dialect\ZitadelPrincipalKind;
 use Zitadel\Auth\Guard\ZitadelAllGuards;
-use Zitadel\Auth\Guard\ZitadelGuardMiddleware;
 use Zitadel\Auth\Guard\ZitadelPermissionGuard;
 use Zitadel\Auth\Identifier\ZitadelAudience;
 use Zitadel\Auth\Identifier\ZitadelResourceUrl;
@@ -69,11 +68,10 @@ $path = $request->getUri()->getPath();
 
 $response = match ($path) {
     parse_url($api->metadataUrl, PHP_URL_PATH) => $api->document()->toResponse($factory, $factory),
-    '/orders' => new ZitadelGuardMiddleware($api, $auth->services->http)->process($request, $orders),
+    '/orders' => $auth->guards->middleware($api)->process($request, $orders),
     // The same token check, and then the caller must hold the role `admin`.
-    '/admin/orders' => new ZitadelGuardMiddleware(
+    '/admin/orders' => $auth->guards->middleware(
         new ZitadelAllGuards($api, new ZitadelPermissionGuard(new ZitadelRoleDecider(), new ZitadelRole('admin'))),
-        $auth->services->http,
     )->process($request, $orders),
     default => $factory->createResponse(404),
 };

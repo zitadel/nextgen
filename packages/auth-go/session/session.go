@@ -18,6 +18,7 @@ import (
 	"go.zitadel.com/auth/failure"
 	"go.zitadel.com/auth/grant"
 	"go.zitadel.com/auth/identifier"
+	"go.zitadel.com/auth/internal/ids"
 	"go.zitadel.com/auth/internal/requestctx"
 	"go.zitadel.com/auth/jose"
 )
@@ -112,7 +113,7 @@ func (s ZitadelUserSession) Principal(d dialect.ZitadelDialect) (dialect.Zitadel
 	claims["sid"] = string(s.ID)
 	// The ID token does not name the scopes that were granted. The token set does.
 	if _, ok := claims["scope"]; !ok && len(s.Tokens.Scopes) > 0 {
-		claims["scope"] = strings.Join(identifier.Strings(s.Tokens.Scopes), " ")
+		claims["scope"] = strings.Join(ids.Strings(s.Tokens.Scopes), " ")
 	}
 	return d.Principal(claims, s.Tokens.AccessToken)
 }
@@ -124,11 +125,6 @@ func (s ZitadelUserSession) String() string {
 
 // GoString prints like String.
 func (s ZitadelUserSession) GoString() string { return s.String() }
-
-// WithSession puts the session into the context.
-func WithSession(ctx context.Context, s ZitadelUserSession) context.Context {
-	return requestctx.WithSession(ctx, s)
-}
 
 // From returns the session of the context.
 func From(ctx context.Context) (ZitadelUserSession, bool) {

@@ -413,6 +413,8 @@ final readonly class ZitadelLogin
      * The address of the login page of the hosted mode for a request: the requested path and query in `next`, and the
      * sign-in options. A `next` of the request or of the login path is left out, so that redirects
      * do not nest.
+     *
+     * @internal
      */
     public static function loginPageUrl(
         string $loginPath,
@@ -439,7 +441,11 @@ final readonly class ZitadelLogin
         return new \Uri\Rfc3986\Uri($page . '?' . implode('&', $pairs) . $fragment);
     }
 
-    /** True when the query opens the login page with work to finish, so a signed-in user sees it too. */
+    /**
+     * True when the query opens the login page with work to finish, so a signed-in user sees it too.
+     *
+     * @internal
+     */
     public static function pendingSignIn(string $query): bool
     {
         foreach (explode('&', $query) as $pair) {

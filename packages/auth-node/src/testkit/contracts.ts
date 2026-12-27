@@ -46,8 +46,6 @@ export interface ZitadelContractCase {
   run(): Promise<void>;
 }
 
-type Make<T> = () => T | Promise<T>;
-
 function check(passed: boolean, what: string): void {
   if (!passed) {
     throw new Error(what);
@@ -83,7 +81,9 @@ function one(name: string, run: () => Promise<void>): readonly ZitadelContractCa
  * }
  * ```
  */
-export function cacheContract(create: Make<ZitadelCache>): readonly ZitadelContractCase[] {
+export function cacheContract(
+  create: () => ZitadelCache | Promise<ZitadelCache>,
+): readonly ZitadelContractCase[] {
   return [
     {
       name: "does not find a missing key",
@@ -126,7 +126,9 @@ export function cacheContract(create: Make<ZitadelCache>): readonly ZitadelContr
  * }
  * ```
  */
-export function lockerContract(create: Make<ZitadelLocker>): readonly ZitadelContractCase[] {
+export function lockerContract(
+  create: () => ZitadelLocker | Promise<ZitadelLocker>,
+): readonly ZitadelContractCase[] {
   const times = { leaseSeconds: 60, waitSeconds: 60 };
   return [
     {
@@ -222,7 +224,9 @@ export function algorithmContract(
  * }
  * ```
  */
-export function signerContract(create: Make<ZitadelSigner>): readonly ZitadelContractCase[] {
+export function signerContract(
+  create: () => ZitadelSigner | Promise<ZitadelSigner>,
+): readonly ZitadelContractCase[] {
   return one("signs what its public key verifies", async () => {
     const signer = await create();
     const data = new TextEncoder().encode("header.payload");
@@ -245,7 +249,7 @@ export function signerContract(create: Make<ZitadelSigner>): readonly ZitadelCon
  * ```
  */
 export function decrypterContract(
-  create: Make<ZitadelDecrypter>,
+  create: () => ZitadelDecrypter | Promise<ZitadelDecrypter>,
   jwe: string,
   plaintext: string,
 ): readonly ZitadelContractCase[] {
@@ -271,7 +275,7 @@ export function decrypterContract(
  * ```
  */
 export function credentialContract(
-  create: Make<ZitadelCredential>,
+  create: () => ZitadelCredential | Promise<ZitadelCredential>,
 ): readonly ZitadelContractCase[] {
   return one("adds its proof and never changes its input", async () => {
     const credential = await create();
@@ -297,7 +301,7 @@ export function credentialContract(
  * ```
  */
 export function proofSenderContract(
-  create: Make<ZitadelProofSender>,
+  create: () => ZitadelProofSender | Promise<ZitadelProofSender>,
 ): readonly ZitadelContractCase[] {
   return one("adds a proof and keeps the request", async () => {
     const sender = await create();
@@ -323,7 +327,7 @@ export function proofSenderContract(
  * ```
  */
 export function proofCheckerContract(
-  create: Make<ZitadelProofChecker>,
+  create: () => ZitadelProofChecker | Promise<ZitadelProofChecker>,
   claims: ZitadelClaims,
   proven: () => Request | Promise<Request>,
 ): readonly ZitadelContractCase[] {
@@ -351,7 +355,7 @@ export function proofCheckerContract(
  * ```
  */
 export function authorizeStepContract(
-  create: Make<ZitadelAuthorizeStep>,
+  create: () => ZitadelAuthorizeStep | Promise<ZitadelAuthorizeStep>,
 ): readonly ZitadelContractCase[] {
   return one("accepts its own answer and keeps parameters", async () => {
     const step = await create();
@@ -378,7 +382,9 @@ export function authorizeStepContract(
  * }
  * ```
  */
-export function grantContract(create: Make<ZitadelGrant>): readonly ZitadelContractCase[] {
+export function grantContract(
+  create: () => ZitadelGrant | Promise<ZitadelGrant>,
+): readonly ZitadelContractCase[] {
   return one("names its grant type and no client", async () => {
     const grant = await create();
     for (let round = 0; round < 2; round += 1) {
@@ -402,7 +408,7 @@ export function grantContract(create: Make<ZitadelGrant>): readonly ZitadelContr
  * ```
  */
 export function tokenSourceContract(
-  create: Make<ZitadelTokenSource>,
+  create: () => ZitadelTokenSource | Promise<ZitadelTokenSource>,
 ): readonly ZitadelContractCase[] {
   return one("gives a token each time", async () => {
     const source = await create();
@@ -423,7 +429,9 @@ export function tokenSourceContract(
  * }
  * ```
  */
-export function loginHookContract(create: Make<ZitadelLoginHook>): readonly ZitadelContractCase[] {
+export function loginHookContract(
+  create: () => ZitadelLoginHook | Promise<ZitadelLoginHook>,
+): readonly ZitadelContractCase[] {
   return one("keeps the user or refuses with a code", async () => {
     const hook = await create();
     const session = fakeUser();
@@ -457,7 +465,7 @@ function withCookies(cookies: readonly string[]): Request {
  * ```
  */
 export function sessionSourceContract(
-  create: Make<ZitadelUserSessionSource>,
+  create: () => ZitadelUserSessionSource | Promise<ZitadelUserSessionSource>,
 ): readonly ZitadelContractCase[] {
   return one("saves, loads and ends a session", async () => {
     const source = await create();
@@ -500,7 +508,7 @@ function record(id: string): ZitadelUserSessionRecord {
  * ```
  */
 export function sessionStoreContract(
-  create: Make<ZitadelUserSessionStore>,
+  create: () => ZitadelUserSessionStore | Promise<ZitadelUserSessionStore>,
 ): readonly ZitadelContractCase[] {
   return one("never brings a deleted session back", async () => {
     const store = await create();
@@ -536,7 +544,7 @@ export interface ZitadelIndexedStore extends ZitadelUserSessionStore, ZitadelSes
  * ```
  */
 export function sessionIndexContract(
-  create: Make<ZitadelIndexedStore>,
+  create: () => ZitadelIndexedStore | Promise<ZitadelIndexedStore>,
 ): readonly ZitadelContractCase[] {
   return one("deletes by server session and by user", async () => {
     const store = await create();
@@ -569,7 +577,7 @@ export function sessionIndexContract(
  * ```
  */
 export function logoutReceiverContract(
-  create: Make<ZitadelLogoutReceiver>,
+  create: () => ZitadelLogoutReceiver | Promise<ZitadelLogoutReceiver>,
 ): readonly ZitadelContractCase[] {
   return one("refuses what is not a logout message", async () => {
     const receiver = await create();
@@ -598,7 +606,7 @@ export function logoutReceiverContract(
  * ```
  */
 export function tokenVerifierContract(
-  create: Make<ZitadelTokenVerifier>,
+  create: () => ZitadelTokenVerifier | Promise<ZitadelTokenVerifier>,
   valid: ZitadelAccessToken,
   want: ZitadelExpectation,
 ): readonly ZitadelContractCase[] {
@@ -627,7 +635,7 @@ export function tokenVerifierContract(
  * ```
  */
 export function deciderContract(
-  create: Make<ZitadelDecider>,
+  create: () => ZitadelDecider | Promise<ZitadelDecider>,
   questions: readonly ZitadelQuestion[],
 ): readonly ZitadelContractCase[] {
   return one("answers each question the same way each time", async () => {
@@ -649,7 +657,9 @@ export function deciderContract(
  * }
  * ```
  */
-export function guardContract(create: Make<ZitadelGuard>): readonly ZitadelContractCase[] {
+export function guardContract(
+  create: () => ZitadelGuard | Promise<ZitadelGuard>,
+): readonly ZitadelContractCase[] {
   return one("lets no request pass without a caller", async () => {
     const guard = await create();
     for (const method of ["GET", "POST"]) {
@@ -669,7 +679,9 @@ export function guardContract(create: Make<ZitadelGuard>): readonly ZitadelContr
  * }
  * ```
  */
-export function dialectContract(create: Make<ZitadelDialect>): readonly ZitadelContractCase[] {
+export function dialectContract(
+  create: () => ZitadelDialect | Promise<ZitadelDialect>,
+): readonly ZitadelContractCase[] {
   return one("reads the caller of the claims", async () => {
     const dialect = await create();
     const token = ZitadelAccessToken.from("t");
@@ -692,7 +704,9 @@ export function dialectContract(create: Make<ZitadelDialect>): readonly ZitadelC
  * }
  * ```
  */
-export function clockContract(create: Make<ZitadelClock>): readonly ZitadelContractCase[] {
+export function clockContract(
+  create: () => ZitadelClock | Promise<ZitadelClock>,
+): readonly ZitadelContractCase[] {
   return one("never goes back", async () => {
     const clock = await create();
     const first = clock.now().getTime();

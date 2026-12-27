@@ -58,14 +58,6 @@ export interface ZitadelLogoutTarget {
   readonly serverSessionId?: ZitadelServerSessionId | undefined;
 }
 
-interface KeyParts {
-  readonly config: ZitadelAuthConfig;
-  readonly services: ZitadelServices;
-  readonly metadata: (options?: ZitadelCallOptions) => Promise<ZitadelServerMetadata>;
-  readonly keys: (options?: ZitadelCallOptions) => Promise<Pick<ZitadelKeySet, "keys">>;
-  readonly algorithms?: readonly ZitadelAlgorithm[] | undefined;
-}
-
 const event = "http://schemas.openid.net/event/backchannel-logout";
 
 /**
@@ -76,10 +68,24 @@ const event = "http://schemas.openid.net/event/backchannel-logout";
  * const response = await auth.logout.backChannel().receive(request);
  * ```
  */
-export class ZitadelBackChannelReceiver implements ZitadelLogoutReceiver {
-  readonly #parts: KeyParts & { readonly index: ZitadelSessionIndex };
+class ZitadelBackChannelReceiver implements ZitadelLogoutReceiver {
+  readonly #parts: {
+    readonly config: ZitadelAuthConfig;
+    readonly services: ZitadelServices;
+    readonly metadata: (options?: ZitadelCallOptions) => Promise<ZitadelServerMetadata>;
+    readonly keys: (options?: ZitadelCallOptions) => Promise<Pick<ZitadelKeySet, "keys">>;
+    readonly algorithms?: readonly ZitadelAlgorithm[] | undefined;
+  } & { readonly index: ZitadelSessionIndex };
 
-  constructor(parts: KeyParts & { readonly index: ZitadelSessionIndex }) {
+  constructor(
+    parts: {
+      readonly config: ZitadelAuthConfig;
+      readonly services: ZitadelServices;
+      readonly metadata: (options?: ZitadelCallOptions) => Promise<ZitadelServerMetadata>;
+      readonly keys: (options?: ZitadelCallOptions) => Promise<Pick<ZitadelKeySet, "keys">>;
+      readonly algorithms?: readonly ZitadelAlgorithm[] | undefined;
+    } & { readonly index: ZitadelSessionIndex },
+  ) {
     this.#parts = parts;
   }
 
@@ -191,7 +197,13 @@ const stateName = "zitadel-logout";
  * ```
  */
 export class ZitadelLogout {
-  readonly #parts: KeyParts & {
+  readonly #parts: {
+    readonly config: ZitadelAuthConfig;
+    readonly services: ZitadelServices;
+    readonly metadata: (options?: ZitadelCallOptions) => Promise<ZitadelServerMetadata>;
+    readonly keys: (options?: ZitadelCallOptions) => Promise<Pick<ZitadelKeySet, "keys">>;
+    readonly algorithms?: readonly ZitadelAlgorithm[] | undefined;
+  } & {
     readonly sessions: ZitadelSessions;
     readonly sealer?: ZitadelSealer | undefined;
     readonly tokenClient: ZitadelTokenClient;
@@ -200,7 +212,13 @@ export class ZitadelLogout {
   };
 
   constructor(
-    parts: KeyParts & {
+    parts: {
+      readonly config: ZitadelAuthConfig;
+      readonly services: ZitadelServices;
+      readonly metadata: (options?: ZitadelCallOptions) => Promise<ZitadelServerMetadata>;
+      readonly keys: (options?: ZitadelCallOptions) => Promise<Pick<ZitadelKeySet, "keys">>;
+      readonly algorithms?: readonly ZitadelAlgorithm[] | undefined;
+    } & {
       readonly sessions: ZitadelSessions;
       /**
        * Absent with a hosted session, which needs no state of its own.

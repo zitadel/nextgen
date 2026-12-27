@@ -212,7 +212,7 @@ mod jwt_vectors {
         let services = services(transport, clock);
         let keys = ZitadelKeySet::remote("https://keys.test".parse().unwrap(), services.clone());
         let issuer: ZitadelIssuer = vectors["issuer"].as_str().unwrap().parse().unwrap();
-        let verifier = ZitadelLocalVerifier::new(
+        let verifier = ZitadelLocalVerifier::with_keys(
             ZitadelDiscovery::new(issuer.clone(), services.clone()),
             Arc::new(tokio::sync::OnceCell::new_with(Some(keys))),
             crate::jose::ZitadelStandardAlgorithms::all(),

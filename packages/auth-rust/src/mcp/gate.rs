@@ -1,5 +1,6 @@
 //! The check in front of the MCP endpoint.
 
+use crate::failure::Invalid as _;
 use std::any::Any;
 use std::collections::HashMap;
 use std::convert::Infallible;
@@ -723,7 +724,7 @@ impl ZitadelMcpGateBuilder {
         let resource_url = self
             .resource_url
             .ok_or_else(|| ZitadelAuthError::config_invalid("resource_url"))?;
-        let address = Url::parse(resource_url.as_str())?;
+        let address = Url::parse(resource_url.as_str()).invalid("url")?;
         if !(64 * 1024..=16 * 1024 * 1024).contains(&self.body_limit) {
             return Err(ZitadelAuthError::config_invalid("body_limit"));
         }

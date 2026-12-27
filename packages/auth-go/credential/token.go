@@ -8,7 +8,7 @@ import (
 	"io"
 	"log/slog"
 
-	"go.zitadel.com/auth/failure"
+	"go.zitadel.com/auth/internal/fail"
 )
 
 const redacted = "[redacted]"
@@ -20,7 +20,7 @@ type ZitadelSecret struct{ value string }
 // NewSecret refuses an empty value.
 func NewSecret(value string) (ZitadelSecret, error) {
 	if value == "" {
-		return ZitadelSecret{}, failure.ConfigInvalid("secret")
+		return ZitadelSecret{}, fail.ConfigInvalid("secret")
 	}
 	return ZitadelSecret{value: value}, nil
 }

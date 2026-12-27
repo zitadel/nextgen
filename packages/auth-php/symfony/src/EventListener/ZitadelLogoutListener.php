@@ -13,6 +13,8 @@ use Zitadel\Auth\ZitadelAuth;
 /**
  * Serves the logout of the firewall: the library ends the session, and the browser goes on to
  * ZITADEL. Set `logout.path` of the firewall to `/auth/logout`.
+ *
+ * @internal
  */
 final readonly class ZitadelLogoutListener implements EventSubscriberInterface
 {

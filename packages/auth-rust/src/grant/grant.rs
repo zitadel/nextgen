@@ -2,6 +2,7 @@ use crate::credential::{
     ZitadelAccessToken, ZitadelCredential, ZitadelIdToken, ZitadelRefreshToken, ZitadelSealer,
     ZitadelTokenRequest, assertion_claims,
 };
+use crate::failure::Invalid as _;
 use crate::failure::{Result, ZitadelAuthError};
 use crate::identifier::{
     ZitadelClientId, ZitadelIssuer, ZitadelProjectId, ZitadelResourceUrl, ZitadelScope,
@@ -555,7 +556,8 @@ impl ZitadelTokenClient {
                 http::header::CONTENT_TYPE,
                 "application/x-www-form-urlencoded",
             )
-            .body(Bytes::from(body))?;
+            .body(Bytes::from(body))
+            .invalid("http")?;
         message.headers_mut().extend(request.headers);
         let bound = self.proof.as_ref().is_some_and(|p| p.dpop().is_some());
         if let Some(proof) = self.proof.as_ref().filter(|_| token || !bound) {

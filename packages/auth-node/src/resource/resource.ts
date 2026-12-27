@@ -33,7 +33,7 @@ import { refusal, refuse, type ZitadelGuard, type ZitadelGuardResult } from "../
  *
  * @example
  * ```ts
- * return api.document().toResponse();
+ * return api.document.toResponse();
  * ```
  */
 export class ZitadelResourceDocument {

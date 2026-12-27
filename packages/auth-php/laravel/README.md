@@ -129,6 +129,8 @@ $body = $verifier->verify($adapter->toPsrWithBody($request));
 
 ## MCP server
 
+To secure an MCP server (scopes, visibility, policies and a checklist), read the [guide](https://github.com/zitadel/nextgen/blob/main/packages/auth-php/docs/mcp.md).
+
 Install `mcp/sdk`, and inject `ZitadelMcpGateFactory`. `create()` returns the PSR-15 middleware for the transport of the server. The gate answers 403 to a browser page of another origin. Name further origins of browser clients in `mcp.origins`. A caller without a token may list the entries that are public or have no rule and no mapping; pass `anonymousListing: false` to turn that off, or `visibleToEveryone: true`, or set `mcp.visible_to_everyone`, to list every entry to every caller who can list.
 
 ## Decision point

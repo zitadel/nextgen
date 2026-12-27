@@ -13,6 +13,7 @@ import (
 	"go.zitadel.com/auth/failure"
 	"go.zitadel.com/auth/grant"
 	"go.zitadel.com/auth/identifier"
+	"go.zitadel.com/auth/internal/fail"
 	"go.zitadel.com/auth/internal/wire"
 	"go.zitadel.com/auth/jose"
 	"go.zitadel.com/auth/proof"
@@ -110,7 +111,7 @@ func (t *transport) RoundTrip(r *http.Request) (*http.Response, error) {
 	}
 	if !wire.Secure(r.URL) {
 		closeBody(r)
-		return nil, failure.ConfigInvalid("resource")
+		return nil, fail.ConfigInvalid("resource")
 	}
 	token, err := t.source.Token(r.Context())
 	if err != nil {

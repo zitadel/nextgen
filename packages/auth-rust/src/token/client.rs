@@ -1,5 +1,6 @@
 use super::token::ZitadelTokenSource;
 use crate::credential::ZitadelAccessToken;
+use crate::failure::Invalid as _;
 use crate::failure::{Result, ZitadelChallenge};
 use crate::identifier::ZitadelResourceUrl;
 use crate::port::ZitadelHttpClient;
@@ -30,7 +31,7 @@ impl<C: ZitadelHttpClient> ZitadelAuthorizedClient<C> {
         Ok(Self {
             inner,
             source: Arc::new(source),
-            origin: url::Url::parse(api.as_str())?.origin(),
+            origin: url::Url::parse(api.as_str()).invalid("url")?.origin(),
             proof: None,
             nonce: Arc::default(),
         })
@@ -47,7 +48,7 @@ impl<C: ZitadelHttpClient> ZitadelAuthorizedClient<C> {
 #[async_trait]
 impl<C: ZitadelHttpClient> ZitadelHttpClient for ZitadelAuthorizedClient<C> {
     async fn send(&self, mut request: http::Request<Bytes>) -> Result<http::Response<Bytes>> {
-        let target = url::Url::parse(&request.uri().to_string())?;
+        let target = url::Url::parse(&request.uri().to_string()).invalid("url")?;
         if target.origin() == self.origin {
             let token = self.source.token().await?;
             let dpop = match &self.proof {
@@ -57,7 +58,8 @@ impl<C: ZitadelHttpClient> ZitadelHttpClient for ZitadelAuthorizedClient<C> {
             if let Some(sender) = dpop {
                 return proven(&self.inner, &sender, &self.nonce, request, &token).await;
             }
-            let mut value = http::HeaderValue::from_str(&format!("Bearer {}", token.reveal()))?;
+            let mut value = http::HeaderValue::from_str(&format!("Bearer {}", token.reveal()))
+                .invalid("header")?;
             value.set_sensitive(true);
             request
                 .headers_mut()

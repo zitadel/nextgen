@@ -15,9 +15,9 @@ import (
 	"time"
 
 	gojose "github.com/go-jose/go-jose/v4"
-
 	"go.zitadel.com/auth/credential"
 	"go.zitadel.com/auth/failure"
+	"go.zitadel.com/auth/internal/fail"
 	"go.zitadel.com/auth/jose"
 )
 
@@ -48,7 +48,7 @@ type ZitadelDPoPSender struct {
 // NewDPoPSender needs an ES256 or EdDSA key, which the tokens are bound to. A
 // nil clock is the clock of the system.
 func NewDPoPSender(signer jose.ZitadelSigner, clock func() time.Time) (*ZitadelDPoPSender, error) {
-	invalid := failure.ConfigInvalid("dpop")
+	invalid := fail.ConfigInvalid("dpop")
 	if signer == nil {
 		return nil, invalid
 	}
@@ -178,7 +178,7 @@ func WithAllowBearer() ZitadelDPoPOption {
 // the clock.
 func NewDPoPChecker(replay ZitadelReplayGuard, clock func() time.Time, opts ...ZitadelDPoPOption) (*ZitadelDPoPChecker, error) {
 	if replay.cache == nil || clock == nil {
-		return nil, failure.ConfigInvalid("replayGuard")
+		return nil, fail.ConfigInvalid("replayGuard")
 	}
 	c := &ZitadelDPoPChecker{replay: replay, clock: clock, window: maxDPoPWindow,
 		algorithms: []string{jose.RS256, jose.PS256, jose.ES256, jose.ES384, jose.EdDSA}}
@@ -186,19 +186,19 @@ func NewDPoPChecker(replay ZitadelReplayGuard, clock func() time.Time, opts ...Z
 		o(c)
 	}
 	if c.window <= 0 || c.window > maxDPoPWindow {
-		return nil, failure.ConfigInvalid("window")
+		return nil, fail.ConfigInvalid("window")
 	}
 	if c.nonce != nil && c.nonce.IsZero() {
-		return nil, failure.ConfigInvalid("nonce")
+		return nil, fail.ConfigInvalid("nonce")
 	}
 	if len(c.algorithms) == 0 {
-		return nil, failure.ConfigInvalid("algorithms")
+		return nil, fail.ConfigInvalid("algorithms")
 	}
 	standard := jose.StandardAlgorithms()
 	for _, name := range c.algorithms {
 		a, ok := standard.Find(name)
 		if !ok {
-			return nil, failure.ConfigInvalid("algorithms")
+			return nil, fail.ConfigInvalid("algorithms")
 		}
 		c.accepted = append(c.accepted, a)
 	}

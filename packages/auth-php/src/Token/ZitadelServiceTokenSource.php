@@ -47,6 +47,8 @@ final class ZitadelServiceTokenSource implements ZitadelTokenSourceInterface, Pr
     /**
      * @param list<ZitadelSecret> $secrets
      * @param string $owner names the client of the token
+     *
+     * @internal
      */
     public static function cached(
         ZitadelTokenClient $client,
@@ -66,6 +68,7 @@ final class ZitadelServiceTokenSource implements ZitadelTokenSourceInterface, Pr
         return new self($client, $grant, $services->clock, $sealer === null ? null : $services->cache, $sealer, $key, $proof);
     }
 
+    /** @internal */
     #[\Override]
     public function proofSender(): ?ZitadelProofSenderInterface
     {

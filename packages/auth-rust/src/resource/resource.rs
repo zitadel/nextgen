@@ -2,6 +2,7 @@ use crate::credential::ZitadelAccessToken;
 use crate::dialect::{
     ZitadelExpectation, ZitadelPrincipal, ZitadelPrincipalKind, ZitadelTokenVerifier,
 };
+use crate::failure::Invalid as _;
 use crate::failure::{Result, ZitadelAuthError, ZitadelChallenge};
 use crate::guard::{
     ZitadelGuard, ZitadelGuardRequest, ZitadelGuardResult, ZitadelProceed, ZitadelRefuse,
@@ -79,7 +80,7 @@ impl<B> tower_service::Service<http::Request<B>> for ZitadelResourceDocument {
 impl ZitadelResourceDocument {
     /// The address at which the document of a resource is served (RFC 9728 section 3.1).
     pub fn address(resource: &ZitadelResourceUrl) -> Result<Url> {
-        let mut url = Url::parse(resource.as_str())?;
+        let mut url = Url::parse(resource.as_str()).invalid("url")?;
         let path = url.path().trim_end_matches('/').to_owned();
         url.set_path(&format!("/.well-known/oauth-protected-resource{path}"));
         Ok(url)

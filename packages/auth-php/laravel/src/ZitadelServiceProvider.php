@@ -94,7 +94,11 @@ final class ZitadelServiceProvider extends ServiceProvider
 {
     private const int TIMEOUT_SECONDS = 10;
 
-    /** The path of the callback route, from the redirect address. */
+    /**
+     * The path of the callback route, from the redirect address.
+     *
+     * @internal
+     */
     public static function callbackPath(mixed $redirectUrl): string
     {
         $uri = is_string($redirectUrl) ? \Uri\Rfc3986\Uri::parse($redirectUrl) : null;
@@ -150,6 +154,8 @@ final class ZitadelServiceProvider extends ServiceProvider
 
     /**
      * The protected API of one entry of `zitadel.resources`.
+     *
+     * @internal
      */
     public static function resource(Application $app, string $name): ZitadelProtectedResource
     {
@@ -193,7 +199,11 @@ final class ZitadelServiceProvider extends ServiceProvider
         );
     }
 
-    /** `zitadel.resource.<name>` of the container, which an application can replace. */
+    /**
+     * `zitadel.resource.<name>` of the container, which an application can replace.
+     *
+     * @internal
+     */
     public static function protectedApi(Application $app, string $name): object
     {
         $id = 'zitadel.resource.' . $name;

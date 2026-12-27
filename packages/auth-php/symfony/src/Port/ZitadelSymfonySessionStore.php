@@ -20,6 +20,8 @@ use Zitadel\Auth\Session\ZitadelUserSessionStoreInterface;
  *
  * Set `zitadel.session_store` to this class to keep sessions on the server. Use a cache that
  * all processes share and that does not drop entries before they expire.
+ *
+ * @internal
  */
 final readonly class ZitadelSymfonySessionStore implements ZitadelUserSessionStoreInterface, ZitadelSessionIndexInterface
 {

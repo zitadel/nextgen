@@ -102,8 +102,8 @@ func ParseReturnTo(value string, origin *url.URL) (ZitadelReturnTo, bool) {
 	return ZitadelReturnTo{url: u}, true
 }
 
-// ZitadelLoginAttempt is the record of one login.
-type ZitadelLoginAttempt struct {
+// loginAttempt is the record of one login.
+type loginAttempt struct {
 	State     string                     `json:"state"`
 	Nonce     string                     `json:"nonce"`
 	Verifier  string                     `json:"verifier"`
@@ -129,52 +129,43 @@ const (
 	attemptPurpose = "attempt"
 )
 
-// ZitadelAttemptCookie keeps up to five login attempts in one sealed cookie.
-type ZitadelAttemptCookie struct {
+// attemptCookie keeps up to five login attempts in one sealed cookie.
+type attemptCookie struct {
 	sealer credential.ZitadelSealer
 	clock  func() time.Time
 	secure bool
 }
 
-// NewAttemptCookie needs the sealer and the clock. With insecure the cookie has
-// no __Host- prefix, for http on a loopback address only.
-func NewAttemptCookie(sealer credential.ZitadelSealer, clock func() time.Time, insecure bool) (*ZitadelAttemptCookie, error) {
-	if sealer.IsZero() {
-		return nil, failure.ConfigInvalid("secrets")
-	}
-	return &ZitadelAttemptCookie{sealer: sealer, clock: clock, secure: !insecure}, nil
-}
-
-// Name is the name of the cookie.
-func (c *ZitadelAttemptCookie) Name() string {
+// name is the name of the cookie.
+func (c *attemptCookie) name() string {
 	if c.secure {
 		return AttemptName
 	}
 	return strings.TrimPrefix(AttemptName, "__Host-")
 }
 
-// Read returns the attempts that are still valid.
-func (c *ZitadelAttemptCookie) Read(cookies []*http.Cookie) []ZitadelLoginAttempt {
+// read returns the attempts that are still valid.
+func (c *attemptCookie) read(cookies []*http.Cookie) []loginAttempt {
 	for _, cookie := range cookies {
-		if cookie.Name != c.Name() {
+		if cookie.Name != c.name() {
 			continue
 		}
 		raw, err := c.sealer.Open(attemptPurpose, cookie.Value)
-		var list []ZitadelLoginAttempt
+		var list []loginAttempt
 		if err != nil || json.Unmarshal(raw, &list) != nil {
 			return nil
 		}
 		now := c.clock()
-		return slices.DeleteFunc(list, func(a ZitadelLoginAttempt) bool {
+		return slices.DeleteFunc(list, func(a loginAttempt) bool {
 			return !now.Before(time.Unix(a.CreatedAt, 0).Add(attemptLife))
 		})
 	}
 	return nil
 }
 
-// Write seals the newest attempts. An empty list clears the cookie.
-func (c *ZitadelAttemptCookie) Write(list []ZitadelLoginAttempt) (*http.Cookie, error) {
-	cookie := &http.Cookie{Name: c.Name(), Path: "/", HttpOnly: true, Secure: c.secure, SameSite: http.SameSiteLaxMode, MaxAge: -1}
+// write seals the newest attempts. An empty list clears the cookie.
+func (c *attemptCookie) write(list []loginAttempt) (*http.Cookie, error) {
+	cookie := &http.Cookie{Name: c.name(), Path: "/", HttpOnly: true, Secure: c.secure, SameSite: http.SameSiteLaxMode, MaxAge: -1}
 	// Older attempts are dropped until the cookie fits the browser limit.
 	for list = list[max(0, len(list)-maxAttempts):]; len(list) > 0; list = list[1:] {
 		raw, err := json.Marshal(list)

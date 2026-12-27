@@ -44,7 +44,8 @@ impl ZitadelHttpClient for Faults {
                 return Ok(http::Response::builder()
                     .status(status)
                     .header("content-type", "application/json")
-                    .body(Bytes::from(answer))?);
+                    .body(Bytes::from(answer))
+                    .expect("a fixed answer"));
             }
         }
         self.inner.send(request).await

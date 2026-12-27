@@ -163,7 +163,7 @@ client := token.Client(source, token.WithProof(sender))
 ```
 
 ```go
-checker, err := proof.NewHTTPSignatureChecker(senderKeys, time.Now, proof.WithReplayGuard(proof.NewReplayGuard(a.Services().Cache)))
+checker, err := proof.NewHTTPSignatureChecker(senderKeys, time.Now, proof.WithReplayGuard(proof.NewReplayGuard(a.Cache())))
 if err != nil {
 	return err
 }
@@ -177,7 +177,7 @@ a, err := auth.New(cfg, auth.WithDPoP(signer)) // ES256 or EdDSA: token requests
 ```
 
 ```go
-dpop, err := proof.NewDPoPChecker(proof.NewReplayGuard(a.Services().Cache), time.Now)
+dpop, err := proof.NewDPoPChecker(proof.NewReplayGuard(a.Cache()), time.Now)
 if err != nil {
 	return err
 }
@@ -195,6 +195,8 @@ body, err := verifier.Verify(r)
 ```
 
 ## Protect an MCP server
+
+Follow `docs/mcp.md` for scopes, visibility, AuthZEN, DPoP and the production checklist.
 
 Each tool, resource and prompt can have a rule. An entry without a rule needs a token.
 

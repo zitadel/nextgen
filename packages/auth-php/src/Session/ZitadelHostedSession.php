@@ -62,13 +62,18 @@ final readonly class ZitadelHostedSession implements ZitadelUserSessionSourceInt
         $this->cookieName = $this->names($secure)[0];
     }
 
+    /** @internal */
     #[\NoDiscard]
     public function forServer(ZitadelIssuer $server, bool $secure = true): self
     {
         return new self($this->projectId, $this->projectSecret, $this->http, $this->clock, $server, $secure, $this->cache, $this->perRequestOrigin, $this->trustForwardedHeaders);
     }
 
-    /** A copy for one application: its cache and how it learns its address. */
+    /**
+     * A copy for one application: its cache and how it learns its address.
+     *
+     * @internal
+     */
     #[\NoDiscard]
     public function with(ZitadelCacheInterface $cache, bool $perRequestOrigin, bool $trustForwardedHeaders): self
     {
@@ -79,6 +84,8 @@ final readonly class ZitadelHostedSession implements ZitadelUserSessionSourceInt
      * The names of the session cookie of the application and of the cookie of the server.
      *
      * @return array{string, string}
+     *
+     * @internal
      */
     public function cookieNames(ServerRequestInterface $request): array
     {
@@ -89,6 +96,8 @@ final readonly class ZitadelHostedSession implements ZitadelUserSessionSourceInt
      * The scheme and host under which the browser reached the application.
      *
      * @return array{string, string}
+     *
+     * @internal
      */
     public function origin(ServerRequestInterface $request): array
     {
@@ -106,7 +115,11 @@ final readonly class ZitadelHostedSession implements ZitadelUserSessionSourceInt
         return [$scheme, $host];
     }
 
-    /** A session cookie for one request. A max age of zero deletes it. */
+    /**
+     * A session cookie for one request. A max age of zero deletes it.
+     *
+     * @internal
+     */
     public function cookie(ServerRequestInterface $request, string $name, #[\SensitiveParameter] string $value, ?int $maxAge): ZitadelCookie
     {
         return new ZitadelCookie($name, $value, $maxAge, $this->secure($request));
@@ -119,6 +132,8 @@ final readonly class ZitadelHostedSession implements ZitadelUserSessionSourceInt
      *                                                        it was copied from the cookie of the
      *                                                        server or refused
      * @throws ZitadelServerUnavailableException when nothing could be decided
+     *
+     * @internal
      */
     public function probe(ServerRequestInterface $request): array
     {
@@ -160,6 +175,8 @@ final readonly class ZitadelHostedSession implements ZitadelUserSessionSourceInt
     /**
      * The cookie of the application for a session that the cookie of the server holds, from the
      * answer of `GET sessions/me`. Null when the answer signs in no user of this project.
+     *
+     * @internal
      */
     public function copy(ServerRequestInterface $request, #[\SensitiveParameter] string $token, int $status, string $body): ?ZitadelCookie
     {
@@ -172,6 +189,8 @@ final readonly class ZitadelHostedSession implements ZitadelUserSessionSourceInt
      * True when the cookie of the server must be cleared as the application signs a user in or out:
      * it holds a session of this project, which a sign-out also ends, or a dead one. A session of
      * another project, a JWT, and one that the server says nothing about stay.
+     *
+     * @internal
      */
     public function retire(#[\SensitiveParameter] string $token, bool $signOut): bool
     {
@@ -206,6 +225,8 @@ final readonly class ZitadelHostedSession implements ZitadelUserSessionSourceInt
      * answer, with the one of the server when it holds a session of this project.
      *
      * @return list<ZitadelCookie>
+     *
+     * @internal
      */
     public function signOut(ServerRequestInterface $request): array
     {
@@ -226,7 +247,11 @@ final readonly class ZitadelHostedSession implements ZitadelUserSessionSourceInt
         return $cookies;
     }
 
-    /** The reads of the own data of the user of a session, or null without a session. */
+    /**
+     * The reads of the own data of the user of a session, or null without a session.
+     *
+     * @internal
+     */
     public function me(?ZitadelUserSession $session): ?ZitadelMe
     {
         return $session === null ? null : new ZitadelMe(

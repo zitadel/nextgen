@@ -1,4 +1,5 @@
 use super::jose::ZitadelPublicKey;
+use crate::failure::Invalid as _;
 use crate::failure::{Result, ZitadelAuthError};
 use crate::identifier::ZitadelKeyId;
 use crate::port::ZitadelServices;
@@ -259,7 +260,8 @@ async fn fetch_keys(url: &Url, services: &ZitadelServices) -> Result<Vec<Value>>
     }
     let request = http::Request::get(url.as_str())
         .header(http::header::ACCEPT, "application/json")
-        .body(Bytes::new())?;
+        .body(Bytes::new())
+        .invalid("http")?;
     let response = services.send(request).await?;
     if !response.status().is_success() {
         return Err(ZitadelAuthError::unavailable());

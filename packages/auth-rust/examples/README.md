@@ -54,9 +54,9 @@ curl -i http://localhost:3001/orders                                      # 401
 curl -i -H "Authorization: Bearer $TOKEN" http://localhost:3001/orders    # Orders of ada
 ```
 
-## The MCP server
+## Secure an MCP server
 
-The MCP server is a separate demo with its own login server and policy engine. See [mcp](mcp/README.md).
+The MCP server shows login, a scope for each tool and a policy check for each list. It is a separate demo with its own login server and policy engine. See [mcp](mcp/README.md) and the [guide](../docs/mcp.md).
 
 ## Stop
 

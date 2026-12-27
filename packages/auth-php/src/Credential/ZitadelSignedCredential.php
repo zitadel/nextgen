@@ -29,7 +29,11 @@ final readonly class ZitadelSignedCredential implements ZitadelCredentialInterfa
         private ClockInterface $clock = new SystemClock(),
     ) {}
 
-    /** The same credential for the client and the server of an application. */
+    /**
+     * The same credential for the client and the server of an application.
+     *
+     * @internal
+     */
     #[\NoDiscard]
     public function bound(ZitadelClientId $clientId, ZitadelIssuer $audience, ClockInterface $clock): self
     {

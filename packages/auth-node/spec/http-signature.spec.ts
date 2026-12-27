@@ -57,7 +57,7 @@ describe("a signed request that is refused", () => {
     const resource = app.auth.resource(ZitadelResourceUrl.from(api), {
       proofs: [
         new ZitadelHttpSignatureChecker([signer.publicKey()], {
-          replay: new ZitadelReplayGuard(app.auth.services.cache),
+          replay: new ZitadelReplayGuard(app.auth.cache),
         }),
       ],
     });

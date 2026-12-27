@@ -11,8 +11,8 @@ import (
 	"time"
 
 	"go.zitadel.com/auth/credential"
-	"go.zitadel.com/auth/failure"
 	"go.zitadel.com/auth/identifier"
+	"go.zitadel.com/auth/internal/fail"
 	"go.zitadel.com/auth/jose"
 	"go.zitadel.com/auth/metadata"
 )
@@ -41,7 +41,7 @@ type ZitadelFixedRegistration struct {
 // credential the client is public.
 func NewFixedRegistration(issuer identifier.ZitadelIssuer, clientID identifier.ZitadelClientID, c credential.ZitadelCredential) (*ZitadelFixedRegistration, error) {
 	if issuer == "" || clientID == "" {
-		return nil, failure.ConfigInvalid("registration")
+		return nil, fail.ConfigInvalid("registration")
 	}
 	if c == nil {
 		c = credential.NewPublicCredential()
@@ -98,7 +98,7 @@ func NewClientDocument(address string, info ZitadelClientInfo, opts ...ZitadelDo
 	for _, f := range opts {
 		f(&o)
 	}
-	invalid := failure.ConfigInvalid("clientDocument")
+	invalid := fail.ConfigInvalid("clientDocument")
 	u, err := url.Parse(address)
 	if err != nil || u.Scheme != "https" || u.Host == "" || u.Path == "" || u.Path == "/" || u.Fragment != "" || u.User != nil ||
 		slices.ContainsFunc(strings.Split(u.Path, "/"), func(s string) bool { return s == "." || s == ".." }) {

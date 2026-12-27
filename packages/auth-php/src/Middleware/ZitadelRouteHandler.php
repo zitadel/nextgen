@@ -25,6 +25,8 @@ use Zitadel\Auth\Session\ZitadelCookie;
 
 /**
  * The login and logout routes.
+ *
+ * @internal
  */
 final readonly class ZitadelRouteHandler implements RequestHandlerInterface
 {

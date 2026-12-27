@@ -13,6 +13,8 @@ import (
 	"go.zitadel.com/auth/credential"
 	"go.zitadel.com/auth/failure"
 	"go.zitadel.com/auth/identifier"
+	"go.zitadel.com/auth/internal/fail"
+	"go.zitadel.com/auth/internal/ids"
 	"go.zitadel.com/auth/jose"
 )
 
@@ -127,10 +129,10 @@ type ZitadelExpectation struct {
 // Validate needs an issuer and at least one audience.
 func (e ZitadelExpectation) Validate() error {
 	if e.Issuer == "" {
-		return failure.ConfigInvalid("expectation.issuer")
+		return fail.ConfigInvalid("expectation.issuer")
 	}
 	if len(e.Audiences) == 0 || slices.Contains(e.Audiences, "") {
-		return failure.ConfigInvalid("expectation.audiences")
+		return fail.ConfigInvalid("expectation.audiences")
 	}
 	return nil
 }
@@ -283,7 +285,7 @@ func common(claims jose.ZitadelClaims, token credential.ZitadelAccessToken) (Zit
 	if len(scopes) == 1 {
 		scopes = strings.Fields(scopes[0])
 	}
-	p.scopes = identifier.From[identifier.ZitadelScope](scopes)
+	p.scopes = ids.From[identifier.ZitadelScope](scopes)
 	if at, ok := claims.Time("auth_time"); ok {
 		p.authTime = at
 	}

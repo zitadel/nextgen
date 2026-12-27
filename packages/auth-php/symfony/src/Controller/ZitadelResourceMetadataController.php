@@ -13,6 +13,8 @@ use Zitadel\Auth\Symfony\ZitadelRequestAdapter;
 
 /**
  * The protected resource metadata (RFC 9728) of the APIs in `zitadel.resources`.
+ *
+ * @internal
  */
 final readonly class ZitadelResourceMetadataController
 {

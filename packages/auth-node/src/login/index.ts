@@ -6,8 +6,6 @@ export {
 export {
   loginPageUrl,
   pendingSignIn,
-  ZitadelAttemptCookie,
-  type ZitadelLoginAttempt,
   type ZitadelLoginResult,
   type ZitadelLoginStartOptions,
   ZitadelPrompt,

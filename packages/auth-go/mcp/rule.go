@@ -9,9 +9,8 @@ import (
 	"slices"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-
 	"go.zitadel.com/auth/dialect"
-	"go.zitadel.com/auth/failure"
+	"go.zitadel.com/auth/internal/fail"
 )
 
 // AccessKey is the _meta key of an access rule.
@@ -91,7 +90,7 @@ func parseRule(meta map[string]any) (ZitadelAccess, bool, error) {
 	if !ok {
 		return ZitadelAccess{}, false, nil
 	}
-	malformed := failure.ConfigInvalid(AccessKey)
+	malformed := fail.ConfigInvalid(AccessKey)
 	raw, err := json.Marshal(value)
 	if err != nil {
 		return ZitadelAccess{}, true, malformed

@@ -41,6 +41,12 @@ const fixedRandom = (bytes: Uint8Array) => ({
 });
 
 describe("PKCEVectorOfRFC7636", () => {
+  it("keeps the internal parts out of the public module", async () => {
+    const found = Object.keys(await import("../../src/authorize/index.ts"));
+    for (const name of ["randomValue"]) {
+      expect(found).not.toContain(name);
+    }
+  });
   it("gives the challenge of the RFC", async () => {
     const verifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
     const step = new ZitadelPkceStep(fixedRandom(Buffer.from(verifier, "base64url")));

@@ -19,6 +19,8 @@ import (
 	"go.zitadel.com/auth/failure"
 	"go.zitadel.com/auth/grant"
 	"go.zitadel.com/auth/identifier"
+	"go.zitadel.com/auth/internal/fail"
+	"go.zitadel.com/auth/internal/ids"
 	"go.zitadel.com/auth/jose"
 	"go.zitadel.com/auth/port"
 	"go.zitadel.com/auth/proof"
@@ -167,7 +169,7 @@ func (t *ZitadelTokens) source(client *grant.ZitadelTokenClient, g grant.Zitadel
 	if key, ok := t.parts.Proof.(binder); ok {
 		identity += "\x00dpop:" + string(key.Thumbprint())
 	}
-	sum := sha256.Sum256([]byte(identity + "\x00" + string(o.resource) + "\x00" + strings.Join(identifier.Strings(o.scopes), " ")))
+	sum := sha256.Sum256([]byte(identity + "\x00" + string(o.resource) + "\x00" + strings.Join(ids.Strings(o.scopes), " ")))
 	return &ZitadelServiceTokenSource{tokens: t, client: client, grant: g, resource: o.resource, key: "zitadel:token:" + base64.RawURLEncoding.EncodeToString(sum[:])}
 }
 
@@ -190,7 +192,7 @@ func (t *ZitadelTokens) Service(c credential.ZitadelCredential, opts ...ZitadelS
 // Assertion gets tokens with the key of a service account (RFC 7523).
 func (t *ZitadelTokens) Assertion(subject identifier.ZitadelUserID, signer jose.ZitadelSigner, opts ...ZitadelSourceOption) (ZitadelTokenSource, error) {
 	if subject == "" || signer == nil {
-		return nil, failure.ConfigInvalid("assertion")
+		return nil, fail.ConfigInvalid("assertion")
 	}
 	o := t.read(opts)
 	g := &assertion{tokens: t, inner: grant.ZitadelAssertionGrant{
@@ -228,7 +230,7 @@ func (t *ZitadelTokens) Session(s session.ZitadelUserSession) ZitadelTokenSource
 func (t *ZitadelTokens) AccessTokenFor(ctx context.Context, s session.ZitadelUserSession, resource identifier.ZitadelResourceURL) (session.ZitadelUserSession, error) {
 	set, asked := s.ResourceTokens[resource]
 	if !asked {
-		return s, failure.ConfigInvalid("resource")
+		return s, fail.ConfigInvalid("resource")
 	}
 	if !set.AccessToken.IsZero() && t.parts.Services.Clock().Add(early).Before(set.ExpiresAt) {
 		return s, nil

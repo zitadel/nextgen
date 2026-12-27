@@ -5,7 +5,6 @@ package port
 import (
 	"context"
 	"crypto/rand"
-	"go.zitadel.com/auth/telemetry"
 	"io"
 	"log/slog"
 	"net/http"
@@ -13,6 +12,7 @@ import (
 	"time"
 
 	"go.zitadel.com/auth/failure"
+	"go.zitadel.com/auth/telemetry"
 )
 
 // ZitadelServices are the shared services of all parts. They hold no secrets.
@@ -202,11 +202,3 @@ type ZitadelObserver func(ctx context.Context, operation string) (context.Contex
 
 // ZitadelOperationEnd ends an operation with its error and its attributes.
 type ZitadelOperationEnd func(err error, attributes ...telemetry.ZitadelAttribute)
-
-// Observe starts an operation. Without an observer it does nothing.
-func (s ZitadelServices) Observe(ctx context.Context, operation string) (context.Context, ZitadelOperationEnd) {
-	if s.Observer == nil {
-		return ctx, func(error, ...telemetry.ZitadelAttribute) {}
-	}
-	return s.Observer(ctx, operation)
-}

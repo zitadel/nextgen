@@ -13,6 +13,7 @@ import (
 	"go.zitadel.com/auth/credential"
 	"go.zitadel.com/auth/dialect"
 	"go.zitadel.com/auth/guard"
+	"go.zitadel.com/auth/internal/routes"
 	"go.zitadel.com/auth/logout"
 	"go.zitadel.com/auth/middleware"
 	"go.zitadel.com/auth/session"
@@ -49,12 +50,12 @@ func TestSessionMiddleware(t *testing.T) {
 func TestRouteConfiguration(t *testing.T) {
 	t.Parallel()
 	receiver := http.NotFoundHandler()
-	for name, parts := range map[string]middleware.ZitadelRouteParts{
+	for name, parts := range map[string]routes.Parts{
 		"nil receiver": {Receivers: map[string]logout.ZitadelLogoutReceiver{"/a": nil}},
 		"relative":     {Receivers: map[string]logout.ZitadelLogoutReceiver{"a": receiver}},
 		"pattern":      {Receivers: map[string]logout.ZitadelLogoutReceiver{"/{x}": receiver}},
 	} {
-		if _, err := middleware.NewRouteHandler(parts); err == nil {
+		if _, err := routes.New(parts); err == nil {
 			t.Error(name)
 		}
 	}

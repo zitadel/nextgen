@@ -12,6 +12,7 @@ import (
 	"go.zitadel.com/auth/dialect"
 	"go.zitadel.com/auth/failure"
 	"go.zitadel.com/auth/identifier"
+	"go.zitadel.com/auth/internal/ids"
 	"go.zitadel.com/auth/internal/vectors"
 	"go.zitadel.com/auth/jose"
 )
@@ -64,7 +65,7 @@ func TestServiceIsNeverTakenForAUser(t *testing.T) {
 
 func TestScopes(t *testing.T) {
 	t.Parallel()
-	got := identifier.Strings(dialect.NewV4().Scopes("acme", "entra", []identifier.ZitadelProjectID{"7"}))
+	got := ids.Strings(dialect.NewV4().Scopes("acme", "entra", []identifier.ZitadelProjectID{"7"}))
 	for _, want := range []string{"urn:zitadel:iam:org:id:acme", "urn:zitadel:iam:org:idp:id:entra", "urn:zitadel:iam:org:project:id:7:aud"} {
 		if !slices.Contains(got, want) {
 			t.Error(want, got)

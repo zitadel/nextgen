@@ -126,7 +126,6 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Zitadel\Auth\Dialect\ZitadelPrincipalKind;
-use Zitadel\Auth\Guard\ZitadelGuardMiddleware;
 use Zitadel\Auth\Identifier\ZitadelAudience;
 use Zitadel\Auth\Identifier\ZitadelResourceUrl;
 use Zitadel\Auth\Identifier\ZitadelScope;
@@ -141,7 +140,7 @@ function api(ZitadelAuth $auth, ServerRequestInterface $request, RequestHandlerI
         callers: [ZitadelPrincipalKind::User, ZitadelPrincipalKind::Service],
     );
 
-    return new ZitadelGuardMiddleware($api, $auth->services->http)->process($request, $app);
+    return $auth->guards->middleware($api)->process($request, $app);
 }
 ```
 
@@ -179,7 +178,7 @@ function deleteRule(): array
 }
 ```
 
-Details: [MCP](docs/mcp.md).
+Details and the production checklist: [Secure an MCP server](docs/mcp.md).
 
 The gate lets a caller without a token list the entries that need no rule or are public, shows in a list only what the caller can call unless `visibleToEveryone` says otherwise, refuses an `Origin` that is not listed in `origins`, and refuses an entry with a COAZ mapping when it has no decision point. A role rule needs an active team in the token. `ZitadelHttpSignatureChecker` and `ZitadelDPoPChecker` need a `ZitadelReplayGuard` and `ZitadelWebhookVerifier` needs a cache, both shared by all servers.
 
@@ -197,7 +196,7 @@ use Zitadel\Auth\ZitadelAuth;
 
 function dpopApi(ZitadelAuth $auth, ClockInterface $clock): ZitadelProtectedResource
 {
-    $checker = new ZitadelDPoPChecker(new ZitadelReplayGuard($auth->services->cache), $clock);
+    $checker = new ZitadelDPoPChecker(new ZitadelReplayGuard($auth->cache()), $clock);
 
     return $auth->resource(new ZitadelResourceUrl('https://api.example.com'), proofs: [$checker]);
 }

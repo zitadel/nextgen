@@ -78,12 +78,14 @@ final readonly class ZitadelDPoPChecker implements SchemeChecker
         return true;
     }
 
+    /** @internal */
     #[\Override]
     public function algorithms(): array
     {
         return $this->algorithms !== [] ? $this->algorithms : throw new ZitadelConfigInvalidException('algorithms', 'must not be empty');
     }
 
+    /** @internal */
     #[\Override]
     public function allowsBearer(): bool
     {

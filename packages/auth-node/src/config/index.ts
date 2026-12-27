@@ -1,6 +1,4 @@
 export {
-  checkConfig,
-  checkSignInOptions,
   defaultLoginPath,
   defaultProxyTimeout,
   parseLocalPath,

@@ -1,5 +1,6 @@
 //! Logs users in at MCP servers that are not known in advance.
 
+use crate::failure::Invalid as _;
 use std::collections::{BTreeSet, HashMap};
 use std::fmt::Write as _;
 use std::net::{IpAddr, Ipv6Addr};
@@ -136,7 +137,7 @@ impl Guard {
 #[async_trait]
 impl ZitadelHttpClient for Guard {
     async fn send(&self, request: http::Request<Bytes>) -> Result<http::Response<Bytes>> {
-        let url = Url::parse(&request.uri().to_string())?;
+        let url = Url::parse(&request.uri().to_string()).invalid("url")?;
         self.check(&url).await?;
         self.inner.send(request).await
     }
@@ -360,7 +361,8 @@ impl Settings {
         }
         let request = http::Request::get(parsed.as_str())
             .header(header::ACCEPT, "application/json")
-            .body(Bytes::new())?;
+            .body(Bytes::new())
+            .invalid("http")?;
         let response = self.services.send(request).await?;
         if response.body().len() > 1024 * 1024 {
             return Err(refused());

@@ -26,6 +26,8 @@ use Zitadel\Auth\Session\ZitadelUserSession;
  *
  * The session and the principal travel in the request attributes named by their classes. A session
  * attribute that is `null` says that the request was checked and holds no session.
+ *
+ * @internal
  */
 final readonly class ZitadelRequestAdapter
 {

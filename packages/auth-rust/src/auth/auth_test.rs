@@ -277,6 +277,14 @@ mod configuration {
     }
 
     #[tokio::test]
+    async fn exposes_the_cache_and_clock_that_it_uses() {
+        let auth = ZitadelAuth::builder(api_config()).build().unwrap();
+
+        assert!(Arc::ptr_eq(&auth.cache(), &auth.services().cache));
+        assert!(Arc::ptr_eq(&auth.clock(), &auth.services().clock));
+    }
+
+    #[tokio::test]
     async fn refuses_two_credentials() {
         let mut config = api_config();
         config.client_secret = Some(crate::credential::ZitadelSecret::new("x"));

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Zitadel\Auth;
 
+use Psr\Clock\ClockInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Zitadel\Auth\Config\ZitadelAuthConfig;
@@ -69,11 +70,12 @@ use Zitadel\Auth\Token\ZitadelTokens;
 /**
  * One object for the whole application. Every part also has a public constructor of its own.
  *
- * Web login needs a redirect address, secrets and a lifetime. Without them, `login`, `logout`,
- * `sessions` and `tokens` are null and only API protection and service tokens work.
+ * Web login needs a redirect address, secrets and a lifetime. Without them, `logout`, `sessions`
+ * and `tokens` throw, and `login` cannot start a login.
  */
 final class ZitadelAuth
 {
+    /** @internal the parts that the classes of the library share */
     public readonly ZitadelServices $services;
     public readonly ZitadelDiscovery $discovery;
     public readonly ZitadelTokenClient $tokenClient;
@@ -251,6 +253,18 @@ final class ZitadelAuth
             $this->hostedSource === null ? null : $this->config->loginPath,
             $this->hostedSource === null ? null : $this->config->signIn,
         );
+    }
+
+    /** The cache that the application gave, for a replay guard or a webhook verifier. */
+    public function cache(): ZitadelCacheInterface
+    {
+        return $this->services->cache;
+    }
+
+    /** The clock of the `clock` option. */
+    public function clock(): ClockInterface
+    {
+        return $this->services->clock;
     }
 
     /** The addresses of the login server, from discovery. */

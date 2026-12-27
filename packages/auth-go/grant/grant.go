@@ -8,7 +8,6 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
-	"go.zitadel.com/auth/telemetry"
 	"net/http"
 	"net/url"
 	"slices"
@@ -19,11 +18,15 @@ import (
 	"go.zitadel.com/auth/credential"
 	"go.zitadel.com/auth/failure"
 	"go.zitadel.com/auth/identifier"
+	"go.zitadel.com/auth/internal/fail"
+	"go.zitadel.com/auth/internal/ids"
+	"go.zitadel.com/auth/internal/observe"
 	"go.zitadel.com/auth/internal/wire"
 	"go.zitadel.com/auth/jose"
 	"go.zitadel.com/auth/metadata"
 	"go.zitadel.com/auth/port"
 	"go.zitadel.com/auth/proof"
+	"go.zitadel.com/auth/telemetry"
 )
 
 // ZitadelGrant is one way to get a token.
@@ -41,7 +44,7 @@ type ZitadelTokenSet struct {
 }
 
 func scopeValue(scopes []identifier.ZitadelScope) string {
-	return strings.Join(identifier.Strings(scopes), " ")
+	return strings.Join(ids.Strings(scopes), " ")
 }
 
 func setIf(v url.Values, name, value string) {
@@ -115,7 +118,7 @@ type ZitadelAssertionGrant struct {
 // Parameters signs a fresh assertion.
 func (g ZitadelAssertionGrant) Parameters(ctx context.Context) (url.Values, error) {
 	if g.Signer == nil || g.Subject == "" {
-		return nil, failure.ConfigInvalid("assertion")
+		return nil, fail.ConfigInvalid("assertion")
 	}
 	now := time.Now
 	if g.Clock != nil {
@@ -175,11 +178,22 @@ func (t *ZitadelTokenClient) Metadata(ctx context.Context) (metadata.ZitadelServ
 	return t.metadata(ctx)
 }
 
-// Post sends a form with the credential to an endpoint of the login server,
-// which the function picks from the metadata. A missing endpoint gives
-// server_refused.
-func (t *ZitadelTokenClient) Post(ctx context.Context, endpoint func(metadata.ZitadelServerMetadata) *url.URL, form url.Values) (wire.Response, error) {
-	return t.post(ctx, endpoint, form, nil)
+// Introspect asks the introspection endpoint of the login server about an
+// access token. status is the status of the answer, and zero when the server was
+// not asked.
+func (t *ZitadelTokenClient) Introspect(ctx context.Context, token credential.ZitadelAccessToken) (claims jose.ZitadelClaims, status int, err error) {
+	res, err := t.post(ctx, func(m metadata.ZitadelServerMetadata) *url.URL { return m.IntrospectionEndpoint },
+		url.Values{"token": {token.Reveal()}, "token_type_hint": {"access_token"}}, nil)
+	if err != nil {
+		return nil, 0, err
+	}
+	if res.Status != http.StatusOK {
+		return nil, res.Status, wire.Refused(res)
+	}
+	if err := wire.JSON(res, &claims); err != nil {
+		return nil, res.Status, err
+	}
+	return claims, res.Status, nil
 }
 
 // post sends the form, with a DPoP proof when a sender is given.
@@ -204,7 +218,7 @@ func (t *ZitadelTokenClient) post(ctx context.Context, endpoint func(metadata.Zi
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, address.String(), strings.NewReader(r.Form.Encode()))
 	if err != nil {
-		return wire.Response{}, failure.ConfigInvalid("endpoint", failure.Cause(err))
+		return wire.Response{}, fail.ConfigInvalid("endpoint", failure.Cause(err))
 	}
 	req.Header = r.Header.Clone()
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
@@ -251,7 +265,7 @@ func (t *ZitadelTokenClient) token(ctx context.Context, g ZitadelGrant, form url
 
 // Send gets the tokens of a grant.
 func (t *ZitadelTokenClient) Send(ctx context.Context, g ZitadelGrant) (set ZitadelTokenSet, err error) {
-	ctx, end := t.services.Observe(ctx, telemetry.SpanTokenRequest)
+	ctx, end := observe.Start(ctx, t.services.Observer, telemetry.SpanTokenRequest)
 	var grantType string
 	defer func() {
 		attributes := []telemetry.ZitadelAttribute{{Key: telemetry.AttributeGrantType, Value: grantType}}
@@ -301,7 +315,7 @@ func (t *ZitadelTokenClient) Send(ctx context.Context, g ZitadelGrant) (set Zita
 	if answer.ExpiresIn > 0 {
 		set.ExpiresAt = t.services.Clock().Add(time.Duration(answer.ExpiresIn) * time.Second)
 	}
-	set.Scopes = identifier.From[identifier.ZitadelScope](strings.Fields(answer.Scope))
+	set.Scopes = ids.From[identifier.ZitadelScope](strings.Fields(answer.Scope))
 	return set, nil
 }
 
@@ -315,8 +329,8 @@ func NewRevocation(client *ZitadelTokenClient) ZitadelRevocation {
 
 // Revoke cancels an access or refresh token. A second call succeeds.
 func (r ZitadelRevocation) Revoke(ctx context.Context, token interface{ Reveal() string }) error {
-	res, err := r.client.Post(ctx, func(m metadata.ZitadelServerMetadata) *url.URL { return m.RevocationEndpoint },
-		url.Values{"token": {token.Reveal()}})
+	res, err := r.client.post(ctx, func(m metadata.ZitadelServerMetadata) *url.URL { return m.RevocationEndpoint },
+		url.Values{"token": {token.Reveal()}}, nil)
 	if err != nil {
 		return err
 	}
@@ -377,7 +391,7 @@ func (r renewal) set(resource identifier.ZitadelResourceURL) (ZitadelTokenSet, b
 // token is used once. A refusal of the server gives renewal_refused. The renewal
 // finishes when the caller stops waiting.
 func (r *ZitadelTokenRenewer) Renew(ctx context.Context, g ZitadelRefreshGrant) (set ZitadelTokenSet, err error) {
-	ctx, end := r.services.Observe(ctx, telemetry.SpanSessionRenew)
+	ctx, end := observe.Start(ctx, r.services.Observer, telemetry.SpanSessionRenew)
 	defer func() {
 		result := "renewed"
 		switch {

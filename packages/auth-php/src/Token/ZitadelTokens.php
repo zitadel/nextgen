@@ -145,7 +145,7 @@ final readonly class ZitadelTokens
     /** Revokes a refresh token at the server (RFC 7009). */
     public function revoke(#[\SensitiveParameter] ZitadelRefreshToken $token): void
     {
-        $this->client->post('revocation_endpoint', ['token' => $token->reveal(), 'token_type_hint' => 'refresh_token']);
+        $this->client->revoke($token->reveal(), 'refresh_token');
     }
 
     /**

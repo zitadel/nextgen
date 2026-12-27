@@ -11,11 +11,12 @@ import (
 	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-
 	"go.zitadel.com/auth/authzen"
 	"go.zitadel.com/auth/dialect"
 	"go.zitadel.com/auth/failure"
 	"go.zitadel.com/auth/identifier"
+	"go.zitadel.com/auth/internal/bridge"
+	"go.zitadel.com/auth/internal/fail"
 	"go.zitadel.com/auth/permission"
 )
 
@@ -84,7 +85,7 @@ func (g *ZitadelMCPGate) mapping(meta map[string]any) (*coazMapping, error) {
 	if !ok {
 		return nil, nil
 	}
-	malformed := failure.ConfigInvalid(CoazKey)
+	malformed := fail.ConfigInvalid(CoazKey)
 	raw, err := json.Marshal(value)
 	var top map[string]any
 	if err != nil || json.Unmarshal(raw, &top) != nil {
@@ -310,7 +311,7 @@ func (g *ZitadelMCPGate) questions(p dialect.ZitadelPrincipal, mapping *coazMapp
 		if q["subject"] != nil {
 			declared, ok := entity("subject")
 			if !ok || declared.ID != subject.ID {
-				return nil, failure.ConfigInvalid("subject")
+				return nil, fail.ConfigInvalid("subject")
 			}
 			subject = declared
 		}
@@ -318,7 +319,7 @@ func (g *ZitadelMCPGate) questions(p dialect.ZitadelPrincipal, mapping *coazMapp
 		action, _ := q["action"].(map[string]any)
 		name, _ := action["name"].(string)
 		if !ok || name == "" || subject.ID == "" {
-			return nil, failure.ConfigInvalid(CoazKey)
+			return nil, fail.ConfigInvalid(CoazKey)
 		}
 		context, _ := q["context"].(map[string]any)
 		out = append(out, authzen.ZitadelEvaluation{Subject: subject, Action: name, Resource: resource, Context: context})
@@ -373,7 +374,7 @@ func (g *ZitadelMCPGate) decide(w http.ResponseWriter, r *http.Request, p dialec
 		return deny(-32602, failure.CodeConfigInvalid)
 	}
 	if err != nil || len(answers) != len(questions) {
-		g.auth.Services().Logger.Error("the policy decision point gave no answer")
+		bridge.Internals(g.auth).Services.Logger.Error("the policy decision point gave no answer")
 		return deny(-32603, failure.CodePermissionMissing)
 	}
 	for _, a := range answers {

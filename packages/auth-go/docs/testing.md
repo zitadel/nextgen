@@ -14,7 +14,7 @@ token := issuer.Token(testkit.NewFakeUser("ada", testkit.WithRole("admin")), "ht
 
 ## Contract tests
 
-Each interface has one contract test. Run it against your own implementation.
+Most interfaces have a contract test. Run it against your own implementation.
 
 ```go
 testkit.TestCache(t, func(*testing.T) port.ZitadelCache { return port.NewMemoryCache(time.Now, 0) })

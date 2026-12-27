@@ -16,6 +16,8 @@ use Zitadel\Auth\Symfony\Security\ZitadelToken;
  * Gives a controller argument of the type `ZitadelPrincipal` the caller that the firewall
  * accepted, and one of the type `ZitadelUserSession` the session of that caller. A nullable
  * argument gets null when there is none.
+ *
+ * @internal
  */
 final readonly class ZitadelPrincipalResolver implements ValueResolverInterface
 {

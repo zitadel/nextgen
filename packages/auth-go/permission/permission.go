@@ -8,6 +8,7 @@ import (
 	"go.zitadel.com/auth/dialect"
 	"go.zitadel.com/auth/failure"
 	"go.zitadel.com/auth/identifier"
+	"go.zitadel.com/auth/internal/fail"
 )
 
 // ZitadelSubject is what is asked for: Role, Scope or Action.
@@ -76,7 +77,7 @@ func (ZitadelRoleDecider) Decide(_ context.Context, questions []ZitadelQuestion)
 	for i, q := range questions {
 		role, ok := q.Subject.(Role)
 		if !ok || q.Object != nil {
-			return answers, failure.ConfigInvalid("decider")
+			return answers, fail.ConfigInvalid("decider")
 		}
 		team := q.Team
 		if team == "" {
@@ -96,7 +97,7 @@ func (ZitadelScopeDecider) Decide(_ context.Context, questions []ZitadelQuestion
 	for i, q := range questions {
 		scope, ok := q.Subject.(Scope)
 		if !ok || q.Object != nil {
-			return answers, failure.ConfigInvalid("decider")
+			return answers, fail.ConfigInvalid("decider")
 		}
 		answers[i].Allowed = !q.Principal.IsZero() && q.Principal.HasScope(identifier.ZitadelScope(scope))
 	}
@@ -133,7 +134,7 @@ func Decide(ctx context.Context, own ZitadelDecider, questions []ZitadelQuestion
 		return answers, nil
 	}
 	if own == nil {
-		return make([]ZitadelAnswer, len(questions)), failure.ConfigInvalid("decider")
+		return make([]ZitadelAnswer, len(questions)), fail.ConfigInvalid("decider")
 	}
 	decided, err := own.Decide(ctx, rest)
 	if err != nil || len(decided) != len(rest) {

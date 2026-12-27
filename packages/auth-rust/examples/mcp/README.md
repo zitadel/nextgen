@@ -1,4 +1,4 @@
-# mcp
+# Secure an MCP server
 
 Run `make demo` in this folder. It starts everything, walks you through the demo and stops everything at the end.
 
@@ -26,3 +26,28 @@ python3 todo.py
 ```
 
 Press Ctrl+C in the server terminal to stop it. Then run `docker compose down`.
+
+## What the server protects
+
+| Tool | Rule |
+| --- | --- |
+| `whoami` | a valid token |
+| `list_todos` | the scope `todos:read` |
+| `add_todo` | the policy `can_add_todo` on the list |
+| `delete_todo` | the policy `can_delete_todo` on the list, and the tool refuses a to-do of another list |
+
+The example sets `visible_to_everyone(true)`, so a client sees all tools before the login. A call still needs a token and passes the rules. Do not copy this setting if your tool names must stay private.
+
+## Check without a token
+
+With the server running, the metadata answers 200 and a tool call answers 401.
+
+```sh
+curl -i http://localhost:3002/.well-known/oauth-protected-resource/mcp
+```
+
+```sh
+curl -i http://localhost:3002/mcp -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_todos","arguments":{}}}'
+```
+
+The [guide](../../docs/mcp.md) explains each rule.

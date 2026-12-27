@@ -10,6 +10,8 @@ use Zitadel\Auth\Port\ZitadelCacheInterface;
 
 /**
  * The cache of Laravel. Use a store that all processes share.
+ *
+ * @internal
  */
 final readonly class ZitadelLaravelCache implements ZitadelCacheInterface
 {

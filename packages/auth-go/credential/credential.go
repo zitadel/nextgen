@@ -9,8 +9,8 @@ import (
 	"net/url"
 	"time"
 
-	"go.zitadel.com/auth/failure"
 	"go.zitadel.com/auth/identifier"
+	"go.zitadel.com/auth/internal/fail"
 	"go.zitadel.com/auth/jose"
 )
 
@@ -75,7 +75,7 @@ func SecretInBody() ZitadelSecretOption {
 // of the request.
 func NewSecretCredential(clientID identifier.ZitadelClientID, secret ZitadelSecret, opts ...ZitadelSecretOption) (*ZitadelSecretCredential, error) {
 	if secret.IsZero() {
-		return nil, failure.ConfigInvalid("clientSecret")
+		return nil, fail.ConfigInvalid("clientSecret")
 	}
 	c := &ZitadelSecretCredential{clientID: clientID, secret: secret}
 	for _, o := range opts {
@@ -111,7 +111,7 @@ type ZitadelSignedCredential struct{ signer jose.ZitadelSigner }
 // NewSignedCredential needs the signer.
 func NewSignedCredential(signer jose.ZitadelSigner) (*ZitadelSignedCredential, error) {
 	if signer == nil {
-		return nil, failure.ConfigInvalid("signer")
+		return nil, fail.ConfigInvalid("signer")
 	}
 	return &ZitadelSignedCredential{signer: signer}, nil
 }

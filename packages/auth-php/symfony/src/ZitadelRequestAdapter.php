@@ -22,6 +22,8 @@ use Zitadel\Auth\Session\ZitadelUserSession;
  * Converts between the requests and responses of Symfony and of PSR-7.
  *
  * The session and the principal travel in the request attributes named by their classes.
+ *
+ * @internal
  */
 final readonly class ZitadelRequestAdapter
 {

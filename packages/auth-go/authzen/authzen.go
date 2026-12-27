@@ -18,6 +18,8 @@ import (
 
 	"go.zitadel.com/auth"
 	"go.zitadel.com/auth/failure"
+	"go.zitadel.com/auth/internal/bridge"
+	"go.zitadel.com/auth/internal/fail"
 	"go.zitadel.com/auth/internal/wire"
 	"go.zitadel.com/auth/permission"
 	"go.zitadel.com/auth/proof"
@@ -89,27 +91,27 @@ func secure(address string) bool {
 // New returns a decider. It makes no call until the first question.
 func New(a *auth.ZitadelAuth, cfg ZitadelAuthZenConfig) (*ZitadelAuthZenDecider, error) {
 	if a == nil {
-		return nil, failure.ConfigInvalid("auth")
+		return nil, fail.ConfigInvalid("auth")
 	}
 	if cfg.MaxEvaluations == 0 {
 		cfg.MaxEvaluations = 20
 	}
 	if cfg.MaxEvaluations < 0 {
-		return nil, failure.ConfigInvalid("maxEvaluations")
+		return nil, fail.ConfigInvalid("maxEvaluations")
 	}
 	switch cfg.IDEncoding {
 	case "":
 		cfg.IDEncoding = IDEncodingNone
 	case IDEncodingNone, IDEncodingOpenFGA:
 	default:
-		return nil, failure.ConfigInvalid("idEncoding")
+		return nil, fail.ConfigInvalid("idEncoding")
 	}
-	services := a.Services()
+	services := bridge.Internals(a).Services
 	if cfg.Timeout <= 0 {
 		cfg.Timeout = services.Timeout
 	}
 	if cfg.Endpoint != "" && !secure(cfg.Endpoint) {
-		return nil, failure.ConfigInvalid("endpoint")
+		return nil, fail.ConfigInvalid("endpoint")
 	}
 	if cfg.TokenSource == nil {
 		source, err := a.Tokens().Service(nil)
@@ -168,7 +170,7 @@ func (d *ZitadelAuthZenDecider) endpoints(ctx context.Context) (string, string, 
 	}
 	address, err := configurationURL(d.issuer)
 	if err != nil {
-		return "", "", failure.ConfigInvalid("issuer", failure.Cause(err))
+		return "", "", fail.ConfigInvalid("issuer", failure.Cause(err))
 	}
 	status, err := d.call(ctx, http.MethodGet, address, "", nil, &doc)
 	if err != nil {
@@ -178,10 +180,10 @@ func (d *ZitadelAuthZenDecider) endpoints(ctx context.Context) (string, string, 
 		return "", "", fmt.Errorf("authzen: no configuration of the decision point (status %d)", status)
 	}
 	if strings.TrimSuffix(doc.PDP, "/") != strings.TrimSuffix(d.issuer, "/") {
-		return "", "", failure.ConfigInvalid("policy_decision_point")
+		return "", "", fail.ConfigInvalid("policy_decision_point")
 	}
 	if !secure(doc.One) || (doc.All != "" && !secure(doc.All)) {
-		return "", "", failure.ConfigInvalid("authzen configuration")
+		return "", "", fail.ConfigInvalid("authzen configuration")
 	}
 	d.one, d.all = doc.One, doc.All
 	return d.one, d.all, nil
@@ -277,7 +279,7 @@ func (d *ZitadelAuthZenDecider) evaluate(ctx context.Context, semantic string, q
 		return answers, nil
 	}
 	if len(questions) > d.config.MaxEvaluations {
-		return answers, failure.ConfigInvalid("maxEvaluations")
+		return answers, fail.ConfigInvalid("maxEvaluations")
 	}
 	ctx, cancel := context.WithTimeout(ctx, d.config.Timeout)
 	defer cancel()
@@ -346,7 +348,7 @@ func (d *ZitadelAuthZenDecider) Decide(ctx context.Context, questions []permissi
 	for i, q := range questions {
 		action, ok := q.Subject.(permission.ZitadelAction)
 		if !ok || q.Object == nil || q.Principal.IsZero() {
-			return make([]permission.ZitadelAnswer, len(questions)), failure.ConfigInvalid("decider")
+			return make([]permission.ZitadelAnswer, len(questions)), fail.ConfigInvalid("decider")
 		}
 		list[i] = ZitadelEvaluation{
 			Subject:  ZitadelEntity{Type: "identity", ID: string(q.Principal.ID())},

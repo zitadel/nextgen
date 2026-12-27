@@ -2,9 +2,21 @@
 
 Feature `mcp` has a gate in front of an MCP server and a client for MCP servers. It works with `rmcp` 3.
 
-## Gate
+## Secure an MCP server
+
+An MCP server gives tools to AI agents. The gate stands in front of your `rmcp` server. It checks the token and the rules of each request before the server sees it. This guide adds login first, then rules for each tool, then finer checks. A runnable server with all of this is in [`examples/mcp`](../examples/mcp/README.md).
+
+## What you need
+
+- A ZITADEL application for the MCP server, with its issuer, client ID and, for a confidential application, its secret. Put them in `ZITADEL_ISSUER`, `ZITADEL_CLIENT_ID` and `ZITADEL_CLIENT_SECRET`.
+- The public address of the endpoint, for example `https://mcp.example.com/mcp`. It is the resource address, and a token must have it as its audience.
+- The crate with the feature: `zitadel-auth = { version = "0.1", features = ["mcp"] }`, and `rmcp` 3.
+- For rules about single objects, a policy server with the AuthZEN API.
+
+## Add authentication
 
 ```rust,ignore
+let auth = ZitadelAuth::builder(ZitadelAuthConfig::from_env(std::env::vars_os())?).build()?;
 let gate = ZitadelMcpGate::builder(&auth)
     .resource_url("https://mcp.example.com/mcp".parse()?)
     .build()?;
@@ -18,32 +30,76 @@ let app = Router::new()
     .route_service("/mcp", service);
 ```
 
+A call without a token gets 401. The answer has a `WWW-Authenticate` header that names the metadata document (RFC 9728), so a client can find the login server. Serve `gate.metadata()` at the address above, or the client cannot log in.
+
+The gate accepts users only. Add `.callers(..)` to accept services. A tool reads the caller with `mcp::caller(&parts)`.
+
 `serve` puts the gate in front of the server of `rmcp`. The factory gets the request, so it can build a different server for each caller. A session keeps the server that it was opened with. The gate checks every request of the session against the rules of that server, and the same server answers it. Tool rules come from the tools of the server. `ZitadelMcpServer::new(server)` holds the rules of prompts and resources with `.prompts(router)`, `.resource_rules(..)` and `.resource_mappings(..)`, so each server has its own.
 
-A tool, prompt or resource has its own rule in `_meta`, made with `mcp::rule(ZitadelAccess::new().scopes(["todos:delete"]))`. `.tools(router)` lists the scopes of those rules in the metadata. `mcp::coaz` asks a policy server about the arguments of a call.
+## Require scopes per tool
+
+A tool, prompt or resource has its own rule in `_meta`. Every listed scope is needed.
+
+```rust,ignore
+#[tool(
+    description = "Deletes a to-do.",
+    meta = mcp::rule(ZitadelAccess::new().scopes(["todos:delete"]))
+)]
+fn delete_todo(&self) -> String { /* .. */ }
+```
+
+Give the router to the gate with `.tools(Todos::tool_router())`, so that the metadata lists the scopes. A token without the scope gets 403 with `error="insufficient_scope"` and the scope to ask for.
+
+A rule can ask for more than scopes.
+
+| Rule | It asks for |
+| --- | --- |
+| `.roles(["editor"])` | one of these roles in the active team |
+| `.team(ZitadelTeamRule::required())` | an active team |
+| `.team(ZitadelTeamRule::argument("teamId"))` | the argument `teamId` names the active team |
+| `.login(ZitadelLoginRule::mfa().max_age_seconds(300))` | a second factor and a recent login, else 401 |
+| `ZitadelAccess::public()` | nothing, not even a token |
+
+A tool without a rule needs a valid token and nothing more.
+
+## Control who sees each tool
 
 By default a list shows a caller only the tools, prompts and resources that the rules of kind, role and team allow. A missing scope, a login rule or a team argument does not hide an entry, because the refusal of the call tells the client how to get it. With `.coaz(decider)` the gate also asks the policy about each tool, prompt and resource that it lists. The gate reads at most 100 pages of the server and returns them as one page, without `nextCursor`. An entry whose mapping reads the arguments of a call stays in the list, and so does a template, because the answer is only known at the call. The gate reads every answer of the server for these lists, not only the answer to a list request. Two requests with the same `id` can swap their answers, so this is necessary. An answer that the gate cannot read is an error. Without an answer of the policy the list is an error. A list without a token asks no policy. It shows the public entries, the entries that are visible to everyone and the entries that have no rule and no mapping. `anonymous_listing(false)` refuses such a list.
 
 You can choose who sees an entry. `ZitadelMcpGate::builder(..).visible_to_everyone(true)` lists every entry to every caller who can list, also to a caller without a token. A rule overrides this for its entry: `ZitadelAccess::new().visible_to_everyone(true)` or `(false)`, which is `visibleToEveryone` in `_meta`. With `false`, only a caller that the rule of kind, role and team allows sees the entry. Visibility never allows a call: the call of a shown entry is checked as before.
 
-## Policy server
+## Fine-grained authorization
+
+Scopes and roles do not say which object a caller can change. For that, the gate asks a policy server with the AuthZEN API before the tool runs. `mcp::coaz` maps the arguments of a call to that question: an action, the kind of the object and its ID.
+
+```rust,ignore
+#[tool(
+    description = "Deletes a to-do. Owners of the list can do this.",
+    meta = mcp::coaz(ZitadelCoazEvaluation::new("can_delete_todo", "list", "$params.arguments.listId"))
+)]
+fn delete_todo(&self, Parameters(old): Parameters<Removal>) -> String { /* .. */ }
+
+let decider = ZitadelAuthZenDecider::builder(&auth)
+    .endpoint("https://pdp.example.com")
+    .build()?;
+let gate = ZitadelMcpGate::builder(&auth)
+    .resource_url(address)
+    .tools(Todos::tool_router())
+    .coaz(decider)
+    .build()?;
+```
+
+A refusal is a JSON-RPC error with code `-32001` and HTTP status 200. If the policy server gives no answer, the call is refused with code `-32603`. The gate does not start when a tool has a mapping and the gate has no `.coaz(..)`.
+
+The gate checks only what the question names. In the example it checks the list, so the tool must still refuse a to-do of another list.
+
+OpenFGA answers the AuthZEN API. For a direct call to an OpenFGA server, add `.id_encoding(ZitadelIdEncoding::OpenFga)` to the decider. The [to-do demo](../../auth-testdata/demo/README.md) does this.
 
 With `.coaz(decider)` the gate asks the policy about each call of a caller with a token. The policy decides about a caller, so a call of an entry with a mapping needs a token and answers 401 without one. A list needs no token. A public entry without a mapping stays open.
 
 `ZitadelMcpServer::resource_mappings` sets the question for a resource or a resource template. A request for a resource with a mapping is an error without `.coaz(..)` on the gate. A resource whose URI has no `{` is a single resource. Another spelling of its URI, such as one with a query, a userinfo, a default port or a dot after the host, gets 403, also when a template matches it. One `subscriptions/listen` can name at most 19 resources.
 
-## Resource addresses
-
-The gate reads a resource URI as the client writes it. A URI that is not a key of your table must be in normal form. The gate answers 403 to these URIs:
-
-- a URI with a `.` or `..` host or segment, or with an empty segment inside the path
-- a URI with a backslash, a fragment or a control character
-- a URI that encodes a letter, a digit, a `/` or a `.`
-- a URI with an upper case scheme, or with an upper case web host
-
-A rule also applies to the same URI with or without a slash at the end, and with or without a slash before the host. A resource that matches no key of the table gets 403.
-
-## Bound tokens
+## Sender-bound tokens (DPoP)
 
 A gate can ask for a DPoP proof on each request with a token. See [stolen token protection](stolen-token-protection.md).
 
@@ -55,11 +111,58 @@ let gate = ZitadelMcpGate::builder(&auth).resource_url(address).proof(dpop).buil
 
 To require a proof for some entries only, allow bearer tokens and give those entries the rule `ZitadelAccess::new().proof(ZitadelProof::DPoP)`. To require it for every request, leave out `allow_bearer()` and add `anonymous_listing(false)`. The gate refuses to start without it. An entry with a DPoP rule needs a checker, else a call gets 500.
 
-## Sessions and origins
+## Sessions, origins and browser clients
 
 A session belongs to the caller who opened it. Another caller gets 404. An unknown session also gets 404. A session that was opened without a token goes to the first caller who sends a token with it, so a client can log in without a new session. After that, every other caller gets 404, also one without a token. The claim closes each `GET` stream that was opened without a token. A request without a token that the rules refuse gets 401 in every session. A caller without a token can also `GET` and `DELETE` a session that it opened, unless `anonymous_listing(false)` is set. `DELETE` answers 204. The gate keeps at most 1000 sessions without a token. The next one closes the session that was used longest ago, and that session then gets 404. A session without a token stops after 30 minutes without use.
 
 A request with an `Origin` header must name the origin of the server, or one of `allowed_origins`. Other origins get 403. The gate answers the CORS preflight of an accepted origin and sets the CORS headers of each answer, so you do not need a CORS layer. The preflight also allows the `Mcp-Param-` headers that the page asks for.
+
+A request with a `Host` header other than the host of the resource address gets 421. Behind a proxy that changes the host, list the hosts with `.hosts(..)`.
+
+## Try it
+
+Start the [example server](../examples/mcp/README.md). It listens at `http://localhost:3002/mcp`.
+
+The metadata document answers 200:
+
+```sh
+curl -i http://localhost:3002/.well-known/oauth-protected-resource/mcp
+```
+
+A tool call without a token answers 401 with a `WWW-Authenticate` header:
+
+```sh
+curl -i http://localhost:3002/mcp -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_todos","arguments":{}}}'
+```
+
+A page of another origin answers 403:
+
+```sh
+curl -i http://localhost:3002/mcp -H 'Origin: https://evil.example' -H 'Content-Type: application/json' -d '{}'
+```
+
+The calls with a token need a login and an MCP session. `python3 todo.py` in the [demo folder](../../auth-testdata/demo/README.md) does both and prints each answer.
+
+## Production checklist
+
+- Serve the endpoint over HTTPS, and give its public address to `resource_url`.
+- Keep the default audience. `.audiences(..)` lets the server accept tokens that other servers also accept.
+- Give every tool that changes data a rule or a mapping. Check inside the tool what the mapping does not name.
+- Keep `visible_to_everyone` off unless your tool names and descriptions can be public.
+- Set `anonymous_listing(false)` if a client without a token must see nothing.
+- With several servers, send the requests of one MCP session to the same server, because sessions are in memory. Give the DPoP replay guard a shared cache.
+- List in `allowed_origins` only the web pages that must reach the server.
+
+## Resource addresses
+
+The gate reads a resource URI as the client writes it. A URI that is not a key of your table must be in normal form. The gate answers 403 to these URIs:
+
+- a URI with a `.` or `..` host or segment, or with an empty segment inside the path
+- a URI with a backslash, a fragment or a control character
+- a URI that encodes a letter, a digit, a `/` or a `.`
+- a URI with an upper case scheme, or with an upper case web host
+
+A rule also applies to the same URI with or without a slash at the end, and with or without a slash before the host. A resource that matches no key of the table gets 403.
 
 ## Client
 

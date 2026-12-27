@@ -14,6 +14,7 @@ import (
 	"go.zitadel.com/auth/dialect"
 	"go.zitadel.com/auth/failure"
 	"go.zitadel.com/auth/identifier"
+	"go.zitadel.com/auth/internal/ids"
 	"go.zitadel.com/auth/internal/requestctx"
 	"go.zitadel.com/auth/jose"
 	"go.zitadel.com/auth/session"
@@ -196,7 +197,7 @@ func (u ZitadelFakeUser) principal() dialect.ZitadelPrincipal {
 	delete(c, "amr")
 	c["client_id"] = string(u.ID)
 	if len(u.Scopes) > 0 {
-		c["scope"] = strings.Join(identifier.Strings(u.Scopes), " ")
+		c["scope"] = strings.Join(ids.Strings(u.Scopes), " ")
 	}
 	p, err := dialect.NewV4().Principal(c, credential.ZitadelAccessToken{})
 	if err != nil {
@@ -211,7 +212,7 @@ func (u ZitadelFakeUser) Context(ctx context.Context) context.Context {
 	if u.Service {
 		return requestctx.WithPrincipal(ctx, u.principal())
 	}
-	return session.WithSession(ctx, u.Session())
+	return requestctx.WithSession(ctx, u.Session())
 }
 
 // Request is a request of the caller: its context is that of Context.

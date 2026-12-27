@@ -1,6 +1,7 @@
 use super::replay::ZitadelReplayGuard;
 use super::signature::{ZitadelProofChecker, ZitadelProofSender};
 use crate::credential::{ZitadelAccessToken, ZitadelSealer};
+use crate::failure::Invalid as _;
 use crate::failure::{Result, ZitadelAuthError};
 use crate::jose::{
     ZitadelAlgorithm, ZitadelClaims, ZitadelJwt, ZitadelPublicKey, ZitadelSigner,
@@ -126,9 +127,13 @@ impl ZitadelProofSender for ZitadelDPoPSender {
         let head = json!({"typ": PROOF_TYPE, "jwk": self.jwk});
         let proof = ZitadelJwt::sign(self.signer.as_ref(), head, &claims).await?;
         let headers = request.headers_mut();
-        headers.insert(PROOF_HEADER, HeaderValue::try_from(proof)?);
+        headers.insert(
+            PROOF_HEADER,
+            HeaderValue::try_from(proof).invalid("header")?,
+        );
         if let Some(token) = token {
-            let mut value = HeaderValue::try_from(format!("DPoP {}", token.reveal()))?;
+            let mut value =
+                HeaderValue::try_from(format!("DPoP {}", token.reveal())).invalid("header")?;
             value.set_sensitive(true);
             headers.insert(header::AUTHORIZATION, value);
         }
@@ -454,7 +459,7 @@ impl ZitadelDPoPChecker {
         let fresh = sealer.seal(NONCE_PURPOSE, now.as_secs().to_string().as_bytes())?;
         headers.insert(
             NONCE_HEADER,
-            HeaderValue::try_from(fresh).map_err(ZitadelAuthError::from)?,
+            HeaderValue::try_from(fresh).invalid("header")?,
         );
         if valid {
             Ok(headers)

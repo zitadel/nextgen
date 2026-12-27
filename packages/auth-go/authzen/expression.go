@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"strings"
 
-	"go.zitadel.com/auth/failure"
+	"go.zitadel.com/auth/internal/fail"
 )
 
 // ZitadelExpressionEvaluator fills the $ expressions of a COAZ mapping. The
@@ -48,7 +48,7 @@ func (ZitadelCELSubset) Check(expression string) error {
 	if _, ok := literal(expression); ok || selection.MatchString(expression) {
 		return nil
 	}
-	return failure.ConfigInvalid("coaz expression")
+	return fail.ConfigInvalid("coaz expression")
 }
 
 // Evaluate implements ZitadelExpressionEvaluator.
@@ -71,7 +71,7 @@ func (s ZitadelCELSubset) Evaluate(expression string, token, params map[string]a
 			if m[1] == "?" {
 				return nil, false, nil
 			}
-			return nil, false, failure.ConfigInvalid("coaz expression")
+			return nil, false, fail.ConfigInvalid("coaz expression")
 		}
 		value = next
 	}

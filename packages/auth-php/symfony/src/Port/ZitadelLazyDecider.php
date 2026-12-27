@@ -12,6 +12,8 @@ use Zitadel\Auth\ZitadelAuth;
 /**
  * The AuthZEN decision point of `zitadel.authzen`, built at the first question: it needs the
  * Zitadel object, which itself holds the decider, and it reads the metadata of the login server.
+ *
+ * @internal
  */
 final class ZitadelLazyDecider implements ZitadelDeciderInterface
 {

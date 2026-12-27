@@ -18,6 +18,7 @@ import (
 	"go.zitadel.com/auth/config"
 	"go.zitadel.com/auth/credential"
 	"go.zitadel.com/auth/identifier"
+	"go.zitadel.com/auth/internal/ids"
 	"go.zitadel.com/auth/internal/wire"
 	"go.zitadel.com/auth/jose"
 )
@@ -118,7 +119,7 @@ func (f *ZitadelFakeIssuer) accessClaims(user ZitadelFakeUser, audience string) 
 		"iat": float64(now.Unix()), "exp": float64(now.Add(time.Hour).Unix()),
 	})
 	if len(user.Scopes) > 0 {
-		c["scope"] = strings.Join(identifier.Strings(user.Scopes), " ")
+		c["scope"] = strings.Join(ids.Strings(user.Scopes), " ")
 	}
 	return c
 }

@@ -20,6 +20,8 @@ use Zitadel\Auth\Session\ZitadelUserSessionStoreInterface;
  *
  * Bind it to `ZitadelUserSessionStoreInterface` to keep sessions on the server. Use a cache that
  * all processes share and that does not drop entries before they expire.
+ *
+ * @internal
  */
 final readonly class ZitadelLaravelSessionStore implements ZitadelUserSessionStoreInterface, ZitadelSessionIndexInterface
 {

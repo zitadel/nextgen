@@ -15,6 +15,8 @@ use Zitadel\Auth\Port\ZitadelLockerInterface;
 
 /**
  * The locks of the cache of Laravel.
+ *
+ * @internal
  */
 final readonly class ZitadelLaravelLocker implements ZitadelLockerInterface
 {

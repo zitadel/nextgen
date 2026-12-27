@@ -19,6 +19,12 @@ async function setup() {
 }
 
 describe("RouteConfiguration", () => {
+  it("keeps the internal parts out of the public module", async () => {
+    const found = Object.keys(await import("../../src/middleware/index.ts"));
+    for (const name of ["ZitadelRouteHandler"]) {
+      expect(found).not.toContain(name);
+    }
+  });
   const receiver = { receive: async () => new Response() };
 
   it.each([

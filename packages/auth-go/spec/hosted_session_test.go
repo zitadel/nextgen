@@ -32,7 +32,7 @@ func TestASessionThatTheServerHoldsIsRead(t *testing.T) {
 	}
 	source := hosted.ForServer(address, true)
 	r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
-	r.AddCookie(&http.Cookie{Name: source.CookieName(), Value: "token"})
+	r.AddCookie(&http.Cookie{Name: "zitadel_session_p1", Value: "token"})
 	s, found, err := source.Load(r)
 	if err != nil || !found || s.UserID != "ada" {
 		t.Fatal(found, err)
@@ -57,7 +57,7 @@ func TestASessionOfAnotherProjectIsRefused(t *testing.T) {
 	}
 	source := hosted.ForServer(address, true)
 	r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
-	r.AddCookie(&http.Cookie{Name: source.CookieName(), Value: "token"})
+	r.AddCookie(&http.Cookie{Name: "zitadel_session_p1", Value: "token"})
 	if s, found, _ := source.Load(r); found {
 		t.Fatal(s)
 	}

@@ -193,7 +193,7 @@ func (r ZitadelGuardResult) Context(ctx context.Context) context.Context {
 		ctx = requestctx.WithPrincipal(ctx, p)
 	}
 	if s, ok := r.Session(); ok {
-		ctx = session.WithSession(ctx, *s)
+		ctx = requestctx.WithSession(ctx, *s)
 	}
 	return ctx
 }
