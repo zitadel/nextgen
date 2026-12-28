@@ -24,6 +24,9 @@ final readonly class Transport
 {
     private const int MAX_BYTES = 1_048_576;
 
+    /** The time that the whole answer of a host that is not trusted can take. */
+    private const float TIMEOUT_SECONDS = 30.0;
+
     private ClientInterface $pinned;
 
     /**
@@ -38,6 +41,7 @@ final readonly class Transport
         private array $trustedHosts = [],
         ?\Closure $resolve = null,
         ?\Closure $connect = null,
+        private float $timeout = self::TIMEOUT_SECONDS,
     ) {
         $this->pinned = new PinnedClient($http, $resolve, $connect);
     }
@@ -71,8 +75,10 @@ final readonly class Transport
      */
     public function send(RequestInterface $request): array
     {
+        $host = $request->getUri()->getHost();
+        $deadline = in_array($host, $this->trustedHosts, true) ? INF : microtime(true) + $this->timeout;
         try {
-            $response = $this->client($request->getUri()->getHost())->sendRequest($request);
+            $response = $this->client($host)->sendRequest($request);
         } catch (ClientExceptionInterface $e) {
             throw new ZitadelServerUnavailableException('The server cannot be reached.', $e);
         }
@@ -86,6 +92,9 @@ final readonly class Transport
         $stream = $response->getBody();
         $body = '';
         while (!$stream->eof() && strlen($body) <= self::MAX_BYTES) {
+            if (microtime(true) >= $deadline) {
+                throw new ZitadelServerUnavailableException('The server answers too slowly.');
+            }
             $body .= $stream->read(8192);
         }
         if (strlen($body) > self::MAX_BYTES) {
