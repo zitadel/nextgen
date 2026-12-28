@@ -256,7 +256,7 @@ func (g *ZitadelResourceGuard) decide(r *http.Request) guard.ZitadelGuardResult 
 		return g.refuse(http.StatusUnauthorized, scheme, "invalid_token", failure.CodeTokenInvalid, err, nil)
 	}
 	principal, err := g.resource.Verify(r.Context(), token)
-	if code := failure.CodeOf(err); code == failure.CodeServerUnavailable || code == failure.CodeStoreUnavailable || code == failure.CodeServerRefused {
+	if code := failure.CodeOf(err); code == failure.CodeServerUnavailable || code == failure.CodeStoreUnavailable || code == failure.CodeServerRefused || code == failure.CodeConfigInvalid {
 		return guard.Refuse(code.HTTPStatus(), code, guard.WithCause(err))
 	}
 	if err != nil {

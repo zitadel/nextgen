@@ -238,6 +238,22 @@ func TestRolesNeedEveryRole(t *testing.T) {
 	}
 }
 
+type brokenVerifier struct{}
+
+func (brokenVerifier) Verify(context.Context, credential.ZitadelAccessToken, dialect.ZitadelExpectation) (dialect.ZitadelPrincipal, error) {
+	return dialect.ZitadelPrincipal{}, failure.New(failure.CodeConfigInvalid, failure.Field("issuer"))
+}
+
+func TestAConfigErrorIsNotAClientError(t *testing.T) {
+	t.Parallel()
+	a := newApp(t)
+	a.parts.Local = brokenVerifier{}
+	token := a.issuer.Token(testkit.NewFakeUser("ada"), api)
+	if w := a.call(t, "/", []string{"Bearer " + token}); w.Code != http.StatusInternalServerError {
+		t.Error(w.Code)
+	}
+}
+
 func TestEveryChallengeNamesTheScopes(t *testing.T) {
 	t.Parallel()
 	a := newApp(t)
