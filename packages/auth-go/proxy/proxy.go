@@ -168,12 +168,20 @@ func WithLoginPath(path string) ZitadelProxyOption {
 	return func(p *ZitadelHostedProxy) { p.loginPath = path }
 }
 
+// WithClientAddress reads the address that a request came from, such as from a
+// header of a platform. Without it, or when it returns an empty string, the
+// address of the connection is used.
+func WithClientAddress(address func(*http.Request) string) ZitadelProxyOption {
+	return func(p *ZitadelHostedProxy) { p.clientAddress = address }
+}
+
 // ZitadelHostedProxy is the handler of the reserved path and of WellKnownPath.
 type ZitadelHostedProxy struct {
-	hosted    bridge.HostedSession
-	app       *url.URL
-	loginPath string
-	proxy     *httputil.ReverseProxy
+	hosted        bridge.HostedSession
+	app           *url.URL
+	loginPath     string
+	clientAddress func(*http.Request) string
+	proxy         *httputil.ReverseProxy
 }
 
 // NewHostedProxy needs the hosted session, the address of ZITADEL and the
@@ -237,10 +245,7 @@ func (p *ZitadelHostedProxy) call(r *http.Request) call {
 		app = &url.URL{Scheme: scheme, Host: host}
 	}
 	own, shared := p.hosted.Cookies(r)
-	peer, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil {
-		peer = r.RemoteAddr
-	}
+	peer := p.peer(r)
 	c := call{request: r, path: path, headers: ZitadelProxyHeaders{
 		AppCookie: own, App: app, LoginPath: p.loginPath, Peer: peer, Trusted: p.hosted.TrustsForwardedHeaders(),
 	}}
@@ -250,6 +255,20 @@ func (p *ZitadelHostedProxy) call(r *http.Request) call {
 		}
 	}
 	return c
+}
+
+// peer is the address that the request came from.
+func (p *ZitadelHostedProxy) peer(r *http.Request) string {
+	if p.clientAddress != nil {
+		if address := p.clientAddress(r); address != "" {
+			return address
+		}
+	}
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	return host
 }
 
 // isSession reports whether a path names an operation on the sessions of the
