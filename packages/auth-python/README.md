@@ -26,6 +26,19 @@ uv add "zitadel-auth[fastapi] @ file:///path/to/packages/auth-python"
 | `ZITADEL_REDIRECT_URL`, `ZITADEL_SECRET`, `ZITADEL_SESSION_IDLE`, `ZITADEL_SESSION_MAX` | web login; the durations are seconds |
 | `ZITADEL_URL`, `ZITADEL_PROJECT_ID`, `ZITADEL_PROJECT_SECRET` | the hosted mode, instead of a client ID |
 
+## Supported frameworks
+
+| Framework | Module in `zitadel_auth.integrations` | Tested |
+| --- | --- | --- |
+| FastAPI | `fastapi`: `install(app, auth)`, `Depends(require(guard))` | Yes |
+| Starlette | `starlette`: the same two functions | Through FastAPI |
+| Flask | `flask`: `install(app, auth)`, `@require(guard)`, caller in `flask.g.zitadel` | Yes |
+| Django | `django`: `ZitadelDjangoMiddleware` with `settings.ZITADEL_AUTH`, `@require(guard)` | `require` only, not the middleware |
+| Any ASGI server | `asgi`: `ZitadelAsgiMiddleware(app, auth)` | Through FastAPI |
+| Any WSGI server | `wsgi`: `ZitadelWsgi(auth, app)`, `guarded(guard, app)` | Through Flask |
+
+"Tested" means that a test of this repository runs the framework. "Compiled only" means that the adapter is built but no test runs it.
+
 ## Web applications
 
 ```python
@@ -45,14 +58,6 @@ install(app, auth)  # serves /auth/login, the callback and logout
 def me(context: ZitadelGuardContext = Depends(require(auth.guards.login()))) -> str:
     return str(context.principal.id)
 ```
-
-| Framework | Module in `zitadel_auth.integrations` |
-| --- | --- |
-| FastAPI, Starlette | `fastapi`, `starlette`: `install(app, auth)`, `Depends(require(guard))` |
-| Flask | `flask`: `install(app, auth)`, `@require(guard)`, caller in `flask.g.zitadel` |
-| Django | `django`: `ZitadelDjangoMiddleware` with `settings.ZITADEL_AUTH`, `@require(guard)` |
-| Any ASGI | `asgi`: `ZitadelAsgiMiddleware(app, auth)` |
-| Any WSGI | `wsgi`: `ZitadelWsgi(auth, app)`, `guarded(guard, app)` |
 
 Logout is a `POST`.
 
