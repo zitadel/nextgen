@@ -14,11 +14,13 @@ For an MCP server, also require `mcp/sdk:^0.10`.
 
 ## Supported frameworks
 
-| Framework | Package |
-| --- | --- |
-| Every PSR-15 framework, such as Slim or Mezzio | `zitadel/auth` (built in) |
-| Laravel 12 and 13 | [`zitadel/auth-laravel`](laravel/README.md) |
-| Symfony 7.4 and 8.1 or later | [`zitadel/auth-symfony`](symfony/README.md) |
+| Framework | Package | Tested |
+| --- | --- | --- |
+| Laravel 12 and 13 | [`zitadel/auth-laravel`](laravel/README.md) | Yes |
+| Symfony 7.4 and 8.1 or later | [`zitadel/auth-symfony`](symfony/README.md) | Yes |
+| Other PSR-15 frameworks, such as Slim or Mezzio | `zitadel/auth` (built in) | The PSR-15 classes, not inside these frameworks |
+
+"Tested" means that a test of this repository runs the framework. "Compiled only" means that the adapter is built but no test runs it.
 
 MCP support is part of `zitadel/auth`.
 
