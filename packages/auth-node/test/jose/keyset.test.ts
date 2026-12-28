@@ -149,3 +149,26 @@ describe("KeySetUnavailable", () => {
     expect(fetch).toHaveBeenCalledTimes(2);
   });
 });
+
+describe("KeySetWaitingOnACachedLoad", () => {
+  it("reads the server for a key that the shared cache does not have", async () => {
+    const jwk = (await fakeSigner()).publicKey().jwk;
+    const services = createServices();
+    let kids = ["1"];
+    let requests = 0;
+    const counted = {
+      ...services,
+      fetch: async () => {
+        requests += 1;
+        return Response.json({ keys: kids.map((kid) => ({ ...jwk, kid })) });
+      },
+    };
+    const address = "https://d.example/keys";
+    await new ZitadelKeySet(address, counted).keys("1");
+    kids = ["1", "2"];
+    const second = new ZitadelKeySet(address, counted);
+    const [, found] = await Promise.all([second.keys("1"), second.keys("2")]);
+    expect(found.map((key) => key.keyId)).toEqual(["1", "2"]);
+    expect(requests).toBe(2);
+  });
+});
