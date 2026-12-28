@@ -2,12 +2,12 @@
 
 # The guided demo.
 demo:
-	@../demo/run.sh go demo
+	@./demo/run.sh go demo
 
 # Only the servers, for your own MCP client.
 serve:
-	@../demo/run.sh go serve
+	@./demo/run.sh go serve
 
 # The automatic run of the same story.
 check:
-	@../demo/run.sh go check
+	@./demo/run.sh go check
