@@ -237,7 +237,11 @@ func (g *ZitadelResourceGuard) Decide(r *http.Request) guard.ZitadelGuardResult 
 	if result.Allowed() {
 		outcome = "proceed"
 	}
-	end(result.Cause(),
+	cause := result.Cause()
+	if cause == nil && !result.Allowed() && result.Code() != "" {
+		cause = failure.New(result.Code())
+	}
+	end(cause,
 		telemetry.ZitadelAttribute{Key: telemetry.AttributeGuardName, Value: "resource"},
 		telemetry.ZitadelAttribute{Key: telemetry.AttributeGuardResult, Value: outcome})
 	return result

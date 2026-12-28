@@ -1,6 +1,7 @@
 package auth_test
 
 import (
+	"bytes"
 	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
@@ -8,6 +9,7 @@ import (
 	"errors"
 	"go.zitadel.com/auth/failure"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
@@ -151,6 +153,27 @@ func TestCrossSiteLogoutIsRefused(t *testing.T) {
 			t.Error("a receiver on the logout route", err)
 		}
 	})
+}
+
+func TestARefusedRequestIsLoggedWithoutItsToken(t *testing.T) {
+	t.Parallel()
+	var logs bytes.Buffer
+	_, _, a := serve(t, auth.WithLogger(slog.New(slog.NewTextHandler(&logs, nil))))
+	api, err := a.Resource("https://orders.example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := httptest.NewRequest(http.MethodGet, "/", nil)
+	r.Header.Set("Authorization", "Bearer secret-token-value")
+	if api.Guard().Decide(r).Allowed() {
+		t.Fatal("allowed")
+	}
+	if n := strings.Count(logs.String(), "a request was refused"); n != 1 {
+		t.Error(n, logs.String())
+	}
+	if strings.Contains(logs.String(), "secret-token-value") {
+		t.Error(logs.String())
+	}
 }
 
 func TestProtectedAPI(t *testing.T) {
