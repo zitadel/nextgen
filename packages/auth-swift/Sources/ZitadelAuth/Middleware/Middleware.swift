@@ -115,12 +115,27 @@ public struct ZitadelRouteHandler: Sendable {
         self.hosted = hosted
     }
 
+    // The routes of the hosted login have fixed paths.
+    private var callback: String? { proxy != nil ? nil : redirectURL.flatMap(ZitadelURL.init)?.path }
+
+    private var base: String {
+        callback.map { String($0[...($0.lastIndex(of: "/") ?? $0.startIndex)]) } ?? "/auth/"
+    }
+
+    /// Whether a request for `path` belongs to these routes, so that an adapter passes it here.
+    public func owns(_ path: String) -> Bool {
+        if proxy != nil,
+            path.hasPrefix("\(ZitadelHostedProxy.path)/") || path.hasPrefix(ZitadelHostedProxy.wellKnownPath)
+        {
+            return true
+        }
+        let names = ["login", "logout", "logout/callback"] + receivers.keys
+        return path == callback || names.contains { path == base + $0 }
+    }
+
     public func handle(_ request: ZitadelHttpRequest) async -> ZitadelHttpResponse {
         if let host = request.headers["host"], badHost(host) { return ZitadelHttpResponse(status: 400) }
         guard let url = request.address else { return ZitadelHttpResponse(status: 404) }
-        // The routes of the hosted login have fixed paths.
-        let callback = proxy != nil ? nil : redirectURL.flatMap(ZitadelURL.init)?.path
-        let base = callback.map { String($0[...($0.lastIndex(of: "/") ?? $0.startIndex)]) } ?? "/auth/"
         let path = url.path
         func route(_ name: String, _ method: String) -> Bool { path == base + name && request.method == method }
         if let proxy,

@@ -1,5 +1,6 @@
 package com.zitadel.auth.jaxrs;
 
+import com.zitadel.auth.identifier.ZitadelRole;
 import com.zitadel.auth.dialect.ZitadelPrincipal;
 import com.zitadel.auth.session.ZitadelUserSession;
 import jakarta.ws.rs.core.SecurityContext;
@@ -25,7 +26,7 @@ public record ZitadelCaller(ZitadelPrincipal principal, ZitadelUserSession sessi
 
             @Override
             public boolean isUserInRole(String role) {
-                return principal.roles().stream().anyMatch(found -> found.value().equals(role));
+                return principal.holds(ZitadelRole.of(role), principal.team());
             }
 
             @Override

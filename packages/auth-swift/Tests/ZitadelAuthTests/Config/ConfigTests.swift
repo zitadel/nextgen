@@ -96,6 +96,8 @@ private func base() throws -> ZitadelAuthConfig {
     try good.check()
     let changes: [(String, (inout ZitadelAuthConfig) throws -> Void)] = [
         ("redirectUrl", { $0.redirectURL = "http://app.example/cb" }),
+        ("redirectUrl", { $0.redirectURL = "https://app.example/cb#part" }),
+        ("redirectUrl", { $0.redirectURL = "https://app.example/cb#" }),
         ("secrets", { $0.secrets = [try ZitadelSecret("short")] }),
         ("lifetime.max", { $0.lifetime = ZitadelLifetime(idleSeconds: 10, maxSeconds: 5) }),
         ("redirectUrl", { $0.redirectURL = nil }),

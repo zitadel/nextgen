@@ -86,4 +86,36 @@ class ZitadelGuardFilterTest {
         });
         assertEquals("2 book,pen", read.get());
     }
+
+    @Test
+    void sharesTheSessionOfTheFilterInFrontAndSetsItsCookieOnce() throws Exception {
+        var attributes = new java.util.HashMap<String, Object>();
+        var written = new java.util.ArrayList<String>();
+        var request = fake(HttpServletRequest.class, (method, arguments) -> switch (method) {
+            case "getMethod" -> "GET";
+            case "getRequestURL" -> new StringBuffer("https://app.example.com/a");
+            case "getHeaderNames" -> Collections.emptyEnumeration();
+            case "getAttribute" -> attributes.get((String) arguments[0]);
+            case "setAttribute" -> attributes.put((String) arguments[0], arguments[1]);
+            default -> null;
+        });
+        var response = fake(HttpServletResponse.class, (method, arguments) -> switch (method) {
+            case "getHeaders" -> written;
+            case "addHeader" -> {
+                written.add((String) arguments[1]);
+                yield null;
+            }
+            default -> null;
+        });
+        var seen = new java.util.ArrayList<Object>();
+        var filter = new ZitadelGuardFilter((found, context) -> {
+            seen.add(context);
+            return ZitadelProceed.anonymous();
+        });
+        filter.doFilter(request, response, (a, b) -> {
+        });
+        filter.doFilter(request, response, (a, b) -> {
+        });
+        assertSame(seen.get(0), seen.get(1));
+    }
 }

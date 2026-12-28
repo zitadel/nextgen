@@ -1,0 +1,178 @@
+import Foundation
+import Testing
+import ZitadelAuthTestKit
+
+@testable import ZitadelAuth
+
+/// A key set endpoint that the test can change.
+private actor Server {
+    var answers: [ZitadelHttpResponse] = []
+    var kids: [String] = []
+    private(set) var requests = 0
+    private let jwk: ZitadelJSONObject
+
+    init(_ kids: [String] = ["key-1"]) throws {
+        jwk = try zitadelFakeSigner().publicKey().jwk
+        self.kids = kids
+    }
+
+    func publish(_ kids: [String]) { self.kids = kids }
+    func answer(_ responses: ZitadelHttpResponse...) { answers = responses }
+
+    func next() -> ZitadelHttpResponse {
+        requests += 1
+        if answers.count > 1 { return answers.removeFirst() }
+        if let fixed = answers.first { return fixed }
+        return .json(["keys": .array(kids.map { key($0) })])
+    }
+
+    func key(_ kid: String) -> ZitadelJSON {
+        var out = jwk
+        out["kid"] = .string(kid)
+        return .object(out)
+    }
+}
+
+private func services(
+    _ server: Server, clock: ZitadelFixedClock = ZitadelFixedClock(), cache: (any ZitadelCache)? = nil
+) -> ZitadelServices {
+    ZitadelServices(http: ZitadelClosureHttpClient { _ in await server.next() }, clock: clock, cache: cache)
+}
+
+private struct Setup {
+    let server: Server
+    let clock = ZitadelFixedClock()
+    let set: ZitadelKeySet
+
+    init() throws {
+        server = try Server()
+        set = ZitadelKeySet(url: "https://a.example/keys", services: services(server, clock: clock))
+    }
+}
+
+private func code(_ set: ZitadelKeySet, _ keyId: String? = nil) async -> String? {
+    await errorCode { _ = try await set.keys(keyId) }
+}
+
+@Suite private struct FixedKeySet {
+    @Test func takesTheKeyOfAFixedList() async throws {
+        let signer = zitadelFakeSigner(keyId: "a")
+        let jwt = ZitadelJwt(clock: ZitadelFixedClock())
+        let token = try await jwt.sign(["exp": ZitadelJSON(1_767_225_610)], signer: signer)
+        let key = try signer.publicKey()
+        #expect(await errorCode { _ = try await jwt.verify(token, keys: { _ in [key] }) } == nil)
+        let another = ZitadelPublicKey(jwk: key.jwk, algorithm: "RS256", keyId: key.keyId)
+        #expect(await errorCode { _ = try await jwt.verify(token, keys: { _ in [another] }) } == "token_invalid")
+    }
+}
+
+@Suite private struct KeySetCachesAndLimitsRequests {
+    @Test func cachesTheKeysAndLimitsReadsForUnknownKeyIds() async throws {
+        let setup = try Setup()
+        _ = try await setup.set.keys("key-1")
+        _ = try await setup.set.keys("key-1")
+        _ = try await setup.set.keys("other")
+        #expect(await setup.server.requests == 1)
+        setup.clock.advance(29)
+        _ = try await setup.set.keys("other")
+        #expect(await setup.server.requests == 1)
+        setup.clock.advance(2)
+        _ = try await setup.set.keys("other")
+        #expect(await setup.server.requests == 2)
+    }
+
+    @Test(arguments: [(599.0, 1), (601.0, 2)])
+    func readsKnownKeysAgain(_ seconds: Double, _ reads: Int) async throws {
+        let setup = try Setup()
+        _ = try await setup.set.keys("key-1")
+        setup.clock.advance(seconds)
+        _ = try await setup.set.keys("key-1")
+        // The read that renews known keys runs behind the answer.
+        for _ in 0..<100 where await setup.server.requests < reads { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(await setup.server.requests == reads)
+    }
+}
+
+@Suite private struct KeySetFetchesARotatedKeyAfterTheSharedCache {
+    private let address = "https://c.example/keys"
+
+    private func shared() throws -> (Server, ZitadelServices) {
+        let server = try Server(["old"])
+        return (server, services(server, cache: try ZitadelMemoryCache()))
+    }
+
+    @Test func letsASecondKeySetStartWithoutARequest() async throws {
+        let (server, services) = try shared()
+        _ = try await ZitadelKeySet(url: address, services: services).keys("old")
+        _ = try await ZitadelKeySet(url: address, services: services).keys("old")
+        #expect(await server.requests == 1)
+    }
+
+    @Test func isReadAgainFromTheServerForAKeyThatItLacks() async throws {
+        let (server, services) = try shared()
+        _ = try await ZitadelKeySet(url: address, services: services).keys("old")
+        await server.publish(["new"])
+        let keys = try await ZitadelKeySet(url: address, services: services).keys("new")
+        #expect(keys.compactMap(\.keyId?.value) == ["new"])
+    }
+
+    @Test func readsARotatedKeyAfterACachedOne() async throws {
+        let (server, services) = try shared()
+        _ = try await ZitadelKeySet(url: address, services: services).keys("old")
+        await server.publish(["new"])
+        let second = ZitadelKeySet(url: address, services: services)
+        _ = try await second.keys("old")
+        #expect(try await second.keys("new").compactMap(\.keyId?.value) == ["new"])
+    }
+
+    @Test func readsTheServerForAKeyThatALoadFromTheCacheDoesNotHave() async throws {
+        let (server, services) = try shared()
+        _ = try await ZitadelKeySet(url: address, services: services).keys("old")
+        await server.publish(["old", "new"])
+        let second = ZitadelKeySet(url: address, services: services)
+        async let first = second.keys("old")
+        async let found = second.keys("new")
+        _ = try await first
+        #expect(try await found.compactMap(\.keyId?.value) == ["old", "new"])
+        #expect(await server.requests == 2)
+    }
+}
+
+@Test private func KeySetLoad() async {
+    let http = ZitadelClosureHttpClient { _ in throw URLError(.cannotConnectToHost) }
+    let set = ZitadelKeySet(url: "https://unreachable.example/keys", services: ZitadelServices(http: http))
+    #expect(await code(set) == "server_unavailable")
+}
+
+@Suite private struct KeySetUnavailable {
+    @Test func keepsTheOtherKeysWhenOneEntryIsNull() async throws {
+        let setup = try Setup()
+        await setup.server.answer(.json(["keys": [.null, await setup.server.key("key-1")]]))
+        #expect(try await setup.set.keys().count == 1)
+    }
+
+    @Test func givesServerUnavailableWithoutAnyKey() async throws {
+        let setup = try Setup()
+        await setup.server.answer(ZitadelHttpResponse(status: 500))
+        #expect(await code(setup.set) == "server_unavailable")
+    }
+
+    @Test func asksAgainAtOnceWhileItHasNoKey() async throws {
+        let setup = try Setup()
+        await setup.server.answer(
+            ZitadelHttpResponse(status: 500), .json(["keys": [await setup.server.key("key-1")]]))
+        #expect(await code(setup.set) == "server_unavailable")
+        #expect(try await setup.set.keys().count == 1)
+    }
+
+    @Test func givesServerUnavailableForAnUnknownKeyAfterAFailedFetch() async throws {
+        let setup = try Setup()
+        _ = try await setup.set.keys("key-1")
+        setup.clock.advance(31)
+        await setup.server.answer(ZitadelHttpResponse(status: 500))
+        #expect(await code(setup.set, "new") == "server_unavailable")
+        #expect(await code(setup.set, "new") == "server_unavailable")
+        #expect(try await setup.set.keys("key-1").count == 1)
+        #expect(await setup.server.requests == 2)
+    }
+}
