@@ -73,13 +73,25 @@ func (m *ZitadelSessionMiddleware) Handler(next http.Handler) http.Handler {
 				w.WriteHeader(http.StatusServiceUnavailable)
 				return
 			}
-			if !kept {
-				ctx := requestctx.WithSession(r.Context(), s)
-				if p, err := s.Principal(m.dialect); err == nil && tokenErr == nil {
-					ctx = requestctx.WithPrincipal(ctx, p)
-				}
-				r = r.WithContext(ctx)
+			p, principalErr := s.Principal(m.dialect)
+			named := principalErr == nil && tokenErr == nil
+			earlier, has := approval.Principal.(dialect.ZitadelPrincipal)
+			// A request has one caller, whichever instance approved it. A session
+			// without a principal names its caller by the user.
+			if has && ((named && !requestctx.SameCaller(earlier, p)) || (!named && earlier.ID() != s.UserID)) {
+				w.WriteHeader(http.StatusForbidden)
+				return
 			}
+			ctx := requestctx.WithSession(r.Context(), s)
+			if named {
+				ctx = requestctx.WithPrincipal(ctx, p)
+				if !has {
+					ctx = requestctx.WithApproved(ctx, requestctx.Approval{
+						Principal: p, Owners: []any{m.owner}, Request: requestctx.Credentials(r),
+					})
+				}
+			}
+			r = r.WithContext(ctx)
 		}
 		next.ServeHTTP(w, r)
 	})

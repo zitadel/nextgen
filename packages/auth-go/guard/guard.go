@@ -6,13 +6,11 @@ import (
 	"context"
 	"net/http"
 	"net/url"
-	"reflect"
 	"slices"
 	"strings"
 
 	"go.zitadel.com/auth/dialect"
 	"go.zitadel.com/auth/failure"
-	"go.zitadel.com/auth/identifier"
 	"go.zitadel.com/auth/internal/binding"
 	"go.zitadel.com/auth/internal/requestctx"
 	"go.zitadel.com/auth/internal/wire"
@@ -214,17 +212,7 @@ func (r ZitadelGuardResult) Context(ctx context.Context) context.Context {
 // sameCaller reports whether every check of one caller gives the same answer for
 // the other.
 func sameCaller(one, other dialect.ZitadelPrincipal) bool {
-	return one.Kind() == other.Kind() && one.ID() == other.ID() && one.Team() == other.Team() &&
-		one.ClientID() == other.ClientID() && one.ACR() == other.ACR() && one.Actor() == other.Actor() &&
-		one.AuthTime().Equal(other.AuthTime()) && slices.Equal(one.AMR(), other.AMR()) &&
-		slices.Equal(one.Scopes(), other.Scopes()) && slices.Equal(sortedRoles(one), sortedRoles(other)) &&
-		reflect.DeepEqual(one.Claims(), other.Claims())
-}
-
-func sortedRoles(p dialect.ZitadelPrincipal) []identifier.ZitadelRole {
-	roles := p.Roles(p.Team())
-	slices.Sort(roles)
-	return roles
+	return requestctx.SameCaller(one, other)
 }
 
 // chained refuses a guard that finds another caller than one before it on the

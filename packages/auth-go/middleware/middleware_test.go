@@ -113,9 +113,9 @@ func behindTheMiddleware(t *testing.T, same bool) string {
 
 func TestAGuardedCallerStays(t *testing.T) {
 	t.Parallel()
-	t.Run("keeps the checked caller behind the session middleware", func(t *testing.T) {
+	t.Run("refuses a session of another user behind a resource guard", func(t *testing.T) {
 		t.Parallel()
-		if body := behindTheMiddleware(t, true); body != "bob" {
+		if body := behindTheMiddleware(t, true); body != "" {
 			t.Error(body)
 		}
 	})
@@ -297,4 +297,94 @@ func TestASessionOfOneInstanceIsNotTakenByAnother(t *testing.T) {
 	if w.Code != http.StatusUnauthorized {
 		t.Fatal(w.Code)
 	}
+}
+
+func TestARequestHasOneCaller(t *testing.T) {
+	t.Parallel()
+	issuer := testkit.NewFakeIssuer(t, testkit.NewFixedClock(time.Now()))
+	secret, err := credential.NewSecret("fedcba9876543210fedcba9876543210")
+	if err != nil {
+		t.Fatal(err)
+	}
+	other := issuer.Config()
+	other.Secrets = []credential.ZitadelSecret{secret}
+	first, err := auth.New(issuer.Config())
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := auth.New(other)
+	if err != nil {
+		t.Fatal(err)
+	}
+	firstAPI, err := first.Resource("https://app.example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	secondAPI, err := second.Resource("https://app.example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	firstSession, err := first.SessionMiddleware()
+	if err != nil {
+		t.Fatal(err)
+	}
+	secondSession, err := second.SessionMiddleware()
+	if err != nil {
+		t.Fatal(err)
+	}
+	login := first.Guards().Login()
+	signedOut, err := second.Guards().SignedOut("/home")
+	if err != nil {
+		t.Fatal(err)
+	}
+	all, err := guard.All(signedOut, login)
+	if err != nil {
+		t.Fatal(err)
+	}
+	who := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		p, ok := guard.PrincipalFrom(r.Context())
+		if !ok {
+			_, _ = io.WriteString(w, "none")
+			return
+		}
+		_, _ = io.WriteString(w, string(p.ID()))
+	})
+	token := issuer.Token(testkit.NewFakeUser("bob"), "https://app.example.com")
+	serve := func(h http.Handler, bearer bool) *httptest.ResponseRecorder {
+		r := testkit.NewFakeUser("ada").Request(http.MethodGet, "/")
+		if bearer {
+			r.Header.Set("Authorization", "Bearer "+token)
+		}
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w
+	}
+	t.Run("refuses a session of another user behind the guards of two instances", func(t *testing.T) {
+		t.Parallel()
+		h := guard.Middleware(secondAPI.Guard())(guard.Middleware(firstAPI.Guard())(firstSession.Handler(who)))
+		if code := serve(h, true).Code; code != http.StatusForbidden {
+			t.Error(code)
+		}
+	})
+	t.Run("refuses a session of another user behind a resource guard", func(t *testing.T) {
+		t.Parallel()
+		h := guard.Middleware(firstAPI.Guard())(firstSession.Handler(who))
+		if code := serve(h, true).Code; code != http.StatusForbidden {
+			t.Error(code)
+		}
+	})
+	t.Run("does not expose the first session to another instance behind all guards", func(t *testing.T) {
+		t.Parallel()
+		h := guard.Middleware(all)(secondSession.Handler(who))
+		if body := serve(h, false).Body.String(); body != "none" {
+			t.Error(body)
+		}
+	})
+	t.Run("refuses a token of another user behind the session middleware of another instance", func(t *testing.T) {
+		t.Parallel()
+		h := guard.Middleware(login)(secondSession.Handler(guard.Middleware(secondAPI.Guard())(who)))
+		if code := serve(h, true).Code; code != http.StatusForbidden {
+			t.Error(code)
+		}
+	})
 }

@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"maps"
+	"reflect"
 	"slices"
 	"strings"
 	"time"
@@ -308,9 +309,30 @@ var (
 )
 
 func init() {
+	requestctx.SameCaller = func(one, other any) bool {
+		first, ok := one.(ZitadelPrincipal)
+		second, also := other.(ZitadelPrincipal)
+		return ok && also && sameCaller(first, second)
+	}
 	requestctx.WithTeam = func(principal any, team string) any {
 		p, _ := principal.(ZitadelPrincipal)
 		p.team = identifier.ZitadelTeamID(team)
 		return p
 	}
+}
+
+// sameCaller reports whether every check of one caller gives the same answer for
+// the other.
+func sameCaller(one, other ZitadelPrincipal) bool {
+	return one.Kind() == other.Kind() && one.ID() == other.ID() && one.Team() == other.Team() &&
+		one.ClientID() == other.ClientID() && one.ACR() == other.ACR() && one.Actor() == other.Actor() &&
+		one.AuthTime().Equal(other.AuthTime()) && slices.Equal(one.AMR(), other.AMR()) &&
+		slices.Equal(one.Scopes(), other.Scopes()) && slices.Equal(sortedRoles(one), sortedRoles(other)) &&
+		reflect.DeepEqual(one.Claims(), other.Claims())
+}
+
+func sortedRoles(p ZitadelPrincipal) []identifier.ZitadelRole {
+	roles := p.Roles(p.Team())
+	slices.Sort(roles)
+	return roles
 }

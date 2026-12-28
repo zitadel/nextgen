@@ -89,3 +89,7 @@ func Approved(ctx context.Context, r *http.Request) (Approval, bool) {
 // WithTeam takes a dialect.ZitadelPrincipal and gives it with another active
 // team. The dialect package sets it.
 var WithTeam func(principal any, team string) any
+
+// SameCaller takes two dialect.ZitadelPrincipal values and reports whether every
+// check of one gives the same answer for the other. The dialect package sets it.
+var SameCaller func(one, other any) bool
