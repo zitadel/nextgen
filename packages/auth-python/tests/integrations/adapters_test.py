@@ -1,3 +1,5 @@
+import asyncio
+from collections.abc import Iterator, MutableMapping
 from typing import Any
 
 import django
@@ -12,8 +14,9 @@ from zitadel_auth.config.config import ZitadelAuthConfig
 from zitadel_auth.guard.guard import ZitadelProceed
 from zitadel_auth.integrations import fastapi as zitadel_fastapi
 from zitadel_auth.integrations import flask as zitadel_flask
+from zitadel_auth.integrations.asgi import respond
 from zitadel_auth.integrations.wsgi import guarded
-from zitadel_auth.port.web import Headers
+from zitadel_auth.port.web import Headers, Response, Stream
 
 
 def _auth() -> ZitadelAuth:
@@ -135,3 +138,29 @@ def _django_keeps_the_cookie_of_the_handler() -> None:
         "s": "handler",
         "o": "guard",
     }
+
+
+def test_AStreamIsTakenOnlyAsFastAsTheClientTakesIt() -> None:
+    taken: list[int] = []
+
+    class Counted(Stream):
+        def __iter__(self) -> Iterator[bytes]:
+            for number in range(100):
+                taken.append(number)
+                yield b"x"
+
+    async def run() -> None:
+        held = asyncio.Event()
+
+        async def send(message: MutableMapping[str, Any]) -> None:
+            if message["type"] == "http.response.body":
+                await held.wait()
+
+        answer = asyncio.ensure_future(respond(Response(200, Headers(), stream=Counted()), send))
+        await asyncio.sleep(0.2)
+        assert len(taken) < 20
+        held.set()
+        await answer
+        assert len(taken) == 100
+
+    asyncio.run(run())

@@ -25,6 +25,7 @@ from zitadel_auth.integrations.asgi import (
     Receive,
     Scope,
     Send,
+    chunks_of,
     request_from_scope,
     respond,
 )
@@ -277,24 +278,8 @@ def mcp_http_client(send: Callable[[Request], Response]) -> Any:
             self._stream = stream
 
         async def __aiter__(self) -> AsyncIterator[bytes]:
-            loop = asyncio.get_running_loop()
-            chunks: asyncio.Queue[bytes | None] = asyncio.Queue()
-
-            def pump() -> None:
-                # A thread of its own, so that open streams do not use up the worker threads.
-                try:
-                    for chunk in self._stream:
-                        loop.call_soon_threadsafe(chunks.put_nowait, chunk)
-                finally:
-                    if not loop.is_closed():
-                        loop.call_soon_threadsafe(chunks.put_nowait, None)
-
-            threading.Thread(target=pump, daemon=True).start()
-            try:
-                while (chunk := await chunks.get()) is not None:
-                    yield chunk
-            finally:
-                self._stream.close()
+            async for chunk in chunks_of(self._stream):
+                yield chunk
 
         async def aclose(self) -> None:
             self._stream.close()
