@@ -57,6 +57,19 @@ func TestFromEnvNamesTheVariable(t *testing.T) {
 	}
 }
 
+func TestFromEnvRefusesASignOrALeadingZeroInSeconds(t *testing.T) {
+	t.Parallel()
+	for _, name := range []string{"ZITADEL_SESSION_IDLE", "ZITADEL_SESSION_MAX"} {
+		for _, value := range []string{"+900", "0900", "-900", " 900"} {
+			m := full()
+			m[name] = value
+			if _, err := config.FromEnv(env(m)); field(err) != name {
+				t.Error(name, value, err)
+			}
+		}
+	}
+}
+
 func TestWithDefaults(t *testing.T) {
 	t.Parallel()
 	base := config.ZitadelAuthConfig{Issuer: "https://id.example.com", ClientID: "app"}

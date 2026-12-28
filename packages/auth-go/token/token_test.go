@@ -7,10 +7,12 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -360,5 +362,68 @@ func TestBoundTokensAreNotSharedBetweenKeys(t *testing.T) {
 	}
 	if with(first) != bound || with(nil) != bearer {
 		t.Fatal("not cached")
+	}
+}
+
+func TestATokenWithoutALifetimeIsKeptForHalfAMinute(t *testing.T) {
+	t.Parallel()
+	for name, field := range map[string]string{"absent": "", "zero": `,"expires_in":0`} {
+		t.Run(name, func(t *testing.T) {
+			var asked atomic.Int32
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = fmt.Fprintf(w, `{"access_token":"t%d","token_type":"Bearer"%s}`, asked.Add(1), field)
+			}))
+			t.Cleanup(server.Close)
+			endpoint, err := url.Parse(server.URL)
+			if err != nil {
+				t.Fatal(err)
+			}
+			clock := testkit.NewFixedClock(time.Unix(1_700_000_000, 0))
+			services := port.ZitadelServices{Clock: clock.Now}.WithDefaults()
+			client := grant.NewTokenClient(services, func(context.Context) (metadata.ZitadelServerMetadata, error) {
+				return metadata.ZitadelServerMetadata{TokenEndpoint: endpoint}, nil
+			}, credential.NewPublicCredential(), "web")
+			s, err := token.NewTokens(token.ZitadelTokensParts{Services: services, Tokens: client}).Service(nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			first := get(t, s)
+			clock.Advance(29 * time.Second)
+			if get(t, s) != first {
+				t.Fatal("not kept")
+			}
+			clock.Advance(time.Second)
+			if get(t, s) == first {
+				t.Fatal("kept for too long")
+			}
+		})
+	}
+}
+
+func TestServiceSourcesAreKeptForEachScopeAndResource(t *testing.T) {
+	t.Parallel()
+	a := newApp(t)
+	source := func(c credential.ZitadelCredential, opts ...token.ZitadelSourceOption) token.ZitadelTokenSource {
+		s, err := a.tokens.Service(c, opts...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+	options := []token.ZitadelSourceOption{token.WithScopes("a"), token.WithResource("https://api.example.com")}
+	kept := source(nil, options...)
+	if source(nil, options...) != kept {
+		t.Fatal("not the same source")
+	}
+	own := credential.NewPublicCredential()
+	for name, other := range map[string]token.ZitadelTokenSource{
+		"scope":      source(nil, token.WithScopes("b"), token.WithResource("https://api.example.com")),
+		"resource":   source(nil, token.WithScopes("a"), token.WithResource("https://other.example.com")),
+		"credential": source(own, options...),
+	} {
+		if other == kept {
+			t.Error(name)
+		}
 	}
 }

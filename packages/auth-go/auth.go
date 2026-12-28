@@ -61,6 +61,7 @@ type ZitadelAuth struct {
 	guards      *guard.ZitadelGuards
 	routes      http.Handler
 	defaults    guard.ZitadelGuard
+	address     func(*http.Request) string
 
 	mu   sync.Mutex
 	keys *jose.ZitadelKeySet
@@ -168,7 +169,7 @@ func New(cfg config.ZitadelAuthConfig, opts ...ZitadelOption) (*ZitadelAuth, err
 		s.parts = decorate(s.parts)
 	}
 
-	a := &ZitadelAuth{config: cfg, parts: s.parts, server: s.server, signingKeys: s.signingKeys, privateHosts: s.privateHosts}
+	a := &ZitadelAuth{config: cfg, parts: s.parts, server: s.server, signingKeys: s.signingKeys, privateHosts: s.privateHosts, address: s.address}
 	services := a.parts.Services
 	a.discovery = metadata.NewDiscovery(services.HTTPClient, services.Cache, services.Clock).Observed(services.Observer)
 	a.tokenClient = grant.NewTokenClient(services, a.Metadata, a.parts.Credential, cfg.ClientID)
@@ -291,7 +292,7 @@ func (a *ZitadelAuth) buildRoutes(app, issuer *url.URL, receivers []receiver) (h
 	}
 	if isHosted {
 		p, err := proxy.NewHostedProxy(hosted, issuer, app, a.parts.Services.HTTPClient.Transport,
-			proxy.WithLoginPath(a.config.LoginPath))
+			proxy.WithLoginPath(a.config.LoginPath), proxy.WithClientAddress(a.address))
 		if err != nil {
 			return nil, err
 		}

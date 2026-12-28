@@ -426,3 +426,32 @@ func TestASlowServerIsCutOff(t *testing.T) {
 		t.Fatal(res.Code)
 	}
 }
+
+func TestTheClientAddressOfThePlatformIsSent(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name, address, forwarded string
+		trust                    bool
+	}{
+		{"named", "198.51.100.7", "198.51.100.7", false},
+		{"named and trusted", "198.51.100.7", "203.0.113.9, 198.51.100.7", true},
+		{"unknown", "", "192.0.2.1", false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			s := setup{app: "https://app.example.com", proxy: []proxy.ZitadelProxyOption{
+				proxy.WithClientAddress(func(*http.Request) string { return c.address }),
+			}}
+			if c.trust {
+				s.options = []session.ZitadelHostedOption{session.TrustForwardedHeaders()}
+			}
+			w := newWorld(t, s)
+			r := httptest.NewRequest(http.MethodGet, probe, nil)
+			r.RemoteAddr = "192.0.2.1:1234"
+			r.Header.Set("X-Forwarded-For", "203.0.113.9")
+			w.proxy.ServeHTTP(httptest.NewRecorder(), r)
+			if got := w.got[0].Header.Get("X-Forwarded-For"); got != c.forwarded {
+				t.Error(got)
+			}
+		})
+	}
+}
