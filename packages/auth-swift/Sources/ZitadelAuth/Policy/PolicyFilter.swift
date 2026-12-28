@@ -42,6 +42,7 @@ struct Asked: Sendable {
 }
 
 protocol ListSource: Sendable {
+    func warn(_ error: any Error)
     var evaluator: (any ZitadelCoazEvaluator)? { get }
     var visibleToEveryone: Bool { get }
     func changed() async
@@ -151,6 +152,7 @@ struct ListFilter {
             message["result"] = .object(out)
             return ZitadelJSON.object(message).text()
         } catch {
+            endpoint.warn(error)
             return coazError(id, -32603).text
         }
     }
