@@ -1,0 +1,163 @@
+using static Zitadel.Auth.Tests.Support;
+
+namespace Zitadel.Auth.Tests;
+
+public class MiddlewareTest
+{
+    private const string Base = "/auth";
+
+    private sealed class World
+    {
+        public ZitadelFakeIssuer Issuer = new();
+        public ZitadelAuth Auth = null!;
+        public string Cookie = "";
+
+        public static async Task<World> StartAsync()
+        {
+            var world = new World();
+            world.Auth = new(world.Issuer.Config(), world.Issuer.Options());
+            var saved = await world.Auth.Sessions.SaveAsync(ZitadelFakes.User(world.Issuer.Clock));
+            world.Cookie = string.Join("; ", saved.Select(c => c.Split(';')[0]));
+            return world;
+        }
+
+        public Task<HttpResponseMessage> SendAsync(HttpRequestMessage request) => Auth.Routes().HandleAsync(request);
+    }
+
+    private static string Header(HttpResponseMessage response, string name) =>
+        response.Headers.NonValidated.TryGetValues(name, out var values) ? values.First() : "";
+
+    private sealed class Receiver : IZitadelLogoutReceiver
+    {
+        public Task<HttpResponseMessage> ReceiveAsync(HttpRequestMessage request, CancellationToken cancellationToken = default) => Task.FromResult(new HttpResponseMessage());
+    }
+
+    [Fact]
+    public async Task RouteConfiguration()
+    {
+        var world = await World.StartAsync();
+        var receiver = new Receiver();
+        foreach (var (name, value) in new (string, IZitadelLogoutReceiver?)[] { ("a", null), ("/a", receiver), ("{x}", receiver) })
+            Field("logoutReceivers", () => new ZitadelRouteHandler(world.Auth.Logout, "https://app.example.com/auth/callback",
+                receivers: new Dictionary<string, IZitadelLogoutReceiver> { [name] = value! }));
+
+        var start = await world.SendAsync(Get($"{Base}/login?return_to=/orders"));
+        Assert.Equal(302, (int)start.StatusCode);
+        var parameters = Query.Parse(start.Headers.Location!.Query);
+        world.Issuer.Nonce = parameters.Get("nonce");
+        var attempt = start.SetCookies()[0].Split(';')[0];
+        var done = await world.SendAsync(Get($"{Base}/callback?code=c&state={parameters.Get("state")}", ("cookie", attempt)));
+        Assert.Equal((303, "/orders"), ((int)done.StatusCode, Header(done, "location")));
+
+        var hint = await world.SendAsync(Get($"{Base}/login?login_hint=a@b.c"));
+        Assert.Equal("a@b.c", Query.Parse(hint.Headers.Location!.Query).Get("login_hint"));
+
+        HttpRequestMessage Post(params (string, string)[] headers) => Request($"{Base}/logout", HttpMethod.Post, headers.Prepend(("cookie", world.Cookie)).ToArray());
+        Assert.Equal(403, (int)(await world.SendAsync(Post(("origin", "https://evil.example")))).StatusCode);
+        Assert.Equal(403, (int)(await world.SendAsync(Post(("sec-fetch-site", "same-site")))).StatusCode);
+        Assert.Equal(303, (int)(await world.SendAsync(Post(("origin", App)))).StatusCode);
+        Assert.Equal(404, (int)(await world.SendAsync(Get($"{Base}/logout", ("cookie", world.Cookie)))).StatusCode);
+
+        Assert.Contains("urn%3Azitadel%3Aiam%3Aorg%3Aid%3At9", Header(await world.SendAsync(Get($"{Base}/login?team=t9")), "location"), StringComparison.Ordinal);
+        var named = await world.SendAsync(Get($"{Base}/login?resource=https%3A%2F%2Fapi.example.com"));
+        Assert.Equal(["https://api.example.com"], Query.Parse(named.Headers.Location!.Query).Where(p => p.Key == "resource").Select(p => p.Value));
+        Assert.Equal(400, (int)(await world.SendAsync(Get($"{Base}/login?resource=nope"))).StatusCode);
+        Assert.Equal(400, (int)(await world.SendAsync(Get($"{Base}/callback?state=x"))).StatusCode);
+
+        var begun = await world.SendAsync(Get($"{Base}/login"));
+        var state = Query.Parse(begun.Headers.Location!.Query).Get("state");
+        var refused = await world.SendAsync(Get($"{Base}/callback?error=access_denied&state={state}", ("cookie", begun.SetCookies()[0].Split(';')[0])));
+        Assert.Equal(403, (int)refused.StatusCode);
+    }
+
+    private static HttpResponseMessage Text(string? text) => new() { Content = new StringContent(text ?? "") };
+
+    [Fact]
+    public async Task SessionMiddleware()
+    {
+        var world = await World.StartAsync();
+        var middleware = world.Auth.Middleware();
+        var runs = 0;
+        await CodeAsync("renewal_refused", () => middleware.HandleAsync(Get("/", ("cookie", world.Cookie)),
+            (_, _, _) => { runs++; throw new ZitadelAuthException(ZitadelErrorCode.RenewalRefused); }));
+        Assert.Equal(1, runs);
+        var session = await middleware.HandleAsync(Get("/", ("cookie", world.Cookie)), (_, c, _) => Task.FromResult(Text(c.Session?.UserId.Value)));
+        Assert.Equal("user-1", await session.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        var caller = await middleware.HandleAsync(Get("/", ("cookie", world.Cookie)), (_, c, _) => Task.FromResult(Text(c.Principal?.Id.Value)));
+        Assert.Equal("user-1", await caller.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        var none = await middleware.HandleAsync(Get("/"), (_, c, _) => Task.FromResult(Text(c.Session is null ? "none" : "some")), TestContext.Current.CancellationToken);
+        Assert.Equal("none", await none.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+    }
+
+    // An application of the hosted mode behind the middleware, whose server answers each probe with the status.
+    private sealed class Hosted
+    {
+        public List<string> Calls = [];
+        private readonly ZitadelAuth _auth;
+
+        public Hosted(int status) => _auth = new(new() { Issuer = "https://id.example.com", ProjectId = "abc", ProjectSecret = ZitadelSecret.From("x") },
+            new()
+            {
+                Http = new Stub(r =>
+                {
+                    Calls.Add(r.RequestUri!.AbsolutePath);
+                    return Task.FromResult(Stub.Json("""{"session_id":"s","project_id":"abc","user_id":"ada"}""", status));
+                }),
+            });
+
+        public Task<HttpResponseMessage> VisitAsync(string path, string cookie, bool guarded = false) =>
+            _auth.Middleware().HandleAsync(Get(path, ("cookie", $"{cookie}=tok")), async (request, _, _) =>
+            {
+                if (guarded)
+                {
+                    var result = await _auth.Guards.Login().DecideAsync(request);
+                    if (result is not ZitadelProceed) return Guarding.Response(result, request);
+                }
+                return Text("page");
+            });
+    }
+
+    [Fact]
+    public async Task APublicPageRendersWithoutAVerdict()
+    {
+        var response = await new Hosted(500).VisitAsync("/", "__Host-zitadel_session_abc");
+        Assert.Equal("page", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        Assert.Empty(response.SetCookies());
+    }
+
+    [Fact]
+    public async Task AGuardBehindTheMiddlewareAsksOnce()
+    {
+        foreach (var (status, want, cookies) in new[] { (200, 200, 0), (401, 302, 1), (500, 503, 0) })
+        {
+            var hosted = new Hosted(status);
+            var response = await hosted.VisitAsync("/a", "__Host-zitadel_session_abc", true);
+            Assert.Equal(want, (int)response.StatusCode);
+            Assert.Equal(cookies, response.SetCookies().Count);
+            Assert.Single(hosted.Calls);
+            if (cookies > 0) Assert.Equal("private, no-store", Header(response, "cache-control"));
+        }
+    }
+
+    [Fact]
+    public async Task ACopiedSessionIsNotCached()
+    {
+        foreach (var guarded in new[] { false, true })
+        {
+            var response = await new Hosted(200).VisitAsync("/", "__Host-zitadel_session", guarded);
+            Assert.Single(response.SetCookies());
+            Assert.Equal("private, no-store", Header(response, "cache-control"));
+        }
+    }
+
+    [Fact]
+    public async Task TheProxiedCallsAreNotProbed()
+    {
+        foreach (var path in new[] { "/__nextgen/api/v1/x", "/.well-known/oauth-authorization-server/__nextgen/oauth/abc", "/auth/logout" })
+        {
+            var hosted = new Hosted(200);
+            await hosted.VisitAsync(path, "__Host-zitadel_session");
+            Assert.Empty(hosted.Calls);
+        }
+    }
+}

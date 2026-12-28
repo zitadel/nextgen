@@ -51,4 +51,258 @@ public class ProxyTest
         }
         Ran.All("hosted", "forwardedFor");
     }
+
+    private const string Exchange = "/__nextgen/api/v1/projects/abc/sessions/exchange";
+    private const string Probe = "/__nextgen/api/v1/projects/abc/sessions/me";
+    private const string OwnCookie = "__Host-zitadel_session_abc";
+    private const string SharedCookie = "__Host-zitadel_session";
+    private const string Answer = """{"session_id":"s","project_id":"abc","user_id":"ada","expires_at":"2100-01-01T00:00:00Z"}""";
+
+    private sealed record Sent(HttpMethod Method, Uri Url, Dictionary<string, string> Headers)
+    {
+        public string? Get(string name) => Headers.GetValueOrDefault(name);
+    }
+
+    private sealed class Behind
+    {
+        public List<Sent> Got = [];
+        private readonly ZitadelHostedProxy _proxy;
+
+        public Behind(bool perRequest = false, string? loginPath = null, bool trust = false, TimeSpan? timeout = null, string? peer = null,
+            string project = "abc", Func<HttpRequestMessage, HttpResponseMessage>? reply = null, Func<HttpRequestMessage, Task<HttpResponseMessage>>? send = null)
+        {
+            var services = new ZitadelServices(new Stub(async r =>
+            {
+                Got.Add(new(r.Method, r.RequestUri!, r.Headers.NonValidated.ToDictionary(h => h.Key.ToLowerInvariant(), h => string.Join(", ", h.Value))));
+                if (send is not null) return await send(r);
+                return reply?.Invoke(r) ?? new HttpResponseMessage { Content = new StringContent("ok") };
+            }));
+            var hosted = new ZitadelHostedSession(ZitadelProjectId.From(project), ZitadelSecret.From("project-secret"), services,
+                perRequestOrigin: perRequest, trustForwardedHeaders: trust).ForServer("https://zitadel.example.com", false, trust, timeout);
+            _proxy = new(hosted, services, "https://zitadel.example.com", perRequest ? null : "https://app.example.com/auth/callback",
+                loginPath, _ => peer, timeout);
+        }
+
+        public Task<HttpResponseMessage> CallAsync(HttpMethod method, string path, params (string, string)[] headers) => BodyAsync(method, path, method == HttpMethod.Get ? null : "{}", headers);
+
+        public Task<HttpResponseMessage> BodyAsync(HttpMethod method, string path, string? body, params (string, string)[] headers)
+        {
+            Got.Clear();
+            var request = Support.Request($"http://app.internal{path}", method, headers);
+            if (body is not null) request.Content = new StringContent(body);
+            return _proxy.HandleAsync(request);
+        }
+    }
+
+    private static string? One(HttpResponseMessage response, string name) =>
+        response.Headers.NonValidated.TryGetValues(name, out var values) ? string.Join(", ", values) : null;
+    private static string[] CookiesOf(HttpResponseMessage response) =>
+        response.Headers.NonValidated.TryGetValues("set-cookie", out var values) ? [.. values] : [];
+
+    [Fact]
+    public async Task AnotherIssuerIsRefusedLikeTheServerRefusesIt()
+    {
+        var response = await new Behind().CallAsync(HttpMethod.Get, "/__nextgen/oauth/abcd/token");
+        Assert.Equal("no-store", One(response, "cache-control"));
+        Assert.Equal("""{"error":"invalid_request","error_description":"no authorization server at this issuer"}""",
+            await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task TheMetadataOutsideTheReservedPathIsAsked()
+    {
+        var behind = new Behind();
+        await behind.CallAsync(HttpMethod.Get, "/.well-known/oauth-authorization-server/__nextgen/oauth/abc");
+        Assert.Equal("/.well-known/oauth-authorization-server/oauth/abc", behind.Got[0].Url.AbsolutePath);
+    }
+
+    [Fact]
+    public async Task TheServerIsToldHowItWasReached()
+    {
+        var behind = new Behind(loginPath: "/sign-in?lang=de");
+        await behind.CallAsync(HttpMethod.Get, Probe, ("x-zitadel-login-path", "/evil"), ("x-zitadel-user", "admin"), ("x-forwarded-host", "evil.example"), ("x-zitadel-csrf", "c"));
+        var got = behind.Got[0];
+        Assert.Equal(("/sign-in", null, "c"), (got.Get("x-zitadel-login-path"), got.Get("x-zitadel-user"), got.Get("x-zitadel-csrf")));
+        Assert.Equal(("/__nextgen", "app.example.com", "https"), (got.Get("x-forwarded-prefix"), got.Get("x-forwarded-host"), got.Get("x-forwarded-proto")));
+    }
+
+    [Fact]
+    public async Task TheLoginPathIsSlashLoginByDefault()
+    {
+        var behind = new Behind();
+        await behind.CallAsync(HttpMethod.Get, Probe);
+        Assert.Equal("/login", behind.Got[0].Get("x-zitadel-login-path"));
+    }
+
+    [Fact]
+    public async Task WithoutAFixedAddressTheRequestNamesIt()
+    {
+        foreach (var (trust, host, proto) in new[] { (false, "app.internal", "http"), (true, "app.example.com", "https") })
+        {
+            var behind = new Behind(perRequest: true, trust: trust);
+            await behind.CallAsync(HttpMethod.Get, Probe, ("x-forwarded-host", "app.example.com"), ("x-forwarded-proto", "https"));
+            Assert.Equal((host, proto), (behind.Got[0].Get("x-forwarded-host"), behind.Got[0].Get("x-forwarded-proto")));
+        }
+    }
+
+    [Fact]
+    public async Task TheExchangeGetsTheSecretOfTheProject()
+    {
+        foreach (var headers in new[] { new[] { ("sec-fetch-site", "same-origin") }, [("origin", "https://app.example.com")], [] })
+        {
+            var behind = new Behind();
+            await behind.CallAsync(HttpMethod.Post, Exchange, headers);
+            Assert.Equal("Bearer project-secret", behind.Got[0].Get("authorization"));
+        }
+        var escaped = new Behind(project: "a b");
+        await escaped.CallAsync(HttpMethod.Post, "/__nextgen/api/v1/projects/a%20b/sessions/exchange");
+        Assert.Equal("Bearer project-secret", escaped.Got[0].Get("authorization"));
+    }
+
+    [Fact]
+    public async Task OtherCallsDoNotGetTheSecret()
+    {
+        foreach (var (method, path, headers) in new (HttpMethod, string, (string, string)[])[]
+        {
+            (HttpMethod.Post, Exchange, [("sec-fetch-site", "cross-site")]), (HttpMethod.Post, Exchange, [("origin", "https://evil.example")]),
+            (HttpMethod.Get, Exchange, []), (HttpMethod.Post, Probe, []),
+            (HttpMethod.Post, "/__nextgen/api/v1/projects/abcd/sessions/exchange", [("sec-fetch-site", "same-origin")]),
+        })
+        {
+            var behind = new Behind();
+            await behind.CallAsync(method, path, headers);
+            Assert.Null(Assert.Single(behind.Got).Get("authorization"));
+        }
+    }
+
+    [Fact]
+    public async Task TheAuthorizationOfTheCallerPasses()
+    {
+        foreach (var path in new[] { Exchange, "/__nextgen/oauth/abc/token" })
+        {
+            var behind = new Behind();
+            await behind.CallAsync(HttpMethod.Post, path, ("authorization", "Bearer mine"), ("proxy-authorization", "Basic eA=="));
+            Assert.Equal(("Bearer mine", null), (behind.Got[0].Get("authorization"), behind.Got[0].Get("proxy-authorization")));
+        }
+    }
+
+    [Fact]
+    public async Task OnlyTheOwnSessionCookieGoesUp()
+    {
+        var behind = new Behind();
+        await behind.CallAsync(HttpMethod.Post, Exchange, ("connection", "x-foo"), ("x-foo", "hop"),
+            ("cookie", $"{OwnCookie}=tok; {SharedCookie}=planted; __Host-zitadel-session=lib; zitadel_session_x=1; app=1; __Host-_zsso=s"));
+        Assert.Null(behind.Got[0].Get("x-foo"));
+        Assert.Equal($"__Host-_zsso=s; {SharedCookie}=tok", behind.Got[0].Get("cookie"));
+    }
+
+    [Fact]
+    public async Task TheSharedCookieGoesUpWithTheSessionProbeOnly()
+    {
+        foreach (var (path, want) in new[] { (Probe, $"{SharedCookie}=console"), ("/__nextgen/api/v1/projects/abc/users/me", null) })
+        {
+            var behind = new Behind();
+            await behind.CallAsync(HttpMethod.Get, path, ("cookie", $"{SharedCookie}=console"));
+            Assert.Equal(want, behind.Got[0].Get("cookie"));
+        }
+    }
+
+    [Fact]
+    public async Task TheCookieOfTheServerBecomesTheOneOfTheApplication()
+    {
+        var behind = new Behind(reply: _ =>
+        {
+            var response = new HttpResponseMessage();
+            response.Headers.TryAddWithoutValidation("set-cookie", $"{SharedCookie}=new; Path=/x; Domain=id.example.com; Max-Age=60");
+            response.Headers.TryAddWithoutValidation("set-cookie", "zitadel_session_other=x");
+            return response;
+        });
+        var answer = await behind.CallAsync(HttpMethod.Post, Exchange);
+        Assert.Equal([$"{OwnCookie}=new; Path=/; Max-Age=60; HttpOnly; SameSite=Lax; Secure"], CookiesOf(answer));
+        Assert.Equal("private, no-store", One(answer, "cache-control"));
+    }
+
+    [Fact]
+    public async Task AnAnswerWithoutACookieKeepsItsCacheControl()
+    {
+        var behind = new Behind(reply: _ =>
+        {
+            var response = new HttpResponseMessage { Content = new StringContent("x") };
+            response.Headers.TryAddWithoutValidation("cache-control", "public, max-age=60");
+            return response;
+        });
+        Assert.Equal("public, max-age=60", One(await behind.CallAsync(HttpMethod.Get, "/__nextgen/api/v1/x"), "cache-control"));
+    }
+
+    [Fact]
+    public async Task AProbedSharedSessionIsCopied()
+    {
+        var behind = new Behind(reply: _ => Stub.Json(Answer));
+        var response = await behind.CallAsync(HttpMethod.Get, Probe, ("cookie", $"{SharedCookie}=tok"));
+        Assert.Matches($"^{OwnCookie}=tok; .*Max-Age=[1-9]", CookiesOf(response)[0]);
+        Assert.Equal("private, no-store", One(response, "cache-control"));
+        Assert.Equal(Answer, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task SigningInOrOutRetiresTheSharedSession()
+    {
+        foreach (var (method, path, project, cleared, revoked) in new[]
+        {
+            (HttpMethod.Post, Exchange, "abc", true, false), (HttpMethod.Delete, Probe, "abc", true, true), (HttpMethod.Delete, Probe, "abcd", false, false),
+        })
+        {
+            var behind = new Behind(reply: r =>
+            {
+                if (r.Method == HttpMethod.Post)
+                {
+                    var made = new HttpResponseMessage();
+                    made.Headers.TryAddWithoutValidation("set-cookie", $"{SharedCookie}=new");
+                    return made;
+                }
+                if (r.Method == HttpMethod.Delete) return new(System.Net.HttpStatusCode.NoContent);
+                return r.RequestUri!.AbsolutePath.EndsWith("/csrf", StringComparison.Ordinal)
+                    ? Stub.Json("""{"csrf_token":"c"}""") : Stub.Json($$"""{"project_id":"{{project}}","user_id":"ada"}""");
+            });
+            var response = await behind.CallAsync(method, path, ("cookie", $"{SharedCookie}=old"));
+            Assert.Equal(cleared, CookiesOf(response).Any(c => c.StartsWith($"{SharedCookie}=; Path=/; Max-Age=0", StringComparison.Ordinal)));
+            Assert.Equal(revoked, behind.Got.Skip(1).Any(s => s.Method == HttpMethod.Delete));
+        }
+    }
+
+    [Fact]
+    public async Task ARedirectStaysOnTheApplication()
+    {
+        foreach (var (location, want) in new[]
+        {
+            ("https://evil.example.com//x?a=1", "/x?a=1"), ("next?flow=1", "/__nextgen/idp/google/next?flow=1"), ("javascript:alert(1)", null), ("", null),
+        })
+        {
+            var behind = new Behind(reply: _ =>
+            {
+                var response = new HttpResponseMessage { Content = new StringContent("ok") };
+                response.Headers.TryAddWithoutValidation("location", location);
+                return response;
+            });
+            Assert.Equal(want, One(await behind.CallAsync(HttpMethod.Get, "/__nextgen/idp/google/callback"), "location"));
+        }
+        var moved = new ZitadelProxyHeaders(OwnCookie, new Uri("https://a.example")).Response(
+            [new("location", ["https://evil.example/ui/login?a=1"])], new Uri("https://a.example/__nextgen/api/v1/x"));
+        Assert.Equal("/ui/login?a=1", moved.Single(h => h.Key == "location").Value);
+    }
+
+    [Fact]
+    public async Task ASlowServerIsCutOff()
+    {
+        var slow = new Behind(timeout: TimeSpan.FromMilliseconds(10), send: async _ =>
+        {
+            await Task.Delay(2000);
+            return new HttpResponseMessage();
+        });
+        var cut = slow.CallAsync(HttpMethod.Get, Probe);
+        Assert.Equal(502, (int)(await cut).StatusCode);
+        var down = new Behind(send: _ => throw new HttpRequestException("down"));
+        Assert.Equal(502, (int)(await down.CallAsync(HttpMethod.Get, "/__nextgen/api/v1/x")).StatusCode);
+        Assert.Equal(413, (int)(await down.BodyAsync(HttpMethod.Post, "/__nextgen/api/v1/x", new string('x', (1 << 20) + 1))).StatusCode);
+    }
 }
