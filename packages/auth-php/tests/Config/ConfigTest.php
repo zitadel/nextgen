@@ -228,6 +228,13 @@ final class ConfigTest extends TestCase
         yield 'no lifetime' => [static function (self $t): void {
             self::assertField('lifetime', static fn(): ZitadelAuthConfig => new ZitadelAuthConfig('https://z.example.com', new ZitadelClientId('app'), redirectUrl: 'https://a.example.com', secrets: [new ZitadelSecret(str_repeat('a', 32))]));
         }];
+        yield 'secrets without a redirect url' => [static function (self $t): void {
+            self::assertField('redirectUrl', static fn(): ZitadelAuthConfig => new ZitadelAuthConfig('https://z.example.com', new ZitadelClientId('app'), secrets: [new ZitadelSecret(str_repeat('a', 32))]));
+        }];
+        yield 'a lifetime without a redirect url' => [static function (self $t): void {
+            $lifetime = new ZitadelLifetime(new \DateInterval('PT1H'), new \DateInterval('P1D'));
+            self::assertField('redirectUrl', static fn(): ZitadelAuthConfig => new ZitadelAuthConfig('https://z.example.com', new ZitadelClientId('app'), lifetime: $lifetime));
+        }];
         yield 'a plain redirect url' => [static function (self $t): void {
             self::assertField('redirectUrl', static fn(): ZitadelAuthConfig => new ZitadelAuthConfig('https://z.example.com', new ZitadelClientId('app'), redirectUrl: 'http://app.example.com', secrets: [new ZitadelSecret(str_repeat('a', 32))]));
         }];

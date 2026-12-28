@@ -15,8 +15,8 @@ use Zitadel\Auth\Internal\Address;
 /**
  * All settings, checked when they are built.
  *
- * `redirectUrl`, `secrets` and `lifetime` belong to web login: a redirect address without the
- * other two is refused. A project ID without a client ID selects the hosted mode, in which the
+ * `redirectUrl`, `secrets` and `lifetime` belong to web login: each of them without the others
+ * is refused. A project ID without a client ID selects the hosted mode, in which the
  * login runs in the web components of ZITADEL and `issuer` is the address of the server.
  */
 final readonly class ZitadelAuthConfig
@@ -93,6 +93,9 @@ final readonly class ZitadelAuthConfig
         }
         $this->issuer = is_string($issuer) ? new ZitadelIssuer($issuer) : $issuer;
         $this->redirectUrl = $redirectUrl === null ? null : self::redirect($redirectUrl);
+        if ($this->redirectUrl === null && !$this->hosted() && ($secrets !== [] || $lifetime !== null)) {
+            throw new ZitadelConfigInvalidException('redirectUrl', 'is required for web login');
+        }
         if ($this->redirectUrl !== null && $secrets === [] && !$this->hosted()) {
             throw new ZitadelConfigInvalidException('secrets', 'is required for web login');
         }
