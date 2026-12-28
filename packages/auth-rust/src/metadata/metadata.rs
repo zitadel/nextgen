@@ -196,10 +196,12 @@ impl ZitadelDiscovery {
         }
     }
 
-    /// A cache that fails holds nothing.
+    /// A cache that fails, or an entry that is not valid, holds nothing.
     async fn cached(&self, key: &str) -> Option<Cached> {
         let bytes = self.services.cache.get(key).await.ok().flatten()?;
-        serde_json::from_slice(&bytes).ok()
+        serde_json::from_slice::<Cached>(&bytes)
+            .ok()
+            .filter(|cached| cached.document.check(&self.issuer).is_ok())
     }
 
     /// A cache that fails takes nothing.

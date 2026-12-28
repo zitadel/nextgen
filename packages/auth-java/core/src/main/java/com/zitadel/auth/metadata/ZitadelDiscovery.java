@@ -34,12 +34,18 @@ public final class ZitadelDiscovery {
         String key = "zitadel:metadata:" + issuer;
         String cached = tolerate(() -> services.cache().get(key), null);
         ZitadelServerMetadata old = null;
-        if (cached != null && Json.parse(cached) instanceof Map<?, ?> entry
-                && entry.get("until") instanceof Number until) {
-            old = ZitadelServerMetadata.parse(entry.get("document"), issuer);
-            if (until.longValue() > now()) {
-                return old;
+        long until = 0;
+        try {
+            if (cached != null && Json.parse(cached) instanceof Map<?, ?> entry
+                    && entry.get("until") instanceof Number end) {
+                old = ZitadelServerMetadata.parse(entry.get("document"), issuer);
+                until = end.longValue();
             }
+        } catch (IllegalArgumentException | ZitadelAuthException e) {
+            old = null;
+        }
+        if (old != null && until > now()) {
+            return old;
         }
         if (old != null && !tolerate(() -> services.cache().addIfAbsent("zitadel:metadata-retry:" + issuer, RETRY_SECONDS), true)) {
             return old;
@@ -64,7 +70,7 @@ public final class ZitadelDiscovery {
         private boolean invalid;
     }
 
-    // A cache that fails holds nothing and takes nothing.
+    /** A cache that fails holds nothing and takes nothing. */
     private static <T> T tolerate(Supplier<T> work, T otherwise) {
         try {
             return work.get();

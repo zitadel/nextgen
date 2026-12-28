@@ -240,3 +240,17 @@ describe("KeySetAnswerWithoutAUsableKey", () => {
     }
   });
 });
+
+describe("KeySetWithAFailingCache", () => {
+  it("reads the keys from the server", async () => {
+    const signer = await fakeSigner("key-1");
+    const down = async () => Promise.reject(new Error("down"));
+    const set = new ZitadelKeySet("https://a.example/keys", {
+      fetch: async () => Response.json({ keys: [{ ...signer.publicKey().jwk, kid: "key-1" }] }),
+      clock: new ZitadelFixedClock(),
+      timeoutMs: 1000,
+      cache: { get: down, put: down, addIfAbsent: down, addWithinLimit: down },
+    });
+    await expect(set.keys("key-1")).resolves.toHaveLength(1);
+  });
+});

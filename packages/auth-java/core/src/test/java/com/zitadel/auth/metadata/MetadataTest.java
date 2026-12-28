@@ -260,4 +260,20 @@ class MetadataTest {
         assertEquals(ISSUER, discovery.discover(ISSUER).issuer());
         assertEquals(2, requests.get());
     }
+
+    @Test
+    void anUnreadableCacheEntryIsReadAgain() {
+        for (var entry : List.of("not JSON", "{\"until\":9999999999,\"document\":{\"issuer\":\"x\"}}")) {
+            var requests = new AtomicInteger();
+            var services = ZitadelServices.builder()
+                    .http((request, timeout) -> {
+                        requests.incrementAndGet();
+                        return Server.good(request, timeout);
+                    })
+                    .build();
+            services.cache().put("zitadel:metadata:" + ISSUER, entry, 60);
+            assertEquals(ISSUER, new ZitadelDiscovery(services).discover(ISSUER).issuer());
+            assertEquals(1, requests.get());
+        }
+    }
 }

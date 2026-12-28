@@ -7,7 +7,10 @@ import com.zitadel.auth.failure.ZitadelAuthException;
 import com.zitadel.auth.failure.ZitadelErrorCode;
 import com.zitadel.auth.identifier.ZitadelKeyId;
 import com.zitadel.auth.internal.Json;
+import com.zitadel.auth.port.ZitadelAddOutcome;
+import com.zitadel.auth.port.ZitadelCache;
 import com.zitadel.auth.port.ZitadelHttp;
+import com.zitadel.auth.port.ZitadelQuota;
 import com.zitadel.auth.port.ZitadelHttpResponse;
 import com.zitadel.auth.port.ZitadelMemoryCache;
 import com.zitadel.auth.port.ZitadelServices;
@@ -241,5 +244,35 @@ class KeysetTest {
                 assertTrue(has(set.keys(id), id), first.toString());
             }
         }
+    }
+
+    private static final class FailingCache implements ZitadelCache {
+        @Override
+        public String get(String key) {
+            throw new IllegalStateException("down");
+        }
+
+        @Override
+        public void put(String key, String value, long lifeSeconds) {
+            throw new IllegalStateException("down");
+        }
+
+        @Override
+        public boolean addIfAbsent(String key, long lifeSeconds) {
+            throw new IllegalStateException("down");
+        }
+
+        @Override
+        public ZitadelAddOutcome addWithinLimit(String key, long lifeSeconds, ZitadelQuota quota) {
+            throw new IllegalStateException("down");
+        }
+    }
+
+    @Test
+    void keySetLoadWithAFailingCache() {
+        served.set(document("k1"));
+        var set = new ZitadelKeySet("https://id.example.com/keys",
+                ZitadelServices.builder().http(serving()).cache(new FailingCache()).clock(clock).build());
+        assertTrue(has(set.keys("k1"), "k1"));
     }
 }

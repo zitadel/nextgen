@@ -236,3 +236,18 @@ def test_FixedKeySet_refuses_a_key_of_another_algorithm() -> None:
     token = ZitadelJwt().sign({"exp": time.time() + 10}, signer)
     another = ZitadelPublicKey(signer.public_key().jwk, "RS256", "a")
     assert code_of(lambda: ZitadelJwt().verify(token, lambda kid: [another])) == "token_invalid"
+
+
+def test_KeySetLoad_with_a_failing_cache() -> None:
+    class Down:
+        def get(self, key: str) -> str | None:
+            raise OSError("down")
+
+        def put(self, key: str, value: str, life_seconds: float) -> None:
+            raise OSError("down")
+
+        def add_if_absent(self, key: str, life_seconds: float) -> bool:
+            raise OSError("down")
+
+    keys, calls, _ = _setup([_jwks("a")], cache=Down())
+    assert keys.keys("a") and len(calls) == 1
