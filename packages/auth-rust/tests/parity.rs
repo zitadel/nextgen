@@ -1,6 +1,7 @@
 //! The values that the Zitadel auth libraries share, and the public names of this one. The
 //! tables at the end of this file hold them; a wanted change of the public names changes the
 //! `rust` table.
+#![allow(clippy::unreadable_literal)]
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};

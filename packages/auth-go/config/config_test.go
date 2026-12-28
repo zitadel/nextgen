@@ -233,7 +233,7 @@ func TestSignInOptionVectors(t *testing.T) {
 			AccountName: "a\u0000b",
 		},
 		{
-			AccountName: "a‮b",
+			AccountName: "a\u202eb",
 		},
 		{
 			TeamID: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
