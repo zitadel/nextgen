@@ -1867,7 +1867,7 @@ impl ZitadelMcpEndpoint {
                             "an access rule cannot be read"
                         );
                     }
-                    let answer = ZitadelProblem::new("access rule cannot be read", 500)
+                    let answer = ZitadelProblem::new(ZitadelErrorCode::ConfigInvalid.as_str(), 500)
                         .map_or_else(
                             |_| status(StatusCode::INTERNAL_SERVER_ERROR),
                             |problem| problem.to_response().map(ZitadelBody::from),
