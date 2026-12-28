@@ -6,6 +6,7 @@ import type { ZitadelUrlQuestion } from "../../src/policy/question.ts";
 import { ZitadelFakeIssuer, ZitadelFakeUser } from "../../src/testkit/index.ts";
 import { fakeSigner } from "../../src/testkit/fakes.ts";
 import { ZitadelMemoryCache } from "../../src/port/port.ts";
+import { ZitadelAuthError } from "../../src/failure/failure.ts";
 
 class OtherIssuer extends ZitadelFakeIssuer {
   static async at(issuer: string): Promise<OtherIssuer> {
@@ -16,7 +17,12 @@ class OtherIssuer extends ZitadelFakeIssuer {
 const url = "https://mcp.example.com/mcp";
 async function setup(
   question: Partial<ZitadelUrlQuestion> = {},
-  options: { readonly issuer?: ZitadelFakeIssuer; readonly cache?: ZitadelMemoryCache } = {},
+  options: {
+    readonly issuer?: ZitadelFakeIssuer;
+    readonly cache?: ZitadelMemoryCache;
+    readonly consent?: string;
+    readonly consentOrigins?: readonly string[];
+  } = {},
 ) {
   const issuer = options.issuer ?? (await ZitadelFakeIssuer.create());
   const auth = new ZitadelAuth(issuer.config(), {
@@ -29,6 +35,14 @@ async function setup(
     createMcpHandler(() => {
       const server = new McpServer({ name: "todos", version: "1" });
       server.registerTool("connect", {}, async (ctx) => {
+        if (options.consent !== undefined) {
+          const error = new ZitadelAuthError(
+            "server_refused",
+            {},
+            { consentUrl: options.consent, consentCause: "scope" },
+          );
+          return gate.askConsent(ctx, error);
+        }
         const state = await gate.askUrl(ctx, {
           path: "/connect/google",
           message: "Connect first.",
@@ -41,6 +55,7 @@ async function setup(
     {
       resourceUrl: ZitadelResourceUrl.from(url),
       audiences: [ZitadelAudience.from(issuer.clientId)],
+      ...(options.consentOrigins && { consentOrigins: options.consentOrigins }),
     },
   );
   const call = async (capabilities: object = { elicitation: { url: {} } }) => {
@@ -132,5 +147,61 @@ describe("AskURL", () => {
   ])("refuses %j", async (question) => {
     const { call } = await setup(question);
     await expect(call()).resolves.toMatchObject({ isError: true });
+  });
+});
+
+describe("AskConsent", () => {
+  it("offers the consent page of the login server as a link", async () => {
+    const issuer = await ZitadelFakeIssuer.create();
+    const { call } = await setup({}, { issuer, consent: `${issuer.issuer}/consent?r=1` });
+    await expect(call()).resolves.toMatchObject({
+      resultType: "input_required",
+      inputRequests: {
+        url: { params: { mode: "url", url: `${issuer.issuer}/consent?r=1` } },
+      },
+    });
+  });
+
+  it("offers a link on a listed consent origin", async () => {
+    const { call } = await setup(
+      {},
+      {
+        consent: "https://consent.example.com/page",
+        consentOrigins: ["https://consent.example.com"],
+      },
+    );
+    await expect(call()).resolves.toMatchObject({
+      inputRequests: { url: { params: { url: "https://consent.example.com/page" } } },
+    });
+  });
+
+  it.each([
+    "https://other.example.com/consent",
+    "http://consent.example.com/page",
+    "https://user:pass@consent.example.com/page",
+  ])("refuses the link %s", async (consent) => {
+    const { call } = await setup({}, { consent, consentOrigins: ["https://consent.example.com"] });
+    const result = await call();
+    expect(result).toMatchObject({ isError: true });
+    expect(JSON.stringify(result)).not.toContain("example.com");
+  });
+
+  it("gives the text without a link to a client that cannot open one", async () => {
+    const { call } = await setup(
+      {},
+      {
+        consent: "https://consent.example.com/page",
+        consentOrigins: ["https://consent.example.com"],
+      },
+    );
+    const result = await call({});
+    expect(result).toMatchObject({ isError: true });
+    expect(JSON.stringify(result)).not.toContain("https://");
+  });
+
+  it("refuses a consent origin that is not an https origin", async () => {
+    await expect(setup({}, { consentOrigins: ["http://consent.example.com"] })).rejects.toThrow(
+      "config_invalid (consentOrigins)",
+    );
   });
 });
