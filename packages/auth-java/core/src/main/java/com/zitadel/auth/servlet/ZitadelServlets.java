@@ -30,7 +30,7 @@ public final class ZitadelServlets {
             headers.put(name, new ArrayList<>(Collections.list(request.getHeaders(name))));
         }
         byte[] body = limit < 0 ? null : request.getInputStream().readNBytes(limit + 1);
-        return new ZitadelHttpRequest(request.getMethod(), url, headers, body);
+        return new ZitadelHttpRequest(request.getMethod(), url, headers, body, request.getRemoteAddr());
     }
 
     /** Writes the whole response. */

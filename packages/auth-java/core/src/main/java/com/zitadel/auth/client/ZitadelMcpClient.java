@@ -150,6 +150,11 @@ public final class ZitadelMcpClient {
         this.auth = auth;
         this.options = options;
         this.redirectUrl = redirect;
+        // A store of the caller can outlive the process, and then its values could not be read again.
+        if (options.store != null && !(options.store instanceof ZitadelMemoryTokenStore)
+                && auth.config().secrets() == null) {
+            throw ZitadelAuthException.config("secrets");
+        }
         this.store = options.store != null ? options.store : new ZitadelMemoryTokenStore(auth.services().clock());
         if (options.registrations != null) {
             this.registrations = options.registrations;
@@ -268,7 +273,7 @@ public final class ZitadelMcpClient {
     private static String serverOrigin(String entry) {
         URI url = Urls.parse(entry);
         boolean local = url != null && url.getHost() != null
-                && List.of("localhost", "127.0.0.1", "[::1]").contains(url.getHost().toLowerCase(Locale.ROOT));
+                && Urls.isLoopback(url.getHost());
         if (url == null || url.getHost() == null
                 || !("https".equalsIgnoreCase(url.getScheme()) || ("http".equalsIgnoreCase(url.getScheme()) && local))
                 || !(url.getRawPath() == null || url.getRawPath().isEmpty() || url.getRawPath().equals("/"))

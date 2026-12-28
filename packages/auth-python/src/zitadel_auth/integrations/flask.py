@@ -10,7 +10,7 @@ from flask import Flask, g, make_response, request
 from flask import Response as FlaskResponse
 
 from zitadel_auth.auth import ZitadelAuth
-from zitadel_auth.guard.guard import ZitadelGuard
+from zitadel_auth.guard.guard import ZitadelGuard, unwritten
 from zitadel_auth.integrations.common import check
 from zitadel_auth.integrations.wsgi import ZitadelWsgi, request_from_environ
 from zitadel_auth.port.web import Response
@@ -43,10 +43,11 @@ def require(guard: ZitadelGuard) -> Callable[[Callable[..., Any]], Callable[...,
                 return to_flask(checked.response)
             g.zitadel = checked.context
             answer = make_response(view(*args, **kwargs))
+            written = answer.headers.getlist("set-cookie")
             for name, value in checked.headers:
                 if name.lower() == "cache-control":
                     answer.headers[name] = value
-                else:
+                elif name.lower() != "set-cookie" or unwritten(written, [value]):
                     answer.headers.add(name, value)
             return answer
 

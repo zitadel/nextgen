@@ -32,6 +32,7 @@ public final class ZitadelUserSession {
         boolean stored;
         int chunks;
         String origin;
+        boolean refused;
     }
 
     private final Builder fields;

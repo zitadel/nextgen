@@ -22,6 +22,8 @@ var transport = ZitadelMcpHttpClient.transport(client, ZitadelResourceUrl.of(url
 
 A call without a token throws a `ZitadelAuthException` with a `loginUrl()`; pass the callback to `client.finish(request, userId)`. `serviceTransport` is for the application itself. The app's own credential goes only to servers in `appClientServers`.
 
+Tokens stay in memory unless you give the options a `store`. A store of your own needs the `secrets` of the configuration, because its values are sealed with them: without them the client throws `config_invalid` for the field `secrets`.
+
 ## Limits
 
 Each answer of the server is buffered, so progress notifications of one call arrive with its result. The client reads answers in full and does not open the standalone stream.

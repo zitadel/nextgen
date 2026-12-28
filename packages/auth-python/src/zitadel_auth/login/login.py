@@ -100,6 +100,8 @@ _RESERVED = (
     "client_id",
     "redirect_uri",
     "response_type",
+    "scope",
+    "request",
 )
 
 
@@ -300,6 +302,9 @@ class ZitadelLogin:
             issuer=metadata.issuer,
             audiences=[str(parts.config.client_id)],
         )
+        # A token that names the party it was issued to must name this application.
+        if "azp" in claims and claims["azp"] != str(parts.config.client_id):
+            raise ZitadelAuthError("token_invalid")
         if claims.get("nonce") != nonce:
             raise ZitadelAuthError("token_invalid")
         principal = parts.dialect.principal(claims)

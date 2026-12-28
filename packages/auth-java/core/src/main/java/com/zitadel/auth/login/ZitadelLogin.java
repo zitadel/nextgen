@@ -65,7 +65,7 @@ public final class ZitadelLogin {
     }
 
     private static final List<String> RESERVED = List.of("state", "nonce", "code_challenge", "code_challenge_method",
-            "client_id", "redirect_uri", "response_type");
+            "client_id", "redirect_uri", "response_type", "scope", "request");
 
     private final Parts parts;
 
@@ -257,6 +257,10 @@ public final class ZitadelLogin {
         ZitadelClaims claims = jwt.verify(set.idToken().reveal(), parts.keys().get(),
                 ZitadelJwtExpectation.of(metadata.issuer(), parts.config().clientId().value()));
         if (nonce == null || !nonce.equals(claims.values().get("nonce"))) {
+            throw new ZitadelAuthException(ZitadelErrorCode.TOKEN_INVALID);
+        }
+        Object azp = claims.values().get("azp");
+        if (azp != null && !parts.config().clientId().value().equals(azp)) {
             throw new ZitadelAuthException(ZitadelErrorCode.TOKEN_INVALID);
         }
         ZitadelPrincipal principal = parts.dialect().principal(claims);

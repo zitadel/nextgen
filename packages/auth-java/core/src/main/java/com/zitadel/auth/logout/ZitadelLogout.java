@@ -8,6 +8,7 @@ import com.zitadel.auth.failure.ZitadelAuthException;
 import com.zitadel.auth.failure.ZitadelErrorCode;
 import com.zitadel.auth.grant.ZitadelTokenClient;
 import com.zitadel.auth.grant.ZitadelTokenSet;
+import com.zitadel.auth.internal.Bytes;
 import com.zitadel.auth.internal.Params;
 import com.zitadel.auth.jose.ZitadelJwt;
 import com.zitadel.auth.jose.ZitadelPublicKey;
@@ -21,6 +22,7 @@ import com.zitadel.auth.session.ZitadelSessionIndex;
 import com.zitadel.auth.session.ZitadelSessions;
 import com.zitadel.auth.session.ZitadelUserSession;
 import java.net.URI;
+import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -136,7 +138,8 @@ public final class ZitadelLogout {
         String[] found = plain == null ? new String[] {""} : plain.split("\n", -1);
         String raw = request.url().getRawQuery();
         String state = Params.parse(raw == null ? "" : raw).get("state");
-        if (found[0].isEmpty() || !found[0].equals(state)) {
+        if (found[0].isEmpty() || state == null
+                || !MessageDigest.isEqual(Bytes.utf8(found[0]), Bytes.utf8(state))) {
             throw new ZitadelAuthException(ZitadelErrorCode.CALLBACK_INVALID);
         }
         return new Result(local(found.length > 1 ? found[1] : "", redirectUrl),

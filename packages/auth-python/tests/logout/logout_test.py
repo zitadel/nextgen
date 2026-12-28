@@ -16,6 +16,7 @@ from zitadel_auth.credential.token import (
     ZitadelSecret,
 )
 from zitadel_auth.grant.grant import ZitadelTokenSet
+from zitadel_auth.jose.jose import ZitadelJwt
 from zitadel_auth.logout.logout import ZitadelLogoutStartOptions
 from zitadel_auth.options import ZitadelAuthOptions
 from zitadel_auth.port.web import Headers, Request, Response
@@ -193,9 +194,30 @@ def test_BackChannel() -> None:
     receiver = auth.logout.back_channel()
     _log_in(issuer, source)
     message = issuer.logout_token(session_id="sid-ada")
-    for want in (503, 200, 400):
+    assert receiver.receive(_message(message)).status == 503
+    issuer.clock.advance(2)
+    for want in (200, 400):
         assert receiver.receive(_message(message)).status == want
     assert store.read("session-ada") is None
+    _the_type_is_optional_and_the_event_is_an_object()
+
+
+def _the_type_is_optional_and_the_event_is_an_object() -> None:
+    issuer, auth, _, _ = _app()
+    receiver = auth.logout.back_channel()
+    claims = ZitadelJwt.peek(issuer.logout_token(session_id="sid-ada"))
+    issuer.claims = {}
+    event = "http://schemas.openid.net/event/backchannel-logout"
+    cases: list[tuple[str | None, Any, int]] = [
+        (None, {}, 200),
+        ("Logout+JWT", {}, 200),
+        ("at+jwt", {}, 400),
+        ("logout+jwt", True, 400),
+    ]
+    for index, (typ, value, status) in enumerate(cases):
+        body = {**claims, "jti": f"j{index}", "events": {event: value}}
+        token = issuer.token(body, {"typ": typ})
+        assert receiver.receive(_message(token)).status == status, typ
 
 
 def test_BackChannelNeedsAnIndex() -> None:

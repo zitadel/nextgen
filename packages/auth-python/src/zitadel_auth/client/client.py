@@ -41,7 +41,7 @@ from zitadel_auth.grant.grant import (
     ZitadelTokenSet,
 )
 from zitadel_auth.identifier.identifier import ZitadelClientId, ZitadelScope
-from zitadel_auth.internal.text import b64url, is_secure_url, origin, to_json
+from zitadel_auth.internal.text import LOOPBACK, b64url, is_secure_url, origin, to_json
 from zitadel_auth.metadata.metadata import ZitadelServerMetadata, parse_server_metadata
 from zitadel_auth.port.web import Headers, Request, Response, urllib_transport
 
@@ -58,7 +58,7 @@ Record = dict[str, Any]
 def _server_origin(entry: str) -> str:
     """The origin of an entry of ``app_client_servers``, which names nothing but a server."""
     url = urlsplit(entry)
-    local = url.hostname in ("localhost", "127.0.0.1", "::1")
+    local = url.hostname in LOOPBACK
     if (
         not url.hostname
         or not (url.scheme == "https" or (url.scheme == "http" and local))
@@ -130,12 +130,19 @@ class ZitadelMcpClient:
         options = options or ZitadelMcpClientOptions()
         redirect_url = options.redirect_url or auth.config.redirect_url
         url = urlsplit(str(redirect_url or ""))
-        local = url.hostname in ("localhost", "127.0.0.1", "::1")
+        local = url.hostname in LOOPBACK
         if not redirect_url or not url.hostname or (url.scheme != "https" and not local):
             raise config_invalid("redirectUrl")
         if options.registrations is not None and not options.registrations:
             raise config_invalid("registrations")
         self._app_servers = frozenset(map(_server_origin, options.app_client_servers))
+        # Without secrets the values are sealed with a key of this process, so a store
+        # that outlives it, or that other processes read, could not be opened again.
+        shared = options.store is not None and not isinstance(
+            options.store, ZitadelMemoryTokenStore
+        )
+        if shared and not auth.config.secrets:
+            raise config_invalid("secrets")
         if options.store is None:
             _log.warning("zitadel_auth: config_invalid (store): tokens are kept in memory")
         self._auth = auth

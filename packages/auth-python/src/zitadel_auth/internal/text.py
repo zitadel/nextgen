@@ -3,12 +3,25 @@
 from __future__ import annotations
 
 import base64
+import ipaddress
 import json
 import re
 from typing import Any, NoReturn
 from urllib.parse import quote, urlsplit
 
 LOOPBACK = frozenset({"localhost", "127.0.0.1", "::1"})
+
+
+def is_local_host(name: str) -> bool:
+    """``localhost`` or a loopback address."""
+    if name == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(name).is_loopback
+    except ValueError:
+        return False
+
+
 _B64 = re.compile(r"[A-Za-z0-9_-]*")
 
 

@@ -117,6 +117,13 @@ public final class ZitadelHostedProxy {
         return out.toString();
     }
 
+    private String peer(ZitadelHttpRequest request) {
+        String given = clientAddress.apply(request);
+        // A dual-stack listener names an IPv4 peer in its IPv6 form.
+        return given != null || request.peer() == null ? given
+                : request.peer().replaceFirst("(?i)^::ffff:(?=\\d+\\.)", "");
+    }
+
     public ZitadelHttpResponse handle(ZitadelHttpRequest request) {
         String found = allowed(request.url());
         if ("foreign".equals(found)) {
@@ -131,7 +138,7 @@ public final class ZitadelHostedProxy {
         String theirs = jar.get(shared);
         boolean probes = request.method().equals("GET") && !jar.containsKey(own) && isSession(found, "/sessions/me");
         URI site = app != null ? app : hosted.origin(request);
-        ZitadelProxyHeaders headers = new ZitadelProxyHeaders(own, site, loginPath, clientAddress.apply(request),
+        ZitadelProxyHeaders headers = new ZitadelProxyHeaders(own, site, loginPath, peer(request),
                 hosted.trustsForwardedHeaders(), probes ? theirs : null);
         Map<String, java.util.List<String>> sent = headers.request(request.headers());
         if (!sent.containsKey("authorization") && needsSecret(request, found, site)) {

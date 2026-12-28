@@ -6,7 +6,7 @@ import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
-from urllib.parse import parse_qsl, urlencode, urljoin, urlsplit
+from urllib.parse import parse_qsl, unquote_to_bytes, urlencode, urljoin, urlsplit
 
 from zitadel_auth.authorize.authorize import (
     ZitadelAssurance,
@@ -45,13 +45,7 @@ class ZitadelRedirect:
 def _decode_component(value: str) -> str:
     if re.search(r"%(?![0-9A-Fa-f]{2})", value):
         raise ValueError("bad escape")
-    out = bytearray()
-    for index, part in enumerate(value.split("%")):
-        if index:
-            out.append(int(part[:2], 16))
-            part = part[2:]
-        out += part.encode()
-    return out.decode("utf-8")
+    return unquote_to_bytes(value).decode("utf-8")
 
 
 class ZitadelReturnTo:
