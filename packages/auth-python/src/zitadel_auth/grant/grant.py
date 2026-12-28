@@ -249,21 +249,13 @@ class ZitadelTokenClient:
     def _token(
         self, metadata: ZitadelServerMetadata, grant: ZitadelGrant, parameters: Pairs
     ) -> dict[str, Any]:
-        """With DPoP, a server that asks for its nonce gets the request once more."""
         dpop = self._dpop
-        url = metadata.token_endpoint
-        if dpop is None:
-            return self._send(url, parameters)
         # A server without DPoP would give a bearer token.
-        if dpop.algorithm() not in (metadata.dpop_signing_alg_values_supported or ()):
+        if dpop is not None and dpop.algorithm() not in (
+            metadata.dpop_signing_alg_values_supported or ()
+        ):
             raise ZitadelAuthError("server_refused", standard="RFC 9449")
-        before = self._nonces.get(url)
-        try:
-            return self._send(url, parameters, dpop=dpop)
-        except ZitadelAuthError as error:
-            if error.server_error != "use_dpop_nonce" or self._nonces.get(url) == before:
-                raise
-            return self._send(url, grant.parameters(), dpop=dpop)
+        return self._send(metadata.token_endpoint, parameters, again=grant.parameters)
 
     def introspect(self, token: ZitadelAccessToken) -> dict[str, Any]:
         endpoint = self._metadata().introspection_endpoint
@@ -285,8 +277,19 @@ class ZitadelTokenClient:
         body: Pairs,
         *,
         empty: bool = False,
-        dpop: ZitadelDPoPSender | None = None,
+        again: Callable[[], Pairs] | None = None,
     ) -> dict[str, Any]:
+        """With DPoP, a server that asks for its nonce gets the request once more."""
+        before = self._nonces.get(url)
+        try:
+            return self._attempt(url, body, empty)
+        except ZitadelAuthError as error:
+            if error.server_error != "use_dpop_nonce" or self._nonces.get(url) == before:
+                raise
+            return self._attempt(url, body if again is None else again(), empty)
+
+    def _attempt(self, url: str, body: Pairs, empty: bool) -> dict[str, Any]:
+        dpop = self._dpop
         request = self._credential.authenticate(
             ZitadelTokenRequest(
                 url=url,

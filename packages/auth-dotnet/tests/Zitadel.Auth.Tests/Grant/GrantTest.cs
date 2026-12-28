@@ -360,9 +360,7 @@ public class GrantTest
         [Fact]
         public async Task SendsAProofTakesTheNonceAndKeepsItAlsoWithAnotherCredential()
         {
-            var (client, calls) = DpopClient(request => request.Url.EndsWith("/revoke", StringComparison.Ordinal)
-                ? new HttpResponseMessage { Content = new StringContent("") }
-                : ClaimsOf(request.Proof).String("nonce") == "n-1"
+            var (client, calls) = DpopClient(request => ClaimsOf(request.Proof).String("nonce") == "n-1"
                     ? Stub.Json("""{"access_token":"at","token_type":"dpop"}""")
                     : Nonced("""{"error":"use_dpop_nonce"}""", "n-1"));
             await client.RequestAsync(OfAService);
@@ -373,8 +371,83 @@ public class GrantTest
             await client.RequestAsync(OfAService);
             await client.WithCredential(new ZitadelPublicCredential(ZitadelClientId.From("app"))).RequestAsync(OfAService);
             Assert.Equal(4, calls.Count);
-            await client.RevokeAsync(ZitadelAccessToken.From("at"));
-            Assert.Null(calls[4].Proof);
+        }
+    }
+
+    public class ADPoPIntrospectionAndRevocation
+    {
+        private static Task CallAsync(ZitadelTokenClient client, string path) => path == "introspect"
+            ? client.IntrospectAsync(ZitadelAccessToken.From("at"))
+            : client.RevokeAsync(ZitadelAccessToken.From("at"));
+
+        private static HttpResponseMessage Active() => Stub.Json("""{"active":true}""");
+
+        private static (ZitadelTokenClient, List<(string Url, string? Proof, string? Assertion)>) SignedClient(
+            Func<(string Url, string? Proof, string? Assertion), HttpResponseMessage> answer, string[]? algorithms = null)
+        {
+            var (client, calls) = DpopClient(answer, algorithms);
+            return (client.WithCredential(new ZitadelSignedCredential(ZitadelFakes.Signer())), calls);
+        }
+
+        [Theory]
+        [InlineData("introspect")]
+        [InlineData("revoke")]
+        public async Task SendsAProof(string path)
+        {
+            var (client, calls) = SignedClient(_ => Active());
+            await CallAsync(client, path);
+            var claims = ClaimsOf(Assert.Single(calls).Proof);
+            Assert.Equal(("POST", $"https://id.example/{path}"), (claims.String("htm"), claims.String("htu")));
+            Assert.Null(claims.Get("ath"));
+            Assert.Null(claims.Get("nonce"));
+        }
+
+        [Theory]
+        [InlineData("introspect")]
+        [InlineData("revoke")]
+        public async Task TriesOnceMoreWithTheNonceAndAFreshClientAssertion(string path)
+        {
+            var (client, calls) = SignedClient(request => ClaimsOf(request.Proof).String("nonce") == "n-1"
+                ? Active()
+                : Nonced("""{"error":"use_dpop_nonce"}""", "n-1"));
+            await CallAsync(client, path);
+            Assert.Equal(2, calls.Count);
+            Assert.Equal("n-1", ClaimsOf(calls[1].Proof).String("nonce"));
+            Assert.NotEqual(calls[0].Assertion, calls[1].Assertion);
+            await CallAsync(client, path);
+            Assert.Equal(3, calls.Count);
+        }
+
+        [Theory]
+        [InlineData("introspect")]
+        [InlineData("revoke")]
+        public async Task TriesOnlyOnceMore(string path)
+        {
+            var (client, calls) = SignedClient(_ => Nonced("""{"error":"use_dpop_nonce"}""", Guid.NewGuid().ToString()));
+            var error = await CodeAsync("server_refused", () => CallAsync(client, path));
+            Assert.Equal("use_dpop_nonce", error.ServerError);
+            Assert.Equal(2, calls.Count);
+        }
+
+        [Theory]
+        [InlineData("introspect")]
+        [InlineData("revoke")]
+        public async Task AsksAServerThatListsNoAlgorithm(string path)
+        {
+            var (client, calls) = SignedClient(_ => Active(), []);
+            await CallAsync(client, path);
+            Assert.NotNull(Assert.Single(calls).Proof);
+        }
+
+        [Theory]
+        [InlineData("introspect")]
+        [InlineData("revoke")]
+        public async Task SendsNoProofWithoutDPoP(string path)
+        {
+            var s = await SetupAsync();
+            await CallAsync(s.Client, path);
+            Assert.DoesNotContain(Assert.Single(s.Issuer.Requests).Headers.Keys,
+                name => name.Equals("dpop", StringComparison.OrdinalIgnoreCase));
         }
     }
 
@@ -421,18 +494,22 @@ public class GrantTest
         return response;
     }
 
-    private static (ZitadelTokenClient, List<(string Url, string? Proof)>) DpopClient(
-        Func<(string Url, string? Proof), HttpResponseMessage> answer, string[]? algorithms = null)
+    private static (ZitadelTokenClient, List<(string Url, string? Proof, string? Assertion)>) DpopClient(
+        Func<(string Url, string? Proof, string? Assertion), HttpResponseMessage> answer, string[]? algorithms = null)
     {
-        var calls = new List<(string Url, string? Proof)>();
-        var http = new Stub(request =>
+        var calls = new List<(string Url, string? Proof, string? Assertion)>();
+        var http = new Stub(async request =>
         {
-            var call = (request.RequestUri!.AbsoluteUri, request.Headers.TryGetValues("dpop", out var proof) ? proof.Single() : null);
+            var body = await request.Content!.ReadAsStringAsync();
+            var call = (request.RequestUri!.AbsoluteUri,
+                request.Headers.TryGetValues("dpop", out var proof) ? proof.Single() : null,
+                body.Split('&').FirstOrDefault(p => p.StartsWith("client_assertion=", StringComparison.Ordinal)));
             calls.Add(call);
-            return Task.FromResult(answer(call));
+            return answer(call);
         });
         var metadata = new ZitadelServerMetadata("https://id.example", "https://id.example/token")
         {
+            IntrospectionEndpoint = "https://id.example/introspect",
             RevocationEndpoint = "https://id.example/revoke",
             DpopSigningAlgValuesSupported = algorithms ?? ["ES256"],
         };

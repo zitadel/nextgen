@@ -16,6 +16,10 @@ public sealed record ZitadelAuthOptions
     public IReadOnlyList<IZitadelAlgorithm>? Algorithms { get; init; }
     public IReadOnlyList<IZitadelAuthorizeStep>? AuthorizeSteps { get; init; }
     public IZitadelProofSender? ProofSender { get; init; }
+    /// <summary>
+    /// Binds the tokens of the application to this ES256 or EdDSA key, with DPoP (RFC 9449). Token,
+    /// introspection and revocation requests then carry a proof. It cannot go with <see cref="ProofSender"/>.
+    /// </summary>
     public IZitadelSigner? Dpop { get; init; }
     public IReadOnlyList<IZitadelLoginHook>? LoginHooks { get; init; }
     public IReadOnlyDictionary<string, IZitadelLogoutReceiver>? LogoutReceivers { get; init; }

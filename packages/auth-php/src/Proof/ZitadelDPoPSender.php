@@ -49,7 +49,7 @@ final readonly class ZitadelDPoPSender implements ZitadelProofSenderInterface
 
     /**
      * Returns the request with a `DPoP` header, and with a token also the `Authorization` header
-     * of the `DPoP` scheme. A token request has no token.
+     * of the `DPoP` scheme. Token, introspection and revocation requests pass no token.
      */
     #[\Override]
     public function prove(

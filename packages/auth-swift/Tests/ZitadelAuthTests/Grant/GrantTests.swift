@@ -372,8 +372,11 @@ private func RefreshVectors(_ one: Vector) async throws {
 }
 
 private actor Calls {
-    private(set) var seen: [(url: String, proof: String?)] = []
-    func add(_ request: ZitadelHttpRequest) { seen.append((request.url, request.headers["dpop"])) }
+    private(set) var seen: [(url: String, proof: String?, assertion: String?)] = []
+    func add(_ request: ZitadelHttpRequest) {
+        let form = ZitadelForm.decode(String(decoding: request.body, as: UTF8.self))
+        seen.append((request.url, request.headers["dpop"], form.first { $0.0 == "client_assertion" }?.1))
+    }
 }
 
 private func dpopClient(
@@ -388,7 +391,8 @@ private func dpopClient(
     let found = try metadata("https://id.example", dpop: algorithms)
     let app = try ZitadelClientId("app")
     return ZitadelTokenClient(
-        metadata: { found }, credential: ZitadelPublicCredential(app), services: services, clientId: app
+        metadata: { found }, credential: ZitadelSignedCredential(zitadelFakeSigner()), services: services,
+        clientId: app
     ).withDpop(try ZitadelDPoPSender(zitadelFakeSigner()))
 }
 
@@ -407,8 +411,7 @@ private func answer(_ status: Int, _ body: ZitadelJSON, nonce: String? = nil) ->
 @Test private func ADPoPTokenRequest() async throws {
     let calls = Calls()
     let client = try dpopClient(calls) { request in
-        if request.url.hasSuffix("/revoke") { return ZitadelHttpResponse(status: 200) }
-        return try claims(request.headers["dpop"])["nonce"]?.string == "n-1"
+        try claims(request.headers["dpop"])["nonce"]?.string == "n-1"
             ? answer(200, ["access_token": "at", "token_type": "dpop"])
             : answer(400, ["error": "use_dpop_nonce"], nonce: "n-1")
     }
@@ -421,9 +424,83 @@ private func answer(_ status: Int, _ body: ZitadelJSON, nonce: String? = nil) ->
     _ = try await client.request(AnyGrant())
     _ = try await client.withCredential(ZitadelPublicCredential(try ZitadelClientId("app"))).request(AnyGrant())
     #expect(await calls.seen.count == 4)
-    try await client.revoke(try ZitadelAccessToken("at"))
-    #expect(await calls.seen.count == 5)
-    #expect(await calls.seen.last?.proof == nil)
+}
+
+private let tokenCalls = ["introspect", "revoke"]
+
+private func call(_ path: String, _ client: ZitadelTokenClient) async throws {
+    let token = try ZitadelAccessToken("at")
+    if path == "introspect" {
+        _ = try await client.introspect(token)
+    } else {
+        try await client.revoke(token)
+    }
+}
+
+@Suite private struct ADPoPIntrospectionAndRevocation {
+    private static let active: @Sendable (ZitadelHttpRequest) throws -> ZitadelHttpResponse = { _ in
+        answer(200, ["active": true])
+    }
+
+    @Test(arguments: tokenCalls)
+    func sendsAProof(_ path: String) async throws {
+        let calls = Calls()
+        try await call(path, try dpopClient(calls, Self.active))
+        #expect(await calls.seen.count == 1)
+        let proof = try claims(await calls.seen.first?.proof)
+        #expect(proof["htm"]?.string == "POST")
+        #expect(proof["htu"]?.string == "https://id.example/\(path)")
+        #expect(proof["ath"] == nil)
+        #expect(proof["nonce"] == nil)
+    }
+
+    @Test(arguments: tokenCalls)
+    func triesOnceMoreWithTheNonceAndAFreshClientAssertion(_ path: String) async throws {
+        let calls = Calls()
+        let client = try dpopClient(calls) { request in
+            try claims(request.headers["dpop"])["nonce"]?.string == "n-1"
+                ? answer(200, ["active": true])
+                : answer(400, ["error": "use_dpop_nonce"], nonce: "n-1")
+        }
+        try await call(path, client)
+        let seen = await calls.seen
+        #expect(seen.count == 2)
+        #expect(try claims(seen.last?.proof)["nonce"]?.string == "n-1")
+        #expect(seen.first?.assertion != seen.last?.assertion)
+        try await call(path, client)
+        #expect(await calls.seen.count == 3)
+    }
+
+    @Test(arguments: tokenCalls)
+    func triesOnlyOnceMore(_ path: String) async throws {
+        let calls = Calls()
+        let client = try dpopClient(calls) { _ in
+            answer(400, ["error": "use_dpop_nonce"], nonce: UUID().uuidString)
+        }
+        do {
+            try await call(path, client)
+            Issue.record("accepted")
+        } catch let error as ZitadelAuthError {
+            #expect(error.serverError == "use_dpop_nonce")
+        }
+        #expect(await calls.seen.count == 2)
+    }
+
+    @Test(arguments: tokenCalls)
+    func asksAServerThatListsNoAlgorithm(_ path: String) async throws {
+        let calls = Calls()
+        try await call(path, try dpopClient(calls, algorithms: [], Self.active))
+        #expect(await calls.seen.count == 1)
+        #expect(await calls.seen.first?.proof != nil)
+    }
+
+    @Test(arguments: tokenCalls)
+    func sendsNoProofWithoutDPoP(_ path: String) async throws {
+        let setup = try await Setup()
+        try await call(path, setup.client)
+        #expect(setup.requests.count == 1)
+        #expect(setup.requests.first?.headers["dpop"] == nil)
+    }
 }
 
 @Suite private struct ADPoPClientNeverTakesABearerToken {
