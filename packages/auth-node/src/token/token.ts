@@ -70,9 +70,7 @@ function untilAborted<T>(work: Promise<T>, signal: AbortSignal | undefined): Pro
   return new Promise<T>((resolve, reject) => {
     const stop = () => reject(signal.reason);
     signal.addEventListener("abort", stop, { once: true });
-    work
-      .then(resolve, reject)
-      .finally(() => signal.removeEventListener("abort", stop));
+    work.then(resolve, reject).finally(() => signal.removeEventListener("abort", stop));
   });
 }
 
