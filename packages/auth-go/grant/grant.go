@@ -8,9 +8,11 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"math"
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -284,12 +286,12 @@ func (t *ZitadelTokenClient) Send(ctx context.Context, g ZitadelGrant) (set Zita
 		return set, err
 	}
 	var answer struct {
-		AccessToken  string  `json:"access_token"`
-		TokenType    string  `json:"token_type"`
-		ExpiresIn    float64 `json:"expires_in"`
-		RefreshToken string  `json:"refresh_token"`
-		IDToken      string  `json:"id_token"`
-		Scope        string  `json:"scope"`
+		AccessToken  string   `json:"access_token"`
+		TokenType    string   `json:"token_type"`
+		ExpiresIn    lifetime `json:"expires_in"`
+		RefreshToken string   `json:"refresh_token"`
+		IDToken      string   `json:"id_token"`
+		Scope        string   `json:"scope"`
 	}
 	if err := wire.JSON(res, &answer); err != nil {
 		return set, err
@@ -317,6 +319,22 @@ func (t *ZitadelTokenClient) Send(ctx context.Context, g ZitadelGrant) (set Zita
 	}
 	set.Scopes = ids.From[identifier.ZitadelScope](strings.Fields(answer.Scope))
 	return set, nil
+}
+
+// lifetime is the "expires_in" of an answer in seconds. Some servers send it as
+// a string. Any other value names no lifetime, and is zero.
+type lifetime float64
+
+// UnmarshalJSON reads a number or a string that holds one.
+func (l *lifetime) UnmarshalJSON(data []byte) error {
+	text := string(data)
+	if quoted := ""; json.Unmarshal(data, &quoted) == nil {
+		text = strings.TrimSpace(quoted)
+	}
+	if seconds, err := strconv.ParseFloat(text, 64); err == nil && !math.IsNaN(seconds) && !math.IsInf(seconds, 0) {
+		*l = lifetime(seconds)
+	}
+	return nil
 }
 
 // ZitadelRevocation cancels a token (RFC 7009).
