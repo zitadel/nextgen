@@ -4,9 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"go.zitadel.com/auth/internal/vectors"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -131,40 +131,140 @@ func TestCoaz(t *testing.T) {
 
 func TestCoazVectors(t *testing.T) {
 	t.Parallel()
-	var v struct{ Token, Params map[string]any }
-	vectors.Load(t, "coaz.json", &v)
+	v := struct{ Token, Params map[string]any }{
+		Token: map[string]any{
+			"sub": "ada",
+			"aud": []any{
+				"x",
+			},
+		},
+		Params: map[string]any{
+			"name": "refund",
+			"arguments": map[string]any{
+				"invoiceId": "7",
+				"amount":    2,
+			},
+		},
+	}
 	var cel authzen.ZitadelCELSubset
 	type expression struct {
 		Expression string
 		Value      any
 		Absent     bool
 	}
-	vectors.Each(t, "coaz.json", "expressions", func(t *testing.T, c expression) {
-		value, present, err := cel.Evaluate(c.Expression, v.Token, v.Params)
-		got, _ := json.Marshal(value)
-		want, _ := json.Marshal(c.Value)
-		if err != nil || present == c.Absent || !c.Absent && string(got) != string(want) {
-			t.Error(c.Expression, value, present, err)
-		}
-	})
-	vectors.Each(t, "coaz.json", "refused", func(t *testing.T, expression string) {
-		if _, _, err := cel.Evaluate(expression, v.Token, v.Params); err == nil {
-			t.Error(expression, "accepted")
-		}
-	})
+	for i, c := range []expression{
+		{
+			Expression: "token.sub",
+			Value:      "ada",
+		},
+		{
+			Expression: "params.arguments.invoiceId",
+			Value:      "7",
+		},
+		{
+			Expression: "params.arguments.amount",
+			Value:      2,
+		},
+		{
+			Expression: "params.name",
+			Value:      "refund",
+		},
+		{
+			Expression: "'text'",
+			Value:      "text",
+		},
+		{
+			Expression: "12",
+			Value:      12,
+		},
+		{
+			Expression: "true",
+			Value:      true,
+		},
+		{
+			Expression: "token.?client_id",
+			Absent:     true,
+		},
+	} {
+		t.Run(strconv.Itoa(i), func(t *testing.T) {
+			value, present, err := cel.Evaluate(c.Expression, v.Token, v.Params)
+			got, _ := json.Marshal(value)
+			want, _ := json.Marshal(c.Value)
+			if err != nil || present == c.Absent || !c.Absent && string(got) != string(want) {
+				t.Error(c.Expression, value, present, err)
+			}
+		})
+	}
+	for _, expression := range []string{
+		"token.client_id",
+		"size(token.sub)",
+		"token.sub + 'a'",
+		"other.x",
+		"token",
+		"params.arguments.invoiceId.more",
+	} {
+		t.Run(expression, func(t *testing.T) {
+			if _, _, err := cel.Evaluate(expression, v.Token, v.Params); err == nil {
+				t.Error(expression, "accepted")
+			}
+		})
+	}
 }
 
 func TestCoazMappingVectors(t *testing.T) {
 	t.Parallel()
-	var v struct {
+	v := struct {
 		Mapping    mcp.Meta
 		Evaluation struct {
 			Subject, Resource authzen.ZitadelEntity
 			Action            struct{ Name string }
 			Context           map[string]any
 		}
+	}{
+		Mapping: mcp.Meta{
+			"net.openid.authzen/coaz-mcp": map[string]any{
+				"evaluation": map[string]any{
+					"subject": map[string]any{
+						"type": "identity",
+						"id":   "$token.sub",
+					},
+					"action": map[string]any{
+						"name": "can_refund",
+					},
+					"resource": map[string]any{
+						"type": "invoice",
+						"id":   "$params.arguments.invoiceId",
+					},
+					"context": map[string]any{
+						"agent":   "$token.?nothing",
+						"amount":  "$params.arguments.amount",
+						"literal": "$$5",
+					},
+				},
+			},
+		},
+		Evaluation: struct {
+			Subject, Resource authzen.ZitadelEntity
+			Action            struct{ Name string }
+			Context           map[string]any
+		}{
+			Subject: authzen.ZitadelEntity{
+				Type: "identity",
+				ID:   "ada",
+			},
+			Action: struct{ Name string }{
+				Name: "can_refund",
+			},
+			Resource: authzen.ZitadelEntity{
+				Type: "invoice",
+				ID:   "7",
+			},
+			Context: map[string]any{
+				"amount":  2,
+				"literal": "$5",
+			},
+		},
 	}
-	vectors.Load(t, "coaz.json", &v)
 	issuer := testkit.NewFakeIssuer(t, testkit.NewFixedClock(time.Now()))
 	a, err := auth.New(issuer.Config())
 	if err != nil {

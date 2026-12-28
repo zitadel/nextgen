@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"net/netip"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -19,7 +20,6 @@ import (
 	"go.zitadel.com/auth/client"
 	"go.zitadel.com/auth/failure"
 	"go.zitadel.com/auth/identifier"
-	"go.zitadel.com/auth/internal/vectors"
 	"go.zitadel.com/auth/policy"
 	"go.zitadel.com/auth/port"
 	"go.zitadel.com/auth/testkit"
@@ -459,16 +459,63 @@ func TestTheTokenStaysBelowTheServerAddress(t *testing.T) {
 
 func TestOnlyPublicAddressesAreDialed(t *testing.T) {
 	t.Parallel()
-	vectors.Each(t, "addresses.json", "private", func(t *testing.T, address netip.Addr) {
-		if client.Public(address.Unmap()) {
-			t.Error("public", address)
-		}
-	})
-	vectors.Each(t, "addresses.json", "public", func(t *testing.T, address netip.Addr) {
-		if !client.Public(address) {
-			t.Error("private", address)
-		}
-	})
+	for i, address := range []netip.Addr{
+		netip.MustParseAddr("0.0.0.0"),
+		netip.MustParseAddr("0.1.2.3"),
+		netip.MustParseAddr("10.0.0.1"),
+		netip.MustParseAddr("100.64.0.1"),
+		netip.MustParseAddr("100.100.100.200"),
+		netip.MustParseAddr("127.0.0.1"),
+		netip.MustParseAddr("169.254.169.254"),
+		netip.MustParseAddr("172.16.0.1"),
+		netip.MustParseAddr("192.0.0.192"),
+		netip.MustParseAddr("192.0.2.1"),
+		netip.MustParseAddr("192.88.99.1"),
+		netip.MustParseAddr("192.168.1.1"),
+		netip.MustParseAddr("198.18.0.1"),
+		netip.MustParseAddr("198.19.255.1"),
+		netip.MustParseAddr("198.51.100.1"),
+		netip.MustParseAddr("203.0.113.1"),
+		netip.MustParseAddr("224.0.0.1"),
+		netip.MustParseAddr("240.0.0.1"),
+		netip.MustParseAddr("255.255.255.255"),
+		netip.MustParseAddr("::"),
+		netip.MustParseAddr("::1"),
+		netip.MustParseAddr("::127.0.0.1"),
+		netip.MustParseAddr("::ffff:127.0.0.1"),
+		netip.MustParseAddr("64:ff9b::a9fe:a9fe"),
+		netip.MustParseAddr("64:ff9b:1::a00:1"),
+		netip.MustParseAddr("100::1"),
+		netip.MustParseAddr("2001::1"),
+		netip.MustParseAddr("2001:db8::1"),
+		netip.MustParseAddr("2002:7f00:1::"),
+		netip.MustParseAddr("3fff::1"),
+		netip.MustParseAddr("fc00::1"),
+		netip.MustParseAddr("fd00::1"),
+		netip.MustParseAddr("fe80::1"),
+		netip.MustParseAddr("fec0::1"),
+		netip.MustParseAddr("ff02::1"),
+	} {
+		t.Run(strconv.Itoa(i), func(t *testing.T) {
+			if client.Public(address.Unmap()) {
+				t.Error("public", address)
+			}
+		})
+	}
+	for i, address := range []netip.Addr{
+		netip.MustParseAddr("1.1.1.1"),
+		netip.MustParseAddr("8.8.8.8"),
+		netip.MustParseAddr("100.128.0.1"),
+		netip.MustParseAddr("193.0.0.1"),
+		netip.MustParseAddr("2001:4860:4860::8888"),
+		netip.MustParseAddr("2606:4700:4700::1111"),
+	} {
+		t.Run(strconv.Itoa(i), func(t *testing.T) {
+			if !client.Public(address) {
+				t.Error("private", address)
+			}
+		})
+	}
 	dial := client.GuardedTransport(nil).DialContext
 	for _, address := range []string{
 		"127.0.0.1:9", "[::1]:9", "169.254.169.254:80", "10.0.0.1:80", "100.100.100.200:80", "0.0.0.0:9",
@@ -518,32 +565,122 @@ func TestAppClientServerVectors(t *testing.T) {
 		Server string
 		Used   bool
 	}
-	vectors.Each(t, "app_client.json", "cases", func(t *testing.T, c row) {
-		connector, err := client.NewClient(a, client.WithAppClientServers(c.Listed...))
-		if err != nil {
-			t.Fatal(err)
-		}
-		client.SetTransport(connector, discovery{issuer: string(cfg.Issuer)})
-		_, err = connector.Connect(t.Context(), c.Server, "u")
-		failed, ok := errors.AsType[*auth.ZitadelAuthError](err)
-		if !ok {
-			t.Fatal(err)
-		}
-		if !c.Used {
-			if failed.LoginURL != nil || !errors.Is(err, failure.CodeServerRefused) {
+	for i, c := range []row{
+		{
+			Listed: []string{
+				"https://mcp.example.com",
+			},
+			Server: "https://mcp.example.com/mcp",
+			Used:   true,
+		},
+		{
+			Listed: []string{
+				"https://mcp.example.com/",
+			},
+			Server: "https://mcp.example.com/mcp",
+			Used:   true,
+		},
+		{
+			Listed: []string{
+				"https://mcp.example.com:443",
+			},
+			Server: "https://mcp.example.com/mcp",
+			Used:   true,
+		},
+		{
+			Listed: []string{
+				"https://MCP.example.com",
+			},
+			Server: "https://mcp.example.com/mcp",
+			Used:   true,
+		},
+		{
+			Listed: []string{
+				"http://localhost:3000",
+			},
+			Server: "http://localhost:3000/mcp",
+			Used:   true,
+		},
+		{
+			Listed: []string{},
+			Server: "https://mcp.example.com/mcp",
+			Used:   false,
+		},
+		{
+			Listed: []string{
+				"https://mcp.example.com",
+			},
+			Server: "https://other.example.com/mcp",
+			Used:   false,
+		},
+		{
+			Listed: []string{
+				"https://example.com",
+			},
+			Server: "https://mcp.example.com/mcp",
+			Used:   false,
+		},
+		{
+			Listed: []string{
+				"https://mcp.example.com",
+			},
+			Server: "https://mcp.example.com.other.test/mcp",
+			Used:   false,
+		},
+		{
+			Listed: []string{
+				"https://mcp.example.com",
+			},
+			Server: "https://mcp.example.com:8443/mcp",
+			Used:   false,
+		},
+		{
+			Listed: []string{
+				"https://localhost:3000",
+			},
+			Server: "http://localhost:3000/mcp",
+			Used:   false,
+		},
+	} {
+		t.Run(strconv.Itoa(i), func(t *testing.T) {
+			connector, err := client.NewClient(a, client.WithAppClientServers(c.Listed...))
+			if err != nil {
 				t.Fatal(err)
 			}
-			return
-		}
-		if failed.LoginURL == nil || failed.LoginURL.Query().Get("client_id") != string(cfg.ClientID) {
-			t.Fatal(err)
-		}
-	})
-	vectors.Each(t, "app_client.json", "refused", func(t *testing.T, entry string) {
-		_, err := client.NewClient(a, client.WithAppClientServers(entry))
-		failed, ok := errors.AsType[*auth.ZitadelAuthError](err)
-		if !ok || !errors.Is(err, failure.CodeConfigInvalid) || failed.Field != "appClientServers" {
-			t.Fatal(err)
-		}
-	})
+			client.SetTransport(connector, discovery{issuer: string(cfg.Issuer)})
+			_, err = connector.Connect(t.Context(), c.Server, "u")
+			failed, ok := errors.AsType[*auth.ZitadelAuthError](err)
+			if !ok {
+				t.Fatal(err)
+			}
+			if !c.Used {
+				if failed.LoginURL != nil || !errors.Is(err, failure.CodeServerRefused) {
+					t.Fatal(err)
+				}
+				return
+			}
+			if failed.LoginURL == nil || failed.LoginURL.Query().Get("client_id") != string(cfg.ClientID) {
+				t.Fatal(err)
+			}
+		})
+	}
+	for _, entry := range []string{
+		"",
+		"mcp.example.com",
+		"http://mcp.example.com",
+		"ftp://mcp.example.com",
+		"https://mcp.example.com/mcp",
+		"https://mcp.example.com?a=1",
+		"https://mcp.example.com#a",
+		"https://user@mcp.example.com",
+		"https://*.example.com",
+	} {
+		t.Run(entry, func(t *testing.T) {
+			_, err := client.NewClient(a, client.WithAppClientServers(entry))
+			failed, ok := errors.AsType[*auth.ZitadelAuthError](err)
+			if !ok || !errors.Is(err, failure.CodeConfigInvalid) || failed.Field != "appClientServers" {
+				t.Fatal(err)
+			}
+		})
+	}
 }

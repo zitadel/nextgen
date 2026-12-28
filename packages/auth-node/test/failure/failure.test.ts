@@ -9,7 +9,6 @@ import {
   ZitadelErrorCode,
   ZitadelProblem,
 } from "../../src/failure/failure.ts";
-import { vectorFile as vectors, ran } from "../__fixtures__/vectors.ts";
 
 type CodeCase = {
   code: ZitadelErrorCode;
@@ -17,12 +16,277 @@ type CodeCase = {
   httpStatus: number;
   guard: { status: number; retryAfterSeconds?: number; challenge?: string };
 };
-const { codes } = vectors<{ codes: CodeCase[] }>("errors");
+const { codes } = {
+  codes: [
+    {
+      code: "assurance_required",
+      temporary: false,
+      httpStatus: 401,
+      meaning:
+        "The login is too weak or too old for the rule (RFC 9470). The rule needs mfa, an acr value, or a login that is newer than maxAgeSeconds. For mfa, the acr of the login must be one of mfaAcrValues, or the amr claim must contain mfa (RFC 8176)",
+      guard: {
+        status: 401,
+        challenge: "insufficient_user_authentication",
+      },
+    },
+    {
+      code: "callback_invalid",
+      temporary: false,
+      httpStatus: 400,
+      meaning:
+        "The login answer does not match a login attempt: unknown or used state, an attempt older than 10 minutes, or no code",
+      guard: {
+        status: 400,
+      },
+    },
+    {
+      code: "config_invalid",
+      temporary: false,
+      httpStatus: 500,
+      meaning:
+        "A setting or a part is wrong or missing, or a question about an object has no decider. field names the value",
+      guard: {
+        status: 500,
+      },
+    },
+    {
+      code: "credential_failed",
+      temporary: true,
+      httpStatus: 503,
+      meaning:
+        "A signer or a key service of the application failed, so the library cannot prove the identity of the application",
+      guard: {
+        status: 503,
+        retryAfterSeconds: 5,
+      },
+    },
+    {
+      code: "issuer_mismatch",
+      temporary: false,
+      httpStatus: 400,
+      meaning: "The metadata or the login answer names another issuer (RFC 9207)",
+      guard: {
+        status: 400,
+      },
+    },
+    {
+      code: "issuer_not_allowed",
+      temporary: false,
+      httpStatus: 500,
+      meaning: "An MCP server names a login server that the application does not accept",
+      guard: {
+        status: 500,
+      },
+    },
+    {
+      code: "login_refused",
+      temporary: false,
+      httpStatus: 403,
+      meaning:
+        "ZITADEL refused the login, such as with access_denied or invalid_scope, or the login hook refused it",
+      guard: {
+        status: 403,
+      },
+    },
+    {
+      code: "login_required",
+      temporary: false,
+      httpStatus: 401,
+      meaning: "There is no session, or it ended. loginUrl starts a new login",
+      guard: {
+        status: 401,
+      },
+    },
+    {
+      code: "permission_missing",
+      temporary: false,
+      httpStatus: 403,
+      meaning:
+        "The caller lacks a scope, a role or a team, the caller is of the wrong kind, or the decider said no",
+      guard: {
+        status: 403,
+        challenge: "insufficient_scope",
+      },
+    },
+    {
+      code: "proof_invalid",
+      temporary: false,
+      httpStatus: 401,
+      meaning: "A DPoP proof or an HTTP signature does not match the token or the request",
+      guard: {
+        status: 401,
+      },
+    },
+    {
+      code: "proof_repeated",
+      temporary: false,
+      httpStatus: 401,
+      meaning: "A proof or a message was already used",
+      guard: {
+        status: 401,
+      },
+    },
+    {
+      code: "renewal_refused",
+      temporary: false,
+      httpStatus: 500,
+      meaning:
+        "ZITADEL refused the renewal of a session. ZITADEL v4 sends invalid_request for this, and the library treats it like invalid_grant",
+      guard: {
+        status: 500,
+      },
+    },
+    {
+      code: "server_refused",
+      temporary: false,
+      httpStatus: 502,
+      meaning:
+        "The server refused a standard that the application uses, such as PAR or a client credential, or its metadata lacks a required address. The library never retries with less security",
+      guard: {
+        status: 502,
+      },
+    },
+    {
+      code: "server_unavailable",
+      temporary: true,
+      httpStatus: 503,
+      meaning:
+        "The server did not answer in time, the network failed, or the server answered 429 or 5xx",
+      guard: {
+        status: 503,
+        retryAfterSeconds: 5,
+      },
+    },
+    {
+      code: "session_too_large",
+      temporary: false,
+      httpStatus: 500,
+      meaning:
+        "The sealed session is larger than a browser accepts in a cookie. The application must keep the session in a store with ZitadelStoredSession",
+      guard: {
+        status: 500,
+      },
+    },
+    {
+      code: "store_unavailable",
+      temporary: true,
+      httpStatus: 503,
+      meaning: "The session store, the cache or the locker failed",
+      guard: {
+        status: 503,
+        retryAfterSeconds: 5,
+      },
+    },
+    {
+      code: "token_expired",
+      temporary: false,
+      httpStatus: 401,
+      meaning: "The token is no longer valid in time, also after leeway",
+      guard: {
+        status: 401,
+        challenge: "invalid_token",
+      },
+    },
+    {
+      code: "token_invalid",
+      temporary: false,
+      httpStatus: 401,
+      meaning:
+        "The signature, the issuer, the audience, the kind or the algorithm of the token is wrong, or the token cannot be opened",
+      guard: {
+        status: 401,
+        challenge: "invalid_token",
+      },
+    },
+    {
+      code: "try_again",
+      temporary: true,
+      httpStatus: 503,
+      meaning:
+        "Another worker renews the same session at this moment, or the rule of FR-028 applies after a refused renewal. The same request can work a moment later",
+      guard: {
+        status: 503,
+        retryAfterSeconds: 5,
+      },
+    },
+    {
+      code: "webhook_invalid",
+      temporary: false,
+      httpStatus: 401,
+      meaning: "The signature or the time of a webhook from ZITADEL is wrong",
+      guard: {
+        status: 401,
+      },
+    },
+  ],
+} as unknown as { codes: CodeCase[] };
 type Parts = Record<string, unknown>;
-const file = vectors<{
+const file = {
+  build: [
+    {
+      challenge: {},
+      header: "Bearer",
+    },
+    {
+      challenge: {
+        error: "insufficient_scope",
+        scope: ["a", "b"],
+        resourceMetadata: "https://api.example.com/.well-known/oauth-protected-resource",
+      },
+      header:
+        'Bearer error="insufficient_scope", scope="a b", resource_metadata="https://api.example.com/.well-known/oauth-protected-resource"',
+    },
+    {
+      challenge: {
+        error: "insufficient_user_authentication",
+        acrValues: ["mfa"],
+        maxAgeSeconds: 300,
+      },
+      header: 'Bearer error="insufficient_user_authentication", acr_values="mfa", max_age=300',
+    },
+  ],
+  read: [
+    {
+      headers: ["Bearer"],
+      found: true,
+      challenge: {},
+    },
+    {
+      headers: ['Basic realm="x"'],
+      found: false,
+    },
+    {
+      headers: ['bearer error="invalid_token", error_description="a \\"quoted\\", text"'],
+      found: true,
+      challenge: {
+        error: "invalid_token",
+        errorDescription: 'a "quoted", text',
+      },
+    },
+    {
+      headers: [
+        "Basic x",
+        'Bearer scope="a b", resource_metadata="https://m.example.com/x", max_age="0"',
+      ],
+      found: true,
+      challenge: {
+        scope: ["a", "b"],
+        resourceMetadata: "https://m.example.com/x",
+        maxAgeSeconds: 0,
+      },
+    },
+    {
+      headers: ['DPoP error="use_dpop_nonce"'],
+      found: true,
+      challenge: {
+        error: "use_dpop_nonce",
+      },
+    },
+  ],
+} as {
   build: { challenge: Record<string, string>; header: string | null }[];
   read: { headers: string[]; found: boolean; challenge?: Parts }[];
-}>("challenge");
+};
 
 describe("ErrorMatchesCodeAndCause", () => {
   it("carries the code, the details and the cause", () => {
@@ -197,51 +461,42 @@ describe("ErrorVectors", () => {
     expect(Object.values(ZitadelErrorCode).sort()).toEqual(codes.map((one) => one.code).sort());
   });
 
-  it.each(codes)(
-    "$code",
-    ran(codes, async ({ code, temporary, httpStatus, guard }) => {
-      const error = new ZitadelAuthError(code, {} as never);
-      const answer = refusal(error);
-      expect({
-        temporary: error.temporary,
-        httpStatus: error.httpStatus,
-        status: answer.status,
-        retryAfter: answer.headers.get("retry-after"),
-      }).toEqual({
-        temporary,
-        httpStatus,
-        status: guard.status,
-        retryAfter: guard.retryAfterSeconds?.toString() ?? null,
-      });
-      if (guard.challenge !== undefined) {
-        const refused = await challenged(code);
-        expect([refused.status, refused.code]).toEqual([guard.status, code]);
-        expect(refused.headers.get("www-authenticate")).toContain(`error="${guard.challenge}"`);
-      }
-    }),
-  );
+  it.each(codes)("$code", async ({ code, temporary, httpStatus, guard }) => {
+    const error = new ZitadelAuthError(code, {} as never);
+    const answer = refusal(error);
+    expect({
+      temporary: error.temporary,
+      httpStatus: error.httpStatus,
+      status: answer.status,
+      retryAfter: answer.headers.get("retry-after"),
+    }).toEqual({
+      temporary,
+      httpStatus,
+      status: guard.status,
+      retryAfter: guard.retryAfterSeconds?.toString() ?? null,
+    });
+    if (guard.challenge !== undefined) {
+      const refused = await challenged(code);
+      expect([refused.status, refused.code]).toEqual([guard.status, code]);
+      expect(refused.headers.get("www-authenticate")).toContain(`error="${guard.challenge}"`);
+    }
+  });
 });
 
 describe("ChallengeVectors", () => {
-  it.each(file.build)(
-    "builds $header",
-    ran(file.build, ({ challenge, header }) => {
-      const built = new ZitadelChallenge(challenge).toString();
-      expect(built).toBe(header ?? built);
-      expect(ZitadelChallenge.parse(built)).toMatchObject(challenge);
-    }),
-  );
+  it.each(file.build)("builds $header", ({ challenge, header }) => {
+    const built = new ZitadelChallenge(challenge).toString();
+    expect(built).toBe(header ?? built);
+    expect(ZitadelChallenge.parse(built)).toMatchObject(challenge);
+  });
 
-  it.each(file.read)(
-    "reads $headers",
-    ran(file.read, ({ headers, found, challenge }) => {
-      const read = ZitadelChallenge.parse(headers);
-      expect(read !== undefined).toBe(found);
-      if (found) {
-        expect(read).toMatchObject(challenge as Parts);
-      }
-    }),
-  );
+  it.each(file.read)("reads $headers", ({ headers, found, challenge }) => {
+    const read = ZitadelChallenge.parse(headers);
+    expect(read !== undefined).toBe(found);
+    if (found) {
+      expect(read).toMatchObject(challenge as Parts);
+    }
+  });
 });
 
 describe("ADPoPChallengeNamesTheAlgorithms", () => {

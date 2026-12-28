@@ -8,7 +8,6 @@ import type { ZitadelResourceTokenError } from "../../src/token/token.ts";
 import { ZitadelRefreshToken } from "../../src/credential/token.ts";
 import { ZitadelMemoryCache } from "../../src/port/port.ts";
 import type { ZitadelSigner } from "../../src/jose/jose.ts";
-import { vectorFile, ran } from "../__fixtures__/vectors.ts";
 
 async function setup() {
   const issuer = await ZitadelFakeIssuer.create();
@@ -29,7 +28,106 @@ function loggedIn(clock: { now(): Date }, resources: [never, never][]) {
   });
 }
 
-const file = vectorFile("resources") as {
+const file = {
+  audience: [
+    {
+      accepted: true,
+      aud: ["287456"],
+      dialect: "v4",
+      name: "v4 with a project",
+      project: "287456",
+      resource: "https://payroll.example.com",
+    },
+    {
+      accepted: false,
+      aud: ["https://payroll.example.com"],
+      dialect: "v4",
+      name: "v4 with a project, only the resource",
+      project: "287456",
+      resource: "https://payroll.example.com",
+    },
+    {
+      accepted: true,
+      aud: ["https://payroll.example.com"],
+      dialect: "v4",
+      name: "v4 without a project",
+      resource: "https://payroll.example.com",
+    },
+    {
+      accepted: false,
+      aud: ["287456"],
+      dialect: "v4",
+      name: "v4 without a project, another audience",
+      resource: "https://payroll.example.com",
+    },
+    {
+      accepted: false,
+      aud: ["287456"],
+      dialect: "v5",
+      name: "v5 ignores the project",
+      project: "287456",
+      resource: "https://payroll.example.com",
+    },
+    {
+      accepted: false,
+      aud: ["https://payroll.example.com/"],
+      dialect: "v5",
+      name: "a slash is another address",
+      resource: "https://payroll.example.com",
+    },
+  ],
+  payloads: [
+    {
+      json: {
+        id: "s1",
+        user_id: "ada",
+        tokens: {
+          access_token: "access-1",
+          expires_at: 1700003600,
+          refresh_token: "refresh-1",
+        },
+        resources: {
+          "https://api.example.com": {
+            access_token: "access-2",
+            expires_at: 1700003600,
+          },
+          "https://calendar.example.com": {},
+          "https://payroll.example.com": {
+            project: "287456",
+          },
+        },
+        created_at: 1700000000,
+        last_used: 1700000000,
+      },
+      name: "session",
+      now: 1700000000,
+      purpose: "session",
+      sealed:
+        "AYdqNb0uu-dJ2dZBHCujumz9OpuAEZ_esZ3J1zmtuGQC4V3Gq_YIigdZgX9WB4jDbx7ekmItdZh7fUWjeeKZIMykfoKglDzNynIFk6pntMR82qQbzyCNulDtuqRZVVqF-JsKhJujZbnxZlmmEvpCwDIqVWV1l-3pRTYw754etN6pZ831TB2Z_wUiFw9svsetOt-HwqMOSxufQqzWLURMo6QtLEkYGVu7iN4xqlhqLY-IPoT-Tx8znBzUvduotZLKAH42Ih488zmv4Bi8UdVc-Zab-tOz900L7a1hxZcIgjJm1sDiVEMiKeOSg3rR4QL06TJvXzHVGaKYVDlJQK2Q-7oBst5sfhiGvdAxMCXeBCZbLjvlQynzioHwvE-D9F3fCNFqs1ATWKWBKN0BBgHmpUR4ezfVYjAYWUMmYgBvRVq_Zd7BBcftTRci7dZqc0Z_fNUWYA8rOqExFSgPNN5FiFHN-R4GF3XEHTMogIjDcwOZ",
+    },
+    {
+      json: [
+        {
+          state: "state-1",
+          nonce: "nonce-1",
+          verifier: "verifier-1",
+          return_to: "/home",
+          created_at: 1700000000,
+          resources: ["https://calendar.example.com", "https://payroll.example.com"],
+          projects: {
+            "https://payroll.example.com": "287456",
+          },
+        },
+      ],
+      name: "login attempts",
+      now: 1700000000,
+      purpose: "attempt",
+      sealed:
+        "AXLntN22yAsJZFqsj0AII_9vcfrxC6Xg0Ft1XGorCjxKz-zJKfpiqobwWJTOyPsowtLEYNU48lebUxwIOw6i4n8WbiHbEDfWO49acFeCisOMMXvulgPQbtrKe61KrCqUdcDGDHZd-0u2qHSSk015n25wul4jYrkodXEQ4rlHXcLG7hbt8X0CNJAdaIBRWAUn_8UHamKFvcyOiM0rpEQI4uS6tYwMJKBnCAcjXSyf4RWptSgrDQ-YiYsbQRh-qn_MGyz7eDWth1o0j9i6d0_rBCCxGy27_a07K5Hb1WyHxtlwJIF7IKp-0xwmFS1gOZj_rBTIjOamiokgqnsIRYfrhs2nkAqK39o",
+    },
+  ],
+  secret: "0123456789abcdef0123456789abcdef",
+} as {
   readonly audience: readonly {
     readonly name: string;
     readonly accepted: boolean;
@@ -211,42 +309,39 @@ describe("OnlyZitadelV4NamesTheProjectAndReplacesTheAccessToken", () => {
 });
 
 describe("ResourceVectorAudiences", () => {
-  it.each(file.audience)(
-    "$name",
-    ran(file.audience, async (one) => {
-      const issuer = await ZitadelFakeIssuer.create();
-      const v4 = one.dialect === "v4";
-      const auth = new ZitadelAuth(issuer.config(), {
-        fetch: issuer.fetch,
-        clock: issuer.clock,
-        ...(!v4 && { dialect: new ZitadelV5Dialect() }),
-      });
-      const access = await issuer.token({ aud: one.aud });
-      issuer.answers.set("/token", () =>
-        Response.json({
-          access_token: access,
-          token_type: "Bearer",
-          refresh_token: "rotated",
-          expires_in: 60,
-        }),
-      );
-      const resource = one.resource as never;
-      const base = fakeUser({ clock: issuer.clock });
-      const session = base.with({
-        tokens: { ...base.tokens, refreshToken: { reveal: () => "old" } as never },
-        requestedResources: new Map([[resource, one.project as never]]),
-      });
-      const outcome = await auth.tokens.accessTokenFor(session, resource).then(
-        (next) => ({ accepted: true, next }),
-        (error: ZitadelResourceTokenError) => ({ accepted: false, next: error.session }),
-      );
-      expect(outcome.accepted).toBe(one.accepted);
-      // The refused token is not kept, the rotated refresh token is.
-      expect(outcome.next.resourceTokens.has(resource)).toBe(one.accepted);
-      expect(outcome.next.tokens.refreshToken?.reveal()).toBe("rotated");
-      expect(outcome.next.accessToken().reveal()).toBe(v4 ? access : "fake-access-token");
-    }),
-  );
+  it.each(file.audience)("$name", async (one) => {
+    const issuer = await ZitadelFakeIssuer.create();
+    const v4 = one.dialect === "v4";
+    const auth = new ZitadelAuth(issuer.config(), {
+      fetch: issuer.fetch,
+      clock: issuer.clock,
+      ...(!v4 && { dialect: new ZitadelV5Dialect() }),
+    });
+    const access = await issuer.token({ aud: one.aud });
+    issuer.answers.set("/token", () =>
+      Response.json({
+        access_token: access,
+        token_type: "Bearer",
+        refresh_token: "rotated",
+        expires_in: 60,
+      }),
+    );
+    const resource = one.resource as never;
+    const base = fakeUser({ clock: issuer.clock });
+    const session = base.with({
+      tokens: { ...base.tokens, refreshToken: { reveal: () => "old" } as never },
+      requestedResources: new Map([[resource, one.project as never]]),
+    });
+    const outcome = await auth.tokens.accessTokenFor(session, resource).then(
+      (next) => ({ accepted: true, next }),
+      (error: ZitadelResourceTokenError) => ({ accepted: false, next: error.session }),
+    );
+    expect(outcome.accepted).toBe(one.accepted);
+    // The refused token is not kept, the rotated refresh token is.
+    expect(outcome.next.resourceTokens.has(resource)).toBe(one.accepted);
+    expect(outcome.next.tokens.refreshToken?.reveal()).toBe("rotated");
+    expect(outcome.next.accessToken().reveal()).toBe(v4 ? access : "fake-access-token");
+  });
 });
 
 describe("ServiceTokensAreCachedUntilTheyExpire", () => {

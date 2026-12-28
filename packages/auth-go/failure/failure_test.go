@@ -7,11 +7,11 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
 	"go.zitadel.com/auth/failure"
-	"go.zitadel.com/auth/internal/vectors"
 )
 
 func TestErrorMatchesCodeAndCause(t *testing.T) {
@@ -108,12 +108,115 @@ func TestErrorVectors(t *testing.T) {
 		HTTPStatus int
 	}
 	count := 0
-	vectors.Each(t, "errors.json", "codes", func(t *testing.T, c codeCase) {
-		count++
-		if c.Code.Temporary() != c.Temporary || c.Code.HTTPStatus() != c.HTTPStatus {
-			t.Error(c.Code, c.Code.Temporary(), c.Code.HTTPStatus())
-		}
-	})
+	for i, c := range []codeCase{
+		{
+			Code:       "assurance_required",
+			Temporary:  false,
+			HTTPStatus: 401,
+		},
+		{
+			Code:       "callback_invalid",
+			Temporary:  false,
+			HTTPStatus: 400,
+		},
+		{
+			Code:       "config_invalid",
+			Temporary:  false,
+			HTTPStatus: 500,
+		},
+		{
+			Code:       "credential_failed",
+			Temporary:  true,
+			HTTPStatus: 503,
+		},
+		{
+			Code:       "issuer_mismatch",
+			Temporary:  false,
+			HTTPStatus: 400,
+		},
+		{
+			Code:       "issuer_not_allowed",
+			Temporary:  false,
+			HTTPStatus: 500,
+		},
+		{
+			Code:       "login_refused",
+			Temporary:  false,
+			HTTPStatus: 403,
+		},
+		{
+			Code:       "login_required",
+			Temporary:  false,
+			HTTPStatus: 401,
+		},
+		{
+			Code:       "permission_missing",
+			Temporary:  false,
+			HTTPStatus: 403,
+		},
+		{
+			Code:       "proof_invalid",
+			Temporary:  false,
+			HTTPStatus: 401,
+		},
+		{
+			Code:       "proof_repeated",
+			Temporary:  false,
+			HTTPStatus: 401,
+		},
+		{
+			Code:       "renewal_refused",
+			Temporary:  false,
+			HTTPStatus: 500,
+		},
+		{
+			Code:       "server_refused",
+			Temporary:  false,
+			HTTPStatus: 502,
+		},
+		{
+			Code:       "server_unavailable",
+			Temporary:  true,
+			HTTPStatus: 503,
+		},
+		{
+			Code:       "session_too_large",
+			Temporary:  false,
+			HTTPStatus: 500,
+		},
+		{
+			Code:       "store_unavailable",
+			Temporary:  true,
+			HTTPStatus: 503,
+		},
+		{
+			Code:       "token_expired",
+			Temporary:  false,
+			HTTPStatus: 401,
+		},
+		{
+			Code:       "token_invalid",
+			Temporary:  false,
+			HTTPStatus: 401,
+		},
+		{
+			Code:       "try_again",
+			Temporary:  true,
+			HTTPStatus: 503,
+		},
+		{
+			Code:       "webhook_invalid",
+			Temporary:  false,
+			HTTPStatus: 401,
+		},
+	} {
+		t.Run(strconv.Itoa(i), func(t *testing.T) {
+			count++
+			if c.Code.Temporary() != c.Temporary || c.Code.HTTPStatus() != c.HTTPStatus {
+				t.Error(c.Code, c.Code.Temporary(), c.Code.HTTPStatus())
+			}
+		})
+	}
 	if count != 20 {
 		t.Fatal(count)
 	}
@@ -146,24 +249,102 @@ func TestChallengeVectors(t *testing.T) {
 		Found     bool
 		Challenge challenge
 	}
-	vectors.Each(t, "challenge.json", "build", func(t *testing.T, c built) {
-		in := c.Challenge
-		header := failure.ZitadelChallenge{Realm: in.Realm, Error: in.Error, ErrorDescription: in.ErrorDescription,
-			Scope: in.Scope, ACRValues: in.ACRValues, MaxAgeSeconds: in.MaxAgeSeconds, ResourceMetadata: in.ResourceMetadata}.String()
-		if c.Header == nil || header != *c.Header {
-			t.Error(header)
-		}
-		back, ok := failure.ParseChallenge([]string{header})
-		if !ok || !same(back, in) {
-			t.Error(header, back)
-		}
-	})
-	vectors.Each(t, "challenge.json", "read", func(t *testing.T, c read) {
-		got, ok := failure.ParseChallenge(c.Headers)
-		if ok != c.Found || ok && !same(got, c.Challenge) {
-			t.Error(c.Headers, ok, got)
-		}
-	})
+	for i, c := range []built{
+		{
+			Challenge: challenge{},
+			Header:    new("Bearer"),
+		},
+		{
+			Challenge: challenge{
+				Error: "insufficient_scope",
+				Scope: []string{
+					"a",
+					"b",
+				},
+				ResourceMetadata: "https://api.example.com/.well-known/oauth-protected-resource",
+			},
+			Header: new("Bearer error=\"insufficient_scope\", scope=\"a b\", resource_metadata=\"https://api.example.com/.well-known/oauth-protected-resource\""),
+		},
+		{
+			Challenge: challenge{
+				Error: "insufficient_user_authentication",
+				ACRValues: []string{
+					"mfa",
+				},
+				MaxAgeSeconds: new(300),
+			},
+			Header: new("Bearer error=\"insufficient_user_authentication\", acr_values=\"mfa\", max_age=300"),
+		},
+	} {
+		t.Run(strconv.Itoa(i), func(t *testing.T) {
+			in := c.Challenge
+			header := failure.ZitadelChallenge{Realm: in.Realm, Error: in.Error, ErrorDescription: in.ErrorDescription,
+				Scope: in.Scope, ACRValues: in.ACRValues, MaxAgeSeconds: in.MaxAgeSeconds, ResourceMetadata: in.ResourceMetadata}.String()
+			if c.Header == nil || header != *c.Header {
+				t.Error(header)
+			}
+			back, ok := failure.ParseChallenge([]string{header})
+			if !ok || !same(back, in) {
+				t.Error(header, back)
+			}
+		})
+	}
+	for i, c := range []read{
+		{
+			Headers: []string{
+				"Bearer",
+			},
+			Found:     true,
+			Challenge: challenge{},
+		},
+		{
+			Headers: []string{
+				"Basic realm=\"x\"",
+			},
+			Found: false,
+		},
+		{
+			Headers: []string{
+				"bearer error=\"invalid_token\", error_description=\"a \\\"quoted\\\", text\"",
+			},
+			Found: true,
+			Challenge: challenge{
+				Error:            "invalid_token",
+				ErrorDescription: "a \"quoted\", text",
+			},
+		},
+		{
+			Headers: []string{
+				"Basic x",
+				"Bearer scope=\"a b\", resource_metadata=\"https://m.example.com/x\", max_age=\"0\"",
+			},
+			Found: true,
+			Challenge: challenge{
+				Scope: []string{
+					"a",
+					"b",
+				},
+				ResourceMetadata: "https://m.example.com/x",
+				MaxAgeSeconds:    new(0),
+			},
+		},
+		{
+			Headers: []string{
+				"DPoP error=\"use_dpop_nonce\"",
+			},
+			Found: true,
+			Challenge: challenge{
+				Error: "use_dpop_nonce",
+			},
+		},
+	} {
+		t.Run(strconv.Itoa(i), func(t *testing.T) {
+			got, ok := failure.ParseChallenge(c.Headers)
+			if ok != c.Found || ok && !same(got, c.Challenge) {
+				t.Error(c.Headers, ok, got)
+			}
+		})
+	}
 }
 
 func TestADPoPChallengeNamesTheAlgorithms(t *testing.T) {

@@ -1,7 +1,0 @@
-{
-  "name": "@zitadel/auth-go",
-  "version": "0.1.0",
-  "private": true,
-  "description": "Version carrier of the Zitadel auth library for Go",
-  "license": "MIT"
-}

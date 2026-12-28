@@ -21,7 +21,6 @@ import (
 	"go.zitadel.com/auth/credential"
 	"go.zitadel.com/auth/failure"
 	"go.zitadel.com/auth/internal/jwk"
-	"go.zitadel.com/auth/internal/vectors"
 	"go.zitadel.com/auth/jose"
 	"go.zitadel.com/auth/port"
 	"go.zitadel.com/auth/proof"
@@ -158,11 +157,35 @@ func TestSignature(t *testing.T) {
 
 func TestSignatureVectors(t *testing.T) {
 	t.Parallel()
-	var v struct {
+	v := struct {
 		Now, MaxAgeSeconds int64
 		JWKS               struct{ Keys []map[string]any }
+	}{
+		JWKS: struct{ Keys []map[string]any }{
+			Keys: []map[string]any{
+				{
+					"use": "sig",
+					"kty": "EC",
+					"kid": "ec-1",
+					"crv": "P-256",
+					"alg": "ES256",
+					"x":   "DB39wf8werXn6Yahl3T5FmjUe6EJwF3y628cx3TqfOM",
+					"y":   "sSIig7XdNunVc1l-ok3zhfTzWg5gr-Uvl4qnP-PBOzM",
+				},
+				{
+					"use": "sig",
+					"kty": "EC",
+					"x":   "8rHJfdSBB109vCgKUOzhMbeH2cc-SOSbe7bYav5sado",
+					"y":   "5fcybzsB2qexlD8cnNO1en6lgMYWhXswgwun5dPOwBo",
+					"crv": "P-256",
+					"kid": "ec-2",
+					"alg": "ES256",
+				},
+			},
+		},
+		MaxAgeSeconds: 60,
+		Now:           1800000000,
 	}
-	vectors.Load(t, "http_signature.json", &v)
 	var keys []jose.ZitadelPublicKey
 	for _, k := range v.JWKS.Keys {
 		public, ok := jwk.Parse(k)
@@ -183,21 +206,127 @@ func TestSignatureVectors(t *testing.T) {
 		Headers                 map[string]string
 		Valid                   bool
 	}
-	vectors.Each(t, "http_signature.json", "cases", func(t *testing.T, c signatureCase) {
-		r, err := http.NewRequest(c.Method, c.URL, strings.NewReader(c.Body))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if c.Body == "" {
-			r.Body = nil
-		}
-		for name, value := range c.Headers {
-			r.Header.Set(name, value)
-		}
-		if _, err := checker.Check(r, nil); (err == nil) != c.Valid {
-			t.Error(c.Name, err)
-		}
-	})
+	for _, c := range []signatureCase{
+		{
+			Name:   "get",
+			Method: "GET",
+			URL:    "https://shop.example.com/orders?page=2",
+			Headers: map[string]string{
+				"Signature":       "sig1=:QvUL3oseRBLBrYYnqAwD2APbCQGMpZp90XRZYOejBMfitrsuGhl7pgrqpa5keYHUqffkiFYRR9ed5BwnvlfXrg==:",
+				"Signature-Input": "sig1=(\"@method\" \"@authority\" \"@path\" \"@query\");created=1800000000;keyid=\"ec-1\";alg=\"ecdsa-p256-sha256\";tag=\"agent\"",
+			},
+			Valid: true,
+		},
+		{
+			Name:   "post with body",
+			Method: "POST",
+			URL:    "https://shop.example.com/orders",
+			Headers: map[string]string{
+				"Content-Digest":  "sha-256=:AVq9f1zFei3ZS3WQ8ErYCEJzkF7jPsXOvq5iJ2qX+GI=:",
+				"Signature":       "sig1=:QlCCO4sLh37U2ejEXHejgH7b/FjqRj+uesJlUd06znblhryM6LAsSi0dmec3du07XA/Go0E/EcUIt1vdXxFruw==:",
+				"Signature-Input": "sig1=(\"@method\" \"@authority\" \"@path\" \"@query\" \"content-digest\");created=1800000000;keyid=\"ec-1\";alg=\"ecdsa-p256-sha256\";tag=\"agent\"",
+			},
+			Body:  "{\"a\":1}",
+			Valid: true,
+		},
+		{
+			Name:   "other method",
+			Method: "DELETE",
+			URL:    "https://shop.example.com/orders?page=2",
+			Headers: map[string]string{
+				"Signature":       "sig1=:QvUL3oseRBLBrYYnqAwD2APbCQGMpZp90XRZYOejBMfitrsuGhl7pgrqpa5keYHUqffkiFYRR9ed5BwnvlfXrg==:",
+				"Signature-Input": "sig1=(\"@method\" \"@authority\" \"@path\" \"@query\");created=1800000000;keyid=\"ec-1\";alg=\"ecdsa-p256-sha256\";tag=\"agent\"",
+			},
+			Valid: false,
+		},
+		{
+			Name:   "other host",
+			Method: "GET",
+			URL:    "https://evil.example.com/orders?page=2",
+			Headers: map[string]string{
+				"Signature":       "sig1=:QvUL3oseRBLBrYYnqAwD2APbCQGMpZp90XRZYOejBMfitrsuGhl7pgrqpa5keYHUqffkiFYRR9ed5BwnvlfXrg==:",
+				"Signature-Input": "sig1=(\"@method\" \"@authority\" \"@path\" \"@query\");created=1800000000;keyid=\"ec-1\";alg=\"ecdsa-p256-sha256\";tag=\"agent\"",
+			},
+			Valid: false,
+		},
+		{
+			Name:   "other query",
+			Method: "GET",
+			URL:    "https://shop.example.com/orders?page=3",
+			Headers: map[string]string{
+				"Signature":       "sig1=:QvUL3oseRBLBrYYnqAwD2APbCQGMpZp90XRZYOejBMfitrsuGhl7pgrqpa5keYHUqffkiFYRR9ed5BwnvlfXrg==:",
+				"Signature-Input": "sig1=(\"@method\" \"@authority\" \"@path\" \"@query\");created=1800000000;keyid=\"ec-1\";alg=\"ecdsa-p256-sha256\";tag=\"agent\"",
+			},
+			Valid: false,
+		},
+		{
+			Name:   "changed body",
+			Method: "POST",
+			URL:    "https://shop.example.com/orders",
+			Headers: map[string]string{
+				"Content-Digest":  "sha-256=:AVq9f1zFei3ZS3WQ8ErYCEJzkF7jPsXOvq5iJ2qX+GI=:",
+				"Signature":       "sig1=:QlCCO4sLh37U2ejEXHejgH7b/FjqRj+uesJlUd06znblhryM6LAsSi0dmec3du07XA/Go0E/EcUIt1vdXxFruw==:",
+				"Signature-Input": "sig1=(\"@method\" \"@authority\" \"@path\" \"@query\" \"content-digest\");created=1800000000;keyid=\"ec-1\";alg=\"ecdsa-p256-sha256\";tag=\"agent\"",
+			},
+			Body:  "{\"a\":2}",
+			Valid: false,
+		},
+		{
+			Name:   "no signature",
+			Method: "GET",
+			URL:    "https://shop.example.com/orders?page=2",
+			Headers: map[string]string{
+				"Signature-Input": "sig1=(\"@method\" \"@authority\" \"@path\" \"@query\");created=1800000000;keyid=\"ec-1\";alg=\"ecdsa-p256-sha256\";tag=\"agent\"",
+			},
+			Valid: false,
+		},
+		{
+			Name:   "expires later",
+			Method: "GET",
+			URL:    "https://shop.example.com/orders?page=2",
+			Headers: map[string]string{
+				"Signature":       "sig1=:NIuier8NMAEIcB5g7lS0ybHpMP/p5mmURFTn3nbAcPhoBadAK9SURd8np1nyNJGCaywdRBc5asJDP44BlX8oZw==:",
+				"Signature-Input": "sig1=(\"@method\" \"@authority\" \"@path\" \"@query\");created=1800000000;expires=1800000030;keyid=\"ec-2\";alg=\"ecdsa-p256-sha256\";tag=\"agent\"",
+			},
+			Valid: true,
+		},
+		{
+			Name:   "expired by its own parameter",
+			Method: "GET",
+			URL:    "https://shop.example.com/orders?page=2",
+			Headers: map[string]string{
+				"Signature":       "sig1=:PuN6Qqhx9SY2z1F6HXxvhSOn99zH/MdtSN1dXRB3bIok+Xb7PLz89mS8Yu2fJKF4FNinowYS38IbjKrIcfTbkA==:",
+				"Signature-Input": "sig1=(\"@method\" \"@authority\" \"@path\" \"@query\");created=1800000000;expires=1799999970;keyid=\"ec-2\";alg=\"ecdsa-p256-sha256\";tag=\"agent\"",
+			},
+			Valid: false,
+		},
+		{
+			Name:   "expires that is not a number",
+			Method: "GET",
+			URL:    "https://shop.example.com/orders?page=2",
+			Headers: map[string]string{
+				"Signature":       "sig1=:shWqhSc0ukRtJShx7Tm5CKz7cBsGLvXrNcSvwW+/NkfscMj8rOw5d5aZJvOyenNiC66DuHXzjZoA9wruET/SmQ==:",
+				"Signature-Input": "sig1=(\"@method\" \"@authority\" \"@path\" \"@query\");created=1800000000;expires=soon;keyid=\"ec-2\";alg=\"ecdsa-p256-sha256\";tag=\"agent\"",
+			},
+			Valid: false,
+		},
+	} {
+		t.Run(c.Name, func(t *testing.T) {
+			r, err := http.NewRequest(c.Method, c.URL, strings.NewReader(c.Body))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if c.Body == "" {
+				r.Body = nil
+			}
+			for name, value := range c.Headers {
+				r.Header.Set(name, value)
+			}
+			if _, err := checker.Check(r, nil); (err == nil) != c.Valid {
+				t.Error(c.Name, err)
+			}
+		})
+	}
 }
 
 // An ECDSA signature has a second valid form, so the replay key is the signed

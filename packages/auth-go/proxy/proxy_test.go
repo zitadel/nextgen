@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"go.zitadel.com/auth/credential"
-	"go.zitadel.com/auth/internal/vectors"
 	"go.zitadel.com/auth/proxy"
 	"go.zitadel.com/auth/session"
 )
@@ -81,18 +80,46 @@ func (w *world) call(method, target string, header ...string) *httptest.Response
 
 func TestProxyPathVectors(t *testing.T) {
 	t.Parallel()
-	vectors.Each(t, "hosted.json", "proxyPaths.forwarded", func(t *testing.T, target string) {
-		w := pinned(t)
-		if res := w.call(http.MethodGet, target); res.Code != http.StatusOK || len(w.got) != 1 {
-			t.Error(target, res.Code)
-		}
-	})
-	vectors.Each(t, "hosted.json", "proxyPaths.refused", func(t *testing.T, target string) {
-		w := pinned(t)
-		if res := w.call(http.MethodGet, target); res.Code != http.StatusNotFound || len(w.got) != 0 {
-			t.Error(target, res.Code)
-		}
-	})
+	for _, target := range []string{
+		"/__nextgen/api/v1/projects/abc/sessions/me",
+		"/__nextgen/idp/google/callback",
+		"/__nextgen/oauth/abc",
+		"/__nextgen/oauth/abc/token",
+		"/__nextgen/oauth/abc/.well-known/openid-configuration",
+		"/__nextgen/.well-known/oauth-authorization-server/oauth/abc",
+		"/__nextgen/.well-known/openid-configuration/oauth/abc",
+		"/.well-known/oauth-authorization-server/__nextgen/oauth/abc",
+	} {
+		t.Run(target, func(t *testing.T) {
+			w := pinned(t)
+			if res := w.call(http.MethodGet, target); res.Code != http.StatusOK || len(w.got) != 1 {
+				t.Error(target, res.Code)
+			}
+		})
+	}
+	for _, target := range []string{
+		"/__nextgen/oauth",
+		"/__nextgen/oauth/abcd",
+		"/__nextgen/oauth/abcd/token",
+		"/__nextgen/oauth/ab",
+		"/__nextgen/.well-known/oauth-authorization-server/oauth/abcd",
+		"/__nextgen/.well-known/openid-configuration/oauth/abcd",
+		"/__nextgen/.well-known/oauth-authorization-server/oauth",
+		"/.well-known/oauth-authorization-server/__nextgen/oauth/abcd",
+		"/.well-known/oauth-authorization-server/__nextgen/oauth/abc/x",
+		"/.well-known/oauth-authorization-server/__nextgen/oauth",
+		"/__nextgen/%6Fauth/abc/token",
+		"/__nextgen/oauth/abc/../abcd/token",
+		"/__nextgen/oauth/abc%2F..%2Fabcd",
+		"/__nextgen/admin",
+	} {
+		t.Run(target, func(t *testing.T) {
+			w := pinned(t)
+			if res := w.call(http.MethodGet, target); res.Code != http.StatusNotFound || len(w.got) != 0 {
+				t.Error(target, res.Code)
+			}
+		})
+	}
 	t.Run("a backslash and a large body are refused", func(t *testing.T) {
 		t.Parallel()
 		w := pinned(t)
@@ -175,22 +202,46 @@ func TestForwardedForVectors(t *testing.T) {
 		Name, Peer, Sent, Forwarded string
 		Trust                       bool
 	}
-	vectors.Each(t, "hosted.json", "forwardedFor", func(t *testing.T, c forwardedCase) {
-		s := setup{app: "https://app.example.com"}
-		if c.Trust {
-			s.options = []session.ZitadelHostedOption{session.TrustForwardedHeaders()}
-		}
-		w := newWorld(t, s)
-		r := httptest.NewRequest(http.MethodGet, probe, nil)
-		r.RemoteAddr = c.Peer + ":1234"
-		if c.Sent != "" {
-			r.Header.Set("X-Forwarded-For", c.Sent)
-		}
-		w.proxy.ServeHTTP(httptest.NewRecorder(), r)
-		if got := w.got[0].Header.Get("X-Forwarded-For"); got != c.Forwarded {
-			t.Error(c.Name, got)
-		}
-	})
+	for _, c := range []forwardedCase{
+		{
+			Name:      "not trusted",
+			Trust:     false,
+			Peer:      "192.0.2.1",
+			Sent:      "203.0.113.9",
+			Forwarded: "192.0.2.1",
+		},
+		{
+			Name:      "trusted",
+			Trust:     true,
+			Peer:      "192.0.2.1",
+			Sent:      "203.0.113.9",
+			Forwarded: "203.0.113.9, 192.0.2.1",
+		},
+		{
+			Name:      "trusted without a chain",
+			Trust:     true,
+			Peer:      "192.0.2.1",
+			Sent:      "",
+			Forwarded: "192.0.2.1",
+		},
+	} {
+		t.Run(c.Name, func(t *testing.T) {
+			s := setup{app: "https://app.example.com"}
+			if c.Trust {
+				s.options = []session.ZitadelHostedOption{session.TrustForwardedHeaders()}
+			}
+			w := newWorld(t, s)
+			r := httptest.NewRequest(http.MethodGet, probe, nil)
+			r.RemoteAddr = c.Peer + ":1234"
+			if c.Sent != "" {
+				r.Header.Set("X-Forwarded-For", c.Sent)
+			}
+			w.proxy.ServeHTTP(httptest.NewRecorder(), r)
+			if got := w.got[0].Header.Get("X-Forwarded-For"); got != c.Forwarded {
+				t.Error(c.Name, got)
+			}
+		})
+	}
 }
 
 func TestTheExchangeGetsTheSecretOfTheProject(t *testing.T) {

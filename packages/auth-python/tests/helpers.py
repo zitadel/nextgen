@@ -6,8 +6,6 @@ import json
 from typing import Any
 from urllib.parse import parse_qs, urlencode, urlsplit
 
-from vectors import Clock
-
 from zitadel_auth.auth import ZitadelAuth
 from zitadel_auth.config.config import ZitadelLifetime
 from zitadel_auth.credential.credential import ZitadelPublicCredential
@@ -24,6 +22,20 @@ from zitadel_auth.session.sources import ZitadelCookieSession, ZitadelHostedSess
 from zitadel_auth.testkit.issuer import ZitadelFakeIssuer
 
 APP = "https://app.example.com"
+
+
+class Clock:
+    def __init__(self, now: float) -> None:
+        self.time = now
+
+    def now(self) -> float:
+        return self.time
+
+
+def json_response(body: Any, status: int = 200) -> Response:
+    return Response(
+        status, Headers({"content-type": "application/json"}), json.dumps(body).encode()
+    )
 
 
 def world(config: dict[str, Any] | None = None, **options: Any) -> tuple[Any, Any]:

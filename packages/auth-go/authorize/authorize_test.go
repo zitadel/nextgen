@@ -5,13 +5,13 @@ import (
 	"encoding/json"
 	"errors"
 	"net/url"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"go.zitadel.com/auth/authorize"
 	"go.zitadel.com/auth/failure"
-	"go.zitadel.com/auth/internal/vectors"
 )
 
 func request() authorize.ZitadelAuthorizeRequest {
@@ -120,9 +120,24 @@ func TestAssuranceHasOneJSONForm(t *testing.T) {
 
 func TestPKCEVectors(t *testing.T) {
 	t.Parallel()
-	vectors.Each(t, "pkce.json", "cases", func(t *testing.T, c struct{ Verifier, Challenge string }) {
-		if got := authorize.Challenge(c.Verifier); got != c.Challenge {
-			t.Error(c.Verifier, got)
-		}
-	})
+	for i, c := range []struct{ Verifier, Challenge string }{
+		{
+			Verifier:  "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk",
+			Challenge: "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+		},
+		{
+			Verifier:  "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+			Challenge: "ZtNPunH49FD35FWYhT5Tv8I7vRKQJ8uxMaL0_9eHjNA",
+		},
+		{
+			Verifier:  "0123456789-._~ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefgh",
+			Challenge: "i_caBufRJjOkDKFmp-Kjis2bTbI-Qv4ZqkKLiIwoPp8",
+		},
+	} {
+		t.Run(strconv.Itoa(i), func(t *testing.T) {
+			if got := authorize.Challenge(c.Verifier); got != c.Challenge {
+				t.Error(c.Verifier, got)
+			}
+		})
+	}
 }

@@ -2,6 +2,7 @@ package config_test
 
 import (
 	"errors"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -9,7 +10,6 @@ import (
 	"go.zitadel.com/auth/config"
 	"go.zitadel.com/auth/credential"
 	"go.zitadel.com/auth/failure"
-	"go.zitadel.com/auth/internal/vectors"
 )
 
 func field(err error) string {
@@ -155,42 +155,97 @@ func TestHostedDefaults(t *testing.T) {
 func TestLoginPathVectors(t *testing.T) {
 	t.Parallel()
 	base := config.ZitadelAuthConfig{Issuer: "https://id.example.com", ClientID: "app"}
-	vectors.Each(t, "hosted.json", "loginPaths.valid", func(t *testing.T, path string) {
-		c := base
-		c.LoginPath = path
-		if _, err := c.WithDefaults(); err != nil {
-			t.Errorf("%q: %v", path, err)
-		}
-	})
-	vectors.Each(t, "hosted.json", "loginPaths.invalid", func(t *testing.T, path string) {
-		c := base
-		c.LoginPath = path
-		if path == "" {
-			// Empty means the default.
-			if got, err := c.WithDefaults(); err != nil || got.LoginPath == "" {
-				t.Errorf("no default: %v", err)
+	for _, path := range []string{
+		"/login",
+		"/auth/sign-in",
+		"/login/",
+		"/login?lang=de",
+		"/a.b/login",
+	} {
+		t.Run(path, func(t *testing.T) {
+			c := base
+			c.LoginPath = path
+			if _, err := c.WithDefaults(); err != nil {
+				t.Errorf("%q: %v", path, err)
 			}
-			return
-		}
-		if _, err := c.WithDefaults(); field(err) != "loginPath" {
-			t.Errorf("%q: %v", path, err)
-		}
-		if _, ok := config.ParseLocalPath(path); ok {
-			t.Errorf("%q is accepted", path)
-		}
-	})
+		})
+	}
+	for _, path := range []string{
+		"",
+		"login",
+		"//evil.example",
+		"https://evil.example/login",
+		"/\\evil.example",
+		"/a//b",
+		"/../admin",
+		"/a/%2e%2e/b",
+		"/./login",
+		"/\tlogin",
+		"/log\nin",
+	} {
+		t.Run(path, func(t *testing.T) {
+			c := base
+			c.LoginPath = path
+			if path == "" {
+				// Empty means the default.
+				if got, err := c.WithDefaults(); err != nil || got.LoginPath == "" {
+					t.Errorf("no default: %v", err)
+				}
+				return
+			}
+			if _, err := c.WithDefaults(); field(err) != "loginPath" {
+				t.Errorf("%q: %v", path, err)
+			}
+			if _, ok := config.ParseLocalPath(path); ok {
+				t.Errorf("%q is accepted", path)
+			}
+		})
+	}
 }
 
 func TestSignInOptionVectors(t *testing.T) {
 	t.Parallel()
-	vectors.Each(t, "hosted.json", "signInOptions.valid", func(t *testing.T, o config.ZitadelSignInOptions) {
-		if err := o.Validate(); err != nil {
-			t.Error(o, err)
-		}
-	})
-	vectors.Each(t, "hosted.json", "signInOptions.invalid", func(t *testing.T, o config.ZitadelSignInOptions) {
-		if err := o.Validate(); !errors.Is(err, failure.CodeConfigInvalid) {
-			t.Error(o, err)
-		}
-	})
+	for i, o := range []config.ZitadelSignInOptions{
+		{},
+		{
+			AccountName: "ada@example.com",
+			FlowPurpose: "reauth",
+			TeamID:      "acme",
+		},
+		{
+			FlowPurpose: "link_account",
+		},
+	} {
+		t.Run(strconv.Itoa(i), func(t *testing.T) {
+			if err := o.Validate(); err != nil {
+				t.Error(o, err)
+			}
+		})
+	}
+	for i, o := range []config.ZitadelSignInOptions{
+		{
+			FlowPurpose: "other",
+		},
+		{
+			AccountName: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+		},
+		{
+			AccountName: "a\u0000b",
+		},
+		{
+			AccountName: "a‮b",
+		},
+		{
+			TeamID: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+		},
+		{
+			TeamID: "a\nb",
+		},
+	} {
+		t.Run(strconv.Itoa(i), func(t *testing.T) {
+			if err := o.Validate(); !errors.Is(err, failure.CodeConfigInvalid) {
+				t.Error(o, err)
+			}
+		})
+	}
 }

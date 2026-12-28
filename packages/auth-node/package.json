@@ -1,6 +1,7 @@
 {
   "name": "@zitadel/auth",
   "version": "0.11.0",
+  "private": true,
   "description": "Zitadel authentication for Node and web runtimes",
   "homepage": "https://github.com/zitadel/nextgen/tree/main/packages/auth-node#readme",
   "bugs": {
@@ -26,7 +27,7 @@
   "scripts": {
     "build": "vite build && attw --pack . --profile=esm-only --no-emoji --no-summary",
     "typecheck": "tsc --noEmit -p tsconfig.lib.json && tsc --noEmit -p tsconfig.spec.json",
-    "test": "node ../auth-testdata/record.mjs vitest run --coverage",
+    "test": "vitest run --coverage",
     "lint": "biome check . && knip --directory ../.. --workspace @zitadel/auth --reporter symbols --reporter github-actions",
     "docs:api": "typedoc",
     "prepack": "publint --strict",
@@ -208,13 +209,9 @@
       "default": "./dist/webhook/index.mjs"
     }
   },
-  "publishConfig": {
-    "access": "public",
-    "provenance": true
-  },
   "devDependencies": {
     "@edge-runtime/vm": "catalog:",
-    "@hono/node-server": "catalog:",
+    "@hono/node-server": "^2.2.0",
     "@modelcontextprotocol/client": "catalog:",
     "@modelcontextprotocol/server": "catalog:",
     "@opentelemetry/api": "^1.9.1",
@@ -223,9 +220,9 @@
     "@vitest/coverage-v8": "catalog:",
     "@zitadel/vitest-config": "workspace:*",
     "express": "catalog:",
-    "express-5": "catalog:",
-    "h3": "catalog:",
-    "hono": "catalog:",
+    "express-5": "npm:express@^5.3.0",
+    "h3": "^2.1.2",
+    "hono": "^5.0.6",
     "testcontainers": "^11.5.1",
     "typescript": "catalog:",
     "unplugin-dts": "catalog:",

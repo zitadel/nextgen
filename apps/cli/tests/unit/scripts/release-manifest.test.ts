@@ -16,7 +16,6 @@ type ReleaseManifestModule = {
   PUBLIC_PACKAGE_DIRS: string[];
   PUBLIC_PACKAGE_NAMES: string[];
   PUBLIC_RELEASE_PACKAGES: ReleasePackage[];
-  FIXED_GROUPS: string[][];
 };
 
 const repoRoot = fileURLToPath(new URL("../../../../../", import.meta.url));
@@ -36,7 +35,7 @@ describe("release manifest", () => {
       fixed: string[][];
     };
 
-    expect(manifest.FIXED_GROUPS).toEqual(config.fixed);
+    expect(manifest.PUBLIC_PACKAGE_NAMES).toEqual(config.fixed[0]);
   });
 
   it("matches package.json names for every public package directory", async () => {

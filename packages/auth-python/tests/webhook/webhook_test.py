@@ -3,7 +3,7 @@ import hmac
 from typing import Any
 
 import pytest
-import vectors
+from helpers import Clock
 
 from zitadel_auth.credential.token import ZitadelSecret
 from zitadel_auth.failure.failure import ZitadelAuthError
@@ -14,14 +14,69 @@ from zitadel_auth.proof.replay import ZitadelReplayGuard
 from zitadel_auth.testkit.issuer import fake_signer
 from zitadel_auth.webhook.webhook import ZitadelWebhookOptions, ZitadelWebhookVerifier
 
-_FILE = vectors.load("webhook")
+_FILE = {
+    "cases": [
+        {
+            "name": "valid",
+            "header": "t=1800000000,v1=ce2f1c5f4ad44a903aaf5a13abdb0fa443ae592ddc938f60a615da213dedd1a3",
+            "body": '{"event":"user.created"}',
+            "valid": True,
+        },
+        {
+            "name": "second signature matches",
+            "header": "t=1800000000,v1=00,v1=ce2f1c5f4ad44a903aaf5a13abdb0fa443ae592ddc938f60a615da213dedd1a3",
+            "body": '{"event":"user.created"}',
+            "valid": True,
+        },
+        {
+            "name": "changed body",
+            "header": "t=1800000000,v1=ce2f1c5f4ad44a903aaf5a13abdb0fa443ae592ddc938f60a615da213dedd1a3",
+            "body": '{"event":"user.created"} ',
+            "valid": False,
+        },
+        {
+            "name": "old",
+            "header": "t=1799999699,v1=579a357686e0a21dc7339e2f8b8c90a405127fda915de0b72ef6202b51ca2aea",
+            "body": '{"event":"user.created"}',
+            "valid": False,
+        },
+        {
+            "name": "future",
+            "header": "t=1800000301,v1=0309d909d848bec6902b7135f2372c751e5dbecc5e3a971fc27a8f6143dbbc67",
+            "body": '{"event":"user.created"}',
+            "valid": False,
+        },
+        {
+            "name": "no time",
+            "header": "v1=ce2f1c5f4ad44a903aaf5a13abdb0fa443ae592ddc938f60a615da213dedd1a3",
+            "body": '{"event":"user.created"}',
+            "valid": False,
+        },
+        {
+            "name": "no signature",
+            "header": "t=1800000000",
+            "body": '{"event":"user.created"}',
+            "valid": False,
+        },
+        {
+            "name": "not JSON",
+            "header": "t=1800000000,v1=adc4ba224346f38053231b23e084113196a32df10ad1bca69b8a664b1b2aeae5",
+            "body": "x",
+            "valid": False,
+        },
+    ],
+    "headerName": "ZITADEL-Signature",
+    "now": 1800000000,
+    "secret": "0123456789abcdef0123456789abcdef",
+    "toleranceSeconds": 300,
+}
 
 
 @pytest.mark.parametrize("case", _FILE["cases"], ids=lambda c: c["name"])
 def test_WebhookVectors(case: dict) -> None:
     verifier = ZitadelWebhookVerifier(
         ZitadelSecret(_FILE["secret"]),
-        create_services(clock=vectors.Clock(_FILE["now"])),
+        create_services(clock=Clock(_FILE["now"])),
         ZitadelWebhookOptions(tolerance_seconds=_FILE["toleranceSeconds"]),
     )
     request = Request(
@@ -47,13 +102,13 @@ def _call(key: str, body: str, at: int = _NOW) -> Request:
     return Request("https://app.example.com/hook", "POST", headers, body.encode())
 
 
-def _verifier(clock: vectors.Clock, **options: Any) -> ZitadelWebhookVerifier:
+def _verifier(clock: Clock, **options: Any) -> ZitadelWebhookVerifier:
     return ZitadelWebhookVerifier(
         ZitadelSecret("signing"), create_services(clock=clock), ZitadelWebhookOptions(**options)
     )
 
 
-def _replay(clock: vectors.Clock) -> ZitadelReplayGuard:
+def _replay(clock: Clock) -> ZitadelReplayGuard:
     return ZitadelReplayGuard(ZitadelMemoryCache(max_entries=10, clock=clock))
 
 
@@ -67,7 +122,7 @@ def _refused(verifier: ZitadelWebhookVerifier, request: Request) -> bool:
 
 
 def test_Verify() -> None:
-    clock = vectors.Clock(_NOW)
+    clock = Clock(_NOW)
     verifier = _verifier(clock, body_limit=20, replay=_replay(clock))
     good = _call("signing", '{"a":1}')
     assert verifier.verify(good) == b'{"a":1}' and good.body == b'{"a":1}'
@@ -90,7 +145,7 @@ def test_Verify() -> None:
 
 
 def test_AChangedHeaderIsStillAReplay() -> None:
-    clock = vectors.Clock(_NOW)
+    clock = Clock(_NOW)
     verifier = _verifier(clock, replay=_replay(clock))
     verifier.verify(_call("signing", "{}"))
     again = _call("signing", "{}")
@@ -109,7 +164,7 @@ class _Opens:
 
 
 def test_EncryptedBody() -> None:
-    clock = vectors.Clock(_NOW)
+    clock = Clock(_NOW)
     signer = fake_signer("k")
     inner = ZitadelJwt(clock=clock).sign({"user": "ada"}, signer, {})
 
@@ -134,7 +189,7 @@ def test_EncryptedBody() -> None:
 
 
 def test_AReplayAtTheLastMomentIsRefused() -> None:
-    clock = vectors.Clock(_NOW)
+    clock = Clock(_NOW)
     verifier = _verifier(clock, tolerance_seconds=60, replay=_replay(clock))
     verifier.verify(_call("signing", "{}", _NOW + 60))
     clock.time = _NOW + 120

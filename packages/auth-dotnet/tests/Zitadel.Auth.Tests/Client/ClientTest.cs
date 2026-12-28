@@ -6,6 +6,48 @@ namespace Zitadel.Auth.Tests;
 
 public class ClientTest
 {
+    private static JsonObject AddressesData => JsonNode.Parse("""
+    {
+      "private": [
+        "0.0.0.0", "0.1.2.3", "10.0.0.1", "100.64.0.1", "100.100.100.200", "127.0.0.1", "169.254.169.254",
+        "172.16.0.1", "192.0.0.192", "192.0.2.1", "192.88.99.1", "192.168.1.1", "198.18.0.1", "198.19.255.1",
+        "198.51.100.1", "203.0.113.1", "224.0.0.1", "240.0.0.1", "255.255.255.255",
+        "::", "::1", "::127.0.0.1", "::ffff:127.0.0.1", "64:ff9b::a9fe:a9fe", "64:ff9b:1::a00:1", "100::1",
+        "2001::1", "2001:db8::1", "2002:7f00:1::", "3fff::1", "fc00::1", "fd00::1", "fe80::1", "fec0::1", "ff02::1"
+      ],
+      "public": ["1.1.1.1", "8.8.8.8", "100.128.0.1", "193.0.0.1", "2001:4860:4860::8888", "2606:4700:4700::1111"]
+    }
+    """)!.AsObject();
+
+    private static JsonObject AppClientData => JsonNode.Parse("""
+    {
+      "cases": [
+        { "name": "the listed origin", "listed": ["https://mcp.example.com"], "server": "https://mcp.example.com/mcp", "used": true },
+        { "name": "a trailing slash", "listed": ["https://mcp.example.com/"], "server": "https://mcp.example.com/mcp", "used": true },
+        { "name": "the default port", "listed": ["https://mcp.example.com:443"], "server": "https://mcp.example.com/mcp", "used": true },
+        { "name": "another letter case", "listed": ["https://MCP.example.com"], "server": "https://mcp.example.com/mcp", "used": true },
+        { "name": "a local server", "listed": ["http://localhost:3000"], "server": "http://localhost:3000/mcp", "used": true },
+        { "name": "an empty list", "listed": [], "server": "https://mcp.example.com/mcp", "used": false },
+        { "name": "another host", "listed": ["https://mcp.example.com"], "server": "https://other.example.com/mcp", "used": false },
+        { "name": "a subdomain", "listed": ["https://example.com"], "server": "https://mcp.example.com/mcp", "used": false },
+        { "name": "a longer host", "listed": ["https://mcp.example.com"], "server": "https://mcp.example.com.other.test/mcp", "used": false },
+        { "name": "another port", "listed": ["https://mcp.example.com"], "server": "https://mcp.example.com:8443/mcp", "used": false },
+        { "name": "another scheme", "listed": ["https://localhost:3000"], "server": "http://localhost:3000/mcp", "used": false }
+      ],
+      "refused": [
+        "",
+        "mcp.example.com",
+        "http://mcp.example.com",
+        "ftp://mcp.example.com",
+        "https://mcp.example.com/mcp",
+        "https://mcp.example.com?a=1",
+        "https://mcp.example.com#a",
+        "https://user@mcp.example.com",
+        "https://*.example.com"
+      ]
+    }
+    """)!.AsObject();
+
     private const string Server = "https://mcp.example.com/mcp";
     private const string MetadataUrl = "https://mcp.example.com/.well-known/oauth-protected-resource/mcp";
 
@@ -427,14 +469,13 @@ public class ClientTest
         [Fact]
         public void AddressVectors()
         {
-            var file = Vectors.Load("addresses");
+            var file = AddressesData;
             foreach (var (section, expected) in new[] { ("private", true), ("public", false) })
             {
                 var cases = file[section].Texts();
                 for (var index = 0; index < cases.Count; index++)
                 {
                     Assert.True(ZitadelAddresses.IsPrivate(cases[index]) == expected, cases[index]);
-                    Ran.Case("addresses", section, index);
                 }
             }
         }
@@ -468,7 +509,7 @@ public class ClientTest
     [Fact]
     public async Task AppClientServerVectors()
     {
-        var cases = Vectors.List("app_client", "cases");
+        var cases = AppClientData["cases"]!.AsArray();
         for (var index = 0; index < cases.Count; index++)
         {
             var one = cases[index]!;
@@ -478,14 +519,12 @@ public class ClientTest
                 client.ConnectAsync(ZitadelResourceUrl.From(server), "ada", TestContext.Current.CancellationToken));
             Assert.True(error.Code == (used ? "login_required" : "server_refused"), $"{one["name"]}: {error.Code}");
             if (used) Assert.Contains("client_id=client-1", error.LoginUrl!.Query, StringComparison.Ordinal);
-            Ran.Case("app_client", "cases", index);
         }
-        var refused = Vectors.List("app_client", "refused").Texts();
+        var refused = AppClientData["refused"]!.AsArray().Texts();
         for (var index = 0; index < refused.Count; index++)
         {
             var error = Assert.Throws<ZitadelAuthException>(() => ClientFor([refused[index]], "https://mcp.example.com/mcp"));
             Assert.Equal(("config_invalid", "appClientServers"), (error.Code, error.Field));
-            Ran.Case("app_client", "refused", index);
         }
     }
 }

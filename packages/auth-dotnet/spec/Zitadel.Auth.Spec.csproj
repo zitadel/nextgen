@@ -5,6 +5,7 @@
     <NoWarn>xUnit1051</NoWarn>
   </PropertyGroup>
   <ItemGroup>
+    <None Include="mock-oauth2.json" CopyToOutputDirectory="PreserveNewest" />
     <PackageReference Include="Testcontainers" Version="4.17.0" />
     <ProjectReference Include="../src/Zitadel.Auth/Zitadel.Auth.csproj" />
     <ProjectReference Include="../src/Zitadel.Auth.Mcp/Zitadel.Auth.Mcp.csproj" />

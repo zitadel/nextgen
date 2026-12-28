@@ -5,11 +5,6 @@ toolchain go1.27.4
 use (
 	./apps/api
 	./apps/terraform-provider
-	./packages/auth-go
-	./packages/auth-go/examples
-	./packages/auth-go/gin
-	./packages/auth-go/gin/spec
-	./packages/auth-go/spec
 	./packages/config/defaults
 	./packages/design-tokens
 	./packages/go

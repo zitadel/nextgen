@@ -1,5 +1,4 @@
 import pytest
-import vectors
 from helpers import answer, code_of
 
 from zitadel_auth.failure.failure import ZitadelAuthError
@@ -7,7 +6,76 @@ from zitadel_auth.metadata.metadata import ZitadelDiscovery, parse_server_metada
 from zitadel_auth.port.port import create_services
 from zitadel_auth.port.web import Request, Response
 
-_FILE = vectors.load("metadata")
+_FILE = {
+    "cases": [
+        {
+            "name": "v4",
+            "issuer": "https://zitadel.example.com",
+            "document": {
+                "issuer": "https://zitadel.example.com",
+                "authorization_endpoint": "https://zitadel.example.com/oauth/v2/authorize",
+                "token_endpoint": "https://zitadel.example.com/oauth/v2/token",
+                "jwks_uri": "https://zitadel.example.com/oauth/v2/keys",
+                "introspection_endpoint": "https://zitadel.example.com/oauth/v2/introspect",
+                "end_session_endpoint": "https://zitadel.example.com/oidc/v1/end_session",
+            },
+            "error": None,
+        },
+        {
+            "name": "v5",
+            "issuer": "https://zitadel.example.com/project",
+            "document": {
+                "issuer": "https://zitadel.example.com/project",
+                "authorization_endpoint": "https://zitadel.example.com/project/oauth/v2/authorize",
+                "token_endpoint": "https://zitadel.example.com/project/oauth/v2/token",
+                "jwks_uri": "https://zitadel.example.com/project/oauth/v2/keys",
+                "authorization_response_iss_parameter_supported": True,
+                "client_id_metadata_document_supported": True,
+                "code_challenge_methods_supported": ["S256"],
+            },
+            "error": None,
+        },
+        {
+            "name": "loopback",
+            "issuer": "http://localhost:8080",
+            "document": {
+                "issuer": "http://localhost:8080",
+                "authorization_endpoint": "http://localhost:8080/oauth/v2/authorize",
+                "token_endpoint": "http://localhost:8080/oauth/v2/token",
+                "jwks_uri": "http://localhost:8080/oauth/v2/keys",
+            },
+            "error": None,
+        },
+        {
+            "name": "other issuer",
+            "issuer": "https://zitadel.example.com",
+            "document": {
+                "issuer": "https://zitadel.example.com/",
+                "authorization_endpoint": "https://zitadel.example.com//oauth/v2/authorize",
+                "token_endpoint": "https://zitadel.example.com//oauth/v2/token",
+                "jwks_uri": "https://zitadel.example.com//oauth/v2/keys",
+            },
+            "error": "issuer_mismatch",
+        },
+        {
+            "name": "plain endpoint",
+            "issuer": "https://zitadel.example.com",
+            "document": {
+                "issuer": "https://zitadel.example.com",
+                "authorization_endpoint": "https://zitadel.example.com/oauth/v2/authorize",
+                "token_endpoint": "http://zitadel.example.com/token",
+                "jwks_uri": "https://zitadel.example.com/oauth/v2/keys",
+            },
+            "error": "server_refused",
+        },
+        {
+            "name": "not an object",
+            "issuer": "https://zitadel.example.com",
+            "document": [1],
+            "error": "server_refused",
+        },
+    ]
+}
 
 
 @pytest.mark.parametrize("case", _FILE["cases"], ids=lambda c: c["name"])

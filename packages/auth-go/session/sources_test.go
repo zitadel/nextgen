@@ -4,12 +4,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"go.zitadel.com/auth/internal/vectors"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -199,25 +199,126 @@ func TestProbeVectors(t *testing.T) {
 		Status        int
 		Body          any
 	}
-	vectors.Each(t, "hosted.json", "probe", func(t *testing.T, c probeCase) {
-		s, found, cookies, err := fresh(hostedWorld(t, &zitadel{status: c.Status, body: c.Body}), ownCookie, "tok")
-		var got string
-		switch {
-		case err != nil && errors.Is(err, failure.CodeServerUnavailable) && len(cookies) == 0:
-			got = "undecided"
-		case err == nil && found && s.UserID == "ada":
-			got = "live"
-		case err == nil && !found && len(cookies) == 1 && cookies[0].Name == ownCookie && cookies[0].MaxAge < 0:
-			got = "refused"
-		case err == nil && !found && len(cookies) == 0:
-			got = "anonymous"
-		default:
-			t.Fatal("no known verdict", c.Name, found, err, cookies)
-		}
-		if got != c.Verdict {
-			t.Error(c.Name, got, err, cookies)
-		}
-	})
+	for _, c := range []probeCase{
+		{
+			Name:   "live",
+			Status: 200,
+			Body: map[string]any{
+				"session_id": "s",
+				"project_id": "abc",
+				"user_id":    "ada",
+				"user": map[string]any{
+					"identifier":          "ada@example.com",
+					"identifier_property": "email",
+					"display":             "Ada",
+				},
+			},
+			Verdict: "live",
+		},
+		{
+			Name:   "unauthorized",
+			Status: 401,
+			Body: map[string]any{
+				"code": "auth.unauthorized",
+			},
+			Verdict: "refused",
+		},
+		{
+			Name:   "session not found",
+			Status: 404,
+			Body: map[string]any{
+				"code": "sess.not_found",
+			},
+			Verdict: "refused",
+		},
+		{
+			Name:   "route not found",
+			Status: 404,
+			Body: map[string]any{
+				"code": "req.not_found",
+			},
+			Verdict: "undecided",
+		},
+		{
+			Name:    "bare not found",
+			Status:  404,
+			Body:    map[string]any{},
+			Verdict: "undecided",
+		},
+		{
+			Name:   "another project",
+			Status: 403,
+			Body: map[string]any{
+				"code": "sess.project_mismatch",
+			},
+			Verdict: "anonymous",
+		},
+		{
+			Name:   "forbidden",
+			Status: 403,
+			Body: map[string]any{
+				"code": "auth.forbidden",
+			},
+			Verdict: "undecided",
+		},
+		{
+			Name:   "answer of another project",
+			Status: 200,
+			Body: map[string]any{
+				"session_id": "s",
+				"project_id": "abcd",
+				"user_id":    "ada",
+			},
+			Verdict: "anonymous",
+		},
+		{
+			Name:   "no user",
+			Status: 200,
+			Body: map[string]any{
+				"session_id": "s",
+				"project_id": "abc",
+			},
+			Verdict: "anonymous",
+		},
+		{
+			Name:    "not JSON",
+			Status:  200,
+			Body:    "<html>",
+			Verdict: "undecided",
+		},
+		{
+			Name:    "server error",
+			Status:  500,
+			Body:    map[string]any{},
+			Verdict: "undecided",
+		},
+		{
+			Name:    "rate limit",
+			Status:  429,
+			Body:    map[string]any{},
+			Verdict: "undecided",
+		},
+	} {
+		t.Run(c.Name, func(t *testing.T) {
+			s, found, cookies, err := fresh(hostedWorld(t, &zitadel{status: c.Status, body: c.Body}), ownCookie, "tok")
+			var got string
+			switch {
+			case err != nil && errors.Is(err, failure.CodeServerUnavailable) && len(cookies) == 0:
+				got = "undecided"
+			case err == nil && found && s.UserID == "ada":
+				got = "live"
+			case err == nil && !found && len(cookies) == 1 && cookies[0].Name == ownCookie && cookies[0].MaxAge < 0:
+				got = "refused"
+			case err == nil && !found && len(cookies) == 0:
+				got = "anonymous"
+			default:
+				t.Fatal("no known verdict", c.Name, found, err, cookies)
+			}
+			if got != c.Verdict {
+				t.Error(c.Name, got, err, cookies)
+			}
+		})
+	}
 }
 
 func TestAServerThatIsNotReachedDecidesNothing(t *testing.T) {
@@ -273,16 +374,37 @@ func TestCookieNameVectors(t *testing.T) {
 		Project, Name, Shared string
 		Secure                bool
 	}
-	vectors.Each(t, "hosted.json", "cookieNames", func(t *testing.T, c nameCase) {
-		h, err := session.NewHosted(identifier.ZitadelProjectID(c.Project), secret, http.DefaultClient, time.Now)
-		if err != nil {
-			t.Fatal(err)
-		}
-		own, shared := h.ForServer(&url.URL{}, !c.Secure).Cookies(nil)
-		if own != c.Name || shared != c.Shared {
-			t.Error(own, shared)
-		}
-	})
+	for _, c := range []nameCase{
+		{
+			Project: "abc",
+			Secure:  true,
+			Name:    "__Host-zitadel_session_abc",
+			Shared:  "__Host-zitadel_session",
+		},
+		{
+			Project: "abc",
+			Secure:  false,
+			Name:    "zitadel_session_abc",
+			Shared:  "zitadel_session",
+		},
+		{
+			Project: "a b;c",
+			Secure:  true,
+			Name:    "__Host-zitadel_session_a%20b%3Bc",
+			Shared:  "__Host-zitadel_session",
+		},
+	} {
+		t.Run(c.Name, func(t *testing.T) {
+			h, err := session.NewHosted(identifier.ZitadelProjectID(c.Project), secret, http.DefaultClient, time.Now)
+			if err != nil {
+				t.Fatal(err)
+			}
+			own, shared := h.ForServer(&url.URL{}, !c.Secure).Cookies(nil)
+			if own != c.Name || shared != c.Shared {
+				t.Error(own, shared)
+			}
+		})
+	}
 }
 
 func TestTheCookieNameFollowsTheRequest(t *testing.T) {
@@ -358,8 +480,9 @@ func TestAHostedSessionNeedsItsSettings(t *testing.T) {
 // The sealed session of the shared vectors opens with the shared secret.
 func TestCookieVectors(t *testing.T) {
 	t.Parallel()
-	var v struct{ Secret string }
-	vectors.Load(t, "cookie.json", &v)
+	v := struct{ Secret string }{
+		Secret: "0123456789abcdef0123456789abcdef",
+	}
 	secret, _ := credential.NewSecret(v.Secret)
 	opener, err := credential.NewSealer([]credential.ZitadelSecret{secret})
 	if err != nil {
@@ -369,29 +492,39 @@ func TestCookieVectors(t *testing.T) {
 		Sealed string
 		Now    int64
 	}
-	vectors.One(t, "cookie.json", "payloads", "session", func(t *testing.T, p payload) {
-		c, err := session.NewCookie(opener, lifetime, func() time.Time { return time.Unix(p.Now, 0) })
-		if err != nil {
-			t.Fatal(err)
-		}
-		s, found, err := c.Load(request([]*http.Cookie{{Name: session.CookieName, Value: p.Sealed}}))
-		if err != nil || !found || s.UserID != "ada" || s.Team != "acme" || s.Tokens.AccessToken.Reveal() != "access-1" ||
-			s.ResourceTokens["https://api.example.com"].RefreshToken.Reveal() != "refresh-1" {
-			t.Fatal(found, err, s.UserID, s.Team)
-		}
-	})
+	for _, p := range []payload{
+		{
+			Now:    1700000000,
+			Sealed: "AYnhwmiAynDDpC3TNcsLVpq0RgtqWdrZGPNhlOTGM4OCbvrJ_I57qF6WuitYL4DEm_0jUXjWUANpkWC41R7fbQH1CwDXyxgdM77USQxfE4C08ZM1Y1SwDhGTi2NDdizXScfFNlVtUXsBVf20dlvjdMa9RrswJeRgU0hlC-iI5vatDcjGvwRrLoeUVi2DU3SrjT5Nf0px34dngMOQcNHzsyyvWc94BRBLJV5D85V4TYRH50npnQM7jbIlYyyQEihoF_AnmnjUNzzFcVMyIwy1UKMcE1HcpIUMmNo8U2AXaPLnFiswUE_BRjuYDAkJYoAcu5nykWXtDBCPR5wMK8LFC80mWVwWPkRcVdGW-PDSySguDHrYhcxUq59fsJuFMS5tsVHAyFYGykKhWt-xEKSUBlc8kd-d8cvlNj40r0UCXt1e1xfUwbGiajCrj0dslIr3FY8gok7KZx5XwfUx84pRugvUe1h6lGm_Gic8h18iEq6YZMb7euHJn3Qe0O_GljlECo6C6Xsj1LKb_3uNloGBmqx733IU9T3Mo0gLfoDWx_gSlconfseiiycOluhvTp76gLWsVn5u5Q6zNm0g50YRM-r1_xR-AmwK1u3lB1xNlIfV",
+		},
+	} {
+		t.Run("session", func(t *testing.T) {
+			c, err := session.NewCookie(opener, lifetime, func() time.Time { return time.Unix(p.Now, 0) })
+			if err != nil {
+				t.Fatal(err)
+			}
+			s, found, err := c.Load(request([]*http.Cookie{{Name: session.CookieName, Value: p.Sealed}}))
+			if err != nil || !found || s.UserID != "ada" || s.Team != "acme" || s.Tokens.AccessToken.Reveal() != "access-1" ||
+				s.ResourceTokens["https://api.example.com"].RefreshToken.Reveal() != "refresh-1" {
+				t.Fatal(found, err, s.UserID, s.Team)
+			}
+		})
+	}
 }
 
 // The clear form in the shared vectors is what the sealed value holds, and a
 // large session is split as the vectors say.
 func TestCookieVectorPayloadsAndChunks(t *testing.T) {
 	t.Parallel()
-	var v struct {
+	v := struct {
 		Secret    string
 		ChunkSize int
 		MaxChunks int
+	}{
+		Secret:    "0123456789abcdef0123456789abcdef",
+		ChunkSize: 4000,
+		MaxChunks: 9,
 	}
-	vectors.Load(t, "cookie.json", &v)
 	secret, _ := credential.NewSecret(v.Secret)
 	opener, err := credential.NewSealer([]credential.ZitadelSecret{secret})
 	if err != nil {
@@ -401,13 +534,76 @@ func TestCookieVectorPayloadsAndChunks(t *testing.T) {
 		Purpose, Sealed string
 		JSON            any
 	}
-	vectors.Each(t, "cookie.json", "payloads", func(t *testing.T, p payload) {
-		plain, err := opener.Open(p.Purpose, p.Sealed)
-		var got any
-		if err != nil || json.Unmarshal(plain, &got) != nil || !reflect.DeepEqual(got, p.JSON) {
-			t.Error(p.Purpose, err, string(plain))
-		}
-	})
+	for i, p := range []payload{
+		{
+			Purpose: "session",
+			Sealed:  "AYnhwmiAynDDpC3TNcsLVpq0RgtqWdrZGPNhlOTGM4OCbvrJ_I57qF6WuitYL4DEm_0jUXjWUANpkWC41R7fbQH1CwDXyxgdM77USQxfE4C08ZM1Y1SwDhGTi2NDdizXScfFNlVtUXsBVf20dlvjdMa9RrswJeRgU0hlC-iI5vatDcjGvwRrLoeUVi2DU3SrjT5Nf0px34dngMOQcNHzsyyvWc94BRBLJV5D85V4TYRH50npnQM7jbIlYyyQEihoF_AnmnjUNzzFcVMyIwy1UKMcE1HcpIUMmNo8U2AXaPLnFiswUE_BRjuYDAkJYoAcu5nykWXtDBCPR5wMK8LFC80mWVwWPkRcVdGW-PDSySguDHrYhcxUq59fsJuFMS5tsVHAyFYGykKhWt-xEKSUBlc8kd-d8cvlNj40r0UCXt1e1xfUwbGiajCrj0dslIr3FY8gok7KZx5XwfUx84pRugvUe1h6lGm_Gic8h18iEq6YZMb7euHJn3Qe0O_GljlECo6C6Xsj1LKb_3uNloGBmqx733IU9T3Mo0gLfoDWx_gSlconfseiiycOluhvTp76gLWsVn5u5Q6zNm0g50YRM-r1_xR-AmwK1u3lB1xNlIfV",
+			JSON: map[string]any{
+				"id":                "s1",
+				"user_id":           "ada",
+				"server_session_id": "z1",
+				"team":              "acme",
+				"auth_time":         1700000000,
+				"acr":               "mfa",
+				"amr": []any{
+					"pwd",
+					"mfa",
+				},
+				"claims": map[string]any{
+					"sub": "ada",
+				},
+				"tokens": map[string]any{
+					"access_token":  "access-1",
+					"expires_at":    1700003600,
+					"refresh_token": "refresh-1",
+					"id_token":      "id-1",
+				},
+				"resources": map[string]any{
+					"https://api.example.com": map[string]any{
+						"access_token":  "access-1",
+						"expires_at":    1700003600,
+						"refresh_token": "refresh-1",
+						"id_token":      "id-1",
+					},
+				},
+				"created_at": 1700000000,
+				"last_used":  1700000000,
+			},
+		},
+		{
+			Purpose: "attempt",
+			Sealed:  "ATP4Vf3MobtzuxuSgz8KgEaUItiCIr8heDT2QtC-oSMqt1P_jFy5H_CQ3MPkUqcSq3AeGwYW_ZsDIUOrcpHwq6FFw4EaiDN2Xlu6kMFKU8wdaHti32TWxKfZce96n9_tH4rUrhwSOJS0Nfkl8ABODUzfeuBbUtEcQ6I7Un9qiS0ReiAPd6Gfq_W_nJr2K_XGMwu0sxDUPI0x-6-bOTpkIuQLYTQD1I-vQyrlP0iCyrDrW_VY7oRdU2XblKhIpp40seWWUauJcC5rihyl4hPr_dlB-8DYJzhbuxGWP1MPrFr1q49JUYu_lFtMgej9mVyi0RoN6ZtEM3iojsZX",
+			JSON: []any{
+				map[string]any{
+					"state":     "state-1",
+					"nonce":     "nonce-1",
+					"verifier":  "verifier-1",
+					"return_to": "/home",
+					"scopes": []any{
+						"openid",
+						"offline_access",
+					},
+					"created_at": 1700000000,
+					"team":       "acme",
+					"assurance": map[string]any{
+						"mfa":           true,
+						"maxAgeSeconds": 300,
+						"acrValues": []any{
+							"mfa",
+						},
+					},
+				},
+			},
+		},
+	} {
+		t.Run(strconv.Itoa(i), func(t *testing.T) {
+			plain, err := opener.Open(p.Purpose, p.Sealed)
+			var got any
+			if err != nil || json.Unmarshal(plain, &got) != nil || !reflect.DeepEqual(got, p.JSON) {
+				t.Error(p.Purpose, err, string(plain))
+			}
+		})
+	}
 	w := newWorld()
 	big := login(w)
 	big.Claims = jose.ZitadelClaims{"large": strings.Repeat("x", 2*v.ChunkSize)}
@@ -424,8 +620,9 @@ func TestCookieVectorPayloadsAndChunks(t *testing.T) {
 // A session lists each resource of its login, with or without a token.
 func TestResourceVectorSession(t *testing.T) {
 	t.Parallel()
-	var v struct{ Secret string }
-	vectors.Load(t, "resources.json", &v)
+	v := struct{ Secret string }{
+		Secret: "0123456789abcdef0123456789abcdef",
+	}
 	secret, _ := credential.NewSecret(v.Secret)
 	sealer, err := credential.NewSealer([]credential.ZitadelSecret{secret})
 	if err != nil {
@@ -436,24 +633,53 @@ func TestResourceVectorSession(t *testing.T) {
 		Now          int64
 		JSON         any
 	}
-	vectors.One(t, "resources.json", "payloads", "session", func(t *testing.T, p payload) {
-		c, err := session.NewCookie(sealer, lifetime, func() time.Time { return time.Unix(p.Now, 0) })
-		if err != nil {
-			t.Fatal(err)
-		}
-		s, found, err := c.Load(request([]*http.Cookie{{Name: session.CookieName, Value: p.Sealed}}))
-		if err != nil || !found || len(s.ResourceTokens) != 3 || s.ResourceProjects["https://payroll.example.com"] != "287456" ||
-			!s.ResourceTokens["https://calendar.example.com"].AccessToken.IsZero() {
-			t.Fatal(found, err, s.ResourceProjects)
-		}
-		saved, err := c.Save(t.Context(), s)
-		if err != nil {
-			t.Fatal(err)
-		}
-		plain, err := sealer.Open(p.Name, saved[0].Value)
-		var got any
-		if err != nil || json.Unmarshal(plain, &got) != nil || !reflect.DeepEqual(got.(map[string]any)["resources"], p.JSON.(map[string]any)["resources"]) {
-			t.Fatal(err, string(plain))
-		}
-	})
+	for _, p := range []payload{
+		{
+			JSON: map[string]any{
+				"id":      "s1",
+				"user_id": "ada",
+				"tokens": map[string]any{
+					"access_token":  "access-1",
+					"expires_at":    1700003600,
+					"refresh_token": "refresh-1",
+				},
+				"resources": map[string]any{
+					"https://api.example.com": map[string]any{
+						"access_token": "access-2",
+						"expires_at":   1700003600,
+					},
+					"https://calendar.example.com": map[string]any{},
+					"https://payroll.example.com": map[string]any{
+						"project": "287456",
+					},
+				},
+				"created_at": 1700000000,
+				"last_used":  1700000000,
+			},
+			Name:   "session",
+			Now:    1700000000,
+			Sealed: "AYdqNb0uu-dJ2dZBHCujumz9OpuAEZ_esZ3J1zmtuGQC4V3Gq_YIigdZgX9WB4jDbx7ekmItdZh7fUWjeeKZIMykfoKglDzNynIFk6pntMR82qQbzyCNulDtuqRZVVqF-JsKhJujZbnxZlmmEvpCwDIqVWV1l-3pRTYw754etN6pZ831TB2Z_wUiFw9svsetOt-HwqMOSxufQqzWLURMo6QtLEkYGVu7iN4xqlhqLY-IPoT-Tx8znBzUvduotZLKAH42Ih488zmv4Bi8UdVc-Zab-tOz900L7a1hxZcIgjJm1sDiVEMiKeOSg3rR4QL06TJvXzHVGaKYVDlJQK2Q-7oBst5sfhiGvdAxMCXeBCZbLjvlQynzioHwvE-D9F3fCNFqs1ATWKWBKN0BBgHmpUR4ezfVYjAYWUMmYgBvRVq_Zd7BBcftTRci7dZqc0Z_fNUWYA8rOqExFSgPNN5FiFHN-R4GF3XEHTMogIjDcwOZ",
+		},
+	} {
+		t.Run("session", func(t *testing.T) {
+			c, err := session.NewCookie(sealer, lifetime, func() time.Time { return time.Unix(p.Now, 0) })
+			if err != nil {
+				t.Fatal(err)
+			}
+			s, found, err := c.Load(request([]*http.Cookie{{Name: session.CookieName, Value: p.Sealed}}))
+			if err != nil || !found || len(s.ResourceTokens) != 3 || s.ResourceProjects["https://payroll.example.com"] != "287456" ||
+				!s.ResourceTokens["https://calendar.example.com"].AccessToken.IsZero() {
+				t.Fatal(found, err, s.ResourceProjects)
+			}
+			saved, err := c.Save(t.Context(), s)
+			if err != nil {
+				t.Fatal(err)
+			}
+			plain, err := sealer.Open(p.Name, saved[0].Value)
+			var got any
+			if err != nil || json.Unmarshal(plain, &got) != nil || !reflect.DeepEqual(got.(map[string]any)["resources"], p.JSON.(map[string]any)["resources"]) {
+				t.Fatal(err, string(plain))
+			}
+		})
+	}
 }
