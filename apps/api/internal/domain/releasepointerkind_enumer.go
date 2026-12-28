@@ -36,17 +36,20 @@ func _ReleasePointerKindNoOp() {
 var _ReleasePointerKindValues = []ReleasePointerKind{ReleasePointerKindSchema, ReleasePointerKindBranding, ReleasePointerKindIDP, ReleasePointerKindPolicy, ReleasePointerKindOauth, ReleasePointerKindApplication}
 
 var _ReleasePointerKindNameToValueMap = map[string]ReleasePointerKind{
-	_ReleasePointerKindName[0:6]:        ReleasePointerKindSchema,
+	_ReleasePointerKindName[0:6]:   ReleasePointerKindSchema,
+	_ReleasePointerKindName[6:14]:  ReleasePointerKindBranding,
+	_ReleasePointerKindName[14:17]: ReleasePointerKindIDP,
+	_ReleasePointerKindName[17:23]: ReleasePointerKindPolicy,
+	_ReleasePointerKindName[23:28]: ReleasePointerKindOauth,
+	_ReleasePointerKindName[28:39]: ReleasePointerKindApplication,
+}
+
+var _ReleasePointerKindLowerNameToValueMap = map[string]ReleasePointerKind{
 	_ReleasePointerKindLowerName[0:6]:   ReleasePointerKindSchema,
-	_ReleasePointerKindName[6:14]:       ReleasePointerKindBranding,
 	_ReleasePointerKindLowerName[6:14]:  ReleasePointerKindBranding,
-	_ReleasePointerKindName[14:17]:      ReleasePointerKindIDP,
 	_ReleasePointerKindLowerName[14:17]: ReleasePointerKindIDP,
-	_ReleasePointerKindName[17:23]:      ReleasePointerKindPolicy,
 	_ReleasePointerKindLowerName[17:23]: ReleasePointerKindPolicy,
-	_ReleasePointerKindName[23:28]:      ReleasePointerKindOauth,
 	_ReleasePointerKindLowerName[23:28]: ReleasePointerKindOauth,
-	_ReleasePointerKindName[28:39]:      ReleasePointerKindApplication,
 	_ReleasePointerKindLowerName[28:39]: ReleasePointerKindApplication,
 }
 
@@ -66,7 +69,7 @@ func ReleasePointerKindString(s string) (ReleasePointerKind, error) {
 		return val, nil
 	}
 
-	if val, ok := _ReleasePointerKindNameToValueMap[strings.ToLower(s)]; ok {
+	if val, ok := _ReleasePointerKindLowerNameToValueMap[strings.ToLower(s)]; ok {
 		return val, nil
 	}
 	return 0, fmt.Errorf("%s does not belong to ReleasePointerKind values", s)

@@ -38,21 +38,24 @@ func _TokenTypeNoOp() {
 var _TokenTypeValues = []TokenType{TokenTypeUnspecified, TokenTypeSessionToken, TokenTypeOIDCAccessToken, TokenTypeSAMLAssertion, TokenTypePersonalAccessToken, TokenTypeJWTProfile, TokenTypeProjectToken, TokenTypeProjectPreview}
 
 var _TokenTypeNameToValueMap = map[string]TokenType{
-	_TokenTypeName[0:11]:         TokenTypeUnspecified,
+	_TokenTypeName[0:11]:    TokenTypeUnspecified,
+	_TokenTypeName[11:24]:   TokenTypeSessionToken,
+	_TokenTypeName[24:41]:   TokenTypeOIDCAccessToken,
+	_TokenTypeName[41:55]:   TokenTypeSAMLAssertion,
+	_TokenTypeName[55:76]:   TokenTypePersonalAccessToken,
+	_TokenTypeName[76:87]:   TokenTypeJWTProfile,
+	_TokenTypeName[87:100]:  TokenTypeProjectToken,
+	_TokenTypeName[100:115]: TokenTypeProjectPreview,
+}
+
+var _TokenTypeLowerNameToValueMap = map[string]TokenType{
 	_TokenTypeLowerName[0:11]:    TokenTypeUnspecified,
-	_TokenTypeName[11:24]:        TokenTypeSessionToken,
 	_TokenTypeLowerName[11:24]:   TokenTypeSessionToken,
-	_TokenTypeName[24:41]:        TokenTypeOIDCAccessToken,
 	_TokenTypeLowerName[24:41]:   TokenTypeOIDCAccessToken,
-	_TokenTypeName[41:55]:        TokenTypeSAMLAssertion,
 	_TokenTypeLowerName[41:55]:   TokenTypeSAMLAssertion,
-	_TokenTypeName[55:76]:        TokenTypePersonalAccessToken,
 	_TokenTypeLowerName[55:76]:   TokenTypePersonalAccessToken,
-	_TokenTypeName[76:87]:        TokenTypeJWTProfile,
 	_TokenTypeLowerName[76:87]:   TokenTypeJWTProfile,
-	_TokenTypeName[87:100]:       TokenTypeProjectToken,
 	_TokenTypeLowerName[87:100]:  TokenTypeProjectToken,
-	_TokenTypeName[100:115]:      TokenTypeProjectPreview,
 	_TokenTypeLowerName[100:115]: TokenTypeProjectPreview,
 }
 
@@ -74,7 +77,7 @@ func TokenTypeString(s string) (TokenType, error) {
 		return val, nil
 	}
 
-	if val, ok := _TokenTypeNameToValueMap[strings.ToLower(s)]; ok {
+	if val, ok := _TokenTypeLowerNameToValueMap[strings.ToLower(s)]; ok {
 		return val, nil
 	}
 	return 0, fmt.Errorf("%s does not belong to TokenType values", s)
