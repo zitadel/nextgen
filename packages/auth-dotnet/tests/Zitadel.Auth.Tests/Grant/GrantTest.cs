@@ -113,21 +113,6 @@ public class GrantTest
         }
     }
 
-    private sealed class Cache(bool full) : IZitadelCache
-    {
-        private readonly ZitadelMemoryCache _inner = new();
-        public List<(string Key, string Value)> Puts { get; } = [];
-        public ValueTask<string?> GetAsync(string key, CancellationToken cancellationToken = default) => _inner.GetAsync(key, cancellationToken);
-        public ValueTask PutAsync(string key, string value, TimeSpan life, CancellationToken cancellationToken = default)
-        {
-            if (full) throw new InvalidOperationException("full");
-            Puts.Add((key, value));
-            return _inner.PutAsync(key, value, life, cancellationToken);
-        }
-        public ValueTask<bool> AddIfAbsentAsync(string key, TimeSpan life, CancellationToken cancellationToken = default) =>
-            _inner.AddIfAbsentAsync(key, life, cancellationToken);
-    }
-
     public class RenewOnceForParallelCallers
     {
         [Fact]
@@ -153,7 +138,7 @@ public class GrantTest
         [Fact]
         public async Task KeepsTheNewTokensWhenTheCacheFails()
         {
-            var s = await SetupAsync(new Cache(full: true));
+            var s = await SetupAsync(new RecordingCache { Full = true });
             Assert.NotNull((await s.Renewer.RenewAsync(s.Set)).IdToken);
         }
 
@@ -168,7 +153,7 @@ public class GrantTest
         [Fact]
         public async Task HasTheFormAndTheKeyThatAllLibrariesShare()
         {
-            var cache = new Cache(full: false);
+            var cache = new RecordingCache();
             var s = await SetupAsync(cache);
             var next = await s.Renewer.RenewAsync(s.Set);
             var (key, value) = cache.Puts[0];
