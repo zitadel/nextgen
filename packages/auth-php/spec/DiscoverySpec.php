@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use Zitadel\Auth\Failure\ZitadelIssuerMismatchException;
+use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
 use Zitadel\Auth\Failure\ZitadelServerUnavailableException;
 use Zitadel\Auth\Identifier\ZitadelIssuer;
 use Zitadel\Auth\Metadata\ZitadelDiscovery;
@@ -42,11 +42,10 @@ it('reads the document again after an outage', function (): void {
     expect($app->calls('/.well-known/openid-configuration'))->toBe(2);
 });
 
-it('refuses a document that names another issuer', function (): void {
+it('reports an issuer that differs by a trailing slash as a configuration error', function (): void {
     $app = SpecFixture::start();
-    // With a slash at the end, the same server answers with another name than the one asked for.
     $other = new ZitadelIssuer($app->server . '/zitadel/');
     $discovery = new ZitadelDiscovery($other, $app->http, $app->cache);
 
-    expect(SpecFixture::watch(fn() => $discovery->metadata()))->toThrow(ZitadelIssuerMismatchException::class);
+    expect(SpecFixture::watch(fn() => $discovery->metadata()))->toThrow(ZitadelConfigInvalidException::class);
 });
