@@ -1592,6 +1592,21 @@ final class EndpointTest extends McpTestCase
         self::assertCount(1, $ended);
     }
 
+    public function testASessionThatIsBeingClaimedIsNotEndedForRoom(): void
+    {
+        $registry = $this->catalog();
+        $endpoint = new ZitadelMcpEndpoint($this->auth(), $registry, new ZitadelResourceUrl(self::URL));
+        $server = $this->server($registry);
+        $opened = [];
+        for ($i = 0; $i < 1000; $i++) {
+            $opened[] = $this->exchange($server, $endpoint, null, self::initialize())->getHeaderLine('Mcp-Session-Id');
+        }
+        $this->cache->addIfAbsent('zitadel:mcp:session:' . hash('sha256', Json::encode([self::URL, $opened[0]])) . ':claim', 86_400);
+        self::assertSame(200, $this->exchange($server, $endpoint, null, self::initialize())->getStatusCode());
+
+        self::assertSame(200, $this->exchange($server, $endpoint, null, self::rpc('tools/list'), ['Mcp-Session-Id' => $opened[0]])->getStatusCode());
+    }
+
     #[DataProvider('sharedSessionVectorsCases')]
     public function testSharedSessionVectors(\Closure $case): void
     {
