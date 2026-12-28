@@ -2,6 +2,7 @@ package jose
 
 import (
 	"context"
+	"crypto/rsa"
 	"encoding/json"
 	"net/http"
 	"net/url"
@@ -199,11 +200,21 @@ func (s *ZitadelKeySet) Load(ctx context.Context) error {
 func (s *ZitadelKeySet) match(keyID identifier.ZitadelKeyID, alg string) []ZitadelPublicKey {
 	var out []ZitadelPublicKey
 	for _, k := range s.keys {
-		if (keyID == "" || k.KeyID == keyID) && (k.Algorithm == "" || k.Algorithm == alg) {
+		if (keyID == "" || k.KeyID == keyID) && usable(k, alg) {
 			out = append(out, k)
 		}
 	}
 	return out
+}
+
+// usable reports a key for the algorithm. An RSA key that names none is for
+// RS256 only.
+func usable(k ZitadelPublicKey, alg string) bool {
+	if k.Algorithm != "" {
+		return k.Algorithm == alg
+	}
+	_, isRSA := k.Key.(*rsa.PublicKey)
+	return !isRSA || alg == RS256
 }
 
 // load reads the keys address. fetched is the time of the keys that there are.
