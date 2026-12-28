@@ -115,23 +115,24 @@ final class ZitadelRequireTest extends TestCase
         $this->actingAsZitadel('ada', ['admin'], ['urn:orders,read'], 'acme')->get($path)->assertStatus($status);
     }
 
-    /** @return iterable<string, array{string, string}> */
+    /** @return iterable<string, array{string, string, int}> */
     public static function guarded(): iterable
     {
-        // Only the login guard sends a GET to the login page.
-        yield '/login' => ['POST', '/login'];
-        foreach (['/role', '/scope', '/mfa', '/self', '/reject'] as $path) {
-            yield $path => ['GET', $path];
+        yield '/login' => ['POST', '/login', 401];
+        // The login runs first, and it sends every GET to the login page.
+        foreach (['/role', '/scope', '/mfa', '/self'] as $path) {
+            yield $path => ['GET', $path, 302];
         }
+        yield '/reject' => ['GET', '/reject', 401];
     }
 
     #[DataProvider('guarded')]
-    public function testRefusesACallerWithoutASession(string $method, string $path): void
+    public function testRefusesACallerWithoutASession(string $method, string $path, int $status): void
     {
         $this->actingAsZitadel();
         $this->unencryptedCookies = [];
 
-        $this->call($method, $path, server: ['HTTP_ACCEPT' => 'application/json'])->assertUnauthorized();
+        $this->call($method, $path, server: ['HTTP_ACCEPT' => 'application/json'])->assertStatus($status);
     }
 
     public function testSendsABrowserToTheLogin(): void
