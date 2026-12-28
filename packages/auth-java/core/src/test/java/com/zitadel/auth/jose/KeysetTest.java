@@ -17,6 +17,9 @@ import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
@@ -104,5 +107,32 @@ class KeysetTest {
                 assertTrue(has(set.keys(id), id), first.toString());
             }
         }
+    }
+
+    @Test
+    void keySetAnswersAKnownKeyWhileAnotherRequestFetches() throws Exception {
+        var entered = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        var set = set((request, timeout) -> {
+            if (calls.incrementAndGet() > 1) {
+                entered.countDown();
+                try {
+                    release.await(30, TimeUnit.SECONDS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+            return ZitadelHttpResponse.json(200, served.get());
+        }, new ZitadelMemoryCache(10, clock));
+        set.keys("k1");
+        clock.advance(Duration.ofMinutes(11));
+        var fetching = CompletableFuture.supplyAsync(() -> set.keys("k1"), Thread.ofVirtual()::start);
+        assertTrue(entered.await(10, TimeUnit.SECONDS));
+        for (var kid : new String[] {"k1", null}) {
+            var found = CompletableFuture.supplyAsync(() -> set.keys(kid), Thread.ofVirtual()::start);
+            assertTrue(has(found.get(5, TimeUnit.SECONDS), "k1"));
+        }
+        release.countDown();
+        fetching.get(10, TimeUnit.SECONDS);
     }
 }
