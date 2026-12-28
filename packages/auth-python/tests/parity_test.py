@@ -9,7 +9,7 @@ import zitadel_auth
 
 _ROOT = Path(__file__).resolve().parents[1]
 _SHARED = json.loads((_ROOT.parent / "auth-testdata" / "parity.json").read_text())
-_SECTION = _SHARED.get("python") or json.loads((_ROOT / "parity-section.json").read_text())
+_SECTION = _SHARED["python"]
 
 
 def _public_names() -> set[str]:

@@ -68,8 +68,13 @@ final readonly class ZitadelHttpSignatureChecker implements ZitadelProofCheckerI
         }
         preg_match_all('/;([a-z]+)=(?:"([^"]*)"|(\d+))/', $input[3], $matches, PREG_SET_ORDER);
         $parameters = [];
+        // The time of creation is a number, never a quoted text.
+        $created = 0;
         foreach ($matches as $match) {
             $parameters[$match[1]] = $match[3] ?? $match[2] ?? '';
+            if ($match[1] === 'created') {
+                $created = (int) ($match[3] ?? 0);
+            }
         }
         // PHP does not give the bytes of a multipart body, so no digest of it can be checked.
         if (str_starts_with(strtolower(trim($request->getHeaderLine('Content-Type'))), 'multipart/')) {
@@ -88,7 +93,6 @@ final readonly class ZitadelHttpSignatureChecker implements ZitadelProofCheckerI
                 throw $invalid;
             }
         }
-        $created = (int) ($parameters['created'] ?? 0);
         // The signer can end its signature earlier (RFC 9421 section 2.3).
         $expires = $parameters['expires'] ?? null;
         if ($expires !== null && !(ctype_digit($expires) && $this->clock->now()->getTimestamp() <= (int) $expires)) {

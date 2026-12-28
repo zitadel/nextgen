@@ -1637,6 +1637,7 @@ flask = [
     { name = "flask" },
 ]
 mcp = [
+    { name = "httpx2" },
     { name = "mcp" },
     { name = "starlette" },
 ]
@@ -1656,6 +1657,7 @@ requires-dist = [
     { name = "django", marker = "extra == 'django'", specifier = ">=5.0" },
     { name = "fastapi", marker = "extra == 'fastapi'", specifier = ">=0.115" },
     { name = "flask", marker = "extra == 'flask'", specifier = ">=3.0" },
+    { name = "httpx2", marker = "extra == 'mcp'", specifier = ">=2.5" },
     { name = "mcp", marker = "extra == 'mcp'", specifier = ">=2" },
     { name = "starlette", marker = "extra == 'mcp'", specifier = ">=0.40" },
 ]

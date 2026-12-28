@@ -358,7 +358,7 @@ final readonly class ZitadelLogin
     {
         $token = $set->idToken ?? throw new ZitadelTokenInvalidException('The server sent no ID token.');
         $jwt = ZitadelJwt::parse($token->reveal());
-        $jwt->verify($this->keys->key($jwt->keyId()), $this->algorithms);
+        $jwt->verifyAny($this->keys->keys($jwt->keyId(), $jwt->algorithm()), $this->algorithms);
         $client = $this->client()->value;
         $jwt->validate($this->config->issuer, [new ZitadelAudience($client)], $this->services->clock->now()->getTimestamp(), leeway: $this->config->leewaySeconds());
         $claims = $jwt->claims;

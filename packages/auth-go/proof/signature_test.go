@@ -1,6 +1,8 @@
 package proof_test
 
 import (
+	"bytes"
+	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -200,8 +202,41 @@ func TestSignatureVectors(t *testing.T) {
 
 // An ECDSA signature has a second valid form, so the replay key is the signed
 // data and not the signature.
+// signed changes the signature base before it is signed.
+type signed struct{ jose.ZitadelSigner }
+
+func (s signed) Sign(ctx context.Context, base []byte) ([]byte, error) {
+	return s.ZitadelSigner.Sign(ctx, bytes.Replace(base, []byte("created=1000"), []byte("created=+1000"), 1))
+}
+
+// The time of a signature is digits only, also when the signature is right.
+func signedTime(t *testing.T) {
+	t.Helper()
+	key := signed{signer(t)}
+	clock := func() time.Time { return time.Unix(1000, 0) }
+	sender, err := proof.NewHTTPSignatureSender(key, proof.WithSenderClock(clock))
+	if err != nil {
+		t.Fatal(err)
+	}
+	checker, err := proof.NewHTTPSignatureChecker([]jose.ZitadelPublicKey{key.PublicKey()}, clock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, _ := http.NewRequest(http.MethodGet, "https://shop.example.com/orders", nil)
+	token, _ := credential.NewAccessToken("at")
+	out, err := sender.Prove(r, &token, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	out.Header.Set("Signature-Input", strings.Replace(out.Header.Get("Signature-Input"), "created=1000", "created=+1000", 1))
+	if _, err := checker.Check(out, nil); !errors.Is(err, failure.CodeProofInvalid) {
+		t.Error(err)
+	}
+}
+
 func TestASecondFormOfTheSignatureIsStillAReplay(t *testing.T) {
 	t.Parallel()
+	t.Run("digits only", signedTime)
 	key := signer(t)
 	clock := func() time.Time { return time.Unix(1000, 0) }
 	sender, err := proof.NewHTTPSignatureSender(key, proof.WithSenderClock(clock))
@@ -229,7 +264,7 @@ func TestASecondFormOfTheSignatureIsStillAReplay(t *testing.T) {
 	}
 	other := new(big.Int).Sub(elliptic.P256().Params().N, new(big.Int).SetBytes(raw[32:]))
 	other.FillBytes(raw[32:])
-	out.Header.Set("Signature", label+"=:"+base64.StdEncoding.EncodeToString(raw)+":")
+	out.Header.Set("Signature", label+"=:"+base64.RawStdEncoding.EncodeToString(raw)+":")
 	if _, err := checker.Check(out, nil); !errors.Is(err, failure.CodeProofRepeated) {
 		t.Fatal(err)
 	}

@@ -49,7 +49,7 @@ final readonly class ZitadelLocalVerifier implements ZitadelTokenVerifierInterfa
         if ($default && !self::isAccessToken($jwt)) {
             throw new ZitadelTokenInvalidException('The token is not an access token.');
         }
-        $jwt->verify($this->keys->key($jwt->keyId()), $this->algorithms);
+        $jwt->verifyAny($this->keys->keys($jwt->keyId(), $jwt->algorithm()), $this->algorithms);
         $jwt->validate(
             $want->issuer,
             $want->audiences,
