@@ -1184,6 +1184,9 @@ class EndpointTest {
                 if (id != null && !id.equals("s1")) {
                     return ZitadelHttpResponse.of(404);
                 }
+                if (id == null && !request.text().contains("initialize")) {
+                    return ZitadelHttpResponse.of(400);
+                }
                 var server = id == null && request.header("x-open") != null ? open : strict;
                 var response = server.handle(request, principal);
                 return id == null && request.text().contains("initialize")
