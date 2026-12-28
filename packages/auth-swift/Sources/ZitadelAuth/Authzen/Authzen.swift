@@ -77,6 +77,14 @@ private func trimSlash(_ text: String) -> String { text.hasSuffix("/") ? String(
 
 private let answerLimit = 1 << 20
 
+// The white space of the other libraries. Unicode's own list differs between platforms.
+private func isOpenfgaSpace(_ scalar: Unicode.Scalar) -> Bool {
+    switch scalar.value {
+    case 0x09...0x0d, 0x20, 0xa0, 0x1680, 0x2000...0x200a, 0x2028, 0x2029, 0x202f, 0x205f, 0x3000, 0xfeff: true
+    default: false
+    }
+}
+
 /// Asks an AuthZEN policy decision point, such as OpenFGA.
 public actor ZitadelAuthZenDecider: ZitadelDecider, ZitadelCoazEvaluator {
     public nonisolated let answers: Set<ZitadelSubject.Kind> = [.action]
@@ -163,7 +171,7 @@ public actor ZitadelAuthZenDecider: ZitadelDecider, ZitadelCoazEvaluator {
         guard options.idEncoding == .openfga else { return value }
         var out = ""
         for scalar in value.unicodeScalars {
-            if ":#@%".unicodeScalars.contains(scalar) || scalar.properties.isWhitespace {
+            if ":#@%".unicodeScalars.contains(scalar) || isOpenfgaSpace(scalar) {
                 for byte in String(scalar).utf8 { out += ZitadelForm.percent(byte) }
             } else {
                 out.unicodeScalars.append(scalar)
