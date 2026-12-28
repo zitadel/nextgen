@@ -224,7 +224,8 @@ export function checkCoaz(evaluation: ZitadelCoazEvaluation): void {
 /**
  * Fills one mapping for one call. The subject is always the caller.
  *
- * @throws ZitadelAuthError `config_invalid` if a value is missing.
+ * @throws ZitadelAuthError `config_invalid` if a value is missing, or if a number
+ * of the question is not a whole number up to 2^53-1.
  * @example
  * ```ts
  * const question = fillCoaz(evaluation, { token: principal.claims, params: message.params });
@@ -238,7 +239,9 @@ export function fillCoaz(
   checkCoaz(evaluation);
   const text = (expression: string): string => {
     const { present, value } = evaluator.evaluate(expression, input);
-    if (!present || (typeof value !== "string" && typeof value !== "number") || value === "") {
+    // Another reader of the message could take any other number for another ID.
+    const exact = typeof value === "string" ? value !== "" : Number.isSafeInteger(value);
+    if (!present || !exact) {
       throw invalidMapping();
     }
     return String(value);

@@ -42,7 +42,7 @@ export const listings: Readonly<Record<string, Listing>> = {
  * Reads one message strictly, so that the endpoint and the server never see two
  * different ones: no repeated key, also not in another letter case, no protocol
  * key in another letter case outside the arguments, no letter that folds to an
- * ASCII one, no argument number that loses digits, at most 64 levels, and the
+ * ASCII one, no number in the parameters that loses digits, at most 64 levels, and the
  * members that the endpoint reads have their types. A batch is not a message.
  *
  * @example
@@ -66,7 +66,7 @@ export function parseStrict(text: string): unknown {
       }
     } else if (token === "}" || token === "]") {
       stack.pop();
-    } else if (/^-?\d/.test(token) && stack.some((level) => level.key === "arguments")) {
+    } else if (/^-?\d/.test(token) && stack.some((level) => level.key === "params")) {
       if (losesDigits(token)) {
         throw new SyntaxError("number that loses digits");
       }
@@ -99,10 +99,7 @@ function losesDigits(token: string): boolean {
     return whole > 2n ** 53n || whole < -(2n ** 53n);
   }
   const value = Number(token);
-  return (
-    !Number.isFinite(value) ||
-    (Number.isInteger(value) && decimal(token) !== decimal(String(value)))
-  );
+  return !Number.isFinite(value) || decimal(token) !== decimal(String(value));
 }
 
 /**
@@ -143,6 +140,7 @@ function checkTypes(message: unknown): void {
   const { method, params } = members(message, ["method"]);
   const read = members(params, ["name", "uri"]);
   members(read.arguments, []);
+  members(params, ["taskId"]);
   const named =
     method === "completion/complete" ? members(read.ref, ["type", "name", "uri"]) : read;
   // A broken escape is replaced differently by different readers.

@@ -43,6 +43,21 @@ describe("Parse", () => {
     },
   );
 
+  it.each(["1.0000000000000001", "0.1000000000000000000001", "1.5000000000000001e0"])(
+    "refuses the fraction that loses digits %s",
+    async (number) => {
+      expect(() => parseStrict(`{"params":{"arguments":{"n":${number}}}}`)).toThrow(SyntaxError);
+    },
+  );
+
+  it("refuses a number that loses digits outside the arguments", async () => {
+    expect(() => parseStrict('{"params":{"_meta":{"id":9007199254740993}}}')).toThrow(SyntaxError);
+  });
+
+  it("refuses a task ID that is a number", async () => {
+    expect(() => parseStrict('{"method":"tasks/get","params":{"taskId":1}}')).toThrow(SyntaxError);
+  });
+
   it("keeps exact argument numbers", async () => {
     const body = '{"params":{"arguments":{"n":[1.0,1e30,-1.5e30,0.0,0.30000000000000004]}}}';
     expect(parseStrict(body)).toEqual(JSON.parse(body));
