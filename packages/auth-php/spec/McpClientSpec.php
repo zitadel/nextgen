@@ -12,6 +12,7 @@ use Zitadel\Auth\Client\ZitadelClientDocument;
 use Zitadel\Auth\Client\ZitadelClientInfo;
 use Zitadel\Auth\Client\ZitadelMcpClient;
 use Zitadel\Auth\Failure\ZitadelCallbackInvalidException;
+use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
 use Zitadel\Auth\Failure\ZitadelIssuerNotAllowedException;
 use Zitadel\Auth\Failure\ZitadelLoginRequiredException;
 use Zitadel\Auth\Failure\ZitadelServerRefusedException;
@@ -116,11 +117,9 @@ it('keeps the token away from other servers', function (): void {
     $http = zitadelConnected($app, new ZitadelMcpClient($app->auth, appClientServers: ['https://mcp.example.com']));
     zitadelNames($app, $app->server . '/mcp');
 
-    $http->sendRequest(new \Nyholm\Psr7\Request('GET', 'https://named.example.com/other'));
-
-    $sent = array_filter($app->transport->requests, static fn($r): bool => $r->getUri()->getPath() === '/other');
-
-    expect(array_map(static fn($r): bool => $r->hasHeader('Authorization'), array_values($sent)))->toBe([false]);
+    expect(SpecFixture::watch(fn() => $http->sendRequest(new \Nyholm\Psr7\Request('GET', 'https://named.example.com/other'))))
+        ->toThrow(ZitadelConfigInvalidException::class)
+        ->and(array_filter($app->transport->requests, static fn($r): bool => $r->getUri()->getPath() === '/other'))->toBe([]);
 });
 
 it('finishes a login only for the user who started it', function (): void {

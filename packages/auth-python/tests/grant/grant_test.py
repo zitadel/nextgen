@@ -194,3 +194,9 @@ def test_ADPoPClientNeverTakesABearerToken() -> None:
     client, _, _ = _client(lambda r: answer(_TOKEN))
     bound = client.with_dpop(ZitadelDPoPSender(fake_signer()))
     assert code_of(lambda: bound.request(ZitadelServiceGrant())) == "proof_invalid"
+
+
+@pytest.mark.parametrize("lifetime", [10**400, "inf", 1e300, "nan"])
+def test_ALifetimeThatIsNoLifetimeIsIgnored(lifetime: object) -> None:
+    client, _ = _client(lambda r: answer({**_TOKEN, "expires_in": lifetime}))
+    assert client.request(ZitadelServiceGrant()).expires_at is None
