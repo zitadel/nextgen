@@ -17,7 +17,7 @@ from zitadel_auth.credential.sealer import ZitadelSealer
 from zitadel_auth.failure.failure import ZitadelAuthError, config_invalid
 from zitadel_auth.grant.grant import ZitadelTokenClient
 from zitadel_auth.internal.text import b64url
-from zitadel_auth.jose.jose import ZitadelAlgorithm, ZitadelJwt
+from zitadel_auth.jose.jose import ZitadelAlgorithm, ZitadelJwt, has_type_or_none
 from zitadel_auth.jose.keyset import ZitadelKeySet
 from zitadel_auth.login.redirect import ZitadelRedirect, ZitadelReturnTo
 from zitadel_auth.metadata.metadata import ZitadelServerMetadata
@@ -132,13 +132,12 @@ class _BackChannelReceiver:
             keys.keys,
             issuer=metadata.issuer,
             audiences=[str(config.client_id)],
-            types=["logout+jwt", "jwt"],
-            require_type=False,
         )
         events = claims.get("events")
         sub, sid, jti, iat = (claims.get(k) for k in ("sub", "sid", "jti", "iat"))
         if (
-            not isinstance(events, dict)
+            not has_type_or_none(token, ("logout+jwt", "jwt"))
+            or not isinstance(events, dict)
             or not isinstance(events.get(_EVENT), dict)
             or "nonce" in claims
             or type(iat) not in (int, float)

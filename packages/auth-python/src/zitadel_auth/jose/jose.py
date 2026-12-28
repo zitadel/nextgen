@@ -208,7 +208,8 @@ class ZitadelKeyFileSigner(ZitadelPemSigner):
         except ValueError:
             file = None
         file = file if isinstance(file, dict) else {}
-        subject = file.get("userId") or file.get("clientId")
+        user_id = file.get("userId")
+        subject = file.get("clientId") if user_id is None else user_id
         key, key_id = file.get("key"), file.get("keyId")
         if not (isinstance(key, str) and isinstance(key_id, str) and isinstance(subject, str)):
             raise config_invalid("keyFile")
@@ -343,6 +344,22 @@ def _media_type(value: str) -> str:
     return re.sub(r"^application/", "", value.lower())
 
 
+def has_type_or_none(token: str, types: Iterable[str]) -> bool:
+    """
+    Whether the header of a token names one of these types, in any case, or none.
+    Use it only after the token was verified.
+    """
+    header = _record(token.split(".")[0])
+    if "typ" not in header:
+        return True
+    typ = header["typ"]
+    return isinstance(typ, str) and _media_type(typ) in types
+
+
+def _unsigned(name: str) -> bool:
+    return name.lower() == "none" or name.lower().startswith("hs")
+
+
 def _invalid(reason: str) -> ZitadelAuthError:
     return ZitadelAuthError("token_invalid", cause=ValueError(reason))
 
@@ -398,7 +415,6 @@ class ZitadelJwt:
         audiences: Iterable[str] | None = None,
         types: Iterable[str] | None = None,
         require_expiry: bool = True,
-        require_type: bool = True,
     ) -> ZitadelClaims:
         parts = token.split(".")
         if len(parts) != 3:
@@ -411,7 +427,7 @@ class ZitadelJwt:
         except (ValueError, RecursionError) as error:
             raise _invalid("malformed") from error
         found = next((a for a in self._algorithms if a.name == header.get("alg")), None)
-        if found is None or "crit" in header:
+        if found is None or _unsigned(found.name) or "crit" in header:
             raise _invalid("algorithm")
         kid = header.get("kid") if isinstance(header.get("kid"), str) else None
         data = f"{head}.{body}".encode()
@@ -421,8 +437,6 @@ class ZitadelJwt:
             for key in keys(kid)
         ):
             raise _invalid("signature")
-        if not require_type and header.get("typ") is None:
-            types = None
         self._check(header, claims, issuer, audiences, types, require_expiry)
         return claims
 

@@ -72,7 +72,7 @@ def test_FinishRefusals() -> None:
 
 def _a_token_for_another_party_is_refused() -> None:
     issuer, auth = world()
-    for azp, code in (("another", "token_invalid"), (issuer.client_id, None)):
+    for azp, code in (("another", "token_invalid"), (1, "token_invalid"), (issuer.client_id, None)):
         issuer.claims = {**issuer.claims, "azp": azp}
         callback = _browse(issuer, auth.login.start())
         assert code_of(lambda callback=callback: auth.login.finish(callback)) == code
