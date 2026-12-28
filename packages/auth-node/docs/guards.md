@@ -31,7 +31,7 @@ A guard refuses a `POST`, `PUT`, `PATCH` or `DELETE` with a session when a brows
 
 A guard always runs the guards inside it, also after a session middleware. Only `ZitadelAllGuards` hands the caller of one guard to the next, so that a proof is checked once.
 
-Guards that run after each other approve one caller. Every role, step-up and actor check runs on the caller that the chain returns. A request with a token of one caller and a session of another is refused, inside `ZitadelAllGuards` and across stacked guards and middleware.
+Guards that run after each other approve one caller. Every role, step-up and actor check runs on the caller that the chain returns. A request with a token of one caller and a session of another is refused, inside `ZitadelAllGuards` and across stacked guards and middleware. The session middleware is held to the same rule: it refuses a session of another caller than an earlier step approved.
 
 ## Ask for a stronger login
 

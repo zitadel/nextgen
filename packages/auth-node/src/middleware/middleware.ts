@@ -2,6 +2,7 @@ import type { ZitadelDialect, ZitadelPrincipal } from "../dialect/dialect.ts";
 import { ZitadelAuthError } from "../failure/failure.ts";
 import { ZitadelResourceUrl, type ZitadelTeamId } from "../identifier/identifier.ts";
 import {
+  claimCaller,
   openSession,
   refusal,
   sessionCookies,
@@ -33,11 +34,6 @@ export class ZitadelSessionMiddleware {
   constructor(sessions: ZitadelSessions, dialect?: ZitadelDialect) {
     this.#sessions = sessions;
     this.#dialect = dialect;
-  }
-
-  /** @internal */
-  opens(sessions: unknown): boolean {
-    return sessions === this.#sessions;
   }
 
   async handle(
@@ -79,6 +75,11 @@ export class ZitadelSessionMiddleware {
       principal = usable ? this.#dialect && session?.principal(this.#dialect) : undefined;
     } catch {
       // A guard decides about a session that names no caller.
+    }
+    if (!claimCaller(request, principal, session)) {
+      publishLog("info", "permission_missing");
+      const response = new Response(null, { status: 403 });
+      return withSessionCookies(response, sessionCookies(request));
     }
     return withSessionCookies(
       await next(request, { principal, session, signal: request.signal }),

@@ -3,14 +3,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 
-import {
-  hasCaller,
-  keepCaller,
-  wrap,
-  type ZitadelGuard,
-  type ZitadelGuardContext,
-} from "../guard/guard.ts";
-import { ownerOf, type ZitadelGuardParts } from "../guard/guards.ts";
+import { keepCaller, wrap, type ZitadelGuard, type ZitadelGuardContext } from "../guard/guard.ts";
 import type { ZitadelSessionMiddleware } from "../middleware/middleware.ts";
 
 const sockets = new WeakMap<Request, string>();
@@ -25,7 +18,6 @@ type Incoming = IncomingMessage & {
 
 const contexts = new WeakMap<IncomingMessage, ZitadelGuardContext>();
 const requests = new WeakMap<IncomingMessage, Request>();
-const approvers = new WeakMap<IncomingMessage, ZitadelGuardParts>();
 
 // A `Host` with a path, a query or a user in it would change the path that
 // guards check a proof against.
@@ -199,18 +191,13 @@ export function toNodeMiddleware(
         // The parsers of Express then leave the request as it is.
         incoming._body = true;
       }
-      // A later step that names no checked caller never replaces one.
-      const approver = approvers.get(incoming);
-      const another = !("decide" in step) && approver && !step.opens(approver.sessions);
-      const replaces =
-        "decide" in step ? context.principal !== undefined : another || !hasCaller(request);
-      const owner = "decide" in step && context.principal ? ownerOf(step) : undefined;
-      if (owner !== undefined && approver === undefined) {
-        approvers.set(incoming, owner);
-      }
-      if (replaces || !contexts.has(incoming)) {
-        contexts.set(incoming, context);
-      }
+      // Every step has the same caller, so a later one only adds to the first.
+      const kept = contexts.get(incoming);
+      contexts.set(incoming, {
+        ...context,
+        principal: kept?.principal ?? context.principal,
+        session: kept?.session ?? context.session,
+      });
       next();
     })().catch(next);
   };

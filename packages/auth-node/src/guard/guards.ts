@@ -72,8 +72,7 @@ function authenticating(guard: ZitadelGuard): ZitadelGuard {
 // The guards of each instance share its parts, so the parts name the instance.
 const owners = new WeakMap<ZitadelGuard, ZitadelGuardParts>();
 
-/** @internal */
-export function ownerOf(guard: ZitadelGuard): ZitadelGuardParts | undefined {
+function ownerOf(guard: ZitadelGuard): ZitadelGuardParts | undefined {
   return owners.get(authenticating(guard));
 }
 
