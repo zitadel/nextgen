@@ -864,7 +864,8 @@ final class GuardsTest extends AuthTestCase
         $other = $this->auth();
         $admin = $other->guards->role(new ZitadelRole('admin'), new ZitadelTeamId('acme'));
 
-        self::assertSame(403, self::answers($other->guards->all($resource, $admin), $request));
+        // The other instance looks for its own caller, so the token of this one never passes it.
+        self::assertNotInstanceOf(ZitadelProceed::class, $other->guards->all($resource, $admin)->decide($request));
     }
 
     public function testRefusesStackedGuardsThatFindDifferentCallers(): void

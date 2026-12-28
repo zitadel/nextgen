@@ -546,7 +546,7 @@ final class LogoutTest extends AuthTestCase
         $redirect = $auth->logout->start($this->browse('POST', '/auth/logout', [self::OWN => 'live', self::SHARED => 'live']));
 
         self::assertSame('/', $redirect->location->toRawString());
-        self::assertSame([self::OWN], array_map(static fn(ZitadelCookie $c): string => $c->name, $redirect->cookies));
+        self::assertSame([self::OWN, self::SHARED], array_map(static fn(ZitadelCookie $c): string => $c->name, $redirect->cookies));
     }
 
     public function testLogoutOnlyReturnsToThisSite(): void

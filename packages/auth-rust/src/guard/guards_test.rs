@@ -1207,10 +1207,14 @@ mod a_chain_checks_the_caller_it_returns {
 
     #[tokio::test]
     async fn refuses_stacked_guards_that_find_different_callers() {
-        let app = App::new(false);
-        let inner = admin(&app).into_layer().layer(Passed);
+        let mut app = App::new(false);
+        app.log_in().await;
+        let inner = login_guard(&app).into_layer().layer(Passed);
         let mut outer = api(&app, json!({})).into_layer().layer(inner);
-        let parts = both(&ada()).parts;
+        let cookies: Vec<_> = app.jar.iter().map(|(k, v)| format!("{k}={v}")).collect();
+        let mut parts = both(&ada()).parts;
+        let cookie = cookies.join("; ").parse().unwrap();
+        parts.headers.insert(http::header::COOKIE, cookie);
         let request = http::Request::from_parts(parts, ZitadelBody::empty());
 
         let response = outer.call(request).await.unwrap();

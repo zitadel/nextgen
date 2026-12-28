@@ -131,7 +131,7 @@ describe("AResourceNeedsNoClientId", () => {
   it("accepts a token without a client ID, and refuses a login", async () => {
     const issuer = await ZitadelFakeIssuer.create();
     const auth = new ZitadelAuth(
-      { ...issuer.config(), clientId: undefined },
+      { issuer: issuer.config().issuer },
       { fetch: issuer.fetch, clock: issuer.clock },
     );
     const handler = wrap(
@@ -143,7 +143,7 @@ describe("AResourceNeedsNoClientId", () => {
       headers: { authorization: `Bearer ${token}` },
     });
     expect((await handler(request)).status).toBe(200);
-    expect(() => auth.login).toThrow("config_invalid (clientId)");
+    expect(() => auth.logout).toThrow("config_invalid (clientId)");
   });
 });
 

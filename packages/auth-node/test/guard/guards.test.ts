@@ -31,9 +31,10 @@ const url = "https://app.example.com/orders?a=1";
 async function setup(
   session: Parameters<typeof fakeUser>[0] = {},
   options: ZitadelAuthOptions = {},
+  config: Partial<ZitadelAuthConfig> = {},
 ) {
   const issuer = await ZitadelFakeIssuer.create();
-  const auth = new ZitadelAuth(issuer.config(), {
+  const auth = new ZitadelAuth(issuer.config(config), {
     fetch: issuer.fetch,
     clock: issuer.clock,
     ...options,
@@ -654,23 +655,27 @@ describe("AllKeepsTheHeadersOfEveryGuard", () => {
 });
 
 describe("AGuardOfAnotherInstanceChecksItsOwnCaller", () => {
+  // Another secret, so the cookie of this instance names nobody to the other one.
+  const another = () =>
+    setup({}, {}, { secrets: [ZitadelSecret.from("another-secret-".repeat(3))] });
+
   it("does not pass the login of another instance on the caller of this one", async () => {
     const { auth, cookie, call } = await setup();
-    const other = await setup();
+    const other = await another();
     const all = new ZitadelAllGuards(auth.guards.login(), other.auth.guards.login());
     expect((await call(all, { cookie })).status).toBe(302);
   });
 
   it("does not pass the role of another instance on the caller of this one", async () => {
     const { auth, cookie, call } = await setup(session);
-    const other = await setup();
+    const other = await another();
     const all = new ZitadelAllGuards(auth.guards.login(), other.auth.guards.role(admin));
     expect((await call(all, { cookie })).status).not.toBe(200);
   });
 
   it("does not reuse the caller of this instance on a reject guard of another", async () => {
     const { auth, cookie, call } = await setup();
-    const other = await setup();
+    const other = await another();
     const all = new ZitadelAllGuards(auth.guards.reject(), other.auth.guards.reject());
     expect((await call(all, { cookie })).status).toBe(401);
   });
