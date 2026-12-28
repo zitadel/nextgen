@@ -22,7 +22,7 @@ from zitadel_auth.guard.guard import (
     refusal,
     refuse,
 )
-from zitadel_auth.identifier.identifier import ZitadelRole, ZitadelScope
+from zitadel_auth.identifier.identifier import ZitadelResourceUrl, ZitadelRole, ZitadelScope
 from zitadel_auth.internal.text import origin, to_json
 from zitadel_auth.port.web import Headers, Request, Response
 from zitadel_auth.proof.dpop import (
@@ -96,6 +96,7 @@ class ZitadelProtectedResource:
         proofs: Sequence[ZitadelProofChecker] = (),
         problem_details: bool = False,
     ) -> None:
+        address = ZitadelResourceUrl.from_string(str(address))
         self.expectation = ZitadelExpectation(
             issuer=issuer,
             audiences=(str(address), *(str(a) for a in audiences)),

@@ -240,3 +240,43 @@ def test_RenewalAndStepUps() -> None:
     state["reject"] = True
     with pytest.raises(ZitadelAuthError, match="login_required"):
         call()
+
+
+def _listed(case: dict) -> None:
+    issuer = ZitadelFakeIssuer()
+    server = case["server"]
+
+    def transport(request: Request, timeout: float) -> Response:
+        url = urlsplit(request.url)
+        if request.url.startswith(issuer.issuer):
+            return issuer(request, timeout)
+        if url.path.startswith("/.well-known/"):
+            document = {"resource": server, "authorization_servers": [issuer.issuer]}
+            return Response(200, Headers(), json.dumps(document).encode())
+        return Response(401, Headers({"www-authenticate": "Bearer"}))
+
+    local = ("localhost",) if server.startswith("http://") else ()
+    wiring = ZitadelAuthOptions(
+        transport=transport, clock=issuer.clock, allowed_private_hosts=local
+    )
+    auth = ZitadelAuth(issuer.config(), wiring)
+    options = ZitadelMcpClientOptions(
+        store=ZitadelMemoryTokenStore(), app_client_servers=case["listed"]
+    )
+    with pytest.raises(ZitadelAuthError) as raised:
+        ZitadelMcpClient(auth, options).connect(server, owner="u")
+    if case["used"]:
+        query = dict(parse_qsl(urlsplit(str(raised.value.login_url)).query))
+        assert query.get("client_id") == issuer.client_id, (case["name"], raised.value)
+    else:
+        assert raised.value.code == "server_refused" and raised.value.login_url is None
+
+
+def test_AppClientServerVectors() -> None:
+    for case in vectors.load("app_client")["cases"]:
+        _listed(case)
+    for entry in vectors.load("app_client")["refused"]:
+        options = ZitadelMcpClientOptions(app_client_servers=[entry])
+        with pytest.raises(ZitadelAuthError) as raised:
+            ZitadelMcpClient(ZitadelAuth(ZitadelFakeIssuer().config()), options)
+        assert (raised.value.code, raised.value.setting) == ("config_invalid", "appClientServers")
