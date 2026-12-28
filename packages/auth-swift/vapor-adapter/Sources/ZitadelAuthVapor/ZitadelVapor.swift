@@ -31,8 +31,7 @@ private func vaporResponse(_ response: ZitadelHttpResponse) -> Response {
         body: .init(data: response.body))
 }
 
-private func collected(_ request: Request, _ next: any AsyncResponder) async throws -> ZitadelHttpResponse {
-    let answer = try await next.respond(to: request)
+private func collected(_ answer: Response, _ request: Request) async throws -> ZitadelHttpResponse {
     var headers = ZitadelHeaders()
     for (name, value) in answer.headers { headers.add(name, value) }
     let body = try await answer.body.collect(on: request.eventLoop).get()
@@ -43,18 +42,17 @@ private func collected(_ request: Request, _ next: any AsyncResponder) async thr
 
 /// Serves the login, logout and proxy routes of ZITADEL, and passes other requests on.
 public struct ZitadelVaporMiddleware: AsyncMiddleware {
-    private let auth: ZitadelAuth
+    private let routes: ZitadelRouteHandler
     private let bodyLimit: Int
 
-    public init(_ auth: ZitadelAuth, bodyLimit: Int = 1024 * 1024) {
-        self.auth = auth
+    public init(_ auth: ZitadelAuth, bodyLimit: Int = 1024 * 1024) throws {
+        routes = try auth.routes()
         self.bodyLimit = bodyLimit
     }
 
     public func respond(to request: Request, chainingTo next: any AsyncResponder) async throws -> Response {
-        let found = try await zitadelRequest(request, bodyLimit: bodyLimit)
-        let response = try await auth.middleware().handle(found) { _, _ in try await collected(request, next) }
-        return vaporResponse(response)
+        guard routes.owns(request.url.path) else { return try await next.respond(to: request) }
+        return vaporResponse(await routes.handle(try await zitadelRequest(request, bodyLimit: bodyLimit)))
     }
 }
 
@@ -65,8 +63,17 @@ public struct ZitadelVaporGuard: AsyncMiddleware {
     public init(_ guardian: any ZitadelGuardInterface) { self.guardian = guardian }
 
     public func respond(to request: Request, chainingTo next: any AsyncResponder) async throws -> Response {
+        try await protect(request) { _ in try await next.respond(to: request) }
+    }
+
+    /// Runs `handler` only when the request may proceed, and tells it who calls.
+    public func protect(_ request: Request, _ handler: (ZitadelGuardContext) async throws -> Response) async throws
+        -> Response
+    {
         let found = try await zitadelRequest(request, bodyLimit: 1024 * 1024)
-        let response = try await guardian.wrap(found) { _, _ in try await collected(request, next) }
+        let response = try await guardian.wrap(found) { _, caller in
+            try await collected(handler(caller), request)
+        }
         return vaporResponse(response)
     }
 }
