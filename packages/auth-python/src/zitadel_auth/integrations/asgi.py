@@ -9,7 +9,7 @@ from typing import Any
 from urllib.parse import quote
 
 from zitadel_auth.auth import ZitadelAuth
-from zitadel_auth.guard.guard import ZitadelGuard, unwritten
+from zitadel_auth.guard.guard import ZitadelGuard, ZitadelGuardContext, unwritten
 from zitadel_auth.integrations.common import (
     MAX_BODY,
     ZitadelChecked,
@@ -55,8 +55,10 @@ async def read_body(receive: Receive) -> bytes:
             return bytes(body[:MAX_BODY])
 
 
-async def check_async(guard: ZitadelGuard, request: Request) -> ZitadelChecked:
-    return await asyncio.to_thread(check, guard, request)
+async def check_async(
+    guard: ZitadelGuard, request: Request, earlier: ZitadelGuardContext | None = None
+) -> ZitadelChecked:
+    return await asyncio.to_thread(check, guard, request, earlier)
 
 
 # The chunks that are taken from a stream before the client has taken them.

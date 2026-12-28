@@ -95,7 +95,7 @@ def guarded(
     """Runs ``app`` only when the guard passes. It reads ``environ["zitadel"]``."""
 
     def wrapped(environ: WSGIEnvironment, start_response: StartResponse) -> Iterable[bytes]:
-        checked = check(guard, request_from_environ(environ))
+        checked = check(guard, request_from_environ(environ), environ.get("zitadel"))
         if checked.response is not None:
             return respond(checked.response, start_response)
         environ["zitadel"] = checked.context

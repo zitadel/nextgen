@@ -36,6 +36,7 @@ from zitadel_auth.guard.guard import (
     open_session,
     refusal,
     refuse,
+    same_caller,
 )
 from zitadel_auth.identifier.identifier import ZitadelRole, ZitadelScope
 from zitadel_auth.login.login import ZitadelLogin, ZitadelLoginStartOptions
@@ -65,8 +66,28 @@ class _Context(ZitadelGuardContext):
 
 def _owner(guard: ZitadelGuard) -> object | None:
     """The instance that a guard belongs to, by the permissions that its parts hold."""
-    parts = getattr(_authenticating(guard), "_parts", None)
-    return None if parts is None else parts.permissions
+    first = _authenticating(guard)
+    parts = getattr(first, "_parts", None)
+    return getattr(first, "_owned_by", None) if parts is None else parts.permissions
+
+
+def own_guard(guard: ZitadelGuard, permissions: ZitadelPermissions) -> None:
+    """Makes a guard one of the instance with these permissions, so that it shares its caller."""
+    setattr(guard, "_owned_by", permissions)  # noqa: B010
+
+
+def _on_caller(
+    principal: ZitadelPrincipal | None, result: ZitadelGuardResult
+) -> ZitadelGuardResult:
+    """A guard that found another caller than the chain returns refuses the chain."""
+    if (
+        principal is not None
+        and result.kind == "proceed"
+        and result.principal is not None
+        and not same_caller(principal, result.principal)
+    ):
+        return refuse(403, "permission_missing")
+    return result
 
 
 def _authenticating(guard: ZitadelGuard) -> ZitadelGuard:
@@ -80,7 +101,9 @@ def _current(
 ) -> ZitadelGuardResult:
     # Inside ZitadelAllGuards a guard that already passed does not run again,
     # because a proof works once.
+    chained = None
     if isinstance(context, _Context) and context.passed is not None:
+        chained = context.principal
         found = context.passed.get(id(first))
         if found is not None:
             return found
@@ -91,7 +114,7 @@ def _current(
                 return ZitadelProceed(principal, session)
             if isinstance(first, ZitadelRejectGuard) and first.repeats(session):
                 return first.again(request, principal, session)
-    return first.decide(request, context)
+    return _on_caller(chained, first.decide(request, context))
 
 
 def _page_load(request: Request) -> bool:
@@ -487,6 +510,9 @@ class ZitadelActorGuard:
 
 
 class ZitadelAllGuards:
+    """Every guard must proceed, in order, and all of them for one caller. A guard that
+    finds another caller than an earlier one refuses with 403."""
+
     def __init__(self, *guards: ZitadelGuard) -> None:
         if not guards:
             raise config_invalid("guards")
@@ -511,7 +537,8 @@ class ZitadelAllGuards:
                 found.passed if isinstance(found, _Context) else None,
                 owner,
             )
-            result = guard.decide(request, inner)
+            chained = found.principal if isinstance(found, _Context) else None
+            result = _on_caller(chained, guard.decide(request, inner))
             if result.kind != "proceed":
                 return result
             if principal is None and result.principal is not None:

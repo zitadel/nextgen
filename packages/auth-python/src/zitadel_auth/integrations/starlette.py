@@ -47,11 +47,12 @@ def require(
 
     async def dependency(request: StarletteRequest) -> ZitadelGuardContext:
         found = request_from_scope(request.scope, await request.body())
-        checked = await check_async(guard, found)
+        checked = await check_async(guard, found, request.scope.get("zitadel.context"))
         if checked.response is not None:
             raise ZitadelRefused(checked.response)
         request.scope.setdefault("zitadel.headers", []).extend(checked.headers)
         assert checked.context is not None
+        request.scope["zitadel.context"] = checked.context
         return checked.context
 
     return dependency
