@@ -6,5 +6,6 @@
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="../Zitadel.Auth/Zitadel.Auth.csproj" />
+    <ProjectReference Include="../Zitadel.Auth.Mcp/Zitadel.Auth.Mcp.csproj" />
   </ItemGroup>
 </Project>

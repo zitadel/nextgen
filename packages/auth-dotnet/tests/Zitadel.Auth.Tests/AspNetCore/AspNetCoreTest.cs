@@ -1,0 +1,91 @@
+using System.Net;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using Zitadel.Auth.AspNetCore;
+using Zitadel.Auth.Mcp;
+
+namespace Zitadel.Auth.Tests;
+
+public class AspNetCoreTest
+{
+    private static async Task<(WebApplication App, HttpClient Client)> StartAsync(Action<WebApplicationBuilder> services, Action<WebApplication> routes)
+    {
+        var builder = WebApplication.CreateBuilder();
+        builder.WebHost.UseUrls("http://127.0.0.1:0");
+        services(builder);
+        var app = builder.Build();
+        routes(app);
+        await app.StartAsync();
+        return (app, new HttpClient { BaseAddress = new Uri(app.Urls.First()) });
+    }
+
+    [Fact]
+    public async Task TheSchemeProtectsAnApi()
+    {
+        var issuer = new ZitadelFakeIssuer();
+        var auth = new ZitadelAuth(issuer.Config(), issuer.Options());
+        var resource = auth.Resource(ZitadelResourceUrl.From("https://api.example.com"));
+        var (app, client) = await StartAsync(b =>
+        {
+            b.Services.AddAuthentication(ZitadelAuthenticationHandler.Scheme).AddZitadel(resource);
+            b.Services.AddAuthorization();
+        }, a =>
+        {
+            a.UseAuthentication();
+            a.UseAuthorization();
+            a.MapGet("/orders", (HttpContext c) => c.User.Identity!.Name).RequireAuthorization();
+        });
+        await using var _ = app;
+        using var refused = await client.GetAsync("/orders");
+        Assert.Equal(HttpStatusCode.Unauthorized, refused.StatusCode);
+        Assert.Contains("resource_metadata", refused.Headers.WwwAuthenticate.ToString());
+        var request = new HttpRequestMessage(HttpMethod.Get, "/orders");
+        request.Headers.TryAddWithoutValidation("authorization",
+            $"Bearer {await issuer.TokenAsync(new() { ["aud"] = "https://api.example.com" })}");
+        using var allowed = await client.SendAsync(request);
+        Assert.Equal("user-1", await allowed.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task TheMcpEndpointStandsInFrontOfARoute()
+    {
+        var issuer = new ZitadelFakeIssuer();
+        var auth = new ZitadelAuth(issuer.Config(), issuer.Options());
+        var server = new FakeMcpServer();
+        server.Tools.Add(("open", new System.Text.Json.Nodes.JsonObject { ["com.zitadel/access"] = new System.Text.Json.Nodes.JsonObject { ["public"] = true } }));
+        string? url = null;
+        var builder = WebApplication.CreateBuilder();
+        var port = Free();
+        builder.WebHost.UseUrls($"http://127.0.0.1:{port}");
+        url = $"http://127.0.0.1:{port}/mcp";
+        await using var app = builder.Build();
+        app.UseZitadelMcp("/mcp", handler => new ZitadelMcpEndpoint(auth, handler, new() { ResourceUrl = ZitadelResourceUrl.From(url) }));
+        app.MapPost("/mcp", async (HttpContext context) =>
+        {
+            var request = new HttpRequestMessage(HttpMethod.Post, url)
+            {
+                Content = new StringContent(await new StreamReader(context.Request.Body).ReadToEndAsync()),
+            };
+            using var answer = await server.HandleAsync(request, context.RequestAborted);
+            context.Response.ContentType = "application/json";
+            await context.Response.WriteAsync(await answer.Content.ReadAsStringAsync());
+        });
+        await app.StartAsync();
+        using var client = new HttpClient();
+        using var listed = await client.PostAsync(url, new StringContent("""{"jsonrpc":"2.0","id":1,"method":"tools/list"}""", null, "application/json"));
+        Assert.Equal(HttpStatusCode.OK, listed.StatusCode);
+        Assert.Contains("open", await listed.Content.ReadAsStringAsync());
+        using var refused = await client.PostAsync(url, new StringContent("""{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"other"}}""", null, "application/json"));
+        Assert.Equal(HttpStatusCode.Unauthorized, refused.StatusCode);
+    }
+
+    private static int Free()
+    {
+        using var listener = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        return ((IPEndPoint)listener.LocalEndpoint).Port;
+    }
+}

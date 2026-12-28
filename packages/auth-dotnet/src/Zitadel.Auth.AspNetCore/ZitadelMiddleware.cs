@@ -1,0 +1,100 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Zitadel.Auth.AspNetCore;
+
+public static class ZitadelApplicationExtensions
+{
+    internal static readonly object ContextKey = new();
+
+    public static IServiceCollection AddZitadelAuth(this IServiceCollection services, ZitadelAuth auth) => services.AddSingleton(auth);
+
+    /// <summary>
+    /// Serves the login, logout and proxy routes, and opens the session of every other request.
+    /// The session becomes <see cref="HttpContext.User"/>. Call it after UseAuthentication.
+    /// </summary>
+    public static IApplicationBuilder UseZitadel(this IApplicationBuilder app)
+    {
+        var auth = app.ApplicationServices.GetRequiredService<ZitadelAuth>();
+        var routes = auth.Routes();
+        var sessions = auth.Middleware();
+        return app.Use(async (context, next) =>
+        {
+            var message = HttpMessages.Of(context);
+            var path = message.RequestUri!.AbsolutePath;
+            if (path.StartsWith(routes.BasePath, StringComparison.Ordinal) || (auth.Config.IsHosted
+                && (path.StartsWith($"{ZitadelHostedProxy.BasePath}/", StringComparison.Ordinal)
+                    || path.StartsWith(ZitadelHostedProxy.WellKnownPath, StringComparison.Ordinal))))
+            {
+                var answer = await routes.HandleAsync(message, context.RequestAborted);
+                // Routes of the application below the same path stay its own.
+                if (answer.StatusCode != System.Net.HttpStatusCode.NotFound || context.GetEndpoint() is null)
+                {
+                    await HttpMessages.WriteAsync(context, answer);
+                    return;
+                }
+                answer.Dispose();
+            }
+            var (refused, found) = await sessions.OpenAsync(message, context.RequestAborted);
+            if (refused is not null)
+            {
+                await HttpMessages.WriteAsync(context, refused);
+                return;
+            }
+            context.Items[ContextKey] = found;
+            if (found?.Principal is { } principal) context.User = principal.ToClaimsPrincipal();
+            context.Response.OnStarting(() =>
+            {
+                context.Response.AppendZitadelCookies(Guarding.SessionCookies(message));
+                return Task.CompletedTask;
+            });
+            await next(context);
+        });
+    }
+
+    internal static void AppendZitadelCookies(this HttpResponse response, IReadOnlyList<string> cookies)
+    {
+        if (cookies.Count == 0) return;
+        foreach (var cookie in cookies.Where(c => !response.Headers.SetCookie.Contains(c))) response.Headers.Append("set-cookie", cookie);
+        response.Headers.CacheControl = "private, no-store";
+    }
+
+    /// <summary>The session that <see cref="UseZitadel"/> opened.</summary>
+    public static ZitadelUserSession? GetZitadelSession(this HttpContext context) =>
+        context.Items.TryGetValue(ContextKey, out var found) ? (found as ZitadelGuardContext)?.Session : null;
+
+    /// <summary>The verified caller, when there is one.</summary>
+    public static ZitadelPrincipal? GetZitadelPrincipal(this HttpContext context) =>
+        context.Items.TryGetValue(ContextKey, out var found) ? (found as ZitadelGuardContext)?.Principal : null;
+
+    public static ClaimsPrincipal ToClaimsPrincipal(this ZitadelPrincipal principal, string scheme = ZitadelAuthenticationHandler.Scheme)
+    {
+        var claims = new List<Claim> { new(ClaimTypes.NameIdentifier, principal.Id.Value), new("sub", principal.Id.Value) };
+        if (principal.Team is { } team) claims.Add(new("team", team.Value));
+        if (principal.ClientId is { } client) claims.Add(new("client_id", client.Value));
+        claims.AddRange(principal.Scopes.Select(s => new Claim("scope", s.Value)));
+        claims.AddRange(principal.Roles().Select(r => new Claim(ClaimTypes.Role, r.Value)));
+        return new(new ClaimsIdentity(claims, scheme, ClaimTypes.NameIdentifier, ClaimTypes.Role));
+    }
+
+    /// <summary>Puts a guard of the library in front of an endpoint.</summary>
+    public static TBuilder RequireZitadel<TBuilder>(this TBuilder builder, IZitadelGuard guard) where TBuilder : IEndpointConventionBuilder =>
+        builder.AddEndpointFilter(async (invocation, next) =>
+        {
+            var context = invocation.HttpContext;
+            var message = HttpMessages.Of(context);
+            var decided = await Guarding.DecideAsync(guard, message, context.RequestAborted);
+            if (decided is not ZitadelProceed proceed)
+            {
+                await HttpMessages.WriteAsync(context, Guarding.Response(decided, message));
+                return Results.Empty;
+            }
+            context.Items[ContextKey] = new ZitadelGuardContext(proceed.Principal, proceed.Session);
+            if (proceed.Principal is { } principal) context.User = principal.ToClaimsPrincipal();
+            foreach (var (name, value) in proceed.Headers ?? new Dictionary<string, string>()) context.Response.Headers.Append(name, value);
+            context.Response.AppendZitadelCookies(Guarding.SessionCookies(message));
+            return await next(invocation);
+        });
+}
