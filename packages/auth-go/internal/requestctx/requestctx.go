@@ -10,6 +10,7 @@ const (
 	sessionKey key = iota
 	principalKey
 	checkedKey
+	approvedKey
 )
 
 type checked struct {
@@ -47,6 +48,14 @@ func WithPrincipal(ctx context.Context, p any) context.Context {
 
 // Principal returns the principal of the context.
 func Principal(ctx context.Context) any { return ctx.Value(principalKey) }
+
+// WithApproved notes the principal that a guard approved.
+func WithApproved(ctx context.Context, p any) context.Context {
+	return context.WithValue(ctx, approvedKey, p)
+}
+
+// Approved returns the principal that a guard approved.
+func Approved(ctx context.Context) any { return ctx.Value(approvedKey) }
 
 // WithTeam takes a dialect.ZitadelPrincipal and gives it with another active
 // team. The dialect package sets it.

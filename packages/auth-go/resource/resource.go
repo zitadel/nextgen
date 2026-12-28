@@ -16,6 +16,7 @@ import (
 	"go.zitadel.com/auth/guard"
 	"go.zitadel.com/auth/identifier"
 	"go.zitadel.com/auth/internal/binding"
+	"go.zitadel.com/auth/internal/bridge"
 	"go.zitadel.com/auth/internal/fail"
 	"go.zitadel.com/auth/internal/ids"
 	"go.zitadel.com/auth/internal/observe"
@@ -136,6 +137,22 @@ type ZitadelProtectedResource struct {
 	address     *url.URL
 	// guard is one instance, so that guard.All knows it again.
 	guard ZitadelResourceGuard
+	// owner is the instance whose guards share the caller of guard.
+	owner any
+}
+
+func init() {
+	bridge.OwnResource = func(resource, owner any) {
+		if p, ok := resource.(*ZitadelProtectedResource); ok {
+			p.owner = owner
+		}
+	}
+	bridge.ResourceOwner = func(g any) any {
+		if r, ok := g.(*ZitadelResourceGuard); ok {
+			return r.resource.owner
+		}
+		return nil
+	}
 }
 
 // NewProtectedResource needs the public address of the API, which is its

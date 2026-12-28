@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"go.zitadel.com/auth"
 	"go.zitadel.com/auth/authorize"
 	"go.zitadel.com/auth/config"
 	"go.zitadel.com/auth/credential"
@@ -675,4 +676,115 @@ func TestGuardOptionsThatTheGuardDoesNotUseAreRefused(t *testing.T) {
 			}
 		})
 	}
+}
+
+// mixed is an application, one of its APIs that knows the token "at" as the
+// given caller, and a request with that token next to the session of an admin.
+func mixed(t *testing.T, stored testkit.ZitadelFakeUser, claims map[string]any) (*auth.ZitadelAuth, guard.ZitadelGuard, func() *http.Request) {
+	t.Helper()
+	session := testkit.NewFakeUser("bob", testkit.WithTeam("acme")).Session()
+	for name, value := range claims {
+		session.Claims[name] = value
+		if name == "amr" {
+			session.AMR = []string{"mfa"}
+		}
+	}
+	bob, err := session.Principal(dialect.NewV4())
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err := auth.New(testkit.NewFakeIssuer(t, testkit.NewFixedClock(time.Now())).Config(), auth.WithTokenVerifier(accepting{bob}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	api, err := a.Resource("https://app.example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return a, api.Guard(), func() *http.Request { return withBearer(stored.Request(http.MethodGet, "/")) }
+}
+
+func TestAChainChecksTheCallerItReturns(t *testing.T) {
+	t.Parallel()
+	admin := testkit.NewFakeUser("ada", testkit.WithTeam("acme"), testkit.WithRole("admin"))
+	strong := testkit.NewFakeUser("ada", testkit.WithTeam("acme"), testkit.WithRole("admin"), testkit.WithMFA())
+	mfa := authorize.ZitadelAssurance{MFA: true}
+	chain := func(t *testing.T, guards ...guard.ZitadelGuard) guard.ZitadelGuard {
+		t.Helper()
+		all, err := guard.All(guards...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return all
+	}
+	status := func(t *testing.T, g guard.ZitadelGuard, r *http.Request, want int) {
+		t.Helper()
+		if w := serve(g, r); w.Code != want {
+			t.Error(w.Code)
+		}
+	}
+	t.Run("refuses a token without the role next to the session of an admin", func(t *testing.T) {
+		t.Parallel()
+		a, resource, request := mixed(t, admin, nil)
+		role, err := a.Guards().Role("admin")
+		if err != nil {
+			t.Fatal(err)
+		}
+		status(t, chain(t, resource, role), request(), http.StatusForbidden)
+	})
+	t.Run("refuses step-up on the token caller next to a stronger session", func(t *testing.T) {
+		t.Parallel()
+		a, resource, request := mixed(t, strong, nil)
+		stepUp, err := a.Guards().StepUp(mfa)
+		if err != nil {
+			t.Fatal(err)
+		}
+		status(t, chain(t, resource, stepUp), request(), http.StatusUnauthorized)
+	})
+	t.Run("refuses an actor token next to the session of a caller without an actor", func(t *testing.T) {
+		t.Parallel()
+		a, resource, request := mixed(t, admin, map[string]any{"act": map[string]any{"sub": "eve"}})
+		status(t, chain(t, resource, a.Guards().Actor(nil)), request(), http.StatusForbidden)
+	})
+	t.Run("checks the token caller next to a weaker session", func(t *testing.T) {
+		t.Parallel()
+		a, resource, request := mixed(t, admin, map[string]any{"amr": []any{"mfa"}})
+		stepUp, err := a.Guards().StepUp(mfa)
+		if err != nil {
+			t.Fatal(err)
+		}
+		result := chain(t, resource, stepUp).Decide(request())
+		if p, ok := result.Principal(); !ok || p.ID() != "bob" {
+			t.Error(result.Code(), p)
+		}
+	})
+	t.Run("refuses a resource guard that finds another caller than the session", func(t *testing.T) {
+		t.Parallel()
+		a, resource, request := mixed(t, admin, nil)
+		status(t, chain(t, a.Guards().Login(), resource), request(), http.StatusForbidden)
+	})
+	t.Run("does not pass the role of another instance on the token caller", func(t *testing.T) {
+		t.Parallel()
+		_, resource, request := mixed(t, admin, nil)
+		other, _, _ := mixed(t, admin, nil)
+		role, err := other.Guards().Role("admin")
+		if err != nil {
+			t.Fatal(err)
+		}
+		status(t, chain(t, resource, role), request(), http.StatusForbidden)
+	})
+	t.Run("refuses stacked guards that find different callers", func(t *testing.T) {
+		t.Parallel()
+		a, resource, request := mixed(t, admin, nil)
+		role, err := a.Guards().Role("admin")
+		if err != nil {
+			t.Fatal(err)
+		}
+		ran := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(299) })
+		w := httptest.NewRecorder()
+		guard.Middleware(resource)(guard.Middleware(role)(ran)).ServeHTTP(w, request())
+		if w.Code != http.StatusForbidden {
+			t.Error(w.Code)
+		}
+	})
 }
