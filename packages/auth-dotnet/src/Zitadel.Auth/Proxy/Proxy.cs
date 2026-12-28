@@ -188,7 +188,7 @@ public sealed partial class ZitadelHostedProxy
                 if (!forward.Headers.TryAddWithoutValidation(name, value)) forward.Content?.Headers.TryAddWithoutValidation(name, value);
             // The shared handler neither follows redirects nor keeps cookies.
             var response = await _services.Http.SendAsync(forward, timeout.Token).ConfigureAwait(false);
-            return await AnswerAsync(request, path, response, headers, probes && !string.IsNullOrEmpty(theirs), cancellationToken).ConfigureAwait(false);
+            return await AnswerAsync(request, path, response, headers, probes && !string.IsNullOrEmpty(theirs), timeout.Token, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception error) when (!cancellationToken.IsCancellationRequested && error is HttpRequestException or OperationCanceledException or IOException or ZitadelAuthException)
         {
@@ -200,7 +200,8 @@ public sealed partial class ZitadelHostedProxy
     }
 
     private async Task<HttpResponseMessage> AnswerAsync(HttpRequestMessage request, string path, HttpResponseMessage response,
-        ZitadelProxyHeaders headers, bool probed, CancellationToken cancellationToken)
+        ZitadelProxyHeaders headers, bool probed, CancellationToken deadline,
+        CancellationToken cancellationToken)
     {
         var signedIn = response.Headers.NonValidated.TryGetValues("set-cookie", out var cookies)
             && cookies.Any(c => ZitadelProxyHeaders.Bare(c.Split('=')[0].Trim()) == ZitadelProxyHeaders.ServerCookie);
@@ -224,7 +225,7 @@ public sealed partial class ZitadelHostedProxy
             }
             else if (probed && response.StatusCode == HttpStatusCode.OK && !signedIn)
             {
-                var text = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+                var text = await response.Content.ReadAsStringAsync(deadline).ConfigureAwait(false);
                 content = new StringContent(text);
                 content.Headers.Clear();
                 if (_hosted.Copy(request, token, 200, text) is { } copied) Add(copied);

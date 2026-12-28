@@ -417,6 +417,17 @@ public class ProxyTest
         }
     }
 
+    public class ASlowProbeAnswerIsCutOff
+    {
+        [Fact]
+        public async Task Answers502AfterTheTimeLimit()
+        {
+            var behind = new Behind(timeout: TimeSpan.FromMilliseconds(10), reply: _ => new() { Content = new Stalled() });
+            using var response = await behind.CallAsync(HttpMethod.Get, Probe, ("cookie", $"{SharedCookie}=tok"));
+            Assert.Equal(502, (int)response.StatusCode);
+        }
+    }
+
     public class ADirectlyBuiltProxy
     {
         [Fact]
