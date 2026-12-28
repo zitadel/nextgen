@@ -27,6 +27,7 @@ use Zitadel\Auth\Identifier\ZitadelResourceUrl;
 use Zitadel\Auth\Identifier\ZitadelScope;
 use Zitadel\Auth\Identifier\ZitadelUserId;
 use Zitadel\Auth\Internal\ProofSource;
+use Zitadel\Auth\Internal\Revocations;
 use Zitadel\Auth\Jose\ZitadelJwt;
 use Zitadel\Auth\Jose\ZitadelSignerInterface;
 use Zitadel\Auth\Metadata\ZitadelDiscovery;
@@ -145,10 +146,17 @@ final readonly class ZitadelTokens
         };
     }
 
-    /** Revokes a refresh or an access token at the server (RFC 7009). */
+    /**
+     * Revokes a refresh or an access token at the server (RFC 7009). No service token source gives it
+     * again, and it is removed from the cache.
+     */
     public function revoke(#[\SensitiveParameter] ZitadelRefreshToken|ZitadelAccessToken $token): void
     {
-        new ZitadelRevocation($this->client)->revoke($token);
+        try {
+            new ZitadelRevocation($this->client)->revoke($token);
+        } finally {
+            Revocations::of($this->services->clock)->revoke($token->reveal());
+        }
     }
 
     /**

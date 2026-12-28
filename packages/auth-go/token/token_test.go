@@ -33,6 +33,7 @@ type app struct {
 	issuer *testkit.ZitadelFakeIssuer
 	clock  *testkit.ZitadelFixedClock
 	tokens *token.ZitadelTokens
+	parts  token.ZitadelTokensParts
 }
 
 func newApp(t *testing.T) app {
@@ -54,10 +55,11 @@ func newApp(t *testing.T) app {
 	}
 	sealer, _ := credential.NewSealer(cfg.Secrets)
 	tokens := grant.NewTokenClient(services, source, client, cfg.ClientID)
-	return app{issuer: issuer, clock: clock, tokens: token.NewTokens(token.ZitadelTokensParts{
+	parts := token.ZitadelTokensParts{
 		Services: services, Tokens: tokens, Renewer: grant.NewTokenRenewer(tokens, sealer, services),
 		Sealer: sealer, ClientID: cfg.ClientID,
-	})}
+	}
+	return app{issuer: issuer, clock: clock, tokens: token.NewTokens(parts), parts: parts}
 }
 
 func get(t *testing.T, s token.ZitadelTokenSource) string {
@@ -436,5 +438,106 @@ func TestServiceSourcesAreKeptForEachScopeAndResource(t *testing.T) {
 		if other == kept {
 			t.Error(name)
 		}
+	}
+}
+
+type hookedCache struct {
+	port.ZitadelCache
+	beforePut func(key string, value []byte)
+	broken    bool
+}
+
+func (c *hookedCache) Get(ctx context.Context, key string) ([]byte, bool, error) {
+	if c.broken && strings.HasPrefix(key, "zitadel:token:") {
+		return nil, false, errors.New("down")
+	}
+	return c.ZitadelCache.Get(ctx, key)
+}
+
+func (c *hookedCache) Put(ctx context.Context, key string, value []byte, ttl time.Duration) error {
+	if c.broken && strings.HasPrefix(key, "zitadel:token:") {
+		return errors.New("down")
+	}
+	if hook := c.beforePut; hook != nil && strings.HasPrefix(key, "zitadel:token:") {
+		c.beforePut = nil
+		hook(key, value)
+	}
+	return c.ZitadelCache.Put(ctx, key, value, ttl)
+}
+
+func hooked(t *testing.T) (app, *hookedCache) {
+	t.Helper()
+	a := newApp(t)
+	cache := &hookedCache{ZitadelCache: a.parts.Services.Cache}
+	a.parts.Services.Cache = cache
+	a.tokens = token.NewTokens(a.parts)
+	return a, cache
+}
+
+func revoke(t *testing.T, tokens *token.ZitadelTokens, value string) {
+	t.Helper()
+	revoked, err := credential.NewAccessToken(value)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := tokens.Revoke(t.Context(), revoked); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func service(t *testing.T, tokens *token.ZitadelTokens) token.ZitadelTokenSource {
+	t.Helper()
+	s, err := tokens.Service(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+func TestARevokedTokenLeavesTheSourceAndTheCache(t *testing.T) {
+	t.Parallel()
+	a, _ := hooked(t)
+	s := service(t, a.tokens)
+	first := get(t, s)
+	revoke(t, a.tokens, first)
+	if get(t, service(t, token.NewTokens(a.parts))) == first {
+		t.Fatal("the cache still gives the token")
+	}
+	if get(t, s) == first {
+		t.Fatal("the source still gives the token")
+	}
+}
+
+func TestATokenIsRevokedAtTheServerThoughTheCacheFails(t *testing.T) {
+	t.Parallel()
+	a, cache := hooked(t)
+	s := service(t, a.tokens)
+	first := get(t, s)
+	cache.broken = true
+	revoke(t, a.tokens, first)
+	if len(a.issuer.Revoked()) != 1 || get(t, s) == first {
+		t.Fatal("not revoked")
+	}
+}
+
+func TestATokenRevokedWhileItIsCachedDoesNotStayThere(t *testing.T) {
+	t.Parallel()
+	a, cache := hooked(t)
+	var key string
+	cache.beforePut = func(stored string, value []byte) {
+		key = stored
+		raw, err := a.parts.Sealer.Open("service-token", string(value))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var held struct{ Token string }
+		if err := json.Unmarshal(raw, &held); err != nil {
+			t.Fatal(err)
+		}
+		revoke(t, a.tokens, held.Token)
+	}
+	get(t, service(t, a.tokens))
+	if value, _, err := cache.Get(t.Context(), key); err != nil || len(value) != 0 {
+		t.Fatal("the cache holds the revoked token")
 	}
 }

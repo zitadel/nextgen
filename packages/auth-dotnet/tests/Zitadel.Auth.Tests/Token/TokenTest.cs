@@ -397,4 +397,84 @@ public class TokenTest
             Assert.Equal(["at-2", "at-1"], again);
         }
     }
+
+    private sealed class HookedCache(IZitadelCache inner) : IZitadelCache
+    {
+        public bool Broken { get; set; }
+        public Func<string, Task>? BeforePut { get; set; }
+
+        private static bool OfToken(string key) => key.StartsWith("zitadel:token:", StringComparison.Ordinal);
+
+        public ValueTask<string?> GetAsync(string key, CancellationToken cancellationToken = default) =>
+            Broken && OfToken(key) ? throw new IOException("down") : inner.GetAsync(key, cancellationToken);
+
+        public async ValueTask PutAsync(string key, string value, TimeSpan life, CancellationToken cancellationToken = default)
+        {
+            if (Broken && OfToken(key)) throw new IOException("down");
+            if (BeforePut is { } hook && OfToken(key))
+            {
+                BeforePut = null;
+                await hook(key);
+            }
+            await inner.PutAsync(key, value, life, cancellationToken);
+        }
+
+        public ValueTask<bool> AddIfAbsentAsync(string key, TimeSpan life, CancellationToken cancellationToken = default) =>
+            inner.AddIfAbsentAsync(key, life, cancellationToken);
+
+        public ValueTask<ZitadelAddOutcome> AddWithinLimitAsync(string key, TimeSpan life, ZitadelQuota quota,
+            CancellationToken cancellationToken = default) => inner.AddWithinLimitAsync(key, life, quota, cancellationToken);
+    }
+
+    private static (ZitadelFakeIssuer Issuer, HookedCache Cache, Func<ZitadelAuth> Create) Hooked()
+    {
+        var issuer = new ZitadelFakeIssuer();
+        var cache = new HookedCache(new ZitadelMemoryCache(clock: issuer.Clock));
+        var count = 0;
+        issuer.Answers["/token"] = () => Stub.Json(new JsonObject
+        {
+            ["access_token"] = $"at-{++count}",
+            ["expires_in"] = 3600,
+            ["token_type"] = "Bearer",
+        }.ToJsonString());
+        return (issuer, cache, () => new ZitadelAuth(issuer.Config(), issuer.Options() with { Cache = cache }));
+    }
+
+    [Fact]
+    public async Task ARevokedTokenLeavesTheSourceAndTheCache()
+    {
+        var (_, _, create) = Hooked();
+        var auth = create();
+        var source = auth.Tokens.Service();
+        var first = await source.TokenAsync();
+        await auth.Tokens.RevokeAsync(first);
+        Assert.Equal("at-2", (await create().Tokens.Service().TokenAsync()).Reveal());
+        Assert.NotEqual("at-1", (await source.TokenAsync()).Reveal());
+    }
+
+    [Fact]
+    public async Task ATokenIsRevokedAtTheServerThoughTheCacheFails()
+    {
+        var (issuer, cache, create) = Hooked();
+        var auth = create();
+        var first = await auth.Tokens.Service().TokenAsync();
+        cache.Broken = true;
+        await auth.Tokens.RevokeAsync(first);
+        Assert.Equal(["at-1"], issuer.Revoked);
+    }
+
+    [Fact]
+    public async Task ATokenRevokedWhileItIsCachedDoesNotStayThere()
+    {
+        var (_, cache, create) = Hooked();
+        var auth = create();
+        var stored = "";
+        cache.BeforePut = async key =>
+        {
+            stored = key;
+            await auth.Tokens.RevokeAsync(ZitadelAccessToken.From("at-1"));
+        };
+        await auth.Tokens.Service().TokenAsync();
+        Assert.Equal("", await cache.GetAsync(stored));
+    }
 }

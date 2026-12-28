@@ -9,7 +9,7 @@ var token = await service.TokenAsync();
 var next = await auth.Tokens.AccessTokenForAsync(session, ZitadelResourceUrl.From("https://payroll.example.com"));
 ```
 
-`auth.Tokens.Assertion` uses the JWT bearer grant, `auth.Tokens.RevokeAsync` revokes, and `ZitadelTokenClient` sends any `IZitadelGrant` and introspects. Secrets and tokens never appear in messages, logs or dumps; `Reveal()` reads one.
+`auth.Tokens.Assertion` uses the JWT bearer grant, `auth.Tokens.RevokeAsync` revokes and removes the token from its sources and the cache, and `ZitadelTokenClient` sends any `IZitadelGrant` and introspects. Secrets and tokens never appear in messages, logs or dumps; `Reveal()` reads one.
 
 ## Call an API with a token
 

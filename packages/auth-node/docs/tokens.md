@@ -44,4 +44,4 @@ ZITADEL v5 grants each API with a login of its own. For a resource without a gra
 
 ## Revoke a token
 
-`auth.tokens.revoke(token)` cancels an access or refresh token (RFC 7009).
+`auth.tokens.revoke(token)` cancels an access or refresh token (RFC 7009). The token sources give it no more, and the service token is removed from the cache.

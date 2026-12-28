@@ -21,7 +21,7 @@ A login asks for `openid` and `offline_access`, which gives a refresh token. If 
 
 `auth.tokens().accessTokenFor(session, resource)` returns a session that also holds a token for the resource (RFC 8707). Save that session. The resource must be one of `resources` of the login, or the call fails with `config_invalid`. ZITADEL v4 ignores the resource, so name its project in `projects`. A `ZitadelResourceTokenException` carries the session with the rotated refresh token: save it.
 
-`auth.tokens().revoke(token)` cancels an access or refresh token (RFC 7009).
+`auth.tokens().revoke(token)` cancels an access or refresh token (RFC 7009). The token sources give it no more, and the service token is removed from the cache.
 
 `service(scopes, resource, projects, credential)` asks for a token of one API. The credential is a `ZitadelSecretCredential`, a `ZitadelSignedCredential` (`private_key_jwt`) or your own `ZitadelCredential`.
 

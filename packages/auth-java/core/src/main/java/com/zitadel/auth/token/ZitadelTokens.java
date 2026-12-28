@@ -42,6 +42,8 @@ public final class ZitadelTokens {
     private final ZitadelTokenRenewer renewer;
     private final Map<String, ZitadelServiceTokenSource> sources = new ConcurrentHashMap<>();
 
+    private final ZitadelRevocations revocations = new ZitadelRevocations();
+
     public ZitadelTokens(Settings parts) {
         this.parts = parts;
         byte[] random = parts.services().random().bytes(32);
@@ -82,13 +84,13 @@ public final class ZitadelTokens {
         Wanted want = wanted(scopes, resource, projects);
         ZitadelServiceGrant grant = new ZitadelServiceGrant(want.scopes(), want.resources());
         if (credential != null) {
-            return new ZitadelServiceTokenSource(parts.client().withCredential(credential), parts.services(), null,
-                    grant, () -> "", parts.proof());
+            return sharing(new ZitadelServiceTokenSource(parts.client().withCredential(credential), parts.services(),
+                    null, grant, () -> "", parts.proof()));
         }
-        return sources.computeIfAbsent(want.key(), k -> new ZitadelServiceTokenSource(parts.client(),
+        return sources.computeIfAbsent(want.key(), k -> sharing(new ZitadelServiceTokenSource(parts.client(),
                 parts.services(), parts.sealer(), grant,
                 () -> String.join("\0", parts.clientId() + proofKey(), join(want.resources()), join(want.scopes())),
-                parts.proof()));
+                parts.proof())));
     }
 
     /** A token for a user by a signed assertion. */
@@ -102,9 +104,9 @@ public final class ZitadelTokens {
                 parts.services().clock());
         String kid = signer.publicKey().keyId() == null ? "" : signer.publicKey().keyId().value();
         return sources.computeIfAbsent("assertion:" + subject + "|" + want.key(),
-                k -> new ZitadelServiceTokenSource(parts.client(), parts.services(), parts.sealer(), grant,
+                k -> sharing(new ZitadelServiceTokenSource(parts.client(), parts.services(), parts.sealer(), grant,
                         () -> String.join("\0", "assertion:" + subject + ":" + kid + proofKey(),
-                                join(want.resources()), join(want.scopes())), parts.proof()));
+                                join(want.resources()), join(want.scopes())), parts.proof())));
     }
 
     /** The session with an access token for a resource that its login asked for. Save the result. */
@@ -179,7 +181,21 @@ public final class ZitadelTokens {
         };
     }
 
+    private ZitadelServiceTokenSource sharing(ZitadelServiceTokenSource source) {
+        source.revocations = revocations;
+        return source;
+    }
+
+    /** Cancels a token (RFC 7009). No source gives it again, and it is removed from the cache. */
     public void revoke(ZitadelSecret token) {
-        parts.client().revoke(token);
+        try {
+            parts.client().revoke(token);
+        } finally {
+            revocations.tokens.add(token.reveal());
+            if (parts.sealer() != null) {
+                revocations.keys.forEach(
+                        key -> ZitadelRevocations.forget(parts.services(), parts.sealer(), key, token.reveal()));
+            }
+        }
     }
 }

@@ -348,3 +348,99 @@ private actor Counter {
     #expect([try await token(), try await token(first), try await token(second)] == ["at-1", "at-2", "at-3"])
     #expect([try await token(first), try await token()] == ["at-2", "at-1"])
 }
+
+private actor HookedCache: ZitadelCache {
+    private let inner: any ZitadelCache
+    private var broken = false
+    private var beforePut: (@Sendable (String) async -> Void)?
+
+    init(_ inner: any ZitadelCache) { self.inner = inner }
+
+    func breakDown() { broken = true }
+
+    func onPut(_ hook: @escaping @Sendable (String) async -> Void) { beforePut = hook }
+
+    func get(_ key: String) async throws -> String? {
+        if broken, key.hasPrefix("zitadel:token:") { throw ZitadelAuthError.config("down") }
+        return try await inner.get(key)
+    }
+
+    func put(_ key: String, _ value: String, lifeSeconds: Int) async throws {
+        if broken, key.hasPrefix("zitadel:token:") { throw ZitadelAuthError.config("down") }
+        if let hook = beforePut, key.hasPrefix("zitadel:token:") {
+            beforePut = nil
+            await hook(key)
+        }
+        try await inner.put(key, value, lifeSeconds: lifeSeconds)
+    }
+
+    func addIfAbsent(_ key: String, lifeSeconds: Int) async throws -> Bool {
+        try await inner.addIfAbsent(key, lifeSeconds: lifeSeconds)
+    }
+
+    func addWithinLimit(_ key: String, lifeSeconds: Int, quota: ZitadelQuota) async throws -> ZitadelAddOutcome {
+        try await inner.addWithinLimit(key, lifeSeconds: lifeSeconds, quota: quota)
+    }
+}
+
+private actor Stored {
+    var key = ""
+
+    func set(_ value: String) { key = value }
+}
+
+private struct Hooked {
+    let issuer = ZitadelFakeIssuer()
+    let cache: HookedCache
+
+    init() throws { cache = HookedCache(try ZitadelMemoryCache(clock: issuer.clock)) }
+
+    func auth() throws -> ZitadelAuth {
+        var services = issuer.services
+        services.cache = cache
+        return try ZitadelAuth(issuer.config(), options: ZitadelAuthOptions(services: services))
+    }
+
+    func answers(_ token: String) {
+        issuer.answer("/token") {
+            .json(["access_token": .string(token), "token_type": "Bearer", "expires_in": ZitadelJSON(3600)])
+        }
+    }
+}
+
+@Suite private struct ARevokedServiceToken {
+    @Test func leavesTheSourceAndTheCache() async throws {
+        let setup = try Hooked()
+        let auth = try setup.auth()
+        let source = auth.tokens.service()
+        setup.answers("at-1")
+        let first = try await source.token()
+        try await auth.tokens.revoke(first)
+        setup.answers("at-2")
+        #expect(try await setup.auth().tokens.service().token().reveal() == "at-2")
+        #expect(try await source.token().reveal() == "at-2")
+    }
+
+    @Test func isRevokedAtTheServerThoughTheCacheFails() async throws {
+        let setup = try Hooked()
+        let auth = try setup.auth()
+        setup.answers("at-1")
+        let first = try await auth.tokens.service().token()
+        await setup.cache.breakDown()
+        try await auth.tokens.revoke(first)
+        #expect(setup.issuer.revoked == ["at-1"])
+    }
+
+    @Test func doesNotStayInTheCacheWhenItIsRevokedWhileItIsStored() async throws {
+        let setup = try Hooked()
+        let auth = try setup.auth()
+        setup.answers("at-1")
+        let stored = Stored()
+        await setup.cache.onPut { key in
+            await stored.set(key)
+            try? await auth.tokens.revoke(try! ZitadelAccessToken("at-1"))
+        }
+        _ = try await auth.tokens.service().token()
+        #expect(try await setup.cache.get(await stored.key) == "")
+    }
+}

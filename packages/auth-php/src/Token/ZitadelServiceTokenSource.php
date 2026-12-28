@@ -16,6 +16,7 @@ use Zitadel\Auth\Identifier\ZitadelScope;
 use Zitadel\Auth\Internal\Base64Url;
 use Zitadel\Auth\Internal\Json;
 use Zitadel\Auth\Internal\ProofSource;
+use Zitadel\Auth\Internal\Revocations;
 use Zitadel\Auth\Internal\Telemetry;
 use Zitadel\Auth\Port\ZitadelCacheInterface;
 use Zitadel\Auth\Port\ZitadelServices;
@@ -31,8 +32,6 @@ use Zitadel\Auth\Proof\ZitadelProofSenderInterface;
  */
 final class ZitadelServiceTokenSource implements ZitadelTokenSourceInterface, ProofSource
 {
-    private const string PURPOSE = 'service-token';
-
     private ?ZitadelAccessToken $token = null;
 
     private int $expires = 0;
@@ -86,11 +85,12 @@ final class ZitadelServiceTokenSource implements ZitadelTokenSourceInterface, Pr
     public function token(): ZitadelAccessToken
     {
         $soon = $this->clock->now()->getTimestamp() + 30;
-        if ($this->token !== null && $this->expires > $soon) {
+        $revocations = Revocations::of($this->clock);
+        if ($this->token !== null && $this->expires > $soon && !$revocations->has($this->token->reveal())) {
             return $this->token;
         }
         $held = $this->read();
-        if ($held !== null && $held[1] > $soon) {
+        if ($held !== null && $held[1] > $soon && !$revocations->has($held[0]->reveal())) {
             [$this->token, $this->expires] = $held;
 
             return $this->token;
@@ -100,7 +100,10 @@ final class ZitadelServiceTokenSource implements ZitadelTokenSourceInterface, Pr
         $this->expires = $set->expiresAt ?? $soon + 30;
         if ($this->cache !== null && $this->sealer !== null && $set->expiresAt !== null && $this->expires > $soon) {
             $value = Json::encode(['Token' => $this->token->reveal(), 'Expires' => gmdate('Y-m-d\TH:i:s\Z', $this->expires)]);
-            $this->cache->put($this->key, $this->sealer->seal(self::PURPOSE, $value), $this->expires - $soon);
+            $this->cache->put($this->key, $this->sealer->seal(Revocations::PURPOSE, $value), $this->expires - $soon);
+            if ($revocations->has($this->token->reveal())) {
+                Revocations::forget($this->cache, $this->sealer, $this->key, $this->token->reveal());
+            }
         }
 
         return $this->token;
@@ -112,13 +115,14 @@ final class ZitadelServiceTokenSource implements ZitadelTokenSourceInterface, Pr
         if ($this->cache === null || $this->sealer === null) {
             return null;
         }
+        Revocations::of($this->clock)->watch($this->cache, $this->sealer, $this->key);
         $value = $this->cache->get($this->key);
         Telemetry::lookup('token', $value !== null);
         if ($value === null) {
             return null;
         }
         try {
-            $data = Json::object($this->sealer->open(self::PURPOSE, $value));
+            $data = Json::object($this->sealer->open(Revocations::PURPOSE, $value));
         } catch (ZitadelTokenInvalidException) {
             return null;
         }

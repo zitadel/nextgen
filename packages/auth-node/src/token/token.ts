@@ -37,6 +37,28 @@ export interface ZitadelTokenSource {
   readonly proof?: ZitadelProofSender | undefined;
 }
 
+// The revoked tokens and the cache keys of the sources of one ZitadelTokens.
+interface Revocations {
+  readonly tokens: Set<string>;
+  readonly keys: Set<string>;
+}
+
+const revocationsOf = new WeakMap<ZitadelServiceTokenSource, Revocations>();
+
+// Replaces the cache entry with one that reads as absent, if it holds the token.
+async function forget(
+  services: ZitadelServices,
+  sealer: ZitadelSealer,
+  key: string,
+  token: string,
+): Promise<void> {
+  const sealed = await services.cache.get(key);
+  const plain = sealed ? await sealer.open("service-token", sealed) : undefined;
+  if (plain !== undefined && (JSON.parse(plain) as { Token: string }).Token === token) {
+    await services.cache.put(key, "", 1);
+  }
+}
+
 /**
  * Tokens for the application itself. The token is cached sealed, and renewed 30
  * seconds before it expires.
@@ -103,7 +125,11 @@ export class ZitadelServiceTokenSource implements ZitadelTokenSource {
 
   async token(options?: ZitadelCallOptions): Promise<ZitadelAccessToken> {
     options?.signal?.throwIfAborted();
-    if (this.#held !== undefined && this.#held.until > this.#services.clock.now().getTime()) {
+    if (
+      this.#held !== undefined &&
+      this.#held.until > this.#services.clock.now().getTime() &&
+      !revocationsOf.get(this)?.tokens.has(this.#held.token.reveal())
+    ) {
       return this.#held.token;
     }
     this.#pending ??= this.#fetch().finally(() => {
@@ -120,12 +146,16 @@ export class ZitadelServiceTokenSource implements ZitadelTokenSource {
     const key = `zitadel:token:${base64Url(new Uint8Array(digest))}`;
     const now = this.#services.clock.now().getTime();
     const sealer = this.#shared ? this.#sealer : undefined;
+    const revocations = revocationsOf.get(this);
+    if (sealer !== undefined) {
+      revocations?.keys.add(key);
+    }
     const sealed = sealer && (await this.#services.cache.get(key));
     const plain = sealed ? await sealer?.open("service-token", sealed) : undefined;
     if (plain !== undefined) {
       const cached = JSON.parse(plain) as { Token: string; Expires: string };
       const until = Date.parse(cached.Expires) - 30_000;
-      if (until > now) {
+      if (until > now && !revocations?.tokens.has(cached.Token)) {
         this.#held = { token: ZitadelAccessToken.from(cached.Token), until };
         return this.#held.token;
       }
@@ -141,6 +171,9 @@ export class ZitadelServiceTokenSource implements ZitadelTokenSource {
         await sealer.seal("service-token", JSON.stringify(value)),
         life,
       );
+      if (revocations?.tokens.has(value.Token)) {
+        await forget(this.#services, sealer, key, value.Token).catch(() => undefined);
+      }
     }
     return set.accessToken;
   }
@@ -167,6 +200,7 @@ export class ZitadelTokens {
   readonly #sealer: ZitadelSealer | undefined;
   readonly #clientId: string;
   readonly #sources = new Map<string, ZitadelServiceTokenSource>();
+  readonly #revocations: Revocations = { tokens: new Set(), keys: new Set() };
   readonly #renewer: ZitadelTokenRenewer;
   readonly #replacesAccessToken: boolean;
   readonly #issuer: string | undefined;
@@ -249,12 +283,14 @@ export class ZitadelTokens {
     const { credential } = options;
     const wanted = this.#wanted(options);
     if (credential !== undefined) {
-      return new ZitadelServiceTokenSource({
+      const own = new ZitadelServiceTokenSource({
         ...wanted,
         client: this.#client.withCredential(credential),
         services: this.#services,
         proof: this.#proof,
       });
+      revocationsOf.set(own, this.#revocations);
+      return own;
     }
     return this.#source(cacheKey(wanted), { ...wanted, id: this.#clientId });
   }
@@ -327,6 +363,7 @@ export class ZitadelTokens {
         proof: this.#proof,
       });
       this.#sources.set(key, source);
+      revocationsOf.set(source, this.#revocations);
     }
     return source;
   }
@@ -404,13 +441,25 @@ export class ZitadelTokens {
   }
 
   /**
-   * Cancels a token at the server, RFC 7009.
+   * Cancels a token at the server, RFC 7009. The token sources give it no more,
+   * and it is removed from the cache.
    */
-  revoke(
+  async revoke(
     token: ZitadelRefreshToken | ZitadelAccessToken,
     options?: ZitadelCallOptions,
   ): Promise<void> {
-    return this.#client.revoke(token, options);
+    try {
+      await this.#client.revoke(token, options);
+    } finally {
+      const revoked = token.reveal();
+      this.#revocations.tokens.add(revoked);
+      const sealer = this.#sealer;
+      if (sealer !== undefined) {
+        await Promise.allSettled(
+          [...this.#revocations.keys].map((key) => forget(this.#services, sealer, key, revoked)),
+        );
+      }
+    }
   }
 }
 

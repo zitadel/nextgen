@@ -23,6 +23,7 @@ public final class ZitadelServiceTokenSource implements ZitadelTokenSource {
     private final ZitadelProofSender proof;
     private ZitadelAccessToken held;
     private long until;
+    ZitadelRevocations revocations = new ZitadelRevocations();
 
     /** {@code sealer} (no shared cache), {@code proof} may be null. {@code id} names the caller in the cache key. */
     public ZitadelServiceTokenSource(ZitadelTokenClient client, ZitadelServices services, ZitadelSealer sealer,
@@ -43,16 +44,19 @@ public final class ZitadelServiceTokenSource implements ZitadelTokenSource {
     @Override
     public synchronized ZitadelAccessToken token() {
         long now = services.clock().now().toEpochMilli();
-        if (held != null && until > now) {
+        if (held != null && until > now && !revocations.tokens.contains(held.reveal())) {
             return held;
         }
         String key = sealer == null ? null : "zitadel:token:" + Bytes.sha256Url(id.get());
+        if (key != null) {
+            revocations.keys.add(key);
+        }
         String sealed = key == null ? null : services.cache().get(key);
         String plain = sealed == null ? null : sealer.open("service-token", sealed);
         if (plain != null) {
             Map<String, Object> cached = Json.object(plain);
             long end = Instant.parse((String) cached.get("Expires")).toEpochMilli() - 30_000;
-            if (end > now) {
+            if (end > now && !revocations.tokens.contains((String) cached.get("Token"))) {
                 held = ZitadelAccessToken.of((String) cached.get("Token"));
                 until = end;
                 return held;
@@ -65,6 +69,9 @@ public final class ZitadelServiceTokenSource implements ZitadelTokenSource {
         if (key != null && set.expiresAt() != null && life > 0) {
             services.cache().put(key, sealer.seal("service-token", Json.write(
                     Json.of("Token", held.reveal(), "Expires", set.expiresAt().toString()))), life);
+            if (revocations.tokens.contains(held.reveal())) {
+                ZitadelRevocations.forget(services, sealer, key, held.reveal());
+            }
         }
         return held;
     }

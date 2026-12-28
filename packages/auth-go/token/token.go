@@ -79,6 +79,10 @@ type ZitadelTokens struct {
 	parts ZitadelTokensParts
 	// services holds the sources of the application, one for each key.
 	services sync.Map
+	// revoked holds the revoked tokens, so that no source gives one again.
+	revoked sync.Map
+	// keys holds the cache keys of the sources.
+	keys sync.Map
 }
 
 // NewTokens needs the parts.
@@ -134,16 +138,17 @@ func (s *ZitadelServiceTokenSource) Token(ctx context.Context) (credential.Zitad
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	parts := s.tokens.parts
-	if !s.current.IsZero() && parts.Services.Clock().Before(s.until) {
+	if !s.current.IsZero() && parts.Services.Clock().Before(s.until) && !s.tokens.isRevoked(s.current.Reveal()) {
 		return s.current, nil
 	}
 	shared := s.key != "" && !parts.Sealer.IsZero()
 	if shared {
+		s.tokens.keys.Store(s.key, struct{}{})
 		if value, ok, err := parts.Services.Cache.Get(ctx, s.key); err == nil && ok {
 			var c cached
 			if raw, err := parts.Sealer.Open(purpose, string(value)); err == nil && json.Unmarshal(raw, &c) == nil {
 				found, _ := credential.NewAccessToken(c.Token)
-				if !found.IsZero() && parts.Services.Clock().Add(early).Before(c.Expires) {
+				if !found.IsZero() && !s.tokens.isRevoked(c.Token) && parts.Services.Clock().Add(early).Before(c.Expires) {
 					s.current, s.until = found, c.Expires.Add(-early)
 					return found, nil
 				}
@@ -165,6 +170,9 @@ func (s *ZitadelServiceTokenSource) Token(ctx context.Context) (credential.Zitad
 			if sealed, err := parts.Sealer.Seal(purpose, raw); err == nil {
 				if err := parts.Services.Cache.Put(ctx, s.key, []byte(sealed), ttl-early); err != nil {
 					parts.Services.Logger.WarnContext(ctx, "token was not cached", "code", failure.CodeOf(err))
+				}
+				if s.tokens.isRevoked(set.AccessToken.Reveal()) {
+					s.tokens.forget(context.WithoutCancel(ctx), s.key, set.AccessToken.Reveal())
 				}
 			}
 		}
@@ -212,8 +220,44 @@ func (t *ZitadelTokens) Assertion(subject identifier.ZitadelUserID, signer jose.
 	return t.source(t.parts.Tokens, g, "assertion:"+string(subject)+":"+string(signer.PublicKey().KeyID), o), nil
 }
 
-// Revoke cancels a token (RFC 7009).
+func (t *ZitadelTokens) isRevoked(token string) bool {
+	_, found := t.revoked.Load(token)
+	return found
+}
+
+// forget replaces the cache entry of the key with one that reads as absent, if
+// it holds the token.
+func (t *ZitadelTokens) forget(ctx context.Context, key, token string) {
+	parts := t.parts
+	value, ok, err := parts.Services.Cache.Get(ctx, key)
+	if err == nil {
+		if !ok {
+			return
+		}
+		var c cached
+		raw, err := parts.Sealer.Open(purpose, string(value))
+		if err != nil || json.Unmarshal(raw, &c) != nil || c.Token != token {
+			return
+		}
+		err = parts.Services.Cache.Put(ctx, key, []byte{}, time.Second)
+		if err == nil {
+			return
+		}
+	}
+	parts.Services.Logger.WarnContext(ctx, "revoked token was not removed from the cache")
+}
+
+// Revoke cancels a token (RFC 7009). The token sources give it no more, and it
+// is removed from the cache.
 func (t *ZitadelTokens) Revoke(ctx context.Context, token interface{ Reveal() string }) error {
+	defer func() {
+		revoked := token.Reveal()
+		t.revoked.Store(revoked, struct{}{})
+		t.keys.Range(func(key, _ any) bool {
+			t.forget(context.WithoutCancel(ctx), key.(string), revoked)
+			return true
+		})
+	}()
 	return grant.NewRevocation(t.parts.Tokens).Revoke(ctx, token)
 }
 

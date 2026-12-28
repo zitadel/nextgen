@@ -15,7 +15,7 @@ use crate::telemetry::{self, Operation};
 use async_trait::async_trait;
 use bytes::Bytes;
 use serde_json::{Value, json};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 use url::Url;
@@ -399,6 +399,85 @@ pub struct ZitadelTokenClient {
     proof: Option<Arc<dyn ZitadelProofSender>>,
     /// The last `DPoP-Nonce` of each endpoint.
     nonces: Arc<Mutex<HashMap<Url, String>>>,
+    /// Shared with the clones, and so with the token sources.
+    pub(crate) revocations: Arc<Revocations>,
+}
+
+/// The revoked tokens, and the cache entries of the service token sources.
+#[derive(Default)]
+pub(crate) struct Revocations {
+    tokens: Mutex<HashSet<String>>,
+    entries: Mutex<HashMap<String, CacheEntry>>,
+}
+
+#[derive(Clone)]
+struct CacheEntry {
+    sealer: ZitadelSealer,
+    services: ZitadelServices,
+}
+
+impl Revocations {
+    pub(crate) const PURPOSE: &'static str = "service-token";
+
+    pub(crate) fn has(&self, token: &str) -> bool {
+        let tokens = self.tokens.lock().unwrap_or_else(PoisonError::into_inner);
+        tokens.contains(token)
+    }
+
+    pub(crate) fn watch(&self, key: &str, sealer: &ZitadelSealer, services: &ZitadelServices) {
+        let mut entries = self.entries.lock().unwrap_or_else(PoisonError::into_inner);
+        entries.entry(key.to_owned()).or_insert_with(|| CacheEntry {
+            sealer: sealer.clone(),
+            services: services.clone(),
+        });
+    }
+
+    async fn revoke(&self, token: &str) {
+        self.tokens
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(token.to_owned());
+        let entries: Vec<_> = self
+            .entries
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+            .into_iter()
+            .collect();
+        for (key, entry) in entries {
+            Self::forget(&key, &entry.sealer, &entry.services, token).await;
+        }
+    }
+
+    /// Replaces the cache entry with one that reads as absent, if it holds the token.
+    pub(crate) async fn forget(
+        key: &str,
+        sealer: &ZitadelSealer,
+        services: &ZitadelServices,
+        token: &str,
+    ) {
+        let stored = match services.cache.get(key).await {
+            Ok(Some(value)) => {
+                let holds = std::str::from_utf8(&value)
+                    .ok()
+                    .and_then(|sealed| sealer.open(Self::PURPOSE, sealed).ok())
+                    .and_then(|plain| serde_json::from_slice::<Value>(&plain).ok())
+                    .is_some_and(|cached| cached["Token"] == token);
+                if !holds {
+                    return;
+                }
+                services
+                    .cache
+                    .put(key, Bytes::new(), Duration::from_secs(1))
+                    .await
+            }
+            Ok(None) => return,
+            Err(error) => Err(error),
+        };
+        if stored.is_err() {
+            tracing::warn!("revoked token was not removed from the cache");
+        }
+    }
 }
 
 impl ZitadelTokenClient {
@@ -424,6 +503,7 @@ impl ZitadelTokenClient {
             services,
             proof: None,
             nonces: Arc::default(),
+            revocations: Arc::default(),
         }
     }
 
@@ -502,8 +582,15 @@ impl ZitadelTokenClient {
         }
     }
 
-    /// Cancels a token (RFC 7009).
+    /// Cancels a token (RFC 7009). The service token sources of this client give it no more,
+    /// and it is removed from the cache.
     pub async fn revoke(&self, token: &str) -> Result<()> {
+        let answer = self.revoke_at_server(token).await;
+        self.revocations.revoke(token).await;
+        answer
+    }
+
+    async fn revoke_at_server(&self, token: &str) -> Result<()> {
         let metadata = self.discovery.metadata().await?;
         let endpoint = metadata
             .revocation_endpoint

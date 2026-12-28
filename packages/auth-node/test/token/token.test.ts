@@ -5,7 +5,7 @@ import { ZitadelSealer } from "../../src/credential/credential.ts";
 import { fakeUser, fakeSigner } from "../../src/testkit/fakes.ts";
 import { ZitadelFakeIssuer } from "../../src/testkit/issuer.ts";
 import type { ZitadelResourceTokenError } from "../../src/token/token.ts";
-import { ZitadelRefreshToken } from "../../src/credential/token.ts";
+import { ZitadelAccessToken, ZitadelRefreshToken } from "../../src/credential/token.ts";
 import { ZitadelMemoryCache } from "../../src/port/port.ts";
 import type { ZitadelSigner } from "../../src/jose/jose.ts";
 
@@ -426,5 +426,78 @@ describe("BoundTokensAreNotSharedBetweenKeys", () => {
       "at-3",
     ]);
     expect([await token(first), await token()]).toEqual(["at-2", "at-1"]);
+  });
+});
+
+describe("a revoked service token", () => {
+  class HookedCache extends ZitadelMemoryCache {
+    broken = false;
+    beforePut: ((key: string) => Promise<void>) | undefined;
+
+    override async get(key: string): Promise<string | undefined> {
+      if (this.broken && key.startsWith("zitadel:token:")) {
+        throw new Error("down");
+      }
+      return super.get(key);
+    }
+
+    override async put(key: string, value: string, lifeSeconds: number): Promise<void> {
+      if (this.broken && key.startsWith("zitadel:token:")) {
+        throw new Error("down");
+      }
+      const hook = key.startsWith("zitadel:token:") ? this.beforePut : undefined;
+      if (hook !== undefined) {
+        this.beforePut = undefined;
+        await hook(key);
+      }
+      return super.put(key, value, lifeSeconds);
+    }
+  }
+
+  async function hooked() {
+    const issuer = await ZitadelFakeIssuer.create();
+    let count = 0;
+    issuer.answers.set("/token", () =>
+      Response.json({ access_token: `at-${++count}`, token_type: "Bearer", expires_in: 3600 }),
+    );
+    const cache = new HookedCache({ clock: issuer.clock });
+    const create = () =>
+      new ZitadelAuth(issuer.config(), { fetch: issuer.fetch, clock: issuer.clock, cache });
+    return { issuer, cache, create, auth: create() };
+  }
+
+  it("leaves the source and the cache", async () => {
+    const { auth, create } = await hooked();
+    const source = auth.tokens.service();
+    const first = await source.token();
+
+    await auth.tokens.revoke(first);
+
+    expect((await create().tokens.service().token()).reveal()).toBe("at-2");
+    expect((await source.token()).reveal()).not.toBe("at-1");
+  });
+
+  it("is revoked at the server though the cache fails", async () => {
+    const { issuer, cache, auth } = await hooked();
+    const source = auth.tokens.service();
+    const first = await source.token();
+    cache.broken = true;
+
+    await auth.tokens.revoke(first);
+
+    expect(issuer.revoked).toEqual(["at-1"]);
+  });
+
+  it("does not stay in the cache when it is revoked while it is stored", async () => {
+    const { cache, auth } = await hooked();
+    let stored = "";
+    cache.beforePut = async (key) => {
+      stored = key;
+      await auth.tokens.revoke(ZitadelAccessToken.from("at-1"));
+    };
+
+    await auth.tokens.service().token();
+
+    await expect(cache.get(stored)).resolves.toBe("");
   });
 });

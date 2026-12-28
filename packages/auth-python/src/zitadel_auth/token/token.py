@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import secrets
 import threading
@@ -39,6 +40,23 @@ class ZitadelTokenSource(Protocol):
     def token(self) -> ZitadelAccessToken: ...
 
 
+class _Revocations:
+    """The revoked tokens and the cache keys of the sources of one ``ZitadelTokens``."""
+
+    def __init__(self) -> None:
+        self.tokens: set[str] = set()
+        self.keys: set[str] = set()
+
+
+def _forget(services: ZitadelServices, sealer: ZitadelSealer, key: str, token: str) -> None:
+    """Replace the cache entry with one that reads as absent, if it holds the token."""
+    with contextlib.suppress(Exception):
+        sealed = services.cache.get(key)
+        plain = sealer.open("service-token", sealed) if sealed else None
+        if plain is not None and parse_json(plain)["Token"] == token:
+            services.cache.put(key, "", 1)
+
+
 class ZitadelServiceTokenSource:
     """A token of the application itself, cached until shortly before it expires."""
 
@@ -65,6 +83,7 @@ class ZitadelServiceTokenSource:
         # Another grant without a name of its own can be another client.
         self._shared = grant is None or id is not None
         self._held: tuple[ZitadelAccessToken, float] | None = None
+        self._revocations = _Revocations()
         self._lock = threading.Lock()
 
     def _identity(self) -> str:
@@ -79,7 +98,11 @@ class ZitadelServiceTokenSource:
 
     def token(self) -> ZitadelAccessToken:
         with self._lock:
-            if self._held is not None and self._held[1] > self._services.clock.now():
+            if (
+                self._held is not None
+                and self._held[1] > self._services.clock.now()
+                and self._held[0].reveal() not in self._revocations.tokens
+            ):
                 return self._held[0]
             return self._fetch()
 
@@ -88,12 +111,14 @@ class ZitadelServiceTokenSource:
         key = f"zitadel:token:{b64url(digest)}"
         now = self._services.clock.now()
         sealer = self._sealer if self._shared else None
+        if sealer is not None:
+            self._revocations.keys.add(key)
         sealed = sealer and self._services.cache.get(key)
         plain = sealer.open("service-token", sealed) if sealer and sealed else None
         if plain is not None:
             cached = parse_json(plain)
             until = parse_time(cached["Expires"]) - 30
-            if until > now:
+            if until > now and cached["Token"] not in self._revocations.tokens:
                 self._held = (ZitadelAccessToken(cached["Token"]), until)
                 return self._held[0]
         tokens = self._client.request(self._grant)
@@ -106,6 +131,8 @@ class ZitadelServiceTokenSource:
                 "Expires": format_time(tokens.expires_at),
             }
             self._services.cache.put(key, sealer.seal("service-token", to_json(value)), life)
+            if value["Token"] in self._revocations.tokens:
+                _forget(self._services, sealer, key, value["Token"])
         return tokens.access_token
 
 
@@ -170,6 +197,7 @@ class ZitadelTokens:
         self._login_url = login_url
         self._project_scopes = project_scopes
         self._sources: dict[str, ZitadelServiceTokenSource] = {}
+        self._revocations = _Revocations()
         self._lock = threading.Lock()
 
     def service(
@@ -182,12 +210,14 @@ class ZitadelTokens:
     ) -> ZitadelTokenSource:
         wanted = self._wanted(scopes, resource, projects)
         if credential is not None:
-            return ZitadelServiceTokenSource(
+            own = ZitadelServiceTokenSource(
                 **wanted,
                 client=self._client.with_credential(credential),
                 services=self._services,
                 proof=self._proof,
             )
+            own._revocations = self._revocations
+            return own
         return self._source(_cache_key(wanted), id=self._client_id, **wanted)
 
     def assertion(
@@ -236,6 +266,7 @@ class ZitadelTokens:
                     proof=self._proof,
                     **options,
                 )
+                source._revocations = self._revocations
                 self._sources[key] = source
             return source
 
@@ -286,7 +317,15 @@ class ZitadelTokens:
         return _SessionTokenSource(session, self._proof)
 
     def revoke(self, token: ZitadelRefreshToken | ZitadelAccessToken) -> None:
-        self._client.revoke(token)
+        """Cancel a token (RFC 7009). No source gives it again, and it leaves the cache."""
+        try:
+            self._client.revoke(token)
+        finally:
+            revoked = token.reveal()
+            self._revocations.tokens.add(revoked)
+            if self._sealer is not None:
+                for key in self._revocations.keys.copy():
+                    _forget(self._services, self._sealer, key, revoked)
 
 
 def _cache_key(wanted: dict[str, Any]) -> str:

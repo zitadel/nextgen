@@ -7,6 +7,34 @@ public protocol ZitadelTokenSource: Sendable {
     var proof: (any ZitadelProofSender)? { get }
 }
 
+/// The revoked tokens and the cache keys of the sources of one `ZitadelTokens`.
+final class ZitadelRevocations: @unchecked Sendable {
+    private let lock = NSLock()
+    private var tokens: Set<String> = []
+    private var keys: Set<String> = []
+
+    func revoke(_ token: String) -> [String] {
+        lock.withLock {
+            tokens.insert(token)
+            return Array(keys)
+        }
+    }
+
+    func has(_ token: String) -> Bool { lock.withLock { tokens.contains(token) } }
+
+    func watch(_ key: String) { lock.withLock { _ = keys.insert(key) } }
+
+    /// Replaces the cache entry with one that reads as absent, if it holds the token. A failing cache is ignored.
+    static func forget(_ services: ZitadelServices, _ sealer: ZitadelSealer, _ key: String, _ token: String) async {
+        await Task {
+            guard let sealed = try? await services.cache.get(key), let plain = sealer.open("service-token", sealed),
+                let cached = try? ZitadelJSON.parse(plain), cached["Token"]?.string == token
+            else { return }
+            try? await services.cache.put(key, "", lifeSeconds: 1)
+        }.value
+    }
+}
+
 /// A token for the application itself, cached until 30 seconds before it expires.
 public actor ZitadelServiceTokenSource: ZitadelTokenSource {
     private let client: ZitadelTokenClient
@@ -16,6 +44,7 @@ public actor ZitadelServiceTokenSource: ZitadelTokenSource {
     private let id: String
     private var held: (token: ZitadelAccessToken, until: Date)?
     private var pending: Task<ZitadelAccessToken, any Error>?
+    private let revocations: ZitadelRevocations
     public nonisolated let proof: (any ZitadelProofSender)?
 
     public init(
@@ -23,6 +52,17 @@ public actor ZitadelServiceTokenSource: ZitadelTokenSource {
         scopes: [ZitadelScope] = [], resources: [ZitadelResourceUrl] = [], grant: (any ZitadelGrant)? = nil,
         id: String? = nil, proof: (any ZitadelProofSender)? = nil
     ) {
+        self.init(
+            client: client, services: services, sealer: sealer, scopes: scopes, resources: resources, grant: grant,
+            id: id, proof: proof, revocations: ZitadelRevocations())
+    }
+
+    init(
+        client: ZitadelTokenClient, services: ZitadelServices, sealer: ZitadelSealer? = nil,
+        scopes: [ZitadelScope] = [], resources: [ZitadelResourceUrl] = [], grant: (any ZitadelGrant)? = nil,
+        id: String? = nil, proof: (any ZitadelProofSender)? = nil, revocations: ZitadelRevocations
+    ) {
+        self.revocations = revocations
         self.proof = proof
         self.client = client
         self.services = services
@@ -39,7 +79,7 @@ public actor ZitadelServiceTokenSource: ZitadelTokenSource {
 
     public func token() async throws -> ZitadelAccessToken {
         try Task.checkCancellation()
-        if let held, held.until > services.clock.now() { return held.token }
+        if let held, held.until > services.clock.now(), !revocations.has(held.token.reveal()) { return held.token }
         if let pending { return try await pending.value }
         let work = Task { try await self.fetch() }
         pending = work
@@ -50,12 +90,13 @@ public actor ZitadelServiceTokenSource: ZitadelTokenSource {
     private func fetch() async throws -> ZitadelAccessToken {
         let key = "zitadel:token:\(sha256URL(id))"
         let now = services.clock.now()
+        if sealer != nil { revocations.watch(key) }
         if let sealer, let sealed = try await services.cache.get(key), let plain = sealer.open("service-token", sealed),
             let cached = try? ZitadelJSON.parse(plain), let token = cached["Token"]?.string,
             let expires = cached["Expires"]?.string.flatMap(parseRFC3339)
         {
             let until = expires.addingTimeInterval(-30)
-            if until > now {
+            if until > now, !revocations.has(token) {
                 let found = try ZitadelAccessToken(token)
                 held = (found, until)
                 return found
@@ -71,6 +112,9 @@ public actor ZitadelServiceTokenSource: ZitadelTokenSource {
                 "Expires": .string(expiresAt.formatted(Date.ISO8601FormatStyle(includingFractionalSeconds: true))),
             ]
             try await services.cache.put(key, try sealer.seal("service-token", value.text()), lifeSeconds: life)
+            if revocations.has(set.accessToken.reveal()) {
+                await ZitadelRevocations.forget(services, sealer, key, set.accessToken.reveal())
+            }
         }
         return set.accessToken
     }
@@ -104,6 +148,7 @@ public final class ZitadelTokens: @unchecked Sendable {
     private let projectScopes: (@Sendable ([ZitadelProjectId]) -> [ZitadelScope])?
     private let lock = NSLock()
     private var sources: [String: ZitadelServiceTokenSource] = [:]
+    private let revocations = ZitadelRevocations()
 
     public init(
         client: ZitadelTokenClient, services: ZitadelServices, sealer: ZitadelSealer? = nil, clientId: String,
@@ -154,12 +199,12 @@ public final class ZitadelTokens: @unchecked Sendable {
         if let credential {
             return ZitadelServiceTokenSource(
                 client: client.withCredential(credential), services: services, scopes: scopes, resources: resources,
-                proof: proof)
+                proof: proof, revocations: revocations)
         }
         return source(key(scopes, resources)) {
             ZitadelServiceTokenSource(
                 client: client, services: services, sealer: sealer, scopes: scopes, resources: resources,
-                id: clientId, proof: proof)
+                id: clientId, proof: proof, revocations: revocations)
         }
     }
 
@@ -175,7 +220,7 @@ public final class ZitadelTokens: @unchecked Sendable {
         return source("assertion:\(subject)|\(key(scopes, resources))") {
             ZitadelServiceTokenSource(
                 client: client, services: services, sealer: sealer, scopes: scopes, resources: resources,
-                grant: grant, id: id, proof: proof)
+                grant: grant, id: id, proof: proof, revocations: revocations)
         }
     }
 
@@ -224,7 +269,22 @@ public final class ZitadelTokens: @unchecked Sendable {
         SessionTokenSource(session: session, proof: proof)
     }
 
-    public func revoke(_ token: ZitadelSecret) async throws { try await client.revoke(token) }
+    /// Cancels a token (RFC 7009). No source gives it again, and it is removed from the cache.
+    public func revoke(_ token: ZitadelSecret) async throws {
+        let answer: Result<Void, any Error>
+        do {
+            try await client.revoke(token)
+            answer = .success(())
+        } catch {
+            answer = .failure(error)
+        }
+        let revoked = token.reveal()
+        let keys = revocations.revoke(revoked)
+        if let sealer {
+            for key in keys { await ZitadelRevocations.forget(services, sealer, key, revoked) }
+        }
+        try answer.get()
+    }
 }
 
 /// Whether the token names the audience. An opaque token cannot be read here.

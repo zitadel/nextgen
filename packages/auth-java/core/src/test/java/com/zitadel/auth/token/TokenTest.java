@@ -14,6 +14,10 @@ import com.zitadel.auth.grant.ZitadelTokenRenewer;
 import com.zitadel.auth.grant.ZitadelTokenSet;
 import com.zitadel.auth.identifier.ZitadelProjectId;
 import com.zitadel.auth.identifier.ZitadelResourceUrl;
+import com.zitadel.auth.port.ZitadelAddOutcome;
+import com.zitadel.auth.port.ZitadelCache;
+import com.zitadel.auth.port.ZitadelMemoryCache;
+import com.zitadel.auth.port.ZitadelQuota;
 import com.zitadel.auth.internal.Json;
 import com.zitadel.auth.session.ZitadelUserSession;
 import com.zitadel.auth.testkit.ZitadelFakeIssuer;
@@ -226,5 +230,90 @@ class TokenTest {
         assertNotEquals(bound, with.apply(second));
         assertEquals(bound, with.apply(first));
         assertEquals(bearer, with.apply(null));
+    }
+
+    private static final class HookedCache implements ZitadelCache {
+        private final ZitadelCache inner;
+        private boolean broken;
+        private java.util.function.Consumer<String> beforePut;
+
+        private HookedCache(ZitadelCache inner) {
+            this.inner = inner;
+        }
+
+        @Override
+        public String get(String key) {
+            if (broken && key.startsWith("zitadel:token:")) {
+                throw new IllegalStateException("down");
+            }
+            return inner.get(key);
+        }
+
+        @Override
+        public void put(String key, String value, long lifeSeconds) {
+            if (broken && key.startsWith("zitadel:token:")) {
+                throw new IllegalStateException("down");
+            }
+            var hook = beforePut;
+            if (hook != null && key.startsWith("zitadel:token:")) {
+                beforePut = null;
+                hook.accept(key);
+            }
+            inner.put(key, value, lifeSeconds);
+        }
+
+        @Override
+        public boolean addIfAbsent(String key, long lifeSeconds) {
+            return inner.addIfAbsent(key, lifeSeconds);
+        }
+
+        @Override
+        public ZitadelAddOutcome addWithinLimit(String key, long lifeSeconds, ZitadelQuota quota) {
+            return inner.addWithinLimit(key, lifeSeconds, quota);
+        }
+    }
+
+    private final HookedCache cache = new HookedCache(new ZitadelMemoryCache(1000, clock));
+
+    private ZitadelAuth hooked() {
+        return new ZitadelAuth(ZitadelAuthConfig.builder().issuer(issuer.issuer()).clientId("app")
+                .redirectUrl("https://app.example.com/auth/callback").secrets("0123456789abcdef0123456789abcdef")
+                .lifetime(3600, 86400).build(),
+                ZitadelAuthOptions.builder().http(issuer).clock(clock).cache(cache).build());
+    }
+
+    @Test
+    void aRevokedTokenLeavesTheSourceAndTheCache() {
+        var tokens = hooked().tokens();
+        var source = tokens.service();
+        answering("at-1");
+        var first = source.token();
+        tokens.revoke(first);
+        answering("at-2");
+        assertEquals("at-2", hooked().tokens().service().token().reveal());
+        assertEquals("at-2", source.token().reveal());
+    }
+
+    @Test
+    void aTokenIsRevokedAtTheServerThoughTheCacheFails() {
+        var tokens = hooked().tokens();
+        answering("at-1");
+        var first = tokens.service().token();
+        cache.broken = true;
+        tokens.revoke(first);
+        assertEquals(List.of("at-1"), issuer.revoked());
+    }
+
+    @Test
+    void aTokenRevokedWhileItIsCachedDoesNotStayThere() {
+        var tokens = hooked().tokens();
+        answering("at-1");
+        var stored = new java.util.ArrayList<String>();
+        cache.beforePut = key -> {
+            stored.add(key);
+            tokens.revoke(ZitadelAccessToken.of("at-1"));
+        };
+        tokens.service().token();
+        assertEquals("", cache.get(stored.get(0)));
     }
 }

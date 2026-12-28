@@ -1,4 +1,5 @@
 import json
+from collections.abc import Callable
 from dataclasses import replace
 
 import pytest
@@ -6,11 +7,12 @@ from helpers import answer, code_of, world
 
 from zitadel_auth.auth import ZitadelAuth
 from zitadel_auth.credential.sealer import ZitadelSealer
-from zitadel_auth.credential.token import ZitadelRefreshToken, ZitadelSecret
+from zitadel_auth.credential.token import ZitadelAccessToken, ZitadelRefreshToken, ZitadelSecret
 from zitadel_auth.dialect.dialect import ZitadelV4Dialect, ZitadelV5Dialect
 from zitadel_auth.failure.failure import ZitadelAuthError
 from zitadel_auth.identifier.identifier import ZitadelScope
 from zitadel_auth.options import ZitadelAuthOptions
+from zitadel_auth.port.port import ZitadelMemoryCache
 from zitadel_auth.port.web import Headers, Response
 from zitadel_auth.proof.dpop import ZitadelDPoPSender
 from zitadel_auth.testkit.fakes import fake_user
@@ -250,3 +252,70 @@ def test_OnlyZitadelV4NamesTheProjectAndReplacesTheAccessToken() -> None:
         else:
             with pytest.raises(ZitadelResourceTokenError):
                 auth.tokens.access_token_for(session, "https://a")
+
+
+class _HookedCache(ZitadelMemoryCache):
+    broken = False
+    before_put: Callable[[str], None] | None = None
+
+    def get(self, key: str) -> str | None:
+        if self.broken and key.startswith("zitadel:token:"):
+            raise OSError("down")
+        return super().get(key)
+
+    def put(self, key: str, value: str, life_seconds: float) -> None:
+        if self.broken and key.startswith("zitadel:token:"):
+            raise OSError("down")
+        hook = self.before_put
+        if hook is not None and key.startswith("zitadel:token:"):
+            self.before_put = None
+            hook(key)
+        super().put(key, value, life_seconds)
+
+
+def _hooked() -> tuple[ZitadelFakeIssuer, _HookedCache, Callable[[], ZitadelAuth]]:
+    issuer = ZitadelFakeIssuer()
+    names = (f"at-{number}" for number in range(1, 10))
+    issuer.answers["/token"] = lambda: answer(
+        {"access_token": next(names), "token_type": "Bearer", "expires_in": 3600}
+    )
+    cache = _HookedCache(clock=issuer.clock)
+
+    def create() -> ZitadelAuth:
+        options = ZitadelAuthOptions(transport=issuer, clock=issuer.clock, cache=cache)
+        return ZitadelAuth(issuer.config(client_secret=ZitadelSecret("c")), options)
+
+    return issuer, cache, create
+
+
+def test_ARevokedTokenLeavesTheSourceAndTheCache() -> None:
+    _, _, create = _hooked()
+    auth = create()
+    source = auth.tokens.service()
+    first = source.token()
+    auth.tokens.revoke(first)
+    assert create().tokens.service().token().reveal() == "at-2"
+    assert source.token().reveal() != "at-1"
+
+
+def test_ATokenIsRevokedAtTheServerThoughTheCacheFails() -> None:
+    issuer, cache, create = _hooked()
+    auth = create()
+    first = auth.tokens.service().token()
+    cache.broken = True
+    auth.tokens.revoke(first)
+    assert issuer.revoked == ["at-1"]
+
+
+def test_ATokenRevokedWhileItIsCachedDoesNotStayThere() -> None:
+    _, cache, create = _hooked()
+    auth = create()
+    stored: list[str] = []
+
+    def hook(key: str) -> None:
+        stored.append(key)
+        auth.tokens.revoke(ZitadelAccessToken("at-1"))
+
+    cache.before_put = hook
+    auth.tokens.service().token()
+    assert cache.get(stored[0]) == ""

@@ -2,7 +2,8 @@ use crate::credential::{ZitadelAccessToken, ZitadelCredential, ZitadelSealer};
 use crate::dialect::ZitadelDialect;
 use crate::failure::{Result, ZitadelAuthError, ZitadelErrorCode};
 use crate::grant::{
-    ZitadelGrant, ZitadelRefreshGrant, ZitadelTokenClient, ZitadelTokenRenewer, ZitadelTokenSet,
+    Revocations, ZitadelGrant, ZitadelRefreshGrant, ZitadelTokenClient, ZitadelTokenRenewer,
+    ZitadelTokenSet,
 };
 use crate::identifier::{ZitadelProjectId, ZitadelResourceUrl};
 use crate::jose::ZitadelJwt;
@@ -58,7 +59,7 @@ impl ZitadelServiceTokenSource {
         self
     }
 
-    const PURPOSE: &'static str = "service-token";
+    const PURPOSE: &'static str = Revocations::PURPOSE;
     /// A token this close to its end is not reused.
     const MARGIN: u64 = 30;
     /// How long a token is taken to live when the server does not say.
@@ -95,11 +96,15 @@ impl ZitadelServiceTokenSource {
 
     fn fresh(&self, set: &ZitadelTokenSet) -> bool {
         !set.access_token.reveal().is_empty()
+            && !self.client.revocations.has(set.access_token.reveal())
             && self.services.unix_now() + Self::MARGIN < set.expires_at
     }
 
     async fn cached(&self) -> Option<ZitadelTokenSet> {
         let sealer = self.sealer.as_ref()?;
+        self.client
+            .revocations
+            .watch(&self.key, sealer, &self.services);
         let value = self.services.cache.get(&self.key).await.ok()??;
         let plain = sealer
             .open(Self::PURPOSE, std::str::from_utf8(&value).ok()?)
@@ -165,6 +170,9 @@ impl ZitadelTokenSource for ZitadelServiceTokenSource {
             };
             if stored.is_err() {
                 tracing::warn!("token was not cached");
+            }
+            if self.client.revocations.has(token.reveal()) {
+                Revocations::forget(&self.key, sealer, &self.services, token.reveal()).await;
             }
         }
         Ok(token)

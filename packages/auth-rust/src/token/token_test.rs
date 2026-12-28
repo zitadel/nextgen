@@ -674,3 +674,157 @@ async fn bound_tokens_are_not_shared_between_keys() {
 fn json_resources() -> serde_json::Value {
     serde_json::json!({ "audience": serde_json::Value::Array(vec![serde_json::json!({ "accepted": serde_json::Value::Bool(true), "aud": serde_json::Value::Array(vec![serde_json::Value::from("287456")]), "dialect": serde_json::Value::from("v4"), "name": serde_json::Value::from("v4 with a project"), "project": serde_json::Value::from("287456"), "resource": serde_json::Value::from("https://payroll.example.com") }), serde_json::json!({ "accepted": serde_json::Value::Bool(false), "aud": serde_json::Value::Array(vec![serde_json::Value::from("https://payroll.example.com")]), "dialect": serde_json::Value::from("v4"), "name": serde_json::Value::from("v4 with a project, only the resource"), "project": serde_json::Value::from("287456"), "resource": serde_json::Value::from("https://payroll.example.com") }), serde_json::json!({ "accepted": serde_json::Value::Bool(true), "aud": serde_json::Value::Array(vec![serde_json::Value::from("https://payroll.example.com")]), "dialect": serde_json::Value::from("v4"), "name": serde_json::Value::from("v4 without a project"), "resource": serde_json::Value::from("https://payroll.example.com") }), serde_json::json!({ "accepted": serde_json::Value::Bool(false), "aud": serde_json::Value::Array(vec![serde_json::Value::from("287456")]), "dialect": serde_json::Value::from("v4"), "name": serde_json::Value::from("v4 without a project, another audience"), "resource": serde_json::Value::from("https://payroll.example.com") }), serde_json::json!({ "accepted": serde_json::Value::Bool(false), "aud": serde_json::Value::Array(vec![serde_json::Value::from("287456")]), "dialect": serde_json::Value::from("v5"), "name": serde_json::Value::from("v5 ignores the project"), "project": serde_json::Value::from("287456"), "resource": serde_json::Value::from("https://payroll.example.com") }), serde_json::json!({ "accepted": serde_json::Value::Bool(false), "aud": serde_json::Value::Array(vec![serde_json::Value::from("https://payroll.example.com/")]), "dialect": serde_json::Value::from("v5"), "name": serde_json::Value::from("a slash is another address"), "resource": serde_json::Value::from("https://payroll.example.com") })]), "payloads": serde_json::Value::Array(vec![serde_json::json!({ "json": serde_json::json!({ "id": serde_json::Value::from("s1"), "user_id": serde_json::Value::from("ada"), "tokens": serde_json::json!({ "access_token": serde_json::Value::from("access-1"), "expires_at": serde_json::Value::from(1700003600), "refresh_token": serde_json::Value::from("refresh-1") }), "resources": serde_json::json!({ "https://api.example.com": serde_json::json!({ "access_token": serde_json::Value::from("access-2"), "expires_at": serde_json::Value::from(1700003600) }), "https://calendar.example.com": serde_json::json!({}), "https://payroll.example.com": serde_json::json!({ "project": serde_json::Value::from("287456") }) }), "created_at": serde_json::Value::from(1700000000), "last_used": serde_json::Value::from(1700000000) }), "name": serde_json::Value::from("session"), "now": serde_json::Value::from(1700000000), "purpose": serde_json::Value::from("session"), "sealed": serde_json::Value::from("AYdqNb0uu-dJ2dZBHCujumz9OpuAEZ_esZ3J1zmtuGQC4V3Gq_YIigdZgX9WB4jDbx7ekmItdZh7fUWjeeKZIMykfoKglDzNynIFk6pntMR82qQbzyCNulDtuqRZVVqF-JsKhJujZbnxZlmmEvpCwDIqVWV1l-3pRTYw754etN6pZ831TB2Z_wUiFw9svsetOt-HwqMOSxufQqzWLURMo6QtLEkYGVu7iN4xqlhqLY-IPoT-Tx8znBzUvduotZLKAH42Ih488zmv4Bi8UdVc-Zab-tOz900L7a1hxZcIgjJm1sDiVEMiKeOSg3rR4QL06TJvXzHVGaKYVDlJQK2Q-7oBst5sfhiGvdAxMCXeBCZbLjvlQynzioHwvE-D9F3fCNFqs1ATWKWBKN0BBgHmpUR4ezfVYjAYWUMmYgBvRVq_Zd7BBcftTRci7dZqc0Z_fNUWYA8rOqExFSgPNN5FiFHN-R4GF3XEHTMogIjDcwOZ") }), serde_json::json!({ "json": serde_json::Value::Array(vec![serde_json::json!({ "state": serde_json::Value::from("state-1"), "nonce": serde_json::Value::from("nonce-1"), "verifier": serde_json::Value::from("verifier-1"), "return_to": serde_json::Value::from("/home"), "created_at": serde_json::Value::from(1700000000), "resources": serde_json::Value::Array(vec![serde_json::Value::from("https://calendar.example.com"), serde_json::Value::from("https://payroll.example.com")]), "projects": serde_json::json!({ "https://payroll.example.com": serde_json::Value::from("287456") }) })]), "name": serde_json::Value::from("login attempts"), "now": serde_json::Value::from(1700000000), "purpose": serde_json::Value::from("attempt"), "sealed": serde_json::Value::from("AXLntN22yAsJZFqsj0AII_9vcfrxC6Xg0Ft1XGorCjxKz-zJKfpiqobwWJTOyPsowtLEYNU48lebUxwIOw6i4n8WbiHbEDfWO49acFeCisOMMXvulgPQbtrKe61KrCqUdcDGDHZd-0u2qHSSk015n25wul4jYrkodXEQ4rlHXcLG7hbt8X0CNJAdaIBRWAUn_8UHamKFvcyOiM0rpEQI4uS6tYwMJKBnCAcjXSyf4RWptSgrDQ-YiYsbQRh-qn_MGyz7eDWth1o0j9i6d0_rBCCxGy27_a07K5Hb1WyHxtlwJIF7IKp-0xwmFS1gOZj_rBTIjOamiokgqnsIRYfrhs2nkAqK39o") })]), "secret": serde_json::Value::from("0123456789abcdef0123456789abcdef") })
 }
+
+mod a_revoked_service_token {
+    use super::*;
+    use crate::grant::ZitadelTokenClient;
+    use crate::port::{ZitadelAddOutcome, ZitadelCache, ZitadelQuota};
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::{Mutex, PoisonError};
+
+    /// A cache that can fail, and that can revoke a token before it stores a value.
+    struct Hooked {
+        inner: Arc<dyn ZitadelCache>,
+        broken: AtomicBool,
+        revoke: Mutex<Option<ZitadelTokenClient>>,
+        stored: Mutex<String>,
+    }
+
+    #[async_trait::async_trait]
+    impl ZitadelCache for Hooked {
+        async fn get(&self, key: &str) -> Result<Option<Bytes>> {
+            if self.broken.load(Ordering::SeqCst) && key.starts_with("zitadel:token:") {
+                return Err(ZitadelAuthError::TryAgain);
+            }
+            self.inner.get(key).await
+        }
+        async fn put(&self, key: &str, value: Bytes, life: Duration) -> Result<()> {
+            if self.broken.load(Ordering::SeqCst) && key.starts_with("zitadel:token:") {
+                return Err(ZitadelAuthError::TryAgain);
+            }
+            let revoke = if key.starts_with("zitadel:token:") {
+                self.revoke
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .take()
+            } else {
+                None
+            };
+            if let Some(client) = revoke {
+                key.clone_into(&mut self.stored.lock().unwrap_or_else(PoisonError::into_inner));
+                client.revoke("a").await?;
+            }
+            self.inner.put(key, value, life).await
+        }
+        async fn add_if_absent(&self, key: &str, life: Duration) -> Result<bool> {
+            self.inner.add_if_absent(key, life).await
+        }
+        async fn add_within_limit(
+            &self,
+            key: &str,
+            life: Duration,
+            quota: &ZitadelQuota,
+        ) -> Result<ZitadelAddOutcome> {
+            self.inner.add_within_limit(key, life, quota).await
+        }
+    }
+
+    struct World {
+        transport: ZitadelScriptedTransport,
+        cache: Arc<Hooked>,
+        services: ZitadelServices,
+    }
+
+    impl World {
+        fn new() -> Self {
+            let transport = ZitadelScriptedTransport::default();
+            let mut services = services(transport.clone(), ZitadelFixedClock::at(1000));
+            let cache = Arc::new(Hooked {
+                inner: Arc::clone(&services.cache),
+                broken: AtomicBool::new(false),
+                revoke: Mutex::default(),
+                stored: Mutex::default(),
+            });
+            services.cache = cache.clone();
+            transport.answer(
+                200,
+                &json!({"issuer": "https://issuer.test",
+                    "token_endpoint": "https://issuer.test/token",
+                    "revocation_endpoint": "https://issuer.test/revoke",
+                    "jwks_uri": "https://issuer.test/keys"}),
+            );
+            Self {
+                transport,
+                cache,
+                services,
+            }
+        }
+
+        fn answers(&self, token: &str) {
+            self.transport.answer(
+                200,
+                &json!({"access_token": token, "token_type": "Bearer", "expires_in": 3600}),
+            );
+        }
+
+        fn source(&self, client: &ZitadelTokenClient) -> ZitadelServiceTokenSource {
+            let sealer = ZitadelSealer::new(&[ZitadelSecret::new("s".repeat(32))]).unwrap();
+            ZitadelServiceTokenSource::new(
+                client.clone(),
+                ZitadelServiceGrant::default(),
+                Some(sealer),
+                self.services.clone(),
+                "",
+            )
+        }
+    }
+
+    #[tokio::test]
+    async fn it_leaves_the_source_and_the_cache() {
+        let world = World::new();
+        let (client, _) = client(&world.services);
+        let source = world.source(&client);
+        world.answers("a");
+        source.token().await.unwrap();
+        world.transport.answer(200, &json!({}));
+
+        client.revoke("a").await.unwrap();
+
+        world.answers("b");
+        assert_eq!(source.token().await.unwrap().reveal(), "b");
+        let other = world.source(&client);
+        assert_eq!(other.token().await.unwrap().reveal(), "b");
+    }
+
+    #[tokio::test]
+    async fn it_is_revoked_at_the_server_though_the_cache_fails() {
+        let world = World::new();
+        let (client, _) = client(&world.services);
+        let source = world.source(&client);
+        world.answers("a");
+        source.token().await.unwrap();
+        world.cache.broken.store(true, Ordering::SeqCst);
+        world.transport.answer(200, &json!({}));
+
+        client.revoke("a").await.unwrap();
+
+        world.answers("b");
+        assert_eq!(source.token().await.unwrap().reveal(), "b");
+    }
+
+    #[tokio::test]
+    async fn it_does_not_stay_in_the_cache_when_it_is_revoked_while_it_is_stored() {
+        let world = World::new();
+        let (client, _) = client(&world.services);
+        let source = world.source(&client);
+        world.answers("a");
+        world.transport.answer(200, &json!({}));
+        *world.cache.revoke.lock().unwrap() = Some(client.clone());
+
+        source.token().await.unwrap();
+
+        let key = world.cache.stored.lock().unwrap().clone();
+        let value = world.cache.get(&key).await.unwrap();
+        assert_eq!(value, Some(Bytes::new()));
+    }
+}

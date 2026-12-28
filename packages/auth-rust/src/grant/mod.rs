@@ -2,4 +2,5 @@
 
 mod grant;
 
+pub(crate) use grant::Revocations;
 pub use grant::*;

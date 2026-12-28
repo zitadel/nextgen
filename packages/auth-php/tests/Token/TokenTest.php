@@ -36,6 +36,7 @@ use Zitadel\Auth\Testkit\ZitadelScriptedTransport;
 use Zitadel\Auth\Tests\AuthTestCase;
 use Zitadel\Auth\Tests\DpopKeys;
 use Zitadel\Auth\Tests\DpopServer;
+use Zitadel\Auth\Tests\HookedCache;
 use Zitadel\Auth\Token\ZitadelAuthorizedClient;
 use Zitadel\Auth\ZitadelAuth;
 use Zitadel\Auth\ZitadelAuthOptions;
@@ -459,5 +460,58 @@ final class TokenTest extends AuthTestCase
             [$key, $key, DpopKeys::es256()],
         );
         self::assertSame(['t1', 't1', 't2'], $tokens);
+    }
+
+    private function hooked(): HookedCache
+    {
+        return new HookedCache($this->cache);
+    }
+
+    private function authWith(HookedCache $cache): ZitadelAuth
+    {
+        return new ZitadelAuth($this->config(), $this->http(), $cache, new ZitadelAuthOptions(clock: $this->clock));
+    }
+
+    private function answers(string $token): void
+    {
+        $this->issuer->answer('/token', ['access_token' => $token, 'token_type' => 'Bearer', 'expires_in' => 3600]);
+    }
+
+    public function testARevokedTokenLeavesTheSourceAndTheCache(): void
+    {
+        $cache = $this->hooked();
+        $auth = $this->authWith($cache);
+        $source = $auth->serviceTokens();
+        $this->answers('at-1');
+        $first = $source->token();
+        $auth->tokens->revoke($first);
+        $this->answers('at-2');
+        self::assertSame('at-2', $this->authWith($cache)->serviceTokens()->token()->reveal());
+        self::assertSame('at-2', $source->token()->reveal());
+    }
+
+    public function testATokenIsRevokedAtTheServerThoughTheCacheFails(): void
+    {
+        $cache = $this->hooked();
+        $auth = $this->authWith($cache);
+        $this->answers('at-1');
+        $first = $auth->serviceTokens()->token();
+        $cache->broken = true;
+        $auth->tokens->revoke($first);
+        self::assertSame('at-1', $this->issuer->lastForm()['token'] ?? null);
+    }
+
+    public function testATokenRevokedWhileItIsCachedDoesNotStayThere(): void
+    {
+        $cache = $this->hooked();
+        $auth = $this->authWith($cache);
+        $this->answers('at-1');
+        $stored = '';
+        $cache->beforePut = static function (string $key) use ($auth, &$stored): void {
+            $stored = $key;
+            $auth->tokens->revoke(new ZitadelAccessToken('at-1'));
+        };
+        $auth->serviceTokens()->token();
+        self::assertSame('', $cache->get($stored));
     }
 }

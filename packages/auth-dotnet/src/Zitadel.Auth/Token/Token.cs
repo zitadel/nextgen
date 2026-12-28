@@ -13,6 +13,30 @@ public interface IZitadelTokenSource
     IZitadelProofSender? Proof => null;
 }
 
+/// <summary>The revoked tokens and the cache keys of the sources of one <see cref="ZitadelTokens"/>.</summary>
+internal sealed class ZitadelRevocations
+{
+    public ConcurrentDictionary<string, byte> Tokens { get; } = new(StringComparer.Ordinal);
+    public ConcurrentDictionary<string, byte> Keys { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>Replaces the cache entry with one that reads as absent, if it holds the token. A failing cache is ignored.</summary>
+    public static async Task ForgetAsync(ZitadelServices services, ZitadelSealer sealer, string key, string token)
+    {
+        try
+        {
+            var sealedValue = await services.Cache.GetAsync(key, CancellationToken.None).ConfigureAwait(false);
+            if (sealedValue is null || sealer.Open("service-token", sealedValue) is not { } plain) return;
+            using var document = JsonDocument.Parse(plain);
+            if (new ZitadelClaims(document.RootElement).String("Token") == token)
+                await services.Cache.PutAsync(key, "", TimeSpan.FromSeconds(1), CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (Exception error)
+        {
+            System.Diagnostics.Trace.TraceWarning("revoked token was not removed from the cache: {0}", error.GetType().Name);
+        }
+    }
+}
+
 /// <summary>Tokens of the application itself, cached until shortly before they expire.</summary>
 public sealed class ZitadelServiceTokenSource : IZitadelTokenSource
 {
@@ -42,23 +66,26 @@ public sealed class ZitadelServiceTokenSource : IZitadelTokenSource
 
     public IZitadelProofSender? Proof { get; }
 
+    internal ZitadelRevocations Revocations { get; init; } = new();
+
     public async ValueTask<ZitadelAccessToken> TokenAsync(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (_held is { } held && held.Until > _services.Clock.Now()) return held.Token;
+        if (_held is { } held && held.Until > _services.Clock.Now() && !Revocations.Tokens.ContainsKey(held.Token.Reveal())) return held.Token;
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            if (_held is { } other && other.Until > _services.Clock.Now()) return other.Token;
+            if (_held is { } other && other.Until > _services.Clock.Now() && !Revocations.Tokens.ContainsKey(other.Token.Reveal())) return other.Token;
             var key = $"zitadel:token:{Crypto.Sha256(_id())}";
             var now = _services.Clock.Now();
+            if (_sealer is not null) Revocations.Keys.TryAdd(key, 0);
             var sealedValue = _sealer is null ? null : await _services.Cache.GetAsync(key, cancellationToken).ConfigureAwait(false);
             if (sealedValue is not null && _sealer!.Open("service-token", sealedValue) is { } plain)
             {
                 using var document = JsonDocument.Parse(plain);
                 var cached = new ZitadelClaims(document.RootElement);
                 var end = DateTimeOffset.Parse(cached.String("Expires")!, System.Globalization.CultureInfo.InvariantCulture).AddSeconds(-30);
-                if (end > now)
+                if (end > now && !Revocations.Tokens.ContainsKey(cached.String("Token")!))
                 {
                     _held = new(ZitadelAccessToken.From(cached.String("Token")!), end);
                     return _held.Token;
@@ -76,6 +103,8 @@ public sealed class ZitadelServiceTokenSource : IZitadelTokenSource
                     ["Expires"] = expires.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", System.Globalization.CultureInfo.InvariantCulture),
                 };
                 await _services.Cache.PutAsync(key, _sealer.Seal("service-token", value.ToJsonString()), TimeSpan.FromSeconds(life), cancellationToken).ConfigureAwait(false);
+                if (Revocations.Tokens.ContainsKey(set.AccessToken.Reveal()))
+                    await ZitadelRevocations.ForgetAsync(_services, _sealer, key, set.AccessToken.Reveal()).ConfigureAwait(false);
             }
             return set.AccessToken;
         }
@@ -114,6 +143,7 @@ public sealed class ZitadelTokens
     private readonly Func<ZitadelResourceUrl, Uri?>? _loginUrl;
     private readonly Func<IReadOnlyList<ZitadelProjectId>, IReadOnlyList<ZitadelScope>>? _projectScopes;
     private readonly ConcurrentDictionary<string, ZitadelServiceTokenSource> _sources = new(StringComparer.Ordinal);
+    private readonly ZitadelRevocations _revocations = new();
 
     public ZitadelTokens(ZitadelTokenClient client, ZitadelServices services, string clientId, ZitadelSealer? sealer = null,
         ZitadelTokenRenewer? renewer = null, bool replacesAccessToken = false, string? issuer = null, IZitadelProofSender? proof = null,
@@ -147,8 +177,8 @@ public sealed class ZitadelTokens
     {
         var wanted = Wanted(scopes, resource, projects);
         if (credential is not null)
-            return new ZitadelServiceTokenSource(_client.WithCredential(credential), _services, scopes: wanted.Scopes, resources: wanted.Resources, proof: _proof);
-        return _sources.GetOrAdd(Key(wanted), _ => new(_client, _services, _sealer, wanted.Scopes, wanted.Resources, id: _clientId, proof: _proof));
+            return new ZitadelServiceTokenSource(_client.WithCredential(credential), _services, scopes: wanted.Scopes, resources: wanted.Resources, proof: _proof) { Revocations = _revocations };
+        return _sources.GetOrAdd(Key(wanted), _ => new(_client, _services, _sealer, wanted.Scopes, wanted.Resources, id: _clientId, proof: _proof) { Revocations = _revocations });
     }
 
     /// <summary>A token of a service user that signs its own assertion (RFC 7523).</summary>
@@ -159,7 +189,7 @@ public sealed class ZitadelTokens
         var wanted = Wanted(scopes, resource, projects);
         var grant = new ZitadelAssertionGrant(signer, subject, _issuer, wanted.Scopes, _services.Clock);
         var id = $"assertion:{subject}:{signer.PublicKey().KeyId?.Value}";
-        return _sources.GetOrAdd($"assertion:{subject}|{Key(wanted)}", _ => new(_client, _services, _sealer, wanted.Scopes, wanted.Resources, grant, id, _proof));
+        return _sources.GetOrAdd($"assertion:{subject}|{Key(wanted)}", _ => new(_client, _services, _sealer, wanted.Scopes, wanted.Resources, grant, id, _proof) { Revocations = _revocations });
     }
 
     /// <summary>Returns the session with a usable token for the resource. Save it when it changed.</summary>
@@ -202,5 +232,20 @@ public sealed class ZitadelTokens
 
     public IZitadelTokenSource Session(ZitadelUserSession session) => new SessionSource(session, _proof);
 
-    public Task RevokeAsync(ZitadelSecret token, CancellationToken cancellationToken = default) => _client.RevokeAsync(token, cancellationToken);
+    /// <summary>Cancels a token (RFC 7009). No source gives it again, and it is removed from the cache.</summary>
+    public async Task RevokeAsync(ZitadelSecret token, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            await _client.RevokeAsync(token, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            var revoked = token.Reveal();
+            _revocations.Tokens.TryAdd(revoked, 0);
+            if (_sealer is not null)
+                foreach (var key in _revocations.Keys.Keys)
+                    await ZitadelRevocations.ForgetAsync(_services, _sealer, key, revoked).ConfigureAwait(false);
+        }
+    }
 }

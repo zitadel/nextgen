@@ -16,4 +16,4 @@ A secret or a token that you serialize is written as `[redacted]`. `reveal()` re
 
 `ZitadelServiceTokenSource::credential(credential)` uses another credential for one source. That source has no shared cache.
 
-`ZitadelRevocation::new(client).revoke(token)` cancels an access or refresh token (RFC 7009).
+`ZitadelRevocation::new(client).revoke(token)` cancels an access or refresh token (RFC 7009). The service token sources of the client give it no more, and it is removed from the cache.
