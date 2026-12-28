@@ -162,7 +162,7 @@ final class GrantTest extends AuthTestCase
         new ZitadelRevocation($this->auth()->tokenClient)->revoke(new ZitadelRefreshToken('rt'));
 
         self::assertSame('/revoke', array_last($this->issuer->requests)?->getUri()->getPath());
-        self::assertSame(['token' => 'rt'], $this->issuer->lastForm());
+        self::assertSame(['token' => 'rt', 'token_type_hint' => 'refresh_token'], $this->issuer->lastForm());
     }
 
     /** @param \Closure(self): void $case */
