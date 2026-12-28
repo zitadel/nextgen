@@ -10,7 +10,7 @@ Add the package by path. SwiftPM needs `Package.swift` at the root of a reposito
 .package(path: "../auth-swift")
 ```
 
-Products: `ZitadelAuth` and `ZitadelAuthTestKit`. The only dependency is swift-crypto.
+Products: `ZitadelAuth` and `ZitadelAuthTestKit`. The only package dependency is swift-crypto. The library also links the system libcurl, so on Linux install `libcurl4-openssl-dev`.
 
 ## Supported frameworks
 

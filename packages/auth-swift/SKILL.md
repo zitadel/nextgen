@@ -52,7 +52,7 @@ Opaque tokens need a client secret. `auth.tokens.service()` gets a token for a j
 
 ## MCP
 
-`ZitadelMcpEndpoint(auth, ZitadelMcpSDKHandler { ... }, ZitadelMcpEndpointOptions(resourceURL:))` protects a server. Rules go into `_meta` with `ZitadelPolicyMeta`. `ZitadelMcpClient` calls a server, and needs `services.http` to be `ZitadelPinnedHttpClient`.
+`ZitadelMcpEndpoint(auth, ZitadelMcpSDKHandler { ... }, ZitadelMcpEndpointOptions(resourceURL:))` protects a server. Rules go into `_meta` with `ZitadelPolicyMeta`. `ZitadelMcpClient` calls a server; an own `services.http` must connect to the `pinnedAddress` of a request.
 
 ## Sessions and hosted mode
 

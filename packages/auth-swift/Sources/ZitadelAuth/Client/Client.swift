@@ -120,8 +120,6 @@ private struct GuardedClient: ZitadelHttpClient {
         guard let first = addresses.first, !addresses.contains(where: isPrivateAddress) else {
             throw ZitadelAuthError(.serverRefused)
         }
-        // The default client cannot connect to a checked address. Say what is missing.
-        if transport is ZitadelURLSessionClient { throw ZitadelAuthError.config("http") }
         var pinned = request
         pinned.pinnedAddress = first
         return try await transport.send(pinned)
@@ -130,9 +128,8 @@ private struct GuardedClient: ZitadelHttpClient {
 
 /// An MCP client that gets and renews the tokens of the servers it calls.
 ///
-/// `services.http` of `ZitadelAuth` must be able to connect to a pinned address, as
-/// `ZitadelPinnedHttpClient` of the `ZitadelAuthMCP` package does. The default client
-/// cannot, so a public address fails with it as `configInvalid` of `http`.
+/// An own `services.http` of `ZitadelAuth` must connect to the `pinnedAddress` of a
+/// request. The default client and `ZitadelPinnedHttpClient` do.
 public final class ZitadelMcpClient: Sendable {
     private let auth: ZitadelAuth
     private let options: ZitadelMcpClientOptions

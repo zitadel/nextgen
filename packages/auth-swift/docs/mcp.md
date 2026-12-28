@@ -73,9 +73,7 @@ An endpoint can ask for a DPoP proof with `proofs`. See [stolen token protection
 import ZitadelAuth
 import ZitadelAuthMCP
 
-let auth = try ZitadelAuth(
-    ZitadelAuthConfig.fromEnv(),
-    options: ZitadelAuthOptions(services: ZitadelServices(http: ZitadelPinnedHttpClient())))
+let auth = try ZitadelAuth(ZitadelAuthConfig.fromEnv())
 let client = try ZitadelMcpClient(auth, ZitadelMcpClientOptions(appClientServers: ["https://mcp.example.com"]))
 let server = try ZitadelResourceUrl("https://mcp.example.com/mcp")
 let http = try await client.connect(server, owner: "ada")
@@ -84,7 +82,7 @@ let transport = ZitadelMcpTransport(server, client: http)
 
 `connect` needs a login of the user first. It fails with `login_required` and the address to open in `loginURL`. Call `client.finish(request, owner:)` with the request of the address that the browser returns to.
 
-The client dials public addresses only, so `services.http` must be `ZitadelPinnedHttpClient`, which needs macOS 15 or later on a Mac. The default client cannot connect to a checked address. `allowedPrivateHosts` of the auth options lists exceptions.
+The client dials public addresses only, at the address that it checked. The default client does this with the system libcurl; an own `services.http` must connect to the `pinnedAddress` of each request. `allowedPrivateHosts` of the auth options lists exceptions.
 
 The client uses the client ID and credential of your application only for the MCP server origins in `appClientServers`, and by default for none. Another server needs one of your `registrations`, such as `ZitadelClientDocument` or `ZitadelFixedRegistration`, or the call fails with `server_refused`.
 
