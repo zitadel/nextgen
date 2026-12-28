@@ -130,4 +130,24 @@ class ZitadelGuardFilterTest {
         });
         assertSame(seen.get(0), seen.get(1));
     }
+
+    @Test
+    void aTokenCallerRemovesTheSessionOfAnEarlierGuard() throws Exception {
+        var attributes = new java.util.HashMap<String, Object>(Map.of("com.zitadel.auth.session", "earlier"));
+        var request = fake(HttpServletRequest.class, (method, arguments) -> switch (method) {
+            case "getMethod" -> "GET";
+            case "getRequestURL" -> new StringBuffer("https://app.example.com/a");
+            case "getHeaderNames" -> Collections.emptyEnumeration();
+            case "getAttribute" -> attributes.get((String) arguments[0]);
+            case "setAttribute" -> attributes.put((String) arguments[0], arguments[1]);
+            default -> null;
+        });
+        var principal = new com.zitadel.auth.dialect.ZitadelV4Dialect().principal(
+                new com.zitadel.auth.jose.ZitadelClaims(Map.of("sub", "svc", "client_id", "svc")), null);
+        var filter = new ZitadelGuardFilter((found, context) -> new ZitadelProceed(principal, null));
+        filter.doFilter(request, fake(HttpServletResponse.class, (method, arguments) -> null), (a, b) -> {
+        });
+        assertNull(attributes.get("com.zitadel.auth.session"));
+        assertSame(principal, attributes.get("com.zitadel.auth.principal"));
+    }
 }

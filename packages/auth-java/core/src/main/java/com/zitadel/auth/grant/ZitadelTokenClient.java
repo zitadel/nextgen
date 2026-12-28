@@ -155,6 +155,9 @@ public final class ZitadelTokenClient {
         Map<String, String> headers = new LinkedHashMap<>();
         headers.put("accept", "application/json");
         headers.put("content-type", "application/x-www-form-urlencoded");
+        if (credential == null) {
+            throw ZitadelAuthException.config("clientId");
+        }
         ZitadelTokenRequest request = credential.authenticate(
                 new ZitadelTokenRequest(url, headers, body, metadata.get().issuer(), clientId));
         Map<String, List<String>> all = new LinkedHashMap<>();
@@ -184,6 +187,10 @@ public final class ZitadelTokenClient {
         }
         if (response.ok() && (parsed != null || empty)) {
             return parsed == null ? Map.of() : parsed;
+        }
+        if (parsed != null && "consent_required".equals(parsed.get("error"))) {
+            throw ZitadelAuthException.consentRequired(parsed.get("consent_url") instanceof String u ? u : null,
+                    parsed.get("cause") instanceof String c ? c : null, null);
         }
         boolean down = response.status() >= 500 || response.status() == 429 || response.ok();
         throw new ZitadelAuthException(

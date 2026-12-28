@@ -113,7 +113,7 @@ public final class ZitadelLogout {
         cookies.add(ZitadelCookie.set(ZitadelCookie.name(STATE, secure),
                 sealer().seal("logout", state + "\n" + back), 600L, secure));
         Params params = new Params();
-        params.add("client_id", config.clientId().value());
+        params.add("client_id", config.requireClientId().value());
         params.add("id_token_hint", session.tokens().idToken().reveal());
         params.add("post_logout_redirect_uri", URI.create(redirectUrl).resolve("logout/callback").toString());
         params.add("state", state);

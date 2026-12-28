@@ -19,7 +19,11 @@ public record ZitadelServerMetadata(String issuer, String authorizationEndpoint,
             throw new ZitadelAuthException(ZitadelErrorCode.SERVER_REFUSED);
         }
         Map<String, Object> source = Json.map(document);
-        if (!issuer.equals(source.get("issuer"))) {
+        Object published = source.get("issuer");
+        if (!issuer.equals(published)) {
+            if (published instanceof String text && (issuer.equals(text + "/") || text.equals(issuer + "/"))) {
+                throw ZitadelAuthException.config("issuer");
+            }
             throw new ZitadelAuthException(ZitadelErrorCode.ISSUER_MISMATCH);
         }
         String token = secure(source, "token_endpoint");

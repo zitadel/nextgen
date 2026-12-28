@@ -77,6 +77,14 @@ public record ZitadelAuthConfig(ZitadelIssuer issuer, ZitadelClientId clientId, 
         return clientId == null && projectId != null;
     }
 
+    /** The client ID, or {@code config_invalid} for the field {@code clientId} if there is none. */
+    public ZitadelClientId requireClientId() {
+        if (clientId == null) {
+            throw ZitadelAuthException.config("clientId");
+        }
+        return clientId;
+    }
+
     public long leeway() {
         return leewaySeconds == null ? 60 : leewaySeconds;
     }
@@ -90,7 +98,8 @@ public record ZitadelAuthConfig(ZitadelIssuer issuer, ZitadelClientId clientId, 
         if (hosted && projectSecret == null) {
             throw ZitadelAuthException.config("projectSecret");
         }
-        if (!hosted && clientId == null) {
+        if (clientId == null && !hosted && (clientSecret != null || redirectUrl != null || secrets != null
+                || lifetime != null)) {
             throw ZitadelAuthException.config("clientId");
         }
         String path = loginPath == null || loginPath.isEmpty() ? "/login" : loginPath;
@@ -159,7 +168,10 @@ public record ZitadelAuthConfig(ZitadelIssuer issuer, ZitadelClientId clientId, 
             return builder().issuer(address).projectId(read.required("ZITADEL_PROJECT_ID"))
                     .projectSecret(read.required("ZITADEL_PROJECT_SECRET")).build();
         }
-        Builder builder = builder().issuer(read.required("ZITADEL_ISSUER")).clientId(read.required("ZITADEL_CLIENT_ID"));
+        Builder builder = builder().issuer(read.required("ZITADEL_ISSUER"));
+        if (env.get("ZITADEL_CLIENT_ID") != null) {
+            builder.clientId(read.required("ZITADEL_CLIENT_ID"));
+        }
         if (env.get("ZITADEL_CLIENT_SECRET") != null) {
             builder.clientSecret(read.required("ZITADEL_CLIENT_SECRET"));
         }
