@@ -37,8 +37,9 @@ public sealed class ZitadelResourceDocument
 /// <summary>An API that accepts access tokens of ZITADEL.</summary>
 public sealed class ZitadelProtectedResource
 {
-    private sealed class ResourceGuard(ZitadelProtectedResource resource) : IZitadelGuard
+    private sealed class ResourceGuard(ZitadelProtectedResource resource) : IZitadelGuard, IOwnedGuard
     {
+        object? IOwnedGuard.Owner => resource.Owner;
         public string Name => "resource";
         public Task<ZitadelGuardResult> DecideAsync(HttpRequestMessage request, ZitadelGuardContext? context = null, CancellationToken cancellationToken = default) =>
             resource.DecideAsync(request, cancellationToken);
@@ -71,6 +72,9 @@ public sealed class ZitadelProtectedResource
         _problemDetails = problemDetails;
         _guard = new(this);
     }
+
+    /// <summary>What the guards of the instance have in common, so that they share the caller.</summary>
+    internal object? Owner { get; init; }
 
     public ZitadelExpectation Expectation { get; }
     public ZitadelResourceDocument Document { get; }

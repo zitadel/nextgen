@@ -153,7 +153,10 @@ public sealed class ZitadelAuth
         IReadOnlyList<ZitadelAudience>? audiences = null, string? tokenType = null, IReadOnlyList<ZitadelScope>? scopes = null,
         IReadOnlyList<ZitadelRole>? roles = null, IReadOnlyList<ZitadelPrincipalKind>? callers = null,
         IReadOnlyList<IZitadelProofChecker>? proofs = null, bool problemDetails = false) =>
-        new(address, issuer ?? ZitadelIssuer.From(Config.Issuer), verifier ?? VerifierFor(issuer), audiences, tokenType, scopes, roles, callers, proofs, problemDetails);
+        new(address, issuer ?? ZitadelIssuer.From(Config.Issuer), verifier ?? VerifierFor(issuer), audiences, tokenType, scopes, roles, callers, proofs, problemDetails)
+        {
+            Owner = _permissions,
+        };
 
     /// <summary>Whether the caller has a role or a scope, or may do an action. <see cref="DecideAsync"/> gives the whole answer.</summary>
     public async Task<bool> CanAsync(ZitadelPrincipal principal, ZitadelSubject subject, ZitadelObjectRef? @object = null,

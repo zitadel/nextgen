@@ -58,6 +58,77 @@ public class GuardsTest
         public async Task<(string, string)> ServiceAsync() => ("authorization", "Bearer " + await Issuer.ServiceTokenAsync("svc", Issuer.ClientId));
     }
 
+    public class AChainChecksTheCallerItReturns
+    {
+        private static async Task<(World, IZitadelGuard)> StartAsync(bool mfa = false)
+        {
+            var world = await World.StartAsync(user => Member("t")(user) with { Amr = mfa ? ["mfa"] : ["pwd"] });
+            var resource = world.Auth.Resource(ZitadelResourceUrl.From("https://app.example.com"),
+                audiences: [ZitadelAudience.From(world.Issuer.ClientId)]);
+            return (world, resource.Guard());
+        }
+
+        private static async Task<Seen> MixedAsync(World world, IZitadelGuard guard, JsonObject? claims = null)
+        {
+            var token = new JsonObject
+            {
+                ["sub"] = "bob",
+                ["aud"] = new JsonArray(world.Issuer.ClientId),
+                ["amr"] = new JsonArray("pwd"),
+            };
+            foreach (var (name, value) in claims ?? []) token[name] = value?.DeepClone();
+            return await world.SignedAsync(guard, null, ("authorization", "Bearer " + await world.Issuer.TokenAsync(token)));
+        }
+
+        [Fact]
+        public async Task RefusesATokenWithoutTheRoleNextToTheSessionOfAnAdmin()
+        {
+            var (world, resource) = await StartAsync();
+            Assert.Equal(403, (await MixedAsync(world, new ZitadelAllGuards(resource, world.Guards.Role(Admin)))).Status);
+        }
+
+        [Fact]
+        public async Task RefusesStepUpOnTheTokenCallerNextToAStrongerSession()
+        {
+            var (world, resource) = await StartAsync(mfa: true);
+            Assert.Equal(401, (await MixedAsync(world, new ZitadelAllGuards(resource, world.Guards.StepUp(new(Mfa: true))))).Status);
+        }
+
+        [Fact]
+        public async Task RefusesAnActorTokenNextToTheSessionOfACallerWithoutAnActor()
+        {
+            var (world, resource) = await StartAsync();
+            var claims = new JsonObject { ["act"] = new JsonObject { ["sub"] = "eve" } };
+            Assert.Equal(403, (await MixedAsync(world, new ZitadelAllGuards(resource, world.Guards.Actor()), claims)).Status);
+        }
+
+        [Fact]
+        public async Task ChecksTheTokenCallerNextToAWeakerSession()
+        {
+            var (world, resource) = await StartAsync();
+            var claims = new JsonObject { ["amr"] = new JsonArray("mfa") };
+            var seen = await MixedAsync(world, new ZitadelAllGuards(resource, world.Guards.StepUp(new(Mfa: true))), claims);
+            Assert.Equal((200, "bob"), (seen.Status, seen.Body));
+        }
+
+        [Fact]
+        public async Task RefusesAResourceGuardThatFindsAnotherCallerThanTheSession()
+        {
+            var (world, resource) = await StartAsync();
+            Assert.Equal(403, (await MixedAsync(world, new ZitadelAllGuards(world.Guards.Login(), resource))).Status);
+        }
+
+        [Fact]
+        public async Task DoesNotPassTheRoleOfAnotherInstanceOnTheTokenCaller()
+        {
+            var (world, resource) = await StartAsync();
+            var other = await World.StartAsync(Member("t"));
+            var both = new ZitadelAllGuards(resource, other.Guards.Role(Admin));
+            world.Cookie = other.Cookie;
+            Assert.Equal(403, (await MixedAsync(world, both)).Status);
+        }
+    }
+
     public class ARefusalWithoutACauseIsRecorded
     {
         [Fact]
@@ -159,12 +230,12 @@ public class GuardsTest
 
         var (first, other) = (Passing("a"), Passing("b"));
         var all = new ZitadelAllGuards(first, guards.StepUp(new(Mfa: true), first), guards.StepUp(new(Mfa: true), other));
-        Assert.Equal("a", (await world.CallAsync(all)).Body);
+        Assert.Equal(403, (await world.CallAsync(all)).Status);
         Assert.Equal((1, 1), (first.Calls, other.Calls));
         Assert.Equal(200, (await world.CallAsync(new ZitadelAllGuards(users, guards.Actor()), null, token)).Status);
         var later = await world.CallAsync(new ZitadelAllGuards(open, guards.StepUp(new(Mfa: true), users)), null, service);
         Assert.Equal((403, ""), (later.Status, later.Header("www-authenticate")));
-        Assert.Equal("a", (await world.CallAsync(new ZitadelAllGuards(Passing("a"), Passing("b")))).Body);
+        Assert.Equal(403, (await world.CallAsync(new ZitadelAllGuards(Passing("a"), Passing("b")))).Status);
 
         foreach (var (header, value, method, status) in new (string?, string, HttpMethod, int)[]
         {

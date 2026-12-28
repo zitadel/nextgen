@@ -79,6 +79,7 @@ public static class ZitadelMcpExtensions
             inner.User = info.Principal.ToClaimsPrincipal();
             inner.Items[ZitadelMcpAuthInfo.Key.Key] = info;
             inner.Items[ZitadelApplicationExtensions.ContextKey] = new ZitadelGuardContext(info.Principal);
+            inner.Items[ZitadelApplicationExtensions.ApprovedKey] = info.Principal;
         }
         _ = Task.Run(async () =>
         {

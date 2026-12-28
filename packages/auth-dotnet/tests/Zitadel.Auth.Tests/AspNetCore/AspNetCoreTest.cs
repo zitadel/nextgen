@@ -52,6 +52,38 @@ public class AspNetCoreTest
         Assert.Equal("user-1", await allowed.Content.ReadAsStringAsync());
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ACheckedCallerStays(bool stacked)
+    {
+        var issuer = new ZitadelFakeIssuer();
+        var auth = new ZitadelAuth(issuer.Config(), issuer.Options());
+        var resource = auth.Resource(ZitadelResourceUrl.From("https://api.example.com"));
+        var saved = await auth.Sessions.SaveAsync(ZitadelFakes.User(issuer.Clock), TestContext.Current.CancellationToken);
+        var (app, client) = await StartAsync(b =>
+        {
+            b.Services.AddZitadelAuth(auth);
+            b.Services.AddAuthentication(ZitadelAuthenticationHandler.Scheme).AddZitadel(resource);
+            b.Services.AddAuthorization();
+        }, a =>
+        {
+            a.UseAuthentication();
+            a.UseZitadel();
+            a.UseAuthorization();
+            var route = a.MapGet("/orders", (HttpContext c) => c.GetZitadelPrincipal()!.Id.Value).RequireAuthorization();
+            if (stacked) route.RequireZitadel(auth.Guards.Login());
+        });
+        await using var _ = app;
+        var request = new HttpRequestMessage(HttpMethod.Get, "/orders");
+        request.Headers.TryAddWithoutValidation("cookie", string.Join("; ", saved.Select(c => c.Split(';')[0])));
+        request.Headers.TryAddWithoutValidation("authorization",
+            $"Bearer {await issuer.TokenAsync(new() { ["sub"] = "bob", ["aud"] = "https://api.example.com" })}");
+        using var response = await client.SendAsync(request);
+        if (stacked) Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        else Assert.Equal("bob", await response.Content.ReadAsStringAsync());
+    }
+
     [Fact]
     public async Task TheMcpEndpointStandsInFrontOfARoute()
     {
