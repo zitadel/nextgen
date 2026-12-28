@@ -1031,23 +1031,27 @@ func startApp(ctx context.Context, cfg Config, userFiles []string, do phases, te
 		}
 		// A project's own MCP endpoint names the platform's issuer too, on
 		// every server that serves one: a cell has no issuer for platform
-		// people, and the edge sends the issuer's paths to the platform.
-		projectMCPDiscovery = &mcp.Discovery{
-			Resource:             projectEndpointAudience(publicBase),
-			MetadataURL:          strings.TrimRight(publicBase.String(), "/") + projectMCPMetadataPath,
-			Path:                 projectMCPMetadataPath,
-			ProjectOf:            func(r *http.Request) string { return r.PathValue("project_id") },
-			AuthorizationServers: []string{oauth.PlatformIssuer(publicBase)},
-			Scopes:               api.PersonScopes,
-			Sets:                 projectMCPToolSets,
-			// The issuer reads the project of a resource from an id that
-			// names a cell (oauth.ProtectedAPI). A project from before cells
-			// has none: its endpoint takes its secret, and a person signs in
-			// to the shared endpoint of the same server.
-			Issued: func(project string) bool {
-				_, named := domain.ProjectCell(project)
-				return named
-			},
+		// people, and the edge sends the issuer's paths to the platform. An
+		// `all` server without the platform project has no such issuer, and
+		// its projects' endpoints take the project secret alone.
+		if cfg.Role == RoleCell || cfg.Platform.ResolvedProjectID() == domain.PlatformProjectID {
+			projectMCPDiscovery = &mcp.Discovery{
+				Resource:             projectEndpointAudience(publicBase),
+				MetadataURL:          strings.TrimRight(publicBase.String(), "/") + projectMCPMetadataPath,
+				Path:                 projectMCPMetadataPath,
+				ProjectOf:            func(r *http.Request) string { return r.PathValue("project_id") },
+				AuthorizationServers: []string{oauth.PlatformIssuer(publicBase)},
+				Scopes:               api.PersonScopes,
+				Sets:                 projectMCPToolSets,
+				// The issuer reads the project of a resource from an id that
+				// names a cell (oauth.ProtectedAPI). A project from before
+				// cells has none: its endpoint takes its secret, and a person
+				// signs in to the shared endpoint of the same server.
+				Issued: func(project string) bool {
+					_, named := domain.ProjectCell(project)
+					return named
+				},
+			}
 		}
 	}
 

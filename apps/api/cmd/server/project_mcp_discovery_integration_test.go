@@ -88,3 +88,27 @@ func TestAProjectsMCPEndpointAdvertisesOnlyWhatTheIssuerSigns(t *testing.T) {
 		})
 	}
 }
+
+// An `all` server without the platform project runs its projects' issuers but
+// not the platform's, so nothing signs a token for a project's own endpoint:
+// it sends no client to sign in there.
+func TestAProjectsMCPEndpointAdvertisesNoSignInWithoutThePlatform(t *testing.T) {
+	t.Setenv("NEXTGEN_OAUTH_ENABLED", "true")
+	t.Setenv("NEXTGEN_SERVER_PUBLIC_BASE", "https://api.example.com")
+	_, server := startRole(t, map[string]string{"NEXTGEN_PLATFORM_BOOTSTRAP_PROJECT": "false"})
+	send := func(method, path string) *http.Response {
+		req, err := http.NewRequestWithContext(t.Context(), method, server.URL+path, nil)
+		require.NoError(t, err)
+		resp, err := server.Client().Do(req)
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = resp.Body.Close() })
+		return resp
+	}
+
+	endpoint := "/api/v1/projects/proj_local_01KWH1P4MYS7F0N9WD3P2E4YM5/mcp"
+	challenge := send(http.MethodPost, endpoint)
+	assert.Equal(t, http.StatusUnauthorized, challenge.StatusCode, "the endpoint itself is served")
+	assert.Equal(t, "Bearer", challenge.Header.Get("WWW-Authenticate"))
+	assert.Equal(t, http.StatusNotFound, send(http.MethodGet, "/.well-known/oauth-protected-resource"+endpoint).StatusCode)
+	assert.Equal(t, http.StatusNotFound, send(http.MethodGet, "/.well-known/oauth-authorization-server/oauth").StatusCode, "the issuer it would name")
+}

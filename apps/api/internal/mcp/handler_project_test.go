@@ -89,6 +89,27 @@ func TestProjectEndpointSaysWhichProjectItServes(t *testing.T) {
 	assert.NotContains(t, said, platformAccountsSet, "its URL refuses the platform's sets")
 }
 
+// The instructions of a project's endpoint, in both ways a client opens a
+// connection, send it to no tool the endpoint does not list, and ask for no
+// project_id.
+func TestProjectEndpointsInstructionsNameOnlyItsTools(t *testing.T) {
+	t.Parallel()
+	e := newProjectEndpoint(t, &fakeAPI{status: http.StatusOK, body: `{}`})
+	res := e.post(t, platformPerson, "2025-06-18", `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"old","version":"0"}}}`)
+	var opened sdk.InitializeResult
+	resultOf(t, res, &opened)
+	for revision, said := range map[string]string{
+		"initialize":      opened.Instructions,
+		"server/discover": e.connectWith(t, &person{}, platformPerson).InitializeResult().Instructions,
+	} {
+		assert.True(t, strings.HasPrefix(said, projectInstructions), revision)
+		assert.Contains(t, said, "project_id may be left out", revision)
+		for _, elsewhere := range []string{"getMyPlatformUser", "listMyProjects", "queryPlatformUsers", "name it on every call", "zitadel-add-login"} {
+			assert.NotContains(t, said, elsewhere, revision)
+		}
+	}
+}
+
 // A project's own endpoint has metadata only for the sets it serves, as it
 // refuses a URL that names another.
 func TestProjectEndpointsToolSetsAreTheOnesItServes(t *testing.T) {
