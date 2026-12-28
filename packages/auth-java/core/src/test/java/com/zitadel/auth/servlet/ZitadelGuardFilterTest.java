@@ -92,8 +92,10 @@ class ZitadelGuardFilterTest {
         for (String body : List.of("item=" + "a".repeat(1 << 20), "a&".repeat(10_000))) {
             var filter = new ZitadelGuardFilter((found, context) -> ZitadelProceed.anonymous());
             filter.doFilter(form(body), fake(HttpServletResponse.class, (method, arguments) -> null),
-                    (request, response) -> assertThrows(IllegalStateException.class,
-                            () -> request.getParameterMap()));
+                    (request, response) -> {
+                        assertThrows(IllegalStateException.class, () -> request.getParameterMap());
+                        assertThrows(IllegalStateException.class, () -> request.getParameterMap());
+                    });
         }
     }
 

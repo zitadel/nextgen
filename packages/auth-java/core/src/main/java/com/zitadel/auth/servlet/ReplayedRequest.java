@@ -30,6 +30,7 @@ final class ReplayedRequest extends HttpServletRequestWrapper {
     private Body stream;
     private BufferedReader reader;
     private Map<String, String[]> parameters;
+    private boolean refused;
 
     ReplayedRequest(HttpServletRequest request, byte[] read) {
         super(request);
@@ -121,6 +122,9 @@ final class ReplayedRequest extends HttpServletRequestWrapper {
     }
 
     private Params form() {
+        if (refused) {
+            throw new IllegalStateException("the form is too large");
+        }
         byte[] body;
         try {
             body = getInputStream().readNBytes(MAX_FORM_BYTES + 1);
@@ -130,6 +134,7 @@ final class ReplayedRequest extends HttpServletRequestWrapper {
         if (body.length > MAX_FORM_BYTES
                 || body.length - new String(body, StandardCharsets.ISO_8859_1).replace("&", "").length()
                         >= MAX_FORM_PARAMETERS) {
+            refused = true;
             throw new IllegalStateException("the form is too large");
         }
         return Params.parse(new String(body, charset()));
