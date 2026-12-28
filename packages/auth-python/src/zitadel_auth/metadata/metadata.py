@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from typing import Any
 from urllib.parse import urlsplit
 
-from zitadel_auth.failure.failure import ZitadelAuthError
+from zitadel_auth.failure.failure import ZitadelAuthError, config_invalid
 from zitadel_auth.internal.text import is_secure_url, origin, parse_json, to_json
 from zitadel_auth.port.port import ZitadelServices
 from zitadel_auth.port.web import Headers, Request, fetch
@@ -68,6 +68,10 @@ def parse_server_metadata(document: Any, issuer: str) -> ZitadelServerMetadata:
     if not isinstance(document, dict):
         raise ZitadelAuthError("server_refused")
     if document.get("issuer") != issuer:
+        named = document.get("issuer")
+        # The same issuer written with or without a trailing slash is a configuration error.
+        if isinstance(named, str) and named.rstrip("/") == issuer.rstrip("/"):
+            raise config_invalid("issuer")
         raise ZitadelAuthError("issuer_mismatch")
     found: dict[str, Any] = {}
     for name, wire in _FIELDS.items():

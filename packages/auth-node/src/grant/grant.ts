@@ -544,10 +544,15 @@ export class ZitadelTokenClient {
     if (response.ok && (parsed !== undefined || empty)) {
       return parsed ?? {};
     }
+    const consent = parsed?.error === "consent_required";
+    const consentUrl = parsed?.consent_url;
+    const consentCause = parsed?.cause;
     const info = {
       serverError: typeof parsed?.error === "string" ? parsed.error : undefined,
       serverDescription:
         typeof parsed?.error_description === "string" ? parsed.error_description : undefined,
+      consentUrl: consent && typeof consentUrl === "string" ? consentUrl : undefined,
+      consentCause: consent && typeof consentCause === "string" ? consentCause : undefined,
     };
     const down = response.status >= 500 || response.status === 429 || response.ok;
     throw new ZitadelAuthError(down ? "server_unavailable" : "server_refused", {}, info);

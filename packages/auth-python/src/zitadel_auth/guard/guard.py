@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import re
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field, replace
@@ -20,6 +21,8 @@ from zitadel_auth.session.session import (
 )
 from zitadel_auth.session.sources import with_cookies
 from zitadel_auth.telemetry.telemetry import ZitadelAttributes, observe
+
+_log = logging.getLogger("zitadel_auth")
 
 
 @dataclass
@@ -165,6 +168,8 @@ def decide(guard: ZitadelGuard, request: Request) -> ZitadelGuardResult:
         attributes[ZitadelAttributes.GUARD_RESULT] = result.kind
         if result.kind == "refuse":
             attributes[ZitadelAttributes.ERROR_CODE] = result.code
+            # Only the code and the status: a cause can hold a token or a secret.
+            _log.info("zitadel_auth: refused %s (%s)", result.code, result.status)
         return result
 
 

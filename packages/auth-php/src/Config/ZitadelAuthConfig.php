@@ -50,7 +50,8 @@ final readonly class ZitadelAuthConfig
      *                                    proxy that writes them
      * @param \DateInterval|null $proxyTimeout the time limit of a call of the hosted mode, 5 seconds by
      *                                         default. The PSR-18 client applies it.
-     * @throws ZitadelConfigInvalidException when a value is wrong or missing
+     * @throws ZitadelConfigInvalidException when a value is wrong or missing. Protecting an API or an
+     *                                       MCP server needs no client; login, logout and the service tokens do.
      */
     public function __construct(
         ZitadelIssuer|string $issuer,
@@ -71,9 +72,6 @@ final readonly class ZitadelAuthConfig
     ) {
         if ($this->hosted() && $projectSecret === null) {
             throw new ZitadelConfigInvalidException('projectSecret', 'is required for the hosted login');
-        }
-        if (!$this->hosted() && $clientId === null) {
-            throw new ZitadelConfigInvalidException('clientId', 'is required');
         }
         $this->loginPath = $loginPath === '' ? self::DEFAULT_LOGIN_PATH : $loginPath;
         if (self::parseLocalPath($this->loginPath) === null) {
@@ -96,6 +94,12 @@ final readonly class ZitadelAuthConfig
         }
         $this->issuer = is_string($issuer) ? new ZitadelIssuer($issuer) : $issuer;
         $this->redirectUrl = $redirectUrl === null ? null : self::redirect($redirectUrl);
+        if ($clientId === null && !$this->hosted() && $clientSecret !== null) {
+            throw new ZitadelConfigInvalidException('clientSecret', 'needs a clientId');
+        }
+        if ($clientId === null && !$this->hosted() && $this->redirectUrl !== null) {
+            throw new ZitadelConfigInvalidException('clientId', 'is required for web login');
+        }
         if ($this->redirectUrl === null && !$this->hosted() && ($secrets !== [] || $lifetime !== null)) {
             throw new ZitadelConfigInvalidException('redirectUrl', 'is required for web login');
         }
@@ -174,17 +178,20 @@ final readonly class ZitadelAuthConfig
             );
         }
         $issuer = self::required($env, 'ZITADEL_ISSUER');
-        $clientId = self::required($env, 'ZITADEL_CLIENT_ID');
+        $web = ['ZITADEL_REDIRECT_URL', 'ZITADEL_SECRET', 'ZITADEL_SESSION_IDLE', 'ZITADEL_SESSION_MAX'];
+        // Protecting an API needs no client, so the client is read only when it is set or web login needs it.
+        $clientId = isset($env['ZITADEL_CLIENT_ID']) || array_intersect_key($env, array_flip($web)) !== []
+            ? new ZitadelClientId(self::required($env, 'ZITADEL_CLIENT_ID'))
+            : null;
         // A set but empty secret must not turn the application into a public client.
         $clientSecret = isset($env['ZITADEL_CLIENT_SECRET'])
             ? new ZitadelSecret(self::required($env, 'ZITADEL_CLIENT_SECRET'))
             : null;
 
-        $web = ['ZITADEL_REDIRECT_URL', 'ZITADEL_SECRET', 'ZITADEL_SESSION_IDLE', 'ZITADEL_SESSION_MAX'];
         if (array_intersect_key($env, array_flip($web)) === []) {
             return new self(
                 $issuer,
-                new ZitadelClientId($clientId),
+                $clientId,
                 $clientSecret,
                 scopes: $scopes,
                 defaultReturnTo: $defaultReturnTo,
@@ -211,7 +218,7 @@ final readonly class ZitadelAuthConfig
 
         return new self(
             $issuer,
-            new ZitadelClientId($clientId),
+            $clientId,
             $clientSecret,
             $redirectUrl,
             $secrets,

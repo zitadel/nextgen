@@ -76,6 +76,8 @@ export interface ZitadelErrorInfo {
   readonly standard?: string | undefined;
   readonly serverError?: string | undefined;
   readonly serverDescription?: string | undefined;
+  readonly consentUrl?: string | undefined;
+  readonly consentCause?: string | undefined;
 }
 
 const statuses: Partial<Record<ZitadelErrorCode, 400 | 401 | 403 | 429 | 502 | 503>> = {
@@ -125,6 +127,14 @@ export class ZitadelAuthError<C extends ZitadelErrorCode = ZitadelErrorCode> ext
   readonly serverError: string | undefined;
   readonly serverDescription: string | undefined;
   /**
+   * The page where the user gives consent, from a `consent_required` answer.
+   */
+  readonly consentUrl: string | undefined;
+  /**
+   * The reason of a `consent_required` answer, as the server wrote it.
+   */
+  readonly consentCause: string | undefined;
+  /**
    * True means that the same call can work later.
    */
   readonly temporary: boolean;
@@ -144,6 +154,8 @@ export class ZitadelAuthError<C extends ZitadelErrorCode = ZitadelErrorCode> ext
     this.standard = info.standard;
     this.serverError = info.serverError;
     this.serverDescription = info.serverDescription;
+    this.consentUrl = info.consentUrl;
+    this.consentCause = info.consentCause;
     this.temporary = temporaryCodes.has(code);
     Object.defineProperty(this, brand, { value: true });
   }

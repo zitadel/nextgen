@@ -487,6 +487,12 @@ class ZitadelMcpEndpoint:
     ) -> ZitadelUrlQuestionState:
         return self._questions.ask(context, question)
 
+    def ask_consent(
+        self, context: ZitadelToolContext, error: ZitadelAuthError
+    ) -> ZitadelUrlQuestionState:
+        """Offers the consent page of a consent_required error as URL mode elicitation."""
+        return self._questions.consent(context, error)
+
     def url_answer(self, request: Request) -> ZitadelUrlAnswer:
         return self._questions.answer(request)
 

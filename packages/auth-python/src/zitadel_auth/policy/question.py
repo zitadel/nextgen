@@ -124,6 +124,45 @@ class ZitadelUrlQuestions:
             },
         )
 
+    def consent(
+        self, context: ZitadelToolContext, error: ZitadelAuthError
+    ) -> ZitadelUrlQuestionState:
+        """Offers the consent page of a consent_required error. The link is never fetched, and
+        only an https link on the login server or on a listed origin is offered."""
+        link = error.consent_url
+        if link is None:
+            raise error
+        parts = urlsplit(link)
+        allowed = {origin(self._auth.config.issuer)}
+        allowed.update(origin(one) for one in self._auth.options.consent_origins)
+        if (
+            parts.scheme != "https"
+            or not parts.hostname
+            or "@" in parts.netloc
+            or origin(link) not in allowed
+        ):
+            raise error
+        if not context.opens_links:
+            text = "Consent is needed. Give your consent in the login, then try again."
+            return ZitadelUrlQuestionState(
+                False, {"content": [{"type": "text", "text": text}], "isError": True}
+            )
+        digest = hashlib.sha256(link.encode()).hexdigest()[:32]
+        params = {
+            "mode": "url",
+            "message": "Give your consent to continue.",
+            "url": link,
+            "elicitationId": digest,
+        }
+        return ZitadelUrlQuestionState(
+            False,
+            {
+                "resultType": "input_required",
+                "inputRequests": {"url": {"method": "elicitation/create", "params": params}},
+                "requestState": digest,
+            },
+        )
+
     def answer(self, request: Request) -> ZitadelUrlAnswer:
         sealed = next(iter(request.query.get("question", [])), None)
         plain = self._sealer().open("mcp-question", sealed) if sealed else None

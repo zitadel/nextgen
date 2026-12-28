@@ -46,6 +46,10 @@ interface Checked {
   readonly principal: ZitadelPrincipal;
   readonly session: ZitadelUserSession | undefined;
   /**
+   * The instance whose guard found the caller. Only its guards reuse the caller.
+   */
+  readonly owner: object | undefined;
+  /**
    * The guards that authenticated and passed, each with what it found.
    */
   readonly passed: ReadonlyMap<ZitadelGuard, ZitadelProceed>;
@@ -64,6 +68,13 @@ function authenticating(guard: ZitadelGuard): ZitadelGuard {
   return inner === undefined ? guard : authenticating(inner);
 }
 
+// The guards of each instance share its parts, so the parts name the instance.
+const owners = new WeakMap<ZitadelGuard, object>();
+
+function ownerOf(guard: ZitadelGuard): object | undefined {
+  return owners.get(authenticating(guard));
+}
+
 // The decision of the inner guard. Inside ZitadelAllGuards a guard that already
 // passed does not run again, because a proof works once.
 function current(
@@ -78,11 +89,12 @@ function current(
       return Promise.resolve(passed);
     }
     const { principal, session } = checked;
-    // A login guard only reads the session, which an earlier one did.
-    if (first instanceof ZitadelLoginGuard) {
+    const sameInstance = checked.owner !== undefined && checked.owner === ownerOf(first);
+    // A login guard only reads the session, which an earlier guard of the same instance did.
+    if (sameInstance && first instanceof ZitadelLoginGuard) {
       return Promise.resolve({ kind: "proceed", principal, session });
     }
-    if (first instanceof ZitadelRejectGuard && first.repeats(session)) {
+    if (sameInstance && first instanceof ZitadelRejectGuard && first.repeats(session)) {
       return first.again(request, principal, session);
     }
   }
@@ -160,6 +172,7 @@ export class ZitadelLoginGuard implements ZitadelGuard {
     parts: ZitadelGuardParts,
     options: { readonly signIn?: ZitadelSignInOptions | undefined } = {},
   ) {
+    owners.set(this, parts);
     // Only the login page of the hosted mode reads the sign-in options.
     only(options, parts.loginPath === undefined ? [] : ["signIn"]);
     this.#parts = options.signIn === undefined ? parts : { ...parts, signIn: options.signIn };
@@ -335,6 +348,7 @@ export class ZitadelRejectGuard implements ZitadelGuard {
   readonly #options: ZitadelRejectOptions;
 
   constructor(parts: ZitadelGuardParts, options: ZitadelRejectOptions = {}) {
+    owners.set(this, parts);
     only(options, rejectOptions);
     this.#parts = parts;
     this.#options = options;
@@ -709,6 +723,7 @@ export class ZitadelAllGuards implements ZitadelGuard {
     // Only what the guards of this All found, never what a middleware put there.
     let principal: ZitadelPrincipal | undefined;
     let session: ZitadelUserSession | undefined;
+    let owner = checked?.owner;
     const headers = new Headers();
     for (const guard of this.#guards) {
       const inner = {
@@ -723,6 +738,9 @@ export class ZitadelAllGuards implements ZitadelGuard {
       if (result.kind !== "proceed") {
         return result;
       }
+      if (principal === undefined && result.principal !== undefined) {
+        owner ??= ownerOf(guard);
+      }
       principal ??= result.principal;
       session ??= result.session;
       const passed = new Map(checked?.passed);
@@ -735,7 +753,7 @@ export class ZitadelAllGuards implements ZitadelGuard {
         });
       }
       if (principal !== undefined) {
-        checked = { principal, session, passed };
+        checked = { principal, session, passed, owner };
       }
       result.headers?.forEach((value, name) => void headers.append(name, value));
     }

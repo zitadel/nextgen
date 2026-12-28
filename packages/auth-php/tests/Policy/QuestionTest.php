@@ -8,12 +8,14 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Zitadel\Auth\Failure\ZitadelCallbackInvalidException;
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
 use Zitadel\Auth\Failure\ZitadelPermissionMissingException;
+use Zitadel\Auth\Failure\ZitadelServerRefusedException;
 use Zitadel\Auth\Identifier\ZitadelResourceUrl;
 use Zitadel\Auth\Policy\ZitadelMcpEndpoint;
 use Zitadel\Auth\Policy\ZitadelUrlAnswer;
 use Zitadel\Auth\Policy\ZitadelUrlQuestion;
 use Zitadel\Auth\Session\ZitadelUserSession;
 use Zitadel\Auth\Tests\McpTestCase;
+use Zitadel\Auth\ZitadelAuthOptions;
 
 final class QuestionTest extends McpTestCase
 {
@@ -32,6 +34,51 @@ final class QuestionTest extends McpTestCase
         yield 'an answer under one issuer does not answer another' => [static fn(self $t) => $t->answerUnderOneIssuerDoesNotAnswerTheOther()];
         foreach (self::bad() as $name => $row) {
             yield 'path: ' . self::named($name, $row) => [static fn(self $t) => $t->allowsOnlyALocalPath(...$row)];
+        }
+        yield 'consent on the login server asks the user' => [static fn(self $t) => $t->asksForConsentOnAnAllowedLink()];
+        yield 'consent on another origin is refused' => [static fn(self $t) => $t->refusesAConsentLinkOnAnotherOrigin()];
+        yield 'consent without URL mode says nothing of the link' => [static fn(self $t) => $t->refusesConsentWithoutUrlMode()];
+    }
+
+    private function asksForConsentOnAnAllowedLink(): void
+    {
+        $link = $this->issuer->issuer->value . '/consent?id=1';
+        $asked = $this->endpoint()->askConsent($this->context('u', true), new ZitadelServerRefusedException('refused', serverError: 'consent_required', consentUrl: $link));
+
+        self::assertFalse($asked->answered);
+        self::assertStringContainsString($link, json_encode($asked->result(), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
+
+        $listed = 'https://consent.example.com/page';
+        $options = new ZitadelAuthOptions(clock: $this->clock, consentOrigins: ['https://consent.example.com']);
+        $endpoint = new ZitadelMcpEndpoint($this->auth($options), $this->catalog(), new ZitadelResourceUrl(self::URL));
+        $offered = $endpoint->askConsent($this->context('u', true), new ZitadelServerRefusedException('refused', consentUrl: $listed));
+
+        self::assertFalse($offered->answered);
+        self::assertStringContainsString($listed, json_encode($offered->result(), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
+    }
+
+    private function refusesAConsentLinkOnAnotherOrigin(): void
+    {
+        $endpoint = new ZitadelMcpEndpoint($this->auth(), $this->catalog(), new ZitadelResourceUrl(self::URL));
+        $other = new ZitadelServerRefusedException('refused', consentUrl: 'https://evil.example.com/consent');
+        $this->throws(ZitadelServerRefusedException::class, fn() => $endpoint->askConsent($this->context('u', true), $other));
+
+        $http = new ZitadelServerRefusedException('refused', consentUrl: 'http://' . substr($this->issuer->issuer->value, 8) . '/consent');
+        $this->throws(ZitadelServerRefusedException::class, fn() => $endpoint->askConsent($this->context('u', true), $http));
+
+        $login = new ZitadelServerRefusedException('refused', consentUrl: 'https://u:p@' . substr($this->issuer->issuer->value, 8) . '/consent');
+        $this->throws(ZitadelServerRefusedException::class, fn() => $endpoint->askConsent($this->context('u', true), $login));
+    }
+
+    private function refusesConsentWithoutUrlMode(): void
+    {
+        $link = $this->issuer->issuer->value . '/consent?id=1';
+        $error = new ZitadelServerRefusedException('refused', serverError: 'consent_required', consentUrl: $link);
+        try {
+            $this->endpoint()->askConsent($this->context('u'), $error);
+            self::fail('A consent page was offered to a client without URL mode.');
+        } catch (ZitadelPermissionMissingException $e) {
+            self::assertStringNotContainsString($link, $e->getMessage());
         }
     }
 

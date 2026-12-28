@@ -21,7 +21,7 @@ final readonly class ZitadelPolicy implements \JsonSerializable
 
     /**
      * @param list<string> $scopes all of them are needed
-     * @param list<string> $roles one of them is needed, in the active team
+     * @param list<string> $roles all of them are needed, in the active team
      * @param bool $public needs no token; no other value can be set with it
      * @param list<ZitadelPrincipalKind> $callers narrows the callers of the endpoint
      * @param bool|null $visibleToEveryone who sees the entry in a list: every caller, or only one

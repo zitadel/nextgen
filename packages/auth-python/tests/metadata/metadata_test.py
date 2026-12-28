@@ -50,13 +50,24 @@ _FILE = {
             "error": None,
         },
         {
-            "name": "other issuer",
+            "name": "trailing slash",
             "issuer": "https://zitadel.example.com",
             "document": {
                 "issuer": "https://zitadel.example.com/",
                 "authorization_endpoint": "https://zitadel.example.com//oauth/v2/authorize",
                 "token_endpoint": "https://zitadel.example.com//oauth/v2/token",
                 "jwks_uri": "https://zitadel.example.com//oauth/v2/keys",
+            },
+            "error": "config_invalid",
+        },
+        {
+            "name": "other issuer",
+            "issuer": "https://zitadel.example.com",
+            "document": {
+                "issuer": "https://other.example.com",
+                "authorization_endpoint": "https://other.example.com/oauth/v2/authorize",
+                "token_endpoint": "https://other.example.com/oauth/v2/token",
+                "jwks_uri": "https://other.example.com/oauth/v2/keys",
             },
             "error": "issuer_mismatch",
         },

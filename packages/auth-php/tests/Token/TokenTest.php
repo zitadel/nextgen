@@ -438,6 +438,26 @@ final class TokenTest extends AuthTestCase
         }
     }
 
+    public function testAConsentRequiredKeepsItsLinkAndCause(): void
+    {
+        $auth = $this->auth();
+        $resource = self::PAYROLL . '/a?b=1';
+        $session = $this->logInFor($auth, ['https://api.test', $resource]);
+        $this->issuer->answer('/token', [
+            'error' => 'consent_required',
+            'consent_url' => 'https://id.example.com/consent?id=1',
+            'cause' => 'scope',
+        ], 400);
+
+        try {
+            $auth->tokens->accessTokenFor($session, new ZitadelResourceUrl($resource));
+            self::fail('A token was given.');
+        } catch (ZitadelServerRefusedException $e) {
+            self::assertSame('https://id.example.com/consent?id=1', $e->consentUrl);
+            self::assertSame('scope', $e->consentCause);
+        }
+    }
+
     /** @return iterable<string, array{bool, string, class-string, ?string}> */
     public static function withoutAGrant(): iterable
     {
