@@ -39,26 +39,7 @@ class TokenTest {
     }
 
     @Test
-    void renewsAsTheSharedVectors() {
-        for (var one : com.zitadel.auth.Vectors.cases("refresh", "cases")) {
-            Map<String, Object> c = one.map();
-            issuer.answer("/token", (int) Vectors.number(c.get("status")), Json.write(c.get("body")));
-            var auth = auth(false);
-            var renewer = new ZitadelTokenRenewer(auth.tokenClient(),
-                    new com.zitadel.auth.credential.ZitadelSealer(auth.config().secrets()), auth.services());
-            if (c.get("error") == null) {
-                assertEquals("new", renewer.renew(set()).accessToken().reveal(), Vectors.text(c.get("name")));
-            } else {
-                var thrown = assertThrows(ZitadelAuthException.class, () -> renewer.renew(set()),
-                        Vectors.text(c.get("name")));
-                assertEquals(c.get("error"), thrown.code().wire(), Vectors.text(c.get("name")));
-            }
-            one.passed();
-        }
-    }
-
-    @Test
-    void checksTheSharedAudiences() {
+    void resourceVectorAudiences() {
         for (var one : com.zitadel.auth.Vectors.cases("resources", "audience")) {
             Map<String, Object> c = one.map();
             var resource = ZitadelResourceUrl.of(Vectors.text(c.get("resource")));
@@ -83,5 +64,156 @@ class TokenTest {
             assertEquals(c.get("accepted"), accepted, Vectors.text(c.get("name")));
             one.passed();
         }
+    }
+
+    private static final String PAYROLL = "https://payroll.example.com";
+
+    private ZitadelUserSession session(String refresh, String project) {
+        var resources = new java.util.LinkedHashMap<ZitadelResourceUrl, ZitadelProjectId>();
+        resources.put(ZitadelResourceUrl.of(PAYROLL), project == null ? null : ZitadelProjectId.of(project));
+        return ZitadelUserSession.builder().id("s1").userId("ada")
+                .tokens(new ZitadelTokenSet(ZitadelAccessToken.of("access"), null,
+                        refresh == null ? null : ZitadelRefreshToken.of(refresh), null, List.of()))
+                .requestedResources(resources).createdAt(clock.now()).lastUsed(clock.now()).clock(clock).build();
+    }
+
+    private void answering(String access) {
+        issuer.answer("/token", 200, Json.write(Map.of("access_token", access, "token_type", "Bearer", "expires_in",
+                3600, "refresh_token", "rotated")));
+    }
+
+    @Test
+    void serviceTokensAreCachedUntilTheyExpire() {
+        var tokens = auth(false).tokens();
+        var resource = ZitadelResourceUrl.of("https://api.example.com");
+        answering(issuer.sign(Map.of("aud", "a", "jti", "1")));
+        var source = tokens.service(null, resource, null, null);
+        var first = source.token().reveal();
+        answering(issuer.sign(Map.of("aud", "a", "jti", "2")));
+        assertEquals(first, source.token().reveal());
+        assertEquals(first, tokens.service(null, resource, null, null).token().reveal());
+        clock.advance(java.time.Duration.ofHours(2));
+        assertNotEquals(first, source.token().reveal());
+    }
+
+    @Test
+    void assertionAndRevoke() {
+        var tokens = auth(false).tokens();
+        var signer = com.zitadel.auth.TestKeys.signer();
+        answering("assertion-token");
+        assertEquals("assertion-token", tokens.assertion("robot", signer, null, null, null).token().reveal());
+        assertThrows(ZitadelAuthException.class, () -> tokens.assertion("", signer, null, null, null));
+        issuer.answer("/revoke", 200, "{}");
+        var before = issuer.requests().size();
+        try {
+            tokens.revoke(ZitadelRefreshToken.of("r"));
+        } catch (ZitadelAuthException e) {
+            assertEquals("server_refused", e.code().wire());
+            assertEquals(before, issuer.requests().size());
+        }
+    }
+
+    @Test
+    void accessTokenForAnotherAPI() {
+        var tokens = auth(false).tokens();
+        var resource = ZitadelResourceUrl.of(PAYROLL);
+        assertEquals("login_required", assertThrows(ZitadelAuthException.class,
+                () -> tokens.accessTokenFor(session(null, null), resource)).code().wire());
+        issuer.answer("/token", 400, "{\"error\":\"invalid_grant\"}");
+        assertEquals("renewal_refused", assertThrows(ZitadelAuthException.class,
+                () -> tokens.accessTokenFor(session("unknown", null), resource)).code().wire());
+        var held = session("r", null).toBuilder().resourceTokens(Map.of(resource, new ZitadelTokenSet(
+                ZitadelAccessToken.of("payroll"), clock.now().plusSeconds(3600), null, null, List.of()))).build();
+        assertEquals("payroll", tokens.accessTokenFor(held, resource).resourceTokens().get(resource).accessToken()
+                .reveal());
+    }
+
+    @Test
+    void accessTokenForRefusesAResourceThatTheLoginDidNotAskFor() {
+        var tokens = auth(false).tokens();
+        for (var other : List.of("https://other.example.com", PAYROLL + "/")) {
+            assertEquals("config_invalid", assertThrows(ZitadelAuthException.class,
+                    () -> tokens.accessTokenFor(session("r", null), ZitadelResourceUrl.of(other))).code().wire());
+        }
+    }
+
+    @Test
+    void accessTokenForChecksTheAudienceOfANewToken() {
+        record Case(String name, String project, String token, boolean refused) {
+        }
+        for (var c : List.of(new Case("resource", null, issuer.sign(Map.of("aud", List.of(PAYROLL))), false),
+                new Case("other resource", null, issuer.sign(Map.of("aud", "https://other.example.com")), true),
+                new Case("no audience", null, issuer.sign(Map.of("sub", "ada")), true),
+                new Case("project", "287456", issuer.sign(Map.of("aud", List.of("287456"))), false),
+                new Case("other project", "287456", issuer.sign(Map.of("aud", List.of(PAYROLL, "1"))), true),
+                new Case("opaque", null, "opaque-token", false))) {
+            answering(c.token());
+            var resource = ZitadelResourceUrl.of(PAYROLL);
+            ZitadelUserSession next;
+            boolean refused = false;
+            try {
+                next = auth(false).tokens().accessTokenFor(session("r-" + c.name(), c.project()), resource);
+            } catch (ZitadelResourceTokenException e) {
+                next = e.session();
+                refused = true;
+                assertEquals("token_invalid", e.code().wire(), c.name());
+            }
+            assertEquals(c.refused(), refused, c.name());
+            assertEquals(c.token(), next.tokens().accessToken().reveal(), c.name());
+            assertEquals(!c.refused(), next.resourceTokens().containsKey(resource), c.name());
+            assertEquals("rotated", next.tokens().refreshToken().reveal(), c.name());
+        }
+    }
+
+    @Test
+    void onlyZitadelV4NamesTheProjectAndReplacesTheAccessToken() {
+        var access = issuer.sign(Map.of("aud", List.of(PAYROLL)));
+        answering(access);
+        var next = auth(true).tokens().accessTokenFor(session("r", "287456"), ZitadelResourceUrl.of(PAYROLL));
+        assertEquals("access", next.tokens().accessToken().reveal());
+        assertEquals(access, next.resourceTokens().get(ZitadelResourceUrl.of(PAYROLL)).accessToken().reveal());
+    }
+
+    @Test
+    void aResourceWithoutAGrantOnNextgenNeedsALogin() {
+        record Case(boolean v5, String refusal, String code, boolean login) {
+        }
+        int n = 0;
+        for (var c : List.of(new Case(true, "invalid_target", "login_required", true),
+                new Case(true, "invalid_scope", "server_refused", false),
+                new Case(false, "invalid_target", "server_refused", false))) {
+            issuer.answer("/token", 400, "{\"error\":\"" + c.refusal() + "\"}");
+            var auth = auth(c.v5());
+            var error = assertThrows(ZitadelAuthException.class,
+                    () -> auth.tokens().accessTokenFor(session("r" + n, null), ZitadelResourceUrl.of(PAYROLL)));
+            assertEquals(c.code(), error.code().wire(), c.refusal());
+            assertEquals(c.login(), error.loginUrl() != null, c.refusal());
+            if (c.login()) {
+                assertTrue(error.loginUrl().toString().contains("resource=https%3A%2F%2Fpayroll.example.com"),
+                        error.loginUrl().toString());
+            }
+        }
+    }
+
+    @Test
+    void boundTokensAreNotSharedBetweenKeys() {
+        var client = auth(false).tokenClient();
+        var services = com.zitadel.auth.port.ZitadelServices.builder().http(issuer).clock(clock).build();
+        var sealer = new com.zitadel.auth.credential.ZitadelSealer(
+                List.of(com.zitadel.auth.credential.ZitadelSecret.of("0123456789abcdef".repeat(2))));
+        var calls = new java.util.concurrent.atomic.AtomicInteger();
+        java.util.function.Function<com.zitadel.auth.proof.ZitadelProofSender, String> with = sender -> {
+            answering("token-" + calls.incrementAndGet());
+            return new ZitadelTokens(new ZitadelTokens.Settings(client, services, "app", sealer, null, true,
+                    issuer.issuer(), sender, null, null)).service().token().reveal();
+        };
+        var first = new com.zitadel.auth.proof.ZitadelDPoPSender(com.zitadel.auth.TestKeys.signer());
+        var second = new com.zitadel.auth.proof.ZitadelDPoPSender(com.zitadel.auth.TestKeys.signer());
+        var bearer = with.apply(null);
+        var bound = with.apply(first);
+        assertNotEquals(bearer, bound);
+        assertNotEquals(bound, with.apply(second));
+        assertEquals(bound, with.apply(first));
+        assertEquals(bearer, with.apply(null));
     }
 }

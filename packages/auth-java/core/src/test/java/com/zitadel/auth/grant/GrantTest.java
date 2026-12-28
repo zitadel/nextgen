@@ -1,0 +1,238 @@
+package com.zitadel.auth.grant;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import com.zitadel.auth.TestKeys;
+import com.zitadel.auth.Vectors;
+import com.zitadel.auth.credential.ZitadelAccessToken;
+import com.zitadel.auth.credential.ZitadelPublicCredential;
+import com.zitadel.auth.credential.ZitadelRefreshToken;
+import com.zitadel.auth.credential.ZitadelSealer;
+import com.zitadel.auth.credential.ZitadelSecret;
+import com.zitadel.auth.failure.ZitadelAuthException;
+import com.zitadel.auth.failure.ZitadelErrorCode;
+import com.zitadel.auth.identifier.ZitadelClientId;
+import com.zitadel.auth.identifier.ZitadelResourceUrl;
+import com.zitadel.auth.identifier.ZitadelScope;
+import com.zitadel.auth.internal.Json;
+import com.zitadel.auth.internal.Params;
+import com.zitadel.auth.jose.ZitadelJwt;
+import com.zitadel.auth.metadata.ZitadelServerMetadata;
+import com.zitadel.auth.port.ZitadelHttp;
+import com.zitadel.auth.port.ZitadelHttpRequest;
+import com.zitadel.auth.port.ZitadelHttpResponse;
+import com.zitadel.auth.port.ZitadelServices;
+import com.zitadel.auth.proof.ZitadelDPoPSender;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.IntStream;
+import org.junit.jupiter.api.Test;
+
+class GrantTest {
+    private static final String ID = "https://id.example.com";
+
+    private static Map<String, String> form(ZitadelHttpRequest request) {
+        var out = new LinkedHashMap<String, String>();
+        for (var pair : request.text().split("&")) {
+            var parts = pair.split("=", 2);
+            out.put(URLDecoder.decode(parts[0], StandardCharsets.UTF_8),
+                    URLDecoder.decode(parts.length > 1 ? parts[1] : "", StandardCharsets.UTF_8));
+        }
+        return out;
+    }
+
+    private static ZitadelHttpResponse json(int status, String body) {
+        return ZitadelHttpResponse.json(status, body);
+    }
+
+    private static ZitadelTokenClient client(ZitadelHttp http, List<String> algorithms) {
+        var metadata = new ZitadelServerMetadata(ID, null, ID + "/token", null, null, ID + "/revoke", null, null,
+                false, false, algorithms);
+        return new ZitadelTokenClient(() -> metadata, new ZitadelPublicCredential(ZitadelClientId.of("app")),
+                ZitadelServices.builder().http(http).build(), ZitadelClientId.of("app"));
+    }
+
+    private static ZitadelTokenRenewer renewer(ZitadelHttp http) {
+        var client = client(http, null);
+        return new ZitadelTokenRenewer(client, new ZitadelSealer(List.of(ZitadelSecret.of("s".repeat(32)))),
+                client.services());
+    }
+
+    private static ZitadelTokenSet held(String refresh) {
+        return new ZitadelTokenSet(ZitadelAccessToken.of("old"), null, ZitadelRefreshToken.of(refresh), null,
+                List.of());
+    }
+
+    private static ZitadelErrorCode code(org.junit.jupiter.api.function.Executable run) {
+        return assertThrows(ZitadelAuthException.class, run).code();
+    }
+
+    @Test
+    void send() {
+        var client = client((request, timeout) -> {
+            var form = form(request);
+            if (!"app".equals(form.get("client_id")) || !"client_credentials".equals(form.get("grant_type"))
+                    || !"a b".equals(form.get("scope"))) {
+                return json(400, "{\"error\":\"invalid_request\"}");
+            }
+            return json(200, "{\"access_token\":\"at\",\"token_type\":\"bearer\",\"expires_in\":60,\"scope\":\"a b\"}");
+        }, null);
+        var set = client.request(new ZitadelServiceGrant(List.of(ZitadelScope.of("a"), ZitadelScope.of("b")),
+                List.of()));
+        assertEquals("at", set.accessToken().reveal());
+        assertNotNull(set.expiresAt());
+        assertEquals(2, set.scopes().size());
+    }
+
+    @Test
+    void sendRefusals() {
+        for (var body : List.of("{\"access_token\":\"at\",\"token_type\":\"DPoP\"}", "{\"token_type\":\"Bearer\"}")) {
+            assertEquals(ZitadelErrorCode.TOKEN_INVALID, code(() -> client((request, timeout) -> json(200, body), null)
+                    .request(new ZitadelServiceGrant())), body);
+        }
+    }
+
+    @Test
+    void revoke() {
+        var client = client((request, timeout) -> request.url().getPath().equals("/revoke")
+                && "rt".equals(form(request).get("token")) ? ZitadelHttpResponse.of(200)
+                        : json(400, "{\"error\":\"invalid_request\"}"), null);
+        new ZitadelRevocation(client).revoke(ZitadelRefreshToken.of("rt"));
+    }
+
+    @Test
+    void renewOnceForParallelCallers() {
+        var calls = new AtomicInteger();
+        var renewer = renewer((request, timeout) -> {
+            calls.incrementAndGet();
+            return json(200, "{\"access_token\":\"new\",\"token_type\":\"Bearer\",\"refresh_token\":\"next\"}");
+        });
+        IntStream.range(0, 20).parallel()
+                .forEach(i -> assertEquals("next", renewer.renew(held("old")).refreshToken().reveal()));
+        assertEquals(1, calls.get());
+    }
+
+    @Test
+    void renewRefused() {
+        for (var error : List.of("invalid_grant", "invalid_request")) {
+            var renewer = renewer((request, timeout) -> json(400, "{\"error\":\"" + error + "\"}"));
+            assertEquals(ZitadelErrorCode.RENEWAL_REFUSED, code(() -> renewer.renew(held("old"))), error);
+        }
+        var down = renewer((request, timeout) -> ZitadelHttpResponse.of(503));
+        assertEquals(ZitadelErrorCode.SERVER_UNAVAILABLE, code(() -> down.renew(held("old"))));
+    }
+
+    @Test
+    void parameters() {
+        Params code = new ZitadelCodeGrant("c", "v", "r", List.of()).parameters();
+        assertEquals("v", code.get("code_verifier"));
+        assertNull(code.get("resource"));
+        assertEquals(ZitadelErrorCode.LOGIN_REQUIRED, code(() -> new ZitadelRefreshGrant(null).parameters()));
+        var signer = TestKeys.signer();
+        var assertion = new ZitadelAssertionGrant(signer, "u", ID, List.of(), null).parameters().get("assertion");
+        assertEquals("u", ZitadelJwt.peek(assertion).text("sub"));
+        assertEquals(ID, ZitadelJwt.peek(assertion).text("aud"));
+        assertEquals(ZitadelErrorCode.CONFIG_INVALID,
+                code(() -> new ZitadelAssertionGrant(null, null, null, List.of(), null).parameters()));
+    }
+
+    @Test
+    void renewTwoAPIsWithOneUseRefreshTokens() {
+        var count = new AtomicInteger();
+        var renewer = renewer((request, timeout) -> {
+            synchronized (count) {
+                var form = form(request);
+                var valid = "r" + count.get();
+                if (!valid.equals(form.get("refresh_token"))) {
+                    return json(400, "{\"error\":\"invalid_grant\"}");
+                }
+                return json(200, Json.write(Map.of("access_token", form.get("resource"), "token_type", "Bearer",
+                        "refresh_token", "r" + count.incrementAndGet())));
+            }
+        });
+        IntStream.range(0, 20).parallel().forEach(i -> {
+            var resource = i % 2 == 0 ? "https://a" : "https://b";
+            assertEquals(resource,
+                    renewer.renew(held("r0"), ZitadelResourceUrl.of(resource)).accessToken().reveal());
+        });
+        assertEquals(2, count.get());
+    }
+
+    @Test
+    void refreshVectors() {
+        for (var one : Vectors.cases("refresh", "cases")) {
+            var c = one.map();
+            var renewer = renewer((request, timeout) -> json((int) Vectors.number(c.get("status")),
+                    Json.write(c.get("body"))));
+            if (c.get("error") == null) {
+                assertEquals("new", renewer.renew(held("old")).accessToken().reveal(), Vectors.text(c.get("name")));
+            } else {
+                assertEquals(c.get("error"), code(() -> renewer.renew(held("old"))).wire(),
+                        Vectors.text(c.get("name")));
+            }
+            one.passed();
+        }
+    }
+
+    private static ZitadelTokenClient dpop(List<String> algorithms, ZitadelHttp http) {
+        return client(http, algorithms).withDpop(new ZitadelDPoPSender(TestKeys.signer()));
+    }
+
+    private static String answer(String token, String type) {
+        return "{\"access_token\":\"" + token + "\",\"token_type\":\"" + type + "\"}";
+    }
+
+    @Test
+    void aDPoPTokenRequest() {
+        var calls = new AtomicInteger();
+        var client = dpop(List.of("ES256"), (request, timeout) -> {
+            if (request.url().getPath().equals("/revoke")) {
+                return ZitadelHttpResponse.of(request.header("dpop") == null ? 200 : 400);
+            }
+            calls.incrementAndGet();
+            var proof = ZitadelJwt.peek(request.header("dpop"));
+            if (!"POST".equals(proof.text("htm")) || !proof.text("htu").endsWith("/token") || proof.get("ath") != null) {
+                return json(400, "{\"error\":\"invalid_dpop_proof\"}");
+            }
+            if (!"n-1".equals(proof.text("nonce"))) {
+                return json(400, "{\"error\":\"use_dpop_nonce\"}").withHeader("dpop-nonce", "n-1");
+            }
+            return json(200, answer("at", "DPoP"));
+        });
+        for (var want : List.of(2, 3)) {
+            assertEquals("at", client.request(new ZitadelServiceGrant()).accessToken().reveal());
+            assertEquals(want, calls.get());
+        }
+        client.withCredential(new ZitadelPublicCredential(ZitadelClientId.of("other")))
+                .request(new ZitadelServiceGrant());
+        new ZitadelRevocation(client).revoke(ZitadelAccessToken.of("at"));
+    }
+
+    @Test
+    void aDPoPClientNeverTakesABearerToken() {
+        var calls = new AtomicInteger();
+        ZitadelHttp bearer = (request, timeout) -> {
+            calls.incrementAndGet();
+            return json(200, answer("at", "Bearer"));
+        };
+        assertEquals(ZitadelErrorCode.PROOF_INVALID,
+                code(() -> dpop(List.of("ES256"), bearer).request(new ZitadelServiceGrant())));
+        for (var algorithms : java.util.Arrays.asList(null, List.of("EdDSA"))) {
+            calls.set(0);
+            assertEquals(ZitadelErrorCode.SERVER_REFUSED,
+                    code(() -> dpop(algorithms, bearer).request(new ZitadelServiceGrant())));
+            assertEquals(0, calls.get());
+        }
+        calls.set(0);
+        var asking = dpop(List.of("ES256"), (request, timeout) -> {
+            calls.incrementAndGet();
+            return json(400, "{\"error\":\"use_dpop_nonce\"}").withHeader("dpop-nonce", "n");
+        });
+        assertEquals(ZitadelErrorCode.SERVER_REFUSED, code(() -> asking.request(new ZitadelServiceGrant())));
+        assertEquals(2, calls.get());
+    }
+}

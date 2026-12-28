@@ -12,6 +12,12 @@ protection, webhooks, MCP server authorization and the MCP client.
 Examples: [web](examples/web), [API](examples/api), [hosted](examples/hosted), [MCP](examples/mcp)
 (`make check` in `examples/mcp` needs Docker).
 
+Guides: [getting started](docs/getting-started.md), [login](docs/login.md), [sessions](docs/sessions.md),
+[logout](docs/logout.md), [guards](docs/guards.md), [API protection](docs/api-protection.md), [tokens](docs/tokens.md),
+[permission](docs/permission.md), [MCP](docs/mcp.md), [errors](docs/errors.md), [testing](docs/testing.md),
+[your own implementations](docs/own-implementations.md), [stolen token protection](docs/stolen-token-protection.md),
+[web components](docs/web-components.md), [standards](docs/standards.md).
+
 ## Web application
 
 ```java
