@@ -84,6 +84,21 @@ public final class Scenario {
                 .collect(Collectors.joining("; "));
     }
 
+    /** A guarded API call, which fetches the keys on the thread of the guard if it is the first one. */
+    public void call(int port, String resource) throws IOException, InterruptedException {
+        String token = issuer.token(new ZitadelFakeUser("ada", "acme", List.of(), List.of("orders:read"), false),
+                Shop.API);
+        var answer = send(to(port, resource).header("authorization", "Bearer " + token));
+        assertEquals(200, answer.statusCode(), answer.body());
+        assertEquals("ada", answer.body());
+        assertNeverOnAnEventLoop();
+    }
+
+    private void assertNeverOnAnEventLoop() {
+        assertTrue(!threads.isEmpty() && threads.stream().noneMatch(name -> name.contains("eventloop")),
+                threads.toString());
+    }
+
     public void run(int port) throws IOException, InterruptedException {
         var guarded = send(to(port, "/profile"));
         assertTrue(guarded.statusCode() == 302 || guarded.statusCode() == 303, "guarded: " + guarded.statusCode());
@@ -122,8 +137,11 @@ public final class Scenario {
         var out = send(to(port, "/auth/logout").header("origin", "http://127.0.0.1").header("cookie", pairs(done))
                 .POST(HttpRequest.BodyPublishers.noBody()));
         assertEquals(303, out.statusCode());
-
-        assertTrue(!threads.isEmpty() && threads.stream().noneMatch(name -> name.contains("eventloop")),
-                threads.toString());
+        // A form, which a route has to read too.
+        var back = send(to(port, "/auth/logout").header("origin", "http://127.0.0.1")
+                .header("content-type", "application/x-www-form-urlencoded")
+                .POST(HttpRequest.BodyPublishers.ofString("return_to=%2Fprofile")));
+        assertEquals(303, back.statusCode());
+        assertNeverOnAnEventLoop();
     }
 }

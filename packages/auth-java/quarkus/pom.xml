@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent><groupId>com.zitadel</groupId><artifactId>auth-parent</artifactId><version>0.1.0</version></parent>
+  <artifactId>auth-quarkus</artifactId>
+  <name>ZITADEL Auth for Quarkus</name>
+  <dependencyManagement><dependencies>
+    <dependency><groupId>io.quarkus.platform</groupId><artifactId>quarkus-bom</artifactId><version>${quarkus.version}</version><type>pom</type><scope>import</scope></dependency>
+  </dependencies></dependencyManagement>
+  <dependencies>
+    <dependency><groupId>com.zitadel</groupId><artifactId>auth-jaxrs</artifactId><version>${project.version}</version></dependency>
+    <dependency><groupId>io.quarkus</groupId><artifactId>quarkus-rest</artifactId><scope>provided</scope></dependency>
+  </dependencies>
+  <build><plugins>
+    <!-- Quarkus finds beans and providers of a jar only with an index. -->
+    <plugin><groupId>io.smallrye</groupId><artifactId>jandex-maven-plugin</artifactId><version>3.5.3</version>
+      <executions><execution><goals><goal>jandex</goal></goals></execution></executions></plugin>
+  </plugins></build>
+</project>
