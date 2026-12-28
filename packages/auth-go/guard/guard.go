@@ -201,7 +201,6 @@ func setCookie(w http.ResponseWriter, r *http.Request, c *http.Cookie) {
 func (r ZitadelGuardResult) Context(ctx context.Context) context.Context {
 	if p, ok := r.Principal(); ok {
 		ctx = requestctx.WithApproved(requestctx.WithPrincipal(ctx, p), p)
-		// A session of an earlier step is not that of a caller with a token.
 		if _, session := r.Session(); !session {
 			ctx = requestctx.WithSession(ctx, nil)
 		}
