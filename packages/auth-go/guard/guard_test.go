@@ -325,11 +325,15 @@ func TestBearerToken(t *testing.T) {
 	if v, ok, err := guard.BearerToken(r); v != "abc" || !ok || err != nil {
 		t.Fatal(v, ok, err)
 	}
-	for _, header := range []string{"Bearer ", "Bearer a b", "Bearer a,b"} {
+	for _, header := range []string{"Bearer ", "Bearer a b", "Bearer a,b", "Bearer a%b"} {
 		r.Header.Set("Authorization", header)
 		if _, _, err := guard.BearerToken(r); err == nil {
 			t.Error(header)
 		}
+	}
+	r.Header.Set("Authorization", "Bearer a.b-c_d~e+f/g==")
+	if v, ok, err := guard.BearerToken(r); v != "a.b-c_d~e+f/g==" || !ok || err != nil {
+		t.Fatal(v, ok, err)
 	}
 	r.Header.Set("Authorization", "Basic abc")
 	if _, ok, err := guard.BearerToken(r); ok || err != nil {

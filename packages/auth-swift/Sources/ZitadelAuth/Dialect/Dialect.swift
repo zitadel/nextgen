@@ -121,7 +121,9 @@ private func makePrincipal(
     // its introspection has amr and auth_time too. A signed access token of a person has no
     // claim of the login, but its audience holds the ID of the application in client_id.
     // A machine is never in its own audience.
-    let machine = clientId != nil && (clientId == id || clientId == claims["username"]?.string)
+    let machine =
+        clientId != nil
+        && (clientId == id || (clientId == claims["username"]?.string && text(claims["sid"]) == nil))
     let login =
         authTime != nil || text(claims["acr"]) != nil || !texts(claims["amr"]).isEmpty || text(claims["sid"]) != nil
         || (audienceShowsLogin && clientId.map { texts(claims["aud"]).contains($0) } == true)

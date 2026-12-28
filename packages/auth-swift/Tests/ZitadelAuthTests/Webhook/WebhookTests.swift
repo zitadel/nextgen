@@ -55,6 +55,16 @@ private func code(_ verifier: ZitadelWebhookVerifier, _ request: ZitadelHttpRequ
     #expect(await code(verifier, again) == "webhook_invalid")
 }
 
+@Test(arguments: [true, false])
+private func ASignatureAmongManyIsFoundOnlyWhenItMatches(_ valid: Bool) async throws {
+    let setup = Setup()
+    let time = Int(setup.clock.now().timeIntervalSince1970)
+    let good = mac("\(time).1")
+    let near = String(good.dropLast()) + (good.hasSuffix("0") ? "1" : "0")
+    let call = request("t=\(time),v1=\(near),v1=00,v1=\(valid ? good : near)", "1")
+    #expect(await code(try setup.verifier(), call) == (valid ? nil : "webhook_invalid"))
+}
+
 @Test private func AReplayAtTheLastMomentIsRefused() async throws {
     let setup = Setup()
     let verifier = try setup.verifier(replay: replayGuard(setup.clock))

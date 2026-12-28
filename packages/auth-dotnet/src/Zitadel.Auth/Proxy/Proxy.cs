@@ -139,7 +139,7 @@ public sealed partial class ZitadelHostedProxy
         _app = application;
         _loginPath = loginPath ?? ZitadelAuthConfig.DefaultLoginPath;
         _clientAddress = clientAddress;
-        _timeout = timeout ?? TimeSpan.FromSeconds(30);
+        _timeout = timeout ?? TimeSpan.FromSeconds(5);
     }
 
     [GeneratedRegex(@"(^|/)\.{1,2}(/|$)|//|\\")]

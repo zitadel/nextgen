@@ -37,7 +37,7 @@ function otherClient(ZitadelAuth $auth, ZitadelSecret $secret): ZitadelTokenSour
 }
 ```
 
-`$auth->tokens` needs web login, but `serviceTokens()` does not.
+Without a credential, `$auth->tokens->service()` gets the tokens of the application. The tokens of another credential are not cached. `$auth->tokens` needs web login, but `serviceTokens()` does not.
 
 ## A service account key file (RFC 7523)
 

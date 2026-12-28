@@ -12,7 +12,7 @@ it('answers an API error as a problem document', function (): void {
     $response = $app->send('GET', '/api', ['Authorization' => 'Bearer broken']);
 
     expect($response->getHeaderLine('Content-Type'))->toBe('application/problem+json')
-        ->and(json_decode((string) $response->getBody(), true))->toBe(['type' => 'about:blank', 'title' => 'token_invalid', 'status' => 401]);
+        ->and(json_decode((string) $response->getBody(), true))->toBe(['title' => 'token_invalid', 'status' => 401]);
 });
 
 it('sends no body without the option', function (): void {

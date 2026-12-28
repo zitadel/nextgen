@@ -150,7 +150,7 @@ final readonly class ZitadelProtectedResource implements ZitadelGuardInterface
         }
         $parameters['resource_metadata'] = $this->metadataUrl;
         $challenges = Binding::challenges($parameters, $scheme, $this->proofs);
-        $problem = $this->problemDetails ? new ZitadelProblem('about:blank', $code->value, $status) : null;
+        $problem = $this->problemDetails ? new ZitadelProblem(null, $code->value, $status) : null;
 
         return new ZitadelRefuse($status, $code, $challenges[0], $problem, $headers, $previous, alternatives: array_slice($challenges, 1));
     }

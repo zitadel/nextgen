@@ -303,5 +303,6 @@ public class DialectTest
     [Theory]
     [InlineData("""{"sub":"3","client_id":"job","username":"job","amr":["pwd"],"auth_time":1700000000}""", ZitadelPrincipalKind.Service)]
     [InlineData("""{"sub":"1","client_id":"2@shop","username":"ada","amr":["pwd"],"auth_time":1700000000}""", ZitadelPrincipalKind.User)]
+    [InlineData("""{"sub":"1","client_id":"ada","username":"ada","sid":"s"}""", ZitadelPrincipalKind.User)]
     public void AnIntrospectedMachineIsNotAUser(string claims, ZitadelPrincipalKind kind) => Assert.Equal(kind, Read(V4, claims).Kind);
 }

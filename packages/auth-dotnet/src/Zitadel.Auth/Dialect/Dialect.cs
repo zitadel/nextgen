@@ -97,7 +97,8 @@ internal static class Principals
         var id = Text(claims, "sub") ?? throw new ZitadelAuthException(ZitadelErrorCode.TokenInvalid);
         var clientId = Text(claims, "client_id");
         long? authTime = claims.Get("auth_time") is { ValueKind: JsonValueKind.Number } time && Math.Abs(time.GetDouble()) < 2e11 ? (long)time.GetDouble() : null;
-        var machine = clientId is not null && (clientId == id || clientId == claims.String("username"));
+        var machine = clientId is not null && (clientId == id
+            || (clientId == claims.String("username") && Text(claims, "sid") is null));
         var person = !machine && (authTime is not null || Text(claims, "acr") is not null || Texts(claims, "amr").Count > 0
             || Text(claims, "sid") is not null || (audienceShowsLogin && clientId is not null && Texts(claims, "aud").Contains(clientId)));
         var scopes = claims.String("scope") is { } list ? list.Split(' ') : [.. Texts(claims, "scope")];

@@ -6,11 +6,14 @@ namespace Zitadel\Auth\Tests\Proxy;
 
 use Nyholm\Psr7\Response;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use Zitadel\Auth\Config\ZitadelAuthConfig;
 use Zitadel\Auth\Tests\AuthTestCase;
 use Zitadel\Auth\Tests\HostedFixture;
+use Zitadel\Auth\ZitadelAuth;
+use Zitadel\Auth\ZitadelAuthOptions;
 
 final class ProxyTest extends AuthTestCase
 {
@@ -79,6 +82,25 @@ final class ProxyTest extends AuthTestCase
             self::assertSame('Bearer project-secret', $this->sent()->getHeaderLine('Authorization'));
             self::assertSame('/api/v1/projects/abc/sessions/exchange', $this->sent()->getUri()->getPath());
         }
+    }
+
+    public function testAnOriginWithTheDefaultPortGetsTheSecret(): void
+    {
+        $this->pass('POST', self::EXCHANGE, headers: ['Origin' => 'https://app.example.com:443']);
+
+        self::assertSame('Bearer project-secret', $this->sent()->getHeaderLine('Authorization'));
+    }
+
+    #[TestWith(['203.0.113.7', '203.0.113.7'], 'the given address')]
+    #[TestWith([null, '192.0.2.1'], 'no address')]
+    public function testTheClientAddressGoesUp(?string $given, string $expected): void
+    {
+        $options = new ZitadelAuthOptions(clock: $this->clock, clientAddress: static fn(): ?string => $given);
+        $auth = new ZitadelAuth($this->hostedConfig(), $this->transportHttp(), $this->cache, $options);
+
+        $auth->routes()->handle($this->browse('GET', '/__nextgen/api/v1/x'));
+
+        self::assertSame($expected, $this->sent()->getHeaderLine('X-Forwarded-For'));
     }
 
     public function testOtherCallsDoNotGetTheSecret(): void

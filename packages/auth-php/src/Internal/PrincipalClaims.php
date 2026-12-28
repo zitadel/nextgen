@@ -49,7 +49,8 @@ final class PrincipalClaims
         // A machine token of ZITADEL v4 names the account of the machine as client_id. A signed
         // token of a person there has no claim of the login, but its audience holds the
         // application in client_id; a machine is never in its own audience.
-        $machine = $clientId !== null && ($clientId === $subject || $clientId === $claims->string('username'));
+        $machine = $clientId !== null && ($clientId === $subject
+            || ($clientId === $claims->string('username') && $claims->string('sid') === null));
         $person = $authTime !== null || $acr !== null || $amr !== [] || $claims->string('sid') !== null
             || ($ownAudience && $clientId !== null && in_array($clientId, $claims->strings('aud'), true));
 

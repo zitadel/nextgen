@@ -126,6 +126,22 @@ final class ConfigTest extends TestCase
         self::assertField($name, static fn(): ZitadelAuthConfig => ZitadelAuthConfig::fromEnv([...self::BASE, ...self::WEB, $name => $value]));
     }
 
+    /** @param array<string, string> $web */
+    #[TestWith([[]], 'without web login')]
+    #[TestWith([self::WEB], 'with web login')]
+    public function testFromEnvKeepsTheOptions(array $web): void
+    {
+        $signIn = new ZitadelSignInOptions(teamId: 'acme');
+        $timeout = new \DateInterval('PT9S');
+
+        $config = ZitadelAuthConfig::fromEnv([...self::BASE, ...$web], loginPath: '/enter', signIn: $signIn, trustForwardedHeaders: true, proxyTimeout: $timeout);
+
+        self::assertSame(
+            ['/enter', $signIn, true, $timeout],
+            [$config->loginPath, $config->signIn, $config->trustForwardedHeaders, $config->proxyTimeout],
+        );
+    }
+
     /** @param \Closure(self): void $case */
     #[DataProvider('defaults')]
     public function testWithDefaults(\Closure $case): void
@@ -211,6 +227,13 @@ final class ConfigTest extends TestCase
         }];
         yield 'no lifetime' => [static function (self $t): void {
             self::assertField('lifetime', static fn(): ZitadelAuthConfig => new ZitadelAuthConfig('https://z.example.com', new ZitadelClientId('app'), redirectUrl: 'https://a.example.com', secrets: [new ZitadelSecret(str_repeat('a', 32))]));
+        }];
+        yield 'secrets without a redirect url' => [static function (self $t): void {
+            self::assertField('redirectUrl', static fn(): ZitadelAuthConfig => new ZitadelAuthConfig('https://z.example.com', new ZitadelClientId('app'), secrets: [new ZitadelSecret(str_repeat('a', 32))]));
+        }];
+        yield 'a lifetime without a redirect url' => [static function (self $t): void {
+            $lifetime = new ZitadelLifetime(new \DateInterval('PT1H'), new \DateInterval('P1D'));
+            self::assertField('redirectUrl', static fn(): ZitadelAuthConfig => new ZitadelAuthConfig('https://z.example.com', new ZitadelClientId('app'), lifetime: $lifetime));
         }];
         yield 'a plain redirect url' => [static function (self $t): void {
             self::assertField('redirectUrl', static fn(): ZitadelAuthConfig => new ZitadelAuthConfig('https://z.example.com', new ZitadelClientId('app'), redirectUrl: 'http://app.example.com', secrets: [new ZitadelSecret(str_repeat('a', 32))]));

@@ -50,7 +50,7 @@ The options of `resource()`:
 | `problemDetails` | Error bodies as `application/problem+json` (RFC 9457) |
 | `proofs` | Further proofs that each request must pass |
 
-A token counts as a person when it has `auth_time`, `acr`, `amr` or `sid`, or when its `client_id` is in its own audience. A `client_id` equal to `sub` or `username` is the account of a machine, so that token is always a service. Every other token is a service. An API that does not get these claims must list `ZitadelPrincipalKind::Service`.
+A token counts as a person when it has `auth_time`, `acr`, `amr` or `sid`, or when its `client_id` is in its own audience. A `client_id` equal to `sub`, or equal to `username` in a token without `sid`, is the account of a machine, so that token is always a service. Every other token is a service. An API that does not get these claims must list `ZitadelPrincipalKind::Service`.
 
 ## Answers
 

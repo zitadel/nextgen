@@ -223,7 +223,7 @@ The application serves the login page itself, at the login path (default `/login
 - The cookie is `__Host-zitadel_session_<project>`, without the prefix over http on a loopback address. A session of the project in the cookie `zitadel_session` of the server is copied into it, and retired at sign-in and sign-out.
 - A hosted session names no assurance, so `step_up` refuses it. Session tokens are opaque: the library does not read JWT session tokens.
 
-Behind a proxy, call `trust_forwarded_headers()` on the settings, so that `X-Forwarded-Host`, `-Proto` and `-For` are read, or set `redirect_url(url)` to fix the public address. Each call of the hosted login ends after `proxy_timeout` (5 seconds).
+Behind a proxy, call `trust_forwarded_headers()` on the settings, so that `X-Forwarded-Host`, `-Proto` and `-For` are read, or set `redirect_url(url)` to fix the public address. Each call of the hosted login ends after `proxy_timeout` (5 seconds). The hosted proxy tells ZITADEL the address of the connection. Set `client_address(..)` on the builder to read it from somewhere else.
 
 To build the hosted session yourself, give `ZitadelHostedSession::new` to `.session_source(..)`.
 
