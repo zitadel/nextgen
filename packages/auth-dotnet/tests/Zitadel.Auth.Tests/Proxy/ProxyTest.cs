@@ -21,26 +21,26 @@ public class ProxyTest
     public async Task ProxyPathVectors()
     {
         var file = Vectors.Load("hosted")["proxyPaths"]!;
-        foreach (var path in file["forwarded"].Texts())
+        foreach (var (at, path) in file["forwarded"].Texts().Index())
         {
             var (proxy, got) = World();
             using var response = await proxy.HandleAsync(Get(path));
             Assert.True((int)response.StatusCode == 200 && got.Count == 1, $"{path}: {(int)response.StatusCode}");
+            Ran.Case("hosted", "proxyPaths.forwarded", at);
         }
-        foreach (var path in file["refused"].Texts())
+        foreach (var (at, path) in file["refused"].Texts().Index())
         {
             var (proxy, got) = World();
             using var response = await proxy.HandleAsync(Get(path));
             Assert.True((int)response.StatusCode == 404 && got.Count == 0, $"{path}: {(int)response.StatusCode}");
+            Ran.Case("hosted", "proxyPaths.refused", at);
         }
-        Ran.All("hosted", "proxyPaths.forwarded");
-        Ran.All("hosted", "proxyPaths.refused");
     }
 
     [Fact]
     public async Task ForwardedForVectors()
     {
-        foreach (var one in Vectors.List("hosted", "forwardedFor"))
+        foreach (var (at, one) in Vectors.List("hosted", "forwardedFor").Index())
         {
             var (proxy, got) = World(one!["trust"]!.GetValue<bool>(), one["peer"].Text());
             var request = Get("/__nextgen/api/v1/projects/abc/sessions/me");
@@ -48,8 +48,8 @@ public class ProxyTest
             using var response = await proxy.HandleAsync(request);
             var found = got.Single().Headers.NonValidated.TryGetValues("x-forwarded-for", out var values) ? string.Join(", ", values.ToArray()) : "";
             Assert.Equal(one["forwarded"].Text(), found);
+            Ran.Case("hosted", "forwardedFor", at);
         }
-        Ran.All("hosted", "forwardedFor");
     }
 
     private sealed class Never : HttpMessageHandler

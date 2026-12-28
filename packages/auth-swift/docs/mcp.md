@@ -1,18 +1,91 @@
 # MCP
 
-## Server
+## Secure an MCP server
 
-`ZitadelMcpEndpoint(auth, handler, options)` stands in front of an MCP server. It checks every token and applies the rule in the `_meta` of each tool, prompt and resource (`ZitadelPolicyMeta`). With the official SDK the handler is `ZitadelMcpSDKHandler`; see [the example](../examples/mcp). `endpoint.metadata()` serves the RFC 9728 document.
+An MCP server (Model Context Protocol, a tool server for AI agents) must know who calls before it runs a tool. `ZitadelMcpEndpoint` stands in front of the server. It checks the token and the rule of each tool, and only then passes the call on. The endpoint also serves the metadata document (RFC 9728) that tells a client where to log in.
 
-- A caller without a token lists only entries that need no rule or are public.
-- A list shows what the caller can call, unless `visibleToEveryone`.
-- An `Origin` that is not in `origins` is refused.
-- A COAZ mapping without a decider is refused; a role rule needs an active team.
+With the official Swift SDK, `ZitadelMcpSDKHandler` of `mcp-adapter/` connects the two.
 
-The endpoint does not stream: it answers each request with one body.
+```swift
+import MCP
+import ZitadelAuth
+import ZitadelAuthMCP
 
-## Client
+let handler = ZitadelMcpSDKHandler { _ in
+    let server = Server(name: "todos", version: "1", capabilities: .init(tools: .init()))
+    await server.setHandler(for: ListTools.self) { _, _ in
+        .init(tools: [Tool(name: "whoami", description: "Says who you are.", inputSchema: ["type": "object"])])
+    }
+    return server
+}
+let endpoint = try ZitadelMcpEndpoint(
+    auth, handler,
+    ZitadelMcpEndpointOptions(resourceURL: ZitadelResourceUrl("http://localhost:3000/mcp")))
+let response = await endpoint.fetch(request)
+```
 
-`ZitadelMcpClient.connect(server, owner:)` gives an HTTP client that logs in and adds tokens. Use `ZitadelMcpTransport` with the official SDK. It dials public addresses only, so `services.http` of `ZitadelAuth` must be `ZitadelPinnedHttpClient`, which is in `mcp-adapter/` (macOS 15 or later on a Mac): the default client cannot connect to a checked address. Your application's client ID and credential go only to the origins in `appClientServers`. Otherwise give `registrations`, such as `ZitadelClientDocument` or `ZitadelFixedRegistration`.
+Send `/mcp` and `/.well-known/` to `endpoint.fetch`. The endpoint does not stream: it answers each request with one body. A token must name the server in its `aud` claim. By default the endpoint accepts the `resourceURL` there. On ZITADEL v4, set `audiences` to the project ID. The [example](../examples/mcp) is a complete server.
 
-The client keeps tokens in memory, so give `store` to keep them across restarts. Values are sealed with the `secrets` of the configuration, so a store of your own needs them: without them the client throws `config_invalid`.
+## Require scopes per tool
+
+Put a rule in the `_meta` of a tool, prompt or resource (`ZitadelPolicyMeta`). A rule has `public`, `roles`, `scopes`, `callers`, `team`, `login`, `proof` or `visibleToEveryone`.
+
+```swift
+let rule = try ZitadelPolicyMeta.roles("admin")
+```
+
+- A tool without a rule needs a valid token.
+- `scopes` need all of the listed scopes. A missing scope gives 403 with `error="insufficient_scope"`.
+- `roles` need at least one of them. A role counts only in the active team of the caller.
+- `callers` defaults to users only. Set it to let services call.
+- `public` needs no token, and it stands alone.
+
+A list shows only what the caller can call, unless the entry is visible to everyone. A caller without a token lists only entries that need no rule or are public. Set `anonymousListing` to `false` to refuse each list without a token.
+
+## Fine-grained authorization
+
+A role or a scope cannot say who owns one list. For that, ask a policy decision point (a service that answers allow or deny). The library speaks the OpenID AuthZEN Authorization API, and `ZitadelPolicyMeta.coaz` maps a tool call to an AuthZEN question.
+
+```swift
+let onList = try ZitadelPolicyMeta.coaz("can_delete_todo", "list", ZitadelPolicyMeta.arg("listId"))
+let options = ZitadelMcpEndpointOptions(
+    resourceURL: try ZitadelResourceUrl("https://mcp.example.com/mcp"), authzen: "https://policy.example.com")
+```
+
+The subject is always the caller. A decision point that does not answer refuses the call. The endpoint only checks what the mapping names, so the tool must still make sure that the object belongs to it.
+
+## Sender-bound tokens and browsers
+
+An endpoint can ask for a DPoP proof with `proofs`. See [stolen token protection](stolen-token-protection.md). A browser request must come from an allowed `Origin`, else it gets 403. The origin of `resourceURL` is always allowed. Set `origins` for web clients on other origins.
+
+## Production checklist
+
+- Serve the endpoint over HTTPS, and set `resourceURL` to the address that clients use.
+- Accept only tokens made for this server.
+- Give each tool that changes data a rule.
+- With more than one server, give `ZitadelAuth` a shared cache and a shared locker.
+- Keep the client secret out of the code.
+- Add a rate limit in front of the server. The endpoint does not have one.
+
+## Connect to a protected server
+
+```swift
+import ZitadelAuth
+import ZitadelAuthMCP
+
+let auth = try ZitadelAuth(
+    ZitadelAuthConfig.fromEnv(),
+    options: ZitadelAuthOptions(services: ZitadelServices(http: ZitadelPinnedHttpClient())))
+let client = try ZitadelMcpClient(auth, ZitadelMcpClientOptions(appClientServers: ["https://mcp.example.com"]))
+let server = try ZitadelResourceUrl("https://mcp.example.com/mcp")
+let http = try await client.connect(server, owner: "ada")
+let transport = ZitadelMcpTransport(server, client: http)
+```
+
+`connect` needs a login of the user first. It fails with `login_required` and the address to open in `loginURL`. Call `client.finish(request, owner:)` with the request of the address that the browser returns to.
+
+The client dials public addresses only, so `services.http` must be `ZitadelPinnedHttpClient`, which needs macOS 15 or later on a Mac. The default client cannot connect to a checked address. `allowedPrivateHosts` of the auth options lists exceptions.
+
+The client uses the client ID and credential of your application only for the MCP server origins in `appClientServers`, and by default for none. Another server needs one of your `registrations`, such as `ZitadelClientDocument` or `ZitadelFixedRegistration`, or the call fails with `server_refused`.
+
+The client keeps tokens in memory, so give `store` to keep them across restarts. A store of your own needs the `secrets` of the configuration, which seal its values: without them the client throws `config_invalid`.

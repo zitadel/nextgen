@@ -1,15 +1,31 @@
 # API protection
 
 ```swift
-let api = try auth.resource(ZitadelResourceUrl("https://api.example.com"))
+let orders = try auth.resource(
+    ZitadelResourceUrl("https://orders.example.com"),
+    options: ZitadelProtectedResourceOptions(
+        scopes: [ZitadelScope("orders:read")], callers: [.user, .service], problemDetails: true))
+
+return await orders.wrap(request) { _, caller in
+    ZitadelHttpResponse(status: 200, body: Data((caller.principal?.id.value ?? "").utf8))
+}
 ```
 
-`resource` accepts bearer tokens for one address. Signed tokens are checked locally, opaque ones by introspection, which needs a client secret. `audiences` adds to the resource address; ZITADEL v4 puts the project ID into `aud`. Set `callers` to let services in.
+`resource` accepts bearer tokens for one address. A JWT token is checked with the keys of the issuer. An opaque token is checked at the server (introspection), which needs a client secret. `audiences` replaces the resource address as the accepted audience; ZITADEL v4 puts the project ID into `aud`. Set `callers` to let services in.
 
-## Webhooks
+`orders.document` holds the protected resource metadata (RFC 9728).
 
-`ZitadelWebhookVerifier.verify(request)` returns the body of a signed, and possibly encrypted, webhook. It needs a cache that all servers share.
+## Require signed requests
 
-## Signed requests
+To accept only tokens that a stolen copy cannot use, add a checker with `proofs`. See [stolen token protection](stolen-token-protection.md).
 
-`ZitadelHttpSignatureChecker` checks HTTP message signatures (RFC 9421). It refuses one past `expires` and a repeated one.
+## Check webhooks of ZITADEL Actions
+
+```swift
+let verifier = try ZitadelWebhookVerifier(
+    ZitadelSecret(ProcessInfo.processInfo.environment["ZITADEL_SIGNING_KEY"] ?? ""),
+    replay: ZitadelReplayGuard(auth.cache))
+let body = try await verifier.verify(request)
+```
+
+`verify` checks the signature and the age. With `replay`, it refuses a second delivery of the same call. With a `decrypter`, a body that is not encrypted is refused.

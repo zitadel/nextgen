@@ -78,10 +78,4 @@ internal static class Ran
             File.AppendAllText(Record, $"{file}.json#{section}/{id}\n");
         }
     }
-
-    /// <summary>Every case of a list, after one assertion run over the whole list.</summary>
-    public static void All(string file, string section)
-    {
-        for (var index = 0; index < Vectors.List(file, section.Split('.')).Count; index++) Case(file, section, index);
-    }
 }
