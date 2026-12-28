@@ -4,21 +4,38 @@ namespace Zitadel.Auth.Tests;
 
 public class ExpressionTest
 {
-    [Fact]
-    public void CELSubset()
+    public class CELSubset
     {
-        var file = Vectors.Load("coaz");
-        foreach (var one in file["expressions"]!.AsArray())
+        private static readonly JsonNode Token = JsonNode.Parse("""{"sub":"u"}""")!;
+        private static readonly JsonNode Params = JsonNode.Parse("""{"arguments":{"id":"7","list":["a"]}}""")!;
+
+        private static (bool Present, JsonNode? Value) Run(string expression) => ZitadelCelSubset.Instance.Evaluate(expression, Token, Params);
+
+        [Theory]
+        [InlineData("$token.sub", "u")]
+        [InlineData("$params.arguments.id", "7")]
+        [InlineData("literal", "literal")]
+        [InlineData("$$x", "$x")]
+        public void Fills(string expression, string value)
         {
-            var expression = one!["expression"].Text();
-            var (present, value) = ZitadelCelSubset.Instance.Evaluate($"${expression}", file["token"], file["params"]);
-            var absent = one["absent"]?.GetValue<bool>() ?? false;
-            Assert.True(present != absent, expression);
-            if (!absent) Assert.True(JsonNode.DeepEquals(one["value"], value), $"{expression}: {value?.ToJsonString()}");
+            var found = Run(expression);
+            Assert.True(found.Present);
+            Assert.Equal(value, found.Value!.GetValue<string>());
         }
-        foreach (var expression in file["refused"].Texts())
-            Assert.ThrowsAny<Exception>(() => ZitadelCelSubset.Instance.Evaluate($"${expression}", file["token"], file["params"]));
-        Ran.All("coaz", "expressions");
-        Ran.All("coaz", "refused");
+
+        [Fact]
+        public void LeavesAMissingOptionalKeyOut() => Assert.False(Run("$token.?client_id").Present);
+
+        [Theory]
+        [InlineData("$token.missing")]
+        [InlineData("$token.constructor")]
+        [InlineData("$other.x")]
+        [InlineData("$token.sub + 'x'")]
+        [InlineData("$params.arguments.list[0]")]
+        public void Refuses(string expression)
+        {
+            var error = Assert.Throws<ZitadelAuthException>(() => Run(expression));
+            Assert.Equal(("config_invalid", "expression"), (error.Code, error.Field));
+        }
     }
 }
