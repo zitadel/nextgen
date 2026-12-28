@@ -468,8 +468,8 @@ public final class ZitadelMcpEndpoint: Sendable {
                     name: one["params"]?["name"] ?? .null, arguments: one["params"]?["arguments"] ?? .null)
             }
             guard let targets = subscribed(one) else { return ZitadelHttpResponse(status: 400) }
-            var mappings: [ZitadelJSON] = []
             for target in targets {
+                var mappings: [ZitadelJSON] = []
                 if let refused = await check(target, principal, authInfo(), &mappings, context, scheme) {
                     return refused.status == 503 ? (stranger ?? refused) : refused
                 }

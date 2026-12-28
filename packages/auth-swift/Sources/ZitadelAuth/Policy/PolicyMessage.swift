@@ -103,8 +103,8 @@ private func members(_ value: ZitadelJSON?, _ strings: [String]) throws -> Zitad
 
 private func checkTypes(_ message: ZitadelJSON) throws {
     if message == .null { throw Invalid() }
-    // A batch is refused by the endpoint.
-    if message.array != nil { return }
+    // A batch hides its messages from a reader that expects one.
+    if message.array != nil { throw Invalid() }
     let top = try members(message, ["method"])
     let read = try members(top["params"], ["name", "uri"])
     _ = try members(read["arguments"], [])
