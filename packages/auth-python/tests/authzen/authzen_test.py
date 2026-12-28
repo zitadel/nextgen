@@ -1,15 +1,29 @@
 import json
+from typing import Any
+
+from helpers import answer, code_of
 
 from zitadel_auth.auth import ZitadelAuth
 from zitadel_auth.authzen.authzen import (
     ZitadelAuthZenConfig,
     ZitadelAuthZenDecider,
+    ZitadelAuthZenSource,
     ZitadelEntity,
     ZitadelEvaluation,
 )
+from zitadel_auth.credential.token import ZitadelAccessToken
+from zitadel_auth.dialect.dialect import ZitadelV4Dialect
 from zitadel_auth.options import ZitadelAuthOptions
+from zitadel_auth.permission.permission import (
+    ZitadelAction,
+    ZitadelObjectRef,
+    ZitadelQuestion,
+)
 from zitadel_auth.port.web import Headers, Request, Response
-from zitadel_auth.testkit.issuer import ZitadelFakeIssuer
+from zitadel_auth.proof.dpop import ZitadelDPoPSender
+from zitadel_auth.testkit.issuer import ZitadelFakeIssuer, fake_signer
+
+_PDP = "https://pdp.example.com"
 
 
 def test_Evaluate() -> None:
@@ -33,3 +47,92 @@ def test_Evaluate() -> None:
     )
     assert decider.evaluate([question])[0].allowed
     assert sent[0].headers.get("authorization", "").startswith("Bearer ")
+
+
+def _setup(reply: Any, **config: Any) -> tuple[ZitadelAuthZenDecider, list[Request]]:
+    sent: list[Request] = []
+
+    def transport(request: Request, timeout: float) -> Response:
+        sent.append(request)
+        return reply(request)
+
+    source = ZitadelAuthZenSource(issuer=_PDP, transport=transport, timeout=1.0)
+    config.setdefault("endpoint", _PDP)
+    return ZitadelAuthZenDecider(source, ZitadelAuthZenConfig(**config)), sent
+
+
+def _q(id: str = "1") -> ZitadelEvaluation:
+    return ZitadelEvaluation(
+        ZitadelEntity("identity", "a:b"), "read", ZitadelEntity("list", id)
+    )
+
+
+def test_EvaluateFailsClosed() -> None:
+    for reply in (
+        Response(500),
+        Response(302, Headers({"location": "https://evil.example"})),
+        answer({"decision": "true"}),
+        answer({}),
+        Response(200, Headers(), b"not json"),
+    ):
+        decider, _ = _setup(lambda r, reply=reply: reply)
+        assert code_of(lambda: decider.evaluate([_q()])) is not None
+
+
+def test_EvaluateAllAsksForEveryAnswer() -> None:
+    decider, sent = _setup(lambda r: answer({"evaluations": [{"decision": False}]}))
+    assert code_of(lambda: decider.evaluate_all([_q("1"), _q("2")])) == "server_unavailable"
+    assert json.loads(sent[0].body)["options"]["evaluations_semantic"] == "execute_all"
+    decider, _ = _setup(lambda r: answer({"evaluations": [{"decision": False}]}))
+    assert [a.allowed for a in decider.evaluate([_q("1"), _q("2")])] == [False, False]
+
+
+def test_DecideAsksForEveryAnswerAndFindsTheDecisionPoint() -> None:
+    document = {
+        "policy_decision_point": _PDP,
+        "access_evaluation_endpoint": f"{_PDP}/one",
+        "access_evaluations_endpoint": f"{_PDP}/many",
+    }
+    both = {"evaluations": [{"decision": True}, {"decision": False}]}
+    decider, sent = _setup(
+        lambda r: answer(document if ".well-known" in r.url else both), endpoint=None
+    )
+    ada = ZitadelV4Dialect().principal({"sub": "ada"}, None)
+    questions = [
+        ZitadelQuestion(ada, ZitadelAction("read"), ZitadelObjectRef("list", i))
+        for i in ("1", "2")
+    ]
+    assert [a.allowed for a in decider.decide(questions)] == [True, False]
+    assert sent[-1].url == f"{_PDP}/many"
+
+
+def test_DiscoveryOfTheDecisionPoint() -> None:
+    for document in (
+        {"policy_decision_point": "https://other.example"},
+        {"policy_decision_point": _PDP, "access_evaluation_endpoint": "http://plain.example"},
+    ):
+        decider, _ = _setup(lambda r, d=document: answer(d), endpoint=None)
+        assert code_of(lambda: decider.evaluate([_q()])) == "config_invalid"
+
+
+def test_AnAnswerThatIsTooLongIsNoAnswer() -> None:
+    long = Response(200, Headers(), b'{"decision":true,"x":"' + b"a" * (1 << 20) + b'"}')
+    decider, _ = _setup(lambda r: long)
+    assert code_of(lambda: decider.evaluate([_q()])) == "server_unavailable"
+
+
+def test_ABoundTokenGoesWithAProof() -> None:
+    signer = fake_signer()
+    proof = ZitadelDPoPSender(signer)
+
+    class Source:
+        def __init__(self) -> None:
+            self.proof = proof
+
+        def token(self) -> ZitadelAccessToken:
+            return ZitadelAccessToken("bound")
+
+    decider, sent = _setup(lambda r: answer({"decision": True}), token_source=Source())
+    assert decider.evaluate([_q()])[0].allowed
+    assert sent[0].headers.get("authorization") == "DPoP bound"
+    assert sent[0].headers.get("dpop")

@@ -1,0 +1,84 @@
+import threading
+
+from helpers import code_of
+
+from zitadel_auth.port.port import ZitadelMemoryCache, ZitadelMemoryLocker, create_services
+from zitadel_auth.telemetry.telemetry import observe, subscribe_cache, subscribe_operations
+from zitadel_auth.testkit.fakes import ZitadelFixedClock
+
+
+def test_WithDefaults() -> None:
+    services = create_services()
+    assert services.timeout == 10.0 and services.clock.now() > 0 and len(services.random(8)) == 8
+
+
+def test_MemoryCacheExpires() -> None:
+    clock = ZitadelFixedClock()
+    cache = ZitadelMemoryCache(clock=clock)
+    cache.put("k", "v", 10)
+    clock.advance(9)
+    assert cache.get("k") == "v"
+    clock.advance(1)
+    assert cache.get("k") is None
+
+
+def test_MemoryCacheAddIfAbsent() -> None:
+    cache = ZitadelMemoryCache()
+    assert cache.add_if_absent("k", 10) and not cache.add_if_absent("k", 10)
+
+
+def test_MemoryCacheRefusesWhenFull() -> None:
+    cache = ZitadelMemoryCache(max_entries=1)
+    assert cache.add_if_absent("marker", 10)
+    assert code_of(lambda: cache.add_if_absent("other", 10)) == "store_unavailable"
+    assert code_of(lambda: cache.put("value", "v", 10)) == "store_unavailable"
+
+
+def _take(locker: ZitadelMemoryLocker, wait: float) -> None:
+    with locker.lock("k", lease_seconds=1, wait_seconds=wait):
+        pass
+
+
+def test_MemoryLockerRunsOneAtATime() -> None:
+    locker = ZitadelMemoryLocker()
+    order: list[str] = []
+    with locker.lock("k", lease_seconds=1, wait_seconds=1):
+        other = threading.Thread(target=lambda: (_take(locker, 5), order.append("second")))
+        other.start()
+        order.append("first")
+    other.join()
+    assert order == ["first", "second"]
+
+
+def test_MemoryLockerWaiterGivesUp() -> None:
+    locker = ZitadelMemoryLocker()
+    with locker.lock("k", lease_seconds=1, wait_seconds=1):
+        assert code_of(lambda: _take(locker, 0.01)) == "try_again"
+    _take(locker, 0.01)
+
+
+def test_Observe() -> None:
+    seen: list[str] = []
+
+    class Listener:
+        def __init__(self, name: str) -> None:
+            self.name = name
+
+        def __enter__(self) -> None:
+            seen.append(self.name)
+
+        def __exit__(self, *args: object) -> None:
+            seen.append("end")
+
+    unsubscribe = subscribe_operations(lambda name, attributes: Listener(name))
+    cache_seen: list[tuple[str, str]] = []
+    stop = subscribe_cache(lambda kind, result: cache_seen.append((kind, result)))
+    try:
+        with observe("op"):
+            pass
+        create_services().cache.get("zitadel:metadata:x")
+    finally:
+        for off in (unsubscribe, stop):
+            if callable(off):
+                off()
+    assert seen == ["op", "end"] and cache_seen == [("metadata", "miss")]
