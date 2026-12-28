@@ -144,7 +144,7 @@ def test_SharedVisibilityVectors() -> None:
                 if found
                 else ""
             )
-            assert world.send(token, call(one["name"])).status == one["status"], (everyone, one)
+            assert world.send(token, call(one["tool"])).status == one["status"], (everyone, one)
 
 
 def _shared_lists(world: World, caller: str, want: list[str]) -> None:

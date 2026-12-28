@@ -2299,6 +2299,8 @@ importers:
 
   packages/auth-rust: {}
 
+  packages/auth-swift: {}
+
   packages/auth-testdata: {}
 
   packages/client-sdk-contract:

@@ -85,7 +85,7 @@ private func names(_ response: ZitadelHttpResponse) throws -> [String] {
     }
     let built = try gate(server, file) { $0.visibleToEveryone = true }
     try await each("mcp_gate", "visibility.calls") { one in
-        let status = try await built.call(one["caller"]?.string, "tools/call", named(one["name"]!.string!)).status
+        let status = try await built.call(one["caller"]?.string, "tools/call", named(one["tool"]!.string!)).status
         #expect(status == one["status"]?.int, "\(one.text())")
     }
 }

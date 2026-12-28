@@ -546,13 +546,15 @@
     "go": {},
     "rust": {},
     "php": {},
-    "node": {}
+    "node": {},
+    "python": {}
   },
   "checked": [
     "go",
     "php",
     "rust",
-    "node"
+    "node",
+    "python"
   ],
   "exceptions": {
     "go": {
@@ -597,6 +599,19 @@
       "tests/ParityTest.php": "Compares the public names with parity.json.",
       "tests/Port/ZitadelPdoCacheTest.php": "The PDO cache is a PHP adapter, which Go does not have.",
       "tests/Port/ZitadelRedisCacheTest.php": "The Redis cache is a PHP adapter, which Go does not have."
+    },
+    "python": {
+      "src/zitadel_auth/integrations/": "Framework adapters, each an optional extra.",
+      "tests/integrations/": "Tests of the framework adapters.",
+      "src/zitadel_auth/internal/": "Helpers that are not public.",
+      "src/zitadel_auth/port/web.py": "The request and response types; the others use their HTTP library's.",
+      "src/zitadel_auth/client/address.py": "Address rules of the MCP client, which Node keeps in node/.",
+      "src/zitadel_auth/login/loopback.py": "Command line login, which Node keeps in node/.",
+      "tests/parity_test.py": "Compares the public names with parity.json, with no source file.",
+      "tests/conftest.py": "Shared pytest fixtures.",
+      "tests/helpers.py": "Shared test helpers.",
+      "tests/vectors.py": "Reads and records the shared vectors.",
+      "tests/mcp_server.py": "MCP server that the tests run against."
     }
   },
   "missingModules": {
@@ -605,7 +620,8 @@
     },
     "php": {
       "client/testkit": "PHP has the MCP contracts in Testkit."
-    }
+    },
+    "python": {}
   },
   "testExceptions": {
     "go": {},
@@ -621,6 +637,9 @@
       "auth/auth#DecoratorRunsAfterAllOptions": "PHP has no decorator: every part is a named argument of ZitadelAuthOptions.",
       "testkit/issuer#TheFakeLoginRedirectsOnlyToSafeAddresses": "The fake issuer of PHP serves no authorization address, so it redirects nowhere.",
       "policy/endpoint#AClaimedSessionClosesItsAnonymousStream": "The PHP MCP SDK has no standalone stream: StreamableHttpTransport answers GET with 405, so a claimed session has no anonymous stream to close."
+    },
+    "python": {
+      "auth/auth#DecoratorRunsAfterAllOptions": "Python has no decorator: every part is a field of ZitadelAuthOptions."
     }
   }
 }

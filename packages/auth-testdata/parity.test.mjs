@@ -103,6 +103,17 @@ const libraries = {
     },
     testCase: /function test(\w+)\(/g,
   },
+  python: {
+    root: new URL("../auth-python/", import.meta.url),
+    folders: ["src/zitadel_auth", "tests"],
+    file: /\.py$/,
+    index: /(^|\/)__init__\.py$/,
+    parse: (path) => ({
+      key: qualify(path.replace(/^(src\/zitadel_auth|tests)\//, "").replace(/(_test)?\.py$/, "")),
+      test: path.startsWith("tests/"),
+    }),
+    testCase: /^(?:async )?def test_(\w+)\(/gm,
+  },
 };
 
 const normalize = (name) => name.toLowerCase().replace(/[^a-z0-9]/g, "");

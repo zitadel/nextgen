@@ -125,7 +125,7 @@ class FilterTest {
         var endpoint = endpoint(server(entries, Map.of(), List.of()), options());
         for (var one : com.zitadel.auth.Vectors.cases("mcp_gate", "visibility.calls")) {
             Map<String, Object> c = one.map();
-            var response = endpoint.handle(send("POST", c.get("caller"), "tools/call", Map.of("name", c.get("name"))));
+            var response = endpoint.handle(send("POST", c.get("caller"), "tools/call", Map.of("name", c.get("tool"))));
             assertEquals(Vectors.number(c.get("status")), response.status(), c.toString());
             one.passed();
         }
