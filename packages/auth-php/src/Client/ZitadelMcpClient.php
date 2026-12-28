@@ -58,11 +58,18 @@ final readonly class ZitadelMcpClient
 
     private ?string $redirectUrl;
 
+    /** The registration of the application itself, for the servers of `$appClientServers`. */
+    private ?ZitadelRegistrationInterface $application;
+
+    /** @var list<string> the listed origins in their compared form */
+    private array $appClientServers;
+
     /** Tokens without a user stay in this object only. */
     private ZitadelMemoryTokenStore $services;
 
     /**
-     * @param list<ZitadelRegistrationInterface> $registrations tried in order; the application itself by default
+     * @param list<ZitadelRegistrationInterface> $registrations tried in order. They replace the
+     *                                client ID of the application.
      * @param list<ZitadelScope> $scopes asked for at every login
      * @param list<ZitadelIssuer> $allowedIssuers limits the login servers, when not empty
      * @param list<ZitadelScope>|null $serverScopes the scopes that an MCP server may ask for, in its
@@ -70,6 +77,9 @@ final readonly class ZitadelMcpClient
      *                                but the reserved `urn:zitadel:`, `team:` and `idp:` ones. A list
      *                                allows only its scopes, reserved ones included. It does not
      *                                limit `$scopes`.
+     * @param list<string> $appClientServers the origins of the MCP servers, such as
+     *                                `https://mcp.example.com`, for which the client uses the client ID
+     *                                and credential of the application at its own issuer. Empty by default.
      */
     public function __construct(
         private ZitadelAuth $auth,
@@ -80,6 +90,7 @@ final readonly class ZitadelMcpClient
         private array $allowedIssuers = [],
         private int $maxStepUps = 2,
         private ?array $serverScopes = null,
+        array $appClientServers = [],
     ) {
         $this->services = new ZitadelMemoryTokenStore(clock: $auth->services->clock);
         $this->transport = new Transport($auth->services->http, $auth->options->allowedPrivateHosts);
@@ -88,11 +99,13 @@ final readonly class ZitadelMcpClient
         }
         $this->store = $store ?? new ZitadelMemoryTokenStore(clock: $auth->services->clock);
         $this->redirectUrl = $redirectUrl ?? $auth->config->redirectUrl?->toRawString();
-        $this->registrations = $registrations !== [] ? $registrations : [new ZitadelFixedRegistration(
+        $this->registrations = $registrations;
+        $this->appClientServers = array_map(self::listedOrigin(...), $appClientServers);
+        $this->application = $registrations !== [] || $appClientServers === [] ? null : new ZitadelFixedRegistration(
             $auth->config->issuer,
             $auth->config->clientId ?? throw new ZitadelConfigInvalidException('clientId', 'is required for this client'),
             $auth->credential,
-        )];
+        );
     }
 
     /**
@@ -136,7 +149,7 @@ final readonly class ZitadelMcpClient
         if (!is_string($code) || $code === '' || isset($query['error'])) {
             throw new ZitadelCallbackInvalidException('The answer has no code.');
         }
-        $client = $this->register($metadata);
+        $client = $this->register($metadata, $server);
         if ($client->clientId->value !== ($attempt['clientId'] ?? null)) {
             throw new ZitadelCallbackInvalidException('The client of the login changed.');
         }
@@ -256,7 +269,7 @@ final readonly class ZitadelMcpClient
             return $held;
         }
         [$metadata, $scopes] = $this->discover($server);
-        $set = $this->tokens($metadata->issuer, $this->register($metadata))->send(new ZitadelServiceGrant(
+        $set = $this->tokens($metadata->issuer, $this->register($metadata, $server))->send(new ZitadelServiceGrant(
             [...array_map(static fn(string $s): ZitadelScope => new ZitadelScope($s), $scopes), ...$this->scopes],
             $server,
         ));
@@ -296,7 +309,7 @@ final readonly class ZitadelMcpClient
             $this->startLogin($owner, $server);
         }
         $issuer = new ZitadelIssuer($this->text($record, 'issuer'));
-        $client = $this->register($this->loginServer($issuer));
+        $client = $this->register($this->loginServer($issuer), $server);
         // A refresh token goes only to the client that got it.
         if ($client->clientId->value !== ($record['clientId'] ?? null)) {
             $this->startLogin($owner, $server);
@@ -332,7 +345,7 @@ final readonly class ZitadelMcpClient
     ): never {
         $redirect = $this->redirectUrl ?? throw new ZitadelConfigInvalidException('redirectUrl', 'is required for web login');
         [$metadata, $scopes] = $this->discover($server);
-        $client = $this->register($metadata);
+        $client = $this->register($metadata, $server);
         $all = [...$scopes, ...$extra, ...array_map(static fn(ZitadelScope $s): string => $s->value, $this->scopes)];
         if (in_array('offline_access', $metadata->strings('scopes_supported'), true)) {
             $all[] = 'offline_access';
@@ -473,9 +486,14 @@ final readonly class ZitadelMcpClient
         return [$status, $body, $response->getHeaderLine('WWW-Authenticate')];
     }
 
-    private function register(ZitadelServerMetadata $metadata): ZitadelRegisteredClient
+    private function register(ZitadelServerMetadata $metadata, ZitadelResourceUrl $server): ZitadelRegisteredClient
     {
-        foreach ($this->registrations as $registration) {
+        $registrations = $this->registrations;
+        // Judged by the address that the developer gave, not by what the server says.
+        if ($this->application !== null && in_array(self::origin($server->value), $this->appClientServers, true)) {
+            $registrations = [$this->application];
+        }
+        foreach ($registrations as $registration) {
             $client = $registration->client($metadata);
             if ($client !== null) {
                 return $client;
@@ -533,6 +551,33 @@ final readonly class ZitadelMcpClient
         } catch (ZitadelTokenInvalidException) {
             return null;
         }
+    }
+
+    /** The scheme, host and effective port of an address. */
+    private static function origin(string $address): string
+    {
+        $uri = new \Uri\Rfc3986\Uri($address);
+        $scheme = strtolower((string) $uri->getScheme());
+
+        return $scheme . '://' . strtolower((string) $uri->getHost()) . ':' . ($uri->getPort() ?? ($scheme === 'https' ? 443 : 80));
+    }
+
+    /** The compared form of one entry of `$appClientServers`, which is an origin and no more. */
+    private static function listedOrigin(string $entry): string
+    {
+        $uri = \Uri\Rfc3986\Uri::parse($entry);
+        $host = (string) $uri?->getHost();
+        $scheme = $uri?->getScheme();
+        if (
+            $uri === null || $host === '' || str_contains($host, '*') || str_contains($host, '%')
+            || $uri->getRawUserInfo() !== null || $uri->getRawQuery() !== null || $uri->getRawFragment() !== null
+            || !in_array($uri->getRawPath(), ['', '/'], true)
+            || ($scheme !== 'https' && !($scheme === 'http' && Address::isLoopback($host)))
+        ) {
+            throw new ZitadelConfigInvalidException('appClientServers', 'must hold origins, such as https://mcp.example.com');
+        }
+
+        return self::origin($entry);
     }
 
     /** True for a path segment that no server can read as another path. */

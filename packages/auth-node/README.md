@@ -394,7 +394,7 @@ The library reads no other variable. `ZITADEL_SIGNING_KEY` in the examples is a 
 | `authzen` | Address of an AuthZEN decision point, with the default settings. Give this or `decider`. |
 | `expressionEvaluator` | Fills mapping expressions. |
 
-`ZitadelMcpClient` takes `registrations`, `store`, `redirectUrl`, `scopes`, `allowedIssuers`, `maxStepUps` and `serverScopes` (by default every scope of a server but the reserved `urn:zitadel:`, `team:` and `idp:` ones).
+`ZitadelMcpClient` takes `appClientServers`, `registrations`, `store`, `redirectUrl`, `scopes`, `allowedIssuers`, `maxStepUps` and `serverScopes` (by default every scope of a server but the reserved `urn:zitadel:`, `team:` and `idp:` ones).
 
 ### AuthZEN
 

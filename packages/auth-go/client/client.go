@@ -52,6 +52,7 @@ type clientOptions struct {
 	serverScopes []identifier.ZitadelScope
 	issuers      []identifier.ZitadelIssuer
 	maxStepUps   int
+	appServers   []string
 }
 
 // ZitadelClientOption changes an MCP client.
@@ -60,6 +61,14 @@ type ZitadelClientOption func(*clientOptions)
 // WithRegistrations replaces the default registration. They are tried in order.
 func WithRegistrations(r ...ZitadelRegistration) ZitadelClientOption {
 	return func(o *clientOptions) { o.registrations = slices.Clone(r) }
+}
+
+// WithAppClientServers lists the origins of the MCP servers, such as
+// https://mcp.example.com, that the client ID and credential of the application
+// may be used for. Without it the default registration applies to no server.
+// Registrations of WithRegistrations are not limited by it.
+func WithAppClientServers(origins ...string) ZitadelClientOption {
+	return func(o *clientOptions) { o.appServers = slices.Clone(origins) }
 }
 
 // WithStore replaces the memory store.
@@ -105,6 +114,9 @@ type ZitadelMCPClient struct {
 	options clientOptions
 	http    *http.Client
 	sealer  credential.ZitadelSealer
+	// app is the default registration, only for the servers of appOrigins.
+	app        ZitadelRegistration
+	appOrigins []string
 }
 
 // guardedTransport refuses every address that is not public, unless Setup
@@ -169,19 +181,28 @@ func NewClient(a *auth.ZitadelAuth, opts ...ZitadelClientOption) (*ZitadelMCPCli
 			return nil, fail.ConfigInvalid("redirectUrl")
 		}
 	}
+	var origins []string
+	for _, entry := range o.appServers {
+		u, ok := listedOrigin(entry)
+		if !ok {
+			return nil, fail.ConfigInvalid("appClientServers")
+		}
+		origins = append(origins, origin(u))
+	}
 	if o.store == nil {
 		o.store = NewMemoryTokenStore()
 		bridge.Internals(a).Services.Logger.Warn("the MCP client keeps tokens in memory, so they are lost on restart")
 	}
+	var app ZitadelRegistration
 	if len(o.registrations) == 0 && a.Config().ClientID != "" {
 		c := bridge.Internals(a).Credential
 		fixed, err := NewFixedRegistration(a.Config().Issuer, a.Config().ClientID, c)
 		if err != nil {
 			return nil, err
 		}
-		o.registrations = []ZitadelRegistration{fixed}
+		app = fixed
 	}
-	client := &ZitadelMCPClient{auth: a, options: o, http: &http.Client{
+	client := &ZitadelMCPClient{auth: a, options: o, app: app, appOrigins: origins, http: &http.Client{
 		Transport:     guardedTransport(bridge.Internals(a).PrivateHosts),
 		Timeout:       bridge.Internals(a).Services.Timeout,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
@@ -205,6 +226,30 @@ func secureAddress(u *url.URL) bool {
 	}
 	ip, err := netip.ParseAddr(u.Hostname())
 	return u.Scheme == "http" && (u.Hostname() == "localhost" || (err == nil && ip.IsLoopback()))
+}
+
+// listedOrigin reads an entry of WithAppClientServers: an https origin, or an
+// http origin of this machine, and nothing more.
+func listedOrigin(entry string) (*url.URL, bool) {
+	u, err := url.Parse(entry)
+	if err != nil || u.Hostname() == "" || u.User != nil || (u.Path != "" && u.Path != "/") ||
+		u.RawQuery != "" || u.ForceQuery || strings.ContainsAny(entry, "#*") {
+		return nil, false
+	}
+	local := slices.Contains([]string{"localhost", "127.0.0.1", "::1"}, strings.ToLower(u.Hostname()))
+	return u, u.Scheme == "https" || (u.Scheme == "http" && local)
+}
+
+// origin is the scheme, host and effective port of an address.
+func origin(u *url.URL) string {
+	scheme, port := strings.ToLower(u.Scheme), u.Port()
+	if port == "" {
+		port = "443"
+		if scheme == "http" {
+			port = "80"
+		}
+	}
+	return scheme + "://" + net.JoinHostPort(strings.ToLower(u.Hostname()), port)
 }
 
 func canonical(server string) (*url.URL, error) {
@@ -401,8 +446,12 @@ func (c *ZitadelMCPClient) loginServer(ctx context.Context, issuer *url.URL, nam
 	return none, failure.New(failure.CodeServerRefused)
 }
 
-func (c *ZitadelMCPClient) register(ctx context.Context, m metadata.ZitadelServerMetadata) (ZitadelRegisteredClient, error) {
-	for _, r := range c.options.registrations {
+func (c *ZitadelMCPClient) register(ctx context.Context, server *url.URL, m metadata.ZitadelServerMetadata) (ZitadelRegisteredClient, error) {
+	registrations := c.options.registrations
+	if c.app != nil && slices.Contains(c.appOrigins, origin(server)) {
+		registrations = []ZitadelRegistration{c.app}
+	}
+	for _, r := range registrations {
 		client, applies, err := r.Client(ctx, m)
 		if err != nil || applies {
 			return client, err
@@ -433,7 +482,7 @@ func (c *ZitadelMCPClient) startLogin(ctx context.Context, owner string, server 
 	if err != nil {
 		return err
 	}
-	client, err := c.register(ctx, m)
+	client, err := c.register(ctx, server, m)
 	if err != nil {
 		return err
 	}
@@ -526,7 +575,7 @@ func (c *ZitadelMCPClient) Finish(r *http.Request, owner string) (*http.Client, 
 	if code == "" || query.Has("error") {
 		return nil, invalid
 	}
-	client, err := c.register(ctx, m)
+	client, err := c.register(ctx, u, m)
 	if err != nil {
 		return nil, err
 	}
@@ -625,7 +674,7 @@ func (t *transport) token(ctx context.Context, rejected string) (record, error) 
 		if err != nil {
 			return record{}, err
 		}
-		client, err := c.register(ctx, m)
+		client, err := c.register(ctx, t.server, m)
 		if err != nil {
 			return record{}, err
 		}
@@ -670,7 +719,7 @@ func (t *transport) renew(ctx context.Context, name string, fresh func(record) b
 	if err != nil {
 		return r, err
 	}
-	client, err := c.register(ctx, m)
+	client, err := c.register(ctx, t.server, m)
 	if err != nil {
 		return r, err
 	}

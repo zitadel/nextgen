@@ -485,6 +485,7 @@
     },
     "client": {
       "client": [
+        "AppClientServerVectors",
         "ConnectLogsInAndCallsTheServer",
         "ConnectRefusesPrivateAndPlainAddresses",
         "OnlyPublicAddressesAreDialed",

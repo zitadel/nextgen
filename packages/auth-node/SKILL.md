@@ -253,11 +253,15 @@ import { ZitadelMcpClient } from "@zitadel/auth/client";
 
 declare const auth: ZitadelAuth;
 
-const client = new ZitadelMcpClient(auth);
+const client = new ZitadelMcpClient(auth, {
+  appClientServers: ["https://mcp.example.com"],
+});
 const server = ZitadelResourceUrl.from("https://mcp.example.com/mcp");
 const userFetch = await client.connect(server, { owner: "ada" });
 const jobFetch = await client.connectService(server);
 ```
+
+The client uses the client ID and credential of your application only for the MCP server origins in `appClientServers`, and by default for none. An entry is an `https` origin, or `http` on your own machine. Another server needs one of your `registrations`, or the call fails with `server_refused`.
 
 Details and a production checklist: [secure an MCP server](docs/mcp.md).
 

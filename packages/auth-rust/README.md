@@ -203,7 +203,9 @@ use zitadel_auth::failure::ZitadelAuthError;
 use zitadel_auth::client::ZitadelMcpClient;
 
 async fn connect(auth: &ZitadelAuth) -> Result<(), Box<dyn std::error::Error>> {
-    let client = ZitadelMcpClient::new(auth)?.redirect_url("https://app.example.com/mcp/callback".parse()?);
+    let client = ZitadelMcpClient::new(auth)?
+        .app_client_servers(["https://tools.example.com"])?
+        .redirect_url("https://app.example.com/mcp/callback".parse()?);
     match client.connect("https://tools.example.com/mcp", "user-1").await {
         Err(ZitadelAuthError::LoginRequired { login_url, .. }) => println!("{login_url:?}"),
         other => drop(other?),
@@ -211,6 +213,8 @@ async fn connect(auth: &ZitadelAuth) -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 ```
+
+The client uses the client ID and credential of the application only at the MCP server origins of `app_client_servers`. Add a `registration` for other servers.
 
 At the redirect address call `client.finish(&parts, "user-1")`. See [MCP](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/docs/mcp.md).
 
@@ -387,7 +391,7 @@ Other builders have their own options.
 | `ZitadelLogoutStartOptions` | `return_to`, `revoke_tokens` |
 | `ZitadelMcpEndpoint::builder` | `resource_url`, `metadata_url`, `audiences`, `scopes`, `callers`, `proof`, `verifier`, `hosts`, `mfa_acr_values`, `body_limit`, `anonymous_listing` (default on), `visible_to_everyone` (default off), `coaz`, `expression_evaluator`, `tools`, `allowed_origins` |
 | `ZitadelMcpServer::new` | `prompts`, `resource_rules`, `resource_mappings` |
-| `ZitadelMcpClient` | `registration`, `store`, `redirect_url`, `scopes`, `allowed_issuers`, `server_scopes` (the scopes that an MCP server can ask for; by default every scope but the reserved `urn:zitadel:`, `team:` and `idp:` ones), `max_step_ups` (default 2) |
+| `ZitadelMcpClient` | `app_client_servers` (the MCP server origins that get the client of the application; default none), `registration`, `store`, `redirect_url`, `scopes`, `allowed_issuers`, `server_scopes` (the scopes that an MCP server can ask for; by default every scope but the reserved `urn:zitadel:`, `team:` and `idp:` ones), `max_step_ups` (default 2) |
 | `ZitadelAuthZenDecider::builder` | `endpoint`, `token_source`, `max_evaluations` (default 20), `id_encoding`, `timeout` |
 | `ZitadelWebhookVerifier::new` | `tolerance` (default 5 minutes), `body_limit` (default 1 MiB), `replay_guard`, `decrypter` (a body that is not encrypted is then refused) |
 | `ZitadelHttpSignatureSender`, `ZitadelHttpSignatureChecker` | `clock`, `tag`, `max_age` (default 1 minute), `replay_guard` |

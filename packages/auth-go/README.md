@@ -185,12 +185,16 @@ mux.Handle("/.well-known/", endpoint)
 A tool handler reads the caller with `policy.CallerFrom`. A program connects to another MCP server with a client. The error holds the address of the login page when the user must log in.
 
 ```go
-client, err := client.NewClient(a, client.WithRedirectURL("https://app.example.com/mcp/callback"))
+client, err := client.NewClient(a,
+	client.WithRedirectURL("https://app.example.com/mcp/callback"),
+	client.WithAppClientServers("https://tools.example.com"))
 if err != nil {
 	return err
 }
 web, err := client.Connect(ctx, "https://tools.example.com/mcp", "user-1")
 ```
+
+The client uses the client ID and credential of your application only for the MCP servers whose origins `client.WithAppClientServers` lists. Without it, and without `client.WithRegistrations`, it uses them for no server.
 
 ## Sessions and logout
 
@@ -441,6 +445,7 @@ Options of `token.Client` and `client.NewClient`:
 - `WithProof(sender proof.ZitadelProofSender)`
 - `WithBaseTransport(base http.RoundTripper)`
 - `WithRegistrations(r ...ZitadelRegistration)`
+- `WithAppClientServers(origins ...string)` (the MCP servers that the client ID and credential of the application may be used for. None by default.)
 - `WithStore(s ZitadelTokenStore)`
 - `WithRedirectURL(address string)`
 - `WithLoginScopes(scopes ...identifier.ZitadelScope)`

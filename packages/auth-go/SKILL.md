@@ -213,12 +213,16 @@ mux.Handle("/.well-known/", endpoint)
 ```
 
 ```go
-client, err := client.NewClient(a, client.WithRedirectURL("https://app.example.com/mcp/callback"))
+client, err := client.NewClient(a,
+	client.WithRedirectURL("https://app.example.com/mcp/callback"),
+	client.WithAppClientServers("https://tools.example.com"))
 if err != nil {
 	return err
 }
 web, err := client.Connect(ctx, "https://tools.example.com/mcp", "user-1")
 ```
+
+The client uses the client ID and credential of your application only for the MCP servers whose origins `client.WithAppClientServers` lists. Without it, and without `client.WithRegistrations`, it uses them for no server.
 
 A caller without a token can list the public entries and the entries without a policy or a mapping. `policy.WithVisibleToEveryone(true)`, or `VisibleToEveryone` on a policy, shows an entry to every caller who can list. It never allows a call. The first caller with a token claims a session that was opened without one.
 

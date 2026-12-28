@@ -228,6 +228,26 @@ fn canonical(server: &str) -> Result<Url> {
     Ok(url)
 }
 
+/// The origin of an entry of `app_client_servers`.
+fn origin(server: &str) -> Result<url::Origin> {
+    let invalid = || ZitadelAuthError::config_invalid("appClientServers");
+    let url = Url::parse(server).map_err(|_| invalid())?;
+    let host = url.host_str().ok_or_else(invalid)?;
+    let local = matches!(host, "localhost" | "127.0.0.1" | "[::1]");
+    let allowed = url.scheme() == "https" || (url.scheme() == "http" && local);
+    if !allowed
+        || host.contains('*')
+        || url.path() != "/"
+        || url.query().is_some()
+        || url.fragment().is_some()
+        || !url.username().is_empty()
+        || url.password().is_some()
+    {
+        return Err(invalid());
+    }
+    Ok(url.origin())
+}
+
 fn address(url: &Url) -> String {
     let text = url.as_str();
     if url.path() == "/" && url.query().is_none() {
@@ -264,6 +284,8 @@ struct Settings {
     /// reserve.
     server_scopes: Option<Vec<ZitadelScope>>,
     issuers: Vec<ZitadelIssuer>,
+    /// The MCP servers that may see the client of the application.
+    app_client_servers: Vec<url::Origin>,
     max_step_ups: u64,
 }
 
@@ -454,14 +476,19 @@ impl Settings {
         Err(refused())
     }
 
-    async fn register(&self, server: &ZitadelServerMetadata) -> Result<ZitadelRegisteredClient> {
-        self.registered(server, false).await
+    async fn register(
+        &self,
+        server: &ZitadelServerMetadata,
+        mcp: &Url,
+    ) -> Result<ZitadelRegisteredClient> {
+        self.registered(server, mcp, false).await
     }
 
     /// A service needs a client with a secret or a signed key (client credentials extension).
     async fn registered(
         &self,
         server: &ZitadelServerMetadata,
+        mcp: &Url,
         confidential: bool,
     ) -> Result<ZitadelRegisteredClient> {
         let config = self.auth.config();
@@ -469,10 +496,17 @@ impl Settings {
         let registrations = if let Some(list) = &self.registrations {
             list
         } else {
-            let fixed =
-                ZitadelFixedRegistration::new(config.issuer().clone(), config.client_id.clone())
-                    .credential(self.auth.token_client().credential());
-            default = vec![Arc::new(fixed)];
+            // Another server could name the issuer of the application to get its client.
+            default = if self.app_client_servers.contains(&mcp.origin()) {
+                let fixed = ZitadelFixedRegistration::new(
+                    config.issuer().clone(),
+                    config.client_id.clone(),
+                )
+                .credential(self.auth.token_client().credential());
+                vec![Arc::new(fixed)]
+            } else {
+                Vec::new()
+            };
             &default
         };
         for registration in registrations {
@@ -549,7 +583,7 @@ impl Settings {
     ) -> Result<Url> {
         let redirect = self.redirect()?;
         let (metadata, mut scopes) = self.discover(server).await?;
-        let client = self.register(&metadata).await?;
+        let client = self.register(&metadata, server).await?;
         scopes.extend_from_slice(extra);
         scopes.extend(self.scopes.iter().map(ToString::to_string));
         if metadata
@@ -657,6 +691,7 @@ where
                 scopes: Vec::new(),
                 server_scopes: None,
                 issuers: Vec::new(),
+                app_client_servers: Vec::new(),
                 max_step_ups: 2,
             }),
             stream: client,
@@ -712,6 +747,24 @@ where
     #[must_use]
     pub fn allowed_issuers(self, issuers: impl IntoIterator<Item = ZitadelIssuer>) -> Self {
         self.change(|s| s.issuers = issuers.into_iter().collect())
+    }
+
+    /// The MCP servers, as origins such as `https://mcp.example.com`, at which the client
+    /// uses the client ID and credential of the application. Default: none. It does not
+    /// limit a [`registration`](Self::registration).
+    ///
+    /// # Errors
+    /// `config_invalid` for an entry that is not an `https` origin, or an `http` origin of
+    /// `localhost`, `127.0.0.1` or `[::1]`.
+    pub fn app_client_servers<S: AsRef<str>>(
+        self,
+        servers: impl IntoIterator<Item = S>,
+    ) -> Result<Self> {
+        let origins = servers
+            .into_iter()
+            .map(|server| origin(server.as_ref()))
+            .collect::<Result<Vec<_>>>()?;
+        Ok(self.change(|s| s.app_client_servers = origins))
     }
 
     /// How many new logins one operation can start. Default 2.
@@ -793,7 +846,7 @@ where
             .get("code")
             .filter(|c| !c.is_empty() && !query.contains_key("error"))
             .ok_or_else(invalid)?;
-        let client = settings.register(&metadata).await?;
+        let client = settings.register(&metadata, &url).await?;
         if client.client_id.as_str() != attempt.client_id {
             return Err(invalid());
         }
@@ -820,7 +873,7 @@ where
     ) -> Result<ZitadelMcpTransportClient<C>> {
         let url = canonical(server.as_str())?;
         let (metadata, _) = self.settings.discover(&url).await?;
-        self.settings.registered(&metadata, true).await?;
+        self.settings.registered(&metadata, &url, true).await?;
         Ok(self.transport("", url, true))
     }
 }
@@ -883,7 +936,7 @@ impl Link {
                 return Ok(cached.clone());
             }
             let (metadata, scopes) = settings.discover(&self.server).await?;
-            let client = settings.registered(&metadata, true).await?;
+            let client = settings.registered(&metadata, &self.server, true).await?;
             let scopes = scopes
                 .iter()
                 .filter_map(|s| s.parse().ok())
@@ -926,7 +979,7 @@ impl Link {
             .parse()
             .map_err(|_| ZitadelAuthError::server_refused(None, None))?;
         let metadata = settings.login_server(&issuer).await?;
-        let client = settings.register(&metadata).await?;
+        let client = settings.register(&metadata, &self.server).await?;
         // A refresh token goes only to the client that got it.
         if client.client_id.as_str() != record.client_id {
             return Err(login().await);

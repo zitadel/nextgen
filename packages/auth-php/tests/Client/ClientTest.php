@@ -21,6 +21,7 @@ use Zitadel\Auth\Internal\Transport;
 use Zitadel\Auth\Port\ZitadelHttp;
 use Zitadel\Auth\Testkit\ZitadelScriptedTransport;
 use Zitadel\Auth\Tests\McpTestCase;
+use Zitadel\Auth\Tests\Vectors;
 use Zitadel\Auth\ZitadelAuth;
 use Zitadel\Auth\ZitadelAuthOptions;
 
@@ -108,6 +109,66 @@ final class ClientTest extends McpTestCase
         yield 'a higher scope at most twice' => [static fn(self $t) => $t->asksForAHigherScopeAtMostTwice()];
         yield 'a step-up for each operation' => [static fn(self $t) => $t->countsStepUpsForEachOperation()];
         yield 'a refused renewal' => [static fn(self $t) => $t->logsInAgainAfterARefusedRenewal()];
+    }
+
+    public function testAppClientServerVectors(): void
+    {
+        foreach (Vectors::each('app_client') as $label => $case) {
+            $listed = array_values(array_map(Vectors::text(...), is_array($case['listed']) ? $case['listed'] : []));
+            self::assertSame($case['used'], $this->usesTheApplication($listed, Vectors::text($case['server'])), $label);
+        }
+        foreach (Vectors::eachText('app_client', 'refused') as $label => $entry) {
+            try {
+                new ZitadelMcpClient($this->auth(), appClientServers: [$entry]);
+                self::fail($label . ' was accepted.');
+            } catch (ZitadelConfigInvalidException $e) {
+                self::assertSame('appClientServers', $e->field, $label);
+            }
+        }
+    }
+
+    /**
+     * Whether the login at this server is asked for with the client ID of the application.
+     *
+     * @param list<string> $listed
+     */
+    private function usesTheApplication(array $listed, string $server): bool
+    {
+        $issuer = $this->config()->issuer->value;
+        $transport = new ZitadelScriptedTransport(static function (RequestInterface $request) use ($server, $issuer): ResponseInterface {
+            $json = static fn(array $body): Response => new Response(200, [], (string) json_encode($body));
+            $path = $request->getUri()->getPath();
+
+            return match (true) {
+                str_starts_with($path, '/.well-known/oauth-protected-resource') => $json(['resource' => $server, 'authorization_servers' => [$issuer]]),
+                str_starts_with($path, '/.well-known/oauth-authorization-server') => $json([
+                    'issuer' => $issuer,
+                    'authorization_endpoint' => $issuer . '/authorize',
+                    'token_endpoint' => $issuer . '/token',
+                    'code_challenge_methods_supported' => ['S256'],
+                ]),
+                default => new Response(401),
+            };
+        });
+        $hosts = [(string) parse_url($server, PHP_URL_HOST), (string) parse_url($issuer, PHP_URL_HOST)];
+        $auth = new ZitadelAuth(
+            $this->config(),
+            ZitadelHttp::from($transport, $this->factory),
+            $this->cache,
+            new ZitadelAuthOptions(clock: $this->clock, allowedPrivateHosts: $hosts),
+        );
+        try {
+            new ZitadelMcpClient($auth, appClientServers: $listed)->connect(new ZitadelResourceUrl($server), 'owner');
+        } catch (ZitadelLoginRequiredException $e) {
+            parse_str((string) $e->loginUrl?->getRawQuery(), $query);
+
+            return ($query['client_id'] ?? null) === self::CLIENT;
+        } catch (ZitadelServerRefusedException $e) {
+            self::assertStringContainsString('No client ID', $e->getMessage());
+
+            return false;
+        }
+        self::fail('No login was asked for.');
     }
 
     /** The state of the login that the request asks for. */

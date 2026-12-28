@@ -6,6 +6,7 @@ import { ZitadelResourceUrl, ZitadelScope } from "../../src/identifier/identifie
 import { ZitadelMcpClient, type ZitadelMcpClientOptions } from "../../src/client/client.ts";
 import { ZitadelMemoryTokenStore } from "../../src/client/store.ts";
 import { ZitadelFakeIssuer } from "../../src/testkit/index.ts";
+import { ran, vectorFile } from "../node/vectors.ts";
 
 const server = ZitadelResourceUrl.from("https://mcp.example.com/mcp");
 const metadataUrl = "https://mcp.example.com/.well-known/oauth-protected-resource/mcp";
@@ -57,7 +58,11 @@ async function setup(
   });
   const store = new ZitadelMemoryTokenStore({ clock: issuer.clock });
   const stored = vi.spyOn(store, "put");
-  const client = new ZitadelMcpClient(auth, { store, ...rest });
+  const client = new ZitadelMcpClient(auth, {
+    store,
+    appClientServers: ["https://mcp.example.com"],
+    ...rest,
+  });
   const loginUrl = async (work: Promise<unknown>): Promise<URL> => {
     const error = (await work.catch((failure: unknown) => failure)) as ZitadelAuthError;
     expect(error.code).toBe("login_required");
@@ -377,5 +382,69 @@ describe("OnlyPublicAddressesAreDialed", () => {
       expect(lookup).toHaveBeenCalledOnce();
       lookup.mockRestore();
     },
+  );
+});
+
+interface AppClientCase {
+  readonly name: string;
+  readonly listed: readonly string[];
+  readonly server: string;
+  readonly used: boolean;
+}
+
+const appClient = vectorFile<{ cases: AppClientCase[]; refused: string[] }>("app_client");
+
+describe("AppClientServerVectors", () => {
+  const clientFor = async (listed: readonly string[], server: string) => {
+    const issuer = await ZitadelFakeIssuer.create();
+    const target = new URL(server);
+    const fetch: typeof globalThis.fetch = async (input, init) => {
+      const request = new Request(input, init);
+      const url = new URL(request.url);
+      if (url.pathname.startsWith("/.well-known/oauth-protected-resource")) {
+        return Response.json({ resource: server, authorization_servers: [issuer.issuer] });
+      }
+      if (url.origin === target.origin) {
+        return new Response(null, { status: 401 });
+      }
+      if (url.pathname === "/.well-known/oauth-authorization-server") {
+        return Response.json({
+          issuer: issuer.issuer,
+          authorization_endpoint: `${issuer.issuer}/authorize`,
+          token_endpoint: `${issuer.issuer}/token`,
+          code_challenge_methods_supported: ["S256"],
+        });
+      }
+      return issuer.fetch(request);
+    };
+    const auth = new ZitadelAuth(issuer.config(), {
+      fetch,
+      clock: issuer.clock,
+      allowedPrivateHosts: [target.hostname, "issuer.example.com"],
+    });
+    const store = new ZitadelMemoryTokenStore({ clock: issuer.clock });
+    return new ZitadelMcpClient(auth, { store, appClientServers: listed });
+  };
+
+  it.each(appClient.cases)(
+    "$name",
+    ran(appClient.cases, async ({ listed, server, used }) => {
+      const client = await clientFor(listed, server);
+      const failure = await client
+        .connect(server as ZitadelResourceUrl, { owner: "ada" })
+        .catch((error: unknown) => error as ZitadelAuthError);
+      expect(failure).toMatchObject({ code: used ? "login_required" : "server_refused" });
+      if (used) {
+        const { loginUrl } = (failure as ZitadelAuthError).details as { loginUrl: URL };
+        expect(loginUrl.searchParams.get("client_id")).toBe("client-1");
+      }
+    }),
+  );
+
+  it.each(appClient.refused)(
+    "refuses the entry %j",
+    ran(appClient.refused, async (entry) => {
+      await expect(clientFor([entry], server)).rejects.toThrow("config_invalid (appClientServers)");
+    }),
   );
 });

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"net/netip"
+	"strings"
 	"testing"
 
 	"go.zitadel.com/auth"
@@ -15,7 +16,7 @@ func TestAnAgentLogsInBeforeItCallsAnMCPServer(t *testing.T) {
 	local := auth.WithAllowedPrivateHosts(netip.MustParsePrefix("127.0.0.0/8"), netip.MustParsePrefix("::1/128"))
 	a := newApp(t, "zitadel", local)
 	address := serveMCP(t, a)
-	client, err := client.NewClient(a.auth)
+	client, err := client.NewClient(a.auth, client.WithAppClientServers(strings.TrimSuffix(address, "/mcp")))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,7 +48,7 @@ func TestAnAgentDoesNotCallALoginServerOnAPrivateAddress(t *testing.T) {
 	t.Parallel()
 	a := newApp(t, "zitadel")
 	address := serveMCP(t, a)
-	client, err := client.NewClient(a.auth)
+	client, err := client.NewClient(a.auth, client.WithAppClientServers(strings.TrimSuffix(address, "/mcp")))
 	if err != nil {
 		t.Fatal(err)
 	}
