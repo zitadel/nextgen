@@ -580,6 +580,7 @@
     "node": {
       "src/node/": "Parts that need Node.js, kept out of edge builds.",
       "test/node/": "Tests of src/node/.",
+      "test/__fixtures__/": "Reads the shared vectors in tests. The edge project lets only such a folder use Node.",
       "test/types/": "Compile checks of the types.",
       "test/index.test.ts": "Test of the public entry points, which Node has as index.ts files.",
       "src/telemetry/channel.ts": "The diagnostics channel of Node.js.",

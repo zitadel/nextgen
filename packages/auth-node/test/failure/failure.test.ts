@@ -9,7 +9,7 @@ import {
   ZitadelErrorCode,
   ZitadelProblem,
 } from "../../src/failure/failure.ts";
-import { vectorFile as vectors, ran } from "../node/vectors.ts";
+import { vectorFile as vectors, ran } from "../__fixtures__/vectors.ts";
 
 type CodeCase = {
   code: ZitadelErrorCode;

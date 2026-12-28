@@ -615,7 +615,7 @@ async fn shared_visibility_vectors() {
         }
         assert_eq!(lists, 3);
         for case in crate::vectors::cases("mcp_gate.json", "visibility.calls") {
-            let body = call(case["name"].as_str().unwrap(), &json!({}));
+            let body = call(case["tool"].as_str().unwrap(), &json!({}));
             let (status, text) = world.send(of(&tokens, &case["caller"]), body).await;
             assert_eq!(
                 u64::from(status),

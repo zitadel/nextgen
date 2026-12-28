@@ -6,7 +6,7 @@ import { ZitadelJwt } from "../../src/jose/jose.ts";
 import { createServices } from "../../src/port/port.ts";
 import { fakeSigner, ZitadelFixedClock } from "../../src/testkit/fakes.ts";
 import { ZitadelWebhookVerifier } from "../../src/webhook/webhook.ts";
-import { vectorFile as vectors, ran } from "../node/vectors.ts";
+import { vectorFile as vectors, ran } from "../__fixtures__/vectors.ts";
 
 const key = "signing-key";
 

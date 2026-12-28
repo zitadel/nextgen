@@ -23,12 +23,12 @@
       { "visibleToEveryone": true, "caller": "boss", "names": ["admin", "admin_hidden", "admin_shown", "open", "plain", "plain_shown", "scoped", "team_shown"] }
     ],
     "calls": [
-      { "caller": null, "name": "admin_shown", "status": 401 },
-      { "caller": null, "name": "plain_shown", "status": 401 },
-      { "caller": "ada", "name": "admin_shown", "status": 403 },
-      { "caller": "ada", "name": "admin", "status": 403 },
-      { "caller": "ada", "name": "plain_shown", "status": 200 },
-      { "caller": "boss", "name": "admin_shown", "status": 200 }
+      { "caller": null, "tool": "admin_shown", "status": 401 },
+      { "caller": null, "tool": "plain_shown", "status": 401 },
+      { "caller": "ada", "tool": "admin_shown", "status": 403 },
+      { "caller": "ada", "tool": "admin", "status": 403 },
+      { "caller": "ada", "tool": "plain_shown", "status": 200 },
+      { "caller": "boss", "tool": "admin_shown", "status": 200 }
     ],
     "malformed": [
       { "visibleToEveryone": "yes" },

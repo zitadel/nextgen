@@ -41,7 +41,7 @@ import {
 import * as contracts from "../../src/testkit/contracts.ts";
 import { fakeUser } from "../../src/testkit/fakes.ts";
 import { ZitadelFakeIssuer } from "../../src/testkit/issuer.ts";
-import { vectorFile } from "../node/vectors.ts";
+import { vectorFile } from "../__fixtures__/vectors.ts";
 
 const { privateKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
 const signer = new ZitadelPemSigner(privateKey.export({ type: "pkcs8", format: "pem" }) as string, {

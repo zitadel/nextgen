@@ -8,7 +8,7 @@ import {
   scopes,
   type ZitadelPolicy,
 } from "../../src/policy/policy.ts";
-import { vectorFile, ran } from "../node/vectors.ts";
+import { vectorFile, ran } from "../__fixtures__/vectors.ts";
 
 describe("RuleWritesTheVisibility", () => {
   it("writes the wire form", async () => {

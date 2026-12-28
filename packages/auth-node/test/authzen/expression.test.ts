@@ -1,7 +1,7 @@
 import { coazQuestions, fillCoaz } from "../../src/policy/coaz.ts";
 import { create } from "../../src/policy/policy.ts";
 import { celSubset } from "../../src/authzen/expression.ts";
-import { vectorFile as vectors, ran } from "../node/vectors.ts";
+import { vectorFile as vectors, ran } from "../__fixtures__/vectors.ts";
 
 const input = { token: { sub: "u" }, params: { arguments: { id: "7", list: [1] } } };
 

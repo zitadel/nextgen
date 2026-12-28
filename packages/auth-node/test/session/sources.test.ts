@@ -14,7 +14,7 @@ import {
 } from "../../src/session/sources.ts";
 import { fakeUser, ZitadelFixedClock } from "../../src/testkit/fakes.ts";
 import { ZitadelProjectId } from "../../src/identifier/identifier.ts";
-import { passed, vectorFile, ran } from "../node/vectors.ts";
+import { passed, vectorFile, ran } from "../__fixtures__/vectors.ts";
 
 const sealer = new ZitadelSealer([ZitadelSecret.from("a".repeat(32))]);
 

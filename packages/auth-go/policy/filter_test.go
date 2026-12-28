@@ -244,13 +244,13 @@ func TestSharedVisibilityVectors(t *testing.T) {
 		expectLists(t, w, token(t, v.tokens(w), c.Caller), c.Names)
 	})
 	type callCase struct {
-		Caller, Name string
+		Caller, Tool string
 		Status       int
 	}
 	vectors.Each(t, "mcp_gate.json", "visibility.calls", func(t *testing.T, c callCase) {
 		for everyone, w := range worlds {
-			if res, out := w.send(t, token(t, v.tokens(w), c.Caller), call(c.Name, "")); res.StatusCode != c.Status {
-				t.Error(everyone, c.Caller, c.Name, res.StatusCode, out)
+			if res, out := w.send(t, token(t, v.tokens(w), c.Caller), call(c.Tool, "")); res.StatusCode != c.Status {
+				t.Error(everyone, c.Caller, c.Tool, res.StatusCode, out)
 			}
 		}
 	})

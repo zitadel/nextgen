@@ -170,7 +170,7 @@ async fn connect_logs_in_and_calls_the_server() {
 
 #[tokio::test]
 async fn app_client_server_vectors() {
-    let (_, auth, _) = setup(&[]);
+    let (_, auth, _) = setup(&["issuer.test"]);
     let new = || ZitadelMcpClient::with_client(&auth, Server::default());
     let issuer: ZitadelIssuer = ZitadelFakeIssuer::ISSUER.parse().unwrap();
     for case in crate::vectors::cases("app_client.json", "cases") {

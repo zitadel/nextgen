@@ -10,7 +10,7 @@ import {
   ZitadelThumbprint,
 } from "../../src/jose/jose.ts";
 import { ZitadelFixedClock, fakeSigner } from "../../src/testkit/fakes.ts";
-import { vectorFile as vectors, ran } from "../node/vectors.ts";
+import { vectorFile as vectors, ran } from "../__fixtures__/vectors.ts";
 
 const clock = new ZitadelFixedClock();
 

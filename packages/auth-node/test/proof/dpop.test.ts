@@ -13,7 +13,7 @@ import {
 } from "../../src/proof/dpop.ts";
 import { ZitadelReplayGuard } from "../../src/proof/replay.ts";
 import { proofCheckerContract, proofSenderContract } from "../../src/testkit/contracts.ts";
-import { vectorFile, ran } from "../node/vectors.ts";
+import { vectorFile, ran } from "../__fixtures__/vectors.ts";
 
 interface Vector {
   readonly name: string;

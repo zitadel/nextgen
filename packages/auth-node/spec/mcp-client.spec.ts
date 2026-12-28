@@ -30,7 +30,9 @@ describe("a client of an MCP server", () => {
       { fetch: async () => new Response("reached") },
       { resourceUrl: ZitadelResourceUrl.from(url) },
     );
-    const client = new ZitadelMcpClient(app.auth);
+    const client = new ZitadelMcpClient(app.auth, {
+      appClientServers: [new URL(url).origin],
+    });
     const loginUrl = await client.connect(ZitadelResourceUrl.from(url), { owner: "ada" }).then(
       () => undefined,
       (error: { details: { loginUrl: URL } }) => error.details.loginUrl,

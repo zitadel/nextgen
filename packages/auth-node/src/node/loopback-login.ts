@@ -81,6 +81,12 @@ export class ZitadelLoopbackLogin {
       const params = await answered;
       const { set } = await this.#login.accept(params, attempt, redirectUrl, { signal });
       return set;
+    } catch (cause) {
+      // The wait can also end before the browser is opened.
+      if (cause === signal.reason) {
+        throw new ZitadelAuthError("try_again", {}, { cause });
+      }
+      throw cause;
     } finally {
       server.close();
       server.closeIdleConnections();

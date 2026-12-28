@@ -4,7 +4,7 @@ import { ZitadelJwt } from "../../src/jose/jose.ts";
 import { fakeSigner } from "../../src/testkit/fakes.ts";
 import { checkExpectation, ZitadelV4Dialect, ZitadelV5Dialect } from "../../src/dialect/dialect.ts";
 import { ZitadelScope } from "../../src/identifier/identifier.ts";
-import { vectorFile as vectors, ran } from "../node/vectors.ts";
+import { vectorFile as vectors, ran } from "../__fixtures__/vectors.ts";
 
 interface RoleCase {
   name: string;

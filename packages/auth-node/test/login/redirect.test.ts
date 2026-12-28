@@ -6,7 +6,7 @@ import {
   ZitadelReturnTo,
 } from "../../src/login/redirect.ts";
 import { createServices } from "../../src/port/port.ts";
-import { passed, vectorFile as vectors, ran } from "../node/vectors.ts";
+import { passed, vectorFile as vectors, ran } from "../__fixtures__/vectors.ts";
 
 const callback = "https://app.example.com/auth/callback";
 interface Payload {

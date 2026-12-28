@@ -8,7 +8,7 @@ import { wrap } from "../../src/guard/guard.ts";
 import { ZitadelAudience } from "../../src/identifier/identifier.ts";
 import type { ZitadelProtectedResourceOptions } from "../../src/resource/resource.ts";
 import { ZitadelFakeIssuer } from "../../src/testkit/issuer.ts";
-import { vectorFile as vectors, ran } from "../node/vectors.ts";
+import { vectorFile as vectors, ran } from "../__fixtures__/vectors.ts";
 
 const address = "https://orders.example.com" as never;
 

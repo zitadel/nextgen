@@ -8,7 +8,7 @@ import type { ZitadelResourceTokenError } from "../../src/token/token.ts";
 import { ZitadelRefreshToken } from "../../src/credential/token.ts";
 import { ZitadelMemoryCache } from "../../src/port/port.ts";
 import type { ZitadelSigner } from "../../src/jose/jose.ts";
-import { vectorFile, ran } from "../node/vectors.ts";
+import { vectorFile, ran } from "../__fixtures__/vectors.ts";
 
 async function setup() {
   const issuer = await ZitadelFakeIssuer.create();

@@ -20,7 +20,7 @@ import { ZitadelAccessToken } from "../../src/credential/token.ts";
 import { ZitadelDPoPSender } from "../../src/proof/dpop.ts";
 import { fakeSigner } from "../../src/testkit/fakes.ts";
 import { ZitadelFakeIssuer } from "../../src/testkit/issuer.ts";
-import { vectorFile as vectors, ran } from "../node/vectors.ts";
+import { vectorFile as vectors, ran } from "../__fixtures__/vectors.ts";
 
 async function setup() {
   const issuer = await ZitadelFakeIssuer.create();
