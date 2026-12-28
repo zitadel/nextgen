@@ -47,6 +47,20 @@ public class FakesTest
     }
 
     [Fact]
+    public async Task AServiceIsAPrincipalWithoutASession()
+    {
+        var service = ZitadelFakeUser.Named("robot").AsService().InTeam(ZitadelTeamId.From("team-1"))
+            .WithRole(ZitadelRole.From("admin")).WithScope(ZitadelScope.From("orders:read"));
+        Assert.Null(service.Claims()["auth_time"]);
+        var token = ZitadelJwt.Peek(await new ZitadelFakeIssuer().TokenAsync(service.Claims()));
+        var principal = new ZitadelV4Dialect().Principal(token);
+        Assert.Equal((ZitadelPrincipalKind.Service, "robot"), (principal.Kind, principal.Id.Value));
+        Assert.True(principal.HasScope(ZitadelScope.From("orders:read")));
+        Assert.True(principal.Holds(ZitadelRole.From("admin")));
+        Assert.Null(service.Claims()["sid"]);
+    }
+
+    [Fact]
     public void FixedClockMovesOnlyOnAdvance()
     {
         var clock = new ZitadelFixedClock(DateTimeOffset.FromUnixTimeSeconds(10));
