@@ -41,3 +41,15 @@ createServer(
 ```
 
 On Zitadel v4, access tokens carry the project ID as audience. Set `audiences` of an API to the project ID.
+
+## Supported frameworks
+
+| Framework | How to integrate | Tested |
+| --- | --- | --- |
+| Express 4 and 5 | `toNodeHandler` and `toNodeMiddleware` of `@zitadel/auth/node` | Yes |
+| Plain `node:http` | `toNodeHandler` of `@zitadel/auth/node` | Yes |
+| Hono 5 | `context.req.raw` is a web `Request` | Yes |
+| H3 2 | `event.req` is a web `Request` | Yes |
+| Other servers that give a web `Request` | `auth.routes()` and the guards take it | No |
+
+"Tested" means that a test of this repository runs the framework. "Compiled only" means that the adapter is built but no test runs it.
