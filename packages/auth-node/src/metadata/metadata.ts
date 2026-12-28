@@ -120,7 +120,7 @@ export function parseServerMetadata(document: unknown, issuer: string): ZitadelS
 // copy stays usable after the last good fetch.
 const freshSeconds = 3600;
 const retrySeconds = 30;
-const keptSeconds = 7 * 86_400;
+const keptSeconds = 86_400;
 
 interface Kept {
   readonly until: number;
@@ -142,8 +142,8 @@ function kept(text: string | undefined): Kept | undefined {
 
 /**
  * Reads OpenID Connect Discovery and RFC 8414 metadata, and caches it for an
- * hour. While the server fails for a short time, the old copy is used for seven
- * days at most, and the server is asked again after 30 seconds. An invalid answer
+ * hour. While the server fails for a short time, the old copy is used for 24
+ * hours at most, and the server is asked again after 30 seconds. An invalid answer
  * is an error. Building it makes no call.
  *
  * @example

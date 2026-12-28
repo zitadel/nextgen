@@ -255,10 +255,10 @@ func TestOldCopyIsDroppedOnAnInvalidAnswer(t *testing.T) {
 	}
 }
 
-func TestNoOldCopyAfterSevenDaysOrAtTheFirstLoad(t *testing.T) {
+func TestNoOldCopyAfterADayOrAtTheFirstLoad(t *testing.T) {
 	t.Parallel()
 	late := expiredCopy(t)
-	late.clock.Advance(7 * 24 * time.Hour)
+	late.clock.Advance(23 * time.Hour)
 	for _, o := range []*oldCopy{late, newOldCopy(t)} {
 		o.answer(http.StatusServiceUnavailable, "")
 		if _, err := o.discovery.Discover(t.Context(), o.issuer); !errors.Is(err, failure.CodeServerUnavailable) {

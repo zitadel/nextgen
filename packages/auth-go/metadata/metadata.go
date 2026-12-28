@@ -125,7 +125,7 @@ func (m ZitadelServerMetadata) Document() ([]byte, error) {
 const (
 	lifetime   = time.Hour
 	retryAfter = 30 * time.Second
-	keep       = 7 * 24 * time.Hour
+	keep       = 24 * time.Hour
 )
 
 // ZitadelDiscovery reads OpenID Discovery and RFC 8414 metadata. While the server

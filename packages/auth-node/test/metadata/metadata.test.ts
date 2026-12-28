@@ -274,9 +274,9 @@ describe("OldCopy", () => {
     await expect(discovery.discover(issuer)).rejects.toMatchObject({ code: "server_unavailable" });
   });
 
-  it("is not used after seven days", async () => {
+  it("is not used after 24 hours", async () => {
     const { server, discovery } = await expired();
-    server.seconds = 7 * 86_400;
+    server.seconds = 86_400;
     server.answer = down;
     await expect(discovery.discover(issuer)).rejects.toMatchObject({ code: "server_unavailable" });
   });
