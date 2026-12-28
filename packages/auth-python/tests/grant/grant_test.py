@@ -33,12 +33,47 @@ _METADATA = ZitadelServerMetadata(
     dpop_signing_alg_values_supported=("ES256",),
 )
 import pytest
-import vectors
+from helpers import json_response
 
 from zitadel_auth.failure.failure import ZitadelAuthError
 from zitadel_auth.metadata.metadata import parse_server_metadata
 
-_FILE = vectors.load("refresh")
+_FILE = {
+    "cases": [
+        {
+            "name": "renewed",
+            "status": 200,
+            "body": {
+                "access_token": "new",
+                "token_type": "Bearer",
+                "expires_in": 3600,
+                "refresh_token": "r2",
+            },
+            "error": None,
+        },
+        {
+            "name": "invalid grant",
+            "status": 400,
+            "body": {"error": "invalid_grant"},
+            "error": "renewal_refused",
+        },
+        {
+            "name": "invalid request",
+            "status": 400,
+            "body": {"error": "invalid_request"},
+            "error": "renewal_refused",
+        },
+        {
+            "name": "invalid client",
+            "status": 401,
+            "body": {"error": "invalid_client"},
+            "error": "server_refused",
+        },
+        {"name": "server error", "status": 500, "body": {}, "error": "server_unavailable"},
+        {"name": "too many requests", "status": 429, "body": {}, "error": "server_unavailable"},
+    ]
+}
+
 _ISSUER = "https://zitadel.example.com"
 
 
@@ -48,7 +83,7 @@ def test_RefreshVectors(case: dict) -> None:
         body = case["body"]
         if isinstance(body, str):
             return Response(case["status"], body=body.encode())
-        return vectors.json_response(body, case["status"])
+        return json_response(body, case["status"])
 
     metadata = parse_server_metadata(
         {

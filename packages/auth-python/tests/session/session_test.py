@@ -3,8 +3,7 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
-from helpers import LIFETIME, browser, cookie_source, login, renewer, sealer
-from vectors import Clock
+from helpers import LIFETIME, Clock, browser, cookie_source, login, renewer, sealer
 
 from zitadel_auth.credential.token import ZitadelAccessToken
 from zitadel_auth.dialect.dialect import ZitadelV4Dialect

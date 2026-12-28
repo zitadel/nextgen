@@ -16,7 +16,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import fixture
 
 _IMAGE = "ghcr.io/zitadel/mock-oauth2-server:8.1.0-zitadel.5"
-_CONFIG = Path(__file__).resolve().parents[2] / "auth-testdata" / "navikt" / "config.json"
+_CONFIG = Path(__file__).resolve().parent / "mock-oauth2.json"
 
 
 def _docker(*args: str) -> str:
