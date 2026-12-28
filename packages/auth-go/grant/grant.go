@@ -198,9 +198,11 @@ func (t *ZitadelTokenClient) Introspect(ctx context.Context, token credential.Zi
 	return claims, res.Status, nil
 }
 
-// post sends the form, with a DPoP proof when a sender is given.
+// post sends the form. With DPoP, a server that asks for its nonce gets the
+// request once more, with the parameters of again, or with the same form when
+// again is nil.
 func (t *ZitadelTokenClient) post(ctx context.Context, endpoint func(metadata.ZitadelServerMetadata) *url.URL, form url.Values,
-	dpop *proof.ZitadelDPoPSender) (wire.Response, error) {
+	again func(context.Context) (url.Values, error)) (wire.Response, error) {
 	server, err := t.metadata(ctx)
 	if err != nil {
 		return wire.Response{}, err
@@ -209,6 +211,34 @@ func (t *ZitadelTokenClient) post(ctx context.Context, endpoint func(metadata.Zi
 	if address == nil {
 		return wire.Response{}, failure.New(failure.CodeServerRefused)
 	}
+	before := t.nonce(address)
+	res, err := t.attempt(ctx, server, address, form)
+	if err != nil || res.Status == http.StatusOK || t.nonce(address) == before ||
+		wire.Refused(res).ServerError != "use_dpop_nonce" {
+		return res, err
+	}
+	if again != nil {
+		if form, err = again(ctx); err != nil {
+			return wire.Response{}, err
+		}
+	}
+	return t.attempt(ctx, server, address, form)
+}
+
+// nonce is the last DPoP-Nonce of an endpoint, and empty without DPoP.
+func (t *ZitadelTokenClient) nonce(address *url.URL) string {
+	if t.dpop == nil {
+		return ""
+	}
+	nonce, _ := t.nonces.Load(address.String())
+	value, _ := nonce.(string)
+	return value
+}
+
+// attempt sends the form once, with new client authentication and, with DPoP, a
+// new proof.
+func (t *ZitadelTokenClient) attempt(ctx context.Context, server metadata.ZitadelServerMetadata, address *url.URL,
+	form url.Values) (wire.Response, error) {
 	r, err := t.credential.Authenticate(ctx, credential.ZitadelTokenRequest{
 		Endpoint: address, Issuer: server.Issuer, ClientID: t.clientID, Form: form, Now: t.services.Clock(),
 	}.Clone())
@@ -225,44 +255,33 @@ func (t *ZitadelTokenClient) post(ctx context.Context, endpoint func(metadata.Zi
 	req.Header = r.Header.Clone()
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("Accept", "application/json")
-	if dpop != nil {
-		nonce, _ := t.nonces.Load(address.String())
-		value, _ := nonce.(string)
-		if req, err = dpop.Prove(req, nil, value); err != nil {
+	if t.dpop != nil {
+		if req, err = t.dpop.Prove(req, nil, t.nonce(address)); err != nil {
 			return wire.Response{}, err
 		}
 	}
 	res, err := wire.Do(ctx, t.services.HTTPClient, t.services.Timeout, req)
-	if next := res.Header.Get("DPoP-Nonce"); dpop != nil && next != "" {
+	if next := res.Header.Get("DPoP-Nonce"); t.dpop != nil && next != "" {
 		t.nonces.Store(address.String(), next)
 	}
 	return res, err
 }
 
-// token sends a grant to the token endpoint. With DPoP, a server that asks for
-// its nonce gets the request once more, with fresh parameters.
+// token sends a grant to the token endpoint. With DPoP, a retry builds fresh
+// parameters.
 func (t *ZitadelTokenClient) token(ctx context.Context, g ZitadelGrant, form url.Values) (wire.Response, error) {
+	if t.dpop != nil {
+		server, err := t.metadata(ctx)
+		if err != nil {
+			return wire.Response{}, err
+		}
+		// A server without DPoP would give a bearer token.
+		if !slices.Contains(server.DPoPSigningAlgValues, t.dpop.Algorithm()) {
+			return wire.Response{}, failure.New(failure.CodeServerRefused, failure.Standard("RFC 9449"))
+		}
+	}
 	endpoint := func(m metadata.ZitadelServerMetadata) *url.URL { return m.TokenEndpoint }
-	if t.dpop == nil {
-		return t.post(ctx, endpoint, form, nil)
-	}
-	server, err := t.metadata(ctx)
-	if err != nil {
-		return wire.Response{}, err
-	}
-	// A server without DPoP would give a bearer token.
-	if !slices.Contains(server.DPoPSigningAlgValues, t.dpop.Algorithm()) {
-		return wire.Response{}, failure.New(failure.CodeServerRefused, failure.Standard("RFC 9449"))
-	}
-	res, err := t.post(ctx, endpoint, form, t.dpop)
-	if err != nil || res.Status == http.StatusOK || res.Header.Get("DPoP-Nonce") == "" ||
-		wire.Refused(res).ServerError != "use_dpop_nonce" {
-		return res, err
-	}
-	if form, err = g.Parameters(ctx); err != nil {
-		return wire.Response{}, err
-	}
-	return t.post(ctx, endpoint, form, t.dpop)
+	return t.post(ctx, endpoint, form, g.Parameters)
 }
 
 // Send gets the tokens of a grant.

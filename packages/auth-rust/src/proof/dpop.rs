@@ -86,7 +86,8 @@ impl ZitadelDPoPSender {
 #[async_trait]
 impl ZitadelProofSender for ZitadelDPoPSender {
     /// Returns the request with a `DPoP` header, and with a token also the `Authorization`
-    /// header of the `DPoP` scheme. A token request has no token.
+    /// header of the `DPoP` scheme. Token, introspection and revocation requests pass no
+    /// token.
     async fn prove(
         &self,
         mut request: http::Request<Bytes>,

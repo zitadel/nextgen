@@ -379,7 +379,7 @@ The builder `ZitadelAuth::builder(config)` has these options.
 | `mfa_acr_values` | `acr` values that count as MFA | `mfa` |
 | `allowed_private_hosts` | Hosts that can resolve to a private address, for development | none |
 | `server_metadata` | Addresses of the server, instead of discovery | discovery |
-| `dpop` | Signer of DPoP proofs on token requests, ES256 or EdDSA | none |
+| `dpop` | Signer of DPoP proofs on token, introspection and revocation requests, ES256 or EdDSA | none |
 | `signing_keys` | Signing keys, instead of `jwks_uri` | `jwks_uri` |
 | `decorator` | Wraps the parts after all settings | none |
 | `projects` | Projects that the tokens of a login must name | none |
