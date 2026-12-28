@@ -1004,9 +1004,9 @@ final class EndpointTest extends McpTestCase
         $endpoint = new ZitadelMcpEndpoint($this->auth(), $this->catalog(), new ZitadelResourceUrl(self::URL), scopes: [new ZitadelScope('todos:read')]);
 
         self::assertStringContainsString('scope="admin:all todos:read"', $this->send($endpoint, null, 'tools/call', ['name' => 'admin'])->getHeaderLine('WWW-Authenticate'));
-        // A missing scope is named together with the scopes of the endpoint.
+        // A token without a scope of the endpoint is refused before the entry, so only that scope is named.
         $refused = $this->send($endpoint, $this->bearer(), 'tools/call', ['name' => 'admin']);
-        self::assertStringContainsString('scope="admin:all todos:read"', $refused->getHeaderLine('WWW-Authenticate'));
+        self::assertStringContainsString('scope="todos:read"', $refused->getHeaderLine('WWW-Authenticate'));
     }
 
     /** @param array<array-key, mixed> $case */

@@ -35,13 +35,12 @@ final class MessageTest extends McpTestCase
             '{"Method":"tools/call"}',
             '{"method":"tools/call","params":{"Name":"x"}}',
             '{"method":"tools/call","params":{"name":"a","arguments":{"t":1,"t":2}}}',
+            '{"method":1}',
             '{"method":"ping"} {}',
             '',
         ] as $body) {
             yield 'bad body: ' . $body => [static fn(self $t) => $t->refusesTheBody($body, 400)];
         }
-        // A method that is no text names nothing, so it needs a login like every unknown one.
-        yield 'a method that is no text' => [static fn(self $t) => $t->refusesTheBody('{"method":1}', 401)];
     }
 
     #[DataProvider('parseAgreesWithTheServerCases')]

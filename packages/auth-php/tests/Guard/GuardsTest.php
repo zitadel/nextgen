@@ -436,7 +436,7 @@ final class GuardsTest extends AuthTestCase
             $t->decidesOnTheActor(true, 'eve', 403);
         }];
         yield 'nobody is logged in' => [static function (self $t): void {
-            self::assertInstanceOf(ZitadelRefuse::class, $t->auth()->guards->noActor()->decide($t->request()));
+            self::assertInstanceOf(ZitadelRedirect::class, $t->auth()->guards->noActor()->decide($t->request()));
         }];
     }
 
