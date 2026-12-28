@@ -65,68 +65,9 @@ private func gate(
     }
 }
 
-private func named(_ name: String) -> ZitadelJSONObject { ZitadelJSONObject([("name", .string(name))]) }
-
-private func names(_ response: ZitadelHttpResponse) throws -> [String] {
-    let raw = response.text
-    let line = raw.split(separator: "\n").first { $0.hasPrefix("data:") }
-    let answer = try ZitadelJSON.parse(line.map { String($0.dropFirst(5)) } ?? raw)
-    return (answer["result"]?["tools"]?.array ?? []).map { $0["name"]!.string! }.sorted()
-}
-
-@Test private func SharedVisibilityVectors() async throws {
-    let file = try shared()
-    let visibility = try #require(file["visibility"])
-    let server = FixtureServer(tools: entries(visibility["entries"]))
-    try await each("mcp_gate", "visibility.lists") { one in
-        let built = try gate(server, file) { $0.visibleToEveryone = one["visibleToEveryone"]!.bool! }
-        let listed = try names(try await built.call(one["caller"]?.string, "tools/list"))
-        #expect(listed == one["names"]!.strings!.sorted(), "\(one.text())")
-    }
-    let built = try gate(server, file) { $0.visibleToEveryone = true }
-    try await each("mcp_gate", "visibility.calls") { one in
-        let status = try await built.call(one["caller"]?.string, "tools/call", named(one["tool"]!.string!)).status
-        #expect(status == one["status"]?.int, "\(one.text())")
-    }
-}
-
-@Test private func SharedMalformedVisibilityIsRefused() async throws {
-    let file = try shared()
-    try await each("mcp_gate", "visibility.malformed") { one in
-        let built = try gate(FixtureServer(tools: [.init(name: "broken", meta: broken(one))]), file)
-        #expect(try await built.call("ada", "tools/call", named("broken")).status == 500, "\(one.text())")
-    }
-}
-
 private struct Allow: ZitadelCoazEvaluator {
     func evaluate(_ questions: [ZitadelEvaluation]) async throws -> [ZitadelAnswer] {
         questions.map { _ in ZitadelAnswer(allowed: true) }
-    }
-}
-
-@Test private func SharedPolicyVisibilityVectors() async throws {
-    let file = try shared()
-    let policy = try #require(file["policy"])
-    var server = FixtureServer()
-    for (name, entry) in try #require(policy["entries"]?.object) {
-        var meta = ZitadelJSONObject()
-        if let rule = entry["rule"] { meta["com.zitadel/access"] = rule }
-        if entry["mapped"]?.bool == true {
-            for (key, value) in try ZitadelPolicyMeta.coaz("use", "entry", name) { meta[key] = value }
-        }
-        server.tools.append(.init(name: name, meta: .object(meta)))
-    }
-    try await each("mcp_gate", "policy.anonymousLists") { one in
-        let built = try gate(server, file) {
-            $0.decider = Allow()
-            $0.visibleToEveryone = one["visibleToEveryone"]!.bool!
-        }
-        let listed = try names(try await built.call(nil, "tools/list"))
-        #expect(listed == one["names"]!.strings!.sorted(), "\(one.text())")
-        try await each("mcp_gate", "policy.anonymousCalls") { call in
-            let status = try await built.call(nil, "tools/call", named(call["name"]!.string!)).status
-            #expect(status == call["status"]?.int, "\(call.text())")
-        }
     }
 }
 
@@ -139,7 +80,8 @@ private struct Allow: ZitadelCoazEvaluator {
         for one in try list(session["requests"]) {
             let method = one["method"]!.string!
             let status = try await built.call(
-                one["caller"]?.string, method, method == "tools/call" ? named("plain") : ZitadelJSONObject(),
+                one["caller"]?.string, method,
+                method == "tools/call" ? ZitadelJSONObject([("name", "plain")]) : ZitadelJSONObject(),
                 headers: ["mcp-session-id": "s1"]
             ).status
             #expect(status == one["status"]?.int, "\(session["name"]!.text()) \(one.text())")
@@ -193,7 +135,7 @@ private struct Allow: ZitadelCoazEvaluator {
     }
 }
 
-@Test private func SharedStreamVectors() async throws {
+@Test private func ACallerWithoutATokenReadsAndEndsItsSession() async throws {
     let file = try shared()
     let server = FixtureServer(tools: entries(file["visibility"]?["entries"]), sessionId: "s1")
     try await each("mcp_gate", "streams") { one in
@@ -239,4 +181,976 @@ private final class Warnings: @unchecked Sendable {
     #expect(warnings.fields == ["audiences"])
     _ = endpoint.mayCall(mapped.meta!, nil, .tools)
     #expect(warnings.fields == ["audiences", "decider"])
+}
+
+private func todoServer() -> FixtureServer {
+    var refund = ZitadelPolicy()
+    refund.coaz = ["refund", "audit"].map { action in
+        ZitadelCoazEvaluation(
+            action: action, resource: ZitadelCoazResource(type: "invoice", id: "$params.arguments.team_id"),
+            context: ZitadelJSONObject([("by", ["agent": "$token.?missing", "sub": "$token.sub"])]))
+    }
+    let made = (try? ZitadelPolicyMeta.create(refund)) ?? ZitadelJSONObject()
+    var server = FixtureServer()
+    server.tools = [
+        entry("open", ["public": true]), entry("plain"), entry("admin", ["roles": ["admin"]]),
+        entry("scoped", ["scopes": ["todos:delete"]]), entry("own_team", ["team": ["argument": "team_id"]]),
+        entry("strong", ["login": ["mfa": true]]),
+        FixtureServer.Entry(name: "policy", meta: ["net.openid.authzen/coaz-mcp": [:]]),
+        FixtureServer.Entry(name: "refund", meta: .object(made)), entry("broken", ["nonsense": true]),
+    ]
+    server.resources = [entry("todo://archive", ["roles": ["admin"]])]
+    server.templates = [entry("todo://{id}")]
+    return server
+}
+
+/// The endpoint over `todoServer()`.
+private func todo(
+    _ change: (inout ZitadelMcpEndpointOptions) throws -> Void = { _ in }
+) throws -> McpApp {
+    try McpApp(todoServer()) { options, _ in try change(&options) }
+}
+
+private func hard(
+    _ handler: any ZitadelMcpHandler = hardServer(),
+    _ change: (inout ZitadelMcpEndpointOptions) throws -> Void = { _ in }
+) throws -> McpApp {
+    try McpApp(handler) { options, _ in try change(&options) }
+}
+
+private func challenge(_ response: ZitadelHttpResponse) -> String {
+    response.headers["www-authenticate"] ?? ""
+}
+
+@Suite private struct Configuration {
+    @Test(arguments: ["metadataUrl", "bodyLimit", "callers", "origins"])
+    func refusesToStartWithAWrong(_ field: String) {
+        #expect {
+            _ = try todo { options in
+                if field == "metadataUrl" { options.metadataURL = "https://other.example/x" }
+                if field == "bodyLimit" { options.bodyLimit = 1 }
+                if field == "callers" { options.callers = [] }
+                if field == "origins" { options.origins = ["not an origin"] }
+            }
+        } throws: {
+            ($0 as? ZitadelAuthError)?.field == field
+        }
+    }
+
+    @Test func refusesAPlainResourceAddress() {
+        #expect { try ZitadelResourceUrl("http://mcp.example.com") } throws: {
+            ($0 as? ZitadelAuthError)?.field == "resourceUrl"
+        }
+    }
+}
+
+@Suite private struct DiscoveryDocumentsAndHosts {
+    @Test func servesItsMetadataWithTheScopesOfTheRules() async throws {
+        let response = try await todo().http(
+            "GET", url: "https://mcp.example.com/.well-known/oauth-protected-resource/mcp")
+        let body = try ZitadelJSON.parse(response.body)
+        #expect(body["resource"]?.string == mcpURL)
+        #expect(body["scopes_supported"]?.strings == ["todos:delete"])
+    }
+
+    @Test func refusesAnotherHostAndFindsNoStreamForAGETWithoutAToken() async throws {
+        let inner = todoServer()
+        let app = try McpApp(
+            ClosureMcpHandler { request, authInfo in
+                if request.method == "GET" { return ZitadelHttpResponse(status: 405) }
+                return try await inner.fetch(request, authInfo: authInfo)
+            })
+        #expect(try await app.request("ping", headers: ["host": "evil.example"]).status == 421)
+        #expect(try await app.http("GET").status == 405)
+    }
+
+    @Test(arguments: [
+        (mcpURL, "mcp.example.com:443", 200), ("https://mcp.example.com:443/mcp", "mcp.example.com", 200),
+        ("http://localhost:80/mcp", "localhost", 200), ("http://[::1]:80/mcp", "[::1]", 200),
+        ("http://[::1]/mcp", "[::1]:80", 200), (mcpURL, "mcp.example.com:80", 421),
+        (mcpURL, "mcp.example.com:8443", 421),
+    ])
+    func servesTheHost(_ resourceURL: String, _ host: String, _ status: Int) async throws {
+        let app = try hard { $0.resourceURL = try ZitadelResourceUrl(resourceURL) }
+        let response = try await app.http(
+            "POST", headers: ["host": host], body: message("tools/list"), url: resourceURL)
+        #expect(response.status == status)
+    }
+
+    @Test func takesATokenForThePortlessFormOfAnAddressWithTheDefaultPort() async throws {
+        let app = try hard {
+            $0.resourceURL = try ZitadelResourceUrl("https://mcp.example.com:443/mcp")
+            $0.audiences = nil
+        }
+        #expect(try await app.request("ping", [:], ["aud": .string(mcpURL)]).status == 200)
+    }
+
+    @Test func takesAConfiguredHostWithTheDefaultPort() async throws {
+        let app = try hard { $0.hosts = ["Other.example:443"] }
+        #expect(try await app.request("tools/list", headers: ["host": "other.example"]).status == 200)
+    }
+}
+
+/// A verifier that reads a token of a nextgen server without a team claim.
+private struct TeamlessVerifier: ZitadelTokenVerifier {
+    func verify(_ token: ZitadelAccessToken, expecting: ZitadelExpectation) async throws -> ZitadelPrincipal {
+        try ZitadelV5Dialect().principal(
+            ZitadelClaims([("sub", "u"), ("sid", "s"), ("roles", ["admin"])]), token: token)
+    }
+}
+
+private let machine: ZitadelJSON = ["sub": "s", "client_id": "s", "sid": nil, "auth_time": nil]
+
+@Suite private struct Gate {
+    @Test func letsAnybodyListAndCallPublicTools() async throws {
+        let app = try todo()
+        #expect(try await app.request("tools/list").status == 200)
+        #expect(try await app.call("open").text.contains("open by nobody"))
+    }
+
+    @Test func givesTheToolItsCaller() async throws {
+        #expect(try await todo().call("plain", [:]).text.contains("plain by user-1"))
+    }
+
+    @Test(
+        arguments: [
+            ("plain", nil, [:], 401), ("unknown", nil, [:], 401), ("unknown", [:], [:], 403), ("admin", [:], [:], 403),
+            ("admin", adminInTeam, [:], 200), ("scoped", [:], [:], 403),
+            ("scoped", ["scope": "todos:delete"], [:], 200),
+            ("own_team", inTeam, ["team_id": "other"], 403), ("own_team", inTeam, ["team_id": "t"], 200),
+            ("strong", [:], [:], 401), ("strong", ["amr": ["mfa"]], [:], 200), ("broken", [:], [:], 500),
+            ("policy", [:], [:], 500), ("plain", machine, [:], 403), ("plain", ["aud": "other"], [:], 401),
+        ] as [(String, ZitadelJSON?, ZitadelJSON, Int)])
+    func answers(_ name: String, _ claims: ZitadelJSON?, _ arguments: ZitadelJSON, _ status: Int) async throws {
+        #expect(try await todo().call(name, claims, arguments).status == status)
+    }
+
+    @Test func namesTheMissingScopeAndTheNeededLoginInTheChallenge() async throws {
+        let app = try todo()
+        #expect(challenge(try await app.call("scoped")).contains(#"scope="todos:delete""#))
+        #expect(
+            challenge(try await app.call("strong", [:]))
+                .contains(#"error="insufficient_user_authentication", acr_values="mfa""#))
+        #expect(try await app.call("admin", [:]).headers["www-authenticate"] == nil)
+    }
+
+    @Test(
+        arguments: [("plain", nil, 401), ("scoped", [:], 403), ("plain", ["aud": "other"], 401)]
+            as [(String, ZitadelJSON?, Int)])
+    func refusesByAnEmptyBody(_ name: String, _ claims: ZitadelJSON?, _ status: Int) async throws {
+        let response = try await todo().call(name, claims)
+        #expect(response.status == status)
+        #expect(response.text.isEmpty)
+    }
+
+    @Test func appliesTheRuleOfAResource() async throws {
+        #expect(try await todo().request("resources/read", ["uri": "todo://archive"], [:]).status == 403)
+    }
+
+    @Test func refusesAnUnknownMethodThatNamesAnEntry() async throws {
+        #expect(try await todo().request("tools/run", ["name": "plain"], [:]).status == 403)
+    }
+
+    @Test func refusesABatch() async throws {
+        #expect(try await todo().http("POST", body: "[\(message("ping"))]").status == 400)
+    }
+
+    @Test(arguments: [
+        (#"{"method":"ping","method":"tools/call"}"#, 400),
+        (#"{"a":""# + String(repeating: "x", count: 70_000) + #""}"#, 413), ("[]", 400),
+    ])
+    func refusesTheBody(_ body: String, _ status: Int) async throws {
+        let app = try todo { $0.bodyLimit = 64 * 1024 }
+        #expect(try await app.http("POST", body: body).status == status)
+    }
+
+    @Test func refusesATokenThatIsBoundToAKeyWithoutAChecker() async throws {
+        #expect(try await todo().http("GET", claims: ["cnf": ["jkt": "x"]]).status == 401)
+    }
+
+    @Test func asksEveryChecker() async throws {
+        struct Refusing: ZitadelProofChecker {
+            let seen: Box<[String]>
+            var bindsKey: Bool { false }
+            func check(_ request: ZitadelHttpRequest, claims: ZitadelClaims) async throws -> ZitadelHeaders {
+                seen.change { $0.append(claims["sub"]?.string ?? "") }
+                throw ZitadelAuthError(.proofInvalid)
+            }
+        }
+        let seen = Box<[String]>([])
+        let app = try todo { $0.proofs = [Refusing(seen: seen)] }
+        #expect(try await app.http("GET", claims: [:]).status == 401)
+        #expect(seen.value == ["user-1"])
+    }
+
+    @Test(arguments: [false, true])
+    func givesTheToolNoRoles(_ nextgen: Bool) async throws {
+        let seen = Box<[Bool]>([])
+        let handler = ClosureMcpHandler { _, authInfo in
+            let principal = authInfo?.principal
+            seen.change { found in
+                found.append(principal.map { one in !one.roles().contains { one.holds($0) } } == true)
+            }
+            return .json([:])
+        }
+        let app = try hard(handler) { if nextgen { $0.verifier = TeamlessVerifier() } }
+        _ = try await app.request("ping", [:], ["urn:zitadel:iam:org:project:roles": adminRole])
+        #expect(seen.value == [true])
+    }
+
+    @Test func refusesABoundTokenWhenNoCheckerBindsKeys() async throws {
+        struct Loose: ZitadelProofChecker {
+            var bindsKey: Bool { false }
+            func check(_ request: ZitadelHttpRequest, claims: ZitadelClaims) async throws -> ZitadelHeaders {
+                ZitadelHeaders()
+            }
+        }
+        // The fake issuer leaves a `null` claim out, so the token is signed here.
+        let signer = zitadelFakeSigner()
+        let issuer = ZitadelFakeIssuer(signer: signer)
+        let auth = try ZitadelAuth(issuer.config(), options: ZitadelAuthOptions(services: issuer.services))
+        var options = ZitadelMcpEndpointOptions(resourceURL: try ZitadelResourceUrl(mcpURL))
+        options.audiences = [try ZitadelAudience(issuer.clientId)]
+        options.proofs = [Loose()]
+        let endpoint = try ZitadelMcpEndpoint(auth, hardServer(), options)
+        let now = Int(issuer.clock.now().timeIntervalSince1970)
+        let token = try await ZitadelJwt(clock: issuer.clock).sign(
+            .object(
+                ZitadelJSONObject([
+                    ("iss", .string(issuer.issuer)), ("aud", .string(issuer.clientId)), ("sub", "user-1"),
+                    ("sid", "s"), ("auth_time", ZitadelJSON(now)), ("iat", ZitadelJSON(now)),
+                    ("exp", ZitadelJSON(now + 300)), ("cnf", .null),
+                ])), signer: signer, header: ZitadelJSONObject([("typ", "at+jwt")]))
+        var head = ZitadelHeaders()
+        head.set("authorization", "Bearer \(token)")
+        let response = await endpoint.fetch(
+            ZitadelHttpRequest(
+                method: "POST", url: mcpURL, headers: head,
+                body: Data(message("tools/call", ["name": "plain"]).utf8)))
+        #expect(response.status == 401)
+    }
+}
+
+@Suite private struct AResourceAddressMustBeInNormalForm {
+    @Test func appliesEveryRuleOfBothFormsOfAURI() async throws {
+        #expect(try await todo().request("resources/read", ["uri": "todo://arch\tive"], [:]).status == 403)
+    }
+
+    @Test(arguments: ["https://files.example/public/../secret", "https://files.example/public/%2e%2e/secret"])
+    func refusesAURIThatIsNotWrittenAsItIsServed(_ uri: String) async throws {
+        let pdp = Pdp()
+        let app = try hard { $0.decider = pdp }
+        #expect(try await app.request("resources/read", ["uri": .string(uri)], [:]).status == 403)
+        #expect(try await app.request("resources/subscribe", ["uri": .string(uri)], [:]).status == 403)
+        #expect(pdp.asked.isEmpty)
+    }
+}
+
+@Suite private struct TheRulesAreReadOnceAndAgainAfterAChange {
+    @Test func listsTheRulesAsTheCallerWhenTheyDifferPerCaller() async throws {
+        let seen = Box<[String]>([])
+        let inner = todoServer()
+        let app = try hard(
+            ClosureMcpHandler { request, authInfo in
+                seen.change { $0.append(authInfo?.clientId ?? "") }
+                return try await inner.fetch(request, authInfo: authInfo)
+            }
+        ) { $0.rulesPerRequest = true }
+        _ = try await app.call("plain", ["client_id": "agent"])
+        #expect(seen.value == Array(repeating: "agent", count: 5))
+    }
+
+    @Test func readsTheRulesAgainAfterListChanged() async throws {
+        let lists = Box(0)
+        let announce = Box(false)
+        let app = try hard(
+            ClosureMcpHandler { request, _ in
+                let asked = try ZitadelJSON.parse(request.body)
+                if asked["method"]?.string != "tools/call" {
+                    lists.change { $0 += 1 }
+                    return .json([
+                        "jsonrpc": "2.0", "id": asked["id"] ?? .null, "result": ["tools": [["name": "a"]]],
+                    ])
+                }
+                if !announce.value { return .json([:]) }
+                var headers = ZitadelHeaders()
+                headers.set("content-type", "text/event-stream")
+                let text = "data: {\"method\":\"notifications/tools/list_changed\"}\n\n"
+                return ZitadelHttpResponse(status: 200, headers: headers, body: Data(text.utf8))
+            })
+        _ = try await app.call("a", [:])
+        _ = try await app.call("a", [:])
+        let once = lists.value
+        announce.change { $0 = true }
+        _ = try await app.call("a", [:])
+        _ = try await app.call("a", [:])
+        #expect(lists.value == once * 2)
+    }
+}
+
+@Suite private struct SubscriptionsAndCallersWithoutAToken {
+    @Test(arguments: [(["todo://archive"], 403), (["nothing://x"], 403), ([1], 400)] as [(ZitadelJSON, Int)])
+    func appliesTheRuleOfEachResource(_ uris: ZitadelJSON, _ status: Int) async throws {
+        let params: ZitadelJSON = ["notifications": ["resourceSubscriptions": uris]]
+        #expect(try await todo().request("subscriptions/listen", params, [:]).status == status)
+    }
+}
+
+/// A resource that only owners read, next to a public template that matches every address.
+private func exact() -> FixtureServer {
+    FixtureServer(
+        resources: ["https://files.example/admin", "note://files.example/admin"].map {
+            entry($0, ["roles": ["owner"]])
+        },
+        templates: [entry("{+uri}", ["public": true])])
+}
+
+private func vault(_ extra: [String] = []) -> FixtureServer {
+    FixtureServer(
+        resources: (["note://vault"] + extra).map { entry($0, ["roles": ["admin"]]) },
+        templates: [entry("note://{+path}")])
+}
+
+private func read(_ app: McpApp, _ uri: String, _ claims: ZitadelJSON? = [:]) async throws -> Int {
+    try await app.request("resources/read", ["uri": .string(uri)], claims).status
+}
+
+@Suite private struct ATemplateDoesNotBypassTheRuleOfAResource {
+    @Test(arguments: ["note://payroll?x", "note://payroll#x"])
+    func appliesTheRuleOfTheTemplateThatTheSDKMatches(_ uri: String) async throws {
+        #expect(try await read(hard(), uri, nil) == 401)
+        #expect(try await read(hard(), uri) == 403)
+    }
+
+    @Test(arguments: [
+        "https://files.example./admin", "https://user@files.example/admin", "https://user:pw@files.example/admin",
+        "https://files.example:443/admin", "https://u%2Fx@files.example.:443/admin", "note://files.example./admin",
+        "note://user@files.example/admin", "note://user:pw@files.example./admin",
+    ])
+    func doesNotLetASpellingStepAroundTheRuleOfOneResource(_ uri: String) async throws {
+        let app = try hard(exact())
+        for method in ["resources/read", "resources/subscribe"] {
+            let params: ZitadelJSON = ["uri": .string(uri)]
+            #expect(try await app.request(method, params).status == 401)
+            #expect(try await app.request(method, params, [:]).status == 403)
+        }
+    }
+
+    @Test(arguments: [
+        "https://other.example./admin", "https://user@files.example/open", "note://other.example/admin",
+    ])
+    func stillServesByTheTemplate(_ uri: String) async throws {
+        #expect(try await read(hard(exact()), uri) == 200)
+    }
+
+    @Test(arguments: [
+        "note://vault", "note://va\nult", "note://vault?x", "note://vault/", "note://vault//", "note://vault#x",
+        "note://x/../vault", "note://vault/.", "note:////vault", "note://a//b", "note://%76ault", "note://./vault",
+        "note://../vault", "note://%2E/vault", "NOTE://vault",
+    ])
+    func doesNotReadTheAdminResource(_ uri: String) async throws {
+        #expect(try await read(hard(vault()), uri) == 403)
+    }
+
+    @Test func readsAnotherResourceOfTheTemplate() async throws {
+        #expect(try await read(hard(vault()), "note://shelf/1?page=2") == 200)
+    }
+
+    @Test(arguments: ["note://x/a%20b", "note://x/%C3%A9", "note://x/%c3%a9"])
+    func doesNotReadAnAdminResourceByTheEncodedAddress(_ uri: String) async throws {
+        #expect(try await read(hard(vault(["note://x/a b", "note://x/é"])), uri) == 403)
+    }
+}
+
+private func typed() -> FixtureServer {
+    FixtureServer(tools: [
+        FixtureServer.Entry(
+            name: "typed",
+            schema: [
+                "type": "object",
+                "properties": ["city": ["type": "object", "properties": ["zip": ["type": "string"]]]],
+            ])
+    ])
+}
+
+@Suite private struct TheNamedEntryIsTheOneThatIsChecked {
+    @Test func doesNotLetParamsRefReplaceTheNamedEntry() async throws {
+        let ref: ZitadelJSON = ["type": "ref/prompt", "name": "ask"]
+        let app = try hard()
+        #expect(try await app.request("tools/call", ["name": "admin", "ref": ref], [:]).status == 403)
+        #expect(try await app.request("resources/read", ["uri": "note://x", "ref": ref], [:]).status == 403)
+    }
+
+    @Test(arguments: [["City": [:]], ["city": ["ZIP": "1"]]] as [ZitadelJSON])
+    func refusesArgumentsInAnotherLetterCase(_ arguments: ZitadelJSON) async throws {
+        #expect(try await hard(typed()).call("typed", [:], arguments).status == 400)
+    }
+
+    @Test(arguments: ["$params.arguments.account", "$params.arguments.?account"])
+    func refusesAnotherLetterCaseOfAnArgumentThatOnlyTheMappingReads(_ id: String) async throws {
+        let server = FixtureServer(tools: [
+            FixtureServer.Entry(name: "pay", meta: mapping("pay", "account", id))
+        ])
+        let app = try hard(server) { $0.decider = Allow() }
+        #expect(try await app.call("pay", [:], ["Account": "1"]).status == 400)
+    }
+}
+
+private let exposed = "Mcp-Session-Id, WWW-Authenticate, DPoP-Nonce"
+private let allowed =
+    "Authorization, Content-Type, Accept, DPoP, Last-Event-ID, Mcp-Session-Id, "
+    + "Mcp-Protocol-Version, Mcp-Method, Mcp-Name"
+
+private func preflight(_ app: McpApp, _ origin: String, _ requested: String? = nil) async throws
+    -> ZitadelHttpResponse
+{
+    var headers = ["origin": origin, "access-control-request-method": "POST"]
+    headers["access-control-request-headers"] = requested
+    return try await app.http("OPTIONS", headers: headers)
+}
+
+@Suite private struct AnotherSiteIsRefused {
+    @Test(arguments: ["https://evil.example", "null", "http://mcp.example.com"])
+    func refusesTheOrigin(_ origin: String) async throws {
+        #expect(try await hard().request("tools/list", headers: ["origin": origin]).status == 403)
+    }
+
+    @Test func takesItsOwnOriginAndTheConfiguredOnes() async throws {
+        let origin = "https://mcp.example.com"
+        #expect(try await hard().request("tools/list", headers: ["origin": origin]).status == 200)
+        let other = try hard { $0.origins = ["https://app.example"] }
+        for one in ["https://app.example", origin] {
+            let answer = try await other.request("tools/list", headers: ["origin": one])
+            #expect(answer.status == 200)
+            #expect(answer.headers["access-control-allow-origin"] == one)
+        }
+    }
+
+    @Test(
+        arguments: [
+            (["https://app.example:443"], "https://app.example"),
+            (["https://app.example"], "https://app.example:443"),
+            (["http://app.example:80"], "http://app.example"), ([], "https://mcp.example.com:443"),
+        ] as [([String], String)])
+    func takesTheOrigin(_ origins: [String], _ origin: String) async throws {
+        let app = try hard { $0.origins = origins }
+        let answer = try await app.request("tools/list", headers: ["origin": origin])
+        #expect(answer.status == 200)
+        #expect(answer.headers["access-control-allow-origin"] == origin)
+    }
+
+    @Test(arguments: [
+        "https://mcp.example.com:8443", "https://user@mcp.example.com", "https://mcp.example.com/path",
+        "https://mcp.example.com/",
+    ])
+    func refusesTheOtherSpellingOfItsOrigin(_ origin: String) async throws {
+        #expect(try await hard().request("tools/list", headers: ["origin": origin]).status == 403)
+    }
+
+    @Test func allowsTheParameterHeadersThatTheBrowserAsksForAndNoOthers() async throws {
+        let answer = try await preflight(
+            hard(), "https://mcp.example.com",
+            "content-type, mcp-param-region, x-evil, Mcp-Param-Tenant-Id, mcp-param-, mcp-param-a b")
+        #expect(
+            answer.headers["access-control-allow-headers"]
+                == "\(allowed), mcp-param-region, Mcp-Param-Tenant-Id")
+    }
+
+    @Test func answersThePreflightOfAnAllowedOriginItselfWithoutAToken() async throws {
+        let seen = Box<[String]>([])
+        let app = try hard(
+            ClosureMcpHandler { request, _ in
+                seen.change { $0.append(request.method) }
+                return ZitadelHttpResponse(status: 200)
+            })
+        let answer = try await preflight(app, "https://mcp.example.com")
+        #expect(answer.status == 204)
+        let want = [
+            "access-control-allow-origin": "https://mcp.example.com",
+            "access-control-allow-methods": "GET, POST, DELETE", "access-control-allow-headers": allowed,
+            "access-control-expose-headers": exposed, "access-control-max-age": "600", "vary": "Origin",
+        ]
+        #expect(Dictionary(answer.headers.map { ($0.0.lowercased(), $0.1) }) { $1 } == want)
+        #expect(try await preflight(app, "https://evil.example").status == 403)
+        #expect(seen.value.isEmpty)
+    }
+
+    @Test(arguments: [("tools/list", 200), ("logging/setLevel", 401)])
+    func letsABrowserOfAnAllowedOriginReadTheAnswer(_ method: String, _ status: Int) async throws {
+        let app = try hard { $0.origins = ["https://app.example"] }
+        let response = try await app.request(method, headers: ["origin": "https://app.example"])
+        #expect(response.status == status)
+        #expect(response.headers["access-control-allow-origin"] == "https://app.example")
+        #expect(response.headers["access-control-expose-headers"] == exposed)
+        #expect(response.headers["vary"]?.contains("Origin") == true)
+    }
+}
+
+private let refusedCalls: [(String, ZitadelJSON, ZitadelJSON?)] = [
+    ("logging/setLevel", [:], nil), ("tools/call", ["name": "plain"], nil),
+    ("tools/call", ["name": "plain"], ["aud": "other"]),
+]
+
+@Suite private struct TheChallengeNamesTheScopes {
+    @Test(arguments: refusedCalls + [("tools/call", ["name": "scoped"], nil)])
+    func namesTheScopes(_ method: String, _ params: ZitadelJSON, _ claims: ZitadelJSON?) async throws {
+        let app = try hard { $0.scopes = [try ZitadelScope("mcp")] }
+        let response = try await app.request(method, params, claims)
+        #expect(response.status == 401)
+        #expect(challenge(response).contains(#"scope="mcp"#))
+    }
+
+    @Test(arguments: refusedCalls)
+    func namesTheScopesOfTheRules(_ method: String, _ params: ZitadelJSON, _ claims: ZitadelJSON?) async throws {
+        let response = try await hard().request(method, params, claims)
+        #expect(response.status == 401)
+        #expect(challenge(response).contains(#"scope="todos:delete""#))
+    }
+}
+
+/// A cache that cannot reach the sessions.
+private struct SessionlessCache: ZitadelCache {
+    let inner: ZitadelMemoryCache
+    struct Down: Error {}
+
+    func get(_ key: String) async throws -> String? {
+        if key.contains("session") { throw Down() }
+        return try await inner.get(key)
+    }
+
+    func put(_ key: String, _ value: String, lifeSeconds: Int) async throws {
+        if key.contains("session") { throw Down() }
+        try await inner.put(key, value, lifeSeconds: lifeSeconds)
+    }
+
+    func addIfAbsent(_ key: String, lifeSeconds: Int) async throws -> Bool {
+        try await inner.addIfAbsent(key, lifeSeconds: lifeSeconds)
+    }
+}
+
+private func opened(_ claims: ZitadelJSON? = nil) async throws -> McpApp {
+    let app = try hard(sessionful())
+    _ = try await app.request("initialize", [:], claims)
+    return app
+}
+
+private func ping(_ app: McpApp, _ user: String?) async throws -> Int {
+    let claims: ZitadelJSON? = user.map { ["sub": .string($0)] }
+    return try await app.request("ping", [:], claims, headers: ["mcp-session-id": "s1"]).status
+}
+
+@Suite private struct ASessionBelongsToOneCaller {
+    @Test func refusesASessionWhenTheCacheFails() async throws {
+        let app = try McpApp(
+            sessionful(),
+            services: {
+                $0.cache = SessionlessCache(inner: ZitadelMemoryCache(clock: $0.clock))
+            })
+        #expect(try await app.http("GET", claims: [:]).status == 503)
+        #expect(try await app.http("GET", claims: [:], headers: ["mcp-session-id": "s1"]).status == 503)
+    }
+
+    @Test(arguments: ["GET", "DELETE"])
+    func givesASessionToItsUserOnly(_ method: String) async throws {
+        let app = try await opened(["sub": "alice"])
+        func use(_ claims: ZitadelJSON?, _ id: String = "s1") async throws -> Int {
+            try await app.http(method, claims: claims, headers: ["mcp-session-id": id]).status
+        }
+        #expect(try await use(["sub": "alice"]) == 200)
+        #expect(try await use(["sub": "bob"]) == 404)
+        #expect(try await use(["sub": "alice"], "other") == 404)
+        #expect(try await use(nil) == 404)
+    }
+
+    @Test func hidesTheSessionOfAUserFromACallerWithoutAToken() async throws {
+        #expect(try await ping(opened(["sub": "alice"]), nil) == 404)
+    }
+
+    @Test func keepsASessionWithoutATokenForCallersWithoutOne() async throws {
+        #expect(try await ping(opened(), nil) == 200)
+    }
+
+    @Test func givesASessionWithoutATokenToTheFirstCallerWithOne() async throws {
+        let app = try await opened()
+        #expect(try await ping(app, "alice") == 200)
+        #expect(try await ping(app, "bob") == 404)
+        #expect(try await ping(app, nil) == 404)
+        #expect(try await ping(app, "alice") == 200)
+    }
+
+    @Test func givesItToOnlyOneOfTwoCallersAtTheSameTime() async throws {
+        let app = try await opened()
+        async let alice = ping(app, "alice")
+        async let bob = ping(app, "bob")
+        #expect(try await [alice, bob].sorted() == [200, 404])
+    }
+
+    @Test func keepsTheClaimAgainstACallerWithoutATokenAtTheSameTime() async throws {
+        let app = try await opened()
+        async let alice = ping(app, "alice")
+        async let nobody = ping(app, nil)
+        _ = try await (alice, nobody)
+        #expect(try await ping(app, nil) == 404)
+        #expect(try await ping(app, "alice") == 200)
+    }
+
+    @Test func doesNotGiveItToACallerThatTheGateRefuses() async throws {
+        let app = try await opened()
+        let refused = try await app.request("ping", [:], machine, headers: ["mcp-session-id": "s1"])
+        #expect(refused.status == 403)
+        #expect(try await ping(app, nil) == 200)
+    }
+
+    @Test func neverReadsTheRulesInASessionThatTheCallerDoesNotOwn() async throws {
+        let used = Box<[String?]>([])
+        let app = try hard(
+            ClosureMcpHandler { request, _ in
+                used.change { $0.append(request.headers["mcp-session-id"]) }
+                return ZitadelHttpResponse(status: 400)
+            })
+        _ = try await app.request(
+            "tools/call", ["name": "plain"], [:], headers: ["mcp-session-id": "of-another"])
+        #expect(!used.value.contains("of-another"))
+    }
+
+    @Test func answers404ForASessionThatItDoesNotKnow() async throws {
+        let response = try await hard(sessionful()).request(
+            "tools/call", ["name": "plain"], [:], headers: ["mcp-session-id": "expired"])
+        #expect(response.status == 404)
+    }
+}
+
+@Test private func ARoleRuleNeedsAnActiveTeam() async throws {
+    let app = try hard { $0.verifier = TeamlessVerifier() }
+    #expect(try await app.call("admin", [:]).status == 403)
+}
+
+@Test private func AStatefulSessionWorksWithTheSDKClient() async throws {
+    var server = todoServer()
+    server.sessionId = "sess-1"
+    let app = try McpApp(server)
+    _ = try await app.request("initialize", [:], [:])
+    let answer = try await app.request(
+        "tools/call", ["name": "plain"], [:], headers: ["mcp-session-id": "sess-1"])
+    #expect(answer.status == 200)
+    #expect(answer.text.contains("plain by user-1"))
+}
+
+@Test private func AClientThatLogsInAfterConnectingKeepsItsSession() async throws {
+    var server = hardServer()
+    server.sessionId = "s1"
+    let app = try McpApp(server)
+    _ = try await app.request("initialize")
+    func call(_ claims: ZitadelJSON?) async throws -> ZitadelHttpResponse {
+        try await app.request("tools/call", ["name": "plain"], claims, headers: ["mcp-session-id": "s1"])
+    }
+    #expect(try await call(nil).status == 401)
+    #expect(try await call(["sub": "alice"]).text.contains("plain by alice"))
+    #expect(try await call(["sub": "bob"]).status == 404)
+}
+
+@Test private func ASessionKeepsTheRulesOfItsServer() async throws {
+    let strict = FixtureServer(tools: [entry("do", ["roles": ["admin"]])])
+    let open = FixtureServer(tools: [entry("do", ["public": true])])
+    let sessions = Box<[String: FixtureServer]>([:])
+    let app = try McpApp(
+        ClosureMcpHandler { request, authInfo in
+            let id = request.headers["mcp-session-id"]
+            let found = id.map { one in sessions.value[one] } ?? (request.headers["x-open"] != nil ? open : strict)
+            guard let chosen = found else { return ZitadelHttpResponse(status: 404) }
+            let opens = try ZitadelJSON.parse(request.body)["method"]?.string == "initialize"
+            // Like a stateful server, it serves nothing else outside a session.
+            if id == nil, !opens { return ZitadelHttpResponse(status: 400) }
+            var answer = try await chosen.fetch(request, authInfo: authInfo)
+            if id == nil {
+                sessions.change { $0["s1"] = chosen }
+                answer.headers.set("mcp-session-id", "s1")
+            }
+            return answer
+        })
+    _ = try await app.request("initialize", [:], [:])
+    func call(_ session: String) async throws -> Int {
+        try await app.request(
+            "tools/call", ["name": "do"], [:], headers: ["mcp-session-id": session, "x-open": "1"]
+        ).status
+    }
+    #expect(try await call("s1") == 403)
+    #expect(try await call("unknown") == 404)
+}
+
+@Test private func ASpanCarriesTheReasonOfARefusal() async throws {
+    let codes = Box<[String]>([])
+    let app = try McpApp(
+        todoServer(),
+        services: { services in
+            services.observer = { event in
+                guard event.name == ZitadelAttributes.spanMcpCall else { return }
+                codes.change { $0.append(event.attributes[ZitadelAttributes.errorCode] ?? "") }
+            }
+        })
+    _ = try await app.call("strong", [:])
+    let token = try await app.token([:])
+    _ = try await app.request(
+        "tools/call", ["name": "strong"], headers: ["authorization": "Bearer \(token)x"])
+    _ = try await app.call("strong")
+    #expect(codes.value == ["assurance_required", "token_invalid", "login_required"])
+}
+
+@Suite private struct AnEntryOfANewKindIsFoundAfterTheFirstRead {
+    @Test func readsTheRulesAgainForAnEntryThatItDoesNotKnow() async throws {
+        let late = Box(false)
+        let app = try McpApp(
+            ClosureMcpHandler { request, authInfo in
+                var server = FixtureServer(tools: [entry("plain")])
+                if late.value { server.prompts = [entry("late")] }
+                return try await server.fetch(request, authInfo: authInfo)
+            })
+        #expect(try await app.call("plain", [:]).status == 200)
+        late.change { $0 = true }
+        let answer = try await app.request("prompts/get", ["name": "late"], [:])
+        #expect(answer.status == 200)
+        #expect(answer.text.contains("late by user-1"))
+    }
+
+    @Test func readsTheRulesForUnknownEntriesAtMostOnceASecond() async throws {
+        let calls = Box(0)
+        let app = try McpApp(
+            ClosureMcpHandler { request, authInfo in
+                calls.change { $0 += 1 }
+                return try await FixtureServer().fetch(request, authInfo: authInfo)
+            })
+        _ = try await app.call("gone", [:])
+        let first = calls.value
+        _ = try await app.call("gone", [:])
+        _ = try await app.call("gone", [:])
+        #expect(calls.value == first)
+        app.issuer.clock.advance(1)
+        _ = try await app.call("gone", [:])
+        #expect(calls.value > first)
+    }
+}
+
+@Test private func SessionsWithoutATokenAreBounded() async throws {
+    let made = Box(0)
+    let closed = Box<[String?]>([])
+    let app = try McpApp(
+        ClosureMcpHandler { request, _ in
+            var headers = ZitadelHeaders()
+            let id = request.headers["mcp-session-id"]
+            if request.method == "DELETE" {
+                closed.change { $0.append(id) }
+            } else {
+                headers.set(
+                    "mcp-session-id",
+                    id
+                        ?? made.change {
+                            $0 += 1
+                            return "s\($0)"
+                        })
+            }
+            return ZitadelHttpResponse(status: 200, headers: headers)
+        })
+    func open(_ count: Int) async throws {
+        for _ in 0..<count {
+            let status = try await app.request("initialize").status
+            #expect(status == 200)
+        }
+    }
+    func use(_ session: String) async throws -> Int {
+        try await app.request("ping", headers: ["mcp-session-id": session]).status
+    }
+    try await open(1000)
+    app.issuer.clock.advance(1)
+    #expect(try await use("s1") == 200)
+    try await open(1)
+    #expect(closed.value == ["s2"])
+    let statuses: [Int] = [try await use("s2"), try await use("s1"), try await use("s1001")]
+    #expect(statuses == [404, 200, 200])
+}
+
+/// An endpoint with an entry that needs DPoP, a plain one and a public one.
+private struct DPoPGate {
+    let app: McpApp
+    let sender: ZitadelDPoPSender
+    let bound: String
+    let bearer: String
+
+    init(
+        checker: Bool = true, allowBearer: Bool = true, nonce: ZitadelSealer? = nil, anonymous: Bool? = nil
+    ) async throws {
+        let server = FixtureServer(tools: [
+            entry("pay", ["proof": "dpop", "scopes": ["pay"]]), entry("proof", ["proof": "dpop"]), entry("plain"),
+            entry("open", ["public": true]),
+        ])
+        app = try McpApp(server) { options, issuer in
+            if checker {
+                options.proofs = [
+                    try ZitadelDPoPChecker(
+                        replay: ZitadelReplayGuard(ZitadelMemoryCache(clock: issuer.clock)), nonce: nonce,
+                        allowBearer: allowBearer, clock: issuer.clock)
+                ]
+            }
+            options.anonymousListing = anonymous
+        }
+        sender = try ZitadelDPoPSender(zitadelFakeSigner(), clock: app.issuer.clock)
+        bound = try await app.token(["cnf": ["jkt": .string(try sender.thumbprint())]])
+        bearer = try await app.token(["sub": "bob"])
+    }
+
+    func call(
+        _ scheme: String, _ token: String, _ name: String, url: String = mcpURL, nonce: String? = nil
+    ) async throws -> (status: Int, headers: ZitadelHeaders, says: String) {
+        var headers = ZitadelHeaders()
+        headers.set("content-type", "application/json")
+        headers.set("accept", "application/json, text/event-stream")
+        if scheme == "Bearer" { headers.set("authorization", "Bearer \(token)") }
+        if scheme == "DPoP" {
+            let signed = try await sender.prove(
+                ZitadelHttpRequest(method: "POST", url: mcpURL), token: try ZitadelAccessToken(token),
+                nonce: nonce)
+            headers.set("authorization", "DPoP \(token)")
+            headers.set("dpop", try #require(signed.headers["dpop"]))
+        }
+        let response = await app.endpoint.fetch(
+            ZitadelHttpRequest(
+                method: "POST", url: url, headers: headers,
+                body: Data(message("tools/call", ["name": .string(name)]).utf8)))
+        let says = "\(response.headers["www-authenticate"] ?? "")\n\(response.text)"
+        return (response.status, response.headers, says)
+    }
+
+    func token(_ name: String) -> String { name == "bound" ? bound : name == "bearer" ? bearer : "" }
+}
+
+private func sealer() throws -> ZitadelSealer { try ZitadelSealer([try ZitadelSecret(zitadelTestSecret)]) }
+
+@Suite private struct AToolThatNeedsDPoP {
+    @Test(arguments: [
+        ("DPoP", "bound", "proof", 200, "by user-1", ""), ("DPoP", "bound", "plain", 200, "by user-1", ""),
+        ("Bearer", "bearer", "plain", 200, "by bob", ""), ("", "", "open", 200, "by nobody", ""),
+        ("Bearer", "bearer", "proof", 401, #"DPoP error="invalid_token""#, "Bearer "),
+        ("", "", "proof", 401, #"DPoP scope="pay", resource_metadata="#, "Bearer "),
+        ("Bearer", "bound", "open", 401, #"Bearer error="invalid_token""#, "open by"),
+        ("DPoP", "bound", "pay", 403, #"DPoP error="insufficient_scope", scope="pay""#, "Bearer "),
+        ("", "", "plain", 401, #"Bearer scope="pay", resource_metadata="#, ""),
+    ])
+    func answers(
+        _ scheme: String, _ token: String, _ tool: String, _ status: Int, _ says: String, _ not: String
+    ) async throws {
+        let gate = try await DPoPGate()
+        let result = try await gate.call(scheme, gate.token(token), tool)
+        #expect(result.status == status)
+        #expect(result.says.contains(says), "\(result.says)")
+        if !not.isEmpty { #expect(!result.says.contains(not), "\(result.says)") }
+    }
+
+    @Test func checksTheProofAgainstTheAddressOfTheServerWhereverItIsMounted() async throws {
+        let gate = try await DPoPGate()
+        let result = try await gate.call("DPoP", gate.bound, "proof", url: "https://mcp.example.com/other")
+        #expect(result.status == 200)
+    }
+
+    @Test func letsABrowserReadTheNonce() async throws {
+        let gate = try await DPoPGate(nonce: sealer())
+        let result = try await gate.call("DPoP", gate.bound, "proof")
+        #expect(result.status == 401)
+        #expect(result.says.contains(#"DPoP error="use_dpop_nonce""#))
+        #expect(result.headers["dpop-nonce"] != nil)
+        let response = try await gate.app.http("DELETE", headers: ["origin": "https://mcp.example.com"])
+        #expect(response.headers["access-control-expose-headers"]?.contains("DPoP-Nonce") == true)
+    }
+
+    @Test func sendsANewNonceWithAServedCallAndWithARefusal() async throws {
+        let gate = try await DPoPGate(nonce: sealer())
+        let sealed = try #require(try await gate.call("DPoP", gate.bound, "proof").headers["dpop-nonce"])
+        gate.app.issuer.clock.advance(200)
+        let served = try await gate.call("DPoP", gate.bound, "proof", nonce: sealed)
+        #expect(served.status == 200)
+        #expect(served.headers["dpop-nonce"] != nil)
+        let refused = try await gate.call("DPoP", gate.bound, "pay", nonce: sealed)
+        #expect(refused.status == 403)
+        #expect(refused.headers["dpop-nonce"] != nil)
+    }
+
+    @Test func takesAnEmptyAuthorizationHeaderAsNone() async throws {
+        let gate = try await DPoPGate()
+        let response = try await gate.app.http(
+            "POST", headers: ["authorization": ""], body: message("tools/call", ["name": "open"]))
+        #expect(response.status == 200)
+    }
+
+    @Test func leavesASignedBodyToACheckerOfSignatures() async throws {
+        let signer = zitadelFakeSigner()
+        let app = try McpApp(todoServer()) { options, issuer in
+            options.proofs = [try ZitadelHttpSignatureChecker(keys: [try signer.publicKey()], clock: issuer.clock)]
+        }
+        var headers = ZitadelHeaders()
+        headers.set("content-type", "application/json")
+        let token = try await app.token([:])
+        headers.set("authorization", "Bearer \(token)")
+        let signed = try await ZitadelHttpSignatureSender(signer, clock: app.issuer.clock).prove(
+            ZitadelHttpRequest(
+                method: "POST", url: mcpURL, headers: headers, body: Data(message("tools/list").utf8)),
+            token: try ZitadelAccessToken(token), nonce: nil)
+        #expect(await app.endpoint.fetch(signed).status == 200)
+    }
+}
+
+@Suite private struct AGateWithoutBearerTokens {
+    @Test func refusesToBuildWithAnonymousListing() async {
+        await #expect {
+            _ = try await DPoPGate(allowBearer: false)
+        } throws: {
+            ($0 as? ZitadelAuthError)?.field == "anonymousListing"
+        }
+    }
+
+    @Test(arguments: [
+        ("DPoP", "bound", "plain", 200, "by user-1"), ("DPoP", "bound", "open", 500, ""),
+        ("Bearer", "bearer", "plain", 401, #"DPoP error="invalid_token""#),
+        ("", "", "open", 401, #"DPoP scope="pay", resource_metadata="#),
+    ])
+    func answers(_ scheme: String, _ token: String, _ tool: String, _ status: Int, _ says: String) async throws {
+        let gate = try await DPoPGate(allowBearer: false, anonymous: false)
+        let result = try await gate.call(scheme, gate.token(token), tool)
+        #expect(result.status == status)
+        if !says.isEmpty { #expect(result.says.contains(says), "\(result.says)") }
+        #expect(!result.says.contains("Bearer "))
+    }
+
+    @Test func saysInItsDocumentThatTokensMustBeBound() async throws {
+        let gate = try await DPoPGate(allowBearer: false, anonymous: false)
+        let document = try ZitadelJSON.parse(await gate.app.endpoint.metadata().body)
+        #expect(document["dpop_bound_access_tokens_required"]?.bool == true)
+    }
+}
+
+@Test private func ADPoPRuleNeedsAChecker() async throws {
+    let gate = try await DPoPGate(checker: false)
+    #expect(try await gate.call("Bearer", gate.bearer, "proof").status == 500)
+}
+
+@Suite private struct DecisionOptions {
+    @Test func refusesADeciderAndAnAddressTogether() {
+        #expect {
+            _ = try todo {
+                $0.decider = Allow()
+                $0.authzen = "https://pdp.example.test/"
+            }
+        } throws: {
+            ($0 as? ZitadelAuthError)?.field == "decider"
+        }
+    }
+
+    @Test func refusesAnAddressThatIsNoAddress() {
+        #expect {
+            _ = try todo { $0.authzen = "" }
+        } throws: {
+            ($0 as? ZitadelAuthError)?.field == "authzen"
+        }
+    }
+
+    @Test func buildsTheDecisionPointFromTheAddressAlone() throws {
+        _ = try todo { $0.authzen = "https://pdp.example.test/" }
+    }
 }

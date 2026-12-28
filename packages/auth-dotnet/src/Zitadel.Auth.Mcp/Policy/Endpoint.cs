@@ -50,10 +50,12 @@ public sealed partial class ZitadelMcpEndpoint : IListSource
     private const int MaxSessionRules = 100;
     private const string ModernProtocol = "2026-07-28";
 
-    private sealed class Seen(string session, DateTimeOffset at)
+    private sealed class Seen(string session, DateTimeOffset at, long order)
     {
         public string Session { get; } = session;
         public DateTimeOffset At { get; set; } = at;
+        /// <summary>The order of use, for two uses at the same instant.</summary>
+        public long Order { get; set; } = order;
     }
 
     private readonly ZitadelAuth _auth;
@@ -73,6 +75,7 @@ public sealed partial class ZitadelMcpEndpoint : IListSource
     private readonly ConditionalRefusals _refusals = new();
     private readonly ConcurrentDictionary<string, Seen> _anonymous = new();
     private readonly object _anonymousGate = new();
+    private long _uses;
     private DateTimeOffset _relisted = DateTimeOffset.MinValue;
     private readonly ConcurrentDictionary<string, CancellationTokenSource> _streams = new();
     private readonly ConcurrentDictionary<string, Task<Rules>> _sessions = new();
@@ -424,6 +427,7 @@ public sealed partial class ZitadelMcpEndpoint : IListSource
                     else if (_anonymous.TryGetValue(key, out var known))
                     {
                         known.At = _auth.Services.Clock.Now();
+                        known.Order = Interlocked.Increment(ref _uses);
                     }
                 }
                 return null;
@@ -473,7 +477,7 @@ public sealed partial class ZitadelMcpEndpoint : IListSource
                 lock (_anonymousGate)
                 {
                     evicted = MakeRoom(key);
-                    _anonymous[key] = new(session, _auth.Services.Clock.Now());
+                    _anonymous[key] = new(session, _auth.Services.Clock.Now(), Interlocked.Increment(ref _uses));
                 }
                 if (evicted is { } one) await CloseAsync(one.Key, one.Session, cancellationToken).ConfigureAwait(false);
             }
@@ -493,7 +497,7 @@ public sealed partial class ZitadelMcpEndpoint : IListSource
         foreach (var entry in _anonymous)
         {
             if (entry.Value.At < idle) _anonymous.TryRemove(entry.Key, out _);
-            else if (oldest is null || entry.Value.At < oldest.Value.Value.At) oldest = entry;
+            else if (oldest is null || entry.Value.Order < oldest.Value.Value.Order) oldest = entry;
         }
         if (oldest is not { } found || _anonymous.ContainsKey(next) || _anonymous.Count < MaxAnonymous) return null;
         _anonymous.TryRemove(found.Key, out _);
@@ -548,7 +552,7 @@ public sealed partial class ZitadelMcpEndpoint : IListSource
         if (status == 401 || values is not null)
         {
             var all = Binding.Challenges(fields, scheme, _proofs);
-            challenge = bound ? [.. all.Where(c => c.Scheme == "DPoP")] : all;
+            challenge = bound ? [.. all.Where(c => c.Scheme == "DPoP").Select(c => fields with { Scheme = "DPoP", Algs = c.Algs })] : all;
         }
         return Response(ZitadelRefuse.Of(status, code, challenge, problemDetails: status == 500));
     }

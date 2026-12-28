@@ -9,6 +9,7 @@ struct FixtureServer: ZitadelMcpHandler {
     struct Entry: Sendable {
         var name: String
         var meta: ZitadelJSON?
+        var schema: ZitadelJSON?
     }
 
     var tools: [Entry] = []
@@ -22,7 +23,7 @@ struct FixtureServer: ZitadelMcpHandler {
             entries.map { entry in
                 var out = ZitadelJSONObject([("name", .string(entry.name))])
                 out[key] = .string(entry.name)
-                if key == "name" { out["inputSchema"] = ["type": "object"] }
+                if key == "name" { out["inputSchema"] = entry.schema ?? ["type": "object"] }
                 if let meta = entry.meta { out["_meta"] = meta }
                 return .object(out)
             })
@@ -238,7 +239,9 @@ struct McpApp {
 
 func message(_ method: String, _ params: ZitadelJSON = [:], id: Int = 1) -> String {
     ZitadelJSON.object(
-        ZitadelJSONObject([("jsonrpc", "2.0"), ("id", ZitadelJSON(id)), ("method", .string(method)), ("params", params)])
+        ZitadelJSONObject([
+            ("jsonrpc", "2.0"), ("id", ZitadelJSON(id)), ("method", .string(method)), ("params", params),
+        ])
     ).text()
 }
 
