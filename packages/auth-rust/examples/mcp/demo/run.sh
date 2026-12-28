@@ -5,7 +5,7 @@ set -euo pipefail
 
 mode=${1:?mode}
 here=$(cd "$(dirname "$0")" && pwd)
-crate=$(cd "$here/../.." && pwd)
+crate=$(cd "$here/../../.." && pwd)
 work=$(mktemp -d)
 server=
 

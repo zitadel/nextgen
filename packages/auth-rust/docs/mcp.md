@@ -159,7 +159,7 @@ A page of another origin answers 403:
 curl -i http://localhost:3002/mcp -H 'Origin: https://evil.example' -H 'Content-Type: application/json' -d '{}'
 ```
 
-The calls with a token need a login and an MCP session. `python3 todo.py` in the [demo folder](../examples/demo) does both and prints each answer.
+The calls with a token need a login and an MCP session. `python3 todo.py` in the [demo folder](../examples/mcp/demo) does both and prints each answer.
 
 ## Production checklist
 
