@@ -12,8 +12,10 @@ use Zitadel\Auth\Failure\ZitadelTokenInvalidException;
 use Zitadel\Auth\Identifier\ZitadelKeyId;
 use Zitadel\Auth\Jose\ZitadelKeySet;
 use Zitadel\Auth\Jose\ZitadelPemSigner;
+use Zitadel\Auth\Jose\ZitadelPublicKey;
 use Zitadel\Auth\Jose\ZitadelStandardAlgorithms;
 use Zitadel\Auth\Metadata\ZitadelDiscovery;
+use Zitadel\Auth\Port\ZitadelCacheInterface;
 use Zitadel\Auth\Tests\AuthTestCase;
 
 final class KeysetTest extends AuthTestCase
@@ -181,6 +183,7 @@ final class KeysetTest extends AuthTestCase
         yield 'no keys' => [['keys' => []]];
         yield 'an empty object' => [[]];
         yield 'only keys that are skipped' => [['keys' => [['kty' => 'EC', 'use' => 'enc'], ['kty' => 'new']]]];
+        yield 'only a key that must not verify' => [['keys' => [['kty' => 'EC', 'crv' => 'P-256', 'key_ops' => ['sign']]]]];
     }
 
     /** @param array<string, mixed> $body */
@@ -303,6 +306,76 @@ final class KeysetTest extends AuthTestCase
     {
         yield 'the new key first' => [['new']];
         yield 'a cached key first' => [['old', 'new']];
+    }
+
+    public function testAFailingCacheCountsAsEmptyAndTakesNothing(): void
+    {
+        $cache = self::createStub(ZitadelCacheInterface::class);
+        $cache->method('get')->willThrowException(new \RuntimeException('down'));
+        $cache->method('put')->willThrowException(new \RuntimeException('down'));
+        $cache->method('addIfAbsent')->willThrowException(new \RuntimeException('down'));
+        $keys = new ZitadelKeySet(new ZitadelDiscovery($this->issuer->issuer, $this->http(), $cache), $this->http(), $cache);
+        $id = $this->issuer->signer->publicKey()->keyId;
+
+        self::assertSame($id?->value, $keys->key($id)->keyId?->value);
+    }
+
+    public function testAKeyWhoseKeyOpsLacksVerifyIsSkipped(): void
+    {
+        $jwk = $this->issuer->signer->publicKey()->toJwk();
+        unset($jwk['key_ops']);
+        $this->issuer->answer('/keys', ['keys' => [
+            [...$jwk, 'kid' => 'no', 'key_ops' => ['sign']],
+            [...$jwk, 'kid' => 'yes', 'key_ops' => ['verify']],
+            [...$jwk, 'kid' => 'plain'],
+        ]]);
+
+        $ids = array_map(static fn(ZitadelPublicKey $key): ?string => $key->keyId?->value, $this->keys()->keys(null));
+
+        self::assertSame(['yes', 'plain'], $ids);
+    }
+
+    public function testKeysAreUsedFor24HoursAfterTheirFetch(): void
+    {
+        $id = $this->issuer->signer->publicKey()->keyId;
+        $this->keys()->keys($id);
+        $this->issuer->answer('/keys', [], 500);
+        $this->clock->advance(86_399);
+
+        self::assertSame($id?->value, $this->keys()->key($id)->keyId?->value);
+        $this->clock->advance(2);
+        $this->expectException(ZitadelServerUnavailableException::class);
+        $this->keys()->key($id);
+    }
+
+    public function testAChangedKeysAddressKeepsTheOldKeysUntilTheNewOneServes(): void
+    {
+        $id = $this->issuer->signer->publicKey()->keyId;
+        $this->keys()->keys($id);
+        $base = $this->issuer->issuer->value;
+        $this->issuer->answer('/.well-known/openid-configuration', [
+            'issuer' => $base,
+            'token_endpoint' => $base . '/token',
+            'jwks_uri' => $base . '/moved',
+        ]);
+        $this->issuer->answer('/moved', [], 500);
+        $this->clock->advance(3601);
+        $keys = $this->keys();
+
+        self::assertSame($id?->value, $keys->key($id)->keyId?->value);
+        try {
+            $keys->key(new ZitadelKeyId('b'));
+            self::fail('An unknown key was found.');
+        } catch (ZitadelServerUnavailableException) {
+        }
+
+        $jwk = $this->issuer->signer->publicKey()->toJwk();
+        $this->issuer->answer('/moved', ['keys' => [[...$jwk, 'kid' => 'b']]]);
+        $this->clock->advance(31);
+
+        self::assertSame('b', $keys->key(new ZitadelKeyId('b'))->keyId?->value);
+        $this->expectException(ZitadelTokenInvalidException::class);
+        $keys->key($id);
     }
 
     private function serve(string $id): void

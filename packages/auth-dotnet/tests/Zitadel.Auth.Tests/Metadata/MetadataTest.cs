@@ -238,4 +238,46 @@ public class MetadataTest
             await Support.CodeAsync("server_unavailable", server.Discover);
         }
     }
+
+    private sealed class FailingCache : IZitadelCache
+    {
+        public ValueTask<string?> GetAsync(string key, CancellationToken cancellationToken = default) => throw new InvalidOperationException("down");
+
+        public ValueTask PutAsync(string key, string value, TimeSpan life, CancellationToken cancellationToken = default) => throw new InvalidOperationException("down");
+
+        public ValueTask<bool> AddIfAbsentAsync(string key, TimeSpan life, CancellationToken cancellationToken = default) => throw new InvalidOperationException("down");
+
+        public ValueTask<ZitadelAddOutcome> AddWithinLimitAsync(string key, TimeSpan life, ZitadelQuota quota, CancellationToken cancellationToken = default) =>
+            throw new InvalidOperationException("down");
+    }
+
+    [Fact]
+    public async Task AFailingCacheCountsAsEmptyAndTakesNothing()
+    {
+        var requests = 0;
+        var discovery = new ZitadelDiscovery(new ZitadelServices(new Stub(_ =>
+        {
+            requests++;
+            return Server.Good();
+        }), cache: new FailingCache()));
+        await discovery.DiscoverAsync(OldIssuer, TestContext.Current.CancellationToken);
+        Assert.Equal(OldIssuer, (await discovery.DiscoverAsync(OldIssuer, TestContext.Current.CancellationToken)).Issuer);
+        Assert.Equal(2, requests);
+    }
+
+    [Theory]
+    [InlineData("not JSON")]
+    [InlineData("""{"until":9999999999,"document":{"issuer":"x"}}""")]
+    public async Task AnUnreadableCacheEntryIsReadAgain(string entry)
+    {
+        var requests = 0;
+        var services = new ZitadelServices(new Stub(_ =>
+        {
+            requests++;
+            return Server.Good();
+        }));
+        await services.Cache.PutAsync($"zitadel:metadata:{OldIssuer}", entry, TimeSpan.FromMinutes(1), TestContext.Current.CancellationToken);
+        Assert.Equal(OldIssuer, (await new ZitadelDiscovery(services).DiscoverAsync(OldIssuer, TestContext.Current.CancellationToken)).Issuer);
+        Assert.Equal(1, requests);
+    }
 }

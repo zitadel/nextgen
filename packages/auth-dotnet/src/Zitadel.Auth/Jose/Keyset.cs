@@ -23,6 +23,8 @@ public sealed class ZitadelKeySet
     private readonly object _gate = new();
     private IReadOnlyList<ZitadelPublicKey> _keys = [];
     private DateTimeOffset _readAt = DateTimeOffset.MinValue;
+    private DateTimeOffset _fetchedAt = DateTimeOffset.MinValue;
+    private static readonly TimeSpan MaxAge = TimeSpan.FromDays(1);
     private DateTimeOffset _triedAt = DateTimeOffset.MinValue;
     private Task? _pending;
     private ZitadelAuthException? _failed;
@@ -33,6 +35,14 @@ public sealed class ZitadelKeySet
         _services = services;
     }
 
+    /// <summary>Keeps the keys of an old address, as stale keys, until this one returns a usable set.</summary>
+    internal void TakeOver(ZitadelKeySet old)
+    {
+        lock (old._gate) (_keys, _fetchedAt) = (old._keys, old._fetchedAt);
+    }
+
+    internal string Url => _url;
+
     public async ValueTask<IReadOnlyList<ZitadelPublicKey>> KeysAsync(string? keyId = null)
     {
         if (_fixed is not null) return _fixed;
@@ -40,6 +50,12 @@ public sealed class ZitadelKeySet
         lock (_gate)
         {
             var now = _services.Clock.Now();
+            if (_keys.Count > 0 && now - _fetchedAt >= MaxAge)
+            {
+                _keys = [];
+                _readAt = DateTimeOffset.MinValue;
+                if (_pending is null) _triedAt = DateTimeOffset.MinValue;
+            }
             var stale = now - _readAt > TimeSpan.FromMinutes(10);
             var unknown = keyId is not null && !_keys.Any(k => k.KeyId?.Value == keyId);
             if ((stale || unknown) && now - _triedAt > TimeSpan.FromSeconds(30) && _pending is null)
@@ -78,10 +94,12 @@ public sealed class ZitadelKeySet
                 string? stored = null;
                 try { stored = await _services.Cache.GetAsync(cacheKey).ConfigureAwait(false); }
                 catch (Exception) { /* The server answers instead. */ }
-                var shared = stored is null ? [] : Parse(stored) ?? [];
+                var at = stored is null ? now : FetchedAt(stored, now);
+                var shared = stored is null || now - at >= MaxAge ? [] : Parse(stored) ?? [];
                 lock (_gate)
                 {
                     _keys = shared;
+                    _fetchedAt = at;
                     if (shared.Count > 0 && (keyId is null || shared.Any(k => k.KeyId?.Value == keyId)))
                     {
                         _readAt = now;
@@ -103,10 +121,13 @@ public sealed class ZitadelKeySet
             {
                 _keys = keys;
                 _readAt = now;
+                _fetchedAt = now;
                 _failed = null;
                 _pending = null;
             }
-            try { await _services.Cache.PutAsync(cacheKey, text, TimeSpan.FromDays(1)).ConfigureAwait(false); }
+            var stamped = JsonNode.Parse(text)!.AsObject();
+            stamped["fetched"] = now.ToUnixTimeSeconds();
+            try { await _services.Cache.PutAsync(cacheKey, stamped.ToJsonString(), MaxAge).ConfigureAwait(false); }
             catch (Exception) { /* A cache that is down does not stop verification. */ }
         }
         catch (Exception cause)
@@ -120,6 +141,18 @@ public sealed class ZitadelKeySet
             }
             throw failure;
         }
+    }
+
+    /// <summary>The time of the fetch of a cached set. A set without one is taken as new.</summary>
+    private static DateTimeOffset FetchedAt(string stored, DateTimeOffset now)
+    {
+        try
+        {
+            return JsonNode.Parse(stored) is JsonObject body && body["fetched"] is JsonValue value && value.TryGetValue<long>(out var seconds)
+                ? DateTimeOffset.FromUnixTimeSeconds(seconds)
+                : now;
+        }
+        catch (JsonException) { return now; }
     }
 
     /// <summary>The usable public keys of a JWKS document, or null when it is not one.</summary>
@@ -140,6 +173,8 @@ public sealed class ZitadelKeySet
                 _ => null,
             });
             if (name is null || Jwk.Text(jwk, "use") == "enc" || (jwk["alg"] is not null && Jwk.Text(jwk, "alg") is null)) continue;
+            if (jwk.TryGetPropertyValue("key_ops", out var ops) && !(ops is JsonArray allowed
+                && allowed.Any(op => op is JsonValue value && value.TryGetValue<string>(out var text) && text == "verify"))) continue;
             var kid = Jwk.Text(jwk, "kid");
             found.Add(new((JsonObject)jwk.DeepClone(), name, string.IsNullOrEmpty(kid) ? null : ZitadelKeyId.From(kid)));
         }

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import contextvars
+import json
 import threading
 
 from zitadel_auth.failure.failure import ZitadelAuthError
@@ -12,6 +13,19 @@ from zitadel_auth.jose.jose import ZitadelPublicKey
 from zitadel_auth.port.port import ZitadelServices
 from zitadel_auth.port.web import Headers, Request, fetch
 from zitadel_auth.telemetry.telemetry import ZitadelAttributes, observe, server
+
+# Keys are not used longer than this after the fetch that brought them.
+_MAX_AGE = 86_400
+
+
+def _fetched_at(stored: str, now: float) -> float:
+    """The time of the fetch of a cached set. A set without one is taken as new."""
+    try:
+        body = parse_json(stored)
+    except ValueError:
+        return now
+    fetched = body.get("fetched") if isinstance(body, dict) else None
+    return float(fetched) if isinstance(fetched, int) else now
 
 
 def _public_keys(text: str) -> tuple[ZitadelPublicKey, ...]:
@@ -35,7 +49,9 @@ def _public_keys(text: str) -> tuple[ZitadelPublicKey, ...]:
                     str(jwk.get("crv"))
                 )
             )
-        if name is None or jwk.get("use") == "enc":
+        ops = jwk.get("key_ops", ["verify"])
+        verifies = isinstance(ops, list) and "verify" in ops
+        if name is None or jwk.get("use") == "enc" or not verifies:
             continue
         kid = jwk.get("kid")
         found.append(ZitadelPublicKey(jwk, name, kid if isinstance(kid, str) and kid else None))
@@ -50,15 +66,26 @@ class ZitadelKeySet:
         self._services = services
         self._keys: tuple[ZitadelPublicKey, ...] = ()
         self._read_at = float("-inf")
+        self._fetched_at = float("-inf")
         self._tried_at = float("-inf")
         self._failed: ZitadelAuthError | None = None
         # Guards the state only, never a read of the cache or the server.
         self._lock = threading.Lock()
         self._pending: threading.Event | None = None
 
+    def _take_over(self, old: ZitadelKeySet) -> None:
+        """Keeps the keys of an old address, as stale keys, until this one returns a usable set."""
+        self._keys = old._keys
+        self._fetched_at = old._fetched_at
+
     def keys(self, key_id: str | None = None) -> tuple[ZitadelPublicKey, ...]:
         with self._lock:
             now = self._services.clock.now()
+            if self._keys and now - self._fetched_at >= _MAX_AGE:
+                self._keys = ()
+                self._read_at = float("-inf")
+                if self._pending is None:
+                    self._tried_at = float("-inf")
             stale = now - self._read_at > 600
             unknown = key_id is not None and not any(k.key_id == key_id for k in self._keys)
             pending = self._pending
@@ -123,7 +150,10 @@ class ZitadelKeySet:
                     stored = cache.get(key)
                 except Exception:
                     stored = None
-                self._keys = () if stored is None else _public_keys(stored)
+                at = now if stored is None else _fetched_at(stored, now)
+                expired = now - at >= _MAX_AGE
+                self._keys = () if stored is None or expired else _public_keys(stored)
+                self._fetched_at = at
                 # A cache that does not have a new key yet must not hide it.
                 if self._keys and self._has(key_id):
                     self._read_at = now
@@ -143,10 +173,12 @@ class ZitadelKeySet:
                 raise ValueError("no usable signing key")
             self._keys = keys
             self._read_at = now
+            self._fetched_at = now
             self._failed = None
             # A failing cache only costs another fetch.
             with contextlib.suppress(Exception):
-                cache.put(key, text, 86_400)
+                stamped = json.dumps({**parse_json(text), "fetched": int(now)})
+                cache.put(key, stamped, _MAX_AGE)
         except Exception as cause:
             self._failed = ZitadelAuthError("server_unavailable", cause=cause)
             # Without any key the next request tries again.

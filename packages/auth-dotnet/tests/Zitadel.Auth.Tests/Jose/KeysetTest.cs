@@ -131,7 +131,25 @@ public class KeysetTest
     {
         var jwk = Signer.PublicKey().Jwk.DeepClone().AsObject();
         jwk["use"] = "enc";
-        return ["""{"keys":[]}""", "{}", new JsonObject { ["keys"] = new JsonArray(jwk, new JsonObject { ["kty"] = "new" }) }.ToJsonString()];
+        return ["""{"keys":[]}""", "{}", new JsonObject { ["keys"] = new JsonArray(jwk, new JsonObject { ["kty"] = "new" }) }.ToJsonString(),
+            new JsonObject { ["keys"] = new JsonArray(WithOps("no", "sign")) }.ToJsonString()];
+    }
+
+    private static JsonObject WithOps(string kid, string? operation)
+    {
+        var jwk = Signer.PublicKey().Jwk.DeepClone().AsObject();
+        jwk.Remove("key_ops");
+        jwk["kid"] = kid;
+        if (operation is not null) jwk["key_ops"] = new JsonArray(operation);
+        return jwk;
+    }
+
+    [Fact]
+    public async Task SkipsAKeyWhoseKeyOpsLacksVerify()
+    {
+        var keys = new JsonArray(WithOps("no", "sign"), WithOps("yes", "verify"), WithOps("plain", null));
+        var server = new Server { Body = new JsonObject { ["keys"] = keys }.ToJsonString() };
+        Assert.Equal(["yes", "plain"], (await server.Set().KeysAsync()).Select(k => k.KeyId!.Value.Value));
     }
 
     private const string CacheKey = "zitadel:keys:https://a.example/keys";
@@ -180,6 +198,23 @@ public class KeysetTest
     }
 
     [Fact]
+    public async Task UsesKeysFor24HoursAfterTheirFetch()
+    {
+        var server = new Server();
+        var first = server.Set();
+        await first.KeysAsync("key-1");
+        server.Status = 500;
+        server.Clock.Advance(TimeSpan.FromHours(23));
+        var second = server.Set();
+        Assert.Single(await second.KeysAsync("key-1"));
+        server.Clock.Advance(TimeSpan.FromSeconds(3599));
+        Assert.Single(await first.KeysAsync("key-1"));
+        server.Clock.Advance(TimeSpan.FromSeconds(2));
+        await Support.CodeAsync("server_unavailable", async () => await first.KeysAsync("key-1"));
+        await Support.CodeAsync("server_unavailable", async () => await second.KeysAsync("key-1"));
+    }
+
+    [Fact]
     public async Task KeySetLoad()
     {
         var down = new ZitadelServices(new Stub(_ => throw new HttpRequestException("offline")));
@@ -213,5 +248,25 @@ public class KeysetTest
         await Support.CodeAsync("server_unavailable", async () => await set.KeysAsync("new"));
         Assert.Single(await set.KeysAsync("key-1"));
         Assert.Equal(2, later.Requests);
+    }
+
+    private sealed class FailingCache : IZitadelCache
+    {
+        public ValueTask<string?> GetAsync(string key, CancellationToken cancellationToken = default) => throw new InvalidOperationException("down");
+
+        public ValueTask PutAsync(string key, string value, TimeSpan life, CancellationToken cancellationToken = default) => throw new InvalidOperationException("down");
+
+        public ValueTask<bool> AddIfAbsentAsync(string key, TimeSpan life, CancellationToken cancellationToken = default) => throw new InvalidOperationException("down");
+
+        public ValueTask<ZitadelAddOutcome> AddWithinLimitAsync(string key, TimeSpan life, ZitadelQuota quota, CancellationToken cancellationToken = default) =>
+            throw new InvalidOperationException("down");
+    }
+
+    [Fact]
+    public async Task KeySetLoadWithAFailingCache()
+    {
+        var server = new Server();
+        var services = new ZitadelServices(new Stub(_ => Task.FromResult(Stub.Json(server.Body))), cache: new FailingCache());
+        Assert.NotEmpty(await new ZitadelKeySet("https://a.example/keys", services).KeysAsync("key-1"));
     }
 }

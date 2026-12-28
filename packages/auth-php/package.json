@@ -1,0 +1,13 @@
+{
+  "name": "@zitadel/auth-php",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "lint": "devcontainer up --workspace-folder . && devcontainer exec --workspace-folder . make lint",
+    "build": "devcontainer up --workspace-folder . && devcontainer exec --workspace-folder . make build",
+    "test": "devcontainer up --workspace-folder . && devcontainer exec --workspace-folder . make test && devcontainer up --workspace-folder . --config .devcontainer/php86/devcontainer.json && devcontainer exec --workspace-folder . --config .devcontainer/php86/devcontainer.json make bounds"
+  },
+  "devDependencies": {
+    "@devcontainers/cli": "catalog:"
+  }
+}

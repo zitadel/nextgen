@@ -240,13 +240,65 @@ mod key_set_caches_and_limits_requests {
     }
 }
 
-fn unusable() -> [Value; 3] {
+fn with_ops(kid: &str, operation: Option<&str>) -> Value {
+    let mut jwk = ec_signer().public_key().to_jwk();
+    jwk["kid"] = kid.into();
+    jwk.as_object_mut().unwrap().remove("key_ops");
+    if let Some(operation) = operation {
+        jwk["key_ops"] = json!([operation]);
+    }
+    jwk
+}
+
+#[tokio::test]
+async fn a_key_whose_key_ops_lacks_verify_is_skipped() {
+    let transport = ZitadelScriptedTransport::default();
+    let keys = [
+        with_ops("no", Some("sign")),
+        with_ops("yes", Some("verify")),
+        with_ops("plain", None),
+    ];
+    transport.answer(200, &json!({ "keys": keys }));
+    let set = ZitadelKeySet::remote(url(), services(transport, ZitadelFixedClock::at(1000)));
+    let found = set.matching(None, "ES256").await.unwrap();
+    let ids: Vec<_> = found
+        .iter()
+        .filter_map(|key| key.key_id().map(ZitadelKeyId::as_str))
+        .collect();
+    assert_eq!(ids, ["yes", "plain"]);
+}
+
+#[tokio::test]
+async fn keys_are_used_for_24_hours_after_their_fetch() {
+    let transport = ZitadelScriptedTransport::default();
+    let clock = ZitadelFixedClock::at(1000);
+    let services = services(transport.clone(), clock.clone());
+    let first = ZitadelKeySet::remote(url(), services.clone());
+    transport.answer(200, &jwks("k1"));
+    first.key(Some("k1"), "ES256").await.unwrap();
+    for _ in 0..4 {
+        transport.answer(500, &json!({}));
+    }
+    clock.advance(Duration::from_hours(23));
+    let second = ZitadelKeySet::remote(url(), services);
+    second.key(Some("k1"), "ES256").await.unwrap();
+    clock.advance(Duration::from_secs(3599));
+    first.key(Some("k1"), "ES256").await.unwrap();
+    clock.advance(Duration::from_secs(2));
+    for set in [first, second] {
+        let got = set.key(Some("k1"), "ES256").await;
+        assert_eq!(code(got), Some("server_unavailable"));
+    }
+}
+
+fn unusable() -> [Value; 4] {
     let mut jwk = ec_signer().public_key().to_jwk();
     jwk["use"] = "enc".into();
     [
         json!({"keys": []}),
         json!({}),
         json!({"keys": [jwk, {"kty": "new"}]}),
+        json!({"keys": [with_ops("no", Some("sign"))]}),
     ]
 }
 

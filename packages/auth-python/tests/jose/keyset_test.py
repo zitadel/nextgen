@@ -109,7 +109,21 @@ def _a_known_key_does_not_wait() -> None:
 
 def _unusable() -> list[dict[str, Any]]:
     jwk = fake_signer("e").public_key().jwk
-    return [{"keys": []}, {}, {"keys": [{**jwk, "use": "enc"}, {"kty": "new"}]}]
+    encryption = {"keys": [{**jwk, "use": "enc"}, {"kty": "new"}]}
+    return [{"keys": []}, {}, encryption, {"keys": [{**jwk, "key_ops": ["sign"]}]}]
+
+
+def test_KeySetLoad_skips_a_key_whose_key_ops_lacks_verify() -> None:
+    jwk = fake_signer("e").public_key().jwk
+    plain = {k: v for k, v in jwk.items() if k != "key_ops"}
+    entries = [
+        {**plain, "kid": "no", "key_ops": ["sign"]},
+        {**plain, "kid": "yes", "key_ops": ["verify"]},
+        {**plain, "kid": "plain"},
+    ]
+    keys, _, _ = _setup([answer({"keys": entries})])
+    found = keys.keys()
+    assert [k.key_id for k in found] == ["yes", "plain"]
 
 
 def test_KeySetUnavailable_keeps_the_keys_for_an_answer_without_a_usable_key() -> None:
@@ -222,3 +236,33 @@ def test_FixedKeySet_refuses_a_key_of_another_algorithm() -> None:
     token = ZitadelJwt().sign({"exp": time.time() + 10}, signer)
     another = ZitadelPublicKey(signer.public_key().jwk, "RS256", "a")
     assert code_of(lambda: ZitadelJwt().verify(token, lambda kid: [another])) == "token_invalid"
+
+
+def test_KeySetUnavailable_uses_keys_for_24_hours_after_their_fetch() -> None:
+    keys, _, (clock, services) = _setup([_jwks("1"), Response(500)])
+    keys.keys("1")
+    clock.advance(82_800)
+    second = ZitadelKeySet(_URL, services)
+    assert second.keys("1")
+    _settle(second)
+    clock.advance(3599)
+    assert keys.keys("1")
+    _settle(keys)
+    clock.advance(2)
+    assert code_of(lambda: keys.keys("1")) == "server_unavailable"
+    assert code_of(lambda: second.keys("1")) == "server_unavailable"
+
+
+def test_KeySetLoad_with_a_failing_cache() -> None:
+    class Down:
+        def get(self, key: str) -> str | None:
+            raise OSError("down")
+
+        def put(self, key: str, value: str, life_seconds: float) -> None:
+            raise OSError("down")
+
+        def add_if_absent(self, key: str, life_seconds: float) -> bool:
+            raise OSError("down")
+
+    keys, calls, _ = _setup([_jwks("a")], cache=Down())
+    assert keys.keys("a") and len(calls) == 1

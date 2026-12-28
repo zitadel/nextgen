@@ -2,6 +2,7 @@ use super::jose::ZitadelPublicKey;
 use crate::failure::Invalid as _;
 use crate::failure::{Result, ZitadelAuthError};
 use crate::identifier::ZitadelKeyId;
+use crate::metadata::ZitadelDiscovery;
 use crate::port::ZitadelServices;
 use crate::telemetry::{self, Operation};
 use bytes::Bytes;
@@ -38,6 +39,59 @@ struct State {
     failed: Option<ZitadelAuthError>,
     /// The one fetch that is under way.
     running: Option<watch::Receiver<Outcome>>,
+    /// The keys are those of an old address.
+    stale: bool,
+}
+
+/// The key set of the `jwks_uri` that the metadata names now.
+#[derive(Default)]
+pub(crate) struct Keys {
+    fixed: Option<ZitadelKeySet>,
+    current: Mutex<Option<ZitadelKeySet>>,
+}
+
+impl Keys {
+    pub(crate) fn new(fixed: Option<ZitadelKeySet>) -> Self {
+        Self {
+            fixed,
+            current: Mutex::default(),
+        }
+    }
+
+    /// The keys that there are stay in use while the metadata cannot be read, and until a new
+    /// address has returned a usable set.
+    pub(crate) async fn get(
+        &self,
+        discovery: &ZitadelDiscovery,
+        services: &ZitadelServices,
+    ) -> Result<ZitadelKeySet> {
+        if let Some(fixed) = &self.fixed {
+            return Ok(fixed.clone());
+        }
+        let url = match discovery.metadata().await {
+            Ok(metadata) => metadata.jwks_uri.clone(),
+            Err(error) => {
+                let current = self.current.lock().unwrap_or_else(PoisonError::into_inner);
+                return match &*current {
+                    Some(set) if error.code().as_str() == "server_unavailable" => Ok(set.clone()),
+                    _ => Err(error),
+                };
+            }
+        };
+        let url = url.ok_or_else(|| ZitadelAuthError::server_refused(None, None))?;
+        let mut current = self.current.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(set) = &*current
+            && set.is_at(&url)
+        {
+            return Ok(set.clone());
+        }
+        let next = ZitadelKeySet::remote(url, services.clone());
+        if let Some(old) = &*current {
+            next.take_over(old);
+        }
+        *current = Some(next.clone());
+        Ok(next)
+    }
 }
 
 fn locked(state: &Mutex<State>) -> MutexGuard<'_, State> {
@@ -78,6 +132,18 @@ impl ZitadelKeySet {
             source: KeySource::Remote { url, services },
             state: Arc::default(),
         }
+    }
+
+    fn is_at(&self, address: &Url) -> bool {
+        matches!(&self.source, KeySource::Remote { url, .. } if url == address)
+    }
+
+    /// Keeps the keys of an old address, as stale keys, until this one returns a usable set.
+    fn take_over(&self, old: &Self) {
+        let fetched = locked(&old.state).fetched.clone();
+        let mut state = locked(&self.state);
+        state.fetched = fetched;
+        state.stale = true;
     }
 
     /// Fetches the keys now, so that a start-up check finds a wrong address.
@@ -132,10 +198,12 @@ impl ZitadelKeySet {
             .and_then(|bytes| serde_json::from_slice::<Stored>(&bytes).ok())
             .filter(|stored| !parse_keys(&stored.keys).is_empty());
         let now = services.unix_now();
+        let usable = |stored: &Stored| now.saturating_sub(stored.fetched) < Self::LIFE.as_secs();
+        let shared = shared.filter(usable);
         let (stored, found, mut outcome) = {
             let mut state = locked(&self.state);
             // The newer one, so that a cache that keeps old keys does not hide an own fetch.
-            let stored = match (shared, state.fetched.clone()) {
+            let stored = match (shared, state.fetched.clone().filter(usable)) {
                 (Some(shared), Some(own)) if own.fetched < shared.fetched => Some(shared),
                 (shared, own) => own.or(shared),
             };
@@ -143,9 +211,10 @@ impl ZitadelKeySet {
                 let keys = parse_keys(&stored.keys);
                 (known(&keys, key_id), find_remote(&keys, key_id, algorithm))
             });
-            let fresh = stored
-                .as_ref()
-                .is_some_and(|s| now.saturating_sub(s.fetched) < Self::REFRESH_AFTER);
+            let fresh = !state.stale
+                && stored
+                    .as_ref()
+                    .is_some_and(|s| now.saturating_sub(s.fetched) < Self::REFRESH_AFTER);
             if let Some((true, Ok(key))) = &found
                 && (fresh || state.running.is_some())
             {
@@ -232,6 +301,7 @@ impl ZitadelKeySet {
                     let mut state = locked(&running.0);
                     state.fetched = Some(stored);
                     state.failed = None;
+                    state.stale = false;
                 }
                 let cache_key = format!("zitadel:keys:{url}");
                 let put = services.cache.put(&cache_key, value.into(), Self::LIFE);
@@ -253,6 +323,12 @@ impl ZitadelKeySet {
 fn parse_keys(keys: &[Value]) -> Vec<ZitadelPublicKey> {
     keys.iter()
         .filter(|jwk| jwk.get("use").and_then(Value::as_str) != Some("enc"))
+        .filter(|jwk| {
+            jwk.get("key_ops").is_none_or(|ops| {
+                ops.as_array()
+                    .is_some_and(|ops| ops.iter().any(|op| op == "verify"))
+            })
+        })
         .filter_map(|jwk| ZitadelPublicKey::from_jwk(jwk).ok())
         .collect()
 }

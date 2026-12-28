@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace Zitadel\Auth\Metadata;
 
 use Psr\Clock\ClockInterface;
+use Zitadel\Auth\Failure\ZitadelAuthException;
 use Zitadel\Auth\Failure\ZitadelIssuerMismatchException;
 use Zitadel\Auth\Failure\ZitadelServerRefusedException;
 use Zitadel\Auth\Failure\ZitadelServerUnavailableException;
 use Zitadel\Auth\Identifier\ZitadelIssuer;
 use Zitadel\Auth\Internal\Json;
+use Zitadel\Auth\Internal\LenientCache;
 use Zitadel\Auth\Internal\SystemClock;
 use Zitadel\Auth\Internal\Telemetry;
 use Zitadel\Auth\Internal\Transport;
@@ -33,6 +35,8 @@ final readonly class ZitadelDiscovery
 
     private Transport $transport;
 
+    private LenientCache $cache;
+
     /**
      * @param list<string>|null $trustedHosts hosts that can be private; the issuer host by default.
      *                                        Give an empty list for an issuer that a stranger chose.
@@ -40,11 +44,12 @@ final readonly class ZitadelDiscovery
     public function __construct(
         private ZitadelIssuer $issuer,
         private ZitadelHttp $http,
-        private ZitadelCacheInterface $cache,
+        ZitadelCacheInterface $cache,
         ?array $trustedHosts = null,
         private ?ZitadelServerMetadata $fixed = null,
         private ClockInterface $clock = new SystemClock(),
     ) {
+        $this->cache = new LenientCache($cache);
         $this->transport = new Transport($http, $trustedHosts ?? [$http->uriFactory->createUri($issuer->value)->getHost()]);
     }
 
@@ -58,9 +63,13 @@ final readonly class ZitadelDiscovery
         $entry = $cached === null ? null : Json::object($cached);
         $until = $entry['until'] ?? null;
         $document = Json::map($entry['document'] ?? null);
-        $old = is_int($until) && $document !== null
-            ? ZitadelServerMetadata::fromArray($this->issuer, $document)
-            : null;
+        try {
+            $old = is_int($until) && $document !== null
+                ? ZitadelServerMetadata::fromArray($this->issuer, $document)
+                : null;
+        } catch (ZitadelAuthException) {
+            $old = null;
+        }
         Telemetry::lookup('metadata', $old !== null);
         if ($old !== null && $until > $this->clock->now()->getTimestamp()) {
             return $old;

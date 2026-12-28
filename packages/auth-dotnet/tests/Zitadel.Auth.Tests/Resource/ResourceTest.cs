@@ -477,4 +477,19 @@ public class ResourceTest
             Assert.Equal("order", await response.Content.ReadAsStringAsync());
         }
     }
+
+    [Fact]
+    public async Task AResourceOfAnotherIssuerReadsTheKeysOfThatIssuer()
+    {
+        var named = new ZitadelFakeIssuer();
+        var auth = new ZitadelAuth(named.Config() with { Issuer = "https://app.example.net" }, named.Options());
+        var resource = auth.Resource(ZitadelResourceUrl.From(Address), issuer: ZitadelIssuer.From(named.Issuer));
+        var token = await named.TokenAsync(new JsonObject { ["aud"] = new JsonArray(Address) });
+
+        var principal = await resource.VerifyAsync(ZitadelAccessToken.From(token));
+
+        Assert.Equal("user-1", principal.Id.Value);
+        await Assert.ThrowsAsync<ZitadelAuthException>(() => resource.VerifyAsync(ZitadelAccessToken.From("opaque-token")));
+        Assert.All(named.Requests, request => Assert.Equal(new Uri(named.Issuer).Host, request.Url.Host));
+    }
 }

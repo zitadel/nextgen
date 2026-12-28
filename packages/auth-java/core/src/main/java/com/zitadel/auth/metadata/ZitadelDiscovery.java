@@ -13,6 +13,7 @@ import java.net.URI;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
 
 /**
  * Reads and caches the server metadata of an issuer. While the server fails for a short time, the old copy is
@@ -31,16 +32,22 @@ public final class ZitadelDiscovery {
 
     public ZitadelServerMetadata discover(String issuer) {
         String key = "zitadel:metadata:" + issuer;
-        String cached = services.cache().get(key);
+        String cached = tolerate(() -> services.cache().get(key), null);
         ZitadelServerMetadata old = null;
-        if (cached != null && Json.parse(cached) instanceof Map<?, ?> entry
-                && entry.get("until") instanceof Number until) {
-            old = ZitadelServerMetadata.parse(entry.get("document"), issuer);
-            if (until.longValue() > now()) {
-                return old;
+        long until = 0;
+        try {
+            if (cached != null && Json.parse(cached) instanceof Map<?, ?> entry
+                    && entry.get("until") instanceof Number end) {
+                old = ZitadelServerMetadata.parse(entry.get("document"), issuer);
+                until = end.longValue();
             }
+        } catch (IllegalArgumentException | ZitadelAuthException e) {
+            old = null;
         }
-        if (old != null && !services.cache().addIfAbsent("zitadel:metadata-retry:" + issuer, RETRY_SECONDS)) {
+        if (old != null && until > now()) {
+            return old;
+        }
+        if (old != null && !tolerate(() -> services.cache().addIfAbsent("zitadel:metadata-retry:" + issuer, RETRY_SECONDS), true)) {
             return old;
         }
         Outcome outcome = new Outcome();
@@ -52,7 +59,7 @@ public final class ZitadelDiscovery {
                 return old;
             }
             if (old != null && outcome.invalid) {
-                services.cache().put(key, "{}", 1);
+                put(key, "{}", 1);
             }
             throw e;
         }
@@ -61,6 +68,22 @@ public final class ZitadelDiscovery {
     private static final class Outcome {
         private boolean temporary;
         private boolean invalid;
+    }
+
+    /** A cache that fails holds nothing and takes nothing. */
+    private static <T> T tolerate(Supplier<T> work, T otherwise) {
+        try {
+            return work.get();
+        } catch (RuntimeException e) {
+            return otherwise;
+        }
+    }
+
+    private void put(String key, String value, long lifeSeconds) {
+        tolerate(() -> {
+            services.cache().put(key, value, lifeSeconds);
+            return null;
+        }, null);
     }
 
     private long now() {
@@ -87,8 +110,7 @@ public final class ZitadelDiscovery {
                 try {
                     Object document = Json.parse(response.text());
                     ZitadelServerMetadata metadata = ZitadelServerMetadata.parse(document, issuer);
-                    services.cache().put(key,
-                            Json.write(Map.of("until", now() + FRESH_SECONDS, "document", document)), KEPT_SECONDS);
+                    put(key, Json.write(Map.of("until", now() + FRESH_SECONDS, "document", document)), KEPT_SECONDS);
                     return metadata;
                 } catch (IllegalArgumentException e) {
                     outcome.invalid = true;

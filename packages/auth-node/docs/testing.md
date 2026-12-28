@@ -24,4 +24,4 @@ console.log(issuer.issuer);
 
 ## The tests of this package
 
-`npm test` runs the unit tests. `npm run test:e2e` needs Docker. It starts the mock OAuth 2 server.
+`npm test` runs the unit tests. `npm run test:e2e` needs Docker and a build. It starts the mock OAuth 2 server.

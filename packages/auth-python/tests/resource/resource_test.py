@@ -348,3 +348,19 @@ def test_ACustomListOfAudiencesReplacesTheAddress(
     world = _World()
     token = world.token(ZitadelFakeUser("ada"), aud=[audience])
     assert world.call([f"Bearer {token}"], audiences=listed).status == status
+
+
+def test_a_resource_of_another_issuer_reads_the_keys_of_that_issuer() -> None:
+    named = ZitadelFakeIssuer()
+    auth = ZitadelAuth(
+        named.config(issuer="https://app.example.net"),
+        ZitadelAuthOptions(transport=named, clock=named.clock),
+    )
+    resource = auth.resource(_API, issuer=named.issuer)
+
+    principal = resource.verify(ZitadelAccessToken(named.token({"aud": [_API]})))
+
+    assert principal.id == "user-1"
+    with pytest.raises(ZitadelAuthError):
+        resource.verify(ZitadelAccessToken("opaque-token"))
+    assert all(one.url.startswith(f"{named.issuer}/") for one in named.requests)

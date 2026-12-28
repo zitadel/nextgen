@@ -38,6 +38,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.function.Supplier;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -458,5 +460,43 @@ class AuthTest {
             assertEquals(URI.create(APP + "/login?next=%2F&team_id=acme").getRawQuery(),
                     error.loginUrl().getRawQuery());
         }
+    }
+
+    @Test
+    void aChangedKeysAddressIsFollowed() {
+        var clock = new ZitadelFixedClock(1000);
+        var issuer = new ZitadelFakeIssuer("https://issuer.example.com", clock);
+        var auth = new com.zitadel.auth.auth.ZitadelAuth(
+                ZitadelAuthConfig.builder().issuer(issuer.issuer()).clientId(issuer.clientId()).build(),
+                com.zitadel.auth.auth.ZitadelAuthOptions.builder().http(issuer).clock(clock).build());
+        var address = ZitadelResourceUrl.of("https://orders.example.com");
+        var other = new com.zitadel.auth.jose.ZitadelPemSigner(
+                com.zitadel.auth.TestKeys.pem(com.zitadel.auth.TestKeys.ec("secp256r1")), "ES256",
+                com.zitadel.auth.identifier.ZitadelKeyId.of("b"));
+        Supplier<Map<String, Object>> claims = () -> Map.of("iss", issuer.issuer(), "sub", "ada", "client_id", "c",
+                "jti", String.valueOf(clock.now().getEpochSecond()), "aud", List.of(address.value()),
+                "iat", clock.now().getEpochSecond(), "exp", clock.now().getEpochSecond() + 300);
+        Supplier<String> issued = () -> issuer.sign(claims.get());
+        Supplier<String> rotated = () -> new com.zitadel.auth.jose.ZitadelJwt(clock)
+                .sign(claims.get(), other, Map.of("typ", "at+jwt"));
+        Function<String, ZitadelPrincipal> verify = token -> auth.tokenVerifier()
+                .verify(ZitadelAccessToken.of(token), auth.resource(address).expectation());
+        assertEquals("ada", verify.apply(issued.get()).id().value());
+
+        issuer.answer("/.well-known/openid-configuration", 200, com.zitadel.auth.internal.Json.write(Map.of(
+                "issuer", issuer.issuer(), "token_endpoint", issuer.issuer() + "/token",
+                "jwks_uri", issuer.issuer() + "/moved")));
+        issuer.answer("/moved", 500, "{}");
+        clock.advance(java.time.Duration.ofSeconds(3601));
+        var down = assertThrows(ZitadelAuthException.class, () -> verify.apply(rotated.get()));
+        assertEquals(ZitadelErrorCode.SERVER_UNAVAILABLE, down.code());
+        assertEquals("ada", verify.apply(issued.get()).id().value());
+
+        var jwk = new LinkedHashMap<>(other.publicKey().jwk());
+        jwk.put("kid", "b");
+        issuer.answer("/moved", 200, com.zitadel.auth.internal.Json.write(Map.of("keys", List.of(jwk))));
+        clock.advance(java.time.Duration.ofSeconds(31));
+        assertEquals("ada", verify.apply(rotated.get()).id().value());
+        assertThrows(ZitadelAuthException.class, () -> verify.apply(issued.get()));
     }
 }

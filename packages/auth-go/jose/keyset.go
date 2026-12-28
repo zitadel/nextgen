@@ -8,12 +8,14 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"sync"
 	"time"
 
 	"go.zitadel.com/auth/failure"
 	"go.zitadel.com/auth/identifier"
 	"go.zitadel.com/auth/internal/fail"
+	"go.zitadel.com/auth/internal/handover"
 	"go.zitadel.com/auth/internal/jwk"
 	"go.zitadel.com/auth/internal/observe"
 	"go.zitadel.com/auth/internal/wire"
@@ -40,7 +42,9 @@ type ZitadelKeySet struct {
 	mu      sync.Mutex
 	keys    []ZitadelPublicKey
 	fetched time.Time
-	tried   time.Time
+	// stale keys are those of an old address, used until the new one has its own.
+	stale bool
+	tried time.Time
 	// failed is the error of the last fetch, nil after a success.
 	failed  error
 	pending *fetch
@@ -55,6 +59,15 @@ type fetch struct {
 // NewKeySet builds a key set that reads the keys address.
 func NewKeySet(client *http.Client, keysURL *url.URL, cache port.ZitadelCache, clock func() time.Time) *ZitadelKeySet {
 	return &ZitadelKeySet{client: client, url: keysURL, cache: cache, clock: clock}
+}
+
+func init() {
+	handover.MoveKeys = func(from, to any) {
+		old, next := from.(*ZitadelKeySet), to.(*ZitadelKeySet)
+		old.mu.Lock()
+		defer old.mu.Unlock()
+		next.keys, next.fetched, next.stale = old.keys, old.fetched, true
+	}
 }
 
 // Observed tells the observer about each fetch of the keys and returns the set.
@@ -75,14 +88,20 @@ func NewFixedKeySet(keys ...ZitadelPublicKey) *ZitadelKeySet {
 func (s *ZitadelKeySet) Keys(ctx context.Context, keyID identifier.ZitadelKeyID, alg string) ([]ZitadelPublicKey, error) {
 	for {
 		s.mu.Lock()
+		now := s.clock()
+		if !s.fixed && len(s.keys) > 0 && now.Sub(s.fetched) >= keyCache {
+			s.keys, s.fetched, s.stale = nil, time.Time{}, false
+			if s.pending == nil {
+				s.tried = time.Time{}
+			}
+		}
 		found := s.match(keyID, alg)
 		exact := names(found, keyID)
 		if s.fixed {
 			s.mu.Unlock()
 			return known(found)
 		}
-		now := s.clock()
-		if exact && now.Sub(s.fetched) < keyRefresh {
+		if exact && !s.stale && now.Sub(s.fetched) < keyRefresh {
 			s.mu.Unlock()
 			return found, nil
 		}
@@ -158,9 +177,11 @@ func (s *ZitadelKeySet) run(ctx context.Context, running *fetch, first bool, fet
 	// The first load can come from the shared cache.
 	if first {
 		if raw, ok, err := s.cache.Get(ctx, cacheKey); err == nil && ok {
-			if keys, err := parseKeys(raw); err == nil {
+			at := fetchedAt(raw, s.clock())
+			if keys, err := parseKeys(raw); err == nil && s.clock().Sub(at) < keyCache {
 				s.mu.Lock()
-				s.keys, s.fetched, s.tried, s.failed = keys, s.clock(), time.Time{}, nil
+				s.keys, s.fetched, s.tried, s.failed = keys, at, time.Time{}, nil
+				s.stale = false
 				fetched = s.fetched
 				enough := keyID == "" || names(s.match(keyID, alg), keyID)
 				s.mu.Unlock()
@@ -178,7 +199,7 @@ func (s *ZitadelKeySet) run(ctx context.Context, running *fetch, first bool, fet
 	s.mu.Lock()
 	running.err, s.failed = err, err
 	if err == nil {
-		s.keys, s.fetched = keys, s.clock()
+		s.keys, s.fetched, s.stale = keys, s.clock(), false
 	} else if len(s.keys) == 0 {
 		// Without any key the next request tries again.
 		s.tried = time.Time{}
@@ -186,7 +207,7 @@ func (s *ZitadelKeySet) run(ctx context.Context, running *fetch, first bool, fet
 	s.mu.Unlock()
 	if err == nil {
 		// A failing cache only costs another fetch.
-		_ = s.cache.Put(ctx, cacheKey, raw, keyCache)
+		_ = s.cache.Put(ctx, cacheKey, stamped(raw, s.clock()), keyCache)
 	}
 }
 
@@ -256,6 +277,32 @@ func (s *ZitadelKeySet) load(ctx context.Context, fetched time.Time) (keys []Zit
 	return keys, res.Body, nil
 }
 
+// stamped adds the time of the fetch to a key set, for the shared cache.
+func stamped(raw []byte, at time.Time) []byte {
+	var set map[string]json.RawMessage
+	if json.Unmarshal(raw, &set) != nil {
+		return raw
+	}
+	set["fetched"] = json.RawMessage(strconv.FormatInt(at.Unix(), 10))
+	out, err := json.Marshal(set)
+	if err != nil {
+		return raw
+	}
+	return out
+}
+
+// fetchedAt is the time of the fetch of a cached set. A set without one is taken
+// as new.
+func fetchedAt(raw []byte, now time.Time) time.Time {
+	var set struct {
+		Fetched int64 `json:"fetched"`
+	}
+	if json.Unmarshal(raw, &set) != nil || set.Fetched == 0 {
+		return now
+	}
+	return time.Unix(set.Fetched, 0)
+}
+
 func parseKeys(raw []byte) ([]ZitadelPublicKey, error) {
 	var set map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &set); err != nil {
@@ -271,6 +318,11 @@ func parseKeys(raw []byte) ([]ZitadelPublicKey, error) {
 		var members map[string]any
 		if json.Unmarshal(item, &members) != nil || members["use"] == "enc" {
 			continue
+		}
+		if ops, found := members["key_ops"]; found {
+			if list, _ := ops.([]any); !slices.Contains(list, any("verify")) {
+				continue
+			}
 		}
 		public, ok := jwk.Parse(members)
 		if !ok {

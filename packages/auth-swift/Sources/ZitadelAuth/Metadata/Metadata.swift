@@ -67,19 +67,18 @@ public struct ZitadelDiscovery: Sendable {
     public func discover(_ issuer: String) async throws -> ZitadelServerMetadata {
         let key = "zitadel:metadata:\(issuer)"
         var old: ZitadelServerMetadata?
-        if let cached = try await services.cache.get(key),
+        if let cached = (try? await services.cache.get(key)) ?? nil,
             let entry = (try? ZitadelJSON.parse(cached))?.object,
-            let until = entry["until"]?.int, let document = entry["document"]
+            let until = entry["until"]?.int, let document = entry["document"],
+            let found = try? ZitadelServerMetadata.parse(document, issuer: issuer)
         {
-            let found = try ZitadelServerMetadata.parse(document, issuer: issuer)
             if until > services.seconds { return found }
             old = found
         }
-        if let old,
-            try await !services.cache.addIfAbsent(
+        if let old {
+            let added = try? await services.cache.addIfAbsent(
                 "zitadel:metadata-retry:\(issuer)", lifeSeconds: Self.retrySeconds)
-        {
-            return old
+            if added == false { return old }
         }
         do {
             return try await fetch(issuer, key: key)
@@ -87,7 +86,7 @@ public struct ZitadelDiscovery: Sendable {
             if let old { return old }
             throw failure.error
         } catch let failure as Invalid {
-            if old != nil { try await services.cache.put(key, "{}", lifeSeconds: 1) }
+            if old != nil { try? await services.cache.put(key, "{}", lifeSeconds: 1) }
             throw failure.error
         }
     }
@@ -126,7 +125,7 @@ public struct ZitadelDiscovery: Sendable {
                 } catch let error as ZitadelAuthError {
                     throw Invalid(error: error)
                 }
-                try await services.cache.put(
+                try? await services.cache.put(
                     key, "{\"until\":\(services.seconds + Self.freshSeconds),\"document\":\(document.text())}",
                     lifeSeconds: Self.keptSeconds)
                 return metadata

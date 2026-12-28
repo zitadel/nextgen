@@ -22,3 +22,8 @@ Run them from this directory.
 - `laravel/` is the package `zitadel/auth-laravel`, with its own Composer project and commands.
 - `symfony/` is the bundle `zitadel/auth-symfony`, with its own Composer project and commands.
 - The package `zitadel/auth` includes MCP and works with PSR-15 without another package. Each framework gets its own package, `zitadel/auth-<framework>`, that depends on it. Keep the list of supported frameworks in `README.md` and `SKILL.md` current.
+
+## Dev container
+
+- `turbo run lint build test --filter=@zitadel/auth-php` runs the `make` targets of those names in `.devcontainer/`, as CI does; it needs Docker.
+- Add a new check to a `make` target and a new tool to `.devcontainer/`, never to a workflow.

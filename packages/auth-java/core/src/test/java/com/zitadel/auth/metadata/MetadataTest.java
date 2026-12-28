@@ -9,6 +9,9 @@ import com.zitadel.auth.internal.Json;
 import com.zitadel.auth.port.ZitadelHttp;
 import com.zitadel.auth.port.ZitadelHttpResponse;
 import com.zitadel.auth.port.ZitadelServices;
+import com.zitadel.auth.port.ZitadelAddOutcome;
+import com.zitadel.auth.port.ZitadelCache;
+import com.zitadel.auth.port.ZitadelQuota;
 import java.util.List;
 import java.io.IOException;
 import java.time.Duration;
@@ -218,6 +221,59 @@ class MetadataTest {
         for (var server : List.of(late, new Server())) {
             server.answer = (request, timeout) -> ZitadelHttpResponse.of(503);
             assertEquals(ZitadelErrorCode.SERVER_UNAVAILABLE, code(server));
+        }
+    }
+
+    private static final class FailingCache implements ZitadelCache {
+        @Override
+        public String get(String key) {
+            throw new IllegalStateException("down");
+        }
+
+        @Override
+        public void put(String key, String value, long lifeSeconds) {
+            throw new IllegalStateException("down");
+        }
+
+        @Override
+        public boolean addIfAbsent(String key, long lifeSeconds) {
+            throw new IllegalStateException("down");
+        }
+
+        @Override
+        public ZitadelAddOutcome addWithinLimit(String key, long lifeSeconds, ZitadelQuota quota) {
+            throw new IllegalStateException("down");
+        }
+    }
+
+    @Test
+    void aFailingCacheCountsAsEmptyAndTakesNothing() {
+        var requests = new AtomicInteger();
+        var discovery = new ZitadelDiscovery(ZitadelServices.builder()
+                .cache(new FailingCache())
+                .http((request, timeout) -> {
+                    requests.incrementAndGet();
+                    return Server.good(request, timeout);
+                })
+                .build());
+        discovery.discover(ISSUER);
+        assertEquals(ISSUER, discovery.discover(ISSUER).issuer());
+        assertEquals(2, requests.get());
+    }
+
+    @Test
+    void anUnreadableCacheEntryIsReadAgain() {
+        for (var entry : List.of("not JSON", "{\"until\":9999999999,\"document\":{\"issuer\":\"x\"}}")) {
+            var requests = new AtomicInteger();
+            var services = ZitadelServices.builder()
+                    .http((request, timeout) -> {
+                        requests.incrementAndGet();
+                        return Server.good(request, timeout);
+                    })
+                    .build();
+            services.cache().put("zitadel:metadata:" + ISSUER, entry, 60);
+            assertEquals(ISSUER, new ZitadelDiscovery(services).discover(ISSUER).issuer());
+            assertEquals(1, requests.get());
         }
     }
 }

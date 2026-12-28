@@ -4,6 +4,7 @@ import com.zitadel.auth.failure.ZitadelAuthException;
 import com.zitadel.auth.failure.ZitadelErrorCode;
 import com.zitadel.auth.identifier.ZitadelKeyId;
 import com.zitadel.auth.internal.Json;
+import com.zitadel.auth.internal.KeyHandover;
 import com.zitadel.auth.port.ZitadelHttpRequest;
 import com.zitadel.auth.port.ZitadelHttpResponse;
 import com.zitadel.auth.port.ZitadelServices;
@@ -24,9 +25,18 @@ public final class ZitadelKeySet {
     private final ZitadelServices services;
     private volatile List<ZitadelPublicKey> held = List.of();
     private volatile Long readAt;
+    private volatile long fetchedAt;
+    private static final long MAX_AGE_MILLIS = 86_400_000;
     private Long triedAt;
     private ZitadelAuthException failed;
     private final ReentrantLock lock = new ReentrantLock();
+
+    static {
+        KeyHandover.register((from, to) -> {
+            ((ZitadelKeySet) to).held = ((ZitadelKeySet) from).held;
+            ((ZitadelKeySet) to).fetchedAt = ((ZitadelKeySet) from).fetchedAt;
+        });
+    }
 
     public ZitadelKeySet(String url, ZitadelServices services) {
         this.url = url;
@@ -36,7 +46,7 @@ public final class ZitadelKeySet {
     public List<ZitadelPublicKey> keys(String keyId) {
         List<ZitadelPublicKey> current = held;
         Long at = readAt;
-        boolean known = !current.isEmpty() && has(current, keyId);
+        boolean known = !current.isEmpty() && has(current, keyId) && !expired();
         if (known && at != null && services.clock().now().toEpochMilli() - at <= 600_000) {
             return current;
         }
@@ -55,6 +65,11 @@ public final class ZitadelKeySet {
 
     private List<ZitadelPublicKey> refreshed(String keyId) {
         long now = services.clock().now().toEpochMilli();
+        if (!held.isEmpty() && expired()) {
+            held = List.of();
+            readAt = null;
+            triedAt = null;
+        }
         boolean stale = readAt == null || now - readAt > 600_000;
         boolean unknown = keyId != null && !has(keyId);
         if ((stale || unknown) && (triedAt == null || now - triedAt > 30_000)) {
@@ -82,6 +97,19 @@ public final class ZitadelKeySet {
         return held;
     }
 
+    private boolean expired() {
+        return services.clock().now().toEpochMilli() - fetchedAt >= MAX_AGE_MILLIS;
+    }
+
+    /** The time of the fetch of a cached set. A set without one is taken as new. */
+    private static long fetchedAt(String stored, long now) {
+        try {
+            return Json.object(stored).get("fetched") instanceof Number seconds ? seconds.longValue() * 1000 : now;
+        } catch (IllegalArgumentException e) {
+            return now;
+        }
+    }
+
     private boolean has(String keyId) {
         return has(held, keyId);
     }
@@ -100,7 +128,9 @@ public final class ZitadelKeySet {
                 } catch (RuntimeException e) {
                     stored = null;
                 }
-                held = stored == null ? List.of() : publicKeys(stored);
+                long at = stored == null ? now : fetchedAt(stored, now);
+                held = stored == null || now - at >= MAX_AGE_MILLIS ? List.of() : publicKeys(stored);
+                fetchedAt = at;
                 // Keys from the shared cache do not stop a fetch for an unknown key ID.
                 if (!held.isEmpty() && has(keyId)) {
                     readAt = now;
@@ -121,9 +151,12 @@ public final class ZitadelKeySet {
             }
             held = keys;
             readAt = now;
+            fetchedAt = now;
             failed = null;
             try {
-                services.cache().put(key, text, 86_400);
+                Map<String, Object> stamped = new java.util.LinkedHashMap<>(Json.object(text));
+                stamped.put("fetched", now / 1000);
+                services.cache().put(key, Json.write(stamped), 86_400);
             } catch (RuntimeException e) {
                 // The cache is an optimisation.
             }
@@ -159,7 +192,8 @@ public final class ZitadelKeySet {
                     default -> null;
                 };
             }
-            if (name != null && !"enc".equals(jwk.get("use"))) {
+            boolean verifies = !jwk.containsKey("key_ops") || Json.list(jwk.get("key_ops")).contains("verify");
+            if (name != null && !"enc".equals(jwk.get("use")) && verifies) {
                 String kid = Json.text(jwk.get("kid"));
                 out.add(new ZitadelPublicKey(jwk, name, kid == null ? null : ZitadelKeyId.of(kid)));
             }

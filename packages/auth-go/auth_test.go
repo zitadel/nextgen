@@ -2,6 +2,9 @@ package auth_test
 
 import (
 	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
 	"errors"
 	"go.zitadel.com/auth/failure"
 	"io"
@@ -10,6 +13,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -21,6 +25,7 @@ import (
 	"go.zitadel.com/auth/credential"
 	"go.zitadel.com/auth/dialect"
 	"go.zitadel.com/auth/guard"
+	"go.zitadel.com/auth/jose"
 	"go.zitadel.com/auth/permission"
 	"go.zitadel.com/auth/session"
 	"go.zitadel.com/auth/testkit"
@@ -429,6 +434,97 @@ func TestAHostedTeamSwitchGoesToTheLoginPage(t *testing.T) {
 	_, err := a.Sessions().SwitchTeam(t.Context(), session.ZitadelUserSession{Team: "a"}, "acme")
 	e, ok := errors.AsType[*failure.ZitadelAuthError](err)
 	if !ok || e.LoginURL == nil || e.LoginURL.String() != "/login?next=%2F&team_id=acme" {
+		t.Fatal(err)
+	}
+}
+
+// movedKeys serves new metadata and new keys in the place of the fake issuer.
+type movedKeys struct{ answers map[string]string }
+
+func (m *movedKeys) RoundTrip(r *http.Request) (*http.Response, error) {
+	body, found := m.answers[r.URL.Path]
+	if !found {
+		return http.DefaultTransport.RoundTrip(r)
+	}
+	status := http.StatusOK
+	if body == "" {
+		status = http.StatusInternalServerError
+	}
+	return &http.Response{
+		StatusCode: status, Header: http.Header{"Content-Type": {"application/json"}},
+		Body: io.NopCloser(strings.NewReader(body)), Request: r,
+	}, nil
+}
+
+func TestAChangedKeysAddressIsFollowed(t *testing.T) {
+	t.Parallel()
+	var seconds atomic.Int64
+	seconds.Store(time.Now().Unix())
+	clock := func() time.Time { return time.Unix(seconds.Load(), 0) }
+	issuer := testkit.NewFakeIssuer(t, testkit.NewFixedClock(clock()))
+	moved := &movedKeys{answers: map[string]string{}}
+	a, err := auth.New(issuer.Config(), auth.WithClock(clock), auth.WithHTTPClient(&http.Client{Transport: moved}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	api, err := a.Resource("https://orders.example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	private, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := jose.FromCryptoSigner(private, jose.ES256, "b")
+	if err != nil {
+		t.Fatal(err)
+	}
+	claims := func() jose.ZitadelClaims {
+		now := float64(seconds.Load())
+		return jose.ZitadelClaims{
+			"iss": issuer.URL, "sub": "ada", "client_id": "c", "jti": strconv.FormatInt(seconds.Load(), 10),
+			"aud": []any{"https://orders.example.com"}, "iat": now, "exp": now + 300,
+		}
+	}
+	verify := func(raw string) error {
+		token, err := credential.NewAccessToken(raw)
+		if err != nil {
+			return err
+		}
+		_, err = api.Verify(t.Context(), token)
+		return err
+	}
+	issued := func() string { return issuer.Sign("at+jwt", claims()) }
+	rotated := func() string {
+		raw, err := jose.Sign(t.Context(), other, map[string]any{"typ": "at+jwt"}, claims())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return raw
+	}
+	if err := verify(issued()); err != nil {
+		t.Fatal(err)
+	}
+	jwk, err := jose.MarshalJWK(other.PublicKey())
+	if err != nil {
+		t.Fatal(err)
+	}
+	moved.answers["/.well-known/openid-configuration"] = `{"issuer":"` + issuer.URL + `","token_endpoint":"` +
+		issuer.URL + `/token","jwks_uri":"` + issuer.URL + `/moved"}`
+	moved.answers["/moved"] = ""
+	seconds.Add(3601)
+	if err := verify(rotated()); !errors.Is(err, failure.CodeServerUnavailable) {
+		t.Fatal(err)
+	}
+	if err := verify(issued()); err != nil {
+		t.Fatal(err)
+	}
+	moved.answers["/moved"] = `{"keys":[` + string(jwk) + `]}`
+	seconds.Add(31)
+	if err := verify(rotated()); err != nil {
+		t.Fatal(err)
+	}
+	if err := verify(issued()); !errors.Is(err, failure.CodeTokenInvalid) {
 		t.Fatal(err)
 	}
 }

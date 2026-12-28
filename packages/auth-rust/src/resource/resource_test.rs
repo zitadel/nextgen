@@ -951,3 +951,40 @@ mod a_custom_list_of_audiences_replaces_the_address {
         of_ada(|a| a.resource().audiences([]), 200, "").await;
     }
 }
+
+#[tokio::test]
+async fn a_resource_of_another_issuer_reads_the_keys_of_that_issuer() {
+    let clock = ZitadelFixedClock::at(NOW);
+    let named = ZitadelFakeIssuer::new(clock.clone());
+    let variables = [
+        ("ZITADEL_ISSUER", "https://app.example.net"),
+        ("ZITADEL_CLIENT_ID", "client"),
+        (
+            "ZITADEL_CLIENT_SECRET",
+            "test-secret-test-secret-test-secret",
+        ),
+    ]
+    .map(|(k, v)| (k.into(), v.into()));
+    let auth = ZitadelAuth::builder(ZitadelAuthConfig::from_env(variables).unwrap())
+        .http_client(named.clone())
+        .clock(clock.clone())
+        .build()
+        .unwrap();
+    let app = App {
+        auth,
+        issuer: named,
+        clock,
+    };
+    let resource = app
+        .auth
+        .resource(API.parse().unwrap())
+        .issuer(ZitadelFakeIssuer::ISSUER.parse().unwrap());
+    let token = app.token("at+jwt", json!({})).await;
+
+    let principal = resource
+        .verify(&ZitadelAccessToken::new(token))
+        .await
+        .unwrap();
+
+    assert_eq!(principal.id.to_string(), "ada");
+}

@@ -176,7 +176,8 @@ describe("KeySetWaitingOnACachedLoad", () => {
 describe("KeySetAnswerWithoutAUsableKey", () => {
   const bodies = async () => {
     const jwk = (await fakeSigner()).publicKey().jwk;
-    return [{ keys: [] }, {}, { keys: [{ ...jwk, use: "enc" }, { kty: "new" }] }];
+    const encryption = { keys: [{ ...jwk, use: "enc" }, { kty: "new" }] };
+    return [{ keys: [] }, {}, encryption, { keys: [{ ...jwk, key_ops: ["sign"] }] }];
   };
 
   async function served() {
@@ -192,16 +193,32 @@ describe("KeySetAnswerWithoutAUsableKey", () => {
     return { set, fetch, time, answer, good, stored, cache: services.cache, address };
   }
 
+  it("skips a key whose key_ops lacks verify", async () => {
+    const { set, answer } = await served();
+    const { jwk } = (await fakeSigner()).publicKey();
+    const { key_ops: _ops, ...plain } = jwk;
+    answer.body = {
+      keys: [
+        { ...plain, kid: "no", key_ops: ["sign"] },
+        { ...plain, kid: "yes", key_ops: ["verify"] },
+        { ...plain, kid: "plain" },
+      ],
+    };
+    const found = await set.keys();
+    expect(found.map((key) => key.keyId)).toEqual(["yes", "plain"]);
+  });
+
   it("keeps the keys and the shared cache", async () => {
     for (const body of await bodies()) {
-      const { set, fetch, time, answer, good, stored } = await served();
+      const { set, fetch, time, answer, stored } = await served();
       await set.keys("key-1");
+      const before = await stored();
       answer.body = body;
       time.advance(31);
       await expect(set.keys("new")).rejects.toMatchObject({ code: "server_unavailable" });
       await expect(set.keys("new")).rejects.toMatchObject({ code: "server_unavailable" });
       await expect(set.keys("key-1")).resolves.toHaveLength(1);
-      await expect(stored()).resolves.toBe(JSON.stringify(good));
+      await expect(stored()).resolves.toBe(before);
       expect(fetch).toHaveBeenCalledTimes(2);
     }
   });
@@ -222,5 +239,42 @@ describe("KeySetAnswerWithoutAUsableKey", () => {
       await expect(set.keys()).resolves.toHaveLength(1);
       expect(fetch).toHaveBeenCalledTimes(1);
     }
+  });
+});
+
+describe("KeySetMaximumAge", () => {
+  it("uses the keys for 24 hours after their fetch, also from the shared cache", async () => {
+    const jwk = (await fakeSigner()).publicKey().jwk;
+    let down = false;
+    const fetch = async () =>
+      down ? new Response(null, { status: 500 }) : Response.json({ keys: [{ ...jwk, kid: "1" }] });
+    const time = new ZitadelFixedClock();
+    const services = { ...createServices(), fetch, clock: time };
+    const address = "https://old.example/keys";
+    const first = new ZitadelKeySet(address, services);
+    await first.keys("1");
+    down = true;
+    time.advance(82_800);
+    const second = new ZitadelKeySet(address, services);
+    await expect(second.keys("1")).resolves.toHaveLength(1);
+    time.advance(3599);
+    await expect(first.keys("1")).resolves.toHaveLength(1);
+    time.advance(2);
+    await expect(first.keys("1")).rejects.toMatchObject({ code: "server_unavailable" });
+    await expect(second.keys("1")).rejects.toMatchObject({ code: "server_unavailable" });
+  });
+});
+
+describe("KeySetWithAFailingCache", () => {
+  it("reads the keys from the server", async () => {
+    const signer = await fakeSigner("key-1");
+    const down = async () => Promise.reject(new Error("down"));
+    const set = new ZitadelKeySet("https://a.example/keys", {
+      fetch: async () => Response.json({ keys: [{ ...signer.publicKey().jwk, kid: "key-1" }] }),
+      clock: new ZitadelFixedClock(),
+      timeoutMs: 1000,
+      cache: { get: down, put: down, addIfAbsent: down, addWithinLimit: down },
+    });
+    await expect(set.keys("key-1")).resolves.toHaveLength(1);
   });
 });

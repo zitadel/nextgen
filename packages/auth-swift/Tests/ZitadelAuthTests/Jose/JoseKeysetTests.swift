@@ -181,12 +181,49 @@ private func unusable() throws -> [ZitadelJSON] {
     var jwk = try zitadelFakeSigner().publicKey().jwk
     jwk["use"] = "enc"
     let new = ZitadelJSON.object(ZitadelJSONObject([("kty", .string("new"))]))
-    return [["keys": []], [:], ["keys": [.object(jwk), new]]]
+    let signOnly = try withOps("no", "sign")
+    return [["keys": []], [:], ["keys": [.object(jwk), new]], ["keys": [signOnly]]]
+}
+
+private func withOps(_ kid: String, _ operation: String?) throws -> ZitadelJSON {
+    var jwk = try zitadelFakeSigner().publicKey().jwk
+    jwk["key_ops"] = operation.map { .array([.string($0)]) }
+    jwk["kid"] = .string(kid)
+    return .object(jwk)
 }
 
 @Suite private struct KeySetAnswerWithoutAUsableKey {
     private let address = "https://f.example/keys"
     private let cacheKey = "zitadel:keys:https://f.example/keys"
+
+    @Test func skipsAKeyWhoseKeyOpsLacksVerify() async throws {
+        let server = try Server()
+        let keys = ZitadelJSON.array([
+            try withOps("no", "sign"),
+            try withOps("yes", "verify"),
+            try withOps("plain", nil),
+        ])
+        await server.answer(.json(["keys": keys]))
+        let set = ZitadelKeySet(url: address, services: services(server))
+        #expect(try await set.keys().compactMap(\.keyId?.value) == ["yes", "plain"])
+    }
+
+    @Test func usesKeysFor24HoursAfterTheirFetch() async throws {
+        let server = try Server()
+        let clock = ZitadelFixedClock()
+        let shared = services(server, clock: clock, cache: try ZitadelMemoryCache())
+        let first = ZitadelKeySet(url: address, services: shared)
+        _ = try await first.keys("key-1")
+        await server.answer(ZitadelHttpResponse(status: 500))
+        clock.advance(82_800)
+        let second = ZitadelKeySet(url: address, services: shared)
+        #expect(try await second.keys("key-1").count == 1)
+        clock.advance(3599)
+        #expect(try await first.keys("key-1").count == 1)
+        clock.advance(2)
+        #expect(await code(first, "key-1") == "server_unavailable")
+        #expect(await code(second, "key-1") == "server_unavailable")
+    }
 
     @Test func keepsTheKeysAndTheSharedCache() async throws {
         for body in try unusable() {
@@ -251,4 +288,20 @@ private func unusable() throws -> [ZitadelJSON] {
         _ = try await known
         #expect(try await found.compactMap(\.keyId?.value) == ["1", "2"])
     }
+}
+
+private struct DownCache: ZitadelCache {
+    struct Down: Error {}
+
+    func get(_ key: String) async throws -> String? { throw Down() }
+    func put(_ key: String, _ value: String, lifeSeconds: Int) async throws { throw Down() }
+    func addIfAbsent(_ key: String, lifeSeconds: Int) async throws -> Bool { throw Down() }
+    func addWithinLimit(_ key: String, lifeSeconds: Int, quota: ZitadelQuota) async throws -> ZitadelAddOutcome {
+        throw Down()
+    }
+}
+
+@Test private func keysAreReadWithAFailingCache() async throws {
+    let set = ZitadelKeySet(url: "https://a.example/keys", services: services(try Server(), cache: DownCache()))
+    #expect(await code(set, "key-1") == nil)
 }

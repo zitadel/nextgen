@@ -1,6 +1,7 @@
 package metadata_test
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -263,6 +264,51 @@ func TestNoOldCopyAfterADayOrAtTheFirstLoad(t *testing.T) {
 		o.answer(http.StatusServiceUnavailable, "")
 		if _, err := o.discovery.Discover(t.Context(), o.issuer); !errors.Is(err, failure.CodeServerUnavailable) {
 			t.Error(err)
+		}
+	}
+}
+
+type failingCache struct{}
+
+func (failingCache) Get(context.Context, string) ([]byte, bool, error) {
+	return nil, false, errors.New("down")
+}
+
+func (failingCache) Put(context.Context, string, []byte, time.Duration) error {
+	return errors.New("down")
+}
+
+func (failingCache) AddIfAbsent(context.Context, string, time.Duration) (bool, error) {
+	return false, errors.New("down")
+}
+
+func (failingCache) AddWithinLimit(context.Context, string, time.Duration, port.ZitadelQuota) (port.ZitadelAddOutcome, error) {
+	var none port.ZitadelAddOutcome
+	return none, errors.New("down")
+}
+
+func TestAFailingCacheCountsAsEmptyAndTakesNothing(t *testing.T) {
+	t.Parallel()
+	o := newOldCopy(t)
+	d := metadata.NewDiscovery(http.DefaultClient, failingCache{}, o.clock.Now)
+	for range 2 {
+		if _, err := d.Discover(t.Context(), o.issuer); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestAnUnreadableCacheEntryIsReadAgain(t *testing.T) {
+	t.Parallel()
+	for _, entry := range []string{"not JSON", `{"until":9999999999,"document":{"issuer":"x"}}`} {
+		o := newOldCopy(t)
+		cache := port.NewMemoryCache(o.clock.Now, 0)
+		if err := cache.Put(t.Context(), "zitadel:metadata:"+string(o.issuer), []byte(entry), time.Minute); err != nil {
+			t.Fatal(err)
+		}
+		d := metadata.NewDiscovery(http.DefaultClient, cache, o.clock.Now)
+		if _, err := d.Discover(t.Context(), o.issuer); err != nil || o.requests.Load() != 1 {
+			t.Fatal(entry, err)
 		}
 	}
 }

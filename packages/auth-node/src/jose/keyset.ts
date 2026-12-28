@@ -7,6 +7,14 @@ import { boundedText } from "../metadata/metadata.ts";
 import type { ZitadelPublicKey } from "./jose.ts";
 
 /**
+ * Gives the key set of a new address the keys of the old one. They stay in use, as stale keys,
+ * until the new address has returned a usable set.
+ *
+ * @internal
+ */
+export let moveKeys: (from: ZitadelKeySet, to: ZitadelKeySet) => void;
+
+/**
  * The signing keys of one server. It caches them, reads them again after ten minutes
  * or for an unknown key ID, and asks at most once in 30 seconds.
  *
@@ -20,11 +28,20 @@ import type { ZitadelPublicKey } from "./jose.ts";
  * ```
  */
 export class ZitadelKeySet {
+  static {
+    moveKeys = (from, to) => {
+      to.#keys = from.#keys;
+      to.#fetchedAt = from.#fetchedAt;
+    };
+  }
+
   readonly #url: string;
   readonly #services: Pick<ZitadelServices, "fetch" | "clock" | "timeoutMs"> &
     Partial<Pick<ZitadelServices, "cache">>;
   #keys: readonly ZitadelPublicKey[] = [];
   #readAt = Number.NEGATIVE_INFINITY;
+  // The last fetch that brought the keys. They are dropped 24 hours later.
+  #fetchedAt = Number.NEGATIVE_INFINITY;
   #triedAt = Number.NEGATIVE_INFINITY;
   #pending: Promise<void> | undefined;
   // The error of the last fetch, none after a success.
@@ -41,6 +58,13 @@ export class ZitadelKeySet {
 
   async keys(keyId?: string): Promise<readonly ZitadelPublicKey[]> {
     const now = this.#services.clock.now().getTime();
+    if (this.#keys.length > 0 && now - this.#fetchedAt >= maxAge) {
+      this.#keys = [];
+      this.#readAt = Number.NEGATIVE_INFINITY;
+      if (this.#pending === undefined) {
+        this.#triedAt = Number.NEGATIVE_INFINITY;
+      }
+    }
     const stale = now - this.#readAt > 600_000;
     const unknown = keyId !== undefined && !this.#keys.some((key) => key.keyId === keyId);
     if ((stale || unknown) && now - this.#triedAt > 30_000) {
@@ -83,7 +107,9 @@ export class ZitadelKeySet {
       // Only the first load can come from the cache: later ones look for new keys.
       if (cache !== undefined && this.#keys.length === 0 && this.#readAt < 0) {
         const stored = await cache.get(key).catch(() => undefined);
-        this.#keys = stored === undefined ? [] : publicKeys(stored);
+        const at = stored === undefined ? now : fetchedAt(stored, now);
+        this.#keys = stored === undefined || now - at >= maxAge ? [] : publicKeys(stored);
+        this.#fetchedAt = at;
         // A cache that does not have a new key yet must not hide it.
         if (this.#keys.length > 0 && this.#has(keyId)) {
           this.#readAt = now;
@@ -107,9 +133,14 @@ export class ZitadelKeySet {
       }
       this.#keys = keys;
       this.#readAt = now;
+      this.#fetchedAt = now;
       this.#failed = undefined;
       // A failing cache only costs another fetch.
-      await cache?.put(key, text, 86_400).catch(() => undefined);
+      const stamped = JSON.stringify({
+        ...(JSON.parse(text) as object),
+        fetched: Math.floor(now / 1000),
+      });
+      await cache?.put(key, stamped, 86_400).catch(() => undefined);
     } catch (cause) {
       this.#failed = new ZitadelAuthError("server_unavailable", {}, { cause });
       // Without any key the next request tries again.
@@ -120,6 +151,19 @@ export class ZitadelKeySet {
     } finally {
       this.#pending = undefined;
     }
+  }
+}
+
+// Keys are not used longer than this after the fetch that brought them.
+const maxAge = 86_400_000;
+
+// The time of the fetch of a cached set. A set without one is as old as its cache entry allows.
+function fetchedAt(stored: string, now: number): number {
+  try {
+    const { fetched } = JSON.parse(stored) as { fetched?: unknown };
+    return typeof fetched === "number" ? fetched * 1000 : now;
+  } catch {
+    return now;
   }
 }
 
@@ -148,7 +192,9 @@ function publicKeys(text: string): readonly ZitadelPublicKey[] {
             : jwk.crv === "Ed25519"
               ? "EdDSA"
               : undefined);
-    return name === undefined || jwk.use === "enc"
+    const ops: unknown = jwk.key_ops;
+    const verifies = ops === undefined || (Array.isArray(ops) && ops.includes("verify"));
+    return name === undefined || jwk.use === "enc" || !verifies
       ? []
       : [{ jwk, algorithm: name, keyId: jwk.kid ? ZitadelKeyId.from(jwk.kid) : undefined }];
   });

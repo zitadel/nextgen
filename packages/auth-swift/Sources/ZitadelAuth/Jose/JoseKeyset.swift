@@ -7,6 +7,8 @@ public actor ZitadelKeySet {
     private let services: ZitadelServices
     private var cached: [ZitadelPublicKey] = []
     private var readAt: Date?
+    private var fetchedAt = Date.distantPast
+    private static let maxAge: TimeInterval = 86_400
     private var triedAt: Date?
     private var pending: Task<Void, any Error>?
     private var pendingId = 0
@@ -18,8 +20,23 @@ public actor ZitadelKeySet {
         self.services = services
     }
 
+    /// Keeps the keys of an old address, as stale keys, until this one returns a usable set.
+    func takeOver(_ old: ZitadelKeySet) async {
+        let kept = await old.cached
+        let at = await old.fetchedAt
+        if cached.isEmpty {
+            cached = kept
+            fetchedAt = at
+        }
+    }
+
     public func keys(_ keyId: String? = nil) async throws -> [ZitadelPublicKey] {
         let now = services.clock.now()
+        if !cached.isEmpty, now.timeIntervalSince(fetchedAt) >= Self.maxAge {
+            cached = []
+            readAt = nil
+            if pending == nil { triedAt = nil }
+        }
         let stale = readAt.map { now.timeIntervalSince($0) > 600 } ?? true
         let unknown = keyId != nil && !cached.contains { sameText($0.keyId?.value, keyId) }
         if stale || unknown, triedAt.map({ now.timeIntervalSince($0) > 30 }) ?? true {
@@ -55,7 +72,9 @@ public actor ZitadelKeySet {
             // Only the first load can come from the cache: later ones look for new keys.
             if cached.isEmpty, readAt == nil {
                 let stored = (try? await services.cache.get(key)) ?? nil
-                cached = stored.map(Self.publicKeys) ?? []
+                let at = stored.map { Self.fetched($0, now) } ?? now
+                cached = now.timeIntervalSince(at) >= Self.maxAge ? [] : stored.map(Self.publicKeys) ?? []
+                fetchedAt = at
                 // A cache that does not have a new key yet must not hide it.
                 if !cached.isEmpty, has(keyId) {
                     readAt = now
@@ -71,9 +90,12 @@ public actor ZitadelKeySet {
             if found.isEmpty { throw ZitadelReason("no usable signing key") }
             cached = found
             readAt = now
+            fetchedAt = now
             failed = nil
             // A failing cache only costs another fetch.
-            try? await services.cache.put(key, response.text, lifeSeconds: 86_400)
+            var stamped = try ZitadelJSON.parse(response.body).object ?? ZitadelJSONObject()
+            stamped["fetched"] = ZitadelJSON(Int(now.timeIntervalSince1970))
+            try? await services.cache.put(key, ZitadelJSON.object(stamped).text(), lifeSeconds: 86_400)
         } catch {
             let problem = ZitadelAuthError(.serverUnavailable, cause: error)
             failed = problem
@@ -81,6 +103,12 @@ public actor ZitadelKeySet {
             if cached.isEmpty { triedAt = nil }
             throw problem
         }
+    }
+
+    /// The time of the fetch of a cached set. A set without one is taken as new.
+    private static func fetched(_ stored: String, _ now: Date) -> Date {
+        let seconds = (try? ZitadelJSON.parse(stored))?["fetched"]?.int
+        return seconds.map { Date(timeIntervalSince1970: TimeInterval($0)) } ?? now
     }
 
     /// The signing keys of a key set, without keys of an unknown kind.
@@ -97,7 +125,8 @@ public actor ZitadelKeySet {
                     name = ["P-256": "ES256", "P-384": "ES384", "Ed25519": "EdDSA"][jwk["crv"]?.string ?? ""]
                 }
             }
-            guard let name, jwk["use"]?.string != "enc" else { return nil }
+            let verifies = jwk["key_ops"].map { $0.array?.contains { $0.string == "verify" } == true } ?? true
+            guard let name, jwk["use"]?.string != "enc", verifies else { return nil }
             let kid = jwk["kid"]?.string.flatMap { try? ZitadelKeyId($0) }
             return ZitadelPublicKey(jwk: jwk, algorithm: name, keyId: kid)
         }

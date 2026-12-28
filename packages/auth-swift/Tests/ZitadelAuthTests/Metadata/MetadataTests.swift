@@ -284,3 +284,33 @@ private struct Found {
         }
     }
 }
+
+private struct FailingCache: ZitadelCache {
+    func get(_ key: String) async throws -> String? { throw Offline() }
+    func put(_ key: String, _ value: String, lifeSeconds: Int) async throws { throw Offline() }
+    func addIfAbsent(_ key: String, lifeSeconds: Int) async throws -> Bool { throw Offline() }
+    func addWithinLimit(_ key: String, lifeSeconds: Int, quota: ZitadelQuota) async throws -> ZitadelAddOutcome {
+        throw Offline()
+    }
+}
+
+@Test private func aFailingCacheCountsAsEmptyAndTakesNothing() async throws {
+    let server = Server()
+    let http = ZitadelClosureHttpClient { _ in try await server.send() }
+    let discovery = ZitadelDiscovery(ZitadelServices(http: http, cache: FailingCache()))
+    _ = try await discovery.discover(issuerURL)
+    #expect(try await discovery.discover(issuerURL).issuer == issuerURL)
+    #expect(await server.requests == 2)
+}
+
+@Test(arguments: ["not JSON", #"{"until":9999999999,"document":{"issuer":"x"}}"#])
+private func anUnreadableCacheEntryIsReadAgain(_ entry: String) async throws {
+    let server = Server()
+    let clock = ZitadelFixedClock()
+    let cache = try ZitadelMemoryCache(clock: clock)
+    try await cache.put("zitadel:metadata:\(issuerURL)", entry, lifeSeconds: 60)
+    let http = ZitadelClosureHttpClient { _ in try await server.send() }
+    let discovery = ZitadelDiscovery(ZitadelServices(http: http, clock: clock, cache: cache))
+    #expect(try await discovery.discover(issuerURL).issuer == issuerURL)
+    #expect(await server.requests == 1)
+}

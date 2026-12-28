@@ -452,9 +452,9 @@ async fn logout_vectors() {
         issuer.clone(),
         vectors["clientId"].as_str().unwrap().parse().unwrap(),
         ZitadelDiscovery::new(issuer, services.clone()),
-        Arc::new(tokio::sync::OnceCell::new_with(Some(ZitadelKeySet::fixed(
-            keys,
-        )))),
+        Arc::new(crate::jose::Keys::new(Some(
+            crate::jose::ZitadelKeySet::fixed(keys),
+        ))),
         crate::jose::ZitadelStandardAlgorithms::all(),
         Arc::new(Deleted),
         services,
