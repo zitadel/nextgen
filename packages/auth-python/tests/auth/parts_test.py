@@ -1,0 +1,16 @@
+from __future__ import annotations
+
+from zitadel_auth.auth import ZitadelAuth
+from zitadel_auth.config.config import ZitadelAuthConfig
+from zitadel_auth.options import ZitadelAuthOptions
+from zitadel_auth.parts import create_parts
+
+_CONFIG = ZitadelAuthConfig(issuer="https://id.example.com", client_id="app")
+
+
+def test_PartsHaveDefaultsAndADecoratorSeesThem() -> None:
+    parts = create_parts(_CONFIG, ZitadelAuthOptions())
+    assert parts.services.locker is not None and parts.services.cache is not None
+    assert parts.credential is not None and parts.dialect is not None
+    auth = ZitadelAuth(_CONFIG)
+    assert auth.cache is not None and auth.clock.now() > 0

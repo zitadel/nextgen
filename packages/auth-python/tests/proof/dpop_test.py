@@ -1,12 +1,12 @@
 import pytest
 import vectors
 
-from zitadel_auth.proof import dpop
 from zitadel_auth.credential.sealer import ZitadelSealer
 from zitadel_auth.credential.token import ZitadelAccessToken, ZitadelSecret
 from zitadel_auth.failure.failure import ZitadelAuthError
 from zitadel_auth.port.port import ZitadelMemoryCache
 from zitadel_auth.port.web import Headers, Request
+from zitadel_auth.proof import dpop
 from zitadel_auth.proof.dpop import ZitadelDPoPChecker, ZitadelDPoPSender
 from zitadel_auth.proof.replay import ZitadelReplayGuard
 from zitadel_auth.testkit.contracts import proof_checker_contract

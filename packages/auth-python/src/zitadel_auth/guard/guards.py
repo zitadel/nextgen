@@ -41,7 +41,6 @@ from zitadel_auth.identifier.identifier import ZitadelRole, ZitadelScope
 from zitadel_auth.login.login import ZitadelLogin, ZitadelLoginStartOptions
 from zitadel_auth.login.redirect import ZitadelRedirect, login_page_url, pending_sign_in
 from zitadel_auth.permission.permission import (
-    ZitadelAction,
     ZitadelObjectRef,
     ZitadelPermissions,
     ZitadelQuestion,

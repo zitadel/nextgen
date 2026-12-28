@@ -62,7 +62,7 @@ class ZitadelSessionMiddleware:
                 session.access_token()
         except ZitadelAuthError as error:
             if error.code == "try_again":
-                response = Response(503, Headers({"retry-after": "1"}))
+                response = Response(503, Headers({"retry-after": "5"}))
                 return with_session_cookies(response, session_cookies(request))
         principal: ZitadelPrincipal | None = None
         try:

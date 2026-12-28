@@ -88,7 +88,7 @@ def refusal(error: BaseException, problem_details: bool = False) -> ZitadelRefus
         return refuse(
             503,
             error.code,
-            headers=[("retry-after", "1")],
+            headers=[("retry-after", "5")],
             problem_details=problem_details,
             cause=error,
         )

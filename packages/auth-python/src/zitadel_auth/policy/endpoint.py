@@ -639,7 +639,7 @@ class ZitadelMcpEndpoint:
             except ZitadelAuthError as error:
                 if error.temporary:
                     return self._response(
-                        refuse(503, error.code, headers=[("retry-after", "1")]), error.code
+                        refuse(503, error.code, headers=[("retry-after", "5")]), error.code
                     )
                 return self._refuse(401, error.code, {"error": "invalid_token"}, scheme)
             refused = self._check_proofs(request, scheme, principal, added)
@@ -844,7 +844,7 @@ class ZitadelMcpEndpoint:
 
     def _unavailable(self) -> Response:
         return self._response(
-            refuse(503, "server_unavailable", headers=[("retry-after", "1")]),
+            refuse(503, "server_unavailable", headers=[("retry-after", "5")]),
             "server_unavailable",
         )
 
@@ -943,7 +943,7 @@ class ZitadelMcpEndpoint:
             return None
         if refusal.status == 503:
             return self._response(
-                refuse(503, refusal.code, headers=[("retry-after", "1")]), refusal.code
+                refuse(503, refusal.code, headers=[("retry-after", "5")]), refusal.code
             )
         return self._refuse(401, refusal.code, {"error": refusal.name}, scheme)
 
