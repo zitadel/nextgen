@@ -111,7 +111,7 @@ final readonly class ZitadelWebhookVerifier
 
         try {
             $token = ZitadelJwt::parse($this->decrypter->decrypt(trim($body)));
-            $token->verify($this->issuerKeys->key($token->keyId()), ZitadelStandardAlgorithms::all());
+            $token->verifyAny($this->issuerKeys->keys($token->keyId(), $token->algorithm()), ZitadelStandardAlgorithms::all());
         } catch (ZitadelTokenInvalidException $refused) {
             throw new ZitadelWebhookInvalidException('The encrypted webhook body cannot be opened.', $refused);
         }
