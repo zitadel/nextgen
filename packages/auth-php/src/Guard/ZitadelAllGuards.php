@@ -6,12 +6,15 @@ namespace Zitadel\Auth\Guard;
 
 use Psr\Http\Message\ServerRequestInterface;
 use Zitadel\Auth\Dialect\ZitadelPrincipal;
+use Zitadel\Auth\Failure\ZitadelErrorCode;
+use Zitadel\Auth\Internal\Caller;
 use Zitadel\Auth\Internal\RefuseAll;
 use Zitadel\Auth\Login\ZitadelRedirect;
 use Zitadel\Auth\Session\ZitadelUserSession;
 
 /**
- * Every guard must let the request pass, in order. Later guards see the principal of earlier ones.
+ * Every guard must let the request pass, in order, and all of them for one caller. Later guards see
+ * the principal of earlier ones, and a guard that finds another one refuses with 403.
  */
 final readonly class ZitadelAllGuards implements ZitadelGuardInterface
 {
@@ -44,6 +47,9 @@ final readonly class ZitadelAllGuards implements ZitadelGuardInterface
                 return new ZitadelRefuse($result->status, $result->errorCode, $result->challenge, $result->problem, self::merged($headers, $result->headers), $result->previous, [...$cookies, ...$result->cookies], $result->alternatives);
             }
             if ($result->principal !== null) {
+                if ($principal !== null && !Caller::same($principal, $result->principal)) {
+                    return new ZitadelRefuse(403, ZitadelErrorCode::PermissionMissing, headers: self::merged($headers, $result->headers), cookies: [...$cookies, ...$result->cookies]);
+                }
                 $principal = $result->principal;
                 $request = $request->withAttribute(ZitadelPrincipal::class, $principal);
                 // A caller of a token is not the user of a session cookie.

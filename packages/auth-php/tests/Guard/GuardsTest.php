@@ -787,4 +787,107 @@ final class GuardsTest extends AuthTestCase
         self::assertInstanceOf(ZitadelProceed::class, $result);
         self::assertSame(['DPoP-Nonce' => 'n', 'X-Other' => ['o', 'p']], $result->headers);
     }
+
+    private const string API = 'https://orders.example.com';
+
+    /** @return array{ZitadelAuth, ZitadelGuardInterface, ServerRequestInterface} */
+    private function mixed(bool $mfa = false, ?string $actor = null): array
+    {
+        $auth = $this->auth();
+        $now = $this->clock->now()->getTimestamp();
+        $token = $this->issuer->sign([
+            'aud' => self::API,
+            'sub' => 'bob',
+            'auth_time' => $now,
+            'amr' => $mfa ? ['mfa'] : ['pwd'],
+            ...($actor === null ? [] : ['act' => ['sub' => $actor]]),
+        ], $now);
+        $ada = $this->ada()->inTeam(new ZitadelTeamId('acme'))->withRole(new ZitadelRole('admin'));
+        $request = $ada->request($this->factory, 'GET', '/orders')->withHeader('Authorization', 'Bearer ' . $token);
+
+        return [$auth, $auth->resource(new ZitadelResourceUrl(self::API))->guard(), $request];
+    }
+
+    private static function answers(ZitadelGuardInterface $guard, ServerRequestInterface $request): int
+    {
+        $result = $guard->decide($request);
+
+        return $result instanceof ZitadelRefuse ? $result->status : 299;
+    }
+
+    public function testRefusesATokenWithoutTheRoleNextToTheSessionOfAnAdmin(): void
+    {
+        [$auth, $resource, $request] = $this->mixed();
+        $admin = $auth->guards->role(new ZitadelRole('admin'), new ZitadelTeamId('acme'));
+
+        self::assertSame(403, self::answers($auth->guards->all($resource, $admin), $request));
+    }
+
+    public function testRefusesStepUpOnTheTokenCallerNextToAStrongerSession(): void
+    {
+        [$auth, $resource, $request] = $this->mixed();
+        $stepUp = $auth->guards->stepUp(new ZitadelAssurance(mfa: true));
+        $strong = $this->ada()->withMfa()->request($this->factory, 'GET', '/orders');
+        $request = $strong->withHeader('Authorization', $request->getHeaderLine('Authorization'));
+
+        self::assertSame(401, self::answers($auth->guards->all($resource, $stepUp), $request));
+    }
+
+    public function testRefusesAnActorTokenNextToTheSessionOfACallerWithoutAnActor(): void
+    {
+        [$auth, $resource, $request] = $this->mixed(actor: 'eve');
+
+        self::assertSame(403, self::answers($auth->guards->all($resource, $auth->guards->noActor()), $request));
+    }
+
+    public function testChecksTheTokenCallerNextToAWeakerSession(): void
+    {
+        [$auth, $resource, $request] = $this->mixed(mfa: true);
+        $result = $auth->guards->all($resource, $auth->guards->stepUp(new ZitadelAssurance(mfa: true)))->decide($request);
+
+        self::assertInstanceOf(ZitadelProceed::class, $result);
+        self::assertSame('bob', $result->principal?->id->value);
+    }
+
+    public function testRefusesAResourceGuardThatFindsAnotherCallerThanTheSession(): void
+    {
+        [$auth, $resource, $request] = $this->mixed();
+
+        self::assertSame(403, self::answers($auth->guards->all($auth->guards->login(), $resource), $request));
+    }
+
+    public function testDoesNotPassTheRoleOfAnotherInstanceOnTheTokenCaller(): void
+    {
+        [, $resource, $request] = $this->mixed();
+        $other = $this->auth();
+        $admin = $other->guards->role(new ZitadelRole('admin'), new ZitadelTeamId('acme'));
+
+        self::assertSame(403, self::answers($other->guards->all($resource, $admin), $request));
+    }
+
+    public function testRefusesStackedGuardsThatFindDifferentCallers(): void
+    {
+        [$auth, $resource, $request] = $this->mixed();
+        $inner = $auth->guards->middleware($auth->guards->role(new ZitadelRole('admin'), new ZitadelTeamId('acme')));
+        $handler = new readonly class ($inner, $request) implements RequestHandlerInterface {
+            public function __construct(private ZitadelGuardMiddleware $inner, private ServerRequestInterface $original) {}
+
+            #[\Override]
+            public function handle(ServerRequestInterface $request): ResponseInterface
+            {
+                return $this->inner->process(
+                    $request->withAttribute(ZitadelUserSession::class, $this->original->getAttribute(ZitadelUserSession::class)),
+                    new class implements RequestHandlerInterface {
+                        #[\Override]
+                        public function handle(ServerRequestInterface $request): ResponseInterface
+                        {
+                            return new \Nyholm\Psr7\Response();
+                        }
+                    },
+                );
+            }
+        };
+
+        self::assertSame(403, $auth->guards->middleware($resource)->process($request, $handler)->getStatusCode());
+    }
 }
