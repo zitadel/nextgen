@@ -62,9 +62,7 @@ def _setup(reply: Any, **config: Any) -> tuple[ZitadelAuthZenDecider, list[Reque
 
 
 def _q(id: str = "1") -> ZitadelEvaluation:
-    return ZitadelEvaluation(
-        ZitadelEntity("identity", "a:b"), "read", ZitadelEntity("list", id)
-    )
+    return ZitadelEvaluation(ZitadelEntity("identity", "a:b"), "read", ZitadelEntity("list", id))
 
 
 def test_EvaluateFailsClosed() -> None:
@@ -99,8 +97,7 @@ def test_DecideAsksForEveryAnswerAndFindsTheDecisionPoint() -> None:
     )
     ada = ZitadelV4Dialect().principal({"sub": "ada"}, None)
     questions = [
-        ZitadelQuestion(ada, ZitadelAction("read"), ZitadelObjectRef("list", i))
-        for i in ("1", "2")
+        ZitadelQuestion(ada, ZitadelAction("read"), ZitadelObjectRef("list", i)) for i in ("1", "2")
     ]
     assert [a.allowed for a in decider.decide(questions)] == [True, False]
     assert sent[-1].url == f"{_PDP}/many"

@@ -57,6 +57,10 @@ class ZitadelAnswer:
     allowed: bool
     reason: str | None = None
 
+    def __bool__(self) -> bool:
+        # So that `if auth.can(...)` never passes a denial.
+        return self.allowed is True
+
 
 class ZitadelDecider(Protocol):
     """``answers`` names the kinds of subject that it decides; ``action`` without it."""

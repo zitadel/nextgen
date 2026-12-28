@@ -584,6 +584,9 @@ class ZitadelGuards:
     ) -> ZitadelGuard:
         # With `callers` or an expectation it is an API route, which is refused, never redirected.
         if callers is None and expectation is None and proofs is None:
+            # An option of an API route is never silently ignored.
+            if problem_details:
+                raise config_invalid("problemDetails")
             return self.login()
         return self.reject(
             callers=("user",) if callers is None else callers,

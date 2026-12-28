@@ -35,18 +35,8 @@ _METADATA = ZitadelServerMetadata(
 import pytest
 import vectors
 
-from zitadel_auth.credential.credential import ZitadelPublicCredential
-from zitadel_auth.credential.sealer import ZitadelSealer
-from zitadel_auth.credential.token import (
-    ZitadelAccessToken,
-    ZitadelRefreshToken,
-    ZitadelSecret,
-)
 from zitadel_auth.failure.failure import ZitadelAuthError
-from zitadel_auth.grant.grant import ZitadelTokenClient, ZitadelTokenRenewer, ZitadelTokenSet
 from zitadel_auth.metadata.metadata import parse_server_metadata
-from zitadel_auth.port.port import create_services
-from zitadel_auth.port.web import Request, Response
 
 _FILE = vectors.load("refresh")
 _ISSUER = "https://zitadel.example.com"

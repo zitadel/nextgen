@@ -1,4 +1,5 @@
 import pytest
+import vectors
 
 from zitadel_auth.dialect.dialect import (
     ZitadelExpectation,
@@ -7,11 +8,6 @@ from zitadel_auth.dialect.dialect import (
     check_expectation,
 )
 from zitadel_auth.failure.failure import ZitadelAuthError
-from zitadel_auth.identifier.identifier import ZitadelRole
-import pytest
-import vectors
-
-from zitadel_auth.dialect.dialect import ZitadelV4Dialect, ZitadelV5Dialect
 from zitadel_auth.identifier.identifier import ZitadelRole
 
 _FILE = vectors.load("roles")

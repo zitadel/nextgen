@@ -2,6 +2,7 @@ import json
 import time
 
 import pytest
+import vectors
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec, ed25519, rsa
 
@@ -10,17 +11,8 @@ from zitadel_auth.internal.text import b64url, to_json
 from zitadel_auth.jose.jose import (
     ZitadelJwt,
     ZitadelKeyFileSigner,
-    ZitadelPemSigner,
-    ZitadelPublicKey,
-    ZitadelThumbprint,
-)
-import pytest
-import vectors
-
-from zitadel_auth.failure.failure import ZitadelAuthError
-from zitadel_auth.jose.jose import (
-    ZitadelJwt,
     ZitadelPemDecrypter,
+    ZitadelPemSigner,
     ZitadelPublicKey,
     ZitadelThumbprint,
     usable_jwk,
@@ -105,9 +97,7 @@ def test_SignAndVerifyEveryAlgorithm() -> None:
     for algorithm in ("RS256", "PS256", "ES256", "ES384", "EdDSA"):
         signer = _signer(algorithm)
         token = ZitadelJwt().sign({"sub": "a"}, signer)
-        claims = ZitadelJwt().verify(
-            token, lambda kid: [signer.public_key()], require_expiry=False
-        )
+        claims = ZitadelJwt().verify(token, lambda kid: [signer.public_key()], require_expiry=False)
         assert claims["sub"] == "a", algorithm
 
 

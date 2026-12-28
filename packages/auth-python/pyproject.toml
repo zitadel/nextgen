@@ -37,6 +37,10 @@ target-version = "py311"
 select = ["E", "F", "W", "I", "UP", "B", "SIM"]
 ignore = ["E501"]
 
+[tool.ruff.lint.per-file-ignores]
+# Test files mirror the other libraries, with shared helpers added below the vectors.
+"tests/**" = ["E402", "B023"]
+
 [tool.mypy]
 strict = true
 python_version = "3.11"

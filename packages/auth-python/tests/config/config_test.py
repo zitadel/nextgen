@@ -7,8 +7,8 @@ from zitadel_auth.config.config import (
     ZitadelLifetime,
     ZitadelSignInOptions,
     check_config,
-    is_hosted,
     check_sign_in_options,
+    is_hosted,
     parse_local_path,
 )
 from zitadel_auth.credential.token import ZitadelSecret
@@ -115,4 +115,3 @@ def test_ValidateWebLogin() -> None:
     ):
         with pytest.raises(ZitadelAuthError):
             check_config(_valid(**changes))
-

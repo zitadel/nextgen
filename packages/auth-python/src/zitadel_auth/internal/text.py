@@ -31,10 +31,26 @@ def _refuse(_: str) -> NoReturn:
     raise ValueError("not JSON")
 
 
+_MAX_DEPTH = 64
+_STRING = re.compile(r'"(?:[^"\\]|\\.)*"', re.S)
+
+
+def _check_depth(text: str) -> None:
+    depth = 0
+    for char in _STRING.sub("", text):
+        if char in "[{":
+            depth += 1
+            if depth > _MAX_DEPTH:
+                raise ValueError("nested too deeply")
+        elif char in "]}":
+            depth -= 1
+
+
 def parse_json(text: str | bytes) -> Any:
     """Strict JSON: UTF-8 only, no byte order mark and no NaN."""
     if isinstance(text, bytes):
         text = text.decode("utf-8")
+    _check_depth(text)
     try:
         return json.loads(text, parse_constant=_refuse)
     except RecursionError as error:

@@ -46,10 +46,15 @@ def get(path: str, cookies: Any = (), headers: dict[str, str] | None = None) -> 
     return Request(f"{APP}{path}", "GET", all_headers)
 
 
-def post(path: str, form: dict[str, str] | None = None, cookies: Any = (),
-         headers: dict[str, str] | None = None) -> Request:
-    all_headers = Headers({"content-type": "application/x-www-form-urlencoded",
-                           "origin": APP, **(headers or {})})
+def post(
+    path: str,
+    form: dict[str, str] | None = None,
+    cookies: Any = (),
+    headers: dict[str, str] | None = None,
+) -> Request:
+    all_headers = Headers(
+        {"content-type": "application/x-www-form-urlencoded", "origin": APP, **(headers or {})}
+    )
     if cookies:
         all_headers.set("cookie", cookie_header(cookies))
     return Request(f"{APP}{path}", "POST", all_headers, urlencode(form or {}).encode())

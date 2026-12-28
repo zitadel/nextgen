@@ -3,7 +3,12 @@ import json
 import pytest
 import vectors
 
-from zitadel_auth.failure.failure import ZitadelAuthError, ZitadelChallenge, ZitadelErrorCode, ZitadelProblem
+from zitadel_auth.failure.failure import (
+    ZitadelAuthError,
+    ZitadelChallenge,
+    ZitadelErrorCode,
+    ZitadelProblem,
+)
 
 _ERRORS = vectors.load("errors")["codes"]
 _CHALLENGE = vectors.load("challenge")
@@ -54,9 +59,7 @@ def test_ErrorMatchesCodeAndCause() -> None:
 
 
 def test_ErrorMessageHidesServerDescription() -> None:
-    error = ZitadelAuthError(
-        "server_refused", server_error="x", server_description="secret-detail"
-    )
+    error = ZitadelAuthError("server_refused", server_error="x", server_description="secret-detail")
     assert "secret-detail" not in f"{error} {error!r}"
 
 

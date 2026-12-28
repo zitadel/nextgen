@@ -6,14 +6,14 @@ import vectors
 from helpers import answer, code_of, world
 
 from zitadel_auth.auth import ZitadelAuth
-from zitadel_auth.credential.token import ZitadelRefreshToken, ZitadelSecret
 from zitadel_auth.credential.sealer import ZitadelSealer
+from zitadel_auth.credential.token import ZitadelRefreshToken, ZitadelSecret
+from zitadel_auth.dialect.dialect import ZitadelV4Dialect, ZitadelV5Dialect
 from zitadel_auth.failure.failure import ZitadelAuthError
 from zitadel_auth.identifier.identifier import ZitadelScope
-from zitadel_auth.proof.dpop import ZitadelDPoPSender
-from zitadel_auth.dialect.dialect import ZitadelV4Dialect, ZitadelV5Dialect
 from zitadel_auth.options import ZitadelAuthOptions
 from zitadel_auth.port.web import Headers, Response
+from zitadel_auth.proof.dpop import ZitadelDPoPSender
 from zitadel_auth.testkit.fakes import fake_user
 from zitadel_auth.testkit.issuer import ZitadelFakeIssuer, fake_signer
 from zitadel_auth.token.token import ZitadelResourceTokenError, ZitadelServiceTokenSource

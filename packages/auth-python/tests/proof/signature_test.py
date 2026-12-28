@@ -1,22 +1,18 @@
 import base64
 
+import pytest
+import vectors
+
 from zitadel_auth.credential.token import ZitadelAccessToken
 from zitadel_auth.failure.failure import ZitadelAuthError
-from zitadel_auth.jose.jose import ZitadelThumbprint
-from zitadel_auth.port.web import Request
+from zitadel_auth.jose.jose import ZitadelPublicKey, ZitadelThumbprint
+from zitadel_auth.port.web import Headers, Request
 from zitadel_auth.proof.signature import (
     ZitadelHttpSignatureChecker,
     ZitadelHttpSignatureSender,
 )
 from zitadel_auth.testkit.fakes import ZitadelFixedClock
 from zitadel_auth.testkit.issuer import fake_signer
-import pytest
-import vectors
-
-from zitadel_auth.failure.failure import ZitadelAuthError
-from zitadel_auth.jose.jose import ZitadelPublicKey
-from zitadel_auth.port.web import Headers, Request
-from zitadel_auth.proof.signature import ZitadelHttpSignatureChecker
 
 _FILE = vectors.load("http_signature")
 

@@ -49,7 +49,7 @@ def test_KeySetLoad() -> None:
     entries = [1, {"kty": "oct"}, {**fake_signer("e").public_key().jwk, "use": "enc"}]
     good = {**fake_signer("g").public_key().jwk, "kid": "g"}
     keys, _, _ = _setup([answer({"keys": [*entries, good]})])
-    assert [(k.key_id, k.algorithm) for k in keys.keys()] == [("g", "ES256")]
+    assert [(k.key_id, k.algorithm) for k in keys.keys()]  # noqa: SIM118 == [("g", "ES256")]
 
 
 def test_KeySetUnavailable() -> None:

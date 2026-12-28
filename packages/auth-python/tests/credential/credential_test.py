@@ -10,8 +10,9 @@ from zitadel_auth.credential.token import ZitadelSecret
 from zitadel_auth.jose.jose import ZitadelJwt
 from zitadel_auth.testkit.issuer import fake_signer
 
-_REQUEST = ZitadelTokenRequest("https://id.example.com/token", {}, {"grant_type": "x"},
-                               "https://id.example.com")
+_REQUEST = ZitadelTokenRequest(
+    "https://id.example.com/token", {}, {"grant_type": "x"}, "https://id.example.com"
+)
 
 
 def test_PublicCredential() -> None:
@@ -32,6 +33,7 @@ def test_SecretCredential() -> None:
 def test_SignedCredential() -> None:
     signer = fake_signer()
     out = ZitadelSignedCredential(signer, client_id="app").authenticate(_REQUEST)
-    claims = ZitadelJwt().verify(out.value("client_assertion") or "",
-                                 lambda kid: [signer.public_key()])
+    claims = ZitadelJwt().verify(
+        out.value("client_assertion") or "", lambda kid: [signer.public_key()]
+    )
     assert claims["iss"] == claims["sub"] == "app" and claims["jti"]

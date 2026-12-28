@@ -33,6 +33,9 @@ def build_request(
     body: bytes,
     peer: str | None,
 ) -> Request:
+    # A Host header must never move the path or add a user to the address.
+    if any(char in host for char in "/?#\\@"):
+        host = "invalid.invalid"
     url = f"{scheme}://{host}{path or '/'}" + (f"?{query}" if query else "")
     request = Request(url, method, Headers(headers), body)
     request.__dict__["_zitadel_peer"] = peer
