@@ -49,7 +49,7 @@ public class CoazTest
         using var response = await endpoint.HandleAsync(request, TestContext.Current.CancellationToken);
         // A shared audience is told once, and a numeric ID is written as JavaScript writes it.
         Assert.Contains("audiences", warned);
-        var numbers = JsonNode.Parse("""{"action":{"name":"a"},"resource":{"type":"t","id":"$properties.arguments.id"}}""")!.AsObject();
+        var numbers = JsonNode.Parse("""{"action":{"name":"a"},"resource":{"type":"t","id":"$params.arguments.id"}}""")!.AsObject();
         foreach (var (sent, text) in new[] { ("1.0", "1"), ("1e3", "1000"), ("-2.50", "-2.5"), ("1e21", "1e+21"), ("0.0000001", "1e-7") })
         {
             var arguments = JsonNode.Parse($$$"""{"name":"refund","arguments":{"id":{{{sent}}}}}""")!.AsObject();
