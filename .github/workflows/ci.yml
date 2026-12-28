@@ -67,8 +67,9 @@ jobs:
       group: 32-arm-linux
     # A run of every task, with no cache at all, takes about 7.5 minutes, and
     # the coverage upload has 2 more. The auth libraries add a Rust and a PHP
-    # build, so 25 stops a runaway task without cutting a slow run short.
-    timeout-minutes: 25
+    # build, and the Java, .NET, Swift and Python ones more, so 45 stops a
+    # runaway task without cutting a slow run short.
+    timeout-minutes: 45
     permissions:
       contents: read
       # The remote-cache step trades this for a Turborepo token.
