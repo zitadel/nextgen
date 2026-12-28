@@ -327,6 +327,28 @@ final class MetadataTest extends AuthTestCase
         self::assertCount(2, $server->requests);
     }
 
+    #[DataProvider('unreadableEntries')]
+    public function testAnUnreadableCacheEntryIsReadAgain(string $entry): void
+    {
+        $server = new ZitadelScriptedTransport(static fn(): ResponseInterface => new Response(
+            200,
+            [],
+            '{"issuer":"https://id.example.com","token_endpoint":"https://id.example.com/token"}',
+        ));
+        $this->cache->put('zitadel:metadata:' . self::ISSUER, $entry, 60);
+        $discovery = new ZitadelDiscovery(new ZitadelIssuer(self::ISSUER), ZitadelHttp::from($server, $this->factory), $this->cache, clock: $this->clock);
+
+        self::assertSame(self::ISSUER, $discovery->metadata()->issuer->value);
+        self::assertCount(1, $server->requests);
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function unreadableEntries(): iterable
+    {
+        yield 'not JSON' => ['not JSON'];
+        yield 'another issuer' => ['{"until":9999999999,"document":{"issuer":"x"}}'];
+    }
+
     /** @return array{ZitadelDiscovery, ZitadelScriptedTransport} */
     private function expired(): array
     {

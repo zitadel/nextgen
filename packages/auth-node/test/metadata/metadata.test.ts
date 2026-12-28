@@ -304,3 +304,21 @@ describe("FailingCache", () => {
     expect(issuer.requests).toHaveLength(2);
   });
 });
+
+describe("UnreadableCacheEntry", () => {
+  it.each([
+    "not JSON",
+    JSON.stringify({
+      until: 9_999_999_999,
+      document: { issuer: "x", token_endpoint: "https://x.example/token" },
+    }),
+  ])("is read again from the server: %s", async (entry) => {
+    const issuer = await ZitadelFakeIssuer.create();
+    const services = createServices({ fetch: issuer.fetch });
+    await services.cache.put(`zitadel:metadata:${issuer.issuer}`, entry, 60);
+    await expect(new ZitadelDiscovery(services).discover(issuer.issuer)).resolves.toMatchObject({
+      issuer: issuer.issuer,
+    });
+    expect(issuer.requests).toHaveLength(1);
+  });
+});

@@ -302,3 +302,15 @@ private struct FailingCache: ZitadelCache {
     #expect(try await discovery.discover(issuerURL).issuer == issuerURL)
     #expect(await server.requests == 2)
 }
+
+@Test(arguments: ["not JSON", #"{"until":9999999999,"document":{"issuer":"x"}}"#])
+private func anUnreadableCacheEntryIsReadAgain(_ entry: String) async throws {
+    let server = Server()
+    let clock = ZitadelFixedClock()
+    let cache = try ZitadelMemoryCache(clock: clock)
+    try await cache.put("zitadel:metadata:\(issuerURL)", entry, lifeSeconds: 60)
+    let http = ZitadelClosureHttpClient { _ in try await server.send() }
+    let discovery = ZitadelDiscovery(ZitadelServices(http: http, clock: clock, cache: cache))
+    #expect(try await discovery.discover(issuerURL).issuer == issuerURL)
+    #expect(await server.requests == 1)
+}

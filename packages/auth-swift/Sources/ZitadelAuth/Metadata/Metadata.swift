@@ -69,9 +69,9 @@ public struct ZitadelDiscovery: Sendable {
         var old: ZitadelServerMetadata?
         if let cached = (try? await services.cache.get(key)) ?? nil,
             let entry = (try? ZitadelJSON.parse(cached))?.object,
-            let until = entry["until"]?.int, let document = entry["document"]
+            let until = entry["until"]?.int, let document = entry["document"],
+            let found = try? ZitadelServerMetadata.parse(document, issuer: issuer)
         {
-            let found = try ZitadelServerMetadata.parse(document, issuer: issuer)
             if until > services.seconds { return found }
             old = found
         }

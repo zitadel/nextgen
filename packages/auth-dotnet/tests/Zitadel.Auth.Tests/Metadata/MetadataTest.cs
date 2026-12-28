@@ -264,4 +264,20 @@ public class MetadataTest
         Assert.Equal(OldIssuer, (await discovery.DiscoverAsync(OldIssuer, TestContext.Current.CancellationToken)).Issuer);
         Assert.Equal(2, requests);
     }
+
+    [Theory]
+    [InlineData("not JSON")]
+    [InlineData("""{"until":9999999999,"document":{"issuer":"x"}}""")]
+    public async Task AnUnreadableCacheEntryIsReadAgain(string entry)
+    {
+        var requests = 0;
+        var services = new ZitadelServices(new Stub(_ =>
+        {
+            requests++;
+            return Server.Good();
+        }));
+        await services.Cache.PutAsync($"zitadel:metadata:{OldIssuer}", entry, TimeSpan.FromMinutes(1), TestContext.Current.CancellationToken);
+        Assert.Equal(OldIssuer, (await new ZitadelDiscovery(services).DiscoverAsync(OldIssuer, TestContext.Current.CancellationToken)).Issuer);
+        Assert.Equal(1, requests);
+    }
 }

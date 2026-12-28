@@ -116,8 +116,6 @@ export function parseServerMetadata(document: unknown, issuer: string): ZitadelS
   return Object.freeze(found) as unknown as ZitadelServerMetadata;
 }
 
-// Seconds that a document is fresh, between two tries of a refresh, and that an old
-// copy stays usable after the last good fetch.
 const freshSeconds = 3600;
 const retrySeconds = 30;
 const keptSeconds = 86_400;
@@ -127,14 +125,19 @@ interface Kept {
   readonly document: unknown;
 }
 
-// The cached copy, none for a missing or unreadable entry.
-function kept(text: string | undefined): Kept | undefined {
+/** The cached copy, none for an entry that is missing, unreadable or invalid. */
+function kept(
+  text: string | undefined,
+  issuer: string,
+): { until: number; metadata: ZitadelServerMetadata } | undefined {
   if (text === undefined) {
     return undefined;
   }
   try {
     const entry = JSON.parse(text) as Partial<Kept> | null;
-    return typeof entry?.until === "number" ? (entry as Kept) : undefined;
+    return typeof entry?.until === "number"
+      ? { until: entry.until, metadata: parseServerMetadata(entry.document, issuer) }
+      : undefined;
   } catch {
     return undefined;
   }
@@ -165,10 +168,11 @@ export class ZitadelDiscovery {
     const key = `zitadel:metadata:${issuer}`;
     const entry = kept(
       await this.#tolerate(this.#services.cache.get(key, options), undefined, options),
+      issuer,
     );
-    const old = entry && parseServerMetadata(entry.document, issuer);
+    const old = entry?.metadata;
     if (entry !== undefined && entry.until > this.#now()) {
-      return old as ZitadelServerMetadata;
+      return entry.metadata;
     }
     const gate = `zitadel:metadata-retry:${issuer}`;
     if (
@@ -197,7 +201,7 @@ export class ZitadelDiscovery {
     }
   }
 
-  // A cache that fails holds nothing and takes nothing.
+  /** A cache that fails holds nothing and takes nothing. */
   async #tolerate<T>(work: Promise<T>, otherwise: T, options?: ZitadelCallOptions): Promise<T> {
     try {
       return await work;

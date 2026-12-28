@@ -59,18 +59,8 @@ public sealed class ZitadelDiscovery(ZitadelServices services)
     {
         var key = $"zitadel:metadata:{issuer}";
         var cached = await Tolerate(async () => await services.Cache.GetAsync(key, cancellationToken).ConfigureAwait(false), null, cancellationToken).ConfigureAwait(false);
-        ZitadelServerMetadata? old = null;
-        if (cached is not null)
-        {
-            using var stored = JsonDocument.Parse(cached);
-            if (stored.RootElement.ValueKind == JsonValueKind.Object
-                && stored.RootElement.TryGetProperty("until", out var until)
-                && stored.RootElement.TryGetProperty("document", out var document))
-            {
-                old = ZitadelServerMetadata.Parse(document, issuer);
-                if (until.GetInt64() > services.Seconds) return old;
-            }
-        }
+        var (old, freshUntil) = Read(cached, issuer);
+        if (old is not null && freshUntil > services.Seconds) return old;
         if (old is not null && !await Tolerate(async () => await services.Cache.AddIfAbsentAsync($"zitadel:metadata-retry:{issuer}", Retry, cancellationToken).ConfigureAwait(false), true, cancellationToken).ConfigureAwait(false))
             return old;
         var outcome = new Outcome();
@@ -89,7 +79,22 @@ public sealed class ZitadelDiscovery(ZitadelServices services)
         }
     }
 
-    // A cache that fails holds nothing and takes nothing.
+    private static (ZitadelServerMetadata? Metadata, long Until) Read(string? cached, string issuer)
+    {
+        if (cached is null) return default;
+        try
+        {
+            using var stored = JsonDocument.Parse(cached);
+            var until = stored.RootElement.GetProperty("until").GetInt64();
+            return (ZitadelServerMetadata.Parse(stored.RootElement.GetProperty("document"), issuer), until);
+        }
+        catch (Exception error) when (error is JsonException or KeyNotFoundException or InvalidOperationException or FormatException or ZitadelAuthException)
+        {
+            return default;
+        }
+    }
+
+    /// <summary>A cache that fails holds nothing and takes nothing.</summary>
     private static async Task<T> Tolerate<T>(Func<Task<T>> work, T otherwise, CancellationToken cancellationToken)
     {
         try { return await work().ConfigureAwait(false); }

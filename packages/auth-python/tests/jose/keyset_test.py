@@ -251,3 +251,18 @@ def test_KeySetUnavailable_uses_keys_for_24_hours_after_their_fetch() -> None:
     clock.advance(2)
     assert code_of(lambda: keys.keys("1")) == "server_unavailable"
     assert code_of(lambda: second.keys("1")) == "server_unavailable"
+
+
+def test_KeySetLoad_with_a_failing_cache() -> None:
+    class Down:
+        def get(self, key: str) -> str | None:
+            raise OSError("down")
+
+        def put(self, key: str, value: str, life_seconds: float) -> None:
+            raise OSError("down")
+
+        def add_if_absent(self, key: str, life_seconds: float) -> bool:
+            raise OSError("down")
+
+    keys, calls, _ = _setup([_jwks("a")], cache=Down())
+    assert keys.keys("a") and len(calls) == 1
