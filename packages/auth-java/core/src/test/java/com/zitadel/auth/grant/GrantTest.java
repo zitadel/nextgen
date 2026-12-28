@@ -30,6 +30,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.IntStream;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 class GrantTest {
@@ -71,21 +72,33 @@ class GrantTest {
         return assertThrows(ZitadelAuthException.class, run).code();
     }
 
-    @Test
-    void send() {
-        var client = client((request, timeout) -> {
-            var form = form(request);
-            if (!"app".equals(form.get("client_id")) || !"client_credentials".equals(form.get("grant_type"))
-                    || !"a b".equals(form.get("scope"))) {
-                return json(400, "{\"error\":\"invalid_request\"}");
+    @Nested
+    class Send {
+        @Test
+        void send() {
+            var client = client((request, timeout) -> {
+                var form = form(request);
+                if (!"app".equals(form.get("client_id")) || !"client_credentials".equals(form.get("grant_type"))
+                        || !"a b".equals(form.get("scope"))) {
+                    return json(400, "{\"error\":\"invalid_request\"}");
+                }
+                return json(200, "{\"access_token\":\"at\",\"token_type\":\"bearer\",\"expires_in\":60,\"scope\":\"a b\"}");
+            }, null);
+            var set = client.request(new ZitadelServiceGrant(List.of(ZitadelScope.of("a"), ZitadelScope.of("b")),
+                    List.of()));
+            assertEquals("at", set.accessToken().reveal());
+            assertNotNull(set.expiresAt());
+            assertEquals(2, set.scopes().size());
+        }
+
+        @Test
+        void sendIgnoresALifetimeThatNoClockHolds() {
+            for (var lifetime : List.of("1e300", "-1e300", "1e999")) {
+                var body = "{\"access_token\":\"at\",\"token_type\":\"bearer\",\"expires_in\":" + lifetime + "}";
+                var set = client((request, timeout) -> json(200, body), null).request(new ZitadelServiceGrant());
+                assertNull(set.expiresAt(), lifetime);
             }
-            return json(200, "{\"access_token\":\"at\",\"token_type\":\"bearer\",\"expires_in\":60,\"scope\":\"a b\"}");
-        }, null);
-        var set = client.request(new ZitadelServiceGrant(List.of(ZitadelScope.of("a"), ZitadelScope.of("b")),
-                List.of()));
-        assertEquals("at", set.accessToken().reveal());
-        assertNotNull(set.expiresAt());
-        assertEquals(2, set.scopes().size());
+        }
     }
 
     @Test
@@ -234,14 +247,5 @@ class GrantTest {
         });
         assertEquals(ZitadelErrorCode.SERVER_REFUSED, code(() -> asking.request(new ZitadelServiceGrant())));
         assertEquals(2, calls.get());
-    }
-
-    @Test
-    void sendIgnoresALifetimeThatNoClockHolds() {
-        for (var lifetime : List.of("1e300", "-1e300", "1e999")) {
-            var body = "{\"access_token\":\"at\",\"token_type\":\"bearer\",\"expires_in\":" + lifetime + "}";
-            var set = client((request, timeout) -> json(200, body), null).request(new ZitadelServiceGrant());
-            assertNull(set.expiresAt(), lifetime);
-        }
     }
 }

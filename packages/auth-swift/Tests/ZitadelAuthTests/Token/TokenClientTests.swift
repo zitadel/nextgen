@@ -71,7 +71,8 @@ private func refusedField(_ work: () async throws -> Void) async -> String? {
     }
 
     @Test func refusesAPlainOrigin() async {
-        #expect(await refusedField { _ = try ZitadelAuthorizedClient(Source(), origin: "http://api.example") } == "origin")
+        #expect(
+            await refusedField { _ = try ZitadelAuthorizedClient(Source(), origin: "http://api.example") } == "origin")
     }
 
     @Test func appliesTheProofOfTheSource() async throws {

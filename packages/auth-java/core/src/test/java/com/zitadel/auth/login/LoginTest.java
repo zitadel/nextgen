@@ -141,7 +141,7 @@ class LoginTest {
     }
 
     @Test
-    void ownStepCannotWidenTheRequest() {
+    void ownStepCannotChangeTheRequest() {
         for (String name : List.of("scope", "request")) {
             var step = new ZitadelAuthorizeStep() {
                 @Override
@@ -162,7 +162,7 @@ class LoginTest {
     }
 
     @Test
-    void refusesAnIdTokenForAnotherParty() {
+    void authorizedParty() {
         for (var one : java.util.Map.of("app", true, "other", false).entrySet()) {
             var f = new AuthFixture();
             var begun = f.begin();
