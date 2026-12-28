@@ -502,6 +502,14 @@ final class ClientTest extends McpTestCase
 
         self::assertIsString($stored);
         self::assertStringNotContainsString('verifier', $stored);
+        // Another process could not open what this one stores in a shared store.
+        $shared = self::createStub(\Zitadel\Auth\Client\ZitadelTokenStoreInterface::class);
+        try {
+            new ZitadelMcpClient($auth, store: $shared, redirectUrl: 'https://app.test/callback');
+            self::fail('A shared store without secrets was accepted.');
+        } catch (ZitadelConfigInvalidException $e) {
+            self::assertSame('secrets', $e->field);
+        }
     }
 
     private function allowsNoIssuerWithAnEmptyList(): void

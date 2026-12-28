@@ -16,10 +16,9 @@ import java.io.IOException;
  * Answers the login and logout routes and the hosted proxy, and opens the session of every other request. It
  * refuses nobody who is signed out: protect a resource with a guard of {@link ZitadelAuth#guards()}.
  *
- * <p>Register an instance, or extend it with a {@code @Provider} class. It blocks: a container that runs
- * pre-matching filters on an event loop, such as Quarkus REST, needs the subclass without {@code @PreMatching}
- * and a resource of yours that matches the routes of the library. Those must be below the path of the Jakarta
- * REST application.
+ * <p>Register an instance, or extend it with a {@code @Provider} class. It blocks, so a Quarkus application uses
+ * the {@code auth-quarkus} artifact instead. It sees only requests below the path of the Jakarta REST application:
+ * set the redirect URL below that path. The hosted proxy needs the application at the root.
  */
 @PreMatching
 public class ZitadelJaxRsFilter implements ContainerRequestFilter, ContainerResponseFilter {

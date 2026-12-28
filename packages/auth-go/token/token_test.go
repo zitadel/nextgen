@@ -211,7 +211,7 @@ func TestOnlyZitadelV4NamesTheProjectAndReplacesTheAccessToken(t *testing.T) {
 	s.Tokens.RefreshToken, _ = credential.NewRefreshToken("r")
 	s.ResourceProjects = map[identifier.ZitadelResourceURL]identifier.ZitadelProjectID{payroll: "287456"}
 	next, err := tokens.AccessTokenFor(t.Context(), s, payroll)
-	if err != nil || !next.Tokens.AccessToken.IsZero() || next.ResourceTokens[payroll].AccessToken.Reveal() != access {
+	if err != nil || next.Tokens.AccessToken.Reveal() == access || next.ResourceTokens[payroll].AccessToken.Reveal() != access {
 		t.Fatal(err)
 	}
 }

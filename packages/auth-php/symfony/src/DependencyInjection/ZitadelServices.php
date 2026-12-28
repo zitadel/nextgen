@@ -17,6 +17,7 @@ use function Symfony\Component\DependencyInjection\Loader\Configurator\tagged_it
 use Symfony\Component\HttpClient\Psr18Client;
 use Zitadel\Auth\Authorize\ZitadelAuthorizeStepInterface;
 use Zitadel\Auth\Login\ZitadelLoginHookInterface;
+use Zitadel\Auth\Middleware\ZitadelRouteHandler;
 use Zitadel\Auth\Permission\ZitadelDeciderInterface;
 use Zitadel\Auth\Port\ZitadelCacheInterface;
 use Zitadel\Auth\Port\ZitadelLockerInterface;
@@ -64,6 +65,8 @@ final class ZitadelServices
             $builder->registerForAutoconfiguration($interface)->addTag($tag);
         }
         $container->parameters()->set('zitadel.callback_path', self::text($config, 'callback_path'));
+        // The other routes of the library are next to the callback.
+        $container->parameters()->set('zitadel.route_base', ZitadelRouteHandler::base(self::text($config, 'callback_path')));
         $services = $container->services();
         $services->defaults()->autowire(false)->autoconfigure(false);
 
@@ -141,7 +144,7 @@ final class ZitadelServices
             ])
             ->tag('kernel.event_subscriber');
         $services->set(ZitadelLogoutListener::class)
-            ->args([service(ZitadelAuth::class), service(ZitadelRequestAdapter::class)])
+            ->args([service(ZitadelAuth::class), service(ZitadelRequestAdapter::class), self::text($config, 'callback_path')])
             ->tag('kernel.event_subscriber');
 
         $services->set('zitadel.authenticator.session', ZitadelSessionAuthenticator::class)
@@ -161,7 +164,7 @@ final class ZitadelServices
 
         $resources = self::resources($config, $services, $builder);
         $services->set(ZitadelRouteController::class)
-            ->args([service(ZitadelAuth::class), service(ZitadelRequestAdapter::class)])
+            ->args([service(ZitadelAuth::class), service(ZitadelRequestAdapter::class), self::text($config, 'callback_path')])
             ->public();
         $services->set(ZitadelResourceMetadataController::class)
             ->args([$resources, service(ZitadelRequestAdapter::class), service('zitadel.psr17')])
