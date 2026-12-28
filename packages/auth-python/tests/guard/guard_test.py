@@ -17,6 +17,7 @@ from zitadel_auth.guard.guard import (
     refusal,
     refuse,
     secured,
+    with_session_cookies,
     wrap,
 )
 from zitadel_auth.guard.guards import (
@@ -163,6 +164,10 @@ def test_AResultThatPassesCanAddHeaders() -> None:
     guard = _Fixed(ZitadelProceed(headers=Headers({"dpop-nonce": "n"})))
     response = _serve(guard, get("/"))
     assert response.status == 299 and response.headers.get("dpop-nonce") == "n"
+    # A cookie that the handler wrote wins by its name.
+    written = Response(200, Headers({"set-cookie": "s=; Max-Age=0"}))
+    merged = with_session_cookies(written, ["s=renewed", "other=1"])
+    assert merged.headers.get_all("set-cookie") == ["s=; Max-Age=0", "other=1"]
 
 
 @pytest.mark.parametrize(

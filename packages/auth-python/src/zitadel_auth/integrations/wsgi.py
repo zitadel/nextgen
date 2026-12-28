@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any
 from urllib.parse import quote
 
 from zitadel_auth.auth import ZitadelAuth
-from zitadel_auth.guard.guard import ZitadelGuard
+from zitadel_auth.guard.guard import ZitadelGuard, unwritten
 from zitadel_auth.integrations.common import MAX_BODY, ZitadelWeb, build_request, check
 from zitadel_auth.port.web import Request, Response
 
@@ -69,7 +69,9 @@ def _adding(start_response: StartResponse, added: list[tuple[str, str]]) -> Any:
         kept = [
             (n, v) for n, v in headers if n.lower() != "cache-control" or n.lower() not in names
         ]
-        return start_response(status, kept + added, exc_info)
+        written = [v for n, v in headers if n.lower() == "set-cookie"]
+        extra = [(n, v) for n, v in added if n.lower() != "set-cookie" or unwritten(written, [v])]
+        return start_response(status, kept + extra, exc_info)
 
     return start
 

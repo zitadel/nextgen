@@ -29,7 +29,7 @@ from zitadel_auth.dialect.dialect import (
 from zitadel_auth.failure.failure import ZitadelAuthError, config_invalid
 from zitadel_auth.guard.guard import ZitadelRefuse, refuse
 from zitadel_auth.identifier.identifier import ZitadelRole, ZitadelScope
-from zitadel_auth.internal.text import origin, to_json
+from zitadel_auth.internal.text import LOOPBACK, origin, to_json
 from zitadel_auth.policy.card import ZitadelServerCard, ai_catalog, server_card
 from zitadel_auth.policy.coaz import (
     COAZ_KEY,
@@ -418,7 +418,7 @@ class ZitadelMcpEndpoint:
         self, auth: Any, handler: ZitadelMcpHandler, options: ZitadelMcpEndpointOptions
     ) -> None:
         resource = urlsplit(options.resource_url)
-        local = (resource.hostname or "") in ("localhost", "127.0.0.1", "::1")
+        local = (resource.hostname or "") in LOOPBACK
         if not resource.hostname or (
             resource.scheme != "https" and not (local and resource.scheme == "http")
         ):

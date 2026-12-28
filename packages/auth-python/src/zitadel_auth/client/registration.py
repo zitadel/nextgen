@@ -13,7 +13,7 @@ from zitadel_auth.credential.credential import (
     ZitadelSignedCredential,
 )
 from zitadel_auth.failure.failure import config_invalid
-from zitadel_auth.internal.text import to_json
+from zitadel_auth.internal.text import LOOPBACK, to_json
 from zitadel_auth.jose.jose import ZitadelSigner
 from zitadel_auth.metadata.metadata import ZitadelServerMetadata
 from zitadel_auth.port.web import Headers, Request, Response
@@ -57,11 +57,7 @@ class ZitadelClientInfo:
 
 def _local(url: str) -> bool:
     parts = urlsplit(url)
-    return parts.scheme not in ("http", "https") or parts.hostname in (
-        "localhost",
-        "127.0.0.1",
-        "::1",
-    )
+    return parts.scheme not in ("http", "https") or parts.hostname in LOOPBACK
 
 
 class ZitadelClientDocument:
