@@ -34,7 +34,11 @@ public actor ZitadelMcpTransport: Transport {
         headers.set("accept", "application/json, text/event-stream")
         for (name, value) in options.headers { headers.set(name, value) }
         if let sessionId { headers.set("mcp-session-id", sessionId) }
-        if let protocolVersion { headers.set("mcp-protocol-version", protocolVersion) }
+        // A message can name its own revision, such as `server/discover` before any is
+        // negotiated, and the header must say the same.
+        let named = (try? ZitadelJSON.parse(data))?["params"]?["_meta"]?["io.modelcontextprotocol/protocolVersion"]?
+            .string
+        if let version = named ?? protocolVersion { headers.set("mcp-protocol-version", version) }
         let response = try await http.send(
             ZitadelHttpRequest(method: "POST", url: server.value, headers: headers, body: data))
         guard response.ok else { throw MCPError.internalError("the server answered \(response.status)") }
