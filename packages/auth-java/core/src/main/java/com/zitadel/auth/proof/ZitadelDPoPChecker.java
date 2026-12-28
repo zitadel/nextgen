@@ -13,6 +13,7 @@ import com.zitadel.auth.jose.ZitadelStandardAlgorithms;
 import com.zitadel.auth.jose.ZitadelThumbprint;
 import com.zitadel.auth.port.ZitadelClock;
 import com.zitadel.auth.port.ZitadelHttpRequest;
+import com.zitadel.auth.port.ZitadelQuota;
 import java.net.URI;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -21,6 +22,7 @@ import java.util.Map;
 /** Checks DPoP proofs, RFC 9449, in the order that all Zitadel auth libraries share. */
 public final class ZitadelDPoPChecker implements ZitadelProofChecker {
     private static final long MAX_WINDOW = 300;
+    private static final int DEFAULT_PROOFS_PER_USER = 5000;
     private static final List<String> DEFAULTS = List.of("RS256", "PS256", "ES256", "ES384", "EdDSA");
 
     private final ZitadelReplayGuard replay;
@@ -29,6 +31,7 @@ public final class ZitadelDPoPChecker implements ZitadelProofChecker {
     private final ZitadelSealer nonceSealer;
     private final boolean allowBearer;
     private final List<String> algorithms;
+    private final int maxProofsPerUser;
 
     public ZitadelDPoPChecker(ZitadelReplayGuard replay) {
         this(replay, null, null, null, false, ZitadelClock.SYSTEM);
@@ -37,6 +40,16 @@ public final class ZitadelDPoPChecker implements ZitadelProofChecker {
     /** {@code algorithms}, {@code windowSeconds} and {@code nonce} may be null. */
     public ZitadelDPoPChecker(ZitadelReplayGuard replay, List<String> algorithms, Long windowSeconds,
             ZitadelSealer nonce, boolean allowBearer, ZitadelClock clock) {
+        this(replay, algorithms, windowSeconds, nonce, allowBearer, clock, null);
+    }
+
+    /**
+     * {@code algorithms}, {@code windowSeconds}, {@code nonce} and {@code maxProofsPerUser} may be null.
+     * {@code maxProofsPerUser} is the most unexpired proofs that one user and client can hold, by the {@code sub}
+     * and {@code client_id} of the token. A token without {@code sub} counts against its key. The default is 5000.
+     */
+    public ZitadelDPoPChecker(ZitadelReplayGuard replay, List<String> algorithms, Long windowSeconds,
+            ZitadelSealer nonce, boolean allowBearer, ZitadelClock clock, Integer maxProofsPerUser) {
         if (replay == null) {
             throw ZitadelAuthException.config("replayGuard");
         }
@@ -48,6 +61,10 @@ public final class ZitadelDPoPChecker implements ZitadelProofChecker {
         if (this.algorithms.isEmpty() || !this.algorithms.stream()
                 .allMatch(n -> ZitadelStandardAlgorithms.all().stream().anyMatch(a -> a.name().equals(n)))) {
             throw ZitadelAuthException.config("algorithms");
+        }
+        this.maxProofsPerUser = maxProofsPerUser == null ? DEFAULT_PROOFS_PER_USER : maxProofsPerUser;
+        if (this.maxProofsPerUser < 1) {
+            throw ZitadelAuthException.config("maxProofsPerUser");
         }
         this.replay = replay;
         this.nonceSealer = nonce;
@@ -66,6 +83,51 @@ public final class ZitadelDPoPChecker implements ZitadelProofChecker {
 
     public List<String> algorithms() {
         return algorithms;
+    }
+
+    /** The most unexpired proofs that one user and client can hold. */
+    public int maxProofsPerUser() {
+        return maxProofsPerUser;
+    }
+
+    /**
+     * The owner of a proof: one user and client. A token without {@code sub} counts against its key, so that such
+     * tokens do not share one limit.
+     */
+    private static String proofOwner(ZitadelClaims claims, String thumbprint) {
+        boolean subject = claims.get("sub") instanceof String sub && !sub.isEmpty();
+        String user = subject ? "[\"sub\"," + quoted((String) claims.get("sub")) : "[\"jkt\"," + quoted(thumbprint);
+        String client = claims.get("client_id") instanceof String id ? quoted(id) : "null";
+        return user + "," + client + "]";
+    }
+
+    /** The JSON string that all Zitadel auth libraries write alike, as {@code JSON.stringify} does. */
+    private static String quoted(String value) {
+        StringBuilder out = new StringBuilder("\"");
+        for (int at = 0; at < value.length(); at++) {
+            char c = value.charAt(at);
+            switch (c) {
+                case '"' -> out.append("\\\"");
+                case '\\' -> out.append("\\\\");
+                case '\b' -> out.append("\\b");
+                case '\f' -> out.append("\\f");
+                case '\n' -> out.append("\\n");
+                case '\r' -> out.append("\\r");
+                case '\t' -> out.append("\\t");
+                default -> {
+                    boolean paired = Character.isHighSurrogate(c) && at + 1 < value.length()
+                            && Character.isLowSurrogate(value.charAt(at + 1));
+                    if (paired) {
+                        out.append(c).append(value.charAt(++at));
+                    } else if (c < 0x20 || Character.isSurrogate(c)) {
+                        out.append(String.format("\\u%04x", (int) c));
+                    } else {
+                        out.append(c);
+                    }
+                }
+            }
+        }
+        return out.append('"').toString();
     }
 
     private static ZitadelProofRefusedException refused(String name) {
@@ -157,7 +219,8 @@ public final class ZitadelDPoPChecker implements ZitadelProofChecker {
         }
         Map<String, String> headers = checkNonce(body.get("nonce"), now);
         long life = (long) Math.ceil(iat.doubleValue() - now + window + 1);
-        if (!replay.first("dpop", thumbprint + "." + body.get("jti"), life)) {
+        ZitadelQuota quota = new ZitadelQuota(proofOwner(claims, thumbprint), maxProofsPerUser);
+        if (!replay.first("dpop", thumbprint + "." + body.get("jti"), life, quota)) {
             throw new ZitadelProofRefusedException("invalid_dpop_proof", ZitadelErrorCode.PROOF_REPEATED, Map.of());
         }
         return headers;

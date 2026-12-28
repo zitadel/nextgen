@@ -618,6 +618,19 @@ class GuardsTest {
             }
         }
 
+        @Test
+        void answers429ToAUserWithTooManyUnexpiredProofs() {
+            var one = new ZitadelDPoPChecker(new ZitadelReplayGuard(new ZitadelMemoryCache()), null, null, null,
+                    false, com.zitadel.auth.port.ZitadelClock.SYSTEM, 1);
+            var guard = new ZitadelRejectGuard(parts,
+                    new ZitadelRejectOptions(null, expectation, api, List.of(one), false));
+            guard.decide(request("signed"));
+            var response = ((ZitadelRefuse) guard.decide(request("signed"))).toResponse();
+            assertEquals(429, response.status());
+            assertEquals("5", response.header("retry-after"));
+            assertNull(response.header("www-authenticate"));
+        }
+
         @ParameterizedTest
         @CsvSource({"expectation", "http", "noChecker", "missingChecker"})
         void refusesToBuild(String flaw) {
