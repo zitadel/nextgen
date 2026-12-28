@@ -11,6 +11,7 @@ import java.net.URI;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -32,41 +33,76 @@ class IssuerTest {
                 + Params.of("client_id", issuer.clientId(), "redirect_uri", redirect, "state", "s")));
     }
 
-    @Test
-    void fakeIssuerSignsTokens() {
-        var tokens = Map.of(
-                issuer.token(ZitadelFakeUser.named("ada"), "a"), "ada",
-                issuer.serviceToken("job", "https://api.example.com"), "job",
-                issuer.logoutToken("eve", "sid"), "eve");
-        tokens.forEach((token, subject) -> {
-            var claims = ZitadelJwt.peek(token);
-            assertEquals(subject, claims.text("sub"));
-            assertEquals(issuer.issuer(), claims.text("iss"));
-        });
-        assertNull(ZitadelJwt.peek(issuer.logoutToken(null, "sid")).get("sub"));
-        assertEquals(404, send(ZitadelHttpRequest.get(issuer.issuer() + "/nothing")).status());
-        var service = post("/token", Params.of("grant_type", "client_credentials"));
-        assertEquals(300L, Json.object(service.text()).get("expires_in"));
-        issuer.logIn(ZitadelFakeUser.named("grace").withMfa());
-        var login = Json.object(post("/token", Params.of("grant_type", "authorization_code")).text());
-        var identity = ZitadelJwt.peek((String) login.get("id_token"));
-        assertEquals("grace", identity.text("sub"));
-        assertEquals(List.of("mfa"), identity.texts("amr"));
+    @Nested
+    class FakeIssuerSignsTokens {
+        @Test
+        void signsUserServiceAndLogoutTokens() {
+            var tokens = Map.of(
+                    issuer.token(ZitadelFakeUser.named("ada"), "a"), "ada",
+                    issuer.serviceToken("job", "https://api.example.com"), "job",
+                    issuer.logoutToken("eve", "sid"), "eve");
+            tokens.forEach((token, subject) -> {
+                var claims = ZitadelJwt.peek(token);
+                assertEquals(subject, claims.text("sub"));
+                assertEquals(issuer.issuer(), claims.text("iss"));
+            });
+            assertNull(ZitadelJwt.peek(issuer.logoutToken(null, "sid")).get("sub"));
+        }
+
+        @Test
+        void answersNothingElse() {
+            assertEquals(404, send(ZitadelHttpRequest.get(issuer.issuer() + "/nothing")).status());
+        }
+
+        @Test
+        void givesAServiceTokenForTheClientCredentialsGrant() {
+            var service = post("/token", Params.of("grant_type", "client_credentials"));
+            assertEquals(300L, Json.object(service.text()).get("expires_in"));
+        }
+
+        @Test
+        void buildsTokensForTheUserThatLoggedIn() {
+            issuer.logIn(ZitadelFakeUser.named("grace").withMfa());
+            var login = Json.object(post("/token", Params.of("grant_type", "authorization_code")).text());
+            var identity = ZitadelJwt.peek((String) login.get("id_token"));
+            assertEquals("grace", identity.text("sub"));
+            assertEquals(List.of("mfa"), identity.texts("amr"));
+        }
     }
 
-    @Test
-    void transportAndIssuer() {
-        post("/revoke", Params.of("token", "one"));
-        assertEquals(List.of("one"), issuer.revoked());
-        var back = URI.create(authorize("https://app.example.com/cb").header("location"));
-        var query = Params.parse(back.getRawQuery());
-        assertEquals("s", query.get("state"));
-        assertNotNull(query.get("code"));
-        assertEquals(false,
-                Json.object(post("/introspect", Params.of("token", "nonsense")).text()).get("active"));
-        assertEquals(true, Json.object(post("/introspect", Params.of("token", issuer.sign(Map.of()))).text())
-                .get("active"));
-        assertEquals(3 + 1, issuer.requests().size());
+    @Nested
+    class TransportAndIssuer {
+        @Test
+        void recordsRevokedTokens() {
+            post("/revoke", Params.of("token", "one"));
+            assertEquals(List.of("one"), issuer.revoked());
+            assertEquals(1, issuer.requests().size());
+        }
+
+        @Test
+        void sendsABrowserBackWithACode() {
+            var back = URI.create(authorize("https://app.example.com/cb").header("location"));
+            var query = Params.parse(back.getRawQuery());
+            assertEquals("s", query.get("state"));
+            assertNotNull(query.get("code"));
+        }
+
+        @Test
+        void doesNotAcceptATokenThatItDidNotSign() {
+            var nonsense = post("/introspect", Params.of("token", "nonsense"));
+            assertEquals(false, Json.object(nonsense.text()).get("active"));
+            var signed = post("/introspect", Params.of("token", issuer.sign(Map.of())));
+            assertEquals(true, Json.object(signed.text()).get("active"));
+        }
+
+        @Test
+        void answersThroughABrokenTransport() throws java.io.IOException {
+            var transport = new ZitadelScriptedTransport(issuer);
+            transport.failNext(1);
+            var request = ZitadelHttpRequest.get(issuer.issuer() + "/.well-known/openid-configuration");
+            assertThrows(java.io.IOException.class, () -> transport.send(request, Duration.ofSeconds(1)));
+            assertEquals(200, transport.send(request, Duration.ofSeconds(1)).status());
+        }
     }
 
     @ParameterizedTest
