@@ -116,6 +116,15 @@ mod from_env_names_the_variable {
     }
 
     #[test]
+    fn a_time_with_a_sign_or_a_leading_zero() {
+        for name in ["ZITADEL_SESSION_IDLE", "ZITADEL_SESSION_MAX"] {
+            for value in ["+900", "0900"] {
+                assert_eq!(field(read(&with(name, value))), name, "{value}");
+            }
+        }
+    }
+
+    #[test]
     fn an_empty_secret_in_the_list() {
         assert_eq!(
             field(read(&with("ZITADEL_SECRET", "a,,b"))),
