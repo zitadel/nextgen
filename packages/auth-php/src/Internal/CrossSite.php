@@ -82,8 +82,8 @@ final class CrossSite
     }
 
     /** As `refusal()`, for a guard that judges the caller that the request already carries. */
-    public static function ofSession(ServerRequestInterface $request): ?ZitadelRefuse
+    public static function ofSession(ServerRequestInterface $request, ?string $host = null): ?ZitadelRefuse
     {
-        return $request->getAttribute(ZitadelUserSession::class) instanceof ZitadelUserSession ? self::refusal($request) : null;
+        return $request->getAttribute(ZitadelUserSession::class) instanceof ZitadelUserSession ? self::refusal($request, host: $host) : null;
     }
 }

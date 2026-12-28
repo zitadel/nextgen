@@ -20,6 +20,7 @@ use Zitadel\Auth\Permission\ZitadelObjectRef;
 use Zitadel\Auth\Permission\ZitadelQuestion;
 use Zitadel\Auth\Permission\ZitadelRoleDecider;
 use Zitadel\Auth\Permission\ZitadelScopeDecider;
+use Zitadel\Auth\Session\ZitadelSessions;
 
 /**
  * Needs a role, a scope or an action. It runs after a guard that set the principal.
@@ -31,6 +32,7 @@ final readonly class ZitadelPermissionGuard implements ZitadelGuardInterface
         private ZitadelRole|ZitadelScope|ZitadelAction $subject,
         private ?ZitadelTeamId $team = null,
         private ?ZitadelObjectRef $object = null,
+        private ?ZitadelSessions $sessions = null,
     ) {
         if (
             ($decider instanceof ZitadelRoleDecider && !$subject instanceof ZitadelRole)
@@ -53,7 +55,7 @@ final readonly class ZitadelPermissionGuard implements ZitadelGuardInterface
         if (!$principal instanceof ZitadelPrincipal) {
             return new ZitadelRefuse(401, ZitadelErrorCode::LoginRequired);
         }
-        $refused = CrossSite::ofSession($request);
+        $refused = CrossSite::ofSession($request, $this->sessions?->host($request));
         if ($refused !== null) {
             return $refused;
         }

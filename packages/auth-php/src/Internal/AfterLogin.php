@@ -21,7 +21,7 @@ use Zitadel\Auth\Session\ZitadelUserSession;
  */
 final readonly class AfterLogin implements ZitadelGuardInterface
 {
-    public function __construct(private ZitadelGuardInterface $login, private ZitadelGuardInterface $guard) {}
+    public function __construct(private ZitadelGuardInterface $login, public ZitadelGuardInterface $guard) {}
 
     #[\Override]
     public function decide(ServerRequestInterface $request): ZitadelProceed|ZitadelRedirect|ZitadelRefuse

@@ -58,6 +58,7 @@ final class EndpointTest extends McpTestCase
     public static function endpointCases(): iterable
     {
         yield 'a good token passes the same bytes' => [static fn(self $t) => $t->letsAGoodTokenThroughWithTheSameBytes()];
+        yield 'a service has no login to show' => [static fn(self $t) => $t->refusesAServiceWhereALoginIsAsked()];
         foreach (self::refused() as $name => $row) {
             yield 'refused: ' . self::named($name, $row) => [static fn(self $t) => $t->refusesBeforeTheServerRuns(...$row)];
         }
@@ -465,6 +466,18 @@ final class EndpointTest extends McpTestCase
         yield 'broken rule' => ['broken', [], [], 500];
     }
 
+    private function refusesAServiceWhereALoginIsAsked(): void
+    {
+        $registry = new Registry();
+        $registry->registerTool($this->tool('strong', ['login' => ['mfa' => true]]), static fn(): string => '');
+        $endpoint = new ZitadelMcpEndpoint($this->auth(), $registry, new ZitadelResourceUrl(self::URL), callers: [\Zitadel\Auth\Dialect\ZitadelPrincipalKind::Service]);
+        $token = $this->issuer->sign(['aud' => self::URL, 'sub' => 'job', 'client_id' => 'job'], $this->clock->now()->getTimestamp());
+        $response = $this->send($endpoint, $token, 'tools/call', ['name' => 'strong']);
+
+        self::assertSame(403, $response->getStatusCode());
+        self::assertSame('', $response->getHeaderLine('WWW-Authenticate'));
+    }
+
     private function challengesACallerWithoutToken(): void
     {
         $seen = null;
@@ -513,6 +526,7 @@ final class EndpointTest extends McpTestCase
         yield 'https in the header' => ['https://mcp.example.com/mcp', [], 'mcp.example.com:443', 401];
         yield 'http in the address' => ['http://localhost:80/mcp', [], 'localhost', 401];
         yield 'in a listed host' => [self::URL, ['api.example.com:443'], 'api.example.com', 401];
+        yield 'a listed host with another port' => [self::URL, ['api.example.com'], 'api.example.com:8443', 421];
         yield 'another port' => ['https://mcp.example.com:8443/mcp', [], 'mcp.example.com', 421];
         yield 'the port of another scheme' => ['https://mcp.example.com:80/mcp', [], 'mcp.example.com', 421];
     }
@@ -960,6 +974,12 @@ final class EndpointTest extends McpTestCase
         $endpoint = new ZitadelMcpEndpoint($this->auth(), $registry, new ZitadelResourceUrl(self::URL));
 
         self::assertSame($status, $this->send($endpoint, $this->bearer(), 'resources/read', ['uri' => $uri])->getStatusCode());
+        // The rule of a second template that matches holds for the resource too.
+        $registry->registerResourceTemplate(new ResourceTemplate('doc://{c}', 'three', meta: \Zitadel\Auth\Policy\roles('nobody')), static fn(): string => '');
+        $endpoint = new ZitadelMcpEndpoint($this->auth(), $registry, new ZitadelResourceUrl(self::URL));
+        self::assertSame(403, $this->send($endpoint, $this->bearer(), 'resources/read', ['uri' => 'doc://open'])->getStatusCode());
+        $listed = $this->send($endpoint, $this->bearer(), 'resources/list', [], new Response(200, ['Content-Type' => 'application/json'], '{"jsonrpc":"2.0","id":1,"result":{"resources":[{"uri":"doc://secret"}]}}'));
+        self::assertStringNotContainsString('doc://secret', (string) $listed->getBody());
     }
 
     private function omitsAMappedEntryFromTheList(): void
@@ -984,6 +1004,9 @@ final class EndpointTest extends McpTestCase
         $endpoint = new ZitadelMcpEndpoint($this->auth(), $this->catalog(), new ZitadelResourceUrl(self::URL), scopes: [new ZitadelScope('todos:read')]);
 
         self::assertStringContainsString('scope="admin:all todos:read"', $this->send($endpoint, null, 'tools/call', ['name' => 'admin'])->getHeaderLine('WWW-Authenticate'));
+        // A missing scope is named together with the scopes of the endpoint.
+        $refused = $this->send($endpoint, $this->bearer(), 'tools/call', ['name' => 'admin']);
+        self::assertStringContainsString('scope="admin:all todos:read"', $refused->getHeaderLine('WWW-Authenticate'));
     }
 
     /** @param array<array-key, mixed> $case */

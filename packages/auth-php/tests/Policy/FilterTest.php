@@ -131,6 +131,9 @@ final class FilterTest extends McpTestCase
 
         self::assertSame(['a_open', 'c_open'], self::listed($response));
         self::assertStringNotContainsString('nextCursor', (string) $response->getBody());
+        // A cursor of the client would start the list in the middle of what is filtered.
+        $response = $endpoint->process($this->message('{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{"cursor":"n"}}'), $handler);
+        self::assertSame(['a_open', 'c_open'], self::listed($response));
     }
 
     public function testTheFirstRequestsAreFilteredToo(): void
