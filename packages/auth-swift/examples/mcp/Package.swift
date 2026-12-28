@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "ZitadelAuthExampleMCP",
-    platforms: [.macOS(.v14)],
+    platforms: [.macOS(.v15)],
     dependencies: [
         .package(path: "../.."),
         .package(path: "../../mcp-adapter"),
