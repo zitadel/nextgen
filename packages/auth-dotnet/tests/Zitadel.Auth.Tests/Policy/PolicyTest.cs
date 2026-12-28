@@ -61,9 +61,9 @@ public class PolicyTest
     [Fact]
     public void RuleWritesTheProof()
     {
-        var written = ZitadelPolicy.Create(new() { Proof = "dpop" });
+        var written = ZitadelPolicy.Create(new() { Proof = ZitadelProof.DPoP });
         Assert.True(JsonNode.DeepEquals(JsonNode.Parse("""{"com.zitadel/access":{"proof":"dpop"}}"""), written));
-        Assert.Equal("dpop", ZitadelPolicy.Parse(written["com.zitadel/access"]).Proof);
+        Assert.Equal(ZitadelProof.DPoP, ZitadelPolicy.Parse(written["com.zitadel/access"]).Proof);
         foreach (var bad in new[] { """{"proof":"mtls"}""", """{"proof":""}""", """{"proof":"DPoP"}""", """{"proof":true}""", """{"proof":null}""", """{"public":true,"proof":"dpop"}""" })
             Support.Field("access", () => ZitadelPolicy.Parse(JsonNode.Parse(bad)));
     }

@@ -660,9 +660,9 @@ public sealed partial class ZitadelMcpEndpoint : IListSource
                 ? Refuse(500, ZitadelErrorCode.ConfigInvalid)
                 : Unavailable(ZitadelErrorCode.ServerUnavailable);
         }
-        var unprovable = entries.Any(a => (a.Proof == "dpop" && Binding.SchemeChecker(_proofs) is null) || (a.Public && !Binding.AllowsBearer(_proofs)));
+        var unprovable = entries.Any(a => (a.Proof == ZitadelProof.DPoP && Binding.SchemeChecker(_proofs) is null) || (a.Public && !Binding.AllowsBearer(_proofs)));
         if (principal is null && (mappings.Count > 0 || unprovable))
-            return Refuse(401, ZitadelErrorCode.LoginRequired, null, scheme, entries.Any(a => a.Proof == "dpop"));
+            return Refuse(401, ZitadelErrorCode.LoginRequired, null, scheme, entries.Any(a => a.Proof == ZitadelProof.DPoP));
         if (unprovable)
         {
             Warn(ZitadelAuthException.Config("access"));
@@ -714,7 +714,7 @@ public sealed partial class ZitadelMcpEndpoint : IListSource
     private HttpResponseMessage? Apply(ZitadelPolicy access, ZitadelPrincipal? principal, JsonObject arguments, string list, string scheme)
     {
         if (access.Public) return principal is null ? null : CheckCaller(principal, scheme);
-        var bound = access.Proof == "dpop";
+        var bound = access.Proof == ZitadelProof.DPoP;
         var scopes = (_options.Scopes ?? []).Select(s => s.Value).Concat(access.Scopes ?? []).Distinct().ToList();
         if (principal is null)
             return Refuse(401, ZitadelErrorCode.LoginRequired, scopes.Count == 0 ? null : new() { Scope = scopes }, scheme, bound);
@@ -746,7 +746,7 @@ public sealed partial class ZitadelMcpEndpoint : IListSource
             Scope = scopes.Count > 0 ? scopes : null,
             AcrValues = acr.Count > 0 ? acr : null,
             MaxAgeSeconds = login.MaxAgeSeconds,
-        }, scheme, access.Proof == "dpop");
+        }, scheme, access.Proof == ZitadelProof.DPoP);
     }
 
     private Task<Rules> LoadRulesAsync(string? token, RpcContext? context, CancellationToken cancellationToken)

@@ -2,6 +2,12 @@ using System.Text.Json.Nodes;
 
 namespace Zitadel.Auth.Mcp;
 
+/// <summary>The proof of possession that a policy demands.</summary>
+public enum ZitadelProof
+{
+    DPoP,
+}
+
 public sealed record ZitadelLoginRule(bool Mfa = false, int? MaxAgeSeconds = null, IReadOnlyList<string>? Acr = null);
 
 public sealed record ZitadelTeamRule(bool Required = false, string? Argument = null);
@@ -18,8 +24,7 @@ public sealed record ZitadelPolicy
     public IReadOnlyList<ZitadelPrincipalKind>? Callers { get; init; }
     public ZitadelTeamRule? Team { get; init; }
     public ZitadelLoginRule? Login { get; init; }
-    /// <summary>Only "dpop".</summary>
-    public string? Proof { get; init; }
+    public ZitadelProof? Proof { get; init; }
     public bool? VisibleToEveryone { get; init; }
     public IReadOnlyList<ZitadelCoazEvaluation>? Coaz { get; init; }
 
@@ -79,7 +84,7 @@ public sealed record ZitadelPolicy
                     policy = policy with { Login = login };
                     break;
                 case "visibleToEveryone": policy = policy with { VisibleToEveryone = Bool(item) }; break;
-                case "proof": policy = policy with { Proof = Name(item) == "dpop" ? "dpop" : throw Invalid() }; break;
+                case "proof": policy = policy with { Proof = Name(item) == "dpop" ? ZitadelProof.DPoP : throw Invalid() }; break;
                 default: throw Invalid();
             }
         }
@@ -110,7 +115,7 @@ public sealed record ZitadelPolicy
             if (l.Acr is not null) login["acr"] = Array(l.Acr);
             access["login"] = login;
         }
-        if (Proof is not null) access["proof"] = Proof;
+        if (Proof == ZitadelProof.DPoP) access["proof"] = "dpop";
         if (VisibleToEveryone is { } visible) access["visibleToEveryone"] = visible;
         return access;
     }

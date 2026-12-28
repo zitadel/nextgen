@@ -364,6 +364,26 @@ public class ClientTest
             var error = Assert.Throws<ZitadelAuthException>(() => new World(options));
             Assert.Equal(("config_invalid", field), (error.Code, error.Field));
         }
+
+        [Fact]
+        public void NeedsSecretsForAStoreOfTheApplication()
+        {
+            var issuer = new ZitadelFakeIssuer();
+            var plain = new ZitadelAuth(issuer.Config() with { Secrets = null, RedirectUrl = null, Lifetime = null }, issuer.Options());
+            const string redirect = "https://app.example.com/auth/callback";
+            var own = Assert.Throws<ZitadelAuthException>(() => new ZitadelMcpClient(plain, new() { Store = new Unused(), RedirectUrl = redirect }));
+            Assert.Equal(("config_invalid", "secrets"), (own.Code, own.Field));
+            Assert.NotNull(new ZitadelMcpClient(plain, new() { Store = new ZitadelMemoryTokenStore(), RedirectUrl = redirect }));
+        }
+
+        [Fact]
+        public void RefusesARedirectAddressWithAFragment()
+        {
+            var issuer = new ZitadelFakeIssuer();
+            var error = Assert.Throws<ZitadelAuthException>(() => new ZitadelMcpClient(new ZitadelAuth(issuer.Config(), issuer.Options()),
+                new() { RedirectUrl = "https://app.example.com/auth/callback#part" }));
+            Assert.Equal(("config_invalid", "redirectUrl"), (error.Code, error.Field));
+        }
     }
 
     public class OnlyPublicAddressesAreDialed
@@ -466,29 +486,6 @@ public class ClientTest
             var error = Assert.Throws<ZitadelAuthException>(() => ClientFor([refused[index]], "https://mcp.example.com/mcp"));
             Assert.Equal(("config_invalid", "appClientServers"), (error.Code, error.Field));
             Ran.Case("app_client", "refused", index);
-        }
-    }
-
-    public class TheClientChecksItsSettings
-    {
-        [Fact]
-        public void NeedsSecretsForAStoreOfTheApplication()
-        {
-            var issuer = new ZitadelFakeIssuer();
-            var plain = new ZitadelAuth(issuer.Config() with { Secrets = null, RedirectUrl = null, Lifetime = null }, issuer.Options());
-            const string redirect = "https://app.example.com/auth/callback";
-            var own = Assert.Throws<ZitadelAuthException>(() => new ZitadelMcpClient(plain, new() { Store = new Unused(), RedirectUrl = redirect }));
-            Assert.Equal(("config_invalid", "secrets"), (own.Code, own.Field));
-            Assert.NotNull(new ZitadelMcpClient(plain, new() { Store = new ZitadelMemoryTokenStore(), RedirectUrl = redirect }));
-        }
-
-        [Fact]
-        public void RefusesARedirectAddressWithAFragment()
-        {
-            var issuer = new ZitadelFakeIssuer();
-            var error = Assert.Throws<ZitadelAuthException>(() => new ZitadelMcpClient(new ZitadelAuth(issuer.Config(), issuer.Options()),
-                new() { RedirectUrl = "https://app.example.com/auth/callback#part" }));
-            Assert.Equal(("config_invalid", "redirectUrl"), (error.Code, error.Field));
         }
     }
 }
