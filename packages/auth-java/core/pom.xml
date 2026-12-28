@@ -5,6 +5,11 @@
   <artifactId>auth</artifactId>
   <name>ZITADEL Auth</name>
   <dependencies>
+    <!-- For the classes in servlet/ and jaxrs/ only: an application that uses them already has the API. -->
+    <dependency><groupId>jakarta.servlet</groupId><artifactId>jakarta.servlet-api</artifactId><version>${servlet.version}</version><scope>provided</scope><optional>true</optional></dependency>
+    <dependency><groupId>jakarta.ws.rs</groupId><artifactId>jakarta.ws.rs-api</artifactId><version>${jaxrs.version}</version><scope>provided</scope><optional>true</optional></dependency>
+    <dependency><groupId>org.glassfish.jersey.containers</groupId><artifactId>jersey-container-jdk-http</artifactId><version>${jersey.version}</version><scope>test</scope></dependency>
+    <dependency><groupId>org.glassfish.jersey.inject</groupId><artifactId>jersey-hk2</artifactId><version>${jersey.version}</version><scope>test</scope></dependency>
     <dependency><groupId>org.junit.jupiter</groupId><artifactId>junit-jupiter</artifactId><version>${junit.version}</version><scope>test</scope></dependency>
   </dependencies>
   <build><plugins>

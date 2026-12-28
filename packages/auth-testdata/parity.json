@@ -1942,6 +1942,19 @@
     ]
   },
   "java": {
+    "jaxrs": [
+      "ZitadelCaller",
+      "ZitadelGuardFeature",
+      "ZitadelGuardFilter",
+      "ZitadelJaxRs",
+      "ZitadelJaxRsFilter",
+      "ZitadelWebhookFilter"
+    ],
+    "servlet": [
+      "ZitadelGuardFilter",
+      "ZitadelServletFilter",
+      "ZitadelServlets"
+    ],
     "auth": [
       "ZitadelAuth",
       "ZitadelAuthOptions",

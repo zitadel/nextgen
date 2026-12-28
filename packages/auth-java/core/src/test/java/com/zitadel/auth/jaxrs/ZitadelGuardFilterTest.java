@@ -57,7 +57,8 @@ class ZitadelGuardFilterTest {
     void acceptsABearerToken() throws Exception {
         var fixture = new Fixture();
         var guard = fixture.auth.resource(ZitadelResourceUrl.of("https://api.example.com")).guard();
-        String token = fixture.issuer.sign(java.util.Map.of("aud", "https://api.example.com"));
+        String token = fixture.issuer.token(new com.zitadel.auth.testkit.ZitadelFakeUser("ada", "acme", java.util.List.of(), java.util.List.of(),
+                false), "https://api.example.com");
         try (Server server = server(guard)) {
             assertEquals("page", server.send(server.to("/").header("authorization", "Bearer " + token)).body());
         }

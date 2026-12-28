@@ -35,15 +35,17 @@ The last four belong to web login: when one is set, all are needed. The hosted m
 
 ## Supported frameworks
 
-| Framework | Artifact | Tested |
-| --- | --- | --- |
-| Jakarta Servlet: Tomcat | `auth-servlet` | Guard filter, by the end-to-end specs (they need Docker) |
-| Jakarta Servlet: Jetty 12 | `auth-servlet` | `ZitadelServletFilter` with the hosted proxy, inside Dropwizard |
-| Jakarta Servlet: Spring Boot | `auth-servlet`, with `FilterRegistrationBean` | No |
-| Jakarta REST: Jersey 3.1 | `auth-jaxrs` | Yes |
-| [Dropwizard](../examples/dropwizard) 5.0 | `auth-jaxrs` | Yes |
-| [Helidon MP](../examples/helidon) 4.5 | `auth-jaxrs` | Yes |
-| [Quarkus](../examples/quarkus) 4.0 (Quarkus REST) | `auth-quarkus` | Yes |
-| Jakarta REST: RESTEasy | `auth-jaxrs` | No |
+All adapters are in the `auth` artifact. The Servlet and Jakarta REST APIs are optional: your server brings them.
 
-"Tested" means that a test of this repository runs the framework. "Compiled only" means that the adapter is built but no test runs it. Helidon 27 has no Helidon MP, so use Helidon 4.5.
+| Framework | Classes | Tested |
+| --- | --- | --- |
+| Jakarta Servlet: Tomcat | `com.zitadel.auth.servlet` | Guard filter, by the end-to-end specs (they need Docker) |
+| Jakarta Servlet: Jetty, Spring Boot | `com.zitadel.auth.servlet` | No |
+| Jakarta REST: Jersey 3.1 | `com.zitadel.auth.jaxrs` | Yes |
+| Dropwizard 5.0 | `com.zitadel.auth.jaxrs` | Not in this repository; tried once by hand |
+| Helidon MP 4.5 | `com.zitadel.auth.jaxrs` | Not in this repository; tried once by hand |
+| Jakarta REST: RESTEasy | `com.zitadel.auth.jaxrs` | No |
+| Quarkus | | Not supported |
+
+Helidon 27 has no Helidon MP. Quarkus finds no provider in this library and runs pre-matching filters on its
+event loop, where the library must not block.

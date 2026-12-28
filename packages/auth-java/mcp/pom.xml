@@ -6,7 +6,6 @@
   <name>ZITADEL Auth for the MCP Java SDK</name>
   <dependencies>
     <dependency><groupId>com.zitadel</groupId><artifactId>auth</artifactId><version>${project.version}</version></dependency>
-    <dependency><groupId>com.zitadel</groupId><artifactId>auth-servlet</artifactId><version>${project.version}</version></dependency>
     <dependency><groupId>io.modelcontextprotocol.sdk</groupId><artifactId>mcp</artifactId><version>${mcp.version}</version></dependency>
     <dependency><groupId>jakarta.servlet</groupId><artifactId>jakarta.servlet-api</artifactId><version>${servlet.version}</version><scope>provided</scope></dependency>
     <dependency><groupId>org.junit.jupiter</groupId><artifactId>junit-jupiter</artifactId><version>${junit.version}</version><scope>test</scope></dependency>
