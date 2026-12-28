@@ -6,7 +6,7 @@ import com.zitadel.auth.port.ZitadelHttpResponse;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-class SessionMiddlewareTest {
+class ZitadelSessionMiddlewareTest {
     @Test
     void aCookieOfTheHandlerWins() {
         var response = ZitadelHttpResponse.of(200).addHeader("set-cookie", "a=handler; Path=/");
