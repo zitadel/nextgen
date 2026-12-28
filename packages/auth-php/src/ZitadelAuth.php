@@ -386,6 +386,7 @@ final class ZitadelAuth
             $this->config->redirectUrl,
             $this->services->http,
             $this->config->loginPath,
+            $this->options->clientAddress,
         );
 
         $receivers = [];

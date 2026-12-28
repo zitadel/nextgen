@@ -31,13 +31,18 @@ final readonly class ZitadelHostedProxy implements RequestHandlerInterface
 
     private const int MAX_BYTES = 1_048_576;
 
-    /** @param \Uri\Rfc3986\Uri|null $app the public address of the application; null reads it from each request */
+    /**
+     * @param \Uri\Rfc3986\Uri|null $app the public address of the application; null reads it from each request
+     * @param (\Closure(ServerRequestInterface): ?string)|null $clientAddress the address of the caller;
+     *                                  `REMOTE_ADDR` when it gives none
+     */
     public function __construct(
         private ZitadelHostedSession $hosted,
         private ZitadelIssuer $server,
         private ?\Uri\Rfc3986\Uri $app,
         private ZitadelHttp $http,
         private string $loginPath = ZitadelAuthConfig::DEFAULT_LOGIN_PATH,
+        private ?\Closure $clientAddress = null,
     ) {
         if ($app !== null && $app->getRawHost() === null) {
             throw new ZitadelConfigInvalidException('redirectUrl', 'has no host');
@@ -90,7 +95,8 @@ final readonly class ZitadelHostedProxy implements RequestHandlerInterface
         $probes = $request->getMethod() === 'GET' && $this->isSession($upstream, '/sessions/me')
             && ZitadelCookie::read($request, $own) === null;
         $app = $this->app ?? $this->origin($request);
-        $peer = $request->getServerParams()['REMOTE_ADDR'] ?? null;
+        $given = $this->clientAddress === null ? null : ($this->clientAddress)($request);
+        $peer = $given ?? $request->getServerParams()['REMOTE_ADDR'] ?? null;
         $headers = new ZitadelProxyHeaders(
             $own,
             $app,
