@@ -131,10 +131,10 @@ final readonly class ZitadelSessionAuthenticator implements AuthenticatorInterfa
         $cause = $exception->getPrevious();
         $status = $cause instanceof ZitadelAuthException ? $cause->errorCode->httpStatus() : 403;
         $problem = new ZitadelProblem(
-            'about:blank',
+            null,
             'Authentication failed',
             $status,
-            code: $cause instanceof ZitadelAuthException ? $cause->errorCode : null,
+            extensions: $cause instanceof ZitadelAuthException ? ['code' => $cause->errorCode->value] : [],
         );
         $http = $this->auth->services->http;
         $response = $this->adapter->toSymfony($problem->toResponse($http->responseFactory, $http->streamFactory));
