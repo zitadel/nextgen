@@ -1,12 +1,7 @@
-import { readFileSync } from "node:fs";
 import { isSecureUrl, parseServerMetadata, ZitadelDiscovery } from "../../src/metadata/metadata.ts";
 import { createServices } from "../../src/port/port.ts";
 import { ZitadelFakeIssuer } from "../../src/testkit/issuer.ts";
-
-const vectors = <T>(name: string): T =>
-  JSON.parse(
-    readFileSync(new URL(`../../../auth-testdata/vectors/${name}.json`, import.meta.url), "utf8"),
-  ) as T;
+import { vectorFile as vectors, ran } from "../node/vectors.ts";
 
 type MetadataCase = { name: string; issuer: string; document: unknown; error: string | null };
 
@@ -81,16 +76,21 @@ describe("DocumentRoundTrip", () => {
   });
 });
 
+const metadata = vectors<{ cases: MetadataCase[] }>("metadata").cases;
+
 describe("MetadataVectors", () => {
-  it.each(vectors<{ cases: MetadataCase[] }>("metadata").cases)("$name", (one) => {
-    let code: string | null = null;
-    try {
-      parseServerMetadata(one.document, one.issuer);
-    } catch (error) {
-      code = (error as { code: string }).code;
-    }
-    expect(code).toBe(one.error);
-  });
+  it.each(metadata)(
+    "$name",
+    ran(metadata, (one) => {
+      let code: string | null = null;
+      try {
+        parseServerMetadata(one.document, one.issuer);
+      } catch (error) {
+        code = (error as { code: string }).code;
+      }
+      expect(code).toBe(one.error);
+    }),
+  );
 });
 
 describe("AServerThatIsDownIsNotARefusal", () => {

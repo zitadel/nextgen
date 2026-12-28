@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { generateKeyPairSync } from "node:crypto";
 import { ZitadelAccessToken } from "../../src/credential/credential.ts";
 import { ZitadelKeyId } from "../../src/identifier/identifier.ts";
@@ -10,6 +9,7 @@ import {
   ZitadelHttpSignatureChecker,
   ZitadelHttpSignatureSender,
 } from "../../src/proof/signature.ts";
+import { vectorFile as vectors, ran } from "../node/vectors.ts";
 
 const { privateKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
 
@@ -45,11 +45,6 @@ async function checker(
   await signer.ready();
   return new ZitadelHttpSignatureChecker([signer.publicKey()], { clock, ...options });
 }
-
-const vectors = <T>(name: string): T =>
-  JSON.parse(
-    readFileSync(new URL(`../../../auth-testdata/vectors/${name}.json`, import.meta.url), "utf8"),
-  ) as T;
 
 const file = vectors<{
   now: number;
@@ -315,20 +310,23 @@ describe("Signature", () => {
 });
 
 describe("SignatureVectors", () => {
-  it.each(file.cases)("$name", async (one) => {
-    const checker = new ZitadelHttpSignatureChecker(keys, {
-      clock: { now: () => new Date(file.now * 1000) },
-      maxAgeSeconds: file.maxAgeSeconds,
-    });
-    const request = new Request(one.url, {
-      method: one.method,
-      headers: one.headers,
-      ...(one.body && { body: one.body }),
-    });
-    const passed = await checker.check(request, {}).then(
-      () => true,
-      () => false,
-    );
-    expect(passed).toBe(one.valid);
-  });
+  it.each(file.cases)(
+    "$name",
+    ran(file.cases, async (one) => {
+      const checker = new ZitadelHttpSignatureChecker(keys, {
+        clock: { now: () => new Date(file.now * 1000) },
+        maxAgeSeconds: file.maxAgeSeconds,
+      });
+      const request = new Request(one.url, {
+        method: one.method,
+        headers: one.headers,
+        ...(one.body && { body: one.body }),
+      });
+      const passed = await checker.check(request, {}).then(
+        () => true,
+        () => false,
+      );
+      expect(passed).toBe(one.valid);
+    }),
+  );
 });

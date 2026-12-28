@@ -217,7 +217,7 @@ async fn signature_vectors() {
         .collect();
     let age = Duration::from_secs(vectors["maxAgeSeconds"].as_u64().unwrap());
     let checker = ZitadelHttpSignatureChecker::new(keys, clock).max_age(age);
-    for case in vectors["cases"].as_array().unwrap() {
+    for case in crate::vectors::cases("http_signature.json", "cases") {
         let mut request = http::Request::builder()
             .method(case["method"].as_str().unwrap())
             .uri(case["url"].as_str().unwrap());
@@ -233,6 +233,7 @@ async fn signature_vectors() {
             "{}",
             case["name"]
         );
+        case.passed();
     }
 }
 

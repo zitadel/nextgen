@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { ZitadelV4Dialect } from "../../src/dialect/dialect.ts";
 import { ZitadelAccessToken } from "../../src/credential/credential.ts";
 import { ZitadelKeySet } from "../../src/jose/keyset.ts";
@@ -9,6 +8,7 @@ import { wrap } from "../../src/guard/guard.ts";
 import { ZitadelAudience } from "../../src/identifier/identifier.ts";
 import type { ZitadelProtectedResourceOptions } from "../../src/resource/resource.ts";
 import { ZitadelFakeIssuer } from "../../src/testkit/issuer.ts";
+import { vectorFile as vectors, ran } from "../node/vectors.ts";
 
 const address = "https://orders.example.com" as never;
 
@@ -29,11 +29,6 @@ async function setup(options: ZitadelProtectedResourceOptions = {}) {
     `Bearer ${await issuer.token(claims, header)}`;
   return { issuer, auth, resource, call, bearer };
 }
-
-const vectors = <T>(name: string): T =>
-  JSON.parse(
-    readFileSync(new URL(`../../../auth-testdata/vectors/${name}.json`, import.meta.url), "utf8"),
-  ) as T;
 
 const file = vectors<{
   issuer: string;
@@ -147,24 +142,27 @@ describe("IntrospectionRefusesInactive", () => {
 });
 
 describe("JWTVectors", () => {
-  it.each(file.cases)("$name", async ({ token, error }) => {
-    const clock = { now: () => new Date(file.now * 1000) };
-    const services = createServices({ clock, fetch: async () => Response.json(file.jwks) });
-    const set = new ZitadelKeySet(`${file.issuer}/keys`, services);
-    const verifier = new ZitadelLocalVerifier({
-      keys: async () => set,
-      dialect: new ZitadelV4Dialect(),
-      clock,
-    });
-    const code = await verifier
-      .verify(ZitadelAccessToken.from(token), {
-        issuer: file.issuer as never,
-        audiences: [file.audience as never],
-      })
-      .then(
-        () => null,
-        (cause: { code: string }) => cause.code,
-      );
-    expect(code).toBe(error);
-  });
+  it.each(file.cases)(
+    "$name",
+    ran(file.cases, async ({ token, error }) => {
+      const clock = { now: () => new Date(file.now * 1000) };
+      const services = createServices({ clock, fetch: async () => Response.json(file.jwks) });
+      const set = new ZitadelKeySet(`${file.issuer}/keys`, services);
+      const verifier = new ZitadelLocalVerifier({
+        keys: async () => set,
+        dialect: new ZitadelV4Dialect(),
+        clock,
+      });
+      const code = await verifier
+        .verify(ZitadelAccessToken.from(token), {
+          issuer: file.issuer as never,
+          audiences: [file.audience as never],
+        })
+        .then(
+          () => null,
+          (cause: { code: string }) => cause.code,
+        );
+      expect(code).toBe(error);
+    }),
+  );
 });

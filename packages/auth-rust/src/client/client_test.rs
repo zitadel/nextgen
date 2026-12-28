@@ -253,14 +253,11 @@ mod only_public_addresses_are_dialed {
 
     #[test]
     fn the_shared_addresses() {
-        let file: serde_json::Value = serde_json::from_str(include_str!(
-            "../../../auth-testdata/vectors/addresses.json"
-        ))
-        .unwrap();
         for (list, expected) in [("private", true), ("public", false)] {
-            for one in file[list].as_array().unwrap() {
+            for one in crate::vectors::cases("addresses.json", list) {
                 let ip: IpAddr = one.as_str().unwrap().parse().unwrap();
                 assert_eq!(private(ip), expected, "{ip}");
+                one.passed();
             }
         }
     }

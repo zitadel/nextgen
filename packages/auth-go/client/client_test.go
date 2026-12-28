@@ -357,21 +357,16 @@ func TestTheTokenStaysBelowTheServerAddress(t *testing.T) {
 
 func TestOnlyPublicAddressesAreDialed(t *testing.T) {
 	t.Parallel()
-	var shared struct {
-		Private []netip.Addr `json:"private"`
-		Public  []netip.Addr `json:"public"`
-	}
-	vectors.Load(t, "addresses.json", &shared)
-	for _, address := range shared.Private {
+	vectors.Each(t, "addresses.json", "private", func(t *testing.T, address netip.Addr) {
 		if client.Public(address.Unmap()) {
 			t.Error("public", address)
 		}
-	}
-	for _, address := range shared.Public {
+	})
+	vectors.Each(t, "addresses.json", "public", func(t *testing.T, address netip.Addr) {
 		if !client.Public(address) {
 			t.Error("private", address)
 		}
-	}
+	})
 	dial := client.GuardedTransport(nil).DialContext
 	for _, address := range []string{
 		"127.0.0.1:9", "[::1]:9", "169.254.169.254:80", "10.0.0.1:80", "100.100.100.200:80", "0.0.0.0:9",

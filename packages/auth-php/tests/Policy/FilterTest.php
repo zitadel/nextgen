@@ -171,12 +171,11 @@ final class FilterTest extends McpTestCase
         foreach (self::visibility() as $name => $row) {
             yield 'developer choice: ' . self::named($name, $row) => [static fn(self $t) => $t->showsWhatTheDeveloperChooses(...$row)];
         }
-        $visibility = self::map(Vectors::file('mcp_gate')['visibility'] ?? null);
-        foreach (self::entries($visibility['lists'] ?? null) as $at => $case) {
-            yield 'list ' . $at . ': ' . json_encode($case['caller']) => [static fn(self $t) => $t->listsAsTheVector($case)];
+        foreach (Vectors::cases('mcp_gate', 'visibility.lists') as $at => [$case]) {
+            yield 'list ' . json_encode($case['caller']) . ' ' . $at => [static fn(self $t) => $t->listsAsTheVector($case)];
         }
-        foreach (self::entries($visibility['calls'] ?? null) as $at => $case) {
-            yield 'call ' . $at . ': ' . Vectors::text($case['name']) => [static fn(self $t) => $t->callsAsTheVector($case)];
+        foreach (Vectors::cases('mcp_gate', 'visibility.calls') as $at => [$case]) {
+            yield 'call ' . $at => [static fn(self $t) => $t->callsAsTheVector($case)];
         }
     }
 
@@ -189,12 +188,11 @@ final class FilterTest extends McpTestCase
     /** @return iterable<string, array{\Closure(self): void}> */
     public static function sharedPolicyVisibilityVectorsCases(): iterable
     {
-        $policy = self::map(Vectors::file('mcp_gate')['policy'] ?? null);
-        foreach (self::entries($policy['anonymousLists'] ?? null) as $at => $case) {
+        foreach (Vectors::cases('mcp_gate', 'policy.anonymousLists') as $at => [$case]) {
             yield 'list ' . $at => [static fn(self $t) => $t->listsUnderThePolicy($case)];
         }
-        foreach (self::entries($policy['anonymousCalls'] ?? null) as $at => $case) {
-            yield 'call ' . $at . ': ' . Vectors::text($case['name']) => [static fn(self $t) => $t->callsUnderThePolicy($case)];
+        foreach (Vectors::cases('mcp_gate', 'policy.anonymousCalls') as $at => [$case]) {
+            yield 'call ' . $at => [static fn(self $t) => $t->callsUnderThePolicy($case)];
         }
     }
 
@@ -207,10 +205,8 @@ final class FilterTest extends McpTestCase
     /** @return iterable<string, array{\Closure(self): void}> */
     public static function sharedMalformedVisibilityIsRefusedCases(): iterable
     {
-        $rules = self::map(Vectors::file('mcp_gate')['visibility'] ?? null)['malformed'] ?? null;
-        self::assertIsArray($rules);
-        foreach ($rules as $rule) {
-            yield (string) json_encode($rule) => [static fn(self $t) => $t->refusesTheMalformedRule($rule)];
+        foreach (Vectors::cases('mcp_gate', 'visibility.malformed') as $at => [$rule]) {
+            yield json_encode($rule) . ' ' . $at => [static fn(self $t) => $t->refusesTheMalformedRule($rule)];
         }
     }
 

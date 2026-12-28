@@ -248,10 +248,6 @@ func TestLogoutVectors(t *testing.T) {
 		Issuer   identifier.ZitadelIssuer
 		ClientID identifier.ZitadelClientID
 		JWKS     json.RawMessage
-		Cases    []struct {
-			Name, Token string
-			Accepted    bool
-		}
 	}
 	vectors.Load(t, "logout.json", &v)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(v.JWKS) }))
@@ -285,13 +281,17 @@ func TestLogoutVectors(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, c := range v.Cases {
+	type logoutCase struct {
+		Name, Token string
+		Accepted    bool
+	}
+	vectors.Each(t, "logout.json", "cases", func(t *testing.T, c logoutCase) {
 		w := httptest.NewRecorder()
 		receiver.ServeHTTP(w, post(c.Token))
 		if (w.Code == http.StatusOK) != c.Accepted {
 			t.Error(c.Name, w.Code)
 		}
-	}
+	})
 }
 
 func TestAHostedLogoutClearsTheCookieWhenTheServerIsDown(t *testing.T) {

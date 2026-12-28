@@ -154,23 +154,23 @@ func TestHostedDefaults(t *testing.T) {
 
 func TestLoginPathVectors(t *testing.T) {
 	t.Parallel()
-	var v struct {
-		LoginPaths struct{ Valid, Invalid []string }
-	}
-	vectors.Load(t, "hosted.json", &v)
 	base := config.ZitadelAuthConfig{Issuer: "https://id.example.com", ClientID: "app"}
-	for _, path := range v.LoginPaths.Valid {
+	vectors.Each(t, "hosted.json", "loginPaths.valid", func(t *testing.T, path string) {
 		c := base
 		c.LoginPath = path
 		if _, err := c.WithDefaults(); err != nil {
 			t.Errorf("%q: %v", path, err)
 		}
-	}
-	for _, path := range v.LoginPaths.Invalid {
+	})
+	vectors.Each(t, "hosted.json", "loginPaths.invalid", func(t *testing.T, path string) {
 		c := base
 		c.LoginPath = path
 		if path == "" {
-			continue // Empty means the default.
+			// Empty means the default.
+			if got, err := c.WithDefaults(); err != nil || got.LoginPath == "" {
+				t.Errorf("no default: %v", err)
+			}
+			return
 		}
 		if _, err := c.WithDefaults(); field(err) != "loginPath" {
 			t.Errorf("%q: %v", path, err)
@@ -178,23 +178,19 @@ func TestLoginPathVectors(t *testing.T) {
 		if _, ok := config.ParseLocalPath(path); ok {
 			t.Errorf("%q is accepted", path)
 		}
-	}
+	})
 }
 
 func TestSignInOptionVectors(t *testing.T) {
 	t.Parallel()
-	var v struct {
-		SignInOptions struct{ Valid, Invalid []config.ZitadelSignInOptions }
-	}
-	vectors.Load(t, "hosted.json", &v)
-	for _, o := range v.SignInOptions.Valid {
+	vectors.Each(t, "hosted.json", "signInOptions.valid", func(t *testing.T, o config.ZitadelSignInOptions) {
 		if err := o.Validate(); err != nil {
 			t.Error(o, err)
 		}
-	}
-	for _, o := range v.SignInOptions.Invalid {
+	})
+	vectors.Each(t, "hosted.json", "signInOptions.invalid", func(t *testing.T, o config.ZitadelSignInOptions) {
 		if err := o.Validate(); !errors.Is(err, failure.CodeConfigInvalid) {
 			t.Error(o, err)
 		}
-	}
+	})
 }

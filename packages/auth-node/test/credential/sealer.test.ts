@@ -1,9 +1,7 @@
-import { readFileSync } from "node:fs";
 import { ZitadelSealer, ZitadelSecret } from "../../src/credential/credential.ts";
+import { vectorFile, ran } from "../node/vectors.ts";
 
-const vectors = JSON.parse(
-  readFileSync(new URL("../../../auth-testdata/vectors/cookie.json", import.meta.url), "utf8"),
-) as {
+const vectors = vectorFile("cookie") as {
   readonly secret: string;
   readonly cases: readonly {
     readonly purpose: string;
@@ -15,10 +13,13 @@ const vectors = JSON.parse(
 const secrets = (letter: string) => ZitadelSecret.from(letter.repeat(32));
 
 describe("OpenSharedVectors", () => {
-  it.each(vectors.cases)("opens the value sealed for $purpose", async (one) => {
-    const sealer = new ZitadelSealer([ZitadelSecret.from(vectors.secret)]);
-    await expect(sealer.open(one.purpose, one.sealed)).resolves.toBe(one.plaintext);
-  });
+  it.each(vectors.cases)(
+    "opens the value sealed for $purpose",
+    ran(vectors.cases, async (one) => {
+      const sealer = new ZitadelSealer([ZitadelSecret.from(vectors.secret)]);
+      await expect(sealer.open(one.purpose, one.sealed)).resolves.toBe(one.plaintext);
+    }),
+  );
 });
 
 describe("SealerNeedsLongSecrets", () => {

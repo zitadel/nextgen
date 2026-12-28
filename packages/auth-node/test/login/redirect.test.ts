@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { ZitadelSealer, ZitadelSecret } from "../../src/credential/credential.ts";
 import {
   loginPageUrl,
@@ -7,13 +6,9 @@ import {
   ZitadelReturnTo,
 } from "../../src/login/redirect.ts";
 import { createServices } from "../../src/port/port.ts";
+import { passed, vectorFile as vectors, ran } from "../node/vectors.ts";
 
 const callback = "https://app.example.com/auth/callback";
-const vectors = <T>(name: string): T =>
-  JSON.parse(
-    readFileSync(new URL(`../../../auth-testdata/vectors/${name}.json`, import.meta.url), "utf8"),
-  ) as T;
-
 interface Payload {
   readonly name?: string;
   readonly sealed: string;
@@ -133,14 +128,20 @@ describe("ReturnToVectors", () => {
     refused: string[];
   }>("return_to");
 
-  it.each(file.safe)("accepts $value", ({ value, path }) => {
-    const result = ZitadelReturnTo.resolve(value, file.origin, "/fallback");
-    expect(new URL(result, file.origin).pathname).toBe(path);
-  });
+  it.each(file.safe)(
+    "accepts $value",
+    ran(file.safe, ({ value, path }) => {
+      const result = ZitadelReturnTo.resolve(value, file.origin, "/fallback");
+      expect(new URL(result, file.origin).pathname).toBe(path);
+    }),
+  );
 
-  it.each(file.refused)("refuses %j", (value) => {
-    expect(ZitadelReturnTo.resolve(value, file.origin, "/fallback")).toBe("/fallback");
-  });
+  it.each(file.refused)(
+    "refuses %j",
+    ran(file.refused, (value) => {
+      expect(ZitadelReturnTo.resolve(value, file.origin, "/fallback")).toBe("/fallback");
+    }),
+  );
 });
 
 describe("AttemptVectors", () => {
@@ -154,6 +155,8 @@ describe("AttemptVectors", () => {
       verifier: "verifier-1",
       assurance: { mfa: true, maxAgeSeconds: 300, acr: ["mfa"] },
     });
+    passed(file.payloads, payload);
+    passed(file.payloads, payload);
   });
 });
 
@@ -164,6 +167,8 @@ describe("ResourceVectorAttempt", () => {
     expect(list).toHaveLength(1);
     expect(list[0]?.resources).toHaveLength(2);
     expect(list[0]?.projects?.["https://payroll.example.com"]).toBe("287456");
+    passed(file.payloads, file.payloads[1] as Payload);
+    passed(file.payloads, file.payloads[1] as Payload);
   });
 });
 
@@ -180,14 +185,17 @@ const hosted = vectors<{
 }>("hosted");
 
 describe("LoginPageVectors", () => {
-  it.each(hosted.loginRedirects)("$name", (one) => {
-    const request = new URL(one.request, "https://app.example.com");
-    const page = loginPageUrl(one.loginPath, request, one.options);
-    expect(page.startsWith("/")).toBe(true);
-    const parsed = new URL(page, "https://app.example.com");
-    expect(parsed.pathname).toBe(one.path);
-    expect(Object.fromEntries(parsed.searchParams)).toEqual(one.query);
-  });
+  it.each(hosted.loginRedirects)(
+    "$name",
+    ran(hosted.loginRedirects, (one) => {
+      const request = new URL(one.request, "https://app.example.com");
+      const page = loginPageUrl(one.loginPath, request, one.options);
+      expect(page.startsWith("/")).toBe(true);
+      const parsed = new URL(page, "https://app.example.com");
+      expect(parsed.pathname).toBe(one.path);
+      expect(Object.fromEntries(parsed.searchParams)).toEqual(one.query);
+    }),
+  );
 
   it("never names another host in next", () => {
     const page = loginPageUrl("/login", new URL("https://app.example.com//evil.example"));
@@ -196,11 +204,17 @@ describe("LoginPageVectors", () => {
 });
 
 describe("PendingSignInVectors", () => {
-  it.each(hosted.pendingSignIn.pending)("has work for %j", (query) => {
-    expect(pendingSignIn(new URLSearchParams(query))).toBe(true);
-  });
+  it.each(hosted.pendingSignIn.pending)(
+    "has work for %j",
+    ran(hosted.pendingSignIn.pending, (query) => {
+      expect(pendingSignIn(new URLSearchParams(query))).toBe(true);
+    }),
+  );
 
-  it.each(hosted.pendingSignIn.none)("has none for %j", (query) => {
-    expect(pendingSignIn(new URLSearchParams(query))).toBe(false);
-  });
+  it.each(hosted.pendingSignIn.none)(
+    "has none for %j",
+    ran(hosted.pendingSignIn.none, (query) => {
+      expect(pendingSignIn(new URLSearchParams(query))).toBe(false);
+    }),
+  );
 });

@@ -122,7 +122,7 @@ export function refusal(error: unknown, problemDetails = false): ZitadelRefuse {
   }
   if (error.temporary) {
     return refuse(503, error.code, {
-      headers: { "retry-after": "1" },
+      headers: { "retry-after": "5" },
       problemDetails,
       cause: error,
     });

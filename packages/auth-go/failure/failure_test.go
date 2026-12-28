@@ -102,21 +102,20 @@ func TestParseChallengeWithoutBearer(t *testing.T) {
 
 func TestErrorVectors(t *testing.T) {
 	t.Parallel()
-	var v struct {
-		Codes []struct {
-			Code       failure.ZitadelErrorCode
-			Temporary  bool
-			HTTPStatus int
-		}
+	type codeCase struct {
+		Code       failure.ZitadelErrorCode
+		Temporary  bool
+		HTTPStatus int
 	}
-	vectors.Load(t, "errors.json", &v)
-	if len(v.Codes) != 20 {
-		t.Fatal(len(v.Codes))
-	}
-	for _, c := range v.Codes {
+	count := 0
+	vectors.Each(t, "errors.json", "codes", func(t *testing.T, c codeCase) {
+		count++
 		if c.Code.Temporary() != c.Temporary || c.Code.HTTPStatus() != c.HTTPStatus {
 			t.Error(c.Code, c.Code.Temporary(), c.Code.HTTPStatus())
 		}
+	})
+	if count != 20 {
+		t.Fatal(count)
 	}
 }
 
@@ -138,19 +137,16 @@ func TestChallengeVectors(t *testing.T) {
 			a.ResourceMetadata == b.ResourceMetadata && slices.Equal(a.Scope, b.Scope) &&
 			slices.Equal(a.ACRValues, b.ACRValues) && age(a.MaxAgeSeconds) == age(b.MaxAgeSeconds)
 	}
-	var v struct {
-		Build []struct {
-			Challenge challenge
-			Header    *string
-		}
-		Read []struct {
-			Headers   []string
-			Found     bool
-			Challenge challenge
-		}
+	type built struct {
+		Challenge challenge
+		Header    *string
 	}
-	vectors.Load(t, "challenge.json", &v)
-	for _, c := range v.Build {
+	type read struct {
+		Headers   []string
+		Found     bool
+		Challenge challenge
+	}
+	vectors.Each(t, "challenge.json", "build", func(t *testing.T, c built) {
 		in := c.Challenge
 		header := failure.ZitadelChallenge{Realm: in.Realm, Error: in.Error, ErrorDescription: in.ErrorDescription,
 			Scope: in.Scope, ACRValues: in.ACRValues, MaxAgeSeconds: in.MaxAgeSeconds, ResourceMetadata: in.ResourceMetadata}.String()
@@ -161,13 +157,13 @@ func TestChallengeVectors(t *testing.T) {
 		if !ok || !same(back, in) {
 			t.Error(header, back)
 		}
-	}
-	for _, c := range v.Read {
+	})
+	vectors.Each(t, "challenge.json", "read", func(t *testing.T, c read) {
 		got, ok := failure.ParseChallenge(c.Headers)
 		if ok != c.Found || ok && !same(got, c.Challenge) {
 			t.Error(c.Headers, ok, got)
 		}
-	}
+	})
 }
 
 func TestADPoPChallengeNamesTheAlgorithms(t *testing.T) {

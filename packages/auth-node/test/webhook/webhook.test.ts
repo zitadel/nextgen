@@ -1,12 +1,12 @@
 import { ZitadelAuthError } from "../../src/failure/failure.ts";
 import { ZitadelReplayGuard } from "../../src/proof/replay.ts";
-import { readFileSync } from "node:fs";
 import { createHmac } from "node:crypto";
 import { ZitadelSecret } from "../../src/credential/credential.ts";
 import { ZitadelJwt } from "../../src/jose/jose.ts";
 import { createServices } from "../../src/port/port.ts";
 import { fakeSigner, ZitadelFixedClock } from "../../src/testkit/fakes.ts";
 import { ZitadelWebhookVerifier } from "../../src/webhook/webhook.ts";
+import { vectorFile as vectors, ran } from "../node/vectors.ts";
 
 const key = "signing-key";
 
@@ -24,11 +24,6 @@ function setup(replay?: ZitadelReplayGuard) {
   };
   return { verifier, call };
 }
-
-const vectors = <T>(name: string): T =>
-  JSON.parse(
-    readFileSync(new URL(`../../../auth-testdata/vectors/${name}.json`, import.meta.url), "utf8"),
-  ) as T;
 
 const file = vectors<{
   secret: string;
@@ -200,21 +195,24 @@ describe("Verify", () => {
 });
 
 describe("WebhookVectors", () => {
-  it.each(file.cases)("$name", async ({ header, body, valid }) => {
-    const verifier = new ZitadelWebhookVerifier(
-      ZitadelSecret.from(file.secret),
-      createServices({ clock: { now: () => new Date(file.now * 1000) } }),
-      { toleranceSeconds: file.toleranceSeconds },
-    );
-    const request = new Request("https://app.example.com/hook", {
-      method: "POST",
-      body,
-      headers: { "zitadel-signature": header },
-    });
-    const passed = await verifier.verify(request).then(
-      () => true,
-      () => false,
-    );
-    expect(passed).toBe(valid);
-  });
+  it.each(file.cases)(
+    "$name",
+    ran(file.cases, async ({ header, body, valid }) => {
+      const verifier = new ZitadelWebhookVerifier(
+        ZitadelSecret.from(file.secret),
+        createServices({ clock: { now: () => new Date(file.now * 1000) } }),
+        { toleranceSeconds: file.toleranceSeconds },
+      );
+      const request = new Request("https://app.example.com/hook", {
+        method: "POST",
+        body,
+        headers: { "zitadel-signature": header },
+      });
+      const passed = await verifier.verify(request).then(
+        () => true,
+        () => false,
+      );
+      expect(passed).toBe(valid);
+    }),
+  );
 });

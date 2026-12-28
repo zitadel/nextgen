@@ -201,7 +201,7 @@ mod coaz_vectors {
     fn the_shared_expressions() {
         let vectors = crate::vectors::load("coaz.json");
         let (token, params) = (&vectors["token"], &vectors["params"]);
-        for case in vectors["expressions"].as_array().unwrap() {
+        for case in crate::vectors::cases("coaz.json", "expressions") {
             let expression = case["expression"].as_str().unwrap();
             let value = ZitadelCelSubset
                 .evaluate(expression, token, params)
@@ -211,6 +211,7 @@ mod coaz_vectors {
             } else {
                 assert_eq!(value.as_ref(), Some(&case["value"]), "{expression}");
             }
+            case.passed();
         }
     }
 
@@ -218,10 +219,11 @@ mod coaz_vectors {
     fn the_refused_expressions() {
         let vectors = crate::vectors::load("coaz.json");
         let (token, params) = (&vectors["token"], &vectors["params"]);
-        for expression in vectors["refused"].as_array().unwrap() {
-            let expression = expression.as_str().unwrap();
+        for case in crate::vectors::cases("coaz.json", "refused") {
+            let expression = case.as_str().unwrap();
             let value = ZitadelCelSubset.evaluate(expression, token, params);
             assert!(value.is_err(), "{expression}");
+            case.passed();
         }
     }
 }

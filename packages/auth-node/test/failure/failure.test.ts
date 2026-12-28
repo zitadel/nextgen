@@ -1,18 +1,22 @@
-import { refusal } from "../../src/guard/guard.ts";
-import { readFileSync } from "node:fs";
+import { ZitadelAuth } from "../../src/auth.ts";
+import { refusal, type ZitadelRefuse } from "../../src/guard/guard.ts";
+import { ZitadelAssuranceGuard } from "../../src/guard/guards.ts";
+import { ZitadelAudience, ZitadelScope } from "../../src/identifier/identifier.ts";
+import { ZitadelFakeIssuer } from "../../src/testkit/issuer.ts";
 import {
   ZitadelAuthError,
   ZitadelChallenge,
   ZitadelErrorCode,
   ZitadelProblem,
 } from "../../src/failure/failure.ts";
+import { vectorFile as vectors, ran } from "../node/vectors.ts";
 
-const vectors = <T>(name: string): T =>
-  JSON.parse(
-    readFileSync(new URL(`../../../auth-testdata/vectors/${name}.json`, import.meta.url), "utf8"),
-  ) as T;
-
-type CodeCase = { code: ZitadelErrorCode; temporary: boolean; httpStatus: number };
+type CodeCase = {
+  code: ZitadelErrorCode;
+  temporary: boolean;
+  httpStatus: number;
+  guard: { status: number; retryAfterSeconds?: number; challenge?: string };
+};
 const { codes } = vectors<{ codes: CodeCase[] }>("errors");
 type Parts = Record<string, unknown>;
 const file = vectors<{
@@ -158,34 +162,86 @@ describe("ParseChallengeWithoutBearer", () => {
   });
 });
 
+// The answer of a real guard that refuses with the code.
+async function challenged(code: ZitadelErrorCode): Promise<ZitadelRefuse> {
+  const issuer = await ZitadelFakeIssuer.create();
+  const auth = new ZitadelAuth(issuer.config(), { fetch: issuer.fetch, clock: issuer.clock });
+  const guard = auth
+    .resource("https://orders.example.com" as never, {
+      audiences: [ZitadelAudience.from(issuer.clientId)],
+      scopes: [ZitadelScope.from("orders:read")],
+    })
+    .guard();
+  const claims: Record<string, unknown> = { scope: "orders:read" };
+  if (code === "token_expired") {
+    claims.exp = 1;
+  }
+  if (code === "permission_missing") {
+    claims.scope = "other";
+  }
+  const token = code === "token_invalid" ? "junk" : await issuer.token(claims);
+  const request = new Request("https://orders.example.com/", {
+    headers: { authorization: `Bearer ${token}` },
+  });
+  const stepUp = new ZitadelAssuranceGuard(
+    guard,
+    { clock: issuer.clock, leewaySeconds: 60, mfaAcrValues: ["mfa"] } as never,
+    { mfa: true },
+  );
+  const result = await (code === "assurance_required" ? stepUp : guard).decide(request);
+  return result as ZitadelRefuse;
+}
+
 describe("ErrorVectors", () => {
   it("has the same codes", () => {
     expect(Object.values(ZitadelErrorCode).sort()).toEqual(codes.map((one) => one.code).sort());
   });
 
-  it.each(codes)("$code", ({ code, temporary, httpStatus }) => {
-    const error = new ZitadelAuthError(code, {} as never);
-    expect({ temporary: error.temporary, httpStatus: refusal(error).status }).toEqual({
-      temporary,
-      httpStatus,
-    });
-  });
+  it.each(codes)(
+    "$code",
+    ran(codes, async ({ code, temporary, httpStatus, guard }) => {
+      const error = new ZitadelAuthError(code, {} as never);
+      const answer = refusal(error);
+      expect({
+        temporary: error.temporary,
+        httpStatus: error.httpStatus,
+        status: answer.status,
+        retryAfter: answer.headers.get("retry-after"),
+      }).toEqual({
+        temporary,
+        httpStatus,
+        status: guard.status,
+        retryAfter: guard.retryAfterSeconds?.toString() ?? null,
+      });
+      if (guard.challenge !== undefined) {
+        const refused = await challenged(code);
+        expect([refused.status, refused.code]).toEqual([guard.status, code]);
+        expect(refused.headers.get("www-authenticate")).toContain(`error="${guard.challenge}"`);
+      }
+    }),
+  );
 });
 
 describe("ChallengeVectors", () => {
-  it.each(file.build)("builds $header", ({ challenge, header }) => {
-    const built = new ZitadelChallenge(challenge).toString();
-    expect(built).toBe(header ?? built);
-    expect(ZitadelChallenge.parse(built)).toMatchObject(challenge);
-  });
+  it.each(file.build)(
+    "builds $header",
+    ran(file.build, ({ challenge, header }) => {
+      const built = new ZitadelChallenge(challenge).toString();
+      expect(built).toBe(header ?? built);
+      expect(ZitadelChallenge.parse(built)).toMatchObject(challenge);
+    }),
+  );
 
-  it.each(file.read)("reads $headers", ({ headers, found, challenge }) => {
-    const read = ZitadelChallenge.parse(headers);
-    expect(read !== undefined).toBe(found);
-    if (found) {
-      expect(read).toMatchObject(challenge as Parts);
-    }
-  });
+  it.each(file.read)(
+    "reads $headers",
+    ran(file.read, ({ headers, found, challenge }) => {
+      const read = ZitadelChallenge.parse(headers);
+      expect(read !== undefined).toBe(found);
+      if (found) {
+        expect(read).toMatchObject(challenge as Parts);
+      }
+    }),
+  );
 });
 
 describe("ADPoPChallengeNamesTheAlgorithms", () => {

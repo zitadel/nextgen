@@ -1,14 +1,13 @@
 package credential_test
 
 import (
-	"encoding/json"
 	"errors"
-	"os"
 	"strings"
 	"testing"
 
 	"go.zitadel.com/auth/credential"
 	"go.zitadel.com/auth/failure"
+	"go.zitadel.com/auth/internal/vectors"
 )
 
 func secret(t *testing.T, c string) credential.ZitadelSecret {
@@ -71,26 +70,17 @@ func TestSealerNeedsLongSecrets(t *testing.T) {
 // The vectors are read by all four libraries.
 func TestOpenSharedVectors(t *testing.T) {
 	t.Parallel()
-	raw, err := os.ReadFile("../../auth-testdata/vectors/cookie.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var vectors struct {
-		Secret string
-		Cases  []struct{ Purpose, Plaintext, Sealed string }
-	}
-	if err := json.Unmarshal(raw, &vectors); err != nil || len(vectors.Cases) == 0 {
-		t.Fatal(err)
-	}
-	secret, _ := credential.NewSecret(vectors.Secret)
+	var shared struct{ Secret string }
+	vectors.Load(t, "cookie.json", &shared)
+	secret, _ := credential.NewSecret(shared.Secret)
 	sealer, err := credential.NewSealer([]credential.ZitadelSecret{secret})
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, c := range vectors.Cases {
+	vectors.Each(t, "cookie.json", "cases", func(t *testing.T, c struct{ Purpose, Plaintext, Sealed string }) {
 		got, err := sealer.Open(c.Purpose, c.Sealed)
 		if err != nil || string(got) != c.Plaintext {
 			t.Error(c.Purpose, string(got), err)
 		}
-	}
+	})
 }

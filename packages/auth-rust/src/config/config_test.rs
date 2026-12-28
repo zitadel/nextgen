@@ -270,27 +270,27 @@ fn hosted_defaults() {
 
 #[test]
 fn login_path_vectors() {
-    let vectors = crate::vectors::load("hosted.json");
     for (kind, valid) in [("valid", true), ("invalid", false)] {
-        for path in vectors["loginPaths"][kind].as_array().unwrap() {
-            let path = path.as_str().unwrap();
+        for case in crate::vectors::cases("hosted.json", &format!("loginPaths.{kind}")) {
+            let path = case.as_str().unwrap();
             let result = hosted().login_path(path).check_hosted();
             assert_eq!(result.is_ok(), valid, "{path:?}");
+            case.passed();
         }
     }
 }
 
 #[test]
 fn sign_in_option_vectors() {
-    let vectors = crate::vectors::load("hosted.json");
     for (kind, valid) in [("valid", true), ("invalid", false)] {
-        for case in vectors["signInOptions"][kind].as_array().unwrap() {
+        for case in crate::vectors::cases("hosted.json", &format!("signInOptions.{kind}")) {
             let text = |name: &str| case[name].as_str().unwrap_or_default();
             let options = ZitadelSignInOptions::new()
                 .account_name(text("accountName"))
                 .flow_purpose(text("flowPurpose"))
                 .team_id(text("teamId"));
             assert_eq!(options.validate().is_ok(), valid, "{case}");
+            case.passed();
         }
     }
 }

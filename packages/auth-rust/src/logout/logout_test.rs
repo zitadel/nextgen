@@ -408,7 +408,7 @@ async fn logout_vectors() {
         services,
         60,
     );
-    for case in vectors["cases"].as_array().unwrap() {
+    for case in crate::vectors::cases("logout.json", "cases") {
         let token = case["token"].as_str().unwrap();
         let status = receiver.receive(post(token)).await.status();
         assert_eq!(
@@ -417,6 +417,7 @@ async fn logout_vectors() {
             "{}",
             case["name"]
         );
+        case.passed();
     }
 }
 

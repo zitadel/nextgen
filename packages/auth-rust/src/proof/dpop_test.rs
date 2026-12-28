@@ -100,21 +100,22 @@ fn name(outcome: &std::result::Result<HeaderMap, Box<Refused>>) -> &'static str 
 
 #[tokio::test]
 async fn dpop_vectors() {
-    let vectors = vectors();
     let mut wrong = Vec::new();
-    for case in vectors["cases"].as_array().unwrap() {
+    for case in crate::vectors::cases("dpop.json", "cases") {
         let clock = Arc::new(ZitadelFixedClock::at(case["now"].as_u64().unwrap()));
         let parts = received(
-            text(case, "method"),
-            text(case, "url"),
-            text(case, "token"),
-            text(case, "proof"),
+            text(&case, "method"),
+            text(&case, "url"),
+            text(&case, "token"),
+            text(&case, "proof"),
         );
         let outcome = checker(&clock)
-            .examine(&parts, &bound_to(text(case, "jkt")))
+            .examine(&parts, &bound_to(text(&case, "jkt")))
             .await;
-        if name(&outcome) != text(case, "result") {
-            wrong.push(format!("{}: {}", text(case, "name"), name(&outcome)));
+        if name(&outcome) == text(&case, "result") {
+            case.passed();
+        } else {
+            wrong.push(format!("{}: {}", text(&case, "name"), name(&outcome)));
         }
     }
     assert!(wrong.is_empty(), "{wrong:#?}");
@@ -166,18 +167,19 @@ async fn dpop_sender() {
 #[tokio::test]
 async fn dpop_targets() {
     let sender = sender(&clock());
-    for target in vectors()["targets"].as_array().unwrap() {
-        let request = http::Request::get(text(target, "address"))
+    for target in crate::vectors::cases("dpop.json", "targets") {
+        let request = http::Request::get(text(&target, "address"))
             .body(Bytes::new())
             .unwrap();
         let out = sender.prove(request, None, None).await.unwrap();
         let signed = ZitadelJwt::parse(out.headers()["dpop"].to_str().unwrap()).unwrap();
         assert_eq!(
             signed.unverified_claims().string("htu"),
-            Some(text(target, "htu")),
+            Some(text(&target, "htu")),
             "{}",
-            text(target, "address")
+            text(&target, "address")
         );
+        target.passed();
     }
 }
 

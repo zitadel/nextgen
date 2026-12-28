@@ -2,7 +2,6 @@ package guard
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"net/url"
 	"reflect"
@@ -115,7 +114,7 @@ func sessionResult(p ZitadelGuardParts, r *http.Request) (result ZitadelGuardRes
 			s, found, cookies, err = p.Sessions.Fresh(r)
 		}
 		if err != nil {
-			return Refuse(http.StatusServiceUnavailable, codeOf(err), WithCause(err), WithHeader("Retry-After", "5")), true
+			return Refuse(codeOf(err).HTTPStatus(), codeOf(err), WithCause(err)), true
 		}
 		if !found {
 			return ZitadelGuardResult{cookies: cookies}, false
@@ -211,11 +210,7 @@ func startLogin(p ZitadelGuardParts, r *http.Request, assurance authorize.Zitade
 		ReturnTo: returnTo.String(), Assurance: assurance, Previous: r.Cookies(),
 	})
 	if err != nil {
-		status := http.StatusServiceUnavailable
-		if errors.Is(err, failure.CodeConfigInvalid) {
-			status = http.StatusInternalServerError
-		}
-		return Refuse(status, codeOf(err), WithCause(err))
+		return Refuse(codeOf(err).HTTPStatus(), codeOf(err), WithCause(err))
 	}
 	return Redirect(redirectTo)
 }

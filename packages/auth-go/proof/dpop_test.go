@@ -31,8 +31,6 @@ type dpopVectors struct {
 	PrivateKey        json.RawMessage
 	Thumbprint, Token string
 	Ath               string
-	Cases             []dpopCase
-	Targets           []struct{ Address, Htu string }
 }
 
 func loadDPoP(t *testing.T) dpopVectors {
@@ -80,13 +78,13 @@ func challengeName(err error) string {
 
 func TestDPoPVectors(t *testing.T) {
 	t.Parallel()
-	for _, c := range loadDPoP(t).Cases {
+	vectors.Each(t, "dpop.json", "cases", func(t *testing.T, c dpopCase) {
 		clock := func() time.Time { return time.Unix(c.Now, 0) }
 		_, err := checker(t, clock).Check(dpopRequest(c.Method, c.URL, c.Token, c.Proof), boundTo(c.JKT))
 		if got := challengeName(err); got != c.Result {
 			t.Error(c.Name, got, err)
 		}
-	}
+	})
 }
 
 func dpopSender(t *testing.T, clock func() time.Time) *proof.ZitadelDPoPSender {
@@ -158,7 +156,7 @@ func TestDPoPSender(t *testing.T) {
 func TestDPoPTargets(t *testing.T) {
 	t.Parallel()
 	sender := dpopSender(t, time.Now)
-	for _, target := range loadDPoP(t).Targets {
+	vectors.Each(t, "dpop.json", "targets", func(t *testing.T, target struct{ Address, Htu string }) {
 		r, err := http.NewRequest(http.MethodGet, target.Address, nil)
 		if err != nil {
 			t.Fatal(err)
@@ -171,7 +169,7 @@ func TestDPoPTargets(t *testing.T) {
 		if got := signed.Claims.String("htu"); got != target.Htu {
 			t.Error(target.Address, got)
 		}
-	}
+	})
 }
 
 // bound is a fresh request with a valid proof of the key of the vectors.

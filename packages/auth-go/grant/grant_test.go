@@ -196,23 +196,20 @@ func TestRenewTwoAPIsWithOneUseRefreshTokens(t *testing.T) {
 
 func TestRefreshVectors(t *testing.T) {
 	t.Parallel()
-	var v struct {
-		Cases []struct {
-			Name   string
-			Status int
-			Body   json.RawMessage
-			Error  failure.ZitadelErrorCode
-		}
+	type refreshCase struct {
+		Name   string
+		Status int
+		Body   json.RawMessage
+		Error  failure.ZitadelErrorCode
 	}
-	vectors.Load(t, "refresh.json", &v)
 	old, _ := credential.NewRefreshToken("old")
-	for _, c := range v.Cases {
+	vectors.Each(t, "refresh.json", "cases", func(t *testing.T, c refreshCase) {
 		r := renewer(t, func(w http.ResponseWriter, _ *http.Request) { answer(w, c.Status, string(c.Body)) })
 		_, err := r.Renew(t.Context(), grant.ZitadelRefreshGrant{RefreshToken: old})
 		if c.Error == "" && err != nil || c.Error != "" && !errors.Is(err, c.Error) {
 			t.Error(c.Name, err)
 		}
-	}
+	})
 }
 
 func dpopClient(t *testing.T, algorithms []string, h http.HandlerFunc) *grant.ZitadelTokenClient {

@@ -505,8 +505,7 @@ async fn only_zitadel_v4_names_the_project_and_replaces_the_access_token() {
 
 #[tokio::test]
 async fn resource_vector_audiences() {
-    let vectors = crate::vectors::load("resources.json");
-    for case in vectors["audience"].as_array().unwrap() {
+    for case in crate::vectors::cases("resources.json", "audience") {
         let dialect: &dyn ZitadelDialect = if case["dialect"] == "v5" {
             &ZitadelV5Dialect
         } else {
@@ -521,6 +520,7 @@ async fn resource_vector_audiences() {
             "{}",
             case["name"]
         );
+        case.passed();
     }
 }
 

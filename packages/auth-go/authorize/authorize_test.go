@@ -120,13 +120,9 @@ func TestAssuranceHasOneJSONForm(t *testing.T) {
 
 func TestPKCEVectors(t *testing.T) {
 	t.Parallel()
-	var v struct {
-		Cases []struct{ Verifier, Challenge string }
-	}
-	vectors.Load(t, "pkce.json", &v)
-	for _, c := range v.Cases {
+	vectors.Each(t, "pkce.json", "cases", func(t *testing.T, c struct{ Verifier, Challenge string }) {
 		if got := authorize.Challenge(c.Verifier); got != c.Challenge {
 			t.Error(c.Verifier, got)
 		}
-	}
+	})
 }

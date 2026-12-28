@@ -265,7 +265,7 @@ impl ZitadelGuard for ZitadelLoginGuard {
                 ZitadelGuardResult::refuse(ZitadelAuthError::login_required(None)),
                 cleared,
             ),
-            Err(error) if self.sessions.is_hosted() => unavailable(error),
+            Err(error) if self.sessions.is_hosted() => ZitadelGuardResult::refuse(error),
             Err(error) => ZitadelGuardResult::refuse(error),
         }
     }
@@ -341,18 +341,6 @@ impl ZitadelGuard for ZitadelSignedOutGuard {
 /// True for the same page, with or without a slash at the end.
 fn same_path(one: &str, other: &str) -> bool {
     one.trim_end_matches('/') == other.trim_end_matches('/')
-}
-
-/// The refusal of a guard when ZITADEL did not say whether the session is live.
-fn unavailable(error: ZitadelAuthError) -> ZitadelGuardResult {
-    let outage = matches!(error, ZitadelAuthError::ServerUnavailable { .. });
-    let mut refuse = ZitadelRefuse::from(error);
-    if outage {
-        refuse
-            .headers
-            .insert(http::header::RETRY_AFTER, HeaderValue::from_static("5"));
-    }
-    ZitadelGuardResult::Refuse(refuse)
 }
 
 /// Refuses a write that a browser sends for another origin. A browser adds the cookie of a
@@ -883,7 +871,7 @@ impl ZitadelGuard for ZitadelRejectGuard {
                     .as_ref()
                     .is_some_and(ZitadelSessions::is_hosted) =>
             {
-                unavailable(error)
+                ZitadelGuardResult::refuse(error)
             }
             Err(error) => ZitadelGuardResult::refuse(error),
         }

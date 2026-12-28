@@ -9,7 +9,6 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use Zitadel\Auth\Config\ZitadelAuthConfig;
-use Zitadel\Auth\Internal\Json;
 use Zitadel\Auth\Tests\AuthTestCase;
 use Zitadel\Auth\Tests\HostedFixture;
 use Zitadel\Auth\Tests\Vectors;
@@ -175,13 +174,12 @@ final class ProxyTest extends AuthTestCase
 
     public function testProxyPathVectors(): void
     {
-        $paths = Json::map(Vectors::file('hosted')['proxyPaths']) ?? [];
-        foreach (Json::strings($paths['forwarded'] ?? null) as $path) {
+        foreach (Vectors::eachText('hosted', 'proxyPaths.forwarded') as $path) {
             $before = count($this->server()->requests);
             $this->pass('GET', $path);
             self::assertCount($before + 1, $this->server()->requests, $path);
         }
-        foreach (Json::strings($paths['refused'] ?? null) as $path) {
+        foreach (Vectors::eachText('hosted', 'proxyPaths.refused') as $path) {
             $before = count($this->server()->requests);
             self::assertSame(404, $this->pass('GET', $path)->getStatusCode(), $path);
             self::assertCount($before, $this->server()->requests, $path);

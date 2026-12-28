@@ -138,12 +138,10 @@ func TestSharedErrorCodesMatchTheVectors(t *testing.T) {
 	if err := json.Unmarshal(raw, &parity); err != nil {
 		t.Fatal(err)
 	}
-	var v struct{ Codes []struct{ Code string } }
-	vectors.Load(t, "errors.json", &v)
 	var codes []string
-	for _, c := range v.Codes {
+	vectors.Each(t, "errors.json", "codes", func(_ *testing.T, c struct{ Code string }) {
 		codes = append(codes, c.Code)
-	}
+	})
 	if !slices.Equal(codes, parity.Shared.ErrorCodes) {
 		t.Fatal(parity.Shared.ErrorCodes)
 	}
@@ -227,7 +225,8 @@ func TestSharedNamesMatchParity(t *testing.T) {
 func TestSharedCookieVectorsMatchTheCode(t *testing.T) {
 	t.Parallel()
 	var v struct {
-		Names    map[string]string
+		Names map[string]string
+		// Purposes is data, not a list of cases.
 		Purposes []string
 	}
 	vectors.Load(t, "cookie.json", &v)

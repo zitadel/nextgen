@@ -24,10 +24,13 @@ use Zitadel\Auth\Proof\ZitadelHttpSignatureChecker;
 use Zitadel\Auth\Proof\ZitadelHttpSignatureSender;
 use Zitadel\Auth\Proof\ZitadelReplayGuard;
 use Zitadel\Auth\Testkit\ZitadelFixedClock;
+use Zitadel\Auth\Tests\RecordsVectors;
 use Zitadel\Auth\Tests\Vectors;
 
 final class SignatureTest extends TestCase
 {
+    use RecordsVectors;
+
     #[DataProvider('signatureCases')]
     public function testSignature(\Closure $case): void
     {

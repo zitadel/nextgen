@@ -1065,8 +1065,8 @@ mod mcp_vectors {
 
     #[tokio::test]
     async fn the_shared_cases() {
-        let (vectors, world, tokens) = fixture().await;
-        for case in vectors["cases"].as_array().unwrap() {
+        let (_, world, tokens) = fixture().await;
+        for case in crate::vectors::cases("mcp.json", "cases") {
             let body = if let Some(text) = case["requestBase64"].as_str() {
                 crate::jose::decode_standard(text).unwrap()
             } else if let Some(text) = case["request"].as_str() {
@@ -1084,17 +1084,19 @@ mod mcp_vectors {
             if let Some(part) = case["contains"].as_str() {
                 assert!(text.contains(part), "{}: {text}", case["name"]);
             }
+            case.passed();
         }
     }
 
     #[tokio::test]
     async fn the_malformed_rules() {
-        let (vectors, world, tokens) = fixture().await;
-        let malformed = vectors["malformedRules"].as_array().unwrap();
-        for (i, rule) in malformed.iter().enumerate() {
+        let (_, world, tokens) = fixture().await;
+        let malformed = crate::vectors::cases("mcp.json", "malformedRules");
+        for (i, rule) in malformed.into_iter().enumerate() {
             let body = call(&format!("malformed{i}"), &json!({}));
             let (status, text) = world.send(Some(&tokens["boss"]), body).await;
             assert_eq!(status, 500, "{rule}: {text}");
+            rule.passed();
         }
     }
 }
@@ -1955,7 +1957,7 @@ async fn sessions_without_a_token_are_bounded() {
 #[tokio::test]
 async fn shared_session_vectors() {
     let vectors = shared();
-    for case in vectors["sessions"].as_array().unwrap() {
+    for case in crate::vectors::cases("mcp_gate.json", "sessions") {
         let world = guarded(true, None);
         let tokens = tokens(&world, &vectors).await;
         let id = world.open(of(&tokens, &case["opener"])).await;
@@ -1969,6 +1971,7 @@ async fn shared_session_vectors() {
             let status = world.step(token, "POST", &id, &body).await;
             assert_eq!(u64::from(status), step["status"], "{} {i}", case["name"]);
         }
+        case.passed();
     }
 }
 
@@ -1987,7 +1990,8 @@ async fn shared_uri_vectors() {
         rules.push((uri.clone(), access));
         todos.resources.insert(uri.clone(), json!({}));
     }
-    for template in uris["templates"].as_array().unwrap() {
+    let templates = crate::vectors::cases("mcp_gate.json", "uris.templates");
+    for template in &templates {
         let template = template.as_str().unwrap().to_owned();
         rules.push((template.clone(), ZitadelPolicy::new()));
         todos.templates.insert(template, json!({}));
@@ -1995,7 +1999,7 @@ async fn shared_uri_vectors() {
     todos.rules = rules;
     let world = world(todos, false, |b| b);
     let tokens = tokens(&world, &vectors).await;
-    for case in uris["cases"].as_array().unwrap() {
+    for case in crate::vectors::cases("mcp_gate.json", "uris.cases") {
         let uri = case["uri"].as_str().unwrap();
         let (status, text) = world.send(of(&tokens, &case["caller"]), read(uri)).await;
         assert_eq!(u64::from(status), case["status"], "{case}: {text}");
@@ -2003,12 +2007,14 @@ async fn shared_uri_vectors() {
             status != 200 || text.contains("\"result\""),
             "{case}: {text}"
         );
+        case.passed();
     }
+    templates.iter().for_each(crate::vectors::Case::passed);
 }
 
 #[tokio::test]
 async fn shared_address_vectors() {
-    for case in shared()["addresses"].as_array().unwrap() {
+    for case in crate::vectors::cases("mcp_gate.json", "addresses") {
         let text = |key: &str| case[key].as_str().unwrap();
         let allowed: Vec<Url> = serde_json::from_value(case["allowed"].clone()).unwrap();
         let world = world(Todos::default(), false, |b| {
@@ -2024,6 +2030,7 @@ async fn shared_address_vectors() {
             .request("OPTIONS", "/mcp", None, &headers, Vec::new())
             .await;
         assert_eq!(u64::from(status), case["status"], "{case}");
+        case.passed();
     }
 }
 
@@ -2065,7 +2072,7 @@ async fn shared_no_anonymous_listing_vectors() {
 #[tokio::test]
 async fn a_caller_without_a_token_reads_and_ends_its_session() {
     let vectors = shared();
-    for case in vectors["streams"].as_array().unwrap() {
+    for case in crate::vectors::cases("mcp_gate.json", "streams") {
         let world = guarded(true, None);
         let tokens = tokens(&world, &vectors).await;
         let id = world.open(of(&tokens, &case["opener"])).await;
@@ -2075,6 +2082,7 @@ async fn a_caller_without_a_token_reads_and_ends_its_session() {
             .step(of(&tokens, &case["caller"]), method, &id, "")
             .await;
         assert_eq!(u64::from(status), case["status"], "{case}");
+        case.passed();
     }
     let names: BTreeSet<_> = vectors["streams"]
         .as_array()

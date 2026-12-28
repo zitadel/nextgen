@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import {
   ZitadelPublicCredential,
   ZitadelSealer,
@@ -21,6 +20,7 @@ import { ZitadelAccessToken } from "../../src/credential/token.ts";
 import { ZitadelDPoPSender } from "../../src/proof/dpop.ts";
 import { fakeSigner } from "../../src/testkit/fakes.ts";
 import { ZitadelFakeIssuer } from "../../src/testkit/issuer.ts";
+import { vectorFile as vectors, ran } from "../node/vectors.ts";
 
 async function setup() {
   const issuer = await ZitadelFakeIssuer.create();
@@ -48,11 +48,6 @@ async function setup() {
 
 const text = async (grant: { parameters(): Promise<URLSearchParams> }) =>
   (await grant.parameters()).toString();
-
-const vectors = <T>(name: string): T =>
-  JSON.parse(
-    readFileSync(new URL(`../../../auth-testdata/vectors/${name}.json`, import.meta.url), "utf8"),
-  ) as T;
 
 type Case = { name: string; status: number; body: unknown; error: string | null };
 
@@ -303,16 +298,21 @@ describe("RenewTwoAPIsWithOneUseRefreshTokens", () => {
   });
 });
 
+const refreshes = vectors<{ cases: Case[] }>("refresh").cases;
+
 describe("RefreshVectors", () => {
-  it.each(vectors<{ cases: Case[] }>("refresh").cases)("$name", async (one) => {
-    const { issuer, renewer, set } = await setup();
-    issuer.answers.set("/token", () => Response.json(one.body, { status: one.status }));
-    const code = await renewer.renew(set).then(
-      () => null,
-      (error: { code: string }) => error.code,
-    );
-    expect(code).toBe(one.error);
-  });
+  it.each(refreshes)(
+    "$name",
+    ran(refreshes, async (one) => {
+      const { issuer, renewer, set } = await setup();
+      issuer.answers.set("/token", () => Response.json(one.body, { status: one.status }));
+      const code = await renewer.renew(set).then(
+        () => null,
+        (error: { code: string }) => error.code,
+      );
+      expect(code).toBe(one.error);
+    }),
+  );
 });
 
 async function dpopClient(

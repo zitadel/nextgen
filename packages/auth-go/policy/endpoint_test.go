@@ -19,6 +19,7 @@ import (
 	"maps"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -328,13 +329,8 @@ func TestMCPVectors(t *testing.T) {
 			Roles, Scopes []string
 			MFA           bool
 		}
+		// MalformedRules sets up the server; the check records each one.
 		MalformedRules []any
-		Cases          []struct {
-			Name, Request, Contains, Caller string
-			RequestBase64                   []byte
-			Body                            json.RawMessage
-			Status                          int
-		}
 	}
 	vectors.Load(t, "mcp.json", &v)
 	rules := map[string]mcp.Meta{}
@@ -382,7 +378,17 @@ func TestMCPVectors(t *testing.T) {
 		}
 		tokens[name] = w.issuer.Token(testkit.NewFakeUser(identifier.ZitadelUserID(name), options...), identifier.ZitadelResourceURL(w.api))
 	}
-	for _, c := range v.Cases {
+	type mcpCase struct {
+		Name, Request, Contains, Caller string
+		RequestBase64                   []byte
+		Body                            json.RawMessage
+		Status                          int
+	}
+	vectors.Each(t, "mcp.json", "cases", func(t *testing.T, c mcpCase) {
+		token, known := tokens[c.Caller]
+		if !known {
+			t.Fatal("unknown caller", c.Caller)
+		}
 		body := c.Request
 		if body == "" {
 			body = string(c.Body)
@@ -390,15 +396,17 @@ func TestMCPVectors(t *testing.T) {
 		if c.RequestBase64 != nil {
 			body = string(c.RequestBase64)
 		}
-		res, out := w.send(t, tokens[c.Caller], body)
+		res, out := w.send(t, token, body)
 		if res.StatusCode != c.Status || !strings.Contains(out+res.Header.Get("WWW-Authenticate"), c.Contains) {
 			t.Error(c.Name, res.StatusCode, res.Header.Get("WWW-Authenticate"), out)
 		}
-	}
-	for i := range v.MalformedRules {
-		if res, out := w.send(t, tokens["boss"], call(fmt.Sprintf("malformed%d", i), "")); res.StatusCode != http.StatusInternalServerError {
-			t.Error(v.MalformedRules[i], res.StatusCode, out)
-		}
+	})
+	for i, rule := range v.MalformedRules {
+		vectors.One(t, "mcp.json", "malformedRules", strconv.Itoa(i), func(t *testing.T, _ any) {
+			if res, out := w.send(t, tokens["boss"], call(fmt.Sprintf("malformed%d", i), "")); res.StatusCode != http.StatusInternalServerError {
+				t.Error(rule, res.StatusCode, out)
+			}
+		})
 	}
 }
 
@@ -894,59 +902,46 @@ type endpointVectors struct {
 	}
 	Visibility struct {
 		Entries map[string]map[string]any
-		Lists   []struct {
-			VisibleToEveryone bool
-			Caller            string
-			Names             []string
-		}
-		Calls []struct {
-			Caller, Name string
-			Status       int
-		}
-		Malformed []map[string]any
 	}
 	Policy struct {
 		Entries map[string]struct {
 			Rule   map[string]any
 			Mapped bool
 		}
-		AnonymousLists []struct {
-			VisibleToEveryone bool
-			Names             []string
-		}
-		AnonymousCalls []struct {
-			Name   string
-			Status int
-		}
-	}
-	Sessions []struct {
-		Name, Opener string
-		Requests     []struct {
-			Caller, Method string
-			Status         int
-		}
-	}
-	Streams []struct {
-		Opener, Caller, Method string
-		Status                 int
 	}
 	URIs struct {
 		Resources map[string]map[string]any
+		// Templates set up the server, they are not cases.
 		Templates []string
-		Cases     []struct {
-			Caller, URI string
-			Status      int
-		}
 	}
 	NoAnonymousListing struct {
 		Method string
 		Status int
 	}
-	Addresses []struct {
-		Resource, Host, Origin string
-		Allowed                []string
-		Status                 int
+}
+
+type sessionCase struct {
+	Name, Opener string
+	Requests     []struct {
+		Caller, Method string
+		Status         int
 	}
+}
+
+type streamCase struct {
+	Opener, Caller, Method string
+	Status                 int
+}
+
+type addressCase struct {
+	Resource, Host, Origin string
+	Allowed                []string
+	Status                 int
+}
+
+type uriCase struct {
+	Caller, URI string
+	Status      int
 }
 
 func loadEndpointVectors(t *testing.T) endpointVectors {
@@ -954,6 +949,16 @@ func loadEndpointVectors(t *testing.T) endpointVectors {
 	var v endpointVectors
 	vectors.Load(t, "mcp_gate.json", &v)
 	return v
+}
+
+// token is the token of a caller of the vectors. The empty name is nobody.
+func token(t *testing.T, tokens map[string]string, caller string) string {
+	t.Helper()
+	found, known := tokens[caller]
+	if !known {
+		t.Fatal("unknown caller", caller)
+	}
+	return found
 }
 
 func (v endpointVectors) tokens(w world) map[string]string {
@@ -974,26 +979,26 @@ func (v endpointVectors) tokens(w world) map[string]string {
 func TestSharedSessionVectors(t *testing.T) {
 	t.Parallel()
 	v := loadEndpointVectors(t)
-	for _, c := range v.Sessions {
+	vectors.Each(t, "mcp_gate.json", "sessions", func(t *testing.T, c sessionCase) {
 		w := guarded(t, false, nil)
 		tokens := v.tokens(w)
-		res, out := w.send(t, tokens[c.Opener], initialize)
+		res, out := w.send(t, token(t, tokens, c.Opener), initialize)
 		id := res.Header.Get("Mcp-Session-Id")
 		if id == "" {
 			t.Fatal(c.Name, res.StatusCode, out)
 		}
 		header := map[string]string{"Mcp-Session-Id": id}
-		w.do(t, http.MethodPost, tokens[c.Opener], `{"jsonrpc":"2.0","method":"notifications/initialized"}`, header)
+		w.do(t, http.MethodPost, token(t, tokens, c.Opener), `{"jsonrpc":"2.0","method":"notifications/initialized"}`, header)
 		for i, r := range c.Requests {
 			body := rpc("tools/list", `{}`)
 			if r.Method == "tools/call" {
 				body = call("plain", "")
 			}
-			if res, out := w.do(t, http.MethodPost, tokens[r.Caller], body, header); res.StatusCode != r.Status {
+			if res, out := w.do(t, http.MethodPost, token(t, tokens, r.Caller), body, header); res.StatusCode != r.Status {
 				t.Error(c.Name, i, res.StatusCode, out)
 			}
 		}
-	}
+	})
 }
 
 func TestSharedURIVectors(t *testing.T) {
@@ -1015,12 +1020,12 @@ func TestSharedURIVectors(t *testing.T) {
 		}
 	})
 	tokens := v.tokens(w)
-	for _, c := range v.URIs.Cases {
-		res, out := w.send(t, tokens[c.Caller], rpc("resources/read", `{"uri":"`+c.URI+`"}`))
+	vectors.Each(t, "mcp_gate.json", "uris.cases", func(t *testing.T, c uriCase) {
+		res, out := w.send(t, token(t, tokens, c.Caller), rpc("resources/read", `{"uri":"`+c.URI+`"}`))
 		if res.StatusCode != c.Status || c.Status == http.StatusOK && !strings.Contains(out, `"result"`) {
 			t.Error(c.Caller, c.URI, res.StatusCode, out)
 		}
-	}
+	})
 }
 
 func TestSharedAddressVectors(t *testing.T) {
@@ -1030,7 +1035,7 @@ func TestSharedAddressVectors(t *testing.T) {
 		t.Fatal(err)
 	}
 	server := mcp.NewServer(&mcp.Implementation{Name: "x", Version: "1"}, nil)
-	for _, c := range loadEndpointVectors(t).Addresses {
+	vectors.Each(t, "mcp_gate.json", "addresses", func(t *testing.T, c addressCase) {
 		endpoint, err := policy.Serve(a, func(*http.Request) *mcp.Server { return server },
 			policy.WithResourceURL(identifier.ZitadelResourceURL(c.Resource)), policy.WithAllowedOrigins(c.Allowed...))
 		if err != nil {
@@ -1045,7 +1050,7 @@ func TestSharedAddressVectors(t *testing.T) {
 		if w.Code != c.Status {
 			t.Error(c.Resource, c.Allowed, c.Host, c.Origin, w.Code)
 		}
-	}
+	})
 }
 
 // lazyLogin is a client that has no token until the server asks for one.
@@ -1117,10 +1122,10 @@ func TestSharedNoAnonymousListingVectors(t *testing.T) {
 func TestACallerWithoutATokenReadsAndEndsItsSession(t *testing.T) {
 	t.Parallel()
 	v := loadEndpointVectors(t)
-	for _, c := range v.Streams {
+	vectors.Each(t, "mcp_gate.json", "streams", func(t *testing.T, c streamCase) {
 		w := guarded(t, false, nil)
 		tokens := v.tokens(w)
-		res, out := w.send(t, tokens[c.Opener], initialize)
+		res, out := w.send(t, token(t, tokens, c.Opener), initialize)
 		id := res.Header.Get("Mcp-Session-Id")
 		if id == "" {
 			t.Fatal(res.StatusCode, out)
@@ -1132,8 +1137,8 @@ func TestACallerWithoutATokenReadsAndEndsItsSession(t *testing.T) {
 		}
 		r.Header.Set("Accept", "text/event-stream")
 		r.Header.Set("Mcp-Session-Id", id)
-		if token := tokens[c.Caller]; token != "" {
-			r.Header.Set("Authorization", "Bearer "+token)
+		if bearer := token(t, tokens, c.Caller); bearer != "" {
+			r.Header.Set("Authorization", "Bearer "+bearer)
 		}
 		// The answer of a stream stays open, so only its head is read.
 		answer, err := http.DefaultClient.Do(r)
@@ -1145,7 +1150,7 @@ func TestACallerWithoutATokenReadsAndEndsItsSession(t *testing.T) {
 		}
 		cancel()
 		_ = answer.Body.Close()
-	}
+	})
 }
 
 func TestAClaimedSessionClosesItsAnonymousStream(t *testing.T) {

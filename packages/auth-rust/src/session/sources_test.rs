@@ -401,10 +401,7 @@ async fn a_hosted_session_names_its_user() {
 
 #[tokio::test]
 async fn probe_vectors() {
-    for case in crate::vectors::load("hosted.json")["probe"]
-        .as_array()
-        .unwrap()
-    {
+    for case in crate::vectors::cases("hosted.json", "probe") {
         let body = case["body"]
             .as_str()
             .map_or_else(|| case["body"].to_string(), str::to_owned);
@@ -418,6 +415,7 @@ async fn probe_vectors() {
             Ok(_) => "anonymous",
         };
         assert_eq!(verdict, case["verdict"], "{}", case["name"]);
+        case.passed();
     }
     // The times with which the server ends a session.
     assert_eq!(rfc3339("1970-01-01T00:00:00Z"), Some(0));
@@ -489,10 +487,7 @@ async fn only_a_refused_shared_cookie_is_cleared() {
 
 #[test]
 fn cookie_name_vectors() {
-    for case in crate::vectors::load("hosted.json")["cookieNames"]
-        .as_array()
-        .unwrap()
-    {
+    for case in crate::vectors::cases("hosted.json", "cookieNames") {
         let hosted = ZitadelHostedSession::new(
             ZitadelProjectId::new(case["project"].as_str().unwrap()),
             ZitadelSecret::new("x"),
@@ -509,6 +504,7 @@ fn cookie_name_vectors() {
 
         assert_eq!(own, case["name"].as_str().unwrap());
         assert_eq!(shared, case["shared"].as_str().unwrap());
+        case.passed();
     }
 }
 
@@ -588,17 +584,20 @@ fn a_hosted_session_needs_its_settings() {
 #[tokio::test]
 async fn cookie_vectors() {
     let vectors = crate::vectors::load("cookie.json");
-    let payloads = vectors["payloads"].as_array().unwrap();
-    let payload = payloads.iter().find(|p| p["name"] == "session").unwrap();
-    let source = source_of(&vectors, payload);
+    let payload = crate::vectors::cases("cookie.json", "payloads")
+        .into_iter()
+        .find(|p| p["name"] == "session")
+        .unwrap();
+    let source = source_of(&vectors, &payload);
 
-    let session = source.load(&sent(payload)).await.unwrap().unwrap();
+    let session = source.load(&sent(&payload)).await.unwrap().unwrap();
 
     assert_eq!(session.user_id.as_str(), "ada");
     assert_eq!(session.team.as_ref().unwrap().as_str(), "acme");
     assert_eq!(session.tokens.access_token.reveal(), "access-1");
     let held = &session.resources[&resource("https://api.example.com")];
     assert_eq!(held.refresh_token.as_ref().unwrap().reveal(), "refresh-1");
+    payload.passed();
 }
 
 mod cookie_vector_payloads_and_chunks {
@@ -612,20 +611,18 @@ mod cookie_vector_payloads_and_chunks {
     fn each_payload_opens_to_its_clear_form() {
         let vectors = crate::vectors::load("cookie.json");
         let opener = vector_sealer(&vectors);
-        for payload in vectors["payloads"].as_array().unwrap() {
+        for payload in crate::vectors::cases("cookie.json", "payloads") {
             let purpose = payload["purpose"].as_str().unwrap();
             let sealed = payload["sealed"].as_str().unwrap();
             assert_eq!(open(&opener, purpose, sealed), payload["json"], "{purpose}");
+            payload.passed();
         }
     }
 
     /// Also an API that has no token yet.
     #[test]
     fn a_session_of_another_library_keeps_every_value() {
-        let vectors = crate::vectors::load("cookie.json");
-        let mut payloads: Vec<_> = vectors["payloads"]
-            .as_array()
-            .unwrap()
+        let mut payloads: Vec<_> = crate::vectors::cases("cookie.json", "payloads")
             .iter()
             .filter(|p| p["purpose"] == "session")
             .map(|p| p["json"].clone())
@@ -638,7 +635,7 @@ mod cookie_vector_payloads_and_chunks {
         payloads.push(asked);
         let resources = crate::vectors::load("resources.json");
         let sealer = vector_sealer(&resources);
-        for shared in resources["payloads"].as_array().unwrap() {
+        for shared in crate::vectors::cases("resources.json", "payloads") {
             if shared["purpose"] == "session" {
                 payloads.push(open(&sealer, "session", shared["sealed"].as_str().unwrap()));
             }
@@ -682,10 +679,10 @@ mod cookie_vector_payloads_and_chunks {
 #[tokio::test]
 async fn resource_vector_session() {
     let vectors = crate::vectors::load("resources.json");
-    let payload = &vectors["payloads"][0];
-    let source = source_of(&vectors, payload);
+    let payload = crate::vectors::cases("resources.json", "payloads").remove(0);
+    let source = source_of(&vectors, &payload);
 
-    let session = source.load(&sent(payload)).await.unwrap().unwrap();
+    let session = source.load(&sent(&payload)).await.unwrap().unwrap();
 
     assert_eq!(session.resources.len(), 3);
     let payroll = &session.resources[&resource("https://payroll.example.com")];
@@ -696,4 +693,5 @@ async fn resource_vector_session() {
     let purpose = payload["name"].as_str().unwrap();
     let plain = open(&vector_sealer(&vectors), purpose, value(&saved[0]));
     assert_eq!(plain["resources"], payload["json"]["resources"]);
+    payload.passed();
 }

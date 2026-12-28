@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import {
   ZitadelIssuerStep,
   ZitadelResourceStep,
@@ -42,6 +41,7 @@ import {
 import * as contracts from "../../src/testkit/contracts.ts";
 import { fakeUser } from "../../src/testkit/fakes.ts";
 import { ZitadelFakeIssuer } from "../../src/testkit/issuer.ts";
+import { vectorFile } from "../node/vectors.ts";
 
 const { privateKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
 const signer = new ZitadelPemSigner(privateKey.export({ type: "pkcs8", format: "pem" }) as string, {
@@ -130,9 +130,7 @@ type Lists = Readonly<Record<string, readonly contracts.ZitadelContractCase[]>>;
 const rows = (lists: Lists) =>
   Object.entries(lists).flatMap(([contract, list]) => list.map((one) => ({ contract, ...one })));
 
-const jweVectors = JSON.parse(
-  readFileSync(new URL("../../../auth-testdata/vectors/jwe.json", import.meta.url), "utf8"),
-) as { privateKeyPem: string; cases: { token: string }[] };
+const jweVectors = vectorFile("jwe") as { privateKeyPem: string; cases: { token: string }[] };
 const jwe = jweVectors.cases[0]?.token ?? "";
 const decrypter = () => new ZitadelPemDecrypter(jweVectors.privateKeyPem);
 

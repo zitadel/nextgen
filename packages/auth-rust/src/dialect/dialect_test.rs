@@ -279,8 +279,7 @@ mod an_introspected_machine_is_not_a_user {
 
 #[test]
 fn role_vectors() {
-    let vectors = crate::vectors::load("roles.json");
-    for case in vectors["cases"].as_array().unwrap() {
+    for case in crate::vectors::cases("roles.json", "cases") {
         let name = &case["name"];
         let given = claims(case["claims"].clone());
         let p = if case["dialect"] == "v5" {
@@ -310,5 +309,6 @@ fn role_vectors() {
         if roles.is_empty() {
             assert!(p.roles(p.team.as_ref()).is_empty(), "{name}");
         }
+        case.passed();
     }
 }

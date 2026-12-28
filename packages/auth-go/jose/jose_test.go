@@ -12,7 +12,6 @@ import (
 	"encoding/json"
 	"encoding/pem"
 	"errors"
-	"os"
 	"testing"
 	"time"
 
@@ -216,29 +215,22 @@ func TestThumbprintRFC7638Vector(t *testing.T) {
 
 func TestThumbprintVectors(t *testing.T) {
 	t.Parallel()
-	var v struct {
-		Cases []struct {
-			JWK        json.RawMessage
-			Thumbprint jose.ZitadelThumbprint
-		}
+	type thumbprintCase struct {
+		JWK        json.RawMessage
+		Thumbprint jose.ZitadelThumbprint
 	}
-	vectors.Load(t, "thumbprint.json", &v)
-	for _, c := range v.Cases {
+	vectors.Each(t, "thumbprint.json", "cases", func(t *testing.T, c thumbprintCase) {
 		got, err := jose.Thumbprint(jose.ZitadelPublicKey{Key: publicKeyOf(t, c.JWK)})
 		if err != nil || got != c.Thumbprint {
 			t.Error(got, err)
 		}
-	}
+	})
 }
 
 func TestJWEVectors(t *testing.T) {
 	t.Parallel()
 	var v struct {
 		PrivateKeyPem, ECPrivateKeyPem string
-		Cases                          []struct {
-			Name, Token, Key string
-			Plaintext        *string
-		}
 	}
 	vectors.Load(t, "jwe.json", &v)
 	decrypter, err := jose.NewPEMDecrypter([]byte(v.PrivateKeyPem))
@@ -249,7 +241,11 @@ func TestJWEVectors(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, c := range v.Cases {
+	type jweCase struct {
+		Name, Token, Key string
+		Plaintext        *string
+	}
+	vectors.Each(t, "jwe.json", "cases", func(t *testing.T, c jweCase) {
 		opener := decrypter
 		if c.Key == "ec" {
 			opener = ec
@@ -258,28 +254,17 @@ func TestJWEVectors(t *testing.T) {
 		if c.Plaintext == nil && err == nil || c.Plaintext != nil && (err != nil || string(plain) != *c.Plaintext) {
 			t.Error(c.Name, err)
 		}
-	}
+	})
 }
 
 func TestRefusedKeys(t *testing.T) {
-	data, err := os.ReadFile("../../auth-testdata/vectors/jwt.json")
-	if err != nil {
-		t.Fatal(err)
+	type refusedKey struct {
+		Name string
+		JWK  map[string]any
 	}
-	var file struct {
-		RefusedKeys []struct {
-			Name string
-			JWK  map[string]any
+	vectors.Each(t, "jwt.json", "refusedKeys", func(t *testing.T, c refusedKey) {
+		if _, ok := jwk.Parse(c.JWK); ok {
+			t.Fatal("the key was read")
 		}
-	}
-	if err := json.Unmarshal(data, &file); err != nil {
-		t.Fatal(err)
-	}
-	for _, c := range file.RefusedKeys {
-		t.Run(c.Name, func(t *testing.T) {
-			if _, ok := jwk.Parse(c.JWK); ok {
-				t.Fatal("the key was read")
-			}
-		})
-	}
+	})
 }

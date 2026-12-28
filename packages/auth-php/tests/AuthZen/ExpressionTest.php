@@ -12,10 +12,13 @@ use Zitadel\Auth\AuthZen\ZitadelEvaluation;
 use Zitadel\Auth\AuthZen\ZitadelIdEncoding;
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
 use Zitadel\Auth\Internal\Json;
+use Zitadel\Auth\Tests\RecordsVectors;
 use Zitadel\Auth\Tests\Vectors;
 
 final class ExpressionTest extends TestCase
 {
+    use RecordsVectors;
+
     private const array TOKEN = ['sub' => 'ada'];
 
     private const array PARAMS = ['arguments' => ['id' => '7', 'n' => 2.0]];
@@ -54,9 +57,9 @@ final class ExpressionTest extends TestCase
             yield 'reads ' . $expression => ['own', (string) $expression, ['present' => true, 'value' => $value]];
         }
         yield 'an absent optional claim' => ['own', 'token.?client_id', ['present' => false, 'value' => null]];
-        foreach (Vectors::cases('coaz', 'expressions') as [$case]) {
+        foreach (Vectors::cases('coaz', 'expressions') as $name => [$case]) {
             $expression = Vectors::text($case['expression']);
-            yield 'vector ' . $expression => ['vector', $expression, ['present' => ($case['absent'] ?? false) !== true, 'value' => $case['value'] ?? null]];
+            yield 'vector ' . $expression . ' ' . $name => ['vector', $expression, ['present' => ($case['absent'] ?? false) !== true, 'value' => $case['value'] ?? null]];
         }
         foreach ([
             'token.client_id', 'token.nope', 'params.arguments.id.more', 'size(token.sub)', 'size(token)',
@@ -64,8 +67,8 @@ final class ExpressionTest extends TestCase
         ] as $expression) {
             yield "refuses '$expression'" => ['own refused', $expression, null];
         }
-        foreach (Json::strings(Vectors::file('coaz')['refused']) as $expression) {
-            yield "refuses the vector '$expression'" => ['refused', $expression, null];
+        foreach (Vectors::texts('coaz', 'refused') as $name => [$expression]) {
+            yield "refuses the vector '$expression' $name" => ['refused', $expression, null];
         }
         // The parts of a question that an expression fills.
         yield 'an entity' => ['parts', 'an entity', ['order', '1']];

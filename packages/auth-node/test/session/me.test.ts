@@ -1,12 +1,10 @@
-import { readFileSync } from "node:fs";
 import { ZitadelSecret } from "../../src/credential/credential.ts";
 import { ZitadelProjectId } from "../../src/identifier/identifier.ts";
 import type { ZitadelMe } from "../../src/session/me.ts";
 import { ZitadelHostedSession } from "../../src/session/sources.ts";
+import { vectorFile } from "../node/vectors.ts";
 
-const { meReads } = JSON.parse(
-  readFileSync(new URL("../../../auth-testdata/vectors/hosted.json", import.meta.url), "utf8"),
-) as { readonly meReads: Record<keyof ZitadelMe, string> };
+const { meReads } = vectorFile("hosted") as { readonly meReads: Record<keyof ZitadelMe, string> };
 
 // The reads of a signed-in user. The server answers each with the status.
 async function reads(status = { code: 200 }) {

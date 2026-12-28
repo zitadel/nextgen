@@ -141,8 +141,8 @@ final class RedirectTest extends AuthTestCase
         foreach (Vectors::cases('return_to', 'safe') as $name => [$case]) {
             yield 'safe ' . $name => [Vectors::text($case['value']), Vectors::text($case['path'])];
         }
-        foreach (Json::strings(Vectors::file('return_to')['refused']) as $value) {
-            yield 'refused ' . json_encode($value, JSON_THROW_ON_ERROR) => [$value, null];
+        foreach (Vectors::texts('return_to', 'refused') as $name => [$value]) {
+            yield 'refused ' . json_encode($value, JSON_THROW_ON_ERROR) . ' ' . $name => [$value, null];
         }
     }
 
@@ -174,7 +174,7 @@ final class RedirectTest extends AuthTestCase
     private function sealed(string $name): array
     {
         $secret = new ZitadelSecret(Vectors::text(Vectors::file($name)['secret']));
-        foreach (Vectors::cases($name, 'payloads') as [$case]) {
+        foreach (Vectors::cases($name, 'payloads') as $label => [$case]) {
             if ($case['purpose'] !== 'attempt') {
                 continue;
             }
@@ -188,6 +188,7 @@ final class RedirectTest extends AuthTestCase
                 array_map(static fn(ZitadelLoginAttempt $a): array => $a->toArray(), $attempts),
                 $name,
             );
+            Vectors::passed($label);
 
             return $attempts;
         }
@@ -222,11 +223,10 @@ final class RedirectTest extends AuthTestCase
 
     public function testPendingSignInVectors(): void
     {
-        $queries = Json::map(Vectors::file('hosted')['pendingSignIn']) ?? [];
-        foreach (Json::strings($queries['pending'] ?? null) as $query) {
+        foreach (Vectors::eachText('hosted', 'pendingSignIn.pending') as $query) {
             self::assertTrue(ZitadelLogin::pendingSignIn($query), $query);
         }
-        foreach (Json::strings($queries['none'] ?? null) as $query) {
+        foreach (Vectors::eachText('hosted', 'pendingSignIn.none') as $query) {
             self::assertFalse(ZitadelLogin::pendingSignIn($query), $query);
         }
     }

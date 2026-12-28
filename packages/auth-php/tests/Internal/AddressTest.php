@@ -7,10 +7,13 @@ namespace Zitadel\Auth\Tests\Internal;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Zitadel\Auth\Internal\Address;
+use Zitadel\Auth\Tests\RecordsVectors;
 use Zitadel\Auth\Tests\Vectors;
 
 final class AddressTest extends TestCase
 {
+    use RecordsVectors;
+
     public function testKnowsLoopbackAndPublicAddresses(): void
     {
         self::assertTrue(Address::isLoopback('localhost'));
@@ -39,16 +42,13 @@ final class AddressTest extends TestCase
             '64:ff9b::a9fe:a9fe' => false, '64:ff9b:1::1' => false, '2002:7f00:1::' => false,
             '::ffff:100.64.0.1' => false, '2606:4700::1111' => true,
         ];
-        $shared = Vectors::file('addresses');
-        foreach (['private' => false, 'public' => true] as $list => $public) {
-            foreach ((array) $shared[$list] as $address) {
-                if (is_string($address)) {
-                    $cases[$address] = $public;
-                }
-            }
-        }
         foreach ($cases as $address => $public) {
             yield $address => [$address, $public];
+        }
+        foreach (['private' => false, 'public' => true] as $list => $public) {
+            foreach (Vectors::texts('addresses', $list) as $label => [$address]) {
+                yield $label => [$address, $public];
+            }
         }
     }
 }

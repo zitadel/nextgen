@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import {
   createMcpHandler,
   McpServer,
@@ -12,13 +11,12 @@ import { ZitadelAudience, ZitadelResourceUrl } from "../../src/identifier/identi
 import { create } from "../../src/policy/policy.ts";
 import { ZitadelMcpEndpoint, type ZitadelMcpEndpointOptions } from "../../src/policy/endpoint.ts";
 import { ZitadelFakeIssuer } from "../../src/testkit/index.ts";
+import { passed, vectorFile, ran } from "../node/vectors.ts";
 
 const url = "https://mcp.example.com/mcp";
 const roles = { "urn:zitadel:iam:org:project:roles": { admin: { t: "x" } } };
 const sharedVectors = (() => {
-  const shared = JSON.parse(
-    readFileSync(new URL("../../../auth-testdata/vectors/mcp_gate.json", import.meta.url), "utf8"),
-  ) as {
+  const shared = vectorFile("mcp_gate") as {
     callers: Record<string, { team: string; roles: string[]; scopes: string[] }>;
     visibility: {
       entries: Record<string, Record<string, unknown> | null>;
@@ -525,32 +523,35 @@ const outgoing = (() => {
 describe("SharedVisibilityVectors", () => {
   it.each(sharedVectors.shared.visibility.lists)(
     "lists with the gate $visibleToEveryone to $caller",
-    async ({ visibleToEveryone, caller, names: expected }) => {
-      const { gate, entries } = sharedVectors;
-      const { request } = await gate(entries, { visibleToEveryone });
-      const raw = await (await request(caller, "tools/list")).text();
-      const data = raw.split("\n").find((line) => line.startsWith("data:"));
-      const { result } = JSON.parse(data?.slice(5) ?? raw) as {
-        result: { tools: { name: string }[] };
-      };
-      expect(result.tools.map((one) => one.name).sort()).toEqual(expected);
-    },
+    ran(
+      sharedVectors.shared.visibility.lists,
+      async ({ visibleToEveryone, caller, names: expected }) => {
+        const { gate, entries } = sharedVectors;
+        const { request } = await gate(entries, { visibleToEveryone });
+        const raw = await (await request(caller, "tools/list")).text();
+        const data = raw.split("\n").find((line) => line.startsWith("data:"));
+        const { result } = JSON.parse(data?.slice(5) ?? raw) as {
+          result: { tools: { name: string }[] };
+        };
+        expect(result.tools.map((one) => one.name).sort()).toEqual(expected);
+      },
+    ),
   );
 
   it.each(sharedVectors.shared.visibility.calls)(
     "answers a call of $name by $caller with $status",
-    async ({ caller, name, status }) => {
+    ran(sharedVectors.shared.visibility.calls, async ({ caller, name, status }) => {
       const { gate, entries } = sharedVectors;
       const { request } = await gate(entries, { visibleToEveryone: true });
       expect((await request(caller, "tools/call", { name })).status).toBe(status);
-    },
+    }),
   );
 });
 
 describe("SharedMalformedVisibilityIsRefused", () => {
   it.each(sharedVectors.shared.visibility.malformed)(
     "answers the broken rule %j with 500",
-    async (value) => {
+    ran(sharedVectors.shared.visibility.malformed, async (value) => {
       const { done, meta, gate } = sharedVectors;
       const { request } = await gate(() => {
         const made = new McpServer({ name: "shared", version: "1" });
@@ -558,7 +559,7 @@ describe("SharedMalformedVisibilityIsRefused", () => {
         return made;
       });
       expect((await request("ada", "tools/call", { name: "broken" })).status).toBe(500);
-    },
+    }),
   );
 });
 
@@ -891,7 +892,7 @@ describe("SharedPolicyVisibilityVectors", () => {
 
   it.each(shared.policy.anonymousLists)(
     "lists with the gate $visibleToEveryone to a caller without a token",
-    async ({ visibleToEveryone, names: expected }) => {
+    ran(shared.policy.anonymousLists, async ({ visibleToEveryone, names: expected }) => {
       const evaluate = vi.fn<ZitadelCoazEvaluator["evaluate"]>(async (questions) =>
         questions.map(() => ({ allowed: true })),
       );
@@ -902,14 +903,16 @@ describe("SharedPolicyVisibilityVectors", () => {
         .map((match) => match[1])
         .filter((name) => name !== "use");
       expect(found.sort(), String(visibleToEveryone)).toEqual([...expected].sort());
-      for (const { name, status } of shared.policy.anonymousCalls) {
+      for (const one of shared.policy.anonymousCalls) {
+        const { name, status } = one;
         expect([name, (await request(null, "tools/call", { name })).status]).toEqual([
           name,
           status,
         ]);
+        passed(shared.policy.anonymousCalls, one);
       }
       expect(evaluate).not.toHaveBeenCalled();
-    },
+    }),
   );
 });
 

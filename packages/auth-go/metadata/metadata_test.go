@@ -72,21 +72,18 @@ func TestDocumentRoundTrip(t *testing.T) {
 
 func TestMetadataVectors(t *testing.T) {
 	t.Parallel()
-	var v struct {
-		Cases []struct {
-			Name     string
-			Issuer   identifier.ZitadelIssuer
-			Document json.RawMessage
-			Error    failure.ZitadelErrorCode
-		}
+	type metadataCase struct {
+		Name     string
+		Issuer   identifier.ZitadelIssuer
+		Document json.RawMessage
+		Error    failure.ZitadelErrorCode
 	}
-	vectors.Load(t, "metadata.json", &v)
-	for _, c := range v.Cases {
+	vectors.Each(t, "metadata.json", "cases", func(t *testing.T, c metadataCase) {
 		_, err := metadata.Parse(c.Document, c.Issuer)
 		if c.Error == "" && err != nil || c.Error != "" && !errors.Is(err, c.Error) {
 			t.Error(c.Name, err)
 		}
-	}
+	})
 }
 
 func TestAServerThatIsDownIsNotARefusal(t *testing.T) {

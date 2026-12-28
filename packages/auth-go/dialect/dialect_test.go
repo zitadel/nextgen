@@ -138,17 +138,14 @@ func TestAnIntrospectedMachineIsNotAUser(t *testing.T) {
 
 func TestRoleVectors(t *testing.T) {
 	t.Parallel()
-	var v struct {
-		Cases []struct {
-			Name, Dialect, Kind string
-			Claims              jose.ZitadelClaims
-			Team                identifier.ZitadelTeamID
-			Roles               map[identifier.ZitadelRole][]identifier.ZitadelTeamID
-		}
+	type roleCase struct {
+		Name, Dialect, Kind string
+		Claims              jose.ZitadelClaims
+		Team                identifier.ZitadelTeamID
+		Roles               map[identifier.ZitadelRole][]identifier.ZitadelTeamID
 	}
-	vectors.Load(t, "roles.json", &v)
 	token, _ := credential.NewAccessToken("t")
-	for _, c := range v.Cases {
+	vectors.Each(t, "roles.json", "cases", func(t *testing.T, c roleCase) {
 		var d dialect.ZitadelDialect = dialect.NewV4()
 		if c.Dialect == "v5" {
 			d = dialect.NewV5()
@@ -179,5 +176,5 @@ func TestRoleVectors(t *testing.T) {
 		if len(c.Roles) == 0 && len(p.Roles(c.Team)) != 0 {
 			t.Error(c.Name, p.Roles(c.Team))
 		}
-	}
+	})
 }

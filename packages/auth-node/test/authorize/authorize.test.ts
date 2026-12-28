@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import {
   meetsAssurance,
   randomValue,
@@ -12,6 +11,7 @@ import {
 import { ZitadelSealer, ZitadelSecret } from "../../src/credential/credential.ts";
 import { ZitadelAttemptCookie } from "../../src/login/redirect.ts";
 import { createServices } from "../../src/port/port.ts";
+import { vectorFile as vectors, ran } from "../node/vectors.ts";
 
 const answer: ZitadelAuthorizeAnswer = {
   params: new URLSearchParams({ state: "s" }),
@@ -27,11 +27,6 @@ async function challengeOf(verifier: string): Promise<string> {
   const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
   return Buffer.from(hash).toString("base64url");
 }
-
-const vectors = <T>(name: string): T =>
-  JSON.parse(
-    readFileSync(new URL(`../../../auth-testdata/vectors/${name}.json`, import.meta.url), "utf8"),
-  ) as T;
 
 const fixedRandom = (bytes: Uint8Array) => ({
   getRandomValues: <T extends ArrayBufferView | null>(out: T) => {
@@ -190,10 +185,12 @@ describe("AssuranceHasOneJSONForm", () => {
   });
 });
 
+const pkce = vectors<{ cases: { verifier: string; challenge: string }[] }>("pkce").cases;
+
 describe("PKCEVectors", () => {
-  it.each(vectors<{ cases: { verifier: string; challenge: string }[] }>("pkce").cases)(
+  it.each(pkce)(
     "gives the challenge of $verifier",
-    async ({ verifier, challenge }) => {
+    ran(pkce, async ({ verifier, challenge }) => {
       // The verifier is made of the random bytes, so the bytes give it back.
       const bytes = Buffer.from(verifier, "base64url");
       if (bytes.toString("base64url") !== verifier) {
@@ -202,6 +199,6 @@ describe("PKCEVectors", () => {
       }
       const out = await new ZitadelPkceStep(fixedRandom(bytes)).prepare(request);
       expect(out.params.get("code_challenge")).toBe(challenge);
-    },
+    }),
   );
 });

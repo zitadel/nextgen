@@ -148,10 +148,6 @@ func TestWebhookVectors(t *testing.T) {
 	var v struct {
 		Now, ToleranceSeconds int64
 		Secret, HeaderName    string
-		Cases                 []struct {
-			Name, Header, Body string
-			Valid              bool
-		}
 	}
 	vectors.Load(t, "webhook.json", &v)
 	secret, err := credential.NewSecret(v.Secret)
@@ -163,13 +159,17 @@ func TestWebhookVectors(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, c := range v.Cases {
+	type webhookCase struct {
+		Name, Header, Body string
+		Valid              bool
+	}
+	vectors.Each(t, "webhook.json", "cases", func(t *testing.T, c webhookCase) {
 		r := httptest.NewRequest(http.MethodPost, "/hook", strings.NewReader(c.Body))
 		r.Header.Set(v.HeaderName, c.Header)
 		if _, err := verifier.Verify(r); (err == nil) != c.Valid {
 			t.Error(c.Name, err)
 		}
-	}
+	})
 }
 
 // A call with a time ahead of this clock stays fresh for twice the tolerance.

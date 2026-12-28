@@ -7,7 +7,15 @@ namespace Zitadel\Auth\Tests\Failure;
 use Nyholm\Psr7\Factory\Psr17Factory;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
-use PHPUnit\Framework\TestCase;
+use Zitadel\Auth\Authorize\ZitadelAssurance;
+use Zitadel\Auth\Authorize\ZitadelAuthorizeAnswer;
+use Zitadel\Auth\Authorize\ZitadelAuthorizeRequest;
+use Zitadel\Auth\Authorize\ZitadelAuthorizeStepInterface;
+use Zitadel\Auth\Credential\ZitadelAccessToken;
+use Zitadel\Auth\Dialect\ZitadelExpectation;
+use Zitadel\Auth\Dialect\ZitadelPrincipal;
+use Zitadel\Auth\Dialect\ZitadelPrincipalKind;
+use Zitadel\Auth\Dialect\ZitadelTokenVerifierInterface;
 use Zitadel\Auth\Failure\ZitadelAssuranceRequiredException;
 use Zitadel\Auth\Failure\ZitadelAuthException;
 use Zitadel\Auth\Failure\ZitadelAuthExceptionInterface;
@@ -16,15 +24,30 @@ use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
 use Zitadel\Auth\Failure\ZitadelErrorCode;
 use Zitadel\Auth\Failure\ZitadelLoginRefusedException;
 use Zitadel\Auth\Failure\ZitadelLoginRequiredException;
+use Zitadel\Auth\Failure\ZitadelPermissionMissingException;
 use Zitadel\Auth\Failure\ZitadelProblem;
 use Zitadel\Auth\Failure\ZitadelServerRefusedException;
 use Zitadel\Auth\Failure\ZitadelServerUnavailableException;
 use Zitadel\Auth\Failure\ZitadelTemporaryException;
+use Zitadel\Auth\Failure\ZitadelTokenExpiredException;
+use Zitadel\Auth\Failure\ZitadelTokenInvalidException;
 use Zitadel\Auth\Failure\ZitadelTryAgainException;
+use Zitadel\Auth\Guard\ZitadelAssuranceGuard;
+use Zitadel\Auth\Guard\ZitadelPermissionGuard;
+use Zitadel\Auth\Guard\ZitadelRefuse;
+use Zitadel\Auth\Guard\ZitadelRejectGuard;
+use Zitadel\Auth\Identifier\ZitadelAudience;
+use Zitadel\Auth\Identifier\ZitadelScope;
+use Zitadel\Auth\Identifier\ZitadelUserId;
 use Zitadel\Auth\Internal\Json;
+use Zitadel\Auth\Jose\ZitadelClaims;
+use Zitadel\Auth\Permission\ZitadelAnswer;
+use Zitadel\Auth\Permission\ZitadelDeciderInterface;
+use Zitadel\Auth\Tests\AuthTestCase;
 use Zitadel\Auth\Tests\Vectors;
+use Zitadel\Auth\ZitadelAuthOptions;
 
-final class FailureTest extends TestCase
+final class FailureTest extends AuthTestCase
 {
     /** @param \Closure(self): void $case */
     #[DataProvider('causes')]
@@ -270,7 +293,7 @@ final class FailureTest extends TestCase
     }
 
     #[DataProvider('errorVectors')]
-    public function testErrorVectors(?string $code, mixed $status, mixed $temporary): void
+    public function testErrorVectors(?string $code, mixed $status, mixed $temporary, mixed $guard): void
     {
         if ($code === null) {
             self::assertSame(
@@ -292,15 +315,104 @@ final class FailureTest extends TestCase
         $class = 'Zitadel\\Auth\\Failure\\Zitadel' . $case->name . 'Exception';
         self::assertTrue(class_exists($class), $class);
         self::assertSame($temporary, is_subclass_of($class, ZitadelTemporaryException::class));
+        $this->answersAs($case, Json::map($guard) ?? []);
+    }
+
+    /**
+     * The answers of the real routes and guards for one code.
+     *
+     * @param array<string, mixed> $guard
+     */
+    private function answersAs(ZitadelErrorCode $code, array $guard): void
+    {
+        $error = self::error($code);
+        $step = new readonly class ($error) implements ZitadelAuthorizeStepInterface {
+            public function __construct(private ZitadelAuthException $error) {}
+
+            #[\Override]
+            public function prepare(ZitadelAuthorizeRequest $request): ZitadelAuthorizeRequest
+            {
+                throw $this->error;
+            }
+
+            #[\Override]
+            public function accept(ZitadelAuthorizeAnswer $answer): ZitadelAuthorizeAnswer
+            {
+                return $answer;
+            }
+        };
+        $routes = $this->auth(new ZitadelAuthOptions(clock: $this->clock, authorizeSteps: [$step]))->routes();
+        $response = $routes->handle($this->request(path: '/auth/login'));
+        $retry = isset($guard['retryAfterSeconds']) ? (string) Vectors::number($guard['retryAfterSeconds']) : '';
+
+        self::assertSame($guard['status'], $response->getStatusCode());
+        self::assertSame($retry, $response->getHeaderLine('Retry-After'));
+        if (isset($guard['challenge'])) {
+            $refused = $this->challenged($error);
+            self::assertSame($guard['status'] ?? null, $refused->status);
+            self::assertSame($guard['challenge'], $refused->challenge?->parameters['error'] ?? null);
+        }
+    }
+
+    /** The refusal of the guard that sends a challenge for this code. */
+    private function challenged(ZitadelAuthException $error): ZitadelRefuse
+    {
+        $request = $this->request();
+        if ($error instanceof ZitadelTokenExpiredException || $error instanceof ZitadelTokenInvalidException) {
+            $verifier = new readonly class ($error) implements ZitadelTokenVerifierInterface {
+                public function __construct(private ZitadelAuthException $error) {}
+
+                #[\Override]
+                public function verify(#[\SensitiveParameter] ZitadelAccessToken $token, ZitadelExpectation $want): ZitadelPrincipal
+                {
+                    throw $this->error;
+                }
+            };
+            $guard = new ZitadelRejectGuard($verifier, expectation: new ZitadelExpectation($this->issuer->issuer, [new ZitadelAudience('api')]));
+            $request = $request->withHeader('Authorization', 'Bearer t');
+        } elseif ($error instanceof ZitadelPermissionMissingException) {
+            $decider = new class implements ZitadelDeciderInterface {
+                #[\Override]
+                public function decide(array $questions): array
+                {
+                    return [new ZitadelAnswer(false)];
+                }
+            };
+            $guard = new ZitadelPermissionGuard($decider, new ZitadelScope('orders'));
+            $principal = new ZitadelPrincipal(ZitadelPrincipalKind::User, new ZitadelUserId('u'), new ZitadelClaims(['sub' => 'u']));
+            $request = $request->withAttribute(ZitadelPrincipal::class, $principal);
+        } else {
+            self::assertInstanceOf(ZitadelAssuranceRequiredException::class, $error);
+            $guard = new ZitadelAssuranceGuard(new ZitadelAssurance(mfa: true), $this->clock);
+            $principal = new ZitadelPrincipal(ZitadelPrincipalKind::User, new ZitadelUserId('u'), new ZitadelClaims(['sub' => 'u']));
+            $request = $request->withAttribute(ZitadelPrincipal::class, $principal);
+        }
+        $result = $guard->decide($request);
+        self::assertInstanceOf(ZitadelRefuse::class, $result);
+
+        return $result;
+    }
+
+    private static function error(ZitadelErrorCode $code): ZitadelAuthException
+    {
+        $class = 'Zitadel\\Auth\\Failure\\Zitadel' . $code->name . 'Exception';
+        $error = match ($code) {
+            ZitadelErrorCode::ConfigInvalid => new ZitadelConfigInvalidException('field', 'reason'),
+            ZitadelErrorCode::LoginRequired => new ZitadelLoginRequiredException(),
+            default => new \ReflectionClass($class)->newInstance(),
+        };
+        self::assertInstanceOf(ZitadelAuthException::class, $error);
+
+        return $error;
     }
 
     /** @return iterable<string, array{?string, mixed, mixed}> */
     public static function errorVectors(): iterable
     {
-        yield 'every code is listed' => [null, null, null];
-        foreach (Vectors::cases('errors', 'codes') as [$case]) {
+        yield 'every code is listed' => [null, null, null, null];
+        foreach (Vectors::cases('errors', 'codes') as $name => [$case]) {
             $code = Vectors::text($case['code']);
-            yield $code => [$code, $case['httpStatus'], $case['temporary']];
+            yield $code . ' ' . $name => [$code, $case['httpStatus'], $case['temporary'], $case['guard']];
         }
     }
 

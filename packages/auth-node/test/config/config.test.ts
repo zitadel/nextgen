@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import {
   checkConfig,
   checkSignInOptions,
@@ -8,6 +7,7 @@ import {
   type ZitadelSignInOptions,
 } from "../../src/config/config.ts";
 import { ZitadelSecret } from "../../src/credential/credential.ts";
+import { vectorFile, ran } from "../node/vectors.ts";
 
 const env = {
   ZITADEL_ISSUER: "https://a.example",
@@ -126,9 +126,7 @@ describe("ValidateWebLogin", () => {
   });
 });
 
-const vectors = JSON.parse(
-  readFileSync(new URL("../../../auth-testdata/vectors/hosted.json", import.meta.url), "utf8"),
-) as {
+const vectors = vectorFile("hosted") as {
   readonly loginPaths: { readonly valid: string[]; readonly invalid: string[] };
   readonly signInOptions: {
     readonly valid: ZitadelSignInOptions[];
@@ -188,23 +186,38 @@ describe("HostedDefaults", () => {
 describe("LoginPathVectors", () => {
   const base = { issuer: "https://id.example.com" as never, clientId: "app" as never };
 
-  it.each(vectors.loginPaths.valid)("accepts %j", (loginPath) => {
-    expect(checkConfig({ ...base, loginPath }).loginPath).toBe(loginPath);
-  });
+  it.each(vectors.loginPaths.valid)(
+    "accepts %j",
+    ran(vectors.loginPaths.valid, (loginPath) => {
+      expect(checkConfig({ ...base, loginPath }).loginPath).toBe(loginPath);
+    }),
+  );
 
   // Empty means the default.
-  it.each(vectors.loginPaths.invalid.filter((one) => one !== ""))("refuses %j", (loginPath) => {
-    expect(() => checkConfig({ ...base, loginPath })).toThrow("config_invalid (loginPath)");
-    expect(parseLocalPath(loginPath)).toBeUndefined();
-  });
+  it.each(vectors.loginPaths.invalid)(
+    "refuses %j",
+    ran(vectors.loginPaths.invalid, (loginPath) => {
+      // An empty setting means the default, so only a path is refused.
+      if (loginPath !== "") {
+        expect(() => checkConfig({ ...base, loginPath })).toThrow("config_invalid (loginPath)");
+      }
+      expect(parseLocalPath(loginPath)).toBeUndefined();
+    }),
+  );
 });
 
 describe("SignInOptionVectors", () => {
-  it.each(vectors.signInOptions.valid)("accepts %j", (options) => {
-    expect(() => checkSignInOptions(options)).not.toThrow();
-  });
+  it.each(vectors.signInOptions.valid)(
+    "accepts %j",
+    ran(vectors.signInOptions.valid, (options) => {
+      expect(() => checkSignInOptions(options)).not.toThrow();
+    }),
+  );
 
-  it.each(vectors.signInOptions.invalid)("refuses %j", (options) => {
-    expect(() => checkSignInOptions(options)).toThrow("config_invalid");
-  });
+  it.each(vectors.signInOptions.invalid)(
+    "refuses %j",
+    ran(vectors.signInOptions.invalid, (options) => {
+      expect(() => checkSignInOptions(options)).toThrow("config_invalid");
+    }),
+  );
 });

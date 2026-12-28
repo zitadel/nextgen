@@ -3,6 +3,12 @@
   "extends": ["//"],
   "tasks": {
     "parity": {
+      "dependsOn": [
+        "auth#test",
+        "@zitadel/auth#test",
+        "@zitadel/auth-php#test",
+        "@zitadel/auth-rust#test"
+      ],
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/packages/auth-go/**/*.go",

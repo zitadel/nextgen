@@ -45,10 +45,6 @@ func TestJWTVectors(t *testing.T) {
 		Issuer   identifier.ZitadelIssuer
 		Audience identifier.ZitadelAudience
 		JWKS     json.RawMessage
-		Cases    []struct {
-			Name, Token string
-			Error       failure.ZitadelErrorCode
-		}
 	}
 	vectors.Load(t, "jwt.json", &v)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(v.JWKS) }))
@@ -61,7 +57,11 @@ func TestJWTVectors(t *testing.T) {
 	services := port.ZitadelServices{Clock: clock}.WithDefaults()
 	verifier := resource.NewLocalVerifier(jose.NewKeySet(server.Client(), address, services.Cache, clock), dialect.NewV4(), clock)
 	want := dialect.ZitadelExpectation{Issuer: v.Issuer, Audiences: []identifier.ZitadelAudience{v.Audience}}
-	for _, c := range v.Cases {
+	type jwtCase struct {
+		Name, Token string
+		Error       failure.ZitadelErrorCode
+	}
+	vectors.Each(t, "jwt.json", "cases", func(t *testing.T, c jwtCase) {
 		token, err := credential.NewAccessToken(c.Token)
 		if err != nil {
 			t.Fatal(err)
@@ -70,7 +70,7 @@ func TestJWTVectors(t *testing.T) {
 		if c.Error == "" && err != nil || c.Error != "" && !errors.Is(err, c.Error) {
 			t.Error(c.Name, err)
 		}
-	}
+	})
 }
 
 func TestIntrospectionNeedsExpiryIssuerAndStart(t *testing.T) {

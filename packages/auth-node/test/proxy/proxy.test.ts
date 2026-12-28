@@ -1,12 +1,10 @@
-import { readFileSync } from "node:fs";
 import { ZitadelSecret } from "../../src/credential/credential.ts";
 import { ZitadelProjectId } from "../../src/identifier/identifier.ts";
 import { ZitadelHostedProxy, ZitadelProxyHeaders } from "../../src/proxy/proxy.ts";
 import { ZitadelHostedSession } from "../../src/session/sources.ts";
+import { vectorFile, ran } from "../node/vectors.ts";
 
-const vectors = JSON.parse(
-  readFileSync(new URL("../../../auth-testdata/vectors/hosted.json", import.meta.url), "utf8"),
-) as {
+const vectors = vectorFile("hosted") as {
   readonly proxyPaths: { readonly forwarded: string[]; readonly refused: string[] };
   readonly forwardedFor: readonly {
     readonly name: string;
@@ -80,17 +78,23 @@ function world(setup: Setup = {}) {
 const sent = (got: readonly Request[], name: string) => got[0]?.headers.get(name) ?? null;
 
 describe("ProxyPathVectors", () => {
-  it.each(vectors.proxyPaths.forwarded)("passes %s on", async (path) => {
-    const { call, got } = world();
-    expect((await call("GET", path)).status).toBe(200);
-    expect(got).toHaveLength(1);
-  });
+  it.each(vectors.proxyPaths.forwarded)(
+    "passes %s on",
+    ran(vectors.proxyPaths.forwarded, async (path) => {
+      const { call, got } = world();
+      expect((await call("GET", path)).status).toBe(200);
+      expect(got).toHaveLength(1);
+    }),
+  );
 
-  it.each(vectors.proxyPaths.refused)("answers %s with 404 and calls nothing", async (path) => {
-    const { call, got } = world();
-    expect((await call("GET", path)).status).toBe(404);
-    expect(got).toHaveLength(0);
-  });
+  it.each(vectors.proxyPaths.refused)(
+    "answers %s with 404 and calls nothing",
+    ran(vectors.proxyPaths.refused, async (path) => {
+      const { call, got } = world();
+      expect((await call("GET", path)).status).toBe(404);
+      expect(got).toHaveLength(0);
+    }),
+  );
 
   it.each(["/other", "/__nextgen", "/__nextgen/api%2fv1/x", "/__nextgen/api/v1/%zz"])(
     "answers %s with 404",
@@ -166,11 +170,14 @@ describe("WithoutAFixedAddressTheRequestNamesIt", () => {
 });
 
 describe("ForwardedForVectors", () => {
-  it.each(vectors.forwardedFor)("sends the chain: $name", async (one) => {
-    const { call, got } = world({ trust: one.trust, peer: one.peer });
-    await call("GET", probe, one.sent ? { "x-forwarded-for": one.sent } : {});
-    expect(sent(got, "x-forwarded-for")).toBe(one.forwarded);
-  });
+  it.each(vectors.forwardedFor)(
+    "sends the chain: $name",
+    ran(vectors.forwardedFor, async (one) => {
+      const { call, got } = world({ trust: one.trust, peer: one.peer });
+      await call("GET", probe, one.sent ? { "x-forwarded-for": one.sent } : {});
+      expect(sent(got, "x-forwarded-for")).toBe(one.forwarded);
+    }),
+  );
 });
 
 describe("TheExchangeGetsTheSecretOfTheProject", () => {

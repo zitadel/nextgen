@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { ZitadelRole } from "../../src/identifier/identifier.ts";
 import {
   arg,
@@ -9,6 +8,7 @@ import {
   scopes,
   type ZitadelPolicy,
 } from "../../src/policy/policy.ts";
+import { vectorFile, ran } from "../node/vectors.ts";
 
 describe("RuleWritesTheVisibility", () => {
   it("writes the wire form", async () => {
@@ -59,9 +59,7 @@ type VectorCase = {
   readonly meta: unknown;
 };
 
-const vectors = JSON.parse(
-  readFileSync(new URL("../../../auth-testdata/vectors/policy.json", import.meta.url), "utf8"),
-) as { readonly cases: readonly VectorCase[] };
+const vectors = vectorFile("policy") as { readonly cases: readonly VectorCase[] };
 
 // The vectors write an argument as {"arg": name}, which is what arg(name) returns.
 const plain = (value: unknown): unknown => {
@@ -108,14 +106,17 @@ const fieldsOf: Readonly<Record<string, (args: unknown[]) => Partial<ZitadelPoli
 };
 
 describe("PolicyVectors", () => {
-  it.each(vectors.cases)("$name", (vector) => {
-    if (vector.helper === undefined) {
-      expect(create(toPolicy(plain(vector.create)))).toEqual(vector.meta);
-      return;
-    }
-    const [name, args] = Object.entries(vector.helper)[0] ?? [];
-    const values = plain(args) as unknown[];
-    expect(helpers[name ?? ""]?.(...values)).toEqual(vector.meta);
-    expect(create(fieldsOf[name ?? ""]?.(values) ?? {})).toEqual(vector.meta);
-  });
+  it.each(vectors.cases)(
+    "$name",
+    ran(vectors.cases, (vector) => {
+      if (vector.helper === undefined) {
+        expect(create(toPolicy(plain(vector.create)))).toEqual(vector.meta);
+        return;
+      }
+      const [name, args] = Object.entries(vector.helper)[0] ?? [];
+      const values = plain(args) as unknown[];
+      expect(helpers[name ?? ""]?.(...values)).toEqual(vector.meta);
+      expect(create(fieldsOf[name ?? ""]?.(values) ?? {})).toEqual(vector.meta);
+    }),
+  );
 });

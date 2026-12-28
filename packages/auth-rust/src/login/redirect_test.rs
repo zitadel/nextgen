@@ -184,34 +184,31 @@ mod attempt_cookie {
     }
 }
 
-/// The attempts of the sealed cookie of a shared vector, and its clear form.
-fn shared(file: &str) -> (Vec<ZitadelLoginAttempt>, Value) {
+/// The attempts of the sealed cookie of a shared vector, its clear form and the case.
+fn shared(file: &str) -> (Vec<ZitadelLoginAttempt>, Value, crate::vectors::Case) {
     let vectors = crate::vectors::load(file);
     let secret = vectors["secret"].as_str().unwrap();
-    let payload = vectors["payloads"]
-        .as_array()
-        .unwrap()
-        .iter()
+    let payload = crate::vectors::cases(file, "payloads")
+        .into_iter()
         .find(|p| p["purpose"] == "attempt")
         .unwrap();
     let sealed = payload["sealed"].as_str().unwrap();
     let jar = ZitadelAttemptCookie::new(sealer(secret), &origin());
     let now = payload["now"].as_u64().unwrap();
     let plain = sealer(secret).open("attempt", sealed).unwrap();
-    (
-        jar.read(&request(sealed), now),
-        serde_json::from_slice(&plain).unwrap(),
-    )
+    let list = jar.read(&request(sealed), now);
+    (list, serde_json::from_slice(&plain).unwrap(), payload)
 }
 
 #[test]
 fn attempt_vectors() {
-    let (list, _) = shared("cookie.json");
+    let (list, _, case) = shared("cookie.json");
 
     assert_eq!(list.len(), 1);
     assert_eq!(list[0].state, "state-1");
     assert_eq!(list[0].verifier, "verifier-1");
     assert!(list[0].assurance.as_ref().unwrap().mfa);
+    case.passed();
 }
 
 mod return_to_vectors {
@@ -225,8 +222,8 @@ mod return_to_vectors {
 
     #[test]
     fn safe() {
-        let (vectors, origin) = vectors();
-        for case in vectors["safe"].as_array().unwrap() {
+        let (_, origin) = vectors();
+        for case in crate::vectors::cases("return_to.json", "safe") {
             let value = case["value"].as_str().unwrap();
             let found = ZitadelReturnTo::parse(value, &origin).unwrap();
             assert_eq!(
@@ -234,15 +231,17 @@ mod return_to_vectors {
                 case["path"].as_str().unwrap(),
                 "{value}"
             );
+            case.passed();
         }
     }
 
     #[test]
     fn refused() {
-        let (vectors, origin) = vectors();
-        for value in vectors["refused"].as_array().unwrap() {
-            let value = value.as_str().unwrap();
+        let (_, origin) = vectors();
+        for case in crate::vectors::cases("return_to.json", "refused") {
+            let value = case.as_str().unwrap();
             assert_eq!(ZitadelReturnTo::parse(value, &origin), None, "{value:?}");
+            case.passed();
         }
     }
 }
@@ -250,24 +249,24 @@ mod return_to_vectors {
 /// The login attempt names the APIs and their projects as the other libraries do.
 #[test]
 fn resource_vector_attempt() {
-    let (list, clear) = shared("resources.json");
+    let (list, clear, case) = shared("resources.json");
 
     assert_eq!(list.len(), 1);
     assert_eq!(list[0].resources.len(), 2);
     let payroll = "https://payroll.example.com".parse().unwrap();
     assert_eq!(list[0].projects[&payroll].as_str(), "287456");
     assert_eq!(serde_json::to_value(&list).unwrap(), clear);
+    case.passed();
 }
 
 #[test]
 fn login_page_vectors() {
-    let vectors = crate::vectors::load("hosted.json");
     let query = |query: &str| -> std::collections::BTreeMap<String, String> {
         url::form_urlencoded::parse(query.as_bytes())
             .into_owned()
             .collect()
     };
-    for case in vectors["loginRedirects"].as_array().unwrap() {
+    for case in crate::vectors::cases("hosted.json", "loginRedirects") {
         let text = |name: &str| case["options"][name].as_str().unwrap_or_default();
         let options = crate::config::ZitadelSignInOptions::new()
             .account_name(text("accountName"))
@@ -282,16 +281,17 @@ fn login_page_vectors() {
         let wanted = case["query"].as_object().unwrap().iter();
         let wanted = wanted.map(|(k, v)| (k.clone(), v.as_str().unwrap().to_owned()));
         assert_eq!(query(got), wanted.collect(), "{}", case["name"]);
+        case.passed();
     }
 }
 
 #[test]
 fn pending_sign_in_vectors() {
-    let vectors = crate::vectors::load("hosted.json");
     for (kind, pending) in [("pending", true), ("none", false)] {
-        for query in vectors["pendingSignIn"][kind].as_array().unwrap() {
-            let query = query.as_str().unwrap();
+        for case in crate::vectors::cases("hosted.json", &format!("pendingSignIn.{kind}")) {
+            let query = case.as_str().unwrap();
             assert_eq!(pending_sign_in(query), pending, "{query:?}");
+            case.passed();
         }
     }
 }
