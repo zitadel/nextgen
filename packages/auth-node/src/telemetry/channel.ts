@@ -6,6 +6,11 @@ import type * as Channels from "node:diagnostics_channel";
 export const cacheChannel = "zitadel.cache";
 
 /**
+ * The channel of log lines. A line holds a level and an error code, never a token or a secret.
+ */
+const logChannel = "zitadel:auth";
+
+/**
  * What one operation publishes. The operation adds its attributes while it runs.
  */
 export interface ZitadelOperation {
@@ -57,6 +62,21 @@ export function publishCache(kind: string, result: "hit" | "miss" | "repeated"):
   const channel = diagnostics()?.channel(cacheChannel);
   if (channel?.hasSubscribers) {
     channel.publish({ kind, result });
+  }
+}
+
+/**
+ * Publishes one log line with its level and error code, when something listens.
+ *
+ * @example
+ * ```ts
+ * publishLog("info", "permission_missing");
+ * ```
+ */
+export function publishLog(level: "info" | "warn", code: string): void {
+  const channel = diagnostics()?.channel(logChannel);
+  if (channel?.hasSubscribers) {
+    channel.publish({ level, code });
   }
 }
 

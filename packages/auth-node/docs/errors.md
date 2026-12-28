@@ -41,4 +41,4 @@ try {
 | `try_again` | Another process is busy with the same work |
 | `webhook_invalid` | The webhook call is wrong, old, or repeated |
 
-Telemetry: `instrument` of `@zitadel/auth/telemetry` records OpenTelemetry spans and metrics. The package `@opentelemetry/api` is optional.
+Telemetry: `instrument` of `@zitadel/auth/telemetry` records OpenTelemetry spans and metrics. The package `@opentelemetry/api` is optional. Each refusal also publishes one line with its level and error code on the `zitadel:auth` diagnostics channel, where the runtime has one. The line never holds a token.

@@ -6,7 +6,7 @@ import {
   schemeChecker,
 } from "../proof/dpop.ts";
 import { ZitadelAttributes } from "../telemetry/telemetry.ts";
-import { observe, server } from "../telemetry/channel.ts";
+import { observe, publishLog, server } from "../telemetry/channel.ts";
 import type { ZitadelProofChecker } from "../proof/signature.ts";
 import { type ZitadelAuth, warn } from "../auth.ts";
 import {
@@ -1148,6 +1148,7 @@ export class ZitadelMcpEndpoint {
    * Keeps why the endpoint refuses, for the span of the call.
    */
   #refused(response: Response, code: ZitadelErrorCode): Response {
+    publishLog("info", code);
     this.#refusals.set(response, code);
     return response;
   }

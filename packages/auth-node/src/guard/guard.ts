@@ -1,6 +1,6 @@
 import { isLoopback } from "../identifier/identifier.ts";
 import { ZitadelAttributes } from "../telemetry/telemetry.ts";
-import { observe } from "../telemetry/channel.ts";
+import { observe, publishLog } from "../telemetry/channel.ts";
 import { ZitadelAccessToken } from "../credential/credential.ts";
 import type { ZitadelPrincipal } from "../dialect/dialect.ts";
 import {
@@ -276,6 +276,7 @@ export function wrap<A extends unknown[]>(
       return withSessionCookies(response, cookies);
     }
     if (result.kind === "refuse") {
+      publishLog("info", result.code);
       const status = result.status < 400 ? 500 : result.status;
       const response =
         result.problem?.toResponse(result.headers) ??

@@ -12,6 +12,7 @@ import type { ZitadelLogin } from "../login/login.ts";
 import { hostedProxyPath, wellKnownPath } from "../proxy/proxy.ts";
 import type { ZitadelLogout, ZitadelLogoutReceiver } from "../logout/logout.ts";
 import type { ZitadelSessions, ZitadelUserSession } from "../session/session.ts";
+import { publishLog } from "../telemetry/channel.ts";
 
 /**
  * Loads the session, renews it before the handler runs, and writes its cookies.
@@ -52,6 +53,7 @@ export class ZitadelSessionMiddleware {
       const open = hosted && ZitadelAuthError.is(error, "server_unavailable");
       if (!open && !ZitadelAuthError.is(error, "renewal_refused")) {
         const refused = refusal(error);
+        publishLog("info", refused.code);
         return new Response(null, { status: refused.status, headers: refused.headers });
       }
     }

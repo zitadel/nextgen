@@ -71,6 +71,7 @@ import {
   ZitadelHostedSession,
   ZitadelStoredSession,
 } from "./session/sources.ts";
+import { publishLog } from "./telemetry/channel.ts";
 import { ZitadelTokens, type ZitadelTokenSource } from "./token/token.ts";
 
 /**
@@ -82,18 +83,7 @@ import { ZitadelTokens, type ZitadelTokenSource } from "./token/token.ts";
  * ```
  */
 export function warn(error: unknown): void {
-  const runtime = globalThis as {
-    process?: {
-      getBuiltinModule?: (name: string) => {
-        channel(name: string): { publish(value: unknown): void };
-      };
-    };
-  };
-  const code = ZitadelAuthError.is(error) ? error.code : "unknown";
-  runtime.process
-    ?.getBuiltinModule?.("node:diagnostics_channel")
-    ?.channel("zitadel:auth")
-    .publish({ level: "warn", code });
+  publishLog("warn", ZitadelAuthError.is(error) ? error.code : "unknown");
 }
 
 // The sender of proofs: the given one, or one for the DPoP key.
