@@ -1603,6 +1603,16 @@ public class EndpointTest
             return gate;
         }
 
+        [Fact]
+        public async Task RefusesAnotherClientOfTheSameUser()
+        {
+            static JsonObject As(string client) => new() { ["sub"] = "alice", ["client_id"] = client };
+            var gate = await Opened(As("first"));
+            Assert.Equal(200, await Ping(gate, As("first")));
+            Assert.Equal(404, await Ping(gate, As("second")));
+            Assert.Equal(200, await Ping(gate, As("first")));
+        }
+
         private sealed class Down : IZitadelCache
         {
             private readonly ZitadelMemoryCache _inner = new();

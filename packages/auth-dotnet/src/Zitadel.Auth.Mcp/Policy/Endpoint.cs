@@ -396,7 +396,8 @@ public sealed partial class ZitadelMcpEndpoint : IListSource
         $"zitadel:mcp:session:{Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(session)))}";
 
     private static string OwnerOf(ZitadelPrincipal? principal) =>
-        principal is null ? "anonymous" : $"{principal.Kind.ToString().ToLowerInvariant()}:{principal.Id.Value}";
+        principal is null ? "anonymous" : new JsonArray(principal.Kind.ToString().ToLowerInvariant(), principal.Claims.String("iss"),
+            principal.Claims.String("client_id") ?? principal.Claims.String("azp"), principal.Id.Value).ToJsonString();
 
     private async Task<HttpResponseMessage?> CheckSessionAsync(string session, ZitadelPrincipal? principal, CancellationToken cancellationToken)
     {

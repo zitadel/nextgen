@@ -1309,6 +1309,37 @@ func TestASessionBelongsToOneCaller(t *testing.T) {
 		request{http.MethodPost, alice, call("plain", ""), 200})
 }
 
+func TestASessionBelongsToOneClientOfItsUser(t *testing.T) {
+	t.Parallel()
+	w := guarded(t, false, nil)
+	token := func(client, id string) string {
+		now := float64(time.Now().Unix())
+		return w.issuer.Sign("at+jwt", jose.ZitadelClaims{
+			"iss": w.issuer.URL, "aud": []any{w.api}, "sub": "ada", "client_id": client, "jti": id,
+			"auth_time": now, "iat": now, "exp": now + 600,
+		})
+	}
+	first, second, again := token("first", "1"), token("second", "2"), token("first", "3")
+	for _, opener := range []string{"", first} {
+		res, out := w.send(t, opener, initialize)
+		id := res.Header.Get("Mcp-Session-Id")
+		if id == "" {
+			t.Fatal(res.StatusCode, out)
+		}
+		header := map[string]string{"Mcp-Session-Id": id}
+		w.do(t, http.MethodPost, opener, `{"jsonrpc":"2.0","method":"notifications/initialized"}`, header)
+		for _, step := range []struct {
+			token  string
+			status int
+		}{{first, http.StatusOK}, {second, http.StatusNotFound}, {again, http.StatusOK}} {
+			res, out := w.do(t, http.MethodPost, step.token, call("plain", ""), header)
+			if res.StatusCode != step.status {
+				t.Error(opener != "", res.StatusCode, out)
+			}
+		}
+	}
+}
+
 func TestSessionsWithoutATokenAreBounded(t *testing.T) {
 	t.Parallel()
 	w, server := guardedServer(t, false, nil)

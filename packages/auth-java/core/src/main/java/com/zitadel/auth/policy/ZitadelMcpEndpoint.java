@@ -696,7 +696,13 @@ public final class ZitadelMcpEndpoint {
     }
 
     private static String ownerOf(ZitadelPrincipal principal) {
-        return principal == null ? "anonymous" : principal.kind().wire() + ":" + principal.id().value();
+        if (principal == null) {
+            return "anonymous";
+        }
+        var claims = principal.claims();
+        String client = claims.text("client_id") == null ? claims.text("azp") : claims.text("client_id");
+        return Json.write(java.util.Arrays.asList(principal.kind().wire(), claims.text("iss"), client,
+                principal.id().value()));
     }
 
     private ZitadelHttpResponse checkSession(String session, ZitadelPrincipal principal) {

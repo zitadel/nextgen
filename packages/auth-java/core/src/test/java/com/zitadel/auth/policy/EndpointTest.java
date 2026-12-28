@@ -988,6 +988,16 @@ class EndpointTest {
         }
 
         @Test
+        void refusesAnotherClientOfTheSameUser() {
+            var first = Map.<String, Object>of("sub", "alice", "client_id", "first");
+            var second = Map.<String, Object>of("sub", "alice", "client_id", "second");
+            assertEquals(200, initialize(first));
+            assertEquals(200, ping(first));
+            assertEquals(404, ping(second));
+            assertEquals(200, ping(first));
+        }
+
+        @Test
         void refusesASessionWhenTheCacheFails() {
             var cache = new ZitadelMemoryCache(100, mcp.clock);
             ZitadelCache failing = new ZitadelCache() {
