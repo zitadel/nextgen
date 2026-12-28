@@ -411,8 +411,6 @@ export class ZitadelTokenClient {
     });
   }
 
-  // The token request. With DPoP, a server that asks for its nonce gets the
-  // request once more, with fresh parameters.
   async #token(
     metadata: ZitadelServerMetadata,
     grant: ZitadelGrant,
@@ -420,27 +418,16 @@ export class ZitadelTokenClient {
     options: ZitadelCallOptions | undefined,
   ): Promise<Record<string, unknown>> {
     const dpop = this.#dpop;
-    const url = metadata.tokenEndpoint;
-    if (dpop === undefined) {
-      return this.#send(url, parameters, options);
-    }
     // A server without DPoP would give a bearer token.
-    if (!metadata.dpopSigningAlgValuesSupported?.includes(await dpop.algorithm())) {
+    if (
+      dpop !== undefined &&
+      !metadata.dpopSigningAlgValuesSupported?.includes(await dpop.algorithm())
+    ) {
       throw new ZitadelAuthError("server_refused", {}, { standard: "RFC 9449" });
     }
-    const before = this.#nonces.get(url);
-    try {
-      return await this.#send(url, parameters, options, false, dpop);
-    } catch (error) {
-      const asked =
-        ZitadelAuthError.is(error) &&
-        error.serverError === "use_dpop_nonce" &&
-        this.#nonces.get(url) !== before;
-      if (!asked) {
-        throw error;
-      }
-      return this.#send(url, await grant.parameters(options), options, false, dpop);
-    }
+    return this.#send(metadata.tokenEndpoint, parameters, options, false, () =>
+      grant.parameters(options),
+    );
   }
 
   /**
@@ -482,8 +469,30 @@ export class ZitadelTokenClient {
     body: URLSearchParams,
     options: ZitadelCallOptions | undefined,
     empty = false,
-    dpop?: ZitadelDPoPSender,
+    again: () => Promise<URLSearchParams> = async () => body,
   ): Promise<Record<string, unknown>> {
+    const before = this.#nonces.get(url);
+    try {
+      return await this.#attempt(url, body, options, empty);
+    } catch (error) {
+      const asked =
+        ZitadelAuthError.is(error) &&
+        error.serverError === "use_dpop_nonce" &&
+        this.#nonces.get(url) !== before;
+      if (!asked) {
+        throw error;
+      }
+      return this.#attempt(url, await again(), options, empty);
+    }
+  }
+
+  async #attempt(
+    url: string,
+    body: URLSearchParams,
+    options: ZitadelCallOptions | undefined,
+    empty: boolean,
+  ): Promise<Record<string, unknown>> {
+    const dpop = this.#dpop;
     const initial: ZitadelTokenRequest = {
       url,
       headers: { accept: "application/json", "content-type": "application/x-www-form-urlencoded" },

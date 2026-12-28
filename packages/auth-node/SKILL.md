@@ -165,7 +165,7 @@ export const orders = auth.resource(ZitadelResourceUrl.from("https://orders.exam
 });
 ```
 
-To send proofs, give the application a key for ES256 or EdDSA with the option `dpop`.
+To send proofs, give the application a key for ES256 or EdDSA with the option `dpop`. Token, introspection and revocation requests then carry them.
 
 Check the signature of a webhook call from ZITADEL.
 

@@ -8,7 +8,7 @@ A proof is a small signed token in the `DPoP` header. It names the method and th
 
 ### Send
 
-Give the application a key for ES256 or EdDSA with the option `dpop`. The token requests then carry proofs, and so does `authorizedFetch`. Keep the key as long as you keep the tokens, because a token only works with the key that it was bound to. Servers that share a token cache need the same key.
+Give the application a key for ES256 or EdDSA with the option `dpop`. The token, introspection and revocation requests then carry proofs, and so does `authorizedFetch`. Keep the key as long as you keep the tokens, because a token only works with the key that it was bound to. Servers that share a token cache need the same key.
 
 ```ts
 import { ZitadelAuth, ZitadelAuthConfig } from "@zitadel/auth";
@@ -21,7 +21,7 @@ const auth = new ZitadelAuth(ZitadelAuthConfig.fromEnv(process.env), { dpop: sig
 export const api = authorizedFetch(auth.tokens.service());
 ```
 
-The server must list the algorithm in `dpop_signing_alg_values_supported`, and it must answer with `token_type` `DPoP`. A `Bearer` answer is an error, so that a token is never used without its binding. When a server asks for a nonce, the request is sent once more. A request body that cannot be read again is not sent again.
+For token requests, the server must list the algorithm in `dpop_signing_alg_values_supported`, and it must answer with `token_type` `DPoP`. Introspection and revocation do not need the list. A `Bearer` answer is an error, so that a token is never used without its binding. When a server asks for a nonce, the request is sent once more. A request body that cannot be read again is not sent again.
 
 A session of the hosted login and the MCP client do not send proofs.
 

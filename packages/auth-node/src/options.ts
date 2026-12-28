@@ -61,7 +61,8 @@ export interface ZitadelAuthOptions {
   readonly proofSender?: ZitadelProofSender | undefined;
   /**
    * Binds the tokens of the application to this ES256 or EdDSA key, with DPoP
-   * (RFC 9449). It cannot go with `proofSender`.
+   * (RFC 9449). Token, introspection and revocation requests then carry a proof.
+   * It cannot go with `proofSender`.
    */
   readonly dpop?: ZitadelSigner | undefined;
   readonly loginHooks?: readonly ZitadelLoginHook[] | undefined;

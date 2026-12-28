@@ -323,7 +323,7 @@ The library reads no other variable. `ZITADEL_SIGNING_KEY` in the examples is a 
 | `algorithms` | Signature algorithms. |
 | `authorizeSteps` | Extra parameters of the login request. They cannot change `state`, `nonce`, the PKCE values, `client_id`, `redirect_uri`, `response_type`, `scope` or `request`. |
 | `proofSender` | Adds a proof to each call with a token. |
-| `dpop` | A signing key for ES256 or EdDSA. Token requests and `authorizedFetch` then send DPoP proofs. Not with `proofSender`. |
+| `dpop` | A signing key for ES256 or EdDSA. Token, introspection and revocation requests and `authorizedFetch` then send DPoP proofs. Not with `proofSender`. |
 | `loginHooks` | Your rules at login. |
 | `logoutReceivers` | Receivers by path below the auth routes. |
 | `tokenVerifier` | Replaces the token checks. |

@@ -2,6 +2,7 @@ import {
   ZitadelPublicCredential,
   ZitadelSealer,
   ZitadelSecret,
+  ZitadelSignedCredential,
 } from "../../src/credential/credential.ts";
 import {
   fromWireTokens,
@@ -367,11 +368,16 @@ async function dpopClient(
   answer: (request: Request) => Response | Promise<Response>,
   algorithms: readonly string[] | undefined = ["ES256"],
 ) {
-  const calls: { url: string; dpop: string | null }[] = [];
+  const calls: { url: string; dpop: string | null; assertion: string | null }[] = [];
   const services = createServices({
     fetch: async (input, init) => {
       const request = new Request(input as string, init);
-      calls.push({ url: request.url, dpop: request.headers.get("dpop") });
+      const body = new URLSearchParams(await request.clone().text());
+      calls.push({
+        url: request.url,
+        dpop: request.headers.get("dpop"),
+        assertion: body.get("client_assertion"),
+      });
       return answer(request);
     },
   });
@@ -379,10 +385,11 @@ async function dpopClient(
     metadata: async () => ({
       issuer: "https://id.example",
       tokenEndpoint: "https://id.example/token",
+      introspectionEndpoint: "https://id.example/introspect",
       revocationEndpoint: "https://id.example/revoke",
       dpopSigningAlgValuesSupported: algorithms,
     }),
-    credential: new ZitadelPublicCredential("app" as never),
+    credential: new ZitadelSignedCredential(await fakeSigner()),
     services,
     clientId: "app" as never,
   }).withDpop(new ZitadelDPoPSender(await fakeSigner()));
@@ -402,9 +409,6 @@ const answer = (status: number, body: object, headers: Record<string, string> = 
 describe("ADPoPTokenRequest", () => {
   it("sends a proof, takes the nonce and keeps it, also with another credential", async () => {
     const { client, calls } = await dpopClient((request) => {
-      if (request.url.endsWith("/revoke")) {
-        return new Response("");
-      }
       return claimsOf(request.headers.get("dpop")).nonce === "n-1"
         ? answer(200, { access_token: "at", token_type: "dpop" })
         : answer(400, { error: "use_dpop_nonce" }, { "dpop-nonce": "n-1" });
@@ -421,8 +425,73 @@ describe("ADPoPTokenRequest", () => {
       .withCredential(new ZitadelPublicCredential("app" as never))
       .request(grantOfAService);
     expect(calls).toHaveLength(4);
-    await client.revoke(ZitadelAccessToken.from("at"));
-    expect(calls[4]?.dpop).toBeNull();
+  });
+});
+
+const askForNonce = (request: Request) => {
+  if (claimsOf(request.headers.get("dpop")).nonce !== "n-1") {
+    return answer(400, { error: "use_dpop_nonce" }, { "dpop-nonce": "n-1" });
+  }
+  return request.url.endsWith("/revoke") ? new Response("") : answer(200, { active: true });
+};
+
+const tokenCalls = [
+  {
+    path: "introspect",
+    call: (client: ZitadelTokenClient) => client.introspect(ZitadelAccessToken.from("at")),
+  },
+  {
+    path: "revoke",
+    call: (client: ZitadelTokenClient) => client.revoke(ZitadelAccessToken.from("at")),
+  },
+];
+
+describe("ADPoPIntrospectionAndRevocation", () => {
+  it.each(tokenCalls)("sends a proof on $path", async ({ path, call }) => {
+    const { client, calls } = await dpopClient(() => answer(200, { active: true }));
+    await call(client);
+    expect(calls).toHaveLength(1);
+    expect(claimsOf(calls[0]?.dpop ?? null)).toMatchObject({
+      htm: "POST",
+      htu: `https://id.example/${path}`,
+    });
+    expect(claimsOf(calls[0]?.dpop ?? null)).not.toHaveProperty("ath");
+    expect(claimsOf(calls[0]?.dpop ?? null)).not.toHaveProperty("nonce");
+  });
+
+  it.each(tokenCalls)(
+    "tries $path once more with the nonce and a fresh client assertion",
+    async ({ call }) => {
+      const { client, calls } = await dpopClient(askForNonce);
+      await call(client);
+      expect(calls).toHaveLength(2);
+      expect(claimsOf(calls[1]?.dpop ?? null)).toMatchObject({ nonce: "n-1" });
+      expect(calls[1]?.assertion).not.toBe(calls[0]?.assertion);
+      await call(client);
+      expect(calls).toHaveLength(3);
+    },
+  );
+
+  it.each(tokenCalls)("tries $path only once more", async ({ call }) => {
+    const { client, calls } = await dpopClient(() =>
+      answer(400, { error: "use_dpop_nonce" }, { "dpop-nonce": crypto.randomUUID() }),
+    );
+    await expect(call(client)).rejects.toMatchObject({ serverError: "use_dpop_nonce" });
+    expect(calls).toHaveLength(2);
+  });
+
+  it.each(tokenCalls)("asks on $path a server that lists no algorithm", async ({ call }) => {
+    const { client, calls } = await dpopClient(() => answer(200, { active: true }), []);
+    await call(client);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.dpop).not.toBeNull();
+  });
+
+  it.each(tokenCalls)("sends no proof on $path without DPoP", async ({ call }) => {
+    const { issuer, client } = await setup();
+    await call(client);
+    expect(issuer.requests).toHaveLength(1);
+    expect(issuer.requests[0]?.headers.has("dpop")).toBe(false);
   });
 });
 

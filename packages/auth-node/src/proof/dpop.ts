@@ -198,7 +198,8 @@ export class ZitadelDPoPSender implements ZitadelProofSender {
 
   /**
    * A copy of the request with a `DPoP` header, and with a token also the
-   * `Authorization` header of the DPoP scheme. A token request has no token.
+   * `Authorization` header of the DPoP scheme. Token, introspection and
+   * revocation requests pass no token.
    */
   async prove(
     request: Request,
