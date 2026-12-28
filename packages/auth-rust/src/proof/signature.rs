@@ -408,6 +408,12 @@ impl ZitadelProofChecker for ZitadelHttpSignatureChecker {
         if now.abs_diff(created) > self.max_age.as_secs() {
             return Err(invalid());
         }
+        // The signer can end its signature earlier (RFC 9421 section 2.3).
+        if let Some(expires) = parameter("expires")
+            && !expires.parse::<u64>().is_ok_and(|expires| now <= expires)
+        {
+            return Err(invalid());
+        }
         let base = signature_base(request, &covered, parameters)?;
         let key_id = parameter("keyid").unwrap_or_default();
         // A bound token is signed with its own key, not with any accepted key.

@@ -382,6 +382,11 @@ export class ZitadelHttpSignatureChecker implements ZitadelProofChecker {
     if (!(Math.abs(now - created) <= this.#maxAgeSeconds)) {
       throw invalid();
     }
+    // The signer can end its signature earlier (RFC 9421 section 2.3).
+    const expires = input.params.get("expires");
+    if (expires !== undefined && !(/^\d{1,15}$/.test(expires) && now <= Number(expires))) {
+      throw invalid();
+    }
     const header = request.headers.get("signature") ?? "";
     const found = /^sig1=:([A-Za-z0-9+/=]+):?$/.exec(header);
     const signed = signatureBase(request, input.names, input.raw);

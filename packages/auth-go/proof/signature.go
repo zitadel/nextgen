@@ -378,6 +378,13 @@ func (c *ZitadelHTTPSignatureChecker) Check(r *http.Request, claims jose.Zitadel
 	if err != nil || age > c.maxAge || age < -c.maxAge {
 		return nil, invalid()
 	}
+	// The signer can end its signature earlier (RFC 9421 section 2.3).
+	if text, found := in.params["expires"]; found {
+		expires, err := strconv.ParseInt(text, 10, 64)
+		if err != nil || c.clock().After(time.Unix(expires, 0)) {
+			return nil, invalid()
+		}
+	}
 	encoded, ok := strings.CutPrefix(r.Header.Get("Signature"), label+"=:")
 	signature, err := base64.StdEncoding.DecodeString(strings.TrimSuffix(encoded, ":"))
 	if !ok || err != nil {

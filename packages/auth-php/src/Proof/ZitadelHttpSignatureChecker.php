@@ -89,6 +89,11 @@ final readonly class ZitadelHttpSignatureChecker implements ZitadelProofCheckerI
             }
         }
         $created = (int) ($parameters['created'] ?? 0);
+        // The signer can end its signature earlier (RFC 9421 section 2.3).
+        $expires = $parameters['expires'] ?? null;
+        if ($expires !== null && !(ctype_digit($expires) && $this->clock->now()->getTimestamp() <= (int) $expires)) {
+            throw $invalid;
+        }
         $base = SignatureBase::build($request, $names[1], $input[1]);
         $signature = base64_decode($signed[1], true);
         if (
