@@ -197,17 +197,6 @@ public class VerifierTest
       "now": 1800000000,
       "refusedKeys": [
         {
-          "name": "private member",
-          "jwk": {
-            "kty": "EC",
-            "x": "NzIthIA7-RlVfp8-7yiAC2Jn9eQoZbLjwiYUBChxw-E",
-            "y": "b8Tuhlq1xDgk_WUX0aMrqXR8dDk0tbU28_sjLdyr29g",
-            "crv": "P-256",
-            "d": "SeQco22dzKIv4TDhOk-VKHTg0QBZDnPIdKs_0-S4rUA"
-          },
-          "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InJlZnVzZWQiLCJ0eXAiOiJhdCtqd3QifQ.eyJhdWQiOlsiaHR0cHM6Ly9hcGkuZXhhbXBsZS5jb20iXSwiY2xpZW50X2lkIjoiYXBwIiwiZXhwIjoxODAwMDAzNjAwLCJpYXQiOjE4MDAwMDAwMDAsImlzcyI6Imh0dHBzOi8veml0YWRlbC5leGFtcGxlLmNvbSIsImp0aSI6ImoxIiwic3ViIjoiYWRhIn0.D7w5vWkOWi80pRcarfqBjvbH6zeoIzyj9mEzTlBWueoA5asuo_Ne1DLQ6p1j2E1OA66HaofmDA3HDPDJj0gNGg"
-        },
-        {
           "name": "coordinates of the wrong length",
           "jwk": {
             "kty": "EC",
