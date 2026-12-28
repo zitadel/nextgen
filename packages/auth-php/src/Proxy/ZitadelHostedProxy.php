@@ -111,7 +111,7 @@ final readonly class ZitadelHostedProxy implements RequestHandlerInterface
         try {
             $response = $this->http->client->sendRequest($forward);
         } catch (\Psr\Http\Client\ClientExceptionInterface) {
-            return new ZitadelProblem('about:blank', 'ZITADEL is not reachable', 502)->toResponse($this->http->responseFactory, $this->http->streamFactory);
+            return new ZitadelProblem(null, 'ZITADEL is not reachable', 502)->toResponse($this->http->responseFactory, $this->http->streamFactory);
         }
 
         return $this->answer($request, $response, $headers, $upstream, $probes);
