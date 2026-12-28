@@ -102,7 +102,7 @@ returns `Uni`. Do not register the classes of `auth-jaxrs` yourself.
 - Jakarta REST filters see only paths below the application path. Set the redirect URL below it, such as
   `/api/auth/callback`. The hosted proxy is at the root of the site: with another application path, Dropwizard
   uses `ZitadelServletFilter` for it, as [the example](examples/dropwizard) does, and Helidon MP needs the
-  application at `/`. `auth-quarkus` has neither limit.
+  application at `/`. With `auth-quarkus`, both work under any `quarkus.rest.path`.
 - `ZitadelMcpServlet` buffers each answer of the server, so progress notifications of one call arrive with
   its result. The standalone event stream of a `GET` is not buffered: each event is filtered as it passes.
 - If the MCP server routes resource templates with a matcher of its own, give it to the endpoint with
