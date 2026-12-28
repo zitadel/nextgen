@@ -77,6 +77,20 @@ class ClientTest {
     }
 
     @Test
+    void aStoreOfTheCallerNeedsSecrets() {
+        ZitadelAuth auth = new ZitadelAuth(ZitadelAuthConfig.builder().issuer("https://zitadel.example.com")
+                .clientId("app").build(), ZitadelAuthOptions.builder().build());
+        ZitadelTokenStore shared = (ZitadelTokenStore) java.lang.reflect.Proxy.newProxyInstance(
+                ZitadelTokenStore.class.getClassLoader(), new Class<?>[] {ZitadelTokenStore.class},
+                (proxy, method, arguments) -> null);
+        var error = assertThrows(ZitadelAuthException.class,
+                () -> new ZitadelMcpClient(auth, new ZitadelMcpClient.Options().store(shared)));
+        assertEquals("secrets", error.field());
+        assertDoesNotThrow(() -> new ZitadelMcpClient(auth,
+                new ZitadelMcpClient.Options().store(new ZitadelMemoryTokenStore(auth.services().clock()))));
+    }
+
+    @Test
     void warnsAboutAStoreThatOnlyThisProcessHas() {
         var seen = new java.util.ArrayList<String>();
         var logger = java.util.logging.Logger.getLogger("zitadel.auth");

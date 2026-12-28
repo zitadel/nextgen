@@ -12,6 +12,8 @@ import com.zitadel.auth.proxy.ZitadelHostedProxy;
 import com.zitadel.auth.session.ZitadelSessions;
 import com.zitadel.auth.session.ZitadelUserSession;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /** Opens the session of every request; it refuses nobody who is signed out. */
 public final class ZitadelSessionMiddleware {
@@ -38,13 +40,19 @@ public final class ZitadelSessionMiddleware {
             return response;
         }
         ZitadelHttpResponse out = response;
-        List<String> present = response.headerValues("set-cookie");
+        // A cookie that the handler writes itself wins.
+        Set<String> present = response.headerValues("set-cookie").stream()
+                .map(ZitadelSessionMiddleware::cookieName).collect(Collectors.toSet());
         for (String cookie : cookies) {
-            if (!present.contains(cookie)) {
+            if (!present.contains(cookieName(cookie))) {
                 out = out.addHeader("set-cookie", cookie);
             }
         }
         return out.withHeader("cache-control", "private, no-store");
+    }
+
+    private static String cookieName(String cookie) {
+        return cookie.split("=", 2)[0].strip();
     }
 
     public Opened open(ZitadelHttpRequest request) {

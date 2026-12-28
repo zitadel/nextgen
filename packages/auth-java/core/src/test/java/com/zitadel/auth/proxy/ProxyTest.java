@@ -33,6 +33,19 @@ class ProxyTest {
     }
 
     @Test
+    void sendsThePeerTheAdapterSaw() {
+        var hosted = hosted("abc").forServer("https://zitadel.example.com", false, false, false,
+                java.time.Duration.ofSeconds(5));
+        var proxy = new ZitadelHostedProxy(hosted, "https://zitadel.example.com", "https://app.example.com", "/login",
+                null);
+        http.answer(ZitadelHttpResponse.json(200, "{}"));
+        var request = new ZitadelHttpRequest("GET", URI.create("https://app.example.com/__nextgen/api/v1/x"), Map.of(),
+                null, "::ffff:192.0.2.7");
+        proxy.handle(request);
+        assertEquals("192.0.2.7", http.requests().get(0).header("x-forwarded-for"));
+    }
+
+    @Test
     void forwardsOnlyTheSharedPaths() {
         var paths = Vectors.map(file.get("proxyPaths"));
         var proxy = proxy(false, "192.0.2.1");

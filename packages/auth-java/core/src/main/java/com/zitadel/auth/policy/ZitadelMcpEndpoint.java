@@ -267,7 +267,7 @@ public final class ZitadelMcpEndpoint {
 
     public ZitadelMcpEndpoint(ZitadelAuth auth, Handler handler, Options options) {
         URI url = Urls.parse(options.resourceUrl.value());
-        boolean local = url != null && List.of("localhost", "127.0.0.1", "[::1]").contains(url.getHost());
+        boolean local = url != null && Urls.isLoopback(url.getHost());
         if (url == null || (!"https".equals(url.getScheme()) && !local)) {
             throw ZitadelAuthException.config("resourceUrl");
         }
