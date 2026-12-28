@@ -134,6 +134,7 @@
     "ZitadelLoginHook",
     "ZitadelLoginResult",
     "ZitadelLoginStartOptions",
+    "ZitadelLoopbackLogin",
     "ZitadelPrompt",
     "ZitadelReturnTo"
   ],
