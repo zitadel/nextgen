@@ -24,6 +24,8 @@ import java.util.Map;
 
 /** A request whose body the filter has read: the application reads the same bytes, and the rest. */
 final class ReplayedRequest extends HttpServletRequestWrapper {
+    private static final int MAX_FORM_BYTES = 1 << 20;
+    private static final int MAX_FORM_PARAMETERS = 10_000;
     private final byte[] read;
     private Body stream;
     private BufferedReader reader;
@@ -108,19 +110,29 @@ final class ReplayedRequest extends HttpServletRequestWrapper {
             super.getParameterMap().forEach((name, values) -> all.put(name, new ArrayList<>(Arrays.asList(values))));
             String type = getContentType();
             if (getMethod().equals("POST") && type != null && type.startsWith("application/x-www-form-urlencoded")) {
-                try {
-                    Params form = Params.parse(new String(getInputStream().readAllBytes(), charset()));
-                    form.names().forEach(name -> all.computeIfAbsent(name, key -> new ArrayList<>())
-                            .addAll(form.all(name)));
-                } catch (IOException e) {
-                    throw new UncheckedIOException(e);
-                }
+                form().grouped().forEach((name, values) -> all.computeIfAbsent(name, key -> new ArrayList<>())
+                        .addAll(values));
             }
             Map<String, String[]> out = new LinkedHashMap<>();
             all.forEach((name, values) -> out.put(name, values.toArray(String[]::new)));
             parameters = Collections.unmodifiableMap(out);
         }
         return parameters;
+    }
+
+    private Params form() {
+        byte[] body;
+        try {
+            body = getInputStream().readNBytes(MAX_FORM_BYTES + 1);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        if (body.length > MAX_FORM_BYTES
+                || body.length - new String(body, StandardCharsets.ISO_8859_1).replace("&", "").length()
+                        >= MAX_FORM_PARAMETERS) {
+            throw new IllegalStateException("the form is too large");
+        }
+        return Params.parse(new String(body, charset()));
     }
 
     @Override

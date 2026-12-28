@@ -88,6 +88,16 @@ class ZitadelGuardFilterTest {
     }
 
     @Test
+    void theFormOfASignedRequestHasALimit() throws Exception {
+        for (String body : List.of("item=" + "a".repeat(1 << 20), "a&".repeat(10_000))) {
+            var filter = new ZitadelGuardFilter((found, context) -> ZitadelProceed.anonymous());
+            filter.doFilter(form(body), fake(HttpServletResponse.class, (method, arguments) -> null),
+                    (request, response) -> assertThrows(IllegalStateException.class,
+                            () -> request.getParameterMap()));
+        }
+    }
+
+    @Test
     void sharesTheSessionOfTheFilterInFrontAndSetsItsCookieOnce() throws Exception {
         var attributes = new java.util.HashMap<String, Object>();
         var written = new java.util.ArrayList<String>();
