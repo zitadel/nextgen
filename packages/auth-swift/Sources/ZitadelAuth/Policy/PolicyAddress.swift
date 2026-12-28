@@ -72,6 +72,13 @@ func normalizedHref(_ address: String) -> String? {
         }
         found = (found.removingPercentEncoding ?? found).lowercased()
         let standard = ["http": ":80", "https": ":443", "ws": ":80", "wss": ":443", "ftp": ":21"][scheme]
+        // The port is a number, so leading zeros do not count.
+        if let at = found.lastIndex(of: ":") {
+            let digits = found[found.index(after: at)...]
+            if digits.allSatisfy({ ("0"..."9").contains($0) }), let port = Int(digits) {
+                found = "\(found[..<at]):\(port)"
+            }
+        }
         if let standard, found.hasSuffix(standard) { found.removeLast(standard.count) }
         if found.hasSuffix(":") { found.removeLast() }
         authority = user + found
