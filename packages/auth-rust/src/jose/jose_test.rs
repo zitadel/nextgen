@@ -121,6 +121,15 @@ mod verify_refuses_none_and_critical {
     use super::*;
 
     #[test]
+    fn another_algorithm_than_the_one_of_an_rsa_key() {
+        let mut jwk = crate::testkit::rsa_signer().public_key().to_jwk();
+        jwk.as_object_mut().unwrap().remove("alg");
+        let key = ZitadelPublicKey::from_jwk(&jwk).unwrap();
+        assert!(key.allows("RS256"));
+        assert!(!key.allows("PS256"));
+    }
+
+    #[test]
     fn none() {
         let none = ZitadelJwt::parse(&token(r#"{"alg":"none"}"#, "{}")).unwrap();
         let algorithms = ZitadelStandardAlgorithms::all();
