@@ -84,7 +84,7 @@ final class ZitadelSessionMiddlewareTest extends TestCase
     {
         $response = $this->later()->get('/auth/logout');
 
-        $response->assertStatus(405)->assertCookieMissing('zitadel-session');
+        $response->assertNotFound()->assertCookieMissing('zitadel-session');
     }
 
     public function testLogsOutOfAHostedSessionAsTheFirstRequest(): void

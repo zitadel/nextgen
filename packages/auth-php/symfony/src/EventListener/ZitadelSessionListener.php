@@ -63,7 +63,7 @@ final readonly class ZitadelSessionListener implements EventSubscriberInterface
         $request->attributes->remove(ZitadelSessions::CHECKED);
         $path = rtrim($request->getPathInfo(), '/');
         // The library loads the session on its own routes, and a renewal there would undo a logout.
-        $logout = $path === ZitadelRouteHandler::LOGOUT && $request->getMethod() === 'POST';
+        $logout = $path === ZitadelRouteHandler::base($this->callbackPath) . 'logout' && $request->getMethod() === 'POST';
         if (!$logout && $this->isOwnRoute($path)) {
             return;
         }
@@ -127,11 +127,12 @@ final readonly class ZitadelSessionListener implements EventSubscriberInterface
 
     private function isOwnRoute(string $path): bool
     {
+        $base = ZitadelRouteHandler::base($this->callbackPath);
         $own = [
-            ZitadelRouteHandler::LOGIN,
-            ZitadelRouteHandler::LOGOUT,
-            ZitadelRouteHandler::LOGOUT_RETURN,
-            ZitadelRouteHandler::BACK_CHANNEL,
+            $base . 'login',
+            $base . 'logout',
+            $base . 'logout/callback',
+            $base . 'backchannel-logout',
             $this->callbackPath,
         ];
 
