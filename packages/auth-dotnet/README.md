@@ -113,7 +113,10 @@ var orders = auth.Resource(ZitadelResourceUrl.From("https://orders.example.com")
     callers: [ZitadelPrincipalKind.User, ZitadelPrincipalKind.Service],
     problemDetails: true);
 app.MapGet("/orders", () => "ok").RequireZitadel(orders.Guard());
+app.MapGet(new Uri(orders.Document.Url).AbsolutePath, () => Results.Content(orders.Document.ToJson(), "application/json"));
 ```
+
+The last line serves the RFC 9728 document that the 401 points to. Without it, the metadata URL returns 404.
 
 On ZITADEL v4, set `audiences` to the project ID, and give the API a client secret. The list replaces the resource address. More: [API protection](docs/api-protection.md) and [tokens](docs/tokens.md).
 
