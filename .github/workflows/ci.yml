@@ -275,6 +275,7 @@ jobs:
           curl -fsSL --retry 3 https://swift.org/keys/all-keys.asc | gpg --batch --quiet --import
           gpg --batch --status-fd 1 --verify swift.tar.gz.sig swift.tar.gz > status.txt || true
           grep -q "^\[GNUPG:\] VALIDSIG .*$SWIFT_SIGNING_KEY" status.txt
+          if grep -q "^\[GNUPG:\] REVKEYSIG " status.txt; then exit 1; fi
           mkdir swift
           tar -xzf swift.tar.gz -C swift --strip-components=1
           rm swift.tar.gz swift.tar.gz.sig status.txt
