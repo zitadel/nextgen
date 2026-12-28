@@ -87,10 +87,11 @@ public final class ZitadelLoginGuard implements ZitadelGuard {
             }
         }
         TreeMap<String, String> values = new TreeMap<>();
-        values.put("next", Urls.path(requestUrl) + (kept.isEmpty() ? "" : "?" + kept));
-        put(values, "account_name", signIn.accountName());
-        put(values, "flow_purpose", signIn.flowPurpose());
-        put(values, "team_id", signIn.teamId());
+        // The slashes are collapsed, so that next is never read as another host.
+        values.put("next", Urls.path(requestUrl).replaceFirst("^/+", "/") + (kept.isEmpty() ? "" : "?" + kept));
+        put(values, "account_name", signIn == null ? null : signIn.accountName());
+        put(values, "flow_purpose", signIn == null ? null : signIn.flowPurpose());
+        put(values, "team_id", signIn == null ? null : signIn.teamId());
         URI page = URI.create("http://site.invalid").resolve(loginPath);
         Params all = Params.parse(page.getRawQuery() == null ? "" : page.getRawQuery());
         values.forEach(all::set);
