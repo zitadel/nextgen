@@ -101,6 +101,8 @@ The subject of the question is the `sub` claim of the token. A value that starts
 
 A denied call is a JSON-RPC error with code -32001 and HTTP status 200. If the engine gives no answer, the call is refused with code -32603.
 
+An ID that is a number must be a whole number up to 2^53-1. A fraction or a larger number is refused, and so is a message with a number that a 64-bit floating point reader would change, so the ID that is checked is the one your tool reads. Send such an ID as a string.
+
 The mapping only says what the endpoint asks. The tool must still check that the objects it changes belong to the object in the question. In the example, `delete_todo` looks for the to-do in the named list only.
 
 OpenFGA works through its AuthZEN API, which its server offers with `--experimentals=authzen`. Set `IDEncoding: authzen.IDEncodingOpenFGA` for a direct call to it. The library has no OpenFGA client of its own.

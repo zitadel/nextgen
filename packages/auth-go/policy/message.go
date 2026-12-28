@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -51,7 +50,7 @@ func lookalike(s string) bool {
 func exact(n json.Number) bool {
 	if strings.ContainsAny(string(n), ".eE") {
 		f, err := strconv.ParseFloat(string(n), 64)
-		return err == nil && (f != math.Trunc(f) || decimal(string(n)) == decimal(strconv.FormatFloat(f, 'g', -1, 64)))
+		return err == nil && decimal(string(n)) == decimal(strconv.FormatFloat(f, 'g', -1, 64))
 	}
 	i, err := strconv.ParseInt(string(n), 10, 64)
 	return err == nil && i >= -1<<53 && i <= 1<<53
@@ -71,15 +70,16 @@ func decimal(number string) string {
 }
 
 // unambiguous refuses what two readers can read in two ways: repeated keys in
-// any object, also in another letter case, and numbers that lose digits.
+// any object, also in another letter case, and numbers of the parameters that
+// lose digits.
 func unambiguous(data []byte) error {
 	if !utf8.Valid(data) {
 		return errMessage
 	}
 	d := json.NewDecoder(bytes.NewReader(data))
 	d.UseNumber()
-	var walk func(depth int, protected bool) error
-	walk = func(depth int, protected bool) error {
+	var walk func(depth int, protected, params bool) error
+	walk = func(depth int, protected, params bool) error {
 		token, err := d.Token()
 		if err != nil {
 			return errMessage
@@ -105,20 +105,20 @@ func unambiguous(data []byte) error {
 					return errMessage
 				}
 				seen[folded] = true
-				if err := walk(depth+1, protected && key != "arguments"); err != nil {
+				if err := walk(depth+1, protected && key != "arguments", params || key == "params"); err != nil {
 					return err
 				}
 			}
 			_, err = d.Token()
 		case json.Delim('['):
 			for d.More() {
-				if err := walk(depth+1, protected); err != nil {
+				if err := walk(depth+1, protected, params); err != nil {
 					return err
 				}
 			}
 			_, err = d.Token()
 		}
-		if n, ok := token.(json.Number); ok && !protected && !exact(n) {
+		if n, ok := token.(json.Number); ok && params && !exact(n) {
 			return errMessage
 		}
 		if err != nil {
@@ -126,7 +126,7 @@ func unambiguous(data []byte) error {
 		}
 		return nil
 	}
-	if err := walk(0, true); err != nil {
+	if err := walk(0, true, false); err != nil {
 		return err
 	}
 	if _, err := d.Token(); err != io.EOF {
@@ -185,6 +185,9 @@ func parse(data []byte) (message, error) {
 		return m, err
 	}
 	if m.uri, err = text(params, "uri"); err != nil {
+		return m, err
+	}
+	if _, err = text(params, "taskId"); err != nil {
 		return m, err
 	}
 	if raw, ok := params["arguments"]; ok {
