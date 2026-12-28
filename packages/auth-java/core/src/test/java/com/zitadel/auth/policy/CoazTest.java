@@ -3,7 +3,6 @@ package com.zitadel.auth.policy;
 import static com.zitadel.auth.policy.McpFixture.*;
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.zitadel.auth.Vectors;
 import com.zitadel.auth.authzen.ZitadelCelSubset;
 import com.zitadel.auth.authzen.ZitadelEvaluation;
 import com.zitadel.auth.internal.Json;
@@ -18,6 +17,33 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 class CoazTest {
+    private static final String COAZ_TOKEN =
+            "{\"sub\":\"ada\",\"aud\":[\"x\"]}";
+
+    private static final String COAZ_PARAMS =
+            "{\"name\":\"refund\",\"arguments\":{\"invoiceId\":\"7\",\"amount\":2}}";
+
+    private static final String COAZ_EXPRESSIONS =
+            "[{\"expression\":\"token.sub\",\"value\":\"ada\"},{\"expression\":\"params.arguments.invoiceId\",\"v" +
+            "alue\":\"7\"},{\"expression\":\"params.arguments.amount\",\"value\":2},{\"expression\":\"params.name" +
+            "\",\"value\":\"refund\"},{\"expression\":\"'text'\",\"value\":\"text\"},{\"expression\":\"12\",\"val" +
+            "ue\":12},{\"expression\":\"true\",\"value\":true},{\"expression\":\"token.?client_id\",\"absent\":tr" +
+            "ue}]";
+
+    private static final String COAZ_REFUSED =
+            "[\"token.client_id\",\"size(token.sub)\",\"token.sub + 'a'\",\"other.x\",\"token\",\"params.argument" +
+            "s.invoiceId.more\"]";
+
+    private static final String COAZ_MAPPING =
+            "{\"net.openid.authzen/coaz-mcp\":{\"evaluation\":{\"subject\":{\"type\":\"identity\",\"id\":\"$token" +
+            ".sub\"},\"action\":{\"name\":\"can_refund\"},\"resource\":{\"type\":\"invoice\",\"id\":\"$params.arg" +
+            "uments.invoiceId\"},\"context\":{\"agent\":\"$token.?nothing\",\"amount\":\"$params.arguments.amount" +
+            "\",\"literal\":\"$$5\"}}}}";
+
+    private static final String COAZ_EVALUATION =
+            "{\"subject\":{\"type\":\"identity\",\"id\":\"ada\"},\"action\":{\"name\":\"can_refund\"},\"resource" +
+            "\":{\"type\":\"invoice\",\"id\":\"7\"},\"context\":{\"amount\":2,\"literal\":\"$5\"}}";
+
     private static final Map<String, Object> CLAIMS = Map.of();
 
     private static Map<String, Object> refund() {
@@ -236,59 +262,54 @@ class CoazTest {
     }
 
     @Nested
-    class CoazVectors {
-        private final Map<String, Object> file = Vectors.file("coaz");
-
+    class CoazExpressions {
         private com.zitadel.auth.authzen.ZitadelExpressionEvaluator.Found run(String expression) {
-            return new ZitadelCelSubset().evaluate("$" + expression, Vectors.map(file.get("token")),
-                    file.get("params"));
+            return new ZitadelCelSubset().evaluate("$" + expression, Json.object(COAZ_TOKEN),
+                    Json.object(COAZ_PARAMS));
         }
 
         @Test
         void readTheSharedExpressions() {
-            for (var one : Vectors.cases("coaz", "expressions")) {
-                var c = one.map();
-                var found = run(Vectors.text(c.get("expression")));
+            for (var one : Json.list(Json.parse(COAZ_EXPRESSIONS))) {
+                var c = Json.map(one);
+                var found = run(Json.text(c.get("expression")));
                 boolean absent = Boolean.TRUE.equals(c.get("absent"));
                 assertEquals(!absent, found.present(), c.toString());
                 if (!absent) {
                     assertEquals(Json.parse(Json.write(c.get("value"))), Json.parse(Json.write(found.value())),
                             c.toString());
                 }
-                one.passed();
             }
         }
 
         @Test
         void refuseTheSharedExpressions() {
-            for (var one : Vectors.cases("coaz", "refused")) {
-                assertThrows(RuntimeException.class, () -> run(one.text()), one.text());
-                one.passed();
+            for (var one : Json.list(Json.parse(COAZ_REFUSED))) {
+                assertThrows(RuntimeException.class, () -> run((String) one), (String) one);
             }
         }
     }
 
     @Nested
-    class CoazMappingVectors {
+    class CoazMapping {
         @Test
         void asksTheDecisionPointAsTheSharedMappingSays() {
-            var file = Vectors.file("coaz");
             var mcp = new McpFixture();
             var policy = Decisions.all(true);
-            var server = new Server().tool("refund", Vectors.map(file.get("mapping")));
+            var server = new Server().tool("refund", Json.object(COAZ_MAPPING));
             var response = mcp.endpoint(server, options().decider(policy)).handle(mcp.request("tools/call",
                     Map.of("name", "refund", "arguments", Map.of("invoiceId", "7", "amount", 2)),
                     Map.of("sub", "ada")));
             assertEquals(200, response.status());
-            Map<String, Object> want = Vectors.map(file.get("evaluation"));
+            Map<String, Object> want = Json.object(COAZ_EVALUATION);
             List<String> found = new ArrayList<>();
             for (var one : policy.asked) {
                 found.add(one.action());
-                assertEquals(Vectors.map(want.get("subject")).get("id"), one.subject().id());
-                assertEquals(Vectors.map(want.get("resource")).get("id"), one.resource().id());
+                assertEquals(Json.map(want.get("subject")).get("id"), one.subject().id());
+                assertEquals(Json.map(want.get("resource")).get("id"), one.resource().id());
                 assertEquals(Json.parse(Json.write(want.get("context"))), Json.parse(Json.write(one.context())));
             }
-            assertEquals(List.of(Vectors.map(want.get("action")).get("name")), found);
+            assertEquals(List.of(Json.map(want.get("action")).get("name")), found);
         }
     }
 }

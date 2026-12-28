@@ -1,7 +1,6 @@
 from typing import Any
 
 import pytest
-import vectors
 from mcp_server import Recording, Server, World, call, guarded, names, rpc
 
 from zitadel_auth.authzen.expression import cel_subset
@@ -9,7 +8,49 @@ from zitadel_auth.failure.failure import ZitadelAuthError
 from zitadel_auth.policy.coaz import COAZ_KEY, coaz_questions, fill_coaz
 from zitadel_auth.policy.policy import arg, coaz
 
-_FILE = vectors.load("coaz")
+_FILE = {
+    "token": {"sub": "ada", "aud": ["x"]},
+    "params": {"name": "refund", "arguments": {"invoiceId": "7", "amount": 2}},
+    "expressions": [
+        {"expression": "token.sub", "value": "ada"},
+        {"expression": "params.arguments.invoiceId", "value": "7"},
+        {"expression": "params.arguments.amount", "value": 2},
+        {"expression": "params.name", "value": "refund"},
+        {"expression": "'text'", "value": "text"},
+        {"expression": "12", "value": 12},
+        {"expression": "true", "value": True},
+        {"expression": "token.?client_id", "absent": True},
+    ],
+    "refused": [
+        "token.client_id",
+        "size(token.sub)",
+        "token.sub + 'a'",
+        "other.x",
+        "token",
+        "params.arguments.invoiceId.more",
+    ],
+    "mapping": {
+        "net.openid.authzen/coaz-mcp": {
+            "evaluation": {
+                "subject": {"type": "identity", "id": "$token.sub"},
+                "action": {"name": "can_refund"},
+                "resource": {"type": "invoice", "id": "$params.arguments.invoiceId"},
+                "context": {
+                    "agent": "$token.?nothing",
+                    "amount": "$params.arguments.amount",
+                    "literal": "$$5",
+                },
+            }
+        }
+    },
+    "evaluation": {
+        "subject": {"type": "identity", "id": "ada"},
+        "action": {"name": "can_refund"},
+        "resource": {"type": "invoice", "id": "7"},
+        "context": {"amount": 2, "literal": "$5"},
+    },
+}
+
 _INPUT = {"token": _FILE["token"], "params": _FILE["params"]}
 
 

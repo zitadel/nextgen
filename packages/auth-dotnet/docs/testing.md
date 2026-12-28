@@ -14,4 +14,4 @@ var token = await issuer.TokenAsync(user.Claims());
 
 ## The tests of this package
 
-`dotnet test` runs the tests. The names of the test cases match the other libraries, and `packages/auth-testdata` holds the cases that all libraries share.
+`dotnet test` runs the tests. The names of the test cases match the other libraries. Each test file holds the cases it runs.

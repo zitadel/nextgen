@@ -387,7 +387,6 @@
         "apps/*/go.{mod,sum}",
         "packages/*/go.{mod,sum}",
         "packages/config/defaults/go.{mod,sum}",
-        "packages/auth-go/**/go.{mod,sum}",
         "tools/*/go.{mod,sum}",
         "turbo.json",
         "apps/*/turbo.json",
@@ -492,7 +491,6 @@
         "apps/*/go.{mod,sum}",
         "packages/*/go.{mod,sum}",
         "packages/config/defaults/go.{mod,sum}",
-        "packages/auth-go/**/go.{mod,sum}",
         "tools/*/go.{mod,sum}"
       ]
     },
@@ -533,119 +531,6 @@
       "env": ["GOFLAGS", "CGO_ENABLED", "GOOS", "GOARCH"]
     },
     "defaults#lint": { "dependsOn": ["format", "fix"] },
-    // The root Go auth module shares its folder with @zitadel/auth-go, which
-    // only carries its version. A turbo.json there would give these commands to
-    // both packages, so they are named here.
-    "auth#format": {
-      "cache": true,
-      "command": [
-        "node",
-        "../../scripts/go-format-check.mjs"
-      ],
-      "inputs": [
-        "$TURBO_DEFAULT$",
-        "$TURBO_ROOT$/scripts/go-format-check.mjs",
-        "$TURBO_ROOT$/scripts/dev-process.mjs"
-      ]
-    },
-    "auth#vet": {
-      "command": [
-        "go",
-        "vet",
-        "./..."
-      ],
-      "env": [
-        "GOFLAGS",
-        "CGO_ENABLED",
-        "GOOS",
-        "GOARCH"
-      ]
-    },
-    "auth#fix": {
-      "command": [
-        "go",
-        "fix",
-        "-diff",
-        "-omitzero=false",
-        "./..."
-      ],
-      "env": [
-        "GOFLAGS",
-        "CGO_ENABLED",
-        "GOOS",
-        "GOARCH"
-      ]
-    },
-    "auth#lint": {
-      "dependsOn": [
-        "vet",
-        "fix",
-        "format"
-      ],
-      "command": [
-        "node",
-        "-e",
-        "0"
-      ]
-    },
-    "auth#build": {
-      "command": [
-        "go",
-        "build",
-        "./..."
-      ],
-      "env": [
-        "GOFLAGS",
-        "CGO_ENABLED",
-        "GOOS",
-        "GOARCH"
-      ]
-    },
-    "auth#test": {
-      "outputs": ["test-output/vectors.txt"],
-      "command": [
-        "node",
-        "../auth-testdata/record.mjs",
-        "go",
-        "test",
-        "-count=1",
-        "-timeout",
-        "5m",
-        "./..."
-      ],
-      "env": [
-        "GOFLAGS",
-        "CGO_ENABLED",
-        "GOOS",
-        "GOARCH"
-      ],
-      "inputs": [
-        "$TURBO_DEFAULT$",
-        "$TURBO_ROOT$/packages/auth-testdata/**"
-      ]
-    },
-    "auth#parity": {
-      "outputs": [],
-      "command": [
-        "go",
-        "test",
-        "-count=1",
-        "-run",
-        "Parity|Shared",
-        "."
-      ],
-      "env": [
-        "GOFLAGS",
-        "CGO_ENABLED",
-        "GOOS",
-        "GOARCH"
-      ],
-      "inputs": [
-        "$TURBO_DEFAULT$",
-        "$TURBO_ROOT$/packages/auth-testdata/**"
-      ]
-    },
-    "auth#clean": { "command": ["git", "clean", "-fdX", "--", "dist", "test-output"] },
     "//#doctor": {
       "cache": false,
       "inputs": ["scripts/doctor.mjs", "scripts/server-build.mjs", "scripts/dev-process.mjs"]

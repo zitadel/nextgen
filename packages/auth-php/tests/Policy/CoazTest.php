@@ -28,10 +28,106 @@ use Zitadel\Auth\Policy\ZitadelMcpEndpoint;
 use Zitadel\Auth\Policy\ZitadelPolicy;
 use Zitadel\Auth\Telemetry\ZitadelAttributes;
 use Zitadel\Auth\Tests\McpTestCase;
-use Zitadel\Auth\Tests\Vectors;
 
 final class CoazTest extends McpTestCase
 {
+    private const array COAZ = [
+        'token' => [
+            'sub' => 'ada',
+            'aud' => [
+                'x',
+            ],
+        ],
+        'params' => [
+            'name' => 'refund',
+            'arguments' => [
+                'invoiceId' => '7',
+                'amount' => 2,
+            ],
+        ],
+        'expressions' => [
+            [
+                'expression' => 'token.sub',
+                'value' => 'ada',
+            ],
+            [
+                'expression' => 'params.arguments.invoiceId',
+                'value' => '7',
+            ],
+            [
+                'expression' => 'params.arguments.amount',
+                'value' => 2,
+            ],
+            [
+                'expression' => 'params.name',
+                'value' => 'refund',
+            ],
+            [
+                'expression' => '\'text\'',
+                'value' => 'text',
+            ],
+            [
+                'expression' => '12',
+                'value' => 12,
+            ],
+            [
+                'expression' => 'true',
+                'value' => true,
+            ],
+            [
+                'expression' => 'token.?client_id',
+                'absent' => true,
+            ],
+        ],
+        'refused' => [
+            'token.client_id',
+            'size(token.sub)',
+            'token.sub + \'a\'',
+            'other.x',
+            'token',
+            'params.arguments.invoiceId.more',
+        ],
+        'mapping' => [
+            'net.openid.authzen/coaz-mcp' => [
+                'evaluation' => [
+                    'subject' => [
+                        'type' => 'identity',
+                        'id' => '$token.sub',
+                    ],
+                    'action' => [
+                        'name' => 'can_refund',
+                    ],
+                    'resource' => [
+                        'type' => 'invoice',
+                        'id' => '$params.arguments.invoiceId',
+                    ],
+                    'context' => [
+                        'agent' => '$token.?nothing',
+                        'amount' => '$params.arguments.amount',
+                        'literal' => '$$5',
+                    ],
+                ],
+            ],
+        ],
+        'evaluation' => [
+            'subject' => [
+                'type' => 'identity',
+                'id' => 'ada',
+            ],
+            'action' => [
+                'name' => 'can_refund',
+            ],
+            'resource' => [
+                'type' => 'invoice',
+                'id' => '7',
+            ],
+            'context' => [
+                'amount' => 2,
+                'literal' => '$5',
+            ],
+        ],
+    ];
+
     #[DataProvider('coazCases')]
     public function testCoaz(\Closure $case): void
     {
@@ -71,18 +167,18 @@ final class CoazTest extends McpTestCase
     /** @return iterable<string, array{\Closure(self): void}> */
     public static function coazVectorsCases(): iterable
     {
-        foreach (Vectors::cases('coaz', 'expressions') as $name => [$case]) {
-            $expression = Vectors::text($case['expression']);
+        foreach (self::COAZ['expressions'] as $name => $case) {
+            $expression = $case['expression'];
             yield 'evaluates ' . $expression . ' ' . $name => [static fn(self $t) => $t->evaluatesAsTheVector($expression, $case)];
         }
-        foreach (Vectors::texts('coaz', 'refused') as $name => [$expression]) {
+        foreach (self::COAZ['refused'] as $name => $expression) {
             yield 'refuses ' . $expression . ' ' . $name => [static fn(self $t) => $t->refusesTheExpression($expression)];
         }
     }
 
     public function testCoazMappingVectors(): void
     {
-        $file = Vectors::file('coaz');
+        $file = self::COAZ;
         $engine = new class implements ZitadelCoazEvaluatorInterface {
             /** @var list<ZitadelEvaluation> */
             public array $asked = [];
@@ -95,13 +191,13 @@ final class CoazTest extends McpTestCase
             }
         };
         $registry = new Registry();
-        $registry->registerTool(new Tool('refund', null, ['type' => 'object', 'properties' => [], 'required' => []], null, null, meta: Json::object((string) json_encode($file['mapping'] ?? null))), static fn(): string => '');
+        $registry->registerTool(new Tool('refund', null, ['type' => 'object', 'properties' => [], 'required' => []], null, null, meta: Json::object((string) json_encode($file['mapping']))), static fn(): string => '');
         $endpoint = new ZitadelMcpEndpoint($this->auth(), $registry, new ZitadelResourceUrl(self::URL), decider: $engine);
         $response = $this->send($endpoint, $this->bearer(['sub' => 'ada']), 'tools/call', ['name' => 'refund', 'arguments' => ['invoiceId' => '7', 'amount' => 2]]);
 
         self::assertSame(200, $response->getStatusCode());
         self::assertCount(1, $engine->asked);
-        $want = self::map($file['evaluation'] ?? null);
+        $want = self::map($file['evaluation']);
         $got = $engine->asked[0];
         self::assertSame(self::map($want['subject'] ?? null), ['type' => $got->subject->type, 'id' => $got->subject->id]);
         self::assertSame(self::map($want['resource'] ?? null), ['type' => $got->resource->type, 'id' => $got->resource->id]);
@@ -321,9 +417,9 @@ final class CoazTest extends McpTestCase
     /** @param array<array-key, mixed> $case */
     private function evaluatesAsTheVector(string $expression, array $case): void
     {
-        $file = Vectors::file('coaz');
-        $token = Json::object((string) json_encode($file['token'] ?? null)) ?? [];
-        $params = Json::object((string) json_encode($file['params'] ?? null)) ?? [];
+        $file = self::COAZ;
+        $token = Json::object((string) json_encode($file['token'])) ?? [];
+        $params = Json::object((string) json_encode($file['params'])) ?? [];
         $result = new ZitadelCelSubset()->evaluate($expression, $token, $params);
 
         self::assertSame(($case['absent'] ?? false) !== true, $result['present']);
@@ -334,9 +430,9 @@ final class CoazTest extends McpTestCase
 
     private function refusesTheExpression(string $expression): void
     {
-        $file = Vectors::file('coaz');
-        $token = Json::object((string) json_encode($file['token'] ?? null)) ?? [];
-        $params = Json::object((string) json_encode($file['params'] ?? null)) ?? [];
+        $file = self::COAZ;
+        $token = Json::object((string) json_encode($file['token'])) ?? [];
+        $params = Json::object((string) json_encode($file['params'])) ?? [];
         $this->throws(ZitadelConfigInvalidException::class, static fn() => new ZitadelCelSubset()->evaluate($expression, $token, $params));
     }
 

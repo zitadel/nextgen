@@ -9,16 +9,71 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Zitadel\Auth\Credential\ZitadelSecret;
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
 use Zitadel\Auth\Failure\ZitadelWebhookInvalidException;
-use Zitadel\Auth\Internal\Json;
 use Zitadel\Auth\Jose\ZitadelPemDecrypter;
 use Zitadel\Auth\Port\ZitadelMemoryCache;
 use Zitadel\Auth\Testkit\ZitadelFixedClock;
 use Zitadel\Auth\Tests\AuthTestCase;
-use Zitadel\Auth\Tests\Vectors;
 use Zitadel\Auth\Webhook\ZitadelWebhookVerifier;
 
 final class WebhookTest extends AuthTestCase
 {
+    private const array WEBHOOK = [
+        'cases' => [
+            [
+                'name' => 'valid',
+                'header' => 't=1800000000,v1=ce2f1c5f4ad44a903aaf5a13abdb0fa443ae592ddc938f60a615da213dedd1a3',
+                'body' => '{"event":"user.created"}',
+                'valid' => true,
+            ],
+            [
+                'name' => 'second signature matches',
+                'header' => 't=1800000000,v1=00,v1=ce2f1c5f4ad44a903aaf5a13abdb0fa443ae592ddc938f60a615da213dedd1a3',
+                'body' => '{"event":"user.created"}',
+                'valid' => true,
+            ],
+            [
+                'name' => 'changed body',
+                'header' => 't=1800000000,v1=ce2f1c5f4ad44a903aaf5a13abdb0fa443ae592ddc938f60a615da213dedd1a3',
+                'body' => '{"event":"user.created"} ',
+                'valid' => false,
+            ],
+            [
+                'name' => 'old',
+                'header' => 't=1799999699,v1=579a357686e0a21dc7339e2f8b8c90a405127fda915de0b72ef6202b51ca2aea',
+                'body' => '{"event":"user.created"}',
+                'valid' => false,
+            ],
+            [
+                'name' => 'future',
+                'header' => 't=1800000301,v1=0309d909d848bec6902b7135f2372c751e5dbecc5e3a971fc27a8f6143dbbc67',
+                'body' => '{"event":"user.created"}',
+                'valid' => false,
+            ],
+            [
+                'name' => 'no time',
+                'header' => 'v1=ce2f1c5f4ad44a903aaf5a13abdb0fa443ae592ddc938f60a615da213dedd1a3',
+                'body' => '{"event":"user.created"}',
+                'valid' => false,
+            ],
+            [
+                'name' => 'no signature',
+                'header' => 't=1800000000',
+                'body' => '{"event":"user.created"}',
+                'valid' => false,
+            ],
+            [
+                'name' => 'not JSON',
+                'header' => 't=1800000000,v1=adc4ba224346f38053231b23e084113196a32df10ad1bca69b8a664b1b2aeae5',
+                'body' => 'x',
+                'valid' => false,
+            ],
+        ],
+        'headerName' => 'ZITADEL-Signature',
+        'now' => 1800000000,
+        'secret' => '0123456789abcdef0123456789abcdef',
+        'toleranceSeconds' => 300,
+    ];
+
     #[DataProvider('calls')]
     public function testVerify(\Closure $case): void
     {
@@ -138,32 +193,35 @@ final class WebhookTest extends AuthTestCase
     }
 
     #[DataProvider('webhookVectors')]
-    public function testWebhookVectors(mixed $case): void
+    public function testWebhookVectors(string $name): void
     {
-        $case = Json::map($case) ?? [];
-        $file = Vectors::file('webhook');
-        $verifier = new ZitadelWebhookVerifier(
-            new ZitadelSecret(Vectors::text($file['secret'])),
-            new ZitadelFixedClock(new \DateTimeImmutable('@' . Vectors::number($file['now']))),
-            new ZitadelMemoryCache(),
-            toleranceSeconds: Vectors::number($file['toleranceSeconds']),
-        );
-        $request = new ServerRequest('POST', 'https://app.example.com/webhook', [Vectors::text($file['headerName']) => Vectors::text($case['header'])], Vectors::text($case['body']));
-        $valid = true;
-        try {
-            self::assertSame($case['body'], $verifier->verify($request));
-        } catch (ZitadelWebhookInvalidException) {
-            $valid = false;
-        }
+        foreach (self::WEBHOOK['cases'] as $case) {
+            if ($case['name'] !== $name) {
+                continue;
+            }
+            $verifier = new ZitadelWebhookVerifier(
+                new ZitadelSecret(self::WEBHOOK['secret']),
+                new ZitadelFixedClock(new \DateTimeImmutable('@' . self::WEBHOOK['now'])),
+                new ZitadelMemoryCache(),
+                toleranceSeconds: self::WEBHOOK['toleranceSeconds'],
+            );
+            $request = new ServerRequest('POST', 'https://app.example.com/webhook', [self::WEBHOOK['headerName'] => $case['header']], $case['body']);
+            $valid = true;
+            try {
+                self::assertSame($case['body'], $verifier->verify($request));
+            } catch (ZitadelWebhookInvalidException) {
+                $valid = false;
+            }
 
-        self::assertSame($case['valid'], $valid);
+            self::assertSame($case['valid'], $valid);
+        }
     }
 
-    /** @return iterable<string, array{mixed}> */
+    /** @return iterable<string, array{string}> */
     public static function webhookVectors(): iterable
     {
-        foreach (Vectors::cases('webhook') as $name => [$case]) {
-            yield $name => [$case];
+        foreach (self::WEBHOOK['cases'] as $case) {
+            yield $case['name'] => [$case['name']];
         }
     }
 

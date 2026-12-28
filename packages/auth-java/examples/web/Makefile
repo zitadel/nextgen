@@ -1,7 +1,7 @@
 .PHONY: serve
 
 # The mock login server of the demo, under a name of its own.
-COMPOSE = docker compose -p zitadel-example-java -f ../../../auth-testdata/demo/compose.yaml
+COMPOSE = docker compose -p zitadel-example-java -f demo/compose.yaml
 
 # Starts the mock login server and the application on http://localhost:3000. Ctrl+C stops both.
 # The values are test values that work only with the mock.

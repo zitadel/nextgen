@@ -9,7 +9,6 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
-import com.zitadel.auth.Vectors;
 import com.zitadel.auth.credential.ZitadelSecret;
 import com.zitadel.auth.identifier.ZitadelProjectId;
 import com.zitadel.auth.internal.Json;
@@ -24,7 +23,57 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 class ProxyTest {
-    private final Map<String, Object> file = Vectors.file("hosted");
+    private static final String PROXY_PATHS_FORWARDED =
+            "[\"/__nextgen/api/v1/projects/abc/sessions/me\",\"/__nextgen/idp/google/callback\",\"/__nextgen/oaut" +
+            "h/abc\",\"/__nextgen/oauth/abc/token\",\"/__nextgen/oauth/abc/.well-known/openid-configuration\",\"/" +
+            "__nextgen/.well-known/oauth-authorization-server/oauth/abc\",\"/__nextgen/.well-known/openid-configu" +
+            "ration/oauth/abc\",\"/.well-known/oauth-authorization-server/__nextgen/oauth/abc\"]";
+
+    private static final String PROXY_PATHS_REFUSED =
+            "[\"/__nextgen/oauth\",\"/__nextgen/oauth/abcd\",\"/__nextgen/oauth/abcd/token\",\"/__nextgen/oauth/a" +
+            "b\",\"/__nextgen/.well-known/oauth-authorization-server/oauth/abcd\",\"/__nextgen/.well-known/openid" +
+            "-configuration/oauth/abcd\",\"/__nextgen/.well-known/oauth-authorization-server/oauth\",\"/.well-kno" +
+            "wn/oauth-authorization-server/__nextgen/oauth/abcd\",\"/.well-known/oauth-authorization-server/__nex" +
+            "tgen/oauth/abc/x\",\"/.well-known/oauth-authorization-server/__nextgen/oauth\",\"/__nextgen/%6Fauth/" +
+            "abc/token\",\"/__nextgen/oauth/abc/../abcd/token\",\"/__nextgen/oauth/abc%2F..%2Fabcd\",\"/__nextgen" +
+            "/admin\"]";
+
+    private static final String FORWARDED_FOR =
+            "[{\"name\":\"not trusted\",\"trust\":false,\"peer\":\"192.0.2.1\",\"sent\":\"203.0.113.9\",\"forward" +
+            "ed\":\"192.0.2.1\"},{\"name\":\"trusted\",\"trust\":true,\"peer\":\"192.0.2.1\",\"sent\":\"203.0.113" +
+            ".9\",\"forwarded\":\"203.0.113.9, 192.0.2.1\"},{\"name\":\"trusted without a chain\",\"trust\":true," +
+            "\"peer\":\"192.0.2.1\",\"sent\":\"\",\"forwarded\":\"192.0.2.1\"}]";
+
+    private static final String ME_READS =
+            "{\"profile\":\"/api/v1/projects/abc/users/me\",\"userSchema\":\"/api/v1/projects/abc/users/me/schema" +
+            "\",\"sessionDetails\":\"/api/v1/projects/abc/sessions/me\",\"sessions\":\"/api/v1/projects/abc/users" +
+            "/me/sessions\",\"passkeys\":\"/api/v1/projects/abc/users/me/passkeys\",\"identityLinks\":\"/api/v1/p" +
+            "rojects/abc/users/me/identity_links\",\"consents\":\"/api/v1/projects/abc/users/me/consents\",\"pass" +
+            "wordState\":\"/api/v1/projects/abc/users/me/password\",\"accessTokens\":\"/api/v1/platform/users/me/" +
+            "personal_access_tokens\",\"teams\":\"/api/v1/projects/abc/users/me/teams\"}";
+
+    private static final String COOKIE_NAME_CASES =
+            "[{\"project\":\"abc\",\"secure\":true,\"name\":\"__Host-zitadel_session_abc\",\"shared\":\"__Host-zi" +
+            "tadel_session\"},{\"project\":\"abc\",\"secure\":false,\"name\":\"zitadel_session_abc\",\"shared\":" +
+            "\"zitadel_session\"},{\"project\":\"a b;c\",\"secure\":true,\"name\":\"__Host-zitadel_session_a%20b%" +
+            "3Bc\",\"shared\":\"__Host-zitadel_session\"}]";
+
+    private static final String PROBE_CASES =
+            "[{\"name\":\"live\",\"status\":200,\"body\":{\"session_id\":\"s\",\"project_id\":\"abc\",\"user_id\"" +
+            ":\"ada\",\"user\":{\"identifier\":\"ada@example.com\",\"identifier_property\":\"email\",\"display\":" +
+            "\"Ada\"}},\"verdict\":\"live\"},{\"name\":\"unauthorized\",\"status\":401,\"body\":{\"code\":\"auth." +
+            "unauthorized\"},\"verdict\":\"refused\"},{\"name\":\"session not found\",\"status\":404,\"body\":{\"" +
+            "code\":\"sess.not_found\"},\"verdict\":\"refused\"},{\"name\":\"route not found\",\"status\":404,\"b" +
+            "ody\":{\"code\":\"req.not_found\"},\"verdict\":\"undecided\"},{\"name\":\"bare not found\",\"status" +
+            "\":404,\"body\":{},\"verdict\":\"undecided\"},{\"name\":\"another project\",\"status\":403,\"body\":" +
+            "{\"code\":\"sess.project_mismatch\"},\"verdict\":\"anonymous\"},{\"name\":\"forbidden\",\"status\":4" +
+            "03,\"body\":{\"code\":\"auth.forbidden\"},\"verdict\":\"undecided\"},{\"name\":\"answer of another p" +
+            "roject\",\"status\":200,\"body\":{\"session_id\":\"s\",\"project_id\":\"abcd\",\"user_id\":\"ada\"}," +
+            "\"verdict\":\"anonymous\"},{\"name\":\"no user\",\"status\":200,\"body\":{\"session_id\":\"s\",\"pro" +
+            "ject_id\":\"abc\"},\"verdict\":\"anonymous\"},{\"name\":\"not JSON\",\"status\":200,\"body\":\"<html" +
+            ">\",\"verdict\":\"undecided\"},{\"name\":\"server error\",\"status\":500,\"body\":{},\"verdict\":\"u" +
+            "ndecided\"},{\"name\":\"rate limit\",\"status\":429,\"body\":{},\"verdict\":\"undecided\"}]";
+
     private final ZitadelScriptedTransport http = new ZitadelScriptedTransport();
 
     private ZitadelHostedSession hosted(String project) {
@@ -93,25 +142,22 @@ class ProxyTest {
     }
 
     @Nested
-    class ProxyPathVectors {
+    class ProxyPathCases {
         @Test
         void forwardsOnlyTheSharedPaths() {
-            var paths = Vectors.map(file.get("proxyPaths"));
             var proxy = proxy(false, "192.0.2.1");
-            for (var one : com.zitadel.auth.Vectors.cases("hosted", "proxyPaths.forwarded")) {
-                String path = one.text();
+            for (var one : Json.list(Json.parse(PROXY_PATHS_FORWARDED))) {
+                String path = (String) one;
                 int before = http.requests().size();
                 http.answer(ZitadelHttpResponse.of(200));
                 proxy.handle(ZitadelHttpRequest.get("https://app.example.com" + path));
                 assertEquals(before + 1, http.requests().size(), path);
-                one.passed();
             }
-            for (var one : com.zitadel.auth.Vectors.cases("hosted", "proxyPaths.refused")) {
-                String path = one.text();
+            for (var one : Json.list(Json.parse(PROXY_PATHS_REFUSED))) {
+                String path = (String) one;
                 int before = http.requests().size();
                 proxy.handle(ZitadelHttpRequest.get("https://app.example.com" + path));
                 assertEquals(before, http.requests().size(), path);
-                one.passed();
             }
         }
 
@@ -185,20 +231,19 @@ class ProxyTest {
     }
 
     @Nested
-    class ForwardedForVectors {
+    class ForwardedForCases {
         @Test
         void setsTheSharedForwardedForChain() {
-            for (var one : com.zitadel.auth.Vectors.cases("hosted", "forwardedFor")) {
-                Map<String, Object> c = one.map();
+            for (var one : Json.list(Json.parse(FORWARDED_FOR))) {
+                Map<String, Object> c = Json.map(one);
                 http.answer(ZitadelHttpResponse.of(200));
                 var request = ZitadelHttpRequest.get("https://app.example.com/__nextgen/oauth/abc/token");
-                if (!Vectors.text(c.get("sent")).isEmpty()) {
-                    request = request.withHeader("x-forwarded-for", Vectors.text(c.get("sent")));
+                if (!((String) c.get("sent")).isEmpty()) {
+                    request = request.withHeader("x-forwarded-for", (String) c.get("sent"));
                 }
-                proxy(Boolean.TRUE.equals(c.get("trust")), Vectors.text(c.get("peer"))).handle(request);
+                proxy(Boolean.TRUE.equals(c.get("trust")), (String) c.get("peer")).handle(request);
                 var sent = http.requests().get(http.requests().size() - 1);
-                assertEquals(c.get("forwarded"), sent.header("x-forwarded-for"), Vectors.text(c.get("name")));
-                one.passed();
+                assertEquals(c.get("forwarded"), sent.header("x-forwarded-for"), (String) c.get("name"));
             }
         }
 
@@ -287,7 +332,7 @@ class ProxyTest {
 
         @Test
         void readsTheSharedPaths() {
-            var reads = Vectors.map(file.get("meReads"));
+            var reads = Json.map(Json.parse(ME_READS));
             var hosted = hosted("abc").forServer("https://zitadel.example.com", false, false, false,
                     java.time.Duration.ofSeconds(5));
             var session = com.zitadel.auth.session.ZitadelUserSession.builder().id("s").userId("ada")
@@ -324,13 +369,12 @@ class ProxyTest {
 
         @Test
         void namesTheCookiesAsShared() {
-            for (var one : com.zitadel.auth.Vectors.cases("hosted", "cookieNames")) {
-                Map<String, Object> c = one.map();
-                var hosted = hosted(Vectors.text(c.get("project"))).forServer("https://zitadel.example.com",
+            for (var one : Json.list(Json.parse(COOKIE_NAME_CASES))) {
+                Map<String, Object> c = Json.map(one);
+                var hosted = hosted((String) c.get("project")).forServer("https://zitadel.example.com",
                         !Boolean.TRUE.equals(c.get("secure")), false, false, java.time.Duration.ofSeconds(5));
                 assertEquals(c.get("name"), hosted.cookieName(null));
                 assertEquals(c.get("shared"), hosted.sharedCookieName(null));
-                one.passed();
             }
         }
     }
@@ -361,9 +405,10 @@ class ProxyTest {
 
         @Test
         void readsTheSharedProbeAnswers() {
-            for (var one : com.zitadel.auth.Vectors.cases("hosted", "probe")) {
-                Map<String, Object> c = one.map();
-                http.answer(ZitadelHttpResponse.json((int) Vectors.number(c.get("status")), Json.write(c.get("body"))));
+            for (var one : Json.list(Json.parse(PROBE_CASES))) {
+                Map<String, Object> c = Json.map(one);
+                http.answer(ZitadelHttpResponse.json((int) ((Number) c.get("status")).longValue(),
+                        Json.write(c.get("body"))));
                 var hosted = hosted("abc").forServer("https://zitadel.example.com", false, false, false,
                         java.time.Duration.ofSeconds(5));
                 var request = ZitadelHttpRequest.get("https://app.example.com/")
@@ -375,9 +420,8 @@ class ProxyTest {
                 } catch (com.zitadel.auth.failure.ZitadelAuthException e) {
                     got = "undecided";
                 }
-                assertTrue(Vectors.text(c.get("verdict")).startsWith(got) || got.equals(c.get("verdict")),
+                assertTrue(((String) c.get("verdict")).startsWith(got) || got.equals(c.get("verdict")),
                         c.get("name") + ": " + got);
-                one.passed();
             }
         }
     }

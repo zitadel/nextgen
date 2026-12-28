@@ -1,10 +1,10 @@
 package com.zitadel.auth.webhook;
 
 import static org.junit.jupiter.api.Assertions.*;
-import com.zitadel.auth.Vectors;
 import com.zitadel.auth.TestKeys;
 import com.zitadel.auth.failure.ZitadelErrorCode;
 import com.zitadel.auth.internal.Bytes;
+import com.zitadel.auth.internal.Json;
 import com.zitadel.auth.jose.ZitadelDecrypter;
 import com.zitadel.auth.jose.ZitadelJwt;
 import com.zitadel.auth.port.ZitadelHttpRequest;
@@ -18,25 +18,42 @@ import com.zitadel.auth.failure.ZitadelAuthException;
 import com.zitadel.auth.testkit.ZitadelFixedClock;
 
 class WebhookTest {
+    private static final String WEBHOOK =
+            "{\"cases\":[{\"name\":\"valid\",\"header\":\"t=1800000000,v1=ce2f1c5f4ad44a903aaf5a13abdb0fa443ae592" +
+            "ddc938f60a615da213dedd1a3\",\"body\":\"{\\\"event\\\":\\\"user.created\\\"}\",\"valid\":true},{\"nam" +
+            "e\":\"second signature matches\",\"header\":\"t=1800000000,v1=00,v1=ce2f1c5f4ad44a903aaf5a13abdb0fa4" +
+            "43ae592ddc938f60a615da213dedd1a3\",\"body\":\"{\\\"event\\\":\\\"user.created\\\"}\",\"valid\":true}" +
+            ",{\"name\":\"changed body\",\"header\":\"t=1800000000,v1=ce2f1c5f4ad44a903aaf5a13abdb0fa443ae592ddc9" +
+            "38f60a615da213dedd1a3\",\"body\":\"{\\\"event\\\":\\\"user.created\\\"} \",\"valid\":false},{\"name" +
+            "\":\"old\",\"header\":\"t=1799999699,v1=579a357686e0a21dc7339e2f8b8c90a405127fda915de0b72ef6202b51ca" +
+            "2aea\",\"body\":\"{\\\"event\\\":\\\"user.created\\\"}\",\"valid\":false},{\"name\":\"future\",\"hea" +
+            "der\":\"t=1800000301,v1=0309d909d848bec6902b7135f2372c751e5dbecc5e3a971fc27a8f6143dbbc67\",\"body\":" +
+            "\"{\\\"event\\\":\\\"user.created\\\"}\",\"valid\":false},{\"name\":\"no time\",\"header\":\"v1=ce2f" +
+            "1c5f4ad44a903aaf5a13abdb0fa443ae592ddc938f60a615da213dedd1a3\",\"body\":\"{\\\"event\\\":\\\"user.cr" +
+            "eated\\\"}\",\"valid\":false},{\"name\":\"no signature\",\"header\":\"t=1800000000\",\"body\":\"{\\" +
+            "\"event\\\":\\\"user.created\\\"}\",\"valid\":false},{\"name\":\"not JSON\",\"header\":\"t=180000000" +
+            "0,v1=adc4ba224346f38053231b23e084113196a32df10ad1bca69b8a664b1b2aeae5\",\"body\":\"x\",\"valid\":fal" +
+            "se}],\"headerName\":\"ZITADEL-Signature\",\"now\":1800000000,\"secret\":\"0123456789abcdef0123456789" +
+            "abcdef\",\"toleranceSeconds\":300}";
+
     @Test
     void webhookVectors() {
-        var file = Vectors.file("webhook");
-        var verifier = new ZitadelWebhookVerifier(ZitadelSecret.of(Vectors.text(file.get("secret"))),
-                new ZitadelFixedClock(Vectors.number(file.get("now"))));
-        for (var one : com.zitadel.auth.Vectors.cases("webhook", "cases")) {
-            Map<String, Object> c = one.map();
-            var request = Vectors.request("POST", "https://app.example.com/hook", java.util.Map.of())
-                    .withBody(Vectors.text(c.get("body")));
+        var file = Json.object(WEBHOOK);
+        var verifier = new ZitadelWebhookVerifier(ZitadelSecret.of(Json.text(file.get("secret"))),
+                new ZitadelFixedClock(((Number) file.get("now")).longValue()));
+        for (var one : Json.list(file.get("cases"))) {
+            Map<String, Object> c = Json.map(one);
+            var request = ZitadelHttpRequest.of("POST", "https://app.example.com/hook")
+                    .withBody(Json.text(c.get("body")));
             if (c.get("header") != null) {
-                request = request.withHeader(Vectors.text(file.get("headerName")), Vectors.text(c.get("header")));
+                request = request.withHeader(Json.text(file.get("headerName")), Json.text(c.get("header")));
             }
             var sent = request;
             if (Boolean.TRUE.equals(c.get("valid"))) {
-                assertArrayEquals(sent.body(), verifier.verify(sent), Vectors.text(c.get("name")));
+                assertArrayEquals(sent.body(), verifier.verify(sent), Json.text(c.get("name")));
             } else {
-                assertThrows(ZitadelAuthException.class, () -> verifier.verify(sent), Vectors.text(c.get("name")));
+                assertThrows(ZitadelAuthException.class, () -> verifier.verify(sent), Json.text(c.get("name")));
             }
-            one.passed();
         }
     }
 
@@ -53,7 +70,7 @@ class WebhookTest {
                 "t=" + at + ",v1=00,v1=" + java.util.HexFormat.of().formatHex(mac));
     }
 
-    private static final String HEADER = Vectors.text(Vectors.file("webhook").get("headerName"));
+    private static final String HEADER = Json.text(Json.object(WEBHOOK).get("headerName"));
 
     private ZitadelWebhookVerifier verifier(ZitadelWebhookVerifier.Options options) {
         return new ZitadelWebhookVerifier(KEY, clock, options);

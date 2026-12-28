@@ -7,12 +7,55 @@ namespace Zitadel\Auth\Tests\Internal;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Zitadel\Auth\Internal\Address;
-use Zitadel\Auth\Tests\RecordsVectors;
-use Zitadel\Auth\Tests\Vectors;
 
 final class AddressTest extends TestCase
 {
-    use RecordsVectors;
+    private const array PUBLIC_ADDRESSES = [
+        '1.1.1.1',
+        '8.8.8.8',
+        '100.128.0.1',
+        '193.0.0.1',
+        '2001:4860:4860::8888',
+        '2606:4700:4700::1111',
+    ];
+
+    private const array PRIVATE_ADDRESSES = [
+        '0.0.0.0',
+        '0.1.2.3',
+        '10.0.0.1',
+        '100.64.0.1',
+        '100.100.100.200',
+        '127.0.0.1',
+        '169.254.169.254',
+        '172.16.0.1',
+        '192.0.0.192',
+        '192.0.2.1',
+        '192.88.99.1',
+        '192.168.1.1',
+        '198.18.0.1',
+        '198.19.255.1',
+        '198.51.100.1',
+        '203.0.113.1',
+        '224.0.0.1',
+        '240.0.0.1',
+        '255.255.255.255',
+        '::',
+        '::1',
+        '::127.0.0.1',
+        '::ffff:127.0.0.1',
+        '64:ff9b::a9fe:a9fe',
+        '64:ff9b:1::a00:1',
+        '100::1',
+        '2001::1',
+        '2001:db8::1',
+        '2002:7f00:1::',
+        '3fff::1',
+        'fc00::1',
+        'fd00::1',
+        'fe80::1',
+        'fec0::1',
+        'ff02::1',
+    ];
 
     public function testKnowsLoopbackAndPublicAddresses(): void
     {
@@ -45,10 +88,11 @@ final class AddressTest extends TestCase
         foreach ($cases as $address => $public) {
             yield $address => [$address, $public];
         }
-        foreach (['private' => false, 'public' => true] as $list => $public) {
-            foreach (Vectors::texts('addresses', $list) as $label => [$address]) {
-                yield $label => [$address, $public];
-            }
+        foreach (self::PRIVATE_ADDRESSES as $index => $address) {
+            yield 'private-' . $index => [$address, false];
+        }
+        foreach (self::PUBLIC_ADDRESSES as $index => $address) {
+            yield 'public-' . $index => [$address, true];
         }
     }
 }

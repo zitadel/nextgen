@@ -10,6 +10,803 @@ namespace Zitadel.Auth.Tests;
 
 public class EndpointTest
 {
+    private static JsonObject McpData => JsonNode.Parse("""
+    {
+      "rules": {
+        "open": {
+          "public": true
+        },
+        "plain": null,
+        "admin": {
+          "roles": [
+            "admin",
+            "owner"
+          ]
+        },
+        "scoped": {
+          "scopes": [
+            "todos:delete"
+          ]
+        },
+        "strong": {
+          "login": {
+            "mfa": true
+          }
+        },
+        "team": {
+          "team": {
+            "argument": "team_id"
+          }
+        },
+        "broken": {
+          "public": "yes"
+        }
+      },
+      "callers": {
+        "ada": {
+          "team": "acme",
+          "roles": [],
+          "scopes": [],
+          "mfa": false
+        },
+        "boss": {
+          "team": "acme",
+          "roles": [
+            "owner"
+          ],
+          "scopes": [
+            "todos:delete"
+          ],
+          "mfa": true
+        }
+      },
+      "malformedRules": [
+        {
+          "rols": [
+            "a"
+          ]
+        },
+        {
+          "public": "false"
+        },
+        {
+          "roles": [
+            ""
+          ]
+        },
+        {
+          "login": {
+            "maxAgeSeconds": 0
+          }
+        },
+        {
+          "callers": []
+        },
+        {
+          "callers": [
+            "robot"
+          ]
+        },
+        {
+          "public": true,
+          "roles": [
+            "a"
+          ]
+        },
+        "public",
+        null
+      ],
+      "cases": [
+        {
+          "name": "list without a token",
+          "caller": null,
+          "status": 200,
+          "body": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/list"
+          },
+          "contains": "open"
+        },
+        {
+          "name": "public without a token",
+          "caller": null,
+          "status": 200,
+          "body": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/call",
+            "params": {
+              "name": "open",
+              "arguments": {}
+            }
+          }
+        },
+        {
+          "name": "no token",
+          "caller": null,
+          "status": 401,
+          "body": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/call",
+            "params": {
+              "name": "plain",
+              "arguments": {}
+            }
+          },
+          "contains": "resource_metadata"
+        },
+        {
+          "name": "unknown tool without a token",
+          "caller": null,
+          "status": 401,
+          "body": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/call",
+            "params": {
+              "name": "nope",
+              "arguments": {}
+            }
+          }
+        },
+        {
+          "name": "token",
+          "caller": "ada",
+          "status": 200,
+          "body": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/call",
+            "params": {
+              "name": "plain",
+              "arguments": {}
+            }
+          }
+        },
+        {
+          "name": "no role",
+          "caller": "ada",
+          "status": 403,
+          "body": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/call",
+            "params": {
+              "name": "admin",
+              "arguments": {}
+            }
+          }
+        },
+        {
+          "name": "role",
+          "caller": "boss",
+          "status": 200,
+          "body": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/call",
+            "params": {
+              "name": "admin",
+              "arguments": {}
+            }
+          }
+        },
+        {
+          "name": "no scope",
+          "caller": "ada",
+          "status": 403,
+          "body": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/call",
+            "params": {
+              "name": "scoped",
+              "arguments": {}
+            }
+          },
+          "contains": "insufficient_scope"
+        },
+        {
+          "name": "scope",
+          "caller": "boss",
+          "status": 200,
+          "body": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/call",
+            "params": {
+              "name": "scoped",
+              "arguments": {}
+            }
+          }
+        },
+        {
+          "name": "weak login",
+          "caller": "ada",
+          "status": 401,
+          "body": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/call",
+            "params": {
+              "name": "strong",
+              "arguments": {}
+            }
+          },
+          "contains": "insufficient_user_authentication"
+        },
+        {
+          "name": "strong login",
+          "caller": "boss",
+          "status": 200,
+          "body": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/call",
+            "params": {
+              "name": "strong",
+              "arguments": {}
+            }
+          }
+        },
+        {
+          "name": "own team",
+          "caller": "ada",
+          "status": 200,
+          "body": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/call",
+            "params": {
+              "name": "team",
+              "arguments": {
+                "team_id": "acme"
+              }
+            }
+          }
+        },
+        {
+          "name": "other team",
+          "caller": "ada",
+          "status": 403,
+          "body": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/call",
+            "params": {
+              "name": "team",
+              "arguments": {
+                "team_id": "evil"
+              }
+            }
+          }
+        },
+        {
+          "name": "unknown tool",
+          "caller": "ada",
+          "status": 403,
+          "body": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/call",
+            "params": {
+              "name": "nope",
+              "arguments": {}
+            }
+          }
+        },
+        {
+          "name": "unknown resource subscription",
+          "caller": "ada",
+          "status": 403,
+          "body": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "subscriptions/listen",
+            "params": {
+              "notifications": {
+                "resourceSubscriptions": [
+                  "todo://x"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "name": "unknown completion reference",
+          "caller": "ada",
+          "status": 403,
+          "body": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "completion/complete",
+            "params": {
+              "ref": {
+                "type": "ref/other"
+              }
+            }
+          }
+        },
+        {
+          "name": "subscribe to unknown resource",
+          "caller": "ada",
+          "status": 403,
+          "body": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "resources/subscribe",
+            "params": {
+              "uri": "todo://x"
+            }
+          }
+        },
+        {
+          "name": "broken rule",
+          "caller": "ada",
+          "status": 500,
+          "body": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/call",
+            "params": {
+              "name": "broken",
+              "arguments": {}
+            }
+          }
+        },
+        {
+          "name": "repeated key",
+          "caller": "boss",
+          "status": 400,
+          "request": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\",\"method\":\"tools/call\"}"
+        },
+        {
+          "name": "key in another case",
+          "caller": "boss",
+          "status": 400,
+          "request": "{\"jsonrpc\":\"2.0\",\"id\":1,\"Method\":\"tools/call\"}"
+        },
+        {
+          "name": "name in another case",
+          "caller": "boss",
+          "status": 400,
+          "request": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"NAME\":\"admin\"}}"
+        },
+        {
+          "name": "batch",
+          "caller": "boss",
+          "status": 400,
+          "request": "[{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}]"
+        },
+        {
+          "name": "resources/subscribe on a protected resource",
+          "caller": "ada",
+          "body": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "resources/subscribe",
+            "params": {
+              "uri": "todo://secret"
+            }
+          },
+          "status": 403
+        },
+        {
+          "name": "resources/unsubscribe on a protected resource",
+          "caller": "ada",
+          "body": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "resources/unsubscribe",
+            "params": {
+              "uri": "todo://secret"
+            }
+          },
+          "status": 403
+        },
+        {
+          "name": "resources/read on a protected resource",
+          "caller": "ada",
+          "body": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "resources/read",
+            "params": {
+              "uri": "todo://secret"
+            }
+          },
+          "status": 403
+        },
+        {
+          "name": "completion on a protected prompt",
+          "caller": "ada",
+          "body": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "completion/complete",
+            "params": {
+              "ref": {
+                "type": "ref/prompt",
+                "name": "audit"
+              },
+              "argument": {
+                "name": "a",
+                "value": ""
+              }
+            }
+          },
+          "status": 403
+        },
+        {
+          "name": "protected prompt",
+          "caller": "ada",
+          "body": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "prompts/get",
+            "params": {
+              "name": "audit"
+            }
+          },
+          "status": 403
+        },
+        {
+          "name": "protected prompt with the role",
+          "caller": "boss",
+          "body": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "prompts/get",
+            "params": {
+              "name": "audit"
+            }
+          },
+          "status": 200
+        },
+        {
+          "name": "invalid UTF-8",
+          "caller": "boss",
+          "requestBase64": "eyJqc29ucnBjIjoiMi4wIiwiaWQiOjEsIm1ldGhvZCI6InRvb2xzL2NhbGwiLCJwYXJhbXMiOnsibmFtZSI6ImFkbf9pbiJ9fQ==",
+          "status": 400
+        },
+        {
+          "name": "completion on a protected resource template",
+          "caller": "ada",
+          "status": 403,
+          "body": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "completion/complete",
+            "params": {
+              "ref": {
+                "type": "ref/resource",
+                "uri": "todo://item/{id}"
+              },
+              "argument": {
+                "name": "id",
+                "value": "1"
+              }
+            }
+          }
+        },
+        {
+          "name": "read of a protected resource template",
+          "caller": "ada",
+          "status": 403,
+          "body": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "resources/read",
+            "params": {
+              "uri": "todo://item/7"
+            }
+          }
+        },
+        {
+          "name": "a template serves another address",
+          "caller": "ada",
+          "status": 200,
+          "body": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "resources/read",
+            "params": {
+              "uri": "doc://public"
+            }
+          }
+        },
+        {
+          "name": "the static resource with the role",
+          "caller": "boss",
+          "status": 200,
+          "body": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "resources/read",
+            "params": {
+              "uri": "doc://secret"
+            }
+          }
+        },
+        {
+          "name": "another spelling of a static resource: doc://secret/",
+          "caller": "ada",
+          "status": 403,
+          "body": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "resources/read",
+            "params": {
+              "uri": "doc://secret/"
+            }
+          }
+        },
+        {
+          "name": "another spelling of a static resource: doc://secret?x=1",
+          "caller": "ada",
+          "status": 403,
+          "body": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "resources/read",
+            "params": {
+              "uri": "doc://secret?x=1"
+            }
+          }
+        },
+        {
+          "name": "another spelling of a static resource: doc://./secret",
+          "caller": "ada",
+          "status": 403,
+          "body": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "resources/read",
+            "params": {
+              "uri": "doc://./secret"
+            }
+          }
+        },
+        {
+          "name": "another spelling of a static resource: doc://../secret",
+          "caller": "ada",
+          "status": 403,
+          "body": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "resources/read",
+            "params": {
+              "uri": "doc://../secret"
+            }
+          }
+        },
+        {
+          "name": "another spelling of a static resource: doc:///secret",
+          "caller": "ada",
+          "status": 403,
+          "body": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "resources/read",
+            "params": {
+              "uri": "doc:///secret"
+            }
+          }
+        },
+        {
+          "name": "another spelling of a static resource: doc:/secret",
+          "caller": "ada",
+          "status": 403,
+          "body": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "resources/read",
+            "params": {
+              "uri": "doc:/secret"
+            }
+          }
+        },
+        {
+          "name": "another spelling of a static resource: doc:secret",
+          "caller": "ada",
+          "status": 403,
+          "body": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "resources/read",
+            "params": {
+              "uri": "doc:secret"
+            }
+          }
+        },
+        {
+          "name": "another spelling of a static resource: doc://%2E/secret",
+          "caller": "ada",
+          "status": 403,
+          "body": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "resources/read",
+            "params": {
+              "uri": "doc://%2E/secret"
+            }
+          }
+        }
+      ],
+      "resources": {
+        "doc://secret": {
+          "roles": [
+            "owner"
+          ]
+        },
+        "todo://secret": {
+          "roles": [
+            "owner"
+          ]
+        }
+      },
+      "prompts": {
+        "audit": {
+          "roles": [
+            "owner"
+          ]
+        }
+      },
+      "resourceTemplates": {
+        "doc://{+path}": {},
+        "todo://item/{id}": {
+          "roles": [
+            "owner"
+          ]
+        }
+      }
+    }
+    """)!.AsObject();
+
+    private static JsonObject McpGateData => JsonNode.Parse("""
+    {
+      "callers": {
+        "ada": { "team": "acme", "roles": [], "scopes": [] },
+        "boss": { "team": "acme", "roles": ["admin"], "scopes": ["todos:delete"] }
+      },
+      "visibility": {
+        "entries": {
+          "open": { "public": true },
+          "plain": null,
+          "admin": { "roles": ["admin"] },
+          "admin_shown": { "roles": ["admin"], "visibleToEveryone": true },
+          "admin_hidden": { "roles": ["admin"], "visibleToEveryone": false },
+          "team_shown": { "team": { "required": true }, "visibleToEveryone": true },
+          "scoped": { "scopes": ["todos:delete"] },
+          "plain_shown": { "visibleToEveryone": true }
+        },
+        "lists": [
+          { "visibleToEveryone": false, "caller": null, "names": ["admin_shown", "open", "plain", "plain_shown", "team_shown"] },
+          { "visibleToEveryone": false, "caller": "ada", "names": ["admin_shown", "open", "plain", "plain_shown", "scoped", "team_shown"] },
+          { "visibleToEveryone": false, "caller": "boss", "names": ["admin", "admin_hidden", "admin_shown", "open", "plain", "plain_shown", "scoped", "team_shown"] },
+          { "visibleToEveryone": true, "caller": null, "names": ["admin", "admin_shown", "open", "plain", "plain_shown", "scoped", "team_shown"] },
+          { "visibleToEveryone": true, "caller": "ada", "names": ["admin", "admin_shown", "open", "plain", "plain_shown", "scoped", "team_shown"] },
+          { "visibleToEveryone": true, "caller": "boss", "names": ["admin", "admin_hidden", "admin_shown", "open", "plain", "plain_shown", "scoped", "team_shown"] }
+        ],
+        "calls": [
+          { "caller": null, "tool": "admin_shown", "status": 401 },
+          { "caller": null, "tool": "plain_shown", "status": 401 },
+          { "caller": "ada", "tool": "admin_shown", "status": 403 },
+          { "caller": "ada", "tool": "admin", "status": 403 },
+          { "caller": "ada", "tool": "plain_shown", "status": 200 },
+          { "caller": "boss", "tool": "admin_shown", "status": 200 }
+        ],
+        "malformed": [
+          { "visibleToEveryone": "yes" },
+          { "visibleToEveryone": null },
+          { "public": true, "visibleToEveryone": true }
+        ]
+      },
+      "policy": {
+        "entries": {
+          "open": { "rule": { "public": true } },
+          "plain": {},
+          "mapped": { "mapped": true },
+          "public_mapped": { "rule": { "public": true }, "mapped": true },
+          "mapped_shown": { "rule": { "visibleToEveryone": true }, "mapped": true },
+          "admin": { "rule": { "roles": ["admin"] } },
+          "admin_shown": { "rule": { "roles": ["admin"], "visibleToEveryone": true } },
+          "plain_hidden": { "rule": { "visibleToEveryone": false } }
+        },
+        "anonymousLists": [
+          { "visibleToEveryone": false, "names": ["admin_shown", "mapped_shown", "open", "plain"] },
+          { "visibleToEveryone": true, "names": ["admin", "admin_shown", "mapped", "mapped_shown", "open", "plain", "public_mapped"] }
+        ],
+        "anonymousCalls": [
+          { "name": "plain", "status": 401 },
+          { "name": "mapped", "status": 401 },
+          { "name": "public_mapped", "status": 401 },
+          { "name": "mapped_shown", "status": 401 },
+          { "name": "open", "status": 200 }
+        ]
+      },
+      "sessions": [
+        {
+          "name": "the first token claims a session without one",
+          "opener": null,
+          "requests": [
+            { "caller": null, "method": "tools/list", "status": 200 },
+            { "caller": "ada", "method": "tools/call", "status": 200 },
+            { "caller": "ada", "method": "tools/list", "status": 200 },
+            { "caller": "boss", "method": "tools/list", "status": 404 },
+            { "caller": null, "method": "tools/list", "status": 404 },
+            { "caller": null, "method": "tools/call", "status": 401 },
+            { "caller": "ada", "method": "tools/call", "status": 200 }
+          ]
+        },
+        {
+          "name": "a session opened with a token",
+          "opener": "ada",
+          "requests": [
+            { "caller": "boss", "method": "tools/list", "status": 404 },
+            { "caller": null, "method": "tools/list", "status": 404 },
+            { "caller": null, "method": "tools/call", "status": 401 },
+            { "caller": "ada", "method": "tools/list", "status": 200 }
+          ]
+        }
+      ],
+      "streams": [
+        { "opener": null, "caller": null, "method": "GET", "status": 200 },
+        { "opener": null, "caller": null, "method": "DELETE", "status": 204 },
+        { "opener": "ada", "caller": null, "method": "GET", "status": 404 },
+        { "opener": "ada", "caller": null, "method": "DELETE", "status": 404 },
+        { "opener": "ada", "caller": "boss", "method": "DELETE", "status": 404 }
+      ],
+      "uris": {
+        "resources": {
+          "https://tools.example/secret": { "roles": ["admin"] },
+          "note://vault/secret": { "roles": ["admin"] },
+          "file:///docs/admin": { "roles": ["admin"] },
+          "http://tools.example/plain": { "roles": ["admin"] },
+          "https://[::1]/secret": { "roles": ["admin"] },
+          "doc://list": null
+        },
+        "templates": ["doc://{+path}", "https://{+rest}", "http://{+rest}", "note://{+rest}", "file://{+rest}"],
+        "cases": [
+          { "caller": "ada", "uri": "doc://a%20b", "status": 200 },
+          { "caller": "ada", "uri": "doc://a%3Ab", "status": 200 },
+          { "caller": "ada", "uri": "doc://list", "status": 200 },
+          { "caller": "ada", "uri": "doc://list?page=2", "status": 403 },
+          { "caller": "ada", "uri": "https://tools.example/other", "status": 200 },
+          { "caller": "boss", "uri": "https://tools.example/secret", "status": 200 },
+          { "caller": "ada", "uri": "https://tools.example/secret", "status": 403 },
+          { "caller": "ada", "uri": "https://tools.example./secret", "status": 403 },
+          { "caller": "ada", "uri": "https://u@tools.example/secret", "status": 403 },
+          { "caller": "ada", "uri": "https://tools.example:443/secret", "status": 403 },
+          { "caller": "ada", "uri": "https://u@tools.example.:443/secret", "status": 403 },
+          { "caller": "ada", "uri": "https://tools.example:/secret", "status": 403 },
+          { "caller": "ada", "uri": "https://tools.example:0443/secret", "status": 403 },
+          { "caller": "ada", "uri": "file://u@/docs/admin", "status": 403 },
+          { "caller": "ada", "uri": "https://u:pw@tools.example/secret/", "status": 403 },
+          { "caller": "ada", "uri": "http://tools.example:80/plain", "status": 403 },
+          { "caller": "ada", "uri": "https://[::1]:443/secret", "status": 403 },
+          { "caller": "ada", "uri": "https://tools.example:8443/secret", "status": 200 },
+          { "caller": "ada", "uri": "https://tools.example.org/secret", "status": 200 },
+          { "caller": "ada", "uri": "note://vault./secret", "status": 403 },
+          { "caller": "ada", "uri": "note://u@vault/secret", "status": 403 },
+          { "caller": "ada", "uri": "note://vault/other", "status": 200 }
+        ]
+      },
+      "noAnonymousListing": { "method": "tools/list", "status": 401 },
+      "addresses": [
+        { "resource": "https://tools.example.com:443/mcp", "allowed": [], "host": "tools.example.com", "origin": "https://tools.example.com", "status": 204 },
+        { "resource": "https://tools.example.com/mcp", "allowed": [], "host": "tools.example.com:443", "origin": "https://tools.example.com:443", "status": 204 },
+        { "resource": "http://localhost:80/mcp", "allowed": [], "host": "localhost", "origin": "http://localhost", "status": 204 },
+        { "resource": "https://tools.example.com/mcp", "allowed": ["https://app.example.com:443"], "host": "tools.example.com", "origin": "https://app.example.com", "status": 204 },
+        { "resource": "https://tools.example.com/mcp", "allowed": ["http://app.example.com"], "host": "tools.example.com", "origin": "http://app.example.com:80", "status": 204 },
+        { "resource": "https://tools.example.com/mcp", "allowed": ["https://app.example.com:8443"], "host": "tools.example.com", "origin": "https://app.example.com", "status": 403 },
+        { "resource": "https://tools.example.com:443/mcp", "allowed": [], "host": "other.example.com", "origin": "https://tools.example.com", "status": 421 }
+      ]
+    }
+    """)!.AsObject();
+
     private const string Url = McpGate.Url;
 
     private static readonly JsonObject User = [];
@@ -360,7 +1157,7 @@ public class EndpointTest
 
     private static FakeMcpServer Vectored()
     {
-        var file = Vectors.Load("mcp");
+        var file = McpData;
         var server = new FakeMcpServer();
         foreach (var (name, rule) in file["rules"]!.AsObject()) server.Tools.Add((name, rule is null ? null : Access(rule.ToJsonString())));
         var malformed = file["malformedRules"]!.AsArray();
@@ -376,7 +1173,7 @@ public class EndpointTest
 
     private static JsonObject VectorCaller(McpGate gate, string name)
     {
-        var caller = Vectors.Load("mcp")["callers"]![name]!;
+        var caller = McpData["callers"]![name]!;
         var team = caller["team"].Text();
         return new()
         {
@@ -393,13 +1190,13 @@ public class EndpointTest
 
     public class MCPVectors
     {
-        public static TheoryData<int, string> Cases => Vectors.Rows("mcp", "cases");
-        public static TheoryData<int> Malformed => [.. Enumerable.Range(0, Vectors.Load("mcp")["malformedRules"]!.AsArray().Count)];
+        public static TheoryData<int, string> Cases => Support.Rows(McpData["cases"]!.AsArray());
+        public static TheoryData<int> Malformed => [.. Enumerable.Range(0, McpData["malformedRules"]!.AsArray().Count)];
 
         [Theory, MemberData(nameof(Cases))]
         public async Task RunsTheCase(int index, string name)
         {
-            var one = Vectors.Load("mcp")["cases"]![index]!;
+            var one = McpData["cases"]![index]!;
             var gate = new McpGate(Vectored(), o => o with { Audiences = null });
             var bytes = one["requestBase64"] is { } encoded ? Convert.FromBase64String(encoded.Text())
                 : Encoding.UTF8.GetBytes(one["request"]?.Text() ?? one["body"]!.ToJsonString());
@@ -410,7 +1207,6 @@ public class EndpointTest
             var answer = await gate.AnswerAsync(request);
             Assert.True(one["status"]!.GetValue<int>() == answer.Status, $"{name}: {answer.Status} {answer.Text}");
             Assert.Contains(one["contains"]?.Text() ?? "", answer.Text + answer.Header("www-authenticate"));
-            Ran.Case("mcp", "cases", index);
         }
 
         [Theory, MemberData(nameof(Malformed))]
@@ -419,11 +1215,10 @@ public class EndpointTest
             var gate = new McpGate(Vectored(), o => o with { Audiences = null });
             var answer = await gate.CallAsync($"malformed{index}", VectorCaller(gate, "boss"));
             Assert.Equal(500, answer.Status);
-            Ran.Case("mcp", "malformedRules", index);
         }
     }
 
-    private static JsonNode Shared => Vectors.Load("mcp_gate");
+    private static JsonNode Shared => McpGateData;
 
     private static JsonObject? SharedCaller(JsonNode? name)
     {
@@ -470,7 +1265,6 @@ public class EndpointTest
                 statuses.Add((await gate.RequestAsync(method, parameters, SharedCaller(one["caller"]), Session())).Status);
             }
             Assert.Equal(session["requests"]!.AsArray().Select(r => r!["status"]!.GetValue<int>()), statuses);
-            Ran.Case("mcp_gate", "sessions", index);
         }
     }
 
@@ -489,7 +1283,6 @@ public class EndpointTest
             var answer = await new McpGate(server).RequestAsync("resources/read", new() { ["uri"] = one["uri"]!.DeepClone() },
                 SharedCaller(one["caller"]));
             Assert.Equal(one["status"]!.GetValue<int>(), answer.Status);
-            Ran.Case("mcp_gate", "uris.cases", index);
         }
 
         // The SDK routes the scheme in any case.
@@ -511,7 +1304,6 @@ public class EndpointTest
             var answer = await gate.SendAsync(HttpMethod.Options, url: resource,
                 headers: [("host", one["host"].Text()), ("origin", one["origin"].Text()), ("access-control-request-method", "POST")]);
             Assert.Equal(one["status"]!.GetValue<int>(), answer.Status);
-            Ran.Case("mcp_gate", "addresses", index);
         }
     }
 
@@ -540,7 +1332,6 @@ public class EndpointTest
             await gate.RequestAsync("tools/list", claims: SharedCaller(one["opener"]));
             var answer = await gate.SendAsync(new HttpMethod(one["method"].Text()), claims: SharedCaller(one["caller"]), headers: Session());
             Assert.Equal(one["status"]!.GetValue<int>(), answer.Status);
-            Ran.Case("mcp_gate", "streams", index);
         }
     }
 

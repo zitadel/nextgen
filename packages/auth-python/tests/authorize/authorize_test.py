@@ -2,7 +2,6 @@ import base64
 import hashlib
 
 import pytest
-import vectors
 
 from zitadel_auth.authorize.authorize import (
     ZitadelAssurance,
@@ -18,6 +17,23 @@ from zitadel_auth.authorize.authorize import (
     meets_assurance,
 )
 from zitadel_auth.failure.failure import ZitadelAuthError
+
+_PKCE_DATA = {
+    "cases": [
+        {
+            "verifier": "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk",
+            "challenge": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+        },
+        {
+            "verifier": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "challenge": "ZtNPunH49FD35FWYhT5Tv8I7vRKQJ8uxMaL0_9eHjNA",
+        },
+        {
+            "verifier": "0123456789-._~ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefgh",
+            "challenge": "i_caBufRJjOkDKFmp-Kjis2bTbI-Qv4ZqkKLiIwoPp8",
+        },
+    ]
+}
 
 
 def _challenge(verifier: str) -> str:
@@ -36,7 +52,7 @@ def _canonical(verifier: str) -> bool:
 
 
 def test_PKCEVectors() -> None:
-    for case in vectors.load("pkce")["cases"]:
+    for case in _PKCE_DATA["cases"]:
         digest = hashlib.sha256(case["verifier"].encode()).digest()
         assert base64.urlsafe_b64encode(digest).rstrip(b"=").decode() == case["challenge"]
         if _canonical(case["verifier"]):

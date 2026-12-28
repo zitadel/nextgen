@@ -48,7 +48,6 @@ const NON_SHIPPING_WORKSPACES = [
   "apps/docs/",
   "apps/storybook/",
   "packages/api-mock/",
-  "packages/auth-testdata/",
   "packages/client-sdk-contract/",
   "packages/server-sdk-contract/",
   "packages/vitest-config/",

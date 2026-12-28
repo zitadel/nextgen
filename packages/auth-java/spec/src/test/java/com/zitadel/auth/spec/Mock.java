@@ -19,7 +19,7 @@ final class Mock {
     static synchronized String server() {
         if (address == null) {
             try {
-                Path config = Path.of("../../auth-testdata/navikt/config.json").toAbsolutePath().normalize();
+                Path config = Path.of("src/test/resources/navikt-config.json").toAbsolutePath().normalize();
                 String id = docker("run", "-d", "--rm", "-p", "127.0.0.1::8080", "-e", "JSON_CONFIG_PATH=/config.json",
                         "-v", config + ":/config.json:ro", IMAGE);
                 Runtime.getRuntime().addShutdownHook(new Thread(() -> {

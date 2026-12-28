@@ -20,7 +20,6 @@ import (
 	"go.zitadel.com/auth/failure"
 	"go.zitadel.com/auth/grant"
 	"go.zitadel.com/auth/identifier"
-	"go.zitadel.com/auth/internal/vectors"
 	"go.zitadel.com/auth/jose"
 	"go.zitadel.com/auth/metadata"
 	"go.zitadel.com/auth/port"
@@ -203,13 +202,51 @@ func TestRefreshVectors(t *testing.T) {
 		Error  failure.ZitadelErrorCode
 	}
 	old, _ := credential.NewRefreshToken("old")
-	vectors.Each(t, "refresh.json", "cases", func(t *testing.T, c refreshCase) {
-		r := renewer(t, func(w http.ResponseWriter, _ *http.Request) { answer(w, c.Status, string(c.Body)) })
-		_, err := r.Renew(t.Context(), grant.ZitadelRefreshGrant{RefreshToken: old})
-		if c.Error == "" && err != nil || c.Error != "" && !errors.Is(err, c.Error) {
-			t.Error(c.Name, err)
-		}
-	})
+	for _, c := range []refreshCase{
+		{
+			Name:   "renewed",
+			Status: 200,
+			Body:   json.RawMessage(`{"access_token":"new","token_type":"Bearer","expires_in":3600,"refresh_token":"r2"}`),
+		},
+		{
+			Name:   "invalid grant",
+			Status: 400,
+			Body:   json.RawMessage(`{"error":"invalid_grant"}`),
+			Error:  "renewal_refused",
+		},
+		{
+			Name:   "invalid request",
+			Status: 400,
+			Body:   json.RawMessage(`{"error":"invalid_request"}`),
+			Error:  "renewal_refused",
+		},
+		{
+			Name:   "invalid client",
+			Status: 401,
+			Body:   json.RawMessage(`{"error":"invalid_client"}`),
+			Error:  "server_refused",
+		},
+		{
+			Name:   "server error",
+			Status: 500,
+			Body:   json.RawMessage(`{}`),
+			Error:  "server_unavailable",
+		},
+		{
+			Name:   "too many requests",
+			Status: 429,
+			Body:   json.RawMessage(`{}`),
+			Error:  "server_unavailable",
+		},
+	} {
+		t.Run(c.Name, func(t *testing.T) {
+			r := renewer(t, func(w http.ResponseWriter, _ *http.Request) { answer(w, c.Status, string(c.Body)) })
+			_, err := r.Renew(t.Context(), grant.ZitadelRefreshGrant{RefreshToken: old})
+			if c.Error == "" && err != nil || c.Error != "" && !errors.Is(err, c.Error) {
+				t.Error(c.Name, err)
+			}
+		})
+	}
 }
 
 func dpopClient(t *testing.T, algorithms []string, h http.HandlerFunc) *grant.ZitadelTokenClient {

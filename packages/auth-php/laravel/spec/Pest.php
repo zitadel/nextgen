@@ -27,7 +27,7 @@ function zitadelRun(array $command): string
 
 function zitadelMockSettings(): string
 {
-    $source = (string) file_get_contents(__DIR__ . '/../../../auth-testdata/navikt/config.json');
+    $source = (string) file_get_contents(__DIR__ . '/navikt/config.json');
     $config = json_decode($source, false, 32, JSON_THROW_ON_ERROR);
     if (!$config instanceof stdClass || !is_array($config->tokenCallbacks)) {
         throw new RuntimeException('The settings of the mock server cannot be read.');

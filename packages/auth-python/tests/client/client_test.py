@@ -10,7 +10,6 @@ from typing import Any
 from urllib.parse import parse_qsl, urlsplit
 
 import pytest
-import vectors
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
@@ -29,7 +28,136 @@ from zitadel_auth.options import ZitadelAuthOptions
 from zitadel_auth.port.web import Headers, Request, Response
 from zitadel_auth.testkit.issuer import ZitadelFakeIssuer
 
-_ADDRESSES = vectors.load("addresses")
+_ADDRESSES = {
+    "private": [
+        "0.0.0.0",
+        "0.1.2.3",
+        "10.0.0.1",
+        "100.64.0.1",
+        "100.100.100.200",
+        "127.0.0.1",
+        "169.254.169.254",
+        "172.16.0.1",
+        "192.0.0.192",
+        "192.0.2.1",
+        "192.88.99.1",
+        "192.168.1.1",
+        "198.18.0.1",
+        "198.19.255.1",
+        "198.51.100.1",
+        "203.0.113.1",
+        "224.0.0.1",
+        "240.0.0.1",
+        "255.255.255.255",
+        "::",
+        "::1",
+        "::127.0.0.1",
+        "::ffff:127.0.0.1",
+        "64:ff9b::a9fe:a9fe",
+        "64:ff9b:1::a00:1",
+        "100::1",
+        "2001::1",
+        "2001:db8::1",
+        "2002:7f00:1::",
+        "3fff::1",
+        "fc00::1",
+        "fd00::1",
+        "fe80::1",
+        "fec0::1",
+        "ff02::1",
+    ],
+    "public": [
+        "1.1.1.1",
+        "8.8.8.8",
+        "100.128.0.1",
+        "193.0.0.1",
+        "2001:4860:4860::8888",
+        "2606:4700:4700::1111",
+    ],
+}
+
+_APP_CLIENT_DATA = {
+    "cases": [
+        {
+            "name": "the listed origin",
+            "listed": ["https://mcp.example.com"],
+            "server": "https://mcp.example.com/mcp",
+            "used": True,
+        },
+        {
+            "name": "a trailing slash",
+            "listed": ["https://mcp.example.com/"],
+            "server": "https://mcp.example.com/mcp",
+            "used": True,
+        },
+        {
+            "name": "the default port",
+            "listed": ["https://mcp.example.com:443"],
+            "server": "https://mcp.example.com/mcp",
+            "used": True,
+        },
+        {
+            "name": "another letter case",
+            "listed": ["https://MCP.example.com"],
+            "server": "https://mcp.example.com/mcp",
+            "used": True,
+        },
+        {
+            "name": "a local server",
+            "listed": ["http://localhost:3000"],
+            "server": "http://localhost:3000/mcp",
+            "used": True,
+        },
+        {
+            "name": "an empty list",
+            "listed": [],
+            "server": "https://mcp.example.com/mcp",
+            "used": False,
+        },
+        {
+            "name": "another host",
+            "listed": ["https://mcp.example.com"],
+            "server": "https://other.example.com/mcp",
+            "used": False,
+        },
+        {
+            "name": "a subdomain",
+            "listed": ["https://example.com"],
+            "server": "https://mcp.example.com/mcp",
+            "used": False,
+        },
+        {
+            "name": "a longer host",
+            "listed": ["https://mcp.example.com"],
+            "server": "https://mcp.example.com.other.test/mcp",
+            "used": False,
+        },
+        {
+            "name": "another port",
+            "listed": ["https://mcp.example.com"],
+            "server": "https://mcp.example.com:8443/mcp",
+            "used": False,
+        },
+        {
+            "name": "another scheme",
+            "listed": ["https://localhost:3000"],
+            "server": "http://localhost:3000/mcp",
+            "used": False,
+        },
+    ],
+    "refused": [
+        "",
+        "mcp.example.com",
+        "http://mcp.example.com",
+        "ftp://mcp.example.com",
+        "https://mcp.example.com/mcp",
+        "https://mcp.example.com?a=1",
+        "https://mcp.example.com#a",
+        "https://user@mcp.example.com",
+        "https://*.example.com",
+    ],
+}
+
 _SERVER = "https://tools.example.com/mcp"
 
 
@@ -318,9 +446,9 @@ def _a_store_of_your_own_needs_secrets() -> None:
 
 def test_AppClientServerVectors() -> None:
     _a_store_of_your_own_needs_secrets()
-    for case in vectors.load("app_client")["cases"]:
+    for case in _APP_CLIENT_DATA["cases"]:
         _listed(case)
-    for entry in vectors.load("app_client")["refused"]:
+    for entry in _APP_CLIENT_DATA["refused"]:
         options = ZitadelMcpClientOptions(app_client_servers=[entry])
         with pytest.raises(ZitadelAuthError) as raised:
             ZitadelMcpClient(ZitadelAuth(ZitadelFakeIssuer().config()), options)

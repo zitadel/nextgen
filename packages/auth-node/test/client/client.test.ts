@@ -6,7 +6,6 @@ import { ZitadelResourceUrl, ZitadelScope } from "../../src/identifier/identifie
 import { ZitadelMcpClient, type ZitadelMcpClientOptions } from "../../src/client/client.ts";
 import { ZitadelMemoryTokenStore } from "../../src/client/store.ts";
 import { ZitadelFakeIssuer } from "../../src/testkit/index.ts";
-import { ran, vectorFile } from "../__fixtures__/vectors.ts";
 
 const server = ZitadelResourceUrl.from("https://mcp.example.com/mcp");
 const metadataUrl = "https://mcp.example.com/.well-known/oauth-protected-resource/mcp";
@@ -420,7 +419,87 @@ interface AppClientCase {
   readonly used: boolean;
 }
 
-const appClient = vectorFile<{ cases: AppClientCase[]; refused: string[] }>("app_client");
+const appClient = {
+  cases: [
+    {
+      name: "the listed origin",
+      listed: ["https://mcp.example.com"],
+      server: "https://mcp.example.com/mcp",
+      used: true,
+    },
+    {
+      name: "a trailing slash",
+      listed: ["https://mcp.example.com/"],
+      server: "https://mcp.example.com/mcp",
+      used: true,
+    },
+    {
+      name: "the default port",
+      listed: ["https://mcp.example.com:443"],
+      server: "https://mcp.example.com/mcp",
+      used: true,
+    },
+    {
+      name: "another letter case",
+      listed: ["https://MCP.example.com"],
+      server: "https://mcp.example.com/mcp",
+      used: true,
+    },
+    {
+      name: "a local server",
+      listed: ["http://localhost:3000"],
+      server: "http://localhost:3000/mcp",
+      used: true,
+    },
+    {
+      name: "an empty list",
+      listed: [],
+      server: "https://mcp.example.com/mcp",
+      used: false,
+    },
+    {
+      name: "another host",
+      listed: ["https://mcp.example.com"],
+      server: "https://other.example.com/mcp",
+      used: false,
+    },
+    {
+      name: "a subdomain",
+      listed: ["https://example.com"],
+      server: "https://mcp.example.com/mcp",
+      used: false,
+    },
+    {
+      name: "a longer host",
+      listed: ["https://mcp.example.com"],
+      server: "https://mcp.example.com.other.test/mcp",
+      used: false,
+    },
+    {
+      name: "another port",
+      listed: ["https://mcp.example.com"],
+      server: "https://mcp.example.com:8443/mcp",
+      used: false,
+    },
+    {
+      name: "another scheme",
+      listed: ["https://localhost:3000"],
+      server: "http://localhost:3000/mcp",
+      used: false,
+    },
+  ],
+  refused: [
+    "",
+    "mcp.example.com",
+    "http://mcp.example.com",
+    "ftp://mcp.example.com",
+    "https://mcp.example.com/mcp",
+    "https://mcp.example.com?a=1",
+    "https://mcp.example.com#a",
+    "https://user@mcp.example.com",
+    "https://*.example.com",
+  ],
+} as { cases: AppClientCase[]; refused: string[] };
 
 describe("AppClientServerVectors", () => {
   const clientFor = async (listed: readonly string[], server: string) => {
@@ -454,25 +533,19 @@ describe("AppClientServerVectors", () => {
     return new ZitadelMcpClient(auth, { store, appClientServers: listed });
   };
 
-  it.each(appClient.cases)(
-    "$name",
-    ran(appClient.cases, async ({ listed, server, used }) => {
-      const client = await clientFor(listed, server);
-      const failure = await client
-        .connect(server as ZitadelResourceUrl, { owner: "ada" })
-        .catch((error: unknown) => error as ZitadelAuthError);
-      expect(failure).toMatchObject({ code: used ? "login_required" : "server_refused" });
-      if (used) {
-        const { loginUrl } = (failure as ZitadelAuthError).details as { loginUrl: URL };
-        expect(loginUrl.searchParams.get("client_id")).toBe("client-1");
-      }
-    }),
-  );
+  it.each(appClient.cases)("$name", async ({ listed, server, used }) => {
+    const client = await clientFor(listed, server);
+    const failure = await client
+      .connect(server as ZitadelResourceUrl, { owner: "ada" })
+      .catch((error: unknown) => error as ZitadelAuthError);
+    expect(failure).toMatchObject({ code: used ? "login_required" : "server_refused" });
+    if (used) {
+      const { loginUrl } = (failure as ZitadelAuthError).details as { loginUrl: URL };
+      expect(loginUrl.searchParams.get("client_id")).toBe("client-1");
+    }
+  });
 
-  it.each(appClient.refused)(
-    "refuses the entry %j",
-    ran(appClient.refused, async (entry) => {
-      await expect(clientFor([entry], server)).rejects.toThrow("config_invalid (appClientServers)");
-    }),
-  );
+  it.each(appClient.refused)("refuses the entry %j", async (entry) => {
+    await expect(clientFor([entry], server)).rejects.toThrow("config_invalid (appClientServers)");
+  });
 });
