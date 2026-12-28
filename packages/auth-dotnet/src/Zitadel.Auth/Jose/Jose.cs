@@ -30,7 +30,7 @@ public interface IZitadelDecrypter
 /// <summary>The claims of a token. Read them only after the token was verified, except where a method says otherwise.</summary>
 public sealed class ZitadelClaims
 {
-    public ZitadelClaims(JsonElement json) => Json = json.Clone();
+    public ZitadelClaims(JsonElement json) => Json = json.ValueKind == JsonValueKind.Undefined ? default : json.Clone();
     public JsonElement Json { get; }
 
     public JsonElement? Get(string name) =>

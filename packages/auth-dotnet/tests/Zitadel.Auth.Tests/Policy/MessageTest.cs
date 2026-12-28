@@ -1,0 +1,35 @@
+using System.Text;
+using System.Text.Json.Nodes;
+using Zitadel.Auth.Mcp;
+
+namespace Zitadel.Auth.Tests;
+
+public class MessageTest
+{
+    private static JsonNode? Read(string text) => Protocol.ParseStrict(Encoding.UTF8.GetBytes(text));
+
+    private static void Refused(params string[] texts)
+    {
+        foreach (var text in texts) Assert.True(Record.Exception(() => Read(text)) is not null, text);
+    }
+
+    [Fact]
+    public void ParseAgreesWithTheServer() => Refused("""{"a":1,"a":2}""", """{"method":"x","Method":"y"}""", """{"params":{"NAME":"x"}}""",
+        """{"params":{"arguments":{"Name":"a","name":"b"}}}""", """{"params":{"arguments":{"\u017fize":1}}}""", """{"params":{"Arguments":{}}}""",
+        new string('[', 65) + new string(']', 65), "{");
+
+    [Fact]
+    public void Parse()
+    {
+        const string body = """{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"x","arguments":{"team_id":"a","Name":"data"}}}""";
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(body), Read(body)));
+        Refused("""[{"method":"ping"}]""".Replace("[", "").Replace("]", " {}"), """{"method":"ping","method":"tools/call"}""",
+            """{"method":"ping","Method":"tools/call"}""", """{"Method":"tools/call"}""", """{"method":"tools/call","params":{"Name":"x"}}""",
+            """{"method":"tools/call","params":{"name":"a","arguments":{"t":1,"t":2}}}""", """{"method":1}""", """{"method":"ping"} {}""", "");
+        // A batch is read here and refused by the endpoint.
+        Assert.IsType<JsonArray>(Read("""[{"method":"ping"}]"""));
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        Refused("\"" + string.Concat(Enumerable.Repeat("\\\"", 100_000)));
+        Assert.True(clock.ElapsedMilliseconds < 1000);
+    }
+}

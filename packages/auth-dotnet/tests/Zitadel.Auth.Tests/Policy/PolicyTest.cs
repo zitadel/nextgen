@@ -38,4 +38,33 @@ public class PolicyTest
         Assert.True(JsonNode.DeepEquals(one["meta"], made), $"{name}: {made.ToJsonString()}");
         Ran.Case("policy", "cases", index);
     }
+
+    [Fact]
+    public void RuleWritesTheVisibility() => Assert.True(JsonNode.DeepEquals(
+        JsonNode.Parse("""{"com.zitadel/access":{"roles":["admin"],"team":{"argument":"team_id"}}}"""),
+        ZitadelPolicy.Create(new() { Roles = ["admin"], Team = new(Argument: "team_id") })));
+
+    [Theory]
+    [InlineData("""{"public":true,"scopes":["a"]}""")]
+    [InlineData("""{"visibleToEveryone":"yes"}""")]
+    [InlineData("""{"public":true,"visibleToEveryone":true}""")]
+    [InlineData("""{"public":"false"}""")]
+    [InlineData("""{"other":1}""")]
+    [InlineData("""{"scopes":[""]}""")]
+    [InlineData("""{"callers":[]}""")]
+    [InlineData("""{"callers":["robot"]}""")]
+    [InlineData("""{"login":{"maxAgeSeconds":0}}""")]
+    [InlineData("""{"team":{"name":"x"}}""")]
+    [InlineData("\"text\"")]
+    public void ParseRule(string rule) => Support.Field("access", () => ZitadelPolicy.Parse(JsonNode.Parse(rule)));
+
+    [Fact]
+    public void RuleWritesTheProof()
+    {
+        var written = ZitadelPolicy.Create(new() { Proof = "dpop" });
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse("""{"com.zitadel/access":{"proof":"dpop"}}"""), written));
+        Assert.Equal("dpop", ZitadelPolicy.Parse(written["com.zitadel/access"]).Proof);
+        foreach (var bad in new[] { """{"proof":"mtls"}""", """{"proof":""}""", """{"proof":"DPoP"}""", """{"proof":true}""", """{"proof":null}""", """{"public":true,"proof":"dpop"}""" })
+            Support.Field("access", () => ZitadelPolicy.Parse(JsonNode.Parse(bad)));
+    }
 }

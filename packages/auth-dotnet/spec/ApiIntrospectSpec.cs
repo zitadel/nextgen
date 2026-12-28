@@ -1,0 +1,32 @@
+using static Zitadel.Auth.Spec.Spec;
+
+namespace Zitadel.Auth.Spec;
+
+public class ApiIntrospectSpec
+{
+    private static ZitadelProtectedResource Resource(App app) => app.Auth.Resource(ZitadelResourceUrl.From(App.Api),
+        verifier: new ZitadelRemoteVerifier(app.Auth.TokenClient, app.Auth.Dialect));
+
+    private static ValueTask<ZitadelPrincipal> Verify(ZitadelProtectedResource resource, ZitadelAccessToken token) =>
+        new(resource.VerifyAsync(token));
+
+    [Fact]
+    public async Task AnApiAsksTheServerAboutAToken()
+    {
+        await using var app = await App.StartAsync();
+        var resource = Resource(app);
+        await Verify(resource, await ServiceToken(app));
+        await Throws(ZitadelErrorCode.TokenInvalid, async () => await Verify(resource, ZitadelAccessToken.From("not-a-token")));
+    }
+
+    [Fact]
+    public async Task AnApiCannotAskAServerThatIsDown()
+    {
+        var faults = new Faults();
+        await using var app = await App.StartAsync(options: new() { Http = faults });
+        var resource = Resource(app);
+        var token = await ServiceToken(app);
+        faults.Down = true;
+        await Throws(ZitadelErrorCode.ServerUnavailable, async () => await Verify(resource, token));
+    }
+}

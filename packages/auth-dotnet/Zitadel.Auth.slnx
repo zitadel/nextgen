@@ -3,6 +3,7 @@
   <Project Path="src/Zitadel.Auth.Mcp/Zitadel.Auth.Mcp.csproj" />
   <Project Path="src/Zitadel.Auth.AspNetCore/Zitadel.Auth.AspNetCore.csproj" />
   <Project Path="tests/Zitadel.Auth.Tests/Zitadel.Auth.Tests.csproj" />
+  <Project Path="spec/Zitadel.Auth.Spec.csproj" />
   <Folder Name="/examples/">
     <Project Path="examples/api/api.csproj" />
     <Project Path="examples/hosted/hosted.csproj" />

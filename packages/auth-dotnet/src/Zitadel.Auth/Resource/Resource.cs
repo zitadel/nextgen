@@ -76,6 +76,10 @@ public sealed class ZitadelProtectedResource
     public ZitadelResourceDocument Document { get; }
     public IZitadelGuard Guard() => _guard;
 
+    /// <summary>Verifies a token of a caller of this API, without the checks of the guard on scopes, roles and callers.</summary>
+    public Task<ZitadelPrincipal> VerifyAsync(ZitadelAccessToken token, CancellationToken cancellationToken = default) =>
+        _verifier.VerifyAsync(token, Expectation, cancellationToken);
+
     private async Task<ZitadelGuardResult> DecideAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         var sent = Binding.ReadToken(request);

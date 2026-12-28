@@ -16,4 +16,95 @@ public class AuthorizeTest
         }
         Ran.All("pkce", "cases");
     }
+
+    private static readonly ZitadelAuthorizeAnswer Answer = new([new("state", "s")], "s", "n", "v", "https://a.example", false);
+    private static readonly ZitadelAuthorizeRequest Request = new([]);
+
+    private static string? Param(ZitadelAuthorizeRequest request, string name) => request.Params.Where(p => p.Key == name).Select(p => p.Value).SingleOrDefault();
+
+    [Fact]
+    public async Task PKCEVectorOfRFC7636()
+    {
+        const string verifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
+        Assert.True(Base64Url.TryDecode(verifier, out var bytes));
+        var made = await new ZitadelPkceStep(new ZitadelFixedRandom(bytes)).PrepareAsync(Request, TestContext.Current.CancellationToken);
+        Assert.Equal(verifier, made.Verifier);
+        Assert.Equal("E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM", Param(made, "code_challenge"));
+    }
+
+    [Fact]
+    public async Task StateStep()
+    {
+        var made = await new ZitadelStateStep().PrepareAsync(Request, TestContext.Current.CancellationToken);
+        Assert.Equal(made.State, Param(made, "state"));
+        Assert.NotEqual(made.State, made.Nonce);
+        Assert.Empty(Request.Params);
+        await new ZitadelStateStep().AcceptAsync(Answer, TestContext.Current.CancellationToken);
+        foreach (var query in new[] { "", "state=x", "state=s&state=s" })
+            await Support.CodeAsync("callback_invalid", async () => await new ZitadelStateStep().AcceptAsync(Answer with { Params = Query.Parse(query) }));
+    }
+
+    [Fact]
+    public async Task PKCEStep()
+    {
+        var made = await new ZitadelPkceStep().PrepareAsync(Request, TestContext.Current.CancellationToken);
+        Assert.Equal("S256", Param(made, "code_challenge_method"));
+        Assert.Equal(ZitadelPkceStep.Challenge(made.Verifier), Param(made, "code_challenge"));
+        Assert.DoesNotContain(made.Params, p => p.Value == made.Verifier);
+        await Support.CodeAsync("callback_invalid", async () => await new ZitadelPkceStep().AcceptAsync(Answer with { Verifier = "" }));
+    }
+
+    [Fact]
+    public async Task IssuerStep()
+    {
+        var step = new ZitadelIssuerStep();
+        await step.AcceptAsync(Answer with { Params = [new("iss", "https://a.example")] }, TestContext.Current.CancellationToken);
+        await step.AcceptAsync(Answer, TestContext.Current.CancellationToken);
+        await Support.CodeAsync("issuer_mismatch", async () => await step.AcceptAsync(Answer with { Params = [new("iss", "https://a.example/")] }));
+        await Support.CodeAsync("issuer_mismatch", async () => await step.AcceptAsync(Answer with { IssuerRequired = true }));
+    }
+
+    [Fact]
+    public async Task ResourceAndAssuranceSteps()
+    {
+        var resource = await new ZitadelResourceStep([ZitadelResourceUrl.From("https://a/1"), ZitadelResourceUrl.From("https://a/2")])
+            .PrepareAsync(Request, TestContext.Current.CancellationToken);
+        Assert.Equal(2, resource.Params.Count(p => p.Key == "resource"));
+        var made = await new ZitadelAssuranceStep(new(Mfa: true, MaxAgeSeconds: 60)).PrepareAsync(Request, TestContext.Current.CancellationToken);
+        Assert.Equal("max_age=60&acr_values=mfa", Query.Format(made.Params));
+        Support.Field("maxAgeSeconds", () => new ZitadelAssuranceStep(new(MaxAgeSeconds: 0)));
+    }
+
+    [Theory]
+    [InlineData(true, null, null, null, "mfa", null, true)]
+    [InlineData(true, null, null, "mfa", null, null, true)]
+    [InlineData(true, null, null, null, "pwd", null, false)]
+    [InlineData(false, null, "gold", "gold", null, null, true)]
+    [InlineData(false, null, "gold", null, null, null, false)]
+    [InlineData(false, 60, null, null, null, 50, true)]
+    [InlineData(false, 10, null, null, null, 50, false)]
+    [InlineData(false, 10, null, null, null, null, false)]
+    public void AssuranceMet(bool mfa, int? maxAge, string? wantAcr, string? acr, string? amr, int? authTime, bool met)
+    {
+        var assurance = new ZitadelAssurance(mfa, maxAge, wantAcr is null ? null : [wantAcr]);
+        Assert.Equal(met, assurance.Met(acr, amr is null ? [] : [amr], authTime is { } at ? DateTimeOffset.FromUnixTimeSeconds(at) : null,
+            DateTimeOffset.FromUnixTimeSeconds(100), TimeSpan.Zero, ["mfa"]));
+    }
+
+    [Fact]
+    public void AssuranceHasOneJSONForm()
+    {
+        var sealer = new ZitadelSealer([ZitadelSecret.From(new string('a', 32))]);
+        var cookies = new AttemptCookie(sealer, new ZitadelFixedClock());
+        var header = cookies.Write([new LoginAttempt
+        {
+            State = "s", Nonce = "n", Verifier = "v", ReturnTo = "/", CreatedAt = new ZitadelFixedClock().Now().ToUnixTimeSeconds(),
+            Assurance = new(true, 300, ["a"]),
+        }]);
+        var pair = header.Split(';')[0];
+        Assert.Contains("\"assurance\":{\"mfa\":true,\"maxAgeSeconds\":300,\"acrValues\":[\"a\"]}",
+            sealer.Open("attempt", pair[(pair.IndexOf('=') + 1)..]), StringComparison.Ordinal);
+        var back = cookies.Read(Support.Get("/", ("cookie", pair))).Single().Assurance!;
+        Assert.Equal((true, 300, "a"), (back.Mfa, back.MaxAgeSeconds, back.Acr!.Single()));
+    }
 }

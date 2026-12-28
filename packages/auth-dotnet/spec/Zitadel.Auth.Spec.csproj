@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <NoWarn>xUnit1051</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Testcontainers" Version="4.17.0" />
+    <ProjectReference Include="../src/Zitadel.Auth/Zitadel.Auth.csproj" />
+    <ProjectReference Include="../src/Zitadel.Auth.Mcp/Zitadel.Auth.Mcp.csproj" />
+    <ProjectReference Include="../src/Zitadel.Auth.AspNetCore/Zitadel.Auth.AspNetCore.csproj" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="ModelContextProtocol.AspNetCore" Version="2.5.0" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+    <PackageReference Include="xunit.v3" Version="4.0.4" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2" />
+    <Using Include="Xunit" />
+    <Using Include="Zitadel.Auth" />
+    <Using Include="Zitadel.Auth.AspNetCore" />
+    <Using Include="System.Net" />
+  </ItemGroup>
+</Project>
