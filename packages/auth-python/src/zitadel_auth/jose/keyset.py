@@ -51,32 +51,46 @@ class ZitadelKeySet:
         self._read_at = float("-inf")
         self._tried_at = float("-inf")
         self._failed: ZitadelAuthError | None = None
+        # Guards the state only, never a read of the cache or the server.
         self._lock = threading.Lock()
+        self._pending: threading.Event | None = None
 
     def keys(self, key_id: str | None = None) -> tuple[ZitadelPublicKey, ...]:
         with self._lock:
             now = self._services.clock.now()
             stale = now - self._read_at > 600
             unknown = key_id is not None and not any(k.key_id == key_id for k in self._keys)
-            if (stale or unknown) and now - self._tried_at > 30:
+            pending = self._pending
+            mine = pending is None and (stale or unknown) and now - self._tried_at > 30
+            if mine:
                 self._tried_at = now
+                pending = self._pending = threading.Event()
                 reason = "start" if not self._keys else "unknown_key" if unknown else "refresh"
-                try:
-                    with observe(
-                        ZitadelAttributes.SPAN_KEYS_FETCH,
-                        {ZitadelAttributes.KEYS_REASON: reason, **server(self._url)},
-                    ):
-                        self._read(now, key_id)
-                except ZitadelAuthError:
-                    # A refresh that only renews known keys never fails a check.
-                    if not self._keys or unknown:
-                        raise
-            if not self._keys:
-                raise ZitadelAuthError("server_unavailable")
-            # The key can be a new one that the failed fetch would have brought.
-            if self._failed is not None and not self._has(key_id):
-                raise self._failed
-            return self._keys
+        if mine:
+            try:
+                with observe(
+                    ZitadelAttributes.SPAN_KEYS_FETCH,
+                    {ZitadelAttributes.KEYS_REASON: reason, **server(self._url)},
+                ):
+                    self._read(now, key_id)
+            except ZitadelAuthError:
+                # A refresh that only renews known keys never fails a check.
+                if not self._keys or unknown:
+                    raise
+            finally:
+                with self._lock:
+                    self._pending = None
+                assert pending is not None
+                pending.set()
+        elif pending is not None and (not self._keys or unknown):
+            # A known key never waits for the fetch of another request.
+            pending.wait()
+        if not self._keys:
+            raise ZitadelAuthError("server_unavailable")
+        # The key can be a new one that the failed fetch would have brought.
+        if self._failed is not None and not self._has(key_id):
+            raise self._failed
+        return self._keys
 
     def _has(self, key_id: str | None) -> bool:
         return key_id is None or any(k.key_id == key_id for k in self._keys)

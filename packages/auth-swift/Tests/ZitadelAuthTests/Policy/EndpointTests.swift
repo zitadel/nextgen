@@ -215,3 +215,28 @@ private struct Allow: ZitadelCoazEvaluator {
         #expect(status == one["status"]?.int, "\(one.text())")
     }
 }
+
+private final class Warnings: @unchecked Sendable {
+    private let lock = NSLock()
+    private var found: [String] = []
+    var fields: [String] { lock.withLock { found } }
+    func add(_ event: ZitadelEvent) {
+        guard event.name == "warn" else { return }
+        lock.withLock { found.append(event.attributes["field"] ?? "") }
+    }
+}
+
+@Test func AMappingNeedsAPolicyEngine() async throws {
+    let warnings = Warnings()
+    let issuer = ZitadelFakeIssuer()
+    let services = ZitadelServices(http: issuer, clock: issuer.clock, observer: { warnings.add($0) })
+    let auth = try ZitadelAuth(issuer.config(), options: ZitadelAuthOptions(services: services))
+    var options = ZitadelMcpEndpointOptions(resourceURL: try ZitadelResourceUrl(mcpURL))
+    options.audiences = [try ZitadelAudience(issuer.clientId)]
+    let mapped = FixtureServer.Entry(
+        name: "mapped", meta: .object(try ZitadelPolicyMeta.coaz("read", "list", "1")))
+    let endpoint = try ZitadelMcpEndpoint(auth, FixtureServer(tools: [mapped]), options)
+    #expect(warnings.fields == ["audiences"])
+    _ = endpoint.mayCall(mapped.meta!, nil, .tools)
+    #expect(warnings.fields == ["audiences", "decider"])
+}

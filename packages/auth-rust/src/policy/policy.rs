@@ -213,11 +213,22 @@ impl ZitadelPolicy {
     pub(crate) fn read(value: &Value) -> Result<Self> {
         let rule: Self = serde_json::from_value(value.clone()).map_err(|_| malformed())?;
         let keys = value.as_object().ok_or_else(malformed)?;
-        let null = keys.values().any(Value::is_null);
+        let holds_null = |v: &Value| {
+            v.is_null()
+                || v.as_object()
+                    .is_some_and(|o| o.values().any(Value::is_null))
+        };
+        // A nested rule is an object, never a list of its fields.
+        let listed = ["team", "login"]
+            .iter()
+            .any(|k| keys.get(*k).is_some_and(Value::is_array));
+        let null = listed || keys.values().any(holds_null);
+        let argument = rule.team.as_ref().and_then(|t| t.argument.as_deref());
         let empty = |list: &[String]| list.iter().any(String::is_empty);
         let login = rule.login.as_ref();
         if null
             || (rule.public && keys.len() > 1)
+            || argument == Some("")
             || empty(&rule.scopes)
             || empty(&rule.roles)
             || login.is_some_and(|l| empty(&l.acr) || l.max_age_seconds == Some(0))

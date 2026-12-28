@@ -73,7 +73,10 @@ public class Routes {
 - Jakarta REST filters see only paths below the application path, so the login and logout routes and the hosted
   proxy need the application at `/`.
 - `ZitadelMcpServlet` buffers each answer of the server, so progress notifications of one call arrive with
-  its result. The standalone event stream of a `GET` is not buffered.
+  its result. The standalone event stream of a `GET` is not buffered: each event is filtered as it passes.
+- If the MCP server routes resource templates with a matcher of its own, give it to the endpoint with
+  `resourceTemplates`. The servlet adds the matcher of the SDK.
+- Warnings go to the `System.Logger` named `zitadel.auth`. They hold the error code and the setting.
 - `ZitadelMcpHttpClient` reads answers in full and does not open the standalone stream of a server.
 - A transport of your own (`ZitadelHttp`) must not follow redirects.
 

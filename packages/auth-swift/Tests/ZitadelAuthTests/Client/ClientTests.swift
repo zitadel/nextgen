@@ -18,3 +18,16 @@ import ZitadelAuthTestKit
         }
     }
 }
+
+@Test func OnlyPublicAddressesAreDialed() async throws {
+    let issuer = ZitadelFakeIssuer()
+    let auth = try ZitadelAuth(issuer.config())
+    let client = try ZitadelMcpClient(auth)
+    // The default client cannot pin an address, and the error names what to replace.
+    do {
+        _ = try await client.connect(try ZitadelResourceUrl("https://93.184.216.34/mcp"), owner: "user")
+        Issue.record("connected")
+    } catch let error as ZitadelAuthError {
+        #expect(error.field == "http")
+    }
+}

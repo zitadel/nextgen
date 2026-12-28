@@ -235,6 +235,14 @@ def test_AClaimedSessionClosesItsAnonymousStream() -> None:
     assert world.send(world.token("ada"), call("plain"), session).status == 200
     assert ended
     assert world.send(world.token("ada"), None, session, "GET").status == 200
+    endpoint = guarded(stateful=True).endpoint
+    endpoint._auth.services.cache.put("claimed", "user:ada", 60)
+    endpoint._auth.services.cache.put("open", "anonymous", 60)
+    for key, ends in (("claimed", True), ("open", False)):
+        stream, ended = Stream(), []
+        stream.on_close(lambda ended=ended: ended.append(True))
+        endpoint._watch(key, stream)
+        assert bool(ended) is ends
 
 
 def test_AClientThatLogsInAfterConnectingKeepsItsSession() -> None:
@@ -453,6 +461,15 @@ def test_ATemplateDoesNotBypassTheRuleOfAResource() -> None:
         "file://docs/admin",
     ):
         assert read(low, uri) == 403, uri
+    # A template matches here what the server routes to it.
+    for template, uri in (
+        ("file:///{name}", "file:///a%2Fb"),
+        ("file:///docs{?q,r}", "file:///docs?r=2&q=1"),
+        ("file:///docs{?q}", "file:///docs"),
+        ("file:///{+path}", "file:///a/b"),
+    ):
+        served = UriTemplate.parse(template).match(uri) is not None
+        assert _template(template)(uri) is served, template
 
 
 def test_ASpanCarriesTheReasonOfARefusal() -> None:
@@ -679,28 +696,3 @@ def test_DecisionOptions() -> None:
             build(**options)
     build(authzen=pdp)
     build(decider=Recording())
-
-
-def test_AStreamThatIsRegisteredAfterAClaimEnds() -> None:
-    endpoint = guarded(stateful=True).endpoint
-    endpoint._auth.services.cache.put("claimed", "user:ada", 60)
-    endpoint._auth.services.cache.put("open", "anonymous", 60)
-    for key, ends in (("claimed", True), ("open", False)):
-        stream, ended = Stream(), []
-        stream.on_close(lambda ended=ended: ended.append(True))
-        endpoint._watch(key, stream)
-        assert bool(ended) is ends
-
-
-@pytest.mark.parametrize(
-    ("template", "uri"),
-    [
-        ("file:///{name}", "file:///a%2Fb"),
-        ("file:///docs{?q,r}", "file:///docs?r=2&q=1"),
-        ("file:///docs{?q}", "file:///docs"),
-        ("file:///{+path}", "file:///a/b"),
-    ],
-)
-def test_ATemplateMatchesWhatTheServerRoutes(template: str, uri: str) -> None:
-    served = UriTemplate.parse(template).match(uri) is not None
-    assert _template(template)(uri) is served

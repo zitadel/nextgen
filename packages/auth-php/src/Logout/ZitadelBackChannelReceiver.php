@@ -7,7 +7,6 @@ namespace Zitadel\Auth\Logout;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Zitadel\Auth\Failure\ZitadelAuthException;
-use Zitadel\Auth\Failure\ZitadelProblem;
 use Zitadel\Auth\Failure\ZitadelStoreUnavailableException;
 use Zitadel\Auth\Failure\ZitadelTemporaryException;
 use Zitadel\Auth\Failure\ZitadelTokenInvalidException;
@@ -59,9 +58,7 @@ final readonly class ZitadelBackChannelReceiver implements ZitadelLogoutReceiver
             // A temporary failure is not the fault of the message, so ZITADEL may try again.
             $status = $e instanceof ZitadelTemporaryException ? 503 : 400;
 
-            return new ZitadelProblem('about:blank', 'logout failed', $status)
-                ->toResponse($responses, $this->services->http->streamFactory)
-                ->withHeader('Cache-Control', 'no-store');
+            return $responses->createResponse($status)->withHeader('Cache-Control', 'no-store');
         }
 
         return $responses->createResponse(200)->withHeader('Cache-Control', 'no-store');
@@ -94,12 +91,14 @@ final readonly class ZitadelBackChannelReceiver implements ZitadelLogoutReceiver
         $now = $this->services->clock->now()->getTimestamp();
         $jwt->validate($this->issuer, [new ZitadelAudience($this->clientId->value)], $now, leeway: $this->leeway);
         $claims = $jwt->claims;
-        $events = $claims->map('events') ?? [];
+        // An array of JSON reads like an object, so the event is read from the token itself.
+        $payload = json_decode((string) Base64Url::decode(explode('.', $token)[1] ?? ''));
+        $events = $payload instanceof \stdClass ? ($payload->events ?? null) : null;
         $subject = $claims->string('sub');
         $session = $claims->string('sid');
         $id = $claims->string('jti');
         if (
-            !is_array($events[self::EVENT] ?? null) || $claims->get('nonce') !== null || $claims->time('iat') === null
+            !$events instanceof \stdClass || !($events->{self::EVENT} ?? null) instanceof \stdClass || $claims->get('nonce') !== null || $claims->time('iat') === null
             || $id === null || ($subject === null && $session === null)
         ) {
             throw new ZitadelTokenInvalidException('The token is not a logout token.');

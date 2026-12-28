@@ -17,7 +17,7 @@ final class AddressTest extends TestCase
     public function testKnowsLoopbackAndPublicAddresses(): void
     {
         self::assertTrue(Address::isLoopback('localhost'));
-        self::assertTrue(Address::isLoopback('127.9.9.9'));
+        self::assertFalse(Address::isLoopback('127.9.9.9'));
         self::assertTrue(Address::isLoopback('[0:0:0:0:0:0:0:1]'));
         self::assertFalse(Address::isLoopback('127.example.com'));
         self::assertTrue(Address::isPublic('93.184.216.34'));

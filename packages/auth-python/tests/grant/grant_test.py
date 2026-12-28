@@ -116,6 +116,9 @@ def test_Send() -> None:
     tokens = client.request(ZitadelServiceGrant())
     assert tokens.access_token.reveal() == "a" and len(tokens.scopes) == 2
     assert sent[0].method == "POST" and b"client_id=app" in sent[0].body
+    for lifetime in [10**400, "inf", 1e300, "nan"]:
+        client, _ = _client(lambda r: answer({**_TOKEN, "expires_in": lifetime}))
+        assert client.request(ZitadelServiceGrant()).expires_at is None
 
 
 def test_SendRefusals() -> None:
@@ -194,9 +197,3 @@ def test_ADPoPClientNeverTakesABearerToken() -> None:
     client, _, _ = _client(lambda r: answer(_TOKEN))
     bound = client.with_dpop(ZitadelDPoPSender(fake_signer()))
     assert code_of(lambda: bound.request(ZitadelServiceGrant())) == "proof_invalid"
-
-
-@pytest.mark.parametrize("lifetime", [10**400, "inf", 1e300, "nan"])
-def test_ALifetimeThatIsNoLifetimeIsIgnored(lifetime: object) -> None:
-    client, _ = _client(lambda r: answer({**_TOKEN, "expires_in": lifetime}))
-    assert client.request(ZitadelServiceGrant()).expires_at is None

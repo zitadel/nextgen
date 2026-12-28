@@ -102,6 +102,16 @@ public struct ZitadelAssertionGrant: ZitadelGrant {
     }
 }
 
+// The largest lifetime in seconds, about 31 years. Another value is not read, so that
+// a time from it always fits an integer.
+private let maxSeconds = 1e9
+
+private func lifetime(_ value: ZitadelJSON?) -> Double? {
+    guard let found = value?.number ?? value?.string.flatMap(Double.init), found.isFinite, abs(found) <= maxSeconds
+    else { return nil }
+    return found
+}
+
 /// The tokens of one answer of the token endpoint.
 public struct ZitadelTokenSet: Sendable {
     public var accessToken: ZitadelAccessToken
@@ -200,7 +210,7 @@ public struct ZitadelTokenClient: Sendable {
             throw ZitadelAuthError(.tokenInvalid)
         }
         func text(_ name: String) -> String? { body[name]?.string.flatMap { $0.isEmpty ? nil : $0 } }
-        let seconds = body["expires_in"]?.number ?? body["expires_in"]?.string.flatMap(Double.init)
+        let seconds = lifetime(body["expires_in"])
         return ZitadelTokenSet(
             accessToken: try ZitadelAccessToken(access),
             expiresAt: seconds.map { started.addingTimeInterval($0) },

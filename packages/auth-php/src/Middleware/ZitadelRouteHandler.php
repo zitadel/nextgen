@@ -9,7 +9,6 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Zitadel\Auth\Failure\ZitadelAuthException;
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
-use Zitadel\Auth\Failure\ZitadelProblem;
 use Zitadel\Auth\Failure\ZitadelTemporaryException;
 use Zitadel\Auth\Identifier\ZitadelResourceUrl;
 use Zitadel\Auth\Identifier\ZitadelTeamId;
@@ -22,6 +21,7 @@ use Zitadel\Auth\Logout\ZitadelLogoutStartOptions;
 use Zitadel\Auth\Port\ZitadelHttp;
 use Zitadel\Auth\Proxy\ZitadelHostedProxy;
 use Zitadel\Auth\Session\ZitadelCookie;
+use Zitadel\Auth\Session\ZitadelSessions;
 
 /**
  * The login and logout routes.
@@ -43,6 +43,8 @@ final readonly class ZitadelRouteHandler implements RequestHandlerInterface
         private string $callbackPath = '/auth/callback',
         private array $receivers = [],
         private ?RequestHandlerInterface $proxy = null,
+        private ?\Uri\Rfc3986\Uri $app = null,
+        private ?ZitadelSessions $sessions = null,
     ) {
         foreach (array_keys($receivers) as $path) {
             // Paths are matched as they are, so a pattern would never match.
@@ -63,34 +65,73 @@ final readonly class ZitadelRouteHandler implements RequestHandlerInterface
         ) {
             return $this->proxy->handle($request);
         }
-        // With the hosted login, the web components log the user in.
-        if ($this->proxy !== null && in_array($path, [self::LOGIN, $this->callbackPath, self::LOGOUT_RETURN], true)) {
-            return $this->http->responseFactory->createResponse(404);
-        }
-        if (isset($this->receivers[$path])) {
-            return $this->receivers[$path]->receive($request);
-        }
-        if (!in_array($path, [self::LOGIN, $this->callbackPath, self::LOGOUT, self::LOGOUT_RETURN], true)) {
-            return $this->http->responseFactory->createResponse(404);
-        }
+        // The other routes are next to the callback. The hosted login has fixed ones.
+        $base = self::base($this->proxy === null ? $this->callbackPath : '');
+        $method = $request->getMethod();
         // Logout changes state, so a link or an image on another site must not start it.
-        $allowed = $path === self::LOGOUT ? 'POST' : 'GET';
-        if ($request->getMethod() !== $allowed) {
-            return $this->http->responseFactory->createResponse(405)->withHeader('Allow', $allowed);
+        $route = match (true) {
+            // The logout callback can share the last segment, so it is matched first.
+            $this->proxy === null && $path === $base . 'logout/callback' && $method === 'GET' => self::LOGOUT_RETURN,
+            $this->proxy === null && $path === $this->callbackPath && $method === 'GET' => 'callback',
+            $this->proxy === null && $path === $base . 'login' && $method === 'GET' => self::LOGIN,
+            $path === $base . 'logout' && $method === 'POST' => self::LOGOUT,
+            default => null,
+        };
+        if ($route === null) {
+            return isset($this->receivers[$path])
+                ? $this->receivers[$path]->receive($request)
+                : $this->http->responseFactory->createResponse(404);
         }
-        if ($path === self::LOGOUT && CrossSite::sent($request)) {
+        if ($route === self::LOGOUT && $this->crossSite($request)) {
             return $this->http->responseFactory->createResponse(403);
         }
         try {
-            return $this->serve($path, $request);
+            return $this->serve($route, $request);
         } catch (ZitadelAuthException $e) {
-            $status = $e->errorCode->httpStatus();
-            $response = new ZitadelProblem('about:blank', 'Authentication failed', $status, code: $e->errorCode)
-                ->toResponse($this->http->responseFactory, $this->http->streamFactory)
-                ->withHeader('Cache-Control', 'no-store');
+            $response = $this->text($e->errorCode->httpStatus(), $e->errorCode->value);
 
             return $e instanceof ZitadelTemporaryException ? $response->withHeader('Retry-After', '5') : $response;
         }
+    }
+
+    /**
+     * The folder of the callback, which holds the other routes.
+     *
+     * @internal
+     */
+    public static function base(string $callbackPath): string
+    {
+        $end = strrpos($callbackPath, '/');
+
+        return $end === false ? '/auth/' : substr($callbackPath, 0, $end + 1);
+    }
+
+    private function crossSite(ServerRequestInterface $request): bool
+    {
+        return $this->app === null
+            ? CrossSite::sent($request, $this->sessions?->host($request))
+            : CrossSite::foreign($request, $this->app);
+    }
+
+    private function text(int $status, string $code): ResponseInterface
+    {
+        return $this->http->responseFactory->createResponse($status)
+            ->withHeader('Cache-Control', 'no-store')
+            ->withBody($this->http->streamFactory->createStream($code));
+    }
+
+    /** The first value of a parameter, as a browser reads a query. */
+    private static function first(ServerRequestInterface $request, string $name): ?string
+    {
+        foreach (explode('&', $request->getUri()->getQuery()) as $pair) {
+            [$key, $value] = [...explode('=', $pair, 2), ''];
+            if (urldecode($key) === $name) {
+                return urldecode($value);
+            }
+        }
+        $given = $request->getQueryParams()[$name] ?? null;
+
+        return is_string($given) ? $given : null;
     }
 
     private function serve(string $path, ServerRequestInterface $request): ResponseInterface
@@ -102,12 +143,12 @@ final readonly class ZitadelRouteHandler implements RequestHandlerInterface
             $query = $request->getQueryParams();
             $team = $query['team'] ?? null;
             $hint = $query['login_hint'] ?? null;
-            $resource = $query['resource'] ?? null;
+            $resource = self::first($request, 'resource');
             try {
-                $resources = is_string($resource) && $resource !== '' ? [new ZitadelResourceUrl($resource)] : [];
+                $resources = $resource === null ? [] : [new ZitadelResourceUrl($resource)];
             } catch (ZitadelConfigInvalidException) {
                 // The visitor wrote the address, so it is no fault of the application.
-                return $responses->createResponse(400)->withHeader('Cache-Control', 'no-store');
+                return $this->text(400, 'config_invalid');
             }
             $options = new ZitadelLoginStartOptions(
                 $returnTo,

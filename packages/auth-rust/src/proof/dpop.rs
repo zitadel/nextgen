@@ -373,7 +373,9 @@ impl ZitadelDPoPChecker {
         if parsed.header("typ") != Some(PROOF_TYPE) {
             return Err(bad());
         }
-        let key = public_key(parsed.header_value("jwk")).ok_or_else(bad)?;
+        let key = public_key(parsed.header_value("jwk"))
+            .ok_or_else(bad)?
+            .for_algorithm(parsed.header("alg"));
         let signed = parsed.verify(&key, &self.accepted).map_err(|_| bad())?;
 
         // The request that it was made for.

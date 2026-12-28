@@ -2,7 +2,7 @@
 
 ## Server
 
-`ZitadelMcpEndpoint` is in front of an MCP server: it checks the token before the rules, serves the discovery document, and filters lists to what the caller can call. With the official SDK in ASP.NET Core:
+`ZitadelMcpEndpoint` is in front of an MCP server: it checks the token before the rules, serves the discovery document, and filters lists to what the caller can call. With the official SDK in ASP.NET Core, add the `Zitadel.Auth.AspNetCore.Mcp` package:
 
 ```csharp
 app.UseZitadelMcp("/mcp", server => new ZitadelMcpEndpoint(auth, server, new()

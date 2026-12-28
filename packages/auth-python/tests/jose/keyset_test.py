@@ -1,3 +1,5 @@
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 from helpers import answer, code_of, world
@@ -62,6 +64,34 @@ def test_KeySetUnavailable() -> None:
     assert keys.keys("a") and len(calls) == 2
     clock.advance(31)
     assert code_of(lambda: keys.keys("b")) == "server_unavailable"
+    _a_known_key_does_not_wait()
+
+
+def _a_known_key_does_not_wait() -> None:
+    entered, release = threading.Event(), threading.Event()
+    calls: list[str] = []
+
+    def transport(request: Request, timeout: float) -> Response:
+        calls.append(request.url)
+        if len(calls) > 1:
+            entered.set()
+            release.wait(5)
+        return _jwks("a") if len(calls) == 1 else _jwks("a", "b")
+
+    clock = ZitadelFixedClock()
+    keys = ZitadelKeySet(_URL, create_services(transport=transport, clock=clock))
+    keys.keys("a")
+    clock.advance(31)
+    with ThreadPoolExecutor(3) as pool:
+        first = pool.submit(keys.keys, "b")
+        assert entered.wait(5)
+        second = pool.submit(keys.keys, "b")
+        known = pool.submit(keys.keys, "a")
+        assert [k.key_id for k in known.result(1)] == ["a"]
+        assert not second.done()
+        release.set()
+        assert len(first.result(5)) == len(second.result(5)) == 2
+    assert len(calls) == 2
 
 
 def test_FixedKeySet() -> None:

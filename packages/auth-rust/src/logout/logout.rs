@@ -333,9 +333,9 @@ impl ZitadelBackChannelReceiver {
             })
             .await?;
         let key = keys
-            .key(jwt.header("kid"), jwt.header("alg").unwrap_or_default())
+            .matching(jwt.header("kid"), jwt.header("alg").unwrap_or_default())
             .await?;
-        let claims = jwt.verify(&key, &self.algorithms)?;
+        let claims = jwt.verify_any(&key, &self.algorithms)?;
         let now = self.services.unix_now();
         claims.check(
             self.issuer.as_str(),

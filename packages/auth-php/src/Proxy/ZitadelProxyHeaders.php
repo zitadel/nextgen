@@ -112,7 +112,7 @@ final readonly class ZitadelProxyHeaders
             if ($this->bare($name) === self::SERVER_COOKIE) {
                 $kept = array_filter(
                     array_slice($parts, 1),
-                    static fn(string $p): bool => preg_match('/^(max-age|expires)=/i', $p) === 1,
+                    static fn(string $p): bool => preg_match('/^(path|domain|httponly|samesite|secure)(=|$)/i', $p) !== 1,
                 );
                 $secure = str_starts_with($this->appCookie, '__Host-') ? ['Secure'] : [];
                 $cookie = implode('; ', [$this->appCookie . '=' . $value, 'Path=/', ...$kept, 'HttpOnly', ...$secure, 'SameSite=Lax']);
