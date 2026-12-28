@@ -138,7 +138,8 @@ public final class ZitadelMcpClient {
     public ZitadelMcpClient(ZitadelAuth auth, Options options) {
         String redirect = options.redirectUrl != null ? options.redirectUrl : auth.config().redirectUrl();
         URI url = Urls.parse(redirect);
-        if (url == null || (!"https".equals(url.getScheme()) && !Urls.isLoopback(url.getHost()))) {
+        if (url == null || url.getRawFragment() != null
+                || (!"https".equals(url.getScheme()) && !Urls.isLoopback(url.getHost()))) {
             throw ZitadelAuthException.config("redirectUrl");
         }
         if (options.registrations != null && options.registrations.isEmpty()) {
