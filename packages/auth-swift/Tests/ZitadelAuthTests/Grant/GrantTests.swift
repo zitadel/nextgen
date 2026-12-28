@@ -65,6 +65,11 @@ private actor SpyCache: ZitadelCache {
     func addIfAbsent(_ key: String, lifeSeconds: Int) async throws -> Bool {
         try await inner.addIfAbsent(key, lifeSeconds: lifeSeconds)
     }
+    func addWithinLimit(_ key: String, lifeSeconds: Int, quota: ZitadelQuota) async throws
+        -> ZitadelAddOutcome
+    {
+        try await inner.addWithinLimit(key, lifeSeconds: lifeSeconds, quota: quota)
+    }
 }
 
 private func text(_ grant: any ZitadelGrant) async throws -> String {

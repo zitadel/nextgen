@@ -73,6 +73,11 @@ private final class Puts: ZitadelCache, @unchecked Sendable {
     func addIfAbsent(_ key: String, lifeSeconds: Int) async throws -> Bool {
         try await next.addIfAbsent(key, lifeSeconds: lifeSeconds)
     }
+    func addWithinLimit(_ key: String, lifeSeconds: Int, quota: ZitadelQuota) async throws
+        -> ZitadelAddOutcome
+    {
+        try await next.addWithinLimit(key, lifeSeconds: lifeSeconds, quota: quota)
+    }
     func put(_ key: String, _ value: String, lifeSeconds: Int) async throws {
         lock.withLock { found.append((key, value, lifeSeconds)) }
         try await next.put(key, value, lifeSeconds: lifeSeconds)

@@ -44,11 +44,12 @@ private func frozen(_ seconds: Double = start) -> ZitadelFixedClock {
 
 private func checker(
     _ clock: any ZitadelClock = ZitadelSystemClock(), algorithms: [String]? = nil, allowBearer: Bool = false,
-    nonce: ZitadelSealer? = nil
+    nonce: ZitadelSealer? = nil, maxProofsPerUser: Int? = nil
 ) throws -> ZitadelDPoPChecker {
     let replay = ZitadelReplayGuard(try ZitadelMemoryCache(clock: clock))
     guard let algorithms else {
-        return try ZitadelDPoPChecker(replay: replay, nonce: nonce, allowBearer: allowBearer, clock: clock)
+        return try ZitadelDPoPChecker(
+            replay: replay, nonce: nonce, allowBearer: allowBearer, maxProofsPerUser: maxProofsPerUser, clock: clock)
     }
     return try ZitadelDPoPChecker(replay: replay, algorithms: algorithms, allowBearer: allowBearer, clock: clock)
 }
@@ -821,6 +822,11 @@ private struct Down: ZitadelCache {
     func get(_ key: String) async throws -> String? { throw URLError(.cannotConnectToHost) }
     func put(_ key: String, _ value: String, lifeSeconds: Int) async throws { throw URLError(.cannotConnectToHost) }
     func addIfAbsent(_ key: String, lifeSeconds: Int) async throws -> Bool { throw URLError(.cannotConnectToHost) }
+    func addWithinLimit(_ key: String, lifeSeconds: Int, quota: ZitadelQuota) async throws
+        -> ZitadelAddOutcome
+    {
+        throw URLError(.cannotConnectToHost)
+    }
 }
 
 @Suite private struct AProofWorksOnce {
@@ -844,6 +850,55 @@ private struct Down: ZitadelCache {
     @Test func failsClosedWithACacheThatFails() async throws {
         let down = try ZitadelDPoPChecker(replay: ZitadelReplayGuard(Down()))
         #expect(await refusal(down, try await proven(), try bound())?.code == .storeUnavailable)
+    }
+}
+
+@Suite private struct AUserHoldsALimitedNumberOfProofs {
+    private func claims(_ subject: String, _ client: String = "web") throws -> ZitadelClaims {
+        var claims = try bound()
+        claims["sub"] = .string(subject)
+        claims["client_id"] = .string(client)
+        return claims
+    }
+
+    @Test func refusesTheNextProofOfThatUserAndClientOnly() async throws {
+        let one = try checker(maxProofsPerUser: 1)
+        let used = try await proven()
+        _ = try await one.check(used, claims: try claims("alice"))
+        let error = await refusal(one, try await proven(), try claims("alice"))
+        #expect(error?.code == .proofLimitReached)
+        #expect(error?.httpStatus == 429)
+        #expect(await refusal(one, used, try claims("alice"))?.code == .proofRepeated)
+        _ = try await one.check(try await proven(), claims: try claims("bob"))
+        _ = try await one.check(try await proven(), claims: try claims("alice", "cli"))
+    }
+
+    @Test func countsTokensWithoutASubjectAgainstTheirKey() async throws {
+        let one = try checker(maxProofsPerUser: 1)
+        _ = try await one.check(try await proven(), claims: try bound())
+        #expect(await refusal(one, try await proven(), try bound())?.code == .proofLimitReached)
+        _ = try await one.check(try await proven(), claims: try claims("alice"))
+    }
+
+    @Test func doesNotCountARefusedProof() async throws {
+        let one = try checker(maxProofsPerUser: 1)
+        var put = try await proven()
+        put.method = "PUT"
+        _ = await refusal(one, put, try claims("alice"))
+        _ = try await one.check(try await proven(), claims: try claims("alice"))
+    }
+
+    @Test func freesRoomWhenAProofExpires() async throws {
+        let time = frozen()
+        let one = try checker(time, maxProofsPerUser: 1)
+        _ = try await one.check(try await proven(time), claims: try claims("alice"))
+        time.advance(301)
+        _ = try await one.check(try await proven(time), claims: try claims("alice"))
+    }
+
+    @Test func holds5000ProofsByDefault() throws {
+        #expect(try checker().maxProofsPerUser == 5000)
+        #expect(try checker(maxProofsPerUser: 7).maxProofsPerUser == 7)
     }
 }
 
@@ -932,6 +987,17 @@ private struct Down: ZitadelCache {
                     ? [] : ["ES256"]
         #expect(throws: ZitadelAuthError.self) {
             _ = try ZitadelDPoPChecker(replay: replay, algorithms: algorithms, windowSeconds: window)
+        }
+    }
+
+    @Test(arguments: [0, -1])
+    func refusesALimitOf(_ limit: Int) throws {
+        let replay = ZitadelReplayGuard(try ZitadelMemoryCache())
+        do {
+            _ = try ZitadelDPoPChecker(replay: replay, maxProofsPerUser: limit)
+            Issue.record("accepted")
+        } catch let error as ZitadelAuthError {
+            #expect(error.field == "maxProofsPerUser")
         }
     }
 

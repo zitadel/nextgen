@@ -1,11 +1,32 @@
 import Foundation
 
-/// The store that the instances of an application share.
+/// Who a key counts against, and how many keys that owner can hold.
+public struct ZitadelQuota: Sendable, Equatable {
+    public let owner: String
+    public let limit: Int
+    public init(owner: String, limit: Int) {
+        self.owner = owner
+        self.limit = limit
+    }
+}
+
+/// What `addWithinLimit` of a cache did.
+public enum ZitadelAddOutcome: String, Sendable {
+    case added
+    case present
+    case overLimit = "over_limit"
+}
+
+/// The store that the instances of an application share. `addIfAbsent` and `addWithinLimit` are atomic.
 public protocol ZitadelCache: Sendable {
     func get(_ key: String) async throws -> String?
     func put(_ key: String, _ value: String, lifeSeconds: Int) async throws
     /// Returns `false` when the key is there. It never drops another entry that it added this way.
     func addIfAbsent(_ key: String, lifeSeconds: Int) async throws -> Bool
+    /// Adds the key if it is absent and its owner holds fewer unexpired keys than the limit. The checks and the
+    /// add are one atomic step over all servers that share the cache. A key that is present answers `present`,
+    /// also at the limit. An unexpired key is never removed to make room.
+    func addWithinLimit(_ key: String, lifeSeconds: Int, quota: ZitadelQuota) async throws -> ZitadelAddOutcome
 }
 
 public protocol ZitadelClock: Sendable {
@@ -36,16 +57,25 @@ public protocol ZitadelLocker: Sendable {
     ) async throws -> T
 }
 
-/// A cache in the memory of one process. When it is full it drops the oldest value, and it
-/// refuses a new marker of `addIfAbsent` rather than forget one.
+/// A cache in the memory of one process. When it is full it drops the oldest value, and it refuses a new marker
+/// of `addIfAbsent` or `addWithinLimit` rather than forget one. Keep `maxEntries` well above the limit of one
+/// owner.
 public actor ZitadelMemoryCache: ZitadelCache {
     private struct Entry {
         let value: String
         let until: Date
         let marker: Bool
         let order: Int
+        let owner: String?
     }
 
+    /// The keys of one owner, and the earliest time at which one of them can expire.
+    private struct Owned {
+        var keys: Set<String> = []
+        var soonest = Date.distantFuture
+    }
+
+    private var owners: [String: Owned] = [:]
     private var entries: [String: Entry] = [:]
     private var next = 0
     private let clock: any ZitadelClock
@@ -65,34 +95,71 @@ public actor ZitadelMemoryCache: ZitadelCache {
     public func get(_ key: String) -> String? { live(key)?.value }
 
     public func put(_ key: String, _ value: String, lifeSeconds: Int) throws {
-        entries[key] = nil
+        delete(key)
         sweep()
         if entries.count >= maxEntries {
             guard let oldest = entries.filter({ !$0.value.marker }).min(by: { $0.value.order < $1.value.order })
             else { throw ZitadelAuthError(.storeUnavailable) }
-            entries[oldest.key] = nil
+            delete(oldest.key)
         }
         store(key, value, lifeSeconds, marker: false)
     }
 
     public func addIfAbsent(_ key: String, lifeSeconds: Int) throws -> Bool {
         if live(key) != nil { return false }
-        sweep()
-        guard entries.count < maxEntries else { throw ZitadelAuthError(.storeUnavailable) }
-        store(key, "", lifeSeconds, marker: true)
+        try mark(key, lifeSeconds)
         return true
     }
 
-    private func store(_ key: String, _ value: String, _ life: Int, marker: Bool) {
+    public func addWithinLimit(_ key: String, lifeSeconds: Int, quota: ZitadelQuota) throws -> ZitadelAddOutcome {
+        if live(key) != nil { return .present }
+        if held(quota) >= quota.limit { return .overLimit }
+        try mark(key, lifeSeconds, owner: quota.owner)
+        return .added
+    }
+
+    /// Stores a marker, or refuses when the whole cache is full.
+    private func mark(_ key: String, _ life: Int, owner: String? = nil) throws {
+        sweep()
+        guard entries.count < maxEntries else { throw ZitadelAuthError(.storeUnavailable) }
+        store(key, "", life, marker: true, owner: owner)
+    }
+
+    /// The unexpired keys of the owner. They are read one by one only when the limit is reached and one of them
+    /// can have expired.
+    private func held(_ quota: ZitadelQuota) -> Int {
+        guard let owned = owners[quota.owner] else { return 0 }
+        guard owned.keys.count >= quota.limit, owned.soonest <= clock.now() else { return owned.keys.count }
+        var soonest = Date.distantFuture
+        for key in owned.keys {
+            if let entry = live(key) { soonest = min(soonest, entry.until) }
+        }
+        owners[quota.owner]?.soonest = soonest
+        return owners[quota.owner]?.keys.count ?? 0
+    }
+
+    /// Drops an entry, also from the keys of its owner.
+    private func delete(_ key: String) {
+        guard let owner = entries.removeValue(forKey: key)?.owner else { return }
+        owners[owner]?.keys.remove(key)
+        if owners[owner]?.keys.isEmpty == true { owners[owner] = nil }
+    }
+
+    private func store(_ key: String, _ value: String, _ life: Int, marker: Bool, owner: String? = nil) {
         next += 1
-        entries[key] = Entry(
-            value: value, until: clock.now().addingTimeInterval(Double(life)), marker: marker, order: next)
+        let until = clock.now().addingTimeInterval(Double(life))
+        entries[key] = Entry(value: value, until: until, marker: marker, order: next, owner: owner)
+        guard let owner else { return }
+        var owned = owners[owner] ?? Owned()
+        owned.keys.insert(key)
+        owned.soonest = min(owned.soonest, until)
+        owners[owner] = owned
     }
 
     private func live(_ key: String) -> Entry? {
         guard let entry = entries[key] else { return nil }
         if entry.until <= clock.now() {
-            entries[key] = nil
+            delete(key)
             return nil
         }
         return entry
@@ -270,5 +337,14 @@ private struct ZitadelCountedCache: ZitadelCache {
             observer?(ZitadelEvent("repeated", ["kind": String(parts[2])]))
         }
         return added
+    }
+
+    func addWithinLimit(_ key: String, lifeSeconds: Int, quota: ZitadelQuota) async throws -> ZitadelAddOutcome {
+        let outcome = try await inner.addWithinLimit(key, lifeSeconds: lifeSeconds, quota: quota)
+        let parts = key.split(separator: ":")
+        if parts.count > 2, parts[1] == "replay", outcome == .present {
+            observer?(ZitadelEvent("repeated", ["kind": String(parts[2])]))
+        }
+        return outcome
     }
 }
