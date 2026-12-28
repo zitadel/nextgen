@@ -250,7 +250,7 @@ final class ZitadelAuthZenDecider implements ZitadelDeciderInterface, ZitadelCoa
             $http->responseFactory,
             $http->streamFactory,
             $http->uriFactory,
-        ), [$host]);
+        ), [$host], bounded: !$this->transport->trusts($host));
     }
 
     /**
