@@ -5,6 +5,7 @@ import com.zitadel.auth.failure.ZitadelErrorCode;
 import com.zitadel.auth.identifier.ZitadelServerSessionId;
 import com.zitadel.auth.identifier.ZitadelUserId;
 import com.zitadel.auth.internal.Bytes;
+import com.zitadel.auth.internal.Json;
 import com.zitadel.auth.internal.Params;
 import com.zitadel.auth.jose.ZitadelClaims;
 import com.zitadel.auth.jose.ZitadelJwt;
@@ -12,7 +13,7 @@ import com.zitadel.auth.jose.ZitadelJwtExpectation;
 import com.zitadel.auth.port.ZitadelHttpRequest;
 import com.zitadel.auth.port.ZitadelHttpResponse;
 import com.zitadel.auth.session.ZitadelSessionIndex;
-import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /** OpenID Connect Back-Channel Logout 1.0. */
@@ -49,6 +50,15 @@ final class ZitadelBackChannelReceiver implements ZitadelLogoutReceiver {
         return new ZitadelAuthException(ZitadelErrorCode.TOKEN_INVALID);
     }
 
+    /** The type is optional; ZITADEL v4 sends {@code JWT}, the standard says {@code logout+jwt}. */
+    private static void checkType(String token) {
+        Object type = Json.object(Bytes.strictUtf8(Bytes.fromBase64Url(token.split("\\.", 2)[0]))).get("typ");
+        if (type != null && !(type instanceof String s
+                && s.toLowerCase(Locale.ROOT).replaceFirst("^application/", "").matches("jwt|logout\\+jwt"))) {
+            throw invalid();
+        }
+    }
+
     private void read(ZitadelHttpRequest request) {
         if (request.body().length > 1 << 20) {
             throw invalid();
@@ -61,12 +71,12 @@ final class ZitadelBackChannelReceiver implements ZitadelLogoutReceiver {
         ZitadelJwt jwt = parts.jwt() != null ? parts.jwt()
                 : new ZitadelJwt(null, parts.services().clock(), parts.config().leeway());
         ZitadelClaims claims = jwt.verify(token, parts.keys().get(), ZitadelJwtExpectation
-                .of(metadata.issuer(), parts.config().clientId().value()).withTypes("logout+jwt", "jwt"));
+                .of(metadata.issuer(), parts.config().clientId().value()));
+        checkType(token);
         Map<String, Object> values = claims.values();
         String sub = values.get("sub") instanceof String s ? s : null;
         String sid = values.get("sid") instanceof String s ? s : null;
-        boolean events = values.get("events") instanceof Map<?, ?> map && map.containsKey(EVENT)
-                || values.get("events") instanceof List<?> list && list.contains(EVENT);
+        boolean events = values.get("events") instanceof Map<?, ?> map && map.get(EVENT) instanceof Map;
         if (!events || values.containsKey("nonce") || !(values.get("iat") instanceof Number)
                 || !(values.get("jti") instanceof String jti) || (sub == null && sid == null)) {
             throw invalid();
@@ -74,14 +84,24 @@ final class ZitadelBackChannelReceiver implements ZitadelLogoutReceiver {
         String mark = "zitadel:replay:logout:" + Bytes.sha256Url(jti);
         double left = (values.get("exp") instanceof Number exp ? exp.doubleValue() : 0)
                 - parts.services().clock().now().toEpochMilli() / 1000.0 + parts.config().leeway();
-        if (parts.services().cache().get(mark) != null) {
+        // Marked before the delete, so that a second copy of the message ends no newer session.
+        if (!parts.services().cache().addIfAbsent(mark, Math.max((long) Math.ceil(left), 1))) {
             throw new ZitadelAuthException(ZitadelErrorCode.PROOF_REPEATED);
         }
-        if (sid != null) {
-            index.deleteByServerSession(ZitadelServerSessionId.of(sid));
-        } else {
-            index.deleteByUser(ZitadelUserId.of(sub));
+        try {
+            if (sid != null) {
+                index.deleteByServerSession(ZitadelServerSessionId.of(sid));
+            } else {
+                index.deleteByUser(ZitadelUserId.of(sub));
+            }
+        } catch (RuntimeException e) {
+            // A failed delete can be sent again.
+            try {
+                parts.services().cache().put(mark, "", 1);
+            } catch (RuntimeException ignored) {
+                // The mark expires with the token.
+            }
+            throw e;
         }
-        parts.services().cache().put(mark, "used", Math.max((long) Math.ceil(left), 1));
     }
 }
