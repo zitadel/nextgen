@@ -644,7 +644,7 @@ mod built_in_guards {
     }
 
     #[tokio::test]
-    async fn all_keeps_the_first_caller() {
+    async fn refuses_a_guard_that_finds_another_caller() {
         let guards = [
             Arc::new(SessionOf("ada")) as Arc<dyn ZitadelGuard>,
             Arc::new(SessionOf("bob")),
@@ -661,12 +661,7 @@ mod built_in_guards {
             .headers
             .insert("authorization", "Bearer at".parse().unwrap());
 
-        let ZitadelGuardResult::Proceed(proceed) = all.decide(with_token).await else {
-            panic!("refused");
-        };
-
-        assert_eq!(proceed.principal.unwrap().id.as_str(), "ada");
-        assert!(proceed.session.is_none());
+        assert_eq!(status(&all.decide(with_token).await), 403);
     }
 
     #[tokio::test]
@@ -1126,5 +1121,100 @@ mod two_instances {
         let mut service = guard.into_layer().layer(Passed);
         let response = service.call(request).await.unwrap();
         assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+    }
+}
+
+mod a_chain_checks_the_caller_it_returns {
+    use super::*;
+
+    const API: &str = "https://orders.example.com";
+
+    /// The guard of an API that takes every token as the one of bob.
+    fn api(app: &App, mut claims: Value) -> Arc<dyn ZitadelGuard> {
+        claims["sub"] = json!("bob");
+        claims["sid"] = json!("s");
+        let api = app.auth.resource(API.parse().unwrap());
+        api.verifier(Claimed(claims)).into_shared()
+    }
+
+    /// A request with the session of one caller and the token of another.
+    fn both(user: &ZitadelFakeUser) -> ZitadelGuardRequest {
+        let mut found = request(Some(user));
+        let token = "Bearer at".parse().unwrap();
+        found.parts.headers.insert("authorization", token);
+        found
+    }
+
+    async fn chain(guards: [Arc<dyn ZitadelGuard>; 2], user: ZitadelFakeUser, want: u16) {
+        let all = ZitadelAllGuards::new(guards).unwrap();
+        let result = all.decide(both(&user)).await;
+        assert_eq!(status(&result), want, "{result:?}");
+    }
+
+    fn admin(app: &App) -> Arc<dyn ZitadelGuard> {
+        let guards = app.auth.guards();
+        let role = ZitadelRole::new("admin");
+        guards.permission(role).unwrap().into_shared()
+    }
+
+    fn step_up(app: &App) -> Arc<dyn ZitadelGuard> {
+        let assurance = ZitadelAssurance::new().mfa();
+        app.auth.guards().step_up(assurance).unwrap().into_shared()
+    }
+
+    #[tokio::test]
+    async fn refuses_a_token_without_the_role_next_to_the_session_of_an_admin() {
+        let app = App::new(false);
+        chain([api(&app, json!({})), admin(&app)], ada(), 403).await;
+    }
+
+    #[tokio::test]
+    async fn refuses_step_up_on_the_token_caller_next_to_a_stronger_session() {
+        let app = App::new(false);
+        chain([api(&app, json!({})), step_up(&app)], ada().mfa(), 401).await;
+    }
+
+    #[tokio::test]
+    async fn refuses_an_actor_token_next_to_the_session_of_a_caller_without_an_actor() {
+        let app = App::new(false);
+        let token = api(&app, json!({"act": {"sub": "eve"}}));
+        let actor = app.auth.guards().actor(|_| false).into_shared();
+        chain([token, actor], ada(), 403).await;
+    }
+
+    #[tokio::test]
+    async fn checks_the_token_caller_next_to_a_weaker_session() {
+        let app = App::new(false);
+        let token = api(&app, json!({"amr": ["mfa"]}));
+        chain([token, step_up(&app)], ada(), 200).await;
+    }
+
+    #[tokio::test]
+    async fn refuses_a_resource_guard_that_finds_another_caller_than_the_session() {
+        let app = App::new(false);
+        let guards = [login_guard(&app), api(&app, json!({}))];
+        chain(guards, ada(), 403).await;
+    }
+
+    #[tokio::test]
+    async fn does_not_pass_the_role_of_another_instance_on_the_token_caller() {
+        let app = App::new(false);
+        let other = App::new(false);
+        let roles = json!({"urn:zitadel:iam:org:project:roles": {"admin": {"acme": "acme"}},
+            "urn:zitadel:iam:user:resourceowner:id": "acme"});
+        chain([api(&app, roles), admin(&other)], ada(), 403).await;
+    }
+
+    #[tokio::test]
+    async fn refuses_stacked_guards_that_find_different_callers() {
+        let app = App::new(false);
+        let inner = admin(&app).into_layer().layer(Passed);
+        let mut outer = api(&app, json!({})).into_layer().layer(inner);
+        let parts = both(&ada()).parts;
+        let request = http::Request::from_parts(parts, ZitadelBody::empty());
+
+        let response = outer.call(request).await.unwrap();
+
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
     }
 }

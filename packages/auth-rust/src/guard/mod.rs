@@ -3,5 +3,7 @@
 mod guard;
 mod guards;
 
+pub(crate) use guard::Approved;
+
 pub use guard::*;
 pub use guards::*;

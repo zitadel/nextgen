@@ -76,6 +76,9 @@ fn parts(request: &HttpRequest) -> http::request::Parts {
     parts
 }
 
+/// The caller that an earlier guard of the request approved.
+struct Approved(ZitadelPrincipal);
+
 /// The instance of the last guard that let the request on.
 #[derive(Clone, Copy)]
 struct GuardOwner(Option<usize>);
@@ -281,8 +284,24 @@ where
             };
             match guard.decide(seen).await {
                 ZitadelGuardResult::Proceed(proceed) => {
+                    // Guards that run after each other are one chain, so they approve one caller.
+                    let another = request
+                        .extensions()
+                        .get::<Approved>()
+                        .and_then(|earlier| proceed.another_caller(&earlier.0));
+                    if let Some(refuse) = another {
+                        let mut answer = refuse.into_response();
+                        secure_headers(&secure, answer.headers_mut());
+                        let answer = response(answer).await;
+                        return Ok(request.into_response(answer).map_into_right_body());
+                    }
                     request.extensions_mut().insert(GuardOwner(owner));
+                    // A caller of a token is not the user of a session cookie.
+                    if proceed.principal.is_some() && proceed.session.is_none() {
+                        request.extensions_mut().remove::<ZitadelUserSession>();
+                    }
                     if let Some(principal) = proceed.principal {
+                        request.extensions_mut().insert(Approved(principal.clone()));
                         request.extensions_mut().insert(principal);
                     }
                     if let Some(session) = proceed.session {
@@ -394,12 +413,26 @@ where
                         set_cookies(answer.headers_mut(), &renewed.cookies);
                         return Ok(request.into_response(answer).map_into_right_body());
                     }
-                    if renewed.session.access_token().is_ok()
-                        && let Ok(principal) = renewed.session.principal(auth.dialect().as_ref())
-                    {
-                        request.extensions_mut().insert(principal);
+                    let found = renewed
+                        .session
+                        .access_token()
+                        .ok()
+                        .and_then(|_| renewed.session.principal(auth.dialect().as_ref()).ok());
+                    // A caller that a guard passed stays, so the handler gets the checked one.
+                    let another = request
+                        .extensions()
+                        .get::<Approved>()
+                        .is_some_and(|earlier| {
+                            let mut checked = ZitadelProceed::default();
+                            checked.principal.clone_from(&found);
+                            found.is_none() || checked.another_caller(&earlier.0).is_some()
+                        });
+                    if !another {
+                        if let Some(principal) = found {
+                            request.extensions_mut().insert(principal);
+                        }
+                        request.extensions_mut().insert(renewed.session);
                     }
-                    request.extensions_mut().insert(renewed.session);
                     renewed.cookies
                 }
                 // The session has ended: the guard sends the user to the login.
@@ -520,7 +553,7 @@ mod tests {
     use super::*;
     use actix_web::{App, test};
     use std::sync::Arc;
-    use zitadel_auth::dialect::ZitadelV5Dialect;
+    use zitadel_auth::dialect::{ZitadelDialect as _, ZitadelV5Dialect};
     use zitadel_auth::guard::ZitadelRejectGuard;
 
     async fn handler(_: ZitadelCurrentPrincipal) -> &'static str {
@@ -559,5 +592,55 @@ mod tests {
             assert_eq!(answer.status().as_u16(), status, "{path}");
             assert_eq!(test::read_body(answer).await, "", "{path}");
         }
+    }
+
+    /// A guard that finds this caller.
+    struct Finds(&'static str);
+
+    /// Written out as `async_trait` writes it, which this crate does not depend on.
+    impl ZitadelGuard for Finds {
+        fn decide<'life, 'call>(
+            &'life self,
+            _: ZitadelGuardRequest,
+        ) -> std::pin::Pin<Box<dyn Future<Output = ZitadelGuardResult> + Send + 'call>>
+        where
+            'life: 'call,
+            Self: 'call,
+        {
+            Box::pin(ready(self.result()))
+        }
+    }
+
+    impl Finds {
+        fn result(&self) -> ZitadelGuardResult {
+            let claims = serde_json::json!({"sub": self.0, "sid": "s"});
+            let claims = claims.as_object().cloned().unwrap_or_default();
+            match ZitadelV5Dialect.principal(&claims.into()) {
+                Ok(principal) => {
+                    let mut proceed = ZitadelProceed::default();
+                    proceed.principal = Some(principal);
+                    ZitadelGuardResult::Proceed(proceed)
+                }
+                Err(error) => ZitadelGuardResult::Refuse(error.into()),
+            }
+        }
+    }
+
+    #[actix_web::test]
+    async fn refuses_stacked_guards_that_find_different_callers() {
+        let app = test::init_service(
+            App::new().service(
+                web::resource("/both")
+                    .wrap(ZitadelRequire::new(Finds("ada")))
+                    .wrap(ZitadelRequire::new(Finds("bob")))
+                    .to(handler),
+            ),
+        )
+        .await;
+
+        let request = test::TestRequest::get().uri("/both").to_request();
+        let answer = test::call_service(&app, request).await;
+
+        assert_eq!(answer.status().as_u16(), 403);
     }
 }

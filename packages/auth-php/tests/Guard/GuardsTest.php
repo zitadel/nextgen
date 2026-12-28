@@ -13,6 +13,7 @@ use OpenTelemetry\SDK\Trace\TracerProvider;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Zitadel\Auth\Authorize\ZitadelAssurance;
 use Zitadel\Auth\Authorize\ZitadelAuthorizeAnswer;
@@ -791,7 +792,7 @@ final class GuardsTest extends AuthTestCase
     private const string API = 'https://orders.example.com';
 
     /** @return array{ZitadelAuth, ZitadelGuardInterface, ServerRequestInterface} */
-    private function mixed(bool $mfa = false, ?string $actor = null): array
+    private function mixed(bool $mfa = false, ?string $actor = null, bool $admin = false): array
     {
         $auth = $this->auth();
         $now = $this->clock->now()->getTimestamp();
@@ -801,6 +802,7 @@ final class GuardsTest extends AuthTestCase
             'auth_time' => $now,
             'amr' => $mfa ? ['mfa'] : ['pwd'],
             ...($actor === null ? [] : ['act' => ['sub' => $actor]]),
+            ...($admin ? ['team_id' => 'acme', 'roles' => ['admin']] : []),
         ], $now);
         $ada = $this->ada()->inTeam(new ZitadelTeamId('acme'))->withRole(new ZitadelRole('admin'));
         $request = $ada->request($this->factory, 'GET', '/orders')->withHeader('Authorization', 'Bearer ' . $token);
@@ -858,7 +860,7 @@ final class GuardsTest extends AuthTestCase
 
     public function testDoesNotPassTheRoleOfAnotherInstanceOnTheTokenCaller(): void
     {
-        [, $resource, $request] = $this->mixed();
+        [, $resource, $request] = $this->mixed(admin: true);
         $other = $this->auth();
         $admin = $other->guards->role(new ZitadelRole('admin'), new ZitadelTeamId('acme'));
 
@@ -889,5 +891,37 @@ final class GuardsTest extends AuthTestCase
         };
 
         self::assertSame(403, $auth->guards->middleware($resource)->process($request, $handler)->getStatusCode());
+    }
+
+    public function testKeepsTheCheckedCallerBehindTheSessionMiddleware(): void
+    {
+        [$auth, $resource, $request] = $this->mixed();
+        $seen = new class implements RequestHandlerInterface {
+            public ?ServerRequestInterface $request = null;
+
+            #[\Override]
+            public function handle(ServerRequestInterface $request): ResponseInterface
+            {
+                $this->request = $request;
+
+                return new \Nyholm\Psr7\Response();
+            }
+        };
+        $handler = new readonly class ($auth->sessionMiddleware(), $seen) implements RequestHandlerInterface {
+            public function __construct(private MiddlewareInterface $session, private RequestHandlerInterface $seen) {}
+
+            #[\Override]
+            public function handle(ServerRequestInterface $request): ResponseInterface
+            {
+                return $this->session->process($request, $this->seen);
+            }
+        };
+
+        $auth->guards->middleware($resource)->process($request, $handler);
+
+        $principal = $seen->request?->getAttribute(ZitadelPrincipal::class);
+        self::assertInstanceOf(ZitadelPrincipal::class, $principal);
+        self::assertSame('bob', $principal->id->value);
+        self::assertNull($seen->request?->getAttribute(ZitadelUserSession::class));
     }
 }

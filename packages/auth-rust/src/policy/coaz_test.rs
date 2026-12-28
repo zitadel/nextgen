@@ -197,15 +197,30 @@ mod coaz {
     }
 
     #[tokio::test]
+    async fn refuses_the_number_that_is_no_exact_id() {
+        let it = Asked::new().await;
+        for value in [
+            json!(1.5),
+            json!(1e-7),
+            json!(9_007_199_254_740_992_u64),
+            json!(1e21),
+            json!(1e30),
+        ] {
+            let body = call("refund", &json!({"invoice": value}));
+            let (_, _, asked) = it.ask(body, true, false).await;
+            assert!(asked.is_empty(), "{value}");
+        }
+    }
+
+    #[tokio::test]
     async fn a_numeric_id_is_written_as_text() {
         let it = Asked::new().await;
         for (value, text) in [
             (json!(1.0), "1"),
             (json!(1e3), "1000"),
             (json!(-0.0), "0"),
-            (json!(1.5), "1.5"),
-            (json!(1e21), "1e+21"),
-            (json!(1e-7), "1e-7"),
+            (json!(-7), "-7"),
+            (json!(9_007_199_254_740_991_u64), "9007199254740991"),
         ] {
             let body = call("refund", &json!({"invoice": value}));
             let (_, _, asked) = it.ask(body, true, false).await;

@@ -25,6 +25,8 @@ A guard refuses an option that it does not use, with `config_invalid`. `login_wi
 
 A guard always runs the guards inside it, also after a session middleware. Only `ZitadelAllGuards` gives the caller of one guard to the next one, so that the library checks a proof once. `ZitadelRejectGuard::new(..)` with `tokens` and without `sessions` takes a token only. `auth.guards().reject()` also takes a session.
 
+Guards that run after each other approve one caller. Every role, step-up and actor check runs on the caller that the chain returns. A request with a token of one caller and a session of another is refused, inside `ZitadelAllGuards` and across stacked guards and layers.
+
 A guard refuses a `POST`, `PUT`, `PATCH` or `DELETE` with a session when a browser sends it for another origin. Another subdomain of your site is also another origin. The guard answers 403. This rule does not apply to a request with a token.
 
 In the hosted login, `login()` sends a page load to your login page, and `signed_out(path)` keeps signed-in users away from it. A guard answers 503 when the server cannot be asked.

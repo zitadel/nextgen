@@ -192,11 +192,16 @@ def keep_caller(request: Request, principal: ZitadelPrincipal | None) -> None:
         request.__dict__[_CALLER] = principal
 
 
+def kept_caller(request: Request) -> ZitadelPrincipal | None:
+    """The caller that an earlier guard of this request approved."""
+    return request.__dict__.get(_CALLER)
+
+
 def _chained(request: Request, result: ZitadelGuardResult) -> ZitadelGuardResult:
     """Guards that run after each other are one chain, so they approve one caller."""
     if result.kind != "proceed" or result.principal is None:
         return result
-    earlier = request.__dict__.get(_CALLER)
+    earlier = kept_caller(request)
     if earlier is not None and not same_caller(earlier, result.principal):
         return refuse(403, "permission_missing")
     keep_caller(request, result.principal)

@@ -25,7 +25,8 @@ use http::{HeaderMap, HeaderValue, StatusCode};
 use std::future::Future;
 use std::sync::Arc;
 
-/// Every guard must let the request proceed. They run in order.
+/// Every guard must let the request proceed, and all of them for one caller. They run in order,
+/// and a guard that finds another caller than an earlier one refuses with 403.
 pub struct ZitadelAllGuards {
     guards: Vec<Arc<dyn ZitadelGuard>>,
 }
@@ -42,7 +43,7 @@ impl ZitadelAllGuards {
 }
 
 /// The identity of the auth instance of a guard: its dialect is made once for each instance.
-fn owner_of(dialect: &dyn ZitadelDialect) -> usize {
+pub(crate) fn owner_of(dialect: &dyn ZitadelDialect) -> usize {
     std::ptr::from_ref(dialect).cast::<()>() as usize
 }
 
@@ -65,6 +66,11 @@ impl ZitadelGuard for ZitadelAllGuards {
         for guard in &self.guards {
             match guard.decide(request.copy()).await {
                 ZitadelGuardResult::Proceed(next) => {
+                    if let Some(first) = &proceed.principal
+                        && let Some(refuse) = next.another_caller(first)
+                    {
+                        return refused(refuse, proceed.cookies);
+                    }
                     // A caller from a token is no session, so it removes an earlier cookie session.
                     if next.principal.is_some()
                         && next.session.is_none()

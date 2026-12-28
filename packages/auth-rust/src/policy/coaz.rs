@@ -387,29 +387,20 @@ pub(super) struct Server<'a> {
     pub(super) audiences: &'a [String],
 }
 
-/// A text as it is, and a number as ECMAScript writes it, so that `1.0` is `1` in every
-/// library.
+/// Below this every whole number is one number for every reader.
+const EXACT: f64 = 9_007_199_254_740_992.0;
+
+/// A text as it is, and a number only when it is a whole one that every reader takes for the
+/// same one, so that `1.0` is `1` in every library and `1.5` is no ID.
 fn written(value: &Value) -> Option<String> {
     let number = match value {
         Value::String(text) => return Some(text.clone()),
         Value::Number(number) => number,
         _ => return None,
     };
-    if number.is_i64() || number.is_u64() {
-        return Some(number.to_string());
-    }
     let float = number.as_f64()?;
-    Some(if float == 0.0 {
-        "0".to_owned()
-    } else if (1e-6..1e21).contains(&float.abs()) {
-        format!("{float}")
-    } else {
-        let text = format!("{float:e}");
-        match text.split_once('e') {
-            Some((digits, power)) if !power.starts_with('-') => format!("{digits}e+{power}"),
-            _ => text,
-        }
-    })
+    // Adding zero turns `-0.0` into `0.0`.
+    (float.fract() == 0.0 && float.abs() < EXACT).then(|| format!("{}", float + 0.0))
 }
 
 fn entity(question: &Map<String, Value>, key: &str) -> Option<ZitadelEntity> {
