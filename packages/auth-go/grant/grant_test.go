@@ -354,11 +354,13 @@ func TestADPoPClientNeverTakesABearerToken(t *testing.T) {
 	}
 }
 
-func TestSendReadsALifetimeSentAsAString(t *testing.T) {
+func TestSendReadsALifetimeAsNodeDoes(t *testing.T) {
 	t.Parallel()
-	for value, want := range map[string]time.Duration{
-		`60`: time.Minute, `"60"`: time.Minute, `" 60 "`: time.Minute,
-		`"soon"`: 0, `"NaN"`: 0, `"Inf"`: 0, `""`: 0, `null`: 0, `true`: 0,
+	named := func(d time.Duration) *time.Duration { return &d }
+	for value, want := range map[string]*time.Duration{
+		`60`: named(time.Minute), `"60"`: named(time.Minute), `" 60 "`: named(time.Minute),
+		`0`: named(0), `"0"`: named(0), `""`: named(0), `null`: named(0), `false`: named(0), `true`: named(time.Second),
+		`"soon"`: nil, `"NaN"`: nil, `"Inf"`: nil, `{}`: nil,
 	} {
 		c, services := client(t, func(w http.ResponseWriter, _ *http.Request) {
 			answer(w, 200, `{"access_token":"at","token_type":"Bearer","expires_in":`+value+`}`)
@@ -368,11 +370,11 @@ func TestSendReadsALifetimeSentAsAString(t *testing.T) {
 		if err != nil {
 			t.Fatal(value, err)
 		}
-		if want == 0 {
+		if want == nil {
 			if !set.ExpiresAt.IsZero() {
 				t.Error(value, set.ExpiresAt)
 			}
-		} else if set.ExpiresAt.Before(before.Add(want)) || set.ExpiresAt.After(services.Clock().Add(want)) {
+		} else if set.ExpiresAt.Before(before.Add(*want)) || set.ExpiresAt.After(services.Clock().Add(*want)) {
 			t.Error(value, set.ExpiresAt)
 		}
 	}
