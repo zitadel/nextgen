@@ -44,7 +44,33 @@ fn lookalike(key: &str) -> bool {
 /// The largest integer that every reader understands the same way.
 const EXACT: u128 = 1 << 53;
 
-/// True when an integer in the arguments has digits that a reader of numbers loses. It reads
+/// The value of an unsigned number as its significant digits and power of ten.
+fn decimal(text: &str) -> (String, i64) {
+    let lower = text.to_ascii_lowercase();
+    let (mantissa, power) = lower.split_once('e').unwrap_or((&lower, "0"));
+    let (whole, fraction) = mantissa.split_once('.').unwrap_or((mantissa, ""));
+    let joined = format!("{whole}{fraction}");
+    let digits = joined.trim_start_matches('0');
+    let significant = digits.trim_end_matches('0');
+    if significant.is_empty() {
+        return (String::new(), 0);
+    }
+    let dropped = digits.len() - significant.len();
+    let exponent = power.parse::<i64>().unwrap_or_default();
+    let shift = i64::try_from(dropped).unwrap_or_default()
+        - i64::try_from(fraction.len()).unwrap_or_default();
+    (significant.to_owned(), exponent.saturating_add(shift))
+}
+
+/// True when a number with a fraction or an exponent is read as another whole number.
+fn loses_fraction(text: &str) -> bool {
+    text.parse::<f64>().is_ok_and(|value| {
+        !value.is_finite()
+            || (value.fract() == 0.0 && decimal(text) != decimal(&format!("{value:e}")))
+    })
+}
+
+/// True when a number in the arguments has digits that a reader of numbers loses. It reads
 /// the text, which is valid JSON, because a decoded number no longer says how it was written.
 fn loses_digits(data: &[u8]) -> bool {
     // For each open object or list, whether its current member is `arguments`.
@@ -85,7 +111,12 @@ fn loses_digits(data: &[u8]) -> bool {
                     .ok()
                     .and_then(|d| d.parse::<u128>().ok())
                     .is_some_and(|n| n <= EXACT);
-                if digits.iter().all(u8::is_ascii_digit) && !exact && open.contains(&true) {
+                let lossy = if digits.iter().all(u8::is_ascii_digit) {
+                    !exact
+                } else {
+                    std::str::from_utf8(digits).is_ok_and(loses_fraction)
+                };
+                if lossy && open.contains(&true) {
                     return true;
                 }
             }

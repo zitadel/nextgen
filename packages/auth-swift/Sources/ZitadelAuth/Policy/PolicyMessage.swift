@@ -80,9 +80,7 @@ public func zitadelParseStrict(_ text: String) throws -> ZitadelJSON {
                 end += 1
             }
             let number = String(decoding: bytes[at..<end], as: UTF8.self)
-            if !number.contains(where: { ".eE".contains($0) }), stack.contains(where: { $0.key == "arguments" }) {
-                guard let whole = Int64(number), whole.magnitude <= 1 << 53 else { throw Invalid() }
-            }
+            if stack.contains(where: { $0.key == "arguments" }), losesDigits(number) { throw Invalid() }
             at = end
         default:
             at += 1
@@ -90,6 +88,29 @@ public func zitadelParseStrict(_ text: String) throws -> ZitadelJSON {
     }
     try checkTypes(value)
     return value
+}
+
+/// True for a number that a reader of 64-bit floating point numbers takes for another one.
+private func losesDigits(_ number: String) -> Bool {
+    if !number.contains(where: { ".eE".contains($0) }) {
+        guard let whole = Int64(number) else { return true }
+        return whole.magnitude > 1 << 53
+    }
+    guard let value = Double(number), value.isFinite else { return true }
+    return value == value.rounded() && decimal(number) != decimal(String(value))
+}
+
+/// The value of a number as its significant digits and power of ten.
+private func decimal(_ number: String) -> String {
+    let parts = number.lowercased().drop { $0 == "-" }.split(separator: "e", maxSplits: 1)
+    let mantissa = (parts.first ?? "").split(separator: ".", maxSplits: 1, omittingEmptySubsequences: false)
+    let fraction = mantissa.count > 1 ? mantissa[1] : ""
+    let digits = ((mantissa.first ?? "") + fraction).drop { $0 == "0" }
+    let trailing = digits.reversed().prefix { $0 == "0" }.count
+    let significant = digits.dropLast(trailing)
+    if significant.isEmpty { return "0" }
+    let power = parts.count > 1 ? Int(parts[1]) ?? 0 : 0
+    return "\(significant)e\(power - fraction.count + trailing)"
 }
 
 private func members(_ value: ZitadelJSON?, _ strings: [String]) throws -> ZitadelJSONObject {

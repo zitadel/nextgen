@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -49,10 +50,24 @@ func lookalike(s string) bool {
 // exact reports a number that every reader understands the same way.
 func exact(n json.Number) bool {
 	if strings.ContainsAny(string(n), ".eE") {
-		return true
+		f, err := strconv.ParseFloat(string(n), 64)
+		return err == nil && (f != math.Trunc(f) || decimal(string(n)) == decimal(strconv.FormatFloat(f, 'g', -1, 64)))
 	}
 	i, err := strconv.ParseInt(string(n), 10, 64)
 	return err == nil && i >= -1<<53 && i <= 1<<53
+}
+
+// decimal is the value of a number as its significant digits and power of ten.
+func decimal(number string) string {
+	mantissa, power, _ := strings.Cut(strings.ToLower(strings.TrimPrefix(number, "-")), "e")
+	whole, fraction, _ := strings.Cut(mantissa, ".")
+	digits := strings.TrimLeft(whole+fraction, "0")
+	significant := strings.TrimRight(digits, "0")
+	if significant == "" {
+		return "0"
+	}
+	exponent, _ := strconv.Atoi(power)
+	return significant + "e" + strconv.Itoa(exponent-len(fraction)+len(digits)-len(significant))
 }
 
 // unambiguous refuses what two readers can read in two ways: repeated keys in

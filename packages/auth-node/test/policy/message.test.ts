@@ -36,6 +36,18 @@ describe("Parse", () => {
     expect(() => parseStrict(bad), bad).toThrow();
   });
 
+  it.each(["9007199254740993.0", "1.00000000000000001", "1e-400"])(
+    "refuses the argument number %s",
+    async (number) => {
+      expect(() => parseStrict(`{"params":{"arguments":{"n":${number}}}}`)).toThrow(SyntaxError);
+    },
+  );
+
+  it("keeps exact argument numbers", async () => {
+    const body = '{"params":{"arguments":{"n":[1.0,1e30,-1.5e30,0.0,0.30000000000000004]}}}';
+    expect(parseStrict(body)).toEqual(JSON.parse(body));
+  });
+
   it("refuses a string that never ends", () => {
     const start = performance.now();
     expect(() => parseStrict(`"${'\\"'.repeat(100_000)}`)).toThrow(SyntaxError);

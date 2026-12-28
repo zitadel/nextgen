@@ -10,12 +10,19 @@ def test_Parse() -> None:
         '{"Method":"a"}',
         '{"params":{"name":1}}',
         '{"params":{"arguments":{"n":9007199254740993}}}',
+        '{"params":{"arguments":{"n":9007199254740993.0}}}',
+        '{"params":{"arguments":{"n":1.00000000000000001}}}',
+        '{"params":{"arguments":{"n":1e-400}}}',
         "[" * 100 + "]" * 100,
         "null",
         "NaN",
     ):
         with pytest.raises(ValueError):
             parse_strict(text)
+
+
+def test_ParseKeepsExactNumbers() -> None:
+    assert parse_strict('{"params":{"arguments":{"n":[1.0,1e30,-1.5e30,0.0,0.30000000000000004]}}}')
 
 
 def test_ParseAgreesWithTheServer() -> None:

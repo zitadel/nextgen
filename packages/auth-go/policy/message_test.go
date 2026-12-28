@@ -27,6 +27,10 @@ func TestParse(t *testing.T) {
 			t.Error(bad)
 		}
 	}
+	exactNumbers := `{"method":"tools/call","params":{"name":"x","arguments":{"n":[1.0,1e30,-1.5e30,0.0,0.30000000000000004]}}}`
+	if _, err := parse([]byte(exactNumbers)); err != nil {
+		t.Error(err)
+	}
 }
 
 // Where the endpoint and the server could read two different entries, the message is
@@ -53,6 +57,9 @@ func TestParseAgreesWithTheServer(t *testing.T) {
 		`{"method":"tools/call","params":{"name":"x","arguments":{"li` + "\u017f" + `tId":"b"}}}`,
 		`{"method":"tools/call","params":{"name":"x","arguments":{"to` + "\u212a" + `en":"b"}}}`,
 		`{"method":"tools/call","params":{"name":"x","arguments":{"id":9007199254740993}}}`,
+		`{"method":"tools/call","params":{"name":"x","arguments":{"id":9007199254740993.0}}}`,
+		`{"method":"tools/call","params":{"name":"x","arguments":{"id":1.00000000000000001}}}`,
+		`{"method":"tools/call","params":{"name":"x","arguments":{"id":1e-400}}}`,
 		`{"method":"tools/call","params":{"name":"x\ud800"}}`,
 	} {
 		if _, err := parse([]byte(bad)); err == nil {

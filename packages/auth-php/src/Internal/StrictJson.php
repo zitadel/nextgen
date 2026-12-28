@@ -64,12 +64,36 @@ final class StrictJson
         return self::typed(json_decode($json));
     }
 
-    /** An integer that a reader with 64-bit floating point numbers takes for another one. */
+    /** A number that a reader with 64-bit floating point numbers takes for another one. */
     private static function losesDigits(string $token): bool
     {
         $digits = ltrim($token, '-');
+        if (ctype_digit($digits)) {
+            return strlen($digits) > 16 || (strlen($digits) === 16 && strcmp($digits, '9007199254740992') > 0);
+        }
+        if (!is_numeric($digits)) {
+            return false;
+        }
+        $value = (float) $digits;
 
-        return ctype_digit($digits) && (strlen($digits) > 16 || (strlen($digits) === 16 && strcmp($digits, '9007199254740992') > 0));
+        return !is_finite($value) || (floor($value) === $value && self::decimal($digits) !== self::decimal((string) json_encode($value)));
+    }
+
+    /**
+     * The value of an unsigned number as its significant digits and power of ten.
+     *
+     * @return array{string, int}
+     */
+    private static function decimal(string $number): array
+    {
+        [$mantissa, $power] = [...explode('e', strtolower($number), 2), '0'];
+        [$whole, $fraction] = [...explode('.', $mantissa, 2), ''];
+        $digits = ltrim($whole . $fraction, '0');
+        $significant = rtrim($digits, '0');
+
+        return $significant === ''
+            ? ['', 0]
+            : [$significant, (int) $power - strlen($fraction) + strlen($digits) - strlen($significant)];
     }
 
     /** The members that the endpoint reads have the type that the server reads. */
