@@ -158,8 +158,10 @@ func secured(_ request: ZitadelHttpRequest, _ cookies: [String]) -> [String] {
 
 func withSessionCookies(_ response: ZitadelHttpResponse, _ cookies: [String]) -> ZitadelHttpResponse {
     if cookies.isEmpty { return response }
-    let set = response.headers.values("set-cookie")
-    var out = response.adding(cookies: cookies.filter { !set.contains($0) })
+    // A cookie that the handler wrote wins.
+    func name(_ cookie: String) -> Substring { cookie.prefix { $0 != "=" } }
+    let set = Set(response.headers.values("set-cookie").map(name))
+    var out = response.adding(cookies: cookies.filter { !set.contains(name($0)) })
     out.headers.set("cache-control", "private, no-store")
     return out
 }
