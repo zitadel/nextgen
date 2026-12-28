@@ -33,6 +33,9 @@ public final class ZitadelReturnTo {
             if (url.getHost() == null || !Urls.origin(url).equals(Urls.origin(base)) || url.getRawUserInfo() != null) {
                 return fallback;
             }
+            if (url.getRawPath().startsWith("//")) {
+                return fallback;
+            }
             url = url.normalize();
             String path = Urls.path(url);
             String decoded = java.net.URLDecoder.decode(path.replace("+", "%2B"), StandardCharsets.UTF_8);
