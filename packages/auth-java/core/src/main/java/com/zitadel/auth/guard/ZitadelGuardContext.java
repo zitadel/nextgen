@@ -29,6 +29,24 @@ public final class ZitadelGuardContext {
     final Map<ZitadelGuard, ZitadelProceed> passed = new IdentityHashMap<>();
     boolean checked;
     private boolean recording;
+    private ZitadelPrincipal approved;
+
+    /**
+     * The result of a guard behind the others of this request. Guards that run after each other approve one
+     * caller, so one that finds another caller is refused with 403.
+     */
+    public ZitadelGuardResult approve(ZitadelGuardResult result) {
+        ZitadelGuardResult checked = ZitadelChained.onCaller(approved, result);
+        if (checked instanceof ZitadelProceed proceed && proceed.principal() != null) {
+            approved = proceed.principal();
+        }
+        return checked;
+    }
+
+    /** Whether a guard approved a caller of this request. */
+    public boolean approved() {
+        return approved != null;
+    }
 
     /** Runs the decision of a guard in a span. Only the outermost guard of a chain records it. */
     ZitadelGuardResult recorded(ZitadelTelemetry telemetry, ZitadelGuard guard,

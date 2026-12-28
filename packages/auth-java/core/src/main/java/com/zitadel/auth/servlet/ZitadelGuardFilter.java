@@ -49,7 +49,7 @@ public final class ZitadelGuardFilter implements Filter {
         ZitadelGuardContext context = request.getAttribute(ZitadelServletFilter.CONTEXT) instanceof ZitadelGuardContext
                 shared ? shared : new ZitadelGuardContext();
         request.setAttribute(ZitadelServletFilter.CONTEXT, context);
-        ZitadelGuardResult result = guard.decide(found, context);
+        ZitadelGuardResult result = context.approve(guard.decide(found, context));
         add(response, context.cookies(found));
         if (result instanceof ZitadelProceed proceed) {
             proceed.headers().forEach(response::setHeader);
