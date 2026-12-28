@@ -36,19 +36,22 @@ func _AuthCheckTypeNoOp() {
 var _AuthCheckTypeValues = []AuthCheckType{AuthCheckTypeUnspecified, AuthCheckTypeUser, AuthCheckTypePassword, AuthCheckTypePasskey, AuthCheckTypePasskeyRegistration, AuthCheckTypeSSOCallback, AuthCheckTypeSSO}
 
 var _AuthCheckTypeNameToValueMap = map[string]AuthCheckType{
-	_AuthCheckTypeName[0:11]:       AuthCheckTypeUnspecified,
+	_AuthCheckTypeName[0:11]:  AuthCheckTypeUnspecified,
+	_AuthCheckTypeName[11:15]: AuthCheckTypeUser,
+	_AuthCheckTypeName[15:23]: AuthCheckTypePassword,
+	_AuthCheckTypeName[23:30]: AuthCheckTypePasskey,
+	_AuthCheckTypeName[30:49]: AuthCheckTypePasskeyRegistration,
+	_AuthCheckTypeName[49:60]: AuthCheckTypeSSOCallback,
+	_AuthCheckTypeName[60:63]: AuthCheckTypeSSO,
+}
+
+var _AuthCheckTypeLowerNameToValueMap = map[string]AuthCheckType{
 	_AuthCheckTypeLowerName[0:11]:  AuthCheckTypeUnspecified,
-	_AuthCheckTypeName[11:15]:      AuthCheckTypeUser,
 	_AuthCheckTypeLowerName[11:15]: AuthCheckTypeUser,
-	_AuthCheckTypeName[15:23]:      AuthCheckTypePassword,
 	_AuthCheckTypeLowerName[15:23]: AuthCheckTypePassword,
-	_AuthCheckTypeName[23:30]:      AuthCheckTypePasskey,
 	_AuthCheckTypeLowerName[23:30]: AuthCheckTypePasskey,
-	_AuthCheckTypeName[30:49]:      AuthCheckTypePasskeyRegistration,
 	_AuthCheckTypeLowerName[30:49]: AuthCheckTypePasskeyRegistration,
-	_AuthCheckTypeName[49:60]:      AuthCheckTypeSSOCallback,
 	_AuthCheckTypeLowerName[49:60]: AuthCheckTypeSSOCallback,
-	_AuthCheckTypeName[60:63]:      AuthCheckTypeSSO,
 	_AuthCheckTypeLowerName[60:63]: AuthCheckTypeSSO,
 }
 
@@ -69,7 +72,7 @@ func AuthCheckTypeString(s string) (AuthCheckType, error) {
 		return val, nil
 	}
 
-	if val, ok := _AuthCheckTypeNameToValueMap[strings.ToLower(s)]; ok {
+	if val, ok := _AuthCheckTypeLowerNameToValueMap[strings.ToLower(s)]; ok {
 		return val, nil
 	}
 	return 0, fmt.Errorf("%s does not belong to AuthCheckType values", s)

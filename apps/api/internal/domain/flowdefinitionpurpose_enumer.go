@@ -36,17 +36,20 @@ func _FlowDefinitionPurposeNoOp() {
 var _FlowDefinitionPurposeValues = []FlowDefinitionPurpose{FlowDefinitionPurposeLogin, FlowDefinitionPurposeRegister, FlowDefinitionPurposeRecovery, FlowDefinitionPurposeProfiling, FlowDefinitionPurposeReauth, FlowDefinitionPurposeLinkAccount}
 
 var _FlowDefinitionPurposeNameToValueMap = map[string]FlowDefinitionPurpose{
-	_FlowDefinitionPurposeName[0:5]:        FlowDefinitionPurposeLogin,
+	_FlowDefinitionPurposeName[0:5]:   FlowDefinitionPurposeLogin,
+	_FlowDefinitionPurposeName[5:13]:  FlowDefinitionPurposeRegister,
+	_FlowDefinitionPurposeName[13:21]: FlowDefinitionPurposeRecovery,
+	_FlowDefinitionPurposeName[21:30]: FlowDefinitionPurposeProfiling,
+	_FlowDefinitionPurposeName[30:36]: FlowDefinitionPurposeReauth,
+	_FlowDefinitionPurposeName[36:48]: FlowDefinitionPurposeLinkAccount,
+}
+
+var _FlowDefinitionPurposeLowerNameToValueMap = map[string]FlowDefinitionPurpose{
 	_FlowDefinitionPurposeLowerName[0:5]:   FlowDefinitionPurposeLogin,
-	_FlowDefinitionPurposeName[5:13]:       FlowDefinitionPurposeRegister,
 	_FlowDefinitionPurposeLowerName[5:13]:  FlowDefinitionPurposeRegister,
-	_FlowDefinitionPurposeName[13:21]:      FlowDefinitionPurposeRecovery,
 	_FlowDefinitionPurposeLowerName[13:21]: FlowDefinitionPurposeRecovery,
-	_FlowDefinitionPurposeName[21:30]:      FlowDefinitionPurposeProfiling,
 	_FlowDefinitionPurposeLowerName[21:30]: FlowDefinitionPurposeProfiling,
-	_FlowDefinitionPurposeName[30:36]:      FlowDefinitionPurposeReauth,
 	_FlowDefinitionPurposeLowerName[30:36]: FlowDefinitionPurposeReauth,
-	_FlowDefinitionPurposeName[36:48]:      FlowDefinitionPurposeLinkAccount,
 	_FlowDefinitionPurposeLowerName[36:48]: FlowDefinitionPurposeLinkAccount,
 }
 
@@ -66,7 +69,7 @@ func FlowDefinitionPurposeString(s string) (FlowDefinitionPurpose, error) {
 		return val, nil
 	}
 
-	if val, ok := _FlowDefinitionPurposeNameToValueMap[strings.ToLower(s)]; ok {
+	if val, ok := _FlowDefinitionPurposeLowerNameToValueMap[strings.ToLower(s)]; ok {
 		return val, nil
 	}
 	return 0, fmt.Errorf("%s does not belong to FlowDefinitionPurpose values", s)
