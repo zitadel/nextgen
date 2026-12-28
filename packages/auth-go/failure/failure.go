@@ -87,7 +87,12 @@ type ZitadelAuthError struct {
 	Field string
 	// LoginURL starts a new login, only for login_required.
 	LoginURL *url.URL
-	Cause    error
+	// ConsentURL is the page where the user gives consent, only for
+	// consent_required. The library never fetches it.
+	ConsentURL *url.URL
+	// ConsentCause is the reason of consent_required that the server gives.
+	ConsentCause string
+	Cause        error
 }
 
 // ZitadelErrorOption sets one field of a new error.

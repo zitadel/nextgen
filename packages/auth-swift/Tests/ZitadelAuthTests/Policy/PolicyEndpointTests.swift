@@ -698,6 +698,7 @@ private func todoServer() -> FixtureServer {
     var server = FixtureServer()
     server.tools = [
         entry("open", ["public": true]), entry("plain"), entry("admin", ["roles": ["admin"]]),
+        entry("both", ["roles": ["admin", "owner"]]),
         entry("scoped", ["scopes": ["todos:delete"]]), entry("own_team", ["team": ["argument": "team_id"]]),
         entry("strong", ["login": ["mfa": true]]),
         FixtureServer.Entry(name: "policy", meta: ["net.openid.authzen/coaz-mcp": [:]]),
@@ -814,6 +815,11 @@ private struct TeamlessVerifier: ZitadelTokenVerifier {
 
 private let machine: ZitadelJSON = ["sub": "s", "client_id": "s", "sid": nil, "auth_time": nil]
 
+private let bothInTeam: ZitadelJSON = [
+    "urn:zitadel:iam:user:resourceowner:id": "t",
+    "urn:zitadel:iam:org:project:roles": ["admin": ["t": "x"], "owner": ["t": "x"]],
+]
+
 @Suite private struct Gate {
     @Test func letsAnybodyListAndCallPublicTools() async throws {
         let app = try todo()
@@ -828,7 +834,8 @@ private let machine: ZitadelJSON = ["sub": "s", "client_id": "s", "sid": nil, "a
     @Test(
         arguments: [
             ("plain", nil, [:], 401), ("unknown", nil, [:], 401), ("unknown", [:], [:], 403), ("admin", [:], [:], 403),
-            ("admin", adminInTeam, [:], 200), ("scoped", [:], [:], 403),
+            ("admin", adminInTeam, [:], 200), ("both", adminInTeam, [:], 403), ("both", bothInTeam, [:], 200),
+            ("scoped", [:], [:], 403),
             ("scoped", ["scope": "todos:delete"], [:], 200),
             ("own_team", inTeam, ["team_id": "other"], 403), ("own_team", inTeam, ["team_id": "t"], 200),
             ("strong", [:], [:], 401), ("strong", ["amr": ["mfa"]], [:], 200), ("broken", [:], [:], 500),

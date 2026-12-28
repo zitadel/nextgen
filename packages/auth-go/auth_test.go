@@ -1,6 +1,7 @@
 package auth_test
 
 import (
+	"bytes"
 	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
@@ -8,6 +9,7 @@ import (
 	"errors"
 	"go.zitadel.com/auth/failure"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
@@ -24,8 +26,11 @@ import (
 	"go.zitadel.com/auth/config"
 	"go.zitadel.com/auth/credential"
 	"go.zitadel.com/auth/dialect"
+	"go.zitadel.com/auth/grant"
 	"go.zitadel.com/auth/guard"
 	"go.zitadel.com/auth/jose"
+	"go.zitadel.com/auth/login"
+	"go.zitadel.com/auth/logout"
 	"go.zitadel.com/auth/permission"
 	"go.zitadel.com/auth/session"
 	"go.zitadel.com/auth/testkit"
@@ -151,6 +156,57 @@ func TestCrossSiteLogoutIsRefused(t *testing.T) {
 			t.Error("a receiver on the logout route", err)
 		}
 	})
+}
+
+func TestARefusedRequestIsLoggedWithoutItsToken(t *testing.T) {
+	t.Parallel()
+	var logs bytes.Buffer
+	_, _, a := serve(t, auth.WithLogger(slog.New(slog.NewTextHandler(&logs, nil))))
+	api, err := a.Resource("https://orders.example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := httptest.NewRequest(http.MethodGet, "/", nil)
+	r.Header.Set("Authorization", "Bearer secret-token-value")
+	if api.Guard().Decide(r).Allowed() {
+		t.Fatal("allowed")
+	}
+	if n := strings.Count(logs.String(), "a request was refused"); n != 1 {
+		t.Error(n, logs.String())
+	}
+	if strings.Contains(logs.String(), "secret-token-value") {
+		t.Error(logs.String())
+	}
+}
+
+func TestAnAPINeedsNoClientID(t *testing.T) {
+	t.Parallel()
+	issuer := testkit.NewFakeIssuer(t, testkit.NewFixedClock(time.Now()))
+	cfg := issuer.Config()
+	cfg.ClientID = ""
+	a, err := auth.New(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	api, err := a.Resource("https://orders.example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	user := testkit.NewFakeUser("ada", testkit.WithTeam("acme"), testkit.WithRole("admin"))
+	token, _ := credential.NewAccessToken(issuer.Token(user, "https://orders.example.com"))
+	if _, err := api.Verify(t.Context(), token); err != nil {
+		t.Fatal(err)
+	}
+	r := httptest.NewRequest(http.MethodGet, "/", nil)
+	_, loginErr := a.Login().Start(t.Context(), login.ZitadelLoginStartOptions{})
+	_, logoutErr := a.Logout().Start(r, logout.ZitadelLogoutStartOptions{})
+	_, sendErr := a.TokenClient().Send(t.Context(), grant.ZitadelServiceGrant{})
+	for _, err := range []error{loginErr, logoutErr, sendErr} {
+		var refused *failure.ZitadelAuthError
+		if !errors.As(err, &refused) || refused.Field != "clientId" {
+			t.Error(err)
+		}
+	}
 }
 
 func TestProtectedAPI(t *testing.T) {

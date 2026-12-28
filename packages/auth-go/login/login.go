@@ -223,6 +223,9 @@ func (l *ZitadelLogin) Start(ctx context.Context, o ZitadelLoginStartOptions) (r
 	defer func() {
 		end(err, telemetry.ZitadelAttribute{Key: telemetry.AttributeAuthorizeSteps, Value: stepNames(l.steps(o))})
 	}()
+	if l.parts.Config.ClientID == "" {
+		return redirect, failure.New(failure.CodeConfigInvalid, failure.Field("clientId"))
+	}
 	if err := l.web(); err != nil {
 		return redirect, err
 	}

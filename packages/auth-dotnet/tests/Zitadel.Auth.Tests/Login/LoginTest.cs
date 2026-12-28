@@ -4,6 +4,18 @@ namespace Zitadel.Auth.Tests;
 
 public class LoginTest
 {
+    public class AClientIdIsNeededToLogIn
+    {
+        [Fact]
+        public async Task RefusesToStartWithoutOne()
+        {
+            var issuer = new ZitadelFakeIssuer();
+            var auth = new ZitadelAuth(issuer.Config() with { ClientId = null }, issuer.Options());
+            var error = await CodeAsync("config_invalid", () => auth.Login.StartAsync());
+            Assert.Equal("clientId", error.Field);
+        }
+    }
+
     public class Loopback
     {
         private static (ZitadelFakeIssuer, ZitadelLoopbackLogin) Tool()
@@ -126,6 +138,17 @@ public class LoginTest
         opaque.Issuer.Answers["/token"] = () => Stub.Json($$"""{"access_token":"opaque","token_type":"Bearer","id_token":"{{id}}","expires_in":60}""");
         var named = (await opaque.Auth.Login.FinishAsync(three.Answer(), TestContext.Current.CancellationToken)).Session;
         Assert.Equal(three.Params.Get("scope"), string.Join(' ', named.Tokens.Scopes));
+    }
+
+    [Fact]
+    public async Task ALoginRefusalKeepsTheConsentLinkAndItsCause()
+    {
+        var world = new World();
+        var one = await world.BeginAsync();
+        var error = await CodeAsync("login_refused", () => world.Auth.Login.FinishAsync(one.Answer(
+            "error=consent_required&state=STATE&consent_url=https%3A%2F%2Fissuer.example.com%2Fconsent&cause=terms")));
+        Assert.Equal(new Uri("https://issuer.example.com/consent"), error.ConsentUrl);
+        Assert.Equal("terms", error.ConsentCause);
     }
 
     [Fact]

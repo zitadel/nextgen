@@ -70,6 +70,8 @@ class ZitadelPublicCredential:
         self._client_id = client_id
 
     def authenticate(self, request: ZitadelTokenRequest) -> ZitadelTokenRequest:
+        if not self._client_id:
+            raise config_invalid("clientId")
         return request.with_values({"client_id": str(self._client_id)})
 
 
@@ -84,6 +86,8 @@ class ZitadelSecretCredential:
         self._placement = placement
 
     def authenticate(self, request: ZitadelTokenRequest) -> ZitadelTokenRequest:
+        if not self._client_id:
+            raise config_invalid("clientId")
         if self._placement == "body":
             return request.with_values(
                 {"client_id": str(self._client_id), "client_secret": self._secret.reveal()}

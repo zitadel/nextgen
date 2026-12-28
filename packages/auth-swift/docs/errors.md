@@ -14,9 +14,9 @@ do {
 | --- | --- |
 | `assurance_required` | The login is not strong or recent enough |
 | `callback_invalid` | The answer of the login does not match the attempt |
-| `config_invalid` | A setting is missing or wrong. `field` names it |
+| `config_invalid` | A setting is missing or wrong. `field` names it. An issuer that differs from the server's metadata, such as one with a trailing slash, is `config_invalid` with field `issuer` |
 | `credential_failed` | The application cannot prove who it is |
-| `issuer_mismatch` | The server names another issuer |
+| `issuer_mismatch` | The login answer names another issuer |
 | `issuer_not_allowed` | The issuer is not in the allowed list |
 | `login_refused` | The login did not succeed |
 | `login_required` | The user must log in |

@@ -253,7 +253,7 @@ function mayRefund(ZitadelAuth $auth, ZitadelPrincipal $principal): bool
 | Setting | Environment variable | Meaning | Default |
 | --- | --- | --- | --- |
 | `issuer` | `ZITADEL_ISSUER` | The address of ZITADEL, `https` or `http` on loopback | required |
-| `clientId` | `ZITADEL_CLIENT_ID` | The ID of your application | required |
+| `clientId` | `ZITADEL_CLIENT_ID` | The ID of your application | required for login, logout and service tokens; not for protecting an API |
 | `clientSecret` | `ZITADEL_CLIENT_SECRET` | The secret of a confidential application | none |
 | `redirectUrl` | `ZITADEL_REDIRECT_URL` | The callback address; turns on web login | none |
 | `secrets` | `ZITADEL_SECRET` | Encrypts cookies and cached tokens, 32 bytes or more, commas rotate | required for web login |

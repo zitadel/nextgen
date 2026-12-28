@@ -141,7 +141,7 @@ public final class ZitadelProtectedResource: ZitadelGuardInterface {
             guard options.scopes.allSatisfy(principal.hasScope) else {
                 return forbidden(challenges(error: "insufficient_scope", scope: needed))
             }
-            guard options.roles.isEmpty || options.roles.contains(where: { principal.holds($0) }) else {
+            guard options.roles.isEmpty || options.roles.allSatisfy({ principal.holds($0) }) else {
                 return forbidden()
             }
             return .proceed(ZitadelProceed(principal: principal, headers: binding.headers))

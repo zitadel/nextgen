@@ -64,6 +64,9 @@ func Parse(data []byte, issuer identifier.ZitadelIssuer) (ZitadelServerMetadata,
 		return ZitadelServerMetadata{}, failure.New(failure.CodeServerRefused, failure.Cause(err))
 	}
 	if d.Issuer != string(issuer) {
+		if strings.TrimSuffix(d.Issuer, "/") == strings.TrimSuffix(string(issuer), "/") {
+			return ZitadelServerMetadata{}, failure.New(failure.CodeConfigInvalid, failure.Field("issuer"))
+		}
 		return ZitadelServerMetadata{}, failure.New(failure.CodeIssuerMismatch)
 	}
 	m := ZitadelServerMetadata{

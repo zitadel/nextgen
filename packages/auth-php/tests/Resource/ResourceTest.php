@@ -256,6 +256,29 @@ final class ResourceTest extends AuthTestCase
         self::assertSame(403, $result->status);
     }
 
+    public function testAnApiNeedsNoClient(): void
+    {
+        $auth = new ZitadelAuth(new ZitadelAuthConfig($this->issuer->issuer), $this->http(), $this->cache, new ZitadelAuthOptions(clock: $this->clock));
+        $token = $this->issuer->user('ada')->token(self::API);
+
+        self::assertInstanceOf(ZitadelProceed::class, $auth->resource(new ZitadelResourceUrl(self::API))->decide($this->call(['Bearer ' . $token->reveal()])));
+        $this->expectException(ZitadelConfigInvalidException::class);
+        $auth->serviceTokens();
+    }
+
+    public function testEveryRoleIsNeededInOneTeam(): void
+    {
+        $team = new ZitadelTeamId('acme');
+        $both = $this->issuer->user('ada')->inTeam($team)->withRole(new ZitadelRole('admin'))->withRole(new ZitadelRole('reader'))->token(self::API);
+        $one = $this->issuer->user('ada')->inTeam($team)->withRole(new ZitadelRole('admin'))->token(self::API);
+        $resource = $this->resource(roles: ['admin', 'reader']);
+
+        self::assertInstanceOf(ZitadelProceed::class, $resource->decide($this->call(['Bearer ' . $both->reveal()])));
+        $result = $resource->decide($this->call(['Bearer ' . $one->reveal()]));
+        self::assertInstanceOf(ZitadelRefuse::class, $result);
+        self::assertSame(403, $result->status);
+    }
+
     #[DataProvider('challenges')]
     public function testEveryChallengeNamesTheScopes(string $who): void
     {

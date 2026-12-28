@@ -50,7 +50,8 @@ func TestParseRefusals(t *testing.T) {
 	t.Parallel()
 	issuer := identifier.ZitadelIssuer("https://id.example.com")
 	for body, want := range map[string]error{
-		`{"issuer":"https://id.example.com/"}`:                                       failure.CodeIssuerMismatch,
+		`{"issuer":"https://id.example.com/"}`:                                       failure.CodeConfigInvalid,
+		`{"issuer":"https://id.example.org"}`:                                        failure.CodeIssuerMismatch,
 		`{"issuer":"https://id.example.com","token_endpoint":"http://evil.example"}`: failure.CodeServerRefused,
 		`nope`: failure.CodeServerRefused,
 	} {

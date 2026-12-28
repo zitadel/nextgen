@@ -286,6 +286,9 @@ func (t *ZitadelTokenClient) token(ctx context.Context, g ZitadelGrant, form url
 
 // Send gets the tokens of a grant.
 func (t *ZitadelTokenClient) Send(ctx context.Context, g ZitadelGrant) (set ZitadelTokenSet, err error) {
+	if t.clientID == "" {
+		return set, failure.New(failure.CodeConfigInvalid, failure.Field("clientId"))
+	}
 	ctx, end := observe.Start(ctx, t.services.Observer, telemetry.SpanTokenRequest)
 	var grantType string
 	defer func() {

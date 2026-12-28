@@ -773,7 +773,7 @@ abstract class McpTestCase extends AuthTestCase
         };
     }
 
-    protected function context(string $user): RequestContext
+    protected function context(string $user, bool $urlMode = false): RequestContext
     {
         $token = new AccessToken([], ['sub' => $user]);
         $codec = new RequestStateCodec(str_repeat('s', 32));
@@ -781,6 +781,7 @@ abstract class McpTestCase extends AuthTestCase
         $session->method('get')->willReturnCallback(static fn(string $key): mixed => match ($key) {
             AccessToken::class => $token,
             RequestStateCodec::class => $codec,
+            'client_capabilities' => $urlMode ? ['elicitation' => ['url' => []]] : null,
             default => null,
         });
 

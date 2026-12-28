@@ -1,6 +1,6 @@
 # API protection
 
-`auth.Resource` protects an API: it verifies the access token, checks audience, scopes, roles and callers, and describes itself (RFC 9728).
+`auth.Resource` protects an API: it verifies the access token, checks audience, scopes, roles and callers, and describes itself (RFC 9728). Listed roles need all of them, in the active team of the caller.
 
 ```csharp
 var api = auth.Resource(ZitadelResourceUrl.From("https://api.example.com"),

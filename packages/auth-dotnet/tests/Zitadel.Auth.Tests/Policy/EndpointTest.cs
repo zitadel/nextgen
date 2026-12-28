@@ -1731,6 +1731,17 @@ public class EndpointTest
             var gate = new McpGate(Hard(), o => o with { Verifier = new Verifier("""{"sub":"u","sid":"s","roles":["admin"]}""") });
             Assert.Equal(403, (await gate.CallAsync("admin", User)).Status);
         }
+
+        [Theory]
+        [InlineData("""{"urn:zitadel:iam:org:project:roles":{"admin":{"t":"x"}},"urn:zitadel:iam:user:resourceowner:id":"t"}""", 403)]
+        [InlineData("""{"urn:zitadel:iam:org:project:roles":{"admin":{"t":"x"},"editor":{"u":"x"}},"urn:zitadel:iam:user:resourceowner:id":"t"}""", 403)]
+        [InlineData("""{"urn:zitadel:iam:org:project:roles":{"admin":{"t":"x"},"editor":{"t":"x"}},"urn:zitadel:iam:user:resourceowner:id":"t"}""", 200)]
+        public async Task NeedsEveryListedRoleInTheActiveTeam(string claims, int status)
+        {
+            var server = new FakeMcpServer();
+            server.Tools.Add(("do", Rule(new() { Roles = ["admin", "editor"] })));
+            Assert.Equal(status, (await new McpGate(server).CallAsync("do", Claims(claims))).Status);
+        }
     }
 
     public class AStatefulSessionWorksWithTheSDKClient

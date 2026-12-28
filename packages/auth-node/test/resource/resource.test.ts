@@ -85,6 +85,38 @@ describe("ARoleNeedsAnActiveTeam", () => {
     expect((await call("Bearer t")).status).toBe(403);
   });
 
+  it("needs every role of the list in the active team", async () => {
+    const holding = (roles: Record<string, string[]>) => ({
+      verify: (token: ZitadelAccessToken) =>
+        Promise.resolve(
+          new ZitadelV5Dialect().principal(
+            {
+              sub: "u",
+              sid: "s",
+              team_id: "t",
+              roles: Object.entries(roles)
+                .filter(([, teams]) => teams.includes("t"))
+                .map(([role]) => role),
+            },
+            token,
+          ),
+        ),
+    });
+    const required = [ZitadelRole.from("admin"), ZitadelRole.from("editor")];
+    const onlyAdmin = await setup({ verifier: holding({ admin: ["t"] }), roles: required });
+    expect((await onlyAdmin.call("Bearer t")).status).toBe(403);
+    const split = await setup({
+      verifier: holding({ admin: ["t"], editor: ["other"] }),
+      roles: required,
+    });
+    expect((await split.call("Bearer t")).status).toBe(403);
+    const both = await setup({
+      verifier: holding({ admin: ["t"], editor: ["t"] }),
+      roles: required,
+    });
+    expect((await both.call("Bearer t")).status).toBe(200);
+  });
+
   it("needs a role in the own team, and a user", async () => {
     const { call, bearer } = await setup({ roles: [ZitadelRole.from("r")] });
     expect((await call(await bearer())).status).toBe(403);
@@ -92,6 +124,26 @@ describe("ARoleNeedsAnActiveTeam", () => {
       (await call(await bearer({ sub: "s", client_id: "s", auth_time: undefined, sid: undefined })))
         .status,
     ).toBe(403);
+  });
+});
+
+describe("AResourceNeedsNoClientId", () => {
+  it("accepts a token without a client ID, and refuses a login", async () => {
+    const issuer = await ZitadelFakeIssuer.create();
+    const auth = new ZitadelAuth(
+      { ...issuer.config(), clientId: undefined },
+      { fetch: issuer.fetch, clock: issuer.clock },
+    );
+    const handler = wrap(
+      auth.resource(address, { audiences: [ZitadelAudience.from(issuer.clientId)] }).guard(),
+      async () => new Response("ok"),
+    );
+    const token = await issuer.token();
+    const request = new Request("https://orders.example.com/", {
+      headers: { authorization: `Bearer ${token}` },
+    });
+    expect((await handler(request)).status).toBe(200);
+    expect(() => auth.login).toThrow("config_invalid (clientId)");
   });
 });
 

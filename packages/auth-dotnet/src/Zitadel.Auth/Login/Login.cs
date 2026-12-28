@@ -62,7 +62,7 @@ public sealed class ZitadelLogin
         var parameters = new List<KeyValuePair<string, string>>
         {
             new("response_type", "code"),
-            new("client_id", config.ClientId!),
+            new("client_id", config.RequiredClientId()),
             new("redirect_uri", redirectUrl),
             new("scope", string.Join(' ', scope)),
         };
@@ -120,7 +120,9 @@ public sealed class ZitadelLogin
             metadata.AuthorizationResponseIssParameterSupported);
         foreach (var step in Steps(new()).Concat(_parts.Steps ?? [])) answer = await step.AcceptAsync(answer, cancellationToken).ConfigureAwait(false);
         if (parameters.Get("error") is { } refused)
-            throw new ZitadelAuthException(ZitadelErrorCode.LoginRefused, serverError: refused, serverDescription: parameters.Get("error_description"));
+            throw new ZitadelAuthException(ZitadelErrorCode.LoginRefused, serverError: refused, serverDescription: parameters.Get("error_description"),
+                consentUrl: Uri.TryCreate(parameters.Get("consent_url"), UriKind.Absolute, out var consent) ? consent : null,
+                consentCause: parameters.Get("cause"));
         var code = parameters.Get("code");
         if (string.IsNullOrEmpty(code)) throw new ZitadelAuthException(ZitadelErrorCode.CallbackInvalid);
         var once = $"zitadel:attempt:{Crypto.Sha256(attempt.State)}";
@@ -179,9 +181,9 @@ public sealed class ZitadelLogin
         var metadata = await _parts.Metadata(cancellationToken).ConfigureAwait(false);
         var keys = await _parts.Keys(cancellationToken).ConfigureAwait(false);
         var claims = await new ZitadelJwt(_parts.Algorithms, services.Clock, _parts.Config.Leeway)
-            .VerifyAsync(idToken.Reveal(), keys.KeysAsync, new ZitadelJwtExpectation(metadata.Issuer, [_parts.Config.ClientId!])).ConfigureAwait(false);
+            .VerifyAsync(idToken.Reveal(), keys.KeysAsync, new ZitadelJwtExpectation(metadata.Issuer, [_parts.Config.RequiredClientId()])).ConfigureAwait(false);
         // A token that was made for another client names it in azp.
-        var foreign = claims.Get("azp") is not null && claims.String("azp") != _parts.Config.ClientId;
+        var foreign = claims.Get("azp") is not null && claims.String("azp") != _parts.Config.RequiredClientId();
         if (claims.String("nonce") != nonce || foreign) throw new ZitadelAuthException(ZitadelErrorCode.TokenInvalid);
         var principal = _parts.Dialect.Principal(claims, set.AccessToken);
         var kept = System.Text.Json.Nodes.JsonObject.Create(claims.Json)!;

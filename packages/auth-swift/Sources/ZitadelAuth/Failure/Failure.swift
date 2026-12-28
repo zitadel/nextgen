@@ -61,6 +61,10 @@ public struct ZitadelAuthError: Error, Sendable, CustomStringConvertible, Locali
     public let serverError: String?
     public let serverDescription: String?
     public let cause: (any Error)?
+    /// The link where the user gives consent, from a `consent_required` answer. It is never fetched.
+    public var consentURL: String?
+    /// The cause that the server gave with a `consent_required` answer.
+    public var consentCause: String?
     /// Headers that belong on the answer, such as a new `DPoP-Nonce`.
     public var responseHeaders = ZitadelHeaders()
 

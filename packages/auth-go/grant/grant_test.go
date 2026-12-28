@@ -64,6 +64,16 @@ func TestSend(t *testing.T) {
 	}
 }
 
+func TestSendNeedsAClientID(t *testing.T) {
+	t.Parallel()
+	c := grant.NewTokenClient(port.ZitadelServices{}.WithDefaults(), func(context.Context) (metadata.ZitadelServerMetadata, error) {
+		return metadata.ZitadelServerMetadata{}, errors.New("no server")
+	}, credential.NewPublicCredential(), "")
+	if _, err := c.Send(t.Context(), grant.ZitadelServiceGrant{}); !errors.Is(err, failure.CodeConfigInvalid) {
+		t.Error(err)
+	}
+}
+
 func TestSendRefusals(t *testing.T) {
 	t.Parallel()
 	for body, want := range map[string]error{
