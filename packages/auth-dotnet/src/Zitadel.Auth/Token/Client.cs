@@ -12,7 +12,7 @@ public sealed partial class ZitadelAuthorizedClient : DelegatingHandler
     private readonly ConcurrentDictionary<string, string> _nonces = new();
 
     public ZitadelAuthorizedClient(IZitadelTokenSource source, IEnumerable<string>? origins = null, IZitadelProofSender? proof = null,
-        HttpMessageHandler? inner = null) : base(inner ?? new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false })
+        HttpMessageHandler? inner = null) : base(ZitadelServices.NoRedirects(inner ?? new SocketsHttpHandler { UseCookies = false }))
     {
         _source = source;
         _proof = proof;

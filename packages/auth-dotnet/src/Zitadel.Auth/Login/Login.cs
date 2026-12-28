@@ -26,7 +26,7 @@ internal sealed record LoginParts
 /// <summary>The web login: authorization code with PKCE.</summary>
 public sealed class ZitadelLogin
 {
-    private static readonly string[] Reserved = ["state", "nonce", "code_challenge", "code_challenge_method", "client_id", "redirect_uri", "response_type"];
+    private static readonly string[] Reserved = ["state", "nonce", "code_challenge", "code_challenge_method", "client_id", "redirect_uri", "response_type", "scope", "request"];
     private readonly LoginParts _parts;
 
     internal ZitadelLogin(LoginParts parts) => _parts = parts;
@@ -180,7 +180,10 @@ public sealed class ZitadelLogin
         var keys = await _parts.Keys(cancellationToken).ConfigureAwait(false);
         var claims = await new ZitadelJwt(_parts.Algorithms, services.Clock, _parts.Config.Leeway)
             .VerifyAsync(idToken.Reveal(), keys.KeysAsync, new ZitadelJwtExpectation(metadata.Issuer, [_parts.Config.ClientId!])).ConfigureAwait(false);
-        if (claims.String("nonce") != nonce) throw new ZitadelAuthException(ZitadelErrorCode.TokenInvalid);
+        // A token that was made for another client names it in azp.
+        var foreign = claims.Get("azp") is { } azp
+            && (azp.ValueKind != JsonValueKind.String || azp.GetString() != _parts.Config.ClientId);
+        if (claims.String("nonce") != nonce || foreign) throw new ZitadelAuthException(ZitadelErrorCode.TokenInvalid);
         var principal = _parts.Dialect.Principal(claims, set.AccessToken);
         var kept = System.Text.Json.Nodes.JsonObject.Create(claims.Json)!;
         foreach (var name in new[] { "nonce", "at_hash", "c_hash", "exp", "iat" }) kept.Remove(name);

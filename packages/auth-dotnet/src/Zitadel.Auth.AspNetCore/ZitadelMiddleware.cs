@@ -57,7 +57,8 @@ public static class ZitadelApplicationExtensions
     internal static void AppendZitadelCookies(this HttpResponse response, IReadOnlyList<string> cookies)
     {
         if (cookies.Count == 0) return;
-        foreach (var cookie in cookies.Where(c => !response.Headers.SetCookie.Contains(c))) response.Headers.Append("set-cookie", cookie);
+        var set = response.Headers.SetCookie.Select(Guarding.CookieName).ToHashSet();
+        foreach (var cookie in cookies.Where(c => !set.Contains(Guarding.CookieName(c)))) response.Headers.Append("set-cookie", cookie);
         response.Headers.CacheControl = "private, no-store";
     }
 

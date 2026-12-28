@@ -222,15 +222,17 @@ public sealed class ZitadelHttpSignatureChecker : IZitadelProofChecker
         }
         if (!required.All(names.Contains)) throw Invalid();
         var now = _clock.Now().ToUnixTimeMilliseconds() / 1000.0;
-        if (!double.TryParse(parameters.GetValueOrDefault("created"), NumberStyles.Float, CultureInfo.InvariantCulture, out var created)
-            || !(Math.Abs(now - created) <= _maxAge.TotalSeconds)) throw Invalid();
+        if (parameters.GetValueOrDefault("created") is not { Length: > 0 and <= 15 } made || !made.All(char.IsAsciiDigit)
+            || !(Math.Abs(now - long.Parse(made, CultureInfo.InvariantCulture)) <= _maxAge.TotalSeconds)) throw Invalid();
         if (parameters.TryGetValue("expires", out var expires)
             && !(expires.Length is > 0 and <= 15 && expires.All(char.IsAsciiDigit) && now <= long.Parse(expires, CultureInfo.InvariantCulture))) throw Invalid();
         var found = HttpSignatures.SignatureHeader().Match(Messages.Header(request, "signature") ?? "");
         var signed = HttpSignatures.Base(request, names, raw);
         if (!found.Success || signed is null) throw Invalid();
         byte[] signature;
-        try { signature = Convert.FromBase64String(found.Groups[1].Value); }
+        var encoded = found.Groups[1].Value;
+        // The padding is optional.
+        try { signature = Convert.FromBase64String(encoded.PadRight((encoded.Length + 3) / 4 * 4, '=')); }
         catch (FormatException) { throw Invalid(); }
         var keyId = parameters.GetValueOrDefault("keyid");
         foreach (var key in _keys)

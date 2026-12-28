@@ -187,13 +187,31 @@ public sealed class ZitadelServices
         Clock = clock ?? SystemClock.Instance;
         Random = random ?? SystemRandom.Instance;
         // A redirect is never followed: it could carry a token or a secret to another host.
-        Http = new HttpMessageInvoker(http ?? new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false }, http is null);
+        Http = new HttpMessageInvoker(NoRedirects(http ?? new SocketsHttpHandler { UseCookies = false }), http is null);
         Cache = cache as CountedCache ?? (IZitadelCache)new CountedCache(cache ?? new ZitadelMemoryCache(clock: Clock));
         Locker = locker ?? new ZitadelMemoryLocker();
         Timeout = timeout ?? TimeSpan.FromSeconds(10);
     }
 
     public HttpMessageInvoker Http { get; }
+
+    /// <summary>Turns off redirects, also of a handler of the application.</summary>
+    internal static HttpMessageHandler NoRedirects(HttpMessageHandler handler)
+    {
+        var last = handler;
+        while (last is DelegatingHandler { InnerHandler: { } next }) last = next;
+        try
+        {
+            if (last is SocketsHttpHandler { AllowAutoRedirect: true } sockets) sockets.AllowAutoRedirect = false;
+            if (last is HttpClientHandler { AllowAutoRedirect: true } client) client.AllowAutoRedirect = false;
+        }
+        catch (InvalidOperationException cause)
+        {
+            // A handler that already sent a request cannot be changed.
+            throw ZitadelAuthException.Config("http", cause);
+        }
+        return handler;
+    }
     public IZitadelClock Clock { get; }
     public IZitadelRandom Random { get; }
     public IZitadelCache Cache { get; }

@@ -188,12 +188,14 @@ public sealed class ZitadelSessions
             {
                 var current = await stored.ReadAsync(session.Id, lease).ConfigureAwait(false);
                 if (current is null) return ZitadelOpenedSession.None;
-                var renewed = await RenewAsync(current, lease).ConfigureAwait(false);
+                var (renewed, refused) = await RenewAsync(current, lease).ConfigureAwait(false);
                 lease.ThrowIfCancellationRequested();
-                return await TouchAsync(current, renewed, lease).ConfigureAwait(false);
+                // Another server can have renewed the session, so an old one is not written.
+                return refused ? new(renewed, []) : await TouchAsync(current, renewed, lease).ConfigureAwait(false);
             }, _lease, _lease, cancellationToken).ConfigureAwait(false);
         }
-        var next = await RenewAsync(session, cancellationToken).ConfigureAwait(false);
+        var (next, late) = await RenewAsync(session, cancellationToken).ConfigureAwait(false);
+        if (late) return new(next, []);
         return await TouchAsync(session, next, cancellationToken).ConfigureAwait(false);
     }
 
@@ -225,37 +227,37 @@ public sealed class ZitadelSessions
     private bool Renewable(ZitadelUserSession session) =>
         session.Tokens.RefreshToken is not null && session.Tokens.ExpiresAt is { } end && end - _clock.Now() <= TimeSpan.FromSeconds(30);
 
-    private async Task<ZitadelUserSession> RenewAsync(ZitadelUserSession session, CancellationToken cancellationToken)
+    private async Task<(ZitadelUserSession Next, bool Refused)> RenewAsync(ZitadelUserSession session, CancellationToken cancellationToken)
     {
         var now = _clock.Now();
-        if (_renewer is null || session.Tokens.ExpiresAt is not { } expiresAt || expiresAt - now > TimeSpan.FromSeconds(30)) return session;
+        if (_renewer is null || session.Tokens.ExpiresAt is not { } expiresAt || expiresAt - now > TimeSpan.FromSeconds(30)) return (session, false);
         if (session.Tokens.RefreshToken is null)
-            return expiresAt > now ? session
-                : session with { Unavailable = new(ZitadelErrorCode.LoginRequired, loginUrl: _loginUrl(session.Team, null)) };
+            return (expiresAt > now ? session
+                : session with { Unavailable = new(ZitadelErrorCode.LoginRequired, loginUrl: _loginUrl(session.Team, null)) }, false);
         try
         {
-            return session.WithTokens(await _renewer.RenewAsync(session.Tokens, cancellationToken: cancellationToken).ConfigureAwait(false));
+            return (session.WithTokens(await _renewer.RenewAsync(session.Tokens, cancellationToken: cancellationToken).ConfigureAwait(false)), false);
         }
         catch (ZitadelAuthException error) when (error.Code == ZitadelErrorCode.ServerUnavailable)
         {
-            return session with { Unavailable = error };
+            return (session with { Unavailable = error }, false);
         }
         catch (ZitadelAuthException error) when (error.Code == ZitadelErrorCode.RenewalRefused)
         {
             if (_source is ZitadelStoredSession stored)
             {
                 var other = await stored.ReadAsync(session.Id, cancellationToken).ConfigureAwait(false);
-                if (other is not null && !Equals(other.Tokens.RefreshToken, session.Tokens.RefreshToken)) return other;
+                if (other is not null && !Equals(other.Tokens.RefreshToken, session.Tokens.RefreshToken)) return (other, false);
                 await _source.EndAsync(session, cancellationToken).ConfigureAwait(false);
                 throw;
             }
             var late = _clock.Now() - expiresAt >= TimeSpan.FromSeconds(60);
-            return session with
+            return (session with
             {
                 Unavailable = late
                     ? new(ZitadelErrorCode.LoginRequired, loginUrl: _loginUrl(session.Team, null))
                     : new(ZitadelErrorCode.TryAgain),
-            };
+            }, true);
         }
     }
 }

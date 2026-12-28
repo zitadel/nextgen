@@ -84,11 +84,14 @@ internal static class Guarding
         Cookies.IsLoopbackHost(request.RequestUri!.Host) ? cookies
             : [.. cookies.Select(c => c.Split(';').Any(p => p.Trim().Equals("secure", StringComparison.OrdinalIgnoreCase)) ? c : $"{c}; Secure")];
 
+    internal static string CookieName(string? cookie) => (cookie ?? "").Split('=', 2)[0].Trim();
+
     public static HttpResponseMessage WithSessionCookies(HttpResponseMessage response, IReadOnlyList<string> cookies)
     {
         if (cookies.Count == 0) return response;
-        var set = response.Headers.TryGetValues("set-cookie", out var found) ? found.ToHashSet() : [];
-        foreach (var cookie in cookies.Where(c => !set.Contains(c))) response.Headers.TryAddWithoutValidation("set-cookie", cookie);
+        // A cookie that the handler wrote wins by name, such as after a logout.
+        var set = response.Headers.TryGetValues("set-cookie", out var found) ? found.Select(CookieName).ToHashSet() : [];
+        foreach (var cookie in cookies.Where(c => !set.Contains(CookieName(c)))) response.Headers.TryAddWithoutValidation("set-cookie", cookie);
         response.Headers.Remove("cache-control");
         response.Headers.TryAddWithoutValidation("cache-control", "private, no-store");
         return response;
