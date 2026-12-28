@@ -132,10 +132,13 @@ export class ZitadelProtectedResource {
       readonly verifier: ZitadelTokenVerifier;
     },
   ) {
-    const audiences = [ZitadelAudience.from(address), ...(options.audiences ?? [])];
+    const audiences: ZitadelExpectation["audiences"] = [
+      ZitadelAudience.from(address),
+      ...(options.audiences ?? []),
+    ];
     this.expectation = Object.freeze({
       issuer: options.issuer,
-      audiences: audiences as ZitadelExpectation["audiences"],
+      audiences,
       tokenType: options.tokenType,
     });
     checkExpectation(this.expectation);
