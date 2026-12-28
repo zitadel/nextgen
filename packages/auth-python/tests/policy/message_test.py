@@ -13,6 +13,7 @@ def test_Parse() -> None:
         '{"params":{"arguments":{"n":9007199254740993.0}}}',
         '{"params":{"arguments":{"n":1.00000000000000001}}}',
         '{"params":{"arguments":{"n":1e-400}}}',
+        '{"params":{"arguments":{"n":1.5e-9223372036854775808}}}',
         "[" * 100 + "]" * 100,
         "null",
         "NaN",

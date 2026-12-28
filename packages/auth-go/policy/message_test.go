@@ -60,6 +60,7 @@ func TestParseAgreesWithTheServer(t *testing.T) {
 		`{"method":"tools/call","params":{"name":"x","arguments":{"id":9007199254740993.0}}}`,
 		`{"method":"tools/call","params":{"name":"x","arguments":{"id":1.00000000000000001}}}`,
 		`{"method":"tools/call","params":{"name":"x","arguments":{"id":1e-400}}}`,
+		`{"method":"tools/call","params":{"name":"x","arguments":{"id":1.5e-9223372036854775808}}}`,
 		`{"method":"tools/call","params":{"name":"x\ud800"}}`,
 	} {
 		if _, err := parse([]byte(bad)); err == nil {

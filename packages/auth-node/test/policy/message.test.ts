@@ -36,7 +36,7 @@ describe("Parse", () => {
     expect(() => parseStrict(bad), bad).toThrow();
   });
 
-  it.each(["9007199254740993.0", "1.00000000000000001", "1e-400"])(
+  it.each(["9007199254740993.0", "1.00000000000000001", "1e-400", "1.5e-9223372036854775808"])(
     "refuses the argument number %s",
     async (number) => {
       expect(() => parseStrict(`{"params":{"arguments":{"n":${number}}}}`)).toThrow(SyntaxError);

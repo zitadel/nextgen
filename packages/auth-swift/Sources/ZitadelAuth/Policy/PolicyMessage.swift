@@ -110,7 +110,7 @@ private func decimal(_ number: String) -> String {
     let significant = digits.dropLast(trailing)
     if significant.isEmpty { return "0" }
     let power = parts.count > 1 ? Int(parts[1]) ?? 0 : 0
-    return "\(significant)e\(power - fraction.count + trailing)"
+    return "\(significant)e\(power &- fraction.count &+ trailing)"
 }
 
 private func members(_ value: ZitadelJSON?, _ strings: [String]) throws -> ZitadelJSONObject {

@@ -59,7 +59,7 @@ class MessageTest {
         }
 
         @ParameterizedTest
-        @ValueSource(strings = {"9007199254740993", "9007199254740993.0", "1.00000000000000001", "1e-400"})
+        @ValueSource(strings = {"9007199254740993", "9007199254740993.0", "1.00000000000000001", "1e-400", "1.5e-9223372036854775808"})
         void refusesANumberThatLosesDigits(String number) {
             MessageTest.refused("{\"params\":{\"arguments\":{\"n\":" + number + "}}}");
         }

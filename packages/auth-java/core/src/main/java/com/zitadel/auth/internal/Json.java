@@ -292,7 +292,6 @@ public final class Json {
             return Long.parseLong(found);
         }
         double value = Double.parseDouble(found);
-        // A strict reading keeps the text of a number that a double reads as another whole number.
         return unique && fraction && losesDigits(found, value) ? exact(found) : value;
     }
 
