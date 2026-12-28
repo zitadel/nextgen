@@ -78,7 +78,8 @@ func AllowsBearer(checkers []proof.ZitadelProofChecker) bool {
 
 // Refusal is why a token was not accepted.
 type Refusal struct {
-	// Status is 401, or 503 when the check could not be done.
+	// Status is 401, 503 when the check could not be done, or 429 when the
+	// caller holds too many unexpired proofs.
 	Status int
 	// Name is the error of the challenge.
 	Name  string
@@ -146,7 +147,10 @@ func refusal(scheme string, err error) *Refusal {
 		code = failure.CodeProofInvalid
 	}
 	out := &Refusal{Status: http.StatusUnauthorized, Name: "invalid_token", Code: code, Cause: err}
-	if code == failure.CodeStoreUnavailable || code == failure.CodeServerUnavailable {
+	switch code {
+	case failure.CodeProofLimitReached:
+		out.Status = http.StatusTooManyRequests
+	case failure.CodeStoreUnavailable, failure.CodeServerUnavailable:
 		out.Status = http.StatusServiceUnavailable
 	}
 	if e, ok := errors.AsType[*failure.ZitadelAuthError](err); ok && scheme == DPoP && e.ServerError != "" {

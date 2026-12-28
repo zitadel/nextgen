@@ -2211,6 +2211,19 @@ func TestAToolThatNeedsDPoP(t *testing.T) {
 	}
 }
 
+func TestAToolThatNeedsDPoPAnswers429ToAUserWithTooManyUnexpiredProofs(t *testing.T) {
+	t.Parallel()
+	g, err := serveDPoP(t, dpopRules(), []proof.ZitadelDPoPOption{proof.WithAllowBearer(), proof.WithMaxProofsPerUser(1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	g.call(t, "DPoP", g.bound, "plain")
+	status, says := g.call(t, "DPoP", g.bound, "plain")
+	if status != http.StatusTooManyRequests || strings.Contains(says, "resource_metadata=") {
+		t.Error(status, says)
+	}
+}
+
 func TestAGateWithoutBearerTokens(t *testing.T) {
 	t.Parallel()
 	strict := []proof.ZitadelDPoPOption{}

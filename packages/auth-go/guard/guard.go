@@ -87,14 +87,14 @@ func WithCause(err error) ZitadelRefuseOption {
 // retryAfter is the wait in seconds that a temporary refusal names.
 const retryAfter = "5"
 
-// Refuse ends the request with a status. A 503 for a temporary error also says
-// when to try again.
+// Refuse ends the request with a status. A 429 or 503 for a temporary error
+// also says when to try again.
 func Refuse(status int, code failure.ZitadelErrorCode, opts ...ZitadelRefuseOption) ZitadelGuardResult {
 	r := ZitadelGuardResult{outcome: refuse, status: status, code: code, header: http.Header{}}
 	for _, o := range opts {
 		o(&r)
 	}
-	if status == http.StatusServiceUnavailable && code.Temporary() && r.header.Get("Retry-After") == "" {
+	if (status == http.StatusServiceUnavailable || status == http.StatusTooManyRequests) && code.Temporary() && r.header.Get("Retry-After") == "" {
 		r.header.Set("Retry-After", retryAfter)
 	}
 	return r
