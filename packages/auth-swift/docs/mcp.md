@@ -36,7 +36,7 @@ let rule = try ZitadelPolicyMeta.roles("admin")
 
 - A tool without a rule needs a valid token.
 - `scopes` need all of the listed scopes. A missing scope gives 403 with `error="insufficient_scope"`.
-- `roles` need at least one of them. A role counts only in the active team of the caller.
+- `roles` need all of them in one team, the active team of the caller. A role in another team does not count.
 - `callers` defaults to users only. Set it to let services call.
 - `public` needs no token, and it stands alone.
 

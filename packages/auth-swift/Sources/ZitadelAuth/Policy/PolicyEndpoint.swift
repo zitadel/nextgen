@@ -109,7 +109,7 @@ private func mapped(_ mapping: ZitadelJSON) -> [String] {
 
 private func roleMatches(_ access: ZitadelPolicy, _ principal: ZitadelPrincipal) -> Bool {
     let roles = access.roles ?? []
-    return roles.isEmpty || roles.contains { (try? ZitadelRole($0)).map { principal.holds($0) } ?? false }
+    return roles.isEmpty || roles.allSatisfy { (try? ZitadelRole($0)).map { principal.holds($0) } ?? false }
 }
 
 private func ownerOf(_ principal: ZitadelPrincipal?) -> String {
