@@ -167,7 +167,7 @@ final readonly class ZitadelTokens
         // Without the name of the client the token cannot be told apart in a shared cache.
         return $id === null
             ? new ZitadelServiceTokenSource($client, $grant, $this->services->clock, proof: $this->proof)
-            : ZitadelServiceTokenSource::cached($client, $grant, $this->services, $this->secrets, $id, $this->proof);
+            : ZitadelServiceTokenSource::cached($client, $grant, $this->services, $this->secrets, $id, $scopes, $resource, $this->proof);
     }
 
     /**

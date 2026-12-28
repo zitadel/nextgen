@@ -12,6 +12,7 @@ use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use Zitadel\Auth\Credential\ZitadelAccessToken;
 use Zitadel\Auth\Credential\ZitadelRefreshToken;
+use Zitadel\Auth\Credential\ZitadelSealer;
 use Zitadel\Auth\Credential\ZitadelSecret;
 use Zitadel\Auth\Credential\ZitadelSecretCredential;
 use Zitadel\Auth\Dialect\ZitadelV5Dialect;
@@ -24,6 +25,7 @@ use Zitadel\Auth\Grant\ZitadelTokenSet;
 use Zitadel\Auth\Identifier\ZitadelClientId;
 use Zitadel\Auth\Identifier\ZitadelProjectId;
 use Zitadel\Auth\Identifier\ZitadelResourceUrl;
+use Zitadel\Auth\Internal\Base64Url;
 use Zitadel\Auth\Internal\Json;
 use Zitadel\Auth\Jose\ZitadelPemSigner;
 use Zitadel\Auth\Login\ZitadelLoginStartOptions;
@@ -139,6 +141,21 @@ final class TokenTest extends AuthTestCase
             $t->clock->advance(70);
             self::assertSame('two', $source->token()->reveal());
         }];
+    }
+
+    public function testAServiceTokenIsCachedInTheSharedFormat(): void
+    {
+        $this->issuer->answer('/token', ['access_token' => 'one', 'token_type' => 'Bearer', 'expires_in' => 100]);
+        $expires = gmdate('Y-m-d\TH:i:s\Z', $this->clock->now()->getTimestamp() + 100);
+
+        $this->auth()->serviceTokens()->token();
+
+        $held = $this->cache->get('zitadel:token:' . Base64Url::encode(hash('sha256', self::CLIENT . "\0\0", true)));
+        $sealer = new ZitadelSealer([new ZitadelSecret(str_repeat('k', 32))]);
+        self::assertSame(
+            ['Token' => 'one', 'Expires' => $expires],
+            Json::object($sealer->open('service-token', $held ?? '')),
+        );
     }
 
     #[TestWith([29, 'one'], 'within 30 seconds')]

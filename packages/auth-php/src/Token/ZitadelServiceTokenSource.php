@@ -11,6 +11,8 @@ use Zitadel\Auth\Credential\ZitadelSecret;
 use Zitadel\Auth\Failure\ZitadelTokenInvalidException;
 use Zitadel\Auth\Grant\ZitadelGrantInterface;
 use Zitadel\Auth\Grant\ZitadelTokenClient;
+use Zitadel\Auth\Identifier\ZitadelResourceUrl;
+use Zitadel\Auth\Identifier\ZitadelScope;
 use Zitadel\Auth\Internal\Base64Url;
 use Zitadel\Auth\Internal\Json;
 use Zitadel\Auth\Internal\ProofSource;
@@ -48,6 +50,7 @@ final class ZitadelServiceTokenSource implements ZitadelTokenSourceInterface, Pr
     /**
      * @param list<ZitadelSecret> $secrets
      * @param string $owner names the client of the token
+     * @param list<ZitadelScope> $scopes the scopes of the grant
      *
      * @internal
      */
@@ -57,6 +60,8 @@ final class ZitadelServiceTokenSource implements ZitadelTokenSourceInterface, Pr
         ZitadelServices $services,
         array $secrets,
         string $owner,
+        array $scopes = [],
+        ?ZitadelResourceUrl $resource = null,
         ?ZitadelProofSenderInterface $proof = null,
     ): self {
         $sealer = $secrets === [] ? null : new ZitadelSealer($secrets);
@@ -64,7 +69,8 @@ final class ZitadelServiceTokenSource implements ZitadelTokenSourceInterface, Pr
         if ($proof instanceof ZitadelDPoPSender) {
             $owner .= "\0dpop:" . $proof->thumbprint;
         }
-        $key = 'zitadel:token:' . Base64Url::encode(hash('sha256', Json::encode([$owner, $grant->parameters()]), true));
+        $named = implode(' ', array_map(static fn(ZitadelScope $scope): string => $scope->value, $scopes));
+        $key = 'zitadel:token:' . Base64Url::encode(hash('sha256', $owner . "\0" . ($resource->value ?? '') . "\0" . $named, true));
 
         return new self($client, $grant, $services->clock, $sealer === null ? null : $services->cache, $sealer, $key, $proof);
     }
@@ -93,7 +99,7 @@ final class ZitadelServiceTokenSource implements ZitadelTokenSourceInterface, Pr
         $this->token = $set->accessToken;
         $this->expires = $set->expiresAt ?? $soon + 30;
         if ($this->cache !== null && $this->sealer !== null && $set->expiresAt !== null && $this->expires > $soon) {
-            $value = Json::encode(['token' => $this->token->reveal(), 'expires' => $this->expires]);
+            $value = Json::encode(['Token' => $this->token->reveal(), 'Expires' => gmdate('Y-m-d\TH:i:s\Z', $this->expires)]);
             $this->cache->put($this->key, $this->sealer->seal(self::PURPOSE, $value), $this->expires - $soon);
         }
 
@@ -116,9 +122,10 @@ final class ZitadelServiceTokenSource implements ZitadelTokenSourceInterface, Pr
         } catch (ZitadelTokenInvalidException) {
             return null;
         }
-        $token = $data['token'] ?? null;
-        $expires = $data['expires'] ?? null;
+        $token = $data['Token'] ?? null;
+        $written = $data['Expires'] ?? null;
+        $expires = is_string($written) ? strtotime((string) preg_replace('/\.\d+/', '', $written)) : false;
 
-        return is_string($token) && $token !== '' && is_int($expires) ? [new ZitadelAccessToken($token), $expires] : null;
+        return is_string($token) && $token !== '' && $expires !== false ? [new ZitadelAccessToken($token), $expires] : null;
     }
 }

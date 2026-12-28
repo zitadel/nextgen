@@ -471,6 +471,8 @@ final class ZitadelAuth
             $this->services,
             $this->config->secrets,
             $client->value,
+            $scopes,
+            $resource,
             $this->proofSender,
         );
     }
