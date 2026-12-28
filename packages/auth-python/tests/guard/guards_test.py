@@ -409,6 +409,26 @@ def _sender() -> ZitadelDPoPSender:
     return ZitadelDPoPSender(ZitadelPemSigner(pem.decode(), algorithm="ES256"))
 
 
+def test_ARejectGuardChecksProofs_answers_429_to_a_user_with_too_many_unexpired_proofs() -> None:
+    sender = _sender()
+    claims = {"sub": "ada", "auth_time": 1_700_000_000, "cnf": {"jkt": str(sender.thumbprint())}}
+    checker = ZitadelDPoPChecker(ZitadelReplayGuard(ZitadelMemoryCache()), max_proofs_per_user=1)
+    guard = ZitadelGuards(_parts(verifier=_Claimed(claims))).reject(
+        expectation=ZitadelExpectation("https://id.example.com", (_API,)),
+        proofs=ZitadelProofRequirement(_API, [checker]),
+    )
+
+    def signed() -> Request:
+        out = sender.prove(Request(f"{_API}/orders"), ZitadelAccessToken("at"))
+        return Request(f"{_API}/orders", "GET", out.headers)
+
+    _serve(guard, signed())
+    response = _serve(guard, signed())
+    assert response.status == 429
+    assert response.headers.get("retry-after") == "5"
+    assert response.headers.get("www-authenticate") is None
+
+
 def test_ARejectGuardChecksProofs() -> None:
     sender = _sender()
     claims = {"sub": "ada", "auth_time": 1_700_000_000, "cnf": {"jkt": str(sender.thumbprint())}}

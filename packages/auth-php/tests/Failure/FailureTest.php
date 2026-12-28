@@ -222,6 +222,16 @@ final class FailureTest extends AuthTestCase
             ],
         ],
         [
+            'code' => 'proof_limit_reached',
+            'temporary' => true,
+            'httpStatus' => 429,
+            'meaning' => 'One user and client hold too many unexpired proofs',
+            'guard' => [
+                'status' => 429,
+                'retryAfterSeconds' => 5,
+            ],
+        ],
+        [
             'code' => 'proof_repeated',
             'temporary' => false,
             'httpStatus' => 401,
@@ -568,7 +578,7 @@ final class FailureTest extends AuthTestCase
                 [
                     'assurance_required', 'callback_invalid', 'config_invalid', 'credential_failed', 'issuer_mismatch',
                     'issuer_not_allowed', 'login_refused', 'login_required', 'permission_missing', 'proof_invalid',
-                    'proof_repeated', 'renewal_refused', 'server_refused', 'server_unavailable', 'session_too_large',
+                    'proof_limit_reached', 'proof_repeated', 'renewal_refused', 'server_refused', 'server_unavailable', 'session_too_large',
                     'store_unavailable', 'token_expired', 'token_invalid', 'try_again', 'webhook_invalid',
                 ],
                 array_column(ZitadelErrorCode::cases(), 'value'),

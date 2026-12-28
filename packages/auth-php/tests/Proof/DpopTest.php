@@ -15,6 +15,7 @@ use Zitadel\Auth\Credential\ZitadelSealer;
 use Zitadel\Auth\Credential\ZitadelSecret;
 use Zitadel\Auth\Failure\ZitadelAuthException;
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
+use Zitadel\Auth\Failure\ZitadelProofLimitReachedException;
 use Zitadel\Auth\Failure\ZitadelProofRepeatedException;
 use Zitadel\Auth\Failure\ZitadelStoreUnavailableException;
 use Zitadel\Auth\Internal\Dpop;
@@ -562,10 +563,73 @@ final class DpopTest extends TestCase
             }
         }
         $broken = self::createStub(ZitadelCacheInterface::class);
-        $broken->method('addIfAbsent')->willThrowException(ZitadelStoreUnavailableException::because(new \RuntimeException()));
+        $broken->method('addWithinLimit')->willThrowException(ZitadelStoreUnavailableException::because(new \RuntimeException()));
         $down = new ZitadelDPoPChecker(new ZitadelReplayGuard($broken), self::at(1_700_000_300));
         $this->expectException(ZitadelStoreUnavailableException::class);
         $down->check(self::proven($ahead), $claims);
+    }
+
+    public function testAUserHoldsALimitedNumberOfProofsRefusesTheNextProofOfThatUserAndClientOnly(): void
+    {
+        $sender = new ZitadelDPoPSender(DpopKeys::es256());
+        $clock = new ZitadelFixedClock(time());
+        $checker = new ZitadelDPoPChecker(self::replay($clock), $clock, maxProofsPerUser: 1);
+        $alice = self::user($sender->thumbprint, 'alice', 'web');
+        $used = self::proven($sender);
+        $checker->check($used, $alice);
+
+        try {
+            $checker->check(self::proven($sender), $alice);
+            self::fail('A proof over the limit passed.');
+        } catch (ZitadelProofLimitReachedException $e) {
+            self::assertSame(429, $e->errorCode->httpStatus());
+        }
+        self::assertSame('invalid_dpop_proof', self::outcome($checker, $used, $alice));
+        self::assertSame('ok', self::outcome($checker, self::proven($sender), self::user($sender->thumbprint, 'bob', 'web')));
+        self::assertSame('ok', self::outcome($checker, self::proven($sender), self::user($sender->thumbprint, 'alice', 'cli')));
+    }
+
+    public function testAUserHoldsALimitedNumberOfProofsCountsTokensWithoutASubjectAgainstTheirKey(): void
+    {
+        $sender = new ZitadelDPoPSender(DpopKeys::es256());
+        $clock = new ZitadelFixedClock(time());
+        $checker = new ZitadelDPoPChecker(self::replay($clock), $clock, maxProofsPerUser: 1);
+        $checker->check(self::proven($sender), self::bound($sender->thumbprint));
+        self::assertSame('ok', self::outcome($checker, self::proven($sender), self::user($sender->thumbprint, 'alice', 'web')));
+
+        $this->expectException(ZitadelProofLimitReachedException::class);
+        $checker->check(self::proven($sender), self::bound($sender->thumbprint));
+    }
+
+    public function testAUserHoldsALimitedNumberOfProofsDoesNotCountARefusedProof(): void
+    {
+        $sender = new ZitadelDPoPSender(DpopKeys::es256());
+        $clock = new ZitadelFixedClock(time());
+        $checker = new ZitadelDPoPChecker(self::replay($clock), $clock, maxProofsPerUser: 1);
+        $alice = self::user($sender->thumbprint, 'alice', 'web');
+
+        self::assertNotSame('ok', self::outcome($checker, self::proven($sender)->withMethod('PUT'), $alice));
+        self::assertSame('ok', self::outcome($checker, self::proven($sender), $alice));
+    }
+
+    public function testAUserHoldsALimitedNumberOfProofsFreesRoomWhenAProofExpires(): void
+    {
+        $clock = self::at(1_700_000_000);
+        $sender = new ZitadelDPoPSender(DpopKeys::es256(), $clock);
+        $checker = new ZitadelDPoPChecker(self::replay($clock), $clock, maxProofsPerUser: 1);
+        $alice = self::user($sender->thumbprint, 'alice', 'web');
+        $checker->check(self::proven($sender), $alice);
+        $clock->advance(new \DateInterval('PT301S'));
+
+        self::assertSame('ok', self::outcome($checker, self::proven($sender), $alice));
+    }
+
+    public function testAUserHoldsALimitedNumberOfProofsHolds5000ProofsByDefault(): void
+    {
+        $clock = self::at(1_700_000_000);
+
+        self::assertSame(5000, self::checker($clock)->maxProofsPerUser);
+        self::assertSame(7, new ZitadelDPoPChecker(self::replay($clock), $clock, maxProofsPerUser: 7)->maxProofsPerUser);
     }
 
     public function testDPoPNonce(): void
@@ -636,6 +700,8 @@ final class DpopTest extends TestCase
             }
         };
         $refused(static fn() => new ZitadelDPoPChecker($replay, $clock, window: new \DateInterval('PT6M')), 'wide window');
+        $refused(static fn() => new ZitadelDPoPChecker($replay, $clock, maxProofsPerUser: 0), 'a limit of no proofs');
+        $refused(static fn() => new ZitadelDPoPChecker($replay, $clock, maxProofsPerUser: -1), 'a negative limit');
         $refused(static fn() => new ZitadelDPoPChecker($replay, $clock, window: new \DateInterval('PT0S')), 'no window');
         foreach ([['none'], ['HS256'], []] as $algorithms) {
             $refused(static fn() => new ZitadelDPoPChecker($replay, $clock, $algorithms), 'algorithms');
@@ -681,6 +747,11 @@ final class DpopTest extends TestCase
     private static function bound(string $jkt): ZitadelClaims
     {
         return new ZitadelClaims($jkt === '' ? [] : ['cnf' => ['jkt' => $jkt]]);
+    }
+
+    private static function user(string $jkt, string $subject, string $client): ZitadelClaims
+    {
+        return new ZitadelClaims(['cnf' => ['jkt' => $jkt], 'sub' => $subject, 'client_id' => $client]);
     }
 
     /** A request with a fresh proof. */

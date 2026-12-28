@@ -54,6 +54,10 @@ final class ZitadelPdoCacheTest extends TestCase
             'INDEX zitadel_cache_expires_at',
             $this->plan($pdo, 'DELETE FROM zitadel_cache WHERE expires_at <= 1'),
         );
+        self::assertStringContainsString(
+            'INDEX zitadel_cache_owner',
+            $this->plan($pdo, "SELECT COUNT(*) FROM zitadel_cache WHERE owner = 'o' AND expires_at > 1"),
+        );
     }
 
     private function plan(\PDO $pdo, string $query): string
@@ -67,7 +71,8 @@ final class ZitadelPdoCacheTest extends TestCase
     private function database(): \PDO
     {
         $pdo = new \PDO('sqlite::memory:');
-        $pdo->exec('CREATE TABLE zitadel_cache (cache_key VARCHAR(255) PRIMARY KEY, value TEXT NOT NULL, expires_at BIGINT NOT NULL)');
+        $pdo->exec('CREATE TABLE zitadel_cache (cache_key VARCHAR(255) PRIMARY KEY, value TEXT NOT NULL, expires_at BIGINT NOT NULL, owner VARCHAR(255))');
+        $pdo->exec('CREATE INDEX zitadel_cache_owner ON zitadel_cache (owner, expires_at)');
 
         $pdo->exec('CREATE INDEX zitadel_cache_expires_at ON zitadel_cache (expires_at)');
 

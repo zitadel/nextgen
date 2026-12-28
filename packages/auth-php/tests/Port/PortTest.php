@@ -21,9 +21,11 @@ use Zitadel\Auth\Failure\ZitadelStoreUnavailableException;
 use Zitadel\Auth\Failure\ZitadelTryAgainException;
 use Zitadel\Auth\Internal\SystemClock;
 use Zitadel\Auth\Internal\Telemetry;
+use Zitadel\Auth\Port\ZitadelAddOutcome;
 use Zitadel\Auth\Port\ZitadelFileLocker;
 use Zitadel\Auth\Port\ZitadelHttp;
 use Zitadel\Auth\Port\ZitadelMemoryCache;
+use Zitadel\Auth\Port\ZitadelQuota;
 use Zitadel\Auth\Port\ZitadelServices;
 use Zitadel\Auth\Testkit\ZitadelFixedClock;
 use Zitadel\Auth\ZitadelAuthOptions;
@@ -127,6 +129,49 @@ final class PortTest extends TestCase
             $t->expectException(ZitadelConfigInvalidException::class);
             new ZitadelMemoryCache(0);
         }];
+    }
+
+    public function testMemoryCacheRefusesANewKeyAtTheLimitAndStillFindsAUsedOne(): void
+    {
+        $cache = new ZitadelMemoryCache(clock: new ZitadelFixedClock(1000));
+        $quota = new ZitadelQuota('alice', 2);
+
+        self::assertSame(ZitadelAddOutcome::Added, $cache->addWithinLimit('a', 10, $quota));
+        self::assertSame(ZitadelAddOutcome::Added, $cache->addWithinLimit('b', 10, $quota));
+        self::assertSame(ZitadelAddOutcome::OverLimit, $cache->addWithinLimit('c', 10, $quota));
+        self::assertSame(ZitadelAddOutcome::Present, $cache->addWithinLimit('a', 10, $quota));
+    }
+
+    public function testMemoryCacheDoesNotLimitAnotherOwner(): void
+    {
+        $cache = new ZitadelMemoryCache(clock: new ZitadelFixedClock(1000));
+        $cache->addWithinLimit('a', 10, new ZitadelQuota('alice', 1));
+
+        self::assertSame(ZitadelAddOutcome::Added, $cache->addWithinLimit('b', 10, new ZitadelQuota('bob', 1)));
+    }
+
+    public function testMemoryCacheFreesRoomAsKeysExpire(): void
+    {
+        $clock = new ZitadelFixedClock(1000);
+        $cache = new ZitadelMemoryCache(clock: $clock);
+        $quota = new ZitadelQuota('alice', 2);
+        $cache->addWithinLimit('a', 1, $quota);
+        $cache->addWithinLimit('b', 5, $quota);
+        $clock->advance(1);
+        self::assertSame(ZitadelAddOutcome::Added, $cache->addWithinLimit('c', 10, $quota));
+        self::assertSame(ZitadelAddOutcome::OverLimit, $cache->addWithinLimit('d', 10, $quota));
+        $clock->advance(4);
+        self::assertSame(ZitadelAddOutcome::Added, $cache->addWithinLimit('d', 10, $quota));
+    }
+
+    public function testMemoryCacheFailsClosedWhenTheWholeCacheIsFull(): void
+    {
+        $cache = new ZitadelMemoryCache(1, new ZitadelFixedClock(1000));
+        $quota = new ZitadelQuota('alice', 2);
+        $cache->addWithinLimit('a', 10, $quota);
+        $this->expectException(ZitadelStoreUnavailableException::class);
+
+        $cache->addWithinLimit('b', 10, $quota);
     }
 
     #[DataProvider('memoryLockerRunsOneAtATimeCases')]

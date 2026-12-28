@@ -8,7 +8,7 @@ import time
 from collections.abc import Callable, Iterator
 from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass, field
-from typing import Protocol, TypeVar
+from typing import Literal, Protocol, TypeVar
 
 from zitadel_auth.failure.failure import ZitadelAuthError, config_invalid
 from zitadel_auth.port.web import Transport, urllib_transport
@@ -17,14 +17,39 @@ from zitadel_auth.telemetry.telemetry import publish_cache
 T = TypeVar("T")
 
 
+@dataclass(frozen=True)
+class ZitadelQuota:
+    """Who a key counts against, and how many keys that owner can hold."""
+
+    owner: str
+    limit: int
+
+
+ZitadelAddOutcome = Literal["added", "present", "over_limit"]
+
+
 class ZitadelCache(Protocol):
-    """A cache that all processes of one application share."""
+    """A cache that all processes of one application share.
+
+    ``add_if_absent`` and ``add_within_limit`` are atomic.
+    """
 
     def get(self, key: str) -> str | None: ...
 
     def put(self, key: str, value: str, life_seconds: float) -> None: ...
 
     def add_if_absent(self, key: str, life_seconds: float) -> bool: ...
+
+    def add_within_limit(
+        self, key: str, life_seconds: float, quota: ZitadelQuota
+    ) -> ZitadelAddOutcome:
+        """Adds the key if it is absent and its owner holds fewer unexpired keys than the limit.
+
+        The checks and the add are one atomic step over all servers that share the cache. A key
+        that is present answers ``present``, also at the limit. An unexpired key is never removed
+        to make room.
+        """
+        ...
 
 
 class ZitadelClock(Protocol):
@@ -57,15 +82,28 @@ class _Entry:
     value: str
     until: float
     marker: bool = False
+    owner: str | None = None
+
+
+@dataclass
+class _Owned:
+    """The keys of one owner, and the earliest time at which one of them can expire."""
+
+    soonest: float
+    keys: set[str] = field(default_factory=set)
 
 
 class ZitadelMemoryCache:
-    """A cache of one process, with a limit. Replay markers are never evicted."""
+    """A cache of one process, with a limit. Replay markers are never evicted.
+
+    Keep ``max_entries`` well above the limit of one owner.
+    """
 
     def __init__(self, *, max_entries: int = 100_000, clock: ZitadelClock = system_clock) -> None:
         if type(max_entries) is not int or max_entries < 1:
             raise config_invalid("maxEntries")
         self._entries: dict[str, _Entry] = {}
+        self._owners: dict[str, _Owned] = {}
         self._max = max_entries
         self._clock = clock
         self._guard = threading.Lock()
@@ -77,7 +115,7 @@ class ZitadelMemoryCache:
 
     def put(self, key: str, value: str, life_seconds: float) -> None:
         with self._guard:
-            self._entries.pop(key, None)
+            self._delete(key)
             self._sweep()
             if len(self._entries) >= self._max:
                 self._evict_value()
@@ -87,23 +125,66 @@ class ZitadelMemoryCache:
         with self._guard:
             if self._live(key) is not None:
                 return False
-            self._sweep()
-            if len(self._entries) >= self._max:
-                raise ZitadelAuthError("store_unavailable")
-            self._entries[key] = _Entry("", self._clock.now() + life_seconds, marker=True)
+            self._mark(key, life_seconds)
             return True
+
+    def add_within_limit(
+        self, key: str, life_seconds: float, quota: ZitadelQuota
+    ) -> ZitadelAddOutcome:
+        with self._guard:
+            if self._live(key) is not None:
+                return "present"
+            if self._held(quota) >= quota.limit:
+                return "over_limit"
+            self._mark(key, life_seconds, quota.owner)
+            return "added"
+
+    def _mark(self, key: str, life_seconds: float, owner: str | None = None) -> None:
+        """Stores a marker, or refuses when the whole cache is full."""
+        self._sweep()
+        if len(self._entries) >= self._max:
+            raise ZitadelAuthError("store_unavailable")
+        until = self._clock.now() + life_seconds
+        self._entries[key] = _Entry("", until, marker=True, owner=owner)
+        if owner is not None:
+            owned = self._owners.setdefault(owner, _Owned(until))
+            owned.keys.add(key)
+            owned.soonest = min(owned.soonest, until)
+
+    def _held(self, quota: ZitadelQuota) -> int:
+        """The unexpired keys of the owner.
+
+        They are read one by one only when the limit is reached and one of them can have expired.
+        """
+        owned = self._owners.get(quota.owner)
+        if owned is None:
+            return 0
+        if len(owned.keys) >= quota.limit and owned.soonest <= self._clock.now():
+            left = [entry.until for key in list(owned.keys) if (entry := self._live(key))]
+            owned.soonest = min(left, default=owned.soonest)
+        return len(owned.keys)
+
+    def _delete(self, key: str) -> None:
+        """Drops an entry, also from the keys of its owner."""
+        entry = self._entries.pop(key, None)
+        if entry is None or entry.owner is None:
+            return
+        owned = self._owners[entry.owner]
+        owned.keys.discard(key)
+        if not owned.keys:
+            del self._owners[entry.owner]
 
     def _live(self, key: str) -> _Entry | None:
         entry = self._entries.get(key)
         if entry is not None and entry.until <= self._clock.now():
-            del self._entries[key]
+            self._delete(key)
             return None
         return entry
 
     def _evict_value(self) -> None:
         for key, entry in self._entries.items():
             if not entry.marker:
-                del self._entries[key]
+                self._delete(key)
                 return
         raise ZitadelAuthError("store_unavailable")
 
@@ -164,6 +245,15 @@ class _Counted:
         if not added and len(parts) > 2 and parts[1] == "replay":
             publish_cache(parts[2], "repeated")
         return added
+
+    def add_within_limit(
+        self, key: str, life_seconds: float, quota: ZitadelQuota
+    ) -> ZitadelAddOutcome:
+        outcome = self._cache.add_within_limit(key, life_seconds, quota)
+        parts = key.split(":")
+        if outcome == "present" and len(parts) > 2 and parts[1] == "replay":
+            publish_cache(parts[2], "repeated")
+        return outcome
 
 
 @dataclass(frozen=True)

@@ -12,3 +12,5 @@ except ZitadelAuthError as error:
 ```
 
 `temporary` tells that the same call can work later. `http_status` gives the status that a guard sends. No message holds a secret or a token.
+
+`proof_limit_reached` means that one user and client sent too many proofs. The answer is 429. It is temporary.

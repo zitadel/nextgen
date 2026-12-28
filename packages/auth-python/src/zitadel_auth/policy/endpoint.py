@@ -958,9 +958,9 @@ class ZitadelMcpEndpoint:
             added.add(name, value)
         if refusal is None:
             return None
-        if refusal.status == 503:
+        if refusal.status != 401:
             return self._response(
-                refuse(503, refusal.code, headers=[("retry-after", "5")]), refusal.code
+                refuse(refusal.status, refusal.code, headers=[("retry-after", "5")]), refusal.code
             )
         return self._refuse(401, refusal.code, {"error": refusal.name}, scheme)
 
