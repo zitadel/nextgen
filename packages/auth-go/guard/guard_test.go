@@ -328,6 +328,54 @@ func challenging(t *testing.T, code failure.ZitadelErrorCode) guard.ZitadelGuard
 	return api.Guard()
 }
 
+// accepting is a token verifier that takes every token for one caller.
+type accepting struct{ p dialect.ZitadelPrincipal }
+
+func (a accepting) Verify(context.Context, credential.ZitadelAccessToken, dialect.ZitadelExpectation) (dialect.ZitadelPrincipal, error) {
+	return a.p, nil
+}
+
+func TestTwoInstancesDoNotShareACaller(t *testing.T) {
+	t.Parallel()
+	ada, err := testkit.NewFakeUser("ada", testkit.WithTeam("acme"), testkit.WithRole("admin")).Session().Principal(dialect.NewV4())
+	if err != nil {
+		t.Fatal(err)
+	}
+	expect := guard.WithExpectation(dialect.ZitadelExpectation{})
+	first := guard.NewGuards(guard.ZitadelGuardParts{Verifier: accepting{ada}})
+	second := guard.NewGuards(guard.ZitadelGuardParts{Verifier: failing{err: failure.New(failure.CodeTokenInvalid)}})
+	firstReject, err := first.Reject(expect)
+	if err != nil {
+		t.Fatal(err)
+	}
+	secondReject, err := second.Reject(expect)
+	if err != nil {
+		t.Fatal(err)
+	}
+	secondRole, err := guard.NewRole(secondReject, "admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	mixed, err := guard.All(firstReject, secondRole)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w := serve(mixed, withBearer(get())); w.Code == http.StatusOK {
+		t.Error("the second instance reused the caller of the first", w.Code)
+	}
+	firstRole, err := guard.NewRole(firstReject, "admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	same, err := guard.All(firstReject, firstRole)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w := serve(same, withBearer(get())); w.Code != http.StatusOK {
+		t.Error(w.Code)
+	}
+}
+
 func TestBearerToken(t *testing.T) {
 	t.Parallel()
 	r := get()
