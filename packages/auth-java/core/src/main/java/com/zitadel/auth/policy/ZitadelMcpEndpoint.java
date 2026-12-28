@@ -193,6 +193,7 @@ public final class ZitadelMcpEndpoint {
         private Integer bodyLimit;
         private List<String> hosts;
         private List<String> origins;
+        private List<String> consentOrigins = List.of();
         private Boolean anonymousListing;
         private boolean visibleToEveryone;
         private boolean rulesPerRequest;
@@ -214,6 +215,8 @@ public final class ZitadelMcpEndpoint {
         public Options bodyLimit(int v) { bodyLimit = v; return this; }
         public Options hosts(String... v) { hosts = List.of(v); return this; }
         public Options origins(String... v) { origins = List.of(v); return this; }
+        /** Other https origins that a consent link may point to, besides the login server's. */
+        public Options consentOrigins(String... v) { consentOrigins = List.of(v); return this; }
         public Options anonymousListing(boolean v) { anonymousListing = v; return this; }
         public Options visibleToEveryone(boolean v) { visibleToEveryone = v; return this; }
         public Options rulesPerRequest(boolean v) { rulesPerRequest = v; return this; }
@@ -306,6 +309,14 @@ public final class ZitadelMcpEndpoint {
             }
             allowed.add(Urls.origin(origin));
         }
+        Set<String> consent = new LinkedHashSet<>();
+        for (String one : options.consentOrigins) {
+            String canonical = UrlQuestions.settingOrigin(one);
+            if (canonical == null) {
+                throw ZitadelAuthException.config("consentOrigins");
+            }
+            consent.add(canonical);
+        }
         if (options.audiences != null && options.audiences.stream()
                 .anyMatch(a -> !a.value().equals(options.resourceUrl.value()))) {
             // Every token for a shared audience works at each server that accepts it.
@@ -334,7 +345,7 @@ public final class ZitadelMcpEndpoint {
         this.hosts = (options.hosts != null ? options.hosts : List.of(Urls.host(url))).stream().map(this::hostOf)
                 .collect(Collectors.toSet());
         this.callers = options.callers != null ? options.callers : List.of(ZitadelPrincipalKind.USER);
-        this.questions = new UrlQuestions(auth, options.resourceUrl.value());
+        this.questions = new UrlQuestions(auth, options.resourceUrl.value(), consent);
     }
 
     public Function<ZitadelHttpRequest, ZitadelHttpResponse> serverCard(ZitadelServerCard card) {
@@ -351,6 +362,12 @@ public final class ZitadelMcpEndpoint {
     public Asked askUrl(ZitadelPrincipal principal, String tool, Map<String, Object> arguments, boolean opensLinks,
             ZitadelUrlQuestion question) {
         return questions.ask(principal, tool, arguments, opensLinks, question);
+    }
+
+    /** Offers the consent link of a {@code consent_required} refusal. The library never fetches the link. */
+    public Asked askConsent(ZitadelPrincipal principal, String tool, Map<String, Object> arguments, boolean opensLinks,
+            ZitadelAuthException error) {
+        return questions.askConsent(principal, tool, arguments, opensLinks, error);
     }
 
     /** Call it on the page of a question. */

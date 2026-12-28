@@ -188,6 +188,10 @@ public final class ZitadelTokenClient {
         if (response.ok() && (parsed != null || empty)) {
             return parsed == null ? Map.of() : parsed;
         }
+        if (parsed != null && "consent_required".equals(parsed.get("error"))) {
+            throw ZitadelAuthException.consentRequired(parsed.get("consent_url") instanceof String u ? u : null,
+                    parsed.get("cause") instanceof String c ? c : null, null);
+        }
         boolean down = response.status() >= 500 || response.status() == 429 || response.ok();
         throw new ZitadelAuthException(
                 down ? ZitadelErrorCode.SERVER_UNAVAILABLE : ZitadelErrorCode.SERVER_REFUSED, null, null, null,

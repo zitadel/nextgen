@@ -150,6 +150,17 @@ class TokenTest {
     }
 
     @Test
+    void aConsentRefusalKeepsTheLinkAndTheCause() {
+        issuer.answer("/token", 400, Json.write(Map.of("error", "consent_required",
+                "consent_url", "https://zitadel.example.com/consent?id=1", "cause", "terms")));
+        var source = auth(false).tokens().service(null, ZitadelResourceUrl.of("https://api.example.com"), null, null);
+        var error = assertThrows(ZitadelAuthException.class, () -> source.token());
+        assertEquals("https://zitadel.example.com/consent?id=1", error.consentUrl());
+        assertEquals("terms", error.consentCause());
+        assertFalse(error.getMessage().contains("https://"));
+    }
+
+    @Test
     void serviceTokensAreCachedUntilTheyExpire() {
         var tokens = auth(false).tokens();
         var resource = ZitadelResourceUrl.of("https://api.example.com");

@@ -66,6 +66,10 @@ The subject is always the caller. `authzen` builds the decider with the default 
 
 The endpoint only checks what the mapping names. If the mapping names a list, the tool must still make sure that the to-do is in that list.
 
+## Ask for consent
+
+When a token exchange is refused with `consent_required`, the error carries `consentUrl()` and `consentCause()`. Pass it to `askConsent(principal, tool, arguments, opensLinks, error)` from a tool, which answers with an MCP URL elicitation for a client that opens links, and with text that holds no link for one that does not. The link must be on the login server's origin or on one listed in the `consentOrigins` option; any other link, an http link or a link with user information is refused, and the library never fetches it. Retry the tool call after the user has consented. The consent page on the login server must check that its signed-in user is the one that the link was made for.
+
 ## Sender-bound tokens (DPoP)
 
 ```java
