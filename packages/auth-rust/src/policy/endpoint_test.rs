@@ -598,6 +598,7 @@ mod gate {
         Nobody,
         Ada,
         Boss,
+        Owner,
         Forged,
         Garbage,
     }
@@ -618,12 +619,14 @@ mod gate {
         let user = |name: &str| ZitadelFakeUser::new(name).team("acme");
         let boss = user("boss")
             .role("owner", "acme")
+            .role("admin", "acme")
             .mfa()
             .scope("todos:delete");
         let token = match caller {
             Caller::Nobody => None,
             Caller::Ada => Some(world.token_of(&user("ada")).await),
             Caller::Boss => Some(world.token_of(&boss).await),
+            Caller::Owner => Some(world.token_of(&user("owner").role("owner", "acme")).await),
             Caller::Forged => Some(format!("{}x", world.token_of(&user("ada")).await)),
             Caller::Garbage => Some("bad".to_owned()),
         };
@@ -669,6 +672,11 @@ mod gate {
     #[tokio::test]
     async fn a_held_role() {
         check(Caller::Boss, bare_call("admin"), 200, "caller=boss").await;
+    }
+
+    #[tokio::test]
+    async fn one_of_two_roles_is_refused() {
+        check(Caller::Owner, bare_call("admin"), 403, "").await;
     }
 
     #[tokio::test]
