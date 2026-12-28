@@ -104,6 +104,15 @@ final class TransportTest extends TestCase
         $transport->send(new Request('GET', 'https://public.example.com'));
     }
 
+    public function testHoldsTheTimeLimitOfABoundedTransportForATrustedHost(): void
+    {
+        $client = new ZitadelScriptedTransport(static fn(): Response => new Response(200, [], 'ok'));
+        $transport = new Transport(ZitadelHttp::from($client, new Psr17Factory()), ['pdp.test'], timeout: 0.0, bounded: true);
+        $this->expectException(ZitadelServerUnavailableException::class);
+
+        $transport->send(new Request('GET', 'https://pdp.test'));
+    }
+
     public function testReadsTheHeadOfAnAnswerAndLeavesTheBody(): void
     {
         $stream = self::answer("HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 200 OK\r\nX-A: b\r\n\r\nbody");

@@ -36,6 +36,7 @@ final readonly class ZitadelLogout
     private string $stateName;
 
     /**
+     * @param ZitadelClientId|null $clientId not used by the hosted mode
      * @param string|null $returnUrl the registered address that ZITADEL sends the browser back to
      */
     public function __construct(
@@ -43,7 +44,7 @@ final readonly class ZitadelLogout
         private ZitadelTokenClient $tokens,
         private ZitadelUserSessionSourceInterface $sessions,
         private ?ZitadelSealer $sealer,
-        private ZitadelClientId $clientId,
+        private ?ZitadelClientId $clientId,
         private ?string $returnUrl = null,
         private string $defaultReturnTo = '/',
         private bool $secure = true,
@@ -99,7 +100,8 @@ final readonly class ZitadelLogout
 
             return new ZitadelRedirect($local, $cookies);
         }
-        $query = ['id_token_hint' => $idToken->reveal(), 'client_id' => $this->clientId->value];
+        $client = $this->clientId ?? throw new ZitadelConfigInvalidException('clientId', 'is required for logout at ZITADEL');
+        $query = ['id_token_hint' => $idToken->reveal(), 'client_id' => $client->value];
         $state = Base64Url::encode(new Randomizer($this->services->random)->getBytes(32));
         $query['post_logout_redirect_uri'] = $this->returnUrl
             ?? throw new ZitadelConfigInvalidException('redirectUrl', 'is required for logout at ZITADEL');

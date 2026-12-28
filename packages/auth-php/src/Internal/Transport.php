@@ -16,7 +16,8 @@ use Zitadel\Auth\Port\ZitadelHttp;
  * The one way out: it checks the address, sends, refuses redirects and limits the answer.
  *
  * A host that is not trusted is reached by `PinnedClient`. The time limit and the redirect policy
- * of a trusted host belong to the PSR-18 client of the application.
+ * of a trusted host belong to the PSR-18 client of the application, unless the transport is
+ * `bounded`.
  *
  * @internal
  */
@@ -35,6 +36,8 @@ final readonly class Transport
      * @param (\Closure(string): list<string>)|null $resolve gives the addresses of a host name
      * @param (\Closure(RequestInterface, string): ResponseInterface)|null $connect sends a request
      *                                  to a checked address
+     * @param bool $bounded whether the total time limit holds for a trusted host too, such as for
+     *                      one that only wraps the client of a host that is not trusted
      */
     public function __construct(
         public ZitadelHttp $http,
@@ -42,14 +45,20 @@ final readonly class Transport
         ?\Closure $resolve = null,
         ?\Closure $connect = null,
         private float $timeout = self::TIMEOUT_SECONDS,
+        private bool $bounded = false,
     ) {
         $this->pinned = new PinnedClient($http, $resolve, $connect);
+    }
+
+    public function trusts(string $host): bool
+    {
+        return in_array($host, $this->trustedHosts, true);
     }
 
     /** The client that may reach the host. */
     public function client(string $host): ClientInterface
     {
-        return in_array($host, $this->trustedHosts, true) ? $this->http->client : $this->pinned;
+        return $this->trusts($host) ? $this->http->client : $this->pinned;
     }
 
     /**
@@ -76,7 +85,7 @@ final readonly class Transport
     public function send(RequestInterface $request): array
     {
         $host = $request->getUri()->getHost();
-        $deadline = in_array($host, $this->trustedHosts, true) ? INF : microtime(true) + $this->timeout;
+        $deadline = $this->trusts($host) && !$this->bounded ? INF : microtime(true) + $this->timeout;
         try {
             $response = $this->client($host)->sendRequest($request);
         } catch (ClientExceptionInterface $e) {

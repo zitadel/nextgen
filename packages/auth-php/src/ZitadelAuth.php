@@ -185,7 +185,7 @@ final class ZitadelAuth
                 $this->tokenClient,
                 $this->hostedSource,
                 null,
-                $client ?? throw new ZitadelConfigInvalidException('clientId', 'is required for logout'),
+                $client,
                 defaultReturnTo: $config->defaultReturnTo,
                 app: $redirectUrl,
             );

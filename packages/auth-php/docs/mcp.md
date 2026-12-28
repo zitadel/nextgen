@@ -155,6 +155,7 @@ Expressions start with `$` and select from `token` and `params`. Give another `Z
 
 The decider speaks AuthZEN 1.0. There is no separate OpenFGA client: for an OpenFGA server, build the decider with its AuthZEN address and `idEncoding: ZitadelIdEncoding::OpenFga`, and pass it as `decider`, as `examples/mcp` does.
 
+- An ID that is a number must be a whole number up to 2^53-1. A fraction or a larger number is refused, and so is a message with a number that a 64-bit floating point reader would change, so the ID that is checked is the one your tool reads. Send such an ID as a string.
 - An entry with a COAZ mapping needs a decider, from `authzen` or `decider`. Without one, the endpoint answers 500.
 - A public entry with a COAZ mapping still needs a token.
 
