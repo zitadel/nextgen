@@ -163,7 +163,9 @@ export class ZitadelDiscovery {
     options?: ZitadelCallOptions,
   ): Promise<ZitadelServerMetadata> {
     const key = `zitadel:metadata:${issuer}`;
-    const entry = kept(await this.#services.cache.get(key, options));
+    const entry = kept(
+      await this.#tolerate(this.#services.cache.get(key, options), undefined, options),
+    );
     const old = entry && parseServerMetadata(entry.document, issuer);
     if (entry !== undefined && entry.until > this.#now()) {
       return old as ZitadelServerMetadata;
@@ -171,7 +173,11 @@ export class ZitadelDiscovery {
     const gate = `zitadel:metadata-retry:${issuer}`;
     if (
       old !== undefined &&
-      !(await this.#services.cache.addIfAbsent(gate, retrySeconds, options))
+      !(await this.#tolerate(
+        this.#services.cache.addIfAbsent(gate, retrySeconds, options),
+        true,
+        options,
+      ))
     ) {
       return old;
     }
@@ -185,9 +191,19 @@ export class ZitadelDiscovery {
         return old;
       }
       if (old !== undefined && outcome.invalid) {
-        await this.#services.cache.put(key, "{}", 1, options);
+        await this.#tolerate(this.#services.cache.put(key, "{}", 1, options), undefined, options);
       }
       throw error;
+    }
+  }
+
+  // A cache that fails holds nothing and takes nothing.
+  async #tolerate<T>(work: Promise<T>, otherwise: T, options?: ZitadelCallOptions): Promise<T> {
+    try {
+      return await work;
+    } catch {
+      options?.signal?.throwIfAborted();
+      return otherwise;
     }
   }
 
@@ -240,7 +256,8 @@ export class ZitadelDiscovery {
             : new ZitadelAuthError("server_unavailable", {}, { cause });
         }
         const entry: Kept = { until: this.#now() + freshSeconds, document };
-        await this.#services.cache.put(key, JSON.stringify(entry), keptSeconds, options);
+        const stored = this.#services.cache.put(key, JSON.stringify(entry), keptSeconds, options);
+        await this.#tolerate(stored, undefined, options);
         return metadata;
       }
       down ||= response.status >= 500 || response.status === 429;

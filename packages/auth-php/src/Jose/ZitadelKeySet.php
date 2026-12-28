@@ -10,6 +10,7 @@ use Zitadel\Auth\Failure\ZitadelServerUnavailableException;
 use Zitadel\Auth\Failure\ZitadelTokenInvalidException;
 use Zitadel\Auth\Identifier\ZitadelKeyId;
 use Zitadel\Auth\Internal\Json;
+use Zitadel\Auth\Internal\LenientCache;
 use Zitadel\Auth\Internal\Telemetry;
 use Zitadel\Auth\Internal\Transport;
 use Zitadel\Auth\Metadata\ZitadelDiscovery;
@@ -31,6 +32,8 @@ final readonly class ZitadelKeySet
     private const int STALE_SECONDS = 600;
     private const int REFRESH_SECONDS = 30;
 
+    private readonly LenientCache $cache;
+
     /**
      * @param list<string> $allowedPrivateHosts hosts that can have a private address
      * @param list<ZitadelPublicKey> $fixed keys given by hand; then `jwks_uri` is never read
@@ -38,10 +41,12 @@ final readonly class ZitadelKeySet
     public function __construct(
         private ZitadelDiscovery $discovery,
         private ZitadelHttp $http,
-        private ZitadelCacheInterface $cache,
+        ZitadelCacheInterface $cache,
         private array $allowedPrivateHosts = [],
         private array $fixed = [],
-    ) {}
+    ) {
+        $this->cache = new LenientCache($cache);
+    }
 
     /**
      * The first key that fits.
@@ -184,6 +189,16 @@ final readonly class ZitadelKeySet
         return $body;
     }
 
+    /** @param array<string, mixed> $jwk */
+    private static function verifies(array $jwk): bool
+    {
+        if (!array_key_exists('key_ops', $jwk)) {
+            return true;
+        }
+
+        return is_array($jwk['key_ops']) && in_array('verify', $jwk['key_ops'], true);
+    }
+
     /**
      * @return list<ZitadelPublicKey> the keys of the set that sign with the algorithm under the
      *                                key ID; an RSA key that names no algorithm signs RS256 only
@@ -195,7 +210,7 @@ final readonly class ZitadelKeySet
         foreach (is_array($keys) ? $keys : [] as $entry) {
             $jwk = Json::map($entry);
             if (
-                $jwk !== null && ($jwk['use'] ?? null) !== 'enc'
+                $jwk !== null && ($jwk['use'] ?? null) !== 'enc' && self::verifies($jwk)
                 && ($keyId === null || in_array($jwk['kid'] ?? null, [null, '', $keyId->value], true))
             ) {
                 if (($jwk['kty'] ?? null) === 'RSA') {

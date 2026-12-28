@@ -135,7 +135,26 @@ class KeysetTest {
     private static List<String> unusable() {
         var jwk = new LinkedHashMap<>(TestKeys.signer().publicKey().jwk());
         jwk.put("use", "enc");
-        return List.of("{\"keys\":[]}", "{}", Json.write(Map.of("keys", List.of(jwk, Map.of("kty", "new")))));
+        return List.of("{\"keys\":[]}", "{}", Json.write(Map.of("keys", List.of(jwk, Map.of("kty", "new")))),
+                Json.write(Map.of("keys", List.of(withOps("no", "sign")))));
+    }
+
+    private static Map<String, Object> withOps(String kid, String operation) {
+        var jwk = new LinkedHashMap<>(TestKeys.signer().publicKey().jwk());
+        jwk.remove("key_ops");
+        jwk.put("kid", kid);
+        if (operation != null) {
+            jwk.put("key_ops", List.of(operation));
+        }
+        return jwk;
+    }
+
+    @Test
+    void skipsAKeyWhoseKeyOpsLacksVerify() {
+        served.set(Json.write(Map.of("keys",
+                List.of(withOps("no", "sign"), withOps("yes", "verify"), withOps("plain", null)))));
+        var found = set(serving(), new ZitadelMemoryCache(10, clock)).keys(null);
+        assertEquals(List.of("yes", "plain"), found.stream().map(k -> k.keyId().value()).toList());
     }
 
     private static final String CACHE_KEY = "zitadel:keys:https://id.example.com/keys";

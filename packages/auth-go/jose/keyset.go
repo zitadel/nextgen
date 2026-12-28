@@ -285,6 +285,11 @@ func parseKeys(raw []byte) ([]ZitadelPublicKey, error) {
 		if json.Unmarshal(item, &members) != nil || members["use"] == "enc" {
 			continue
 		}
+		if ops, found := members["key_ops"]; found {
+			if list, _ := ops.([]any); !slices.Contains(list, any("verify")) {
+				continue
+			}
+		}
 		public, ok := jwk.Parse(members)
 		if !ok {
 			continue

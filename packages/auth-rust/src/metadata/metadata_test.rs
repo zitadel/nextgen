@@ -279,6 +279,49 @@ mod old_copy {
     }
 }
 
+mod failing_cache {
+    use super::*;
+    use crate::port::{ZitadelAddOutcome, ZitadelCache, ZitadelQuota};
+    use bytes::Bytes;
+
+    struct Failing;
+
+    #[async_trait::async_trait]
+    impl ZitadelCache for Failing {
+        async fn get(&self, _: &str) -> Result<Option<Bytes>> {
+            Err(ZitadelAuthError::unavailable())
+        }
+        async fn put(&self, _: &str, _: Bytes, _: Duration) -> Result<()> {
+            Err(ZitadelAuthError::unavailable())
+        }
+        async fn add_if_absent(&self, _: &str, _: Duration) -> Result<bool> {
+            Err(ZitadelAuthError::unavailable())
+        }
+        async fn add_within_limit(
+            &self,
+            _: &str,
+            _: Duration,
+            _: &ZitadelQuota,
+        ) -> Result<ZitadelAddOutcome> {
+            Err(ZitadelAuthError::unavailable())
+        }
+    }
+
+    #[tokio::test]
+    async fn counts_as_empty_and_takes_nothing() {
+        let transport = ZitadelScriptedTransport::default();
+        let body = json!({"issuer": ISSUER, "token_endpoint": "https://id.example.com/token"});
+        transport.answer(200, &body);
+        transport.answer(200, &body);
+        let mut services = services(transport.clone(), ZitadelFixedClock::at(1000));
+        services.cache = Arc::new(Failing);
+        let discovery = ZitadelDiscovery::new(ISSUER.parse().unwrap(), services);
+        discovery.metadata().await.unwrap();
+        discovery.metadata().await.unwrap();
+        assert_eq!(transport.requests().len(), 2);
+    }
+}
+
 fn json_metadata() -> serde_json::Value {
     serde_json::json!({ "cases": serde_json::Value::Array(vec![serde_json::json!({ "name": serde_json::Value::from("v4"), "issuer": serde_json::Value::from("https://zitadel.example.com"), "document": serde_json::json!({ "issuer": serde_json::Value::from("https://zitadel.example.com"), "authorization_endpoint": serde_json::Value::from("https://zitadel.example.com/oauth/v2/authorize"), "token_endpoint": serde_json::Value::from("https://zitadel.example.com/oauth/v2/token"), "jwks_uri": serde_json::Value::from("https://zitadel.example.com/oauth/v2/keys"), "introspection_endpoint": serde_json::Value::from("https://zitadel.example.com/oauth/v2/introspect"), "end_session_endpoint": serde_json::Value::from("https://zitadel.example.com/oidc/v1/end_session") }), "error": serde_json::Value::Null }), serde_json::json!({ "name": serde_json::Value::from("v5"), "issuer": serde_json::Value::from("https://zitadel.example.com/project"), "document": serde_json::json!({ "issuer": serde_json::Value::from("https://zitadel.example.com/project"), "authorization_endpoint": serde_json::Value::from("https://zitadel.example.com/project/oauth/v2/authorize"), "token_endpoint": serde_json::Value::from("https://zitadel.example.com/project/oauth/v2/token"), "jwks_uri": serde_json::Value::from("https://zitadel.example.com/project/oauth/v2/keys"), "authorization_response_iss_parameter_supported": serde_json::Value::Bool(true), "client_id_metadata_document_supported": serde_json::Value::Bool(true), "code_challenge_methods_supported": serde_json::Value::Array(vec![serde_json::Value::from("S256")]) }), "error": serde_json::Value::Null }), serde_json::json!({ "name": serde_json::Value::from("loopback"), "issuer": serde_json::Value::from("http://localhost:8080"), "document": serde_json::json!({ "issuer": serde_json::Value::from("http://localhost:8080"), "authorization_endpoint": serde_json::Value::from("http://localhost:8080/oauth/v2/authorize"), "token_endpoint": serde_json::Value::from("http://localhost:8080/oauth/v2/token"), "jwks_uri": serde_json::Value::from("http://localhost:8080/oauth/v2/keys") }), "error": serde_json::Value::Null }), serde_json::json!({ "name": serde_json::Value::from("other issuer"), "issuer": serde_json::Value::from("https://zitadel.example.com"), "document": serde_json::json!({ "issuer": serde_json::Value::from("https://zitadel.example.com/"), "authorization_endpoint": serde_json::Value::from("https://zitadel.example.com//oauth/v2/authorize"), "token_endpoint": serde_json::Value::from("https://zitadel.example.com//oauth/v2/token"), "jwks_uri": serde_json::Value::from("https://zitadel.example.com//oauth/v2/keys") }), "error": serde_json::Value::from("issuer_mismatch") }), serde_json::json!({ "name": serde_json::Value::from("plain endpoint"), "issuer": serde_json::Value::from("https://zitadel.example.com"), "document": serde_json::json!({ "issuer": serde_json::Value::from("https://zitadel.example.com"), "authorization_endpoint": serde_json::Value::from("https://zitadel.example.com/oauth/v2/authorize"), "token_endpoint": serde_json::Value::from("http://zitadel.example.com/token"), "jwks_uri": serde_json::Value::from("https://zitadel.example.com/oauth/v2/keys") }), "error": serde_json::Value::from("server_refused") }), serde_json::json!({ "name": serde_json::Value::from("not an object"), "issuer": serde_json::Value::from("https://zitadel.example.com"), "document": serde_json::Value::Array(vec![serde_json::Value::from(1)]), "error": serde_json::Value::from("server_refused") })]) })
 }

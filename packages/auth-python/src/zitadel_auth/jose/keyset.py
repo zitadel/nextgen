@@ -35,7 +35,9 @@ def _public_keys(text: str) -> tuple[ZitadelPublicKey, ...]:
                     str(jwk.get("crv"))
                 )
             )
-        if name is None or jwk.get("use") == "enc":
+        ops = jwk.get("key_ops", ["verify"])
+        verifies = isinstance(ops, list) and "verify" in ops
+        if name is None or jwk.get("use") == "enc" or not verifies:
             continue
         kid = jwk.get("kid")
         found.append(ZitadelPublicKey(jwk, name, kid if isinstance(kid, str) and kid else None))

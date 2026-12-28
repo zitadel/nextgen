@@ -131,7 +131,25 @@ public class KeysetTest
     {
         var jwk = Signer.PublicKey().Jwk.DeepClone().AsObject();
         jwk["use"] = "enc";
-        return ["""{"keys":[]}""", "{}", new JsonObject { ["keys"] = new JsonArray(jwk, new JsonObject { ["kty"] = "new" }) }.ToJsonString()];
+        return ["""{"keys":[]}""", "{}", new JsonObject { ["keys"] = new JsonArray(jwk, new JsonObject { ["kty"] = "new" }) }.ToJsonString(),
+            new JsonObject { ["keys"] = new JsonArray(WithOps("no", "sign")) }.ToJsonString()];
+    }
+
+    private static JsonObject WithOps(string kid, string? operation)
+    {
+        var jwk = Signer.PublicKey().Jwk.DeepClone().AsObject();
+        jwk.Remove("key_ops");
+        jwk["kid"] = kid;
+        if (operation is not null) jwk["key_ops"] = new JsonArray(operation);
+        return jwk;
+    }
+
+    [Fact]
+    public async Task SkipsAKeyWhoseKeyOpsLacksVerify()
+    {
+        var keys = new JsonArray(WithOps("no", "sign"), WithOps("yes", "verify"), WithOps("plain", null));
+        var server = new Server { Body = new JsonObject { ["keys"] = keys }.ToJsonString() };
+        Assert.Equal(["yes", "plain"], (await server.Set().KeysAsync()).Select(k => k.KeyId!.Value.Value));
     }
 
     private const string CacheKey = "zitadel:keys:https://a.example/keys";

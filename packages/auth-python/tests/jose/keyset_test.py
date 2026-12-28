@@ -109,7 +109,21 @@ def _a_known_key_does_not_wait() -> None:
 
 def _unusable() -> list[dict[str, Any]]:
     jwk = fake_signer("e").public_key().jwk
-    return [{"keys": []}, {}, {"keys": [{**jwk, "use": "enc"}, {"kty": "new"}]}]
+    encryption = {"keys": [{**jwk, "use": "enc"}, {"kty": "new"}]}
+    return [{"keys": []}, {}, encryption, {"keys": [{**jwk, "key_ops": ["sign"]}]}]
+
+
+def test_KeySetLoad_skips_a_key_whose_key_ops_lacks_verify() -> None:
+    jwk = fake_signer("e").public_key().jwk
+    plain = {k: v for k, v in jwk.items() if k != "key_ops"}
+    entries = [
+        {**plain, "kid": "no", "key_ops": ["sign"]},
+        {**plain, "kid": "yes", "key_ops": ["verify"]},
+        {**plain, "kid": "plain"},
+    ]
+    keys, _, _ = _setup([answer({"keys": entries})])
+    found = keys.keys()
+    assert [k.key_id for k in found] == ["yes", "plain"]
 
 
 def test_KeySetUnavailable_keeps_the_keys_for_an_answer_without_a_usable_key() -> None:

@@ -240,13 +240,42 @@ mod key_set_caches_and_limits_requests {
     }
 }
 
-fn unusable() -> [Value; 3] {
+fn with_ops(kid: &str, operation: Option<&str>) -> Value {
+    let mut jwk = ec_signer().public_key().to_jwk();
+    jwk["kid"] = kid.into();
+    jwk.as_object_mut().unwrap().remove("key_ops");
+    if let Some(operation) = operation {
+        jwk["key_ops"] = json!([operation]);
+    }
+    jwk
+}
+
+#[tokio::test]
+async fn a_key_whose_key_ops_lacks_verify_is_skipped() {
+    let transport = ZitadelScriptedTransport::default();
+    let keys = [
+        with_ops("no", Some("sign")),
+        with_ops("yes", Some("verify")),
+        with_ops("plain", None),
+    ];
+    transport.answer(200, &json!({ "keys": keys }));
+    let set = ZitadelKeySet::remote(url(), services(transport, ZitadelFixedClock::at(1000)));
+    let found = set.matching(None, "ES256").await.unwrap();
+    let ids: Vec<_> = found
+        .iter()
+        .filter_map(|key| key.key_id().map(ZitadelKeyId::as_str))
+        .collect();
+    assert_eq!(ids, ["yes", "plain"]);
+}
+
+fn unusable() -> [Value; 4] {
     let mut jwk = ec_signer().public_key().to_jwk();
     jwk["use"] = "enc".into();
     [
         json!({"keys": []}),
         json!({}),
         json!({"keys": [jwk, {"kty": "new"}]}),
+        json!({"keys": [with_ops("no", Some("sign"))]}),
     ]
 }
 

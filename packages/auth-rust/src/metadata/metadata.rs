@@ -168,9 +168,9 @@ impl ZitadelDiscovery {
             return Ok(Arc::clone(given));
         }
         let key = format!("zitadel:metadata:{}", self.issuer);
-        let Some(old) = self.cached(&key).await? else {
+        let Some(old) = self.cached(&key).await else {
             let _one = self.fetching.lock().await;
-            return match self.cached(&key).await? {
+            return match self.cached(&key).await {
                 Some(found) if found.until > self.services.unix_now() => {
                     Ok(Arc::new(found.document))
                 }
@@ -181,12 +181,8 @@ impl ZitadelDiscovery {
             return Ok(Arc::new(old.document));
         }
         let gate = format!("zitadel:metadata-retry:{}", self.issuer);
-        if !self
-            .services
-            .cache
-            .add_if_absent(&gate, Self::RETRY)
-            .await?
-        {
+        let added = self.services.cache.add_if_absent(&gate, Self::RETRY).await;
+        if !added.unwrap_or(true) {
             return Ok(Arc::new(old.document));
         }
         match self.refresh(&key).await {
@@ -194,22 +190,23 @@ impl ZitadelDiscovery {
             Err(error) if error.is_temporary() => Ok(Arc::new(old.document)),
             Err(error) => {
                 let empty = Bytes::from_static(b"{}");
-                self.services
-                    .cache
-                    .put(&key, empty, Duration::from_secs(1))
-                    .await?;
+                self.put(&key, empty, Duration::from_secs(1)).await;
                 Err(error)
             }
         }
     }
 
-    async fn cached(&self, key: &str) -> Result<Option<Cached>> {
-        Ok(self
-            .services
-            .cache
-            .get(key)
-            .await?
-            .and_then(|bytes| serde_json::from_slice(&bytes).ok()))
+    /// A cache that fails holds nothing.
+    async fn cached(&self, key: &str) -> Option<Cached> {
+        let bytes = self.services.cache.get(key).await.ok().flatten()?;
+        serde_json::from_slice(&bytes).ok()
+    }
+
+    /// A cache that fails takes nothing.
+    async fn put(&self, key: &str, value: Bytes, life: Duration) {
+        if let Err(error) = self.services.cache.put(key, value, life).await {
+            tracing::warn!(code = %error.code(), "the metadata was not cached");
+        }
     }
 
     async fn refresh(&self, key: &str) -> Result<Arc<ZitadelServerMetadata>> {
@@ -219,10 +216,7 @@ impl ZitadelDiscovery {
             document: document.clone(),
         };
         let bytes = serde_json::to_vec(&value).unwrap_or_default();
-        self.services
-            .cache
-            .put(key, bytes.into(), Self::KEEP)
-            .await?;
+        self.put(key, bytes.into(), Self::KEEP).await;
         Ok(Arc::new(document))
     }
 
