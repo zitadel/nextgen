@@ -960,7 +960,9 @@ class ZitadelMcpEndpoint:
         if status == 401 or values is not None:
             challenge = binding_challenges(fields, scheme, self._options.proofs)
             if bound:
-                challenge = [c for c in challenge if c.scheme == "DPoP"]
+                challenge = [
+                    replace(c, **fields, scheme="DPoP") for c in challenge if c.scheme == "DPoP"
+                ]
         return self._response(
             refuse(status, code, challenge=challenge, problem_details=status == 500), code
         )

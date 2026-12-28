@@ -3,7 +3,8 @@ from typing import Any
 import pytest
 import vectors
 
-from zitadel_auth.policy.policy import arg, coaz, create, roles, scopes
+from zitadel_auth.failure.failure import ZitadelAuthError
+from zitadel_auth.policy.policy import arg, coaz, create, parse_policy, roles, scopes
 
 _FILE = vectors.load("policy")
 _NAMES = {"visibleToEveryone": "visible_to_everyone"}
@@ -34,3 +35,37 @@ def test_PolicyVectors(case: dict) -> None:
         assert scopes(*helper["scopes"]) == case["meta"]
     elif "coaz" in helper:
         assert coaz(*[text(one) for one in helper["coaz"]]) == case["meta"]
+
+
+def test_ParseRule() -> None:
+    rule = parse_policy(create(roles=["admin"], callers=["service"])["com.zitadel/access"])
+    assert rule.roles == ("admin",) and rule.callers == ("service",)
+    for value in (
+        {"rols": ["a"]},
+        {"public": "false"},
+        {"roles": [""]},
+        {"login": {"maxAgeSeconds": 0}},
+        {"callers": []},
+        {"callers": ["robot"]},
+        {"public": True, "roles": ["a"]},
+        "public",
+        None,
+    ):
+        with pytest.raises(ZitadelAuthError):
+            parse_policy(value)
+
+
+def test_RuleWritesTheVisibility() -> None:
+    for everyone in (True, False):
+        want = {"com.zitadel/access": {"visibleToEveryone": everyone}}
+        assert create(visible_to_everyone=everyone) == want
+
+
+def test_RuleWritesTheProof() -> None:
+    assert create(proof="dpop") == {"com.zitadel/access": {"proof": "dpop"}}
+    assert parse_policy(create(proof="dpop")["com.zitadel/access"]).proof == "dpop"
+    for bad in ("mtls", "", "DPoP", True):
+        with pytest.raises(ZitadelAuthError):
+            parse_policy({"proof": bad})
+    with pytest.raises(ZitadelAuthError):
+        parse_policy({"public": True, "proof": "dpop"})
