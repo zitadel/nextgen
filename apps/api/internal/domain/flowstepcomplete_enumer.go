@@ -32,9 +32,12 @@ func _FlowStepCompleteNoOp() {
 var _FlowStepCompleteValues = []FlowStepComplete{FlowStepCompleteRedirect, FlowStepCompleteShow}
 
 var _FlowStepCompleteNameToValueMap = map[string]FlowStepComplete{
-	_FlowStepCompleteName[0:8]:       FlowStepCompleteRedirect,
+	_FlowStepCompleteName[0:8]:  FlowStepCompleteRedirect,
+	_FlowStepCompleteName[8:12]: FlowStepCompleteShow,
+}
+
+var _FlowStepCompleteLowerNameToValueMap = map[string]FlowStepComplete{
 	_FlowStepCompleteLowerName[0:8]:  FlowStepCompleteRedirect,
-	_FlowStepCompleteName[8:12]:      FlowStepCompleteShow,
 	_FlowStepCompleteLowerName[8:12]: FlowStepCompleteShow,
 }
 
@@ -50,7 +53,7 @@ func FlowStepCompleteString(s string) (FlowStepComplete, error) {
 		return val, nil
 	}
 
-	if val, ok := _FlowStepCompleteNameToValueMap[strings.ToLower(s)]; ok {
+	if val, ok := _FlowStepCompleteLowerNameToValueMap[strings.ToLower(s)]; ok {
 		return val, nil
 	}
 	return 0, fmt.Errorf("%s does not belong to FlowStepComplete values", s)
