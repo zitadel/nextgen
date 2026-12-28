@@ -143,6 +143,7 @@ fn malformed() -> ZitadelAuthError {
 
 fn check(value: &Value, cel: &dyn ZitadelExpressionEvaluator) -> Result<()> {
     match value {
+        Value::String(text) if !expression_text(text) => Err(malformed()),
         Value::String(text) => match text.strip_prefix('$') {
             Some(expression) if !expression.starts_with('$') => cel.check(expression),
             _ => Ok(()),
@@ -151,6 +152,42 @@ fn check(value: &Value, cel: &dyn ZitadelExpressionEvaluator) -> Result<()> {
         Value::Array(list) => list.iter().try_for_each(|v| check(v, cel)),
         _ => Ok(()),
     }
+}
+
+/// A literal, or one path below the token or the parameters.
+fn expression_text(text: &str) -> bool {
+    let Some(expression) = text.strip_prefix('$') else {
+        return true;
+    };
+    if expression.starts_with('$') {
+        return true;
+    }
+    expression
+        .strip_prefix("token.")
+        .or_else(|| expression.strip_prefix("params."))
+        .is_some_and(|path| {
+            path.split('.').all(|part| {
+                let name = part.strip_prefix('?').unwrap_or(part);
+                name.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_')
+                    && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+            })
+        })
+}
+
+/// The members that name a question are texts, and only the caller can be the subject.
+fn shaped(template: &Map<String, Value>) -> bool {
+    let text = |member: &str, key: &str| {
+        template
+            .get(member)
+            .and_then(|m| m.get(key))
+            .is_some_and(Value::is_string)
+    };
+    text("action", "name")
+        && text("resource", "type")
+        && text("resource", "id")
+        && template
+            .get("subject")
+            .is_none_or(|s| s.get("id").and_then(Value::as_str) == Some("$token.sub"))
 }
 
 /// Reads a declared mapping, one template for each question, and refuses what it cannot fill
@@ -183,7 +220,7 @@ pub(super) fn mapping(
     };
     for template in &templates {
         let known = template.keys().all(|k| MEMBERS.contains(&k.as_str()));
-        if !known || !template.contains_key("action") || !template.contains_key("resource") {
+        if !known || !shaped(template) {
             return Err(malformed());
         }
         template.values().try_for_each(|v| check(v, cel))?;
@@ -311,13 +348,8 @@ fn template(action: &str, kind: &str, id: &str) -> Map<String, Value> {
 fn defaults(server: &str, message: &Message) -> Result<Option<Vec<Map<String, Value>>>> {
     let method = message.method.as_str();
     let text = |key: &str| {
-        data(
-            message
-                .params
-                .get(key)
-                .and_then(Value::as_str)
-                .unwrap_or_default(),
-        )
+        let value = message.params.get(key).and_then(written);
+        data(&value.unwrap_or_default())
     };
     let one = |kind: &str, id: String| Ok(Some(vec![template(method, kind, &id)]));
     match method {
@@ -355,15 +387,34 @@ pub(super) struct Server<'a> {
     pub(super) audiences: &'a [String],
 }
 
+/// A text as it is, and a number as ECMAScript writes it, so that `1.0` is `1` in every
+/// library.
+fn written(value: &Value) -> Option<String> {
+    let number = match value {
+        Value::String(text) => return Some(text.clone()),
+        Value::Number(number) => number,
+        _ => return None,
+    };
+    if number.is_i64() || number.is_u64() {
+        return Some(number.to_string());
+    }
+    let float = number.as_f64()?;
+    Some(if float == 0.0 {
+        "0".to_owned()
+    } else if (1e-6..1e21).contains(&float.abs()) {
+        format!("{float}")
+    } else {
+        let text = format!("{float:e}");
+        match text.split_once('e') {
+            Some((digits, power)) if !power.starts_with('-') => format!("{digits}e+{power}"),
+            _ => text,
+        }
+    })
+}
+
 fn entity(question: &Map<String, Value>, key: &str) -> Option<ZitadelEntity> {
     let object = question.get(key)?.as_object()?;
-    let text = |name: &str| {
-        object
-            .get(name)
-            .and_then(Value::as_str)
-            .filter(|v| !v.is_empty())
-            .map(str::to_owned)
-    };
+    let text = |name: &str| object.get(name).and_then(written).filter(|v| !v.is_empty());
     Some(ZitadelEntity {
         kind: text("type")?,
         id: text("id")?,
@@ -380,6 +431,10 @@ pub(super) fn questions(
 ) -> Result<Option<Vec<ZitadelEvaluation>>> {
     let claims = serde_json::to_value(&principal.claims)
         .map_err(|_| ZitadelAuthError::config_invalid("claims"))?;
+    // What a client listens for is data, so it is added after the expressions are filled.
+    let notifications = (declared.is_none() && message.method == "subscriptions/listen")
+        .then(|| message.params.get("notifications").cloned())
+        .flatten();
     let templates = if let Some(templates) = declared {
         templates
     } else {
@@ -407,12 +462,12 @@ pub(super) fn questions(
         let action = question
             .get("action")
             .and_then(|a| a.get("name"))
-            .and_then(Value::as_str)
+            .and_then(written)
             .filter(|a| !a.is_empty())
             .ok_or_else(malformed)?;
         out.push(ZitadelEvaluation {
             subject,
-            action: action.to_owned(),
+            action,
             resource: entity(question, "resource").ok_or_else(malformed)?,
             context: question
                 .get("context")
@@ -420,6 +475,9 @@ pub(super) fn questions(
                 .cloned()
                 .unwrap_or_default(),
         });
+    }
+    if let (Some(first), Some(notifications)) = (out.first_mut(), notifications) {
+        first.context.insert("notifications".into(), notifications);
     }
     Ok(Some(out))
 }

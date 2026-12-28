@@ -42,7 +42,59 @@ fn lookalike(key: &str) -> bool {
 }
 
 /// The largest integer that every reader understands the same way.
-const EXACT: u64 = 1 << 53;
+const EXACT: u128 = 1 << 53;
+
+/// True when an integer in the arguments has digits that a reader of numbers loses. It reads
+/// the text, which is valid JSON, because a decoded number no longer says how it was written.
+fn loses_digits(data: &[u8]) -> bool {
+    // For each open object or list, whether its current member is `arguments`.
+    let mut open: Vec<bool> = Vec::new();
+    let mut at = 0;
+    while let Some(&byte) = data.get(at) {
+        let mut end = at + 1;
+        match byte {
+            b'{' | b'[' => open.push(false),
+            b'}' | b']' => {
+                open.pop();
+            }
+            b'"' => {
+                while let Some(&next) = data.get(end) {
+                    end += if next == b'\\' { 2 } else { 1 };
+                    if next == b'"' {
+                        break;
+                    }
+                }
+                let after = data.get(end..).unwrap_or_default().trim_ascii_start();
+                if after.starts_with(b":")
+                    && let Some(current) = open.last_mut()
+                {
+                    let key = data.get(at..end).map(serde_json::from_slice::<String>);
+                    *current = matches!(key, Some(Ok(key)) if key == "arguments");
+                }
+            }
+            b'-' | b'0'..=b'9' => {
+                while data
+                    .get(end)
+                    .is_some_and(|b| b.is_ascii_digit() || b"+-.eE".contains(b))
+                {
+                    end += 1;
+                }
+                let number = data.get(at..end).unwrap_or_default();
+                let digits = number.strip_prefix(b"-").unwrap_or(number);
+                let exact = std::str::from_utf8(digits)
+                    .ok()
+                    .and_then(|d| d.parse::<u128>().ok())
+                    .is_some_and(|n| n <= EXACT);
+                if digits.iter().all(u8::is_ascii_digit) && !exact && open.contains(&true) {
+                    return true;
+                }
+            }
+            _ => {}
+        }
+        at = end;
+    }
+    false
+}
 
 /// One message. A message without a method is a response.
 #[derive(Debug, Clone, Default)]
@@ -78,17 +130,6 @@ impl<'de> DeserializeSeed<'de> for Unambiguous {
     }
 }
 
-impl Unambiguous {
-    /// Numbers count in the arguments, which the endpoint and the server must read alike.
-    fn number<E: Error>(&self, exact: bool) -> Result<(), E> {
-        if self.protected || exact {
-            Ok(())
-        } else {
-            Err(E::custom("inexact number"))
-        }
-    }
-}
-
 impl<'de> Visitor<'de> for Unambiguous {
     type Value = ();
 
@@ -99,15 +140,14 @@ impl<'de> Visitor<'de> for Unambiguous {
     fn visit_bool<E>(self, _: bool) -> Result<(), E> {
         Ok(())
     }
-    fn visit_i64<E: Error>(self, n: i64) -> Result<(), E> {
-        self.number(n.unsigned_abs() <= EXACT)
+    fn visit_i64<E>(self, _: i64) -> Result<(), E> {
+        Ok(())
     }
-    fn visit_u64<E: Error>(self, n: u64) -> Result<(), E> {
-        self.number(n <= EXACT)
+    fn visit_u64<E>(self, _: u64) -> Result<(), E> {
+        Ok(())
     }
-    fn visit_f64<E: Error>(self, n: f64) -> Result<(), E> {
-        // An integer beyond 64 bits arrives here, and has lost digits.
-        self.number(n.abs() < 18_446_744_073_709_551_615.0)
+    fn visit_f64<E>(self, _: f64) -> Result<(), E> {
+        Ok(())
     }
     fn visit_str<E>(self, _: &str) -> Result<(), E> {
         Ok(())
@@ -117,7 +157,7 @@ impl<'de> Visitor<'de> for Unambiguous {
     }
 
     fn visit_seq<A: SeqAccess<'de>>(self, mut items: A) -> Result<(), A::Error> {
-        if self.depth > MAX_DEPTH {
+        if self.depth >= MAX_DEPTH {
             return Err(A::Error::custom("too deep"));
         }
         let next = || Unambiguous {
@@ -129,7 +169,7 @@ impl<'de> Visitor<'de> for Unambiguous {
     }
 
     fn visit_map<A: MapAccess<'de>>(self, mut entries: A) -> Result<(), A::Error> {
-        if self.depth > MAX_DEPTH {
+        if self.depth >= MAX_DEPTH {
             return Err(A::Error::custom("too deep"));
         }
         let mut seen = std::collections::HashSet::new();
@@ -166,6 +206,9 @@ pub(super) fn parse(data: &[u8]) -> Option<Message> {
     .deserialize(&mut check)
     .ok()?;
     check.end().ok()?;
+    if loses_digits(data) {
+        return None;
+    }
     let Value::Object(mut top) = serde_json::from_slice(data).ok()? else {
         return None;
     };

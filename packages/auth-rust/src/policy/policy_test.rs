@@ -28,6 +28,20 @@ mod parse_rule {
     }
 
     #[test]
+    fn empty_and_nested_null_members_are_refused() {
+        for bad in [
+            json!({"team": {"argument": ""}}),
+            json!({"team": {"argument": null}}),
+            json!({"login": {"maxAgeSeconds": null}}),
+            json!({"roles": null}),
+            json!({"scopes": null}),
+            json!({"login": null}),
+        ] {
+            assert!(ZitadelPolicy::read(&bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
     fn unknown_key_is_refused() {
         assert!(ZitadelPolicy::read(&json!({"rols": ["a"]})).is_err());
     }

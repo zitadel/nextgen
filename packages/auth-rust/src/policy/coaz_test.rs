@@ -190,7 +190,57 @@ mod coaz {
         "action": {"name": "a"}, "resource": {"type": "t", "id": "1"}}});
         it.world.todos.set_tool("plain", json!({ KEY: other }));
         let (_, text, asked) = it.ask(call("plain", &json!({})), true, false).await;
-        assert!(text.contains("-32602") && asked.is_empty(), "{text}");
+        assert!(
+            text.contains("config_invalid") && asked.is_empty(),
+            "{text}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_numeric_id_is_written_as_text() {
+        let it = Asked::new().await;
+        for (value, text) in [
+            (json!(1.0), "1"),
+            (json!(1e3), "1000"),
+            (json!(-0.0), "0"),
+            (json!(1.5), "1.5"),
+            (json!(1e21), "1e+21"),
+            (json!(1e-7), "1e-7"),
+        ] {
+            let body = call("refund", &json!({"invoice": value}));
+            let (_, _, asked) = it.ask(body, true, false).await;
+            assert_eq!(asked[0].resource.id, text);
+        }
+    }
+
+    #[tokio::test]
+    async fn the_notifications_of_a_subscription_are_data() {
+        let it = Asked::new().await;
+        let notifications = json!({"toolsListChanged": true, "note": "$token.sub"});
+        let body = rpc(
+            "subscriptions/listen",
+            &json!({ "notifications": notifications }),
+        );
+        let (_, _, asked) = it.ask(body, true, false).await;
+        assert_eq!(asked[0].context["notifications"], notifications);
+    }
+
+    #[test]
+    fn a_mapping_names_its_members_with_texts_and_paths() {
+        for (id, subject, read) in [
+            (json!("1"), "$token.sub", true),
+            (json!("$params.arguments.?id"), "$token.sub", true),
+            (json!(1), "$token.sub", false),
+            (json!("$params"), "$token.sub", false),
+            (json!("$params.arguments[\"id\"]"), "$token.sub", false),
+            (json!("1"), "bob", false),
+        ] {
+            let wire = json!({"evaluation": {"subject": {"type": "identity", "id": subject},
+                "action": {"name": "a"}, "resource": {"type": "t", "id": id}}});
+            let meta = MetaObject(Map::from_iter([(KEY.to_owned(), wire.clone())]));
+            let mapped = mapping(Some(&meta), &ZitadelCelSubset);
+            assert_eq!(mapped.is_ok(), read, "{wire}");
+        }
     }
 }
 
@@ -339,7 +389,6 @@ mod subscriptions_follow_the_mappings {
             [
                 format!("subscriptions/listen mcp_server:{API}"),
                 "read doc:mapped".to_owned(),
-                "resources/subscribe resource:note://1".to_owned(),
             ]
         );
     }
