@@ -16,6 +16,7 @@
     <module>examples/web</module>
     <module>examples/api</module>
     <module>examples/hosted</module>
+    <module>examples/dropwizard</module>
   </modules>
   <properties>
     <maven.compiler.release>21</maven.compiler.release>
