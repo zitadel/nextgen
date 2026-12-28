@@ -11,7 +11,7 @@ private actor Recorder: ZitadelCoazEvaluator {
     }
 }
 
-@Test func CoazMappingVectors() async throws {
+@Test private func CoazMappingVectors() async throws {
     let file = try vectors("coaz")
     let recorder = Recorder()
     let server = FixtureServer(tools: [.init(name: "refund", meta: file["mapping"])])

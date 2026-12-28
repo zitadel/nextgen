@@ -2,7 +2,7 @@ import Testing
 
 @testable import ZitadelAuth
 
-@Test func EmptyValuesAreRefused() {
+@Test private func EmptyValuesAreRefused() {
     let error = #expect(throws: ZitadelAuthError.self) { _ = try ZitadelSecret("") }
     #expect(error?.field == "secret")
     for type in [ZitadelAccessToken.self, ZitadelRefreshToken.self, ZitadelIdToken.self] as [ZitadelSecret.Type] {
@@ -10,7 +10,7 @@ import Testing
     }
 }
 
-@Test func SecretsNeverPrint() throws {
+@Test private func SecretsNeverPrint() throws {
     for type in [ZitadelSecret.self, ZitadelAccessToken.self] as [ZitadelSecret.Type] {
         let secret = try type.from("s3cret")
         var dumped = ""

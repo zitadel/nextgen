@@ -143,6 +143,24 @@ const libraries = {
     }),
     testCase: /^(?:async )?def test_(\w+)\(/gm,
   },
+  swift: {
+    root: new URL("../auth-swift/", import.meta.url),
+    folders: ["Sources/ZitadelAuth", "Sources/ZitadelAuthTestKit", "Tests/ZitadelAuthTests"],
+    file: /\.swift$/,
+    // Basenames are unique, so a file is <Module><File>.swift.
+    parse: (path) => {
+      const test = path.startsWith("Tests/");
+      const parts = path.replace(/^(Sources|Tests)\/(ZitadelAuthTests\/|ZitadelAuth\/)?/, "").split("/");
+      const name = parts.pop().replace(/(Tests)?\.swift$/, "");
+      const module = (parts.pop() ?? "Auth").replace(/^ZitadelAuth/, "").toLowerCase();
+      const short = name.toLowerCase().startsWith(module) ? name.slice(module.length) : name;
+      return { key: `${module}/${(short || module).toLowerCase()}`, test };
+    },
+    // A group is a `@Test` function or a `@Suite` type at the top level; the
+    // tests inside a suite are its cases, and are indented.
+    testCase:
+      /^@(?:Test|Suite)(?:\([\s\S]*?\))?\s+(?:private )?(?:final )?(?:func|struct|enum|class) (\w+)/gm,
+  },
   java: {
     root: new URL("../auth-java/core/src/", import.meta.url),
     folders: ["main/java/com/zitadel/auth", "test/java/com/zitadel/auth"],

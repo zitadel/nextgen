@@ -7,7 +7,7 @@ private func text(_ value: ZitadelJSON) -> String {
     value.string ?? ZitadelPolicyMeta.arg(value["arg"]!.string!)
 }
 
-@Test func PolicyVectors() async throws {
+@Test private func PolicyVectors() async throws {
     try await each("policy", "cases") { one in
         let name = one["name"]!.text()
         let made: ZitadelJSONObject

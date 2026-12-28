@@ -7,7 +7,7 @@ private final class Sent: @unchecked Sendable {
     var body = Data()
 }
 
-@Test func Evaluate() async throws {
+@Test private func Evaluate() async throws {
     let sent = Sent()
     let http = ZitadelClosureHttpClient { request in
         sent.body = request.body

@@ -4,7 +4,7 @@ import ZitadelAuthTestKit
 
 @testable import ZitadelAuth
 
-@Test func SignatureVectors() async throws {
+@Test private func SignatureVectors() async throws {
     let file = try vectors("http_signature")
     try await each("http_signature", "cases") { one in
         let checker = try ZitadelHttpSignatureChecker(
@@ -17,7 +17,7 @@ import ZitadelAuthTestKit
     }
 }
 
-@Test func Signature() async throws {
+@Test private func Signature() async throws {
     let signer = zitadelFakeSigner()
     let clock = ZitadelFixedClock()
     let sent = try await ZitadelHttpSignatureSender(signer, clock: clock).prove(

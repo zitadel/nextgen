@@ -46,7 +46,8 @@ internal static class Messages
         {
             await request.Content.LoadIntoBufferAsync(1 << 20, cancellationToken).ConfigureAwait(false);
         }
-        catch (HttpRequestException)
+        // InvalidOperationException: a stream that was read before cannot be read again.
+        catch (Exception error) when (error is HttpRequestException or InvalidOperationException)
         {
             throw new ZitadelAuthException(ZitadelErrorCode.ProofInvalid, standard: "RFC 9421");
         }

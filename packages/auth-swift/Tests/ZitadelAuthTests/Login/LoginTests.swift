@@ -20,7 +20,7 @@ private func callback(_ issuer: ZitadelFakeIssuer, _ auth: ZitadelAuth) async th
     return ZitadelHttpRequest(url: answer.headers["location"] ?? "", headers: headers)
 }
 
-@Test func FinishRefusals() async throws {
+@Test private func FinishRefusals() async throws {
     let issuer = ZitadelFakeIssuer()
     let auth = try webAuth(issuer)
     issuer.claims["azp"] = .string("another-client")
@@ -45,7 +45,7 @@ private struct Replace: ZitadelAuthorizeStep {
     func accept(_ answer: ZitadelAuthorizeAnswer) async throws -> ZitadelAuthorizeAnswer { answer }
 }
 
-@Test func OwnStepCannotReplaceSecurityValues() async throws {
+@Test private func OwnStepCannotReplaceSecurityValues() async throws {
     let issuer = ZitadelFakeIssuer()
     for name in ["scope", "request", "state"] {
         let auth = try webAuth(issuer, steps: [Replace(name: name)])
@@ -58,7 +58,7 @@ private struct Replace: ZitadelAuthorizeStep {
     }
 }
 
-@Test func Loopback() async throws {
+@Test private func Loopback() async throws {
     let issuer = ZitadelFakeIssuer()
     var config = try issuer.config()
     config.redirectURL = nil

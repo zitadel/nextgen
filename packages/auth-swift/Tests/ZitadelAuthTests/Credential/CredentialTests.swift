@@ -17,13 +17,13 @@ private func claims(_ jwt: String, _ part: Int) throws -> ZitadelJSON {
     return try ZitadelJSON.parse(try #require(Data(base64Encoded: text)))
 }
 
-@Test func PublicCredential() async throws {
+@Test private func PublicCredential() async throws {
     let out = try await ZitadelPublicCredential(ZitadelClientId("my client")).authenticate(request())
     #expect(out.value("client_id") == "my client" && out.value("a") == "1")
     #expect(out.headers["authorization"] == nil)
 }
 
-@Test func SecretCredential() async throws {
+@Test private func SecretCredential() async throws {
     let id = try ZitadelClientId("my client")
     let header = try await ZitadelSecretCredential(id, ZitadelSecret("p:w")).authenticate(request())
     let basic = try #require(header.headers["authorization"]).dropFirst(6)
@@ -33,7 +33,7 @@ private func claims(_ jwt: String, _ part: Int) throws -> ZitadelJSON {
     #expect(body.value("client_secret") == "pw")
 }
 
-@Test func SignedCredential() async throws {
+@Test private func SignedCredential() async throws {
     let signer = zitadelFakeSigner()
     let id = try ZitadelClientId("app")
     let out = try await ZitadelSignedCredential(signer, clientId: id).authenticate(request())

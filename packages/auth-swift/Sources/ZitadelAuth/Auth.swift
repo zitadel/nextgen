@@ -1,61 +1,5 @@
 import Foundation
 
-/// What an application can replace.
-public struct ZitadelAuthOptions: Sendable {
-    public var services: ZitadelServices
-    public var clientAddress: (@Sendable (ZitadelHttpRequest) -> String?)?
-    public var sessionSource: (any ZitadelUserSessionSource)?
-    public var credential: (any ZitadelCredential)?
-    public var algorithms: [any ZitadelAlgorithm]
-    public var authorizeSteps: [any ZitadelAuthorizeStep]
-    public var proofSender: (any ZitadelProofSender)?
-    public var dpop: (any ZitadelSigner)?
-    public var loginHooks: [any ZitadelLoginHook]
-    public var logoutReceivers: [String: any ZitadelLogoutReceiver]?
-    public var tokenVerifier: (any ZitadelTokenVerifier)?
-    public var decider: (any ZitadelDecider)?
-    public var defaultGuard: (any ZitadelGuardInterface)?
-    public var dialect: (any ZitadelDialect)?
-    public var mfaAcrValues: [String]
-    public var serverMetadata: ZitadelServerMetadata?
-    public var signingKeys: [ZitadelPublicKey]?
-    /// Hosts of a private network that the MCP client may call.
-    public var allowedPrivateHosts: [String]
-
-    public init(
-        services: ZitadelServices = ZitadelServices(),
-        clientAddress: (@Sendable (ZitadelHttpRequest) -> String?)? = nil,
-        sessionSource: (any ZitadelUserSessionSource)? = nil, credential: (any ZitadelCredential)? = nil,
-        algorithms: [any ZitadelAlgorithm] = ZitadelStandardAlgorithms.all,
-        authorizeSteps: [any ZitadelAuthorizeStep] = [], proofSender: (any ZitadelProofSender)? = nil,
-        dpop: (any ZitadelSigner)? = nil, loginHooks: [any ZitadelLoginHook] = [],
-        logoutReceivers: [String: any ZitadelLogoutReceiver]? = nil,
-        tokenVerifier: (any ZitadelTokenVerifier)? = nil, decider: (any ZitadelDecider)? = nil,
-        defaultGuard: (any ZitadelGuardInterface)? = nil, dialect: (any ZitadelDialect)? = nil,
-        mfaAcrValues: [String] = ["mfa"], serverMetadata: ZitadelServerMetadata? = nil,
-        signingKeys: [ZitadelPublicKey]? = nil, allowedPrivateHosts: [String] = []
-    ) {
-        self.services = services
-        self.clientAddress = clientAddress
-        self.sessionSource = sessionSource
-        self.credential = credential
-        self.algorithms = algorithms
-        self.authorizeSteps = authorizeSteps
-        self.proofSender = proofSender
-        self.dpop = dpop
-        self.loginHooks = loginHooks
-        self.logoutReceivers = logoutReceivers
-        self.tokenVerifier = tokenVerifier
-        self.decider = decider
-        self.defaultGuard = defaultGuard
-        self.dialect = dialect
-        self.mfaAcrValues = mfaAcrValues
-        self.serverMetadata = serverMetadata
-        self.signingKeys = signingKeys
-        self.allowedPrivateHosts = allowedPrivateHosts
-    }
-}
-
 private actor KeyHolder {
     private var set: ZitadelKeySet?
 
@@ -96,19 +40,15 @@ public final class ZitadelAuth: Sendable {
         if config.clientSecret != nil, options.credential != nil {
             throw ZitadelAuthError.config("clientSecret, credential")
         }
-        let services = options.services
+        let replaced = try Parts(config, options)
+        let services = replaced.services
         if let metadata = options.serverMetadata {
             guard metadata.issuer == config.issuer.value, isSecureURL(metadata.tokenEndpoint),
                 metadata.keysURL != nil || options.signingKeys != nil
             else { throw ZitadelAuthError.config("serverMetadata") }
         }
-        let dialect = options.dialect ?? ZitadelV4Dialect()
-        // The hosted mode has no client, and never calls with its credential.
-        let clientId = try config.clientId ?? ZitadelClientId("hosted")
-        let credential: any ZitadelCredential =
-            options.credential
-            ?? config.clientSecret.map { ZitadelSecretCredential(clientId, $0) as any ZitadelCredential }
-            ?? ZitadelPublicCredential(clientId)
+        let dialect = replaced.dialect
+        let credential = replaced.credential
         let discovery = ZitadelDiscovery(services)
         let given = options.serverMetadata
         let issuer = config.issuer.value
@@ -140,7 +80,7 @@ public final class ZitadelAuth: Sendable {
         let redirectURL = config.redirectURL
         let hostedMode = config.isHosted
         let tokens = try ZitadelTokens(
-            client: client, services: services, sealer: sealer, clientId: clientId.value, renewer: renewer,
+            client: client, services: services, sealer: sealer, clientId: replaced.clientId.value, renewer: renewer,
             replacesAccessToken: dialect is ZitadelV4Dialect, issuer: issuer, proof: proofSender,
             loginURL: { resource in
                 guard let redirectURL, !hostedMode, let base = ZitadelURL(redirectURL) else { return nil }

@@ -120,7 +120,7 @@ public sealed class ZitadelDPoPChecker : IZitadelProofChecker
         if (span <= TimeSpan.Zero || span > TimeSpan.FromMinutes(5)) throw ZitadelAuthException.Config("window");
         _algorithms = [.. algorithms ?? ZitadelStandardAlgorithms.All];
         Algorithms = [.. _algorithms.Select(a => a.Name)];
-        if (Algorithms.Count == 0 || Algorithms.Any(name => name is "" or "none"))
+        if (Algorithms.Count == 0 || Algorithms.Any(name => name is "" or "none" || name.StartsWith("HS", StringComparison.Ordinal)))
             throw ZitadelAuthException.Config("algorithms");
         _window = span.TotalSeconds;
         _nonce = nonce;
