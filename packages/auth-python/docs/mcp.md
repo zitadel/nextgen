@@ -13,7 +13,7 @@ In Zitadel, you need these settings:
 - An application for the MCP server, with a client ID. Add a client secret if the server asks Zitadel about tokens (a `verifier` that uses introspection).
 - JWT as the access token type.
 - "User roles in the access token" turned on, if a policy asks for a role. A role counts only in an active team.
-- The resource address of the server as an audience of the token. If your server cannot put it there, accept the client or project ID with `audiences`. The server then logs a warning, because other programs use that audience too.
+- The resource address of the server as an audience of the token. If your server cannot put it there, accept the client or project ID with `audiences`, which replaces the resource address. The server then logs a warning, because other programs use that audience too.
 - With Zitadel v4, a signed token has no `scope`, `amr` or `auth_time` claim. For scope and login policies, use a `verifier` that uses introspection.
 
 The library reads these environment variables with `ZitadelAuthConfig.from_env`:

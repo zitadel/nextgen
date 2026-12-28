@@ -28,7 +28,7 @@ final readonly class ZitadelMcpEndpointFactory
     public function __construct(private ZitadelAuth $auth, private array $origins = [], private bool $visibleToEveryone = false) {}
 
     /**
-     * @param list<ZitadelAudience> $audiences further accepted audiences; ZITADEL v4 needs the project ID
+     * @param list<ZitadelAudience> $audiences accepted audiences, instead of the address; ZITADEL v4 needs the project ID
      * @param list<ZitadelPrincipalKind> $callers
      * @param list<string> $hosts the served `Host` values; the host of the address by default
      * @param list<string> $origins further `Origin` values of browser clients, besides the

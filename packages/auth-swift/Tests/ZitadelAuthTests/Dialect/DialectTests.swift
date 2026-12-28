@@ -254,4 +254,5 @@ private func kind(_ json: String) throws -> ZitadelPrincipalKind {
     let login = #""amr":["pwd"],"auth_time":1700000000"#
     #expect(try kind(#"{"sub":"3","client_id":"job","username":"job",\#(login)}"#) == .service)
     #expect(try kind(#"{"sub":"1","client_id":"2@shop","username":"ada",\#(login)}"#) == .user)
+    #expect(try kind(#"{"sub":"1","client_id":"ada","username":"ada","sid":"s"}"#) == .user)
 }

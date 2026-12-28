@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strings"
 
 	"go.zitadel.com/auth/dialect"
 	"go.zitadel.com/auth/failure"
@@ -231,9 +232,13 @@ func Middleware(g ZitadelGuard) func(http.Handler) http.Handler {
 	}
 }
 
+// token68 are the characters of a Bearer token (RFC 9110).
+const token68 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~+/="
+
 // BearerToken reads the access token of a request. It gives present=false
 // without one, also for a token of the DPoP scheme, and an error when the
-// request is ambiguous: two headers, or a token in the query (RFC 6750).
+// request is ambiguous: two headers, a token in the query, or a malformed value
+// (RFC 6750).
 func BearerToken(r *http.Request) (token string, present bool, err error) {
 	token, scheme, err := binding.Token(r)
 	if err != nil {
@@ -241,6 +246,9 @@ func BearerToken(r *http.Request) (token string, present bool, err error) {
 	}
 	if scheme != binding.Bearer {
 		return "", false, nil
+	}
+	if strings.Trim(token, token68) != "" {
+		return "", true, failure.New(failure.CodeTokenInvalid, failure.Server("invalid_request", ""))
 	}
 	return token, true, nil
 }

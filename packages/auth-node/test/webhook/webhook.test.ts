@@ -102,6 +102,21 @@ describe("AChangedHeaderIsStillAReplay", () => {
 });
 
 describe("AReplayAtTheLastMomentIsRefused", () => {
+  it.each([
+    ["passes when one of many signatures matches", true],
+    ["is refused when none of many signatures matches", false],
+  ])("%s", async (_name, valid) => {
+    const { verifier, call } = setup();
+    const request = call("{}");
+    const [time, , mac] = (request.headers.get("zitadel-signature") as string).split(",");
+    const near = `v1=${mac?.slice(3, -1)}${mac?.endsWith("0") ? "1" : "0"}`;
+    request.headers.set("zitadel-signature", [time, near, "v1=00", valid ? mac : near].join(","));
+    const result = verifier.verify(request);
+    await (valid
+      ? expect(result).resolves.toBeInstanceOf(Uint8Array)
+      : expect(result).rejects.toBeInstanceOf(ZitadelAuthError));
+  });
+
   it("is refused at the last moment of its window", async () => {
     const clock = new ZitadelFixedClock();
     const start = clock.now().getTime() / 1000;

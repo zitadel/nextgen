@@ -115,7 +115,7 @@ var orders = auth.Resource(ZitadelResourceUrl.From("https://orders.example.com")
 app.MapGet("/orders", () => "ok").RequireZitadel(orders.Guard());
 ```
 
-On ZITADEL v4, add the project ID to `audiences`, and give the API a client secret. More: [API protection](docs/api-protection.md) and [tokens](docs/tokens.md).
+On ZITADEL v4, set `audiences` to the project ID, and give the API a client secret. The list replaces the resource address. More: [API protection](docs/api-protection.md) and [tokens](docs/tokens.md).
 
 ## Protect an MCP server
 

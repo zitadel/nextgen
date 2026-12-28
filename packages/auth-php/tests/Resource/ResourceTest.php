@@ -19,6 +19,7 @@ use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
 use Zitadel\Auth\Guard\ZitadelGuardMiddleware;
 use Zitadel\Auth\Guard\ZitadelProceed;
 use Zitadel\Auth\Guard\ZitadelRefuse;
+use Zitadel\Auth\Identifier\ZitadelAudience;
 use Zitadel\Auth\Identifier\ZitadelResourceUrl;
 use Zitadel\Auth\Identifier\ZitadelRole;
 use Zitadel\Auth\Identifier\ZitadelScope;
@@ -96,6 +97,29 @@ final class ResourceTest extends AuthTestCase
             self::assertInstanceOf(ZitadelRefuse::class, $down);
             self::assertSame(503, $down->status);
         }];
+    }
+
+    /** @param list<non-empty-string> $listed */
+    #[DataProvider('audiences')]
+    public function testACustomListOfAudiencesReplacesTheAddress(array $listed, string $audience, int $status): void
+    {
+        $now = $this->clock->now()->getTimestamp();
+        $token = $this->issuer->sign(['aud' => $audience, 'sub' => 'ada', 'auth_time' => $now], $now);
+        $resource = $this->auth()->resource(
+            new ZitadelResourceUrl(self::API),
+            audiences: array_map(static fn(string $a): ZitadelAudience => new ZitadelAudience($a), $listed),
+        );
+        $result = $resource->decide($this->call(['Bearer ' . $token]));
+
+        self::assertSame($status, $result instanceof ZitadelRefuse ? $result->status : 200);
+    }
+
+    /** @return iterable<string, array{list<non-empty-string>, string, int}> */
+    public static function audiences(): iterable
+    {
+        yield 'the address beside a custom list' => [['client'], self::API, 401];
+        yield 'a listed audience' => [['client'], 'client', 200];
+        yield 'the address without a list' => [[], self::API, 200];
     }
 
     /** @param array<string, mixed> $changes */

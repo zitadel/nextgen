@@ -905,3 +905,30 @@ impl Service<http::Request<ZitadelBody>> for Echo {
         std::future::ready(Ok(http::Response::new(request.into_body())))
     }
 }
+
+mod a_custom_list_of_audiences_replaces_the_address {
+    use super::*;
+
+    #[tokio::test]
+    async fn refuses_a_token_for_the_address() {
+        of_ada(
+            |a| a.resource().audiences(["client".parse().unwrap()]),
+            401,
+            "invalid_token",
+        )
+        .await;
+    }
+
+    #[tokio::test]
+    async fn takes_a_token_for_a_listed_audience() {
+        let app = app();
+        let headers = ada(&app, "client").await;
+        let resource = app.resource().audiences(["client".parse().unwrap()]);
+        answers(&resource, "/", &headers, 200, "").await;
+    }
+
+    #[tokio::test]
+    async fn keeps_the_address_for_an_empty_list() {
+        of_ada(|a| a.resource().audiences([]), 200, "").await;
+    }
+}

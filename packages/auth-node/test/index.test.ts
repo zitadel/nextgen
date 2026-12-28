@@ -178,7 +178,7 @@ describe("the names that all libraries share", () => {
     ],
     behaviour: [
       "Building the library does no network call.",
-      "A v4 token is a user token when client_id is not equal to sub or username, and either it has a login claim (auth_time, acr, amr or sid) or its aud contains its client_id. A signed access token of v4.2.0 has no login claim.",
+      "A v4 token is a user token when client_id is not equal to sub, nor to username in a token without sid, and either it has a login claim (auth_time, acr, amr or sid) or its aud contains its client_id. A signed access token of v4.2.0 has no login claim.",
       "A wrong client credential at the token or introspection endpoint is server_refused. invalid_grant or invalid_request on renewal is renewal_refused.",
       "A login attempt is valid for 10 minutes and is used one time.",
       "Metadata issuer equals the configured issuer, character for character. All endpoints are https, or http on a loopback address.",

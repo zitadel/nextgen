@@ -23,4 +23,4 @@ With more than one server, give a shared `IZitadelCache` and `IZitadelLocker` in
 
 See [frameworks](frameworks.md).
 
-On ZITADEL v4, access tokens carry the project ID as audience. Add the project ID to the `audiences` of an API.
+On ZITADEL v4, access tokens carry the project ID as audience. Set the `audiences` of an API to the project ID.

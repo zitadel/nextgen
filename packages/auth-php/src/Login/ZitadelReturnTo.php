@@ -27,18 +27,43 @@ final class ZitadelReturnTo
         if ($uri->getScheme() !== null || $uri->getRawHost() !== null) {
             $same = $origin !== null && $uri->getScheme() === $origin->getScheme()
                 && strcasecmp($uri->getRawHost() ?? '', $origin->getRawHost() ?? '') === 0
-                && $uri->getPort() === $origin->getPort();
+                && self::port($uri) === self::port($origin);
             if (!$same) {
                 return null;
             }
         }
         $path = $uri->getRawPath();
-        if (!str_starts_with($path, '/') || str_starts_with($path, '//') || stripos($path, '/%2f') === 0 || stripos($path, '/%5c') === 0) {
+        if (!str_starts_with($path, '/') || str_starts_with($path, '//') || self::leavesSite($path)) {
             return null;
         }
         $query = $uri->getRawQuery();
         $fragment = $uri->getRawFragment();
 
         return $path . ($query === null ? '' : '?' . $query) . ($fragment === null ? '' : '#' . $fragment);
+    }
+
+    /**
+     * The port of an address, or null for the default one of its scheme.
+     *
+     * @internal
+     */
+    public static function port(\Uri\Rfc3986\Uri $uri): ?int
+    {
+        $default = match ($uri->getScheme()) {
+            'https' => 443,
+            'http' => 80,
+            default => null,
+        };
+
+        return $uri->getPort() === $default ? null : $uri->getPort();
+    }
+
+    /** True when a browser would read the path, without its dot segments, as another site. */
+    private static function leavesSite(string $path): bool
+    {
+        $read = \Uri\WhatWg\Url::parse($path, new \Uri\WhatWg\Url('http://app.invalid/'));
+        $normalized = rawurldecode($read?->getPath() ?? '//');
+
+        return preg_match('//u', $normalized) !== 1 || str_starts_with($normalized, '//') || str_starts_with($normalized, '/\\');
     }
 }

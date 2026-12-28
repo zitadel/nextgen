@@ -464,3 +464,17 @@ describe("ABodyStaysReadableAfterACheck", () => {
     await expect(response.text()).resolves.toBe("order");
   });
 });
+
+describe("ACustomListOfAudiencesReplacesTheAddress", () => {
+  it.each([
+    ["the address when a list is set", ["client"], address, 401],
+    ["a listed audience", ["client"], "client", 200],
+    ["the address when no list is set", undefined, address, 200],
+    ["the address when the list is empty", [], address, 200],
+  ])("answers %s", async (_name, listed, audience, status) => {
+    const { call, bearer } = await setup({
+      audiences: listed?.map((one) => ZitadelAudience.from(one)),
+    });
+    expect((await call(await bearer({ aud: audience }))).status).toBe(status);
+  });
+});

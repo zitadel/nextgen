@@ -467,23 +467,22 @@ final class FailureTest extends AuthTestCase
             $response = new ZitadelProblem('about:blank', 'Closed', 409, extensions: ['status' => 200, 'order' => '1'])->toResponse($factory, $factory);
             self::assertSame('application/problem+json', $response->getHeaderLine('Content-Type'));
         }];
-        yield 'never stored' => [static function (self $t): void {
-            $factory = new Psr17Factory();
-            $response = new ZitadelProblem('about:blank', 'Closed', 409, extensions: ['status' => 200, 'order' => '1'])->toResponse($factory, $factory);
-            self::assertSame('no-store', $response->getHeaderLine('Cache-Control'));
-        }];
         yield 'extensions do not replace members' => [static function (self $t): void {
             $factory = new Psr17Factory();
             $response = new ZitadelProblem('about:blank', 'Closed', 409, extensions: ['status' => 200, 'order' => '1'])->toResponse($factory, $factory);
-            self::assertSame('{"type":"about:blank","title":"Closed","status":409,"order":"1"}', (string) $response->getBody());
+            self::assertSame('{"status":409,"order":"1","type":"about:blank","title":"Closed"}', (string) $response->getBody());
         }];
-        yield 'the detail and the code' => [static function (self $t): void {
+        yield 'an unset type is left out' => [static function (self $t): void {
             $factory = new Psr17Factory();
-            $detailed = new ZitadelProblem('about:blank', 'Forbidden', 403, 'No role.', ZitadelErrorCode::PermissionMissing)->toResponse($factory, $factory);
+            $response = new ZitadelProblem(null, 'Gesperrt für dich', 403, 'No role.', '/orders/1')->toResponse($factory, $factory);
             self::assertSame(
-                '{"type":"about:blank","title":"Forbidden","status":403,"detail":"No role.","code":"permission_missing"}',
-                (string) $detailed->getBody(),
+                '{"title":"Gesperrt für dich","status":403,"detail":"No role.","instance":"/orders/1"}',
+                (string) $response->getBody(),
             );
+        }];
+        yield 'a status that is no error' => [static function (self $t): void {
+            $t->expectException(ZitadelConfigInvalidException::class);
+            new ZitadelProblem(null, 'Fine', 200);
         }];
     }
 

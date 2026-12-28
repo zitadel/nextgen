@@ -839,10 +839,9 @@ public final class ZitadelMcpEndpoint {
     }
 
     private ZitadelPrincipal verify(String token) {
-        List<ZitadelAudience> audiences = new ArrayList<>(List.of(ZitadelAudience.of(options.resourceUrl.value())));
-        if (options.audiences != null) {
-            audiences.addAll(options.audiences);
-        }
+        List<ZitadelAudience> audiences = options.audiences == null || options.audiences.isEmpty()
+                ? List.of(ZitadelAudience.of(options.resourceUrl.value()))
+                : options.audiences;
         return (options.verifier != null ? options.verifier : auth.tokenVerifier()).verify(
                 ZitadelAccessToken.of(token),
                 new ZitadelExpectation(auth.config().issuer(), audiences, null));

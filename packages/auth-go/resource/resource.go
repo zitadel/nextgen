@@ -44,8 +44,8 @@ type options struct {
 // ZitadelResourceOption changes a protected resource.
 type ZitadelResourceOption func(*options)
 
-// WithAudiences accepts further audiences, such as the client or project ID
-// that ZITADEL writes.
+// WithAudiences accepts these audiences instead of the address of the API, such
+// as the client or project ID that ZITADEL writes.
 func WithAudiences(audiences ...identifier.ZitadelAudience) ZitadelResourceOption {
 	return func(o *options) { o.audiences = append(o.audiences, audiences...) }
 }
@@ -158,7 +158,9 @@ func NewProtectedResource(parts ZitadelResourceParts, address identifier.Zitadel
 	if parts.Local == nil || (o.introspect && parts.Remote == nil) {
 		return nil, fail.ConfigInvalid("verifier")
 	}
-	o.audiences = append([]identifier.ZitadelAudience{address.Audience()}, o.audiences...)
+	if len(o.audiences) == 0 {
+		o.audiences = []identifier.ZitadelAudience{address.Audience()}
+	}
 	metadataURL := &url.URL{Scheme: u.Scheme, Host: u.Host, Path: "/.well-known/oauth-protected-resource" + strings.TrimSuffix(u.Path, "/")}
 	p := &ZitadelProtectedResource{parts: parts, url: address, options: o, metadataURL: metadataURL.String(), address: u}
 	p.guard.resource = p

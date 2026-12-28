@@ -151,7 +151,8 @@ def _principal(
     # introspection has amr and auth_time too. A signed access token of a person has no claim of
     # the login, but its audience holds the ID of the application. A machine is never in its own.
     machine = client_id is not None and (
-        client_id == subject or client_id == claims.get("username")
+        client_id == subject
+        or (client_id == claims.get("username") and _text(claims.get("sid")) is None)
     )
     person = not machine and (
         _number(auth_time)

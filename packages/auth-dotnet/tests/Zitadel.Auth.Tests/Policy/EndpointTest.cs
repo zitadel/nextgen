@@ -917,6 +917,16 @@ public class EndpointTest
             Assert.Equal(200, (await gate.RequestAsync("ping", claims: new() { ["aud"] = Url })).Status);
         }
 
+        [Theory]
+        [InlineData("other", Url, 401)]
+        [InlineData("other", "other", 200)]
+        [InlineData(null, Url, 200)]
+        public async Task AcceptsOnlyTheConfiguredAudiences(string? listed, string audience, int status)
+        {
+            var gate = new McpGate(Hard(), o => o with { Audiences = listed is null ? [] : [ZitadelAudience.From(listed)] });
+            Assert.Equal(status, (await gate.RequestAsync("ping", claims: new() { ["aud"] = audience })).Status);
+        }
+
         [Fact]
         public async Task TakesAConfiguredHostWithTheDefaultPort()
         {

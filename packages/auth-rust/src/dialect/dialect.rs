@@ -106,8 +106,9 @@ impl ZitadelPrincipal {
             || claims.string("sid").is_some();
         // ZITADEL v4 answers introspection of a machine token with `amr` and `auth_time` too.
         // There `client_id` is the account name of the machine.
-        let machine =
-            client_id.is_some_and(|c| c == subject || Some(c) == claims.string("username"));
+        let machine = client_id.is_some_and(|c| {
+            c == subject || (Some(c) == claims.string("username") && claims.string("sid").is_none())
+        });
         Ok(Self {
             kind: if person && !machine {
                 ZitadelPrincipalKind::User
@@ -203,7 +204,7 @@ impl ZitadelDialect for ZitadelV4Dialect {
         if let Some(client) = claims.string("client_id")
             && claims.strings("aud").contains(&client)
             && client != principal.id.as_str()
-            && claims.string("username") != Some(client)
+            && (claims.string("username") != Some(client) || claims.string("sid").is_some())
         {
             principal.kind = ZitadelPrincipalKind::User;
         }

@@ -21,7 +21,7 @@ var servlet = new ZitadelMcpServlet(auth, transport,
 
 Map the servlet to `/mcp` and `/.well-known/oauth-protected-resource/mcp`, with async support. `ZitadelMcpServlet.principal(exchange.transportContext())` is the caller of a tool.
 
-A token must name the server in its `aud` claim. By default the endpoint accepts the resource address there. On ZITADEL v4, set `audiences` to the project ID. Every token for a shared audience works at each server that accepts it.
+A token must name the server in its `aud` claim. By default the endpoint accepts the resource address there. On ZITADEL v4, set `audiences` to the project ID. The list replaces the resource address. Every token for a shared audience works at each server that accepts it.
 
 ## Require scopes per tool
 
@@ -126,6 +126,6 @@ The client refuses private network addresses. The `allowedPrivateHosts` option o
 
 ## Limits
 
-Each answer of the server is buffered, so progress notifications of one call arrive with its result. The standalone event stream of a `GET` is filtered as it passes. The client reads answers in full and does not open the standalone stream.
+Each answer of the server is buffered, so progress notifications of one call arrive with its result. The standalone event stream of a `GET` is filtered as it passes. The client reads answers in full, and the standalone stream of the server as it comes. A `ZitadelHttp` of your own opens that stream only if it implements `stream`.
 
 See [example](../examples/mcp).

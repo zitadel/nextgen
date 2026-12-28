@@ -122,10 +122,13 @@ impl ZitadelProtectedResource {
         }
     }
 
-    /// Further accepted values of `aud`, besides the address.
+    /// Accepted values of `aud`, instead of the address. An empty list changes nothing.
     #[must_use]
     pub fn audiences(mut self, audiences: impl IntoIterator<Item = ZitadelAudience>) -> Self {
-        self.audiences.extend(audiences);
+        let given: Vec<ZitadelAudience> = audiences.into_iter().collect();
+        if !given.is_empty() {
+            self.audiences = given;
+        }
         self
     }
 

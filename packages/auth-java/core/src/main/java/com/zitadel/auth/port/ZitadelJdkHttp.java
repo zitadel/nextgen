@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BiConsumer;
 import java.util.stream.Collectors;
 
 /** The transport on {@code java.net.http}. It never follows a redirect. */
@@ -33,18 +34,8 @@ public final class ZitadelJdkHttp implements ZitadelHttp {
 
     @Override
     public ZitadelHttpResponse send(ZitadelHttpRequest request, Duration timeout) throws IOException {
-        HttpRequest.Builder builder = HttpRequest.newBuilder(request.url()).timeout(timeout)
-                .method(request.method(), request.body().length == 0
-                        ? HttpRequest.BodyPublishers.noBody()
-                        : HttpRequest.BodyPublishers.ofByteArray(request.body()));
-        request.headers().forEach((name, values) -> {
-            if (!RESTRICTED.contains(name.toLowerCase(java.util.Locale.ROOT))) {
-                for (String value : values) {
-                    builder.header(name, value);
-                }
-            }
-        });
-        var sent = client.sendAsync(builder.build(), HttpResponse.BodyHandlers.ofInputStream());
+        var sent = client.sendAsync(outgoing(request).timeout(timeout).build(),
+                HttpResponse.BodyHandlers.ofInputStream());
         AtomicReference<InputStream> reading = new AtomicReference<>();
         Closeable abort = () -> {
             sent.cancel(true);
@@ -58,14 +49,51 @@ public final class ZitadelJdkHttp implements ZitadelHttp {
             HttpResponse<InputStream> response = sent.get();
             try (InputStream in = response.body()) {
                 reading.set(in);
-                byte[] body = in.readNBytes(MAX_ANSWER + 1);
-                if (body.length > MAX_ANSWER) {
-                    throw new IOException("the answer is too large");
-                }
-                return new ZitadelHttpResponse(response.statusCode(), response.headers().map().entrySet()
-                        .stream().filter(e -> !e.getKey().startsWith(":"))
-                        .collect(Collectors.toMap(Map.Entry::getKey, e -> List.copyOf(e.getValue()))), body);
+                return whole(response, in);
             }
         });
+    }
+
+    @Override
+    public ZitadelHttpResponse stream(ZitadelHttpRequest request, Duration timeout,
+            BiConsumer<ZitadelHttpResponse, InputStream> reader) throws IOException {
+        var sent = client.sendAsync(outgoing(request).build(), HttpResponse.BodyHandlers.ofInputStream());
+        HttpResponse<InputStream> response = Deadline.within(timeout, () -> sent.cancel(true), sent::get);
+        try (InputStream in = response.body()) {
+            if (response.statusCode() != 200) {
+                return Deadline.within(timeout, in, () -> whole(response, in));
+            }
+            ZitadelHttpResponse head = new ZitadelHttpResponse(response.statusCode(), headers(response), null);
+            reader.accept(head, in);
+            return head;
+        }
+    }
+
+    private static HttpRequest.Builder outgoing(ZitadelHttpRequest request) {
+        HttpRequest.Builder builder = HttpRequest.newBuilder(request.url())
+                .method(request.method(), request.body().length == 0
+                        ? HttpRequest.BodyPublishers.noBody()
+                        : HttpRequest.BodyPublishers.ofByteArray(request.body()));
+        request.headers().forEach((name, values) -> {
+            if (!RESTRICTED.contains(name.toLowerCase(java.util.Locale.ROOT))) {
+                for (String value : values) {
+                    builder.header(name, value);
+                }
+            }
+        });
+        return builder;
+    }
+
+    private static ZitadelHttpResponse whole(HttpResponse<InputStream> response, InputStream in) throws IOException {
+        byte[] body = in.readNBytes(MAX_ANSWER + 1);
+        if (body.length > MAX_ANSWER) {
+            throw new IOException("the answer is too large");
+        }
+        return new ZitadelHttpResponse(response.statusCode(), headers(response), body);
+    }
+
+    private static Map<String, List<String>> headers(HttpResponse<InputStream> response) {
+        return response.headers().map().entrySet().stream().filter(e -> !e.getKey().startsWith(":"))
+                .collect(Collectors.toMap(Map.Entry::getKey, e -> List.copyOf(e.getValue())));
     }
 }

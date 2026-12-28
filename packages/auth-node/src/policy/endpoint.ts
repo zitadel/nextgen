@@ -1105,9 +1105,9 @@ export class ZitadelMcpEndpoint {
    * Forgets the rules when the server says that its lists changed.
    */
   #verify(token: string, signal: AbortSignal): Promise<ZitadelPrincipal> {
-    const audiences = this.#options.audiences ?? [
-      this.#options.resourceUrl as string as ZitadelAudience,
-    ];
+    const given = this.#options.audiences ?? [];
+    const audiences =
+      given.length > 0 ? given : [this.#options.resourceUrl as string as ZitadelAudience];
     return (this.#options.verifier ?? this.#auth.tokenVerifier).verify(
       ZitadelAccessToken.from(token),
       { issuer: this.#auth.config.issuer, audiences: audiences as [ZitadelAudience] },

@@ -276,6 +276,12 @@ mod an_introspected_machine_is_not_a_user {
             "amr": ["pwd"], "auth_time": 1_700_000_000});
         assert_eq!(kind(claims), ZitadelPrincipalKind::User);
     }
+
+    #[test]
+    fn session() {
+        let claims = json!({"sub": "1", "client_id": "ada", "username": "ada", "sid": "s"});
+        assert_eq!(kind(claims), ZitadelPrincipalKind::User);
+    }
 }
 
 #[test]

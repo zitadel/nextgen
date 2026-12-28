@@ -12,6 +12,7 @@ import com.zitadel.auth.credential.ZitadelSealer;
 import com.zitadel.auth.credential.ZitadelSecret;
 import com.zitadel.auth.dialect.ZitadelV5Dialect;
 import com.zitadel.auth.failure.ZitadelAuthException;
+import com.zitadel.auth.identifier.ZitadelAudience;
 import com.zitadel.auth.identifier.ZitadelResourceUrl;
 import com.zitadel.auth.identifier.ZitadelRole;
 import com.zitadel.auth.identifier.ZitadelScope;
@@ -286,6 +287,20 @@ class EndpointTest {
                 }
                 mcp.endpoint(todos(), options);
             }));
+        }
+    }
+
+    @Nested
+    class ACustomListOfAudiencesReplacesTheAddress {
+        private final McpFixture mcp = new McpFixture();
+
+        @ParameterizedTest
+        @CsvSource({"other," + URL + ",401", "other,other,200", "," + URL + ",200"})
+        void acceptsOnlyTheConfiguredAudiences(String listed, String audience, int expected) {
+            var audiences = listed == null ? List.<ZitadelAudience>of() : List.of(ZitadelAudience.of(listed));
+            var endpoint = mcp.endpoint(todos(), options().audiences(audiences));
+            var request = mcp.request("tools/call", call("plain"), Map.of("sub", "user-1", "aud", audience));
+            assertEquals(expected, endpoint.handle(request).status());
         }
     }
 

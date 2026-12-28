@@ -250,9 +250,9 @@ The application serves the login page itself, at `LoginPath` (default `/login`),
 - The cookie is `__Host-zitadel_session_<project>`, without the prefix over http on a loopback address. A session of the project in the cookie `zitadel_session` of the server is copied into it, and retired at sign-in and sign-out.
 - A hosted session names no assurance, so `StepUp` refuses it. Session tokens are opaque: the library does not read JWT session tokens, because the server does not serve their keys.
 
-Behind a proxy, set `TrustForwardedHeaders`, so that `X-Forwarded-Host`, `-Proto` and `-For` are read, or set `RedirectURL` to fix the public address. Each call of the hosted mode ends after `ProxyTimeout` (5 seconds).
+Behind a proxy, set `TrustForwardedHeaders`, so that `X-Forwarded-Host`, `-Proto` and `-For` are read, or set `RedirectURL` to fix the public address. When a platform names the address of the caller in a header of its own, read it with `auth.WithClientAddress`. Each call of the hosted mode ends after `ProxyTimeout` (5 seconds).
 
-To build the hosted session yourself, use `session.NewHosted` with `auth.WithSessionSource`. Its options are `session.PerRequestOrigin`, `session.TrustForwardedHeaders` and `session.CallTimeout`, which `auth.New` sets from the settings. A proxy that you build takes `proxy.WithLoginPath`.
+To build the hosted session yourself, use `session.NewHosted` with `auth.WithSessionSource`. Its options are `session.PerRequestOrigin`, `session.TrustForwardedHeaders` and `session.CallTimeout`, which `auth.New` sets from the settings. A proxy that you build takes `proxy.WithLoginPath` and `proxy.WithClientAddress`.
 
 ```go
 hosted, err := session.NewHosted("project-id", projectSecret, http.DefaultClient, time.Now)
@@ -353,6 +353,7 @@ Options of `auth.New`:
 - `WithDialect(d dialect.ZitadelDialect)`
 - `WithSigningKeys(keys ...jose.ZitadelPublicKey)`
 - `WithAllowedPrivateHosts(prefixes ...netip.Prefix)`
+- `WithClientAddress(address func(*http.Request) string)`
 - `WithDecorator(decorate func(ZitadelParts) ZitadelParts)`
 
 A guard refuses an option that it does not use with `config_invalid`.
@@ -363,6 +364,7 @@ Options of the hosted login:
 - `session.TrustForwardedHeaders()`
 - `session.CallTimeout(d time.Duration)`
 - `proxy.WithLoginPath(path string)`
+- `proxy.WithClientAddress(address func(*http.Request) string)`
 
 Options of `a.Resource`:
 

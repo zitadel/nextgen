@@ -111,7 +111,7 @@ function adminWithRecentMfa(ZitadelAuth $auth, ServerRequestInterface $request, 
 
 ## Protect an API
 
-`resource` accepts bearer tokens for one address. It checks signed tokens locally and asks ZITADEL about opaque ones, which needs a client secret. ZITADEL v4 puts the project ID into `aud`, so add it to `audiences`. See [docs/api-protection.md](docs/api-protection.md), also for webhooks and signed requests, and [docs/stolen-token-protection.md](docs/stolen-token-protection.md).
+`resource` accepts bearer tokens for one address. It checks signed tokens locally and asks ZITADEL about opaque ones, which needs a client secret. ZITADEL v4 puts the project ID into `aud`, so set `audiences` to it. The list replaces the resource address. See [docs/api-protection.md](docs/api-protection.md), also for webhooks and signed requests, and [docs/stolen-token-protection.md](docs/stolen-token-protection.md).
 
 ```php
 use Psr\Http\Message\ResponseInterface;

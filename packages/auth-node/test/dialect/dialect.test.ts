@@ -141,6 +141,8 @@ describe("AnIntrospectedMachineIsNotAUser", () => {
   it.each([
     ["a machine", { sub: "3", client_id: "job", username: "job" }, "service"],
     ["a person", { sub: "1", client_id: "2@shop", username: "ada" }, "user"],
+    ["a session", { sub: "1", client_id: "ada", username: "ada", sid: "s" }, "user"],
+    ["a subject with a session", { sub: "job", client_id: "job", sid: "s" }, "service"],
   ] as const)("reads %s", (_name, claims, kind) => {
     const login = { amr: ["pwd"], auth_time: 1_700_000_000 };
     expect(v4.principal({ ...claims, ...login }).kind).toBe(kind);

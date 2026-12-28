@@ -7,10 +7,12 @@ namespace Zitadel\Auth\Tests\Token;
 use Nyholm\Psr7\Request;
 use Nyholm\Psr7\Response;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use Zitadel\Auth\Credential\ZitadelAccessToken;
 use Zitadel\Auth\Credential\ZitadelRefreshToken;
+use Zitadel\Auth\Credential\ZitadelSealer;
 use Zitadel\Auth\Credential\ZitadelSecret;
 use Zitadel\Auth\Credential\ZitadelSecretCredential;
 use Zitadel\Auth\Dialect\ZitadelV5Dialect;
@@ -23,6 +25,7 @@ use Zitadel\Auth\Grant\ZitadelTokenSet;
 use Zitadel\Auth\Identifier\ZitadelClientId;
 use Zitadel\Auth\Identifier\ZitadelProjectId;
 use Zitadel\Auth\Identifier\ZitadelResourceUrl;
+use Zitadel\Auth\Internal\Base64Url;
 use Zitadel\Auth\Internal\Json;
 use Zitadel\Auth\Jose\ZitadelPemSigner;
 use Zitadel\Auth\Login\ZitadelLoginStartOptions;
@@ -138,6 +141,34 @@ final class TokenTest extends AuthTestCase
             $t->clock->advance(70);
             self::assertSame('two', $source->token()->reveal());
         }];
+    }
+
+    public function testAServiceTokenIsCachedInTheSharedFormat(): void
+    {
+        $this->issuer->answer('/token', ['access_token' => 'one', 'token_type' => 'Bearer', 'expires_in' => 100]);
+        $expires = gmdate('Y-m-d\TH:i:s\Z', $this->clock->now()->getTimestamp() + 100);
+
+        $this->auth()->serviceTokens()->token();
+
+        $held = $this->cache->get('zitadel:token:' . Base64Url::encode(hash('sha256', self::CLIENT . "\0\0", true)));
+        $sealer = new ZitadelSealer([new ZitadelSecret(str_repeat('k', 32))]);
+        self::assertSame(
+            ['Token' => 'one', 'Expires' => $expires],
+            Json::object($sealer->open('service-token', $held ?? '')),
+        );
+    }
+
+    #[TestWith([29, 'one'], 'within 30 seconds')]
+    #[TestWith([30, 'two'], 'after 30 seconds')]
+    public function testAServiceTokenWithoutALifetimeIsKeptForAMoment(int $later, string $expected): void
+    {
+        $this->issuer->answer('/token', ['access_token' => 'one', 'token_type' => 'Bearer']);
+        $source = $this->auth()->serviceTokens();
+        $source->token();
+        $this->issuer->answer('/token', ['access_token' => 'two', 'token_type' => 'Bearer']);
+        $this->clock->advance($later);
+
+        self::assertSame($expected, $source->token()->reveal());
     }
 
     #[DataProvider('accessTokenForAnotherAPICases')]
@@ -259,6 +290,23 @@ final class TokenTest extends AuthTestCase
         yield 'revoke sends the token' => [static function (self $t): void {
             $t->auth()->tokens->revoke(new ZitadelRefreshToken('r'));
             self::assertSame('r', $t->issuer->lastForm()['token'] ?? null);
+        }];
+        yield 'revoke names an access token' => [static function (self $t): void {
+            $t->auth()->tokens->revoke(new ZitadelAccessToken('a'));
+            self::assertSame('access_token', $t->issuer->lastForm()['token_type_hint'] ?? null);
+        }];
+        yield 'a service of the application needs no credential' => [static function (self $t): void {
+            $t->issuer->answer('/token', ['access_token' => 'a', 'token_type' => 'Bearer']);
+            $t->auth()->tokens->service(projects: [new ZitadelProjectId('42')])->token();
+            self::assertSame('urn:zitadel:iam:user:resourceowner urn:zitadel:iam:org:projects:roles urn:zitadel:iam:org:project:id:42:aud', $t->issuer->lastForm()['scope'] ?? null);
+        }];
+        yield 'the token of a credential is not cached' => [static function (self $t): void {
+            $tokens = $t->auth()->tokens;
+            $credential = new ZitadelSecretCredential(new ZitadelClientId('job'), new ZitadelSecret('s'));
+            $t->issuer->answer('/token', ['access_token' => 'a', 'token_type' => 'Bearer', 'expires_in' => 100]);
+            $tokens->service($credential)->token();
+            $t->issuer->answer('/token', ['access_token' => 'b', 'token_type' => 'Bearer', 'expires_in' => 100]);
+            self::assertSame('b', $tokens->service($credential)->token()->reveal());
         }];
         yield 'a service with its credential' => [static function (self $t): void {
             $tokens = $t->auth()->tokens;

@@ -70,7 +70,7 @@ use Zitadel\Auth\Failure\ZitadelProblem;
 
 function notFound(ResponseFactoryInterface $responses, StreamFactoryInterface $streams): ResponseInterface
 {
-    return new ZitadelProblem('about:blank', 'not_found', 404, 'No such order.')->toResponse($responses, $streams);
+    return new ZitadelProblem(null, 'not_found', 404, 'No such order.')->toResponse($responses, $streams);
 }
 ```
 

@@ -26,7 +26,8 @@ final class Principals {
         }
         String clientId = claims.text("client_id");
         Object authTime = claims.get("auth_time");
-        boolean machine = clientId != null && (clientId.equals(id) || clientId.equals(claims.get("username")));
+        boolean machine = clientId != null && (clientId.equals(id)
+                || (clientId.equals(claims.get("username")) && claims.text("sid") == null));
         boolean person = !machine && (authTime instanceof Number || claims.text("acr") != null
                 || !claims.texts("amr").isEmpty() || claims.text("sid") != null
                 || (audienceShowsLogin && clientId != null && claims.texts("aud").contains(clientId)));

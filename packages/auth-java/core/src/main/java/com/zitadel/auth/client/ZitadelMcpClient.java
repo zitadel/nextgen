@@ -33,6 +33,7 @@ import com.zitadel.auth.port.ZitadelHttpRequest;
 import com.zitadel.auth.port.ZitadelHttpResponse;
 import com.zitadel.auth.port.ZitadelServices;
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.URI;
 import java.time.Duration;
 import java.time.Instant;
@@ -44,6 +45,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BiConsumer;
 import java.util.function.Supplier;
 
 /** Connects to protected MCP servers that are not known in advance. */
@@ -177,27 +179,40 @@ public final class ZitadelMcpClient {
     /** The transport for addresses that a remote document named. */
     private ZitadelHttp guarded() {
         ZitadelHttp checked = new CheckedHttp();
-        return (request, timeout) -> {
-            URI url = request.url();
-            String host = url.getHost() == null ? "" : url.getHost();
-            if (allowedPrivate(host)) {
-                return auth.services().http().send(request, timeout);
+        return new ZitadelHttp() {
+            @Override
+            public ZitadelHttpResponse send(ZitadelHttpRequest request, Duration timeout) throws IOException {
+                return route(request, checked).send(request, timeout);
             }
-            String bare = host.replaceAll("^\\[|]$", "").toLowerCase(Locale.ROOT);
-            boolean literal = bare.matches("[\\d.]+") || bare.contains(":");
-            if (!"https".equalsIgnoreCase(url.getScheme()) || bare.isEmpty() || bare.equals("localhost")
-                    || (literal && PrivateAddresses.isPrivate(bare))) {
-                throw new ZitadelAuthException(ZitadelErrorCode.SERVER_REFUSED);
+
+            @Override
+            public ZitadelHttpResponse stream(ZitadelHttpRequest request, Duration timeout,
+                    BiConsumer<ZitadelHttpResponse, InputStream> reader) throws IOException {
+                return route(request, checked).stream(request, timeout, reader);
             }
-            if (auth.options().http() == null) {
-                return checked.send(request, timeout);
-            }
-            // A transport of the application connects on its own, so the name is checked first.
-            if (!literal) {
-                CheckedHttp.publicAddress(bare);
-            }
-            return auth.services().http().send(request, timeout);
         };
+    }
+
+    private ZitadelHttp route(ZitadelHttpRequest request, ZitadelHttp checked) {
+        URI url = request.url();
+        String host = url.getHost() == null ? "" : url.getHost();
+        if (allowedPrivate(host)) {
+            return auth.services().http();
+        }
+        String bare = host.replaceAll("^\\[|]$", "").toLowerCase(Locale.ROOT);
+        boolean literal = bare.matches("[\\d.]+") || bare.contains(":");
+        if (!"https".equalsIgnoreCase(url.getScheme()) || bare.isEmpty() || bare.equals("localhost")
+                || (literal && PrivateAddresses.isPrivate(bare))) {
+            throw new ZitadelAuthException(ZitadelErrorCode.SERVER_REFUSED);
+        }
+        if (auth.options().http() == null) {
+            return checked;
+        }
+        // A transport of the application connects on its own, so the name is checked first.
+        if (!literal) {
+            CheckedHttp.publicAddress(bare);
+        }
+        return auth.services().http();
     }
 
     private boolean allowedPrivate(String host) {
@@ -218,7 +233,7 @@ public final class ZitadelMcpClient {
         if (grant(server.value(), owner) == null) {
             login(server.value(), owner, probe(server.value()), null, null);
         }
-        return (request, timeout) -> call(server, owner, request, timeout);
+        return carrying((http, request, timeout) -> call(http, server, owner, request, timeout));
     }
 
     /** A transport with a token without a user, from the client credentials grant. */
@@ -245,24 +260,46 @@ public final class ZitadelMcpClient {
                 return held[0];
             }
         };
-        return (request, timeout) -> {
+        return carrying((http, request, timeout) -> {
             covered(address, request.url());
             String first = token.apply(null);
-            ZitadelHttpResponse response = send(request, first, timeout);
+            ZitadelHttpResponse response = send(http, request, first, timeout);
             ZitadelChallenge challenge = challenge(response);
             String error = challenge == null ? null : challenge.error();
             if (response.status() == 401 && "invalid_token".equals(error)) {
-                return send(request, token.apply(first), timeout);
+                return send(http, request, token.apply(first), timeout);
             }
             if ("insufficient_scope".equals(error) || "insufficient_user_authentication".equals(error)) {
                 throw new ZitadelAuthException(ZitadelErrorCode.PERMISSION_MISSING);
             }
             return response;
+        });
+    }
+
+    /** One call with the token, over a transport that reads the answer in full or as it comes. */
+    private interface Exchange {
+        ZitadelHttpResponse run(ZitadelHttp http, ZitadelHttpRequest request, Duration timeout) throws IOException;
+    }
+
+    private ZitadelHttp carrying(Exchange exchange) {
+        return new ZitadelHttp() {
+            @Override
+            public ZitadelHttpResponse send(ZitadelHttpRequest request, Duration timeout) throws IOException {
+                return exchange.run(services.http(), request, timeout);
+            }
+
+            @Override
+            public ZitadelHttpResponse stream(ZitadelHttpRequest request, Duration timeout,
+                    BiConsumer<ZitadelHttpResponse, InputStream> reader) throws IOException {
+                ZitadelHttp streamed = (sent, limit) -> services.http().stream(sent, limit, reader);
+                return exchange.run(streamed, request, timeout);
+            }
         };
     }
 
-    private ZitadelHttpResponse send(ZitadelHttpRequest request, String token, Duration timeout) throws IOException {
-        return services.http().send(request.withHeader("authorization", "Bearer " + token), timeout);
+    private ZitadelHttpResponse send(ZitadelHttp http, ZitadelHttpRequest request, String token, Duration timeout)
+            throws IOException {
+        return http.send(request.withHeader("authorization", "Bearer " + token), timeout);
     }
 
     private static ZitadelChallenge challenge(ZitadelHttpResponse response) {
@@ -511,8 +548,8 @@ public final class ZitadelMcpClient {
                 .loginRequired(URI.create((mark < 0 ? endpoint : endpoint.substring(0, mark)) + "?" + query), null);
     }
 
-    private ZitadelHttpResponse call(ZitadelResourceUrl server, String owner, ZitadelHttpRequest request,
-            Duration timeout) throws IOException {
+    private ZitadelHttpResponse call(ZitadelHttp http, ZitadelResourceUrl server, String owner,
+            ZitadelHttpRequest request, Duration timeout) throws IOException {
         covered(named(server.value()), request.url());
         Stored grant = grant(server.value(), owner);
         if (grant == null) {
@@ -521,11 +558,11 @@ public final class ZitadelMcpClient {
         if (grant.expires() != null && grant.expires() <= services.clock().now().getEpochSecond() + 30) {
             grant = renew(server, owner, grant);
         }
-        ZitadelHttpResponse response = send(request, grant.access(), timeout);
+        ZitadelHttpResponse response = send(http, request, grant.access(), timeout);
         ZitadelChallenge challenge = challenge(response);
         String error = challenge == null ? null : challenge.error();
         if (response.status() == 401 && "invalid_token".equals(error)) {
-            return send(request, renew(server, owner, grant).access(), timeout);
+            return send(http, request, renew(server, owner, grant).access(), timeout);
         }
         if (response.status() == 403 && "insufficient_scope".equals(error)) {
             long stepUps = (grant.stepUps() == null ? 0 : grant.stepUps()) + 1;

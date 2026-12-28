@@ -20,8 +20,13 @@ import com.zitadel.auth.port.ZitadelHttpResponse;
 import com.zitadel.auth.testkit.ZitadelFakeIssuer;
 import com.zitadel.auth.testkit.ZitadelFakeUser;
 import com.zitadel.auth.testkit.ZitadelFixedClock;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -30,6 +35,7 @@ import java.util.Deque;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BiConsumer;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -94,7 +100,7 @@ class ClientTest {
             auth = new ZitadelAuth(ZitadelAuthConfig.builder().issuer(issuer.issuer()).clientId("app")
                     .redirectUrl("https://app.example.com/auth/callback").secrets(ZitadelFakeUser.TEST_SECRET)
                     .lifetime(3600, 86_400).build(),
-                    ZitadelAuthOptions.builder().http(this::answer).clock(clock).allowedPrivateHosts(privateHosts)
+                    ZitadelAuthOptions.builder().http(transport()).clock(clock).allowedPrivateHosts(privateHosts)
                             .build());
             ZitadelTokenStore recording = new ZitadelTokenStore() {
                 @Override
@@ -115,6 +121,25 @@ class ClientTest {
                 }
             };
             return new ZitadelMcpClient(auth, options.store(recording));
+        }
+
+        private ZitadelHttp transport() {
+            return new ZitadelHttp() {
+                @Override
+                public ZitadelHttpResponse send(ZitadelHttpRequest request, Duration timeout) throws IOException {
+                    return answer(request, timeout);
+                }
+
+                @Override
+                public ZitadelHttpResponse stream(ZitadelHttpRequest request, Duration timeout,
+                        BiConsumer<ZitadelHttpResponse, InputStream> reader) throws IOException {
+                    var found = answer(request, timeout);
+                    if (found.status() == 200) {
+                        reader.accept(found, new ByteArrayInputStream(found.body()));
+                    }
+                    return found;
+                }
+            };
         }
 
         private ZitadelHttpResponse answer(ZitadelHttpRequest request, Duration timeout) throws IOException {
@@ -385,6 +410,23 @@ class ClientTest {
             assertEquals(1, renewals.size());
             assertNull(saved.get("stepUps"));
             assertNotEquals(renewals.get(0).get("refresh_token"), saved.get("refresh"));
+        }
+
+        @Test
+        void carriesTheTokenOnAStreamAndRenewsItAfterInvalidToken() throws IOException {
+            var fetch = world.login(world.client());
+            world.answers.add(refusal(401, "Bearer error=\"invalid_token\""));
+            var read = new ByteArrayOutputStream();
+            fetch.stream(ZitadelHttpRequest.get(SERVER), Duration.ofSeconds(5), (head, body) -> {
+                try {
+                    body.transferTo(read);
+                } catch (IOException e) {
+                    throw new UncheckedIOException(e);
+                }
+            });
+            assertEquals("ok", read.toString(StandardCharsets.UTF_8));
+            assertNotNull(world.sent.get(world.sent.size() - 1).header("authorization"));
+            assertEquals(1, world.grants().stream().filter("refresh_token"::equals).count());
         }
 
         @Test

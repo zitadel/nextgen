@@ -76,7 +76,7 @@ func WithResourceURL(address identifier.ZitadelResourceURL) ZitadelPolicyOption 
 	return func(g *endpointOptions) { g.url = address }
 }
 
-// WithAudiences accepts further audiences.
+// WithAudiences accepts these audiences instead of the address of the endpoint.
 func WithAudiences(audiences ...identifier.ZitadelAudience) ZitadelPolicyOption {
 	return func(g *endpointOptions) { g.audiences = append(g.audiences, audiences...) }
 }

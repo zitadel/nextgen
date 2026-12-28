@@ -320,3 +320,19 @@ def test_ABodyStaysReadableAfterACheck() -> None:
         Request(_URL, "POST", out.headers, b"order")
     )
     assert (response.status, response.body) == (200, b"order")
+
+
+@pytest.mark.parametrize(
+    ("listed", "audience", "status"),
+    [
+        (("client",), _API, 401),
+        (("client",), "client", 200),
+        ((), _API, 200),
+    ],
+)
+def test_ACustomListOfAudiencesReplacesTheAddress(
+    listed: tuple[str, ...], audience: str, status: int
+) -> None:
+    world = _World()
+    token = world.token(ZitadelFakeUser("ada"), aud=[audience])
+    assert world.call([f"Bearer {token}"], audiences=listed).status == status

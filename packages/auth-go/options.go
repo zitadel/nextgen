@@ -32,6 +32,7 @@ type settings struct {
 	defaultGuard guard.ZitadelGuard
 	signingKeys  []jose.ZitadelPublicKey
 	privateHosts []netip.Prefix
+	address      func(*http.Request) string
 	decorators   []func(ZitadelParts) ZitadelParts
 }
 
@@ -153,6 +154,13 @@ func WithSigningKeys(keys ...jose.ZitadelPublicKey) ZitadelOption {
 // from a remote document.
 func WithAllowedPrivateHosts(prefixes ...netip.Prefix) ZitadelOption {
 	return func(s *settings) { s.privateHosts = slices.Clone(prefixes) }
+}
+
+// WithClientAddress tells the proxy of the hosted mode the address that a
+// request came from, such as from a header of a platform. Without it, or when it
+// returns an empty string, the address of the connection is used.
+func WithClientAddress(address func(*http.Request) string) ZitadelOption {
+	return func(s *settings) { s.address = address }
 }
 
 // WithDecorator wraps the parts after all other options.

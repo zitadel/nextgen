@@ -75,7 +75,11 @@ type ZitadelTokensParts struct {
 }
 
 // ZitadelTokens is the tokens service.
-type ZitadelTokens struct{ parts ZitadelTokensParts }
+type ZitadelTokens struct {
+	parts ZitadelTokensParts
+	// services holds the sources of the application, one for each key.
+	services sync.Map
+}
 
 // NewTokens needs the parts.
 func NewTokens(parts ZitadelTokensParts) *ZitadelTokens { return &ZitadelTokens{parts: parts} }
@@ -94,6 +98,9 @@ func (t *ZitadelTokens) read(opts []ZitadelSourceOption) options {
 // early is how long before the expiry a new token is asked for.
 const early = 30 * time.Second
 
+// unnamedLife is the lifetime of a token whose server names none.
+const unnamedLife = time.Minute
+
 const purpose = "service-token"
 
 // ZitadelServiceTokenSource gets tokens for a service and caches them.
@@ -105,7 +112,8 @@ type ZitadelServiceTokenSource struct {
 	key      string
 
 	mu      sync.Mutex
-	current grant.ZitadelTokenSet
+	current credential.ZitadelAccessToken
+	until   time.Time
 }
 
 // Resource is the API of the tokens, or empty.
@@ -121,37 +129,37 @@ type cached struct {
 	Expires time.Time
 }
 
-func (s *ZitadelServiceTokenSource) fresh(set grant.ZitadelTokenSet) bool {
-	return !set.AccessToken.IsZero() && (set.ExpiresAt.IsZero() || s.tokens.parts.Services.Clock().Add(early).Before(set.ExpiresAt))
-}
-
 // Token returns a cached token, or asks for a new one.
 func (s *ZitadelServiceTokenSource) Token(ctx context.Context) (credential.ZitadelAccessToken, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	parts := s.tokens.parts
-	if s.fresh(s.current) {
-		return s.current.AccessToken, nil
+	if !s.current.IsZero() && parts.Services.Clock().Before(s.until) {
+		return s.current, nil
 	}
 	shared := s.key != "" && !parts.Sealer.IsZero()
 	if shared {
 		if value, ok, err := parts.Services.Cache.Get(ctx, s.key); err == nil && ok {
 			var c cached
 			if raw, err := parts.Sealer.Open(purpose, string(value)); err == nil && json.Unmarshal(raw, &c) == nil {
-				set := grant.ZitadelTokenSet{ExpiresAt: c.Expires}
-				set.AccessToken, _ = credential.NewAccessToken(c.Token)
-				if s.fresh(set) {
-					s.current = set
-					return set.AccessToken, nil
+				found, _ := credential.NewAccessToken(c.Token)
+				if !found.IsZero() && parts.Services.Clock().Add(early).Before(c.Expires) {
+					s.current, s.until = found, c.Expires.Add(-early)
+					return found, nil
 				}
 			}
 		}
 	}
+	asked := parts.Services.Clock()
 	set, err := s.client.Send(ctx, s.grant)
 	if err != nil {
 		return credential.ZitadelAccessToken{}, err
 	}
-	s.current = set
+	expires := set.ExpiresAt
+	if expires.IsZero() {
+		expires = asked.Add(unnamedLife)
+	}
+	s.current, s.until = set.AccessToken, expires.Add(-early)
 	if ttl := set.ExpiresAt.Sub(parts.Services.Clock()); shared && ttl > early {
 		if raw, err := json.Marshal(cached{set.AccessToken.Reveal(), set.ExpiresAt}); err == nil {
 			if sealed, err := parts.Sealer.Seal(purpose, raw); err == nil {
@@ -174,7 +182,8 @@ func (t *ZitadelTokens) source(client *grant.ZitadelTokenClient, g grant.Zitadel
 }
 
 // Service gets tokens of the client credentials grant, for a job without a
-// user. A nil credential uses the one of the application.
+// user. A nil credential uses the one of the application, and calls with the
+// same scopes and resource get the same source.
 func (t *ZitadelTokens) Service(c credential.ZitadelCredential, opts ...ZitadelSourceOption) (ZitadelTokenSource, error) {
 	o := t.read(opts)
 	client, identity := t.parts.Tokens, string(t.parts.ClientID)
@@ -185,8 +194,10 @@ func (t *ZitadelTokens) Service(c credential.ZitadelCredential, opts ...ZitadelS
 	// Another credential can be another client, so its tokens are not shared.
 	if c != nil {
 		out.key = ""
+		return out, nil
 	}
-	return out, nil
+	kept, _ := t.services.LoadOrStore(out.key, out)
+	return kept.(ZitadelTokenSource), nil
 }
 
 // Assertion gets tokens with the key of a service account (RFC 7523).

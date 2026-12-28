@@ -19,7 +19,6 @@ import com.zitadel.auth.identifier.ZitadelRole;
 import com.zitadel.auth.identifier.ZitadelScope;
 import com.zitadel.auth.port.ZitadelHttpRequest;
 import com.zitadel.auth.proof.ZitadelProofChecker;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -47,10 +46,9 @@ public final class ZitadelProtectedResource {
 
     public ZitadelProtectedResource(ZitadelResourceUrl address, ZitadelIssuer issuer, ZitadelTokenVerifier verifier,
             Options options) {
-        List<ZitadelAudience> audiences = new ArrayList<>(List.of(ZitadelAudience.of(address.value())));
-        if (options.audiences() != null) {
-            audiences.addAll(options.audiences());
-        }
+        List<ZitadelAudience> audiences = options.audiences() == null || options.audiences().isEmpty()
+                ? List.of(ZitadelAudience.of(address.value()))
+                : options.audiences();
         this.expectation = new ZitadelExpectation(issuer, audiences, options.tokenType());
         if (options.callers() != null && options.callers().isEmpty()) {
             throw ZitadelAuthException.config("callers");

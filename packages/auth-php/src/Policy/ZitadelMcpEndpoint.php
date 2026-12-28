@@ -95,7 +95,7 @@ final readonly class ZitadelMcpEndpoint implements MiddlewareInterface
     private array $origins;
 
     /**
-     * @param list<ZitadelAudience> $audiences further accepted audiences; ZITADEL v4 needs the project ID
+     * @param list<ZitadelAudience> $audiences accepted audiences, instead of the address; ZITADEL v4 needs the project ID
      * @param list<ZitadelPrincipalKind> $callers
      * @param list<ZitadelProofCheckerInterface> $proofs
      * @param list<ZitadelScope> $scopes every one of them is needed for each call with a token

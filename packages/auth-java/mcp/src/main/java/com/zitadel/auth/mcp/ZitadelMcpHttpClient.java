@@ -8,6 +8,8 @@ import com.zitadel.auth.port.ZitadelHttpResponse;
 import io.modelcontextprotocol.client.transport.HttpClientStreamableHttpTransport;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.net.Authenticator;
 import java.net.CookieHandler;
 import java.net.ProxySelector;
@@ -18,18 +20,22 @@ import java.net.http.HttpResponse;
 import java.nio.ByteBuffer;
 import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Flow;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLParameters;
 
 /**
  * Runs the client transport of the MCP Java SDK over {@link ZitadelMcpClient}, which adds the tokens and the
- * step-ups. Answers are read in full, so the standalone event stream of the server is not opened.
+ * step-ups. The standalone event stream of the server is read as it comes; other answers are read in full.
  */
 public final class ZitadelMcpHttpClient {
     private static final Duration TIMEOUT = Duration.ofSeconds(60);
@@ -57,7 +63,7 @@ public final class ZitadelMcpHttpClient {
                 .build();
     }
 
-    private static final class Adapter extends HttpClient {
+    static final class Adapter extends HttpClient {
         private final ZitadelHttp http;
 
         Adapter(ZitadelHttp http) {
@@ -77,27 +83,139 @@ public final class ZitadelMcpHttpClient {
         @Override
         public <T> CompletableFuture<HttpResponse<T>> sendAsync(HttpRequest request,
                 HttpResponse.BodyHandler<T> handler) {
+            if (request.method().equals("GET")) {
+                return listen(request, handler);
+            }
             return CompletableFuture.supplyAsync(() -> exchange(request)).thenCompose(answer -> {
-                HttpHeaders headers = HttpHeaders.of(answer.headers(), (name, value) -> true);
-                HttpResponse.BodySubscriber<T> subscriber = handler.apply(new HttpResponse.ResponseInfo() {
-                    @Override
-                    public int statusCode() {
-                        return answer.status();
-                    }
-
-                    @Override
-                    public HttpHeaders headers() {
-                        return headers;
-                    }
-
-                    @Override
-                    public Version version() {
-                        return Version.HTTP_1_1;
-                    }
-                });
+                HttpResponse.BodySubscriber<T> subscriber = subscriber(handler, answer);
                 feed(subscriber, answer.body());
-                return subscriber.getBody().thenApply(body -> new Answer<>(request, answer.status(), headers, body));
+                return answered(request, answer, subscriber);
             });
+        }
+
+        /** The standalone stream of the server, read until it ends or the caller cancels it. */
+        private <T> CompletableFuture<HttpResponse<T>> listen(HttpRequest request,
+                HttpResponse.BodyHandler<T> handler) {
+            CompletableFuture<HttpResponse<T>> result = new CompletableFuture<>();
+            AtomicReference<InputStream> open = new AtomicReference<>();
+            result.whenComplete((answer, error) -> {
+                if (result.isCancelled()) {
+                    close(open.get());
+                }
+            });
+            Thread.ofVirtual().start(() -> {
+                try {
+                    AtomicBoolean streamed = new AtomicBoolean();
+                    ZitadelHttpResponse answer = http.stream(outgoing(request),
+                            request.timeout().orElse(TIMEOUT), (head, body) -> {
+                                streamed.set(true);
+                                open.set(body);
+                                HttpResponse.BodySubscriber<T> subscriber = subscriber(handler, head);
+                                forward(result, answered(request, head, subscriber));
+                                if (!result.isCancelled()) {
+                                    pump(subscriber, body);
+                                }
+                            });
+                    if (!streamed.get()) {
+                        HttpResponse.BodySubscriber<T> subscriber = subscriber(handler, answer);
+                        feed(subscriber, answer.body());
+                        forward(result, answered(request, answer, subscriber));
+                    }
+                } catch (IOException | RuntimeException e) {
+                    result.completeExceptionally(e);
+                }
+            });
+            return result;
+        }
+
+        private static <T> void forward(CompletableFuture<T> to, CompletableFuture<T> from) {
+            from.whenComplete((value, error) -> {
+                if (error != null) {
+                    to.completeExceptionally(error);
+                } else {
+                    to.complete(value);
+                }
+            });
+        }
+
+        private static <T> HttpResponse.BodySubscriber<T> subscriber(HttpResponse.BodyHandler<T> handler,
+                ZitadelHttpResponse answer) {
+            HttpHeaders headers = HttpHeaders.of(answer.headers(), (name, value) -> true);
+            return handler.apply(new HttpResponse.ResponseInfo() {
+                @Override
+                public int statusCode() {
+                    return answer.status();
+                }
+
+                @Override
+                public HttpHeaders headers() {
+                    return headers;
+                }
+
+                @Override
+                public Version version() {
+                    return Version.HTTP_1_1;
+                }
+            });
+        }
+
+        private static <T> CompletableFuture<HttpResponse<T>> answered(HttpRequest request,
+                ZitadelHttpResponse answer, HttpResponse.BodySubscriber<T> subscriber) {
+            HttpHeaders headers = HttpHeaders.of(answer.headers(), (name, value) -> true);
+            return subscriber.getBody().toCompletableFuture()
+                    .thenApply(body -> new Answer<>(request, answer.status(), headers, body));
+        }
+
+        private static <T> void pump(HttpResponse.BodySubscriber<T> subscriber, InputStream body) {
+            Semaphore demand = new Semaphore(0);
+            AtomicBoolean cancelled = new AtomicBoolean();
+            subscriber.onSubscribe(new Flow.Subscription() {
+                @Override
+                public void request(long n) {
+                    demand.release((int) Math.min(n, Integer.MAX_VALUE - 1 - demand.availablePermits()));
+                }
+
+                @Override
+                public void cancel() {
+                    if (cancelled.compareAndSet(false, true)) {
+                        close(body);
+                        demand.release();
+                    }
+                }
+            });
+            byte[] buffer = new byte[8192];
+            try {
+                while (true) {
+                    demand.acquire();
+                    if (cancelled.get()) {
+                        return;
+                    }
+                    int read = body.read(buffer);
+                    if (read < 0) {
+                        subscriber.onComplete();
+                        return;
+                    }
+                    subscriber.onNext(List.of(ByteBuffer.wrap(Arrays.copyOf(buffer, read))));
+                }
+            } catch (IOException e) {
+                if (!cancelled.get()) {
+                    subscriber.onError(e);
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                subscriber.onError(e);
+            }
+        }
+
+        private static void close(InputStream body) {
+            if (body == null) {
+                return;
+            }
+            try {
+                body.close();
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
         }
 
         @Override
@@ -107,16 +225,15 @@ public final class ZitadelMcpHttpClient {
         }
 
         private ZitadelHttpResponse exchange(HttpRequest request) {
-            // A GET is the standalone stream: 405 says that there is none.
-            if (request.method().equals("GET")) {
-                return ZitadelHttpResponse.of(405);
-            }
             try {
-                return http.send(new ZitadelHttpRequest(request.method(), request.uri(), request.headers().map(),
-                        body(request)), request.timeout().orElse(TIMEOUT));
+                return http.send(outgoing(request), request.timeout().orElse(TIMEOUT));
             } catch (IOException e) {
                 throw new CompletionException(e);
             }
+        }
+
+        private static ZitadelHttpRequest outgoing(HttpRequest request) {
+            return new ZitadelHttpRequest(request.method(), request.uri(), request.headers().map(), body(request));
         }
 
         private static byte[] body(HttpRequest request) {

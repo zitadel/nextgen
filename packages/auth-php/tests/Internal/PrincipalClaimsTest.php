@@ -46,5 +46,9 @@ final class PrincipalClaimsTest extends TestCase
             ['sub' => '1', 'client_id' => 'job', 'username' => 'job', 'amr' => ['pwd']],
             ZitadelPrincipalKind::Service,
         ];
+        yield 'session with a username equal to the client' => [
+            ['sub' => '1', 'client_id' => 'ada', 'username' => 'ada', 'sid' => 's'],
+            ZitadelPrincipalKind::User,
+        ];
     }
 }

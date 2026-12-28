@@ -16,6 +16,8 @@ Set a project ID and no client ID. The library then reads no OIDC setting.
 | `trustForwardedHeaders` | none | Read `X-Forwarded-Host`, `-Proto` and `-For`, only behind a proxy that writes them | off |
 | `proxyTimeout` | none | Time limit of a call to ZITADEL, which your PSR-18 client applies | 5 seconds |
 
+The hosted proxy sends `REMOTE_ADDR` on as the address of the caller. Set the `clientAddress` closure of `ZitadelAuthOptions` to send another one.
+
 ```php
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
