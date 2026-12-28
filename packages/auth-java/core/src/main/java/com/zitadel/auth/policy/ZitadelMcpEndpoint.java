@@ -865,6 +865,13 @@ public final class ZitadelMcpEndpoint {
         return retryLater(503, code);
     }
 
+    private ZitadelHttpResponse proofRetryLater(int status, ZitadelErrorCode code) {
+        if (span.get() != null) {
+            span.get().put(ZitadelAttributes.ERROR_CODE, code.wire());
+        }
+        return retryLater(status, code);
+    }
+
     private static ZitadelHttpResponse retryLater(int status, ZitadelErrorCode code) {
         return ZitadelRefuse.of(status, code, List.of(), Map.of("retry-after", "5"), false, null).toResponse();
     }
@@ -884,7 +891,7 @@ public final class ZitadelMcpEndpoint {
         if (refused == null) {
             return null;
         }
-        return refused.status() != 401 ? retryLater(refused.status(), refused.code())
+        return refused.status() != 401 ? proofRetryLater(refused.status(), refused.code())
                 : refuse(401, refused.code(), refused.name(), null, scheme, false);
     }
 
