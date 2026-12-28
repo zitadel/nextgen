@@ -134,6 +134,30 @@ mod parse_agrees_with_the_server {
     }
 
     #[test]
+    fn refuses_the_fraction_that_loses_digits() {
+        for number in [
+            "1.0000000000000001",
+            "0.1000000000000000000001",
+            "1.5000000000000001e0",
+        ] {
+            let body = format!(r#"{{"params":{{"arguments":{{"n":{number}}}}}}}"#);
+            assert!(parse(body.as_bytes()).is_none(), "{number}");
+        }
+    }
+
+    #[test]
+    fn refuses_a_number_that_loses_digits_outside_the_arguments() {
+        let body = br#"{"params":{"_meta":{"id":9007199254740993}}}"#;
+        assert!(parse(body).is_none());
+    }
+
+    #[test]
+    fn refuses_a_task_id_that_is_a_number() {
+        let body = br#"{"method":"tasks/get","params":{"taskId":1}}"#;
+        assert!(parse(body).is_none());
+    }
+
+    #[test]
     fn keys_of_tool_arguments_are_data() {
         // Keys of tool arguments are data.
         let body = br#"{"method":"tools/call","params":{"name":"a","arguments":{"Name":9007199254740992,"x":1.5}}}"#;

@@ -111,6 +111,8 @@ A refusal is a JSON-RPC error with code `-32001` and HTTP status 200. If the pol
 
 The endpoint checks only what the question names. In the example it checks the list, so the tool must still refuse a to-do of another list.
 
+An ID that is a number must be a whole number up to 2^53-1. A fraction or a larger number is refused, and so is a message with a number that a 64-bit floating point reader would change, so the ID that is checked is the one your tool reads. Send such an ID as a string.
+
 OpenFGA answers the AuthZEN API. For a direct call to an OpenFGA server, add `.id_encoding(ZitadelIdEncoding::OpenFga)` to the decider, as above. The [to-do example](../examples/mcp/README.md) does this.
 
 With a decider the endpoint asks the policy about each call of a caller with a token. The policy decides about a caller, so a call of an entry with a mapping needs a token and answers 401 without one. A list needs no token. A public entry without a mapping stays open.
