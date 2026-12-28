@@ -26,10 +26,10 @@ func TestNewLinkTarget(t *testing.T) {
 		want        *domain.LinkTarget
 		wantMessage string
 	}{
-		{name: "primary origin", url: "https://app.acme.com/sign-in", want: &domain.LinkTarget{Origin: "https://app.acme.com", Path: "/sign-in"}},
-		{name: "origin is normalized, the path keeps its case", url: "HTTPS://App.Acme.com/Sign-In", want: &domain.LinkTarget{Origin: "https://app.acme.com", Path: "/Sign-In"}},
-		{name: "path with two segments", url: "https://app.acme.com/auth/sign-in", want: &domain.LinkTarget{Origin: "https://app.acme.com", Path: "/auth/sign-in"}},
-		{name: "root path", url: "https://app.acme.com/", want: &domain.LinkTarget{Origin: "https://app.acme.com", Path: "/"}},
+		{name: "primary origin", url: "https://app.acme.com/sign-in", want: new(domain.LinkTarget("https://app.acme.com/sign-in"))},
+		{name: "origin is normalized, the path keeps its case", url: "HTTPS://App.Acme.com/Sign-In", want: new(domain.LinkTarget("https://app.acme.com/Sign-In"))},
+		{name: "path with two segments", url: "https://app.acme.com/auth/sign-in", want: new(domain.LinkTarget("https://app.acme.com/auth/sign-in"))},
+		{name: "root path", url: "https://app.acme.com/", want: new(domain.LinkTarget("https://app.acme.com/"))},
 		{name: "preview origin", url: "https://pr-1-acme.vercel.app/login", wantMessage: badOrigin},
 		{name: "preview pattern", url: "https://*-acme.vercel.app/login", wantMessage: badOrigin},
 		{name: "not an origin of the project", url: "https://evil.example/login", wantMessage: badOrigin},

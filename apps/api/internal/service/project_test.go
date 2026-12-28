@@ -410,7 +410,7 @@ func TestProjectService_UpdateLinkTarget(t *testing.T) {
 		{Pattern: "https://app.acme.com", Kind: domain.OriginKindPrimary},
 		{Pattern: "https://preview.acme.com", Kind: domain.OriginKindPreview},
 	}}
-	stored := &domain.LinkTarget{Origin: "https://app.acme.com", Path: "/sign-in"}
+	stored := new(domain.LinkTarget("https://app.acme.com/sign-in"))
 	var removed *domain.LinkTarget
 	readBack := service.ProjectQueryOptions{OwningTeam: true}
 

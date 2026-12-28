@@ -12,15 +12,20 @@ func ErrProjectLinkTargetInvalid() Error {
 	return newError(PrefixProject.ErrorCodePrefix("link_target_invalid"), "the link target is invalid", nil, nil)
 }
 
-// LinkTarget is the login page a link opens when the server creates the link
-// outside a browser request (ADR 081 §4).
-type LinkTarget struct {
-	Origin string
-	Path   string
+// LinkTarget is the URL of the login page a link opens when the server creates
+// the link outside a browser request (ADR 081 §4).
+type LinkTarget string
+
+// Origin returns the URL up to its path. RemoveOrigin compares it whole, so an
+// origin that only prefixes this one is not taken for it.
+func (t LinkTarget) Origin() string {
+	scheme, rest, _ := strings.Cut(string(t), "://")
+	host, _, _ := strings.Cut(rest, "/")
+	return scheme + "://" + host
 }
 
-// NewLinkTarget splits the URL of a link target into its origin and path, and
-// validates both against the origins of its project.
+// NewLinkTarget validates the origin and the path of a link target against the
+// origins of its project, and returns the URL with its origin normalized.
 func NewLinkTarget(rawURL string, projectOrigins []Origin) (*LinkTarget, error) {
 	// The origin ends where the path, a query or a fragment starts.
 	scheme, rest, _ := strings.Cut(rawURL, "://")
@@ -43,7 +48,7 @@ func NewLinkTarget(rawURL string, projectOrigins []Origin) (*LinkTarget, error) 
 	if u, err := httputil.ParseRedirectTarget(normalized + path); err != nil || u.String() != normalized+path {
 		return nil, linkTargetInvalid("the link target path is not a valid path")
 	}
-	return &LinkTarget{Origin: normalized, Path: path}, nil
+	return new(LinkTarget(normalized + path)), nil
 }
 
 func linkTargetInvalid(message string) Error {

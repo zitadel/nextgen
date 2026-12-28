@@ -597,7 +597,7 @@ func updateProjectPayload(req UpdateProjectRequest, stored *domain.LinkTarget) d
 	if req.LinkTarget != nil {
 		url := ""
 		if stored != nil {
-			url = stored.Origin + stored.Path
+			url = string(*stored)
 		}
 		payload.LinkTarget = &url
 	}

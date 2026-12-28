@@ -202,7 +202,7 @@ func TestProjectStatements_LinkTarget(t *testing.T) {
 			require.NoError(t, err)
 			assert.Nil(t, stored.LinkTarget, "a new project has no link target set")
 
-			target := &domain.LinkTarget{Origin: "https://app.acme.com", Path: "/sign-in"}
+			target := new(domain.LinkTarget("https://app.acme.com/sign-in"))
 			require.NoError(t, d.stmts.SetProjectLinkTarget(t.Context(), project.ID, target))
 
 			stored, err = d.stmts.GetProjectByID(t.Context(), project.ID)

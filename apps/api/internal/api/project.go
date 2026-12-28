@@ -392,7 +392,7 @@ func linkTargetResponse(project *domain.Project) api.OptNilLinkTarget {
 		none.SetToNull()
 		return none
 	}
-	return api.NewOptNilLinkTarget(api.LinkTarget(target.Origin + target.Path))
+	return api.NewOptNilLinkTarget(api.LinkTarget(*target))
 }
 
 // projectResponse is the project body every item in queryProjects and

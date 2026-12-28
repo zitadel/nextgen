@@ -124,7 +124,7 @@ func (s *projectService) RemoveOrigin(ctx context.Context, projectID, pattern st
 		}
 		// Update checks a link target's origin under this lock. A removal
 		// here would leave the link target on an origin the project lost.
-		if project.LinkTarget != nil && project.LinkTarget.Origin == pattern {
+		if project.LinkTarget != nil && project.LinkTarget.Origin() == pattern {
 			return domain.ErrOriginUsedByLinkTarget()
 		}
 		deleted, removed, err := tx.Statements().DeleteOriginByPattern(ctx, projectID, pattern)
