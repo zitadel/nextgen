@@ -210,13 +210,13 @@ public class LogoutTest
     [Fact]
     public async Task BackChannel()
     {
-        foreach (var type in new[] { "JWT", "logout+jwt" })
+        foreach (var type in new[] { "JWT", "logout+jwt", "application/JWT" })
         {
             var ok = await World.StartAsync();
             Assert.Equal(200, await ok.PostAsync(type: type));
             Assert.False(await ok.StoredAsync());
         }
-        foreach (var claims in new[] { """{"nonce":"n"}""", """{"events":{}}""", """{"jti":null}""", """{"sid":null,"sub":null}""", """{"aud":"x"}""" })
+        foreach (var claims in new[] { """{"nonce":"n"}""", """{"events":{}}""", """{"events":{"http://schemas.openid.net/event/backchannel-logout":1}}""", """{"jti":null}""", """{"sid":null,"sub":null}""", """{"aud":"x"}""" })
         {
             var bad = await World.StartAsync();
             Assert.Equal(400, await bad.PostAsync(System.Text.Json.Nodes.JsonNode.Parse(claims)!.AsObject()));

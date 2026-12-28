@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using System.Net;
 using System.Text.Json;
 
@@ -46,7 +48,10 @@ internal sealed class BackChannelReceiver(LogoutParts parts, IZitadelSessionInde
                 var (target, mark, life) = await ReadAsync(request, cancellationToken).ConfigureAwait(false);
                 if (target.ServerSessionId is { } session) await index.DeleteByServerSessionAsync(session, cancellationToken).ConfigureAwait(false);
                 else if (target.UserId is { } user) await index.DeleteByUserAsync(user, cancellationToken).ConfigureAwait(false);
-                await parts.Services.Cache.PutAsync(mark, "used", life, cancellationToken).ConfigureAwait(false);
+                // Marked after the delete, so that a failed delete can be sent again. Of two
+                // equal messages at the same moment only one is accepted.
+                if (!await parts.Services.Cache.AddIfAbsentAsync(mark, life, cancellationToken).ConfigureAwait(false))
+                    throw new ZitadelAuthException(ZitadelErrorCode.ProofRepeated);
                 return Answer(HttpStatusCode.OK);
             }
             catch (Exception error) when (!cancellationToken.IsCancellationRequested)
@@ -65,11 +70,17 @@ internal sealed class BackChannelReceiver(LogoutParts parts, IZitadelSessionInde
         var metadata = await parts.Metadata(cancellationToken).ConfigureAwait(false);
         var keys = await parts.Keys(cancellationToken).ConfigureAwait(false);
         var claims = await new ZitadelJwt(parts.Algorithms, services.Clock, parts.Config.Leeway).VerifyAsync(token, keys.KeysAsync,
-            new ZitadelJwtExpectation(metadata.Issuer, [parts.Config.ClientId!], ["logout+jwt", "jwt"])).ConfigureAwait(false);
+            new ZitadelJwtExpectation(metadata.Issuer, [parts.Config.ClientId!])).ConfigureAwait(false);
         var sub = claims.String("sub");
         var sid = claims.String("sid");
         var jti = claims.String("jti");
-        if (claims.Get("events") is not { ValueKind: JsonValueKind.Object } events || !events.TryGetProperty(Event, out _)
+        // The type is optional. ZITADEL v4 sends JWT, the standard says logout+jwt.
+        using var header = ZitadelJwt.Record(token.Split('.')[0]);
+        var typed = !header.RootElement.TryGetProperty("typ", out var typ)
+            || (typ.ValueKind == JsonValueKind.String
+                && typ.GetString()!.ToLowerInvariant() is "logout+jwt" or "jwt" or "application/logout+jwt" or "application/jwt");
+        if (!typed || claims.Get("events") is not { ValueKind: JsonValueKind.Object } events
+            || !events.TryGetProperty(Event, out var happened) || happened.ValueKind != JsonValueKind.Object
             || claims.Get("nonce") is not null || claims.Get("iat")?.ValueKind != JsonValueKind.Number || jti is null
             || (sub is null && sid is null)) throw Invalid();
         var mark = $"zitadel:replay:logout:{Crypto.Sha256(jti)}";
@@ -173,11 +184,15 @@ public sealed class ZitadelLogout
         var stored = Cookies.Read(request).GetValueOrDefault(name);
         var parts = (stored is null ? null : Sealer().Open("logout", stored))?.Split('\n');
         var state = parts?[0];
-        if (string.IsNullOrEmpty(state) || Query.Parse(request.RequestUri!.Query).Get("state") != state)
+        if (string.IsNullOrEmpty(state) || !Same(state, Query.Parse(request.RequestUri!.Query).Get("state")))
             throw new ZitadelAuthException(ZitadelErrorCode.CallbackInvalid);
         var returnTo = parts!.Length > 1 ? parts[1] : "";
         return Task.FromResult(To(LocalReturn(returnTo, redirectUrl, _parts.Config.DefaultReturnTo ?? "/"), [Cookies.Set(name, "", 0, secure)]));
     }
+
+    // The time does not show how much of a guessed state is right.
+    private static bool Same(string expected, string? found) => found is not null
+        && CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(expected), Encoding.UTF8.GetBytes(found));
 
     public IZitadelLogoutReceiver BackChannel() =>
         new BackChannelReceiver(_parts, _parts.Index ?? throw ZitadelAuthException.Config("sessionSource"));
