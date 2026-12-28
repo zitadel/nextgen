@@ -632,14 +632,15 @@ public sealed partial class ZitadelMcpEndpoint : IListSource
             foreach (var entry in matches)
             {
                 var mapping = entry.Meta?[ZitadelPolicy.CoazKey];
+                if (entry.Meta?.ContainsKey(ZitadelPolicy.CoazKey) == true && mapping is null) throw ZitadelAuthException.Config("coaz");
                 if (mapping is not null)
                 {
                     if (_decider is null) throw ZitadelAuthException.Config("decider");
                     ZitadelCoaz.QuestionsOfMapping(mapping);
                     mappings.Add(mapping);
                 }
-                var value = entry.Meta?[ZitadelPolicy.AccessKey];
-                var access = value is null ? new ZitadelPolicy() : ZitadelPolicy.Parse(value);
+                var access = entry.Meta?.ContainsKey(ZitadelPolicy.AccessKey) == true
+                    ? ZitadelPolicy.Parse(entry.Meta[ZitadelPolicy.AccessKey]) : new ZitadelPolicy();
                 names.AddRange(entry.Names);
                 if (access.Team?.Argument is { } argument) names.Add(argument);
                 if (mapping is not null)
@@ -885,9 +886,10 @@ public sealed partial class ZitadelMcpEndpoint : IListSource
     {
         var mapping = meta?[ZitadelPolicy.CoazKey];
         if (mapping is not null && _decider is null) Warn(ZitadelAuthException.Config("decider"));
+        if (mapping is null && meta?.ContainsKey(ZitadelPolicy.CoazKey) == true) return false;
         if (mapping is not null && (_decider is null || principal is null)) return false;
         ZitadelPolicy access;
-        try { access = meta?[ZitadelPolicy.AccessKey] is { } value ? ZitadelPolicy.Parse(value) : new(); }
+        try { access = meta?.ContainsKey(ZitadelPolicy.AccessKey) == true ? ZitadelPolicy.Parse(meta[ZitadelPolicy.AccessKey]) : new(); }
         catch (ZitadelAuthException) { return false; }
         if (access.Public) return true;
         if (principal is null || (access.Team?.Argument is not null && list == "resources")) return false;

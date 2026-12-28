@@ -17,11 +17,17 @@ internal static partial class Addresses
     [GeneratedRegex(@"\{([+#?&./;]?)[^}]*\}")]
     private static partial Regex Expression();
 
+    [GeneratedRegex(@"^[a-z][a-z0-9+.-]*\z")]
+    private static partial Regex SchemeName();
+
     public static bool ReadAsWritten(string address)
     {
-        if (!Uri.TryCreate(address, UriKind.Absolute, out var url) || Forbidden().IsMatch(address)) return false;
-        var scheme = url.Scheme;
-        if (!address.StartsWith($"{scheme}:", StringComparison.Ordinal)) return false;
+        var colon = address.IndexOf(':');
+        if (colon <= 0 || Forbidden().IsMatch(address)) return false;
+        var scheme = address[..colon];
+        if (!SchemeName().IsMatch(scheme)) return false;
+        // Uri refuses percent-encoded hosts, which other schemes may have.
+        if (scheme is "http" or "https" or "ws" or "wss" or "ftp" && !Uri.TryCreate(address, UriKind.Absolute, out _)) return false;
         var rest = address[(scheme.Length + 1)..];
         if (rest.StartsWith("//", StringComparison.Ordinal))
         {
