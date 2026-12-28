@@ -201,7 +201,8 @@ The public exports are `ZitadelLogin`, `ZitadelLogout`, `ZitadelSession`,
 - **Reacting to a sign-in or sign-out.** Call `onSignedIn(callback)` and `onSignedOut(callback)`,
   the plain functions the SDK exports beside `signIn()` and `signOut()`, instead of watching the
   session in a hook. Each returns the function that stops listening. Neither is called for a page
-  that loads already signed in or signed out. The README has the details.
+  that loads already signed in or signed out. Register `onSignedIn` outside signed-out content, which the sign-in widget can remove before the call.
+  The README has the details.
 - **Server rendering.** If your app renders on the server, mount the widget on the client only, after hydration, or pass `projectId` and `proxyPath` to the `ZitadelLogin` wrapper as strings (it writes them as the `project-id` and `proxy-path` attributes; use those hyphenated names only on a raw `<zitadel-login>` element), because a widget that starts before its configuration arrives shows an error instead of the flow.
 - **Production SPA deployment is not yet supported.** The same-origin proxy path
   must come from your hosting platform (see ADR 036 and zitadel/nextgen#560).

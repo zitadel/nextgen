@@ -236,6 +236,9 @@ export function watchSessionTransition(
  * session is `loading` or in `error`. The callback receives the session as the store holds it. When one
  * user turns straight into another, `onSignedOut` runs first and then `onSignedIn`.
  *
+ * A sign-in widget shows the session as `loading` while it reads the new user, which can remove
+ * signed-out content together with a callback registered there. Register this one outside it.
+ *
  * Call it before or after `configureZitadel()`: it starts listening once the project is known. A
  * callback that throws is reported with `console.error` and stops neither the other callbacks nor the
  * store. It does not change what the session store, the hooks or the widgets show.

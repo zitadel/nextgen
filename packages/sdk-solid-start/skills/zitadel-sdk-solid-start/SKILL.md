@@ -154,7 +154,8 @@ names and defaults against the installed version rather than assuming.
 - **Reacting to a sign-in or sign-out.** Call `onSignedIn(callback)` and `onSignedOut(callback)`,
   the plain functions the SDK exports beside `signIn()` and `signOut()`, instead of watching the
   session in a hook. Each returns the function that stops listening. Neither is called for a page
-  that loads already signed in or signed out. The README has the details.
+  that loads already signed in or signed out. Register `onSignedIn` outside signed-out content, which the sign-in widget can remove before the call.
+  The README has the details.
 - **Wrap the config in `createMiddleware`.** SolidStart 2 registers the default
   export as an array of h3 middleware; exporting the bare
   `createZitadelMiddleware(...)` object registers nothing and `/__nextgen/*`

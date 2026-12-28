@@ -147,7 +147,8 @@ names and defaults against the installed version rather than assuming.
 - **Reacting to a sign-in or sign-out.** Call `onSignedIn(callback)` and `onSignedOut(callback)`,
   the plain functions the SDK exports beside `signIn()` and `signOut()`, instead of watching the
   session in a hook. Each returns the function that stops listening. Neither is called for a page
-  that loads already signed in or signed out. The README has the details.
+  that loads already signed in or signed out. Register `onSignedIn` outside signed-out content, which the sign-in widget can remove before the call.
+  The README has the details.
 - **Import widgets from `/components`, not `/server` or `/client`.** Those two
   entries load on edge runtimes and export no widgets.
 - **Mount the widgets client-side only.** Their config is set as element

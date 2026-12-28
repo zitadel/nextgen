@@ -164,7 +164,8 @@ shared JWT-verification pipeline (that lives in `@zitadel/sdk-core`). Check exac
 - **Reacting to a sign-in or sign-out.** Call `onSignedIn(callback)` and `onSignedOut(callback)`,
   the plain functions the SDK exports beside `signIn()` and `signOut()`, instead of watching the
   session in a hook. Each returns the function that stops listening. Neither is called for a page
-  that loads already signed in or signed out. The README has the details.
+  that loads already signed in or signed out. Register `onSignedIn` outside signed-out content, which the sign-in widget can remove before the call.
+  The README has the details.
 - **Import the browser entry only in a `<script>` or island.** `/server` and
   `/client` load on edge runtimes and export no widgets; `/components` registers
   custom elements and belongs in the browser.

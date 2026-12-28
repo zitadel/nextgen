@@ -421,7 +421,9 @@ class SessionView implements ZitadelSessionStore {
     if (typeof shared.onEnded === "function") {
       store.onEnded(() => {
         for (const listener of [...this.endings]) {
-          listener();
+          if (this.endings.has(listener)) {
+            listener();
+          }
         }
       });
     }
