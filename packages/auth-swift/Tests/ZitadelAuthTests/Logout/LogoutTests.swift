@@ -246,10 +246,23 @@ private func state(_ redirect: ZitadelRedirect) throws -> String {
 
     @Test(arguments: [
         (#"{}"#, 200), (#"{"typ":"Logout+JWT"}"#, 200), (#"{"typ":5}"#, 400), (#"{"typ":"at+jwt"}"#, 400),
+        (#"{"typ":""}"#, 400), (#"{"typ":"application/"}"#, 400),
     ])
     func answersATokenWithTheHeader(_ header: String, _ status: Int) async throws {
         let setup = try await Setup()
         #expect(try await setup.post(header: try ZitadelJSON.parse(header)) == status)
+    }
+
+    @Test func refusesATokenWhoseTypeIsNull() async throws {
+        let setup = try await Setup()
+        let now = Int(setup.issuer.clock.now().timeIntervalSince1970)
+        let claims = object([
+            "iss": .string(setup.issuer.issuer), "aud": .string(setup.issuer.clientId), "iat": ZitadelJSON(now),
+            "exp": ZitadelJSON(now + 300), "sub": "user-1", "jti": "1", "events": [event: [:]],
+        ])
+        let token = try await ZitadelJwt(clock: setup.issuer.clock).sign(
+            .object(claims), signer: setup.signer, header: ZitadelJSONObject([("typ", .null)]))
+        #expect(try await setup.send(token) == 400)
     }
 
     @Test func acceptsOnlyOneOfTwoEqualMessagesAtTheSameMoment() async throws {
