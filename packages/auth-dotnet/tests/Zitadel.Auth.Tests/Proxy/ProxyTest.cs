@@ -385,6 +385,22 @@ public class ProxyTest
         }
     }
 
+    public class ADirectlyBuiltProxy
+    {
+        [Fact]
+        public async Task CutsOffASlowServerAfter5Seconds()
+        {
+            var services = new ZitadelServices(new Never());
+            var hosted = new ZitadelHostedSession(ZitadelProjectId.From("abc"), ZitadelSecret.From("secret"), services)
+                .ForServer("https://zitadel.example.com", false);
+            var proxy = new ZitadelHostedProxy(hosted, services, "https://zitadel.example.com", "https://app.example.com");
+            using var limit = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+            limit.CancelAfter(TimeSpan.FromSeconds(15));
+            using var response = await proxy.HandleAsync(Get("/__nextgen/api/v1/projects/abc/sessions/me"), limit.Token);
+            Assert.Equal(502, (int)response.StatusCode);
+        }
+    }
+
     private const string Exchange = "/__nextgen/api/v1/projects/abc/sessions/exchange";
     private const string Probe = "/__nextgen/api/v1/projects/abc/sessions/me";
     private const string OwnCookie = "__Host-zitadel_session_abc";
