@@ -55,7 +55,7 @@ The caller needs all scopes of the policy. Without one of them, the answer is 40
 
 A policy can also ask for more:
 
-- `Roles` needs one of the roles in the active team.
+- `Roles` needs all of the roles in the active team.
 - `Team` needs an active team. With `Argument`, that argument of the call must name the team.
 - `Login` needs two factors, a recent login or an `acr` value. A login that is too weak gets 401 with `error="insufficient_user_authentication"`.
 - `Callers` limits the entry to users or to services.

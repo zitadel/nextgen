@@ -1247,8 +1247,8 @@ func permitted(p dialect.ZitadelPrincipal, rule ZitadelPolicy) bool {
 	if len(rule.Callers) > 0 && !slices.Contains(rule.Callers, p.Kind()) {
 		return false
 	}
-	if len(rule.Roles) > 0 && (p.Team() == "" || !slices.ContainsFunc(rule.Roles, func(role string) bool {
-		return p.HasRole(identifier.ZitadelRole(role), p.Team())
+	if len(rule.Roles) > 0 && (p.Team() == "" || slices.ContainsFunc(rule.Roles, func(role string) bool {
+		return !p.HasRole(identifier.ZitadelRole(role), p.Team())
 	})) {
 		return false
 	}
