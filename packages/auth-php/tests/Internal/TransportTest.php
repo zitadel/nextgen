@@ -9,6 +9,7 @@ use Nyholm\Psr7\Request;
 use Nyholm\Psr7\Response;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Psr\Http\Message\RequestInterface;
 use Zitadel\Auth\Failure\ZitadelServerRefusedException;
 use Zitadel\Auth\Failure\ZitadelServerUnavailableException;
 use Zitadel\Auth\Internal\Transport;
@@ -37,6 +38,7 @@ final class TransportTest extends TestCase
         yield ['http://public.example.com'];
         yield ['https://inside.example.com'];
         yield ['https://169.254.169.254/latest'];
+        yield ['https://[::ffff:8.8.8.8]/'];
     }
 
     #[DataProvider('badStatuses')]
@@ -63,6 +65,23 @@ final class TransportTest extends TestCase
 
     public function testRefusesAnAnswerOverOneMebibyte(): void
     {
+        $dialled = [];
+        $app = new ZitadelScriptedTransport(static fn(): Response => new Response());
+        $pinned = new Transport(
+            ZitadelHttp::from($app, new Psr17Factory()),
+            [],
+            static fn(): array => ['93.184.216.34'],
+            static function (RequestInterface $request, string $address) use (&$dialled): Response {
+                $dialled[] = [$request->getUri()->getHost(), $address];
+
+                return new Response(200, [], 'ok');
+            },
+        );
+        // A host of a remote document is dialled at the checked address, not by its name.
+        $pinned->send(new Request('GET', 'https://public.example.com'));
+        self::assertSame([['public.example.com', '93.184.216.34']], $dialled);
+        self::assertSame([], $app->requests);
+
         $client = new ZitadelScriptedTransport(static fn(): Response => new Response(200, [], str_repeat('a', 1_100_000)));
         $transport = new Transport(ZitadelHttp::from($client, new Psr17Factory()), ['issuer.test']);
         $this->expectException(ZitadelServerRefusedException::class);
