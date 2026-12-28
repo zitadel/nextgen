@@ -27,7 +27,7 @@ final readonly class PinnedClient implements ClientInterface
     /** @var \Closure(string): list<string> */
     private \Closure $resolve;
 
-    /** @var \Closure(RequestInterface, string): ResponseInterface */
+    /** @var \Closure(RequestInterface, string, float): ResponseInterface */
     private \Closure $connect;
 
     /**
@@ -73,7 +73,7 @@ final readonly class PinnedClient implements ClientInterface
                 break;
             }
             try {
-                return ($this->connect)($request, $address);
+                return ($this->connect)($request, $address, $deadline);
             } catch (ZitadelServerUnavailableException $e) {
                 // Only a request that was not sent can go to the next address.
                 $failure = $e;
@@ -124,7 +124,7 @@ final readonly class PinnedClient implements ClientInterface
     }
 
     /** Sends over a TLS socket of PHP, which takes no proxy from the environment. */
-    private function open(RequestInterface $request, string $address): ResponseInterface
+    private function open(RequestInterface $request, string $address, float $deadline): ResponseInterface
     {
         $uri = $request->getUri();
         $host = $uri->getHost();
@@ -149,10 +149,9 @@ final readonly class PinnedClient implements ClientInterface
                 'verify_peer_name' => true,
             ],
         ]);
-        $deadline = microtime(true) + self::TIMEOUT_SECONDS;
         $stream = @stream_socket_client(
             'tls://' . $target . ($port === '' ? ':443' : $port),
-            timeout: self::TIMEOUT_SECONDS,
+            timeout: max(0.001, $deadline - microtime(true)),
             context: $context,
         );
         if ($stream === false) {
