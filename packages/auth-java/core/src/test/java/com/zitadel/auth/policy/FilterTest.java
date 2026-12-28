@@ -223,4 +223,62 @@ class FilterTest {
             one.passed();
         }
     }
+
+    /** A server whose tool list carries a member nested {@code depth} levels, after a byte order mark. */
+    private ZitadelMcpEndpoint nested(int depth) {
+        return endpoint((request, principal) -> {
+            var message = Json.map(Json.parse(request.text()));
+            String result = "tools/list".equals(message.get("method"))
+                    ? "{\"tools\":[{\"name\":\"secret\",\"_meta\":{\"" + ZitadelPolicy.ACCESS_KEY
+                            + "\":{\"roles\":[\"admin\"]}}}],\"deep\":" + "[".repeat(depth) + "1".repeat(200)
+                            + "]".repeat(depth) + "}"
+                    : "{}";
+            return ZitadelHttpResponse.json(200, "\ufeff{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":" + result + "}");
+        }, options());
+    }
+
+    @Test
+    void filtersAnAnswerThatOnlyAServerMaySend() {
+        var response = nested(200).handle(send("POST", null, "tools/list", Map.of()));
+        assertFalse(response.text().contains("secret"), response.text());
+        assertTrue(response.text().contains("\"tools\":[]"), response.text());
+    }
+
+    @Test
+    void refusesAnAnswerThatIsTooDeepToRead() {
+        var response = nested(5000).handle(send("POST", null, "tools/list", Map.of()));
+        assertFalse(response.text().contains("secret"), response.text());
+        assertTrue(response.text().contains("-32603"), response.text());
+    }
+
+    @Test
+    void appliesATemplateToWhatTheServerRoutesToIt() {
+        ZitadelMcpEndpoint.Handler server = server(Map.of(), Map.of(), List.of("open://{id}"));
+        var read = send("POST", "ada", "resources/read", Map.of("uri", "open://a?b"));
+        assertEquals(403, endpoint(server, options()).handle(read).status());
+        var routed = endpoint(server, options().resourceTemplates(template -> uri -> uri.startsWith("open://")));
+        assertEquals(200, routed.handle(read).status());
+    }
+
+    @Test
+    void filtersTheEventsOfAStreamAndEndsItOnAClaim() {
+        var endpoint = endpoint(server(Map.of("admin", Map.of("roles", List.of("admin"))), Map.of(), List.of()),
+                options());
+        endpoint.handle(send("POST", null, "initialize", Map.of()));
+        var opened = endpoint.open(send("GET", null, null, null).withHeader("mcp-session-id", "s-1"));
+        var events = opened.events();
+        String list = "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"tools\":[{\"name\":\"admin\","
+                + "\"_meta\":{\"" + ZitadelPolicy.ACCESS_KEY + "\":{\"roles\":[\"admin\"]}}}]}}";
+        assertEquals(0, events.filter(("data: " + list).getBytes()).length);
+        String sent = new String(events.filter("\r\n\r\n".getBytes()));
+        assertFalse(sent.contains("admin"), sent);
+        assertTrue(sent.endsWith("\n\n"), sent);
+        var closed = new java.util.concurrent.atomic.AtomicBoolean();
+        events.onEnd(() -> closed.set(true));
+        assertFalse(closed.get());
+        endpoint.handle(send("POST", "ada", "ping", Map.of()).withHeader("mcp-session-id", "s-1"));
+        assertTrue(closed.get());
+        assertTrue(events.ended());
+        assertEquals(0, events.filter("data: later\n\n".getBytes()).length);
+    }
 }
