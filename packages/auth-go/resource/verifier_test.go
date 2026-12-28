@@ -360,7 +360,7 @@ func TestJWTVectors(t *testing.T) {
 		},
 		{
 			Name:  "empty kid",
-			Token: keys.sign(t, `{"alg":"ES256","kid":"","typ":"at+jwt"}`, `{"aud":["https://api.example.com"],"client_id":"app","exp":1800003600,"iat":1800000000,"iss":"https://zitadel.example.com","jti":"j1","sub":"ada"}`),
+			Token: signedWith(t, keys.strict, `{"alg":"ES256","kid":"","typ":"at+jwt"}`, `{"aud":["https://api.example.com"],"client_id":"app","exp":1800003600,"iat":1800000000,"iss":"https://zitadel.example.com","jti":"j1","sub":"ada"}`),
 			Error: "token_invalid",
 		},
 		{
