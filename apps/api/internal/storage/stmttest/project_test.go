@@ -227,6 +227,17 @@ func TestProjectStatements_LinkTarget(t *testing.T) {
 			assert.Nil(t, removed.LinkTarget)
 		})
 
+		t.Run("a create stores the link target of the project", func(t *testing.T) {
+			project := newTestProject(uniqueProjectID(t))
+			project.LinkTarget = new(domain.LinkTarget("https://app.acme.com/sign-in"))
+			t.Cleanup(func() { _, _ = d.stmts.DeleteProjectByID(context.Background(), project.ID) })
+			require.NoError(t, d.stmts.CreateProject(t.Context(), project))
+
+			stored, err := d.stmts.GetProjectByID(t.Context(), project.ID)
+			require.NoError(t, err)
+			assert.Equal(t, project.LinkTarget, stored.LinkTarget)
+		})
+
 		t.Run("not found returns NoRowFoundError", func(t *testing.T) {
 			err := d.stmts.SetProjectLinkTarget(t.Context(), uniqueProjectID(t), nil)
 			assert.ErrorIs(t, err, new(database.NoRowFoundError))

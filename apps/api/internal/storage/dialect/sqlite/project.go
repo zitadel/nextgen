@@ -14,8 +14,8 @@ import (
 )
 
 const (
-	createProjectStmt = `INSERT INTO projects (id, name, password_hash_policy, created_at, updated_at)
-VALUES (?, ?, ?, ?, ?) RETURNING id, created_at, updated_at`
+	createProjectStmt = `INSERT INTO projects (id, name, password_hash_policy, link_target, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?) RETURNING id, created_at, updated_at`
 
 	deleteByIDProjectStmt = `DELETE FROM projects WHERE id = ?`
 
@@ -70,7 +70,7 @@ func (ps projectStatements) CreateProject(ctx context.Context, project *domain.P
 	return withTransaction(ctx, ps.client, func(ctx context.Context, tx queryExecutor) error {
 		var createdNano, updatedNano int64
 		if err := tx.QueryRow(ctx, createProjectStmt,
-			project.ID, project.Name, nullBytesArg(policy), now, now,
+			project.ID, project.Name, nullBytesArg(policy), project.LinkTarget, now, now,
 		).Scan(&project.ID, &createdNano, &updatedNano); err != nil {
 			return wrapError(err)
 		}
