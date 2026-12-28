@@ -49,6 +49,11 @@ private final class Keys: ZitadelCache, @unchecked Sendable {
         lock.withLock { found.append(key) }
         return try await inner.addIfAbsent(key, lifeSeconds: lifeSeconds)
     }
+    func addWithinLimit(_ key: String, lifeSeconds: Int, quota: ZitadelQuota) async throws
+        -> ZitadelAddOutcome
+    {
+        try await inner.addWithinLimit(key, lifeSeconds: lifeSeconds, quota: quota)
+    }
 }
 
 private func nameValue(_ cookie: String) -> String { String(cookie.prefix { $0 != ";" }) }

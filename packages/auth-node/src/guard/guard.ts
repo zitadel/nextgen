@@ -34,7 +34,7 @@ export interface ZitadelProceed {
  */
 export interface ZitadelRefuse {
   readonly kind: "refuse";
-  readonly status: 400 | 401 | 403 | 500 | 502 | 503;
+  readonly status: 400 | 401 | 403 | 429 | 500 | 502 | 503;
   readonly code: ZitadelErrorCode;
   readonly headers: Headers;
   readonly problem?: ZitadelProblem | undefined;
@@ -122,7 +122,7 @@ export function refusal(error: unknown, problemDetails = false): ZitadelRefuse {
     throw error;
   }
   if (error.temporary) {
-    return refuse(503, error.code, {
+    return refuse(error.httpStatus === 429 ? 429 : 503, error.code, {
       headers: { "retry-after": "5" },
       problemDetails,
       cause: error,

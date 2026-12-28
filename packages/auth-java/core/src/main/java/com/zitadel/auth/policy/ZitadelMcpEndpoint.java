@@ -856,7 +856,11 @@ public final class ZitadelMcpEndpoint {
     }
 
     private static ZitadelHttpResponse unavailable(ZitadelErrorCode code) {
-        return ZitadelRefuse.of(503, code, List.of(), Map.of("retry-after", "5"), false, null).toResponse();
+        return retryLater(503, code);
+    }
+
+    private static ZitadelHttpResponse retryLater(int status, ZitadelErrorCode code) {
+        return ZitadelRefuse.of(status, code, List.of(), Map.of("retry-after", "5"), false, null).toResponse();
     }
 
     private ZitadelHttpResponse checkProofs(ZitadelHttpRequest request, String scheme, ZitadelPrincipal principal,
@@ -874,7 +878,7 @@ public final class ZitadelMcpEndpoint {
         if (refused == null) {
             return null;
         }
-        return refused.status() == 503 ? unavailable(refused.code())
+        return refused.status() != 401 ? retryLater(refused.status(), refused.code())
                 : refuse(401, refused.code(), refused.name(), null, scheme, false);
     }
 

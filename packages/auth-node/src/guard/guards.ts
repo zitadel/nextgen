@@ -480,7 +480,7 @@ export class ZitadelRejectGuard implements ZitadelGuard {
       proofs?.checkers ?? [],
     );
     if (refused !== undefined) {
-      return refused.status === 503
+      return refused.status !== 401
         ? refusal(refused.cause, problemDetails)
         : refuse(401, refused.code, {
             challenge: this.#challenges(sent.scheme, refused.name),

@@ -126,7 +126,7 @@ public final class ZitadelProtectedResource: ZitadelGuardInterface {
                 request, address: address.value, scheme: sent.scheme, claims: principal.claims,
                 checkers: options.proofs)
             if let refused = binding.refusal {
-                return refused.status == 503
+                return refused.status != 401
                     ? .refuse(
                         refusal(refused.cause ?? ZitadelAuthError(.serverUnavailable), problemDetails: details))
                     : rejected(refused.code, refused.name, binding.headers, refused.cause)

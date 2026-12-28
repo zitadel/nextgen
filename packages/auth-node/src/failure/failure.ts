@@ -17,6 +17,7 @@ export const ZitadelErrorCode: {
   readonly LoginRequired: "login_required";
   readonly PermissionMissing: "permission_missing";
   readonly ProofInvalid: "proof_invalid";
+  readonly ProofLimitReached: "proof_limit_reached";
   readonly ProofRepeated: "proof_repeated";
   readonly RenewalRefused: "renewal_refused";
   readonly ServerRefused: "server_refused";
@@ -38,6 +39,7 @@ export const ZitadelErrorCode: {
   LoginRequired: "login_required",
   PermissionMissing: "permission_missing",
   ProofInvalid: "proof_invalid",
+  ProofLimitReached: "proof_limit_reached",
   ProofRepeated: "proof_repeated",
   RenewalRefused: "renewal_refused",
   ServerRefused: "server_refused",
@@ -76,7 +78,7 @@ export interface ZitadelErrorInfo {
   readonly serverDescription?: string | undefined;
 }
 
-const statuses: Partial<Record<ZitadelErrorCode, 400 | 401 | 403 | 502 | 503>> = {
+const statuses: Partial<Record<ZitadelErrorCode, 400 | 401 | 403 | 429 | 502 | 503>> = {
   assurance_required: 401,
   callback_invalid: 400,
   credential_failed: 503,
@@ -85,6 +87,7 @@ const statuses: Partial<Record<ZitadelErrorCode, 400 | 401 | 403 | 502 | 503>> =
   login_required: 401,
   permission_missing: 403,
   proof_invalid: 401,
+  proof_limit_reached: 429,
   proof_repeated: 401,
   server_refused: 502,
   server_unavailable: 503,
@@ -97,6 +100,7 @@ const statuses: Partial<Record<ZitadelErrorCode, 400 | 401 | 403 | 502 | 503>> =
 
 const temporaryCodes: ReadonlySet<ZitadelErrorCode> = new Set<ZitadelErrorCode>([
   ZitadelErrorCode.CredentialFailed,
+  ZitadelErrorCode.ProofLimitReached,
   ZitadelErrorCode.ServerUnavailable,
   ZitadelErrorCode.StoreUnavailable,
   ZitadelErrorCode.TryAgain,
@@ -127,7 +131,7 @@ export class ZitadelAuthError<C extends ZitadelErrorCode = ZitadelErrorCode> ext
   /**
    * The HTTP status of an answer for this failure.
    */
-  get httpStatus(): 400 | 401 | 403 | 500 | 502 | 503 {
+  get httpStatus(): 400 | 401 | 403 | 429 | 500 | 502 | 503 {
     return statuses[this.code] ?? 500;
   }
 

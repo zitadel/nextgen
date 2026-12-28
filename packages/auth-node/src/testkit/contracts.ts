@@ -113,6 +113,48 @@ export function cacheContract(
         check(added.filter(Boolean).length === 1, "not exactly one add won");
       },
     },
+    {
+      name: "adds exactly the limit of 100 parallel keys of one owner",
+      async run() {
+        const cache = await create();
+        const quota = { owner: unique("owner"), limit: 10 };
+        const outcomes = await Promise.all(
+          Array.from({ length: 100 }, () => cache.addWithinLimit(unique("key"), 60, quota)),
+        );
+        check(outcomes.filter((one) => one === "added").length === 10, "not exactly the limit");
+        check(outcomes.filter((one) => one === "over_limit").length === 90, "not over the limit");
+      },
+    },
+    {
+      name: "finds a present key at the limit and keeps other owners free",
+      async run() {
+        const cache = await create();
+        const key = unique("key");
+        const quota = { owner: unique("owner"), limit: 1 };
+        check((await cache.addWithinLimit(key, 60, quota)) === "added", "not added");
+        check((await cache.addWithinLimit(key, 60, quota)) === "present", "a repeat is not found");
+        check(
+          (await cache.addWithinLimit(unique("key"), 60, quota)) === "over_limit",
+          "the limit does not hold",
+        );
+        check((await cache.addWithinLimit(key, 60, quota)) === "present", "a used key was removed");
+        const other = { owner: unique("owner"), limit: 1 };
+        check(
+          (await cache.addWithinLimit(unique("key"), 60, other)) === "added",
+          "another owner is refused",
+        );
+      },
+    },
+    {
+      name: "does not count an expired key",
+      async run() {
+        const cache = await create();
+        const quota = { owner: unique("owner"), limit: 1 };
+        await cache.addWithinLimit(unique("key"), 1, quota);
+        await wait(1100);
+        check((await cache.addWithinLimit(unique("key"), 1, quota)) === "added", "no room");
+      },
+    },
   ];
 }
 
