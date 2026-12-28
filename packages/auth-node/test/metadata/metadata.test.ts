@@ -66,6 +66,12 @@ describe("ParseRefusals", () => {
   ] as const)("refuses the document %j", (document, code) => {
     expect(() => parseServerMetadata(document, "https://id.example.com")).toThrow(code);
   });
+
+  it("reports a trailing slash in the configured issuer as a configuration error", () => {
+    expect(() =>
+      parseServerMetadata({ issuer: "https://id.example.com" }, "https://id.example.com/"),
+    ).toThrow("config_invalid (issuer)");
+  });
 });
 
 describe("DocumentRoundTrip", () => {

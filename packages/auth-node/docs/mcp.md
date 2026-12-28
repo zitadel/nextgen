@@ -7,7 +7,7 @@ An MCP server (Model Context Protocol, a tool server for AI agents) must know wh
 ## What you need
 
 - A ZITADEL issuer and an application for your MCP server.
-- The variables `ZITADEL_ISSUER`, `ZITADEL_CLIENT_ID` and `ZITADEL_CLIENT_SECRET`.
+- The variable `ZITADEL_ISSUER`. `ZITADEL_CLIENT_ID` and `ZITADEL_CLIENT_SECRET` are needed only for the calls that log in or use the client, such as a token for another server. A server that only checks tokens needs no client ID.
 - The public address of the MCP endpoint. It must use HTTPS, except on `localhost`.
 - The packages `@zitadel/auth` and `@modelcontextprotocol/server`.
 

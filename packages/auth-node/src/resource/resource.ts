@@ -89,7 +89,7 @@ export interface ZitadelProtectedResourceOptions {
    */
   readonly scopes?: readonly ZitadelScope[] | undefined;
   /**
-   * The caller must have one of them.
+   * The caller must have all of them in the active team.
    */
   readonly roles?: readonly ZitadelRole[] | undefined;
   /**
@@ -223,7 +223,7 @@ export class ZitadelProtectedResource {
         problemDetails,
       });
     }
-    if (roles.length > 0 && !roles.some((role) => principal.holds(role))) {
+    if (roles.length > 0 && !roles.every((role) => principal.holds(role))) {
       return refuse(403, "permission_missing", { headers, problemDetails });
     }
     return { kind: "proceed", principal, headers };

@@ -32,6 +32,11 @@ describe("FromEnv", () => {
     expect(Object.isFrozen(config)).toBe(true);
   });
 
+  it("needs no client ID to check tokens", () => {
+    const config = ZitadelAuthConfig.fromEnv({ ZITADEL_ISSUER: "https://a.example" });
+    expect(config.clientId).toBeUndefined();
+  });
+
   it("needs only two variables without web login", () => {
     const config = ZitadelAuthConfig.fromEnv({
       ZITADEL_ISSUER: "https://a.example",
@@ -44,7 +49,6 @@ describe("FromEnv", () => {
 describe("FromEnvNamesTheVariable", () => {
   it.each([
     "ZITADEL_ISSUER",
-    "ZITADEL_CLIENT_ID",
     "ZITADEL_REDIRECT_URL",
     "ZITADEL_SECRET",
     "ZITADEL_SESSION_IDLE",
@@ -86,6 +90,12 @@ describe("WithDefaults", () => {
 
   it("keeps a leeway of 5 minutes", () => {
     expect(checkConfig({ ...base, leewaySeconds: 300 }).leewaySeconds).toBe(300);
+  });
+
+  it("refuses web settings without a client ID", () => {
+    expect(() => checkConfig({ ...ZitadelAuthConfig.fromEnv(env), clientId: undefined })).toThrow(
+      "config_invalid (clientId)",
+    );
   });
 
   it.each([

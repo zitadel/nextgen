@@ -116,7 +116,9 @@ export function parseLocalPath(value: string): string | undefined {
 export interface ZitadelAuthConfig {
   readonly issuer: ZitadelIssuer;
   /**
-   * Required for the OIDC login. Without it, `projectId` selects the hosted mode.
+   * Needed by the login, the logout and the calls to the token endpoint. An API or
+   * MCP server that only checks tokens needs none. Without it, `projectId` selects
+   * the hosted mode.
    */
   readonly clientId?: ZitadelClientId | undefined;
   readonly clientSecret?: ZitadelSecret | undefined;
@@ -210,7 +212,8 @@ export function checkConfig(config: ZitadelAuthConfig): ZitadelAuthConfig {
   if (hosted && !config.projectSecret) {
     throw invalid("projectSecret");
   }
-  const clientId = hosted ? undefined : ZitadelClientId.from(config.clientId ?? "");
+  const clientId =
+    hosted || config.clientId === undefined ? undefined : ZitadelClientId.from(config.clientId);
   const { redirectUrl, secrets, lifetime, defaultReturnTo, leewaySeconds } = config;
   const { signIn = {}, proxyTimeoutMs = defaultProxyTimeout } = config;
   const loginPath = config.loginPath || defaultLoginPath;
@@ -229,6 +232,9 @@ export function checkConfig(config: ZitadelAuthConfig): ZitadelAuthConfig {
   const web =
     !hosted && (redirectUrl !== undefined || secrets !== undefined || lifetime !== undefined);
   if (web) {
+    if (clientId === undefined) {
+      throw invalid("clientId");
+    }
     if (redirectUrl === undefined) {
       throw invalid("redirectUrl");
     }
@@ -301,8 +307,9 @@ export const ZitadelAuthConfig: {
       });
     }
     const issuer = required("ZITADEL_ISSUER");
-    const clientId = required("ZITADEL_CLIENT_ID");
     // Set but empty is an error, so a lost value never makes the client public.
+    const clientId =
+      env.ZITADEL_CLIENT_ID === undefined ? undefined : required("ZITADEL_CLIENT_ID");
     const clientSecret =
       env.ZITADEL_CLIENT_SECRET === undefined ? undefined : required("ZITADEL_CLIENT_SECRET");
     const web = [
@@ -313,7 +320,7 @@ export const ZitadelAuthConfig: {
     ].some((name) => env[name] !== undefined);
     return checkConfig({
       issuer: issuer as ZitadelIssuer,
-      clientId: clientId as ZitadelClientId,
+      ...(clientId !== undefined && { clientId: clientId as ZitadelClientId }),
       ...(clientSecret !== undefined && { clientSecret: ZitadelSecret.from(clientSecret) }),
       ...(web && {
         redirectUrl: required("ZITADEL_REDIRECT_URL"),
