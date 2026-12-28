@@ -352,6 +352,9 @@ impl ZitadelProtectedResource {
             if refusal.status == StatusCode::SERVICE_UNAVAILABLE {
                 return Err(Box::new(unanswered(refusal.error)));
             }
+            if refusal.status == StatusCode::TOO_MANY_REQUESTS {
+                return Err(Box::new(ZitadelRefuse::from(refusal.error)));
+            }
             let refuse = self.refuse(refusal.status, used, &refusal.name, refusal.error);
             (refuse, headers)
         } else {

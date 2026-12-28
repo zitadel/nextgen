@@ -145,6 +145,16 @@ func TestResults(t *testing.T) {
 			},
 		},
 		{
+			Code: "proof_limit_reached",
+			Guard: struct {
+				Status, RetryAfterSeconds int
+				Challenge                 string
+			}{
+				Status:            429,
+				RetryAfterSeconds: 5,
+			},
+		},
+		{
 			Code: "proof_repeated",
 			Guard: struct {
 				Status, RetryAfterSeconds int

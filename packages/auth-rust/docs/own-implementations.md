@@ -2,6 +2,8 @@
 
 You can replace the parts of the library with your own, through `ZitadelAuthBuilder`. To wrap a part, give `decorator` a function. It gets `ZitadelParts` after all settings. Each trait has a contract test in `testkit`. Run the contract in a `tokio` test.
 
+A cache has `add_within_limit(key, life, &ZitadelQuota { owner, limit })`. It answers `Added`, `Present` or `OverLimit`. A shared store must remove expired keys of the owner, look for the key, count and add in one atomic step, for example in one script or one transaction. A key that is present answers `Present`, also at the limit. Never remove an unexpired key to make room.
+
 | Trait | Contract |
 | --- | --- |
 | `ZitadelCache` | `test_cache` |

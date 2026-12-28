@@ -171,8 +171,8 @@ func TestDocumentAndConfiguration(t *testing.T) {
 	if !strings.Contains(w.Body.String(), `"authorization_servers"`) || !strings.Contains(w.Body.String(), "orders:read") {
 		t.Fatal(w.Body.String())
 	}
-	for _, bad := range []string{"http://orders.example.com", "nonsense", api + "?a=1"} {
-		if _, err := resource.NewProtectedResource(a.parts, identifier.ZitadelResourceURL(bad)); !errors.Is(err, failure.CodeConfigInvalid) {
+	for _, bad := range []string{"http://orders.example.com", "nonsense", api + "?a=1", "https://user:s3cret@orders.example.com", "https://user@orders.example.com"} {
+		if _, err := resource.NewProtectedResource(a.parts, identifier.ZitadelResourceURL(bad)); !errors.Is(err, failure.CodeConfigInvalid) || strings.Contains(err.Error(), "s3cret") {
 			t.Error(bad, err)
 		}
 	}
@@ -358,6 +358,28 @@ func TestDPoP(t *testing.T) {
 				t.Error(name, got)
 			}
 		}
+	}
+}
+
+func TestDPoPAnswers429ToAUserWithTooManyUnexpiredProofs(t *testing.T) {
+	t.Parallel()
+	a := newApp(t)
+	client := a.dpopClient(t)
+	protected, err := resource.NewProtectedResource(a.parts, api,
+		resource.WithProofs(a.checker(t, proof.WithMaxProofsPerUser(1))))
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler := guard.Middleware(protected.Guard())(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	send := func() *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, request(t, client.sender, "DPoP", client.token, api+"/orders"))
+		return w
+	}
+	send()
+	w := send()
+	if w.Code != http.StatusTooManyRequests || w.Header().Get("Retry-After") != "5" || w.Header().Get("WWW-Authenticate") != "" {
+		t.Error(w.Code, w.Header())
 	}
 }
 

@@ -817,6 +817,25 @@ async fn dpop() {
 }
 
 #[tokio::test]
+async fn answers_429_to_a_user_with_too_many_unexpired_proofs() {
+    let app = app();
+    let sender = dpop_sender(&app);
+    let token = dpop_token(&app, &sender).await;
+    let checker = dpop_checker(&app).max_proofs_per_user(1).unwrap();
+    let resource = app.resource().proof(checker);
+    let authorization = format!("DPoP {token}");
+    let send = async || {
+        let url = "https://orders.example.com/orders";
+        let proof = proof_for(&sender, url, &token, None).await;
+        received(&resource, &authorization, Some(proof)).await
+    };
+    assert_eq!(send().await.0, 200);
+    let (status, challenge, headers) = send().await;
+    assert_eq!((status, challenge.as_str()), (429, ""));
+    assert_eq!(headers["retry-after"], "5");
+}
+
+#[tokio::test]
 async fn a_dpop_nonce_reaches_the_client() {
     let app = app();
     let sender = dpop_sender(&app);

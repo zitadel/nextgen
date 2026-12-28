@@ -20,6 +20,23 @@ mod replay_guard {
     }
 
     #[tokio::test]
+    async fn refuses_a_new_value_of_an_owner_at_the_limit() {
+        let guard = ZitadelReplayGuard::new(Arc::new(ZitadelMemoryCache::default()));
+        let quota = ZitadelQuota {
+            owner: "alice".to_owned(),
+            limit: 1,
+        };
+        let first = guard.first_use_within("jti", "a", LIFE, Some(&quota)).await;
+        assert!(first.is_ok());
+        let over = guard.first_use_within("jti", "b", LIFE, Some(&quota)).await;
+        let over = over.unwrap_err();
+        assert_eq!(over.code().as_str(), "proof_limit_reached");
+        assert_eq!(over.status(), 429);
+        let again = guard.first_use_within("jti", "a", LIFE, Some(&quota)).await;
+        assert!(matches!(again, Err(ZitadelAuthError::ProofRepeated)));
+    }
+
+    #[tokio::test]
     async fn a_full_cache_fails_closed() {
         let full = used().await.first_use("jti", "b", LIFE).await;
         let code = full.err().map(|e| e.code().as_str());

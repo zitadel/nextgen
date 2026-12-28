@@ -382,6 +382,7 @@ Options of `proof.NewDPoPChecker` (see `docs/stolen-token-protection.md`):
 - `WithWindow(d time.Duration)`
 - `WithNonce(sealer credential.ZitadelSealer)`
 - `WithAllowBearer()`
+- `WithMaxProofsPerUser(n int)` (default 5000)
 
 Options of `resource.WithIntrospection`:
 
