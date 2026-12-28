@@ -15,6 +15,7 @@ use Zitadel\Auth\Jose\ZitadelPemSigner;
 use Zitadel\Auth\Jose\ZitadelPublicKey;
 use Zitadel\Auth\Jose\ZitadelStandardAlgorithms;
 use Zitadel\Auth\Metadata\ZitadelDiscovery;
+use Zitadel\Auth\Port\ZitadelCacheInterface;
 use Zitadel\Auth\Tests\AuthTestCase;
 
 final class KeysetTest extends AuthTestCase
@@ -305,6 +306,18 @@ final class KeysetTest extends AuthTestCase
     {
         yield 'the new key first' => [['new']];
         yield 'a cached key first' => [['old', 'new']];
+    }
+
+    public function testAFailingCacheCountsAsEmptyAndTakesNothing(): void
+    {
+        $cache = self::createStub(ZitadelCacheInterface::class);
+        $cache->method('get')->willThrowException(new \RuntimeException('down'));
+        $cache->method('put')->willThrowException(new \RuntimeException('down'));
+        $cache->method('addIfAbsent')->willThrowException(new \RuntimeException('down'));
+        $keys = new ZitadelKeySet(new ZitadelDiscovery($this->issuer->issuer, $this->http(), $cache), $this->http(), $cache);
+        $id = $this->issuer->signer->publicKey()->keyId;
+
+        self::assertSame($id?->value, $keys->key($id)->keyId?->value);
     }
 
     public function testAKeyWhoseKeyOpsLacksVerifyIsSkipped(): void

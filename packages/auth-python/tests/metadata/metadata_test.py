@@ -218,3 +218,28 @@ def test_has_no_old_copy_after_24_hours_or_at_the_first_load() -> None:
     for server in (late, _Server()):
         server.failure = Response(status=503)
         assert code_of(lambda: server.discovery.discover(_ISSUER)) == "server_unavailable"
+
+
+class _FailingCache:
+    def get(self, key: str) -> str | None:
+        raise OSError("down")
+
+    def put(self, key: str, value: str, life_seconds: float) -> None:
+        raise OSError("down")
+
+    def add_if_absent(self, key: str, life_seconds: float) -> bool:
+        raise OSError("down")
+
+
+def test_a_failing_cache_counts_as_empty_and_takes_nothing() -> None:
+    requests: list[Request] = []
+
+    def send(request: Request, timeout: float) -> Response:
+        requests.append(request)
+        return answer({"issuer": _ISSUER, "token_endpoint": f"{_ISSUER}/token"})
+
+    services = create_services(transport=send, cache=_FailingCache())  # type: ignore[arg-type]
+    discovery = ZitadelDiscovery(services)
+    discovery.discover(_ISSUER)
+    assert discovery.discover(_ISSUER).issuer == _ISSUER
+    assert len(requests) == 2

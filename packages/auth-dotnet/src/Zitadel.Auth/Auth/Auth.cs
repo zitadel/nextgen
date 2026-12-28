@@ -7,6 +7,8 @@ public sealed class ZitadelAuth
     private readonly Permissions _permissions;
     private readonly ZitadelGuards _guards;
     private ZitadelKeySet? _keySet;
+    private readonly Held _keys = new();
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, IZitadelTokenVerifier> _named = new(StringComparer.Ordinal);
     private ZitadelLogin? _login;
     private ZitadelSessions? _sessions;
     private ZitadelLogout? _logout;
@@ -76,11 +78,24 @@ public sealed class ZitadelAuth
     private async Task<ZitadelKeySet> KeysAsync(CancellationToken cancellationToken)
     {
         if (Options.SigningKeys is { } given) return _keySet ??= ZitadelKeySet.Fixed(given);
-        var current = _keySet;
+        return await FollowAsync(_keys, MetadataAsync, cancellationToken).ConfigureAwait(false);
+    }
+
+    private sealed class Held
+    {
+        public ZitadelKeySet? Set;
+    }
+
+    // The keys that there are stay in use while the metadata cannot be read, and until a new
+    // address has returned a usable set.
+    private async Task<ZitadelKeySet> FollowAsync(Held held,
+        Func<CancellationToken, Task<ZitadelServerMetadata>> source, CancellationToken cancellationToken)
+    {
+        var current = held.Set;
         ZitadelServerMetadata metadata;
         try
         {
-            metadata = await MetadataAsync(cancellationToken).ConfigureAwait(false);
+            metadata = await source(cancellationToken).ConfigureAwait(false);
         }
         // Without metadata the keys that there are stay in use.
         catch (Exception cause) when (current is not null && !cancellationToken.IsCancellationRequested
@@ -92,8 +107,22 @@ public sealed class ZitadelAuth
         if (current?.Url == url) return current;
         var made = new ZitadelKeySet(url, Services);
         if (current is not null) made.TakeOver(current);
-        Interlocked.CompareExchange(ref _keySet, made, current);
-        return _keySet!;
+        Interlocked.CompareExchange(ref held.Set, made, current);
+        return held.Set!;
+    }
+
+    // Another issuer has its own keys, and never gets the credential of this application.
+    private IZitadelTokenVerifier VerifierFor(ZitadelIssuer? issuer)
+    {
+        if (issuer is not { } other || other.Value == Config.Issuer || Options.TokenVerifier is not null)
+            return TokenVerifier;
+        return _named.GetOrAdd(other.Value, name =>
+        {
+            var held = new Held();
+            return new ZitadelLocalVerifier(cancellationToken =>
+                FollowAsync(held, token => _discovery.DiscoverAsync(name, token), cancellationToken),
+                Dialect, Services.Clock, Config.Leeway, Options.Algorithms);
+        });
     }
 
     /// <summary>Reads the metadata and keys now, to fail at start and not at the first request.</summary>
@@ -124,7 +153,7 @@ public sealed class ZitadelAuth
         IReadOnlyList<ZitadelAudience>? audiences = null, string? tokenType = null, IReadOnlyList<ZitadelScope>? scopes = null,
         IReadOnlyList<ZitadelRole>? roles = null, IReadOnlyList<ZitadelPrincipalKind>? callers = null,
         IReadOnlyList<IZitadelProofChecker>? proofs = null, bool problemDetails = false) =>
-        new(address, issuer ?? ZitadelIssuer.From(Config.Issuer), verifier ?? TokenVerifier, audiences, tokenType, scopes, roles, callers, proofs, problemDetails);
+        new(address, issuer ?? ZitadelIssuer.From(Config.Issuer), verifier ?? VerifierFor(issuer), audiences, tokenType, scopes, roles, callers, proofs, problemDetails);
 
     /// <summary>Whether the caller has a role or a scope, or may do an action. <see cref="DecideAsync"/> gives the whole answer.</summary>
     public async Task<bool> CanAsync(ZitadelPrincipal principal, ZitadelSubject subject, ZitadelObjectRef? @object = null,

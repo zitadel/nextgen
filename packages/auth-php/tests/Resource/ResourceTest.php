@@ -11,6 +11,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
+use Zitadel\Auth\Config\ZitadelAuthConfig;
 use Zitadel\Auth\Credential\ZitadelAccessToken;
 use Zitadel\Auth\Credential\ZitadelSealer;
 use Zitadel\Auth\Credential\ZitadelSecret;
@@ -20,6 +21,8 @@ use Zitadel\Auth\Guard\ZitadelGuardMiddleware;
 use Zitadel\Auth\Guard\ZitadelProceed;
 use Zitadel\Auth\Guard\ZitadelRefuse;
 use Zitadel\Auth\Identifier\ZitadelAudience;
+use Zitadel\Auth\Identifier\ZitadelClientId;
+use Zitadel\Auth\Identifier\ZitadelIssuer;
 use Zitadel\Auth\Identifier\ZitadelResourceUrl;
 use Zitadel\Auth\Identifier\ZitadelRole;
 use Zitadel\Auth\Identifier\ZitadelScope;
@@ -39,6 +42,8 @@ use Zitadel\Auth\Resource\ZitadelRemoteVerifier;
 use Zitadel\Auth\Testkit\ZitadelFakeIssuer;
 use Zitadel\Auth\Tests\AuthTestCase;
 use Zitadel\Auth\Tests\DpopKeys;
+use Zitadel\Auth\ZitadelAuth;
+use Zitadel\Auth\ZitadelAuthOptions;
 
 final class ResourceTest extends AuthTestCase
 {
@@ -50,6 +55,23 @@ final class ResourceTest extends AuthTestCase
         parent::setUp();
         // The tokens of its users are of the time of this clock.
         $this->issuer = new ZitadelFakeIssuer($this->factory, $this->factory, clock: $this->clock);
+    }
+
+    public function testAResourceOfAnotherIssuerReadsTheKeysOfThatIssuer(): void
+    {
+        $auth = new ZitadelAuth(
+            new ZitadelAuthConfig(new ZitadelIssuer('https://app.example.net'), new ZitadelClientId('app')),
+            $this->http(),
+            $this->cache,
+            new ZitadelAuthOptions(clock: $this->clock),
+        );
+        $resource = $auth->resource(new ZitadelResourceUrl('https://orders.example.com'), issuer: $this->issuer->issuer);
+        $token = $this->issuer->token($this->issuer->user('ada'), 'https://orders.example.com');
+
+        self::assertSame('ada', $resource->verify($token)->id->value);
+        foreach ($this->issuer->requests as $request) {
+            self::assertSame('issuer.example.com', $request->getUri()->getHost());
+        }
     }
 
     #[DataProvider('guardCases')]
