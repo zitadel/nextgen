@@ -48,7 +48,8 @@ pub type ZitadelDefaultStream = std::convert::Infallible;
 
 /// True for an address that the public internet cannot reach, or that a cloud uses for itself.
 fn private(ip: IpAddr) -> bool {
-    match ip.to_canonical() {
+    // An IPv4 address written as IPv6 is not in 2000::/3, so it is refused too.
+    match ip {
         IpAddr::V4(v4) => {
             let [a, b, c, _] = v4.octets();
             // The ranges of the registry of IANA that are not the public internet.

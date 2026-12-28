@@ -205,6 +205,9 @@ final class ZitadelServiceProviderTest extends TestCase
     public function testTakesTheCallbackPathFromTheRedirectAddress(mixed $redirectUrl, string $path): void
     {
         self::assertSame($path, ZitadelServiceProvider::callbackPath($redirectUrl));
+        // The other routes are next to the callback.
+        $base = substr($path, 0, (int) strrpos($path, '/') + 1);
+        self::assertSame($base . 'login', ZitadelServiceProvider::routePath($redirectUrl, 'login'));
     }
 
     public function testRegistersTheGuardDriver(): void

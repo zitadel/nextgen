@@ -206,11 +206,7 @@ func NewHostedProxy(hosted *session.ZitadelHostedSession, server, app *url.URL, 
 			}
 		},
 		ModifyResponse: p.answer,
-		ErrorHandler: func(w http.ResponseWriter, _ *http.Request, err error) {
-			if tooLarge := new(http.MaxBytesError); errors.As(err, &tooLarge) {
-				w.WriteHeader(http.StatusRequestEntityTooLarge)
-				return
-			}
+		ErrorHandler: func(w http.ResponseWriter, _ *http.Request, _ error) {
 			problem := failure.ZitadelProblem{Status: http.StatusBadGateway, Title: "ZITADEL is not reachable"}
 			problem.Write(w)
 		},
@@ -367,13 +363,21 @@ func (p *ZitadelHostedProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	if r.ContentLength > maxBody {
-		w.WriteHeader(http.StatusRequestEntityTooLarge)
-		return
-	}
 	ctx, cancel := context.WithTimeout(r.Context(), p.hosted.Timeout())
 	defer cancel()
 	r = r.WithContext(ctx)
-	r.Body = http.MaxBytesReader(w, r.Body, maxBody)
+	// Read in full first, so that no part of a larger body reaches ZITADEL.
+	if r.Body != nil && r.Body != http.NoBody {
+		body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBody))
+		if err != nil {
+			status := http.StatusBadRequest
+			if tooLarge := new(http.MaxBytesError); errors.As(err, &tooLarge) {
+				status = http.StatusRequestEntityTooLarge
+			}
+			w.WriteHeader(status)
+			return
+		}
+		r.Body, r.ContentLength = io.NopCloser(bytes.NewReader(body)), int64(len(body))
+	}
 	p.proxy.ServeHTTP(w, r)
 }

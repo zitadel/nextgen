@@ -482,7 +482,8 @@ impl ZitadelProxyHeaders {
         let mut out = format!("{}={value}; Path=/", self.app_cookie);
         for attribute in parts {
             let name = attribute.split('=').next().unwrap_or_default().trim();
-            if name.eq_ignore_ascii_case("max-age") || name.eq_ignore_ascii_case("expires") {
+            let ours = ["path", "domain", "httponly", "samesite", "secure"];
+            if !name.is_empty() && !ours.iter().any(|o| name.eq_ignore_ascii_case(o)) {
                 out.push(';');
                 out.push_str(attribute);
             }

@@ -66,6 +66,16 @@ final class ZitadelSessionListenerTest extends TestCase
         }
 
         self::assertSame(0, $this->built);
+        // Next to a callback of its own, the same routes are the library's.
+        $listener = new \Zitadel\Auth\Symfony\EventListener\ZitadelSessionListener(
+            static fn(): never => throw new \LogicException('The library was built.'),
+            new \Zitadel\Auth\Symfony\ZitadelRequestAdapter(new \Nyholm\Psr7\Factory\Psr17Factory()),
+            '/oidc/done',
+        );
+        $kernel = self::createStub(HttpKernelInterface::class);
+        foreach (['/oidc/login', '/oidc/done', '/oidc/logout/callback'] as $path) {
+            $listener->onRequest(new RequestEvent($kernel, Request::create('http://localhost' . $path, cookies: $this->cookies()), HttpKernelInterface::MAIN_REQUEST));
+        }
     }
 
     public function testLoadsForTheLogoutSoThatItHasAUser(): void

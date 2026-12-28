@@ -49,6 +49,8 @@ func TestSessionMiddleware(t *testing.T) {
 		t.Parallel()
 		s := testkit.NewFakeUser("ada").Session()
 		s.Tokens.ExpiresAt = time.Now().Add(-time.Second)
+		// Without a renewer here, another server can still be renewing.
+		s.Tokens.RefreshToken, _ = credential.NewRefreshToken("r")
 		expired, _ := source.Save(t.Context(), s)
 		r := httptest.NewRequest(http.MethodGet, "/", nil)
 		for _, c := range expired {

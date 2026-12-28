@@ -65,7 +65,8 @@ impl ZitadelMe {
             .send(request)
             .await
             .map_err(ZitadelAuthError::server_unavailable)?;
-        if response.status().is_server_error() {
+        if response.status().is_server_error() || response.status() == StatusCode::TOO_MANY_REQUESTS
+        {
             return Err(ZitadelAuthError::unavailable());
         }
         if response.status() != StatusCode::OK {

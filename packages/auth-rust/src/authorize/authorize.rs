@@ -83,7 +83,8 @@ impl ZitadelAssurance {
 }
 
 /// Parameters that own steps cannot replace once they are set.
-const PROTECTED: [&str; 8] = [
+const PROTECTED: [&str; 9] = [
+    "scope",
     "client_id",
     "redirect_uri",
     "response_type",

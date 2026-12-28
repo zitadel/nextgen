@@ -97,7 +97,7 @@ final class ZitadelRouteControllerTest extends TestCase
     public function testAnswersWithTheStatusOfTheLibrary(): void
     {
         $this->get('/auth/callback?code=c&state=forged')->assertBadRequest();
-        $this->get('/auth/logout')->assertStatus(405)->assertHeader('Allow', 'POST');
+        $this->get('/auth/logout')->assertNotFound();
         $this->post('/auth/backchannel-logout')->assertNotFound();
         $this->get('/__nextgen/api/v1/users')->assertNotFound();
     }

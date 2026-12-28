@@ -140,6 +140,16 @@ pub trait ZitadelDecider: Send + Sync {
     fn answers_actions(&self) -> bool {
         true
     }
+
+    /// True for a decider that replaces the one of the library for roles.
+    fn answers_roles(&self) -> bool {
+        false
+    }
+
+    /// True for a decider that replaces the one of the library for scopes.
+    fn answers_scopes(&self) -> bool {
+        false
+    }
 }
 
 #[async_trait]
@@ -149,6 +159,12 @@ impl<T: ZitadelDecider + ?Sized> ZitadelDecider for Arc<T> {
     }
     fn answers_actions(&self) -> bool {
         (**self).answers_actions()
+    }
+    fn answers_roles(&self) -> bool {
+        (**self).answers_roles()
+    }
+    fn answers_scopes(&self) -> bool {
+        (**self).answers_scopes()
     }
 }
 
@@ -217,15 +233,24 @@ impl Deciders {
             .actions
             .as_deref()
             .ok_or_else(|| ZitadelAuthError::config_invalid("decider"))?;
+        questions.iter().try_for_each(check)?;
         one_each(decider.decide(questions).await?, questions.len())
     }
 
     /// A role or a scope without an object is in the token. All else is for the decider of the
     /// application.
     pub(crate) async fn ask(&self, question: ZitadelQuestion) -> Result<ZitadelAnswer> {
+        check(&question)?;
+        let own = self.actions.as_deref();
         let decider: &dyn ZitadelDecider = match (&question.subject, &question.object) {
-            (ZitadelSubject::Role(_), None) => &ZitadelRoleDecider,
-            (ZitadelSubject::Scope(_), None) => &ZitadelScopeDecider,
+            (ZitadelSubject::Role(_), None) if !own.is_some_and(ZitadelDecider::answers_roles) => {
+                &ZitadelRoleDecider
+            }
+            (ZitadelSubject::Scope(_), None)
+                if !own.is_some_and(ZitadelDecider::answers_scopes) =>
+            {
+                &ZitadelScopeDecider
+            }
             _ => self
                 .actions
                 .as_deref()
@@ -239,6 +264,21 @@ impl Deciders {
 }
 
 /// A decider that does not answer every question has not said yes.
+/// An empty name asks about nothing, so no decider sees it.
+fn check(question: &ZitadelQuestion) -> Result<()> {
+    if matches!(&question.subject, ZitadelSubject::Action(a) if a.as_str().is_empty()) {
+        return Err(ZitadelAuthError::config_invalid("action"));
+    }
+    if question
+        .object
+        .as_ref()
+        .is_some_and(|o| o.kind.is_empty() || o.id.is_empty())
+    {
+        return Err(ZitadelAuthError::config_invalid("object"));
+    }
+    Ok(())
+}
+
 fn one_each(answers: Vec<ZitadelAnswer>, questions: usize) -> Result<Vec<ZitadelAnswer>> {
     (answers.len() == questions)
         .then_some(answers)

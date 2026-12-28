@@ -140,6 +140,10 @@ final class ZitadelRequireTest extends TestCase
         $this->unencryptedCookies = [];
 
         $this->get('/login', ['Accept' => 'text/html'])->assertRedirect('/auth/login?return_to=%2Flogin');
+        // The role, scope and actor checks have the login in front of them.
+        foreach (['/role', '/scope', '/self'] as $path) {
+            $this->get($path, ['Accept' => 'text/html'])->assertRedirect('/auth/login?return_to=' . rawurlencode($path));
+        }
     }
 
     public function testRefusesACallerWhoActsForAnother(): void

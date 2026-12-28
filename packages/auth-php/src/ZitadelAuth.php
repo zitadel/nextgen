@@ -176,6 +176,7 @@ final class ZitadelAuth
                 null,
                 $client,
                 defaultReturnTo: $config->defaultReturnTo,
+                app: $redirectUrl,
             );
 
             return;
@@ -211,7 +212,7 @@ final class ZitadelAuth
             $source,
             $sealer,
             $client,
-            $redirectUrl->withPath(ZitadelRouteHandler::base($redirectUrl->getRawPath()) . 'logout/callback')->withQuery(null)->toRawString(),
+            $redirectUrl->withPath(ZitadelRouteHandler::base($this->callbackPath()) . 'logout/callback')->withQuery(null)->toRawString(),
             $config->defaultReturnTo,
             $secure,
             $this->backChannel,
@@ -377,7 +378,7 @@ final class ZitadelAuth
     /** Serves `/auth/login`, the callback, logout and, with a session index, back-channel logout. */
     public function routes(): RequestHandlerInterface
     {
-        $path = $this->config->redirectUrl?->getRawPath() ?? '';
+        $path = $this->callbackPath();
 
         $proxy = $this->hostedSource === null ? null : new ZitadelHostedProxy(
             $this->hostedSource,
@@ -405,7 +406,7 @@ final class ZitadelAuth
             $this->login,
             $this->logout,
             $this->services->http,
-            rtrim($path, '/') === '' ? '/auth/callback' : rtrim($path, '/'),
+            $path,
             $receivers,
             $proxy,
             $this->config->redirectUrl,
@@ -486,7 +487,15 @@ final class ZitadelAuth
     /** The login route, which is next to the callback. */
     private function loginRoute(): string
     {
-        return ZitadelRouteHandler::base($this->config->redirectUrl?->getRawPath() ?? '') . 'login';
+        return ZitadelRouteHandler::base($this->callbackPath()) . 'login';
+    }
+
+    /** The path of the callback, which every other route is next to. */
+    private function callbackPath(): string
+    {
+        $path = rtrim($this->config->redirectUrl?->getRawPath() ?? '', '/');
+
+        return $path === '' ? '/auth/callback' : $path;
     }
 
     private static function noWebLogin(): ZitadelConfigInvalidException

@@ -92,7 +92,13 @@ fn own_machine(request: &http::request::Parts) -> bool {
         .and_then(|h| h.to_str().ok())
         .or_else(|| request.uri.authority().map(http::uri::Authority::as_str));
     host.and_then(|host| url::Url::parse(&format!("http://{host}")).ok())
-        .is_some_and(|url| crate::identifier::is_loopback(&url))
+        .is_some_and(|url| match url.host() {
+            // Wider than for configured addresses, as in the other libraries.
+            Some(url::Host::Domain(host)) => host == "localhost" || host.ends_with(".localhost"),
+            Some(url::Host::Ipv4(ip)) => ip.is_loopback(),
+            Some(url::Host::Ipv6(ip)) => ip.is_loopback(),
+            None => false,
+        })
 }
 
 fn secure(own_machine: bool, cookie: HeaderValue) -> HeaderValue {

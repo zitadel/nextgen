@@ -421,6 +421,11 @@ final class LogoutTest extends AuthTestCase
 
     public function testLogoutOnlyReturnsToThisSite(): void
     {
+        // A form of another origin cannot log the user out.
+        foreach (['https://evil.example.com' => 403, 'http://app.example.com' => 403, 'https://APP.example.com:443' => 303] as $origin => $status) {
+            $form = $this->request(method: 'POST', path: '/auth/logout')->withHeader('Origin', $origin);
+            self::assertSame($status, $this->auth()->routes()->handle($form)->getStatusCode(), $origin);
+        }
         $values = [
             '/orders?page=2' => '/orders?page=2', '/' => '/', '//evil.example.com' => '/',
             '/\\evil.example.com' => '/', '/%2F%2Fevil.example.com' => '/', '/%5Cevil.example.com' => '/',
