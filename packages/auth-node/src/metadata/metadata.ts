@@ -169,7 +169,10 @@ export class ZitadelDiscovery {
       return old as ZitadelServerMetadata;
     }
     const gate = `zitadel:metadata-retry:${issuer}`;
-    if (old !== undefined && !(await this.#services.cache.addIfAbsent(gate, retrySeconds, options))) {
+    if (
+      old !== undefined &&
+      !(await this.#services.cache.addIfAbsent(gate, retrySeconds, options))
+    ) {
       return old;
     }
     const outcome = { temporary: false, invalid: false };

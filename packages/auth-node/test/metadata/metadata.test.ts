@@ -230,9 +230,12 @@ describe("OldCopy", () => {
   it.each([
     ["status 503", down],
     ["status 429", () => new Response(null, { status: 429 })],
-    ["no connection", (): Response => {
-      throw new TypeError("offline");
-    }],
+    [
+      "no connection",
+      (): Response => {
+        throw new TypeError("offline");
+      },
+    ],
   ])("is used on %s, and the server is asked again after 30 seconds", async (_, failure) => {
     const { server, discovery } = await expired();
     server.answer = failure;
