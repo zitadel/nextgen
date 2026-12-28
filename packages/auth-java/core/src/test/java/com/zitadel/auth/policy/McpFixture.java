@@ -125,6 +125,8 @@ final class McpFixture {
     String token(Map<String, Object> claims) {
         Map<String, Object> all = new LinkedHashMap<>(Map.of("aud", URL));
         all.putAll(claims);
+        all.putIfAbsent("auth_time", clock.now().getEpochSecond());
+        all.putIfAbsent("amr", List.of("pwd"));
         return issuer.sign(all);
     }
 
