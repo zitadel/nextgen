@@ -116,12 +116,15 @@ public sealed class ZitadelAuthZenDecider : IZitadelDecider, IZitadelCoazEvaluat
         && decision.ValueKind is JsonValueKind.True or JsonValueKind.False
             ? new(decision.GetBoolean()) : throw new ZitadelAuthException(ZitadelErrorCode.ServerUnavailable);
 
+    // The white space of JavaScript, so that every library writes one ID the same way.
+    private const string Spaces = "\t\n\v\f\r \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff";
+
     private string Encode(string value)
     {
         if (_encoding != ZitadelIdEncoding.OpenFga) return value;
         var result = new StringBuilder();
         foreach (var c in value)
-            if (c is ':' or '#' or '@' or '%' || char.IsWhiteSpace(c)) result.Append(Uri.EscapeDataString(c.ToString()));
+            if (c is ':' or '#' or '@' or '%' || Spaces.Contains(c)) result.Append(Uri.EscapeDataString(c.ToString()));
             else result.Append(c);
         return result.ToString();
     }

@@ -66,10 +66,13 @@ public sealed class ZitadelMcpClient
     {
         options ??= new();
         var redirectUrl = options.RedirectUrl ?? auth.Config.RedirectUrl;
-        if (!Uri.TryCreate(redirectUrl, UriKind.Absolute, out var url) || (url.Scheme != "https" && url.Host is not ("localhost" or "127.0.0.1" or "[::1]")))
+        if (!Uri.TryCreate(redirectUrl, UriKind.Absolute, out var url) || (url.Scheme != "https" && url.Host is not ("localhost" or "127.0.0.1" or "[::1]")) || redirectUrl.Contains('#'))
             throw ZitadelAuthException.Config("redirectUrl");
         if (options.Registrations is { Count: 0 }) throw ZitadelAuthException.Config("registrations");
         if (options.Store is null) auth.Options.Warn?.Invoke(ZitadelAuthException.Config("store"));
+        // Nobody else could open what this process seals with its own key.
+        else if (auth.Config.Secrets is not { Count: > 0 } && options.Store is not ZitadelMemoryTokenStore)
+            throw ZitadelAuthException.Config("secrets");
         _auth = auth;
         _appClientServers = (options.AppClientServers ?? []).Select(ServerOrigin).ToHashSet(StringComparer.Ordinal);
         _options = options;

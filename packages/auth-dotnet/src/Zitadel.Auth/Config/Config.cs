@@ -81,7 +81,7 @@ public sealed record ZitadelAuthConfig
         if (LocalPath(loginPath) is null) throw ZitadelAuthException.Config("loginPath");
         SignIn?.Check();
         if (ProxyTimeout is { } proxy && proxy <= TimeSpan.Zero) throw ZitadelAuthException.Config("proxyTimeout");
-        if (RedirectUrl is not null && !ZitadelServerMetadata.IsSecureUrl(RedirectUrl)) throw ZitadelAuthException.Config("redirectUrl");
+        if (RedirectUrl is not null && (!ZitadelServerMetadata.IsSecureUrl(RedirectUrl) || RedirectUrl.Contains('#'))) throw ZitadelAuthException.Config("redirectUrl");
         if (!hosted && (RedirectUrl is not null || Secrets is not null || Lifetime is not null))
         {
             if (RedirectUrl is null) throw ZitadelAuthException.Config("redirectUrl");

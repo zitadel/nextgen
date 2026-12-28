@@ -270,6 +270,8 @@ public class EndpointTest
         }
         Assert.Empty(failed);
         Ran.All("mcp_gate", "uris.cases");
+        // The SDK routes the scheme in any case.
+        Assert.True(Addresses.Template("note://{id}")("NOTE://1"));
     }
 
     [Fact]

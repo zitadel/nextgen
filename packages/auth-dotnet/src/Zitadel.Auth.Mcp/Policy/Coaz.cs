@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
@@ -45,7 +46,7 @@ internal static partial class ZitadelCoaz
             var context = new JsonObject();
             if (principal.ClientId is { } agent) context["agent"] = agent.Value;
             foreach (var (name, value) in extra) context[name] = value?.DeepClone();
-            var text = Json.Text(id) ?? id?.ToJsonString() ?? "";
+            var text = Json.Text(id) ?? (id?.GetValueKind() == JsonValueKind.Number ? Number(id.AsValue()) : id?.ToJsonString()) ?? "";
             return [new(new("identity", principal.Id.Value), method, new(type, text), context)];
         }
         var reference = Json.Object(parameters["ref"]);
@@ -128,6 +129,22 @@ internal static partial class ZitadelCoaz
         CheckValues(evaluation);
     }
 
+    /// <summary>A number as text, as JavaScript writes it, so 1.0 and 1e3 are the IDs 1 and 1000.</summary>
+    private static string Number(JsonValue value)
+    {
+        var number = double.Parse(value.ToJsonString(), NumberStyles.Float, CultureInfo.InvariantCulture);
+        if (number == 0) return "0";
+        var parts = Math.Abs(number).ToString("E16", CultureInfo.InvariantCulture).Split('E');
+        var shortest = Math.Abs(number).ToString("R", CultureInfo.InvariantCulture).Split('E')[0].Replace(".", "", StringComparison.Ordinal);
+        var digits = shortest.Trim('0');
+        var point = int.Parse(parts[1], CultureInfo.InvariantCulture) + 1;
+        var text = digits.Length <= point && point <= 21 ? digits + new string('0', point - digits.Length)
+            : point is > 0 and <= 21 ? $"{digits[..point]}.{digits[point..]}"
+            : point is > -6 and <= 0 ? $"0.{new string('0', -point)}{digits}"
+            : $"{digits[0]}{(digits.Length > 1 ? $".{digits[1..]}" : "")}e{(point > 0 ? "+" : "")}{point - 1}";
+        return number < 0 ? $"-{text}" : text;
+    }
+
     public static ZitadelEvaluation Fill(JsonObject evaluation, JsonObject token, JsonObject parameters, IZitadelExpressionEvaluator? evaluator = null)
     {
         evaluator ??= ZitadelCelSubset.Instance;
@@ -136,7 +153,7 @@ internal static partial class ZitadelCoaz
         {
             var (present, value) = evaluator.Evaluate(expression, token, parameters);
             var text = present && value is JsonValue v
-                ? v.GetValueKind() switch { JsonValueKind.String => v.GetValue<string>(), JsonValueKind.Number => v.ToJsonString(), _ => null }
+                ? v.GetValueKind() switch { JsonValueKind.String => v.GetValue<string>(), JsonValueKind.Number => Number(v), _ => null }
                 : null;
             return string.IsNullOrEmpty(text) ? throw Invalid() : text;
         }
