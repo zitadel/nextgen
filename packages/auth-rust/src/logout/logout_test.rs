@@ -279,6 +279,19 @@ fn post(token: &str) -> http::Request<Bytes> {
 mod back_channel {
     use super::*;
 
+    #[tokio::test]
+    async fn the_type_has_no_case_and_an_old_message_counts() {
+        let (app, receiver) = logged_in().await;
+        let claims = serde_json::json!({
+            "iss": ZitadelFakeIssuer::ISSUER, "aud": "client", "sid": "sid-ada", "jti": "old",
+            "iat": 1, "exp": 4_000_000_000_u64,
+            "events": {"http://schemas.openid.net/event/backchannel-logout": {}}
+        });
+        let token = app.issuer.sign("Logout+JWT", &claims).await;
+
+        assert_eq!(status(&receiver, &token).await, 200);
+    }
+
     /// The app with one session, and its receiver.
     async fn logged_in() -> (App, ZitadelBackChannelReceiver) {
         let app = app();

@@ -180,6 +180,17 @@ mod login {
 mod finish_refusals {
     use super::*;
 
+    #[tokio::test]
+    async fn another_team() {
+        let app = app();
+        let options = ZitadelLoginStartOptions::new().team("other".parse().unwrap());
+        let redirect = app.start(options).await;
+
+        let result = app.finish(&redirect).await;
+
+        assert_eq!(code(result), "login_refused");
+    }
+
     struct Started {
         app: App,
         redirect: ZitadelRedirect,
@@ -284,7 +295,7 @@ mod finish_refusals {
             code(app.auth.login().finish(request).await)
         };
 
-        assert_eq!(finish(&bad).await, "callback_invalid");
+        assert_eq!(finish(&bad).await, "server_refused");
         clock.advance(Duration::from_secs(2));
 
         assert_eq!(finish(&good).await, "ok");
@@ -308,6 +319,45 @@ async fn hook_refuses() {
     let result = app.finish(&redirect).await;
 
     assert_eq!(code(result), "login_refused");
+}
+
+struct Failing;
+
+#[async_trait]
+impl ZitadelLoginHook for Failing {
+    async fn after_login(&self, _: ZitadelUserSession) -> Result<ZitadelUserSession> {
+        Err(ZitadelAuthError::unavailable())
+    }
+}
+
+struct Impersonating;
+
+#[async_trait]
+impl ZitadelLoginHook for Impersonating {
+    async fn after_login(&self, mut session: ZitadelUserSession) -> Result<ZitadelUserSession> {
+        session.user_id = "eve".parse()?;
+        Ok(session)
+    }
+}
+
+#[tokio::test]
+async fn hook_fails() {
+    let app = app_with(&[], |builder| builder.login_hook(Failing));
+    let redirect = app.start(ZitadelLoginStartOptions::new()).await;
+
+    let result = app.finish(&redirect).await;
+
+    assert_eq!(code(result), "login_refused");
+}
+
+#[tokio::test]
+async fn hook_changes_the_user() {
+    let app = app_with(&[], |builder| builder.login_hook(Impersonating));
+    let redirect = app.start(ZitadelLoginStartOptions::new()).await;
+
+    let result = app.finish(&redirect).await;
+
+    assert_eq!(code(result), "config_invalid");
 }
 
 #[tokio::test]
@@ -391,7 +441,13 @@ mod loopback {
                 let address = format!("127.0.0.1:{}", back.port().ok_or("no port")?);
                 let query = issuer.authorize(location);
                 tokio::spawn(async move {
-                    let mut stream = tokio::net::TcpStream::connect(address).await.unwrap();
+                    let mut forged = tokio::net::TcpStream::connect(&address).await.unwrap();
+                    let other = b"GET /callback?state=other HTTP/1.1\r\nHost: x\r\n\r\n";
+                    forged.write_all(other).await.unwrap();
+                    let mut ignored = Vec::new();
+                    let _ = forged.read_to_end(&mut ignored).await;
+                    assert!(ignored.starts_with(b"HTTP/1.1 404"));
+                    let mut stream = tokio::net::TcpStream::connect(&address).await.unwrap();
                     let head = format!("GET /callback?{query} HTTP/1.1\r\nHost: x\r\n\r\n");
                     stream.write_all(head.as_bytes()).await.unwrap();
                     let mut answer = Vec::new();

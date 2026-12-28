@@ -334,6 +334,26 @@ mod session_middleware {
     use super::*;
 
     #[tokio::test]
+    async fn another_server_that_still_renews_asks_to_try_again() {
+        let mut app = App::new(false);
+        app.log_in().await;
+        let refuse = Arc::new(std::sync::atomic::AtomicBool::new(true));
+        let config = app.auth.config().clone();
+        app.auth = ZitadelAuth::builder(config)
+            .http_client(Refusing(app.issuer.clone(), refuse))
+            .clock(app.clock.clone())
+            .build()
+            .unwrap();
+        // Just after the expiry of the token of the fake issuer.
+        app.clock.advance(Duration::from_secs(3601));
+
+        let answer = app.page().await;
+
+        assert_eq!(answer.status(), 503);
+        assert_eq!(answer.headers()["retry-after"], "5");
+    }
+
+    #[tokio::test]
     async fn the_caller_reaches_the_handler() {
         reaches_the_handler(true, "ada").await;
     }
@@ -452,11 +472,33 @@ mod route_configuration {
     }
 
     #[tokio::test]
-    async fn the_login_route_passes_every_resource() {
+    async fn the_login_route_passes_the_first_resource() {
         let uri = "/auth/login?resource=https%3A%2F%2Fa.test&resource=https%3A%2F%2Fb.test";
         let query = login_query(uri).await;
-        let resources = values(&query, "resource");
-        assert_eq!(resources, ["https://a.test", "https://b.test"]);
+        assert_eq!(values(&query, "resource"), ["https://a.test"]);
+    }
+
+    #[tokio::test]
+    async fn an_invalid_resource_is_answered_with_the_code() {
+        let mut app = App::new(false);
+        let answer = app
+            .route(Method::GET, "/auth/login?resource=nonsense", String::new())
+            .await;
+        assert_eq!(answer.status(), 400);
+        assert_eq!(answer.headers()["cache-control"], "no-store");
+    }
+
+    #[tokio::test]
+    async fn another_method_finds_no_route() {
+        let mut app = App::new(false);
+        for (method, uri) in [
+            (Method::GET, "/auth/logout"),
+            (Method::POST, "/auth/callback"),
+            (Method::GET, "/auth/login/"),
+        ] {
+            let answer = app.route(method, uri, String::new()).await;
+            assert_eq!(answer.status(), 404, "{uri}");
+        }
     }
 
     #[test]
