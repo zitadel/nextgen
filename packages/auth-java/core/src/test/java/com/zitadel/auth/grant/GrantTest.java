@@ -235,4 +235,13 @@ class GrantTest {
         assertEquals(ZitadelErrorCode.SERVER_REFUSED, code(() -> asking.request(new ZitadelServiceGrant())));
         assertEquals(2, calls.get());
     }
+
+    @Test
+    void sendIgnoresALifetimeThatNoClockHolds() {
+        for (var lifetime : List.of("1e300", "-1e300", "1e999")) {
+            var body = "{\"access_token\":\"at\",\"token_type\":\"bearer\",\"expires_in\":" + lifetime + "}";
+            var set = client((request, timeout) -> json(200, body), null).request(new ZitadelServiceGrant());
+            assertNull(set.expiresAt(), lifetime);
+        }
+    }
 }
