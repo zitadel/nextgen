@@ -50,9 +50,9 @@ final readonly class ZitadelAuthOptions
      *                                       `/auth/`; back-channel logout with a session index when null
      * @param ZitadelGuardInterface|null $defaultGuard the guard of `defaultGuard()`; the login guard
      * @param list<ZitadelPublicKey> $signingKeys the keys of the server, which are then never fetched
-     * @param ZitadelSignerInterface|null $dpop an ES256 or EdDSA key: token requests and authorized
-     *                                          clients then send DPoP proofs, and the tokens are bound
-     *                                          to it. It cannot be set together with `proofSender`
+     * @param ZitadelSignerInterface|null $dpop an ES256 or EdDSA key: token, introspection and
+     *                                          revocation requests and authorized clients then send
+     *                                          DPoP proofs, and the tokens are bound to it. It cannot be set together with `proofSender`
      * @param (\Closure(ServerRequestInterface): ?string)|null $clientAddress the address that the
      *                                       hosted proxy sends on for a request; `REMOTE_ADDR` when null
      */

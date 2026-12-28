@@ -54,6 +54,7 @@ final class DpopServer implements ClientInterface
             'issuer' => $issuer->value,
             'authorization_endpoint' => $issuer->value . '/authorize',
             'token_endpoint' => $issuer->value . '/token',
+            'introspection_endpoint' => $issuer->value . '/introspect',
             'revocation_endpoint' => $issuer->value . '/revoke',
             'jwks_uri' => $issuer->value . '/keys',
             ...($algorithms === [] ? [] : ['dpop_signing_alg_values_supported' => $algorithms]),

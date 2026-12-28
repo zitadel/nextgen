@@ -11,6 +11,7 @@ use Zitadel\Auth\Credential\ZitadelPublicCredential;
 use Zitadel\Auth\Credential\ZitadelRefreshToken;
 use Zitadel\Auth\Credential\ZitadelSealer;
 use Zitadel\Auth\Credential\ZitadelSecret;
+use Zitadel\Auth\Credential\ZitadelSignedCredential;
 use Zitadel\Auth\Failure\ZitadelAuthException;
 use Zitadel\Auth\Failure\ZitadelProofInvalidException;
 use Zitadel\Auth\Failure\ZitadelRenewalRefusedException;
@@ -406,9 +407,6 @@ final class GrantTest extends AuthTestCase
     public function testADPoPTokenRequest(): void
     {
         $server = new DpopServer(static function (RequestInterface $request): ResponseInterface {
-            if (str_ends_with($request->getUri()->getPath(), '/revoke')) {
-                return DpopServer::json([], $request->hasHeader('DPoP') ? 400 : 200);
-            }
             $proof = DpopServer::proof($request);
             if ($proof->get('htm') !== 'POST' || !str_ends_with((string) $proof->string('htu'), '/token') || $proof->get('ath') !== null) {
                 return DpopServer::json(['error' => 'invalid_dpop_proof'], 400);
@@ -425,8 +423,6 @@ final class GrantTest extends AuthTestCase
         }
         // Another credential keeps the binding.
         $client->withCredential(new ZitadelPublicCredential(new ZitadelClientId('other')))->send(new ZitadelServiceGrant());
-        (new ZitadelRevocation($client))->revoke(new ZitadelRefreshToken('rt'));
-        self::assertFalse(array_last($server->requests)?->hasHeader('DPoP'));
     }
 
     public function testADPoPClientNeverTakesABearerToken(): void
@@ -455,6 +451,101 @@ final class GrantTest extends AuthTestCase
         } catch (ZitadelServerRefusedException) {
             self::assertCount(2, $asking->requests);
         }
+    }
+
+    /** @param \Closure(self): void $case */
+    #[DataProvider('dpopTokenCalls')]
+    public function testADPoPIntrospectionAndRevocation(\Closure $case): void
+    {
+        $case($this);
+    }
+
+    /** @return iterable<string, array{\Closure(self): void}> */
+    public static function dpopTokenCalls(): iterable
+    {
+        $calls = [
+            'introspect' => static function (ZitadelTokenClient $client): void {
+                $client->introspect('at');
+            },
+            'revoke' => static function (ZitadelTokenClient $client): void {
+                $client->revoke('at');
+            },
+        ];
+        foreach ($calls as $path => $call) {
+            yield 'sends a proof on ' . $path => [static function (self $t) use ($path, $call): void {
+                $server = new DpopServer(static fn(): ResponseInterface => DpopServer::json(['active' => true]));
+                $call($t->dpopClient($server));
+
+                self::assertCount(1, $server->requests);
+                $proof = DpopServer::proof($server->requests[0]);
+                self::assertSame('POST', $proof->get('htm'));
+                self::assertSame($t->issuer->issuer->value . '/' . $path, $proof->get('htu'));
+                self::assertNull($proof->get('ath'));
+                self::assertNull($proof->get('nonce'));
+                self::assertStringStartsNotWith('DPoP ', $server->requests[0]->getHeaderLine('Authorization'));
+            }];
+            yield 'tries ' . $path . ' once more with the nonce and a fresh client assertion' => [static function (self $t) use ($call): void {
+                $server = new DpopServer(static fn(RequestInterface $request): ResponseInterface => DpopServer::proof($request)->get('nonce') === 'n-1'
+                    ? DpopServer::json(['active' => true])
+                    : DpopServer::json(['error' => 'use_dpop_nonce'], 400, ['DPoP-Nonce' => 'n-1']));
+                $client = $t->dpopClient($server)->withCredential(new ZitadelSignedCredential(
+                    DpopKeys::es256(),
+                    new ZitadelClientId(self::CLIENT),
+                    $t->issuer->issuer,
+                    $t->clock,
+                ));
+                $call($client);
+
+                self::assertCount(2, $server->requests);
+                self::assertSame('n-1', DpopServer::proof($server->requests[1])->get('nonce'));
+                self::assertNotSame(self::assertionOf($server->requests[0]), self::assertionOf($server->requests[1]));
+                $call($client);
+                self::assertCount(3, $server->requests);
+            }];
+            yield 'tries ' . $path . ' only once more' => [static function (self $t) use ($call): void {
+                $server = new DpopServer(static fn(): ResponseInterface => DpopServer::json(
+                    ['error' => 'use_dpop_nonce'],
+                    400,
+                    ['DPoP-Nonce' => bin2hex(random_bytes(8))],
+                ));
+                try {
+                    $call($t->dpopClient($server));
+                    self::fail('The server refused.');
+                } catch (ZitadelServerRefusedException $e) {
+                    self::assertSame('use_dpop_nonce', $e->serverError);
+                    self::assertCount(2, $server->requests);
+                }
+            }];
+            yield 'asks on ' . $path . ' a server that lists no algorithm' => [static function (self $t) use ($call): void {
+                $server = new DpopServer(static fn(): ResponseInterface => DpopServer::json(['active' => true]));
+                $call($t->dpopClient($server, []));
+
+                self::assertCount(1, $server->requests);
+                self::assertTrue($server->requests[0]->hasHeader('DPoP'));
+            }];
+            yield 'sends no proof on ' . $path . ' without DPoP' => [static function (self $t) use ($call): void {
+                $server = new DpopServer(static fn(): ResponseInterface => DpopServer::json(['active' => true]));
+                $auth = new ZitadelAuth(
+                    $t->config(),
+                    ZitadelHttp::from($server, $t->factory),
+                    $t->cache,
+                    new ZitadelAuthOptions(clock: $t->clock, serverMetadata: DpopServer::metadata($t->issuer->issuer)),
+                );
+                $call($auth->tokenClient);
+
+                self::assertCount(1, $server->requests);
+                self::assertFalse($server->requests[0]->hasHeader('DPoP'));
+            }];
+        }
+    }
+
+    private static function assertionOf(RequestInterface $request): string
+    {
+        parse_str((string) $request->getBody(), $form);
+        $assertion = $form['client_assertion'] ?? null;
+        self::assertIsString($assertion);
+
+        return $assertion;
     }
 
     /** @param list<string> $algorithms */

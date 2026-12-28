@@ -1,8 +1,11 @@
+import uuid
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
+from urllib.parse import parse_qs
 
 from helpers import answer, code_of
 
-from zitadel_auth.credential.credential import ZitadelPublicCredential
+from zitadel_auth.credential.credential import ZitadelPublicCredential, ZitadelSignedCredential
 from zitadel_auth.credential.sealer import ZitadelSealer
 from zitadel_auth.credential.token import (
     ZitadelAccessToken,
@@ -19,6 +22,7 @@ from zitadel_auth.grant.grant import (
     ZitadelTokenSet,
 )
 from zitadel_auth.identifier.identifier import ZitadelScope
+from zitadel_auth.jose.jose import ZitadelJwt
 from zitadel_auth.metadata.metadata import ZitadelServerMetadata
 from zitadel_auth.port.port import create_services
 from zitadel_auth.port.web import Headers, Request, Response
@@ -29,6 +33,7 @@ from zitadel_auth.testkit.issuer import fake_signer
 _METADATA = ZitadelServerMetadata(
     issuer="https://i.example",
     token_endpoint="https://i.example/token",
+    introspection_endpoint="https://i.example/introspect",
     revocation_endpoint="https://i.example/revoke",
     dpop_signing_alg_values_supported=("ES256",),
 )
@@ -232,3 +237,84 @@ def test_ADPoPClientNeverTakesABearerToken() -> None:
     client, _, _ = _client(lambda r: answer(_TOKEN))
     bound = client.with_dpop(ZitadelDPoPSender(fake_signer()))
     assert code_of(lambda: bound.request(ZitadelServiceGrant())) == "proof_invalid"
+
+
+def _proof(request: Request) -> dict:
+    return dict(ZitadelJwt.parse(request.headers.get("dpop") or "").claims)
+
+
+def _assertion(request: Request) -> str:
+    return parse_qs(request.body.decode())["client_assertion"][0]
+
+
+def _dpop_client(reply):  # type: ignore[no-untyped-def]
+    credential = ZitadelSignedCredential(fake_signer(), client_id="app")
+    client, _, sent = _client(reply, credential)
+    return client.with_dpop(ZitadelDPoPSender(fake_signer())), sent
+
+
+def _ask_for_nonce(request: Request) -> Response:
+    if _proof(request).get("nonce") != "n-1":
+        return answer({"error": "use_dpop_nonce"}, 400, {"dpop-nonce": "n-1"})
+    return Response(200) if request.url.endswith("/revoke") else answer({"active": True})
+
+
+_TOKEN_CALLS = [
+    pytest.param("introspect", lambda c: c.introspect(ZitadelAccessToken("at")), id="introspect"),
+    pytest.param("revoke", lambda c: c.revoke(ZitadelAccessToken("at")), id="revoke"),
+]
+
+
+@pytest.mark.parametrize(("path", "call"), _TOKEN_CALLS)
+class TestADPoPIntrospectionAndRevocation:
+    def test_sends_a_proof(self, path, call) -> None:  # type: ignore[no-untyped-def]
+        client, sent = _dpop_client(lambda r: answer({"active": True}))
+        call(client)
+        assert len(sent) == 1
+        claims = _proof(sent[0])
+        assert claims["htm"] == "POST" and claims["htu"] == f"https://i.example/{path}"
+        assert "ath" not in claims and "nonce" not in claims
+        assert sent[0].headers.get("authorization") is None
+
+    def test_tries_once_more_with_the_nonce_and_a_fresh_client_assertion(  # type: ignore[no-untyped-def]
+        self, path, call
+    ) -> None:
+        client, sent = _dpop_client(_ask_for_nonce)
+        call(client)
+        assert len(sent) == 2
+        assert _proof(sent[1])["nonce"] == "n-1"
+        assert _assertion(sent[1]) != _assertion(sent[0])
+        call(client)
+        assert len(sent) == 3
+
+    def test_tries_only_once_more(self, path, call) -> None:  # type: ignore[no-untyped-def]
+        client, sent = _dpop_client(
+            lambda r: answer({"error": "use_dpop_nonce"}, 400, {"dpop-nonce": str(uuid.uuid4())})
+        )
+        with pytest.raises(ZitadelAuthError) as refused:
+            call(client)
+        assert refused.value.server_error == "use_dpop_nonce"
+        assert len(sent) == 2
+
+    def test_asks_a_server_that_lists_no_algorithm(self, path, call) -> None:  # type: ignore[no-untyped-def]
+        metadata = replace(_METADATA, dpop_signing_alg_values_supported=())
+        sent: list[Request] = []
+
+        def transport(request: Request, timeout: float) -> Response:
+            sent.append(request)
+            return answer({"active": True})
+
+        client = ZitadelTokenClient(
+            metadata=lambda: metadata,
+            credential=ZitadelPublicCredential("app"),
+            services=create_services(transport=transport, clock=ZitadelFixedClock()),
+        )
+        call(client.with_dpop(ZitadelDPoPSender(fake_signer())))
+        assert len(sent) == 1
+        assert sent[0].headers.get("dpop")
+
+    def test_sends_no_proof_without_dpop(self, path, call) -> None:  # type: ignore[no-untyped-def]
+        client, _, sent = _client(lambda r: answer({"active": True}))
+        call(client)
+        assert len(sent) == 1
+        assert sent[0].headers.get("dpop") is None

@@ -289,7 +289,7 @@ function mayRefund(ZitadelAuth $auth, ZitadelPrincipal $principal): bool
 | `allowedPrivateHosts` | Hosts that may have a private address | none |
 | `tokenVerifier` | Checks access tokens of `guards->reject()` | by the form of the token |
 | `serverMetadata` | Server addresses without discovery | discovery |
-| `dpop` | An ES256 or EdDSA key: token requests and authorized clients send DPoP proofs | none |
+| `dpop` | An ES256 or EdDSA key: token, introspection and revocation requests and authorized clients send DPoP proofs | none |
 | `proofSender` | Signs the calls of the token clients and the MCP client, not with `dpop` | none |
 | `logoutReceivers` | Own logout receivers, by the path below `/auth/` | back-channel logout |
 | `defaultGuard` | The guard that `defaultGuard()` returns | none |
