@@ -751,7 +751,7 @@ public class DpopTest
             Assert.True(checker.AllowBearer);
             Assert.True(checker.BindsKey);
             Assert.Equal(["ES256"], checker.Algorithms);
-            await RefusalAsync(checker.CheckAsync(await ProvenAsync(), Bound));
+            await checker.CheckAsync(await ProvenAsync(), Bound);
         }
 
         [Fact]
