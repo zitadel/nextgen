@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { ZitadelProjectId, ZitadelScope } from "../../src/identifier/identifier.ts";
 import { ZitadelAuth } from "../../src/auth.ts";
 import { ZitadelV5Dialect } from "../../src/dialect/dialect.ts";
@@ -9,6 +8,7 @@ import type { ZitadelResourceTokenError } from "../../src/token/token.ts";
 import { ZitadelRefreshToken } from "../../src/credential/token.ts";
 import { ZitadelMemoryCache } from "../../src/port/port.ts";
 import type { ZitadelSigner } from "../../src/jose/jose.ts";
+import { vectorFile, ran } from "../node/vectors.ts";
 
 async function setup() {
   const issuer = await ZitadelFakeIssuer.create();
@@ -29,9 +29,7 @@ function loggedIn(clock: { now(): Date }, resources: [never, never][]) {
   });
 }
 
-const file = JSON.parse(
-  readFileSync(new URL("../../../auth-testdata/vectors/resources.json", import.meta.url), "utf8"),
-) as {
+const file = vectorFile("resources") as {
   readonly audience: readonly {
     readonly name: string;
     readonly accepted: boolean;
@@ -213,39 +211,42 @@ describe("OnlyZitadelV4NamesTheProjectAndReplacesTheAccessToken", () => {
 });
 
 describe("ResourceVectorAudiences", () => {
-  it.each(file.audience)("$name", async (one) => {
-    const issuer = await ZitadelFakeIssuer.create();
-    const v4 = one.dialect === "v4";
-    const auth = new ZitadelAuth(issuer.config(), {
-      fetch: issuer.fetch,
-      clock: issuer.clock,
-      ...(!v4 && { dialect: new ZitadelV5Dialect() }),
-    });
-    const access = await issuer.token({ aud: one.aud });
-    issuer.answers.set("/token", () =>
-      Response.json({
-        access_token: access,
-        token_type: "Bearer",
-        refresh_token: "rotated",
-        expires_in: 60,
-      }),
-    );
-    const resource = one.resource as never;
-    const base = fakeUser({ clock: issuer.clock });
-    const session = base.with({
-      tokens: { ...base.tokens, refreshToken: { reveal: () => "old" } as never },
-      requestedResources: new Map([[resource, one.project as never]]),
-    });
-    const outcome = await auth.tokens.accessTokenFor(session, resource).then(
-      (next) => ({ accepted: true, next }),
-      (error: ZitadelResourceTokenError) => ({ accepted: false, next: error.session }),
-    );
-    expect(outcome.accepted).toBe(one.accepted);
-    // The refused token is not kept, the rotated refresh token is.
-    expect(outcome.next.resourceTokens.has(resource)).toBe(one.accepted);
-    expect(outcome.next.tokens.refreshToken?.reveal()).toBe("rotated");
-    expect(outcome.next.accessToken().reveal()).toBe(v4 ? access : "fake-access-token");
-  });
+  it.each(file.audience)(
+    "$name",
+    ran(file.audience, async (one) => {
+      const issuer = await ZitadelFakeIssuer.create();
+      const v4 = one.dialect === "v4";
+      const auth = new ZitadelAuth(issuer.config(), {
+        fetch: issuer.fetch,
+        clock: issuer.clock,
+        ...(!v4 && { dialect: new ZitadelV5Dialect() }),
+      });
+      const access = await issuer.token({ aud: one.aud });
+      issuer.answers.set("/token", () =>
+        Response.json({
+          access_token: access,
+          token_type: "Bearer",
+          refresh_token: "rotated",
+          expires_in: 60,
+        }),
+      );
+      const resource = one.resource as never;
+      const base = fakeUser({ clock: issuer.clock });
+      const session = base.with({
+        tokens: { ...base.tokens, refreshToken: { reveal: () => "old" } as never },
+        requestedResources: new Map([[resource, one.project as never]]),
+      });
+      const outcome = await auth.tokens.accessTokenFor(session, resource).then(
+        (next) => ({ accepted: true, next }),
+        (error: ZitadelResourceTokenError) => ({ accepted: false, next: error.session }),
+      );
+      expect(outcome.accepted).toBe(one.accepted);
+      // The refused token is not kept, the rotated refresh token is.
+      expect(outcome.next.resourceTokens.has(resource)).toBe(one.accepted);
+      expect(outcome.next.tokens.refreshToken?.reveal()).toBe("rotated");
+      expect(outcome.next.accessToken().reveal()).toBe(v4 ? access : "fake-access-token");
+    }),
+  );
 });
 
 describe("ServiceTokensAreCachedUntilTheyExpire", () => {

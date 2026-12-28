@@ -1,4 +1,5 @@
 use super::*;
+use crate::guard::ZitadelGuardResult;
 use serde_json::{Value, json};
 
 const NAMES: [(&str, &str); 7] = [
@@ -247,10 +248,68 @@ fn parse_challenge_without_bearer() {
     assert!(ZitadelChallenge::parse(["Basic realm=\"x\""]).is_none());
 }
 
+/// An error of this code, as a part of the library raises it.
+fn raised(code: ZitadelErrorCode) -> ZitadelAuthError {
+    use ZitadelErrorCode as C;
+    match code {
+        C::AssuranceRequired => ZitadelAuthError::AssuranceRequired {
+            acr_values: Vec::new(),
+            max_age_seconds: None,
+        },
+        C::CallbackInvalid => ZitadelAuthError::CallbackInvalid,
+        C::ConfigInvalid => ZitadelAuthError::config_invalid("issuer"),
+        C::CredentialFailed => ZitadelAuthError::credential_failed(std::fmt::Error),
+        C::IssuerMismatch => ZitadelAuthError::IssuerMismatch,
+        C::IssuerNotAllowed => ZitadelAuthError::IssuerNotAllowed,
+        C::LoginRefused => ZitadelAuthError::login_refused("access_denied"),
+        C::LoginRequired => ZitadelAuthError::login_required(None),
+        C::PermissionMissing => ZitadelAuthError::permission_missing(vec!["read".into()]),
+        C::ProofInvalid => ZitadelAuthError::ProofInvalid,
+        C::ProofRepeated => ZitadelAuthError::ProofRepeated,
+        C::RenewalRefused => ZitadelAuthError::RenewalRefused,
+        C::ServerRefused => ZitadelAuthError::ServerRefused {
+            server_error: None,
+            server_description: None,
+        },
+        C::ServerUnavailable => ZitadelAuthError::server_unavailable(std::fmt::Error),
+        C::SessionTooLarge => ZitadelAuthError::SessionTooLarge,
+        C::StoreUnavailable => ZitadelAuthError::store_unavailable(std::fmt::Error),
+        C::TokenExpired => ZitadelAuthError::TokenExpired,
+        C::TokenInvalid => ZitadelAuthError::TokenInvalid {
+            reason: "signature".into(),
+        },
+        C::TryAgain => ZitadelAuthError::TryAgain,
+        C::WebhookInvalid => ZitadelAuthError::webhook_invalid(),
+    }
+}
+
+/// The answer of a guard that refuses with an error of this code is the one of the vectors.
+fn guard_answers(code: ZitadelErrorCode, want: &Value) {
+    let ZitadelGuardResult::Refuse(refuse) = ZitadelGuardResult::refuse(raised(code)) else {
+        panic!("{code}: not refused");
+    };
+    let answer = refuse.into_response();
+    let header = |name: &str| {
+        let value = answer.headers().get(name)?;
+        Some(value.to_str().unwrap().to_owned())
+    };
+    assert_eq!(
+        u64::from(answer.status().as_u16()),
+        want["status"],
+        "{code}"
+    );
+    let retry = want["retryAfterSeconds"].as_u64().map(|s| s.to_string());
+    assert_eq!(header("retry-after"), retry, "{code}");
+    let challenge = header("www-authenticate").unwrap_or_default();
+    match want["challenge"].as_str() {
+        Some(error) => assert!(challenge.contains(error), "{code}: {challenge}"),
+        None => assert!(!challenge.contains("error="), "{code}: {challenge}"),
+    }
+}
+
 #[test]
 fn error_vectors() {
-    let vectors = crate::vectors::load("errors.json");
-    let codes = vectors["codes"].as_array().unwrap();
+    let codes = crate::vectors::cases("errors.json", "codes");
     assert_eq!(codes.len(), 20);
     assert_eq!(codes.len(), ZitadelErrorCode::ALL.len());
     for case in codes {
@@ -264,19 +323,17 @@ fn error_vectors() {
             case["httpStatus"],
             "{code}"
         );
+        guard_answers(code, &case["guard"]);
+        case.passed();
     }
 }
 
 mod challenge_vectors {
     use super::*;
 
-    fn load() -> Value {
-        crate::vectors::load("challenge.json")
-    }
-
     #[test]
     fn build() {
-        for case in load()["build"].as_array().unwrap() {
+        for case in crate::vectors::cases("challenge.json", "build") {
             let mut built = ZitadelChallenge::bearer();
             for (key, name) in NAMES {
                 if let Some(value) = case["challenge"].get(key) {
@@ -286,18 +343,20 @@ mod challenge_vectors {
             assert_eq!(Some(built.to_string().as_str()), case["header"].as_str());
             let read = ZitadelChallenge::parse([built.to_string().as_str()]).unwrap();
             same(&read, &case["challenge"]);
+            case.passed();
         }
     }
 
     #[test]
     fn read() {
-        for case in load()["read"].as_array().unwrap() {
+        for case in crate::vectors::cases("challenge.json", "read") {
             let headers = case["headers"].as_array().unwrap();
             let read = ZitadelChallenge::parse(headers.iter().filter_map(Value::as_str));
             assert_eq!(Some(read.is_some()), case["found"].as_bool());
             if let Some(read) = read {
                 same(&read, &case["challenge"]);
             }
+            case.passed();
         }
     }
 }

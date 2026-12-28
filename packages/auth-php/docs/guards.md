@@ -42,6 +42,8 @@ A guard refuses a `POST`, `PUT`, `PATCH` or `DELETE` with a session when a brows
 
 A guard that needs a principal runs after `login()` or `reject()`. `can()` needs the `decider` option. Without it, `$auth->guards->can()` throws `ZitadelConfigInvalidException`.
 
+A guard refuses an option that it would not use with `ZitadelConfigInvalidException`, and `field` names the option: `signIn` of `login()` outside the hosted mode, a `team` on a scope check, `address` or `proofs` of `reject()` without the other or without an expectation, and `expectation`, `proofs` or service `callers` without a token verifier.
+
 ## An API of a web application
 
 `reject()` answers 401 and never redirects. A service must hold a token, so say what the token must match.

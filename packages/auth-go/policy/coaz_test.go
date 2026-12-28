@@ -122,30 +122,27 @@ func TestCoaz(t *testing.T) {
 
 func TestCoazVectors(t *testing.T) {
 	t.Parallel()
-	var v struct {
-		Token, Params map[string]any
-		Expressions   []struct {
-			Expression string
-			Value      any
-			Absent     bool
-		}
-		Refused []string
-	}
+	var v struct{ Token, Params map[string]any }
 	vectors.Load(t, "coaz.json", &v)
 	var cel authzen.ZitadelCELSubset
-	for _, c := range v.Expressions {
+	type expression struct {
+		Expression string
+		Value      any
+		Absent     bool
+	}
+	vectors.Each(t, "coaz.json", "expressions", func(t *testing.T, c expression) {
 		value, present, err := cel.Evaluate(c.Expression, v.Token, v.Params)
 		got, _ := json.Marshal(value)
 		want, _ := json.Marshal(c.Value)
 		if err != nil || present == c.Absent || !c.Absent && string(got) != string(want) {
 			t.Error(c.Expression, value, present, err)
 		}
-	}
-	for _, expression := range v.Refused {
+	})
+	vectors.Each(t, "coaz.json", "refused", func(t *testing.T, expression string) {
 		if _, _, err := cel.Evaluate(expression, v.Token, v.Params); err == nil {
 			t.Error(expression, "accepted")
 		}
-	}
+	})
 }
 
 func TestCoazMappingVectors(t *testing.T) {

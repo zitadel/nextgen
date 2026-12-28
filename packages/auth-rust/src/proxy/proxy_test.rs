@@ -176,28 +176,22 @@ fn cookie<'a>(response: &'a http::Response<Bytes>, name: &str) -> Option<&'a str
         .find(|v| v.split('=').next() == Some(name))
 }
 
-fn texts(value: &serde_json::Value) -> Vec<&str> {
-    value
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|v| v.as_str().unwrap())
-        .collect()
-}
-
 #[tokio::test]
 async fn proxy_path_vectors() {
-    let vectors = crate::vectors::load("hosted.json");
     let world = pinned();
-    for target in texts(&vectors["proxyPaths"]["forwarded"]) {
+    for case in crate::vectors::cases("hosted.json", "proxyPaths.forwarded") {
+        let target = case.as_str().unwrap();
         let response = world.call(Method::GET, target, &[]).await;
         assert_eq!(response.status(), 200, "{target}");
         assert_eq!(world.got().len(), 1, "{target}");
+        case.passed();
     }
-    for target in texts(&vectors["proxyPaths"]["refused"]) {
+    for case in crate::vectors::cases("hosted.json", "proxyPaths.refused") {
+        let target = case.as_str().unwrap();
         let response = world.call(Method::GET, target, &[]).await;
         assert_eq!(response.status(), 404, "{target}");
         assert!(world.got().is_empty(), "{target}");
+        case.passed();
     }
 }
 
@@ -290,10 +284,7 @@ async fn without_a_fixed_address_the_request_names_it() {
 
 #[tokio::test]
 async fn forwarded_for_vectors() {
-    for case in crate::vectors::load("hosted.json")["forwardedFor"]
-        .as_array()
-        .unwrap()
-    {
+    for case in crate::vectors::cases("hosted.json", "forwardedFor") {
         let world = build(Setup {
             trust: case["trust"].as_bool().unwrap(),
             ..Setup::default()
@@ -315,6 +306,7 @@ async fn forwarded_for_vectors() {
             "{}",
             case["name"]
         );
+        case.passed();
     }
 }
 

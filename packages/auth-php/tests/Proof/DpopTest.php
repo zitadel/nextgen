@@ -16,7 +16,6 @@ use Zitadel\Auth\Failure\ZitadelAuthException;
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
 use Zitadel\Auth\Failure\ZitadelProofRepeatedException;
 use Zitadel\Auth\Failure\ZitadelStoreUnavailableException;
-use Zitadel\Auth\Internal\Json;
 use Zitadel\Auth\Internal\ProofHeaders;
 use Zitadel\Auth\Jose\ZitadelClaims;
 use Zitadel\Auth\Jose\ZitadelJwt;
@@ -27,10 +26,13 @@ use Zitadel\Auth\Proof\ZitadelDPoPSender;
 use Zitadel\Auth\Proof\ZitadelReplayGuard;
 use Zitadel\Auth\Testkit\ZitadelFixedClock;
 use Zitadel\Auth\Tests\DpopKeys;
+use Zitadel\Auth\Tests\RecordsVectors;
 use Zitadel\Auth\Tests\Vectors;
 
 final class DpopTest extends TestCase
 {
+    use RecordsVectors;
+
     private const string API = 'https://api.example.com/orders';
 
     #[DataProvider('vectorCases')]
@@ -100,10 +102,7 @@ final class DpopTest extends TestCase
     public function testDPoPTargets(): void
     {
         $sender = new ZitadelDPoPSender(DpopKeys::vector());
-        $targets = Vectors::file('dpop')['targets'] ?? null;
-        self::assertIsArray($targets);
-        foreach ($targets as $target) {
-            $target = Json::map($target) ?? [];
+        foreach (Vectors::each('dpop', 'targets') as $target) {
             $proven = $sender->prove(new Request('GET', Vectors::text($target['address'])), null);
 
             self::assertSame($target['htu'], ZitadelJwt::parse($proven->getHeaderLine('DPoP'))->claims->get('htu'));

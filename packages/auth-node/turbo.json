@@ -3,6 +3,7 @@
   "extends": ["//"],
   "tasks": {
     "test": {
+      "outputs": ["$TURBO_EXTENDS$", "test-output/vectors.txt"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/auth-testdata/**"]
     },
     "test:e2e": {

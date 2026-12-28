@@ -30,8 +30,15 @@
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/auth-testdata/**"]
     },
     "test": {
-      "outputs": [],
-      "command": ["cargo", "test", "--workspace", "--all-features"],
+      "outputs": ["test-output/vectors.txt"],
+      "command": [
+        "node",
+        "../auth-testdata/record.mjs",
+        "cargo",
+        "test",
+        "--workspace",
+        "--all-features"
+      ],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/auth-testdata/**"]
     }
   }

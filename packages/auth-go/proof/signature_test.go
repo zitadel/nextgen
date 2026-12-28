@@ -159,11 +159,6 @@ func TestSignatureVectors(t *testing.T) {
 	var v struct {
 		Now, MaxAgeSeconds int64
 		JWKS               struct{ Keys []map[string]any }
-		Cases              []struct {
-			Name, Method, URL, Body string
-			Headers                 map[string]string
-			Valid                   bool
-		}
 	}
 	vectors.Load(t, "http_signature.json", &v)
 	var keys []jose.ZitadelPublicKey
@@ -181,7 +176,12 @@ func TestSignatureVectors(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, c := range v.Cases {
+	type signatureCase struct {
+		Name, Method, URL, Body string
+		Headers                 map[string]string
+		Valid                   bool
+	}
+	vectors.Each(t, "http_signature.json", "cases", func(t *testing.T, c signatureCase) {
 		r, err := http.NewRequest(c.Method, c.URL, strings.NewReader(c.Body))
 		if err != nil {
 			t.Fatal(err)
@@ -195,7 +195,7 @@ func TestSignatureVectors(t *testing.T) {
 		if _, err := checker.Check(r, nil); (err == nil) != c.Valid {
 			t.Error(c.Name, err)
 		}
-	}
+	})
 }
 
 // An ECDSA signature has a second valid form, so the replay key is the signed

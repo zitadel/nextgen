@@ -81,21 +81,18 @@ func (w *world) call(method, target string, header ...string) *httptest.Response
 
 func TestProxyPathVectors(t *testing.T) {
 	t.Parallel()
-	var v struct {
-		ProxyPaths struct{ Forwarded, Refused []string }
-	}
-	vectors.Load(t, "hosted.json", &v)
-	w := pinned(t)
-	for _, target := range v.ProxyPaths.Forwarded {
+	vectors.Each(t, "hosted.json", "proxyPaths.forwarded", func(t *testing.T, target string) {
+		w := pinned(t)
 		if res := w.call(http.MethodGet, target); res.Code != http.StatusOK || len(w.got) != 1 {
 			t.Error(target, res.Code)
 		}
-	}
-	for _, target := range v.ProxyPaths.Refused {
+	})
+	vectors.Each(t, "hosted.json", "proxyPaths.refused", func(t *testing.T, target string) {
+		w := pinned(t)
 		if res := w.call(http.MethodGet, target); res.Code != http.StatusNotFound || len(w.got) != 0 {
 			t.Error(target, res.Code)
 		}
-	}
+	})
 }
 
 func TestAnotherIssuerIsRefusedLikeTheServerRefusesIt(t *testing.T) {
@@ -158,14 +155,11 @@ func TestWithoutAFixedAddressTheRequestNamesIt(t *testing.T) {
 
 func TestForwardedForVectors(t *testing.T) {
 	t.Parallel()
-	var v struct {
-		ForwardedFor []struct {
-			Name, Peer, Sent, Forwarded string
-			Trust                       bool
-		}
+	type forwardedCase struct {
+		Name, Peer, Sent, Forwarded string
+		Trust                       bool
 	}
-	vectors.Load(t, "hosted.json", &v)
-	for _, c := range v.ForwardedFor {
+	vectors.Each(t, "hosted.json", "forwardedFor", func(t *testing.T, c forwardedCase) {
 		s := setup{app: "https://app.example.com"}
 		if c.Trust {
 			s.options = []session.ZitadelHostedOption{session.TrustForwardedHeaders()}
@@ -180,7 +174,7 @@ func TestForwardedForVectors(t *testing.T) {
 		if got := w.got[0].Header.Get("X-Forwarded-For"); got != c.Forwarded {
 			t.Error(c.Name, got)
 		}
-	}
+	})
 }
 
 func TestTheExchangeGetsTheSecretOfTheProject(t *testing.T) {

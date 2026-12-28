@@ -218,18 +218,15 @@ func TestOnlyZitadelV4NamesTheProjectAndReplacesTheAccessToken(t *testing.T) {
 
 func TestResourceVectorAudiences(t *testing.T) {
 	t.Parallel()
-	var v struct {
-		Audience []struct {
-			Name, Dialect string
-			Resource      identifier.ZitadelResourceURL
-			Project       identifier.ZitadelProjectID
-			Aud           []any
-			Accepted      bool
-		}
+	type audienceCase struct {
+		Name, Dialect string
+		Resource      identifier.ZitadelResourceURL
+		Project       identifier.ZitadelProjectID
+		Aud           []any
+		Accepted      bool
 	}
-	vectors.Load(t, "resources.json", &v)
 	issuer := newApp(t).issuer
-	for _, c := range v.Audience {
+	vectors.Each(t, "resources.json", "audience", func(t *testing.T, c audienceCase) {
 		var d dialect.ZitadelDialect = dialect.NewV4()
 		if c.Dialect == "v5" {
 			d = dialect.NewV5()
@@ -243,7 +240,7 @@ func TestResourceVectorAudiences(t *testing.T) {
 		if _, err := tokens.AccessTokenFor(t.Context(), s, c.Resource); (err == nil) != c.Accepted {
 			t.Error(c.Name, err)
 		}
-	}
+	})
 }
 
 func TestAResourceWithoutAGrantOnNextgenNeedsALogin(t *testing.T) {

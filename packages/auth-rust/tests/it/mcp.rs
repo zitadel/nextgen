@@ -151,6 +151,8 @@ async fn a_client_logs_in_and_calls_a_tool_behind_the_gate() {
 
     let client = ZitadelMcpClient::new(&auth)
         .unwrap()
+        .app_client_servers([address.trim_end_matches("/mcp")])
+        .unwrap()
         .redirect_url(CALLBACK.parse().unwrap());
     let refused = client.connect(&address, "ada").await.err().unwrap();
     let ZitadelAuthError::LoginRequired {

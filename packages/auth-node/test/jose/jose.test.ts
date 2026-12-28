@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { generateKeyPairSync } from "node:crypto";
 import {
   base64Url,
@@ -11,6 +10,7 @@ import {
   ZitadelThumbprint,
 } from "../../src/jose/jose.ts";
 import { ZitadelFixedClock, fakeSigner } from "../../src/testkit/fakes.ts";
+import { vectorFile as vectors, ran } from "../node/vectors.ts";
 
 const clock = new ZitadelFixedClock();
 
@@ -35,11 +35,6 @@ function newPem(algorithm: string): string {
 }
 
 const bad = "-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----";
-
-const vectors = <T>(name: string): T =>
-  JSON.parse(
-    readFileSync(new URL(`../../../auth-testdata/vectors/${name}.json`, import.meta.url), "utf8"),
-  ) as T;
 
 type Thumb = { jwk: Record<string, string>; thumbprint: string };
 
@@ -105,14 +100,17 @@ describe("Claims", () => {
 });
 
 describe("JWEVectors", () => {
-  it.each(jwe.cases)("$name", async ({ key, token, plaintext }) => {
-    const decrypter =
-      key === "ec"
-        ? new ZitadelPemDecrypter(jwe.ecPrivateKeyPem, { algorithm: "ECDH-ES+A256KW" })
-        : new ZitadelPemDecrypter(jwe.privateKeyPem);
-    const opened = await decrypter.decrypt(token).catch(() => null);
-    expect(opened).toBe(plaintext);
-  });
+  it.each(jwe.cases)(
+    "$name",
+    ran(jwe.cases, async ({ key, token, plaintext }) => {
+      const decrypter =
+        key === "ec"
+          ? new ZitadelPemDecrypter(jwe.ecPrivateKeyPem, { algorithm: "ECDH-ES+A256KW" })
+          : new ZitadelPemDecrypter(jwe.privateKeyPem);
+      const opened = await decrypter.decrypt(token).catch(() => null);
+      expect(opened).toBe(plaintext);
+    }),
+  );
 });
 
 describe("KeyFileSigner", () => {
@@ -240,26 +238,31 @@ describe("ThumbprintRFC7638Vector", () => {
   });
 });
 
+const thumbprints = vectors<{ cases: Thumb[] }>("thumbprint").cases;
+
 describe("ThumbprintVectors", () => {
-  it.each(vectors<{ cases: Thumb[] }>("thumbprint").cases)(
+  it.each(thumbprints)(
     "gives the thumbprint $thumbprint",
-    async ({ jwk, thumbprint }) => {
+    ran(thumbprints, async ({ jwk, thumbprint }) => {
       const key = { jwk, algorithm: jwk.alg as string, keyId: undefined };
       await expect(ZitadelThumbprint.of(key)).resolves.toBe(thumbprint);
-    },
+    }),
   );
 });
 
 describe("RefusedKeys", () => {
   type Refused = { name: string; jwk: Record<string, string>; token: string };
   const file = vectors<{ now: number; refusedKeys: Refused[] }>("jwt");
-  it.each(file.refusedKeys)("refuses a key with $name", async ({ jwk, token }) => {
-    const at = new ZitadelJwt({ clock: { now: () => new Date(file.now * 1000) } });
-    const algorithm = jwk.kty === "RSA" ? "RS256" : "ES256";
-    await expect(
-      at.verify(token, () => [{ jwk, algorithm, keyId: undefined }]),
-    ).rejects.toMatchObject({ code: "token_invalid" });
-  });
+  it.each(file.refusedKeys)(
+    "refuses a key with $name",
+    ran(file.refusedKeys, async ({ jwk, token }) => {
+      const at = new ZitadelJwt({ clock: { now: () => new Date(file.now * 1000) } });
+      const algorithm = jwk.kty === "RSA" ? "RS256" : "ES256";
+      await expect(
+        at.verify(token, () => [{ jwk, algorithm, keyId: undefined }]),
+      ).rejects.toMatchObject({ code: "token_invalid" });
+    }),
+  );
 });
 
 describe("VerifyRefusesNoneAndCritical", () => {

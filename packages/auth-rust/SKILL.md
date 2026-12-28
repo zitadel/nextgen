@@ -176,7 +176,7 @@ fn app(auth: &ZitadelAuth) -> Result<Router, Box<dyn std::error::Error>> {
 }
 ```
 
-A tool without a rule needs a token to call, and a list without a token shows it. A page of another origin gets 403 unless it is in `allowed_origins`. A list shows a caller only what that caller can use, unless the endpoint or a rule sets `visible_to_everyone`, which allows no call. The first token claims a session that was opened without one. The factory returns a `ZitadelMcpServer`, which holds the server with the rules of its prompts and resources. A resource address that is not a key of `resource_rules` must be in normal form. `.tools(router)` lists the rules of the tools in the metadata. A tool reads the caller with `policy::caller(&parts)`. A program connects to other MCP servers with `client::ZitadelMcpClient`, and on `LoginRequired` it sends the user to the login address.
+A tool without a rule needs a token to call, and a list without a token shows it. A page of another origin gets 403 unless it is in `allowed_origins`. A list shows a caller only what that caller can use, unless the endpoint or a rule sets `visible_to_everyone`, which allows no call. The first token claims a session that was opened without one. The factory returns a `ZitadelMcpServer`, which holds the server with the rules of its prompts and resources. A resource address that is not a key of `resource_rules` must be in normal form. `.tools(router)` lists the rules of the tools in the metadata. A tool reads the caller with `policy::caller(&parts)`. A program connects to other MCP servers with `client::ZitadelMcpClient`, and on `LoginRequired` it sends the user to the login address. It uses the client of the application only at the origins of `.app_client_servers([..])?`.
 
 ## Sessions and logout
 
@@ -216,7 +216,7 @@ fn build() -> Result<ZitadelAuth, Box<dyn std::error::Error>> {
 
 The application serves the login page itself, at the login path (default `/login`), with the web components. Do not protect that page with the login guard: it answers 500. Protect it with `signed_out("/")`, which sends a signed-in user away unless the query has work to finish (`auth_request`, `flow`, or a `flow_purpose` of `profiling`, `reauth` or `link_account`).
 
-- The login guard sends a page load without a session to the login page, with `next`, `account_name`, `flow_purpose` and `team_id`. `auth.guards().login_with(options)` sets the last three for one guard. A write without a session gets 401.
+- The login guard sends a page load without a session to the login page, with `next`, `account_name`, `flow_purpose` and `team_id`. `auth.guards().login_with(options)` sets the last three for one guard of the hosted login, and gives `config_invalid` without it. A write without a session gets 401.
 - When the server cannot be asked, the guard answers 503 and keeps the cookie. Public pages still render. The signed-out guard lets the request pass.
 - The session names the user with `identifier`, `identifier_property` and `display`. Show `display`, else `identifier`, else `user_id`.
 - `auth.me(&session)` reads the own data of the user: `profile`, `user_schema`, `session_details`, `sessions`, `passkeys`, `identity_links`, `consents`, `password_state`, `access_tokens` and `teams`. Each returns the JSON document of the server.
@@ -235,11 +235,11 @@ use zitadel_auth::dialect::ZitadelPrincipal;
 use zitadel_auth::permission::ZitadelSubject;
 
 async fn is_admin(auth: &ZitadelAuth, caller: &ZitadelPrincipal) -> Result<bool, Box<dyn std::error::Error>> {
-    Ok(auth.can(caller, ZitadelSubject::Role("admin".parse()?)).await?.allowed)
+    Ok(auth.can(caller, ZitadelSubject::Role("admin".parse()?)).await?)
 }
 ```
 
-Roles and scopes come from the token. For rules about single objects, give the builder a `ZitadelAuthZenDecider` with `.decider(..)`, and call `auth.can_all(..)`. A decider that cannot answer means no.
+Roles and scopes come from the token. For rules about single objects, give the builder a `ZitadelAuthZenDecider` with `.decider(..)`, and call `auth.can_all(..)`. `can` and `can_all` return a `bool`; `decide` and `decide_all` also give the reason. A decider that cannot answer means no.
 
 ## Errors
 

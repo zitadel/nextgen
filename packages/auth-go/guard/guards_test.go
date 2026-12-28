@@ -308,8 +308,11 @@ func TestAHostedGuardSendsToTheLoginPage(t *testing.T) {
 
 func TestAGuardCanHaveItsOwnSignInOptions(t *testing.T) {
 	t.Parallel()
-	g := guard.NewGuards(hosted(t, http.StatusUnauthorized)).
-		Login(guard.WithSignIn(config.ZitadelSignInOptions{FlowPurpose: "reauth"}))
+	g, err := guard.NewGuards(hosted(t, http.StatusUnauthorized)).
+		LoginWithSignIn(config.ZitadelSignInOptions{FlowPurpose: "reauth"})
+	if err != nil {
+		t.Fatal(err)
+	}
 	if w := decide(g, http.MethodGet, "/a"); w.Header().Get("Location") != "/login?flow_purpose=reauth&next=%2Fa" {
 		t.Fatal(w.Header())
 	}
@@ -545,5 +548,44 @@ func TestAllKeepsTheHeadersOfEveryGuard(t *testing.T) {
 	all.Decide(r).Write(w, r)
 	if w.Header().Get("DPoP-Nonce") != "n" || w.Header().Get("X-Other") != "o" {
 		t.Fatal(w.Header())
+	}
+}
+
+// Login, step-up, actor and signed-out guards take no options, so their types
+// refuse the rest.
+func TestGuardOptionsThatTheGuardDoesNotUseAreRefused(t *testing.T) {
+	t.Parallel()
+	p := parts()
+	guards := guard.NewGuards(p)
+	team := guard.InTeam("acme")
+	callers := guard.WithCallers(dialect.UserKind())
+	expect := guard.WithExpectation(dialect.ZitadelExpectation{Issuer: "https://id.example.com", Audiences: []identifier.ZitadelAudience{"api"}})
+	proofs := guard.WithProofs("https://api.example.com")
+	role := func(o guard.ZitadelGuardOption) error { _, err := guards.Role("admin", o); return err }
+	reject := func(o guard.ZitadelGuardOption) error { _, err := guards.Reject(o); return err }
+	for name, c := range map[string]struct {
+		field string
+		err   func() error
+	}{
+		"sign-in options outside the hosted mode": {"signIn", func() error {
+			_, err := guards.LoginWithSignIn(config.ZitadelSignInOptions{FlowPurpose: "reauth"})
+			return err
+		}},
+		"a team on reject":         {"team", func() error { return reject(team) }},
+		"callers on a role":        {"callers", func() error { return role(callers) }},
+		"an expectation on a role": {"expectation", func() error { return role(expect) }},
+		"proofs on a role":         {"proofs", func() error { return role(proofs) }},
+		"a team on a scope": {"team", func() error {
+			_, err := guards.Permission(permission.Scope("orders"), permission.WithTeam("acme"))
+			return err
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			var refused *failure.ZitadelAuthError
+			if err := c.err(); !errors.As(err, &refused) || refused.Code != failure.CodeConfigInvalid || refused.Field != c.field {
+				t.Fatal(err)
+			}
+		})
 	}
 }

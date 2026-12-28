@@ -204,12 +204,16 @@ curl -i -X POST http://localhost:3002/mcp -H 'Origin: https://evil.example.com' 
 ## Client
 
 ```go
-client, err := client.NewClient(a, client.WithRedirectURL("https://app.example.com/mcp/callback"))
+client, err := client.NewClient(a,
+	client.WithRedirectURL("https://app.example.com/mcp/callback"),
+	client.WithAppClientServers("https://tools.example.com"))
 if err != nil {
 	return err
 }
 web, err := client.Connect(ctx, "https://tools.example.com/mcp", "user-1")
 ```
+
+The client uses the client ID and credential of your application only for the MCP servers whose origins `client.WithAppClientServers` lists. Without it, and without `client.WithRegistrations`, it uses them for no server.
 
 The error holds the address of the login page when the user must log in. Finish the login in the callback with `client.Finish`. A program without a user calls `client.ConnectService`.
 

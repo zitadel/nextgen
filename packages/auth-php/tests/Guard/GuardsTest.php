@@ -31,7 +31,9 @@ use Zitadel\Auth\Failure\ZitadelServerUnavailableException;
 use Zitadel\Auth\Guard\ZitadelAllGuards;
 use Zitadel\Auth\Guard\ZitadelGuardInterface;
 use Zitadel\Auth\Guard\ZitadelGuardMiddleware;
+use Zitadel\Auth\Guard\ZitadelGuards;
 use Zitadel\Auth\Guard\ZitadelLoginGuard;
+use Zitadel\Auth\Guard\ZitadelPermissionGuard;
 use Zitadel\Auth\Guard\ZitadelProceed;
 use Zitadel\Auth\Guard\ZitadelRefuse;
 use Zitadel\Auth\Guard\ZitadelRejectGuard;
@@ -47,12 +49,14 @@ use Zitadel\Auth\Permission\ZitadelAction;
 use Zitadel\Auth\Permission\ZitadelAnswer;
 use Zitadel\Auth\Permission\ZitadelDeciderInterface;
 use Zitadel\Auth\Permission\ZitadelObjectRef;
+use Zitadel\Auth\Permission\ZitadelScopeDecider;
 use Zitadel\Auth\Proof\ZitadelDPoPChecker;
 use Zitadel\Auth\Proof\ZitadelDPoPSender;
 use Zitadel\Auth\Proof\ZitadelReplayGuard;
 use Zitadel\Auth\Session\ZitadelCookie;
 use Zitadel\Auth\Session\ZitadelUserSession;
 use Zitadel\Auth\Testkit\ZitadelFakeUser;
+use Zitadel\Auth\Testkit\ZitadelFixedClock;
 use Zitadel\Auth\Tests\AuthTestCase;
 use Zitadel\Auth\Tests\DpopKeys;
 use Zitadel\Auth\Tests\HostedFixture;
@@ -538,6 +542,29 @@ final class GuardsTest extends AuthTestCase
                 return array_fill(0, count($questions), new ZitadelAnswer($this->answer));
             }
         };
+    }
+
+    public function testGuardOptionsThatTheGuardDoesNotUseAreRefused(): void
+    {
+        $auth = $this->auth();
+        $without = new ZitadelGuards(null, new ZitadelV4Dialect(), new ZitadelFixedClock(new \DateTimeImmutable('@0')));
+        $expectation = new ZitadelExpectation($this->issuer->issuer, [new ZitadelAudience('https://api.test')]);
+        $address = new ZitadelResourceUrl('https://api.example.com');
+        $refused = [
+            'signIn' => static fn() => $auth->guards->login(signIn: new ZitadelSignInOptions(flowPurpose: 'reauth')),
+            'team' => static fn() => new ZitadelPermissionGuard(new ZitadelScopeDecider(), new ZitadelScope('orders'), new ZitadelTeamId('acme')),
+            'proofs' => static fn() => $auth->guards->reject(expectation: $expectation, address: $address),
+            'expectation' => static fn() => $without->reject(expectation: $expectation),
+            'callers' => static fn() => $without->reject([ZitadelPrincipalKind::Service]),
+        ];
+        foreach ($refused as $field => $build) {
+            try {
+                $build();
+                self::fail('not refused: ' . $field);
+            } catch (ZitadelConfigInvalidException $e) {
+                self::assertSame($field, $e->field);
+            }
+        }
     }
 
     public function testAHostedGuardSendsToTheLoginPage(): void

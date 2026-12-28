@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { createPrivateKey, generateKeyPairSync } from "node:crypto";
 import { ZitadelAccessToken, ZitadelSealer } from "../../src/credential/credential.ts";
 import { ZitadelSecret } from "../../src/credential/token.ts";
@@ -14,6 +13,7 @@ import {
 } from "../../src/proof/dpop.ts";
 import { ZitadelReplayGuard } from "../../src/proof/replay.ts";
 import { proofCheckerContract, proofSenderContract } from "../../src/testkit/contracts.ts";
+import { vectorFile, ran } from "../node/vectors.ts";
 
 interface Vector {
   readonly name: string;
@@ -26,9 +26,7 @@ interface Vector {
   readonly result: string;
 }
 
-const file = JSON.parse(
-  readFileSync(new URL("../../../auth-testdata/vectors/dpop.json", import.meta.url), "utf8"),
-) as {
+const file = vectorFile("dpop") as {
   readonly privateKey: Record<string, string>;
   readonly thumbprint: string;
   readonly token: string;
@@ -89,17 +87,20 @@ const part = (jwt: string, index: number) =>
   >;
 
 describe("DPoPVectors", () => {
-  it.each(file.cases)("gives $result for $name", async (one) => {
-    const check = checker(at(one.now)).check(
-      incoming(one.method, one.url, one.token, one.proof),
-      boundTo(one.jkt),
-    );
-    const got = await check.then(
-      () => "ok",
-      (error: ZitadelAuthError) => error.serverError,
-    );
-    expect(got).toBe(one.result);
-  });
+  it.each(file.cases)(
+    "gives $result for $name",
+    ran(file.cases, async (one) => {
+      const check = checker(at(one.now)).check(
+        incoming(one.method, one.url, one.token, one.proof),
+        boundTo(one.jkt),
+      );
+      const got = await check.then(
+        () => "ok",
+        (error: ZitadelAuthError) => error.serverError,
+      );
+      expect(got).toBe(one.result);
+    }),
+  );
 });
 
 describe("DPoPSender", () => {
@@ -143,14 +144,17 @@ describe("DPoPSender", () => {
 });
 
 describe("DPoPTargets", () => {
-  it.each(file.targets)("writes $address as $htu", async ({ address, htu }) => {
-    const out = await new ZitadelDPoPSender(vectorSigner).prove(
-      new Request(address),
-      undefined,
-      undefined,
-    );
-    expect(part(out.headers.get("dpop") as string, 1).htu).toBe(htu);
-  });
+  it.each(file.targets)(
+    "writes $address as $htu",
+    ran(file.targets, async ({ address, htu }) => {
+      const out = await new ZitadelDPoPSender(vectorSigner).prove(
+        new Request(address),
+        undefined,
+        undefined,
+      );
+      expect(part(out.headers.get("dpop") as string, 1).htu).toBe(htu);
+    }),
+  );
 
   it.each([
     ["https://a.example/%24%26%2B%3A%3D%40", "https://a.example/$&+:=@"],

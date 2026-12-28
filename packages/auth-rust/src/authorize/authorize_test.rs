@@ -30,10 +30,10 @@ fn pkce_vector_of_rfc7636() {
 
 #[test]
 fn pkce_vectors() {
-    let vectors = crate::vectors::load("pkce.json");
-    for case in vectors["cases"].as_array().unwrap() {
+    for case in crate::vectors::cases("pkce.json", "cases") {
         let verifier = case["verifier"].as_str().unwrap();
         assert_eq!(challenge(verifier), case["challenge"].as_str().unwrap());
+        case.passed();
     }
 }
 

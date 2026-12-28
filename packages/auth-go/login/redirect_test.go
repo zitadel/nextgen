@@ -73,47 +73,38 @@ func TestAttemptCookie(t *testing.T) {
 
 func TestReturnToVectors(t *testing.T) {
 	t.Parallel()
-	var v struct {
-		Origin  string
-		Safe    []struct{ Value, Path string }
-		Refused []string
-	}
+	var v struct{ Origin string }
 	vectors.Load(t, "return_to.json", &v)
 	origin, err := url.Parse(v.Origin)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, c := range v.Safe {
+	vectors.Each(t, "return_to.json", "safe", func(t *testing.T, c struct{ Value, Path string }) {
 		if got, ok := login.ParseReturnTo(c.Value, origin); !ok || got.URL().Path != c.Path {
 			t.Error(c.Value, ok)
 		}
-	}
-	for _, value := range v.Refused {
+	})
+	vectors.Each(t, "return_to.json", "refused", func(t *testing.T, value string) {
 		if got, ok := login.ParseReturnTo(value, origin); ok {
 			t.Errorf("%q accepted as %s", value, got.URL())
 		}
-	}
+	})
 }
 
 func TestAttemptVectors(t *testing.T) {
 	t.Parallel()
-	var v struct {
-		Secret   string
-		Payloads []struct {
-			Name, Sealed string
-			Now          int64
-		}
-	}
+	var v struct{ Secret string }
 	vectors.Load(t, "cookie.json", &v)
 	secret, _ := credential.NewSecret(v.Secret)
 	opener, err := credential.NewSealer([]credential.ZitadelSecret{secret})
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, p := range v.Payloads {
-		if p.Name != "login attempts" {
-			continue
-		}
+	type payload struct {
+		Sealed string
+		Now    int64
+	}
+	vectors.One(t, "cookie.json", "payloads", "login attempts", func(t *testing.T, p payload) {
 		c, err := login.NewAttemptCookie(opener, func() time.Time { return time.Unix(p.Now, 0) }, false)
 		if err != nil {
 			t.Fatal(err)
@@ -122,48 +113,42 @@ func TestAttemptVectors(t *testing.T) {
 		if len(list) != 1 || list[0].State != "state-1" || list[0].Verifier != "verifier-1" || !list[0].Assurance.MFA {
 			t.Fatal(list)
 		}
-		return
-	}
-	t.Fatal("no attempt payload")
+	})
 }
 
 func TestResourceVectorAttempt(t *testing.T) {
 	t.Parallel()
-	var v struct {
-		Secret   string
-		Payloads []struct {
-			Sealed string
-			Now    int64
-		}
-	}
+	var v struct{ Secret string }
 	vectors.Load(t, "resources.json", &v)
 	secret, _ := credential.NewSecret(v.Secret)
 	sealer, err := credential.NewSealer([]credential.ZitadelSecret{secret})
 	if err != nil {
 		t.Fatal(err)
 	}
-	p := v.Payloads[1]
-	c, err := login.NewAttemptCookie(sealer, func() time.Time { return time.Unix(p.Now, 0) }, false)
-	if err != nil {
-		t.Fatal(err)
+	type payload struct {
+		Sealed string
+		Now    int64
 	}
-	list := c.Read([]*http.Cookie{{Name: login.AttemptName, Value: p.Sealed}})
-	if len(list) != 1 || len(list[0].Resources) != 2 || list[0].Projects["https://payroll.example.com"] != "287456" {
-		t.Fatal(list)
-	}
+	vectors.One(t, "resources.json", "payloads", "login attempts", func(t *testing.T, p payload) {
+		c, err := login.NewAttemptCookie(sealer, func() time.Time { return time.Unix(p.Now, 0) }, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		list := c.Read([]*http.Cookie{{Name: login.AttemptName, Value: p.Sealed}})
+		if len(list) != 1 || len(list[0].Resources) != 2 || list[0].Projects["https://payroll.example.com"] != "287456" {
+			t.Fatal(list)
+		}
+	})
 }
 
 func TestLoginPageVectors(t *testing.T) {
 	t.Parallel()
-	var v struct {
-		LoginRedirects []struct {
-			Name, LoginPath, Request, Path string
-			Options                        config.ZitadelSignInOptions
-			Query                          map[string]string
-		}
+	type redirectCase struct {
+		Name, LoginPath, Request, Path string
+		Options                        config.ZitadelSignInOptions
+		Query                          map[string]string
 	}
-	vectors.Load(t, "hosted.json", &v)
-	for _, c := range v.LoginRedirects {
+	vectors.Each(t, "hosted.json", "loginRedirects", func(t *testing.T, c redirectCase) {
 		request, err := url.Parse(c.Request)
 		if err != nil {
 			t.Fatal(err)
@@ -176,17 +161,13 @@ func TestLoginPageVectors(t *testing.T) {
 		if got.Path != c.Path || got.Query().Encode() != want.Encode() || got.Host != "" {
 			t.Error(c.Name, got)
 		}
-	}
+	})
 }
 
 func TestPendingSignInVectors(t *testing.T) {
 	t.Parallel()
-	var v struct {
-		PendingSignIn struct{ Pending, None []string }
-	}
-	vectors.Load(t, "hosted.json", &v)
-	for want, queries := range map[bool][]string{true: v.PendingSignIn.Pending, false: v.PendingSignIn.None} {
-		for _, raw := range queries {
+	for section, want := range map[string]bool{"pendingSignIn.pending": true, "pendingSignIn.none": false} {
+		vectors.Each(t, "hosted.json", section, func(t *testing.T, raw string) {
 			q, err := url.ParseQuery(raw)
 			if err != nil {
 				t.Fatal(err)
@@ -194,6 +175,6 @@ func TestPendingSignInVectors(t *testing.T) {
 			if login.PendingSignIn(q) != want {
 				t.Errorf("%q: not %v", raw, want)
 			}
-		}
+		})
 	}
 }

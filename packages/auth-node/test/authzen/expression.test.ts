@@ -1,14 +1,10 @@
-import { readFileSync } from "node:fs";
 import { coazQuestions, fillCoaz } from "../../src/policy/coaz.ts";
 import { create } from "../../src/policy/policy.ts";
 import { celSubset } from "../../src/authzen/expression.ts";
+import { vectorFile as vectors, ran } from "../node/vectors.ts";
 
 const input = { token: { sub: "u" }, params: { arguments: { id: "7", list: [1] } } };
 
-const vectors = <T>(name: string): T =>
-  JSON.parse(
-    readFileSync(new URL(`../../../auth-testdata/vectors/${name}.json`, import.meta.url), "utf8"),
-  ) as T;
 const evaluation = {
   action: { name: "refund" },
   resource: { type: "invoice", id: "$params.arguments.id" },
@@ -67,15 +63,21 @@ describe("CELSubset", () => {
     );
   });
 
-  it.each(file.expressions)("$expression", ({ expression, value, absent }) => {
-    const found = run(`$${expression}`);
-    expect(found.present).toBe(!absent);
-    expect(absent ? undefined : found.value).toEqual(value);
-  });
+  it.each(file.expressions)(
+    "$expression",
+    ran(file.expressions, ({ expression, value, absent }) => {
+      const found = run(`$${expression}`);
+      expect(found.present).toBe(!absent);
+      expect(absent ? undefined : found.value).toEqual(value);
+    }),
+  );
 
-  it.each(file.refused)("refuses %s", (expression) => {
-    expect(() => run(`$${expression}`)).toThrow();
-  });
+  it.each(file.refused)(
+    "refuses %s",
+    ran(file.refused, (expression) => {
+      expect(() => run(`$${expression}`)).toThrow();
+    }),
+  );
 
   it("refuses a subject inside one of the evaluations", () => {
     expect(() =>

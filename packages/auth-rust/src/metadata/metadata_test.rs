@@ -131,12 +131,12 @@ fn document_round_trip() {
 
 #[tokio::test]
 async fn metadata_vectors() {
-    let vectors = crate::vectors::load("metadata.json");
-    for case in vectors["cases"].as_array().unwrap() {
+    for case in crate::vectors::cases("metadata.json", "cases") {
         let issuer = case["issuer"].as_str().unwrap();
         let result = read(issuer, &case["document"]).await;
         let code = result.err().map(|e| e.code().as_str());
         assert_eq!(code, case["error"].as_str(), "{}", case["name"]);
+        case.passed();
     }
 }
 

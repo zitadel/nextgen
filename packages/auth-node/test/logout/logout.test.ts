@@ -1,5 +1,4 @@
 import { ZitadelProjectId } from "../../src/identifier/identifier.ts";
-import { readFileSync } from "node:fs";
 import { ZitadelSecret } from "../../src/credential/credential.ts";
 import {
   ZitadelAccessToken,
@@ -11,6 +10,7 @@ import { ZitadelSealer } from "../../src/credential/credential.ts";
 import { ZitadelMemoryStore, ZitadelStoredSession } from "../../src/session/sources.ts";
 import { fakeUser } from "../../src/testkit/fakes.ts";
 import { ZitadelFakeIssuer } from "../../src/testkit/issuer.ts";
+import { vectorFile as vectors, ran } from "../node/vectors.ts";
 
 async function setup() {
   const issuer = await ZitadelFakeIssuer.create();
@@ -58,11 +58,6 @@ async function setup() {
   };
   return { issuer, store, auth, session, request, post };
 }
-
-const vectors = <T>(name: string): T =>
-  JSON.parse(
-    readFileSync(new URL(`../../../auth-testdata/vectors/${name}.json`, import.meta.url), "utf8"),
-  ) as T;
 
 const file = vectors<{
   issuer: string;
@@ -273,42 +268,45 @@ describe("BackChannelNeedsAnIndex", () => {
 });
 
 describe("LogoutVectors", () => {
-  it.each(file.cases)("$name", async ({ token, accepted }) => {
-    const clock = { now: () => new Date(file.now * 1000) };
-    const metadata = {
-      issuer: file.issuer,
-      authorization_endpoint: `${file.issuer}/authorize`,
-      token_endpoint: `${file.issuer}/token`,
-      jwks_uri: `${file.issuer}/keys`,
-    };
-    const auth = new ZitadelAuth(
-      {
-        issuer: file.issuer as never,
-        clientId: file.clientId as never,
-        redirectUrl: "https://app.example.com/auth/callback",
-        secrets: [ZitadelSecret.from("s".repeat(32))],
-        lifetime: { idleSeconds: 3600, maxSeconds: 3600 },
-      },
-      {
-        clock,
-        fetch: async (input) =>
-          Response.json(String(new Request(input).url).endsWith("/keys") ? file.jwks : metadata),
-        sessionSource: new ZitadelStoredSession({
-          store: new ZitadelMemoryStore(),
-          sealer: new ZitadelSealer([ZitadelSecret.from("s".repeat(32))]),
+  it.each(file.cases)(
+    "$name",
+    ran(file.cases, async ({ token, accepted }) => {
+      const clock = { now: () => new Date(file.now * 1000) };
+      const metadata = {
+        issuer: file.issuer,
+        authorization_endpoint: `${file.issuer}/authorize`,
+        token_endpoint: `${file.issuer}/token`,
+        jwks_uri: `${file.issuer}/keys`,
+      };
+      const auth = new ZitadelAuth(
+        {
+          issuer: file.issuer as never,
+          clientId: file.clientId as never,
+          redirectUrl: "https://app.example.com/auth/callback",
+          secrets: [ZitadelSecret.from("s".repeat(32))],
           lifetime: { idleSeconds: 3600, maxSeconds: 3600 },
+        },
+        {
           clock,
+          fetch: async (input) =>
+            Response.json(String(new Request(input).url).endsWith("/keys") ? file.jwks : metadata),
+          sessionSource: new ZitadelStoredSession({
+            store: new ZitadelMemoryStore(),
+            sealer: new ZitadelSealer([ZitadelSecret.from("s".repeat(32))]),
+            lifetime: { idleSeconds: 3600, maxSeconds: 3600 },
+            clock,
+          }),
+        },
+      );
+      const response = await auth.logout.backChannel().receive(
+        new Request("https://app.example.com/auth/backchannel-logout", {
+          method: "POST",
+          body: new URLSearchParams({ logout_token: token }),
         }),
-      },
-    );
-    const response = await auth.logout.backChannel().receive(
-      new Request("https://app.example.com/auth/backchannel-logout", {
-        method: "POST",
-        body: new URLSearchParams({ logout_token: token }),
-      }),
-    );
-    expect(response.status === 200).toBe(accepted);
-  });
+      );
+      expect(response.status === 200).toBe(accepted);
+    }),
+  );
 });
 
 describe("AHostedLogoutClearsTheCookieWhenTheServerIsDown", () => {

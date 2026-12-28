@@ -194,29 +194,30 @@ func TestAHostedSessionNamesItsUser(t *testing.T) {
 
 func TestProbeVectors(t *testing.T) {
 	t.Parallel()
-	var v struct {
-		Probe []struct {
-			Name, Verdict string
-			Status        int
-			Body          any
-		}
+	type probeCase struct {
+		Name, Verdict string
+		Status        int
+		Body          any
 	}
-	vectors.Load(t, "hosted.json", &v)
-	for _, c := range v.Probe {
+	vectors.Each(t, "hosted.json", "probe", func(t *testing.T, c probeCase) {
 		s, found, cookies, err := fresh(hostedWorld(t, &zitadel{status: c.Status, body: c.Body}), ownCookie, "tok")
-		got := "anonymous"
+		var got string
 		switch {
 		case err != nil && errors.Is(err, failure.CodeServerUnavailable) && len(cookies) == 0:
 			got = "undecided"
-		case found && s.UserID == "ada":
+		case err == nil && found && s.UserID == "ada":
 			got = "live"
-		case len(cookies) == 1 && cookies[0].Name == ownCookie && cookies[0].MaxAge < 0:
+		case err == nil && !found && len(cookies) == 1 && cookies[0].Name == ownCookie && cookies[0].MaxAge < 0:
 			got = "refused"
+		case err == nil && !found && len(cookies) == 0:
+			got = "anonymous"
+		default:
+			t.Fatal("no known verdict", c.Name, found, err, cookies)
 		}
 		if got != c.Verdict {
 			t.Error(c.Name, got, err, cookies)
 		}
-	}
+	})
 }
 
 func TestAServerThatIsNotReachedDecidesNothing(t *testing.T) {
@@ -267,15 +268,12 @@ func TestOnlyARefusedSharedCookieIsCleared(t *testing.T) {
 
 func TestCookieNameVectors(t *testing.T) {
 	t.Parallel()
-	var v struct {
-		CookieNames []struct {
-			Project, Name, Shared string
-			Secure                bool
-		}
-	}
-	vectors.Load(t, "hosted.json", &v)
 	secret, _ := credential.NewSecret("x")
-	for _, c := range v.CookieNames {
+	type nameCase struct {
+		Project, Name, Shared string
+		Secure                bool
+	}
+	vectors.Each(t, "hosted.json", "cookieNames", func(t *testing.T, c nameCase) {
 		h, err := session.NewHosted(identifier.ZitadelProjectID(c.Project), secret, http.DefaultClient, time.Now)
 		if err != nil {
 			t.Fatal(err)
@@ -284,7 +282,7 @@ func TestCookieNameVectors(t *testing.T) {
 		if own != c.Name || shared != c.Shared {
 			t.Error(own, shared)
 		}
-	}
+	})
 }
 
 func TestTheCookieNameFollowsTheRequest(t *testing.T) {
@@ -360,23 +358,18 @@ func TestAHostedSessionNeedsItsSettings(t *testing.T) {
 // The sealed session of the shared vectors opens with the shared secret.
 func TestCookieVectors(t *testing.T) {
 	t.Parallel()
-	var v struct {
-		Secret   string
-		Payloads []struct {
-			Name, Sealed string
-			Now          int64
-		}
-	}
+	var v struct{ Secret string }
 	vectors.Load(t, "cookie.json", &v)
 	secret, _ := credential.NewSecret(v.Secret)
 	opener, err := credential.NewSealer([]credential.ZitadelSecret{secret})
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, p := range v.Payloads {
-		if p.Name != "session" {
-			continue
-		}
+	type payload struct {
+		Sealed string
+		Now    int64
+	}
+	vectors.One(t, "cookie.json", "payloads", "session", func(t *testing.T, p payload) {
 		c, err := session.NewCookie(opener, lifetime, func() time.Time { return time.Unix(p.Now, 0) })
 		if err != nil {
 			t.Fatal(err)
@@ -386,9 +379,7 @@ func TestCookieVectors(t *testing.T) {
 			s.ResourceTokens["https://api.example.com"].RefreshToken.Reveal() != "refresh-1" {
 			t.Fatal(found, err, s.UserID, s.Team)
 		}
-		return
-	}
-	t.Fatal("no session payload")
+	})
 }
 
 // The clear form in the shared vectors is what the sealed value holds, and a
@@ -399,10 +390,6 @@ func TestCookieVectorPayloadsAndChunks(t *testing.T) {
 		Secret    string
 		ChunkSize int
 		MaxChunks int
-		Payloads  []struct {
-			Purpose, Sealed string
-			JSON            any
-		}
 	}
 	vectors.Load(t, "cookie.json", &v)
 	secret, _ := credential.NewSecret(v.Secret)
@@ -410,13 +397,17 @@ func TestCookieVectorPayloadsAndChunks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, p := range v.Payloads {
+	type payload struct {
+		Purpose, Sealed string
+		JSON            any
+	}
+	vectors.Each(t, "cookie.json", "payloads", func(t *testing.T, p payload) {
 		plain, err := opener.Open(p.Purpose, p.Sealed)
 		var got any
 		if err != nil || json.Unmarshal(plain, &got) != nil || !reflect.DeepEqual(got, p.JSON) {
 			t.Error(p.Purpose, err, string(plain))
 		}
-	}
+	})
 	w := newWorld()
 	big := login(w)
 	big.Claims = jose.ZitadelClaims{"large": strings.Repeat("x", 2*v.ChunkSize)}
@@ -433,37 +424,36 @@ func TestCookieVectorPayloadsAndChunks(t *testing.T) {
 // A session lists each resource of its login, with or without a token.
 func TestResourceVectorSession(t *testing.T) {
 	t.Parallel()
-	var v struct {
-		Secret   string
-		Payloads []struct {
-			Name, Sealed string
-			Now          int64
-			JSON         any
-		}
-	}
+	var v struct{ Secret string }
 	vectors.Load(t, "resources.json", &v)
 	secret, _ := credential.NewSecret(v.Secret)
 	sealer, err := credential.NewSealer([]credential.ZitadelSecret{secret})
 	if err != nil {
 		t.Fatal(err)
 	}
-	p := v.Payloads[0]
-	c, err := session.NewCookie(sealer, lifetime, func() time.Time { return time.Unix(p.Now, 0) })
-	if err != nil {
-		t.Fatal(err)
+	type payload struct {
+		Name, Sealed string
+		Now          int64
+		JSON         any
 	}
-	s, found, err := c.Load(request([]*http.Cookie{{Name: session.CookieName, Value: p.Sealed}}))
-	if err != nil || !found || len(s.ResourceTokens) != 3 || s.ResourceProjects["https://payroll.example.com"] != "287456" ||
-		!s.ResourceTokens["https://calendar.example.com"].AccessToken.IsZero() {
-		t.Fatal(found, err, s.ResourceProjects)
-	}
-	saved, err := c.Save(t.Context(), s)
-	if err != nil {
-		t.Fatal(err)
-	}
-	plain, err := sealer.Open(p.Name, saved[0].Value)
-	var got any
-	if err != nil || json.Unmarshal(plain, &got) != nil || !reflect.DeepEqual(got.(map[string]any)["resources"], p.JSON.(map[string]any)["resources"]) {
-		t.Fatal(err, string(plain))
-	}
+	vectors.One(t, "resources.json", "payloads", "session", func(t *testing.T, p payload) {
+		c, err := session.NewCookie(sealer, lifetime, func() time.Time { return time.Unix(p.Now, 0) })
+		if err != nil {
+			t.Fatal(err)
+		}
+		s, found, err := c.Load(request([]*http.Cookie{{Name: session.CookieName, Value: p.Sealed}}))
+		if err != nil || !found || len(s.ResourceTokens) != 3 || s.ResourceProjects["https://payroll.example.com"] != "287456" ||
+			!s.ResourceTokens["https://calendar.example.com"].AccessToken.IsZero() {
+			t.Fatal(found, err, s.ResourceProjects)
+		}
+		saved, err := c.Save(t.Context(), s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		plain, err := sealer.Open(p.Name, saved[0].Value)
+		var got any
+		if err != nil || json.Unmarshal(plain, &got) != nil || !reflect.DeepEqual(got.(map[string]any)["resources"], p.JSON.(map[string]any)["resources"]) {
+			t.Fatal(err, string(plain))
+		}
+	})
 }

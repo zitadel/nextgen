@@ -185,7 +185,7 @@ A rule also applies to the same URI with or without a slash at the end, and with
 ## Client
 
 ```rust,ignore
-let client = ZitadelMcpClient::new(&auth)?;
+let client = ZitadelMcpClient::new(&auth)?.app_client_servers(["https://mcp.example.com"])?;
 match client.connect("https://mcp.example.com/mcp", "ada").await {
     Err(ZitadelAuthError::LoginRequired { login_url, .. }) => { /* send the user there */ }
     other => { /* use the transport with rmcp */ }
@@ -193,6 +193,8 @@ match client.connect("https://mcp.example.com/mcp", "ada").await {
 ```
 
 At the redirect address call `client.finish(&parts, "ada")`. The client reaches public addresses only, and it sends a token only to the server that the token belongs to. `connect_service` uses client credentials and needs a secret or a signed key.
+
+The client uses the client ID and credential of the application only at the MCP server origins of `app_client_servers`, which is empty by default. An entry is an `https` origin, or an `http` origin of `localhost`, `127.0.0.1` or `[::1]`. For another server, add a `registration`.
 
 Without `.store(..)` tokens stay in memory and are lost on restart. A shared store must pass `testkit::test_token_store`.
 

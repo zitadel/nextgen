@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { ZitadelSealer, ZitadelSecret } from "../../src/credential/credential.ts";
 import {
   decodeSession,
@@ -15,6 +14,7 @@ import {
 } from "../../src/session/sources.ts";
 import { fakeUser, ZitadelFixedClock } from "../../src/testkit/fakes.ts";
 import { ZitadelProjectId } from "../../src/identifier/identifier.ts";
+import { passed, vectorFile, ran } from "../node/vectors.ts";
 
 const sealer = new ZitadelSealer([ZitadelSecret.from("a".repeat(32))]);
 
@@ -56,9 +56,7 @@ interface CookieVectors {
   }[];
 }
 
-const cookieVectors = JSON.parse(
-  readFileSync(new URL("../../../auth-testdata/vectors/cookie.json", import.meta.url), "utf8"),
-) as CookieVectors;
+const cookieVectors = vectorFile("cookie") as CookieVectors;
 
 describe("CookieChunksAndLimit", () => {
   it("splits a large session and clears unused chunks", async () => {
@@ -138,6 +136,8 @@ describe("CookieVectorPayloadsAndChunks", () => {
     for (const one of cookieVectors.payloads) {
       const plain = await vectorSealer.open(one.purpose, one.sealed);
       expect(JSON.parse(plain as string), one.purpose).toEqual(one.json);
+      passed(cookieVectors.payloads, one);
+      passed(cookieVectors.payloads, one);
     }
     const clock = new ZitadelFixedClock();
     const source = new ZitadelCookieSession({ sealer, lifetime, clock });
@@ -168,17 +168,14 @@ describe("CookieVectors", () => {
     expect(
       session?.resourceTokens.get("https://api.example.com" as never)?.refreshToken?.reveal(),
     ).toBe("refresh-1");
+    passed(cookieVectors.payloads, payload as (typeof cookieVectors.payloads)[number]);
+    passed(cookieVectors.payloads, payload as (typeof cookieVectors.payloads)[number]);
   });
 });
 
 describe("ResourceVectorSession", () => {
   it("keeps each entry of another library", async () => {
-    const file = JSON.parse(
-      readFileSync(
-        new URL("../../../auth-testdata/vectors/resources.json", import.meta.url),
-        "utf8",
-      ),
-    ) as {
+    const file = vectorFile("resources") as {
       readonly secret: string;
       readonly payloads: readonly {
         readonly purpose: string;
@@ -191,6 +188,8 @@ describe("ResourceVectorSession", () => {
     const plain = (await sealer.open("session", one?.sealed as string)) as string;
     const session = decodeSession(plain) as never;
     expect(JSON.parse(encodeSession(session)).resources).toEqual(one?.json.resources);
+    passed(file.payloads, one as (typeof file.payloads)[number]);
+    passed(file.payloads, one as (typeof file.payloads)[number]);
   });
 });
 
@@ -225,9 +224,7 @@ describe("StoredSession", () => {
   });
 });
 
-const hostedVectors = JSON.parse(
-  readFileSync(new URL("../../../auth-testdata/vectors/hosted.json", import.meta.url), "utf8"),
-) as {
+const hostedVectors = vectorFile("hosted") as {
   readonly probe: readonly {
     readonly name: string;
     readonly status: number;
@@ -296,19 +293,22 @@ describe("AHostedSessionNamesItsUser", () => {
 });
 
 describe("ProbeVectors", () => {
-  it.each(hostedVectors.probe)("judges $name", async ({ status, body, verdict }) => {
-    const got = await open(hosted(status, body).source, `${own}=tok`).then(
-      ({ session, cookies }) => {
-        if (session?.userId === "ada") {
-          return "live";
-        }
-        return cookies[0]?.startsWith(`${own}=; Path=/; Max-Age=0`) ? "refused" : "anonymous";
-      },
-      (error: { code?: string }) =>
-        error.code === "server_unavailable" ? "undecided" : String(error),
-    );
-    expect(got).toBe(verdict);
-  });
+  it.each(hostedVectors.probe)(
+    "judges $name",
+    ran(hostedVectors.probe, async ({ status, body, verdict }) => {
+      const got = await open(hosted(status, body).source, `${own}=tok`).then(
+        ({ session, cookies }) => {
+          if (session?.userId === "ada") {
+            return "live";
+          }
+          return cookies[0]?.startsWith(`${own}=; Path=/; Max-Age=0`) ? "refused" : "anonymous";
+        },
+        (error: { code?: string }) =>
+          error.code === "server_unavailable" ? "undecided" : String(error),
+      );
+      expect(got).toBe(verdict);
+    }),
+  );
 });
 
 describe("AServerThatIsNotReachedDecidesNothing", () => {
@@ -361,15 +361,18 @@ describe("OnlyARefusedSharedCookieIsCleared", () => {
 });
 
 describe("CookieNameVectors", () => {
-  it.each(hostedVectors.cookieNames)("names the cookies of $project", (one) => {
-    const source = new ZitadelHostedSession({
-      projectId: one.project as ZitadelProjectId,
-      projectSecret: ZitadelSecret.from("x"),
-      fetch,
-    }).forServer("https://zitadel.example.com", !one.secure);
-    expect(source.cookies()).toEqual({ own: one.name, shared: one.shared });
-    expect(source.cookieName).toBe(one.name);
-  });
+  it.each(hostedVectors.cookieNames)(
+    "names the cookies of $project",
+    ran(hostedVectors.cookieNames, (one) => {
+      const source = new ZitadelHostedSession({
+        projectId: one.project as ZitadelProjectId,
+        projectSecret: ZitadelSecret.from("x"),
+        fetch,
+      }).forServer("https://zitadel.example.com", !one.secure);
+      expect(source.cookies()).toEqual({ own: one.name, shared: one.shared });
+      expect(source.cookieName).toBe(one.name);
+    }),
+  );
 });
 
 describe("TheCookieNameFollowsTheRequest", () => {

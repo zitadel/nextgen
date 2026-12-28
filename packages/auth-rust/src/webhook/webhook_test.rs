@@ -231,7 +231,7 @@ async fn webhook_vectors() {
     let tolerance = Duration::from_secs(vectors["toleranceSeconds"].as_u64().unwrap());
     let verifier = ZitadelWebhookVerifier::new(secret, clock).tolerance(tolerance);
     let name = vectors["headerName"].as_str().unwrap();
-    for case in vectors["cases"].as_array().unwrap() {
+    for case in crate::vectors::cases("webhook.json", "cases") {
         let body = Bytes::from(case["body"].as_str().unwrap().to_owned());
         let request = http::Request::post("/hook")
             .header(name, case["header"].as_str().unwrap())
@@ -239,6 +239,7 @@ async fn webhook_vectors() {
             .unwrap();
         let valid = outcome(&verifier, request).await.is_ok();
         assert_eq!(Some(valid), case["valid"].as_bool(), "{}", case["name"]);
+        case.passed();
     }
 }
 

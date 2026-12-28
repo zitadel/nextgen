@@ -213,12 +213,16 @@ mux.Handle("/.well-known/", endpoint)
 ```
 
 ```go
-client, err := client.NewClient(a, client.WithRedirectURL("https://app.example.com/mcp/callback"))
+client, err := client.NewClient(a,
+	client.WithRedirectURL("https://app.example.com/mcp/callback"),
+	client.WithAppClientServers("https://tools.example.com"))
 if err != nil {
 	return err
 }
 web, err := client.Connect(ctx, "https://tools.example.com/mcp", "user-1")
 ```
+
+The client uses the client ID and credential of your application only for the MCP servers whose origins `client.WithAppClientServers` lists. Without it, and without `client.WithRegistrations`, it uses them for no server.
 
 A caller without a token can list the public entries and the entries without a policy or a mapping. `policy.WithVisibleToEveryone(true)`, or `VisibleToEveryone` on a policy, shows an entry to every caller who can list. It never allows a call. The first caller with a token claims a session that was opened without one.
 
@@ -259,7 +263,7 @@ mux.Handle("/", guard.Middleware(a.Guards().Login())(handler))
 
 The application serves the login page itself, at `LoginPath` (default `/login`), with the web components. Do not protect that page with the login guard: it answers 500. Protect it with `a.Guards().SignedOut("/")`, which sends a signed-in user away unless the query has work to finish (`auth_request`, `flow`, or a `flow_purpose` of `profiling`, `reauth` or `link_account`).
 
-- The login guard sends a page load without a session to the login page, with `next`, `account_name`, `flow_purpose` and `team_id`. `guard.WithSignIn` sets the last three for one guard. A write without a session gets 401.
+- The login guard sends a page load without a session to the login page, with `next`, `account_name`, `flow_purpose` and `team_id`. `LoginWithSignIn` sets the last three for one guard. A write without a session gets 401.
 - When the server cannot be asked, the guard answers 503 and keeps the cookie. Public pages still render. The signed-out guard lets the request pass.
 - The session names the user with `Identifier`, `IdentifierProperty` and `Display`. Show `Display`, else `Identifier`, else `UserID`.
 - `a.Me(ctx)` reads the own data of the user: `Profile`, `UserSchema`, `SessionDetails`, `Sessions`, `Passkeys`, `IdentityLinks`, `Consents`, `PasswordState`, `AccessTokens` and `Teams`. Each returns the JSON document of the server.
@@ -290,12 +294,14 @@ Zitadel can send a logout message to `/auth/backchannel-logout`. The route exist
 
 ```go
 caller, _ := guard.PrincipalFrom(r.Context())
-answer, err := a.Can(ctx, caller, permission.Role("admin"))
-if err != nil || !answer.Allowed {
+allowed, err := a.Can(ctx, caller, permission.Role("admin"))
+if err != nil || !allowed {
 	http.Error(w, "forbidden", http.StatusForbidden)
 	return nil
 }
 ```
+
+`Can` and `CanAll` answer with a boolean; `CanAll` is true only when every object is allowed. `Decide` and `DecideAll` give the whole answer, with the reason. An error always means no.
 
 ```go
 decider, err := authzen.New(a, authzen.ZitadelAuthZenConfig{Endpoint: "https://pdp.example.com"})

@@ -51,7 +51,7 @@ final readonly class ZitadelPermissions
                 return $denied;
             }
             try {
-                return $this->auth->can($principal, new ZitadelAction($name), object: $subject)->allowed ? null : $denied;
+                return $this->auth->can($principal, new ZitadelAction($name), object: $subject) ? null : $denied;
             } catch (ZitadelConfigInvalidException $e) {
                 throw $e;
             } catch (ZitadelAuthException $e) {

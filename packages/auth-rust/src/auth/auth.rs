@@ -664,15 +664,16 @@ impl ZitadelGuards<'_> {
     /// The login guard with its own options of the login page of the hosted login.
     ///
     /// # Errors
-    /// `config_invalid` without a login guard, or for a value that is not accepted.
+    /// `config_invalid` without a login guard or the hosted login, or for a value that is not
+    /// accepted.
     pub fn login_with(&self, sign_in: ZitadelSignInOptions) -> Result<ZitadelLoginGuard> {
         sign_in.validate()?;
         self.auth
             .inner
             .login_guard
             .clone()
-            .map(|guard| guard.sign_in(sign_in))
-            .ok_or_else(|| ZitadelAuthError::config_invalid("web_login"))
+            .ok_or_else(|| ZitadelAuthError::config_invalid("web_login"))?
+            .sign_in(sign_in)
     }
 
     /// Keeps signed-in users away from a page, such as the login page. They go to
@@ -882,8 +883,19 @@ impl ZitadelAuth {
         ZitadelGuards { auth: self }
     }
 
-    /// One answer for each object, in order.
+    /// True only when the caller may do this with every object. True for no objects.
     pub async fn can_all(
+        &self,
+        principal: &ZitadelPrincipal,
+        action: ZitadelAction,
+        objects: impl IntoIterator<Item = ZitadelObjectRef>,
+    ) -> Result<bool> {
+        let answers = self.decide_all(principal, action, objects).await?;
+        Ok(answers.iter().all(|answer| answer.allowed))
+    }
+
+    /// One answer for each object, in order.
+    pub async fn decide_all(
         &self,
         principal: &ZitadelPrincipal,
         action: ZitadelAction,
@@ -901,6 +913,15 @@ impl ZitadelAuth {
 
     /// May the caller do this? A role in the team of the caller, a scope or an action.
     pub async fn can(
+        &self,
+        principal: &ZitadelPrincipal,
+        subject: impl Into<ZitadelSubject>,
+    ) -> Result<bool> {
+        Ok(self.decide(principal, subject).await?.allowed)
+    }
+
+    /// The same question as [`Self::can`], with the reason of the answer.
+    pub async fn decide(
         &self,
         principal: &ZitadelPrincipal,
         subject: impl Into<ZitadelSubject>,

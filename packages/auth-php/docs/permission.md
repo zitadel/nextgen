@@ -16,13 +16,13 @@ function mayRefund(ZitadelAuth $auth, ZitadelPrincipal $principal): bool
     $asAdmin = $auth->can($principal, new ZitadelRole('admin'), new ZitadelTeamId('98765'));
     $byScope = $auth->can($principal, new ZitadelScope('orders:refund'));
 
-    return $asAdmin->allowed || $byScope->allowed;
+    return $asAdmin || $byScope;
 }
 ```
 
 ## Object questions
 
-An action or a question about an object needs a decider. Without one, `can()` and `canAll()` throw `ZitadelConfigInvalidException`. A decider that answers too few or too many questions makes them throw `ZitadelServerRefusedException`.
+An action or a question about an object needs a decider. `can()` and `canAll()` answer a boolean; `decide()` and `decideAll()` answer each question with its reason. `canAll()` is true only if every object is allowed. Without a decider, all four throw `ZitadelConfigInvalidException`. A decider that answers too few or too many questions makes all four throw `ZitadelServerRefusedException`.
 
 ```php
 use Zitadel\Auth\Dialect\ZitadelPrincipal;

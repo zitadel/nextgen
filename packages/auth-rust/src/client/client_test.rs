@@ -134,6 +134,8 @@ async fn connect_logs_in_and_calls_the_server() {
 
     let client = ZitadelMcpClient::new(&auth)
         .unwrap()
+        .app_client_servers([address.trim_end_matches("/mcp")])
+        .unwrap()
         .redirect_url(CALLBACK.parse().unwrap());
     let refused = client.connect(&address, "user-1").await.err().unwrap();
     let callback = follow(&network.issuer, refused);
@@ -164,6 +166,47 @@ async fn connect_logs_in_and_calls_the_server() {
         matches!(refused, ZitadelAuthError::LoginRequired { .. }),
         "the token of another owner: {refused:?}"
     );
+}
+
+#[tokio::test]
+async fn app_client_server_vectors() {
+    let (_, auth, _) = setup(&[]);
+    let new = || ZitadelMcpClient::with_client(&auth, Server::default());
+    let issuer: ZitadelIssuer = ZitadelFakeIssuer::ISSUER.parse().unwrap();
+    for case in crate::vectors::cases("app_client.json", "cases") {
+        let listed = case["listed"].as_array().unwrap();
+        let client = new()
+            .app_client_servers(listed.iter().map(|s| s.as_str().unwrap()))
+            .unwrap();
+        let settings = &client.settings;
+        let metadata = settings.login_server(&issuer).await.unwrap();
+        let server = canonical(case["server"].as_str().unwrap()).unwrap();
+        match settings.register(&metadata, &server).await {
+            Ok(registered) => {
+                assert!(case["used"].as_bool().unwrap(), "{case}");
+                assert_eq!(registered.client_id.as_str(), "client", "{case}");
+            }
+            Err(error) => {
+                assert!(!case["used"].as_bool().unwrap(), "{case}: {error:?}");
+                assert!(
+                    matches!(error, ZitadelAuthError::ServerRefused { .. }),
+                    "{case}: {error:?}"
+                );
+            }
+        }
+        case.passed();
+    }
+    for case in crate::vectors::cases("app_client.json", "refused") {
+        let error = new()
+            .app_client_servers([case.as_str().unwrap()])
+            .err()
+            .unwrap();
+        assert!(
+            matches!(&error, ZitadelAuthError::ConfigInvalid { field, .. } if *field == "appClientServers"),
+            "{case}: {error:?}"
+        );
+        case.passed();
+    }
 }
 
 mod connect_refuses_private_and_plain_addresses {
@@ -253,14 +296,11 @@ mod only_public_addresses_are_dialed {
 
     #[test]
     fn the_shared_addresses() {
-        let file: serde_json::Value = serde_json::from_str(include_str!(
-            "../../../auth-testdata/vectors/addresses.json"
-        ))
-        .unwrap();
         for (list, expected) in [("private", true), ("public", false)] {
-            for one in file[list].as_array().unwrap() {
+            for one in crate::vectors::cases("addresses.json", list) {
                 let ip: IpAddr = one.as_str().unwrap().parse().unwrap();
                 assert_eq!(private(ip), expected, "{ip}");
+                one.passed();
             }
         }
     }
@@ -417,6 +457,8 @@ mod renewal_and_step_ups {
             let (network, auth, clock) = setup(&["mcp.test", "issuer.test"]);
             let server = Server::default();
             let client = ZitadelMcpClient::with_client(&auth, server.clone())
+                .app_client_servers(["https://mcp.test"])
+                .unwrap()
                 .redirect_url(CALLBACK.parse().unwrap());
             let connected = Self {
                 network,
@@ -509,6 +551,8 @@ mod renewal_and_step_ups {
             .into();
             let server = Server::default();
             let mut client = ZitadelMcpClient::with_client(&auth, server.clone())
+                .app_client_servers(["https://mcp.test"])
+                .unwrap()
                 .redirect_url(CALLBACK.parse().unwrap())
                 .scopes(own.map(ZitadelScope::new));
             if let Some(allowed) = allowed {
@@ -530,6 +574,8 @@ mod renewal_and_step_ups {
         let (network, auth, _) = setup(&["mcp.test", "issuer.test"]);
         *network.scopes.lock().unwrap() = vec!["read".to_owned()];
         let client = ZitadelMcpClient::with_client(&auth, Server::default())
+            .app_client_servers(["https://mcp.test"])
+            .unwrap()
             .redirect_url(CALLBACK.parse().unwrap());
         let refused = client.connect(SERVER, "u").await.err().unwrap();
         client

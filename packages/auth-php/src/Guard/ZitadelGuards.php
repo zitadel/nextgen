@@ -113,7 +113,21 @@ final readonly class ZitadelGuards
         ?ZitadelResourceUrl $address = null,
         array $proofs = [],
     ): ZitadelGuardInterface {
-        return $this->verifier === null ? new RefuseAll() : new ZitadelRejectGuard(
+        if ($this->verifier === null) {
+            // Without a verifier no token is checked, so nothing may ask for it.
+            $unused = match (true) {
+                $expectation !== null => 'expectation',
+                $address !== null || $proofs !== [] => 'proofs',
+                $callers !== [ZitadelPrincipalKind::User] => 'callers',
+                default => null,
+            };
+
+            return $unused === null
+                ? new RefuseAll()
+                : throw new ZitadelConfigInvalidException($unused, 'needs a token verifier');
+        }
+
+        return new ZitadelRejectGuard(
             $this->verifier,
             $callers,
             $expectation,

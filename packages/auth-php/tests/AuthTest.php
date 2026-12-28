@@ -32,7 +32,10 @@ use Zitadel\Auth\Identifier\ZitadelRole;
 use Zitadel\Auth\Identifier\ZitadelTeamId;
 use Zitadel\Auth\Logout\ZitadelLogoutReceiverInterface;
 use Zitadel\Auth\Permission\ZitadelAction;
+use Zitadel\Auth\Permission\ZitadelAnswer;
+use Zitadel\Auth\Permission\ZitadelDeciderInterface;
 use Zitadel\Auth\Permission\ZitadelObjectRef;
+use Zitadel\Auth\Permission\ZitadelQuestion;
 use Zitadel\Auth\Session\ZitadelHostedSession;
 use Zitadel\Auth\Session\ZitadelUserSession;
 use Zitadel\Auth\Testkit\ZitadelFakeIssuer;
@@ -186,11 +189,11 @@ final class AuthTest extends AuthTestCase
         }];
         yield 'a role of the token' => [static function (self $t): void {
             $principal = $t->principal($auth = $t->auth());
-            self::assertTrue($auth->can($principal, new ZitadelRole('admin'))->allowed);
+            self::assertTrue($auth->can($principal, new ZitadelRole('admin')));
         }];
         yield 'a scope of the token' => [static function (self $t): void {
             $principal = $t->principal($auth = $t->auth());
-            self::assertTrue($auth->can($principal, new \Zitadel\Auth\Identifier\ZitadelScope('a'))->allowed);
+            self::assertTrue($auth->can($principal, new \Zitadel\Auth\Identifier\ZitadelScope('a')));
         }];
         yield 'an action without a decider' => [static function (self $t): void {
             $principal = $t->principal($auth = $t->auth());
@@ -204,7 +207,7 @@ final class AuthTest extends AuthTestCase
         }];
         yield 'no objects' => [static function (self $t): void {
             $principal = $t->principal($auth = $t->auth());
-            self::assertSame([], $auth->canAll($principal, new ZitadelAction('view'), []));
+            self::assertSame([], $auth->decideAll($principal, new ZitadelAction('view'), []));
         }];
         yield 'a step-up guard' => [static function (self $t): void {
             self::assertInstanceOf(ZitadelAssuranceGuard::class, $t->auth()->guards->stepUp(new ZitadelAssurance(mfa: true)));
@@ -307,6 +310,39 @@ final class AuthTest extends AuthTestCase
         }
 
         return $response;
+    }
+
+    public function testCanAnswersABoolean(): void
+    {
+        $auth = $this->auth();
+        $principal = $this->principal($auth);
+
+        self::assertTrue($auth->can($principal, new ZitadelRole('admin')));
+        self::assertFalse($auth->can($principal, new ZitadelRole('other')));
+        self::assertFalse($auth->decide($principal, new ZitadelRole('other'))->allowed);
+    }
+
+    public function testCanAllIsTrueOnlyWhenEveryObjectIsAllowed(): void
+    {
+        $decider = new class implements ZitadelDeciderInterface {
+            public function decide(array $questions): array
+            {
+                return array_map(
+                    static fn(ZitadelQuestion $q): ZitadelAnswer => new ZitadelAnswer($q->object?->id === '1', 'by id'),
+                    $questions,
+                );
+            }
+        };
+        $auth = $this->auth(new ZitadelAuthOptions(clock: $this->clock, decider: $decider));
+        $principal = $this->principal($auth);
+        $view = new ZitadelAction('view');
+        $allowed = new ZitadelObjectRef('d', '1');
+        $denied = new ZitadelObjectRef('d', '2');
+
+        self::assertTrue($auth->canAll($principal, $view, [$allowed]));
+        self::assertFalse($auth->canAll($principal, $view, [$allowed, $denied]));
+        self::assertTrue($auth->canAll($principal, $view, []));
+        self::assertSame([true, false], array_column($auth->decideAll($principal, $view, [$allowed, $denied]), 'allowed'));
     }
 
     private function principal(ZitadelAuth $auth): \Zitadel\Auth\Dialect\ZitadelPrincipal

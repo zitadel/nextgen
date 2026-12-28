@@ -428,13 +428,13 @@ async fn renew_two_apis_with_one_use_refresh_tokens() {
 
 #[tokio::test]
 async fn refresh_vectors() {
-    let vectors = crate::vectors::load("refresh.json");
-    for case in vectors["cases"].as_array().unwrap() {
+    for case in crate::vectors::cases("refresh.json", "cases") {
         let status = u16::try_from(case["status"].as_u64().unwrap()).unwrap();
         let body = case["body"].clone();
         let renewer = renewer(move |_, _| (status, body.clone()));
         let code = renewer.renew(old()).await.err().map(|e| e.code().as_str());
         assert_eq!(code, case["error"].as_str(), "{}", case["name"]);
+        case.passed();
     }
 }
 

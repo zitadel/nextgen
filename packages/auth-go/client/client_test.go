@@ -97,7 +97,7 @@ func platform(t *testing.T, opts ...auth.ZitadelOption) (*client.ZitadelMCPClien
 	if err != nil {
 		t.Fatal(err)
 	}
-	client, err := client.NewClient(a)
+	client, err := client.NewClient(a, client.WithAppClientServers(w.url))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -226,7 +226,7 @@ func serverScopes(t *testing.T) {
 		"none":             {[]client.ZitadelClientOption{client.WithServerScopes()}, "", ""},
 		"the app asks too": {[]client.ZitadelClientOption{client.WithLoginScopes(projects)}, "read " + projects + " x", "more read " + projects + " x"},
 	} {
-		client, err := client.NewClient(a, c.options...)
+		client, err := client.NewClient(a, append(c.options, client.WithAppClientServers(web.URL))...)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -288,7 +288,7 @@ func TestRenewalAndStepUps(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	client, err := client.NewClient(a)
+	client, err := client.NewClient(a, client.WithAppClientServers(web.URL))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -357,21 +357,16 @@ func TestTheTokenStaysBelowTheServerAddress(t *testing.T) {
 
 func TestOnlyPublicAddressesAreDialed(t *testing.T) {
 	t.Parallel()
-	var shared struct {
-		Private []netip.Addr `json:"private"`
-		Public  []netip.Addr `json:"public"`
-	}
-	vectors.Load(t, "addresses.json", &shared)
-	for _, address := range shared.Private {
+	vectors.Each(t, "addresses.json", "private", func(t *testing.T, address netip.Addr) {
 		if client.Public(address.Unmap()) {
 			t.Error("public", address)
 		}
-	}
-	for _, address := range shared.Public {
+	})
+	vectors.Each(t, "addresses.json", "public", func(t *testing.T, address netip.Addr) {
 		if !client.Public(address) {
 			t.Error("private", address)
 		}
-	}
+	})
 	dial := client.GuardedTransport(nil).DialContext
 	for _, address := range []string{
 		"127.0.0.1:9", "[::1]:9", "169.254.169.254:80", "10.0.0.1:80", "100.100.100.200:80", "0.0.0.0:9",
@@ -388,4 +383,65 @@ func TestOnlyPublicAddressesAreDialed(t *testing.T) {
 			t.Error(address, err)
 		}
 	}
+}
+
+// discovery answers the discovery of any MCP server, and sends the requests to
+// the login server on.
+type discovery struct{ issuer string }
+
+func (d discovery) RoundTrip(r *http.Request) (*http.Response, error) {
+	if strings.HasPrefix(d.issuer, r.URL.Scheme+"://"+r.URL.Host) {
+		return http.DefaultTransport.RoundTrip(r)
+	}
+	w := httptest.NewRecorder()
+	if path, ok := strings.CutPrefix(r.URL.Path, "/.well-known/oauth-protected-resource"); ok {
+		_, _ = fmt.Fprintf(w, `{"resource":%q,"authorization_servers":[%q]}`, r.URL.Scheme+"://"+r.URL.Host+path, d.issuer)
+	} else {
+		w.WriteHeader(http.StatusUnauthorized)
+	}
+	return w.Result(), nil
+}
+
+func TestAppClientServerVectors(t *testing.T) {
+	t.Parallel()
+	issuer := testkit.NewFakeIssuer(t, testkit.NewFixedClock(time.Now()))
+	cfg := issuer.Config()
+	cfg.RedirectURL = "http://localhost:9/callback"
+	a, err := auth.New(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	type row struct {
+		Listed []string
+		Server string
+		Used   bool
+	}
+	vectors.Each(t, "app_client.json", "cases", func(t *testing.T, c row) {
+		connector, err := client.NewClient(a, client.WithAppClientServers(c.Listed...))
+		if err != nil {
+			t.Fatal(err)
+		}
+		client.SetTransport(connector, discovery{issuer: string(cfg.Issuer)})
+		_, err = connector.Connect(t.Context(), c.Server, "u")
+		failed, ok := errors.AsType[*auth.ZitadelAuthError](err)
+		if !ok {
+			t.Fatal(err)
+		}
+		if !c.Used {
+			if failed.LoginURL != nil || !errors.Is(err, failure.CodeServerRefused) {
+				t.Fatal(err)
+			}
+			return
+		}
+		if failed.LoginURL == nil || failed.LoginURL.Query().Get("client_id") != string(cfg.ClientID) {
+			t.Fatal(err)
+		}
+	})
+	vectors.Each(t, "app_client.json", "refused", func(t *testing.T, entry string) {
+		_, err := client.NewClient(a, client.WithAppClientServers(entry))
+		failed, ok := errors.AsType[*auth.ZitadelAuthError](err)
+		if !ok || !errors.Is(err, failure.CodeConfigInvalid) || failed.Field != "appClientServers" {
+			t.Fatal(err)
+		}
+	})
 }

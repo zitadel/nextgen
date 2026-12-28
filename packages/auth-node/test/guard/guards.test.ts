@@ -627,3 +627,42 @@ describe("AllKeepsTheHeadersOfEveryGuard", () => {
     expect(response.headers.get("dpop-nonce")).toBe("n");
   });
 });
+
+describe("GuardOptionsThatTheGuardDoesNotUseAreRefused", () => {
+  const scope = ZitadelScope.from("orders:read");
+  const team = "t" as never;
+
+  it.each<[string, string, (auth: ZitadelAuth) => unknown]>([
+    [
+      "signIn",
+      "a login guard outside the hosted mode",
+      (auth) => auth.guards.login({ signIn: {} }),
+    ],
+    ["team", "a login guard", (auth) => auth.guards.login({ team } as never)],
+    ["team", "a reject guard", (auth) => auth.guards.reject({ team } as never)],
+    ["signIn", "a reject guard", (auth) => auth.guards.reject({ signIn: {} } as never)],
+    ["team", "an actor guard", (auth) => auth.guards.actor({ team } as never)],
+    ["team", "a scope guard", (auth) => auth.guards.scope(scope, { team } as never)],
+    ["object", "a role guard", (auth) => auth.guards.role(admin, { object: {} } as never)],
+    ["signIn", "a role guard", (auth) => auth.guards.role(admin, { signIn: {} } as never)],
+    [
+      "problemDetails",
+      "a role guard of a page",
+      (auth) => auth.guards.role(admin, { problemDetails: true }),
+    ],
+    [
+      "problemDetails",
+      "a scope guard of a page",
+      (auth) => auth.guards.scope(scope, { problemDetails: true }),
+    ],
+  ])("refuses %s on %s", async (field, _guard, build) => {
+    const { auth } = await setup();
+    expect(() => build(auth)).toThrow(expect.objectContaining({ code: "config_invalid", field }));
+  });
+
+  it("keeps the options that a guard uses", async () => {
+    const { auth } = await setup();
+    expect(() => auth.guards.role(admin, { team, callers: ["user"] })).not.toThrow();
+    expect(() => auth.guards.reject({ problemDetails: true })).not.toThrow();
+  });
+});

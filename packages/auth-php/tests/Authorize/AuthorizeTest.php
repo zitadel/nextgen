@@ -22,10 +22,13 @@ use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
 use Zitadel\Auth\Failure\ZitadelIssuerMismatchException;
 use Zitadel\Auth\Identifier\ZitadelIssuer;
 use Zitadel\Auth\Identifier\ZitadelResourceUrl;
+use Zitadel\Auth\Tests\RecordsVectors;
 use Zitadel\Auth\Tests\Vectors;
 
 final class AuthorizeTest extends TestCase
 {
+    use RecordsVectors;
+
     public function testPkceVectorOfRfc7636(): void
     {
         $request = self::pkce('dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk');

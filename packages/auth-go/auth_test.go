@@ -1,6 +1,7 @@
 package auth_test
 
 import (
+	"context"
 	"errors"
 	"go.zitadel.com/auth/failure"
 	"io"
@@ -18,6 +19,7 @@ import (
 	"go.zitadel.com/auth/authorize"
 	"go.zitadel.com/auth/config"
 	"go.zitadel.com/auth/credential"
+	"go.zitadel.com/auth/dialect"
 	"go.zitadel.com/auth/guard"
 	"go.zitadel.com/auth/permission"
 	"go.zitadel.com/auth/session"
@@ -120,10 +122,10 @@ func TestProtectedAPI(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, err := a.Can(t.Context(), p, permission.Role("admin")); err != nil || !got.Allowed {
+	if got, err := a.Decide(t.Context(), p, permission.Role("admin")); err != nil || !got.Allowed {
 		t.Fatal(got, err)
 	}
-	if got, err := a.CanAll(t.Context(), p, permission.Action("view"), []permission.ZitadelObjectRef{{Type: "d", ID: "1"}}); err == nil || got[0].Allowed {
+	if got, err := a.DecideAll(t.Context(), p, permission.Action("view"), []permission.ZitadelObjectRef{{Type: "d", ID: "1"}}); err == nil || got[0].Allowed {
 		t.Fatal("no decider", got)
 	}
 	stepUp, err := a.Guards().StepUp(authorize.ZitadelAssurance{MFA: true})
@@ -132,6 +134,68 @@ func TestProtectedAPI(t *testing.T) {
 	}
 	if err := a.Close(t.Context()); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// caller is an admin of acme, as a protected API sees one.
+func caller(t *testing.T, issuer *testkit.ZitadelFakeIssuer, a *auth.ZitadelAuth) dialect.ZitadelPrincipal {
+	t.Helper()
+	api, err := a.Resource("https://orders.example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	user := testkit.NewFakeUser("ada", testkit.WithTeam("acme"), testkit.WithRole("admin"))
+	token, _ := credential.NewAccessToken(issuer.Token(user, "https://orders.example.com"))
+	p, err := api.Verify(t.Context(), token)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+// firstObject allows the object with the ID 1 only.
+type firstObject struct{}
+
+func (firstObject) Decide(_ context.Context, questions []permission.ZitadelQuestion) ([]permission.ZitadelAnswer, error) {
+	answers := make([]permission.ZitadelAnswer, len(questions))
+	for i, q := range questions {
+		answers[i].Allowed = q.Object != nil && q.Object.ID == "1"
+	}
+	return answers, nil
+}
+
+func TestCanAnswersABoolean(t *testing.T) {
+	t.Parallel()
+	_, issuer, a := serve(t)
+	p := caller(t, issuer, a)
+	if ok, err := a.Can(t.Context(), p, permission.Role("admin")); err != nil || !ok {
+		t.Fatal(ok, err)
+	}
+	if ok, err := a.Can(t.Context(), p, permission.Role("owner")); err != nil || ok {
+		t.Fatal(ok, err)
+	}
+	if ok, err := a.Can(t.Context(), p, permission.Action("view")); err == nil || ok {
+		t.Fatal("no decider", ok, err)
+	}
+}
+
+func TestCanAllIsTrueOnlyWhenEveryObjectIsAllowed(t *testing.T) {
+	t.Parallel()
+	_, issuer, a := serve(t, auth.WithDecider(firstObject{}))
+	p := caller(t, issuer, a)
+	one := permission.ZitadelObjectRef{Type: "d", ID: "1"}
+	two := permission.ZitadelObjectRef{Type: "d", ID: "2"}
+	for _, c := range []struct {
+		objects []permission.ZitadelObjectRef
+		want    bool
+	}{
+		{[]permission.ZitadelObjectRef{one}, true},
+		{[]permission.ZitadelObjectRef{one, two}, false},
+		{nil, true},
+	} {
+		if ok, err := a.CanAll(t.Context(), p, permission.Action("view"), c.objects); err != nil || ok != c.want {
+			t.Fatal(c.objects, ok, err)
+		}
 	}
 }
 

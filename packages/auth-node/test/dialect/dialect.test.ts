@@ -1,15 +1,10 @@
-import { readFileSync } from "node:fs";
 import { ZitadelAccessToken } from "../../src/credential/credential.ts";
 import { ZitadelRole, ZitadelTeamId } from "../../src/identifier/identifier.ts";
 import { ZitadelJwt } from "../../src/jose/jose.ts";
 import { fakeSigner } from "../../src/testkit/fakes.ts";
 import { checkExpectation, ZitadelV4Dialect, ZitadelV5Dialect } from "../../src/dialect/dialect.ts";
 import { ZitadelScope } from "../../src/identifier/identifier.ts";
-
-const vectors = <T>(name: string): T =>
-  JSON.parse(
-    readFileSync(new URL(`../../../auth-testdata/vectors/${name}.json`, import.meta.url), "utf8"),
-  ) as T;
+import { vectorFile as vectors, ran } from "../node/vectors.ts";
 
 interface RoleCase {
   name: string;
@@ -153,29 +148,37 @@ describe("AnIntrospectedMachineIsNotAUser", () => {
   });
 });
 
-describe("RoleVectors", () => {
-  it.each(vectors<{ cases: RoleCase[] }>("roles").cases)("$name", (one) => {
-    const dialect = one.dialect === "v5" ? new ZitadelV5Dialect() : new ZitadelV4Dialect();
-    const principal = dialect.principal(one.claims);
-    expect({ kind: principal.kind, team: principal.team ?? "" }).toEqual({
-      kind: one.kind,
-      team: one.team,
-    });
-    const roles = principal.roles().map(String);
-    expect([...roles].sort()).toEqual(Object.keys(one.roles).sort());
-    for (const [role, teams] of Object.entries(one.roles)) {
-      for (const team of teams) {
-        expect(principal.hasRole(ZitadelRole.from(role), ZitadelTeamId.from(team))).toBe(true);
-      }
-    }
-  });
+const roles = vectors<{ cases: RoleCase[] }>("roles").cases;
 
-  it.each(vectors<{ cases: RoleCase[] }>("roles").cases)("$name has no other role", (one) => {
-    const principal = (one.dialect === "v5" ? v5 : v4).principal(one.claims);
-    for (const team of Object.values(one.roles).flat()) {
-      for (const role of principal.roles(ZitadelTeamId.from(team))) {
-        expect(one.roles[String(role)]).toContain(team);
+describe("RoleVectors", () => {
+  it.each(roles)(
+    "$name",
+    ran(roles, (one) => {
+      const dialect = one.dialect === "v5" ? new ZitadelV5Dialect() : new ZitadelV4Dialect();
+      const principal = dialect.principal(one.claims);
+      expect({ kind: principal.kind, team: principal.team ?? "" }).toEqual({
+        kind: one.kind,
+        team: one.team,
+      });
+      const roles = principal.roles().map(String);
+      expect([...roles].sort()).toEqual(Object.keys(one.roles).sort());
+      for (const [role, teams] of Object.entries(one.roles)) {
+        for (const team of teams) {
+          expect(principal.hasRole(ZitadelRole.from(role), ZitadelTeamId.from(team))).toBe(true);
+        }
       }
-    }
-  });
+    }),
+  );
+
+  it.each(roles)(
+    "$name has no other role",
+    ran(roles, (one) => {
+      const principal = (one.dialect === "v5" ? v5 : v4).principal(one.claims);
+      for (const team of Object.values(one.roles).flat()) {
+        for (const role of principal.roles(ZitadelTeamId.from(team))) {
+          expect(one.roles[String(role)]).toContain(team);
+        }
+      }
+    }),
+  );
 });

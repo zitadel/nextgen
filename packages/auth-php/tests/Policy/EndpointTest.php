@@ -154,10 +154,8 @@ final class EndpointTest extends McpTestCase
         foreach (self::shared() as $name => $row) {
             yield 'case: ' . self::named($name, $row) => [static fn(self $t) => $t->answersAsTheSharedVectors(...$row)];
         }
-        $rules = Vectors::file('mcp')['malformedRules'] ?? null;
-        self::assertIsArray($rules);
-        foreach ($rules as $rule) {
-            yield 'malformed: ' . json_encode($rule) => [static fn(self $t) => $t->neverReadsTheRule($rule)];
+        foreach (Vectors::values('mcp', 'malformedRules') as $at => [$rule]) {
+            yield 'malformed: ' . json_encode($rule) . ' ' . $at => [static fn(self $t) => $t->neverReadsTheRule($rule)];
         }
     }
 
@@ -369,9 +367,8 @@ final class EndpointTest extends McpTestCase
     /** @return iterable<string, array{\Closure(self): void}> */
     public static function sharedURIVectorsCases(): iterable
     {
-        $uris = self::map(Vectors::file('mcp_gate')['uris'] ?? null);
-        foreach (self::entries($uris['cases'] ?? null) as $at => $case) {
-            yield $at . ': ' . Vectors::text($case['uri']) => [static fn(self $t) => $t->readsAsTheVector($case)];
+        foreach (Vectors::cases('mcp_gate', 'uris.cases') as $at => [$case]) {
+            yield Vectors::text($case['uri']) . ' ' . $at => [static fn(self $t) => $t->readsAsTheVector($case)];
         }
     }
 
@@ -425,8 +422,8 @@ final class EndpointTest extends McpTestCase
     /** @return iterable<string, array{\Closure(self): void}> */
     public static function aCallerWithoutATokenReadsAndEndsItsSessionCases(): iterable
     {
-        foreach (self::entries(Vectors::file('mcp_gate')['streams'] ?? null) as $at => $case) {
-            yield $at . ': ' . Vectors::text($case['method']) . ' ' . json_encode([$case['opener'], $case['caller']]) => [static fn(self $t) => $t->readsAndEndsAsTheVector($case)];
+        foreach (Vectors::cases('mcp_gate', 'streams') as $at => [$case]) {
+            yield Vectors::text($case['method']) . ' ' . json_encode([$case['opener'], $case['caller']]) . ' ' . $at => [static fn(self $t) => $t->readsAndEndsAsTheVector($case)];
         }
     }
 

@@ -222,11 +222,12 @@ mod jwt_vectors {
         );
         let audience = vectors["audience"].as_str().unwrap().parse().unwrap();
         let want = ZitadelExpectation::new(issuer, [audience]).unwrap();
-        for case in vectors["cases"].as_array().unwrap() {
+        for case in crate::vectors::cases("jwt.json", "cases") {
             let token = ZitadelAccessToken::new(case["token"].as_str().unwrap());
             let checked = verifier.verify(&token, &want).await;
             let code = checked.err().map(|e| e.code().as_str());
             assert_eq!(code, case["error"].as_str(), "{}", case["name"]);
+            case.passed();
         }
     }
 

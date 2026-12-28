@@ -15,7 +15,10 @@ async fn an_agent_logs_in_before_it_calls_an_mcp_server() {
     })
     .await;
     let address = serve_mcp(&mut app);
-    let client = ZitadelMcpClient::new(&app.auth).unwrap();
+    let client = ZitadelMcpClient::new(&app.auth)
+        .unwrap()
+        .app_client_servers([address.trim_end_matches("/mcp")])
+        .unwrap();
     let refused = client.connect(&address, "ada").await.err().unwrap();
     let ZitadelAuthError::LoginRequired {
         login_url: Some(login),

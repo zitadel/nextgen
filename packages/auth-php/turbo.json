@@ -14,8 +14,8 @@
     },
     "test": {
       "dependsOn": ["test-laravel", "test-symfony"],
-      "outputs": [],
-      "command": ["composer", "test"],
+      "outputs": ["test-output/vectors.txt"],
+      "command": ["node", "../auth-testdata/record.mjs", "composer", "test"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/auth-testdata/**"]
     },
     "spec": {

@@ -185,12 +185,16 @@ mux.Handle("/.well-known/", endpoint)
 A tool handler reads the caller with `policy.CallerFrom`. A program connects to another MCP server with a client. The error holds the address of the login page when the user must log in.
 
 ```go
-client, err := client.NewClient(a, client.WithRedirectURL("https://app.example.com/mcp/callback"))
+client, err := client.NewClient(a,
+	client.WithRedirectURL("https://app.example.com/mcp/callback"),
+	client.WithAppClientServers("https://tools.example.com"))
 if err != nil {
 	return err
 }
 web, err := client.Connect(ctx, "https://tools.example.com/mcp", "user-1")
 ```
+
+The client uses the client ID and credential of your application only for the MCP servers whose origins `client.WithAppClientServers` lists. Without it, and without `client.WithRegistrations`, it uses them for no server.
 
 ## Sessions and logout
 
@@ -237,7 +241,7 @@ mux.Handle("/", guard.Middleware(a.Guards().Login())(handler))
 
 The application serves the login page itself, at `LoginPath` (default `/login`), with the web components. Do not protect that page with the login guard: it answers 500. Protect it with `a.Guards().SignedOut("/")`, which sends a signed-in user away unless the query has work to finish (`auth_request`, `flow`, or a `flow_purpose` of `profiling`, `reauth` or `link_account`).
 
-- The login guard sends a page load without a session to the login page, with `next`, `account_name`, `flow_purpose` and `team_id`. `guard.WithSignIn` sets the last three for one guard. A write without a session gets 401.
+- The login guard sends a page load without a session to the login page, with `next`, `account_name`, `flow_purpose` and `team_id`. `LoginWithSignIn` sets the last three for one guard. A write without a session gets 401.
 - When the server cannot be asked, the guard answers 503 and keeps the cookie. Public pages still render. The signed-out guard lets the request pass.
 - The session names the user with `Identifier`, `IdentifierProperty` and `Display`. Show `Display`, else `Identifier`, else `UserID`.
 - `a.Me(ctx)` reads the own data of the user: `Profile`, `UserSchema`, `SessionDetails`, `Sessions`, `Passkeys`, `IdentityLinks`, `Consents`, `PasswordState`, `AccessTokens` and `Teams`. Each returns the JSON document of the server.
@@ -260,12 +264,14 @@ a, err := auth.New(cfg, auth.WithSessionSource(hosted))
 
 ```go
 caller, _ := guard.PrincipalFrom(r.Context())
-answer, err := a.Can(ctx, caller, permission.Role("admin"))
-if err != nil || !answer.Allowed {
+allowed, err := a.Can(ctx, caller, permission.Role("admin"))
+if err != nil || !allowed {
 	http.Error(w, "forbidden", http.StatusForbidden)
 	return nil
 }
 ```
+
+`Can` and `CanAll` answer with a boolean; `CanAll` is true only when every object is allowed. `Decide` and `DecideAll` give the whole answer, with the reason. An error always means no.
 
 Roles and scopes come from the token. For rules about single objects, use a policy engine that speaks AuthZEN.
 
@@ -347,7 +353,7 @@ Options of `auth.New`:
 - `WithAllowedPrivateHosts(prefixes ...netip.Prefix)`
 - `WithDecorator(decorate func(ZitadelParts) ZitadelParts)`
 
-Options of the built-in guards include `WithSignIn(o config.ZitadelSignInOptions)`.
+A guard refuses an option that it does not use with `config_invalid`.
 
 Options of the hosted login:
 
@@ -391,7 +397,7 @@ Options of `guard.Refuse`, in your own guard:
 - `WithProblem(p failure.ZitadelProblem)`
 - `WithCause(err error)`
 
-Options of `a.Can` and `Guards().Permission`:
+Options of `a.Can`, `a.Decide` and `Guards().Permission`:
 
 - `WithTeam(team identifier.ZitadelTeamID)`
 - `WithObject(object ZitadelObjectRef)`
@@ -439,6 +445,7 @@ Options of `token.Client` and `client.NewClient`:
 - `WithProof(sender proof.ZitadelProofSender)`
 - `WithBaseTransport(base http.RoundTripper)`
 - `WithRegistrations(r ...ZitadelRegistration)`
+- `WithAppClientServers(origins ...string)` (the MCP servers that the client ID and credential of the application may be used for. None by default.)
 - `WithStore(s ZitadelTokenStore)`
 - `WithRedirectURL(address string)`
 - `WithLoginScopes(scopes ...identifier.ZitadelScope)`

@@ -81,12 +81,13 @@ fn open_shared_vectors() {
     let vectors = crate::vectors::load("cookie.json");
     let text = |v: &serde_json::Value| v.as_str().unwrap().to_owned();
     let sealer = sealer(&[ZitadelSecret::new(text(&vectors["secret"]))]);
-    let cases = vectors["cases"].as_array().unwrap();
+    let cases = crate::vectors::cases("cookie.json", "cases");
     assert_ne!(cases.len(), 0);
     for case in cases {
         let opened = sealer
             .open(&text(&case["purpose"]), &text(&case["sealed"]))
             .unwrap();
         assert_eq!(opened, text(&case["plaintext"]).into_bytes());
+        case.passed();
     }
 }

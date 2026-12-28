@@ -225,7 +225,7 @@ More: [web components](docs/web-components.md).
 
 ## Permissions
 
-`auth.can` answers from the roles and scopes of the token.
+`auth.can` answers `true` or `false` from the roles and scopes of the token, and `auth.canAll` is `true` only when the answer is `true` for every object. `auth.decide` and `auth.decideAll` return the whole answers.
 
 ```ts
 import type { ZitadelAuth } from "@zitadel/auth";
@@ -362,7 +362,7 @@ The library reads no other variable. `ZITADEL_SIGNING_KEY` in the examples is a 
 | `proofs` | Extra proofs. Each one must pass. |
 | `problemDetails` | Answer with problem details (RFC 9457). |
 
-`guards.login` takes `signIn`, and `guards.signedOut` takes the path for signed-in users. `guards.reject`, `guards.role` and `guards.scope` take `callers`, `expectation` and `problemDetails`. `guards.reject` also takes `proofs`, with the public `address` of the API and its `checkers`. `guards.role` also takes `team`. `guards.actor` takes `allowed`.
+`guards.login` takes `signIn`, and `guards.signedOut` takes the path for signed-in users. `guards.reject`, `guards.role` and `guards.scope` take `callers`, `expectation` and `problemDetails`. `guards.reject` also takes `proofs`, with the public `address` of the API and its `checkers`. `guards.role` also takes `team`. `guards.actor` takes `allowed`. `guards.role` and `guards.scope` take `problemDetails` only with `callers`, `expectation` or `proofs`. A guard refuses an option that it would not read with `config_invalid`, such as `signIn` outside the hosted mode.
 
 `ZitadelRemoteVerifier` takes `cacheForSeconds` and `dialect`, and it needs `exp` in each introspection answer. `ZitadelHttpSignatureChecker` takes `clock`, `maxAgeSeconds` and `replay` (on by default, `false` turns it off). `ZitadelHttpSignatureSender` takes `clock` and `tag`. `ZitadelDPoPChecker` takes `algorithms`, `windowSeconds`, `nonce`, `allowBearer` and `clock` (see [stolen token protection](docs/stolen-token-protection.md)). `ZitadelDPoPSender` takes `clock`. `ZitadelWebhookVerifier` takes `toleranceSeconds`, `bodyLimit`, `decrypter`, `replay` and `keys`.
 
@@ -394,7 +394,7 @@ The library reads no other variable. `ZITADEL_SIGNING_KEY` in the examples is a 
 | `authzen` | Address of an AuthZEN decision point, with the default settings. Give this or `decider`. |
 | `expressionEvaluator` | Fills mapping expressions. |
 
-`ZitadelMcpClient` takes `registrations`, `store`, `redirectUrl`, `scopes`, `allowedIssuers`, `maxStepUps` and `serverScopes` (by default every scope of a server but the reserved `urn:zitadel:`, `team:` and `idp:` ones).
+`ZitadelMcpClient` takes `appClientServers`, `registrations`, `store`, `redirectUrl`, `scopes`, `allowedIssuers`, `maxStepUps` and `serverScopes` (by default every scope of a server but the reserved `urn:zitadel:`, `team:` and `idp:` ones).
 
 ### AuthZEN
 

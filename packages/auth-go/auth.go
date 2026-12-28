@@ -436,8 +436,15 @@ func (a *ZitadelAuth) Resource(address identifier.ZitadelResourceURL, opts ...re
 	return resource.NewProtectedResource(parts, address, opts...)
 }
 
-// Can answers one question about a caller.
-func (a *ZitadelAuth) Can(ctx context.Context, p dialect.ZitadelPrincipal, subject permission.ZitadelSubject, opts ...permission.ZitadelQuestionOption) (permission.ZitadelAnswer, error) {
+// Can reports whether the caller is allowed. An error gives false. Decide gives
+// the whole answer.
+func (a *ZitadelAuth) Can(ctx context.Context, p dialect.ZitadelPrincipal, subject permission.ZitadelSubject, opts ...permission.ZitadelQuestionOption) (bool, error) {
+	answer, err := a.Decide(ctx, p, subject, opts...)
+	return err == nil && answer.Allowed, err
+}
+
+// Decide answers one question about a caller, with the reason.
+func (a *ZitadelAuth) Decide(ctx context.Context, p dialect.ZitadelPrincipal, subject permission.ZitadelSubject, opts ...permission.ZitadelQuestionOption) (permission.ZitadelAnswer, error) {
 	q := permission.ZitadelQuestion{Principal: p, Subject: subject}
 	for _, o := range opts {
 		o(&q)
@@ -446,8 +453,18 @@ func (a *ZitadelAuth) Can(ctx context.Context, p dialect.ZitadelPrincipal, subje
 	return answers[0], err
 }
 
-// CanAll answers the same question for many objects, in the same order.
-func (a *ZitadelAuth) CanAll(ctx context.Context, p dialect.ZitadelPrincipal, subject permission.ZitadelSubject, objects []permission.ZitadelObjectRef) ([]permission.ZitadelAnswer, error) {
+// CanAll reports whether the caller is allowed for every object, which is true
+// for an empty list. An error gives false.
+func (a *ZitadelAuth) CanAll(ctx context.Context, p dialect.ZitadelPrincipal, subject permission.ZitadelSubject, objects []permission.ZitadelObjectRef) (bool, error) {
+	answers, err := a.DecideAll(ctx, p, subject, objects)
+	if err != nil {
+		return false, err
+	}
+	return !slices.ContainsFunc(answers, func(answer permission.ZitadelAnswer) bool { return !answer.Allowed }), nil
+}
+
+// DecideAll answers the same question for many objects, in the same order.
+func (a *ZitadelAuth) DecideAll(ctx context.Context, p dialect.ZitadelPrincipal, subject permission.ZitadelSubject, objects []permission.ZitadelObjectRef) ([]permission.ZitadelAnswer, error) {
 	questions := make([]permission.ZitadelQuestion, len(objects))
 	for i := range objects {
 		object := objects[i]

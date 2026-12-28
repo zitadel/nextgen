@@ -122,6 +122,18 @@ function samePath(one: string, other: string): boolean {
   return one.replace(/\/+$/, "") === other.replace(/\/+$/, "");
 }
 
+// Refuses an option that the guard would not read, so that it never looks as if
+// it were checked.
+function only(options: object, used: readonly string[]): void {
+  for (const [field, value] of Object.entries(options)) {
+    if (value !== undefined && !used.includes(field)) {
+      throw new ZitadelAuthError("config_invalid", { field });
+    }
+  }
+}
+
+const rejectOptions = ["callers", "expectation", "proofs", "problemDetails"] as const;
+
 // A guard that would redirect a page to itself.
 function loop(field: string): ZitadelGuardResult {
   const cause = new ZitadelAuthError("config_invalid", { field });
@@ -141,11 +153,15 @@ export class ZitadelLoginGuard implements ZitadelGuard {
 
   /**
    * `signIn` replaces the sign-in options of the settings in the hosted mode.
+   *
+   * @throws ZitadelAuthError `config_invalid` for `signIn` outside that mode
    */
   constructor(
     parts: ZitadelGuardParts,
     options: { readonly signIn?: ZitadelSignInOptions | undefined } = {},
   ) {
+    // Only the login page of the hosted mode reads the sign-in options.
+    only(options, parts.loginPath === undefined ? [] : ["signIn"]);
     this.#parts = options.signIn === undefined ? parts : { ...parts, signIn: options.signIn };
   }
 
@@ -319,6 +335,7 @@ export class ZitadelRejectGuard implements ZitadelGuard {
   readonly #options: ZitadelRejectOptions;
 
   constructor(parts: ZitadelGuardParts, options: ZitadelRejectOptions = {}) {
+    only(options, rejectOptions);
     this.#parts = parts;
     this.#options = options;
     this.#callers = options.callers ?? ["user"];
@@ -517,11 +534,15 @@ export class ZitadelPermissionGuard implements ZitadelGuard {
       readonly team?: ZitadelTeamId | undefined;
     } = {},
   ) {
-    if (
-      !permissions.canAnswer(subject.kind) ||
-      (options.object !== undefined && subject.kind !== "action")
-    ) {
+    only(options, ["object", "team"]);
+    if (!permissions.canAnswer(subject.kind)) {
       throw new ZitadelAuthError("config_invalid", { field: "decider" });
+    }
+    if (options.object !== undefined && subject.kind !== "action") {
+      throw new ZitadelAuthError("config_invalid", { field: "object" });
+    }
+    if (options.team !== undefined && !permissions.readsTeam(subject.kind)) {
+      throw new ZitadelAuthError("config_invalid", { field: "team" });
     }
     inners.set(this, first);
     this.#first = first;
@@ -638,6 +659,7 @@ export class ZitadelActorGuard implements ZitadelGuard {
     first: ZitadelGuard,
     options: { readonly allowed?: readonly ZitadelUserId[] | undefined } = {},
   ) {
+    only(options, ["allowed"]);
     inners.set(this, first);
     this.#first = first;
     this.#allowed = options.allowed ?? [];
@@ -758,10 +780,12 @@ export class ZitadelGuards {
     role: ZitadelRole,
     options: ZitadelRejectOptions & { readonly team?: ZitadelTeamId | undefined } = {},
   ): ZitadelGuard {
+    only(options, [...rejectOptions, "team"]);
     return this.#permission(role, options);
   }
 
   scope(scope: ZitadelScope, options: ZitadelRejectOptions = {}): ZitadelGuard {
+    only(options, rejectOptions);
     return this.#permission(scope, options);
   }
 
@@ -793,7 +817,12 @@ export class ZitadelGuards {
       options.callers !== undefined ||
       options.expectation !== undefined ||
       options.proofs !== undefined;
-    const first = api ? this.reject(options) : this.login();
-    return new ZitadelPermissionGuard(first, this.#parts.permissions, subject, options);
+    const { object, team, ...rest } = options;
+    // A login guard sends no problem details.
+    if (!api) {
+      only(rest, []);
+    }
+    const first = api ? this.reject(rest) : this.login();
+    return new ZitadelPermissionGuard(first, this.#parts.permissions, subject, { object, team });
   }
 }

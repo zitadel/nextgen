@@ -14,7 +14,6 @@ use Zitadel\Auth\Credential\ZitadelSecret;
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
 use Zitadel\Auth\Identifier\ZitadelClientId;
 use Zitadel\Auth\Identifier\ZitadelProjectId;
-use Zitadel\Auth\Internal\Json;
 use Zitadel\Auth\Tests\Vectors;
 use Zitadel\Auth\ZitadelAuthOptions;
 
@@ -234,11 +233,10 @@ final class ConfigTest extends TestCase
 
     public function testLoginPathVectors(): void
     {
-        $paths = Json::map(Vectors::file('hosted')['loginPaths']) ?? [];
-        foreach (Json::strings($paths['valid'] ?? null) as $path) {
+        foreach (Vectors::eachText('hosted', 'loginPaths.valid') as $path) {
             self::assertSame($path, self::withLoginPath($path)->loginPath);
         }
-        foreach (Json::strings($paths['invalid'] ?? null) as $path) {
+        foreach (Vectors::eachText('hosted', 'loginPaths.invalid') as $path) {
             // An empty setting means the default.
             if ($path === '') {
                 self::assertNull(ZitadelAuthConfig::parseLocalPath($path));
@@ -254,17 +252,15 @@ final class ConfigTest extends TestCase
 
     public function testSignInOptionVectors(): void
     {
-        $options = Json::map(Vectors::file('hosted')['signInOptions']) ?? [];
-        $build = static function (mixed $case): ZitadelSignInOptions {
-            $case = Json::map($case) ?? [];
+        $build = static function (array $case): ZitadelSignInOptions {
             $text = static fn(string $name): ?string => isset($case[$name]) ? Vectors::text($case[$name]) : null;
 
             return new ZitadelSignInOptions($text('accountName'), $text('flowPurpose'), $text('teamId'));
         };
-        foreach (is_array($options['valid'] ?? null) ? $options['valid'] : [] as $case) {
+        foreach (Vectors::each('hosted', 'signInOptions.valid') as $case) {
             self::assertInstanceOf(ZitadelSignInOptions::class, $build($case));
         }
-        foreach (is_array($options['invalid'] ?? null) ? $options['invalid'] : [] as $case) {
+        foreach (Vectors::each('hosted', 'signInOptions.invalid') as $case) {
             try {
                 self::fail('Accepted: ' . var_export($build($case), true));
             } catch (ZitadelConfigInvalidException $e) {

@@ -20,6 +20,7 @@ import (
 	"go.zitadel.com/auth"
 	"go.zitadel.com/auth/authzen"
 	"go.zitadel.com/auth/identifier"
+	"go.zitadel.com/auth/internal/vectors"
 	"go.zitadel.com/auth/permission"
 	"go.zitadel.com/auth/policy"
 	"go.zitadel.com/auth/testkit"
@@ -225,25 +226,34 @@ func TestAtMost100PagesAreRead(t *testing.T) {
 func TestSharedVisibilityVectors(t *testing.T) {
 	t.Parallel()
 	v := loadEndpointVectors(t)
+	entries := map[string]mcp.Meta{}
+	for name, rule := range v.Visibility.Entries {
+		entries[name] = ruleMeta(rule)
+	}
+	worlds := map[bool]world{}
 	for _, everyone := range []bool{false, true} {
-		entries := map[string]mcp.Meta{}
-		for name, rule := range v.Visibility.Entries {
-			entries[name] = ruleMeta(rule)
-		}
-		w := guardedEntries(t, entries, policy.WithVisibleToEveryone(everyone))
-		tokens := v.tokens(w)
-		for _, c := range v.Visibility.Lists {
-			if c.VisibleToEveryone != everyone {
-				continue
-			}
-			expectLists(t, w, tokens[c.Caller], c.Names)
-		}
-		for _, c := range v.Visibility.Calls {
-			if res, out := w.send(t, tokens[c.Caller], call(c.Name, "")); res.StatusCode != c.Status {
+		worlds[everyone] = guardedEntries(t, entries, policy.WithVisibleToEveryone(everyone))
+	}
+	type listCase struct {
+		VisibleToEveryone bool
+		Caller            string
+		Names             []string
+	}
+	vectors.Each(t, "mcp_gate.json", "visibility.lists", func(t *testing.T, c listCase) {
+		w := worlds[c.VisibleToEveryone]
+		expectLists(t, w, token(t, v.tokens(w), c.Caller), c.Names)
+	})
+	type callCase struct {
+		Caller, Name string
+		Status       int
+	}
+	vectors.Each(t, "mcp_gate.json", "visibility.calls", func(t *testing.T, c callCase) {
+		for everyone, w := range worlds {
+			if res, out := w.send(t, token(t, v.tokens(w), c.Caller), call(c.Name, "")); res.StatusCode != c.Status {
 				t.Error(everyone, c.Caller, c.Name, res.StatusCode, out)
 			}
 		}
-	}
+	})
 }
 
 func ruleMeta(rule map[string]any) mcp.Meta {
@@ -313,17 +323,13 @@ func guardedEntries(t *testing.T, entries map[string]mcp.Meta, opts ...policy.Zi
 
 func TestSharedMalformedVisibilityIsRefused(t *testing.T) {
 	t.Parallel()
-	rules := map[string]mcp.Meta{}
-	for i, rule := range loadEndpointVectors(t).Visibility.Malformed {
-		rules[fmt.Sprintf("malformed%d", i)] = mcp.Meta{policy.AccessKey: rule}
-	}
-	w := serveRules(t, rules)
-	ada := w.issuer.Token(testkit.NewFakeUser("ada"), identifier.ZitadelResourceURL(w.api))
-	for name := range rules {
-		if res, out := w.send(t, ada, call(name, "")); res.StatusCode != http.StatusInternalServerError {
-			t.Error(name, res.StatusCode, out)
+	vectors.Each(t, "mcp_gate.json", "visibility.malformed", func(t *testing.T, rule map[string]any) {
+		w := serveRules(t, map[string]mcp.Meta{"malformed": {policy.AccessKey: rule}})
+		ada := w.issuer.Token(testkit.NewFakeUser("ada"), identifier.ZitadelResourceURL(w.api))
+		if res, out := w.send(t, ada, call("malformed", "")); res.StatusCode != http.StatusInternalServerError {
+			t.Error(rule, res.StatusCode, out)
 		}
-	}
+	})
 }
 
 func TestSharedPolicyVisibilityVectors(t *testing.T) {
@@ -338,19 +344,27 @@ func TestSharedPolicyVisibilityVectors(t *testing.T) {
 			}}}))
 		}
 	}
-	for _, c := range v.Policy.AnonymousLists {
+	type listCase struct {
+		VisibleToEveryone bool
+		Names             []string
+	}
+	type callCase struct {
+		Name   string
+		Status int
+	}
+	vectors.Each(t, "mcp_gate.json", "policy.anonymousLists", func(t *testing.T, c listCase) {
 		p := &recording{}
 		w := guardedEntries(t, entries, policy.WithDecider(p), policy.WithVisibleToEveryone(c.VisibleToEveryone))
 		expectLists(t, w, "", c.Names)
-		for _, answer := range v.Policy.AnonymousCalls {
+		vectors.Each(t, "mcp_gate.json", "policy.anonymousCalls", func(t *testing.T, answer callCase) {
 			if res, out := w.send(t, "", call(answer.Name, "")); res.StatusCode != answer.Status {
 				t.Error(answer.Name, res.StatusCode, out)
 			}
-		}
+		})
 		if len(p.seen) != 0 {
 			t.Error("the policy was asked about a caller without a token", p.seen)
 		}
-	}
+	})
 }
 
 // joined puts the keys of several _meta values into one.

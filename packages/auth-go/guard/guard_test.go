@@ -1,16 +1,24 @@
 package guard_test
 
 import (
+	"context"
 	"go.zitadel.com/auth/login"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
+	"go.zitadel.com/auth/authorize"
+	"go.zitadel.com/auth/credential"
 	"go.zitadel.com/auth/dialect"
 	"go.zitadel.com/auth/failure"
 	"go.zitadel.com/auth/guard"
+	"go.zitadel.com/auth/internal/vectors"
+	"go.zitadel.com/auth/resource"
+	"go.zitadel.com/auth/session"
 	"go.zitadel.com/auth/testkit"
 )
 
@@ -43,6 +51,81 @@ func TestResults(t *testing.T) {
 			t.Error(name, w.Code)
 		}
 	}
+	vectors.Each(t, "errors.json", "codes", func(t *testing.T, c codeCase) {
+		sessions := guard.NewGuards(guard.ZitadelGuardParts{
+			Sessions: session.NewSessions(failing{err: failure.New(c.Code)}, nil, time.Now, nil),
+			Dialect:  dialect.NewV4(), Clock: time.Now,
+		})
+		w := serve(sessions.Login(), get())
+		retry := ""
+		if c.Guard.RetryAfterSeconds > 0 {
+			retry = strconv.Itoa(c.Guard.RetryAfterSeconds)
+		}
+		if w.Code != c.Guard.Status || w.Header().Get("Retry-After") != retry {
+			t.Error(c.Code, w.Code, w.Header().Get("Retry-After"))
+		}
+		if c.Guard.Challenge == "" {
+			return
+		}
+		w = serve(challenging(t, c.Code), withBearer(get()))
+		if got := w.Header().Get("WWW-Authenticate"); w.Code != c.Guard.Status || !strings.Contains(got, `error="`+c.Guard.Challenge+`"`) {
+			t.Error(c.Code, w.Code, got)
+		}
+	})
+}
+
+type codeCase struct {
+	Code  failure.ZitadelErrorCode
+	Guard struct {
+		Status, RetryAfterSeconds int
+		Challenge                 string
+	}
+}
+
+// failing is a session source and a token verifier that fail with err.
+type failing struct {
+	session.ZitadelUserSessionSource
+	err error
+}
+
+func (f failing) Load(*http.Request) (session.ZitadelUserSession, bool, error) {
+	return session.ZitadelUserSession{}, false, f.err
+}
+
+func (f failing) Verify(context.Context, credential.ZitadelAccessToken, dialect.ZitadelExpectation) (dialect.ZitadelPrincipal, error) {
+	return dialect.ZitadelPrincipal{}, f.err
+}
+
+func withBearer(r *http.Request) *http.Request {
+	r.Header.Set("Authorization", "Bearer at")
+	return r
+}
+
+// challenging is a guard that refuses with this code and a challenge.
+func challenging(t *testing.T, code failure.ZitadelErrorCode) guard.ZitadelGuard {
+	t.Helper()
+	if code == failure.CodeAssuranceRequired {
+		user, err := testkit.NewFakeUser("ada").Session().Principal(dialect.NewV4())
+		if err != nil {
+			t.Fatal(err)
+		}
+		g, err := guard.NewStepUp(parts(), fixed(guard.Proceed(user, nil)), authorize.ZitadelAssurance{MFA: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return g
+	}
+	verifier := failing{err: failure.New(code)}
+	if code == failure.CodePermissionMissing {
+		// The token is good and lacks the scope.
+		verifier.err = nil
+	}
+	api, err := resource.NewProtectedResource(resource.ZitadelResourceParts{Issuer: "https://id.example.com", Local: verifier},
+		"https://api.example.com", resource.WithScopes("orders"), resource.WithCallers(dialect.ZitadelPrincipal{}.Kind()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return api.Guard()
 }
 
 func TestBearerToken(t *testing.T) {

@@ -14,6 +14,8 @@
         "AHostedLogoutEndsTheSessionThroughTheRoute",
         "AHostedStepUpRefuses",
         "AHostedTeamSwitchGoesToTheLoginPage",
+        "CanAllIsTrueOnlyWhenEveryObjectIsAllowed",
+        "CanAnswersABoolean",
         "Configuration",
         "CrossSiteLogoutIsRefused",
         "DecoratorRunsAfterAllOptions",
@@ -152,6 +154,7 @@
         "ActorGuard",
         "AllKeepsTheHeadersOfEveryGuard",
         "BuiltInGuards",
+        "GuardOptionsThatTheGuardDoesNotUseAreRefused",
         "PermissionGuard",
         "SignedOutGuard"
       ]
@@ -483,6 +486,7 @@
     },
     "client": {
       "client": [
+        "AppClientServerVectors",
         "ConnectLogsInAndCallsTheServer",
         "ConnectRefusesPrivateAndPlainAddresses",
         "OnlyPublicAddressesAreDialed",
@@ -504,6 +508,45 @@
         "MemoryTokenStore"
       ]
     }
+  },
+  "vectorData": {
+    "coaz.json#token.aud": "A value of the token that the expressions read.",
+    "cookie.json#purposes": "Names that the parity test of each library compares with its code.",
+    "http_signature.json#jwks.keys": "Keys that verify the cases.",
+    "jwt.json#jwks.keys": "Keys that verify the cases.",
+    "logout.json#jwks.keys": "Keys that verify the cases.",
+    "mcp.json#callers.ada.roles": "A field of a caller that the cases name.",
+    "mcp.json#callers.ada.scopes": "A field of a caller that the cases name.",
+    "mcp.json#callers.boss.roles": "A field of a caller that the cases name.",
+    "mcp.json#callers.boss.scopes": "A field of a caller that the cases name.",
+    "mcp.json#rules.admin.roles": "A field of a rule that the cases use.",
+    "mcp.json#rules.scoped.scopes": "A field of a rule that the cases use.",
+    "mcp.json#resources.doc://secret.roles": "A field of a rule that the cases use.",
+    "mcp.json#resources.todo://secret.roles": "A field of a rule that the cases use.",
+    "mcp.json#prompts.audit.roles": "A field of a rule that the cases use.",
+    "mcp.json#resourceTemplates.todo://item/{id}.roles": "A field of a rule that the cases use.",
+    "mcp_gate.json#callers.ada.roles": "A field of a caller or a rule that the cases use.",
+    "mcp_gate.json#callers.ada.scopes": "A field of a caller or a rule that the cases use.",
+    "mcp_gate.json#callers.boss.roles": "A field of a caller or a rule that the cases use.",
+    "mcp_gate.json#callers.boss.scopes": "A field of a caller or a rule that the cases use.",
+    "mcp_gate.json#visibility.entries.admin.roles": "A field of a caller or a rule that the cases use.",
+    "mcp_gate.json#visibility.entries.admin_shown.roles": "A field of a caller or a rule that the cases use.",
+    "mcp_gate.json#visibility.entries.admin_hidden.roles": "A field of a caller or a rule that the cases use.",
+    "mcp_gate.json#visibility.entries.scoped.scopes": "A field of a caller or a rule that the cases use.",
+    "mcp_gate.json#policy.entries.admin.rule.roles": "A field of a caller or a rule that the cases use.",
+    "mcp_gate.json#policy.entries.admin_shown.rule.roles": "A field of a caller or a rule that the cases use.",
+    "mcp_gate.json#uris.resources.https://tools.example/secret.roles": "A field of a caller or a rule that the cases use.",
+    "mcp_gate.json#uris.resources.note://vault/secret.roles": "A field of a caller or a rule that the cases use.",
+    "mcp_gate.json#uris.resources.file:///docs/admin.roles": "A field of a caller or a rule that the cases use.",
+    "mcp_gate.json#uris.resources.http://tools.example/plain.roles": "A field of a caller or a rule that the cases use.",
+    "mcp_gate.json#uris.resources.https://[::1]/secret.roles": "A field of a caller or a rule that the cases use.",
+    "mcp_gate.json#uris.templates": "Templates that the test registers before it runs uris.cases."
+  },
+  "vectorExceptions": {
+    "go": {},
+    "rust": {},
+    "php": {},
+    "node": {}
   },
   "checked": [
     "go",

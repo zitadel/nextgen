@@ -181,8 +181,78 @@ for (const language of checked) {
   });
 }
 
+// Every list in vectors/*.json is a list of shared cases, unless `vectorData`
+// in layout.json says that it is data. Each library records `file#section/id`
+// in test-output/vectors.txt when a case passes; the id is the `name` of the
+// case, else its index.
+const vectorCases = () => {
+  const folder = new URL("vectors/", import.meta.url);
+  const ids = [];
+  const data = new Set();
+  for (const file of readdirSync(folder).filter((name) => name.endsWith(".json"))) {
+    const walk = (value, section) => {
+      if (Array.isArray(value)) {
+        const list = `${file}#${section}`;
+        if (list in layout.vectorData) {
+          data.add(list);
+        } else {
+          ids.push(...value.map((one, index) => `${list}/${one?.name ?? index}`));
+        }
+      } else if (value !== null && typeof value === "object") {
+        for (const [key, child] of Object.entries(value)) {
+          walk(child, section === "" ? key : `${section}.${key}`);
+        }
+      }
+    };
+    walk(JSON.parse(readFileSync(new URL(file, folder), "utf8")), "");
+  }
+  return { ids, data };
+};
+
+test("every shared case has its own id", () => {
+  const { ids, data } = vectorCases();
+  assert.deepEqual(
+    ids.filter((id, index) => ids.indexOf(id) !== index),
+    [],
+  );
+  assert.deepEqual([...data].sort(), Object.keys(layout.vectorData).sort());
+});
+
+test("every library runs every shared case", () => {
+  const { ids } = vectorCases();
+  const problems = [];
+  for (const language of layout.checked) {
+    const record = new URL(`../auth-${language}/test-output/vectors.txt`, import.meta.url);
+    let ran;
+    try {
+      ran = new Set(readFileSync(record, "utf8").split("\n").filter(Boolean));
+    } catch {
+      problems.push(`${language}: no record, run its test task first`);
+      continue;
+    }
+    const excepted = Object.keys(layout.vectorExceptions[language] ?? {});
+    const covers = (name, id) => id === name || id.startsWith(`${name}/`);
+    problems.push(
+      ...ids
+        .filter((id) => !ran.has(id) && !excepted.some((name) => covers(name, id)))
+        .map((id) => `${language}: does not run ${id}`),
+      ...[...ran].filter((id) => !ids.includes(id)).map((id) => `${language}: unknown ${id}`),
+      ...excepted
+        .filter((name) => !ids.some((id) => covers(name, id) && !ran.has(id)))
+        .map((name) => `${language}: needless exception ${name}`),
+    );
+  }
+  assert.deepEqual(problems, []);
+});
+
 test("every exception has a written reason", () => {
-  const all = [layout.exceptions, layout.missingModules, layout.testExceptions];
+  const all = [
+    layout.exceptions,
+    layout.missingModules,
+    layout.testExceptions,
+    layout.vectorExceptions,
+    { vectorData: layout.vectorData },
+  ];
   for (const reasons of all.flatMap((group) => Object.values(group))) {
     for (const [name, reason] of Object.entries(reasons)) {
       assert.ok(typeof reason === "string" && reason.length > 0, name);

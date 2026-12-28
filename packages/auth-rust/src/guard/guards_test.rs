@@ -407,7 +407,7 @@ fn login_guard(app: &App) -> Arc<dyn ZitadelGuard> {
 }
 
 fn admin_of(team: &str) -> ZitadelPermissionGuard {
-    role("admin").team(team.parse().unwrap())
+    role("admin").team(team.parse().unwrap()).unwrap()
 }
 
 async fn answers(guard: impl ZitadelGuard, user: Option<ZitadelFakeUser>, want: u16) {
@@ -944,6 +944,37 @@ async fn a_reject_guard_checks_proofs() {
     ] {
         assert_eq!(code(outcome), Some("config_invalid"), "{name}");
     }
+}
+
+#[tokio::test]
+async fn guard_options_that_the_guard_does_not_use_are_refused() {
+    let own = App::new(false);
+    let options = ZitadelSignInOptions::new().team_id("acme");
+    let refused = own.auth.guards().login_with(options.clone());
+    assert_eq!(
+        refused.err().map(|e| e.to_string()),
+        Some(ZitadelAuthError::config_invalid("signIn").to_string())
+    );
+    let hosted = Zitadel::answering(401, "{}").auth();
+    assert!(hosted.guards().login_with(options).is_ok());
+
+    let team = || "acme".parse::<ZitadelTeamId>().unwrap();
+    let scoped = permission(a_scope("orders:read"), Some(decider(Allow(true))));
+    assert_eq!(
+        scoped
+            .and_then(|g| g.team(team()))
+            .err()
+            .map(|e| e.to_string()),
+        Some(ZitadelAuthError::config_invalid("team").to_string())
+    );
+    let about = permission(a_scope("orders:read"), Some(decider(Allow(true))));
+    assert!(
+        about
+            .and_then(|g| g.object(order()))
+            .and_then(|g| g.team(team()))
+            .is_ok()
+    );
+    assert!(role("admin").team(team()).is_ok());
 }
 
 /// Proceeds with one header.

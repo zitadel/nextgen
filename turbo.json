@@ -602,8 +602,10 @@
       ]
     },
     "auth#test": {
-      "outputs": [],
+      "outputs": ["test-output/vectors.txt"],
       "command": [
+        "node",
+        "../auth-testdata/record.mjs",
         "go",
         "test",
         "-count=1",

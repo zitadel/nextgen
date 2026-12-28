@@ -27,10 +27,13 @@ use Zitadel\Auth\Internal\Json;
 use Zitadel\Auth\Jose\ZitadelClaims;
 use Zitadel\Auth\Jose\ZitadelJwt;
 use Zitadel\Auth\Testkit\ZitadelFakeIssuer;
+use Zitadel\Auth\Tests\RecordsVectors;
 use Zitadel\Auth\Tests\Vectors;
 
 final class DialectTest extends TestCase
 {
+    use RecordsVectors;
+
     /** @param \Closure(self): void $case */
     #[DataProvider('v4Cases')]
     public function testV4Principal(\Closure $case): void

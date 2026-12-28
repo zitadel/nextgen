@@ -605,15 +605,16 @@ async fn shared_visibility_vectors() {
         let world = entries_world(entries, None, everyone);
         let tokens: BTreeMap<_, _> = tokens(&world, &vectors).await;
         let mut lists = 0;
-        for case in visibility["lists"].as_array().unwrap() {
+        for case in crate::vectors::cases("mcp_gate.json", "visibility.lists") {
             if case["visibleToEveryone"] != everyone {
                 continue;
             }
             lists += 1;
             expect_lists(&world, of(&tokens, &case["caller"]), &case["names"]).await;
+            case.passed();
         }
         assert_eq!(lists, 3);
-        for case in visibility["calls"].as_array().unwrap() {
+        for case in crate::vectors::cases("mcp_gate.json", "visibility.calls") {
             let body = call(case["name"].as_str().unwrap(), &json!({}));
             let (status, text) = world.send(of(&tokens, &case["caller"]), body).await;
             assert_eq!(
@@ -621,14 +622,14 @@ async fn shared_visibility_vectors() {
                 case["status"],
                 "{everyone} {case}: {text}"
             );
+            case.passed();
         }
     }
 }
 
 #[tokio::test]
 async fn shared_malformed_visibility_is_refused() {
-    let vectors = shared();
-    let malformed = vectors["visibility"]["malformed"].as_array().unwrap();
+    let malformed = crate::vectors::cases("mcp_gate.json", "visibility.malformed");
     let todos = Todos::default();
     for (i, rule) in malformed.iter().enumerate() {
         todos.set_tool(&format!("malformed{i}"), ruled(rule));
@@ -639,6 +640,7 @@ async fn shared_malformed_visibility_is_refused() {
         let body = call(&format!("malformed{i}"), &json!({}));
         let (status, text) = world.send(Some(&ada), body).await;
         assert_eq!(status, 500, "{rule}: {text}");
+        rule.passed();
     }
 }
 
@@ -647,16 +649,18 @@ async fn shared_policy_visibility_vectors() {
     let vectors = shared();
     let cases = &vectors["policy"];
     let entries = cases["entries"].as_object().unwrap();
-    for case in cases["anonymousLists"].as_array().unwrap() {
+    for case in crate::vectors::cases("mcp_gate.json", "policy.anonymousLists") {
         let policy = Policy::default();
         let everyone = case["visibleToEveryone"].as_bool().unwrap();
         let world = entries_world(entries, Some(policy.clone()), everyone);
         expect_lists(&world, None, &case["names"]).await;
-        for answer in cases["anonymousCalls"].as_array().unwrap() {
+        for answer in crate::vectors::cases("mcp_gate.json", "policy.anonymousCalls") {
             let body = call(answer["name"].as_str().unwrap(), &json!({}));
             let (status, text) = world.send(None, body).await;
             assert_eq!(u64::from(status), answer["status"], "{answer}: {text}");
+            answer.passed();
         }
         assert!(policy.asked().is_empty(), "{:?}", policy.asked());
+        case.passed();
     }
 }

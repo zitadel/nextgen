@@ -51,14 +51,15 @@ func TestKeyContracts(t *testing.T) {
 	testkit.TestSigner(t, ecSigner(t))
 	var v struct {
 		PrivateKeyPem string
-		Cases         []struct{ Token string }
 	}
 	vectors.Load(t, "jwe.json", &v)
 	decrypter, err := jose.NewPEMDecrypter([]byte(v.PrivateKeyPem))
 	if err != nil {
 		t.Fatal(err)
 	}
-	testkit.TestDecrypter(t, decrypter, []byte(v.Cases[0].Token), []byte("hello"))
+	vectors.One(t, "jwe.json", "cases", "RSA-OAEP-256 with A256GCM", func(t *testing.T, c struct{ Token string }) {
+		testkit.TestDecrypter(t, decrypter, []byte(c.Token), []byte("hello"))
+	})
 }
 
 func TestCredentialAndGrantContracts(t *testing.T) {

@@ -2,7 +2,6 @@ package guard
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"net/url"
 	"reflect"
@@ -51,21 +50,22 @@ type ZitadelGuardParts struct {
 
 type options struct {
 	callers   []dialect.ZitadelPrincipalKind
+	called    bool
 	expect    *dialect.ZitadelExpectation
 	team      identifier.ZitadelTeamID
 	teamGiven bool
-	signIn    *config.ZitadelSignInOptions
 	address   identifier.ZitadelResourceURL
 	proofs    []proof.ZitadelProofChecker
 	proved    bool
 }
 
-// ZitadelGuardOption changes a built-in guard.
+// ZitadelGuardOption changes a reject or a role guard. A guard refuses an
+// option that it does not use with config_invalid.
 type ZitadelGuardOption func(*options)
 
 // WithCallers sets the kinds of caller that pass. The default is users only.
 func WithCallers(kinds ...dialect.ZitadelPrincipalKind) ZitadelGuardOption {
-	return func(o *options) { o.callers = slices.Clone(kinds) }
+	return func(o *options) { o.callers, o.called = slices.Clone(kinds), true }
 }
 
 // WithExpectation sets the issuer and audiences of accepted tokens.
@@ -84,12 +84,6 @@ func WithProofs(address identifier.ZitadelResourceURL, checkers ...proof.Zitadel
 // InTeam asks for a role in this team, not in the active one.
 func InTeam(team identifier.ZitadelTeamID) ZitadelGuardOption {
 	return func(o *options) { o.team, o.teamGiven = team, true }
-}
-
-// WithSignIn replaces the sign-in options of the settings for one login guard
-// of the hosted mode.
-func WithSignIn(o config.ZitadelSignInOptions) ZitadelGuardOption {
-	return func(g *options) { g.signIn = &o }
 }
 
 func read(opts []ZitadelGuardOption) options {
@@ -115,7 +109,7 @@ func sessionResult(p ZitadelGuardParts, r *http.Request) (result ZitadelGuardRes
 			s, found, cookies, err = p.Sessions.Fresh(r)
 		}
 		if err != nil {
-			return Refuse(http.StatusServiceUnavailable, codeOf(err), WithCause(err), WithHeader("Retry-After", "5")), true
+			return Refuse(codeOf(err).HTTPStatus(), codeOf(err), WithCause(err)), true
 		}
 		if !found {
 			return ZitadelGuardResult{cookies: cookies}, false
@@ -152,12 +146,19 @@ func codeOf(err error) failure.ZitadelErrorCode {
 // ZitadelLoginGuard sends users without a session to the login page.
 type ZitadelLoginGuard struct{ parts ZitadelGuardParts }
 
-// NewLogin needs the parts. The option WithSignIn changes its sign-in options.
-func NewLogin(parts ZitadelGuardParts, opts ...ZitadelGuardOption) *ZitadelLoginGuard {
-	if o := read(opts); o.signIn != nil {
-		parts.SignIn = *o.signIn
-	}
+// NewLogin needs the parts.
+func NewLogin(parts ZitadelGuardParts) *ZitadelLoginGuard {
 	return &ZitadelLoginGuard{parts: parts}
+}
+
+// NewLoginWithSignIn replaces the sign-in options of the settings for one login
+// guard. Only the hosted mode reads them, so it needs a login path.
+func NewLoginWithSignIn(parts ZitadelGuardParts, signIn config.ZitadelSignInOptions) (*ZitadelLoginGuard, error) {
+	if parts.LoginPath == "" {
+		return nil, fail.ConfigInvalid("signIn")
+	}
+	parts.SignIn = signIn
+	return NewLogin(parts), nil
 }
 
 // Decide passes a session and redirects a browser that has none.
@@ -211,11 +212,7 @@ func startLogin(p ZitadelGuardParts, r *http.Request, assurance authorize.Zitade
 		ReturnTo: returnTo.String(), Assurance: assurance, Previous: r.Cookies(),
 	})
 	if err != nil {
-		status := http.StatusServiceUnavailable
-		if errors.Is(err, failure.CodeConfigInvalid) {
-			status = http.StatusInternalServerError
-		}
-		return Refuse(status, codeOf(err), WithCause(err))
+		return Refuse(codeOf(err).HTTPStatus(), codeOf(err), WithCause(err))
 	}
 	return Redirect(redirectTo)
 }
@@ -251,6 +248,9 @@ func NewSessionReject(parts ZitadelGuardParts, opts ...ZitadelGuardOption) (*Zit
 
 func newReject(parts ZitadelGuardParts, verifier dialect.ZitadelTokenVerifier, opts []ZitadelGuardOption) (*ZitadelRejectGuard, error) {
 	o := read(opts)
+	if o.teamGiven {
+		return nil, fail.ConfigInvalid("team")
+	}
 	if len(o.callers) == 0 {
 		return nil, fail.ConfigInvalid("callers")
 	}
@@ -518,6 +518,10 @@ func NewPermission(parts ZitadelGuardParts, inner ZitadelGuard, subject permissi
 	if _, action := subject.(permission.ZitadelAction); (action || q.Object != nil) && parts.Decider == nil {
 		return nil, fail.ConfigInvalid("decider")
 	}
+	// A scope is read from the token, which has no teams.
+	if _, scope := subject.(permission.Scope); scope && q.Object == nil && q.Team != "" {
+		return nil, fail.ConfigInvalid("team")
+	}
 	return &ZitadelPermissionGuard{inner: inner, observer: parts.Observer, subject: subject, options: slices.Clone(opts), decider: parts.Decider}, nil
 }
 
@@ -532,8 +536,15 @@ func NewRole(inner ZitadelGuard, role identifier.ZitadelRole, opts ...ZitadelGua
 	if role == "" {
 		return nil, fail.ConfigInvalid("role")
 	}
-	if o.teamGiven && o.team == "" {
+	switch {
+	case o.teamGiven && o.team == "":
 		return nil, fail.ConfigInvalid("team")
+	case o.called:
+		return nil, fail.ConfigInvalid("callers")
+	case o.expect != nil:
+		return nil, fail.ConfigInvalid("expectation")
+	case o.proved:
+		return nil, fail.ConfigInvalid("proofs")
 	}
 	var observer port.ZitadelObserver
 	if part, ok := inner.(*ZitadelLoginGuard); ok {
@@ -680,8 +691,11 @@ type ZitadelGuards struct{ parts ZitadelGuardParts }
 func NewGuards(parts ZitadelGuardParts) *ZitadelGuards { return &ZitadelGuards{parts: parts} }
 
 // Login sends users without a session to the login page.
-func (g *ZitadelGuards) Login(opts ...ZitadelGuardOption) *ZitadelLoginGuard {
-	return NewLogin(g.parts, opts...)
+func (g *ZitadelGuards) Login() *ZitadelLoginGuard { return NewLogin(g.parts) }
+
+// LoginWithSignIn is Login with its own sign-in options, in the hosted mode.
+func (g *ZitadelGuards) LoginWithSignIn(signIn config.ZitadelSignInOptions) (*ZitadelLoginGuard, error) {
+	return NewLoginWithSignIn(g.parts, signIn)
 }
 
 // ZitadelSignedOutGuard keeps signed-in users away from a page for signed-out

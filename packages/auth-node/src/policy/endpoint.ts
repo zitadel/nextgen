@@ -691,7 +691,7 @@ export class ZitadelMcpEndpoint {
           throw error;
         }
         return error.temporary
-          ? this.#response(refuse(503, error.code, { headers: { "retry-after": "1" } }), error.code)
+          ? this.#response(refuse(503, error.code, { headers: { "retry-after": "5" } }), error.code)
           : this.#refuse(401, error.code, { error: "invalid_token" }, scheme);
       }
       const refused = await this.#checkProofs(request, url, body, scheme, principal, added);
@@ -1036,7 +1036,7 @@ export class ZitadelMcpEndpoint {
 
   #unavailable(): Response {
     return this.#response(
-      refuse(503, "server_unavailable", { headers: { "retry-after": "1" } }),
+      refuse(503, "server_unavailable", { headers: { "retry-after": "5" } }),
       "server_unavailable",
     );
   }
@@ -1161,7 +1161,7 @@ export class ZitadelMcpEndpoint {
       return undefined;
     }
     return refusal.status === 503
-      ? this.#response(refuse(503, refusal.code, { headers: { "retry-after": "1" } }), refusal.code)
+      ? this.#response(refuse(503, refusal.code, { headers: { "retry-after": "5" } }), refusal.code)
       : this.#refuse(401, refusal.code, { error: refusal.name }, scheme);
   }
 
@@ -1317,7 +1317,7 @@ export class ZitadelMcpEndpoint {
       return ZitadelAuthError.is(error, "config_invalid")
         ? this.#refuse(500, "config_invalid")
         : this.#response(
-            refuse(503, "server_unavailable", { headers: { "retry-after": "1" } }),
+            refuse(503, "server_unavailable", { headers: { "retry-after": "5" } }),
             "server_unavailable",
           );
     }

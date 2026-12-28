@@ -390,10 +390,7 @@ final class JoseTest extends AuthTestCase
     /** @return iterable<string, array{array<string, mixed>}> */
     public static function refusedKeys(): iterable
     {
-        foreach ((array) Vectors::file('jwt')['refusedKeys'] as $case) {
-            $case = Json::map($case) ?? [];
-            yield Vectors::text($case['name']) => [$case];
-        }
+        yield from Vectors::cases('jwt', 'refusedKeys');
     }
 
     /** @return iterable<string, array{array<string, mixed>}> */

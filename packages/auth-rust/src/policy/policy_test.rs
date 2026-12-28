@@ -162,7 +162,7 @@ mod policy_vectors {
     use super::*;
     use crate::authzen::ZitadelCelSubset;
     use crate::policy::coaz as question_meta;
-    use crate::vectors::load;
+    use crate::vectors::cases;
 
     fn strings(value: &Value) -> Vec<String> {
         value
@@ -234,8 +234,7 @@ mod policy_vectors {
 
     #[test]
     fn policy_vectors() {
-        let vectors = load("policy.json");
-        for case in vectors["cases"].as_array().unwrap() {
+        for case in cases("policy.json", "cases") {
             let name = case["name"].as_str().unwrap();
             let (policy, direct) = if let Some(value) = case.get("helper") {
                 let (policy, direct) = helper(value);
@@ -253,6 +252,7 @@ mod policy_vectors {
             if let Some(direct) = direct {
                 assert_eq!(json(direct), case["meta"], "{name}");
             }
+            case.passed();
         }
     }
 

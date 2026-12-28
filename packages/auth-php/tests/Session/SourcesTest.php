@@ -408,9 +408,9 @@ final class SourcesTest extends SessionTestCase
     /** @return iterable<string, array{mixed}> */
     public static function cookiePayloads(): iterable
     {
-        foreach (Vectors::cases('cookie', 'payloads') as [$payload]) {
+        foreach (Vectors::cases('cookie', 'payloads') as $name => [$payload]) {
             if (($payload['name'] ?? $payload['purpose']) === 'session') {
-                yield 'the session' => [$payload];
+                yield 'the session: ' . $name => [$payload];
             }
         }
     }
@@ -456,8 +456,10 @@ final class SourcesTest extends SessionTestCase
         yield 'lists each resource of the login' => [static function (self $t): void {
             $sealer = $t->vectorSealer('resources');
             $payload = null;
-            foreach (Vectors::cases('resources', 'payloads') as [$entry]) {
+            $label = '';
+            foreach (Vectors::cases('resources', 'payloads') as $name => [$entry]) {
                 $payload = $entry;
+                $label = $name;
                 break;
             }
             self::assertNotNull($payload);
@@ -467,12 +469,15 @@ final class SourcesTest extends SessionTestCase
             self::assertCount(3, $session->resources);
             self::assertArrayHasKey('https://calendar.example.com', $session->resources);
             self::assertNull($session->resources['https://calendar.example.com']);
+            Vectors::passed($label);
         }];
         yield 'keeps the project of a resource' => [static function (self $t): void {
             $sealer = $t->vectorSealer('resources');
             $payload = null;
-            foreach (Vectors::cases('resources', 'payloads') as [$entry]) {
+            $label = '';
+            foreach (Vectors::cases('resources', 'payloads') as $name => [$entry]) {
                 $payload = $entry;
+                $label = $name;
                 break;
             }
             self::assertNotNull($payload);
@@ -480,12 +485,15 @@ final class SourcesTest extends SessionTestCase
             $session = $source->load($t->request([new ZitadelCookie(self::NAME, Vectors::text($payload['sealed']), 60)]));
             self::assertNotNull($session);
             self::assertSame('287456', ($session->resourceProjects['https://payroll.example.com'] ?? null)?->value);
+            Vectors::passed($label);
         }];
         yield 'saves them as they were' => [static function (self $t): void {
             $sealer = $t->vectorSealer('resources');
             $payload = null;
-            foreach (Vectors::cases('resources', 'payloads') as [$entry]) {
+            $label = '';
+            foreach (Vectors::cases('resources', 'payloads') as $name => [$entry]) {
                 $payload = $entry;
+                $label = $name;
                 break;
             }
             self::assertNotNull($payload);
@@ -497,6 +505,7 @@ final class SourcesTest extends SessionTestCase
             self::assertIsArray($plain);
             self::assertIsArray($payload['json']);
             self::assertEquals($payload['json']['resources'], $plain['resources']);
+            Vectors::passed($label);
         }];
     }
 

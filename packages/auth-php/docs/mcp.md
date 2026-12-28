@@ -256,7 +256,19 @@ The client does not check the audience of the token that it receives. A Zitadel 
 
 ### The client ID
 
-By default the client uses the application itself at the configured issuer. For another login server, give a fixed registration, or serve a Client ID Metadata Document: its address is the client ID. Login servers that support it use it.
+List the MCP servers for which the client may use the application itself, with its client ID and credential, at the configured issuer:
+
+```php
+use Zitadel\Auth\Client\ZitadelMcpClient;
+use Zitadel\Auth\ZitadelAuth;
+
+function ownClient(ZitadelAuth $auth): ZitadelMcpClient
+{
+    return new ZitadelMcpClient($auth, appClientServers: ['https://mcp.example.com']);
+}
+```
+
+An entry is an origin: the scheme, the host and the port. `http` is only for `localhost`, `127.0.0.1` and `[::1]`, and another entry is refused with `config_invalid`. The list is empty by default, so no server gets the identity of the application. For another server, give a fixed registration, or serve a Client ID Metadata Document: its address is the client ID. Login servers that support it use it.
 
 ```php
 use Psr\Http\Message\ResponseInterface;

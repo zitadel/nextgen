@@ -7,6 +7,7 @@ namespace Zitadel\Auth\Guard;
 use Psr\Http\Message\ServerRequestInterface;
 use Zitadel\Auth\Dialect\ZitadelPrincipal;
 use Zitadel\Auth\Failure\ZitadelChallenge;
+use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
 use Zitadel\Auth\Failure\ZitadelErrorCode;
 use Zitadel\Auth\Failure\ZitadelTemporaryException;
 use Zitadel\Auth\Identifier\ZitadelRole;
@@ -17,6 +18,7 @@ use Zitadel\Auth\Permission\ZitadelAction;
 use Zitadel\Auth\Permission\ZitadelDeciderInterface;
 use Zitadel\Auth\Permission\ZitadelObjectRef;
 use Zitadel\Auth\Permission\ZitadelQuestion;
+use Zitadel\Auth\Permission\ZitadelScopeDecider;
 
 /**
  * Needs a role, a scope or an action. It runs after a guard that set the principal.
@@ -28,7 +30,11 @@ final readonly class ZitadelPermissionGuard implements ZitadelGuardInterface
         private ZitadelRole|ZitadelScope|ZitadelAction $subject,
         private ?ZitadelTeamId $team = null,
         private ?ZitadelObjectRef $object = null,
-    ) {}
+    ) {
+        if ($team !== null && $decider instanceof ZitadelScopeDecider) {
+            throw new ZitadelConfigInvalidException('team', 'is not used by a scope check');
+        }
+    }
 
     #[\Override]
     public function decide(ServerRequestInterface $request): ZitadelProceed|ZitadelRefuse

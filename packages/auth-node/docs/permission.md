@@ -1,6 +1,6 @@
 # Permission
 
-`auth.can` answers a question about a caller. The default decider reads the roles of the token.
+`auth.can` answers a question about a caller with `true` or `false`, and `auth.canAll` is `true` only when the answer is `true` for every object. `auth.decide` and `auth.decideAll` return the whole answers. The default decider reads the roles of the token.
 
 ```ts
 import type { ZitadelAuth } from "@zitadel/auth";

@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { celSubset } from "../../src/authzen/authzen.ts";
 import { createMcpHandler, McpServer, ResourceTemplate } from "@modelcontextprotocol/server";
 import { z } from "zod";
@@ -12,6 +11,7 @@ import {
   type ZitadelMcpEndpointOptions,
 } from "../../src/policy/endpoint.ts";
 import { ZitadelFakeIssuer } from "../../src/testkit/index.ts";
+import { vectorFile, ran } from "../node/vectors.ts";
 
 const url = "https://mcp.example.com/mcp";
 function server(): McpServer {
@@ -493,9 +493,7 @@ describe("SubscriptionsFollowTheMappings", () => {
   });
 });
 
-const vectors = JSON.parse(
-  readFileSync(new URL("../../../auth-testdata/vectors/coaz.json", import.meta.url), "utf8"),
-) as {
+const vectors = vectorFile("coaz") as {
   token: Record<string, unknown>;
   params: Record<string, unknown>;
   expressions: { expression: string; value?: unknown; absent?: boolean }[];
@@ -508,15 +506,21 @@ describe("CoazVectors", () => {
   const run = (expression: string) =>
     celSubset.evaluate(`$${expression}`, { token: vectors.token, params: vectors.params });
 
-  it.each(vectors.expressions)("$expression", async ({ expression, value, absent }) => {
-    const found = run(expression);
-    expect(found.present, expression).toBe(!absent);
-    expect(absent ? undefined : found.value, expression).toEqual(value);
-  });
+  it.each(vectors.expressions)(
+    "$expression",
+    ran(vectors.expressions, async ({ expression, value, absent }) => {
+      const found = run(expression);
+      expect(found.present, expression).toBe(!absent);
+      expect(absent ? undefined : found.value, expression).toEqual(value);
+    }),
+  );
 
-  it.each(vectors.refused)("refuses %s", async (expression) => {
-    expect(() => run(expression), expression).toThrow();
-  });
+  it.each(vectors.refused)(
+    "refuses %s",
+    ran(vectors.refused, async (expression) => {
+      expect(() => run(expression), expression).toThrow();
+    }),
+  );
 });
 
 describe("CoazMappingVectors", () => {

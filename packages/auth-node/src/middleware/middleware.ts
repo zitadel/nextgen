@@ -60,7 +60,7 @@ export class ZitadelSessionMiddleware {
     } catch (error) {
       // In the minute after expiry another server can still be renewing.
       if (ZitadelAuthError.is(error, "try_again")) {
-        const headers = { "retry-after": "1" };
+        const headers = { "retry-after": "5" };
         const response = new Response(null, { status: 503, headers });
         return withSessionCookies(response, sessionCookies(request));
       }

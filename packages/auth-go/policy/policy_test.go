@@ -66,14 +66,12 @@ func TestRuleWritesTheProof(t *testing.T) {
 	}
 }
 
-// vectorFile is the shared vectors of the helpers and of Create.
-type vectorFile struct {
-	Cases []struct {
-		Name   string                     `json:"name"`
-		Helper map[string]json.RawMessage `json:"helper"`
-		Create json.RawMessage            `json:"create"`
-		Meta   map[string]any             `json:"meta"`
-	} `json:"cases"`
+// vectorCase is one of the shared vectors of the helpers and of Create.
+type vectorCase struct {
+	Name   string                     `json:"name"`
+	Helper map[string]json.RawMessage `json:"helper"`
+	Create json.RawMessage            `json:"create"`
+	Meta   map[string]any             `json:"meta"`
 }
 
 // vectorPolicy is the create part of a case, in JSON.
@@ -160,39 +158,35 @@ func helperCall(t *testing.T, helper map[string]json.RawMessage) (mcp.Meta, Zita
 
 func TestPolicyVectors(t *testing.T) {
 	t.Parallel()
-	var file vectorFile
-	vectors.Load(t, "policy.json", &file)
-	for _, c := range file.Cases {
-		t.Run(c.Name, func(t *testing.T) {
-			var got mcp.Meta
-			var fields ZitadelPolicy
-			if c.Helper != nil {
-				got, fields = helperCall(t, c.Helper)
-			} else {
-				var v vectorPolicy
-				if err := json.Unmarshal(c.Create, &v); err != nil {
-					t.Fatal(err)
-				}
-				fields = v.policy(t)
-				got = Create(fields)
-			}
-			raw, err := json.Marshal(got)
-			if err != nil {
+	vectors.Each(t, "policy.json", "cases", func(t *testing.T, c vectorCase) {
+		var got mcp.Meta
+		var fields ZitadelPolicy
+		if c.Helper != nil {
+			got, fields = helperCall(t, c.Helper)
+		} else {
+			var v vectorPolicy
+			if err := json.Unmarshal(c.Create, &v); err != nil {
 				t.Fatal(err)
 			}
-			var decoded map[string]any
-			if err := json.Unmarshal(raw, &decoded); err != nil {
-				t.Fatal(err)
+			fields = v.policy(t)
+			got = Create(fields)
+		}
+		raw, err := json.Marshal(got)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var decoded map[string]any
+		if err := json.Unmarshal(raw, &decoded); err != nil {
+			t.Fatal(err)
+		}
+		if !reflect.DeepEqual(decoded, c.Meta) {
+			t.Errorf("got %s, want %v", raw, c.Meta)
+		}
+		if c.Helper != nil {
+			again, err := json.Marshal(Create(fields))
+			if err != nil || string(again) != string(raw) {
+				t.Errorf("create gives %s, the helper gives %s", again, raw)
 			}
-			if !reflect.DeepEqual(decoded, c.Meta) {
-				t.Errorf("got %s, want %v", raw, c.Meta)
-			}
-			if c.Helper != nil {
-				again, err := json.Marshal(Create(fields))
-				if err != nil || string(again) != string(raw) {
-					t.Errorf("create gives %s, the helper gives %s", again, raw)
-				}
-			}
-		})
-	}
+		}
+	})
 }

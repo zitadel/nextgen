@@ -18,7 +18,7 @@ if err != nil {
 mux.Handle("/payments", guard.Middleware(both)(handler))
 ```
 
-`Permission` asks for a role, a scope or an action, also on one object: `a.Guards().Permission(permission.Scope("orders:write"))`. An action or an object needs a decider (`auth.WithDecider`). `Login` sends a browser to the login page. `Reject` answers 401 or 403. With `guard.WithProofs` and the public address of the API, it also checks DPoP proofs. `StepUp` asks for a stronger or newer login (RFC 9470). Implement `guard.ZitadelGuard` for your own rule. `Actor` refuses a user that another person acts for, for example a support agent: `a.Guards().Actor(nil)`. Give it a function to allow some of them.
+A guard refuses an option that it does not use with `config_invalid`. In the hosted mode, `LoginWithSignIn` gives one login guard its own sign-in options. `Permission` asks for a role, a scope or an action, also on one object: `a.Guards().Permission(permission.Scope("orders:write"))`. An action or an object needs a decider (`auth.WithDecider`). `Login` sends a browser to the login page. `Reject` answers 401 or 403. With `guard.WithProofs` and the public address of the API, it also checks DPoP proofs. `StepUp` asks for a stronger or newer login (RFC 9470). Implement `guard.ZitadelGuard` for your own rule. `Actor` refuses a user that another person acts for, for example a support agent: `a.Guards().Actor(nil)`. Give it a function to allow some of them.
 
 A guard always runs the guards inside it, also after a session middleware. Only `guard.All` hands the caller of one guard to the next, so that a proof is checked once. A guard of `guard.NewReject` takes a token only, and `Reject` also takes a session.
 

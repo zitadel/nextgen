@@ -151,7 +151,7 @@ impl From<ZitadelAuthError> for ZitadelRefuse {
             headers.insert(http::header::WWW_AUTHENTICATE, challenge.header_value());
         }
         if error.status() == StatusCode::SERVICE_UNAVAILABLE {
-            headers.insert(http::header::RETRY_AFTER, HeaderValue::from_static("1"));
+            headers.insert(http::header::RETRY_AFTER, HeaderValue::from_static("5"));
         }
         Self {
             status: error.status(),

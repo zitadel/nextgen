@@ -11,10 +11,13 @@ use Zitadel\Auth\Credential\ZitadelSealer;
 use Zitadel\Auth\Credential\ZitadelSecret;
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
 use Zitadel\Auth\Failure\ZitadelTokenInvalidException;
+use Zitadel\Auth\Tests\RecordsVectors;
 use Zitadel\Auth\Tests\Vectors;
 
 final class SealerTest extends TestCase
 {
+    use RecordsVectors;
+
     #[DataProvider('sealed')]
     public function testSealerRotationAndPurpose(string $case): void
     {

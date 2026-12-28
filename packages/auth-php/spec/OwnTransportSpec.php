@@ -102,7 +102,7 @@ it('runs a permission decision over it', function (): void {
     $decider = new ZitadelAuthZenDecider($app->auth, $app->server . '/zitadel');
     $auth = new ZitadelAuth($app->auth->config, $app->http, $app->cache, new ZitadelAuthOptions(clock: $app->clock, decider: $decider));
 
-    $answer = $auth->can($app->session()->principal($auth->options->dialect), new ZitadelAction('read'), object: new ZitadelObjectRef('document', '42'));
+    $answer = $auth->decide($app->session()->principal($auth->options->dialect), new ZitadelAction('read'), object: new ZitadelObjectRef('document', '42'));
 
     expect($answer->allowed)->toBeTrue()->and($app->router->refused)->toBe([]);
 });
@@ -122,7 +122,7 @@ it('runs a login at a remote MCP server over it', function (): void {
     $server = new SpecMcpServer($app, ['echo' => null]);
     $app->router->allows = static fn(RequestInterface $r): bool => $r->getUri()->getHost() === 'mcp.example.com'
         || str_starts_with((string) $r->getUri(), $app->server . '/');
-    $client = new ZitadelMcpClient($app->auth);
+    $client = new ZitadelMcpClient($app->auth, appClientServers: ['https://mcp.example.com']);
     $api = new ZitadelResourceUrl(SpecMcpServer::ADDRESS);
     try {
         $client->connect($api, 'ada');

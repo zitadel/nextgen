@@ -71,14 +71,12 @@ final class CoazTest extends McpTestCase
     /** @return iterable<string, array{\Closure(self): void}> */
     public static function coazVectorsCases(): iterable
     {
-        $file = Vectors::file('coaz');
-        foreach (self::entries($file['expressions'] ?? null) as $case) {
+        foreach (Vectors::cases('coaz', 'expressions') as $name => [$case]) {
             $expression = Vectors::text($case['expression']);
-            yield 'evaluates ' . $expression => [static fn(self $t) => $t->evaluatesAsTheVector($expression, $case)];
+            yield 'evaluates ' . $expression . ' ' . $name => [static fn(self $t) => $t->evaluatesAsTheVector($expression, $case)];
         }
-        self::assertIsArray($file['refused'] ?? null);
-        foreach ($file['refused'] as $expression) {
-            yield 'refuses ' . Vectors::text($expression) => [static fn(self $t) => $t->refusesTheExpression(Vectors::text($expression))];
+        foreach (Vectors::texts('coaz', 'refused') as $name => [$expression]) {
+            yield 'refuses ' . $expression . ' ' . $name => [static fn(self $t) => $t->refusesTheExpression($expression)];
         }
     }
 

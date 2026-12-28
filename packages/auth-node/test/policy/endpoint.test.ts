@@ -8,7 +8,6 @@ import {
 import { fakeSigner, testSecret } from "../../src/testkit/fakes.ts";
 import { ZitadelAttributes } from "../../src/telemetry/telemetry.ts";
 import { diagnostics } from "../../src/telemetry/channel.ts";
-import { readFileSync } from "node:fs";
 import {
   createMcpHandler,
   McpServer,
@@ -34,6 +33,7 @@ import {
 } from "../../src/policy/endpoint.ts";
 import { ZitadelMemoryCache } from "../../src/port/port.ts";
 import { ZitadelFakeIssuer } from "../../src/testkit/index.ts";
+import { passed, vectorFile, ran } from "../node/vectors.ts";
 
 const url = "https://mcp.example.com/mcp";
 const roles = { "urn:zitadel:iam:org:project:roles": { admin: { t: "x" } } };
@@ -356,9 +356,7 @@ const mcpVectors = (() => {
     requestBase64?: string;
     contains?: string;
   };
-  const file = JSON.parse(
-    readFileSync(new URL("../../../auth-testdata/vectors/mcp.json", import.meta.url), "utf8"),
-  ) as {
+  const file = vectorFile("mcp") as {
     rules: Record<string, Rule>;
     malformedRules: Rule[];
     resources: Record<string, Rule>;
@@ -443,9 +441,7 @@ const mcpVectors = (() => {
 })();
 
 const sharedVectors = (() => {
-  const shared = JSON.parse(
-    readFileSync(new URL("../../../auth-testdata/vectors/mcp_gate.json", import.meta.url), "utf8"),
-  ) as {
+  const shared = vectorFile("mcp_gate") as {
     callers: Record<string, { team: string; roles: string[]; scopes: string[] }>;
     visibility: {
       entries: Record<string, Record<string, unknown> | null>;
@@ -1093,17 +1089,20 @@ describe("SubscriptionsAndCallersWithoutAToken", () => {
 });
 
 describe("MCPVectors", () => {
-  it.each(mcpVectors.file.cases)("$name", async (one) => {
-    const { gate } = mcpVectors;
-    const send = await gate();
-    const body = one.requestBase64
-      ? Buffer.from(one.requestBase64, "base64")
-      : (one.request ?? JSON.stringify(one.body));
-    const response = await send({ caller: one.caller, body });
-    expect(response.status).toBe(one.status);
-    const answer = (await response.text()) + response.headers.get("www-authenticate");
-    expect(answer).toContain(one.contains ?? "");
-  });
+  it.each(mcpVectors.file.cases)(
+    "$name",
+    ran(mcpVectors.file.cases, async (one) => {
+      const { gate } = mcpVectors;
+      const send = await gate();
+      const body = one.requestBase64
+        ? Buffer.from(one.requestBase64, "base64")
+        : (one.request ?? JSON.stringify(one.body));
+      const response = await send({ caller: one.caller, body });
+      expect(response.status).toBe(one.status);
+      const answer = (await response.text()) + response.headers.get("www-authenticate");
+      expect(answer).toContain(one.contains ?? "");
+    }),
+  );
 
   it.each(
     mcpVectors.file.malformedRules.map((value, index) => [JSON.stringify(value), index] as const),
@@ -1120,53 +1119,57 @@ describe("MCPVectors", () => {
       }),
     });
     expect(response.status).toBe(500);
+    passed(mcpVectors.file.malformedRules, mcpVectors.file.malformedRules[index]);
   });
 });
 
 describe("SharedSessionVectors", () => {
-  it.each(sharedVectors.shared.sessions)("keeps $name", async ({ opener, requests }) => {
-    const { gate, entries } = sharedVectors;
-    const { request } = await gate(
-      entries,
-      {},
-      {
-        fetch: async (one, options) => {
-          const answer = await createMcpHandler(entries).fetch(one, options);
-          const headers = new Headers(answer.headers);
-          if (!one.headers.has("mcp-session-id")) {
-            headers.set("mcp-session-id", "s1");
-          }
-          return new Response(answer.body, { status: answer.status, headers });
+  it.each(sharedVectors.shared.sessions)(
+    "keeps $name",
+    ran(sharedVectors.shared.sessions, async ({ opener, requests }) => {
+      const { gate, entries } = sharedVectors;
+      const { request } = await gate(
+        entries,
+        {},
+        {
+          fetch: async (one, options) => {
+            const answer = await createMcpHandler(entries).fetch(one, options);
+            const headers = new Headers(answer.headers);
+            if (!one.headers.has("mcp-session-id")) {
+              headers.set("mcp-session-id", "s1");
+            }
+            return new Response(answer.body, { status: answer.status, headers });
+          },
         },
-      },
-    );
-    await (await request(opener, "tools/list")).text();
-    const statuses: number[] = [];
-    for (const { caller, method } of requests) {
-      const params = method === "tools/call" ? { name: "plain" } : {};
-      const answer = await request(caller, method, params, { "mcp-session-id": "s1" });
-      await answer.text();
-      statuses.push(answer.status);
-    }
-    expect(statuses).toEqual(requests.map((one) => one.status));
-  });
+      );
+      await (await request(opener, "tools/list")).text();
+      const statuses: number[] = [];
+      for (const { caller, method } of requests) {
+        const params = method === "tools/call" ? { name: "plain" } : {};
+        const answer = await request(caller, method, params, { "mcp-session-id": "s1" });
+        await answer.text();
+        statuses.push(answer.status);
+      }
+      expect(statuses).toEqual(requests.map((one) => one.status));
+    }),
+  );
 });
 
 describe("SharedURIVectors", () => {
   it.each(sharedVectors.shared.uris.cases)(
     "answers $caller that reads $uri with $status",
-    async ({ caller, uri, status }) => {
+    ran(sharedVectors.shared.uris.cases, async ({ caller, uri, status }) => {
       const { gate, resources } = sharedVectors;
       const { request } = await gate(resources);
       expect((await request(caller, "resources/read", { uri })).status).toBe(status);
-    },
+    }),
   );
 });
 
 describe("SharedAddressVectors", () => {
   it.each(sharedVectors.shared.addresses)(
     "answers the preflight of $origin at $host for $resource with $status",
-    async ({ resource, allowed, host, origin, status }) => {
+    ran(sharedVectors.shared.addresses, async ({ resource, allowed, host, origin, status }) => {
       const { gate, entries } = sharedVectors;
       const { built } = await gate(entries, {
         resourceUrl: resource as never,
@@ -1179,7 +1182,7 @@ describe("SharedAddressVectors", () => {
         }),
       );
       expect(answer.status).toBe(status);
-    },
+    }),
   );
 });
 
@@ -1660,7 +1663,7 @@ describe("ACallerWithoutATokenReadsAndEndsItsSession", () => {
 
   it.each(shared.streams)(
     "answers $method of $caller on a session of $opener with $status",
-    async ({ opener, caller, method, status }) => {
+    ran(shared.streams, async ({ opener, caller, method, status }) => {
       const transport = new WebStandardStreamableHTTPServerTransport({
         sessionIdGenerator: () => "s1",
       });
@@ -1694,7 +1697,7 @@ describe("ACallerWithoutATokenReadsAndEndsItsSession", () => {
         status === 204 ? 200 : status,
       ]);
       await answer.body?.cancel();
-    },
+    }),
   );
 });
 

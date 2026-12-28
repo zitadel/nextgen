@@ -444,13 +444,13 @@ fn thumbprint_rfc7638_vector() {
 
 #[test]
 fn thumbprint_vectors() {
-    let vectors = crate::vectors::load("thumbprint.json");
-    for case in vectors["cases"].as_array().unwrap() {
+    for case in crate::vectors::cases("thumbprint.json", "cases") {
         let key = ZitadelPublicKey::from_jwk(&case["jwk"]).unwrap();
         assert_eq!(
             key.thumbprint().as_str(),
             case["thumbprint"].as_str().unwrap()
         );
+        case.passed();
     }
 }
 
@@ -459,23 +459,24 @@ async fn jwe_vectors() {
     let vectors = crate::vectors::load("jwe.json");
     let pem = |name: &str| ZitadelPemDecrypter::from_pem(vectors[name].as_str().unwrap()).unwrap();
     let (rsa, ec) = (pem("privateKeyPem"), pem("ecPrivateKeyPem"));
-    for case in vectors["cases"].as_array().unwrap() {
+    for case in crate::vectors::cases("jwe.json", "cases") {
         let decrypter = if case["key"] == "ec" { &ec } else { &rsa };
         let token = case["token"].as_str().unwrap();
         let plain = decrypter.decrypt(token.as_bytes()).await.ok();
         let want = case["plaintext"].as_str().map(|t| t.as_bytes().to_vec());
         assert_eq!(plain, want, "{}", case["name"]);
+        case.passed();
     }
 }
 
 #[test]
 fn refused_keys() {
-    let vectors = crate::vectors::load("jwt.json");
-    for case in vectors["refusedKeys"].as_array().unwrap() {
+    for case in crate::vectors::cases("jwt.json", "refusedKeys") {
         assert!(
             ZitadelPublicKey::from_jwk(&case["jwk"]).is_err(),
             "{}",
             case["name"]
         );
+        case.passed();
     }
 }

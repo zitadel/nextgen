@@ -174,6 +174,15 @@ export class ZitadelPermissions implements ZitadelDecider {
     return this.#find(kind) !== undefined;
   }
 
+  /**
+   * False if the decider of this kind ignores the team of a question.
+   *
+   * @internal
+   */
+  readsTeam(kind: ZitadelSubject["kind"]): boolean {
+    return !(this.#find(kind) instanceof ZitadelScopeDecider);
+  }
+
   async decide(
     questions: readonly ZitadelQuestion[],
     options?: ZitadelCallOptions,

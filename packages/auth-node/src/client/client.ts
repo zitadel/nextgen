@@ -73,9 +73,16 @@ type Discovered = ZitadelServerMetadata & {
  */
 export interface ZitadelMcpClientOptions {
   /**
-   * Tried in this order. Default: the client ID of the application at its own issuer.
+   * Tried in this order. Default: the client ID of the application at its own issuer,
+   * for the servers of `appClientServers` only.
    */
   readonly registrations?: readonly ZitadelRegistration[] | undefined;
+  /**
+   * The origins of the MCP servers, such as `https://mcp.example.com`, that get
+   * the client ID and credential of the application. `http` is accepted on the
+   * own machine only. Default: none. It does not apply to `registrations`.
+   */
+  readonly appClientServers?: readonly string[] | undefined;
   readonly store?: ZitadelTokenStore | undefined;
   readonly redirectUrl?: string | undefined;
   /**
@@ -99,12 +106,32 @@ export interface ZitadelMcpClientOptions {
   readonly maxStepUps?: number | undefined;
 }
 
+// The origin of an entry of `appClientServers`, which names nothing but a server.
+function serverOrigin(entry: string): string {
+  const url = URL.parse(entry);
+  const local = url !== null && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+  if (
+    url === null ||
+    !(url.protocol === "https:" || (url.protocol === "http:" && local)) ||
+    url.pathname !== "/" ||
+    url.username !== "" ||
+    url.password !== "" ||
+    /[?#*]/.test(entry)
+  ) {
+    throw new ZitadelAuthError("config_invalid", { field: "appClientServers" });
+  }
+  return url.origin;
+}
+
 /**
  * Connects to protected MCP servers that are not known in advance.
  *
  * @example
  * ```ts
- * const client = new ZitadelMcpClient(auth, { store });
+ * const client = new ZitadelMcpClient(auth, {
+ *   store,
+ *   appClientServers: ["https://mcp.example.com"],
+ * });
  * const mcpFetch = await client.connect(server, { owner: userId });
  * ```
  */
@@ -114,6 +141,7 @@ export class ZitadelMcpClient {
   readonly #store: ZitadelTokenStore;
   readonly #redirectUrl: string;
   readonly #registrations: readonly ZitadelRegistration[];
+  readonly #appClientServers: ReadonlySet<string>;
   readonly #sealer: ZitadelSealer;
   readonly #services: ZitadelServices;
 
@@ -130,6 +158,7 @@ export class ZitadelMcpClient {
     if (options.registrations?.length === 0) {
       throw new ZitadelAuthError("config_invalid", { field: "registrations" });
     }
+    this.#appClientServers = new Set((options.appClientServers ?? []).map(serverOrigin));
     if (options.store === undefined) {
       warn(new ZitadelAuthError("config_invalid", { field: "store" }));
     }
@@ -193,7 +222,7 @@ export class ZitadelMcpClient {
         return held.token;
       }
       found = await this.#resource(server, undefined, { signal });
-      const { tokens } = await this.#tokenClient(found.issuer, { signal });
+      const { tokens } = await this.#tokenClient(found.issuer, server, { signal });
       const set = await tokens.request(
         new ZitadelServiceGrant({
           scopes: [
@@ -296,7 +325,7 @@ export class ZitadelMcpClient {
       throw new ZitadelAuthError("callback_invalid", {});
     }
     const server = attempt.server as ZitadelResourceUrl;
-    const { clientId, tokens: client } = await this.#tokenClient(attempt.issuer, options);
+    const { clientId, tokens: client } = await this.#tokenClient(attempt.issuer, server, options);
     // A code goes only to the client that asked for it.
     if (clientId !== attempt.clientId) {
       throw new ZitadelAuthError("callback_invalid", {});
@@ -428,9 +457,14 @@ export class ZitadelMcpClient {
 
   async #client(
     metadata: Discovered,
+    server: string,
     options: ZitadelCallOptions,
   ): Promise<ZitadelRegisteredClient> {
-    for (const registration of this.#registrations) {
+    // The own client is only for a server that the developer listed.
+    const applies =
+      this.#options.registrations !== undefined ||
+      this.#appClientServers.has(new URL(server).origin);
+    for (const registration of applies ? this.#registrations : []) {
       const found = await registration.client(metadata, options);
       if (found !== undefined) {
         return found;
@@ -441,10 +475,11 @@ export class ZitadelMcpClient {
 
   async #tokenClient(
     issuer: string,
+    server: string,
     options: ZitadelCallOptions,
   ): Promise<{ clientId: string; tokens: ZitadelTokenClient }> {
     const metadata = await this.#discover(issuer, options);
-    const { clientId, credential } = await this.#client(metadata, options);
+    const { clientId, credential } = await this.#client(metadata, server, options);
     return {
       clientId,
       tokens: new ZitadelTokenClient({
@@ -547,7 +582,7 @@ export class ZitadelMcpClient {
     if (metadata.authorizationEndpoint === undefined) {
       throw new ZitadelAuthError("server_refused", {});
     }
-    const { clientId } = await this.#client(metadata, options);
+    const { clientId } = await this.#client(metadata, server, options);
     const asked = challenge?.scope ?? resource.scopes;
     const scopes = [
       ...new Set([
@@ -680,7 +715,11 @@ export class ZitadelMcpClient {
         return undefined;
       }
       try {
-        const { clientId, tokens: client } = await this.#tokenClient(current.issuer, options);
+        const { clientId, tokens: client } = await this.#tokenClient(
+          current.issuer,
+          server,
+          options,
+        );
         // A refresh token goes only to the client that got it.
         if (clientId !== current.clientId) {
           return undefined;

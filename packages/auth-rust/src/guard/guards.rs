@@ -145,10 +145,15 @@ impl ZitadelLoginGuard {
     }
 
     /// What the login page of the hosted login is asked to show, for this guard.
-    #[must_use]
-    pub fn sign_in(mut self, sign_in: ZitadelSignInOptions) -> Self {
+    ///
+    /// # Errors
+    /// `config_invalid` without the hosted login, which alone reads these options.
+    pub fn sign_in(mut self, sign_in: ZitadelSignInOptions) -> Result<Self> {
+        if !matches!(self.sessions.entry(), Entry::Page { .. }) {
+            return Err(ZitadelAuthError::config_invalid("signIn"));
+        }
         self.sign_in = Some(sign_in);
-        self
+        Ok(self)
     }
 
     /// Sends a page load to the page of the application with the web components.
@@ -265,7 +270,7 @@ impl ZitadelGuard for ZitadelLoginGuard {
                 ZitadelGuardResult::refuse(ZitadelAuthError::login_required(None)),
                 cleared,
             ),
-            Err(error) if self.sessions.is_hosted() => unavailable(error),
+            Err(error) if self.sessions.is_hosted() => ZitadelGuardResult::refuse(error),
             Err(error) => ZitadelGuardResult::refuse(error),
         }
     }
@@ -341,18 +346,6 @@ impl ZitadelGuard for ZitadelSignedOutGuard {
 /// True for the same page, with or without a slash at the end.
 fn same_path(one: &str, other: &str) -> bool {
     one.trim_end_matches('/') == other.trim_end_matches('/')
-}
-
-/// The refusal of a guard when ZITADEL did not say whether the session is live.
-fn unavailable(error: ZitadelAuthError) -> ZitadelGuardResult {
-    let outage = matches!(error, ZitadelAuthError::ServerUnavailable { .. });
-    let mut refuse = ZitadelRefuse::from(error);
-    if outage {
-        refuse
-            .headers
-            .insert(http::header::RETRY_AFTER, HeaderValue::from_static("5"));
-    }
-    ZitadelGuardResult::Refuse(refuse)
 }
 
 /// Refuses a write that a browser sends for another origin. A browser adds the cookie of a
@@ -454,11 +447,18 @@ impl ZitadelPermissionGuard {
         self
     }
 
-    /// Asks about a role in this team, not in the team of the caller.
-    #[must_use]
-    pub fn team(mut self, team: ZitadelTeamId) -> Self {
+    /// Asks about a role in this team, not in the team of the caller. A question about an
+    /// object goes to the decider of the application, which gets the team too.
+    ///
+    /// # Errors
+    /// `config_invalid` for a scope without an [`object`](Self::object), which no team changes.
+    /// Call `object` first.
+    pub fn team(mut self, team: ZitadelTeamId) -> Result<Self> {
+        if matches!(self.subject, ZitadelSubject::Scope(_)) && self.object.is_none() {
+            return Err(ZitadelAuthError::config_invalid("team"));
+        }
         self.team = Some(team);
-        self
+        Ok(self)
     }
 
     /// Asks about one object.
@@ -883,7 +883,7 @@ impl ZitadelGuard for ZitadelRejectGuard {
                     .as_ref()
                     .is_some_and(ZitadelSessions::is_hosted) =>
             {
-                unavailable(error)
+                ZitadelGuardResult::refuse(error)
             }
             Err(error) => ZitadelGuardResult::refuse(error),
         }
