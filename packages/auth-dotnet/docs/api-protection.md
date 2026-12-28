@@ -12,3 +12,18 @@ app.MapGet(new Uri(api.Document.Url).AbsolutePath, () => Results.Content(api.Doc
 The same resource is an authentication scheme for `[Authorize]`: `builder.Services.AddAuthentication().AddZitadel(api)`.
 
 JWTs are verified locally and opaque tokens by introspection. `audiences` adds to the resource address. ZITADEL v4 puts the project ID into `aud`, so add it there.
+
+On ZITADEL v4, give the API a client secret for introspection.
+
+## Require signed requests
+
+To accept only tokens that a stolen copy cannot use, add a checker with `proofs`. See [stolen token protection](stolen-token-protection.md).
+
+## Check webhooks of ZITADEL Actions
+
+```csharp
+var verifier = new ZitadelWebhookVerifier(ZitadelSecret.From(Environment.GetEnvironmentVariable("ZITADEL_SIGNING_KEY")!));
+var body = await verifier.VerifyAsync(request);
+```
+
+`VerifyAsync` checks the signature and the age. To refuse a second delivery of the same call, pass `replay: new ZitadelReplayGuard(auth.Cache)`. With a `decrypter`, a body that is not encrypted is refused.

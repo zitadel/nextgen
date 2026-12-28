@@ -24,3 +24,16 @@ Every error is a `ZitadelAuthException` with a `Code`, `Temporary` and `HttpStat
 | `token_invalid` | 401 | no | The signature, the issuer, the audience, the kind or the algorithm of the token is wrong, or the token cannot be opened |
 | `try_again` | 503 | yes | Another worker renews the same session at this moment, or the rule of FR-028 applies after a refused renewal. The same request can work a moment later |
 | `webhook_invalid` | 401 | no | The signature or the time of a webhook from ZITADEL is wrong |
+
+```csharp
+try
+{
+    await auth.ReadyAsync();
+}
+catch (ZitadelAuthException error) when (error.Code == ZitadelErrorCode.ServerUnavailable)
+{
+    Console.WriteLine("Try again later");
+}
+```
+
+Telemetry: the library writes spans and metrics to the `ActivitySource` and `Meter` named `ZitadelAttributes.SourceName`. It needs no package.
