@@ -348,6 +348,7 @@ mod principal_and_context {
     fn the_principal_is_the_user_of_the_session() {
         let mut session = login();
         session.team = Some("team-2".parse().unwrap());
+        session.server_session_id = None;
 
         let principal = session.principal(&ZitadelV4Dialect).unwrap();
 
