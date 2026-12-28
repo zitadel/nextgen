@@ -116,6 +116,33 @@ public class AspNetCoreTest
         Assert.Equal("user-1", Assert.IsType<TextContentBlock>(Assert.Single(result.Content)).Text);
     }
 
+    [Fact]
+    public void ARoleComesOnlyFromTheActiveTeam()
+    {
+        var roles = new Dictionary<string, IReadOnlyList<ZitadelTeamId>>
+        {
+            ["admin"] = [ZitadelTeamId.From("other")],
+            ["viewer"] = [ZitadelTeamId.From("active")],
+        };
+        var principal = new ZitadelPrincipal(ZitadelPrincipalKind.User, ZitadelUserId.From("user-1"), ZitadelTeamId.From("active"), roles: roles);
+
+        var user = principal.ToClaimsPrincipal();
+
+        Assert.False(user.IsInRole("admin"));
+        Assert.True(user.IsInRole("viewer"));
+    }
+
+    [Fact]
+    public void ANoTeamHasNoRoles()
+    {
+        var roles = new Dictionary<string, IReadOnlyList<ZitadelTeamId>> { ["admin"] = [ZitadelTeamId.From("other")] };
+        var principal = new ZitadelPrincipal(ZitadelPrincipalKind.User, ZitadelUserId.From("user-1"), roles: roles);
+
+        var user = principal.ToClaimsPrincipal();
+
+        Assert.Empty(user.FindAll(System.Security.Claims.ClaimTypes.Role));
+    }
+
     private static int Free()
     {
         using var listener = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
