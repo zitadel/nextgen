@@ -1,0 +1,127 @@
+from __future__ import annotations
+
+from typing import Any
+
+import pytest
+from helpers import LIFETIME, browser, cookie_source, login, renewer, sealer
+from vectors import Clock
+
+from zitadel_auth.credential.token import ZitadelAccessToken
+from zitadel_auth.dialect.dialect import ZitadelV4Dialect
+from zitadel_auth.failure.failure import ZitadelAuthError
+from zitadel_auth.grant.grant import ZitadelTokenSet
+from zitadel_auth.identifier.identifier import ZitadelScope
+from zitadel_auth.session.session import ZitadelSessions
+from zitadel_auth.session.sources import ZitadelMemoryStore, ZitadelStoredSession
+
+
+def _error(work: Any) -> str | None:
+    try:
+        work()
+    except ZitadelAuthError as error:
+        return str(error.code)
+    return None
+
+
+def test_FreshRenews() -> None:
+    clock = Clock(10_000)
+    source = cookie_source(clock)
+    answered = {
+        "access_token": "access-new",
+        "token_type": "Bearer",
+        "expires_in": 600,
+        "refresh_token": "refresh-new",
+    }
+    sessions = ZitadelSessions(source=source, renewer=renewer(clock, 200, answered), clock=clock)
+    before = login(clock)
+    before = before.replace(
+        tokens=ZitadelTokenSet(
+            access_token=before.tokens.access_token,
+            refresh_token=before.tokens.refresh_token,
+            expires_at=before.tokens.expires_at,
+            scopes=(ZitadelScope("orders:read"),),
+        )
+    )
+    cookies = source.save(before)
+    clock.time += 600
+    opened = sessions.open(browser(cookies))
+    assert opened.session is not None and opened.cookies
+    assert opened.session.access_token().reveal() == "access-new"
+    # An answer without scope keeps the scopes.
+    assert [str(s) for s in opened.session.tokens.scopes] == ["orders:read"]
+
+
+@pytest.mark.parametrize(("offset", "code"), [(620, "try_again"), (690, "login_required")])
+def test_RefusedRenewalKeepsTheCookie(offset: int, code: str) -> None:
+    clock = Clock(10_000)
+    source = cookie_source(clock)
+    sessions = ZitadelSessions(
+        source=source, renewer=renewer(clock, 400, {"error": "invalid_request"}), clock=clock
+    )
+    cookies = source.save(login(clock))
+    clock.time += offset
+    opened = sessions.open(browser(cookies))
+    assert opened.session is not None
+    # The cookie is never deleted after a refusal.
+    assert not any(c.startswith("__Host-zitadel-session=;") for c in opened.cookies)
+    assert _error(opened.session.access_token) == code
+    # Without a refresh token the login ends with its token.
+    last = login(
+        clock,
+        tokens=ZitadelTokenSet(access_token=ZitadelAccessToken("a"), expires_at=clock.now() + 600),
+    )
+    cookies = source.save(last)
+    clock.time += 600
+    assert sessions.open(browser(cookies)).session is None
+
+
+def test_RefusedRenewalEndsAStoredSession() -> None:
+    clock = Clock(10_000)
+    store = ZitadelMemoryStore()
+    source = ZitadelStoredSession(sealer=sealer(), lifetime=LIFETIME, store=store, clock=clock)
+    sessions = ZitadelSessions(
+        source=source, renewer=renewer(clock, 400, {"error": "invalid_grant"}), clock=clock
+    )
+    cookies = source.save(login(clock))
+    clock.time += 600
+    try:
+        opened = sessions.open(browser(cookies))
+    except ZitadelAuthError as ended:
+        assert ended.code == "renewal_refused"
+    else:
+        assert opened.session is None
+    assert store.read("s1") is None
+
+
+def test_SwitchTeam() -> None:
+    clock = Clock(10_000)
+    sessions = ZitadelSessions(
+        source=cookie_source(clock),
+        clock=clock,
+        login_url=lambda team, origin: f"/auth/login?team={team}",
+    )
+    session = login(clock, team="a")
+    assert sessions.switch_team(session, "a") is session
+    with pytest.raises(ZitadelAuthError) as raised:
+        sessions.switch_team(session, "b")
+    assert (raised.value.code, raised.value.login_url) == ("login_required", "/auth/login?team=b")
+
+
+def test_PrincipalAndContext() -> None:
+    principal = login(Clock(10_000)).principal(ZitadelV4Dialect())
+    assert (principal.kind, principal.id) == ("user", "ada")
+
+
+def test_TheGrantedScopesOfASessionAreThoseOfItsPrincipal() -> None:
+    clock = Clock(10_000)
+    session = login(
+        clock,
+        tokens=ZitadelTokenSet(
+            access_token=ZitadelAccessToken("a"),
+            expires_at=clock.now() + 600,
+            scopes=(ZitadelScope("orders:read"),),
+        ),
+    )
+    principal = session.principal(ZitadelV4Dialect())
+    scopes = [str(s) for s in principal.scopes]
+    assert scopes == ["orders:read"]

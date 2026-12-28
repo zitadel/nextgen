@@ -3,9 +3,12 @@ from urllib.parse import urlsplit
 
 import pytest
 import vectors
+from helpers import OWN, Zitadel, browser, hosted
 
 from zitadel_auth.credential.token import ZitadelSecret
+from zitadel_auth.failure.failure import ZitadelAuthError
 from zitadel_auth.port.web import Headers, Request, Response
+from zitadel_auth.session.me import ZitadelMe
 from zitadel_auth.session.sources import ZitadelHostedSession
 from zitadel_auth.testkit.fakes import fake_user
 
@@ -45,3 +48,31 @@ def test_MeReadVectors(name: str) -> None:
     assert getattr(me, _NAMES[name])()["user_id"] == "ada"
     token = session.tokens.access_token.reveal()
     assert calls == [f"GET {_READS[name]} __Host-zitadel_session={token}"]
+
+
+def _me(zitadel: Zitadel) -> ZitadelMe:
+    source = hosted(zitadel)
+    session = source.load(browser([f"{OWN}=tok"]))
+    zitadel.calls.clear()
+    me = source.me(session)
+    assert me is not None
+    return me
+
+
+def test_MeSendsTheQueryAndTheNamedProject() -> None:
+    zitadel = Zitadel()
+    _me(zitadel).sessions({"limit": "2", "project_id": "other"})
+    assert zitadel.calls == ["GET /api/v1/projects/other/users/me/sessions?limit=2"]
+
+
+@pytest.mark.parametrize(("status", "code"), [(401, "server_refused"), (502, "server_unavailable")])
+def test_MeFailsWhenTheServerRefuses(status: int, code: str) -> None:
+    zitadel = Zitadel()
+    me = _me(zitadel)
+    zitadel.status = status
+    with pytest.raises(ZitadelAuthError, match=code):
+        me.profile()
+
+
+def test_MeNeedsASession() -> None:
+    assert hosted(Zitadel()).me(None) is None
