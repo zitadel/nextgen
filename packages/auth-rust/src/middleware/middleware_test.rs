@@ -900,7 +900,7 @@ async fn keeps_the_checked_caller_behind_the_session_middleware() {
 }
 
 #[tokio::test]
-async fn does_not_take_the_caller_of_another_instance() {
+async fn a_session_middleware_of_another_instance_does_not_take_the_caller_of_this_one() {
     use http_body_util::BodyExt as _;
     let mut app = App::new(false);
     app.log_in().await;

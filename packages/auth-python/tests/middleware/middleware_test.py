@@ -90,7 +90,7 @@ def test_KeepsTheCheckedCallerBehindTheSessionMiddleware() -> None:
     assert middleware.handle(request, page).body == b"bob,None"
 
 
-def test_DoesNotTakeTheCallerOfAnotherInstance() -> None:
+def test_ASessionMiddlewareOfAnotherInstanceDoesNotTakeTheCallerOfThisOne() -> None:
     issuer = ZitadelFakeIssuer()
     options = ZitadelAuthOptions(transport=issuer, clock=issuer.clock)
     auth = ZitadelAuth(issuer.config(), options)

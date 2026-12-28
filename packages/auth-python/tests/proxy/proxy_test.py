@@ -470,6 +470,12 @@ def test_AnAnswerWithoutACookieKeepsItsCacheControl() -> None:
     assert call("GET", "/__nextgen/api/v1/x").headers.get("cache-control") == "public, max-age=60"
 
 
+def test_AProbeAnswerThatIsTooLargeIsNotKept() -> None:
+    call = _custom(lambda request: Response(200, Headers(), b"x" * ((1 << 20) + 1)))[0]
+    response = call("GET", _PROBE, {"cookie": f"{_SHARED}=tok"})
+    assert (response.status, _cookies(response)) == (502, {})
+
+
 def test_AProbedSharedSessionIsCopied() -> None:
     call = _custom(lambda request: Response(200, Headers(), _ANSWER))[0]
     response = call("GET", _PROBE, {"cookie": f"{_SHARED}=tok"})

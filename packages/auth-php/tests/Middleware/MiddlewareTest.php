@@ -78,7 +78,7 @@ final class MiddlewareTest extends AuthTestCase
         }];
     }
 
-    public function testDoesNotTakeTheCallerOfAnotherInstance(): void
+    public function testASessionMiddlewareOfAnotherInstanceDoesNotTakeTheCallerOfThisOne(): void
     {
         $auth = $this->auth();
         $cookies = $this->logIn($auth)->cookies;

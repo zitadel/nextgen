@@ -206,6 +206,8 @@ class ZitadelHostedProxy:
             answer = hosted.transport(
                 Request(url, request.method, sent, request.body), hosted.timeout
             )
+            if probes and len(answer.body) > _MAX_BODY:
+                raise ValueError("the answer of the session probe is too large")
             return self._answer(request, found, answer, headers, probes and bool(theirs))
         except Exception:
             problem = to_json({"title": "ZITADEL is not reachable", "status": 502})
