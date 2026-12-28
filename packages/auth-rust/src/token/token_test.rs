@@ -284,17 +284,24 @@ mod service_tokens_are_cached_until_they_expire {
 
     #[tokio::test]
     async fn a_token_without_a_lifetime_lives_60_seconds_and_is_not_shared() {
-        for life in [None, Some(0)] {
-            let world = scripted(life);
-            world.source.token().await.unwrap();
-            assert_eq!(cached(&world.services).await, None);
+        let world = scripted(None);
+        world.source.token().await.unwrap();
+        assert_eq!(cached(&world.services).await, None);
 
-            world.clock.advance(Duration::from_secs(29));
-            assert_eq!(world.source.token().await.unwrap().reveal(), "a");
-            world.clock.advance(Duration::from_secs(1));
+        world.clock.advance(Duration::from_secs(29));
+        assert_eq!(world.source.token().await.unwrap().reveal(), "a");
+        world.clock.advance(Duration::from_secs(1));
 
-            assert_eq!(world.source.token().await.unwrap().reveal(), "b");
-        }
+        assert_eq!(world.source.token().await.unwrap().reveal(), "b");
+    }
+
+    #[tokio::test]
+    async fn a_token_that_has_already_expired_is_not_reused() {
+        let world = scripted(Some(0));
+        world.source.token().await.unwrap();
+
+        assert_eq!(world.source.token().await.unwrap().reveal(), "b");
+        assert_eq!(cached(&world.services).await, None);
     }
 }
 
