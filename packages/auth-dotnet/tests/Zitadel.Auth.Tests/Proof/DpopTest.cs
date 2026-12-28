@@ -752,6 +752,8 @@ public class DpopTest
             Assert.True(checker.BindsKey);
             Assert.Equal(["ES256"], checker.Algorithms);
             await checker.CheckAsync(await ProvenAsync(), Bound);
+            var others = Checker(algorithms: ZitadelStandardAlgorithms.All.Where(a => a.Name != "ES256").ToList(), allowBearer: true);
+            await RefusalAsync(others.CheckAsync(await ProvenAsync(), Bound));
         }
 
         [Fact]
