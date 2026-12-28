@@ -21,6 +21,6 @@ public final class TestKeys {
     }
 
     public static ZitadelPemSigner signer() {
-        return new ZitadelPemSigner(pem());
+        return new ZitadelPemSigner(pem(), "ES256", null);
     }
 }
