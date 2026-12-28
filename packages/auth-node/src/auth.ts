@@ -23,7 +23,7 @@ import type {
 import { moveKeys, ZitadelKeySet } from "./jose/keyset.ts";
 import { ZitadelTokenClient, ZitadelTokenRenewer } from "./grant/grant.ts";
 import type { ZitadelGuard } from "./guard/guard.ts";
-import { ZitadelGuards } from "./guard/guards.ts";
+import { ownGuard, type ZitadelGuardParts, ZitadelGuards } from "./guard/guards.ts";
 import { ZitadelHostedProxy } from "./proxy/proxy.ts";
 import { ZitadelLogin, type ZitadelLoginParts } from "./login/login.ts";
 import { loginPageUrl, ZitadelAttemptCookie } from "./login/redirect.ts";
@@ -136,6 +136,7 @@ export class ZitadelAuth {
         readonly logout: ZitadelLogout;
       }
     | undefined;
+  readonly #guardParts: ZitadelGuardParts;
   readonly #guards: ZitadelGuards;
 
   constructor(config: ZitadelAuthConfig, options: ZitadelAuthOptions = {}) {
@@ -257,7 +258,7 @@ export class ZitadelAuth {
     } else if (sealer !== undefined) {
       this.#web = this.#buildWeb(sealer, metadata, renewer as ZitadelTokenRenewer);
     }
-    this.#guards = new ZitadelGuards({
+    this.#guardParts = {
       sessions: this.#web?.sessions,
       dialect: this.dialect,
       login: this.#web?.login,
@@ -270,7 +271,8 @@ export class ZitadelAuth {
         loginPath: this.config.loginPath,
         signIn: this.config.signIn,
       }),
-    });
+    };
+    this.#guards = new ZitadelGuards(this.#guardParts);
   }
 
   get issuer(): string {
@@ -405,11 +407,13 @@ export class ZitadelAuth {
     options: ZitadelProtectedResourceOptions = {},
   ): ZitadelProtectedResource {
     const issuer = options.issuer ?? this.config.issuer;
-    return new ZitadelProtectedResource(address, {
+    const resource = new ZitadelProtectedResource(address, {
       ...options,
       issuer,
       verifier: options.verifier ?? this.#verifierFor(issuer),
     });
+    ownGuard(resource.guard(), this.#guardParts);
+    return resource;
   }
 
   /**

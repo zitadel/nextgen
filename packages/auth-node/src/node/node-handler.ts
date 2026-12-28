@@ -3,7 +3,13 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 
-import { wrap, type ZitadelGuard, type ZitadelGuardContext } from "../guard/guard.ts";
+import {
+  hasCaller,
+  keepCaller,
+  wrap,
+  type ZitadelGuard,
+  type ZitadelGuardContext,
+} from "../guard/guard.ts";
 import type { ZitadelSessionMiddleware } from "../middleware/middleware.ts";
 
 const sockets = new WeakMap<Request, string>();
@@ -166,7 +172,11 @@ export function toNodeMiddleware(
       // One request for all steps, so that a session is opened and renewed once.
       let request = requests.get(incoming);
       if (request === undefined || request.bodyUsed) {
+        const used = request;
         request = toRequest(incoming, aborter(outgoing), lazyBody(incoming, chunks));
+        if (used !== undefined) {
+          keepCaller(used, request);
+        }
         requests.set(incoming, request);
       }
       const response = await ("decide" in step
@@ -187,7 +197,11 @@ export function toNodeMiddleware(
         // The parsers of Express then leave the request as it is.
         incoming._body = true;
       }
-      contexts.set(incoming, context);
+      // A later step that names no checked caller never replaces one.
+      const replaces = "decide" in step ? context.principal !== undefined : !hasCaller(request);
+      if (replaces || !contexts.has(incoming)) {
+        contexts.set(incoming, context);
+      }
       next();
     })().catch(next);
   };

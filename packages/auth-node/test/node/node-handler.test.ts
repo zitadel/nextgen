@@ -146,6 +146,22 @@ describe.each([
     app.post("/api", toNodeMiddleware(api.guard()), framework.json(), (req, res) => {
       res.json({ user: nodeContext(req)?.principal?.id, body: req.body });
     });
+    app.get(
+      "/chain",
+      toNodeMiddleware(api.guard()),
+      toNodeMiddleware(auth.guards.login()),
+      (_req, res) => {
+        res.send("ran");
+      },
+    );
+    app.get(
+      "/kept",
+      toNodeMiddleware(api.guard()),
+      toNodeMiddleware(auth.middleware()),
+      (req, res) => {
+        res.send(nodeContext(req)?.principal?.id);
+      },
+    );
     const reads: ZitadelGuard = {
       async decide(request) {
         await request.clone().text();
@@ -246,6 +262,18 @@ describe.each([
       await expect(answer.text()).resolves.toBe("hello");
     },
   );
+
+  it.each([
+    ["refuses stacked guards that find different callers", "/chain", 403, ""],
+    ["keeps the checked caller behind the session middleware", "/kept", 200, "bob"],
+  ])("%s", async (_name, path, status, body) => {
+    using app = await start();
+    const token = await app.issuer.token({ sub: "bob", aud: [app.issuer.clientId] });
+    const answer = await app.get(path, await app.cookie(), {
+      headers: { authorization: `Bearer ${token}` },
+    });
+    expect([answer.status, await answer.text()]).toEqual([status, body]);
+  });
 
   it("passes a failure to the error handler", async () => {
     using app = await start();
