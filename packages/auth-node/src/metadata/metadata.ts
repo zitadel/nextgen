@@ -94,6 +94,10 @@ export function parseServerMetadata(document: unknown, issuer: string): ZitadelS
     throw new ZitadelAuthError("server_refused", {});
   }
   if (source.issuer !== issuer) {
+    // A trailing slash in the configured issuer is a setting to fix, not a bad answer.
+    if (issuer.endsWith("/") && source.issuer === issuer.slice(0, -1)) {
+      throw new ZitadelAuthError("config_invalid", { field: "issuer" });
+    }
     throw new ZitadelAuthError("issuer_mismatch", {});
   }
   const found: Record<string, unknown> = { issuer };
