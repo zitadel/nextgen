@@ -181,9 +181,12 @@ final readonly class ZitadelTokenClient
         );
     }
 
-    /** Some servers send `expires_in` as a string or a fraction. */
+    /** Reads `expires_in` as the Node library does: a number or a text, and nothing as zero. */
     private static function seconds(mixed $value): ?int
     {
+        if ($value === null || is_bool($value) || (is_string($value) && trim($value) === '')) {
+            $value = (int) $value;
+        }
         if (!is_int($value) && !is_float($value) && !(is_string($value) && is_numeric($value))) {
             return null;
         }
@@ -210,7 +213,7 @@ final readonly class ZitadelTokenClient
         }
         $refresh = $answer['refresh_token'] ?? null;
         $id = $answer['id_token'] ?? null;
-        $expires = self::seconds($answer['expires_in'] ?? null);
+        $expires = array_key_exists('expires_in', $answer) ? self::seconds($answer['expires_in']) : null;
         $scopes = [];
         foreach (explode(' ', is_string($answer['scope'] ?? null) ? $answer['scope'] : '') as $scope) {
             if ($scope !== '') {
