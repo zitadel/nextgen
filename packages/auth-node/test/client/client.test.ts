@@ -6,7 +6,7 @@ import { ZitadelResourceUrl, ZitadelScope } from "../../src/identifier/identifie
 import { ZitadelMcpClient, type ZitadelMcpClientOptions } from "../../src/client/client.ts";
 import { ZitadelMemoryTokenStore } from "../../src/client/store.ts";
 import { ZitadelFakeIssuer } from "../../src/testkit/index.ts";
-import { ran, vectorFile } from "../node/vectors.ts";
+import { ran, vectorFile } from "../__fixtures__/vectors.ts";
 
 const server = ZitadelResourceUrl.from("https://mcp.example.com/mcp");
 const metadataUrl = "https://mcp.example.com/.well-known/oauth-protected-resource/mcp";

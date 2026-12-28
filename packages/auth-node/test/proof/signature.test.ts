@@ -9,7 +9,7 @@ import {
   ZitadelHttpSignatureChecker,
   ZitadelHttpSignatureSender,
 } from "../../src/proof/signature.ts";
-import { vectorFile as vectors, ran } from "../node/vectors.ts";
+import { vectorFile as vectors, ran } from "../__fixtures__/vectors.ts";
 
 const { privateKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
 

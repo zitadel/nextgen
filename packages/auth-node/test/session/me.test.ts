@@ -2,7 +2,7 @@ import { ZitadelSecret } from "../../src/credential/credential.ts";
 import { ZitadelProjectId } from "../../src/identifier/identifier.ts";
 import type { ZitadelMe } from "../../src/session/me.ts";
 import { ZitadelHostedSession } from "../../src/session/sources.ts";
-import { vectorFile } from "../node/vectors.ts";
+import { vectorFile } from "../__fixtures__/vectors.ts";
 
 const { meReads } = vectorFile("hosted") as { readonly meReads: Record<keyof ZitadelMe, string> };
 

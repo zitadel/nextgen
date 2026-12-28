@@ -2,7 +2,7 @@ import { ZitadelSecret } from "../../src/credential/credential.ts";
 import { ZitadelProjectId } from "../../src/identifier/identifier.ts";
 import { ZitadelHostedProxy, ZitadelProxyHeaders } from "../../src/proxy/proxy.ts";
 import { ZitadelHostedSession } from "../../src/session/sources.ts";
-import { vectorFile, ran } from "../node/vectors.ts";
+import { vectorFile, ran } from "../__fixtures__/vectors.ts";
 
 const vectors = vectorFile("hosted") as {
   readonly proxyPaths: { readonly forwarded: string[]; readonly refused: string[] };

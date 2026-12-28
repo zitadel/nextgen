@@ -33,7 +33,7 @@ import {
 } from "../../src/policy/endpoint.ts";
 import { ZitadelMemoryCache } from "../../src/port/port.ts";
 import { ZitadelFakeIssuer } from "../../src/testkit/index.ts";
-import { passed, vectorFile, ran } from "../node/vectors.ts";
+import { passed, vectorFile, ran } from "../__fixtures__/vectors.ts";
 
 const url = "https://mcp.example.com/mcp";
 const roles = { "urn:zitadel:iam:org:project:roles": { admin: { t: "x" } } };

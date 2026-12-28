@@ -657,7 +657,9 @@ describe("GuardOptionsThatTheGuardDoesNotUseAreRefused", () => {
     ],
   ])("refuses %s on %s", async (field, _guard, build) => {
     const { auth } = await setup();
-    expect(() => build(auth)).toThrow(expect.objectContaining({ code: "config_invalid", field }));
+    expect(() => build(auth)).toThrow(
+      expect.objectContaining({ code: "config_invalid", details: { field } }),
+    );
   });
 
   it("keeps the options that a guard uses", async () => {

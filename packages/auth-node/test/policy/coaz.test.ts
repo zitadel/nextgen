@@ -11,7 +11,7 @@ import {
   type ZitadelMcpEndpointOptions,
 } from "../../src/policy/endpoint.ts";
 import { ZitadelFakeIssuer } from "../../src/testkit/index.ts";
-import { vectorFile, ran } from "../node/vectors.ts";
+import { vectorFile, ran } from "../__fixtures__/vectors.ts";
 
 const url = "https://mcp.example.com/mcp";
 function server(): McpServer {

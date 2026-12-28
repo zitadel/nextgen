@@ -1,5 +1,5 @@
 import { ZitadelSealer, ZitadelSecret } from "../../src/credential/credential.ts";
-import { vectorFile, ran } from "../node/vectors.ts";
+import { vectorFile, ran } from "../__fixtures__/vectors.ts";
 
 const vectors = vectorFile("cookie") as {
   readonly secret: string;

@@ -1,7 +1,7 @@
 import { isSecureUrl, parseServerMetadata, ZitadelDiscovery } from "../../src/metadata/metadata.ts";
 import { createServices } from "../../src/port/port.ts";
 import { ZitadelFakeIssuer } from "../../src/testkit/issuer.ts";
-import { vectorFile as vectors, ran } from "../node/vectors.ts";
+import { vectorFile as vectors, ran } from "../__fixtures__/vectors.ts";
 
 type MetadataCase = { name: string; issuer: string; document: unknown; error: string | null };
 

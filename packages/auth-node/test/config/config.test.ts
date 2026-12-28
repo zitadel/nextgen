@@ -7,7 +7,7 @@ import {
   type ZitadelSignInOptions,
 } from "../../src/config/config.ts";
 import { ZitadelSecret } from "../../src/credential/credential.ts";
-import { vectorFile, ran } from "../node/vectors.ts";
+import { vectorFile, ran } from "../__fixtures__/vectors.ts";
 
 const env = {
   ZITADEL_ISSUER: "https://a.example",

@@ -11,7 +11,7 @@ import {
 import { ZitadelSealer, ZitadelSecret } from "../../src/credential/credential.ts";
 import { ZitadelAttemptCookie } from "../../src/login/redirect.ts";
 import { createServices } from "../../src/port/port.ts";
-import { vectorFile as vectors, ran } from "../node/vectors.ts";
+import { vectorFile as vectors, ran } from "../__fixtures__/vectors.ts";
 
 const answer: ZitadelAuthorizeAnswer = {
   params: new URLSearchParams({ state: "s" }),
