@@ -4,7 +4,9 @@ import com.zitadel.auth.failure.ZitadelAuthException;
 
 public record ZitadelResourceUrl(String value) {
     public ZitadelResourceUrl {
-        if (!com.zitadel.auth.internal.Urls.isSecure(value) || !value.equals(value.strip()) || value.contains("#") || value.contains("?")) {
+        if (!com.zitadel.auth.internal.Urls.isSecure(value)
+                || com.zitadel.auth.internal.Urls.parse(value).getRawUserInfo() != null
+                || !value.equals(value.strip()) || value.contains("#") || value.contains("?")) {
             throw ZitadelAuthException.config("resourceUrl");
         }
         value = value.replaceFirst("(?i)^(https://[^/?#]*):443(?=[/?#]|$)", "$1").replaceFirst("(?i)^(http://[^/?#]*):80(?=[/?#]|$)", "$1");

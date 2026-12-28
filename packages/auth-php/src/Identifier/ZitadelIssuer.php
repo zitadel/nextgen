@@ -20,13 +20,16 @@ final readonly class ZitadelIssuer implements \Stringable
     /**
      * @throws ZitadelConfigInvalidException when the address is not acceptable
      */
-    public function __construct(\Uri\Rfc3986\Uri|string $value)
+    public function __construct(#[\SensitiveParameter] \Uri\Rfc3986\Uri|string $value)
     {
         $text = is_string($value) ? $value : $value->toRawString();
         $uri = \Uri\Rfc3986\Uri::parse($text);
         $host = $uri?->getHost();
         if ($uri === null || $host === null || $host === '' || $uri->getRawFragment() !== null || $uri->getRawQuery() !== null) {
             throw new ZitadelConfigInvalidException('issuer', 'is not an absolute address without a query or a fragment');
+        }
+        if ($uri->getRawUserInfo() !== null) {
+            throw new ZitadelConfigInvalidException('issuer', 'must not hold a user name or a password');
         }
         $loopback = Address::isLoopback($host);
         if ($uri->getScheme() !== 'https' && !($uri->getScheme() === 'http' && $loopback)) {

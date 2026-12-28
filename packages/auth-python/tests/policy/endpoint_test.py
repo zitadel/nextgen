@@ -992,6 +992,17 @@ def test_ASessionBelongsToOneCaller() -> None:
             assert world.send(token, body, session, method).status == status, (opener, index)
 
 
+def test_ASessionBelongsToOneClientOfItsUser() -> None:
+    world = guarded(stateful=True)
+    first = world.token("ada", {"client_id": "first"})
+    second = world.token("ada", {"client_id": "second"})
+    again = world.token("ada", {"client_id": "first", "jti": "again"})
+    for opener in ("", first):
+        session = _open(world, opener)
+        for token, status in ((first, 200), (second, 404), (again, 200)):
+            assert world.send(token, call("plain"), session).status == status, opener
+
+
 def test_SessionsWithoutATokenAreBounded() -> None:
     world = guarded(stateful=True)
     first, second = _open(world, ""), _open(world, "")

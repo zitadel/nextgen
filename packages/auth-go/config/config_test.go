@@ -10,6 +10,7 @@ import (
 	"go.zitadel.com/auth/config"
 	"go.zitadel.com/auth/credential"
 	"go.zitadel.com/auth/failure"
+	"go.zitadel.com/auth/identifier"
 )
 
 func field(err error) string {
@@ -92,6 +93,16 @@ func TestWithDefaults(t *testing.T) {
 		change(&bad)
 		if _, err := bad.WithDefaults(); field(err) != want {
 			t.Error(want, err)
+		}
+	}
+}
+
+func TestWithDefaultsRefusesUserInfoInTheIssuer(t *testing.T) {
+	t.Parallel()
+	for _, issuer := range []identifier.ZitadelIssuer{"https://user:s3cret@id.example.com", "https://user@id.example.com"} {
+		_, err := config.ZitadelAuthConfig{Issuer: issuer, ClientID: "app"}.WithDefaults()
+		if field(err) != "issuer" || strings.Contains(err.Error(), "s3cret") {
+			t.Error(err)
 		}
 	}
 }

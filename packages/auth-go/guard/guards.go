@@ -293,7 +293,7 @@ func newReject(parts ZitadelGuardParts, verifier dialect.ZitadelTokenVerifier, o
 	g := &ZitadelRejectGuard{parts: parts, verifier: verifier, options: o}
 	if o.proved {
 		u, err := url.Parse(string(o.address))
-		if err != nil || !wire.Secure(u) || o.expect == nil || len(o.proofs) == 0 || slices.Contains(o.proofs, nil) {
+		if err != nil || !wire.Secure(u) || u.User != nil || o.expect == nil || len(o.proofs) == 0 || slices.Contains(o.proofs, nil) {
 			return nil, fail.ConfigInvalid("proofs")
 		}
 		g.address = u

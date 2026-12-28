@@ -223,6 +223,7 @@ public class ParityTest
         "login_required",
         "permission_missing",
         "proof_invalid",
+        "proof_limit_reached",
         "proof_repeated",
         "renewal_refused",
         "server_refused",

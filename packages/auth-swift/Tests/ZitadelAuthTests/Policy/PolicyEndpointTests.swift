@@ -1280,6 +1280,18 @@ private func ping(_ app: McpApp, _ user: String?) async throws -> Int {
         #expect(try await use(nil) == 404)
     }
 
+    @Test func refusesAnotherClientOfTheSameUser() async throws {
+        let app = try await opened(["sub": "alice", "client_id": "first"])
+        func use(_ client: String) async throws -> Int {
+            try await app.request(
+                "ping", [:], ["sub": "alice", "client_id": .string(client)], headers: ["mcp-session-id": "s1"]
+            ).status
+        }
+        #expect(try await use("first") == 200)
+        #expect(try await use("second") == 404)
+        #expect(try await use("first") == 200)
+    }
+
     @Test func hidesTheSessionOfAUserFromACallerWithoutAToken() async throws {
         #expect(try await ping(opened(["sub": "alice"]), nil) == 404)
     }

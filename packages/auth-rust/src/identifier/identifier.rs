@@ -90,15 +90,30 @@ pub(crate) fn secure_url(value: &str, field: &'static str) -> Result<Url> {
     }
 }
 
+/// An address of a login server or an API, which is published and so holds no user name or password.
+fn public_url(value: &str, field: &'static str) -> Result<Url> {
+    let url = secure_url(value, field)?;
+    let authority = value
+        .split_once("//")
+        .and_then(|(_, rest)| rest.split(['/', '?', '#', '\\']).next());
+    let user_info = !url.username().is_empty()
+        || url.password().is_some()
+        || authority.is_some_and(|a| a.contains('@'));
+    if user_info {
+        return Err(ZitadelAuthError::config_invalid(field));
+    }
+    Ok(url)
+}
+
 fn issuer(value: &str, field: &'static str) -> Result<()> {
-    if secure_url(value, field)?.query().is_some() {
+    if public_url(value, field)?.query().is_some() {
         return Err(ZitadelAuthError::config_invalid(field));
     }
     Ok(())
 }
 
 fn resource(value: &str, field: &'static str) -> Result<()> {
-    secure_url(value, field).map(|_| ())
+    public_url(value, field).map(|_| ())
 }
 
 macro_rules! unchecked_new {

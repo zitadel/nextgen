@@ -2686,6 +2686,20 @@ describe("ASessionBelongsToOneCaller", () => {
     await expect(use({ sub: "alice" })).resolves.toBe(200);
   });
 
+  it.each([[{ sub: "alice" }], [undefined]])(
+    "gives a session opened by %o to one client of the user only",
+    async (opener) => {
+      const { hard, sessionful, session } = bypass;
+      const { request } = await hard({}, sessionful);
+      await request("initialize", {}, opener && { ...opener, client_id: "first" });
+      const use = async (client: string) =>
+        (await request("ping", {}, { sub: "alice", client_id: client }, session)).status;
+      await expect(use("first")).resolves.toBe(200);
+      await expect(use("second")).resolves.toBe(404);
+      await expect(use("first")).resolves.toBe(200);
+    },
+  );
+
   it("gives it to only one of two callers at the same time", async () => {
     const { hard, sessionful, session } = bypass;
     const { request } = await hard({}, sessionful);

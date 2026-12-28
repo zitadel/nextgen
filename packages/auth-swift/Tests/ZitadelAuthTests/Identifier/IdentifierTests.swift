@@ -48,3 +48,14 @@ private func refuses(_ field: String, _ body: () throws -> Void) {
     #expect(try ZitadelScope("abc/") == ZitadelScope("abc/") && ZitadelScope("abc/") != ZitadelScope("abc"))
     #expect(try ["a", "b"].map { try ZitadelScope($0).value } == ["a", "b"])
 }
+
+@Test private func RefusesUserInfo() throws {
+    for value in ["https://user:s3cret@a.example", "https://user@a.example/x", "https://@a.example"] {
+        refuses("issuer") { _ = try ZitadelIssuer(value) }
+        refuses("resourceUrl") { _ = try ZitadelResourceUrl(value) }
+        let error = #expect(throws: ZitadelAuthError.self) { _ = try ZitadelResourceUrl(value) }
+        #expect(!String(describing: error).contains("s3cret"))
+    }
+    #expect(try ZitadelIssuer("https://a.example/@x").value == "https://a.example/@x")
+    #expect(try ZitadelResourceUrl("https://a.example/@x").value == "https://a.example/@x")
+}
