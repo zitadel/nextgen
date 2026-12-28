@@ -1200,7 +1200,9 @@ mod a_chain_checks_the_caller_it_returns {
     async fn does_not_pass_the_role_of_another_instance_on_the_token_caller() {
         let app = App::new(false);
         let other = App::new(false);
-        chain([api(&app, json!({})), admin(&other)], ada(), 403).await;
+        let roles = json!({"urn:zitadel:iam:org:project:roles": {"admin": {"acme": "acme"}},
+            "urn:zitadel:iam:user:resourceowner:id": "acme"});
+        chain([api(&app, roles), admin(&other)], ada(), 403).await;
     }
 
     #[tokio::test]

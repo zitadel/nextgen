@@ -296,7 +296,7 @@ pub(super) fn refused(mut refuse: ZitadelRefuse, cookies: Vec<HeaderValue>) -> Z
 
 /// The caller that an earlier guard layer of the request approved.
 #[derive(Clone)]
-struct Approved(ZitadelPrincipal);
+pub(crate) struct Approved(pub(crate) ZitadelPrincipal);
 
 /// Guards that run after each other are one chain, so they approve one caller.
 fn chained(extensions: &http::Extensions, decision: ZitadelGuardResult) -> ZitadelGuardResult {

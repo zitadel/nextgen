@@ -1,6 +1,6 @@
 use crate::dialect::{ZitadelDialect, ZitadelV4Dialect};
 use crate::failure::{Result, ZitadelAuthError};
-use crate::guard::ZitadelRefuse;
+use crate::guard::{Approved, ZitadelRefuse};
 use crate::identifier::{ZitadelResourceUrl, ZitadelTeamId};
 use crate::login::{ZitadelLogin, ZitadelLoginStartOptions, ZitadelRedirect};
 use crate::logout::{ZitadelLogout, ZitadelLogoutReceiver, ZitadelLogoutStartOptions};
@@ -117,12 +117,21 @@ where
                         }
                         return Ok(refuse);
                     }
-                    if renewed.session.access_token().is_ok()
-                        && let Ok(principal) = renewed.session.principal(dialect.as_ref())
-                    {
-                        parts.extensions.insert(principal);
+                    let found = renewed
+                        .session
+                        .access_token()
+                        .ok()
+                        .and_then(|_| renewed.session.principal(dialect.as_ref()).ok());
+                    // A caller that a guard passed stays, so the handler gets the checked one.
+                    let another = parts.extensions.get::<Approved>().is_some_and(|earlier| {
+                        found.as_ref().is_none_or(|p| !earlier.0.same_caller(p))
+                    });
+                    if !another {
+                        if let Some(principal) = found {
+                            parts.extensions.insert(principal);
+                        }
+                        parts.extensions.insert(renewed.session);
                     }
-                    parts.extensions.insert(renewed.session);
                     renewed.cookies
                 }
                 // The session has ended: the guard sends the user to the login.

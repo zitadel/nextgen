@@ -874,3 +874,25 @@ async fn the_proxied_calls_are_not_probed() {
         assert!(zitadel.calls().is_empty(), "{target}");
     }
 }
+
+#[tokio::test]
+async fn keeps_the_checked_caller_behind_the_session_middleware() {
+    use crate::dialect::ZitadelDialect as _;
+    use http_body_util::BodyExt as _;
+    let mut app = App::new(false);
+    app.log_in().await;
+    let claims = json!({"sub": "bob", "sid": "s"});
+    let claims = claims.as_object().cloned().unwrap_or_default();
+    let bob = crate::dialect::ZitadelV5Dialect
+        .principal(&claims.into())
+        .unwrap();
+    let mut request = app.request(Method::GET, "https://app.test/", String::new());
+    request.extensions_mut().insert(bob.clone());
+    request.extensions_mut().insert(crate::guard::Approved(bob));
+    let mut service = app.auth.session_middleware().unwrap().layer(Who);
+
+    let response = service.call(request).await.unwrap();
+
+    let body = response.into_body().collect().await.unwrap().to_bytes();
+    assert_eq!(body, "bob");
+}
