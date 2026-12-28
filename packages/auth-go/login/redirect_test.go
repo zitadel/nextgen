@@ -305,6 +305,8 @@ func TestParseReturnToNormalizesLikeABrowser(t *testing.T) {
 		accepted      bool
 	}{
 		{"https://app.example.com/cb", "/a/../b", true},
+		{"https://app.example.com/cb", "///other.example.com/../..", false},
+		{"https://app.example.com/cb", "https://app.example.com//other.example.com/../..", false},
 		{"https://app.example.com/cb", "/.//evil.com", false},
 		{"https://app.example.com/cb", "/..//evil.com", false},
 		{"https://app.example.com/cb", "/a/..//evil.com", false},

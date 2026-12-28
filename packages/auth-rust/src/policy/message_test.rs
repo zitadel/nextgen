@@ -122,6 +122,10 @@ mod parse_agrees_with_the_server {
             r#"{"method":"tools/call","params":{"name":"x","arguments":{"id":-9007199254740993}}}"#,
             r#"{"method":"tools/call","params":{"name":"x","arguments":{"id":99999999999999999999}}}"#,
             r#"{"method":"tools/call","params":{"name":"x","arguments":{"id":[-9223372036854775809]}}}"#,
+            r#"{"method":"tools/call","params":{"name":"x","arguments":{"id":9007199254740993.0}}}"#,
+            r#"{"method":"tools/call","params":{"name":"x","arguments":{"id":1.00000000000000001}}}"#,
+            r#"{"method":"tools/call","params":{"name":"x","arguments":{"id":1e-400}}}"#,
+            r#"{"method":"tools/call","params":{"name":"x","arguments":{"id":1.5e-9223372036854775808}}}"#,
             r#"{"method":"tools/call","params":{"name":"x\ud800"}}"#,
             "{\"method\":\"tools/call\",\"params\":{\"name\":\"x\u{fffd}\"}}",
         ] {
@@ -134,7 +138,7 @@ mod parse_agrees_with_the_server {
         // Keys of tool arguments are data.
         let body = br#"{"method":"tools/call","params":{"name":"a","arguments":{"Name":9007199254740992,"x":1.5}}}"#;
         assert!(parse(body).is_some());
-        let body = br#"{"method":"tools/call","params":{"name":"a","arguments":{"n":1e30,"s":"9007199254740993"}}}"#;
+        let body = br#"{"method":"tools/call","params":{"name":"a","arguments":{"n":1e30,"s":"9007199254740993","f":[1.0,-1.5e30,0.0,0.30000000000000004]}}}"#;
         assert!(parse(body).is_some());
     }
 }

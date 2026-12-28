@@ -1,6 +1,7 @@
 package com.zitadel.auth.policy;
 
 import com.zitadel.auth.internal.Json;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -51,8 +52,9 @@ final class Message {
             });
         } else if (value instanceof List<?> list) {
             list.forEach(v -> walk(v, inArguments));
-        } else if (inArguments && value instanceof Number n && n.doubleValue() == Math.rint(n.doubleValue())
-                && (n instanceof Long l ? Math.abs(l) > 1L << 53 : Math.abs(n.doubleValue()) > 0x1p53)) {
+        } else if (inArguments && value instanceof Number n && (n instanceof BigDecimal
+                || (n.doubleValue() == Math.rint(n.doubleValue())
+                        && (n instanceof Long l ? Math.abs(l) > 1L << 53 : Math.abs(n.doubleValue()) > 0x1p53)))) {
             throw new IllegalArgumentException("number that loses digits");
         }
     }

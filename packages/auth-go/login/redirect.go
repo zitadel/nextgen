@@ -100,7 +100,7 @@ func ParseReturnTo(value string, origin *url.URL) (ZitadelReturnTo, bool) {
 		}
 	}
 	path, err := url.PathUnescape(withoutDotSegments(u.EscapedPath()))
-	if err != nil || !strings.HasPrefix(u.Path, "/") || strings.HasPrefix(path, "//") || strings.HasPrefix(path, `/\`) {
+	if err != nil || !strings.HasPrefix(u.Path, "/") || strings.HasPrefix(u.Path, "//") || strings.HasPrefix(path, "//") || strings.HasPrefix(path, `/\`) {
 		return ZitadelReturnTo{}, false
 	}
 	return ZitadelReturnTo{url: u}, true

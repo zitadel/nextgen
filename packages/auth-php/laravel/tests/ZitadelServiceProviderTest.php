@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Zitadel\Auth\Laravel\Tests;
 
+use Orchestra\Testbench\Attributes\DefineEnvironment;
+use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Contracts\Config\Repository;
 use GuzzleHttp\Psr7\Response;
 use Illuminate\Auth\Middleware\Authenticate;
 use Illuminate\Contracts\Encryption\Encrypter;
@@ -522,6 +525,21 @@ final class ZitadelServiceProviderTest extends TestCase
         $this->get('/auth/login')->assertNotFound();
         $this->post('/auth/logout')->assertStatus(303)->assertHeader('Location', '/');
         self::assertContains('DELETE', array_map(static fn(RequestInterface $r): string => $r->getMethod(), $server->requests));
+    }
+
+    #[DefineEnvironment('anotherCallback')]
+    public function testTheHostedModeLogsOutNextToAnotherCallback(): void
+    {
+        $server = $this->hosted();
+        $this->disableCookieEncryption()->withUnencryptedCookie('zitadel_session_abc', 'tok');
+
+        $this->post('/oidc/logout')->assertStatus(303);
+        self::assertContains('DELETE', array_map(static fn(RequestInterface $r): string => $r->getMethod(), $server->requests));
+    }
+
+    protected function anotherCallback(Application $app): void
+    {
+        $app->make(Repository::class)->set('zitadel.redirect_url', 'http://localhost/oidc/done');
     }
 
     private function hosted(): ZitadelScriptedTransport

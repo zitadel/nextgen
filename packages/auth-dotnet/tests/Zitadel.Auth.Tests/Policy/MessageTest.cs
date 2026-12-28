@@ -32,4 +32,12 @@ public class MessageTest
         Refused("\"" + string.Concat(Enumerable.Repeat("\\\"", 100_000)));
         Assert.True(clock.ElapsedMilliseconds < 1000);
     }
+
+    [Fact]
+    public void ParseKeepsOnlyExactNumbers()
+    {
+        Refused("""{"params":{"arguments":{"n":9007199254740993}}}""", """{"params":{"arguments":{"n":9007199254740993.0}}}""",
+            """{"params":{"arguments":{"n":1.00000000000000001}}}""", """{"params":{"arguments":{"n":1e-400}}}""", """{"params":{"arguments":{"n":1.5e-9223372036854775808}}}""");
+        Assert.NotNull(Read("""{"params":{"arguments":{"n":[1.0,1e30,-1.5e30,0.0,0.30000000000000004]}}}"""));
+    }
 }

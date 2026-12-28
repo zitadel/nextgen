@@ -291,7 +291,23 @@ public final class Json {
         if (!fraction && found.length() < 19) {
             return Long.parseLong(found);
         }
-        return Double.parseDouble(found);
+        double value = Double.parseDouble(found);
+        return unique && fraction && losesDigits(found, value) ? exact(found) : value;
+    }
+
+    private static boolean losesDigits(String found, double value) {
+        if (Double.isInfinite(value)) {
+            return true;
+        }
+        return value == Math.rint(value) && exact(found).compareTo(BigDecimal.valueOf(value)) != 0;
+    }
+
+    private static BigDecimal exact(String found) {
+        try {
+            return new BigDecimal(found);
+        } catch (NumberFormatException e) {
+            throw bad();
+        }
     }
 
     /** The compact text of a value, like {@code JSON.stringify}. */

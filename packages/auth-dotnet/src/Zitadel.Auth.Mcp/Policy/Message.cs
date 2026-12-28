@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Numerics;
 using System.Text;
 using System.Text.Json;
@@ -61,7 +62,7 @@ internal static class Protocol
                     break;
                 case JsonTokenType.Number:
                     var number = Encoding.UTF8.GetString(reader.ValueSpan);
-                    if (stack.Any(l => l.Key == "arguments") && BigInteger.TryParse(number, out var whole) && BigInteger.Abs(whole) > Exact)
+                    if (stack.Any(l => l.Key == "arguments") && LosesDigits(number))
                         throw new JsonException("number that loses digits");
                     break;
                 case JsonTokenType.PropertyName:
@@ -78,6 +79,26 @@ internal static class Protocol
         var value = JsonNode.Parse(bytes, documentOptions: new JsonDocumentOptions { MaxDepth = MaxDepth });
         CheckTypes(value);
         return value;
+    }
+
+    private static bool LosesDigits(string number)
+    {
+        if (BigInteger.TryParse(number, out var whole)) return BigInteger.Abs(whole) > Exact;
+        var value = double.Parse(number, NumberStyles.Float, CultureInfo.InvariantCulture);
+        return !double.IsFinite(value)
+            || (value == Math.Truncate(value) && Decimal(number) != Decimal(value.ToString("R", CultureInfo.InvariantCulture)));
+    }
+
+    private static (string Digits, BigInteger Power) Decimal(string number)
+    {
+        var parts = number.TrimStart('-').ToLowerInvariant().Split('e', 2);
+        var mantissa = parts[0].Split('.', 2);
+        var fraction = mantissa.Length > 1 ? mantissa[1] : "";
+        var digits = (mantissa[0] + fraction).TrimStart('0');
+        var significant = digits.TrimEnd('0');
+        if (significant.Length == 0) return ("", 0);
+        var power = parts.Length > 1 ? BigInteger.Parse(parts[1], CultureInfo.InvariantCulture) : 0;
+        return (significant, power - fraction.Length + digits.Length - significant.Length);
     }
 
     private static void CheckTypes(JsonNode? message)

@@ -39,6 +39,17 @@ private func ParseAgreesWithTheServer(_ text: String) {
         #expect(throws: (any Error).self) { try zitadelParseStrict(bad) }
     }
 
+    @Test(arguments: ["9007199254740993", "9007199254740993.0", "1.00000000000000001", "1e-400", "1.5e-9223372036854775808"])
+    func refusesANumberThatLosesDigits(_ number: String) {
+        #expect(throws: (any Error).self) {
+            try zitadelParseStrict(#"{"params":{"arguments":{"n":\#(number)}}}"#)
+        }
+    }
+
+    @Test func keepsExactNumbers() throws {
+        _ = try zitadelParseStrict(#"{"params":{"arguments":{"n":[1.0,1e30,-1.5e30,0.0,0.30000000000000004]}}}"#)
+    }
+
     @Test func refusesAStringThatNeverEnds() {
         let started = Date()
         #expect(throws: (any Error).self) {

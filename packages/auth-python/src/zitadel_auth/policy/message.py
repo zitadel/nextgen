@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import re
 from typing import Any
 
@@ -56,6 +57,29 @@ def _refuse(_: str) -> Any:
     raise ValueError("not JSON")
 
 
+class _Lossy(float):
+    """A number that a reader of 64-bit floating point numbers takes for another one."""
+
+
+def _decimal(text: str) -> tuple[str, int]:
+    """The value of a number as its significant digits and power of ten."""
+    mantissa, _, power = text.lstrip("-").lower().partition("e")
+    whole, _, fraction = mantissa.partition(".")
+    digits = (whole + fraction).lstrip("0")
+    significant = digits.rstrip("0")
+    if not significant:
+        return "", 0
+    return significant, int(power or "0") - len(fraction) + len(digits) - len(significant)
+
+
+def _float(text: str) -> float:
+    value = float(text)
+    lossy = not math.isfinite(value) or (
+        value.is_integer() and _decimal(text) != _decimal(repr(value))
+    )
+    return _Lossy(value) if lossy else value
+
+
 def _build(value: Any, depth: int, in_arguments: bool) -> Any:
     if isinstance(value, _Pairs):
         if depth >= _MAX_DEPTH:
@@ -75,7 +99,7 @@ def _build(value: Any, depth: int, in_arguments: bool) -> Any:
         if depth >= _MAX_DEPTH:
             raise ValueError("too deep")
         return [_build(item, depth + 1, in_arguments) for item in value]
-    if in_arguments and type(value) is int and abs(value) > _EXACT:
+    if in_arguments and (type(value) is _Lossy or (type(value) is int and abs(value) > _EXACT)):
         raise ValueError("number that loses digits")
     return value
 
@@ -94,7 +118,7 @@ def _members(value: Any, strings: tuple[str, ...]) -> dict[str, Any]:
 def parse_strict(text: str) -> Any:
     """Refuses repeated keys, other letter cases and lossy numbers. Raises ValueError."""
     try:
-        raw = json.loads(text, object_pairs_hook=_Pairs, parse_constant=_refuse)
+        raw = json.loads(text, object_pairs_hook=_Pairs, parse_constant=_refuse, parse_float=_float)
         value = _build(raw, 0, False)
     except RecursionError:
         raise ValueError("too deep") from None

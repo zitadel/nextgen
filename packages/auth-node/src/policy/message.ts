@@ -66,9 +66,8 @@ export function parseStrict(text: string): unknown {
       }
     } else if (token === "}" || token === "]") {
       stack.pop();
-    } else if (/^-?\d+$/.test(token) && stack.some((level) => level.key === "arguments")) {
-      const number = BigInt(token);
-      if (number > 2n ** 53n || number < -(2n ** 53n)) {
+    } else if (/^-?\d/.test(token) && stack.some((level) => level.key === "arguments")) {
+      if (losesDigits(token)) {
         throw new SyntaxError("number that loses digits");
       }
     } else if (token.startsWith('"') && tokens[index + 1] === ":") {
@@ -89,6 +88,34 @@ export function parseStrict(text: string): unknown {
   }
   checkTypes(value);
   return value;
+}
+
+/**
+ * True for a number that a reader of 64-bit floating point numbers takes for another one.
+ */
+function losesDigits(token: string): boolean {
+  if (/^-?\d+$/.test(token)) {
+    const whole = BigInt(token);
+    return whole > 2n ** 53n || whole < -(2n ** 53n);
+  }
+  const value = Number(token);
+  return (
+    !Number.isFinite(value) ||
+    (Number.isInteger(value) && decimal(token) !== decimal(String(value)))
+  );
+}
+
+/**
+ * The value of a number as its significant digits and power of ten.
+ */
+function decimal(text: string): string {
+  const [mantissa = "", power = "0"] = text.replace("-", "").toLowerCase().split("e");
+  const [whole = "", fraction = ""] = mantissa.split(".");
+  const digits = `${whole}${fraction}`.replace(/^0+/, "");
+  const significant = digits.replace(/(?<!0)0+$/, "");
+  return significant === ""
+    ? "0"
+    : `${significant}e${Number(power) - fraction.length + digits.length - significant.length}`;
 }
 
 /**

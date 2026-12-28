@@ -58,6 +58,18 @@ class MessageTest {
             }
         }
 
+        @ParameterizedTest
+        @ValueSource(strings = {"9007199254740993", "9007199254740993.0", "1.00000000000000001", "1e-400", "1.5e-9223372036854775808"})
+        void refusesANumberThatLosesDigits(String number) {
+            MessageTest.refused("{\"params\":{\"arguments\":{\"n\":" + number + "}}}");
+        }
+
+        @Test
+        void keepsExactNumbers() {
+            assertDoesNotThrow(() -> Message.parseStrict(
+                    "{\"params\":{\"arguments\":{\"n\":[1.0,0.0,0.30000000000000004]}}}"));
+        }
+
         @Test
         void refusesAStringThatNeverEnds() {
             String text = "\"" + "\\\"".repeat(100_000);

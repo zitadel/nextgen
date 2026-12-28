@@ -552,7 +552,7 @@ final readonly class ZitadelMcpEndpoint implements MiddlewareInterface
             if ($reservation === null) {
                 return $this->status(429);
             }
-            if ($dropped !== null && $dropped !== '') {
+            if ($dropped !== null && $dropped !== '' && $cache->addIfAbsent($key($dropped) . ':claim', self::SESSION_LIFE)) {
                 $this->end($request, $handler, $dropped);
             }
         }
