@@ -17,6 +17,11 @@ output "cells" {
   }
 }
 
+output "project" {
+  description = "The project everything is in, the only one deploy.sh touches."
+  value       = var.project
+}
+
 output "network" {
   value = google_compute_network.cells.name
 }

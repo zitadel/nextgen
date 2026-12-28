@@ -18,12 +18,27 @@ afterEach(async () => {
 });
 
 const outputs = JSON.stringify({
+  project: { value: "zitadel-cloud-preview" },
   url: { value: "https://cells.example.com" },
   network: { value: "cells-trial" },
   cells: {
     value: {
-      eu1: { service: "platform", region: "europe-west3", role: "platform" },
-      us1: { service: "us1", region: "us-east4", role: "cell" },
+      eu1: {
+        service: "platform",
+        region: "europe-west3",
+        role: "platform",
+        service_account: "eu1@example.com",
+        sql_connection: "preview:europe-west3:eu1",
+        subnet: "",
+      },
+      us1: {
+        service: "us1",
+        region: "us-east4",
+        role: "cell",
+        service_account: "us1@example.com",
+        sql_connection: "preview:us-east4:us1",
+        subnet: "us1",
+      },
     },
   },
 });
@@ -93,9 +108,13 @@ return { out: JSON.stringify({ name: "op-1", status: "PENDING" }) };`,
 
 const deletions = (lines) => lines.filter((line) => line.includes("services delete"));
 
-describe("deploy.sh --delete", () => {
-  const listed = `if (line.startsWith("run services list")) return { out: "found" };`;
+// What `gcloud run services list` answers for the service its filter names,
+// with the label the try-out's templates set, or another's.
+const listedWith = (label) =>
+  `if (line.startsWith("run services list")) return { out: /metadata\\.name=(\\S+)/.exec(line)[1] + "\\t${label}\\n" };`;
+const listed = listedWith("cells");
 
+describe("deploy.sh --delete", () => {
   test("names the services on a dry run and calls no gcloud", async () => {
     const { result, lines } = await run("deploy.sh", ["--delete"], {
       env: { DRY_RUN: "1" },
@@ -144,6 +163,60 @@ if (line.includes("services delete platform")) return { code: 1 };`,
     assert.equal(result.code, 1);
     assert.match(result.stderr, /could not tell whether the service us1 is in us-east4/);
     assert.deepEqual(deletions(lines), []);
+  });
+
+  test("leaves another service of the same name, and fails", async () => {
+    const { result, lines } = await run("deploy.sh", ["--delete"], {
+      gcloud: `if (line.includes("metadata.name=platform")) return { out: "platform\\t\\n" };
+${listed}`,
+    });
+
+    assert.equal(result.code, 1);
+    assert.match(result.stderr, /the service platform in europe-west3 .* is not the try-out's/);
+    assert.deepEqual(
+      deletions(lines).map((line) => line.split(" ")[4]),
+      ["us1"],
+    );
+  });
+
+  test("touches no project but the one the try-out is in", async () => {
+    const { result, lines } = await run("deploy.sh", ["--delete"], {
+      env: { PROJECT: "another-project" },
+      gcloud: listed,
+    });
+
+    assert.equal(result.code, 1);
+    assert.match(result.stderr, /PROJECT is another-project, but the try-out is in/);
+    assert.deepEqual(
+      lines.filter((line) => line.startsWith("gcloud")),
+      [],
+    );
+  });
+});
+
+describe("deploy.sh", () => {
+  const env = { IMAGE: "registry.example.com/nextgen-cells:test" };
+  const replaced = (lines) => lines.filter((line) => line.includes("services replace"));
+
+  test("deploys where there is no service yet, and replaces its own", async () => {
+    for (const gcloud of ["return {};", listed]) {
+      const { result, lines } = await run("deploy.sh", ["eu1"], { env, gcloud });
+
+      assert.equal(result.code, 0, result.stderr);
+      assert.equal(replaced(lines).length, 1);
+    }
+  });
+
+  test("replaces nothing when a name is another service's", async () => {
+    const { result, lines } = await run("deploy.sh", [], {
+      env,
+      gcloud: `if (line.includes("metadata.name=us1")) return { out: "us1\\tother\\n" };
+${listed}`,
+    });
+
+    assert.equal(result.code, 1);
+    assert.match(result.stderr, /a service us1 that is not the try-out's/);
+    assert.deepEqual(replaced(lines), []);
   });
 });
 

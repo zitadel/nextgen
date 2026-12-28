@@ -148,6 +148,10 @@ cd deploy/cloud/cells-trial && tofu destroy
 tofu state list   # empty once everything is gone
 ```
 
+`deploy.sh` replaces and deletes only services with the label `trial=cells`,
+in the project of `tofu output project`. It fails on another service with the
+same name and leaves it alone.
+
 Cloud Run releases a deleted service's addresses in the subnet only
 [one to two hours later](https://docs.cloud.google.com/run/docs/configuring/vpc-direct-vpc#cannot-delete-subnet).
 Wait until the address list is empty, then destroy. A `tofu destroy` that ran
