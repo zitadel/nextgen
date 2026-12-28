@@ -22,6 +22,9 @@ public class DependencyInjectionSpec
 
         public ValueTask<bool> AddIfAbsentAsync(string key, TimeSpan life, CancellationToken cancellationToken = default) =>
             _inner.AddIfAbsentAsync(key, life, cancellationToken);
+
+        public ValueTask<ZitadelAddOutcome> AddWithinLimitAsync(string key, TimeSpan life, ZitadelQuota quota, CancellationToken cancellationToken = default) =>
+            _inner.AddWithinLimitAsync(key, life, quota, cancellationToken);
     }
 
     private sealed class Closed : IZitadelGuard

@@ -373,6 +373,33 @@ public class GuardsTest
     }
 
     [Fact]
+    public async Task Answers429ToAUserWithTooManyUnexpiredProofs()
+    {
+        var sender = new ZitadelDPoPSender(ZitadelFakes.Signer());
+        var verifier = new Verifier(new() { ["sub"] = "ada", ["auth_time"] = 1_700_000_000, ["cnf"] = new Dictionary<string, string> { ["jkt"] = sender.Thumbprint } });
+        var issuer = new ZitadelFakeIssuer();
+        var guards = new ZitadelAuth(issuer.Config(), issuer.Options() with { TokenVerifier = verifier }).Guards;
+        var checker = new ZitadelDPoPChecker(new ZitadelReplayGuard(new ZitadelMemoryCache()), maxProofsPerUser: 1);
+        var guard = guards.Reject(new()
+        {
+            Expectation = new ZitadelExpectation(ZitadelIssuer.From("https://id.example.com"), [ZitadelAudience.From(Api)]),
+            ProofAddress = ZitadelResourceUrl.From(Api),
+            Proofs = [checker],
+        });
+        async Task<HttpRequestMessage> Signed()
+        {
+            var request = Get($"{Api}/orders");
+            await sender.ProveAsync(request, ZitadelAccessToken.From("at"), null, TestContext.Current.CancellationToken);
+            return request;
+        }
+        await ServeAsync(guard, await Signed());
+        var response = await ServeAsync(guard, await Signed());
+        Assert.Equal(429, response.Status);
+        Assert.Equal("5", response.Header("retry-after"));
+        Assert.Equal("", response.Header("www-authenticate"));
+    }
+
+    [Fact]
     public async Task AllKeepsTheHeadersOfEveryGuard()
     {
         static Fixed Adding(string name, ZitadelPrincipal? principal = null) =>

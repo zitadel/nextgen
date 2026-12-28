@@ -17,6 +17,7 @@ public static class ZitadelErrorCode
     public const string LoginRequired = "login_required";
     public const string PermissionMissing = "permission_missing";
     public const string ProofInvalid = "proof_invalid";
+    public const string ProofLimitReached = "proof_limit_reached";
     public const string ProofRepeated = "proof_repeated";
     public const string RenewalRefused = "renewal_refused";
     public const string ServerRefused = "server_refused";
@@ -53,7 +54,7 @@ public sealed class ZitadelAuthException : Exception
     public string? ServerDescription { get; }
     public Uri? LoginUrl { get; }
 
-    public bool Temporary => Code is ZitadelErrorCode.CredentialFailed or ZitadelErrorCode.ServerUnavailable
+    public bool Temporary => Code is ZitadelErrorCode.CredentialFailed or ZitadelErrorCode.ProofLimitReached or ZitadelErrorCode.ServerUnavailable
         or ZitadelErrorCode.StoreUnavailable or ZitadelErrorCode.TryAgain;
 
     public int HttpStatus => Code switch
@@ -62,6 +63,7 @@ public sealed class ZitadelAuthException : Exception
         "assurance_required" or "login_required" or "proof_invalid" or "proof_repeated" or "token_expired"
             or "token_invalid" or "webhook_invalid" => 401,
         "login_refused" or "permission_missing" => 403,
+        "proof_limit_reached" => 429,
         "server_refused" => 502,
         "credential_failed" or "server_unavailable" or "store_unavailable" or "try_again" => 503,
         _ => 500,
