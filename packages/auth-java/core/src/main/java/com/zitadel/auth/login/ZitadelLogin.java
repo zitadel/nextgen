@@ -260,7 +260,7 @@ public final class ZitadelLogin {
             throw new ZitadelAuthException(ZitadelErrorCode.TOKEN_INVALID);
         }
         Object azp = claims.values().get("azp");
-        if (azp != null && !parts.config().clientId().value().equals(azp)) {
+        if (claims.values().containsKey("azp") && !parts.config().clientId().value().equals(azp)) {
             throw new ZitadelAuthException(ZitadelErrorCode.TOKEN_INVALID);
         }
         ZitadelPrincipal principal = parts.dialect().principal(claims);

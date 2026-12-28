@@ -52,7 +52,7 @@ final readonly class ZitadelProtectedResource implements ZitadelGuardInterface
         private array $callers = [ZitadelPrincipalKind::User],
         private bool $problemDetails = false,
         private array $audiences = [],
-        private string $tokenType = 'at+jwt',
+        private ?string $tokenType = null,
         private array $proofs = [],
     ) {
         $uri = new \Uri\Rfc3986\Uri($url->value);

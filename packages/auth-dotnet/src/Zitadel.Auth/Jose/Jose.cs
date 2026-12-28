@@ -34,7 +34,19 @@ public sealed class ZitadelClaims
     public JsonElement? Get(string name) =>
         Json.ValueKind == JsonValueKind.Object && Json.TryGetProperty(name, out var value) ? value : null;
 
-    public string? String(string name) => Get(name) is { ValueKind: JsonValueKind.String } value ? value.GetString() : null;
+    public string? String(string name) => Get(name) is { ValueKind: JsonValueKind.String } value ? Text(value) : null;
+
+    private static string Text(JsonElement value)
+    {
+        try
+        {
+            return value.GetString()!;
+        }
+        catch (InvalidOperationException)
+        {
+            return "\uFFFD";
+        }
+    }
 
     public long? Time(string name) => Get(name) is { ValueKind: JsonValueKind.Number } value
         && value.GetDouble() is var number && Math.Abs(number) < 1e15 ? (long)number : null;
@@ -42,8 +54,8 @@ public sealed class ZitadelClaims
     /// <summary>A string claim, or the strings of a list claim.</summary>
     public IReadOnlyList<string> Strings(string name) => Get(name) switch
     {
-        { ValueKind: JsonValueKind.String } one => [one.GetString()!],
-        { ValueKind: JsonValueKind.Array } many => [.. many.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.String).Select(e => e.GetString()!)],
+        { ValueKind: JsonValueKind.String } one => [Text(one)],
+        { ValueKind: JsonValueKind.Array } many => [.. many.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.String).Select(Text)],
         _ => [],
     };
 
@@ -110,7 +122,7 @@ internal static class Jwk
         switch (Text(jwk, "kty"))
         {
             case "RSA":
-                if (!Base64Url.TryDecode(Text(jwk, "e"), out var e) || e.Length is 0 or > 4) return false;
+                if (!Base64Url.TryDecode(Text(jwk, "e"), out var e) || e.SkipWhile(b => b == 0).Count() > 4) return false;
                 var exponent = e.Aggregate(0L, (sum, b) => (sum * 256) + b);
                 return Size("n") > 0 && exponent is >= 3 and <= 0x7fffffff && exponent % 2 == 1;
             case "EC":
@@ -122,6 +134,20 @@ internal static class Jwk
                 return false;
         }
     }
+}
+
+internal static class PrivatePem
+{
+    public static void Require(string? pem, bool rsa)
+    {
+        if (pem is null || !(pem.Contains("-----BEGIN PRIVATE KEY-----", StringComparison.Ordinal)
+            || (rsa && pem.Contains("-----BEGIN RSA PRIVATE KEY-----", StringComparison.Ordinal))))
+            throw new ArgumentException("not a PKCS#8 or PKCS#1 private key");
+    }
+
+    public static bool IsCurve(ECCurve found, ECCurve wanted) => found.Oid.Value is { Length: > 0 } value
+        ? value == wanted.Oid.Value
+        : found.Oid.FriendlyName == wanted.Oid.FriendlyName;
 }
 
 /// <summary>Signs with a private key in PEM form (PKCS#8, or PKCS#1 for RSA).</summary>
@@ -138,6 +164,7 @@ public class ZitadelPemSigner : IZitadelSigner
             switch (algorithm)
             {
                 case "RS256" or "PS256":
+                    PrivatePem.Require(pem, rsa: true);
                     var rsa = RSA.Create();
                     rsa.ImportFromPem(pem);
                     if (rsa.KeySize < 2048) throw new CryptographicException("RSA key is too short");
@@ -149,10 +176,11 @@ public class ZitadelPemSigner : IZitadelSigner
                     _sign = data => { lock (rsa) return rsa.SignData(data, HashAlgorithmName.SHA256, padding); };
                     break;
                 case "ES256" or "ES384":
+                    PrivatePem.Require(pem, rsa: false);
                     var ec = ECDsa.Create();
                     ec.ImportFromPem(pem);
                     var point = ec.ExportParameters(false);
-                    if (ec.KeySize != (algorithm == "ES256" ? 256 : 384)) throw new CryptographicException("wrong curve");
+                    if (!PrivatePem.IsCurve(point.Curve, algorithm == "ES256" ? ECCurve.NamedCurves.nistP256 : ECCurve.NamedCurves.nistP384)) throw new CryptographicException("wrong curve");
                     jwk["kty"] = "EC";
                     jwk["crv"] = algorithm == "ES256" ? "P-256" : "P-384";
                     jwk["x"] = Base64Url.Encode(point.Q.X);
@@ -197,7 +225,7 @@ public sealed class ZitadelKeyFileSigner : ZitadelPemSigner
         {
             using var document = JsonDocument.Parse(content);
             var file = new ZitadelClaims(document.RootElement);
-            var subject = file.String("userId") ?? file.String("clientId");
+            var subject = file.Get("userId") is { ValueKind: not JsonValueKind.Null } ? file.Get("userId") is { ValueKind: JsonValueKind.String } ? file.String("userId") : null : file.String("clientId");
             if (file.String("key") is { } key && file.String("keyId") is { } id && subject is not null) return (key, id, subject);
         }
         catch (JsonException)
@@ -220,6 +248,7 @@ public sealed class ZitadelPemDecrypter : IZitadelDecrypter
         {
             if (algorithm == "RSA-OAEP-256")
             {
+                PrivatePem.Require(pem, rsa: true);
                 _rsa = RSA.Create();
                 _rsa.ImportFromPem(pem);
                 _rsa.ExportParameters(true);
@@ -227,10 +256,10 @@ public sealed class ZitadelPemDecrypter : IZitadelDecrypter
             }
             else if (algorithm == "ECDH-ES+A256KW")
             {
+                PrivatePem.Require(pem, rsa: false);
                 _ec = ECDiffieHellman.Create();
                 _ec.ImportFromPem(pem);
-                _ec.ExportParameters(true);
-                if (_ec.KeySize != 256) throw new CryptographicException("wrong curve");
+                if (!PrivatePem.IsCurve(_ec.ExportParameters(true).Curve, ECCurve.NamedCurves.nistP256)) throw new CryptographicException("wrong curve");
             }
             else
             {
@@ -350,6 +379,8 @@ public sealed class ZitadelJwt
     public ZitadelJwt(IReadOnlyList<IZitadelAlgorithm>? algorithms = null, IZitadelClock? clock = null, TimeSpan? leeway = null)
     {
         _algorithms = algorithms ?? ZitadelStandardAlgorithms.All;
+        if (_algorithms.Any(a => a.Name == "none" || a.Name.StartsWith("HS", StringComparison.Ordinal)))
+            throw ZitadelAuthException.Config("algorithms");
         _clock = clock ?? SystemClock.Instance;
         _leeway = (leeway ?? TimeSpan.FromSeconds(60)).TotalSeconds;
     }

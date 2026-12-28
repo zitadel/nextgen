@@ -17,7 +17,7 @@ final readonly class ZitadelExpectation
     public function __construct(
         public ZitadelIssuer $issuer,
         public array $audiences,
-        public string $tokenType = 'at+jwt',
+        public ?string $tokenType = null,
     ) {
         self::requireAudiences($audiences);
     }

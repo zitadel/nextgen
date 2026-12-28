@@ -176,3 +176,27 @@ private func code(_ set: ZitadelKeySet, _ keyId: String? = nil) async -> String?
         #expect(await setup.server.requests == 2)
     }
 }
+
+@Suite private struct KeySetFollowsTheOtherLibraries {
+    @Test func neverUsesAKeyWhoseAlgorithmIsNoText() async throws {
+        var jwk = try zitadelFakeSigner().publicKey().jwk
+        jwk["alg"] = 5
+        let body = ZitadelJSON.object(ZitadelJSONObject([("keys", .array([.object(jwk)]))]))
+        #expect(ZitadelKeySet.publicKeys(body.text()).map(\.algorithm) == [""])
+    }
+
+    @Test func readsTheServerAfterAFailedFetchAndALoadFromTheCache() async throws {
+        let server = try Server(["1"])
+        let services = services(server, cache: try ZitadelMemoryCache())
+        let first = ZitadelKeySet(url: "https://e.example/keys", services: services)
+        await server.answer(ZitadelHttpResponse(status: 500))
+        #expect(await code(first) == "server_unavailable")
+        await server.answer()
+        _ = try await ZitadelKeySet(url: "https://e.example/keys", services: services).keys("1")
+        await server.publish(["1", "2"])
+        async let known = first.keys("1")
+        async let found = first.keys("2")
+        _ = try await known
+        #expect(try await found.compactMap(\.keyId?.value) == ["1", "2"])
+    }
+}

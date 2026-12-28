@@ -185,7 +185,7 @@ final class ZitadelAuthFactory
             scopes: array_map(static fn(string $s): ZitadelScope => new ZitadelScope($s), self::texts($settings, 'scopes')),
             callers: $callers === [] ? [ZitadelPrincipalKind::User] : $callers,
             verifier: ($settings['remote'] ?? false) === true ? $auth->verifiers->remote() : null,
-            tokenType: is_string($type) ? $type : 'at+jwt',
+            tokenType: is_string($type) ? $type : null,
             problemDetails: ($settings['problem_details'] ?? false) === true,
             proofs: array_values(array_map(
                 static fn(mixed $proof): ZitadelProofCheckerInterface => $proof instanceof ZitadelProofCheckerInterface

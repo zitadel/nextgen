@@ -210,7 +210,9 @@ private final class Puts: ZitadelCache, @unchecked Sendable {
     }
 
     @Test(arguments: [
-        (ZitadelJSON.string("other"), false), (ZitadelJSON(1), true), (ZitadelJSON.string("client-1"), true),
+        (ZitadelJSON.string("other"), false), (ZitadelJSON(1), false), (ZitadelJSON.string(""), false),
+        (ZitadelJSON.array(["client-1"]), false),
+        (ZitadelJSON.string("client-1"), true),
     ])
     func checksTheAuthorizedPartyOfTheIdToken(_ party: ZitadelJSON, _ accepted: Bool) async throws {
         let setup = try Setup()

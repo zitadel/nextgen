@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import contextvars
 import threading
 
 from zitadel_auth.failure.failure import ZitadelAuthError
@@ -67,21 +68,17 @@ class ZitadelKeySet:
                 pending = self._pending = threading.Event()
                 reason = "start" if not self._keys else "unknown_key" if unknown else "refresh"
         if mine:
-            try:
-                with observe(
-                    ZitadelAttributes.SPAN_KEYS_FETCH,
-                    {ZitadelAttributes.KEYS_REASON: reason, **server(self._url)},
-                ):
-                    self._read(now, key_id)
-            except ZitadelAuthError:
-                # A refresh that only renews known keys never fails a check.
-                if not self._keys or unknown:
-                    raise
-            finally:
-                with self._lock:
-                    self._pending = None
-                assert pending is not None
-                pending.set()
+            assert pending is not None
+            if self._keys and not unknown:
+                # A refresh that only renews known keys never delays or fails a check.
+                context = contextvars.copy_context()
+                threading.Thread(
+                    target=context.run,
+                    args=(self._refresh, reason, now, key_id, pending),
+                    daemon=True,
+                ).start()
+            else:
+                self._fetch(reason, now, key_id, pending)
         elif pending is not None and (not self._keys or unknown):
             # A known key never waits for the fetch of another request.
             pending.wait()
@@ -94,6 +91,24 @@ class ZitadelKeySet:
         if self._failed is not None and not self._has(key_id):
             raise self._failed
         return self._keys
+
+    def _refresh(
+        self, reason: str, now: float, key_id: str | None, pending: threading.Event
+    ) -> None:
+        with contextlib.suppress(ZitadelAuthError):
+            self._fetch(reason, now, key_id, pending)
+
+    def _fetch(self, reason: str, now: float, key_id: str | None, pending: threading.Event) -> None:
+        try:
+            with observe(
+                ZitadelAttributes.SPAN_KEYS_FETCH,
+                {ZitadelAttributes.KEYS_REASON: reason, **server(self._url)},
+            ):
+                self._read(now, key_id)
+        finally:
+            with self._lock:
+                self._pending = None
+            pending.set()
 
     def _has(self, key_id: str | None) -> bool:
         return key_id is None or any(k.key_id == key_id for k in self._keys)
@@ -113,6 +128,7 @@ class ZitadelKeySet:
                 if self._keys and self._has(key_id):
                     self._read_at = now
                     self._tried_at = float("-inf")
+                    self._failed = None
                     return
             answer = fetch(
                 self._services.transport,

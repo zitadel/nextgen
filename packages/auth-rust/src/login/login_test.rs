@@ -332,6 +332,20 @@ impl ZitadelLoginHook for Refusing {
 }
 
 #[tokio::test]
+async fn an_azp_that_is_not_a_string_is_refused() {
+    let app = app();
+    let mut user = ZitadelFakeUser::new("ada");
+    user.claims
+        .insert("azp".into(), serde_json::json!(["other"]));
+    app.server.issuer.sign_in(user);
+    let redirect = app.start(ZitadelLoginStartOptions::new()).await;
+
+    let result = app.finish(&redirect).await;
+
+    assert_eq!(code(result), "token_invalid");
+}
+
+#[tokio::test]
 async fn hook_refuses() {
     let app = app_with(&[], |builder| builder.login_hook(Refusing));
     let redirect = app.start(ZitadelLoginStartOptions::new()).await;

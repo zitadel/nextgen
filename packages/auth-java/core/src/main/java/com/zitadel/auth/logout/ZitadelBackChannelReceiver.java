@@ -52,8 +52,9 @@ final class ZitadelBackChannelReceiver implements ZitadelLogoutReceiver {
 
     /** The type is optional; ZITADEL v4 sends {@code JWT}, the standard says {@code logout+jwt}. */
     private static void checkType(String token) {
-        Object type = Json.object(Bytes.strictUtf8(Bytes.fromBase64Url(token.split("\\.", 2)[0]))).get("typ");
-        if (type != null && !(type instanceof String s
+        Map<String, Object> header = Json.object(Bytes.strictUtf8(Bytes.fromBase64Url(token.split("\\.", 2)[0])));
+        Object type = header.get("typ");
+        if (header.containsKey("typ") && !(type instanceof String s
                 && s.toLowerCase(Locale.ROOT).replaceFirst("^application/", "").matches("jwt|logout\\+jwt"))) {
             throw invalid();
         }

@@ -800,6 +800,10 @@ private let dpopTargets: [Vector] = [
         ("https://a.example/%24%26%2B%3A%3D%40", "https://a.example/$&+:=@"),
         ("https://a.example/!*'();,", "https://a.example/%21%2A%27%28%29%3B%2C"),
         ("https://a.example/%ff%c3%a9", "https://a.example/%FF%C3%A9"),
+        ("https://a.example/x/../orders", "https://a.example/orders"),
+        ("https://a.example/x/%2E%2e/./orders", "https://a.example/orders"),
+        ("https://a.example/a/..", "https://a.example/"),
+        ("https://a.example/%-0", "https://a.example/%-0"),
     ])
     func escapesThePathAsTheOtherLibrariesDo(_ address: String, _ htu: String) async throws {
         #expect(try await target(address) == htu)
@@ -953,4 +957,20 @@ private struct Down: ZitadelCache {
             #expect(error.field == "dpop")
         }
     }
+}
+
+private struct OwnChecker: ZitadelSchemeChecker {
+    let bindsKey = true
+    let algorithms = ["ES256"]
+    let allowBearer = false
+
+    func check(_ request: ZitadelHttpRequest, claims: ZitadelClaims) async throws -> ZitadelHeaders {
+        ZitadelHeaders()
+    }
+}
+
+@Test private func aCheckerOfItsOwnIsOneOfTheDPoPScheme() {
+    #expect(!allowsBearer([OwnChecker()]))
+    let challenges = bindingChallenges(ZitadelChallenge(), scheme: "DPoP", checkers: [OwnChecker()])
+    #expect(challenges.map(\.scheme) == ["DPoP"])
 }

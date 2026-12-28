@@ -8,6 +8,7 @@ use Psr\Clock\ClockInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Zitadel\Auth\Credential\ZitadelSecret;
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
+use Zitadel\Auth\Failure\ZitadelTokenExpiredException;
 use Zitadel\Auth\Failure\ZitadelTokenInvalidException;
 use Zitadel\Auth\Failure\ZitadelWebhookInvalidException;
 use Zitadel\Auth\Internal\Base64Url;
@@ -109,13 +110,22 @@ final readonly class ZitadelWebhookVerifier
     {
         \assert($this->decrypter !== null && $this->issuerKeys !== null);
 
+        if (trim($body) !== $body) {
+            throw new ZitadelWebhookInvalidException('The encrypted webhook body cannot be opened.');
+        }
         try {
-            $token = ZitadelJwt::parse($this->decrypter->decrypt(trim($body)));
-            $token->verifyAny($this->issuerKeys->keys($token->keyId(), $token->algorithm()), ZitadelStandardAlgorithms::all());
-        } catch (ZitadelTokenInvalidException $refused) {
+            $plain = $this->decrypter->decrypt($body);
+            $token = ZitadelJwt::parse($plain);
+            $algorithms = ZitadelStandardAlgorithms::all();
+            $token->accepted($algorithms);
+            $token->verifyAny($this->issuerKeys->keys($token->keyId(), $token->algorithm()), $algorithms);
+            $token->validateTimes($this->clock->now()->getTimestamp());
+        } catch (ZitadelTokenInvalidException|ZitadelTokenExpiredException $refused) {
             throw new ZitadelWebhookInvalidException('The encrypted webhook body cannot be opened.', $refused);
         }
 
-        return Json::encode($token->claims->all());
+        $payload = json_decode((string) Base64Url::decode(explode('.', $plain)[1] ?? ''));
+
+        return json_encode($payload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
     }
 }

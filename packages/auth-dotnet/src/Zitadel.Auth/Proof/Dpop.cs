@@ -33,7 +33,9 @@ internal static class Dpop
             }
             return result.ToString();
         }
-        return $"{url.Scheme}://{url.Authority.ToLowerInvariant()}{string.Join('/', url.AbsolutePath.Split('/').Select(Segment))}";
+        var host = url.HostNameType == UriHostNameType.Dns ? url.IdnHost : url.Host;
+        var port = url.IsDefaultPort ? "" : string.Create(CultureInfo.InvariantCulture, $":{url.Port}");
+        return $"{url.Scheme}://{host.ToLowerInvariant()}{port}{string.Join('/', url.AbsolutePath.Split('/').Select(Segment))}";
     }
 
     public static JsonObject? PublicJwk(JsonNode? value)

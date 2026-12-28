@@ -14,6 +14,14 @@ public protocol ZitadelProofChecker: Sendable {
     func check(_ request: ZitadelHttpRequest, claims: ZitadelClaims) async throws -> ZitadelHeaders
 }
 
+/// A checker of the `DPoP` scheme.
+public protocol ZitadelSchemeChecker: ZitadelProofChecker {
+    /// The accepted algorithms of proofs.
+    var algorithms: [String] { get }
+    /// Whether tokens that are bound to no key pass with `Bearer`.
+    var allowBearer: Bool { get }
+}
+
 private let proofType = "dpop+jwt"
 private let noncePurpose = "dpop-nonce"
 /// The most that the MCP DPoP profile allows.
@@ -44,7 +52,7 @@ private func canonicalSegment(_ value: Substring) -> String {
         if byte == UInt8(ascii: "%") {
             guard at + 2 < bytes.count,
                 let decoded = UInt8(String(decoding: bytes[(at + 1)...(at + 2)], as: UTF8.self), radix: 16),
-                bytes[at + 1] != UInt8(ascii: "+")
+                bytes[at + 1] != UInt8(ascii: "+"), bytes[at + 1] != UInt8(ascii: "-")
             else { return String(value) }
             byte = decoded
             at += 2
@@ -60,9 +68,24 @@ private func canonicalSegment(_ value: Substring) -> String {
 }
 
 func canonicalTarget(_ url: ZitadelURL) -> String {
-    url.origin
-        + url.path.split(separator: "/", omittingEmptySubsequences: false).map(canonicalSegment)
-        .joined(separator: "/")
+    url.origin + "/" + resolvedSegments(url.path).map(canonicalSegment).joined(separator: "/")
+}
+
+/// The segments of a path without its dot segments, as a browser resolves them.
+private func resolvedSegments(_ path: String) -> [Substring] {
+    let segments = Array(path.split(separator: "/", omittingEmptySubsequences: false).dropFirst())
+    var out: [Substring] = []
+    for (index, segment) in segments.enumerated() {
+        let read = segment.lowercased()
+        let parent = ["..", ".%2e", "%2e.", "%2e%2e"].contains(read)
+        if parent || read == "." || read == "%2e" {
+            if parent { _ = out.popLast() }
+            if index == segments.count - 1 { out.append("") }
+        } else {
+            out.append(segment)
+        }
+    }
+    return out
 }
 
 private func publicJwk(_ value: ZitadelJSON?) -> ZitadelJSONObject? {
@@ -149,7 +172,7 @@ private func boundThumbprint(_ claims: ZitadelClaims) -> String? {
 }
 
 /// Checks DPoP proofs at an API or an MCP server.
-public struct ZitadelDPoPChecker: ZitadelProofChecker {
+public struct ZitadelDPoPChecker: ZitadelSchemeChecker {
     public let bindsKey = true
     public let algorithms: [String]
     public let allowBearer: Bool
@@ -206,7 +229,7 @@ public struct ZitadelDPoPChecker: ZitadelProofChecker {
         else { throw refused("invalid_dpop_proof") }
         // The binding of the token.
         let thumbprint = try ZitadelThumbprint.of(key)
-        guard boundThumbprint(claims) == thumbprint else { throw refused("invalid_token") }
+        guard sameText(boundThumbprint(claims), thumbprint) else { throw refused("invalid_token") }
 
         let headers = try checkNonce(body["nonce"]?.string, now: now)
 
@@ -261,12 +284,14 @@ func readToken(_ request: ZitadelHttpRequest) -> SentToken {
         ? SentToken(scheme: scheme, invalid: true) : SentToken(scheme: scheme, token: token)
 }
 
-func schemeChecker(_ checkers: [any ZitadelProofChecker]) -> ZitadelDPoPChecker? {
-    checkers.lazy.compactMap { $0 as? ZitadelDPoPChecker }.first
+func schemeChecker(_ checkers: [any ZitadelProofChecker]) -> (any ZitadelSchemeChecker)? {
+    checkers.lazy.compactMap { $0 as? any ZitadelSchemeChecker }.first { $0.bindsKey }
 }
 
 func allowsBearer(_ checkers: [any ZitadelProofChecker]) -> Bool {
-    !checkers.contains { ($0 as? ZitadelDPoPChecker)?.allowBearer == false }
+    !checkers.contains { one in
+        (one as? any ZitadelSchemeChecker).map { $0.bindsKey && !$0.allowBearer } ?? false
+    }
 }
 
 /// The request as the caller saw it: the public origin in the place of the one of the server.
@@ -299,7 +324,7 @@ func checkBinding(
             || (hasScheme && !allowsBearer(checkers))
     if bad { return (headers, BindingRefusal()) }
     for checker in checkers {
-        if checker is ZitadelDPoPChecker, scheme != "DPoP" { continue }
+        if checker is any ZitadelSchemeChecker, checker.bindsKey, scheme != "DPoP" { continue }
         do {
             headers.append(
                 contentsOf: try await checker.check(publicRequest(request, address: address), claims: claims))

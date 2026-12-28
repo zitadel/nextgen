@@ -44,17 +44,18 @@ final readonly class ZitadelLocalVerifier implements ZitadelTokenVerifierInterfa
     private function verifyTraced(#[\SensitiveParameter] ZitadelAccessToken $token, ZitadelExpectation $want): ZitadelPrincipal
     {
         $jwt = ZitadelJwt::parse($token->reveal());
-        // ZITADEL v4 writes the type `JWT`, so with the default type the claims decide.
-        $default = $want->tokenType === 'at+jwt';
+        // ZITADEL v4 writes the type `JWT`, so without a required type the claims decide.
+        $default = $want->tokenType === null;
         if ($default && !self::isAccessToken($jwt)) {
             throw new ZitadelTokenInvalidException('The token is not an access token.');
         }
+        $jwt->accepted($this->algorithms);
         $jwt->verifyAny($this->keys->keys($jwt->keyId(), $jwt->algorithm()), $this->algorithms);
         $jwt->validate(
             $want->issuer,
             $want->audiences,
             $this->clock->now()->getTimestamp(),
-            $default ? null : $want->tokenType,
+            $want->tokenType,
             $this->leeway,
         );
 
@@ -71,7 +72,7 @@ final readonly class ZitadelLocalVerifier implements ZitadelTokenVerifierInterfa
         }
 
         return ($type === 'jwt' || $type === '')
-            && array_all(['nonce', 'at_hash', 'sid', 'azp', 'events'], static fn(string $n): bool => $jwt->claims->get($n) === null)
-            && $jwt->claims->string('jti') !== null;
+            && array_all(['nonce', 'at_hash', 'sid', 'azp', 'events'], static fn(string $n): bool => !array_key_exists($n, $jwt->claims->all()))
+            && is_string($jwt->claims->get('jti'));
     }
 }

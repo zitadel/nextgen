@@ -235,6 +235,35 @@ mod encrypted_body {
     }
 
     #[tokio::test]
+    async fn an_expired_token_is_refused() {
+        let signer = ec_signer();
+        let token = ZitadelJwt::sign(&signer, json!({}), &json!({"exp": 1}))
+            .await
+            .unwrap();
+        let keys = ZitadelKeySet::fixed(vec![signer.public_key().clone()]);
+        let got = answer_to(token, keys, "a.b.c.d.e").await;
+        assert_eq!(got, Err("webhook_invalid"));
+    }
+
+    #[tokio::test]
+    async fn a_token_that_is_not_yet_valid_is_refused() {
+        let signer = ec_signer();
+        let token = ZitadelJwt::sign(&signer, json!({}), &json!({"nbf": 5000}))
+            .await
+            .unwrap();
+        let keys = ZitadelKeySet::fixed(vec![signer.public_key().clone()]);
+        let got = answer_to(token, keys, "a.b.c.d.e").await;
+        assert_eq!(got, Err("webhook_invalid"));
+    }
+
+    #[tokio::test]
+    async fn white_space_around_the_body_is_refused() {
+        let (token, keys) = signed_user().await;
+        let got = answer_to(token, keys, "a.b.c.d.e\n").await;
+        assert_eq!(got, Err("webhook_invalid"));
+    }
+
+    #[tokio::test]
     async fn a_decrypter_refuses_a_body_that_is_not_encrypted() {
         let (token, keys) = signed_user().await;
         let got = answer_to(token, keys, r#"{"user":"eve"}"#).await;

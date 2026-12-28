@@ -302,6 +302,24 @@ final class LoginTest extends AuthTestCase
         $this->logIn($this->auth(new ZitadelAuthOptions(clock: $this->clock, loginHooks: [$changing])));
     }
 
+    public function testAnAuthorizedPartyThatIsNotAStringIsRefused(): void
+    {
+        [$auth, $redirect, $state] = $this->attemptLogin();
+        parse_str((string) $redirect->location->getRawQuery(), $query);
+        $this->issuer->answer('/token', [
+            'access_token' => 'a',
+            'token_type' => 'Bearer',
+            'id_token' => $this->issuer->sign(
+                ['aud' => self::CLIENT, 'sub' => 'u', 'nonce' => $query['nonce'] ?? null, 'azp' => ['other']],
+                $this->clock->now()->getTimestamp(),
+                'JWT',
+            ),
+        ]);
+        $this->expectException(ZitadelTokenInvalidException::class);
+
+        $auth->login->finish($this->request($redirect->cookies, ['code' => 'c', 'state' => $state]));
+    }
+
     public function testAssuranceRefused(): void
     {
         $auth = $this->auth();

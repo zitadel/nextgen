@@ -257,9 +257,8 @@ private struct JSONParser {
         guard take("\"") else { throw JSONError.invalid }
         var out: [UInt8] = []
         func hex4() throws -> UInt32 {
-            guard at + 4 <= bytes.count,
-                let v = UInt32(String(decoding: bytes[at..<(at + 4)], as: UTF8.self), radix: 16),
-                bytes[at] != UInt8(ascii: "+")
+            guard at + 4 <= bytes.count, bytes[at..<(at + 4)].allSatisfy({ Character(Unicode.Scalar($0)).isHexDigit }),
+                let v = UInt32(String(decoding: bytes[at..<(at + 4)], as: UTF8.self), radix: 16)
             else { throw JSONError.invalid }
             at += 4
             return v

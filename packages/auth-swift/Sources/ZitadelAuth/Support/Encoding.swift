@@ -37,6 +37,12 @@ func constantTimeEqual(_ a: some DataProtocol, _ b: some DataProtocol) -> Bool {
     return difference == 0
 }
 
+/// Compares code units. `==` of `String` also equates texts that are only canonically equivalent.
+func sameText(_ a: String?, _ b: String?) -> Bool {
+    guard let a, let b else { return a == nil && b == nil }
+    return a.utf8.elementsEqual(b.utf8)
+}
+
 func constantTimeEqual(_ a: String, _ b: String) -> Bool { constantTimeEqual(Array(a.utf8), Array(b.utf8)) }
 
 /// Form encoding as of the URL standard (application/x-www-form-urlencoded).

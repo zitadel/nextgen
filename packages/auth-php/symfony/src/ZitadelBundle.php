@@ -78,7 +78,7 @@ final class ZitadelBundle extends AbstractBundle
             ->enumPrototype()->values(['user', 'service'])->end()->end();
         $resource->booleanNode('remote')->defaultFalse()->end();
         $resource->booleanNode('problem_details')->defaultFalse()->end();
-        $resource->scalarNode('token_type')->defaultValue('at+jwt')->end();
+        $resource->scalarNode('token_type')->defaultNull()->end();
     }
 
     /** @param array<array-key, mixed> $config */

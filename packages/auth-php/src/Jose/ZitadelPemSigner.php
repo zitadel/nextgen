@@ -32,7 +32,8 @@ final readonly class ZitadelPemSigner implements ZitadelSignerInterface
         private string $algorithm = 'RS256',
         ?ZitadelKeyId $keyId = null,
     ) {
-        $key = openssl_pkey_get_private($privateKey->reveal());
+        $text = $privateKey->reveal();
+        $key = str_contains($text, 'BEGIN EC PRIVATE KEY') ? false : openssl_pkey_get_private($text);
         $details = $key === false ? false : openssl_pkey_get_details($key);
         $pem = is_array($details) ? ($details['key'] ?? null) : null;
         if (

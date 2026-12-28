@@ -16,6 +16,9 @@ final readonly class ZitadelPublicKey
 {
     private const array CURVES = ['P-256' => 'prime256v1', 'P-384' => 'secp384r1', 'P-521' => 'secp521r1'];
 
+    /** The length of one coordinate of a point on each curve. */
+    private const array COORDINATES = ['P-256' => 32, 'P-384' => 48, 'P-521' => 66];
+
     /**
      * @param string $pem the key as a PEM `PUBLIC KEY` block
      * @param string|null $algorithm the JWS name that the key is limited to
@@ -48,9 +51,16 @@ final readonly class ZitadelPublicKey
             }
         }
         $curve = $jwk['crv'] ?? null;
+        $coordinate = static function (string $name) use ($part, $curve): string {
+            $bytes = $part($name);
+
+            return is_string($curve) && strlen($bytes) === (self::COORDINATES[$curve] ?? null)
+                ? $bytes
+                : throw new ZitadelTokenInvalidException('A public key is incomplete.');
+        };
         $options = match ($jwk['kty'] ?? null) {
             'EC' => is_string($curve) && isset(self::CURVES[$curve])
-                ? ['ec' => ['curve_name' => self::CURVES[$curve], 'x' => $part('x'), 'y' => $part('y')]]
+                ? ['ec' => ['curve_name' => self::CURVES[$curve], 'x' => $coordinate('x'), 'y' => $coordinate('y')]]
                 : null,
             'OKP' => $curve === 'Ed25519' ? ['ed25519' => ['pub_key' => $part('x')]] : null,
             default => null,

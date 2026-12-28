@@ -369,13 +369,13 @@ final readonly class ZitadelLogin
     {
         $token = $set->idToken ?? throw new ZitadelTokenInvalidException('The server sent no ID token.');
         $jwt = ZitadelJwt::parse($token->reveal());
+        $jwt->accepted($this->algorithms);
         $jwt->verifyAny($this->keys->keys($jwt->keyId(), $jwt->algorithm()), $this->algorithms);
         $client = $this->client()->value;
         $jwt->validate($this->config->issuer, [new ZitadelAudience($client)], $this->services->clock->now()->getTimestamp(), leeway: $this->config->leewaySeconds());
         $claims = $jwt->claims;
-        $party = $claims->string('azp');
         if (
-            ($party !== null && $party !== $client)
+            (array_key_exists('azp', $claims->all()) && $claims->get('azp') !== $client)
             || $claims->string('nonce') !== $nonce || $claims->string('sub') === null
         ) {
             throw new ZitadelTokenInvalidException('The ID token does not belong to this login.');
