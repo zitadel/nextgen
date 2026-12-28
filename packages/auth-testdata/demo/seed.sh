@@ -2,7 +2,7 @@
 # Makes a store in OpenFGA, writes the model and the tuples, and prints the
 # address of the decision point. OpenFGA keeps the store in memory only.
 set -eu
-api=http://openfga:8080
+api=${OPENFGA_API:-http://openfga:8080}
 send() {
   curl --fail-with-body -sS -H 'Content-Type: application/json' --data "$2" "$api$1"
 }

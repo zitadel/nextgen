@@ -3,6 +3,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"log"
@@ -152,7 +153,7 @@ func run() error {
 	mux := http.NewServeMux()
 	mux.Handle("/mcp", mcpEndpoint)
 	mux.Handle("/.well-known/", mcpEndpoint)
-	web := &http.Server{Addr: address, Handler: mux, ReadHeaderTimeout: 10 * time.Second}
+	web := &http.Server{Addr: cmp.Or(os.Getenv("MCP_ADDRESS"), address), Handler: mux, ReadHeaderTimeout: 10 * time.Second}
 	log.Printf("listening on %s", resource)
 	return web.ListenAndServe()
 }

@@ -9,6 +9,22 @@ You need Docker, Python 3, `make` and the toolchain of one library. All ports ar
 | alice | owner | nothing |
 | bob | editor | owner |
 
+## Demo with a chat window
+
+You need only Docker. There is no account and no API key. In this folder, run:
+
+```sh
+docker compose -f chat.yaml up
+```
+
+1. Wait for the line that starts with `Ready`.
+2. Open http://localhost:3000. The sign-in page opens. Press Bob.
+3. Press "Delete the milk". The server refuses, because Bob is not an owner of the list.
+4. Press "Switch user" at the top, and press Alice.
+5. Start a new chat and type "Delete the milk". The server deletes it.
+
+The chat window is Open WebUI. The model is a free one of the Kilo gateway, which allows about 200 requests an hour for each IP address. The provider of a free model can keep what you type, so use demo data only. For another OpenAI-compatible service, copy `.env.example` to `.env` and set `MODEL_URL`, `MODEL_KEY` and `MODEL`. The chat demo runs the Go server only. To stop, press Ctrl+C and run `docker compose -f chat.yaml down`.
+
 ## One command
 
 In the `examples/mcp` folder of one library, run:
