@@ -80,8 +80,9 @@ describe("DocumentRoundTrip", () => {
     const put = vi.spyOn(services.cache, "put");
     const read = await new ZitadelDiscovery(services).discover(document.issuer);
     const stored = String(put.mock.calls[0]?.[1]);
-    expect(stored).toBe(JSON.stringify(document));
-    expect(parseServerMetadata(JSON.parse(stored), document.issuer)).toEqual(read);
+    const entry = JSON.parse(stored) as { document: unknown };
+    expect(entry.document).toEqual(document);
+    expect(parseServerMetadata(entry.document, document.issuer)).toEqual(read);
   });
 });
 
@@ -195,5 +196,94 @@ describe("AServerThatIsDownIsNotARefusal", () => {
     await expect(discovery.discover("https://a.example")).rejects.toMatchObject({
       code: "server_unavailable",
     });
+  });
+});
+
+describe("OldCopy", () => {
+  const issuer = "https://a.example";
+  const good = () => Response.json({ issuer, token_endpoint: `${issuer}/token` });
+  const down = () => new Response(null, { status: 503 });
+
+  const setup = () => {
+    const server = {
+      answer: good as () => Response | Promise<Response>,
+      requests: 0,
+      seconds: 0,
+    };
+    const services = createServices({
+      clock: { now: () => new Date(server.seconds * 1000) },
+      fetch: async () => {
+        server.requests += 1;
+        return server.answer();
+      },
+    });
+    return { server, discovery: new ZitadelDiscovery(services) };
+  };
+
+  const expired = async () => {
+    const found = setup();
+    await found.discovery.discover(issuer);
+    found.server.seconds = 3601;
+    return found;
+  };
+
+  it.each([
+    ["status 503", down],
+    ["status 429", () => new Response(null, { status: 429 })],
+    [
+      "no connection",
+      (): Response => {
+        throw new TypeError("offline");
+      },
+    ],
+  ])("is used on %s, and the server is asked again after 30 seconds", async (_, failure) => {
+    const { server, discovery } = await expired();
+    server.answer = failure;
+    await expect(discovery.discover(issuer)).resolves.toMatchObject({ issuer });
+    const asked = server.requests;
+    server.seconds += 29;
+    await expect(discovery.discover(issuer)).resolves.toMatchObject({ issuer });
+    expect(server.requests).toBe(asked);
+    server.seconds += 1;
+    server.answer = good;
+    await discovery.discover(issuer);
+    expect(server.requests).toBe(asked + 1);
+  });
+
+  it("is not waited for while another caller refreshes", async () => {
+    const { server, discovery } = await expired();
+    const release = Promise.withResolvers<Response>();
+    server.answer = () => release.promise;
+    const first = discovery.discover(issuer);
+    await expect(discovery.discover(issuer)).resolves.toMatchObject({ issuer });
+    release.resolve(good());
+    await first;
+    expect(server.requests).toBe(2);
+  });
+
+  it.each([
+    ["another issuer", () => Response.json({ issuer: "x" }), "issuer_mismatch"],
+    ["no token address", () => Response.json({ issuer }), "server_refused"],
+    ["no JSON", () => new Response("<html>"), "server_unavailable"],
+    ["status 404", () => new Response(null, { status: 404 }), "server_refused"],
+  ])("is dropped on %s", async (_, answer, code) => {
+    const { server, discovery } = await expired();
+    server.answer = answer;
+    await expect(discovery.discover(issuer)).rejects.toMatchObject({ code });
+    server.answer = down;
+    await expect(discovery.discover(issuer)).rejects.toMatchObject({ code: "server_unavailable" });
+  });
+
+  it("is not used after 24 hours", async () => {
+    const { server, discovery } = await expired();
+    server.seconds = 86_400;
+    server.answer = down;
+    await expect(discovery.discover(issuer)).rejects.toMatchObject({ code: "server_unavailable" });
+  });
+
+  it("is absent at the first load, so the failure is an error", async () => {
+    const { server, discovery } = setup();
+    server.answer = down;
+    await expect(discovery.discover(issuer)).rejects.toMatchObject({ code: "server_unavailable" });
   });
 });

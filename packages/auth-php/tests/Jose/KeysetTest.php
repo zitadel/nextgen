@@ -251,7 +251,7 @@ final class KeysetTest extends AuthTestCase
     {
         yield 'gives the key without a request' => [static function (self $t): void {
             $given = $t->issuer->signer->publicKey();
-            $discovery = new ZitadelDiscovery($t->issuer->issuer, $t->http(), $t->cache);
+            $discovery = new ZitadelDiscovery($t->issuer->issuer, $t->http(), $t->cache, clock: $t->clock);
             $keys = new ZitadelKeySet($discovery, $t->http(), $t->cache, [], [$given]);
 
             self::assertSame($given, $keys->key($given->keyId));
@@ -265,7 +265,7 @@ final class KeysetTest extends AuthTestCase
         }];
         yield 'refuses another key' => [static function (self $t): void {
             $given = $t->issuer->signer->publicKey();
-            $discovery = new ZitadelDiscovery($t->issuer->issuer, $t->http(), $t->cache);
+            $discovery = new ZitadelDiscovery($t->issuer->issuer, $t->http(), $t->cache, clock: $t->clock);
             $keys = new ZitadelKeySet($discovery, $t->http(), $t->cache, [], [$given]);
 
             $t->expectException(ZitadelTokenInvalidException::class);
@@ -317,7 +317,7 @@ final class KeysetTest extends AuthTestCase
 
     private function keys(): ZitadelKeySet
     {
-        return new ZitadelKeySet(new ZitadelDiscovery($this->issuer->issuer, $this->http(), $this->cache), $this->http(), $this->cache);
+        return new ZitadelKeySet(new ZitadelDiscovery($this->issuer->issuer, $this->http(), $this->cache, clock: $this->clock), $this->http(), $this->cache);
     }
 
     private function fetches(): int

@@ -82,15 +82,6 @@ mod discover_caches_and_falls_back {
         assert_eq!(transport.requests().len(), 2);
         assert_eq!(transport.requests().last().unwrap().1, OAUTH);
     }
-
-    #[tokio::test]
-    async fn keeps_the_old_document_while_the_server_is_down() {
-        let (discovery, transport, clock) = found(None);
-        twice(&discovery).await;
-        clock.advance(Duration::from_secs(7200));
-        transport.fail();
-        assert!(discovery.metadata().await.is_ok());
-    }
 }
 
 mod parse_refusals {
@@ -168,6 +159,123 @@ mod a_server_that_is_down_is_not_a_refusal {
     #[tokio::test]
     async fn down_at_the_second_address() {
         assert_eq!(code(404, 503).await, "server_unavailable");
+    }
+}
+
+mod old_copy {
+    use super::*;
+    use crate::port::ZitadelHttpClient;
+    use bytes::Bytes;
+    use std::sync::Mutex;
+    use tokio::sync::Notify;
+
+    fn good() -> serde_json::Value {
+        json!({"issuer": ISSUER, "token_endpoint": "https://id.example.com/token"})
+    }
+
+    async fn expired() -> (
+        ZitadelDiscovery,
+        ZitadelScriptedTransport,
+        ZitadelFixedClock,
+    ) {
+        let transport = ZitadelScriptedTransport::default();
+        let clock = ZitadelFixedClock::at(1000);
+        transport.answer(200, &good());
+        let discovery = discovery(ISSUER, &transport, &clock);
+        discovery.metadata().await.unwrap();
+        clock.advance(Duration::from_secs(3601));
+        (discovery, transport, clock)
+    }
+
+    #[tokio::test]
+    async fn is_used_and_the_server_asked_again_after_thirty_seconds() {
+        for status in [503, 429, 0] {
+            let (discovery, transport, clock) = expired().await;
+            if status == 0 {
+                transport.fail();
+            } else {
+                transport.answer(status, &json!({}));
+            }
+            discovery.metadata().await.unwrap();
+            clock.advance(Duration::from_secs(29));
+            discovery.metadata().await.unwrap();
+            assert_eq!(transport.requests().len(), 2, "{status}");
+            clock.advance(Duration::from_secs(1));
+            transport.answer(200, &good());
+            discovery.metadata().await.unwrap();
+            assert_eq!(transport.requests().len(), 3, "{status}");
+        }
+    }
+
+    #[derive(Clone, Default)]
+    struct Held {
+        requests: Arc<Mutex<u32>>,
+        entered: Arc<Notify>,
+        release: Arc<Notify>,
+    }
+
+    #[async_trait::async_trait]
+    impl ZitadelHttpClient for Held {
+        async fn send(&self, _: http::Request<Bytes>) -> Result<http::Response<Bytes>> {
+            let first = {
+                let mut requests = self.requests.lock().unwrap();
+                *requests += 1;
+                *requests == 1
+            };
+            if !first {
+                self.entered.notify_one();
+                self.release.notified().await;
+            }
+            Ok(http::Response::new(Bytes::from(good().to_string())))
+        }
+    }
+
+    #[tokio::test]
+    async fn is_not_waited_for_while_another_caller_refreshes() {
+        let held = Held::default();
+        let clock = ZitadelFixedClock::at(1000);
+        let discovery = ZitadelDiscovery::new(
+            ISSUER.parse().unwrap(),
+            services(held.clone(), clock.clone()),
+        );
+        discovery.metadata().await.unwrap();
+        clock.advance(Duration::from_secs(3601));
+        let refreshing = discovery.clone();
+        let first = tokio::spawn(async move { refreshing.metadata().await.map(drop) });
+        held.entered.notified().await;
+        discovery.metadata().await.unwrap();
+        held.release.notify_one();
+        first.await.unwrap().unwrap();
+        assert_eq!(*held.requests.lock().unwrap(), 2);
+    }
+
+    #[tokio::test]
+    async fn is_dropped_on_an_invalid_answer() {
+        for (status, body, code) in [
+            (200, json!({"issuer": "x"}), "issuer_mismatch"),
+            (200, json!("nope"), "server_refused"),
+            (403, json!({}), "server_refused"),
+        ] {
+            let (discovery, transport, _) = expired().await;
+            transport.answer(status, &body);
+            if status != 200 {
+                transport.answer(status, &body);
+            }
+            let found = discovery.metadata().await.unwrap_err();
+            assert_eq!(found.code().as_str(), code);
+            transport.answer(503, &json!({}));
+            let found = discovery.metadata().await.unwrap_err();
+            assert_eq!(found.code().as_str(), "server_unavailable");
+        }
+    }
+
+    #[tokio::test]
+    async fn is_not_used_after_a_day() {
+        let (discovery, transport, clock) = expired().await;
+        clock.advance(Duration::from_secs(86_400 - 3601));
+        transport.answer(503, &json!({}));
+        let found = discovery.metadata().await.unwrap_err();
+        assert_eq!(found.code().as_str(), "server_unavailable");
     }
 }
 

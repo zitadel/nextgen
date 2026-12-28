@@ -539,7 +539,7 @@ final readonly class ZitadelMcpClient
     {
         // The login server was chosen by a stranger, so none of its hosts is trusted.
         $hosts = $this->auth->options->allowedPrivateHosts;
-        $discovery = new ZitadelDiscovery($issuer, $this->auth->services->http, $this->auth->services->cache, $hosts);
+        $discovery = new ZitadelDiscovery($issuer, $this->auth->services->http, $this->auth->services->cache, $hosts, clock: $this->auth->services->clock);
 
         return new ZitadelTokenClient($this->auth->services, $discovery, $client->credential, $hosts);
     }
