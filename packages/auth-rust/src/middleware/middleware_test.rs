@@ -172,6 +172,72 @@ impl crate::port::ZitadelHttpClient for Refusing {
     }
 }
 
+/// The fake issuer, whose token endpoint fails each refresh with this status.
+#[derive(Clone)]
+struct Failing(ZitadelFakeIssuer, u16);
+
+#[async_trait::async_trait]
+impl crate::port::ZitadelHttpClient for Failing {
+    async fn send(
+        &self,
+        request: http::Request<Bytes>,
+    ) -> crate::failure::Result<http::Response<Bytes>> {
+        if request.body().starts_with(b"grant_type=refresh_token") {
+            let body = Bytes::from_static(br#"{"error":"invalid_grant"}"#);
+            return Ok(http::Response::builder().status(self.1).body(body).unwrap());
+        }
+        self.0.send(request).await
+    }
+}
+
+/// Answers with the ID of the caller and whether there is a session.
+#[derive(Clone)]
+struct Seen;
+
+impl Service<http::Request<ZitadelBody>> for Seen {
+    type Response = Response;
+    type Error = Infallible;
+    type Future = std::future::Ready<std::result::Result<Response, Infallible>>;
+    fn poll_ready(&mut self, _: &mut Context<'_>) -> Poll<std::result::Result<(), Infallible>> {
+        Poll::Ready(Ok(()))
+    }
+    fn call(&mut self, request: http::Request<ZitadelBody>) -> Self::Future {
+        let extensions = request.extensions();
+        let principal = extensions.get::<crate::dialect::ZitadelPrincipal>();
+        let session = extensions.get::<crate::session::ZitadelUserSession>();
+        let seen = format!("{},{}", principal.is_some(), session.is_some());
+        let body = ZitadelBody::from(Bytes::from(seen));
+        std::future::ready(Ok(http::Response::new(body)))
+    }
+}
+
+/// What the handler sees when the renewal fails more than a minute after expiry.
+async fn after_a_failed_renewal(status: u16) -> Bytes {
+    use http_body_util::BodyExt as _;
+    let mut app = App::new(false);
+    app.log_in().await;
+    app.auth = ZitadelAuth::builder(app.auth.config().clone())
+        .http_client(Failing(app.issuer.clone(), status))
+        .clock(app.clock.clone())
+        .build()
+        .unwrap();
+    app.clock.advance(Duration::from_secs(3700));
+    let mut service = app.auth.session_middleware().unwrap().layer(Seen);
+    let request = app.request(Method::GET, "https://app.test/", String::new());
+    let response = service.call(request).await.unwrap();
+    response.into_body().collect().await.unwrap().to_bytes()
+}
+
+#[tokio::test]
+async fn a_refused_renewal_after_expiry_names_no_caller() {
+    assert_eq!(after_a_failed_renewal(400).await, "false,false");
+}
+
+#[tokio::test]
+async fn an_unavailable_server_after_expiry_names_no_caller() {
+    assert_eq!(after_a_failed_renewal(500).await, "false,true");
+}
+
 /// Answers with the ID of the caller.
 #[derive(Clone)]
 struct Who;

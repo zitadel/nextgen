@@ -101,8 +101,9 @@ final readonly class ZitadelSessionListener implements EventSubscriberInterface
         }
         $request->attributes->set(ZitadelUserSession::class, $session);
         try {
+            $session->accessToken();
             $request->attributes->set(ZitadelPrincipal::class, $session->principal($auth->options->dialect));
-        } catch (ZitadelTokenInvalidException) {
+        } catch (ZitadelTokenInvalidException|ZitadelTemporaryException) {
             // A session without a readable caller is no login.
         }
     }

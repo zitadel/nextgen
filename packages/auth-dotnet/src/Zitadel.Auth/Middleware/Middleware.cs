@@ -30,6 +30,7 @@ public sealed class ZitadelSessionMiddleware(ZitadelSessions sessions, IZitadelD
             if (!open && error.Code != ZitadelErrorCode.RenewalRefused)
                 return (Guarding.Response(ZitadelRefuse.Refusal(error), request), null);
         }
+        var usable = true;
         try { session?.AccessToken(); }
         catch (ZitadelAuthException error) when (error.Code == ZitadelErrorCode.TryAgain)
         {
@@ -37,9 +38,9 @@ public sealed class ZitadelSessionMiddleware(ZitadelSessions sessions, IZitadelD
             response.Headers.TryAddWithoutValidation("retry-after", "5");
             return (Guarding.WithSessionCookies(response, Guarding.SessionCookies(request)), null);
         }
-        catch (ZitadelAuthException) { /* Other states are the guards' to answer. */ }
+        catch (ZitadelAuthException) { usable = false; /* Other states are the guards' to answer. */ }
         ZitadelPrincipal? principal = null;
-        try { principal = dialect is null ? null : session?.Principal(dialect); }
+        try { principal = !usable || dialect is null ? null : session?.Principal(dialect); }
         catch (ZitadelAuthException) { /* A session without a readable principal is no principal. */ }
         return (null, new(principal, session));
     }

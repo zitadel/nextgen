@@ -1,5 +1,9 @@
 import { ZitadelAuth } from "../../src/auth.ts";
-import { ZitadelSecret } from "../../src/credential/credential.ts";
+import {
+  ZitadelAccessToken,
+  ZitadelRefreshToken,
+  ZitadelSecret,
+} from "../../src/credential/credential.ts";
 import { wrap } from "../../src/guard/guard.ts";
 import { ZitadelProjectId } from "../../src/identifier/identifier.ts";
 import { ZitadelAuthError } from "../../src/failure/failure.ts";
@@ -147,6 +151,29 @@ describe("SessionMiddleware", () => {
       .middleware()
       .handle(request, async (_request, { principal }) => new Response(principal?.id));
     expect(await response.text()).toBe("user-1");
+  });
+
+  it("names no caller after a refused renewal of an expired token", async () => {
+    const { auth, issuer } = await setup();
+    issuer.answers.set("/token", () => Response.json({ error: "invalid_grant" }, { status: 400 }));
+    const user = fakeUser({
+      clock: issuer.clock,
+      tokens: {
+        accessToken: ZitadelAccessToken.from("fake-access-token"),
+        expiresAt: new Date(issuer.clock.now().getTime() - 61_000),
+        refreshToken: ZitadelRefreshToken.from("r"),
+        scopes: [],
+      },
+    });
+    const cookie = (await auth.sessions.save(user)).map((one) => one.split(";")[0]).join("; ");
+    const response = await auth
+      .middleware()
+      .handle(
+        new Request(`${app}/`, { headers: { cookie } }),
+        async (_request, { principal, session }) =>
+          Response.json({ principal: principal?.id ?? null, session: session?.userId ?? null }),
+      );
+    expect(await response.json()).toEqual({ principal: null, session: "user-1" });
   });
 
   it("passes a request without a session on", async () => {

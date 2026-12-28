@@ -378,7 +378,9 @@ where
                         set_cookies(answer.headers_mut(), &renewed.cookies);
                         return Ok(request.into_response(answer).map_into_right_body());
                     }
-                    if let Ok(principal) = renewed.session.principal(auth.dialect().as_ref()) {
+                    if renewed.session.access_token().is_ok()
+                        && let Ok(principal) = renewed.session.principal(auth.dialect().as_ref())
+                    {
                         request.extensions_mut().insert(principal);
                     }
                     request.extensions_mut().insert(renewed.session);

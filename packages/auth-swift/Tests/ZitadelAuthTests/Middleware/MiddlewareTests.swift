@@ -150,6 +150,24 @@ private func cookie(_ response: ZitadelHttpResponse) -> String {
         #expect(response.text == "user-1")
     }
 
+    @Test func namesNoCallerAfterARefusedRenewalOfAnExpiredToken() async throws {
+        let setup = try await Setup()
+        setup.issuer.answer("/token") { .json(["error": "invalid_grant"], status: 400) }
+        var user = try zitadelFakeUserSession(clock: setup.issuer.clock)
+        user.tokens = ZitadelTokenSet(
+            accessToken: try ZitadelAccessToken("fake-access-token"),
+            expiresAt: setup.issuer.clock.now().addingTimeInterval(-61),
+            refreshToken: try ZitadelRefreshToken("r"))
+        let cookie = try await setup.auth.sessions.save(user)
+            .map { String($0.prefix { $0 != ";" }) }.joined(separator: "; ")
+        let response = try await setup.auth.middleware().handle(
+            ZitadelHttpRequest(url: "https://app.example.com/", headers: ["cookie": cookie])
+        ) { _, context in
+            page("\(context.principal?.id.value ?? "none"),\(context.session?.userId.value ?? "none")")
+        }
+        #expect(response.text == "none,user-1")
+    }
+
     @Test func passesARequestWithoutASessionOn() async throws {
         let response = try await handle(try await Setup(), signedIn: false) { _, context in
             page(context.session == nil ? "none" : "some")

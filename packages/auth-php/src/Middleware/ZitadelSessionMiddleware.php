@@ -56,17 +56,20 @@ final readonly class ZitadelSessionMiddleware implements MiddlewareInterface
             $request = $request->withAttribute(ZitadelSessions::CHECKED, $checked);
         }
         // In the minute after expiry another server can still be renewing.
+        $usable = true;
         try {
             $session?->accessToken();
         } catch (ZitadelTryAgainException) {
             return ZitadelCookie::apply($cookies, $this->http->responseFactory->createResponse(503)->withHeader('Retry-After', '5'));
         } catch (ZitadelTemporaryException) {
-            // A guard decides about such a session.
+            $usable = false;
         }
         if ($session !== null) {
             $request = $request->withAttribute(ZitadelUserSession::class, $session);
             try {
-                $request = $request->withAttribute(ZitadelPrincipal::class, $session->principal($this->dialect));
+                if ($usable) {
+                    $request = $request->withAttribute(ZitadelPrincipal::class, $session->principal($this->dialect));
+                }
             } catch (ZitadelTokenInvalidException) {
                 // A guard refuses a session without a readable caller.
             }

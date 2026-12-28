@@ -117,7 +117,9 @@ where
                         }
                         return Ok(refuse);
                     }
-                    if let Ok(principal) = renewed.session.principal(dialect.as_ref()) {
+                    if renewed.session.access_token().is_ok()
+                        && let Ok(principal) = renewed.session.principal(dialect.as_ref())
+                    {
                         parts.extensions.insert(principal);
                     }
                     parts.extensions.insert(renewed.session);

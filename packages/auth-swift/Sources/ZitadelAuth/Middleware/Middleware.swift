@@ -32,9 +32,11 @@ public struct ZitadelSessionMiddleware: Sendable {
                 return ZitadelHttpResponse(status: refused.status, headers: refused.headers)
             }
         }
+        var usable = true
         do {
             _ = try session?.accessToken()
         } catch {
+            usable = false
             // In the minute after expiry another server can still be renewing.
             if (error as? ZitadelAuthError)?.code == .tryAgain {
                 var headers = ZitadelHeaders()
@@ -44,7 +46,9 @@ public struct ZitadelSessionMiddleware: Sendable {
             }
         }
         // A guard decides about a session that names no caller.
-        let principal = dialect.flatMap { dialect in session.flatMap { try? $0.principal(dialect) } }
+        let principal = dialect.flatMap { dialect in
+            usable ? session.flatMap { try? $0.principal(dialect) } : nil
+        }
         let response = try await next(
             request, ZitadelGuardContext(principal: principal, session: session, state: state))
         return withSessionCookies(response, await state.cookies(request))

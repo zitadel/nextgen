@@ -5,9 +5,12 @@ import static org.junit.jupiter.api.Assertions.*;
 import com.zitadel.auth.auth.ZitadelAuth;
 import com.zitadel.auth.auth.ZitadelAuthOptions;
 import com.zitadel.auth.config.ZitadelAuthConfig;
+import com.zitadel.auth.credential.ZitadelAccessToken;
+import com.zitadel.auth.credential.ZitadelRefreshToken;
 import com.zitadel.auth.failure.ZitadelAuthException;
 import com.zitadel.auth.guard.ZitadelRedirect;
 import com.zitadel.auth.guard.ZitadelRefuse;
+import com.zitadel.auth.grant.ZitadelTokenSet;
 import com.zitadel.auth.internal.Params;
 import com.zitadel.auth.logout.ZitadelLogoutReceiver;
 import com.zitadel.auth.port.ZitadelHttpRequest;
@@ -138,6 +141,19 @@ class ZitadelSessionMiddlewareTest {
                     opened.session() == null ? null : opened.session().userId().value());
             assertEquals(signedIn ? "user-1" : null,
                     opened.principal() == null ? null : opened.principal().id().value());
+        }
+
+        @Test
+        void namesNoCallerAfterARefusedRenewalOfAnExpiredToken() {
+            issuer.answer("/token", 400, "{\"error\":\"invalid_grant\"}");
+            var user = ZitadelFakeUser.session(clock).tokens(new ZitadelTokenSet(
+                    ZitadelAccessToken.of("fake-access-token"), clock.now().minusSeconds(61),
+                    ZitadelRefreshToken.of("r"), null, List.of())).build();
+            var cookie = String.join("; ", auth.sessions().save(user).stream()
+                    .map(one -> one.split(";", 2)[0]).toList());
+            var opened = auth.middleware().open(ZitadelHttpRequest.get(APP + "/").withHeader("cookie", cookie));
+            assertNull(opened.principal());
+            assertNotNull(opened.session());
         }
 
         @Test

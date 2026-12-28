@@ -298,6 +298,12 @@ final class ZitadelServiceProvider extends ServiceProvider
             return $principal;
         }
 
+        try {
+            $session?->accessToken();
+        } catch (ZitadelTemporaryException) {
+            return null;
+        }
+
         return $session?->principal($app->make(ZitadelAuth::class)->options->dialect);
     }
 

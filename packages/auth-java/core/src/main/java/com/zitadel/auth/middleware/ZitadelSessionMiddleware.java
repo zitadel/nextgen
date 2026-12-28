@@ -71,10 +71,12 @@ public final class ZitadelSessionMiddleware {
                 return new Opened(refused, null, null, context, List.of());
             }
         }
+        boolean usable = true;
         if (session != null) {
             try {
                 session.accessToken();
             } catch (ZitadelAuthException e) {
+                usable = false;
                 if (e.code() == ZitadelErrorCode.TRY_AGAIN) {
                     ZitadelHttpResponse response = ZitadelHttpResponse.of(503).withHeader("retry-after", "5");
                     return new Opened(withSessionCookies(response, context.cookies(request)), null, null, context,
@@ -84,7 +86,7 @@ public final class ZitadelSessionMiddleware {
         }
         ZitadelPrincipal principal = null;
         try {
-            principal = dialect == null || session == null ? null : session.principal(dialect);
+            principal = !usable || dialect == null || session == null ? null : session.principal(dialect);
         } catch (RuntimeException e) {
             // A session without a usable principal is still a session.
         }

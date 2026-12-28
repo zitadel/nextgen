@@ -50,13 +50,14 @@ func (m *ZitadelSessionMiddleware) Handler(next http.Handler) http.Handler {
 		}
 		if found {
 			// In the minute after expiry another server can still be renewing.
-			if _, err := s.AccessToken(); errors.Is(err, failure.CodeTryAgain) {
+			_, tokenErr := s.AccessToken()
+			if errors.Is(tokenErr, failure.CodeTryAgain) {
 				w.Header().Set("Retry-After", "5")
 				w.WriteHeader(http.StatusServiceUnavailable)
 				return
 			}
 			ctx := requestctx.WithSession(r.Context(), s)
-			if p, err := s.Principal(m.dialect); err == nil {
+			if p, err := s.Principal(m.dialect); err == nil && tokenErr == nil {
 				ctx = requestctx.WithPrincipal(ctx, p)
 			}
 			r = r.WithContext(ctx)

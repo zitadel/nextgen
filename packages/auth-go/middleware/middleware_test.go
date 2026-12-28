@@ -9,10 +9,12 @@ import (
 	"testing"
 	"time"
 
+	"go.zitadel.com/auth"
 	"go.zitadel.com/auth/config"
 	"go.zitadel.com/auth/credential"
 	"go.zitadel.com/auth/dialect"
 	"go.zitadel.com/auth/guard"
+	"go.zitadel.com/auth/internal/requestctx"
 	"go.zitadel.com/auth/internal/routes"
 	"go.zitadel.com/auth/logout"
 	"go.zitadel.com/auth/middleware"
@@ -62,6 +64,59 @@ func TestSessionMiddleware(t *testing.T) {
 			t.Error(w.Code)
 		}
 	})
+}
+
+// failingRefresh answers each refresh with a server error.
+type failingRefresh struct{}
+
+func (failingRefresh) RoundTrip(r *http.Request) (*http.Response, error) {
+	if r.URL.Path == "/token" {
+		return &http.Response{StatusCode: http.StatusInternalServerError, Header: http.Header{}, Body: http.NoBody, Request: r}, nil
+	}
+	return http.DefaultTransport.RoundTrip(r)
+}
+
+func TestARenewalThatFailsAfterExpiryNamesNoCaller(t *testing.T) {
+	t.Parallel()
+	for name, test := range map[string]struct {
+		transport http.RoundTripper
+		session   bool
+	}{
+		"refused": {transport: http.DefaultTransport},
+		"failed":  {transport: failingRefresh{}, session: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			issuer := testkit.NewFakeIssuer(t, testkit.NewFixedClock(time.Now()))
+			a, err := auth.New(issuer.Config(), auth.WithHTTPClient(&http.Client{Transport: test.transport}))
+			if err != nil {
+				t.Fatal(err)
+			}
+			m, err := a.SessionMiddleware()
+			if err != nil {
+				t.Fatal(err)
+			}
+			s := testkit.NewFakeUser("ada").Session()
+			s.Tokens.ExpiresAt = time.Now().Add(-61 * time.Second)
+			s.Tokens.RefreshToken, _ = credential.NewRefreshToken("r")
+			cookies, err := a.Sessions().Save(t.Context(), s)
+			if err != nil {
+				t.Fatal(err)
+			}
+			r := httptest.NewRequest(http.MethodGet, "/", nil)
+			for _, c := range cookies {
+				r.AddCookie(c)
+			}
+			m.Handler(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+				if _, ok := guard.PrincipalFrom(r.Context()); ok {
+					t.Error("a caller")
+				}
+				if _, ok := requestctx.Session(r.Context()).(session.ZitadelUserSession); ok != test.session {
+					t.Error("session", ok)
+				}
+			})).ServeHTTP(httptest.NewRecorder(), r)
+		})
+	}
 }
 
 func TestRouteConfiguration(t *testing.T) {

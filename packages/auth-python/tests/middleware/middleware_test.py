@@ -5,19 +5,23 @@ from typing import Any
 import pytest
 from helpers import answer
 
+from zitadel_auth.auth import ZitadelAuth
 from zitadel_auth.config.config import ZitadelLifetime
 from zitadel_auth.credential.sealer import ZitadelSealer
-from zitadel_auth.credential.token import ZitadelSecret
+from zitadel_auth.credential.token import ZitadelAccessToken, ZitadelRefreshToken, ZitadelSecret
 from zitadel_auth.dialect.dialect import ZitadelV4Dialect
 from zitadel_auth.failure.failure import ZitadelAuthError
+from zitadel_auth.grant.grant import ZitadelTokenSet
 from zitadel_auth.guard.guard import ZitadelGuardContext, wrap
 from zitadel_auth.guard.guards import ZitadelGuardParts, ZitadelLoginGuard
 from zitadel_auth.middleware.middleware import ZitadelRouteHandler, ZitadelSessionMiddleware
+from zitadel_auth.options import ZitadelAuthOptions
 from zitadel_auth.permission.permission import ZitadelPermissions
 from zitadel_auth.port.web import Headers, Request, Response
 from zitadel_auth.session.session import ZitadelSessions
 from zitadel_auth.session.sources import ZitadelCookieSession, ZitadelHostedSession
-from zitadel_auth.testkit.fakes import TEST_SECRET, ZitadelFakeUser, ZitadelFixedClock
+from zitadel_auth.testkit.fakes import TEST_SECRET, ZitadelFakeUser, ZitadelFixedClock, fake_user
+from zitadel_auth.testkit.issuer import ZitadelFakeIssuer
 
 _APP = "https://app.example.com"
 
@@ -39,6 +43,30 @@ def test_SessionMiddleware() -> None:
 
     assert middleware.handle(ZitadelFakeUser("ada").request("GET", "/"), page).body == b"ada"
     assert middleware.handle(Request(f"{_APP}/"), page).body == b""
+
+
+def test_ARefusedRenewalOfAnExpiredTokenNamesNoCaller() -> None:
+    issuer = ZitadelFakeIssuer()
+    issuer.answers["/token"] = lambda: answer({"error": "invalid_grant"}, 400)
+    auth = ZitadelAuth(issuer.config(), ZitadelAuthOptions(transport=issuer, clock=issuer.clock))
+    user = fake_user(
+        issuer.clock,
+        tokens=ZitadelTokenSet(
+            access_token=ZitadelAccessToken("fake-access-token"),
+            expires_at=issuer.clock.now() - 61,
+            refresh_token=ZitadelRefreshToken("r"),
+        ),
+    )
+    cookie = "; ".join(one.split(";", 1)[0] for one in auth.sessions.save(user))
+    seen: list[ZitadelGuardContext] = []
+
+    def page(request: Request, context: ZitadelGuardContext) -> Response:
+        seen.append(context)
+        return Response(200)
+
+    auth.middleware().handle(Request(f"{_APP}/", "GET", Headers({"cookie": cookie})), page)
+    assert seen[0].principal is None
+    assert seen[0].session is not None
 
 
 class _Receiver:

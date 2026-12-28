@@ -89,6 +89,29 @@ public class MiddlewareTest
         Assert.Equal("none", await none.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
     }
 
+    [Fact]
+    public async Task ARefusedRenewalOfAnExpiredTokenNamesNoCaller()
+    {
+        var world = await World.StartAsync();
+        world.Issuer.Answers["/token"] = () => Stub.Json("""{"error":"invalid_grant"}""", 400);
+        var now = world.Issuer.Clock.Now();
+        var user = ZitadelFakes.User(world.Issuer.Clock) with
+        {
+            Tokens = new ZitadelTokenSet(ZitadelAccessToken.From("fake-access-token"))
+            {
+                ExpiresAt = now.AddSeconds(-61),
+                RefreshToken = ZitadelRefreshToken.From("r"),
+            },
+        };
+        var saved = await world.Auth.Sessions.SaveAsync(user);
+        var cookie = string.Join("; ", saved.Select(c => c.Split(';')[0]));
+        ZitadelGuardContext? seen = null;
+        await world.Auth.Middleware().HandleAsync(Get("/", ("cookie", cookie)),
+            (_, c, _) => { seen = c; return Task.FromResult(Text("")); });
+        Assert.Null(seen!.Principal);
+        Assert.NotNull(seen.Session);
+    }
+
     // An application of the hosted mode behind the middleware, whose server answers each probe with the status.
     private sealed class Hosted
     {

@@ -55,9 +55,11 @@ export class ZitadelSessionMiddleware {
         return new Response(null, { status: refused.status, headers: refused.headers });
       }
     }
+    let usable = true;
     try {
       session?.accessToken();
     } catch (error) {
+      usable = false;
       // In the minute after expiry another server can still be renewing.
       if (ZitadelAuthError.is(error, "try_again")) {
         const headers = { "retry-after": "5" };
@@ -67,7 +69,7 @@ export class ZitadelSessionMiddleware {
     }
     let principal: ZitadelPrincipal | undefined;
     try {
-      principal = this.#dialect && session?.principal(this.#dialect);
+      principal = usable ? this.#dialect && session?.principal(this.#dialect) : undefined;
     } catch {
       // A guard decides about a session that names no caller.
     }

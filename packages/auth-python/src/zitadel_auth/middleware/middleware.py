@@ -57,16 +57,18 @@ class ZitadelSessionMiddleware:
             if not open_ and error.code != "renewal_refused":
                 refused = refusal(error)
                 return Response(refused.status, refused.headers)
+        usable = True
         try:
             if session is not None:
                 session.access_token()
         except ZitadelAuthError as error:
+            usable = False
             if error.code == "try_again":
                 response = Response(503, Headers({"retry-after": "5"}))
                 return with_session_cookies(response, session_cookies(request))
         principal: ZitadelPrincipal | None = None
         try:
-            if self._dialect is not None and session is not None:
+            if usable and self._dialect is not None and session is not None:
                 principal = session.principal(self._dialect)
         except ZitadelAuthError:
             pass
