@@ -48,25 +48,36 @@ final readonly class ZitadelLoginGuard implements ZitadelGuardInterface
             }
         }
         if ($session === null) {
-            // Only a page load can go to the login page and come back.
-            if (!in_array($request->getMethod(), ['GET', 'HEAD'], true)) {
-                return new ZitadelRefuse(401, ZitadelErrorCode::LoginRequired, cookies: $cookies);
-            }
-            if ($this->sessions->hosted()) {
-                return $this->hosted($request, $cookies);
-            }
-            $path = $request->getUri()->getPath();
-            $target = $path === '' ? '/' : $path;
-            $query = $request->getUri()->getQuery();
-            $target .= $query === '' ? '' : '?' . $query;
-
-            return new ZitadelRedirect(new \Uri\Rfc3986\Uri(
-                $this->loginPath . '?' . http_build_query(['return_to' => $target], '', '&', PHP_QUERY_RFC3986),
-            ), $cookies);
+            return $this->loginPage($request, $cookies);
+        }
+        try {
+            $session->accessToken();
+        } catch (ZitadelTemporaryException $e) {
+            return new ZitadelRefuse(503, $e->errorCode, headers: ['Retry-After' => '5'], previous: $e, cookies: $cookies);
         }
 
-        return CrossSite::refusal($request, $cookies)
+        return CrossSite::refusal($request, $cookies, $this->sessions->host($request))
             ?? new ZitadelProceed($session->principal($this->dialect), $session, $cookies);
+    }
+
+    /** @param list<ZitadelCookie> $cookies */
+    private function loginPage(ServerRequestInterface $request, array $cookies): ZitadelRedirect|ZitadelRefuse
+    {
+        // Only a page load can go to the login page and come back.
+        if (!in_array($request->getMethod(), ['GET', 'HEAD'], true)) {
+            return new ZitadelRefuse(401, ZitadelErrorCode::LoginRequired, cookies: $cookies);
+        }
+        if ($this->sessions->hosted()) {
+            return $this->hosted($request, $cookies);
+        }
+        $path = $request->getUri()->getPath();
+        $target = $path === '' ? '/' : $path;
+        $query = $request->getUri()->getQuery();
+        $target .= $query === '' ? '' : '?' . $query;
+
+        return new ZitadelRedirect(new \Uri\Rfc3986\Uri(
+            $this->loginPath . '?' . http_build_query(['return_to' => $target], '', '&', PHP_QUERY_RFC3986),
+        ), $cookies);
     }
 
     /** @param list<ZitadelCookie> $cookies */

@@ -34,6 +34,16 @@ mod fixed_key_set {
     }
 
     #[tokio::test]
+    async fn gives_every_key_of_one_id() {
+        let one = ec_signer()
+            .public_key()
+            .clone()
+            .with_key_id("a".parse().unwrap());
+        let set = ZitadelKeySet::fixed(vec![one.clone(), one]);
+        assert_eq!(set.matching(Some("a"), "ES256").await.unwrap().len(), 2);
+    }
+
+    #[tokio::test]
     async fn refuses_another_algorithm() {
         let got = fixed().key(Some("a"), "RS256").await;
         assert_eq!(code(got), Some("token_invalid"));
@@ -135,6 +145,26 @@ mod key_set_caches_and_limits_requests {
         for _ in 0..3 {
             set.key(Some("k1"), "ES256").await.unwrap();
         }
+
+        assert_eq!(transport.requests().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn a_cache_that_keeps_old_keys_does_not_hide_a_fetch() {
+        let transport = ZitadelScriptedTransport::default();
+        let clock = ZitadelFixedClock::at(1000);
+        let mut services = services(transport.clone(), clock.clone());
+        let old = serde_json::to_vec(&Stored {
+            fetched: 1000,
+            keys: jwks("old")["keys"].as_array().unwrap().clone(),
+        });
+        services.cache = Arc::new(Stuck(old.unwrap().into()));
+        let set = ZitadelKeySet::remote(url(), services);
+        clock.advance(Duration::from_secs(1));
+        transport.answer(200, &jwks("new"));
+
+        set.key(Some("new"), "ES256").await.unwrap();
+        set.key(Some("new"), "ES256").await.unwrap();
 
         assert_eq!(transport.requests().len(), 1);
     }
@@ -288,6 +318,22 @@ async fn until_asked(transport: &Slow, times: usize) {
 
 /// A cache that is down.
 struct Down;
+
+/// A cache that keeps one value and takes no other.
+struct Stuck(Bytes);
+
+#[async_trait::async_trait]
+impl crate::port::ZitadelCache for Stuck {
+    async fn get(&self, _: &str) -> Result<Option<Bytes>> {
+        Ok(Some(self.0.clone()))
+    }
+    async fn put(&self, _: &str, _: Bytes, _: Duration) -> Result<()> {
+        Err(ZitadelAuthError::unavailable())
+    }
+    async fn add_if_absent(&self, _: &str, _: Duration) -> Result<bool> {
+        Ok(true)
+    }
+}
 
 #[async_trait::async_trait]
 impl crate::port::ZitadelCache for Down {

@@ -13,24 +13,48 @@ import java.util.Map;
  */
 public final class Json {
     private static final int MAX_DEPTH = 64;
+    // Far more than any real answer, and safe for the stack of this recursive reader and writer.
+    private static final int MAX_ANSWER_DEPTH = 1000;
     private final String text;
     private final boolean unique;
+    private final boolean answer;
     private int at;
     private int depth;
 
-    private Json(String text, boolean unique) {
+    private Json(String text, boolean unique, boolean answer) {
         this.text = text;
         this.unique = unique;
+        this.answer = answer;
+    }
+
+    /**
+     * Valid JSON that is beyond what this reader takes. It is not an {@code IllegalArgumentException}, so that
+     * a filter cannot take it for text that is not JSON and pass it on.
+     */
+    public static final class TooDeep extends RuntimeException {
+        private TooDeep() {
+            super("JSON nested too deeply");
+        }
     }
 
     /** The value of the text. A repeated key keeps the last value. */
     public static Object parse(String text) {
-        return new Json(text, false).document();
+        return new Json(text, false, false).document();
     }
 
     /** Like {@link #parse}, but refuses a repeated key and keys that differ only in case. */
     public static Object parseUnique(String text) {
-        return new Json(text, true).document();
+        return new Json(text, true, false).document();
+    }
+
+    /**
+     * Reads what a server answered. A client reads it without the limits that requests and tokens have, so the
+     * filter of the answer does too.
+     *
+     * @throws TooDeep for more levels than any answer has
+     */
+    public static Object parseAnswer(String text) {
+        return new Json(text, false, true).document();
     }
 
     /** The object of the text, or an {@code IllegalArgumentException}. */
@@ -178,7 +202,10 @@ public final class Json {
     }
 
     private void enter() {
-        if (++depth > MAX_DEPTH) {
+        if (++depth > (answer ? MAX_ANSWER_DEPTH : MAX_DEPTH)) {
+            if (answer) {
+                throw new TooDeep();
+            }
             throw bad();
         }
     }
@@ -258,7 +285,7 @@ public final class Json {
             fraction = true;
         }
         String found = text.substring(start, at);
-        if (found.length() > 100) {
+        if (!answer && found.length() > 100) {
             throw bad();
         }
         if (!fraction && found.length() < 19) {

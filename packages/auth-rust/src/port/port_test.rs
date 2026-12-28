@@ -201,6 +201,28 @@ mod with_defaults {
         assert!(services.locker.lock("k", SECOND, SECOND).await.is_ok());
     }
 
+    #[cfg(feature = "reqwest")]
+    #[tokio::test]
+    async fn a_limit_of_one_mebibyte_on_answers() {
+        use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = format!("http://{}/", listener.local_addr().unwrap());
+        tokio::spawn(async move {
+            while let Ok((mut socket, _)) = listener.accept().await {
+                let mut request = [0_u8; 1024];
+                let _ = socket.read(&mut request).await;
+                let body = vec![b'a'; 1024 * 1024 + 1];
+                let head = format!("HTTP/1.1 200 OK\r\ncontent-length: {}\r\n\r\n", body.len());
+                let _ = socket.write_all(head.as_bytes()).await;
+                let _ = socket.write_all(&body).await;
+            }
+        });
+        let request = http::Request::get(address).body(Bytes::new()).unwrap();
+        let answer = ZitadelReqwestClient::new().unwrap().send(request).await;
+        assert!(answer.is_err());
+    }
+
     #[tokio::test]
     async fn a_clock() {
         let auth = built();

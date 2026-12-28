@@ -84,9 +84,21 @@ final readonly class ZitadelJwt
      */
     public function verify(ZitadelPublicKey $key, array $algorithms): void
     {
+        $this->verifyAny([$key], $algorithms);
+    }
+
+    /**
+     * Passes when one of the keys verifies the signature.
+     *
+     * @param list<ZitadelPublicKey> $keys
+     * @param list<ZitadelAlgorithmInterface> $algorithms the only algorithms that are accepted
+     * @throws ZitadelTokenInvalidException when the algorithm is not accepted or the signature is wrong
+     */
+    public function verifyAny(array $keys, array $algorithms): void
+    {
         foreach ($algorithms as $algorithm) {
             if ($algorithm->name() === $this->algorithm()) {
-                if ($algorithm->verify($key, $this->signed, $this->signature)) {
+                if (array_any($keys, fn(ZitadelPublicKey $key): bool => $algorithm->verify($key, $this->signed, $this->signature))) {
                     return;
                 }
                 break;

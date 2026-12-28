@@ -88,6 +88,18 @@ public struct ZitadelHttpSignatureSender: ZitadelProofSender {
     }
 }
 
+// A time of a signature is written with digits only.
+private func seconds(_ text: String) -> Double? {
+    guard !text.isEmpty, text.utf8.count <= 15, text.utf8.allSatisfy({ $0 >= 48 && $0 <= 57 }) else { return nil }
+    return Double(text)
+}
+
+// Standard base64, with or without its padding.
+private func base64(_ text: String) -> Data? {
+    let missing = text.contains("=") ? 0 : (4 - text.utf8.count % 4) % 4
+    return Data(base64Encoded: text + String(repeating: "=", count: missing))
+}
+
 private func unquote(_ value: String) -> String? {
     guard value.hasPrefix("\"") else { return value }
     return (try? ZitadelJSON.parse(value))?.string
@@ -151,20 +163,18 @@ public struct ZitadelHttpSignatureChecker: ZitadelProofChecker {
         }
         guard required.allSatisfy(input.names.contains) else { throw invalid() }
         let now = clock.now().timeIntervalSince1970
-        guard let created = input.params["created"].flatMap(Double.init), abs(now - created) <= Double(maxAge) else {
+        guard let created = seconds(input.params["created"] ?? ""), abs(now - created) <= Double(maxAge) else {
             throw invalid()
         }
         // The signer can end its signature earlier (RFC 9421 section 2.3).
         if let expires = input.params["expires"] {
-            guard !expires.isEmpty, expires.count <= 15, expires.utf8.allSatisfy({ $0 >= 48 && $0 <= 57 }),
-                now <= Double(expires)!
-            else { throw invalid() }
+            guard let end = seconds(expires), now <= end else { throw invalid() }
         }
         var header = Substring(request.headers["signature"] ?? "")
         guard header.hasPrefix("\(label)=:") else { throw invalid() }
         header = header.dropFirst(label.count + 2)
         if header.hasSuffix(":") { header = header.dropLast() }
-        guard !header.isEmpty, let signature = Data(base64Encoded: String(header)),
+        guard !header.isEmpty, let signature = base64(String(header)),
             let signed = signatureBase(request, input.names, input.raw)
         else { throw invalid() }
         let keyId = input.params["keyid"]

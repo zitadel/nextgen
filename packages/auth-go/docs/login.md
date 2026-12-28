@@ -30,4 +30,4 @@ tokens, err := login.NewLoopbackLogin(a.Login()).Login(ctx, func(address string)
 
 ## Own rules at login
 
-A `login.ZitadelLoginHook` sees each new session. Return `failure.LoginRefused` to refuse it.
+A `login.ZitadelLoginHook` sees each new session. Return `failure.LoginRefused` to refuse it. A hook cannot change the user, the server session or the tokens.

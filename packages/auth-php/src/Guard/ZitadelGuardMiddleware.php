@@ -50,7 +50,7 @@ final readonly class ZitadelGuardMiddleware implements MiddlewareInterface
             $response = $response->withAddedHeader($name, $value);
         }
 
-        return ZitadelCookie::apply($result->cookies, $response);
+        return ZitadelCookie::apply(ZitadelCookie::unset($result->cookies, $response), $response);
     }
 
     private function decide(ServerRequestInterface $request): ZitadelProceed|ZitadelRedirect|ZitadelRefuse

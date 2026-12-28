@@ -41,3 +41,7 @@ func WithPrincipal(ctx context.Context, p any) context.Context {
 
 // Principal returns the principal of the context.
 func Principal(ctx context.Context) any { return ctx.Value(principalKey) }
+
+// WithTeam takes a dialect.ZitadelPrincipal and gives it with another active
+// team. The dialect package sets it.
+var WithTeam func(principal any, team string) any

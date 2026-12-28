@@ -23,6 +23,7 @@ import com.zitadel.auth.identifier.ZitadelScope;
 import com.zitadel.auth.internal.Bytes;
 import com.zitadel.auth.internal.Json;
 import com.zitadel.auth.internal.Urls;
+import com.zitadel.auth.internal.Warnings;
 import com.zitadel.auth.port.ZitadelHttpRequest;
 import com.zitadel.auth.port.ZitadelHttpResponse;
 import com.zitadel.auth.proof.ZitadelDPoPChecker;
@@ -30,7 +31,9 @@ import com.zitadel.auth.proof.ZitadelProofChecker;
 import com.zitadel.auth.resource.ZitadelBinding;
 import com.zitadel.auth.resource.ZitadelResourceDocument;
 import com.zitadel.auth.resource.ZitadelSentToken;
+import java.io.ByteArrayOutputStream;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HexFormat;
@@ -58,6 +61,108 @@ public final class ZitadelMcpEndpoint {
     @FunctionalInterface
     public interface Handler {
         ZitadelHttpResponse handle(ZitadelHttpRequest request, ZitadelPrincipal principal);
+    }
+
+    /** An answer, and for a {@code GET} that opens one the event stream to put between server and client. */
+    public record Opened(ZitadelHttpResponse response, Events events) {
+    }
+
+    /**
+     * The event stream of a {@code GET}. Everything the server writes into it goes through {@link #filter}.
+     * A stream that was opened without a token ends when its session gets an owner.
+     */
+    public final class Events implements AutoCloseable {
+        private final ListFilter filter;
+        private final ZitadelPrincipal principal;
+        private final String key;
+        private final ByteArrayOutputStream event = new ByteArrayOutputStream();
+        private final Object endLock = new Object();
+        private int lineStart;
+        private boolean returned;
+        private volatile boolean ended;
+        private Runnable ending;
+
+        private Events(ListFilter filter, ZitadelPrincipal principal, String key) {
+            this.filter = filter;
+            this.principal = principal;
+            this.key = key;
+        }
+
+        /** What to send for what the server wrote: the events that are complete, filtered. */
+        public synchronized byte[] filter(byte[] bytes) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            for (byte one : bytes) {
+                if (ended) {
+                    break;
+                }
+                // A line ends with CR, LF or both.
+                boolean second = returned && one == '\n';
+                returned = one == '\r';
+                if (second) {
+                    continue;
+                }
+                if (one != '\r' && one != '\n') {
+                    event.write(one);
+                } else if (event.size() > lineStart) {
+                    event.write('\n');
+                    lineStart = event.size();
+                } else if (event.size() > 0) {
+                    out.writeBytes(filtered());
+                }
+            }
+            return out.toByteArray();
+        }
+
+        /** What is left when the server ends the stream. */
+        public synchronized byte[] rest() {
+            return ended || event.size() == 0 ? new byte[0] : filtered();
+        }
+
+        private byte[] filtered() {
+            String text = ListFilter.withoutMark(event.toString(StandardCharsets.UTF_8));
+            event.reset();
+            lineStart = 0;
+            return Bytes.utf8(filter.event(text.replaceFirst("\n$", ""), null, principal, null) + "\n\n");
+        }
+
+        /** True once nothing more may be sent. */
+        public boolean ended() {
+            return ended;
+        }
+
+        /** {@code action} closes the stream of the server. It runs at once if the stream has ended already. */
+        public void onEnd(Runnable action) {
+            synchronized (endLock) {
+                ending = action;
+                if (!ended) {
+                    return;
+                }
+            }
+            action.run();
+        }
+
+        private void end() {
+            Runnable action;
+            synchronized (endLock) {
+                ended = true;
+                action = ending;
+            }
+            close();
+            if (action != null) {
+                action.run();
+            }
+        }
+
+        /** Call it when the stream is closed. */
+        @Override
+        public void close() {
+            if (key != null) {
+                streams.computeIfPresent(key, (k, open) -> {
+                    open.remove(this);
+                    return open.isEmpty() ? null : open;
+                });
+            }
+        }
     }
 
     /** The state of a URL question: answered, or the result to give back to the client. */
@@ -93,6 +198,7 @@ public final class ZitadelMcpEndpoint {
         private ZitadelCoazEvaluator decider;
         private String authzen;
         private ZitadelExpressionEvaluator expressionEvaluator;
+        private final List<Function<String, Predicate<String>>> resourceTemplates = new ArrayList<>();
 
         private Options() {
         }
@@ -113,6 +219,15 @@ public final class ZitadelMcpEndpoint {
         public Options decider(ZitadelCoazEvaluator v) { decider = v; return this; }
         public Options authzen(String v) { authzen = v; return this; }
         public Options expressionEvaluator(ZitadelExpressionEvaluator v) { expressionEvaluator = v; return this; }
+
+        /**
+         * Adds the matcher the server routes a resource template with. An address that it, or the built-in
+         * matcher, takes is under the rules of the template.
+         */
+        public Options resourceTemplates(Function<String, Predicate<String>> v) {
+            resourceTemplates.add(v);
+            return this;
+        }
     }
 
     public static Options options(ZitadelResourceUrl resourceUrl) {
@@ -145,6 +260,8 @@ public final class ZitadelMcpEndpoint {
     private final UrlQuestions questions;
     private final Map<String, Anonymous> anonymous = new ConcurrentHashMap<>();
     private final Map<String, ListFilter.Rules> sessionRules = new LinkedHashMap<>();
+    // The streams that were opened without a token, by session.
+    private final Map<String, Set<Events>> streams = new ConcurrentHashMap<>();
     private volatile ListFilter.Rules cachedRules;
     private long relisted = Long.MIN_VALUE / 2;
 
@@ -180,6 +297,11 @@ public final class ZitadelMcpEndpoint {
                 throw ZitadelAuthException.config("origins");
             }
             allowed.add(Urls.origin(origin));
+        }
+        if (options.audiences != null && options.audiences.stream()
+                .anyMatch(a -> !a.value().equals(options.resourceUrl.value()))) {
+            // Every token for a shared audience works at each server that accepts it.
+            Warnings.warn(ZitadelAuthException.config("audiences"));
         }
         ZitadelCoazEvaluator coaz = options.decider;
         if (options.authzen != null) {
@@ -267,7 +389,21 @@ public final class ZitadelMcpEndpoint {
 
     /** Answers one request of the MCP server. */
     public ZitadelHttpResponse handle(ZitadelHttpRequest request) {
-        ZitadelHttpResponse response = withScopes(serve(request));
+        Opened opened = open(request);
+        if (opened.events() != null) {
+            opened.events().close();
+        }
+        return opened.response();
+    }
+
+    /** Like {@link #handle}, for a server that answers a {@code GET} with a stream that stays open. */
+    public Opened open(ZitadelHttpRequest request) {
+        Events[] events = new Events[1];
+        return new Opened(answer(request, events), events[0]);
+    }
+
+    private ZitadelHttpResponse answer(ZitadelHttpRequest request, Events[] events) {
+        ZitadelHttpResponse response = withScopes(serve(request, events));
         String origin = request.header("origin");
         if (origin == null || !allowsOrigin(origin)
                 || Urls.path(request.url()).equals(Urls.path(URI.create(metadataUrl)))) {
@@ -291,7 +427,7 @@ public final class ZitadelMcpEndpoint {
         return lower.endsWith(port) ? lower.substring(0, lower.length() - port.length()) : lower;
     }
 
-    private ZitadelHttpResponse serve(ZitadelHttpRequest request) {
+    private ZitadelHttpResponse serve(ZitadelHttpRequest request, Events[] events) {
         if (request.method().equals("GET")
                 && Urls.path(request.url()).equals(Urls.path(URI.create(metadataUrl)))) {
             return metadata();
@@ -320,7 +456,7 @@ public final class ZitadelMcpEndpoint {
             }
         }
         Map<String, String> added = new LinkedHashMap<>();
-        ZitadelHttpResponse response = admit(request, parsed, added);
+        ZitadelHttpResponse response = admit(request, parsed, added, events);
         for (var header : added.entrySet()) {
             response = response.addHeader(header.getKey(), header.getValue());
         }
@@ -340,7 +476,8 @@ public final class ZitadelMcpEndpoint {
                 .withHeader("access-control-max-age", "600");
     }
 
-    private ZitadelHttpResponse admit(ZitadelHttpRequest request, Object parsed, Map<String, String> added) {
+    private ZitadelHttpResponse admit(ZitadelHttpRequest request, Object parsed, Map<String, String> added,
+            Events[] events) {
         ZitadelSentToken sent = ZitadelSentToken.read(request);
         String scheme = sent.scheme();
         String token = sent.token();
@@ -439,9 +576,38 @@ public final class ZitadelMcpEndpoint {
                 return refused;
             }
         }
+        if (request.method().equals("GET") && answer.ok()) {
+            events[0] = events(token, context, principal, session);
+        }
         Map<String, Object> message = Coaz.object(parsed);
         Message.Listing listing = Message.LISTINGS.get(String.valueOf(message.get("method")));
         return filter(token, context).filtered(answer, listing, principal, message.get("id"));
+    }
+
+    private Events events(String token, Map<String, String> context, ZitadelPrincipal principal, String session) {
+        String key = principal == null && session != null ? sessionKey(session) : null;
+        Events events = new Events(filter(token, context), principal, key);
+        if (key != null) {
+            streams.compute(key, (k, open) -> {
+                Set<Events> all = open != null ? open : ConcurrentHashMap.newKeySet();
+                all.add(events);
+                return all;
+            });
+            // A claim may have come between the check of the session and here.
+            try {
+                if (!"anonymous".equals(auth.services().cache().get(key))) {
+                    events.end();
+                }
+            } catch (RuntimeException e) {
+                Warnings.warn(e);
+                events.end();
+            }
+        }
+        return events;
+    }
+
+    private void endStreams(String key) {
+        List.copyOf(streams.getOrDefault(key, Set.of())).forEach(Events::end);
     }
 
     private static Map<String, String> context(String session, String version) {
@@ -526,6 +692,7 @@ public final class ZitadelMcpEndpoint {
                     cache.put(key, mine, SESSION_SECONDS);
                     if (principal != null) {
                         anonymous.remove(key);
+                        endStreams(key);
                     } else {
                         Anonymous known = anonymous.get(key);
                         if (known != null) {
@@ -536,6 +703,7 @@ public final class ZitadelMcpEndpoint {
                 return null;
             });
         } catch (RuntimeException e) {
+            Warnings.warn(e);
             return unavailable(ZitadelErrorCode.SERVER_UNAVAILABLE);
         }
     }
@@ -553,6 +721,7 @@ public final class ZitadelMcpEndpoint {
             }
             return null;
         } catch (RuntimeException e) {
+            Warnings.warn(e);
             return unavailable(ZitadelErrorCode.SERVER_UNAVAILABLE);
         }
     }
@@ -583,11 +752,13 @@ public final class ZitadelMcpEndpoint {
                 return true;
             });
             if (closed) {
+                endStreams(key);
                 handler.handle(ZitadelHttpRequest.of("DELETE", options.resourceUrl.value())
                         .withHeader("mcp-session-id", session), null);
             }
         } catch (RuntimeException e) {
             // The session expires by itself.
+            Warnings.warn(e);
         }
     }
 
@@ -604,6 +775,10 @@ public final class ZitadelMcpEndpoint {
     private boolean mayCall(Object meta, ZitadelPrincipal principal, String list) {
         Map<String, Object> map = Json.map(meta);
         boolean mapped = map.containsKey(ZitadelPolicy.COAZ_KEY);
+        if (mapped && decider == null) {
+            // An entry with a mapping and no decider stays hidden, and the log says why.
+            Warnings.warn(ZitadelAuthException.config("decider"));
+        }
         if (mapped && (decider == null || principal == null)) {
             return false;
         }
@@ -804,9 +979,11 @@ public final class ZitadelMcpEndpoint {
                 entries.add(access);
             }
         } catch (ZitadelAuthException e) {
+            Warnings.warn(e);
             return e.code() == ZitadelErrorCode.CONFIG_INVALID ? refuse(500, ZitadelErrorCode.CONFIG_INVALID)
                     : unavailable(ZitadelErrorCode.SERVER_UNAVAILABLE);
         } catch (RuntimeException e) {
+            Warnings.warn(e);
             return unavailable(ZitadelErrorCode.SERVER_UNAVAILABLE);
         }
         ZitadelDPoPChecker dpop = ZitadelBinding.dpop(proofs);
@@ -818,6 +995,7 @@ public final class ZitadelMcpEndpoint {
             return refuse(401, ZitadelErrorCode.LOGIN_REQUIRED, null, null, scheme, bound);
         }
         if (unprovable) {
+            Warnings.warn(ZitadelAuthException.config("access"));
             return refuse(500, ZitadelErrorCode.CONFIG_INVALID);
         }
         Map<String, Object> arguments = Coaz.object(params.get("arguments"));
@@ -892,8 +1070,10 @@ public final class ZitadelMcpEndpoint {
             }
             return answers.stream().allMatch(a -> a.allowed()) ? null : ListFilter.error(id, -32001);
         } catch (ZitadelAuthException e) {
+            Warnings.warn(e);
             return ListFilter.error(id, e.code() == ZitadelErrorCode.CONFIG_INVALID ? -32602 : -32603);
         } catch (RuntimeException e) {
+            Warnings.warn(e);
             return ListFilter.error(id, -32603);
         }
     }
@@ -1020,8 +1200,10 @@ public final class ZitadelMcpEndpoint {
                 Predicate<String> match = name::equals;
                 if (key.equals("uriTemplate")) {
                     Pattern pattern = Address.template(name);
-                    match = other -> other.equals(name)
-                            || (other.length() <= 4096 && pattern.matcher(other).matches());
+                    List<Predicate<String>> routes = options.resourceTemplates.stream()
+                            .map(one -> one.apply(name)).toList();
+                    match = other -> other.equals(name) || (other.length() <= 4096
+                            && (pattern.matcher(other).matches() || routes.stream().anyMatch(r -> r.test(other))));
                 }
                 List<String> names = fields.get("arguments") instanceof List<?> declared
                         ? declared.stream().map(d -> String.valueOf(Json.map(d).get("name"))).toList()
@@ -1068,13 +1250,13 @@ public final class ZitadelMcpEndpoint {
         request = request.withBody(Json.write(Map.of("jsonrpc", "2.0", "id", UUID.randomUUID().toString(), "method",
                 method, "params", params)));
         ZitadelHttpResponse response = handler.handle(request, principal);
-        String text = response.text();
+        String text = ListFilter.withoutMark(response.text());
         String type = response.header("content-type");
         List<String> data = type != null && type.startsWith("text/event-stream")
                 ? text.lines().filter(l -> l.startsWith("data:")).map(l -> l.substring(5)).toList()
                 : List.of(text);
         for (String one : data) {
-            Map<String, Object> answer = one.isBlank() ? Map.of() : Json.map(Json.parse(one.strip()));
+            Map<String, Object> answer = one.isBlank() ? Map.of() : Json.map(Json.parseAnswer(one.strip()));
             if (answer.get("result") != null) {
                 return Json.map(answer.get("result"));
             }

@@ -50,5 +50,5 @@ it('refuses a logout by a link', function (): void {
 
     $response = $app->get('/auth/logout');
 
-    expect($response->getStatusCode())->toBe(405)->and($app->cookies)->toHaveKey('__Host-zitadel-session');
+    expect($response->getStatusCode())->toBe(404)->and($app->cookies)->toHaveKey('__Host-zitadel-session');
 });

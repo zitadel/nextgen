@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import asyncio
 import threading
-from collections.abc import Callable, MutableMapping
+from collections.abc import AsyncIterator, Callable, MutableMapping
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -232,14 +232,39 @@ def mcp_http_client(send: Callable[[Request], Response]) -> Any:
             async with streamable_http_client(server, http_client=http) as (read, write):
                 ...
 
-    Answers are read whole, so the stream of a ``GET`` is not opened.
+    The answer of a ``GET`` for events stays open; every other answer is read whole.
     """
     import httpx2
 
+    class Events(httpx2.AsyncByteStream):
+        def __init__(self, stream: Stream) -> None:
+            self._stream = stream
+
+        async def __aiter__(self) -> AsyncIterator[bytes]:
+            loop = asyncio.get_running_loop()
+            chunks: asyncio.Queue[bytes | None] = asyncio.Queue()
+
+            def pump() -> None:
+                # A thread of its own, so that open streams do not use up the worker threads.
+                try:
+                    for chunk in self._stream:
+                        loop.call_soon_threadsafe(chunks.put_nowait, chunk)
+                finally:
+                    if not loop.is_closed():
+                        loop.call_soon_threadsafe(chunks.put_nowait, None)
+
+            threading.Thread(target=pump, daemon=True).start()
+            try:
+                while (chunk := await chunks.get()) is not None:
+                    yield chunk
+            finally:
+                self._stream.close()
+
+        async def aclose(self) -> None:
+            self._stream.close()
+
     class Transport(httpx2.AsyncBaseTransport):
         async def handle_async_request(self, request: httpx2.Request) -> httpx2.Response:
-            if request.method == "GET":
-                return httpx2.Response(405, request=request)
             outgoing = Request(
                 str(request.url),
                 request.method,
@@ -251,9 +276,15 @@ def mcp_http_client(send: Callable[[Request], Response]) -> Any:
                     ]
                 ),
                 await request.aread(),
+                live=request.method == "GET",
             )
             answer = await asyncio.to_thread(send, outgoing)
             headers = [(n, v) for n, v in answer.headers if n.lower() != "content-length"]
+            if answer.stream is not None:
+                events = Events(answer.stream)
+                return httpx2.Response(
+                    answer.status, headers=headers, stream=events, request=request
+                )
             return httpx2.Response(
                 answer.status, headers=headers, content=answer.body, request=request
             )

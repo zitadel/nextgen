@@ -25,7 +25,7 @@
     "lint": { "dependsOn": ["format"], "command": ["swift", "build", "--build-tests"] },
     "build": {
       "outputs": [],
-      "command": "swift build && swift build --package-path vapor-adapter && swift build --package-path hummingbird-adapter && swift build --package-path mcp-adapter && swift build --package-path examples/mcp"
+      "command": ["sh", "-c", "swift build && swift build --package-path vapor-adapter && swift build --package-path hummingbird-adapter && swift build --package-path mcp-adapter && swift build --package-path examples/mcp"]
     },
     "test": {
       "outputs": ["test-output/vectors.txt"],

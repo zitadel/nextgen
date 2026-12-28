@@ -46,6 +46,8 @@ final class SecureCookies
         $host = $request->hasHeader('Host') ? $request->getHeaderLine('Host') : $request->getUri()->getHost();
         $host = strtolower((string) preg_replace('/:[0-9]*$/D', '', $host));
 
-        return Address::isLoopback($host) || str_ends_with($host, '.localhost');
+        // A browser sends a cookie without TLS to the whole loopback network.
+        return Address::isLoopback($host) || str_ends_with($host, '.localhost')
+            || preg_match('/^127(\.\d{1,3}){3}$/D', $host) === 1;
     }
 }
