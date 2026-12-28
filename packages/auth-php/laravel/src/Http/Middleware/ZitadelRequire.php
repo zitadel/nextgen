@@ -12,19 +12,14 @@ use Zitadel\Auth\Authorize\ZitadelAssurance;
 use Zitadel\Auth\Config\ZitadelSignInOptions;
 use Zitadel\Auth\Dialect\ZitadelPrincipal;
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
-use Zitadel\Auth\Guard\ZitadelActorGuard;
-use Zitadel\Auth\Guard\ZitadelAssuranceGuard;
 use Zitadel\Auth\Guard\ZitadelGuardInterface;
 use Zitadel\Auth\Guard\ZitadelGuardMiddleware;
-use Zitadel\Auth\Guard\ZitadelPermissionGuard;
 use Zitadel\Auth\Identifier\ZitadelRole;
 use Zitadel\Auth\Identifier\ZitadelScope;
 use Zitadel\Auth\Identifier\ZitadelTeamId;
 use Zitadel\Auth\Laravel\ZitadelRequestAdapter;
 use Zitadel\Auth\Laravel\ZitadelServiceProvider;
 use Zitadel\Auth\Permission\ZitadelAction;
-use Zitadel\Auth\Permission\ZitadelRoleDecider;
-use Zitadel\Auth\Permission\ZitadelScopeDecider;
 use Zitadel\Auth\ZitadelAuth;
 
 /**
@@ -137,13 +132,12 @@ final readonly class ZitadelRequire
             )),
             $kind === 'signedOut' && is_string($text) => $auth->guards->signedOut($text),
             $kind === 'reject' => $auth->guards->reject(),
-            $kind === 'noActor' => new ZitadelActorGuard(),
-            $kind === 'role' && is_string($text) => new ZitadelPermissionGuard(
-                new ZitadelRoleDecider(),
+            $kind === 'noActor' => $auth->guards->noActor(),
+            $kind === 'role' && is_string($text) => $auth->guards->role(
                 new ZitadelRole($text),
                 is_string($team) ? new ZitadelTeamId($team) : null,
             ),
-            $kind === 'scope' && is_string($text) => new ZitadelPermissionGuard(new ZitadelScopeDecider(), new ZitadelScope($text)),
+            $kind === 'scope' && is_string($text) => $auth->guards->scope(new ZitadelScope($text)),
             $kind === 'can' && is_string($text) => $auth->guards->can(new ZitadelAction($text)),
             $kind === 'stepUp' => $this->assuranceGuard($auth, $parts),
             $kind === 'guard' && is_string($text) => $this->own($text),
@@ -153,7 +147,7 @@ final readonly class ZitadelRequire
     }
 
     /** @param list<mixed> $parts */
-    private function assuranceGuard(ZitadelAuth $auth, array $parts): ZitadelAssuranceGuard
+    private function assuranceGuard(ZitadelAuth $auth, array $parts): ZitadelGuardInterface
     {
         [$mfa, $maxAge, $acr] = [$parts[1] ?? null, $parts[2] ?? null, $parts[3] ?? null];
         $assurance = new ZitadelAssurance(
