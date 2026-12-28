@@ -51,6 +51,9 @@ public sealed record ZitadelAuthConfig
 
     public bool IsHosted => string.IsNullOrEmpty(ClientId) && !string.IsNullOrEmpty(ProjectId);
 
+    /// <summary>The client ID that a login, logout or token call sends. An API needs none, so a missing one is refused here.</summary>
+    internal string RequiredClientId() => string.IsNullOrEmpty(ClientId) && !IsHosted ? throw ZitadelAuthException.Config("clientId") : ClientId!;
+
     /// <summary>A path of this application: no other host, no dot segments, no control characters.</summary>
     internal static string? LocalPath(string value)
     {
@@ -76,7 +79,7 @@ public sealed record ZitadelAuthConfig
         ZitadelIssuer.From(Issuer ?? "");
         var hosted = IsHosted;
         if (hosted && ProjectSecret is null) throw ZitadelAuthException.Config("projectSecret");
-        if (!hosted) ZitadelClientId.From(ClientId ?? "");
+        if (!hosted && !string.IsNullOrEmpty(ClientId)) ZitadelClientId.From(ClientId);
         var loginPath = string.IsNullOrEmpty(LoginPath) ? DefaultLoginPath : LoginPath;
         if (LocalPath(loginPath) is null) throw ZitadelAuthException.Config("loginPath");
         SignIn?.Check();
@@ -127,7 +130,7 @@ public sealed record ZitadelAuthConfig
         var config = new ZitadelAuthConfig
         {
             Issuer = Required("ZITADEL_ISSUER"),
-            ClientId = Required("ZITADEL_CLIENT_ID"),
+            ClientId = Read("ZITADEL_CLIENT_ID"),
             ClientSecret = Read("ZITADEL_CLIENT_SECRET") is null ? null : ZitadelSecret.From(Required("ZITADEL_CLIENT_SECRET")),
         };
         if (new[] { "ZITADEL_REDIRECT_URL", "ZITADEL_SECRET", "ZITADEL_SESSION_IDLE", "ZITADEL_SESSION_MAX" }.Any(n => Read(n) is not null))

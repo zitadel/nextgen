@@ -10,8 +10,8 @@ internal sealed record AuthParts(ZitadelServices Services, IZitadelDialect Diale
         return new(
             new ZitadelServices(options.Http, options.Clock, options.Random, options.Cache, options.Locker, options.Timeout ?? config.Timeout),
             options.Dialect ?? new ZitadelV4Dialect(),
-            options.Credential ?? (config.ClientSecret is { } secret
-                ? new ZitadelSecretCredential(clientId, secret)
+            options.Credential ?? (string.IsNullOrEmpty(config.ClientId) && !config.IsHosted ? new ZitadelNoClientCredential()
+                : config.ClientSecret is { } secret ? new ZitadelSecretCredential(clientId, secret)
                 : new ZitadelPublicCredential(clientId)));
     }
 }

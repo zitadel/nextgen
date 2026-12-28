@@ -416,7 +416,7 @@ public class ConfigTest
         Assert.Null(config.RedirectUrl);
         Assert.Equal(TimeSpan.Zero, (plain with { Leeway = TimeSpan.Zero }).Check().Leeway);
         Support.Field("issuer", () => (plain with { Issuer = "http://id.example.com" }).Check());
-        Support.Field("clientId", () => (plain with { ClientId = "" }).Check());
+        Assert.Equal("", (plain with { ClientId = "" }).Check().ClientId);
         Support.Field("defaultReturnTo", () => (plain with { DefaultReturnTo = "//evil.example" }).Check());
         Support.Field("leewaySeconds", () => (plain with { Leeway = TimeSpan.FromSeconds(-1) }).Check());
         Support.Field("leewaySeconds", () => (plain with { Leeway = TimeSpan.FromSeconds(301) }).Check());

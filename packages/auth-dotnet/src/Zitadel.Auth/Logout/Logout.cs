@@ -70,7 +70,7 @@ internal sealed class BackChannelReceiver(LogoutParts parts, IZitadelSessionInde
         var metadata = await parts.Metadata(cancellationToken).ConfigureAwait(false);
         var keys = await parts.Keys(cancellationToken).ConfigureAwait(false);
         var claims = await new ZitadelJwt(parts.Algorithms, services.Clock, parts.Config.Leeway).VerifyAsync(token, keys.KeysAsync,
-            new ZitadelJwtExpectation(metadata.Issuer, [parts.Config.ClientId!])).ConfigureAwait(false);
+            new ZitadelJwtExpectation(metadata.Issuer, [parts.Config.RequiredClientId()])).ConfigureAwait(false);
         var sub = claims.String("sub");
         var sid = claims.String("sid");
         var jti = claims.String("jti");
@@ -161,7 +161,7 @@ public sealed class ZitadelLogout
         cookies.Add(Cookies.Set(Cookies.Name("zitadel-logout", secure), Sealer().Seal("logout", $"{state}\n{returnTo}"), 600, secure));
         var values = new List<KeyValuePair<string, string>>
         {
-            new("client_id", config.ClientId!),
+            new("client_id", config.RequiredClientId()),
             new("id_token_hint", idToken.Reveal()),
             new("post_logout_redirect_uri", new Uri(new Uri(redirectUrl), "logout/callback").AbsoluteUri),
             new("state", state),

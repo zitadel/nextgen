@@ -495,6 +495,18 @@ public class ResourceTest
     }
 
     [Fact]
+    public async Task AnApiVerifiesTokensWithoutAClientId()
+    {
+        var issuer = new ZitadelFakeIssuer();
+        var auth = new ZitadelAuth(issuer.Config() with { ClientId = null }, issuer.Options());
+        var resource = auth.Resource(ZitadelResourceUrl.From(Address), audiences: [ZitadelAudience.From(issuer.ClientId)]);
+
+        var principal = await resource.VerifyAsync(ZitadelAccessToken.From(await issuer.TokenAsync()));
+
+        Assert.Equal("user-1", principal.Id.Value);
+    }
+
+    [Fact]
     public async Task AResourceOfAnotherIssuerReadsTheKeysOfThatIssuer()
     {
         var named = new ZitadelFakeIssuer();
