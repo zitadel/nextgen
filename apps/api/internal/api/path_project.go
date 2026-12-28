@@ -8,7 +8,9 @@ import (
 
 	"github.com/zitadel/nextgen/api/client"
 	"github.com/zitadel/nextgen/internal/api/middleware"
+	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/httputil"
+	"github.com/zitadel/nextgen/internal/instrumentation/errlog"
 )
 
 // The API's paths say their scope: everything about one project is under
@@ -101,11 +103,20 @@ func servePathProject(w http.ResponseWriter, r *http.Request, prefix, platformPr
 		// A search names its project in the query: it is served by the
 		// project's cell, which asks the platform about a person on it. The
 		// query is no path, so a secret of another project is not found,
-		// as on any server, not refused as on a path.
-		if refuseProjectCell(w, r, id, placement, false) {
+		// as on any server, not refused as on a path. Another cell's project
+		// is searched at its own path (searchProject): this path is the
+		// platform's, which that cell refuses too.
+		if err := projectCellRefusal(id, placement, false); err != nil {
+			if place, cellID := domain.PlaceProject(id, placement.Cell); place == domain.ProjectElsewhere && placement.Misdirect {
+				err = domain.ErrSearchOfAnotherCell(cellID, id)
+			}
+			errlog.Log(r.Context(), err)
+			writeErrorResponse(r.Context(), w, errorResponse(err))
 			return
 		}
 		r = r.WithContext(context.WithValue(r.Context(), searchedProjectKey{}, id))
+	} else if refuseSecretOfAnotherCell(w, r, path, placement) {
+		return
 	}
 	next.ServeHTTP(w, r)
 }

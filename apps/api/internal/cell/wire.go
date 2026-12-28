@@ -98,7 +98,11 @@ type ProjectSummary struct {
 // credential, the team that will hold the project, and the project's
 // summary for the registry.
 type ClaimCompleteRequest struct {
-	Credential    string         `json:"credential"`
+	Credential string `json:"credential"`
+	// Endpoint is the surface the credential arrived through, as in an
+	// AuthorizeRequest: a token issued for the MCP endpoint alone claims the
+	// project created with it there. Empty is EndpointAPI.
+	Endpoint      Endpoint       `json:"endpoint,omitempty"`
 	TeamID        string         `json:"team_id,omitempty"`
 	ClientAddress string         `json:"client_address,omitempty"`
 	Project       ProjectSummary `json:"project"`

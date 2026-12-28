@@ -229,15 +229,16 @@ regular expressions. So a project's cell is read from its id's prefix
    `NEXTGEN_CELL_PLATFORM_URL`, on the internal network.
 2. **A search naming its project in the query**,
    `/api/v1/platform/search?project_id=…`, goes to the platform, which
-   answers `421` naming the cell when it is another one's. A project's
-   search is at its own path, `/api/v1/projects/{id}/search`.
+   answers `421` naming the cell when it is another one's. That cell does
+   not serve this path either: search the project at its own path,
+   `/api/v1/projects/{id}/search`, with the same body.
 3. **A remote cell's project secret** (`Authorization: Bearer zs_us1_…`)
    takes its project's paths, `/api/v1/projects/query` and
    `/api/v1/platform/search` to its cell: only that cell can open it, and
    it forwards the access requests to the platform with its word for it
    (ADR 103 §5). A secret minted before the prefix existed reaches the
-   platform there, which answers `421` naming the cell; rotating it mints
-   one with the prefix.
+   platform there, which answers `421` naming the cell. Put `zs_us1_` in
+   front of it: the cell takes it like that.
 4. **Platform**: any project's `role_assignments`, `members` and
    `invitations`.
 5. **A remote cell's project**: `/api/v1/projects/proj_us1_…`, its MCP

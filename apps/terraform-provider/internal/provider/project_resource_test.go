@@ -61,6 +61,69 @@ func TestProjectIsCreatedInItsResidency(t *testing.T) {
 	}
 }
 
+// TestProjectResidencyIsACellID refuses a residency no cell can have before a
+// project is created without it, and takes one the configuration leaves out.
+func TestProjectResidencyIsACellID(t *testing.T) {
+	for _, tt := range []struct {
+		name      string
+		residency any
+		refused   bool
+	}{
+		{name: "a cell", residency: "us1"},
+		{name: "left out", residency: nil},
+		{name: "known only on apply", residency: tftypes.UnknownValue},
+		{name: "empty", residency: "", refused: true},
+		{name: "a region's name", residency: "us-east4", refused: true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx := context.Background()
+			server, err := providerserver.NewProtocol6WithError(New("test")())()
+			if err != nil {
+				t.Fatal(err)
+			}
+			schemas, err := server.GetProviderSchema(ctx, &tfprotov6.GetProviderSchemaRequest{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			config := objectOf(t, schemas.ResourceSchemas["zitadel_project"], map[string]any{"name": "Acme", "residency": tt.residency})
+
+			validated, err := server.ValidateResourceConfig(ctx, &tfprotov6.ValidateResourceConfigRequest{
+				TypeName: "zitadel_project", Config: config,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			var refused []string
+			for _, d := range validated.Diagnostics {
+				refused = append(refused, d.Attribute.String())
+			}
+			var want []string
+			if tt.refused {
+				want = []string{tftypes.NewAttributePath().WithAttributeName("residency").String()}
+			}
+			if !slices.Equal(refused, want) {
+				t.Errorf("refused %q, want %q", refused, want)
+			}
+		})
+	}
+}
+
+// objectOf is a value of schema with attrs set, and null for the rest.
+func objectOf(t *testing.T, schema *tfprotov6.Schema, attrs map[string]any) *tfprotov6.DynamicValue {
+	t.Helper()
+	typ := schema.ValueType().(tftypes.Object)
+	values := map[string]tftypes.Value{}
+	for attr, attrType := range typ.AttributeTypes {
+		values[attr] = tftypes.NewValue(attrType, attrs[attr])
+	}
+	dynamic, err := tfprotov6.NewDynamicValue(typ, tftypes.NewValue(typ, values))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &dynamic
+}
+
 // applyProject creates a zitadel_project of attributes as Terraform's apply does,
 // through the provider's own server configured with url and token, and returns
 // the text attributes of the state it leaves.
@@ -75,20 +138,6 @@ func applyProject(t *testing.T, url, token string, attributes map[string]any) ma
 	if err != nil {
 		t.Fatal(err)
 	}
-	// object is a value of schema with attrs set, and null for the rest.
-	object := func(schema *tfprotov6.Schema, attrs map[string]any) *tfprotov6.DynamicValue {
-		t.Helper()
-		typ := schema.ValueType().(tftypes.Object)
-		values := map[string]tftypes.Value{}
-		for attr, attrType := range typ.AttributeTypes {
-			values[attr] = tftypes.NewValue(attrType, attrs[attr])
-		}
-		dynamic, err := tfprotov6.NewDynamicValue(typ, tftypes.NewValue(typ, values))
-		if err != nil {
-			t.Fatal(err)
-		}
-		return &dynamic
-	}
 	failOn := func(diagnostics []*tfprotov6.Diagnostic) {
 		t.Helper()
 		for _, d := range diagnostics {
@@ -99,7 +148,7 @@ func applyProject(t *testing.T, url, token string, attributes map[string]any) ma
 	}
 
 	configured, err := server.ConfigureProvider(ctx, &tfprotov6.ConfigureProviderRequest{
-		Config: object(schemas.Provider, map[string]any{"url": url, "token": token}),
+		Config: objectOf(t, schemas.Provider, map[string]any{"url": url, "token": token}),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -112,7 +161,7 @@ func applyProject(t *testing.T, url, token string, attributes map[string]any) ma
 	if err != nil {
 		t.Fatal(err)
 	}
-	config := object(schema, attributes)
+	config := objectOf(t, schema, attributes)
 	planned, err := server.PlanResourceChange(ctx, &tfprotov6.PlanResourceChangeRequest{
 		TypeName: "zitadel_project", PriorState: &none, ProposedNewState: config, Config: config,
 	})

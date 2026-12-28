@@ -36,8 +36,9 @@ Compose, the bootstrap, preview cleanup and the tests.
 
 On Google Cloud, the global external Application Load Balancer already does
 what the router does at the edge: clients enter at the nearest Google
-edge, requests go straight to the region that holds the project, and an
-unhealthy region fails over. This plan routes cells with the load
+edge, and requests go straight to the region that holds the project. It does
+not fail a region over: see [When a region is down](#when-a-region-is-down).
+This plan routes cells with the load
 balancer's URL map. The URL map is generated from one list of cells, and
 the router stays only to run the same rules locally.
 
@@ -106,6 +107,34 @@ Two behaviours change from the router:
 - **Local and Compose:** `nextgen-router` executes the same generated URL
   map. One rule set has two executors, and `pnpm e2e:cells` tests the rules
   production uses.
+
+## When a region is down
+
+Each cell runs in one region: one Cloud Run service, one serverless NEG in
+its backend service, one Cloud SQL instance. The load balancer has nowhere
+else to send a cell's requests, and must not send them to another cell,
+which does not hold the project.
+
+- **A cell's region is down:** that cell's projects are unavailable, their
+  users' sign-ins included, and no project can be created there. Requests
+  get the load balancer's `5xx`. Other cells and the platform go on.
+- **The platform's region is down:** the projects of its built-in cell are
+  unavailable, and so is everything the platform serves: the console, the
+  sign-in of the people who manage projects, their access, teams and new
+  claims. Other cells keep serving their projects' own traffic (end users,
+  project secrets); a call with a platform person's credential gets
+  `503 platform.unavailable` there, except a `GET` whose access answer is at
+  most 60 s old (ADR 103 §6).
+- **Recovery:** the cell serves again when its region does, with the data its
+  database holds; no route changes. Nothing moves a cell to another region,
+  and the trial's databases are zonal and have no backups configured, so a
+  lost database is lost. A cell keeps what it owes the platform (deleted
+  projects, `request.api` events) in its outbox and sends it once the
+  platform answers.
+
+Regional failover is future work and needs more than a second NEG: a replica
+of the cell's database in another region of the same jurisdiction, a way to
+promote it, and the service, its secrets and egress there too.
 
 ## Steps
 

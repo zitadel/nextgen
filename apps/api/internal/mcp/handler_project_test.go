@@ -84,7 +84,22 @@ func TestProjectEndpointActsOnItsProjectAlone(t *testing.T) {
 func TestProjectEndpointSaysWhichProjectItServes(t *testing.T) {
 	t.Parallel()
 	session := newProjectEndpoint(t, &fakeAPI{status: http.StatusOK, body: `{}`}).connectWith(t, &person{}, platformPerson)
-	assert.Contains(t, session.InitializeResult().Instructions, "serves the project "+scopedProject+" alone")
+	said := session.InitializeResult().Instructions
+	assert.Contains(t, said, "serves the project "+scopedProject+" alone")
+	assert.NotContains(t, said, platformAccountsSet, "its URL refuses the platform's sets")
+}
+
+// A project's own endpoint has metadata only for the sets it serves, as it
+// refuses a URL that names another.
+func TestProjectEndpointsToolSetsAreTheOnesItServes(t *testing.T) {
+	t.Parallel()
+	sets, err := ToolSets(openapibundled.Reader(), func(path string) bool {
+		return strings.HasPrefix(path, "/projects/{project_id}/")
+	})
+	require.NoError(t, err)
+	assert.Contains(t, sets, "users")
+	assert.NotContains(t, sets, platformSet)
+	assert.NotContains(t, sets, platformAccountsSet)
 }
 
 // The platform's endpoint does not reach into another cell's project: the
@@ -107,16 +122,22 @@ func TestPlatformEndpointNamesTheProjectEndpointOfAMisdirectedCall(t *testing.T)
 	t.Cleanup(server.Close)
 	session := endpoint{url: server.URL, api: api}.connectWith(t, &person{}, platformPerson)
 
-	result, err := session.CallTool(t.Context(), &sdk.CallToolParams{Name: "getUser", Arguments: map[string]any{"project_id": scopedProject, "user_id": "user_1"}})
-	require.NoError(t, err)
-	assert.True(t, result.IsError)
-	var notes []string
-	for _, content := range result.Content {
-		if text, ok := content.(*sdk.TextContent); ok {
-			notes = append(notes, text.Text)
+	for _, call := range []*sdk.CallToolParams{
+		{Name: "getUser", Arguments: map[string]any{"project_id": scopedProject, "user_id": "user_1"}},
+		// The project is in the query, not in the path.
+		{Name: "search", Arguments: map[string]any{"project_id": scopedProject, "body": map[string]any{"query": "acme"}}},
+	} {
+		result, err := session.CallTool(t.Context(), call)
+		require.NoError(t, err, call.Name)
+		assert.True(t, result.IsError, call.Name)
+		var notes []string
+		for _, content := range result.Content {
+			if text, ok := content.(*sdk.TextContent); ok {
+				notes = append(notes, text.Text)
+			}
 		}
+		assert.Contains(t, strings.Join(notes, "\n"), apiPrefix+"/projects/"+scopedProject+"/mcp", call.Name)
 	}
-	assert.Contains(t, strings.Join(notes, "\n"), apiPrefix+"/projects/"+scopedProject+"/mcp")
 }
 
 // projectDiscovery is the discovery of a project's own endpoint, as the

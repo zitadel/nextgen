@@ -9,9 +9,10 @@
 #   deploy/cloud/cells-trial/deploy.sh --delete
 #
 # Without CELL_ID it deploys every cell in urlmap.json, the platform first.
-# --delete removes every service it made, before `tofu destroy`.
-# DRY_RUN=1 renders into OUT_DIR (default a temporary directory) and runs
-# nothing. Needs gcloud signed in to the try-out's project and tofu with
+# --delete removes every service it made, before `tofu destroy`, and fails
+# when one is left.
+# DRY_RUN=1 renders into OUT_DIR (default a temporary directory), or with
+# --delete names the services it would remove, and calls no gcloud. Needs gcloud signed in to the try-out's project and tofu with
 # this directory's state.
 set -euo pipefail
 
@@ -31,12 +32,27 @@ cells_json="$(field cells.value)"
 ids="$(node -e 'const c=JSON.parse(process.argv[1]);const ids=Object.keys(c);ids.sort((a,b)=>(c[a].role==="platform"?0:1)-(c[b].role==="platform"?0:1)||a.localeCompare(b));process.stdout.write(ids.join(" "))' "$cells_json")"
 
 if [ "${1:-}" = --delete ]; then
+  left=0
   for id in $ids; do
     service="$(field "cells.value.$id.service")"
     region="$(field "cells.value.$id.region")"
-    gcloud run services delete "$service" --project="$project" --region="$region" --quiet || true
+    if [ -n "${DRY_RUN:-}" ]; then
+      echo "would delete the service $service in $region of $project"
+      continue
+    fi
+    # Only a list that answers without the service says that it is gone.
+    if ! found="$(gcloud run services list --project="$project" --region="$region" \
+      --filter="metadata.name=$service" --format='value(metadata.name)')"; then
+      echo "could not tell whether the service $service is in $region" >&2
+      left=1
+    elif [ -z "$found" ]; then
+      echo "no service $service in $region"
+    elif ! gcloud run services delete "$service" --project="$project" --region="$region" --quiet; then
+      echo "the service $service in $region was not deleted" >&2
+      left=1
+    fi
   done
-  exit 0
+  exit "$left"
 fi
 
 : "${IMAGE:?IMAGE names the image to run, built from deploy/cells/Dockerfile}"

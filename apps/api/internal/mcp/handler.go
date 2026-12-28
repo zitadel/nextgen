@@ -144,6 +144,16 @@ type Discovery struct {
 	// ProjectOf reads the project of a request for the metadata of a
 	// project's own endpoint. Nil for the platform's.
 	ProjectOf func(r *http.Request) string
+	// Issued reports whether the issuer signs tokens for project's own
+	// endpoint. The endpoint of one it does not has no metadata, and its
+	// challenge names none, so no client is sent to a sign-in the issuer
+	// refuses. Nil is every project.
+	Issued func(project string) bool
+}
+
+// issued reports whether a client can sign in for project's own endpoint.
+func (d Discovery) issued(project string) bool {
+	return d.Issued == nil || d.Issued(project)
 }
 
 // forProject is d for project's own endpoint: its project in its URLs.
@@ -179,7 +189,7 @@ func MetadataHandler(d Discovery) http.Handler {
 		d := d
 		if d.ProjectOf != nil {
 			project := d.ProjectOf(r)
-			if !validProject(project) {
+			if !validProject(project) || !d.issued(project) {
 				http.NotFound(w, r)
 				return
 			}
@@ -219,7 +229,9 @@ func MetadataHandler(d Discovery) http.Handler {
 
 // ToolSets reads the tool sets a URL below the endpoint may name from the
 // document the tools are built from: every tag's, and every heavy tool's.
-func ToolSets(document io.Reader) ([]string, error) {
+// serves is the endpoint's Config.Serves: a set none of whose tools it offers
+// is no set of the endpoint.
+func ToolSets(document io.Reader, serves func(path string) bool) ([]string, error) {
 	c, err := readCatalog(document)
 	if err != nil {
 		return nil, err
@@ -230,6 +242,9 @@ func ToolSets(document io.Reader) ([]string, error) {
 	}
 	var sets []string
 	for _, offering := range offerings {
+		if serves != nil && !serves(offering.op.path) {
+			continue
+		}
 		if !slices.Contains(sets, offering.set) {
 			sets = append(sets, offering.set)
 		}
@@ -364,6 +379,9 @@ func New(cfg Config) (http.Handler, error) {
 		if cfg.Discovery != nil && project != "" {
 			scoped := cfg.Discovery.forProject(project)
 			cfg.Discovery = &scoped
+			if !scoped.issued(project) {
+				cfg.Discovery = nil
+			}
 		}
 		below, ok := strings.CutPrefix(r.URL.Path, mount)
 		if !ok {
@@ -929,24 +947,39 @@ func (s *server) handler(op operation) sdk.ToolHandler {
 func (s *server) pointToCell(result *sdk.CallToolResult, inner *http.Request) {
 	if residency := inner.URL.Query().Get("residency"); residency != "" && inner.Method == http.MethodPost && inner.URL.Path == s.cfg.PathPrefix+"/projects" {
 		result.Content = append(result.Content, &sdk.TextContent{Text: fmt.Sprintf(
-			"Nothing was created, and calling createProject here with residency %s again is refused too: this endpoint creates projects only in its own cell. Have the person run zitadel project create --residency %s, signed in to this deployment.",
-			residency, residency)})
+			"Nothing was created, and calling createProject here with residency %s again is refused too: this endpoint creates projects only in its own cell. The same request goes through at the deployment's public API: POST %s?residency=%s with the same body, so the project keeps its name, its origins and the team_id it names, and with a credential of the person's that the API takes and that holds project.write, such as a personal access token. A token issued for this endpoint alone is refused there. The answer holds the project's secret.",
+			residency, s.publicURL(inner.URL.Path), url.QueryEscape(residency))})
 		return
 	}
 	if s.cfg.ProjectEndpoint == "" {
 		return
 	}
-	rest, ok := strings.CutPrefix(inner.URL.EscapedPath(), s.cfg.PathPrefix+"/projects/")
-	if !ok {
-		return
+	var project string
+	if rest, ok := strings.CutPrefix(inner.URL.EscapedPath(), s.cfg.PathPrefix+"/projects/"); ok {
+		project, _, _ = strings.Cut(rest, "/")
+	} else if inner.URL.Path == s.cfg.PathPrefix+"/platform/search" {
+		// A search names its project in the query.
+		project = inner.URL.Query().Get(projectArgument)
 	}
-	project, _, _ := strings.Cut(rest, "/")
-	if project == "" || project == "query" {
+	if !validProject(project) || project == "query" {
 		return
 	}
 	result.Content = append(result.Content, &sdk.TextContent{Text: fmt.Sprintf(
 		"The project %s is held in another region, and this endpoint does not reach into it. Its tools are at its own endpoint, %s on this server's address: the person connects a client there to act on it.",
 		project, strings.ReplaceAll(s.cfg.ProjectEndpoint, projectWildcard, project))})
+}
+
+// publicURL is path at the deployment's address, which the endpoint knows as
+// the resource a client asks its token for; the path alone without discovery.
+func (s *server) publicURL(path string) string {
+	if s.cfg.Discovery == nil {
+		return path
+	}
+	base, ok := strings.CutSuffix(s.cfg.Discovery.Resource, s.cfg.MountPath)
+	if !ok {
+		return path
+	}
+	return base + path
 }
 
 // revisionOf says whether the revision a request names can ask its user.

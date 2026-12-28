@@ -187,8 +187,12 @@ func setNote(chosen selection, mount string, sets []string, heavy []offering) st
 		fmt.Fprintf(&note, " %s is too large for every session to carry, so it is listed only where the URL names its set, %s: %s%s.",
 			tool.op.id, tool.set, mount, chosen.widened(tool).path())
 	}
-	fmt.Fprintf(&note, " The platform's own tools, which act on the people who use Zitadel and on the console's sign-in rather than on a project, are listed only where the URL names their sets, %s and %s: %s%s%s,%s,%s.",
-		platformSet, platformAccountsSet, mount, setsSegment, allSets, platformSet, platformAccountsSet)
+	// A project's own endpoint serves neither set, and refuses a URL that
+	// names one: projectNote says where they are.
+	if slices.Contains(sets, platformSet) && slices.Contains(sets, platformAccountsSet) {
+		fmt.Fprintf(&note, " The platform's own tools, which act on the people who use Zitadel and on the console's sign-in rather than on a project, are listed only where the URL names their sets, %s and %s: %s%s%s,%s,%s.",
+			platformSet, platformAccountsSet, mount, setsSegment, allSets, platformSet, platformAccountsSet)
+	}
 	fmt.Fprintf(&note, " The person chooses sets in the URL the client connects to: %s%s{set,...} lists those sets (%s for all), and /%s after it, or alone, lists only the tools that read.",
 		mount, setsSegment, allSets, readOnlySegment)
 	return note.String()

@@ -219,3 +219,12 @@ func noSurroundingSpace() validator.String {
 	return stringvalidator.RegexMatches(regexp.MustCompile(`^\S(.*\S)?$`),
 		"must not be empty or start or end with whitespace, which the API removes")
 }
+
+// cellID refuses a value no cell can have, such as the empty string a variable
+// left unset gives: the create would leave it out, and the state then holds
+// what the server chose instead of what the configuration says.
+func cellID() validator.String {
+	return stringvalidator.RegexMatches(regexp.MustCompile(`^[a-z][a-z0-9]{1,15}$`),
+		"must be a cell ID: 2 to 16 lowercase letters or digits, starting with a letter. "+
+			"Leave it out, or set it to null, on a server without cells")
+}

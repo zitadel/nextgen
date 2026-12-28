@@ -1998,7 +1998,8 @@ type RotatePlatformApplicationClientSecretParams struct {
 type SearchParams struct {
 	// The project to search, by the `id` that `createProject` (`POST /projects`) returns. Omit it to
 	// search the credential's own project with a project secret, or the projects the person can act on
-	// with a session.
+	// with a session. Prefer `searchProject` (`POST /projects/{project_id}/search`), which also reaches a
+	// project another region keeps.
 	ProjectID OptProjectID `json:",omitempty,omitzero"`
 }
 
