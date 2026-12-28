@@ -58,11 +58,23 @@ public static class ZitadelApplicationExtensions
                 await HttpMessages.WriteAsync(context, refused);
                 return;
             }
-            if (context.Items.TryGetValue(ApprovedKey, out var approved) is false || !((ZitadelApproval)approved!).Owners.Contains(owner))
+            var approved = context.Items.TryGetValue(ApprovedKey, out var earlier) ? earlier as ZitadelApproval : null;
+            // A request has one caller. A session without a principal names its caller by the user.
+            var another = approved is not null && (found?.Principal is { } own
+                ? GuardChain.OnCaller(approved.Principal, new ZitadelProceed(own)) is ZitadelRefuse
+                : found?.Session is { } session && session.UserId != approved.Principal.Id);
+            if (another)
+            {
+                context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                context.Response.AppendZitadelCookies(Guarding.SessionCookies(message));
+                return;
+            }
+            if (approved is null || !approved.Owners.Contains(owner))
             {
                 context.Items[ContextKey] = found;
                 if (found?.Principal is { } principal) context.User = principal.ToClaimsPrincipal();
             }
+            if (approved is null && found?.Principal is { } first) context.Items[ApprovedKey] = new ZitadelApproval(first, [owner]);
             context.Response.OnStarting(() =>
             {
                 context.Response.AppendZitadelCookies(Guarding.SessionCookies(message));
