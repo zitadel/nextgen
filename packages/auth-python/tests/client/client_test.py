@@ -315,6 +315,20 @@ def test_ConnectRefusesPrivateAndPlainAddresses(server: str) -> None:
         unnamed.connect(_SERVER, owner="ada")
 
 
+def test_TheTransportOfTheApplicationGetsTheCheckedAddress() -> None:
+    issuer = ZitadelFakeIssuer()
+    seen: list[str | None] = []
+
+    def transport(request: Request, timeout: float) -> Response:
+        seen.append(request.pinned_address)
+        return Response(200, Headers(), b"ok")
+
+    auth = ZitadelAuth(issuer.config(), ZitadelAuthOptions(transport=transport, clock=issuer.clock))
+    client = ZitadelMcpClient(auth, ZitadelMcpClientOptions(store=ZitadelMemoryTokenStore()))
+    client._guarded(Request("https://93.184.216.34/mcp"))
+    assert seen == ["93.184.216.34"]
+
+
 def test_TheTokenStaysBelowTheServerAddress() -> None:
     client = _client(ZitadelFakeIssuer())
     send = client.connect_service(_SERVER)

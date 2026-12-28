@@ -188,7 +188,7 @@ async with mcp_http_client(send) as http:
 
 `app_client_servers` lists the origins of the servers that get the client ID and credential of the application. Without it the default registration applies to no server. It does not limit `registrations`. The error `login_required` holds the address of the login page; finish the login in the callback with `client.finish`. A program without a user calls `client.connect_service`. The adapter reads each answer whole, so it opens no `GET` stream and `subscriptions/listen` does not work through it.
 
-If you set your own `transport`, the MCP client checks the name before the call, but your transport connects on its own. It must check the address that it connects to, and it must not follow redirects.
+If you set your own `transport`, the MCP client checks the name before the call and passes the checked address in `request.pinned_address`. Your transport connects on its own, so it must connect to that address and must not follow redirects.
 
 ## Scopes that a server asks for
 

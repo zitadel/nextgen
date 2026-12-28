@@ -23,8 +23,8 @@ from zitadel_auth.session.session import ZitadelUserSessionSource
 @dataclass(frozen=True, kw_only=True)
 class ZitadelAuthOptions:
     transport: Transport | None = None
-    """The MCP client checks a name before it calls your transport, so the transport must check
-    the address that it connects to and follow no redirect."""
+    """The MCP client gives your transport the address that it checked in
+    ``Request.pinned_address``. Connect to it and follow no redirect."""
     timeout: float = 10.0
     clock: ZitadelClock | None = None
     random: Callable[[int], bytes] | None = None

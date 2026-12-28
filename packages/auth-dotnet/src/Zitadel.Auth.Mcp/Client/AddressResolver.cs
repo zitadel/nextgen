@@ -60,3 +60,10 @@ internal static class ZitadelAddresses
         },
     };
 }
+
+/// <summary>The address that the MCP client checked, for a handler of the application.</summary>
+public static class ZitadelPinnedAddress
+{
+    /// <summary>The request option that holds it. Connect to this address.</summary>
+    public static readonly HttpRequestOptionsKey<System.Net.IPAddress> Option = new("Zitadel.Auth.PinnedAddress");
+}

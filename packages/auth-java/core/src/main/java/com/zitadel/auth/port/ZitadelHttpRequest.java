@@ -8,9 +8,11 @@ import java.util.TreeMap;
 
 /**
  * An HTTP request, incoming or outgoing. Header names compare without case. The body may be empty. {@code peer} is
- * the address of the caller's socket as the adapter saw it, or null.
+ * the address of the caller's socket as the adapter saw it, or null. {@code pinnedAddress} is the address that the MCP
+ * client checked, or null: a transport of the application connects to it.
  */
-public record ZitadelHttpRequest(String method, URI url, Map<String, List<String>> headers, byte[] body, String peer) {
+public record ZitadelHttpRequest(String method, URI url, Map<String, List<String>> headers, byte[] body, String peer,
+        String pinnedAddress) {
     public ZitadelHttpRequest {
         TreeMap<String, List<String>> copy = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
         if (headers != null) {
@@ -21,8 +23,12 @@ public record ZitadelHttpRequest(String method, URI url, Map<String, List<String
         body = body == null ? new byte[0] : body;
     }
 
+    public ZitadelHttpRequest(String method, URI url, Map<String, List<String>> headers, byte[] body, String peer) {
+        this(method, url, headers, body, peer, null);
+    }
+
     public ZitadelHttpRequest(String method, URI url, Map<String, List<String>> headers, byte[] body) {
-        this(method, url, headers, body, null);
+        this(method, url, headers, body, null, null);
     }
 
     public static ZitadelHttpRequest of(String method, String url) {
@@ -51,11 +57,11 @@ public record ZitadelHttpRequest(String method, URI url, Map<String, List<String
         } else {
             copy.put(name, List.of(value));
         }
-        return new ZitadelHttpRequest(method, url, copy, body, peer);
+        return new ZitadelHttpRequest(method, url, copy, body, peer, pinnedAddress);
     }
 
     public ZitadelHttpRequest withBody(byte[] next) {
-        return new ZitadelHttpRequest(method, url, headers, next, peer);
+        return new ZitadelHttpRequest(method, url, headers, next, peer, pinnedAddress);
     }
 
     public ZitadelHttpRequest withBody(String next) {
@@ -63,7 +69,11 @@ public record ZitadelHttpRequest(String method, URI url, Map<String, List<String
     }
 
     public ZitadelHttpRequest withUrl(URI next) {
-        return new ZitadelHttpRequest(method, next, headers, body, peer);
+        return new ZitadelHttpRequest(method, next, headers, body, peer, pinnedAddress);
+    }
+
+    public ZitadelHttpRequest withPinnedAddress(String next) {
+        return new ZitadelHttpRequest(method, url, headers, body, peer, next);
     }
 
     public String text() {
