@@ -1,3 +1,4 @@
+import { isLoopback } from "../identifier/identifier.ts";
 import { ZitadelAttributes } from "../telemetry/telemetry.ts";
 import { observe } from "../telemetry/channel.ts";
 import { ZitadelAccessToken } from "../credential/credential.ts";
@@ -177,18 +178,6 @@ export async function openSession(
  */
 export function sessionCookies(request: Request): readonly string[] {
   return secured(request, opened.get(request)?.cookies ?? []);
-}
-
-/**
- * The host name is the own machine, where development runs on http.
- */
-export function isLoopback(hostname: string): boolean {
-  return (
-    hostname === "localhost" ||
-    hostname.endsWith(".localhost") ||
-    hostname === "[::1]" ||
-    /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(hostname)
-  );
 }
 
 function cookieNameOf(cookie: string): string {

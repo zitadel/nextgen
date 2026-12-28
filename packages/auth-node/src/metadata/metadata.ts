@@ -1,7 +1,7 @@
 import { ZitadelAttributes } from "../telemetry/telemetry.ts";
 import { observe, server } from "../telemetry/channel.ts";
 import { ZitadelAuthError } from "../failure/failure.ts";
-import type { ZitadelIssuer } from "../identifier/identifier.ts";
+import { type ZitadelIssuer, isLoopback } from "../identifier/identifier.ts";
 import type { ZitadelCallOptions, ZitadelServices } from "../port/port.ts";
 
 // The size limit of an answer of a server.
@@ -71,10 +71,7 @@ export function isSecureUrl(value: string): boolean {
     return false;
   }
   const url = new URL(value);
-  return (
-    url.protocol === "https:" ||
-    (url.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname))
-  );
+  return url.protocol === "https:" || (url.protocol === "http:" && isLoopback(url.hostname));
 }
 
 /**

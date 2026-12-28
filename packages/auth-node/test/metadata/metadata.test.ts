@@ -51,6 +51,16 @@ describe("ParseRefusals", () => {
   });
 
   it.each([
+    ["localhost", true],
+    ["127.0.0.1", true],
+    ["[::1]", true],
+    ["127.0.0.2", false],
+    ["app.localhost", false],
+  ])("takes http on %s: %s", (host, accepted) => {
+    expect(isSecureUrl(`http://${host}/`)).toBe(accepted);
+  });
+
+  it.each([
     [{ issuer: "https://id.example.com/" }, "issuer_mismatch"],
     [{ issuer: "https://id.example.com", token_endpoint: "http://evil.example" }, "server_refused"],
     ["nope", "server_refused"],

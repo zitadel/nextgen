@@ -33,6 +33,7 @@ import {
   type ZitadelResourceUrl,
   ZitadelRole,
   ZitadelScope,
+  isLoopback,
 } from "../identifier/identifier.ts";
 import type { ZitadelCallOptions } from "../port/port.ts";
 import { ZitadelResourceDocument } from "../resource/resource.ts";
@@ -378,8 +379,7 @@ export class ZitadelMcpEndpoint {
   constructor(auth: ZitadelAuth, handler: ZitadelMcpHandler, options: ZitadelMcpEndpointOptions) {
     const invalid = (field: string) => new ZitadelAuthError("config_invalid", { field });
     const resource = URL.parse(options.resourceUrl);
-    const local =
-      resource !== null && ["localhost", "127.0.0.1", "[::1]"].includes(resource.hostname);
+    const local = resource !== null && isLoopback(resource.hostname);
     if (resource === null || (resource.protocol !== "https:" && !local)) {
       throw invalid("resourceUrl");
     }

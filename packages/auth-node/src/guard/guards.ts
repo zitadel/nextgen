@@ -10,12 +10,13 @@ import {
   type ZitadelTokenVerifier,
 } from "../dialect/dialect.ts";
 import { ZitadelAuthError, ZitadelChallenge } from "../failure/failure.ts";
-import type {
-  ZitadelResourceUrl,
-  ZitadelRole,
-  ZitadelScope,
-  ZitadelTeamId,
-  ZitadelUserId,
+import {
+  type ZitadelResourceUrl,
+  type ZitadelRole,
+  type ZitadelScope,
+  type ZitadelTeamId,
+  type ZitadelUserId,
+  isLoopback,
 } from "../identifier/identifier.ts";
 import type { ZitadelLogin } from "../login/login.ts";
 import { loginPageUrl, pendingSignIn } from "../login/redirect.ts";
@@ -30,7 +31,6 @@ import type { ZitadelSessions, ZitadelUserSession } from "../session/session.ts"
 import { bindingChallenges, checkBinding, readToken, type SentToken } from "../proof/dpop.ts";
 import type { ZitadelProofChecker } from "../proof/signature.ts";
 import {
-  isLoopback,
   crossSite,
   openSession,
   refusal,

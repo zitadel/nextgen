@@ -121,7 +121,8 @@ describe("CookiesAreSecureExceptOnTheOwnMachine", () => {
     ["localhost:3000", false],
     ["127.0.0.1", false],
     ["[::1]:8080", false],
-    ["app.localhost", false],
+    ["app.localhost", true],
+    ["127.0.0.2", true],
   ])("on %s", async (host, secure) => {
     const response = await wrap(
       redirect,

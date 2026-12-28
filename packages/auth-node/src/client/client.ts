@@ -1,4 +1,4 @@
-import { withoutDefaultPort } from "../identifier/identifier.ts";
+import { withoutDefaultPort, isLoopback } from "../identifier/identifier.ts";
 import { type ZitadelAuth, warn } from "../auth.ts";
 import {
   randomValue,
@@ -113,7 +113,7 @@ export interface ZitadelMcpClientOptions {
 // The origin of an entry of `appClientServers`, which names nothing but a server.
 function serverOrigin(entry: string): string {
   const url = URL.parse(entry);
-  const local = url !== null && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+  const local = url !== null && isLoopback(url.hostname);
   if (
     url === null ||
     !(url.protocol === "https:" || (url.protocol === "http:" && local)) ||
@@ -155,7 +155,7 @@ export class ZitadelMcpClient {
   constructor(auth: ZitadelAuth, options: ZitadelMcpClientOptions = {}) {
     const redirectUrl = options.redirectUrl ?? auth.config.redirectUrl;
     const url = URL.parse(redirectUrl ?? "");
-    const local = url !== null && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+    const local = url !== null && isLoopback(url.hostname);
     const refused = url === null || (url.protocol !== "https:" && !local);
     if (redirectUrl === undefined || refused || redirectUrl.includes("#")) {
       throw new ZitadelAuthError("config_invalid", { field: "redirectUrl" });

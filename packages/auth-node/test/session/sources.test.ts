@@ -387,6 +387,7 @@ describe("TheCookieNameFollowsTheRequest", () => {
       "zitadel_session_abc",
     ],
     ["a trusted header", "http://localhost:3000/", { "x-forwarded-proto": "https" }, true, own],
+    ["another loopback address", "http://127.0.0.2:3000/", {}, false, own],
   ] as const)("names the cookie for %s", (_name, url, headers, trust, want) => {
     const source = hosted().source.forServer("https://zitadel.example.com", false, {
       perRequestOrigin: true,
