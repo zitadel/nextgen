@@ -38,6 +38,19 @@ export const PHP_MIRRORS = [
   { repository: "zitadel/auth-symfony", prefix: "packages/auth-php/symfony" },
 ];
 
+// Every Maven module names the version of the parent, the examples too.
+export const MAVEN_POMS = [
+  "",
+  "core",
+  "mcp",
+  "servlet",
+  "spec",
+  "examples/api",
+  "examples/hosted",
+  "examples/mcp",
+  "examples/web",
+];
+
 // Replaces the one match of `pattern`, and fails when the file no longer has
 // the line: a silent miss would release a stale version.
 function replaceVersion(source, pattern, version, file) {
@@ -83,7 +96,30 @@ export async function syncVersions({ versions, read, write }) {
     ]);
   }
   // The framework packages require `zitadel/auth` at `self.version`, so
-  // Composer files hold no version: Packagist reads the mirror's tag.
+  // Composer files hold no version: Packagist reads the mirror's tag. SwiftPM
+  // reads the tag too.
+
+  const { maven, nuget, pypi } = versions;
+  if (maven) {
+    const parent = /(<artifactId>auth-parent<\/artifactId>\s*<version>)[^<]*(<\/version>)/;
+    for (const module of MAVEN_POMS) {
+      const file = ["packages/auth-java", module, "pom.xml"].filter(Boolean).join("/");
+      await edit(file, [[parent, maven]]);
+    }
+  }
+  if (nuget) {
+    await edit("packages/auth-dotnet/Directory.Build.props", [
+      [/(<Version>)[^<]*(<\/Version>)/, nuget],
+    ]);
+  }
+  if (pypi) {
+    await edit("packages/auth-python/pyproject.toml", [
+      [/^(\[project\]\n(?:(?!\[).*\n)*?version = ")[^"]*(")/m, pypi],
+    ]);
+    await edit("packages/auth-python/uv.lock", [
+      [/(name = "zitadel-auth"\nversion = ")[^"]*(")/, pypi],
+    ]);
+  }
 }
 
 export async function readVersions(root = repoRoot) {
