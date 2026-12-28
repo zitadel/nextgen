@@ -3,6 +3,7 @@ post:
   operationId: publishPlatformConnection
   x-zitadel-availability: platform
   x-zitadel-asks: true
+  x-zitadel-takes-secret: true
   summary: Publish a connection on the platform
   description: |
     Creates or revises a connection, an external sign-in such as
@@ -43,6 +44,14 @@ post:
     each with an `authz.delegation.revoked` event (reason `connection_revised`); one
     that changes only the sign-in settings revokes none. Set
     `id_jag.enabled` to `false` to turn Cross App Access off.
+
+    A connection with `team_id` is a team connection: it belongs to one Team,
+    is written only here and has no file in `.zitadel/connections/`. It states
+    `enabled`, writes `oidc.client_id` out, and has no `oidc.client_secret`
+    and no `id_jag` block. Its client secret is sent beside the document, in
+    `client_secret`, and is never returned. Team connections are not available
+    yet: a write that carries `client_secret` is refused with
+    `501 not_implemented`.
 
     The document is validated against the `connection.json` schema before
     anything is stored. The rules the server applies when it starts a sign-in
@@ -171,6 +180,31 @@ post:
                   issuer: https://example.okta.com
                   domains:
                     - example.com
+          team:
+            summary: A team connection for one customer's Okta
+            description: |
+              Belongs to one Team, so the login page offers it only to a
+              visitor whose flow names that Team. The client id is written
+              out, and the document names no client secret.
+            value:
+              connection:
+                slug: acme-okta
+                protocol: oidc
+                template: okta
+                display_name: Acme Okta
+                team_id: team_01KZZY8PX8K8ATNVDSMRCZY4N1
+                enabled: true
+                claim_mapping:
+                  email: email
+                verified_claims:
+                  email: email_verified
+                oidc:
+                  issuer: https://acme.okta.com
+                  client_id: 0oa1b2c3d4
+                  scopes:
+                    - openid
+                    - profile
+                    - email
   responses:
     '200':
       description: |

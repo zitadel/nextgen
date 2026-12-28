@@ -22,6 +22,7 @@ var regexMap = map[string]ogenregex.Regexp{
 	"^(https://[^\\s/?#]+|http://(localhost|127\\.0\\.0\\.1)(:[0-9]+)?)([/?][^\\s#]*)?$": ogenregex.MustCompile("^(https://[^\\s/?#]+|http://(localhost|127\\.0\\.0\\.1)(:[0-9]+)?)([/?][^\\s#]*)?$"),
 	"^[0-9a-f]{32}$":      ogenregex.MustCompile("^[0-9a-f]{32}$"),
 	"^[A-Za-z0-9_.~@-]+$": ogenregex.MustCompile("^[A-Za-z0-9_.~@-]+$"),
+	"^[\\x20-\\x7E]+$":    ogenregex.MustCompile("^[\\x20-\\x7E]+$"),
 	"^[^$]":               ogenregex.MustCompile("^[^$]"),
 	"^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$": ogenregex.MustCompile("^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$"),
 	"^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]{1,5})?$":                     ogenregex.MustCompile("^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]{1,5})?$"),

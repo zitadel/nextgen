@@ -3975,6 +3975,12 @@ func (UnimplementedHandler) PublishBranding(ctx context.Context, req *Branding, 
 // `connection_revised`); one that changes only the sign-in settings revokes none. Set `id_jag.enabled`
 // to `false` to turn Cross App Access off.
 //
+// A connection with `team_id` is a team connection: it belongs to one Team, is written only here and
+// has no file in `.zitadel/connections/`. It states `enabled`, writes `oidc.client_id` out, and has no
+// `oidc.client_secret` and no `id_jag` block. Its client secret is sent beside the document, in
+// `client_secret`, and is never returned. Team connections are not available yet: a write that carries
+// `client_secret` is refused with `501 not_implemented`.
+//
 // The document is validated against the `connection.json` schema before anything is stored. The rules
 // the server applies when it starts a sign-in then run on the document, so a document that could never
 // start one is refused here with `conn.endpoints_partial`: the OIDC block sets an endpoint without the
@@ -4103,6 +4109,12 @@ func (UnimplementedHandler) PublishPlatformBranding(ctx context.Context, req *Br
 // connection's assertions, each with an `authz.delegation.revoked` event (reason
 // `connection_revised`); one that changes only the sign-in settings revokes none. Set `id_jag.enabled`
 // to `false` to turn Cross App Access off.
+//
+// A connection with `team_id` is a team connection: it belongs to one Team, is written only here and
+// has no file in `.zitadel/connections/`. It states `enabled`, writes `oidc.client_id` out, and has no
+// `oidc.client_secret` and no `id_jag` block. Its client secret is sent beside the document, in
+// `client_secret`, and is never returned. Team connections are not available yet: a write that carries
+// `client_secret` is refused with `501 not_implemented`.
 //
 // The document is validated against the `connection.json` schema before anything is stored. The rules
 // the server applies when it starts a sign-in then run on the document, so a document that could never
