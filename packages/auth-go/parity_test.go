@@ -703,6 +703,7 @@ func TestPublicNamesMatchParity(t *testing.T) {
 			"WithIssuerKeys",
 			"WithReplayGuard",
 			"WithTolerance",
+			"WithoutReplayGuard",
 			"ZitadelWebhookOption",
 			"ZitadelWebhookVerifier",
 		},

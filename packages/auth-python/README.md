@@ -111,7 +111,7 @@ The client uses the application's own client only for listed servers: `ZitadelMc
 
 ## Webhooks, command line programs, tests
 
-- `ZitadelWebhookVerifier(signing_key, auth.services).verify(request)` gives the checked body.
+- `ZitadelWebhookVerifier(signing_key, auth.services).verify(request)` gives the checked body. It takes each call once, with a guard in the memory of the process. With several servers, pass `ZitadelWebhookOptions(replay=ZitadelReplayGuard(cache))` with a shared cache. `replay=False` turns the check off.
 - `ZitadelLoopbackLogin(auth.login).login(webbrowser.open)` logs a user in from a terminal.
 - `zitadel_auth.testkit.issuer.ZitadelFakeIssuer` is an issuer in memory: pass it as `transport`.
   `zitadel_auth.testkit.contracts` checks your own cache, locker, store or other part.

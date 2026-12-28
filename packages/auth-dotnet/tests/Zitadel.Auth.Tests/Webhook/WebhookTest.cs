@@ -122,6 +122,24 @@ public class WebhookTest
     }
 
     [Fact]
+    public async Task ARepeatedCallIsRefusedWithoutAConfiguredGuard()
+    {
+        var (verifier, now) = Make();
+        await verifier.VerifyAsync(Call("1", now), TestContext.Current.CancellationToken);
+        await Support.CodeAsync("webhook_invalid", () => verifier.VerifyAsync(Call("1", now)));
+    }
+
+    [Fact]
+    public async Task ARepeatedCallIsAcceptedWhenTheGuardIsOff()
+    {
+        var clock = new ZitadelFixedClock();
+        var verifier = new ZitadelWebhookVerifier(ZitadelSecret.From(Key), clock, replayProtection: false);
+        var now = clock.Now().ToUnixTimeSeconds();
+        await verifier.VerifyAsync(Call("1", now), TestContext.Current.CancellationToken);
+        Assert.Equal("1", System.Text.Encoding.UTF8.GetString(await verifier.VerifyAsync(Call("1", now), TestContext.Current.CancellationToken)));
+    }
+
+    [Fact]
     public async Task AChangedHeaderIsStillAReplay()
     {
         var (verifier, now) = Make(true);

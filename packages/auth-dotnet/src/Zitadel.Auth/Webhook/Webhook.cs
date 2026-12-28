@@ -20,7 +20,7 @@ public sealed partial class ZitadelWebhookVerifier
     public ZitadelWebhookVerifier(ZitadelSecret signingKey, IZitadelClock? clock = null, TimeSpan? tolerance = null,
         int bodyLimit = 1024 * 1024, IZitadelDecrypter? decrypter = null, ZitadelReplayGuard? replay = null,
         Func<string?, ValueTask<IReadOnlyList<ZitadelPublicKey>>>? keys = null,
-        IReadOnlyList<IZitadelAlgorithm>? algorithms = null)
+        IReadOnlyList<IZitadelAlgorithm>? algorithms = null, bool replayProtection = true)
     {
         _key = signingKey ?? throw ZitadelAuthException.Config("signingKey");
         var span = tolerance ?? TimeSpan.FromSeconds(300);
@@ -31,7 +31,7 @@ public sealed partial class ZitadelWebhookVerifier
         _tolerance = span.TotalSeconds;
         _limit = bodyLimit;
         _decrypter = decrypter;
-        _replay = replay;
+        _replay = replayProtection ? replay ?? new ZitadelReplayGuard(new ZitadelMemoryCache(clock: _clock)) : null;
         _keys = keys;
         _algorithms = algorithms;
     }

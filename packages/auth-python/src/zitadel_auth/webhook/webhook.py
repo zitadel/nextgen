@@ -11,7 +11,7 @@ from zitadel_auth.credential.token import ZitadelSecret
 from zitadel_auth.failure.failure import ZitadelAuthError, config_invalid
 from zitadel_auth.internal.text import b64url, parse_json, to_json
 from zitadel_auth.jose.jose import KeyResolver, ZitadelDecrypter, ZitadelJwt
-from zitadel_auth.port.port import ZitadelServices
+from zitadel_auth.port.port import ZitadelMemoryCache, ZitadelServices
 from zitadel_auth.port.web import Request
 from zitadel_auth.proof.replay import ZitadelReplayGuard
 
@@ -21,7 +21,8 @@ class ZitadelWebhookOptions:
     tolerance_seconds: float = 300
     body_limit: int = 1024 * 1024
     decrypter: ZitadelDecrypter | None = None
-    replay: ZitadelReplayGuard | None = None
+    replay: ZitadelReplayGuard | bool | None = None
+    """``False`` turns the replay guard off. The default is a guard in memory."""
     keys: KeyResolver | None = None
 
 
@@ -44,6 +45,13 @@ class ZitadelWebhookVerifier:
         self._key = signing_key
         self._services = services
         self._options = options
+        self._replay: ZitadelReplayGuard | None
+        if isinstance(options.replay, ZitadelReplayGuard):
+            self._replay = options.replay
+        elif options.replay is False:
+            self._replay = None
+        else:
+            self._replay = ZitadelReplayGuard(ZitadelMemoryCache(clock=services.clock))
 
     def verify(self, request: Request) -> bytes:
         """The body of a call with a valid signature, else ``webhook_invalid``."""
@@ -68,7 +76,7 @@ class ZitadelWebhookVerifier:
                 match |= hmac.compare_digest(bytes.fromhex(value), expected)
         if not match:
             raise invalid
-        replay = self._options.replay
+        replay = self._replay
         # The signed data, not the header: a caller can add text to the header.
         if replay is not None and not replay.first(
             "webhook", b64url(hashlib.sha256(data).digest()), tolerance * 2 + 1

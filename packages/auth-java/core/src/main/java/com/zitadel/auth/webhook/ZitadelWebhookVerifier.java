@@ -12,6 +12,7 @@ import com.zitadel.auth.jose.ZitadelJwtExpectation;
 import com.zitadel.auth.jose.ZitadelPublicKey;
 import com.zitadel.auth.port.ZitadelClock;
 import com.zitadel.auth.port.ZitadelHttpRequest;
+import com.zitadel.auth.port.ZitadelMemoryCache;
 import com.zitadel.auth.proof.ZitadelReplayGuard;
 import java.security.MessageDigest;
 import java.util.HexFormat;
@@ -20,9 +21,17 @@ import java.util.function.Function;
 
 /** Verifies the signature of a webhook call and gives its body. */
 public final class ZitadelWebhookVerifier {
-    /** All members may be null. */
+    /**
+     * All members may be null. Without a {@code replay} guard, one in the memory of the process is used.
+     * {@code replayProtection} set to false turns the check off.
+     */
     public record Options(Long toleranceSeconds, Integer bodyLimit, ZitadelDecrypter decrypter,
-            ZitadelReplayGuard replay, Function<String, List<ZitadelPublicKey>> keys) {
+            ZitadelReplayGuard replay, Function<String, List<ZitadelPublicKey>> keys, Boolean replayProtection) {
+        public Options(Long toleranceSeconds, Integer bodyLimit, ZitadelDecrypter decrypter,
+                ZitadelReplayGuard replay, Function<String, List<ZitadelPublicKey>> keys) {
+            this(toleranceSeconds, bodyLimit, decrypter, replay, keys, null);
+        }
+
         public static Options defaults() {
             return new Options(null, null, null, null, null);
         }
@@ -31,6 +40,7 @@ public final class ZitadelWebhookVerifier {
     private final ZitadelSecret key;
     private final ZitadelClock clock;
     private final Options options;
+    private final ZitadelReplayGuard replay;
 
     public ZitadelWebhookVerifier(ZitadelSecret signingKey, ZitadelClock clock) {
         this(signingKey, clock, Options.defaults());
@@ -52,6 +62,12 @@ public final class ZitadelWebhookVerifier {
         this.key = signingKey;
         this.clock = clock == null ? ZitadelClock.SYSTEM : clock;
         this.options = options;
+        if (Boolean.FALSE.equals(options.replayProtection())) {
+            this.replay = null;
+        } else {
+            this.replay = options.replay() != null ? options.replay()
+                    : new ZitadelReplayGuard(new ZitadelMemoryCache(100_000, this.clock));
+        }
     }
 
     private static ZitadelAuthException invalid() {
@@ -90,7 +106,7 @@ public final class ZitadelWebhookVerifier {
         if (!match) {
             throw invalid();
         }
-        if (options.replay() != null && !options.replay().first("webhook",
+        if (replay != null && !replay.first("webhook",
                 Bytes.base64Url(Bytes.sha256(signed)), tolerance * 2 + 1)) {
             throw invalid();
         }

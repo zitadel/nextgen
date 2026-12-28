@@ -175,7 +175,7 @@ A hosted session is for the login that runs in the ZITADEL web components on you
 
 `auth.Resource` takes `address`, `issuer`, `verifier`, `audiences`, `tokenType`, `scopes`, `roles`, `callers`, `proofs` and `problemDetails`. A guard takes `ZitadelRejectOptions`: `Callers`, `Expectation`, `ProofAddress`, `Proofs` and `ProblemDetails`.
 
-`ZitadelRemoteVerifier` takes `client`, `dialect` and `cacheFor`. `ZitadelHttpSignatureChecker` takes `keys`, `clock`, `maxAge`, `replay`, `replayProtection` and `algorithms`. `ZitadelDPoPChecker` takes `replay`, `algorithms`, `window`, `nonce`, `allowBearer` and `clock`. `ZitadelWebhookVerifier` takes `signingKey`, `clock`, `tolerance`, `bodyLimit`, `decrypter`, `replay`, `keys` and `algorithms`.
+`ZitadelRemoteVerifier` takes `client`, `dialect` and `cacheFor`. `ZitadelHttpSignatureChecker` takes `keys`, `clock`, `maxAge`, `replay`, `replayProtection` and `algorithms`. `ZitadelDPoPChecker` takes `replay`, `algorithms`, `window`, `nonce`, `allowBearer` and `clock`. `ZitadelWebhookVerifier` takes `signingKey`, `clock`, `tolerance`, `bodyLimit`, `decrypter`, `replay`, `keys`, `algorithms` and `replayProtection`.
 
 ### Tokens
 

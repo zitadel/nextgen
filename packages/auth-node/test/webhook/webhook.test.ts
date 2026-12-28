@@ -9,7 +9,7 @@ import { ZitadelWebhookVerifier } from "../../src/webhook/webhook.ts";
 
 const key = "signing-key";
 
-function setup(replay?: ZitadelReplayGuard) {
+function setup(replay?: ZitadelReplayGuard | false) {
   const clock = new ZitadelFixedClock();
   const verifier = new ZitadelWebhookVerifier(ZitadelSecret.from(key), createServices({ clock }), {
     bodyLimit: 100,
@@ -203,6 +203,18 @@ describe("Verify", () => {
     await expect(verifier.verify(call(body, signed, age))).rejects.toMatchObject({
       code: "webhook_invalid",
     });
+  });
+
+  it("refuses a repeated call without a configured guard", async () => {
+    const { verifier, call } = setup();
+    await verifier.verify(call("1"));
+    await expect(verifier.verify(call("1"))).rejects.toMatchObject({ code: "webhook_invalid" });
+  });
+
+  it("accepts a repeated call when the guard is off", async () => {
+    const { verifier, call } = setup(false);
+    await verifier.verify(call("1"));
+    await expect(verifier.verify(call("1"))).resolves.toBeDefined();
   });
 
   it("refuses a repeated call and one without a signature", async () => {

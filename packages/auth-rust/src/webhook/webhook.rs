@@ -3,7 +3,7 @@ use crate::failure::{Result, ZitadelAuthError};
 use crate::jose::{
     ZitadelAlgorithm, ZitadelDecrypter, ZitadelJwt, ZitadelKeySet, ZitadelStandardAlgorithms,
 };
-use crate::port::{BoxError, ZitadelClock, read_limited};
+use crate::port::{BoxError, ZitadelClock, ZitadelMemoryCache, read_limited};
 use crate::proof::ZitadelReplayGuard;
 use bytes::Bytes;
 use hmac::{Hmac, KeyInit, Mac};
@@ -31,7 +31,9 @@ impl ZitadelWebhookVerifier {
     pub fn new(key: ZitadelSecret, clock: Arc<dyn ZitadelClock>) -> Self {
         Self {
             key,
-            replay: None,
+            replay: Some(ZitadelReplayGuard::new(Arc::new(ZitadelMemoryCache::new(
+                clock.clone(),
+            )))),
             clock,
             tolerance: Duration::from_mins(5),
             body_limit: 1024 * 1024,
@@ -54,10 +56,18 @@ impl ZitadelWebhookVerifier {
         self
     }
 
-    /// Shares the received calls between servers.
+    /// Another place for the received calls, to share them between servers. The default is the
+    /// memory of this process.
     #[must_use]
     pub fn replay_guard(mut self, replay: ZitadelReplayGuard) -> Self {
         self.replay = Some(replay);
+        self
+    }
+
+    /// Accepts a second delivery of the same signed call.
+    #[must_use]
+    pub fn without_replay_guard(mut self) -> Self {
+        self.replay = None;
         self
     }
 

@@ -2,8 +2,8 @@ import { base64Url } from "../jose/jose.ts";
 import type { ZitadelSecret } from "../credential/credential.ts";
 import { ZitadelAuthError } from "../failure/failure.ts";
 import { type ZitadelDecrypter, ZitadelJwt, type ZitadelPublicKey } from "../jose/jose.ts";
-import type { ZitadelCallOptions, ZitadelServices } from "../port/port.ts";
-import type { ZitadelReplayGuard } from "../proof/replay.ts";
+import { type ZitadelCallOptions, ZitadelMemoryCache, type ZitadelServices } from "../port/port.ts";
+import { ZitadelReplayGuard } from "../proof/replay.ts";
 
 /**
  * The options of a {@link ZitadelWebhookVerifier}.
@@ -23,9 +23,11 @@ export interface ZitadelWebhookOptions {
    */
   readonly decrypter?: ZitadelDecrypter | undefined;
   /**
-   * Refuses a second delivery of the same signed call.
+   * Refuses a second delivery of the same signed call. Default: a guard in the
+   * memory of the process. Several servers need one with a shared cache.
+   * `false` turns the check off.
    */
-  readonly replay?: ZitadelReplayGuard | undefined;
+  readonly replay?: ZitadelReplayGuard | false | undefined;
   /**
    * The keys of the issuer, which check the signed JWT inside an encrypted body.
    */
@@ -54,6 +56,7 @@ export class ZitadelWebhookVerifier {
   readonly #key: ZitadelSecret;
   readonly #services: Pick<ZitadelServices, "clock">;
   readonly #options: ZitadelWebhookOptions;
+  readonly #replay: ZitadelReplayGuard | undefined;
 
   constructor(
     signingKey: ZitadelSecret,
@@ -76,6 +79,11 @@ export class ZitadelWebhookVerifier {
     this.#key = signingKey;
     this.#services = services;
     this.#options = options;
+    this.#replay =
+      options.replay === false
+        ? undefined
+        : (options.replay ??
+          new ZitadelReplayGuard(new ZitadelMemoryCache({ clock: services.clock })));
   }
 
   /**
@@ -110,7 +118,7 @@ export class ZitadelWebhookVerifier {
     if (!match) {
       throw invalid();
     }
-    const { replay } = this.#options;
+    const replay = this.#replay;
     if (
       replay !== undefined &&
       !(await replay.first("webhook", await digest(data), tolerance * 2 + 1))

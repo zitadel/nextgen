@@ -45,6 +45,22 @@ private func code(_ verifier: ZitadelWebhookVerifier, _ request: ZitadelHttpRequ
     await errorCode { _ = try await verifier.verify(request) }
 }
 
+@Test private func ARepeatedCallIsRefusedWithoutAConfiguredGuard() async throws {
+    let setup = Setup()
+    let verifier = try setup.verifier()
+    let call = setup.call("1")
+    _ = try await verifier.verify(call)
+    #expect(await code(verifier, call) == "webhook_invalid")
+}
+
+@Test private func ARepeatedCallIsAcceptedWhenTheGuardIsOff() async throws {
+    let setup = Setup()
+    let verifier = try ZitadelWebhookVerifier(try ZitadelSecret(key), clock: setup.clock, replayProtection: false)
+    let call = setup.call("1")
+    _ = try await verifier.verify(call)
+    #expect(await code(verifier, call) == nil)
+}
+
 @Test private func AChangedHeaderIsStillAReplay() async throws {
     let setup = Setup()
     let verifier = try setup.verifier(replay: replayGuard(setup.clock))

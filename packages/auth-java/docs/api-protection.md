@@ -24,6 +24,6 @@ ZitadelWebhookVerifier verifier = new ZitadelWebhookVerifier(ZitadelSecret.of(si
 byte[] body = verifier.verify(request);
 ```
 
-`verify` checks the signature and the age. To refuse a second delivery of the same call, give `ZitadelWebhookVerifier.Options` a `ZitadelReplayGuard` of a shared cache. With a `decrypter`, a body that is not encrypted is refused.
+`verify` checks the signature and the age. It refuses a second delivery of the same call with a guard in the memory of the process. With several servers, give `ZitadelWebhookVerifier.Options` a `ZitadelReplayGuard` of a shared cache. `replayProtection` set to false turns the check off. With a `decrypter`, a body that is not encrypted is refused.
 
 See [example](../examples/api).

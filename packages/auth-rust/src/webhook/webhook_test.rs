@@ -66,6 +66,24 @@ mod verify {
     }
 
     #[tokio::test]
+    async fn replayed_without_a_configured_guard() {
+        let verifier = verifier(&ZitadelFixedClock::at(10_000));
+        let first = outcome(&verifier, call("signing", "{}", 10_000)).await;
+        first.unwrap();
+        let again = outcome(&verifier, call("signing", "{}", 10_000)).await;
+        assert_eq!(again, Err("webhook_invalid"));
+    }
+
+    #[tokio::test]
+    async fn replayed_with_the_guard_off() {
+        let verifier = verifier(&ZitadelFixedClock::at(10_000)).without_replay_guard();
+        let first = outcome(&verifier, call("signing", "{}", 10_000)).await;
+        first.unwrap();
+        let again = outcome(&verifier, call("signing", "{}", 10_000)).await;
+        assert_eq!(again.unwrap(), "{}");
+    }
+
+    #[tokio::test]
     async fn wrong_key() {
         rejects(call("other", "{}", 10_000)).await;
     }
@@ -230,7 +248,9 @@ async fn webhook_vectors() {
     let clock = Arc::new(ZitadelFixedClock::at(vectors["now"].as_u64().unwrap()));
     let secret = ZitadelSecret::new(vectors["secret"].as_str().unwrap());
     let tolerance = Duration::from_secs(vectors["toleranceSeconds"].as_u64().unwrap());
-    let verifier = ZitadelWebhookVerifier::new(secret, clock).tolerance(tolerance);
+    let verifier = ZitadelWebhookVerifier::new(secret, clock)
+        .tolerance(tolerance)
+        .without_replay_guard();
     let name = vectors["headerName"].as_str().unwrap();
     for case in json_webhook()
         .pointer("/cases")

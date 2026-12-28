@@ -144,6 +144,18 @@ def test_Verify() -> None:
         ZitadelWebhookVerifier(ZitadelSecret(""), create_services(clock=clock))
 
 
+def test_ARepeatedCallIsRefusedWithoutAConfiguredGuard() -> None:
+    verifier = _verifier(Clock(_NOW))
+    verifier.verify(_call("signing", "{}"))
+    assert _refused(verifier, _call("signing", "{}"))
+
+
+def test_ARepeatedCallIsAcceptedWhenTheGuardIsOff() -> None:
+    verifier = _verifier(Clock(_NOW), replay=False)
+    verifier.verify(_call("signing", "{}"))
+    assert verifier.verify(_call("signing", "{}")) == b"{}"
+
+
 def test_AChangedHeaderIsStillAReplay() -> None:
     clock = Clock(_NOW)
     verifier = _verifier(clock, replay=_replay(clock))

@@ -26,4 +26,4 @@ var verifier = new ZitadelWebhookVerifier(ZitadelSecret.From(Environment.GetEnvi
 var body = await verifier.VerifyAsync(request);
 ```
 
-`VerifyAsync` checks the signature and the age. To refuse a second delivery of the same call, pass `replay: new ZitadelReplayGuard(auth.Cache)`. With a `decrypter`, a body that is not encrypted is refused.
+`VerifyAsync` checks the signature and the age. It refuses a second delivery of the same call with a guard in the memory of the process. With several servers, pass `replay: new ZitadelReplayGuard(auth.Cache)` with a shared cache. `replayProtection: false` turns the check off. With a `decrypter`, a body that is not encrypted is refused.

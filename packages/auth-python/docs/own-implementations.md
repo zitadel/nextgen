@@ -29,3 +29,5 @@ The library reports its operations through `zitadel_auth.telemetry.telemetry`. N
 verifier = ZitadelWebhookVerifier(signing_key, auth.services)
 body = verifier.verify(request)
 ```
+
+The verifier takes each call once, with a guard in the memory of the process. With several servers, pass `ZitadelWebhookOptions(replay=ZitadelReplayGuard(cache))` with a shared cache. `replay=False` turns the check off.

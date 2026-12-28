@@ -44,4 +44,4 @@ export default async (request: Request) => {
 };
 ```
 
-`verify` checks the signature and the age. To refuse a second delivery of the same call, pass `replay: new ZitadelReplayGuard(auth.cache)` from `@zitadel/auth/proof`. With a `decrypter`, a body that is not encrypted is refused.
+`verify` checks the signature and the age. It refuses a second delivery of the same call with a guard in the memory of the process. With several servers, pass `replay: new ZitadelReplayGuard(auth.cache)` from `@zitadel/auth/proof` with a shared cache. `replay: false` turns the check off. With a `decrypter`, a body that is not encrypted is refused.

@@ -21,6 +21,7 @@ import (
 	"go.zitadel.com/auth/identifier"
 	"go.zitadel.com/auth/internal/fail"
 	"go.zitadel.com/auth/jose"
+	"go.zitadel.com/auth/port"
 	"go.zitadel.com/auth/proof"
 )
 
@@ -53,9 +54,15 @@ func WithBodyLimit(bytes int64) ZitadelWebhookOption {
 	return func(v *ZitadelWebhookVerifier) { v.limit = bytes }
 }
 
-// WithReplayGuard refuses a second delivery of the same signed call.
+// WithReplayGuard replaces the cache that refuses a second delivery of the same
+// signed call, which is in memory by default.
 func WithReplayGuard(g proof.ZitadelReplayGuard) ZitadelWebhookOption {
 	return func(v *ZitadelWebhookVerifier) { v.replay = &g }
+}
+
+// WithoutReplayGuard accepts a second delivery of the same signed call.
+func WithoutReplayGuard() ZitadelWebhookOption {
+	return func(v *ZitadelWebhookVerifier) { v.replay = nil }
 }
 
 // WithDecrypter opens encrypted bodies, and refuses a body that is not
@@ -72,7 +79,8 @@ func WithIssuerKeys(keys func(context.Context) (*jose.ZitadelKeySet, error)) Zit
 
 // NewVerifier needs the signing key of the Actions target and the clock.
 func NewVerifier(signingKey credential.ZitadelSecret, clock func() time.Time, opts ...ZitadelWebhookOption) (*ZitadelWebhookVerifier, error) {
-	v := &ZitadelWebhookVerifier{key: signingKey, clock: clock, tolerance: 5 * time.Minute, limit: defaultLimit}
+	guard := proof.NewReplayGuard(port.NewMemoryCache(clock, 0))
+	v := &ZitadelWebhookVerifier{key: signingKey, clock: clock, tolerance: 5 * time.Minute, limit: defaultLimit, replay: &guard}
 	for _, o := range opts {
 		o(v)
 	}

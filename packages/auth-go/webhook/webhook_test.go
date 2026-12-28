@@ -71,6 +71,31 @@ func TestVerify(t *testing.T) {
 	}
 }
 
+func TestARepeatedCall(t *testing.T) {
+	t.Parallel()
+	now := time.Unix(1000, 0)
+	clock := func() time.Time { return now }
+	key, _ := credential.NewSecret("signing")
+	for name, c := range map[string]struct {
+		options []webhook.ZitadelWebhookOption
+		refused bool
+	}{
+		"refused by default":         {nil, true},
+		"accepted with no guard set": {[]webhook.ZitadelWebhookOption{webhook.WithoutReplayGuard()}, false},
+	} {
+		v, err := webhook.NewVerifier(key, clock, c.options...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := v.Verify(call("signing", `{}`, now)); err != nil {
+			t.Fatal(name, err)
+		}
+		if _, err := v.Verify(call("signing", `{}`, now)); errors.Is(err, failure.CodeWebhookInvalid) != c.refused {
+			t.Error(name, err)
+		}
+	}
+}
+
 // The header is not signed, so a captured call with one more value in it is the
 // same call.
 func TestAChangedHeaderIsStillAReplay(t *testing.T) {
@@ -158,7 +183,7 @@ func TestWebhookVectors(t *testing.T) {
 		t.Fatal(err)
 	}
 	verifier, err := webhook.NewVerifier(secret, func() time.Time { return time.Unix(v.Now, 0) },
-		webhook.WithTolerance(time.Duration(v.ToleranceSeconds)*time.Second))
+		webhook.WithTolerance(time.Duration(v.ToleranceSeconds)*time.Second), webhook.WithoutReplayGuard())
 	if err != nil {
 		t.Fatal(err)
 	}

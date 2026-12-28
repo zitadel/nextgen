@@ -40,7 +40,8 @@ class WebhookTest {
     void webhookVectors() {
         var file = Json.object(WEBHOOK);
         var verifier = new ZitadelWebhookVerifier(ZitadelSecret.of(Json.text(file.get("secret"))),
-                new ZitadelFixedClock(((Number) file.get("now")).longValue()));
+                new ZitadelFixedClock(((Number) file.get("now")).longValue()),
+                new ZitadelWebhookVerifier.Options(null, null, null, null, null, false));
         for (var one : Json.list(file.get("cases"))) {
             Map<String, Object> c = Json.map(one);
             var request = ZitadelHttpRequest.of("POST", "https://app.example.com/hook")
@@ -92,6 +93,20 @@ class WebhookTest {
             refused(verifier, request);
         }
         assertThrows(ZitadelAuthException.class, () -> new ZitadelWebhookVerifier(null, clock));
+    }
+
+    @Test
+    void aRepeatedCallIsRefusedWithoutAConfiguredGuard() {
+        var verifier = verifier(ZitadelWebhookVerifier.Options.defaults());
+        verifier.verify(call("signing", "{}", 1000));
+        refused(verifier, call("signing", "{}", 1000));
+    }
+
+    @Test
+    void aRepeatedCallIsAcceptedWhenTheGuardIsOff() {
+        var verifier = verifier(new ZitadelWebhookVerifier.Options(null, null, null, null, null, false));
+        verifier.verify(call("signing", "{}", 1000));
+        assertEquals("{}", new String(verifier.verify(call("signing", "{}", 1000))));
     }
 
     @Test

@@ -154,7 +154,7 @@ A hosted session is for the login that runs in the Zitadel web components on you
 
 ### APIs and guards
 
-`ZitadelProtectedResource.Options` takes `audiences` (default: the resource address), `tokenType`, `scopes` (all needed), `roles` (one needed), `callers` (default: users only), `verifier`, `proofs` and `problemDetails` (RFC 9457). `ZitadelRejectOptions` takes `callers`, `expectation`, `proofAddress`, `proofs` and `problemDetails`. `ZitadelWebhookVerifier.Options` takes `toleranceSeconds`, `bodyLimit`, `decrypter`, `replay` and `keys`.
+`ZitadelProtectedResource.Options` takes `audiences` (default: the resource address), `tokenType`, `scopes` (all needed), `roles` (one needed), `callers` (default: users only), `verifier`, `proofs` and `problemDetails` (RFC 9457). `ZitadelRejectOptions` takes `callers`, `expectation`, `proofAddress`, `proofs` and `problemDetails`. `ZitadelWebhookVerifier.Options` takes `toleranceSeconds`, `bodyLimit`, `decrypter`, `replay`, `keys` and `replayProtection`.
 
 ### MCP
 

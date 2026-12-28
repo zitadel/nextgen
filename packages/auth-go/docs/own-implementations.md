@@ -35,3 +35,5 @@ if err != nil {
 }
 body, err := verifier.Verify(r)
 ```
+
+The verifier takes each call once, with a guard in the memory of the process. With several servers, pass `webhook.WithReplayGuard` with a shared cache. `webhook.WithoutReplayGuard` turns the check off.

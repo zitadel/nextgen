@@ -474,7 +474,8 @@ Options of `webhook.NewVerifier`:
 
 - `WithTolerance(d time.Duration)`
 - `WithBodyLimit(bytes int64)`
-- `WithReplayGuard(g proof.ZitadelReplayGuard)`
+- `WithReplayGuard(g proof.ZitadelReplayGuard)` (the default keeps calls in memory. Give several servers one shared cache.)
+- `WithoutReplayGuard()`
 - `WithDecrypter(d jose.ZitadelDecrypter)` (a body that is not encrypted is then refused)
 - `WithIssuerKeys(keys func(context.Context) (*jose.ZitadelKeySet, error))`
 

@@ -28,4 +28,4 @@ let verifier = try ZitadelWebhookVerifier(
 let body = try await verifier.verify(request)
 ```
 
-`verify` checks the signature and the age. With `replay`, it refuses a second delivery of the same call. With a `decrypter`, a body that is not encrypted is refused.
+`verify` checks the signature and the age. It refuses a second delivery of the same call with a guard in the memory of the process. With several servers, pass `replay` with a shared cache. `replayProtection: false` turns the check off. With a `decrypter`, a body that is not encrypted is refused.

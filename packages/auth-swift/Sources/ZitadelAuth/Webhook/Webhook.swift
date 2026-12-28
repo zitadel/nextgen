@@ -13,10 +13,11 @@ public struct ZitadelWebhookVerifier: Sendable {
     private let keys: Keys?
     private let replay: ZitadelReplayGuard?
 
+    /// The replay guard is on by default, with a memory cache of its own.
     public init(
         _ signingKey: ZitadelSecret, clock: any ZitadelClock = ZitadelSystemClock(), toleranceSeconds: Int = 300,
         bodyLimit: Int = 1024 * 1024, decrypter: (any ZitadelDecrypter)? = nil, keys: Keys? = nil,
-        replay: ZitadelReplayGuard? = nil
+        replay: ZitadelReplayGuard? = nil, replayProtection: Bool = true
     ) throws {
         guard !signingKey.reveal().isEmpty else { throw ZitadelAuthError.config("signingKey") }
         guard toleranceSeconds > 0 else { throw ZitadelAuthError.config("tolerance") }
@@ -28,7 +29,7 @@ public struct ZitadelWebhookVerifier: Sendable {
         self.bodyLimit = bodyLimit
         self.decrypter = decrypter
         self.keys = keys
-        self.replay = replay
+        self.replay = replayProtection ? replay ?? ZitadelReplayGuard(ZitadelMemoryCache(clock: clock)) : nil
     }
 
     private static func hex(_ text: Substring) -> Data? {
