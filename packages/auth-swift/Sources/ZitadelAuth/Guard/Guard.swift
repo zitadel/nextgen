@@ -44,11 +44,10 @@ public actor ZitadelRequestState {
     }
 }
 
-/// The caller that guards approved, bound to their instances and to the request.
+/// The caller that was approved first, bound to the request.
 @_spi(ZitadelAdapters)
 public struct ZitadelApproval: Sendable {
     let proceed: ZitadelProceed
-    let owners: [ObjectIdentifier]
     let credentials: String
 
     static func credentials(of request: ZitadelHttpRequest) -> String {
@@ -165,10 +164,9 @@ extension ZitadelGuardInterface {
         case .refuse(let refuse):
             return withSessionCookies(refuse.response, await state.cookies(request))
         case .proceed(let proceed):
-            let owners = (approved?.owners ?? []) + [guardOwner(self)].compactMap { $0 }
             let next =
-                proceed.principal == nil
-                ? approved : ZitadelApproval(proceed: proceed, owners: owners, credentials: credentials)
+                approved
+                ?? proceed.principal.map { _ in ZitadelApproval(proceed: proceed, credentials: credentials) }
             var response = try await ZitadelApproved.$caller.withValue(next) {
                 try await handler(
                     request, ZitadelGuardContext(principal: proceed.principal, session: proceed.session, state: state))

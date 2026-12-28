@@ -80,7 +80,7 @@ func guardOwner(_ found: any ZitadelGuardInterface) -> ObjectIdentifier? {
 }
 
 /// Whether every check of one caller gives the same answer for the other.
-private func sameCaller(_ one: ZitadelPrincipal, _ other: ZitadelPrincipal) -> Bool {
+func sameCaller(_ one: ZitadelPrincipal, _ other: ZitadelPrincipal) -> Bool {
     one.kind == other.kind && one.id == other.id && one.team == other.team && one.clientId == other.clientId
         && one.scopes == other.scopes && one.acr == other.acr && one.amr == other.amr
         && one.authTime == other.authTime && one.actor == other.actor && one.claims == other.claims
