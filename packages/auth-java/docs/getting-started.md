@@ -16,7 +16,7 @@ auth.ready(); // optional: reads the discovery document and fails when the serve
 | Variable | Meaning |
 | --- | --- |
 | `ZITADEL_ISSUER` | The address of ZITADEL. `https`, or `http` on a loopback host |
-| `ZITADEL_CLIENT_ID` | The ID of your application |
+| `ZITADEL_CLIENT_ID` | The ID of your application. Only login and logout need it; an API needs none. |
 | `ZITADEL_CLIENT_SECRET` | The secret of a confidential application |
 | `ZITADEL_REDIRECT_URL` | The address of the login callback, such as `https://app.example.com/auth/callback` |
 | `ZITADEL_SECRET` | Encrypts cookies, at least 32 bytes. Several values separated by commas rotate the secret |

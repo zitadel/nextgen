@@ -148,7 +148,7 @@ A hosted session is for the login that runs in the Zitadel web components on you
 | Variable | Meaning |
 | --- | --- |
 | `ZITADEL_ISSUER` | Address of your ZITADEL instance. OIDC login only. |
-| `ZITADEL_CLIENT_ID` | Client ID of the application. OIDC login only. |
+| `ZITADEL_CLIENT_ID` | Client ID of the application. Needed for OIDC login, logout and back-channel logout only; protecting an API or MCP server needs none. |
 | `ZITADEL_CLIENT_SECRET` | Client secret. Leave it unset for a public client. An empty value is an error. |
 | `ZITADEL_REDIRECT_URL` | Public address of the callback route. Web login only. |
 | `ZITADEL_SECRET` | Seals the cookies. 32 bytes or more. Commas separate old secrets, and the first one encrypts. |

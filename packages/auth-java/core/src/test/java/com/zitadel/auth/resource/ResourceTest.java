@@ -223,6 +223,17 @@ class ResourceTest {
     }
 
     @Nested
+    class AnApiNeedsNoClientId {
+        @Test
+        void verifiesATokenWithoutAClientId() {
+            var api = new ZitadelAuth(ZitadelAuthConfig.builder().issuer(issuer.issuer()).build(),
+                    ZitadelAuthOptions.builder().http(issuer).clock(clock).build())
+                    .resource(ZitadelResourceUrl.of(ADDRESS), new Values().build());
+            assertEquals(200, status(call(api, "Bearer " + token(Map.of()))));
+        }
+    }
+
+    @Nested
     class AnIssuerWithATrailingSlashIsAConfigurationError {
         @Test
         void refusesTheTokenWithTheConfigurationStatus() {

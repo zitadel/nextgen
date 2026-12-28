@@ -155,6 +155,9 @@ public final class ZitadelTokenClient {
         Map<String, String> headers = new LinkedHashMap<>();
         headers.put("accept", "application/json");
         headers.put("content-type", "application/x-www-form-urlencoded");
+        if (credential == null) {
+            throw ZitadelAuthException.config("clientId");
+        }
         ZitadelTokenRequest request = credential.authenticate(
                 new ZitadelTokenRequest(url, headers, body, metadata.get().issuer(), clientId));
         Map<String, List<String>> all = new LinkedHashMap<>();
