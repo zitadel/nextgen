@@ -41,4 +41,23 @@ public class ParityTest
         var found = Regex.Matches(source, "ZITADEL_[A-Z_]+").Select(m => m.Value).Distinct().Order(StringComparer.Ordinal);
         Assert.Equal(Parity["shared"]!["environment"].Texts().Order(StringComparer.Ordinal), found);
     }
+
+    [Fact]
+    public void TheSettingsAreTheSharedOnes()
+    {
+        var found = typeof(ZitadelAuthConfig).GetProperties().Where(p => p.CanWrite)
+            .Select(p => char.ToLowerInvariant(p.Name[0]) + p.Name[1..]).Order(StringComparer.Ordinal);
+        Assert.Equal(Parity["shared"]!["settings"].Texts().Order(StringComparer.Ordinal), found);
+    }
+
+    [Fact]
+    public void TheCacheKeysAndCookiesAreTheSharedOnes()
+    {
+        var sources = string.Concat(Directory.GetFiles(Path.Combine(Data, "..", "auth-dotnet", "src"), "*.cs", SearchOption.AllDirectories)
+            .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+            .Select(File.ReadAllText));
+        foreach (var key in Parity["shared"]!["cacheKeys"].Texts()) Assert.Contains(key, sources, StringComparison.Ordinal);
+        foreach (var (name, cookie) in Parity["shared"]!["cookies"]!.AsObject())
+            if (name is "session" or "attempt" or "logoutState") Assert.Contains(cookie.Text().Replace("__Host-", ""), sources, StringComparison.Ordinal);
+    }
 }

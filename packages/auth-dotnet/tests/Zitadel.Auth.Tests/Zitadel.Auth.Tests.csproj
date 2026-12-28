@@ -8,6 +8,7 @@
     <ProjectReference Include="../../src/Zitadel.Auth/Zitadel.Auth.csproj" />
     <ProjectReference Include="../../src/Zitadel.Auth.Mcp/Zitadel.Auth.Mcp.csproj" />
     <ProjectReference Include="../../src/Zitadel.Auth.AspNetCore/Zitadel.Auth.AspNetCore.csproj" />
+    <PackageReference Include="ModelContextProtocol.AspNetCore" Version="2.5.0" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
     <PackageReference Include="xunit.v3" Version="4.0.4" />

@@ -4,6 +4,9 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using ModelContextProtocol.Client;
+using ModelContextProtocol.Protocol;
+using ModelContextProtocol.Server;
 using Zitadel.Auth.AspNetCore;
 using Zitadel.Auth.Mcp;
 
@@ -80,6 +83,32 @@ public class AspNetCoreTest
         Assert.Contains("open", await listed.Content.ReadAsStringAsync());
         using var refused = await client.PostAsync(url, new StringContent("""{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"other"}}""", null, "application/json"));
         Assert.Equal(HttpStatusCode.Unauthorized, refused.StatusCode);
+    }
+
+    [Fact]
+    public async Task TheClientAndTheServerOfTheMcpSdkWorkThroughTheEndpoint()
+    {
+        var issuer = new ZitadelFakeIssuer();
+        var auth = new ZitadelAuth(issuer.Config(), issuer.Options() with { Warn = e => Console.WriteLine($"WARN {e}") });
+        var url = $"http://127.0.0.1:{Free()}/mcp";
+        var builder = WebApplication.CreateBuilder();
+        builder.WebHost.UseUrls(url[..^4]);
+        builder.Services.AddMcpServer().WithHttpTransport().WithTools(
+        [
+            McpServerTool.Create((System.Security.Claims.ClaimsPrincipal user) => user.FindFirst("sub")!.Value, new() { Name = "whoami" }),
+        ]);
+        await using var app = builder.Build();
+        app.UseZitadelMcp("/mcp", handler => new ZitadelMcpEndpoint(auth, handler, new() { ResourceUrl = ZitadelResourceUrl.From(url) }));
+        app.MapMcp("/mcp");
+        await app.StartAsync(TestContext.Current.CancellationToken);
+
+        using var http = new HttpClient();
+        http.DefaultRequestHeaders.Add("authorization", $"Bearer {await issuer.TokenAsync(new() { ["aud"] = url })}");
+        await using var client = await McpClient.CreateAsync(
+            new HttpClientTransport(new() { Endpoint = new Uri(url), TransportMode = HttpTransportMode.StreamableHttp }, http),
+            cancellationToken: TestContext.Current.CancellationToken);
+        var result = await client.CallToolAsync("whoami", cancellationToken: TestContext.Current.CancellationToken);
+        Assert.Equal("user-1", Assert.IsType<TextContentBlock>(Assert.Single(result.Content)).Text);
     }
 
     private static int Free()

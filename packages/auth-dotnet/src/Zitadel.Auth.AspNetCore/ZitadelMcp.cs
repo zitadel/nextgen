@@ -62,6 +62,8 @@ public static class ZitadelMcpExtensions
             Headers = headers,
             Body = new MemoryStream(body),
         });
+        // The server must read the forwarded body, not the reader that is cached for the original one.
+        inner.Features.Set<IRequestBodyPipeFeature>(new RequestBodyPipeFeature(inner));
         var response = new Response();
         inner.Features.Set<IHttpResponseFeature>(response);
         inner.Features.Set<IHttpResponseBodyFeature>(response);
