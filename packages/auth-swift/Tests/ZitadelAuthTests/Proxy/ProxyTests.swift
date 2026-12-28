@@ -1,4 +1,5 @@
 import Testing
+import ZitadelAuthTestKit
 
 @testable import ZitadelAuth
 
