@@ -53,4 +53,21 @@ public class GuardTest
         var proceed = new ZitadelProceed(Headers: new Dictionary<string, string> { ["dpop-nonce"] = "n" });
         Assert.Equal("n", proceed.Headers!["dpop-nonce"]);
     }
+
+    [Fact]
+    public void ABearerTokenIsNotADPoPToken() => Assert.Null(Guarding.BearerToken(Support.Get("/", ("authorization", "DPoP at"))));
+
+    [Fact]
+    public async Task RejectConfiguration()
+    {
+        var issuer = new ZitadelFakeIssuer();
+        var guards = new ZitadelAuth(issuer.Config(), issuer.Options()).Guards;
+        Support.Field("expectation", () => guards.Reject(new() { Callers = [ZitadelPrincipalKind.Service] }));
+        Support.Code("config_invalid", () => guards.Reject(new() { Callers = [] }));
+        Support.Code("config_invalid", () => guards.Reject(new() { Expectation = new(ZitadelIssuer.From("https://i.example"), []) }));
+        var result = await guards.Reject().DecideAsync(Support.Get("/orders"), cancellationToken: TestContext.Current.CancellationToken);
+        var refused = Assert.IsType<ZitadelRefuse>(result);
+        Assert.Equal(401, refused.Status);
+        Assert.StartsWith("Bearer", refused.Headers.First(h => h.Key == "www-authenticate").Value, StringComparison.Ordinal);
+    }
 }
