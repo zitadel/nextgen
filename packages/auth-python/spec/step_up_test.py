@@ -2,7 +2,7 @@ import fixture
 
 from zitadel_auth.authorize.authorize import ZitadelAssurance
 from zitadel_auth.login.login import ZitadelLoginStartOptions
-from zitadel_auth.port.web import Request, Response
+from zitadel_auth.port.web import Headers, Request, Response
 
 
 def test_ARiskyActionAsksForAStrongerLogin() -> None:
@@ -18,7 +18,10 @@ def test_ALoginThatIsWeakerThanAskedIsRefused() -> None:
 
     def start(request: Request) -> Response:
         options = ZitadelLoginStartOptions(assurance=ZitadelAssurance(mfa=True))
-        return app.auth.login.start(options, request=request).to_response()
+        found = app.auth.login.start(options, request=request)
+        headers = Headers([("set-cookie", cookie) for cookie in found.cookies])
+        headers.set("location", found.location)
+        return Response(302, headers)
 
     app.pages["/start"] = start
     assert app.get("/start")[0] >= 400
