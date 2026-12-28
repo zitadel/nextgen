@@ -357,7 +357,16 @@ def test_ValidateWebLogin() -> None:
         {"leeway_seconds": -1},
         {"leeway_seconds": 301},
         {"leeway_seconds": float("inf")},
+        {"client_id": None},
     ):
         with pytest.raises(ZitadelAuthError):
             check_config(_valid(**changes))
     assert check_config(_valid(leeway_seconds=300)).leeway_seconds == 300
+
+
+def test_AnApiNeedsNoClientID() -> None:
+    api = _valid(client_id=None, redirect_url=None, secrets=None, lifetime=None)
+    assert check_config(api).client_id is None
+    assert (
+        ZitadelAuthConfig.from_env({"ZITADEL_ISSUER": "https://id.example.com"}).client_id is None
+    )
