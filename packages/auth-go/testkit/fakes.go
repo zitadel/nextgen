@@ -185,6 +185,8 @@ func (u ZitadelFakeUser) Session() session.ZitadelUserSession {
 		AuthTime: now, Claims: u.claims(now), CreatedAt: now, LastUsed: now,
 	}
 	s.ACR, s.AMR = s.Claims.String("acr"), s.Claims.Strings("amr")
+	// The guards read it, so a fake session has one. It never expires.
+	s.Tokens.AccessToken, _ = credential.NewAccessToken("fake-access-token-" + string(u.ID))
 	s.Tokens.Scopes = slices.Clone(u.Scopes)
 	return s
 }

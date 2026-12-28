@@ -111,11 +111,32 @@ func (s ZitadelUserSession) Principal(d dialect.ZitadelDialect) (dialect.Zitadel
 	claims["sub"] = string(s.UserID)
 	// A session always comes from the login of a person.
 	claims["sid"] = string(s.ID)
+	if s.ServerSessionID != "" {
+		claims["sid"] = string(s.ServerSessionID)
+	}
 	// The ID token does not name the scopes that were granted. The token set does.
 	if _, ok := claims["scope"]; !ok && len(s.Tokens.Scopes) > 0 {
 		claims["scope"] = strings.Join(ids.Strings(s.Tokens.Scopes), " ")
 	}
-	return d.Principal(claims, s.Tokens.AccessToken)
+	// The session holds what a hook or a later login changed.
+	if s.ACR != "" {
+		claims["acr"] = s.ACR
+	}
+	if len(s.AMR) > 0 {
+		claims["amr"] = slices.Clone(s.AMR)
+	}
+	if !s.AuthTime.IsZero() {
+		claims["auth_time"] = s.AuthTime.Unix()
+	}
+	if s.Actor != "" {
+		claims["act"] = map[string]any{"sub": string(s.Actor)}
+	}
+	p, err := d.Principal(claims, s.Tokens.AccessToken)
+	if err != nil || s.Team == "" || p.Team() == s.Team {
+		return p, err
+	}
+	p, _ = requestctx.WithTeam(p, string(s.Team)).(dialect.ZitadelPrincipal)
+	return p, nil
 }
 
 // String prints the IDs only.

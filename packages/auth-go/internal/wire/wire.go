@@ -95,7 +95,12 @@ func Secure(u *url.URL) bool {
 	if u == nil || u.Host == "" {
 		return false
 	}
-	return u.Scheme == "https" || (u.Scheme == "http" && Loopback(u.Hostname()))
+	if u.Scheme == "https" {
+		return true
+	}
+	// An address is configuration, so plain http goes to these three hosts only.
+	host := u.Hostname()
+	return u.Scheme == "http" && (host == "localhost" || host == "127.0.0.1" || host == "::1")
 }
 
 // Loopback reports whether the host name is the own machine.

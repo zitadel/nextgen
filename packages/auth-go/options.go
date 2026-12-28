@@ -117,7 +117,8 @@ func WithLoginHooks(hooks ...login.ZitadelLoginHook) ZitadelOption {
 	return func(s *settings) { s.parts.LoginHooks = append(s.parts.LoginHooks, hooks...) }
 }
 
-// WithLogoutReceiver serves a handler of logout messages at a path.
+// WithLogoutReceiver serves a handler of logout messages. A name without a
+// leading slash is a path next to the callback, such as "backchannel-logout".
 func WithLogoutReceiver(path string, handler logout.ZitadelLogoutReceiver) ZitadelOption {
 	return func(s *settings) { s.receivers = append(s.receivers, receiver{path, handler}) }
 }

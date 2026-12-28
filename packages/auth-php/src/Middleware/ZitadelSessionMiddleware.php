@@ -12,6 +12,7 @@ use Zitadel\Auth\Dialect\ZitadelDialectInterface;
 use Zitadel\Auth\Dialect\ZitadelPrincipal;
 use Zitadel\Auth\Failure\ZitadelTemporaryException;
 use Zitadel\Auth\Failure\ZitadelTokenInvalidException;
+use Zitadel\Auth\Failure\ZitadelTryAgainException;
 use Zitadel\Auth\Port\ZitadelHttp;
 use Zitadel\Auth\Proxy\ZitadelHostedProxy;
 use Zitadel\Auth\Session\ZitadelCookie;
@@ -54,6 +55,14 @@ final readonly class ZitadelSessionMiddleware implements MiddlewareInterface
         if ($hosted) {
             $request = $request->withAttribute(ZitadelSessions::CHECKED, $checked);
         }
+        // In the minute after expiry another server can still be renewing.
+        try {
+            $session?->accessToken();
+        } catch (ZitadelTryAgainException) {
+            return ZitadelCookie::apply($cookies, $this->http->responseFactory->createResponse(503)->withHeader('Retry-After', '5'));
+        } catch (ZitadelTemporaryException) {
+            // A guard decides about such a session.
+        }
         if ($session !== null) {
             $request = $request->withAttribute(ZitadelUserSession::class, $session);
             try {
@@ -63,16 +72,7 @@ final readonly class ZitadelSessionMiddleware implements MiddlewareInterface
             }
         }
         $response = $handler->handle($request);
-        // A cookie that the handler set wins, such as the one that a logout deletes.
-        $set = array_map(
-            static fn(string $line): string => explode('=', $line, 2)[0],
-            $response->getHeader('Set-Cookie'),
-        );
-
-        return ZitadelCookie::apply(
-            array_values(array_filter($cookies, static fn(ZitadelCookie $c): bool => !in_array($c->name, $set, true))),
-            $response,
-        );
+        return ZitadelCookie::apply(ZitadelCookie::unset($cookies, $response), $response);
     }
 
     private static function ownRoute(string $path): bool

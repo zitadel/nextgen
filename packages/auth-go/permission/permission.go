@@ -4,6 +4,7 @@ package permission
 
 import (
 	"context"
+	"slices"
 
 	"go.zitadel.com/auth/dialect"
 	"go.zitadel.com/auth/failure"
@@ -112,6 +113,13 @@ func Decide(ctx context.Context, own ZitadelDecider, questions []ZitadelQuestion
 	var at []int
 	for i, q := range questions {
 		var builtIn ZitadelDecider
+		if _, action := q.Subject.(ZitadelAction); !action && q.Object != nil {
+			return make([]ZitadelAnswer, len(questions)), fail.ConfigInvalid("decider")
+		}
+		if own != nil && Replaces(own, q.Subject) {
+			rest, at = append(rest, q), append(at, i)
+			continue
+		}
 		if q.Object == nil {
 			switch q.Subject.(type) {
 			case Role:
@@ -147,4 +155,26 @@ func Decide(ctx context.Context, own ZitadelDecider, questions []ZitadelQuestion
 		answers[at[i]] = answer
 	}
 	return answers, nil
+}
+
+// Replaces reports whether a decider of the application answers this kind of
+// subject. It names its kinds, "role", "scope" or "action", with a method
+// `Answers() []string`, and answers actions only without one. For a kind that it
+// names, the built-in decider is not asked.
+func Replaces(own ZitadelDecider, subject ZitadelSubject) bool {
+	if own == nil {
+		return false
+	}
+	kind := "action"
+	switch subject.(type) {
+	case Role:
+		kind = "role"
+	case Scope:
+		kind = "scope"
+	}
+	named, ok := own.(interface{ Answers() []string })
+	if !ok {
+		return kind == "action"
+	}
+	return slices.Contains(named.Answers(), kind)
 }

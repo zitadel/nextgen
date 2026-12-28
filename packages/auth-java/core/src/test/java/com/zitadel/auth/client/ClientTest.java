@@ -75,4 +75,31 @@ class ClientTest {
             one.passed();
         }
     }
+
+    @Test
+    void warnsAboutAStoreThatOnlyThisProcessHas() {
+        var seen = new java.util.ArrayList<String>();
+        var logger = java.util.logging.Logger.getLogger("zitadel.auth");
+        var handler = new java.util.logging.Handler() {
+            @Override
+            public void publish(java.util.logging.LogRecord record) {
+                seen.add(record.getMessage());
+            }
+
+            @Override
+            public void flush() {
+            }
+
+            @Override
+            public void close() {
+            }
+        };
+        logger.addHandler(handler);
+        try {
+            client(List.of(), "https://mcp.example.com");
+        } finally {
+            logger.removeHandler(handler);
+        }
+        assertEquals(List.of("config_invalid (store)"), seen);
+    }
 }

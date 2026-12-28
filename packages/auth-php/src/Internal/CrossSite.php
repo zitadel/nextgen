@@ -18,8 +18,13 @@ use Zitadel\Auth\Session\ZitadelUserSession;
  */
 final class CrossSite
 {
-    /** True when the browser says that a page of another origin sent the request. */
-    public static function sent(ServerRequestInterface $request): bool
+    /**
+     * True when the browser says that a page of another origin sent the request.
+     *
+     * @param string|null $host the host under which the browser reaches the application, by
+     *                          default that of the request
+     */
+    public static function sent(ServerRequestInterface $request, ?string $host = null): bool
     {
         $site = $request->getHeaderLine('Sec-Fetch-Site');
         if ($site !== '') {
@@ -30,7 +35,7 @@ final class CrossSite
             return false;
         }
         $uri = \Uri\Rfc3986\Uri::parse($origin);
-        $host = $request->getHeaderLine('Host');
+        $host ??= $request->getHeaderLine('Host');
         $host = $host !== '' ? $host : $request->getUri()->getAuthority();
 
         return $uri === null || strcasecmp(
@@ -39,10 +44,31 @@ final class CrossSite
         ) !== 0;
     }
 
-    /** True for such a request that can change something. GET, HEAD and OPTIONS pass. */
-    public static function writes(ServerRequestInterface $request): bool
+    /**
+     * As `sent()`, for an application with a fixed public address: an `Origin` must be its origin.
+     */
+    public static function foreign(ServerRequestInterface $request, \Uri\Rfc3986\Uri $app): bool
     {
-        return !in_array($request->getMethod(), ['GET', 'HEAD', 'OPTIONS'], true) && self::sent($request);
+        $site = $request->getHeaderLine('Sec-Fetch-Site');
+        if ($site !== '' && $site !== 'same-origin' && $site !== 'none') {
+            return true;
+        }
+        $origin = $request->getHeaderLine('Origin');
+        if ($origin === '') {
+            return false;
+        }
+        $uri = \Uri\Rfc3986\Uri::parse($origin);
+        $default = $app->getScheme() === 'http' ? 80 : 443;
+
+        return $uri === null || $uri->getScheme() !== $app->getScheme()
+            || strcasecmp((string) $uri->getRawHost(), (string) $app->getRawHost()) !== 0
+            || ($uri->getPort() ?? $default) !== ($app->getPort() ?? $default);
+    }
+
+    /** True for such a request that can change something. GET, HEAD and OPTIONS pass. */
+    public static function writes(ServerRequestInterface $request, ?string $host = null): bool
+    {
+        return !in_array($request->getMethod(), ['GET', 'HEAD', 'OPTIONS'], true) && self::sent($request, $host);
     }
 
     /**
@@ -50,9 +76,9 @@ final class CrossSite
      *
      * @param list<ZitadelCookie> $cookies
      */
-    public static function refusal(ServerRequestInterface $request, array $cookies = []): ?ZitadelRefuse
+    public static function refusal(ServerRequestInterface $request, array $cookies = [], ?string $host = null): ?ZitadelRefuse
     {
-        return self::writes($request) ? new ZitadelRefuse(403, ZitadelErrorCode::PermissionMissing, cookies: $cookies) : null;
+        return self::writes($request, $host) ? new ZitadelRefuse(403, ZitadelErrorCode::PermissionMissing, cookies: $cookies) : null;
     }
 
     /** As `refusal()`, for a guard that judges the caller that the request already carries. */

@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use Zitadel\Auth\Failure\ZitadelCallbackInvalidException;
 use Zitadel\Auth\Failure\ZitadelLoginRefusedException;
 use Zitadel\Auth\Failure\ZitadelTryAgainException;
 use Zitadel\Auth\Grant\ZitadelTokenSet;
@@ -16,7 +15,7 @@ use Zitadel\Auth\Spec\SpecFixture;
  *
  * @param (\Closure(string): string)|null $change
  */
-function zitadelLoopback(?\Closure $change = null): ZitadelTokenSet
+function zitadelLoopback(?\Closure $change = null, string $wait = 'PT10S'): ZitadelTokenSet
 {
     $app = SpecFixture::start(clientSecret: null, web: false);
     $browser = new \ArrayObject();
@@ -33,7 +32,7 @@ function zitadelLoopback(?\Closure $change = null): ZitadelTokenSet
             $browser->append($connection);
         },
         new ZitadelLoginStartOptions(),
-        new \DateInterval('PT10S'),
+        new \DateInterval($wait),
     );
 }
 
@@ -43,9 +42,11 @@ it('logs a command-line tool in through the browser', function (): void {
     expect($tokens->accessToken->reveal())->toStartWith('eyJ');
 });
 
-it('refuses an answer with another state', function (): void {
-    expect(SpecFixture::watch(fn() => zitadelLoopback(static fn(string $a): string => (string) preg_replace('/state=[^&]*/', 'state=forged', $a))))
-        ->toThrow(ZitadelCallbackInvalidException::class);
+it('waits for another answer after one with another state', function (): void {
+    expect(SpecFixture::watch(fn() => zitadelLoopback(
+        static fn(string $a): string => (string) preg_replace('/state=[^&]*/', 'state=forged', $a),
+        'PT1S',
+    )))->toThrow(ZitadelTryAgainException::class);
 });
 
 it('reports a login that the server refused', function (): void {

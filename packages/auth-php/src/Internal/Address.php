@@ -36,17 +36,10 @@ final class Address
         ['3fff::', 20],
     ];
 
+    /** The own machine, where `http` is accepted. */
     public static function isLoopback(string $host): bool
     {
-        if ($host === 'localhost') {
-            return true;
-        }
-        $packed = @inet_pton(trim($host, '[]'));
-        if ($packed === false) {
-            return false;
-        }
-
-        return $packed === inet_pton('::1') || (strlen($packed) === 4 && $packed[0] === "\x7f");
+        return in_array(strtolower($host), ['localhost', '127.0.0.1', '::1', '[::1]'], true);
     }
 
     /** True for an address that only the public internet can reach. */
