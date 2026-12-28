@@ -80,15 +80,21 @@ final class Coaz {
         return list;
     }
 
+    // A whole number up to 2^53-1 is the same ID for every reader of the message.
+    private static boolean whole(double number) {
+        return number == Math.rint(number) && Math.abs(number) <= 0x1p53 - 1;
+    }
+
     private static String text(String expression, Map<String, Object> token, Object params,
             ZitadelExpressionEvaluator evaluator) {
         ZitadelExpressionEvaluator.Found found = evaluator.evaluate(expression, token, params);
         Object value = found.value();
-        if (!found.present() || !(value instanceof String || value instanceof Number) || "".equals(value)) {
+        boolean exact = value instanceof String s ? !s.isEmpty()
+                : value instanceof Number n && whole(n.doubleValue());
+        if (!found.present() || !exact) {
             throw invalid();
         }
-        return value instanceof Number n && n.doubleValue() == Math.rint(n.doubleValue())
-                ? String.valueOf(n.longValue()) : String.valueOf(value);
+        return value instanceof Number n ? String.valueOf(n.longValue()) : String.valueOf(value);
     }
 
     private static ZitadelExpressionEvaluator.Found fill(Object value, Map<String, Object> token, Object params,

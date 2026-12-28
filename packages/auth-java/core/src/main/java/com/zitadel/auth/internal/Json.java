@@ -292,14 +292,14 @@ public final class Json {
             return Long.parseLong(found);
         }
         double value = Double.parseDouble(found);
-        return unique && fraction && losesDigits(found, value) ? exact(found) : value;
+        return unique && (!fraction || losesDigits(found, value)) ? exact(found) : value;
     }
 
     private static boolean losesDigits(String found, double value) {
         if (Double.isInfinite(value)) {
             return true;
         }
-        return value == Math.rint(value) && exact(found).compareTo(BigDecimal.valueOf(value)) != 0;
+        return exact(found).compareTo(BigDecimal.valueOf(value)) != 0;
     }
 
     private static BigDecimal exact(String found) {

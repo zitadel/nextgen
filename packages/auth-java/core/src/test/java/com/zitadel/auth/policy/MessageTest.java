@@ -59,7 +59,9 @@ class MessageTest {
         }
 
         @ParameterizedTest
-        @ValueSource(strings = {"9007199254740993", "9007199254740993.0", "1.00000000000000001", "1e-400", "1.5e-9223372036854775808"})
+        @ValueSource(strings = {"9007199254740993", "9007199254740993.0", "1.0000000000000001",
+                "0.1000000000000000000001", "1.5000000000000001e0", "1.00000000000000001", "1e-400",
+                "1.5e-9223372036854775808"})
         void refusesANumberThatLosesDigits(String number) {
             MessageTest.refused("{\"params\":{\"arguments\":{\"n\":" + number + "}}}");
         }
@@ -67,7 +69,17 @@ class MessageTest {
         @Test
         void keepsExactNumbers() {
             assertDoesNotThrow(() -> Message.parseStrict(
-                    "{\"params\":{\"arguments\":{\"n\":[1.0,0.0,0.30000000000000004]}}}"));
+                    "{\"params\":{\"arguments\":{\"n\":[1.0,1e30,-1.5e30,0.0,0.30000000000000004]}}}"));
+        }
+
+        @Test
+        void refusesANumberThatLosesDigitsOutsideTheArguments() {
+            MessageTest.refused("{\"params\":{\"_meta\":{\"id\":9007199254740993}}}");
+        }
+
+        @Test
+        void refusesATaskIdThatIsANumber() {
+            MessageTest.refused("{\"method\":\"tasks/get\",\"params\":{\"taskId\":1}}");
         }
 
         @Test
