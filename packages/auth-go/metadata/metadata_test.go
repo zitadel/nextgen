@@ -297,3 +297,18 @@ func TestAFailingCacheCountsAsEmptyAndTakesNothing(t *testing.T) {
 		}
 	}
 }
+
+func TestAnUnreadableCacheEntryIsReadAgain(t *testing.T) {
+	t.Parallel()
+	for _, entry := range []string{"not JSON", `{"until":9999999999,"document":{"issuer":"x"}}`} {
+		o := newOldCopy(t)
+		cache := port.NewMemoryCache(o.clock.Now, 0)
+		if err := cache.Put(t.Context(), "zitadel:metadata:"+string(o.issuer), []byte(entry), time.Minute); err != nil {
+			t.Fatal(err)
+		}
+		d := metadata.NewDiscovery(http.DefaultClient, cache, o.clock.Now)
+		if _, err := d.Discover(t.Context(), o.issuer); err != nil || o.requests.Load() != 1 {
+			t.Fatal(entry, err)
+		}
+	}
+}

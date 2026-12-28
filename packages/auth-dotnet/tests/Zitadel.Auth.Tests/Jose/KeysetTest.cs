@@ -232,4 +232,24 @@ public class KeysetTest
         Assert.Single(await set.KeysAsync("key-1"));
         Assert.Equal(2, later.Requests);
     }
+
+    private sealed class FailingCache : IZitadelCache
+    {
+        public ValueTask<string?> GetAsync(string key, CancellationToken cancellationToken = default) => throw new InvalidOperationException("down");
+
+        public ValueTask PutAsync(string key, string value, TimeSpan life, CancellationToken cancellationToken = default) => throw new InvalidOperationException("down");
+
+        public ValueTask<bool> AddIfAbsentAsync(string key, TimeSpan life, CancellationToken cancellationToken = default) => throw new InvalidOperationException("down");
+
+        public ValueTask<ZitadelAddOutcome> AddWithinLimitAsync(string key, TimeSpan life, ZitadelQuota quota, CancellationToken cancellationToken = default) =>
+            throw new InvalidOperationException("down");
+    }
+
+    [Fact]
+    public async Task KeySetLoadWithAFailingCache()
+    {
+        var server = new Server();
+        var services = new ZitadelServices(new Stub(_ => Task.FromResult(Stub.Json(server.Body))), cache: new FailingCache());
+        Assert.NotEmpty(await new ZitadelKeySet("https://a.example/keys", services).KeysAsync("key-1"));
+    }
 }

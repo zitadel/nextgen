@@ -344,3 +344,46 @@ func TestAPublishedKeyWhoseKeyOpsLackVerifyIsSkipped(t *testing.T) {
 		t.Fatal(found, err)
 	}
 }
+
+type downCache struct{}
+
+func (downCache) Get(context.Context, string) ([]byte, bool, error) {
+	return nil, false, errors.New("down")
+}
+
+func (downCache) Put(context.Context, string, []byte, time.Duration) error {
+	return errors.New("down")
+}
+
+func (downCache) AddIfAbsent(context.Context, string, time.Duration) (bool, error) {
+	return false, errors.New("down")
+}
+
+func (downCache) AddWithinLimit(context.Context, string, time.Duration, port.ZitadelQuota) (port.ZitadelAddOutcome, error) {
+	var none port.ZitadelAddOutcome
+	return none, errors.New("down")
+}
+
+func TestKeySetWithAFailingCache(t *testing.T) {
+	t.Parallel()
+	signer, err := jose.FromCryptoSigner(ecKey(t), jose.ES256, "k1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	jwk, err := jose.MarshalJWK(signer.PublicKey())
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{"keys": []any{json.RawMessage(jwk)}})
+	}))
+	defer server.Close()
+	address, err := url.Parse(server.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	set := jose.NewKeySet(server.Client(), address, downCache{}, time.Now)
+	if _, err := set.Keys(t.Context(), "k1", jose.ES256); err != nil {
+		t.Fatal(err)
+	}
+}

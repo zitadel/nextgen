@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Zitadel\Auth\Metadata;
 
 use Psr\Clock\ClockInterface;
+use Zitadel\Auth\Failure\ZitadelAuthException;
 use Zitadel\Auth\Failure\ZitadelIssuerMismatchException;
 use Zitadel\Auth\Failure\ZitadelServerRefusedException;
 use Zitadel\Auth\Failure\ZitadelServerUnavailableException;
@@ -62,9 +63,13 @@ final readonly class ZitadelDiscovery
         $entry = $cached === null ? null : Json::object($cached);
         $until = $entry['until'] ?? null;
         $document = Json::map($entry['document'] ?? null);
-        $old = is_int($until) && $document !== null
-            ? ZitadelServerMetadata::fromArray($this->issuer, $document)
-            : null;
+        try {
+            $old = is_int($until) && $document !== null
+                ? ZitadelServerMetadata::fromArray($this->issuer, $document)
+                : null;
+        } catch (ZitadelAuthException) {
+            $old = null;
+        }
         Telemetry::lookup('metadata', $old !== null);
         if ($old !== null && $until > $this->clock->now()->getTimestamp()) {
             return $old;

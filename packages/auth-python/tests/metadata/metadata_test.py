@@ -243,3 +243,20 @@ def test_a_failing_cache_counts_as_empty_and_takes_nothing() -> None:
     discovery.discover(_ISSUER)
     assert discovery.discover(_ISSUER).issuer == _ISSUER
     assert len(requests) == 2
+
+
+@pytest.mark.parametrize(
+    "entry",
+    ["not JSON", '{"until": 9999999999, "document": {"issuer": "x"}}'],
+)
+def test_reads_an_unreadable_cache_entry_again(entry: str) -> None:
+    requests: list[Request] = []
+
+    def send(request: Request, timeout: float) -> Response:
+        requests.append(request)
+        return answer({"issuer": _ISSUER, "token_endpoint": f"{_ISSUER}/token"})
+
+    services = create_services(transport=send)
+    services.cache.put(f"zitadel:metadata:{_ISSUER}", entry, 60)
+    assert ZitadelDiscovery(services).discover(_ISSUER).issuer == _ISSUER
+    assert len(requests) == 1

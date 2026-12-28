@@ -272,3 +272,19 @@ private func withOps(_ kid: String, _ operation: String?) throws -> ZitadelJSON 
         #expect(try await found.compactMap(\.keyId?.value) == ["1", "2"])
     }
 }
+
+private struct DownCache: ZitadelCache {
+    struct Down: Error {}
+
+    func get(_ key: String) async throws -> String? { throw Down() }
+    func put(_ key: String, _ value: String, lifeSeconds: Int) async throws { throw Down() }
+    func addIfAbsent(_ key: String, lifeSeconds: Int) async throws -> Bool { throw Down() }
+    func addWithinLimit(_ key: String, lifeSeconds: Int, quota: ZitadelQuota) async throws -> ZitadelAddOutcome {
+        throw Down()
+    }
+}
+
+@Test private func keysAreReadWithAFailingCache() async throws {
+    let set = ZitadelKeySet(url: "https://a.example/keys", services: services(try Server(), cache: DownCache()))
+    #expect(await code(set, "key-1") == nil)
+}

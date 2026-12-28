@@ -24,8 +24,6 @@ _FIELDS = {
 }
 
 
-# Seconds that a document is fresh, between two tries of a refresh, and that an old
-# copy stays usable after the last good fetch.
 _FRESH = 3600
 _RETRY = 30
 _KEPT = 86400
@@ -111,7 +109,10 @@ class ZitadelDiscovery:
         with contextlib.suppress(Exception):
             stored = self._services.cache.get(key)
         entry = _kept(stored)
-        old = None if entry is None else parse_server_metadata(entry[1], issuer)
+        old = None
+        if entry is not None:
+            with contextlib.suppress(ZitadelAuthError):
+                old = parse_server_metadata(entry[1], issuer)
         if entry is not None and old is not None and entry[0] > self._services.clock.now():
             return old
         gate = f"zitadel:metadata-retry:{issuer}"
