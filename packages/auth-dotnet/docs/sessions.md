@@ -12,3 +12,25 @@ var token = session?.AccessToken();
 ```
 
 `auth.Sessions.SwitchTeamAsync(session, team)` switches the team.
+
+## Keep sessions on the server
+
+Use a stored session when the cookie must stay small, or when logout must end the session at once.
+
+```csharp
+var config = ZitadelAuthConfig.FromEnv();
+var auth = new ZitadelAuth(config, new()
+{
+    SessionSource = new ZitadelStoredSession(new ZitadelSealer(config.Secrets!), config.Lifetime!, new ZitadelMemoryStore()),
+});
+```
+
+`ZitadelMemoryStore` holds the sessions of one process. For more processes, write an `IZitadelUserSessionStore` and test it with `ZitadelContracts.SessionStore`.
+
+## Use the session of the web components
+
+`ZitadelHostedSession` asks ZITADEL who the user is. See [web components](web-components.md).
+
+## Renewal
+
+The library renews the access token before it expires. It renews once for parallel requests of one session. `auth.Middleware()` loads and renews a session around your own handler.

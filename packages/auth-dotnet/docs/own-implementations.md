@@ -8,3 +8,15 @@ Each part is an interface in `ZitadelAuthOptions`. `ZitadelContracts` gives the 
 foreach (var contract in ZitadelContracts.Cache(() => new ZitadelMemoryCache()))
     await contract.RunAsync();
 ```
+
+| Port | Contract |
+| --- | --- |
+| Cache, locker, clock | `Cache`, `Locker`, `Clock` |
+| Sessions | `SessionSource`, `SessionStore`, `SessionIndex` |
+| Tokens | `TokenSource`, `TokenVerifier`, `Grant` |
+| Keys | `Signer`, `Decrypter`, `Algorithm` |
+| Calls | `Credential`, `ProofSender`, `ProofChecker` |
+| Login and logout | `AuthorizeStep`, `LoginHook`, `LogoutReceiver` |
+| Access | `Decider`, `Guard`, `Dialect` |
+
+The MCP package has `ZitadelTokenStoreContract.Cases` and `ZitadelRegistrationContract.Cases`.

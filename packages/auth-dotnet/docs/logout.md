@@ -7,3 +7,9 @@ var redirect = await auth.Logout.StartAsync(request, new ZitadelLogoutStartOptio
 ```
 
 Back-channel logout needs a session source that can find a session by its server session or user: `ZitadelStoredSession` with an index. Then `/auth/backchannel-logout` is served. `auth.Logout.BackChannel()` is the receiver.
+
+`ZitadelFakeIssuer` builds a logout message with `LogoutTokenAsync`.
+
+## Hosted login
+
+With the [hosted login](web-components.md), `POST /auth/logout` ends the session at ZITADEL and clears the cookies. It clears them also when ZITADEL does not answer.

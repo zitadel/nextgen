@@ -20,3 +20,7 @@ With more than one server, give a shared `IZitadelCache` and `IZitadelLocker` in
 | ASP.NET Core | `Zitadel.Auth.AspNetCore` | Yes |
 
 "Tested" means that a test of this repository runs the framework. "Compiled only" means that the adapter is built but no test runs it.
+
+See [frameworks](frameworks.md).
+
+On ZITADEL v4, access tokens carry the project ID as audience. Add the project ID to the `audiences` of an API.
