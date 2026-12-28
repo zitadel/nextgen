@@ -6,7 +6,7 @@ import base64
 import json
 import re
 from typing import Any, NoReturn
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 LOOPBACK = frozenset({"localhost", "127.0.0.1", "::1"})
 _B64 = re.compile(r"[A-Za-z0-9_-]*")
@@ -77,3 +77,38 @@ def origin(value: str) -> str:
     if port is not None and port != {"http": 80, "https": 443}.get(scheme):
         host = f"{host}:{port}"
     return f"{scheme}://{host}"
+
+
+_DOT = {".", "%2e"}
+_DOTDOT = {"..", ".%2e", "%2e.", "%2e%2e"}
+_PATH_SAFE = "!$&'()*+,-./:;=@[]^_|~%"
+_QUERY_SAFE = "!$&()*+,-./:;=?@[\\]^_`{|}~%"
+
+
+def normal_path(path: str) -> str:
+    """The path as a browser sends it: dot segments resolved, other characters encoded."""
+    out: list[str] = []
+    segments = path.replace("\\", "/").split("/")[1:] if path else [""]
+    for index, segment in enumerate(segments):
+        last = index == len(segments) - 1
+        read = segment.lower()
+        if read in _DOTDOT:
+            if out:
+                out.pop()
+            if last:
+                out.append("")
+        elif read in _DOT:
+            if last:
+                out.append("")
+        else:
+            out.append(quote(segment, safe=_PATH_SAFE))
+    return "/" + "/".join(out)
+
+
+def normal_query(query: str) -> str:
+    return quote(query, safe=_QUERY_SAFE)
+
+
+def host_of(value: str) -> str:
+    """Host and port in lower case, without a default port."""
+    return origin(value).split("://", 1)[1]
