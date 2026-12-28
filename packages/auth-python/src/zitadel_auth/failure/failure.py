@@ -25,6 +25,7 @@ class ZitadelErrorCode(StrEnum):
     LOGIN_REQUIRED = "login_required"
     PERMISSION_MISSING = "permission_missing"
     PROOF_INVALID = "proof_invalid"
+    PROOF_LIMIT_REACHED = "proof_limit_reached"
     PROOF_REPEATED = "proof_repeated"
     RENEWAL_REFUSED = "renewal_refused"
     SERVER_REFUSED = "server_refused"
@@ -46,6 +47,7 @@ _STATUSES = {
     "login_required": 401,
     "permission_missing": 403,
     "proof_invalid": 401,
+    "proof_limit_reached": 429,
     "proof_repeated": 401,
     "server_refused": 502,
     "server_unavailable": 503,
@@ -55,7 +57,13 @@ _STATUSES = {
     "try_again": 503,
     "webhook_invalid": 401,
 }
-_TEMPORARY = {"credential_failed", "server_unavailable", "store_unavailable", "try_again"}
+_TEMPORARY = {
+    "credential_failed",
+    "proof_limit_reached",
+    "server_unavailable",
+    "store_unavailable",
+    "try_again",
+}
 
 
 class ZitadelAuthError(Exception):

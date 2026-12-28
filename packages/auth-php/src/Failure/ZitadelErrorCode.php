@@ -19,6 +19,7 @@ enum ZitadelErrorCode: string
     case LoginRequired = 'login_required';
     case PermissionMissing = 'permission_missing';
     case ProofInvalid = 'proof_invalid';
+    case ProofLimitReached = 'proof_limit_reached';
     case ProofRepeated = 'proof_repeated';
     case RenewalRefused = 'renewal_refused';
     case ServerRefused = 'server_refused';
@@ -38,6 +39,7 @@ enum ZitadelErrorCode: string
             self::AssuranceRequired, self::LoginRequired, self::ProofInvalid, self::ProofRepeated,
             self::TokenExpired, self::TokenInvalid, self::WebhookInvalid => 401,
             self::LoginRefused, self::PermissionMissing => 403,
+            self::ProofLimitReached => 429,
             self::ServerRefused => 502,
             self::CredentialFailed, self::ServerUnavailable, self::StoreUnavailable, self::TryAgain => 503,
             default => 500,

@@ -1,3 +1,5 @@
+import threading
+
 import pytest
 from helpers import answer, code_of
 
@@ -5,6 +7,7 @@ from zitadel_auth.failure.failure import ZitadelAuthError
 from zitadel_auth.metadata.metadata import ZitadelDiscovery, parse_server_metadata
 from zitadel_auth.port.port import create_services
 from zitadel_auth.port.web import Request, Response
+from zitadel_auth.testkit.fakes import ZitadelFixedClock
 
 _FILE = {
     "cases": [
@@ -129,3 +132,131 @@ def test_DocumentRoundTrip() -> None:
         _ISSUER,
     )
     assert found.keys_url is None and found.end_session_endpoint == _ISSUER
+
+
+_ISSUER = "https://a.example"
+
+
+class _Server:
+    def __init__(self) -> None:
+        self.clock = ZitadelFixedClock(1000)
+        self.requests = 0
+        self.failure: Response | Exception | None = None
+        self.hold: threading.Event | None = None
+        self.entered = threading.Event()
+        services = create_services(transport=self._send, clock=self.clock)
+        self.discovery = ZitadelDiscovery(services)
+
+    def _send(self, request: Request, timeout: float) -> Response:
+        self.requests += 1
+        if self.hold is not None:
+            self.entered.set()
+            self.hold.wait(5)
+        if isinstance(self.failure, Exception):
+            raise self.failure
+        if self.failure is not None:
+            return self.failure
+        return answer({"issuer": _ISSUER, "token_endpoint": f"{_ISSUER}/token"})
+
+
+def _expired() -> _Server:
+    server = _Server()
+    server.discovery.discover(_ISSUER)
+    server.clock.advance(3601)
+    return server
+
+
+@pytest.mark.parametrize(
+    "failure", [Response(status=503), Response(status=429), OSError("offline")]
+)
+def test_uses_the_old_copy_and_asks_again_after_30_seconds(failure: Response | Exception) -> None:
+    server = _expired()
+    server.failure = failure
+    assert server.discovery.discover(_ISSUER).issuer == _ISSUER
+    asked = server.requests
+    server.clock.advance(29)
+    assert server.discovery.discover(_ISSUER).issuer == _ISSUER
+    assert server.requests == asked
+    server.clock.advance(1)
+    server.failure = None
+    server.discovery.discover(_ISSUER)
+    assert server.requests == asked + 1
+
+
+def test_does_not_wait_while_another_caller_refreshes() -> None:
+    server = _expired()
+    server.hold = threading.Event()
+    first = threading.Thread(target=server.discovery.discover, args=(_ISSUER,))
+    first.start()
+    assert server.entered.wait(5)
+    assert server.discovery.discover(_ISSUER).issuer == _ISSUER
+    server.hold.set()
+    first.join(5)
+    assert server.requests == 2
+
+
+@pytest.mark.parametrize(
+    ("invalid", "code"),
+    [
+        (Response(body=b'{"issuer":"x"}'), "issuer_mismatch"),
+        (Response(body=b'{"issuer":"https://a.example"}'), "server_refused"),
+        (Response(body=b"<html>"), "server_unavailable"),
+        (Response(status=404), "server_refused"),
+    ],
+)
+def test_drops_the_old_copy_on_an_invalid_answer(invalid: Response, code: str) -> None:
+    server = _expired()
+    server.failure = invalid
+    assert code_of(lambda: server.discovery.discover(_ISSUER)) == code
+    server.failure = Response(status=503)
+    assert code_of(lambda: server.discovery.discover(_ISSUER)) == "server_unavailable"
+
+
+def test_has_no_old_copy_after_24_hours_or_at_the_first_load() -> None:
+    late = _expired()
+    late.clock.advance(86400 - 3601)
+    for server in (late, _Server()):
+        server.failure = Response(status=503)
+        assert code_of(lambda: server.discovery.discover(_ISSUER)) == "server_unavailable"
+
+
+class _FailingCache:
+    def get(self, key: str) -> str | None:
+        raise OSError("down")
+
+    def put(self, key: str, value: str, life_seconds: float) -> None:
+        raise OSError("down")
+
+    def add_if_absent(self, key: str, life_seconds: float) -> bool:
+        raise OSError("down")
+
+
+def test_a_failing_cache_counts_as_empty_and_takes_nothing() -> None:
+    requests: list[Request] = []
+
+    def send(request: Request, timeout: float) -> Response:
+        requests.append(request)
+        return answer({"issuer": _ISSUER, "token_endpoint": f"{_ISSUER}/token"})
+
+    services = create_services(transport=send, cache=_FailingCache())  # type: ignore[arg-type]
+    discovery = ZitadelDiscovery(services)
+    discovery.discover(_ISSUER)
+    assert discovery.discover(_ISSUER).issuer == _ISSUER
+    assert len(requests) == 2
+
+
+@pytest.mark.parametrize(
+    "entry",
+    ["not JSON", '{"until": 9999999999, "document": {"issuer": "x"}}'],
+)
+def test_reads_an_unreadable_cache_entry_again(entry: str) -> None:
+    requests: list[Request] = []
+
+    def send(request: Request, timeout: float) -> Response:
+        requests.append(request)
+        return answer({"issuer": _ISSUER, "token_endpoint": f"{_ISSUER}/token"})
+
+    services = create_services(transport=send)
+    services.cache.put(f"zitadel:metadata:{_ISSUER}", entry, 60)
+    assert ZitadelDiscovery(services).discover(_ISSUER).issuer == _ISSUER
+    assert len(requests) == 1

@@ -18,6 +18,12 @@ public actor ZitadelKeySet {
         self.services = services
     }
 
+    /// Keeps the keys of an old address, as stale keys, until this one returns a usable set.
+    func takeOver(_ old: ZitadelKeySet) async {
+        let kept = await old.cached
+        if cached.isEmpty { cached = kept }
+    }
+
     public func keys(_ keyId: String? = nil) async throws -> [ZitadelPublicKey] {
         let now = services.clock.now()
         let stale = readAt.map { now.timeIntervalSince($0) > 600 } ?? true
@@ -68,9 +74,7 @@ public actor ZitadelKeySet {
                 ZitadelHttpRequest(url: url, headers: ["accept": "application/json"]))
             guard response.ok, response.body.count <= 1_048_576 else { throw ZitadelReason("status") }
             let found = Self.publicKeys(response.text)
-            if found.isEmpty, try ZitadelJSON.parse(response.body)["keys"]?.array == nil {
-                throw ZitadelReason("not a key set")
-            }
+            if found.isEmpty { throw ZitadelReason("no usable signing key") }
             cached = found
             readAt = now
             failed = nil
@@ -99,7 +103,8 @@ public actor ZitadelKeySet {
                     name = ["P-256": "ES256", "P-384": "ES384", "Ed25519": "EdDSA"][jwk["crv"]?.string ?? ""]
                 }
             }
-            guard let name, jwk["use"]?.string != "enc" else { return nil }
+            let verifies = jwk["key_ops"].map { $0.array?.contains { $0.string == "verify" } == true } ?? true
+            guard let name, jwk["use"]?.string != "enc", verifies else { return nil }
             let kid = jwk["kid"]?.string.flatMap { try? ZitadelKeyId($0) }
             return ZitadelPublicKey(jwk: jwk, algorithm: name, keyId: kid)
         }

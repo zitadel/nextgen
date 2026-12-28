@@ -168,27 +168,18 @@ public sealed class ZitadelTokenClient
     private async Task<ZitadelClaims> TokenAsync(ZitadelServerMetadata metadata, IZitadelGrant grant,
         IReadOnlyList<KeyValuePair<string, string>> parameters, CancellationToken cancellationToken)
     {
-        var url = metadata.TokenEndpoint;
-        if (_dpop is null) return await SendAsync(url, parameters, false, null, cancellationToken).ConfigureAwait(false);
-        if (metadata.DpopSigningAlgValuesSupported?.Contains(_dpop.Algorithm) != true)
+        if (_dpop is not null && metadata.DpopSigningAlgValuesSupported?.Contains(_dpop.Algorithm) != true)
             throw new ZitadelAuthException(ZitadelErrorCode.ServerRefused, standard: "RFC 9449");
-        var before = _nonces.GetValueOrDefault(url);
-        try
-        {
-            return await SendAsync(url, parameters, false, _dpop, cancellationToken).ConfigureAwait(false);
-        }
-        catch (ZitadelAuthException error) when (error.ServerError == "use_dpop_nonce" && _nonces.GetValueOrDefault(url) != before)
-        {
-            var fresh = await grant.ParametersAsync(cancellationToken).ConfigureAwait(false);
-            return await SendAsync(url, fresh, false, _dpop, cancellationToken).ConfigureAwait(false);
-        }
+        return await SendAsync(metadata.TokenEndpoint, parameters, false,
+            () => grant.ParametersAsync(cancellationToken), cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<ZitadelClaims> IntrospectAsync(ZitadelAccessToken token, CancellationToken cancellationToken = default)
     {
         var metadata = await _metadata(cancellationToken).ConfigureAwait(false);
         var endpoint = metadata.IntrospectionEndpoint ?? throw new ZitadelAuthException(ZitadelErrorCode.ServerRefused);
-        return await SendAsync(endpoint, Form.Of(null, null, ("token", token.Reveal())), false, null, cancellationToken).ConfigureAwait(false);
+        var form = Form.Of(null, null, ("token", token.Reveal()));
+        return await SendAsync(endpoint, form, false, () => new(form), cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Revokes a refresh token or an access token (RFC 7009).</summary>
@@ -197,11 +188,27 @@ public sealed class ZitadelTokenClient
         var metadata = await _metadata(cancellationToken).ConfigureAwait(false);
         var endpoint = metadata.RevocationEndpoint ?? throw new ZitadelAuthException(ZitadelErrorCode.ServerRefused);
         var hint = token is ZitadelRefreshToken ? "refresh_token" : "access_token";
-        await SendAsync(endpoint, Form.Of(null, null, ("token", token.Reveal()), ("token_type_hint", hint)), true, null, cancellationToken).ConfigureAwait(false);
+        var form = Form.Of(null, null, ("token", token.Reveal()), ("token_type_hint", hint));
+        await SendAsync(endpoint, form, true, () => new(form), cancellationToken).ConfigureAwait(false);
     }
 
     private async Task<ZitadelClaims> SendAsync(string url, IReadOnlyList<KeyValuePair<string, string>> form, bool empty,
-        ZitadelDPoPSender? dpop, CancellationToken cancellationToken)
+        Func<ValueTask<IReadOnlyList<KeyValuePair<string, string>>>> again, CancellationToken cancellationToken)
+    {
+        var before = _nonces.GetValueOrDefault(url);
+        try
+        {
+            return await AttemptAsync(url, form, empty, cancellationToken).ConfigureAwait(false);
+        }
+        catch (ZitadelAuthException error) when (error.ServerError == "use_dpop_nonce" && _nonces.GetValueOrDefault(url) != before)
+        {
+            var fresh = await again().ConfigureAwait(false);
+            return await AttemptAsync(url, fresh, empty, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private async Task<ZitadelClaims> AttemptAsync(string url, IReadOnlyList<KeyValuePair<string, string>> form, bool empty,
+        CancellationToken cancellationToken)
     {
         // A credential adds or replaces single values; repeated resource values are kept beside them.
         var single = form.Where(p => p.Key != "resource").ToDictionary(p => p.Key, p => p.Value, StringComparer.Ordinal);
@@ -212,9 +219,9 @@ public sealed class ZitadelTokenClient
         using var request = new HttpRequestMessage(HttpMethod.Post, prepared.Url);
         request.Content = new FormUrlEncodedContent(prepared.Body.Concat(form.Where(p => p.Key == "resource")));
         foreach (var (name, value) in prepared.Headers) request.Headers.TryAddWithoutValidation(name, value);
-        if (dpop is not null)
+        if (_dpop is not null)
         {
-            var proof = await dpop.ProofAsync("POST", prepared.Url, null, _nonces.GetValueOrDefault(url), cancellationToken).ConfigureAwait(false);
+            var proof = await _dpop.ProofAsync("POST", prepared.Url, null, _nonces.GetValueOrDefault(url), cancellationToken).ConfigureAwait(false);
             request.Headers.TryAddWithoutValidation("dpop", proof);
         }
         HttpResponseMessage response;
@@ -228,7 +235,7 @@ public sealed class ZitadelTokenClient
             cancellationToken.ThrowIfCancellationRequested();
             throw new ZitadelAuthException(ZitadelErrorCode.ServerUnavailable, cause: cause);
         }
-        if (dpop is not null && response.Headers.TryGetValues("dpop-nonce", out var nonces)) _nonces[url] = nonces.First();
+        if (_dpop is not null && response.Headers.TryGetValues("dpop-nonce", out var nonces)) _nonces[url] = nonces.First();
         ZitadelClaims? parsed = null;
         try
         {

@@ -1,5 +1,7 @@
 package com.zitadel.auth.policy;
 
+import com.zitadel.auth.port.ZitadelQuota;
+import com.zitadel.auth.port.ZitadelAddOutcome;
 import static com.zitadel.auth.policy.McpFixture.*;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -986,6 +988,16 @@ class EndpointTest {
         }
 
         @Test
+        void refusesAnotherClientOfTheSameUser() {
+            var first = Map.<String, Object>of("sub", "alice", "client_id", "first");
+            var second = Map.<String, Object>of("sub", "alice", "client_id", "second");
+            assertEquals(200, initialize(first));
+            assertEquals(200, ping(first));
+            assertEquals(404, ping(second));
+            assertEquals(200, ping(first));
+        }
+
+        @Test
         void refusesASessionWhenTheCacheFails() {
             var cache = new ZitadelMemoryCache(100, mcp.clock);
             ZitadelCache failing = new ZitadelCache() {
@@ -1010,6 +1022,11 @@ class EndpointTest {
                 @Override
                 public boolean addIfAbsent(String key, long lifeSeconds) {
                     return cache.addIfAbsent(key, lifeSeconds);
+                }
+
+                @Override
+                public ZitadelAddOutcome addWithinLimit(String key, long lifeSeconds, ZitadelQuota quota) {
+                    return cache.addWithinLimit(key, lifeSeconds, quota);
                 }
             };
             var auth = new ZitadelAuth(
@@ -1380,6 +1397,11 @@ class EndpointTest {
         final ZitadelMcpEndpoint endpoint;
 
         Proofs(Boolean allowBearer, ZitadelSealer nonce, ZitadelMcpEndpoint.Options options) {
+            this(allowBearer, nonce, options, null);
+        }
+
+        Proofs(Boolean allowBearer, ZitadelSealer nonce, ZitadelMcpEndpoint.Options options,
+                Integer maxProofsPerUser) {
             var server = new Server()
                     .tool("pay", ZitadelPolicy.builder().proof(ZitadelProof.DPOP).scopes("pay").meta())
                     .tool("proof", ZitadelPolicy.builder().proof(ZitadelProof.DPOP).meta()).tool("plain", null)
@@ -1387,7 +1409,7 @@ class EndpointTest {
             if (allowBearer != null) {
                 options.proofs(new ZitadelDPoPChecker(
                         new ZitadelReplayGuard(new ZitadelMemoryCache(100, mcp.clock)), null, null, nonce,
-                        allowBearer, mcp.clock));
+                        allowBearer, mcp.clock, maxProofsPerUser));
             }
             endpoint = mcp.endpoint(server, options);
         }
@@ -1440,6 +1462,16 @@ class EndpointTest {
             if (not != null) {
                 assertFalse(says(response).contains(not), says(response));
             }
+        }
+
+        @Test
+        void answers429ToAUserWithTooManyUnexpiredProofs() {
+            var app = new Proofs(true, null, options(), 1);
+            app.call("DPoP", "bound", "plain");
+            var answer = app.call("DPoP", "bound", "plain");
+            assertEquals(429, answer.status(), says(answer));
+            assertEquals("5", answer.header("retry-after"));
+            assertNull(answer.header("www-authenticate"));
         }
 
         @Test

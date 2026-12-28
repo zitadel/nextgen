@@ -9,8 +9,21 @@ export interface ZitadelCallOptions {
 }
 
 /**
- * Short-lived values with an expiry for each entry. `addIfAbsent` is atomic.
- * An implementation is safe for parallel use.
+ * Who a key counts against, and how many keys that owner can hold.
+ */
+export interface ZitadelQuota {
+  readonly owner: string;
+  readonly limit: number;
+}
+
+/**
+ * What {@link ZitadelCache.addWithinLimit} did.
+ */
+export type ZitadelAddOutcome = "added" | "present" | "over_limit";
+
+/**
+ * Short-lived values with an expiry for each entry. `addIfAbsent` and
+ * `addWithinLimit` are atomic. An implementation is safe for parallel use.
  */
 export interface ZitadelCache {
   get(key: string, options?: ZitadelCallOptions): Promise<string | undefined>;
@@ -18,6 +31,19 @@ export interface ZitadelCache {
   put(key: string, value: string, lifeSeconds: number, options?: ZitadelCallOptions): Promise<void>;
 
   addIfAbsent(key: string, lifeSeconds: number, options?: ZitadelCallOptions): Promise<boolean>;
+
+  /**
+   * Adds the key if it is absent and its owner holds fewer unexpired keys than
+   * the limit. The checks and the add are one atomic step over all servers that
+   * share the cache. A key that is present answers `present`, also at the limit.
+   * An unexpired key is never removed to make room.
+   */
+  addWithinLimit(
+    key: string,
+    lifeSeconds: number,
+    quota: ZitadelQuota,
+    options?: ZitadelCallOptions,
+  ): Promise<ZitadelAddOutcome>;
 }
 
 /**
@@ -57,12 +83,22 @@ interface Entry {
   readonly value: string;
   readonly until: number;
   readonly marker?: boolean;
+  readonly owner?: string;
+}
+
+/**
+ * The keys of one owner, and the earliest time at which one of them can expire.
+ */
+interface Owned {
+  readonly keys: Set<string>;
+  soonest: number;
 }
 
 /**
  * A cache in memory, for one process. When it is full, `put` drops the oldest
- * entry, and `addIfAbsent` refuses with `store_unavailable`, so a used proof is
- * never forgotten early.
+ * entry, and `addIfAbsent` and `addWithinLimit` refuse with `store_unavailable`,
+ * so a used proof is never forgotten early. Keep `maxEntries` well above the
+ * limit of one owner.
  *
  * @example
  * ```ts
@@ -71,6 +107,7 @@ interface Entry {
  */
 export class ZitadelMemoryCache implements ZitadelCache {
   readonly #entries = new Map<string, Entry>();
+  readonly #owners = new Map<string, Owned>();
   readonly #clock: ZitadelClock;
   readonly #maxEntries: number;
 
@@ -99,7 +136,7 @@ export class ZitadelMemoryCache implements ZitadelCache {
     options?: ZitadelCallOptions,
   ): Promise<void> {
     options?.signal?.throwIfAborted();
-    this.#entries.delete(key);
+    this.#delete(key);
     this.#sweep();
     if (this.#entries.size >= this.#maxEntries) {
       this.#evictValue();
@@ -116,22 +153,89 @@ export class ZitadelMemoryCache implements ZitadelCache {
     if (this.#live(key) !== undefined) {
       return false;
     }
+    this.#mark(key, lifeSeconds);
+    return true;
+  }
+
+  async addWithinLimit(
+    key: string,
+    lifeSeconds: number,
+    quota: ZitadelQuota,
+    options?: ZitadelCallOptions,
+  ): Promise<ZitadelAddOutcome> {
+    options?.signal?.throwIfAborted();
+    if (this.#live(key) !== undefined) {
+      return "present";
+    }
+    if (this.#held(quota) >= quota.limit) {
+      return "over_limit";
+    }
+    this.#mark(key, lifeSeconds, quota.owner);
+    return "added";
+  }
+
+  /**
+   * Stores a marker, or refuses when the whole cache is full.
+   */
+  #mark(key: string, lifeSeconds: number, owner?: string): void {
     this.#sweep();
     if (this.#entries.size >= this.#maxEntries) {
       throw new ZitadelAuthError("store_unavailable", {});
     }
+    const until = this.#clock.now().getTime() + lifeSeconds * 1000;
     this.#entries.set(key, {
       value: "",
       marker: true,
-      until: this.#clock.now().getTime() + lifeSeconds * 1000,
+      until,
+      ...(owner !== undefined && { owner }),
     });
-    return true;
+    if (owner !== undefined) {
+      const owned = this.#owners.get(owner) ?? { keys: new Set<string>(), soonest: until };
+      owned.keys.add(key);
+      owned.soonest = Math.min(owned.soonest, until);
+      this.#owners.set(owner, owned);
+    }
+  }
+
+  /**
+   * The unexpired keys of the owner. They are read one by one only when the
+   * limit is reached and one of them can have expired.
+   */
+  #held({ owner, limit }: ZitadelQuota): number {
+    const owned = this.#owners.get(owner);
+    if (owned === undefined) {
+      return 0;
+    }
+    if (owned.keys.size >= limit && owned.soonest <= this.#clock.now().getTime()) {
+      let soonest = Number.POSITIVE_INFINITY;
+      for (const key of owned.keys) {
+        soonest = Math.min(soonest, this.#live(key)?.until ?? soonest);
+      }
+      owned.soonest = soonest;
+    }
+    return owned.keys.size;
+  }
+
+  /**
+   * Drops an entry, also from the keys of its owner.
+   */
+  #delete(key: string): void {
+    const owner = this.#entries.get(key)?.owner;
+    this.#entries.delete(key);
+    if (owner === undefined) {
+      return;
+    }
+    const owned = this.#owners.get(owner) as Owned;
+    owned.keys.delete(key);
+    if (owned.keys.size === 0) {
+      this.#owners.delete(owner);
+    }
   }
 
   #live(key: string): Entry | undefined {
     const entry = this.#entries.get(key);
     if (entry !== undefined && entry.until <= this.#clock.now().getTime()) {
-      this.#entries.delete(key);
+      this.#delete(key);
       return undefined;
     }
     return entry;
@@ -143,7 +247,7 @@ export class ZitadelMemoryCache implements ZitadelCache {
   #evictValue(): void {
     for (const [key, entry] of this.#entries) {
       if (entry.marker !== true) {
-        this.#entries.delete(key);
+        this.#delete(key);
         return;
       }
     }
@@ -262,6 +366,14 @@ function counted(cache: ZitadelCache): ZitadelCache {
         publishCache(proof, "repeated");
       }
       return added;
+    },
+    async addWithinLimit(key, lifeSeconds, quota, options) {
+      const outcome = await cache.addWithinLimit(key, lifeSeconds, quota, options);
+      const [, name, proof] = kind(key);
+      if (name === "replay" && proof !== undefined && outcome === "present") {
+        publishCache(proof, "repeated");
+      }
+      return outcome;
     },
   };
 }

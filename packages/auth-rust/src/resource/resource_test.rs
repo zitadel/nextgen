@@ -817,6 +817,25 @@ async fn dpop() {
 }
 
 #[tokio::test]
+async fn answers_429_to_a_user_with_too_many_unexpired_proofs() {
+    let app = app();
+    let sender = dpop_sender(&app);
+    let token = dpop_token(&app, &sender).await;
+    let checker = dpop_checker(&app).max_proofs_per_user(1).unwrap();
+    let resource = app.resource().proof(checker);
+    let authorization = format!("DPoP {token}");
+    let send = async || {
+        let url = "https://orders.example.com/orders";
+        let proof = proof_for(&sender, url, &token, None).await;
+        received(&resource, &authorization, Some(proof)).await
+    };
+    assert_eq!(send().await.0, 200);
+    let (status, challenge, headers) = send().await;
+    assert_eq!((status, challenge.as_str()), (429, ""));
+    assert_eq!(headers["retry-after"], "5");
+}
+
+#[tokio::test]
 async fn a_dpop_nonce_reaches_the_client() {
     let app = app();
     let sender = dpop_sender(&app);
@@ -931,4 +950,41 @@ mod a_custom_list_of_audiences_replaces_the_address {
     async fn keeps_the_address_for_an_empty_list() {
         of_ada(|a| a.resource().audiences([]), 200, "").await;
     }
+}
+
+#[tokio::test]
+async fn a_resource_of_another_issuer_reads_the_keys_of_that_issuer() {
+    let clock = ZitadelFixedClock::at(NOW);
+    let named = ZitadelFakeIssuer::new(clock.clone());
+    let variables = [
+        ("ZITADEL_ISSUER", "https://app.example.net"),
+        ("ZITADEL_CLIENT_ID", "client"),
+        (
+            "ZITADEL_CLIENT_SECRET",
+            "test-secret-test-secret-test-secret",
+        ),
+    ]
+    .map(|(k, v)| (k.into(), v.into()));
+    let auth = ZitadelAuth::builder(ZitadelAuthConfig::from_env(variables).unwrap())
+        .http_client(named.clone())
+        .clock(clock.clone())
+        .build()
+        .unwrap();
+    let app = App {
+        auth,
+        issuer: named,
+        clock,
+    };
+    let resource = app
+        .auth
+        .resource(API.parse().unwrap())
+        .issuer(ZitadelFakeIssuer::ISSUER.parse().unwrap());
+    let token = app.token("at+jwt", json!({})).await;
+
+    let principal = resource
+        .verify(&ZitadelAccessToken::new(token))
+        .await
+        .unwrap();
+
+    assert_eq!(principal.id.to_string(), "ada");
 }

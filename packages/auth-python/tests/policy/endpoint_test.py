@@ -992,6 +992,17 @@ def test_ASessionBelongsToOneCaller() -> None:
             assert world.send(token, body, session, method).status == status, (opener, index)
 
 
+def test_ASessionBelongsToOneClientOfItsUser() -> None:
+    world = guarded(stateful=True)
+    first = world.token("ada", {"client_id": "first"})
+    second = world.token("ada", {"client_id": "second"})
+    again = world.token("ada", {"client_id": "first", "jti": "again"})
+    for opener in ("", first):
+        session = _open(world, opener)
+        for token, status in ((first, 200), (second, 404), (again, 200)):
+            assert world.send(token, call("plain"), session).status == status, opener
+
+
 def test_SessionsWithoutATokenAreBounded() -> None:
     world = guarded(stateful=True)
     first, second = _open(world, ""), _open(world, "")
@@ -1103,6 +1114,17 @@ def test_AToolThatNeedsDPoP() -> None:
         found = challenge(answer)
         assert answer.status == status and says in found, (scheme, name, answer.status, found)
         assert not never or never not in found, (scheme, name, found)
+
+
+def test_AToolThatNeedsDPoP_answers_429_to_a_user_with_too_many_unexpired_proofs() -> None:
+    proofs = (_checker(allow_bearer=True, max_proofs_per_user=1),)
+    world = World(Server(_DPOP_RULES), proofs=proofs)
+    sender, bound = _bound(world)
+    _dpop(world, sender, "DPoP", bound, "plain")
+    answer = _dpop(world, sender, "DPoP", bound, "plain")
+    assert answer.status == 429
+    assert answer.headers.get("retry-after") == "5"
+    assert answer.headers.get("www-authenticate") is None
 
 
 def test_ADPoPRuleNeedsAChecker() -> None:

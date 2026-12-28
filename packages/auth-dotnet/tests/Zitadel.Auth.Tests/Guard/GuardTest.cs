@@ -100,6 +100,16 @@ public class GuardTest
           }
         },
         {
+          "code": "proof_limit_reached",
+          "temporary": true,
+          "httpStatus": 429,
+          "meaning": "One user and client hold too many unexpired proofs",
+          "guard": {
+            "status": 429,
+            "retryAfterSeconds": 5
+          }
+        },
+        {
           "code": "proof_repeated",
           "temporary": false,
           "httpStatus": 401,

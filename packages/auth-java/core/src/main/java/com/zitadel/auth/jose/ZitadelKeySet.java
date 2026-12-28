@@ -4,6 +4,7 @@ import com.zitadel.auth.failure.ZitadelAuthException;
 import com.zitadel.auth.failure.ZitadelErrorCode;
 import com.zitadel.auth.identifier.ZitadelKeyId;
 import com.zitadel.auth.internal.Json;
+import com.zitadel.auth.internal.KeyHandover;
 import com.zitadel.auth.port.ZitadelHttpRequest;
 import com.zitadel.auth.port.ZitadelHttpResponse;
 import com.zitadel.auth.port.ZitadelServices;
@@ -27,6 +28,10 @@ public final class ZitadelKeySet {
     private Long triedAt;
     private ZitadelAuthException failed;
     private final ReentrantLock lock = new ReentrantLock();
+
+    static {
+        KeyHandover.register((from, to) -> ((ZitadelKeySet) to).held = ((ZitadelKeySet) from).held);
+    }
 
     public ZitadelKeySet(String url, ZitadelServices services) {
         this.url = url;
@@ -116,8 +121,8 @@ public final class ZitadelKeySet {
             }
             String text = withoutByteOrderMark(response.text());
             List<ZitadelPublicKey> keys = publicKeys(text);
-            if (keys.isEmpty() && !(Json.object(text).get("keys") instanceof List<?>)) {
-                throw new IOException("not a key set");
+            if (keys.isEmpty()) {
+                throw new IOException("no usable signing key");
             }
             held = keys;
             readAt = now;
@@ -159,7 +164,8 @@ public final class ZitadelKeySet {
                     default -> null;
                 };
             }
-            if (name != null && !"enc".equals(jwk.get("use"))) {
+            boolean verifies = !jwk.containsKey("key_ops") || Json.list(jwk.get("key_ops")).contains("verify");
+            if (name != null && !"enc".equals(jwk.get("use")) && verifies) {
                 String kid = Json.text(jwk.get("kid"));
                 out.add(new ZitadelPublicKey(jwk, name, kid == null ? null : ZitadelKeyId.of(kid)));
             }

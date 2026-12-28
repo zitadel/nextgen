@@ -2622,6 +2622,8 @@ describe("ASessionBelongsToOneCaller", () => {
         put: (key, value, life, options) =>
           key.includes("session") ? fail() : cache.put(key, value, life, options),
         addIfAbsent: (key, life, options) => cache.addIfAbsent(key, life, options),
+        addWithinLimit: (key, life, quota, options) =>
+          cache.addWithinLimit(key, life, quota, options),
       },
     });
     const gate = new ZitadelMcpEndpoint(
@@ -2683,6 +2685,20 @@ describe("ASessionBelongsToOneCaller", () => {
     await expect(use()).resolves.toBe(404);
     await expect(use({ sub: "alice" })).resolves.toBe(200);
   });
+
+  it.each([[{ sub: "alice" }], [undefined]])(
+    "gives a session opened by %o to one client of the user only",
+    async (opener) => {
+      const { hard, sessionful, session } = bypass;
+      const { request } = await hard({}, sessionful);
+      await request("initialize", {}, opener && { ...opener, client_id: "first" });
+      const use = async (client: string) =>
+        (await request("ping", {}, { sub: "alice", client_id: client }, session)).status;
+      await expect(use("first")).resolves.toBe(200);
+      await expect(use("second")).resolves.toBe(404);
+      await expect(use("first")).resolves.toBe(200);
+    },
+  );
 
   it("gives it to only one of two callers at the same time", async () => {
     const { hard, sessionful, session } = bypass;
@@ -3186,6 +3202,15 @@ async function dpopGate(
 }
 
 describe("AToolThatNeedsDPoP", () => {
+  it("answers 429 to a user with too many unexpired proofs", async () => {
+    const { bound, call } = await dpopGate({ maxProofsPerUser: 1 }, { anonymousListing: false });
+    await call("DPoP", bound, "plain");
+    const answer = await call("DPoP", bound, "plain");
+    expect(answer.status).toBe(429);
+    expect(answer.headers.get("retry-after")).toBe("5");
+    expect(answer.headers.get("www-authenticate")).toBeNull();
+  });
+
   it.each<[string, string, "bound" | "bearer" | "", string, number, string, string]>([
     ["a proven call", "DPoP", "bound", "proof", 200, "caller=user-1", ""],
     ["a plain tool", "DPoP", "bound", "plain", 200, "caller=user-1", ""],

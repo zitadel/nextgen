@@ -39,18 +39,77 @@ public sealed record ZitadelServerMetadata(string Issuer, string TokenEndpoint)
     }
 }
 
+/// <summary>
+/// Reads and caches the metadata of an issuer. While the server fails for a short time, the old copy is used for
+/// 24 hours at most, and the server is asked again after 30 seconds. An invalid answer is an error.
+/// </summary>
 public sealed class ZitadelDiscovery(ZitadelServices services)
 {
+    private const long FreshSeconds = 3600;
+    private static readonly TimeSpan Retry = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan Kept = TimeSpan.FromHours(24);
+
+    private sealed class Outcome
+    {
+        public bool Temporary { get; set; }
+        public bool Invalid { get; set; }
+    }
+
     public async Task<ZitadelServerMetadata> DiscoverAsync(string issuer, CancellationToken cancellationToken = default)
     {
         var key = $"zitadel:metadata:{issuer}";
-        var cached = await services.Cache.GetAsync(key, cancellationToken).ConfigureAwait(false);
-        if (cached is not null)
+        var cached = await Tolerate(async () => await services.Cache.GetAsync(key, cancellationToken).ConfigureAwait(false), null, cancellationToken).ConfigureAwait(false);
+        var (old, freshUntil) = Read(cached, issuer);
+        if (old is not null && freshUntil > services.Seconds) return old;
+        if (old is not null && !await Tolerate(async () => await services.Cache.AddIfAbsentAsync($"zitadel:metadata-retry:{issuer}", Retry, cancellationToken).ConfigureAwait(false), true, cancellationToken).ConfigureAwait(false))
+            return old;
+        var outcome = new Outcome();
+        try
+        {
+            return await FetchAsync(issuer, key, outcome, cancellationToken).ConfigureAwait(false);
+        }
+        catch (ZitadelAuthException) when (old is not null && outcome.Temporary)
+        {
+            return old;
+        }
+        catch (ZitadelAuthException) when (old is not null && outcome.Invalid)
+        {
+            await PutAsync(key, "{}", TimeSpan.FromSeconds(1), cancellationToken).ConfigureAwait(false);
+            throw;
+        }
+    }
+
+    private static (ZitadelServerMetadata? Metadata, long Until) Read(string? cached, string issuer)
+    {
+        if (cached is null) return default;
+        try
         {
             using var stored = JsonDocument.Parse(cached);
-            return ZitadelServerMetadata.Parse(stored.RootElement, issuer);
+            var until = stored.RootElement.GetProperty("until").GetInt64();
+            return (ZitadelServerMetadata.Parse(stored.RootElement.GetProperty("document"), issuer), until);
         }
-        return await Telemetry.Observe(ZitadelAttributes.SpanMetadataFetch, async activity =>
+        catch (Exception error) when (error is JsonException or KeyNotFoundException or InvalidOperationException or FormatException or ZitadelAuthException)
+        {
+            return default;
+        }
+    }
+
+    /// <summary>A cache that fails holds nothing and takes nothing.</summary>
+    private static async Task<T> Tolerate<T>(Func<Task<T>> work, T otherwise, CancellationToken cancellationToken)
+    {
+        try { return await work().ConfigureAwait(false); }
+        catch (Exception) when (!cancellationToken.IsCancellationRequested) { return otherwise; }
+    }
+
+    private Task<bool> PutAsync(string key, string value, TimeSpan life, CancellationToken cancellationToken) =>
+        Tolerate(async () =>
+        {
+            await services.Cache.PutAsync(key, value, life, cancellationToken).ConfigureAwait(false);
+            return true;
+        }, false, cancellationToken);
+
+    private Task<ZitadelServerMetadata> FetchAsync(string issuer, string key, Outcome outcome, CancellationToken cancellationToken) =>
+        Telemetry.Observe(ZitadelAttributes.SpanMetadataFetch, async activity =>
         {
             var url = new Uri(issuer);
             var path = url.AbsolutePath.EndsWith('/') ? url.AbsolutePath[..^1] : url.AbsolutePath;
@@ -63,7 +122,6 @@ public sealed class ZitadelDiscovery(ZitadelServices services)
             })
             {
                 HttpResponseMessage response;
-                JsonDocument? document = null;
                 string body;
                 try
                 {
@@ -71,25 +129,38 @@ public sealed class ZitadelDiscovery(ZitadelServices services)
                     request.Headers.Add("accept", "application/json");
                     (response, body) = await services.SendAsync(request, cancellationToken).ConfigureAwait(false);
                     activity?.SetTag(ZitadelAttributes.StatusCode, (int)response.StatusCode);
-                    if (response.IsSuccessStatusCode) document = JsonDocument.Parse(body);
                 }
                 catch (Exception cause)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
+                    outcome.Temporary = true;
                     throw new ZitadelAuthException(ZitadelErrorCode.ServerUnavailable, cause: cause);
                 }
-                if (document is not null)
+                if (response.IsSuccessStatusCode)
                 {
-                    using (document)
+                    try
                     {
+                        using var document = JsonDocument.Parse(body);
                         var metadata = ZitadelServerMetadata.Parse(document.RootElement, issuer);
-                        await services.Cache.PutAsync(key, body, TimeSpan.FromHours(1), cancellationToken).ConfigureAwait(false);
+                        var entry = $$"""{"until":{{services.Seconds + FreshSeconds}},"document":{{body}}}""";
+                        await PutAsync(key, entry, Kept, cancellationToken).ConfigureAwait(false);
                         return metadata;
                     }
+                    catch (JsonException cause)
+                    {
+                        outcome.Invalid = true;
+                        throw new ZitadelAuthException(ZitadelErrorCode.ServerUnavailable, cause: cause);
+                    }
+                    catch (ZitadelAuthException)
+                    {
+                        outcome.Invalid = true;
+                        throw;
+                    }
                 }
-                down |= (int)response.StatusCode >= 500;
+                down |= (int)response.StatusCode >= 500 || (int)response.StatusCode == 429;
             }
+            outcome.Temporary = down;
+            outcome.Invalid = !down;
             throw new ZitadelAuthException(down ? ZitadelErrorCode.ServerUnavailable : ZitadelErrorCode.ServerRefused);
-        }, (ZitadelAttributes.ServerAddress, Telemetry.Host(issuer))).ConfigureAwait(false);
-    }
+        }, (ZitadelAttributes.ServerAddress, Telemetry.Host(issuer)));
 }

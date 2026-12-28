@@ -1,3 +1,4 @@
+import json
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -106,6 +107,54 @@ def _a_known_key_does_not_wait() -> None:
     assert len(calls) == 2
 
 
+def _unusable() -> list[dict[str, Any]]:
+    jwk = fake_signer("e").public_key().jwk
+    encryption = {"keys": [{**jwk, "use": "enc"}, {"kty": "new"}]}
+    return [{"keys": []}, {}, encryption, {"keys": [{**jwk, "key_ops": ["sign"]}]}]
+
+
+def test_KeySetLoad_skips_a_key_whose_key_ops_lacks_verify() -> None:
+    jwk = fake_signer("e").public_key().jwk
+    plain = {k: v for k, v in jwk.items() if k != "key_ops"}
+    entries = [
+        {**plain, "kid": "no", "key_ops": ["sign"]},
+        {**plain, "kid": "yes", "key_ops": ["verify"]},
+        {**plain, "kid": "plain"},
+    ]
+    keys, _, _ = _setup([answer({"keys": entries})])
+    found = keys.keys()
+    assert [k.key_id for k in found] == ["yes", "plain"]
+
+
+def test_KeySetUnavailable_keeps_the_keys_for_an_answer_without_a_usable_key() -> None:
+    for body in _unusable():
+        keys, calls, (clock, services) = _setup([_jwks("a"), answer(body)])
+        keys.keys("a")
+        stored = services.cache.get(f"zitadel:keys:{_URL}")
+        clock.advance(31)
+        assert code_of(lambda: keys.keys("b")) == "server_unavailable"
+        assert code_of(lambda: keys.keys("b")) == "server_unavailable"
+        assert [k.key_id for k in keys.keys("a")] == ["a"]
+        assert services.cache.get(f"zitadel:keys:{_URL}") == stored
+        assert len(calls) == 2
+
+
+def test_KeySetUnavailable_fails_the_first_load_without_a_usable_key() -> None:
+    for body in _unusable():
+        keys, _, (_, services) = _setup([answer(body)])
+        assert code_of(keys.keys) == "server_unavailable"
+        assert services.cache.get(f"zitadel:keys:{_URL}") is None
+
+
+def test_KeySetLoad_reads_the_server_when_the_cache_holds_no_usable_key() -> None:
+    for body in _unusable():
+        keys, calls, (_, services) = _setup([_jwks("a")])
+        services.cache.put(f"zitadel:keys:{_URL}", json.dumps(body), 60)
+        found = keys.keys()
+        assert [k.key_id for k in found] == ["a"]
+        assert len(calls) == 1
+
+
 def test_FixedKeySet() -> None:
     _, auth = world(signing_keys=[fake_signer("fixed").public_key()])
     assert [k.key_id for k in auth._keys().keys("fixed")] == ["fixed"]
@@ -187,3 +236,18 @@ def test_FixedKeySet_refuses_a_key_of_another_algorithm() -> None:
     token = ZitadelJwt().sign({"exp": time.time() + 10}, signer)
     another = ZitadelPublicKey(signer.public_key().jwk, "RS256", "a")
     assert code_of(lambda: ZitadelJwt().verify(token, lambda kid: [another])) == "token_invalid"
+
+
+def test_KeySetLoad_with_a_failing_cache() -> None:
+    class Down:
+        def get(self, key: str) -> str | None:
+            raise OSError("down")
+
+        def put(self, key: str, value: str, life_seconds: float) -> None:
+            raise OSError("down")
+
+        def add_if_absent(self, key: str, life_seconds: float) -> bool:
+            raise OSError("down")
+
+    keys, calls, _ = _setup([_jwks("a")], cache=Down())
+    assert keys.keys("a") and len(calls) == 1

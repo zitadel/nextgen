@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import math
 import re
 import secrets
@@ -23,7 +24,7 @@ from zitadel_auth.jose.jose import (
     ZitadelThumbprint,
     usable_jwk,
 )
-from zitadel_auth.port.port import ZitadelClock, ZitadelRandom, system_clock
+from zitadel_auth.port.port import ZitadelClock, ZitadelQuota, ZitadelRandom, system_clock
 from zitadel_auth.port.web import Headers, Request
 from zitadel_auth.proof.replay import ZitadelReplayGuard
 from zitadel_auth.proof.signature import ZitadelProofChecker
@@ -183,8 +184,26 @@ def _same_target(htu: str, url: str) -> bool:
         return False
 
 
+def _owner(claims: Mapping[str, Any], thumbprint: str) -> str:
+    """The owner of a proof: one user and client. All libraries write the same text.
+
+    A token without ``sub`` counts against its key, so that such tokens do not share one limit.
+    """
+    sub, client = claims.get("sub"), claims.get("client_id")
+    user = ["sub", sub] if isinstance(sub, str) and sub else ["jkt", thumbprint]
+    return json.dumps(
+        [*user, client if isinstance(client, str) else None],
+        ensure_ascii=False,
+        separators=(",", ":"),
+    )
+
+
 class ZitadelDPoPChecker:
-    """Checks the proof of one request. ``allow_bearer`` also accepts unbound bearer tokens."""
+    """Checks the proof of one request. ``allow_bearer`` also accepts unbound bearer tokens.
+
+    ``max_proofs_per_user`` is the most unexpired proofs that one user and client can hold, by
+    the ``sub`` and ``client_id`` of the token. The next one is ``proof_limit_reached``.
+    """
 
     binds_key = True
 
@@ -197,6 +216,7 @@ class ZitadelDPoPChecker:
         nonce: ZitadelSealer | None = None,
         allow_bearer: bool = False,
         clock: ZitadelClock = system_clock,
+        max_proofs_per_user: int = 5000,
     ) -> None:
         if not callable(getattr(replay, "first", None)):
             raise config_invalid("replayGuard")
@@ -209,6 +229,9 @@ class ZitadelDPoPChecker:
         known = [a.name for a in STANDARD_ALGORITHMS]
         if not names or not all(name in known for name in names):
             raise config_invalid("algorithms")
+        if type(max_proofs_per_user) is not int or max_proofs_per_user < 1:
+            raise config_invalid("maxProofsPerUser")
+        self.max_proofs_per_user = max_proofs_per_user
         self._replay = replay
         self._window = window
         self._nonce = nonce
@@ -267,7 +290,8 @@ class ZitadelDPoPChecker:
         # Last, so that only a proof that holds is used up. The entry must outlive
         # the last moment at which the proof is fresh.
         life = math.ceil(iat - now + self._window + 1)
-        if not self._replay.first("dpop", f"{thumbprint}.{jti}", life):
+        quota = ZitadelQuota(_owner(claims, thumbprint), self.max_proofs_per_user)
+        if not self._replay.first("dpop", f"{thumbprint}.{jti}", life, quota):
             raise _refused("invalid_dpop_proof", "proof_repeated")
         return headers
 
@@ -351,6 +375,12 @@ class Refusal:
     cause: BaseException | None = None
 
 
+def _refusal_status(code: str) -> int:
+    if code == "proof_limit_reached":
+        return 429
+    return 503 if code in ("store_unavailable", "server_unavailable") else 401
+
+
 def check_binding(
     request: Request,
     address: str | None,
@@ -384,7 +414,7 @@ def check_binding(
             known = cause if isinstance(cause, ZitadelAuthError) else None
             code = str(known.code) if known else "proof_invalid"
             name = (known.server_error if known and scheme == "DPoP" else None) or "invalid_token"
-            status = 503 if code in ("store_unavailable", "server_unavailable") else 401
+            status = _refusal_status(code)
             return headers, Refusal(status, name, code, cause)
     return headers, None
 

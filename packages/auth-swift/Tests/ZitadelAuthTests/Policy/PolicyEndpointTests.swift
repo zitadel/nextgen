@@ -1239,6 +1239,11 @@ private struct SessionlessCache: ZitadelCache {
     func addIfAbsent(_ key: String, lifeSeconds: Int) async throws -> Bool {
         try await inner.addIfAbsent(key, lifeSeconds: lifeSeconds)
     }
+    func addWithinLimit(_ key: String, lifeSeconds: Int, quota: ZitadelQuota) async throws
+        -> ZitadelAddOutcome
+    {
+        try await inner.addWithinLimit(key, lifeSeconds: lifeSeconds, quota: quota)
+    }
 }
 
 private func opened(_ claims: ZitadelJSON? = nil) async throws -> McpApp {
@@ -1273,6 +1278,18 @@ private func ping(_ app: McpApp, _ user: String?) async throws -> Int {
         #expect(try await use(["sub": "bob"]) == 404)
         #expect(try await use(["sub": "alice"], "other") == 404)
         #expect(try await use(nil) == 404)
+    }
+
+    @Test func refusesAnotherClientOfTheSameUser() async throws {
+        let app = try await opened(["sub": "alice", "client_id": "first"])
+        func use(_ client: String) async throws -> Int {
+            try await app.request(
+                "ping", [:], ["sub": "alice", "client_id": .string(client)], headers: ["mcp-session-id": "s1"]
+            ).status
+        }
+        #expect(try await use("first") == 200)
+        #expect(try await use("second") == 404)
+        #expect(try await use("first") == 200)
     }
 
     @Test func hidesTheSessionOfAUserFromACallerWithoutAToken() async throws {
@@ -1489,7 +1506,8 @@ private struct DPoPGate {
     let bearer: String
 
     init(
-        checker: Bool = true, allowBearer: Bool = true, nonce: ZitadelSealer? = nil, anonymous: Bool? = nil
+        checker: Bool = true, allowBearer: Bool = true, nonce: ZitadelSealer? = nil, anonymous: Bool? = nil,
+        maxProofsPerUser: Int? = nil
     ) async throws {
         let server = FixtureServer(tools: [
             entry("pay", ["proof": "dpop", "scopes": ["pay"]]), entry("proof", ["proof": "dpop"]), entry("plain"),
@@ -1500,7 +1518,7 @@ private struct DPoPGate {
                 options.proofs = [
                     try ZitadelDPoPChecker(
                         replay: ZitadelReplayGuard(ZitadelMemoryCache(clock: issuer.clock)), nonce: nonce,
-                        allowBearer: allowBearer, clock: issuer.clock)
+                        allowBearer: allowBearer, maxProofsPerUser: maxProofsPerUser, clock: issuer.clock)
                 ]
             }
             options.anonymousListing = anonymous
@@ -1538,6 +1556,15 @@ private struct DPoPGate {
 private func sealer() throws -> ZitadelSealer { try ZitadelSealer([try ZitadelSecret(zitadelTestSecret)]) }
 
 @Suite private struct AToolThatNeedsDPoP {
+    @Test func answers429ToAUserWithTooManyUnexpiredProofs() async throws {
+        let gate = try await DPoPGate(maxProofsPerUser: 1)
+        _ = try await gate.call("DPoP", gate.bound, "plain")
+        let answer = try await gate.call("DPoP", gate.bound, "plain")
+        #expect(answer.status == 429)
+        #expect(answer.headers["retry-after"] == "5")
+        #expect(answer.headers["www-authenticate"] == nil)
+    }
+
     @Test(arguments: [
         ("DPoP", "bound", "proof", 200, "by user-1", ""), ("DPoP", "bound", "plain", 200, "by user-1", ""),
         ("Bearer", "bearer", "plain", 200, "by bob", ""), ("", "", "open", 200, "by nobody", ""),

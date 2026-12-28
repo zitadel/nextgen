@@ -15,6 +15,7 @@ from zitadel_auth.credential.token import ZitadelAccessToken, ZitadelSecret
 from zitadel_auth.failure.failure import ZitadelAuthError
 from zitadel_auth.guard.guard import ZitadelGuardContext, wrap
 from zitadel_auth.identifier.identifier import ZitadelRole
+from zitadel_auth.jose.jose import ZitadelJwt
 from zitadel_auth.options import ZitadelAuthOptions
 from zitadel_auth.permission.permission import (
     ZitadelAction,
@@ -24,6 +25,7 @@ from zitadel_auth.permission.permission import (
 )
 from zitadel_auth.port.web import Headers, Request, Response
 from zitadel_auth.testkit.fakes import ZitadelFakeUser
+from zitadel_auth.testkit.issuer import ZitadelFakeIssuer, fake_signer
 
 _API = "https://orders.example.com"
 
@@ -226,3 +228,53 @@ def test_AHostedTeamSwitchGoesToTheLoginPage() -> None:
     with pytest.raises(ZitadelAuthError) as raised:
         auth.sessions.switch_team(session, "acme")
     assert str(raised.value.login_url) == f"{APP}/login?next=%2F&team_id=acme"
+
+
+def test_AChangedKeysAddressIsFollowed() -> None:
+    issuer = ZitadelFakeIssuer()
+    other = fake_signer("b")
+    moved: dict[str, Response] = {}
+
+    def transport(request: Request, timeout: float) -> Response:
+        path = urlsplit(request.url).path
+        if path in moved:
+            return moved[path]
+        return issuer(request, timeout)
+
+    auth = ZitadelAuth(issuer.config(), ZitadelAuthOptions(transport=transport, clock=issuer.clock))
+
+    def claims() -> dict[str, Any]:
+        now = int(issuer.clock.now())
+        return {
+            "iss": issuer.issuer,
+            "sub": "ada",
+            "client_id": "c",
+            "jti": str(now),
+            "aud": [_API],
+            "iat": now,
+            "exp": now + 300,
+        }
+
+    def verify(token: str) -> str | None:
+        return code_of(lambda: auth.resource(_API).verify(ZitadelAccessToken(token)))
+
+    def rotated() -> str:
+        return ZitadelJwt(clock=issuer.clock).sign(claims(), other, {"typ": "at+jwt"})
+
+    assert verify(issuer.token(claims())) is None
+    moved["/.well-known/openid-configuration"] = answer(
+        {
+            "issuer": issuer.issuer,
+            "token_endpoint": f"{issuer.issuer}/token",
+            "jwks_uri": f"{issuer.issuer}/moved",
+        }
+    )
+    moved["/moved"] = Response(500)
+    issuer.clock.advance(3601)
+    assert verify(rotated()) == "server_unavailable"
+    assert verify(issuer.token(claims())) is None
+
+    moved["/moved"] = answer({"keys": [{**other.public_key().jwk, "kid": "b"}]})
+    issuer.clock.advance(31)
+    assert verify(rotated()) is None
+    assert verify(issuer.token(claims())) == "token_invalid"

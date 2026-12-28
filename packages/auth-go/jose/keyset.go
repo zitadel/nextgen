@@ -14,6 +14,7 @@ import (
 	"go.zitadel.com/auth/failure"
 	"go.zitadel.com/auth/identifier"
 	"go.zitadel.com/auth/internal/fail"
+	"go.zitadel.com/auth/internal/handover"
 	"go.zitadel.com/auth/internal/jwk"
 	"go.zitadel.com/auth/internal/observe"
 	"go.zitadel.com/auth/internal/wire"
@@ -40,7 +41,9 @@ type ZitadelKeySet struct {
 	mu      sync.Mutex
 	keys    []ZitadelPublicKey
 	fetched time.Time
-	tried   time.Time
+	// stale keys are those of an old address, used until the new one has its own.
+	stale bool
+	tried time.Time
 	// failed is the error of the last fetch, nil after a success.
 	failed  error
 	pending *fetch
@@ -55,6 +58,15 @@ type fetch struct {
 // NewKeySet builds a key set that reads the keys address.
 func NewKeySet(client *http.Client, keysURL *url.URL, cache port.ZitadelCache, clock func() time.Time) *ZitadelKeySet {
 	return &ZitadelKeySet{client: client, url: keysURL, cache: cache, clock: clock}
+}
+
+func init() {
+	handover.MoveKeys = func(from, to any) {
+		old, next := from.(*ZitadelKeySet), to.(*ZitadelKeySet)
+		old.mu.Lock()
+		defer old.mu.Unlock()
+		next.keys, next.fetched, next.stale = old.keys, old.fetched, true
+	}
 }
 
 // Observed tells the observer about each fetch of the keys and returns the set.
@@ -82,7 +94,7 @@ func (s *ZitadelKeySet) Keys(ctx context.Context, keyID identifier.ZitadelKeyID,
 			return known(found)
 		}
 		now := s.clock()
-		if exact && now.Sub(s.fetched) < keyRefresh {
+		if exact && !s.stale && now.Sub(s.fetched) < keyRefresh {
 			s.mu.Unlock()
 			return found, nil
 		}
@@ -161,6 +173,7 @@ func (s *ZitadelKeySet) run(ctx context.Context, running *fetch, first bool, fet
 			if keys, err := parseKeys(raw); err == nil {
 				s.mu.Lock()
 				s.keys, s.fetched, s.tried, s.failed = keys, s.clock(), time.Time{}, nil
+				s.stale = false
 				fetched = s.fetched
 				enough := keyID == "" || names(s.match(keyID, alg), keyID)
 				s.mu.Unlock()
@@ -178,7 +191,7 @@ func (s *ZitadelKeySet) run(ctx context.Context, running *fetch, first bool, fet
 	s.mu.Lock()
 	running.err, s.failed = err, err
 	if err == nil {
-		s.keys, s.fetched = keys, s.clock()
+		s.keys, s.fetched, s.stale = keys, s.clock(), false
 	} else if len(s.keys) == 0 {
 		// Without any key the next request tries again.
 		s.tried = time.Time{}
@@ -265,15 +278,17 @@ func parseKeys(raw []byte) ([]ZitadelPublicKey, error) {
 	if err := json.Unmarshal(set["keys"], &items); err != nil {
 		return nil, err
 	}
-	if items == nil {
-		return nil, errors.New("not a key set")
-	}
 	var out []ZitadelPublicKey
 	for _, item := range items {
 		// A key of an unknown type is skipped, so new types do not break old ones.
 		var members map[string]any
 		if json.Unmarshal(item, &members) != nil || members["use"] == "enc" {
 			continue
+		}
+		if ops, found := members["key_ops"]; found {
+			if list, _ := ops.([]any); !slices.Contains(list, any("verify")) {
+				continue
+			}
 		}
 		public, ok := jwk.Parse(members)
 		if !ok {
@@ -285,6 +300,9 @@ func parseKeys(raw []byte) ([]ZitadelPublicKey, error) {
 		}
 		kid, _ := members["kid"].(string)
 		out = append(out, ZitadelPublicKey{Key: public, Algorithm: alg, KeyID: identifier.ZitadelKeyID(kid)})
+	}
+	if len(out) == 0 {
+		return nil, errors.New("no usable signing key")
 	}
 	return out, nil
 }

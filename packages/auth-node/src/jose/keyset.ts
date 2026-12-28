@@ -7,6 +7,14 @@ import { boundedText } from "../metadata/metadata.ts";
 import type { ZitadelPublicKey } from "./jose.ts";
 
 /**
+ * Gives the key set of a new address the keys of the old one. They stay in use, as stale keys,
+ * until the new address has returned a usable set.
+ *
+ * @internal
+ */
+export let moveKeys: (from: ZitadelKeySet, to: ZitadelKeySet) => void;
+
+/**
  * The signing keys of one server. It caches them, reads them again after ten minutes
  * or for an unknown key ID, and asks at most once in 30 seconds.
  *
@@ -20,6 +28,12 @@ import type { ZitadelPublicKey } from "./jose.ts";
  * ```
  */
 export class ZitadelKeySet {
+  static {
+    moveKeys = (from, to) => {
+      to.#keys = from.#keys;
+    };
+  }
+
   readonly #url: string;
   readonly #services: Pick<ZitadelServices, "fetch" | "clock" | "timeoutMs"> &
     Partial<Pick<ZitadelServices, "cache">>;
@@ -102,8 +116,8 @@ export class ZitadelKeySet {
       }
       const text = await boundedText(response);
       const keys = publicKeys(text);
-      if (keys.length === 0 && !Array.isArray((JSON.parse(text) as { keys?: unknown }).keys)) {
-        throw new Error("not a key set");
+      if (keys.length === 0) {
+        throw new Error("no usable signing key");
       }
       this.#keys = keys;
       this.#readAt = now;
@@ -131,7 +145,8 @@ function publicKeys(text: string): readonly ZitadelPublicKey[] {
   } catch {
     return [];
   }
-  return (body?.keys ?? []).flatMap((jwk) => {
+  const entries = Array.isArray(body?.keys) ? body.keys : [];
+  return entries.flatMap((jwk) => {
     // An entry that is no object must not disable the other keys.
     if (typeof jwk !== "object" || jwk === null) {
       return [];
@@ -147,7 +162,9 @@ function publicKeys(text: string): readonly ZitadelPublicKey[] {
             : jwk.crv === "Ed25519"
               ? "EdDSA"
               : undefined);
-    return name === undefined || jwk.use === "enc"
+    const ops: unknown = jwk.key_ops;
+    const verifies = ops === undefined || (Array.isArray(ops) && ops.includes("verify"));
+    return name === undefined || jwk.use === "enc" || !verifies
       ? []
       : [{ jwk, algorithm: name, keyId: jwk.kid ? ZitadelKeyId.from(jwk.kid) : undefined }];
   });

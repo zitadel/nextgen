@@ -566,6 +566,26 @@ describe("ARejectGuardChecksProofs", () => {
     expect(response.headers.get("www-authenticate") ?? "").toMatch(says);
   });
 
+  it("answers 429 to a user with too many unexpired proofs", async () => {
+    const s = await proofSetup();
+    const guard = new ZitadelRejectGuard(s.parts, {
+      expectation: s.expectation,
+      proofs: {
+        address: api,
+        checkers: [
+          new ZitadelDPoPChecker(new ZitadelReplayGuard(new ZitadelMemoryCache()), {
+            maxProofsPerUser: 1,
+          }),
+        ],
+      },
+    });
+    await s.serve(guard, await s.signed());
+    const response = await s.serve(guard, await s.signed());
+    expect(response.status).toBe(429);
+    expect(response.headers.get("retry-after")).toBe("5");
+    expect(response.headers.get("www-authenticate")).toBeNull();
+  });
+
   it.each([
     ["no expectation", false, api, true],
     ["plain http", true, "http://orders.example.com" as never, true],

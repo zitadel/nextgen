@@ -142,7 +142,7 @@ type ZitadelProtectedResource struct {
 // audience.
 func NewProtectedResource(parts ZitadelResourceParts, address identifier.ZitadelResourceURL, opts ...ZitadelResourceOption) (*ZitadelProtectedResource, error) {
 	u, err := url.Parse(string(address))
-	if err != nil || !wire.Secure(u) || u.RawQuery != "" || u.Fragment != "" {
+	if err != nil || !wire.Secure(u) || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
 		return nil, fail.ConfigInvalid("resource")
 	}
 	o := options{callers: []dialect.ZitadelPrincipalKind{dialect.UserKind()}}
@@ -264,7 +264,7 @@ func (g *ZitadelResourceGuard) decide(r *http.Request) guard.ZitadelGuardResult 
 	}
 	header, refused := binding.Check(r, scheme, principal.Claims(), g.resource.options.proofs)
 	if refused != nil {
-		if refused.Status == http.StatusServiceUnavailable {
+		if refused.Status != http.StatusUnauthorized {
 			return guard.Refuse(refused.Status, refused.Code, guard.WithCause(refused.Cause))
 		}
 		return g.refuse(refused.Status, scheme, refused.Name, refused.Code, refused.Cause, header)

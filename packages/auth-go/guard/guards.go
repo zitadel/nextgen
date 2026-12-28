@@ -122,11 +122,7 @@ func sessionResult(p ZitadelGuardParts, r *http.Request) (result ZitadelGuardRes
 	case failure.CodeLoginRequired, failure.CodeRenewalRefused:
 		return ZitadelGuardResult{cookies: cookies}, false
 	default:
-		status := codeOf(err).HTTPStatus()
-		if codeOf(err).Temporary() {
-			status = http.StatusServiceUnavailable
-		}
-		return Refuse(status, codeOf(err), WithCause(err)).WithCookies(cookies...), true
+		return Refuse(codeOf(err).HTTPStatus(), codeOf(err), WithCause(err)).WithCookies(cookies...), true
 	}
 	principal, err := s.Principal(p.Dialect)
 	if err != nil {
@@ -297,7 +293,7 @@ func newReject(parts ZitadelGuardParts, verifier dialect.ZitadelTokenVerifier, o
 	g := &ZitadelRejectGuard{parts: parts, verifier: verifier, options: o}
 	if o.proved {
 		u, err := url.Parse(string(o.address))
-		if err != nil || !wire.Secure(u) || o.expect == nil || len(o.proofs) == 0 || slices.Contains(o.proofs, nil) {
+		if err != nil || !wire.Secure(u) || u.User != nil || o.expect == nil || len(o.proofs) == 0 || slices.Contains(o.proofs, nil) {
 			return nil, fail.ConfigInvalid("proofs")
 		}
 		g.address = u
@@ -393,7 +389,7 @@ func (g *ZitadelRejectGuard) token(r *http.Request, scheme, value string) Zitade
 	// A checker that reads the body leaves it readable for the handler.
 	r.Body, r.GetBody = checked.Body, checked.GetBody
 	if refused != nil {
-		if refused.Status == http.StatusServiceUnavailable {
+		if refused.Status != http.StatusUnauthorized {
 			return Refuse(refused.Status, refused.Code, WithCause(refused.Cause))
 		}
 		return g.unauthorized(scheme, refused.Name, refused.Code, refused.Cause, header)

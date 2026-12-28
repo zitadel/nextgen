@@ -19,6 +19,7 @@ import (
 	"go.zitadel.com/auth/identifier"
 	"go.zitadel.com/auth/internal/bridge"
 	"go.zitadel.com/auth/internal/fail"
+	"go.zitadel.com/auth/internal/handover"
 	"go.zitadel.com/auth/internal/routes"
 	"go.zitadel.com/auth/internal/wire"
 	"go.zitadel.com/auth/jose"
@@ -346,7 +347,11 @@ func (a *ZitadelAuth) KeySet(ctx context.Context) (*jose.ZitadelKeySet, error) {
 	defer a.mu.Unlock()
 	if a.keys == nil || a.url != server.KeysURL.String() {
 		services := a.parts.Services
-		a.keys = jose.NewKeySet(services.HTTPClient, server.KeysURL, services.Cache, services.Clock).Observed(services.Observer)
+		next := jose.NewKeySet(services.HTTPClient, server.KeysURL, services.Cache, services.Clock).Observed(services.Observer)
+		if a.keys != nil {
+			handover.MoveKeys(a.keys, next)
+		}
+		a.keys = next
 		a.url = server.KeysURL.String()
 	}
 	return a.keys, nil

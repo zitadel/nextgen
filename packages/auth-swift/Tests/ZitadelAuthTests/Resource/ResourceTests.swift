@@ -270,12 +270,12 @@ private struct DpopApp {
 
     init(
         scopes: [String] = [], allowBearer: Bool = false, nonce: ZitadelSealer? = nil, checks: Bool = true,
-        proofs: [any ZitadelProofChecker]? = nil
+        proofs: [any ZitadelProofChecker]? = nil, maxProofsPerUser: Int? = nil
     ) async throws {
         let issuer = ZitadelFakeIssuer()
         let checker = try ZitadelDPoPChecker(
             replay: ZitadelReplayGuard(ZitadelMemoryCache(clock: issuer.clock)), nonce: nonce,
-            allowBearer: allowBearer, clock: issuer.clock)
+            allowBearer: allowBearer, maxProofsPerUser: maxProofsPerUser, clock: issuer.clock)
         app = try App(try options(scopes: scopes, proofs: proofs ?? (checks ? [checker] : [])), issuer: issuer)
         sender = try ZitadelDPoPSender(zitadelFakeSigner(), clock: issuer.clock)
         token = try await issuer.token(
@@ -351,6 +351,15 @@ private enum Sent: Sendable {
         #expect(challenges(response).contains("DPoP error=\"insufficient_scope\", scope=\"x\""))
     }
 
+    @Test func answers429ToAUserWithTooManyUnexpiredProofs() async throws {
+        let app = try await DpopApp(maxProofsPerUser: 1)
+        _ = try await app.send("DPoP", app.token, for: orders)
+        let response = try await app.send("DPoP", app.token, for: orders)
+        #expect(response.status == 429)
+        #expect(response.headers["retry-after"] == "5")
+        #expect(response.headers["www-authenticate"] == nil)
+    }
+
     @Test func answers503WhenTheCheckCannotBeDone() async throws {
         let down = try ZitadelDPoPChecker(replay: ZitadelReplayGuard(DownCache()))
         let app = try await DpopApp(proofs: [down])
@@ -370,6 +379,11 @@ private struct DownCache: ZitadelCache {
     func get(_ key: String) async throws -> String? { nil }
     func put(_ key: String, _ value: String, lifeSeconds: Int) async throws {}
     func addIfAbsent(_ key: String, lifeSeconds: Int) async throws -> Bool { throw Down() }
+    func addWithinLimit(_ key: String, lifeSeconds: Int, quota: ZitadelQuota) async throws
+        -> ZitadelAddOutcome
+    {
+        throw Down()
+    }
 }
 
 @Suite private struct ADPoPNonceReachesTheClient {
@@ -430,4 +444,24 @@ private func aCustomListOfAudiencesReplacesTheAddress(
     headers.set("authorization", try await app.bearer(ZitadelJSONObject([("aud", .string(audience))])))
     let response = await respond(resource, ZitadelHttpRequest(url: address, headers: headers))
     #expect(response.status == status)
+}
+
+@Test func aResourceOfAnotherIssuerReadsTheKeysOfThatIssuer() async throws {
+    let named = ZitadelFakeIssuer()
+    var config = try named.config()
+    config.issuer = try ZitadelIssuer("https://app.example.net")
+    let auth = try ZitadelAuth(config, options: ZitadelAuthOptions(services: named.services))
+    var options = ZitadelProtectedResourceOptions()
+    options.audiences = [try ZitadelAudience(named.clientId)]
+    let resource = try auth.resource(
+        try ZitadelResourceUrl(address), options: options, issuer: try ZitadelIssuer(named.issuer))
+    func status(_ token: String) async -> Int {
+        var headers = ZitadelHeaders()
+        headers.set("authorization", "Bearer \(token)")
+        return await respond(resource, ZitadelHttpRequest(url: "\(address)/", headers: headers)).status
+    }
+
+    #expect(await status(try await named.token()) == 200)
+    #expect(await status("opaque-token") == 401)
+    #expect(named.requests.allSatisfy { $0.url.host == "issuer.example.com" })
 }

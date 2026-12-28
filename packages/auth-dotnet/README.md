@@ -151,7 +151,7 @@ A hosted session is for the login that runs in the ZITADEL web components on you
 | `Algorithms` | Signature algorithms. |
 | `AuthorizeSteps` | Extra parameters of the login request. They cannot replace a security value. |
 | `ProofSender` | Adds a proof to each call with a token. |
-| `Dpop` | A signing key. Token requests then send DPoP proofs. Not with `ProofSender`. |
+| `Dpop` | A signing key for ES256 or EdDSA. Token, introspection and revocation requests then send DPoP proofs. Not with `ProofSender`. |
 | `LoginHooks` | Your rules at login. |
 | `LogoutReceivers` | Receivers by path below the auth routes. |
 | `TokenVerifier` | Replaces the token checks. |
@@ -175,7 +175,7 @@ A hosted session is for the login that runs in the ZITADEL web components on you
 
 `auth.Resource` takes `address`, `issuer`, `verifier`, `audiences`, `tokenType`, `scopes`, `roles`, `callers`, `proofs` and `problemDetails`. A guard takes `ZitadelRejectOptions`: `Callers`, `Expectation`, `ProofAddress`, `Proofs` and `ProblemDetails`.
 
-`ZitadelRemoteVerifier` takes `client`, `dialect` and `cacheFor`. `ZitadelHttpSignatureChecker` takes `keys`, `clock`, `maxAge`, `replay`, `replayProtection` and `algorithms`. `ZitadelDPoPChecker` takes `replay`, `algorithms`, `window`, `nonce`, `allowBearer` and `clock`. `ZitadelWebhookVerifier` takes `signingKey`, `clock`, `tolerance`, `bodyLimit`, `decrypter`, `replay`, `keys`, `algorithms` and `replayProtection`.
+`ZitadelRemoteVerifier` takes `client`, `dialect` and `cacheFor`. `ZitadelHttpSignatureChecker` takes `keys`, `clock`, `maxAge`, `replay`, `replayProtection` and `algorithms`. `ZitadelDPoPChecker` takes `replay`, `algorithms`, `window`, `nonce`, `allowBearer`, `clock` and `maxProofsPerUser` (default 5000). `ZitadelWebhookVerifier` takes `signingKey`, `clock`, `tolerance`, `bodyLimit`, `decrypter`, `replay`, `keys`, `algorithms` and `replayProtection`.
 
 ### Tokens
 

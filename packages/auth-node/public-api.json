@@ -318,12 +318,14 @@
       "source": "src/port/index.ts",
       "kind": "other",
       "extras": [
+        "ZitadelAddOutcome",
         "ZitadelCache",
         "ZitadelCallOptions",
         "ZitadelClock",
         "ZitadelLocker",
         "ZitadelMemoryCache",
         "ZitadelMemoryLocker",
+        "ZitadelQuota",
         "ZitadelServices",
         "createServices",
         "systemClock"

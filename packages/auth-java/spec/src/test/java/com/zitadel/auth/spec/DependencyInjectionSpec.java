@@ -1,5 +1,7 @@
 package com.zitadel.auth.spec;
 
+import com.zitadel.auth.port.ZitadelQuota;
+import com.zitadel.auth.port.ZitadelAddOutcome;
 import static com.zitadel.auth.spec.Fixture.*;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -36,6 +38,11 @@ class DependencyInjectionSpec {
             @Override
             public boolean addIfAbsent(String key, long lifeSeconds) {
                 return memory.addIfAbsent(key, lifeSeconds);
+            }
+
+            @Override
+            public ZitadelAddOutcome addWithinLimit(String key, long lifeSeconds, ZitadelQuota quota) {
+                return memory.addWithinLimit(key, lifeSeconds, quota);
             }
         };
         app("zitadel", ZitadelAuthOptions.builder().cache(cache)).auth.ready();

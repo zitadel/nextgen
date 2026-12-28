@@ -679,6 +679,37 @@ final class GuardsTest extends AuthTestCase
         self::fail('Accepted: ' . $this->hostedAuth()->guards->signedOut('//evil.example')::class);
     }
 
+    public function testARejectGuardChecksProofsAnswers429ToAUserWithTooManyUnexpiredProofs(): void
+    {
+        $api = 'https://orders.example.com';
+        $sender = new ZitadelDPoPSender(DpopKeys::es256(), $this->clock);
+        $claims = ['sub' => 'ada', 'auth_time' => 1_700_000_000, 'cnf' => ['jkt' => $sender->thumbprint]];
+        $verifier = self::createStub(ZitadelTokenVerifierInterface::class);
+        $verifier->method('verify')->willReturnCallback(
+            static fn() => new ZitadelV4Dialect()->principal(new ZitadelClaims($claims)),
+        );
+        $guard = new ZitadelRejectGuard(
+            $verifier,
+            expectation: new ZitadelExpectation($this->issuer->issuer, [new ZitadelAudience($api)]),
+            address: new ZitadelResourceUrl($api),
+            proofs: [new ZitadelDPoPChecker(new ZitadelReplayGuard($this->cache), $this->clock, maxProofsPerUser: 1)],
+        );
+        $signed = static function () use ($sender, $api): ServerRequest {
+            $proof = $sender->prove(new ServerRequest('GET', $api . '/orders'), new ZitadelAccessToken('at'));
+            self::assertInstanceOf(ServerRequest::class, $proof);
+
+            return $proof->withUri(new \Nyholm\Psr7\Uri('/orders'));
+        };
+        $guard->decide($signed());
+
+        $result = $guard->decide($signed());
+
+        self::assertInstanceOf(ZitadelRefuse::class, $result);
+        self::assertSame(429, $result->status);
+        self::assertSame(['Retry-After' => '5'], $result->headers);
+        self::assertNull($result->challenge);
+    }
+
     public function testARejectGuardChecksProofs(): void
     {
         $api = 'https://orders.example.com';

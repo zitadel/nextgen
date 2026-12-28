@@ -8,7 +8,7 @@ A proof is a small signed token in the `DPoP` header. It names the method and th
 
 ### Send
 
-Give the application a key for ES256 or EdDSA in the `dpop` option. The token requests then carry proofs, and so do the calls of `ZitadelAuthorizedClient` with a token source of this `ZitadelAuth`. Keep the key as long as you keep the tokens, because a token only works with the key that it was bound to. Servers that share a token cache need the same key.
+Give the application a key for ES256 or EdDSA in the `dpop` option. The token, introspection and revocation requests then carry proofs, and so do the calls of `ZitadelAuthorizedClient` with a token source of this `ZitadelAuth`. Keep the key as long as you keep the tokens, because a token only works with the key that it was bound to. Servers that share a token cache need the same key.
 
 ```php
 use Psr\Http\Client\ClientInterface;
@@ -34,7 +34,7 @@ function boundClient(
 }
 ```
 
-The server must list the algorithm in `dpop_signing_alg_values_supported`, and it must answer with `token_type` `DPoP`. A `Bearer` answer is an error, so that a token is never used without its binding. When a server asks for a nonce, the request is sent once more. A request body that cannot be read again is not sent again. The `dpop` option cannot be set together with `proofSender`.
+For token requests, the server must list the algorithm in `dpop_signing_alg_values_supported`, and it must answer with `token_type` `DPoP`. Introspection and revocation do not need the list. A `Bearer` answer is an error, so that a token is never used without its binding. When a server asks for a nonce, the request is sent once more. A request body that cannot be read again is not sent again. The `dpop` option cannot be set together with `proofSender`.
 
 A session of the hosted login and the MCP client do not send proofs.
 
@@ -69,6 +69,15 @@ By default a token must come with a proof. These arguments change the checker:
 - `algorithms` sets the accepted algorithms.
 - `window` sets how old a proof can be. The default and the largest value is 5 minutes.
 - `nonce` takes a `ZitadelSealer` and makes a client put a value of the server into its proof.
+- `maxProofsPerUser` sets how many unexpired proofs one user and client can hold. The default is 5000. It is a whole number of at least 1.
+
+### Limit for each user
+
+The API remembers each proof until it is too old to be used again. One user and client, by the `sub` and `client_id` of the token, can hold `maxProofsPerUser` of them. A token without `sub` counts against its key. Only a proof that passes every other check counts.
+
+A new proof over the limit gets status 429 with the error `proof_limit_reached`. Other users are not affected, and a used proof is still refused as `proof_repeated`. The API never forgets a proof early to make room. Room is free again when a proof expires.
+
+A proof stays for about five minutes with the default window, so 5000 allows about 16 requests each second for one user and client. Raise the limit for a busy service account. The cache in memory holds 100,000 entries for all users, so keep its `maxEntries` well above the limit.
 
 The API compares the address in the proof with the public address that you gave to the library. It does not read the `Host` header. The path is the path of the request that the guard sees. If a router removes a prefix before the guard, the address does not match, so put the guard in front of that router.
 

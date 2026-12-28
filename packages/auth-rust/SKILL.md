@@ -128,7 +128,7 @@ fn app(auth: &ZitadelAuth) -> Result<Router, Box<dyn std::error::Error>> {
 }
 ```
 
-The guard accepts users only. Add `.callers(..)` for services, and `.verifier(auth.remote_verifier())` to ask ZITADEL about every token. DPoP (RFC 9449) binds a token to a key. `ZitadelAuth::builder(config).dpop(signer)` makes token requests and `ZitadelAuthorizedClient` send proofs. `ZitadelDPoPChecker` on `.proof(..)` checks them. Read [stolen token protection](docs/stolen-token-protection.md) before you use it. ZITADEL v4 signed tokens have no `scope` claim, so a route that needs scopes needs the remote verifier. A service gets its own tokens with `auth.service_tokens(scopes, resources)` and sends them with `ZitadelAuthorizedClient`.
+The guard accepts users only. Add `.callers(..)` for services, and `.verifier(auth.remote_verifier())` to ask ZITADEL about every token. DPoP (RFC 9449) binds a token to a key. `ZitadelAuth::builder(config).dpop(signer)` makes token, introspection and revocation requests and `ZitadelAuthorizedClient` send proofs. `ZitadelDPoPChecker` on `.proof(..)` checks them. Read [stolen token protection](docs/stolen-token-protection.md) before you use it. One user and client can hold 5000 unexpired proofs, set with `max_proofs_per_user`. The next proof gets 429 `proof_limit_reached`. A store of your own implements `add_within_limit` of `ZitadelCache` in one atomic step. ZITADEL v4 signed tokens have no `scope` claim, so a route that needs scopes needs the remote verifier. A service gets its own tokens with `auth.service_tokens(scopes, resources)` and sends them with `ZitadelAuthorizedClient`.
 
 ## Protect an MCP server
 

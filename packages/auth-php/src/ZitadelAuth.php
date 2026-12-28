@@ -55,6 +55,7 @@ use Zitadel\Auth\Proof\ZitadelDPoPSender;
 use Zitadel\Auth\Proof\ZitadelProofCheckerInterface;
 use Zitadel\Auth\Proof\ZitadelProofSenderInterface;
 use Zitadel\Auth\Proxy\ZitadelHostedProxy;
+use Zitadel\Auth\Resource\ZitadelLocalVerifier;
 use Zitadel\Auth\Resource\ZitadelProtectedResource;
 use Zitadel\Auth\Resource\ZitadelVerifiers;
 use Zitadel\Auth\Session\ZitadelCookieSession;
@@ -97,15 +98,18 @@ final class ZitadelAuth
     /** The proof of each call with a token: the DPoP sender, else the `proofSender` option. */
     private readonly ?ZitadelProofSenderInterface $proofSender;
 
+    /** @var array<string, ZitadelLocalVerifier> the verifiers of other issuers */
+    private array $named = [];
+
     public function __construct(
         public readonly ZitadelAuthConfig $config,
-        ZitadelHttp $http,
-        ZitadelCacheInterface $cache,
+        private readonly ZitadelHttp $http,
+        private readonly ZitadelCacheInterface $cache,
         public readonly ZitadelAuthOptions $options = new ZitadelAuthOptions(),
     ) {
         $this->services = new ZitadelServices($http, $options->clock, $options->random, $cache, $options->locker, $options->logger);
         $hosts = [$http->uriFactory->createUri($config->issuer->value)->getHost(), ...$options->allowedPrivateHosts];
-        $this->discovery = new ZitadelDiscovery($config->issuer, $http, $cache, $hosts, $options->serverMetadata);
+        $this->discovery = new ZitadelDiscovery($config->issuer, $http, $cache, $hosts, $options->serverMetadata, $this->services->clock);
         if ($options->credential !== null && $config->clientSecret !== null) {
             throw new ZitadelConfigInvalidException('clientSecret', 'cannot be set together with a credential');
         }
@@ -442,11 +446,14 @@ final class ZitadelAuth
         bool $problemDetails = false,
         array $proofs = [],
     ): ZitadelProtectedResource {
+        // Another issuer has its own keys, and never gets the credential of this application.
+        $other = $issuer !== null && $issuer->value !== $this->config->issuer->value ? $issuer : null;
+
         return new ZitadelProtectedResource(
             $address,
             $issuer ?? $this->config->issuer,
-            $verifier ?? $this->verifiers->local(),
-            $verifier === null ? $this->verifiers->remote() : null,
+            $verifier ?? ($other === null ? $this->verifiers->local() : $this->verifierOf($other)),
+            $verifier === null && $other === null ? $this->verifiers->remote() : null,
             $scopes,
             $roles,
             $callers,
@@ -454,6 +461,26 @@ final class ZitadelAuth
             $audiences,
             $tokenType,
             $proofs,
+        );
+    }
+
+    private function verifierOf(ZitadelIssuer $issuer): ZitadelLocalVerifier
+    {
+        return $this->named[$issuer->value] ??= $this->localVerifierOf($issuer);
+    }
+
+    private function localVerifierOf(ZitadelIssuer $issuer): ZitadelLocalVerifier
+    {
+        $hosts = [$this->http->uriFactory->createUri($issuer->value)->getHost(), ...$this->options->allowedPrivateHosts];
+        $discovery = new ZitadelDiscovery($issuer, $this->http, $this->cache, $hosts);
+        $algorithms = $this->options->algorithms === [] ? ZitadelStandardAlgorithms::all() : $this->options->algorithms;
+
+        return new ZitadelLocalVerifier(
+            new ZitadelKeySet($discovery, $this->http, $this->cache, $this->options->allowedPrivateHosts),
+            $this->options->dialect,
+            $this->options->clock,
+            $algorithms,
+            $this->config->leewaySeconds(),
         );
     }
 

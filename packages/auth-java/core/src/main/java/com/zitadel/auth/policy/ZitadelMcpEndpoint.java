@@ -696,7 +696,13 @@ public final class ZitadelMcpEndpoint {
     }
 
     private static String ownerOf(ZitadelPrincipal principal) {
-        return principal == null ? "anonymous" : principal.kind().wire() + ":" + principal.id().value();
+        if (principal == null) {
+            return "anonymous";
+        }
+        var claims = principal.claims();
+        String client = claims.text("client_id") == null ? claims.text("azp") : claims.text("client_id");
+        return Json.write(java.util.Arrays.asList(principal.kind().wire(), claims.text("iss"), client,
+                principal.id().value()));
     }
 
     private ZitadelHttpResponse checkSession(String session, ZitadelPrincipal principal) {
@@ -856,7 +862,18 @@ public final class ZitadelMcpEndpoint {
     }
 
     private static ZitadelHttpResponse unavailable(ZitadelErrorCode code) {
-        return ZitadelRefuse.of(503, code, List.of(), Map.of("retry-after", "5"), false, null).toResponse();
+        return retryLater(503, code);
+    }
+
+    private ZitadelHttpResponse proofRetryLater(int status, ZitadelErrorCode code) {
+        if (span.get() != null) {
+            span.get().put(ZitadelAttributes.ERROR_CODE, code.wire());
+        }
+        return retryLater(status, code);
+    }
+
+    private static ZitadelHttpResponse retryLater(int status, ZitadelErrorCode code) {
+        return ZitadelRefuse.of(status, code, List.of(), Map.of("retry-after", "5"), false, null).toResponse();
     }
 
     private ZitadelHttpResponse checkProofs(ZitadelHttpRequest request, String scheme, ZitadelPrincipal principal,
@@ -874,7 +891,7 @@ public final class ZitadelMcpEndpoint {
         if (refused == null) {
             return null;
         }
-        return refused.status() == 503 ? unavailable(refused.code())
+        return refused.status() != 401 ? proofRetryLater(refused.status(), refused.code())
                 : refuse(401, refused.code(), refused.name(), null, scheme, false);
     }
 

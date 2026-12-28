@@ -173,7 +173,7 @@ api, err := a.Resource("https://api.example.com", resource.WithProofs(checker))
 DPoP (RFC 9449) is the standard form of the same idea. The token is bound to a key, and every request carries a proof that is signed with that key. Read `docs/stolen-token-protection.md` before you use it.
 
 ```go
-a, err := auth.New(cfg, auth.WithDPoP(signer)) // ES256 or EdDSA: token requests and token.Client send proofs
+a, err := auth.New(cfg, auth.WithDPoP(signer)) // ES256 or EdDSA: token, introspection and revocation requests and token.Client send proofs
 ```
 
 ```go
@@ -183,6 +183,8 @@ if err != nil {
 }
 api, err := a.Resource("https://api.example.com", resource.WithProofs(dpop))
 ```
+
+One user and client can hold 5000 unexpired proofs, set with `WithMaxProofsPerUser`. The next proof gets 429 `proof_limit_reached`. A store of your own implements `AddWithinLimit` of `ZitadelCache` in one atomic step.
 
 A call from Zitadel to your application is checked with a webhook verifier.
 

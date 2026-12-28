@@ -1,6 +1,7 @@
 package jose_test
 
 import (
+	"bytes"
 	"context"
 	"crypto/rsa"
 	"encoding/json"
@@ -212,7 +213,10 @@ func TestAKeySetAnswerWithoutKeysKeepsTheKeys(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, answer := range []string{`{}`, `null`, `{"keys":null}`, `{"error":"x"}`} {
+	for _, answer := range []string{
+		`{}`, `null`, `{"keys":null}`, `{"error":"x"}`, `{"keys":[]}`, `{"keys":[{"kty":"new"}]}`,
+		`{"keys":[{"kty":"EC","use":"enc"}]}`, signOnly(t),
+	} {
 		var broken atomic.Bool
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			if broken.Load() {
@@ -225,8 +229,14 @@ func TestAKeySetAnswerWithoutKeysKeepsTheKeys(t *testing.T) {
 		address, _ := url.Parse(server.URL)
 		var seconds atomic.Int64
 		clock := func() time.Time { return time.Unix(1000+seconds.Load(), 0) }
-		set := jose.NewKeySet(server.Client(), address, port.NewMemoryCache(clock, 10), clock)
+		shared := port.NewMemoryCache(clock, 10)
+		set := jose.NewKeySet(server.Client(), address, shared, clock)
 		if _, err := set.Keys(t.Context(), "k1", jose.ES256); err != nil {
+			t.Fatal(err)
+		}
+		cacheKey := "zitadel:keys:" + address.String()
+		stored, _, err := shared.Get(t.Context(), cacheKey)
+		if err != nil {
 			t.Fatal(err)
 		}
 		broken.Store(true)
@@ -236,6 +246,25 @@ func TestAKeySetAnswerWithoutKeysKeepsTheKeys(t *testing.T) {
 		}
 		if _, err := set.Keys(t.Context(), "k1", jose.ES256); err != nil {
 			t.Error(answer, err)
+		}
+		if kept, _, err := shared.Get(t.Context(), cacheKey); err != nil || !bytes.Equal(kept, stored) {
+			t.Error("the shared cache changed", answer, err)
+		}
+		empty := port.NewMemoryCache(clock, 10)
+		first := jose.NewKeySet(server.Client(), address, empty, clock)
+		if err := first.Load(t.Context()); !errors.Is(err, failure.CodeServerUnavailable) {
+			t.Error("first load", answer, err)
+		}
+		if _, found, err := empty.Get(t.Context(), cacheKey); err != nil || found {
+			t.Error("cached", answer, err)
+		}
+		broken.Store(false)
+		seeded := port.NewMemoryCache(clock, 10)
+		if err := seeded.Put(t.Context(), cacheKey, []byte(answer), time.Minute); err != nil {
+			t.Fatal(err)
+		}
+		if err := jose.NewKeySet(server.Client(), address, seeded, clock).Load(t.Context()); err != nil {
+			t.Error("seeded", answer, err)
 		}
 	}
 }
@@ -268,5 +297,93 @@ func TestAPublishedKeyWithAnAlgorithmThatIsNoTextIsSkipped(t *testing.T) {
 	set := jose.NewKeySet(server.Client(), address, port.NewMemoryCache(time.Now, 10), time.Now)
 	if _, err := set.Keys(t.Context(), "k1", jose.ES256); err == nil {
 		t.Fatal("the key was used")
+	}
+}
+
+// signOnly is a key set whose one key must not verify.
+func signOnly(t *testing.T) string {
+	t.Helper()
+	body, err := json.Marshal(map[string]any{"keys": []any{withOps(t, "no", []string{"sign"})}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(body)
+}
+
+func withOps(t *testing.T, id identifier.ZitadelKeyID, ops []string) map[string]any {
+	t.Helper()
+	signer, err := jose.FromCryptoSigner(ecKey(t), jose.ES256, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := jose.MarshalJWK(signer.PublicKey())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var members map[string]any
+	if err := json.Unmarshal(raw, &members); err != nil {
+		t.Fatal(err)
+	}
+	if ops != nil {
+		members["key_ops"] = ops
+	}
+	return members
+}
+
+func TestAPublishedKeyWhoseKeyOpsLackVerifyIsSkipped(t *testing.T) {
+	t.Parallel()
+	keys := []any{withOps(t, "no", []string{"sign"}), withOps(t, "yes", []string{"verify"}), withOps(t, "plain", nil)}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{"keys": keys})
+	}))
+	defer server.Close()
+	address, _ := url.Parse(server.URL)
+	set := jose.NewKeySet(server.Client(), address, port.NewMemoryCache(time.Now, 10), time.Now)
+	found, err := set.Keys(t.Context(), "", jose.ES256)
+	if err != nil || len(found) != 2 {
+		t.Fatal(found, err)
+	}
+}
+
+type downCache struct{}
+
+func (downCache) Get(context.Context, string) ([]byte, bool, error) {
+	return nil, false, errors.New("down")
+}
+
+func (downCache) Put(context.Context, string, []byte, time.Duration) error {
+	return errors.New("down")
+}
+
+func (downCache) AddIfAbsent(context.Context, string, time.Duration) (bool, error) {
+	return false, errors.New("down")
+}
+
+func (downCache) AddWithinLimit(context.Context, string, time.Duration, port.ZitadelQuota) (port.ZitadelAddOutcome, error) {
+	var none port.ZitadelAddOutcome
+	return none, errors.New("down")
+}
+
+func TestKeySetWithAFailingCache(t *testing.T) {
+	t.Parallel()
+	signer, err := jose.FromCryptoSigner(ecKey(t), jose.ES256, "k1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	jwk, err := jose.MarshalJWK(signer.PublicKey())
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{"keys": []any{json.RawMessage(jwk)}})
+	}))
+	defer server.Close()
+	address, err := url.Parse(server.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	set := jose.NewKeySet(server.Client(), address, downCache{}, time.Now)
+	if _, err := set.Keys(t.Context(), "k1", jose.ES256); err != nil {
+		t.Fatal(err)
 	}
 }

@@ -68,6 +68,10 @@ describe("instrument", () => {
     await cache.get("zitadel:token:x");
     await cache.addIfAbsent("zitadel:replay:webhook:x", 60);
     await cache.addIfAbsent("zitadel:replay:webhook:x", 60);
+    const quota = { owner: "alice", limit: 1 };
+    await cache.addWithinLimit("zitadel:replay:dpop:x", 60, quota);
+    await cache.addWithinLimit("zitadel:replay:dpop:x", 60, quota);
+    await cache.addWithinLimit("zitadel:replay:dpop:y", 60, quota);
     telemetry[Symbol.dispose]();
     await cache.get("zitadel:token:x");
     expect(counts).toEqual([
@@ -78,6 +82,10 @@ describe("instrument", () => {
       {
         name: "zitadel.auth.proofs.repeated",
         attributes: { "zitadel.proof.kind": "webhook" },
+      },
+      {
+        name: "zitadel.auth.proofs.repeated",
+        attributes: { "zitadel.proof.kind": "dpop" },
       },
     ]);
   });

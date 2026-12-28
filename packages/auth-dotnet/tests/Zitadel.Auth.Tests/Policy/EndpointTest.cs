@@ -1603,6 +1603,16 @@ public class EndpointTest
             return gate;
         }
 
+        [Fact]
+        public async Task RefusesAnotherClientOfTheSameUser()
+        {
+            static JsonObject As(string client) => new() { ["sub"] = "alice", ["client_id"] = client };
+            var gate = await Opened(As("first"));
+            Assert.Equal(200, await Ping(gate, As("first")));
+            Assert.Equal(404, await Ping(gate, As("second")));
+            Assert.Equal(200, await Ping(gate, As("first")));
+        }
+
         private sealed class Down : IZitadelCache
         {
             private readonly ZitadelMemoryCache _inner = new();
@@ -1622,6 +1632,9 @@ public class EndpointTest
             }
             public ValueTask<bool> AddIfAbsentAsync(string key, TimeSpan life, CancellationToken cancellationToken = default) =>
                 _inner.AddIfAbsentAsync(key, life, cancellationToken);
+
+            public ValueTask<ZitadelAddOutcome> AddWithinLimitAsync(string key, TimeSpan life, ZitadelQuota quota, CancellationToken cancellationToken = default) =>
+                _inner.AddWithinLimitAsync(key, life, quota, cancellationToken);
         }
 
         [Fact]
@@ -1947,7 +1960,7 @@ public class EndpointTest
         public ZitadelSealer Sealer { get; } = new([ZitadelSecret.From(ZitadelFakeUser.TestSecret)]);
 
         public Billing(bool checker = true, bool allowBearer = true, bool nonce = false,
-            Func<ZitadelMcpEndpointOptions, ZitadelMcpEndpointOptions>? change = null)
+            Func<ZitadelMcpEndpointOptions, ZitadelMcpEndpointOptions>? change = null, int maxProofsPerUser = 5000)
         {
             var server = new FakeMcpServer();
             server.Tools.AddRange(
@@ -1962,7 +1975,7 @@ public class EndpointTest
                 {
                     Proofs = checker
                         ? [new ZitadelDPoPChecker(new ZitadelReplayGuard(new ZitadelMemoryCache(clock: clock)),
-                            nonce: nonce ? Sealer : null, allowBearer: allowBearer, clock: clock)]
+                            nonce: nonce ? Sealer : null, allowBearer: allowBearer, clock: clock, maxProofsPerUser: maxProofsPerUser)]
                         : [],
                 };
                 return change?.Invoke(options) ?? options;
@@ -2016,6 +2029,17 @@ public class EndpointTest
             Assert.Equal(status, answer.Status);
             Assert.Contains(says, answer.Text);
             if (not.Length > 0) Assert.DoesNotContain(not, answer.Text);
+        }
+
+        [Fact]
+        public async Task Answers429ToAUserWithTooManyUnexpiredProofs()
+        {
+            var app = new Billing(maxProofsPerUser: 1);
+            await app.CallAsync("DPoP", "bound", "plain");
+            var answer = await app.CallAsync("DPoP", "bound", "plain");
+            Assert.Equal(429, answer.Status);
+            Assert.Equal("5", answer.Header("retry-after"));
+            Assert.Equal("", answer.Header("www-authenticate"));
         }
 
         [Fact]

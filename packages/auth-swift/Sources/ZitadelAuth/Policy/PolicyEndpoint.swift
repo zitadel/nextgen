@@ -113,7 +113,13 @@ private func roleMatches(_ access: ZitadelPolicy, _ principal: ZitadelPrincipal)
 }
 
 private func ownerOf(_ principal: ZitadelPrincipal?) -> String {
-    principal.map { "\($0.kind.rawValue):\($0.id.value)" } ?? "anonymous"
+    guard let principal else { return "anonymous" }
+    let claims = principal.claims
+    let client = claims["client_id"]?.string ?? claims["azp"]?.string
+    return ZitadelJSON.array([
+        .string(principal.kind.rawValue), claims["iss"] ?? .null, client.map(ZitadelJSON.string) ?? .null,
+        .string(principal.id.value),
+    ]).text()
 }
 
 private func entryOf(_ method: String, _ params: ZitadelJSONObject) -> (list: ZitadelListKind, name: ZitadelJSON?)? {
@@ -605,10 +611,10 @@ public final class ZitadelMcpEndpoint: Sendable {
             token, expecting: ZitadelExpectation(issuer: auth.issuer, audiences: audiences))
     }
 
-    private func unavailable(_ code: ZitadelErrorCode) -> ZitadelHttpResponse {
+    private func unavailable(_ code: ZitadelErrorCode, status: Int = 503) -> ZitadelHttpResponse {
         var headers = ZitadelHeaders()
         headers.set("retry-after", "5")
-        var response = ZitadelRefuse(status: 503, code: code, headers: headers).response
+        var response = ZitadelRefuse(status: status, code: code, headers: headers).response
         response.refusal = code
         return response
     }
@@ -626,8 +632,8 @@ public final class ZitadelMcpEndpoint: Sendable {
                 checkers: options.proofs)
             added.append(contentsOf: binding.headers)
             guard let refused = binding.refusal else { return nil }
-            return refused.status == 503
-                ? unavailable(refused.code)
+            return refused.status != 401
+                ? unavailable(refused.code, status: refused.status)
                 : refuse(401, refused.code, ZitadelChallenge(error: refused.name), scheme)
         } catch {
             return unavailable(.serverUnavailable)

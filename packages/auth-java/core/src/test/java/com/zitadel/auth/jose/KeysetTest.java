@@ -7,7 +7,10 @@ import com.zitadel.auth.failure.ZitadelAuthException;
 import com.zitadel.auth.failure.ZitadelErrorCode;
 import com.zitadel.auth.identifier.ZitadelKeyId;
 import com.zitadel.auth.internal.Json;
+import com.zitadel.auth.port.ZitadelAddOutcome;
+import com.zitadel.auth.port.ZitadelCache;
 import com.zitadel.auth.port.ZitadelHttp;
+import com.zitadel.auth.port.ZitadelQuota;
 import com.zitadel.auth.port.ZitadelHttpResponse;
 import com.zitadel.auth.port.ZitadelMemoryCache;
 import com.zitadel.auth.port.ZitadelServices;
@@ -132,6 +135,76 @@ class KeysetTest {
         }
     }
 
+    private static List<String> unusable() {
+        var jwk = new LinkedHashMap<>(TestKeys.signer().publicKey().jwk());
+        jwk.put("use", "enc");
+        return List.of("{\"keys\":[]}", "{}", Json.write(Map.of("keys", List.of(jwk, Map.of("kty", "new")))),
+                Json.write(Map.of("keys", List.of(withOps("no", "sign")))));
+    }
+
+    private static Map<String, Object> withOps(String kid, String operation) {
+        var jwk = new LinkedHashMap<>(TestKeys.signer().publicKey().jwk());
+        jwk.remove("key_ops");
+        jwk.put("kid", kid);
+        if (operation != null) {
+            jwk.put("key_ops", List.of(operation));
+        }
+        return jwk;
+    }
+
+    @Test
+    void skipsAKeyWhoseKeyOpsLacksVerify() {
+        served.set(Json.write(Map.of("keys",
+                List.of(withOps("no", "sign"), withOps("yes", "verify"), withOps("plain", null)))));
+        var found = set(serving(), new ZitadelMemoryCache(10, clock)).keys(null);
+        assertEquals(List.of("yes", "plain"), found.stream().map(k -> k.keyId().value()).toList());
+    }
+
+    private static final String CACHE_KEY = "zitadel:keys:https://id.example.com/keys";
+
+    @Test
+    void keepsTheKeysForAnAnswerWithoutAUsableKey() {
+        for (String body : unusable()) {
+            served.set(document("k1"));
+            calls.set(0);
+            var shared = new ZitadelMemoryCache(10, clock);
+            var set = set(serving(), shared);
+            set.keys("k1");
+            var stored = shared.get(CACHE_KEY);
+            served.set(body);
+            clock.advance(Duration.ofSeconds(31));
+            for (int i = 0; i < 2; i++) {
+                var error = assertThrows(ZitadelAuthException.class, () -> set.keys("new"), body);
+                assertEquals(ZitadelErrorCode.SERVER_UNAVAILABLE, error.code());
+            }
+            assertTrue(has(set.keys("k1"), "k1"), body);
+            assertEquals(stored, shared.get(CACHE_KEY));
+            assertEquals(2, calls.get());
+        }
+    }
+
+    @Test
+    void failsTheFirstLoadWithoutAUsableKey() {
+        for (String body : unusable()) {
+            served.set(body);
+            var shared = new ZitadelMemoryCache(10, clock);
+            var error = assertThrows(ZitadelAuthException.class, () -> set(serving(), shared).keys(null), body);
+            assertEquals(ZitadelErrorCode.SERVER_UNAVAILABLE, error.code());
+            assertNull(shared.get(CACHE_KEY));
+        }
+    }
+
+    @Test
+    void readsTheServerWhenTheCacheHoldsNoUsableKey() {
+        for (String body : unusable()) {
+            var shared = new ZitadelMemoryCache(10, clock);
+            shared.put(CACHE_KEY, body, 60);
+            calls.set(0);
+            assertTrue(has(set(serving(), shared).keys("k1"), "k1"), body);
+            assertEquals(1, calls.get());
+        }
+    }
+
     @Test
     void keySetUnavailable() {
         var set = set((request, timeout) -> ZitadelHttpResponse.of(500), new ZitadelMemoryCache(10, clock));
@@ -171,5 +244,35 @@ class KeysetTest {
                 assertTrue(has(set.keys(id), id), first.toString());
             }
         }
+    }
+
+    private static final class FailingCache implements ZitadelCache {
+        @Override
+        public String get(String key) {
+            throw new IllegalStateException("down");
+        }
+
+        @Override
+        public void put(String key, String value, long lifeSeconds) {
+            throw new IllegalStateException("down");
+        }
+
+        @Override
+        public boolean addIfAbsent(String key, long lifeSeconds) {
+            throw new IllegalStateException("down");
+        }
+
+        @Override
+        public ZitadelAddOutcome addWithinLimit(String key, long lifeSeconds, ZitadelQuota quota) {
+            throw new IllegalStateException("down");
+        }
+    }
+
+    @Test
+    void keySetLoadWithAFailingCache() {
+        served.set(document("k1"));
+        var set = new ZitadelKeySet("https://id.example.com/keys",
+                ZitadelServices.builder().http(serving()).cache(new FailingCache()).clock(clock).build());
+        assertTrue(has(set.keys("k1"), "k1"));
     }
 }

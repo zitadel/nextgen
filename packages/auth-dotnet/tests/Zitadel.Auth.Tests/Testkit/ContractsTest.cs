@@ -104,6 +104,9 @@ public class ContractsTest
             public ValueTask PutAsync(string key, string value, TimeSpan life, CancellationToken cancellationToken = default) =>
                 _inner.PutAsync(key, value, life, cancellationToken);
             public ValueTask<bool> AddIfAbsentAsync(string key, TimeSpan life, CancellationToken cancellationToken = default) => new(true);
+
+            public ValueTask<ZitadelAddOutcome> AddWithinLimitAsync(string key, TimeSpan life, ZitadelQuota quota, CancellationToken cancellationToken = default) =>
+                new(ZitadelAddOutcome.Added);
         }
 
         private sealed class PassesAll : IZitadelGuard

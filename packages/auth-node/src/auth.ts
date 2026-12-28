@@ -18,8 +18,9 @@ import type {
   ZitadelProjectId,
   ZitadelResourceUrl,
   ZitadelTeamId,
+  ZitadelIssuer,
 } from "./identifier/identifier.ts";
-import { ZitadelKeySet } from "./jose/keyset.ts";
+import { moveKeys, ZitadelKeySet } from "./jose/keyset.ts";
 import { ZitadelTokenClient, ZitadelTokenRenewer } from "./grant/grant.ts";
 import type { ZitadelGuard } from "./guard/guard.ts";
 import { ZitadelGuards } from "./guard/guards.ts";
@@ -135,6 +136,7 @@ export class ZitadelAuth {
   readonly credential: ZitadelCredential;
   readonly #discovery: ZitadelDiscovery;
   readonly #keys: (options?: ZitadelCallOptions) => Promise<Pick<ZitadelKeySet, "keys">>;
+  readonly #verifierFor: (issuer: ZitadelIssuer) => ZitadelTokenVerifier;
   #login: ZitadelLogin | undefined;
   #source: ZitadelUserSessionSource | undefined;
   readonly #web:
@@ -156,21 +158,42 @@ export class ZitadelAuth {
     this.services = services;
     this.dialect = dialect;
     this.#discovery = new ZitadelDiscovery(this.services);
-    let keySet: ZitadelKeySet | undefined;
-    const given = options.signingKeys;
-    this.#keys = async (call) => {
-      if (given !== undefined) {
-        return { keys: async () => given };
-      }
-      if (keySet === undefined) {
-        const { keysUrl } = await this.metadata(call);
+    // The keys that there are stay in use while the metadata cannot be read, and until a new
+    // address has returned a usable set.
+    const keysOf = (metadata: (call?: ZitadelCallOptions) => Promise<ZitadelServerMetadata>) => {
+      let keySet: ZitadelKeySet | undefined;
+      let keySetUrl: string | undefined;
+      return async (call?: ZitadelCallOptions) => {
+        let keysUrl: string | undefined;
+        try {
+          ({ keysUrl } = await metadata(call));
+        } catch (cause) {
+          // Without metadata the keys that there are stay in use.
+          const refused = cause instanceof ZitadelAuthError && cause.code !== "server_unavailable";
+          if (keySet === undefined || refused) {
+            throw cause;
+          }
+          return keySet;
+        }
         if (keysUrl === undefined) {
           throw new ZitadelAuthError("server_refused", {});
         }
-        keySet ??= new ZitadelKeySet(keysUrl, this.services);
-      }
-      return keySet;
+        if (keySet === undefined || keySetUrl !== keysUrl) {
+          const next = new ZitadelKeySet(keysUrl, this.services);
+          if (keySet !== undefined) {
+            moveKeys(keySet, next);
+          }
+          keySet = next;
+          keySetUrl = keysUrl;
+        }
+        return keySet;
+      };
     };
+    const given = options.signingKeys;
+    this.#keys =
+      given === undefined
+        ? keysOf((call) => this.metadata(call))
+        : async () => ({ keys: async () => given });
     this.credential = credential;
     const metadata = (call?: ZitadelCallOptions): Promise<ZitadelServerMetadata> =>
       this.metadata(call);
@@ -206,18 +229,33 @@ export class ZitadelAuth {
       },
       projectScopes: (projects) => this.dialect.scopes(undefined, undefined, projects),
     });
+    const local = (keys: (call?: ZitadelCallOptions) => Promise<Pick<ZitadelKeySet, "keys">>) =>
+      new ZitadelLocalVerifier({
+        keys,
+        dialect: this.dialect,
+        clock: this.services.clock,
+        leewaySeconds,
+        algorithms: options.algorithms,
+      });
     this.tokenVerifier =
       options.tokenVerifier ??
       new ZitadelTokenFormVerifier(
-        new ZitadelLocalVerifier({
-          keys: this.#keys,
-          dialect: this.dialect,
-          clock: this.services.clock,
-          leewaySeconds,
-          algorithms: options.algorithms,
-        }),
+        local(this.#keys),
         new ZitadelRemoteVerifier(this.tokenClient, { dialect: this.dialect }),
       );
+    // Another issuer has its own keys, and never gets the credential of this application.
+    const named = new Map<ZitadelIssuer, ZitadelTokenVerifier>();
+    this.#verifierFor = (issuer) => {
+      if (issuer === this.config.issuer || options.tokenVerifier !== undefined) {
+        return this.tokenVerifier;
+      }
+      let found = named.get(issuer);
+      if (found === undefined) {
+        found = local(keysOf((call) => this.#discovery.discover(issuer, call)));
+        named.set(issuer, found);
+      }
+      return found;
+    };
     this.permissions = new ZitadelPermissions([
       ...(options.decider ? [options.decider] : []),
       new ZitadelRoleDecider(),
@@ -376,10 +414,11 @@ export class ZitadelAuth {
     address: ZitadelResourceUrl,
     options: ZitadelProtectedResourceOptions = {},
   ): ZitadelProtectedResource {
+    const issuer = options.issuer ?? this.config.issuer;
     return new ZitadelProtectedResource(address, {
       ...options,
-      issuer: options.issuer ?? this.config.issuer,
-      verifier: options.verifier ?? this.tokenVerifier,
+      issuer,
+      verifier: options.verifier ?? this.#verifierFor(issuer),
     });
   }
 

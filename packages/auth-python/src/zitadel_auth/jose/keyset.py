@@ -35,7 +35,9 @@ def _public_keys(text: str) -> tuple[ZitadelPublicKey, ...]:
                     str(jwk.get("crv"))
                 )
             )
-        if name is None or jwk.get("use") == "enc":
+        ops = jwk.get("key_ops", ["verify"])
+        verifies = isinstance(ops, list) and "verify" in ops
+        if name is None or jwk.get("use") == "enc" or not verifies:
             continue
         kid = jwk.get("kid")
         found.append(ZitadelPublicKey(jwk, name, kid if isinstance(kid, str) and kid else None))
@@ -55,6 +57,10 @@ class ZitadelKeySet:
         # Guards the state only, never a read of the cache or the server.
         self._lock = threading.Lock()
         self._pending: threading.Event | None = None
+
+    def _take_over(self, old: ZitadelKeySet) -> None:
+        """Keeps the keys of an old address, as stale keys, until this one returns a usable set."""
+        self._keys = old._keys
 
     def keys(self, key_id: str | None = None) -> tuple[ZitadelPublicKey, ...]:
         with self._lock:
@@ -139,8 +145,8 @@ class ZitadelKeySet:
                 raise OSError(f"status {answer.status}")
             text = answer.body.decode("utf-8")
             keys = _public_keys(text)
-            if not keys and not isinstance(parse_json(text).get("keys"), list):
-                raise ValueError("not a key set")
+            if not keys:
+                raise ValueError("no usable signing key")
             self._keys = keys
             self._read_at = now
             self._failed = None

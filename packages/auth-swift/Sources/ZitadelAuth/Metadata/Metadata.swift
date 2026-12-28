@@ -50,16 +50,48 @@ public struct ZitadelServerMetadata: Sendable, Equatable {
     }
 }
 
+/// Reads and caches the metadata of an issuer. While the server fails for a short time, the old copy is used for
+/// 24 hours at most, and the server is asked again after 30 seconds. An invalid answer is an error.
 public struct ZitadelDiscovery: Sendable {
+    private static let freshSeconds = 3600
+    private static let retrySeconds = 30
+    private static let keptSeconds = 86_400
+
+    private struct Temporary: Error { let error: ZitadelAuthError }
+    private struct Invalid: Error { let error: ZitadelAuthError }
+
     private let services: ZitadelServices
 
     public init(_ services: ZitadelServices) { self.services = services }
 
     public func discover(_ issuer: String) async throws -> ZitadelServerMetadata {
         let key = "zitadel:metadata:\(issuer)"
-        if let cached = try await services.cache.get(key) {
-            return try ZitadelServerMetadata.parse(try ZitadelJSON.parse(cached), issuer: issuer)
+        var old: ZitadelServerMetadata?
+        if let cached = (try? await services.cache.get(key)) ?? nil,
+            let entry = (try? ZitadelJSON.parse(cached))?.object,
+            let until = entry["until"]?.int, let document = entry["document"],
+            let found = try? ZitadelServerMetadata.parse(document, issuer: issuer)
+        {
+            if until > services.seconds { return found }
+            old = found
         }
+        if let old {
+            let added = try? await services.cache.addIfAbsent(
+                "zitadel:metadata-retry:\(issuer)", lifeSeconds: Self.retrySeconds)
+            if added == false { return old }
+        }
+        do {
+            return try await fetch(issuer, key: key)
+        } catch let failure as Temporary {
+            if let old { return old }
+            throw failure.error
+        } catch let failure as Invalid {
+            if old != nil { try? await services.cache.put(key, "{}", lifeSeconds: 1) }
+            throw failure.error
+        }
+    }
+
+    private func fetch(_ issuer: String, key: String) async throws -> ZitadelServerMetadata {
         guard let url = ZitadelURL(issuer) else { throw ZitadelAuthError.config("issuer") }
         services.observe("metadata.fetch")
         let base = issuer.hasSuffix("/") ? String(issuer.dropLast()) : issuer
@@ -72,25 +104,35 @@ public struct ZitadelDiscovery: Sendable {
         var down = false
         for address in addresses {
             let response: ZitadelHttpResponse
-            var document: ZitadelJSON?
             do {
                 response = try await services.send(
                     ZitadelHttpRequest(url: address, headers: ["accept": "application/json"]))
-                if response.ok {
-                    guard response.body.count <= 1_048_576 else { throw ZitadelReason("the answer is too large") }
-                    document = try ZitadelJSON.parse(response.body)
-                }
             } catch {
                 try Task.checkCancellation()
-                throw ZitadelAuthError(.serverUnavailable, cause: error)
+                throw Temporary(error: ZitadelAuthError(.serverUnavailable, cause: error))
             }
-            if let document {
-                let metadata = try ZitadelServerMetadata.parse(document, issuer: issuer)
-                try await services.cache.put(key, document.text(), lifeSeconds: 3600)
+            if response.ok {
+                let document: ZitadelJSON
+                do {
+                    guard response.body.count <= 1_048_576 else { throw ZitadelReason("the answer is too large") }
+                    document = try ZitadelJSON.parse(response.body)
+                } catch {
+                    throw Invalid(error: ZitadelAuthError(.serverUnavailable, cause: error))
+                }
+                let metadata: ZitadelServerMetadata
+                do {
+                    metadata = try ZitadelServerMetadata.parse(document, issuer: issuer)
+                } catch let error as ZitadelAuthError {
+                    throw Invalid(error: error)
+                }
+                try? await services.cache.put(
+                    key, "{\"until\":\(services.seconds + Self.freshSeconds),\"document\":\(document.text())}",
+                    lifeSeconds: Self.keptSeconds)
                 return metadata
             }
-            down = down || response.status >= 500
+            down = down || response.status >= 500 || response.status == 429
         }
-        throw ZitadelAuthError(down ? .serverUnavailable : .serverRefused)
+        if down { throw Temporary(error: ZitadelAuthError(.serverUnavailable)) }
+        throw Invalid(error: ZitadelAuthError(.serverRefused))
     }
 }

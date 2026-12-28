@@ -379,7 +379,7 @@ The builder `ZitadelAuth::builder(config)` has these options.
 | `mfa_acr_values` | `acr` values that count as MFA | `mfa` |
 | `allowed_private_hosts` | Hosts that can resolve to a private address, for development | none |
 | `server_metadata` | Addresses of the server, instead of discovery | discovery |
-| `dpop` | Signer of DPoP proofs on token requests, ES256 or EdDSA | none |
+| `dpop` | Signer of DPoP proofs on token, introspection and revocation requests, ES256 or EdDSA | none |
 | `signing_keys` | Signing keys, instead of `jwks_uri` | `jwks_uri` |
 | `decorator` | Wraps the parts after all settings | none |
 | `projects` | Projects that the tokens of a login must name | none |
@@ -398,7 +398,7 @@ Other builders have their own options.
 | `ZitadelWebhookVerifier::new` | `tolerance` (default 5 minutes), `body_limit` (default 1 MiB), `replay_guard` (in memory by default), `without_replay_guard`, `decrypter` (a body that is not encrypted is then refused) |
 | `ZitadelHttpSignatureSender`, `ZitadelHttpSignatureChecker` | `clock`, `tag`, `max_age` (default 1 minute), `replay_guard` |
 | `ZitadelDPoPSender` | `clock` |
-| `ZitadelDPoPChecker` | `algorithms`, `window` (default 5 minutes), `nonce`, `allow_bearer` |
+| `ZitadelDPoPChecker` | `algorithms`, `window` (default 5 minutes), `nonce`, `allow_bearer`, `max_proofs_per_user` (default 5000) |
 | `auth.guards().reject()` | `tokens`, `callers`, `proofs` |
 
 The other parts are in [docs/](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/docs/getting-started.md): tokens of the application itself, [stolen token protection](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/docs/stolen-token-protection.md) (DPoP and RFC 9421), [your own implementations](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/docs/own-implementations.md), [standards](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/docs/standards.md) and [errors](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/docs/errors.md).

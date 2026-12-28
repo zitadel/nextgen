@@ -33,6 +33,14 @@ public sealed class ZitadelKeySet
         _services = services;
     }
 
+    /// <summary>Keeps the keys of an old address, as stale keys, until this one returns a usable set.</summary>
+    internal void TakeOver(ZitadelKeySet old)
+    {
+        lock (old._gate) _keys = old._keys;
+    }
+
+    internal string Url => _url;
+
     public async ValueTask<IReadOnlyList<ZitadelPublicKey>> KeysAsync(string? keyId = null)
     {
         if (_fixed is not null) return _fixed;
@@ -97,7 +105,8 @@ public sealed class ZitadelKeySet
             var (response, text) = await _services.SendAsync(request, default).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode) throw new HttpRequestException($"status {(int)response.StatusCode}");
             if (text.StartsWith('\uFEFF')) text = text[1..];
-            var keys = Parse(text) ?? throw new InvalidDataException("not a key set");
+            var keys = Parse(text);
+            if (keys is null or { Count: 0 }) throw new InvalidDataException("no usable signing key");
             lock (_gate)
             {
                 _keys = keys;
@@ -139,6 +148,8 @@ public sealed class ZitadelKeySet
                 _ => null,
             });
             if (name is null || Jwk.Text(jwk, "use") == "enc" || (jwk["alg"] is not null && Jwk.Text(jwk, "alg") is null)) continue;
+            if (jwk.TryGetPropertyValue("key_ops", out var ops) && !(ops is JsonArray allowed
+                && allowed.Any(op => op is JsonValue value && value.TryGetValue<string>(out var text) && text == "verify"))) continue;
             var kid = Jwk.Text(jwk, "kid");
             found.Add(new((JsonObject)jwk.DeepClone(), name, string.IsNullOrEmpty(kid) ? null : ZitadelKeyId.From(kid)));
         }

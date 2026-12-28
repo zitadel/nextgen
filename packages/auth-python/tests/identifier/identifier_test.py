@@ -18,3 +18,15 @@ def test_ResourceURLAudienceKeepsText() -> None:
     address = "https://api.example.com"
     assert str(ids.ZitadelResourceUrl.from_string(address)) == address
     assert str(ids.ZitadelAudience.from_string(address + "/")) == address + "/"
+
+
+@pytest.mark.parametrize("kind", [ids.ZitadelIssuer, ids.ZitadelResourceUrl])
+@pytest.mark.parametrize(
+    "address",
+    ["https://user:s3cret@a.example", "https://user@a.example/x", "https://@a.example"],
+)
+def test_RefusesUserInfo(kind: type[str], address: str) -> None:
+    with pytest.raises(ZitadelAuthError) as refused:
+        kind.from_string(address)  # type: ignore[attr-defined]
+    assert "s3cret" not in str(refused.value)
+    assert kind.from_string("https://a.example/@x") == "https://a.example/@x"  # type: ignore[attr-defined]

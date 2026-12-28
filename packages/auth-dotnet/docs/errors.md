@@ -14,6 +14,7 @@ Every error is a `ZitadelAuthException` with a `Code`, `Temporary` and `HttpStat
 | `login_required` | 401 | no | There is no session, or it ended. loginUrl starts a new login |
 | `permission_missing` | 403 | no | The caller lacks a scope, a role or a team, the caller is of the wrong kind, or the decider said no |
 | `proof_invalid` | 401 | no | A DPoP proof or an HTTP signature does not match the token or the request |
+| `proof_limit_reached` | 429 | yes | One user and client sent too many proofs |
 | `proof_repeated` | 401 | no | A proof or a message was already used |
 | `renewal_refused` | 500 | no | ZITADEL refused the renewal of a session. ZITADEL v4 sends invalid_request for this, and the library treats it like invalid_grant |
 | `server_refused` | 502 | no | The server refused a standard that the application uses, such as PAR or a client credential, or its metadata lacks a required address. The library never retries with less security |

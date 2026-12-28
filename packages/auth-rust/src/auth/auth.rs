@@ -17,7 +17,9 @@ use crate::guard::{
 };
 use crate::hosted::ZitadelHostedProxy;
 use crate::identifier::{ZitadelResourceUrl, ZitadelScope, ZitadelUserId};
-use crate::jose::{ZitadelAlgorithm, ZitadelKeySet, ZitadelSigner, ZitadelStandardAlgorithms};
+use crate::jose::{
+    Keys, ZitadelAlgorithm, ZitadelKeySet, ZitadelSigner, ZitadelStandardAlgorithms,
+};
 use crate::login::{LoginParts, WebLoginParts, ZitadelAttemptCookie, ZitadelLogin};
 use crate::logout::{
     LogoutParts, ZitadelBackChannelReceiver, ZitadelLogout, ZitadelLogoutReceiver,
@@ -248,7 +250,7 @@ impl ZitadelAuthBuilder {
             (None, Some(proof)) => client = client.proof_sender(proof),
             (None, None) => {}
         }
-        let keys = Arc::new(tokio::sync::OnceCell::new_with(
+        let keys = Arc::new(Keys::new(
             (!self.signing_keys.is_empty()).then(|| ZitadelKeySet::fixed(self.signing_keys)),
         ));
         let leeway = config.leeway.as_secs();
@@ -391,7 +393,7 @@ struct WebParts {
     client_id: crate::identifier::ZitadelClientId,
     leeway: u64,
     discovery: ZitadelDiscovery,
-    keys: Arc<tokio::sync::OnceCell<ZitadelKeySet>>,
+    keys: Arc<Keys>,
     algorithms: Vec<Arc<dyn ZitadelAlgorithm>>,
     client: ZitadelTokenClient,
     renewer: ZitadelTokenRenewer,

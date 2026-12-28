@@ -14,6 +14,7 @@ Every exception of the library implements `ZitadelAuthExceptionInterface` and ex
 | `login_required` | `ZitadelLoginRequiredException` (with `loginUrl`) | No |
 | `permission_missing` | `ZitadelPermissionMissingException` | No |
 | `proof_invalid` | `ZitadelProofInvalidException` | No |
+| `proof_limit_reached` | `ZitadelProofLimitReachedException` | Yes |
 | `proof_repeated` | `ZitadelProofRepeatedException` | No |
 | `renewal_refused` | `ZitadelRenewalRefusedException` | No |
 | `server_refused` | `ZitadelServerRefusedException` | No |
@@ -56,7 +57,7 @@ function callback(
 }
 ```
 
-The routes answer with a problem body that holds the `code`. `ZitadelErrorCode::httpStatus()` gives the status: for example 400 for a bad callback, 403 for a refused login and 502 for `server_refused`. Routes, guards and the session middleware answer 503 with `Retry-After` for temporary errors.
+The routes answer with a problem body that holds the `code`. `ZitadelErrorCode::httpStatus()` gives the status: for example 400 for a bad callback, 403 for a refused login and 502 for `server_refused`. Routes, guards and the session middleware answer 503 with `Retry-After` for temporary errors. For `proof_limit_reached`, which means that one user and client sent too many proofs, the answer is 429.
 
 ## Error bodies
 

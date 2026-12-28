@@ -27,3 +27,7 @@ byte[] body = verifier.verify(request);
 `verify` checks the signature and the age. It refuses a second delivery of the same call with a guard in the memory of the process. With several servers, give `ZitadelWebhookVerifier.Options` a `ZitadelReplayGuard` of a shared cache. `replayProtection` set to false turns the check off. With a `decrypter`, a body that is not encrypted is refused.
 
 See [example](../examples/api).
+
+## Server metadata
+
+The library keeps the server metadata for one hour. If a refresh fails for a short time (no connection, time limit, status 429 or 5xx), it uses the old copy, for up to 24 hours after the last good fetch, and asks again after 30 seconds. An invalid answer, such as another issuer, is an error and drops the old copy.

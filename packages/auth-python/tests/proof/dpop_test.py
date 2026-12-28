@@ -11,7 +11,7 @@ from zitadel_auth.credential.token import ZitadelAccessToken, ZitadelSecret
 from zitadel_auth.failure.failure import ZitadelAuthError, ZitadelChallenge
 from zitadel_auth.internal.text import b64url, to_json
 from zitadel_auth.jose.jose import ZitadelJwt, ZitadelPemSigner
-from zitadel_auth.port.port import ZitadelMemoryCache
+from zitadel_auth.port.port import ZitadelAddOutcome, ZitadelMemoryCache, ZitadelQuota
 from zitadel_auth.port.web import Headers, Request
 from zitadel_auth.proof import dpop
 from zitadel_auth.proof.dpop import ZitadelDPoPChecker, ZitadelDPoPSender
@@ -689,6 +689,75 @@ def test_AProofWorksOnce() -> None:
     assert raised.value.code == "proof_repeated"
 
 
+def _limit_check(checker, sender, token, claims, method="GET"):  # type: ignore[no-untyped-def]
+    out = sender.prove(Request(_URL), token)
+    checker.check(Request(_URL, method, out.headers), claims)
+
+
+def test_AUserHoldsALimitedNumberOfProofs_refuses_the_next_proof_of_that_user_and_client_only() -> (
+    None
+):
+    _, sender, checker, token, claims = _dpop(max_proofs_per_user=1)
+    alice = {**claims, "sub": "alice", "client_id": "web"}
+    used = sender.prove(Request(_URL), token)
+    checker.check(used, alice)
+    with pytest.raises(ZitadelAuthError) as raised:
+        _limit_check(checker, sender, token, alice)
+    assert (raised.value.code, raised.value.http_status) == ("proof_limit_reached", 429)
+    with pytest.raises(ZitadelAuthError, match="proof_repeated"):
+        checker.check(used, alice)
+    _limit_check(checker, sender, token, {**alice, "sub": "bob"})
+    _limit_check(checker, sender, token, {**alice, "client_id": "cli"})
+
+
+def test_AUserHoldsALimitedNumberOfProofs_counts_tokens_without_a_subject_against_their_key() -> (
+    None
+):
+    _, sender, checker, token, claims = _dpop(max_proofs_per_user=1)
+    _limit_check(checker, sender, token, claims)
+    with pytest.raises(ZitadelAuthError, match="proof_limit_reached"):
+        _limit_check(checker, sender, token, claims)
+    _limit_check(checker, sender, token, {**claims, "sub": "alice", "client_id": "web"})
+
+
+def test_AUserHoldsALimitedNumberOfProofs_does_not_count_a_refused_proof() -> None:
+    _, sender, checker, token, claims = _dpop(max_proofs_per_user=1)
+    with pytest.raises(ZitadelAuthError, match="proof_invalid"):
+        _limit_check(checker, sender, token, claims, "PUT")
+    _limit_check(checker, sender, token, claims)
+
+
+def test_AUserHoldsALimitedNumberOfProofs_stores_only_the_hash_of_the_owner() -> None:
+    owners: list[str] = []
+
+    class Recording(ZitadelMemoryCache):
+        def add_within_limit(
+            self, key: str, life_seconds: float, quota: ZitadelQuota
+        ) -> ZitadelAddOutcome:
+            owners.append(quota.owner)
+            return "added"
+
+    clock, sender, _, token, claims = _dpop()
+    checker = ZitadelDPoPChecker(ZitadelReplayGuard(Recording()), clock=clock)
+    user = {**claims, "sub": '<a>&/é\u2028\b\x01"\\', "client_id": ""}
+    _limit_check(checker, sender, token, user)
+    raw = '["sub","<a>&/é\u2028\\b\\u0001\\"\\\\",""]'
+    digest = hashlib.sha256(raw.encode()).digest()
+    assert owners == [f"zitadel:replay:owner:{b64url(digest)}"]
+
+
+def test_AUserHoldsALimitedNumberOfProofs_frees_room_when_a_proof_expires() -> None:
+    clock, sender, checker, token, claims = _dpop(max_proofs_per_user=1)
+    _limit_check(checker, sender, token, claims)
+    clock.advance(301)
+    _limit_check(checker, sender, token, claims)
+
+
+def test_AUserHoldsALimitedNumberOfProofs_holds_5000_proofs_by_default() -> None:
+    assert _dpop()[2].max_proofs_per_user == 5000
+    assert _dpop(max_proofs_per_user=7)[2].max_proofs_per_user == 7
+
+
 def test_AProofNeedsOneTokenOfTheDPoPScheme() -> None:
     _, sender, checker, token, claims = _dpop()
     out = sender.prove(Request(_URL), token)
@@ -765,7 +834,9 @@ def test_DPoPTargets_escapes_the_path_as_the_other_libraries_do(address: str, ht
 
 
 class _Down(ZitadelMemoryCache):
-    def add_if_absent(self, key: str, life_seconds: float) -> bool:
+    def add_within_limit(
+        self, key: str, life_seconds: float, quota: ZitadelQuota
+    ) -> ZitadelAddOutcome:
         raise OSError("down")
 
 
@@ -839,8 +910,26 @@ def test_AProofNeedsOneTokenOfTheDPoPScheme_knows_a_checker_of_its_own() -> None
 
 @pytest.mark.parametrize(
     "options",
-    [{"algorithms": ["none"]}, {"algorithms": []}, {"nonce": object()}],
-    ids=["none", "no algorithm", "no sealer"],
+    [
+        {"algorithms": ["none"]},
+        {"algorithms": []},
+        {"nonce": object()},
+        {"max_proofs_per_user": 0},
+        {"max_proofs_per_user": -1},
+        {"max_proofs_per_user": 1.5},
+        {"max_proofs_per_user": float("inf")},
+        {"max_proofs_per_user": float("nan")},
+    ],
+    ids=[
+        "none",
+        "no algorithm",
+        "no sealer",
+        "a limit of no proofs",
+        "a negative limit",
+        "a part of a proof",
+        "an endless limit",
+        "a limit that is no number",
+    ],
 )
 def test_DPoPConfiguration_refuses(options: dict) -> None:
     with pytest.raises(ZitadelAuthError, match="config_invalid"):

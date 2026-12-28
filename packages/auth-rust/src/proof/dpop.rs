@@ -7,7 +7,9 @@ use crate::jose::{
     ZitadelAlgorithm, ZitadelClaims, ZitadelJwt, ZitadelPublicKey, ZitadelSigner,
     ZitadelStandardAlgorithms, ZitadelThumbprint, encode, sha256,
 };
-use crate::port::{ZitadelClock, ZitadelRandom, ZitadelSystemClock, ZitadelSystemRandom};
+use crate::port::{
+    ZitadelClock, ZitadelQuota, ZitadelRandom, ZitadelSystemClock, ZitadelSystemRandom,
+};
 use async_trait::async_trait;
 use bytes::Bytes;
 use http::{HeaderMap, HeaderValue, header};
@@ -23,6 +25,7 @@ const PROOF_TYPE: &str = "dpop+jwt";
 const MAX_WINDOW: Duration = Duration::from_mins(5);
 /// A proof with an RSA key of 4096 bits fits.
 const MAX_PROOF: usize = 4 * 1024;
+const DEFAULT_PROOFS_PER_USER: usize = 5000;
 const NONCE_PURPOSE: &str = "dpop-nonce";
 
 // The error names of RFC 9449.
@@ -86,7 +89,8 @@ impl ZitadelDPoPSender {
 #[async_trait]
 impl ZitadelProofSender for ZitadelDPoPSender {
     /// Returns the request with a `DPoP` header, and with a token also the `Authorization`
-    /// header of the `DPoP` scheme. A token request has no token.
+    /// header of the `DPoP` scheme. Token, introspection and revocation requests pass no
+    /// token.
     async fn prove(
         &self,
         mut request: http::Request<Bytes>,
@@ -254,6 +258,18 @@ fn refused(name: &'static str) -> Box<Refused> {
     refused
 }
 
+/// The owner of a proof: one user and client, as compact JSON. A token without `sub` counts
+/// against its key, so that such tokens do not share one limit.
+fn proof_owner(claims: &ZitadelClaims, thumbprint: &str) -> String {
+    let user = claims
+        .get("sub")
+        .and_then(Value::as_str)
+        .filter(|sub| !sub.is_empty())
+        .map_or(("jkt", thumbprint), |sub| ("sub", sub));
+    let client = claims.get("client_id").and_then(Value::as_str);
+    json!([user.0, user.1, client]).to_string()
+}
+
 /// The `jwk` header, which must be a public key only.
 fn public_key(jwk: Option<&Value>) -> Option<ZitadelPublicKey> {
     let members = jwk?.as_object()?;
@@ -285,6 +301,7 @@ pub struct ZitadelDPoPChecker {
     window: Duration,
     nonce: Option<ZitadelSealer>,
     allow_bearer: bool,
+    max_proofs_per_user: usize,
 }
 
 impl std::fmt::Debug for ZitadelDPoPChecker {
@@ -293,6 +310,7 @@ impl std::fmt::Debug for ZitadelDPoPChecker {
             .field("algorithms", &self.accepted_algorithms())
             .field("window", &self.window)
             .field("allow_bearer", &self.allow_bearer)
+            .field("max_proofs_per_user", &self.max_proofs_per_user)
             .finish_non_exhaustive()
     }
 }
@@ -307,6 +325,7 @@ impl ZitadelDPoPChecker {
             window: MAX_WINDOW,
             nonce: None,
             allow_bearer: false,
+            max_proofs_per_user: DEFAULT_PROOFS_PER_USER,
         }
     }
 
@@ -359,6 +378,25 @@ impl ZitadelDPoPChecker {
     pub fn allow_bearer(mut self) -> Self {
         self.allow_bearer = true;
         self
+    }
+
+    /// The most unexpired proofs that one user and client can hold, by the `sub` and
+    /// `client_id` of the token. A token without `sub` counts against its key. The default
+    /// is 5000.
+    ///
+    /// # Errors
+    /// `config_invalid` for zero.
+    pub fn max_proofs_per_user(mut self, limit: usize) -> Result<Self> {
+        if limit == 0 {
+            return Err(ZitadelAuthError::config_invalid("maxProofsPerUser"));
+        }
+        self.max_proofs_per_user = limit;
+        Ok(self)
+    }
+
+    /// The most unexpired proofs that one user and client can hold.
+    pub fn proofs_per_user(&self) -> usize {
+        self.max_proofs_per_user
     }
 
     pub(crate) fn allows_bearer(&self) -> bool {
@@ -451,7 +489,15 @@ impl ZitadelDPoPChecker {
         // moment at which the proof is fresh.
         let life = Duration::from_secs_f64((self.window.as_secs_f64() - age).max(0.0) + 1.0);
         let once = format!("{}.{id}", thumbprint.as_str());
-        match self.replay.first_use("dpop", &once, life).await {
+        let quota = ZitadelQuota {
+            owner: proof_owner(claims, thumbprint.as_str()),
+            limit: self.max_proofs_per_user,
+        };
+        match self
+            .replay
+            .first_use_within("dpop", &once, life, Some(&quota))
+            .await
+        {
             Ok(()) => Ok(headers),
             Err(error @ ZitadelAuthError::ProofRepeated) => Err(Box::new(Refused {
                 error,

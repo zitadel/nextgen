@@ -104,6 +104,11 @@ private actor AlwaysAdds: ZitadelCache {
     func get(_ key: String) async throws -> String? { nil }
     func put(_ key: String, _ value: String, lifeSeconds: Int) async throws {}
     func addIfAbsent(_ key: String, lifeSeconds: Int) async throws -> Bool { true }
+    func addWithinLimit(_ key: String, lifeSeconds: Int, quota: ZitadelQuota) async throws
+        -> ZitadelAddOutcome
+    {
+        .added
+    }
 }
 
 private final class OpenGuard: ZitadelGuardInterface {
@@ -130,7 +135,7 @@ private func failure(_ one: ZitadelContractCase?) async -> String {
     }
 
     @Test func failsForAnImplementationThatBreaksARule() async {
-        let parallel = zitadelCacheContract { AlwaysAdds() }.last
+        let parallel = zitadelCacheContract { AlwaysAdds() }.first { $0.name == "lets one of 1,000 parallel adds win" }
         #expect(await failure(parallel) == "not exactly one add won")
         #expect(await failure(zitadelGuardContract { OpenGuard() }.first).contains("passes without a caller"))
     }

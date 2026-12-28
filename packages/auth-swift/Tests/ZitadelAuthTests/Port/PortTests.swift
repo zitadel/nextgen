@@ -57,6 +57,47 @@ private let full = "store_unavailable"
     }
 }
 
+@Suite private struct MemoryCacheLimitsAnOwner {
+    private let quota = ZitadelQuota(owner: "alice", limit: 2)
+
+    private func add(_ cache: ZitadelMemoryCache, _ key: String, _ life: Int, _ quota: ZitadelQuota) async throws
+        -> ZitadelAddOutcome
+    {
+        try await cache.addWithinLimit(key, lifeSeconds: life, quota: quota)
+    }
+
+    @Test func refusesANewKeyAtTheLimitAndStillFindsAUsedOne() async throws {
+        let (cache, _) = try setup()
+        #expect(try await add(cache, "a", 10, quota) == .added)
+        #expect(try await add(cache, "b", 10, quota) == .added)
+        #expect(try await add(cache, "c", 10, quota) == .overLimit)
+        #expect(try await add(cache, "a", 10, quota) == .present)
+    }
+
+    @Test func doesNotLimitAnotherOwner() async throws {
+        let (cache, _) = try setup()
+        _ = try await add(cache, "a", 10, ZitadelQuota(owner: "alice", limit: 1))
+        #expect(try await add(cache, "b", 10, ZitadelQuota(owner: "bob", limit: 1)) == .added)
+    }
+
+    @Test func freesRoomAsKeysExpire() async throws {
+        let (cache, clock) = try setup()
+        _ = try await add(cache, "a", 1, quota)
+        _ = try await add(cache, "b", 5, quota)
+        clock.advance(1)
+        #expect(try await add(cache, "c", 10, quota) == .added)
+        #expect(try await add(cache, "d", 10, quota) == .overLimit)
+        clock.advance(4)
+        #expect(try await add(cache, "d", 10, quota) == .added)
+    }
+
+    @Test func failsClosedWhenTheWholeCacheIsFull() async throws {
+        let (cache, _) = try setup(1)
+        _ = try await add(cache, "a", 10, quota)
+        #expect(await errorCode { _ = try await add(cache, "b", 10, quota) } == full)
+    }
+}
+
 private actor Log {
     private(set) var lines: [String] = []
     private var open = false

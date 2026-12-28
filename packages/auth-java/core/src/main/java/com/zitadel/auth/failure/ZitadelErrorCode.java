@@ -12,6 +12,7 @@ public enum ZitadelErrorCode {
     LOGIN_REQUIRED("login_required", 401),
     PERMISSION_MISSING("permission_missing", 403),
     PROOF_INVALID("proof_invalid", 401),
+    PROOF_LIMIT_REACHED("proof_limit_reached", 429),
     PROOF_REPEATED("proof_repeated", 401),
     RENEWAL_REFUSED("renewal_refused", 500),
     SERVER_REFUSED("server_refused", 502),
@@ -41,7 +42,8 @@ public enum ZitadelErrorCode {
 
     /** True means that the same call can work later. */
     public boolean temporary() {
-        return this == CREDENTIAL_FAILED || this == SERVER_UNAVAILABLE || this == STORE_UNAVAILABLE || this == TRY_AGAIN;
+        return this == CREDENTIAL_FAILED || this == PROOF_LIMIT_REACHED || this == SERVER_UNAVAILABLE
+                || this == STORE_UNAVAILABLE || this == TRY_AGAIN;
     }
 
     @Override

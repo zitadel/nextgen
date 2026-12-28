@@ -212,11 +212,14 @@ mod jwt_vectors {
         let transport = ZitadelScriptedTransport::default();
         transport.answer(200, &vectors["jwks"]);
         let services = services(transport, clock);
-        let keys = ZitadelKeySet::remote("https://keys.test".parse().unwrap(), services.clone());
+        let keys = crate::jose::ZitadelKeySet::remote(
+            "https://keys.test".parse().unwrap(),
+            services.clone(),
+        );
         let issuer: ZitadelIssuer = vectors["issuer"].as_str().unwrap().parse().unwrap();
         let verifier = ZitadelLocalVerifier::with_keys(
             ZitadelDiscovery::new(issuer.clone(), services.clone()),
-            Arc::new(tokio::sync::OnceCell::new_with(Some(keys))),
+            Arc::new(crate::jose::Keys::new(Some(keys))),
             crate::jose::ZitadelStandardAlgorithms::all(),
             Arc::new(crate::dialect::ZitadelV4Dialect),
             services,
@@ -334,6 +337,14 @@ impl crate::port::ZitadelCache for Down {
         Err(ZitadelAuthError::unavailable())
     }
     async fn add_if_absent(&self, _: &str, _: Duration) -> Result<bool> {
+        Err(ZitadelAuthError::unavailable())
+    }
+    async fn add_within_limit(
+        &self,
+        _: &str,
+        _: Duration,
+        _: &crate::port::ZitadelQuota,
+    ) -> Result<crate::port::ZitadelAddOutcome> {
         Err(ZitadelAuthError::unavailable())
     }
 }

@@ -116,9 +116,38 @@ export function parseServerMetadata(document: unknown, issuer: string): ZitadelS
   return Object.freeze(found) as unknown as ZitadelServerMetadata;
 }
 
+const freshSeconds = 3600;
+const retrySeconds = 30;
+const keptSeconds = 86_400;
+
+interface Kept {
+  readonly until: number;
+  readonly document: unknown;
+}
+
+/** The cached copy, none for an entry that is missing, unreadable or invalid. */
+function kept(
+  text: string | undefined,
+  issuer: string,
+): { until: number; metadata: ZitadelServerMetadata } | undefined {
+  if (text === undefined) {
+    return undefined;
+  }
+  try {
+    const entry = JSON.parse(text) as Partial<Kept> | null;
+    return typeof entry?.until === "number"
+      ? { until: entry.until, metadata: parseServerMetadata(entry.document, issuer) }
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * Reads OpenID Connect Discovery and RFC 8414 metadata, and caches it for an
- * hour. Building it makes no call.
+ * hour. While the server fails for a short time, the old copy is used for 24
+ * hours at most, and the server is asked again after 30 seconds. An invalid answer
+ * is an error. Building it makes no call.
  *
  * @example
  * ```ts
@@ -137,19 +166,60 @@ export class ZitadelDiscovery {
     options?: ZitadelCallOptions,
   ): Promise<ZitadelServerMetadata> {
     const key = `zitadel:metadata:${issuer}`;
-    const cached = await this.#services.cache.get(key, options);
-    if (cached !== undefined) {
-      return parseServerMetadata(JSON.parse(cached), issuer);
-    }
-    return observe(ZitadelAttributes.spanMetadataFetch, server(issuer), (attributes) =>
-      this.#fetch(issuer, key, attributes, options),
+    const entry = kept(
+      await this.#tolerate(this.#services.cache.get(key, options), undefined, options),
+      issuer,
     );
+    const old = entry?.metadata;
+    if (entry !== undefined && entry.until > this.#now()) {
+      return entry.metadata;
+    }
+    const gate = `zitadel:metadata-retry:${issuer}`;
+    if (
+      old !== undefined &&
+      !(await this.#tolerate(
+        this.#services.cache.addIfAbsent(gate, retrySeconds, options),
+        true,
+        options,
+      ))
+    ) {
+      return old;
+    }
+    const outcome = { temporary: false, invalid: false };
+    try {
+      return await observe(ZitadelAttributes.spanMetadataFetch, server(issuer), (attributes) =>
+        this.#fetch(issuer, key, attributes, outcome, options),
+      );
+    } catch (error) {
+      if (old !== undefined && outcome.temporary) {
+        return old;
+      }
+      if (old !== undefined && outcome.invalid) {
+        await this.#tolerate(this.#services.cache.put(key, "{}", 1, options), undefined, options);
+      }
+      throw error;
+    }
+  }
+
+  /** A cache that fails holds nothing and takes nothing. */
+  async #tolerate<T>(work: Promise<T>, otherwise: T, options?: ZitadelCallOptions): Promise<T> {
+    try {
+      return await work;
+    } catch {
+      options?.signal?.throwIfAborted();
+      return otherwise;
+    }
+  }
+
+  #now(): number {
+    return Math.floor(this.#services.clock.now().getTime() / 1000);
   }
 
   async #fetch(
     issuer: ZitadelIssuer | string,
     key: string,
     attributes: Record<string, unknown>,
+    outcome: { temporary: boolean; invalid: boolean },
     options?: ZitadelCallOptions,
   ): Promise<ZitadelServerMetadata> {
     const url = new URL(issuer);
@@ -162,6 +232,7 @@ export class ZitadelDiscovery {
     let down = false;
     for (const address of addresses) {
       let response: Response;
+      let text: string | undefined;
       let document: unknown;
       try {
         const signal = AbortSignal.timeout(this.#services.timeoutMs);
@@ -171,18 +242,32 @@ export class ZitadelDiscovery {
           signal: options?.signal ? AbortSignal.any([options.signal, signal]) : signal,
         });
         attributes[ZitadelAttributes.statusCode] = response.status;
-        document = response.ok ? JSON.parse(await boundedText(response)) : undefined;
+        text = response.ok ? await boundedText(response) : undefined;
       } catch (cause) {
         options?.signal?.throwIfAborted();
+        outcome.temporary = true;
         throw new ZitadelAuthError("server_unavailable", {}, { cause });
       }
-      if (document !== undefined) {
-        const metadata = parseServerMetadata(document, issuer);
-        await this.#services.cache.put(key, JSON.stringify(document), 3600, options);
+      if (text !== undefined) {
+        let metadata: ZitadelServerMetadata;
+        try {
+          document = JSON.parse(text);
+          metadata = parseServerMetadata(document, issuer);
+        } catch (cause) {
+          outcome.invalid = true;
+          throw cause instanceof ZitadelAuthError
+            ? cause
+            : new ZitadelAuthError("server_unavailable", {}, { cause });
+        }
+        const entry: Kept = { until: this.#now() + freshSeconds, document };
+        const stored = this.#services.cache.put(key, JSON.stringify(entry), keptSeconds, options);
+        await this.#tolerate(stored, undefined, options);
         return metadata;
       }
-      down ||= response.status >= 500;
+      down ||= response.status >= 500 || response.status === 429;
     }
+    outcome.temporary = down;
+    outcome.invalid = !down;
     throw new ZitadelAuthError(down ? "server_unavailable" : "server_refused", {});
   }
 }

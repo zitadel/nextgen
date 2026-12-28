@@ -141,7 +141,7 @@ func (c ZitadelAuthConfig) Hosted() bool { return c.ClientID == "" && c.ProjectI
 // a copy that shares no slice with the input.
 func (c ZitadelAuthConfig) WithDefaults() (ZitadelAuthConfig, error) {
 	issuer, err := url.Parse(string(c.Issuer))
-	if err != nil || !wire.Secure(issuer) || issuer.RawQuery != "" || issuer.Fragment != "" {
+	if err != nil || !wire.Secure(issuer) || issuer.User != nil || issuer.RawQuery != "" || issuer.Fragment != "" {
 		return c, fail.ConfigInvalid("issuer")
 	}
 	switch {

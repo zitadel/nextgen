@@ -9,7 +9,17 @@ import com.zitadel.auth.internal.Json;
 import com.zitadel.auth.port.ZitadelHttp;
 import com.zitadel.auth.port.ZitadelHttpResponse;
 import com.zitadel.auth.port.ZitadelServices;
+import com.zitadel.auth.port.ZitadelAddOutcome;
+import com.zitadel.auth.port.ZitadelCache;
+import com.zitadel.auth.port.ZitadelQuota;
 import java.util.List;
+import java.io.IOException;
+import java.time.Duration;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import com.zitadel.auth.port.ZitadelHttpRequest;
+import com.zitadel.auth.testkit.ZitadelFixedClock;
 import java.util.concurrent.atomic.AtomicInteger;
 
 class MetadataTest {
@@ -112,6 +122,158 @@ class MetadataTest {
                     .of(request.url().getPath().equals(down) ? 503 : 404));
             assertEquals(ZitadelErrorCode.SERVER_UNAVAILABLE,
                     assertThrows(ZitadelAuthException.class, () -> discovery.discover(ISSUER)).code(), down);
+        }
+    }
+
+    private static final class Server {
+        private final ZitadelFixedClock clock = new ZitadelFixedClock(1000);
+        private final AtomicInteger requests = new AtomicInteger();
+        private volatile ZitadelHttp answer = Server::good;
+        private final ZitadelDiscovery discovery = new ZitadelDiscovery(ZitadelServices.builder()
+                .clock(clock)
+                .http((request, timeout) -> {
+                    requests.incrementAndGet();
+                    return answer.send(request, timeout);
+                })
+                .build());
+
+        private static ZitadelHttpResponse good(ZitadelHttpRequest request, Duration timeout) {
+            return ZitadelHttpResponse.json(200,
+                    "{\"issuer\":\"" + ISSUER + "\",\"token_endpoint\":\"" + ISSUER + "/token\"}");
+        }
+    }
+
+    private static Server expired() {
+        var server = new Server();
+        server.discovery.discover(ISSUER);
+        server.clock.advance(Duration.ofSeconds(3601));
+        return server;
+    }
+
+    private static ZitadelErrorCode code(Server server) {
+        return assertThrows(ZitadelAuthException.class, () -> server.discovery.discover(ISSUER)).code();
+    }
+
+    @Test
+    void oldCopyOnATemporaryFailure() {
+        List<ZitadelHttp> failures = List.of((request, timeout) -> ZitadelHttpResponse.of(503),
+                (request, timeout) -> ZitadelHttpResponse.of(429),
+                (request, timeout) -> {
+                    throw new IOException("offline");
+                });
+        for (var failure : failures) {
+            var server = expired();
+            server.answer = failure;
+            assertEquals(ISSUER, server.discovery.discover(ISSUER).issuer());
+            int asked = server.requests.get();
+            server.clock.advance(Duration.ofSeconds(29));
+            assertEquals(ISSUER, server.discovery.discover(ISSUER).issuer());
+            assertEquals(asked, server.requests.get());
+            server.clock.advance(Duration.ofSeconds(1));
+            server.answer = Server::good;
+            server.discovery.discover(ISSUER);
+            assertEquals(asked + 1, server.requests.get());
+        }
+    }
+
+    @Test
+    void oldCopyIsNotWaitedFor() throws Exception {
+        var server = expired();
+        var entered = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        server.answer = (request, timeout) -> {
+            entered.countDown();
+            try {
+                release.await(5, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                throw new IOException(e);
+            }
+            return Server.good(request, timeout);
+        };
+        var first = CompletableFuture.supplyAsync(() -> server.discovery.discover(ISSUER));
+        assertTrue(entered.await(5, TimeUnit.SECONDS));
+        assertEquals(ISSUER, server.discovery.discover(ISSUER).issuer());
+        release.countDown();
+        first.get(5, TimeUnit.SECONDS);
+        assertEquals(2, server.requests.get());
+    }
+
+    @Test
+    void oldCopyIsDroppedOnAnInvalidAnswer() {
+        var invalid = Map.of(
+                ZitadelHttpResponse.of(200, "{\"issuer\":\"x\"}"), ZitadelErrorCode.ISSUER_MISMATCH,
+                ZitadelHttpResponse.of(200, "{\"issuer\":\"" + ISSUER + "\"}"), ZitadelErrorCode.SERVER_REFUSED,
+                ZitadelHttpResponse.of(200, "<html>"), ZitadelErrorCode.SERVER_UNAVAILABLE,
+                ZitadelHttpResponse.of(404), ZitadelErrorCode.SERVER_REFUSED);
+        invalid.forEach((answer, want) -> {
+            var server = expired();
+            server.answer = (request, timeout) -> answer;
+            assertEquals(want, code(server));
+            server.answer = (request, timeout) -> ZitadelHttpResponse.of(503);
+            assertEquals(ZitadelErrorCode.SERVER_UNAVAILABLE, code(server));
+        });
+    }
+
+    @Test
+    void noOldCopyAfterADayOrAtTheFirstLoad() {
+        var late = expired();
+        late.clock.advance(Duration.ofSeconds(86_400 - 3601));
+        for (var server : List.of(late, new Server())) {
+            server.answer = (request, timeout) -> ZitadelHttpResponse.of(503);
+            assertEquals(ZitadelErrorCode.SERVER_UNAVAILABLE, code(server));
+        }
+    }
+
+    private static final class FailingCache implements ZitadelCache {
+        @Override
+        public String get(String key) {
+            throw new IllegalStateException("down");
+        }
+
+        @Override
+        public void put(String key, String value, long lifeSeconds) {
+            throw new IllegalStateException("down");
+        }
+
+        @Override
+        public boolean addIfAbsent(String key, long lifeSeconds) {
+            throw new IllegalStateException("down");
+        }
+
+        @Override
+        public ZitadelAddOutcome addWithinLimit(String key, long lifeSeconds, ZitadelQuota quota) {
+            throw new IllegalStateException("down");
+        }
+    }
+
+    @Test
+    void aFailingCacheCountsAsEmptyAndTakesNothing() {
+        var requests = new AtomicInteger();
+        var discovery = new ZitadelDiscovery(ZitadelServices.builder()
+                .cache(new FailingCache())
+                .http((request, timeout) -> {
+                    requests.incrementAndGet();
+                    return Server.good(request, timeout);
+                })
+                .build());
+        discovery.discover(ISSUER);
+        assertEquals(ISSUER, discovery.discover(ISSUER).issuer());
+        assertEquals(2, requests.get());
+    }
+
+    @Test
+    void anUnreadableCacheEntryIsReadAgain() {
+        for (var entry : List.of("not JSON", "{\"until\":9999999999,\"document\":{\"issuer\":\"x\"}}")) {
+            var requests = new AtomicInteger();
+            var services = ZitadelServices.builder()
+                    .http((request, timeout) -> {
+                        requests.incrementAndGet();
+                        return Server.good(request, timeout);
+                    })
+                    .build();
+            services.cache().put("zitadel:metadata:" + ISSUER, entry, 60);
+            assertEquals(ISSUER, new ZitadelDiscovery(services).discover(ISSUER).issuer());
+            assertEquals(1, requests.get());
         }
     }
 }

@@ -68,7 +68,7 @@ func withoutDefaultPort(u *url.URL) string {
 // resource reports whether the value can name an API.
 func resource(value string) bool {
 	u, err := url.Parse(value)
-	return err == nil && wire.Secure(u) && strings.TrimSpace(value) == value && !strings.ContainsAny(value, "?#")
+	return err == nil && wire.Secure(u) && u.User == nil && strings.TrimSpace(value) == value && !strings.ContainsAny(value, "?#")
 }
 
 func status(err error) int {

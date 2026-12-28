@@ -60,6 +60,43 @@ describe("MemoryCacheRefusesWhenFull", () => {
   });
 });
 
+describe("MemoryCacheLimitsAnOwner", () => {
+  const quota = { owner: "alice", limit: 2 };
+
+  it("refuses a new key at the limit and still finds a used one", async () => {
+    const { cache } = setup();
+    expect(await cache.addWithinLimit("a", 10, quota)).toBe("added");
+    expect(await cache.addWithinLimit("b", 10, quota)).toBe("added");
+    expect(await cache.addWithinLimit("c", 10, quota)).toBe("over_limit");
+    expect(await cache.addWithinLimit("a", 10, quota)).toBe("present");
+  });
+
+  it("does not limit another owner", async () => {
+    const { cache } = setup();
+    await cache.addWithinLimit("a", 10, { owner: "alice", limit: 1 });
+    expect(await cache.addWithinLimit("b", 10, { owner: "bob", limit: 1 })).toBe("added");
+  });
+
+  it("frees room as keys expire", async () => {
+    const { cache, advance } = setup();
+    await cache.addWithinLimit("a", 1, quota);
+    await cache.addWithinLimit("b", 5, quota);
+    advance(1);
+    expect(await cache.addWithinLimit("c", 10, quota)).toBe("added");
+    expect(await cache.addWithinLimit("d", 10, quota)).toBe("over_limit");
+    advance(4);
+    expect(await cache.addWithinLimit("d", 10, quota)).toBe("added");
+  });
+
+  it("fails closed when the whole cache is full", async () => {
+    const { cache } = setup(1);
+    await cache.addWithinLimit("a", 10, quota);
+    await expect(cache.addWithinLimit("b", 10, quota)).rejects.toMatchObject({
+      code: "store_unavailable",
+    });
+  });
+});
+
 describe("MemoryLockerRunsOneAtATime", () => {
   it("runs one job at a time for a key", async () => {
     const locker = new ZitadelMemoryLocker();

@@ -11,10 +11,14 @@ internal static partial class Text
     public static bool IsSecureAddress(string value) =>
         value.Trim() == value && !value.Contains('#') && !value.Contains('?')
         && Uri.TryCreate(value, UriKind.Absolute, out var url) && IsSecure(url)
+        && !UserInfo().IsMatch(value)
         && !value.Contains('\\') && value.Contains("://");
 
     public static bool IsSecure(Uri url) =>
         url.Scheme == "https" || (url.Scheme == "http" && url.Host is "localhost" or "127.0.0.1" or "[::1]");
+
+    [GeneratedRegex(@"^[^/]*//[^/?#]*@")]
+    private static partial Regex UserInfo();
 
     [GeneratedRegex(@"^(https://[^/?#]*):443(?=[/?#]|$)|^(http://[^/?#]*):80(?=[/?#]|$)", RegexOptions.IgnoreCase)]
     private static partial Regex DefaultPort();

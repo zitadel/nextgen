@@ -194,4 +194,37 @@ public class AuthTest
         Assert.Same(guard, auth.DefaultGuard);
         Assert.Same(credential, auth.Credential);
     }
+
+    [Fact]
+    public async Task AChangedKeysAddressIsFollowed()
+    {
+        var issuer = new ZitadelFakeIssuer();
+        var auth = new ZitadelAuth(issuer.Config(), issuer.Options());
+        var other = ZitadelFakes.Signer("b");
+        System.Text.Json.Nodes.JsonObject Claims()
+        {
+            var now = issuer.Clock.Now().ToUnixTimeSeconds();
+            return new() { ["iss"] = issuer.Issuer, ["sub"] = "ada", ["client_id"] = "c", ["jti"] = $"{now}", ["aud"] = Api.Value, ["iat"] = now, ["exp"] = now + 300 };
+        }
+        Task<string> Issued() => issuer.TokenAsync(Claims());
+        Task<string> Rotated() => new ZitadelJwt(clock: issuer.Clock).SignAsync(Claims(), other, new() { ["typ"] = "at+jwt" });
+        async Task<ZitadelPrincipal> Verify(Task<string> token) =>
+            await auth.TokenVerifier.VerifyAsync(ZitadelAccessToken.From(await token), auth.Resource(Api).Expectation);
+        Assert.Equal("ada", (await Verify(Issued())).Id.Value);
+
+        var metadata = $$"""{"issuer":"{{issuer.Issuer}}","token_endpoint":"{{issuer.Issuer}}/token","jwks_uri":"{{issuer.Issuer}}/moved"}""";
+        issuer.Answers["/.well-known/openid-configuration"] = () => new(HttpStatusCode.OK) { Content = new StringContent(metadata) };
+        issuer.Answers["/moved"] = () => new(HttpStatusCode.InternalServerError);
+        issuer.Clock.Advance(TimeSpan.FromSeconds(3601));
+        await CodeAsync("server_unavailable", () => Verify(Rotated()));
+        Assert.Equal("ada", (await Verify(Issued())).Id.Value);
+
+        var jwk = other.PublicKey().Jwk.DeepClone().AsObject();
+        jwk["kid"] = "b";
+        var keys = new System.Text.Json.Nodes.JsonObject { ["keys"] = new System.Text.Json.Nodes.JsonArray(jwk) }.ToJsonString();
+        issuer.Answers["/moved"] = () => new(HttpStatusCode.OK) { Content = new StringContent(keys) };
+        issuer.Clock.Advance(TimeSpan.FromSeconds(31));
+        Assert.Equal("ada", (await Verify(Rotated())).Id.Value);
+        await CodeAsync("token_invalid", () => Verify(Issued()));
+    }
 }

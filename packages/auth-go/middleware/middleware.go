@@ -70,15 +70,10 @@ func (m *ZitadelSessionMiddleware) Handler(next http.Handler) http.Handler {
 // try again.
 func refuse(w http.ResponseWriter, err error) {
 	code := failure.CodeOf(err)
-	status := http.StatusServiceUnavailable
-	switch {
-	case code == "":
-		status = http.StatusInternalServerError
-	case code.Temporary():
+	if code.Temporary() {
 		w.Header().Set("Retry-After", "5")
-	default:
-		status = code.HTTPStatus()
 	}
+	status := code.HTTPStatus()
 	w.WriteHeader(status)
 }
 

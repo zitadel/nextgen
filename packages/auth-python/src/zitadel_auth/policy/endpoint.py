@@ -342,7 +342,11 @@ def _as_served(message: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def _owner(principal: ZitadelPrincipal | None) -> str:
-    return "anonymous" if principal is None else f"{principal.kind}:{principal.id}"
+    if principal is None:
+        return "anonymous"
+    claims = principal.claims
+    client = claims.get("client_id") or claims.get("azp")
+    return to_json([principal.kind, claims.get("iss"), client, principal.id])
 
 
 def _has_role(access: ZitadelPolicy, principal: ZitadelPrincipal) -> bool:
@@ -958,9 +962,9 @@ class ZitadelMcpEndpoint:
             added.add(name, value)
         if refusal is None:
             return None
-        if refusal.status == 503:
+        if refusal.status != 401:
             return self._response(
-                refuse(503, refusal.code, headers=[("retry-after", "5")]), refusal.code
+                refuse(refusal.status, refusal.code, headers=[("retry-after", "5")]), refusal.code
             )
         return self._refuse(401, refusal.code, {"error": refusal.name}, scheme)
 

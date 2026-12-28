@@ -1558,6 +1558,19 @@ final class EndpointTest extends McpTestCase
         $this->keepsASessionWithTheCallerWhoOpenedIt();
     }
 
+    public function testASessionBelongsToOneClientOfItsUser(): void
+    {
+        $registry = $this->catalog();
+        $endpoint = new ZitadelMcpEndpoint($this->auth(), $registry, new ZitadelResourceUrl(self::URL));
+        $server = $this->server($registry);
+        $first = $this->bearer(['client_id' => 'first']);
+        $session = $this->exchange($server, $endpoint, $first, self::initialize())->getHeaderLine('Mcp-Session-Id');
+        $status = fn(string $client): int => $this->exchange($server, $endpoint, $this->bearer(['client_id' => $client]), self::rpc('tools/list'), ['Mcp-Session-Id' => $session])->getStatusCode();
+
+        self::assertSame(200, $status('first'));
+        self::assertSame(404, $status('second'));
+    }
+
     public function testSessionsWithoutATokenAreBounded(): void
     {
         $registry = $this->catalog();
@@ -2342,6 +2355,21 @@ final class EndpointTest extends McpTestCase
                 self::assertNotSame('', $response->getHeaderLine('DPoP-Nonce'), $tool);
             }
         })();
+    }
+
+    public function testAToolThatNeedsDPoPAnswers429ToAUserWithTooManyUnexpiredProofs(): void
+    {
+        $sender = new ZitadelDPoPSender(DpopKeys::es256(), $this->clock);
+        $checker = new ZitadelDPoPChecker(new ZitadelReplayGuard($this->cache), $this->clock, allowBearer: true, maxProofsPerUser: 1);
+        $endpoint = $this->dpopEndpoint([$checker]);
+        $bound = $this->boundTo($sender);
+        $this->toolCall($endpoint, $sender, 'DPoP', $bound, 'plain');
+
+        $response = $this->toolCall($endpoint, $sender, 'DPoP', $bound, 'plain');
+
+        self::assertSame(429, $response->getStatusCode());
+        self::assertSame('5', $response->getHeaderLine('Retry-After'));
+        self::assertSame('', $response->getHeaderLine('WWW-Authenticate'));
     }
 
     public function testAGateWithoutBearerTokens(): void

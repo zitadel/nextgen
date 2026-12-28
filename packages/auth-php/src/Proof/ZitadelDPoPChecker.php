@@ -20,6 +20,7 @@ use Zitadel\Auth\Jose\ZitadelJwt;
 use Zitadel\Auth\Jose\ZitadelPublicKey;
 use Zitadel\Auth\Jose\ZitadelStandardAlgorithms;
 use Zitadel\Auth\Jose\ZitadelThumbprint;
+use Zitadel\Auth\Port\ZitadelQuota;
 
 /**
  * Checks DPoP proofs (RFC 9449 4.3). Give it to a protected resource, to the reject guard or to
@@ -49,6 +50,9 @@ final readonly class ZitadelDPoPChecker implements SchemeChecker
      *                                  it, so servers need no shared state for it
      * @param bool $allowBearer also accepts tokens that are bound to no key, sent with `Bearer`;
      *                          a bound token is never accepted with `Bearer`
+     * @param int $maxProofsPerUser the most unexpired proofs that one user and client can hold, by
+     *                              the `sub` and `client_id` of the token; a token without `sub`
+     *                              counts against its key
      */
     public function __construct(
         private ZitadelReplayGuard $replayGuard,
@@ -57,7 +61,11 @@ final readonly class ZitadelDPoPChecker implements SchemeChecker
         ?\DateInterval $window = null,
         private ?ZitadelSealer $nonce = null,
         private bool $allowBearer = false,
+        public int $maxProofsPerUser = 5000,
     ) {
+        if ($maxProofsPerUser < 1) {
+            throw new ZitadelConfigInvalidException('maxProofsPerUser', 'must be at least 1');
+        }
         $this->window = $window === null
             ? self::MAX_WINDOW
             : new \DateTimeImmutable('@0')->add($window)->getTimestamp();
@@ -142,11 +150,28 @@ final readonly class ZitadelDPoPChecker implements SchemeChecker
 
         // Last, so that only a proof that holds is used up. The entry must outlive the last
         // moment at which the proof is fresh.
-        if (!$this->replayGuard->first('dpop', $thumbprint . '.' . $id, (int) ceil($issued - $seconds) + $this->window + 1)) {
+        $life = (int) ceil($issued - $seconds) + $this->window + 1;
+        $quota = new ZitadelQuota(self::owner($claims, $thumbprint), $this->maxProofsPerUser);
+        if (!$this->replayGuard->first('dpop', $thumbprint . '.' . $id, $life, $quota)) {
             throw new ZitadelProofRepeatedException('The proof was used before.', standard: Dpop::STANDARD, serverError: 'invalid_dpop_proof');
         }
 
         return $headers;
+    }
+
+    /**
+     * The owner of a proof: one user and client. A token without `sub` counts against its key, so
+     * that such tokens do not share one limit. All libraries write the same text.
+     */
+    private static function owner(ZitadelClaims $claims, string $thumbprint): string
+    {
+        $subject = $claims->string('sub');
+        $client = $claims->get('client_id');
+
+        return json_encode(
+            [...($subject === null ? ['jkt', $thumbprint] : ['sub', $subject]), is_string($client) ? $client : null],
+            JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_LINE_TERMINATORS,
+        );
     }
 
     /** @return array{ZitadelJwt, ZitadelPublicKey} the proof and the key that signed it */

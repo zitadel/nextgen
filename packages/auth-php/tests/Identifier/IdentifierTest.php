@@ -28,7 +28,7 @@ final class IdentifierTest extends TestCase
         'http://127.0.0.1', 'http://[::1]:9000/path',
     ];
 
-    private const array BAD_ADDRESSES = ['not a url', '/relative', 'ftp://example.com', 'http://example.com', 'https://example.com/#x', ''];
+    private const array BAD_ADDRESSES = ['not a url', '/relative', 'ftp://example.com', 'http://example.com', 'https://example.com/#x', '', 'https://user:s3cret@a.example', 'https://user@a.example/x', 'https://@a.example'];
 
     #[DataProvider('addresses')]
     public function testResourceUrlAudienceKeepsText(string $class, string $how, string $address): void

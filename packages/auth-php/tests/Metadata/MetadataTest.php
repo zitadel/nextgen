@@ -6,12 +6,16 @@ namespace Zitadel\Auth\Tests\Metadata;
 
 use Nyholm\Psr7\Response;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Psr\Http\Client\ClientExceptionInterface;
+use Psr\Http\Message\RequestInterface;
+use Psr\Http\Message\ResponseInterface;
 use Zitadel\Auth\Failure\ZitadelAuthException;
 use Zitadel\Auth\Failure\ZitadelIssuerMismatchException;
 use Zitadel\Auth\Failure\ZitadelServerRefusedException;
 use Zitadel\Auth\Failure\ZitadelServerUnavailableException;
 use Zitadel\Auth\Identifier\ZitadelIssuer;
 use Zitadel\Auth\Metadata\ZitadelDiscovery;
+use Zitadel\Auth\Port\ZitadelCacheInterface;
 use Zitadel\Auth\Port\ZitadelHttp;
 use Zitadel\Auth\Port\ZitadelMemoryCache;
 use Zitadel\Auth\Testkit\ZitadelScriptedTransport;
@@ -19,6 +23,11 @@ use Zitadel\Auth\Tests\AuthTestCase;
 
 final class MetadataTest extends AuthTestCase
 {
+    private const string ISSUER = 'https://id.example.com';
+
+    /** @var (\Closure(RequestInterface): ResponseInterface)|null */
+    private ?\Closure $answer = null;
+
     private const array METADATA_CASES = [
         [
             'name' => 'v4',
@@ -101,7 +110,7 @@ final class MetadataTest extends AuthTestCase
             'token_endpoint' => $this->issuer->issuer->value . '/token',
             'authorization_response_iss_parameter_supported' => true,
         ]);
-        $discovery = new ZitadelDiscovery($this->issuer->issuer, $this->http(), $this->cache);
+        $discovery = new ZitadelDiscovery($this->issuer->issuer, $this->http(), $this->cache, clock: $this->clock);
         $sent = null;
         for ($i = 0; $i < 2; $i++) {
             $metadata = $discovery->metadata();
@@ -213,7 +222,7 @@ final class MetadataTest extends AuthTestCase
         $this->issuer->answer('/.well-known/openid-configuration', [], $first);
         $this->issuer->answer('/.well-known/oauth-authorization-server', [], $second);
         try {
-            new ZitadelDiscovery($this->issuer->issuer, $this->http(), $this->cache)->metadata();
+            new ZitadelDiscovery($this->issuer->issuer, $this->http(), $this->cache, clock: $this->clock)->metadata();
             self::fail('The outage was ignored.');
         } catch (ZitadelServerUnavailableException $e) {
             self::assertNull($e->serverError);
@@ -232,5 +241,129 @@ final class MetadataTest extends AuthTestCase
         $http = ZitadelHttp::from(new ZitadelScriptedTransport(static fn(): Response => new Response($status, [], $body)), $this->factory);
 
         return new ZitadelDiscovery(new ZitadelIssuer($issuer), $http, new ZitadelMemoryCache());
+    }
+
+    /** @param \Closure(): (\Closure(RequestInterface): Response) $failure */
+    #[DataProvider('temporaryFailures')]
+    public function testOldCopyIsUsedAndTheServerAskedAgainAfterThirtySeconds(\Closure $failure): void
+    {
+        [$discovery, $server] = $this->expired();
+        $this->answer = $failure();
+        self::assertSame(self::ISSUER, $discovery->metadata()->issuer->value);
+        $asked = count($server->requests);
+        $this->clock->advance(29);
+        $discovery->metadata();
+        self::assertCount($asked, $server->requests);
+        $this->clock->advance(1);
+        $this->answer = null;
+        $discovery->metadata();
+        self::assertCount($asked + 1, $server->requests);
+    }
+
+    /** @return iterable<string, array{\Closure(): (\Closure(RequestInterface): Response)}> */
+    public static function temporaryFailures(): iterable
+    {
+        yield 'status 503' => [static fn(): \Closure => static fn(): Response => new Response(503)];
+        yield 'status 429' => [static fn(): \Closure => static fn(): Response => new Response(429)];
+        yield 'no connection' => [static fn(): \Closure => static function (): Response {
+            throw new class ('offline') extends \RuntimeException implements ClientExceptionInterface {};
+        }];
+    }
+
+    /** @param class-string<ZitadelAuthException> $expected */
+    #[DataProvider('invalidAnswers')]
+    public function testOldCopyIsDroppedOnAnInvalidAnswer(int $status, string $body, string $expected): void
+    {
+        [$discovery, $server] = $this->expired();
+        $this->answer = static fn(): Response => new Response($status, [], $body);
+        try {
+            $discovery->metadata();
+            self::fail('The invalid answer was taken.');
+        } catch (ZitadelAuthException $e) {
+            self::assertInstanceOf($expected, $e);
+        }
+        $this->answer = static fn(): Response => new Response(503);
+        $this->expectException(ZitadelServerUnavailableException::class);
+        $discovery->metadata();
+    }
+
+    /** @return iterable<string, array{int, string, class-string<ZitadelAuthException>}> */
+    public static function invalidAnswers(): iterable
+    {
+        yield 'another issuer' => [200, '{"issuer":"x"}', ZitadelIssuerMismatchException::class];
+        yield 'no JSON' => [200, '<html>', ZitadelServerRefusedException::class];
+        yield 'status 404' => [404, '', ZitadelServerRefusedException::class];
+    }
+
+    public function testThereIsNoOldCopyAfterADay(): void
+    {
+        [$discovery, $server] = $this->expired();
+        $this->clock->advance(86_400 - 3601);
+        $this->answer = static fn(): Response => new Response(503);
+        $this->expectException(ZitadelServerUnavailableException::class);
+        $discovery->metadata();
+    }
+
+    public function testThereIsNoOldCopyAtTheFirstLoad(): void
+    {
+        $this->expectException(ZitadelServerUnavailableException::class);
+        $this->serving(503, '')->metadata();
+    }
+
+    public function testAFailingCacheCountsAsEmptyAndTakesNothing(): void
+    {
+        $server = new ZitadelScriptedTransport(static fn(): ResponseInterface => new Response(
+            200,
+            [],
+            '{"issuer":"https://id.example.com","token_endpoint":"https://id.example.com/token"}',
+        ));
+        $cache = self::createStub(ZitadelCacheInterface::class);
+        $cache->method('get')->willThrowException(new \RuntimeException('down'));
+        $cache->method('put')->willThrowException(new \RuntimeException('down'));
+        $cache->method('addIfAbsent')->willThrowException(new \RuntimeException('down'));
+        $discovery = new ZitadelDiscovery(new ZitadelIssuer(self::ISSUER), ZitadelHttp::from($server, $this->factory), $cache);
+        $discovery->metadata();
+        self::assertSame(self::ISSUER, $discovery->metadata()->issuer->value);
+        self::assertCount(2, $server->requests);
+    }
+
+    #[DataProvider('unreadableEntries')]
+    public function testAnUnreadableCacheEntryIsReadAgain(string $entry): void
+    {
+        $server = new ZitadelScriptedTransport(static fn(): ResponseInterface => new Response(
+            200,
+            [],
+            '{"issuer":"https://id.example.com","token_endpoint":"https://id.example.com/token"}',
+        ));
+        $this->cache->put('zitadel:metadata:' . self::ISSUER, $entry, 60);
+        $discovery = new ZitadelDiscovery(new ZitadelIssuer(self::ISSUER), ZitadelHttp::from($server, $this->factory), $this->cache, clock: $this->clock);
+
+        self::assertSame(self::ISSUER, $discovery->metadata()->issuer->value);
+        self::assertCount(1, $server->requests);
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function unreadableEntries(): iterable
+    {
+        yield 'not JSON' => ['not JSON'];
+        yield 'another issuer' => ['{"until":9999999999,"document":{"issuer":"x"}}'];
+    }
+
+    /** @return array{ZitadelDiscovery, ZitadelScriptedTransport} */
+    private function expired(): array
+    {
+        $server = new ZitadelScriptedTransport(fn(RequestInterface $request): ResponseInterface => $this->answer === null
+            ? new Response(200, [], '{"issuer":"https://id.example.com","token_endpoint":"https://id.example.com/token"}')
+            : ($this->answer)($request));
+        $discovery = new ZitadelDiscovery(
+            new ZitadelIssuer(self::ISSUER),
+            ZitadelHttp::from($server, $this->factory),
+            new ZitadelMemoryCache(clock: $this->clock),
+            clock: $this->clock,
+        );
+        $discovery->metadata();
+        $this->clock->advance(3601);
+
+        return [$discovery, $server];
     }
 }

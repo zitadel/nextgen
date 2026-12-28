@@ -86,7 +86,7 @@ def refusal(error: BaseException, problem_details: bool = False) -> ZitadelRefus
         raise error
     if error.temporary:
         return refuse(
-            503,
+            429 if error.http_status == 429 else 503,
             error.code,
             headers=[("retry-after", "5")],
             problem_details=problem_details,

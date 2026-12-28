@@ -8,6 +8,7 @@ import com.zitadel.auth.credential.ZitadelPublicCredential;
 import com.zitadel.auth.credential.ZitadelRefreshToken;
 import com.zitadel.auth.credential.ZitadelSealer;
 import com.zitadel.auth.credential.ZitadelSecret;
+import com.zitadel.auth.credential.ZitadelSignedCredential;
 import com.zitadel.auth.failure.ZitadelAuthException;
 import com.zitadel.auth.failure.ZitadelErrorCode;
 import com.zitadel.auth.identifier.ZitadelClientId;
@@ -24,13 +25,18 @@ import com.zitadel.auth.port.ZitadelServices;
 import com.zitadel.auth.proof.ZitadelDPoPSender;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Function;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class GrantTest {
     private static final String REFRESH_CASES =
@@ -59,7 +65,7 @@ class GrantTest {
     }
 
     private static ZitadelTokenClient client(ZitadelHttp http, List<String> algorithms) {
-        var metadata = new ZitadelServerMetadata(ID, null, ID + "/token", null, null, ID + "/revoke", null, null,
+        var metadata = new ZitadelServerMetadata(ID, null, ID + "/token", null, ID + "/introspect", ID + "/revoke", null, null,
                 false, false, algorithms);
         return new ZitadelTokenClient(() -> metadata, new ZitadelPublicCredential(ZitadelClientId.of("app")),
                 ZitadelServices.builder().http(http).build(), ZitadelClientId.of("app"));
@@ -210,9 +216,6 @@ class GrantTest {
     void aDPoPTokenRequest() {
         var calls = new AtomicInteger();
         var client = dpop(List.of("ES256"), (request, timeout) -> {
-            if (request.url().getPath().equals("/revoke")) {
-                return ZitadelHttpResponse.of(request.header("dpop") == null ? 200 : 400);
-            }
             calls.incrementAndGet();
             var proof = ZitadelJwt.peek(request.header("dpop"));
             if (!"POST".equals(proof.text("htm")) || !proof.text("htu").endsWith("/token") || proof.get("ath") != null) {
@@ -229,7 +232,83 @@ class GrantTest {
         }
         client.withCredential(new ZitadelPublicCredential(ZitadelClientId.of("other")))
                 .request(new ZitadelServiceGrant());
-        new ZitadelRevocation(client).revoke(ZitadelAccessToken.of("at"));
+        assertEquals(4, calls.get());
+    }
+
+    @Nested
+    class ADPoPIntrospectionAndRevocation {
+        private final List<ZitadelHttpRequest> calls = new ArrayList<>();
+
+        private ZitadelTokenClient signed(List<String> algorithms, Function<ZitadelHttpRequest, ZitadelHttpResponse> answer) {
+            return dpop(algorithms, (request, timeout) -> {
+                calls.add(request);
+                return answer.apply(request);
+            }).withCredential(new ZitadelSignedCredential(TestKeys.signer()));
+        }
+
+        private void call(ZitadelTokenClient client, String path) {
+            if (path.equals("introspect")) {
+                client.introspect(ZitadelAccessToken.of("at"));
+            } else {
+                client.revoke(ZitadelAccessToken.of("at"));
+            }
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"introspect", "revoke"})
+        void sendsAProof(String path) {
+            call(signed(List.of("ES256"), request -> json(200, "{\"active\":true}")), path);
+            assertEquals(1, calls.size());
+            var proof = ZitadelJwt.peek(calls.get(0).header("dpop"));
+            assertEquals("POST", proof.text("htm"));
+            assertEquals(ID + "/" + path, proof.text("htu"));
+            assertNull(proof.get("ath"));
+            assertNull(proof.get("nonce"));
+            assertNull(calls.get(0).header("authorization"));
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"introspect", "revoke"})
+        void triesOnceMoreWithTheNonceAndAFreshClientAssertion(String path) {
+            var client = signed(List.of("ES256"), request -> "n-1".equals(
+                    ZitadelJwt.peek(request.header("dpop")).text("nonce")) ? json(200, "{\"active\":true}")
+                            : json(400, "{\"error\":\"use_dpop_nonce\"}").withHeader("dpop-nonce", "n-1"));
+            call(client, path);
+            assertEquals(2, calls.size());
+            assertEquals("n-1", ZitadelJwt.peek(calls.get(1).header("dpop")).text("nonce"));
+            assertNotEquals(form(calls.get(0)).get("client_assertion"), form(calls.get(1)).get("client_assertion"));
+            call(client, path);
+            assertEquals(3, calls.size());
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"introspect", "revoke"})
+        void triesOnlyOnceMore(String path) {
+            var client = signed(List.of("ES256"), request -> json(400, "{\"error\":\"use_dpop_nonce\"}")
+                    .withHeader("dpop-nonce", UUID.randomUUID().toString()));
+            var refused = assertThrows(ZitadelAuthException.class, () -> call(client, path));
+            assertEquals("use_dpop_nonce", refused.serverError());
+            assertEquals(2, calls.size());
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"introspect", "revoke"})
+        void asksAServerThatListsNoAlgorithm(String path) {
+            call(signed(List.of(), request -> json(200, "{\"active\":true}")), path);
+            assertEquals(1, calls.size());
+            assertNotNull(calls.get(0).header("dpop"));
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"introspect", "revoke"})
+        void sendsNoProofWithoutDPoP(String path) {
+            call(client((request, timeout) -> {
+                calls.add(request);
+                return json(200, "{\"active\":true}");
+            }, null), path);
+            assertEquals(1, calls.size());
+            assertNull(calls.get(0).header("dpop"));
+        }
     }
 
     @Test

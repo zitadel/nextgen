@@ -2,10 +2,11 @@ import { ZitadelAuth } from "../src/auth.ts";
 import { ZitadelAuthConfig } from "../src/config/config.ts";
 import { ZitadelAccessToken, ZitadelSecret } from "../src/credential/credential.ts";
 import { wrap } from "../src/guard/guard.ts";
+import { ZitadelJwt } from "../src/jose/jose.ts";
 import { ZitadelResourceUrl, ZitadelRole, ZitadelTeamId } from "../src/identifier/identifier.ts";
 import { ZitadelAction, ZitadelObjectRef } from "../src/permission/permission.ts";
 import { ZitadelHostedSession } from "../src/session/sources.ts";
-import { fakeUser, ZitadelFakeUser } from "../src/testkit/fakes.ts";
+import { fakeSigner, fakeUser, ZitadelFakeUser } from "../src/testkit/fakes.ts";
 import { ZitadelFakeIssuer } from "../src/testkit/issuer.ts";
 
 const app = "https://app.example.com";
@@ -393,5 +394,54 @@ describe("AHostedTeamSwitchGoesToTheLoginPage", () => {
     ).rejects.toMatchObject({
       details: { loginUrl: new URL("https://app.example.com/login?next=%2F&team_id=acme") },
     });
+  });
+});
+
+describe("AChangedKeysAddressIsFollowed", () => {
+  it("keeps the old keys until the new address has a usable set", async () => {
+    const issuer = await ZitadelFakeIssuer.create();
+    const auth = new ZitadelAuth(issuer.config(), { fetch: issuer.fetch, clock: issuer.clock });
+    const address = ZitadelResourceUrl.from("https://orders.example.com");
+    const other = await fakeSigner("b");
+    const claims = () => {
+      const now = Math.floor(issuer.clock.now().getTime() / 1000);
+      return {
+        iss: issuer.issuer,
+        sub: "ada",
+        client_id: "c",
+        jti: `${now}`,
+        aud: [address],
+        iat: now,
+        exp: now + 300,
+      };
+    };
+    const issued = () => issuer.token(claims(), { typ: "at+jwt" });
+    const moved = () =>
+      new ZitadelJwt({ clock: issuer.clock }).sign(claims(), other, { typ: "at+jwt" });
+    const verify = async (token: Promise<string>) =>
+      auth.tokenVerifier.verify(
+        ZitadelAccessToken.from(await token),
+        auth.resource(address).expectation,
+      );
+    await expect(verify(issued())).resolves.toBeDefined();
+
+    issuer.answers.set("/.well-known/openid-configuration", () =>
+      Response.json({
+        issuer: issuer.issuer,
+        token_endpoint: `${issuer.issuer}/token`,
+        jwks_uri: `${issuer.issuer}/moved`,
+      }),
+    );
+    issuer.answers.set("/moved", () => new Response(null, { status: 500 }));
+    issuer.clock.advance(3601);
+    await expect(verify(moved())).rejects.toMatchObject({ code: "server_unavailable" });
+    await expect(verify(issued())).resolves.toBeDefined();
+
+    issuer.answers.set("/moved", () =>
+      Response.json({ keys: [{ ...other.publicKey().jwk, kid: "b" }] }),
+    );
+    issuer.clock.advance(31);
+    await expect(verify(moved())).resolves.toBeDefined();
+    await expect(verify(issued())).rejects.toMatchObject({ code: "token_invalid" });
   });
 });

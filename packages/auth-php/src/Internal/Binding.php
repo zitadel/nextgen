@@ -118,7 +118,7 @@ final class Binding
             try {
                 $headers = [...$headers, ...$checker->check($request, $claims)];
             } catch (ZitadelTemporaryException $e) {
-                return [$headers, new BindingRefusal(503, 'invalid_token', $e->errorCode, $e)];
+                return [$headers, new BindingRefusal($e->errorCode->httpStatus(), 'invalid_token', $e->errorCode, $e)];
             } catch (ZitadelAuthException $e) {
                 $added = $e->getPrevious();
                 $headers = [...$headers, ...($added instanceof ProofHeaders ? $added->headers : [])];

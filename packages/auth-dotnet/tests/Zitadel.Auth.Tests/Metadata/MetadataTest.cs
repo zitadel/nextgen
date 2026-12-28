@@ -133,8 +133,9 @@ public class MetadataTest
         var services = new ZitadelServices(new Stub(_ => Task.FromResult(Stub.Json(document))));
         var read = await new ZitadelDiscovery(services).DiscoverAsync("https://id.example.com", TestContext.Current.CancellationToken);
         var stored = await services.Cache.GetAsync("zitadel:metadata:https://id.example.com", TestContext.Current.CancellationToken);
-        Assert.Equal(document, stored);
-        Assert.Equal(read, ZitadelServerMetadata.Parse(Document(stored!), "https://id.example.com"));
+        var kept = Document(stored!).GetProperty("document");
+        Assert.Equal(document, kept.GetRawText());
+        Assert.Equal(read, ZitadelServerMetadata.Parse(kept, "https://id.example.com"));
     }
 
     [Fact]
@@ -145,5 +146,138 @@ public class MetadataTest
         await Support.CodeAsync("server_unavailable", () => Discovery(r => new((System.Net.HttpStatusCode)
             (r.RequestUri!.AbsolutePath.Contains("openid", StringComparison.Ordinal) ? 503 : 404))).DiscoverAsync("https://a.example"));
         await Support.CodeAsync("server_unavailable", () => Discovery(_ => throw new HttpRequestException("offline")).DiscoverAsync("https://a.example"));
+    }
+
+    private const string OldIssuer = "https://a.example";
+
+    private sealed class Server
+    {
+        public ZitadelFixedClock Clock { get; } = new();
+        public int Requests { get; private set; }
+        public Func<Task<HttpResponseMessage>> Answer { get; set; } = Good;
+        public ZitadelDiscovery Discovery { get; }
+
+        public Server() =>
+            Discovery = new ZitadelDiscovery(new ZitadelServices(new Stub(_ =>
+            {
+                Requests++;
+                return Answer();
+            }), Clock));
+
+        public static Task<HttpResponseMessage> Good() =>
+            Task.FromResult(Stub.Json($$"""{"issuer":"{{OldIssuer}}","token_endpoint":"{{OldIssuer}}/token"}"""));
+
+        public Task<ZitadelServerMetadata> Discover() => Discovery.DiscoverAsync(OldIssuer, TestContext.Current.CancellationToken);
+    }
+
+    private static Func<Task<HttpResponseMessage>> Status(int status) =>
+        () => Task.FromResult(new HttpResponseMessage((System.Net.HttpStatusCode)status));
+
+    private static async Task<Server> Expired()
+    {
+        var server = new Server();
+        await server.Discover();
+        server.Clock.Advance(TimeSpan.FromSeconds(3601));
+        return server;
+    }
+
+    [Theory]
+    [InlineData(503)]
+    [InlineData(429)]
+    [InlineData(null)]
+    public async Task OldCopyOnATemporaryFailure(int? status)
+    {
+        var server = await Expired();
+        server.Answer = status is { } code ? Status(code) : () => throw new HttpRequestException("offline");
+        Assert.Equal(OldIssuer, (await server.Discover()).Issuer);
+        var asked = server.Requests;
+        server.Clock.Advance(TimeSpan.FromSeconds(29));
+        Assert.Equal(OldIssuer, (await server.Discover()).Issuer);
+        Assert.Equal(asked, server.Requests);
+        server.Clock.Advance(TimeSpan.FromSeconds(1));
+        server.Answer = Server.Good;
+        await server.Discover();
+        Assert.Equal(asked + 1, server.Requests);
+    }
+
+    [Fact]
+    public async Task OldCopyIsNotWaitedFor()
+    {
+        var server = await Expired();
+        var release = new TaskCompletionSource<HttpResponseMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
+        server.Answer = () => release.Task;
+        var first = server.Discover();
+        Assert.Equal(OldIssuer, (await server.Discover()).Issuer);
+        release.SetResult(await Server.Good());
+        await first;
+        Assert.Equal(2, server.Requests);
+    }
+
+    [Theory]
+    [InlineData(200, """{"issuer":"x"}""", "issuer_mismatch")]
+    [InlineData(200, """{"issuer":"https://a.example"}""", "server_refused")]
+    [InlineData(200, "<html>", "server_unavailable")]
+    [InlineData(404, "", "server_refused")]
+    public async Task OldCopyIsDroppedOnAnInvalidAnswer(int status, string body, string code)
+    {
+        var server = await Expired();
+        server.Answer = () => Task.FromResult(new HttpResponseMessage((System.Net.HttpStatusCode)status) { Content = new StringContent(body) });
+        await Support.CodeAsync(code, server.Discover);
+        server.Answer = Status(503);
+        await Support.CodeAsync("server_unavailable", server.Discover);
+    }
+
+    [Fact]
+    public async Task NoOldCopyAfterADayOrAtTheFirstLoad()
+    {
+        var late = await Expired();
+        late.Clock.Advance(TimeSpan.FromSeconds(86_400 - 3601));
+        foreach (var server in new[] { late, new Server() })
+        {
+            server.Answer = Status(503);
+            await Support.CodeAsync("server_unavailable", server.Discover);
+        }
+    }
+
+    private sealed class FailingCache : IZitadelCache
+    {
+        public ValueTask<string?> GetAsync(string key, CancellationToken cancellationToken = default) => throw new InvalidOperationException("down");
+
+        public ValueTask PutAsync(string key, string value, TimeSpan life, CancellationToken cancellationToken = default) => throw new InvalidOperationException("down");
+
+        public ValueTask<bool> AddIfAbsentAsync(string key, TimeSpan life, CancellationToken cancellationToken = default) => throw new InvalidOperationException("down");
+
+        public ValueTask<ZitadelAddOutcome> AddWithinLimitAsync(string key, TimeSpan life, ZitadelQuota quota, CancellationToken cancellationToken = default) =>
+            throw new InvalidOperationException("down");
+    }
+
+    [Fact]
+    public async Task AFailingCacheCountsAsEmptyAndTakesNothing()
+    {
+        var requests = 0;
+        var discovery = new ZitadelDiscovery(new ZitadelServices(new Stub(_ =>
+        {
+            requests++;
+            return Server.Good();
+        }), cache: new FailingCache()));
+        await discovery.DiscoverAsync(OldIssuer, TestContext.Current.CancellationToken);
+        Assert.Equal(OldIssuer, (await discovery.DiscoverAsync(OldIssuer, TestContext.Current.CancellationToken)).Issuer);
+        Assert.Equal(2, requests);
+    }
+
+    [Theory]
+    [InlineData("not JSON")]
+    [InlineData("""{"until":9999999999,"document":{"issuer":"x"}}""")]
+    public async Task AnUnreadableCacheEntryIsReadAgain(string entry)
+    {
+        var requests = 0;
+        var services = new ZitadelServices(new Stub(_ =>
+        {
+            requests++;
+            return Server.Good();
+        }));
+        await services.Cache.PutAsync($"zitadel:metadata:{OldIssuer}", entry, TimeSpan.FromMinutes(1), TestContext.Current.CancellationToken);
+        Assert.Equal(OldIssuer, (await new ZitadelDiscovery(services).DiscoverAsync(OldIssuer, TestContext.Current.CancellationToken)).Issuer);
+        Assert.Equal(1, requests);
     }
 }

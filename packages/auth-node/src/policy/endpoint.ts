@@ -1160,8 +1160,11 @@ export class ZitadelMcpEndpoint {
     if (refusal === undefined) {
       return undefined;
     }
-    return refusal.status === 503
-      ? this.#response(refuse(503, refusal.code, { headers: { "retry-after": "5" } }), refusal.code)
+    return refusal.status !== 401
+      ? this.#response(
+          refuse(refusal.status, refusal.code, { headers: { "retry-after": "5" } }),
+          refusal.code,
+        )
       : this.#refuse(401, refusal.code, { error: refusal.name }, scheme);
   }
 
@@ -1727,7 +1730,11 @@ function preflight(request: Request): Record<string, string> {
  * Who a session belongs to.
  */
 function ownerOf(principal: ZitadelPrincipal | undefined): string {
-  return principal === undefined ? "anonymous" : `${principal.kind}:${principal.id}`;
+  if (principal === undefined) {
+    return "anonymous";
+  }
+  const { iss, client_id: clientId, azp } = principal.claims;
+  return JSON.stringify([principal.kind, iss ?? null, clientId ?? azp ?? null, principal.id]);
 }
 
 function hasRole(access: ZitadelPolicy, principal: ZitadelPrincipal): boolean {
