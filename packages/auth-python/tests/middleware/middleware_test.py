@@ -13,7 +13,7 @@ from zitadel_auth.credential.token import ZitadelAccessToken, ZitadelRefreshToke
 from zitadel_auth.dialect.dialect import ZitadelPrincipal, ZitadelV4Dialect
 from zitadel_auth.failure.failure import ZitadelAuthError
 from zitadel_auth.grant.grant import ZitadelTokenSet
-from zitadel_auth.guard.guard import ZitadelGuardContext, keep_caller, wrap
+from zitadel_auth.guard.guard import ZitadelGuardContext, ZitadelProceed, keep_caller, wrap
 from zitadel_auth.guard.guards import ZitadelAllGuards, ZitadelGuardParts, ZitadelLoginGuard
 from zitadel_auth.middleware.middleware import ZitadelRouteHandler, ZitadelSessionMiddleware
 from zitadel_auth.options import ZitadelAuthOptions
@@ -87,7 +87,7 @@ def test_KeepsTheCheckedCallerBehindTheSessionMiddleware() -> None:
         principal, session = context.principal, context.session
         return Response(200, Headers(), f"{principal.id},{session}".encode())
 
-    assert middleware.handle(request, page).body == b"bob,None"
+    assert middleware.handle(request, page).status == 403
 
 
 def test_ASessionMiddlewareOfAnotherInstanceDoesNotTakeTheCallerOfThisOne() -> None:
@@ -109,6 +109,43 @@ def test_ASessionMiddlewareOfAnotherInstanceDoesNotTakeTheCallerOfThisOne() -> N
         response = wrap(guard, behind)(Request(f"{_APP}/", "GET", Headers({"cookie": cookie})))
 
         assert response.body == b"None,None"
+
+
+def test_ARequestHasOneCaller() -> None:
+    issuer = ZitadelFakeIssuer()
+    options = ZitadelAuthOptions(transport=issuer, clock=issuer.clock)
+    auth = ZitadelAuth(issuer.config(), options)
+    other = ZitadelAuth(replace(issuer.config(), secrets=(ZitadelSecret("o" * 32),)), options)
+    cookie = "; ".join(one.split(";", 1)[0] for one in auth.sessions.save(fake_user(issuer.clock)))
+
+    class Bob:
+        def decide(self, request: Request) -> ZitadelProceed:
+            return ZitadelProceed(principal=ZitadelPrincipal(kind="user", id="bob"))
+
+    def page(request: Request, context: ZitadelGuardContext) -> Response:
+        return Response(200, Headers(), f"{context.principal},{context.session}".encode())
+
+    def behind(owner: ZitadelAuth, next: Any = page) -> Any:
+        def handler(request: Request, context: ZitadelGuardContext) -> Response:
+            return owner.middleware().handle(request, next)
+
+        return handler
+
+    def call(handler: Any) -> Response:
+        return handler(Request(f"{_APP}/", "GET", Headers({"cookie": cookie})))
+
+    # refuses a session of another user behind the guards of two instances
+    inner = wrap(Bob(), behind(auth))
+    assert call(wrap(Bob(), lambda request, context: inner(request))).status == 403
+    # refuses a session of another user behind a resource guard
+    assert call(wrap(Bob(), behind(auth))).status == 403
+    # does not expose the first session to another instance behind all guards
+    all_guards = ZitadelAllGuards(other.guards.signed_out("/home"), auth.guards.login())
+    assert call(wrap(all_guards, behind(other))).body == b"None,None"
+    # refuses a token of another user behind the session middleware of another instance
+    resource = wrap(Bob(), page)
+    session = behind(other, lambda request, context: resource(request))
+    assert call(wrap(auth.guards.login(), session)).status == 403
 
 
 class _Receiver:
