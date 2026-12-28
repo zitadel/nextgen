@@ -233,7 +233,7 @@ func (d *ZitadelAuthZenDecider) encode(value string) string {
 	}
 	var b strings.Builder
 	for _, c := range value {
-		if c == ':' || c == '#' || c == '@' || c == '%' || unicode.IsSpace(c) {
+		if c == ':' || c == '#' || c == '@' || c == '%' || space(c) {
 			for _, octet := range []byte(string(c)) {
 				_, _ = fmt.Fprintf(&b, "%%%02X", octet)
 			}
@@ -242,6 +242,11 @@ func (d *ZitadelAuthZenDecider) encode(value string) string {
 		b.WriteRune(c)
 	}
 	return b.String()
+}
+
+// space is the white space that all libraries encode: that of ECMAScript.
+func space(c rune) bool {
+	return c == '\ufeff' || c != '\u0085' && unicode.IsSpace(c)
 }
 
 type wireEvaluation struct {

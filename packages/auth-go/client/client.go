@@ -99,7 +99,8 @@ func WithServerScopes(scopes ...identifier.ZitadelScope) ZitadelClientOption {
 
 // WithAllowedIssuers limits the login servers.
 func WithAllowedIssuers(issuers ...identifier.ZitadelIssuer) ZitadelClientOption {
-	return func(o *clientOptions) { o.issuers = slices.Clone(issuers) }
+	// An empty list allows none, and is not the same as no list.
+	return func(o *clientOptions) { o.issuers = append([]identifier.ZitadelIssuer{}, issuers...) }
 }
 
 // WithMaxStepUps limits how often one connection asks for a new login because
@@ -207,13 +208,20 @@ func NewClient(a *auth.ZitadelAuth, opts ...ZitadelClientOption) (*ZitadelMCPCli
 		Timeout:       bridge.Internals(a).Services.Timeout,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}}
-	if len(a.Config().Secrets) > 0 {
-		sealer, err := credential.NewSealer(a.Config().Secrets)
+	// Without secrets the stored values are sealed with a key of this process.
+	secrets := a.Config().Secrets
+	if len(secrets) == 0 {
+		secret, err := credential.NewSecret(random())
 		if err != nil {
 			return nil, err
 		}
-		client.sealer = sealer
+		secrets = []credential.ZitadelSecret{secret}
 	}
+	sealer, err := credential.NewSealer(secrets)
+	if err != nil {
+		return nil, err
+	}
+	client.sealer = sealer
 	return client, nil
 }
 
@@ -287,14 +295,11 @@ func (c *ZitadelMCPClient) save(ctx context.Context, name string, r record, life
 	if err != nil {
 		return err
 	}
-	if !c.sealer.IsZero() {
-		sealed, err := c.sealer.Seal(purpose, raw)
-		if err != nil {
-			return err
-		}
-		raw = []byte(sealed)
+	sealed, err := c.sealer.Seal(purpose, raw)
+	if err != nil {
+		return err
 	}
-	return c.options.store.Put(ctx, name, raw, life)
+	return c.options.store.Put(ctx, name, []byte(sealed), life)
 }
 
 func (c *ZitadelMCPClient) open(raw []byte, found bool, err error) (record, bool, error) {
@@ -302,16 +307,32 @@ func (c *ZitadelMCPClient) open(raw []byte, found bool, err error) (record, bool
 	if err != nil || !found {
 		return r, false, err
 	}
-	if !c.sealer.IsZero() {
-		if raw, err = c.sealer.Open(purpose, string(raw)); err != nil {
-			return r, false, nil
-		}
+	if raw, err = c.sealer.Open(purpose, string(raw)); err != nil {
+		return r, false, nil
 	}
 	return r, json.Unmarshal(raw, &r) == nil, nil
 }
 
 func (c *ZitadelMCPClient) load(ctx context.Context, name string) (record, bool, error) {
 	return c.open(c.options.store.Get(ctx, name))
+}
+
+// locked makes one change at a time of the stored token of an owner and server.
+func (c *ZitadelMCPClient) locked(ctx context.Context, name string, work func(context.Context) error) error {
+	services := bridge.Internals(c.auth).Services
+	return services.Locker.WithLock(ctx, name, services.Timeout*3, work)
+}
+
+// count changes the number of new logins, and nothing else of the stored token.
+func (c *ZitadelMCPClient) count(ctx context.Context, name string, stepUps int) error {
+	return c.locked(ctx, name, func(ctx context.Context) error {
+		r, found, err := c.load(ctx, name)
+		if err != nil || !found {
+			return err
+		}
+		r.StepUps = stepUps
+		return c.save(ctx, name, r, recordLife)
+	})
 }
 
 // fetch reads a JSON document that a remote server wrote.
@@ -571,8 +592,11 @@ func (c *ZitadelMCPClient) Finish(r *http.Request, owner string) (*http.Client, 
 	if (iss == "" && m.IssuerInResponse) || (iss != "" && iss != attempt.Issuer) {
 		return nil, failure.New(failure.CodeIssuerMismatch)
 	}
+	if query.Has("error") {
+		return nil, failure.New(failure.CodeLoginRefused)
+	}
 	code := query.Get("code")
-	if code == "" || query.Has("error") {
+	if code == "" {
 		return nil, invalid
 	}
 	client, err := c.register(ctx, u, m)
@@ -591,7 +615,11 @@ func (c *ZitadelMCPClient) Finish(r *http.Request, owner string) (*http.Client, 
 	}
 	attempt.Verifier = ""
 	attempt.keep(set)
-	if err := c.save(ctx, key("token", owner, u.String()), attempt, recordLife); err != nil {
+	// A renewal that runs now must not replace the new login.
+	name := key("token", owner, u.String())
+	if err := c.locked(ctx, name, func(ctx context.Context) error {
+		return c.save(ctx, name, attempt, recordLife)
+	}); err != nil {
 		return nil, err
 	}
 	return c.client(&transport{client: c, owner: owner, server: u}), nil
@@ -641,7 +669,7 @@ type transport struct {
 }
 
 func (t *transport) covers(u *url.URL) bool {
-	return strings.EqualFold(u.Scheme, t.server.Scheme) && strings.EqualFold(u.Host, t.server.Host) &&
+	return origin(u) == origin(t.server) &&
 		(u.Path == t.server.Path || strings.HasPrefix(u.Path, t.server.Path+"/")) && direct(u)
 }
 
@@ -689,8 +717,7 @@ func (t *transport) token(ctx context.Context, rejected string) (record, error) 
 		return t.cached, nil
 	}
 	var out record
-	services := bridge.Internals(c.auth).Services
-	err := services.Locker.WithLock(ctx, name, services.Timeout*3, func(ctx context.Context) (err error) {
+	err := c.locked(ctx, name, func(ctx context.Context) (err error) {
 		out, err = t.renew(ctx, name, fresh)
 		return err
 	})
@@ -747,8 +774,12 @@ func (t *transport) renew(ctx context.Context, name string, fresh func(record) b
 // RoundTrip implements http.RoundTripper.
 func (t *transport) RoundTrip(r *http.Request) (*http.Response, error) {
 	base := t.client.http.Transport
+	// The token goes only to the server that it is for.
 	if !t.covers(r.URL) {
-		return base.RoundTrip(r)
+		if r.Body != nil {
+			_ = r.Body.Close()
+		}
+		return nil, fail.ConfigInvalid("url")
 	}
 	ctx := r.Context()
 	current, err := t.token(ctx, "")
@@ -770,8 +801,19 @@ func (t *transport) RoundTrip(r *http.Request) (*http.Response, error) {
 	case res.StatusCode == http.StatusUnauthorized && challenge.Error == "insufficient_user_authentication",
 		res.StatusCode == http.StatusForbidden && challenge.Error == "insufficient_scope":
 		_ = res.Body.Close()
-		if t.service || current.StepUps >= t.client.options.maxStepUps {
+		if t.service {
 			return nil, failure.New(failure.CodePermissionMissing)
+		}
+		stepUps := current.StepUps
+		if challenge.Error == "insufficient_scope" {
+			if stepUps >= t.client.options.maxStepUps {
+				return nil, failure.New(failure.CodePermissionMissing)
+			}
+			stepUps++
+			// Counted also when the user never finishes the new login.
+			if err := t.client.count(ctx, key("token", t.owner, t.server.String()), stepUps); err != nil {
+				return nil, err
+			}
 		}
 		parameters := url.Values{}
 		if len(challenge.ACRValues) > 0 {
@@ -780,7 +822,7 @@ func (t *transport) RoundTrip(r *http.Request) (*http.Response, error) {
 		if challenge.MaxAgeSeconds != nil {
 			parameters.Set("max_age", strconv.Itoa(*challenge.MaxAgeSeconds))
 		}
-		return nil, t.client.startLogin(ctx, t.owner, t.server, t.client.fromServer(append(slices.Clone(current.Scopes), challenge.Scope...)), parameters, current.StepUps+1)
+		return nil, t.client.startLogin(ctx, t.owner, t.server, t.client.fromServer(append(slices.Clone(current.Scopes), challenge.Scope...)), parameters, stepUps)
 	case res.StatusCode == http.StatusUnauthorized && challenge.Error == "invalid_token" && (r.Body == nil || r.GetBody != nil):
 		_ = res.Body.Close()
 		renewed, err := t.token(ctx, current.Access)
@@ -804,17 +846,7 @@ func (t *transport) RoundTrip(r *http.Request) (*http.Response, error) {
 // settled ends an operation that needed new logins, so that the limit counts
 // for each operation and not for the life of the token.
 func (t *transport) settled(ctx context.Context) {
-	name := key("token", t.owner, t.server.String())
-	services := bridge.Internals(t.client.auth).Services
-	err := services.Locker.WithLock(ctx, name, services.Timeout, func(ctx context.Context) error {
-		r, found, err := t.client.load(ctx, name)
-		if err != nil || !found {
-			return err
-		}
-		r.StepUps = 0
-		return t.client.save(ctx, name, r, recordLife)
-	})
-	if err != nil {
-		services.Logger.Warn("the step-up count was not saved")
+	if err := t.client.count(ctx, key("token", t.owner, t.server.String()), 0); err != nil {
+		bridge.Internals(t.client.auth).Services.Logger.Warn("the step-up count was not saved")
 	}
 }

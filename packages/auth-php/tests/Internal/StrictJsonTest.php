@@ -29,5 +29,15 @@ final class StrictJsonTest extends TestCase
         yield ['{"params":{"arguments":{"a":1,"a":2}}}', false];
         yield ['{"params":{"arguments":{"x":1}},"Name":1}', false];
         yield ['{"params":{"x":[1,{"URI":"a"}]}}', false];
+        yield ['{"params":{"arguments":{"a":9007199254740992,"b":-1.5e30}},"id":9007199254740993}', true];
+        yield ['{"params":{"arguments":{"a":[{"b":9007199254740993}]}}}', false];
+        yield ['{"params":{"arguments":{"a\u017f":1}}}', false];
+        yield ['{"params":{"arguments":{"\u212a":1}}}', false];
+        yield ['{"method":1}', false];
+        yield ['{"params":"a"}', false];
+        yield ['{"params":{"name":1}}', false];
+        yield ['{"params":{"arguments":[1]}}', false];
+        yield ['{"method":"completion/complete","params":{"ref":{"uri":2}}}', false];
+        yield ['{"params":{"name":"a\ufffd"}}', false];
     }
 }

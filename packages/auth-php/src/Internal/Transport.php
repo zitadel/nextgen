@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Zitadel\Auth\Internal;
 
 use Psr\Http\Client\ClientExceptionInterface;
+use Psr\Http\Client\ClientInterface;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use Zitadel\Auth\Failure\ZitadelServerRefusedException;
@@ -14,7 +15,8 @@ use Zitadel\Auth\Port\ZitadelHttp;
 /**
  * The one way out: it checks the address, sends, refuses redirects and limits the answer.
  *
- * The time limit and the redirect policy belong to the PSR-18 client of the application.
+ * A host that is not trusted is reached by `PinnedClient`. The time limit and the redirect policy
+ * of a trusted host belong to the PSR-18 client of the application.
  *
  * @internal
  */
@@ -22,30 +24,44 @@ final readonly class Transport
 {
     private const int MAX_BYTES = 1_048_576;
 
-    /** @var \Closure(string): list<string> */
-    private \Closure $resolve;
+    private ClientInterface $pinned;
 
     /**
-     * @param list<string> $trustedHosts the issuer host and the hosts allowed to be private
+     * @param list<string> $trustedHosts the issuer host and the hosts allowed to be private; only
+     *                                  they are reached with the client of the application
      * @param (\Closure(string): list<string>)|null $resolve gives the addresses of a host name
+     * @param (\Closure(RequestInterface, string): ResponseInterface)|null $connect sends a request
+     *                                  to a checked address
      */
     public function __construct(
         public ZitadelHttp $http,
         private array $trustedHosts = [],
         ?\Closure $resolve = null,
+        ?\Closure $connect = null,
     ) {
-        $this->resolve = $resolve ?? static function (string $host): array {
-            $records = @dns_get_record($host, DNS_A | DNS_AAAA);
-            $addresses = [];
-            foreach ($records === false ? [] : $records as $record) {
-                $address = $record['ip'] ?? $record['ipv6'] ?? null;
-                if (is_string($address)) {
-                    $addresses[] = $address;
-                }
-            }
+        $this->pinned = new PinnedClient($http, $resolve, $connect);
+    }
 
-            return $addresses;
-        };
+    /** The client that may reach the host. */
+    public function client(string $host): ClientInterface
+    {
+        return in_array($host, $this->trustedHosts, true) ? $this->http->client : $this->pinned;
+    }
+
+    /**
+     * Sends and gives the answer as it comes, also an error answer and a long stream.
+     *
+     * @throws ZitadelServerRefusedException on a refused address or a redirect
+     */
+    public function forward(RequestInterface $request): ResponseInterface
+    {
+        $response = $this->client($request->getUri()->getHost())->sendRequest($request);
+        $status = $response->getStatusCode();
+        if ($status >= 300 && $status < 400 && $status !== 304) {
+            throw new ZitadelServerRefusedException('The server answered with a redirect.');
+        }
+
+        return $response;
     }
 
     /**
@@ -55,9 +71,8 @@ final readonly class Transport
      */
     public function send(RequestInterface $request): array
     {
-        $this->check($request->getUri()->getScheme(), $request->getUri()->getHost());
         try {
-            $response = $this->http->client->sendRequest($request);
+            $response = $this->client($request->getUri()->getHost())->sendRequest($request);
         } catch (ClientExceptionInterface $e) {
             throw new ZitadelServerUnavailableException('The server cannot be reached.', $e);
         }
@@ -78,25 +93,5 @@ final readonly class Transport
         }
 
         return [$status, $body, $response];
-    }
-
-    private function check(string $scheme, string $host): void
-    {
-        if (in_array($host, $this->trustedHosts, true)) {
-            return;
-        }
-        if ($scheme !== 'https') {
-            throw new ZitadelServerRefusedException('An address from the server does not use https.');
-        }
-        $literal = trim($host, '[]');
-        $addresses = filter_var($literal, FILTER_VALIDATE_IP) !== false ? [$literal] : ($this->resolve)($host);
-        foreach ($addresses as $address) {
-            if (!Address::isPublic($address)) {
-                throw new ZitadelServerRefusedException('An address from the server is not public.');
-            }
-        }
-        if ($addresses === []) {
-            throw new ZitadelServerUnavailableException('A server name cannot be resolved.');
-        }
     }
 }

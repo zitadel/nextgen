@@ -19,6 +19,7 @@ import (
 	"maps"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -31,6 +32,7 @@ import (
 
 	"go.zitadel.com/auth"
 	"go.zitadel.com/auth/authzen"
+	"go.zitadel.com/auth/dialect"
 	"go.zitadel.com/auth/identifier"
 	"go.zitadel.com/auth/permission"
 	"go.zitadel.com/auth/policy"
@@ -172,6 +174,17 @@ func TestDiscoveryDocumentsAndHosts(t *testing.T) {
 	_ = res.Body.Close()
 	if res.StatusCode != http.StatusMisdirectedRequest {
 		t.Fatal(res.StatusCode)
+	}
+	// Only the default port can be left out, so another port is another host.
+	r, _ = http.NewRequest(http.MethodPost, w.api, strings.NewReader(`{}`))
+	r.Host = "127.0.0.1:1"
+	other, err := http.DefaultClient.Do(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = other.Body.Close()
+	if other.StatusCode != http.StatusMisdirectedRequest {
+		t.Error("another port", other.StatusCode)
 	}
 }
 
@@ -677,8 +690,91 @@ func TestTheNamedEntryIsTheOneThatIsChecked(t *testing.T) {
 	}
 }
 
+// batches counts the requests to the policy.
+type batches struct {
+	recording
+	sizes []int
+}
+
+func (b *batches) Evaluate(ctx context.Context, q []authzen.ZitadelEvaluation) ([]permission.ZitadelAnswer, error) {
+	b.sizes = append(b.sizes, len(q))
+	return b.recording.Evaluate(ctx, q)
+}
+
+// Every message is a request of its own to the policy.
+func oneRequestForEachMessage(t *testing.T) {
+	t.Helper()
+	engine := &batches{}
+	w := guarded(t, true, engine)
+	w.send(t, w.token("low"), rpc("subscriptions/listen", `{"notifications":{"resourceSubscriptions":["note://a","note://b"]}}`))
+	if !slices.Equal(engine.sizes, []int{1, 1, 1}) {
+		t.Error(engine.sizes)
+	}
+}
+
+// An entry is under every rule that names it, and a refusal says what helps.
+func everyRule(t *testing.T) {
+	t.Helper()
+	w := serveRules(t, map[string]mcp.Meta{
+		"scoped": policy.Create(policy.ZitadelPolicy{Scopes: []string{"todos:delete"}}),
+	}, func(server *mcp.Server) {
+		read := func(context.Context, *mcp.ReadResourceRequest) (*mcp.ReadResourceResult, error) {
+			return &mcp.ReadResourceResult{Contents: []*mcp.ResourceContents{{Text: "content"}}}, nil
+		}
+		server.AddResource(&mcp.Resource{Name: "one", URI: "doc://a/one", Meta: policy.Scopes("one")}, read)
+		server.AddResourceTemplate(&mcp.ResourceTemplate{Name: "wide", URITemplate: "doc://{+path}"}, read)
+		server.AddResource(&mcp.Resource{Name: "hidden", URI: "doc://b/x"}, read)
+		server.AddResourceTemplate(&mcp.ResourceTemplate{Name: "admins", URITemplate: "doc://b/{name}",
+			Meta: policy.Roles("admin")}, read)
+		server.AddResourceTemplate(&mcp.ResourceTemplate{Name: "narrow", URITemplate: "doc://a/{name}",
+			Meta: policy.Scopes("narrow")}, read)
+	})
+	user := func(scopes ...testkit.ZitadelFakeUserOption) string {
+		return w.issuer.Token(testkit.NewFakeUser("ada", scopes...), identifier.ZitadelResourceURL(w.api))
+	}
+	read := func(token, uri string) int {
+		res, _ := w.send(t, token, rpc("resources/read", `{"uri":"`+uri+`"}`))
+		return res.StatusCode
+	}
+	// Two templates and the resource itself all have to pass.
+	for uri, scopes := range map[string][]testkit.ZitadelFakeUserOption{
+		"doc://a/two": {testkit.WithScope("narrow")},
+		"doc://a/one": {testkit.WithScope("one"), testkit.WithScope("narrow")},
+	} {
+		if got := read(user(), uri); got != http.StatusForbidden {
+			t.Error("without the scopes", uri, got)
+		}
+		if got := read(user(scopes...), uri); got != http.StatusOK {
+			t.Error("with the scopes", uri, got)
+		}
+	}
+	if _, out := w.send(t, user(), rpc("resources/list", `{}`)); strings.Contains(out, "doc://b/x") {
+		t.Error("a resource under the rule of a template", out)
+	}
+	res, _ := w.send(t, user(), call("scoped", ""))
+	if got := res.Header.Get("WWW-Authenticate"); !strings.Contains(got, `scope="todos:delete"`) {
+		t.Error("the scopes of the challenge", got)
+	}
+	if res, out := w.send(t, user(), rpc("things/do", `{"name":"scoped"}`)); res.StatusCode != http.StatusForbidden {
+		t.Error("an unknown method that names an entry", res.StatusCode, out)
+	}
+	// A service has no login, so a login rule refuses it for good.
+	strong := guardedEntries(t, map[string]mcp.Meta{
+		"strong": policy.Create(policy.ZitadelPolicy{Login: policy.ZitadelLoginRule{MFA: true}}),
+	}, policy.WithCallers(dialect.UserKind(), dialect.ServiceKind()))
+	service := strong.issuer.ServiceToken("bot", identifier.ZitadelResourceURL(strong.api))
+	if res, out := strong.send(t, service, call("strong", "")); res.StatusCode != http.StatusForbidden {
+		t.Error("a service at a login rule", res.StatusCode, out)
+	}
+	if _, out := strong.send(t, service, rpc("tools/list", `{}`)); strings.Contains(out, `"strong"`) {
+		t.Error("listed for a service", out)
+	}
+}
+
 func TestARoleRuleNeedsAnActiveTeam(t *testing.T) {
 	t.Parallel()
+	t.Run("every rule of an entry", everyRule)
+	t.Run("one request for each message", oneRequestForEachMessage)
 	w := guarded(t, true, nil)
 	if res, out := w.send(t, w.token("low", testkit.WithRole("admin")), call("secret", "")); res.StatusCode != http.StatusForbidden {
 		t.Error(res.StatusCode, out)

@@ -21,7 +21,7 @@ from cryptography.hazmat.primitives.keywrap import aes_key_unwrap
 
 from zitadel_auth.failure.failure import ZitadelAuthError, config_invalid
 from zitadel_auth.identifier.identifier import ZitadelKeyId
-from zitadel_auth.internal.text import b64url, from_b64url, to_json
+from zitadel_auth.internal.text import b64url, from_b64url, parse_json, to_json
 from zitadel_auth.port.port import ZitadelClock, system_clock
 
 # The largest time in seconds that is read, as in each Zitadel library.
@@ -245,15 +245,10 @@ def _concat_kdf(secret: bytes, header: Mapping[str, Any]) -> bytes:
 
 
 def _record(value: str) -> dict[str, Any]:
-    text = from_b64url(value).decode("utf-8")
-    parsed = json.loads(text, parse_constant=_no_constant)
+    parsed = parse_json(from_b64url(value))
     if not isinstance(parsed, dict):
         raise ValueError("not an object")
     return parsed
-
-
-def _no_constant(_: str) -> Any:
-    raise ValueError("not JSON")
 
 
 class ZitadelPemDecrypter:

@@ -28,14 +28,13 @@ final class ZitadelAuthZenDecider implements ZitadelDeciderInterface, ZitadelCoa
 {
     private const string ONE = '/access/v1/evaluation';
     private const string ALL = '/access/v1/evaluations';
+    /** `:`, `#`, `@`, `%` and the white space of the shared form, which is that of JavaScript. */
+    private const string RESERVED = '/[:#@%\x{9}-\x{D}\x{20}\x{A0}\x{1680}\x{2000}-\x{200A}\x{2028}\x{2029}\x{202F}\x{205F}\x{3000}\x{FEFF}]/u';
 
     /** @var array{string, string|null}|null */
     private ?array $addresses = null;
 
     private readonly Transport $transport;
-
-    /** @var list<string> */
-    private readonly array $hosts;
 
     private readonly ZitadelTokenSourceInterface $tokens;
 
@@ -60,7 +59,6 @@ final class ZitadelAuthZenDecider implements ZitadelDeciderInterface, ZitadelCoa
         if ($endpoint !== null) {
             $hosts[] = $this->secureHost($endpoint);
         }
-        $this->hosts = $hosts;
         $this->transport = new Transport($auth->services->http, $hosts);
         $this->tokens = $tokenSource ?? $auth->serviceTokens();
     }
@@ -180,7 +178,7 @@ final class ZitadelAuthZenDecider implements ZitadelDeciderInterface, ZitadelCoa
             return $value;
         }
 
-        return (string) preg_replace_callback('/[:#@%\s]/', static fn(array $m): string => sprintf('%%%02X', ord($m[0])), $value);
+        return (string) preg_replace_callback(self::RESERVED, static fn(array $m): string => rawurlencode($m[0]), $value);
     }
 
     /** @return array{string, string|null} */
@@ -243,13 +241,16 @@ final class ZitadelAuthZenDecider implements ZitadelDeciderInterface, ZitadelCoa
         $origin = $uri->getScheme() . '://' . $uri->getRawHost() . ($uri->getPort() === null ? '' : ':' . $uri->getPort());
         $http = $this->auth->services->http;
 
+        $host = (string) $uri->getRawHost();
+
+        // The proofs go around the client that may reach the host, pinned or not.
         return $this->bound[$origin] ??= new Transport(new ZitadelHttp(
-            new ZitadelAuthorizedClient($http->client, $this->tokens, [$origin]),
+            new ZitadelAuthorizedClient($this->transport->client($host), $this->tokens, [$origin]),
             $http->requestFactory,
             $http->responseFactory,
             $http->streamFactory,
             $http->uriFactory,
-        ), $this->hosts);
+        ), [$host]);
     }
 
     /**
@@ -268,7 +269,7 @@ final class ZitadelAuthZenDecider implements ZitadelDeciderInterface, ZitadelCoa
         $uri = \Uri\Rfc3986\Uri::parse($endpoint);
         $host = $uri === null ? '' : (string) $uri->getHost();
         $scheme = $uri?->getScheme();
-        if ($host === '' || ($scheme !== 'https' && !($scheme === 'http' && Address::isLoopback($host)))) {
+        if ($host === '' || $uri->getRawUserInfo() !== null || ($scheme !== 'https' && !($scheme === 'http' && Address::isLoopback($host)))) {
             throw new ZitadelConfigInvalidException('endpoint', 'must use https');
         }
 

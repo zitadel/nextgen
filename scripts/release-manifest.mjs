@@ -135,11 +135,16 @@ export const PUBLIC_RELEASE_PACKAGES = [
 
 // The auth libraries that are not npm packages. Each `package.json` is private
 // and only carries the version changesets gives the library
-// (scripts/release-libraries.mjs releases them).
+// (scripts/release-libraries.mjs releases them). The Java, .NET, Python and
+// Swift libraries are versioned here but have no publish step yet.
 export const LIBRARY_RELEASE_PACKAGES = [
   { name: "@zitadel/auth-go", dir: "packages/auth-go", kind: "go" },
   { name: "@zitadel/auth-rust", dir: "packages/auth-rust", kind: "cargo" },
   { name: "@zitadel/auth-php", dir: "packages/auth-php", kind: "composer" },
+  { name: "@zitadel/auth-java", dir: "packages/auth-java", kind: "maven" },
+  { name: "@zitadel/auth-dotnet", dir: "packages/auth-dotnet", kind: "nuget" },
+  { name: "@zitadel/auth-python", dir: "packages/auth-python", kind: "pypi" },
+  { name: "@zitadel/auth-swift", dir: "packages/auth-swift", kind: "swift" },
 ];
 
 // The packages that share the server's version: the product train.

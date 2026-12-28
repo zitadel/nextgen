@@ -65,11 +65,12 @@ func unambiguous(data []byte) error {
 	d.UseNumber()
 	var walk func(depth int, protected bool) error
 	walk = func(depth int, protected bool) error {
-		if depth > 64 {
-			return errMessage
-		}
 		token, err := d.Token()
 		if err != nil {
+			return errMessage
+		}
+		// At most 64 levels of objects and arrays, also empty ones.
+		if depth >= 64 && (token == json.Delim('{') || token == json.Delim('[')) {
 			return errMessage
 		}
 		switch token {
