@@ -1,4 +1,4 @@
-# Zitadel auth for Java
+# Zitadel auth
 
 Pre-release, not published. Java 21. Login, sessions, logout, back-channel logout, the hosted proxy, API
 protection, webhooks, MCP server authorization and the MCP client.
@@ -70,6 +70,48 @@ ZitadelGuard pay = auth.guards().stepUp(new ZitadelAssurance(true, 300L, null));
 ```
 
 More: [guards](docs/guards.md).
+
+### Frameworks
+
+The adapters are in [frameworks](docs/frameworks.md). For Jersey, Dropwizard, Helidon MP and RESTEasy.
+
+```java
+@Retention(RetentionPolicy.RUNTIME) @interface SignedIn {}
+@Retention(RetentionPolicy.RUNTIME) @interface Admin {}
+
+config.register(new ZitadelJaxRsFilter(auth));                  // routes, hosted proxy and sessions
+config.register(new ZitadelGuardFeature()
+        .guard(SignedIn.class, auth.guards().login())
+        .guard(Admin.class, auth.guards().role(ZitadelRole.of("admin"))));
+
+@GET @Path("profile") @SignedIn
+public String profile(@Context SecurityContext security) {
+    return ZitadelJaxRs.principal(security).orElseThrow().id().value();
+}
+```
+
+For an API, `.guard(Orders.class, api.guard())` protects the annotated resources, and a resource of its own
+answers `ZitadelJaxRs.response(api.document().toResponse())` to everybody. `ZitadelGuardFeature.webhook` or
+`ZitadelWebhookFilter` verifies webhook calls.
+
+`config.register(new ZitadelGuardFilter(guard), Priorities.AUTHENTICATION)` protects every resource. A container
+takes one instance of a class, so combine several guards with `ZitadelAllGuards` or use the feature.
+
+Dropwizard takes the three instances with `environment.jersey().register(...)`, and Helidon MP from
+`getSingletons()` of your `Application`.
+
+The adapters have these limits:
+
+- Jakarta REST filters see only paths below the application path. Set the redirect URL below it, such as
+  `/api/auth/callback`. The hosted proxy is at the root of the site: with another application path, map
+  `ZitadelServletFilter` to it where the server has servlets; otherwise the application must be at `/`.
+- `ZitadelMcpServlet` buffers each answer of the server, so progress notifications of one call arrive with
+  its result. The standalone event stream of a `GET` is not buffered: each event is filtered as it passes.
+- If the MCP server routes resource templates with a matcher of its own, give it to the endpoint with
+  `resourceTemplates`. The servlet adds the matcher of the SDK.
+- Warnings go to the `System.Logger` named `zitadel.auth`. They hold the error code and the setting.
+- `ZitadelMcpHttpClient` reads answers in full and does not open the standalone stream of a server.
+- A transport of your own (`ZitadelHttp`) must not follow redirects.
 
 ## Protect an API
 
@@ -152,9 +194,17 @@ A hosted session is for the login that runs in the Zitadel web components on you
 
 `ZitadelLoginStartOptions` takes `returnTo`, `scopes`, `team`, `loginHint`, `idpHint`, `uiLocales`, `prompt`, `assurance`, `resources` and `projects`. `ZitadelLogoutStartOptions` takes `returnTo` and `revokeTokens`.
 
+### Sessions
+
+The default session is an encrypted cookie, read with `ZitadelServletFilter.session(request)`. A [stored session](docs/sessions.md) keeps the data on the server.
+
 ### APIs and guards
 
 `ZitadelProtectedResource.Options` takes `audiences` (default: the resource address), `tokenType`, `scopes` (all needed), `roles` (one needed), `callers` (default: users only), `verifier`, `proofs` and `problemDetails` (RFC 9457). `ZitadelRejectOptions` takes `callers`, `expectation`, `proofAddress`, `proofs` and `problemDetails`. `ZitadelWebhookVerifier.Options` takes `toleranceSeconds`, `bodyLimit`, `decrypter`, `replay`, `keys` and `replayProtection`.
+
+### Tokens
+
+`auth.tokens()` gives the token sources, `revoke` and `accessTokenFor`. See [tokens](docs/tokens.md).
 
 ### MCP
 
@@ -188,53 +238,11 @@ A hosted session is for the login that runs in the Zitadel web components on you
 
 `ZitadelFakeIssuer` is a login server inside the test process. It signs real tokens. See [testing](docs/testing.md).
 
-## Jakarta REST
-
-For Jersey, Dropwizard, Helidon MP and RESTEasy.
-
-```java
-@Retention(RetentionPolicy.RUNTIME) @interface SignedIn {}
-@Retention(RetentionPolicy.RUNTIME) @interface Admin {}
-
-config.register(new ZitadelJaxRsFilter(auth));                  // routes, hosted proxy and sessions
-config.register(new ZitadelGuardFeature()
-        .guard(SignedIn.class, auth.guards().login())
-        .guard(Admin.class, auth.guards().role(ZitadelRole.of("admin"))));
-
-@GET @Path("profile") @SignedIn
-public String profile(@Context SecurityContext security) {
-    return ZitadelJaxRs.principal(security).orElseThrow().id().value();
-}
-```
-
-For an API, `.guard(Orders.class, api.guard())` protects the annotated resources, and a resource of its own
-answers `ZitadelJaxRs.response(api.document().toResponse())` to everybody. `ZitadelGuardFeature.webhook` or
-`ZitadelWebhookFilter` verifies webhook calls.
-
-`config.register(new ZitadelGuardFilter(guard), Priorities.AUTHENTICATION)` protects every resource. A container
-takes one instance of a class, so combine several guards with `ZitadelAllGuards` or use the feature.
-
-Dropwizard takes the three instances with `environment.jersey().register(...)`, and Helidon MP from
-`getSingletons()` of your `Application`.
+Run the tests with `mvn -B verify`.
 
 ## Examples
 
 See [web](examples/web), [API](examples/api), [hosted](examples/hosted) and [MCP](examples/mcp).
-
-## Limits of the adapters
-
-- Jakarta REST filters see only paths below the application path. Set the redirect URL below it, such as
-  `/api/auth/callback`. The hosted proxy is at the root of the site: with another application path, map
-  `ZitadelServletFilter` to it where the server has servlets; otherwise the application must be at `/`.
-- `ZitadelMcpServlet` buffers each answer of the server, so progress notifications of one call arrive with
-  its result. The standalone event stream of a `GET` is not buffered: each event is filtered as it passes.
-- If the MCP server routes resource templates with a matcher of its own, give it to the endpoint with
-  `resourceTemplates`. The servlet adds the matcher of the SDK.
-- Warnings go to the `System.Logger` named `zitadel.auth`. They hold the error code and the setting.
-- `ZitadelMcpHttpClient` reads answers in full and does not open the standalone stream of a server.
-- A transport of your own (`ZitadelHttp`) must not follow redirects.
-
-Run the tests with `mvn -B verify`.
 
 ## License
 

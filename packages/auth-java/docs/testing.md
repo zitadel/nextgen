@@ -10,7 +10,7 @@ String token = issuer.token(new ZitadelFakeUser("ada", "acme", List.of("admin"),
 
 The issuer is also a `ZitadelHttp`: give it as the `http` option. `ZitadelScriptedTransport` answers with what you queue.
 
-## This library
+## The tests of this package
 
 - `mvn -B verify` runs the unit tests.
 - `make spec` runs the end-to-end specs in `spec/` against the mock server. It needs Docker.

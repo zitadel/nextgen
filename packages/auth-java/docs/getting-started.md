@@ -1,8 +1,10 @@
 # Getting started
 
+## Install
+
 The library needs Java 21. The `auth` artifact has no dependency. It is not released yet: run `mvn -B install` in `packages/auth-java`.
 
-## One object
+## Configure
 
 `ZitadelAuth` holds every part. Build it once. Making it does no network call.
 
@@ -10,8 +12,6 @@ The library needs Java 21. The `auth` artifact has no dependency. It is not rele
 ZitadelAuth auth = new ZitadelAuth(ZitadelAuthConfig.fromEnv(System.getenv()));
 auth.ready(); // optional: reads the discovery document and fails when the server cannot be used
 ```
-
-## Settings
 
 | Variable | Meaning |
 | --- | --- |
@@ -25,13 +25,18 @@ auth.ready(); // optional: reads the discovery document and fails when the serve
 
 The last four belong to web login: when one is set, all are needed. The hosted mode uses `ZITADEL_URL`, `ZITADEL_PROJECT_ID` and `ZITADEL_PROJECT_SECRET`. In code, use `ZitadelAuthConfig.builder()`.
 
-## Your own parts
-
 `ZitadelAuthOptions.builder()` takes your HTTP transport, clock, cache, locker, decider, session source and more. The defaults keep state in memory: with several processes, give a shared `cache` and `locker`.
 
-## Next
+## Serve the login routes
 
-[Login](login.md), [sessions](sessions.md), [logout](logout.md), [guards](guards.md), [API protection](api-protection.md) and [MCP](mcp.md).
+```java
+Filter sessions = new ZitadelServletFilter(auth);                // map to /*
+Filter signedIn = new ZitadelGuardFilter(auth.guards().login()); // map to the protected paths
+```
+
+On Zitadel v4, access tokens carry the project ID as audience. Set `audiences` of an API to the project ID.
+
+Next, read [login](login.md), [sessions](sessions.md), [logout](logout.md), [guards](guards.md), [API protection](api-protection.md) and [MCP](mcp.md).
 
 ## Supported frameworks
 

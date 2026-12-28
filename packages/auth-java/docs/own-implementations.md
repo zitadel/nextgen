@@ -1,4 +1,4 @@
-# Your own implementations
+# Own implementations
 
 Each replaceable part is an interface, given to `ZitadelAuthOptions.builder()`. Each has a contract kit in `com.zitadel.auth.testkit` that you run in your tests.
 
