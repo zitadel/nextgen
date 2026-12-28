@@ -1,6 +1,6 @@
 {
   "name": "auth-swift",
-  "image": "public.ecr.aws/docker/library/swift:6.3.3-noble",
+  "image": "mirror.gcr.io/library/swift:6.3.3-noble",
   "workspaceMount": "source=${localWorkspaceFolder},target=${localWorkspaceFolder},type=bind",
   "workspaceFolder": "${localWorkspaceFolder}",
   "runArgs": [
