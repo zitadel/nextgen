@@ -80,7 +80,7 @@ public func zitadelParseStrict(_ text: String) throws -> ZitadelJSON {
                 end += 1
             }
             let number = String(decoding: bytes[at..<end], as: UTF8.self)
-            if stack.contains(where: { $0.key == "arguments" }), losesDigits(number) { throw Invalid() }
+            if stack.contains(where: { $0.key == "params" }), losesDigits(number) { throw Invalid() }
             at = end
         default:
             at += 1
@@ -97,7 +97,7 @@ private func losesDigits(_ number: String) -> Bool {
         return whole.magnitude > 1 << 53
     }
     guard let value = Double(number), value.isFinite else { return true }
-    return value == value.rounded() && decimal(number) != decimal(String(value))
+    return decimal(number) != decimal(String(value))
 }
 
 /// The value of a number as its significant digits and power of ten.
@@ -127,7 +127,7 @@ private func checkTypes(_ message: ZitadelJSON) throws {
     // A batch hides its messages from a reader that expects one.
     if message.array != nil { throw Invalid() }
     let top = try members(message, ["method"])
-    let read = try members(top["params"], ["name", "uri"])
+    let read = try members(top["params"], ["name", "uri", "taskId"])
     _ = try members(read["arguments"], [])
     let named =
         top["method"]?.string == "completion/complete" ? try members(read["ref"], ["type", "name", "uri"]) : read

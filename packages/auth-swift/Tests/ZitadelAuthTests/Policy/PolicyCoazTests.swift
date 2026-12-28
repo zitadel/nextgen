@@ -122,6 +122,26 @@ private func errorOf(_ response: ZitadelHttpResponse) throws -> ZitadelJSON? {
     }
 }
 
+@Suite private struct ANumericIdIsAuthorizedOnlyAsTheHandlerReadsIt {
+    private func call(_ id: String, _ pdp: Pdp) async throws {
+        _ = try await decided(pdp).call("refund", [:], ["team_id": .number(Double(id) ?? 0)])
+    }
+
+    @Test(arguments: ["42", "-7", "9007199254740991"])
+    func authorizesTheWholeNumber(_ id: String) async throws {
+        let pdp = Pdp()
+        try await call(id, pdp)
+        #expect(try #require(pdp.batches.first).first?.resource.id == id)
+    }
+
+    @Test(arguments: ["1.5", "1e-7", "9007199254740992", "1e21", "1e30"])
+    func refusesTheNumber(_ id: String) async throws {
+        let pdp = Pdp()
+        try await call(id, pdp)
+        #expect(pdp.batches.isEmpty)
+    }
+}
+
 @Suite private struct AnonymousCallersDoNotSkipThePolicy {
     @Test func needsATokenForAMappedToolWhenADecisionPointDecides() async throws {
         #expect(try await hard(Pdp(allowed: false)).call("pubmapped").status == 401)
