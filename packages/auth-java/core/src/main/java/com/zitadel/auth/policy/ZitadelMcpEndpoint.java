@@ -811,7 +811,7 @@ public final class ZitadelMcpEndpoint {
 
     private static boolean hasRole(ZitadelPolicy access, ZitadelPrincipal principal) {
         return access.roles() == null || access.roles().isEmpty()
-                || access.roles().stream().anyMatch(r -> principal.hasRole(ZitadelRole.of(r)));
+                || access.roles().stream().anyMatch(r -> principal.holds(ZitadelRole.of(r), principal.team()));
     }
 
     private ZitadelPrincipal verify(String token) {

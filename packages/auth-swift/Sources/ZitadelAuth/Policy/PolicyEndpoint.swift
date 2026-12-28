@@ -180,7 +180,9 @@ private actor McpMemory {
     var sessionRules: [(String, Task<McpRules, any Error>)] = []
     var relisted = Date.distantPast
     // The sessions that were opened without a token, and when each was last used.
-    var anonymous: [String: (session: String, seen: Date)] = [:]
+    var anonymous: [String: (session: String, seen: Date, use: Int)] = [:]
+    // Orders the sessions that were used in the same instant.
+    var uses = 0
 
     func changed() {
         rules = nil
@@ -222,15 +224,19 @@ private actor McpMemory {
 
     func forget(_ key: String) { anonymous[key] = nil }
 
-    func seen(_ key: String, _ now: Date) { anonymous[key]?.seen = now }
+    func seen(_ key: String, _ now: Date) {
+        uses += 1
+        anonymous[key]?.seen = now
+        anonymous[key]?.use = uses
+    }
 
     // Adds a session without a token and returns the one that must end for it.
     func add(_ key: String, _ session: String, _ now: Date) -> (key: String, session: String)? {
-        var oldest: (key: String, value: (session: String, seen: Date))?
+        var oldest: (key: String, value: (session: String, seen: Date, use: Int))?
         for (name, value) in anonymous {
             if now.timeIntervalSince(value.seen) > idleSeconds {
                 anonymous[name] = nil
-            } else if oldest == nil || value.seen < oldest!.value.seen {
+            } else if oldest == nil || value.use < oldest!.value.use {
                 oldest = (name, value)
             }
         }
@@ -239,7 +245,8 @@ private actor McpMemory {
             anonymous[oldest.key] = nil
             evicted = (oldest.key, oldest.value.session)
         }
-        anonymous[key] = (session, now)
+        uses += 1
+        anonymous[key] = (session, now, uses)
         return evicted
     }
 }
@@ -404,11 +411,20 @@ public final class ZitadelMcpEndpoint: Sendable {
             else { return ZitadelHttpResponse(status: 400) }
             parsed = value
         }
-        if parsed?["method"]?.string == "tools/call" { auth.services.observe(ZitadelAttributes.spanMcpCall) }
         var added = ZitadelHeaders()
         var response = await handle(request, url, parsed, &added)
         response.headers.append(contentsOf: added)
+        if parsed?["method"]?.string == "tools/call" { report(response) }
         return response
+    }
+
+    /// A refused call has an event too, with its reason.
+    private func report(_ response: ZitadelHttpResponse) {
+        var code = response.refusal
+        if code == nil, response.status >= 400 { code = response.status >= 500 ? .serverUnavailable : .tokenInvalid }
+        var attributes: [String: String] = [:]
+        attributes[ZitadelAttributes.errorCode] = code?.rawValue
+        auth.services.observe(ZitadelAttributes.spanMcpCall, attributes)
     }
 
     private func handle(
@@ -468,8 +484,8 @@ public final class ZitadelMcpEndpoint: Sendable {
                     name: one["params"]?["name"] ?? .null, arguments: one["params"]?["arguments"] ?? .null)
             }
             guard let targets = subscribed(one) else { return ZitadelHttpResponse(status: 400) }
-            var mappings: [ZitadelJSON] = []
             for target in targets {
+                var mappings: [ZitadelJSON] = []
                 if let refused = await check(target, principal, authInfo(), &mappings, context, scheme) {
                     return refused.status == 503 ? (stranger ?? refused) : refused
                 }
@@ -591,7 +607,9 @@ public final class ZitadelMcpEndpoint: Sendable {
     private func unavailable(_ code: ZitadelErrorCode) -> ZitadelHttpResponse {
         var headers = ZitadelHeaders()
         headers.set("retry-after", "5")
-        return ZitadelRefuse(status: 503, code: code, headers: headers).response
+        var response = ZitadelRefuse(status: 503, code: code, headers: headers).response
+        response.refusal = code
+        return response
     }
 
     private func checkProofs(
@@ -634,8 +652,11 @@ public final class ZitadelMcpEndpoint: Sendable {
                 }
                 : all
         }
-        return ZitadelRefuse(status: status, code: code, challenges: challenges, problemDetails: status == 500)
-            .response
+        var response = ZitadelRefuse(
+            status: status, code: code, challenges: challenges, problemDetails: status == 500
+        ).response
+        response.refusal = code
+        return response
     }
 
     private func checkCaller(_ principal: ZitadelPrincipal, _ scheme: String = "", bound: Bool = false)
@@ -835,8 +856,9 @@ public final class ZitadelMcpEndpoint: Sendable {
                             match: match, meta: item["_meta"] ?? .null, address: key == "uri" ? name : nil,
                             names: names))
                 }
-                cursor = result["nextCursor"].flatMap { $0 == .null ? nil : $0 }
-                if cursor == nil { return out }
+                // A server can write the last cursor as `null`.
+                guard let next = result["nextCursor"], next != .null else { return out }
+                cursor = next
             }
             throw ZitadelAuthError(.serverUnavailable)
         }

@@ -404,6 +404,7 @@ public struct ZitadelJwt: Sendable {
                 let lower = value.lowercased()
                 return lower.hasPrefix("application/") ? String(lower.dropFirst(12)) : lower
             }
+            if let sent = header["typ"], sent != .null, sent.string == nil { throw jwtInvalid("typ") }
             let type = header["typ"]?.string.map(media) ?? ""
             guard types.map(media).contains(type) else { throw jwtInvalid("typ") }
         }

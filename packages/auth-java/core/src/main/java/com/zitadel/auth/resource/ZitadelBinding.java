@@ -51,8 +51,9 @@ public final class ZitadelBinding {
         if (isDpop && (dpop == null || !hasDpopKey)) {
             return refused(scheme);
         }
-        if (!isDpop && ((cnf != null && (hasDpopKey || checkers.stream().noneMatch(ZitadelProofChecker::bindsKey)))
-                || (hasDpopKey && !dpop.allowBearer()))) {
+        // A token that is bound to a key is worthless without a check of that key.
+        if (!isDpop && ((cnf != null && (dpop != null || checkers.stream().noneMatch(ZitadelProofChecker::bindsKey)))
+                || (dpop != null && !dpop.allowBearer()))) {
             return refused(scheme);
         }
         ZitadelHttpRequest target = request;
