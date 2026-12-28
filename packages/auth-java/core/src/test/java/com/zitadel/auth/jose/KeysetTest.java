@@ -206,6 +206,27 @@ class KeysetTest {
     }
 
     @Test
+    void usesKeysFor24HoursAfterTheirFetch() {
+        var down = new java.util.concurrent.atomic.AtomicBoolean();
+        ZitadelHttp http = (request, timeout) -> down.get() ? ZitadelHttpResponse.of(500)
+                : ZitadelHttpResponse.json(200, served.get());
+        var shared = new ZitadelMemoryCache(10, clock);
+        var first = set(http, shared);
+        first.keys("k1");
+        down.set(true);
+        clock.advance(Duration.ofHours(23));
+        var second = set(http, shared);
+        assertTrue(has(second.keys("k1"), "k1"));
+        clock.advance(Duration.ofSeconds(3599));
+        assertTrue(has(first.keys("k1"), "k1"));
+        clock.advance(Duration.ofSeconds(2));
+        for (var held : List.of(first, second)) {
+            var error = assertThrows(ZitadelAuthException.class, () -> held.keys("k1"));
+            assertEquals(ZitadelErrorCode.SERVER_UNAVAILABLE, error.code());
+        }
+    }
+
+    @Test
     void keySetUnavailable() {
         var set = set((request, timeout) -> ZitadelHttpResponse.of(500), new ZitadelMemoryCache(10, clock));
         var error = assertThrows(ZitadelAuthException.class, () -> set.keys("k"));
