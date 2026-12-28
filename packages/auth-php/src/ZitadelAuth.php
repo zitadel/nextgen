@@ -185,7 +185,7 @@ final class ZitadelAuth
         $sealer = new ZitadelSealer($config->secrets);
         $source ??= new ZitadelCookieSession($sealer, $config->lifetime, $options->clock, $secure);
         $renewer = new ZitadelTokenRenewer($this->tokenClient, $sealer, $this->services);
-        $this->webSessions = new ZitadelSessions($source, $renewer, $options->clock, '/auth/login');
+        $this->webSessions = new ZitadelSessions($source, $renewer, $options->clock, $this->loginRoute());
         $this->webTokens = new ZitadelTokens($renewer, $this->tokenClient, $this->discovery, $this->services, $config->secrets, $this->proofSender, $options->dialect);
         $this->webLogin = new ZitadelLogin(
             $config,
@@ -211,7 +211,7 @@ final class ZitadelAuth
             $source,
             $sealer,
             $client,
-            $redirectUrl->withPath(ZitadelRouteHandler::LOGOUT_RETURN)->withQuery(null)->toRawString(),
+            $redirectUrl->withPath(ZitadelRouteHandler::base($redirectUrl->getRawPath()) . 'logout/callback')->withQuery(null)->toRawString(),
             $config->defaultReturnTo,
             $secure,
             $this->backChannel,
@@ -250,7 +250,7 @@ final class ZitadelAuth
             $this->services->http,
             $this->config->leewaySeconds(),
             $this->webSessions === null || $this->hostedSource !== null ? null : $this->webLogin,
-            $this->hostedSource === null ? null : $this->config->loginPath,
+            $this->hostedSource === null ? $this->loginRoute() : $this->config->loginPath,
             $this->hostedSource === null ? null : $this->config->signIn,
         );
     }
@@ -391,7 +391,7 @@ final class ZitadelAuth
         $given = $this->options->logoutReceivers
             ?? ($this->backChannel === null ? [] : ['backchannel-logout' => $this->backChannel]);
         foreach ($given as $below => $receiver) {
-            $full = '/auth/' . trim($below, '/');
+            $full = ZitadelRouteHandler::base($this->hostedSource === null ? $path : '') . trim($below, '/');
             if (trim($below, '/') === '') {
                 throw new ZitadelConfigInvalidException('logoutReceivers', 'has a receiver without a path');
             }
@@ -408,6 +408,8 @@ final class ZitadelAuth
             rtrim($path, '/') === '' ? '/auth/callback' : rtrim($path, '/'),
             $receivers,
             $proxy,
+            $this->config->redirectUrl,
+            $this->webSessions,
         );
     }
 
@@ -479,6 +481,12 @@ final class ZitadelAuth
         return $this->options->defaultGuard ?? ($this->webSessions === null
             ? new RefuseAll(401, ZitadelErrorCode::LoginRequired)
             : $this->guards->login());
+    }
+
+    /** The login route, which is next to the callback. */
+    private function loginRoute(): string
+    {
+        return ZitadelRouteHandler::base($this->config->redirectUrl?->getRawPath() ?? '') . 'login';
     }
 
     private static function noWebLogin(): ZitadelConfigInvalidException

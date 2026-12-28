@@ -18,6 +18,7 @@ use Zitadel\Auth\Permission\ZitadelAction;
 use Zitadel\Auth\Permission\ZitadelDeciderInterface;
 use Zitadel\Auth\Permission\ZitadelObjectRef;
 use Zitadel\Auth\Permission\ZitadelQuestion;
+use Zitadel\Auth\Permission\ZitadelRoleDecider;
 use Zitadel\Auth\Permission\ZitadelScopeDecider;
 
 /**
@@ -31,6 +32,15 @@ final readonly class ZitadelPermissionGuard implements ZitadelGuardInterface
         private ?ZitadelTeamId $team = null,
         private ?ZitadelObjectRef $object = null,
     ) {
+        if (
+            ($decider instanceof ZitadelRoleDecider && !$subject instanceof ZitadelRole)
+            || ($decider instanceof ZitadelScopeDecider && !$subject instanceof ZitadelScope)
+        ) {
+            throw new ZitadelConfigInvalidException('decider', 'cannot answer this kind of question');
+        }
+        if ($object !== null && !$subject instanceof ZitadelAction) {
+            throw new ZitadelConfigInvalidException('object', 'is used by an action only');
+        }
         if ($team !== null && $decider instanceof ZitadelScopeDecider) {
             throw new ZitadelConfigInvalidException('team', 'is not used by a scope check');
         }

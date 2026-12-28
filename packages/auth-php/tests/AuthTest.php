@@ -21,7 +21,6 @@ use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
 use Zitadel\Auth\Failure\ZitadelErrorCode;
 use Zitadel\Auth\Failure\ZitadelLoginRequiredException;
 use Zitadel\Auth\Guard\ZitadelActorGuard;
-use Zitadel\Auth\Guard\ZitadelAssuranceGuard;
 use Zitadel\Auth\Guard\ZitadelGuardMiddleware;
 use Zitadel\Auth\Guard\ZitadelLoginGuard;
 use Zitadel\Auth\Guard\ZitadelRefuse;
@@ -210,7 +209,7 @@ final class AuthTest extends AuthTestCase
             self::assertSame([], $auth->decideAll($principal, new ZitadelAction('view'), []));
         }];
         yield 'a step-up guard' => [static function (self $t): void {
-            self::assertInstanceOf(ZitadelAssuranceGuard::class, $t->auth()->guards->stepUp(new ZitadelAssurance(mfa: true)));
+            self::assertInstanceOf(\Zitadel\Auth\Internal\AfterLogin::class, $t->auth()->guards->stepUp(new ZitadelAssurance(mfa: true)));
         }];
     }
 
