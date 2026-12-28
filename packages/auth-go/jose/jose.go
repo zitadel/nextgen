@@ -398,7 +398,9 @@ func (d *ZitadelPEMDecrypter) contentKey(header map[string]any, wrapped []byte) 
 		input := binary.BigEndian.AppendUint32(nil, 1)
 		input = append(input, shared...)
 		sized := func(value []byte) {
-			input = append(binary.BigEndian.AppendUint32(input, uint32(len(value))), value...)
+			// A part of a token header is far shorter than the largest 32-bit number.
+			length := min(uint64(len(value)), math.MaxUint32)
+			input = append(binary.BigEndian.AppendUint32(input, uint32(length)), value...)
 		}
 		sized([]byte("ECDH-ES+A256KW"))
 		for _, name := range []string{"apu", "apv"} {
