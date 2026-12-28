@@ -105,6 +105,10 @@ class ZitadelPermissions:
     def can_answer(self, kind: str) -> bool:
         return self._find(kind) is not None
 
+    def reads_team(self, kind: str) -> bool:
+        """False if the decider of this kind ignores the team of a question."""
+        return not isinstance(self._find(kind), ZitadelScopeDecider)
+
     def decide(self, questions: Sequence[ZitadelQuestion]) -> list[ZitadelAnswer]:
         groups: list[tuple[ZitadelDecider, list[int]]] = []
         for index, question in enumerate(questions):

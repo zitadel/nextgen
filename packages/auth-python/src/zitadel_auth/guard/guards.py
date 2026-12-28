@@ -133,6 +133,9 @@ class ZitadelLoginGuard:
     def __init__(
         self, parts: ZitadelGuardParts, *, sign_in: ZitadelSignInOptions | None = None
     ) -> None:
+        # Only the login page of the hosted mode reads the sign-in options.
+        if sign_in is not None and parts.login_path is None:
+            raise config_invalid("signIn")
         self._parts = parts if sign_in is None else replace(parts, sign_in=sign_in)
 
     def decide(
@@ -379,8 +382,12 @@ class ZitadelPermissionGuard:
         team: str | None = None,
     ) -> None:
         kind = subject_kind(subject)
-        if not permissions.can_answer(kind) or (object is not None and kind != "action"):
+        if not permissions.can_answer(kind):
             raise config_invalid("decider")
+        if object is not None and kind != "action":
+            raise config_invalid("object")
+        if team is not None and not permissions.reads_team(kind):
+            raise config_invalid("team")
         self._inner = first
         self._permissions = permissions
         self._subject = subject
@@ -563,9 +570,20 @@ class ZitadelGuards:
         return ZitadelPermissionGuard(first, self._parts.permissions, scope)
 
     def permission(
-        self, action: ZitadelAction, object: ZitadelObjectRef | None = None
+        self,
+        subject: ZitadelSubject,
+        object: ZitadelObjectRef | None = None,
+        *,
+        team: str | None = None,
+        callers: Sequence[str] | None = None,
+        expectation: ZitadelExpectation | None = None,
+        proofs: ZitadelProofRequirement | None = None,
+        problem_details: bool = False,
     ) -> ZitadelGuard:
-        return ZitadelPermissionGuard(self.login(), self._parts.permissions, action, object=object)
+        first = self._first(callers, expectation, proofs, problem_details)
+        return ZitadelPermissionGuard(
+            first, self._parts.permissions, subject, object=object, team=team
+        )
 
     def step_up(
         self, assurance: ZitadelAssurance, first: ZitadelGuard | None = None

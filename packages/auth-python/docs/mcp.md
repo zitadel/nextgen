@@ -76,6 +76,7 @@ A policy cannot say "the owner of this list". For that, the gate asks a policy e
 @server.tool(meta=coaz("can_delete_todo", "list", arg("listId")))
 def delete_todo(listId: str) -> str: ...
 
+
 ZitadelMcpEndpointOptions(resource_url=..., authzen=os.environ["AUTHZEN_ENDPOINT"])
 ```
 
@@ -172,17 +173,20 @@ curl -i -X POST http://localhost:3002/mcp -H 'Origin: https://evil.example.com' 
 ## Client
 
 ```python
-client = ZitadelMcpClient(auth, ZitadelMcpClientOptions(
-    redirect_url="https://app.example.com/mcp/callback",
-    allowed_servers=["https://tools.example.com/mcp"],
-))
+client = ZitadelMcpClient(
+    auth,
+    ZitadelMcpClientOptions(
+        redirect_url="https://app.example.com/mcp/callback",
+        app_client_servers=["https://tools.example.com"],
+    ),
+)
 send = client.connect("https://tools.example.com/mcp", owner="user-1")
 async with mcp_http_client(send) as http:
     async with streamable_http_client("https://tools.example.com/mcp", http_client=http) as streams:
         ...
 ```
 
-`allowed_servers` names the servers for which the application's own client secret or key may be used. Without it a confidential application refuses a server. The error `login_required` holds the address of the login page; finish the login in the callback with `client.finish`. A program without a user calls `client.connect_service`. The adapter reads each answer whole, so it opens no `GET` stream and `subscriptions/listen` does not work through it.
+`app_client_servers` lists the origins of the servers that get the client ID and credential of the application. Without it the default registration applies to no server. It does not limit `registrations`. The error `login_required` holds the address of the login page; finish the login in the callback with `client.finish`. A program without a user calls `client.connect_service`. The adapter reads each answer whole, so it opens no `GET` stream and `subscriptions/listen` does not work through it.
 
 ## Scopes that a server asks for
 

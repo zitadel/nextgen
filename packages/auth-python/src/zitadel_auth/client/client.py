@@ -55,6 +55,21 @@ Send = Callable[[Request], Response]
 Record = dict[str, Any]
 
 
+def _server_origin(entry: str) -> str:
+    """The origin of an entry of ``app_client_servers``, which names nothing but a server."""
+    url = urlsplit(entry)
+    local = url.hostname in ("localhost", "127.0.0.1", "::1")
+    if (
+        not url.hostname
+        or not (url.scheme == "https" or (url.scheme == "http" and local))
+        or url.path not in ("", "/")
+        or "@" in url.netloc
+        or any(char in entry for char in "?#*")
+    ):
+        raise config_invalid("appClientServers")
+    return origin(entry)
+
+
 def _canonical(server: str) -> str:
     url = urlsplit(server)
     query = f"?{url.query}" if url.query else ""
@@ -104,9 +119,10 @@ class ZitadelMcpClientOptions:
     server_scopes: Sequence[ZitadelScope] | None = None
     allowed_issuers: Sequence[str] | None = None
     max_step_ups: int = 2
-    # The MCP servers for which the application's own client secret or key may be used.
-    # Without one, a confidential application refuses the server.
-    allowed_servers: Sequence[str] = ()
+    # The origins of the MCP servers, such as https://mcp.example.com, that get the client
+    # ID and credential of the application. http is accepted on the own machine only.
+    # It does not apply to ``registrations``.
+    app_client_servers: Sequence[str] = ()
 
 
 class ZitadelMcpClient:
@@ -119,6 +135,7 @@ class ZitadelMcpClient:
             raise config_invalid("redirectUrl")
         if options.registrations is not None and not options.registrations:
             raise config_invalid("registrations")
+        self._app_servers = frozenset(map(_server_origin, options.app_client_servers))
         if options.store is None:
             _log.warning("zitadel_auth: config_invalid (store): tokens are kept in memory")
         self._auth = auth
@@ -128,12 +145,18 @@ class ZitadelMcpClient:
             auth.services.clock
         )
         config = auth.config
-        self._registrations = options.registrations or (
+        if options.registrations is not None and not options.registrations:
+            raise config_invalid("registrations")
+        self._registrations = tuple(options.registrations or ())
+        # The application's own client is only for a server that the developer listed.
+        self._app = (
             ZitadelFixedRegistration(
                 issuer=config.issuer,
-                client_id=config.client_id or "",
+                client_id=config.client_id,
                 credential=auth.credential,
-            ),
+            )
+            if options.registrations is None and config.client_id
+            else None
         )
         self._sealer = ZitadelSealer(
             config.secrets or (ZitadelSecret(b64url(secrets.token_bytes(32))),)
@@ -163,7 +186,7 @@ class ZitadelMcpClient:
             if held and held["token"] != rejected and held["until"] > soon:
                 return str(held["token"])
             found = self._resource(server, None)
-            _, tokens = self._token_client(found[0])
+            _, tokens = self._token_client(found[0], server)
             granted = tokens.request(
                 ZitadelServiceGrant(
                     scopes=[
@@ -203,6 +226,7 @@ class ZitadelMcpClient:
             or attempt["owner"] != owner
         ):
             raise ZitadelAuthError("callback_invalid")
+        server = str(attempt["server"])
         metadata, _ = self._discover(attempt["issuer"])
         answer = ZitadelAuthorizeAnswer(
             params=params,
@@ -218,8 +242,7 @@ class ZitadelMcpClient:
             raise ZitadelAuthError("login_refused")
         if not code:
             raise ZitadelAuthError("callback_invalid")
-        server = str(attempt["server"])
-        client_id, tokens = self._token_client(attempt["issuer"])
+        client_id, tokens = self._token_client(attempt["issuer"], server)
         if client_id != attempt["clientId"]:
             raise ZitadelAuthError("callback_invalid")
         granted = tokens.request(
@@ -239,11 +262,6 @@ class ZitadelMcpClient:
         local = self._allowed_private(url.hostname or "")
         if not url.hostname or "#" in server or (url.scheme != "https" and not local):
             raise config_invalid("server")
-        secret = self._options.registrations is None and (
-            self._auth.config.client_secret is not None or self._auth.options.credential is not None
-        )
-        if secret and all(origin(one) != origin(server) for one in self._options.allowed_servers):
-            raise config_invalid("allowedServers")
 
     def _allowed_private(self, host: str) -> bool:
         allowed = self._auth.options.allowed_private_hosts or ()
@@ -310,16 +328,19 @@ class ZitadelMcpClient:
             return parse_server_metadata(document, issuer), list(scopes or ())
         raise ZitadelAuthError("server_refused")
 
-    def _client(self, metadata: ZitadelServerMetadata) -> ZitadelRegisteredClient:
-        for registration in self._registrations:
+    def _client(self, metadata: ZitadelServerMetadata, server: str) -> ZitadelRegisteredClient:
+        registrations: Sequence[ZitadelRegistration] = self._registrations
+        if self._app is not None and origin(server) in self._app_servers:
+            registrations = (self._app,)
+        for registration in registrations:
             found = registration.client(metadata)
             if found is not None:
                 return found
         raise ZitadelAuthError("server_refused")
 
-    def _token_client(self, issuer: str) -> tuple[str, ZitadelTokenClient]:
+    def _token_client(self, issuer: str, server: str) -> tuple[str, ZitadelTokenClient]:
         metadata, _ = self._discover(issuer)
-        client = self._client(metadata)
+        client = self._client(metadata, server)
         return client.client_id, ZitadelTokenClient(
             metadata=lambda: metadata,
             credential=client.credential,
@@ -402,7 +423,7 @@ class ZitadelMcpClient:
         metadata, supported = self._discover(issuer)
         if metadata.authorization_endpoint is None:
             raise ZitadelAuthError("server_refused")
-        client_id = self._client(metadata).client_id
+        client_id = self._client(metadata, server).client_id
         asked = None if challenge is None else challenge.scope
         scopes = list(
             dict.fromkeys(
@@ -503,7 +524,7 @@ class ZitadelMcpClient:
                 renewed = current
             elif current.get("refresh") is not None:
                 try:
-                    client_id, tokens = self._token_client(current["issuer"])
+                    client_id, tokens = self._token_client(current["issuer"], server)
                     if client_id == current["clientId"]:
                         refresh = ZitadelRefreshToken(current["refresh"])
                         granted = tokens.request(ZitadelRefreshGrant(refresh, resources=[server]))

@@ -7,7 +7,9 @@ The login uses the authorization code flow with PKCE (RFC 7636). The library che
 The routes serve `/auth/login` and the callback. A login guard sends a user without a session there. You can also start a login in your own handler.
 
 ```python
-redirect = auth.login.start(ZitadelLoginStartOptions(return_to="/orders", prompt=ZitadelPrompt.LOGIN))
+redirect = auth.login.start(
+    ZitadelLoginStartOptions(return_to="/orders", prompt=ZitadelPrompt.LOGIN)
+)
 # Answer 302 with redirect.location and add redirect.cookies.
 ```
 

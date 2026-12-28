@@ -4,8 +4,8 @@ An API accepts access tokens. The address of the API is the audience of its toke
 
 ```python
 api = auth.resource("https://api.example.com", scopes=[ZitadelScope("orders:read")])
-guard = api.guard()                       # protects a route
-metadata = api.document.to_response()     # /.well-known/oauth-protected-resource
+guard = api.guard()  # protects a route
+metadata = api.document.to_response()  # /.well-known/oauth-protected-resource
 ```
 
 The guard accepts users only. Use `callers=("user", "service")` to accept services. Use `verifier=ZitadelRemoteVerifier(auth.token_client)` to ask ZITADEL about every token. Opaque tokens always use introspection. The introspection answer must have `iss` and `exp`. A refresh token is refused.

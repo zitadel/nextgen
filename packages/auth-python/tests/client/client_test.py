@@ -121,7 +121,9 @@ def _client(issuer: ZitadelFakeIssuer) -> ZitadelMcpClient:
         return Response(401, Headers({"www-authenticate": "Bearer"}))
 
     auth = ZitadelAuth(issuer.config(), ZitadelAuthOptions(transport=transport, clock=issuer.clock))
-    options = ZitadelMcpClientOptions(store=ZitadelMemoryTokenStore(), allowed_servers=[_SERVER])
+    options = ZitadelMcpClientOptions(
+        store=ZitadelMemoryTokenStore(), app_client_servers=["https://tools.example.com"]
+    )
     return ZitadelMcpClient(auth, options)
 
 
@@ -148,12 +150,12 @@ def test_ConnectLogsInAndCallsTheServer() -> None:
 def test_ConnectRefusesPrivateAndPlainAddresses(server: str) -> None:
     with pytest.raises(ZitadelAuthError):
         _client(ZitadelFakeIssuer()).connect(server, owner="ada")
-    # A confidential application sends its credential only for the servers it named.
+    # The application's client is only for the servers it named.
     issuer = ZitadelFakeIssuer()
     config = issuer.config(client_secret=ZitadelSecret("0123456789abcdef0123456789abcdef"))
     auth = ZitadelAuth(config, ZitadelAuthOptions(transport=issuer, clock=issuer.clock))
     unnamed = ZitadelMcpClient(auth, ZitadelMcpClientOptions(store=ZitadelMemoryTokenStore()))
-    with pytest.raises(ZitadelAuthError, match="config_invalid"):
+    with pytest.raises(ZitadelAuthError, match="server_refused"):
         unnamed.connect(_SERVER, owner="ada")
 
 
@@ -202,7 +204,9 @@ def test_RenewalAndStepUps() -> None:
         return ZitadelMcpClient(
             auth,
             ZitadelMcpClientOptions(
-                store=ZitadelMemoryTokenStore(), allowed_servers=[_SERVER], **options
+                store=ZitadelMemoryTokenStore(),
+                app_client_servers=["https://tools.example.com"],
+                **options,
             ),
         )
 

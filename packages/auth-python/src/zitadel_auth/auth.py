@@ -262,10 +262,30 @@ class ZitadelAuth:
         *,
         object: ZitadelObjectRef | None = None,
         team: str | None = None,
+    ) -> bool:
+        """Whether the caller has a role or a scope, or may do an action."""
+        return self.decide(principal, subject, object=object, team=team).allowed is True
+
+    def decide(
+        self,
+        principal: ZitadelPrincipal,
+        subject: ZitadelSubject,
+        *,
+        object: ZitadelObjectRef | None = None,
+        team: str | None = None,
     ) -> ZitadelAnswer:
         return self.permissions.decide([ZitadelQuestion(principal, subject, object, team)])[0]
 
     def can_all(
+        self,
+        principal: ZitadelPrincipal,
+        subject: ZitadelSubject,
+        objects: Sequence[ZitadelObjectRef],
+    ) -> bool:
+        """Whether the answer is yes for every object; true for no object."""
+        return all(one.allowed is True for one in self.decide_all(principal, subject, objects))
+
+    def decide_all(
         self,
         principal: ZitadelPrincipal,
         subject: ZitadelSubject,
