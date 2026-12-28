@@ -107,18 +107,20 @@ public sealed class ZitadelDPoPChecker : IZitadelProofChecker
 {
     private const string NoncePurpose = "dpop-nonce";
     private readonly ZitadelReplayGuard _replay;
+    private readonly IReadOnlyList<IZitadelAlgorithm> _algorithms;
     private readonly IZitadelClock _clock;
     private readonly double _window;
     private readonly ZitadelSealer? _nonce;
 
-    public ZitadelDPoPChecker(ZitadelReplayGuard replay, IReadOnlyList<string>? algorithms = null, TimeSpan? window = null,
+    public ZitadelDPoPChecker(ZitadelReplayGuard replay, IReadOnlyList<IZitadelAlgorithm>? algorithms = null, TimeSpan? window = null,
         ZitadelSealer? nonce = null, bool allowBearer = false, IZitadelClock? clock = null)
     {
         _replay = replay ?? throw ZitadelAuthException.Config("replayGuard");
         var span = window ?? TimeSpan.FromMinutes(5);
         if (span <= TimeSpan.Zero || span > TimeSpan.FromMinutes(5)) throw ZitadelAuthException.Config("window");
-        Algorithms = algorithms is null ? [.. ZitadelStandardAlgorithms.All.Select(a => a.Name)] : [.. algorithms];
-        if (Algorithms.Count == 0 || !Algorithms.All(name => ZitadelStandardAlgorithms.All.Any(a => a.Name == name)))
+        _algorithms = [.. algorithms ?? ZitadelStandardAlgorithms.All];
+        Algorithms = [.. _algorithms.Select(a => a.Name)];
+        if (Algorithms.Count == 0 || Algorithms.Any(name => name is "" or "none"))
             throw ZitadelAuthException.Config("algorithms");
         _window = span.TotalSeconds;
         _nonce = nonce;
@@ -168,8 +170,8 @@ public sealed class ZitadelDPoPChecker : IZitadelProofChecker
             var header = JsonNode.Parse(new UTF8Encoding(false, true).GetString(Base64Url.Decode(parts[0]))) as JsonObject;
             if (header is null || Jwk.Text(header, "typ") != "dpop+jwt" || header.ContainsKey("crit")) return null;
             var jwk = Dpop.PublicJwk(header["jwk"]);
-            var algorithm = ZitadelStandardAlgorithms.All.FirstOrDefault(a => a.Name == Jwk.Text(header, "alg"));
-            if (jwk is null || algorithm is null || !Algorithms.Contains(algorithm.Name)) return null;
+            var algorithm = _algorithms.FirstOrDefault(a => a.Name == Jwk.Text(header, "alg"));
+            if (jwk is null || algorithm is null) return null;
             var key = new ZitadelPublicKey(jwk, algorithm.Name);
             if (!algorithm.Verify(key, Encoding.ASCII.GetBytes($"{parts[0]}.{parts[1]}"), Base64Url.Decode(parts[2]))) return null;
             using var body = ZitadelJwt.Record(parts[1]);

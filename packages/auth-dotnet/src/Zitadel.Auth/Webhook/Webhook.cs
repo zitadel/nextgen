@@ -13,12 +13,14 @@ public sealed partial class ZitadelWebhookVerifier
     private readonly double _tolerance;
     private readonly int _limit;
     private readonly IZitadelDecrypter? _decrypter;
+    private readonly IReadOnlyList<IZitadelAlgorithm>? _algorithms;
     private readonly ZitadelReplayGuard? _replay;
     private readonly Func<string?, ValueTask<IReadOnlyList<ZitadelPublicKey>>>? _keys;
 
     public ZitadelWebhookVerifier(ZitadelSecret signingKey, IZitadelClock? clock = null, TimeSpan? tolerance = null,
         int bodyLimit = 1024 * 1024, IZitadelDecrypter? decrypter = null, ZitadelReplayGuard? replay = null,
-        Func<string?, ValueTask<IReadOnlyList<ZitadelPublicKey>>>? keys = null)
+        Func<string?, ValueTask<IReadOnlyList<ZitadelPublicKey>>>? keys = null,
+        IReadOnlyList<IZitadelAlgorithm>? algorithms = null)
     {
         _key = signingKey ?? throw ZitadelAuthException.Config("signingKey");
         var span = tolerance ?? TimeSpan.FromSeconds(300);
@@ -31,6 +33,7 @@ public sealed partial class ZitadelWebhookVerifier
         _decrypter = decrypter;
         _replay = replay;
         _keys = keys;
+        _algorithms = algorithms;
     }
 
     [GeneratedRegex(@"^[0-9a-fA-F]{64}\z")]
@@ -71,7 +74,7 @@ public sealed partial class ZitadelWebhookVerifier
         try
         {
             var inner = await _decrypter.DecryptAsync(text, cancellationToken).ConfigureAwait(false);
-            var claims = await new ZitadelJwt(clock: _clock).VerifyAsync(inner, _keys, new ZitadelJwtExpectation(RequireExpiry: false)).ConfigureAwait(false);
+            var claims = await new ZitadelJwt(_algorithms, _clock).VerifyAsync(inner, _keys, new ZitadelJwtExpectation(RequireExpiry: false)).ConfigureAwait(false);
             return Encoding.UTF8.GetBytes(JsonSerializer.Serialize(claims.Json));
         }
         catch (Exception cause) when (cause is not ZitadelAuthException { Temporary: true } and not OperationCanceledException)

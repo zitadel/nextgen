@@ -25,7 +25,9 @@
       "extends": false
     },
     "test": {
-      "outputs": [],
+      "outputs": [
+        "test-output/vectors.txt"
+      ],
       "command": [
         "node",
         "../auth-testdata/record.mjs",

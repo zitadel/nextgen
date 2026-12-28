@@ -9,12 +9,19 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Http\Client\ClientInterface;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
+use Zitadel\Auth\Client\ZitadelFixedRegistration;
 use Zitadel\Auth\Client\ZitadelMcpClient;
+use Zitadel\Auth\Client\ZitadelMemoryTokenStore;
+use Zitadel\Auth\Config\ZitadelAuthConfig;
 use Zitadel\Auth\Failure\ZitadelCallbackInvalidException;
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
+use Zitadel\Auth\Failure\ZitadelIssuerNotAllowedException;
+use Zitadel\Auth\Failure\ZitadelLoginRefusedException;
 use Zitadel\Auth\Failure\ZitadelLoginRequiredException;
 use Zitadel\Auth\Failure\ZitadelPermissionMissingException;
 use Zitadel\Auth\Failure\ZitadelServerRefusedException;
+use Zitadel\Auth\Identifier\ZitadelClientId;
+use Zitadel\Auth\Identifier\ZitadelIssuer;
 use Zitadel\Auth\Identifier\ZitadelResourceUrl;
 use Zitadel\Auth\Identifier\ZitadelScope;
 use Zitadel\Auth\Internal\Transport;
@@ -108,6 +115,12 @@ final class ClientTest extends McpTestCase
         yield 'renews a token' => [static fn(self $t) => $t->renewsAnExpiringOrRejectedToken()];
         yield 'a higher scope at most twice' => [static fn(self $t) => $t->asksForAHigherScopeAtMostTwice()];
         yield 'a step-up for each operation' => [static fn(self $t) => $t->countsStepUpsForEachOperation()];
+        yield 'abandoned logins count' => [static fn(self $t) => $t->countsAbandonedStepUps()];
+        yield 'a refused login' => [static fn(self $t) => $t->saysThatTheLoginWasRefused()];
+        yield 'sealed without secrets' => [static fn(self $t) => $t->sealsWithoutSecrets()];
+        yield 'no allowed issuer' => [static fn(self $t) => $t->allowsNoIssuerWithAnEmptyList()];
+        yield 'a redirect address' => [static fn(self $t) => $t->refusesAPlainRedirectAddress()];
+        yield 'a redirect of the server' => [static fn(self $t) => $t->refusesARedirectOfTheServer()];
         yield 'a refused renewal' => [static fn(self $t) => $t->logsInAgainAfterARefusedRenewal()];
     }
 
@@ -252,8 +265,8 @@ final class ClientTest extends McpTestCase
         $connected = $client->connect($server, 'owner');
         $connected->sendRequest(new \Nyholm\Psr7\Request('POST', self::SERVER));
         self::assertSame('Bearer a1', $this->lastRequest()->getHeaderLine('Authorization'));
-        $connected->sendRequest(new \Nyholm\Psr7\Request('POST', 'https://evil.test/mcp'));
-        self::assertSame('', $this->lastRequest()->getHeaderLine('Authorization'));
+        $this->throws(ZitadelConfigInvalidException::class, static fn() => $connected->sendRequest(new \Nyholm\Psr7\Request('POST', 'https://evil.test/mcp')));
+        self::assertSame(self::SERVER, (string) $this->lastRequest()->getUri());
 
         $this->throws(ZitadelCallbackInvalidException::class, fn() => $client->finish($callback, 'owner'));
     }
@@ -452,6 +465,64 @@ final class ClientTest extends McpTestCase
             $client->finish($this->request(query: ['code' => 'c', 'state' => $this->newLogin($connected, $request)]), 'owner');
             self::assertSame(200, $connected->sendRequest($request)->getStatusCode(), 'after a step-up');
         }
+    }
+
+    private function countsAbandonedStepUps(): void
+    {
+        $request = new \Nyholm\Psr7\Request('GET', self::SERVER);
+        $connected = $this->loggedIn();
+        $challenge = [403, 'Bearer error="insufficient_scope", scope="more"'];
+        foreach ([ZitadelLoginRequiredException::class, ZitadelLoginRequiredException::class, ZitadelPermissionMissingException::class] as $refusal) {
+            $this->challenges = [$challenge];
+            $this->throws($refusal, static fn() => $connected->sendRequest($request));
+        }
+    }
+
+    private function saysThatTheLoginWasRefused(): void
+    {
+        $client = $this->client();
+        $state = $this->startLogin($client);
+        $this->throws(ZitadelLoginRefusedException::class, fn() => $client->finish($this->request(query: ['error' => 'access_denied', 'state' => $state]), 'owner'));
+    }
+
+    private function sealsWithoutSecrets(): void
+    {
+        $this->client();
+        $config = new ZitadelAuthConfig(new ZitadelIssuer('https://login.test'), new ZitadelClientId('c'));
+        $auth = new ZitadelAuth(
+            $config,
+            ZitadelHttp::from($this->transport, $this->factory),
+            $this->cache,
+            new ZitadelAuthOptions(clock: $this->clock, allowedPrivateHosts: ['mcp.test', 'login.test']),
+        );
+        $store = new ZitadelMemoryTokenStore(clock: $this->clock);
+        $client = new ZitadelMcpClient($auth, [new ZitadelFixedRegistration(new ZitadelIssuer('https://login.test'), new ZitadelClientId('c'))], $store, 'https://app.test/callback');
+        $state = $this->startLogin($client);
+        $stored = $store->get('zitadel:mcp:' . hash('sha256', "attempt\0" . $state));
+
+        self::assertIsString($stored);
+        self::assertStringNotContainsString('verifier', $stored);
+    }
+
+    private function allowsNoIssuerWithAnEmptyList(): void
+    {
+        $this->client();
+        $config = $this->config();
+        $auth = new ZitadelAuth($config, ZitadelHttp::from($this->transport, $this->factory), $this->cache, new ZitadelAuthOptions(clock: $this->clock, allowedPrivateHosts: ['mcp.test', 'login.test']));
+        $client = new ZitadelMcpClient($auth, allowedIssuers: []);
+        $this->throws(ZitadelIssuerNotAllowedException::class, static fn() => $client->connect(new ZitadelResourceUrl(self::SERVER), 'owner'));
+    }
+
+    private function refusesAPlainRedirectAddress(): void
+    {
+        $this->throws(ZitadelConfigInvalidException::class, fn() => new ZitadelMcpClient($this->auth(), redirectUrl: 'http://app.example.com/callback'));
+    }
+
+    private function refusesARedirectOfTheServer(): void
+    {
+        $connected = $this->loggedIn();
+        $this->challenges = [[307, '']];
+        $this->throws(ZitadelServerRefusedException::class, static fn() => $connected->sendRequest(new \Nyholm\Psr7\Request('GET', self::SERVER)));
     }
 
     private function logsInAgainAfterARefusedRenewal(): void

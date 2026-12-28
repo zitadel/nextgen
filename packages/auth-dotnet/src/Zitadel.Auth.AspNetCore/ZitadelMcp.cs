@@ -22,10 +22,14 @@ public static class ZitadelMcpExtensions
             return ForwardAsync(context, next, request, cancellationToken);
         });
         var metadataPath = $"/.well-known/oauth-protected-resource{(path == "/" ? "" : path)}";
+        var mount = new PathString(path.TrimEnd('/'));
+        var card = mount.Add("/server-card");
         return app.Use(async (context, next) =>
         {
             var requested = context.Request.PathBase.Add(context.Request.Path);
-            if (requested != path && requested != metadataPath)
+            // Routing answers more spellings than the path itself, so everything under it is gated. The card is public.
+            var gated = requested.StartsWithSegments(mount) && !(requested == card && HttpMethods.IsGet(context.Request.Method));
+            if (!gated && requested != metadataPath)
             {
                 await next(context);
                 return;
