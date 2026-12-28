@@ -9,15 +9,17 @@ struct ZitadelTransportError: Error, CustomStringConvertible {
 }
 
 /// The default client, on `URLSession`. It follows no redirect, keeps no cookie and no
-/// cache, and reads at most `maxBytes` of an answer. It cannot pin an address, so it
-/// refuses a request that asks for it.
+/// cache, and reads at most `maxBytes` of an answer. A request with a `pinnedAddress` goes
+/// there with the system libcurl, because `URLSession` cannot choose the address.
 public struct ZitadelURLSessionClient: ZitadelHttpClient {
     private let maxBytes: Int
 
     public init(maxBytes: Int = 16 * 1024 * 1024) { self.maxBytes = maxBytes }
 
     public func send(_ request: ZitadelHttpRequest) async throws -> ZitadelHttpResponse {
-        guard request.pinnedAddress == nil else { throw ZitadelTransportError(description: "cannot pin an address") }
+        if let address = request.pinnedAddress {
+            return try await sendPinned(request, to: address, maxBytes: maxBytes)
+        }
         guard let url = URL(string: request.url) else { throw ZitadelTransportError(description: "address") }
         var wire = URLRequest(url: url)
         wire.httpMethod = request.method

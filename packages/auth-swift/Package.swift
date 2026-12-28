@@ -12,9 +12,12 @@ let package = Package(
         .package(url: "https://github.com/apple/swift-crypto.git", "4.0.0"..<"6.0.0")
     ],
     targets: [
+        // The system libcurl, for requests to a checked address.
+        .target(name: "CZitadelCurl", linkerSettings: [.linkedLibrary("curl")]),
         .target(
             name: "ZitadelAuth",
             dependencies: [
+                "CZitadelCurl",
                 .product(name: "Crypto", package: "swift-crypto"),
                 .product(name: "_CryptoExtras", package: "swift-crypto"),
             ]),
