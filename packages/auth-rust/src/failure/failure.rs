@@ -53,6 +53,8 @@ codes!(
     PermissionMissing => "permission_missing",
     /// A proof does not match.
     ProofInvalid => "proof_invalid",
+    /// One user and client hold too many unexpired proofs.
+    ProofLimitReached => "proof_limit_reached",
     /// A proof or message was used before.
     ProofRepeated => "proof_repeated",
     /// The renewal of a session was refused.
@@ -81,6 +83,7 @@ impl ZitadelErrorCode {
         matches!(
             self,
             Self::CredentialFailed
+                | Self::ProofLimitReached
                 | Self::ServerUnavailable
                 | Self::StoreUnavailable
                 | Self::TryAgain
@@ -100,6 +103,7 @@ impl ZitadelErrorCode {
             Self::CallbackInvalid | Self::IssuerMismatch => StatusCode::BAD_REQUEST,
             Self::LoginRefused | Self::PermissionMissing => StatusCode::FORBIDDEN,
             Self::ServerRefused => StatusCode::BAD_GATEWAY,
+            Self::ProofLimitReached => StatusCode::TOO_MANY_REQUESTS,
             Self::ConfigInvalid
             | Self::IssuerNotAllowed
             | Self::RenewalRefused
@@ -175,6 +179,9 @@ pub enum ZitadelAuthError {
     /// A proof does not match.
     #[non_exhaustive]
     ProofInvalid,
+    /// One user and client hold too many unexpired proofs.
+    #[non_exhaustive]
+    ProofLimitReached,
     /// A proof or message was used before.
     #[non_exhaustive]
     ProofRepeated,
@@ -234,6 +241,7 @@ impl fmt::Display for ZitadelAuthError {
             Self::LoginRequired { .. } => write!(f, "login required"),
             Self::PermissionMissing { .. } => write!(f, "permission missing"),
             Self::ProofInvalid => write!(f, "the proof is invalid"),
+            Self::ProofLimitReached => write!(f, "too many unexpired proofs"),
             Self::ProofRepeated => write!(f, "the proof was already used"),
             Self::RenewalRefused => write!(f, "the renewal of the session was refused"),
             Self::ServerRefused { .. } => write!(f, "the server refused the request"),
@@ -276,6 +284,7 @@ impl ZitadelAuthError {
             Self::LoginRequired { .. } => C::LoginRequired,
             Self::PermissionMissing { .. } => C::PermissionMissing,
             Self::ProofInvalid => C::ProofInvalid,
+            Self::ProofLimitReached => C::ProofLimitReached,
             Self::ProofRepeated => C::ProofRepeated,
             Self::RenewalRefused => C::RenewalRefused,
             Self::ServerRefused { .. } => C::ServerRefused,

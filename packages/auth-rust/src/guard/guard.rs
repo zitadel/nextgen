@@ -156,7 +156,7 @@ impl From<ZitadelAuthError> for ZitadelRefuse {
         if let Some(challenge) = ZitadelChallenge::for_error(&error) {
             headers.insert(http::header::WWW_AUTHENTICATE, challenge.header_value());
         }
-        if error.status() == StatusCode::SERVICE_UNAVAILABLE {
+        if error.is_temporary() {
             headers.insert(http::header::RETRY_AFTER, HeaderValue::from_static("5"));
         }
         Self {

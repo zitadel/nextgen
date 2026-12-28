@@ -17,6 +17,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -86,6 +87,62 @@ func TestCache(t *testing.T, newCache func(t *testing.T) port.ZitadelCache) {
 		wg.Wait()
 		if added.Load() != 1 {
 			t.Fatal(added.Load())
+		}
+	})
+	t.Run("adds exactly the limit of 100 parallel keys of one owner", func(t *testing.T) {
+		c, quota := newCache(t), port.ZitadelQuota{Owner: name(t, "owner"), Limit: 10}
+		var added, over atomic.Int32
+		var wg sync.WaitGroup
+		for i := range 100 {
+			key := name(t, "key"+strconv.Itoa(i))
+			wg.Go(func() {
+				outcome, err := c.AddWithinLimit(context.Background(), key, time.Minute, quota)
+				if err != nil {
+					t.Error(err)
+				}
+				switch outcome {
+				case port.OutcomeAdded:
+					added.Add(1)
+				case port.OutcomeOverLimit:
+					over.Add(1)
+				}
+			})
+		}
+		wg.Wait()
+		if added.Load() != 10 || over.Load() != 90 {
+			t.Fatal(added.Load(), over.Load())
+		}
+	})
+	t.Run("finds a present key at the limit and keeps other owners free", func(t *testing.T) {
+		c, key := newCache(t), name(t, "key")
+		quota := port.ZitadelQuota{Owner: name(t, "owner"), Limit: 1}
+		other := port.ZitadelQuota{Owner: name(t, "other"), Limit: 1}
+		for i, step := range []struct {
+			key   string
+			quota port.ZitadelQuota
+			want  port.ZitadelAddOutcome
+		}{
+			{key, quota, port.OutcomeAdded},
+			{key, quota, port.OutcomePresent},
+			{name(t, "second"), quota, port.OutcomeOverLimit},
+			{key, quota, port.OutcomePresent},
+			{name(t, "third"), other, port.OutcomeAdded},
+		} {
+			outcome, err := c.AddWithinLimit(t.Context(), step.key, time.Minute, step.quota)
+			if err != nil || outcome != step.want {
+				t.Fatal(i, outcome, err)
+			}
+		}
+	})
+	t.Run("does not count an expired key", func(t *testing.T) {
+		c, quota := newCache(t), port.ZitadelQuota{Owner: name(t, "owner"), Limit: 1}
+		if _, err := c.AddWithinLimit(t.Context(), name(t, "first"), time.Second, quota); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(1100 * time.Millisecond)
+		outcome, err := c.AddWithinLimit(t.Context(), name(t, "next"), time.Second, quota)
+		if err != nil || outcome != port.OutcomeAdded {
+			t.Fatal(outcome, err)
 		}
 	})
 }

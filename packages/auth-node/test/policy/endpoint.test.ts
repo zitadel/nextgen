@@ -3189,7 +3189,7 @@ async function dpopGate(
 
 describe("AToolThatNeedsDPoP", () => {
   it("answers 429 to a user with too many unexpired proofs", async () => {
-    const { bound, call } = await dpopGate({ maxProofsPerUser: 1 });
+    const { bound, call } = await dpopGate({ maxProofsPerUser: 1 }, { anonymousListing: false });
     await call("DPoP", bound, "plain");
     const answer = await call("DPoP", bound, "plain");
     expect(answer.status).toBe(429);

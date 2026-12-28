@@ -173,17 +173,62 @@ final class KeysetTest extends AuthTestCase
         self::assertSame(2, $this->fetches());
     }
 
-    public function testAStaleKeyThatTheServerWithdrewIsRefused(): void
+    /**
+     * @return iterable<string, array{array<string, mixed>}>
+     */
+    public static function unusableBodies(): iterable
     {
-        $this->issuer->answer('/keys', ['keys' => [$this->issuer->signer->publicKey()->toJwk()]]);
+        yield 'no keys' => [['keys' => []]];
+        yield 'an empty object' => [[]];
+        yield 'only keys that are skipped' => [['keys' => [['kty' => 'EC', 'use' => 'enc'], ['kty' => 'new']]]];
+    }
+
+    /** @param array<string, mixed> $body */
+    #[DataProvider('unusableBodies')]
+    public function testAnAnswerWithoutAUsableKeyKeepsTheKeys(array $body): void
+    {
         $keys = $this->keys();
         $id = $this->issuer->signer->publicKey()->keyId;
         $keys->keys($id);
-        $this->issuer->answer('/keys', ['keys' => []]);
-        $this->clock->advance(3600);
-        $this->expectException(ZitadelServerUnavailableException::class);
+        $key = 'zitadel:keys:' . $this->issuer->issuer->value . '/keys';
+        $stored = $this->cache->get($key);
+        $this->issuer->answer('/keys', $body);
+        for ($i = 0; $i < 2; $i++) {
+            try {
+                $keys->key(new ZitadelKeyId('new'));
+                self::fail('An unknown key was found.');
+            } catch (ZitadelServerUnavailableException) {
+            }
+        }
+        $this->clock->advance(660);
 
-        $keys->keys($id);
+        self::assertSame($id?->value, $keys->key($id)->keyId?->value);
+        self::assertSame($stored, $this->cache->get($key));
+    }
+
+    /** @param array<string, mixed> $body */
+    #[DataProvider('unusableBodies')]
+    public function testAFirstLoadWithoutAUsableKeyCachesNothing(array $body): void
+    {
+        $this->issuer->answer('/keys', $body);
+        try {
+            $this->keys()->key(null);
+            self::fail('A key was found.');
+        } catch (ZitadelServerUnavailableException) {
+        }
+
+        self::assertNull($this->cache->get('zitadel:keys:' . $this->issuer->issuer->value . '/keys'));
+    }
+
+    /** @param array<string, mixed> $body */
+    #[DataProvider('unusableBodies')]
+    public function testACachedBodyWithoutAUsableKeyIsNotUsed(array $body): void
+    {
+        $this->cache->put('zitadel:keys:' . $this->issuer->issuer->value . '/keys', json_encode($body, JSON_THROW_ON_ERROR), 60);
+
+        $this->keys()->key(null);
+
+        self::assertSame(1, $this->fetches());
     }
 
     public function testASetWithoutKeysIsUnavailable(): void

@@ -80,7 +80,8 @@ pub(crate) fn allows_bearer(checkers: &[Arc<dyn ZitadelProofChecker>]) -> bool {
 
 /// Why a token was not accepted.
 pub(crate) struct Refusal {
-    /// 401, or 503 when the check could not be done.
+    /// 401, 503 when the check could not be done, or 429 when the caller holds too many
+    /// unexpired proofs.
     pub(crate) status: StatusCode,
     /// The `error` of the challenge.
     pub(crate) name: String,
@@ -175,15 +176,11 @@ pub(crate) async fn check(
             Ok(added) => append(&mut headers, added),
             Err((added, name, error)) => {
                 append(&mut headers, added);
-                let outage = matches!(
-                    error,
+                let status = match error {
+                    ZitadelAuthError::ProofLimitReached => StatusCode::TOO_MANY_REQUESTS,
                     ZitadelAuthError::StoreUnavailable { .. }
-                        | ZitadelAuthError::ServerUnavailable { .. }
-                );
-                let status = if outage {
-                    StatusCode::SERVICE_UNAVAILABLE
-                } else {
-                    StatusCode::UNAUTHORIZED
+                    | ZitadelAuthError::ServerUnavailable { .. } => StatusCode::SERVICE_UNAVAILABLE,
+                    _ => StatusCode::UNAUTHORIZED,
                 };
                 return (
                     headers,

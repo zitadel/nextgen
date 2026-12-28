@@ -52,6 +52,55 @@ public class PortTest
         Support.Field("maxEntries", () => new ZitadelMemoryCache(0));
     }
 
+    public class MemoryCacheLimitsAnOwner
+    {
+        private static readonly ZitadelQuota Quota = new("alice", 2);
+        private static readonly TimeSpan Ten = TimeSpan.FromSeconds(10);
+        private readonly ZitadelFixedClock _clock = Support.Clock(1);
+
+        private Task<ZitadelAddOutcome> Add(ZitadelMemoryCache cache, string key, ZitadelQuota? quota = null, TimeSpan? life = null) =>
+            cache.AddWithinLimitAsync(key, life ?? Ten, quota ?? Quota, TestContext.Current.CancellationToken).AsTask();
+
+        [Fact]
+        public async Task RefusesANewKeyAtTheLimitAndStillFindsAUsedOne()
+        {
+            var cache = new ZitadelMemoryCache(clock: _clock);
+            Assert.Equal(ZitadelAddOutcome.Added, await Add(cache, "a"));
+            Assert.Equal(ZitadelAddOutcome.Added, await Add(cache, "b"));
+            Assert.Equal(ZitadelAddOutcome.OverLimit, await Add(cache, "c"));
+            Assert.Equal(ZitadelAddOutcome.Present, await Add(cache, "a"));
+        }
+
+        [Fact]
+        public async Task DoesNotLimitAnotherOwner()
+        {
+            var cache = new ZitadelMemoryCache(clock: _clock);
+            await Add(cache, "a", new("alice", 1));
+            Assert.Equal(ZitadelAddOutcome.Added, await Add(cache, "b", new("bob", 1)));
+        }
+
+        [Fact]
+        public async Task FreesRoomAsKeysExpire()
+        {
+            var cache = new ZitadelMemoryCache(clock: _clock);
+            await Add(cache, "a", life: TimeSpan.FromSeconds(1));
+            await Add(cache, "b", life: TimeSpan.FromSeconds(5));
+            _clock.Advance(TimeSpan.FromSeconds(1));
+            Assert.Equal(ZitadelAddOutcome.Added, await Add(cache, "c"));
+            Assert.Equal(ZitadelAddOutcome.OverLimit, await Add(cache, "d"));
+            _clock.Advance(TimeSpan.FromSeconds(4));
+            Assert.Equal(ZitadelAddOutcome.Added, await Add(cache, "d"));
+        }
+
+        [Fact]
+        public async Task FailsClosedWhenTheWholeCacheIsFull()
+        {
+            var cache = new ZitadelMemoryCache(1, _clock);
+            await Add(cache, "a");
+            await Support.CodeAsync("store_unavailable", async () => await Add(cache, "b"));
+        }
+    }
+
     [Fact]
     public async Task MemoryLockerRunsOneAtATime()
     {

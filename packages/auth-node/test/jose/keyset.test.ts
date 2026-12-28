@@ -172,3 +172,55 @@ describe("KeySetWaitingOnACachedLoad", () => {
     expect(requests).toBe(2);
   });
 });
+
+describe("KeySetAnswerWithoutAUsableKey", () => {
+  const bodies = async () => {
+    const jwk = (await fakeSigner()).publicKey().jwk;
+    return [{ keys: [] }, {}, { keys: [{ ...jwk, use: "enc" }, { kty: "new" }] }];
+  };
+
+  async function served() {
+    const jwk = (await fakeSigner()).publicKey().jwk;
+    const good = { keys: [{ ...jwk, kid: "key-1" }] };
+    const answer = { body: good as object };
+    const services = createServices();
+    const time = new ZitadelFixedClock();
+    const fetch = vi.fn<typeof globalThis.fetch>(async () => Response.json(answer.body));
+    const address = "https://empty.example/keys";
+    const set = new ZitadelKeySet(address, { ...services, fetch, clock: time });
+    const stored = () => services.cache.get(`zitadel:keys:${address}`);
+    return { set, fetch, time, answer, good, stored, cache: services.cache, address };
+  }
+
+  it("keeps the keys and the shared cache", async () => {
+    for (const body of await bodies()) {
+      const { set, fetch, time, answer, good, stored } = await served();
+      await set.keys("key-1");
+      answer.body = body;
+      time.advance(31);
+      await expect(set.keys("new")).rejects.toMatchObject({ code: "server_unavailable" });
+      await expect(set.keys("new")).rejects.toMatchObject({ code: "server_unavailable" });
+      await expect(set.keys("key-1")).resolves.toHaveLength(1);
+      await expect(stored()).resolves.toBe(JSON.stringify(good));
+      expect(fetch).toHaveBeenCalledTimes(2);
+    }
+  });
+
+  it("fails the first load and caches nothing", async () => {
+    for (const body of await bodies()) {
+      const { set, answer, stored } = await served();
+      answer.body = body;
+      await expect(set.keys()).rejects.toMatchObject({ code: "server_unavailable" });
+      await expect(stored()).resolves.toBeUndefined();
+    }
+  });
+
+  it("reads the server when the shared cache holds such a body", async () => {
+    for (const body of await bodies()) {
+      const { set, fetch, cache, address } = await served();
+      await cache.put(`zitadel:keys:${address}`, JSON.stringify(body), 60);
+      await expect(set.keys()).resolves.toHaveLength(1);
+      expect(fetch).toHaveBeenCalledTimes(1);
+    }
+  });
+});

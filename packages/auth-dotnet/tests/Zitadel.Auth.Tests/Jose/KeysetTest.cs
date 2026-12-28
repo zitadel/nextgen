@@ -92,6 +92,9 @@ public class KeysetTest
         public ValueTask PutAsync(string key, string value, TimeSpan life, CancellationToken cancellationToken = default) => default;
 
         public ValueTask<bool> AddIfAbsentAsync(string key, TimeSpan life, CancellationToken cancellationToken = default) => new(true);
+
+        public ValueTask<ZitadelAddOutcome> AddWithinLimitAsync(string key, TimeSpan life, ZitadelQuota quota, CancellationToken cancellationToken = default) =>
+            new(ZitadelAddOutcome.Added);
     }
 
     [Fact]
@@ -122,6 +125,58 @@ public class KeysetTest
         jwk["alg"] = 5;
         var server = new Server { Body = new JsonObject { ["keys"] = new JsonArray(jwk) }.ToJsonString() };
         await Support.CodeAsync("server_unavailable", async () => await server.Set().KeysAsync());
+    }
+
+    private static string[] Unusable()
+    {
+        var jwk = Signer.PublicKey().Jwk.DeepClone().AsObject();
+        jwk["use"] = "enc";
+        return ["""{"keys":[]}""", "{}", new JsonObject { ["keys"] = new JsonArray(jwk, new JsonObject { ["kty"] = "new" }) }.ToJsonString()];
+    }
+
+    private const string CacheKey = "zitadel:keys:https://a.example/keys";
+
+    [Fact]
+    public async Task KeepsTheKeysForAnAnswerWithoutAUsableKey()
+    {
+        var cancellation = TestContext.Current.CancellationToken;
+        foreach (var body in Unusable())
+        {
+            var server = new Server();
+            var set = server.Set();
+            await set.KeysAsync("key-1");
+            var stored = await server.Services.Cache.GetAsync(CacheKey, cancellation);
+            server.Body = body;
+            server.Clock.Advance(TimeSpan.FromSeconds(31));
+            await Support.CodeAsync("server_unavailable", async () => await set.KeysAsync("new"));
+            await Support.CodeAsync("server_unavailable", async () => await set.KeysAsync("new"));
+            Assert.Single(await set.KeysAsync("key-1"));
+            Assert.Equal(stored, await server.Services.Cache.GetAsync(CacheKey, cancellation));
+            Assert.Equal(2, server.Requests);
+        }
+    }
+
+    [Fact]
+    public async Task FailsTheFirstLoadWithoutAUsableKey()
+    {
+        foreach (var body in Unusable())
+        {
+            var server = new Server { Body = body };
+            await Support.CodeAsync("server_unavailable", async () => await server.Set().KeysAsync());
+            Assert.Null(await server.Services.Cache.GetAsync(CacheKey, TestContext.Current.CancellationToken));
+        }
+    }
+
+    [Fact]
+    public async Task ReadsTheServerWhenTheCacheHoldsNoUsableKey()
+    {
+        foreach (var body in Unusable())
+        {
+            var server = new Server();
+            await server.Services.Cache.PutAsync(CacheKey, body, TimeSpan.FromMinutes(1), TestContext.Current.CancellationToken);
+            Assert.Single(await server.Set().KeysAsync());
+            Assert.Equal(1, server.Requests);
+        }
     }
 
     [Fact]

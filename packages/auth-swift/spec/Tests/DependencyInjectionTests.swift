@@ -16,6 +16,11 @@ private struct Counting: ZitadelCache {
     func addIfAbsent(_ key: String, lifeSeconds: Int) async throws -> Bool {
         try await cache.addIfAbsent(key, lifeSeconds: lifeSeconds)
     }
+    func addWithinLimit(_ key: String, lifeSeconds: Int, quota: ZitadelQuota) async throws
+        -> ZitadelAddOutcome
+    {
+        try await cache.addWithinLimit(key, lifeSeconds: lifeSeconds, quota: quota)
+    }
 }
 
 private final class Closed: ZitadelGuardInterface {

@@ -361,6 +361,28 @@ func TestDPoP(t *testing.T) {
 	}
 }
 
+func TestDPoPAnswers429ToAUserWithTooManyUnexpiredProofs(t *testing.T) {
+	t.Parallel()
+	a := newApp(t)
+	client := a.dpopClient(t)
+	protected, err := resource.NewProtectedResource(a.parts, api,
+		resource.WithProofs(a.checker(t, proof.WithMaxProofsPerUser(1))))
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler := guard.Middleware(protected.Guard())(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	send := func() *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, request(t, client.sender, "DPoP", client.token, api+"/orders"))
+		return w
+	}
+	send()
+	w := send()
+	if w.Code != http.StatusTooManyRequests || w.Header().Get("Retry-After") != "5" || w.Header().Get("WWW-Authenticate") != "" {
+		t.Error(w.Code, w.Header())
+	}
+}
+
 func TestADPoPNonceReachesTheClient(t *testing.T) {
 	t.Parallel()
 	a := newApp(t)

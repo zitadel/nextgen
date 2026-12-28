@@ -97,7 +97,8 @@ public sealed class ZitadelKeySet
             var (response, text) = await _services.SendAsync(request, default).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode) throw new HttpRequestException($"status {(int)response.StatusCode}");
             if (text.StartsWith('\uFEFF')) text = text[1..];
-            var keys = Parse(text) ?? throw new InvalidDataException("not a key set");
+            var keys = Parse(text);
+            if (keys is null or { Count: 0 }) throw new InvalidDataException("no usable signing key");
             lock (_gate)
             {
                 _keys = keys;

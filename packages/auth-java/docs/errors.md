@@ -26,6 +26,7 @@ try {
 | `login_required` | The user must log in. `loginUrl()` can say where |
 | `permission_missing` | The caller lacks a role, scope, or action |
 | `proof_invalid` | The request proof is wrong or missing |
+| `proof_limit_reached` | One user and client sent too many proofs. The answer is 429. It is temporary |
 | `proof_repeated` | A proof came twice |
 | `renewal_refused` | The server did not renew the session |
 | `server_refused` | The server refused a request. `serverError()` has its OAuth error |
