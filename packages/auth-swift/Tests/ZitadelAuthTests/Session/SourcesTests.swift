@@ -10,7 +10,7 @@ private let lifetime = ZitadelLifetime(idleSeconds: 3600, maxSeconds: 86_400)
     for name in ["cookie", "resources"] {
         let file = try vectors(name)
         let sealer = try ZitadelSealer([try ZitadelSecret(file["secret"]!.string!)])
-        for one in try list(file["payloads"]) {
+        try await each(name, "payloads") { one in
             let plain = try #require(sealer.open(one["purpose"]!.string!, one["sealed"]!.string!))
             #expect(canonical(try ZitadelJSON.parse(plain)) == canonical(one["json"]), "\(one["name"]!.text())")
         }
@@ -33,7 +33,7 @@ private let lifetime = ZitadelLifetime(idleSeconds: 3600, maxSeconds: 86_400)
     #expect(try session.accessToken().reveal() == "access-1")
 }
 
-@Test func ResourceVectorSession() throws {
+@Test func ResourceVectorSession() async throws {
     let file = try vectors("resources")
     let sealer = try ZitadelSealer([try ZitadelSecret(file["secret"]!.string!)])
     let one = try #require(try list(file["payloads"]).first { $0["purpose"]?.string == "session" })
@@ -51,8 +51,8 @@ private func hosted(_ project: String, _ http: any ZitadelHttpClient, insecure: 
     ).forServer("https://zitadel.example.com", insecure: insecure)
 }
 
-@Test func CookieNameVectors() throws {
-    for one in try list(vectors("hosted")["cookieNames"]) {
+@Test func CookieNameVectors() async throws {
+    try await each("hosted", "cookieNames") { one in
         let source = try hosted(one["project"]!.string!, always(200, nil), insecure: one["secure"]?.bool == false)
         let names = source.cookies()
         #expect(names.own == one["name"]?.string)
@@ -61,7 +61,7 @@ private func hosted(_ project: String, _ http: any ZitadelHttpClient, insecure: 
 }
 
 @Test func ProbeVectors() async throws {
-    for one in try list(vectors("hosted")["probe"]) {
+    try await each("hosted", "probe") { one in
         let source = try hosted("abc", always(one["status"]!.int!, one["body"]))
         let own = source.cookies().own
         var head = ZitadelHeaders()

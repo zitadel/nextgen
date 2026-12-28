@@ -134,7 +134,7 @@ func refusal(_ error: any Error, problemDetails: Bool = false) -> ZitadelRefuse 
     let error = error as? ZitadelAuthError ?? ZitadelAuthError(.serverRefused, cause: error)
     if error.code.isTemporary {
         var headers = ZitadelHeaders()
-        headers.set("retry-after", "1")
+        headers.set("retry-after", "5")
         return ZitadelRefuse(
             status: 503, code: error.code, headers: headers, problemDetails: problemDetails, cause: error)
     }

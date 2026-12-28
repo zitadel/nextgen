@@ -13,7 +13,7 @@ import Testing
     let want = ZitadelExpectation(
         issuer: try ZitadelIssuer(file["issuer"]!.string!),
         audiences: [try ZitadelAudience(file["audience"]!.string!)])
-    for one in try list(file["cases"]) {
+    try await each("jwt", "cases") { one in
         let code = await errorCode {
             _ = try await verifier.verify(try ZitadelAccessToken(one["token"]!.string!), expecting: want)
         }

@@ -117,6 +117,11 @@ public struct ZitadelPermissions: ZitadelDecider {
 
     public func canAnswer(_ kind: ZitadelSubject.Kind) -> Bool { answers.contains(kind) }
 
+    /// False if the decider of this kind ignores the team of a question.
+    func readsTeam(_ kind: ZitadelSubject.Kind) -> Bool {
+        !(deciders.first { $0.answers.contains(kind) } is ZitadelScopeDecider)
+    }
+
     public func decide(_ questions: [ZitadelQuestion]) async throws -> [ZitadelAnswer] {
         var groups: [Int: [Int]] = [:]
         for (index, question) in questions.enumerated() {

@@ -30,7 +30,7 @@ private func entries(_ value: ZitadelJSON?) -> [FixtureServer.Entry] {
         server.templates.append(.init(name: uri, meta: rule.object?.keys.isEmpty == true ? nil : access(rule)))
     }
     let gate = try Gate(server, callers: try #require(file["callers"]))
-    for one in try list(file["cases"]) {
+    try await each("mcp", "cases") { one in
         let body: Data
         if let encoded = one["requestBase64"]?.string {
             body = try #require(Data(base64Encoded: encoded))
@@ -42,10 +42,13 @@ private func entries(_ value: ZitadelJSON?) -> [FixtureServer.Entry] {
         let answer = response.text + (response.headers["www-authenticate"] ?? "")
         if let part = one["contains"]?.string { #expect(answer.contains(part), "\(one["name"]!.text())") }
     }
-    for index in try list(file["malformedRules"]).indices {
+    var index = 0
+    try await each("mcp", "malformedRules") { _ in
         var params = ZitadelJSONObject([("name", .string("malformed\(index)"))])
         params["arguments"] = .object(ZitadelJSONObject())
-        #expect(try await gate.call("boss", "tools/call", params).status == 500)
+        let status = try await gate.call("boss", "tools/call", params).status
+        #expect(status == 500)
+        index += 1
     }
 }
 
@@ -75,13 +78,13 @@ private func names(_ response: ZitadelHttpResponse) throws -> [String] {
     let file = try shared()
     let visibility = try #require(file["visibility"])
     let server = FixtureServer(tools: entries(visibility["entries"]))
-    for one in try list(visibility["lists"]) {
+    try await each("mcp_gate", "visibility.lists") { one in
         let built = try gate(server, file) { $0.visibleToEveryone = one["visibleToEveryone"]!.bool! }
         let listed = try names(try await built.call(one["caller"]?.string, "tools/list"))
         #expect(listed == one["names"]!.strings!.sorted(), "\(one.text())")
     }
     let built = try gate(server, file) { $0.visibleToEveryone = true }
-    for one in try list(visibility["calls"]) {
+    try await each("mcp_gate", "visibility.calls") { one in
         let status = try await built.call(one["caller"]?.string, "tools/call", named(one["name"]!.string!)).status
         #expect(status == one["status"]?.int, "\(one.text())")
     }
@@ -89,7 +92,7 @@ private func names(_ response: ZitadelHttpResponse) throws -> [String] {
 
 @Test func SharedMalformedVisibilityIsRefused() async throws {
     let file = try shared()
-    for one in try list(file["visibility"]?["malformed"]) {
+    try await each("mcp_gate", "visibility.malformed") { one in
         let built = try gate(FixtureServer(tools: [.init(name: "broken", meta: broken(one))]), file)
         #expect(try await built.call("ada", "tools/call", named("broken")).status == 500, "\(one.text())")
     }
@@ -113,14 +116,14 @@ private struct Allow: ZitadelCoazEvaluator {
         }
         server.tools.append(.init(name: name, meta: .object(meta)))
     }
-    for one in try list(policy["anonymousLists"]) {
+    try await each("mcp_gate", "policy.anonymousLists") { one in
         let built = try gate(server, file) {
             $0.decider = Allow()
             $0.visibleToEveryone = one["visibleToEveryone"]!.bool!
         }
         let listed = try names(try await built.call(nil, "tools/list"))
         #expect(listed == one["names"]!.strings!.sorted(), "\(one.text())")
-        for call in try list(policy["anonymousCalls"]) {
+        try await each("mcp_gate", "policy.anonymousCalls") { call in
             let status = try await built.call(nil, "tools/call", named(call["name"]!.string!)).status
             #expect(status == call["status"]?.int, "\(call.text())")
         }
@@ -130,7 +133,7 @@ private struct Allow: ZitadelCoazEvaluator {
 @Test func SharedSessionVectors() async throws {
     let file = try shared()
     let server = FixtureServer(tools: entries(file["visibility"]?["entries"]), sessionId: "s1")
-    for session in try list(file["sessions"]) {
+    try await each("mcp_gate", "sessions") { session in
         let built = try gate(server, file)
         _ = try await built.call(session["opener"]?.string, "tools/list")
         for one in try list(session["requests"]) {
@@ -150,7 +153,7 @@ private struct Allow: ZitadelCoazEvaluator {
     var server = FixtureServer(resources: entries(uris["resources"]))
     server.templates = try list(uris["templates"]).map { .init(name: $0.string!) }
     let built = try gate(server, file)
-    for one in try list(uris["cases"]) {
+    try await each("mcp_gate", "uris.cases") { one in
         let status = try await built.call(
             one["caller"]?.string, "resources/read", ZitadelJSONObject([("uri", one["uri"]!)])
         ).status
@@ -174,7 +177,7 @@ private struct Allow: ZitadelCoazEvaluator {
 @Test func SharedAddressVectors() async throws {
     let file = try shared()
     let server = FixtureServer(tools: entries(file["visibility"]?["entries"]))
-    for one in try list(file["addresses"]) {
+    try await each("mcp_gate", "addresses") { one in
         let resource = try ZitadelResourceUrl(one["resource"]!.string!)
         let built = try gate(server, file) {
             $0.resourceURL = resource
@@ -193,7 +196,7 @@ private struct Allow: ZitadelCoazEvaluator {
 @Test func SharedStreamVectors() async throws {
     let file = try shared()
     let server = FixtureServer(tools: entries(file["visibility"]?["entries"]), sessionId: "s1")
-    for one in try list(file["streams"]) {
+    try await each("mcp_gate", "streams") { one in
         let built = try gate(server, file)
         _ = try await built.call(one["opener"]?.string, "tools/list")
         var head = ZitadelHeaders()

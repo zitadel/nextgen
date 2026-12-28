@@ -4,7 +4,7 @@ import Testing
 
 @Test func DPoPVectors() async throws {
     let file = try vectors("dpop")
-    for one in try list(file["cases"]) {
+    try await each("dpop", "cases") { one in
         let clock = clockAt(one["now"])
         let checker = try ZitadelDPoPChecker(
             replay: ZitadelReplayGuard(try ZitadelMemoryCache(clock: clock)), clock: clock)
@@ -27,8 +27,8 @@ import Testing
     }
 }
 
-@Test func DPoPTargets() throws {
-    for one in try list(vectors("dpop")["targets"]) {
+@Test func DPoPTargets() async throws {
+    try await each("dpop", "targets") { one in
         let url = try #require(ZitadelURL(one["address"]!.string!))
         #expect(canonicalTarget(url) == one["htu"]?.string)
     }

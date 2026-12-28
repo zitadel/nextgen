@@ -8,7 +8,7 @@ import Testing
     let verifier = try ZitadelWebhookVerifier(
         try ZitadelSecret(file["secret"]!.string!), clock: clockAt(file["now"]),
         toleranceSeconds: file["toleranceSeconds"]!.int!)
-    for one in try list(file["cases"]) {
+    try await each("webhook", "cases") { one in
         var head = ZitadelHeaders()
         head.set(file["headerName"]!.string!, one["header"]!.string!)
         let request = ZitadelHttpRequest(

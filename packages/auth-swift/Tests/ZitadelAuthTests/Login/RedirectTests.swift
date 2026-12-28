@@ -3,21 +3,21 @@ import ZitadelAuthTestKit
 
 @testable import ZitadelAuth
 
-@Test func ReturnToVectors() throws {
+@Test func ReturnToVectors() async throws {
     let file = try vectors("return_to")
     let origin = file["origin"]!.string!
-    for one in try list(file["safe"]) {
+    try await each("return_to", "safe") { one in
         let got = ZitadelReturnTo.resolve(one["value"]?.string, redirectURL: origin, fallback: "/fallback")
         #expect(ZitadelURL("https://app.example.com\(got)")?.path == one["path"]?.string, "\(one.text())")
     }
-    for one in try list(file["refused"]) {
+    try await each("return_to", "refused") { one in
         let got = ZitadelReturnTo.resolve(one.string, redirectURL: origin, fallback: "/fallback")
         #expect(got == "/fallback", "\(one.text())")
     }
 }
 
-@Test func LoginPageVectors() throws {
-    for one in try list(vectors("hosted")["loginRedirects"]) {
+@Test func LoginPageVectors() async throws {
+    try await each("hosted", "loginRedirects") { one in
         let request = try #require(ZitadelURL("https://app.example.com\(one["request"]!.string!)"))
         let options = one["options"]
         let page = loginPageURL(
@@ -33,17 +33,16 @@ import ZitadelAuthTestKit
     }
 }
 
-@Test func PendingSignInVectors() throws {
-    let file = try vectors("hosted")["pendingSignIn"]
+@Test func PendingSignInVectors() async throws {
     for (name, pending) in [("pending", true), ("none", false)] {
-        for one in try list(file?[name]) {
+        try await each("hosted", "pendingSignIn.\(name)") { one in
             let url = try #require(ZitadelURL("https://app.example.com/login?\(one.string!)"))
             #expect(pendingSignIn(url) == pending, "\(one.text())")
         }
     }
 }
 
-@Test func AttemptVectors() throws {
+@Test func AttemptVectors() async throws {
     for name in ["cookie", "resources"] {
         let file = try vectors(name)
         let sealer = try ZitadelSealer([try ZitadelSecret(file["secret"]!.string!)])

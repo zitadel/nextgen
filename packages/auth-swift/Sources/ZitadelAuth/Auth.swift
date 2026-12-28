@@ -273,7 +273,7 @@ public final class ZitadelAuth: Sendable {
 
     public func me(_ session: ZitadelUserSession?) -> ZitadelMe? { webSessions?.hosted?.me(session) }
 
-    public var defaultGuard: any ZitadelGuardInterface { options.defaultGuard ?? guards.login() }
+    public var defaultGuard: any ZitadelGuardInterface { options.defaultGuard ?? guards.plainLogin() }
 
     public var serviceTokenSource: @Sendable () throws -> any ZitadelTokenSource {
         { [tokens] in try tokens.service() }
@@ -313,7 +313,17 @@ public final class ZitadelAuth: Sendable {
             address, issuer: issuer ?? config.issuer, verifier: verifier ?? tokenVerifier, options: resource)
     }
 
+    /// Whether the caller has a role or a scope, or may do an action. `decide` gives the
+    /// whole answer.
     public func can(
+        _ principal: ZitadelPrincipal, _ subject: ZitadelSubject, object: ZitadelObjectRef? = nil,
+        team: ZitadelTeamId? = nil
+    ) async throws -> Bool {
+        try await decide(principal, subject, object: object, team: team).allowed
+    }
+
+    /// Asks one question about a role, a scope or an action.
+    public func decide(
         _ principal: ZitadelPrincipal, _ subject: ZitadelSubject, object: ZitadelObjectRef? = nil,
         team: ZitadelTeamId? = nil
     ) async throws -> ZitadelAnswer {
@@ -323,7 +333,14 @@ public final class ZitadelAuth: Sendable {
         return answers.first ?? ZitadelAnswer(allowed: false, reason: "no answer")
     }
 
+    /// Whether the answer is yes for every object; true for no object. `decideAll` gives each answer.
     public func canAll(
+        _ principal: ZitadelPrincipal, _ subject: ZitadelSubject, objects: [ZitadelObjectRef]
+    ) async throws -> Bool {
+        try await decideAll(principal, subject, objects: objects).allSatisfy(\.allowed)
+    }
+
+    public func decideAll(
         _ principal: ZitadelPrincipal, _ subject: ZitadelSubject, objects: [ZitadelObjectRef]
     ) async throws -> [ZitadelAnswer] {
         try await permissions.decide(

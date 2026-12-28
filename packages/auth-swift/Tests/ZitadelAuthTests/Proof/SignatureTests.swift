@@ -5,7 +5,7 @@ import Testing
 
 @Test func SignatureVectors() async throws {
     let file = try vectors("http_signature")
-    for one in try list(file["cases"]) {
+    try await each("http_signature", "cases") { one in
         let checker = try ZitadelHttpSignatureChecker(
             keys: publicKeys(file["jwks"]), clock: clockAt(file["now"]), maxAgeSeconds: file["maxAgeSeconds"]!.int!)
         let request = ZitadelHttpRequest(

@@ -2,10 +2,10 @@ import Testing
 
 @testable import ZitadelAuth
 
-@Test func ErrorVectors() throws {
+@Test func ErrorVectors() async throws {
     let codes = try list(vectors("errors")["codes"])
     #expect(Set(codes.map { $0["code"]!.string! }) == Set(ZitadelErrorCode.allCases.map(\.rawValue)))
-    for one in codes {
+    try await each("errors", "codes") { one in
         let code = try #require(ZitadelErrorCode(rawValue: one["code"]!.string!))
         let error = ZitadelAuthError(code)
         #expect(error.temporary == one["temporary"]?.bool, "\(code.rawValue)")
@@ -13,7 +13,7 @@ import Testing
     }
 }
 
-@Test func ChallengeVectors() throws {
+@Test func ChallengeVectors() async throws {
     let file = try vectors("challenge")
     func challenge(_ value: ZitadelJSON?) -> ZitadelChallenge {
         ZitadelChallenge(
@@ -23,10 +23,10 @@ import Testing
             maxAgeSeconds: value?["maxAgeSeconds"]?.int, resourceMetadata: value?["resourceMetadata"]?.string,
             algs: value?["algs"]?.strings)
     }
-    for one in try list(file["build"]) {
+    try await each("challenge", "build") { one in
         #expect(challenge(one["challenge"]).description == one["header"]?.string)
     }
-    for one in try list(file["read"]) {
+    try await each("challenge", "read") { one in
         let found = ZitadelChallenge.parse(one["headers"]!.strings!)
         #expect((found != nil) == one["found"]?.bool, "\(one.text())")
         if let found {

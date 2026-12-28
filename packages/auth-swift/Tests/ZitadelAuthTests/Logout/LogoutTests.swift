@@ -20,7 +20,7 @@ import Testing
     }
     let secret = try ZitadelSecret(String(repeating: "s", count: 32))
     let lifetime = ZitadelLifetime(idleSeconds: 3600, maxSeconds: 3600)
-    for one in try list(file["cases"]) {
+    try await each("logout", "cases") { one in
         let auth = try ZitadelAuth(
             ZitadelAuthConfig(
                 issuer: try ZitadelIssuer(issuer), clientId: try ZitadelClientId(file["clientId"]!.string!),

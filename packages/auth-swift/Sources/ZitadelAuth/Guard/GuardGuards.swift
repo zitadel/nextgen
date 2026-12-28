@@ -331,9 +331,9 @@ public final class ZitadelPermissionGuard: ZitadelGuardInterface, WrappingGuard 
         _ first: any ZitadelGuardInterface, _ permissions: ZitadelPermissions, _ subject: ZitadelSubject,
         object: ZitadelObjectRef? = nil, team: ZitadelTeamId? = nil
     ) throws {
-        guard permissions.canAnswer(subject.kind), object == nil || subject.kind == .action else {
-            throw ZitadelAuthError.config("decider")
-        }
+        guard permissions.canAnswer(subject.kind) else { throw ZitadelAuthError.config("decider") }
+        if object != nil, subject.kind != .action { throw ZitadelAuthError.config("object") }
+        if team != nil, !permissions.readsTeam(subject.kind) { throw ZitadelAuthError.config("team") }
         inner = first
         self.permissions = permissions
         self.subject = subject
@@ -465,9 +465,13 @@ public struct ZitadelGuards: Sendable {
 
     public init(_ parts: ZitadelGuardParts) { self.parts = parts }
 
-    public func login(signIn: ZitadelSignInOptions? = nil) -> ZitadelLoginGuard {
-        ZitadelLoginGuard(parts, signIn: signIn)
+    /// Only the login page of the hosted mode reads the sign-in options.
+    public func login(signIn: ZitadelSignInOptions? = nil) throws -> ZitadelLoginGuard {
+        if signIn != nil, parts.loginPath == nil { throw ZitadelAuthError.config("signIn") }
+        return ZitadelLoginGuard(parts, signIn: signIn)
     }
+
+    func plainLogin() -> ZitadelLoginGuard { ZitadelLoginGuard(parts) }
 
     public func signedOut(redirectTo: String = "/") throws -> ZitadelSignedOutGuard {
         try ZitadelSignedOutGuard(parts, redirectTo: redirectTo)
@@ -496,11 +500,11 @@ public struct ZitadelGuards: Sendable {
     public func stepUp(_ assurance: ZitadelAssurance, first: (any ZitadelGuardInterface)? = nil) throws
         -> ZitadelAssuranceGuard
     {
-        try ZitadelAssuranceGuard(first ?? login(), parts, assurance)
+        try ZitadelAssuranceGuard(first ?? ZitadelLoginGuard(parts), parts, assurance)
     }
 
     public func actor(allowed: [ZitadelUserId] = []) -> ZitadelActorGuard {
-        ZitadelActorGuard(login(), allowed: allowed)
+        ZitadelActorGuard(ZitadelLoginGuard(parts), allowed: allowed)
     }
 
     private func permission(
@@ -508,7 +512,9 @@ public struct ZitadelGuards: Sendable {
     ) throws -> ZitadelPermissionGuard {
         // With `callers` or an expectation it is an API route, which is refused and never redirected.
         let api = options.explicitCallers || options.expectation != nil || !options.checkers.isEmpty
-        let first: any ZitadelGuardInterface = api ? try reject(options) : login()
+        // A login guard sends no problem details.
+        if !api, options.problemDetails { throw ZitadelAuthError.config("problemDetails") }
+        let first: any ZitadelGuardInterface = api ? try reject(options) : ZitadelLoginGuard(parts)
         return try ZitadelPermissionGuard(first, parts.permissions, subject, object: object, team: team)
     }
 }

@@ -38,7 +38,7 @@ public struct ZitadelSessionMiddleware: Sendable {
             // In the minute after expiry another server can still be renewing.
             if (error as? ZitadelAuthError)?.code == .tryAgain {
                 var headers = ZitadelHeaders()
-                headers.set("retry-after", "1")
+                headers.set("retry-after", "5")
                 return withSessionCookies(
                     ZitadelHttpResponse(status: 503, headers: headers), await state.cookies(request))
             }

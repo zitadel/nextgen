@@ -4,8 +4,8 @@ import ZitadelAuthTestKit
 
 @testable import ZitadelAuth
 
-@Test func ThumbprintVectors() throws {
-    for one in try list(vectors("thumbprint")["cases"]) {
+@Test func ThumbprintVectors() async throws {
+    try await each("thumbprint", "cases") { one in
         let key = ZitadelPublicKey(jwk: try #require(one["jwk"]?.object), algorithm: "RS256")
         #expect(try ZitadelThumbprint.of(key) == one["thumbprint"]?.string)
     }
@@ -13,7 +13,7 @@ import ZitadelAuthTestKit
 
 @Test func JWEVectors() async throws {
     let file = try vectors("jwe")
-    for one in try list(file["cases"]) {
+    try await each("jwe", "cases") { one in
         let token = one["token"]!.string!
         let ec = one["key"]?.string == "ec"
         let name = one["name"]!.string!
@@ -34,7 +34,7 @@ import ZitadelAuthTestKit
 @Test func RefusedKeys() async throws {
     let file = try vectors("jwt")
     let jwt = ZitadelJwt(clock: clockAt(file["now"]))
-    for one in try list(file["refusedKeys"]) {
+    try await each("jwt", "refusedKeys") { one in
         let jwk = try #require(one["jwk"]?.object)
         let key = ZitadelPublicKey(jwk: jwk, algorithm: jwk["kty"]?.string == "RSA" ? "RS256" : "ES256")
         let code = await errorCode { _ = try await jwt.verify(one["token"]!.string!, keys: { _ in [key] }) }

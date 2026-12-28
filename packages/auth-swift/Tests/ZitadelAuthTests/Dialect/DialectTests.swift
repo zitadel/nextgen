@@ -2,8 +2,8 @@ import Testing
 
 @testable import ZitadelAuth
 
-@Test func RoleVectors() throws {
-    for one in try list(vectors("roles")["cases"]) {
+@Test func RoleVectors() async throws {
+    try await each("roles", "cases") { one in
         let dialect: any ZitadelDialect = one["dialect"]?.string == "v4" ? ZitadelV4Dialect() : ZitadelV5Dialect()
         let found = try dialect.principal(try #require(one["claims"]?.object), token: nil)
         let name = one["name"]!.text()

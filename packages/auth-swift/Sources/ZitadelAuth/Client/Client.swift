@@ -70,12 +70,17 @@ public struct ZitadelMcpClientOptions: Sendable {
     public var serverScopes: [ZitadelScope]?
     public var allowedIssuers: [ZitadelIssuer]?
     public var maxStepUps: Int
+    /// The origins of the MCP servers, such as `https://mcp.example.com`, that get the client
+    /// ID and credential of the application. `http` is accepted on the own machine only.
+    /// Default: none. It does not apply to `registrations`.
+    public var appClientServers: [String]
 
     public init(
         registrations: [any ZitadelRegistration]? = nil, store: (any ZitadelTokenStore)? = nil,
         redirectURL: String? = nil, scopes: [ZitadelScope] = [], serverScopes: [ZitadelScope]? = nil,
-        allowedIssuers: [ZitadelIssuer]? = nil, maxStepUps: Int = 2
+        allowedIssuers: [ZitadelIssuer]? = nil, maxStepUps: Int = 2, appClientServers: [String] = []
     ) {
+        self.appClientServers = appClientServers
         self.registrations = registrations
         self.store = store
         self.redirectURL = redirectURL
@@ -84,6 +89,16 @@ public struct ZitadelMcpClientOptions: Sendable {
         self.allowedIssuers = allowedIssuers
         self.maxStepUps = maxStepUps
     }
+}
+
+// The origin of an entry of `appClientServers`, which names nothing but a server.
+private func serverOrigin(_ entry: String) throws -> String {
+    let refused = ZitadelAuthError.config("appClientServers")
+    guard let url = ZitadelURL(entry), !entry.contains(where: { "?#*".contains($0) }), url.userInfo == nil,
+        !url.host.isEmpty, url.path == "/" || url.path.isEmpty,
+        url.scheme == "https" || (url.scheme == "http" && ["localhost", "127.0.0.1", "[::1]"].contains(url.host))
+    else { throw refused }
+    return url.origin.lowercased()
 }
 
 /// Sends each request to a public address only. The transport must connect to
@@ -125,6 +140,7 @@ public final class ZitadelMcpClient: Sendable {
     private let sealer: ZitadelSealer
     private let services: ZitadelServices
     private let guarded: GuardedClient
+    private let appClientServers: Set<String>
 
     public init(_ auth: ZitadelAuth, _ options: ZitadelMcpClientOptions = ZitadelMcpClientOptions()) throws {
         let redirectURL = options.redirectURL ?? auth.config.redirectURL
@@ -134,6 +150,7 @@ public final class ZitadelMcpClient: Sendable {
         if let registrations = options.registrations, registrations.isEmpty {
             throw ZitadelAuthError.config("registrations")
         }
+        appClientServers = Set(try options.appClientServers.map(serverOrigin))
         self.auth = auth
         self.options = options
         self.redirectURL = redirectURL
@@ -175,7 +192,7 @@ public final class ZitadelMcpClient: Sendable {
                 let now = self.services.clock.now().timeIntervalSince1970
                 if let found = await held.value, found.token != rejected, found.until > now + 30 { return found.token }
                 let found = try await self.resource(server.value, nil)
-                let (_, tokens) = try await self.tokenClient(found.issuer)
+                let (_, tokens) = try await self.tokenClient(found.issuer, server.value)
                 let scopes = try self.fromServer([found.scopes]).map(ZitadelScope.init) + self.options.scopes
                 let set = try await tokens.request(ZitadelServiceGrant(scopes: scopes, resources: [server]))
                 await held.set(set.accessToken.reveal(), set.expiresAt?.timeIntervalSince1970 ?? 0)
@@ -239,7 +256,7 @@ public final class ZitadelMcpClient: Sendable {
         if params.contains(where: { $0.0 == "error" }) { throw ZitadelAuthError(.loginRefused) }
         guard let code = params.first(where: { $0.0 == "code" })?.1, !code.isEmpty else { throw invalid }
         let server = try ZitadelResourceUrl(attempt.server)
-        let (clientId, client) = try await tokenClient(attempt.issuer)
+        let (clientId, client) = try await tokenClient(attempt.issuer, server.value)
         guard clientId == attempt.clientId else { throw invalid }
         let set = try await client.request(
             ZitadelCodeGrant(code: code, verifier: verifier, redirectURL: redirectURL, resources: [server]))
@@ -285,16 +302,24 @@ public final class ZitadelMcpClient: Sendable {
         throw ZitadelAuthError(.serverRefused)
     }
 
-    private func registered(_ metadata: ZitadelServerMetadata) async throws -> ZitadelRegisteredClient {
-        for registration in registrations {
+    func usesAppClient(_ server: String) -> Bool {
+        appClientServers.contains(ZitadelURL(server)?.origin.lowercased() ?? "")
+    }
+
+    // The own client is only for a server that the developer listed.
+    private func registered(_ metadata: ZitadelServerMetadata, _ server: String) async throws
+        -> ZitadelRegisteredClient
+    {
+        let applies = options.registrations != nil || usesAppClient(server)
+        for registration in applies ? registrations : [] {
             if let found = try await registration.client(metadata) { return found }
         }
         throw ZitadelAuthError(.serverRefused)
     }
 
-    private func tokenClient(_ issuer: String) async throws -> (String, ZitadelTokenClient) {
+    private func tokenClient(_ issuer: String, _ server: String) async throws -> (String, ZitadelTokenClient) {
         let metadata = try await discover(issuer).metadata
-        let client = try await registered(metadata)
+        let client = try await registered(metadata, server)
         return (
             client.clientId.value,
             ZitadelTokenClient(
@@ -360,7 +385,7 @@ public final class ZitadelMcpClient: Sendable {
         guard let endpoint = discovered.metadata.authorizationEndpoint.flatMap(ZitadelURL.init) else {
             throw ZitadelAuthError(.serverRefused)
         }
-        let clientId = try await registered(discovered.metadata).clientId.value
+        let clientId = try await registered(discovered.metadata, server).clientId.value
         var scopes: [String] = []
         for scope in fromServer([earlier, challenge?.scope ?? found.scopes]) + options.scopes.map(\.value)
             + (discovered.scopes.contains("offline_access") ? ["offline_access"] : [])
@@ -441,7 +466,7 @@ public final class ZitadelMcpClient: Sendable {
             guard let current, current.access == old.access else { return current }
             guard let refresh = current.refresh else { return nil }
             do {
-                let (clientId, client) = try await self.tokenClient(current.issuer)
+                let (clientId, client) = try await self.tokenClient(current.issuer, server)
                 guard clientId == current.clientId else { return nil }
                 let next = try await client.request(
                     ZitadelRefreshGrant(

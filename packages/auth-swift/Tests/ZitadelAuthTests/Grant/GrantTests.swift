@@ -3,7 +3,7 @@ import Testing
 @testable import ZitadelAuth
 
 @Test func RefreshVectors() async throws {
-    for one in try list(vectors("refresh")["cases"]) {
+    try await each("refresh", "cases") { one in
         let services = ZitadelServices(http: always(one["status"]!.int!, one["body"]))
         let metadata = try ZitadelServerMetadata.parse(
             [

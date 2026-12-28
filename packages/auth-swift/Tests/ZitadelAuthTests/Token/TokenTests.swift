@@ -5,7 +5,7 @@ import ZitadelAuthTestKit
 @testable import ZitadelAuth
 
 @Test func ResourceVectorAudiences() async throws {
-    for one in try list(vectors("resources")["audience"]) {
+    try await each("resources", "audience") { one in
         let name = one["name"]!.text()
         let issuer = ZitadelFakeIssuer()
         var options = ZitadelAuthOptions(services: issuer.services)

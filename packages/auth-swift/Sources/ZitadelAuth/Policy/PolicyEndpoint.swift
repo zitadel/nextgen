@@ -579,7 +579,7 @@ public final class ZitadelMcpEndpoint: Sendable {
 
     private func unavailable(_ code: ZitadelErrorCode) -> ZitadelHttpResponse {
         var headers = ZitadelHeaders()
-        headers.set("retry-after", "1")
+        headers.set("retry-after", "5")
         return ZitadelRefuse(status: 503, code: code, headers: headers).response
     }
 

@@ -2,29 +2,29 @@ import Testing
 
 @testable import ZitadelAuth
 
-@Test func LoginPathVectors() throws {
-    let file = try vectors("hosted")["loginPaths"]
-    func config(_ path: String) throws -> ZitadelAuthConfig {
+@Test func LoginPathVectors() async throws {
+        func config(_ path: String) throws -> ZitadelAuthConfig {
         ZitadelAuthConfig(
             issuer: try ZitadelIssuer("https://zitadel.example.com"), projectId: try ZitadelProjectId("abc"),
             projectSecret: try ZitadelSecret("s"), loginPath: path)
     }
-    for one in try list(file?["valid"]) { try config(one.string!).check() }
+    try await each("hosted", "loginPaths.valid") { one in try config(one.string!).check() }
     // An empty path means the default one.
-    for one in try list(file?["invalid"]) where one.string != "" {
-        #expect(throws: ZitadelAuthError.self, "\(one.string!)") { try config(one.string!).check() }
+    try await each("hosted", "loginPaths.invalid") { one in
+        if one.string != "" {
+            #expect(throws: ZitadelAuthError.self, "\(one.string!)") { try config(one.string!).check() }
+        }
     }
 }
 
-@Test func SignInOptionVectors() throws {
-    let file = try vectors("hosted")["signInOptions"]
+@Test func SignInOptionVectors() async throws {
     func options(_ value: ZitadelJSON) -> ZitadelSignInOptions {
         ZitadelSignInOptions(
             accountName: value["accountName"]?.string, flowPurpose: value["flowPurpose"]?.string,
             teamId: value["teamId"]?.string)
     }
-    for one in try list(file?["valid"]) { try options(one).check() }
-    for one in try list(file?["invalid"]) {
+    try await each("hosted", "signInOptions.valid") { one in try options(one).check() }
+    try await each("hosted", "signInOptions.invalid") { one in
         #expect(throws: ZitadelAuthError.self, "\(one.text())") { try options(one).check() }
     }
 }
