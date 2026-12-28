@@ -2,7 +2,6 @@ import json
 from dataclasses import replace
 
 import pytest
-import vectors
 from helpers import answer, code_of, world
 
 from zitadel_auth.auth import ZitadelAuth
@@ -18,7 +17,102 @@ from zitadel_auth.testkit.fakes import fake_user
 from zitadel_auth.testkit.issuer import ZitadelFakeIssuer, fake_signer
 from zitadel_auth.token.token import ZitadelResourceTokenError, ZitadelServiceTokenSource
 
-_CASES = vectors.load("resources")["audience"]
+_RESOURCES_DATA = {
+    "audience": [
+        {
+            "accepted": True,
+            "aud": ["287456"],
+            "dialect": "v4",
+            "name": "v4 with a project",
+            "project": "287456",
+            "resource": "https://payroll.example.com",
+        },
+        {
+            "accepted": False,
+            "aud": ["https://payroll.example.com"],
+            "dialect": "v4",
+            "name": "v4 with a project, only the resource",
+            "project": "287456",
+            "resource": "https://payroll.example.com",
+        },
+        {
+            "accepted": True,
+            "aud": ["https://payroll.example.com"],
+            "dialect": "v4",
+            "name": "v4 without a project",
+            "resource": "https://payroll.example.com",
+        },
+        {
+            "accepted": False,
+            "aud": ["287456"],
+            "dialect": "v4",
+            "name": "v4 without a project, another audience",
+            "resource": "https://payroll.example.com",
+        },
+        {
+            "accepted": False,
+            "aud": ["287456"],
+            "dialect": "v5",
+            "name": "v5 ignores the project",
+            "project": "287456",
+            "resource": "https://payroll.example.com",
+        },
+        {
+            "accepted": False,
+            "aud": ["https://payroll.example.com/"],
+            "dialect": "v5",
+            "name": "a slash is another address",
+            "resource": "https://payroll.example.com",
+        },
+    ],
+    "payloads": [
+        {
+            "json": {
+                "id": "s1",
+                "user_id": "ada",
+                "tokens": {
+                    "access_token": "access-1",
+                    "expires_at": 1700003600,
+                    "refresh_token": "refresh-1",
+                },
+                "resources": {
+                    "https://api.example.com": {
+                        "access_token": "access-2",
+                        "expires_at": 1700003600,
+                    },
+                    "https://calendar.example.com": {},
+                    "https://payroll.example.com": {"project": "287456"},
+                },
+                "created_at": 1700000000,
+                "last_used": 1700000000,
+            },
+            "name": "session",
+            "now": 1700000000,
+            "purpose": "session",
+            "sealed": "AYdqNb0uu-dJ2dZBHCujumz9OpuAEZ_esZ3J1zmtuGQC4V3Gq_YIigdZgX9WB4jDbx7ekmItdZh7fUWjeeKZIMykfoKglDzNynIFk6pntMR82qQbzyCNulDtuqRZVVqF-JsKhJujZbnxZlmmEvpCwDIqVWV1l-3pRTYw754etN6pZ831TB2Z_wUiFw9svsetOt-HwqMOSxufQqzWLURMo6QtLEkYGVu7iN4xqlhqLY-IPoT-Tx8znBzUvduotZLKAH42Ih488zmv4Bi8UdVc-Zab-tOz900L7a1hxZcIgjJm1sDiVEMiKeOSg3rR4QL06TJvXzHVGaKYVDlJQK2Q-7oBst5sfhiGvdAxMCXeBCZbLjvlQynzioHwvE-D9F3fCNFqs1ATWKWBKN0BBgHmpUR4ezfVYjAYWUMmYgBvRVq_Zd7BBcftTRci7dZqc0Z_fNUWYA8rOqExFSgPNN5FiFHN-R4GF3XEHTMogIjDcwOZ",
+        },
+        {
+            "json": [
+                {
+                    "state": "state-1",
+                    "nonce": "nonce-1",
+                    "verifier": "verifier-1",
+                    "return_to": "/home",
+                    "created_at": 1700000000,
+                    "resources": ["https://calendar.example.com", "https://payroll.example.com"],
+                    "projects": {"https://payroll.example.com": "287456"},
+                }
+            ],
+            "name": "login attempts",
+            "now": 1700000000,
+            "purpose": "attempt",
+            "sealed": "AXLntN22yAsJZFqsj0AII_9vcfrxC6Xg0Ft1XGorCjxKz-zJKfpiqobwWJTOyPsowtLEYNU48lebUxwIOw6i4n8WbiHbEDfWO49acFeCisOMMXvulgPQbtrKe61KrCqUdcDGDHZd-0u2qHSSk015n25wul4jYrkodXEQ4rlHXcLG7hbt8X0CNJAdaIBRWAUn_8UHamKFvcyOiM0rpEQI4uS6tYwMJKBnCAcjXSyf4RWptSgrDQ-YiYsbQRh-qn_MGyz7eDWth1o0j9i6d0_rBCCxGy27_a07K5Hb1WyHxtlwJIF7IKp-0xwmFS1gOZj_rBTIjOamiokgqnsIRYfrhs2nkAqK39o",
+        },
+    ],
+    "secret": "0123456789abcdef0123456789abcdef",
+}
+
+_CASES = _RESOURCES_DATA["audience"]
 
 
 @pytest.mark.parametrize("case", _CASES, ids=lambda c: c["name"])

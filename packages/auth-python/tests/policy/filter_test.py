@@ -4,12 +4,266 @@ import json
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
-import vectors
 from mcp_server import ADMIN, Recording, Server, World, call, guarded, names, rpc
 
 from zitadel_auth.policy.policy import coaz, create
 
-_GATE = vectors.load("mcp_gate")
+_GATE = {
+    "callers": {
+        "ada": {"team": "acme", "roles": [], "scopes": []},
+        "boss": {"team": "acme", "roles": ["admin"], "scopes": ["todos:delete"]},
+    },
+    "visibility": {
+        "entries": {
+            "open": {"public": True},
+            "plain": None,
+            "admin": {"roles": ["admin"]},
+            "admin_shown": {"roles": ["admin"], "visibleToEveryone": True},
+            "admin_hidden": {"roles": ["admin"], "visibleToEveryone": False},
+            "team_shown": {"team": {"required": True}, "visibleToEveryone": True},
+            "scoped": {"scopes": ["todos:delete"]},
+            "plain_shown": {"visibleToEveryone": True},
+        },
+        "lists": [
+            {
+                "visibleToEveryone": False,
+                "caller": None,
+                "names": ["admin_shown", "open", "plain", "plain_shown", "team_shown"],
+            },
+            {
+                "visibleToEveryone": False,
+                "caller": "ada",
+                "names": ["admin_shown", "open", "plain", "plain_shown", "scoped", "team_shown"],
+            },
+            {
+                "visibleToEveryone": False,
+                "caller": "boss",
+                "names": [
+                    "admin",
+                    "admin_hidden",
+                    "admin_shown",
+                    "open",
+                    "plain",
+                    "plain_shown",
+                    "scoped",
+                    "team_shown",
+                ],
+            },
+            {
+                "visibleToEveryone": True,
+                "caller": None,
+                "names": [
+                    "admin",
+                    "admin_shown",
+                    "open",
+                    "plain",
+                    "plain_shown",
+                    "scoped",
+                    "team_shown",
+                ],
+            },
+            {
+                "visibleToEveryone": True,
+                "caller": "ada",
+                "names": [
+                    "admin",
+                    "admin_shown",
+                    "open",
+                    "plain",
+                    "plain_shown",
+                    "scoped",
+                    "team_shown",
+                ],
+            },
+            {
+                "visibleToEveryone": True,
+                "caller": "boss",
+                "names": [
+                    "admin",
+                    "admin_hidden",
+                    "admin_shown",
+                    "open",
+                    "plain",
+                    "plain_shown",
+                    "scoped",
+                    "team_shown",
+                ],
+            },
+        ],
+        "calls": [
+            {"caller": None, "tool": "admin_shown", "status": 401},
+            {"caller": None, "tool": "plain_shown", "status": 401},
+            {"caller": "ada", "tool": "admin_shown", "status": 403},
+            {"caller": "ada", "tool": "admin", "status": 403},
+            {"caller": "ada", "tool": "plain_shown", "status": 200},
+            {"caller": "boss", "tool": "admin_shown", "status": 200},
+        ],
+        "malformed": [
+            {"visibleToEveryone": "yes"},
+            {"visibleToEveryone": None},
+            {"public": True, "visibleToEveryone": True},
+        ],
+    },
+    "policy": {
+        "entries": {
+            "open": {"rule": {"public": True}},
+            "plain": {},
+            "mapped": {"mapped": True},
+            "public_mapped": {"rule": {"public": True}, "mapped": True},
+            "mapped_shown": {"rule": {"visibleToEveryone": True}, "mapped": True},
+            "admin": {"rule": {"roles": ["admin"]}},
+            "admin_shown": {"rule": {"roles": ["admin"], "visibleToEveryone": True}},
+            "plain_hidden": {"rule": {"visibleToEveryone": False}},
+        },
+        "anonymousLists": [
+            {"visibleToEveryone": False, "names": ["admin_shown", "mapped_shown", "open", "plain"]},
+            {
+                "visibleToEveryone": True,
+                "names": [
+                    "admin",
+                    "admin_shown",
+                    "mapped",
+                    "mapped_shown",
+                    "open",
+                    "plain",
+                    "public_mapped",
+                ],
+            },
+        ],
+        "anonymousCalls": [
+            {"name": "plain", "status": 401},
+            {"name": "mapped", "status": 401},
+            {"name": "public_mapped", "status": 401},
+            {"name": "mapped_shown", "status": 401},
+            {"name": "open", "status": 200},
+        ],
+    },
+    "sessions": [
+        {
+            "name": "the first token claims a session without one",
+            "opener": None,
+            "requests": [
+                {"caller": None, "method": "tools/list", "status": 200},
+                {"caller": "ada", "method": "tools/call", "status": 200},
+                {"caller": "ada", "method": "tools/list", "status": 200},
+                {"caller": "boss", "method": "tools/list", "status": 404},
+                {"caller": None, "method": "tools/list", "status": 404},
+                {"caller": None, "method": "tools/call", "status": 401},
+                {"caller": "ada", "method": "tools/call", "status": 200},
+            ],
+        },
+        {
+            "name": "a session opened with a token",
+            "opener": "ada",
+            "requests": [
+                {"caller": "boss", "method": "tools/list", "status": 404},
+                {"caller": None, "method": "tools/list", "status": 404},
+                {"caller": None, "method": "tools/call", "status": 401},
+                {"caller": "ada", "method": "tools/list", "status": 200},
+            ],
+        },
+    ],
+    "streams": [
+        {"opener": None, "caller": None, "method": "GET", "status": 200},
+        {"opener": None, "caller": None, "method": "DELETE", "status": 204},
+        {"opener": "ada", "caller": None, "method": "GET", "status": 404},
+        {"opener": "ada", "caller": None, "method": "DELETE", "status": 404},
+        {"opener": "ada", "caller": "boss", "method": "DELETE", "status": 404},
+    ],
+    "uris": {
+        "resources": {
+            "https://tools.example/secret": {"roles": ["admin"]},
+            "note://vault/secret": {"roles": ["admin"]},
+            "file:///docs/admin": {"roles": ["admin"]},
+            "http://tools.example/plain": {"roles": ["admin"]},
+            "https://[::1]/secret": {"roles": ["admin"]},
+            "doc://list": None,
+        },
+        "templates": [
+            "doc://{+path}",
+            "https://{+rest}",
+            "http://{+rest}",
+            "note://{+rest}",
+            "file://{+rest}",
+        ],
+        "cases": [
+            {"caller": "ada", "uri": "doc://a%20b", "status": 200},
+            {"caller": "ada", "uri": "doc://a%3Ab", "status": 200},
+            {"caller": "ada", "uri": "doc://list", "status": 200},
+            {"caller": "ada", "uri": "doc://list?page=2", "status": 403},
+            {"caller": "ada", "uri": "https://tools.example/other", "status": 200},
+            {"caller": "boss", "uri": "https://tools.example/secret", "status": 200},
+            {"caller": "ada", "uri": "https://tools.example/secret", "status": 403},
+            {"caller": "ada", "uri": "https://tools.example./secret", "status": 403},
+            {"caller": "ada", "uri": "https://u@tools.example/secret", "status": 403},
+            {"caller": "ada", "uri": "https://tools.example:443/secret", "status": 403},
+            {"caller": "ada", "uri": "https://u@tools.example.:443/secret", "status": 403},
+            {"caller": "ada", "uri": "https://tools.example:/secret", "status": 403},
+            {"caller": "ada", "uri": "https://tools.example:0443/secret", "status": 403},
+            {"caller": "ada", "uri": "file://u@/docs/admin", "status": 403},
+            {"caller": "ada", "uri": "https://u:pw@tools.example/secret/", "status": 403},
+            {"caller": "ada", "uri": "http://tools.example:80/plain", "status": 403},
+            {"caller": "ada", "uri": "https://[::1]:443/secret", "status": 403},
+            {"caller": "ada", "uri": "https://tools.example:8443/secret", "status": 200},
+            {"caller": "ada", "uri": "https://tools.example.org/secret", "status": 200},
+            {"caller": "ada", "uri": "note://vault./secret", "status": 403},
+            {"caller": "ada", "uri": "note://u@vault/secret", "status": 403},
+            {"caller": "ada", "uri": "note://vault/other", "status": 200},
+        ],
+    },
+    "noAnonymousListing": {"method": "tools/list", "status": 401},
+    "addresses": [
+        {
+            "resource": "https://tools.example.com:443/mcp",
+            "allowed": [],
+            "host": "tools.example.com",
+            "origin": "https://tools.example.com",
+            "status": 204,
+        },
+        {
+            "resource": "https://tools.example.com/mcp",
+            "allowed": [],
+            "host": "tools.example.com:443",
+            "origin": "https://tools.example.com:443",
+            "status": 204,
+        },
+        {
+            "resource": "http://localhost:80/mcp",
+            "allowed": [],
+            "host": "localhost",
+            "origin": "http://localhost",
+            "status": 204,
+        },
+        {
+            "resource": "https://tools.example.com/mcp",
+            "allowed": ["https://app.example.com:443"],
+            "host": "tools.example.com",
+            "origin": "https://app.example.com",
+            "status": 204,
+        },
+        {
+            "resource": "https://tools.example.com/mcp",
+            "allowed": ["http://app.example.com"],
+            "host": "tools.example.com",
+            "origin": "http://app.example.com:80",
+            "status": 204,
+        },
+        {
+            "resource": "https://tools.example.com/mcp",
+            "allowed": ["https://app.example.com:8443"],
+            "host": "tools.example.com",
+            "origin": "https://app.example.com",
+            "status": 403,
+        },
+        {
+            "resource": "https://tools.example.com:443/mcp",
+            "allowed": [],
+            "host": "other.example.com",
+            "origin": "https://tools.example.com",
+            "status": 421,
+        },
+    ],
+}
 
 
 def test_ListsShowWhatTheCallerCanCall() -> None:
