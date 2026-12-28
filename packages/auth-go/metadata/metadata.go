@@ -120,9 +120,16 @@ func (m ZitadelServerMetadata) Document() ([]byte, error) {
 	})
 }
 
-const lifetime = time.Hour
+// A document is fresh for lifetime. A refresh that fails for a short time is tried
+// again after retryAfter, and the old copy is used for keep at most.
+const (
+	lifetime   = time.Hour
+	retryAfter = 30 * time.Second
+	keep       = 7 * 24 * time.Hour
+)
 
-// ZitadelDiscovery reads OpenID Discovery and RFC 8414 metadata.
+// ZitadelDiscovery reads OpenID Discovery and RFC 8414 metadata. While the server
+// fails for a short time, it serves the old copy. An invalid answer is an error.
 type ZitadelDiscovery struct {
 	observer port.ZitadelObserver
 	client   *http.Client
@@ -131,11 +138,18 @@ type ZitadelDiscovery struct {
 
 	mu    sync.Mutex
 	known map[identifier.ZitadelIssuer]loaded
+	// loading lets one caller at a time do the first load.
+	loading sync.Mutex
 }
 
 type loaded struct {
 	metadata ZitadelServerMetadata
-	at       time.Time
+	until    time.Time
+}
+
+type kept struct {
+	Until    int64           `json:"until"`
+	Document json.RawMessage `json:"document"`
 }
 
 // NewDiscovery needs all its helpers.
@@ -152,22 +166,77 @@ func (d *ZitadelDiscovery) Observed(observer port.ZitadelObserver) *ZitadelDisco
 // Discover returns the metadata of the issuer, from memory, the cache or the
 // server.
 func (d *ZitadelDiscovery) Discover(ctx context.Context, issuer identifier.ZitadelIssuer) (ZitadelServerMetadata, error) {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	if l, ok := d.known[issuer]; ok && d.clock().Sub(l.at) < lifetime {
-		return l.metadata, nil
-	}
 	key := "zitadel:metadata:" + string(issuer)
-	if raw, ok, err := d.cache.Get(ctx, key); err == nil && ok {
-		if m, err := Parse(raw, issuer); err == nil {
-			d.known[issuer] = loaded{m, d.clock()}
+	m, found, fresh := d.lookup(ctx, issuer, key)
+	if fresh {
+		return m, nil
+	}
+	if !found {
+		d.loading.Lock()
+		defer d.loading.Unlock()
+		if m, found, fresh = d.lookup(ctx, issuer, key); fresh {
 			return m, nil
 		}
 	}
-	return d.fetch(ctx, issuer, key)
+	if !found {
+		m, _, err := d.fetch(ctx, issuer, key)
+		return m, err
+	}
+	added, err := d.cache.AddIfAbsent(ctx, "zitadel:metadata-retry:"+string(issuer), retryAfter)
+	if err == nil && !added {
+		return m, nil
+	}
+	next, temporary, err := d.fetch(ctx, issuer, key)
+	switch {
+	case err == nil:
+		return next, nil
+	case ctx.Err() != nil:
+		return ZitadelServerMetadata{}, err
+	case temporary:
+		return m, nil
+	}
+	d.mu.Lock()
+	delete(d.known, issuer)
+	d.mu.Unlock()
+	_ = d.cache.Put(ctx, key, []byte("{}"), time.Second)
+	return ZitadelServerMetadata{}, err
 }
 
-func (d *ZitadelDiscovery) fetch(ctx context.Context, issuer identifier.ZitadelIssuer, key string) (m ZitadelServerMetadata, err error) {
+// lookup returns the copy in memory or in the cache, and whether it is fresh.
+func (d *ZitadelDiscovery) lookup(ctx context.Context, issuer identifier.ZitadelIssuer, key string) (m ZitadelServerMetadata, found, fresh bool) {
+	d.mu.Lock()
+	l, ok := d.known[issuer]
+	d.mu.Unlock()
+	if ok && d.clock().Before(l.until) {
+		return l.metadata, true, true
+	}
+	raw, ok, err := d.cache.Get(ctx, key)
+	if err != nil || !ok {
+		return ZitadelServerMetadata{}, false, false
+	}
+	var entry kept
+	if json.Unmarshal(raw, &entry) != nil {
+		return ZitadelServerMetadata{}, false, false
+	}
+	m, err = Parse(entry.Document, issuer)
+	if err != nil {
+		return ZitadelServerMetadata{}, false, false
+	}
+	until := time.Unix(entry.Until, 0)
+	if !d.clock().Before(until) {
+		return m, true, false
+	}
+	d.remember(issuer, m, until)
+	return m, true, true
+}
+
+func (d *ZitadelDiscovery) remember(issuer identifier.ZitadelIssuer, m ZitadelServerMetadata, until time.Time) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.known[issuer] = loaded{m, until}
+}
+
+func (d *ZitadelDiscovery) fetch(ctx context.Context, issuer identifier.ZitadelIssuer, key string) (m ZitadelServerMetadata, temporary bool, err error) {
 	ctx, end := observe.Start(ctx, d.observer, telemetry.SpanMetadataFetch)
 	status := 0
 	defer func() {
@@ -179,17 +248,17 @@ func (d *ZitadelDiscovery) fetch(ctx context.Context, issuer identifier.ZitadelI
 	}()
 	addresses, err := wellKnown(issuer)
 	if err != nil {
-		return ZitadelServerMetadata{}, err
+		return ZitadelServerMetadata{}, false, err
 	}
 	var last error
 	for _, address := range addresses {
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
 		if err != nil {
-			return ZitadelServerMetadata{}, fail.ConfigInvalid("issuer", failure.Cause(err))
+			return ZitadelServerMetadata{}, false, fail.ConfigInvalid("issuer", failure.Cause(err))
 		}
 		res, err := wire.Do(ctx, d.client, port.DefaultTimeout, req)
 		if err != nil {
-			return ZitadelServerMetadata{}, err
+			return ZitadelServerMetadata{}, true, err
 		}
 		status = res.Status
 		if res.Status != http.StatusOK {
@@ -198,14 +267,17 @@ func (d *ZitadelDiscovery) fetch(ctx context.Context, issuer identifier.ZitadelI
 		}
 		m, err := Parse(res.Body, issuer)
 		if err != nil {
-			return ZitadelServerMetadata{}, err
+			return ZitadelServerMetadata{}, false, err
 		}
-		d.known[issuer] = loaded{m, d.clock()}
+		until := d.clock().Add(lifetime)
+		d.remember(issuer, m, until)
 		// A failing cache only costs another fetch.
-		_ = d.cache.Put(ctx, key, res.Body, lifetime)
-		return m, nil
+		if entry, err := json.Marshal(kept{Until: until.Unix(), Document: res.Body}); err == nil {
+			_ = d.cache.Put(ctx, key, entry, keep)
+		}
+		return m, false, nil
 	}
-	return ZitadelServerMetadata{}, last
+	return ZitadelServerMetadata{}, false, last
 }
 
 // wellKnown lists the OpenID address and then the RFC 8414 address.
