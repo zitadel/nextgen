@@ -38,3 +38,39 @@ private func text(_ value: ZitadelJSON) -> String {
         #expect(canonical(.object(made)) == canonical(one["meta"]), "\(name)")
     }
 }
+
+@Test private func RuleWritesTheVisibility() throws {
+    let made = try ZitadelPolicyMeta.create(
+        ZitadelPolicy(roles: ["admin"], team: ZitadelTeamRule(argument: "team_id")))
+    #expect(
+        canonical(.object(made))
+            == canonical(["com.zitadel/access": ["roles": ["admin"], "team": ["argument": "team_id"]]]))
+}
+
+@Test(arguments: [
+    #"{"public":true,"scopes":["a"]}"#, #"{"visibleToEveryone":"yes"}"#,
+    #"{"public":true,"visibleToEveryone":true}"#, #"{"public":"false"}"#, #"{"other":1}"#, #"{"scopes":[""]}"#,
+    #"{"callers":[]}"#, #"{"callers":["robot"]}"#, #"{"login":{"maxAgeSeconds":0}}"#, #"{"team":{"name":"x"}}"#,
+    #""text""#,
+])
+private func ParseRule(_ text: String) throws {
+    let value = try ZitadelJSON.parse(text)
+    #expect { try parseZitadelPolicy(value) } throws: { ($0 as? ZitadelAuthError)?.field == "access" }
+}
+
+@Suite private struct RuleWritesTheProof {
+    @Test func writesAndReadsIt() throws {
+        let written = try ZitadelPolicyMeta.create(ZitadelPolicy(proof: .dpop))
+        #expect(canonical(.object(written)) == canonical(["com.zitadel/access": ["proof": "dpop"]]))
+        #expect(try parseZitadelPolicy(written[zitadelAccessKey]!) == ZitadelPolicy(proof: .dpop))
+    }
+
+    @Test(arguments: [#""mtls""#, #""""#, #""DPoP""#, "true", "null"]) func refusesTheProof(_ proof: String) throws {
+        let value = try ZitadelJSON.parse("{\"proof\":\(proof)}")
+        #expect(throws: ZitadelAuthError.self) { try parseZitadelPolicy(value) }
+    }
+
+    @Test func refusesAPublicRuleWithAProof() {
+        #expect(throws: ZitadelAuthError.self) { try parseZitadelPolicy(["public": true, "proof": "dpop"]) }
+    }
+}

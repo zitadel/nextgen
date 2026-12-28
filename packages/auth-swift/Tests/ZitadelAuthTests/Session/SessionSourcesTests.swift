@@ -201,7 +201,8 @@ private struct DownStore: ZitadelUserSessionStore {
         var session = try zitadelFakeUserSession(team: "t")
         session.amr = ["mfa"]
         let again = try #require(ZitadelUserSession.decode(session.encoded(), clock: ZitadelFixedClock()))
-        #expect(canonical(try ZitadelJSON.parse(again.encoded())) == canonical(try ZitadelJSON.parse(session.encoded())))
+        let written = try ZitadelJSON.parse(session.encoded())
+        #expect(canonical(try ZitadelJSON.parse(again.encoded())) == canonical(written))
         #expect(!"\(session)".contains("fake-access-token"))
         var dumped = ""
         dump(session, to: &dumped)
