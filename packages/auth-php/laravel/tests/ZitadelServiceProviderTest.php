@@ -4,18 +4,18 @@ declare(strict_types=1);
 
 namespace Zitadel\Auth\Laravel\Tests;
 
-use Orchestra\Testbench\Attributes\DefineEnvironment;
-use Illuminate\Contracts\Foundation\Application;
-use Illuminate\Contracts\Config\Repository;
 use GuzzleHttp\Psr7\Response;
 use Illuminate\Auth\Middleware\Authenticate;
+use Illuminate\Contracts\Config\Repository;
 use Illuminate\Contracts\Encryption\Encrypter;
+use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
+use Orchestra\Testbench\Attributes\DefineEnvironment;
 use Orchestra\Testbench\TestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Http\Message\RequestInterface;

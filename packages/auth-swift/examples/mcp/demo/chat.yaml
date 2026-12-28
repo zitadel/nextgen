@@ -1,0 +1,81 @@
+# The to-do demo with a chat window. All containers share the network of the login
+# server, so that `localhost` means the same in the browser and in each container.
+name: todo-chat
+services:
+  mock:
+    image: ghcr.io/zitadel/mock-oauth2-server:8.1.0-zitadel.5
+    ports: ["127.0.0.1:8080:8080", "127.0.0.1:3000:3000"]
+    environment:
+      JSON_CONFIG_PATH: /config.json
+    volumes: ["./chat-mock.json:/config.json:ro", "./login.html:/login.html:ro"]
+  openfga:
+    image: openfga/openfga:v1.23.1
+    network_mode: service:mock
+    command:
+      - run
+      - --experimentals=authzen
+      - --http-addr=0.0.0.0:8081
+      - --grpc-addr=0.0.0.0:8082
+      - --playground-enabled=false
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/grpc_health_probe", "-addr=localhost:8082"]
+      interval: 1s
+      retries: 30
+  seed:
+    image: curlimages/curl:8.17.0
+    network_mode: service:mock
+    entrypoint: ["sh", "-c", "sh /demo/seed.sh > /store/url"]
+    environment:
+      OPENFGA_API: http://localhost:8081
+    user: root
+    volumes: ["./:/demo:ro", "store:/store"]
+    depends_on:
+      openfga:
+        condition: service_healthy
+  todos:
+    image: golang:1.27-alpine
+    network_mode: service:mock
+    working_dir: /src/auth-go/examples
+    command: ["sh", "-c", "AUTHZEN_ENDPOINT=$$(cat /store/url) exec go run ./mcp"]
+    environment:
+      GOWORK: "off"
+      MCP_ADDRESS: ":3002"
+      ZITADEL_ISSUER: http://localhost:8080/zitadel
+      ZITADEL_CLIENT_ID: todo-server
+      ZITADEL_CLIENT_SECRET: demo-secret
+    volumes: ["../../auth-go:/src/auth-go:ro", "store:/store:ro", "gocache:/go"]
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+  chat:
+    image: ghcr.io/open-webui/open-webui:v0.14.3-slim
+    network_mode: service:mock
+    environment:
+      PORT: "3000"
+      WEBUI_AUTH: "False"
+      WEBUI_URL: http://localhost:3000
+      WEBUI_SECRET_KEY: demo-only-secret
+      ENABLE_PERSISTENT_CONFIG: "False"
+      ENABLE_OLLAMA_API: "False"
+      OPENAI_API_BASE_URL: ${MODEL_URL:-https://api.kilo.ai/api/gateway}
+      # The free models need no account. The value only has to be non-empty.
+      OPENAI_API_KEY: ${MODEL_KEY:-anonymous}
+      DEFAULT_MODELS: ${MODEL:-kilo-auto/free}
+      # Only this model in the list of the chat window.
+      OPENAI_API_CONFIGS: '{"0":{"model_ids":["${MODEL:-kilo-auto/free}"]}}'
+      WEBUI_BANNERS: |-
+        [{"id": "demo", "type": "info", "timestamp": 0, "dismissible": false, "content": "**1.** [Add the server](http://localhost:3000/settings/admin/integrations): ID `todos`, `http://localhost:3002/mcp`, `OAuth 2.1 (Static)`, `todos` / `demo-secret`. **2.** Delete the milk as Bob. **3.** [Switch user](http://localhost:3000/oauth/clients/mcp:todos/authorize) to Alice."}]
+      DEFAULT_PROMPT_SUGGESTIONS: >-
+        [{"title":["What are my to-dos?",""],"content":"What are my to-dos?"},
+        {"title":["Delete the milk",""],"content":"Delete the milk"},
+        {"title":["Who am I?",""],"content":"Who am I?"}]
+      DEFAULT_MODEL_PARAMS: '{"function_calling":"native"}'
+      DEFAULT_MODEL_METADATA: '{"toolIds":["server:mcp:todos"],"capabilities":{"builtin_tools":false}}'
+      # Each of these would spend calls of the free model quota.
+      ENABLE_TITLE_GENERATION: "False"
+      ENABLE_TAGS_GENERATION: "False"
+      ENABLE_FOLLOW_UP_GENERATION: "False"
+      ENABLE_VERSION_UPDATE_CHECK: "False"
+volumes:
+  store:
+  gocache:
