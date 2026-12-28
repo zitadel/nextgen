@@ -109,3 +109,7 @@ redirect back. `connect_service(server)` calls as the application. Use a shared
 ## Development
 
 See [AGENTS.md](AGENTS.md).
+
+## Documentation
+
+[Getting started](docs/getting-started.md), [login](docs/login.md), [sessions](docs/sessions.md), [logout](docs/logout.md), [guards](docs/guards.md), [API protection](docs/api-protection.md), [tokens](docs/tokens.md), [permissions](docs/permission.md), [MCP](docs/mcp.md), [stolen token protection](docs/stolen-token-protection.md), [web components](docs/web-components.md), [errors](docs/errors.md), [testing](docs/testing.md), [own implementations](docs/own-implementations.md), [standards](docs/standards.md). Programs to try are in [examples](examples/README.md).

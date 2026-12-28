@@ -1,0 +1,17 @@
+# Guards
+
+A guard decides whether one request can pass.
+
+```python
+admins = auth.guards.role(ZitadelRole("admin"))
+strong = auth.guards.step_up(ZitadelAssurance(True, None, None), admins)
+allowed = require(strong)
+```
+
+`ZitadelAllGuards(first, second)` needs both. `permission` asks for an action, also on one object; an action needs a decider (`ZitadelAuthOptions(decider=...)`). `login` sends a browser to the login page. `reject` answers 401 or 403. With `proofs` and the public address of the API, it also checks DPoP proofs. `step_up` asks for a stronger or newer login (RFC 9470). Implement `ZitadelGuard` for your own rule. `actor` refuses a user that another person acts for, for example a support agent. `allowed` lets some of them pass.
+
+A guard always runs the guards inside it, also after a session middleware. Only `ZitadelAllGuards` hands the caller of one guard to the next, so that a proof is checked once. A guard of `reject` takes a token only.
+
+A guard refuses a `POST`, `PUT`, `PATCH` or `DELETE` with a session when a browser sends it for another origin, also for another subdomain of your site. It answers 403. A request with a token is not affected.
+
+In the hosted login, `login` sends a page load to your login page, and `signed_out` keeps signed-in users away from it. A guard answers 503 when the server cannot be asked.
