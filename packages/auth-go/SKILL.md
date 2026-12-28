@@ -288,7 +288,7 @@ a, err := auth.New(cfg, auth.WithSessionSource(hosted))
 redirect, err := a.Logout().Start(r, logout.ZitadelLogoutStartOptions{ReturnTo: "/", RevokeTokens: true})
 ```
 
-Zitadel can send a logout message to `/auth/backchannel-logout`. The route exists when the sessions are stored.
+Zitadel can send a logout message to `/auth/backchannel-logout`, or to `backchannel-logout` next to your own callback path. The route exists when the sessions are stored.
 
 ## Permissions
 

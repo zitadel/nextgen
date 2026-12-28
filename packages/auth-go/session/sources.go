@@ -816,6 +816,18 @@ var (
 )
 
 func init() {
+	bridge.SessionsHost = func(sessions any, r *http.Request) (string, bool) {
+		s, _ := sessions.(*ZitadelSessions)
+		if s == nil {
+			return "", false
+		}
+		h, ok := s.source.(*ZitadelHostedSession)
+		if !ok {
+			return "", false
+		}
+		_, host := h.origin(r)
+		return host, true
+	}
 	bridge.Hosted = func(hosted any) bridge.HostedSession {
 		h, _ := hosted.(*ZitadelHostedSession)
 		return hostedView{h}

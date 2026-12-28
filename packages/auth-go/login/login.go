@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"reflect"
 	"slices"
 	"strings"
 	"time"
@@ -131,7 +132,7 @@ func (l *ZitadelLogin) scopes(o ZitadelLoginStartOptions) []identifier.ZitadelSc
 }
 
 // guarded are the parameters that no own step can change.
-var guarded = [...]string{"response_type", "client_id", "redirect_uri", "scope", "state", "nonce", "code_challenge", "code_challenge_method"}
+var guarded = [...]string{"response_type", "client_id", "redirect_uri", "scope", "state", "nonce", "code_challenge", "code_challenge_method", "request"}
 
 func (l *ZitadelLogin) prepare(ctx context.Context, o ZitadelLoginStartOptions, redirect string) (*url.URL, loginAttempt, error) {
 	server, err := l.metadata(ctx)
@@ -295,6 +296,16 @@ func (l *ZitadelLogin) accept(ctx context.Context, params url.Values, attempt lo
 			return none, nil, failure.New(failure.CodeAssuranceRequired)
 		}
 	}
+	if attempt.Team != "" {
+		asked := session.ZitadelUserSession{UserID: identifier.ZitadelUserID(claims.String("sub")), Claims: claims, Tokens: set}
+		p, err := asked.Principal(l.parts.Dialect)
+		if err != nil {
+			return none, nil, err
+		}
+		if p.Team() != attempt.Team {
+			return none, nil, failure.New(failure.CodeLoginRefused)
+		}
+	}
 	return set, claims, nil
 }
 
@@ -393,11 +404,16 @@ func (l *ZitadelLogin) Finish(r *http.Request) (result ZitadelLoginResult, err e
 	}
 	s.ResourceProjects = attempt.Projects
 	for _, hook := range l.parts.Hooks {
+		before := s
 		if s, err = hook.AfterLogin(ctx, s); err != nil {
 			if failure.CodeOf(err) == "" {
 				err = failure.New(failure.CodeLoginRefused, failure.Cause(err))
 			}
 			return result, err
+		}
+		// A hook adds to a session. It cannot make it the one of another login.
+		if s.UserID != before.UserID || s.ServerSessionID != before.ServerSessionID || !reflect.DeepEqual(s.Tokens, before.Tokens) {
+			return result, fail.ConfigInvalid("loginHooks")
 		}
 	}
 	cookies, err := l.parts.Sessions.Save(ctx, s)

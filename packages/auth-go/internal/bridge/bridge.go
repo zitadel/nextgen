@@ -13,6 +13,10 @@ import (
 	"go.zitadel.com/auth/port"
 )
 
+// SessionsHost takes a *session.ZitadelSessions and gives the public host of the
+// request in the hosted mode.
+var SessionsHost func(sessions any, r *http.Request) (host string, hosted bool)
+
 // HostedSession is what the proxy and the logout need of a hosted session.
 type HostedSession interface {
 	ProjectID() identifier.ZitadelProjectID
