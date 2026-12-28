@@ -50,34 +50,35 @@ internal static class Guarding
 {
     private sealed class State
     {
-        public ZitadelOpenedSession? Opened;
-        public ZitadelAuthException? Undecided;
+        public readonly Dictionary<ZitadelSessions, ZitadelOpenedSession> Opened = [];
+        public readonly Dictionary<ZitadelSessions, ZitadelAuthException> Undecided = [];
     }
 
     private static readonly ConditionalWeakTable<HttpRequestMessage, State> States = new();
 
-    /// <summary>Opens the session of a request once, however many guards ask.</summary>
+    /// <summary>Opens the session of a request once for each instance, however many guards ask.</summary>
     public static async Task<ZitadelOpenedSession> OpenAsync(ZitadelSessions sessions, HttpRequestMessage request, CancellationToken cancellationToken)
     {
         var state = States.GetOrCreateValue(request);
-        if (state.Opened is null)
+        if (!state.Opened.TryGetValue(sessions, out var found))
         {
-            if (state.Undecided is not null) throw state.Undecided;
+            if (state.Undecided.TryGetValue(sessions, out var failed)) throw failed;
             try
             {
-                state.Opened = await sessions.OpenAsync(request, cancellationToken).ConfigureAwait(false);
+                found = await sessions.OpenAsync(request, cancellationToken).ConfigureAwait(false);
+                state.Opened[sessions] = found;
             }
             catch (ZitadelAuthException error) when (sessions.Hosted is not null && error.Code == ZitadelErrorCode.ServerUnavailable)
             {
-                state.Undecided = error;
+                state.Undecided[sessions] = error;
                 throw;
             }
         }
-        return state.Opened;
+        return found;
     }
 
     public static IReadOnlyList<string> SessionCookies(HttpRequestMessage request) =>
-        Secured(request, States.TryGetValue(request, out var state) ? state.Opened?.Cookies ?? [] : []);
+        Secured(request, States.TryGetValue(request, out var state) ? [.. state.Opened.Values.SelectMany(found => found.Cookies)] : []);
 
     /// <summary>A cookie is Secure everywhere but on the own machine.</summary>
     public static IReadOnlyList<string> Secured(HttpRequestMessage request, IReadOnlyList<string> cookies) =>

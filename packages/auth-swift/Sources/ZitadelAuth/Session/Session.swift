@@ -181,6 +181,7 @@ public struct ZitadelOpenedSession: Sendable {
 
 /// Opens the session of a request and renews its tokens when they are about to expire.
 public struct ZitadelSessions: Sendable {
+    let identity = UUID()
     private let source: any ZitadelUserSessionSource
     private let renewer: ZitadelTokenRenewer?
     private let clock: any ZitadelClock

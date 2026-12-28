@@ -249,6 +249,34 @@ public class GuardTest
         Assert.Equal(["a=; Max-Age=0", "b=2"], Guarding.WithSessionCookies(handled, ["a=1", "b=2"]).SetCookies());
     }
 
+    private sealed class CountingSource : IZitadelUserSessionSource
+    {
+        public int Loads { get; private set; }
+
+        public Task<ZitadelUserSession?> LoadAsync(HttpRequestMessage request, CancellationToken cancellationToken = default)
+        {
+            Loads++;
+            return Task.FromResult<ZitadelUserSession?>(null);
+        }
+
+        public Task<IReadOnlyList<string>> SaveAsync(ZitadelUserSession session, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<string>>([]);
+
+        public Task<IReadOnlyList<string>> EndAsync(ZitadelUserSession session, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<string>>([]);
+    }
+
+    [Fact]
+    public async Task ASessionIsOpenedOnceForEachInstance()
+    {
+        var (first, second) = (new CountingSource(), new CountingSource());
+        var (one, other) = (new ZitadelSessions(first), new ZitadelSessions(second));
+        var request = new HttpRequestMessage(HttpMethod.Get, "https://app.example.com/");
+        foreach (var sessions in new[] { one, other, one })
+            await Guarding.OpenAsync(sessions, request, TestContext.Current.CancellationToken);
+        Assert.Equal((1, 1), (first.Loads, second.Loads));
+    }
+
     [Fact]
     public void ARefusalHasNoBodyWithoutProblemDetails()
     {

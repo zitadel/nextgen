@@ -17,12 +17,12 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The state of one request: its session, which is opened once, and what earlier guards proved.
+ * The state of one request: its sessions, each opened once, and what earlier guards proved.
  * Make one for each request and use it for every guard of that request.
  */
 public final class ZitadelGuardContext {
-    private ZitadelOpenedSession opened;
-    private ZitadelAuthException undecided;
+    private final Map<ZitadelSessions, ZitadelOpenedSession> opened = new IdentityHashMap<>();
+    private final Map<ZitadelSessions, ZitadelAuthException> undecided = new IdentityHashMap<>();
     ZitadelPrincipal principal;
     ZitadelUserSession session;
     final Map<ZitadelGuard, ZitadelProceed> passed = new IdentityHashMap<>();
@@ -60,25 +60,28 @@ public final class ZitadelGuardContext {
     }
 
     public ZitadelOpenedSession open(ZitadelSessions sessions, ZitadelHttpRequest request) {
-        if (opened == null) {
-            if (undecided != null) {
-                throw undecided;
+        ZitadelOpenedSession found = opened.get(sessions);
+        if (found == null) {
+            ZitadelAuthException failed = undecided.get(sessions);
+            if (failed != null) {
+                throw failed;
             }
             try {
-                opened = sessions.open(request);
+                found = sessions.open(request);
             } catch (ZitadelAuthException e) {
                 if (sessions.hosted() != null && e.code() == ZitadelErrorCode.SERVER_UNAVAILABLE) {
-                    undecided = e;
+                    undecided.put(sessions, e);
                 }
                 throw e;
             }
+            opened.put(sessions, found);
         }
-        return opened;
+        return found;
     }
 
-    /** The cookies of the opened session, {@code Secure} except on loopback. */
+    /** The cookies of the opened sessions, {@code Secure} except on loopback. */
     public List<String> cookies(ZitadelHttpRequest request) {
-        return secured(request, opened == null ? List.of() : opened.cookies());
+        return secured(request, opened.values().stream().flatMap(found -> found.cookies().stream()).toList());
     }
 
     /** The cookies with {@code Secure}, except on the own machine. An adapter passes those of a redirect. */
