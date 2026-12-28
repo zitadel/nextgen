@@ -21,7 +21,7 @@ use sse_stream::Sse;
 use url::Url;
 
 use crate::auth::ZitadelAuth;
-use crate::credential::{ZitadelRefreshToken, ZitadelSealer};
+use crate::credential::{ZitadelRefreshToken, ZitadelSealer, ZitadelSecret};
 use crate::failure::{Result, ZitadelAuthError, ZitadelChallenge};
 use crate::grant::{
     ZitadelCodeGrant, ZitadelGrant, ZitadelRefreshGrant, ZitadelServiceGrant, ZitadelTokenClient,
@@ -257,6 +257,14 @@ fn address(url: &Url) -> String {
     }
 }
 
+/// A random secret of this process. Without one nothing can be stored.
+fn own_secret() -> Option<ZitadelSecret> {
+    let mut bytes = [0_u8; 32];
+    getrandom::fill(&mut bytes)
+        .ok()
+        .map(|()| ZitadelSecret::new(crate::jose::encode(&bytes)))
+}
+
 /// The parameter of the challenge in a `WWW-Authenticate` header.
 fn parameter(header: &str, name: &str) -> Option<String> {
     ZitadelChallenge::parse([header])?
@@ -283,7 +291,10 @@ struct Settings {
     /// The scopes that a server may ask for. `None` means every scope that ZITADEL does not
     /// reserve.
     server_scopes: Option<Vec<ZitadelScope>>,
-    issuers: Vec<ZitadelIssuer>,
+    /// `None` accepts every login server.
+    issuers: Option<Vec<ZitadelIssuer>>,
+    /// Seals the stored values when no secrets are set. It lives as long as the client.
+    own_secret: Option<ZitadelSecret>,
     /// The MCP servers that may see the client of the application.
     app_client_servers: Vec<url::Origin>,
     max_step_ups: u64,
@@ -321,13 +332,12 @@ impl Settings {
             .collect()
     }
 
-    fn sealer(&self) -> Result<Option<ZitadelSealer>> {
-        self.auth
-            .config()
-            .web_login
-            .as_ref()
-            .map(|web| ZitadelSealer::with_random(web.secrets(), Arc::clone(&self.services.random)))
-            .transpose()
+    fn sealer(&self) -> Result<ZitadelSealer> {
+        let secrets = match &self.auth.config().web_login {
+            Some(web) => web.secrets(),
+            None => self.own_secret.as_slice(),
+        };
+        ZitadelSealer::with_random(secrets, Arc::clone(&self.services.random))
     }
 
     fn redirect(&self) -> Result<Url> {
@@ -342,12 +352,10 @@ impl Settings {
     }
 
     async fn save(&self, name: &str, record: &Record, life: Duration) -> Result<()> {
-        let mut raw =
+        let raw =
             serde_json::to_vec(record).map_err(|_| ZitadelAuthError::config_invalid("record"))?;
-        if let Some(sealer) = self.sealer()? {
-            raw = sealer.seal(PURPOSE, &raw)?.into_bytes();
-        }
-        self.store.put(name, raw.into(), Some(life)).await
+        let sealed = self.sealer()?.seal(PURPOSE, &raw)?;
+        self.store.put(name, sealed.into(), Some(life)).await
     }
 
     /// A value that cannot be opened counts as none. A store that fails is an error.
@@ -355,12 +363,10 @@ impl Settings {
         let Some(raw) = raw else {
             return Ok(None);
         };
-        let plain = match self.sealer()? {
-            Some(sealer) => std::str::from_utf8(&raw)
-                .ok()
-                .and_then(|text| sealer.open(PURPOSE, text).ok()),
-            None => Some(raw.to_vec()),
-        };
+        let sealer = self.sealer()?;
+        let plain = std::str::from_utf8(&raw)
+            .ok()
+            .and_then(|text| sealer.open(PURPOSE, text).ok());
         Ok(plain.and_then(|p| serde_json::from_slice(&p).ok()))
     }
 
@@ -430,7 +436,7 @@ impl Settings {
             .iter()
             .filter(|s| Url::parse(s).is_ok_and(|u| secure(&u)))
             .filter_map(|s| s.parse::<ZitadelIssuer>().ok())
-            .find(|i| self.issuers.is_empty() || self.issuers.contains(i))
+            .find(|i| self.issuers.as_ref().is_none_or(|a| a.contains(i)))
             .ok_or(ZitadelAuthError::IssuerNotAllowed)?;
         let mut scopes = words(parameter(answered, "scope").as_ref());
         if scopes.is_empty() {
@@ -690,7 +696,8 @@ where
                 redirect: None,
                 scopes: Vec::new(),
                 server_scopes: None,
-                issuers: Vec::new(),
+                issuers: None,
+                own_secret: own_secret(),
                 app_client_servers: Vec::new(),
                 max_step_ups: 2,
             }),
@@ -743,10 +750,10 @@ where
         self.change(|s| s.server_scopes = Some(scopes.into_iter().collect()))
     }
 
-    /// The accepted login servers. Default: every `https` one.
+    /// The accepted login servers. Default: every `https` one. An empty list accepts none.
     #[must_use]
     pub fn allowed_issuers(self, issuers: impl IntoIterator<Item = ZitadelIssuer>) -> Self {
-        self.change(|s| s.issuers = issuers.into_iter().collect())
+        self.change(|s| s.issuers = Some(issuers.into_iter().collect()))
     }
 
     /// The MCP servers, as origins such as `https://mcp.example.com`, at which the client
@@ -842,9 +849,14 @@ where
         {
             return Err(ZitadelAuthError::IssuerMismatch);
         }
+        if query.contains_key("error") {
+            return Err(ZitadelAuthError::login_refused(
+                "the login server refused the login",
+            ));
+        }
         let code = query
             .get("code")
-            .filter(|c| !c.is_empty() && !query.contains_key("error"))
+            .filter(|c| !c.is_empty())
             .ok_or_else(invalid)?;
         let client = settings.register(&metadata, &url).await?;
         if client.client_id.as_str() != attempt.client_id {
@@ -856,13 +868,13 @@ where
         let set = settings.request(&metadata, &client, &grant).await?;
         attempt.verifier.clear();
         attempt.keep(&set);
-        settings
-            .save(
-                &key(&["token", owner, &attempt.server]),
-                &attempt,
-                RECORD_LIFE,
-            )
-            .await?;
+        // A renewal that runs now must not replace the new login.
+        let name = key(&["token", owner, &attempt.server]);
+        let limit = settings.services.timeout * 3;
+        let lease = settings.services.locker.lock(&name, limit, limit).await?;
+        let saved = settings.save(&name, &attempt, RECORD_LIFE).await;
+        lease.release().await;
+        saved?;
         Ok(self.transport(owner, url, false))
     }
 
@@ -1000,33 +1012,33 @@ impl Link {
         Ok(record)
     }
 
-    /// Ends an operation that needed new logins, so that the limit counts for each operation.
-    async fn settled(&self) {
+    /// Changes the count of new logins, and nothing else of the stored token.
+    async fn count(&self, step_ups: u64) -> Result<()> {
         let settings = &self.settings;
         let name = self.name();
-        let saved = async {
-            let limit = settings.services.timeout;
-            let lease = settings.services.locker.lock(&name, limit, limit).await?;
-            let written = async {
-                if let Some(mut record) = settings.load(&name).await? {
-                    record.step_ups = 0;
-                    settings.save(&name, &record, RECORD_LIFE).await?;
-                }
-                Ok::<_, ZitadelAuthError>(())
+        let limit = settings.services.timeout;
+        let lease = settings.services.locker.lock(&name, limit, limit).await?;
+        let written = async {
+            if let Some(mut record) = settings.load(&name).await? {
+                record.step_ups = step_ups;
+                settings.save(&name, &record, RECORD_LIFE).await?;
             }
-            .await;
-            lease.release().await;
-            written
-        };
-        if saved.await.is_err() {
-            tracing::warn!("the step-up count was not saved");
+            Ok(())
         }
+        .await;
+        lease.release().await;
+        written
     }
 
-    /// The answer to a refusal of the server: a new login, or the end.
-    async fn step_up(&self, current: &Record, header: &str) -> ZitadelAuthError {
-        if self.service || current.step_ups >= self.settings.max_step_ups {
+    /// The answer to a refusal of the server: a new login, or the end. Only a missing scope
+    /// counts against the limit, and it counts also when the user never finishes the login.
+    async fn step_up(&self, current: &Record, header: &str, counted: bool) -> ZitadelAuthError {
+        if self.service || counted && current.step_ups >= self.settings.max_step_ups {
             return ZitadelAuthError::permission_missing(Vec::new());
+        }
+        let step_ups = current.step_ups + u64::from(counted);
+        if counted && let Err(error) = self.count(step_ups).await {
+            return error;
         }
         let parameters: Vec<(&str, String)> = ["acr_values", "max_age"]
             .into_iter()
@@ -1036,13 +1048,7 @@ impl Link {
         scopes.extend(words(parameter(header, "scope").as_ref()));
         let scopes = self.settings.keep_allowed(&scopes);
         self.settings
-            .start_login(
-                &self.owner,
-                &self.server,
-                &scopes,
-                &parameters,
-                current.step_ups + 1,
-            )
+            .start_login(&self.owner, &self.server, &scopes, &parameters, step_ups)
             .await
     }
 }
@@ -1151,16 +1157,22 @@ impl<C: StreamableHttpClient + Sync> ZitadelMcpTransportClient<C> {
         Fut: Future<Output = std::result::Result<T, StreamableHttpError<C::Error>>> + Send,
     {
         let link = &self.link;
+        // The token is for one server, and so is every request of this client.
+        drop(given);
         if !link.covers(uri) {
-            return send(given).await.map_err(lift);
+            return Err(auth(ZitadelAuthError::config_invalid("url")));
         }
         let url = Url::parse(uri).map_err(|_| auth(ZitadelAuthError::config_invalid("server")))?;
         link.settings.guard.check(&url).await.map_err(auth)?;
         let current = link.token("").await.map_err(auth)?;
         match send(Some(current.access.clone())).await {
             Ok(answer) => {
-                if ends_operation && current.step_ups > 0 && !link.service {
-                    link.settled().await;
+                if ends_operation
+                    && current.step_ups > 0
+                    && !link.service
+                    && link.count(0).await.is_err()
+                {
+                    tracing::warn!("the step-up count was not saved");
                 }
                 Ok(answer)
             }
@@ -1168,7 +1180,7 @@ impl<C: StreamableHttpClient + Sync> ZitadelMcpTransportClient<C> {
                 let header = &refused.www_authenticate_header;
                 match parameter(header, "error").as_deref() {
                     Some("insufficient_user_authentication") => {
-                        Err(auth(link.step_up(&current, header).await))
+                        Err(auth(link.step_up(&current, header, false).await))
                     }
                     Some("invalid_token") => {
                         let renewed = link.token(&current.access).await.map_err(auth)?;
@@ -1177,10 +1189,14 @@ impl<C: StreamableHttpClient + Sync> ZitadelMcpTransportClient<C> {
                     _ => Err(StreamableHttpError::AuthRequired(refused)),
                 }
             }
-            Err(StreamableHttpError::InsufficientScope(refused)) => Err(auth(
-                link.step_up(&current, &refused.www_authenticate_header)
-                    .await,
-            )),
+            Err(StreamableHttpError::InsufficientScope(refused)) => {
+                let header = &refused.www_authenticate_header;
+                if parameter(header, "error").as_deref() == Some("insufficient_scope") {
+                    Err(auth(link.step_up(&current, header, true).await))
+                } else {
+                    Err(StreamableHttpError::InsufficientScope(refused))
+                }
+            }
             Err(error) => Err(lift(error)),
         }
     }

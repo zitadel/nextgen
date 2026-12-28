@@ -133,3 +133,9 @@ def test_ABoundTokenGoesWithAProof() -> None:
     assert decider.evaluate([_q()])[0].allowed
     assert sent[0].headers.get("authorization") == "DPoP bound"
     assert sent[0].headers.get("dpop")
+
+
+def test_OpenFGAEncodesTheWhiteSpaceOfEveryLibrary() -> None:
+    decider, sent = _setup(lambda r: answer({"decision": True}), id_encoding="openfga")
+    decider.evaluate([_q("a b\ufeffc\u3000d\x1ce\x85f")])
+    assert json.loads(sent[0].body)["resource"]["id"] == "a%20b%EF%BB%BFc%E3%80%80d\x1ce\x85f"

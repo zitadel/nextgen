@@ -7,6 +7,7 @@ protection, webhooks, MCP server authorization and the MCP client.
 | --- | --- |
 | `auth` (`core/`) | The library, with no dependency. |
 | `auth-servlet` (`servlet/`) | `ZitadelServletFilter` (routes and sessions) and `ZitadelGuardFilter` for Jakarta Servlet. |
+| `auth-jaxrs` (`jaxrs/`) | `ZitadelJaxRsFilter`, `ZitadelGuardFilter`, `ZitadelGuardFeature` and `ZitadelWebhookFilter` for Jakarta REST. |
 | `auth-mcp` (`mcp/`) | `ZitadelMcpServlet` and `ZitadelMcpHttpClient` for the [MCP Java SDK](https://github.com/modelcontextprotocol/java-sdk). |
 
 Examples: [web](examples/web), [API](examples/api), [hosted](examples/hosted), [MCP](examples/mcp)
@@ -28,8 +29,49 @@ Filter signedIn = new ZitadelGuardFilter(auth.guards().login()); // map it to th
 
 A Spring Boot application registers both with `FilterRegistrationBean`. There is no Spring Security module.
 
+## Jakarta REST
+
+For Quarkus, Dropwizard, Helidon MP, Jersey and RESTEasy.
+
+```java
+@Retention(RetentionPolicy.RUNTIME) @interface SignedIn {}
+@Retention(RetentionPolicy.RUNTIME) @interface Admin {}
+
+config.register(new ZitadelJaxRsFilter(auth));                  // routes, hosted proxy and sessions
+config.register(new ZitadelGuardFeature()
+        .guard(SignedIn.class, auth.guards().login())
+        .guard(Admin.class, auth.guards().role(ZitadelRole.of("admin"))));
+
+@GET @Path("profile") @SignedIn
+public String profile(@Context SecurityContext security) {
+    return ZitadelJaxRs.principal(security).orElseThrow().id().value();
+}
+```
+
+For an API, `.guard(Orders.class, api.guard())` protects the annotated resources, and a resource of its own
+answers `ZitadelJaxRs.response(api.document().toResponse())` to everybody. `ZitadelGuardFeature.webhook` or
+`ZitadelWebhookFilter` verifies webhook calls.
+
+`config.register(new ZitadelGuardFilter(guard), Priorities.AUTHENTICATION)` protects every resource. A container
+takes one instance of a class, so combine several guards with `ZitadelAllGuards` or use the feature.
+
+A framework that does not take instances needs subclasses of yours with `@Provider`. Quarkus REST runs
+pre-matching filters on the event loop, where the library must not block. There, leave `@PreMatching` off the
+subclass of `ZitadelJaxRsFilter` and give the routes a resource, which the filter answers before:
+
+```java
+@Path("{route:auth/.*|__nextgen/.*|\\.well-known/oauth-authorization-server/__nextgen/.*}")
+public class Routes {
+    @GET @POST @PUT @PATCH @DELETE
+    public void never() {
+    }
+}
+```
+
 ## Limits of the adapters
 
+- Jakarta REST filters see only paths below the application path, so the login and logout routes and the hosted
+  proxy need the application at `/`.
 - `ZitadelMcpServlet` buffers each answer of the server, so progress notifications of one call arrive with
   its result. The standalone event stream of a `GET` is not buffered.
 - `ZitadelMcpHttpClient` reads answers in full and does not open the standalone stream of a server.

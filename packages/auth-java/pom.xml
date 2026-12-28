@@ -10,6 +10,7 @@
   <modules>
     <module>core</module>
     <module>servlet</module>
+    <module>jaxrs</module>
     <module>mcp</module>
     <module>examples/mcp</module>
     <module>examples/web</module>
@@ -23,6 +24,8 @@
     <mcp.version>2.2.1</mcp.version>
     <tomcat.version>11.0.15</tomcat.version>
     <servlet.version>6.1.0</servlet.version>
+    <jaxrs.version>3.1.0</jaxrs.version>
+    <jersey.version>3.1.11</jersey.version>
   </properties>
   <build>
     <pluginManagement>
