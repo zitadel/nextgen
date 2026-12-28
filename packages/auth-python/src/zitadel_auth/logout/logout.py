@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import hmac
 import math
@@ -90,12 +91,20 @@ class _BackChannelReceiver:
             return answer(405)
         try:
             target, mark, life = self._read(request)
-            if target.server_session_id is not None:
-                self._index.delete_by_server_session(target.server_session_id)
-            elif target.user_id is not None:
-                self._index.delete_by_user(target.user_id)
-            # Marked after the delete, so that a failed delete can be sent again.
-            self._parts.services.cache.put(mark, "used", life)
+            cache = self._parts.services.cache
+            # Added in one step, so that of two equal messages only one is accepted.
+            if not cache.add_if_absent(mark, life):
+                raise ZitadelAuthError("proof_repeated")
+            try:
+                if target.server_session_id is not None:
+                    self._index.delete_by_server_session(target.server_session_id)
+                elif target.user_id is not None:
+                    self._index.delete_by_user(target.user_id)
+            except Exception:
+                # A failed delete can be sent again. The entry ends after a second.
+                with contextlib.suppress(Exception):
+                    cache.put(mark, "", 1)
+                raise
             return answer(200)
         except ZitadelAuthError as error:
             # 400 tells the server that the message is wrong, 503 that it can try again.
@@ -124,12 +133,13 @@ class _BackChannelReceiver:
             issuer=metadata.issuer,
             audiences=[str(config.client_id)],
             types=["logout+jwt", "jwt"],
+            require_type=False,
         )
         events = claims.get("events")
         sub, sid, jti, iat = (claims.get(k) for k in ("sub", "sid", "jti", "iat"))
         if (
             not isinstance(events, dict)
-            or _EVENT not in events
+            or not isinstance(events.get(_EVENT), dict)
             or "nonce" in claims
             or type(iat) not in (int, float)
             or not isinstance(jti, str)
@@ -140,8 +150,6 @@ class _BackChannelReceiver:
         exp = claims.get("exp")
         until = float(exp) if isinstance(exp, int | float) else 0.0
         life = max(math.ceil(until - services.clock.now() + leeway), 1)
-        if services.cache.get(mark) is not None:
-            raise ZitadelAuthError("proof_repeated")
         target = ZitadelLogoutTarget(
             sub if isinstance(sub, str) else None, sid if isinstance(sid, str) else None
         )
