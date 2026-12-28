@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import http.client
 import io
 import queue
@@ -82,6 +83,8 @@ class Request:
     method: str = "GET"
     headers: Headers = field(default_factory=Headers)
     body: bytes = b""
+    # A GET for an event stream that stays open: the answer comes as ``Response.stream``.
+    live: bool = False
 
     def __post_init__(self) -> None:
         if not isinstance(self.headers, Headers):
@@ -142,6 +145,36 @@ class Stream:
         self.close()
 
 
+class _SocketStream(Stream):
+    """The events of an answer, read from the socket only as fast as they are taken."""
+
+    def __init__(self, answer: Any) -> None:
+        reader: _BoundedReader = answer.reader
+        reader.unbounded()
+        super().__init__(reader.shutdown)
+        self._answer = answer
+
+    def __iter__(self) -> Iterator[bytes]:
+        try:
+            while not self._closed.is_set():
+                chunk = self._answer.read1(65536)
+                if not chunk or self._closed.is_set():
+                    break
+                yield chunk
+        except (OSError, http.client.HTTPException, ValueError):
+            pass
+        finally:
+            self.close()
+            self._answer.close()
+
+
+def _stays_open(request: Request, status: int, content_type: str | None) -> bool:
+    kind = (content_type or "").split(";")[0].strip().lower()
+    return (
+        request.live and request.method == "GET" and status == 200 and kind == "text/event-stream"
+    )
+
+
 @dataclass
 class Response:
     """One HTTP answer."""
@@ -182,14 +215,24 @@ class _BoundedReader(io.RawIOBase):
     def __init__(self, sock: socket.socket, deadline: float) -> None:
         self._sock = sock
         self._raw = sock.makefile("rb", buffering=0)
-        self._deadline = deadline
+        self._deadline: float | None = deadline
+
+    def unbounded(self) -> None:
+        """The headers of an event stream came in time; its events can come at any time."""
+        self._deadline = None
 
     def readable(self) -> bool:
         return True
 
     def readinto(self, buffer: Any) -> int | None:
-        self._sock.settimeout(_remaining(self._deadline))
+        deadline = self._deadline
+        self._sock.settimeout(None if deadline is None else _remaining(deadline))
         return self._raw.readinto(buffer)
+
+    def shutdown(self) -> None:
+        # Not the method of SSLSocket, which drops the TLS state under a running read.
+        with contextlib.suppress(OSError):
+            socket.socket.shutdown(self._sock, socket.SHUT_RDWR)
 
     def close(self) -> None:
         self._raw.close()
@@ -207,7 +250,9 @@ class _BoundedConnection(http.client.HTTPConnection):
         def respond(sock: socket.socket, *more: Any, **named: Any) -> http.client.HTTPResponse:
             response = http.client.HTTPResponse(sock, *more, **named)
             response.fp.close()
-            response.fp = io.BufferedReader(_BoundedReader(sock, deadline))
+            reader = _BoundedReader(sock, deadline)
+            response.fp = io.BufferedReader(reader)
+            response.reader = reader  # type: ignore[attr-defined]
             return response
 
         self.response_class = respond  # type: ignore[assignment]
@@ -296,6 +341,9 @@ def urllib_transport(request: Request, timeout: float) -> Response:
             answer: Any = _OPENER.open(outgoing, timeout=timeout)
         except urllib.error.HTTPError as error:
             answer = error
+        if _stays_open(request, answer.status, answer.headers.get("content-type")):
+            headers_of = Headers(answer.headers.items())
+            return Response(answer.status, headers_of, stream=_SocketStream(answer))
         with answer:
             chunks: list[bytes] = []
             size = 0

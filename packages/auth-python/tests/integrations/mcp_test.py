@@ -10,7 +10,7 @@ from zitadel_auth.integrations.mcp import ZitadelMcpAsgiHandler, mcp_http_client
 from zitadel_auth.options import ZitadelAuthOptions
 from zitadel_auth.policy.endpoint import ZitadelMcpEndpoint, ZitadelMcpEndpointOptions
 from zitadel_auth.policy.policy import roles
-from zitadel_auth.port.web import Headers, Request, Response
+from zitadel_auth.port.web import Headers, Request, Response, Stream
 from zitadel_auth.testkit.issuer import ZitadelFakeIssuer
 
 _URL = "https://tools.example.com/mcp"
@@ -71,6 +71,7 @@ def _gated() -> tuple[ZitadelMcpEndpoint, ZitadelMcpAsgiHandler, str]:
 
 
 def test_TheClientOfTheOfficialSDKCallsThroughTheAdapter() -> None:
+    _the_stream_of_a_get_stays_open()
     gate, handler, token = _gated()
 
     def send(request: Request) -> Response:
@@ -91,6 +92,29 @@ def test_TheClientOfTheOfficialSDKCallsThroughTheAdapter() -> None:
         assert asyncio.run(run()) == "plain"
     finally:
         handler.close()
+
+
+def _the_stream_of_a_get_stays_open() -> None:
+    events = Stream()
+    seen: list[Request] = []
+
+    def send(request: Request) -> Response:
+        seen.append(request)
+        events.put(b"data: 1\n\n")
+        return Response(200, Headers({"content-type": "text/event-stream"}), stream=events)
+
+    async def run() -> bytes:
+        async with (
+            mcp_http_client(send) as http,
+            http.stream("GET", _URL, headers={"accept": "text/event-stream"}) as answer,
+        ):
+            assert answer.status_code == 200
+            return await anext(answer.aiter_bytes())
+
+    ended: list[bool] = []
+    events.on_close(lambda: ended.append(True))
+    assert asyncio.run(run()) == b"data: 1\n\n"
+    assert ended and seen[0].live
 
 
 def test_ASubscriptionStaysOpenThroughTheGate() -> None:
