@@ -34,7 +34,8 @@ public static class ZitadelErrorCode
 public sealed class ZitadelAuthException : Exception
 {
     public ZitadelAuthException(string code, string? field = null, Exception? cause = null,
-        string? standard = null, string? serverError = null, string? serverDescription = null, Uri? loginUrl = null)
+        string? standard = null, string? serverError = null, string? serverDescription = null, Uri? loginUrl = null,
+        Uri? consentUrl = null, string? consentCause = null)
         : base(field is null ? code : $"{code} ({field})", cause)
     {
         Code = code;
@@ -43,6 +44,8 @@ public sealed class ZitadelAuthException : Exception
         ServerError = serverError;
         ServerDescription = serverDescription;
         LoginUrl = loginUrl;
+        ConsentUrl = consentUrl;
+        ConsentCause = consentCause;
     }
 
     public string Code { get; }
@@ -53,6 +56,10 @@ public sealed class ZitadelAuthException : Exception
     public string? ServerError { get; }
     public string? ServerDescription { get; }
     public Uri? LoginUrl { get; }
+    /// <summary>The page where the user gives consent, when the login server answers consent_required.</summary>
+    public Uri? ConsentUrl { get; }
+    /// <summary>The reason the login server gives for asking consent.</summary>
+    public string? ConsentCause { get; }
 
     public bool Temporary => Code is ZitadelErrorCode.CredentialFailed or ZitadelErrorCode.ProofLimitReached or ZitadelErrorCode.ServerUnavailable
         or ZitadelErrorCode.StoreUnavailable or ZitadelErrorCode.TryAgain;

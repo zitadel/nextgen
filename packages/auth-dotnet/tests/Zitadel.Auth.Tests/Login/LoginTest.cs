@@ -141,6 +141,17 @@ public class LoginTest
     }
 
     [Fact]
+    public async Task ALoginRefusalKeepsTheConsentLinkAndItsCause()
+    {
+        var world = new World();
+        var one = await world.BeginAsync();
+        var error = await CodeAsync("login_refused", () => world.Auth.Login.FinishAsync(one.Answer(
+            "error=consent_required&state=STATE&consent_url=https%3A%2F%2Fissuer.example.com%2Fconsent&cause=terms")));
+        Assert.Equal(new Uri("https://issuer.example.com/consent"), error.ConsentUrl);
+        Assert.Equal("terms", error.ConsentCause);
+    }
+
+    [Fact]
     public async Task FinishRefusals()
     {
         var once = new World();

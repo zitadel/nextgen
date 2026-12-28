@@ -120,7 +120,9 @@ public sealed class ZitadelLogin
             metadata.AuthorizationResponseIssParameterSupported);
         foreach (var step in Steps(new()).Concat(_parts.Steps ?? [])) answer = await step.AcceptAsync(answer, cancellationToken).ConfigureAwait(false);
         if (parameters.Get("error") is { } refused)
-            throw new ZitadelAuthException(ZitadelErrorCode.LoginRefused, serverError: refused, serverDescription: parameters.Get("error_description"));
+            throw new ZitadelAuthException(ZitadelErrorCode.LoginRefused, serverError: refused, serverDescription: parameters.Get("error_description"),
+                consentUrl: Uri.TryCreate(parameters.Get("consent_url"), UriKind.Absolute, out var consent) ? consent : null,
+                consentCause: parameters.Get("cause"));
         var code = parameters.Get("code");
         if (string.IsNullOrEmpty(code)) throw new ZitadelAuthException(ZitadelErrorCode.CallbackInvalid);
         var once = $"zitadel:attempt:{Crypto.Sha256(attempt.State)}";

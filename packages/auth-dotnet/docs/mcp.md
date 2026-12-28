@@ -57,6 +57,10 @@ A browser request must come from an allowed `Origin`, else it gets 403. The orig
 
 One `subscriptions/listen` call can name 19 resources at most.
 
+## Consent
+
+When a call fails with `consent_required`, the error carries `ConsentUrl` and `ConsentCause`. `AskConsentAsync(context, error)` offers the consent page as an MCP URL mode elicitation, so the user can give consent and the client retries the call. The link must be https, on the origin of the login server or listed in `ConsentOrigins` of the endpoint options. The library never fetches it. A client without URL mode gets an error without the link. The consent page's backend must check that the signed in user is the user that asked for the consent.
+
 ## Production checklist
 
 - Serve the endpoint over HTTPS, and set `ResourceUrl` to the address that clients use.
