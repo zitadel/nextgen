@@ -18,5 +18,7 @@ public class ExpressionTest
         }
         foreach (var expression in file["refused"].Texts())
             Assert.ThrowsAny<Exception>(() => ZitadelCelSubset.Instance.Evaluate($"${expression}", file["token"], file["params"]));
+        Ran.All("coaz", "expressions");
+        Ran.All("coaz", "refused");
     }
 }

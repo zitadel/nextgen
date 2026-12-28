@@ -33,5 +33,6 @@ public class LogoutTest
         };
         using var response = await auth.Logout.BackChannel().ReceiveAsync(request, TestContext.Current.CancellationToken);
         Assert.True(one["accepted"]!.GetValue<bool>() == ((int)response.StatusCode == 200), $"{name}: {(int)response.StatusCode}");
+        Ran.Case("logout", "cases", index);
     }
 }

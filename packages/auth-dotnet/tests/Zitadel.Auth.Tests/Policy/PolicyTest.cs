@@ -36,5 +36,6 @@ public class PolicyTest
             made = ZitadelPolicy.Create(ZitadelPolicy.Parse(rule) with { Coaz = coaz });
         }
         Assert.True(JsonNode.DeepEquals(one["meta"], made), $"{name}: {made.ToJsonString()}");
+        Ran.Case("policy", "cases", index);
     }
 }

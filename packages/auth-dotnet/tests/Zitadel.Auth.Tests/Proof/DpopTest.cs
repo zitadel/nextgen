@@ -31,5 +31,24 @@ public class DpopTest
         }
         catch (ZitadelAuthException error) { result = error.ServerError ?? error.Code; }
         Assert.True(one["result"].Text() == result, $"{name}: {result}");
+        Ran.Case("dpop", "cases", index);
+    }
+
+    private static ZitadelDPoPSender Sender(IZitadelClock? clock = null) => new(ZitadelFakes.Signer(), clock);
+
+    [Fact]
+    public async Task DPoPTargets()
+    {
+        var sender = Sender();
+        var targets = Vectors.List("dpop", "targets");
+        for (var index = 0; index < targets.Count; index++)
+        {
+            var request = new HttpRequestMessage(HttpMethod.Get, targets[index]!["address"].Text());
+            await sender.ProveAsync(request, null, null, TestContext.Current.CancellationToken);
+            var proof = request.Headers.NonValidated["dpop"].ToString().Split('.')[1];
+            var htu = JsonNode.Parse(System.Buffers.Text.Base64Url.DecodeFromChars(proof))!["htu"].Text();
+            Assert.Equal(targets[index]!["htu"].Text(), htu);
+            Ran.Case("dpop", "targets", index);
+        }
     }
 }

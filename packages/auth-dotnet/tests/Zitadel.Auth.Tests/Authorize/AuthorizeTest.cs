@@ -14,5 +14,6 @@ public class AuthorizeTest
             var request = await new ZitadelPkceStep(new ZitadelFixedRandom(bytes)).PrepareAsync(new([]), TestContext.Current.CancellationToken);
             Assert.Equal(challenge, request.Params.Single(p => p.Key == "code_challenge").Value);
         }
+        Ran.All("pkce", "cases");
     }
 }

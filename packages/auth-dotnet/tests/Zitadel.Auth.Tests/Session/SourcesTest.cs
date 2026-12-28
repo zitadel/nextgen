@@ -50,6 +50,7 @@ public class SourcesTest
         Assert.Equal(size, cookies[0].Split(';')[0].Split('=')[1].Length);
         var error = await Assert.ThrowsAsync<ZitadelAuthException>(() => source.SaveAsync(Large(size * file["maxChunks"]!.GetValue<int>())));
         Assert.Equal("session_too_large", error.Code);
+        Ran.All("cookie", "payloads");
     }
 
     [Fact]
@@ -60,6 +61,7 @@ public class SourcesTest
         var plain = new ZitadelSealer([ZitadelSecret.From(file["secret"].Text())]).Open("session", one["sealed"].Text())!;
         var session = ZitadelUserSession.Decode(plain, new ZitadelFixedClock())!;
         Assert.True(JsonNode.DeepEquals(one["json"]!["resources"], JsonNode.Parse(session.Encode())!["resources"]));
+        Ran.All("resources", "payloads");
     }
 
     private static ZitadelHostedSession Hosted(string project, ZitadelServices services) =>
@@ -84,6 +86,7 @@ public class SourcesTest
             catch (ZitadelAuthException error) when (error.Code == "server_unavailable") { got = "undecided"; }
             Assert.True(one["verdict"].Text() == got, $"{one["name"]}: {got}");
         }
+        Ran.All("hosted", "probe");
     }
 
     [Fact]
@@ -95,5 +98,6 @@ public class SourcesTest
                 .ForServer("https://zitadel.example.com", !one["secure"]!.GetValue<bool>());
             Assert.Equal((one["name"].Text(), one["shared"].Text()), hosted.CookieNames(null));
         }
+        Ran.All("hosted", "cookieNames");
     }
 }

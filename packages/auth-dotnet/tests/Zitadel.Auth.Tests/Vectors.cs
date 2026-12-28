@@ -60,3 +60,28 @@ internal sealed class Stub(Func<HttpRequestMessage, Task<HttpResponseMessage>> a
         Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json"),
     };
 }
+
+/// <summary>Records each shared case that passed, for the parity check.</summary>
+internal static class Ran
+{
+    private static readonly Lock Gate = new();
+    private static readonly string Record = Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(Vectors.Folder))!,
+        "auth-dotnet", "test-output", "vectors.txt");
+
+    public static void Case(string file, string section, int index)
+    {
+        var list = Vectors.List(file, section.Split('.'));
+        var id = list[index] is JsonObject o && o["name"] is JsonValue name ? name.ToString() : index.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        lock (Gate)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(Record)!);
+            File.AppendAllText(Record, $"{file}.json#{section}/{id}\n");
+        }
+    }
+
+    /// <summary>Every case of a list, after one assertion run over the whole list.</summary>
+    public static void All(string file, string section)
+    {
+        for (var index = 0; index < Vectors.List(file, section.Split('.')).Count; index++) Case(file, section, index);
+    }
+}

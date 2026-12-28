@@ -17,5 +17,6 @@ public class GrantTest
             catch (ZitadelAuthException error) { code = error.Code; }
             Assert.True(one!["error"]?.GetValue<string>() == code, $"{one["name"]}: {code}");
         }
+        Ran.All("refresh", "cases");
     }
 }

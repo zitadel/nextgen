@@ -15,6 +15,8 @@ public class RedirectTest
             Assert.Equal(one["path"].Text(), new Uri(new Uri(origin), result).AbsolutePath);
         }
         foreach (var value in file["refused"].Texts()) Assert.Equal("/fallback", ZitadelReturnTo.Resolve(value, origin, "/fallback"));
+        Ran.All("return_to", "safe");
+        Ran.All("return_to", "refused");
     }
 
     private static IReadOnlyList<LoginAttempt> Read(string secret, JsonNode payload)
@@ -60,6 +62,7 @@ public class RedirectTest
             Assert.Equal(one["query"]!.AsObject().Select(p => (p.Key, p.Value.Text())).Order(),
                 Query.Parse(parsed.Query).Select(p => (p.Key, p.Value)).Order());
         }
+        Ran.All("hosted", "loginRedirects");
     }
 
     [Fact]
@@ -68,5 +71,7 @@ public class RedirectTest
         var file = Vectors.Load("hosted")["pendingSignIn"]!;
         foreach (var query in file["pending"].Texts()) Assert.True(LoginPages.Pending(new Uri($"https://app.example.com/?{query}")), query);
         foreach (var query in file["none"].Texts()) Assert.False(LoginPages.Pending(new Uri($"https://app.example.com/?{query}")), query);
+        Ran.All("hosted", "pendingSignIn.pending");
+        Ran.All("hosted", "pendingSignIn.none");
     }
 }

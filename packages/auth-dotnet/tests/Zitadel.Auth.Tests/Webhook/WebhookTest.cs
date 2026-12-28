@@ -20,5 +20,6 @@ public class WebhookTest
         try { await verifier.VerifyAsync(request, TestContext.Current.CancellationToken); }
         catch (ZitadelAuthException) { passed = false; }
         Assert.True(one["valid"]!.GetValue<bool>() == passed, name);
+        Ran.Case("webhook", "cases", index);
     }
 }

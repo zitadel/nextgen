@@ -12,5 +12,6 @@ public class MetadataTest
         try { ZitadelServerMetadata.Parse(one["document"].Element(), one["issuer"].Text()); }
         catch (ZitadelAuthException error) { code = error.Code; }
         Assert.True(one["error"]?.GetValue<string>() == code, $"{name}: {code}");
+        Ran.Case("metadata", "cases", index);
     }
 }

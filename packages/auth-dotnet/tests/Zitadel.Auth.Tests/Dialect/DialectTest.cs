@@ -22,5 +22,6 @@ public class DialectTest
         foreach (var team in teamsSeen)
             Assert.Equal(want.Where(r => r.Value.Texts().Contains(team!)).Select(r => r.Key).Order(StringComparer.Ordinal),
                 principal.Roles(ZitadelTeamId.From(team!)).Select(r => r.Value).Order(StringComparer.Ordinal));
+        Ran.Case("roles", "cases", index);
     }
 }

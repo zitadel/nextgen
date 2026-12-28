@@ -33,6 +33,8 @@ public class ProxyTest
             using var response = await proxy.HandleAsync(Get(path));
             Assert.True((int)response.StatusCode == 404 && got.Count == 0, $"{path}: {(int)response.StatusCode}");
         }
+        Ran.All("hosted", "proxyPaths.forwarded");
+        Ran.All("hosted", "proxyPaths.refused");
     }
 
     [Fact]
@@ -47,5 +49,6 @@ public class ProxyTest
             var found = got.Single().Headers.NonValidated.TryGetValues("x-forwarded-for", out var values) ? string.Join(", ", values.ToArray()) : "";
             Assert.Equal(one["forwarded"].Text(), found);
         }
+        Ran.All("hosted", "forwardedFor");
     }
 }

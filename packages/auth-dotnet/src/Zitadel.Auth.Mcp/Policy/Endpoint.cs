@@ -537,7 +537,7 @@ public sealed partial class ZitadelMcpEndpoint : IListSource
     }
 
     private HttpResponseMessage Unavailable(string code) =>
-        Response(ZitadelRefuse.Of(503, code, headers: new Dictionary<string, string> { ["retry-after"] = "1" }));
+        Response(ZitadelRefuse.Of(503, code, headers: new Dictionary<string, string> { ["retry-after"] = "5" }));
 
     private HttpResponseMessage Refuse(int status, string code, ZitadelChallenge? values = null, string scheme = "", bool bound = false)
     {

@@ -97,6 +97,7 @@ public class EndpointTest
         var (status, text) = await gate.SendAsync(token, body);
         Assert.True(one["status"]!.GetValue<int>() == status, $"{name}: {status} {text}");
         Assert.Contains(one["contains"]?.Text() ?? "", text);
+        Ran.Case("mcp", "cases", index);
     }
 
     [Fact]
@@ -110,6 +111,7 @@ public class EndpointTest
                 Message("tools/call", new() { ["name"] = $"malformed{index}", ["arguments"] = new JsonObject() }));
             Assert.True(status == 500, $"malformed{index}: {status}");
         }
+        Ran.All("mcp", "malformedRules");
     }
 
     private static FakeMcpServer Entries(JsonObject file)
@@ -144,6 +146,8 @@ public class EndpointTest
                 Message("tools/call", new() { ["name"] = one["name"]!.DeepClone() }));
             Assert.True(one["status"]!.GetValue<int>() == status, $"{one.ToJsonString()}: {status}");
         }
+        Ran.All("mcp_gate", "visibility.lists");
+        Ran.All("mcp_gate", "visibility.calls");
     }
 
     [Fact]
@@ -159,6 +163,7 @@ public class EndpointTest
                 Message("tools/call", new() { ["name"] = "broken" }));
             Assert.True(status == 500, $"{value?.ToJsonString()}: {status}");
         }
+        Ran.All("mcp_gate", "visibility.malformed");
     }
 
     private sealed class Counting : IZitadelCoazEvaluator
@@ -202,6 +207,8 @@ public class EndpointTest
             }
             Assert.Equal(0, decider.Asked);
         }
+        Ran.All("mcp_gate", "policy.anonymousLists");
+        Ran.All("mcp_gate", "policy.anonymousCalls");
     }
 
     [Fact]
@@ -225,6 +232,7 @@ public class EndpointTest
             }
             Assert.Equal(session["requests"]!.AsArray().Select(r => r!["status"]!.GetValue<int>()), statuses);
         }
+        Ran.All("mcp_gate", "sessions");
     }
 
     [Fact]
@@ -241,6 +249,7 @@ public class EndpointTest
                 new HttpMethod(one["method"].Text()), [("mcp-session-id", "s1")]);
             Assert.True(one["status"]!.GetValue<int>() == status, $"{one.ToJsonString()}: {status}");
         }
+        Ran.All("mcp_gate", "streams");
     }
 
     [Fact]
@@ -260,6 +269,7 @@ public class EndpointTest
             if (one["status"]!.GetValue<int>() != status) failed.Add($"{one["uri"]}: {status}");
         }
         Assert.Empty(failed);
+        Ran.All("mcp_gate", "uris.cases");
     }
 
     [Fact]
@@ -275,6 +285,7 @@ public class EndpointTest
                 [("host", one["host"].Text()), ("origin", one["origin"].Text()), ("access-control-request-method", "POST")]);
             Assert.True(one["status"]!.GetValue<int>() == status, $"{one.ToJsonString()}: {status}");
         }
+        Ran.All("mcp_gate", "addresses");
     }
 
     [Fact]

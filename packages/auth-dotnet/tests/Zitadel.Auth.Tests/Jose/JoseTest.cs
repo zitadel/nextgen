@@ -18,6 +18,7 @@ public class JoseTest
         try { opened = await decrypter.DecryptAsync(one["token"].Text()); }
         catch (ZitadelAuthException) { opened = null; }
         Assert.True(one["plaintext"]?.GetValue<string>() == opened, name);
+        Ran.Case("jwe", "cases", index);
     }
 
     [Fact]
@@ -34,6 +35,7 @@ public class JoseTest
         var one = Vectors.List("thumbprint", "cases")[index]!;
         var jwk = one["jwk"]!.DeepClone().AsObject();
         Assert.True(one["thumbprint"].Text() == ZitadelThumbprint.Of(new(jwk, jwk["alg"].Text())), name);
+        Ran.Case("thumbprint", "cases", index);
     }
 
     [Theory, MemberData(nameof(Refused))]
@@ -46,5 +48,6 @@ public class JoseTest
         var jwt = new ZitadelJwt(clock: Vectors.Clock(file["now"]!.GetValue<long>()));
         var error = await Assert.ThrowsAsync<ZitadelAuthException>(() => jwt.VerifyAsync(one["token"].Text(), _ => new([key])));
         Assert.True(error.Code == "token_invalid", name);
+        Ran.Case("jwt", "refusedKeys", index);
     }
 }

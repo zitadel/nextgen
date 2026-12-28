@@ -15,8 +15,8 @@
       "command": ["dotnet", "build", "Zitadel.Auth.slnx", "-c", "Release"]
     },
     "test": {
-      "outputs": [],
-      "command": ["dotnet", "test", "--project", "tests/Zitadel.Auth.Tests"],
+      "outputs": ["test-output/vectors.txt"],
+      "command": ["node", "../auth-testdata/record.mjs", "dotnet", "test", "--project", "tests/Zitadel.Auth.Tests"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/auth-testdata/**"]
     },
     "parity": {

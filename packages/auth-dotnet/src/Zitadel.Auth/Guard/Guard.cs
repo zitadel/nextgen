@@ -27,7 +27,7 @@ public sealed record ZitadelRefuse(int Status, string Code, IReadOnlyList<KeyVal
 
     /// <summary>The refusal for an error of the library.</summary>
     internal static ZitadelRefuse Refusal(ZitadelAuthException error, bool problemDetails = false) => error.Temporary
-        ? Of(503, error.Code, headers: new Dictionary<string, string> { ["retry-after"] = "1" }, problemDetails: problemDetails, cause: error)
+        ? Of(503, error.Code, headers: new Dictionary<string, string> { ["retry-after"] = "5" }, problemDetails: problemDetails, cause: error)
         : Of(error.HttpStatus, error.Code, problemDetails: problemDetails, cause: error);
 }
 

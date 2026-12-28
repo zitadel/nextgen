@@ -22,5 +22,6 @@ public class SignatureTest
         try { await checker.CheckAsync(request, new ZitadelClaims(new System.Text.Json.Nodes.JsonObject().Element()), TestContext.Current.CancellationToken); }
         catch (ZitadelAuthException) { passed = false; }
         Assert.True(one["valid"]!.GetValue<bool>() == passed, name);
+        Ran.Case("http_signature", "cases", index);
     }
 }

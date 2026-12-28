@@ -9,5 +9,6 @@ public class SealerTest
         var sealer = new ZitadelSealer([ZitadelSecret.From(file["secret"].Text())]);
         foreach (var one in file["cases"]!.AsArray())
             Assert.Equal(one!["plaintext"].Text(), sealer.Open(one["purpose"].Text(), one["sealed"].Text()));
+        Ran.All("cookie", "cases");
     }
 }

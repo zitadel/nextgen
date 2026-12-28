@@ -15,6 +15,11 @@ public sealed record ZitadelMcpClientOptions
     public IReadOnlyList<ZitadelScope>? ServerScopes { get; init; }
     public IReadOnlyList<ZitadelIssuer>? AllowedIssuers { get; init; }
     public int MaxStepUps { get; init; } = 2;
+    /// <summary>
+    /// The MCP servers for which the application's own client secret or key may be used. Without one, a
+    /// confidential application refuses the server.
+    /// </summary>
+    public IReadOnlyList<Uri>? AllowedServers { get; init; }
 }
 
 /// <summary>Calls MCP servers with the authorization of a user or of the application.</summary>
@@ -198,7 +203,16 @@ public sealed class ZitadelMcpClient
         if (!Uri.TryCreate(server.Value, UriKind.Absolute, out var address) || address.Fragment.Length > 0
             || (address.Scheme != "https" && !AllowedPrivate(address.Host)))
             throw ZitadelAuthException.Config("server");
+        AllowCredential(address);
         return address;
+    }
+
+    private void AllowCredential(Uri server)
+    {
+        var secret = _options.Registrations is null && (_auth.Config.ClientSecret is not null || _auth.Options.Credential is not null);
+        var origin = server.GetLeftPart(UriPartial.Authority);
+        if (secret && !(_options.AllowedServers?.Any(one => one.GetLeftPart(UriPartial.Authority) == origin) ?? false))
+            throw ZitadelAuthException.Config("allowedServers");
     }
 
     /// <summary>A token goes only to addresses below the server it was issued for.</summary>

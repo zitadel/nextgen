@@ -34,7 +34,7 @@ public sealed class ZitadelSessionMiddleware(ZitadelSessions sessions, IZitadelD
         catch (ZitadelAuthException error) when (error.Code == ZitadelErrorCode.TryAgain)
         {
             var response = new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
-            response.Headers.TryAddWithoutValidation("retry-after", "1");
+            response.Headers.TryAddWithoutValidation("retry-after", "5");
             return (Guarding.WithSessionCookies(response, Guarding.SessionCookies(request)), null);
         }
         catch (ZitadelAuthException) { /* Other states are the guards' to answer. */ }

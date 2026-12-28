@@ -13,6 +13,7 @@ public class FailureTest
             Assert.Equal(one["temporary"]!.GetValue<bool>(), error.Temporary);
             Assert.Equal(one["httpStatus"]!.GetValue<int>(), error.HttpStatus);
         }
+        Ran.All("errors", "codes");
     }
 
     [Fact]
@@ -67,5 +68,7 @@ public class FailureTest
                 Assert.Equal(expected, got);
             }
         }
+        Ran.All("challenge", "build");
+        Ran.All("challenge", "read");
     }
 }

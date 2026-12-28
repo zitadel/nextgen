@@ -40,5 +40,6 @@ public class TokenTest
         Assert.Equal(accepted, next.ResourceTokens.ContainsKey(resource));
         Assert.Equal("rotated", next.Tokens.RefreshToken!.Reveal());
         Assert.Equal(v4 ? access : "fake-access-token", next.AccessToken().Reveal());
+        Ran.Case("resources", "audience", index);
     }
 }
