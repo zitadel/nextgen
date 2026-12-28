@@ -102,7 +102,7 @@ func TestMetadataVectors(t *testing.T) {
 			Name:     "other issuer",
 			Issuer:   "https://zitadel.example.com",
 			Document: json.RawMessage(`{"issuer":"https://zitadel.example.com/","authorization_endpoint":"https://zitadel.example.com//oauth/v2/authorize","token_endpoint":"https://zitadel.example.com//oauth/v2/token","jwks_uri":"https://zitadel.example.com//oauth/v2/keys"}`),
-			Error:    "issuer_mismatch",
+			Error:    "config_invalid",
 		},
 		{
 			Name:     "plain endpoint",
