@@ -1,3 +1,4 @@
+using System.IO.Pipelines;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -205,6 +206,28 @@ internal sealed class EventContent(Stream source, Func<string, Task<string>> rew
             foreach (var part in parts[..^1]) await WriteAsync(await rewrite(part).ConfigureAwait(false) + "\n\n").ConfigureAwait(false);
         }
         if (buffer.Length > 0) await WriteAsync(await rewrite(Newlines(buffer)).ConfigureAwait(false)).ConfigureAwait(false);
+    }
+
+    // Without this, reading the content waits for the end of a stream that stays open.
+    protected override Task<Stream> CreateContentReadStreamAsync()
+    {
+        var pipe = new Pipe();
+        _ = PumpAsync(pipe.Writer);
+        return Task.FromResult(pipe.Reader.AsStream());
+    }
+
+    private async Task PumpAsync(PipeWriter writer)
+    {
+        try
+        {
+            await SerializeToStreamAsync(writer.AsStream(leaveOpen: true), null).ConfigureAwait(false);
+            await writer.CompleteAsync().ConfigureAwait(false);
+        }
+        catch (Exception error)
+        {
+            // The reader gets the error.
+            await writer.CompleteAsync(error).ConfigureAwait(false);
+        }
     }
 
     protected override bool TryComputeLength(out long length)

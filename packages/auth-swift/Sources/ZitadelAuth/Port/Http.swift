@@ -86,6 +86,9 @@ public struct ZitadelHttpResponse: Sendable {
     public var headers: ZitadelHeaders
     public var body: Data
 
+    /// Why the library refused the request, for the event of a tool call.
+    var refusal: ZitadelErrorCode?
+
     public init(status: Int, headers: ZitadelHeaders = ZitadelHeaders(), body: Data = Data()) {
         self.status = status
         self.headers = headers

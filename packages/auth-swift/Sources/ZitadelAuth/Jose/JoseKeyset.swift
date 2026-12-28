@@ -35,6 +35,8 @@ public actor ZitadelKeySet {
         }
         if let pending, cached.isEmpty || unknown {
             try await pending.value
+            // That load can have read a cache that does not have this key yet.
+            if !cached.isEmpty, failed == nil, !has(keyId), triedAt == nil { return try await keys(keyId) }
         }
         // A refresh that only renews known keys never delays or fails a check.
         if cached.isEmpty { throw ZitadelAuthError(.serverUnavailable) }

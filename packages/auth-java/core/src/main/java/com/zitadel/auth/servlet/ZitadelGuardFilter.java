@@ -47,9 +47,11 @@ public final class ZitadelGuardFilter implements Filter {
             response.setStatus(400);
             return;
         }
-        ZitadelGuardContext context = new ZitadelGuardContext();
+        ZitadelGuardContext context = request.getAttribute(ZitadelServletFilter.CONTEXT) instanceof ZitadelGuardContext
+                shared ? shared : new ZitadelGuardContext();
+        request.setAttribute(ZitadelServletFilter.CONTEXT, context);
         ZitadelGuardResult result = guard.decide(found, context);
-        context.cookies(found).forEach(cookie -> response.addHeader("set-cookie", cookie));
+        add(response, context.cookies(found));
         if (result instanceof ZitadelProceed proceed) {
             proceed.headers().forEach(response::setHeader);
             if (proceed.principal() != null) {
@@ -57,11 +59,22 @@ public final class ZitadelGuardFilter implements Filter {
             }
             chain.doFilter(signed ? new ReplayedRequest(request, found.body()) : request, response);
         } else if (result instanceof ZitadelRedirect redirect) {
-            ZitadelGuardContext.secured(found, redirect.cookies()).forEach(cookie -> response.addHeader("set-cookie", cookie));
+            add(response, ZitadelGuardContext.secured(found, redirect.cookies()));
+            boolean cookies = !response.getHeaders("set-cookie").isEmpty();
             ZitadelServlets.write(ZitadelHttpResponse.redirect(redirect.location())
-                    .withHeader("cache-control", "no-store"), response);
+                    .withHeader("cache-control", cookies ? "private, no-store" : "no-store"), response);
         } else if (result instanceof ZitadelRefuse refuse) {
             ZitadelServlets.write(refuse.toResponse(), response);
+        }
+    }
+
+    // The session filter in front may have written the cookie already.
+    private static void add(HttpServletResponse response, java.util.List<String> cookies) {
+        for (String cookie : cookies) {
+            if (!response.getHeaders("set-cookie").contains(cookie)) {
+                response.addHeader("set-cookie", cookie);
+                response.setHeader("cache-control", "private, no-store");
+            }
         }
     }
 

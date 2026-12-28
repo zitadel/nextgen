@@ -58,6 +58,32 @@ public class GuardsTest
         public async Task<(string, string)> ServiceAsync() => ("authorization", "Bearer " + await Issuer.ServiceTokenAsync("svc", Issuer.ClientId));
     }
 
+    public class ARefusalWithoutACauseIsRecorded
+    {
+        [Fact]
+        public async Task RecordsTheCodeOnTheSpanOfTheGuard()
+        {
+            var world = await World.StartAsync();
+            var codes = new List<object?>();
+            using var parent = new Activity("test").Start();
+            using var listener = new ActivityListener
+            {
+                ShouldListenTo = source => source.Name == ZitadelAttributes.SourceName,
+                Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllData,
+                ActivityStopped = activity =>
+                {
+                    if (activity.OperationName == ZitadelAttributes.SpanGuardDecide && activity.TraceId == parent.TraceId)
+                        codes.Add(activity.GetTagItem(ZitadelAttributes.ErrorCode));
+                },
+            };
+            ActivitySource.AddActivityListener(listener);
+            var request = Request(Url, headers: [("cookie", world.Cookie)]);
+            var result = await Guarding.DecideAsync(world.Guards.Role(Admin), request, TestContext.Current.CancellationToken);
+            Assert.IsType<ZitadelRefuse>(result);
+            Assert.Equal(["permission_missing"], codes.Select(c => c?.ToString()));
+        }
+    }
+
     private sealed class Fixed(Func<ZitadelGuardResult> result) : IZitadelGuard
     {
         public int Calls;
