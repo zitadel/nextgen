@@ -29,6 +29,7 @@ import java.util.function.Supplier;
 
 /** The token, introspection and revocation endpoints. */
 public final class ZitadelTokenClient {
+    private static final double MAX_LIFETIME_SECONDS = 1e12;
     private final Supplier<ZitadelServerMetadata> metadata;
     private final ZitadelCredential credential;
     private final ZitadelServices services;
@@ -93,6 +94,10 @@ public final class ZitadelTokenClient {
         Double seconds = body.get("expires_in") instanceof Number n ? Double.valueOf(n.doubleValue()) : null;
         if (body.get("expires_in") instanceof String s && s.matches("\\d{1,12}")) {
             seconds = Double.valueOf(s);
+        }
+        // A lifetime that no clock can hold is as good as none.
+        if (seconds != null && !(Math.abs(seconds) <= MAX_LIFETIME_SECONDS)) {
+            seconds = null;
         }
         String refresh = Json.text(body.get("refresh_token"));
         String id = Json.text(body.get("id_token"));

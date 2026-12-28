@@ -2,9 +2,31 @@
   "$schema": "https://turborepo.dev/schema.json",
   "extends": ["//"],
   "tasks": {
-    "format": { "command": ["swift", "format", "lint", "--recursive", "--strict", "Sources", "Tests"] },
+    "format": {
+      "command": [
+        "swift",
+        "format",
+        "lint",
+        "--recursive",
+        "--strict",
+        "Sources",
+        "Tests",
+        "Package.swift",
+        "vapor-adapter/Sources",
+        "vapor-adapter/Package.swift",
+        "hummingbird-adapter/Sources",
+        "hummingbird-adapter/Package.swift",
+        "mcp-adapter/Sources",
+        "mcp-adapter/Package.swift",
+        "examples/mcp/Sources",
+        "examples/mcp/Package.swift"
+      ]
+    },
     "lint": { "dependsOn": ["format"], "command": ["swift", "build", "--build-tests"] },
-    "build": { "outputs": [], "command": ["swift", "build"] },
+    "build": {
+      "outputs": [],
+      "command": ["sh", "-c", "swift build && swift build --package-path vapor-adapter && swift build --package-path hummingbird-adapter && swift build --package-path mcp-adapter && swift build --package-path examples/mcp"]
+    },
     "test": {
       "outputs": ["test-output/vectors.txt"],
       "command": ["node", "../auth-testdata/record.mjs", "swift", "test"],

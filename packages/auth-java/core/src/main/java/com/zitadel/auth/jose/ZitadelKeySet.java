@@ -13,6 +13,7 @@ import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * The keys of a {@code jwks_uri}. They are read again after ten minutes or for an unknown key ID, at
@@ -25,6 +26,7 @@ public final class ZitadelKeySet {
     private volatile Long readAt;
     private Long triedAt;
     private ZitadelAuthException failed;
+    private final ReentrantLock lock = new ReentrantLock();
 
     public ZitadelKeySet(String url, ZitadelServices services) {
         this.url = url;
@@ -32,17 +34,26 @@ public final class ZitadelKeySet {
     }
 
     public List<ZitadelPublicKey> keys(String keyId) {
-        // A known key does not wait for the fetch of another one.
         List<ZitadelPublicKey> current = held;
         Long at = readAt;
-        if (keyId != null && at != null && services.clock().now().toEpochMilli() - at <= 600_000
-                && has(keyId)) {
+        boolean known = !current.isEmpty() && has(current, keyId);
+        if (known && at != null && services.clock().now().toEpochMilli() - at <= 600_000) {
             return current;
         }
-        return refreshed(keyId);
+        // A known key never waits for the fetch of another request.
+        if (!known) {
+            lock.lock();
+        } else if (!lock.tryLock()) {
+            return current;
+        }
+        try {
+            return refreshed(keyId);
+        } finally {
+            lock.unlock();
+        }
     }
 
-    private synchronized List<ZitadelPublicKey> refreshed(String keyId) {
+    private List<ZitadelPublicKey> refreshed(String keyId) {
         long now = services.clock().now().toEpochMilli();
         boolean stale = readAt == null || now - readAt > 600_000;
         boolean unknown = keyId != null && !has(keyId);
@@ -72,7 +83,11 @@ public final class ZitadelKeySet {
     }
 
     private boolean has(String keyId) {
-        return keyId == null || held.stream().anyMatch(k -> k.keyId() != null && k.keyId().value().equals(keyId));
+        return has(held, keyId);
+    }
+
+    private static boolean has(List<ZitadelPublicKey> keys, String keyId) {
+        return keyId == null || keys.stream().anyMatch(k -> k.keyId() != null && k.keyId().value().equals(keyId));
     }
 
     private void read(long now, String keyId) {

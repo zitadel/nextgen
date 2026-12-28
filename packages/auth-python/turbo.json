@@ -7,7 +7,7 @@
     },
     "lint": {
       "dependsOn": ["format"],
-      "command": "uv run --all-extras ruff check src tests spec examples && uv run --all-extras mypy"
+      "command": ["sh", "-c", "uv run --all-extras ruff check src tests spec examples && uv run --all-extras mypy"]
     },
     "build": {
       "extends": false

@@ -4,7 +4,14 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
-type Versions = { go: string; cargo: string; composer: string };
+type Versions = {
+  go: string;
+  cargo: string;
+  composer: string;
+  maven?: string;
+  nuget?: string;
+  pypi?: string;
+};
 type ReleaseLibrariesModule = {
   goTags: (version: string) => string[];
   syncVersions: (options: {
@@ -73,6 +80,28 @@ describe("library release", () => {
         "go.zitadel.com/auth v1.2.0",
       );
     }
+  });
+
+  it("writes the Java, .NET and Python versions", async () => {
+    const written = new Map<string, string>();
+    await libraries.syncVersions({
+      versions: { ...versions, maven: "2.1.0", nuget: "2.2.0", pypi: "2.3.0" },
+      read: (file) => readFile(join(repoRoot, file), "utf8"),
+      write: async (file, source) => {
+        written.set(file, source);
+      },
+    });
+
+    for (const pom of ["pom.xml", "core/pom.xml", "examples/web/pom.xml"]) {
+      expect(written.get(`packages/auth-java/${pom}`)).toContain("<version>2.1.0</version>");
+    }
+    expect(written.get("packages/auth-dotnet/Directory.Build.props")).toContain(
+      "<Version>2.2.0</Version>",
+    );
+    expect(written.get("packages/auth-python/pyproject.toml")).toContain('\nversion = "2.3.0"');
+    expect(written.get("packages/auth-python/uv.lock")).toContain(
+      'name = "zitadel-auth"\nversion = "2.3.0"',
+    );
   });
 
   it("dry-runs two Go tags, the crates in order and three mirror pushes", async () => {

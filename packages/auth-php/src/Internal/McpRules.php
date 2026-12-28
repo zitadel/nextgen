@@ -24,8 +24,9 @@ final readonly class McpRules
 
     /**
      * @param array<array-key, mixed> $params
-     * @return array{found: bool, meta: array<array-key, mixed>, kind: string, names?: list<string>} `found` is false when the entry
-     *                                                                        does not exist
+     * @return array{found: bool, meta: array<array-key, mixed>, kind: string, names?: list<string>, others?: list<array<array-key, mixed>>}
+     *         `found` is false when the entry does not exist; `others` has `_meta` of every further
+     *         template that matches the address, whose rules hold too
      */
     public function find(string $method, array $params): array
     {
@@ -71,7 +72,29 @@ final readonly class McpRules
         }
 
         // A completion can name the template itself, which no handler reads as an address.
-        return $this->resource($name, $method === 'completion/complete') ?? $missing;
+        $entry = $this->resource($name, $method === 'completion/complete');
+
+        return $entry === null ? $missing : [...$entry, 'others' => $this->templates($name, $entry['template'])];
+    }
+
+    /**
+     * `_meta` of every template that matches the address, but of the one that serves it.
+     *
+     * @return list<array<array-key, mixed>>
+     */
+    public function templates(string $uri, ?string $served = null): array
+    {
+        $metas = [];
+        foreach ($this->registry->getResourceTemplates()->references as $template) {
+            if ($template->uriTemplate === $served) {
+                continue;
+            }
+            if ($this->registry->getResourceTemplate($template->uriTemplate)->matches($uri)) {
+                $metas[] = $template->meta ?? [];
+            }
+        }
+
+        return $metas;
     }
 
     /**
@@ -126,7 +149,7 @@ final readonly class McpRules
      * that the endpoint and the server cannot choose differently. A template gets no address that a
      * handler can read as another one: else it can reach a protected resource under its own rule.
      *
-     * @return array{found: bool, meta: array<array-key, mixed>, kind: string}|null
+     * @return array{found: bool, meta: array<array-key, mixed>, kind: string, template: string|null}|null
      */
     private function resource(string $uri, bool $literal): ?array
     {
@@ -145,7 +168,9 @@ final readonly class McpRules
         }
         $meta = $entry instanceof ResourceReference ? $entry->resource->meta : $entry->resourceTemplate->meta;
 
-        return ['found' => true, 'meta' => $meta ?? [], 'kind' => 'resource'];
+        $template = $entry instanceof ResourceReference ? null : $entry->resourceTemplate->uriTemplate;
+
+        return ['found' => true, 'meta' => $meta ?? [], 'kind' => 'resource', 'template' => $template];
     }
 
     /** A variable of a template covers no query: only the template itself can open one. */

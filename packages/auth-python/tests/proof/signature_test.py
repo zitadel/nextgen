@@ -66,6 +66,20 @@ def test_Signature() -> None:
     changed = Request(_API, "POST", request.headers, b"[]")
     assert _code(checker, changed) == "proof_invalid"
     assert _code(checker, request) is None
+    for form in ["{}.0", "+{}", "-{}", "{}e0", " {}"]:
+        clock, signer, checker, request = _signed()
+        created = str(int(clock.now()))
+        headers = request.headers.copy()
+        changed = headers.get("signature-input").replace(
+            f"created={created}", f"created={form.format(created)}"
+        )
+        headers.set("signature-input", changed)
+        params = changed.removeprefix("sig1=")
+        names = ["@method", "@authority", "@path", "@query", "authorization", "content-digest"]
+        signed = _base(request, names, params)
+        assert signed is not None
+        headers.set("signature", f"sig1=:{base64.b64encode(signer.sign(signed)).decode()}:")
+        assert _code(checker, Request(_API, "POST", headers, request.body)) == "proof_invalid"
 
 
 def test_AnEmptyBodyHasADigest() -> None:
@@ -110,20 +124,3 @@ def test_ABoundTokenNeedsTheKeyOfTheSignature() -> None:
     assert _code(checker, request, wrong) == "proof_invalid"
     bound = {"cnf": {"jkt": ZitadelThumbprint.of(signer.public_key())}}
     assert _code(checker, request, bound) is None
-
-
-@pytest.mark.parametrize("form", ["{}.0", "+{}", "-{}", "{}e0", " {}"])
-def test_TheCreationTimeIsDigitsOnly(form: str) -> None:
-    clock, signer, checker, request = _signed()
-    created = str(int(clock.now()))
-    headers = request.headers.copy()
-    changed = headers.get("signature-input").replace(
-        f"created={created}", f"created={form.format(created)}"
-    )
-    headers.set("signature-input", changed)
-    params = changed.removeprefix("sig1=")
-    names = ["@method", "@authority", "@path", "@query", "authorization", "content-digest"]
-    signed = _base(request, names, params)
-    assert signed is not None
-    headers.set("signature", f"sig1=:{base64.b64encode(signer.sign(signed)).decode()}:")
-    assert _code(checker, Request(_API, "POST", headers, request.body)) == "proof_invalid"
