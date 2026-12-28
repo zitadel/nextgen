@@ -128,6 +128,8 @@ public sealed partial class ZitadelMcpEndpoint : IListSource
         _resource = resource;
         _handler = handler;
         _options = options;
+        // Every token for a shared audience works at each server that accepts it.
+        if (options.Audiences?.Any(a => a.Value != options.ResourceUrl.Value) == true) auth.Options.Warn?.Invoke(Invalid("audiences"));
         _metadataUrl = metadataUrl;
         _bodyLimit = limit;
         _hosts = [.. (options.Hosts ?? [resource.Authority]).Select(HostOf)];

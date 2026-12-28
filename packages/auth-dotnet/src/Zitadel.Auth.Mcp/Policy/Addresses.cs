@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.RegularExpressions;
+using ModelContextProtocol.Server;
 
 namespace Zitadel.Auth.Mcp;
 
@@ -57,7 +58,10 @@ internal static partial class Addresses
         return path[..colon] + string.Join('/', segments);
     }
 
-    /// <summary>Matches a resource URI template (RFC 6570) the way the MCP SDKs do.</summary>
+    /// <summary>
+    /// Matches a resource URI template (RFC 6570). An address counts when the MCP SDK routes it to the
+    /// template, or when the template can expand to it.
+    /// </summary>
     public static Func<string, bool> Template(string template)
     {
         var pattern = new StringBuilder("^");
@@ -78,10 +82,25 @@ internal static partial class Addresses
         }
         pattern.Append(Regex.Escape(template[at..])).Append(@"\z");
         var compiled = new Regex(pattern.ToString(), RegexOptions.None, TimeSpan.FromMilliseconds(100));
+        var routed = Routed(template);
         return name =>
         {
-            try { return name == template || compiled.IsMatch(name); }
+            try { return name == template || compiled.IsMatch(name) || routed(name); }
             catch (RegexMatchTimeoutException) { return false; }
         };
+    }
+
+    private static Func<string, bool> Routed(string template)
+    {
+        try
+        {
+            var resource = McpServerResource.Create(() => "", new() { UriTemplate = template, Name = "template" });
+            return resource.IsMatch;
+        }
+        catch (Exception error) when (error is ArgumentException or FormatException or InvalidOperationException)
+        {
+            // The server cannot serve a template that its SDK does not accept.
+            return _ => false;
+        }
     }
 }
