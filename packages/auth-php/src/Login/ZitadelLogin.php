@@ -447,9 +447,19 @@ final readonly class ZitadelLogin
         $page = substr($loginPath, 0, strcspn($loginPath, '#'));
         $fragment = substr($loginPath, strlen($page));
         [$page, $own] = [...explode('?', $page, 2), ''];
-        $pairs = [...self::without($own, array_keys($set)), http_build_query($set, '', '&', PHP_QUERY_RFC3986)];
+        $pairs = [];
+        foreach (self::without($own, array_keys($set)) as $pair) {
+            [$name, $value] = [...explode('=', $pair, 2), ''];
+            $pairs[] = [urldecode($name), urldecode($value)];
+        }
+        foreach ($set as $name => $value) {
+            $pairs[] = [$name, $value];
+        }
+        usort($pairs, static fn(array $a, array $b): int => strcmp($a[0], $b[0]));
+        $encode = static fn(string $text): string => str_replace('%2A', '*', urlencode($text));
+        $encoded = array_map(static fn(array $pair): string => $encode($pair[0]) . '=' . $encode($pair[1]), $pairs);
 
-        return new \Uri\Rfc3986\Uri($page . '?' . implode('&', $pairs) . $fragment);
+        return new \Uri\Rfc3986\Uri($page . '?' . implode('&', $encoded) . $fragment);
     }
 
     /**

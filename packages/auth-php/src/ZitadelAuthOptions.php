@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Zitadel\Auth;
 
 use Psr\Clock\ClockInterface;
+use Psr\Http\Message\ServerRequestInterface;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use Random\CryptoSafeEngine;
@@ -52,6 +53,8 @@ final readonly class ZitadelAuthOptions
      * @param ZitadelSignerInterface|null $dpop an ES256 or EdDSA key: token requests and authorized
      *                                          clients then send DPoP proofs, and the tokens are bound
      *                                          to it. It cannot be set together with `proofSender`
+     * @param (\Closure(ServerRequestInterface): ?string)|null $clientAddress the address that the
+     *                                       hosted proxy sends on for a request; `REMOTE_ADDR` when null
      */
     public function __construct(
         public ?ZitadelUserSessionSourceInterface $sessionSource = null,
@@ -74,5 +77,6 @@ final readonly class ZitadelAuthOptions
         public ?ZitadelGuardInterface $defaultGuard = null,
         public array $signingKeys = [],
         public ?ZitadelSignerInterface $dpop = null,
+        public ?\Closure $clientAddress = null,
     ) {}
 }
