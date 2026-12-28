@@ -4,22 +4,297 @@ namespace Zitadel.Auth.Tests;
 
 public class FailureTest
 {
+    private static JsonObject ErrorsData => JsonNode.Parse("""
+    {
+      "codes": [
+        {
+          "code": "assurance_required",
+          "temporary": false,
+          "httpStatus": 401,
+          "meaning": "The login is too weak or too old for the rule (RFC 9470). The rule needs mfa, an acr value, or a login that is newer than maxAgeSeconds. For mfa, the acr of the login must be one of mfaAcrValues, or the amr claim must contain mfa (RFC 8176)",
+          "guard": {
+            "status": 401,
+            "challenge": "insufficient_user_authentication"
+          }
+        },
+        {
+          "code": "callback_invalid",
+          "temporary": false,
+          "httpStatus": 400,
+          "meaning": "The login answer does not match a login attempt: unknown or used state, an attempt older than 10 minutes, or no code",
+          "guard": {
+            "status": 400
+          }
+        },
+        {
+          "code": "config_invalid",
+          "temporary": false,
+          "httpStatus": 500,
+          "meaning": "A setting or a part is wrong or missing, or a question about an object has no decider. field names the value",
+          "guard": {
+            "status": 500
+          }
+        },
+        {
+          "code": "credential_failed",
+          "temporary": true,
+          "httpStatus": 503,
+          "meaning": "A signer or a key service of the application failed, so the library cannot prove the identity of the application",
+          "guard": {
+            "status": 503,
+            "retryAfterSeconds": 5
+          }
+        },
+        {
+          "code": "issuer_mismatch",
+          "temporary": false,
+          "httpStatus": 400,
+          "meaning": "The metadata or the login answer names another issuer (RFC 9207)",
+          "guard": {
+            "status": 400
+          }
+        },
+        {
+          "code": "issuer_not_allowed",
+          "temporary": false,
+          "httpStatus": 500,
+          "meaning": "An MCP server names a login server that the application does not accept",
+          "guard": {
+            "status": 500
+          }
+        },
+        {
+          "code": "login_refused",
+          "temporary": false,
+          "httpStatus": 403,
+          "meaning": "ZITADEL refused the login, such as with access_denied or invalid_scope, or the login hook refused it",
+          "guard": {
+            "status": 403
+          }
+        },
+        {
+          "code": "login_required",
+          "temporary": false,
+          "httpStatus": 401,
+          "meaning": "There is no session, or it ended. loginUrl starts a new login",
+          "guard": {
+            "status": 401
+          }
+        },
+        {
+          "code": "permission_missing",
+          "temporary": false,
+          "httpStatus": 403,
+          "meaning": "The caller lacks a scope, a role or a team, the caller is of the wrong kind, or the decider said no",
+          "guard": {
+            "status": 403,
+            "challenge": "insufficient_scope"
+          }
+        },
+        {
+          "code": "proof_invalid",
+          "temporary": false,
+          "httpStatus": 401,
+          "meaning": "A DPoP proof or an HTTP signature does not match the token or the request",
+          "guard": {
+            "status": 401
+          }
+        },
+        {
+          "code": "proof_repeated",
+          "temporary": false,
+          "httpStatus": 401,
+          "meaning": "A proof or a message was already used",
+          "guard": {
+            "status": 401
+          }
+        },
+        {
+          "code": "renewal_refused",
+          "temporary": false,
+          "httpStatus": 500,
+          "meaning": "ZITADEL refused the renewal of a session. ZITADEL v4 sends invalid_request for this, and the library treats it like invalid_grant",
+          "guard": {
+            "status": 500
+          }
+        },
+        {
+          "code": "server_refused",
+          "temporary": false,
+          "httpStatus": 502,
+          "meaning": "The server refused a standard that the application uses, such as PAR or a client credential, or its metadata lacks a required address. The library never retries with less security",
+          "guard": {
+            "status": 502
+          }
+        },
+        {
+          "code": "server_unavailable",
+          "temporary": true,
+          "httpStatus": 503,
+          "meaning": "The server did not answer in time, the network failed, or the server answered 429 or 5xx",
+          "guard": {
+            "status": 503,
+            "retryAfterSeconds": 5
+          }
+        },
+        {
+          "code": "session_too_large",
+          "temporary": false,
+          "httpStatus": 500,
+          "meaning": "The sealed session is larger than a browser accepts in a cookie. The application must keep the session in a store with ZitadelStoredSession",
+          "guard": {
+            "status": 500
+          }
+        },
+        {
+          "code": "store_unavailable",
+          "temporary": true,
+          "httpStatus": 503,
+          "meaning": "The session store, the cache or the locker failed",
+          "guard": {
+            "status": 503,
+            "retryAfterSeconds": 5
+          }
+        },
+        {
+          "code": "token_expired",
+          "temporary": false,
+          "httpStatus": 401,
+          "meaning": "The token is no longer valid in time, also after leeway",
+          "guard": {
+            "status": 401,
+            "challenge": "invalid_token"
+          }
+        },
+        {
+          "code": "token_invalid",
+          "temporary": false,
+          "httpStatus": 401,
+          "meaning": "The signature, the issuer, the audience, the kind or the algorithm of the token is wrong, or the token cannot be opened",
+          "guard": {
+            "status": 401,
+            "challenge": "invalid_token"
+          }
+        },
+        {
+          "code": "try_again",
+          "temporary": true,
+          "httpStatus": 503,
+          "meaning": "Another worker renews the same session at this moment, or the rule of FR-028 applies after a refused renewal. The same request can work a moment later",
+          "guard": {
+            "status": 503,
+            "retryAfterSeconds": 5
+          }
+        },
+        {
+          "code": "webhook_invalid",
+          "temporary": false,
+          "httpStatus": 401,
+          "meaning": "The signature or the time of a webhook from ZITADEL is wrong",
+          "guard": {
+            "status": 401
+          }
+        }
+      ]
+    }
+    """)!.AsObject();
+
+    private static JsonObject ChallengeData => JsonNode.Parse("""
+    {
+      "build": [
+        {
+          "challenge": {},
+          "header": "Bearer"
+        },
+        {
+          "challenge": {
+            "error": "insufficient_scope",
+            "scope": [
+              "a",
+              "b"
+            ],
+            "resourceMetadata": "https://api.example.com/.well-known/oauth-protected-resource"
+          },
+          "header": "Bearer error=\"insufficient_scope\", scope=\"a b\", resource_metadata=\"https://api.example.com/.well-known/oauth-protected-resource\""
+        },
+        {
+          "challenge": {
+            "error": "insufficient_user_authentication",
+            "acrValues": [
+              "mfa"
+            ],
+            "maxAgeSeconds": 300
+          },
+          "header": "Bearer error=\"insufficient_user_authentication\", acr_values=\"mfa\", max_age=300"
+        }
+      ],
+      "read": [
+        {
+          "headers": [
+            "Bearer"
+          ],
+          "found": true,
+          "challenge": {}
+        },
+        {
+          "headers": [
+            "Basic realm=\"x\""
+          ],
+          "found": false
+        },
+        {
+          "headers": [
+            "bearer error=\"invalid_token\", error_description=\"a \\\"quoted\\\", text\""
+          ],
+          "found": true,
+          "challenge": {
+            "error": "invalid_token",
+            "errorDescription": "a \"quoted\", text"
+          }
+        },
+        {
+          "headers": [
+            "Basic x",
+            "Bearer scope=\"a b\", resource_metadata=\"https://m.example.com/x\", max_age=\"0\""
+          ],
+          "found": true,
+          "challenge": {
+            "scope": [
+              "a",
+              "b"
+            ],
+            "resourceMetadata": "https://m.example.com/x",
+            "maxAgeSeconds": 0
+          }
+        },
+        {
+          "headers": [
+            "DPoP error=\"use_dpop_nonce\""
+          ],
+          "found": true,
+          "challenge": {
+            "error": "use_dpop_nonce"
+          }
+        }
+      ]
+    }
+    """)!.AsObject();
+
     [Fact]
     public void ErrorVectors()
     {
-        foreach (var (at, one) in Vectors.List("errors", "codes").Index())
+        foreach (var (at, one) in ErrorsData["codes"]!.AsArray().Index())
         {
             var error = new ZitadelAuthException(one!["code"].Text());
             Assert.Equal(one["temporary"]!.GetValue<bool>(), error.Temporary);
             Assert.Equal(one["httpStatus"]!.GetValue<int>(), error.HttpStatus);
-            Ran.Case("errors", "codes", at);
         }
     }
 
     [Fact]
     public void ChallengeVectors()
     {
-        var file = Vectors.Load("challenge");
+        var file = ChallengeData;
         foreach (var (at, one) in file["build"]!.AsArray().Index())
         {
             var fields = one!["challenge"]!.AsObject();
@@ -43,13 +318,12 @@ public class FailureTest
                 Algs = List("algs"),
             };
             if (one["header"] is { } header) Assert.Equal(header.Text(), challenge.ToString());
-            Ran.Case("challenge", "build", at);
         }
         foreach (var (at, one) in file["read"]!.AsArray().Index())
         {
             var found = ZitadelChallenge.Parse(one!["headers"].Texts());
             Assert.Equal(one["found"]!.GetValue<bool>(), found is not null);
-            if (found is null || one["challenge"] is not JsonObject want) { Ran.Case("challenge", "read", at); continue; }
+            if (found is null || one["challenge"] is not JsonObject want) { continue; }
             foreach (var (name, value) in want)
             {
                 var got = name.Replace("_", "").ToLowerInvariant() switch
@@ -68,7 +342,6 @@ public class FailureTest
                 var expected = value is JsonArray a ? string.Join(' ', a.Select(v => v.Text())) : value?.ToString();
                 Assert.Equal(expected, got);
             }
-            Ran.Case("challenge", "read", at);
         }
     }
 

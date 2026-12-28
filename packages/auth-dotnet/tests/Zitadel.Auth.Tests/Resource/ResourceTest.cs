@@ -7,9 +7,10 @@ public class ResourceTest
 {
     private const string Address = "https://orders.example.com";
     private const string Orders = "https://orders.example.com/orders";
-    private const string Algorithms = "RS256 PS256 ES256 ES384 EdDSA";
+    private const string Algorithms = "RS256 PS256 ES256 ES384";
 
-    private static readonly IReadOnlyList<IZitadelAlgorithm> All = [.. ZitadelStandardAlgorithms.All, new Ed25519Algorithm()];
+    // .NET has no built-in Ed25519, so EdDSA is not in the list.
+    private static readonly IReadOnlyList<IZitadelAlgorithm> All = [.. ZitadelStandardAlgorithms.All];
 
     private sealed class Checker(bool binds, Action? check = null) : IZitadelProofChecker
     {

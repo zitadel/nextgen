@@ -8,7 +8,6 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"go.zitadel.com/auth/dialect"
-	"go.zitadel.com/auth/internal/vectors"
 )
 
 func TestParseRule(t *testing.T) {
@@ -164,35 +163,222 @@ func helperCall(t *testing.T, helper map[string]json.RawMessage) (mcp.Meta, Zita
 
 func TestPolicyVectors(t *testing.T) {
 	t.Parallel()
-	vectors.Each(t, "policy.json", "cases", func(t *testing.T, c vectorCase) {
-		var got mcp.Meta
-		var fields ZitadelPolicy
-		if c.Helper != nil {
-			got, fields = helperCall(t, c.Helper)
-		} else {
-			var v vectorPolicy
-			if err := json.Unmarshal(c.Create, &v); err != nil {
+	for _, c := range []vectorCase{
+		{
+			Name: "roles",
+			Helper: map[string]json.RawMessage{
+				"roles": json.RawMessage(`["admin"]`),
+			},
+			Meta: map[string]any{
+				"com.zitadel/access": map[string]any{
+					"roles": []any{
+						"admin",
+					},
+				},
+			},
+		},
+		{
+			Name: "scopes",
+			Helper: map[string]json.RawMessage{
+				"scopes": json.RawMessage(`["todos:read","todos:write"]`),
+			},
+			Meta: map[string]any{
+				"com.zitadel/access": map[string]any{
+					"scopes": []any{
+						"todos:read",
+						"todos:write",
+					},
+				},
+			},
+		},
+		{
+			Name: "coaz with arg",
+			Helper: map[string]json.RawMessage{
+				"coaz": json.RawMessage(`["can_delete","list",{"arg":"listId"}]`),
+			},
+			Meta: map[string]any{
+				"net.openid.authzen/coaz-mcp": map[string]any{
+					"evaluation": map[string]any{
+						"subject": map[string]any{
+							"type": "identity",
+							"id":   "$token.sub",
+						},
+						"action": map[string]any{
+							"name": "can_delete",
+						},
+						"resource": map[string]any{
+							"type": "list",
+							"id":   "$params.arguments.listId",
+						},
+					},
+				},
+			},
+		},
+		{
+			Name: "coaz with a literal ID",
+			Helper: map[string]json.RawMessage{
+				"coaz": json.RawMessage(`["can_read","list","groceries"]`),
+			},
+			Meta: map[string]any{
+				"net.openid.authzen/coaz-mcp": map[string]any{
+					"evaluation": map[string]any{
+						"subject": map[string]any{
+							"type": "identity",
+							"id":   "$token.sub",
+						},
+						"action": map[string]any{
+							"name": "can_read",
+						},
+						"resource": map[string]any{
+							"type": "list",
+							"id":   "groceries",
+						},
+					},
+				},
+			},
+		},
+		{
+			Name:   "create with roles and coaz",
+			Create: json.RawMessage(`{"roles":["admin"],"coaz":[{"action":"can_delete","resource":{"type":"list","id":{"arg":"listId"}}}]}`),
+			Meta: map[string]any{
+				"com.zitadel/access": map[string]any{
+					"roles": []any{
+						"admin",
+					},
+				},
+				"net.openid.authzen/coaz-mcp": map[string]any{
+					"evaluation": map[string]any{
+						"subject": map[string]any{
+							"type": "identity",
+							"id":   "$token.sub",
+						},
+						"action": map[string]any{
+							"name": "can_delete",
+						},
+						"resource": map[string]any{
+							"type": "list",
+							"id":   "$params.arguments.listId",
+						},
+					},
+				},
+			},
+		},
+		{
+			Name:   "create with context",
+			Create: json.RawMessage(`{"coaz":[{"action":"can_delete","resource":{"type":"list","id":{"arg":"listId"}},"context":{"reason":"cleanup"}}]}`),
+			Meta: map[string]any{
+				"net.openid.authzen/coaz-mcp": map[string]any{
+					"evaluation": map[string]any{
+						"subject": map[string]any{
+							"type": "identity",
+							"id":   "$token.sub",
+						},
+						"action": map[string]any{
+							"name": "can_delete",
+						},
+						"resource": map[string]any{
+							"type": "list",
+							"id":   "$params.arguments.listId",
+						},
+						"context": map[string]any{
+							"reason": "cleanup",
+						},
+					},
+				},
+			},
+		},
+		{
+			Name:   "create public",
+			Create: json.RawMessage(`{"public":true}`),
+			Meta: map[string]any{
+				"com.zitadel/access": map[string]any{
+					"public": true,
+				},
+			},
+		},
+		{
+			Name:   "create with callers and visibility",
+			Create: json.RawMessage(`{"scopes":["a"],"callers":["user"],"visibleToEveryone":true}`),
+			Meta: map[string]any{
+				"com.zitadel/access": map[string]any{
+					"scopes": []any{
+						"a",
+					},
+					"callers": []any{
+						"user",
+					},
+					"visibleToEveryone": true,
+				},
+			},
+		},
+		{
+			Name:   "create with two questions",
+			Create: json.RawMessage(`{"coaz":[{"action":"can_read","resource":{"type":"list","id":{"arg":"listId"}}},{"action":"can_delete","resource":{"type":"list","id":{"arg":"listId"}}}]}`),
+			Meta: map[string]any{
+				"net.openid.authzen/coaz-mcp": map[string]any{
+					"subject": map[string]any{
+						"type": "identity",
+						"id":   "$token.sub",
+					},
+					"evaluations": []any{
+						map[string]any{
+							"action": map[string]any{
+								"name": "can_read",
+							},
+							"resource": map[string]any{
+								"type": "list",
+								"id":   "$params.arguments.listId",
+							},
+						},
+						map[string]any{
+							"action": map[string]any{
+								"name": "can_delete",
+							},
+							"resource": map[string]any{
+								"type": "list",
+								"id":   "$params.arguments.listId",
+							},
+						},
+					},
+				},
+			},
+		},
+		{
+			Name:   "create with nothing",
+			Create: json.RawMessage(`{}`),
+			Meta:   map[string]any{},
+		},
+	} {
+		t.Run(c.Name, func(t *testing.T) {
+			var got mcp.Meta
+			var fields ZitadelPolicy
+			if c.Helper != nil {
+				got, fields = helperCall(t, c.Helper)
+			} else {
+				var v vectorPolicy
+				if err := json.Unmarshal(c.Create, &v); err != nil {
+					t.Fatal(err)
+				}
+				fields = v.policy(t)
+				got = Create(fields)
+			}
+			raw, err := json.Marshal(got)
+			if err != nil {
 				t.Fatal(err)
 			}
-			fields = v.policy(t)
-			got = Create(fields)
-		}
-		raw, err := json.Marshal(got)
-		if err != nil {
-			t.Fatal(err)
-		}
-		var decoded map[string]any
-		if err := json.Unmarshal(raw, &decoded); err != nil {
-			t.Fatal(err)
-		}
-		if !reflect.DeepEqual(decoded, c.Meta) {
-			t.Errorf("got %s, want %v", raw, c.Meta)
-		}
-		if c.Helper != nil {
-			again, err := json.Marshal(Create(fields))
-			if err != nil || string(again) != string(raw) {
-				t.Errorf("create gives %s, the helper gives %s", again, raw)
+			var decoded map[string]any
+			if err := json.Unmarshal(raw, &decoded); err != nil {
+				t.Fatal(err)
 			}
-		}
-	})
+			if !reflect.DeepEqual(decoded, c.Meta) {
+				t.Errorf("got %s, want %v", raw, c.Meta)
+			}
+			if c.Helper != nil {
+				again, err := json.Marshal(Create(fields))
+				if err != nil || string(again) != string(raw) {
+					t.Errorf("create gives %s, the helper gives %s", again, raw)
+				}
+			}
+		})
+	}
 }

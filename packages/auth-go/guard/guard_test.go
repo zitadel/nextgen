@@ -16,7 +16,6 @@ import (
 	"go.zitadel.com/auth/dialect"
 	"go.zitadel.com/auth/failure"
 	"go.zitadel.com/auth/guard"
-	"go.zitadel.com/auth/internal/vectors"
 	"go.zitadel.com/auth/resource"
 	"go.zitadel.com/auth/session"
 	"go.zitadel.com/auth/testkit"
@@ -51,27 +50,218 @@ func TestResults(t *testing.T) {
 			t.Error(name, w.Code)
 		}
 	}
-	vectors.Each(t, "errors.json", "codes", func(t *testing.T, c codeCase) {
-		sessions := guard.NewGuards(guard.ZitadelGuardParts{
-			Sessions: session.NewSessions(failing{err: failure.New(c.Code)}, nil, time.Now, nil),
-			Dialect:  dialect.NewV4(), Clock: time.Now,
+	for i, c := range []codeCase{
+		{
+			Code: "assurance_required",
+			Guard: struct {
+				Status, RetryAfterSeconds int
+				Challenge                 string
+			}{
+				Status:    401,
+				Challenge: "insufficient_user_authentication",
+			},
+		},
+		{
+			Code: "callback_invalid",
+			Guard: struct {
+				Status, RetryAfterSeconds int
+				Challenge                 string
+			}{
+				Status: 400,
+			},
+		},
+		{
+			Code: "config_invalid",
+			Guard: struct {
+				Status, RetryAfterSeconds int
+				Challenge                 string
+			}{
+				Status: 500,
+			},
+		},
+		{
+			Code: "credential_failed",
+			Guard: struct {
+				Status, RetryAfterSeconds int
+				Challenge                 string
+			}{
+				Status:            503,
+				RetryAfterSeconds: 5,
+			},
+		},
+		{
+			Code: "issuer_mismatch",
+			Guard: struct {
+				Status, RetryAfterSeconds int
+				Challenge                 string
+			}{
+				Status: 400,
+			},
+		},
+		{
+			Code: "issuer_not_allowed",
+			Guard: struct {
+				Status, RetryAfterSeconds int
+				Challenge                 string
+			}{
+				Status: 500,
+			},
+		},
+		{
+			Code: "login_refused",
+			Guard: struct {
+				Status, RetryAfterSeconds int
+				Challenge                 string
+			}{
+				Status: 403,
+			},
+		},
+		{
+			Code: "login_required",
+			Guard: struct {
+				Status, RetryAfterSeconds int
+				Challenge                 string
+			}{
+				Status: 401,
+			},
+		},
+		{
+			Code: "permission_missing",
+			Guard: struct {
+				Status, RetryAfterSeconds int
+				Challenge                 string
+			}{
+				Status:    403,
+				Challenge: "insufficient_scope",
+			},
+		},
+		{
+			Code: "proof_invalid",
+			Guard: struct {
+				Status, RetryAfterSeconds int
+				Challenge                 string
+			}{
+				Status: 401,
+			},
+		},
+		{
+			Code: "proof_repeated",
+			Guard: struct {
+				Status, RetryAfterSeconds int
+				Challenge                 string
+			}{
+				Status: 401,
+			},
+		},
+		{
+			Code: "renewal_refused",
+			Guard: struct {
+				Status, RetryAfterSeconds int
+				Challenge                 string
+			}{
+				Status: 500,
+			},
+		},
+		{
+			Code: "server_refused",
+			Guard: struct {
+				Status, RetryAfterSeconds int
+				Challenge                 string
+			}{
+				Status: 502,
+			},
+		},
+		{
+			Code: "server_unavailable",
+			Guard: struct {
+				Status, RetryAfterSeconds int
+				Challenge                 string
+			}{
+				Status:            503,
+				RetryAfterSeconds: 5,
+			},
+		},
+		{
+			Code: "session_too_large",
+			Guard: struct {
+				Status, RetryAfterSeconds int
+				Challenge                 string
+			}{
+				Status: 500,
+			},
+		},
+		{
+			Code: "store_unavailable",
+			Guard: struct {
+				Status, RetryAfterSeconds int
+				Challenge                 string
+			}{
+				Status:            503,
+				RetryAfterSeconds: 5,
+			},
+		},
+		{
+			Code: "token_expired",
+			Guard: struct {
+				Status, RetryAfterSeconds int
+				Challenge                 string
+			}{
+				Status:    401,
+				Challenge: "invalid_token",
+			},
+		},
+		{
+			Code: "token_invalid",
+			Guard: struct {
+				Status, RetryAfterSeconds int
+				Challenge                 string
+			}{
+				Status:    401,
+				Challenge: "invalid_token",
+			},
+		},
+		{
+			Code: "try_again",
+			Guard: struct {
+				Status, RetryAfterSeconds int
+				Challenge                 string
+			}{
+				Status:            503,
+				RetryAfterSeconds: 5,
+			},
+		},
+		{
+			Code: "webhook_invalid",
+			Guard: struct {
+				Status, RetryAfterSeconds int
+				Challenge                 string
+			}{
+				Status: 401,
+			},
+		},
+	} {
+		t.Run(strconv.Itoa(i), func(t *testing.T) {
+			sessions := guard.NewGuards(guard.ZitadelGuardParts{
+				Sessions: session.NewSessions(failing{err: failure.New(c.Code)}, nil, time.Now, nil),
+				Dialect:  dialect.NewV4(), Clock: time.Now,
+			})
+			w := serve(sessions.Login(), get())
+			retry := ""
+			if c.Guard.RetryAfterSeconds > 0 {
+				retry = strconv.Itoa(c.Guard.RetryAfterSeconds)
+			}
+			if w.Code != c.Guard.Status || w.Header().Get("Retry-After") != retry {
+				t.Error(c.Code, w.Code, w.Header().Get("Retry-After"))
+			}
+			if c.Guard.Challenge == "" {
+				return
+			}
+			w = serve(challenging(t, c.Code), withBearer(get()))
+			if got := w.Header().Get("WWW-Authenticate"); w.Code != c.Guard.Status || !strings.Contains(got, `error="`+c.Guard.Challenge+`"`) {
+				t.Error(c.Code, w.Code, got)
+			}
 		})
-		w := serve(sessions.Login(), get())
-		retry := ""
-		if c.Guard.RetryAfterSeconds > 0 {
-			retry = strconv.Itoa(c.Guard.RetryAfterSeconds)
-		}
-		if w.Code != c.Guard.Status || w.Header().Get("Retry-After") != retry {
-			t.Error(c.Code, w.Code, w.Header().Get("Retry-After"))
-		}
-		if c.Guard.Challenge == "" {
-			return
-		}
-		w = serve(challenging(t, c.Code), withBearer(get()))
-		if got := w.Header().Get("WWW-Authenticate"); w.Code != c.Guard.Status || !strings.Contains(got, `error="`+c.Guard.Challenge+`"`) {
-			t.Error(c.Code, w.Code, got)
-		}
-	})
+	}
 }
 
 type codeCase struct {

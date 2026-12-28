@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	"go.zitadel.com/auth/failure"
-	"go.zitadel.com/auth/internal/vectors"
 	"go.zitadel.com/auth/session"
 )
 
@@ -36,8 +35,20 @@ func me(t *testing.T, z *zitadel) (*session.ZitadelMe, map[string]read) {
 
 func TestMeReadVectors(t *testing.T) {
 	t.Parallel()
-	var v struct{ MeReads map[string]string }
-	vectors.Load(t, "hosted.json", &v)
+	v := struct{ MeReads map[string]string }{
+		MeReads: map[string]string{
+			"profile":        "/api/v1/projects/abc/users/me",
+			"userSchema":     "/api/v1/projects/abc/users/me/schema",
+			"sessionDetails": "/api/v1/projects/abc/sessions/me",
+			"sessions":       "/api/v1/projects/abc/users/me/sessions",
+			"passkeys":       "/api/v1/projects/abc/users/me/passkeys",
+			"identityLinks":  "/api/v1/projects/abc/users/me/identity_links",
+			"consents":       "/api/v1/projects/abc/users/me/consents",
+			"passwordState":  "/api/v1/projects/abc/users/me/password",
+			"accessTokens":   "/api/v1/platform/users/me/personal_access_tokens",
+			"teams":          "/api/v1/projects/abc/users/me/teams",
+		},
+	}
 	z := &zitadel{}
 	_, reads := me(t, z)
 	if len(v.MeReads) != len(reads) {

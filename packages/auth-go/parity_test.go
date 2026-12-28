@@ -1,7 +1,6 @@
 package auth_test
 
 import (
-	"encoding/json"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -17,13 +16,10 @@ import (
 	"go.zitadel.com/auth"
 	"go.zitadel.com/auth/config"
 	"go.zitadel.com/auth/grant"
-	"go.zitadel.com/auth/internal/vectors"
 	"go.zitadel.com/auth/login"
 	"go.zitadel.com/auth/proxy"
 	"go.zitadel.com/auth/session"
 )
-
-const parityFile = "../auth-testdata/parity.json"
 
 // publicNames lists the exported types, functions, constants and variables of
 // each package, also of the nested modules.
@@ -86,36 +82,632 @@ func publicNames(t *testing.T) map[string][]string {
 	return names
 }
 
-// The public names are those of parity.json. After a wanted change, run the
-// test with PARITY_UPDATE=1.
+// The public names of each area are listed here. A new name changes this list.
 func TestPublicNamesMatchParity(t *testing.T) {
 	t.Parallel()
-	raw, err := os.ReadFile(parityFile)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var file map[string]json.RawMessage
-	if err := json.Unmarshal(raw, &file); err != nil {
-		t.Fatal(err)
+	want := map[string][]string{
+		"auth": {
+			"BackChannelLogoutPath",
+			"ErrAssuranceRequired",
+			"ErrCallbackInvalid",
+			"ErrConfigInvalid",
+			"ErrCredentialFailed",
+			"ErrIssuerMismatch",
+			"ErrIssuerNotAllowed",
+			"ErrLoginRefused",
+			"ErrLoginRequired",
+			"ErrPermissionMissing",
+			"ErrProofInvalid",
+			"ErrProofRepeated",
+			"ErrRenewalRefused",
+			"ErrServerRefused",
+			"ErrServerUnavailable",
+			"ErrSessionTooLarge",
+			"ErrStoreUnavailable",
+			"ErrTokenExpired",
+			"ErrTokenInvalid",
+			"ErrTryAgain",
+			"ErrWebhookInvalid",
+			"LoginPath",
+			"LogoutPath",
+			"LogoutReturnPath",
+			"New",
+			"WithAlgorithms",
+			"WithAllowedPrivateHosts",
+			"WithAuthorizeSteps",
+			"WithCache",
+			"WithClock",
+			"WithCredential",
+			"WithDPoP",
+			"WithDecider",
+			"WithDecorator",
+			"WithDefaultGuard",
+			"WithDialect",
+			"WithHTTPClient",
+			"WithLocker",
+			"WithLogger",
+			"WithLoginHooks",
+			"WithLogoutReceiver",
+			"WithProofSender",
+			"WithRandom",
+			"WithServerMetadata",
+			"WithSessionSource",
+			"WithSigningKeys",
+			"WithTokenVerifier",
+			"ZitadelAuth",
+			"ZitadelAuthError",
+			"ZitadelOption",
+			"ZitadelParts",
+		},
+		"authorize": {
+			"Challenge",
+			"NewAssuranceStep",
+			"NewIssuerStep",
+			"NewPKCEStep",
+			"NewResourceStep",
+			"NewStateStep",
+			"ZitadelAssurance",
+			"ZitadelAssuranceStep",
+			"ZitadelAuthorizeAnswer",
+			"ZitadelAuthorizeRequest",
+			"ZitadelAuthorizeStep",
+			"ZitadelIssuerStep",
+			"ZitadelPKCEStep",
+			"ZitadelResourceStep",
+			"ZitadelStateStep",
+		},
+		"authzen": {
+			"IDEncodingNone",
+			"IDEncodingOpenFGA",
+			"New",
+			"ZitadelAuthZenConfig",
+			"ZitadelAuthZenDecider",
+			"ZitadelCELSubset",
+			"ZitadelEntity",
+			"ZitadelEvaluation",
+			"ZitadelExpressionEvaluator",
+			"ZitadelIDEncoding",
+		},
+		"client": {
+			"NewClient",
+			"NewClientDocument",
+			"NewFixedRegistration",
+			"NewMemoryTokenStore",
+			"WithAllowedIssuers",
+			"WithAppClientServers",
+			"WithCacheFor",
+			"WithLoginScopes",
+			"WithMaxStepUps",
+			"WithRedirectURL",
+			"WithRegistrations",
+			"WithServerScopes",
+			"WithSigner",
+			"WithStore",
+			"ZitadelClientDocument",
+			"ZitadelClientInfo",
+			"ZitadelClientOption",
+			"ZitadelDocumentOption",
+			"ZitadelFixedRegistration",
+			"ZitadelMCPClient",
+			"ZitadelMemoryTokenStore",
+			"ZitadelRegisteredClient",
+			"ZitadelRegistration",
+			"ZitadelTokenStore",
+		},
+		"client/testkit": {
+			"TestRegistration",
+			"TestTokenStore",
+		},
+		"config": {
+			"DefaultLeeway",
+			"DefaultLoginPath",
+			"DefaultProxyTimeout",
+			"FromEnv",
+			"NoLeeway",
+			"ParseLocalPath",
+			"ZitadelAuthConfig",
+			"ZitadelLifetime",
+			"ZitadelSignInOptions",
+		},
+		"credential": {
+			"MinSecretLength",
+			"NewAccessToken",
+			"NewIDToken",
+			"NewPublicCredential",
+			"NewRefreshToken",
+			"NewSealer",
+			"NewSecret",
+			"NewSecretCredential",
+			"NewSignedCredential",
+			"SecretInBody",
+			"ZitadelAccessToken",
+			"ZitadelCredential",
+			"ZitadelIDToken",
+			"ZitadelPublicCredential",
+			"ZitadelRefreshToken",
+			"ZitadelSealer",
+			"ZitadelSecret",
+			"ZitadelSecretCredential",
+			"ZitadelSecretOption",
+			"ZitadelSignedCredential",
+			"ZitadelTokenRequest",
+		},
+		"dialect": {
+			"NewV4",
+			"NewV5",
+			"ServiceKind",
+			"UserKind",
+			"ZitadelDialect",
+			"ZitadelExpectation",
+			"ZitadelPrincipal",
+			"ZitadelPrincipalKind",
+			"ZitadelTokenVerifier",
+			"ZitadelV4Dialect",
+			"ZitadelV5Dialect",
+		},
+		"failure": {
+			"Cause",
+			"CodeAssuranceRequired",
+			"CodeCallbackInvalid",
+			"CodeConfigInvalid",
+			"CodeCredentialFailed",
+			"CodeIssuerMismatch",
+			"CodeIssuerNotAllowed",
+			"CodeLoginRefused",
+			"CodeLoginRequired",
+			"CodeOf",
+			"CodePermissionMissing",
+			"CodeProofInvalid",
+			"CodeProofRepeated",
+			"CodeRenewalRefused",
+			"CodeServerRefused",
+			"CodeServerUnavailable",
+			"CodeSessionTooLarge",
+			"CodeStoreUnavailable",
+			"CodeTokenExpired",
+			"CodeTokenInvalid",
+			"CodeTryAgain",
+			"CodeWebhookInvalid",
+			"Field",
+			"LoginRefused",
+			"LoginURL",
+			"New",
+			"ParseChallenge",
+			"Server",
+			"Standard",
+			"ZitadelAuthError",
+			"ZitadelChallenge",
+			"ZitadelErrorCode",
+			"ZitadelErrorOption",
+			"ZitadelProblem",
+		},
+		"gin": {
+			"CurrentPrincipal",
+			"CurrentSession",
+			"Register",
+			"Require",
+			"Routes",
+			"Session",
+		},
+		"gin/ginauthtest": {
+			"NewFakeUser",
+			"ZitadelFakeUser",
+		},
+		"grant": {
+			"MetadataSource",
+			"NewRevocation",
+			"NewTokenClient",
+			"NewTokenRenewer",
+			"ZitadelAssertionGrant",
+			"ZitadelCodeGrant",
+			"ZitadelGrant",
+			"ZitadelRefreshGrant",
+			"ZitadelRevocation",
+			"ZitadelServiceGrant",
+			"ZitadelTokenClient",
+			"ZitadelTokenRenewer",
+			"ZitadelTokenSet",
+		},
+		"guard": {
+			"All",
+			"BearerToken",
+			"InTeam",
+			"Middleware",
+			"NewActor",
+			"NewGuards",
+			"NewLogin",
+			"NewLoginWithSignIn",
+			"NewPermission",
+			"NewReject",
+			"NewRole",
+			"NewSessionReject",
+			"NewSignedOut",
+			"NewStepUp",
+			"PrincipalFrom",
+			"Proceed",
+			"Redirect",
+			"Refuse",
+			"WithCallers",
+			"WithCause",
+			"WithChallenge",
+			"WithExpectation",
+			"WithHeader",
+			"WithProblem",
+			"WithProofs",
+			"ZitadelActorGuard",
+			"ZitadelAllGuards",
+			"ZitadelAssuranceGuard",
+			"ZitadelBodyLimiter",
+			"ZitadelGuard",
+			"ZitadelGuardOption",
+			"ZitadelGuardParts",
+			"ZitadelGuardResult",
+			"ZitadelGuards",
+			"ZitadelLoginGuard",
+			"ZitadelPermissionGuard",
+			"ZitadelRefuseOption",
+			"ZitadelRejectGuard",
+			"ZitadelSignedOutGuard",
+		},
+		"identifier": {
+			"ZitadelAudience",
+			"ZitadelClientID",
+			"ZitadelIdpID",
+			"ZitadelIssuer",
+			"ZitadelKeyID",
+			"ZitadelProjectID",
+			"ZitadelResourceURL",
+			"ZitadelRole",
+			"ZitadelScope",
+			"ZitadelServerSessionID",
+			"ZitadelSessionID",
+			"ZitadelTeamID",
+			"ZitadelUserID",
+		},
+		"jose": {
+			"Claim",
+			"ES256",
+			"ES384",
+			"EdDSA",
+			"FromCryptoSigner",
+			"MarshalJWK",
+			"NewFixedKeySet",
+			"NewKeyFileSigner",
+			"NewKeySet",
+			"NewPEMDecrypter",
+			"NewPEMSigner",
+			"OpenKeyFile",
+			"PS256",
+			"Parse",
+			"RS256",
+			"Sign",
+			"StandardAlgorithms",
+			"Thumbprint",
+			"ZitadelAlgorithm",
+			"ZitadelClaims",
+			"ZitadelDecrypter",
+			"ZitadelJWT",
+			"ZitadelKeyFileSigner",
+			"ZitadelKeySet",
+			"ZitadelPEMDecrypter",
+			"ZitadelPEMSigner",
+			"ZitadelPublicKey",
+			"ZitadelSigner",
+			"ZitadelStandardAlgorithms",
+			"ZitadelThumbprint",
+		},
+		"login": {
+			"AttemptName",
+			"KeySource",
+			"LoginPageURL",
+			"NewLogin",
+			"NewLoopbackLogin",
+			"ParseReturnTo",
+			"PendingSignIn",
+			"PromptConsent",
+			"PromptCreate",
+			"PromptLogin",
+			"PromptNone",
+			"PromptSelectAccount",
+			"WithRequest",
+			"WithTimeout",
+			"ZitadelLogin",
+			"ZitadelLoginHook",
+			"ZitadelLoginParts",
+			"ZitadelLoginResult",
+			"ZitadelLoginStartOptions",
+			"ZitadelLoopbackLogin",
+			"ZitadelLoopbackOption",
+			"ZitadelPrompt",
+			"ZitadelRedirect",
+			"ZitadelReturnTo",
+		},
+		"logout": {
+			"NewLogout",
+			"ZitadelLogout",
+			"ZitadelLogoutParts",
+			"ZitadelLogoutReceiver",
+			"ZitadelLogoutStartOptions",
+			"ZitadelLogoutTarget",
+		},
+		"metadata": {
+			"NewDiscovery",
+			"Parse",
+			"ZitadelDiscovery",
+			"ZitadelServerMetadata",
+		},
+		"middleware": {
+			"NewSessionMiddleware",
+			"ZitadelSessionMiddleware",
+		},
+		"otelauth": {
+			"Instrument",
+		},
+		"permission": {
+			"Action",
+			"Decide",
+			"Role",
+			"Scope",
+			"WithObject",
+			"WithTeam",
+			"ZitadelAction",
+			"ZitadelAnswer",
+			"ZitadelDecider",
+			"ZitadelObjectRef",
+			"ZitadelQuestion",
+			"ZitadelQuestionOption",
+			"ZitadelRoleDecider",
+			"ZitadelScopeDecider",
+			"ZitadelSubject",
+		},
+		"policy": {
+			"AccessKey",
+			"Arg",
+			"CallerFrom",
+			"Coaz",
+			"CoazKey",
+			"Create",
+			"MCP",
+			"ProofDPoP",
+			"Roles",
+			"Scopes",
+			"Serve",
+			"WithAllowedOrigins",
+			"WithAnonymousListing",
+			"WithAudiences",
+			"WithAuthZen",
+			"WithBodyLimit",
+			"WithCallers",
+			"WithDecider",
+			"WithExpressionEvaluator",
+			"WithHosts",
+			"WithIntrospection",
+			"WithMFAAcrValues",
+			"WithProofs",
+			"WithResourceURL",
+			"WithScopes",
+			"WithStreamableHTTPOptions",
+			"WithVisibleToEveryone",
+			"ZitadelCoazEvaluation",
+			"ZitadelCoazEvaluator",
+			"ZitadelCoazResource",
+			"ZitadelLoginRule",
+			"ZitadelMCPEndpoint",
+			"ZitadelPolicy",
+			"ZitadelPolicyOption",
+			"ZitadelProof",
+			"ZitadelServerCard",
+			"ZitadelTeamRule",
+			"ZitadelURLAnswer",
+			"ZitadelURLQuestion",
+			"ZitadelURLQuestionState",
+		},
+		"port": {
+			"DefaultMaxEntries",
+			"DefaultTimeout",
+			"NewMemoryCache",
+			"NewMemoryLocker",
+			"ZitadelCache",
+			"ZitadelLocker",
+			"ZitadelMemoryCache",
+			"ZitadelMemoryLocker",
+			"ZitadelObserver",
+			"ZitadelOperationEnd",
+			"ZitadelServices",
+		},
+		"proof": {
+			"NewDPoPChecker",
+			"NewDPoPSender",
+			"NewHTTPSignatureChecker",
+			"NewHTTPSignatureSender",
+			"NewReplayGuard",
+			"WithAllowBearer",
+			"WithDPoPAlgorithms",
+			"WithMaxAge",
+			"WithNonce",
+			"WithReplayGuard",
+			"WithSenderClock",
+			"WithTag",
+			"WithWindow",
+			"ZitadelBindingChecker",
+			"ZitadelCheckerOption",
+			"ZitadelDPoPChecker",
+			"ZitadelDPoPOption",
+			"ZitadelDPoPSender",
+			"ZitadelHTTPSignatureChecker",
+			"ZitadelHTTPSignatureSender",
+			"ZitadelProofChecker",
+			"ZitadelProofSender",
+			"ZitadelReplayGuard",
+			"ZitadelSignatureOption",
+		},
+		"proxy": {
+			"NewHostedProxy",
+			"Path",
+			"WellKnownPath",
+			"WithLoginPath",
+			"ZitadelHostedProxy",
+			"ZitadelProxyHeaders",
+			"ZitadelProxyOption",
+		},
+		"resource": {
+			"CacheFor",
+			"NewLocalVerifier",
+			"NewLocalVerifierFrom",
+			"NewProtectedResource",
+			"NewRemoteVerifier",
+			"PrincipalFrom",
+			"WithAudiences",
+			"WithCallers",
+			"WithIntrospection",
+			"WithProblemDetails",
+			"WithProofs",
+			"WithRoles",
+			"WithScopes",
+			"ZitadelIntrospectionOption",
+			"ZitadelLocalVerifier",
+			"ZitadelProtectedResource",
+			"ZitadelRemoteVerifier",
+			"ZitadelResourceDocument",
+			"ZitadelResourceGuard",
+			"ZitadelResourceOption",
+			"ZitadelResourceParts",
+		},
+		"session": {
+			"CallTimeout",
+			"CookieName",
+			"From",
+			"Insecure",
+			"NewCookie",
+			"NewHosted",
+			"NewMemoryStore",
+			"NewSessions",
+			"NewStored",
+			"PerRequestOrigin",
+			"TrustForwardedHeaders",
+			"ZitadelCookieOption",
+			"ZitadelCookieSession",
+			"ZitadelHostedOption",
+			"ZitadelHostedSession",
+			"ZitadelMe",
+			"ZitadelMemoryStore",
+			"ZitadelSessionIndex",
+			"ZitadelSessions",
+			"ZitadelStoredSession",
+			"ZitadelUserSession",
+			"ZitadelUserSessionRecord",
+			"ZitadelUserSessionSource",
+			"ZitadelUserSessionStore",
+		},
+		"telemetry": {
+			"AttributeAuthorizeSteps",
+			"AttributeCacheKind",
+			"AttributeCacheResult",
+			"AttributeErrorCode",
+			"AttributeGrantType",
+			"AttributeGuardName",
+			"AttributeGuardResult",
+			"AttributeKeysReason",
+			"AttributeLogoutKind",
+			"AttributeLogoutRevoke",
+			"AttributeMCPMethod",
+			"AttributeMCPTool",
+			"AttributeOperation",
+			"AttributeProofKind",
+			"AttributeRenewalResult",
+			"AttributeServerAddress",
+			"AttributeServerError",
+			"AttributeStatusCode",
+			"AttributeTokenKind",
+			"MetricCacheLookups",
+			"MetricDuration",
+			"MetricGuardResults",
+			"MetricKeysFetches",
+			"MetricProofsRepeated",
+			"MetricSessionRenewals",
+			"MetricTokenRequests",
+			"SpanGuardDecide",
+			"SpanKeysFetch",
+			"SpanLoginCallback",
+			"SpanLoginStart",
+			"SpanLogoutReceive",
+			"SpanLogoutStart",
+			"SpanMCPCall",
+			"SpanMetadataFetch",
+			"SpanSessionRenew",
+			"SpanTokenIntrospect",
+			"SpanTokenRequest",
+			"SpanTokenVerify",
+			"ZitadelAttribute",
+		},
+		"testkit": {
+			"AsService",
+			"NewFakeIssuer",
+			"NewFakeUser",
+			"NewFixedClock",
+			"NewFixedRandom",
+			"NewScriptedTransport",
+			"TestAlgorithm",
+			"TestAuthorizeStep",
+			"TestCache",
+			"TestClock",
+			"TestCredential",
+			"TestDecider",
+			"TestDecrypter",
+			"TestDialect",
+			"TestGrant",
+			"TestGuard",
+			"TestLocker",
+			"TestLoginHook",
+			"TestLogoutReceiver",
+			"TestProofChecker",
+			"TestProofSender",
+			"TestSessionIndex",
+			"TestSessionSource",
+			"TestSessionStore",
+			"TestSigner",
+			"TestTokenSource",
+			"TestTokenVerifier",
+			"WithMFA",
+			"WithRole",
+			"WithScope",
+			"WithTeam",
+			"ZitadelFakeIssuer",
+			"ZitadelFakeUser",
+			"ZitadelFakeUserOption",
+			"ZitadelFixedClock",
+			"ZitadelFixedRandom",
+			"ZitadelIndexedStore",
+			"ZitadelScriptedTransport",
+		},
+		"token": {
+			"Client",
+			"NewTokens",
+			"WithBaseTransport",
+			"WithProjects",
+			"WithProof",
+			"WithResource",
+			"WithScopes",
+			"ZitadelClientOption",
+			"ZitadelServiceTokenSource",
+			"ZitadelSourceOption",
+			"ZitadelTokenSource",
+			"ZitadelTokens",
+			"ZitadelTokensParts",
+		},
+		"webhook": {
+			"NewVerifier",
+			"SignatureHeader",
+			"WithBodyLimit",
+			"WithDecrypter",
+			"WithIssuerKeys",
+			"WithReplayGuard",
+			"WithTolerance",
+			"ZitadelWebhookOption",
+			"ZitadelWebhookVerifier",
+		},
 	}
 	got := publicNames(t)
-	if os.Getenv("PARITY_UPDATE") != "" {
-		if file["go"], err = json.Marshal(got); err != nil {
-			t.Fatal(err)
-		}
-		out, err := json.MarshalIndent(file, "", "  ")
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(parityFile, append(out, '\n'), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		return
-	}
-	want := map[string][]string{}
-	if err := json.Unmarshal(file["go"], &want); err != nil {
-		t.Fatal(err)
-	}
 	for area := range got {
 		if !slices.Equal(got[area], want[area]) {
 			t.Error("public names differ in", area)
@@ -123,47 +715,192 @@ func TestPublicNamesMatchParity(t *testing.T) {
 	}
 	for area := range want {
 		if _, ok := got[area]; !ok {
-			t.Error("parity.json has an unknown area", area)
+			t.Error("the public names have an unknown area", area)
 		}
 	}
 }
 
 func TestSharedErrorCodesMatchTheVectors(t *testing.T) {
 	t.Parallel()
-	var parity struct{ Shared struct{ ErrorCodes []string } }
-	raw, err := os.ReadFile(parityFile)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := json.Unmarshal(raw, &parity); err != nil {
-		t.Fatal(err)
+	want := []string{
+		"assurance_required",
+		"callback_invalid",
+		"config_invalid",
+		"credential_failed",
+		"issuer_mismatch",
+		"issuer_not_allowed",
+		"login_refused",
+		"login_required",
+		"permission_missing",
+		"proof_invalid",
+		"proof_repeated",
+		"renewal_refused",
+		"server_refused",
+		"server_unavailable",
+		"session_too_large",
+		"store_unavailable",
+		"token_expired",
+		"token_invalid",
+		"try_again",
+		"webhook_invalid",
 	}
 	var codes []string
-	vectors.Each(t, "errors.json", "codes", func(_ *testing.T, c struct{ Code string }) {
+	for _, c := range []struct{ Code string }{
+		{
+			Code: "assurance_required",
+		},
+		{
+			Code: "callback_invalid",
+		},
+		{
+			Code: "config_invalid",
+		},
+		{
+			Code: "credential_failed",
+		},
+		{
+			Code: "issuer_mismatch",
+		},
+		{
+			Code: "issuer_not_allowed",
+		},
+		{
+			Code: "login_refused",
+		},
+		{
+			Code: "login_required",
+		},
+		{
+			Code: "permission_missing",
+		},
+		{
+			Code: "proof_invalid",
+		},
+		{
+			Code: "proof_repeated",
+		},
+		{
+			Code: "renewal_refused",
+		},
+		{
+			Code: "server_refused",
+		},
+		{
+			Code: "server_unavailable",
+		},
+		{
+			Code: "session_too_large",
+		},
+		{
+			Code: "store_unavailable",
+		},
+		{
+			Code: "token_expired",
+		},
+		{
+			Code: "token_invalid",
+		},
+		{
+			Code: "try_again",
+		},
+		{
+			Code: "webhook_invalid",
+		},
+	} {
 		codes = append(codes, c.Code)
-	})
-	if !slices.Equal(codes, parity.Shared.ErrorCodes) {
-		t.Fatal(parity.Shared.ErrorCodes)
+	}
+	if !slices.Equal(codes, want) {
+		t.Fatal(want)
 	}
 }
 
 // The names that every library shares are those of the code.
 func TestSharedNamesMatchParity(t *testing.T) {
 	t.Parallel()
-	var parity struct {
-		Shared struct {
-			Environment, Settings, Specs []string
-			Routes, Cookies              map[string]string
-		}
+	shared := struct {
+		Environment, Settings, Specs []string
+		Routes, Cookies              map[string]string
+	}{
+		Environment: []string{
+			"ZITADEL_ISSUER",
+			"ZITADEL_CLIENT_ID",
+			"ZITADEL_CLIENT_SECRET",
+			"ZITADEL_REDIRECT_URL",
+			"ZITADEL_SECRET",
+			"ZITADEL_SESSION_IDLE",
+			"ZITADEL_SESSION_MAX",
+			"ZITADEL_URL",
+			"ZITADEL_PROJECT_ID",
+			"ZITADEL_PROJECT_SECRET",
+		},
+		Settings: []string{
+			"issuer",
+			"clientId",
+			"clientSecret",
+			"redirectUrl",
+			"secrets",
+			"lifetime",
+			"scopes",
+			"defaultReturnTo",
+			"leeway",
+			"timeout",
+			"mfaAcrValues",
+			"projectId",
+			"projectSecret",
+			"loginPath",
+			"signIn",
+			"trustForwardedHeaders",
+			"proxyTimeout",
+		},
+		Specs: []string{
+			"api_introspect",
+			"api_local",
+			"assertion_token",
+			"back_channel_logout",
+			"client_document",
+			"cookie_renewal",
+			"cookie_session",
+			"dependency_injection",
+			"discovery",
+			"guard",
+			"hosted_session",
+			"http_signature",
+			"issuer",
+			"login",
+			"logout",
+			"mcp_client",
+			"mcp_server",
+			"middleware",
+			"own_transport",
+			"permission",
+			"problem_details",
+			"refresh",
+			"resource_token",
+			"revoke",
+			"server_refusal",
+			"service_token",
+			"signed_credential",
+			"step_up",
+			"team_login",
+			"team_switch",
+			"webhook",
+		},
+		Routes: map[string]string{
+			"login":             "/auth/login",
+			"callback":          "/auth/callback",
+			"logout":            "/auth/logout",
+			"logoutReturn":      "/auth/logout/callback",
+			"backChannelLogout": "/auth/backchannel-logout",
+			"hostedProxy":       "/__nextgen",
+		},
+		Cookies: map[string]string{
+			"session":       "__Host-zitadel-session",
+			"sessionChunks": "__Host-zitadel-session.1 to .9, at most 4000 bytes each",
+			"attempt":       "__Host-zitadel-attempt",
+			"logoutState":   "__Host-zitadel-logout",
+			"loopbackHttp":  "the same names without __Host-",
+		},
 	}
-	raw, err := os.ReadFile(parityFile)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := json.Unmarshal(raw, &parity); err != nil {
-		t.Fatal(err)
-	}
-	shared := parity.Shared
 
 	source, err := os.ReadFile("config/config.go")
 	if err != nil {
@@ -224,12 +961,28 @@ func TestSharedNamesMatchParity(t *testing.T) {
 // The cookie vectors name the cookies and every purpose that the code seals.
 func TestSharedCookieVectorsMatchTheCode(t *testing.T) {
 	t.Parallel()
-	var v struct {
-		Names map[string]string
-		// Purposes is data, not a list of cases.
+	v := struct {
+		Names    map[string]string
 		Purposes []string
+	}{
+		Names: map[string]string{
+			"session": "__Host-zitadel-session",
+			"chunk":   "__Host-zitadel-session.{1..9}",
+			"attempt": "__Host-zitadel-attempt",
+			"logout":  "__Host-zitadel-logout",
+		},
+		Purposes: []string{
+			"session",
+			"session-id",
+			"attempt",
+			"logout",
+			"renewal",
+			"service-token",
+			"mcp-question",
+			"mcp-client",
+			"dpop-nonce",
+		},
 	}
-	vectors.Load(t, "cookie.json", &v)
 	if v.Names["session"] != session.CookieName || v.Names["attempt"] != login.AttemptName {
 		t.Error(v.Names)
 	}

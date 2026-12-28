@@ -8,6 +8,105 @@ namespace Zitadel.Auth.Tests;
 
 public class CoazTest
 {
+    private static JsonObject CoazData => JsonNode.Parse("""
+    {
+      "token": {
+        "sub": "ada",
+        "aud": [
+          "x"
+        ]
+      },
+      "params": {
+        "name": "refund",
+        "arguments": {
+          "invoiceId": "7",
+          "amount": 2
+        }
+      },
+      "expressions": [
+        {
+          "expression": "token.sub",
+          "value": "ada"
+        },
+        {
+          "expression": "params.arguments.invoiceId",
+          "value": "7"
+        },
+        {
+          "expression": "params.arguments.amount",
+          "value": 2
+        },
+        {
+          "expression": "params.name",
+          "value": "refund"
+        },
+        {
+          "expression": "'text'",
+          "value": "text"
+        },
+        {
+          "expression": "12",
+          "value": 12
+        },
+        {
+          "expression": "true",
+          "value": true
+        },
+        {
+          "expression": "token.?client_id",
+          "absent": true
+        }
+      ],
+      "refused": [
+        "token.client_id",
+        "size(token.sub)",
+        "token.sub + 'a'",
+        "other.x",
+        "token",
+        "params.arguments.invoiceId.more"
+      ],
+      "mapping": {
+        "net.openid.authzen/coaz-mcp": {
+          "evaluation": {
+            "subject": {
+              "type": "identity",
+              "id": "$token.sub"
+            },
+            "action": {
+              "name": "can_refund"
+            },
+            "resource": {
+              "type": "invoice",
+              "id": "$params.arguments.invoiceId"
+            },
+            "context": {
+              "agent": "$token.?nothing",
+              "amount": "$params.arguments.amount",
+              "literal": "$$5"
+            }
+          }
+        }
+      },
+      "evaluation": {
+        "subject": {
+          "type": "identity",
+          "id": "ada"
+        },
+        "action": {
+          "name": "can_refund"
+        },
+        "resource": {
+          "type": "invoice",
+          "id": "7"
+        },
+        "context": {
+          "amount": 2,
+          "literal": "$5"
+        }
+      }
+    }
+    """)!.AsObject();
+
     private static (McpGate Gate, McpDecider Decider) Policy(FakeMcpServer server, Func<ZitadelEvaluation, int, IReadOnlyList<ZitadelEvaluation>, bool>? allow = null,
         Func<ZitadelMcpEndpointOptions, ZitadelMcpEndpointOptions>? change = null)
     {
@@ -207,7 +306,7 @@ public class CoazTest
     [Fact]
     public void CoazVectors()
     {
-        var file = Vectors.Load("coaz");
+        var file = CoazData;
         (bool Present, JsonNode? Value) Run(string expression) =>
             ZitadelCelSubset.Instance.Evaluate($"${expression}", file["token"], file["params"]);
         var cases = file["expressions"]!.AsArray();
@@ -219,13 +318,11 @@ public class CoazTest
             var absent = one["absent"]?.GetValue<bool>() ?? false;
             Assert.True(present != absent, expression);
             if (!absent) Assert.True(JsonNode.DeepEquals(one["value"], value), $"{expression}: {value?.ToJsonString()}");
-            Ran.Case("coaz", "expressions", index);
         }
         var refused = file["refused"].Texts();
         for (var index = 0; index < refused.Count; index++)
         {
             Assert.ThrowsAny<Exception>(() => Run(refused[index]));
-            Ran.Case("coaz", "refused", index);
         }
     }
 
@@ -243,7 +340,7 @@ public class CoazTest
     public async Task CoazMappingVectors()
     {
         const string url = "https://mcp.example.com/mcp";
-        var file = Vectors.Load("coaz");
+        var file = CoazData;
         var issuer = new ZitadelFakeIssuer();
         var server = new FakeMcpServer();
         server.Tools.Add(("refund", file["mapping"]));
