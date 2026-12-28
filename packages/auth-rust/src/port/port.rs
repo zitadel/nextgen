@@ -510,7 +510,7 @@ impl ZitadelReqwestClient {
     }
 
     /// The largest answer that is read.
-    const LIMIT: usize = 2 * 1024 * 1024;
+    const LIMIT: usize = 1024 * 1024;
 
     /// A new client.
     pub fn new() -> Result<Self> {
