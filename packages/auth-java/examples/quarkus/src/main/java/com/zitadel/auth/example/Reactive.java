@@ -15,4 +15,11 @@ public class Reactive {
     public Uni<String> orders(@Context SecurityContext security) {
         return Uni.createFrom().item(ZitadelJaxRs.principal(security).orElseThrow().id().value());
     }
+
+    @GET
+    @Path("profile")
+    @Shop.SignedIn
+    public Uni<String> profile() {
+        return Uni.createFrom().failure(new AssertionError("A signed-out caller reached the resource"));
+    }
 }

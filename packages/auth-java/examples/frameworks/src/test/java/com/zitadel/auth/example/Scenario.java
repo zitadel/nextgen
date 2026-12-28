@@ -94,6 +94,17 @@ public final class Scenario {
         assertNeverOnAnEventLoop();
     }
 
+    /** Refusals of guarded resource methods, several times, as each one ends the request of its own thread. */
+    public void refused(int port, String api, String page) throws IOException, InterruptedException {
+        for (int i = 0; i < 5; i++) {
+            assertEquals(401, send(to(port, api)).statusCode());
+            assertEquals(401, send(to(port, api).header("authorization", "Bearer a.b.c")).statusCode());
+            var redirect = send(to(port, page));
+            assertEquals(302, redirect.statusCode(), redirect.body());
+            assertTrue(redirect.headers().firstValue("set-cookie").isPresent());
+        }
+    }
+
     private void assertNeverOnAnEventLoop() {
         assertTrue(!threads.isEmpty() && threads.stream().noneMatch(name -> name.contains("eventloop")),
                 threads.toString());
@@ -126,6 +137,9 @@ public final class Scenario {
         assertEquals(200, orders.statusCode());
         assertEquals("ada", orders.body());
 
+        // The token of the request decides an API call, also with the cookies of another user.
+        var both = send(to(port, "/orders").header("authorization", "Bearer " + token).header("cookie", pairs(done)));
+        assertEquals("ada", both.body());
         var echo = send(to(port, "/echo").header("content-type", "text/plain")
                 .POST(HttpRequest.BodyPublishers.ofString("kept")));
         assertEquals("kept", echo.body());

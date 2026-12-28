@@ -17,6 +17,7 @@ class QuarkusAppTest {
     @Test
     void servesLoginAndProtectsResources() throws Exception {
         auth.scenario().call(url.getPort(), "/reactive");
+        auth.scenario().refused(url.getPort(), "/reactive", "/reactive/profile");
         auth.scenario().run(url.getPort());
     }
 }
