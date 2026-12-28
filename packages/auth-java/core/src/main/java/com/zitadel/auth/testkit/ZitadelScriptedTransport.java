@@ -10,10 +10,28 @@ import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
 
-/** Answers with the responses that a test queued, and keeps the requests. */
+/**
+ * Answers with the responses that a test queued, or sends to the transport that it wraps, and keeps the requests.
+ * It can break the next calls.
+ */
 public final class ZitadelScriptedTransport implements ZitadelHttp {
     private final Deque<ZitadelHttpResponse> answers = new ArrayDeque<>();
     private final List<ZitadelHttpRequest> requests = new ArrayList<>();
+
+    private final ZitadelHttp next;
+    private int failures;
+
+    public ZitadelScriptedTransport() {
+        this(null);
+    }
+
+    public ZitadelScriptedTransport(ZitadelHttp next) {
+        this.next = next;
+    }
+
+    public synchronized void failNext(int count) {
+        failures = count;
+    }
 
     public synchronized ZitadelScriptedTransport answer(ZitadelHttpResponse response) {
         answers.add(response);
@@ -27,10 +45,17 @@ public final class ZitadelScriptedTransport implements ZitadelHttp {
     @Override
     public synchronized ZitadelHttpResponse send(ZitadelHttpRequest request, Duration timeout) throws IOException {
         requests.add(request);
-        ZitadelHttpResponse next = answers.poll();
+        if (failures > 0) {
+            failures--;
+            throw new IOException("scripted network failure");
+        }
+        ZitadelHttpResponse queued = answers.poll();
+        if (queued != null) {
+            return queued;
+        }
         if (next == null) {
             throw new IOException("No answer is queued.");
         }
-        return next;
+        return next.send(request, timeout);
     }
 }
