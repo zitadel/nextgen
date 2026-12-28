@@ -584,10 +584,12 @@ class DpopTest {
         @Test
         void freesRoomWhenAProofExpires() {
             var one = limited(1, clock);
-            var alice = claims("alice", "web");
-            one.check(bound(sender, null), alice);
+            var later = new ZitadelDPoPSender(TestKeys.signer(), clock);
+            var bound = new ZitadelClaims(Map.of("cnf", Map.of("jkt", later.thumbprint()), "sub", "alice", "client_id",
+                    "web"));
+            one.check(bound(later, null), bound);
             clock.advance(java.time.Duration.ofSeconds(301));
-            one.check(bound(sender(AT + 301), null), alice);
+            one.check(bound(later, null), bound);
         }
 
         @Test

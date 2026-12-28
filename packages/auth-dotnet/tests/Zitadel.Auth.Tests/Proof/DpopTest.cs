@@ -458,9 +458,9 @@ public class DpopTest
     private static ZitadelClaims Bound => Claims(new JsonObject { ["jkt"] = Thumbprint });
 
     private static ZitadelDPoPChecker Checker(IZitadelClock? clock = null, IReadOnlyList<IZitadelAlgorithm>? algorithms = null,
-        ZitadelSealer? nonce = null, bool allowBearer = false) =>
+        ZitadelSealer? nonce = null, bool allowBearer = false, int maxProofsPerUser = 5000) =>
         new(new ZitadelReplayGuard(new ZitadelMemoryCache(clock: clock)), algorithms ?? [.. ZitadelStandardAlgorithms.All],
-            nonce: nonce, allowBearer: allowBearer, clock: clock);
+            nonce: nonce, allowBearer: allowBearer, clock: clock, maxProofsPerUser: maxProofsPerUser);
 
     // A fresh request with a valid proof of the key of this class.
     private static async Task<HttpRequestMessage> ProvenAsync(IZitadelClock? clock = null, string? nonce = null)
@@ -621,6 +621,9 @@ public class DpopTest
             public ValueTask PutAsync(string key, string value, TimeSpan life, CancellationToken cancellationToken = default) => default;
             public ValueTask<bool> AddIfAbsentAsync(string key, TimeSpan life, CancellationToken cancellationToken = default) =>
                 throw new InvalidOperationException("down");
+
+            public ValueTask<ZitadelAddOutcome> AddWithinLimitAsync(string key, TimeSpan life, ZitadelQuota quota, CancellationToken cancellationToken = default) =>
+                throw new InvalidOperationException("down");
         }
 
         [Fact]
@@ -629,6 +632,65 @@ public class DpopTest
             var checker = new ZitadelDPoPChecker(new ZitadelReplayGuard(new Down()), [.. ZitadelStandardAlgorithms.All]);
             var error = await RefusalAsync(checker.CheckAsync(await ProvenAsync(), Bound));
             Assert.Equal("store_unavailable", error.Code);
+        }
+    }
+
+    public class AUserHoldsALimitedNumberOfProofs
+    {
+        private static ZitadelClaims Of(string sub, string client) => new(new JsonObject
+        {
+            ["cnf"] = new JsonObject { ["jkt"] = Thumbprint },
+            ["sub"] = sub,
+            ["client_id"] = client,
+        }.Element());
+
+        [Fact]
+        public async Task RefusesTheNextProofOfThatUserAndClientOnly()
+        {
+            var one = Checker(maxProofsPerUser: 1);
+            var used = await ProvenAsync();
+            await one.CheckAsync(used, Of("alice", "web"));
+            var error = await RefusalAsync(one.CheckAsync(await ProvenAsync(), Of("alice", "web")));
+            Assert.Equal(("proof_limit_reached", 429), (error.Code, error.HttpStatus));
+            Assert.Equal("proof_repeated", (await RefusalAsync(one.CheckAsync(used, Of("alice", "web")))).Code);
+            await one.CheckAsync(await ProvenAsync(), Of("bob", "web"));
+            await one.CheckAsync(await ProvenAsync(), Of("alice", "cli"));
+        }
+
+        [Fact]
+        public async Task CountsTokensWithoutASubjectAgainstTheirKey()
+        {
+            var one = Checker(maxProofsPerUser: 1);
+            await one.CheckAsync(await ProvenAsync(), Bound);
+            Assert.Equal("proof_limit_reached", (await RefusalAsync(one.CheckAsync(await ProvenAsync(), Bound))).Code);
+            await one.CheckAsync(await ProvenAsync(), Of("alice", "web"));
+        }
+
+        [Fact]
+        public async Task DoesNotCountARefusedProof()
+        {
+            var one = Checker(maxProofsPerUser: 1);
+            var wrong = await ProvenAsync();
+            wrong.Method = HttpMethod.Put;
+            await RefusalAsync(one.CheckAsync(wrong, Of("alice", "web")));
+            await one.CheckAsync(await ProvenAsync(), Of("alice", "web"));
+        }
+
+        [Fact]
+        public async Task FreesRoomWhenAProofExpires()
+        {
+            var clock = Support.Clock(Start);
+            var one = Checker(clock, maxProofsPerUser: 1);
+            await one.CheckAsync(await ProvenAsync(clock), Of("alice", "web"));
+            clock.Advance(TimeSpan.FromSeconds(301));
+            await one.CheckAsync(await ProvenAsync(clock), Of("alice", "web"));
+        }
+
+        [Fact]
+        public void Holds5000ProofsByDefault()
+        {
+            Assert.Equal(5000, new ZitadelDPoPChecker(new ZitadelReplayGuard(new ZitadelMemoryCache())).MaxProofsPerUser);
+            Assert.Equal(7, Checker(maxProofsPerUser: 7).MaxProofsPerUser);
         }
     }
 
@@ -752,6 +814,12 @@ public class DpopTest
         [InlineData(null)]
         public void RefusesTheAlgorithm(string? name) =>
             Field("algorithms", () => new ZitadelDPoPChecker(Replay, name is null ? [] : [new Named(name)]));
+
+        [Theory]
+        [InlineData(0)]
+        [InlineData(-1)]
+        public void RefusesALimit(int limit) =>
+            Field("maxProofsPerUser", () => new ZitadelDPoPChecker(Replay, maxProofsPerUser: limit));
 
         [Fact]
         public void NeedsAReplayGuard() => Field("replayGuard", () => new ZitadelDPoPChecker(null!));

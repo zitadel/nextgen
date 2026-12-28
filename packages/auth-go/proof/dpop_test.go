@@ -695,6 +695,106 @@ func (brokenCache) AddIfAbsent(context.Context, string, time.Duration) (bool, er
 	return false, errors.New("down")
 }
 
+func (brokenCache) AddWithinLimit(context.Context, string, time.Duration, port.ZitadelQuota) (port.ZitadelAddOutcome, error) {
+	return "", errors.New("down")
+}
+
+// ownerCache keeps the owner of the last proof.
+type ownerCache struct {
+	port.ZitadelCache
+	owner *string
+}
+
+func (c ownerCache) AddWithinLimit(_ context.Context, _ string, _ time.Duration, quota port.ZitadelQuota) (port.ZitadelAddOutcome, error) {
+	*c.owner = quota.Owner
+	return port.OutcomeAdded, nil
+}
+
+func TestAUserHoldsALimitedNumberOfProofs(t *testing.T) {
+	t.Parallel()
+	now := time.Unix(1_700_000_000, 0)
+	clock := func() time.Time { return now }
+	sender := dpopSender(t, clock)
+	user := func(sub, client string) jose.ZitadelClaims {
+		claims := boundTo(string(sender.Thumbprint()))
+		claims["sub"], claims["client_id"] = sub, client
+		return claims
+	}
+	alice := user("alice", "web")
+	check := func(c *proof.ZitadelDPoPChecker, claims jose.ZitadelClaims) failure.ZitadelErrorCode {
+		_, err := c.Check(bound(t, sender, ""), claims)
+		return failure.CodeOf(err)
+	}
+	t.Run("refuses the next proof of that user and client only", func(t *testing.T) {
+		c := checker(t, clock, proof.WithMaxProofsPerUser(1))
+		used := bound(t, sender, "")
+		if _, err := c.Check(used, alice); err != nil {
+			t.Fatal(err)
+		}
+		if code := check(c, alice); code != failure.CodeProofLimitReached || code.HTTPStatus() != http.StatusTooManyRequests {
+			t.Error(code)
+		}
+		if _, err := c.Check(used, alice); !errors.Is(err, failure.CodeProofRepeated) {
+			t.Error(err)
+		}
+		for _, other := range []jose.ZitadelClaims{user("bob", "web"), user("alice", "cli")} {
+			if code := check(c, other); code != "" {
+				t.Error(code)
+			}
+		}
+	})
+	t.Run("counts tokens without a subject against their key", func(t *testing.T) {
+		c, claims := checker(t, clock, proof.WithMaxProofsPerUser(1)), boundTo(string(sender.Thumbprint()))
+		if first, next, other := check(c, claims), check(c, claims), check(c, alice); first != "" || next != failure.CodeProofLimitReached || other != "" {
+			t.Error(first, next, other)
+		}
+	})
+	t.Run("does not count a refused proof", func(t *testing.T) {
+		c := checker(t, clock, proof.WithMaxProofsPerUser(1))
+		wrong := bound(t, sender, "")
+		wrong.Method = http.MethodPut
+		if _, err := c.Check(wrong, alice); err == nil {
+			t.Fatal("another method")
+		}
+		if code := check(c, alice); code != "" {
+			t.Error(code)
+		}
+	})
+	t.Run("stores only the hash of the owner", func(t *testing.T) {
+		owner := ""
+		c, err := proof.NewDPoPChecker(proof.NewReplayGuard(ownerCache{owner: &owner}), clock)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if code := check(c, user("<a>&/é\u2028\b\x01\"\\", "")); code != "" {
+			t.Fatal(code)
+		}
+		sum := sha256.Sum256([]byte("[\"sub\",\"<a>&/é\u2028\\b\\u0001\\\"\\\\\",\"\"]"))
+		if owner != "zitadel:replay:owner:"+base64.RawURLEncoding.EncodeToString(sum[:]) {
+			t.Error(owner)
+		}
+	})
+}
+
+func TestAUserHoldsProofsUntilTheyExpire(t *testing.T) {
+	t.Parallel()
+	now := time.Unix(1_700_000_000, 0)
+	clock := func() time.Time { return now }
+	sender := dpopSender(t, clock)
+	claims := boundTo(string(sender.Thumbprint()))
+	c := checker(t, clock, proof.WithMaxProofsPerUser(1))
+	if _, err := c.Check(bound(t, sender, ""), claims); err != nil {
+		t.Fatal(err)
+	}
+	now = now.Add(301 * time.Second)
+	if _, err := c.Check(bound(t, sender, ""), claims); err != nil {
+		t.Fatal("no room", err)
+	}
+	if got, set := checker(t, clock).MaxProofsPerUser(), checker(t, clock, proof.WithMaxProofsPerUser(7)).MaxProofsPerUser(); got != 5000 || set != 7 {
+		t.Error(got, set)
+	}
+}
+
 func TestAProofWorksOnce(t *testing.T) {
 	t.Parallel()
 	now := time.Unix(1_700_000_000, 0)
@@ -798,12 +898,14 @@ func TestDPoPConfiguration(t *testing.T) {
 	t.Parallel()
 	replay := proof.NewReplayGuard(port.NewMemoryCache(time.Now, 1))
 	for name, opts := range map[string][]proof.ZitadelDPoPOption{
-		"wide window":   {proof.WithWindow(6 * time.Minute)},
-		"no window":     {proof.WithWindow(0)},
-		"none":          {proof.WithDPoPAlgorithms("none")},
-		"shared secret": {proof.WithDPoPAlgorithms("HS256")},
-		"no algorithm":  {proof.WithDPoPAlgorithms()},
-		"no sealer":     {proof.WithNonce(credential.ZitadelSealer{})},
+		"wide window":          {proof.WithWindow(6 * time.Minute)},
+		"no window":            {proof.WithWindow(0)},
+		"none":                 {proof.WithDPoPAlgorithms("none")},
+		"shared secret":        {proof.WithDPoPAlgorithms("HS256")},
+		"no algorithm":         {proof.WithDPoPAlgorithms()},
+		"no sealer":            {proof.WithNonce(credential.ZitadelSealer{})},
+		"a limit of no proofs": {proof.WithMaxProofsPerUser(0)},
+		"a negative limit":     {proof.WithMaxProofsPerUser(-1)},
 	} {
 		if _, err := proof.NewDPoPChecker(replay, time.Now, opts...); !errors.Is(err, failure.CodeConfigInvalid) {
 			t.Error(name, err)

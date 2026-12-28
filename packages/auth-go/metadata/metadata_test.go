@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"runtime"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -13,6 +15,7 @@ import (
 	"go.zitadel.com/auth/identifier"
 	"go.zitadel.com/auth/metadata"
 	"go.zitadel.com/auth/port"
+	"go.zitadel.com/auth/testkit"
 )
 
 func TestDiscoverCachesAndFallsBack(t *testing.T) {
@@ -135,6 +138,131 @@ func TestAServerThatIsDownIsNotARefusal(t *testing.T) {
 		d := metadata.NewDiscovery(server.Client(), port.NewMemoryCache(time.Now, 0), time.Now)
 		if _, err := d.Discover(t.Context(), identifier.ZitadelIssuer(server.URL)); !errors.Is(err, failure.CodeServerUnavailable) {
 			t.Fatal(down, err)
+		}
+	}
+}
+
+type oldCopy struct {
+	discovery *metadata.ZitadelDiscovery
+	issuer    identifier.ZitadelIssuer
+	clock     *testkit.ZitadelFixedClock
+	status    atomic.Int32
+	body      atomic.Pointer[string]
+	requests  atomic.Int32
+	hold      atomic.Pointer[chan struct{}]
+}
+
+func newOldCopy(t *testing.T) *oldCopy {
+	t.Helper()
+	o := &oldCopy{clock: testkit.NewFixedClock(time.Unix(1000, 0))}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		o.requests.Add(1)
+		if hold := o.hold.Load(); hold != nil {
+			<-*hold
+		}
+		w.WriteHeader(int(o.status.Load()))
+		_, _ = w.Write([]byte(*o.body.Load()))
+	}))
+	t.Cleanup(server.Close)
+	o.issuer = identifier.ZitadelIssuer(server.URL)
+	o.good()
+	o.discovery = metadata.NewDiscovery(server.Client(), port.NewMemoryCache(o.clock.Now, 0), o.clock.Now)
+	return o
+}
+
+func (o *oldCopy) answer(status int32, body string) {
+	o.status.Store(status)
+	o.body.Store(&body)
+}
+
+func (o *oldCopy) good() {
+	o.answer(http.StatusOK, fmt.Sprintf(`{"issuer":%q,"token_endpoint":%q}`, o.issuer, o.issuer+"/token"))
+}
+
+func expiredCopy(t *testing.T) *oldCopy {
+	t.Helper()
+	o := newOldCopy(t)
+	if _, err := o.discovery.Discover(t.Context(), o.issuer); err != nil {
+		t.Fatal(err)
+	}
+	o.clock.Advance(time.Hour + time.Second)
+	return o
+}
+
+func TestOldCopyOnTemporaryFailure(t *testing.T) {
+	t.Parallel()
+	for _, status := range []int32{http.StatusServiceUnavailable, http.StatusTooManyRequests} {
+		o := expiredCopy(t)
+		o.answer(status, "")
+		for _, wait := range []time.Duration{0, 29 * time.Second} {
+			o.clock.Advance(wait)
+			if _, err := o.discovery.Discover(t.Context(), o.issuer); err != nil {
+				t.Fatal(status, err)
+			}
+		}
+		if n := o.requests.Load(); n != 2 {
+			t.Fatal(status, n)
+		}
+		o.clock.Advance(time.Second)
+		o.good()
+		if _, err := o.discovery.Discover(t.Context(), o.issuer); err != nil || o.requests.Load() != 3 {
+			t.Fatal(status, err, o.requests.Load())
+		}
+	}
+}
+
+func TestOldCopyIsNotWaitedFor(t *testing.T) {
+	t.Parallel()
+	o := expiredCopy(t)
+	release := make(chan struct{})
+	o.hold.Store(&release)
+	first := make(chan error, 1)
+	go func() {
+		_, err := o.discovery.Discover(t.Context(), o.issuer)
+		first <- err
+	}()
+	for o.requests.Load() < 2 {
+		runtime.Gosched()
+	}
+	_, err := o.discovery.Discover(t.Context(), o.issuer)
+	close(release)
+	if err != nil || <-first != nil || o.requests.Load() != 2 {
+		t.Fatal(err, o.requests.Load())
+	}
+}
+
+func TestOldCopyIsDroppedOnAnInvalidAnswer(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		status int32
+		body   string
+		want   error
+	}{
+		"another issuer": {http.StatusOK, `{"issuer":"x"}`, failure.CodeIssuerMismatch},
+		"empty document": {http.StatusOK, `{}`, failure.CodeIssuerMismatch},
+		"no JSON":        {http.StatusOK, `<html>`, failure.CodeServerRefused},
+		"status 404":     {http.StatusNotFound, "", failure.CodeServerRefused},
+	} {
+		o := expiredCopy(t)
+		o.answer(c.status, c.body)
+		if _, err := o.discovery.Discover(t.Context(), o.issuer); !errors.Is(err, c.want) {
+			t.Error(name, err)
+		}
+		o.answer(http.StatusServiceUnavailable, "")
+		if _, err := o.discovery.Discover(t.Context(), o.issuer); !errors.Is(err, failure.CodeServerUnavailable) {
+			t.Error(name, err)
+		}
+	}
+}
+
+func TestNoOldCopyAfterADayOrAtTheFirstLoad(t *testing.T) {
+	t.Parallel()
+	late := expiredCopy(t)
+	late.clock.Advance(23 * time.Hour)
+	for _, o := range []*oldCopy{late, newOldCopy(t)} {
+		o.answer(http.StatusServiceUnavailable, "")
+		if _, err := o.discovery.Discover(t.Context(), o.issuer); !errors.Is(err, failure.CodeServerUnavailable) {
+			t.Error(err)
 		}
 	}
 }

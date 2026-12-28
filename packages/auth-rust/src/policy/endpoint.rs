@@ -31,9 +31,7 @@ use crate::failure::{
     Result, ZitadelAuthError, ZitadelChallenge, ZitadelErrorCode, ZitadelProblem,
 };
 use crate::guard::{ZitadelGuard, ZitadelGuardRequest, ZitadelGuardResult};
-use crate::identifier::{
-    ZitadelAudience, ZitadelResourceUrl, ZitadelRole, ZitadelScope, ZitadelUserId,
-};
+use crate::identifier::{ZitadelAudience, ZitadelResourceUrl, ZitadelRole, ZitadelScope};
 use crate::port::{BoxError, ZitadelBody};
 use crate::proof::ZitadelProofChecker;
 use crate::proof::binding::{self, Scheme};
@@ -476,7 +474,7 @@ impl http_body::Body for Closable {
 struct Session {
     server: Backend,
     /// The caller who opened it, or the first one with a token.
-    owner: Option<ZitadelUserId>,
+    owner: Option<String>,
     /// When a session without an owner was last used.
     seen: u64,
     /// The order of the last use. The lowest one is dropped first.
@@ -553,6 +551,19 @@ impl Sessions {
         self.open.insert(id.to_owned(), session);
         dropped
     }
+}
+
+/// Whose session it is: the issuer, the application and the user.
+fn owner_of(principal: &ZitadelPrincipal) -> String {
+    let claims = &principal.claims;
+    let client = claims.string("client_id").or_else(|| claims.string("azp"));
+    serde_json::json!([
+        principal.kind,
+        claims.string("iss"),
+        client,
+        principal.id.as_str()
+    ])
+    .to_string()
 }
 
 /// A request that passed the endpoint.
@@ -1933,9 +1944,9 @@ impl ZitadelMcpEndpoint {
             };
             let live = now.saturating_sub(session.seen) < SESSION_TIMEOUT;
             let allowed = match principal {
-                Some(p) if session.owner.is_some() => session.owner.as_ref() == Some(&p.id),
+                Some(p) if session.owner.is_some() => session.owner == Some(owner_of(p)),
                 Some(p) if live => {
-                    session.owner = Some(p.id.clone());
+                    session.owner = Some(owner_of(p));
                     streams = std::mem::take(&mut session.streams);
                     true
                 }
@@ -1980,7 +1991,7 @@ impl ZitadelMcpEndpoint {
         let now = self.inner.auth.services().unix_now();
         let session = Session {
             server,
-            owner: principal.map(|p| p.id.clone()),
+            owner: principal.map(owner_of),
             seen: if principal.is_some() { 0 } else { now },
             used: 0,
             streams: Vec::new(),

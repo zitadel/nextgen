@@ -161,8 +161,9 @@ private func refusal(_ http: any ZitadelHttpClient, _ issuer: String = "https://
         services.cache = cache
         let read = try await ZitadelDiscovery(services).discover(issuerURL)
         let stored = try #require(try await cache.get("zitadel:metadata:\(issuerURL)"))
-        #expect(stored == text)
-        #expect(try ZitadelServerMetadata.parse(try ZitadelJSON.parse(stored), issuer: issuerURL) == read)
+        let document = try #require(try ZitadelJSON.parse(stored).object?["document"])
+        #expect(document == (try ZitadelJSON.parse(text)))
+        #expect(try ZitadelServerMetadata.parse(document, issuer: issuerURL) == read)
     }
 }
 
@@ -180,5 +181,106 @@ private func refusal(_ http: any ZitadelHttpClient, _ issuer: String = "https://
     @Test func mapsANetworkFailure() async {
         struct Offline: Error {}
         #expect(await refusal(ZitadelClosureHttpClient { _ in throw Offline() }) == "server_unavailable")
+    }
+}
+
+private actor Server {
+    private(set) var requests = 0
+    private var next: @Sendable () async throws -> ZitadelHttpResponse = good
+
+    func answer(_ answer: @escaping @Sendable () async throws -> ZitadelHttpResponse) { next = answer }
+
+    func send() async throws -> ZitadelHttpResponse {
+        requests += 1
+        let answer = next
+        return try await answer()
+    }
+}
+
+private struct Offline: Error {}
+
+@Sendable private func good() async throws -> ZitadelHttpResponse {
+    ZitadelHttpResponse(
+        status: 200, body: Data("{\"issuer\":\"\(issuerURL)\",\"token_endpoint\":\"\(issuerURL)/token\"}".utf8))
+}
+
+private struct Found {
+    let server = Server()
+    let clock = ZitadelFixedClock()
+    let discovery: ZitadelDiscovery
+
+    init() {
+        let server = server
+        let http = ZitadelClosureHttpClient { _ in try await server.send() }
+        discovery = ZitadelDiscovery(ZitadelServices(http: http, clock: clock))
+    }
+
+    static func expired() async throws -> Found {
+        let found = Found()
+        _ = try await found.discovery.discover(issuerURL)
+        found.clock.advance(3601)
+        return found
+    }
+
+    func code() async -> String? {
+        await errorCode { _ = try await discovery.discover(issuerURL) }
+    }
+}
+
+@Suite private struct OldCopy {
+    @Test(arguments: [503, 429, 0])
+    func isUsedAndTheServerAskedAgainAfterThirtySeconds(_ code: Int) async throws {
+        let found = try await Found.expired()
+        await found.server.answer {
+            if code == 0 { throw Offline() }
+            return status(code)
+        }
+        #expect(await found.code() == nil)
+        let asked = await found.server.requests
+        found.clock.advance(29)
+        #expect(await found.code() == nil)
+        #expect(await found.server.requests == asked)
+        found.clock.advance(1)
+        await found.server.answer(good)
+        #expect(await found.code() == nil)
+        #expect(await found.server.requests == asked + 1)
+    }
+
+    @Test func isNotWaitedForWhileAnotherCallerRefreshes() async throws {
+        let found = try await Found.expired()
+        let (release, open) = AsyncStream.makeStream(of: Void.self)
+        await found.server.answer {
+            for await _ in release {}
+            return try await good()
+        }
+        async let first = found.code()
+        while await found.server.requests < 2 { await Task.yield() }
+        #expect(await found.code() == nil)
+        open.finish()
+        #expect(await first == nil)
+        #expect(await found.server.requests == 2)
+    }
+
+    @Test(arguments: [
+        (200, #"{"issuer":"x"}"#, "issuer_mismatch"),
+        (200, #"{"issuer":"https://id.example.com"}"#, "server_refused"),
+        (200, "<html>", "server_unavailable"),
+        (404, "", "server_refused"),
+    ])
+    func isDroppedOnAnInvalidAnswer(_ answer: Int, _ body: String, _ expected: String) async throws {
+        let found = try await Found.expired()
+        await found.server.answer { ZitadelHttpResponse(status: answer, body: Data(body.utf8)) }
+        #expect(await found.code() == expected)
+        await found.server.answer { status(503) }
+        #expect(await found.code() == "server_unavailable")
+    }
+
+    @Test func isNotUsedAfterADayOrFoundAtTheFirstLoad() async throws {
+        let late = try await Found.expired()
+        late.clock.advance(86_400 - 3601)
+        for found in [late, Found()] {
+            await found.server.answer { status(503) }
+            #expect(await found.code() == "server_unavailable")
+        }
     }
 }

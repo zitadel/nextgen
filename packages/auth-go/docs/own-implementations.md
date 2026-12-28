@@ -16,6 +16,8 @@ Each part that can change is a small interface. Pass your implementation to `aut
 
 With more than one server, share the cache and the lock, for example in Redis. The contract tests in `testkit` check your implementation.
 
+A cache has `AddWithinLimit(ctx, key, life, port.ZitadelQuota{Owner, Limit})`. It answers `added`, `present` or `over_limit`. A shared store must remove expired keys of the owner, look for the key, count and add in one atomic step, for example in one script or one transaction. A key that is present answers `present`, also at the limit. Never remove an unexpired key to make room.
+
 ## Traces and metrics
 
 The package `go.zitadel.com/auth/otelauth` sends spans and metrics to OpenTelemetry. No span holds a token or an account name.

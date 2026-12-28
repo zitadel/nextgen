@@ -2240,6 +2240,33 @@ mod a_claimed_session_closes_its_anonymous_stream {
     }
 }
 
+mod a_session_belongs_to_one_client_of_its_user {
+    use super::*;
+    use crate::port::ZitadelClock as _;
+
+    async fn token(world: &World, client: &str) -> String {
+        let now = crate::port::unix_seconds(world.clock.now());
+        let claims = json!({"iss": ZitadelFakeIssuer::ISSUER, "aud": API, "sub": "ada",
+            "client_id": client, "jti": format!("{client}-{now}"), "auth_time": now,
+            "iat": now, "exp": now + 600, "acr": "pwd", "amr": ["pwd"]});
+        world.issuer.sign("at+jwt", &claims).await
+    }
+
+    #[tokio::test]
+    async fn another_client_learns_nothing() {
+        let world = guarded(true, None);
+        let first = token(&world, "first").await;
+        let second = token(&world, "second").await;
+        let plain = call("plain", &json!({}));
+        for opener in [None, Some(first.as_str())] {
+            let id = world.open(opener).await;
+            assert_eq!(world.step(Some(&first), "POST", &id, &plain).await, 200);
+            assert_eq!(world.step(Some(&second), "POST", &id, &plain).await, 404);
+            assert_eq!(world.step(Some(&first), "POST", &id, &plain).await, 200);
+        }
+    }
+}
+
 mod a_session_keeps_the_rules_of_its_server {
     use super::*;
 
@@ -2552,6 +2579,19 @@ impl Proving {
     async fn bearer(&self) -> String {
         self.world.token("bob").await
     }
+}
+
+#[tokio::test]
+async fn a_tool_that_needs_dpop_answers_429_to_a_user_with_too_many_unexpired_proofs() {
+    let limited = |checker: ZitadelDPoPChecker| checker.max_proofs_per_user(1).unwrap();
+    let endpoint = proving(Some(limited), |b| b).await;
+    let plain = || call("plain", &json!({}));
+    let first = endpoint.send("DPoP", &endpoint.bound, plain(), None).await;
+    assert_eq!(first.0, 200, "{}", first.2);
+    let (status, head, says) = endpoint.send("DPoP", &endpoint.bound, plain(), None).await;
+    assert_eq!(status, 429, "{says}");
+    assert_eq!(head["retry-after"], "5");
+    assert!(!head.contains_key(header::WWW_AUTHENTICATE), "{says}");
 }
 
 #[tokio::test]

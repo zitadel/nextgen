@@ -398,7 +398,7 @@ Other builders have their own options.
 | `ZitadelWebhookVerifier::new` | `tolerance` (default 5 minutes), `body_limit` (default 1 MiB), `replay_guard` (in memory by default), `without_replay_guard`, `decrypter` (a body that is not encrypted is then refused) |
 | `ZitadelHttpSignatureSender`, `ZitadelHttpSignatureChecker` | `clock`, `tag`, `max_age` (default 1 minute), `replay_guard` |
 | `ZitadelDPoPSender` | `clock` |
-| `ZitadelDPoPChecker` | `algorithms`, `window` (default 5 minutes), `nonce`, `allow_bearer` |
+| `ZitadelDPoPChecker` | `algorithms`, `window` (default 5 minutes), `nonce`, `allow_bearer`, `max_proofs_per_user` (default 5000) |
 | `auth.guards().reject()` | `tokens`, `callers`, `proofs` |
 
 The other parts are in [docs/](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/docs/getting-started.md): tokens of the application itself, [stolen token protection](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/docs/stolen-token-protection.md) (DPoP and RFC 9421), [your own implementations](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/docs/own-implementations.md), [standards](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/docs/standards.md) and [errors](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/docs/errors.md).

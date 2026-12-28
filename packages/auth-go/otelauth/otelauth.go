@@ -193,9 +193,24 @@ func (c cache) Get(ctx context.Context, key string) ([]byte, bool, error) {
 
 func (c cache) AddIfAbsent(ctx context.Context, key string, ttl time.Duration) (bool, error) {
 	added, err := c.ZitadelCache.AddIfAbsent(ctx, key, ttl)
-	if name, proof := kind(key); name == "replay" && err == nil && !added {
+	if err == nil && !added {
+		c.repeated(ctx, key)
+	}
+	return added, err
+}
+
+func (c cache) AddWithinLimit(ctx context.Context, key string, ttl time.Duration, quota port.ZitadelQuota) (port.ZitadelAddOutcome, error) {
+	outcome, err := c.ZitadelCache.AddWithinLimit(ctx, key, ttl, quota)
+	if err == nil && outcome == port.OutcomePresent {
+		c.repeated(ctx, key)
+	}
+	return outcome, err
+}
+
+// repeated counts a proof that came twice.
+func (c cache) repeated(ctx context.Context, key string) {
+	if name, proof := kind(key); name == "replay" {
 		c.record.counters[telemetry.MetricProofsRepeated].Add(ctx, 1, metric.WithAttributes(
 			attribute.String(telemetry.AttributeProofKind, proof)))
 	}
-	return added, err
 }

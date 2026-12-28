@@ -50,6 +50,24 @@ describe("ResourceURLAudienceKeepsText", () => {
     });
   });
 
+  describe.each([
+    ["issuer", ZitadelIssuer],
+    ["resourceUrl", ZitadelResourceUrl],
+  ])("user info in %s", (field, type) => {
+    it.each(["https://user:s3cret@a.example", "https://user@a.example/x", "https://@a.example"])(
+      "refuses %s",
+      (value) => {
+        expect(() => type.from(value)).toThrow(
+          expect.objectContaining({ message: `config_invalid (${field})` }),
+        );
+      },
+    );
+
+    it("keeps an at sign in the path", () => {
+      expect(type.from("https://a.example/@x")).toBe("https://a.example/@x");
+    });
+  });
+
   it("keeps the slash as an audience", () => {
     const address = ZitadelResourceUrl.from("https://api.example.com/");
     expect(ZitadelAudience.from(address)).toBe("https://api.example.com/");

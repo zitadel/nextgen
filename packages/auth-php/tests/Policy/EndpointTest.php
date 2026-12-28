@@ -1558,6 +1558,19 @@ final class EndpointTest extends McpTestCase
         $this->keepsASessionWithTheCallerWhoOpenedIt();
     }
 
+    public function testASessionBelongsToOneClientOfItsUser(): void
+    {
+        $registry = $this->catalog();
+        $endpoint = new ZitadelMcpEndpoint($this->auth(), $registry, new ZitadelResourceUrl(self::URL));
+        $server = $this->server($registry);
+        $first = $this->bearer(['client_id' => 'first']);
+        $session = $this->exchange($server, $endpoint, $first, self::initialize())->getHeaderLine('Mcp-Session-Id');
+        $status = fn(string $client): int => $this->exchange($server, $endpoint, $this->bearer(['client_id' => $client]), self::rpc('tools/list'), ['Mcp-Session-Id' => $session])->getStatusCode();
+
+        self::assertSame(200, $status('first'));
+        self::assertSame(404, $status('second'));
+    }
+
     public function testSessionsWithoutATokenAreBounded(): void
     {
         $registry = $this->catalog();

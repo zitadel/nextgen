@@ -1,6 +1,7 @@
 package proof_test
 
 import (
+	"context"
 	"errors"
 	"testing"
 	"time"
@@ -21,5 +22,36 @@ func TestReplayGuard(t *testing.T) {
 	}
 	if _, err := g.First(t.Context(), "jti", "b", time.Minute); !errors.Is(err, failure.CodeStoreUnavailable) {
 		t.Fatal("a full cache must fail closed", err)
+	}
+}
+
+func TestReplayGuardRefusesANewValueOfAnOwnerAtTheLimit(t *testing.T) {
+	t.Parallel()
+	g := proof.NewReplayGuard(port.NewMemoryCache(time.Now, 10))
+	quota := port.ZitadelQuota{Owner: "alice", Limit: 1}
+	if first, err := g.First(t.Context(), "jti", "a", time.Minute, quota); !first || err != nil {
+		t.Fatal(first, err)
+	}
+	if _, err := g.First(t.Context(), "jti", "b", time.Minute, quota); !errors.Is(err, failure.CodeProofLimitReached) {
+		t.Fatal(err)
+	}
+	if first, err := g.First(t.Context(), "jti", "a", time.Minute, quota); first || err != nil {
+		t.Fatal(first, err)
+	}
+}
+
+// strange answers with an outcome that the guard does not know.
+type strange struct{ port.ZitadelCache }
+
+func (strange) AddWithinLimit(context.Context, string, time.Duration, port.ZitadelQuota) (port.ZitadelAddOutcome, error) {
+	return "true", nil
+}
+
+func TestReplayGuardFailsClosedOnAnAnswerThatItDoesNotKnow(t *testing.T) {
+	t.Parallel()
+	quota := port.ZitadelQuota{Owner: "alice", Limit: 1}
+	_, err := proof.NewReplayGuard(strange{}).First(t.Context(), "jti", "a", time.Minute, quota)
+	if !errors.Is(err, failure.CodeStoreUnavailable) {
+		t.Fatal(err)
 	}
 }
