@@ -88,11 +88,13 @@ final class ZitadelBackChannelReceiver implements ZitadelLogoutReceiver {
         if (!parts.services().cache().addIfAbsent(mark, Math.max((long) Math.ceil(left), 1))) {
             throw new ZitadelAuthException(ZitadelErrorCode.PROOF_REPEATED);
         }
+        var target = sid != null ? new ZitadelLogoutTarget(null, ZitadelServerSessionId.of(sid))
+                : new ZitadelLogoutTarget(ZitadelUserId.of(sub), null);
         try {
-            if (sid != null) {
-                index.deleteByServerSession(ZitadelServerSessionId.of(sid));
+            if (target.serverSessionId() != null) {
+                index.deleteByServerSession(target.serverSessionId());
             } else {
-                index.deleteByUser(ZitadelUserId.of(sub));
+                index.deleteByUser(target.userId());
             }
         } catch (RuntimeException e) {
             // A failed delete can be sent again.

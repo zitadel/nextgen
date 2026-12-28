@@ -10,6 +10,7 @@ import com.zitadel.auth.login.ZitadelLoginResult;
 import com.zitadel.auth.login.ZitadelLoginStartOptions;
 import com.zitadel.auth.logout.ZitadelLogout;
 import com.zitadel.auth.logout.ZitadelLogoutReceiver;
+import com.zitadel.auth.logout.ZitadelLogoutStartOptions;
 import com.zitadel.auth.port.ZitadelHttpRequest;
 import com.zitadel.auth.port.ZitadelHttpResponse;
 import com.zitadel.auth.proxy.ZitadelHostedProxy;
@@ -145,7 +146,7 @@ public final class ZitadelRouteHandler {
                 }
                 String returnTo = form(request).get("return_to");
                 ZitadelLogout.Result found = parts.logout().start(request,
-                        returnTo != null ? returnTo : query.get("return_to"), true);
+                        new ZitadelLogoutStartOptions(returnTo != null ? returnTo : query.get("return_to"), true));
                 return redirect(found.location(), found.cookies(), 303);
             }
             if (!hosted && method.equals("GET") && path.equals(base + "logout/callback")) {

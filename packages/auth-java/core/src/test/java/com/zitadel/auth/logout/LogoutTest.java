@@ -116,7 +116,7 @@ class LogoutTest {
                 () -> auth.logout().finish(back("x", null))).code());
         assertThrows(ZitadelAuthException.class,
                 () -> auth.logout().finish(back("x", "__Host-zitadel-logout=x./bye")));
-        var redirect = auth.logout().start(request(), "/bye.html", false);
+        var redirect = auth.logout().start(request(), new ZitadelLogoutStartOptions("/bye.html", false));
         var location = URI.create(redirect.location());
         assertEquals("/logout", location.getPath());
         var params = Params.parse(location.getRawQuery());
@@ -132,24 +132,25 @@ class LogoutTest {
     void revocationSkipsAResourceWithoutAToken() {
         source.save(session("refresh", Map.of(ZitadelResourceUrl.of("https://orders.example.com"),
                 new ZitadelTokenSet(ZitadelAccessToken.of("orders-token"), null, null, null, List.of()))));
-        auth.logout().start(request(), null, true);
+        auth.logout().start(request(), new ZitadelLogoutStartOptions(null, true));
         var revoked = issuer.requests().stream().filter(r -> r.url().getPath().equals("/revoke"))
                 .map(r -> Params.parse(r.text()).get("token")).toList();
         assertEquals(List.of("refresh", "fake-access-token", "orders-token"), revoked);
         var again = source.save(session(null, Map.of())).get(0).split(";")[0];
         issuer.answer("/revoke", 500, "{}");
-        auth.logout().start(ZitadelHttpRequest.get("https://app.example.com/logout").withHeader("cookie", again), null,
-                true);
+        var logout = ZitadelHttpRequest.get("https://app.example.com/logout").withHeader("cookie", again);
+        auth.logout().start(logout, new ZitadelLogoutStartOptions(null, true));
         assertFalse(stored());
     }
 
     @Test
     void startWithoutSessionAndForeignReturn() {
         var bare = ZitadelHttpRequest.get("https://app.example.com/");
-        var redirect = auth.logout().start(bare, "/bye", false);
+        var redirect = auth.logout().start(bare, new ZitadelLogoutStartOptions("/bye", false));
         assertEquals("/bye", redirect.location());
         assertTrue(redirect.cookies().isEmpty());
-        assertEquals("/", auth.logout().start(bare, "https://evil.example.com", false).location());
+        var away = new ZitadelLogoutStartOptions("https://evil.example.com", false);
+        assertEquals("/", auth.logout().start(bare, away).location());
     }
 
     @Test
@@ -158,7 +159,7 @@ class LogoutTest {
         for (var one : new String[][] {{"/orders?page=2", "/orders?page=2"}, {"/", "/"}, {"//evil.example.com", "/"},
                 {"/\\evil.example.com", "/"}, {"/%2F%2Fevil.example.com", "/"}, {"/%5Cevil.example.com", "/"},
                 {"https://evil.example.com/a", "/"}, {"javascript:alert(1)", "/"}, {"orders", "/"}}) {
-            assertEquals(one[1], auth.logout().start(bare, one[0], false).location(), one[0]);
+            assertEquals(one[1], auth.logout().start(bare, new ZitadelLogoutStartOptions(one[0], false)).location(), one[0]);
         }
     }
 
@@ -272,7 +273,7 @@ class LogoutTest {
                     throw new java.io.IOException("down");
                 }).build());
         var redirect = hosted.logout().start(ZitadelHttpRequest.of("POST", "https://app.example.com/auth/logout")
-                .withHeader("cookie", "__Host-zitadel_session_abc=tok"), null, false);
+                .withHeader("cookie", "__Host-zitadel_session_abc=tok"), ZitadelLogoutStartOptions.none());
         assertEquals("/bye", redirect.location());
         assertEquals(List.of("__Host-zitadel_session_abc=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax; Secure"),
                 redirect.cookies());
