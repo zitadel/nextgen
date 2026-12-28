@@ -141,6 +141,43 @@ class LoginTest {
     }
 
     @Test
+    void ownStepCannotWidenTheRequest() {
+        for (String name : List.of("scope", "request")) {
+            var step = new ZitadelAuthorizeStep() {
+                @Override
+                public ZitadelAuthorizeRequest prepare(ZitadelAuthorizeRequest request) {
+                    request.params().set(name, "mine");
+                    return request;
+                }
+
+                @Override
+                public ZitadelAuthorizeAnswer accept(ZitadelAuthorizeAnswer answer) {
+                    return answer;
+                }
+            };
+            var f = new AuthFixture(o -> o.authorizeSteps(List.of(step)));
+            assertEquals(ZitadelErrorCode.CONFIG_INVALID,
+                    code(() -> f.auth.login().start(null, ZitadelLoginStartOptions.none())), name);
+        }
+    }
+
+    @Test
+    void refusesAnIdTokenForAnotherParty() {
+        for (var one : java.util.Map.of("app", true, "other", false).entrySet()) {
+            var f = new AuthFixture();
+            var begun = f.begin();
+            f.issuer.answer("/token", 200, com.zitadel.auth.internal.Json.write(Map.of("access_token", "opaque",
+                    "token_type", "Bearer", "id_token", f.issuer.sign(Map.of("aud", "app", "nonce",
+                            begun.params().get("nonce"), "azp", one.getKey())))));
+            if (one.getValue()) {
+                assertNotNull(f.auth.login().finish(begun.answer()));
+            } else {
+                assertEquals(ZitadelErrorCode.TOKEN_INVALID, code(() -> f.auth.login().finish(begun.answer())));
+            }
+        }
+    }
+
+    @Test
     void secondTabStaysValid() {
         var f = new AuthFixture();
         var first = f.begin();
