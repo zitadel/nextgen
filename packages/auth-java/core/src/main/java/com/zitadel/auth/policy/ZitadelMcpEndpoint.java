@@ -31,6 +31,7 @@ import com.zitadel.auth.proof.ZitadelProofChecker;
 import com.zitadel.auth.resource.ZitadelBinding;
 import com.zitadel.auth.resource.ZitadelResourceDocument;
 import com.zitadel.auth.resource.ZitadelSentToken;
+import com.zitadel.auth.telemetry.ZitadelAttributes;
 import java.io.ByteArrayOutputStream;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
@@ -263,6 +264,8 @@ public final class ZitadelMcpEndpoint {
     // The streams that were opened without a token, by session.
     private final Map<String, Set<Events>> streams = new ConcurrentHashMap<>();
     private volatile ListFilter.Rules cachedRules;
+    // The attributes of the span of the request that this thread answers.
+    private final ThreadLocal<Map<String, Object>> span = new ThreadLocal<>();
     private long relisted = Long.MIN_VALUE / 2;
 
     public ZitadelMcpEndpoint(ZitadelAuth auth, Handler handler, Options options) {
@@ -403,7 +406,7 @@ public final class ZitadelMcpEndpoint {
     }
 
     private ZitadelHttpResponse answer(ZitadelHttpRequest request, Events[] events) {
-        ZitadelHttpResponse response = withScopes(serve(request, events));
+        ZitadelHttpResponse response = withScopes(observed(request, events));
         String origin = request.header("origin");
         if (origin == null || !allowsOrigin(origin)
                 || Urls.path(request.url()).equals(Urls.path(URI.create(metadataUrl)))) {
@@ -411,6 +414,24 @@ public final class ZitadelMcpEndpoint {
         }
         return response.withHeader("access-control-allow-origin", origin)
                 .withHeader("access-control-expose-headers", EXPOSED).addHeader("vary", "Origin");
+    }
+
+    private ZitadelHttpResponse observed(ZitadelHttpRequest request, Events[] events) {
+        return auth.services().telemetry().observe(ZitadelAttributes.SPAN_MCP_CALL, new LinkedHashMap<>(),
+                attributes -> {
+                    span.set(attributes);
+                    try {
+                        ZitadelHttpResponse response = serve(request, events);
+                        if (response.status() >= 400) {
+                            attributes.putIfAbsent(ZitadelAttributes.ERROR_CODE,
+                                    (response.status() >= 500 ? ZitadelErrorCode.SERVER_UNAVAILABLE
+                                            : ZitadelErrorCode.TOKEN_INVALID).wire());
+                        }
+                        return response;
+                    } finally {
+                        span.remove();
+                    }
+                });
     }
 
     private boolean allowsOrigin(String header) {
@@ -510,6 +531,9 @@ public final class ZitadelMcpEndpoint {
             }
             Map<String, Object> message = Coaz.object(parsed);
             Map<String, Object> params = Coaz.object(message.get("params"));
+            if (message.get("method") instanceof String method) {
+                span.get().put(ZitadelAttributes.MCP_METHOD, method);
+            }
             if (Message.LISTINGS.containsKey(String.valueOf(message.get("method"))) && params.containsKey("cursor")) {
                 Map<String, Object> rest = new LinkedHashMap<>(params);
                 rest.remove("cursor");
@@ -859,6 +883,9 @@ public final class ZitadelMcpEndpoint {
 
     private ZitadelHttpResponse refuse(int status, ZitadelErrorCode code, ZitadelChallenge.Builder fields,
             boolean withValues, String scheme, boolean bound) {
+        if (span.get() != null) {
+            span.get().put(ZitadelAttributes.ERROR_CODE, code.wire());
+        }
         List<ZitadelChallenge> challenges = List.of();
         if (status == 401 || withValues) {
             ZitadelChallenge base = fields.resourceMetadata(metadataUrl).build();
