@@ -67,7 +67,7 @@ Logout is a `POST`.
 
 `auth.resource(address)` accepts access tokens whose audience is the address, serves the
 protected resource metadata (`.document`) and is a guard (`.guard()`). It takes `audiences`,
-`scopes`, `roles`, `callers` and `proofs`. With ZITADEL v4, set `audiences` to the project ID (the list replaces the resource address)
+`scopes`, `roles` (all of them, in the active team), `callers` and `proofs`. With ZITADEL v4, set `audiences` to the project ID (the list replaces the resource address)
 and give the API a client secret, because the access tokens are opaque.
 
 ## MCP servers

@@ -191,6 +191,6 @@ class ZitadelProtectedResource:
             return missing()
         if not all(principal.has_scope(s) for s in self._scopes):
             return missing(challenges(error="insufficient_scope", scope=scope))
-        if self._roles and not any(principal.holds(r) for r in self._roles):
+        if not all(principal.holds(r) for r in self._roles):
             return missing()
         return ZitadelProceed(principal, headers=headers)

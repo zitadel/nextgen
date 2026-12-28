@@ -177,6 +177,15 @@ def test_ARoleNeedsAnActiveTeam() -> None:
     assert world.call(header, roles=(ZitadelRole("admin"),)).status == 403
 
 
+def test_AResourceNeedsEveryRole() -> None:
+    world = _World()
+    needs = (ZitadelRole("reader"), ZitadelRole("writer"))
+    one = ZitadelFakeUser("ada", team="acme", roles=(ZitadelRole("reader"),))
+    both = ZitadelFakeUser("bob", team="acme", roles=(ZitadelRole("reader"), ZitadelRole("writer")))
+    assert world.call([f"Bearer {world.token(one)}"], roles=needs).status == 403
+    assert world.call([f"Bearer {world.token(both)}"], roles=needs).status == 200
+
+
 @pytest.mark.parametrize("header", [[], ["Bearer x.y.z"]])
 def test_EveryChallengeNamesTheScopes(header: list[str]) -> None:
     response = _World().call(header, scopes=(ZitadelScope("orders:read"),))
