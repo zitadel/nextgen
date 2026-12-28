@@ -50,6 +50,31 @@ mod resource_url_audience_keeps_text {
     }
 }
 
+mod user_info {
+    use super::*;
+
+    const REFUSED: [&str; 3] = [
+        "https://user:s3cret@a.example",
+        "https://user@a.example/x",
+        "https://@a.example",
+    ];
+
+    #[test]
+    fn is_refused_without_the_password_in_the_error() {
+        for address in REFUSED {
+            let issuer = address.parse::<ZitadelIssuer>().unwrap_err();
+            let resource = address.parse::<ZitadelResourceUrl>().unwrap_err();
+            assert!(!format!("{issuer} {issuer:?} {resource} {resource:?}").contains("s3cret"));
+        }
+    }
+
+    #[test]
+    fn an_at_sign_in_the_path_stays() {
+        assert!("https://a.example/@x".parse::<ZitadelIssuer>().is_ok());
+        assert!("https://a.example/@x".parse::<ZitadelResourceUrl>().is_ok());
+    }
+}
+
 mod strings_and_from_round_trip {
     use super::*;
 

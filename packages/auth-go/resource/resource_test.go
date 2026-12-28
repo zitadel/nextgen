@@ -171,8 +171,8 @@ func TestDocumentAndConfiguration(t *testing.T) {
 	if !strings.Contains(w.Body.String(), `"authorization_servers"`) || !strings.Contains(w.Body.String(), "orders:read") {
 		t.Fatal(w.Body.String())
 	}
-	for _, bad := range []string{"http://orders.example.com", "nonsense", api + "?a=1"} {
-		if _, err := resource.NewProtectedResource(a.parts, identifier.ZitadelResourceURL(bad)); !errors.Is(err, failure.CodeConfigInvalid) {
+	for _, bad := range []string{"http://orders.example.com", "nonsense", api + "?a=1", "https://user:s3cret@orders.example.com", "https://user@orders.example.com"} {
+		if _, err := resource.NewProtectedResource(a.parts, identifier.ZitadelResourceURL(bad)); !errors.Is(err, failure.CodeConfigInvalid) || strings.Contains(err.Error(), "s3cret") {
 			t.Error(bad, err)
 		}
 	}

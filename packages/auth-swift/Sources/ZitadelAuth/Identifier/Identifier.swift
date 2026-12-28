@@ -26,7 +26,7 @@ func nonEmpty(_ value: String, _ field: String) throws -> String {
 }
 
 func secureAddress(_ value: String, _ field: String) throws -> ZitadelURL {
-    guard let url = ZitadelURL(value), url.isSecure, !value.contains("#"), !value.contains("?") else {
+    guard let url = ZitadelURL(value), url.isSecure, url.userInfo == nil, !value.contains("#"), !value.contains("?") else {
         throw ZitadelAuthError.config(field)
     }
     return url

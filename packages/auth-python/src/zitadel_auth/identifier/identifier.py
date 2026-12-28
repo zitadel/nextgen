@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from typing import Self
+from urllib.parse import urlsplit
 
 from zitadel_auth.failure.failure import config_invalid
 from zitadel_auth.internal.text import is_secure_url
@@ -67,7 +68,13 @@ class ZitadelUserId(_Text):
 
 
 def _address_is_valid(value: str) -> bool:
-    return is_secure_url(value) and value.strip() == value and "#" not in value and "?" not in value
+    return (
+        is_secure_url(value)
+        and "@" not in urlsplit(value).netloc
+        and value.strip() == value
+        and "#" not in value
+        and "?" not in value
+    )
 
 
 class ZitadelIssuer(_Text):

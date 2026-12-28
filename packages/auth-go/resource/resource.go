@@ -142,7 +142,7 @@ type ZitadelProtectedResource struct {
 // audience.
 func NewProtectedResource(parts ZitadelResourceParts, address identifier.ZitadelResourceURL, opts ...ZitadelResourceOption) (*ZitadelProtectedResource, error) {
 	u, err := url.Parse(string(address))
-	if err != nil || !wire.Secure(u) || u.RawQuery != "" || u.Fragment != "" {
+	if err != nil || !wire.Secure(u) || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
 		return nil, fail.ConfigInvalid("resource")
 	}
 	o := options{callers: []dialect.ZitadelPrincipalKind{dialect.UserKind()}}
