@@ -478,7 +478,7 @@ func TestRefreshService_Revoke(t *testing.T) {
 				}
 			}
 
-			err := service.NewRefreshService(service.NewPool(pool), servicemocks.NewMockKeyService(ctrl)).Revoke(t.Context(), &fixture.current)
+			err := service.NewRefreshService(service.NewPool(pool), servicemocks.NewMockKeyService(ctrl)).Revoke(t.Context(), &fixture.current, domain.AuthTokenRevokedReasonClientRevoked)
 
 			if tt.wantErr != nil {
 				assert.ErrorIs(t, err, tt.wantErr)

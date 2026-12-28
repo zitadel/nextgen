@@ -22,8 +22,10 @@ import type { ZitadelClientAuthResult } from "./types";
  * The module registers this plugin. An app does not import it.
  */
 export default defineNuxtPlugin(() => {
-  const event = useRequestEvent();
-  const auth = event?.context.zitadelAuth ?? {
+  // Nitro sets `cache` on the context while it renders a page whose answer it
+  // stores for every visitor.
+  const { cache, zitadelAuth } = useRequestEvent()?.context ?? {};
+  const auth = (!cache && zitadelAuth) || {
     isAuthenticated: false as const,
     session: null,
   };

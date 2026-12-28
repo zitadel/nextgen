@@ -386,7 +386,7 @@ func TestFlowStateMachine_Start_SSOProviderResolverErrorFailsRender(t *testing.T
 // are project-unique and badge is team-unique, and the collision check probes
 // all three; account.handle is a nested unique leaf; employee_id is a unique
 // number; age is a type union no step renders; locale and address carry rules
-// a step field does not check.
+// a step field does not check; a long bio takes too long to check.
 const ssoSchemaContent string = `{
 		"$schema": "https://json-schema.org/draft/2020-12/schema",
 		"type": "object",
@@ -403,6 +403,7 @@ const ssoSchemaContent string = `{
 			"age":         { "type": ["string", "integer"] },
 			"locale":      { "type": "string", "enum": ["en", "de", "fr"] },
 			"homepage":    { "type": "string", "format": "uri" },
+			"bio":         { "type": "string", "pattern": "[a-z]{0,1000}" },
 			"account": {
 				"type": "object",
 				"properties": { "handle": { "type": "string", "x-unique": "project" } }
@@ -547,6 +548,26 @@ func TestFlowStateMachine_Render_SSOCreationDisabledRendersStepError(t *testing.
 	assert.Empty(t, result.HandoffToken)
 	assert.Equal(t, "ch-1", result.State.SSOResolvedCheckID)
 	assert.True(t, result.Reseal)
+}
+
+// A stranger gets no account while sign-up is closed: nothing is created, and
+// the row stays parked.
+func TestFlowStateMachine_Render_SSOSignUpClosedCreatesNothing(t *testing.T) {
+	t.Parallel()
+	w, def, state := ssoRenderWorld(t)
+	parked := unlinkedParked(completeClaims())
+	parked.SignUpClosed = true
+	w.expectParked(parked, nil)
+	w.ssoIdentities.EXPECT().FindUniqueOwner(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return("", nil).Times(3)
+	w.ssoIdentities.EXPECT().CreateLinked(gomock.Any(), gomock.Any()).Times(0)
+
+	result, err := w.sm.Render(t.Context(), served(def), state)
+	require.NoError(t, err)
+	assert.Equal(t, "credentials", result.Step.Name)
+	require.NotNil(t, result.Step.Error)
+	assert.Equal(t, flowengine.StepErrorSSOCreationDisabled, *result.Step.Error)
+	assert.Empty(t, result.State.CollectedData.UserID)
+	assert.Empty(t, result.HandoffToken)
 }
 
 func TestFlowStateMachine_Render_SSOParkedErrorRendersStepError(t *testing.T) {
@@ -2560,6 +2581,13 @@ func TestFlowStateMachine_Process_SSOCollectionStepErrors(t *testing.T) {
 			expect:   func(*flowTestWorld) {},
 			wantErr:  flowengine.StepErrorSSOUserCannotBeCreated,
 		},
+		// The user is not created without the claims that were not checked.
+		"claim that takes too long to check": {
+			claims:   map[string]any{"email": "alice@example.com", "badge": "b-7", "bio": strings.Repeat("a", 50_000)},
+			verified: map[string]bool{},
+			expect:   func(*flowTestWorld) {},
+			wantErr:  flowengine.StepErrorSSOUserCannotBeCreated,
+		},
 		// badge is required, the step has no field for it, and the provider
 		// sent none.
 		"required property neither shown nor claimed": {
@@ -2651,6 +2679,13 @@ func TestFlowStateMachine_Process_SSOCollectionStepErrors(t *testing.T) {
 				w.expectCreateLinked(complete, "", "", domain.ErrUserPasswordPolicyViolation(map[string]any{"max_length": int64(64)}))
 			},
 			wantErr: "error.x-auth-methods#password_max_length",
+		},
+		"sign-up closed while the user filled the form in": {
+			expect: func(w *flowTestWorld) {
+				probeMisses(w)
+				w.expectCreateLinked(complete, "", "", domain.ErrSignUpClosed())
+			},
+			wantErr: flowengine.StepErrorSSOCreationDisabled,
 		},
 		"taken value without an owner": {
 			expect: func(w *flowTestWorld) {

@@ -2,6 +2,7 @@ post:
   operationId: createInvitation
   x-zitadel-cli: invitation create
   x-zitadel-availability: project
+  x-zitadel-asks: true
   x-zitadel-returns-secret: true
   summary: Create an invitation
   description: |
@@ -106,6 +107,8 @@ post:
       $ref: errors/createInvitation-internal-server-error.yaml
     '503':
       $ref: ../../components/responses/service-unavailable-response.yaml
+    '413':
+      $ref: ../../components/responses/request-entity-too-large-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:

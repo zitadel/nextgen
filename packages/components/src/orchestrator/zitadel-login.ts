@@ -612,9 +612,10 @@ export class ZitadelLogin extends ZitadelSurface {
    * screen. Set, the element starts the flow as usual so the step it paints
    * is the one the project serves, then shows it in the named state and
    * submits nothing: form submits, actions, back and passkey ceremonies are
-   * dropped, and no completion is acted on. Fields stay editable so focus
-   * and filled styling can be seen. Changing the value re-applies the state
-   * to the step already loaded; it does not start another flow.
+   * dropped, links are not followed, and no completion is acted on. Fields
+   * stay editable so focus and filled styling can be seen. Changing the value
+   * re-applies the state to the step already loaded; it does not start another
+   * flow.
    *
    * - `default`: the step as a visitor first sees it.
    * - `validation_error`: every required field flagged, as an empty submit
@@ -818,6 +819,8 @@ export class ZitadelLogin extends ZitadelSurface {
       // the button's `type` and `action`.
       root.addEventListener("zl-submit", this.handleAtomSubmit as EventListener);
       root.addEventListener("click", this.handleDelegatedAction as EventListener);
+      root.addEventListener("click", this.handlePreviewLink);
+      root.addEventListener("auxclick", this.handlePreviewLink);
       // Native <form> submit fires on Enter inside any field and after the
       // browser's autofill / save-password handshake. Intercept it so we can
       // hand off to our flow-submit cycle without the page reloading.
@@ -2079,6 +2082,19 @@ export class ZitadelLogin extends ZitadelSurface {
     event.preventDefault();
     if (this.loading) return;
     void this.submit(action);
+  };
+
+  /**
+   * Keeps a preview where it is: a followed link would take the operator's page
+   * along, or with a middle click open another. An atom renders its link in a
+   * shadow root of its own, so the event's path is searched rather than its
+   * target.
+   */
+  private handlePreviewLink = (event: Event): void => {
+    if (!this.preview) return;
+    const path = event.composedPath();
+    const inside = path.slice(0, path.indexOf(this.renderRoot)) as Element[];
+    if (inside.some((node) => node.localName === "a")) event.preventDefault();
   };
 
   private handleFormSubmit = (event: SubmitEvent): void => {

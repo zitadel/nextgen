@@ -2,11 +2,10 @@ package api
 
 import (
 	"context"
-	"fmt"
 	"net/http"
-	"runtime/debug"
 
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/errreport"
 	"github.com/zitadel/nextgen/internal/instrumentation/errlog"
 )
 
@@ -32,7 +31,7 @@ func WithRecover(next http.Handler) http.Handler {
 			// request's cancel it logs at Error even after the client left.
 			// The domain error takes the panic's stack from its parent,
 			// whatever the stack trace setting says, and the panic names it.
-			pe := panicError{value: p, stack: debug.Stack()}
+			pe := errreport.NewPanic(p)
 			ctx := context.WithoutCancel(r.Context())
 			errlog.LogFault(ctx, domain.ErrInternal(pe).WithMessage(pe.Error()))
 			if tw.wroteHeader {
@@ -43,16 +42,6 @@ func WithRecover(next http.Handler) http.Handler {
 		next.ServeHTTP(tw, r)
 	})
 }
-
-// panicError carries a recovered panic and the stack where it happened.
-type panicError struct {
-	value any
-	stack []byte
-}
-
-func (e panicError) Error() string { return fmt.Sprintf("panic: %v", e.value) }
-
-func (e panicError) StackTrace() ([]byte, bool) { return e.stack, true }
 
 // headerTrackingWriter records whether the response has started, after which
 // a panic can no longer be answered with an error body.

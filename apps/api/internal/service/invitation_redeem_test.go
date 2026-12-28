@@ -16,7 +16,7 @@ import (
 )
 
 func expectUserHome(s *servicemocks.MockAllStatements, userID, projectID string) {
-	s.EXPECT().GetResourceScope(gomock.Any(), userID).Return(&domain.ResourceScope{
+	s.EXPECT().GetResourceScope(gomock.Any(), domain.ResourceKindUser, userID).Return(&domain.ResourceScope{
 		ResourceID:   userID,
 		ResourceKind: domain.ResourceKindUser,
 		ProjectID:    projectID,
@@ -335,7 +335,7 @@ func TestInvitationService_Accept(t *testing.T) {
 			setup: func(s *servicemocks.MockAllStatements, entity *domain.Invitation) {
 				expectClaimedProject(s, invitationProjectID)
 				expectStatusChange(s, entity, domain.InvitationStatusAccepted, accepter)
-				s.EXPECT().GetResourceScope(gomock.Any(), accepter).Return(&domain.ResourceScope{
+				s.EXPECT().GetResourceScope(gomock.Any(), domain.ResourceKindUser, accepter).Return(&domain.ResourceScope{
 					ResourceID:   accepter,
 					ResourceKind: domain.ResourceKindUser,
 					ProjectID:    grantPlatformProjID,

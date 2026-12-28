@@ -1,11 +1,13 @@
 package mcp
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -587,13 +589,12 @@ func TestToolHintsClaimOnlyWhatTheSpecSays(t *testing.T) {
 		hints[tool.Name] = tool.Annotations
 	}
 
-	t.Run("a read changes nothing and stays inside the server", func(t *testing.T) {
+	t.Run("a read changes nothing, and may answer text a stranger wrote", func(t *testing.T) {
 		t.Parallel()
 		read := hints["getUser"]
 		require.NotNil(t, read)
 		assert.True(t, read.ReadOnlyHint)
-		require.NotNil(t, read.OpenWorldHint)
-		assert.False(t, *read.OpenWorldHint)
+		assert.Nil(t, read.OpenWorldHint)
 	})
 	t.Run("a write the spec marks destructive says so", func(t *testing.T) {
 		t.Parallel()
@@ -903,7 +904,7 @@ func TestToolCallIsSentOnTheContextOfTheRequestThatCarriedIt(t *testing.T) {
 }
 
 // The arguments are the client's text. They are shown in ASCII, so nothing
-// in them rearranges the question, and cut where they outgrow it.
+// in them rearranges the question, and only a long message is cut.
 func TestQuestionShowsArgumentsSafely(t *testing.T) {
 	t.Parallel()
 	op := operation{id: "deleteUser", method: http.MethodDelete}
@@ -918,9 +919,11 @@ func TestQuestionShowsArgumentsSafely(t *testing.T) {
 		require.GreaterOrEqual(t, r, rune(0x20), "the question holds %q", r)
 	}
 
-	long := question(op, inner, json.RawMessage(`{"user_id":"`+strings.Repeat("a", 5000)+`"}`))
-	assert.Less(t, len(long), 1000)
-	assert.Contains(t, long, "(cut: the call has more arguments than fit here)")
+	text := strings.Repeat("a", 1000)
+	long := question(op, inner, json.RawMessage(`{"user_id":"`+text+`","body":{"message":"`+text+`","ttl":"`+text+`"}}`))
+	assert.Contains(t, long, `"message":"`+strings.Repeat("a", maxShownText)+`... (cut: 700 more characters)"`)
+	assert.Contains(t, long, `"user_id":"`+text+`"`)
+	assert.Contains(t, long, `"ttl":"`+text+`"`)
 
 	assert.NotContains(t, question(op, inner, nil), " with ")
 	assert.NotContains(t, question(op, inner, json.RawMessage(`{}`)), " with ")
@@ -1148,6 +1151,68 @@ func TestCallMarkedAsksIsAskedWhereTheClientCan(t *testing.T) {
 	assert.True(t, result.IsError)
 	assert.Len(t, at.questions(), 1)
 	assert.Empty(t, api.requests())
+}
+
+// A client on the newest revision that says it cannot ask its user is served
+// as one that is too old to ask. A destructive call it cannot send.
+func TestCallMarkedAsksIsSentFromAClientThatDeclaresNoQuestions(t *testing.T) {
+	t.Parallel()
+	api := &fakeAPI{status: http.StatusCreated, body: `{}`}
+	client := sdk.NewClient(&sdk.Implementation{Name: "headless", Version: "0"}, nil)
+	session, err := client.Connect(t.Context(), &sdk.StreamableClientTransport{
+		Endpoint:   newEndpoint(t, everyScope, api).url,
+		HTTPClient: &http.Client{Transport: bearer{token: testSecret}},
+	}, nil)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = session.Close() })
+
+	result, err := session.CallTool(t.Context(), createPAT)
+	require.NoError(t, err)
+	assert.False(t, result.IsError)
+	assert.Len(t, api.requests(), 1)
+
+	result, err = session.CallTool(t.Context(), &sdk.CallToolParams{Name: "deleteUser", Arguments: map[string]any{"user_id": "user_1"}})
+	require.NoError(t, err)
+	assert.True(t, result.IsError)
+	assert.Contains(t, textOf(t, result), "cannot ask its user")
+	assert.NotContains(t, textOf(t, result), "required_protocol_version")
+	assert.Len(t, api.requests(), 1)
+}
+
+func TestDeclaresNoQuestions(t *testing.T) {
+	t.Parallel()
+	for declared, want := range map[string]bool{
+		``: false,
+		`"io.modelcontextprotocol/clientCapabilities":{}`:                          true,
+		`"io.modelcontextprotocol/clientCapabilities":{"elicitation":{}}`:          false,
+		`"io.modelcontextprotocol/clientCapabilities":{"elicitation":{"form":{}}}`: false,
+		`"io.modelcontextprotocol/clientCapabilities":{"elicitation":{"url":{}}}`:  true,
+	} {
+		var params sdk.CallToolParamsRaw
+		require.NoError(t, json.Unmarshal([]byte(`{"name":"getUser","_meta":{`+declared+`}}`), &params))
+		assert.Equal(t, want, declaresNoQuestions(&sdk.CallToolRequest{Params: &params}), declared)
+	}
+}
+
+// A role is given once the person said yes to who gets which.
+func TestCallThatGivesARoleAsksWithWhoGetsWhich(t *testing.T) {
+	t.Parallel()
+	api := &fakeAPI{status: http.StatusCreated, body: `{}`}
+	at := &person{answer: "accept"}
+
+	_, err := newEndpoint(t, everyScope, api).connect(t, at).CallTool(t.Context(), &sdk.CallToolParams{
+		Name: "createRoleAssignment",
+		Arguments: map[string]any{"project_id": "proj_9", bodyArgument: map[string]any{
+			"user": map[string]any{"user_id": "user_7"}, "role": "project.admin",
+		}},
+	})
+
+	require.NoError(t, err)
+	require.Len(t, at.questions(), 1)
+	for _, shown := range []string{"proj_9", `"user_id":"user_7"`, `"role":"project.admin"`} {
+		assert.Contains(t, at.questions()[0], shown)
+	}
+	assert.Len(t, api.requests(), 1)
 }
 
 // From a client that cannot ask, the same call is sent: the scope that
@@ -1702,7 +1767,7 @@ func TestFieldsAreNoArgumentOfAnOperationWithoutAResource(t *testing.T) {
 func TestFieldsLeaveAnEmptyAnswerAsItCame(t *testing.T) {
 	t.Parallel()
 	api := &fakeAPI{status: http.StatusAccepted}
-	session := newEndpoint(t, everyScope, api).connect(t, &person{})
+	session := newEndpoint(t, everyScope, api).connect(t, &person{answer: "accept"})
 
 	result, err := session.CallTool(t.Context(), &sdk.CallToolParams{
 		Name:      "createRoleAssignment",
@@ -1815,31 +1880,22 @@ func TestPlatformToolsAreListedWhereTheURLNamesThem(t *testing.T) {
 	}
 }
 
-// Credential.Enrich runs at most once per HTTP request so a JSON-RPC batch on
-// an older protocol revision re-verifies on subsequent tool calls in case an
-// earlier call in the batch revoked or disabled the bearer.
-func TestCredentialEnrichRunsOncePerHTTPRequest(t *testing.T) {
+// A tool call's request carries the credential state the endpoint verified, so
+// the API does not verify the same bearer a second time.
+func TestCredentialEnrichReachesTheToolCall(t *testing.T) {
 	t.Parallel()
 	type enrichedKey struct{}
-	var enrichedCalls atomic.Int32
-	var totalCalls atomic.Int32
+	var enriched atomic.Bool
 	handler, err := New(Config{
 		Version:    "0.0.0-test",
 		Document:   openapibundled.Reader(),
 		PathPrefix: apiPrefix,
 		API: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			totalCalls.Add(1)
-			if r.Context().Value(enrichedKey{}) == true {
-				enrichedCalls.Add(1)
-			}
+			enriched.Store(r.Context().Value(enrichedKey{}) == true)
 			w.Header().Set("Content-Type", "application/json")
-			w.WriteHeader(http.StatusOK)
 			_, _ = io.WriteString(w, `{"id":"user_1"}`)
 		}),
-		Authenticate: func(_ context.Context, bearer string) (Credential, bool, error) {
-			if bearer != testSecret {
-				return Credential{}, false, nil
-			}
+		Authenticate: func(context.Context, string) (Credential, bool, error) {
 			return Credential{
 				ProjectID: testProject,
 				Covers:    byScope(readScopes),
@@ -1850,21 +1906,187 @@ func TestCredentialEnrichRunsOncePerHTTPRequest(t *testing.T) {
 		},
 	})
 	require.NoError(t, err)
+	server := httptest.NewServer(handler)
+	t.Cleanup(server.Close)
 
-	batchBody := `[` +
-		`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"getUser","arguments":{"user_id":"user_1"}}},` +
-		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"getUser","arguments":{"user_id":"user_1"}}}` +
-		`]`
-	req := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(batchBody))
-	req.Header.Set("Authorization", "Bearer "+testSecret)
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Accept", "application/json, text/event-stream")
-	req.Header.Set(protocolVersionHeader, "2025-03-26")
+	_, err = endpoint{url: server.URL}.connect(t, &person{}).CallTool(t.Context(), &sdk.CallToolParams{Name: "getUser", Arguments: map[string]any{"user_id": "user_1"}})
 
-	rec := httptest.NewRecorder()
-	handler.ServeHTTP(rec, req)
+	require.NoError(t, err)
+	assert.True(t, enriched.Load())
+}
 
-	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
-	assert.Equal(t, int32(2), totalCalls.Load())
-	assert.Equal(t, int32(1), enrichedCalls.Load(), "only the first tool call in a batch may reuse the outer verified credential")
+// The endpoint takes one message per request, whatever revision the client
+// speaks, and however an array is written.
+func TestEndpointRefusesABatch(t *testing.T) {
+	t.Parallel()
+	const call = `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"getUser","arguments":{"user_id":"user_1"}}}`
+	api := &fakeAPI{status: http.StatusOK, body: `{}`}
+	e := newEndpoint(t, everyScope, api)
+	for _, version := range []string{"", "2024-11-05", "2025-03-26", "2025-06-18", multiRoundTripVersion} {
+		for name, body := range map[string]string{
+			"two calls":         "[" + call + "," + call + "]",
+			"one call":          "[" + call + "]",
+			"after white space": " \t\r\n[" + call + "]",
+		} {
+			res := e.post(t, testSecret, version, body)
+			assert.Equal(t, http.StatusBadRequest, res.StatusCode, "%s in revision %q", name, version)
+		}
+	}
+	assert.Empty(t, api.requests())
+}
+
+// One message is served as before, white space in front of it or not, and a
+// body that is empty or too large keeps the library's answer.
+func TestEndpointReadsOneMessage(t *testing.T) {
+	t.Parallel()
+	const call = `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"getUser","arguments":{"user_id":"user_1"}}}`
+	api := &fakeAPI{status: http.StatusOK, body: `{}`}
+	e := newEndpoint(t, everyScope, api)
+	for name, tt := range map[string]struct {
+		body   string
+		status int
+		sent   int
+	}{
+		"a call":              {body: call, status: http.StatusOK, sent: 1},
+		"after white space":   {body: "\r\n\t " + call, status: http.StatusOK, sent: 1},
+		"nothing":             {body: "", status: http.StatusBadRequest},
+		"white space alone":   {body: "  ", status: http.StatusBadRequest},
+		"too much":            {body: call + strings.Repeat(" ", sdk.DefaultMaxRequestBodyBytes), status: http.StatusRequestEntityTooLarge},
+		"too much, all space": {body: strings.Repeat(" ", sdk.DefaultMaxRequestBodyBytes+1), status: http.StatusRequestEntityTooLarge},
+	} {
+		before := len(api.requests())
+		res := e.post(t, testSecret, "2025-03-26", tt.body)
+		assert.Equal(t, tt.status, res.StatusCode, name)
+		assert.Len(t, api.requests(), before+tt.sent, name)
+	}
+}
+
+// A long message is cut on its own, and the ids and targets beside it are
+// shown whole.
+func TestQuestionShowsWhatStandsBesideALongText(t *testing.T) {
+	t.Parallel()
+	for name, filler := range map[string]string{
+		"ascii":   strings.Repeat("a", 1024),
+		"escaped": strings.Repeat("\n", 1024),
+		"emoji":   strings.Repeat("\U0001F600", 1024),
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			api := &fakeAPI{status: http.StatusOK, body: `{}`}
+			at := &person{answer: "decline"}
+			_, err := newEndpoint(t, everyScope, api).connect(t, at).CallTool(t.Context(), &sdk.CallToolParams{
+				Name: "createDeployment",
+				Arguments: map[string]any{"project_id": "proj_9", bodyArgument: map[string]any{
+					"message": filler, "release_id": "rel_1", "targets": []any{"https://app.example.com"},
+				}},
+			})
+			require.NoError(t, err)
+			require.Len(t, at.questions(), 1)
+			assert.Contains(t, at.questions()[0], "more characters)")
+			assert.Contains(t, at.questions()[0], `"release_id":"rel_1"`)
+			assert.Contains(t, at.questions()[0], `"targets":["https://app.example.com"]`)
+		})
+	}
+}
+
+// A deployment to as many targets as the API takes fits its question, with
+// addresses of 120 bytes and the longest message.
+func TestQuestionFitsFiftyLongTargets(t *testing.T) {
+	t.Parallel()
+	op := operationNamed(t, embeddedCatalog(t), "createDeployment")
+	inner := httptest.NewRequest(http.MethodPost, apiPrefix+"/projects/proj_01KX3RG8A7F0N9WD3P2E4YM5C1/deployments", nil)
+	targets := make([]string, 50)
+	for i := range targets {
+		targets[i] = fmt.Sprintf("https://%s-%d.example.com", strings.Repeat("a", 100), i)
+	}
+	arguments, err := json.Marshal(map[string]any{bodyArgument: map[string]any{
+		"release_id": "rel_01KX3RG8A7F0N9WD3P2E4YM5C1", "targets": targets, "message": strings.Repeat("a", 1024),
+	}})
+	require.NoError(t, err)
+	assert.LessOrEqual(t, len(question(op, inner, arguments)), maxLongQuestion)
+}
+
+// A yes counts for the whole message, the part the question cut included.
+func TestConfirmationCoversTheCutPartOfAText(t *testing.T) {
+	t.Parallel()
+	inner := httptest.NewRequest(http.MethodPost, apiPrefix+"/projects/proj_1/deployments", nil)
+	message := func(end string) json.RawMessage {
+		return json.RawMessage(`{"body":{"message":"` + strings.Repeat("a", 2*maxShownText) + end + `"}}`)
+	}
+	now := time.Now()
+	state := confirmationState("Bearer "+testSecret, inner, message("1"), now)
+	assert.True(t, confirmationStands(state, "Bearer "+testSecret, inner, message("1"), now))
+	assert.False(t, confirmationStands(state, "Bearer "+testSecret, inner, message("2"), now))
+}
+
+// A call whose question could not show every argument is refused.
+func TestCallTooLongToShowIsRefused(t *testing.T) {
+	t.Parallel()
+	api := &fakeAPI{status: http.StatusOK, body: `{}`}
+	at := &person{answer: "accept"}
+	session := newEndpoint(t, everyScope, api).connect(t, at)
+	targets := make([]any, 400)
+	for i := range targets {
+		targets[i] = fmt.Sprintf("https://app-%d.example.com", i)
+	}
+	for _, params := range []*sdk.CallToolParams{
+		{Name: "createDeployment", Arguments: map[string]any{"project_id": "proj_9", bodyArgument: map[string]any{"release_id": "rel_1", "targets": targets}}},
+		{Name: "deleteUser", Arguments: map[string]any{"project_id": "proj_9", "user_id": strings.Repeat("a", 1000)}},
+		{Name: "createRoleAssignment", Arguments: map[string]any{"project_id": "proj_9", bodyArgument: map[string]any{
+			"about": strings.Repeat("a", maxQuestion), "user": map[string]any{"user_id": "user_7"}, "role": "project.admin",
+		}}},
+		{Name: "createDeployment", Arguments: map[string]any{"project_id": "proj_9", bodyArgument: map[string]any{"release_id": "rel_1", "message": strings.Repeat("a", maxAskedArguments)}}},
+	} {
+		result, err := session.CallTool(t.Context(), params)
+		require.NoError(t, err)
+		assert.True(t, result.IsError)
+		assert.Contains(t, textOf(t, result), "too long to show")
+	}
+	assert.Empty(t, at.questions())
+	assert.Empty(t, api.requests())
+}
+
+// A panic behind a tool call answers that call with an error, and the endpoint
+// serves the next one.
+func TestAPanicBehindAToolCallEndsThatCallAlone(t *testing.T) {
+	t.Parallel()
+	for name, value := range map[string]any{
+		"a fault":                    "boom",
+		"a response already started": http.ErrAbortHandler,
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			var logged bytes.Buffer
+			var calls atomic.Int32
+			handler, err := New(Config{
+				Version:    "0.0.0-test",
+				Document:   openapibundled.Reader(),
+				PathPrefix: apiPrefix,
+				Logger:     slog.New(slog.NewTextHandler(&logged, nil)),
+				API: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+					w.Header().Set("Content-Type", "application/json")
+					_, _ = io.WriteString(w, `{}`)
+					if calls.Add(1) == 1 {
+						panic(value)
+					}
+				}),
+				Authenticate: func(context.Context, string) (Credential, bool, error) {
+					return Credential{ProjectID: testProject, Covers: byScope(everyScope)}, true, nil
+				},
+			})
+			require.NoError(t, err)
+			server := httptest.NewServer(handler)
+			t.Cleanup(server.Close)
+			session := endpoint{url: server.URL}.connect(t, &person{})
+			call := &sdk.CallToolParams{Name: "getUser", Arguments: map[string]any{"user_id": "user_1"}}
+
+			_, err = session.CallTool(t.Context(), call)
+			require.ErrorContains(t, err, errPanicked.Error())
+			// The API has logged the fault it aborts a started response for.
+			assert.Equal(t, value != http.ErrAbortHandler, strings.Contains(logged.String(), "a request panicked"), logged.String())
+
+			_, err = session.CallTool(t.Context(), call)
+			assert.NoError(t, err)
+		})
+	}
 }

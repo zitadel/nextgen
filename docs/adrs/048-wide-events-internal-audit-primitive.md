@@ -316,7 +316,10 @@ into a **RequestContext** middleware:
   headers. That is observed requestor context for **export-time SIEM join** on
   `request_id`. Live bot/fraud decisions stay
   [ADR 019](019-captcha-gate-and-bot-signals.md); do not read event metadata as
-  a risk-evaluator signal. Path B metadata stays `{}`.
+  a risk-evaluator signal. Path B metadata stays `{}`. When an application's
+  server makes a sign-in call, the visitor it named is in `metadata.visitor`,
+  a claim and not observed
+  ([ADR 103 §2](103-sign-in-calls-for-an-app-drawn-login.md)).
 - Response header `X-Request-Id` echoes the assigned `request_id`.
 
 **Durability (batched insert, DB clock):** Request-wide events are **not**
@@ -800,7 +803,11 @@ met the batch's own rows and logged it as dropped.
 - **A duplicate after a failed attempt is a written batch.** An event keeps
   the id its first insert minted and a batch is one transaction, so the
   failed attempt was committed and only its answer was lost. A duplicate on
-  the first attempt is dropped without a retry.
+  the first attempt ends the batch's attempts.
+- **A batch of several events that is given up on is written one event at a
+  time**, after three attempts or a duplicate on the first, so an event the
+  database refuses costs no other. The single writes share ten seconds; what
+  is not written by then is dropped.
 
 ## Amendment (2026-11-10): the resource type, and API requests by operation and status
 

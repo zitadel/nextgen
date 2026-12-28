@@ -338,6 +338,9 @@ func (UnimplementedHandler) CompleteUserPasskeyRegistration(ctx context.Context,
 // `session_id` and its `session_token`, as `createSession` (`POST /sessions`) or `exchangeHandoff`
 // returned them. The attempt's `attempt_id` in the response is the ID every later call takes.
 //
+// Make the calls up to the handoff from your server: they take only the project secret, and answer the
+// publishable key with `401`. `exchangeHandoff` takes either key.
+//
 // The project comes from the project secret. A body `project_id` that names another project answers
 // `403` with `proj.mismatch`: send the credential's own project. The attempt seals the project's
 // newest primary deployment, whatever the caller's `Origin`. With none it answers `409` with
@@ -705,6 +708,9 @@ func (UnimplementedHandler) CreatePlatformAdmin(ctx context.Context, req *Create
 // `session_id` and its `session_token`, as `createSession` (`POST /sessions`) or `exchangeHandoff`
 // returned them. The attempt's `attempt_id` in the response is the ID every later call takes.
 //
+// Make the calls up to the handoff from your server: they take only the project secret, and answer the
+// publishable key with `401`. `exchangeHandoff` takes either key.
+//
 // The project comes from the project secret. A body `project_id` that names another project answers
 // `403` with `proj.mismatch`: send the credential's own project. The attempt seals the project's
 // newest primary deployment, whatever the caller's `Origin`. With none it answers `409` with
@@ -939,6 +945,9 @@ func (UnimplementedHandler) CreatePlatformRelease(ctx context.Context, req *Crea
 //     correlated with the eventual authenticated session from the start.
 //   - Track anonymous state (bot detection, device fingerprint) that survives until authentication.
 //
+// The call runs on your server: it takes the project secret, and answers the publishable key with
+// `401`.
+//
 // The session belongs to the project of the project secret. A `project_id` that names another project
 // answers `403` with `proj.mismatch` and creates nothing: send the credential's own project.
 //
@@ -971,8 +980,8 @@ func (UnimplementedHandler) CreatePlatformSession(ctx context.Context, req *Crea
 // `409 team.already_exists`: choose another name. The new team has no members yet, with one exception:
 // on the platform project, a person signed in to it creates a team without a role there and becomes
 // its first member and its admin. Such a person is refused with `403 team.permission_denied`, reason
-// `team_limit`, once they are a member of 50 teams of the platform project, and a name of the form the
-// server gives a personal team is refused with `400 team.name_invalid`.
+// `team_limit`, once they are the admin of 50 teams of the platform project, and a name of the form
+// the server gives a personal team is refused with `400 team.name_invalid`.
 //
 // The platform's own `createTeam`: the same operation for the platform project, whose users are the
 // people who sign in to the console and manage projects.
@@ -1212,6 +1221,9 @@ func (UnimplementedHandler) CreateRoleAssignment(ctx context.Context, req *Creat
 //     correlated with the eventual authenticated session from the start.
 //   - Track anonymous state (bot detection, device fingerprint) that survives until authentication.
 //
+// The call runs on your server: it takes the project secret, and answers the publishable key with
+// `401`.
+//
 // The session belongs to the project of the project secret. A `project_id` that names another project
 // answers `403` with `proj.mismatch` and creates nothing: send the credential's own project.
 //
@@ -1233,6 +1245,46 @@ func (UnimplementedHandler) CreateSession(ctx context.Context, req *CreateSessio
 	return r, ht.ErrNotImplemented
 }
 
+// CreateSignIn implements createSignIn operation.
+//
+// Starts a sign-in from a login page you draw yourself, and checks the password when you send one.
+// With a correct password and no second factor required, this one call returns the session.
+//
+// Call it from your server with the project secret. A wrong password and an unknown login name answer
+// the same `403` with `sign_in.refused`.
+//
+// When `state` is `in_progress`, continue with `verifySignIn` (`POST /sign_ins/{attempt_id}/verify`).
+//
+// POST /projects/{project_id}/sign_ins
+func (UnimplementedHandler) CreateSignIn(ctx context.Context, req *CreateSignInRequest, params CreateSignInParams) (r CreateSignInRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// CreateSignUp implements createSignUp operation.
+//
+// Creates an account for a stranger and signs them in. Use `createUser` (`POST /users`) for people
+// your application already knows.
+//
+// Call it without `attributes` before you draw the page. It creates no account and answers what the
+// project asks for: the `actions` to offer and the `captcha`. Then send what the person entered, with
+// the `attempt_id` of that answer.
+//
+// With a `password`, this call creates the account. Without one, it answers the action
+// `passkey_register`, and `verifySignIn` (`POST /sign_ins/{attempt_id}/verify`) creates the account
+// together with the passkey the person set up.
+//
+// The project's `sign_up` policy decides whether sign-up is open and which captcha applies. A closed
+// sign-up answers `403` with `sign_up.closed`. A solved captcha is good for one try, also when the
+// sign-up then fails, so ask again before a retry. One that was not solved answers `403` with
+// `sign_up.captcha_refused`.
+//
+// Call it from your server with the project secret.
+//
+// POST /projects/{project_id}/sign_ups
+func (UnimplementedHandler) CreateSignUp(ctx context.Context, req *CreateSignUpRequest, params CreateSignUpParams) (r CreateSignUpRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // CreateTeam implements createTeam operation.
 //
 // Creates a team in the project, with a name no other team in the project has.
@@ -1241,8 +1293,8 @@ func (UnimplementedHandler) CreateSession(ctx context.Context, req *CreateSessio
 // `409 team.already_exists`: choose another name. The new team has no members yet, with one exception:
 // on the platform project, a person signed in to it creates a team without a role there and becomes
 // its first member and its admin. Such a person is refused with `403 team.permission_denied`, reason
-// `team_limit`, once they are a member of 50 teams of the platform project, and a name of the form the
-// server gives a personal team is refused with `400 team.name_invalid`.
+// `team_limit`, once they are the admin of 50 teams of the platform project, and a name of the form
+// the server gives a personal team is refused with `400 team.name_invalid`.
 //
 // POST /projects/{project_id}/teams
 func (UnimplementedHandler) CreateTeam(ctx context.Context, req *CreateTeamRequest, params CreateTeamParams) (r CreateTeamRes, _ error) {
@@ -1605,8 +1657,8 @@ func (UnimplementedHandler) DeletePlatformTeamMembership(ctx context.Context, pa
 
 // DeletePlatformTeamRole implements deletePlatformTeamRole operation.
 //
-// Takes a member's role on a team away; they stay a member, which gives nothing on the team's projects
-// ([ADR 099] §2).
+// Takes a member's role on a team away; they stay a member, which gives nothing on the team's
+// projects. See [ADR 099] §2.
 //
 // The caller needs what `setPlatformTeamRole` needs. The request is idempotent: a member who holds no
 // role answers `204` and changes nothing. A change sends a `role_assignment.deleted` event. Taking
@@ -2004,8 +2056,7 @@ func (UnimplementedHandler) GetApplicationRevision(ctx context.Context, params G
 // the `authentication` policy refuses the verified factors, `required_factors` names the methods that
 // can complete the attempt.
 //
-// Use it to poll during long-running factor verifications, for example waiting for a federated
-// identity provider (IdP) callback or a device flow.
+// An attempt that a login flow opened answers `404`: the flow completes it itself.
 //
 // GET /projects/{project_id}/auth_attempts/{attempt_id}
 func (UnimplementedHandler) GetAuthAttempt(ctx context.Context, params GetAuthAttemptParams) (r GetAuthAttemptRes, _ error) {
@@ -2403,8 +2454,7 @@ func (UnimplementedHandler) GetPlatformApplicationRevision(ctx context.Context, 
 // the `authentication` policy refuses the verified factors, `required_factors` names the methods that
 // can complete the attempt.
 //
-// Use it to poll during long-running factor verifications, for example waiting for a federated
-// identity provider (IdP) callback or a device flow.
+// An attempt that a login flow opened answers `404`: the flow completes it itself.
 //
 // The platform's own `getAuthAttempt`: the same operation for the platform project, which signs in the
 // people who use the console, the CLI and other clients of the platform.
@@ -3075,7 +3125,8 @@ func (UnimplementedHandler) ListDeployments(ctx context.Context, params ListDepl
 // One sign-in writes several events, which share a `correlation_id`: filter by it to read that
 // sign-in. It starts with `auth.request.created` or `auth.attempt.created`, a failed check is
 // `auth.check.failed`, and it ends with `session.established` or `auth.token.issued`. Only
-// `request.api` events carry the caller's IP address and user agent, in `metadata.client`.
+// `request.api` events carry the caller's IP address and user agent, in `metadata.client`. When an
+// app's server makes a sign-in call, the visitor it named is in `metadata.visitor`.
 //
 // Filters combine. These are answered from an index and fill their pages: no filter, `category`,
 // `event_type`, `status_class`, `operation_id` with or without `status_class`, `request_id`,
@@ -3466,7 +3517,8 @@ func (UnimplementedHandler) ListPlatformDeployments(ctx context.Context, params 
 // One sign-in writes several events, which share a `correlation_id`: filter by it to read that
 // sign-in. It starts with `auth.request.created` or `auth.attempt.created`, a failed check is
 // `auth.check.failed`, and it ends with `session.established` or `auth.token.issued`. Only
-// `request.api` events carry the caller's IP address and user agent, in `metadata.client`.
+// `request.api` events carry the caller's IP address and user agent, in `metadata.client`. When an
+// app's server makes a sign-in call, the visitor it named is in `metadata.visitor`.
 //
 // Filters combine. These are answered from an index and fill their pages: no filter, `category`,
 // `event_type`, `status_class`, `operation_id` with or without `status_class`, `request_id`,
@@ -5070,7 +5122,7 @@ func (UnimplementedHandler) Search(ctx context.Context, req *SearchRequest, para
 // SetPlatformTeamRole implements setPlatformTeamRole operation.
 //
 // Gives an active member of a team `admin`, `editor` or `viewer` on the team, in place of the role
-// they held there ([ADR 099] §1). A role on a team holds on every project the team holds.
+// they held there. A role on a team holds on every project the team holds ([ADR 099] §1).
 //
 // The caller needs the `admin` role on the team, or is a platform admin. A team that holds a project
 // is changed by its admins and platform admins only (`403 team.permission_denied`, reason
@@ -5741,5 +5793,16 @@ func (UnimplementedHandler) VerifyAuthAttemptChallenge(ctx context.Context, req 
 //
 // POST /platform/auth_attempts/{attempt_id}/challenges/{challenge_id}/verify
 func (UnimplementedHandler) VerifyPlatformAuthAttemptChallenge(ctx context.Context, req *VerifyChallengeRequest, params VerifyPlatformAuthAttemptChallengeParams) (r VerifyPlatformAuthAttemptChallengeRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// VerifySignIn implements verifySignIn operation.
+//
+// Checks the next proof of a sign-in in progress: a password, or the browser's answer to the passkey
+// `options` the sign-in returned last. For a sign-up without a password, that answer creates the
+// account. Without a proof, it answers where the sign-in stands, with fresh `options`.
+//
+// POST /projects/{project_id}/sign_ins/{attempt_id}/verify
+func (UnimplementedHandler) VerifySignIn(ctx context.Context, req *VerifySignInRequest, params VerifySignInParams) (r VerifySignInRes, _ error) {
 	return r, ht.ErrNotImplemented
 }

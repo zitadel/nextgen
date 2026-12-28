@@ -321,6 +321,9 @@ type Invoker interface {
 	// `session_id` and its `session_token`, as `createSession` (`POST /sessions`) or `exchangeHandoff`
 	// returned them. The attempt's `attempt_id` in the response is the ID every later call takes.
 	//
+	// Make the calls up to the handoff from your server: they take only the project secret, and answer the
+	// publishable key with `401`. `exchangeHandoff` takes either key.
+	//
 	// The project comes from the project secret. A body `project_id` that names another project answers
 	// `403` with `proj.mismatch`: send the credential's own project. The attempt seals the project's
 	// newest primary deployment, whatever the caller's `Origin`. With none it answers `409` with
@@ -658,6 +661,9 @@ type Invoker interface {
 	// `session_id` and its `session_token`, as `createSession` (`POST /sessions`) or `exchangeHandoff`
 	// returned them. The attempt's `attempt_id` in the response is the ID every later call takes.
 	//
+	// Make the calls up to the handoff from your server: they take only the project secret, and answer the
+	// publishable key with `401`. `exchangeHandoff` takes either key.
+	//
 	// The project comes from the project secret. A body `project_id` that names another project answers
 	// `403` with `proj.mismatch`: send the credential's own project. The attempt seals the project's
 	// newest primary deployment, whatever the caller's `Origin`. With none it answers `409` with
@@ -874,6 +880,9 @@ type Invoker interface {
 	//    correlated with the eventual authenticated session from the start.
 	//  - Track anonymous state (bot detection, device fingerprint) that survives until authentication.
 	//
+	// The call runs on your server: it takes the project secret, and answers the publishable key with
+	// `401`.
+	//
 	// The session belongs to the project of the project secret. A `project_id` that names another project
 	// answers `403` with `proj.mismatch` and creates nothing: send the credential's own project.
 	//
@@ -903,8 +912,8 @@ type Invoker interface {
 	// `409 team.already_exists`: choose another name. The new team has no members yet, with one exception:
 	// on the platform project, a person signed in to it creates a team without a role there and becomes
 	// its first member and its admin. Such a person is refused with `403 team.permission_denied`, reason
-	// `team_limit`, once they are a member of 50 teams of the platform project, and a name of the form the
-	// server gives a personal team is refused with `400 team.name_invalid`.
+	// `team_limit`, once they are the admin of 50 teams of the platform project, and a name of the form
+	// the server gives a personal team is refused with `400 team.name_invalid`.
 	//
 	// The platform's own `createTeam`: the same operation for the platform project, whose users are the
 	// people who sign in to the console and manage projects.
@@ -1120,6 +1129,9 @@ type Invoker interface {
 	//    correlated with the eventual authenticated session from the start.
 	//  - Track anonymous state (bot detection, device fingerprint) that survives until authentication.
 	//
+	// The call runs on your server: it takes the project secret, and answers the publishable key with
+	// `401`.
+	//
 	// The session belongs to the project of the project secret. A `project_id` that names another project
 	// answers `403` with `proj.mismatch` and creates nothing: send the credential's own project.
 	//
@@ -1138,6 +1150,40 @@ type Invoker interface {
 	//
 	// POST /projects/{project_id}/sessions
 	CreateSession(ctx context.Context, request *CreateSessionRequest, params CreateSessionParams) (CreateSessionRes, error)
+	// CreateSignIn invokes createSignIn operation.
+	//
+	// Starts a sign-in from a login page you draw yourself, and checks the password when you send one.
+	// With a correct password and no second factor required, this one call returns the session.
+	//
+	// Call it from your server with the project secret. A wrong password and an unknown login name answer
+	// the same `403` with `sign_in.refused`.
+	//
+	// When `state` is `in_progress`, continue with `verifySignIn` (`POST /sign_ins/{attempt_id}/verify`).
+	//
+	// POST /projects/{project_id}/sign_ins
+	CreateSignIn(ctx context.Context, request *CreateSignInRequest, params CreateSignInParams) (CreateSignInRes, error)
+	// CreateSignUp invokes createSignUp operation.
+	//
+	// Creates an account for a stranger and signs them in. Use `createUser` (`POST /users`) for people
+	// your application already knows.
+	//
+	// Call it without `attributes` before you draw the page. It creates no account and answers what the
+	// project asks for: the `actions` to offer and the `captcha`. Then send what the person entered, with
+	// the `attempt_id` of that answer.
+	//
+	// With a `password`, this call creates the account. Without one, it answers the action
+	// `passkey_register`, and `verifySignIn` (`POST /sign_ins/{attempt_id}/verify`) creates the account
+	// together with the passkey the person set up.
+	//
+	// The project's `sign_up` policy decides whether sign-up is open and which captcha applies. A closed
+	// sign-up answers `403` with `sign_up.closed`. A solved captcha is good for one try, also when the
+	// sign-up then fails, so ask again before a retry. One that was not solved answers `403` with
+	// `sign_up.captcha_refused`.
+	//
+	// Call it from your server with the project secret.
+	//
+	// POST /projects/{project_id}/sign_ups
+	CreateSignUp(ctx context.Context, request *CreateSignUpRequest, params CreateSignUpParams) (CreateSignUpRes, error)
 	// CreateTeam invokes createTeam operation.
 	//
 	// Creates a team in the project, with a name no other team in the project has.
@@ -1146,8 +1192,8 @@ type Invoker interface {
 	// `409 team.already_exists`: choose another name. The new team has no members yet, with one exception:
 	// on the platform project, a person signed in to it creates a team without a role there and becomes
 	// its first member and its admin. Such a person is refused with `403 team.permission_denied`, reason
-	// `team_limit`, once they are a member of 50 teams of the platform project, and a name of the form the
-	// server gives a personal team is refused with `400 team.name_invalid`.
+	// `team_limit`, once they are the admin of 50 teams of the platform project, and a name of the form
+	// the server gives a personal team is refused with `400 team.name_invalid`.
 	//
 	// POST /projects/{project_id}/teams
 	CreateTeam(ctx context.Context, request *CreateTeamRequest, params CreateTeamParams) (CreateTeamRes, error)
@@ -1474,8 +1520,8 @@ type Invoker interface {
 	DeletePlatformTeamMembership(ctx context.Context, params DeletePlatformTeamMembershipParams) (DeletePlatformTeamMembershipRes, error)
 	// DeletePlatformTeamRole invokes deletePlatformTeamRole operation.
 	//
-	// Takes a member's role on a team away; they stay a member, which gives nothing on the team's projects
-	// ([ADR 099] §2).
+	// Takes a member's role on a team away; they stay a member, which gives nothing on the team's
+	// projects. See [ADR 099] §2.
 	//
 	// The caller needs what `setPlatformTeamRole` needs. The request is idempotent: a member who holds no
 	// role answers `204` and changes nothing. A change sends a `role_assignment.deleted` event. Taking
@@ -1828,8 +1874,7 @@ type Invoker interface {
 	// the `authentication` policy refuses the verified factors, `required_factors` names the methods that
 	// can complete the attempt.
 	//
-	// Use it to poll during long-running factor verifications, for example waiting for a federated
-	// identity provider (IdP) callback or a device flow.
+	// An attempt that a login flow opened answers `404`: the flow completes it itself.
 	//
 	// GET /projects/{project_id}/auth_attempts/{attempt_id}
 	GetAuthAttempt(ctx context.Context, params GetAuthAttemptParams) (GetAuthAttemptRes, error)
@@ -2152,8 +2197,7 @@ type Invoker interface {
 	// the `authentication` policy refuses the verified factors, `required_factors` names the methods that
 	// can complete the attempt.
 	//
-	// Use it to poll during long-running factor verifications, for example waiting for a federated
-	// identity provider (IdP) callback or a device flow.
+	// An attempt that a login flow opened answers `404`: the flow completes it itself.
 	//
 	// The platform's own `getAuthAttempt`: the same operation for the platform project, which signs in the
 	// people who use the console, the CLI and other clients of the platform.
@@ -2710,7 +2754,8 @@ type Invoker interface {
 	// One sign-in writes several events, which share a `correlation_id`: filter by it to read that
 	// sign-in. It starts with `auth.request.created` or `auth.attempt.created`, a failed check is
 	// `auth.check.failed`, and it ends with `session.established` or `auth.token.issued`. Only
-	// `request.api` events carry the caller's IP address and user agent, in `metadata.client`.
+	// `request.api` events carry the caller's IP address and user agent, in `metadata.client`. When an
+	// app's server makes a sign-in call, the visitor it named is in `metadata.visitor`.
 	//
 	// Filters combine. These are answered from an index and fill their pages: no filter, `category`,
 	// `event_type`, `status_class`, `operation_id` with or without `status_class`, `request_id`,
@@ -3041,7 +3086,8 @@ type Invoker interface {
 	// One sign-in writes several events, which share a `correlation_id`: filter by it to read that
 	// sign-in. It starts with `auth.request.created` or `auth.attempt.created`, a failed check is
 	// `auth.check.failed`, and it ends with `session.established` or `auth.token.issued`. Only
-	// `request.api` events carry the caller's IP address and user agent, in `metadata.client`.
+	// `request.api` events carry the caller's IP address and user agent, in `metadata.client`. When an
+	// app's server makes a sign-in call, the visitor it named is in `metadata.visitor`.
 	//
 	// Filters combine. These are answered from an index and fill their pages: no filter, `category`,
 	// `event_type`, `status_class`, `operation_id` with or without `status_class`, `request_id`,
@@ -4426,7 +4472,7 @@ type Invoker interface {
 	// SetPlatformTeamRole invokes setPlatformTeamRole operation.
 	//
 	// Gives an active member of a team `admin`, `editor` or `viewer` on the team, in place of the role
-	// they held there ([ADR 099] §1). A role on a team holds on every project the team holds.
+	// they held there. A role on a team holds on every project the team holds ([ADR 099] §1).
 	//
 	// The caller needs the `admin` role on the team, or is a platform admin. A team that holds a project
 	// is changed by its admins and platform admins only (`403 team.permission_denied`, reason
@@ -5043,6 +5089,14 @@ type Invoker interface {
 	//
 	// POST /platform/auth_attempts/{attempt_id}/challenges/{challenge_id}/verify
 	VerifyPlatformAuthAttemptChallenge(ctx context.Context, request *VerifyChallengeRequest, params VerifyPlatformAuthAttemptChallengeParams) (VerifyPlatformAuthAttemptChallengeRes, error)
+	// VerifySignIn invokes verifySignIn operation.
+	//
+	// Checks the next proof of a sign-in in progress: a password, or the browser's answer to the passkey
+	// `options` the sign-in returned last. For a sign-up without a password, that answer creates the
+	// account. Without a proof, it answers where the sign-in stands, with fresh `options`.
+	//
+	// POST /projects/{project_id}/sign_ins/{attempt_id}/verify
+	VerifySignIn(ctx context.Context, request *VerifySignInRequest, params VerifySignInParams) (VerifySignInRes, error)
 }
 
 // Client implements OAS client.
@@ -6974,6 +7028,9 @@ func (c *Client) sendCompleteUserPasskeyRegistration(ctx context.Context, reques
 // `session_id` and its `session_token`, as `createSession` (`POST /sessions`) or `exchangeHandoff`
 // returned them. The attempt's `attempt_id` in the response is the ID every later call takes.
 //
+// Make the calls up to the handoff from your server: they take only the project secret, and answer the
+// publishable key with `401`. `exchangeHandoff` takes either key.
+//
 // The project comes from the project secret. A body `project_id` that names another project answers
 // `403` with `proj.mismatch`: send the credential's own project. The attempt seals the project's
 // newest primary deployment, whatever the caller's `Origin`. With none it answers `409` with
@@ -8743,6 +8800,9 @@ func (c *Client) sendCreatePlatformAdmin(ctx context.Context, request *CreatePla
 // `session_id` and its `session_token`, as `createSession` (`POST /sessions`) or `exchangeHandoff`
 // returned them. The attempt's `attempt_id` in the response is the ID every later call takes.
 //
+// Make the calls up to the handoff from your server: they take only the project secret, and answer the
+// publishable key with `401`. `exchangeHandoff` takes either key.
+//
 // The project comes from the project secret. A body `project_id` that names another project answers
 // `403` with `proj.mismatch`: send the credential's own project. The attempt seals the project's
 // newest primary deployment, whatever the caller's `Origin`. With none it answers `409` with
@@ -9718,6 +9778,9 @@ func (c *Client) sendCreatePlatformRelease(ctx context.Context, request *CreateR
 //     correlated with the eventual authenticated session from the start.
 //   - Track anonymous state (bot detection, device fingerprint) that survives until authentication.
 //
+// The call runs on your server: it takes the project secret, and answers the publishable key with
+// `401`.
+//
 // The session belongs to the project of the project secret. A `project_id` that names another project
 // answers `403` with `proj.mismatch` and creates nothing: send the credential's own project.
 //
@@ -9857,8 +9920,8 @@ func (c *Client) sendCreatePlatformSession(ctx context.Context, request *CreateS
 // `409 team.already_exists`: choose another name. The new team has no members yet, with one exception:
 // on the platform project, a person signed in to it creates a team without a role there and becomes
 // its first member and its admin. Such a person is refused with `403 team.permission_denied`, reason
-// `team_limit`, once they are a member of 50 teams of the platform project, and a name of the form the
-// server gives a personal team is refused with `400 team.name_invalid`.
+// `team_limit`, once they are the admin of 50 teams of the platform project, and a name of the form
+// the server gives a personal team is refused with `400 team.name_invalid`.
 //
 // The platform's own `createTeam`: the same operation for the platform project, whose users are the
 // people who sign in to the console and manage projects.
@@ -11217,6 +11280,9 @@ func (c *Client) sendCreateRoleAssignment(ctx context.Context, request *CreateRo
 //     correlated with the eventual authenticated session from the start.
 //   - Track anonymous state (bot detection, device fingerprint) that survives until authentication.
 //
+// The call runs on your server: it takes the project secret, and answers the publishable key with
+// `401`.
+//
 // The session belongs to the project of the project secret. A `project_id` that names another project
 // answers `403` with `proj.mismatch` and creates nothing: send the credential's own project.
 //
@@ -11367,6 +11433,322 @@ func (c *Client) sendCreateSession(ctx context.Context, request *CreateSessionRe
 	return result, nil
 }
 
+// CreateSignIn invokes createSignIn operation.
+//
+// Starts a sign-in from a login page you draw yourself, and checks the password when you send one.
+// With a correct password and no second factor required, this one call returns the session.
+//
+// Call it from your server with the project secret. A wrong password and an unknown login name answer
+// the same `403` with `sign_in.refused`.
+//
+// When `state` is `in_progress`, continue with `verifySignIn` (`POST /sign_ins/{attempt_id}/verify`).
+//
+// POST /projects/{project_id}/sign_ins
+func (c *Client) CreateSignIn(ctx context.Context, request *CreateSignInRequest, params CreateSignInParams) (CreateSignInRes, error) {
+	res, err := c.sendCreateSignIn(ctx, request, params)
+	return res, err
+}
+
+func (c *Client) sendCreateSignIn(ctx context.Context, request *CreateSignInRequest, params CreateSignInParams) (res CreateSignInRes, err error) {
+	// Validate request before sending.
+	if err := func() error {
+		if err := request.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return res, errors.Wrap(err, "validate")
+	}
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("createSignIn"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/sign_ins"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, CreateSignInOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [3]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/sign_ins"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeCreateSignInRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, CreateSignInOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeCreateSignInResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// CreateSignUp invokes createSignUp operation.
+//
+// Creates an account for a stranger and signs them in. Use `createUser` (`POST /users`) for people
+// your application already knows.
+//
+// Call it without `attributes` before you draw the page. It creates no account and answers what the
+// project asks for: the `actions` to offer and the `captcha`. Then send what the person entered, with
+// the `attempt_id` of that answer.
+//
+// With a `password`, this call creates the account. Without one, it answers the action
+// `passkey_register`, and `verifySignIn` (`POST /sign_ins/{attempt_id}/verify`) creates the account
+// together with the passkey the person set up.
+//
+// The project's `sign_up` policy decides whether sign-up is open and which captcha applies. A closed
+// sign-up answers `403` with `sign_up.closed`. A solved captcha is good for one try, also when the
+// sign-up then fails, so ask again before a retry. One that was not solved answers `403` with
+// `sign_up.captcha_refused`.
+//
+// Call it from your server with the project secret.
+//
+// POST /projects/{project_id}/sign_ups
+func (c *Client) CreateSignUp(ctx context.Context, request *CreateSignUpRequest, params CreateSignUpParams) (CreateSignUpRes, error) {
+	res, err := c.sendCreateSignUp(ctx, request, params)
+	return res, err
+}
+
+func (c *Client) sendCreateSignUp(ctx context.Context, request *CreateSignUpRequest, params CreateSignUpParams) (res CreateSignUpRes, err error) {
+	// Validate request before sending.
+	if err := func() error {
+		if err := request.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return res, errors.Wrap(err, "validate")
+	}
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("createSignUp"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/sign_ups"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, CreateSignUpOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [3]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/sign_ups"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeCreateSignUpRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, CreateSignUpOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeCreateSignUpResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // CreateTeam invokes createTeam operation.
 //
 // Creates a team in the project, with a name no other team in the project has.
@@ -11375,8 +11757,8 @@ func (c *Client) sendCreateSession(ctx context.Context, request *CreateSessionRe
 // `409 team.already_exists`: choose another name. The new team has no members yet, with one exception:
 // on the platform project, a person signed in to it creates a team without a role there and becomes
 // its first member and its admin. Such a person is refused with `403 team.permission_denied`, reason
-// `team_limit`, once they are a member of 50 teams of the platform project, and a name of the form the
-// server gives a personal team is refused with `400 team.name_invalid`.
+// `team_limit`, once they are the admin of 50 teams of the platform project, and a name of the form
+// the server gives a personal team is refused with `400 team.name_invalid`.
 //
 // POST /projects/{project_id}/teams
 func (c *Client) CreateTeam(ctx context.Context, request *CreateTeamRequest, params CreateTeamParams) (CreateTeamRes, error) {
@@ -13563,8 +13945,8 @@ func (c *Client) sendDeletePlatformTeamMembership(ctx context.Context, params De
 
 // DeletePlatformTeamRole invokes deletePlatformTeamRole operation.
 //
-// Takes a member's role on a team away; they stay a member, which gives nothing on the team's projects
-// ([ADR 099] §2).
+// Takes a member's role on a team away; they stay a member, which gives nothing on the team's
+// projects. See [ADR 099] §2.
 //
 // The caller needs what `setPlatformTeamRole` needs. The request is idempotent: a member who holds no
 // role answers `204` and changes nothing. A change sends a `role_assignment.deleted` event. Taking
@@ -16272,8 +16654,7 @@ func (c *Client) sendGetApplicationRevision(ctx context.Context, params GetAppli
 // the `authentication` policy refuses the verified factors, `required_factors` names the methods that
 // can complete the attempt.
 //
-// Use it to poll during long-running factor verifications, for example waiting for a federated
-// identity provider (IdP) callback or a device flow.
+// An attempt that a login flow opened answers `404`: the flow completes it itself.
 //
 // GET /projects/{project_id}/auth_attempts/{attempt_id}
 func (c *Client) GetAuthAttempt(ctx context.Context, params GetAuthAttemptParams) (GetAuthAttemptRes, error) {
@@ -20010,8 +20391,7 @@ func (c *Client) sendGetPlatformApplicationRevision(ctx context.Context, params 
 // the `authentication` policy refuses the verified factors, `required_factors` names the methods that
 // can complete the attempt.
 //
-// Use it to poll during long-running factor verifications, for example waiting for a federated
-// identity provider (IdP) callback or a device flow.
+// An attempt that a login flow opened answers `404`: the flow completes it itself.
 //
 // The platform's own `getAuthAttempt`: the same operation for the platform project, which signs in the
 // people who use the console, the CLI and other clients of the platform.
@@ -26335,7 +26715,8 @@ func (c *Client) sendListDeployments(ctx context.Context, params ListDeployments
 // One sign-in writes several events, which share a `correlation_id`: filter by it to read that
 // sign-in. It starts with `auth.request.created` or `auth.attempt.created`, a failed check is
 // `auth.check.failed`, and it ends with `session.established` or `auth.token.issued`. Only
-// `request.api` events carry the caller's IP address and user agent, in `metadata.client`.
+// `request.api` events carry the caller's IP address and user agent, in `metadata.client`. When an
+// app's server makes a sign-in call, the visitor it named is in `metadata.visitor`.
 //
 // Filters combine. These are answered from an index and fill their pages: no filter, `category`,
 // `event_type`, `status_class`, `operation_id` with or without `status_class`, `request_id`,
@@ -30636,7 +31017,8 @@ func (c *Client) sendListPlatformDeployments(ctx context.Context, params ListPla
 // One sign-in writes several events, which share a `correlation_id`: filter by it to read that
 // sign-in. It starts with `auth.request.created` or `auth.attempt.created`, a failed check is
 // `auth.check.failed`, and it ends with `session.established` or `auth.token.issued`. Only
-// `request.api` events carry the caller's IP address and user agent, in `metadata.client`.
+// `request.api` events carry the caller's IP address and user agent, in `metadata.client`. When an
+// app's server makes a sign-in call, the visitor it named is in `metadata.visitor`.
 //
 // Filters combine. These are answered from an index and fill their pages: no filter, `category`,
 // `event_type`, `status_class`, `operation_id` with or without `status_class`, `request_id`,
@@ -43643,7 +44025,7 @@ func (c *Client) sendSearch(ctx context.Context, request *SearchRequest, params 
 // SetPlatformTeamRole invokes setPlatformTeamRole operation.
 //
 // Gives an active member of a team `admin`, `editor` or `viewer` on the team, in place of the role
-// they held there ([ADR 099] §1). A role on a team holds on every project the team holds.
+// they held there. A role on a team holds on every project the team holds ([ADR 099] §1).
 //
 // The caller needs the `admin` role on the team, or is a platform admin. A team that holds a project
 // is changed by its admins and platform admins only (`403 team.permission_denied`, reason
@@ -47225,6 +47607,177 @@ func (c *Client) sendVerifyPlatformAuthAttemptChallenge(ctx context.Context, req
 
 	stage = "DecodeResponse"
 	result, err := decodeVerifyPlatformAuthAttemptChallengeResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// VerifySignIn invokes verifySignIn operation.
+//
+// Checks the next proof of a sign-in in progress: a password, or the browser's answer to the passkey
+// `options` the sign-in returned last. For a sign-up without a password, that answer creates the
+// account. Without a proof, it answers where the sign-in stands, with fresh `options`.
+//
+// POST /projects/{project_id}/sign_ins/{attempt_id}/verify
+func (c *Client) VerifySignIn(ctx context.Context, request *VerifySignInRequest, params VerifySignInParams) (VerifySignInRes, error) {
+	res, err := c.sendVerifySignIn(ctx, request, params)
+	return res, err
+}
+
+func (c *Client) sendVerifySignIn(ctx context.Context, request *VerifySignInRequest, params VerifySignInParams) (res VerifySignInRes, err error) {
+	// Validate request before sending.
+	if err := func() error {
+		if err := request.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return res, errors.Wrap(err, "validate")
+	}
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("verifySignIn"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/sign_ins/{attempt_id}/verify"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, VerifySignInOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [5]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/sign_ins/"
+	{
+		// Encode "attempt_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "attempt_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.AttemptID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[3] = encoded
+	}
+	pathParts[4] = "/verify"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeVerifySignInRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, VerifySignInOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeVerifySignInResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}

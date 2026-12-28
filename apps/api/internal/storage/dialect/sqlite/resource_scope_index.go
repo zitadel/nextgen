@@ -21,7 +21,7 @@ RETURNING resource_id, resource_kind, project_id, team_id, created_at, updated_a
 	getResourceScopeStmt = `
 SELECT resource_id, resource_kind, project_id, team_id, created_at, updated_at
 FROM resource_scope_index
-WHERE resource_id = ?`
+WHERE resource_id = ? AND resource_kind = ?`
 
 	getResourceScopeInProjectStmt = `
 SELECT resource_id, resource_kind, project_id, team_id, created_at, updated_at
@@ -64,8 +64,8 @@ func (s resourceScopeStatements) UpsertResourceScope(ctx context.Context, scope 
 }
 
 // GetResourceScope implements [service.ResourceScopeStatements].
-func (s resourceScopeStatements) GetResourceScope(ctx context.Context, resourceID string) (*domain.ResourceScope, error) {
-	rows, err := s.client.Query(ctx, getResourceScopeStmt, resourceID)
+func (s resourceScopeStatements) GetResourceScope(ctx context.Context, kind domain.ResourceKind, resourceID string) (*domain.ResourceScope, error) {
+	rows, err := s.client.Query(ctx, getResourceScopeStmt, resourceID, kind.String())
 	if err != nil {
 		return nil, wrapError(err)
 	}

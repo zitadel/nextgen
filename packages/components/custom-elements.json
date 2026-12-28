@@ -7791,15 +7791,6 @@
             }
           ],
           "description": "The `<zl-consent>` attributes that make it the visitor's choice."
-        },
-        {
-          "kind": "variable",
-          "name": "CONSENT_CHOICE_DATA_ATTRIBUTES",
-          "type": {
-            "text": "[\"name\", \"choices\"]"
-          },
-          "default": "[\"name\", \"choices\"]",
-          "description": "The attributes of consentChoiceAttributes that are the step's own, not words."
         }
       ],
       "exports": [
@@ -7824,14 +7815,6 @@
           "name": "consentChoiceAttributes",
           "declaration": {
             "name": "consentChoiceAttributes",
-            "module": "src/orchestrator/consent-choices.ts"
-          }
-        },
-        {
-          "kind": "js",
-          "name": "CONSENT_CHOICE_DATA_ATTRIBUTES",
-          "declaration": {
-            "name": "CONSENT_CHOICE_DATA_ATTRIBUTES",
             "module": "src/orchestrator/consent-choices.ts"
           }
         }
@@ -9867,7 +9850,7 @@
               }
             }
           ],
-          "description": "Solve the `signup_pow` gate of a sign-up step, as `<zitadel-login>` does, for\na client of your own: GET the step, pass `step.gates.signup_pow.challenge`,\nand submit the result as `gate_proofs.signup_pow`, with the password or with\nthe attestation of a passkey registration that creates the user. Needs\n`crypto.subtle`, which browsers offer only on `https://` and `localhost`\npages."
+          "description": "Solve the `signup_pow` gate of a sign-up step, as `<zitadel-login>` does, for\na client of your own: GET the step, pass `step.gates.signup_pow.challenge`,\nand submit the result as `gate_proofs.signup_pow`, with the password or with\nthe attestation of a passkey registration that creates the user. For a\nsign-up through `createSignUp`, pass `captcha.challenge` of its answer and\nsend the result as `captcha`. Needs `crypto.subtle`, which browsers offer only on `https://` and `localhost`\npages."
         }
       ],
       "exports": [
@@ -10623,7 +10606,7 @@
                 "text": "| LoginPreviewState\n    | \"\""
               },
               "default": "\"\"",
-              "description": "Preview mode, for an operator surface such as the console's branding\nscreen. Set, the element starts the flow as usual so the step it paints\nis the one the project serves, then shows it in the named state and\nsubmits nothing: form submits, actions, back and passkey ceremonies are\ndropped, and no completion is acted on. Fields stay editable so focus\nand filled styling can be seen. Changing the value re-applies the state\nto the step already loaded; it does not start another flow.\n\n- `default`: the step as a visitor first sees it.\n- `validation_error`: every required field flagged, as an empty submit\n  would be.\n- `submission_error`: the form-level banner a failed submit shows.\n- `loading`: the busy treatment of a submit in flight.\n- `success`: the terminal screen. It is the step named by\n  previewSuccessStep, since the flow's own terminal step is not\n  known until the server walks the flow to it.\n\nOnly the purpose's entry step can be previewed: a later step exists\nonly once the server has walked the flow to it.",
+              "description": "Preview mode, for an operator surface such as the console's branding\nscreen. Set, the element starts the flow as usual so the step it paints\nis the one the project serves, then shows it in the named state and\nsubmits nothing: form submits, actions, back and passkey ceremonies are\ndropped, links are not followed, and no completion is acted on. Fields\nstay editable so focus and filled styling can be seen. Changing the value\nre-applies the state to the step already loaded; it does not start another\nflow.\n\n- `default`: the step as a visitor first sees it.\n- `validation_error`: every required field flagged, as an empty submit\n  would be.\n- `submission_error`: the form-level banner a failed submit shows.\n- `loading`: the busy treatment of a submit in flight.\n- `success`: the terminal screen. It is the step named by\n  previewSuccessStep, since the flow's own terminal step is not\n  known until the server walks the flow to it.\n\nOnly the purpose's entry step can be previewed: a later step exists\nonly once the server has walked the flow to it.",
               "attribute": "preview-state"
             },
             {
@@ -11422,6 +11405,12 @@
             },
             {
               "kind": "field",
+              "name": "handlePreviewLink",
+              "privacy": "private",
+              "description": "Keeps a preview where it is: a followed link would take the operator's page\nalong, or with a middle click open another. An atom renders its link in a\nshadow root of its own, so the event's path is searched rather than its\ntarget."
+            },
+            {
+              "kind": "field",
               "name": "handleFormSubmit",
               "privacy": "private"
             },
@@ -11997,7 +11986,7 @@
                 "text": "| LoginPreviewState\n    | \"\""
               },
               "default": "\"\"",
-              "description": "Preview mode, for an operator surface such as the console's branding\nscreen. Set, the element starts the flow as usual so the step it paints\nis the one the project serves, then shows it in the named state and\nsubmits nothing: form submits, actions, back and passkey ceremonies are\ndropped, and no completion is acted on. Fields stay editable so focus\nand filled styling can be seen. Changing the value re-applies the state\nto the step already loaded; it does not start another flow.\n\n- `default`: the step as a visitor first sees it.\n- `validation_error`: every required field flagged, as an empty submit\n  would be.\n- `submission_error`: the form-level banner a failed submit shows.\n- `loading`: the busy treatment of a submit in flight.\n- `success`: the terminal screen. It is the step named by\n  previewSuccessStep, since the flow's own terminal step is not\n  known until the server walks the flow to it.\n\nOnly the purpose's entry step can be previewed: a later step exists\nonly once the server has walked the flow to it.",
+              "description": "Preview mode, for an operator surface such as the console's branding\nscreen. Set, the element starts the flow as usual so the step it paints\nis the one the project serves, then shows it in the named state and\nsubmits nothing: form submits, actions, back and passkey ceremonies are\ndropped, links are not followed, and no completion is acted on. Fields\nstay editable so focus and filled styling can be seen. Changing the value\nre-applies the state to the step already loaded; it does not start another\nflow.\n\n- `default`: the step as a visitor first sees it.\n- `validation_error`: every required field flagged, as an empty submit\n  would be.\n- `submission_error`: the form-level banner a failed submit shows.\n- `loading`: the busy treatment of a submit in flight.\n- `success`: the terminal screen. It is the step named by\n  previewSuccessStep, since the flow's own terminal step is not\n  known until the server walks the flow to it.\n\nOnly the purpose's entry step can be previewed: a later step exists\nonly once the server has walked the flow to it.",
               "fieldName": "previewState"
             },
             {

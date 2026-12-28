@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	api "github.com/zitadel/nextgen/internal/api/generated"
+	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/authz/resolver"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
@@ -267,6 +268,10 @@ func (h *Handler) searchGates(ctx context.Context, projectID api.OptProjectID) (
 	gate, err := decideProjectListGate(ctx, stmts, listProjectID(ctx, projectID), projectAccess)
 	if err != nil {
 		return nil, false, err
+	}
+	// The project is in the query, where checkAccess does not look for it.
+	if scope, ok := GetScopeContext(ctx); ok && gate.projectID != scope.ProjectID {
+		audit.MarkTargetProject(ctx, gate.projectID)
 	}
 	return []projectListGate{gate}, false, nil
 }

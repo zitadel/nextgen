@@ -1,0 +1,8 @@
+type: string
+minLength: 1
+maxLength: 512
+description: |
+  The origin your login page runs on, one of the project's origins. It picks
+  the deployment whose rules apply, previews included, and passkeys are bound
+  to its host.
+example: https://shop.example.com

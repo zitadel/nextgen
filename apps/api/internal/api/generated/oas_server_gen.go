@@ -300,6 +300,9 @@ type Handler interface {
 	// `session_id` and its `session_token`, as `createSession` (`POST /sessions`) or `exchangeHandoff`
 	// returned them. The attempt's `attempt_id` in the response is the ID every later call takes.
 	//
+	// Make the calls up to the handoff from your server: they take only the project secret, and answer the
+	// publishable key with `401`. `exchangeHandoff` takes either key.
+	//
 	// The project comes from the project secret. A body `project_id` that names another project answers
 	// `403` with `proj.mismatch`: send the credential's own project. The attempt seals the project's
 	// newest primary deployment, whatever the caller's `Origin`. With none it answers `409` with
@@ -637,6 +640,9 @@ type Handler interface {
 	// `session_id` and its `session_token`, as `createSession` (`POST /sessions`) or `exchangeHandoff`
 	// returned them. The attempt's `attempt_id` in the response is the ID every later call takes.
 	//
+	// Make the calls up to the handoff from your server: they take only the project secret, and answer the
+	// publishable key with `401`. `exchangeHandoff` takes either key.
+	//
 	// The project comes from the project secret. A body `project_id` that names another project answers
 	// `403` with `proj.mismatch`: send the credential's own project. The attempt seals the project's
 	// newest primary deployment, whatever the caller's `Origin`. With none it answers `409` with
@@ -853,6 +859,9 @@ type Handler interface {
 	//    correlated with the eventual authenticated session from the start.
 	//  - Track anonymous state (bot detection, device fingerprint) that survives until authentication.
 	//
+	// The call runs on your server: it takes the project secret, and answers the publishable key with
+	// `401`.
+	//
 	// The session belongs to the project of the project secret. A `project_id` that names another project
 	// answers `403` with `proj.mismatch` and creates nothing: send the credential's own project.
 	//
@@ -882,8 +891,8 @@ type Handler interface {
 	// `409 team.already_exists`: choose another name. The new team has no members yet, with one exception:
 	// on the platform project, a person signed in to it creates a team without a role there and becomes
 	// its first member and its admin. Such a person is refused with `403 team.permission_denied`, reason
-	// `team_limit`, once they are a member of 50 teams of the platform project, and a name of the form the
-	// server gives a personal team is refused with `400 team.name_invalid`.
+	// `team_limit`, once they are the admin of 50 teams of the platform project, and a name of the form
+	// the server gives a personal team is refused with `400 team.name_invalid`.
 	//
 	// The platform's own `createTeam`: the same operation for the platform project, whose users are the
 	// people who sign in to the console and manage projects.
@@ -1099,6 +1108,9 @@ type Handler interface {
 	//    correlated with the eventual authenticated session from the start.
 	//  - Track anonymous state (bot detection, device fingerprint) that survives until authentication.
 	//
+	// The call runs on your server: it takes the project secret, and answers the publishable key with
+	// `401`.
+	//
 	// The session belongs to the project of the project secret. A `project_id` that names another project
 	// answers `403` with `proj.mismatch` and creates nothing: send the credential's own project.
 	//
@@ -1117,6 +1129,40 @@ type Handler interface {
 	//
 	// POST /projects/{project_id}/sessions
 	CreateSession(ctx context.Context, req *CreateSessionRequest, params CreateSessionParams) (CreateSessionRes, error)
+	// CreateSignIn implements createSignIn operation.
+	//
+	// Starts a sign-in from a login page you draw yourself, and checks the password when you send one.
+	// With a correct password and no second factor required, this one call returns the session.
+	//
+	// Call it from your server with the project secret. A wrong password and an unknown login name answer
+	// the same `403` with `sign_in.refused`.
+	//
+	// When `state` is `in_progress`, continue with `verifySignIn` (`POST /sign_ins/{attempt_id}/verify`).
+	//
+	// POST /projects/{project_id}/sign_ins
+	CreateSignIn(ctx context.Context, req *CreateSignInRequest, params CreateSignInParams) (CreateSignInRes, error)
+	// CreateSignUp implements createSignUp operation.
+	//
+	// Creates an account for a stranger and signs them in. Use `createUser` (`POST /users`) for people
+	// your application already knows.
+	//
+	// Call it without `attributes` before you draw the page. It creates no account and answers what the
+	// project asks for: the `actions` to offer and the `captcha`. Then send what the person entered, with
+	// the `attempt_id` of that answer.
+	//
+	// With a `password`, this call creates the account. Without one, it answers the action
+	// `passkey_register`, and `verifySignIn` (`POST /sign_ins/{attempt_id}/verify`) creates the account
+	// together with the passkey the person set up.
+	//
+	// The project's `sign_up` policy decides whether sign-up is open and which captcha applies. A closed
+	// sign-up answers `403` with `sign_up.closed`. A solved captcha is good for one try, also when the
+	// sign-up then fails, so ask again before a retry. One that was not solved answers `403` with
+	// `sign_up.captcha_refused`.
+	//
+	// Call it from your server with the project secret.
+	//
+	// POST /projects/{project_id}/sign_ups
+	CreateSignUp(ctx context.Context, req *CreateSignUpRequest, params CreateSignUpParams) (CreateSignUpRes, error)
 	// CreateTeam implements createTeam operation.
 	//
 	// Creates a team in the project, with a name no other team in the project has.
@@ -1125,8 +1171,8 @@ type Handler interface {
 	// `409 team.already_exists`: choose another name. The new team has no members yet, with one exception:
 	// on the platform project, a person signed in to it creates a team without a role there and becomes
 	// its first member and its admin. Such a person is refused with `403 team.permission_denied`, reason
-	// `team_limit`, once they are a member of 50 teams of the platform project, and a name of the form the
-	// server gives a personal team is refused with `400 team.name_invalid`.
+	// `team_limit`, once they are the admin of 50 teams of the platform project, and a name of the form
+	// the server gives a personal team is refused with `400 team.name_invalid`.
 	//
 	// POST /projects/{project_id}/teams
 	CreateTeam(ctx context.Context, req *CreateTeamRequest, params CreateTeamParams) (CreateTeamRes, error)
@@ -1453,8 +1499,8 @@ type Handler interface {
 	DeletePlatformTeamMembership(ctx context.Context, params DeletePlatformTeamMembershipParams) (DeletePlatformTeamMembershipRes, error)
 	// DeletePlatformTeamRole implements deletePlatformTeamRole operation.
 	//
-	// Takes a member's role on a team away; they stay a member, which gives nothing on the team's projects
-	// ([ADR 099] §2).
+	// Takes a member's role on a team away; they stay a member, which gives nothing on the team's
+	// projects. See [ADR 099] §2.
 	//
 	// The caller needs what `setPlatformTeamRole` needs. The request is idempotent: a member who holds no
 	// role answers `204` and changes nothing. A change sends a `role_assignment.deleted` event. Taking
@@ -1807,8 +1853,7 @@ type Handler interface {
 	// the `authentication` policy refuses the verified factors, `required_factors` names the methods that
 	// can complete the attempt.
 	//
-	// Use it to poll during long-running factor verifications, for example waiting for a federated
-	// identity provider (IdP) callback or a device flow.
+	// An attempt that a login flow opened answers `404`: the flow completes it itself.
 	//
 	// GET /projects/{project_id}/auth_attempts/{attempt_id}
 	GetAuthAttempt(ctx context.Context, params GetAuthAttemptParams) (GetAuthAttemptRes, error)
@@ -2131,8 +2176,7 @@ type Handler interface {
 	// the `authentication` policy refuses the verified factors, `required_factors` names the methods that
 	// can complete the attempt.
 	//
-	// Use it to poll during long-running factor verifications, for example waiting for a federated
-	// identity provider (IdP) callback or a device flow.
+	// An attempt that a login flow opened answers `404`: the flow completes it itself.
 	//
 	// The platform's own `getAuthAttempt`: the same operation for the platform project, which signs in the
 	// people who use the console, the CLI and other clients of the platform.
@@ -2689,7 +2733,8 @@ type Handler interface {
 	// One sign-in writes several events, which share a `correlation_id`: filter by it to read that
 	// sign-in. It starts with `auth.request.created` or `auth.attempt.created`, a failed check is
 	// `auth.check.failed`, and it ends with `session.established` or `auth.token.issued`. Only
-	// `request.api` events carry the caller's IP address and user agent, in `metadata.client`.
+	// `request.api` events carry the caller's IP address and user agent, in `metadata.client`. When an
+	// app's server makes a sign-in call, the visitor it named is in `metadata.visitor`.
 	//
 	// Filters combine. These are answered from an index and fill their pages: no filter, `category`,
 	// `event_type`, `status_class`, `operation_id` with or without `status_class`, `request_id`,
@@ -3020,7 +3065,8 @@ type Handler interface {
 	// One sign-in writes several events, which share a `correlation_id`: filter by it to read that
 	// sign-in. It starts with `auth.request.created` or `auth.attempt.created`, a failed check is
 	// `auth.check.failed`, and it ends with `session.established` or `auth.token.issued`. Only
-	// `request.api` events carry the caller's IP address and user agent, in `metadata.client`.
+	// `request.api` events carry the caller's IP address and user agent, in `metadata.client`. When an
+	// app's server makes a sign-in call, the visitor it named is in `metadata.visitor`.
 	//
 	// Filters combine. These are answered from an index and fill their pages: no filter, `category`,
 	// `event_type`, `status_class`, `operation_id` with or without `status_class`, `request_id`,
@@ -4405,7 +4451,7 @@ type Handler interface {
 	// SetPlatformTeamRole implements setPlatformTeamRole operation.
 	//
 	// Gives an active member of a team `admin`, `editor` or `viewer` on the team, in place of the role
-	// they held there ([ADR 099] §1). A role on a team holds on every project the team holds.
+	// they held there. A role on a team holds on every project the team holds ([ADR 099] §1).
 	//
 	// The caller needs the `admin` role on the team, or is a platform admin. A team that holds a project
 	// is changed by its admins and platform admins only (`403 team.permission_denied`, reason
@@ -5022,6 +5068,14 @@ type Handler interface {
 	//
 	// POST /platform/auth_attempts/{attempt_id}/challenges/{challenge_id}/verify
 	VerifyPlatformAuthAttemptChallenge(ctx context.Context, req *VerifyChallengeRequest, params VerifyPlatformAuthAttemptChallengeParams) (VerifyPlatformAuthAttemptChallengeRes, error)
+	// VerifySignIn implements verifySignIn operation.
+	//
+	// Checks the next proof of a sign-in in progress: a password, or the browser's answer to the passkey
+	// `options` the sign-in returned last. For a sign-up without a password, that answer creates the
+	// account. Without a proof, it answers where the sign-in stands, with fresh `options`.
+	//
+	// POST /projects/{project_id}/sign_ins/{attempt_id}/verify
+	VerifySignIn(ctx context.Context, req *VerifySignInRequest, params VerifySignInParams) (VerifySignInRes, error)
 }
 
 // Server implements http server based on OpenAPI v3 specification and

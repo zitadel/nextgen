@@ -17,7 +17,6 @@ import (
 	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
-	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
 // createPlatformTeam creates a team of the platform project as the person the
@@ -479,28 +478,30 @@ func TestPlatformMyTeamsNameThePersonalTeamAndRole(t *testing.T) {
 
 // TestPlatformTeamLimitHoldsUnderConcurrentCreates pins that a person who
 // creates teams of the platform without a role there stops at
-// domain.PlatformTeamsPerPerson active memberships even when the creates
+// the admin role on domain.PlatformTeamsPerPerson teams even when the creates
 // race: one below the limit, of several concurrent creates exactly one
-// succeeds and the others are refused team_limit.
+// succeeds and the others are refused team_limit. The teams they are a member
+// of without being an admin don't count.
 func TestPlatformTeamLimitHoldsUnderConcurrentCreates(t *testing.T) {
 	t.Parallel()
 
 	platform := harness.EnsurePlatformProject(t)
 	person := platformMember(t, platform.ID)
 	stmts := harness.EnsureServiceDB(t).Statements()
-	activeTeams := func() int {
+	administered := func() int {
 		t.Helper()
-		page, err := stmts.ListTeamMemberships(t.Context(), &database.ListOptions[domain.TeamMembershipField]{
-			Filter: database.And(
-				database.Equal(database.Col(domain.TeamMembershipFieldProjectID), platform.ID),
-				database.Equal(database.Col(domain.TeamMembershipFieldUserID), person),
-				database.Equal(database.Col(domain.TeamMembershipFieldStatus), domain.MembershipStatusActive.String()),
-			),
-		})
+		held, err := stmts.ListAuthzAssignments(t.Context(), platform.ID, domain.AuthzPrincipalTypeUser, person, false)
 		require.NoError(t, err)
-		return len(page.Items)
+		admins := 0
+		for _, asgn := range held {
+			if asgn.ObjectType == domain.AuthzObjectTypeTeam && asgn.Relation == domain.ProjectRoleAdmin {
+				admins++
+			}
+		}
+		return admins
 	}
-	for activeTeams() < domain.PlatformTeamsPerPerson-1 {
+	addToTeam := func(admin bool) {
+		t.Helper()
 		team, err := harness.EnsureTeamService(t).Create(t.Context(), service.CreateTeamInput{ProjectID: platform.ID, Name: helpers.TeamName()})
 		require.NoError(t, err)
 		cleanupPlatformTeam(t, platform.ID, team.ID)
@@ -510,8 +511,19 @@ func TestPlatformTeamLimitHoldsUnderConcurrentCreates(t *testing.T) {
 			UserID:    person,
 			Status:    domain.MembershipStatusActive,
 		}))
+		if admin {
+			require.NoError(t, stmts.CreateAuthzAssignment(t.Context(), domain.NewTeamAdminAssignment(platform.ID, team.ID, person)))
+		} else {
+			harness.SeedTeamRole(t, platform.ID, team.ID, person, domain.ProjectRoleEditor)
+		}
 	}
-	require.Equal(t, domain.PlatformTeamsPerPerson-1, activeTeams())
+	for administered() < domain.PlatformTeamsPerPerson-1 {
+		addToTeam(true)
+	}
+	for range 3 {
+		addToTeam(false)
+	}
+	require.Equal(t, domain.PlatformTeamsPerPerson-1, administered())
 
 	// The creates race on their own goroutines, so nothing in them may stop
 	// the test: each reports its status and body.
@@ -569,5 +581,5 @@ func TestPlatformTeamLimitHoldsUnderConcurrentCreates(t *testing.T) {
 	}
 	assert.Equal(t, 1, created, "exactly one create fits under the limit")
 	assert.Equal(t, racers-1, refused)
-	assert.Equal(t, domain.PlatformTeamsPerPerson, activeTeams())
+	assert.Equal(t, domain.PlatformTeamsPerPerson, administered())
 }

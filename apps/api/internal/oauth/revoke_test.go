@@ -135,6 +135,7 @@ func TestRevocationEndsTheGrant(t *testing.T) {
 			assert.Equal(t, "no-store", rec.Header().Get("Cache-Control"))
 			assert.Equal(t, []string{"proj_123 the-refresh-token"}, store.opened)
 			assert.Equal(t, []domain.RefreshToken{tt.granted}, store.revoked)
+			assert.Equal(t, []string{domain.AuthTokenRevokedReasonClientRevoked}, store.reasons)
 			assert.Equal(t, tt.wantDeploymentIDs, resolver.deploymentIDs)
 		})
 	}

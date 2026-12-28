@@ -48,7 +48,7 @@ func TestUserCreatePolicy(t *testing.T) {
 
 	t.Run("a challenge the server cannot issue is malformed", func(t *testing.T) {
 		status, code := publishRawPolicy(t, client.Token(), project.ID,
-			`{"policy": "sign_up", "config": {"challenge": "turnstile"}}`)
+			`{"policy": "sign_up", "config": {"challenge": "recaptcha"}}`)
 		assert.Equal(t, http.StatusBadRequest, status)
 		assert.Equal(t, api.ErrorCode("req.invalid"), code)
 	})

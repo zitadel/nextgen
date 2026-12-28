@@ -1106,6 +1106,10 @@ type AuthRequestStatements interface {
 	// RedeemAuthRequestCode deletes the request whose code has codeHash and
 	// returns it, expired or not, or a [database.NoRowFoundError].
 	RedeemAuthRequestCode(ctx context.Context, projectID string, codeHash domain.Hashed) (*domain.AuthRequest, error)
+	// DeleteAuthRequestsExpiredBefore deletes up to limit requests of any
+	// project that expired before before, the first expired first, and
+	// returns how many.
+	DeleteAuthRequestsExpiredBefore(ctx context.Context, before time.Time, limit uint32) (int64, error)
 }
 
 // RefreshGrantVerification carries the row state AccessTokenVerifier needs to
@@ -1148,6 +1152,10 @@ type RefreshGrantStatements interface {
 	DeleteRefreshGrant(ctx context.Context, projectID, id string) (deleted bool, err error)
 	// DeleteRefreshGrantsBySessionID deletes the grants given in the session.
 	DeleteRefreshGrantsBySessionID(ctx context.Context, projectID, sessionID string) error
+	// DeleteRefreshGrantsExpiredBefore deletes up to limit grants of any
+	// project that expired before before, the first expired first, and
+	// returns how many.
+	DeleteRefreshGrantsExpiredBefore(ctx context.Context, before time.Time, limit uint32) (int64, error)
 }
 
 // ConsentStatements persists what people consented to clients doing (ADR 082
@@ -1176,6 +1184,11 @@ type ConsentStatements interface {
 	// unknown or another person's is left as it is and returns a
 	// [database.NoRowFoundError].
 	RevokeConsent(ctx context.Context, projectID, userID, id string) (*domain.Consent, error)
+	// EndClientGrants deletes every refresh grant clientID holds for userID,
+	// and every authorization request of the client for userID whose code is
+	// not redeemed yet, and returns how many refresh grants ended. The
+	// consent stays. A client that holds nothing is no error.
+	EndClientGrants(ctx context.Context, projectID, userID, clientID string) (grants int64, err error)
 	// EndUserGrants deletes every consent and refresh grant of userID, and
 	// every authorization request for userID whose code is not redeemed
 	// yet, whichever client holds it: a client that never asked for consent
@@ -1254,8 +1267,9 @@ type ClaimStatements interface {
 // Use cases:
 //   - UpsertResourceScope: dual-write on project/team/user/schema/branding/
 //     flow_definition/session create (build via domain.New*ResourceScope).
-//   - GetResourceScope: tests/oracle only when resource_id is known globally unique;
-//     must not be used by the HTTP management gate (schema $id URLs are not).
+//   - GetResourceScope: lookup by kind + id across projects. The server mints
+//     every id but a schema's, whose publisher may choose any `$id`: several
+//     projects may hold it ([database.MultipleRowsFoundError]).
 //   - GetResourceScopeInProject: gate lookup by kind + credential project + path.id.
 //   - GetResourceScopeByIDInProject: gate wrong-kind fallback (same project, any kind).
 //   - ExistsResourceScopeElsewhere: gate delete path — foreign presence without
@@ -1291,7 +1305,7 @@ type SearchEntryStatements interface {
 type ResourceScopeStatements interface {
 	Statements
 	UpsertResourceScope(ctx context.Context, scope *domain.ResourceScope) error
-	GetResourceScope(ctx context.Context, resourceID string) (*domain.ResourceScope, error)
+	GetResourceScope(ctx context.Context, kind domain.ResourceKind, resourceID string) (*domain.ResourceScope, error)
 	GetResourceScopeInProject(ctx context.Context, kind domain.ResourceKind, projectID, resourceID string) (*domain.ResourceScope, error)
 	GetResourceScopeByIDInProject(ctx context.Context, projectID, resourceID string) (*domain.ResourceScope, error)
 	// LookupResourceScopeInProject finds the scope row for resourceID within
@@ -1527,9 +1541,10 @@ type EventStatements interface {
 	// (events.ScanEach): how a filter no index holds is tried over a bounded
 	// number of rows.
 	ScanEvents(ctx context.Context, within *database.ListOptions[domain.EventField], match database.Filter[domain.EventField]) ([]events.Scanned, error)
-	// DeleteEventsOlderThan removes events with created_at before cutoff across
-	// all projects (retention job; includes orphaned project_id rows).
-	DeleteEventsOlderThan(ctx context.Context, createdBefore time.Time) (int64, error)
+	// DeleteEventsOlderThan removes up to limit events with created_at before
+	// cutoff across all projects (retention job; includes orphaned project_id
+	// rows).
+	DeleteEventsOlderThan(ctx context.Context, createdBefore time.Time, limit int) (int64, error)
 	EnsureEventSink(ctx context.Context, sink *domain.EventSink) error
 	// GetEventSinkCursor returns (nil, nil) when no cursor row exists.
 	GetEventSinkCursor(ctx context.Context, sinkID, projectID string) (*domain.EventSinkCursor, error)

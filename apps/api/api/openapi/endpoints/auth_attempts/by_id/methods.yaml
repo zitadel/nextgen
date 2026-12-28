@@ -11,8 +11,8 @@ get:
     verified factors, `required_factors` names the methods that can complete
     the attempt.
 
-    Use it to poll during long-running factor verifications, for example waiting
-    for a federated identity provider (IdP) callback or a device flow.
+    An attempt that a login flow opened answers `404`: the flow completes it
+    itself.
   tags:
     - Authentication Attempts
   security:

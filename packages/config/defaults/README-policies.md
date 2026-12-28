@@ -57,7 +57,13 @@ a sign-in provider are not challenged: each needs an account at the provider.
 
 | Setting | What it does | Values |
 | --- | --- | --- |
-| `challenge` | The challenge a sign-up with a password or a passkey must solve before the user is created. | `zitadel_pow`, the built-in proof of work |
+| `open` | Whether strangers can create an account. `false` refuses every sign-up, whatever the login page shows, also one through a provider such as Google. A flow keeps showing its sign-up steps, so take them out too. Left out, sign-up is open. | `true` or `false` |
+| `challenge` | The challenge a sign-up with a password or a passkey must solve before the user is created. | `zitadel_pow`, the built-in proof of work, or `turnstile`, your own Cloudflare Turnstile widget |
+
+`turnstile` is for an app that draws its own login and signs people up with
+`createSignUp`: put the widget's secret key in the project's secret variable
+`TURNSTILE_SECRET_KEY`. A login flow cannot show the widget, so Zitadel refuses
+a release that has both `turnstile` and a flow that signs people up.
 
 Users your backend creates through the API are never challenged: its
 credentials already name the caller.

@@ -1,0 +1,23 @@
+title: CreateSignInRequest
+type: object
+additionalProperties: false
+description: |
+  A sign-in from your own login page. Send the `identifier` and `password` the
+  person typed to check them at once, or only `origin` to learn what the page
+  can offer.
+required:
+  - origin
+properties:
+  origin:
+    $ref: app-origin.yaml
+  client:
+    $ref: sign-in-client.yaml
+  identifier:
+    type: string
+    maxLength: 320
+    description: The login name the person typed, the property the user schema marks as its identifier.
+    example: maya@acme.com
+  password:
+    type: string
+    maxLength: 1024
+    description: The password the person typed. Keep it out of your logs.

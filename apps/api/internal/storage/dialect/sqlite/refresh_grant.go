@@ -216,4 +216,12 @@ func scanRefreshGrantWith(rows *sql.Rows, extra ...any) (*domain.RefreshGrant, e
 	return &grant, nil
 }
 
+const deleteRefreshGrantsExpiredBeforeStmt = `DELETE FROM refresh_grants WHERE (project_id, id) IN (` +
+	`SELECT project_id, id FROM refresh_grants WHERE expires_at < ? ORDER BY expires_at LIMIT ?)`
+
+// DeleteRefreshGrantsExpiredBefore implements [service.RefreshGrantStatements].
+func (s refreshGrantStatements) DeleteRefreshGrantsExpiredBefore(ctx context.Context, before time.Time, limit uint32) (int64, error) {
+	return execAffected(ctx, s.client, deleteRefreshGrantsExpiredBeforeStmt, before.UnixNano(), limit)
+}
+
 var _ service.RefreshGrantStatements = (*refreshGrantStatements)(nil)

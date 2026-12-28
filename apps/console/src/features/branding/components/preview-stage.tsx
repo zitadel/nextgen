@@ -1,5 +1,7 @@
 import { type CSSProperties, type ReactNode, useState } from "react";
 
+import { cn } from "@/lib/utils";
+
 /** The colours the element paints with, as its own `--zl-*` properties resolve them. */
 export type Ground = { background: string; foreground: string };
 
@@ -14,6 +16,11 @@ export type Ground = { background: string; foreground: string };
  * The colours are read from the element (`getComputedStyle`) whenever it
  * changes side or style, or serves a step, since the revision arrives with
  * the flow. Until then the stage keeps its card colour.
+ *
+ * Paint containment makes the stage the page of the previewed template: what
+ * the template fixes to the window is placed and clipped inside the stage,
+ * and never lies over the console. A step taller than the stage scrolls in an
+ * element of its own, so what is fixed stays in place as on a page.
  */
 export function PreviewStage({
   className,
@@ -30,8 +37,8 @@ export function PreviewStage({
     backgroundPosition: "center",
   };
   return (
-    <div className={className} style={style}>
-      {children(setGround)}
+    <div className={cn("flex contain-paint", className)} style={style}>
+      <div className="flex min-w-0 flex-1 overflow-auto p-6">{children(setGround)}</div>
     </div>
   );
 }

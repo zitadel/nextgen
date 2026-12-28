@@ -27,7 +27,8 @@ const (
 	// passkey registration attestation.
 	StepErrorPasskeyRegistrationInvalid = "error.passkey_registration_invalid"
 	// StepErrorSSOCreationDisabled reports a provider identity with no
-	// account on a connection whose provisioning.creation is disabled.
+	// account on a connection whose provisioning.creation is disabled, or in a
+	// project whose sign-up is closed.
 	StepErrorSSOCreationDisabled = "error.sso_creation_disabled"
 	// StepErrorSSOUnavailable reports a provider the engine could not
 	// start a sign-in with, or whose sign-in the current step cannot route.
@@ -58,8 +59,9 @@ const (
 	StepErrorSSOUserInvalid = "error.sso_user_invalid"
 	// StepErrorSSOUserCannotBeCreated reports what no edit on the step
 	// can fix: a required property that neither the step nor the provider
-	// supplies, which the flow definition must collect, or a verified unique
-	// claim the user schema rejects, which the schema must accept.
+	// supplies, which the flow definition must collect, a verified unique
+	// claim the user schema rejects, which the schema must accept, or claims
+	// that take too long to check against the schema.
 	StepErrorSSOUserCannotBeCreated = "error.sso_user_cannot_be_created"
 	// StepErrorUserAlreadyExists reports a unique value another user
 	// holds where the engine cannot bind that user, so it cannot route
