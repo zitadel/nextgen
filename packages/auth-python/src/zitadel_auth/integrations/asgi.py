@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import threading
 from collections.abc import Awaitable, Callable, MutableMapping
 from typing import Any
 from urllib.parse import quote
@@ -58,10 +59,39 @@ async def check_async(guard: ZitadelGuard, request: Request) -> ZitadelChecked:
     return await asyncio.to_thread(check, guard, request)
 
 
-async def respond(response: Response, send: Send) -> None:
+async def respond(response: Response, send: Send, receive: Receive | None = None) -> None:
     headers = [(n.lower().encode("latin-1"), v.encode("latin-1")) for n, v in response.headers]
     await send({"type": "http.response.start", "status": response.status, "headers": headers})
-    await send({"type": "http.response.body", "body": response.body})
+    if response.stream is None:
+        await send({"type": "http.response.body", "body": response.body})
+        return
+    stream = response.stream
+    loop = asyncio.get_running_loop()
+    chunks: asyncio.Queue[bytes | None] = asyncio.Queue()
+
+    def pump() -> None:
+        # A thread of its own, so that open streams do not use up the worker threads.
+        try:
+            for chunk in stream:
+                loop.call_soon_threadsafe(chunks.put_nowait, chunk)
+        finally:
+            loop.call_soon_threadsafe(chunks.put_nowait, None)
+
+    async def gone() -> None:
+        while receive is not None and (await receive())["type"] != "http.disconnect":
+            pass
+        if receive is not None:
+            stream.close()
+
+    threading.Thread(target=pump, daemon=True).start()
+    watching = asyncio.ensure_future(gone())
+    try:
+        while (chunk := await chunks.get()) is not None:
+            await send({"type": "http.response.body", "body": chunk, "more_body": True})
+        await send({"type": "http.response.body", "body": b""})
+    finally:
+        watching.cancel()
+        stream.close()
 
 
 class ZitadelAsgiMiddleware:

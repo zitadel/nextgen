@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+import codecs
 import json
 import logging
 import re
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
@@ -16,7 +17,7 @@ from zitadel_auth.internal.text import to_json
 from zitadel_auth.policy.coaz import COAZ_KEY, coaz_error, record
 from zitadel_auth.policy.message import LISTINGS
 from zitadel_auth.policy.policy import ACCESS_KEY, parse_policy
-from zitadel_auth.port.web import Response
+from zitadel_auth.port.web import Response, Stream
 
 MAX_PAGES = 100
 _log = logging.getLogger("zitadel_auth")
@@ -84,11 +85,13 @@ class ListFilter:
         self._endpoint = endpoint
 
     def filtered(self, response: Response, asked: Asked) -> Response:
-        if not response.ok or not response.body:
+        if not response.ok or not (response.body or response.stream):
             return response
         kind = (response.headers.get("content-type") or "").split(";")[0].strip().lower()
         headers = response.headers.copy()
         headers.delete("content-length")
+        if response.stream is not None:
+            return Response(response.status, headers, stream=self._events(response.stream, asked))
         if kind == "text/event-stream":
             text = response.body.decode("utf-8", "replace")
             parts = re.sub(r"\r\n?", "\n", text).split("\n\n")
@@ -104,6 +107,29 @@ class ListFilter:
         text = response.body.decode("utf-8", "replace")
         answer = self._message(text, asked, text)
         return Response(response.status, headers, (text if answer is None else answer).encode())
+
+    def _events(self, source: Stream, asked: Asked) -> Stream:
+        """Filters a stream event by event, so that one that stays open still flows."""
+        lists = self
+
+        class Filtered(Stream):
+            def __iter__(self) -> Iterator[bytes]:
+                text = ""
+                decoder = codecs.getincrementaldecoder("utf-8")("replace")
+                for chunk in source:
+                    text += decoder.decode(chunk)
+                    held = "\r" if text.endswith("\r") else ""
+                    parts = re.sub(r"\r\n?", "\n", text.removesuffix(held)).split("\n\n")
+                    text = parts.pop() + held
+                    for part in parts:
+                        yield f"{lists._event(part, asked)}\n\n".encode()
+                if text and not self._closed.is_set():
+                    yield lists._event(text, asked).encode()
+                self.close()
+
+        out = Filtered(source.close)
+        source.on_close(out.close)
+        return out
 
     def _event(self, text: str, asked: Asked) -> str:
         lines = text.split("\n")

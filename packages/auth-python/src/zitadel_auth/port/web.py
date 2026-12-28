@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import http.client
+import queue
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -94,6 +96,49 @@ class Request:
         return f"Request({self.method} {self.path})"
 
 
+class Stream:
+    """A body that arrives in chunks, such as an event stream. ``close`` ends it at once."""
+
+    def __init__(self, on_close: Callable[[], None] | None = None) -> None:
+        self._chunks: queue.SimpleQueue[bytes | None] = queue.SimpleQueue()
+        self._closed = threading.Event()
+        self._hooks: list[Callable[[], None]] = [] if on_close is None else [on_close]
+        self._lock = threading.Lock()
+
+    def put(self, chunk: bytes) -> None:
+        if chunk and not self._closed.is_set():
+            self._chunks.put(chunk)
+
+    def end(self) -> None:
+        """No more chunks come."""
+        self._chunks.put(None)
+
+    def on_close(self, hook: Callable[[], None]) -> None:
+        with self._lock:
+            if not self._closed.is_set():
+                self._hooks.append(hook)
+                return
+        hook()
+
+    def close(self) -> None:
+        with self._lock:
+            if self._closed.is_set():
+                return
+            self._closed.set()
+            hooks, self._hooks = self._hooks, []
+        self._chunks.put(None)
+        for hook in hooks:
+            hook()
+
+    def __iter__(self) -> Iterator[bytes]:
+        while True:
+            chunk = self._chunks.get()
+            if chunk is None or self._closed.is_set():
+                break
+            yield chunk
+        self.close()
+
+
 @dataclass
 class Response:
     """One HTTP answer."""
@@ -101,6 +146,8 @@ class Response:
     status: int = 200
     headers: Headers = field(default_factory=Headers)
     body: bytes = b""
+    # Set instead of ``body`` for an event stream.
+    stream: Stream | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.headers, Headers):

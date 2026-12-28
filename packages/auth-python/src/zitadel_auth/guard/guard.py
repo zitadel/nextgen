@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable, Iterable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Protocol
 from urllib.parse import urlsplit
 
@@ -145,7 +145,7 @@ def with_session_cookies(response: Response, cookies: Sequence[str]) -> Response
     out = with_cookies(response, [c for c in cookies if c not in present])
     headers = out.headers.copy()
     headers.set("cache-control", "private, no-store")
-    return Response(out.status, headers, out.body)
+    return replace(out, headers=headers)
 
 
 def _guard_name(guard: ZitadelGuard) -> str:
@@ -183,7 +183,7 @@ def passed_response(request: Request, result: ZitadelProceed, answer: Response) 
         headers = answer.headers.copy()
         for name, value in result.headers:
             headers.add(name, value)
-        answer = Response(answer.status, headers, answer.body)
+        answer = replace(answer, headers=headers)
     return with_session_cookies(answer, session_cookies(request))
 
 

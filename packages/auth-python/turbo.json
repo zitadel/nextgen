@@ -13,7 +13,7 @@
       "extends": false
     },
     "test": {
-      "outputs": [],
+      "outputs": ["test-output/vectors.txt"],
       "command": ["uv", "run", "--all-extras", "pytest"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/auth-testdata/**"]
     },

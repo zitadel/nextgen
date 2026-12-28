@@ -73,6 +73,7 @@ class ZitadelFakeIssuer:
         self._signer = fake_signer()
         self._codes: dict[str, str] = {}
         self._count = 0
+        self._ended = 0
 
     def config(self, **overrides: Any) -> ZitadelAuthConfig:
         config = ZitadelAuthConfig(
@@ -83,6 +84,10 @@ class ZitadelFakeIssuer:
             lifetime=ZitadelLifetime(3600, 86_400),
         )
         return replace(config, **overrides)
+
+    def end_logins(self) -> None:
+        """Refuses the refresh tokens that were given out so far."""
+        self._ended = self._count
 
     def public_key(self) -> ZitadelPublicKey:
         return self._signer.public_key()
@@ -177,6 +182,9 @@ class ZitadelFakeIssuer:
             case "/token":
                 grant = first("grant_type")
                 service = grant == "client_credentials" or grant.endswith(":jwt-bearer")
+                used = first("refresh_token").removeprefix("refresh-")
+                if grant == "refresh_token" and used.isdigit() and int(used) <= self._ended:
+                    return _json({"error": "invalid_grant"}, 400)
                 code = first("code")
                 nonce = self._codes.pop(code, self.nonce)
                 self._count += 1

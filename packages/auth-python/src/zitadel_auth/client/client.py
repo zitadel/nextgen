@@ -67,8 +67,8 @@ def _without_default_port(address: str) -> str:
     return urlunsplit(url._replace(netloc=url.netloc.removesuffix(port)))
 
 
-def _covered(base: str, request: Request) -> str:
-    """The origin, when the request is below the server address."""
+def _covered(base: str, request: Request) -> None:
+    """Refuses a request that is not below the server address."""
     root, target = urlsplit(base), urlsplit(request.url)
     under = (
         origin(request.url) == origin(base)
@@ -82,7 +82,6 @@ def _covered(base: str, request: Request) -> str:
     )
     if not under:
         raise config_invalid("url")
-    return origin(base)
 
 
 def _challenge(response: Response) -> ZitadelChallenge | None:
@@ -105,6 +104,9 @@ class ZitadelMcpClientOptions:
     server_scopes: Sequence[ZitadelScope] | None = None
     allowed_issuers: Sequence[str] | None = None
     max_step_ups: int = 2
+    # The MCP servers for which the application's own client secret or key may be used.
+    # Without one, a confidential application refuses the server.
+    allowed_servers: Sequence[str] = ()
 
 
 class ZitadelMcpClient:
@@ -178,11 +180,11 @@ class ZitadelMcpClient:
         def send(request: Request) -> Response:
             _covered(server, request)
             first = token(None)
-            response = self._guarded(_authorized(request, first), origin(server))
+            response = self._guarded(_authorized(request, first))
             challenge = _challenge(response)
             error = None if challenge is None else challenge.error
             if response.status == 401 and error == "invalid_token":
-                return self._guarded(_authorized(request, token(first)), origin(server))
+                return self._guarded(_authorized(request, token(first)))
             if error in ("insufficient_scope", "insufficient_user_authentication"):
                 raise ZitadelAuthError("permission_missing")
             return response
@@ -237,12 +239,17 @@ class ZitadelMcpClient:
         local = self._allowed_private(url.hostname or "")
         if not url.hostname or "#" in server or (url.scheme != "https" and not local):
             raise config_invalid("server")
+        secret = self._options.registrations is None and (
+            self._auth.config.client_secret is not None or self._auth.options.credential is not None
+        )
+        if secret and all(origin(one) != origin(server) for one in self._options.allowed_servers):
+            raise config_invalid("allowedServers")
 
     def _allowed_private(self, host: str) -> bool:
         allowed = self._auth.options.allowed_private_hosts or ()
         return host in allowed or f"[{host}]" in allowed
 
-    def _guarded(self, request: Request, named: str | None = None) -> Response:
+    def _guarded(self, request: Request) -> Response:
         """Every request of the client: https and a public address, unless the host is allowed."""
         url = urlsplit(request.url)
         host = url.hostname or ""
@@ -259,11 +266,8 @@ class ZitadelMcpClient:
             try:
                 addresses = resolve_host(host)
             except OSError:
-                # A replaced transport can resolve names of its own. The token then
-                # goes to the named server only.
-                if origin(request.url) != named:
-                    request.headers.delete("authorization")
-                return transport(request, timeout)
+                # A name that does not resolve is refused, not trusted.
+                raise ZitadelAuthError("server_refused") from None
             if any(map(is_private_address, addresses)):
                 raise ZitadelAuthError("server_refused")
         return transport(request, timeout)
@@ -445,10 +449,10 @@ class ZitadelMcpClient:
         raise ZitadelAuthError("login_required", login_url=login_url)
 
     def _call(self, server: str, owner: str, request: Request) -> Response:
-        base = _covered(server, request)
+        _covered(server, request)
 
         def send(grant: Record) -> Response:
-            return self._guarded(_authorized(request, grant["access"]), base)
+            return self._guarded(_authorized(request, grant["access"]))
 
         grant = self._grant(server, owner)
         if grant is None:

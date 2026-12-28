@@ -79,6 +79,7 @@ class ZitadelClientDocument:
         if (
             parts.scheme != "https"
             or parts.path in ("", "/")
+            or {".", ".."} & set(parts.path.split("/"))
             or "#" in url
             or parts.username
             or parts.password

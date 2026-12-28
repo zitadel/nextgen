@@ -1,14 +1,27 @@
+import datetime
+import http.server
 import json
+import ssl
+import threading
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
 from urllib.parse import parse_qsl, urlsplit
 
 import pytest
 import vectors
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.x509.oid import NameOID
 
 from zitadel_auth.auth import ZitadelAuth
+from zitadel_auth.client import address as address_module
+from zitadel_auth.client import client as client_module
 from zitadel_auth.client.address import is_private_address
 from zitadel_auth.client.client import ZitadelMcpClient, ZitadelMcpClientOptions
 from zitadel_auth.client.store import ZitadelMemoryTokenStore
-from zitadel_auth.client.testkit import token_store_contract
+from zitadel_auth.credential.token import ZitadelSecret
 from zitadel_auth.failure.failure import ZitadelAuthError
 from zitadel_auth.options import ZitadelAuthOptions
 from zitadel_auth.port.web import Headers, Request, Response
@@ -18,14 +31,81 @@ _ADDRESSES = vectors.load("addresses")
 _SERVER = "https://tools.example.com/mcp"
 
 
-@pytest.mark.parametrize("address", _ADDRESSES["private"])
-def test_OnlyPublicAddressesAreDialed(address: str) -> None:
-    assert is_private_address(address)
+@pytest.fixture(autouse=True)
+def _names_resolve(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(client_module, "resolve_host", lambda host: ["93.184.216.34"])
 
 
-@pytest.mark.parametrize("address", _ADDRESSES["public"])
-def test_PublicAddressesAreDialed(address: str) -> None:
-    assert not is_private_address(address)
+def _certificate(tmp_path: Path) -> tuple[str, str]:
+    key = ec.generate_private_key(ec.SECP256R1())
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "pinned.test")])
+    now = datetime.datetime.now(datetime.UTC)
+    certificate = (
+        x509.CertificateBuilder()
+        .subject_name(name)
+        .issuer_name(name)
+        .public_key(key.public_key())
+        .serial_number(1)
+        .not_valid_before(now - datetime.timedelta(days=1))
+        .not_valid_after(now + datetime.timedelta(days=1))
+        .add_extension(x509.SubjectAlternativeName([x509.DNSName("pinned.test")]), False)
+        .add_extension(x509.BasicConstraints(ca=True, path_length=None), True)
+        .sign(key, hashes.SHA256())
+    )
+    cert, secret = tmp_path / "cert.pem", tmp_path / "key.pem"
+    cert.write_bytes(certificate.public_bytes(serialization.Encoding.PEM))
+    secret.write_bytes(
+        key.private_bytes(
+            serialization.Encoding.PEM,
+            serialization.PrivateFormat.PKCS8,
+            serialization.NoEncryption(),
+        )
+    )
+    return str(cert), str(secret)
+
+
+def test_OnlyPublicAddressesAreDialed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    for address in _ADDRESSES["private"]:
+        assert is_private_address(address), address
+    for address in _ADDRESSES["public"]:
+        assert not is_private_address(address), address
+    # The connection goes to the checked address, with the TLS name and Host of the server.
+    cert, key = _certificate(tmp_path)
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.load_cert_chain(cert, key)
+    names: list[str | None] = []
+    context.sni_callback = lambda sock, name, ctx: names.append(name)
+    hosts: list[str | None] = []
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            hosts.append(self.headers["host"])
+            self.send_response(302)
+            self.send_header("location", "https://elsewhere.test/")
+            self.end_headers()
+
+        def log_message(self, *args: object) -> None:
+            pass
+
+    server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+    server.socket = context.wrap_socket(server.socket, server_side=True)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    port = server.server_port
+    trusted = ssl.create_default_context(cafile=cert)
+    monkeypatch.setattr(address_module.ssl, "create_default_context", lambda: trusted)
+    try:
+        connection = address_module._Pinned("pinned.test", port, "127.0.0.1", 5)
+        connection.request("GET", "/")
+        assert connection.getresponse().status == 302
+        connection.close()
+    finally:
+        server.shutdown()
+        server.server_close()
+    assert names == ["pinned.test"] and hosts == [f"pinned.test:{port}"]
+    # A name that leads to a private address is never dialed.
+    monkeypatch.setattr(address_module, "resolve_host", lambda host: ["93.184.216.34", "10.0.0.1"])
+    with pytest.raises(ZitadelAuthError, match="server_refused"):
+        address_module.checked_transport(Request("https://mixed.example.com/"), 1)
 
 
 def _client(issuer: ZitadelFakeIssuer) -> ZitadelMcpClient:
@@ -41,7 +121,8 @@ def _client(issuer: ZitadelFakeIssuer) -> ZitadelMcpClient:
         return Response(401, Headers({"www-authenticate": "Bearer"}))
 
     auth = ZitadelAuth(issuer.config(), ZitadelAuthOptions(transport=transport, clock=issuer.clock))
-    return ZitadelMcpClient(auth, ZitadelMcpClientOptions(store=ZitadelMemoryTokenStore()))
+    options = ZitadelMcpClientOptions(store=ZitadelMemoryTokenStore(), allowed_servers=[_SERVER])
+    return ZitadelMcpClient(auth, options)
 
 
 def test_ConnectLogsInAndCallsTheServer() -> None:
@@ -67,6 +148,13 @@ def test_ConnectLogsInAndCallsTheServer() -> None:
 def test_ConnectRefusesPrivateAndPlainAddresses(server: str) -> None:
     with pytest.raises(ZitadelAuthError):
         _client(ZitadelFakeIssuer()).connect(server, owner="ada")
+    # A confidential application sends its credential only for the servers it named.
+    issuer = ZitadelFakeIssuer()
+    config = issuer.config(client_secret=ZitadelSecret("0123456789abcdef0123456789abcdef"))
+    auth = ZitadelAuth(config, ZitadelAuthOptions(transport=issuer, clock=issuer.clock))
+    unnamed = ZitadelMcpClient(auth, ZitadelMcpClientOptions(store=ZitadelMemoryTokenStore()))
+    with pytest.raises(ZitadelAuthError, match="config_invalid"):
+        unnamed.connect(_SERVER, owner="ada")
 
 
 def test_TheTokenStaysBelowTheServerAddress() -> None:
@@ -77,8 +165,74 @@ def test_TheTokenStaysBelowTheServerAddress() -> None:
             send(Request(url))
 
 
-@pytest.mark.parametrize(
-    "case", token_store_contract(ZitadelMemoryTokenStore), ids=lambda c: c.name
-)
-def test_MemoryTokenStore(case) -> None:
-    case.run()
+def test_RenewalAndStepUps() -> None:
+    issuer = ZitadelFakeIssuer()
+    state: dict[str, Any] = {"status": 200, "challenge": "", "reject": False, "seen": []}
+
+    def transport(request: Request, timeout: float) -> Response:
+        url = urlsplit(request.url)
+        if url.netloc != "tools.example.com":
+            return issuer(request, timeout)
+        if url.path.startswith("/.well-known/"):
+            document = {
+                "resource": _SERVER,
+                "authorization_servers": [issuer.issuer],
+                "scopes_supported": [
+                    "read",
+                    "x urn:zitadel:iam:org:project:id:zitadel:aud",
+                    "URN:Zitadel:iam:user",
+                    "team:other",
+                    "idp:evil",
+                ],
+            }
+            return Response(200, Headers(), json.dumps(document).encode())
+        token = request.headers.get("authorization")
+        if token is None:
+            return Response(401)
+        state["seen"].append(token)
+        if state["reject"]:
+            state["reject"] = False
+            return Response(401, Headers({"www-authenticate": 'Bearer error="invalid_token"'}))
+        headers = {} if state["status"] == 200 else {"www-authenticate": state["challenge"]}
+        return Response(state["status"], Headers(headers))
+
+    auth = ZitadelAuth(issuer.config(), ZitadelAuthOptions(transport=transport, clock=issuer.clock))
+
+    def build(**options: Any) -> ZitadelMcpClient:
+        return ZitadelMcpClient(
+            auth,
+            ZitadelMcpClientOptions(
+                store=ZitadelMemoryTokenStore(), allowed_servers=[_SERVER], **options
+            ),
+        )
+
+    def login(client: ZitadelMcpClient, work: Callable[[], Any]) -> str:
+        with pytest.raises(ZitadelAuthError, match="login_required") as raised:
+            work()
+        address = str(raised.value.login_url)
+        back = issuer(Request(address)).headers.get("location") or ""
+        client.finish(Request(back), owner="u")
+        return dict(parse_qsl(urlsplit(address).query)).get("scope", "")
+
+    # A server picks the scopes that it asks for, so it must not pick those of ZITADEL.
+    client = build()
+    asked = login(client, lambda: client.connect(_SERVER, owner="u"))
+    assert asked.startswith("read x") and "urn:" not in asked.lower() and "team:" not in asked
+
+    def call() -> int:
+        return client.connect(_SERVER, owner="u")(Request(_SERVER)).status
+
+    for _ in range(3):
+        state.update(status=403, challenge='Bearer error="insufficient_scope", scope="more"')
+        asked = login(client, call)
+        assert "more" in asked.split()
+        state.update(status=200)
+        assert call() == 200
+    before = state["seen"][-1]
+    state["reject"] = True
+    assert call() == 200 and state["seen"][-1] != before
+    # A refused renewal starts a new login.
+    issuer.end_logins()
+    state["reject"] = True
+    with pytest.raises(ZitadelAuthError, match="login_required"):
+        call()

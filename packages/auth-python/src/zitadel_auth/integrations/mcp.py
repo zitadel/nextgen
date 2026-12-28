@@ -8,15 +8,15 @@
     gate = mcp(auth, handler, ZitadelMcpEndpointOptions(resource_url=...))
     serve = mcp_asgi_app(gate)
 
-Answers are buffered, so the server-sent stream of a ``GET`` is not offered
-(the gate answers 405, which the protocol allows).
+The answers of a ``GET`` and of ``subscriptions/listen`` are event streams and
+stay open. Every other answer is read whole.
 """
 
 from __future__ import annotations
 
 import asyncio
 import threading
-from collections.abc import MutableMapping
+from collections.abc import Callable, MutableMapping
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -30,9 +30,14 @@ from zitadel_auth.integrations.asgi import (
 )
 from zitadel_auth.policy.endpoint import ZitadelMcpAuthInfo, ZitadelMcpEndpoint
 from zitadel_auth.policy.question import ZitadelToolCall, ZitadelToolContext
-from zitadel_auth.port.web import Headers, Request, Response
+from zitadel_auth.port.web import Headers, Request, Response, Stream
 
 AUTH_INFO_KEY = "zitadel.auth_info"
+
+
+def _wake(loop: asyncio.AbstractEventLoop, done: asyncio.Event) -> None:
+    if not loop.is_closed():
+        loop.call_soon_threadsafe(done.set)
 
 
 class ZitadelMcpAsgiHandler:
@@ -41,6 +46,7 @@ class ZitadelMcpAsgiHandler:
     def __init__(self, app: App, *, timeout: float = 120.0) -> None:
         self._app = app
         self._timeout = timeout
+        self._tasks: set[asyncio.Task[None]] = set()
         self._loop = asyncio.new_event_loop()
         self._thread = threading.Thread(target=self._loop.run_forever, daemon=True)
         self._thread.start()
@@ -71,6 +77,8 @@ class ZitadelMcpAsgiHandler:
 
     def close(self) -> None:
         async def stop() -> None:
+            for task in list(self._tasks):
+                task.cancel()
             if self._inbox is not None:
                 await self._inbox.put({"type": "lifespan.shutdown"})
             await asyncio.wait([self._lifespan], timeout=5)
@@ -85,12 +93,15 @@ class ZitadelMcpAsgiHandler:
         auth_info: ZitadelMcpAuthInfo | None = None,
         parsed_body: Any = None,
     ) -> Response:
-        if request.method == "GET":
-            return Response(405, Headers({"allow": "POST, DELETE"}))
-        response: Response = self._run(self._call(request, auth_info))
+        live = request.method == "GET" or (
+            isinstance(parsed_body, dict) and parsed_body.get("method") == "subscriptions/listen"
+        )
+        response: Response = self._run(self._call(request, auth_info, live))
         return response
 
-    async def _call(self, request: Request, auth_info: ZitadelMcpAuthInfo | None) -> Response:
+    async def _call(
+        self, request: Request, auth_info: ZitadelMcpAuthInfo | None, live: bool
+    ) -> Response:
         url = urlsplit(request.url)
         headers = [
             (name.lower().encode("latin-1"), value.encode("latin-1"))
@@ -116,9 +127,12 @@ class ZitadelMcpAsgiHandler:
             AUTH_INFO_KEY: auth_info,
         }
         done = asyncio.Event()
+        started = asyncio.Event()
         sent = False
         status, body = 500, bytearray()
         answered = Headers()
+        loop = asyncio.get_running_loop()
+        stream: Stream | None = None
 
         async def receive() -> MutableMapping[str, Any]:
             nonlocal sent
@@ -129,20 +143,41 @@ class ZitadelMcpAsgiHandler:
             return {"type": "http.disconnect"}
 
         async def send(message: MutableMapping[str, Any]) -> None:
-            nonlocal status
+            nonlocal status, stream
             if message["type"] == "http.response.start":
                 status = message["status"]
                 for name, value in message.get("headers", []):
                     answered.add(name.decode("latin-1"), value.decode("latin-1"))
+                kind = (answered.get("content-type") or "").split(";")[0].strip().lower()
+                if live and kind == "text/event-stream":
+                    stream = Stream()
+                    stream.on_close(lambda: _wake(loop, done))
+                    started.set()
             elif message["type"] == "http.response.body":
-                body.extend(message.get("body", b""))
+                chunk = message.get("body", b"")
+                if stream is not None:
+                    stream.put(chunk)
+                else:
+                    body.extend(chunk)
                 if not message.get("more_body"):
                     done.set()
 
-        try:
-            await self._app(scope, receive, send)
-        finally:
-            done.set()
+        async def serve() -> None:
+            try:
+                await self._app(scope, receive, send)
+            finally:
+                done.set()
+                started.set()
+                if stream is not None:
+                    stream.end()
+
+        task = asyncio.ensure_future(serve())
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
+        await started.wait()
+        if stream is not None:
+            return Response(status, answered, stream=stream)
+        await task
         return Response(status, answered, bytes(body))
 
 
@@ -164,7 +199,7 @@ def mcp_asgi_app(gate: ZitadelMcpEndpoint, *, body_limit: int = 16 * 1024 * 1024
             if not message.get("more_body") or len(body) > body_limit:
                 break
         request = request_from_scope(scope, bytes(body))
-        await respond(await asyncio.to_thread(gate.fetch, request), send)
+        await respond(await asyncio.to_thread(gate.fetch, request), send, receive)
 
     return app
 
@@ -186,3 +221,41 @@ def tool_context(context: Any, name: str, arguments: Any) -> ZitadelToolContext:
         ZitadelToolCall(name, arguments),
         getattr(elicitation, "url", None) is not None,
     )
+
+
+def mcp_http_client(send: Callable[[Request], Response]) -> Any:
+    """The ``http_client`` of the MCP SDK's ``streamable_http_client`` around the
+    function of ``ZitadelMcpClient.connect``:
+
+        send = client.connect(server, owner=user_id)
+        async with mcp_http_client(send) as http:
+            async with streamable_http_client(server, http_client=http) as (read, write):
+                ...
+
+    Answers are read whole, so the stream of a ``GET`` is not opened.
+    """
+    import httpx2
+
+    class Transport(httpx2.AsyncBaseTransport):
+        async def handle_async_request(self, request: httpx2.Request) -> httpx2.Response:
+            if request.method == "GET":
+                return httpx2.Response(405, request=request)
+            outgoing = Request(
+                str(request.url),
+                request.method,
+                Headers(
+                    [
+                        (name, value)
+                        for name, value in request.headers.multi_items()
+                        if name.lower() not in ("host", "content-length", "accept-encoding")
+                    ]
+                ),
+                await request.aread(),
+            )
+            answer = await asyncio.to_thread(send, outgoing)
+            headers = [(n, v) for n, v in answer.headers if n.lower() != "content-length"]
+            return httpx2.Response(
+                answer.status, headers=headers, content=answer.body, request=request
+            )
+
+    return httpx2.AsyncClient(transport=Transport(), follow_redirects=False)

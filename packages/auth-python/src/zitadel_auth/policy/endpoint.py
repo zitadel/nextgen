@@ -9,7 +9,7 @@ import re
 import threading
 import uuid
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Protocol
 from urllib.parse import unquote, urlsplit, urlunsplit
 
@@ -58,7 +58,7 @@ from zitadel_auth.policy.question import (
     ZitadelUrlQuestions,
     ZitadelUrlQuestionState,
 )
-from zitadel_auth.port.web import Headers, Request, Response
+from zitadel_auth.port.web import Headers, Request, Response, Stream
 from zitadel_auth.proof.dpop import (
     allows_bearer,
     binding_challenges,
@@ -454,6 +454,8 @@ class ZitadelMcpEndpoint:
         self._lists = ListFilter(self)
         self._rules: Rules | None = None
         self._anonymous: dict[str, list[Any]] = {}
+        # The streams that were opened without a token, by session.
+        self._streams: dict[str, set[Stream]] = {}
         self._relisted = float("-inf")
         self._sessions: dict[str, Rules] = {}
         self._lock = threading.Lock()
@@ -525,7 +527,7 @@ class ZitadelMcpEndpoint:
         headers.set("access-control-allow-origin", sent)
         headers.set("access-control-expose-headers", _EXPOSED)
         headers.add("vary", "Origin")
-        return Response(response.status, headers, response.body)
+        return replace(response, headers=headers)
 
     def _allows_origin(self, header: str) -> bool:
         if not re.fullmatch(r"[a-z][a-z0-9+.-]*://[^/?#@\\]+", header, re.I):
@@ -577,7 +579,7 @@ class ZitadelMcpEndpoint:
         headers = response.headers.copy()
         for name, value in added:
             headers.add(name, value)
-        return Response(response.status, headers, response.body)
+        return replace(response, headers=headers)
 
     def _observed(
         self,
@@ -717,6 +719,8 @@ class ZitadelMcpEndpoint:
             refused = self._bind_session(made, principal)
             if refused is not None:
                 return refused
+        if answer.stream is not None and principal is None and session is not None:
+            self._watch(self._session_key(session), answer.stream)
         method = str(record(parsed).get("method") or "")
         return self._lists.filtered(
             answer,
@@ -730,6 +734,27 @@ class ZitadelMcpEndpoint:
         )
 
     # Sessions: a session belongs to the first caller with a token that uses it.
+
+    def _watch(self, key: str, stream: Stream) -> None:
+        """A stream without a token ends when its session gets an owner."""
+        with self._lock:
+            self._streams.setdefault(key, set()).add(stream)
+
+        def forget() -> None:
+            with self._lock:
+                found = self._streams.get(key)
+                if found is not None:
+                    found.discard(stream)
+                    if not found:
+                        del self._streams[key]
+
+        stream.on_close(forget)
+
+    def _end_streams(self, key: str) -> None:
+        with self._lock:
+            found = self._streams.pop(key, set())
+        for stream in found:
+            stream.close()
 
     def _session_key(self, session: str) -> str:
         digest = hashlib.sha256(session.encode("utf-8", "surrogatepass")).hexdigest()
@@ -757,6 +782,8 @@ class ZitadelMcpEndpoint:
                     return unknown()
                 if principal is None or self._check_caller(principal) is None:
                     cache.put(key, mine, _SESSION_SECONDS)
+                    if principal is not None:
+                        self._end_streams(key)
                     with self._lock:
                         if principal is not None:
                             self._anonymous.pop(key, None)
@@ -771,6 +798,8 @@ class ZitadelMcpEndpoint:
         try:
             key = self._session_key(session)
             self._auth.services.cache.put(key, _owner(principal), _SESSION_SECONDS)
+            if principal is not None:
+                self._end_streams(key)
             if principal is None:
                 with self._lock:
                     evicted = self._make_room(key)
@@ -802,6 +831,7 @@ class ZitadelMcpEndpoint:
                 if cache.get(key) != "anonymous":
                     return
                 cache.put(key, "closed", _SESSION_SECONDS)
+            self._end_streams(key)
             self._handler.fetch(
                 Request(
                     self._options.resource_url,

@@ -9,6 +9,7 @@ from urllib.parse import urlsplit
 from zitadel_auth.credential.token import ZitadelAccessToken
 from zitadel_auth.dialect.dialect import (
     ZitadelExpectation,
+    ZitadelPrincipal,
     ZitadelTokenVerifier,
     check_expectation,
 )
@@ -117,6 +118,12 @@ class ZitadelProtectedResource:
 
     def guard(self) -> ZitadelGuard:
         return self._guard
+
+    def verify(
+        self, token: ZitadelAccessToken, want: ZitadelExpectation | None = None
+    ) -> ZitadelPrincipal:
+        """Checks a token for this resource, or for another expectation."""
+        return self._verifier.verify(token, want or self.expectation)
 
     def _decide(self, request: Request) -> ZitadelGuardResult:
         problem = self._problem_details

@@ -51,7 +51,7 @@ def request_from_environ(environ: WSGIEnvironment) -> Request:
     )
 
 
-def respond(response: Response, start_response: StartResponse) -> list[bytes]:
+def respond(response: Response, start_response: StartResponse) -> Iterable[bytes]:
     from http import HTTPStatus
 
     try:
@@ -59,7 +59,7 @@ def respond(response: Response, start_response: StartResponse) -> list[bytes]:
     except ValueError:
         phrase = ""
     start_response(f"{response.status} {phrase}", list(response.headers))
-    return [response.body]
+    return [response.body] if response.stream is None else response.stream
 
 
 def _adding(start_response: StartResponse, added: list[tuple[str, str]]) -> Any:
