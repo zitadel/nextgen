@@ -211,6 +211,15 @@ final readonly class ZitadelMcpEndpoint implements MiddlewareInterface
             if ($message === null || !StrictJson::isUnambiguous($body)) {
                 return $this->status(400);
             }
+            // A cursor of the client would start the list in the middle of what is filtered.
+            if (array_key_exists(is_string($message['method'] ?? null) ? $message['method'] : '', self::LISTS)) {
+                $raw = json_decode($body);
+                if ($raw instanceof \stdClass && ($raw->params ?? null) instanceof \stdClass && property_exists($raw->params, 'cursor')) {
+                    unset($raw->params->cursor);
+                    $body = self::encode($raw);
+                    $message = Json::object($body) ?? [];
+                }
+            }
             $request = $request->withBody($this->auth->services->http->streamFactory->createStream($body));
         }
         $method = is_string($message['method'] ?? null) ? $message['method'] : '';
@@ -289,21 +298,30 @@ final readonly class ZitadelMcpEndpoint implements MiddlewareInterface
                 $messages[] = ['resources/subscribe', ['uri' => $uri]];
             }
         }
-        $meta = [];
-        $subscribed = [];
-        foreach ($messages as $index => [$name, $data]) {
+        // Every message with the mappings of its entries, for the decider.
+        $decisions = [];
+        foreach ($messages as [$name, $data]) {
             $entry = $this->rules->find($name, $data);
+            $metas = [$entry['meta'], ...$entry['others'] ?? []];
+            $rules = [];
+            $mappings = [];
             try {
-                $rule = isset($entry['meta'][ZitadelPolicy::KEY]) ? ZitadelPolicy::fromMeta($entry['meta'][ZitadelPolicy::KEY]) : null;
-                // A resource has no arguments that could name a team.
-                if ($entry['kind'] === 'resource' && $rule?->team?->argument !== null) {
-                    throw new ZitadelConfigInvalidException(ZitadelPolicy::KEY, 'names an argument on a resource');
-                }
-                if ($this->decider !== null && array_key_exists(ZitadelPolicy::COAZ_KEY, $entry['meta'])) {
-                    $this->questions->check($entry['meta'][ZitadelPolicy::COAZ_KEY]);
-                }
-                if ($rule !== null) {
-                    $this->provable($rule);
+                foreach ($metas as $meta) {
+                    $rule = isset($meta[ZitadelPolicy::KEY]) ? ZitadelPolicy::fromMeta($meta[ZitadelPolicy::KEY]) : null;
+                    // A resource has no arguments that could name a team.
+                    if ($entry['kind'] === 'resource' && $rule?->team?->argument !== null) {
+                        throw new ZitadelConfigInvalidException(ZitadelPolicy::KEY, 'names an argument on a resource');
+                    }
+                    if (array_key_exists(ZitadelPolicy::COAZ_KEY, $meta)) {
+                        if ($this->decider !== null) {
+                            $this->questions->check($meta[ZitadelPolicy::COAZ_KEY]);
+                        }
+                        $mappings[] = $meta;
+                    }
+                    if ($rule !== null) {
+                        $this->provable($rule);
+                    }
+                    $rules[] = $rule;
                 }
             } catch (ZitadelConfigInvalidException) {
                 if ($principal === null) {
@@ -317,59 +335,56 @@ final readonly class ZitadelMcpEndpoint implements MiddlewareInterface
             if ($set !== null && $entry['found'] && is_string($data['name'] ?? null)) {
                 $set(ZitadelAttributes::MCP_TOOL, $data['name']);
             }
-            $mapped = array_key_exists(ZitadelPolicy::COAZ_KEY, $entry['meta']);
-            $bound = $rule?->proof === ZitadelProof::DPoP;
-            if ($principal === null) {
-                // GET and DELETE carry no message: they read and end the own session.
-                $listing = $this->anonymousListing && $rule === null
-                    && (in_array($name, self::OPEN, true) || str_starts_with($name, 'notifications/')
-                        || in_array($request->getMethod(), ['GET', 'DELETE'], true));
-                // A policy is about a caller, so a mapped entry needs one, public or not.
-                if (($rule?->public !== true || $mapped) && !$listing) {
-                    return $this->challenge(401, $this->needed($rule), $scheme, $bound);
-                }
-                if (self::misspelled($name, $data, $entry['names'] ?? [], $rule)) {
-                    return $this->status(400);
-                }
-                continue;
-            }
-            if (!$entry['found']) {
+            $mapped = $mappings !== [];
+            if ($principal !== null && !$entry['found']) {
                 return $this->status(403);
             }
-            if ($mapped && $this->decider === null) {
+            if ($principal !== null && $mapped && $this->decider === null) {
                 $this->auth->services->logger->error('An entry has a COAZ mapping, but the endpoint has no decider.');
 
                 return $this->status(500);
             }
-            // A token that reached this point with the DPoP scheme is bound and proven.
-            if ($bound && $scheme !== Binding::DPOP) {
-                $code = ZitadelErrorCode::ProofInvalid;
+            foreach ($rules as $rule) {
+                $bound = $rule?->proof === ZitadelProof::DPoP;
+                if ($principal === null) {
+                    // GET and DELETE carry no message: they read and end the own session.
+                    $listing = $this->anonymousListing && $rule === null
+                        && (in_array($name, self::OPEN, true) || str_starts_with($name, 'notifications/')
+                            || in_array($request->getMethod(), ['GET', 'DELETE'], true));
+                    // A policy is about a caller, so a mapped entry needs one, public or not.
+                    if (($rule?->public !== true || $mapped) && !$listing) {
+                        return $this->challenge(401, $this->needed($rule), $scheme, $bound);
+                    }
+                } else {
+                    // A token that reached this point with the DPoP scheme is bound and proven.
+                    if ($bound && $scheme !== Binding::DPOP) {
+                        $code = ZitadelErrorCode::ProofInvalid;
 
-                return $this->challenge(401, ['error' => 'invalid_token', ...$this->needed($rule)], $scheme, true);
-            }
-            if ($rule !== null && !$rule->public) {
-                $refusal = $this->apply($rule, $principal, $data, scheme: $scheme);
-                if ($refusal !== null) {
-                    return $refusal;
+                        return $this->challenge(401, ['error' => 'invalid_token', ...$this->needed($rule)], $scheme, true);
+                    }
+                    if ($rule !== null && !$rule->public) {
+                        $refusal = $this->apply($rule, $principal, $data, scheme: $scheme);
+                        if ($refusal !== null) {
+                            return $refusal;
+                        }
+                    }
+                }
+                if (self::misspelled($name, $data, $entry['names'] ?? [], $rule)) {
+                    return $this->status(400);
                 }
             }
-            if (self::misspelled($name, $data, $entry['names'] ?? [], $rule)) {
-                return $this->status(400);
-            }
-            if ($index === 0) {
-                $meta = $entry['meta'];
-            } elseif (is_string($data['uri'] ?? null)) {
-                $subscribed[$data['uri']] = $entry['meta'];
-            }
+            $decisions[] = [$name, $data, $mappings];
         }
         $id = $message['id'] ?? null;
         if ($principal === null) {
             return fn(): ResponseInterface => $this->answer($request, $handler, null, null, $message, $method, $id);
         }
         if ($this->decider !== null) {
-            $refusal = $this->ask($principal, $meta, $method, $params, $id, $subscribed);
-            if ($refusal !== null) {
-                return $refusal;
+            foreach ($decisions as [$name, $data, $mappings]) {
+                $refusal = $this->ask($principal, $mappings, $name, $data, $id);
+                if ($refusal !== null) {
+                    return $refusal;
+                }
             }
         }
         // The SDK binds a session to this token, and tools read the caller from it.
@@ -809,11 +824,15 @@ final readonly class ZitadelMcpEndpoint implements MiddlewareInterface
             return null;
         }
         if (!$listing && array_any($rule->scopes, static fn(string $s): bool => !$principal->hasScope(new ZitadelScope($s)))) {
-            return $this->challenge(403, ['error' => 'insufficient_scope', 'scope' => implode(' ', $rule->scopes)], $scheme, $bound);
+            return $this->challenge(403, ['error' => 'insufficient_scope', ...$this->needed($rule)], $scheme, $bound);
         }
         $login = $rule->login;
-        if ($login === null) {
+        if ($login === null || (!$login->mfa && $login->maxAgeSeconds === null && $login->acr === [])) {
             return null;
+        }
+        // A service has no login, so no new login can fix it.
+        if ($principal->kind === ZitadelPrincipalKind::Service) {
+            return $this->status(403);
         }
         $assurance = new ZitadelAssurance(
             $login->mfa,
@@ -824,7 +843,7 @@ final readonly class ZitadelMcpEndpoint implements MiddlewareInterface
         if ($assurance->isMet($principal->acr, $principal->amr, $principal->authTime, $now, $this->mfaAcrValues, $this->auth->config->leewaySeconds())) {
             return null;
         }
-        $parameters = ['error' => 'insufficient_user_authentication'];
+        $parameters = ['error' => 'insufficient_user_authentication', ...$this->needed($rule)];
         $acr = $login->acr !== [] ? $login->acr : ($login->mfa ? $this->mfaAcrValues : []);
         if ($acr !== []) {
             $parameters['acr_values'] = implode(' ', $acr);
@@ -860,18 +879,25 @@ final readonly class ZitadelMcpEndpoint implements MiddlewareInterface
     /**
      * The policy enforcement point of COAZ. Every doubt refuses the request.
      *
-     * @param array<array-key, mixed> $meta
+     * @param list<array<array-key, mixed>> $mappings `_meta` of the entries with a mapping
      * @param array<array-key, mixed> $params
-     * @param array<string, array<array-key, mixed>> $subscribed
      */
-    private function ask(ZitadelPrincipal $principal, array $meta, string $method, array $params, mixed $id, array $subscribed): ?ResponseInterface
+    private function ask(ZitadelPrincipal $principal, array $mappings, string $method, array $params, mixed $id): ?ResponseInterface
     {
         if ($method === '' || in_array($method, ['initialize', 'ping', 'server/discover'], true) || str_starts_with($method, 'notifications/')) {
             return null;
         }
         $deny = fn(int $code, string $reason): ResponseInterface => $this->error($id, $code, $reason);
         try {
-            $questions = $this->questions->questions($principal, $meta, $method, $params, $this->serverName($principal), $subscribed);
+            $questions = [];
+            foreach ($mappings === [] ? [[]] : $mappings as $meta) {
+                $more = $this->questions->questions($principal, $meta, $method, $params, $this->serverName($principal));
+                if ($more === null) {
+                    $questions = null;
+                    break;
+                }
+                array_push($questions, ...$more);
+            }
             if ($questions === null) {
                 return $deny(-32001, 'permission_missing');
             }
@@ -976,6 +1002,20 @@ final readonly class ZitadelMcpEndpoint implements MiddlewareInterface
         if ($meta === null) {
             return false;
         }
+
+        // The rules of every template that matches a resource hold too, as at the call.
+        return array_all(
+            [$meta, ...($kind === 'resource' ? $this->rules->templates($name) : [])],
+            fn(array $one): bool => $this->mayUse($principal, $kind, $call, $name, $one),
+        );
+    }
+
+    /**
+     * @param 'tool'|'prompt'|'resource'|'template' $kind
+     * @param array<array-key, mixed> $meta
+     */
+    private function mayUse(?ZitadelPrincipal $principal, string $kind, string $call, string $name, array $meta): bool
+    {
         $mapped = array_key_exists(ZitadelPolicy::COAZ_KEY, $meta);
         // Nobody can answer a mapping without a decider, so no call can pass.
         if ($mapped && $this->decider === null) {
@@ -1043,9 +1083,7 @@ final readonly class ZitadelMcpEndpoint implements MiddlewareInterface
         // Some request factories give the same Host twice.
         $values = array_unique($request->getHeader('Host'));
         $host = $this->withoutDefaultPort($values === [] ? $request->getUri()->getAuthority() : implode(', ', $values));
-        $name = (string) preg_replace('/:\d+$/', '', $host);
-
-        return array_any($this->hosts, static fn(string $a): bool => strcasecmp($a, $host) === 0 || strcasecmp($a, $name) === 0);
+        return array_any($this->hosts, static fn(string $a): bool => strcasecmp($a, $host) === 0);
     }
 
     private function status(int $status): ResponseInterface
