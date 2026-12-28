@@ -68,6 +68,10 @@ def _is_endpoint(value: Any) -> bool:
 
 
 _ANSWER_LIMIT = 1 << 20
+# The white space of JavaScript, so that every library writes one ID in one way.
+_OPENFGA = re.compile(
+    "[:#@%\\t\\n\\v\\f\\r \\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]"
+)
 
 
 def _answer(value: Any) -> ZitadelAnswer:
@@ -163,7 +167,7 @@ class ZitadelAuthZenDecider:
     def _encode(self, value: str) -> str:
         if self._config.id_encoding != "openfga":
             return value
-        return re.sub(r"[:#@%\s]", lambda m: quote(m[0], safe=""), value)
+        return _OPENFGA.sub(lambda m: quote(m[0], safe=""), value)
 
     def _find(self) -> tuple[str, str | None]:
         given = self._config.endpoint

@@ -1,6 +1,6 @@
 # Guards
 
-A `ZitadelGuard` decides about one request: proceed, redirect or refuse. `ZitadelGuardFilter` runs it in a servlet application.
+A `ZitadelGuard` decides about one request: proceed, redirect or refuse. `ZitadelGuardFilter` runs it in a servlet application, and `ZitadelGuardFilter` or `ZitadelGuardFeature` of `auth-jaxrs` in a Jakarta REST one.
 
 | Guard | Lets through |
 | --- | --- |

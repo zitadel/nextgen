@@ -167,3 +167,10 @@ def test_ThumbprintRFC7638Vector() -> None:
     }
     found = ZitadelThumbprint.of(ZitadelPublicKey(jwk, "RS256"))
     assert found == "NzbLsXh8uDCcd-6MNwXF4W_7noWXFZAfHkxZsRGC9Xs"
+
+
+@pytest.mark.parametrize("depth", [65, 100_000])
+def test_PeekRefusesDeepNesting(depth: int) -> None:
+    claims = b64url('{"a":' + "[" * depth + "]" * depth + "}")
+    with pytest.raises(ZitadelAuthError, match="token_invalid"):
+        ZitadelJwt.peek(f"e30.{claims}.c2ln")
