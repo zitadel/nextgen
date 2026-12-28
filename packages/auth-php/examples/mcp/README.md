@@ -2,7 +2,7 @@
 
 Run `make demo` in this folder. It starts everything, walks you through the demo and stops everything at the end.
 
-The to-do demo as an MCP server at http://localhost:3002/mcp. The mock server logs the callers in, and OpenFGA decides through AuthZEN who can add and delete. The [demo](../../../auth-testdata/demo/README.md) describes the users and the data.
+The to-do demo as an MCP server at http://localhost:3002/mcp. The mock server logs the callers in, and OpenFGA decides through AuthZEN who can add and delete. The users are `alice`, the owner of the list `groceries` who has nothing in `work`, and `bob`, an editor of `groceries` and the owner of `work`.
 
 | Tool | Who can call it |
 |---|---|
@@ -59,7 +59,7 @@ curl -i http://localhost:3002/mcp -H 'Origin: https://evil.example' -H 'Content-
 To call tools with a token, log in through your browser with the script of the demo:
 
 ```sh
-python3 ../../../auth-testdata/demo/todo.py call whoami
+python3 todo.py call whoami
 ```
 
 ## Run
@@ -68,8 +68,8 @@ You need Docker, Python 3, PHP 8.5 and Composer. Run these commands in this fold
 
 ```sh
 composer install
-docker compose -f ../../../auth-testdata/demo/compose.yaml up -d --wait
-export AUTHZEN_ENDPOINT="$(docker compose -f ../../../auth-testdata/demo/compose.yaml run --rm -T seed)"
+docker compose -f compose.yaml up -d --wait
+export AUTHZEN_ENDPOINT="$(docker compose -f compose.yaml run --rm -T seed)"
 export ZITADEL_ISSUER=http://localhost:8080/zitadel
 export ZITADEL_CLIENT_ID=todo-server
 export ZITADEL_CLIENT_SECRET=demo-secret
@@ -81,11 +81,11 @@ These values work only with the mock. The file `.env.example` names the variable
 In a second terminal, run the scenario:
 
 ```sh
-python3 ../../../auth-testdata/demo/todo.py
+python3 todo.py
 ```
 
 To stop, press Ctrl+C in the server terminal. Then run this command:
 
 ```sh
-docker compose -f ../../../auth-testdata/demo/compose.yaml down
+docker compose -f compose.yaml down
 ```

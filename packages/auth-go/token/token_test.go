@@ -19,7 +19,6 @@ import (
 	"go.zitadel.com/auth/failure"
 	"go.zitadel.com/auth/grant"
 	"go.zitadel.com/auth/identifier"
-	"go.zitadel.com/auth/internal/vectors"
 	"go.zitadel.com/auth/jose"
 	"go.zitadel.com/auth/metadata"
 	"go.zitadel.com/auth/port"
@@ -226,21 +225,81 @@ func TestResourceVectorAudiences(t *testing.T) {
 		Accepted      bool
 	}
 	issuer := newApp(t).issuer
-	vectors.Each(t, "resources.json", "audience", func(t *testing.T, c audienceCase) {
-		var d dialect.ZitadelDialect = dialect.NewV4()
-		if c.Dialect == "v5" {
-			d = dialect.NewV5()
-		}
-		tokens := answering(t, issuer.Sign("at+jwt", jose.ZitadelClaims{"aud": c.Aud}), d)
-		s := testkit.NewFakeUser("ada").Session().WithResourceTokens(c.Resource, grant.ZitadelTokenSet{})
-		s.Tokens.RefreshToken, _ = credential.NewRefreshToken("r")
-		if c.Project != "" {
-			s.ResourceProjects = map[identifier.ZitadelResourceURL]identifier.ZitadelProjectID{c.Resource: c.Project}
-		}
-		if _, err := tokens.AccessTokenFor(t.Context(), s, c.Resource); (err == nil) != c.Accepted {
-			t.Error(c.Name, err)
-		}
-	})
+	for _, c := range []audienceCase{
+		{
+			Accepted: true,
+			Aud: []any{
+				"287456",
+			},
+			Dialect:  "v4",
+			Name:     "v4 with a project",
+			Project:  "287456",
+			Resource: "https://payroll.example.com",
+		},
+		{
+			Accepted: false,
+			Aud: []any{
+				"https://payroll.example.com",
+			},
+			Dialect:  "v4",
+			Name:     "v4 with a project, only the resource",
+			Project:  "287456",
+			Resource: "https://payroll.example.com",
+		},
+		{
+			Accepted: true,
+			Aud: []any{
+				"https://payroll.example.com",
+			},
+			Dialect:  "v4",
+			Name:     "v4 without a project",
+			Resource: "https://payroll.example.com",
+		},
+		{
+			Accepted: false,
+			Aud: []any{
+				"287456",
+			},
+			Dialect:  "v4",
+			Name:     "v4 without a project, another audience",
+			Resource: "https://payroll.example.com",
+		},
+		{
+			Accepted: false,
+			Aud: []any{
+				"287456",
+			},
+			Dialect:  "v5",
+			Name:     "v5 ignores the project",
+			Project:  "287456",
+			Resource: "https://payroll.example.com",
+		},
+		{
+			Accepted: false,
+			Aud: []any{
+				"https://payroll.example.com/",
+			},
+			Dialect:  "v5",
+			Name:     "a slash is another address",
+			Resource: "https://payroll.example.com",
+		},
+	} {
+		t.Run(c.Name, func(t *testing.T) {
+			var d dialect.ZitadelDialect = dialect.NewV4()
+			if c.Dialect == "v5" {
+				d = dialect.NewV5()
+			}
+			tokens := answering(t, issuer.Sign("at+jwt", jose.ZitadelClaims{"aud": c.Aud}), d)
+			s := testkit.NewFakeUser("ada").Session().WithResourceTokens(c.Resource, grant.ZitadelTokenSet{})
+			s.Tokens.RefreshToken, _ = credential.NewRefreshToken("r")
+			if c.Project != "" {
+				s.ResourceProjects = map[identifier.ZitadelResourceURL]identifier.ZitadelProjectID{c.Resource: c.Project}
+			}
+			if _, err := tokens.AccessTokenFor(t.Context(), s, c.Resource); (err == nil) != c.Accepted {
+				t.Error(c.Name, err)
+			}
+		})
+	}
 }
 
 func TestAResourceWithoutAGrantOnNextgenNeedsALogin(t *testing.T) {

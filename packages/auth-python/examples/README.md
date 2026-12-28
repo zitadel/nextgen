@@ -9,7 +9,7 @@ Run this command in this folder:
 ```sh
 docker run --rm -d --name zitadel-mock -p 127.0.0.1:8080:8080 \
   -e JSON_CONFIG_PATH=/config.json \
-  -v "$PWD/../../auth-testdata/navikt/config.json:/config.json:ro" \
+  -v "$PWD/mock-oauth2.json:/config.json:ro" \
   ghcr.io/zitadel/mock-oauth2-server:8.1.0-zitadel.5
 ```
 
@@ -66,7 +66,7 @@ curl -i -H "Authorization: Bearer $TOKEN" http://localhost:3001/orders    # Orde
 
 ## The MCP server
 
-The program `mcp` is the to-do demo, with its own login server and policy engine. Follow [the demo](../../auth-testdata/demo/README.md). Stop the mock server of this page first, because the demo uses port 8080 too. The page [docs/mcp.md](../docs/mcp.md) shows how to secure an MCP server.
+The program `mcp` is the to-do demo, with its own login server and policy engine. Run `make demo` in [mcp](mcp). Stop the mock server of this page first, because the demo uses port 8080 too. The page [docs/mcp.md](../docs/mcp.md) shows how to secure an MCP server.
 
 ## Stop
 

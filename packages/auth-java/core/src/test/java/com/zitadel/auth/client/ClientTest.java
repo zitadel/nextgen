@@ -2,7 +2,6 @@ package com.zitadel.auth.client;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.zitadel.auth.Vectors;
 import com.zitadel.auth.auth.ZitadelAuth;
 import com.zitadel.auth.auth.ZitadelAuthOptions;
 import com.zitadel.auth.config.ZitadelAuthConfig;
@@ -39,6 +38,37 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class ClientTest {
+    private static final String ADDRESSES_PRIVATE =
+            "[\"0.0.0.0\",\"0.1.2.3\",\"10.0.0.1\",\"100.64.0.1\",\"100.100.100.200\",\"127.0.0.1\",\"169.254.169" +
+            ".254\",\"172.16.0.1\",\"192.0.0.192\",\"192.0.2.1\",\"192.88.99.1\",\"192.168.1.1\",\"198.18.0.1\"," +
+            "\"198.19.255.1\",\"198.51.100.1\",\"203.0.113.1\",\"224.0.0.1\",\"240.0.0.1\",\"255.255.255.255\",\"" +
+            "::\",\"::1\",\"::127.0.0.1\",\"::ffff:127.0.0.1\",\"64:ff9b::a9fe:a9fe\",\"64:ff9b:1::a00:1\",\"100:" +
+            ":1\",\"2001::1\",\"2001:db8::1\",\"2002:7f00:1::\",\"3fff::1\",\"fc00::1\",\"fd00::1\",\"fe80::1\"," +
+            "\"fec0::1\",\"ff02::1\"]";
+    private static final String ADDRESSES_PUBLIC =
+            "[\"1.1.1.1\",\"8.8.8.8\",\"100.128.0.1\",\"193.0.0.1\",\"2001:4860:4860::8888\",\"2606:4700:4700::11" +
+            "11\"]";
+    private static final String APP_CLIENT_CASES =
+            "[{\"name\":\"the listed origin\",\"listed\":[\"https://mcp.example.com\"],\"server\":\"https://mcp.e" +
+            "xample.com/mcp\",\"used\":true},{\"name\":\"a trailing slash\",\"listed\":[\"https://mcp.example.com" +
+            "/\"],\"server\":\"https://mcp.example.com/mcp\",\"used\":true},{\"name\":\"the default port\",\"list" +
+            "ed\":[\"https://mcp.example.com:443\"],\"server\":\"https://mcp.example.com/mcp\",\"used\":true},{\"" +
+            "name\":\"another letter case\",\"listed\":[\"https://MCP.example.com\"],\"server\":\"https://mcp.exa" +
+            "mple.com/mcp\",\"used\":true},{\"name\":\"a local server\",\"listed\":[\"http://localhost:3000\"],\"" +
+            "server\":\"http://localhost:3000/mcp\",\"used\":true},{\"name\":\"an empty list\",\"listed\":[],\"se" +
+            "rver\":\"https://mcp.example.com/mcp\",\"used\":false},{\"name\":\"another host\",\"listed\":[\"http" +
+            "s://mcp.example.com\"],\"server\":\"https://other.example.com/mcp\",\"used\":false},{\"name\":\"a su" +
+            "bdomain\",\"listed\":[\"https://example.com\"],\"server\":\"https://mcp.example.com/mcp\",\"used\":f" +
+            "alse},{\"name\":\"a longer host\",\"listed\":[\"https://mcp.example.com\"],\"server\":\"https://mcp." +
+            "example.com.other.test/mcp\",\"used\":false},{\"name\":\"another port\",\"listed\":[\"https://mcp.ex" +
+            "ample.com\"],\"server\":\"https://mcp.example.com:8443/mcp\",\"used\":false},{\"name\":\"another sch" +
+            "eme\",\"listed\":[\"https://localhost:3000\"],\"server\":\"http://localhost:3000/mcp\",\"used\":fals" +
+            "e}]";
+    private static final String APP_CLIENT_REFUSED =
+            "[\"\",\"mcp.example.com\",\"http://mcp.example.com\",\"ftp://mcp.example.com\",\"https://mcp.example" +
+            ".com/mcp\",\"https://mcp.example.com?a=1\",\"https://mcp.example.com#a\",\"https://user@mcp.example." +
+            "com\",\"https://*.example.com\"]";
+
     private static final String SERVER = "https://mcp.example.com/mcp";
     private static final String METADATA = "https://mcp.example.com/.well-known/oauth-protected-resource/mcp";
 
@@ -419,16 +449,13 @@ class ClientTest {
 
         @Test
         void refusesTheSharedPrivateAddresses() {
-            var file = Vectors.file("addresses");
-            for (var one : com.zitadel.auth.Vectors.cases("addresses", "private")) {
-                String address = one.text();
+            for (var one : Json.list(Json.parse(ADDRESSES_PRIVATE))) {
+                String address = (String) one;
                 assertTrue(PrivateAddresses.isPrivate(address), address);
-                one.passed();
             }
-            for (var one : com.zitadel.auth.Vectors.cases("addresses", "public")) {
-                String address = one.text();
+            for (var one : Json.list(Json.parse(ADDRESSES_PUBLIC))) {
+                String address = (String) one;
                 assertFalse(PrivateAddresses.isPrivate(address), address);
-                one.passed();
             }
         }
 
@@ -508,23 +535,21 @@ class ClientTest {
     class AppClientServerVectors {
         @Test
         void usesTheApplicationClientOnlyForListedServers() {
-            for (var one : Vectors.cases("app_client", "cases")) {
-                var c = one.map();
-                String server = Vectors.text(c.get("server"));
+            for (var one : Json.list(Json.parse(APP_CLIENT_CASES))) {
+                var c = Json.map(one);
+                String server = Json.text(c.get("server"));
                 var found = client(List.of("zitadel.example.com", "localhost", "mcp.example.com", "other.example.com",
                         "mcp.example.com.other.test"), server, Json.texts(c.get("listed")).toArray(String[]::new));
                 var thrown = assertThrows(ZitadelAuthException.class,
-                        () -> found.connect(ZitadelResourceUrl.of(server), "ada"), one.id());
+                        () -> found.connect(ZitadelResourceUrl.of(server), "ada"), Json.text(c.get("name")));
                 assertEquals(Boolean.TRUE.equals(c.get("used")) ? "login_required" : "server_refused",
-                        thrown.code().wire(), one.id());
-                one.passed();
+                        thrown.code().wire(), Json.text(c.get("name")));
             }
-            for (var one : Vectors.cases("app_client", "refused")) {
+            for (var one : Json.list(Json.parse(APP_CLIENT_REFUSED))) {
+                String value = (String) one;
                 var options = new ZitadelMcpClient.Options();
-                var thrown = assertThrows(ZitadelAuthException.class, () -> options.appClientServers(one.text()),
-                        one.id());
-                assertEquals("config_invalid", thrown.code().wire(), one.id());
-                one.passed();
+                var thrown = assertThrows(ZitadelAuthException.class, () -> options.appClientServers(value), value);
+                assertEquals("config_invalid", thrown.code().wire(), value);
             }
         }
     }

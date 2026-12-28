@@ -12,5 +12,5 @@ The issuer is also a `ZitadelHttp`: give it as the `http` option. `ZitadelScript
 
 ## This library
 
-- `node ../auth-testdata/record.mjs mvn -B verify` runs the unit tests and records each shared case.
+- `mvn -B verify` runs the unit tests.
 - `make spec` runs the end-to-end specs in `spec/` against the mock server. It needs Docker.

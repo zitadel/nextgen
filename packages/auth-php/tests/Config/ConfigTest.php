@@ -14,11 +14,67 @@ use Zitadel\Auth\Credential\ZitadelSecret;
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
 use Zitadel\Auth\Identifier\ZitadelClientId;
 use Zitadel\Auth\Identifier\ZitadelProjectId;
-use Zitadel\Auth\Tests\Vectors;
 use Zitadel\Auth\ZitadelAuthOptions;
 
 final class ConfigTest extends TestCase
 {
+    private const array SIGN_IN_OPTIONS = [
+        'valid' => [
+            [],
+            [
+                'accountName' => 'ada@example.com',
+                'flowPurpose' => 'reauth',
+                'teamId' => 'acme',
+            ],
+            [
+                'flowPurpose' => 'link_account',
+            ],
+        ],
+        'invalid' => [
+            [
+                'flowPurpose' => 'other',
+            ],
+            [
+                'accountName' => 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+            ],
+            [
+                'accountName' => "a\x00b",
+            ],
+            [
+                'accountName' => "a\u{202E}b",
+            ],
+            [
+                'teamId' => 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+            ],
+            [
+                'teamId' => "a\nb",
+            ],
+        ],
+    ];
+
+    private const array LOGIN_PATHS = [
+        'valid' => [
+            '/login',
+            '/auth/sign-in',
+            '/login/',
+            '/login?lang=de',
+            '/a.b/login',
+        ],
+        'invalid' => [
+            '',
+            'login',
+            '//evil.example',
+            'https://evil.example/login',
+            '/\\evil.example',
+            '/a//b',
+            '/../admin',
+            '/a/%2e%2e/b',
+            '/./login',
+            "/\tlogin",
+            "/log\nin",
+        ],
+    ];
+
     private const array BASE = ['ZITADEL_ISSUER' => 'https://z.example.com', 'ZITADEL_CLIENT_ID' => 'app'];
 
     private const array WEB = [
@@ -233,10 +289,10 @@ final class ConfigTest extends TestCase
 
     public function testLoginPathVectors(): void
     {
-        foreach (Vectors::eachText('hosted', 'loginPaths.valid') as $path) {
+        foreach (self::LOGIN_PATHS['valid'] as $path) {
             self::assertSame($path, self::withLoginPath($path)->loginPath);
         }
-        foreach (Vectors::eachText('hosted', 'loginPaths.invalid') as $path) {
+        foreach (self::LOGIN_PATHS['invalid'] as $path) {
             // An empty setting means the default.
             if ($path === '') {
                 self::assertNull(ZitadelAuthConfig::parseLocalPath($path));
@@ -253,14 +309,14 @@ final class ConfigTest extends TestCase
     public function testSignInOptionVectors(): void
     {
         $build = static function (array $case): ZitadelSignInOptions {
-            $text = static fn(string $name): ?string => isset($case[$name]) ? Vectors::text($case[$name]) : null;
+            $text = static fn(string $name): ?string => is_string($case[$name] ?? null) ? $case[$name] : null;
 
             return new ZitadelSignInOptions($text('accountName'), $text('flowPurpose'), $text('teamId'));
         };
-        foreach (Vectors::each('hosted', 'signInOptions.valid') as $case) {
+        foreach (self::SIGN_IN_OPTIONS['valid'] as $case) {
             self::assertInstanceOf(ZitadelSignInOptions::class, $build($case));
         }
-        foreach (Vectors::each('hosted', 'signInOptions.invalid') as $case) {
+        foreach (self::SIGN_IN_OPTIONS['invalid'] as $case) {
             try {
                 self::fail('Accepted: ' . var_export($build($case), true));
             } catch (ZitadelConfigInvalidException $e) {

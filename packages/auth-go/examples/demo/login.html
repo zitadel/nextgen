@@ -1,0 +1,16 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in to the to-do server</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 26rem; margin: 4rem auto; padding: 0 1rem; }
+  button { display: block; width: 100%; margin: 0.75rem 0; padding: 1rem; font: inherit; text-align: left;
+    border: 1px solid #bbb; border-radius: 0.5rem; background: #fff; cursor: pointer; }
+  button:hover { border-color: #333; }
+</style>
+<h1>Sign in to the to-do server</h1>
+<p>The assistant acts as the person you choose.</p>
+<form method="post">
+  <button name="username" value="bob"><strong>Bob</strong><br>Can add to groceries. Cannot delete there.</button>
+  <button name="username" value="alice"><strong>Alice</strong><br>Owns groceries. Can delete.</button>
+</form>

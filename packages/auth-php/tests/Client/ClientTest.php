@@ -28,12 +28,113 @@ use Zitadel\Auth\Internal\Transport;
 use Zitadel\Auth\Port\ZitadelHttp;
 use Zitadel\Auth\Testkit\ZitadelScriptedTransport;
 use Zitadel\Auth\Tests\McpTestCase;
-use Zitadel\Auth\Tests\Vectors;
 use Zitadel\Auth\ZitadelAuth;
 use Zitadel\Auth\ZitadelAuthOptions;
 
 final class ClientTest extends McpTestCase
 {
+    private const array APP_CLIENT = [
+        'cases' => [
+            [
+                'name' => 'the listed origin',
+                'listed' => [
+                    'https://mcp.example.com',
+                ],
+                'server' => 'https://mcp.example.com/mcp',
+                'used' => true,
+            ],
+            [
+                'name' => 'a trailing slash',
+                'listed' => [
+                    'https://mcp.example.com/',
+                ],
+                'server' => 'https://mcp.example.com/mcp',
+                'used' => true,
+            ],
+            [
+                'name' => 'the default port',
+                'listed' => [
+                    'https://mcp.example.com:443',
+                ],
+                'server' => 'https://mcp.example.com/mcp',
+                'used' => true,
+            ],
+            [
+                'name' => 'another letter case',
+                'listed' => [
+                    'https://MCP.example.com',
+                ],
+                'server' => 'https://mcp.example.com/mcp',
+                'used' => true,
+            ],
+            [
+                'name' => 'a local server',
+                'listed' => [
+                    'http://localhost:3000',
+                ],
+                'server' => 'http://localhost:3000/mcp',
+                'used' => true,
+            ],
+            [
+                'name' => 'an empty list',
+                'listed' => [],
+                'server' => 'https://mcp.example.com/mcp',
+                'used' => false,
+            ],
+            [
+                'name' => 'another host',
+                'listed' => [
+                    'https://mcp.example.com',
+                ],
+                'server' => 'https://other.example.com/mcp',
+                'used' => false,
+            ],
+            [
+                'name' => 'a subdomain',
+                'listed' => [
+                    'https://example.com',
+                ],
+                'server' => 'https://mcp.example.com/mcp',
+                'used' => false,
+            ],
+            [
+                'name' => 'a longer host',
+                'listed' => [
+                    'https://mcp.example.com',
+                ],
+                'server' => 'https://mcp.example.com.other.test/mcp',
+                'used' => false,
+            ],
+            [
+                'name' => 'another port',
+                'listed' => [
+                    'https://mcp.example.com',
+                ],
+                'server' => 'https://mcp.example.com:8443/mcp',
+                'used' => false,
+            ],
+            [
+                'name' => 'another scheme',
+                'listed' => [
+                    'https://localhost:3000',
+                ],
+                'server' => 'http://localhost:3000/mcp',
+                'used' => false,
+            ],
+        ],
+        'refused' => [
+            '',
+            'mcp.example.com',
+            'http://mcp.example.com',
+            'ftp://mcp.example.com',
+            'https://mcp.example.com/mcp',
+            'https://mcp.example.com?a=1',
+            'https://mcp.example.com#a',
+            'https://user@mcp.example.com',
+            'https://*.example.com',
+        ],
+    ];
+
     private const string SERVER = 'https://mcp.test/mcp';
 
     private ZitadelScriptedTransport $transport;
@@ -126,16 +227,17 @@ final class ClientTest extends McpTestCase
 
     public function testAppClientServerVectors(): void
     {
-        foreach (Vectors::each('app_client') as $label => $case) {
-            $listed = array_values(array_map(Vectors::text(...), is_array($case['listed']) ? $case['listed'] : []));
-            self::assertSame($case['used'], $this->usesTheApplication($listed, Vectors::text($case['server'])), $label);
+        foreach (self::APP_CLIENT['cases'] as $case) {
+            $label = $case['name'];
+            $listed = $case['listed'];
+            self::assertSame($case['used'], $this->usesTheApplication($listed, $case['server']), $label);
         }
-        foreach (Vectors::eachText('app_client', 'refused') as $label => $entry) {
+        foreach (self::APP_CLIENT['refused'] as $index => $entry) {
             try {
                 new ZitadelMcpClient($this->auth(), appClientServers: [$entry]);
-                self::fail($label . ' was accepted.');
+                self::fail($index . ' was accepted.');
             } catch (ZitadelConfigInvalidException $e) {
-                self::assertSame('appClientServers', $e->field, $label);
+                self::assertSame('appClientServers', $e->field, (string) $index);
             }
         }
     }

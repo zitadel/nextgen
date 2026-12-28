@@ -2,7 +2,7 @@
 
 Run `make demo` in this folder. It starts everything, walks you through the demo and stops everything at the end.
 
-The to-do demo as an MCP server at http://localhost:3002/mcp. The mock server logs the callers in, and OpenFGA decides through AuthZEN who can add and delete. The [demo](../../../auth-testdata/demo/README.md) has the commands.
+The to-do demo as an MCP server at http://localhost:3002/mcp. The mock server logs the callers in, and OpenFGA decides through AuthZEN who can add and delete. The [demo](demo/README.md) has the commands.
 
 To start this server, run `pnpm install` and `pnpm turbo run build --filter=@zitadel/auth` in the repository. Then run `pnpm start` in this folder, with the variables of `.env.example` in the terminal or in `.env`.
 

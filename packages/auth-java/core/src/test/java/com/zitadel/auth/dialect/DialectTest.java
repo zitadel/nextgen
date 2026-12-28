@@ -10,7 +10,6 @@ import com.zitadel.auth.identifier.ZitadelScope;
 import com.zitadel.auth.identifier.ZitadelTeamId;
 import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
-import com.zitadel.auth.Vectors;
 import org.junit.jupiter.api.Test;
 import java.util.Map;
 import com.zitadel.auth.credential.ZitadelAccessToken;
@@ -18,22 +17,48 @@ import com.zitadel.auth.internal.Json;
 import com.zitadel.auth.jose.ZitadelClaims;
 
 class DialectTest {
+    private static final String ROLES_CASES =
+            "[{\"name\":\"v4 user\",\"dialect\":\"v4\",\"claims\":{\"sub\":\"1\",\"client_id\":\"2@shop\",\"amr\"" +
+            ":[\"pwd\"],\"urn:zitadel:iam:user:resourceowner:id\":\"acme\",\"urn:zitadel:iam:org:project:roles\":" +
+            "{\"admin\":{\"acme\":\"acme.example.com\"},\"reader\":{\"other\":\"other.example.com\"}}},\"kind\":" +
+            "\"user\",\"team\":\"acme\",\"roles\":{\"admin\":[\"acme\"],\"reader\":[\"other\"]}},{\"name\":\"v4 t" +
+            "oken without login claims\",\"dialect\":\"v4\",\"claims\":{\"sub\":\"1\",\"client_id\":\"2@shop\"}," +
+            "\"kind\":\"service\",\"team\":\"\",\"roles\":{}},{\"name\":\"v4 introspected machine\",\"dialect\":" +
+            "\"v4\",\"claims\":{\"sub\":\"3\",\"client_id\":\"job\",\"username\":\"job\",\"amr\":[\"pwd\"],\"auth" +
+            "_time\":1700000000},\"kind\":\"service\",\"team\":\"\",\"roles\":{}},{\"name\":\"client credentials" +
+            "\",\"dialect\":\"v4\",\"claims\":{\"sub\":\"job\",\"client_id\":\"job\",\"amr\":[\"pwd\"]},\"kind\":" +
+            "\"service\",\"team\":\"\",\"roles\":{}},{\"name\":\"v4 signed token of a person\",\"dialect\":\"v4\"" +
+            ",\"claims\":{\"sub\":\"1\",\"client_id\":\"2\",\"aud\":[\"9\",\"2\",\"7\"]},\"kind\":\"user\",\"team" +
+            "\":\"\",\"roles\":{}},{\"name\":\"v4 signed token of a machine\",\"dialect\":\"v4\",\"claims\":{\"su" +
+            "b\":\"3\",\"client_id\":\"job\",\"aud\":[\"7\"]},\"kind\":\"service\",\"team\":\"\",\"roles\":{}},{" +
+            "\"name\":\"v4 personal access token\",\"dialect\":\"v4\",\"claims\":{\"sub\":\"405716508086960131\"," +
+            "\"aud\":[\"405716530299404291\",\"405716530249072643\"]},\"kind\":\"service\",\"team\":\"\",\"roles" +
+            "\":{}},{\"name\":\"v4 jwt-bearer machine\",\"dialect\":\"v4\",\"claims\":{\"sub\":\"4057165080869601" +
+            "31\",\"client_id\":\"api-user\",\"username\":\"api-user\",\"aud\":[\"405716530249072643\"],\"auth_ti" +
+            "me\":1798321896},\"kind\":\"service\",\"team\":\"\",\"roles\":{}},{\"name\":\"v5 user with roles\"," +
+            "\"dialect\":\"v5\",\"claims\":{\"sub\":\"u1\",\"client_id\":\"app\",\"sid\":\"z1\",\"team_id\":\"acm" +
+            "e\",\"roles\":[\"admin\",\"reader\"]},\"kind\":\"user\",\"team\":\"acme\",\"roles\":{\"admin\":[\"ac" +
+            "me\"],\"reader\":[\"acme\"]}},{\"name\":\"v5 service\",\"dialect\":\"v5\",\"claims\":{\"sub\":\"svc" +
+            "\",\"client_id\":\"svc\",\"team_id\":\"acme\",\"roles\":[\"writer\"]},\"kind\":\"service\",\"team\":" +
+            "\"acme\",\"roles\":{\"writer\":[\"acme\"]}},{\"name\":\"v5 service with its client in the audience\"" +
+            ",\"dialect\":\"v5\",\"claims\":{\"sub\":\"svc-id\",\"client_id\":\"job\",\"aud\":[\"job\"]},\"kind\"" +
+            ":\"service\",\"team\":\"\",\"roles\":{}}]";
+
     @Test
-    void roleVectors() {
-        for (var one : com.zitadel.auth.Vectors.cases("roles", "cases")) {
-            Map<String, Object> c = one.map();
+    void roleCases() {
+        for (var one : Json.list(Json.parse(ROLES_CASES))) {
+            Map<String, Object> c = Json.map(one);
             ZitadelDialect dialect = "v5".equals(c.get("dialect")) ? new ZitadelV5Dialect() : new ZitadelV4Dialect();
-            var principal = dialect.principal(new ZitadelClaims(Vectors.map(c.get("claims"))),
+            var principal = dialect.principal(new ZitadelClaims(Json.map(c.get("claims"))),
                     ZitadelAccessToken.of("token"));
-            String name = Vectors.text(c.get("name"));
+            String name = Json.text(c.get("name"));
             assertEquals(c.get("kind"), principal.kind().wire(), name);
             assertEquals(c.get("team"), principal.team() == null ? "" : principal.team().value(), name);
-            var roles = Vectors.map(c.get("roles"));
+            var roles = Json.map(c.get("roles"));
             assertEquals(roles.size(), principal.roles().size(), name);
             roles.forEach((role, teams) -> Json.texts(teams).forEach(team -> assertTrue(principal.holds(
                     com.zitadel.auth.identifier.ZitadelRole.of(role),
                     com.zitadel.auth.identifier.ZitadelTeamId.of(team)), name)));
-            one.passed();
         }
     }
 

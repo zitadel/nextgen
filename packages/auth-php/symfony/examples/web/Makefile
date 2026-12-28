@@ -1,7 +1,7 @@
 .PHONY: serve
 
 # The mock login server of the to-do demo, in a project of its own.
-MOCK = docker compose -p zitadel-example-symfony -f ../../../../auth-testdata/demo/compose.yaml
+MOCK = docker compose -p zitadel-example-symfony -f compose.yaml
 
 # The application on http://localhost:3000 against the mock. These values work only with the mock.
 serve:

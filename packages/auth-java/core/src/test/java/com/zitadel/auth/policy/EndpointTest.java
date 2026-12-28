@@ -4,7 +4,6 @@ import static com.zitadel.auth.policy.McpFixture.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.zitadel.auth.TestKeys;
-import com.zitadel.auth.Vectors;
 import com.zitadel.auth.auth.ZitadelAuth;
 import com.zitadel.auth.auth.ZitadelAuthOptions;
 import com.zitadel.auth.config.ZitadelAuthConfig;
@@ -47,6 +46,172 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class EndpointTest {
+    private static final String MCP_RULES =
+            "{\"open\":{\"public\":true},\"plain\":null,\"admin\":{\"roles\":[\"admin\",\"owner\"]},\"scoped\":{" +
+            "\"scopes\":[\"todos:delete\"]},\"strong\":{\"login\":{\"mfa\":true}},\"team\":{\"team\":{\"argument" +
+            "\":\"team_id\"}},\"broken\":{\"public\":\"yes\"}}";
+
+    private static final String MCP_RESOURCES =
+            "{\"doc://secret\":{\"roles\":[\"owner\"]},\"todo://secret\":{\"roles\":[\"owner\"]}}";
+
+    private static final String MCP_RESOURCE_TEMPLATES =
+            "{\"doc://{+path}\":{},\"todo://item/{id}\":{\"roles\":[\"owner\"]}}";
+
+    private static final String MCP_PROMPTS =
+            "{\"audit\":{\"roles\":[\"owner\"]}}";
+
+    private static final String MCP_MALFORMED_RULES =
+            "[{\"rols\":[\"a\"]},{\"public\":\"false\"},{\"roles\":[\"\"]},{\"login\":{\"maxAgeSeconds\":0}},{\"c" +
+            "allers\":[]},{\"callers\":[\"robot\"]},{\"public\":true,\"roles\":[\"a\"]},\"public\",null]";
+
+    private static final String MCP_CALLERS =
+            "{\"ada\":{\"team\":\"acme\",\"roles\":[],\"scopes\":[],\"mfa\":false},\"boss\":{\"team\":\"acme\",\"" +
+            "roles\":[\"owner\"],\"scopes\":[\"todos:delete\"],\"mfa\":true}}";
+
+    private static final String MCP_CASES =
+            "[{\"name\":\"list without a token\",\"caller\":null,\"status\":200,\"body\":{\"jsonrpc\":\"2.0\",\"i" +
+            "d\":1,\"method\":\"tools/list\"},\"contains\":\"open\"},{\"name\":\"public without a token\",\"calle" +
+            "r\":null,\"status\":200,\"body\":{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":" +
+            "{\"name\":\"open\",\"arguments\":{}}}},{\"name\":\"no token\",\"caller\":null,\"status\":401,\"body" +
+            "\":{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"plain\",\"argument" +
+            "s\":{}}},\"contains\":\"resource_metadata\"},{\"name\":\"unknown tool without a token\",\"caller\":n" +
+            "ull,\"status\":401,\"body\":{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"na" +
+            "me\":\"nope\",\"arguments\":{}}}},{\"name\":\"token\",\"caller\":\"ada\",\"status\":200,\"body\":{\"" +
+            "jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"plain\",\"arguments\":{}" +
+            "}}},{\"name\":\"no role\",\"caller\":\"ada\",\"status\":403,\"body\":{\"jsonrpc\":\"2.0\",\"id\":1," +
+            "\"method\":\"tools/call\",\"params\":{\"name\":\"admin\",\"arguments\":{}}}},{\"name\":\"role\",\"ca" +
+            "ller\":\"boss\",\"status\":200,\"body\":{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"pa" +
+            "rams\":{\"name\":\"admin\",\"arguments\":{}}}},{\"name\":\"no scope\",\"caller\":\"ada\",\"status\":" +
+            "403,\"body\":{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"scoped\"" +
+            ",\"arguments\":{}}},\"contains\":\"insufficient_scope\"},{\"name\":\"scope\",\"caller\":\"boss\",\"s" +
+            "tatus\":200,\"body\":{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"" +
+            "scoped\",\"arguments\":{}}}},{\"name\":\"weak login\",\"caller\":\"ada\",\"status\":401,\"body\":{\"" +
+            "jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"strong\",\"arguments\":{" +
+            "}}},\"contains\":\"insufficient_user_authentication\"},{\"name\":\"strong login\",\"caller\":\"boss" +
+            "\",\"status\":200,\"body\":{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"nam" +
+            "e\":\"strong\",\"arguments\":{}}}},{\"name\":\"own team\",\"caller\":\"ada\",\"status\":200,\"body\"" +
+            ":{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"team\",\"arguments\"" +
+            ":{\"team_id\":\"acme\"}}}},{\"name\":\"other team\",\"caller\":\"ada\",\"status\":403,\"body\":{\"js" +
+            "onrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"team\",\"arguments\":{\"te" +
+            "am_id\":\"evil\"}}}},{\"name\":\"unknown tool\",\"caller\":\"ada\",\"status\":403,\"body\":{\"jsonrp" +
+            "c\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"nope\",\"arguments\":{}}}},{\"" +
+            "name\":\"unknown resource subscription\",\"caller\":\"ada\",\"status\":403,\"body\":{\"jsonrpc\":\"2" +
+            ".0\",\"id\":1,\"method\":\"subscriptions/listen\",\"params\":{\"notifications\":{\"resourceSubscript" +
+            "ions\":[\"todo://x\"]}}}},{\"name\":\"unknown completion reference\",\"caller\":\"ada\",\"status\":4" +
+            "03,\"body\":{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"completion/complete\",\"params\":{\"ref\":{\"" +
+            "type\":\"ref/other\"}}}},{\"name\":\"subscribe to unknown resource\",\"caller\":\"ada\",\"status\":4" +
+            "03,\"body\":{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"resources/subscribe\",\"params\":{\"uri\":\"t" +
+            "odo://x\"}}},{\"name\":\"broken rule\",\"caller\":\"ada\",\"status\":500,\"body\":{\"jsonrpc\":\"2.0" +
+            "\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"broken\",\"arguments\":{}}}},{\"name\":" +
+            "\"repeated key\",\"caller\":\"boss\",\"status\":400,\"request\":\"{\\\"jsonrpc\\\":\\\"2.0\\\",\\\"i" +
+            "d\\\":1,\\\"method\\\":\\\"ping\\\",\\\"method\\\":\\\"tools/call\\\"}\"},{\"name\":\"key in another" +
+            " case\",\"caller\":\"boss\",\"status\":400,\"request\":\"{\\\"jsonrpc\\\":\\\"2.0\\\",\\\"id\\\":1," +
+            "\\\"Method\\\":\\\"tools/call\\\"}\"},{\"name\":\"name in another case\",\"caller\":\"boss\",\"statu" +
+            "s\":400,\"request\":\"{\\\"jsonrpc\\\":\\\"2.0\\\",\\\"id\\\":1,\\\"method\\\":\\\"tools/call\\\",\\" +
+            "\"params\\\":{\\\"NAME\\\":\\\"admin\\\"}}\"},{\"name\":\"batch\",\"caller\":\"boss\",\"status\":400" +
+            ",\"request\":\"[{\\\"jsonrpc\\\":\\\"2.0\\\",\\\"id\\\":1,\\\"method\\\":\\\"ping\\\"}]\"},{\"name\"" +
+            ":\"resources/subscribe on a protected resource\",\"caller\":\"ada\",\"body\":{\"jsonrpc\":\"2.0\",\"" +
+            "id\":1,\"method\":\"resources/subscribe\",\"params\":{\"uri\":\"todo://secret\"}},\"status\":403},{" +
+            "\"name\":\"resources/unsubscribe on a protected resource\",\"caller\":\"ada\",\"body\":{\"jsonrpc\":" +
+            "\"2.0\",\"id\":1,\"method\":\"resources/unsubscribe\",\"params\":{\"uri\":\"todo://secret\"}},\"stat" +
+            "us\":403},{\"name\":\"resources/read on a protected resource\",\"caller\":\"ada\",\"body\":{\"jsonrp" +
+            "c\":\"2.0\",\"id\":1,\"method\":\"resources/read\",\"params\":{\"uri\":\"todo://secret\"}},\"status" +
+            "\":403},{\"name\":\"completion on a protected prompt\",\"caller\":\"ada\",\"body\":{\"jsonrpc\":\"2." +
+            "0\",\"id\":1,\"method\":\"completion/complete\",\"params\":{\"ref\":{\"type\":\"ref/prompt\",\"name" +
+            "\":\"audit\"},\"argument\":{\"name\":\"a\",\"value\":\"\"}}},\"status\":403},{\"name\":\"protected p" +
+            "rompt\",\"caller\":\"ada\",\"body\":{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"prompts/get\",\"param" +
+            "s\":{\"name\":\"audit\"}},\"status\":403},{\"name\":\"protected prompt with the role\",\"caller\":\"" +
+            "boss\",\"body\":{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"prompts/get\",\"params\":{\"name\":\"audi" +
+            "t\"}},\"status\":200},{\"name\":\"invalid UTF-8\",\"caller\":\"boss\",\"requestBase64\":\"eyJqc29ucn" +
+            "BjIjoiMi4wIiwiaWQiOjEsIm1ldGhvZCI6InRvb2xzL2NhbGwiLCJwYXJhbXMiOnsibmFtZSI6ImFkbf9pbiJ9fQ==\",\"statu" +
+            "s\":400},{\"name\":\"completion on a protected resource template\",\"caller\":\"ada\",\"status\":403" +
+            ",\"body\":{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"completion/complete\",\"params\":{\"ref\":{\"ty" +
+            "pe\":\"ref/resource\",\"uri\":\"todo://item/{id}\"},\"argument\":{\"name\":\"id\",\"value\":\"1\"}}}" +
+            "},{\"name\":\"read of a protected resource template\",\"caller\":\"ada\",\"status\":403,\"body\":{\"" +
+            "jsonrpc\":\"2.0\",\"id\":1,\"method\":\"resources/read\",\"params\":{\"uri\":\"todo://item/7\"}}},{" +
+            "\"name\":\"a template serves another address\",\"caller\":\"ada\",\"status\":200,\"body\":{\"jsonrpc" +
+            "\":\"2.0\",\"id\":1,\"method\":\"resources/read\",\"params\":{\"uri\":\"doc://public\"}}},{\"name\":" +
+            "\"the static resource with the role\",\"caller\":\"boss\",\"status\":200,\"body\":{\"jsonrpc\":\"2.0" +
+            "\",\"id\":1,\"method\":\"resources/read\",\"params\":{\"uri\":\"doc://secret\"}}},{\"name\":\"anothe" +
+            "r spelling of a static resource: doc://secret/\",\"caller\":\"ada\",\"status\":403,\"body\":{\"jsonr" +
+            "pc\":\"2.0\",\"id\":1,\"method\":\"resources/read\",\"params\":{\"uri\":\"doc://secret/\"}}},{\"name" +
+            "\":\"another spelling of a static resource: doc://secret?x=1\",\"caller\":\"ada\",\"status\":403,\"b" +
+            "ody\":{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"resources/read\",\"params\":{\"uri\":\"doc://secret" +
+            "?x=1\"}}},{\"name\":\"another spelling of a static resource: doc://./secret\",\"caller\":\"ada\",\"s" +
+            "tatus\":403,\"body\":{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"resources/read\",\"params\":{\"uri\"" +
+            ":\"doc://./secret\"}}},{\"name\":\"another spelling of a static resource: doc://../secret\",\"caller" +
+            "\":\"ada\",\"status\":403,\"body\":{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"resources/read\",\"par" +
+            "ams\":{\"uri\":\"doc://../secret\"}}},{\"name\":\"another spelling of a static resource: doc:///secr" +
+            "et\",\"caller\":\"ada\",\"status\":403,\"body\":{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"resources" +
+            "/read\",\"params\":{\"uri\":\"doc:///secret\"}}},{\"name\":\"another spelling of a static resource: " +
+            "doc:/secret\",\"caller\":\"ada\",\"status\":403,\"body\":{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"" +
+            "resources/read\",\"params\":{\"uri\":\"doc:/secret\"}}},{\"name\":\"another spelling of a static res" +
+            "ource: doc:secret\",\"caller\":\"ada\",\"status\":403,\"body\":{\"jsonrpc\":\"2.0\",\"id\":1,\"metho" +
+            "d\":\"resources/read\",\"params\":{\"uri\":\"doc:secret\"}}},{\"name\":\"another spelling of a stati" +
+            "c resource: doc://%2E/secret\",\"caller\":\"ada\",\"status\":403,\"body\":{\"jsonrpc\":\"2.0\",\"id" +
+            "\":1,\"method\":\"resources/read\",\"params\":{\"uri\":\"doc://%2E/secret\"}}}]";
+
+    private static final String MCP_GATE_CALLERS =
+            "{\"ada\":{\"team\":\"acme\",\"roles\":[],\"scopes\":[]},\"boss\":{\"team\":\"acme\",\"roles\":[\"adm" +
+            "in\"],\"scopes\":[\"todos:delete\"]}}";
+
+    private static final String MCP_GATE_SESSIONS =
+            "[{\"name\":\"the first token claims a session without one\",\"opener\":null,\"requests\":[{\"caller" +
+            "\":null,\"method\":\"tools/list\",\"status\":200},{\"caller\":\"ada\",\"method\":\"tools/call\",\"st" +
+            "atus\":200},{\"caller\":\"ada\",\"method\":\"tools/list\",\"status\":200},{\"caller\":\"boss\",\"met" +
+            "hod\":\"tools/list\",\"status\":404},{\"caller\":null,\"method\":\"tools/list\",\"status\":404},{\"c" +
+            "aller\":null,\"method\":\"tools/call\",\"status\":401},{\"caller\":\"ada\",\"method\":\"tools/call\"" +
+            ",\"status\":200}]},{\"name\":\"a session opened with a token\",\"opener\":\"ada\",\"requests\":[{\"c" +
+            "aller\":\"boss\",\"method\":\"tools/list\",\"status\":404},{\"caller\":null,\"method\":\"tools/list" +
+            "\",\"status\":404},{\"caller\":null,\"method\":\"tools/call\",\"status\":401},{\"caller\":\"ada\",\"" +
+            "method\":\"tools/list\",\"status\":200}]}]";
+
+    private static final String MCP_GATE_URIS =
+            "{\"resources\":{\"https://tools.example/secret\":{\"roles\":[\"admin\"]},\"note://vault/secret\":{\"" +
+            "roles\":[\"admin\"]},\"file:///docs/admin\":{\"roles\":[\"admin\"]},\"http://tools.example/plain\":{" +
+            "\"roles\":[\"admin\"]},\"https://[::1]/secret\":{\"roles\":[\"admin\"]},\"doc://list\":null},\"templ" +
+            "ates\":[\"doc://{+path}\",\"https://{+rest}\",\"http://{+rest}\",\"note://{+rest}\",\"file://{+rest}" +
+            "\"],\"cases\":[{\"caller\":\"ada\",\"uri\":\"doc://a%20b\",\"status\":200},{\"caller\":\"ada\",\"uri" +
+            "\":\"doc://a%3Ab\",\"status\":200},{\"caller\":\"ada\",\"uri\":\"doc://list\",\"status\":200},{\"cal" +
+            "ler\":\"ada\",\"uri\":\"doc://list?page=2\",\"status\":403},{\"caller\":\"ada\",\"uri\":\"https://to" +
+            "ols.example/other\",\"status\":200},{\"caller\":\"boss\",\"uri\":\"https://tools.example/secret\",\"" +
+            "status\":200},{\"caller\":\"ada\",\"uri\":\"https://tools.example/secret\",\"status\":403},{\"caller" +
+            "\":\"ada\",\"uri\":\"https://tools.example./secret\",\"status\":403},{\"caller\":\"ada\",\"uri\":\"h" +
+            "ttps://u@tools.example/secret\",\"status\":403},{\"caller\":\"ada\",\"uri\":\"https://tools.example:" +
+            "443/secret\",\"status\":403},{\"caller\":\"ada\",\"uri\":\"https://u@tools.example.:443/secret\",\"s" +
+            "tatus\":403},{\"caller\":\"ada\",\"uri\":\"https://tools.example:/secret\",\"status\":403},{\"caller" +
+            "\":\"ada\",\"uri\":\"https://tools.example:0443/secret\",\"status\":403},{\"caller\":\"ada\",\"uri\"" +
+            ":\"file://u@/docs/admin\",\"status\":403},{\"caller\":\"ada\",\"uri\":\"https://u:pw@tools.example/s" +
+            "ecret/\",\"status\":403},{\"caller\":\"ada\",\"uri\":\"http://tools.example:80/plain\",\"status\":40" +
+            "3},{\"caller\":\"ada\",\"uri\":\"https://[::1]:443/secret\",\"status\":403},{\"caller\":\"ada\",\"ur" +
+            "i\":\"https://tools.example:8443/secret\",\"status\":200},{\"caller\":\"ada\",\"uri\":\"https://tool" +
+            "s.example.org/secret\",\"status\":200},{\"caller\":\"ada\",\"uri\":\"note://vault./secret\",\"status" +
+            "\":403},{\"caller\":\"ada\",\"uri\":\"note://u@vault/secret\",\"status\":403},{\"caller\":\"ada\",\"" +
+            "uri\":\"note://vault/other\",\"status\":200}]}";
+
+    private static final String MCP_GATE_ADDRESSES =
+            "[{\"resource\":\"https://tools.example.com:443/mcp\",\"allowed\":[],\"host\":\"tools.example.com\"," +
+            "\"origin\":\"https://tools.example.com\",\"status\":204},{\"resource\":\"https://tools.example.com/m" +
+            "cp\",\"allowed\":[],\"host\":\"tools.example.com:443\",\"origin\":\"https://tools.example.com:443\"," +
+            "\"status\":204},{\"resource\":\"http://localhost:80/mcp\",\"allowed\":[],\"host\":\"localhost\",\"or" +
+            "igin\":\"http://localhost\",\"status\":204},{\"resource\":\"https://tools.example.com/mcp\",\"allowe" +
+            "d\":[\"https://app.example.com:443\"],\"host\":\"tools.example.com\",\"origin\":\"https://app.exampl" +
+            "e.com\",\"status\":204},{\"resource\":\"https://tools.example.com/mcp\",\"allowed\":[\"http://app.ex" +
+            "ample.com\"],\"host\":\"tools.example.com\",\"origin\":\"http://app.example.com:80\",\"status\":204}" +
+            ",{\"resource\":\"https://tools.example.com/mcp\",\"allowed\":[\"https://app.example.com:8443\"],\"ho" +
+            "st\":\"tools.example.com\",\"origin\":\"https://app.example.com\",\"status\":403},{\"resource\":\"ht" +
+            "tps://tools.example.com:443/mcp\",\"allowed\":[],\"host\":\"other.example.com\",\"origin\":\"https:/" +
+            "/tools.example.com\",\"status\":421}]";
+
+    private static final String MCP_GATE_STREAMS =
+            "[{\"opener\":null,\"caller\":null,\"method\":\"GET\",\"status\":200},{\"opener\":null,\"caller\":nul" +
+            "l,\"method\":\"DELETE\",\"status\":204},{\"opener\":\"ada\",\"caller\":null,\"method\":\"GET\",\"sta" +
+            "tus\":404},{\"opener\":\"ada\",\"caller\":null,\"method\":\"DELETE\",\"status\":404},{\"opener\":\"a" +
+            "da\",\"caller\":\"boss\",\"method\":\"DELETE\",\"status\":404}]";
+
+    private static final String MCP_GATE_NO_ANONYMOUS_LISTING =
+            "{\"method\":\"tools/list\",\"status\":401}";
+
     private static final Map<String, Object> CLAIMS = Map.of();
     private static final Map<String, Object> PARAMS = Map.of("protocolVersion", "2025-06-18", "capabilities",
             Map.of(), "clientInfo", Map.of("name", "c", "version", "1"));
@@ -406,9 +571,8 @@ class EndpointTest {
     }
 
     @Nested
-    class MCPVectors {
+    class MCPCases {
         private final McpFixture mcp = new McpFixture();
-        private final Map<String, Object> file = Vectors.file("mcp");
 
         private static Map<String, Object> meta(Object rule) {
             return rule == null || (rule instanceof Map<?, ?> map && map.isEmpty()) ? null
@@ -417,17 +581,17 @@ class EndpointTest {
 
         private ZitadelMcpEndpoint endpoint() {
             var server = new Server();
-            Vectors.map(file.get("rules")).forEach((name, rule) -> server.tool(name,
+            Json.map(Json.parse(MCP_RULES)).forEach((name, rule) -> server.tool(name,
                     rule == null ? null : Map.of(ZitadelPolicy.ACCESS_KEY, rule)));
-            var malformed = Json.list(file.get("malformedRules"));
+            var malformed = Json.list(Json.parse(MCP_MALFORMED_RULES));
             for (int i = 0; i < malformed.size(); i++) {
                 // A rule that is null is broken, and not a missing rule.
                 server.tool("malformed" + i, java.util.Collections.singletonMap(ZitadelPolicy.ACCESS_KEY,
                         malformed.get(i)));
             }
-            Vectors.map(file.get("resources")).forEach((uri, rule) -> server.resource(uri, meta(rule)));
-            Vectors.map(file.get("resourceTemplates")).forEach((uri, rule) -> server.template(uri, meta(rule)));
-            Vectors.map(file.get("prompts")).forEach((name, rule) -> server.prompt(name, meta(rule)));
+            Json.map(Json.parse(MCP_RESOURCES)).forEach((uri, rule) -> server.resource(uri, meta(rule)));
+            Json.map(Json.parse(MCP_RESOURCE_TEMPLATES)).forEach((uri, rule) -> server.template(uri, meta(rule)));
+            Json.map(Json.parse(MCP_PROMPTS)).forEach((name, rule) -> server.prompt(name, meta(rule)));
             return mcp.endpoint(server, options().bodyLimit(65_536));
         }
 
@@ -435,32 +599,31 @@ class EndpointTest {
             if (caller == null) {
                 return request;
             }
-            var fields = Vectors.map(Vectors.map(file.get("callers")).get(Vectors.text(caller)));
-            var user = new ZitadelFakeUser(Vectors.text(caller), Vectors.text(fields.get("team")),
+            var fields = Json.map(Json.map(Json.parse(MCP_CALLERS)).get((String) caller));
+            var user = new ZitadelFakeUser((String) caller, (String) fields.get("team"),
                     Json.texts(fields.get("roles")), Json.texts(fields.get("scopes")),
                     Boolean.TRUE.equals(fields.get("mfa")));
             return request.withHeader("authorization", "Bearer " + mcp.issuer.token(user, URL));
         }
 
         @Test
-        void answersAsTheSharedVectors() {
+        void answersAsTheSharedCases() {
             var endpoint = endpoint();
             List<String> failures = new ArrayList<>();
-            for (var one : Vectors.cases("mcp", "cases")) {
-                Map<String, Object> c = one.map();
+            for (var one : Json.list(Json.parse(MCP_CASES))) {
+                Map<String, Object> c = Json.map(one);
                 var request = McpFixture.post("");
                 if (c.get("requestBase64") != null) {
-                    request = request.withBody(Base64.getDecoder().decode(Vectors.text(c.get("requestBase64"))));
+                    request = request.withBody(Base64.getDecoder().decode((String) c.get("requestBase64")));
                 } else {
-                    request = request.withBody(c.get("request") != null ? Vectors.text(c.get("request"))
+                    request = request.withBody(c.get("request") != null ? (String) c.get("request")
                             : Json.write(c.get("body")));
                 }
                 var response = endpoint.handle(signed(request, c.get("caller")));
                 String seen = response.header("www-authenticate") + response.text();
-                if (response.status() == Vectors.number(c.get("status"))
-                        && (c.get("contains") == null || seen.contains(Vectors.text(c.get("contains"))))) {
-                    one.passed();
-                } else {
+                boolean matched = response.status() == ((Number) c.get("status")).longValue()
+                        && (c.get("contains") == null || seen.contains((String) c.get("contains")));
+                if (!matched) {
                     failures.add(c.get("name") + " as " + c.get("caller") + ": " + response.status() + " " + seen);
                 }
             }
@@ -470,7 +633,7 @@ class EndpointTest {
         @Test
         void answersTheBrokenRulesWith500() {
             var endpoint = endpoint();
-            for (int i = 0; i < Json.list(file.get("malformedRules")).size(); i++) {
+            for (int i = 0; i < Json.list(Json.parse(MCP_MALFORMED_RULES)).size(); i++) {
                 var request = signed(McpFixture.post(message("tools/call", call("malformed" + i))), "boss");
                 assertEquals(500, endpoint.handle(request).status(), "malformed" + i);
             }
@@ -478,28 +641,26 @@ class EndpointTest {
     }
 
     @Nested
-    class SharedSessionVectors {
+    class SharedSessionCases {
         @Test
         void keepTheOwnerOfASession() {
-            for (var one : Vectors.cases("mcp_gate", "sessions")) {
-                Map<String, Object> c = one.map();
+            for (var one : Json.list(Json.parse(MCP_GATE_SESSIONS))) {
+                Map<String, Object> c = Json.map(one);
                 var shared = new Shared();
                 var endpoint = shared.mcp.endpoint(sessionful(new Server().tool("plain", null)), options());
                 shared.send(endpoint, c.get("opener"), "POST", message("initialize", Map.of()), null);
-                for (var step : Vectors.list(c.get("requests"))) {
-                    String rpc = Vectors.text(step.get("method"));
+                for (var step : Json.list(c.get("requests")).stream().map(Json::map).toList()) {
+                    String rpc = (String) step.get("method");
                     var response = shared.send(endpoint, step.get("caller"), "POST",
                             message(rpc, rpc.equals("tools/call") ? call("plain") : Map.of()), "s1");
-                    assertEquals(Vectors.number(step.get("status")), response.status(), c.get("name") + " " + step);
+                    assertEquals(((Number) step.get("status")).longValue(), response.status(), c.get("name") + " " + step);
                 }
-                one.passed();
             }
         }
     }
 
-    /** The callers of the shared {@code mcp_gate.json}. */
+    /** The callers of the shared MCP gate fixtures, inlined as JSON. */
     private static final class Shared {
-        final Map<String, Object> file = Vectors.file("mcp_gate");
         final McpFixture mcp = new McpFixture();
 
         ZitadelHttpResponse send(ZitadelMcpEndpoint endpoint, Object caller, String method, String body,
@@ -512,8 +673,8 @@ class EndpointTest {
                 request = request.withHeader("mcp-session-id", session);
             }
             if (caller != null) {
-                var fields = Vectors.map(Vectors.map(file.get("callers")).get(Vectors.text(caller)));
-                var user = new ZitadelFakeUser(Vectors.text(caller), Vectors.text(fields.get("team")),
+                var fields = Json.map(Json.map(Json.parse(MCP_GATE_CALLERS)).get((String) caller));
+                var user = new ZitadelFakeUser((String) caller, (String) fields.get("team"),
                         Json.texts(fields.get("roles")), Json.texts(fields.get("scopes")), false);
                 request = request.withHeader("authorization", "Bearer " + mcp.issuer.token(user, URL));
             }
@@ -522,24 +683,22 @@ class EndpointTest {
     }
 
     @Nested
-    class SharedURIVectors {
+    class SharedURICases {
         @Test
         void readResourceAddressesAsShared() {
             var shared = new Shared();
-            var uris = Vectors.map(shared.file.get("uris"));
+            var uris = Json.map(Json.parse(MCP_GATE_URIS));
             var server = new Server();
-            Vectors.map(uris.get("resources")).forEach((uri, rule) -> server.resource(uri,
+            Json.map(uris.get("resources")).forEach((uri, rule) -> server.resource(uri,
                     rule == null ? null : Map.of(ZitadelPolicy.ACCESS_KEY, rule)));
             Json.texts(uris.get("templates")).forEach(uri -> server.template(uri, null));
             var endpoint = shared.mcp.endpoint(server, options());
             List<String> failures = new ArrayList<>();
-            for (var one : Vectors.cases("mcp_gate", "uris.cases")) {
-                Map<String, Object> c = one.map();
+            for (var one : Json.list(uris.get("cases"))) {
+                Map<String, Object> c = Json.map(one);
                 var response = shared.send(endpoint, c.get("caller"), "POST",
                         message("resources/read", Map.of("uri", c.get("uri"))), null);
-                if (response.status() == Vectors.number(c.get("status"))) {
-                    one.passed();
-                } else {
+                if (response.status() != ((Number) c.get("status")).longValue()) {
                     failures.add(c + " got " + response.status());
                 }
             }
@@ -548,21 +707,20 @@ class EndpointTest {
     }
 
     @Nested
-    class SharedAddressVectors {
+    class SharedAddressCases {
         @Test
         void answerThePreflightsAsShared() {
             var mcp = new McpFixture();
-            for (var one : Vectors.cases("mcp_gate", "addresses")) {
-                Map<String, Object> c = one.map();
-                String resource = Vectors.text(c.get("resource"));
+            for (var one : Json.list(Json.parse(MCP_GATE_ADDRESSES))) {
+                Map<String, Object> c = Json.map(one);
+                String resource = (String) c.get("resource");
                 var endpoint = mcp.endpoint(new Server(), ZitadelMcpEndpoint.options(ZitadelResourceUrl.of(resource))
                         .origins(Json.texts(c.get("allowed")).toArray(String[]::new)));
                 var response = endpoint.handle(ZitadelHttpRequest.of("OPTIONS", resource)
-                        .withHeader("host", Vectors.text(c.get("host")))
-                        .withHeader("origin", Vectors.text(c.get("origin")))
+                        .withHeader("host", (String) c.get("host"))
+                        .withHeader("origin", (String) c.get("origin"))
                         .withHeader("access-control-request-method", "POST"));
-                assertEquals(Vectors.number(c.get("status")), response.status(), c.toString());
-                one.passed();
+                assertEquals(((Number) c.get("status")).longValue(), response.status(), c.toString());
             }
         }
     }
@@ -971,32 +1129,31 @@ class EndpointTest {
     class ACallerWithoutATokenReadsAndEndsItsSession {
         @Test
         void answersTheStreamsAsShared() {
-            for (var one : Vectors.cases("mcp_gate", "streams")) {
-                Map<String, Object> c = one.map();
+            for (var one : Json.list(Json.parse(MCP_GATE_STREAMS))) {
+                Map<String, Object> c = Json.map(one);
                 var shared = new Shared();
                 var endpoint = shared.mcp.endpoint(sessionful(new Server()), options());
                 shared.send(endpoint, c.get("opener"), "POST", message("initialize", Map.of()), null);
-                var response = shared.send(endpoint, c.get("caller"), Vectors.text(c.get("method")), null, "s1");
-                assertEquals(Vectors.number(c.get("status")), response.status(), c.toString());
-                one.passed();
+                var response = shared.send(endpoint, c.get("caller"), (String) c.get("method"), null, "s1");
+                assertEquals(((Number) c.get("status")).longValue(), response.status(), c.toString());
             }
         }
     }
 
     @Nested
-    class SharedNoAnonymousListingVectors {
+    class SharedNoAnonymousListingCases {
         @ParameterizedTest
         @ValueSource(booleans = {false, true})
         void refusesAListWithoutAToken(boolean decided) {
             var shared = new Shared();
-            var closed = Vectors.map(shared.file.get("noAnonymousListing"));
+            var closed = Json.map(Json.parse(MCP_GATE_NO_ANONYMOUS_LISTING));
             var options = options().anonymousListing(false);
             if (decided) {
                 options.decider(Decisions.all(true));
             }
             var response = shared.send(shared.mcp.endpoint(new Server(), options), null, "POST",
-                    message(Vectors.text(closed.get("method")), Map.of()), null);
-            assertEquals(Vectors.number(closed.get("status")), response.status());
+                    message((String) closed.get("method"), Map.of()), null);
+            assertEquals(((Number) closed.get("status")).longValue(), response.status());
         }
     }
 

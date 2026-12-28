@@ -11,13 +11,105 @@ use Zitadel\Auth\AuthZen\ZitadelEntity;
 use Zitadel\Auth\AuthZen\ZitadelEvaluation;
 use Zitadel\Auth\AuthZen\ZitadelIdEncoding;
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
-use Zitadel\Auth\Internal\Json;
-use Zitadel\Auth\Tests\RecordsVectors;
-use Zitadel\Auth\Tests\Vectors;
 
 final class ExpressionTest extends TestCase
 {
-    use RecordsVectors;
+    private const array COAZ = [
+        'token' => [
+            'sub' => 'ada',
+            'aud' => [
+                'x',
+            ],
+        ],
+        'params' => [
+            'name' => 'refund',
+            'arguments' => [
+                'invoiceId' => '7',
+                'amount' => 2,
+            ],
+        ],
+        'expressions' => [
+            [
+                'expression' => 'token.sub',
+                'value' => 'ada',
+            ],
+            [
+                'expression' => 'params.arguments.invoiceId',
+                'value' => '7',
+            ],
+            [
+                'expression' => 'params.arguments.amount',
+                'value' => 2,
+            ],
+            [
+                'expression' => 'params.name',
+                'value' => 'refund',
+            ],
+            [
+                'expression' => '\'text\'',
+                'value' => 'text',
+            ],
+            [
+                'expression' => '12',
+                'value' => 12,
+            ],
+            [
+                'expression' => 'true',
+                'value' => true,
+            ],
+            [
+                'expression' => 'token.?client_id',
+                'absent' => true,
+            ],
+        ],
+        'refused' => [
+            'token.client_id',
+            'size(token.sub)',
+            'token.sub + \'a\'',
+            'other.x',
+            'token',
+            'params.arguments.invoiceId.more',
+        ],
+        'mapping' => [
+            'net.openid.authzen/coaz-mcp' => [
+                'evaluation' => [
+                    'subject' => [
+                        'type' => 'identity',
+                        'id' => '$token.sub',
+                    ],
+                    'action' => [
+                        'name' => 'can_refund',
+                    ],
+                    'resource' => [
+                        'type' => 'invoice',
+                        'id' => '$params.arguments.invoiceId',
+                    ],
+                    'context' => [
+                        'agent' => '$token.?nothing',
+                        'amount' => '$params.arguments.amount',
+                        'literal' => '$$5',
+                    ],
+                ],
+            ],
+        ],
+        'evaluation' => [
+            'subject' => [
+                'type' => 'identity',
+                'id' => 'ada',
+            ],
+            'action' => [
+                'name' => 'can_refund',
+            ],
+            'resource' => [
+                'type' => 'invoice',
+                'id' => '7',
+            ],
+            'context' => [
+                'amount' => 2,
+                'literal' => '$5',
+            ],
+        ],
+    ];
 
     private const array TOKEN = ['sub' => 'ada'];
 
@@ -37,9 +129,8 @@ final class ExpressionTest extends TestCase
             return;
         }
         $cel = new ZitadelCelSubset();
-        $file = Vectors::file('coaz');
-        $token = $how === 'own' || $how === 'own refused' ? self::TOKEN : (Json::map($file['token']) ?? []);
-        $params = $how === 'own' || $how === 'own refused' ? self::PARAMS : (Json::map($file['params']) ?? []);
+        $token = $how === 'own' || $how === 'own refused' ? self::TOKEN : self::COAZ['token'];
+        $params = $how === 'own' || $how === 'own refused' ? self::PARAMS : self::COAZ['params'];
         if ($how === 'own refused' || $how === 'refused') {
             $this->expectException(ZitadelConfigInvalidException::class);
         }
@@ -58,9 +149,9 @@ final class ExpressionTest extends TestCase
         }
         yield 'reads an exponent' => ['own', '1e3', ['present' => true, 'value' => 1000.0]];
         yield 'an absent optional claim' => ['own', 'token.?client_id', ['present' => false, 'value' => null]];
-        foreach (Vectors::cases('coaz', 'expressions') as $name => [$case]) {
-            $expression = Vectors::text($case['expression']);
-            yield 'vector ' . $expression . ' ' . $name => ['vector', $expression, ['present' => ($case['absent'] ?? false) !== true, 'value' => $case['value'] ?? null]];
+        foreach (self::COAZ['expressions'] as $index => $case) {
+            $expression = $case['expression'];
+            yield 'vector ' . $expression . ' ' . $index => ['vector', $expression, ['present' => ($case['absent'] ?? false) !== true, 'value' => $case['value'] ?? null]];
         }
         foreach ([
             'token.client_id', 'token.nope', 'params.arguments.id.more', 'size(token.sub)', 'size(token)',
@@ -68,8 +159,8 @@ final class ExpressionTest extends TestCase
         ] as $expression) {
             yield "refuses '$expression'" => ['own refused', $expression, null];
         }
-        foreach (Vectors::texts('coaz', 'refused') as $name => [$expression]) {
-            yield "refuses the vector '$expression' $name" => ['refused', $expression, null];
+        foreach (self::COAZ['refused'] as $index => $expression) {
+            yield "refuses the vector '$expression' $index" => ['refused', $expression, null];
         }
         // The parts of a question that an expression fills.
         yield 'an entity' => ['parts', 'an entity', ['order', '1']];

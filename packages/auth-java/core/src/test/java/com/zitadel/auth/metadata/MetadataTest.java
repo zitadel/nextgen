@@ -1,7 +1,6 @@
 package com.zitadel.auth.metadata;
 
 import static org.junit.jupiter.api.Assertions.*;
-import com.zitadel.auth.Vectors;
 import org.junit.jupiter.api.Test;
 import java.util.Map;
 import com.zitadel.auth.failure.ZitadelAuthException;
@@ -14,20 +13,43 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
 class MetadataTest {
+    private static final String METADATA_CASES =
+            "[{\"name\":\"v4\",\"issuer\":\"https://zitadel.example.com\",\"document\":{\"issuer\":\"https://zita" +
+            "del.example.com\",\"authorization_endpoint\":\"https://zitadel.example.com/oauth/v2/authorize\",\"to" +
+            "ken_endpoint\":\"https://zitadel.example.com/oauth/v2/token\",\"jwks_uri\":\"https://zitadel.example" +
+            ".com/oauth/v2/keys\",\"introspection_endpoint\":\"https://zitadel.example.com/oauth/v2/introspect\"," +
+            "\"end_session_endpoint\":\"https://zitadel.example.com/oidc/v1/end_session\"},\"error\":null},{\"nam" +
+            "e\":\"v5\",\"issuer\":\"https://zitadel.example.com/project\",\"document\":{\"issuer\":\"https://zit" +
+            "adel.example.com/project\",\"authorization_endpoint\":\"https://zitadel.example.com/project/oauth/v2" +
+            "/authorize\",\"token_endpoint\":\"https://zitadel.example.com/project/oauth/v2/token\",\"jwks_uri\":" +
+            "\"https://zitadel.example.com/project/oauth/v2/keys\",\"authorization_response_iss_parameter_support" +
+            "ed\":true,\"client_id_metadata_document_supported\":true,\"code_challenge_methods_supported\":[\"S25" +
+            "6\"]},\"error\":null},{\"name\":\"loopback\",\"issuer\":\"http://localhost:8080\",\"document\":{\"is" +
+            "suer\":\"http://localhost:8080\",\"authorization_endpoint\":\"http://localhost:8080/oauth/v2/authori" +
+            "ze\",\"token_endpoint\":\"http://localhost:8080/oauth/v2/token\",\"jwks_uri\":\"http://localhost:808" +
+            "0/oauth/v2/keys\"},\"error\":null},{\"name\":\"other issuer\",\"issuer\":\"https://zitadel.example.c" +
+            "om\",\"document\":{\"issuer\":\"https://zitadel.example.com/\",\"authorization_endpoint\":\"https://" +
+            "zitadel.example.com//oauth/v2/authorize\",\"token_endpoint\":\"https://zitadel.example.com//oauth/v2" +
+            "/token\",\"jwks_uri\":\"https://zitadel.example.com//oauth/v2/keys\"},\"error\":\"issuer_mismatch\"}" +
+            ",{\"name\":\"plain endpoint\",\"issuer\":\"https://zitadel.example.com\",\"document\":{\"issuer\":\"" +
+            "https://zitadel.example.com\",\"authorization_endpoint\":\"https://zitadel.example.com/oauth/v2/auth" +
+            "orize\",\"token_endpoint\":\"http://zitadel.example.com/token\",\"jwks_uri\":\"https://zitadel.examp" +
+            "le.com/oauth/v2/keys\"},\"error\":\"server_refused\"},{\"name\":\"not an object\",\"issuer\":\"https" +
+            "://zitadel.example.com\",\"document\":[1],\"error\":\"server_refused\"}]";
+
     @Test
     void metadataVectors() {
-        for (var one : com.zitadel.auth.Vectors.cases("metadata", "cases")) {
-            Map<String, Object> c = one.map();
-            String issuer = Vectors.text(c.get("issuer"));
+        for (var one : Json.list(Json.parse(METADATA_CASES))) {
+            Map<String, Object> c = Json.map(one);
+            String issuer = Json.text(c.get("issuer"));
             if (c.get("error") == null) {
                 assertDoesNotThrow(() -> ZitadelServerMetadata.parse(c.get("document"), issuer),
-                        Vectors.text(c.get("name")));
+                        Json.text(c.get("name")));
             } else {
                 var thrown = assertThrows(ZitadelAuthException.class,
-                        () -> ZitadelServerMetadata.parse(c.get("document"), issuer), Vectors.text(c.get("name")));
-                assertEquals(c.get("error"), thrown.code().wire(), Vectors.text(c.get("name")));
+                        () -> ZitadelServerMetadata.parse(c.get("document"), issuer), Json.text(c.get("name")));
+                assertEquals(c.get("error"), thrown.code().wire(), Json.text(c.get("name")));
             }
-            one.passed();
         }
     }
 

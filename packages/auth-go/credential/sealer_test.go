@@ -2,12 +2,12 @@ package credential_test
 
 import (
 	"errors"
+	"strconv"
 	"strings"
 	"testing"
 
 	"go.zitadel.com/auth/credential"
 	"go.zitadel.com/auth/failure"
-	"go.zitadel.com/auth/internal/vectors"
 )
 
 func secret(t *testing.T, c string) credential.ZitadelSecret {
@@ -70,17 +70,31 @@ func TestSealerNeedsLongSecrets(t *testing.T) {
 // The vectors are read by all four libraries.
 func TestOpenSharedVectors(t *testing.T) {
 	t.Parallel()
-	var shared struct{ Secret string }
-	vectors.Load(t, "cookie.json", &shared)
+	shared := struct{ Secret string }{
+		Secret: "0123456789abcdef0123456789abcdef",
+	}
 	secret, _ := credential.NewSecret(shared.Secret)
 	sealer, err := credential.NewSealer([]credential.ZitadelSecret{secret})
 	if err != nil {
 		t.Fatal(err)
 	}
-	vectors.Each(t, "cookie.json", "cases", func(t *testing.T, c struct{ Purpose, Plaintext, Sealed string }) {
-		got, err := sealer.Open(c.Purpose, c.Sealed)
-		if err != nil || string(got) != c.Plaintext {
-			t.Error(c.Purpose, string(got), err)
-		}
-	})
+	for i, c := range []struct{ Purpose, Plaintext, Sealed string }{
+		{
+			Plaintext: "{\"sub\":\"ada\"}",
+			Purpose:   "session",
+			Sealed:    "AUxfJC7N6y0tYWgcSb3-CcspwFhbIwjiGeFetuN_5oAxc0kdjppI1R66",
+		},
+		{
+			Plaintext: "",
+			Purpose:   "attempt",
+			Sealed:    "AWZaYLthVHMP27S74jkmp2JMc15BfIuhVG2GCFo",
+		},
+	} {
+		t.Run(strconv.Itoa(i), func(t *testing.T) {
+			got, err := sealer.Open(c.Purpose, c.Sealed)
+			if err != nil || string(got) != c.Plaintext {
+				t.Error(c.Purpose, string(got), err)
+			}
+		})
+	}
 }

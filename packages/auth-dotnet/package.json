@@ -1,7 +1,0 @@
-{
-  "name": "@zitadel/auth-dotnet",
-  "version": "0.1.0",
-  "private": true,
-  "description": "Login and API protection with ZITADEL for .NET.",
-  "license": "MIT"
-}

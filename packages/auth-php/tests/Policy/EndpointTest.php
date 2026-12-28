@@ -43,11 +43,1245 @@ use Zitadel\Auth\Proof\ZitadelReplayGuard;
 use Zitadel\Auth\Telemetry\ZitadelAttributes;
 use Zitadel\Auth\Tests\DpopKeys;
 use Zitadel\Auth\Tests\McpTestCase;
-use Zitadel\Auth\Tests\Vectors;
 use Zitadel\Auth\ZitadelAuth;
 
 final class EndpointTest extends McpTestCase
 {
+    private const array MCP_GATE = [
+        'callers' => [
+            'ada' => [
+                'team' => 'acme',
+                'roles' => [],
+                'scopes' => [],
+            ],
+            'boss' => [
+                'team' => 'acme',
+                'roles' => [
+                    'admin',
+                ],
+                'scopes' => [
+                    'todos:delete',
+                ],
+            ],
+        ],
+        'visibility' => [
+            'entries' => [
+                'open' => [
+                    'public' => true,
+                ],
+                'plain' => null,
+                'admin' => [
+                    'roles' => [
+                        'admin',
+                    ],
+                ],
+                'admin_shown' => [
+                    'roles' => [
+                        'admin',
+                    ],
+                    'visibleToEveryone' => true,
+                ],
+                'admin_hidden' => [
+                    'roles' => [
+                        'admin',
+                    ],
+                    'visibleToEveryone' => false,
+                ],
+                'team_shown' => [
+                    'team' => [
+                        'required' => true,
+                    ],
+                    'visibleToEveryone' => true,
+                ],
+                'scoped' => [
+                    'scopes' => [
+                        'todos:delete',
+                    ],
+                ],
+                'plain_shown' => [
+                    'visibleToEveryone' => true,
+                ],
+            ],
+            'lists' => [
+                [
+                    'visibleToEveryone' => false,
+                    'caller' => null,
+                    'names' => [
+                        'admin_shown',
+                        'open',
+                        'plain',
+                        'plain_shown',
+                        'team_shown',
+                    ],
+                ],
+                [
+                    'visibleToEveryone' => false,
+                    'caller' => 'ada',
+                    'names' => [
+                        'admin_shown',
+                        'open',
+                        'plain',
+                        'plain_shown',
+                        'scoped',
+                        'team_shown',
+                    ],
+                ],
+                [
+                    'visibleToEveryone' => false,
+                    'caller' => 'boss',
+                    'names' => [
+                        'admin',
+                        'admin_hidden',
+                        'admin_shown',
+                        'open',
+                        'plain',
+                        'plain_shown',
+                        'scoped',
+                        'team_shown',
+                    ],
+                ],
+                [
+                    'visibleToEveryone' => true,
+                    'caller' => null,
+                    'names' => [
+                        'admin',
+                        'admin_shown',
+                        'open',
+                        'plain',
+                        'plain_shown',
+                        'scoped',
+                        'team_shown',
+                    ],
+                ],
+                [
+                    'visibleToEveryone' => true,
+                    'caller' => 'ada',
+                    'names' => [
+                        'admin',
+                        'admin_shown',
+                        'open',
+                        'plain',
+                        'plain_shown',
+                        'scoped',
+                        'team_shown',
+                    ],
+                ],
+                [
+                    'visibleToEveryone' => true,
+                    'caller' => 'boss',
+                    'names' => [
+                        'admin',
+                        'admin_hidden',
+                        'admin_shown',
+                        'open',
+                        'plain',
+                        'plain_shown',
+                        'scoped',
+                        'team_shown',
+                    ],
+                ],
+            ],
+            'calls' => [
+                [
+                    'caller' => null,
+                    'tool' => 'admin_shown',
+                    'status' => 401,
+                ],
+                [
+                    'caller' => null,
+                    'tool' => 'plain_shown',
+                    'status' => 401,
+                ],
+                [
+                    'caller' => 'ada',
+                    'tool' => 'admin_shown',
+                    'status' => 403,
+                ],
+                [
+                    'caller' => 'ada',
+                    'tool' => 'admin',
+                    'status' => 403,
+                ],
+                [
+                    'caller' => 'ada',
+                    'tool' => 'plain_shown',
+                    'status' => 200,
+                ],
+                [
+                    'caller' => 'boss',
+                    'tool' => 'admin_shown',
+                    'status' => 200,
+                ],
+            ],
+            'malformed' => [
+                [
+                    'visibleToEveryone' => 'yes',
+                ],
+                [
+                    'visibleToEveryone' => null,
+                ],
+                [
+                    'public' => true,
+                    'visibleToEveryone' => true,
+                ],
+            ],
+        ],
+        'policy' => [
+            'entries' => [
+                'open' => [
+                    'rule' => [
+                        'public' => true,
+                    ],
+                ],
+                'plain' => [],
+                'mapped' => [
+                    'mapped' => true,
+                ],
+                'public_mapped' => [
+                    'rule' => [
+                        'public' => true,
+                    ],
+                    'mapped' => true,
+                ],
+                'mapped_shown' => [
+                    'rule' => [
+                        'visibleToEveryone' => true,
+                    ],
+                    'mapped' => true,
+                ],
+                'admin' => [
+                    'rule' => [
+                        'roles' => [
+                            'admin',
+                        ],
+                    ],
+                ],
+                'admin_shown' => [
+                    'rule' => [
+                        'roles' => [
+                            'admin',
+                        ],
+                        'visibleToEveryone' => true,
+                    ],
+                ],
+                'plain_hidden' => [
+                    'rule' => [
+                        'visibleToEveryone' => false,
+                    ],
+                ],
+            ],
+            'anonymousLists' => [
+                [
+                    'visibleToEveryone' => false,
+                    'names' => [
+                        'admin_shown',
+                        'mapped_shown',
+                        'open',
+                        'plain',
+                    ],
+                ],
+                [
+                    'visibleToEveryone' => true,
+                    'names' => [
+                        'admin',
+                        'admin_shown',
+                        'mapped',
+                        'mapped_shown',
+                        'open',
+                        'plain',
+                        'public_mapped',
+                    ],
+                ],
+            ],
+            'anonymousCalls' => [
+                [
+                    'name' => 'plain',
+                    'status' => 401,
+                ],
+                [
+                    'name' => 'mapped',
+                    'status' => 401,
+                ],
+                [
+                    'name' => 'public_mapped',
+                    'status' => 401,
+                ],
+                [
+                    'name' => 'mapped_shown',
+                    'status' => 401,
+                ],
+                [
+                    'name' => 'open',
+                    'status' => 200,
+                ],
+            ],
+        ],
+        'sessions' => [
+            [
+                'name' => 'the first token claims a session without one',
+                'opener' => null,
+                'requests' => [
+                    [
+                        'caller' => null,
+                        'method' => 'tools/list',
+                        'status' => 200,
+                    ],
+                    [
+                        'caller' => 'ada',
+                        'method' => 'tools/call',
+                        'status' => 200,
+                    ],
+                    [
+                        'caller' => 'ada',
+                        'method' => 'tools/list',
+                        'status' => 200,
+                    ],
+                    [
+                        'caller' => 'boss',
+                        'method' => 'tools/list',
+                        'status' => 404,
+                    ],
+                    [
+                        'caller' => null,
+                        'method' => 'tools/list',
+                        'status' => 404,
+                    ],
+                    [
+                        'caller' => null,
+                        'method' => 'tools/call',
+                        'status' => 401,
+                    ],
+                    [
+                        'caller' => 'ada',
+                        'method' => 'tools/call',
+                        'status' => 200,
+                    ],
+                ],
+            ],
+            [
+                'name' => 'a session opened with a token',
+                'opener' => 'ada',
+                'requests' => [
+                    [
+                        'caller' => 'boss',
+                        'method' => 'tools/list',
+                        'status' => 404,
+                    ],
+                    [
+                        'caller' => null,
+                        'method' => 'tools/list',
+                        'status' => 404,
+                    ],
+                    [
+                        'caller' => null,
+                        'method' => 'tools/call',
+                        'status' => 401,
+                    ],
+                    [
+                        'caller' => 'ada',
+                        'method' => 'tools/list',
+                        'status' => 200,
+                    ],
+                ],
+            ],
+        ],
+        'streams' => [
+            [
+                'opener' => null,
+                'caller' => null,
+                'method' => 'GET',
+                'status' => 200,
+            ],
+            [
+                'opener' => null,
+                'caller' => null,
+                'method' => 'DELETE',
+                'status' => 204,
+            ],
+            [
+                'opener' => 'ada',
+                'caller' => null,
+                'method' => 'GET',
+                'status' => 404,
+            ],
+            [
+                'opener' => 'ada',
+                'caller' => null,
+                'method' => 'DELETE',
+                'status' => 404,
+            ],
+            [
+                'opener' => 'ada',
+                'caller' => 'boss',
+                'method' => 'DELETE',
+                'status' => 404,
+            ],
+        ],
+        'uris' => [
+            'resources' => [
+                'https://tools.example/secret' => [
+                    'roles' => [
+                        'admin',
+                    ],
+                ],
+                'note://vault/secret' => [
+                    'roles' => [
+                        'admin',
+                    ],
+                ],
+                'file:///docs/admin' => [
+                    'roles' => [
+                        'admin',
+                    ],
+                ],
+                'http://tools.example/plain' => [
+                    'roles' => [
+                        'admin',
+                    ],
+                ],
+                'https://[::1]/secret' => [
+                    'roles' => [
+                        'admin',
+                    ],
+                ],
+                'doc://list' => null,
+            ],
+            'templates' => [
+                'doc://{+path}',
+                'https://{+rest}',
+                'http://{+rest}',
+                'note://{+rest}',
+                'file://{+rest}',
+            ],
+            'cases' => [
+                [
+                    'caller' => 'ada',
+                    'uri' => 'doc://a%20b',
+                    'status' => 200,
+                ],
+                [
+                    'caller' => 'ada',
+                    'uri' => 'doc://a%3Ab',
+                    'status' => 200,
+                ],
+                [
+                    'caller' => 'ada',
+                    'uri' => 'doc://list',
+                    'status' => 200,
+                ],
+                [
+                    'caller' => 'ada',
+                    'uri' => 'doc://list?page=2',
+                    'status' => 403,
+                ],
+                [
+                    'caller' => 'ada',
+                    'uri' => 'https://tools.example/other',
+                    'status' => 200,
+                ],
+                [
+                    'caller' => 'boss',
+                    'uri' => 'https://tools.example/secret',
+                    'status' => 200,
+                ],
+                [
+                    'caller' => 'ada',
+                    'uri' => 'https://tools.example/secret',
+                    'status' => 403,
+                ],
+                [
+                    'caller' => 'ada',
+                    'uri' => 'https://tools.example./secret',
+                    'status' => 403,
+                ],
+                [
+                    'caller' => 'ada',
+                    'uri' => 'https://u@tools.example/secret',
+                    'status' => 403,
+                ],
+                [
+                    'caller' => 'ada',
+                    'uri' => 'https://tools.example:443/secret',
+                    'status' => 403,
+                ],
+                [
+                    'caller' => 'ada',
+                    'uri' => 'https://u@tools.example.:443/secret',
+                    'status' => 403,
+                ],
+                [
+                    'caller' => 'ada',
+                    'uri' => 'https://tools.example:/secret',
+                    'status' => 403,
+                ],
+                [
+                    'caller' => 'ada',
+                    'uri' => 'https://tools.example:0443/secret',
+                    'status' => 403,
+                ],
+                [
+                    'caller' => 'ada',
+                    'uri' => 'file://u@/docs/admin',
+                    'status' => 403,
+                ],
+                [
+                    'caller' => 'ada',
+                    'uri' => 'https://u:pw@tools.example/secret/',
+                    'status' => 403,
+                ],
+                [
+                    'caller' => 'ada',
+                    'uri' => 'http://tools.example:80/plain',
+                    'status' => 403,
+                ],
+                [
+                    'caller' => 'ada',
+                    'uri' => 'https://[::1]:443/secret',
+                    'status' => 403,
+                ],
+                [
+                    'caller' => 'ada',
+                    'uri' => 'https://tools.example:8443/secret',
+                    'status' => 200,
+                ],
+                [
+                    'caller' => 'ada',
+                    'uri' => 'https://tools.example.org/secret',
+                    'status' => 200,
+                ],
+                [
+                    'caller' => 'ada',
+                    'uri' => 'note://vault./secret',
+                    'status' => 403,
+                ],
+                [
+                    'caller' => 'ada',
+                    'uri' => 'note://u@vault/secret',
+                    'status' => 403,
+                ],
+                [
+                    'caller' => 'ada',
+                    'uri' => 'note://vault/other',
+                    'status' => 200,
+                ],
+            ],
+        ],
+        'noAnonymousListing' => [
+            'method' => 'tools/list',
+            'status' => 401,
+        ],
+        'addresses' => [
+            [
+                'resource' => 'https://tools.example.com:443/mcp',
+                'allowed' => [],
+                'host' => 'tools.example.com',
+                'origin' => 'https://tools.example.com',
+                'status' => 204,
+            ],
+            [
+                'resource' => 'https://tools.example.com/mcp',
+                'allowed' => [],
+                'host' => 'tools.example.com:443',
+                'origin' => 'https://tools.example.com:443',
+                'status' => 204,
+            ],
+            [
+                'resource' => 'http://localhost:80/mcp',
+                'allowed' => [],
+                'host' => 'localhost',
+                'origin' => 'http://localhost',
+                'status' => 204,
+            ],
+            [
+                'resource' => 'https://tools.example.com/mcp',
+                'allowed' => [
+                    'https://app.example.com:443',
+                ],
+                'host' => 'tools.example.com',
+                'origin' => 'https://app.example.com',
+                'status' => 204,
+            ],
+            [
+                'resource' => 'https://tools.example.com/mcp',
+                'allowed' => [
+                    'http://app.example.com',
+                ],
+                'host' => 'tools.example.com',
+                'origin' => 'http://app.example.com:80',
+                'status' => 204,
+            ],
+            [
+                'resource' => 'https://tools.example.com/mcp',
+                'allowed' => [
+                    'https://app.example.com:8443',
+                ],
+                'host' => 'tools.example.com',
+                'origin' => 'https://app.example.com',
+                'status' => 403,
+            ],
+            [
+                'resource' => 'https://tools.example.com:443/mcp',
+                'allowed' => [],
+                'host' => 'other.example.com',
+                'origin' => 'https://tools.example.com',
+                'status' => 421,
+            ],
+        ],
+    ];
+
+    private const array MCP = [
+        'rules' => [
+            'open' => [
+                'public' => true,
+            ],
+            'plain' => null,
+            'admin' => [
+                'roles' => [
+                    'admin',
+                    'owner',
+                ],
+            ],
+            'scoped' => [
+                'scopes' => [
+                    'todos:delete',
+                ],
+            ],
+            'strong' => [
+                'login' => [
+                    'mfa' => true,
+                ],
+            ],
+            'team' => [
+                'team' => [
+                    'argument' => 'team_id',
+                ],
+            ],
+            'broken' => [
+                'public' => 'yes',
+            ],
+        ],
+        'callers' => [
+            'ada' => [
+                'team' => 'acme',
+                'roles' => [],
+                'scopes' => [],
+                'mfa' => false,
+            ],
+            'boss' => [
+                'team' => 'acme',
+                'roles' => [
+                    'owner',
+                ],
+                'scopes' => [
+                    'todos:delete',
+                ],
+                'mfa' => true,
+            ],
+        ],
+        'malformedRules' => [
+            [
+                'rols' => [
+                    'a',
+                ],
+            ],
+            [
+                'public' => 'false',
+            ],
+            [
+                'roles' => [
+                    '',
+                ],
+            ],
+            [
+                'login' => [
+                    'maxAgeSeconds' => 0,
+                ],
+            ],
+            [
+                'callers' => [],
+            ],
+            [
+                'callers' => [
+                    'robot',
+                ],
+            ],
+            [
+                'public' => true,
+                'roles' => [
+                    'a',
+                ],
+            ],
+            'public',
+            null,
+        ],
+        'cases' => [
+            [
+                'name' => 'list without a token',
+                'caller' => null,
+                'status' => 200,
+                'body' => [
+                    'jsonrpc' => '2.0',
+                    'id' => 1,
+                    'method' => 'tools/list',
+                ],
+                'contains' => 'open',
+            ],
+            [
+                'name' => 'public without a token',
+                'caller' => null,
+                'status' => 200,
+                'body' => [
+                    'jsonrpc' => '2.0',
+                    'id' => 1,
+                    'method' => 'tools/call',
+                    'params' => [
+                        'name' => 'open',
+                        'arguments' => [],
+                    ],
+                ],
+            ],
+            [
+                'name' => 'no token',
+                'caller' => null,
+                'status' => 401,
+                'body' => [
+                    'jsonrpc' => '2.0',
+                    'id' => 1,
+                    'method' => 'tools/call',
+                    'params' => [
+                        'name' => 'plain',
+                        'arguments' => [],
+                    ],
+                ],
+                'contains' => 'resource_metadata',
+            ],
+            [
+                'name' => 'unknown tool without a token',
+                'caller' => null,
+                'status' => 401,
+                'body' => [
+                    'jsonrpc' => '2.0',
+                    'id' => 1,
+                    'method' => 'tools/call',
+                    'params' => [
+                        'name' => 'nope',
+                        'arguments' => [],
+                    ],
+                ],
+            ],
+            [
+                'name' => 'token',
+                'caller' => 'ada',
+                'status' => 200,
+                'body' => [
+                    'jsonrpc' => '2.0',
+                    'id' => 1,
+                    'method' => 'tools/call',
+                    'params' => [
+                        'name' => 'plain',
+                        'arguments' => [],
+                    ],
+                ],
+            ],
+            [
+                'name' => 'no role',
+                'caller' => 'ada',
+                'status' => 403,
+                'body' => [
+                    'jsonrpc' => '2.0',
+                    'id' => 1,
+                    'method' => 'tools/call',
+                    'params' => [
+                        'name' => 'admin',
+                        'arguments' => [],
+                    ],
+                ],
+            ],
+            [
+                'name' => 'role',
+                'caller' => 'boss',
+                'status' => 200,
+                'body' => [
+                    'jsonrpc' => '2.0',
+                    'id' => 1,
+                    'method' => 'tools/call',
+                    'params' => [
+                        'name' => 'admin',
+                        'arguments' => [],
+                    ],
+                ],
+            ],
+            [
+                'name' => 'no scope',
+                'caller' => 'ada',
+                'status' => 403,
+                'body' => [
+                    'jsonrpc' => '2.0',
+                    'id' => 1,
+                    'method' => 'tools/call',
+                    'params' => [
+                        'name' => 'scoped',
+                        'arguments' => [],
+                    ],
+                ],
+                'contains' => 'insufficient_scope',
+            ],
+            [
+                'name' => 'scope',
+                'caller' => 'boss',
+                'status' => 200,
+                'body' => [
+                    'jsonrpc' => '2.0',
+                    'id' => 1,
+                    'method' => 'tools/call',
+                    'params' => [
+                        'name' => 'scoped',
+                        'arguments' => [],
+                    ],
+                ],
+            ],
+            [
+                'name' => 'weak login',
+                'caller' => 'ada',
+                'status' => 401,
+                'body' => [
+                    'jsonrpc' => '2.0',
+                    'id' => 1,
+                    'method' => 'tools/call',
+                    'params' => [
+                        'name' => 'strong',
+                        'arguments' => [],
+                    ],
+                ],
+                'contains' => 'insufficient_user_authentication',
+            ],
+            [
+                'name' => 'strong login',
+                'caller' => 'boss',
+                'status' => 200,
+                'body' => [
+                    'jsonrpc' => '2.0',
+                    'id' => 1,
+                    'method' => 'tools/call',
+                    'params' => [
+                        'name' => 'strong',
+                        'arguments' => [],
+                    ],
+                ],
+            ],
+            [
+                'name' => 'own team',
+                'caller' => 'ada',
+                'status' => 200,
+                'body' => [
+                    'jsonrpc' => '2.0',
+                    'id' => 1,
+                    'method' => 'tools/call',
+                    'params' => [
+                        'name' => 'team',
+                        'arguments' => [
+                            'team_id' => 'acme',
+                        ],
+                    ],
+                ],
+            ],
+            [
+                'name' => 'other team',
+                'caller' => 'ada',
+                'status' => 403,
+                'body' => [
+                    'jsonrpc' => '2.0',
+                    'id' => 1,
+                    'method' => 'tools/call',
+                    'params' => [
+                        'name' => 'team',
+                        'arguments' => [
+                            'team_id' => 'evil',
+                        ],
+                    ],
+                ],
+            ],
+            [
+                'name' => 'unknown tool',
+                'caller' => 'ada',
+                'status' => 403,
+                'body' => [
+                    'jsonrpc' => '2.0',
+                    'id' => 1,
+                    'method' => 'tools/call',
+                    'params' => [
+                        'name' => 'nope',
+                        'arguments' => [],
+                    ],
+                ],
+            ],
+            [
+                'name' => 'unknown resource subscription',
+                'caller' => 'ada',
+                'status' => 403,
+                'body' => [
+                    'jsonrpc' => '2.0',
+                    'id' => 1,
+                    'method' => 'subscriptions/listen',
+                    'params' => [
+                        'notifications' => [
+                            'resourceSubscriptions' => [
+                                'todo://x',
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+            [
+                'name' => 'unknown completion reference',
+                'caller' => 'ada',
+                'status' => 403,
+                'body' => [
+                    'jsonrpc' => '2.0',
+                    'id' => 1,
+                    'method' => 'completion/complete',
+                    'params' => [
+                        'ref' => [
+                            'type' => 'ref/other',
+                        ],
+                    ],
+                ],
+            ],
+            [
+                'name' => 'subscribe to unknown resource',
+                'caller' => 'ada',
+                'status' => 403,
+                'body' => [
+                    'jsonrpc' => '2.0',
+                    'id' => 1,
+                    'method' => 'resources/subscribe',
+                    'params' => [
+                        'uri' => 'todo://x',
+                    ],
+                ],
+            ],
+            [
+                'name' => 'broken rule',
+                'caller' => 'ada',
+                'status' => 500,
+                'body' => [
+                    'jsonrpc' => '2.0',
+                    'id' => 1,
+                    'method' => 'tools/call',
+                    'params' => [
+                        'name' => 'broken',
+                        'arguments' => [],
+                    ],
+                ],
+            ],
+            [
+                'name' => 'repeated key',
+                'caller' => 'boss',
+                'status' => 400,
+                'request' => '{"jsonrpc":"2.0","id":1,"method":"ping","method":"tools/call"}',
+            ],
+            [
+                'name' => 'key in another case',
+                'caller' => 'boss',
+                'status' => 400,
+                'request' => '{"jsonrpc":"2.0","id":1,"Method":"tools/call"}',
+            ],
+            [
+                'name' => 'name in another case',
+                'caller' => 'boss',
+                'status' => 400,
+                'request' => '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"NAME":"admin"}}',
+            ],
+            [
+                'name' => 'batch',
+                'caller' => 'boss',
+                'status' => 400,
+                'request' => '[{"jsonrpc":"2.0","id":1,"method":"ping"}]',
+            ],
+            [
+                'name' => 'resources/subscribe on a protected resource',
+                'caller' => 'ada',
+                'body' => [
+                    'jsonrpc' => '2.0',
+                    'id' => 1,
+                    'method' => 'resources/subscribe',
+                    'params' => [
+                        'uri' => 'todo://secret',
+                    ],
+                ],
+                'status' => 403,
+            ],
+            [
+                'name' => 'resources/unsubscribe on a protected resource',
+                'caller' => 'ada',
+                'body' => [
+                    'jsonrpc' => '2.0',
+                    'id' => 1,
+                    'method' => 'resources/unsubscribe',
+                    'params' => [
+                        'uri' => 'todo://secret',
+                    ],
+                ],
+                'status' => 403,
+            ],
+            [
+                'name' => 'resources/read on a protected resource',
+                'caller' => 'ada',
+                'body' => [
+                    'jsonrpc' => '2.0',
+                    'id' => 1,
+                    'method' => 'resources/read',
+                    'params' => [
+                        'uri' => 'todo://secret',
+                    ],
+                ],
+                'status' => 403,
+            ],
+            [
+                'name' => 'completion on a protected prompt',
+                'caller' => 'ada',
+                'body' => [
+                    'jsonrpc' => '2.0',
+                    'id' => 1,
+                    'method' => 'completion/complete',
+                    'params' => [
+                        'ref' => [
+                            'type' => 'ref/prompt',
+                            'name' => 'audit',
+                        ],
+                        'argument' => [
+                            'name' => 'a',
+                            'value' => '',
+                        ],
+                    ],
+                ],
+                'status' => 403,
+            ],
+            [
+                'name' => 'protected prompt',
+                'caller' => 'ada',
+                'body' => [
+                    'jsonrpc' => '2.0',
+                    'id' => 1,
+                    'method' => 'prompts/get',
+                    'params' => [
+                        'name' => 'audit',
+                    ],
+                ],
+                'status' => 403,
+            ],
+            [
+                'name' => 'protected prompt with the role',
+                'caller' => 'boss',
+                'body' => [
+                    'jsonrpc' => '2.0',
+                    'id' => 1,
+                    'method' => 'prompts/get',
+                    'params' => [
+                        'name' => 'audit',
+                    ],
+                ],
+                'status' => 200,
+            ],
+            [
+                'name' => 'invalid UTF-8',
+                'caller' => 'boss',
+                'requestBase64' => 'eyJqc29ucnBjIjoiMi4wIiwiaWQiOjEsIm1ldGhvZCI6InRvb2xzL2NhbGwiLCJwYXJhbXMiOnsibmFtZSI6ImFkbf9pbiJ9fQ==',
+                'status' => 400,
+            ],
+            [
+                'name' => 'completion on a protected resource template',
+                'caller' => 'ada',
+                'status' => 403,
+                'body' => [
+                    'jsonrpc' => '2.0',
+                    'id' => 1,
+                    'method' => 'completion/complete',
+                    'params' => [
+                        'ref' => [
+                            'type' => 'ref/resource',
+                            'uri' => 'todo://item/{id}',
+                        ],
+                        'argument' => [
+                            'name' => 'id',
+                            'value' => '1',
+                        ],
+                    ],
+                ],
+            ],
+            [
+                'name' => 'read of a protected resource template',
+                'caller' => 'ada',
+                'status' => 403,
+                'body' => [
+                    'jsonrpc' => '2.0',
+                    'id' => 1,
+                    'method' => 'resources/read',
+                    'params' => [
+                        'uri' => 'todo://item/7',
+                    ],
+                ],
+            ],
+            [
+                'name' => 'a template serves another address',
+                'caller' => 'ada',
+                'status' => 200,
+                'body' => [
+                    'jsonrpc' => '2.0',
+                    'id' => 1,
+                    'method' => 'resources/read',
+                    'params' => [
+                        'uri' => 'doc://public',
+                    ],
+                ],
+            ],
+            [
+                'name' => 'the static resource with the role',
+                'caller' => 'boss',
+                'status' => 200,
+                'body' => [
+                    'jsonrpc' => '2.0',
+                    'id' => 1,
+                    'method' => 'resources/read',
+                    'params' => [
+                        'uri' => 'doc://secret',
+                    ],
+                ],
+            ],
+            [
+                'name' => 'another spelling of a static resource: doc://secret/',
+                'caller' => 'ada',
+                'status' => 403,
+                'body' => [
+                    'jsonrpc' => '2.0',
+                    'id' => 1,
+                    'method' => 'resources/read',
+                    'params' => [
+                        'uri' => 'doc://secret/',
+                    ],
+                ],
+            ],
+            [
+                'name' => 'another spelling of a static resource: doc://secret?x=1',
+                'caller' => 'ada',
+                'status' => 403,
+                'body' => [
+                    'jsonrpc' => '2.0',
+                    'id' => 1,
+                    'method' => 'resources/read',
+                    'params' => [
+                        'uri' => 'doc://secret?x=1',
+                    ],
+                ],
+            ],
+            [
+                'name' => 'another spelling of a static resource: doc://./secret',
+                'caller' => 'ada',
+                'status' => 403,
+                'body' => [
+                    'jsonrpc' => '2.0',
+                    'id' => 1,
+                    'method' => 'resources/read',
+                    'params' => [
+                        'uri' => 'doc://./secret',
+                    ],
+                ],
+            ],
+            [
+                'name' => 'another spelling of a static resource: doc://../secret',
+                'caller' => 'ada',
+                'status' => 403,
+                'body' => [
+                    'jsonrpc' => '2.0',
+                    'id' => 1,
+                    'method' => 'resources/read',
+                    'params' => [
+                        'uri' => 'doc://../secret',
+                    ],
+                ],
+            ],
+            [
+                'name' => 'another spelling of a static resource: doc:///secret',
+                'caller' => 'ada',
+                'status' => 403,
+                'body' => [
+                    'jsonrpc' => '2.0',
+                    'id' => 1,
+                    'method' => 'resources/read',
+                    'params' => [
+                        'uri' => 'doc:///secret',
+                    ],
+                ],
+            ],
+            [
+                'name' => 'another spelling of a static resource: doc:/secret',
+                'caller' => 'ada',
+                'status' => 403,
+                'body' => [
+                    'jsonrpc' => '2.0',
+                    'id' => 1,
+                    'method' => 'resources/read',
+                    'params' => [
+                        'uri' => 'doc:/secret',
+                    ],
+                ],
+            ],
+            [
+                'name' => 'another spelling of a static resource: doc:secret',
+                'caller' => 'ada',
+                'status' => 403,
+                'body' => [
+                    'jsonrpc' => '2.0',
+                    'id' => 1,
+                    'method' => 'resources/read',
+                    'params' => [
+                        'uri' => 'doc:secret',
+                    ],
+                ],
+            ],
+            [
+                'name' => 'another spelling of a static resource: doc://%2E/secret',
+                'caller' => 'ada',
+                'status' => 403,
+                'body' => [
+                    'jsonrpc' => '2.0',
+                    'id' => 1,
+                    'method' => 'resources/read',
+                    'params' => [
+                        'uri' => 'doc://%2E/secret',
+                    ],
+                ],
+            ],
+        ],
+        'resources' => [
+            'doc://secret' => [
+                'roles' => [
+                    'owner',
+                ],
+            ],
+            'todo://secret' => [
+                'roles' => [
+                    'owner',
+                ],
+            ],
+        ],
+        'prompts' => [
+            'audit' => [
+                'roles' => [
+                    'owner',
+                ],
+            ],
+        ],
+        'resourceTemplates' => [
+            'doc://{+path}' => [],
+            'todo://item/{id}' => [
+                'roles' => [
+                    'owner',
+                ],
+            ],
+        ],
+    ];
+
     #[DataProvider('endpointCases')]
     public function testGate(\Closure $case): void
     {
@@ -155,7 +1389,7 @@ final class EndpointTest extends McpTestCase
         foreach (self::shared() as $name => $row) {
             yield 'case: ' . self::named($name, $row) => [static fn(self $t) => $t->answersAsTheSharedVectors(...$row)];
         }
-        foreach (Vectors::values('mcp', 'malformedRules') as $at => [$rule]) {
+        foreach (self::MCP['malformedRules'] as $at => $rule) {
             yield 'malformed: ' . json_encode($rule) . ' ' . $at => [static fn(self $t) => $t->neverReadsTheRule($rule)];
         }
     }
@@ -368,8 +1602,8 @@ final class EndpointTest extends McpTestCase
     /** @return iterable<string, array{\Closure(self): void}> */
     public static function sharedURIVectorsCases(): iterable
     {
-        foreach (Vectors::cases('mcp_gate', 'uris.cases') as $at => [$case]) {
-            yield Vectors::text($case['uri']) . ' ' . $at => [static fn(self $t) => $t->readsAsTheVector($case)];
+        foreach (self::MCP_GATE['uris']['cases'] as $at => $case) {
+            yield $case['uri'] . ' ' . $at => [static fn(self $t) => $t->readsAsTheVector($case)];
         }
     }
 
@@ -423,8 +1657,8 @@ final class EndpointTest extends McpTestCase
     /** @return iterable<string, array{\Closure(self): void}> */
     public static function aCallerWithoutATokenReadsAndEndsItsSessionCases(): iterable
     {
-        foreach (Vectors::cases('mcp_gate', 'streams') as $at => [$case]) {
-            yield Vectors::text($case['method']) . ' ' . json_encode([$case['opener'], $case['caller']]) . ' ' . $at => [static fn(self $t) => $t->readsAndEndsAsTheVector($case)];
+        foreach (self::MCP_GATE['streams'] as $at => $case) {
+            yield $case['method'] . ' ' . json_encode([$case['opener'], $case['caller']]) . ' ' . $at => [static fn(self $t) => $t->readsAndEndsAsTheVector($case)];
         }
     }
 
@@ -555,13 +1789,15 @@ final class EndpointTest extends McpTestCase
     /** @return iterable<string, array{array<string, mixed>}> */
     public static function shared(): iterable
     {
-        return Vectors::cases('mcp');
+        foreach (self::MCP['cases'] as $case) {
+            yield $case['name'] => [$case];
+        }
     }
 
     /** @param array<string, mixed> $case */
     private function answersAsTheSharedVectors(array $case): void
     {
-        $file = Vectors::file('mcp');
+        $file = self::MCP;
         $registry = new Registry();
         $meta = static function (mixed $rule): ?array {
             return $rule === null ? null : [ZitadelPolicy::KEY => $rule];
@@ -581,24 +1817,24 @@ final class EndpointTest extends McpTestCase
         }
         $endpoint = new ZitadelMcpEndpoint($this->auth(), $registry, new ZitadelResourceUrl(self::URL), anonymousListing: true, bodyLimit: 65_536);
         $body = match (true) {
-            isset($case['request']) => Vectors::text($case['request']),
-            isset($case['requestBase64']) => (string) base64_decode(Vectors::text($case['requestBase64']), true),
+            isset($case['request']) => self::text($case['request']),
+            isset($case['requestBase64']) => (string) base64_decode(self::text($case['requestBase64']), true),
             default => json_encode($case['body'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES),
         };
         // An empty object stays an object.
         $body = str_replace('"arguments":[]', '"arguments":{}', $body);
         $request = $this->message($body);
         if ($case['caller'] !== null) {
-            $caller = Json::map((Json::map($file['callers']) ?? [])[Vectors::text($case['caller'])] ?? null) ?? [];
+            $caller = Json::map((Json::map($file['callers']) ?? [])[self::text($case['caller'])] ?? null) ?? [];
             $now = $this->clock->now()->getTimestamp();
-            $team = Vectors::text($caller['team']);
+            $team = self::text($caller['team']);
             $roles = [];
             foreach (Json::strings($caller['roles']) as $role) {
                 $roles[$role] = [$team => $team];
             }
             $request = $request->withHeader('Authorization', 'Bearer ' . $this->issuer->sign([
                 'aud' => self::URL,
-                'sub' => Vectors::text($case['caller']),
+                'sub' => self::text($case['caller']),
                 'auth_time' => $now,
                 'amr' => ($caller['mfa'] ?? false) === true ? ['pwd', 'mfa'] : ['pwd'],
                 'scope' => implode(' ', Json::strings($caller['scopes'])),
@@ -622,7 +1858,7 @@ final class EndpointTest extends McpTestCase
 
         self::assertSame($case['status'], $response->getStatusCode());
         if (isset($case['contains'])) {
-            self::assertStringContainsString(Vectors::text($case['contains']), $response->getHeaderLine('WWW-Authenticate') . $response->getBody());
+            self::assertStringContainsString(self::text($case['contains']), $response->getHeaderLine('WWW-Authenticate') . $response->getBody());
         }
     }
 
@@ -863,7 +2099,9 @@ final class EndpointTest extends McpTestCase
     /** @return iterable<string, array{array<string, mixed>}> */
     public static function sharedSessions(): iterable
     {
-        return Vectors::cases('mcp_gate', 'sessions');
+        foreach (self::MCP_GATE['sessions'] as $case) {
+            yield $case['name'] => [$case];
+        }
     }
 
     /** @param array<string, mixed> $case */
@@ -872,11 +2110,11 @@ final class EndpointTest extends McpTestCase
         $endpoint = new ZitadelMcpEndpoint(
             $this->auth(),
             new Registry(),
-            new ZitadelResourceUrl(Vectors::text($case['resource'])),
+            new ZitadelResourceUrl(self::text($case['resource'])),
             origins: Json::strings($case['allowed']),
         );
-        $request = $this->request(method: 'OPTIONS')->withHeader('Host', Vectors::text($case['host']))
-            ->withHeader('Origin', Vectors::text($case['origin']))->withHeader('Access-Control-Request-Method', 'POST');
+        $request = $this->request(method: 'OPTIONS')->withHeader('Host', self::text($case['host']))
+            ->withHeader('Origin', self::text($case['origin']))->withHeader('Access-Control-Request-Method', 'POST');
         $seen = null;
 
         self::assertSame($case['status'], $endpoint->process($request, $this->handler($seen))->getStatusCode());
@@ -885,7 +2123,9 @@ final class EndpointTest extends McpTestCase
     /** @return iterable<string, array{array<string, mixed>}> */
     public static function sharedAddresses(): iterable
     {
-        return Vectors::cases('mcp_gate', 'addresses');
+        foreach (self::MCP_GATE['addresses'] as $at => $case) {
+            yield $case['resource'] . ' ' . $at => [$case];
+        }
     }
 
     /** @param \Closure(ZitadelAuth): object $build */
@@ -1012,7 +2252,7 @@ final class EndpointTest extends McpTestCase
     /** @param array<array-key, mixed> $case */
     private function readsAsTheVector(array $case): void
     {
-        $uris = self::map(Vectors::file('mcp_gate')['uris'] ?? null);
+        $uris = self::map(self::MCP_GATE['uris']);
         $registry = new Registry();
         foreach (self::map($uris['resources'] ?? null) as $uri => $rule) {
             $registry->registerResource(new ResourceDefinition($uri, 'fixed', meta: $rule === null ? null : [ZitadelPolicy::KEY => $rule]), static fn(): string => '');
@@ -1029,10 +2269,10 @@ final class EndpointTest extends McpTestCase
 
     private function refusesAnonymousListing(bool $policy): void
     {
-        $want = self::map(Vectors::file('mcp_gate')['noAnonymousListing'] ?? null);
+        $want = self::map(self::MCP_GATE['noAnonymousListing']);
         $endpoint = new ZitadelMcpEndpoint($this->auth(), $this->catalog(), new ZitadelResourceUrl(self::URL), anonymousListing: false, decider: $policy ? $this->decider() : null);
 
-        self::assertSame($want['status'], $this->send($endpoint, null, Vectors::text($want['method']))->getStatusCode());
+        self::assertSame($want['status'], $this->send($endpoint, null, self::text($want['method']))->getStatusCode());
     }
 
     /** @param array<array-key, mixed> $case */
@@ -1043,7 +2283,7 @@ final class EndpointTest extends McpTestCase
         $server = $this->server($registry);
         $session = $this->exchange($server, $endpoint, $this->tokenOf($case['opener']), self::initialize())->getHeaderLine('Mcp-Session-Id');
         self::assertNotSame('', $session);
-        $status = $this->exchange($server, $endpoint, $this->tokenOf($case['caller']), null, ['Mcp-Session-Id' => $session], Vectors::text($case['method']))->getStatusCode();
+        $status = $this->exchange($server, $endpoint, $this->tokenOf($case['caller']), null, ['Mcp-Session-Id' => $session], self::text($case['method']))->getStatusCode();
 
         // The PHP SDK has no stream, so it answers a GET that the endpoint lets through with 405,
         // and it ends a session with 200.

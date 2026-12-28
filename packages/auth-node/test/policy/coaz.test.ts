@@ -11,7 +11,6 @@ import {
   type ZitadelMcpEndpointOptions,
 } from "../../src/policy/endpoint.ts";
 import { ZitadelFakeIssuer } from "../../src/testkit/index.ts";
-import { vectorFile, ran } from "../__fixtures__/vectors.ts";
 
 const url = "https://mcp.example.com/mcp";
 function server(): McpServer {
@@ -493,7 +492,100 @@ describe("SubscriptionsFollowTheMappings", () => {
   });
 });
 
-const vectors = vectorFile("coaz") as {
+const vectors = {
+  token: {
+    sub: "ada",
+    aud: ["x"],
+  },
+  params: {
+    name: "refund",
+    arguments: {
+      invoiceId: "7",
+      amount: 2,
+    },
+  },
+  expressions: [
+    {
+      expression: "token.sub",
+      value: "ada",
+    },
+    {
+      expression: "params.arguments.invoiceId",
+      value: "7",
+    },
+    {
+      expression: "params.arguments.amount",
+      value: 2,
+    },
+    {
+      expression: "params.name",
+      value: "refund",
+    },
+    {
+      expression: "'text'",
+      value: "text",
+    },
+    {
+      expression: "12",
+      value: 12,
+    },
+    {
+      expression: "true",
+      value: true,
+    },
+    {
+      expression: "token.?client_id",
+      absent: true,
+    },
+  ],
+  refused: [
+    "token.client_id",
+    "size(token.sub)",
+    "token.sub + 'a'",
+    "other.x",
+    "token",
+    "params.arguments.invoiceId.more",
+  ],
+  mapping: {
+    "net.openid.authzen/coaz-mcp": {
+      evaluation: {
+        subject: {
+          type: "identity",
+          id: "$token.sub",
+        },
+        action: {
+          name: "can_refund",
+        },
+        resource: {
+          type: "invoice",
+          id: "$params.arguments.invoiceId",
+        },
+        context: {
+          agent: "$token.?nothing",
+          amount: "$params.arguments.amount",
+          literal: "$$5",
+        },
+      },
+    },
+  },
+  evaluation: {
+    subject: {
+      type: "identity",
+      id: "ada",
+    },
+    action: {
+      name: "can_refund",
+    },
+    resource: {
+      type: "invoice",
+      id: "7",
+    },
+    context: {
+      amount: 2,
+      literal: "$5",
+    },
+  },
+} as {
   token: Record<string, unknown>;
   params: Record<string, unknown>;
   expressions: { expression: string; value?: unknown; absent?: boolean }[];
@@ -506,21 +598,15 @@ describe("CoazVectors", () => {
   const run = (expression: string) =>
     celSubset.evaluate(`$${expression}`, { token: vectors.token, params: vectors.params });
 
-  it.each(vectors.expressions)(
-    "$expression",
-    ran(vectors.expressions, async ({ expression, value, absent }) => {
-      const found = run(expression);
-      expect(found.present, expression).toBe(!absent);
-      expect(absent ? undefined : found.value, expression).toEqual(value);
-    }),
-  );
+  it.each(vectors.expressions)("$expression", async ({ expression, value, absent }) => {
+    const found = run(expression);
+    expect(found.present, expression).toBe(!absent);
+    expect(absent ? undefined : found.value, expression).toEqual(value);
+  });
 
-  it.each(vectors.refused)(
-    "refuses %s",
-    ran(vectors.refused, async (expression) => {
-      expect(() => run(expression), expression).toThrow();
-    }),
-  );
+  it.each(vectors.refused)("refuses %s", async (expression) => {
+    expect(() => run(expression), expression).toThrow();
+  });
 });
 
 describe("CoazMappingVectors", () => {

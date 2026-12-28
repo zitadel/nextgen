@@ -13,7 +13,6 @@ import (
 	"go.zitadel.com/auth/failure"
 	"go.zitadel.com/auth/identifier"
 	"go.zitadel.com/auth/internal/ids"
-	"go.zitadel.com/auth/internal/vectors"
 	"go.zitadel.com/auth/jose"
 )
 
@@ -145,36 +144,227 @@ func TestRoleVectors(t *testing.T) {
 		Roles               map[identifier.ZitadelRole][]identifier.ZitadelTeamID
 	}
 	token, _ := credential.NewAccessToken("t")
-	vectors.Each(t, "roles.json", "cases", func(t *testing.T, c roleCase) {
-		var d dialect.ZitadelDialect = dialect.NewV4()
-		if c.Dialect == "v5" {
-			d = dialect.NewV5()
-		}
-		p, err := d.Principal(c.Claims, token)
-		if err != nil {
-			t.Fatal(c.Name, err)
-		}
-		if string(p.Kind()) != c.Kind || p.Team() != c.Team {
-			t.Error(c.Name, p.Kind(), p.Team())
-		}
-		for role, teams := range c.Roles {
-			for _, team := range teams {
-				if !p.HasRole(role, team) {
-					t.Error(c.Name, role, team)
-				}
+	for _, c := range []roleCase{
+		{
+			Name:    "v4 user",
+			Dialect: "v4",
+			Claims: jose.ZitadelClaims{
+				"sub":       "1",
+				"client_id": "2@shop",
+				"amr": []any{
+					"pwd",
+				},
+				"urn:zitadel:iam:user:resourceowner:id": "acme",
+				"urn:zitadel:iam:org:project:roles": map[string]any{
+					"admin": map[string]any{
+						"acme": "acme.example.com",
+					},
+					"reader": map[string]any{
+						"other": "other.example.com",
+					},
+				},
+			},
+			Kind: "user",
+			Team: "acme",
+			Roles: map[identifier.ZitadelRole][]identifier.ZitadelTeamID{
+				"admin": {
+					"acme",
+				},
+				"reader": {
+					"other",
+				},
+			},
+		},
+		{
+			Name:    "v4 token without login claims",
+			Dialect: "v4",
+			Claims: jose.ZitadelClaims{
+				"sub":       "1",
+				"client_id": "2@shop",
+			},
+			Kind:  "service",
+			Team:  "",
+			Roles: map[identifier.ZitadelRole][]identifier.ZitadelTeamID{},
+		},
+		{
+			Name:    "v4 introspected machine",
+			Dialect: "v4",
+			Claims: jose.ZitadelClaims{
+				"sub":       "3",
+				"client_id": "job",
+				"username":  "job",
+				"amr": []any{
+					"pwd",
+				},
+				"auth_time": 1700000000,
+			},
+			Kind:  "service",
+			Team:  "",
+			Roles: map[identifier.ZitadelRole][]identifier.ZitadelTeamID{},
+		},
+		{
+			Name:    "client credentials",
+			Dialect: "v4",
+			Claims: jose.ZitadelClaims{
+				"sub":       "job",
+				"client_id": "job",
+				"amr": []any{
+					"pwd",
+				},
+			},
+			Kind:  "service",
+			Team:  "",
+			Roles: map[identifier.ZitadelRole][]identifier.ZitadelTeamID{},
+		},
+		{
+			Name:    "v4 signed token of a person",
+			Dialect: "v4",
+			Claims: jose.ZitadelClaims{
+				"sub":       "1",
+				"client_id": "2",
+				"aud": []any{
+					"9",
+					"2",
+					"7",
+				},
+			},
+			Kind:  "user",
+			Team:  "",
+			Roles: map[identifier.ZitadelRole][]identifier.ZitadelTeamID{},
+		},
+		{
+			Name:    "v4 signed token of a machine",
+			Dialect: "v4",
+			Claims: jose.ZitadelClaims{
+				"sub":       "3",
+				"client_id": "job",
+				"aud": []any{
+					"7",
+				},
+			},
+			Kind:  "service",
+			Team:  "",
+			Roles: map[identifier.ZitadelRole][]identifier.ZitadelTeamID{},
+		},
+		{
+			Name:    "v4 personal access token",
+			Dialect: "v4",
+			Claims: jose.ZitadelClaims{
+				"sub": "405716508086960131",
+				"aud": []any{
+					"405716530299404291",
+					"405716530249072643",
+				},
+			},
+			Kind:  "service",
+			Team:  "",
+			Roles: map[identifier.ZitadelRole][]identifier.ZitadelTeamID{},
+		},
+		{
+			Name:    "v4 jwt-bearer machine",
+			Dialect: "v4",
+			Claims: jose.ZitadelClaims{
+				"sub":       "405716508086960131",
+				"client_id": "api-user",
+				"username":  "api-user",
+				"aud": []any{
+					"405716530249072643",
+				},
+				"auth_time": 1798321896,
+			},
+			Kind:  "service",
+			Team:  "",
+			Roles: map[identifier.ZitadelRole][]identifier.ZitadelTeamID{},
+		},
+		{
+			Name:    "v5 user with roles",
+			Dialect: "v5",
+			Claims: jose.ZitadelClaims{
+				"sub":       "u1",
+				"client_id": "app",
+				"sid":       "z1",
+				"team_id":   "acme",
+				"roles": []any{
+					"admin",
+					"reader",
+				},
+			},
+			Kind: "user",
+			Team: "acme",
+			Roles: map[identifier.ZitadelRole][]identifier.ZitadelTeamID{
+				"admin": {
+					"acme",
+				},
+				"reader": {
+					"acme",
+				},
+			},
+		},
+		{
+			Name:    "v5 service",
+			Dialect: "v5",
+			Claims: jose.ZitadelClaims{
+				"sub":       "svc",
+				"client_id": "svc",
+				"team_id":   "acme",
+				"roles": []any{
+					"writer",
+				},
+			},
+			Kind: "service",
+			Team: "acme",
+			Roles: map[identifier.ZitadelRole][]identifier.ZitadelTeamID{
+				"writer": {
+					"acme",
+				},
+			},
+		},
+		{
+			Name:    "v5 service with its client in the audience",
+			Dialect: "v5",
+			Claims: jose.ZitadelClaims{
+				"sub":       "svc-id",
+				"client_id": "job",
+				"aud": []any{
+					"job",
+				},
+			},
+			Kind:  "service",
+			Team:  "",
+			Roles: map[identifier.ZitadelRole][]identifier.ZitadelTeamID{},
+		},
+	} {
+		t.Run(c.Name, func(t *testing.T) {
+			var d dialect.ZitadelDialect = dialect.NewV4()
+			if c.Dialect == "v5" {
+				d = dialect.NewV5()
 			}
-		}
-		for _, teams := range c.Roles {
-			for _, team := range teams {
-				for _, role := range p.Roles(team) {
-					if !slices.Contains(c.Roles[role], team) {
-						t.Error(c.Name, "extra", role, team)
+			p, err := d.Principal(c.Claims, token)
+			if err != nil {
+				t.Fatal(c.Name, err)
+			}
+			if string(p.Kind()) != c.Kind || p.Team() != c.Team {
+				t.Error(c.Name, p.Kind(), p.Team())
+			}
+			for role, teams := range c.Roles {
+				for _, team := range teams {
+					if !p.HasRole(role, team) {
+						t.Error(c.Name, role, team)
 					}
 				}
 			}
-		}
-		if len(c.Roles) == 0 && len(p.Roles(c.Team)) != 0 {
-			t.Error(c.Name, p.Roles(c.Team))
-		}
-	})
+			for _, teams := range c.Roles {
+				for _, team := range teams {
+					for _, role := range p.Roles(team) {
+						if !slices.Contains(c.Roles[role], team) {
+							t.Error(c.Name, "extra", role, team)
+						}
+					}
+				}
+			}
+			if len(c.Roles) == 0 && len(p.Roles(c.Team)) != 0 {
+				t.Error(c.Name, p.Roles(c.Team))
+			}
+		})
+	}
 }

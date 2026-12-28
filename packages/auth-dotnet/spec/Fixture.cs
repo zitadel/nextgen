@@ -23,7 +23,7 @@ public sealed class MockServer : IAsyncLifetime
 
     public async ValueTask InitializeAsync()
     {
-        var config = Path.Combine(Root(), "auth-testdata", "navikt", "config.json");
+        var config = Path.Combine(AppContext.BaseDirectory, "mock-oauth2.json");
         _container = new ContainerBuilder(Image)
             .WithPortBinding(8080, true)
             .WithEnvironment("JSON_CONFIG_PATH", "/config.json")
@@ -37,13 +37,6 @@ public sealed class MockServer : IAsyncLifetime
     public async ValueTask DisposeAsync()
     {
         if (_container is not null) await _container.DisposeAsync();
-    }
-
-    private static string Root()
-    {
-        var at = new DirectoryInfo(AppContext.BaseDirectory);
-        while (!Directory.Exists(Path.Combine(at.FullName, "auth-testdata"))) at = at.Parent!;
-        return at.FullName;
     }
 }
 

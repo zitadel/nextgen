@@ -1,7 +1,6 @@
 import { isSecureUrl, parseServerMetadata, ZitadelDiscovery } from "../../src/metadata/metadata.ts";
 import { createServices } from "../../src/port/port.ts";
 import { ZitadelFakeIssuer } from "../../src/testkit/issuer.ts";
-import { vectorFile as vectors, ran } from "../__fixtures__/vectors.ts";
 
 type MetadataCase = { name: string; issuer: string; document: unknown; error: string | null };
 
@@ -86,21 +85,89 @@ describe("DocumentRoundTrip", () => {
   });
 });
 
-const metadata = vectors<{ cases: MetadataCase[] }>("metadata").cases;
+const metadata = (
+  {
+    cases: [
+      {
+        name: "v4",
+        issuer: "https://zitadel.example.com",
+        document: {
+          issuer: "https://zitadel.example.com",
+          authorization_endpoint: "https://zitadel.example.com/oauth/v2/authorize",
+          token_endpoint: "https://zitadel.example.com/oauth/v2/token",
+          jwks_uri: "https://zitadel.example.com/oauth/v2/keys",
+          introspection_endpoint: "https://zitadel.example.com/oauth/v2/introspect",
+          end_session_endpoint: "https://zitadel.example.com/oidc/v1/end_session",
+        },
+        error: null,
+      },
+      {
+        name: "v5",
+        issuer: "https://zitadel.example.com/project",
+        document: {
+          issuer: "https://zitadel.example.com/project",
+          authorization_endpoint: "https://zitadel.example.com/project/oauth/v2/authorize",
+          token_endpoint: "https://zitadel.example.com/project/oauth/v2/token",
+          jwks_uri: "https://zitadel.example.com/project/oauth/v2/keys",
+          authorization_response_iss_parameter_supported: true,
+          client_id_metadata_document_supported: true,
+          code_challenge_methods_supported: ["S256"],
+        },
+        error: null,
+      },
+      {
+        name: "loopback",
+        issuer: "http://localhost:8080",
+        document: {
+          issuer: "http://localhost:8080",
+          authorization_endpoint: "http://localhost:8080/oauth/v2/authorize",
+          token_endpoint: "http://localhost:8080/oauth/v2/token",
+          jwks_uri: "http://localhost:8080/oauth/v2/keys",
+        },
+        error: null,
+      },
+      {
+        name: "other issuer",
+        issuer: "https://zitadel.example.com",
+        document: {
+          issuer: "https://zitadel.example.com/",
+          authorization_endpoint: "https://zitadel.example.com//oauth/v2/authorize",
+          token_endpoint: "https://zitadel.example.com//oauth/v2/token",
+          jwks_uri: "https://zitadel.example.com//oauth/v2/keys",
+        },
+        error: "issuer_mismatch",
+      },
+      {
+        name: "plain endpoint",
+        issuer: "https://zitadel.example.com",
+        document: {
+          issuer: "https://zitadel.example.com",
+          authorization_endpoint: "https://zitadel.example.com/oauth/v2/authorize",
+          token_endpoint: "http://zitadel.example.com/token",
+          jwks_uri: "https://zitadel.example.com/oauth/v2/keys",
+        },
+        error: "server_refused",
+      },
+      {
+        name: "not an object",
+        issuer: "https://zitadel.example.com",
+        document: [1],
+        error: "server_refused",
+      },
+    ],
+  } as { cases: MetadataCase[] }
+).cases;
 
 describe("MetadataVectors", () => {
-  it.each(metadata)(
-    "$name",
-    ran(metadata, (one) => {
-      let code: string | null = null;
-      try {
-        parseServerMetadata(one.document, one.issuer);
-      } catch (error) {
-        code = (error as { code: string }).code;
-      }
-      expect(code).toBe(one.error);
-    }),
-  );
+  it.each(metadata)("$name", (one) => {
+    let code: string | null = null;
+    try {
+      parseServerMetadata(one.document, one.issuer);
+    } catch (error) {
+      code = (error as { code: string }).code;
+    }
+    expect(code).toBe(one.error);
+  });
 });
 
 describe("AServerThatIsDownIsNotARefusal", () => {

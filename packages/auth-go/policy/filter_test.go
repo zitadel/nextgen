@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -20,7 +21,6 @@ import (
 	"go.zitadel.com/auth"
 	"go.zitadel.com/auth/authzen"
 	"go.zitadel.com/auth/identifier"
-	"go.zitadel.com/auth/internal/vectors"
 	"go.zitadel.com/auth/permission"
 	"go.zitadel.com/auth/policy"
 	"go.zitadel.com/auth/testkit"
@@ -239,21 +239,130 @@ func TestSharedVisibilityVectors(t *testing.T) {
 		Caller            string
 		Names             []string
 	}
-	vectors.Each(t, "mcp_gate.json", "visibility.lists", func(t *testing.T, c listCase) {
-		w := worlds[c.VisibleToEveryone]
-		expectLists(t, w, token(t, v.tokens(w), c.Caller), c.Names)
-	})
+	for i, c := range []listCase{
+		{
+			VisibleToEveryone: false,
+			Names: []string{
+				"admin_shown",
+				"open",
+				"plain",
+				"plain_shown",
+				"team_shown",
+			},
+		},
+		{
+			VisibleToEveryone: false,
+			Caller:            "ada",
+			Names: []string{
+				"admin_shown",
+				"open",
+				"plain",
+				"plain_shown",
+				"scoped",
+				"team_shown",
+			},
+		},
+		{
+			VisibleToEveryone: false,
+			Caller:            "boss",
+			Names: []string{
+				"admin",
+				"admin_hidden",
+				"admin_shown",
+				"open",
+				"plain",
+				"plain_shown",
+				"scoped",
+				"team_shown",
+			},
+		},
+		{
+			VisibleToEveryone: true,
+			Names: []string{
+				"admin",
+				"admin_shown",
+				"open",
+				"plain",
+				"plain_shown",
+				"scoped",
+				"team_shown",
+			},
+		},
+		{
+			VisibleToEveryone: true,
+			Caller:            "ada",
+			Names: []string{
+				"admin",
+				"admin_shown",
+				"open",
+				"plain",
+				"plain_shown",
+				"scoped",
+				"team_shown",
+			},
+		},
+		{
+			VisibleToEveryone: true,
+			Caller:            "boss",
+			Names: []string{
+				"admin",
+				"admin_hidden",
+				"admin_shown",
+				"open",
+				"plain",
+				"plain_shown",
+				"scoped",
+				"team_shown",
+			},
+		},
+	} {
+		t.Run(strconv.Itoa(i), func(t *testing.T) {
+			w := worlds[c.VisibleToEveryone]
+			expectLists(t, w, token(t, v.tokens(w), c.Caller), c.Names)
+		})
+	}
 	type callCase struct {
 		Caller, Tool string
 		Status       int
 	}
-	vectors.Each(t, "mcp_gate.json", "visibility.calls", func(t *testing.T, c callCase) {
-		for everyone, w := range worlds {
-			if res, out := w.send(t, token(t, v.tokens(w), c.Caller), call(c.Tool, "")); res.StatusCode != c.Status {
-				t.Error(everyone, c.Caller, c.Tool, res.StatusCode, out)
+	for i, c := range []callCase{
+		{
+			Tool:   "admin_shown",
+			Status: 401,
+		},
+		{
+			Tool:   "plain_shown",
+			Status: 401,
+		},
+		{
+			Caller: "ada",
+			Tool:   "admin_shown",
+			Status: 403,
+		},
+		{
+			Caller: "ada",
+			Tool:   "admin",
+			Status: 403,
+		},
+		{
+			Caller: "ada",
+			Tool:   "plain_shown",
+			Status: 200,
+		},
+		{
+			Caller: "boss",
+			Tool:   "admin_shown",
+			Status: 200,
+		},
+	} {
+		t.Run(strconv.Itoa(i), func(t *testing.T) {
+			for everyone, w := range worlds {
+				if res, out := w.send(t, token(t, v.tokens(w), c.Caller), call(c.Tool, "")); res.StatusCode != c.Status {
+					t.Error(everyone, c.Caller, c.Tool, res.StatusCode, out)
+				}
 			}
-		}
-	})
+		})
+	}
 }
 
 func ruleMeta(rule map[string]any) mcp.Meta {
@@ -323,13 +432,26 @@ func guardedEntries(t *testing.T, entries map[string]mcp.Meta, opts ...policy.Zi
 
 func TestSharedMalformedVisibilityIsRefused(t *testing.T) {
 	t.Parallel()
-	vectors.Each(t, "mcp_gate.json", "visibility.malformed", func(t *testing.T, rule map[string]any) {
-		w := serveRules(t, map[string]mcp.Meta{"malformed": {policy.AccessKey: rule}})
-		ada := w.issuer.Token(testkit.NewFakeUser("ada"), identifier.ZitadelResourceURL(w.api))
-		if res, out := w.send(t, ada, call("malformed", "")); res.StatusCode != http.StatusInternalServerError {
-			t.Error(rule, res.StatusCode, out)
-		}
-	})
+	for i, rule := range []map[string]any{
+		{
+			"visibleToEveryone": "yes",
+		},
+		{
+			"visibleToEveryone": nil,
+		},
+		{
+			"public":            true,
+			"visibleToEveryone": true,
+		},
+	} {
+		t.Run(strconv.Itoa(i), func(t *testing.T) {
+			w := serveRules(t, map[string]mcp.Meta{"malformed": {policy.AccessKey: rule}})
+			ada := w.issuer.Token(testkit.NewFakeUser("ada"), identifier.ZitadelResourceURL(w.api))
+			if res, out := w.send(t, ada, call("malformed", "")); res.StatusCode != http.StatusInternalServerError {
+				t.Error(rule, res.StatusCode, out)
+			}
+		})
+	}
 }
 
 func TestSharedPolicyVisibilityVectors(t *testing.T) {
@@ -352,19 +474,66 @@ func TestSharedPolicyVisibilityVectors(t *testing.T) {
 		Name   string
 		Status int
 	}
-	vectors.Each(t, "mcp_gate.json", "policy.anonymousLists", func(t *testing.T, c listCase) {
-		p := &recording{}
-		w := guardedEntries(t, entries, policy.WithDecider(p), policy.WithVisibleToEveryone(c.VisibleToEveryone))
-		expectLists(t, w, "", c.Names)
-		vectors.Each(t, "mcp_gate.json", "policy.anonymousCalls", func(t *testing.T, answer callCase) {
-			if res, out := w.send(t, "", call(answer.Name, "")); res.StatusCode != answer.Status {
-				t.Error(answer.Name, res.StatusCode, out)
+	for i, c := range []listCase{
+		{
+			VisibleToEveryone: false,
+			Names: []string{
+				"admin_shown",
+				"mapped_shown",
+				"open",
+				"plain",
+			},
+		},
+		{
+			VisibleToEveryone: true,
+			Names: []string{
+				"admin",
+				"admin_shown",
+				"mapped",
+				"mapped_shown",
+				"open",
+				"plain",
+				"public_mapped",
+			},
+		},
+	} {
+		t.Run(strconv.Itoa(i), func(t *testing.T) {
+			p := &recording{}
+			w := guardedEntries(t, entries, policy.WithDecider(p), policy.WithVisibleToEveryone(c.VisibleToEveryone))
+			expectLists(t, w, "", c.Names)
+			for _, answer := range []callCase{
+				{
+					Name:   "plain",
+					Status: 401,
+				},
+				{
+					Name:   "mapped",
+					Status: 401,
+				},
+				{
+					Name:   "public_mapped",
+					Status: 401,
+				},
+				{
+					Name:   "mapped_shown",
+					Status: 401,
+				},
+				{
+					Name:   "open",
+					Status: 200,
+				},
+			} {
+				t.Run(answer.Name, func(t *testing.T) {
+					if res, out := w.send(t, "", call(answer.Name, "")); res.StatusCode != answer.Status {
+						t.Error(answer.Name, res.StatusCode, out)
+					}
+				})
+			}
+			if len(p.seen) != 0 {
+				t.Error("the policy was asked about a caller without a token", p.seen)
 			}
 		})
-		if len(p.seen) != 0 {
-			t.Error("the policy was asked about a caller without a token", p.seen)
-		}
-	})
+	}
 }
 
 // joined puts the keys of several _meta values into one.

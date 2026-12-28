@@ -7,15 +7,25 @@ namespace Zitadel\Auth\Tests\Session;
 use Psr\Http\Message\ResponseInterface;
 use Zitadel\Auth\Failure\ZitadelServerRefusedException;
 use Zitadel\Auth\Failure\ZitadelServerUnavailableException;
-use Zitadel\Auth\Internal\Json;
 use Zitadel\Auth\Session\ZitadelMe;
 use Zitadel\Auth\Tests\AuthTestCase;
 use Zitadel\Auth\Tests\HostedFixture;
-use Zitadel\Auth\Tests\Vectors;
 
 final class MeTest extends AuthTestCase
 {
     use HostedFixture;
+    private const array ME_READS = [
+        'profile' => '/api/v1/projects/abc/users/me',
+        'userSchema' => '/api/v1/projects/abc/users/me/schema',
+        'sessionDetails' => '/api/v1/projects/abc/sessions/me',
+        'sessions' => '/api/v1/projects/abc/users/me/sessions',
+        'passkeys' => '/api/v1/projects/abc/users/me/passkeys',
+        'identityLinks' => '/api/v1/projects/abc/users/me/identity_links',
+        'consents' => '/api/v1/projects/abc/users/me/consents',
+        'passwordState' => '/api/v1/projects/abc/users/me/password',
+        'accessTokens' => '/api/v1/platform/users/me/personal_access_tokens',
+        'teams' => '/api/v1/projects/abc/users/me/teams',
+    ];
 
     public function testMeNeedsASession(): void
     {
@@ -25,20 +35,20 @@ final class MeTest extends AuthTestCase
     public function testMeReadVectors(): void
     {
         $me = $this->me();
-        foreach (Json::map(Vectors::file('hosted')['meReads']) ?? [] as $name => $path) {
-            match ($name) {
-                'profile' => $me->profile(),
-                'userSchema' => $me->userSchema(),
-                'sessionDetails' => $me->sessionDetails(),
-                'sessions' => $me->sessions(),
-                'passkeys' => $me->passkeys(),
-                'identityLinks' => $me->identityLinks(),
-                'consents' => $me->consents(),
-                'passwordState' => $me->passwordState(),
-                'accessTokens' => $me->accessTokens(),
-                'teams' => $me->teams(),
-                default => self::fail('No method for ' . $name),
-            };
+        $reads = [
+            'profile' => $me->profile(...),
+            'userSchema' => $me->userSchema(...),
+            'sessionDetails' => $me->sessionDetails(...),
+            'sessions' => $me->sessions(...),
+            'passkeys' => $me->passkeys(...),
+            'identityLinks' => $me->identityLinks(...),
+            'consents' => $me->consents(...),
+            'passwordState' => $me->passwordState(...),
+            'accessTokens' => $me->accessTokens(...),
+            'teams' => $me->teams(...),
+        ];
+        foreach (self::ME_READS as $name => $path) {
+            $reads[$name]();
             self::assertSame($path, $this->sent()->getUri()->getPath(), $name);
             self::assertSame(self::SHARED . '=live', $this->sent()->getHeaderLine('Cookie'));
         }

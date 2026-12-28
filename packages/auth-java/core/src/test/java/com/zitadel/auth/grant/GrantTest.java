@@ -3,7 +3,6 @@ package com.zitadel.auth.grant;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.zitadel.auth.TestKeys;
-import com.zitadel.auth.Vectors;
 import com.zitadel.auth.credential.ZitadelAccessToken;
 import com.zitadel.auth.credential.ZitadelPublicCredential;
 import com.zitadel.auth.credential.ZitadelRefreshToken;
@@ -34,6 +33,15 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 class GrantTest {
+    private static final String REFRESH_CASES =
+            "[{\"name\":\"renewed\",\"status\":200,\"body\":{\"access_token\":\"new\",\"token_type\":\"Bearer\"," +
+            "\"expires_in\":3600,\"refresh_token\":\"r2\"},\"error\":null},{\"name\":\"invalid grant\",\"status\"" +
+            ":400,\"body\":{\"error\":\"invalid_grant\"},\"error\":\"renewal_refused\"},{\"name\":\"invalid reque" +
+            "st\",\"status\":400,\"body\":{\"error\":\"invalid_request\"},\"error\":\"renewal_refused\"},{\"name" +
+            "\":\"invalid client\",\"status\":401,\"body\":{\"error\":\"invalid_client\"},\"error\":\"server_refu" +
+            "sed\"},{\"name\":\"server error\",\"status\":500,\"body\":{},\"error\":\"server_unavailable\"},{\"na" +
+            "me\":\"too many requests\",\"status\":429,\"body\":{},\"error\":\"server_unavailable\"}]";
+
     private static final String ID = "https://id.example.com";
 
     private static Map<String, String> form(ZitadelHttpRequest request) {
@@ -176,18 +184,17 @@ class GrantTest {
     }
 
     @Test
-    void refreshVectors() {
-        for (var one : Vectors.cases("refresh", "cases")) {
-            var c = one.map();
-            var renewer = renewer((request, timeout) -> json((int) Vectors.number(c.get("status")),
+    void refreshCases() {
+        for (var one : Json.list(Json.parse(REFRESH_CASES))) {
+            var c = Json.map(one);
+            var renewer = renewer((request, timeout) -> json((int) ((Number) c.get("status")).longValue(),
                     Json.write(c.get("body"))));
             if (c.get("error") == null) {
-                assertEquals("new", renewer.renew(held("old")).accessToken().reveal(), Vectors.text(c.get("name")));
+                assertEquals("new", renewer.renew(held("old")).accessToken().reveal(), Json.text(c.get("name")));
             } else {
                 assertEquals(c.get("error"), code(() -> renewer.renew(held("old"))).wire(),
-                        Vectors.text(c.get("name")));
+                        Json.text(c.get("name")));
             }
-            one.passed();
         }
     }
 

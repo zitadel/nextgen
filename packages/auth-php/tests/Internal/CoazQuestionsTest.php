@@ -12,13 +12,108 @@ use Zitadel\Auth\Dialect\ZitadelV4Dialect;
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
 use Zitadel\Auth\Identifier\ZitadelUserId;
 use Zitadel\Auth\Internal\CoazQuestions;
-use Zitadel\Auth\Internal\Json;
 use Zitadel\Auth\Jose\ZitadelClaims;
 use Zitadel\Auth\Policy\ZitadelPolicy;
-use Zitadel\Auth\Tests\Vectors;
 
 final class CoazQuestionsTest extends TestCase
 {
+    private const array COAZ = [
+        'token' => [
+            'sub' => 'ada',
+            'aud' => [
+                'x',
+            ],
+        ],
+        'params' => [
+            'name' => 'refund',
+            'arguments' => [
+                'invoiceId' => '7',
+                'amount' => 2,
+            ],
+        ],
+        'expressions' => [
+            [
+                'expression' => 'token.sub',
+                'value' => 'ada',
+            ],
+            [
+                'expression' => 'params.arguments.invoiceId',
+                'value' => '7',
+            ],
+            [
+                'expression' => 'params.arguments.amount',
+                'value' => 2,
+            ],
+            [
+                'expression' => 'params.name',
+                'value' => 'refund',
+            ],
+            [
+                'expression' => '\'text\'',
+                'value' => 'text',
+            ],
+            [
+                'expression' => '12',
+                'value' => 12,
+            ],
+            [
+                'expression' => 'true',
+                'value' => true,
+            ],
+            [
+                'expression' => 'token.?client_id',
+                'absent' => true,
+            ],
+        ],
+        'refused' => [
+            'token.client_id',
+            'size(token.sub)',
+            'token.sub + \'a\'',
+            'other.x',
+            'token',
+            'params.arguments.invoiceId.more',
+        ],
+        'mapping' => [
+            'net.openid.authzen/coaz-mcp' => [
+                'evaluation' => [
+                    'subject' => [
+                        'type' => 'identity',
+                        'id' => '$token.sub',
+                    ],
+                    'action' => [
+                        'name' => 'can_refund',
+                    ],
+                    'resource' => [
+                        'type' => 'invoice',
+                        'id' => '$params.arguments.invoiceId',
+                    ],
+                    'context' => [
+                        'agent' => '$token.?nothing',
+                        'amount' => '$params.arguments.amount',
+                        'literal' => '$$5',
+                    ],
+                ],
+            ],
+        ],
+        'evaluation' => [
+            'subject' => [
+                'type' => 'identity',
+                'id' => 'ada',
+            ],
+            'action' => [
+                'name' => 'can_refund',
+            ],
+            'resource' => [
+                'type' => 'invoice',
+                'id' => '7',
+            ],
+            'context' => [
+                'amount' => 2,
+                'literal' => '$5',
+            ],
+        ],
+    ];
+
     public function testUsesTheDefaultMappingAndKeepsRequestValuesAsData(): void
     {
         $questions = $this->build([], 'tools/call', ['name' => '$token.sub']);
@@ -68,12 +163,10 @@ final class CoazQuestionsTest extends TestCase
 
     public function testBuildsTheSharedEvaluation(): void
     {
-        $file = Vectors::file('coaz');
-        $principal = new ZitadelV4Dialect()->principal(new ZitadelClaims(Json::map($file['token']) ?? []));
-        $params = Json::map($file['params']) ?? [];
-        $questions = new CoazQuestions(new ZitadelCelSubset())->questions($principal, Json::map($file['mapping']) ?? [], 'tools/call', $params, 'https://mcp.test');
+        $principal = new ZitadelV4Dialect()->principal(new ZitadelClaims(self::COAZ['token']));
+        $questions = new CoazQuestions(new ZitadelCelSubset())->questions($principal, self::COAZ['mapping'], 'tools/call', self::COAZ['params'], 'https://mcp.test');
         self::assertNotNull($questions);
-        $expected = Json::map($file['evaluation']) ?? [];
+        $expected = self::COAZ['evaluation'];
 
         $question = $questions[0] ?? null;
         self::assertNotNull($question);

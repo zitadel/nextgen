@@ -8,9 +8,151 @@ namespace Zitadel.Auth.Tests;
 
 public class FilterTest
 {
+    private static JsonObject McpGateData => JsonNode.Parse("""
+    {
+      "callers": {
+        "ada": { "team": "acme", "roles": [], "scopes": [] },
+        "boss": { "team": "acme", "roles": ["admin"], "scopes": ["todos:delete"] }
+      },
+      "visibility": {
+        "entries": {
+          "open": { "public": true },
+          "plain": null,
+          "admin": { "roles": ["admin"] },
+          "admin_shown": { "roles": ["admin"], "visibleToEveryone": true },
+          "admin_hidden": { "roles": ["admin"], "visibleToEveryone": false },
+          "team_shown": { "team": { "required": true }, "visibleToEveryone": true },
+          "scoped": { "scopes": ["todos:delete"] },
+          "plain_shown": { "visibleToEveryone": true }
+        },
+        "lists": [
+          { "visibleToEveryone": false, "caller": null, "names": ["admin_shown", "open", "plain", "plain_shown", "team_shown"] },
+          { "visibleToEveryone": false, "caller": "ada", "names": ["admin_shown", "open", "plain", "plain_shown", "scoped", "team_shown"] },
+          { "visibleToEveryone": false, "caller": "boss", "names": ["admin", "admin_hidden", "admin_shown", "open", "plain", "plain_shown", "scoped", "team_shown"] },
+          { "visibleToEveryone": true, "caller": null, "names": ["admin", "admin_shown", "open", "plain", "plain_shown", "scoped", "team_shown"] },
+          { "visibleToEveryone": true, "caller": "ada", "names": ["admin", "admin_shown", "open", "plain", "plain_shown", "scoped", "team_shown"] },
+          { "visibleToEveryone": true, "caller": "boss", "names": ["admin", "admin_hidden", "admin_shown", "open", "plain", "plain_shown", "scoped", "team_shown"] }
+        ],
+        "calls": [
+          { "caller": null, "tool": "admin_shown", "status": 401 },
+          { "caller": null, "tool": "plain_shown", "status": 401 },
+          { "caller": "ada", "tool": "admin_shown", "status": 403 },
+          { "caller": "ada", "tool": "admin", "status": 403 },
+          { "caller": "ada", "tool": "plain_shown", "status": 200 },
+          { "caller": "boss", "tool": "admin_shown", "status": 200 }
+        ],
+        "malformed": [
+          { "visibleToEveryone": "yes" },
+          { "visibleToEveryone": null },
+          { "public": true, "visibleToEveryone": true }
+        ]
+      },
+      "policy": {
+        "entries": {
+          "open": { "rule": { "public": true } },
+          "plain": {},
+          "mapped": { "mapped": true },
+          "public_mapped": { "rule": { "public": true }, "mapped": true },
+          "mapped_shown": { "rule": { "visibleToEveryone": true }, "mapped": true },
+          "admin": { "rule": { "roles": ["admin"] } },
+          "admin_shown": { "rule": { "roles": ["admin"], "visibleToEveryone": true } },
+          "plain_hidden": { "rule": { "visibleToEveryone": false } }
+        },
+        "anonymousLists": [
+          { "visibleToEveryone": false, "names": ["admin_shown", "mapped_shown", "open", "plain"] },
+          { "visibleToEveryone": true, "names": ["admin", "admin_shown", "mapped", "mapped_shown", "open", "plain", "public_mapped"] }
+        ],
+        "anonymousCalls": [
+          { "name": "plain", "status": 401 },
+          { "name": "mapped", "status": 401 },
+          { "name": "public_mapped", "status": 401 },
+          { "name": "mapped_shown", "status": 401 },
+          { "name": "open", "status": 200 }
+        ]
+      },
+      "sessions": [
+        {
+          "name": "the first token claims a session without one",
+          "opener": null,
+          "requests": [
+            { "caller": null, "method": "tools/list", "status": 200 },
+            { "caller": "ada", "method": "tools/call", "status": 200 },
+            { "caller": "ada", "method": "tools/list", "status": 200 },
+            { "caller": "boss", "method": "tools/list", "status": 404 },
+            { "caller": null, "method": "tools/list", "status": 404 },
+            { "caller": null, "method": "tools/call", "status": 401 },
+            { "caller": "ada", "method": "tools/call", "status": 200 }
+          ]
+        },
+        {
+          "name": "a session opened with a token",
+          "opener": "ada",
+          "requests": [
+            { "caller": "boss", "method": "tools/list", "status": 404 },
+            { "caller": null, "method": "tools/list", "status": 404 },
+            { "caller": null, "method": "tools/call", "status": 401 },
+            { "caller": "ada", "method": "tools/list", "status": 200 }
+          ]
+        }
+      ],
+      "streams": [
+        { "opener": null, "caller": null, "method": "GET", "status": 200 },
+        { "opener": null, "caller": null, "method": "DELETE", "status": 204 },
+        { "opener": "ada", "caller": null, "method": "GET", "status": 404 },
+        { "opener": "ada", "caller": null, "method": "DELETE", "status": 404 },
+        { "opener": "ada", "caller": "boss", "method": "DELETE", "status": 404 }
+      ],
+      "uris": {
+        "resources": {
+          "https://tools.example/secret": { "roles": ["admin"] },
+          "note://vault/secret": { "roles": ["admin"] },
+          "file:///docs/admin": { "roles": ["admin"] },
+          "http://tools.example/plain": { "roles": ["admin"] },
+          "https://[::1]/secret": { "roles": ["admin"] },
+          "doc://list": null
+        },
+        "templates": ["doc://{+path}", "https://{+rest}", "http://{+rest}", "note://{+rest}", "file://{+rest}"],
+        "cases": [
+          { "caller": "ada", "uri": "doc://a%20b", "status": 200 },
+          { "caller": "ada", "uri": "doc://a%3Ab", "status": 200 },
+          { "caller": "ada", "uri": "doc://list", "status": 200 },
+          { "caller": "ada", "uri": "doc://list?page=2", "status": 403 },
+          { "caller": "ada", "uri": "https://tools.example/other", "status": 200 },
+          { "caller": "boss", "uri": "https://tools.example/secret", "status": 200 },
+          { "caller": "ada", "uri": "https://tools.example/secret", "status": 403 },
+          { "caller": "ada", "uri": "https://tools.example./secret", "status": 403 },
+          { "caller": "ada", "uri": "https://u@tools.example/secret", "status": 403 },
+          { "caller": "ada", "uri": "https://tools.example:443/secret", "status": 403 },
+          { "caller": "ada", "uri": "https://u@tools.example.:443/secret", "status": 403 },
+          { "caller": "ada", "uri": "https://tools.example:/secret", "status": 403 },
+          { "caller": "ada", "uri": "https://tools.example:0443/secret", "status": 403 },
+          { "caller": "ada", "uri": "file://u@/docs/admin", "status": 403 },
+          { "caller": "ada", "uri": "https://u:pw@tools.example/secret/", "status": 403 },
+          { "caller": "ada", "uri": "http://tools.example:80/plain", "status": 403 },
+          { "caller": "ada", "uri": "https://[::1]:443/secret", "status": 403 },
+          { "caller": "ada", "uri": "https://tools.example:8443/secret", "status": 200 },
+          { "caller": "ada", "uri": "https://tools.example.org/secret", "status": 200 },
+          { "caller": "ada", "uri": "note://vault./secret", "status": 403 },
+          { "caller": "ada", "uri": "note://u@vault/secret", "status": 403 },
+          { "caller": "ada", "uri": "note://vault/other", "status": 200 }
+        ]
+      },
+      "noAnonymousListing": { "method": "tools/list", "status": 401 },
+      "addresses": [
+        { "resource": "https://tools.example.com:443/mcp", "allowed": [], "host": "tools.example.com", "origin": "https://tools.example.com", "status": 204 },
+        { "resource": "https://tools.example.com/mcp", "allowed": [], "host": "tools.example.com:443", "origin": "https://tools.example.com:443", "status": 204 },
+        { "resource": "http://localhost:80/mcp", "allowed": [], "host": "localhost", "origin": "http://localhost", "status": 204 },
+        { "resource": "https://tools.example.com/mcp", "allowed": ["https://app.example.com:443"], "host": "tools.example.com", "origin": "https://app.example.com", "status": 204 },
+        { "resource": "https://tools.example.com/mcp", "allowed": ["http://app.example.com"], "host": "tools.example.com", "origin": "http://app.example.com:80", "status": 204 },
+        { "resource": "https://tools.example.com/mcp", "allowed": ["https://app.example.com:8443"], "host": "tools.example.com", "origin": "https://app.example.com", "status": 403 },
+        { "resource": "https://tools.example.com:443/mcp", "allowed": [], "host": "other.example.com", "origin": "https://tools.example.com", "status": 421 }
+      ]
+    }
+    """)!.AsObject();
+
     private static readonly JsonObject User = [];
 
-    private static JsonObject Gate(string name) => (JsonObject)Vectors.Load("mcp_gate")["callers"]![name]!;
+    private static JsonObject Gate(string name) => (JsonObject)McpGateData["callers"]![name]!;
 
     private static JsonObject? Claims(string? name)
     {
@@ -30,7 +172,7 @@ public class FilterTest
     private static FakeMcpServer Entries()
     {
         var server = new FakeMcpServer();
-        foreach (var (name, rule) in Vectors.Load("mcp_gate")["visibility"]!["entries"]!.AsObject())
+        foreach (var (name, rule) in McpGateData["visibility"]!["entries"]!.AsObject())
             server.Tools.Add((name, rule is null ? null : Access(rule.ToJsonString())));
         return server;
     }
@@ -69,45 +211,42 @@ public class FilterTest
 
     public class SharedVisibilityVectors
     {
-        public static TheoryData<int> Lists => [.. Enumerable.Range(0, Vectors.Load("mcp_gate")["visibility"]!["lists"]!.AsArray().Count)];
-        public static TheoryData<int> Calls => [.. Enumerable.Range(0, Vectors.Load("mcp_gate")["visibility"]!["calls"]!.AsArray().Count)];
+        public static TheoryData<int> Lists => [.. Enumerable.Range(0, McpGateData["visibility"]!["lists"]!.AsArray().Count)];
+        public static TheoryData<int> Calls => [.. Enumerable.Range(0, McpGateData["visibility"]!["calls"]!.AsArray().Count)];
 
         [Theory, MemberData(nameof(Lists))]
         public async Task ListsWithTheGate(int index)
         {
-            var one = Vectors.Load("mcp_gate")["visibility"]!["lists"]![index]!;
+            var one = McpGateData["visibility"]!["lists"]![index]!;
             var shown = one["visibleToEveryone"]!.GetValue<bool>();
             var gate = new McpGate(Entries(), o => o with { VisibleToEveryone = shown });
             var answer = await gate.RequestAsync("tools/list", claims: Claims(one["caller"]?.GetValue<string>()));
             Assert.Equal(200, answer.Status);
             Assert.Equal(one["names"].Texts(), answer.Names());
-            Ran.Case("mcp_gate", "visibility.lists", index);
         }
 
         [Theory, MemberData(nameof(Calls))]
         public async Task AnswersACall(int index)
         {
-            var one = Vectors.Load("mcp_gate")["visibility"]!["calls"]![index]!;
+            var one = McpGateData["visibility"]!["calls"]![index]!;
             var gate = new McpGate(Entries(), o => o with { VisibleToEveryone = true });
             var answer = await gate.RequestAsync("tools/call", new() { ["name"] = one["tool"]!.DeepClone() },
                 Claims(one["caller"]?.GetValue<string>()));
             Assert.Equal(one["status"]!.GetValue<int>(), answer.Status);
-            Ran.Case("mcp_gate", "visibility.calls", index);
         }
     }
 
     public class SharedMalformedVisibilityIsRefused
     {
-        public static TheoryData<int> Rules => [.. Enumerable.Range(0, Vectors.Load("mcp_gate")["visibility"]!["malformed"]!.AsArray().Count)];
+        public static TheoryData<int> Rules => [.. Enumerable.Range(0, McpGateData["visibility"]!["malformed"]!.AsArray().Count)];
 
         [Theory, MemberData(nameof(Rules))]
         public async Task AnswersTheBrokenRuleWith500(int index)
         {
             var server = new FakeMcpServer();
-            server.Tools.Add(("broken", Access(Vectors.Load("mcp_gate")["visibility"]!["malformed"]![index]!.ToJsonString())));
+            server.Tools.Add(("broken", Access(McpGateData["visibility"]!["malformed"]![index]!.ToJsonString())));
             var answer = await new McpGate(server).RequestAsync("tools/call", new() { ["name"] = "broken" }, Claims("ada"));
             Assert.Equal(500, answer.Status);
-            Ran.Case("mcp_gate", "visibility.malformed", index);
         }
     }
 
@@ -368,12 +507,12 @@ public class FilterTest
     public class SharedPolicyVisibilityVectors
     {
         public static TheoryData<int> Lists =>
-            [.. Enumerable.Range(0, Vectors.Load("mcp_gate")["policy"]!["anonymousLists"]!.AsArray().Count)];
+            [.. Enumerable.Range(0, McpGateData["policy"]!["anonymousLists"]!.AsArray().Count)];
 
         [Theory, MemberData(nameof(Lists))]
         public async Task ListsToACallerWithoutAToken(int index)
         {
-            var policy = Vectors.Load("mcp_gate")["policy"]!;
+            var policy = McpGateData["policy"]!;
             var server = new FakeMcpServer();
             foreach (var (name, entry) in policy["entries"]!.AsObject())
             {
@@ -392,10 +531,8 @@ public class FilterTest
             {
                 var answer = await gate.RequestAsync("tools/call", new() { ["name"] = calls[at]!["name"]!.DeepClone() });
                 Assert.Equal(calls[at]!["status"]!.GetValue<int>(), answer.Status);
-                Ran.Case("mcp_gate", "policy.anonymousCalls", at);
             }
             Assert.Empty(decider.Asked);
-            Ran.Case("mcp_gate", "policy.anonymousLists", index);
         }
     }
 

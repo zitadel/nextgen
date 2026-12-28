@@ -38,7 +38,7 @@ select = ["E", "F", "W", "I", "UP", "B", "SIM"]
 ignore = ["E501"]
 
 [tool.ruff.lint.per-file-ignores]
-# Test files mirror the other libraries, with shared helpers added below the vectors.
+# Test files mirror the source files, and the helpers sit in tests/helpers.py.
 "tests/**" = ["E402", "B023"]
 
 [tool.mypy]

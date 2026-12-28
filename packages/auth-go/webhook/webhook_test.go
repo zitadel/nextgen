@@ -19,7 +19,6 @@ import (
 
 	"go.zitadel.com/auth/credential"
 	"go.zitadel.com/auth/failure"
-	"go.zitadel.com/auth/internal/vectors"
 	"go.zitadel.com/auth/jose"
 	"go.zitadel.com/auth/port"
 	"go.zitadel.com/auth/proof"
@@ -145,11 +144,15 @@ func TestEncryptedBody(t *testing.T) {
 
 func TestWebhookVectors(t *testing.T) {
 	t.Parallel()
-	var v struct {
+	v := struct {
 		Now, ToleranceSeconds int64
 		Secret, HeaderName    string
+	}{
+		HeaderName:       "ZITADEL-Signature",
+		Now:              1800000000,
+		Secret:           "0123456789abcdef0123456789abcdef",
+		ToleranceSeconds: 300,
 	}
-	vectors.Load(t, "webhook.json", &v)
 	secret, err := credential.NewSecret(v.Secret)
 	if err != nil {
 		t.Fatal(err)
@@ -163,13 +166,64 @@ func TestWebhookVectors(t *testing.T) {
 		Name, Header, Body string
 		Valid              bool
 	}
-	vectors.Each(t, "webhook.json", "cases", func(t *testing.T, c webhookCase) {
-		r := httptest.NewRequest(http.MethodPost, "/hook", strings.NewReader(c.Body))
-		r.Header.Set(v.HeaderName, c.Header)
-		if _, err := verifier.Verify(r); (err == nil) != c.Valid {
-			t.Error(c.Name, err)
-		}
-	})
+	for _, c := range []webhookCase{
+		{
+			Name:   "valid",
+			Header: "t=1800000000,v1=ce2f1c5f4ad44a903aaf5a13abdb0fa443ae592ddc938f60a615da213dedd1a3",
+			Body:   "{\"event\":\"user.created\"}",
+			Valid:  true,
+		},
+		{
+			Name:   "second signature matches",
+			Header: "t=1800000000,v1=00,v1=ce2f1c5f4ad44a903aaf5a13abdb0fa443ae592ddc938f60a615da213dedd1a3",
+			Body:   "{\"event\":\"user.created\"}",
+			Valid:  true,
+		},
+		{
+			Name:   "changed body",
+			Header: "t=1800000000,v1=ce2f1c5f4ad44a903aaf5a13abdb0fa443ae592ddc938f60a615da213dedd1a3",
+			Body:   "{\"event\":\"user.created\"} ",
+			Valid:  false,
+		},
+		{
+			Name:   "old",
+			Header: "t=1799999699,v1=579a357686e0a21dc7339e2f8b8c90a405127fda915de0b72ef6202b51ca2aea",
+			Body:   "{\"event\":\"user.created\"}",
+			Valid:  false,
+		},
+		{
+			Name:   "future",
+			Header: "t=1800000301,v1=0309d909d848bec6902b7135f2372c751e5dbecc5e3a971fc27a8f6143dbbc67",
+			Body:   "{\"event\":\"user.created\"}",
+			Valid:  false,
+		},
+		{
+			Name:   "no time",
+			Header: "v1=ce2f1c5f4ad44a903aaf5a13abdb0fa443ae592ddc938f60a615da213dedd1a3",
+			Body:   "{\"event\":\"user.created\"}",
+			Valid:  false,
+		},
+		{
+			Name:   "no signature",
+			Header: "t=1800000000",
+			Body:   "{\"event\":\"user.created\"}",
+			Valid:  false,
+		},
+		{
+			Name:   "not JSON",
+			Header: "t=1800000000,v1=adc4ba224346f38053231b23e084113196a32df10ad1bca69b8a664b1b2aeae5",
+			Body:   "x",
+			Valid:  false,
+		},
+	} {
+		t.Run(c.Name, func(t *testing.T) {
+			r := httptest.NewRequest(http.MethodPost, "/hook", strings.NewReader(c.Body))
+			r.Header.Set(v.HeaderName, c.Header)
+			if _, err := verifier.Verify(r); (err == nil) != c.Valid {
+				t.Error(c.Name, err)
+			}
+		})
+	}
 }
 
 // A call with a time ahead of this clock stays fresh for twice the tolerance.

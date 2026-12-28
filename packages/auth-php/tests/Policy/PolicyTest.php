@@ -15,10 +15,272 @@ use Zitadel\Auth\Policy\ZitadelPolicy;
 use Zitadel\Auth\Policy\ZitadelProof;
 use Zitadel\Auth\Policy\ZitadelTeamRule;
 use Zitadel\Auth\Tests\McpTestCase;
-use Zitadel\Auth\Tests\Vectors;
 
 final class PolicyTest extends McpTestCase
 {
+    private const array POLICY_CASES = [
+        [
+            'name' => 'roles',
+            'helper' => [
+                'roles' => [
+                    'admin',
+                ],
+            ],
+            'meta' => [
+                'com.zitadel/access' => [
+                    'roles' => [
+                        'admin',
+                    ],
+                ],
+            ],
+        ],
+        [
+            'name' => 'scopes',
+            'helper' => [
+                'scopes' => [
+                    'todos:read',
+                    'todos:write',
+                ],
+            ],
+            'meta' => [
+                'com.zitadel/access' => [
+                    'scopes' => [
+                        'todos:read',
+                        'todos:write',
+                    ],
+                ],
+            ],
+        ],
+        [
+            'name' => 'coaz with arg',
+            'helper' => [
+                'coaz' => [
+                    'can_delete',
+                    'list',
+                    [
+                        'arg' => 'listId',
+                    ],
+                ],
+            ],
+            'meta' => [
+                'net.openid.authzen/coaz-mcp' => [
+                    'evaluation' => [
+                        'subject' => [
+                            'type' => 'identity',
+                            'id' => '$token.sub',
+                        ],
+                        'action' => [
+                            'name' => 'can_delete',
+                        ],
+                        'resource' => [
+                            'type' => 'list',
+                            'id' => '$params.arguments.listId',
+                        ],
+                    ],
+                ],
+            ],
+        ],
+        [
+            'name' => 'coaz with a literal ID',
+            'helper' => [
+                'coaz' => [
+                    'can_read',
+                    'list',
+                    'groceries',
+                ],
+            ],
+            'meta' => [
+                'net.openid.authzen/coaz-mcp' => [
+                    'evaluation' => [
+                        'subject' => [
+                            'type' => 'identity',
+                            'id' => '$token.sub',
+                        ],
+                        'action' => [
+                            'name' => 'can_read',
+                        ],
+                        'resource' => [
+                            'type' => 'list',
+                            'id' => 'groceries',
+                        ],
+                    ],
+                ],
+            ],
+        ],
+        [
+            'name' => 'create with roles and coaz',
+            'create' => [
+                'roles' => [
+                    'admin',
+                ],
+                'coaz' => [
+                    [
+                        'action' => 'can_delete',
+                        'resource' => [
+                            'type' => 'list',
+                            'id' => [
+                                'arg' => 'listId',
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+            'meta' => [
+                'com.zitadel/access' => [
+                    'roles' => [
+                        'admin',
+                    ],
+                ],
+                'net.openid.authzen/coaz-mcp' => [
+                    'evaluation' => [
+                        'subject' => [
+                            'type' => 'identity',
+                            'id' => '$token.sub',
+                        ],
+                        'action' => [
+                            'name' => 'can_delete',
+                        ],
+                        'resource' => [
+                            'type' => 'list',
+                            'id' => '$params.arguments.listId',
+                        ],
+                    ],
+                ],
+            ],
+        ],
+        [
+            'name' => 'create with context',
+            'create' => [
+                'coaz' => [
+                    [
+                        'action' => 'can_delete',
+                        'resource' => [
+                            'type' => 'list',
+                            'id' => [
+                                'arg' => 'listId',
+                            ],
+                        ],
+                        'context' => [
+                            'reason' => 'cleanup',
+                        ],
+                    ],
+                ],
+            ],
+            'meta' => [
+                'net.openid.authzen/coaz-mcp' => [
+                    'evaluation' => [
+                        'subject' => [
+                            'type' => 'identity',
+                            'id' => '$token.sub',
+                        ],
+                        'action' => [
+                            'name' => 'can_delete',
+                        ],
+                        'resource' => [
+                            'type' => 'list',
+                            'id' => '$params.arguments.listId',
+                        ],
+                        'context' => [
+                            'reason' => 'cleanup',
+                        ],
+                    ],
+                ],
+            ],
+        ],
+        [
+            'name' => 'create public',
+            'create' => [
+                'public' => true,
+            ],
+            'meta' => [
+                'com.zitadel/access' => [
+                    'public' => true,
+                ],
+            ],
+        ],
+        [
+            'name' => 'create with callers and visibility',
+            'create' => [
+                'scopes' => [
+                    'a',
+                ],
+                'callers' => [
+                    'user',
+                ],
+                'visibleToEveryone' => true,
+            ],
+            'meta' => [
+                'com.zitadel/access' => [
+                    'scopes' => [
+                        'a',
+                    ],
+                    'callers' => [
+                        'user',
+                    ],
+                    'visibleToEveryone' => true,
+                ],
+            ],
+        ],
+        [
+            'name' => 'create with two questions',
+            'create' => [
+                'coaz' => [
+                    [
+                        'action' => 'can_read',
+                        'resource' => [
+                            'type' => 'list',
+                            'id' => [
+                                'arg' => 'listId',
+                            ],
+                        ],
+                    ],
+                    [
+                        'action' => 'can_delete',
+                        'resource' => [
+                            'type' => 'list',
+                            'id' => [
+                                'arg' => 'listId',
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+            'meta' => [
+                'net.openid.authzen/coaz-mcp' => [
+                    'subject' => [
+                        'type' => 'identity',
+                        'id' => '$token.sub',
+                    ],
+                    'evaluations' => [
+                        [
+                            'action' => [
+                                'name' => 'can_read',
+                            ],
+                            'resource' => [
+                                'type' => 'list',
+                                'id' => '$params.arguments.listId',
+                            ],
+                        ],
+                        [
+                            'action' => [
+                                'name' => 'can_delete',
+                            ],
+                            'resource' => [
+                                'type' => 'list',
+                                'id' => '$params.arguments.listId',
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ],
+        [
+            'name' => 'create with nothing',
+            'create' => [],
+            'meta' => [],
+        ],
+    ];
+
     #[DataProvider('parseRuleCases')]
     public function testParseRule(\Closure $case): void
     {
@@ -127,7 +389,9 @@ final class PolicyTest extends McpTestCase
     /** @return iterable<string, array{array<string, mixed>}> */
     public static function policyVectorCases(): iterable
     {
-        return Vectors::cases('policy');
+        foreach (self::POLICY_CASES as $case) {
+            yield $case['name'] => [$case];
+        }
     }
 
     /** @param array<string, mixed> $case */
@@ -162,9 +426,9 @@ final class PolicyTest extends McpTestCase
         $id = $list[2] ?? null;
 
         return \Zitadel\Auth\Policy\coaz(
-            Vectors::text($list[0] ?? null),
-            Vectors::text($list[1] ?? null),
-            is_array($id) ? \Zitadel\Auth\Policy\arg(Vectors::text(Json::map($id)['arg'] ?? null)) : Vectors::text($id),
+            self::text($list[0] ?? null),
+            self::text($list[1] ?? null),
+            is_array($id) ? \Zitadel\Auth\Policy\arg(self::text(Json::map($id)['arg'] ?? null)) : self::text($id),
         );
     }
 
@@ -198,10 +462,10 @@ final class PolicyTest extends McpTestCase
             $resource = Json::map($question['resource'] ?? null) ?? [];
             $id = $resource['id'] ?? null;
             $coaz[] = new ZitadelCoazEvaluation(
-                Vectors::text($question['action'] ?? null),
+                self::text($question['action'] ?? null),
                 new ZitadelCoazResource(
-                    Vectors::text($resource['type'] ?? null),
-                    is_array($id) ? \Zitadel\Auth\Policy\arg(Vectors::text(Json::map($id)['arg'] ?? null)) : Vectors::text($id),
+                    self::text($resource['type'] ?? null),
+                    is_array($id) ? \Zitadel\Auth\Policy\arg(self::text(Json::map($id)['arg'] ?? null)) : self::text($id),
                 ),
                 Json::map($question['context'] ?? null) ?? [],
             );

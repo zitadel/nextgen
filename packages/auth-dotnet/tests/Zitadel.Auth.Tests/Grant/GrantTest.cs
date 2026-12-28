@@ -5,6 +5,60 @@ namespace Zitadel.Auth.Tests;
 
 public class GrantTest
 {
+    private static JsonObject RefreshData => JsonNode.Parse("""
+    {
+      "cases": [
+        {
+          "name": "renewed",
+          "status": 200,
+          "body": {
+            "access_token": "new",
+            "token_type": "Bearer",
+            "expires_in": 3600,
+            "refresh_token": "r2"
+          },
+          "error": null
+        },
+        {
+          "name": "invalid grant",
+          "status": 400,
+          "body": {
+            "error": "invalid_grant"
+          },
+          "error": "renewal_refused"
+        },
+        {
+          "name": "invalid request",
+          "status": 400,
+          "body": {
+            "error": "invalid_request"
+          },
+          "error": "renewal_refused"
+        },
+        {
+          "name": "invalid client",
+          "status": 401,
+          "body": {
+            "error": "invalid_client"
+          },
+          "error": "server_refused"
+        },
+        {
+          "name": "server error",
+          "status": 500,
+          "body": {},
+          "error": "server_unavailable"
+        },
+        {
+          "name": "too many requests",
+          "status": 429,
+          "body": {},
+          "error": "server_unavailable"
+        }
+      ]
+    }
+    """)!.AsObject();
+
     private sealed record Setup(ZitadelFakeIssuer Issuer, ZitadelTokenClient Client, ZitadelTokenRenewer Renewer,
         ZitadelTokenSet Set, ZitadelSealer Sealer);
 
@@ -286,19 +340,18 @@ public class GrantTest
 
     public class RefreshVectors
     {
-        public static TheoryData<int, string> Cases => Vectors.Rows("refresh", "cases");
+        public static TheoryData<int, string> Cases => Support.Rows(RefreshData["cases"]!.AsArray());
 
         [Theory, MemberData(nameof(Cases))]
         public async Task RunsTheCase(int index, string name)
         {
-            var one = Vectors.List("refresh", "cases")[index]!;
+            var one = RefreshData["cases"]!.AsArray()[index]!;
             var s = await SetupAsync();
             Answer(s.Issuer, one["body"]!.ToJsonString(), one["status"]!.GetValue<int>());
             string? code = null;
             try { await s.Renewer.RenewAsync(s.Set); }
             catch (ZitadelAuthException error) { code = error.Code; }
             Assert.True(one["error"]?.GetValue<string>() == code, $"{name}: {code}");
-            Ran.Case("refresh", "cases", index);
         }
     }
 
