@@ -200,7 +200,7 @@ func setCookie(w http.ResponseWriter, r *http.Request, c *http.Cookie) {
 // Context returns a context with the caller and the session of the result.
 func (r ZitadelGuardResult) Context(ctx context.Context) context.Context {
 	if p, ok := r.Principal(); ok {
-		ctx = requestctx.WithApproved(requestctx.WithPrincipal(ctx, p), p)
+		ctx = requestctx.WithApproved(requestctx.WithPrincipal(ctx, p), requestctx.Approval{Principal: p})
 		if _, session := r.Session(); !session {
 			ctx = requestctx.WithSession(ctx, nil)
 		}
@@ -229,12 +229,26 @@ func sortedRoles(p dialect.ZitadelPrincipal) []identifier.ZitadelRole {
 
 // chained refuses a guard that finds another caller than one before it on the
 // same request. Guards that run after each other are one chain.
-func chained(ctx context.Context, result ZitadelGuardResult) ZitadelGuardResult {
-	earlier, approved := requestctx.Approved(ctx).(dialect.ZitadelPrincipal)
+func chained(r *http.Request, result ZitadelGuardResult) ZitadelGuardResult {
+	approval, _ := requestctx.Approved(r.Context(), r)
+	earlier, approved := approval.Principal.(dialect.ZitadelPrincipal)
 	if p, ok := result.Principal(); ok && approved && !sameCaller(earlier, p) {
 		return otherCaller(result)
 	}
 	return result
+}
+
+// approve gives the context of the handler behind the guard.
+func approve(r *http.Request, g ZitadelGuard, result ZitadelGuardResult) context.Context {
+	ctx := result.Context(r.Context())
+	p, ok := result.Principal()
+	if !ok {
+		return ctx
+	}
+	approval, _ := requestctx.Approved(r.Context(), r)
+	approval.Principal, approval.Request = p, requestctx.Credentials(r)
+	approval.Owners = append(slices.Clip(approval.Owners), ownerOf(g))
+	return requestctx.WithApproved(ctx, approval)
 }
 
 // PrincipalFrom returns the caller that a guard put into the context.
@@ -254,10 +268,10 @@ func Middleware(g ZitadelGuard) func(http.Handler) http.Handler {
 			if l, ok := g.(ZitadelBodyLimiter); ok && r.Body != nil && l.BodyLimit() > 0 {
 				r.Body = http.MaxBytesReader(w, r.Body, l.BodyLimit())
 			}
-			result := chained(r.Context(), g.Decide(r))
+			result := chained(r, g.Decide(r))
 			result.Write(w, r)
 			if result.Allowed() {
-				next.ServeHTTP(w, r.WithContext(result.Context(r.Context())))
+				next.ServeHTTP(w, r.WithContext(approve(r, g, result)))
 			}
 		})
 	}

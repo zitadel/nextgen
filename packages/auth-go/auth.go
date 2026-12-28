@@ -408,7 +408,9 @@ func (a *ZitadelAuth) SessionMiddleware() (*middleware.ZitadelSessionMiddleware,
 	if a.sessions == nil {
 		return nil, fail.ConfigInvalid("sessionSource")
 	}
-	return middleware.NewSessionMiddleware(a.sessions, a.parts.Dialect), nil
+	out := middleware.NewSessionMiddleware(a.sessions, a.parts.Dialect)
+	bridge.OwnMiddleware(out, bridge.GuardsOwner(a.guards))
+	return out, nil
 }
 
 // Tokens gets tokens for jobs and further APIs.
