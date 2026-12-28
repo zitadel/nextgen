@@ -77,7 +77,7 @@ fn parts(request: &HttpRequest) -> http::request::Parts {
 }
 
 /// The caller that an earlier guard of the request approved.
-struct Approved(ZitadelPrincipal);
+struct Approved(ZitadelPrincipal, Option<usize>);
 
 /// The instance of the last guard that let the request on.
 #[derive(Clone, Copy)]
@@ -301,7 +301,9 @@ where
                         request.extensions_mut().remove::<ZitadelUserSession>();
                     }
                     if let Some(principal) = proceed.principal {
-                        request.extensions_mut().insert(Approved(principal.clone()));
+                        request
+                            .extensions_mut()
+                            .insert(Approved(principal.clone(), owner));
                         request.extensions_mut().insert(principal);
                     }
                     if let Some(session) = proceed.session {
@@ -398,6 +400,16 @@ where
                 }
                 Err(error) => Err(error),
             };
+            // A caller that a guard of another instance approved is not one of this.
+            let own = zitadel_auth::guard::owner_of(auth.dialect().as_ref());
+            let elsewhere = request
+                .extensions()
+                .get::<Approved>()
+                .is_some_and(|a| a.1.is_some_and(|o| o != own));
+            if elsewhere {
+                request.extensions_mut().remove::<ZitadelPrincipal>();
+                request.extensions_mut().remove::<ZitadelUserSession>();
+            }
             let hosted = auth.sessions().is_ok_and(ZitadelSessions::is_hosted);
             let cookies = match found {
                 Ok((Some(renewed), _)) => {
@@ -422,6 +434,7 @@ where
                     let another = request
                         .extensions()
                         .get::<Approved>()
+                        .filter(|a| a.1.is_none_or(|o| o == own))
                         .is_some_and(|earlier| {
                             let mut checked = ZitadelProceed::default();
                             checked.principal.clone_from(&found);

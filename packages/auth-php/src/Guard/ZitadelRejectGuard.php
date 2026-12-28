@@ -18,6 +18,7 @@ use Zitadel\Auth\Failure\ZitadelErrorCode;
 use Zitadel\Auth\Failure\ZitadelTemporaryException;
 use Zitadel\Auth\Identifier\ZitadelResourceUrl;
 use Zitadel\Auth\Internal\Binding;
+use Zitadel\Auth\Internal\Caller;
 use Zitadel\Auth\Internal\CrossSite;
 use Zitadel\Auth\Internal\SessionOwner;
 use Zitadel\Auth\Proof\ZitadelProofCheckerInterface;
@@ -129,6 +130,8 @@ final readonly class ZitadelRejectGuard implements ZitadelGuardInterface
         array $cookies = [],
         array $headers = [],
     ): ZitadelProceed|ZitadelRefuse {
+        Caller::own($principal, $this->sessions);
+
         return in_array($principal->kind, $this->callers, true)
             ? new ZitadelProceed($principal, $session, $cookies, $headers)
             : new ZitadelRefuse(403, ZitadelErrorCode::PermissionMissing, headers: $headers, cookies: $cookies);

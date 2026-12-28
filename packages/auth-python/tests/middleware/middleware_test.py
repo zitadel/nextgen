@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any
 
 import pytest
@@ -87,6 +88,26 @@ def test_KeepsTheCheckedCallerBehindTheSessionMiddleware() -> None:
         return Response(200, Headers(), f"{principal.id},{session}".encode())
 
     assert middleware.handle(request, page).body == b"bob,None"
+
+
+def test_DoesNotTakeTheCallerOfAnotherInstance() -> None:
+    issuer = ZitadelFakeIssuer()
+    options = ZitadelAuthOptions(transport=issuer, clock=issuer.clock)
+    auth = ZitadelAuth(issuer.config(), options)
+    other = ZitadelAuth(replace(issuer.config(), secrets=(ZitadelSecret("o" * 32),)), options)
+    cookie = "; ".join(one.split(";", 1)[0] for one in auth.sessions.save(fake_user(issuer.clock)))
+
+    def page(request: Request, context: ZitadelGuardContext) -> Response:
+        return Response(200, Headers(), f"{context.principal},{context.session}".encode())
+
+    def behind(request: Request, context: ZitadelGuardContext) -> Response:
+        return other.middleware().handle(request, page)
+
+    handler = wrap(auth.guards.login(), behind)
+
+    response = handler(Request(f"{_APP}/", "GET", Headers({"cookie": cookie})))
+
+    assert response.body == b"None,None"
 
 
 class _Receiver:

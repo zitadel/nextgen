@@ -10,13 +10,19 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
+use Zitadel\Auth\Config\ZitadelAuthConfig;
+use Zitadel\Auth\Config\ZitadelLifetime;
+use Zitadel\Auth\Credential\ZitadelSecret;
 use Zitadel\Auth\Dialect\ZitadelPrincipal;
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
+use Zitadel\Auth\Identifier\ZitadelClientId;
 use Zitadel\Auth\Logout\ZitadelLogoutReceiverInterface;
 use Zitadel\Auth\Middleware\ZitadelRouteHandler;
 use Zitadel\Auth\Session\ZitadelUserSession;
 use Zitadel\Auth\Tests\AuthTestCase;
 use Zitadel\Auth\Tests\HostedFixture;
+use Zitadel\Auth\ZitadelAuth;
+use Zitadel\Auth\ZitadelAuthOptions;
 
 final class MiddlewareTest extends AuthTestCase
 {
@@ -69,6 +75,33 @@ final class MiddlewareTest extends AuthTestCase
             self::assertSame(200, $response->getStatusCode());
             self::assertSame(['__Host-zitadel-session=; Max-Age=0'], $response->getHeader('Set-Cookie'));
         }];
+    }
+
+    public function testDoesNotTakeTheCallerOfAnotherInstance(): void
+    {
+        $auth = $this->auth();
+        $cookies = $this->logIn($auth)->cookies;
+        $config = new ZitadelAuthConfig(
+            $this->issuer->issuer,
+            new ZitadelClientId(self::CLIENT),
+            new ZitadelSecret('client-secret'),
+            'https://app.example.com/auth/callback',
+            [new ZitadelSecret(str_repeat('o', 32))],
+            new ZitadelLifetime(new \DateInterval('PT1H'), new \DateInterval('PT8H')),
+        );
+        $other = new ZitadelAuth($config, $this->http(), $this->cache, new ZitadelAuthOptions(clock: $this->clock));
+        $handler = new readonly class ($other->sessionMiddleware(), self::echoing()) implements RequestHandlerInterface {
+            public function __construct(private MiddlewareInterface $session, private RequestHandlerInterface $seen) {}
+
+            public function handle(ServerRequestInterface $request): ResponseInterface
+            {
+                return $this->session->process($request, $this->seen);
+            }
+        };
+
+        $response = $auth->guards->middleware($auth->guards->login())->process($this->request($cookies), $handler);
+
+        self::assertSame('', (string) $response->getBody());
     }
 
     /** A handler that writes who is logged in. */

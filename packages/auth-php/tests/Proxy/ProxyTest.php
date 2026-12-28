@@ -156,6 +156,16 @@ final class ProxyTest extends AuthTestCase
         self::assertSame([], $this->pass('GET', self::PROBE, [self::SHARED => 'other'])->getHeader('Set-Cookie'));
     }
 
+    public function testAProbeAnswerThatIsTooLargeIsNotKept(): void
+    {
+        $this->override = static fn(): Response => new Response(200, [], str_repeat('x', 1_048_577));
+
+        $response = $this->pass('GET', self::PROBE, [self::SHARED => 'live']);
+
+        self::assertSame(502, $response->getStatusCode());
+        self::assertSame([], $response->getHeader('Set-Cookie'));
+    }
+
     public function testSigningInOrOutRetiresTheSharedSession(): void
     {
         $cleared = self::SHARED . '=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax';

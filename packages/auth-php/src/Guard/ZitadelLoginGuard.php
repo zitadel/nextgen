@@ -10,6 +10,7 @@ use Zitadel\Auth\Dialect\ZitadelDialectInterface;
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
 use Zitadel\Auth\Failure\ZitadelErrorCode;
 use Zitadel\Auth\Failure\ZitadelTemporaryException;
+use Zitadel\Auth\Internal\Caller;
 use Zitadel\Auth\Internal\CrossSite;
 use Zitadel\Auth\Internal\SessionOwner;
 use Zitadel\Auth\Login\ZitadelLogin;
@@ -57,8 +58,11 @@ final readonly class ZitadelLoginGuard implements ZitadelGuardInterface
             return new ZitadelRefuse(503, $e->errorCode, headers: ['Retry-After' => '5'], previous: $e, cookies: $cookies);
         }
 
+        $principal = $session->principal($this->dialect);
+        Caller::own($principal, $this->sessions);
+
         return CrossSite::refusal($request, $cookies, $this->sessions->host($request))
-            ?? new ZitadelProceed($session->principal($this->dialect), $session, $cookies);
+            ?? new ZitadelProceed($principal, $session, $cookies);
     }
 
     /** @param list<ZitadelCookie> $cookies */

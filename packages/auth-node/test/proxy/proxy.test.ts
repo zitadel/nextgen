@@ -574,6 +574,14 @@ describe("AProbedSharedSessionIsCopied", () => {
   });
 });
 
+describe("AProbeAnswerThatIsTooLargeIsNotKept", () => {
+  it("answers 502 and copies nothing", async () => {
+    const { call } = world({ reply: () => new Response("x".repeat((1 << 20) + 1)) });
+    const response = await call("GET", probe, { cookie: `${shared}=tok` });
+    expect([response.status, response.headers.getSetCookie()]).toEqual([502, []]);
+  });
+});
+
 describe("SigningInOrOutRetiresTheSharedSession", () => {
   it.each([
     ["sign in", "POST", exchange, "abc", true, false],

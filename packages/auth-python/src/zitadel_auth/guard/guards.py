@@ -32,6 +32,7 @@ from zitadel_auth.guard.guard import (
     ZitadelProceed,
     ZitadelRefuse,
     cross_site,
+    instance_of,
     is_loopback,
     open_session,
     refusal,
@@ -62,13 +63,6 @@ class _Context(ZitadelGuardContext):
     passed: dict[int, ZitadelProceed] | None = None
     # The instance whose guard found the principal. Only its guards may reuse it.
     owner: object | None = None
-
-
-def _owner(guard: ZitadelGuard) -> object | None:
-    """The instance that a guard belongs to, by the permissions that its parts hold."""
-    first = _authenticating(guard)
-    parts = getattr(first, "_parts", None)
-    return getattr(first, "_owned_by", None) if parts is None else parts.permissions
 
 
 def own_guard(guard: ZitadelGuard, permissions: ZitadelPermissions) -> None:
@@ -108,7 +102,7 @@ def _current(
         if found is not None:
             return found
         principal, session = context.principal, context.session
-        if principal is not None and context.owner is _owner(first):
+        if principal is not None and context.owner is instance_of(first):
             # A login guard only reads the session, which an earlier one did.
             if isinstance(first, ZitadelLoginGuard):
                 return ZitadelProceed(principal, session)
@@ -542,7 +536,7 @@ class ZitadelAllGuards:
             if result.kind != "proceed":
                 return result
             if principal is None and result.principal is not None:
-                owner = _owner(guard)
+                owner = instance_of(guard)
             principal = principal or result.principal
             session = session or result.session
             seen = dict(found.passed or {}) if isinstance(found, _Context) else {}

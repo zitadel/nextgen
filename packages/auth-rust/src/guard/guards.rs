@@ -43,7 +43,8 @@ impl ZitadelAllGuards {
 }
 
 /// The identity of the auth instance of a guard: its dialect is made once for each instance.
-pub(crate) fn owner_of(dialect: &dyn ZitadelDialect) -> usize {
+#[doc(hidden)]
+pub fn owner_of(dialect: &dyn ZitadelDialect) -> usize {
     std::ptr::from_ref(dialect).cast::<()>() as usize
 }
 

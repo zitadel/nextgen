@@ -41,9 +41,16 @@ def _own_route(path: str) -> bool:
 class ZitadelSessionMiddleware:
     """Opens the session of every request and keeps its cookies current."""
 
-    def __init__(self, sessions: ZitadelSessions, dialect: ZitadelDialect | None = None) -> None:
+    def __init__(
+        self,
+        sessions: ZitadelSessions,
+        dialect: ZitadelDialect | None = None,
+        *,
+        instance: object | None = None,
+    ) -> None:
         self._sessions = sessions
         self._dialect = dialect
+        self._instance = instance
 
     def handle(
         self, request: Request, next: Callable[[Request, ZitadelGuardContext], Response]
@@ -75,7 +82,7 @@ class ZitadelSessionMiddleware:
         except ZitadelAuthError:
             pass
         # A caller that a guard passed stays, so the handler gets the one that was checked.
-        checked = kept_caller(request)
+        checked = kept_caller(request, self._instance)
         if checked is not None:
             if principal is None or not same_caller(checked, principal):
                 session = None

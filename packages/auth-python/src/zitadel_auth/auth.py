@@ -246,7 +246,7 @@ class ZitadelAuth:
         ).handle
 
     def middleware(self) -> ZitadelSessionMiddleware:
-        return ZitadelSessionMiddleware(self.sessions, self.dialect)
+        return ZitadelSessionMiddleware(self.sessions, self.dialect, instance=self.permissions)
 
     def client_address(self, request: Request) -> str | None:
         found = self.options.client_address
