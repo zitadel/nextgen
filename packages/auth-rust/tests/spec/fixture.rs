@@ -43,10 +43,7 @@ impl Server {
                             .with_port(8080.tcp())
                             .with_expected_status_code(200_u16),
                     ))
-                    .with_env_var(
-                        "JSON_CONFIG",
-                        include_str!("../../../auth-testdata/navikt/config.json"),
-                    )
+                    .with_env_var("JSON_CONFIG", include_str!("navikt/config.json"))
                     .start()
                     .await
                     .expect("Docker runs the mock server")

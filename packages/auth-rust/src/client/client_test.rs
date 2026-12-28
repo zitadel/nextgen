@@ -173,7 +173,13 @@ async fn app_client_server_vectors() {
     let (_, auth, _) = setup(&["issuer.test"]);
     let new = || ZitadelMcpClient::with_client(&auth, Server::default());
     let issuer: ZitadelIssuer = ZitadelFakeIssuer::ISSUER.parse().unwrap();
-    for case in crate::vectors::cases("app_client.json", "cases") {
+    for case in json_app_client()
+        .pointer("/cases")
+        .expect("a section")
+        .as_array()
+        .expect("a list")
+        .clone()
+    {
         let listed = case["listed"].as_array().unwrap();
         let client = new()
             .app_client_servers(listed.iter().map(|s| s.as_str().unwrap()))
@@ -194,9 +200,14 @@ async fn app_client_server_vectors() {
                 );
             }
         }
-        case.passed();
     }
-    for case in crate::vectors::cases("app_client.json", "refused") {
+    for case in json_app_client()
+        .pointer("/refused")
+        .expect("a section")
+        .as_array()
+        .expect("a list")
+        .clone()
+    {
         let error = new()
             .app_client_servers([case.as_str().unwrap()])
             .err()
@@ -205,7 +216,6 @@ async fn app_client_server_vectors() {
             matches!(&error, ZitadelAuthError::ConfigInvalid { field, .. } if *field == "appClientServers"),
             "{case}: {error:?}"
         );
-        case.passed();
     }
 }
 
@@ -297,10 +307,9 @@ mod only_public_addresses_are_dialed {
     #[test]
     fn the_shared_addresses() {
         for (list, expected) in [("private", true), ("public", false)] {
-            for one in crate::vectors::cases("addresses.json", list) {
+            for one in json_addresses()[list].as_array().expect("a list").clone() {
                 let ip: IpAddr = one.as_str().unwrap().parse().unwrap();
                 assert_eq!(private(ip), expected, "{ip}");
-                one.passed();
             }
         }
     }
@@ -800,4 +809,12 @@ async fn asked_again(client: &ZitadelMcpClient<Server>) -> String {
 
 async fn asked_again_as(client: &ZitadelMcpClient<Server>, owner: &str) -> String {
     asked(client.connect(SERVER, owner).await.err().unwrap())
+}
+
+fn json_app_client() -> serde_json::Value {
+    serde_json::json!({ "cases": serde_json::Value::Array(vec![serde_json::json!({ "name": serde_json::Value::from("the listed origin"), "listed": serde_json::Value::Array(vec![serde_json::Value::from("https://mcp.example.com")]), "server": serde_json::Value::from("https://mcp.example.com/mcp"), "used": serde_json::Value::Bool(true) }), serde_json::json!({ "name": serde_json::Value::from("a trailing slash"), "listed": serde_json::Value::Array(vec![serde_json::Value::from("https://mcp.example.com/")]), "server": serde_json::Value::from("https://mcp.example.com/mcp"), "used": serde_json::Value::Bool(true) }), serde_json::json!({ "name": serde_json::Value::from("the default port"), "listed": serde_json::Value::Array(vec![serde_json::Value::from("https://mcp.example.com:443")]), "server": serde_json::Value::from("https://mcp.example.com/mcp"), "used": serde_json::Value::Bool(true) }), serde_json::json!({ "name": serde_json::Value::from("another letter case"), "listed": serde_json::Value::Array(vec![serde_json::Value::from("https://MCP.example.com")]), "server": serde_json::Value::from("https://mcp.example.com/mcp"), "used": serde_json::Value::Bool(true) }), serde_json::json!({ "name": serde_json::Value::from("a local server"), "listed": serde_json::Value::Array(vec![serde_json::Value::from("http://localhost:3000")]), "server": serde_json::Value::from("http://localhost:3000/mcp"), "used": serde_json::Value::Bool(true) }), serde_json::json!({ "name": serde_json::Value::from("an empty list"), "listed": serde_json::Value::Array(vec![]), "server": serde_json::Value::from("https://mcp.example.com/mcp"), "used": serde_json::Value::Bool(false) }), serde_json::json!({ "name": serde_json::Value::from("another host"), "listed": serde_json::Value::Array(vec![serde_json::Value::from("https://mcp.example.com")]), "server": serde_json::Value::from("https://other.example.com/mcp"), "used": serde_json::Value::Bool(false) }), serde_json::json!({ "name": serde_json::Value::from("a subdomain"), "listed": serde_json::Value::Array(vec![serde_json::Value::from("https://example.com")]), "server": serde_json::Value::from("https://mcp.example.com/mcp"), "used": serde_json::Value::Bool(false) }), serde_json::json!({ "name": serde_json::Value::from("a longer host"), "listed": serde_json::Value::Array(vec![serde_json::Value::from("https://mcp.example.com")]), "server": serde_json::Value::from("https://mcp.example.com.other.test/mcp"), "used": serde_json::Value::Bool(false) }), serde_json::json!({ "name": serde_json::Value::from("another port"), "listed": serde_json::Value::Array(vec![serde_json::Value::from("https://mcp.example.com")]), "server": serde_json::Value::from("https://mcp.example.com:8443/mcp"), "used": serde_json::Value::Bool(false) }), serde_json::json!({ "name": serde_json::Value::from("another scheme"), "listed": serde_json::Value::Array(vec![serde_json::Value::from("https://localhost:3000")]), "server": serde_json::Value::from("http://localhost:3000/mcp"), "used": serde_json::Value::Bool(false) })]), "refused": serde_json::Value::Array(vec![serde_json::Value::from(""), serde_json::Value::from("mcp.example.com"), serde_json::Value::from("http://mcp.example.com"), serde_json::Value::from("ftp://mcp.example.com"), serde_json::Value::from("https://mcp.example.com/mcp"), serde_json::Value::from("https://mcp.example.com?a=1"), serde_json::Value::from("https://mcp.example.com#a"), serde_json::Value::from("https://user@mcp.example.com"), serde_json::Value::from("https://*.example.com")]) })
+}
+
+fn json_addresses() -> serde_json::Value {
+    serde_json::json!({ "private": serde_json::Value::Array(vec![serde_json::Value::from("0.0.0.0"), serde_json::Value::from("0.1.2.3"), serde_json::Value::from("10.0.0.1"), serde_json::Value::from("100.64.0.1"), serde_json::Value::from("100.100.100.200"), serde_json::Value::from("127.0.0.1"), serde_json::Value::from("169.254.169.254"), serde_json::Value::from("172.16.0.1"), serde_json::Value::from("192.0.0.192"), serde_json::Value::from("192.0.2.1"), serde_json::Value::from("192.88.99.1"), serde_json::Value::from("192.168.1.1"), serde_json::Value::from("198.18.0.1"), serde_json::Value::from("198.19.255.1"), serde_json::Value::from("198.51.100.1"), serde_json::Value::from("203.0.113.1"), serde_json::Value::from("224.0.0.1"), serde_json::Value::from("240.0.0.1"), serde_json::Value::from("255.255.255.255"), serde_json::Value::from("::"), serde_json::Value::from("::1"), serde_json::Value::from("::127.0.0.1"), serde_json::Value::from("::ffff:127.0.0.1"), serde_json::Value::from("64:ff9b::a9fe:a9fe"), serde_json::Value::from("64:ff9b:1::a00:1"), serde_json::Value::from("100::1"), serde_json::Value::from("2001::1"), serde_json::Value::from("2001:db8::1"), serde_json::Value::from("2002:7f00:1::"), serde_json::Value::from("3fff::1"), serde_json::Value::from("fc00::1"), serde_json::Value::from("fd00::1"), serde_json::Value::from("fe80::1"), serde_json::Value::from("fec0::1"), serde_json::Value::from("ff02::1")]), "public": serde_json::Value::Array(vec![serde_json::Value::from("1.1.1.1"), serde_json::Value::from("8.8.8.8"), serde_json::Value::from("100.128.0.1"), serde_json::Value::from("193.0.0.1"), serde_json::Value::from("2001:4860:4860::8888"), serde_json::Value::from("2606:4700:4700::1111")]) })
 }

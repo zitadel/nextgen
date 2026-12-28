@@ -13,14 +13,11 @@ Supported frameworks: `tower` is built in, and axum and Actix Web have their own
 
 - A module is a folder with `mod.rs` and files of related types. Each file has its unit tests in
   `<file>_test.rs`, declared in it with `#[cfg(test)] #[path = "<file>_test.rs"]`.
-- The modules, files and test case names are those of `../auth-testdata/layout.json`, and are the
-  same in all libraries. Add a file or a unit test there first.
 - Each public type starts with `Zitadel` and is re-exported at the crate root in `src/lib.rs`.
 - Do not add a feature, a module or a type without working code behind it.
 - A test against a login server goes to `tests/it`, in the file of the area that it tests.
-- A test of what an application sees goes to `tests/spec`. The file names are the shared names in
-  `../auth-testdata/parity.json`, which `tests/parity.rs` compares. After a wanted change of the
-  public names, run `PARITY_UPDATE=1 cargo test --all-features --test parity`.
+- A test of what an application sees goes to `tests/spec`. The spec file names and the public names
+  are listed in `tests/parity.rs`; update its tables when a name changes.
 - Before a change is done, run `cargo fmt --all --check`,
   `cargo clippy --workspace --all-targets --all-features -- -D warnings`,
   `cargo clippy --no-default-features -- -D warnings` and

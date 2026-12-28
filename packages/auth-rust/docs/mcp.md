@@ -111,7 +111,7 @@ A refusal is a JSON-RPC error with code `-32001` and HTTP status 200. If the pol
 
 The endpoint checks only what the question names. In the example it checks the list, so the tool must still refuse a to-do of another list.
 
-OpenFGA answers the AuthZEN API. For a direct call to an OpenFGA server, add `.id_encoding(ZitadelIdEncoding::OpenFga)` to the decider, as above. The [to-do demo](../../auth-testdata/demo/README.md) does this.
+OpenFGA answers the AuthZEN API. For a direct call to an OpenFGA server, add `.id_encoding(ZitadelIdEncoding::OpenFga)` to the decider, as above. The [to-do example](../examples/mcp/README.md) does this.
 
 With a decider the endpoint asks the policy about each call of a caller with a token. The policy decides about a caller, so a call of an entry with a mapping needs a token and answers 401 without one. A list needs no token. A public entry without a mapping stays open.
 
@@ -159,7 +159,7 @@ A page of another origin answers 403:
 curl -i http://localhost:3002/mcp -H 'Origin: https://evil.example' -H 'Content-Type: application/json' -d '{}'
 ```
 
-The calls with a token need a login and an MCP session. `python3 todo.py` in the [demo folder](../../auth-testdata/demo/README.md) does both and prints each answer.
+The calls with a token need a login and an MCP session. `python3 todo.py` in the [demo folder](../examples/demo) does both and prints each answer.
 
 ## Production checklist
 

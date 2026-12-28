@@ -24,22 +24,8 @@
     "typecheck": {
       "command": ["cargo", "check", "--workspace", "--all-targets", "--all-features"]
     },
-    "parity": {
-      "outputs": [],
-      "command": ["cargo", "test", "--package", "zitadel-auth", "--all-features", "--test", "parity"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/auth-testdata/**"]
-    },
     "test": {
-      "outputs": ["test-output/vectors.txt"],
-      "command": [
-        "node",
-        "../auth-testdata/record.mjs",
-        "cargo",
-        "test",
-        "--workspace",
-        "--all-features"
-      ],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/auth-testdata/**"]
+      "command": ["cargo", "test", "--workspace", "--all-features"]
     }
   }
 }

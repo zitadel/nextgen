@@ -176,7 +176,6 @@ mod policy_vectors {
     use super::*;
     use crate::authzen::ZitadelCelSubset;
     use crate::policy::coaz as question_meta;
-    use crate::vectors::cases;
 
     fn strings(value: &Value) -> Vec<String> {
         value
@@ -248,7 +247,13 @@ mod policy_vectors {
 
     #[test]
     fn policy_vectors() {
-        for case in cases("policy.json", "cases") {
+        for case in json_policy()
+            .pointer("/cases")
+            .expect("a section")
+            .as_array()
+            .expect("a list")
+            .clone()
+        {
             let name = case["name"].as_str().unwrap();
             let (policy, direct) = if let Some(value) = case.get("helper") {
                 let (policy, direct) = helper(value);
@@ -266,7 +271,6 @@ mod policy_vectors {
             if let Some(direct) = direct {
                 assert_eq!(json(direct), case["meta"], "{name}");
             }
-            case.passed();
         }
     }
 
@@ -305,4 +309,8 @@ mod policy_vectors {
     fn an_empty_policy_writes_nothing() {
         assert_eq!(json(create(ZitadelPolicy::new())), json!({}));
     }
+}
+
+fn json_policy() -> serde_json::Value {
+    serde_json::json!({ "description": serde_json::Value::from("What the policy helpers put in _meta. Each helper case must equal create with the same fields."), "cases": serde_json::Value::Array(vec![serde_json::json!({ "name": serde_json::Value::from("roles"), "helper": serde_json::json!({ "roles": serde_json::Value::Array(vec![serde_json::Value::from("admin")]) }), "meta": serde_json::json!({ "com.zitadel/access": serde_json::json!({ "roles": serde_json::Value::Array(vec![serde_json::Value::from("admin")]) }) }) }), serde_json::json!({ "name": serde_json::Value::from("scopes"), "helper": serde_json::json!({ "scopes": serde_json::Value::Array(vec![serde_json::Value::from("todos:read"), serde_json::Value::from("todos:write")]) }), "meta": serde_json::json!({ "com.zitadel/access": serde_json::json!({ "scopes": serde_json::Value::Array(vec![serde_json::Value::from("todos:read"), serde_json::Value::from("todos:write")]) }) }) }), serde_json::json!({ "name": serde_json::Value::from("coaz with arg"), "helper": serde_json::json!({ "coaz": serde_json::Value::Array(vec![serde_json::Value::from("can_delete"), serde_json::Value::from("list"), serde_json::json!({ "arg": serde_json::Value::from("listId") })]) }), "meta": serde_json::json!({ "net.openid.authzen/coaz-mcp": serde_json::json!({ "evaluation": serde_json::json!({ "subject": serde_json::json!({ "type": serde_json::Value::from("identity"), "id": serde_json::Value::from("$token.sub") }), "action": serde_json::json!({ "name": serde_json::Value::from("can_delete") }), "resource": serde_json::json!({ "type": serde_json::Value::from("list"), "id": serde_json::Value::from("$params.arguments.listId") }) }) }) }) }), serde_json::json!({ "name": serde_json::Value::from("coaz with a literal ID"), "helper": serde_json::json!({ "coaz": serde_json::Value::Array(vec![serde_json::Value::from("can_read"), serde_json::Value::from("list"), serde_json::Value::from("groceries")]) }), "meta": serde_json::json!({ "net.openid.authzen/coaz-mcp": serde_json::json!({ "evaluation": serde_json::json!({ "subject": serde_json::json!({ "type": serde_json::Value::from("identity"), "id": serde_json::Value::from("$token.sub") }), "action": serde_json::json!({ "name": serde_json::Value::from("can_read") }), "resource": serde_json::json!({ "type": serde_json::Value::from("list"), "id": serde_json::Value::from("groceries") }) }) }) }) }), serde_json::json!({ "name": serde_json::Value::from("create with roles and coaz"), "create": serde_json::json!({ "roles": serde_json::Value::Array(vec![serde_json::Value::from("admin")]), "coaz": serde_json::Value::Array(vec![serde_json::json!({ "action": serde_json::Value::from("can_delete"), "resource": serde_json::json!({ "type": serde_json::Value::from("list"), "id": serde_json::json!({ "arg": serde_json::Value::from("listId") }) }) })]) }), "meta": serde_json::json!({ "com.zitadel/access": serde_json::json!({ "roles": serde_json::Value::Array(vec![serde_json::Value::from("admin")]) }), "net.openid.authzen/coaz-mcp": serde_json::json!({ "evaluation": serde_json::json!({ "subject": serde_json::json!({ "type": serde_json::Value::from("identity"), "id": serde_json::Value::from("$token.sub") }), "action": serde_json::json!({ "name": serde_json::Value::from("can_delete") }), "resource": serde_json::json!({ "type": serde_json::Value::from("list"), "id": serde_json::Value::from("$params.arguments.listId") }) }) }) }) }), serde_json::json!({ "name": serde_json::Value::from("create with context"), "create": serde_json::json!({ "coaz": serde_json::Value::Array(vec![serde_json::json!({ "action": serde_json::Value::from("can_delete"), "resource": serde_json::json!({ "type": serde_json::Value::from("list"), "id": serde_json::json!({ "arg": serde_json::Value::from("listId") }) }), "context": serde_json::json!({ "reason": serde_json::Value::from("cleanup") }) })]) }), "meta": serde_json::json!({ "net.openid.authzen/coaz-mcp": serde_json::json!({ "evaluation": serde_json::json!({ "subject": serde_json::json!({ "type": serde_json::Value::from("identity"), "id": serde_json::Value::from("$token.sub") }), "action": serde_json::json!({ "name": serde_json::Value::from("can_delete") }), "resource": serde_json::json!({ "type": serde_json::Value::from("list"), "id": serde_json::Value::from("$params.arguments.listId") }), "context": serde_json::json!({ "reason": serde_json::Value::from("cleanup") }) }) }) }) }), serde_json::json!({ "name": serde_json::Value::from("create public"), "create": serde_json::json!({ "public": serde_json::Value::Bool(true) }), "meta": serde_json::json!({ "com.zitadel/access": serde_json::json!({ "public": serde_json::Value::Bool(true) }) }) }), serde_json::json!({ "name": serde_json::Value::from("create with callers and visibility"), "create": serde_json::json!({ "scopes": serde_json::Value::Array(vec![serde_json::Value::from("a")]), "callers": serde_json::Value::Array(vec![serde_json::Value::from("user")]), "visibleToEveryone": serde_json::Value::Bool(true) }), "meta": serde_json::json!({ "com.zitadel/access": serde_json::json!({ "scopes": serde_json::Value::Array(vec![serde_json::Value::from("a")]), "callers": serde_json::Value::Array(vec![serde_json::Value::from("user")]), "visibleToEveryone": serde_json::Value::Bool(true) }) }) }), serde_json::json!({ "name": serde_json::Value::from("create with two questions"), "create": serde_json::json!({ "coaz": serde_json::Value::Array(vec![serde_json::json!({ "action": serde_json::Value::from("can_read"), "resource": serde_json::json!({ "type": serde_json::Value::from("list"), "id": serde_json::json!({ "arg": serde_json::Value::from("listId") }) }) }), serde_json::json!({ "action": serde_json::Value::from("can_delete"), "resource": serde_json::json!({ "type": serde_json::Value::from("list"), "id": serde_json::json!({ "arg": serde_json::Value::from("listId") }) }) })]) }), "meta": serde_json::json!({ "net.openid.authzen/coaz-mcp": serde_json::json!({ "subject": serde_json::json!({ "type": serde_json::Value::from("identity"), "id": serde_json::Value::from("$token.sub") }), "evaluations": serde_json::Value::Array(vec![serde_json::json!({ "action": serde_json::json!({ "name": serde_json::Value::from("can_read") }), "resource": serde_json::json!({ "type": serde_json::Value::from("list"), "id": serde_json::Value::from("$params.arguments.listId") }) }), serde_json::json!({ "action": serde_json::json!({ "name": serde_json::Value::from("can_delete") }), "resource": serde_json::json!({ "type": serde_json::Value::from("list"), "id": serde_json::Value::from("$params.arguments.listId") }) })]) }) }) }), serde_json::json!({ "name": serde_json::Value::from("create with nothing"), "create": serde_json::json!({}), "meta": serde_json::json!({}) })]) })
 }

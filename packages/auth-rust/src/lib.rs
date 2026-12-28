@@ -44,8 +44,6 @@ pub use authorize::{
     ZitadelAuthorizeStep, ZitadelIssuerStep, ZitadelPkceStep, ZitadelResourceStep,
     ZitadelStateStep,
 };
-#[cfg(test)]
-mod vectors;
 pub use authzen::{
     ZitadelAuthZenDecider, ZitadelAuthZenDeciderBuilder, ZitadelCelSubset, ZitadelEntity,
     ZitadelEvaluation, ZitadelExpressionEvaluator, ZitadelIdEncoding,
