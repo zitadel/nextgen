@@ -37,7 +37,7 @@ mod replay_guard {
     }
 
     #[tokio::test]
-    async fn a_full_cache_fails_closed() {
+    async fn fails_closed_when_the_cache_is_full() {
         let full = used().await.first_use("jti", "b", LIFE).await;
         let code = full.err().map(|e| e.code().as_str());
         assert_eq!(code, Some("store_unavailable"));
