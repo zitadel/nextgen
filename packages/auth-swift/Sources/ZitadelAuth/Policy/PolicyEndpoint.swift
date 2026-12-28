@@ -835,8 +835,9 @@ public final class ZitadelMcpEndpoint: Sendable {
                             match: match, meta: item["_meta"] ?? .null, address: key == "uri" ? name : nil,
                             names: names))
                 }
-                cursor = result["nextCursor"].flatMap { $0 == .null ? nil : $0 }
-                if cursor == nil { return out }
+                // A server can write the last cursor as `null`.
+                guard let next = result["nextCursor"], next != .null else { return out }
+                cursor = next
             }
             throw ZitadelAuthError(.serverUnavailable)
         }
