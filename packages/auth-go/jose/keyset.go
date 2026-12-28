@@ -4,8 +4,10 @@ import (
 	"context"
 	"crypto/rsa"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/url"
+	"slices"
 	"sync"
 	"time"
 
@@ -74,18 +76,19 @@ func (s *ZitadelKeySet) Keys(ctx context.Context, keyID identifier.ZitadelKeyID,
 	for {
 		s.mu.Lock()
 		found := s.match(keyID, alg)
+		exact := names(found, keyID)
 		if s.fixed {
 			s.mu.Unlock()
 			return known(found)
 		}
 		now := s.clock()
-		if len(found) > 0 && now.Sub(s.fetched) < keyRefresh {
+		if exact && now.Sub(s.fetched) < keyRefresh {
 			s.mu.Unlock()
 			return found, nil
 		}
 		if running := s.pending; running != nil {
 			s.mu.Unlock()
-			if len(found) > 0 {
+			if exact {
 				return found, nil
 			}
 			select {
@@ -102,7 +105,7 @@ func (s *ZitadelKeySet) Keys(ctx context.Context, keyID identifier.ZitadelKeyID,
 			failed, empty := s.failed, len(s.keys) == 0
 			s.mu.Unlock()
 			switch {
-			case len(found) > 0:
+			case exact:
 				return found, nil
 			// The key can be a new one that the failed fetch would have brought.
 			case failed != nil:
@@ -121,7 +124,7 @@ func (s *ZitadelKeySet) Keys(ctx context.Context, keyID identifier.ZitadelKeyID,
 		found, empty := s.match(keyID, alg), len(s.keys) == 0
 		s.mu.Unlock()
 		switch {
-		case len(found) > 0:
+		case names(found, keyID):
 			return found, nil
 		case running.err != nil:
 			return nil, running.err
@@ -159,7 +162,7 @@ func (s *ZitadelKeySet) run(ctx context.Context, running *fetch, first bool, fet
 				s.mu.Lock()
 				s.keys, s.fetched, s.tried, s.failed = keys, s.clock(), time.Time{}, nil
 				fetched = s.fetched
-				enough := keyID == "" || len(s.match(keyID, alg)) > 0
+				enough := keyID == "" || names(s.match(keyID, alg), keyID)
 				s.mu.Unlock()
 				// The shared cache can be older than the key of this token.
 				if enough {
@@ -200,11 +203,17 @@ func (s *ZitadelKeySet) Load(ctx context.Context) error {
 func (s *ZitadelKeySet) match(keyID identifier.ZitadelKeyID, alg string) []ZitadelPublicKey {
 	var out []ZitadelPublicKey
 	for _, k := range s.keys {
-		if (keyID == "" || k.KeyID == keyID) && usable(k, alg) {
+		if (keyID == "" || k.KeyID == "" || k.KeyID == keyID) && usable(k, alg) {
 			out = append(out, k)
 		}
 	}
 	return out
+}
+
+// names reports a key with the key ID itself, so that a key without one does not
+// stop the fetch of a new key.
+func names(found []ZitadelPublicKey, keyID identifier.ZitadelKeyID) bool {
+	return slices.ContainsFunc(found, func(k ZitadelPublicKey) bool { return keyID == "" || k.KeyID == keyID })
 }
 
 // usable reports a key for the algorithm. An RSA key that names none is for
@@ -248,14 +257,19 @@ func (s *ZitadelKeySet) load(ctx context.Context, fetched time.Time) (keys []Zit
 }
 
 func parseKeys(raw []byte) ([]ZitadelPublicKey, error) {
-	var set struct {
-		Keys []json.RawMessage `json:"keys"`
-	}
+	var set map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &set); err != nil {
 		return nil, err
 	}
+	var items []json.RawMessage
+	if err := json.Unmarshal(set["keys"], &items); err != nil {
+		return nil, err
+	}
+	if items == nil {
+		return nil, errors.New("not a key set")
+	}
 	var out []ZitadelPublicKey
-	for _, item := range set.Keys {
+	for _, item := range items {
 		// A key of an unknown type is skipped, so new types do not break old ones.
 		var members map[string]any
 		if json.Unmarshal(item, &members) != nil || members["use"] == "enc" {
@@ -265,7 +279,10 @@ func parseKeys(raw []byte) ([]ZitadelPublicKey, error) {
 		if !ok {
 			continue
 		}
-		alg, _ := members["alg"].(string)
+		alg, text := members["alg"].(string)
+		if members["alg"] != nil && (!text || alg == "") {
+			continue
+		}
 		kid, _ := members["kid"].(string)
 		out = append(out, ZitadelPublicKey{Key: public, Algorithm: alg, KeyID: identifier.ZitadelKeyID(kid)})
 	}

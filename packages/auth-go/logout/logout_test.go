@@ -1,6 +1,7 @@
 package logout_test
 
 import (
+	"bytes"
 	"context"
 	"crypto"
 	"crypto/rand"
@@ -9,6 +10,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"go.zitadel.com/auth/config"
+	"log/slog"
 	"math/big"
 	"net/http"
 	"net/http/httptest"
@@ -327,7 +329,8 @@ func TestLogoutVectors(t *testing.T) {
 		t.Fatal(err)
 	}
 	clock := func() time.Time { return time.Unix(v.Now, 0) }
-	services := port.ZitadelServices{Clock: clock, HTTPClient: server.Client()}.WithDefaults()
+	var logs bytes.Buffer
+	services := port.ZitadelServices{Clock: clock, HTTPClient: server.Client(), Logger: slog.New(slog.NewTextHandler(&logs, nil))}.WithDefaults()
 	source := func(context.Context) (metadata.ZitadelServerMetadata, error) {
 		return metadata.ZitadelServerMetadata{Issuer: v.Issuer}, nil
 	}
@@ -411,6 +414,31 @@ func TestLogoutVectors(t *testing.T) {
 			Token:    signedWith(t, keys.other, `{"alg":"RS256","kid":"rsa-1","typ":"logout+jwt"}`, `{"aud":"app","events":{"http://schemas.openid.net/event/backchannel-logout":{}},"exp":1800000120,"iat":1800000000,"iss":"https://zitadel.example.com","jti":"k","sid":"s1"}`),
 			Accepted: false,
 		},
+		{
+			Name:     "type with the application prefix",
+			Token:    keys.sign(t, `{"alg":"RS256","kid":"rsa-1","typ":"application/logout+jwt"}`, `{"aud":"app","events":{"http://schemas.openid.net/event/backchannel-logout":{}},"exp":1800000120,"iat":1800000000,"iss":"https://zitadel.example.com","jti":"l","sid":"s1"}`),
+			Accepted: true,
+		},
+		{
+			Name:     "empty type",
+			Token:    keys.sign(t, `{"alg":"RS256","kid":"rsa-1","typ":""}`, `{"aud":"app","events":{"http://schemas.openid.net/event/backchannel-logout":{}},"exp":1800000120,"iat":1800000000,"iss":"https://zitadel.example.com","jti":"m","sid":"s1"}`),
+			Accepted: false,
+		},
+		{
+			Name:     "type that is a number",
+			Token:    keys.sign(t, `{"alg":"RS256","kid":"rsa-1","typ":5}`, `{"aud":"app","events":{"http://schemas.openid.net/event/backchannel-logout":{}},"exp":1800000120,"iat":1800000000,"iss":"https://zitadel.example.com","jti":"n","sid":"s1"}`),
+			Accepted: false,
+		},
+		{
+			Name:     "type that is null",
+			Token:    keys.sign(t, `{"alg":"RS256","kid":"rsa-1","typ":null}`, `{"aud":"app","events":{"http://schemas.openid.net/event/backchannel-logout":{}},"exp":1800000120,"iat":1800000000,"iss":"https://zitadel.example.com","jti":"o","sid":"s1"}`),
+			Accepted: false,
+		},
+		{
+			Name:     "empty token ID",
+			Token:    keys.sign(t, `{"alg":"RS256","kid":"rsa-1","typ":"logout+jwt"}`, `{"aud":"app","events":{"http://schemas.openid.net/event/backchannel-logout":{}},"exp":1800000120,"iat":1800000000,"iss":"https://zitadel.example.com","jti":"","sid":"s1"}`),
+			Accepted: false,
+		},
 	} {
 		t.Run(c.Name, func(t *testing.T) {
 			w := httptest.NewRecorder()
@@ -420,6 +448,15 @@ func TestLogoutVectors(t *testing.T) {
 			}
 		})
 	}
+	t.Run("a repeated message is proof_repeated", func(t *testing.T) {
+		message := keys.sign(t, `{"alg":"RS256","kid":"rsa-1","typ":"logout+jwt"}`, `{"aud":"app","events":{"http://schemas.openid.net/event/backchannel-logout":{}},"exp":1800000120,"iat":1800000000,"iss":"https://zitadel.example.com","jti":"r","sid":"s1"}`)
+		receiver.ServeHTTP(httptest.NewRecorder(), post(message))
+		logs.Reset()
+		receiver.ServeHTTP(httptest.NewRecorder(), post(message))
+		if !strings.Contains(logs.String(), string(failure.CodeProofRepeated)) {
+			t.Error(logs.String())
+		}
+	})
 }
 
 func TestAHostedLogoutClearsTheCookieWhenTheServerIsDown(t *testing.T) {

@@ -128,13 +128,42 @@ func canonicalTarget(u *url.URL) string {
 	case "http":
 		host = strings.TrimSuffix(host, ":80")
 	}
-	segments := strings.Split(u.EscapedPath(), "/")
+	segments := withoutDots(strings.Split(u.EscapedPath(), "/"))
 	for i, segment := range segments {
 		if decoded, err := url.PathUnescape(segment); err == nil {
 			segments[i] = url.PathEscape(decoded)
 		}
 	}
 	return scheme + "://" + host + cmp.Or(strings.Join(segments, "/"), "/")
+}
+
+// withoutDots resolves the "." and ".." segments of a path, also escaped ones
+// (RFC 3986 5.2.4).
+func withoutDots(segments []string) []string {
+	out := make([]string, 0, len(segments))
+	for i, segment := range segments {
+		switch strings.ReplaceAll(strings.ToLower(segment), "%2e", ".") {
+		case ".":
+		case "..":
+			if len(out) > 1 {
+				out = out[:len(out)-1]
+			}
+		default:
+			out = append(out, segment)
+			continue
+		}
+		if i == len(segments)-1 {
+			out = append(out, "")
+		}
+	}
+	return out
+}
+
+// parseTarget reads an address as a browser does: without the white space
+// around it and with a backslash as a slash.
+func parseTarget(address string) (*url.URL, error) {
+	trimmed := strings.TrimFunc(address, func(r rune) bool { return r <= ' ' })
+	return url.Parse(strings.NewReplacer("\t", "", "\r", "", "\n", "", `\`, "/").Replace(trimmed))
 }
 
 // ZitadelDPoPChecker checks DPoP proofs (RFC 9449 4.3).
@@ -229,6 +258,20 @@ func publicKey(header any) (crypto.PublicKey, bool) {
 	return jwk.Parse(members)
 }
 
+// givenThumbprint is the fingerprint of the members as the proof writes them,
+// so that a number with leading zeros keeps its own.
+func givenThumbprint(key crypto.PublicKey, header any) (string, error) {
+	members, ok := jwk.Members(key)
+	given, isObject := header.(map[string]any)
+	if !ok || !isObject {
+		return "", refuseDPoP(failure.CodeProofInvalid, dpopInvalidProof)
+	}
+	for name := range members {
+		members[name] = given[name]
+	}
+	return jwk.Thumbprint(members)
+}
+
 // Check checks the proof of a request whose URL is the public address of the
 // resource, and whose token was sent with the DPoP scheme. The claims are those
 // of the checked token, which must name the key of the proof in cnf.jkt.
@@ -259,7 +302,7 @@ func (c *ZitadelDPoPChecker) Check(r *http.Request, claims jose.ZitadelClaims) (
 	}
 
 	// The request that it was made for.
-	htu, err := url.Parse(parsed.Claims.String("htu"))
+	htu, err := parseTarget(parsed.Claims.String("htu"))
 	if parsed.Claims.String("htm") != r.Method || err != nil || htu.User != nil || r.URL.Host == "" ||
 		canonicalTarget(htu) != canonicalTarget(r.URL) {
 		return nil, badProof
@@ -278,12 +321,12 @@ func (c *ZitadelDPoPChecker) Check(r *http.Request, claims jose.ZitadelClaims) (
 	}
 
 	// The binding of the token.
-	thumbprint, err := jose.Thumbprint(jose.ZitadelPublicKey{Key: key})
+	thumbprint, err := givenThumbprint(key, parsed.Header["jwk"])
 	if err != nil {
 		return nil, badProof
 	}
 	cnf, _ := claims["cnf"].(map[string]any)
-	if want, _ := cnf["jkt"].(string); want == "" || want != string(thumbprint) {
+	if want, _ := cnf["jkt"].(string); want == "" || want != thumbprint {
 		return nil, refuseDPoP(failure.CodeProofInvalid, dpopInvalidToken)
 	}
 
@@ -295,7 +338,7 @@ func (c *ZitadelDPoPChecker) Check(r *http.Request, claims jose.ZitadelClaims) (
 	// Last, so that only a proof that holds is used up. The entry must outlive
 	// the last moment at which the proof is fresh.
 	ttl := time.Duration((iat-seconds)*float64(time.Second)) + c.window + time.Second
-	first, err := c.replay.First(r.Context(), "dpop", string(thumbprint)+"."+id, ttl)
+	first, err := c.replay.First(r.Context(), "dpop", thumbprint+"."+id, ttl)
 	if err != nil {
 		return nil, err
 	}

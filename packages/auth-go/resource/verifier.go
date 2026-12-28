@@ -20,6 +20,9 @@ import (
 	"go.zitadel.com/auth/telemetry"
 )
 
+// introspectionSkew is how many seconds the start of a token can lie ahead.
+const introspectionSkew = 60
+
 func invalid() error { return failure.New(failure.CodeTokenInvalid) }
 
 // ZitadelLocalVerifier checks a signed access token without a call to ZITADEL
@@ -50,7 +53,11 @@ func NewLocalVerifierFrom(keys func(context.Context) (*jose.ZitadelKeySet, error
 // token. ZITADEL v4 writes the type JWT, so an ID or logout token is told apart
 // by its claims.
 func accessType(token jose.ZitadelJWT, want string) bool {
-	typ := strings.TrimPrefix(strings.ToLower(token.Header.String("typ")), "application/")
+	name, text := token.Header["typ"].(string)
+	if _, found := token.Header["typ"]; found && !text {
+		return false
+	}
+	typ := strings.TrimPrefix(strings.ToLower(name), "application/")
 	if want != "" {
 		return typ == strings.TrimPrefix(strings.ToLower(want), "application/")
 	}
@@ -91,6 +98,9 @@ func (v *ZitadelLocalVerifier) Verify(ctx context.Context, token credential.Zita
 	if !accessType(parsed, want.TokenType) {
 		return none, invalid()
 	}
+	if err := parsed.CheckHeader(v.algorithms); err != nil {
+		return none, err
+	}
 	keys, err := v.keys(ctx)
 	if err != nil {
 		return none, err
@@ -102,10 +112,10 @@ func (v *ZitadelLocalVerifier) Verify(ctx context.Context, token credential.Zita
 	if !slices.ContainsFunc(found, func(k jose.ZitadelPublicKey) bool { return parsed.Verify(k, v.algorithms) == nil }) {
 		return none, invalid()
 	}
-	if err := want.Match(parsed.Claims); err != nil {
+	if err := parsed.Claims.CheckTime(v.clock(), v.leeway); err != nil {
 		return none, err
 	}
-	if err := parsed.Claims.CheckTime(v.clock(), v.leeway); err != nil {
+	if err := want.Match(parsed.Claims); err != nil {
 		return none, err
 	}
 	return v.dialect.Principal(parsed.Claims, token)
@@ -117,13 +127,12 @@ type ZitadelRemoteVerifier struct {
 	dialect  dialect.ZitadelDialect
 	services port.ZitadelServices
 	cacheFor time.Duration
-	leeway   time.Duration
 }
 
 // NewRemoteVerifier needs the token client. With cacheFor above zero an answer
 // is used again for that long, so a revoked token stays valid that long.
-func NewRemoteVerifier(client *grant.ZitadelTokenClient, d dialect.ZitadelDialect, services port.ZitadelServices, cacheFor, leeway time.Duration) *ZitadelRemoteVerifier {
-	return &ZitadelRemoteVerifier{client: client, dialect: d, services: services, cacheFor: cacheFor, leeway: leeway}
+func NewRemoteVerifier(client *grant.ZitadelTokenClient, d dialect.ZitadelDialect, services port.ZitadelServices, cacheFor time.Duration) *ZitadelRemoteVerifier {
+	return &ZitadelRemoteVerifier{client: client, dialect: d, services: services, cacheFor: cacheFor}
 }
 
 // Verify asks the introspection endpoint. The token type of the expectation is
@@ -150,10 +159,15 @@ func (v *ZitadelRemoteVerifier) Verify(ctx context.Context, token credential.Zit
 		return principal, failure.New(failure.CodeTokenInvalid)
 	}
 	// The answer must name its issuer and expiry, as a signed token does.
-	if err := want.Match(claims); err != nil {
-		return principal, err
+	now := float64(v.services.Clock().UnixNano()) / float64(time.Second)
+	expires, hasExpiry := claims["exp"].(float64)
+	if starts, ok := claims["nbf"].(float64); !hasExpiry || ok && starts > now+introspectionSkew {
+		return principal, invalid()
 	}
-	if err := claims.CheckTime(v.services.Clock(), v.leeway); err != nil {
+	if expires <= now {
+		return principal, failure.New(failure.CodeTokenExpired)
+	}
+	if err := want.Match(claims); err != nil {
 		return principal, err
 	}
 	return v.dialect.Principal(claims, token)

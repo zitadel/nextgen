@@ -164,23 +164,29 @@ func (v *ZitadelWebhookVerifier) Verify(r *http.Request) ([]byte, error) {
 // open decrypts the body and checks the signed token inside. The reason of a
 // failure is not told to the caller.
 func (v *ZitadelWebhookVerifier) open(ctx context.Context, body []byte) ([]byte, error) {
-	inner, err := v.decrypter.Decrypt(ctx, bytes.TrimSpace(body))
-	if err != nil {
+	if bytes.ContainsAny(body, " \t\r\n") {
 		return nil, invalid()
 	}
-	token, err := jose.Parse(string(inner))
+	inner, err := v.decrypter.Decrypt(ctx, body)
 	if err != nil {
+		return nil, refusal(err)
+	}
+	token, err := jose.Parse(string(inner))
+	if err != nil || token.CheckHeader(jose.StandardAlgorithms()) != nil {
 		return nil, invalid()
 	}
 	keys, err := v.keys(ctx)
 	if err != nil {
-		return nil, err
+		return nil, refusal(err)
 	}
 	found, err := keys.Keys(ctx, identifier.ZitadelKeyID(token.Header.String("kid")), token.Header.String("alg"))
 	if err != nil {
-		return nil, err
+		return nil, refusal(err)
 	}
 	if !slices.ContainsFunc(found, func(k jose.ZitadelPublicKey) bool { return token.Verify(k, jose.StandardAlgorithms()) == nil }) {
+		return nil, invalid()
+	}
+	if err := token.Claims.CheckOptionalTime(v.clock(), time.Minute); err != nil {
 		return nil, invalid()
 	}
 	out, err := json.Marshal(token.Claims)
@@ -188,4 +194,12 @@ func (v *ZitadelWebhookVerifier) open(ctx context.Context, body []byte) ([]byte,
 		return nil, invalid()
 	}
 	return out, nil
+}
+
+// refusal hides why a body was refused, but not that the check can work later.
+func refusal(err error) error {
+	if failure.CodeOf(err).Temporary() {
+		return err
+	}
+	return invalid()
 }

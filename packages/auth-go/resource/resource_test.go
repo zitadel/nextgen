@@ -63,7 +63,7 @@ func newApp(t *testing.T) app {
 	return app{issuer: issuer, clock: clock, parts: resource.ZitadelResourceParts{
 		Issuer: cfg.Issuer, Local: local,
 		Remote: func(d time.Duration) dialect.ZitadelTokenVerifier {
-			return resource.NewRemoteVerifier(tokens, dialect.NewV4(), services, d, time.Minute)
+			return resource.NewRemoteVerifier(tokens, dialect.NewV4(), services, d)
 		},
 	}}
 }

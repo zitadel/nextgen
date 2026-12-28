@@ -8,7 +8,9 @@ import (
 	"crypto/ed25519"
 	"crypto/elliptic"
 	"crypto/rsa"
+	"crypto/sha256"
 	"encoding/base64"
+	"encoding/json"
 	"math"
 	"math/big"
 	"strings"
@@ -105,4 +107,15 @@ func Members(key crypto.PublicKey) (map[string]any, bool) {
 		return map[string]any{"kty": "OKP", "crv": "Ed25519", "x": text(public)}, len(public) == ed25519.PublicKeySize
 	}
 	return nil, false
+}
+
+// Thumbprint returns the SHA-256 fingerprint of the required members as they
+// are given (RFC 7638).
+func Thumbprint(members map[string]any) (string, error) {
+	canonical, err := json.Marshal(members)
+	if err != nil {
+		return "", err
+	}
+	sum := sha256.Sum256(canonical)
+	return base64.RawURLEncoding.EncodeToString(sum[:]), nil
 }

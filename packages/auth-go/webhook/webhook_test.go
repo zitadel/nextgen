@@ -19,6 +19,7 @@ import (
 
 	"go.zitadel.com/auth/credential"
 	"go.zitadel.com/auth/failure"
+	"go.zitadel.com/auth/identifier"
 	"go.zitadel.com/auth/jose"
 	"go.zitadel.com/auth/port"
 	"go.zitadel.com/auth/proof"
@@ -143,6 +144,14 @@ func TestEncryptedBody(t *testing.T) {
 	keys := func(context.Context) (*jose.ZitadelKeySet, error) {
 		return jose.NewFixedKeySet(signer.PublicKey()), nil
 	}
+	signed := func(kid identifier.ZitadelKeyID, claims map[string]any) string {
+		other, _ := jose.FromCryptoSigner(ec, jose.ES256, kid)
+		token, err := jose.Sign(t.Context(), other, nil, claims)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return token
+	}
 	for name, c := range map[string]struct {
 		inner, body string
 		ok          bool
@@ -150,15 +159,20 @@ func TestEncryptedBody(t *testing.T) {
 		"opened":        {inner, "a.b.c.d.e", true},
 		"not encrypted": {inner, `{"user":"ada"}`, false},
 		"cannot open":   {inner, "x.y.z.w.v", false},
-		"not signed":    {`{"user":"ada"}`, "a.b.c.d.e", false},
-		"bad signature": {inner[:len(inner)-4] + "AAAA", "a.b.c.d.e", false},
+
+		"an inner token that expired":           {signed("k", map[string]any{"exp": 100}), "a.b.c.d.e", false},
+		"an inner token that is not yet valid":  {signed("k", map[string]any{"nbf": 5000}), "a.b.c.d.e", false},
+		"an inner token with an unknown key ID": {signed("x", map[string]any{"user": "ada"}), "a.b.c.d.e", false},
+		"white space around the encrypted body": {inner, "a.b.c.d.e\n", false},
+		"not signed":                            {`{"user":"ada"}`, "a.b.c.d.e", false},
+		"bad signature":                         {inner[:len(inner)-4] + "AAAA", "a.b.c.d.e", false},
 	} {
 		v, err := webhook.NewVerifier(key, clock, webhook.WithDecrypter(opens(c.inner)), webhook.WithIssuerKeys(keys))
 		if err != nil {
 			t.Fatal(err)
 		}
 		body, err := v.Verify(call("signing", c.body, now))
-		if (err == nil) != c.ok || c.ok && string(body) != `{"user":"ada"}` {
+		if (err == nil) != c.ok || c.ok && string(body) != `{"user":"ada"}` || err != nil && !errors.Is(err, failure.CodeWebhookInvalid) {
 			t.Error(name, string(body), err)
 		}
 	}

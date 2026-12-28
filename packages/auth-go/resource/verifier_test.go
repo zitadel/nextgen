@@ -343,6 +343,31 @@ func TestJWTVectors(t *testing.T) {
 			Token: keys.sign(t, `{"alg":"ES256","kid":"ec-strict","typ":"at+jwt"}`, "{\"aud\":[\"https://api.example.com\"],\"client_id\":\"app\",\"exp\":1800003600,\"iat\":1800000000,\"iss\":\"https://zitadel.example.com\",\"jti\":\"j1\",\"sub\":\"ada\",\"x\":\"\xff\"}"),
 			Error: "token_invalid",
 		},
+		{
+			Name:  "expired and wrong audience",
+			Token: keys.sign(t, `{"alg":"ES256","kid":"ec-strict","typ":"at+jwt"}`, `{"aud":["https://other.example.com"],"client_id":"app","exp":1799996400,"iat":1800000000,"iss":"https://zitadel.example.com","jti":"j1","sub":"ada"}`),
+			Error: "token_expired",
+		},
+		{
+			Name:  "typ that is a number",
+			Token: keys.sign(t, `{"alg":"ES256","kid":"ec-strict","typ":5}`, `{"aud":["https://api.example.com"],"client_id":"app","exp":1800003600,"iat":1800000000,"iss":"https://zitadel.example.com","jti":"j1","sub":"ada"}`),
+			Error: "token_invalid",
+		},
+		{
+			Name:  "typ that is a list",
+			Token: keys.sign(t, `{"alg":"ES256","kid":"ec-strict","typ":["at+jwt"]}`, `{"aud":["https://api.example.com"],"client_id":"app","exp":1800003600,"iat":1800000000,"iss":"https://zitadel.example.com","jti":"j1","sub":"ada"}`),
+			Error: "token_invalid",
+		},
+		{
+			Name:  "empty kid",
+			Token: keys.sign(t, `{"alg":"ES256","kid":"","typ":"at+jwt"}`, `{"aud":["https://api.example.com"],"client_id":"app","exp":1800003600,"iat":1800000000,"iss":"https://zitadel.example.com","jti":"j1","sub":"ada"}`),
+			Error: "token_invalid",
+		},
+		{
+			Name:  "empty token ID",
+			Token: keys.sign(t, `{"alg":"ES256","kid":"ec-strict","typ":"JWT"}`, `{"aud":["https://api.example.com"],"client_id":"app","exp":1800003600,"iat":1800000000,"iss":"https://zitadel.example.com","jti":"","sub":"ada"}`),
+			Error: "token_invalid",
+		},
 	} {
 		t.Run(c.Name, func(t *testing.T) {
 			token, err := credential.NewAccessToken(c.Token)
@@ -386,19 +411,22 @@ func TestIntrospectionNeedsExpiryIssuerAndStart(t *testing.T) {
 	now := float64(time.Now().Unix())
 	good := map[string]any{"active": true, "iss": server.URL, "aud": api, "sub": "u", "auth_time": now, "exp": now + 3600}
 	for name, change := range map[string]func(map[string]any){
-		"":            func(map[string]any) {},
-		"no expiry":   func(c map[string]any) { delete(c, "exp") },
-		"no issuer":   func(c map[string]any) { delete(c, "iss") },
-		"not yet":     func(c map[string]any) { c["nbf"] = now + 3600 },
-		"text expiry": func(c map[string]any) { c["exp"] = "never" },
-		"refresh":     func(c map[string]any) { c["token_type"] = "refresh_token" },
+		"":             func(map[string]any) {},
+		"no expiry":    func(c map[string]any) { delete(c, "exp") },
+		"no issuer":    func(c map[string]any) { delete(c, "iss") },
+		"not yet":      func(c map[string]any) { c["nbf"] = now + 3600 },
+		"text expiry":  func(c map[string]any) { c["exp"] = "never" },
+		"later issued": func(c map[string]any) { c["iat"] = now + 3600 },
+		"text start":   func(c map[string]any) { c["nbf"] = "never" },
+		"just expired": func(c map[string]any) { c["exp"] = now - 30 },
+		"refresh":      func(c map[string]any) { c["token_type"] = "refresh_token" },
 	} {
 		mu.Lock()
 		answer = maps.Clone(good)
 		change(answer)
 		mu.Unlock()
 		token, _ := credential.NewAccessToken("opaque" + strings.ReplaceAll(name, " ", "-"))
-		if _, err := protected.Verify(t.Context(), token); (err == nil) != (name == "") {
+		if _, err := protected.Verify(t.Context(), token); (err == nil) != (name == "" || name == "later issued" || name == "text start") {
 			t.Error(name, err)
 		}
 	}
