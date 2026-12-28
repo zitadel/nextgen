@@ -181,12 +181,32 @@ private func unusable() throws -> [ZitadelJSON] {
     var jwk = try zitadelFakeSigner().publicKey().jwk
     jwk["use"] = "enc"
     let new = ZitadelJSON.object(ZitadelJSONObject([("kty", .string("new"))]))
-    return [["keys": []], [:], ["keys": [.object(jwk), new]]]
+    let signOnly = try withOps("no", "sign")
+    return [["keys": []], [:], ["keys": [.object(jwk), new]], ["keys": [signOnly]]]
+}
+
+private func withOps(_ kid: String, _ operation: String?) throws -> ZitadelJSON {
+    var jwk = try zitadelFakeSigner().publicKey().jwk
+    jwk["key_ops"] = operation.map { .array([.string($0)]) }
+    jwk["kid"] = .string(kid)
+    return .object(jwk)
 }
 
 @Suite private struct KeySetAnswerWithoutAUsableKey {
     private let address = "https://f.example/keys"
     private let cacheKey = "zitadel:keys:https://f.example/keys"
+
+    @Test func skipsAKeyWhoseKeyOpsLacksVerify() async throws {
+        let server = try Server()
+        let keys = ZitadelJSON.array([
+            try withOps("no", "sign"),
+            try withOps("yes", "verify"),
+            try withOps("plain", nil),
+        ])
+        await server.answer(.json(["keys": keys]))
+        let set = ZitadelKeySet(url: address, services: services(server))
+        #expect(try await set.keys().compactMap(\.keyId?.value) == ["yes", "plain"])
+    }
 
     @Test func keepsTheKeysAndTheSharedCache() async throws {
         for body in try unusable() {

@@ -321,6 +321,12 @@ impl ZitadelKeySet {
 fn parse_keys(keys: &[Value]) -> Vec<ZitadelPublicKey> {
     keys.iter()
         .filter(|jwk| jwk.get("use").and_then(Value::as_str) != Some("enc"))
+        .filter(|jwk| {
+            jwk.get("key_ops").is_none_or(|ops| {
+                ops.as_array()
+                    .is_some_and(|ops| ops.iter().any(|op| op == "verify"))
+            })
+        })
         .filter_map(|jwk| ZitadelPublicKey::from_jwk(jwk).ok())
         .collect()
 }

@@ -12,6 +12,7 @@ use Zitadel\Auth\Failure\ZitadelTokenInvalidException;
 use Zitadel\Auth\Identifier\ZitadelKeyId;
 use Zitadel\Auth\Jose\ZitadelKeySet;
 use Zitadel\Auth\Jose\ZitadelPemSigner;
+use Zitadel\Auth\Jose\ZitadelPublicKey;
 use Zitadel\Auth\Jose\ZitadelStandardAlgorithms;
 use Zitadel\Auth\Metadata\ZitadelDiscovery;
 use Zitadel\Auth\Port\ZitadelCacheInterface;
@@ -182,6 +183,7 @@ final class KeysetTest extends AuthTestCase
         yield 'no keys' => [['keys' => []]];
         yield 'an empty object' => [[]];
         yield 'only keys that are skipped' => [['keys' => [['kty' => 'EC', 'use' => 'enc'], ['kty' => 'new']]]];
+        yield 'only a key that must not verify' => [['keys' => [['kty' => 'EC', 'crv' => 'P-256', 'key_ops' => ['sign']]]]];
     }
 
     /** @param array<string, mixed> $body */
@@ -316,6 +318,21 @@ final class KeysetTest extends AuthTestCase
         $id = $this->issuer->signer->publicKey()->keyId;
 
         self::assertSame($id?->value, $keys->key($id)->keyId?->value);
+    }
+
+    public function testAKeyWhoseKeyOpsLacksVerifyIsSkipped(): void
+    {
+        $jwk = $this->issuer->signer->publicKey()->toJwk();
+        unset($jwk['key_ops']);
+        $this->issuer->answer('/keys', ['keys' => [
+            [...$jwk, 'kid' => 'no', 'key_ops' => ['sign']],
+            [...$jwk, 'kid' => 'yes', 'key_ops' => ['verify']],
+            [...$jwk, 'kid' => 'plain'],
+        ]]);
+
+        $ids = array_map(static fn(ZitadelPublicKey $key): ?string => $key->keyId?->value, $this->keys()->keys(null));
+
+        self::assertSame(['yes', 'plain'], $ids);
     }
 
     public function testAChangedKeysAddressKeepsTheOldKeysUntilTheNewOneServes(): void

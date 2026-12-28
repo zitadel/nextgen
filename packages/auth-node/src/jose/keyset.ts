@@ -162,7 +162,9 @@ function publicKeys(text: string): readonly ZitadelPublicKey[] {
             : jwk.crv === "Ed25519"
               ? "EdDSA"
               : undefined);
-    return name === undefined || jwk.use === "enc"
+    const ops: unknown = jwk.key_ops;
+    const verifies = ops === undefined || (Array.isArray(ops) && ops.includes("verify"));
+    return name === undefined || jwk.use === "enc" || !verifies
       ? []
       : [{ jwk, algorithm: name, keyId: jwk.kid ? ZitadelKeyId.from(jwk.kid) : undefined }];
   });

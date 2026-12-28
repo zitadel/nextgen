@@ -103,7 +103,8 @@ public actor ZitadelKeySet {
                     name = ["P-256": "ES256", "P-384": "ES384", "Ed25519": "EdDSA"][jwk["crv"]?.string ?? ""]
                 }
             }
-            guard let name, jwk["use"]?.string != "enc" else { return nil }
+            let verifies = jwk["key_ops"].map { $0.array?.contains { $0.string == "verify" } == true } ?? true
+            guard let name, jwk["use"]?.string != "enc", verifies else { return nil }
             let kid = jwk["kid"]?.string.flatMap { try? ZitadelKeyId($0) }
             return ZitadelPublicKey(jwk: jwk, algorithm: name, keyId: kid)
         }
