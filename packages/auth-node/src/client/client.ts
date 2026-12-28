@@ -83,6 +83,10 @@ export interface ZitadelMcpClientOptions {
    * own machine only. Default: none. It does not apply to `registrations`.
    */
   readonly appClientServers?: readonly string[] | undefined;
+  /**
+   * Keeps the tokens. A store of your own needs the `secrets` of the
+   * configuration, which seal its values. Default: the memory of the process.
+   */
   readonly store?: ZitadelTokenStore | undefined;
   readonly redirectUrl?: string | undefined;
   /**
@@ -152,7 +156,8 @@ export class ZitadelMcpClient {
     const redirectUrl = options.redirectUrl ?? auth.config.redirectUrl;
     const url = URL.parse(redirectUrl ?? "");
     const local = url !== null && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
-    if (redirectUrl === undefined || url === null || (url.protocol !== "https:" && !local)) {
+    const refused = url === null || (url.protocol !== "https:" && !local);
+    if (redirectUrl === undefined || refused || redirectUrl.includes("#")) {
       throw new ZitadelAuthError("config_invalid", { field: "redirectUrl" });
     }
     if (options.registrations?.length === 0) {
@@ -161,6 +166,12 @@ export class ZitadelMcpClient {
     this.#appClientServers = new Set((options.appClientServers ?? []).map(serverOrigin));
     if (options.store === undefined) {
       warn(new ZitadelAuthError("config_invalid", { field: "store" }));
+    } else if (
+      !auth.config.secrets?.length &&
+      !(options.store instanceof ZitadelMemoryTokenStore)
+    ) {
+      // Nobody else could open what this process seals with its own key.
+      throw new ZitadelAuthError("config_invalid", { field: "secrets" });
     }
     this.#auth = auth;
     this.#options = options;
