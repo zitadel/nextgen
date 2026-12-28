@@ -548,8 +548,10 @@ public sealed partial class ZitadelMcpEndpoint : IListSource
         return Refused(response, refuse.Code);
     }
 
-    private HttpResponseMessage Unavailable(string code) =>
-        Response(ZitadelRefuse.Of(503, code, headers: new Dictionary<string, string> { ["retry-after"] = "5" }));
+    private HttpResponseMessage Unavailable(string code) => RetryLater(503, code);
+
+    private HttpResponseMessage RetryLater(int status, string code) =>
+        Response(ZitadelRefuse.Of(status, code, headers: new Dictionary<string, string> { ["retry-after"] = "5" }));
 
     private HttpResponseMessage Refuse(int status, string code, ZitadelChallenge? values = null, string scheme = "", bool bound = false)
     {
@@ -584,7 +586,7 @@ public sealed partial class ZitadelMcpEndpoint : IListSource
         var (headers, refusal) = await Binding.CheckAsync(seen, _options.ResourceUrl.Value, scheme, principal.Claims, _proofs, cancellationToken).ConfigureAwait(false);
         foreach (var (name, value) in headers) added[name] = value;
         if (refusal is null) return null;
-        return refusal.Status == 503 ? Unavailable(refusal.Code) : Refuse(401, refusal.Code, new() { Error = refusal.Name }, scheme);
+        return refusal.Status != 401 ? RetryLater(refusal.Status, refusal.Code) : Refuse(401, refusal.Code, new() { Error = refusal.Name }, scheme);
     }
 
     private static (string List, JsonNode? Name)? EntryOf(string method, JsonObject parameters) => method switch
