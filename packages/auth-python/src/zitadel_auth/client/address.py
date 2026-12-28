@@ -6,10 +6,17 @@ import http.client
 import ipaddress
 import socket
 import ssl
+import time
 from urllib.parse import urlsplit
 
 from zitadel_auth.failure.failure import ZitadelAuthError
-from zitadel_auth.port.web import MAX_ANSWER, Headers, Request, Response
+from zitadel_auth.port.web import (
+    MAX_ANSWER,
+    Headers,
+    Request,
+    Response,
+    _BoundedHttpsConnection,
+)
 
 _PRIVATE_4 = tuple(
     ipaddress.ip_network(block)
@@ -52,17 +59,15 @@ def resolve_host(host: str) -> list[str]:
     return [str(found[4][0]) for found in socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)]
 
 
-class _Pinned(http.client.HTTPSConnection):
+class _Pinned(_BoundedHttpsConnection):
     """Connects to the address that was checked, with the TLS name of the host."""
 
     def __init__(self, host: str, port: int, address: str, timeout: float) -> None:
-        self._tls = ssl.create_default_context()
-        super().__init__(host, port, timeout=timeout, context=self._tls)
-        self._address = address
-
-    def connect(self) -> None:
-        sock = socket.create_connection((self._address, self.port), self.timeout)
-        self.sock = self._tls.wrap_socket(sock, server_hostname=self.host)
+        deadline = time.monotonic() + timeout
+        context = ssl.create_default_context()
+        super().__init__(host, port, context=context, deadline=deadline)
+        dial = self._create_connection
+        self._create_connection = lambda _, *more: dial((address, port), *more)
 
 
 def checked_transport(request: Request, timeout: float) -> Response:
