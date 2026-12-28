@@ -190,6 +190,14 @@ describe("project detail on a deployment with cells", () => {
     expect(screen.getByText("Platform region, eu1 (EU)")).toBeInTheDocument();
   });
 
+  it("says it in one row when the project is in the platform's region", async () => {
+    inACell([{ id: "us1", jurisdiction: "us", platform: true }]);
+    await renderDetail(scopedPath("/project", CELL_PROJECT_ID));
+
+    expect(await screen.findByText("Region, us1 (US)")).toBeInTheDocument();
+    expect(screen.queryByText(/^(Project|Platform) region/)).not.toBeInTheDocument();
+  });
+
   it("names no region without cells", async () => {
     inACell([]);
     await renderDetail(scopedPath("/project", CELL_PROJECT_ID));

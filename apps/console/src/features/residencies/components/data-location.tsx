@@ -15,9 +15,19 @@ const PROJECT_REGION_DATA =
 const PLATFORM_REGION_DATA =
   "A copy of the project’s name and origins, its members, roles and invitations, and the Zitadel accounts of the people who manage it, with a record of the requests they make.";
 
-/** The two places, each with what is kept there, for the layouts below. */
+/** What a project in the platform's own region has kept there: all of it. */
+const SHARED_REGION_DATA =
+  "All of the project’s data: its users, their sessions, its teams, login flows, applications, secrets and events, its members, roles and invitations, and the Zitadel accounts of the people who manage it, with a record of the requests they make.";
+
+/**
+ * The places, each with what is kept there, for the layouts below: the
+ * project's region and the platform's, or one when they are the same.
+ */
 function locations(region: string, residencies: readonly Residency[]) {
   const platform = platformRegion(residencies);
+  if (platform === region) {
+    return [{ label: `Region, ${region}`, data: SHARED_REGION_DATA }];
+  }
   return [
     { label: `Project region, ${region}`, data: PROJECT_REGION_DATA },
     {
@@ -29,8 +39,8 @@ function locations(region: string, residencies: readonly Residency[]) {
 
 /**
  * Which of a project's data its region keeps and which the platform's, under
- * the region picker of a new project. Only a deployment with cells has two
- * places, so the caller shows it on those alone.
+ * the region picker of a new project. Only a deployment with cells has
+ * regions, so the caller shows it on those alone.
  */
 export function DataLocation({
   region,

@@ -67,6 +67,18 @@ describe("ProjectCreateCommand", () => {
       expect(screen.getByText("Platform region, eu1 (EU)")).toBeInTheDocument();
     });
 
+    it("names one region when the platform's is the chosen one", async () => {
+      withCells();
+      const user = userEvent.setup();
+      render(<ProjectCreateCommand />);
+      await user.click(await screen.findByRole("combobox", { name: "Region" }));
+
+      await user.click(await screen.findByRole("option", { name: "eu1 (EU)" }));
+
+      expect(await screen.findByText("Region, eu1 (EU)")).toBeInTheDocument();
+      expect(screen.queryByText(/^(Project|Platform) region/)).not.toBeInTheDocument();
+    });
+
     it("puts the chosen region in the command it copies", async () => {
       withCells();
       const user = userEvent.setup();
