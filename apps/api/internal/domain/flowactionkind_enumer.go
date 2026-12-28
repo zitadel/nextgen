@@ -36,17 +36,20 @@ func _FlowActionKindNoOp() {
 var _FlowActionKindValues = []FlowActionKind{FlowActionKindUnset, FlowActionKindSubmit, FlowActionKindPasskey, FlowActionKindPasskeyRegister, FlowActionKindNavigate, FlowActionKindBack}
 
 var _FlowActionKindNameToValueMap = map[string]FlowActionKind{
-	_FlowActionKindName[0:5]:        FlowActionKindUnset,
+	_FlowActionKindName[0:5]:   FlowActionKindUnset,
+	_FlowActionKindName[5:11]:  FlowActionKindSubmit,
+	_FlowActionKindName[11:18]: FlowActionKindPasskey,
+	_FlowActionKindName[18:34]: FlowActionKindPasskeyRegister,
+	_FlowActionKindName[34:42]: FlowActionKindNavigate,
+	_FlowActionKindName[42:46]: FlowActionKindBack,
+}
+
+var _FlowActionKindLowerNameToValueMap = map[string]FlowActionKind{
 	_FlowActionKindLowerName[0:5]:   FlowActionKindUnset,
-	_FlowActionKindName[5:11]:       FlowActionKindSubmit,
 	_FlowActionKindLowerName[5:11]:  FlowActionKindSubmit,
-	_FlowActionKindName[11:18]:      FlowActionKindPasskey,
 	_FlowActionKindLowerName[11:18]: FlowActionKindPasskey,
-	_FlowActionKindName[18:34]:      FlowActionKindPasskeyRegister,
 	_FlowActionKindLowerName[18:34]: FlowActionKindPasskeyRegister,
-	_FlowActionKindName[34:42]:      FlowActionKindNavigate,
 	_FlowActionKindLowerName[34:42]: FlowActionKindNavigate,
-	_FlowActionKindName[42:46]:      FlowActionKindBack,
 	_FlowActionKindLowerName[42:46]: FlowActionKindBack,
 }
 
@@ -66,7 +69,7 @@ func FlowActionKindString(s string) (FlowActionKind, error) {
 		return val, nil
 	}
 
-	if val, ok := _FlowActionKindNameToValueMap[strings.ToLower(s)]; ok {
+	if val, ok := _FlowActionKindLowerNameToValueMap[strings.ToLower(s)]; ok {
 		return val, nil
 	}
 	return 0, fmt.Errorf("%s does not belong to FlowActionKind values", s)
