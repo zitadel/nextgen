@@ -40,7 +40,7 @@ import {
 } from "@tests/helpers/api-answers";
 import { aFile, anOidcConnection } from "@tests/helpers/config";
 import { GitScratch, isolateGit, write } from "@tests/helpers/git-repo";
-import { aFakeServerBinary, DYING_WORDS, FAKE_SERVER_PID_LOG } from "@tests/helpers/local-server";
+import { aFakeServerBinary, DYING_WORDS } from "@tests/helpers/local-server";
 import { aDeployment, PROJECT_ID, SECRET_VARIABLE } from "@tests/helpers/records";
 import { rejectionOf } from "@tests/helpers/thrown-value";
 
@@ -167,8 +167,7 @@ async function aChangedRepository(): Promise<string> {
  */
 async function aServerToStart(daemon: Daemons): Promise<string> {
   const started = daemon.pidLog();
-  vi.stubEnv("ZITADEL_SERVER_BINARY", await aFakeServerBinary("plain"));
-  vi.stubEnv(FAKE_SERVER_PID_LOG, started);
+  vi.stubEnv("ZITADEL_SERVER_BINARY", await aFakeServerBinary("plain", started));
   return started;
 }
 

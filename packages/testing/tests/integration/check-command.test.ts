@@ -129,6 +129,20 @@ describe.skipIf(!serverBinary)("zitadel check (the CLI command, real instance)",
     expect(checks.map((one) => one.id)).toContain("profile:passkey");
   });
 
+  it("starts a server that takes no certificate from the shell", async () => {
+    // With one the server also listens on every interface. These name no file,
+    // so a server that saw them would refuse to start.
+    const { configDir, remove } = await scenarioDirs(unchanged, removeGoogle);
+    const missing = join(configDir, "missing.pem");
+
+    const result = await runCli({
+      args: ["check", "--cwd", configDir, "--json"],
+      env: { ZITADEL_TELEMETRY: "0", TLS_CERT_FILE: missing, TLS_KEY_FILE: missing },
+    }).finally(remove);
+
+    expect(result.exitCode, result.stdout || result.stderr).toBe(0);
+  });
+
   it("leaves the working tree and the repository as they were", async () => {
     const dir = await aRepositoryOf("2a");
     const before = git(dir, "status", "--porcelain=v1", "--untracked-files=all");

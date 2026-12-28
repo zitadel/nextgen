@@ -24,7 +24,7 @@ With `--baseline`, a flow on either side of the change counts as stored.
 - **A `.zitadel/` folder.** `project create` writes it ([Quickstart](/docs/get-started/quickstart)). `check` reads the files only. It needs no credentials and no running local runtime.
 - **A git checkout**, to compare a change with a commit. Commit `.zitadel/` first.
 
-`check` runs the `@zitadel/server` npm binary that comes with the CLI, in a temporary folder and on a free port. It stops the runtime when the checks end. It needs no Docker, and it runs beside a local runtime you started with `start`. That runtime reads none of your server settings: no `NEXTGEN_*` variable and no `nextgen.yaml`, so its data stays in the temporary folder, whatever database they name.
+`check` runs the `@zitadel/server` npm binary that comes with the CLI, in a temporary folder and on a free port. It stops the runtime when the checks end. It needs no Docker, and it runs beside a local runtime you started with `start`. That runtime reads none of your server settings: no `NEXTGEN_*` variable, no `TLS_CERT_FILE` or `TLS_KEY_FILE`, and no `nextgen.yaml`. Its data stays in the temporary folder, whatever database they name, and it answers on this machine's loopback address only.
 
 ## Check the configuration
 
