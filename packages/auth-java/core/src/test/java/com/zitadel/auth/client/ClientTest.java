@@ -84,10 +84,13 @@ class ClientTest {
                 ZitadelTokenStore.class.getClassLoader(), new Class<?>[] {ZitadelTokenStore.class},
                 (proxy, method, arguments) -> null);
         var error = assertThrows(ZitadelAuthException.class,
-                () -> new ZitadelMcpClient(auth, new ZitadelMcpClient.Options().store(shared)));
+                () -> new ZitadelMcpClient(auth, new ZitadelMcpClient.Options().redirectUrl("https://app.example.com/callback")
+                        .store(shared)));
         assertEquals("secrets", error.field());
         assertDoesNotThrow(() -> new ZitadelMcpClient(auth,
-                new ZitadelMcpClient.Options().store(new ZitadelMemoryTokenStore(auth.services().clock()))));
+                new ZitadelMcpClient.Options()
+                .redirectUrl("https://app.example.com/callback")
+                .store(new ZitadelMemoryTokenStore(auth.services().clock()))));
     }
 
     @Test

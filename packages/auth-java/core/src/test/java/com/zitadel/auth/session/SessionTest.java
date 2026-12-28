@@ -73,10 +73,8 @@ class SessionTest {
             clock.advance(Duration.ofSeconds(step.seconds() - at));
             at = step.seconds();
             var opened = sessions.open(request(held));
-            if (step.seconds() >= 599) {
-                assertTrue(opened.cookies().isEmpty(), "no cookie after a refused renewal");
-                assertTrue(sessions.save(opened.session()).isEmpty());
-            }
+            assertTrue(opened.cookies().isEmpty(), "no cookie after a refused renewal");
+            assertTrue(sessions.save(opened.session()).isEmpty());
             if (step.code() == null) {
                 assertEquals("access-old", opened.session().accessToken().reveal());
             } else {
