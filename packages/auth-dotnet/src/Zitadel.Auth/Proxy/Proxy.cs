@@ -203,6 +203,7 @@ public sealed partial class ZitadelHostedProxy
         ZitadelProxyHeaders headers, bool probed, CancellationToken deadline,
         CancellationToken cancellationToken)
     {
+        await response.Content.LoadIntoBufferAsync(deadline).ConfigureAwait(false);
         var signedIn = response.Headers.NonValidated.TryGetValues("set-cookie", out var cookies)
             && cookies.Any(c => ZitadelProxyHeaders.Bare(c.Split('=')[0].Trim()) == ZitadelProxyHeaders.ServerCookie);
         var @out = headers.Response(Headers(response.Headers, response.Content), request.RequestUri!).ToList();
@@ -225,7 +226,7 @@ public sealed partial class ZitadelHostedProxy
             }
             else if (probed && response.StatusCode == HttpStatusCode.OK && !signedIn)
             {
-                var text = await response.Content.ReadAsStringAsync(deadline).ConfigureAwait(false);
+                var text = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
                 content = new StringContent(text);
                 content.Headers.Clear();
                 if (_hosted.Copy(request, token, 200, text) is { } copied) Add(copied);
