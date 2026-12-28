@@ -67,7 +67,7 @@ func (t *Transport) RoundTrip(req *http.Request) (*http.Response, error) {
 	}
 	base := t.Base
 	if base == nil {
-		//egress:allow operator-configured platform URL a cell calls, not user-injectable (ADR 061, ADR 103)
+		//egress:allow operator-configured platform URL a cell calls, not user-injectable (ADR 061, ADR 104)
 		base = http.DefaultTransport
 	}
 	return base.RoundTrip(out)

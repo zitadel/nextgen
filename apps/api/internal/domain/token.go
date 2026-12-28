@@ -138,7 +138,7 @@ func (t *Token) ValidatePersisted() error {
 // JWE seals the token with encrypter, which must be a crypter of the token's
 // project's token key ([EncryptionKey.Crypter]): it names that project in the
 // JWE protected header ([JWEHeaderProject]), which [ParseAndValidateToken]
-// requires and a cell sorts the token by before decrypting it (ADR 103 §5).
+// requires and a cell sorts the token by before decrypting it (ADR 104 §5).
 // A project secret or preview credential of a project in a cell starts
 // with that cell's [CellSecretPrefix], for the edge to route it by.
 func (t *Token) JWE(encrypter op.Encrypter) (string, error) {
@@ -159,7 +159,7 @@ func (t *Token) JWE(encrypter op.Encrypter) (string, error) {
 // payload. A cell prefix ([CellSecretPrefix]) is taken off first and must
 // name the cell of the project the protected header names. A token names its
 // project in the protected header, and that project must be the payload's
-// (ADR 103 §5). A token without the header was sealed by a release before it
+// (ADR 104 §5). A token without the header was sealed by a release before it
 // existed: it is still read, but only for a project whose id names no cell
 // ([LegacyProjectID]), which only such a release created, and never with a
 // prefix; for any other project it is refused.

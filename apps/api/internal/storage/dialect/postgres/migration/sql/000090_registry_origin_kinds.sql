@@ -1,5 +1,5 @@
 -- +goose Up
--- ADR 103 §4: listMyProjects answers from the registry of projects, and an
+-- ADR 104 §4: listMyProjects answers from the registry of projects, and an
 -- origin there is a pattern and its kind (primary or preview), as the project
 -- holds it. origin_kinds[i] is the kind of origins[i]; an entry written
 -- before it was added has none, and its origins read as primary.

@@ -517,7 +517,7 @@ type RoleAssignmentCreatedPayload struct {
 	TeamID        string `json:"team_id,omitempty"`
 	// ProjectID names the project the role is on when the event is not
 	// recorded there: a platform user's or team's role on a project is the
-	// platform's, and so is its event (ADR 103 §4).
+	// platform's, and so is its event (ADR 104 §4).
 	ProjectID string `json:"project_id,omitempty"`
 }
 
@@ -531,7 +531,7 @@ type RoleAssignmentDeletedPayload struct {
 	TeamID        string `json:"team_id,omitempty"`
 	// ProjectID names the project the role is on when the event is not
 	// recorded there: a platform user's or team's role on a project is the
-	// platform's, and so is its event (ADR 103 §4).
+	// platform's, and so is its event (ADR 104 §4).
 	ProjectID string `json:"project_id,omitempty"`
 }
 

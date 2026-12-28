@@ -41,7 +41,7 @@ type Request struct {
 	// there; empty leaves it out.
 	PlatformProjectID string
 	// Grants is what a platform principal holds on a project, as the
-	// platform answered (ADR 103 §3). A check of that project answers from
+	// platform answered (ADR 104 §3). A check of that project answers from
 	// it and the project's own rows, and reads none of the platform's: the
 	// principal's status, team memberships and team roles, the holding team,
 	// the platform admin path. A check of any other project ignores it.
@@ -340,7 +340,7 @@ func (r *Resolver) checkProjectsWithGrants(ctx context.Context, stmts service.Au
 	return decisions, paths, nil
 }
 
-// checkGrants answers a check from its grant set (ADR 103 §3): the
+// checkGrants answers a check from its grant set (ADR 104 §3): the
 // project-scoped closure over the live grants, the path the strongest one
 // that allows takes (a path on the project before the platform admin path,
 // ADR 075 §3), and the foothold the grants give. An inactive principal

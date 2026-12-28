@@ -4,7 +4,7 @@ import (
 	"github.com/zitadel/nextgen/internal/domain"
 )
 
-// A platform principal's grant set (ADR 103 §3) stands in for every arm of a
+// A platform principal's grant set (ADR 104 §3) stands in for every arm of a
 // check that reads the platform's rows: the principal's status in its home
 // project, its team memberships there, its team roles and the team holding
 // the project, the platform admin path. The arms written here read only the
@@ -161,7 +161,7 @@ func writeCheckAuthzFromGrants(w ArgWriter, env Env, params domain.AuthzCheckPar
 
 // WriteAuthzGrantSet emits the rows (relation, path, expires_at) of what
 // params.UserID holds on params.ProjectID, each reduced to a relation of the
-// project type (ADR 103 §3), and one more row (”, GrantSetActiveRow, NULL) when the
+// project type (ADR 104 §3), and one more row (”, GrantSetActiveRow, NULL) when the
 // user is active in its home project. An inactive user gets no row at all:
 // every path of a check reads that status first (writePrincipalActiveAnd).
 //

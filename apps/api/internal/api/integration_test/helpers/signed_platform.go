@@ -24,7 +24,7 @@ import (
 // platform does (cphttp.PlatformHandler, every call but the join behind
 // Verified), answering from the harness's database, with the harness's cell
 // (domain.DefaultCellID, the cell of every test project) joined to it: the
-// path a cell asks the platform by (ADR 103 §3, §7).
+// path a cell asks the platform by (ADR 104 §3, §7).
 type SignedPlatform struct {
 	Server *httptest.Server
 	// Keys are the joined cell's signing keys.

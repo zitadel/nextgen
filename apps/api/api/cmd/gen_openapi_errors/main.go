@@ -118,7 +118,7 @@ type endpointOperation struct {
 	// projectOnPath: the operation names its project in the path and takes
 	// a bearer, or a session cookie and is no person's own (x-zitadel-self),
 	// so the security handler refuses a credential sealed by another project
-	// before dispatch (auth.project_mismatch, ADR 103 §5). A person's own
+	// before dispatch (auth.project_mismatch, ADR 104 §5). A person's own
 	// operation reads a cookie of another project and answers
 	// sess.project_mismatch itself.
 	projectOnPath bool
@@ -1322,7 +1322,7 @@ var securityErrors = []string{
 	"domain.ErrNotImplemented",
 	"domain.ErrUnavailable",
 	// A cell that cannot ask the platform about a platform credential in
-	// time answers 503 platform.unavailable (ADR 103 §6).
+	// time answers 503 platform.unavailable (ADR 104 §6).
 	"domain.ErrPlatformUnavailable",
 }
 
@@ -1341,7 +1341,7 @@ var personTokenErrors = []string{
 }
 
 // routingErrors join for every operation one side of a deployment with
-// cells serves (ADR 103 §8): a server of the other side, or a cell asked
+// cells serves (ADR 104 §8): a server of the other side, or a cell asked
 // about another cell's project, answers it 421 before dispatch, saying who
 // serves it.
 var routingErrors = []string{
@@ -1357,7 +1357,7 @@ var servedEverywhere = map[string]bool{
 
 // projectOnPathErrors join for operations that name their project in the
 // path and take a credential a project seals: the security handler refuses
-// one of another project before dispatch (ADR 103 §5).
+// one of another project before dispatch (ADR 104 §5).
 var projectOnPathErrors = []string{
 	"domain.ErrAuthProjectMismatch",
 }

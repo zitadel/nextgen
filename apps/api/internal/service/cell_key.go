@@ -16,7 +16,7 @@ import (
 // ErrNoCellKey is a cell that has not joined yet: it has no active key.
 var ErrNoCellKey = errors.New("the cell has no active signing key: it has not joined the platform")
 
-// CellKeyService keeps a cell's own Ed25519 signing keys (ADR 103 §7): the
+// CellKeyService keeps a cell's own Ed25519 signing keys (ADR 104 §7): the
 // seed encrypted with the deployment's master key, as a project's key
 // encryption key is, in the cell's database. A key is pending until the
 // platform accepts it, then active; the key it replaces is retired.

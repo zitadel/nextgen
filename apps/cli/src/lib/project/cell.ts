@@ -2,7 +2,7 @@
 const CELL_PROJECT_ID = /^proj_([a-z][a-z0-9]{1,15})_[^_]+$/;
 
 /**
- * The cell a project id names (ADR 103 §11).
+ * The cell a project id names (ADR 104 §11).
  *
  * @param projectId - The project's id.
  * @returns The cell's id, or `undefined` for an id that names none, as one

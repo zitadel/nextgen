@@ -47,7 +47,7 @@ func seedAuthorizedUser(t *testing.T, stmts service.AllStatements) authorizedUse
 }
 
 // ensureListedProject is ensureProject with the project's entry in the
-// registry of projects, which listMyProjects reads (ADR 103 §2).
+// registry of projects, which listMyProjects reads (ADR 104 §2).
 func ensureListedProject(t *testing.T, stmts service.AllStatements) string {
 	t.Helper()
 	return registerTestProject(t, stmts, ensureProject(t, stmts))
@@ -108,7 +108,7 @@ func TestListMyProjects(t *testing.T) {
 			assert.Equal(t, []string{customer}, listAuthorizedProjectIDs(t, d.stmts, u))
 		})
 
-		// ADR 103 §2: the list reads the platform's registry, never a
+		// ADR 104 §2: the list reads the platform's registry, never a
 		// cell's projects table, so a project without an entry is not listed.
 		t.Run("a project the registry does not hold is not listed", func(t *testing.T) {
 			u := seedAuthorizedUser(t, d.stmts)

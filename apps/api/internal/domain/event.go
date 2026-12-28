@@ -220,7 +220,7 @@ const (
 	// grant was written (ADR 046).
 	EventTypeClaimCompleted EventType = "claim.completed"
 
-	// A platform admin added a cell, pending until it joins (ADR 103 §7).
+	// A platform admin added a cell, pending until it joins (ADR 104 §7).
 	EventTypeCellCreated EventType = "cell.created"
 	// A cell joined with its join token and its first public key.
 	EventTypeCellJoined EventType = "cell.joined"

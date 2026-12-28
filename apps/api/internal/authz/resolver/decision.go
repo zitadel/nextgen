@@ -48,7 +48,7 @@ const (
 	// PathSessionUser: the caller is the session's own user (ADR 094 §2).
 	PathSessionUser
 	// PathDirect, PathTeam and PathOwningTeam: a platform principal's grant
-	// set allowed it (ADR 103 §3), through a role on the project, a role a
+	// set allowed it (ADR 104 §3), through a role on the project, a role a
 	// team of the principal holds there, or a role on the team holding the
 	// project (ADR 053 §8). A check without a grant set answers PathGrant for
 	// each.

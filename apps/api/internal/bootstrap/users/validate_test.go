@@ -84,7 +84,7 @@ func TestValidate_nonScalarAttribute(t *testing.T) {
 	require.Contains(t, err.Error(), "scalar")
 }
 
-// ADR 103: a seeded project's id names its cell, as a minted one does.
+// ADR 104: a seeded project's id names its cell, as a minted one does.
 func TestValidate_projectIDNamesACell(t *testing.T) {
 	for id, valid := range map[string]bool{
 		"proj_local_demo":        true,

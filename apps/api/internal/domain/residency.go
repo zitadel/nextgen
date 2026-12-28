@@ -1,6 +1,6 @@
 package domain
 
-// A residency is the cell a project is created in (ADR 103 §11):
+// A residency is the cell a project is created in (ADR 104 §11):
 // `?residency=` on createProject names one by its cell id, and the platform
 // lists the active cells as the residencies to choose from. Nothing chooses
 // one for whoever creates the project.

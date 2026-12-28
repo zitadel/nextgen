@@ -65,7 +65,7 @@ function daysUntil(at: Date): number {
 
 /**
  * What a deployment with cells says about the project being claimed (root
- * ADR 103 §11, ADR 046's 2026-12-16 amendment): its region, the cell its id
+ * ADR 104 §11, ADR 046's 2026-12-16 amendment): its region, the cell its id
  * names, what the claim has the platform keep when that is another region,
  * and that the cell deletes it once the claim window closes. Without
  * cells (`features/residencies/model.ts`) nothing is deleted and every

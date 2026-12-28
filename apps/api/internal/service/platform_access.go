@@ -12,7 +12,7 @@ import (
 	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
-// PlatformAccess is the platform's access store (ADR 103 §2, §4): everything
+// PlatformAccess is the platform's access store (ADR 104 §2, §4): everything
 // about which platform users and teams may act on a customer project. It
 // writes and reads the roles they hold there, the team that holds each
 // project, the project's members, the rule that a holding team keeps an
@@ -188,7 +188,7 @@ func (a PlatformAccess) HoldingTeamFor(ctx context.Context, stmts AllStatements,
 }
 
 // TeamToHold is the team of the platform that a project userID creates or
-// claims is held by (ADR 054 §7, ADR 103 §4): teamID, which must be an active
+// claims is held by (ADR 054 §7, ADR 104 §4): teamID, which must be an active
 // team of the platform that userID admins, or, when teamID is empty, their
 // personal team as HoldingTeamFor resolves it. A team userID cannot see
 // (missing, of another project, deactivated, or one they neither belong to
@@ -244,7 +244,7 @@ const holdableTeamsPage = 500
 // TeamToHold sees them (an active membership or a role on the team), with
 // whether they admin each: the teams a create of theirs may name to hold its
 // project (ADR 054 §7). The platform answers a cell with them, so the cell
-// refuses the team as TeamToHold would, before anything exists (ADR 103 §11).
+// refuses the team as TeamToHold would, before anything exists (ADR 104 §11).
 // The cell waits for the answer, so it takes three statements for a person of
 // up to holdableTeamsPage teams, and one more for each page beyond.
 func (a PlatformAccess) HoldableTeams(ctx context.Context, stmts AllStatements, userID string) ([]domain.HoldableTeam, error) {
@@ -314,7 +314,7 @@ func (a PlatformAccess) HoldableTeams(ctx context.Context, stmts AllStatements, 
 // DropProject revokes every role a platform user, team or agent holds on
 // projectID, the team holding it included, records role_assignment.deleted
 // for each, and removes the project from the registry of projects: what the
-// platform does when the project's cell deleted it (ADR 103 §4). A project
+// platform does when the project's cell deleted it (ADR 104 §4). A project
 // it knows nothing of is left as it is.
 func (a PlatformAccess) DropProject(ctx context.Context, stmts AllStatements, projectID string) error {
 	relations := []string{domain.AuthzTuplesetTeam, domain.ProjectRoleAdmin, domain.ProjectRoleEditor, domain.ProjectRoleViewer}
@@ -338,7 +338,7 @@ func (a PlatformAccess) DropProject(ctx context.Context, stmts AllStatements, pr
 	return nil
 }
 
-// Hold records teamID as the team that holds projectID (ADR 054 §2, ADR 103
+// Hold records teamID as the team that holds projectID (ADR 054 §2, ADR 104
 // §4): the owning-team grant, the registry's holding team, and
 // role_assignment.created in the platform's events. actorID, when set, is
 // the person who claimed or created it. The returned grant's CreatedAt is
@@ -349,7 +349,7 @@ func (a PlatformAccess) Hold(ctx context.Context, stmts AllStatements, projectID
 		return nil, err
 	}
 	// The registry of projects records the team that holds the project
-	// now (ADR 103 §1), in the transaction that grants it.
+	// now (ADR 104 §1), in the transaction that grants it.
 	if err := stmts.ClaimProjectRegistryEntry(ctx, projectID, teamID, asgn.CreatedAt); err != nil {
 		return nil, domain.ErrInternal(err).WithMessage("failed to record the claim in the registry of projects")
 	}
@@ -395,7 +395,7 @@ func (a PlatformAccess) ProjectsHeldBy(ctx context.Context, stmts AllStatements,
 }
 
 // MyProjects pages the registry entries of the projects userID, homed in
-// homeProjectID, can act on (ADR 053 §6, ADR 103 §4).
+// homeProjectID, can act on (ADR 053 §6, ADR 104 §4).
 func (a PlatformAccess) MyProjects(ctx context.Context, stmts AllStatements, homeProjectID, userID string, opts *database.ListOptions[domain.ProjectField]) (*database.ListResult[*domain.ProjectRegistryEntry], error) {
 	return stmts.ListMyProjects(ctx, homeProjectID, userID, opts)
 }
@@ -481,7 +481,7 @@ func requirePersonalTeamAdmin(ctx context.Context, stmts interface {
 // before the write that drops the membership. For a removal from one team,
 // call it after the read that shows the membership, so it counts that member.
 //
-// The rule is the platform's (ADR 103 §4): teams and the projects they hold
+// The rule is the platform's (ADR 104 §4): teams and the projects they hold
 // are its data.
 func ensureProjectOwnerRemains(ctx context.Context, stmts AllStatements, userID, teamID string) error {
 	owned, err := lockProjectsOwnedThroughMember(ctx, stmts, userID, teamID)

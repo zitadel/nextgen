@@ -1,5 +1,5 @@
 -- +goose Up
--- ADR 103 §11: every server has a cell, and its database remembers which.
+-- ADR 104 §11: every server has a cell, and its database remembers which.
 -- The server writes its cell on first start and refuses to start when the
 -- configuration names another: every project id in the database names it.
 -- One row at most, held by the constant key.
@@ -11,7 +11,7 @@ CREATE TABLE IF NOT EXISTS zitadel_nextgen.cell_identity(
     , PRIMARY KEY (singleton)
 );
 
--- ADR 103 §1: the registry of projects, which cell holds each and which team
+-- ADR 104 §1: the registry of projects, which cell holds each and which team
 -- holds it. `all` writes it in the transaction that writes the project, so a
 -- server can later serve as the platform with cells beside it. No foreign key
 -- to projects: on the platform it lists projects other cells hold.

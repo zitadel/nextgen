@@ -75,7 +75,7 @@ func TestFlowSSOCallback_Process(t *testing.T) {
 			wantErr: domain.ErrSSOStateInvalid(),
 		},
 		{
-			// The callback path names its project (ADR 103 §8); one that is
+			// The callback path names its project (ADR 104 §8); one that is
 			// not the state's is refused before the state is consumed.
 			name:    "a path naming another project than the state is invalid and never looked up",
 			in:      service.FlowSSOCallbackInput{PathProjectID: "proj_us1_other", ConnectionSlug: ssoCallbackSlug, State: ssoCallbackState, Code: "the-code"},

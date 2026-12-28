@@ -1363,7 +1363,7 @@ func TestRevokeSessionWithSessionCookie(t *testing.T) {
 // grants in place, so only the resolver's read of the user's status in their
 // home project stops the next request. A deactivated user then gets what an
 // unknown project gets; a user of the project is refused on any other
-// project's path before anything is read (ADR 103 §5), so theirs is the
+// project's path before anything is read (ADR 104 §5), so theirs is the
 // project's own not-found.
 func TestConsoleSessionDeactivatedUserStopsAuthorizing(t *testing.T) {
 	t.Parallel()

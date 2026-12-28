@@ -44,7 +44,7 @@ func isManagedGrant(a *domain.AuthzAssignment) bool {
 }
 
 // RoleAssignmentService serves a project's role assignments, members and the
-// grants invitations give: the platform's access to the project (ADR 103 §4),
+// grants invitations give: the platform's access to the project (ADR 104 §4),
 // which it reads and writes through its [PlatformAccess] store only.
 type RoleAssignmentService struct {
 	v2Pool            *DB

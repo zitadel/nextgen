@@ -208,7 +208,7 @@ describe("status command", () => {
   });
 
   // The server does not name the team that holds a project to its secret
-  // (ADR 103 §4): a project claimed from another machine reads as the record
+  // (ADR 104 §4): a project claimed from another machine reads as the record
   // says until `zitadel claim` records its team, and status asks nothing.
   it("reads the claim from the local record alone", async ({ dir: cwd, server }) => {
     await configuredProject(cwd);

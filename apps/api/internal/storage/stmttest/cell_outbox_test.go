@@ -14,7 +14,7 @@ import (
 	"github.com/zitadel/nextgen/internal/domain"
 )
 
-// TestCellOutboxStatements pins a cell's outbox (ADR 103 §4): items come out
+// TestCellOutboxStatements pins a cell's outbox (ADR 104 §4): items come out
 // in order once due, a newer item of a key replaces the waiting one under a
 // new revision, a failed attempt defers it, and only the revision read is
 // deleted. The outbox belongs to no project, so the test runs alone.

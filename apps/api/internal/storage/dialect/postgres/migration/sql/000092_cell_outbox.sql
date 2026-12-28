@@ -1,5 +1,5 @@
 -- +goose Up
--- ADR 103 §4: a cell's outbox. What a cell owes the platform (a project's
+-- ADR 104 §4: a cell's outbox. What a cell owes the platform (a project's
 -- summary after its name or origins changed, a project's deletion, the
 -- request.api events of platform people) waits here until the platform
 -- answers it with 2xx. item_key makes two items the same: a newer summary

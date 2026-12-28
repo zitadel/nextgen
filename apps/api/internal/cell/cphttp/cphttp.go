@@ -1,5 +1,5 @@
 // Package cphttp carries the calls a cell makes to the platform over HTTP
-// (ADR 103 §3, §7): on the platform, [PlatformHandler] serves /_cp/v1, the
+// (ADR 104 §3, §7): on the platform, [PlatformHandler] serves /_cp/v1, the
 // join unsigned and every other call behind [Verified], which checks the
 // call's signed assertion; on a cell, [Client] asks /_cp/v1/authorize as a
 // [cell.PlatformAuthority], [Join] enrolls the cell, [RotateKey] adds a newer
@@ -12,7 +12,7 @@
 // /_cp/v1/authorize unsigned, for tests. A platform's built-in cell asks it
 // through [InMemoryTransport], signed as a remote cell asks.
 //
-// A [Client] made [WithCache] keeps the platform's answers as ADR 103 §6
+// A [Client] made [WithCache] keeps the platform's answers as ADR 104 §6
 // says (cache.go), and its calls for the claim, a project's summary and
 // deletion and the events of platform people (calls.go) are what the cell's
 // outbox sends.
@@ -100,7 +100,7 @@ func writeError(w http.ResponseWriter, status int, code, message string) {
 type Client struct {
 	baseURL string
 	http    *http.Client
-	// timeout bounds every question to the platform (ADR 103 §6: 800 ms).
+	// timeout bounds every question to the platform (ADR 104 §6: 800 ms).
 	timeout time.Duration
 	// now is the clock the cache reads; time.Now by default.
 	now func() time.Time
@@ -113,7 +113,7 @@ type Client struct {
 // Option configures a [Client].
 type Option func(*Client)
 
-// WithCache keeps the platform's answers as ADR 103 §6 says: an answer for
+// WithCache keeps the platform's answers as ADR 104 §6 says: an answer for
 // [AnswerFor], a refusal for [RefusalFor], an error never; and, for a read
 // ([cell.IsReadOnly]) the platform cannot answer, an answer at most
 // [StaleFor] old.
@@ -136,7 +136,7 @@ func WithTimeout(d time.Duration) Option {
 // [NewSignedClient].
 func NewClient(baseURL string, httpClient *http.Client, opts ...Option) *Client {
 	if httpClient == nil {
-		//egress:allow operator-configured platform URL a cell asks, not user-injectable (ADR 061, ADR 103)
+		//egress:allow operator-configured platform URL a cell asks, not user-injectable (ADR 061, ADR 104)
 		httpClient = http.DefaultClient
 	}
 	c := &Client{baseURL: strings.TrimSuffix(baseURL, "/"), http: httpClient, timeout: AskWithin, now: time.Now}
@@ -225,7 +225,7 @@ var forwardedHeaders = []string{
 // a secret only it can open, to the platform at r's path and query, with
 // body (r's, read) and vouch, the cell's [cell.Vouch] as the
 // [cell.VouchHeader] carries it, both signed by the cell's assertion (ADR
-// 103 §5). The answer is the platform's, for the caller to copy back and
+// 104 §5). The answer is the platform's, for the caller to copy back and
 // close. A platform that cannot be reached is unavailable (503).
 func (c *Client) Forward(ctx context.Context, r *http.Request, body []byte, vouch string) (*http.Response, error) {
 	out, err := http.NewRequestWithContext(ctx, r.Method, c.baseURL+r.URL.RequestURI(), bytes.NewReader(body))

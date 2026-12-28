@@ -79,7 +79,7 @@ func (h *Handler) CompleteProjectClaim(ctx context.Context, req *api.CompleteCla
 	}
 	input := service.ClaimCompleteInput{ProjectID: string(params.ProjectID), ChallengeID: string(req.ChallengeID), UserID: userID}
 	// A cell completes the claim on the platform with the session itself,
-	// which the platform checks again (ADR 103 §11).
+	// which the platform checks again (ADR 104 §11).
 	input.Credential, _ = sessionCookieFromContext(ctx)
 	if ua, ok := middleware.UserAgentFromContext(ctx); ok {
 		input.ClientAddress = ua.IP
@@ -137,7 +137,7 @@ func (h Handler) verifyClaimSession(ctx context.Context) (string, error) {
 	if h.placement.Self != "" {
 		// A cell holds no session of the platform: the platform answered
 		// for this one (handlePlatformSessionCookie), and checks it again,
-		// with the person's state, when it completes the claim (ADR 103 §11).
+		// with the person's state, when it completes the claim (ADR 104 §11).
 		if sessionToken.UserID == "" {
 			return "", invalidSessionCredential(domain.ErrClaimSessionNotActive())
 		}

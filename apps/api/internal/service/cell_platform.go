@@ -13,7 +13,7 @@ import (
 )
 
 // CellCallService is the platform's side of the calls its cells make about
-// their projects (ADR 103 §3, §4, §11): where a project is placed, a claim's
+// their projects (ADR 104 §3, §4, §11): where a project is placed, a claim's
 // completion, a project's summary and deletion, and the request.api events of
 // platform people. The calling cell is the one whose signed assertion the
 // platform accepted; every call refuses a project that is not placed on it.
@@ -81,7 +81,7 @@ func placedOn(ctx context.Context, stmts AllStatements, projectID, cellID string
 
 // CompleteClaim records, in one transaction, the project callingCell created
 // and userID claims: its registry entry with req's summary, and the team that
-// holds it through the platform's access store (ADR 103 §11). The team is
+// holds it through the platform's access store (ADR 104 §11). The team is
 // req.TeamID, which userID must admin, or their personal team. A repeat for
 // the same project and team answers as the first did; a project another team
 // holds is domain.ErrProjectAlreadyClaimed.
@@ -185,7 +185,7 @@ func (s *CellCallService) ProjectHolders(ctx context.Context, callingCell string
 }
 
 // CellState is callingCell's state and the cells new projects are created
-// in, the platform's active ones (ADR 103 §11): a cell that is not one of
+// in, the platform's active ones (ADR 104 §11): a cell that is not one of
 // them takes no new project.
 func (s *CellCallService) CellState(ctx context.Context, callingCell string) (_ *cell.CellStateResponse, err error) {
 	ctx, end := startSpan(ctx, "CellCallService.CellState")
@@ -208,7 +208,7 @@ func (s *CellCallService) CellState(ctx context.Context, callingCell string) (_ 
 }
 
 // checkTeamProjectLimit is where the platform checks a team's limits before
-// it holds one more project (ADR 103 §11). No limit on the projects a team
+// it holds one more project (ADR 104 §11). No limit on the projects a team
 // holds exists yet, so it allows every claim.
 func checkTeamProjectLimit(context.Context, AllStatements, *domain.Team) error {
 	return nil
@@ -219,7 +219,7 @@ func checkTeamProjectLimit(context.Context, AllStatements, *domain.Team) error {
 // projects). A project of the platform's own cell is a row already; one of
 // another cell gets a placeholder: its id and name, no keys, no origins and
 // no data. The cell holds the project; nothing on the platform serves it
-// (ADR 103 §8 routes its paths to its cell), and its deletion removes the
+// (ADR 104 §8 routes its paths to its cell), and its deletion removes the
 // placeholder.
 func (s *CellCallService) ensureProjectRow(ctx context.Context, stmts AllStatements, callingCell string, summary cell.ProjectSummary) error {
 	_, err := stmts.GetProjectByID(ctx, summary.ProjectID)
@@ -261,7 +261,7 @@ func registryEntry(summary cell.ProjectSummary, cellID string) (*domain.ProjectR
 }
 
 // UpdateSummary carries a project's name and origins into its registry entry
-// (ADR 103 §4). A project the platform has not recorded (not claimed yet) is
+// (ADR 104 §4). A project the platform has not recorded (not claimed yet) is
 // left alone: its claim brings the summary. A summary older than the entry's
 // is a late delivery and changes nothing.
 func (s *CellCallService) UpdateSummary(ctx context.Context, callingCell string, summary cell.ProjectSummary) (err error) {
@@ -287,7 +287,7 @@ func (s *CellCallService) UpdateSummary(ctx context.Context, callingCell string,
 }
 
 // DeleteProject drops what the platform keeps of a project its cell deleted
-// (ADR 103 §4): every role a platform principal holds on it, through the
+// (ADR 104 §4): every role a platform principal holds on it, through the
 // platform's access store, its registry entry and, for a project of another
 // cell, its placeholder row. A project it knows nothing of is done already.
 func (s *CellCallService) DeleteProject(ctx context.Context, callingCell string, deletion cell.ProjectDeletion) (err error) {
@@ -315,7 +315,7 @@ func (s *CellCallService) DeleteProject(ctx context.Context, callingCell string,
 }
 
 // StoreEvents stores request.api events of platform people, which a cell
-// recorded, in their home project's event list (ADR 103 §4, ADR 075 §5). An
+// recorded, in their home project's event list (ADR 104 §4, ADR 075 §5). An
 // event whose id is stored already is skipped, so a batch sent again stores
 // nothing twice.
 func (s *CellCallService) StoreEvents(ctx context.Context, callingCell string, batch []cell.Event) (err error) {

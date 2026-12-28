@@ -655,7 +655,7 @@ type AuthzCheckParams struct {
 	// CheckAuthz ignores it, the resolver asks CheckPlatformAdmin instead.
 	PlatformProjectID string
 	// Grants, for a platform principal, is what it holds on ProjectID, as the
-	// platform answered (ADR 103 §3). A check of ProjectID then reads only
+	// platform answered (ADR 104 §3). A check of ProjectID then reads only
 	// the grants and the project's own rows, never the platform's
 	// ([AuthzCheckParams.GrantSet]); nil reads the platform's rows.
 	Grants *AuthzGrantSet

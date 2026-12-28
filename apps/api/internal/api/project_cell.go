@@ -10,7 +10,7 @@ import (
 )
 
 // ProjectPlacement says which projects a server's project paths serve, read
-// from the id alone (ADR 103 §8, §11).
+// from the id alone (ADR 104 §8, §11).
 type ProjectPlacement struct {
 	// Cell is the server's cell: a project path names a project of it.
 	Cell string
@@ -30,7 +30,7 @@ type ProjectPlacement struct {
 }
 
 // projectCellRefusal is the answer to a path's project this server does not
-// hold by its id alone, before any lookup (ADR 103 §8, §11), or nil when the
+// hold by its id alone, before any lookup (ADR 104 §8, §11), or nil when the
 // id names placement's cell, is the platform project's, or the path is one
 // the platform serves for every cell (platformPath) and placement is the
 // platform's.

@@ -46,7 +46,7 @@ type contractWant struct {
 	path     resolver.Path
 }
 
-// TestPlatformAuthorityContract is the contract ADR 103 §3 sets between the
+// TestPlatformAuthorityContract is the contract ADR 104 §3 sets between the
 // two ways a server answers for a person of the platform project: reading
 // the platform's rows itself, and asking a PlatformAuthority for the
 // person's grant set on the project, here over HTTP (/_cp/v1/authorize) as a

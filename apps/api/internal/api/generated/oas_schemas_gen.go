@@ -18364,9 +18364,9 @@ func NewInvNotFoundCancelInvitationNotFound(v InvNotFound) CancelInvitationNotFo
 func (*CancelInvitationNotFound) cancelInvitationRes() {}
 
 // A cell of the deployment: a server that holds projects in one jurisdiction, and asks the platform
-// about platform credentials ([ADR 103] §7).
+// about platform credentials ([ADR 104] §7).
 //
-// [ADR 103]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/103-cells-ask-the-platform-who-is-calling.md
+// [ADR 104]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/104-cells-ask-the-platform-who-is-calling.md
 // Ref: #
 type Cell struct {
 	// The cell's id, which every project id it mints names (`proj_us1_…`).
@@ -120317,9 +120317,9 @@ func (*RequestEntityTooLargeResponse) verifyAuthAttemptChallengeRes()           
 func (*RequestEntityTooLargeResponse) verifyPlatformAuthAttemptChallengeRes()      {}
 func (*RequestEntityTooLargeResponse) verifySignInRes()                            {}
 
-// A cell a project can be created in, named by its id ([ADR 103] §11).
+// A cell a project can be created in, named by its id ([ADR 104] §11).
 //
-// [ADR 103]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/103-cells-ask-the-platform-who-is-calling.md
+// [ADR 104]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/104-cells-ask-the-platform-who-is-calling.md
 // Ref: #
 type Residency struct {
 	ID ResidencyID `json:"id"`

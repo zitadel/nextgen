@@ -692,7 +692,7 @@ func TestToolCallAnswersARefusedRequestAsAnErrorResult(t *testing.T) {
 	assert.JSONEq(t, `{"status":404,"error":{"code":"user.not_found","message":"Gone."}}`, structuredOf(t, result))
 }
 
-// A create in another cell's residency (ADR 103 §11) is refused by the API
+// A create in another cell's residency (ADR 104 §11) is refused by the API
 // this process calls: the agent is told who can make it, not to try again.
 func TestToolCallSaysWhereAnotherResidencysProjectIsCreated(t *testing.T) {
 	t.Parallel()

@@ -7,7 +7,7 @@ import (
 )
 
 // Paths of the server-to-server calls. They are outside the public OpenAPI
-// document; ADR 103 is their reference, and they change with the release
+// document; ADR 104 is their reference, and they change with the release
 // that serves both sides.
 const (
 	PathJoin            = "/_cp/v1/cells/join"
@@ -26,7 +26,7 @@ const AssertionHeader = "X-Zitadel-Cell-Assertion"
 
 // VouchHeader carries a cell's [Vouch] on an API request it forwards to the
 // platform: base64url (no padding) of the vouch's JSON. The request's
-// assertion signs its SHA-256, so it is the cell's word (ADR 103 §5).
+// assertion signs its SHA-256, so it is the cell's word (ADR 104 §5).
 const VouchHeader = "X-Zitadel-Cell-Vouch"
 
 // Vouch is a cell's word, on a request it forwards to the platform, about
@@ -125,7 +125,7 @@ type ProjectDeletion struct {
 // ProjectHoldersRequest asks the platform which team holds each of the
 // calling cell's projects ProjectIDs names, at most MaxProjectHolders: the
 // cell checks a project it believes unclaimed before it deletes it, and
-// learns of a claim whose answer it lost (ADR 103 §11).
+// learns of a claim whose answer it lost (ADR 104 §11).
 type ProjectHoldersRequest struct {
 	ProjectIDs []string `json:"project_ids"`
 }
@@ -148,7 +148,7 @@ type ProjectHolder struct {
 const MaxProjectHolders = 100
 
 // Event is one request.api event of a platform person, which belongs to
-// the person's home project on the platform (ADR 103 §4). It carries the
+// the person's home project on the platform (ADR 104 §4). It carries the
 // columns the platform's event list answers with; the cell made it, and the
 // platform keeps its id, so a batch sent again stores nothing twice.
 type Event struct {
@@ -195,7 +195,7 @@ const (
 	// learns nothing about which.
 	ErrCodeJoinRefused = "cell.join_refused"
 	// ErrCodeAssertionRefused (401): the call's assertion is missing, or the
-	// platform does not accept it (ADR 103 §7).
+	// platform does not accept it (ADR 104 §7).
 	ErrCodeAssertionRefused = "cell.assertion_refused"
 )
 
@@ -206,7 +206,7 @@ var ErrJoinRefused = errors.New("cell: the platform refused the join")
 // CellStateResponse is the platform's answer to a cell asking about itself
 // (PathCellState): where the cell is in its life, and the cells the platform
 // takes new projects in (its active ones). A cell that is not active takes
-// no new project, not even an anonymous one (ADR 103 §11).
+// no new project, not even an anonymous one (ADR 104 §11).
 type CellStateResponse struct {
 	CellID      string    `json:"cell_id"`
 	State       CellState `json:"state"`

@@ -57,7 +57,7 @@ What a project's own keys seal (the purpose keys its KEK wraps, and the tokens, 
 names the project in the protected header, as `zitadel_project` (`domain.JWEHeaderProject`). A server sorts a token by
 it before decrypting anything, and refuses a token without it, except one of a project an earlier release created,
 whose id names no cell
-([ADR 103 §5](../adrs/103-cells-ask-the-platform-who-is-calling.md#5-how-a-cell-sorts-a-credential)). The content
+([ADR 104 §5](../adrs/104-cells-ask-the-platform-who-is-calling.md#5-how-a-cell-sorts-a-credential)). The content
 encryption authenticates the protected header, so changing the field makes the value fail to decrypt. Values sealed
 before the field existed still decrypt; only tokens are held to it.
 
@@ -298,7 +298,7 @@ The plaintext key material is unchanged by rotation, so nothing encrypted *by* a
 to be re-encrypted. Only the small wrapped-key column is rewritten, which is why routine rotation is cheap.
 
 A cell's own Ed25519 signing key, the one it signs its calls to the platform with
-([ADR 103 §7](../adrs/103-cells-ask-the-platform-who-is-calling.md#7-cells-are-enrolled-and-every-call-is-signed)),
+([ADR 104 §7](../adrs/104-cells-ask-the-platform-who-is-calling.md#7-cells-are-enrolled-and-every-call-is-signed)),
 is wrapped by the master key too, in `cell_signing_keys`. The re-wrap covers it and counts it in `rewrapped`. A cell
 that cannot unwrap its key cannot ask the platform anything, so a key in use whose `kid` names no configured master key
 is reported as an error, as a project KEK is; a retired one, which is never read again, is left as it is. If it is the

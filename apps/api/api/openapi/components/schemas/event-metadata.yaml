@@ -8,7 +8,7 @@ description: |
 additionalProperties: true
 properties:
   # The authorization path is defined in ADR 053 §8; platform admins in ADR 075 and ADR 099;
-  # the paths of a platform person's roles on a project in ADR 103 §3.
+  # the paths of a platform person's roles on a project in ADR 104 §3.
   authorization:
     description: |
       How a person of the platform was authorized for the request: through

@@ -149,7 +149,7 @@ func TestParseAndValidateToken(t *testing.T) {
 	t.Run("refuses a token that names no project for a project of a cell", func(t *testing.T) {
 		t.Parallel()
 		// Sealed by the same key, without the header: what a token sealed
-		// before ADR 103 looked like. Only such a release's projects, whose
+		// before ADR 104 looked like. Only such a release's projects, whose
 		// ids name no cell, hold one.
 		headerless := op.NewAES256GCMCrypto([32]byte{1}, kid)
 		sealed, err := (&domain.Token{ProjectID: "proj_eu1_01JAAAAAAAAAAAAAAAAAAAAAAA", Type: domain.TokenTypeProjectToken}).JWE(headerless)

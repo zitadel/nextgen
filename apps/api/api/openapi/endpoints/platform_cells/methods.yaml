@@ -6,7 +6,7 @@ get:
   description: |
     Lists the deployment's cells, oldest first: each cell's id,
     jurisdiction, URL and state
-    ([ADR 103](https://github.com/zitadel/nextgen/blob/main/docs/adrs/103-cells-ask-the-platform-who-is-calling.md) §7).
+    ([ADR 104](https://github.com/zitadel/nextgen/blob/main/docs/adrs/104-cells-ask-the-platform-who-is-calling.md) §7).
     No join token is ever listed.
 
     Only a platform admin lists them (`403 platform.permission_denied`).
@@ -56,7 +56,7 @@ post:
   description: |
     Adds a cell to the deployment, `pending` until it joins, and answers
     its one-time join token, shown this once
-    ([ADR 103](https://github.com/zitadel/nextgen/blob/main/docs/adrs/103-cells-ask-the-platform-who-is-calling.md) §7).
+    ([ADR 104](https://github.com/zitadel/nextgen/blob/main/docs/adrs/104-cells-ask-the-platform-who-is-calling.md) §7).
     The cell's server starts with its id, the platform's URL and the token,
     and joins within 15 minutes; the token works once. Writes a
     `cell.created` event in the platform project with the caller as actor.

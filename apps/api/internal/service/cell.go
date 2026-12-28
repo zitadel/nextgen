@@ -24,7 +24,7 @@ const MaxCellKeyOverlap = 7 * 24 * time.Hour
 // platform's: it gets no join token.
 var ErrCellNotPending = errors.New("the cell is not waiting to join the platform")
 
-// CellService is the platform's record of its cells (ADR 103 §7): a platform
+// CellService is the platform's record of its cells (ADR 104 §7): a platform
 // admin adds one, the cell joins with its one-time token and public key, adds
 // newer keys, and the platform checks the assertions it signs. Who may call
 // it is the caller's to decide: the API's handler for Create and List, the
@@ -118,7 +118,7 @@ func (s *CellService) List(ctx context.Context) (_ []*domain.Cell, err error) {
 	return cells, nil
 }
 
-// Residencies are the cells a project can be created in (ADR 103 §11): the
+// Residencies are the cells a project can be created in (ADR 104 §11): the
 // active ones, ordered by id. builtin is the platform's built-in cell, which
 // is marked.
 func (s *CellService) Residencies(ctx context.Context, builtin string) (_ []domain.Residency, err error) {

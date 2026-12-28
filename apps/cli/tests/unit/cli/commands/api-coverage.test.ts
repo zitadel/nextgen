@@ -93,7 +93,7 @@ const NOT_CALLED: Readonly<Record<string, string>> = {
   createPlatformAdmin: "takes the console session alone (ADR 098 §3); a token is refused",
   deletePlatformAdmin: "takes the console session alone (ADR 098 §3); a token is refused",
   createCell:
-    "answers a join token and takes the console session alone (ADR 103 §7); a token is refused",
+    "answers a join token and takes the console session alone (ADR 104 §7); a token is refused",
   // These two are reached by nothing in the CLI at all — not the registry, not
   // `zitadel claim`. Either the claim flow is incomplete or they are dead
   // generated surface; recorded as a question rather than implied to be owned.
@@ -296,7 +296,7 @@ const STANDALONE: Readonly<Record<string, readonly string[]>> = {
   // and only list: their writes take the console session (ADR 098 §3).
   admins: ["platform/admin/list"],
   // The cells, likewise: adding one answers its join token, which takes the
-  // console session (ADR 103 §7, the class of ADR 098 §3).
+  // console session (ADR 104 §7, the class of ADR 098 §3).
   cells: ["platform/cell/list"],
 };
 

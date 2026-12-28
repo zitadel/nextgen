@@ -100,7 +100,7 @@ func (t *GoogleIDTokenTransport) base() http.RoundTripper {
 	if t.Base != nil {
 		return t.Base
 	}
-	//egress:allow operator-configured platform URL a cell calls, not user-injectable (ADR 061, ADR 103)
+	//egress:allow operator-configured platform URL a cell calls, not user-injectable (ADR 061, ADR 104)
 	return http.DefaultTransport
 }
 

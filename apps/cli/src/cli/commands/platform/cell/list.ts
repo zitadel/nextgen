@@ -10,7 +10,7 @@ const COLUMNS = ["id", "jurisdiction", "url", "state", "created_at"] as const;
 
 /**
  * `zitadel platform cell list` — list the deployment's cells, oldest first
- * (ADR 103 §7). Only a platform admin reads them, as themselves.
+ * (ADR 104 §7). Only a platform admin reads them, as themselves.
  *
  * Adding a cell answers its one-time join token, so it takes a fresh sign-in
  * in the console, not a token, as making a platform admin does (ADR 098 §3):

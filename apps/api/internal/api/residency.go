@@ -17,7 +17,7 @@ import (
 )
 
 // CellPlacement says where this server creates projects in a deployment
-// with cells (ADR 103 §11). The zero value is a server without cells
+// with cells (ADR 104 §11). The zero value is a server without cells
 // (`all`), which keeps every project where it runs and takes no residency.
 type CellPlacement struct {
 	// Self is the cell this server's project paths serve, when it serves a
@@ -42,7 +42,7 @@ type CellGate interface {
 }
 
 // WithCellPlacement has the handler create projects as a server of a
-// deployment with cells does (ADR 103 §11).
+// deployment with cells does (ADR 104 §11).
 func (h *Handler) WithCellPlacement(placement CellPlacement) *Handler {
 	h.placement = placement
 	return h
@@ -66,7 +66,7 @@ func (h *Handler) ListResidencies(ctx context.Context) (api.ListResidenciesRes, 
 	return &api.ListResidenciesResponse{Residencies: out}, nil
 }
 
-// createOnCell is CreateProject on a cell (ADR 103 §11). The request names
+// createOnCell is CreateProject on a cell (ADR 104 §11). The request names
 // the project's residency, signed in or not, and only that cell creates it:
 // refuseResidency answers every other request. An anonymous project stays
 // unclaimed. A person's is held by the team the create names (ADR 054 §7),

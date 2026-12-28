@@ -152,7 +152,7 @@ func TestCreateProjectForANamedTeam(t *testing.T) {
 	})
 }
 
-// TestThePlatformAnswersWhichTeamsACreateMayName pins ADR 103 §11 for ADR
+// TestThePlatformAnswersWhichTeamsACreateMayName pins ADR 104 §11 for ADR
 // 054 §7: asked about a person with no project, as a cell asks before a
 // create, the platform names the teams the person sees with whether they
 // admin each, so a cell refuses a team as the platform would before it

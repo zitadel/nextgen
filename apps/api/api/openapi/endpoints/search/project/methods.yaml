@@ -11,7 +11,7 @@ post:
     Finds the resources of one project that match a text, across resource
     types. It answers as `search` (`POST /platform/search`) does with
     `project_id` set to the path's project, and is served by the project's
-    own cell (ADR 103 §8), so an edge routes it by its path.
+    own cell (ADR 104 §8), so an edge routes it by its path.
 
     `query`, `types` and `limit_per_type` work as they do for `search`.
     `searched_project_ids` names the path's project, and `more_projects` is

@@ -62,7 +62,7 @@ func sharedSchemaColumns(t *testing.T) []schematest.ColumnNullability {
 	cols = append(cols, schematest.ColumnNullability{Table: "auth_requests", Column: "correlation_id", Nullable: true})
 	cols = append(cols, schematest.ColumnNullability{Table: "auth_attempts", Column: "correlation_id", Nullable: true})
 	cols = append(cols, schematest.ColumnNullability{Table: "claim_challenges", Column: "correlation_id", Nullable: true})
-	// ADR 103 §11: the database's cell and the registry of projects.
+	// ADR 104 §11: the database's cell and the registry of projects.
 	cols = append(cols, schematest.ColumnNullability{Table: "cell_identity", Column: "singleton"})
 	cols = append(cols, schematest.ColumnNullability{Table: "cell_identity", Column: "cell_id"})
 	cols = append(cols, schematest.ColumnNullability{Table: "cell_identity", Column: "created_at"})
@@ -75,7 +75,7 @@ func sharedSchemaColumns(t *testing.T) []schematest.ColumnNullability {
 	cols = append(cols, schematest.ColumnNullability{Table: "project_registry", Column: "created_at"})
 	cols = append(cols, schematest.ColumnNullability{Table: "project_registry", Column: "updated_at"})
 	cols = append(cols, schematest.ColumnNullability{Table: "project_registry", Column: "claimed_at", Nullable: true})
-	// ADR 103 §7: the platform's cells, and a cell's own signing keys.
+	// ADR 104 §7: the platform's cells, and a cell's own signing keys.
 	cols = append(cols, schematest.ColumnNullability{Table: "cells", Column: "id"})
 	cols = append(cols, schematest.ColumnNullability{Table: "cells", Column: "jurisdiction"})
 	cols = append(cols, schematest.ColumnNullability{Table: "cells", Column: "url"})
@@ -101,7 +101,7 @@ func sharedSchemaColumns(t *testing.T) []schematest.ColumnNullability {
 	cols = append(cols, schematest.ColumnNullability{Table: "cell_signing_keys", Column: "key"})
 	cols = append(cols, schematest.ColumnNullability{Table: "cell_signing_keys", Column: "state"})
 	cols = append(cols, schematest.ColumnNullability{Table: "cell_signing_keys", Column: "created_at"})
-	// ADR 103 §4: a cell's outbox.
+	// ADR 104 §4: a cell's outbox.
 	for _, column := range []string{"seq", "kind", "item_key", "project_id", "payload", "revision", "attempts", "next_attempt_at", "created_at"} {
 		cols = append(cols, schematest.ColumnNullability{Table: "cell_outbox", Column: column})
 	}

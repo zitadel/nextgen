@@ -13,7 +13,7 @@ import (
 )
 
 // TestAuthzGrantSet pins GetAuthzGrantSet, what the platform tells a cell a
-// platform user holds on a project (ADR 103 §3), and CheckAuthzGrants, the
+// platform user holds on a project (ADR 104 §3), and CheckAuthzGrants, the
 // check that answers from it, on every path a grant reaches the project by.
 func TestAuthzGrantSet(t *testing.T) {
 	forEachDialect(t, func(t *testing.T, d dialect) {

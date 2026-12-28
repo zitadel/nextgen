@@ -68,7 +68,7 @@ func callbackMux(t *testing.T, handler http.Handler) http.Handler {
 }
 
 // A project whose id names its cell has the project in its callback path
-// (ADR 103 §8), so the edge routes the provider's redirect to that cell. The
+// (ADR 104 §8), so the edge routes the provider's redirect to that cell. The
 // path without a project stays for every project registered before: a server
 // sends one of another cell's project on to its own path, and answers 421 to
 // a project path of another cell.

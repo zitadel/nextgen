@@ -123,7 +123,7 @@ func createProject(t *testing.T, server *httptest.Server, residency string) crea
 	return project
 }
 
-// ADR 103 §1, §8, §10: a platform runs its built-in cell eu1 beside it and a
+// ADR 104 §1, §8, §10: a platform runs its built-in cell eu1 beside it and a
 // remote cell us1 joins it with a join token. Each cell serves its own
 // projects; a cell answers another cell's project 421 naming it, and an id of
 // no cell 404; the platform's paths are the platform's alone. Both cells ask

@@ -15,7 +15,7 @@ import (
 	"github.com/zitadel/nextgen/internal/httputil"
 )
 
-// A deployment with cells (ADR 103 §8, §11) is routed by a URL map that
+// A deployment with cells (ADR 104 §8, §11) is routed by a URL map that
 // cells-urlmap generates from one list of cells, deploy/cells/cells.json.
 // Google's global external Application Load Balancer runs it on Google
 // Cloud (deploy/cloud/cells-trial), and this router runs the same file
@@ -59,7 +59,7 @@ type CellConfig struct {
 const platformBackend = "platform"
 
 // cellsRequestHeadersToRemove are the headers a server takes only from
-// another server, never from a client (ADR 103 §7, §8). The servers verify
+// another server, never from a client (ADR 104 §7, §8). The servers verify
 // them anyway (the assertion's signature and its vouch_sha256); removing
 // them at the edge is defence in depth. A URL map removes headers by exact
 // name only.
@@ -191,7 +191,7 @@ func parseCellsConfig(data []byte) (*CellsConfig, error) {
 //  3. a remote cell's project secret (zs_<cell>_…) takes its project's
 //     paths, the list of its own project (/projects/query) and its search
 //     (/platform/search) to its cell, which alone can open it and forwards
-//     the access requests to the platform with its word for it (ADR 103 §5);
+//     the access requests to the platform with its word for it (ADR 104 §5);
 //  4. every project's access (role_assignments, members, invitations) is
 //     the platform's;
 //  5. a remote cell's project paths, issuer, metadata and IdP callbacks go

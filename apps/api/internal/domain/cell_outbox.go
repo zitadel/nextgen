@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// CellOutboxKind is what a cell's outbox item tells the platform (ADR 103 §4).
+// CellOutboxKind is what a cell's outbox item tells the platform (ADR 104 §4).
 type CellOutboxKind string
 
 const (

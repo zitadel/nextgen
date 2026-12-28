@@ -17,7 +17,7 @@ import (
 	"github.com/zitadel/nextgen/internal/storage/events"
 )
 
-// TestPlatformAccessIsThePlatforms holds ADR 103 §4 on a deployment as
+// TestPlatformAccessIsThePlatforms holds ADR 104 §4 on a deployment as
 // `zitadel start` makes it: what a platform user holds on a customer project
 // is the platform's. Its role assignment events are on the platform project's
 // list, naming the project, and never on the project's own; and storage

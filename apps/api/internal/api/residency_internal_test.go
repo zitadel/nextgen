@@ -40,7 +40,7 @@ func assertRefused(t *testing.T, want refusal, err error) {
 	}
 }
 
-// ADR 103 §11: a cell creates a project only when the request names the cell
+// ADR 104 §11: a cell creates a project only when the request names the cell
 // as its residency. Nothing chooses one: a request naming none is 400 with
 // the residencies to choose from, as is one the platform takes no new
 // projects in (a draining cell included). Another cell's is 421 naming it.

@@ -114,7 +114,7 @@ func requestAPIEvents(t *testing.T, p *platform) map[string]int {
 }
 
 // TestTheCellsCalls runs a cell's calls about its projects against the
-// platform's handlers, signed (ADR 103 §3, §4, §11).
+// platform's handlers, signed (ADR 104 §3, §4, §11).
 func TestTheCellsCalls(t *testing.T) {
 	require.NotEmpty(t, databases)
 	for _, d := range databases {

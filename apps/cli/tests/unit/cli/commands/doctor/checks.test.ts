@@ -826,7 +826,7 @@ describe("ClaimCheck", () => {
   // The local record is written only where the claim ran, so a project claimed
   // from another machine reads detached until `zitadel claim` records its
   // team: the server does not name the holding team to the project's secret
-  // (ADR 103 §4), so the check asks it nothing.
+  // (ADR 104 §4), so the check asks it nothing.
   it("reads the record alone, asking the server nothing", async ({ dir, server }) => {
     await aNextProject(dir);
     const asked: string[] = [];

@@ -10,7 +10,7 @@ import (
 )
 
 // DefaultCellID is the cell of a server whose configuration names none: an
-// `all` server, which holds every project it has (ADR 103 §11).
+// `all` server, which holds every project it has (ADR 104 §11).
 const DefaultCellID = "local"
 
 // cellIDPattern is the shape of a cell id: short, lowercase, letters and
@@ -28,7 +28,7 @@ func ProjectIDPrefix(cellID string) ResourcePrefix {
 	return ResourcePrefix(PrefixProject.IDPrefix(cellID))
 }
 
-// ProjectCell reads the cell of a project id, proj_<cell>_<ulid> (ADR 103
+// ProjectCell reads the cell of a project id, proj_<cell>_<ulid> (ADR 104
 // §11). ok is false for an id that names no cell: the platform project's,
 // which belongs to the platform and never to a cell, and any id of another
 // shape.
@@ -86,7 +86,7 @@ func ErrCellIDMismatch(configured, stored string) Error {
 }
 
 // ProjectRegistryEntry is a project as the registry of projects records it
-// (ADR 103 §1): which cell holds it, which team holds it, and what the
+// (ADR 104 §1): which cell holds it, which team holds it, and what the
 // platform shows of it without asking the cell.
 type ProjectRegistryEntry struct {
 	ProjectID string
@@ -156,7 +156,7 @@ func RegistryOrigins(patterns, kinds []string) []Origin {
 }
 
 // ErrCellMisdirected answers a request this server does not serve because
-// another one does (ADR 103 §8): a project path whose id names another cell,
+// another one does (ADR 104 §8): a project path whose id names another cell,
 // read from the id before any lookup, or, in a deployment with cells, a path
 // of the other side (the platform's on a cell). Its details say who serves
 // it ([MisdirectedDetails]). 421 Misdirected Request: the edge sends it
@@ -221,7 +221,7 @@ func ErrServedByPlatform() Error {
 // LegacyProjectID reports whether id is a project id a release before cells
 // minted, proj_<ulid>, with no cell in it. Such projects are in the
 // database of an `all` server that was upgraded, whose cell is the default
-// one (ADR 103 §8): that server holds them, and only that one. A deployment
+// one (ADR 104 §8): that server holds them, and only that one. A deployment
 // with cells starts from an empty database, so none of its servers holds
 // one.
 func LegacyProjectID(id string) bool {

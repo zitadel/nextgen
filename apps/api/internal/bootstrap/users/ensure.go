@@ -39,7 +39,7 @@ func ensureProject(ctx context.Context, pool service.StatementPool, projectID st
 			return err
 		}
 		// A project of a cell goes into the registry of projects as one the
-		// API creates does (ADR 103 §1); the platform project, and an id that
+		// API creates does (ADR 104 §1); the platform project, and an id that
 		// names no cell, have no entry.
 		if _, ok := domain.ProjectCell(project.ID); ok {
 			entry, err := domain.NewProjectRegistryEntry(project)

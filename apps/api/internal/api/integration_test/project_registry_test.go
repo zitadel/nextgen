@@ -14,7 +14,7 @@ import (
 	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
-// ADR 103 §11: the registry of projects follows every project of the cell, in
+// ADR 104 §11: the registry of projects follows every project of the cell, in
 // the transaction that changes the project: created, renamed, deleted, and
 // held by the team of the person who creates it.
 func TestTheRegistryFollowsAProject(t *testing.T) {

@@ -18,7 +18,7 @@ func (s statements) NewManagedID(prefix string) (string, error) {
 }
 
 // errNoCell refuses to mint a project id on a pool no cell was bound to: every
-// project id names the cell of the server that minted it (ADR 103 §11).
+// project id names the cell of the server that minted it (ADR 104 §11).
 var errNoCell = errors.New("the database pool has no cell: bind the server's cell before creating a project")
 
 // ensureProjectID assigns a project id of cell, proj_<cell>_<ulid>, when *id

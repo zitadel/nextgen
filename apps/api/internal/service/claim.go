@@ -26,11 +26,11 @@ type ClaimService interface {
 	// Complete spends the challenge and attaches the project to the
 	// personal team of input's person. In `all` it does both in one
 	// transaction; on a cell (WithPlatformClaims) the platform records the
-	// team first, and the cell then marks the project claimed (ADR 103 §11).
+	// team first, and the cell then marks the project claimed (ADR 104 §11).
 	Complete(ctx context.Context, input ClaimCompleteInput) (*ClaimCompleteResult, error)
 	// ClaimCreated completes, on the platform, the claim of project, which
 	// this cell has just created for the person credential stands for, and
-	// marks it claimed here (ADR 103 §11). Only a cell claims this way
+	// marks it claimed here (ADR 104 §11). Only a cell claims this way
 	// (WithPlatformClaims); without it, it is domain.ErrInternal. A
 	// credential the platform refuses is cell.ErrRefused; any other error
 	// leaves the project unclaimed, to be claimed later. teamID is the team
@@ -92,7 +92,7 @@ type ClaimWindowResult struct {
 type claimService struct {
 	v2Pool *DB
 	// access is the platform's access store, which records the team that
-	// holds a claimed project (ADR 103 §4).
+	// holds a claimed project (ADR 104 §4).
 	access PlatformAccess
 	// consoleBaseURL is origin plus console path without a trailing slash,
 	// e.g. "https://host/ui/console"; claim and dashboard URLs hang off it.
@@ -100,13 +100,13 @@ type claimService struct {
 	platformProjectID string
 	// platform, when set, is the platform a cell completes claims on: the
 	// platform records the holding team, and the cell marks the project
-	// claimed in its registry (ADR 103 §11). Nil in `all`, which writes both
+	// claimed in its registry (ADR 104 §11). Nil in `all`, which writes both
 	// in one transaction.
 	platform PlatformClaimer
 }
 
 // PlatformClaimer completes a claim on the platform, as a cell reaches it
-// (ADR 103 §4, §11): cphttp.Client. A credential the platform refuses is
+// (ADR 104 §4, §11): cphttp.Client. A credential the platform refuses is
 // cell.ErrRefused; a platform that cannot be reached a server fault.
 type PlatformClaimer interface {
 	CompleteClaim(ctx context.Context, req cell.ClaimCompleteRequest) (*cell.ClaimCompleteResponse, error)
@@ -122,7 +122,7 @@ type PlatformClaimer interface {
 // ClaimServiceOption configures the claim service.
 type ClaimServiceOption func(*claimService)
 
-// WithPlatformClaims has a cell complete claims on platform (ADR 103 §11)
+// WithPlatformClaims has a cell complete claims on platform (ADR 104 §11)
 // instead of writing the holding team itself.
 func WithPlatformClaims(platform PlatformClaimer) ClaimServiceOption {
 	return func(s *claimService) { s.platform = platform }
@@ -305,7 +305,7 @@ func (s *claimService) Complete(ctx context.Context, input ClaimCompleteInput) (
 		if err := markChallengeCompleted(ctx, stmts, projectID, challengeIDHash); err != nil {
 			return err
 		}
-		// The platform records the team as holding the project (ADR 103 §4):
+		// The platform records the team as holding the project (ADR 104 §4):
 		// the grant, the registry's holding team and role_assignment.created
 		// in its events. claimed_by_user_id provenance (ADR 046 §1) lives on
 		// that event: the grantor columns are reserved for delegations by a
@@ -326,7 +326,7 @@ func (s *claimService) Complete(ctx context.Context, input ClaimCompleteInput) (
 	return result, nil
 }
 
-// completeOnPlatform is Complete on a cell (ADR 103 §11), in two steps:
+// completeOnPlatform is Complete on a cell (ADR 104 §11), in two steps:
 // the platform checks the person's credential and records the team that
 // holds the project (its registry entry and the grant); then the cell spends
 // the challenge and marks the project claimed in its own registry. A repeat
@@ -391,7 +391,7 @@ func (s *claimService) ClaimCreated(ctx context.Context, project *domain.Project
 	return &ClaimCompleteResult{ProjectID: project.ID, TeamID: held.TeamID, ClaimedAt: held.ClaimedAt}, nil
 }
 
-// claimOnPlatform is the platform's step of a claim on a cell (ADR 103 §4,
+// claimOnPlatform is the platform's step of a claim on a cell (ADR 104 §4,
 // §11): the platform checks credential for endpoint, records the project in its registry
 // with its summary, and records teamID, or the person's personal team when it
 // is empty, as holding it.
@@ -416,7 +416,7 @@ func (s *claimService) claimOnPlatform(ctx context.Context, project *domain.Proj
 	return s.platform.CompleteClaim(ctx, req)
 }
 
-// markClaimedHere is the cell's step of a claim (ADR 103 §11): its registry
+// markClaimedHere is the cell's step of a claim (ADR 104 §11): its registry
 // of projects records the team the platform said holds the project, which is
 // what the cell reads its claim state from (claimedProjectState).
 func markClaimedHere(ctx context.Context, stmts AllStatements, held *cell.ClaimCompleteResponse) error {
@@ -590,7 +590,7 @@ func (s *claimService) claimedProjectState(ctx context.Context, stmts claimedPro
 			return project, nil, nil
 		}
 		// A cell holds no grant of the platform: its registry of projects
-		// records the team the platform said holds the project (ADR 103
+		// records the team the platform said holds the project (ADR 104
 		// §11), which stands in for the grant here.
 		return s.claimedHere(ctx, stmts, project)
 	}

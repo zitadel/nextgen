@@ -81,7 +81,7 @@ func bySide(sideOf func(*http.Request) api.Side, platformSide, cellSide http.Han
 	})
 }
 
-// mountCellCalls mounts the calls the cells make under /_cp/v1 (ADR 103 §3,
+// mountCellCalls mounts the calls the cells make under /_cp/v1 (ADR 104 §3,
 // §4, §7), the join unsigned and every other call behind the assertion
 // check, outside the API's chain: a cell's call carries no session, no CSRF
 // token and no credential of the API.
@@ -93,7 +93,7 @@ func mountCellCalls(cfg cphttp.PlatformConfig) muxMount {
 }
 
 // enrollBuiltinCell enrolls the platform's built-in cell with the platform,
-// as a platform admin and a remote cell would (ADR 103 §7, §10), unless it
+// as a platform admin and a remote cell would (ADR 104 §7, §10), unless it
 // has joined: the platform records the cell, and the cell joins with the
 // one-time token over platform, the in-memory client. A start that stopped on
 // the way is finished by the next one ([resumeBuiltinCell]).
@@ -155,9 +155,9 @@ func resumeBuiltinCell(ctx context.Context, cellID string, cells *service.CellSe
 
 // startCell is a cell's side of the platform, once it has joined: the client
 // that asks the platform signed with the cell's key, sent through transport
-// (the network when nil), keeping the platform's answers as ADR 103 §6 says;
+// (the network when nil), keeping the platform's answers as ADR 104 §6 says;
 // the outbox worker, registered with engine, that sends the platform what
-// the cell owes it (ADR 103 §4); and the cell.unclaimed_deletion worker,
+// the cell owes it (ADR 104 §4); and the cell.unclaimed_deletion worker,
 // which deletes the cell's projects nobody claimed within the claim window
 // (ADR 046, amendment of 2026-12-16).
 func startCell(ctx context.Context, cellCfg CellConfig, platformURL string, keys *service.CellKeyService, transport http.RoundTripper,
@@ -207,7 +207,7 @@ func startCell(ctx context.Context, cellCfg CellConfig, platformURL string, keys
 
 // platformClaimer completes claims on the platform through the cell's
 // client, which exists only once the cell has joined, after the services are
-// built (ADR 103 §11).
+// built (ADR 104 §11).
 type platformClaimer struct {
 	client atomic.Pointer[cphttp.Client]
 }
@@ -235,7 +235,7 @@ func (p *platformClaimer) CompleteClaimForTeam(ctx context.Context, req cell.Cla
 }
 
 // Forward implements [api.PlatformForwarder]: the cell forwards a secret's
-// access requests through the same client (ADR 103 §5).
+// access requests through the same client (ADR 104 §5).
 func (p *platformClaimer) Forward(ctx context.Context, r *http.Request, body []byte, vouch string) (*http.Response, error) {
 	client := p.client.Load()
 	if client == nil {
@@ -261,7 +261,7 @@ func (p *platformClaimer) ForgetProject(projectID string) {
 	}
 }
 
-// cellPlacement is where a server of cfg's role creates projects (ADR 103
+// cellPlacement is where a server of cfg's role creates projects (ADR 104
 // §11): an `all` server keeps every one where it runs; a cell, the
 // platform's built-in one included, creates those of its own residency.
 func cellPlacement(cfg Config, gate api.CellGate) api.CellPlacement {

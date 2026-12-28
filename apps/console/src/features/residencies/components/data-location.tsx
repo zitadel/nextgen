@@ -3,12 +3,12 @@ import type { ReactNode } from "react";
 import { DETAIL_VALUE, DetailRow, DetailRows, DetailSection } from "@/components/detail-page";
 import { platformRegion, type Residency } from "@/features/residencies/model";
 
-/** What the project's cell keeps (root ADR 103 §1, §2). */
+/** What the project's cell keeps (root ADR 104 §1, §2). */
 const PROJECT_REGION_DATA =
   "The project’s users, their sessions, its teams, login flows, applications, secrets and events.";
 
 /**
- * What the platform keeps, whatever the project's region (root ADR 103 §4):
+ * What the platform keeps, whatever the project's region (root ADR 104 §4):
  * the registry's summary, the project's access, and the platform's people
  * with the `request.api` events of their calls.
  */

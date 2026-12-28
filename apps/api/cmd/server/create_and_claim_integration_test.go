@@ -208,7 +208,7 @@ func (token bearerTransport) RoundTrip(r *http.Request) (*http.Response, error) 
 	return http.DefaultTransport.RoundTrip(r)
 }
 
-// ADR 103 §11: a project is created in the cell its residency names and held
+// ADR 104 §11: a project is created in the cell its residency names and held
 // on the platform. An anonymous project stays unclaimed, and is claimed
 // later; a person's is claimed by the cell on the platform at once.
 func TestProjectsAreCreatedInACellAndClaimedOnThePlatform(t *testing.T) {
@@ -716,7 +716,7 @@ func assertClaimDeadline(t *testing.T, got answer) {
 	assert.Equal(t, created.Add(domain.ClaimWindow), at)
 }
 
-// ADR 103 §11: a cell the platform drains takes no new project, not even an
+// ADR 104 §11: a cell the platform drains takes no new project, not even an
 // anonymous one, which brings no credential: the cell asks the platform
 // about itself.
 func TestADrainingCellTakesNoAnonymousProject(t *testing.T) {

@@ -18,7 +18,7 @@ import (
 
 const scopedProject = "proj_us1_01J"
 
-// newProjectEndpoint serves a project's own endpoint (ADR 103 §8) over a
+// newProjectEndpoint serves a project's own endpoint (ADR 104 §8) over a
 // fake API, mounted as the server mounts it: the project is the URL's.
 // serves offers the operations a cell serves: a project's, but not its
 // access.
@@ -151,7 +151,7 @@ var projectDiscovery = Discovery{
 	Scopes:               func() ([]string, error) { return []string{"user.read"}, nil },
 }
 
-// A project's own endpoint is a resource of its own (ADR 103 §12): its
+// A project's own endpoint is a resource of its own (ADR 104 §12): its
 // metadata names its URL and the platform's issuer, so a client signs in at
 // the platform for a token issued for that URL.
 func TestProjectEndpointPublishesItsOwnMetadata(t *testing.T) {

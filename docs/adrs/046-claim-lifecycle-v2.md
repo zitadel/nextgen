@@ -47,7 +47,7 @@
 >
 > **Amendment (2026-12-16): the cell that holds an unclaimed project deletes
 > it.** This lifts the "Automated deletion of unclaimed projects" non-goal
-> for deployments with cells ([ADR 103 §11](103-cells-ask-the-platform-who-is-calling.md#11-amendment-2026-12-16-what-the-prototype-builds)),
+> for deployments with cells ([ADR 104 §11](104-cells-ask-the-platform-who-is-calling.md#11-amendment-2026-12-16-what-the-prototype-builds)),
 > on the [ADR 065](065-background-jobs.md) runtime:
 >
 > - Every cell runs a periodic job, `cell.unclaimed_deletion`. The platform's

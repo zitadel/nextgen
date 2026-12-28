@@ -16,7 +16,7 @@ import (
 // forEachAuthzDialect runs fn the way [forEachDialect] does, then once more
 // per dialect with the resolver statements wrapped in [grantSetStatements]:
 // the second run answers every check of a user outside its home project from
-// the grant set the platform hands a cell (ADR 103 §3), and fails a
+// the grant set the platform hands a cell (ADR 104 §3), and fails a
 // statement whose grant-set answer differs from the answer without one. The
 // cases a test asserts therefore hold through both paths, and the two paths
 // agree on each statement the test makes.

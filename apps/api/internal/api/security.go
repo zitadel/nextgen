@@ -44,12 +44,12 @@ type SecurityHandler struct {
 	// refuses every one.
 	personalAccessTokens PersonalAccessTokenVerifier
 	// authority answers who a platform credential is and what it holds on
-	// the path's project (ADR 103 §3). Nil verifies platform credentials
+	// the path's project (ADR 104 §3). Nil verifies platform credentials
 	// here and lets every check read the platform's rows itself.
 	authority cell.PlatformAuthority
 	// platformIssuer is the `iss` of the platform's access tokens, for a
 	// server that sorts them but has no verifier of its own: a remote cell,
-	// which asks its authority about each one (ADR 103 §5).
+	// which asks its authority about each one (ADR 104 §5).
 	platformIssuer string
 }
 
@@ -113,7 +113,7 @@ func (s *SecurityHandler) WithPersonalAccessTokens(verifier PersonalAccessTokenV
 }
 
 // WithPlatformAuthority asks authority about every platform credential
-// (ADR 103 §3): its answer is the request's principal, and its grant set is
+// (ADR 104 §3): its answer is the request's principal, and its grant set is
 // what the resolver's checks of the path's project read for it.
 func (s *SecurityHandler) WithPlatformAuthority(authority cell.PlatformAuthority) *SecurityHandler {
 	s.authority = authority
@@ -127,7 +127,7 @@ func (s *SecurityHandler) WithLocalPlatformAuthority(pool service.Statementer[se
 	return s.WithPlatformAuthority(NewLocalPlatformAuthority(s, pool))
 }
 
-// credentialSorter sorts the credentials this handler is sent (ADR 103 §5):
+// credentialSorter sorts the credentials this handler is sent (ADR 104 §5):
 // the platform project's, and the issuer of the access tokens it takes.
 func (s SecurityHandler) credentialSorter() credentialSorter {
 	sorter := credentialSorter{platformProjectID: s.platformProjectID, platformIssuer: s.platformIssuer}
@@ -161,7 +161,7 @@ func (s SecurityHandler) HandleOAuth2(ctx context.Context, operationName api.Ope
 			return nil, ogenerrors.ErrSkipServerSecurity
 		}
 	}
-	// Sorted before anything is decrypted or looked up (ADR 103 §5). The
+	// Sorted before anything is decrypted or looked up (ADR 104 §5). The
 	// platform's credentials are still checked here, as every project's own.
 	kind, err := s.classifyCredential(ctx, t.Token)
 	if operationName != "" && errors.Is(err, domain.ErrAuthProjectMismatch()) {
@@ -441,7 +441,7 @@ func (s SecurityHandler) issuedFor(ctx context.Context, audiences []string) bool
 }
 
 // ProjectEndpointAudience is the identifier of projectID's own MCP endpoint
-// (ADR 103 §12): its URL, beside the platform's endpoint, whose identifier
+// (ADR 104 §12): its URL, beside the platform's endpoint, whose identifier
 // is endpoint.
 func ProjectEndpointAudience(endpoint, projectID string) string {
 	return strings.TrimSuffix(endpoint, "/mcp") + "/projects/" + projectID + "/mcp"
@@ -500,7 +500,7 @@ func (s SecurityHandler) HandleSessionCookie(ctx context.Context, operationName 
 	if _, ok := GetScopeContext(ctx); ok {
 		return ctx, nil
 	}
-	// Sorted before it is decrypted (ADR 103 §5): a cookie is a sealed
+	// Sorted before it is decrypted (ADR 104 §5): a cookie is a sealed
 	// token, and one of another project than the path's is refused here,
 	// except on a person's own operations, which hold the session to the
 	// project they name once it is read (sess.project_mismatch).
@@ -1204,7 +1204,7 @@ type ScopeContext struct {
 	Ceiling []string
 	Limited bool
 	// Grants is what a platform principal holds on the project its request's
-	// path names, as the platform answered (ADR 103 §3). The resolver's checks
+	// path names, as the platform answered (ADR 104 §3). The resolver's checks
 	// of that project read it in place of the platform's rows; nil for every
 	// other credential, and on a path that names no project or the platform
 	// project.

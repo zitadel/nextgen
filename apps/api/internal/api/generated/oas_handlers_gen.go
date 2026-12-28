@@ -3150,7 +3150,7 @@ func (s *Server) handleCreateAuthAttemptHandoffRequest(args [2]string, argsEscap
 // handleCreateCellRequest handles createCell operation.
 //
 // Adds a cell to the deployment, `pending` until it joins, and answers its one-time join token, shown
-// this once ([ADR 103] §7). The cell's server starts with its id, the platform's URL and the token,
+// this once ([ADR 104] §7). The cell's server starts with its id, the platform's URL and the token,
 // and joins within 15 minutes; the token works once. Writes a `cell.created` event in the platform
 // project with the caller as actor. A token that expired before the cell joined cannot be renewed: add
 // the cell again under a new id.
@@ -3164,7 +3164,7 @@ func (s *Server) handleCreateAuthAttemptHandoffRequest(args [2]string, argsEscap
 //
 // POST /platform/cells
 //
-// [ADR 103]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/103-cells-ask-the-platform-who-is-calling.md
+// [ADR 104]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/104-cells-ask-the-platform-who-is-calling.md
 func (s *Server) handleCreateCellRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
@@ -27333,7 +27333,7 @@ func (s *Server) handleListBrandingRequest(args [1]string, argsEscaped bool, w h
 
 // handleListCellsRequest handles listCells operation.
 //
-// Lists the deployment's cells, oldest first: each cell's id, jurisdiction, URL and state ([ADR 103]
+// Lists the deployment's cells, oldest first: each cell's id, jurisdiction, URL and state ([ADR 104]
 // §7). No join token is ever listed.
 //
 // Only a platform admin lists them (`403 platform.permission_denied`). A token issued on an identity
@@ -27341,7 +27341,7 @@ func (s *Server) handleListBrandingRequest(args [1]string, argsEscaped bool, w h
 //
 // GET /platform/cells
 //
-// [ADR 103]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/103-cells-ask-the-platform-who-is-calling.md
+// [ADR 104]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/104-cells-ask-the-platform-who-is-calling.md
 func (s *Server) handleListCellsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
@@ -36310,7 +36310,7 @@ func (s *Server) handleListReleasesRequest(args [1]string, argsEscaped bool, w h
 // handleListResidenciesRequest handles listResidencies operation.
 //
 // Lists the residencies a project can be created in: the deployment's active cells, each with its id
-// and jurisdiction, ordered by id ([ADR 103] §11).
+// and jurisdiction, ordered by id ([ADR 104] §11).
 //
 // Every `createProject` (`POST /projects`) names one as `residency`; nothing chooses one for it. The
 // residency marked `platform` is the platform's built-in cell. A server without cells lists none, and
@@ -36321,7 +36321,7 @@ func (s *Server) handleListReleasesRequest(args [1]string, argsEscaped bool, w h
 //
 // GET /platform/residencies
 //
-// [ADR 103]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/103-cells-ask-the-platform-who-is-calling.md
+// [ADR 104]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/104-cells-ask-the-platform-who-is-calling.md
 func (s *Server) handleListResidenciesRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
@@ -48761,7 +48761,7 @@ func (s *Server) handleSearchRequest(args [0]string, argsEscaped bool, w http.Re
 //
 // Finds the resources of one project that match a text, across resource types. It answers as `search`
 // (`POST /platform/search`) does with `project_id` set to the path's project, and is served by the
-// project's own cell (ADR 103 §8), so an edge routes it by its path.
+// project's own cell (ADR 104 §8), so an edge routes it by its path.
 //
 // `query`, `types` and `limit_per_type` work as they do for `search`. `searched_project_ids` names the
 // path's project, and `more_projects` is always false.

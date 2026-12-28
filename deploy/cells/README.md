@@ -1,6 +1,6 @@
 # Cells: the list of cells, its URL map and a local stack
 
-[`cells.json`](cells.json) lists a deployment with cells (ADR 103 §8, §11):
+[`cells.json`](cells.json) lists a deployment with cells (ADR 104 §8, §11):
 the `platform` (`NEXTGEN_ROLE=platform`, with its built-in cell `eu1` in the
 same process) and each remote cell, here `us1` (`NEXTGEN_ROLE=cell`).
 [`urlmap.json`](urlmap.json) is the URL map generated from it, which routes
@@ -225,7 +225,7 @@ regular expressions. So a project's cell is read from its id's prefix
 (`zs_us1_…`). The first rule by priority wins:
 
 1. **Refused**: `/_cp/…` and `/_cell/…` answer `404`. These are the
-   server-to-server calls (ADR 103 §7); a cell reaches the platform at
+   server-to-server calls (ADR 104 §7); a cell reaches the platform at
    `NEXTGEN_CELL_PLATFORM_URL`, on the internal network.
 2. **A search naming its project in the query**,
    `/api/v1/platform/search?project_id=…`, goes to the platform, which
@@ -236,7 +236,7 @@ regular expressions. So a project's cell is read from its id's prefix
    takes its project's paths, `/api/v1/projects/query` and
    `/api/v1/platform/search` to its cell: only that cell can open it, and
    it forwards the access requests to the platform with its word for it
-   (ADR 103 §5). A secret minted before the prefix existed reaches the
+   (ADR 104 §5). A secret minted before the prefix existed reaches the
    platform there, which answers `421` naming the cell. Put `zs_us1_` in
    front of it: the cell takes it like that.
 4. **Platform**: any project's `role_assignments`, `members` and

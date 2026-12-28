@@ -1,4 +1,4 @@
-# The cells prototype on one machine (ADR 103; README.md, "Run the prototype
+# The cells prototype on one machine (ADR 104; README.md, "Run the prototype
 # locally"): the platform with its built-in cell eu1, the remote cell us1, and
 # the router in front of both, at http://localhost:8080.
 #

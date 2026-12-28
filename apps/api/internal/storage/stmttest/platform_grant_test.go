@@ -30,7 +30,7 @@ func ensurePlatformProjectRow(t *testing.T, stmts service.AllStatements) {
 }
 
 // TestCreateAuthzAssignment_RefusesAPlatformPrincipalOnAProject holds the
-// storage half of ADR 103 §4: a role a user or team of the platform holds on
+// storage half of ADR 104 §4: a role a user or team of the platform holds on
 // a customer project is written only through the platform's access store
 // (CreatePlatformGrant). CreateAuthzAssignment refuses it, so code a cell
 // runs can not write one by going around service.PlatformAccess.

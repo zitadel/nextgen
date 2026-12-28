@@ -25,7 +25,7 @@ import (
 
 // A secret of a project is sealed with the project's keys, which never leave
 // the project's cell: only the cell can open it. A project's access (role
-// assignments, members, invitations) is the platform's (ADR 103 §4). So a
+// assignments, members, invitations) is the platform's (ADR 104 §4). So a
 // secret that manages its project's access reaches the platform through its
 // cell: the router sends the request to the cell (cellSecretOnPlatformPath),
 // the cell opens the secret and forwards the request to the platform with

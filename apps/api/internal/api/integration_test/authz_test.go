@@ -709,7 +709,7 @@ func assertAuthzStatus(t *testing.T, resp any, wantStatus int, wantCode string) 
 // TestAPathProjectStandsForEveryCall pins the path as the only source of a
 // call's project. /projects/query lists projects, but a path below it names
 // "query" as its project like any other id. "query" names no cell, so the
-// path is refused before anything authenticates or looks it up (ADR 103),
+// path is refused before anything authenticates or looks it up (ADR 104),
 // instead of falling back to the project of the credential. And a customer's secret cannot reach
 // the platform through its /platform paths.
 func TestAPathProjectStandsForEveryCall(t *testing.T) {

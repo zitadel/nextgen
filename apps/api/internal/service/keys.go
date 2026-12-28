@@ -606,7 +606,7 @@ func logRewrapFailed(logger *slog.Logger, kind, keyID, masterKeyID string, err e
 		slogctx.Err(err))
 }
 
-// rewrapCellSigningKeys re-wraps the cell's own signing keys (ADR 103 §7),
+// rewrapCellSigningKeys re-wraps the cell's own signing keys (ADR 104 §7),
 // which a master key wraps as it does a project KEK. A cell whose key no
 // configured master key unwraps cannot sign, and so cannot ask the platform
 // anything: such a key counts as failed, unless it is retired and never read

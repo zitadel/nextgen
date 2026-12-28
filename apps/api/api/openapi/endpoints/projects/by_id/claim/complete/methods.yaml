@@ -70,7 +70,7 @@ post:
 
         `auth.project_mismatch` is the fourth: the session cookie was sealed by
         another project than the path names, neither this one nor the
-        platform project, so it is refused before it is read (ADR 103 §5).
+        platform project, so it is refused before it is read (ADR 104 §5).
         Sign in to the platform project.
       content:
         application/json:

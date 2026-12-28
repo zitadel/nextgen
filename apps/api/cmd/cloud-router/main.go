@@ -19,7 +19,7 @@
 // header that starts with it, except those keepRequestHeaders names.
 //
 // With ROUTER_URLMAP set, the same binary routes a deployment with cells
-// (ADR 103 §8, §11) instead, by the URL map cells-urlmap writes from
+// (ADR 104 §8, §11) instead, by the URL map cells-urlmap writes from
 // deploy/cells/cells.json, as Google's global load balancer routes it
 // (cells.go, cellsrouter.go).
 //
@@ -547,7 +547,7 @@ func newProxy(target *url.URL, drop func(http.Header), respond func(*http.Respon
 		Rewrite: func(pr *httputil.ProxyRequest) {
 			pr.SetURL(target)
 			// A header a service trusts comes from the router or another
-			// server, never from the client (ADR 103 §8).
+			// server, never from the client (ADR 104 §8).
 			drop(pr.Out.Header)
 			// The service sees the host the browser asked for, as on
 			// Vercel, and the proxy in front of this router stays the

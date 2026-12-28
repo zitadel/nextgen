@@ -21,7 +21,7 @@ const IDPCallbackUpstreamPattern = idpCallbackUpstreamPrefix + "/{" + idpCallbac
 const IDPCallbackPattern = idpCallbackProxyPrefix + IDPCallbackUpstreamPattern
 
 // IDPProjectCallbackUpstreamPattern is the callback of a project whose id
-// names its cell (ADR 103 §8): the project is in the path, so the edge routes
+// names its cell (ADR 104 §8): the project is in the path, so the edge routes
 // it to the project's cell as it routes the project's API.
 const IDPProjectCallbackUpstreamPattern = idpCallbackUpstreamPrefix + "/{" + idpCallbackProjectWildcard + "}/{" + idpCallbackSlugWildcard + "}/callback"
 const IDPProjectCallbackPattern = idpCallbackProxyPrefix + IDPProjectCallbackUpstreamPattern

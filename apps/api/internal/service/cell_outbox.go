@@ -15,7 +15,7 @@ import (
 )
 
 // PlatformSync tells the platform what a cell changed that the platform
-// keeps (ADR 103 §4): a project's summary after its name or origins changed,
+// keeps (ADR 104 §4): a project's summary after its name or origins changed,
 // a project's deletion, and the request.api events of platform people, which
 // belong to their home project on the platform. Each runs in the caller's
 // transaction, so the change and what the platform is owed commit together.
@@ -180,7 +180,7 @@ func (r PlatformEventRouter) InsertEvents(ctx context.Context, events []*domain.
 }
 
 // JobNameCellOutbox is the periodic job that sends a cell's outbox to the
-// platform (ADR 103 §4).
+// platform (ADR 104 §4).
 const JobNameCellOutbox = "cell.outbox"
 
 // PlatformSender is the platform a cell's outbox is sent to: each call

@@ -126,7 +126,7 @@ function actsOnPlatform() {
 }
 
 // What the palette asks once something is typed: users, then the other types.
-// A search of one project is served at its own path (ADR 103 §8); one across
+// A search of one project is served at its own path (ADR 104 §8); one across
 // the person's projects, or of the platform project, at the platform's.
 const SEARCH = /\/api\/v1\/(platform|projects\/[^/]+)\/search(\?.*)?$/;
 

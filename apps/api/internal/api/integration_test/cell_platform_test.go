@@ -67,7 +67,7 @@ func cellCall(t *testing.T, server *httptest.Server, cookie *http.Cookie, method
 	return cellAnswer{status: resp.StatusCode, retryAfter: resp.Header.Get("Retry-After"), body: string(raw)}
 }
 
-// TestACellAsksThePlatform runs a server as a cell does (ADR 103 §6): it
+// TestACellAsksThePlatform runs a server as a cell does (ADR 104 §6): it
 // asks a platform signed, keeps its answers 10 s, and answers 503
 // platform.unavailable with Retry-After when the platform does not answer,
 // serving only reads it has an answer at most 60 s old for. The clock the

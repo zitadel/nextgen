@@ -678,7 +678,7 @@ func projectCheckRequest(scope ScopeContext, projectID string, op accessOp, rsi 
 		TeamID:        scope.TeamID,
 		// Set only for a session homed in the platform project (ADR 075).
 		PlatformProjectID: scope.PlatformProjectID,
-		// Set only for a platform principal on its path's project (ADR 103
+		// Set only for a platform principal on its path's project (ADR 104
 		// §3); a check of any other project ignores it.
 		Grants: scope.Grants,
 	}
@@ -758,7 +758,7 @@ func markPlatformAdmin(ctx context.Context, scope ScopeContext) {
 // markAuthorization records on the request's events the path that
 // authorized it, when its events record that path (resolver.Path.Recorded):
 // the platform admin path (ADR 075 §5), or the path of a platform
-// principal's grant on the project (ADR 103 §3). The platform admin path,
+// principal's grant on the project (ADR 104 §3). The platform admin path,
 // once recorded, stays: a request it authorized once says so whatever
 // another check of it went through.
 func markAuthorization(ctx context.Context, scope ScopeContext, path resolver.Path) {

@@ -18,7 +18,7 @@ import (
 )
 
 // What a cell keeps of the platform's answers, and how long it waits for one
-// (ADR 103 §6).
+// (ADR 104 §6).
 const (
 	// AnswerFor is how long an answer is used without asking again: a
 	// revocation takes effect on a cell within it.
@@ -164,7 +164,7 @@ func (c *answerCache) evictLocked(now time.Time) {
 // time), and its answer or refusal kept. When it cannot answer, a read gets
 // an answer at most StaleFor old, and everything else the error.
 //
-// TODO(ADR 103 §5, ADR 078): a per-client-address limit belongs in front of
+// TODO(ADR 104 §5, ADR 078): a per-client-address limit belongs in front of
 // the platform call; the server has no limiter to reuse yet (ADR 078: the
 // server enforces no limit), so none is applied here.
 func (c *Client) cachedAuthorize(ctx context.Context, req cell.AuthorizeRequest) (*cell.Answer, error) {
@@ -203,7 +203,7 @@ func (c *Client) cachedAuthorize(ctx context.Context, req cell.AuthorizeRequest)
 		return nil, err
 	}
 	// The platform could not answer: a read may be served with what it
-	// answered at most StaleFor ago (ADR 103 §6).
+	// answered at most StaleFor ago (ADR 104 §6).
 	if e, ok := c.cache.get(key); ok && e.refusal == nil && c.now().Before(e.stale) {
 		return cloneAnswer(e.answer), nil
 	}

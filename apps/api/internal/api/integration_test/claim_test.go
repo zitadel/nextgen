@@ -78,7 +78,7 @@ func platformSessionCookie(t *testing.T, userID string) *http.Cookie {
 // instead of the shared platform project, so the user, its team, the session
 // and its token go when the project is deleted at the end of the test
 // (internal/AGENTS.md). Such a session acts on its home project only: on any
-// other project's path it is refused before it is read (ADR 103 §5), so a
+// other project's path it is refused before it is read (ADR 104 §5), so a
 // test of grants on another project signs in with platformSessionUser.
 func ownSessionUser(t *testing.T) (home *domain.Project, userID string, cookie *http.Cookie) {
 	t.Helper()
@@ -246,7 +246,7 @@ func TestClaimHappyPath(t *testing.T) {
 	assert.Equal(t, team.ID, grant.PrincipalID)
 
 	// The registry of projects records the team that holds it, in the same
-	// transaction (ADR 103 §11).
+	// transaction (ADR 104 §11).
 	entry, err := harness.EnsureServiceDB(t).Statements().GetProjectRegistryEntry(t.Context(), project.ID)
 	require.NoError(t, err)
 	assert.Equal(t, team.ID, entry.HoldingTeamID)

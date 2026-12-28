@@ -18,7 +18,7 @@ import (
 // personal team owns it from the start (ADR 094 §5). With no credential it is
 // the cloud sign-up's project, unowned until it is claimed. In a deployment
 // with cells the cell its residency names creates it, and claims a person's
-// on the platform (createOnCell, ADR 103 §11).
+// on the platform (createOnCell, ADR 104 §11).
 func (h *Handler) CreateProject(ctx context.Context, req *api.CreateProjectRequest, params api.CreateProjectParams) (api.CreateProjectRes, error) {
 	var (
 		project *domain.Project
@@ -412,7 +412,7 @@ func mapQueryProjectsToService(projectID string, req *api.QueryProjectsRequest) 
 
 // projectResponse is the project body getProject, updateProject and every
 // item of queryProjects answer with: the project as its cell holds it, with
-// no team, which is the platform's (ADR 103 §2).
+// no team, which is the platform's (ADR 104 §2).
 func projectResponse(project *domain.Project) *api.ProjectResponse {
 	return &api.ProjectResponse{
 		ID:           project.ID,
@@ -425,7 +425,7 @@ func projectResponse(project *domain.Project) *api.ProjectResponse {
 }
 
 // myProjectResponse is a project as listMyProjects answers it: its entry in
-// the registry of projects, with the team that holds it (ADR 103 §4).
+// the registry of projects, with the team that holds it (ADR 104 §4).
 func myProjectResponse(entry *domain.ProjectRegistryEntry) api.MyProject {
 	resp := api.MyProject{
 		ID:        entry.ProjectID,

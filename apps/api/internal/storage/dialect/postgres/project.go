@@ -211,7 +211,7 @@ func (ps projectStatements) scanProjectWith(row pgx.CollectableRow, extra ...any
 }
 
 // GetProject implements [service.ProjectStatements]. The team that holds a
-// project is the platform's (ADR 103 §2), never read with the project.
+// project is the platform's (ADR 104 §2), never read with the project.
 func (ps projectStatements) GetProject(ctx context.Context, id string, _ service.ProjectQueryOptions) (*domain.Project, error) {
 	return ps.GetProjectByID(ctx, id)
 }

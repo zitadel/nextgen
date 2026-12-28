@@ -6,7 +6,7 @@ import "strings"
 // project that lives in a cell: zs_<cell>_<jwe>. The edge routes by it
 // without decoding anything (a load balancer matches `Authorization` by
 // prefix only), so a secret reaches its project's cell on the platform's
-// paths it uses, such as the project's members (ADR 103 §5, §8). A sealed
+// paths it uses, such as the project's members (ADR 104 §5, §8). A sealed
 // value never starts with it: a compact JWE starts with the base64url of
 // `{"`, `eyJ`.
 const CellSecretPrefix = "zs_"

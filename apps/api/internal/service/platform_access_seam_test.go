@@ -16,11 +16,11 @@ import (
 )
 
 // platformAccessFile is the one file of the service package that reads or
-// writes what a platform user or team holds on a customer project (ADR 103
+// writes what a platform user or team holds on a customer project (ADR 104
 // §4): the platform-side access store.
 const platformAccessFile = "platform_access.go"
 
-// TestOnlyThePlatformAccessStoreCallsItsStatements holds the seam of ADR 103
+// TestOnlyThePlatformAccessStoreCallsItsStatements holds the seam of ADR 104
 // §4: a call of a PlatformAccessStatements method, or of the revoke of every
 // role a principal holds, from any other file of the service package fails
 // it. With cells a project's access is served by the platform, so code a cell

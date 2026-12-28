@@ -23,7 +23,7 @@ type roundTrip func(*http.Request) (*http.Response, error)
 func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
 // A platform whose first start stopped while its built-in cell enrolled
-// enrolls it at the next start (ADR 103 §10), wherever the first one stopped.
+// enrolls it at the next start (ADR 104 §10), wherever the first one stopped.
 func TestAnInterruptedFirstStartIsFinishedByTheNext(t *testing.T) {
 	platform, _ := startRole(t, map[string]string{
 		"NEXTGEN_ROLE":                       "platform",

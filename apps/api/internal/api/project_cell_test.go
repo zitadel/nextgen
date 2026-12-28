@@ -22,7 +22,7 @@ type refusalBody struct {
 	} `json:"details"`
 }
 
-// ADR 103 §11: a project path names a project of the server's cell. One whose
+// ADR 104 §11: a project path names a project of the server's cell. One whose
 // id names another cell, or none, is a path nothing serves, read from the id
 // before anything looks it up; the platform project is no cell's.
 func TestAProjectPathOfAnotherCellIsNotFound(t *testing.T) {
@@ -55,7 +55,7 @@ func TestAProjectPathOfAnotherCellIsNotFound(t *testing.T) {
 	assert.ElementsMatch(t, []string{"proj_eu1_01KWH1P4MYS7F0N9WD3P2E4YM5", "proj_platform"}, served)
 }
 
-// ADR 103 §8: in a deployment with cells, a cell answers an id of another cell
+// ADR 104 §8: in a deployment with cells, a cell answers an id of another cell
 // 421 cell.misdirected naming that cell; an id of no cell stays 404. The
 // platform serves a project's access for a project of any cell.
 func TestAProjectPathOfAnotherCellIsMisdirected(t *testing.T) {
@@ -202,7 +202,7 @@ func TestSideOfRequest(t *testing.T) {
 		{"/api/v1/projects/query", sealed("proj_platform"), "", SidePlatform},
 		{"/api/v1/projects/query/members", sealed(p), "", SidePlatform},
 		{"/api/v1/platform/users/me", sealed(p), "", SidePlatform},
-		// The same with the cell's prefix (ADR 103 §8): read past it, held to it.
+		// The same with the cell's prefix (ADR 104 §8): read past it, held to it.
 		{"/api/v1/projects/" + p + "/members", prefixed("us1", p), "", SideCell},
 		{"/api/v1/projects/query", prefixed("us1", p), "", SideCell},
 		{"/api/v1/projects/" + p + "/members", prefixed("eu1", p), "", SidePlatform},

@@ -16,7 +16,7 @@ const testPlatformIssuer = "https://zitadel.example/oauth/" + "proj_platform"
 // handler's tests name, when the test does not care which.
 const testProject = "project-1"
 
-// sealedFixture has the shape of a token project seals (ADR 103 §5): five
+// sealedFixture has the shape of a token project seals (ADR 104 §5): five
 // parts, the first a protected header naming project. Nothing in it decrypts;
 // the test's token service answers for it.
 func sealedFixture(project string) string {

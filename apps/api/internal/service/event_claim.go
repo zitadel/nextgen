@@ -28,9 +28,9 @@ type claimStateStatements interface {
 // loadProjectClaim reads a project's claim state (ADR 046 / 049): claimed once
 // a team holds it. Where the platform's access store is in the same
 // database (`all`, the platform and its built-in cell) that is its active
-// owning-team grant (ADR 054 §2, ADR 103 §4); a remote cell has no grants,
+// owning-team grant (ADR 054 §2, ADR 104 §4); a remote cell has no grants,
 // and reads the holding team the platform answered its claim with from its
-// registry of projects (ADR 103 §11).
+// registry of projects (ADR 104 §11).
 func loadProjectClaim(ctx context.Context, stmts claimStateStatements, projectID string) (projectClaim, error) {
 	if _, err := stmts.GetProjectByID(ctx, projectID); err != nil {
 		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {

@@ -212,7 +212,7 @@ func serverFaultResponse(err error) *api.ErrorDetailsStatusCode {
 	case domain.ErrUnavailable().Code:
 		return errorResponseWithStatusCode(http.StatusServiceUnavailable, err)
 	case domain.ErrPlatformUnavailable().Code:
-		// A cell could not ask the platform about the credential (ADR 103
+		// A cell could not ask the platform about the credential (ADR 104
 		// §6): a 503 with Retry-After, never a refusal.
 		return errorResponseWithStatusCode(http.StatusServiceUnavailable, err)
 	default:

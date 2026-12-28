@@ -5,7 +5,7 @@ get:
   description: |
     Lists the residencies a project can be created in: the deployment's
     active cells, each with its id and jurisdiction, ordered by id
-    ([ADR 103](https://github.com/zitadel/nextgen/blob/main/docs/adrs/103-cells-ask-the-platform-who-is-calling.md) §11).
+    ([ADR 104](https://github.com/zitadel/nextgen/blob/main/docs/adrs/104-cells-ask-the-platform-who-is-calling.md) §11).
 
     Every `createProject` (`POST /projects`) names one as `residency`;
     nothing chooses one for it. The residency marked `platform` is the

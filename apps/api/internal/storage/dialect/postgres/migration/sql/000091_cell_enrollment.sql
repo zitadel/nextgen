@@ -1,5 +1,5 @@
 -- +goose Up
--- ADR 103 §7: the cells the platform knows. A platform admin adds a cell,
+-- ADR 104 §7: the cells the platform knows. A platform admin adds a cell,
 -- which is pending until it joins with its one-time token and its public key;
 -- then it is active, later draining, and at last retired.
 CREATE TABLE IF NOT EXISTS zitadel_nextgen.cells(

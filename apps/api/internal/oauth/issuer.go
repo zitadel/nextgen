@@ -180,7 +180,7 @@ func tenantProject(tenant string, platformEnabled bool, cellID string) (projectI
 		return "", false, domain.ErrProjectNotFound()
 	}
 	// A project of another cell, or of none, is one this server does not
-	// hold: it is not found, as on the API's paths (ADR 103 §11).
+	// hold: it is not found, as on the API's paths (ADR 104 §11).
 	if place, _ := domain.PlaceProject(tenant, cellID); place != domain.ProjectHere {
 		return "", false, domain.ErrProjectNotFound()
 	}

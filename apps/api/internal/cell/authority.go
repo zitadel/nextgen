@@ -7,7 +7,7 @@ import (
 )
 
 // Endpoint is the surface a platform credential arrived through. A token
-// issued for a project's MCP endpoint is accepted only there (ADR 103 §3).
+// issued for a project's MCP endpoint is accepted only there (ADR 104 §3).
 type Endpoint string
 
 const (
@@ -125,11 +125,11 @@ type Answer struct {
 	ExpiresAt time.Time `json:"expires_at"`
 	// CredentialExpiresAt is when the credential itself stops being
 	// accepted, when the platform knows it: a cell never serves the answer
-	// past it, not even a stale one while the platform is down (ADR 103 §6).
+	// past it, not even a stale one while the platform is down (ADR 104 §6).
 	CredentialExpiresAt *time.Time `json:"credential_expires_at,omitempty"`
 	// Residencies are the cells a project can be created in, the platform's
 	// active cells, for a question about a person that names no project: a
-	// cell checks a create's residency against them (ADR 103 §11).
+	// cell checks a create's residency against them (ADR 104 §11).
 	Residencies []string `json:"residencies,omitempty"`
 }
 
@@ -148,7 +148,7 @@ type readOnlyKey struct{}
 
 // WithReadOnly marks ctx as a request that only reads (a GET): while the
 // platform cannot be reached, a cell may serve it with an answer it got at
-// most a minute ago (ADR 103 §6). Every other request needs a fresh answer.
+// most a minute ago (ADR 104 §6). Every other request needs a fresh answer.
 func WithReadOnly(ctx context.Context) context.Context {
 	return context.WithValue(ctx, readOnlyKey{}, true)
 }

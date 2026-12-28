@@ -22,7 +22,7 @@ func openCellTestPool(t *testing.T, path string) *sqlite.Pool {
 	return pool.(*sqlite.Pool)
 }
 
-// ADR 103 §11: the first start stores the cell, a later start with the same
+// ADR 104 §11: the first start stores the cell, a later start with the same
 // cell goes on, and one with another cell is refused.
 func TestBindCell_TheDatabaseRemembersItsCell(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "zitadel.db")

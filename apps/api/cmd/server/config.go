@@ -56,13 +56,13 @@ type Config struct {
 	ServicePing serviceping.Config `mapstructure:"service_ping"`
 	// Console configures the console the server embeds.
 	Console ConsoleConfig `mapstructure:"console"`
-	// Role is what the server is in a deployment (ADR 103 §1): NEXTGEN_ROLE.
+	// Role is what the server is in a deployment (ADR 104 §1): NEXTGEN_ROLE.
 	Role Role `mapstructure:"role"`
-	// Cell names the server's cell (ADR 103 §11): NEXTGEN_CELL_ID.
+	// Cell names the server's cell (ADR 104 §11): NEXTGEN_CELL_ID.
 	Cell CellConfig `mapstructure:"cell"`
 }
 
-// Role is what a server serves (ADR 103 §1).
+// Role is what a server serves (ADR 104 §1).
 type Role string
 
 const (
@@ -82,7 +82,7 @@ const (
 )
 
 // DefaultBuiltinCellID is the built-in cell of a platform whose cell.id names
-// none (ADR 103 §10).
+// none (ADR 104 §10).
 const DefaultBuiltinCellID = "eu1"
 
 // defaultBuiltinCellJurisdiction is the jurisdiction the platform records

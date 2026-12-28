@@ -13,7 +13,7 @@ import (
 	"github.com/zitadel/nextgen/internal/domain"
 )
 
-// Enroller is the platform's side of a cell's enrollment (ADR 103 §7).
+// Enroller is the platform's side of a cell's enrollment (ADR 104 §7).
 type Enroller interface {
 	// Join enrolls a cell with its join token and public key. A refused join
 	// is [cell.ErrJoinRefused].

@@ -10,7 +10,7 @@ import (
 )
 
 // InMemoryTransport sends a cell's requests to the platform's handler in
-// this process, without a network (ADR 103 §10): the built-in cell of a
+// this process, without a network (ADR 104 §10): the built-in cell of a
 // platform asks it through the same signed HTTP contract as a remote cell,
 // with the same encoding and checks. The platform sees a request as it would
 // arrive from a network: its own context, which keeps only the cell's

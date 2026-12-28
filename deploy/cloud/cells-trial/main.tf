@@ -5,8 +5,7 @@
 # an entry in cells.json, the URL map regenerated, and `tofu apply`.
 #
 # OpenTofu makes the infrastructure and the empty secrets; set-secrets.sh
-# fills them, and deploy.sh runs the Cloud Run services, as deploy/cloud
-# does for staging. Nothing here reads a secret's value.
+# fills them, and deploy.sh runs the Cloud Run services. Nothing here reads a secret's value.
 
 locals {
   urlmap = jsondecode(file("${path.module}/../../cells/urlmap.json"))

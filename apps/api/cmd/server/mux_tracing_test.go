@@ -78,7 +78,7 @@ func TestBuildHTTPMuxTracesTheAuditEventUnderTheServerSpan(t *testing.T) {
 			muxSpans.Reset()
 			tokens := mocks.NewMockTokenService(gomock.NewController(t))
 			// A secret has the shape of a token its project seals: five
-			// parts, the header naming the project (ADR 103 §5).
+			// parts, the header naming the project (ADR 104 §5).
 			secret := base64.RawURLEncoding.EncodeToString([]byte(`{"alg":"A256GCMKW","enc":"A256GCM","kid":"enc_key_1","zitadel_project":"proj_local_1"}`)) + ".key.iv.ciphertext.tag"
 			tokens.EXPECT().IntrospectToken(gomock.Any(), secret).
 				Return(&domain.Token{Type: domain.TokenTypeProjectToken, ProjectID: "proj_local_1"}, nil)

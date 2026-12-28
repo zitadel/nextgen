@@ -16,7 +16,7 @@ import { zitadel } from "../support/cli";
 import { rootCredentials, stack, startService, stopService } from "../support/stack";
 
 /**
- * The cells prototype end to end (ADR 103): the platform with its built-in
+ * The cells prototype end to end (ADR 104): the platform with its built-in
  * eu1 and the remote cell us1 behind the router, as deploy/cells's Compose
  * stack runs them. Each test is one scenario and makes its own projects; the
  * root of the stack's bootstrap (its PAT) is the signed-in person unless a
@@ -196,7 +196,7 @@ test("an anonymous create lands in us1, a signed-in person claims it, and the pl
 });
 
 // Nothing chooses a region for the person: no team default, no nearest cell
-// and no redirect (ADR 103 §11).
+// and no redirect (ADR 104 §11).
 test.describe("a create on a deployment with cells", () => {
   /** What a refused create says: the cells to choose from. */
   const cellsNamed = expect.stringContaining("one of: eu1, us1.");

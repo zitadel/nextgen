@@ -1,5 +1,5 @@
 /**
- * Residencies: the cells a project's data can be kept in (root ADR 103 §11).
+ * Residencies: the cells a project's data can be kept in (root ADR 104 §11).
  * Pure: no requests, no React.
  *
  * Whether the deployment has cells is read from `listResidencies` alone: it
@@ -68,7 +68,7 @@ export function projectRegion(
  * The region the platform itself runs in, labelled: that of its built-in
  * cell, which shares the platform's database. A
  * project's name, access and administrators are kept there whatever the
- * project's own region is (root ADR 103 §4). `undefined` when the platform
+ * project's own region is (root ADR 104 §4). `undefined` when the platform
  * lists no built-in cell.
  */
 export function platformRegion(residencies: readonly Residency[]): string | undefined {

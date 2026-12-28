@@ -89,7 +89,7 @@ type ProjectService interface {
 	// refused even if their session outlives the deactivation (#553).
 	// Returns domain.ErrSessionTokenInvalid when either id is missing.
 	//
-	// It answers from the platform's side (ADR 103 §4): the registry of
+	// It answers from the platform's side (ADR 104 §4): the registry of
 	// projects and the person's roles, never the projects table, so a
 	// project's cell-only fields (its password hashing method) are not in it.
 	ListAuthorized(ctx context.Context, req ListAuthorizedProjectsRequest) (*ListMyProjectsResponse, error)
@@ -137,7 +137,7 @@ type ProjectServiceOption func(*projectService)
 
 // WithPlatformSync tells sync what the platform keeps of a project when it
 // changes: its summary after a rename or an origin change, and its deletion
-// (ADR 103 §4). Without it, a server is its own platform ([NoPlatformSync]).
+// (ADR 104 §4). Without it, a server is its own platform ([NoPlatformSync]).
 func WithPlatformSync(sync PlatformSync) ProjectServiceOption {
 	return func(s *projectService) {
 		if sync != nil {
@@ -318,7 +318,7 @@ func (s *projectService) create(ctx context.Context, project *domain.Project, se
 	return project, nil
 }
 
-// registerProject records a new project in the registry of projects (ADR 103
+// registerProject records a new project in the registry of projects (ADR 104
 // §1), in the transaction that writes it: its cell, read from its id. The
 // team that holds it is recorded by the platform's access store when it
 // comes to hold it. The platform project belongs to no cell and has no entry.

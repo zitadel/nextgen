@@ -204,7 +204,7 @@ export class Claim {
    * `.zitadel/secret` alone, so it is instant and works without a network.
    * `status` and `doctor` read it as it is: the team that holds a project is
    * the platform's, and `getProject` does not name it to the project's secret
-   * (ADR 103 §4). `zitadel claim` reads the record the same way before it
+   * (ADR 104 §4). `zitadel claim` reads the record the same way before it
    * decides to skip.
    *
    * **Why cloud only.** Claiming attaches a project to a team on the platform

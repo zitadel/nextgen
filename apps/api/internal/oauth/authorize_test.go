@@ -721,7 +721,7 @@ func TestAuthorizeForTheAPI(t *testing.T) {
 		{name: "the MCP endpoint's URL that reads only", resource: "https://api.example.com/api/v1/mcp/readonly", scope: "user.read",
 			wantScopes: []string{"user.read"}, wantResource: "https://api.example.com/api/v1/mcp"},
 		{name: "the MCP endpoint", resource: "https://api.example.com/api/v1/mcp", scope: "user.read", wantScopes: []string{"user.read"}},
-		// A project's own MCP endpoint (ADR 103 §12) is a resource of its
+		// A project's own MCP endpoint (ADR 104 §12) is a resource of its
 		// own, which its token carries; a URL below it is read as it.
 		{name: "a project's own MCP endpoint", resource: "https://api.example.com/api/v1/projects/proj_us1_01JABC/mcp", scope: "user.read", wantScopes: []string{"user.read"}},
 		{name: "a URL below a project's own MCP endpoint", resource: "https://api.example.com/api/v1/projects/proj_us1_01JABC/mcp/x/users/readonly", scope: "user.read",

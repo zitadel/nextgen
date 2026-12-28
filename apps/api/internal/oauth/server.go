@@ -23,7 +23,7 @@ type Config struct {
 	// whose issuer is the empty tenant.
 	PlatformEnabled bool
 	// CellID is the server's cell, domain.DefaultCellID when empty: an issuer
-	// of a project of another cell, or of none, is not found (ADR 103 §11).
+	// of a project of another cell, or of none, is not found (ADR 104 §11).
 	CellID    string
 	Admission Admission
 	Settings  SettingsSource

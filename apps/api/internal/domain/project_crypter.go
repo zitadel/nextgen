@@ -9,7 +9,7 @@ import (
 )
 
 // JWEHeaderProject is the JWE protected header field that names the project
-// whose key sealed the value (ADR 103 §5). A cell reads it before it
+// whose key sealed the value (ADR 104 §5). A cell reads it before it
 // decrypts anything, to sort a credential: the platform's, the path's
 // project's, or another project's. The content encryption authenticates the
 // protected header (RFC 7516 §5.1, step 14), so the field cannot be changed

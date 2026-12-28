@@ -85,7 +85,7 @@ type Config struct {
 	// endpoint. Nil, the endpoint names no such place: it takes a credential
 	// the client was configured with, and nothing signs a token for it.
 	Discovery *Discovery
-	// ProjectOf, when set, makes this a project's own endpoint (ADR 103
+	// ProjectOf, when set, makes this a project's own endpoint (ADR 104
 	// §8): it reads the project from the request, MountPath names it as
 	// {project_id}, and every tool acts on that project alone. A call that
 	// leaves project_id out means it; one that names another is refused.
@@ -996,7 +996,7 @@ func (s *server) handler(op operation) sdk.ToolHandler {
 }
 
 // pointToCell tells the agent how to go on after a call another cell serves
-// (ADR 103 §8, §11). A create in another residency is made at the
+// (ADR 104 §8, §11). A create in another residency is made at the
 // deployment's address, which this endpoint, calling the API in its own
 // process, does not go through. A project another cell holds has its tools at
 // its own endpoint: the platform relays no project's data, so the person

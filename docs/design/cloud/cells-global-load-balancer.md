@@ -3,7 +3,7 @@
 **Status: steps 1 to 5 and 7 implemented, step 6 (the try-out) to do.** It
 lives on its own branch on top of the cells prototype (PR 13,
 `claude/project-thread-vzrkr8-pr13`). Nothing here goes into the stack's
-branches until the try-out says it works. Step 7 is recorded in ADR 103
+branches until the try-out says it works. Step 7 is recorded in ADR 104
 §12.
 
 Where the implementation differs from the steps below:
@@ -16,7 +16,7 @@ Where the implementation differs from the steps below:
   Priorities come in blocks per kind of rule, so a new cell adds rules
   without moving any.
 - Steps 3 and 4: there is no `cells-nearest` and no `nearest`. Every create
-  names its residency (ADR 103 §11, amended 2026-12-24), so nothing is
+  names its residency (ADR 104 §11, amended 2026-12-24), so nothing is
   routed by where the client is. `bearer_project` is removed with
   `router.json`.
 - Step 5: the ID token transport sits under the cell's assertion, as its
@@ -28,7 +28,7 @@ Where the implementation differs from the steps below:
 
 ## Goal
 
-Adding a region (a cell, ADR 103) should be one entry in one list, then one
+Adding a region (a cell, ADR 104) should be one entry in one list, then one
 apply. Today it means hand-editing eight order-sensitive rules in
 `deploy/cells/router.json`, naming the cell in `ROUTER_SERVICES` (a rewrite
 to a service the router does not run is skipped silently), and touching
@@ -44,8 +44,8 @@ the router stays only to run the same rules locally.
 
 ## What the URL map can match
 
-Staging's load balancer is `EXTERNAL_MANAGED` with global scope
-(`deploy/cloud/base/staging-lb.tf`). Per the Compute API v1
+The plan uses a load balancer that is `EXTERNAL_MANAGED` with global scope.
+Per the Compute API v1
 (`HttpRouteRuleMatch`, `HttpHeaderMatch`, `HttpQueryParameterMatch`):
 
 - Paths: `prefixMatch`, `fullPathMatch` and `pathTemplateMatch`
@@ -58,7 +58,7 @@ Staging's load balancer is `EXTERNAL_MANAGED` with global scope
   template or an exact value.
 - `headerAction.requestHeadersToRemove` takes exact names only.
 - A route can abort with a status (fault injection, 100 %). This is not
-  supported on the classic load balancer, and staging is not classic.
+  supported on the classic load balancer, which this one is not.
 
 How each `router.json` rule maps:
 
@@ -124,7 +124,7 @@ which does not hold the project.
   claims. Other cells keep serving their projects' own traffic (end users,
   project secrets); a call with a platform person's credential gets
   `503 platform.unavailable` there, except a `GET` whose access answer is at
-  most 60 s old (ADR 103 §6).
+  most 60 s old (ADR 104 §6).
 - **Recovery:** the cell serves again when its region does, with the data its
   database holds; no route changes. Nothing moves a cell to another region,
   and the trial's databases are zonal and have no backups configured, so a
@@ -191,7 +191,7 @@ cannot route `bearer_project`. Give the cell a clear-text prefix.
 
 ### 2. A project's search is served at the project's own path
 
-ADR 103 §8 already says a project's search is served by its cell at
+ADR 104 §8 already says a project's search is served by its cell at
 `/api/v1/projects/{id}/search`. The router fakes it with a query regex,
 which the URL map cannot do.
 
@@ -229,8 +229,7 @@ which the URL map cannot do.
   - the same with **two** remote cells in the list (`us1`, `ap1`), so a
     second cell is tested without anyone writing its rules.
 - A golden file `deploy/cells/urlmap.json`, regenerated with
-  `go test ./cmd/cloud-router -update` and checked for drift, as
-  `staging-routes.json` is today.
+  `go test ./cmd/cloud-router -update` and checked for drift.
 
 ### 4. The same rules locally
 
@@ -252,8 +251,8 @@ which the URL map cannot do.
 ### 5. Google wiring, in a sandbox root
 
 All of this is in a new OpenTofu root, `deploy/cloud/cells-trial/`, against
-the preview project. `base/` and staging are untouched until the try-out is
-done.
+the preview project. It shares nothing with the hosted cloud, which runs on
+Vercel ([ADR 100](../../adrs/100-hosted-cloud-platform.md)).
 
 - `cphttp`: an opt-in transport (`NEXTGEN_CELL_PLATFORM_AUTH=google`) that
   fetches an ID token for the platform URL from the metadata server and
@@ -269,9 +268,9 @@ done.
     forwarding rule;
   - a VPC with a subnet per region for Direct VPC egress, and invoker
     grants for every cell's account on the platform's service.
-- Cloud Run services stay with the deploy scripts (`deploy/cloud/AGENTS.md`):
-  a `cells-trial/deploy.sh` renders `release/services/cell.yaml` once per
-  cell and `platform.yaml` once.
+- Cloud Run services stay out of OpenTofu: a `cells-trial/deploy.sh`
+  renders `release/services/cell.yaml` once per cell and `platform.yaml`
+  once.
 
 ### 6. Try it
 
@@ -295,7 +294,7 @@ adding au1 touched only `cells.json` plus the join token.
 
 A local test session behind the router found three high findings, each a
 request the URL map could not route or a platform path that needed a
-cell's data. Step 7 fixes the cause, not the three symptoms (ADR 103 §12):
+cell's data. Step 7 fixes the cause, not the three symptoms (ADR 104 §12):
 
 - **The rule.** A request that acts on a project's data names the project
   in its path; every other request is the platform's or any server's.
@@ -318,7 +317,7 @@ cell's data. Step 7 fixes the cause, not the three symptoms (ADR 103 §12):
   that one endpoint (RFC 8707 `resource`), and the cell takes it there and
   nowhere else.
 - **Invitations.** Their metadata is sealed with the platform project's
-  key: an invitation is the platform's data (ADR 103 §4).
+  key: an invitation is the platform's data (ADR 104 §4).
 
 Checked in the local lab (platform with eu1, us1, ap1 behind the router):
 invitations to all three cells, callbacks on both paths and both prefixes,
@@ -343,7 +342,7 @@ the platform.
 | 4 router runs the URL map | PR 11 and PR 12 (Compose) |
 | 5 `cphttp` Google ID token | PR 7 (cell role); the OpenTofu goes in a new PR after 13 |
 | 7 IdP callback path, project MCP endpoint, invitation key, route checks | PR 7 (cell role) for the server, PR 11 for the URL map rule |
-| ADR 103 §8, §11 and §12 amendments | PR 0 |
+| ADR 104 §8, §11 and §12 amendments | PR 0 |
 
 ## Out of scope
 
@@ -355,7 +354,7 @@ the platform.
 
 ## Open decisions
 
-1. **A GCP project per cell, or one project?** ADR 103 §9 wants each
+1. **A GCP project per cell, or one project?** ADR 104 §9 wants each
    production cell isolated with only its own secrets. On Google that
    means a project per cell and a Shared VPC for egress. The trial uses one
    project.
@@ -374,7 +373,7 @@ the platform.
    and the same grant could replace the word a cell gives for a project
    secret. It costs a token per cell in the console and CLI, and a role
    removed lasts until the cell's token expires. Recorded as an option in
-   ADR 103 "Open", to decide with Zitadel's own OAuth.
+   ADR 104 "Open", to decide with Zitadel's own OAuth.
 5. **URL map size.** Each cell adds three route rules plus their match
    rules. Check the path matcher's route rule quota before the list grows
    past a handful of cells.

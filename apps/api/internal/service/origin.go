@@ -149,7 +149,7 @@ func (s *projectService) RemoveOrigin(ctx context.Context, projectID, pattern st
 }
 
 // updateRegisteredOrigins carries the project's origins, as they stand in the
-// transaction, into its entry in the registry of projects (ADR 103 §1).
+// transaction, into its entry in the registry of projects (ADR 104 §1).
 func (s *projectService) updateRegisteredOrigins(ctx context.Context, stmts AllStatements, projectID string) error {
 	if projectID == domain.PlatformProjectID {
 		return nil

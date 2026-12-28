@@ -36,7 +36,7 @@ func seedListedProjects(t *testing.T, n int, holders map[string]string) []string
 	for _, id := range ids {
 		project := &domain.Project{ID: id, Name: "cover " + id, Origins: []domain.Origin{}}
 		require.NoError(t, stmts.CreateProject(t.Context(), project))
-		// The platform lists a target's projects from its registry (ADR 103
+		// The platform lists a target's projects from its registry (ADR 104
 		// §2), which the project service writes with each project.
 		require.NoError(t, stmts.PutProjectRegistryEntry(t.Context(), &domain.ProjectRegistryEntry{
 			ProjectID: id, CellID: domain.DefaultCellID, Name: project.Name,

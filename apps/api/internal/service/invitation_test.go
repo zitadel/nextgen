@@ -152,7 +152,7 @@ func TestInvitationService_Create(t *testing.T) {
 	t.Parallel()
 
 	// An invitation is part of the project's access, which the platform
-	// keeps (ADR 103 §4): its metadata is sealed with the platform's key, so
+	// keeps (ADR 104 §4): its metadata is sealed with the platform's key, so
 	// the platform can invite to a project whose keys are in another cell.
 	t.Run("mints a link, encrypts the metadata with the platform's key and records the creator", func(t *testing.T) {
 		t.Parallel()

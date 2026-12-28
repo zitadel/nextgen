@@ -21,7 +21,7 @@ import (
 // follows the session's grants as they change, and a grant on another project
 // does not widen it, nor reach that project: the session of a customer
 // project's user is refused on another project's path before it is read
-// (ADR 103 §5). That the default and an explicit home ID check and list
+// (ADR 104 §5). That the default and an explicit home ID check and list
 // the same project is TestQueryTeams_ProjectScope's.
 func TestQueryTeamsSessionAuthorization(t *testing.T) {
 	t.Parallel()

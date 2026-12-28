@@ -6,8 +6,8 @@ step 6: the platform and every cell in
 in its own region with its own Cloud SQL instance, behind one global
 load balancer whose URL map is [`deploy/cells/urlmap.json`](../../cells/urlmap.json).
 It runs in the preview project only, keeps its state on the machine that
-applies it, and is torn down after the try-out. `base/`, staging and
-production are untouched.
+applies it, and is torn down after the try-out. The hosted cloud runs on
+Vercel and is untouched.
 
 It creates billable resources (one Cloud SQL instance and one always-on
 Cloud Run instance per cell, a load balancer, Cloud NAT per region).
@@ -176,7 +176,7 @@ Then remove the domain's A record.
 - **No regional failover.** Each cell runs in one region with one zonal
   database. While its region is down its projects are unavailable; see
   [When a region is down](../../../docs/design/cloud/cells-global-load-balancer.md#when-a-region-is-down).
-- One project for every cell. ADR 103 §9 wants a project per production
+- One project for every cell. ADR 104 §9 wants a project per production
   cell; see the plan's open decisions.
 
 ## Checks

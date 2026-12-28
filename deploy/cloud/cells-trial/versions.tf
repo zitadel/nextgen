@@ -8,8 +8,8 @@ terraform {
     }
   }
 
-  # A try-out keeps its state on the machine that runs it (gitignored), so
-  # it touches no state of base/. `tofu destroy` ends it.
+  # A try-out keeps its state on the machine that runs it (gitignored).
+  # `tofu destroy` ends it.
 }
 
 provider "google" {

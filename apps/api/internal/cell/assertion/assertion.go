@@ -1,5 +1,5 @@
 // Package assertion signs a cell's calls to the platform and verifies them
-// there (ADR 103 §7, §11). Every call carries, in the
+// there (ADR 104 §7, §11). Every call carries, in the
 // [cell.AssertionHeader] header, a compact JWS signed with the cell's
 // Ed25519 key (EdDSA): who sent it (iss, the cell id), to whom (aud,
 // "platform"), when (iat, exp at most 60 s later), a one-time jti, and the

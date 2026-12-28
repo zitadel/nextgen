@@ -15,7 +15,7 @@ import (
 )
 
 // platformAuthorization is the platform's answer about one credential, for
-// one project and endpoint (ADR 103 §3).
+// one project and endpoint (ADR 104 §3).
 type platformAuthorization struct {
 	projectID string
 	endpoint  cell.Endpoint
@@ -83,7 +83,7 @@ func (s SecurityHandler) askPlatform(ctx context.Context, raw string, bearer boo
 		asking := ctx
 		if readOnlyRequest(ctx) {
 			// A read may be served with an answer the cell got a while ago
-			// while the platform is down; a write never is (ADR 103 §6).
+			// while the platform is down; a write never is (ADR 104 §6).
 			asking = cell.WithReadOnly(ctx)
 		}
 		authorization.answer, err = s.authority.Authorize(asking, request)
@@ -203,7 +203,7 @@ func (s SecurityHandler) personScope(a *platformAuthorization) ScopeContext {
 
 // GrantSetOf is the grant set a platform's answer gives its principal on
 // projectID, the project the request asked about, for the resolver to
-// answer that project's checks from (ADR 103 §3).
+// answer that project's checks from (ADR 104 §3).
 func GrantSetOf(projectID string, answer *cell.Answer) *domain.AuthzGrantSet {
 	set := &domain.AuthzGrantSet{ProjectID: projectID, Active: answer.Principal.Active, Grants: make([]domain.AuthzGrant, 0, len(answer.Grants))}
 	for _, g := range answer.Grants {
@@ -216,7 +216,7 @@ func GrantSetOf(projectID string, answer *cell.Answer) *domain.AuthzGrantSet {
 }
 
 // handlePlatformBearer is HandleOAuth2 for a platform credential, which the
-// platform answers for (ADR 103 §3): a PAT, an access token the platform
+// platform answers for (ADR 104 §3): a PAT, an access token the platform
 // issued, or a sealed token of the platform project. What depends on the
 // operation (a PAT never creates one, a person's token holds to its scopes)
 // is judged here, as for the credentials this server checks itself.
@@ -272,8 +272,8 @@ func (s SecurityHandler) handlePlatformBearer(ctx context.Context, operationName
 }
 
 // handlePlatformSessionCookie is HandleSessionCookie for a session of the
-// platform project, which the platform answers for (ADR 103 §3). The CSRF
-// checks stay here (ADR 103 §5).
+// platform project, which the platform answers for (ADR 104 §3). The CSRF
+// checks stay here (ADR 104 §5).
 func (s SecurityHandler) handlePlatformSessionCookie(ctx context.Context, operationName api.OperationName, t api.SessionCookie) (context.Context, error) {
 	ctx, authorization, err := s.askPlatform(ctx, t.APIKey, false)
 	if err != nil {

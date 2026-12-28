@@ -268,7 +268,7 @@ func TestClaimService_CompleteRecordsTheClaim(t *testing.T) {
 	assert.Equal(t, "authz_assignment", *granted.EntityType)
 	assert.Equal(t, "asgn_1", *granted.EntityID)
 	// The holding team's role is the platform's: its event is on the
-	// platform project's list and names the project it is on (ADR 103 §4).
+	// platform project's list and names the project it is on (ADR 104 §4).
 	assert.Equal(t, claimPlatformProjID, granted.ProjectID)
 	assert.JSONEq(t, `{"principal_type":"team","principal_id":"team_1","role":"team","resource":"project","project_id":"proj_1"}`, string(granted.Payload))
 	require.NotNil(t, granted.ActorID)

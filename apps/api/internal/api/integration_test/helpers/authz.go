@@ -44,7 +44,7 @@ func (h *Harness) seedProjectRole(t testing.TB, projectID, userID, relation stri
 	}
 	asgn.ApplyScope(domain.NewProjectAssignmentScope())
 	// A platform user's role on a project is written by the platform's
-	// access store (ADR 103 §4); CreateAuthzAssignment refuses it.
+	// access store (ADR 104 §4); CreateAuthzAssignment refuses it.
 	require.NoError(t, h.EnsureServiceDB(t).Statements().CreatePlatformGrant(t.Context(), asgn))
 	return asgn
 }

@@ -16,7 +16,7 @@ import (
 // projectInQuery are the operations that name no project in their path but
 // take one elsewhere, each with why the edge can still send it to the right
 // server. A new one fails TestEveryOperationNamesItsOwner: a project's
-// operation names its project in the path, where the edge reads it (ADR 103
+// operation names its project in the path, where the edge reads it (ADR 104
 // §8).
 var projectInQuery = map[string]string{
 	"POST /platform/search": "the platform's search; one naming a project in the query is answered 421 by the platform, naming the project's cell, whose own search is /projects/{project_id}/search",
@@ -28,7 +28,7 @@ var httpMethods = map[string]bool{"get": true, "post": true, "put": true, "patch
 var anyServer = map[string]bool{"GET /livez": true, "GET /readyz": true}
 
 // TestEveryOperationNamesItsOwner holds every operation of the OpenAPI
-// document to one side (ADR 103 §8): one under /projects/{project_id} is its
+// document to one side (ADR 104 §8): one under /projects/{project_id} is its
 // project's cell's, or the platform's for the project's access; one that
 // names no project in its path is the platform's, and takes no project_id
 // unless projectInQuery says why; only the probes are every server's.

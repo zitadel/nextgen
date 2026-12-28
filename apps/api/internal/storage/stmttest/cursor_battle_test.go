@@ -425,7 +425,7 @@ func battleAuthorizedProjectsByName(t *testing.T, d dialect) {
 }
 
 // battleProjectRegistryByCreation drains the registry of projects by creation
-// time: what a platform admin's console pages newest first (ADR 103 §2).
+// time: what a platform admin's console pages newest first (ADR 104 §2).
 func battleProjectRegistryByCreation(t *testing.T, d dialect) {
 	t.Helper()
 	want := seedProjectsOutOfIDOrder(t, d.stmts)

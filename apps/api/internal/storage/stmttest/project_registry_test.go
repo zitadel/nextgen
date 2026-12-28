@@ -18,7 +18,7 @@ import (
 	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
-// ADR 103 §11: a project the dialect mints names the cell its pool is bound
+// ADR 104 §11: a project the dialect mints names the cell its pool is bound
 // to; the test pools are bound to the default cell.
 func TestProjectStatements_CreateMintsTheIDInTheCell(t *testing.T) {
 	forEachDialect(t, func(t *testing.T, d dialect) {
@@ -117,7 +117,7 @@ func TestProjectRegistryStatements(t *testing.T) {
 	})
 }
 
-// ADR 103 §11: the database keeps the cell it was first bound to. Binding it
+// ADR 104 §11: the database keeps the cell it was first bound to. Binding it
 // again to that cell is a no-op; binding it to another is refused with
 // cell.id_mismatch, and leaves the pool in its cell.
 func TestPool_BindCellKeepsTheDatabasesCell(t *testing.T) {

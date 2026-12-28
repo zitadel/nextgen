@@ -20,7 +20,7 @@ const (
 	sortUS1      = "proj_us1_01JCCCCCCCCCCCCCCCCCCCCCCC"
 )
 
-// TestClassifyCredential pins ADR 103 §5's table, row by row: what a
+// TestClassifyCredential pins ADR 104 §5's table, row by row: what a
 // credential is, from its shape and its unauthenticated header alone.
 func TestClassifyCredential(t *testing.T) {
 	t.Parallel()
@@ -67,7 +67,7 @@ func TestClassifyCredential(t *testing.T) {
 		},
 
 		// A project secret of a cell's project: zs_<cell>_ before the
-		// sealed token, which must name that cell's project (ADR 103 §8).
+		// sealed token, which must name that cell's project (ADR 104 §8).
 		{name: "prefixed secret of its cell's project", raw: "zs_us1_" + sealedFixture(sortUS1), pathProject: sortUS1, want: credentialProjectSealed},
 		{name: "prefixed secret on a path naming no project", raw: "zs_us1_" + sealedFixture(sortUS1), want: credentialProjectSealed},
 		{name: "unprefixed secret of a cell's project", raw: sealedFixture(sortUS1), pathProject: sortUS1, want: credentialProjectSealed},

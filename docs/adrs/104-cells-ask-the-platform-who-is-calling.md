@@ -1,4 +1,4 @@
-# ADR 103: Cells Ask the Platform Who Is Calling
+# ADR 104: Cells Ask the Platform Who Is Calling
 
 > **Status:** Proposed
 > **Date:** 2026-12-14
@@ -138,7 +138,10 @@ taken only there), and gets back:
 
 - **the principal:** who the person or agent is, whether they are active,
   the token's scopes and ceiling, the token's id and type (for the event's
-  actor), the session id, and when the answer expires;
+  actor), the session id, when the answer expires, and for a token bound to
+  its client's key the key's thumbprint. The server that took the request
+  compares it with the request's DPoP proof, since only that server knows
+  the method and URL the proof signs;
 - **the grant set on that project:** rows of `(relation, path,
   expires_at)`, already reduced to a relation on the project. The path is
   ADR 053 §8's `direct`, `team` (a team the principal is in holds the
@@ -229,6 +232,10 @@ The header names the project, not whether the token is a session or an
 access token, so a mismatch found before decrypting is always
 `auth.project_mismatch`. `sess.project_mismatch` keeps its place after the
 session is read, on `/sessions/me` and `/users/me`.
+
+The refusal does not depend on what is inside the token. A cell that holds
+the other project may still open a refused secret, only to record the
+refusal in that project's events.
 
 Every token a project seals carries its project id in the JWE protected
 header, which the content encryption authenticates, so it cannot be

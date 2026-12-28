@@ -8,7 +8,7 @@ import (
 
 // ErrPlatformGrantOutsidePlatformAccess is returned by CreateAuthzAssignment
 // for a user or team of the platform project on another project: who of the
-// platform may act on a project is the platform's data (ADR 103 §2, §4), and
+// platform may act on a project is the platform's data (ADR 104 §2, §4), and
 // only the platform's access store writes it, through CreatePlatformGrant.
 var ErrPlatformGrantOutsidePlatformAccess = errors.New("authz: a platform user's or team's role on a project is written through the platform's access store (CreatePlatformGrant), never CreateAuthzAssignment")
 

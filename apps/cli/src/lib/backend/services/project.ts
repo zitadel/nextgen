@@ -17,7 +17,7 @@ export type ProjectInput = Readonly<CreateProjectBody>;
 export type CreatedProject = CreateProject201;
 
 /**
- * A cell a project can be created in (ADR 103 §11): its id, the residency a
+ * A cell a project can be created in (ADR 104 §11): its id, the residency a
  * create names, and where it keeps its projects' data.
  */
 export type Residency = Readonly<ListResidencies200ResidenciesItem>;

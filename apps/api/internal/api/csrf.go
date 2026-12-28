@@ -52,7 +52,7 @@ type csrfRequestKey struct{}
 type csrfRequest struct {
 	unsafe bool
 	// read is a GET or HEAD: a cell may serve it with a stale answer of the
-	// platform while the platform is down (ADR 103 §6).
+	// platform while the platform is down (ADR 104 §6).
 	read      bool
 	originErr error
 	token     string

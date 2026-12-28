@@ -449,7 +449,7 @@ type ProtectedAPI struct {
 	// person's token can use. Nil, the issuer takes no assertion.
 	AssertedScopes func() ([]string, error)
 	// Projects are identifiers with {project_id} in them, each naming one
-	// project's own MCP endpoint (ADR 103 §12): a resource that is one of
+	// project's own MCP endpoint (ADR 104 §12): a resource that is one of
 	// them with a project's id, or a URL below it as for Narrowed, is that
 	// project's endpoint, which its token carries as its audience.
 	Projects []string

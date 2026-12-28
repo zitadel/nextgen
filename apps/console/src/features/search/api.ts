@@ -12,7 +12,7 @@ interface Found {
 /**
  * Up to `limit` of each of `types` that match `query`, best match first (root
  * ADR 087): in `projectId`, at the project's own path (`searchProject`), which
- * reaches the project's cell (ADR 103 §8); or with none, from
+ * reaches the project's cell (ADR 104 §8); or with none, from
  * `POST /platform/search`, in the projects the person can act on, the newest
  * ten of them (`moreProjects` says there are more). The platform reads only
  * the projects of its own cell: those of another cell it names, and each is

@@ -746,7 +746,7 @@ export default class ProjectCreate extends Telemetered(
 
   /**
    * The project's region on a deployment with cells: the cell its id names,
-   * `proj_<cell>_<ulid>` (ADR 103 §11), with the cell's jurisdiction, as
+   * `proj_<cell>_<ulid>` (ADR 104 §11), with the cell's jurisdiction, as
    * `us1 (US)`. Without cells every project is where the server runs, so the
    * id's cell says nothing and there is none.
    *

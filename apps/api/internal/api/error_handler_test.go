@@ -892,7 +892,7 @@ func TestOgenErrorHandlerMalformedCredentialHeader(t *testing.T) {
 		{"unsupported alg", `{"alg":"dir","enc":"A256GCM","kid":"` + mintedKid + `"}`, http.StatusUnauthorized},
 		{"well-formed header, key store down", `{"alg":"A256GCMKW","enc":"A256GCM","kid":"` + mintedKid + `"}`, http.StatusInternalServerError},
 	} {
-		// Each names its project (ADR 103 §5), so it is refused for its key.
+		// Each names its project (ADR 104 §5), so it is refused for its key.
 		header := strings.Replace(tc.header, "{", `{"zitadel_project":"proj_1",`, 1)
 		credential := base64.RawURLEncoding.EncodeToString([]byte(header)) + ".key.iv.ciphertext.tag"
 

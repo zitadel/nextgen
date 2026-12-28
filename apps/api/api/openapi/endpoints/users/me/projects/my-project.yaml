@@ -1,5 +1,5 @@
 type: object
-# ADR 103 §4: the list answers from the registry of projects and the
+# ADR 104 §4: the list answers from the registry of projects and the
 # person's roles, on the platform, so it carries no field only a project's
 # cell knows (its password hashing method).
 description: |

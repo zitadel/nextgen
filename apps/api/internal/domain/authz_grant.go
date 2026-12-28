@@ -6,7 +6,7 @@ import (
 )
 
 // AuthzGrantPath says how a platform principal holds a relation on a project
-// (ADR 053 §8, ADR 103 §3). The values are those of the events'
+// (ADR 053 §8, ADR 104 §3). The values are those of the events'
 // metadata.authorization.path.
 type AuthzGrantPath string
 
@@ -89,7 +89,7 @@ func (g AuthzGrant) liveAt(now time.Time) bool {
 	return g.ExpiresAt == nil || g.ExpiresAt.After(now)
 }
 
-// AuthzGrantSet is what a platform principal holds on one project (ADR 103
+// AuthzGrantSet is what a platform principal holds on one project (ADR 104
 // §3): whether the principal is active, and its grants there. It replaces the
 // arms of a check that read the platform's rows (the principal's status in
 // its home project, its team memberships and team roles, the team holding the
@@ -174,7 +174,7 @@ func (p AuthzCheckParams) GrantFoothold(grants []AuthzGrant) bool {
 }
 
 // AuthzGrantSetParams asks for what UserID, homed in HomeProjectID, holds on
-// ProjectID (ADR 103 §3). PlatformProjectID, when it is the user's home,
+// ProjectID (ADR 104 §3). PlatformProjectID, when it is the user's home,
 // adds the platform admin path. CatalogID empty reads the active system
 // catalog.
 type AuthzGrantSetParams struct {

@@ -40,7 +40,7 @@ type Servers struct {
 	PlatformProjectID string
 	// Placement says which projects the project paths serve: those of the
 	// server's cell (domain.DefaultCellID unless set), and how a project of
-	// another cell is answered (ADR 103 §8, §11).
+	// another cell is answered (ADR 104 §8, §11).
 	Placement ProjectPlacement
 	// Proofs reads the DPoP proof beside a token ([dpop.Middleware]), nil
 	// where the server takes no token bound to a key. It passes such a token

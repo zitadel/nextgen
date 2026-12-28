@@ -76,7 +76,7 @@ func TestRoleAssignmentService_Revoke_EventOnPlatformProject(t *testing.T) {
 
 // assertManagedGrantEvent holds an access change of a platform user on
 // proj_customer to the platform's event list: the event is on proj_platform
-// and its payload names the project (ADR 103 §4).
+// and its payload names the project (ADR 104 §4).
 func assertManagedGrantEvent(t *testing.T, got *domain.Event, typ domain.EventType, entityID string) {
 	t.Helper()
 	require.NotNil(t, got)

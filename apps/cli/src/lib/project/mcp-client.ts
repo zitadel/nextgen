@@ -55,7 +55,7 @@ type McpServerEntry = Readonly<{
  *
  * @remarks
  * A project in a cell has an endpoint of its own, which the cell serves (ADR
- * 103 §12). The server's shared endpoint is the platform's there, which holds
+ * 104 §12). The server's shared endpoint is the platform's there, which holds
  * no key of another cell's project and refuses its secret with a `401`. The
  * create says which it is: a deployment with cells creates a project only in
  * the residency a create names, and a server without cells refuses one. The

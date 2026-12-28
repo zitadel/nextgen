@@ -33,7 +33,7 @@ func rewriteProtectedHeader(t *testing.T, sealed string, change func(map[string]
 	return strings.Join(parts, ".")
 }
 
-// TestSealedTokensNameTheirProject pins ADR 103 §5 end to end: a project's
+// TestSealedTokensNameTheirProject pins ADR 104 §5 end to end: a project's
 // secret and a session's cookie name their project in the JWE protected
 // header, and a credential is sorted by it before anything is decrypted. One
 // naming another project is refused with 403 auth.project_mismatch, one

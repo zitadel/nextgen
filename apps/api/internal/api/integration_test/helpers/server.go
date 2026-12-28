@@ -79,7 +79,7 @@ func (h *Harness) newTestServer(t testing.TB, servers api.Servers) *httptest.Ser
 	)).WithCell(domain.DefaultCellID))
 	// The same paths as the production mux (buildHTTPMux), not its
 	// middleware chain: the callback on its spellings with and without the
-	// project (ADR 103 §12), then the API's
+	// project (ADR 104 §12), then the API's
 	// mounts (prefix, OpenAPI document, probes and root alias). Only the
 	// API's chain is checked against the spec: the callback and the
 	// document are no operations.
@@ -278,7 +278,7 @@ func (h *Harness) EnsureSecurityHandler(t testing.TB) *api.SecurityHandler {
 }
 
 // How a harness's security handler learns about a platform credential
-// (ADR 103 §3).
+// (ADR 104 §3).
 const (
 	// PlatformAuthorityLocal asks this server's own database, as an `all`
 	// server does: the default.

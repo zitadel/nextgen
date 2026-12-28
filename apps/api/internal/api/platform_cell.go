@@ -10,7 +10,7 @@ import (
 	"github.com/zitadel/nextgen/internal/service"
 )
 
-// The cell operations (ADR 103 §7) are the platform admins' (ADR 098 §3): a
+// The cell operations (ADR 104 §7) are the platform admins' (ADR 098 §3): a
 // platform admin lists the cells, and adds one only from their own console
 // session, signed in within the last 15 minutes, since the join token it
 // answers enrolls a server that the platform then answers about platform
@@ -89,7 +89,7 @@ func cellErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 		// should, but if it does it is a refusal, not a fault.
 		return errorResponseWithStatusCode(http.StatusForbidden, err)
 	case domain.ErrCellMisdirected().Code:
-		// Another server serves the request (ADR 103 §8): the edge's to
+		// Another server serves the request (ADR 104 §8): the edge's to
 		// send there, never this server's to relay.
 		return errorResponseWithStatusCode(http.StatusMisdirectedRequest, err)
 	default:

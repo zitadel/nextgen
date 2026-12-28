@@ -21,7 +21,7 @@ import (
 )
 
 // A cell asks the platform about its own state before an anonymous create
-// (ADR 103 §11), keeps the answer 10 s, and keeps the last one while the
+// (ADR 104 §11), keeps the answer 10 s, and keeps the last one while the
 // platform cannot answer.
 func TestACellKnowsWhetherItTakesNewProjects(t *testing.T) {
 	t.Parallel()

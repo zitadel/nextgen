@@ -346,7 +346,7 @@ func startApp(ctx context.Context, cfg Config, userFiles []string, do phases, te
 		}
 	}
 	// The database remembers the cell it was first started as, and every
-	// project id it mints names it (ADR 103 §11): a start as another cell is
+	// project id it mints names it (ADR 104 §11): a start as another cell is
 	// refused before anything is served or written.
 	if err := pool.BindCell(ctx, cfg.Cell.ID); err != nil {
 		_ = pool.Close(ctx)
@@ -469,10 +469,10 @@ func startApp(ctx context.Context, cfg Config, userFiles []string, do phases, te
 	sessionService := service.NewSessionService(serviceDBPool, userRefs, cfg.Session)
 	// The platform project the server's people are homed in (ADR 075): the
 	// configured one, or, on a cell, which holds none, the reserved one the
-	// platform's people sign in to (ADR 103 §5).
+	// platform's people sign in to (ADR 104 §5).
 	platformProjectID := cfg.Platform.ResolvedProjectID()
 	// What a cell tells the platform of its projects goes through its outbox
-	// (ADR 103 §4): a remote cell's, and the built-in cell's, which shares
+	// (ADR 104 §4): a remote cell's, and the built-in cell's, which shares
 	// the platform's database but asks it as a remote cell does.
 	var projectOpts []service.ProjectServiceOption
 	if cfg.Role == RoleCell {
@@ -516,7 +516,7 @@ func startApp(ctx context.Context, cfg Config, userFiles []string, do phases, te
 	// without a project's say: past a load balancer any caller sends one.
 	httputil.SetKnownOrigins(consoleHosts)
 	// A cell completes claims on the platform, through the client it asks
-	// the platform with, built once the cell has joined (ADR 103 §11).
+	// the platform with, built once the cell has joined (ADR 104 §11).
 	platformClaims := &platformClaimer{}
 	var claimOpts []service.ClaimServiceOption
 	if cfg.Role != RoleAll {
@@ -794,7 +794,7 @@ func startApp(ctx context.Context, cfg Config, userFiles []string, do phases, te
 	requestEventBuf := audit.NewRequestBuffer(exportAdapter, requestEventCfg)
 	a.onClose(requestEventBuf.Close)
 	// A cell's request events of the platform's people belong to the
-	// platform: they go to the outbox, the rest are its own (ADR 103 §4).
+	// platform: they go to the outbox, the rest are its own (ADR 104 §4).
 	cellEventBuf := requestEventBuf
 	if cfg.Role != RoleAll {
 		cellEventBuf = audit.NewRequestBuffer(service.PlatformEventRouter{
@@ -840,13 +840,13 @@ func startApp(ctx context.Context, cfg Config, userFiles []string, do phases, te
 	// The same platform project the handler resolves: sessions homed there
 	// can reach the platform admin path (ADR 075). A cell holds none, but
 	// the platform's people come from it: their credentials name it, and the
-	// cell asks the platform about them (ADR 103 §5).
+	// cell asks the platform about them (ADR 104 §5).
 	securityHandler := api.NewSecurityHandler(tokenService).WithPlatformProject(platformProjectID).WithLocalSignIn(cfg.Server.PublicBase)
 	// The cell's own security handler, which asks the platform about every
-	// platform credential over the signed contract (ADR 103 §3); its
+	// platform credential over the signed contract (ADR 104 §3); its
 	// authority is set once the platform it asks is built.
 	cellSecurity := securityHandler
-	// A server that holds the platform's rows answers ADR 103 §3's question
+	// A server that holds the platform's rows answers ADR 104 §3's question
 	// about every platform credential itself: the person, and what they hold
 	// on the path's project, which the resolver's checks read.
 	var platformAuthority *api.LocalPlatformAuthority
@@ -925,7 +925,7 @@ func startApp(ctx context.Context, cfg Config, userFiles []string, do phases, te
 	}
 	// A project path names a project of this server's cell. In a deployment
 	// with cells another cell's project is misdirected, and the platform
-	// serves the access of every cell's projects (ADR 103 §8).
+	// serves the access of every cell's projects (ADR 104 §8).
 	placement := api.ProjectPlacement{
 		Cell:      cfg.Cell.ID,
 		Misdirect: cfg.Role != RoleAll,
@@ -933,7 +933,7 @@ func startApp(ctx context.Context, cfg Config, userFiles []string, do phases, te
 	}
 	if cfg.Role == RoleCell {
 		// A secret of the cell's project reaches its access, which the
-		// platform keeps, through the cell (ADR 103 §5).
+		// platform keeps, through the cell (ADR 104 §5).
 		placement.Access = api.SecretAccessForwarder(securityHandler, platformClaims)
 	}
 	apiServers, err := newServers(securityHandler, placement)
@@ -996,7 +996,7 @@ func startApp(ctx context.Context, cfg Config, userFiles []string, do phases, te
 				Asserted:       endpointAudience(publicBase),
 				AssertedScopes: api.AssertionScopes,
 				// Each project's own MCP endpoint, which its cell serves
-				// (ADR 103 §12): a token for it is taken there alone.
+				// (ADR 104 §12): a token for it is taken there alone.
 				Projects: []string{projectEndpointAudience(publicBase)},
 			},
 			Assertions: service.NewAssertionGrantService(serviceDBPool, keyService),
@@ -1067,7 +1067,7 @@ func startApp(ctx context.Context, cfg Config, userFiles []string, do phases, te
 	if cfg.MCP.Enabled && cfg.Role == RoleAll {
 		mounts = append(mounts, mountProjectMCP(securityHandler, projectMCPDiscovery))
 	}
-	// The cells' calls (ADR 103 §3, §4, §7), on the platform.
+	// The cells' calls (ADR 104 §3, §4, §7), on the platform.
 	cells := service.NewCellService(serviceDBPool, platformProjectID)
 	cellCalls := service.NewCellCallService(serviceDBPool, platformProjectID, cfg.Cell.ID)
 	if cfg.Role == RolePlatform {
@@ -1101,7 +1101,7 @@ func startApp(ctx context.Context, cfg Config, userFiles []string, do phases, te
 		var next http.Handler = mux
 		if serves == api.SidePlatform {
 			// A cell forwards the access requests of its projects' secrets,
-			// which only it can open, with its word for them (ADR 103 §5).
+			// which only it can open, with its word for them (ADR 104 §5).
 			next = api.WithCellVouches(api.CellVouches{Verifier: &assertion.Verifier{Store: cells}, Cells: cellCalls}, mux)
 		}
 		return api.ServeSide(serves, sideOf(cfg.Server), observeWith(cfg.Server, requestIDs), next), nil
@@ -1119,8 +1119,8 @@ func startApp(ctx context.Context, cfg Config, userFiles []string, do phases, te
 			return nil, err
 		}
 		// The built-in cell asks the platform beside it, in memory, through
-		// the same signed contract a remote cell asks it over (ADR 103 §10).
-		platform := &http.Client{Transport: cphttp.InMemoryTransport(platformSide)} //egress:allow in-memory, never leaves the process (ADR 103 §10)
+		// the same signed contract a remote cell asks it over (ADR 104 §10).
+		platform := &http.Client{Transport: cphttp.InMemoryTransport(platformSide)} //egress:allow in-memory, never leaves the process (ADR 104 §10)
 		cellKeys := service.NewCellKeyService(serviceDBPool, keyService, cfg.Cell.ID)
 		if err := enrollBuiltinCell(ctx, cfg, cells, cellKeys, platform); err != nil {
 			return nil, err
@@ -1155,10 +1155,10 @@ func startApp(ctx context.Context, cfg Config, userFiles []string, do phases, te
 		if err != nil {
 			return nil, err
 		}
-		//egress:allow operator-configured platform URL a cell joins, not user-injectable (ADR 061, ADR 103)
+		//egress:allow operator-configured platform URL a cell joins, not user-injectable (ADR 061, ADR 104)
 		var joinClient *http.Client
 		if toPlatform != nil {
-			//egress:allow operator-configured platform URL a cell joins, not user-injectable (ADR 061, ADR 103)
+			//egress:allow operator-configured platform URL a cell joins, not user-injectable (ADR 061, ADR 104)
 			joinClient = &http.Client{Transport: toPlatform, Timeout: 10 * time.Second}
 		}
 		// A cell joins the platform with its one-time token at its first
@@ -1172,7 +1172,7 @@ func startApp(ctx context.Context, cfg Config, userFiles []string, do phases, te
 		}
 		// The platform's access tokens are signed by its issuer on the one
 		// public origin the cell shares with it; the cell only sorts them by
-		// that issuer and asks the platform, which verifies them (ADR 103 §5).
+		// that issuer and asks the platform, which verifies them (ADR 104 §5).
 		issuer, err := platformIssuerAt(cfg.Server.PublicBase)
 		if err != nil {
 			return nil, err
@@ -1459,7 +1459,7 @@ func readConfig(configPath string, overrides ...configOverride) (Config, error) 
 	if err != nil {
 		return Config{}, err
 	}
-	// What the server is (ADR 103 §1): everything, by default.
+	// What the server is (ADR 104 §1): everything, by default.
 	v.SetDefault("role", string(RoleAll))
 	v.SetDefault("server.address", ":8080")
 	v.SetDefault("server.data_dir", dataDir)
@@ -1714,7 +1714,7 @@ func readConfig(configPath string, overrides ...configOverride) (Config, error) 
 	if cfg.Origins.SharedHosts == nil {
 		cfg.Origins.SharedHosts = domain.DefaultSharedHosts
 	}
-	// The cell of a server that names none (ADR 103 §10, §11): a platform's
+	// The cell of a server that names none (ADR 104 §10, §11): a platform's
 	// built-in cell, or the one cell an `all` server is.
 	if cfg.Cell.ID == "" {
 		cfg.Cell.ID = domain.DefaultCellID
@@ -1851,7 +1851,7 @@ func buildHTTPMux(
 }
 
 // buildHTTPRoutes is buildHTTPMux, with every pattern it mounted: routes_test.go
-// holds each to the side that serves it (ADR 103 §8).
+// holds each to the side that serves it (ADR 104 §8).
 func buildHTTPRoutes(
 	cfg ServerConfig,
 	reqIdGen middleware.RequestIDGenerator,
@@ -2105,7 +2105,7 @@ func mountMCP(security *api.SecurityHandler, discovery *mcp.Discovery) muxMount 
 	}
 }
 
-// projectMCPPath is a project's own MCP endpoint (ADR 103 §8), served by the
+// projectMCPPath is a project's own MCP endpoint (ADR 104 §8), served by the
 // cell holding the project.
 const projectMCPPath = client.PathPrefix + "/projects/{project_id}/mcp"
 

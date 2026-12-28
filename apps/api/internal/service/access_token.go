@@ -109,7 +109,7 @@ type AccessTokenVerifier interface {
 	// ([AccessToken.KeyThumbprint]) came with a proof of it.
 	Verify(ctx context.Context, token string) (*AccessToken, error)
 	// Issuer is the exact `iss` the tokens it verifies carry. A signed token
-	// naming another issuer is refused before it is verified (ADR 103 §5).
+	// naming another issuer is refused before it is verified (ADR 104 §5).
 	Issuer() string
 }
 

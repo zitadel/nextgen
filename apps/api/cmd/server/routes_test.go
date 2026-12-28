@@ -20,7 +20,7 @@ import (
 // the side that serves it and why no project's data needs its cell there.
 // A pattern missing here that names no project fails
 // TestEveryRouteNamesItsOwner: put the project in its path, so the edge can
-// route it to the project's cell (ADR 103 §8), or add it here with the reason
+// route it to the project's cell (ADR 104 §8), or add it here with the reason
 // it is the platform's or every server's.
 var projectFreeRoutes = map[string]struct {
 	side api.Side

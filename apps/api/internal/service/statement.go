@@ -80,7 +80,7 @@ type AllStatements interface {
 	Statements
 }
 
-// CellStatements keep the platform's cells (ADR 103 §7): each cell, its
+// CellStatements keep the platform's cells (ADR 104 §7): each cell, its
 // one-time join token, the public keys it signs with, and the jti of every
 // assertion it sent until the assertion expires.
 type CellStatements interface {
@@ -119,7 +119,7 @@ type CellStatements interface {
 }
 
 // CellSigningKeyStatements keep a cell's own signing keys, encrypted, on the
-// cell (ADR 103 §7).
+// cell (ADR 104 §7).
 type CellSigningKeyStatements interface {
 	Statements
 	// CreateCellSigningKey stores key.
@@ -135,7 +135,7 @@ type CellSigningKeyStatements interface {
 	SetCellSigningKeyState(ctx context.Context, cellID, keyID string, state domain.CellSigningKeyState) error
 }
 
-// CellOutboxStatements keep a cell's outbox (ADR 103 §4): the calls it owes
+// CellOutboxStatements keep a cell's outbox (ADR 104 §4): the calls it owes
 // the platform, until the platform answers each with 2xx.
 type CellOutboxStatements interface {
 	Statements
@@ -244,7 +244,7 @@ type ProjectStatements interface {
 	LockAndGetProject(ctx context.Context, id string) (*domain.Project, error)
 }
 
-// ProjectRegistryStatements keep the registry of projects (ADR 103 §1): the
+// ProjectRegistryStatements keep the registry of projects (ADR 104 §1): the
 // cell and the team that hold each project, and the summary the platform
 // shows of it. An `all` server writes an entry in the transaction that writes
 // its project. The platform project has none: it belongs to no cell.
@@ -345,7 +345,7 @@ type CryptoKeyStatements interface {
 
 // ProjectQueryOptions selects what a project read loads besides the project's
 // own row. It selects nothing today: the team that holds a project is the
-// platform's and is read through the platform's access store (ADR 103 §2),
+// platform's and is read through the platform's access store (ADR 104 §2),
 // never with the project.
 type ProjectQueryOptions struct{}
 
@@ -1457,7 +1457,7 @@ type AuthzAssignmentStatements interface {
 }
 
 // PlatformAccessStatements are the platform's side of a project's access
-// (ADR 103 §2, §4): the roles platform users and teams hold on customer
+// (ADR 104 §2, §4): the roles platform users and teams hold on customer
 // projects, the team that holds each project, a project's members, the rule
 // that a holding team keeps an admin, and the projects a person can act on.
 // A cell holds none of it. In `all` they read and write the server's own
@@ -1509,7 +1509,7 @@ type PlatformAccessStatements interface {
 	// for a claim is not the team's own project. Expiry is not consulted, the
 	// authz_assignments CHECK forbids expires_at on (project, team) rows (ADR 054 §2).
 	HasActiveOwningTeamGrant(ctx context.Context, teamID string) (bool, error)
-	// ListMyProjects pages the registry entries (ADR 103 §1) of the projects
+	// ListMyProjects pages the registry entries (ADR 104 §1) of the projects
 	// the user can act on, by the routes ADR 053 §6 puts in the authorized
 	// set:
 	//
@@ -1622,7 +1622,7 @@ type AuthzResolverStatements interface {
 	CheckSessionUser(ctx context.Context, params domain.AuthzSessionUserParams) (bool, error)
 	ListAuthzObjectIDs(ctx context.Context, params domain.AuthzListObjectsParams) ([]string, error)
 	// CheckAuthzGrants answers a check from its grant set
-	// (domain.AuthzCheckParams.GrantSet, ADR 103 §3): the path of the live
+	// (domain.AuthzCheckParams.GrantSet, ADR 104 §3): the path of the live
 	// grant that allows, in ADR 075 §3's order, or "" when none does or the
 	// params carry no grant set for their project.
 	CheckAuthzGrants(ctx context.Context, params domain.AuthzCheckParams) (domain.AuthzGrantPath, error)

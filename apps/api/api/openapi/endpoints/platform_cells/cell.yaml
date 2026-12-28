@@ -3,7 +3,7 @@ title: Cell
 description: |
   A cell of the deployment: a server that holds projects in one
   jurisdiction, and asks the platform about platform credentials
-  ([ADR 103](https://github.com/zitadel/nextgen/blob/main/docs/adrs/103-cells-ask-the-platform-who-is-calling.md) §7).
+  ([ADR 104](https://github.com/zitadel/nextgen/blob/main/docs/adrs/104-cells-ask-the-platform-who-is-calling.md) §7).
 additionalProperties: false
 required:
   - id

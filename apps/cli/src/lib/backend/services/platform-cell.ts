@@ -6,7 +6,7 @@ import { ApiService } from "@/lib/backend/api-service";
 export type PlatformCell = Readonly<ListCells200CellsItem>;
 
 /**
- * The deployment's cells (ADR 103 §7): the servers that hold projects in one
+ * The deployment's cells (ADR 104 §7): the servers that hold projects in one
  * jurisdiction each. Only a platform admin reads them.
  *
  * @remarks

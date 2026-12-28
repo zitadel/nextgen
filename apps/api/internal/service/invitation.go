@@ -635,7 +635,7 @@ func validateCreateInvitation(input *CreateInvitationInput) error {
 
 // encryptMetadata seals an invitation's metadata with the platform project's
 // key. An invitation is part of a project's access, which is the platform's
-// (ADR 103 §4), so its data is sealed with a key the platform holds: the
+// (ADR 104 §4), so its data is sealed with a key the platform holds: the
 // project's own keys are in its cell, which may be another server. An
 // invitation sealed with its project's key by an earlier release is still
 // read, by the key its value names (decrypterOfWritingKey).

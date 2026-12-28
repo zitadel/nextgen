@@ -61,7 +61,7 @@ func TestPlaceProject(t *testing.T) {
 }
 
 // An `all` server upgraded from a release before cells holds the projects
-// that release created, whose ids name no cell (ADR 103 §8); no other
+// that release created, whose ids name no cell (ADR 104 §8); no other
 // server holds them.
 func TestPlaceProjectGivesTheDefaultCellThePreCellIDs(t *testing.T) {
 	t.Parallel()

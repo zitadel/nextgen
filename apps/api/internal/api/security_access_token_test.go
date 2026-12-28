@@ -251,7 +251,7 @@ func TestCredentialOfBearerForAPersonsToken(t *testing.T) {
 	assert.False(t, credential.Covers("", nil))
 }
 
-// A token issued for a project's own MCP endpoint (ADR 103 §12) is taken on
+// A token issued for a project's own MCP endpoint (ADR 104 §12) is taken on
 // that endpoint's calls for that project alone: not off the endpoint, not on
 // the platform's endpoint, and not on another project's.
 func TestCredentialOfBearerForAProjectEndpointsToken(t *testing.T) {

@@ -14,7 +14,7 @@ import (
 	"github.com/zitadel/nextgen/internal/instrumentation/errlog"
 )
 
-// Side is which server of a deployment with cells serves a path (ADR 103 §1,
+// Side is which server of a deployment with cells serves a path (ADR 104 §1,
 // §8): the platform, a cell, or any server.
 type Side int
 
@@ -48,7 +48,7 @@ func (s Side) String() string {
 }
 
 // projectAccessPaths are a project's paths the platform serves: who of the
-// platform may act on the project (ADR 103 §4).
+// platform may act on the project (ADR 104 §4).
 var projectAccessPaths = []string{"/role_assignments", "/members", "/invitations"}
 
 // SideOfPath is the side that serves path, an escaped request path, at the
@@ -137,7 +137,7 @@ func SideOfRequest(r *http.Request) Side {
 // a search of it that names no project (/platform/search).
 // Only the secret's cell can open it, so its cell takes the request: it
 // serves the list itself and forwards the access, which the platform keeps,
-// with its word for the secret (ADR 103 §5, [cell.Vouch]). A request the
+// with its word for the secret (ADR 104 §5, [cell.Vouch]). A request the
 // cell forwarded carries that word, and is the platform's again.
 //
 // The protected header is read without decrypting anything, only to route,
@@ -224,7 +224,7 @@ func hasSegmentPrefix(path, prefix string) bool {
 // ServeSide serves next only the requests of side serves (or [SideAny]):
 // sideOf says whose a request is. A request of the other side is answered
 // 421 cell.misdirected, saying who serves it, before anything else reads it
-// (ADR 103 §8): the edge routes it. Only a cell relays, and only a secret of
+// (ADR 104 §8): the edge routes it. Only a cell relays, and only a secret of
 // its own project to the platform (cellSecretOnPlatformPath). refused takes
 // the refusal through the middleware a request needs to be logged
 // (request ID, access log, panic recovery). With serves [SideAny] it is next.

@@ -19,7 +19,7 @@ import (
 	"github.com/zitadel/nextgen/internal/domain"
 )
 
-// TestPlatformCellsThroughTheAPI pins ADR 103 §7's enrollment on the public
+// TestPlatformCellsThroughTheAPI pins ADR 104 §7's enrollment on the public
 // API: a platform admin adds a cell from their own recent console session
 // and gets its join token once, lists the cells without it, and nobody else
 // does either.

@@ -18,7 +18,7 @@ import (
 )
 
 // CellCalls is the platform's side of the calls a cell makes about its
-// projects (ADR 103 §3, §4, §11). cellID is always the calling cell, whose
+// projects (ADR 104 §3, §4, §11). cellID is always the calling cell, whose
 // assertion [Verified] accepted; each refuses a project that is not placed
 // on it with domain.ErrCellNotPlaced.
 type CellCalls interface {
@@ -330,7 +330,7 @@ func (c *Client) call(ctx context.Context, timeout time.Duration, path string, v
 const callTimeout = 10 * time.Second
 
 // CompleteClaim asks the platform to record the claim of req's project for
-// the person req's credential stands for (ADR 103 §11). A refused credential
+// the person req's credential stands for (ADR 104 §11). A refused credential
 // is cell.ErrRefused; the platform's refusal of the claim is the domain
 // error it answered with (claimRefusal); a platform that does not answer is
 // domain.ErrPlatformUnavailable.
@@ -472,7 +472,7 @@ func (s *cellState) failed(err error, now time.Time) {
 }
 
 // TakesNewProjects reports whether the platform still has the cell take new
-// projects (ADR 103 §11): it is active. residencies are the cells the
+// projects (ADR 104 §11): it is active. residencies are the cells the
 // platform creates new projects in. The answer is kept [cellStateFor]; when
 // the platform cannot answer, the last answer stands, however old, and a
 // cell that never got one takes projects, as an outage of the platform

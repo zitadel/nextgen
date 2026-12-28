@@ -253,7 +253,7 @@ func TestLoadConfigConsoleAnalyticsIsOnUnlessTurnedOff(t *testing.T) {
 	assert.False(t, cfg.Console.Analytics.Enabled)
 }
 
-// ADR 103 §11: every server has a cell, `all` included, and `local` is the
+// ADR 104 §11: every server has a cell, `all` included, and `local` is the
 // one it takes when NEXTGEN_CELL_ID names none.
 func TestLoadConfigCellID(t *testing.T) {
 	t.Setenv("NEXTGEN_SERVER_ENCRYPTION_KEY", "4D61737465726B65794E65656473546F48617665333243686172616374657273")
@@ -286,7 +286,7 @@ func TestCellConfigValidate(t *testing.T) {
 	}
 }
 
-// ADR 103 §1: NEXTGEN_ROLE says what a server is, `all` unless it names
+// ADR 104 §1: NEXTGEN_ROLE says what a server is, `all` unless it names
 // another; a platform's cell is its built-in one, eu1 unless named.
 func TestLoadConfigRole(t *testing.T) {
 	t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())

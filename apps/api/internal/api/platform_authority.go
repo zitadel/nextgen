@@ -12,10 +12,10 @@ import (
 	"github.com/zitadel/nextgen/internal/service"
 )
 
-// platformAnswerFor bounds how long a cell may keep an answer (ADR 103 §6).
+// platformAnswerFor bounds how long a cell may keep an answer (ADR 104 §6).
 const platformAnswerFor = 10 * time.Second
 
-// LocalPlatformAuthority answers ADR 103 §3's question from this server's
+// LocalPlatformAuthority answers ADR 104 §3's question from this server's
 // own database: the `all` server asks it about every platform credential,
 // and the platform will answer its cells with it. It verifies the credential
 // as the security handler always has (the same verifiers, the same
@@ -35,7 +35,7 @@ type LocalPlatformAuthority struct {
 
 // WithPlacement has the authority answer a cell's question about a person
 // that names no project with the teams and the residencies the person may
-// name when they create one (ADR 103 §11).
+// name when they create one (ADR 104 §11).
 func (a *LocalPlatformAuthority) WithPlacement() *LocalPlatformAuthority {
 	a.answersPlacement = true
 	return a

@@ -17,7 +17,7 @@ import (
 	nextgencrypto "github.com/zitadel/nextgen/internal/crypto"
 )
 
-// The cells the platform knows (ADR 103 §7): a platform admin adds one, which
+// The cells the platform knows (ADR 104 §7): a platform admin adds one, which
 // answers a one-time join token; the cell joins with it and its Ed25519 public
 // key, and signs every call it makes to the platform with that key.
 
@@ -214,14 +214,14 @@ func ErrCellAlreadyExists() Error {
 }
 
 // ErrPlatformUnavailable is a cell's answer to a request with a platform
-// credential while the platform does not answer in time (ADR 103 §6): 503
+// credential while the platform does not answer in time (ADR 104 §6): 503
 // with Retry-After, never 401 or 403, so an outage signs nobody out.
 func ErrPlatformUnavailable() Error {
 	return newError("platform.unavailable", "The platform did not answer in time, so the credential could not be checked. Try again shortly.", nil, nil)
 }
 
 // ErrCellNotPlaced is the platform's refusal of a cell's call about a
-// project that is not placed on that cell (ADR 103 §3).
+// project that is not placed on that cell (ADR 104 §3).
 func ErrCellNotPlaced() Error {
 	return newError("cell.not_placed", "The project is not placed on the calling cell.", nil, nil)
 }

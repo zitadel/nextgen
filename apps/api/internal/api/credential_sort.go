@@ -12,7 +12,7 @@ import (
 
 // credentialKind is what a credential is, told from its shape and its
 // unauthenticated header alone, before anything is looked up or decrypted
-// (ADR 103 §5).
+// (ADR 104 §5).
 type credentialKind uint8
 
 const (
@@ -35,7 +35,7 @@ const (
 
 // platform reports whether the platform answers for the credential: it is
 // a person's of the platform, or the platform project's own. A cell asks the
-// platform about it (ADR 103 §3); `all` and the platform check it here.
+// platform about it (ADR 104 §3); `all` and the platform check it here.
 func (k credentialKind) platform() bool {
 	return k == credentialPlatformPAT || k == credentialPlatformAccessToken || k == credentialPlatformSealed
 }
@@ -46,7 +46,7 @@ func (k credentialKind) sealed() bool {
 	return k == credentialPlatformSealed || k == credentialProjectSealed
 }
 
-// credentialSorter sorts credentials by ADR 103 §5's table. platformProjectID
+// credentialSorter sorts credentials by ADR 104 §5's table. platformProjectID
 // is the deployment's platform project and platformIssuer the `iss` of the
 // tokens it signs; either empty means the deployment has none, and no
 // credential is the platform's by it.

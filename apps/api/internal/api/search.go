@@ -262,7 +262,7 @@ const searchDefaultLimitPerType = 5
 // project_id reads the projects the person can act on, listed as
 // listMyProjects lists them; the bool says there are more than one search
 // reads. The ids are the listed projects another cell holds, which this
-// server cannot read (ADR 103 §11: the platform calls no cell): the caller
+// server cannot read (ADR 104 §11: the platform calls no cell): the caller
 // searches each at its own path.
 func (h *Handler) searchGates(ctx context.Context, projectID api.OptProjectID) ([]projectListGate, bool, []api.ProjectID, error) {
 	stmts := h.pool.Statements()
@@ -654,7 +654,7 @@ func searchResultToAPI(result domain.SearchResult) api.SearchResult {
 	return out
 }
 
-// SearchProject is [Handler.Search] in the path's project (ADR 103 §8): the
+// SearchProject is [Handler.Search] in the path's project (ADR 104 §8): the
 // project's own cell serves it, so an edge routes it by its path alone, as
 // it routes every other path of the project.
 func (h *Handler) SearchProject(ctx context.Context, req *api.SearchRequest, params api.SearchProjectParams) (api.SearchProjectRes, error) {

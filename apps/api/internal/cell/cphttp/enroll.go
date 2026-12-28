@@ -33,7 +33,7 @@ type CellKeys interface {
 // request carries an assertion signed with the cell's active key. base sends
 // them; http.DefaultTransport when nil.
 func NewSignedClient(cellID string, keys assertion.KeySource, base http.RoundTripper) *http.Client {
-	//egress:allow operator-configured platform URL a cell calls, not user-injectable (ADR 061, ADR 103)
+	//egress:allow operator-configured platform URL a cell calls, not user-injectable (ADR 061, ADR 104)
 	return &http.Client{
 		Transport: &assertion.Transport{CellID: cellID, Keys: keys, Base: base},
 		Timeout:   10 * time.Second,
@@ -59,7 +59,7 @@ func Join(ctx context.Context, httpClient *http.Client, platformURL, cellID, joi
 		return err
 	}
 	if httpClient == nil {
-		//egress:allow operator-configured platform URL a cell joins, not user-injectable (ADR 061, ADR 103)
+		//egress:allow operator-configured platform URL a cell joins, not user-injectable (ADR 061, ADR 104)
 		httpClient = http.DefaultClient
 	}
 	body := cell.JoinRequest{CellID: cellID, JoinToken: joinToken, PublicKey: key.Private.Public().(ed25519.PublicKey)}
