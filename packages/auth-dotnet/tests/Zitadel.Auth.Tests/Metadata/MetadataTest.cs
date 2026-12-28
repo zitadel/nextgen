@@ -55,7 +55,7 @@ public class MetadataTest
             "token_endpoint": "https://zitadel.example.com//oauth/v2/token",
             "jwks_uri": "https://zitadel.example.com//oauth/v2/keys"
           },
-          "error": "issuer_mismatch"
+          "error": "config_invalid"
         },
         {
           "name": "plain endpoint",
@@ -116,12 +116,12 @@ public class MetadataTest
     {
         var found = ZitadelServerMetadata.Parse(Document("""{"issuer":"i","token_endpoint":"https://a/t","jwks_uri":"http://evil.example/k"}"""), "i");
         Assert.Equal(("https://a/t", null), (found.TokenEndpoint, found.KeysUrl));
-        Support.Code("issuer_mismatch", () => ZitadelServerMetadata.Parse(Document("""{"issuer":"x"}"""), "i"));
+        Support.Code("config_invalid", () => ZitadelServerMetadata.Parse(Document("""{"issuer":"x"}"""), "i"));
         Support.Code("server_refused", () => ZitadelServerMetadata.Parse(Document("""{"issuer":"i"}"""), "i"));
         Assert.True(ZitadelServerMetadata.IsSecureUrl("http://localhost:1"));
         Assert.False(ZitadelServerMetadata.IsSecureUrl("http://a.example"));
         const string issuer = "https://id.example.com";
-        Support.Code("issuer_mismatch", () => ZitadelServerMetadata.Parse(Document("""{"issuer":"https://id.example.com/"}"""), issuer));
+        Support.Code("config_invalid", () => ZitadelServerMetadata.Parse(Document("""{"issuer":"https://id.example.com/"}"""), issuer));
         Support.Code("server_refused", () => ZitadelServerMetadata.Parse(Document("""{"issuer":"https://id.example.com","token_endpoint":"http://evil.example"}"""), issuer));
         Support.Code("server_refused", () => ZitadelServerMetadata.Parse(Document("\"nope\""), issuer));
     }

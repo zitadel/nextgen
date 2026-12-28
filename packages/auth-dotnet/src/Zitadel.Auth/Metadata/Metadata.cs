@@ -21,7 +21,7 @@ public sealed record ZitadelServerMetadata(string Issuer, string TokenEndpoint)
     {
         if (document.ValueKind != JsonValueKind.Object) throw new ZitadelAuthException(ZitadelErrorCode.ServerRefused);
         var source = new ZitadelClaims(document);
-        if (source.String("issuer") != issuer) throw new ZitadelAuthException(ZitadelErrorCode.IssuerMismatch);
+        if (source.String("issuer") != issuer) throw ZitadelAuthException.Config("issuer");
         string? Address(string name) => source.String(name) is { } value && IsSecureUrl(value) ? value : null;
         var token = Address("token_endpoint") ?? throw new ZitadelAuthException(ZitadelErrorCode.ServerRefused);
         return new ZitadelServerMetadata(issuer, token)
