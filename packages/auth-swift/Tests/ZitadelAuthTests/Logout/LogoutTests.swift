@@ -49,7 +49,7 @@ import ZitadelAuthTestKit
             services: issuer.services,
             sessionSource: ZitadelStoredSession(
                 store: ZitadelMemoryStore(), sealer: try ZitadelSealer(try issuer.config().secrets!),
-                lifetime: try issuer.config().lifetime, clock: issuer.clock)))
+                lifetime: try issuer.config().lifetime!, clock: issuer.clock)))
     let receiver = try auth.logout.backChannel()
     func send(_ token: String) async -> Int {
         var head = ZitadelHeaders()
