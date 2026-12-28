@@ -59,12 +59,11 @@ public struct ZitadelWebhookVerifier: Sendable {
         guard body.count <= bodyLimit else { throw invalid }
         let signed = Data("\(time).".utf8) + body
         let secret = SymmetricKey(data: Data(key.reveal().utf8))
+        let expected = HMAC<SHA256>.authenticationCode(for: signed, using: secret)
         var match = false
         for field in fields where field.first == "v1" && field.count > 1 {
-            // `isValidAuthenticationCode` compares in constant time.
-            if let signature = Self.hex(field[1]),
-                HMAC<SHA256>.isValidAuthenticationCode(signature, authenticating: signed, using: secret)
-            {
+            // `==` of an authentication code compares in constant time.
+            if let signature = Self.hex(field[1]), expected == signature {
                 match = true
             }
         }
