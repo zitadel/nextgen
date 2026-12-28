@@ -274,7 +274,7 @@ class AuthTest {
                             : "{\"session_id\":\"s\",\"project_id\":\"proj-1\",\"user_id\":\"u\"}"));
             var request = ZitadelHttpRequest.get(APP + "/auth/logout")
                     .withHeader("cookie", "__Host-zitadel_session_proj-1=t");
-            assertEquals("/", auth.logout().start(request, null, true).location());
+            assertEquals("/", auth.logout().start(request, new com.zitadel.auth.logout.ZitadelLogoutStartOptions(null, true)).location());
         }
     }
 

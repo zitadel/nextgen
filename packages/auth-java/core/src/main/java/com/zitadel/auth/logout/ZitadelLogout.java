@@ -64,8 +64,8 @@ public final class ZitadelLogout {
         }
     }
 
-    /** {@code returnTo} may be null. */
-    public Result start(ZitadelHttpRequest request, String returnTo, boolean revokeTokens) {
+    public Result start(ZitadelHttpRequest request, ZitadelLogoutStartOptions options) {
+        String returnTo = options.returnTo();
         ZitadelAuthConfig config = parts.config();
         ZitadelHostedSession hosted = parts.sessions().hosted();
         if (hosted != null) {
@@ -85,7 +85,7 @@ public final class ZitadelLogout {
         if (session == null) {
             return new Result(back, List.of());
         }
-        if (revokeTokens) {
+        if (options.revokeTokens()) {
             List<ZitadelTokenSet> sets = new ArrayList<>(List.of(session.tokens()));
             sets.addAll(session.resourceTokens().values());
             for (ZitadelTokenSet set : sets) {
