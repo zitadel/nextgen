@@ -5,6 +5,8 @@ import express from "express";
 
 import { ZitadelAuth } from "../../src/auth.ts";
 import type { ZitadelGuard } from "../../src/guard/guard.ts";
+import { ZitadelSecret } from "../../src/credential/credential.ts";
+import { ZitadelAllGuards } from "../../src/guard/guards.ts";
 import { ZitadelResourceUrl } from "../../src/identifier/identifier.ts";
 import {
   nodeClientAddress,
@@ -216,6 +218,39 @@ describe.each([
       .filter((one) => !one.endsWith("="))
       .join("; ");
     await expect((await app.get("/me", session)).text()).resolves.toBe("user-1");
+  });
+
+  it("does not take the caller of another instance", async () => {
+    using app = await start();
+    const secrets = [ZitadelSecret.from("another-secret-".repeat(3))];
+    const other = new ZitadelAuth(app.issuer.config({ secrets }), {
+      fetch: app.issuer.fetch,
+      clock: app.issuer.clock,
+    });
+    const login = app.auth.guards.login();
+    const server = framework();
+    for (const [path, guard] of [
+      ["/one", login],
+      ["/all", new ZitadelAllGuards(login, login)],
+    ] as const) {
+      server.get(
+        path,
+        toNodeMiddleware(guard),
+        toNodeMiddleware(other.middleware()),
+        (req, res) => {
+          res.send(`${nodeContext(req)?.principal?.id},${nodeContext(req)?.session?.userId}`);
+        },
+      );
+    }
+    const listening = server.listen(0, "127.0.0.1");
+    await new Promise((resolve) => listening.once("listening", resolve));
+    const origin = `http://127.0.0.1:${(listening.address() as AddressInfo).port}`;
+    const headers = { cookie: await app.cookie() };
+    for (const path of ["/one", "/all"]) {
+      const response = await fetch(`${origin}${path}`, { headers });
+      await expect(response.text()).resolves.toBe("undefined,undefined");
+    }
+    listening.close();
   });
 
   it("logs out on POST", async () => {

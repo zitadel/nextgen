@@ -57,6 +57,7 @@ ZitadelGuardResult = Any
 class ZitadelGuardContext:
     principal: ZitadelPrincipal | None = None
     session: ZitadelUserSession | None = None
+    instance: object | None = field(default=None, repr=False, kw_only=True)
 
 
 class ZitadelGuard(Protocol):

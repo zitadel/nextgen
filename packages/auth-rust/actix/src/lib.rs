@@ -301,9 +301,10 @@ where
                         request.extensions_mut().remove::<ZitadelUserSession>();
                     }
                     if let Some(principal) = proceed.principal {
+                        let first = request.extensions().get::<Approved>().and_then(|a| a.1);
                         request
                             .extensions_mut()
-                            .insert(Approved(principal.clone(), owner));
+                            .insert(Approved(principal.clone(), first.or(owner)));
                         request.extensions_mut().insert(principal);
                     }
                     if let Some(session) = proceed.session {
@@ -400,7 +401,6 @@ where
                 }
                 Err(error) => Err(error),
             };
-            // A caller that a guard of another instance approved is not one of this.
             let own = zitadel_auth::guard::owner_of(auth.dialect().as_ref());
             let elsewhere = request
                 .extensions()

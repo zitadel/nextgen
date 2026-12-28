@@ -17,22 +17,29 @@ final class Caller
     /** @var \WeakMap<ZitadelPrincipal, true>|null */
     private static ?\WeakMap $approved = null;
 
-    /** @var \WeakMap<ZitadelPrincipal, \WeakReference<ZitadelSessions>>|null */
+    /** @var \WeakMap<ZitadelPrincipal, \WeakReference<object>>|null */
     private static ?\WeakMap $owners = null;
+
+    private static ?\stdClass $sessionless = null;
 
     /** Keeps the instance of the resource guard that found the caller. */
     public static function own(ZitadelPrincipal $principal, ?ZitadelSessions $sessions): void
     {
-        if ($sessions === null) {
-            return;
-        }
-        /** @var \WeakMap<ZitadelPrincipal, \WeakReference<ZitadelSessions>> $owners */
+        /** @var \WeakMap<ZitadelPrincipal, \WeakReference<object>> $owners */
         $owners = self::$owners ??= new \WeakMap();
-        $owners[$principal] = \WeakReference::create($sessions);
+        $owners[$principal] = \WeakReference::create($sessions ?? self::$sessionless ??= new \stdClass());
     }
 
     /** Whether another instance found the caller, so `$sessions` must find its own. */
     public static function foreign(ZitadelPrincipal $principal, ?ZitadelSessions $sessions): bool
+    {
+        $owner = isset(self::$owners[$principal]) ? self::$owners[$principal]->get() : null;
+
+        return $owner instanceof ZitadelSessions && $owner !== $sessions;
+    }
+
+    /** Whether the instance of `$sessions` is not the one that found the caller. */
+    public static function elsewhere(ZitadelPrincipal $principal, ZitadelSessions $sessions): bool
     {
         $owner = isset(self::$owners[$principal]) ? self::$owners[$principal]->get() : null;
 

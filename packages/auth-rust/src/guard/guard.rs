@@ -442,7 +442,8 @@ where
                         extensions.remove::<ZitadelUserSession>();
                     }
                     if let Some(principal) = proceed.principal {
-                        extensions.insert(Approved(principal.clone(), instance));
+                        let first = extensions.get::<Approved>().and_then(|a| a.1);
+                        extensions.insert(Approved(principal.clone(), first.or(instance)));
                         extensions.insert(principal);
                     }
                     if let Some(session) = proceed.session {

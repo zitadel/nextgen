@@ -14,7 +14,7 @@ from zitadel_auth.dialect.dialect import ZitadelPrincipal, ZitadelV4Dialect
 from zitadel_auth.failure.failure import ZitadelAuthError
 from zitadel_auth.grant.grant import ZitadelTokenSet
 from zitadel_auth.guard.guard import ZitadelGuardContext, keep_caller, wrap
-from zitadel_auth.guard.guards import ZitadelGuardParts, ZitadelLoginGuard
+from zitadel_auth.guard.guards import ZitadelAllGuards, ZitadelGuardParts, ZitadelLoginGuard
 from zitadel_auth.middleware.middleware import ZitadelRouteHandler, ZitadelSessionMiddleware
 from zitadel_auth.options import ZitadelAuthOptions
 from zitadel_auth.permission.permission import ZitadelPermissions
@@ -103,11 +103,12 @@ def test_DoesNotTakeTheCallerOfAnotherInstance() -> None:
     def behind(request: Request, context: ZitadelGuardContext) -> Response:
         return other.middleware().handle(request, page)
 
-    handler = wrap(auth.guards.login(), behind)
+    login = auth.guards.login()
 
-    response = handler(Request(f"{_APP}/", "GET", Headers({"cookie": cookie})))
+    for guard in (login, ZitadelAllGuards(login, login)):
+        response = wrap(guard, behind)(Request(f"{_APP}/", "GET", Headers({"cookie": cookie})))
 
-    assert response.body == b"None,None"
+        assert response.body == b"None,None"
 
 
 class _Receiver:

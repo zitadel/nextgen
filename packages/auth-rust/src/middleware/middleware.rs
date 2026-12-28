@@ -98,7 +98,6 @@ where
             if !skipped {
                 sessions.checked(&mut parts.extensions, opened.as_ref().err().cloned());
             }
-            // A caller that a guard of another instance approved is not one of this.
             let own = owner_of(dialect.as_ref());
             let approved = parts.extensions.get::<Approved>();
             if !skipped && approved.is_some_and(|a| a.1.is_some_and(|o| o != own)) {

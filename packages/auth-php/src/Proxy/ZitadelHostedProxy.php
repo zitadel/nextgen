@@ -156,7 +156,6 @@ final readonly class ZitadelHostedProxy implements RequestHandlerInterface
                 $cookie = $this->hosted->cookie($request, $shared, '', 0);
             }
         } elseif ($probes && $response->getStatusCode() === 200 && !$signedIn) {
-            // Only the probe is kept in memory, so it has a limit.
             $body = self::probe($response->getBody());
             if ($body === null) {
                 return new ZitadelProblem(null, 'ZITADEL is not reachable', 502)->toResponse($this->http->responseFactory, $this->http->streamFactory);
@@ -168,7 +167,6 @@ final readonly class ZitadelHostedProxy implements RequestHandlerInterface
         return $cookie === null ? $response : ZitadelCookie::apply([$cookie], $response);
     }
 
-    /** The whole answer of the session probe, or null when it is over the limit. */
     private static function probe(StreamInterface $stream): ?string
     {
         $body = '';

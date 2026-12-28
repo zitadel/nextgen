@@ -15,6 +15,7 @@ use Zitadel\Auth\Config\ZitadelLifetime;
 use Zitadel\Auth\Credential\ZitadelSecret;
 use Zitadel\Auth\Dialect\ZitadelPrincipal;
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
+use Zitadel\Auth\Guard\ZitadelAllGuards;
 use Zitadel\Auth\Identifier\ZitadelClientId;
 use Zitadel\Auth\Logout\ZitadelLogoutReceiverInterface;
 use Zitadel\Auth\Middleware\ZitadelRouteHandler;
@@ -99,9 +100,13 @@ final class MiddlewareTest extends AuthTestCase
             }
         };
 
-        $response = $auth->guards->middleware($auth->guards->login())->process($this->request($cookies), $handler);
+        $login = $auth->guards->login();
 
-        self::assertSame('', (string) $response->getBody());
+        foreach ([$login, new ZitadelAllGuards($login, $login)] as $guard) {
+            $response = $auth->guards->middleware($guard)->process($this->request($cookies), $handler);
+
+            self::assertSame('', (string) $response->getBody());
+        }
     }
 
     /** A handler that writes who is logged in. */

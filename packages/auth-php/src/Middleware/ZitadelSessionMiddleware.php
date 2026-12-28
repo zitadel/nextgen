@@ -40,7 +40,7 @@ final readonly class ZitadelSessionMiddleware implements MiddlewareInterface
         // A caller that a guard passed stays, so the handler gets the one that was checked.
         $given = $request->getAttribute(ZitadelPrincipal::class);
         $approved = $given instanceof ZitadelPrincipal && Caller::approved($given)
-            && !Caller::foreign($given, $this->sessions) ? $given : null;
+            && !Caller::elsewhere($given, $this->sessions) ? $given : null;
         $request = $request
             ->withoutAttribute(ZitadelUserSession::class)
             ->withoutAttribute(ZitadelPrincipal::class)

@@ -60,6 +60,10 @@ struct CheckedCaller {
 
 #[async_trait]
 impl ZitadelGuard for ZitadelAllGuards {
+    fn owner(&self) -> Option<usize> {
+        self.guards.iter().find_map(ZitadelGuard::owner)
+    }
+
     async fn decide(&self, mut request: ZitadelGuardRequest) -> ZitadelGuardResult {
         let mut proceed = ZitadelProceed::default();
         // The instance of the guard that found the caller of `proceed`.

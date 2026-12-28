@@ -35,6 +35,11 @@ export class ZitadelSessionMiddleware {
     this.#dialect = dialect;
   }
 
+  /** @internal */
+  opens(sessions: unknown): boolean {
+    return sessions === this.#sessions;
+  }
+
   async handle(
     request: Request,
     next: (request: Request, context: ZitadelGuardContext) => Promise<Response>,

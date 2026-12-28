@@ -7,7 +7,7 @@ use tower_service::Service;
 use super::*;
 use crate::auth::ZitadelAuth;
 use crate::config::ZitadelAuthConfig;
-use crate::guard::ZitadelGuardExt;
+use crate::guard::{ZitadelAllGuards, ZitadelGuard, ZitadelGuardExt};
 use crate::session::ZitadelMemoryStore;
 use crate::testkit::{ZitadelFakeIssuer, ZitadelFakeUser, ZitadelFixedClock};
 
@@ -919,12 +919,17 @@ async fn does_not_take_the_caller_of_another_instance() {
         .clock(app.clock.clone())
         .build()
         .unwrap();
-    let inner = other.session_middleware().unwrap().layer(Seen);
-    let mut service = app.auth.guards().login().unwrap().into_layer().layer(inner);
-    let request = app.request(Method::GET, "https://app.test/orders", String::new());
+    let login: Arc<dyn ZitadelGuard> = Arc::new(app.auth.guards().login().unwrap());
+    let all = ZitadelAllGuards::new([Arc::clone(&login), Arc::clone(&login)]).unwrap();
+    let guards: [Arc<dyn ZitadelGuard>; 2] = [login, Arc::new(all)];
+    for guard in guards {
+        let inner = other.session_middleware().unwrap().layer(Seen);
+        let mut service = guard.into_layer().layer(inner);
+        let request = app.request(Method::GET, "https://app.test/orders", String::new());
 
-    let response = service.call(request).await.unwrap();
+        let response = service.call(request).await.unwrap();
 
-    let body = response.into_body().collect().await.unwrap().to_bytes();
-    assert_eq!(body, "false,false");
+        let body = response.into_body().collect().await.unwrap().to_bytes();
+        assert_eq!(body, "false,false");
+    }
 }

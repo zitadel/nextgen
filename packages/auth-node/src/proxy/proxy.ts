@@ -440,8 +440,8 @@ export class ZitadelHostedProxy {
           add(this.#hosted.cookie(request, shared, "", 0));
         }
       } else if (probed && response.status === 200 && !signedIn) {
-        // Only the probe is kept in memory, so it has the limit of a request.
-        const data = response.body === null ? undefined : await limited(response.body, deadline);
+        const data =
+          response.body === null ? new Uint8Array() : await limited(response.body, deadline);
         if (data === undefined) {
           throw new ZitadelAuthError("server_unavailable", {});
         }
