@@ -1,45 +1,285 @@
 using System.Text.Json.Nodes;
+using static Zitadel.Auth.Tests.Support;
 
 namespace Zitadel.Auth.Tests;
 
 public class TokenTest
 {
-    public static TheoryData<int, string> Audiences => Vectors.Rows("resources", "audience");
+    private static readonly ZitadelResourceUrl Api = ZitadelResourceUrl.From("https://api.example");
 
-    [Theory, MemberData(nameof(Audiences))]
-    public async Task ResourceVectorAudiences(int index, string name)
+    private static (ZitadelFakeIssuer Issuer, ZitadelAuth Auth) Setup(IZitadelDialect? dialect = null)
     {
-        var one = Vectors.List("resources", "audience")[index]!;
-        var v4 = one["dialect"].Text() == "v4";
         var issuer = new ZitadelFakeIssuer();
-        var auth = new ZitadelAuth(issuer.Config(), v4 ? issuer.Options() : issuer.Options() with { Dialect = new ZitadelV5Dialect() });
-        var access = await issuer.TokenAsync(new() { ["aud"] = one["aud"]!.DeepClone() });
-        issuer.Answers["/token"] = () => Stub.Json(new JsonObject
-        {
-            ["access_token"] = access,
-            ["token_type"] = "Bearer",
-            ["refresh_token"] = "rotated",
-            ["expires_in"] = 60,
-        }.ToJsonString());
-        var resource = ZitadelResourceUrl.From(one["resource"].Text());
+        return (issuer, new ZitadelAuth(issuer.Config(), issuer.Options() with { Dialect = dialect }));
+    }
+
+    private static int TokenCalls(ZitadelFakeIssuer issuer) => issuer.Requests.Count(one => one.Url.AbsolutePath == "/token");
+
+    private static ZitadelUserSession LoggedIn(ZitadelFakeIssuer issuer, params (ZitadelResourceUrl Resource, string? Project)[] resources)
+    {
         var fake = ZitadelFakes.User(issuer.Clock);
-        var session = fake with
+        return fake with
         {
             Tokens = fake.Tokens with { RefreshToken = ZitadelRefreshToken.From("old") },
-            RequestedResources = new Dictionary<ZitadelResourceUrl, ZitadelProjectId?>
-            {
-                [resource] = one["project"] is { } project ? ZitadelProjectId.From(project.Text()) : null,
-            },
+            RequestedResources = resources.ToDictionary(r => r.Resource, r => r.Project is null ? (ZitadelProjectId?)null : ZitadelProjectId.From(r.Project)),
         };
-        var accepted = true;
-        ZitadelUserSession next;
-        try { next = await auth.Tokens.AccessTokenForAsync(session, resource); }
-        catch (ZitadelResourceTokenException error) { (accepted, next) = (false, error.Session); }
-        Assert.True(one["accepted"]!.GetValue<bool>() == accepted, name);
-        // The refused token is not kept, the rotated refresh token is.
-        Assert.Equal(accepted, next.ResourceTokens.ContainsKey(resource));
-        Assert.Equal("rotated", next.Tokens.RefreshToken!.Reveal());
-        Assert.Equal(v4 ? access : "fake-access-token", next.AccessToken().Reveal());
-        Ran.Case("resources", "audience", index);
+    }
+
+    private static void Answer(ZitadelFakeIssuer issuer, string access) => issuer.Answers["/token"] = () =>
+        Stub.Json(new JsonObject { ["access_token"] = access, ["token_type"] = "Bearer", ["expires_in"] = 60 }.ToJsonString());
+
+    private static void Refuse(ZitadelFakeIssuer issuer, string error) =>
+        issuer.Answers["/token"] = () => Stub.Json($$"""{"error":"{{error}}"}""", 400);
+
+    public class AResourceWithoutAGrantOnNextgenNeedsALogin
+    {
+        [Fact]
+        public async Task AsksForALoginForAResourceWithoutItsOwnGrant()
+        {
+            var (issuer, auth) = Setup(new ZitadelV5Dialect());
+            Refuse(issuer, "invalid_target");
+            var error = await CodeAsync("login_required", () => auth.Tokens.AccessTokenForAsync(LoggedIn(issuer, (Api, null)), Api));
+            Assert.Equal("https://app.example.com/auth/login?resource=https%3A%2F%2Fapi.example", error.LoginUrl!.AbsoluteUri);
+        }
+
+        [Fact]
+        public async Task KeepsTheRefusalOfTheTargetOnZitadelV4()
+        {
+            var (issuer, auth) = Setup();
+            Refuse(issuer, "invalid_target");
+            await CodeAsync("server_refused", () => auth.Tokens.AccessTokenForAsync(LoggedIn(issuer, (Api, null)), Api));
+        }
+
+        [Fact]
+        public async Task KeepsARefusalOfTheScope()
+        {
+            var (issuer, auth) = Setup(new ZitadelV5Dialect());
+            Refuse(issuer, "invalid_scope");
+            await CodeAsync("server_refused", () => auth.Tokens.AccessTokenForAsync(LoggedIn(issuer, (Api, null)), Api));
+        }
+    }
+
+    public class AccessTokenForAnotherAPI
+    {
+        [Fact]
+        public async Task AddsATokenForAnotherApiAndKeepsTheRotatedRefreshToken()
+        {
+            var (issuer, auth) = Setup();
+            var next = await auth.Tokens.AccessTokenForAsync(LoggedIn(issuer, (Api, null)), Api);
+            Assert.NotEmpty(next.AccessTokenFor(Api).Reveal());
+            Assert.Equal("refresh-1", next.Tokens.RefreshToken!.Reveal());
+            Assert.Equal("https://api.example", issuer.Requests.First(r => r.Url.AbsolutePath == "/token").Form("resource"));
+            Assert.Same(next, await auth.Tokens.AccessTokenForAsync(next, Api));
+        }
+
+        [Fact]
+        public async Task NeedsARefreshToken()
+        {
+            var (_, auth) = Setup();
+            var session = ZitadelFakes.User() with
+            {
+                RequestedResources = new Dictionary<ZitadelResourceUrl, ZitadelProjectId?> { [Api] = null },
+            };
+            await CodeAsync("login_required", () => auth.Tokens.AccessTokenForAsync(session, Api));
+        }
+
+        [Fact]
+        public async Task GivesTheTokenOfASession()
+        {
+            var (_, auth) = Setup();
+            Assert.Equal("fake-access-token", (await auth.Tokens.Session(ZitadelFakes.User()).TokenAsync()).Reveal());
+        }
+    }
+
+    public class AccessTokenForChecksTheAudienceOfANewToken
+    {
+        // ZITADEL v4 ignores the resource, so the audience names the project.
+        [Theory]
+        [InlineData("287", "999")]
+        [InlineData("287", "https://api.example")]
+        public async Task RefusesANewV4Token(string project, string audience)
+        {
+            var (issuer, auth) = Setup();
+            Answer(issuer, await issuer.TokenAsync(new() { ["aud"] = audience }));
+            await Assert.ThrowsAsync<ZitadelResourceTokenException>(() => auth.Tokens.AccessTokenForAsync(LoggedIn(issuer, (Api, project)), Api));
+        }
+
+        [Fact]
+        public async Task AcceptsANewV4TokenWithTheProject()
+        {
+            var (issuer, auth) = Setup();
+            var access = await issuer.TokenAsync(new() { ["aud"] = new JsonArray("287") });
+            Answer(issuer, access);
+            var next = await auth.Tokens.AccessTokenForAsync(LoggedIn(issuer, (Api, "287")), Api);
+            Assert.Equal(access, next.AccessTokenFor(Api).Reveal());
+        }
+
+        [Fact]
+        public async Task RefusesANewTokenWithoutTheResourceOnOtherServers()
+        {
+            var (issuer, auth) = Setup(new ZitadelV5Dialect());
+            Answer(issuer, await issuer.TokenAsync(new() { ["aud"] = "https://other.example" }));
+            var error = await Assert.ThrowsAsync<ZitadelResourceTokenException>(() => auth.Tokens.AccessTokenForAsync(LoggedIn(issuer, (Api, null)), Api));
+            Assert.Equal("token_invalid", error.Code);
+        }
+    }
+
+    public class AccessTokenForRefusesAResourceThatTheLoginDidNotAskFor
+    {
+        [Fact]
+        public async Task RefusesAResourceThatTheLoginDidNotAskFor()
+        {
+            var (issuer, auth) = Setup();
+            var error = await CodeAsync("config_invalid", () => auth.Tokens.AccessTokenForAsync(LoggedIn(issuer), Api));
+            Assert.Equal("resource", error.Field);
+            Assert.Equal(0, TokenCalls(issuer));
+        }
+    }
+
+    public class AssertionAndRevoke
+    {
+        [Fact]
+        public async Task AssertsAndRevokes()
+        {
+            var (issuer, auth) = Setup();
+            await auth.Tokens.Assertion("robot", ZitadelFakes.Signer()).TokenAsync();
+            Assert.Contains("jwt-bearer", issuer.Requests.First(r => r.Url.AbsolutePath == "/token").Form("grant_type"));
+            Code("config_invalid", () => auth.Tokens.Assertion("", null!));
+            await auth.Tokens.RevokeAsync(ZitadelRefreshToken.From("r"));
+            Assert.Equal(["r"], issuer.Revoked);
+        }
+    }
+
+    public class OnlyZitadelV4NamesTheProjectAndReplacesTheAccessToken
+    {
+        [Fact]
+        public async Task DoesNotNameAProjectOnOtherServers()
+        {
+            var (issuer, auth) = Setup(new ZitadelV5Dialect());
+            var access = await issuer.TokenAsync(new() { ["aud"] = new JsonArray("https://api.example") });
+            Answer(issuer, access);
+            var next = await auth.Tokens.AccessTokenForAsync(LoggedIn(issuer, (Api, "287")), Api);
+            Assert.Equal(access, next.AccessTokenFor(Api).Reveal());
+            Assert.Equal("fake-access-token", next.AccessToken().Reveal());
+        }
+    }
+
+    public class ResourceVectorAudiences
+    {
+        public static TheoryData<int, string> Audiences => Vectors.Rows("resources", "audience");
+
+        [Theory, MemberData(nameof(Audiences))]
+        public async Task RunsTheCase(int index, string name)
+        {
+            var one = Vectors.List("resources", "audience")[index]!;
+            var v4 = one["dialect"].Text() == "v4";
+            var issuer = new ZitadelFakeIssuer();
+            var auth = new ZitadelAuth(issuer.Config(), v4 ? issuer.Options() : issuer.Options() with { Dialect = new ZitadelV5Dialect() });
+            var access = await issuer.TokenAsync(new() { ["aud"] = one["aud"]!.DeepClone() });
+            issuer.Answers["/token"] = () => Stub.Json(new JsonObject
+            {
+                ["access_token"] = access,
+                ["token_type"] = "Bearer",
+                ["refresh_token"] = "rotated",
+                ["expires_in"] = 60,
+            }.ToJsonString());
+            var resource = ZitadelResourceUrl.From(one["resource"].Text());
+            var fake = ZitadelFakes.User(issuer.Clock);
+            var session = fake with
+            {
+                Tokens = fake.Tokens with { RefreshToken = ZitadelRefreshToken.From("old") },
+                RequestedResources = new Dictionary<ZitadelResourceUrl, ZitadelProjectId?>
+                {
+                    [resource] = one["project"] is { } project ? ZitadelProjectId.From(project.Text()) : null,
+                },
+            };
+            var accepted = true;
+            ZitadelUserSession next;
+            try { next = await auth.Tokens.AccessTokenForAsync(session, resource); }
+            catch (ZitadelResourceTokenException error) { (accepted, next) = (false, error.Session); }
+            Assert.True(one["accepted"]!.GetValue<bool>() == accepted, name);
+            // The refused token is not kept, the rotated refresh token is.
+            Assert.Equal(accepted, next.ResourceTokens.ContainsKey(resource));
+            Assert.Equal("rotated", next.Tokens.RefreshToken!.Reveal());
+            Assert.Equal(v4 ? access : "fake-access-token", next.AccessToken().Reveal());
+            Ran.Case("resources", "audience", index);
+        }
+    }
+
+    public class ServiceTokensAreCachedUntilTheyExpire
+    {
+        [Fact]
+        public async Task FetchesOnceAndAgainShortlyBeforeExpiry()
+        {
+            var (issuer, auth) = Setup();
+            var source = auth.Tokens.Service([ZitadelScope.From("a")]);
+            await Task.WhenAll(source.TokenAsync().AsTask(), source.TokenAsync().AsTask());
+            await source.TokenAsync();
+            Assert.Equal(1, TokenCalls(issuer));
+            issuer.Clock.Advance(TimeSpan.FromSeconds(271));
+            await source.TokenAsync();
+            Assert.Equal(2, TokenCalls(issuer));
+        }
+
+        [Fact]
+        public void KeepsOneSourceForEachSetOfScopes()
+        {
+            var (_, auth) = Setup();
+            Assert.Same(auth.Tokens.Service(), auth.Tokens.Service());
+        }
+
+        [Fact]
+        public async Task HasTheFormAndTheKeyThatAllLibrariesShare()
+        {
+            var issuer = new ZitadelFakeIssuer();
+            var cache = new RecordingCache();
+            var auth = new ZitadelAuth(issuer.Config(), issuer.Options() with { Cache = cache });
+            var token = await auth.Tokens.Service().TokenAsync();
+            var (key, value) = cache.Puts.First(p => p.Key.StartsWith("zitadel:token:", StringComparison.Ordinal));
+            Assert.Matches(@"^zitadel:token:[\w-]{43}\z", key);
+            var stored = JsonNode.Parse(new ZitadelSealer(auth.Config.Secrets!).Open("service-token", value)!)!.AsObject();
+            Assert.Equal(["Token", "Expires"], stored.Select(m => m.Key));
+            Assert.Equal(token.Reveal(), stored["Token"]!.Text());
+        }
+
+        [Fact]
+        public async Task AsksForTheAudienceOfEachProject()
+        {
+            var (issuer, auth) = Setup();
+            await auth.Tokens.Service(projects: [ZitadelProjectId.From("287")]).TokenAsync();
+            Assert.Contains("project:id:287:aud", issuer.Requests.First(r => r.Url.AbsolutePath == "/token").Form("scope"));
+        }
+    }
+
+    public class BoundTokensAreNotSharedBetweenKeys
+    {
+        [Fact]
+        public async Task CachesOneTokenPerKey()
+        {
+            var issuer = new ZitadelFakeIssuer();
+            var cache = new ZitadelMemoryCache(clock: issuer.Clock);
+            var count = 0;
+            issuer.Answers["/token"] = () => Stub.Json(new JsonObject
+            {
+                ["access_token"] = $"at-{++count}",
+                ["expires_in"] = 3600,
+                ["token_type"] = count == 1 ? "Bearer" : "DPoP",
+            }.ToJsonString());
+            var metadata = new ZitadelServerMetadata(issuer.Issuer, $"{issuer.Issuer}/token")
+            {
+                KeysUrl = $"{issuer.Issuer}/keys",
+                DpopSigningAlgValuesSupported = ["ES256"],
+            };
+            async Task<string> Token(IZitadelSigner? dpop = null)
+            {
+                var auth = new ZitadelAuth(issuer.Config(), issuer.Options() with { Cache = cache, ServerMetadata = metadata, Dpop = dpop });
+                return (await auth.Tokens.Service().TokenAsync()).Reveal();
+            }
+            var (first, second) = (ZitadelFakes.Signer(), ZitadelFakes.Signer());
+            string[] made = [await Token(), await Token(first), await Token(second)];
+            Assert.Equal(["at-1", "at-2", "at-3"], made);
+            string[] again = [await Token(first), await Token()];
+            Assert.Equal(["at-2", "at-1"], again);
+        }
     }
 }

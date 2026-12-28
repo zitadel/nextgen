@@ -103,6 +103,35 @@ const libraries = {
     },
     testCase: /function test(\w+)\(/g,
   },
+  dotnet: {
+    root: new URL("../auth-dotnet/", import.meta.url),
+    folders: [
+      "src/Zitadel.Auth",
+      "src/Zitadel.Auth.AspNetCore",
+      "src/Zitadel.Auth.AspNetCore.Mcp",
+      "src/Zitadel.Auth.Mcp",
+      "tests/Zitadel.Auth.Tests",
+    ],
+    file: /\.cs$/,
+    // Build output of dotnet.
+    index: /(^|\/)(bin|obj)\//,
+    // C# names files in PascalCase; the layout names them in snake case.
+    parse: (path) => {
+      const test = path.startsWith("tests/");
+      const name = path
+        .split("/")
+        .slice(2)
+        .join("/")
+        .replace(test ? /Test\.cs$/ : /\.cs$/, "")
+        .replace(/([a-z0-9])([A-Z])/g, "$1_$2")
+        .toLowerCase();
+      return { key: qualify(name), test };
+    },
+    // A group is a test method of the test class, or a public class nested in it
+    // with one method for each case. Methods of a nested class are indented more.
+    testCase:
+      /^ {4}(?:\[(?:Fact|Theory)\b.*\n(?: {4}[[ ].*\n)*? {4}public (?:async )?[\w<>]+ |public (?:sealed )?class )(\w+)/gm,
+  },
   python: {
     root: new URL("../auth-python/", import.meta.url),
     folders: ["src/zitadel_auth", "tests"],
@@ -131,6 +160,24 @@ const libraries = {
     // tests inside a suite are its cases, and are indented.
     testCase:
       /^@(?:Test|Suite)(?:\([\s\S]*?\))?\s+(?:private )?(?:final )?(?:func|struct|enum|class) (\w+)/gm,
+  },
+  java: {
+    root: new URL("../auth-java/core/src/", import.meta.url),
+    folders: ["main/java/com/zitadel/auth", "test/java/com/zitadel/auth"],
+    file: /\.java$/,
+    // One class per file, as in PHP.
+    byModule: true,
+    parse: (path) => {
+      const parts = path.split("/").slice(5);
+      return {
+        key: parts.length > 1 ? parts.slice(0, -1).join("/") : "auth",
+        test: path.startsWith("test/"),
+      };
+    },
+    // A group is a test method or a @Nested class at the top level of a test
+    // class; the cases of a class are indented further.
+    testCase:
+      /^ {4}(?:(?:@(?:Test|ParameterizedTest|TestFactory)\b.*\n(?: {4}(?: {4})*[@"{}].*\n)* {4}(?!@)(?:[\w<>,.?[\]]+ )+)|(?:@Nested\s+class ))(\w+)/gm,
   },
 };
 

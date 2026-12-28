@@ -190,3 +190,20 @@ internal sealed class HostedApp
         return new HttpResponseMessage { Content = new StringContent(profile.GetRawText()) };
     }
 }
+
+/// <summary>A cache that keeps what was written.</summary>
+internal sealed class RecordingCache : IZitadelCache
+{
+    private readonly ZitadelMemoryCache _inner = new(clock: new ZitadelFixedClock());
+    public List<(string Key, string Value)> Puts { get; } = [];
+    public bool Full { get; init; }
+    public ValueTask<string?> GetAsync(string key, CancellationToken cancellationToken = default) => _inner.GetAsync(key, cancellationToken);
+    public ValueTask PutAsync(string key, string value, TimeSpan life, CancellationToken cancellationToken = default)
+    {
+        if (Full) throw new InvalidOperationException("full");
+        Puts.Add((key, value));
+        return _inner.PutAsync(key, value, life, cancellationToken);
+    }
+    public ValueTask<bool> AddIfAbsentAsync(string key, TimeSpan life, CancellationToken cancellationToken = default) =>
+        _inner.AddIfAbsentAsync(key, life, cancellationToken);
+}

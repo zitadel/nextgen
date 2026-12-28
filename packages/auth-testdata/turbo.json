@@ -10,7 +10,8 @@
         "@zitadel/auth#test",
         "@zitadel/auth-php#test",
         "@zitadel/auth-rust#test",
-        "@zitadel/auth-python#test"
+        "@zitadel/auth-python#test",
+        "@zitadel/auth-dotnet#test"
       ],
       "inputs": [
         "$TURBO_DEFAULT$",
@@ -21,7 +22,10 @@
         "$TURBO_ROOT$/packages/auth-php/src/**/*.php",
         "$TURBO_ROOT$/packages/auth-php/tests/**/*.php",
         "$TURBO_ROOT$/packages/auth-python/src/**/*.py",
-        "$TURBO_ROOT$/packages/auth-python/tests/**/*.py"
+        "$TURBO_ROOT$/packages/auth-python/tests/**/*.py",
+        "$TURBO_ROOT$/packages/auth-dotnet/src/**/*.cs",
+        "$TURBO_ROOT$/packages/auth-dotnet/tests/**/*.cs",
+        "!$TURBO_ROOT$/packages/auth-dotnet/**/{bin,obj}/**"
       ],
       "outputs": []
     }
