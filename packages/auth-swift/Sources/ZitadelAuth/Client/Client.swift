@@ -156,6 +156,10 @@ public final class ZitadelMcpClient: Sendable {
         self.auth = auth
         self.options = options
         self.redirectURL = redirectURL
+        // Values are sealed with the configured secrets, so a shared store needs them.
+        if auth.config.secrets?.isEmpty ?? true, let store = options.store, !(store is ZitadelMemoryTokenStore) {
+            throw ZitadelAuthError.config("secrets")
+        }
         if options.store == nil { auth.services.warn(ZitadelAuthError.config("store")) }
         store = options.store ?? ZitadelMemoryTokenStore(clock: auth.services.clock)
         let config = auth.config
