@@ -12,7 +12,7 @@ from zitadel_auth.credential.sealer import ZitadelSealer
 from zitadel_auth.credential.token import ZitadelAccessToken, ZitadelSecret
 from zitadel_auth.grant.grant import ZitadelTokenSet
 from zitadel_auth.identifier.identifier import ZitadelRole, ZitadelScope
-from zitadel_auth.port.port import ZitadelClock
+from zitadel_auth.port.port import ZitadelClock, system_clock
 from zitadel_auth.port.web import Headers, Request, Response, Transport, urllib_transport
 from zitadel_auth.session.session import ZitadelUserSession
 from zitadel_auth.session.sources import ZitadelCookieSession
@@ -65,7 +65,7 @@ class ZitadelScriptedTransport:
 
 def fake_user(clock: ZitadelClock | None = None, **fields: Any) -> ZitadelUserSession:
     """A session of a signed-in user."""
-    clock = clock or ZitadelFixedClock()
+    clock = clock or system_clock
     now = clock.now()
     values: dict[str, Any] = {
         "id": "session-1",
