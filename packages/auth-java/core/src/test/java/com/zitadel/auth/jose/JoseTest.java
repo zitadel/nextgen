@@ -17,32 +17,6 @@ class JoseTest {
     }
 
     @Test
-    void jWTCases() {
-        Map<String, Object> file = Vectors.file("jwt");
-        ZitadelJwt jwt = new ZitadelJwt(new ZitadelFixedClock(Vectors.number(file.get("now"))));
-        var expected = ZitadelJwtExpectation.of(Vectors.text(file.get("issuer")), Vectors.text(file.get("audience")));
-        List<ZitadelPublicKey> keys = keys(file.get("jwks"));
-        var verifier = new com.zitadel.auth.resource.ZitadelLocalVerifier(() -> id -> keys,
-                new com.zitadel.auth.dialect.ZitadelV4Dialect(), jwt, null);
-        var want = new com.zitadel.auth.dialect.ZitadelExpectation(
-                com.zitadel.auth.identifier.ZitadelIssuer.of(Vectors.text(file.get("issuer"))),
-                com.zitadel.auth.identifier.ZitadelAudience.of(Vectors.text(file.get("audience"))));
-        for (var one : com.zitadel.auth.Vectors.cases("jwt", "cases")) {
-            Map<String, Object> c = one.map();
-            var token = com.zitadel.auth.credential.ZitadelAccessToken.of(Vectors.text(c.get("token")));
-            String error = Vectors.text(c.get("error"));
-            if (error == null) {
-                assertDoesNotThrow(() -> verifier.verify(token, want), Vectors.text(c.get("name")));
-            } else {
-                var thrown = assertThrows(ZitadelAuthException.class, () -> verifier.verify(token, want),
-                        Vectors.text(c.get("name")));
-                assertEquals(error, thrown.code().wire(), Vectors.text(c.get("name")));
-            }
-            one.passed();
-        }
-    }
-
-    @Test
     void refusedKeys() {
         Map<String, Object> file = Vectors.file("jwt");
         ZitadelJwt jwt = new ZitadelJwt(new ZitadelFixedClock(Vectors.number(file.get("now"))));

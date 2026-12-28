@@ -59,14 +59,18 @@ public final class ZitadelFakeIssuer implements ZitadelHttp {
 
     /** A signed access token. {@code claims} replace the default claims. */
     public String sign(Map<String, Object> claims) {
+        return sign(claims, Map.of("typ", "at+jwt"));
+    }
+
+    /** A signed token with the given header fields, such as another {@code typ}. */
+    public String sign(Map<String, Object> claims, Map<String, Object> header) {
         long now = clock.now().getEpochSecond();
         Map<String, Object> all = new LinkedHashMap<>(Map.of("iss", issuer, "sub", "user-1", "iat", now, "exp",
                 now + 3600, "client_id", "app"));
         all.putAll(claims);
-        return new ZitadelJwt(clock).sign(all, signer, Map.of("typ", "at+jwt"));
+        return new ZitadelJwt(clock).sign(all, signer, header);
     }
 
-    /** A signed access token of a user, for one audience. */
     /** The client that tokens are issued to. */
     public String clientId() {
         return "app";
@@ -108,6 +112,7 @@ public final class ZitadelFakeIssuer implements ZitadelHttp {
         return new ZitadelJwt(clock).sign(claims, signer, Map.of("typ", "logout+jwt"));
     }
 
+    /** A signed access token of a user, for one audience. */
     public String token(ZitadelFakeUser user, String audience) {
         Map<String, Object> claims = new LinkedHashMap<>();
         claims.putAll(user.claims());
