@@ -293,7 +293,10 @@ export class ZitadelTokens {
       revocationsOf.set(own, this.#revocations);
       return own;
     }
-    return this.#source(cacheKey(wanted), { ...wanted, id: this.#clientId });
+    return this.#source(cacheKey(wanted), {
+      ...wanted,
+      id: [this.#issuer ?? "", this.#clientId].join("\n"),
+    });
   }
 
   /**

@@ -4,11 +4,26 @@ import { ZitadelAudience, ZitadelResourceUrl } from "../../src/identifier/identi
 import { ZitadelMcpEndpoint } from "../../src/policy/endpoint.ts";
 import type { ZitadelUrlQuestion } from "../../src/policy/question.ts";
 import { ZitadelFakeIssuer, ZitadelFakeUser } from "../../src/testkit/index.ts";
+import { fakeSigner } from "../../src/testkit/fakes.ts";
+import { ZitadelMemoryCache } from "../../src/port/port.ts";
+
+class OtherIssuer extends ZitadelFakeIssuer {
+  static async at(issuer: string): Promise<OtherIssuer> {
+    return new OtherIssuer(await fakeSigner(), issuer);
+  }
+}
 
 const url = "https://mcp.example.com/mcp";
-async function setup(question: Partial<ZitadelUrlQuestion> = {}) {
-  const issuer = await ZitadelFakeIssuer.create();
-  const auth = new ZitadelAuth(issuer.config(), { fetch: issuer.fetch, clock: issuer.clock });
+async function setup(
+  question: Partial<ZitadelUrlQuestion> = {},
+  options: { readonly issuer?: ZitadelFakeIssuer; readonly cache?: ZitadelMemoryCache } = {},
+) {
+  const issuer = options.issuer ?? (await ZitadelFakeIssuer.create());
+  const auth = new ZitadelAuth(issuer.config(), {
+    fetch: issuer.fetch,
+    clock: issuer.clock,
+    ...(options.cache && { cache: options.cache }),
+  });
   const gate: ZitadelMcpEndpoint = new ZitadelMcpEndpoint(
     auth,
     createMcpHandler(() => {
@@ -88,6 +103,17 @@ describe("AskURL", () => {
     await expect(open(`${address}x`, "ada")).rejects.toMatchObject({ code: "callback_invalid" });
     issuer.clock.advance(601);
     await expect(open(address, "ada")).rejects.toMatchObject({ code: "callback_invalid" });
+  });
+
+  it("keeps the answer of one issuer from answering the other", async () => {
+    const issuer = await ZitadelFakeIssuer.create();
+    const cache = new ZitadelMemoryCache({ clock: issuer.clock });
+    const first = await setup({}, { issuer, cache });
+    const other = await OtherIssuer.at("https://other.example.com");
+    const second = await setup({}, { issuer: other, cache });
+    await (await first.open(await first.link(), "ada")).complete();
+    await expect(first.call()).resolves.toMatchObject({ content: [{ text: "connected" }] });
+    await expect(second.call()).resolves.toMatchObject({ resultType: "input_required" });
   });
 
   it("gives the link as text to a client that cannot open one", async () => {

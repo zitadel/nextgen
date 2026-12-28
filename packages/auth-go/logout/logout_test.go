@@ -56,6 +56,11 @@ func (f *failing) DeleteByServerSession(ctx context.Context, id identifier.Zitad
 
 func newApp(t *testing.T, stored bool, wrap ...func(*session.ZitadelMemoryStore) session.ZitadelUserSessionStore) app {
 	t.Helper()
+	return newAppWithCache(t, nil, stored, wrap...)
+}
+
+func newAppWithCache(t *testing.T, cache port.ZitadelCache, stored bool, wrap ...func(*session.ZitadelMemoryStore) session.ZitadelUserSessionStore) app {
+	t.Helper()
 	clock := testkit.NewFixedClock(time.Unix(1_700_000_000, 0))
 	issuer := testkit.NewFakeIssuer(t, clock)
 	cfg, err := issuer.Config().WithDefaults()
@@ -63,6 +68,9 @@ func newApp(t *testing.T, stored bool, wrap ...func(*session.ZitadelMemoryStore)
 		t.Fatal(err)
 	}
 	services := port.ZitadelServices{Clock: clock.Now}.WithDefaults()
+	if cache != nil {
+		services.Cache = cache
+	}
 	discovery := metadata.NewDiscovery(services.HTTPClient, services.Cache, clock.Now)
 	source := func(ctx context.Context) (metadata.ZitadelServerMetadata, error) {
 		return discovery.Discover(ctx, cfg.Issuer)
@@ -250,6 +258,41 @@ func TestBackChannelNeedsAnIndex(t *testing.T) {
 	t.Parallel()
 	if _, err := newApp(t, false).logout.BackChannel(); !errors.Is(err, failure.CodeConfigInvalid) {
 		t.Fatal(err)
+	}
+}
+
+func TestTheSameMessageOfAnotherIssuerIsAccepted(t *testing.T) {
+	t.Parallel()
+	cache := port.NewMemoryCache(time.Now, 0)
+	a := newAppWithCache(t, cache, true)
+	b := newAppWithCache(t, cache, true)
+	first, err := a.logout.BackChannel()
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := b.logout.BackChannel()
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.logIn(t)
+	b.logIn(t)
+	message := func(x app) string {
+		now := x.clock.Now()
+		return x.issuer.Sign("logout+jwt", jose.ZitadelClaims{
+			"iss": x.issuer.URL, "aud": []any{string(x.issuer.Config().ClientID)}, "jti": "shared-message",
+			"iat": float64(now.Unix()), "exp": float64(now.Add(time.Minute).Unix()), "sid": "sid-ada",
+			"events": map[string]any{"http://schemas.openid.net/event/backchannel-logout": map[string]any{}},
+		})
+	}
+	w := httptest.NewRecorder()
+	first.ServeHTTP(w, post(message(a)))
+	if w.Code != http.StatusOK {
+		t.Fatal("the first issuer", w.Code)
+	}
+	w = httptest.NewRecorder()
+	second.ServeHTTP(w, post(message(b)))
+	if w.Code != http.StatusOK {
+		t.Fatal("the second issuer", w.Code)
 	}
 }
 

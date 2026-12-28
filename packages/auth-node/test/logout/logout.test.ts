@@ -9,11 +9,20 @@ import {
 import { ZitadelAuth } from "../../src/auth.ts";
 import { ZitadelSealer } from "../../src/credential/credential.ts";
 import { ZitadelMemoryStore, ZitadelStoredSession } from "../../src/session/sources.ts";
-import { fakeUser } from "../../src/testkit/fakes.ts";
+import { fakeSigner, fakeUser } from "../../src/testkit/fakes.ts";
 import { ZitadelFakeIssuer } from "../../src/testkit/issuer.ts";
+import { ZitadelMemoryCache } from "../../src/port/port.ts";
 
-async function setup() {
-  const issuer = await ZitadelFakeIssuer.create();
+class OtherIssuer extends ZitadelFakeIssuer {
+  static async at(issuer: string): Promise<OtherIssuer> {
+    return new OtherIssuer(await fakeSigner(), issuer);
+  }
+}
+
+async function setup(
+  options: { readonly issuer?: ZitadelFakeIssuer; readonly cache?: ZitadelMemoryCache } = {},
+) {
+  const issuer = options.issuer ?? (await ZitadelFakeIssuer.create());
   const store = new ZitadelMemoryStore();
   const config = issuer.config();
   const source = new ZitadelStoredSession({
@@ -26,6 +35,7 @@ async function setup() {
     fetch: issuer.fetch,
     clock: issuer.clock,
     sessionSource: source,
+    ...(options.cache && { cache: options.cache }),
   });
   const session = fakeUser({
     clock: issuer.clock,
@@ -453,6 +463,17 @@ describe("BackChannel", () => {
       expect.stringMatching(/^zitadel:replay:logout:[\w-]{43}$/),
       expect.any(Number),
     );
+  });
+
+  it("keeps the same message id of two issuers apart", async () => {
+    const issuer = await ZitadelFakeIssuer.create();
+    const cache = new ZitadelMemoryCache({ clock: issuer.clock });
+    const first = await setup({ cache, issuer });
+    const other = await OtherIssuer.at("https://other.example.com");
+    const second = await setup({ cache, issuer: other });
+    await expect(first.post({})).resolves.toMatchObject({ status: 200 });
+    await expect(second.post({})).resolves.toMatchObject({ status: 200 });
+    await expect(first.post({})).resolves.toMatchObject({ status: 400 });
   });
 
   it("refuses text that is no token", async () => {

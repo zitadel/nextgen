@@ -116,6 +116,7 @@ type ZitadelServiceTokenSource struct {
 	grant    grant.ZitadelGrant
 	resource identifier.ZitadelResourceURL
 	key      string
+	material string
 
 	mu      sync.Mutex
 	current credential.ZitadelAccessToken
@@ -151,6 +152,14 @@ func (s *ZitadelServiceTokenSource) Token(ctx context.Context) (credential.Zitad
 			return credential.ZitadelAccessToken{}, err
 		}
 		sum := sha256.Sum256([]byte(s.key + "\x00" + string(server.Issuer)))
+		key = "zitadel:token:" + base64.RawURLEncoding.EncodeToString(sum[:])
+	}
+	if _, ok := s.grant.(*assertion); !ok && shared {
+		server, err := parts.Tokens.Metadata(ctx)
+		if err != nil {
+			return credential.ZitadelAccessToken{}, err
+		}
+		sum := sha256.Sum256([]byte(string(server.Issuer) + "\n" + s.material))
 		key = "zitadel:token:" + base64.RawURLEncoding.EncodeToString(sum[:])
 	}
 	if shared {
@@ -196,8 +205,9 @@ func (t *ZitadelTokens) source(client *grant.ZitadelTokenClient, g grant.Zitadel
 	if key, ok := t.parts.Proof.(binder); ok {
 		identity += "\x00dpop:" + string(key.Thumbprint())
 	}
-	sum := sha256.Sum256([]byte(identity + "\x00" + string(o.resource) + "\x00" + strings.Join(ids.Strings(o.scopes), " ")))
-	return &ZitadelServiceTokenSource{tokens: t, client: client, grant: g, resource: o.resource, key: "zitadel:token:" + base64.RawURLEncoding.EncodeToString(sum[:])}
+	material := identity + "\x00" + string(o.resource) + "\x00" + strings.Join(ids.Strings(o.scopes), " ")
+	sum := sha256.Sum256([]byte(material))
+	return &ZitadelServiceTokenSource{tokens: t, client: client, grant: g, resource: o.resource, key: "zitadel:token:" + base64.RawURLEncoding.EncodeToString(sum[:]), material: material}
 }
 
 // Service gets tokens of the client credentials grant, for a job without a

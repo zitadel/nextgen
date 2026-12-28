@@ -152,12 +152,23 @@ final class TokenTest extends AuthTestCase
 
         $this->auth()->serviceTokens()->token();
 
-        $held = $this->cache->get('zitadel:token:' . Base64Url::encode(hash('sha256', self::CLIENT . "\0\0", true)));
+        $held = $this->cache->get('zitadel:token:' . Base64Url::encode(hash('sha256', $this->issuer->issuer->value . "\n" . self::CLIENT . "\0\0", true)));
         $sealer = new ZitadelSealer([new ZitadelSecret(str_repeat('k', 32))]);
         self::assertSame(
             ['Token' => 'one', 'Expires' => $expires],
             Json::object($sealer->open('service-token', $held ?? '')),
         );
+    }
+
+    public function testTwoIssuersDoNotShareAServiceToken(): void
+    {
+        $other = $this->otherIssuer();
+        $this->issuer->answer('/token', ['access_token' => 'one', 'token_type' => 'Bearer', 'expires_in' => 100]);
+        $other->answer('/token', ['access_token' => 'two', 'token_type' => 'Bearer', 'expires_in' => 100]);
+        $this->auth()->serviceTokens()->token();
+
+        self::assertSame('two', $this->authOf($other)->serviceTokens()->token()->reveal());
+        self::assertSame('one', $this->auth()->serviceTokens()->token()->reveal());
     }
 
     #[TestWith([29, 'one'], 'within 30 seconds')]

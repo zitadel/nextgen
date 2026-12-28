@@ -19,6 +19,7 @@ from zitadel_auth.internal.text import b64url, to_json
 from zitadel_auth.jose.jose import ZitadelJwt
 from zitadel_auth.logout.logout import ZitadelLogoutStartOptions
 from zitadel_auth.options import ZitadelAuthOptions
+from zitadel_auth.port.port import ZitadelMemoryCache
 from zitadel_auth.port.web import Headers, Request, Response
 from zitadel_auth.session.session import ZitadelUserSession
 from zitadel_auth.session.sources import ZitadelMemoryStore, ZitadelStoredSession
@@ -147,8 +148,13 @@ def test_LogoutVectors(case: dict) -> None:
     assert (response.status == 200) == case["accepted"]
 
 
-def _app(stored: bool = True, store: ZitadelMemoryStore | None = None) -> tuple[Any, ...]:
-    issuer = ZitadelFakeIssuer()
+def _app(
+    stored: bool = True,
+    store: ZitadelMemoryStore | None = None,
+    issuer: ZitadelFakeIssuer | None = None,
+    cache: ZitadelMemoryCache | None = None,
+) -> tuple[Any, ...]:
+    issuer = issuer or ZitadelFakeIssuer()
     store = store or ZitadelMemoryStore()
     source = ZitadelStoredSession(
         sealer=ZitadelSealer([ZitadelSecret(TEST_SECRET)]),
@@ -157,7 +163,10 @@ def _app(stored: bool = True, store: ZitadelMemoryStore | None = None) -> tuple[
         clock=issuer.clock,
     )
     options = ZitadelAuthOptions(
-        transport=issuer, clock=issuer.clock, session_source=source if stored else None
+        transport=issuer,
+        clock=issuer.clock,
+        session_source=source if stored else None,
+        cache=cache,
     )
     return issuer, ZitadelAuth(issuer.config(), options), store, source
 
@@ -305,6 +314,28 @@ def _the_type_is_optional_and_the_event_is_an_object() -> None:
     data = f"{b64url(to_json(header))}.{b64url(to_json(body))}"
     token = f"{data}.{b64url(issuer._signer.sign(data.encode()))}"
     assert receiver.receive(_message(token)).status == 200
+
+
+def _logout_under(issuer: ZitadelFakeIssuer, jti: str) -> str:
+    claims = {
+        "jti": jti,
+        "sid": "sid-ada",
+        "events": {"http://schemas.openid.net/event/backchannel-logout": {}},
+    }
+    return issuer.token(claims, {"typ": "logout+jwt"})
+
+
+def test_OneJtiUnderTwoIssuersIsAcceptedOnceForEach() -> None:
+    first = ZitadelFakeIssuer()
+    other = ZitadelFakeIssuer("https://other.example.com", clock=first.clock)
+    cache = ZitadelMemoryCache(clock=first.clock)
+    issuer, auth, _, _ = _app(issuer=first, cache=cache)
+    other_issuer, other_auth, _, _ = _app(issuer=other, cache=cache)
+    receiver = auth.logout.back_channel()
+    other_receiver = other_auth.logout.back_channel()
+    assert receiver.receive(_message(_logout_under(issuer, "shared"))).status == 200
+    assert other_receiver.receive(_message(_logout_under(other_issuer, "shared"))).status == 200
+    assert receiver.receive(_message(_logout_under(issuer, "shared"))).status == 400
 
 
 def test_BackChannelNeedsAnIndex() -> None:

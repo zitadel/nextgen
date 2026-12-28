@@ -637,7 +637,7 @@ final readonly class ZitadelMcpEndpoint implements MiddlewareInterface
         }
         $arguments = $request->arguments;
         ksort($arguments);
-        $key = 'zitadel:mcp:question:' . hash('sha256', Json::encode([$principal->id->value, $request->name, $arguments, $question->path]));
+        $key = 'zitadel:mcp:question:' . hash('sha256', Json::encode([$this->auth->config->issuer->value, $principal->id->value, $request->name, $arguments, $question->path]));
         $cache = $this->auth->services->cache;
         $answered = $cache->get($key . ':answered');
         Telemetry::lookup('mcp', $answered !== null);

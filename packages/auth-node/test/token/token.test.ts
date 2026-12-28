@@ -1,4 +1,4 @@
-import { ZitadelProjectId, ZitadelScope } from "../../src/identifier/identifier.ts";
+import { ZitadelIssuer, ZitadelProjectId, ZitadelScope } from "../../src/identifier/identifier.ts";
 import { ZitadelAuth } from "../../src/auth.ts";
 import { ZitadelV5Dialect } from "../../src/dialect/dialect.ts";
 import { ZitadelSealer } from "../../src/credential/credential.ts";
@@ -354,6 +354,37 @@ describe("ServiceTokensAreCachedUntilTheyExpire", () => {
     issuer.clock.advance(271);
     await source.token();
     expect(tokenCalls()).toHaveLength(2);
+  });
+
+  it("keeps the cached token of each issuer apart", async () => {
+    const { issuer } = await setup();
+    const cache = new ZitadelMemoryCache({ clock: issuer.clock });
+    let count = 0;
+    issuer.answers.set("/token", () => {
+      count += 1;
+      return Response.json({
+        access_token: `at-${count}`,
+        expires_in: 3600,
+        token_type: "Bearer",
+      });
+    });
+    const serverMetadata = {
+      issuer: issuer.issuer,
+      tokenEndpoint: `${issuer.issuer}/token`,
+      keysUrl: `${issuer.issuer}/keys`,
+    };
+    const config = issuer.config();
+    const token = async (other: string) => {
+      const auth = new ZitadelAuth(
+        { ...config, issuer: ZitadelIssuer.from(other) },
+        { fetch: issuer.fetch, clock: issuer.clock, cache, serverMetadata },
+      );
+      return (await auth.tokens.service().token()).reveal();
+    };
+    const first = await token("https://first.example.com");
+    const second = await token("https://second.example.com");
+    expect([first, second]).toEqual(["at-1", "at-2"]);
+    expect(await token("https://first.example.com")).toBe("at-1");
   });
 
   it("keeps one source for each set of scopes", async () => {
