@@ -9,7 +9,7 @@ private let metadataURL = "https://mcp.example.com/.well-known/oauth-protected-r
 private let callbackURL = "https://app.example.com/auth/callback"
 private let allowedHosts = ["mcp.example.com", "issuer.example.com"]
 
-private final class Box<T>: @unchecked Sendable {
+private final class Held<T>: @unchecked Sendable {
     private let lock = NSLock()
     private var held: T
     init(_ value: T) { held = value }
@@ -59,16 +59,16 @@ private struct Setup: Sendable {
     let auth: ZitadelAuth
     let store: Spy
     let client: ZitadelMcpClient
-    let answers: Box<[Answer]>
-    let sent: Box<[ZitadelHttpRequest]>
+    let answers: Held<[Answer]>
+    let sent: Held<[ZitadelHttpRequest]>
 
     init(
         _ options: ZitadelMcpClientOptions = ZitadelMcpClientOptions(), extra: ZitadelJSONObject = ZitadelJSONObject(),
         published: String = server, offered: ZitadelJSON = ["a"], allowed: [String] = allowedHosts
     ) throws {
         let issuer = ZitadelFakeIssuer()
-        let answers = Box<[Answer]>([])
-        let sent = Box<[ZitadelHttpRequest]>([])
+        let answers = Held<[Answer]>([])
+        let sent = Held<[ZitadelHttpRequest]>([])
         let http = ZitadelClosureHttpClient { request in
             let url = ZitadelURL(request.url)
             if request.url == metadataURL {

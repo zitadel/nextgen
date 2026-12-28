@@ -8,7 +8,7 @@ private let url = "https://app.example.com/orders?a=1"
 
 private func object(_ value: ZitadelJSON) -> ZitadelJSONObject { value.object ?? ZitadelJSONObject() }
 
-private final class Box<T>: @unchecked Sendable {
+private final class Recorded<T>: @unchecked Sendable {
     private let lock = NSLock()
     private var found: [T] = []
     var all: [T] { lock.withLock { found } }
@@ -18,7 +18,7 @@ private final class Box<T>: @unchecked Sendable {
 // A guard that answers what it was told, and counts its calls.
 private final class Stub: ZitadelGuardInterface {
     private let result: ZitadelGuardResult
-    let calls = Box<Int>()
+    let calls = Recorded<Int>()
     init(_ result: ZitadelGuardResult) { self.result = result }
     func decide(_ request: ZitadelHttpRequest, context: ZitadelGuardContext) async -> ZitadelGuardResult {
         calls.add(1)
@@ -343,7 +343,7 @@ private struct Refusing: ZitadelUserSessionSource {
 }
 
 @Test private func ARefusalWithoutACauseIsRecorded() async throws {
-    let events = Box<ZitadelEvent>()
+    let events = Recorded<ZitadelEvent>()
     let setup = try await Setup(observer: { events.add($0) })
     #expect(await setup.call(try setup.auth.guards.role(admin()), cookie: true).status == 403)
     let codes = events.all.filter { $0.name == "guard.decide" }.map { $0.attributes["errorCode"] }
@@ -530,7 +530,7 @@ private struct ProofSetup {
             "cnf": ["jkt": .string(try sender.thumbprint())],
         ])
         parts = ZitadelGuardParts(dialect: ZitadelV4Dialect(), verifier: BoundVerifier(claims: claims))
-        checker = try ZitadelDPoPChecker(replay: ZitadelReplayGuard(ZitadelMemoryCache()))
+        checker = try ZitadelDPoPChecker(replay: ZitadelReplayGuard(try ZitadelMemoryCache()))
         expectation = ZitadelExpectation(
             issuer: try ZitadelIssuer("https://id.example.com"), audiences: [try ZitadelAudience(api)])
     }

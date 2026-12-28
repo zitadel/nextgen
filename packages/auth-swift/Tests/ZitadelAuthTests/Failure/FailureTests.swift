@@ -1,7 +1,29 @@
 import Foundation
 import Testing
+import ZitadelAuthTestKit
 
 @testable import ZitadelAuth
+
+// The answer of a real guard that refuses with the code.
+private func challenged(_ code: ZitadelErrorCode) async throws -> ZitadelRefuse? {
+    let issuer = ZitadelFakeIssuer()
+    let auth = try ZitadelAuth(issuer.config(), options: ZitadelAuthOptions(services: issuer.services))
+    let guardian = try auth.resource(
+        ZitadelResourceUrl("https://orders.example.com"),
+        options: ZitadelProtectedResourceOptions(
+            audiences: [ZitadelAudience(issuer.clientId)], scopes: [ZitadelScope("orders:read")]))
+    var claims = ZitadelJSONObject([("scope", .string(code == .permissionMissing ? "other" : "orders:read"))])
+    if code == .tokenExpired { claims["exp"] = ZitadelJSON(1) }
+    let token = code == .tokenInvalid ? "junk" : try await issuer.token(claims)
+    let request = ZitadelHttpRequest(
+        url: "https://orders.example.com/", headers: ["authorization": "Bearer \(token)"])
+    if code != .assuranceRequired { return await guardian.decide(request).refusal }
+    let stepUp = try ZitadelAssuranceGuard(
+        guardian,
+        ZitadelGuardParts(dialect: auth.dialect, verifier: auth.tokenVerifier, clock: issuer.clock),
+        ZitadelAssurance(mfa: true))
+    return await stepUp.decide(request).refusal
+}
 
 @Test private func ErrorVectors() async throws {
     let codes = try list(vectors("errors")["codes"])
@@ -11,6 +33,16 @@ import Testing
         let error = ZitadelAuthError(code)
         #expect(error.temporary == one["temporary"]?.bool, "\(code.rawValue)")
         #expect(error.httpStatus == one["httpStatus"]?.int, "\(code.rawValue)")
+        let answer = refusal(error)
+        #expect(answer.status == one["guard"]?["status"]?.int, "\(code.rawValue)")
+        #expect(
+            answer.headers["retry-after"] == one["guard"]?["retryAfterSeconds"]?.int.map(String.init),
+            "\(code.rawValue)")
+        if let challenge = one["guard"]?["challenge"]?.string {
+            let refused = try #require(try await challenged(code))
+            #expect(refused.status == answer.status && refused.code == code, "\(code.rawValue)")
+            #expect(refused.headers["www-authenticate"]?.contains("error=\"\(challenge)\"") == true)
+        }
     }
 }
 
