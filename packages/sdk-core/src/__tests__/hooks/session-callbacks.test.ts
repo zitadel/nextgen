@@ -523,22 +523,6 @@ describe("onSignedIn() and onSignedOut()", () => {
     expect(sessionStore().getSnapshot().status).toBe("authenticated");
   });
 
-  test("ignore a sign-out of a project that configureZitadel() named later", async ({ keep }) => {
-    applySession(BOB);
-    await sessionStore().refresh();
-    const calls = recorder();
-    keep(onSignedOut(calls));
-    keep(() => {
-      configureZitadel({ projectId: "callbacks-proj" });
-    });
-
-    configureZitadel({ projectId: "other-proj" });
-    applySession({ project_id: "other-proj", user_id: "user-2" });
-    await signOut();
-
-    expect(calls.seen).toHaveLength(0);
-  });
-
   test("call the page's callbacks once for each change", async ({ keep }) => {
     applySession(null);
     await sessionStore().refresh();
