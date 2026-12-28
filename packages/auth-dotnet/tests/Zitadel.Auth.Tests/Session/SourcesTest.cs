@@ -32,10 +32,11 @@ public class SourcesTest
     {
         var file = Vectors.Load("cookie");
         var sealer = new ZitadelSealer([ZitadelSecret.From(file["secret"].Text())]);
-        foreach (var one in file["payloads"]!.AsArray())
+        foreach (var (at, one) in file["payloads"]!.AsArray().Index())
         {
             var plain = sealer.Open(one!["purpose"].Text(), one["sealed"].Text());
             Assert.True(JsonNode.DeepEquals(one["json"], JsonNode.Parse(plain!)), one["name"].Text());
+            Ran.Case("cookie", "payloads", at);
         }
         var size = file["chunkSize"]!.GetValue<int>();
         var clock = new ZitadelFixedClock();
@@ -50,7 +51,6 @@ public class SourcesTest
         Assert.Equal(size, cookies[0].Split(';')[0].Split('=')[1].Length);
         var error = await Assert.ThrowsAsync<ZitadelAuthException>(() => source.SaveAsync(Large(size * file["maxChunks"]!.GetValue<int>())));
         Assert.Equal("session_too_large", error.Code);
-        Ran.All("cookie", "payloads");
     }
 
     [Fact]
@@ -61,7 +61,8 @@ public class SourcesTest
         var plain = new ZitadelSealer([ZitadelSecret.From(file["secret"].Text())]).Open("session", one["sealed"].Text())!;
         var session = ZitadelUserSession.Decode(plain, new ZitadelFixedClock())!;
         Assert.True(JsonNode.DeepEquals(one["json"]!["resources"], JsonNode.Parse(session.Encode())!["resources"]));
-        Ran.All("resources", "payloads");
+        var payloads = file["payloads"]!.AsArray().ToList();
+        Ran.Case("resources", "payloads", payloads.FindIndex(p => p!["purpose"].Text() == "session"));
     }
 
     private static ZitadelHostedSession Hosted(string project, ZitadelServices services) =>
@@ -70,7 +71,7 @@ public class SourcesTest
     [Fact]
     public async Task ProbeVectors()
     {
-        foreach (var one in Vectors.List("hosted", "probe"))
+        foreach (var (at, one) in Vectors.List("hosted", "probe").Index())
         {
             var (status, body) = (one!["status"]!.GetValue<int>(), one["body"]);
             var services = new ZitadelServices(new Stub(_ => Task.FromResult(Stub.Json(body is JsonValue v && v.TryGetValue(out string? s) ? s : body?.ToJsonString() ?? "", status))));
@@ -85,20 +86,20 @@ public class SourcesTest
             }
             catch (ZitadelAuthException error) when (error.Code == "server_unavailable") { got = "undecided"; }
             Assert.True(one["verdict"].Text() == got, $"{one["name"]}: {got}");
+            Ran.Case("hosted", "probe", at);
         }
-        Ran.All("hosted", "probe");
     }
 
     [Fact]
     public void CookieNameVectors()
     {
-        foreach (var one in Vectors.List("hosted", "cookieNames"))
+        foreach (var (at, one) in Vectors.List("hosted", "cookieNames").Index())
         {
             var hosted = Hosted(one!["project"].Text(), new ZitadelServices())
                 .ForServer("https://zitadel.example.com", !one["secure"]!.GetValue<bool>());
             Assert.Equal((one["name"].Text(), one["shared"].Text()), hosted.CookieNames(null));
+            Ran.Case("hosted", "cookieNames", at);
         }
-        Ran.All("hosted", "cookieNames");
     }
 
     private static HttpRequestMessage Sent(IReadOnlyList<string> cookies) => Cookie(string.Join("; ",

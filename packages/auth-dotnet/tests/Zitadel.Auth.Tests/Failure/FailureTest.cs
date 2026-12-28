@@ -7,20 +7,20 @@ public class FailureTest
     [Fact]
     public void ErrorVectors()
     {
-        foreach (var one in Vectors.List("errors", "codes"))
+        foreach (var (at, one) in Vectors.List("errors", "codes").Index())
         {
             var error = new ZitadelAuthException(one!["code"].Text());
             Assert.Equal(one["temporary"]!.GetValue<bool>(), error.Temporary);
             Assert.Equal(one["httpStatus"]!.GetValue<int>(), error.HttpStatus);
+            Ran.Case("errors", "codes", at);
         }
-        Ran.All("errors", "codes");
     }
 
     [Fact]
     public void ChallengeVectors()
     {
         var file = Vectors.Load("challenge");
-        foreach (var one in file["build"]!.AsArray())
+        foreach (var (at, one) in file["build"]!.AsArray().Index())
         {
             var fields = one!["challenge"]!.AsObject();
             string? Get(string name) => fields[name]?.ToString();
@@ -43,12 +43,13 @@ public class FailureTest
                 Algs = List("algs"),
             };
             if (one["header"] is { } header) Assert.Equal(header.Text(), challenge.ToString());
+            Ran.Case("challenge", "build", at);
         }
-        foreach (var one in file["read"]!.AsArray())
+        foreach (var (at, one) in file["read"]!.AsArray().Index())
         {
             var found = ZitadelChallenge.Parse(one!["headers"].Texts());
             Assert.Equal(one["found"]!.GetValue<bool>(), found is not null);
-            if (found is null || one["challenge"] is not JsonObject want) continue;
+            if (found is null || one["challenge"] is not JsonObject want) { Ran.Case("challenge", "read", at); continue; }
             foreach (var (name, value) in want)
             {
                 var got = name.Replace("_", "").ToLowerInvariant() switch
@@ -67,9 +68,8 @@ public class FailureTest
                 var expected = value is JsonArray a ? string.Join(' ', a.Select(v => v.Text())) : value?.ToString();
                 Assert.Equal(expected, got);
             }
+            Ran.Case("challenge", "read", at);
         }
-        Ran.All("challenge", "build");
-        Ran.All("challenge", "read");
     }
 
     [Fact]

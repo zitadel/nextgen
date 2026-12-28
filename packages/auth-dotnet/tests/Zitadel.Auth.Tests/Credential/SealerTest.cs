@@ -7,9 +7,11 @@ public class SealerTest
     {
         var file = Vectors.Load("cookie");
         var sealer = new ZitadelSealer([ZitadelSecret.From(file["secret"].Text())]);
-        foreach (var one in file["cases"]!.AsArray())
+        foreach (var (at, one) in file["cases"]!.AsArray().Index())
+        {
             Assert.Equal(one!["plaintext"].Text(), sealer.Open(one["purpose"].Text(), one["sealed"].Text()));
-        Ran.All("cookie", "cases");
+            Ran.Case("cookie", "cases", at);
+        }
     }
 
     private static ZitadelSecret Secret(char letter) => ZitadelSecret.From(new string(letter, 32));

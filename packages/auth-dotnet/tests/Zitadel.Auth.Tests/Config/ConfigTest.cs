@@ -17,15 +17,19 @@ public class ConfigTest
     public void LoginPathVectors()
     {
         var file = Vectors.Load("hosted")["loginPaths"]!;
-        foreach (var path in file["valid"].Texts()) Assert.Equal(path, (Base with { LoginPath = path }).Check().LoginPath);
-        // Empty means the default.
-        foreach (var path in file["invalid"].Texts().Where(p => p != ""))
+        foreach (var (at, path) in file["valid"].Texts().Index())
         {
+            Assert.Equal(path, (Base with { LoginPath = path }).Check().LoginPath);
+            Ran.Case("hosted", "loginPaths.valid", at);
+        }
+        // Empty means the default.
+        foreach (var (at, path) in file["invalid"].Texts().Index())
+        {
+            if (path == "") { Ran.Case("hosted", "loginPaths.invalid", at); continue; }
             Assert.Equal("config_invalid", Assert.Throws<ZitadelAuthException>(() => (Base with { LoginPath = path }).Check()).Code);
             Assert.Null(ZitadelAuthConfig.LocalPath(path));
+            Ran.Case("hosted", "loginPaths.invalid", at);
         }
-        Ran.All("hosted", "loginPaths.valid");
-        Ran.All("hosted", "loginPaths.invalid");
     }
 
     internal static ZitadelSignInOptions Options(JsonNode node) => new(node["accountName"]?.GetValue<string>(),
@@ -35,11 +39,16 @@ public class ConfigTest
     public void SignInOptionVectors()
     {
         var file = Vectors.Load("hosted")["signInOptions"]!;
-        foreach (var one in file["valid"]!.AsArray()) Options(one!).Check();
-        foreach (var one in file["invalid"]!.AsArray())
+        foreach (var (at, one) in file["valid"]!.AsArray().Index())
+        {
+            Options(one!).Check();
+            Ran.Case("hosted", "signInOptions.valid", at);
+        }
+        foreach (var (at, one) in file["invalid"]!.AsArray().Index())
+        {
             Assert.Equal("config_invalid", Assert.Throws<ZitadelAuthException>(() => Options(one!).Check()).Code);
-        Ran.All("hosted", "signInOptions.valid");
-        Ran.All("hosted", "signInOptions.invalid");
+            Ran.Case("hosted", "signInOptions.invalid", at);
+        }
     }
 
     private static Dictionary<string, string?> Env => new()

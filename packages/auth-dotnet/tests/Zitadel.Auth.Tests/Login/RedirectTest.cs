@@ -9,14 +9,17 @@ public class RedirectTest
     {
         var file = Vectors.Load("return_to");
         var origin = file["origin"].Text();
-        foreach (var one in file["safe"]!.AsArray())
+        foreach (var (at, one) in file["safe"]!.AsArray().Index())
         {
             var result = ZitadelReturnTo.Resolve(one!["value"].Text(), origin, "/fallback");
             Assert.Equal(one["path"].Text(), new Uri(new Uri(origin), result).AbsolutePath);
+            Ran.Case("return_to", "safe", at);
         }
-        foreach (var value in file["refused"].Texts()) Assert.Equal("/fallback", ZitadelReturnTo.Resolve(value, origin, "/fallback"));
-        Ran.All("return_to", "safe");
-        Ran.All("return_to", "refused");
+        foreach (var (at, value) in file["refused"].Texts().Index())
+        {
+            Assert.Equal("/fallback", ZitadelReturnTo.Resolve(value, origin, "/fallback"));
+            Ran.Case("return_to", "refused", at);
+        }
     }
 
     private static IReadOnlyList<LoginAttempt> Read(string secret, JsonNode payload)
@@ -47,13 +50,14 @@ public class RedirectTest
         var attempt = Assert.Single(Read(file["secret"].Text(), file["payloads"]!.AsArray()[1]!));
         Assert.Equal(2, attempt.Resources!.Count);
         Assert.Equal("287456", attempt.Projects!["https://payroll.example.com"]);
+        Ran.Case("resources", "payloads", 1);
     }
 
     [Fact]
     public void LoginPageVectors()
     {
         const string app = "https://app.example.com";
-        foreach (var one in Vectors.List("hosted", "loginRedirects"))
+        foreach (var (at, one) in Vectors.List("hosted", "loginRedirects").Index())
         {
             var page = LoginPages.Url(one!["loginPath"].Text(), new Uri(new Uri(app), one["request"].Text()), ConfigTest.Options(one["options"]!));
             Assert.StartsWith("/", page);
@@ -61,18 +65,24 @@ public class RedirectTest
             Assert.Equal(one["path"].Text(), parsed.AbsolutePath);
             Assert.Equal(one["query"]!.AsObject().Select(p => (p.Key, p.Value.Text())).Order(),
                 Query.Parse(parsed.Query).Select(p => (p.Key, p.Value)).Order());
+            Ran.Case("hosted", "loginRedirects", at);
         }
-        Ran.All("hosted", "loginRedirects");
     }
 
     [Fact]
     public void PendingSignInVectors()
     {
         var file = Vectors.Load("hosted")["pendingSignIn"]!;
-        foreach (var query in file["pending"].Texts()) Assert.True(LoginPages.Pending(new Uri($"https://app.example.com/?{query}")), query);
-        foreach (var query in file["none"].Texts()) Assert.False(LoginPages.Pending(new Uri($"https://app.example.com/?{query}")), query);
-        Ran.All("hosted", "pendingSignIn.pending");
-        Ran.All("hosted", "pendingSignIn.none");
+        foreach (var (at, query) in file["pending"].Texts().Index())
+        {
+            Assert.True(LoginPages.Pending(new Uri($"https://app.example.com/?{query}")), query);
+            Ran.Case("hosted", "pendingSignIn.pending", at);
+        }
+        foreach (var (at, query) in file["none"].Texts().Index())
+        {
+            Assert.False(LoginPages.Pending(new Uri($"https://app.example.com/?{query}")), query);
+            Ran.Case("hosted", "pendingSignIn.none", at);
+        }
     }
 
     [Fact]

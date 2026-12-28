@@ -5,16 +5,16 @@ public class AuthorizeTest
     [Fact]
     public async Task PKCEVectors()
     {
-        foreach (var one in Vectors.List("pkce", "cases"))
+        foreach (var (at, one) in Vectors.List("pkce", "cases").Index())
         {
             var verifier = one!["verifier"].Text();
             var challenge = one["challenge"].Text();
             Assert.Equal(challenge, ZitadelPkceStep.Challenge(verifier));
-            if (!Base64Url.TryDecode(verifier, out var bytes) || Base64Url.Encode(bytes) != verifier) continue;
+            if (!Base64Url.TryDecode(verifier, out var bytes) || Base64Url.Encode(bytes) != verifier) { Ran.Case("pkce", "cases", at); continue; }
             var request = await new ZitadelPkceStep(new ZitadelFixedRandom(bytes)).PrepareAsync(new([]), TestContext.Current.CancellationToken);
             Assert.Equal(challenge, request.Params.Single(p => p.Key == "code_challenge").Value);
+            Ran.Case("pkce", "cases", at);
         }
-        Ran.All("pkce", "cases");
     }
 
     private static readonly ZitadelAuthorizeAnswer Answer = new([new("state", "s")], "s", "n", "v", "https://a.example", false);
