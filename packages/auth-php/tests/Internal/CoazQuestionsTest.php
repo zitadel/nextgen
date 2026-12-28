@@ -36,6 +36,19 @@ final class CoazQuestionsTest extends TestCase
         ]]];
         $questions = $this->build($meta('$token.sub'), 'tools/call', ['arguments' => ['id' => '7']]);
         self::assertSame('7', $questions[0]->resource->id ?? null);
+        // A number is written as JavaScript writes it.
+        foreach (['1' => 1.0, '1000' => 1e3, '1000000000000000' => 1e15, '0' => -0.0, '1.5' => 1.5, '1e-7' => 1e-7, '1e+21' => 1e21, '0.00001' => 1e-5] as $text => $number) {
+            self::assertSame((string) $text, $this->build($meta('$token.sub'), 'tools/call', ['arguments' => ['id' => $number]])[0]->resource->id ?? null);
+        }
+        foreach (["$'x'", '$true', '$1e3'] as $literal) {
+            try {
+                $this->build(['net.openid.authzen/coaz-mcp' => ['evaluation' => ['action' => ['name' => $literal], 'resource' => ['type' => 't', 'id' => 'x']]]], 'tools/call', []);
+                self::fail($literal . ' was accepted.');
+            } catch (ZitadelConfigInvalidException) {
+            }
+        }
+        $listen = $this->build([], 'subscriptions/listen', ['notifications' => ['resourceSubscriptions' => ['$token.sub']]]);
+        self::assertSame(['notifications' => ['resourceSubscriptions' => ['$token.sub']]], $listen[0]->context ?? null);
 
         $this->expectException(ZitadelConfigInvalidException::class);
         $this->build($meta('admin'), 'tools/call', ['arguments' => ['id' => '7']]);

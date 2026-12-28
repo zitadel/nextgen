@@ -2,6 +2,7 @@ package jose_test
 
 import (
 	"context"
+	"crypto/rsa"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -144,8 +145,21 @@ func TestFixedKeySet(t *testing.T) {
 	}
 }
 
+// An RSA key that names no algorithm is for RS256 only.
+func rsaWithoutAlgorithm(t *testing.T) {
+	t.Helper()
+	set := jose.NewFixedKeySet(jose.ZitadelPublicKey{KeyID: "r", Key: &rsa.PublicKey{}})
+	if _, err := set.Keys(t.Context(), "r", jose.RS256); err != nil {
+		t.Error(err)
+	}
+	if _, err := set.Keys(t.Context(), "r", jose.PS256); !errors.Is(err, failure.CodeTokenInvalid) {
+		t.Error("PS256", err)
+	}
+}
+
 func TestKeySetLoad(t *testing.T) {
 	t.Parallel()
+	t.Run("RSA without algorithm", rsaWithoutAlgorithm)
 	missing, _ := url.Parse("http://127.0.0.1:1/keys")
 	set := jose.NewKeySet(http.DefaultClient, missing, port.NewMemoryCache(time.Now, 10), time.Now)
 	if err := set.Load(t.Context()); !errors.Is(err, failure.CodeServerUnavailable) {

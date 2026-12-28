@@ -84,8 +84,20 @@ func question(id string) authzen.ZitadelEvaluation {
 	return authzen.ZitadelEvaluation{Subject: authzen.ZitadelEntity{Type: "identity", ID: "ada"}, Action: "read", Resource: authzen.ZitadelEntity{Type: "doc", ID: id}}
 }
 
+// The white space that is encoded is that of ECMAScript in every library.
+func openFGASpace(t *testing.T) {
+	t.Helper()
+	p := newPDP(t)
+	d := decider(t, authzen.ZitadelAuthZenConfig{Endpoint: p.url, IDEncoding: authzen.IDEncodingOpenFGA})
+	if _, err := d.Evaluate(t.Context(), []authzen.ZitadelEvaluation{question("a\ufeffb\u0085c")}); err != nil ||
+		!strings.Contains(p.bodies[0], "a%EF%BB%BFb\u0085c") {
+		t.Fatal(err, p.bodies)
+	}
+}
+
 func TestEvaluate(t *testing.T) {
 	t.Parallel()
+	t.Run("white space", openFGASpace)
 	p := newPDP(t)
 	d := decider(t, authzen.ZitadelAuthZenConfig{Endpoint: p.url, IDEncoding: authzen.IDEncodingOpenFGA})
 	one, err := d.Evaluate(t.Context(), []authzen.ZitadelEvaluation{question("a:b c")})

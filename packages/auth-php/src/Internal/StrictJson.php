@@ -23,7 +23,7 @@ final class StrictJson
      */
     public static function isUnambiguous(string $json): bool
     {
-        if (preg_match_all('/"(?:[^"\\\\]++|\\\\.)*+"|[{}\[\]:]/s', $json, $matches) === false) {
+        if (preg_match_all('/"(?:[^"\\\\]++|\\\\.)*+"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|[{}\[\]:]/s', $json, $matches) === false) {
             return false;
         }
         $tokens = $matches[0];
@@ -43,6 +43,10 @@ final class StrictJson
                     return false;
                 }
                 $folded = strtolower($key);
+                // Letters that a reader without case takes for ASCII ones.
+                if (preg_match('/[\x{17F}\x{212A}]/u', $key) === 1) {
+                    return false;
+                }
                 if (isset($object['seen'][$folded]) || ($object['protected'] && $key !== $folded && in_array($folded, self::KNOWN, true))) {
                     return false;
                 }
@@ -50,10 +54,54 @@ final class StrictJson
                 $open[] = $object;
                 $protected = $object['protected'] && $key !== 'arguments';
             } elseif ($token !== ':') {
+                if (!$protected && self::losesDigits($token)) {
+                    return false;
+                }
                 $protected = array_last($open)['protected'] ?? true;
             }
         }
 
-        return true;
+        return self::typed(json_decode($json));
+    }
+
+    /** An integer that a reader with 64-bit floating point numbers takes for another one. */
+    private static function losesDigits(string $token): bool
+    {
+        $digits = ltrim($token, '-');
+
+        return ctype_digit($digits) && (strlen($digits) > 16 || (strlen($digits) === 16 && strcmp($digits, '9007199254740992') > 0));
+    }
+
+    /** The members that the endpoint reads have the type that the server reads. */
+    private static function typed(mixed $message): bool
+    {
+        $object = static fn(mixed $value): bool => $value === null || $value === [] || $value instanceof \stdClass;
+        $texts = static fn(mixed $value, string ...$names): bool => !$value instanceof \stdClass || array_all(
+            $names,
+            static fn(string $name): bool => !isset($value->{$name}) || is_string($value->{$name}),
+        );
+        if (!$message instanceof \stdClass) {
+            return true;
+        }
+        $params = $message->params ?? null;
+        if (!$texts($message, 'method') || !$object($params) || !$texts($params, 'name', 'uri')) {
+            return false;
+        }
+        $named = $params instanceof \stdClass ? $params : new \stdClass();
+        if (!$object($named->arguments ?? null)) {
+            return false;
+        }
+        if (($message->method ?? null) === 'completion/complete') {
+            $ref = $named->ref ?? null;
+            if (!$object($ref) || !$texts($ref, 'type', 'name', 'uri')) {
+                return false;
+            }
+            $named = $ref instanceof \stdClass ? $ref : new \stdClass();
+        }
+        // A broken escape is replaced differently by different readers.
+        $name = $named->name ?? '';
+        $uri = $named->uri ?? '';
+
+        return !str_contains((is_string($name) ? $name : '') . (is_string($uri) ? $uri : ''), "\u{FFFD}");
     }
 }

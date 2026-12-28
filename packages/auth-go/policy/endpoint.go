@@ -6,7 +6,6 @@ import (
 	"errors"
 	"io"
 	"maps"
-	"net"
 	"net/http"
 	"net/url"
 	"slices"
@@ -371,12 +370,8 @@ func portlessOrigin(origin string) string {
 
 func (g *ZitadelMCPEndpoint) hostAllowed(host string) bool {
 	host = portless(g.address.Scheme, host)
-	name := host
-	if h, _, err := net.SplitHostPort(host); err == nil {
-		name = h
-	}
 	return slices.ContainsFunc(g.options.hosts, func(allowed string) bool {
-		return strings.EqualFold(allowed, host) || strings.EqualFold(allowed, name)
+		return strings.EqualFold(allowed, host)
 	})
 }
 
@@ -488,25 +483,55 @@ func (g *ZitadelMCPEndpoint) endpoint(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, http.StatusText(http.StatusNotFound), http.StatusNotFound)
 		return
 	}
+	// A method that the endpoint does not know, and that names an entry, cannot
+	// be resolved.
+	if namesUnknownEntry(m) {
+		if !present {
+			g.challenge(w, http.StatusUnauthorized, failure.ZitadelChallenge{Scope: g.needed(ZitadelPolicy{})}, scheme, false)
+			return
+		}
+		refused(w, failure.CodePermissionMissing)
+		http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)
+		return
+	}
 	var checked []asked
 	for _, target := range targets {
-		e, err := g.rule(r.Context(), server, target)
+		found, err := g.rule(r.Context(), server, target)
 		if err == nil && m.method == "tools/call" {
 			tool = m.name
 		}
-		if err == nil && e.hasRule {
-			err = g.provable(e.rule)
+		// Every rule that the entry is under must pass.
+		ruled, public, bound, policy := false, len(found) > 0, false, false
+		var first ZitadelPolicy
+		var names []string
+		var mappings []*coazMapping
+		for _, e := range found {
+			if err == nil && e.hasRule {
+				err = g.provable(e.rule)
+			}
+			if !e.hasRule || !e.rule.Public {
+				if public {
+					first = e.rule
+				}
+				public = false
+			}
+			ruled = ruled || e.hasRule
+			bound = bound || e.rule.Proof == ProofDPoP()
+			names = append(names, e.names...)
+			if e.mapping != nil {
+				// A policy decides about a caller, so every entry with a mapping
+				// needs a token. A list without one shows only what needs no
+				// decision.
+				policy = true
+				mappings = append(mappings, e.mapping)
+			}
 		}
-		public := err == nil && e.hasRule && e.rule.Public
-		bound := e.rule.Proof == ProofDPoP()
-		// A policy decides about a caller, so every entry with a mapping needs a
-		// token. A list without one shows only what needs no decision.
-		policy := e.mapping != nil
+		public = public && err == nil
 		// A GET and a DELETE carry no message: they read the stream of a session
 		// and end it.
 		stream := r.Method == http.MethodGet || r.Method == http.MethodDelete
-		if !present && (policy || !public && (err != nil || !g.options.anonymous || !stream && !open(target.method) || e.hasRule)) {
-			g.challenge(w, http.StatusUnauthorized, failure.ZitadelChallenge{Scope: g.needed(e.rule)}, scheme, bound)
+		if !present && (policy || !public && (err != nil || !g.options.anonymous || !stream && !open(target.method) || ruled)) {
+			g.challenge(w, http.StatusUnauthorized, failure.ZitadelChallenge{Scope: g.needed(first)}, scheme, bound)
 			return
 		}
 		if err != nil {
@@ -517,17 +542,19 @@ func (g *ZitadelMCPEndpoint) endpoint(w http.ResponseWriter, r *http.Request) {
 		// proven.
 		if bound && scheme != binding.DPoP {
 			g.challenge(w, http.StatusUnauthorized,
-				failure.ZitadelChallenge{Error: "invalid_token", Scope: g.needed(e.rule)}, scheme, true)
+				failure.ZitadelChallenge{Error: "invalid_token", Scope: g.needed(first)}, scheme, true)
 			return
 		}
-		if e.hasRule && !e.rule.Public && !g.allow(w, principal, e.rule, target, scheme) {
-			return
+		for _, e := range found {
+			if e.hasRule && !e.rule.Public && !g.allow(w, principal, e.rule, target, scheme) {
+				return
+			}
 		}
-		if (m.method == "tools/call" || m.method == "prompts/get") && misspelled(target.arguments, e.names) {
+		if (m.method == "tools/call" || m.method == "prompts/get") && misspelled(target.arguments, names) {
 			http.Error(w, http.StatusText(http.StatusBadRequest), http.StatusBadRequest)
 			return
 		}
-		checked = append(checked, asked{message: target, mapping: e.mapping})
+		checked = append(checked, asked{message: target, mappings: mappings})
 	}
 	// A call that needs a token got its challenge above. Everything else that a
 	// caller without one sends to somebody's session learns nothing about it.
@@ -553,6 +580,22 @@ func (g *ZitadelMCPEndpoint) endpoint(w http.ResponseWriter, r *http.Request) {
 	}}
 	g.next.ServeHTTP(out, r.WithContext(context.WithValue(r.Context(), serverKey{}, server)))
 	out.commit(http.StatusOK)
+}
+
+// namesUnknownEntry reports a method that the endpoint does not know and that
+// names an entry.
+func namesUnknownEntry(m message) bool {
+	switch m.method {
+	case "", "tools/call", "prompts/get", "resources/read", "resources/subscribe", "resources/unsubscribe", "completion/complete":
+		return false
+	}
+	if open(m.method) {
+		return false
+	}
+	return slices.ContainsFunc([]string{"name", "uri", "ref"}, func(key string) bool {
+		_, set := m.params[key]
+		return set
+	})
 }
 
 // needed are the scopes that a challenge names.
@@ -1134,6 +1177,20 @@ func (g *ZitadelMCPEndpoint) broken(w http.ResponseWriter, err error) {
 	problem.Write(w)
 }
 
+// loginRule is what a rule asks of the login.
+func loginRule(rule ZitadelPolicy) authorize.ZitadelAssurance {
+	return authorize.ZitadelAssurance{
+		MFA: rule.Login.MFA, MaxAge: time.Duration(rule.Login.MaxAgeSeconds) * time.Second, ACRValues: rule.Login.Acr,
+	}
+}
+
+// serviceLogin reports a service at an entry with a login rule. A service has no
+// login, so no new login can help it.
+func serviceLogin(p dialect.ZitadelPrincipal, rule ZitadelPolicy) bool {
+	need := loginRule(rule)
+	return p.Kind() == dialect.ServiceKind() && !need.IsZero()
+}
+
 // allow applies the policy in the order of the specification: kind, role, team,
 // scope and login.
 func (g *ZitadelMCPEndpoint) allow(w http.ResponseWriter, p dialect.ZitadelPrincipal, rule ZitadelPolicy, m message, scheme string) bool {
@@ -1152,18 +1209,19 @@ func (g *ZitadelMCPEndpoint) allow(w http.ResponseWriter, p dialect.ZitadelPrinc
 	}
 	for _, scope := range rule.Scopes {
 		if !p.HasScope(identifier.ZitadelScope(scope)) {
-			g.challenge(w, http.StatusForbidden, failure.ZitadelChallenge{Error: "insufficient_scope", Scope: rule.Scopes}, scheme, rule.Proof == ProofDPoP())
+			g.challenge(w, http.StatusForbidden, failure.ZitadelChallenge{Error: "insufficient_scope", Scope: g.needed(rule)}, scheme, rule.Proof == ProofDPoP())
 			return false
 		}
 	}
-	need := authorize.ZitadelAssurance{
-		MFA: rule.Login.MFA, MaxAge: time.Duration(rule.Login.MaxAgeSeconds) * time.Second, ACRValues: rule.Login.Acr,
+	if serviceLogin(p, rule) {
+		return forbidden()
 	}
+	need := loginRule(rule)
 	services := bridge.Internals(g.auth).Services
 	if need.IsZero() || need.Met(p.ACR(), p.AMR(), p.AuthTime(), g.options.mfa, services.Clock(), g.auth.Config().Leeway) {
 		return true
 	}
-	c := failure.ZitadelChallenge{Error: "insufficient_user_authentication", ACRValues: rule.Login.Acr}
+	c := failure.ZitadelChallenge{Error: "insufficient_user_authentication", Scope: g.needed(rule), ACRValues: rule.Login.Acr}
 	if len(c.ACRValues) == 0 && rule.Login.MFA {
 		c.ACRValues = g.options.mfa
 	}
@@ -1199,9 +1257,10 @@ type entry struct {
 	names []string
 }
 
-// policy finds the policy of the entry that a message names, in the lists of the
-// server itself. An entry that cannot be found is refused.
-func (g *ZitadelMCPEndpoint) rule(ctx context.Context, server *mcp.Server, m message) (entry, error) {
+// rule finds every rule that the entry of a message is under, in the lists of
+// the server itself: a resource is also under the templates that match it. An
+// entry that cannot be found is refused.
+func (g *ZitadelMCPEndpoint) rule(ctx context.Context, server *mcp.Server, m message) ([]entry, error) {
 	var kind string
 	switch m.method {
 	case "tools/call":
@@ -1217,24 +1276,37 @@ func (g *ZitadelMCPEndpoint) rule(ctx context.Context, server *mcp.Server, m mes
 		case "ref/resource":
 			kind = "resource"
 		default:
-			return entry{}, errUnknownEntry
+			return nil, errUnknownEntry
 		}
 	default:
-		return entry{}, nil
+		return nil, nil
 	}
 	ctx, cancel := context.WithTimeout(ctx, bridge.Internals(g.auth).Services.Timeout)
 	defer cancel()
-	var meta mcp.Meta
-	var out entry
+	var metas []mcp.Meta
+	var declared []string
 	err := g.serverLists(server).use(ctx, server, func(e entries) error {
 		var err error
-		meta, err = find(e, kind, m)
-		out.names = slices.Clone(e.arguments[kind+"/"+m.name])
+		metas, err = find(e, kind, m)
+		declared = slices.Clone(e.arguments[kind+"/"+m.name])
 		return err
 	})
 	if err != nil {
-		return entry{}, err
+		return nil, err
 	}
+	out := make([]entry, len(metas))
+	for i, meta := range metas {
+		out[i].names = declared
+		if err := g.read(kind, meta, &out[i]); err != nil {
+			return out[:i+1], err
+		}
+	}
+	return out, nil
+}
+
+// read reads the rule and the mapping of one entry.
+func (g *ZitadelMCPEndpoint) read(kind string, meta mcp.Meta, out *entry) error {
+	var err error
 	out.rule, out.hasRule, err = parseRule(meta)
 	if err == nil && out.rule.Team.Argument != "" {
 		out.names = append(out.names, out.rule.Team.Argument)
@@ -1255,44 +1327,46 @@ func (g *ZitadelMCPEndpoint) rule(ctx context.Context, server *mcp.Server, m mes
 			out.names = append(out.names, out.mapping.arguments()...)
 		}
 	}
-	return out, err
+	return err
 }
 
-func find(e entries, kind string, m message) (mcp.Meta, error) {
+func find(e entries, kind string, m message) ([]mcp.Meta, error) {
 	switch kind {
 	case "tool":
 		if meta, ok := e.tools[m.name]; ok {
-			return meta, nil
+			return []mcp.Meta{meta}, nil
 		}
 	case "prompt":
 		if meta, ok := e.prompts[m.name]; ok {
-			return meta, nil
+			return []mcp.Meta{meta}, nil
 		}
 	default:
-		if meta, ok := e.resources[m.uri]; ok {
-			return meta, nil
+		var found []mcp.Meta
+		single, exact := e.resources[m.uri]
+		if exact {
+			found = append(found, single)
 		}
 		// A completion can name the template itself.
 		literal := m.method == "completion/complete"
-		if !literal && !normal(m.uri) {
-			return nil, errUnknownEntry
-		}
-		// A template can match another spelling of a single resource, whose
-		// policy a handler would then not get.
-		for address := range e.resources {
-			if !literal && bare(address) == bare(m.uri) {
+		if !exact && !literal {
+			if !normal(m.uri) {
 				return nil, errUnknownEntry
 			}
-		}
-		var found []*mcp.ResourceTemplate
-		for _, t := range e.templates {
-			if literal && t.URITemplate == m.uri || matches(t.URITemplate, m.uri) {
-				found = append(found, t)
+			// A template can match another spelling of a single resource,
+			// whose policy a handler would then not get.
+			for address := range e.resources {
+				if bare(address) == bare(m.uri) {
+					return nil, errUnknownEntry
+				}
 			}
 		}
-		// With several templates it is not known which one the server uses.
-		if len(found) == 1 {
-			return found[0].Meta, nil
+		for _, t := range e.templates {
+			if literal && t.URITemplate == m.uri || matches(t.URITemplate, m.uri) {
+				found = append(found, t.Meta)
+			}
+		}
+		if len(found) > 0 {
+			return found, nil
 		}
 	}
 	return nil, errUnknownEntry

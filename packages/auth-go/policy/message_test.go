@@ -1,6 +1,9 @@
 package policy
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestParse(t *testing.T) {
 	t.Parallel()
@@ -17,6 +20,7 @@ func TestParse(t *testing.T) {
 		`{"method":"tools/call","params":{"name":"a","arguments":{"t":1,"t":2}}}`,
 		`{"method":1}`,
 		`{"method":"ping"} {}`,
+		`{"a":` + strings.Repeat("[", 64) + strings.Repeat("]", 64) + `}`,
 		``,
 	} {
 		if _, err := parse([]byte(bad)); err == nil {

@@ -229,7 +229,7 @@ class ZitadelTokenClient:
         expires = body.get("expires_in")
         try:
             seconds = None if expires is None else float(expires)
-        except (ValueError, TypeError):
+        except (ValueError, TypeError, OverflowError):
             seconds = None
         if seconds is not None and not -1e15 < seconds < 1e15:
             seconds = None

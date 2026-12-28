@@ -130,7 +130,7 @@ The first caller with a token claims a session that was opened without one, so t
 
 The server factory chose the server of the session before the login, so do not choose it by caller. At most 1000 sessions that were opened without a token can be open. The next one closes the one that was used longest ago, which then gets 404. A session with no request for 30 minutes closes. To change the time, set `SessionTimeout` with `policy.WithStreamableHTTPOptions`.
 
-A request with an `Origin` header must come from the origin of the resource address. To accept a web page of another origin, use `policy.WithAllowedOrigins("https://app.example.com")`. The server answers the preflight request for an accepted origin, with the headers that an MCP client sends. All other origins get 403. A `Host` header that does not match the resource address gets 421. `policy.WithHosts` changes the accepted hosts.
+A request with an `Origin` header must come from the origin of the resource address. To accept a web page of another origin, use `policy.WithAllowedOrigins("https://app.example.com")`. The server answers the preflight request for an accepted origin, with the headers that an MCP client sends. All other origins get 403. A `Host` header that does not match the resource address gets 421. `policy.WithHosts` changes the accepted hosts. A host is named with its port, which can be left out only when it is the default port. A resource is also under the rules of every template that matches it, and all of them must pass.
 
 ## Try it
 

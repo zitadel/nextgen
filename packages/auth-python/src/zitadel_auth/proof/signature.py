@@ -242,7 +242,7 @@ class ZitadelHttpSignatureChecker:
             raise _invalid()
         now = self._clock.now()
         created = params.get("created", "")
-        if not re.fullmatch(r"-?[0-9]{1,18}(\.[0-9]+)?", created) or not (
+        if not re.fullmatch(r"[0-9]{1,18}", created) or not (
             abs(now - float(created)) <= self._max_age
         ):
             raise _invalid()
