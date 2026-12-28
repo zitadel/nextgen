@@ -20,6 +20,39 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 use url::Url;
 
+/// The finite number that JavaScript's `Number()` reads from a value, as in the Node library.
+fn number(value: &Value) -> Option<f64> {
+    let found = match value {
+        Value::Null => Some(0.0),
+        Value::Bool(flag) => Some(f64::from(u8::from(*flag))),
+        Value::Number(number) => number.as_f64(),
+        Value::String(text) => number_text(text.trim()),
+        Value::Array(list) => match list.as_slice() {
+            [] | [Value::Null] => Some(0.0),
+            [Value::Bool(_)] => None,
+            [one] => number(one),
+            _ => None,
+        },
+        Value::Object(_) => None,
+    };
+    found.filter(|n| n.is_finite())
+}
+
+fn number_text(text: &str) -> Option<f64> {
+    if text.is_empty() {
+        return Some(0.0);
+    }
+    for (prefix, radix) in [("0x", 16), ("0o", 8), ("0b", 2)] {
+        let head = text.get(..2).filter(|h| h.eq_ignore_ascii_case(prefix));
+        if head.is_some() {
+            let digits = text.get(2..).filter(|d| !d.starts_with('+'))?;
+            #[allow(clippy::cast_precision_loss)]
+            return u64::from_str_radix(digits, radix).ok().map(|n| n as f64);
+        }
+    }
+    text.parse().ok()
+}
+
 /// The form fields of one grant.
 #[async_trait]
 pub trait ZitadelGrant: Send + Sync {
@@ -337,20 +370,12 @@ impl ZitadelTokenSet {
                     ZitadelAuthError::token_invalid("token_type")
                 }
             })?;
-        // An answer without a lifetime gives a token that does not expire here.
-        let life = match body.get("expires_in").filter(|v| !v.is_null()) {
-            Some(Value::String(text)) => text.trim().parse::<f64>().ok(),
-            Some(value) => Some(
-                value
-                    .as_f64()
-                    .ok_or_else(|| ZitadelAuthError::server_refused(None, None))?,
-            ),
-            None => None,
-        };
-        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-        let expires_at = life
-            .filter(|l| l.is_finite() && *l > 0.0)
-            .map_or(0, |l| now.saturating_add(l as u64));
+        // An answer without a lifetime gives a token without a known end, which is 0.
+        #[allow(clippy::cast_possible_truncation)]
+        let expires_at = body
+            .get("expires_in")
+            .and_then(number)
+            .map_or(0, |life| now.saturating_add_signed(life as i64).max(1));
         let mut set = Self::new(ZitadelAccessToken::new(access), expires_at);
         set.refresh_token = text("refresh_token").map(ZitadelRefreshToken::new);
         set.id_token = text("id_token").map(ZitadelIdToken::new);

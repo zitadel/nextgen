@@ -288,7 +288,7 @@ function toResponse(
 ): ResponseInterface {
     $status = $e->errorCode->httpStatus();
 
-    return new ZitadelProblem('about:blank', 'authentication failed', $status, code: $e->errorCode)
+    return new ZitadelProblem(null, 'authentication failed', $status, extensions: ['code' => $e->errorCode->value])
         ->toResponse($responses, $streams);
 }
 ```

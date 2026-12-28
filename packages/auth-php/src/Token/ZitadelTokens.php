@@ -8,7 +8,6 @@ use Zitadel\Auth\Credential\ZitadelAccessToken;
 use Zitadel\Auth\Credential\ZitadelCredentialInterface;
 use Zitadel\Auth\Credential\ZitadelRefreshToken;
 use Zitadel\Auth\Credential\ZitadelSecret;
-use Zitadel\Auth\Credential\ZitadelTokenRequest;
 use Zitadel\Auth\Dialect\ZitadelDialectInterface;
 use Zitadel\Auth\Dialect\ZitadelV4Dialect;
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
@@ -17,10 +16,13 @@ use Zitadel\Auth\Failure\ZitadelServerRefusedException;
 use Zitadel\Auth\Failure\ZitadelTokenInvalidException;
 use Zitadel\Auth\Grant\ZitadelAssertionGrant;
 use Zitadel\Auth\Grant\ZitadelRefreshGrant;
+use Zitadel\Auth\Grant\ZitadelRevocation;
 use Zitadel\Auth\Grant\ZitadelServiceGrant;
 use Zitadel\Auth\Grant\ZitadelTokenClient;
 use Zitadel\Auth\Grant\ZitadelTokenRenewer;
 use Zitadel\Auth\Grant\ZitadelTokenSet;
+use Zitadel\Auth\Identifier\ZitadelClientId;
+use Zitadel\Auth\Identifier\ZitadelProjectId;
 use Zitadel\Auth\Identifier\ZitadelResourceUrl;
 use Zitadel\Auth\Identifier\ZitadelScope;
 use Zitadel\Auth\Identifier\ZitadelUserId;
@@ -49,6 +51,7 @@ final readonly class ZitadelTokens
         private array $secrets = [],
         private ?ZitadelProofSenderInterface $proof = null,
         private ZitadelDialectInterface $dialect = new ZitadelV4Dialect(),
+        private ?ZitadelClientId $clientId = null,
     ) {}
 
     /**
@@ -142,46 +145,64 @@ final readonly class ZitadelTokens
         };
     }
 
-    /** Revokes a refresh token at the server (RFC 7009). */
-    public function revoke(#[\SensitiveParameter] ZitadelRefreshToken $token): void
+    /** Revokes a refresh or an access token at the server (RFC 7009). */
+    public function revoke(#[\SensitiveParameter] ZitadelRefreshToken|ZitadelAccessToken $token): void
     {
-        $this->client->revoke($token->reveal(), 'refresh_token');
+        new ZitadelRevocation($this->client)->revoke($token);
     }
 
     /**
-     * Tokens without a user for another client than the application (client credentials).
+     * Tokens without a user (client credentials), for the application or, with `credential`, for
+     * another client. The tokens of a credential stay in the source and are not shared.
      *
      * @param list<ZitadelScope> $scopes
+     * @param list<ZitadelProjectId> $projects ZITADEL v4 projects that the token is for
      */
     public function service(
-        ZitadelCredentialInterface $credential,
+        ?ZitadelCredentialInterface $credential = null,
         array $scopes = [],
         ?ZitadelResourceUrl $resource = null,
+        array $projects = [],
     ): ZitadelServiceTokenSource {
-        $client = $this->client->withCredential($credential);
+        $scopes = $this->wanted($scopes, $projects);
         $grant = new ZitadelServiceGrant($scopes, $resource);
-        $id = $credential->authenticate(new ZitadelTokenRequest($this->discovery->metadata()->endpoint('token_endpoint'), []))
-            ->parameters['client_id'] ?? null;
-        $id = is_string($id) ? $id : null;
+        if ($credential !== null || $this->clientId === null) {
+            $client = $credential === null ? $this->client : $this->client->withCredential($credential);
 
-        // Without the name of the client the token cannot be told apart in a shared cache.
-        return $id === null
-            ? new ZitadelServiceTokenSource($client, $grant, $this->services->clock, proof: $this->proof)
-            : ZitadelServiceTokenSource::cached($client, $grant, $this->services, $this->secrets, $id, $this->proof);
+            return new ZitadelServiceTokenSource($client, $grant, $this->services->clock, proof: $this->proof);
+        }
+
+        return ZitadelServiceTokenSource::cached($this->client, $grant, $this->services, $this->secrets, $this->clientId->value, $scopes, $resource, $this->proof);
     }
 
     /**
      * Tokens for a service account that signs assertions (RFC 7523).
      *
      * @param list<ZitadelScope> $scopes
+     * @param ZitadelResourceUrl|null $resource tells the cached tokens of APIs apart
+     * @param list<ZitadelProjectId> $projects ZITADEL v4 projects that the token is for
      */
-    public function assertion(string $subject, ZitadelSignerInterface $signer, array $scopes = []): ZitadelServiceTokenSource
+    public function assertion(
+        string $subject,
+        ZitadelSignerInterface $signer,
+        array $scopes = [],
+        ?ZitadelResourceUrl $resource = null,
+        array $projects = [],
+    ): ZitadelServiceTokenSource {
+        $scopes = $this->wanted($scopes, $projects);
+        $grant = new ZitadelAssertionGrant($signer, new ZitadelUserId($subject), $this->discovery->metadata()->issuer, $this->services->clock, $scopes);
+        $owner = 'assertion:' . $subject . ':' . ($signer->publicKey()->keyId->value ?? '');
+
+        return ZitadelServiceTokenSource::cached($this->client, $grant, $this->services, $this->secrets, $owner, $scopes, $resource, $this->proof);
+    }
+
+    /**
+     * @param list<ZitadelScope> $scopes
+     * @param list<ZitadelProjectId> $projects
+     * @return list<ZitadelScope>
+     */
+    private function wanted(array $scopes, array $projects): array
     {
-        return new ZitadelServiceTokenSource(
-            $this->client,
-            new ZitadelAssertionGrant($signer, new ZitadelUserId($subject), $this->discovery->metadata()->issuer, $this->services->clock, $scopes),
-            $this->services->clock,
-            proof: $this->proof,
-        );
+        return $projects === [] ? $scopes : [...$scopes, ...$this->dialect->scopes(null, null, $projects)];
     }
 }
