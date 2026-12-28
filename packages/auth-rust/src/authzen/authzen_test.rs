@@ -212,6 +212,10 @@ mod evaluate {
             ZitadelIdEncoding::OpenFga.encode(id),
             "https%3A//a.test/x%20%231"
         );
+        assert_eq!(
+            ZitadelIdEncoding::OpenFga.encode("\u{feff}\u{85}"),
+            "%EF%BB%BF\u{85}"
+        );
     }
 }
 

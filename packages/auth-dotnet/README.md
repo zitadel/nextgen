@@ -5,7 +5,8 @@ Authentication for .NET 10: web login, sessions, logout, route guards, API prote
 | Package | What it is |
 | --- | --- |
 | `Zitadel.Auth` | The library. No NuGet dependency. |
-| `Zitadel.Auth.AspNetCore` | Middleware, endpoint guards, the authentication scheme and the MCP server adapter |
+| `Zitadel.Auth.AspNetCore` | Middleware, endpoint guards and the authentication scheme |
+| `Zitadel.Auth.AspNetCore.Mcp` | The MCP server adapter for ASP.NET Core |
 | `Zitadel.Auth.Mcp` | The MCP endpoint, the MCP client and the rules, on `ModelContextProtocol.Core` |
 
 ## Quick start

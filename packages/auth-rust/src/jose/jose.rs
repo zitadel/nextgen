@@ -199,11 +199,22 @@ impl ZitadelPublicKey {
         })
     }
 
-    /// True when a signature of `algorithm` can be checked with this key.
+    /// True when a signature of `algorithm` can be checked with this key. A key that names
+    /// no algorithm has one, so an RSA key is `RS256` only.
     pub(crate) fn allows(&self, algorithm: &str) -> bool {
-        if self.algorithm.as_deref().is_some_and(|a| a != algorithm) {
-            return false;
+        self.algorithm() == algorithm && self.fits(algorithm)
+    }
+
+    /// Takes the algorithm that a proof names in its header, where the key names none.
+    pub(crate) fn for_algorithm(mut self, algorithm: Option<&str>) -> Self {
+        if let Some(algorithm) = algorithm.filter(|a| self.fits(a)) {
+            self.algorithm = Some(algorithm.to_owned());
         }
+        self
+    }
+
+    /// True for an algorithm of the type of this key.
+    fn fits(&self, algorithm: &str) -> bool {
         matches!(
             (&self.material, algorithm),
             (Material::Rsa(_), "RS256" | "PS256")
@@ -376,7 +387,7 @@ impl ZitadelPemSigner {
     /// # Errors
     /// `config_invalid` when the key cannot sign with it.
     pub fn with_algorithm(mut self, algorithm: &str) -> Result<Self> {
-        if !self.public.allows(algorithm) {
+        if !self.public.fits(algorithm) {
             return Err(ZitadelAuthError::config_invalid("algorithm"));
         }
         self.public.algorithm = Some(algorithm.to_owned());
@@ -653,6 +664,22 @@ impl ZitadelJwt {
             .ok_or_else(|| ZitadelAuthError::token_invalid("algorithm"))?
             .verify(key, self.signed.as_bytes(), &self.signature)?;
         Ok(&self.claims)
+    }
+
+    /// Checks the signature with the keys that the header can mean.
+    pub(crate) fn verify_any(
+        &self,
+        keys: &[ZitadelPublicKey],
+        algorithms: &[Arc<dyn ZitadelAlgorithm>],
+    ) -> Result<&ZitadelClaims> {
+        let mut outcome = Err(ZitadelAuthError::token_invalid("unknown key"));
+        for key in keys {
+            outcome = self.verify(key, algorithms);
+            if outcome.is_ok() {
+                break;
+            }
+        }
+        outcome
     }
 
     /// Signs claims. `header` adds members next to `alg` and `kid`.

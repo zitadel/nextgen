@@ -7,6 +7,7 @@ import com.zitadel.auth.failure.ZitadelAuthException;
 import com.zitadel.auth.failure.ZitadelErrorCode;
 import com.zitadel.auth.internal.Bytes;
 import com.zitadel.auth.internal.Json;
+import com.zitadel.auth.internal.Warnings;
 import com.zitadel.auth.port.ZitadelHttpResponse;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -71,7 +72,7 @@ final class ListFilter {
         }
         String type = response.header("content-type");
         type = type == null ? "" : type.split(";", 2)[0].strip().toLowerCase(Locale.ROOT);
-        String text = response.text();
+        String text = withoutMark(response.text());
         if (type.equals("text/event-stream")) {
             StringBuilder out = new StringBuilder();
             for (String event : text.replaceAll("\r\n?", "\n").split("\n\n")) {
@@ -88,11 +89,16 @@ final class ListFilter {
         return response.withBody(Bytes.utf8(out == null ? text : out));
     }
 
+    /** The text without a byte order mark, which a client drops before it reads. */
+    static String withoutMark(String text) {
+        return text.startsWith("\ufeff") ? text.substring(1) : text;
+    }
+
     private static boolean isData(String line) {
         return line.equals("data") || line.startsWith("data:");
     }
 
-    private String event(String event, Message.Listing listing, ZitadelPrincipal principal, Object id) {
+    String event(String event, Message.Listing listing, ZitadelPrincipal principal, Object id) {
         List<String> lines = List.of(event.split("\n", -1));
         String data = String.join("\n", lines.stream().filter(ListFilter::isData)
                 .map(l -> l.length() <= 5 ? "" : l.substring(5).replaceFirst("^ ", "")).toList());
@@ -120,7 +126,7 @@ final class ListFilter {
         try {
             Object parsed;
             try {
-                parsed = Json.parse(json);
+                parsed = Json.parseAnswer(json);
             } catch (IllegalArgumentException e) {
                 if (listing == null) {
                     return unreadable;
@@ -186,6 +192,7 @@ final class ListFilter {
             answer.put("result", out);
             return Json.write(answer);
         } catch (RuntimeException e) {
+            Warnings.warn(e);
             return error(current, -32603).text();
         }
     }

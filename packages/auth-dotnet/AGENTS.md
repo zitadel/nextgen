@@ -14,6 +14,7 @@ Run them from this directory.
 ## Rules
 
 - `src/Zitadel.Auth` has no NuGet dependency. Only `src/Zitadel.Auth.Mcp` uses the MCP SDK.
+- `src/Zitadel.Auth.AspNetCore` does not reference it; the ASP.NET Core MCP adapter is its own package.
 - Cryptography is what .NET has. Anything else is plugged in through `IZitadelAlgorithm` and `IZitadelSigner`.
 - Public names start with `Zitadel`; they are listed in `../auth-testdata/parity.json`.
 - Every vector case that a test runs is recorded with `Ran`; the parity check fails on a missing one.
