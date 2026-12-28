@@ -194,6 +194,8 @@ match client.connect("https://mcp.example.com/mcp", "ada").await {
 
 At the redirect address call `client.finish(&parts, "ada")`. The client reaches public addresses only, and it sends a token only to the server that the token belongs to. `connect_service` uses client credentials and needs a secret or a signed key.
 
+If you set your own `http_client` or call `with_client`, the MCP client checks the name before the call, but your transport connects on its own. It must check the address that it connects to, and it must not follow redirects.
+
 The client uses the client ID and credential of the application only at the MCP server origins of `app_client_servers`, which is empty by default. An entry is an `https` origin, or an `http` origin of `localhost`, `127.0.0.1` or `[::1]`. For another server, add a `registration`.
 
 Without `.store(..)` tokens stay in memory and are lost on restart. A shared store must pass `testkit::test_token_store`. Stored values are sealed with the secrets of the web login (`ZITADEL_SECRET`). A store of your own needs them, and without them the client refuses with `config_invalid`.

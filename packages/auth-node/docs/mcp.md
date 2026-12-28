@@ -199,4 +199,4 @@ Without a `store`, tokens stay in the memory of the process. A store of your own
 
 The server names scopes in its metadata and in its challenges. The client drops the reserved `urn:zitadel:`, `team:` and `idp:` ones, which give access to ZITADEL and to other projects, or choose the team and the login. If you set `serverScopes`, the client takes only the listed scopes from a server, also a reserved one, and an empty list takes none. The option does not limit `scopes`. The library does not check the audience of the token that the login server gives.
 
-The client refuses private network addresses. `allowedPrivateHosts` of the auth options lists exceptions. If you set your own `fetch`, the client checks the name before the call only.
+The client refuses private network addresses. `allowedPrivateHosts` of the auth options lists exceptions. If you set your own `fetch`, the MCP client checks the name before the call, but your transport connects on its own. It must check the address that it connects to, and it must not follow redirects.

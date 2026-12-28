@@ -672,7 +672,8 @@ impl<C> ZitadelMcpClient<C>
 where
     C: StreamableHttpClient + Sync,
 {
-    /// Another streaming client.
+    /// Another streaming client. It connects on its own, so it must check the address that it
+    /// connects to and follow no redirect.
     #[must_use]
     pub fn with_client(auth: &ZitadelAuth, client: C) -> Self {
         let allowed: Arc<[String]> = auth.private_hosts().into();

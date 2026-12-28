@@ -122,7 +122,7 @@ A call without a token throws a `ZitadelAuthException` with a `loginUrl()`. Call
 
 The client drops the reserved `urn:zitadel:`, `team:` and `idp:` scopes that a server names. If you set `serverScopes`, the client takes only the listed scopes from a server. The option does not limit `scopes`.
 
-The client refuses private network addresses. The `allowedPrivateHosts` option of `ZitadelAuth` lists exceptions.
+The client refuses private network addresses. The `allowedPrivateHosts` option of `ZitadelAuth` lists exceptions. If you set your own `http`, the MCP client checks the name before the call, but your transport connects on its own. It must check the address that it connects to, and it must not follow redirects.
 
 ## Limits
 

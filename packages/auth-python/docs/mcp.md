@@ -188,6 +188,8 @@ async with mcp_http_client(send) as http:
 
 `app_client_servers` lists the origins of the servers that get the client ID and credential of the application. Without it the default registration applies to no server. It does not limit `registrations`. The error `login_required` holds the address of the login page; finish the login in the callback with `client.finish`. A program without a user calls `client.connect_service`. The adapter reads each answer whole, so it opens no `GET` stream and `subscriptions/listen` does not work through it.
 
+If you set your own `transport`, the MCP client checks the name before the call, but your transport connects on its own. It must check the address that it connects to, and it must not follow redirects.
+
 ## Scopes that a server asks for
 
 The server names the scopes that the client asks for. By default the client takes no reserved scope from a server: `urn:zitadel:`, `team:` and `idp:`. `server_scopes` limits a server to the listed scopes, and a listed reserved scope is then taken too. `scopes` adds your own. The client does not check the audience of the token it receives; use `allowed_issuers` to limit the login servers.

@@ -70,6 +70,10 @@ public record ZitadelAuthOptions(ZitadelHttp http, Duration timeout, ZitadelCloc
         private List<ZitadelPublicKey> signingKeys;
         private List<String> allowedPrivateHosts;
 
+        /**
+         * The MCP client checks a name before it calls your transport, so the transport must check the address
+         * that it connects to and follow no redirect.
+         */
         public Builder http(ZitadelHttp v) { http = v; return this; }
         public Builder timeout(Duration v) { timeout = v; return this; }
         public Builder clock(ZitadelClock v) { clock = v; return this; }
