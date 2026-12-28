@@ -54,6 +54,7 @@ function dpopProof(
     header?: Record<string, unknown>;
     key?: KeyObject;
     signature?: string;
+    prefix?: string;
   } = {},
 ): string {
   const header = {
@@ -71,7 +72,7 @@ function dpopProof(
     ...how.claims,
   };
   const input = [header, claims]
-    .map((part) => Buffer.from(JSON.stringify(part)).toString("base64url"))
+    .map((part) => Buffer.from(`${how.prefix ?? ""}${JSON.stringify(part)}`).toString("base64url"))
     .join(".");
   const key = how.key ?? vectorPair.privateKey;
   const signature =
@@ -482,6 +483,16 @@ const file = {
       proof:
         "eyJhbGciOiJFZERTQSIsInR5cCI6ImRwb3Arand0IiwiandrIjp7Imt0eSI6Ik9LUCIsImNydiI6IkVkMjU1MTkiLCJ4IjoicnBGcHllQ3QybFpHQUZyOEdLYWJKLUNBVmZpUEpMajNOdjd0OFhDNXZGcyJ9fQ.eyJqdGkiOiJkTmtJVTBrLTNFTEgzSHFyWUMtTVp3IiwiaHRtIjoiUE9TVCIsImh0dSI6Imh0dHBzOi8vYXBpLmV4YW1wbGUuY29tL21jcCIsImlhdCI6MTc5NzkxODk4NCwiYXRoIjoiU1dQQ3VpT19MbGExWmZoeTBSSDg3TEp6dWVPQVB2T0RVeHBja2hsX2tsMCJ9.0feNVp-ltyzK5gijfgN9OoUCQd3Gnkz_2ksUP78g0XCm8HrB3Uxa8r4GkiTMzESz0xLkJA893i7OTJLupPEyDQ",
       result: "ok",
+    },
+    {
+      name: "byte order mark before the claims",
+      now: 1700000000,
+      method: "GET",
+      url: "https://api.example.com/orders",
+      token: "at-1.example.token",
+      jkt: vectorJkt,
+      proof: dpopProof({ prefix: "\uFEFF" }),
+      result: "invalid_dpop_proof",
     },
   ],
   description:

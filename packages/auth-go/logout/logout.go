@@ -288,9 +288,8 @@ func (b *backChannelReceiver) receive(ctx context.Context, w http.ResponseWriter
 	if err != nil {
 		return err
 	}
-	// ZITADEL v4 sends the type JWT.
-	if typ := token.Header.String("typ"); typ != "" && !strings.EqualFold(typ, "JWT") && !strings.EqualFold(typ, "logout+jwt") {
-		return invalid
+	if err := token.CheckHeader(b.parts.Algorithms); err != nil {
+		return err
 	}
 	keys, err := b.parts.Keys(ctx)
 	if err != nil {
@@ -308,6 +307,17 @@ func (b *backChannelReceiver) receive(ctx context.Context, w http.ResponseWriter
 		return err
 	}
 	c := token.Claims
+	now := b.parts.Services.Clock()
+	if err := c.CheckTime(now, b.parts.Leeway); err != nil {
+		return err
+	}
+	// ZITADEL v4 sends the type JWT.
+	typ, hasType := token.Header["typ"]
+	name, text := typ.(string)
+	name = strings.TrimPrefix(strings.ToLower(name), "application/")
+	if hasType && (!text || name != "jwt" && name != "logout+jwt") {
+		return invalid
+	}
 	events, _ := c["events"].(map[string]any)
 	_, isLogout := events[logoutEvent].(map[string]any)
 	_, hasNonce := c["nonce"]
@@ -318,17 +328,13 @@ func (b *backChannelReceiver) receive(ctx context.Context, w http.ResponseWriter
 		!isLogout || hasNonce || !hasIssuedAt || !hasExpiry || jti == "" || (sub == "" && sid == "") {
 		return invalid
 	}
-	now := b.parts.Services.Clock()
-	if err := c.CheckTime(now, b.parts.Leeway); err != nil {
-		return err
-	}
 	// The message counts as used only after the sessions ended, so that the
 	// server can send it again after a failure.
 	sum := sha256.Sum256([]byte(jti))
 	if _, seen, err := b.parts.Services.Cache.Get(ctx, "zitadel:replay:logout:"+base64.RawURLEncoding.EncodeToString(sum[:])); err != nil {
 		return fail.StoreUnavailable(err)
 	} else if seen {
-		return invalid
+		return failure.New(failure.CodeProofRepeated)
 	}
 	target := ZitadelLogoutTarget{UserID: identifier.ZitadelUserID(sub), ServerSessionID: identifier.ZitadelServerSessionID(sid)}
 	err = target.end(ctx, b.index)
@@ -342,7 +348,7 @@ func (b *backChannelReceiver) receive(ctx context.Context, w http.ResponseWriter
 		return err
 	}
 	if !first {
-		return invalid
+		return failure.New(failure.CodeProofRepeated)
 	}
 	return nil
 }

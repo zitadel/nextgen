@@ -11,6 +11,9 @@ use sha2::Sha256;
 use std::sync::Arc;
 use std::time::Duration;
 
+/// The clock difference that the times of an encrypted token can have.
+const LEEWAY: u64 = 60;
+
 /// The header of the signature.
 pub const SIGNATURE_HEADER: &str = "ZITADEL-Signature";
 
@@ -153,11 +156,12 @@ impl ZitadelWebhookVerifier {
             .as_ref()
             .ok_or_else(ZitadelAuthError::webhook_invalid)?;
         let invalid = |_| ZitadelAuthError::webhook_invalid();
-        let plain = decrypter
-            .decrypt(body.trim_ascii())
-            .await
-            .map_err(invalid)?;
+        if body.trim_ascii().len() != body.len() {
+            return Err(ZitadelAuthError::webhook_invalid());
+        }
+        let plain = decrypter.decrypt(body).await.map_err(invalid)?;
         let jwt = ZitadelJwt::parse(&String::from_utf8_lossy(&plain)).map_err(invalid)?;
+        jwt.accepted(&self.algorithms).map_err(invalid)?;
         let key = keys
             .matching(jwt.header("kid"), jwt.header("alg").unwrap_or_default())
             .await
@@ -167,6 +171,8 @@ impl ZitadelWebhookVerifier {
                 other => other,
             })?;
         let claims = jwt.verify_any(&key, &self.algorithms).map_err(invalid)?;
+        let now = crate::port::unix_seconds(self.clock.now());
+        claims.check_present_time(now, LEEWAY).map_err(invalid)?;
         serde_json::to_vec(claims.as_map())
             .map(Bytes::from)
             .map_err(|_| ZitadelAuthError::webhook_invalid())

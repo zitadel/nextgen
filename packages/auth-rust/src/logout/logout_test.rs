@@ -307,6 +307,43 @@ mod back_channel {
         receiver.receive(post(body)).await.status().as_u16()
     }
 
+    async fn typed(header: serde_json::Value) -> u16 {
+        let (app, receiver) = logged_in().await;
+        let claims = serde_json::json!({
+            "iss": ZitadelFakeIssuer::ISSUER, "aud": "client", "sid": "sid-ada", "jti": "typed",
+            "iat": NOW, "exp": NOW + 60,
+            "events": {"http://schemas.openid.net/event/backchannel-logout": {}}
+        });
+        let signer = app.issuer.signer.as_ref();
+        let token = ZitadelJwt::sign(signer, header, &claims).await.unwrap();
+        status(&receiver, &token).await
+    }
+
+    #[tokio::test]
+    async fn the_media_type_of_a_logout_token_is_accepted() {
+        let (app, receiver) = logged_in().await;
+        let claims = serde_json::json!({
+            "iss": ZitadelFakeIssuer::ISSUER, "aud": "client", "sid": "sid-ada", "jti": "media",
+            "iat": NOW, "exp": NOW + 60,
+            "events": {"http://schemas.openid.net/event/backchannel-logout": {}}
+        });
+        let token = app.issuer.sign("application/logout+jwt", &claims).await;
+
+        assert_eq!(status(&receiver, &token).await, 200);
+    }
+
+    #[tokio::test]
+    async fn a_type_that_is_null_is_refused() {
+        let status = typed(serde_json::json!({"typ": null})).await;
+
+        assert_eq!(status, 400);
+    }
+
+    #[tokio::test]
+    async fn a_logout_token_without_a_type_is_accepted() {
+        assert_eq!(typed(serde_json::json!({})).await, 200);
+    }
+
     #[tokio::test]
     async fn an_access_token_is_refused() {
         let (app, receiver) = logged_in().await;

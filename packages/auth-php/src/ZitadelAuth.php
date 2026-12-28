@@ -438,7 +438,7 @@ final class ZitadelAuth
         array $callers = [ZitadelPrincipalKind::User],
         ?ZitadelTokenVerifierInterface $verifier = null,
         ?ZitadelIssuer $issuer = null,
-        string $tokenType = 'at+jwt',
+        ?string $tokenType = null,
         bool $problemDetails = false,
         array $proofs = [],
     ): ZitadelProtectedResource {

@@ -45,7 +45,7 @@ const senderKeys: Readonly<Record<string, readonly [string, string]>> = {
 };
 
 const encoder = new TextEncoder();
-const decoder = new TextDecoder("utf-8", { fatal: true });
+const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
 type ErrorName = "invalid_dpop_proof" | "invalid_token" | "use_dpop_nonce";
 
@@ -198,7 +198,8 @@ export class ZitadelDPoPSender implements ZitadelProofSender {
 
   /**
    * A copy of the request with a `DPoP` header, and with a token also the
-   * `Authorization` header of the DPoP scheme. A token request has no token.
+   * `Authorization` header of the DPoP scheme. Token, introspection and
+   * revocation requests pass no token.
    */
   async prove(
     request: Request,

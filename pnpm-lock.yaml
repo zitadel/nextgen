@@ -2214,9 +2214,6 @@ importers:
       '@hono/node-server':
         specifier: ^2.2.0
         version: 2.2.0(hono@5.0.6)
-      '@modelcontextprotocol/client':
-        specifier: 'catalog:'
-        version: 2.6.0
       '@modelcontextprotocol/server':
         specifier: 'catalog:'
         version: 2.4.0

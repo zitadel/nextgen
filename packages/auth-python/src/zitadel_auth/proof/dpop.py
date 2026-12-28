@@ -8,7 +8,7 @@ import re
 import secrets
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
-from typing import Any
+from typing import Any, TypeGuard
 from urllib.parse import urlsplit
 
 from zitadel_auth.credential.sealer import ZitadelSealer
@@ -250,7 +250,7 @@ class ZitadelDPoPChecker:
         if (
             not isinstance(iat, (int, float))
             or isinstance(iat, bool)
-            or not abs(now - iat) <= self._window
+            or not now - self._window <= iat <= now + self._window
             or not isinstance(jti, str)
             or not jti
             or opened.get("ath") != _sha256(token)
@@ -320,11 +320,19 @@ def read_token(request: Request) -> SentToken:
 
 
 def scheme_checker(checkers: Sequence[ZitadelProofChecker]) -> ZitadelDPoPChecker | None:
-    return next((c for c in checkers if isinstance(c, ZitadelDPoPChecker)), None)
+    return next((c for c in checkers if _is_scheme(c)), None)
+
+
+def _is_scheme(checker: ZitadelProofChecker) -> TypeGuard[ZitadelDPoPChecker]:
+    return (
+        getattr(checker, "binds_key", False) is True
+        and hasattr(checker, "allow_bearer")
+        and hasattr(checker, "algorithms")
+    )
 
 
 def allows_bearer(checkers: Sequence[ZitadelProofChecker]) -> bool:
-    return not any(isinstance(c, ZitadelDPoPChecker) and not c.allow_bearer for c in checkers)
+    return not any(_is_scheme(c) and not c.allow_bearer for c in checkers)
 
 
 def public_request(request: Request, address: str | None) -> Request:
@@ -367,7 +375,7 @@ def check_binding(
             headers.add(name, value)
 
     for checker in checkers:
-        if isinstance(checker, ZitadelDPoPChecker) and scheme != "DPoP":
+        if _is_scheme(checker) and scheme != "DPoP":
             continue
         try:
             collect(checker.check(public_request(request, address), claims))

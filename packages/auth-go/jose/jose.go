@@ -214,16 +214,13 @@ func parsePrivateKey(data []byte) (any, error) {
 	if k, err := x509.ParsePKCS1PrivateKey(block.Bytes); err == nil {
 		return k, nil
 	}
-	if k, err := x509.ParseECPrivateKey(block.Bytes); err == nil {
-		return k, nil
-	}
 	return nil, fail.ConfigInvalid("privateKey")
 }
 
 // ZitadelPEMSigner signs with a PEM key.
 type ZitadelPEMSigner struct{ ZitadelSigner }
 
-// NewPEMSigner reads a PKCS #8, PKCS #1 or SEC 1 private key.
+// NewPEMSigner reads a PKCS #8 or PKCS #1 private key.
 func NewPEMSigner(data []byte, alg string, keyID identifier.ZitadelKeyID) (*ZitadelPEMSigner, error) {
 	key, err := parsePrivateKey(data)
 	if err != nil {
@@ -254,26 +251,26 @@ func (k *ZitadelKeyFileSigner) Subject() string { return k.subject }
 // NewKeyFileSigner reads the content of a key file.
 func NewKeyFileSigner(data []byte) (*ZitadelKeyFileSigner, error) {
 	var file struct {
-		KeyID    string `json:"keyId"`
-		Key      string `json:"key"`
-		UserID   string `json:"userId"`
-		ClientID string `json:"clientId"`
+		KeyID    string  `json:"keyId"`
+		Key      string  `json:"key"`
+		UserID   *string `json:"userId"`
+		ClientID *string `json:"clientId"`
 	}
 	if err := json.Unmarshal(data, &file); err != nil {
 		return nil, fail.ConfigInvalid("keyFile")
 	}
 	subject := file.UserID
-	if subject == "" {
+	if subject == nil {
 		subject = file.ClientID
 	}
-	if subject == "" || file.KeyID == "" {
+	if subject == nil || file.KeyID == "" {
 		return nil, fail.ConfigInvalid("keyFile")
 	}
 	s, err := NewPEMSigner([]byte(file.Key), RS256, identifier.ZitadelKeyID(file.KeyID))
 	if err != nil {
 		return nil, err
 	}
-	return &ZitadelKeyFileSigner{ZitadelSigner: s.ZitadelSigner, subject: subject}, nil
+	return &ZitadelKeyFileSigner{ZitadelSigner: s.ZitadelSigner, subject: *subject}, nil
 }
 
 // OpenKeyFile reads a key file from disk.
@@ -337,7 +334,7 @@ func (d *ZitadelPEMDecrypter) Decrypt(_ context.Context, token []byte) ([]byte, 
 	wrapped, iv, ciphertext, tag := raw[1], raw[2], raw[3], raw[4]
 	// 2. The header. A map keeps the letter case of the names.
 	var header map[string]any
-	if json.Unmarshal(raw[0], &header) != nil {
+	if !utf8.Valid(raw[0]) || json.Unmarshal(raw[0], &header) != nil {
 		return nil, refused
 	}
 	_, critical := header["crit"]
@@ -360,7 +357,7 @@ func (d *ZitadelPEMDecrypter) Decrypt(_ context.Context, token []byte) ([]byte, 
 		return nil, refused
 	}
 	plain, err := gcm.Open(nil, iv, append(ciphertext, tag...), []byte(parts[0]))
-	if err != nil {
+	if err != nil || !utf8.Valid(plain) {
 		return nil, refused
 	}
 	return plain, nil
@@ -378,7 +375,10 @@ func (d *ZitadelPEMDecrypter) contentKey(header map[string]any, wrapped []byte) 
 		if header["alg"] != "ECDH-ES+A256KW" || !ok || epk["kty"] != "EC" || epk["crv"] != "P-256" {
 			return nil, refused
 		}
-		public, ok := jwk.Parse(epk)
+		if _, private := epk["d"]; private {
+			return nil, refused
+		}
+		public, ok := jwk.Parse(map[string]any{"kty": epk["kty"], "crv": epk["crv"], "x": epk["x"], "y": epk["y"]})
 		if !ok {
 			return nil, refused
 		}
@@ -453,13 +453,11 @@ func Thumbprint(key ZitadelPublicKey) (ZitadelThumbprint, error) {
 	if !ok {
 		return "", fail.ConfigInvalid("publicKey")
 	}
-	// A map is written with sorted names, as the standard needs.
-	canonical, err := json.Marshal(members)
+	print, err := jwk.Thumbprint(members)
 	if err != nil {
 		return "", fail.ConfigInvalid("publicKey", failure.Cause(err))
 	}
-	sum := sha256.Sum256(canonical)
-	return ZitadelThumbprint(base64.RawURLEncoding.EncodeToString(sum[:])), nil
+	return ZitadelThumbprint(print), nil
 }
 
 // ZitadelClaims is the content of a checked token.
@@ -504,16 +502,21 @@ const maxSeconds = 1e15
 func (c ZitadelClaims) Time(name string) (time.Time, bool) {
 	switch v := c[name].(type) {
 	case float64:
-		return time.Unix(int64(v), 0), math.Abs(v) < maxSeconds
+		return numericDate(v), math.Abs(v) < maxSeconds
 	case int64:
 		return time.Unix(v, 0), true
 	case int:
 		return time.Unix(int64(v), 0), true
 	case json.Number:
 		n, err := v.Float64()
-		return time.Unix(int64(n), 0), err == nil && math.Abs(n) < maxSeconds
+		return numericDate(n), err == nil && math.Abs(n) < maxSeconds
 	}
 	return time.Time{}, false
+}
+
+func numericDate(seconds float64) time.Time {
+	whole, fraction := math.Modf(seconds)
+	return time.Unix(int64(whole), int64(fraction*float64(time.Second)))
 }
 
 // ZitadelJWT is a parsed token in compact form (RFC 7519). Its claims are not
@@ -525,14 +528,16 @@ type ZitadelJWT struct {
 	signature []byte
 }
 
-// Sign creates a compact JWT. The header gets alg and kid from the signer.
+// Sign creates a compact JWT of the type JWT, unless the header names another
+// type. The header gets alg and kid from the signer.
 func Sign(ctx context.Context, signer ZitadelSigner, header, claims map[string]any) (string, error) {
 	public := signer.PublicKey()
-	h := map[string]any{"alg": public.Algorithm}
+	h := map[string]any{"typ": "JWT"}
+	maps.Copy(h, header)
+	h["alg"] = public.Algorithm
 	if public.KeyID != "" {
 		h["kid"] = string(public.KeyID)
 	}
-	maps.Copy(h, header)
 	head, err := json.Marshal(h)
 	if err != nil {
 		return "", fail.ConfigInvalid("header", failure.Cause(err))
@@ -574,32 +579,62 @@ func Parse(token string) (ZitadelJWT, error) {
 	return t, nil
 }
 
-// Verify checks the signature with one of the algorithms. It refuses none,
-// shared-secret algorithms and critical header extensions.
-func (t ZitadelJWT) Verify(key ZitadelPublicKey, algorithms []ZitadelAlgorithm) error {
-	if _, critical := t.Header["crit"]; !critical {
-		for _, a := range algorithms {
-			name := a.Name()
-			if name != t.Header.String("alg") || name == "none" || strings.HasPrefix(name, "HS") {
-				continue
-			}
-			if err := a.Verify(key, []byte(t.signed), t.signature); err != nil {
-				return failure.New(failure.CodeTokenInvalid, failure.Cause(err))
-			}
-			return nil
+func (t ZitadelJWT) algorithm(algorithms []ZitadelAlgorithm) (ZitadelAlgorithm, bool) {
+	if _, critical := t.Header["crit"]; critical {
+		return nil, false
+	}
+	for _, a := range algorithms {
+		name := a.Name()
+		if name == t.Header.String("alg") && name != "none" && !strings.HasPrefix(name, "HS") {
+			return a, true
 		}
 	}
-	return failure.New(failure.CodeTokenInvalid)
+	return nil, false
+}
+
+// CheckHeader refuses an algorithm that is not accepted and a critical header
+// extension. Use it before the keys are read.
+func (t ZitadelJWT) CheckHeader(algorithms []ZitadelAlgorithm) error {
+	if _, ok := t.algorithm(algorithms); !ok {
+		return failure.New(failure.CodeTokenInvalid)
+	}
+	return nil
+}
+
+// Verify checks the signature with one of the algorithms. It refuses none,
+// shared-secret algorithms, critical header extensions and a key with another
+// key ID than the token names.
+func (t ZitadelJWT) Verify(key ZitadelPublicKey, algorithms []ZitadelAlgorithm) error {
+	a, ok := t.algorithm(algorithms)
+	kid, named := t.Header["kid"].(string)
+	if !ok || named && key.KeyID != "" && string(key.KeyID) != kid {
+		return failure.New(failure.CodeTokenInvalid)
+	}
+	if err := a.Verify(key, []byte(t.signed), t.signature); err != nil {
+		return failure.New(failure.CodeTokenInvalid, failure.Cause(err))
+	}
+	return nil
 }
 
 // CheckTime checks exp, which is required, nbf and iat, with a leeway.
 func (c ZitadelClaims) CheckTime(now time.Time, leeway time.Duration) error {
-	exp, ok := c.Time("exp")
-	if !ok {
+	if _, found := c["exp"]; !found {
 		return failure.New(failure.CodeTokenInvalid)
 	}
-	if !now.Before(exp.Add(leeway)) {
-		return failure.New(failure.CodeTokenExpired)
+	return c.CheckOptionalTime(now, leeway)
+}
+
+// CheckOptionalTime checks those of exp, nbf and iat that are present, with a
+// leeway.
+func (c ZitadelClaims) CheckOptionalTime(now time.Time, leeway time.Duration) error {
+	if _, found := c["exp"]; found {
+		exp, ok := c.Time("exp")
+		if !ok {
+			return failure.New(failure.CodeTokenInvalid)
+		}
+		if !now.Before(exp.Add(leeway)) {
+			return failure.New(failure.CodeTokenExpired)
+		}
 	}
 	for _, name := range []string{"nbf", "iat"} {
 		at, ok := c.Time(name)

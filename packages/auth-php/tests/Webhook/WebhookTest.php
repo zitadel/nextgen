@@ -6,9 +6,11 @@ namespace Zitadel\Auth\Tests\Webhook;
 
 use Nyholm\Psr7\ServerRequest;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use Zitadel\Auth\Credential\ZitadelSecret;
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
 use Zitadel\Auth\Failure\ZitadelWebhookInvalidException;
+use Zitadel\Auth\Jose\ZitadelJwt;
 use Zitadel\Auth\Jose\ZitadelPemDecrypter;
 use Zitadel\Auth\Port\ZitadelMemoryCache;
 use Zitadel\Auth\Testkit\ZitadelFixedClock;
@@ -190,6 +192,37 @@ final class WebhookTest extends AuthTestCase
             $t->expectException(ZitadelConfigInvalidException::class);
             new ZitadelWebhookVerifier(new ZitadelSecret('key'), $t->clock, new ZitadelMemoryCache(clock: $t->clock), decrypter: ZitadelPemDecrypter::fromPem(self::pem()));
         }];
+    }
+
+    /** @param array<string, mixed> $claims */
+    #[TestWith([['exp' => 1]], 'expired')]
+    #[TestWith([['nbf' => 9999999999]], 'not yet valid')]
+    public function testAnEncryptedTokenWithAWrongTimeIsRefused(array $claims): void
+    {
+        $now = $this->clock->now()->getTimestamp();
+        $token = ZitadelJwt::sign($this->issuer->signer, $claims);
+        $this->expectException(ZitadelWebhookInvalidException::class);
+
+        $this->encryptingVerifier()->verify($this->signed($this->encrypted($token), $now));
+    }
+
+    public function testWhiteSpaceAroundAnEncryptedBodyIsRefused(): void
+    {
+        $now = $this->clock->now()->getTimestamp();
+        $token = $this->issuer->sign(['sub' => 'u'], $now, 'JWT');
+        $this->expectException(ZitadelWebhookInvalidException::class);
+
+        $this->encryptingVerifier()->verify($this->signed($this->encrypted($token) . "\n", $now));
+    }
+
+    public function testAnEmptyObjectOfAnEncryptedBodyStaysAnObject(): void
+    {
+        $now = $this->clock->now()->getTimestamp();
+        $token = $this->issuer->sign(['a' => new \stdClass()], $now, 'JWT');
+
+        $body = $this->encryptingVerifier()->verify($this->signed($this->encrypted($token), $now));
+
+        self::assertStringContainsString('"a":{}', $body);
     }
 
     #[DataProvider('webhookVectors')]

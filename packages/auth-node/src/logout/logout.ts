@@ -161,6 +161,7 @@ class ZitadelBackChannelReceiver implements ZitadelLogoutReceiver {
       nonce !== undefined ||
       typeof iat !== "number" ||
       typeof jti !== "string" ||
+      jti === "" ||
       (typeof sub !== "string" && typeof sid !== "string")
     ) {
       throw new ZitadelAuthError("token_invalid", {});

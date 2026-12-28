@@ -8,7 +8,7 @@ A proof is a small signed token in the `DPoP` header. It names the method and th
 
 ### Send
 
-Give the application a key for ES256 or EdDSA with the option `dpop`. The token requests then carry proofs. Keep the key as long as you keep the tokens, because a token only works with the key that it was bound to.
+Give the application a key for ES256 or EdDSA with the option `dpop`. The token, introspection and revocation requests then carry proofs. Keep the key as long as you keep the tokens, because a token only works with the key that it was bound to.
 
 ```swift
 let auth = try ZitadelAuth(ZitadelAuthConfig.fromEnv(), options: ZitadelAuthOptions(dpop: signer))

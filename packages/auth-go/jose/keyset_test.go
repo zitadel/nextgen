@@ -204,3 +204,69 @@ func TestKeySetFetchesARotatedKeyAfterTheSharedCache(t *testing.T) {
 		}
 	}
 }
+
+func TestAKeySetAnswerWithoutKeysKeepsTheKeys(t *testing.T) {
+	t.Parallel()
+	signer, _ := jose.FromCryptoSigner(ecKey(t), jose.ES256, "k1")
+	raw, err := jose.MarshalJWK(signer.PublicKey())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, answer := range []string{`{}`, `null`, `{"keys":null}`, `{"error":"x"}`} {
+		var broken atomic.Bool
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			if broken.Load() {
+				_, _ = w.Write([]byte(answer))
+				return
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{"keys": []any{json.RawMessage(raw)}})
+		}))
+		defer server.Close()
+		address, _ := url.Parse(server.URL)
+		var seconds atomic.Int64
+		clock := func() time.Time { return time.Unix(1000+seconds.Load(), 0) }
+		set := jose.NewKeySet(server.Client(), address, port.NewMemoryCache(clock, 10), clock)
+		if _, err := set.Keys(t.Context(), "k1", jose.ES256); err != nil {
+			t.Fatal(err)
+		}
+		broken.Store(true)
+		seconds.Store(60)
+		if _, err := set.Keys(t.Context(), "other", jose.ES256); !errors.Is(err, failure.CodeServerUnavailable) {
+			t.Error(answer, err)
+		}
+		if _, err := set.Keys(t.Context(), "k1", jose.ES256); err != nil {
+			t.Error(answer, err)
+		}
+	}
+}
+
+func TestAKeyWithoutAKidServesAnyKid(t *testing.T) {
+	t.Parallel()
+	set := jose.NewFixedKeySet(jose.ZitadelPublicKey{Algorithm: jose.ES256})
+	if _, err := set.Keys(t.Context(), "x", jose.ES256); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestAPublishedKeyWithAnAlgorithmThatIsNoTextIsSkipped(t *testing.T) {
+	t.Parallel()
+	signer, _ := jose.FromCryptoSigner(ecKey(t), jose.ES256, "k1")
+	raw, err := jose.MarshalJWK(signer.PublicKey())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var members map[string]any
+	if err := json.Unmarshal(raw, &members); err != nil {
+		t.Fatal(err)
+	}
+	members["alg"] = 5
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{"keys": []any{members}})
+	}))
+	defer server.Close()
+	address, _ := url.Parse(server.URL)
+	set := jose.NewKeySet(server.Client(), address, port.NewMemoryCache(time.Now, 10), time.Now)
+	if _, err := set.Keys(t.Context(), "k1", jose.ES256); err == nil {
+		t.Fatal("the key was used")
+	}
+}

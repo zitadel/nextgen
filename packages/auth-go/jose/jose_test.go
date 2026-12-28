@@ -263,6 +263,8 @@ func newJWEKeys(t *testing.T) jweKeys {
 }
 
 type jweOf struct {
+	Raw                            func([]byte) []byte
+	Plaintext                      string
 	Alg, Enc, APU, APV, Without    string
 	Header                         map[string]any
 	List                           bool
@@ -330,6 +332,9 @@ func (k jweKeys) token(t *testing.T, how jweOf) string {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if how.Raw != nil {
+		raw = how.Raw(raw)
+	}
 	head := encoded(raw)
 	key := random(t, keyLength)
 	var wrapped []byte
@@ -392,7 +397,7 @@ func (k jweKeys) token(t *testing.T, how jweOf) string {
 		if err != nil {
 			t.Fatal(err)
 		}
-		out := gcm.Seal(nil, iv, []byte("hello"), []byte(head))
+		out := gcm.Seal(nil, iv, []byte(cmp.Or(how.Plaintext, "hello")), []byte(head))
 		sealed, tag = out[:len(out)-gcm.Overhead()], out[len(out)-gcm.Overhead():]
 	}
 	return strings.Join([]string{head, encoded(wrapped), encoded(iv), encoded(sealed), encoded(tag)}, ".")
@@ -480,6 +485,24 @@ func TestJWEVectors(t *testing.T) {
 		{
 			Name:      "RSA-OAEP-256 with A256GCM",
 			Token:     keys.token(t, jweOf{}),
+			Plaintext: new("hello"),
+		},
+		{
+			Name: "header that is not UTF-8",
+			Token: keys.token(t, jweOf{Raw: func(raw []byte) []byte {
+				return append(raw[:len(raw)-1], []byte(",\"x\":\"\xff\"}")...)
+			}}),
+		},
+		{
+			Name:  "plaintext that is not UTF-8",
+			Token: keys.token(t, jweOf{Plaintext: "\xff"}),
+		},
+		{
+			Name: "epk with a member of a symmetric key",
+			Key:  "ec",
+			Token: keys.token(t, jweOf{Alg: "ECDH-ES+A256KW", EPK: func(epk map[string]any, _ *ecdh.PrivateKey) {
+				epk["k"] = "AA"
+			}}),
 			Plaintext: new("hello"),
 		},
 		{
@@ -705,5 +728,77 @@ func TestRefusedKeys(t *testing.T) {
 				t.Fatal("the key was read")
 			}
 		})
+	}
+}
+
+func TestASEC1ECKeyIsRefused(t *testing.T) {
+	t.Parallel()
+	der, err := x509.MarshalECPrivateKey(ecKey(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	data := pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: der})
+	if _, err := jose.NewPEMSigner(data, jose.ES256, "k"); !errors.Is(err, failure.CodeConfigInvalid) {
+		t.Error("signer", err)
+	}
+	if _, err := jose.NewPEMDecrypter(data); !errors.Is(err, failure.CodeConfigInvalid) {
+		t.Error("decrypter", err)
+	}
+}
+
+func TestAnEmptyUserIDIsTheSubjectOfAKeyFile(t *testing.T) {
+	t.Parallel()
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	file, _ := json.Marshal(map[string]string{"keyId": "7", "userId": "", "clientId": "app", "key": string(pemOf(t, key))})
+	signer, err := jose.NewKeyFileSigner(file)
+	if err != nil || signer.Subject() != "" {
+		t.Fatal(err)
+	}
+}
+
+func TestSignKeepsTheAlgorithmAndKeyOfTheSigner(t *testing.T) {
+	t.Parallel()
+	signer, _ := jose.FromCryptoSigner(ecKey(t), jose.ES256, "k1")
+	token, err := jose.Sign(t.Context(), signer, map[string]any{"alg": "none", "kid": "other"}, map[string]any{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	parsed, err := jose.Parse(token)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if parsed.Header.String("alg") != jose.ES256 || parsed.Header.String("kid") != "k1" || parsed.Header.String("typ") != "JWT" {
+		t.Fatal(parsed.Header)
+	}
+}
+
+type named string
+
+func (n named) Name() string { return string(n) }
+
+func (named) Verify(jose.ZitadelPublicKey, []byte, []byte) error { return nil }
+
+func TestCustomAlgorithmsNamedNoneOrHSAreRefused(t *testing.T) {
+	t.Parallel()
+	for _, name := range []string{"none", "HS256"} {
+		head := base64.RawURLEncoding.EncodeToString([]byte(`{"alg":"` + name + `"}`))
+		parsed, err := jose.Parse(head + ".e30.")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := parsed.Verify(jose.ZitadelPublicKey{}, []jose.ZitadelAlgorithm{named(name)}); !errors.Is(err, failure.CodeTokenInvalid) {
+			t.Error(name, err)
+		}
+	}
+}
+
+func TestClaimsKeepTheFractionOfATime(t *testing.T) {
+	t.Parallel()
+	claims := jose.ZitadelClaims{"exp": 2000.0, "nbf": 1060.5}
+	if err := claims.CheckTime(time.Unix(1000, 0), time.Minute); !errors.Is(err, failure.CodeTokenInvalid) {
+		t.Fatal(err)
 	}
 }

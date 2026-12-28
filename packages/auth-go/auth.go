@@ -441,7 +441,7 @@ func (a *ZitadelAuth) Resource(address identifier.ZitadelResourceURL, opts ...re
 	if parts.Local == nil {
 		parts.Local = a.localVerifier()
 		parts.Remote = func(cacheFor time.Duration) dialect.ZitadelTokenVerifier {
-			return resource.NewRemoteVerifier(a.tokenClient, a.parts.Dialect, a.parts.Services, cacheFor, a.config.Leeway)
+			return resource.NewRemoteVerifier(a.tokenClient, a.parts.Dialect, a.parts.Services, cacheFor)
 		}
 	} else {
 		parts.Remote = func(time.Duration) dialect.ZitadelTokenVerifier { return a.parts.TokenVerifier }

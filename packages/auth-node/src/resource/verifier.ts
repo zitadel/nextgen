@@ -29,18 +29,19 @@ function requireAccessToken(token: string, want: string | undefined): void {
   } catch {
     throw new ZitadelAuthError("token_invalid", {});
   }
-  const name = (value: unknown): string =>
-    String(value ?? "")
-      .toLowerCase()
-      .replace(/^application\//, "");
-  const type = name(header.typ);
+  const name = (value: string): string => value.toLowerCase().replace(/^application\//, "");
+  if (header.typ !== undefined && typeof header.typ !== "string") {
+    throw new ZitadelAuthError("token_invalid", {});
+  }
+  const type = name(header.typ ?? "");
   const idOnly = ["nonce", "at_hash", "sid", "azp", "events"];
   const access =
     want === undefined
       ? type === "at+jwt" ||
         ((type === "jwt" || type === "") &&
           !idOnly.some((one) => one in claims) &&
-          typeof claims.jti === "string")
+          typeof claims.jti === "string" &&
+          claims.jti !== "")
       : type === name(want);
   if (!access) {
     throw new ZitadelAuthError("token_invalid", {});

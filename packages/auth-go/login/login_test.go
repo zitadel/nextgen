@@ -3,6 +3,7 @@ package login_test
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -35,7 +36,10 @@ type app struct {
 }
 
 // forms keeps the last form that was sent to the server.
-type forms struct{ last url.Values }
+type forms struct {
+	last   url.Values
+	answer func([]byte) []byte
+}
 
 func (f *forms) RoundTrip(r *http.Request) (*http.Response, error) {
 	if r.Method == http.MethodPost {
@@ -48,7 +52,18 @@ func (f *forms) RoundTrip(r *http.Request) (*http.Response, error) {
 			return nil, err
 		}
 	}
-	return http.DefaultTransport.RoundTrip(r)
+	res, err := http.DefaultTransport.RoundTrip(r)
+	if err != nil || f.answer == nil || r.Method != http.MethodPost {
+		return res, err
+	}
+	body, err := io.ReadAll(res.Body)
+	if err != nil {
+		return nil, err
+	}
+	changed := f.answer(body)
+	res.Body, res.ContentLength = io.NopCloser(bytes.NewReader(changed)), int64(len(changed))
+	res.Header.Del("Content-Length")
+	return res, nil
 }
 
 func newApp(t *testing.T, change func(*login.ZitadelLoginParts)) app {
@@ -191,6 +206,37 @@ func TestFinishRefusals(t *testing.T) {
 	a.clock.Advance(2 * time.Second)
 	if _, err := a.login.Finish(callback); !errors.Is(err, failure.CodeCallbackInvalid) {
 		t.Fatal("replay", err)
+	}
+}
+
+func TestAnIDTokenForAnotherPartyIsRefused(t *testing.T) {
+	t.Parallel()
+	for name, party := range map[string]any{"empty azp": "", "azp that is null": nil, "azp that is a number": 123} {
+		a := newApp(t, nil)
+		a.sent.answer = func(body []byte) []byte {
+			var answer map[string]any
+			if err := json.Unmarshal(body, &answer); err != nil {
+				t.Error(err)
+			}
+			parsed, err := jose.Parse(answer["id_token"].(string))
+			if err != nil {
+				t.Error(err)
+			}
+			parsed.Claims["azp"] = party
+			answer["id_token"] = a.issuer.Sign("JWT", parsed.Claims)
+			changed, err := json.Marshal(answer)
+			if err != nil {
+				t.Error(err)
+			}
+			return changed
+		}
+		redirect, err := a.login.Start(t.Context(), login.ZitadelLoginStartOptions{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := a.login.Finish(browse(t, redirect)); !errors.Is(err, failure.CodeTokenInvalid) {
+			t.Error(name, err)
+		}
 	}
 }
 

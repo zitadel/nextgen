@@ -26,7 +26,7 @@ struct IssuerState {
 pub struct ZitadelFakeIssuer {
     issuer: Url,
     clock: ZitadelFixedClock,
-    signer: Arc<ZitadelPemSigner>,
+    pub(crate) signer: Arc<ZitadelPemSigner>,
     state: Arc<Mutex<IssuerState>>,
 }
 

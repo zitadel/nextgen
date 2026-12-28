@@ -21,7 +21,7 @@ public actor ZitadelKeySet {
     public func keys(_ keyId: String? = nil) async throws -> [ZitadelPublicKey] {
         let now = services.clock.now()
         let stale = readAt.map { now.timeIntervalSince($0) > 600 } ?? true
-        let unknown = keyId != nil && !cached.contains { $0.keyId?.value == keyId }
+        let unknown = keyId != nil && !cached.contains { sameText($0.keyId?.value, keyId) }
         if stale || unknown, triedAt.map({ now.timeIntervalSince($0) > 30 }) ?? true {
             triedAt = now
             pendingId += 1
@@ -47,7 +47,7 @@ public actor ZitadelKeySet {
 
     private func finished(_ id: Int) { if id == pendingId { pending = nil } }
 
-    private func has(_ keyId: String?) -> Bool { keyId == nil || cached.contains { $0.keyId?.value == keyId } }
+    private func has(_ keyId: String?) -> Bool { keyId == nil || cached.contains { sameText($0.keyId?.value, keyId) } }
 
     private func read(_ now: Date, _ keyId: String?) async throws {
         let key = "zitadel:keys:\(url)"
@@ -60,6 +60,7 @@ public actor ZitadelKeySet {
                 if !cached.isEmpty, has(keyId) {
                     readAt = now
                     triedAt = nil
+                    failed = nil
                     return
                 }
             }
@@ -90,7 +91,7 @@ public actor ZitadelKeySet {
         return list.compactMap { entry in
             // An entry that is no object must not disable the other keys.
             guard let jwk = entry.object else { return nil }
-            var name = jwk["alg"]?.string
+            var name = jwk["alg"].flatMap { $0 == .null ? nil : $0.string ?? "" }
             if name == nil {
                 if jwk["kty"]?.string == "RSA" {
                     name = "RS256"

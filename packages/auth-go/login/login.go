@@ -314,6 +314,9 @@ func (l *ZitadelLogin) checkIDToken(ctx context.Context, token credential.Zitade
 	if err != nil {
 		return nil, err
 	}
+	if err := parsed.CheckHeader(l.parts.Algorithms); err != nil {
+		return nil, err
+	}
 	keys, err := l.parts.Keys(ctx)
 	if err != nil {
 		return nil, err
@@ -332,13 +335,17 @@ func (l *ZitadelLogin) checkIDToken(ctx context.Context, token credential.Zitade
 		return nil, err
 	}
 	c := parsed.Claims
+	if err := c.CheckTime(l.parts.Services.Clock(), l.parts.Config.Leeway); err != nil {
+		return nil, err
+	}
 	client := string(l.parts.Config.ClientID)
 	audiences := c.Strings("aud")
+	party, hasParty := c["azp"]
 	if c.String("iss") != string(issuer) || !slices.Contains(audiences, client) ||
-		(c.String("azp") != "" && c.String("azp") != client) || c.String("nonce") != nonce || c.String("sub") == "" {
+		hasParty && party != client || c.String("nonce") != nonce || c.String("sub") == "" {
 		return nil, failure.New(failure.CodeTokenInvalid)
 	}
-	return c, c.CheckTime(l.parts.Services.Clock(), l.parts.Config.Leeway)
+	return c, nil
 }
 
 // protocolClaims are not needed after the check and only grow the session.

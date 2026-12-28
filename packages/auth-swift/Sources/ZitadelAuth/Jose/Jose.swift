@@ -35,12 +35,40 @@ private let privateMembers = ["d", "p", "q", "dp", "dq", "qi", "oth", "k"]
 
 private func bytes(_ jwk: ZitadelJSONObject, _ name: String) -> Data? { jwk[name]?.string.flatMap(Base64URL.decode) }
 
+private func unsignedInteger(_ jwk: ZitadelJSONObject, _ name: String) -> Data? {
+    bytes(jwk, name).map { Data($0.drop(while: { $0 == 0 })) }
+}
+
+private func isUnsigned(_ name: String) -> Bool {
+    let lower = name.lowercased()
+    return lower == "none" || lower.hasPrefix("hs")
+}
+
+private func mediaType(_ value: String) -> String {
+    let lower = value.lowercased()
+    return lower.hasPrefix("application/") ? String(lower.dropFirst(12)) : lower
+}
+
+private func isPrivateKeyPem(_ pem: String) -> Bool {
+    let text = pem.trimmingCharacters(in: .whitespacesAndNewlines)
+    return text.hasPrefix("-----BEGIN PRIVATE KEY-----") || text.hasPrefix("-----BEGIN RSA PRIVATE KEY-----")
+}
+
+/// Whether the header of a token names one of these types, in any case, or none.
+/// Use it only after the token was verified.
+func hasTypeOrNone(_ token: String, _ types: [String]) -> Bool {
+    let head = token.split(separator: ".", omittingEmptySubsequences: false).first.map(String.init) ?? ""
+    guard let header = try? jwtRecord(head) else { return false }
+    guard let typ = header["typ"] else { return true }
+    return typ.string.map { types.contains(mediaType($0)) } ?? false
+}
+
 /// Whether a key is a public key of a kind and size that can be trusted.
 func usableJwk(_ jwk: ZitadelJSONObject) -> Bool {
     if privateMembers.contains(where: { jwk[$0] != nil }) { return false }
     switch jwk["kty"]?.string {
     case "RSA":
-        guard let n = bytes(jwk, "n"), let e = bytes(jwk, "e"), !n.isEmpty, !e.isEmpty, e.count <= 4 else {
+        guard let n = bytes(jwk, "n"), let e = unsignedInteger(jwk, "e"), !n.isEmpty, !e.isEmpty, e.count <= 4 else {
             return false
         }
         let exponent = e.reduce(0) { $0 * 256 + Int($1) }
@@ -69,7 +97,9 @@ private struct StandardAlgorithm: ZitadelAlgorithm {
         do {
             switch name {
             case "RS256", "PS256":
-                guard kty == "RSA", let n = bytes(jwk, "n"), let e = bytes(jwk, "e") else { return false }
+                guard kty == "RSA", let n = unsignedInteger(jwk, "n"), let e = unsignedInteger(jwk, "e") else {
+                    return false
+                }
                 let publicKey = try _RSA.Signing.PublicKey(n: n, e: e)
                 // RFC 8725: at least 2048 bits.
                 guard publicKey.keySizeInBits >= 2048 else { return false }
@@ -120,6 +150,7 @@ public struct ZitadelPemSigner: ZitadelSigner {
 
     public init(pem: String, algorithm: String = "RS256", keyId: ZitadelKeyId? = nil) throws {
         do {
+            guard isPrivateKeyPem(pem) else { throw ZitadelAuthError.config("signer") }
             var jwk = ZitadelJSONObject()
             func point(_ crv: String, _ raw: Data) {
                 jwk["kty"] = "EC"
@@ -190,7 +221,7 @@ public struct ZitadelKeyFileSigner: ZitadelSigner {
     public init(_ content: String) throws {
         let file = (try? ZitadelJSON.parse(content))?.object
         guard let key = file?["key"]?.string, let keyId = file?["keyId"]?.string,
-            let subject = (file?["userId"] ?? file?["clientId"])?.string
+            let subject = ((file?["userId"]).flatMap { $0 == .null ? nil : $0 } ?? file?["clientId"])?.string
         else { throw ZitadelAuthError.config("keyFile") }
         self.subject = subject
         signer = try ZitadelPemSigner(pem: key, algorithm: "RS256", keyId: ZitadelKeyId(keyId))
@@ -211,6 +242,7 @@ public struct ZitadelPemDecrypter: ZitadelDecrypter {
 
     public init(pem: String, algorithm: String = "RSA-OAEP-256") throws {
         do {
+            guard isPrivateKeyPem(pem) else { throw ZitadelAuthError.config("decrypter") }
             switch algorithm {
             case "RSA-OAEP-256":
                 let found = try _RSA.Encryption.PrivateKey(pemRepresentation: pem)
@@ -368,14 +400,16 @@ public struct ZitadelJwt: Sendable {
         guard parts.count == 3, let header = try? jwtRecord(parts[0]), let claims = try? jwtRecord(parts[1]),
             let signature = Base64URL.decode(parts[2])
         else { throw jwtInvalid("malformed") }
-        guard let found = algorithms.first(where: { $0.name == header["alg"]?.string }), header["crit"] == nil else {
+        guard let found = algorithms.first(where: { $0.name == header["alg"]?.string }), header["crit"] == nil,
+            !isUnsigned(found.name)
+        else {
             throw jwtInvalid("algorithm")
         }
         let kid = header["kid"]?.string
         let input = Data("\(parts[0]).\(parts[1])".utf8)
         var verified = false
         for key in try await keys(kid) {
-            if kid == nil || key.keyId == nil || key.keyId?.value == kid, found.verify(key, input, signature) {
+            if kid == nil || key.keyId == nil || sameText(key.keyId?.value, kid), found.verify(key, input, signature) {
                 verified = true
                 break
             }
@@ -400,19 +434,16 @@ public struct ZitadelJwt: Sendable {
             guard let value = time(claim), now >= value - leeway else { throw jwtInvalid(name) }
         }
         if let types = want.types {
-            func media(_ value: String) -> String {
-                let lower = value.lowercased()
-                return lower.hasPrefix("application/") ? String(lower.dropFirst(12)) : lower
-            }
-            if let sent = header["typ"], sent != .null, sent.string == nil { throw jwtInvalid("typ") }
-            let type = header["typ"]?.string.map(media) ?? ""
-            guard types.map(media).contains(type) else { throw jwtInvalid("typ") }
+            let type = header["typ"]?.string.map(mediaType) ?? ""
+            guard types.map(mediaType).contains(where: { sameText($0, type) }) else { throw jwtInvalid("typ") }
         }
-        if let issuer = want.issuer, claims["iss"]?.string != issuer { throw jwtInvalid("iss") }
+        if let issuer = want.issuer, !sameText(claims["iss"]?.string, issuer) { throw jwtInvalid("iss") }
         if let audiences = want.audiences {
             let aud = claims["aud"]
             let list = aud?.array ?? (aud.map { [$0] } ?? [])
-            guard audiences.contains(where: { list.contains(.string($0)) }) else { throw jwtInvalid("aud") }
+            guard audiences.contains(where: { wanted in list.contains { sameText($0.string, wanted) } }) else {
+                throw jwtInvalid("aud")
+            }
         }
     }
 }

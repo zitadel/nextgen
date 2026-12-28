@@ -203,7 +203,7 @@ final class ZitadelServiceProvider extends ServiceProvider
             scopes: array_map(static fn(string $s): ZitadelScope => new ZitadelScope($s), $texts('scopes')),
             callers: $callers === [] ? [ZitadelPrincipalKind::User] : $callers,
             verifier: ($settings['remote'] ?? false) === true ? $auth->verifiers->remote() : null,
-            tokenType: is_string($type) ? $type : 'at+jwt',
+            tokenType: is_string($type) ? $type : null,
             problemDetails: ($settings['problem_details'] ?? false) === true,
             proofs: $proofs,
         );

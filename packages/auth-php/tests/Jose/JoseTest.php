@@ -5,14 +5,18 @@ declare(strict_types=1);
 namespace Zitadel\Auth\Tests\Jose;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use Zitadel\Auth\Credential\ZitadelSecret;
 use Zitadel\Auth\Failure\ZitadelAuthException;
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
 use Zitadel\Auth\Failure\ZitadelTokenExpiredException;
 use Zitadel\Auth\Failure\ZitadelTokenInvalidException;
 use Zitadel\Auth\Identifier\ZitadelAudience;
+use Zitadel\Auth\Identifier\ZitadelIssuer;
+use Zitadel\Auth\Identifier\ZitadelKeyId;
 use Zitadel\Auth\Internal\Base64Url;
 use Zitadel\Auth\Internal\Json;
+use Zitadel\Auth\Jose\ZitadelAlgorithmInterface;
 use Zitadel\Auth\Jose\ZitadelClaims;
 use Zitadel\Auth\Jose\ZitadelJwt;
 use Zitadel\Auth\Jose\ZitadelKeyFileSigner;
@@ -621,6 +625,117 @@ final class JoseTest extends AuthTestCase
             $t->expectException(ZitadelTokenInvalidException::class);
             ZitadelPemDecrypter::fromPem(self::jwe()['privateKeyPem'])->decrypt('junk');
         }];
+    }
+
+    #[TestWith(['none'], 'none')]
+    #[TestWith(['None'], 'none in capitals')]
+    #[TestWith(['HS256'], 'HS256')]
+    public function testAnOwnAlgorithmWithABlockedNameIsRefused(string $name): void
+    {
+        $algorithm = new readonly class ($name) implements ZitadelAlgorithmInterface {
+            public function __construct(private string $name) {}
+
+            #[\Override]
+            public function name(): string
+            {
+                return $this->name;
+            }
+
+            #[\Override]
+            public function verify(ZitadelPublicKey $key, string $data, string $signature): bool
+            {
+                return true;
+            }
+        };
+        $jwt = ZitadelJwt::parse(Base64Url::encode(Json::encode(['alg' => $name])) . '.' . Base64Url::encode('{}') . '.');
+
+        $this->expectException(ZitadelTokenInvalidException::class);
+
+        $jwt->verify($this->issuer->signer->publicKey(), [$algorithm]);
+    }
+
+    /**
+     * @param array<string, mixed> $claims
+     * @param class-string<\Throwable>|null $expected
+     */
+    #[TestWith([['exp' => self::NOW + 100, 'nbf' => -1, 'iat' => -1], null], 'a negative not before')]
+    #[TestWith([['exp' => -1], ZitadelTokenExpiredException::class], 'a negative expiry')]
+    #[TestWith([['exp' => self::NOW + 100, 'nbf' => self::NOW + 60.5], ZitadelTokenInvalidException::class], 'a fraction of a second')]
+    #[TestWith([['exp' => 1, 'aud' => 'other'], ZitadelTokenExpiredException::class], 'expired and for another audience')]
+    #[TestWith([['exp' => self::NOW + 100, 'aud' => ['x' => 'api']], ZitadelTokenInvalidException::class], 'an audience that is an object')]
+    public function testCheckTimeReadsNumbersAsNodeDoes(array $claims, ?string $expected): void
+    {
+        $header = Base64Url::encode('{"alg":"ES256"}');
+        $payload = Base64Url::encode(Json::encode([...['iss' => 'https://i.test', 'aud' => 'api'], ...$claims]));
+        $jwt = ZitadelJwt::parse($header . '.' . $payload . '.');
+        if ($expected !== null) {
+            $this->expectException($expected);
+        }
+
+        $jwt->validate(new ZitadelIssuer('https://i.test'), [new ZitadelAudience('api')], self::NOW);
+
+        $this->addToAssertionCount(1);
+    }
+
+    public function testAnEmptyKeyIdDoesNotMatchAKeyWithAnId(): void
+    {
+        $key = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
+        self::assertNotFalse($key);
+        openssl_pkey_export($key, $pem);
+        self::assertIsString($pem);
+        $signer = new ZitadelPemSigner(new ZitadelSecret($pem), 'ES256');
+        $public = $signer->publicKey();
+        $jwt = ZitadelJwt::parse(ZitadelJwt::sign($signer, ['sub' => 'u'], ['kid' => '']));
+        $this->expectException(ZitadelTokenInvalidException::class);
+
+        $jwt->verify(new ZitadelPublicKey($public->pem, 'ES256', new ZitadelKeyId('a')), ZitadelStandardAlgorithms::all());
+    }
+
+    public function testAShortCoordinateIsRefused(): void
+    {
+        do {
+            $key = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
+            self::assertNotFalse($key);
+            $details = openssl_pkey_get_details($key);
+            self::assertIsArray($details);
+            self::assertIsArray($details['ec']);
+            self::assertIsString($details['ec']['x']);
+            self::assertIsString($details['ec']['y']);
+            $x = ltrim($details['ec']['x'], "\0");
+        } while (strlen($x) === 32);
+        $jwk = ['kty' => 'EC', 'crv' => 'P-256', 'x' => Base64Url::encode($x), 'y' => Base64Url::encode($details['ec']['y'])];
+        $this->expectException(ZitadelTokenInvalidException::class);
+
+        ZitadelPublicKey::fromJwk($jwk);
+    }
+
+    public function testASec1KeyIsRefusedByTheSigner(): void
+    {
+        $this->expectException(ZitadelConfigInvalidException::class);
+
+        new ZitadelPemSigner(new ZitadelSecret(self::sec1()), 'ES256');
+    }
+
+    public function testASec1KeyIsRefusedByTheDecrypter(): void
+    {
+        $this->expectException(ZitadelConfigInvalidException::class);
+
+        ZitadelPemDecrypter::fromPem(self::sec1());
+    }
+
+    /** The SEC 1 form of a new P-256 key, as `openssl ecparam -genkey` writes it. */
+    private static function sec1(): string
+    {
+        $key = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
+        self::assertNotFalse($key);
+        $details = openssl_pkey_get_details($key);
+        self::assertIsArray($details);
+        self::assertIsArray($details['ec']);
+        self::assertIsString($details['ec']['d']);
+        $der = "\x30\x31\x02\x01\x01\x04\x20" . str_pad($details['ec']['d'], 32, "\0", STR_PAD_LEFT)
+            . "\xa0\x0a\x06\x08\x2a\x86\x48\xce\x3d\x03\x01\x07";
+
+        return sprintf("-----BEGIN %1\$s-----\n%2\$s-----END %1\$s-----\n", 'EC PRIVATE KEY', chunk_split(base64_encode($der), 64, "\n"));
     }
 
     /** @param array<string, string> $jwk */

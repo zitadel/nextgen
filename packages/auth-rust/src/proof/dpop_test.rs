@@ -322,8 +322,7 @@ async fn a_proof_needs_one_token_of_the_dpop_scheme() {
 #[tokio::test]
 async fn dpop_configuration() {
     // The `alg` of the key of a proof is not read.
-    let mut key = vectors()["privateKey"].clone();
-    key.as_object_mut().unwrap().remove("d");
+    let mut key = keys::jwk("ed");
     key["alg"] = "junk".into();
     assert!(super::public_key(Some(&key)).is_some());
     let now = clock();
@@ -352,6 +351,26 @@ async fn dpop_configuration() {
             .err()
             .map(|e| e.code().as_str()),
         Some("config_invalid")
+    );
+}
+
+#[test]
+fn dot_segments_are_removed() {
+    assert_eq!(
+        canonical_htu("https://api.test/x/%2E%2e/a/./b").as_deref(),
+        Some("https://api.test/a/b")
+    );
+    assert_eq!(
+        canonical_htu("https://api.test/a/..").as_deref(),
+        Some("https://api.test/")
+    );
+}
+
+#[test]
+fn a_segment_with_a_broken_escape_stays_as_it_is() {
+    assert_eq!(
+        canonical_htu("https://api.test/%zz").as_deref(),
+        Some("https://api.test/%zz")
     );
 }
 

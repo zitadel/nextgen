@@ -9,6 +9,8 @@ public struct ZitadelAuthOptions: Sendable {
     public var algorithms: [any ZitadelAlgorithm]
     public var authorizeSteps: [any ZitadelAuthorizeStep]
     public var proofSender: (any ZitadelProofSender)?
+    /// Binds the tokens of the application to this ES256 or EdDSA key, with DPoP (RFC 9449). Token,
+    /// introspection and revocation requests then carry a proof. It cannot go with `proofSender`.
     public var dpop: (any ZitadelSigner)?
     public var loginHooks: [any ZitadelLoginHook]
     public var logoutReceivers: [String: any ZitadelLogoutReceiver]?

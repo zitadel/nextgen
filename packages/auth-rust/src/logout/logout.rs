@@ -334,15 +334,7 @@ impl ZitadelBackChannelReceiver {
     /// Checks a logout token.
     async fn check(&self, token: &str) -> Result<ZitadelClaims> {
         let jwt = ZitadelJwt::parse(token)?;
-        // ZITADEL v4 sends the type JWT.
-        let typed = jwt.header("typ").is_none_or(|typ| {
-            ["logout+jwt", "jwt"]
-                .iter()
-                .any(|accepted| typ.eq_ignore_ascii_case(accepted))
-        });
-        if !typed {
-            return Err(ZitadelAuthError::token_invalid("typ"));
-        }
+        jwt.accepted(&self.algorithms)?;
         let keys = self
             .keys
             .get_or_try_init(|| async {
@@ -367,7 +359,19 @@ impl ZitadelBackChannelReceiver {
             now,
             self.leeway,
         )?;
-        let issued = claims.number("iat").is_some();
+        // ZITADEL v4 sends the type JWT.
+        let typed = match jwt.header_value("typ") {
+            None => true,
+            Some(typ) => typ.as_str().is_some_and(|typ| {
+                let typ = typ.to_ascii_lowercase();
+                let typ = typ.strip_prefix("application/").unwrap_or(&typ);
+                ["logout+jwt", "jwt"].contains(&typ)
+            }),
+        };
+        if !typed {
+            return Err(ZitadelAuthError::token_invalid("typ"));
+        }
+        let issued = claims.get("iat").is_some_and(serde_json::Value::is_number);
         let event = claims
             .get("events")
             .and_then(|e| e.get(Self::EVENT))

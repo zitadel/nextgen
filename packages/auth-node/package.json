@@ -212,7 +212,6 @@
   "devDependencies": {
     "@edge-runtime/vm": "catalog:",
     "@hono/node-server": "^2.2.0",
-    "@modelcontextprotocol/client": "catalog:",
     "@modelcontextprotocol/server": "catalog:",
     "@opentelemetry/api": "^1.9.1",
     "@types/express": "catalog:",

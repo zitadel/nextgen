@@ -105,8 +105,7 @@ impl ZitadelProofSender for ZitadelDPoPSender {
             uri.scheme_str().unwrap_or_default(),
             host.unwrap_or_default(),
             uri.path(),
-        )
-        .ok_or_else(|| ZitadelAuthError::config_invalid("address"))?;
+        );
         let iat = self
             .clock
             .now()
@@ -149,14 +148,20 @@ fn token_hash(token: &str) -> String {
     encode(&sha256(token.as_bytes()))
 }
 
-/// One segment of a path with one way to escape it, or none for a broken escape.
-fn canonical_segment(segment: &str) -> Option<String> {
+/// One segment of a path with one way to escape it. A segment with a broken escape
+/// stays as it is.
+fn canonical_segment(segment: &str) -> String {
     let hex = |b: u8| char::from(b).to_digit(16);
     let mut bytes = segment.bytes();
     let mut out = String::new();
     while let Some(byte) = bytes.next() {
         let byte = if byte == b'%' {
-            u8::try_from(hex(bytes.next()?)? * 16 + hex(bytes.next()?)?).ok()?
+            let pair = bytes.next().and_then(hex).zip(bytes.next().and_then(hex));
+            let Some(value) = pair.and_then(|(high, low)| u8::try_from(high * 16 + low).ok())
+            else {
+                return segment.to_owned();
+            };
+            value
         } else {
             byte
         };
@@ -166,14 +171,35 @@ fn canonical_segment(segment: &str) -> Option<String> {
             let _ = write!(out, "%{byte:02X}");
         }
     }
-    Some(out)
+    out
+}
+
+/// The path without `.` and `..` segments, also escaped ones (RFC 3986 section 6.2.2.3).
+fn without_dot_segments(path: &str) -> String {
+    let mut kept: Vec<&str> = Vec::new();
+    let mut segments = path.strip_prefix('/').unwrap_or(path).split('/').peekable();
+    while let Some(segment) = segments.next() {
+        let dots = segment.to_ascii_lowercase().replace("%2e", ".");
+        match dots.as_str() {
+            "." | ".." => {
+                if dots == ".." {
+                    kept.pop();
+                }
+                if segments.peek().is_none() {
+                    kept.push("");
+                }
+            }
+            _ => kept.push(segment),
+        }
+    }
+    format!("/{}", kept.join("/"))
 }
 
 /// An address in the one form in which two addresses of one resource are equal
 /// (RFC 3986 sections 6.2.2 and 6.2.3): scheme and host in lower case, no default port,
 /// `/` for an empty path, and one way to escape each segment, so that an escaped slash
 /// stays apart from a slash.
-fn canonical_target(scheme: &str, host: &str, path: &str) -> Option<String> {
+fn canonical_target(scheme: &str, host: &str, path: &str) -> String {
     let scheme = scheme.to_ascii_lowercase();
     let mut host = host.to_ascii_lowercase();
     let port = match scheme.as_str() {
@@ -184,12 +210,12 @@ fn canonical_target(scheme: &str, host: &str, path: &str) -> Option<String> {
     if !port.is_empty() && host.ends_with(port) {
         host.truncate(host.len() - port.len());
     }
-    let segments: Option<Vec<_>> = path.split('/').map(canonical_segment).collect();
-    let mut path = segments?.join("/");
-    if path.is_empty() {
-        path.push('/');
-    }
-    Some(format!("{scheme}://{host}{path}"))
+    let path = without_dot_segments(path)
+        .split('/')
+        .map(canonical_segment)
+        .collect::<Vec<_>>()
+        .join("/");
+    format!("{scheme}://{host}{path}")
 }
 
 /// The canonical form of an `htu`. Query and fragment go (RFC 9449 section 4.3).
@@ -200,7 +226,7 @@ fn canonical_htu(htu: &str) -> Option<String> {
     if host.contains('@') {
         return None;
     }
-    canonical_target(scheme, host, path)
+    Some(canonical_target(scheme, host, path))
 }
 
 /// Why a proof did not pass.
@@ -380,7 +406,7 @@ impl ZitadelDPoPChecker {
 
         // The request that it was made for.
         let uri = &request.uri;
-        let target = uri.authority().and_then(|authority| {
+        let target = uri.authority().map(|authority| {
             canonical_target(
                 uri.scheme_str().unwrap_or_default(),
                 authority.as_str(),

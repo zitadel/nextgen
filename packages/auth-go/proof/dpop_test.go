@@ -835,3 +835,41 @@ func TestDPoPConfiguration(t *testing.T) {
 		}
 	}
 }
+
+func TestAProofIsReadAsABrowserReadsIt(t *testing.T) {
+	t.Parallel()
+	clock := func() time.Time { return time.Unix(1700000000, 0) }
+	for name, address := range map[string]string{
+		"htu with dot segments": "https://api.example.com/a/%2e%2E/./orders",
+		"htu with white space":  " https://api.example.com/orders ",
+	} {
+		proof := dpopProof(t, dpopOf{Claims: map[string]any{"htu": address}})
+		_, err := checker(t, clock).Check(dpopRequest("GET", "https://api.example.com/orders", "at-1.example.token", proof), boundTo(vectorJKT))
+		if err != nil {
+			t.Error(name, err)
+		}
+	}
+}
+
+func TestAThumbprintKeepsTheLeadingZerosOfTheProof(t *testing.T) {
+	t.Parallel()
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	modulus := encode(append([]byte{0}, key.N.Bytes()...))
+	header := `{"alg":"RS256","typ":"dpop+jwt","jwk":{"kty":"RSA","n":"` + modulus + `","e":"AQAB"}}`
+	claims := `{"ath":"` + thumbprintOf("token") + `","htm":"GET","htu":"https://api.example.com/orders","iat":1700000000,"jti":"zeros"}`
+	input := encode([]byte(header)) + "." + encode([]byte(claims))
+	sum := sha256.Sum256([]byte(input))
+	signature, err := rsa.SignPKCS1v15(rand.Reader, key, crypto.SHA256, sum[:])
+	if err != nil {
+		t.Fatal(err)
+	}
+	clock := func() time.Time { return time.Unix(1700000000, 0) }
+	jkt := thumbprintOf(`{"e":"AQAB","kty":"RSA","n":"` + modulus + `"}`)
+	request := dpopRequest("GET", "https://api.example.com/orders", "token", input+"."+encode(signature))
+	if _, err := checker(t, clock).Check(request, boundTo(jkt)); err != nil {
+		t.Fatal(err)
+	}
+}

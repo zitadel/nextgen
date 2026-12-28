@@ -3,13 +3,14 @@ import os
 from string import Template
 
 import pytest
-from cryptography.hazmat.primitives.asymmetric import ed25519
-from helpers import Clock, signed
+from cryptography.hazmat.primitives.asymmetric import ec, ed25519, rsa
+from helpers import Clock, pem_of, signed
 
 from zitadel_auth.credential.sealer import ZitadelSealer
 from zitadel_auth.credential.token import ZitadelAccessToken, ZitadelSecret
-from zitadel_auth.failure.failure import ZitadelAuthError
-from zitadel_auth.internal.text import b64url
+from zitadel_auth.failure.failure import ZitadelAuthError, ZitadelChallenge
+from zitadel_auth.internal.text import b64url, to_json
+from zitadel_auth.jose.jose import ZitadelJwt, ZitadelPemSigner
 from zitadel_auth.port.port import ZitadelMemoryCache
 from zitadel_auth.port.web import Headers, Request
 from zitadel_auth.proof import dpop
@@ -740,3 +741,132 @@ def test_DPoPCheckerContract() -> None:
         lambda: checker, claims, lambda: sender.prove(Request(_URL), token)
     ):
         case.run()
+
+
+def test_DPoPSender_signs_the_method_the_address_the_token_and_the_nonce() -> None:
+    _, sender, _, token, _ = _dpop()
+    out = sender.prove(Request(_URL + "?a=1", "POST"), token, "n-1")
+    claims = ZitadelJwt.peek(out.headers.get("dpop") or "")
+    assert (claims["htm"], claims["htu"], claims["nonce"]) == ("POST", _URL, "n-1")
+    assert claims["iat"] and claims["jti"]
+    assert claims["ath"] == b64url(hashlib.sha256(b"tok").digest())
+
+
+@pytest.mark.parametrize(
+    ("address", "htu"),
+    [
+        ("https://a.example/%24%26%2B%3A%3D%40", "https://a.example/$&+:=@"),
+        ("https://a.example/!*'();,", "https://a.example/%21%2A%27%28%29%3B%2C"),
+        ("https://a.example/%ff%c3%a9", "https://a.example/%FF%C3%A9"),
+    ],
+)
+def test_DPoPTargets_escapes_the_path_as_the_other_libraries_do(address: str, htu: str) -> None:
+    assert dpop._target(address) == htu
+
+
+class _Down(ZitadelMemoryCache):
+    def add_if_absent(self, key: str, life_seconds: float) -> bool:
+        raise OSError("down")
+
+
+def test_AProofWorksOnce_fails_closed_with_a_cache_that_fails() -> None:
+    clock, sender, _, token, claims = _dpop()
+    down = ZitadelDPoPChecker(ZitadelReplayGuard(_Down()), clock=clock)
+    out = sender.prove(Request(_URL), token)
+    with pytest.raises(ZitadelAuthError, match="store_unavailable"):
+        down.check(out, claims)
+
+
+def test_AProofNeedsOneTokenOfTheDPoPScheme_refuses_a_cnf_claim_that_is_no_object() -> None:
+    _, sender, checker, token, _ = _dpop()
+    out = sender.prove(Request(_URL), token)
+    assert _check_code(checker, out, {"cnf": "x"}) == "invalid_token"
+
+
+def test_AProofNeedsOneTokenOfTheDPoPScheme_refuses_an_iat_beyond_any_float() -> None:
+    _, _, checker, _, claims = _dpop()
+    header = {"typ": "dpop+jwt", "alg": "EdDSA", "jwk": {"kty": "OKP", "crv": "Ed25519", "x": _X}}
+    body = {"htm": "GET", "htu": _URL, "iat": 10**400, "jti": "j"}
+    proof = signed(f"{b64url(to_json(header))}.{b64url(to_json(body))}", _KEY)
+    headers = Headers({"authorization": "DPoP tok", "dpop": proof})
+    assert _check_code(checker, Request(_URL, "GET", headers), claims) == "invalid_dpop_proof"
+
+
+@pytest.mark.parametrize(
+    ("authorization", "want"),
+    [
+        ("Bearer a", dpop.SentToken("Bearer", "a")),
+        ("dpop a", dpop.SentToken("DPoP", "a")),
+        ("DPoP  a", dpop.SentToken("DPoP", "a")),
+        ("Basic a", dpop.SentToken()),
+        ("DPoP", dpop.SentToken("DPoP", invalid=True)),
+        ("DPoP a, b", dpop.SentToken("DPoP", invalid=True)),
+        ("Basic a, Bearer b", dpop.SentToken("Bearer", invalid=True)),
+    ],
+)
+def test_AProofNeedsOneTokenOfTheDPoPScheme_reads_the_token_of(
+    authorization: str, want: dpop.SentToken
+) -> None:
+    headers = Headers({"authorization": authorization})
+    assert dpop.read_token(Request("https://a.example/", "GET", headers)) == want
+
+
+def test_AProofNeedsOneTokenOfTheDPoPScheme_gives_a_checker_the_public_address() -> None:
+    request = Request("http://10.0.0.1:8080/a%2Fb?c=1", "POST", Headers(), b"x")
+    seen = dpop.public_request(request, "https://api.example.com/base")
+    assert seen.url == "https://api.example.com/a%2Fb?c=1"
+    assert seen.body == b"x"
+
+
+def test_AProofNeedsOneTokenOfTheDPoPScheme_offers_bearer_only_without_a_DPoP_checker() -> None:
+    found = dpop.binding_challenges({"error": "invalid_token"}, "DPoP", [])
+    assert found == [ZitadelChallenge(error="invalid_token")]
+
+
+class _Scheme:
+    binds_key = True
+    allow_bearer = False
+    algorithms = ("ES256",)
+
+    def check(self, request: Request, claims: object) -> Headers:
+        return Headers()
+
+
+def test_AProofNeedsOneTokenOfTheDPoPScheme_knows_a_checker_of_its_own() -> None:
+    assert dpop.allows_bearer([_Scheme()]) is False
+    assert dpop.binding_challenges({}, "DPoP", [_Scheme()])[0].scheme == "DPoP"
+
+
+@pytest.mark.parametrize(
+    "options",
+    [{"algorithms": ["none"]}, {"algorithms": []}, {"nonce": object()}],
+    ids=["none", "no algorithm", "no sealer"],
+)
+def test_DPoPConfiguration_refuses(options: dict) -> None:
+    with pytest.raises(ZitadelAuthError, match="config_invalid"):
+        ZitadelDPoPChecker(ZitadelReplayGuard(ZitadelMemoryCache()), **options)
+
+
+def test_DPoPConfiguration_needs_a_replay_guard() -> None:
+    with pytest.raises(ZitadelAuthError, match="config_invalid"):
+        ZitadelDPoPChecker(None)  # type: ignore[arg-type]
+
+
+def test_DPoPConfiguration_accepts_only_its_algorithms() -> None:
+    _, sender, checker, token, claims = _dpop(algorithms=["ES256"], allow_bearer=True)
+    assert (checker.allow_bearer, checker.algorithms, checker.binds_key) == (True, ("ES256",), True)
+    _, _, other, _, _ = _dpop(algorithms=["RS256"])
+    out = sender.prove(Request(_URL), token)
+    assert _check_code(other, out, claims) == "invalid_dpop_proof"
+
+
+@pytest.mark.parametrize("algorithm", ["RS256", "ES384"])
+def test_DPoPConfiguration_refuses_a_sender_key_for(algorithm: str) -> None:
+    key = (
+        rsa.generate_private_key(65537, 2048)
+        if algorithm == "RS256"
+        else ec.generate_private_key(ec.SECP384R1())
+    )
+    signer = ZitadelPemSigner(pem_of(key), algorithm=algorithm)
+    with pytest.raises(ZitadelAuthError, match="dpop"):
+        ZitadelDPoPSender(signer)
