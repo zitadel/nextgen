@@ -749,6 +749,13 @@ class ZitadelMcpEndpoint:
                         del self._streams[key]
 
         stream.on_close(forget)
+        # A claim may have come between the check of the session and here.
+        try:
+            if self._auth.services.cache.get(key) != "anonymous":
+                stream.close()
+        except Exception as error:
+            warn(error)
+            stream.close()
 
     def _end_streams(self, key: str) -> None:
         with self._lock:

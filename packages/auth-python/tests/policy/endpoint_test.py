@@ -35,7 +35,7 @@ from zitadel_auth.options import ZitadelAuthOptions
 from zitadel_auth.policy.endpoint import ZitadelMcpEndpoint, ZitadelMcpEndpointOptions
 from zitadel_auth.policy.policy import coaz, create
 from zitadel_auth.port.port import ZitadelMemoryCache
-from zitadel_auth.port.web import Headers, Request, Response
+from zitadel_auth.port.web import Headers, Request, Response, Stream
 from zitadel_auth.proof.dpop import ZitadelDPoPChecker, ZitadelDPoPSender
 from zitadel_auth.proof.replay import ZitadelReplayGuard
 from zitadel_auth.telemetry.telemetry import subscribe_operations
@@ -678,3 +678,14 @@ def test_DecisionOptions() -> None:
             build(**options)
     build(authzen=pdp)
     build(decider=Recording())
+
+
+def test_AStreamThatIsRegisteredAfterAClaimEnds() -> None:
+    endpoint = guarded(stateful=True).endpoint
+    endpoint._auth.services.cache.put("claimed", "user:ada", 60)
+    endpoint._auth.services.cache.put("open", "anonymous", 60)
+    for key, ends in (("claimed", True), ("open", False)):
+        stream, ended = Stream(), []
+        stream.on_close(lambda ended=ended: ended.append(True))
+        endpoint._watch(key, stream)
+        assert bool(ended) is ends
