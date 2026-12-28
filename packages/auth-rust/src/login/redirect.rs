@@ -42,8 +42,7 @@ pub(crate) fn return_to(base: &Url, requested: &str) -> Option<String> {
     if requested.is_empty() {
         return None;
     }
-    let lower = requested.to_ascii_lowercase();
-    if requested.chars().any(|c| c.is_control() || c == '\\') || lower.contains("%5c") {
+    if requested.chars().any(|c| c.is_control() || c == '\\') {
         return None;
     }
     let absolute = Url::parse(requested).is_ok();
@@ -53,7 +52,8 @@ pub(crate) fn return_to(base: &Url, requested: &str) -> Option<String> {
     let url = base.join(requested).ok()?;
     let path = url.path().to_ascii_lowercase();
     let other_site = url.origin() != base.origin() || !url.username().is_empty();
-    if other_site || path.starts_with("//") || path.starts_with("/%2f") {
+    let other_path = ["//", "/%2f", "/%5c"].iter().any(|p| path.starts_with(p));
+    if other_site || other_path {
         return None;
     }
     Some(url[url::Position::BeforePath..].to_owned())
