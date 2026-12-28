@@ -46,8 +46,13 @@ final readonly class ZitadelHostedProxy implements RequestHandlerInterface
     #[\Override]
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        $path = $request->getUri()->getPath();
-        [$allowed, $foreign] = $this->allowed($path);
+        $raw = $request->getUri()->getPath();
+        // The path is matched as the server reads it.
+        $path = rawurldecode($raw);
+        if (preg_match('//u', $path) !== 1) {
+            return $this->http->responseFactory->createResponse(404);
+        }
+        [$allowed, $foreign] = $this->allowed($raw, $path);
         if ($foreign) {
             // The answer of the server for an issuer that it does not serve.
             return $this->http->responseFactory->createResponse(404)
@@ -72,6 +77,11 @@ final readonly class ZitadelHostedProxy implements RequestHandlerInterface
         $upstream = str_starts_with($path, self::WELL_KNOWN_PATH)
             ? '/.well-known/oauth-authorization-server/oauth/' . substr($path, strlen(self::WELL_KNOWN_PATH))
             : substr($path, strlen(self::PATH));
+        // Encoded again, so that nothing of the path is read as a query or a fragment.
+        $upstream = strtr(rawurlencode($upstream), [
+            '%2F' => '/', '%3A' => ':', '%40' => '@', '%21' => '!', '%24' => '$', '%26' => '&', '%27' => "'",
+            '%28' => '(', '%29' => ')', '%2A' => '*', '%2B' => '+', '%2C' => ',', '%3B' => ';', '%3D' => '=',
+        ]);
         $query = $request->getUri()->getQuery();
         $address = rtrim($this->server->value, '/') . $upstream . ($query === '' ? '' : '?' . $query);
 
@@ -167,13 +177,13 @@ final readonly class ZitadelHostedProxy implements RequestHandlerInterface
      *
      * @return array{bool, bool} whether the path passes, and whether it names another issuer
      */
-    private function allowed(string $path): array
+    private function allowed(string $raw, string $path): array
     {
         $project = $this->hosted->projectId->value;
         // A dot segment or an encoded separator could leave the allowed paths.
-        $clean = preg_match('#//|/(\.|%2e){1,2}(/|$)|%2f|%5c|\\\\#i', $path) !== 1;
+        $clean = stripos($raw, '%2f') === false && preg_match('#//|/\.{1,2}(/|$)|\\\\#', $path) !== 1;
         if (str_starts_with($path, self::WELL_KNOWN_PATH)) {
-            $ok = $clean && rawurldecode(substr($path, strlen(self::WELL_KNOWN_PATH))) === $project;
+            $ok = $clean && substr($path, strlen(self::WELL_KNOWN_PATH)) === $project;
 
             return [$ok, !$ok];
         }
@@ -183,15 +193,14 @@ final readonly class ZitadelHostedProxy implements RequestHandlerInterface
         $rest = substr($path, strlen(self::PATH));
         $issuer = preg_replace('#^/\.well-known/(oauth-authorization-server|openid-configuration)#', '', $rest) ?? $rest;
         // An escaped form of oauth or .well-known cannot be shown to be the issuer.
-        $head = explode('/', ltrim($rest, '/'), 2)[0];
+        $head = explode('/', substr($raw, strlen(self::PATH) + 1), 2)[0];
         $plain = rawurldecode($head);
         if ($plain !== $head && in_array(strtolower($plain), ['oauth', '.well-known'], true)) {
             return [false, true];
         }
         if ($issuer === '/oauth' || str_starts_with($issuer, '/oauth/')) {
             $own = '/oauth/' . $project;
-            $decoded = rawurldecode($issuer);
-            $ok = $clean && ($decoded === $own || str_starts_with($decoded, $own . '/'));
+            $ok = $clean && ($issuer === $own || str_starts_with($issuer, $own . '/'));
 
             return [$ok, !$ok];
         }

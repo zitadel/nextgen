@@ -79,8 +79,20 @@ func (l *ZitadelLogout) stateCookie(value string, age int) *http.Cookie {
 	return &http.Cookie{Name: name, Value: value, Path: "/", MaxAge: age, HttpOnly: true, Secure: !l.parts.Insecure, SameSite: http.SameSiteLaxMode}
 }
 
-func (l *ZitadelLogout) returnTo(value string) string {
-	if r, ok := login.ParseReturnTo(value, nil); ok {
+// origin is the address of the application, whose own URLs can be return URLs.
+func (l *ZitadelLogout) origin(r *http.Request) *url.URL {
+	if u, err := url.Parse(l.parts.ReturnURL); err == nil && u.Host != "" {
+		return u
+	}
+	if hosted, ok := l.parts.Sessions.(*session.ZitadelHostedSession); ok && r != nil {
+		scheme, host := bridge.Hosted(hosted).Origin(r)
+		return &url.URL{Scheme: scheme, Host: host}
+	}
+	return nil
+}
+
+func (l *ZitadelLogout) returnTo(r *http.Request, value string) string {
+	if r, ok := login.ParseReturnTo(value, l.origin(r)); ok {
 		if local := r.URL().String(); isLocalURL(local) {
 			return local
 		}
@@ -102,7 +114,7 @@ func (l *ZitadelLogout) Start(r *http.Request, o ZitadelLogoutStartOptions) (red
 	defer func() {
 		end(err, telemetry.ZitadelAttribute{Key: telemetry.AttributeLogoutRevoke, Value: o.RevokeTokens})
 	}()
-	returnTo := l.returnTo(o.ReturnTo)
+	returnTo := l.returnTo(r, o.ReturnTo)
 	local, err := url.Parse(returnTo)
 	if err != nil {
 		return redirect, fail.ConfigInvalid("defaultReturnTo")
@@ -113,6 +125,10 @@ func (l *ZitadelLogout) Start(r *http.Request, o ZitadelLogoutStartOptions) (red
 	// The hosted session ends at ZITADEL, also when its check fails.
 	if hosted, ok := l.parts.Sessions.(*session.ZitadelHostedSession); ok {
 		return login.ZitadelRedirect{Location: local, Cookies: bridge.Hosted(hosted).SignOut(r)}, nil
+	}
+	// ZITADEL sends the browser back to it, with the state of this logout.
+	if l.parts.ReturnURL == "" {
+		return redirect, fail.ConfigInvalid("redirectUrl")
 	}
 	s, found, err := l.parts.Sessions.Load(r)
 	if err != nil {
@@ -142,20 +158,18 @@ func (l *ZitadelLogout) Start(r *http.Request, o ZitadelLogoutStartOptions) (red
 	q := address.Query()
 	q.Set("id_token_hint", s.Tokens.IDToken.Reveal())
 	q.Set("client_id", string(l.parts.ClientID))
-	if l.parts.ReturnURL != "" {
-		var random [32]byte
-		if _, err := io.ReadFull(l.parts.Services.Random, random[:]); err != nil {
-			return redirect, fail.ConfigInvalid("random", failure.Cause(err))
-		}
-		state := base64.RawURLEncoding.EncodeToString(random[:])
-		value, err := l.parts.Sealer.Seal(statePurpose, []byte(state+"\n"+returnTo))
-		if err != nil {
-			return redirect, err
-		}
-		q.Set("post_logout_redirect_uri", l.parts.ReturnURL)
-		q.Set("state", state)
-		redirect.Cookies = append(redirect.Cookies, l.stateCookie(value, int(stateLife/time.Second)))
+	var random [32]byte
+	if _, err := io.ReadFull(l.parts.Services.Random, random[:]); err != nil {
+		return redirect, fail.ConfigInvalid("random", failure.Cause(err))
 	}
+	state := base64.RawURLEncoding.EncodeToString(random[:])
+	value, err := l.parts.Sealer.Seal(statePurpose, []byte(state+"\n"+returnTo))
+	if err != nil {
+		return redirect, err
+	}
+	q.Set("post_logout_redirect_uri", l.parts.ReturnURL)
+	q.Set("state", state)
+	redirect.Cookies = append(redirect.Cookies, l.stateCookie(value, int(stateLife/time.Second)))
 	address.RawQuery = q.Encode()
 	redirect.Location = &address
 	return redirect, nil
@@ -195,7 +209,7 @@ func (l *ZitadelLogout) Finish(r *http.Request) (login.ZitadelRedirect, error) {
 	if err != nil || !ok || subtle.ConstantTimeCompare([]byte(state), []byte(r.URL.Query().Get("state"))) != 1 {
 		return login.ZitadelRedirect{}, failure.New(failure.CodeCallbackInvalid)
 	}
-	address, err := url.Parse(l.returnTo(returnTo))
+	address, err := url.Parse(l.returnTo(r, returnTo))
 	if err != nil {
 		return login.ZitadelRedirect{}, failure.New(failure.CodeCallbackInvalid)
 	}
@@ -259,8 +273,8 @@ func (b *backChannelReceiver) ServeHTTP(w http.ResponseWriter, r *http.Request) 
 		if code := failure.CodeOf(err); code == failure.CodeServerUnavailable || code == failure.CodeStoreUnavailable {
 			status = http.StatusServiceUnavailable
 		}
-		problem := failure.ZitadelProblem{Status: status, Title: "logout failed"}
-		problem.Write(w)
+		// The server reads only the status, so the body is empty.
+		w.WriteHeader(status)
 	}
 }
 
@@ -321,6 +335,8 @@ func (b *backChannelReceiver) receive(ctx context.Context, w http.ResponseWriter
 	if err != nil {
 		return fail.StoreUnavailable(err)
 	}
+	// Recorded after the sessions ended, so that a failed message can be sent
+	// again, and only once when two copies arrive together.
 	first, err := b.replay.First(ctx, "logout", jti, expires.Sub(now)+b.parts.Leeway)
 	if err != nil {
 		return err

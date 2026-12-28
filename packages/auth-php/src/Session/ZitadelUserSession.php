@@ -9,6 +9,7 @@ use Zitadel\Auth\Credential\ZitadelAccessToken;
 use Zitadel\Auth\Dialect\ZitadelDialectInterface;
 use Zitadel\Auth\Dialect\ZitadelPrincipal;
 use Zitadel\Auth\Failure\ZitadelLoginRequiredException;
+use Zitadel\Auth\Failure\ZitadelTemporaryException;
 use Zitadel\Auth\Failure\ZitadelTryAgainException;
 use Zitadel\Auth\Grant\ZitadelTokenSet;
 use Zitadel\Auth\Identifier\ZitadelProjectId;
@@ -62,6 +63,7 @@ final readonly class ZitadelUserSession
 
     /**
      * @throws ZitadelTryAgainException when the token expired and another renewal may still succeed
+     * @throws ZitadelTemporaryException when it expired and the last renewal failed for a short time
      */
     public function accessToken(): ZitadelAccessToken
     {
@@ -79,14 +81,24 @@ final readonly class ZitadelUserSession
     public function principal(ZitadelDialectInterface $dialect): ZitadelPrincipal
     {
         // A session always comes from the login of a person.
-        $claims = [...$this->claims->all(), 'sub' => $this->userId->value, 'sid' => $this->id->value];
+        $claims = [
+            ...$this->claims->all(),
+            'sub' => $this->userId->value,
+            'sid' => $this->serverSessionId->value ?? $this->id->value,
+            ...($this->acr === null ? [] : ['acr' => $this->acr]),
+            ...($this->amr === [] ? [] : ['amr' => $this->amr]),
+            ...($this->authTime === null ? [] : ['auth_time' => $this->authTime]),
+            ...($this->actor === null ? [] : ['act' => ['sub' => $this->actor->value]]),
+        ];
 
         // The ID token does not name the granted scopes. The token set does.
         if (!isset($claims['scope']) && $this->tokens->scopes !== []) {
             $claims['scope'] = implode(' ', array_map(static fn(ZitadelScope $s): string => $s->value, $this->tokens->scopes));
         }
 
-        return $dialect->principal(new ZitadelClaims($claims))->withToken($this->tokens->accessToken);
+        $principal = $dialect->principal(new ZitadelClaims($claims))->withToken($this->tokens->accessToken);
+
+        return $this->team === null ? $principal : $principal->withTeam($this->team);
     }
 
     #[\NoDiscard]

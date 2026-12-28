@@ -68,7 +68,12 @@ final readonly class ZitadelLogout
         ServerRequestInterface $request,
         ZitadelLogoutStartOptions $options = new ZitadelLogoutStartOptions(),
     ): ZitadelRedirect {
-        $returnTo = $this->returnTo($options->returnTo);
+        $origin = $this->returnUrl === null ? null : new \Uri\Rfc3986\Uri($this->returnUrl);
+        if ($this->sessions instanceof ZitadelHostedSession) {
+            [$scheme, $host] = $this->sessions->origin($request);
+            $origin = \Uri\Rfc3986\Uri::parse($scheme . '://' . $host);
+        }
+        $returnTo = $this->returnTo($options->returnTo, $origin);
         $local = new \Uri\Rfc3986\Uri($returnTo);
         // ZITADEL is asked for no session first: the cookies go also when it does not answer.
         if ($this->sessions instanceof ZitadelHostedSession) {
@@ -140,9 +145,9 @@ final readonly class ZitadelLogout
         return $this->sealer ?? throw new ZitadelConfigInvalidException('secrets', 'is required for logout at ZITADEL');
     }
 
-    private function returnTo(?string $value): string
+    private function returnTo(?string $value, ?\Uri\Rfc3986\Uri $origin = null): string
     {
-        $path = ($value === null ? null : ZitadelReturnTo::parse($value)) ?? $this->defaultReturnTo;
+        $path = ($value === null ? null : ZitadelReturnTo::parse($value, $origin)) ?? $this->defaultReturnTo;
 
         // The last check before the redirect: the path stays on this site.
         return str_starts_with($path, '/') && !str_starts_with($path, '//') && !str_starts_with($path, '/\\') ? $path : $this->defaultReturnTo;

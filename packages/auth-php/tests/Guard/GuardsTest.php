@@ -225,6 +225,16 @@ final class GuardsTest extends AuthTestCase
 
             self::assertSame(401, $result instanceof ZitadelRefuse ? $result->status : 299);
         }];
+        yield 'a permission guard asks for the login first' => [static function (self $t): void {
+            $guards = $t->auth()->guards;
+            foreach ([$guards->role(new ZitadelRole('admin')), $guards->noActor(), $guards->stepUp(new ZitadelAssurance(mfa: true))] as $guard) {
+                self::assertInstanceOf(ZitadelRedirect::class, $guard->decide($t->request()));
+            }
+        }];
+        yield 'a decider takes its own kind of question' => [static function (self $t): void {
+            $t->expectException(ZitadelConfigInvalidException::class);
+            new \Zitadel\Auth\Guard\ZitadelPermissionGuard(new \Zitadel\Auth\Permission\ZitadelRoleDecider(), new ZitadelScope('a'));
+        }];
         yield 'no guard refuses' => [static function (self $t): void {
             $guards = $t->auth()->guards;
 

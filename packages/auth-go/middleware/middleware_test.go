@@ -45,6 +45,21 @@ func TestSessionMiddleware(t *testing.T) {
 			t.Error(w.Body.String())
 		}
 	}
+	t.Run("an expired token asks to try again", func(t *testing.T) {
+		t.Parallel()
+		s := testkit.NewFakeUser("ada").Session()
+		s.Tokens.ExpiresAt = time.Now().Add(-time.Second)
+		expired, _ := source.Save(t.Context(), s)
+		r := httptest.NewRequest(http.MethodGet, "/", nil)
+		for _, c := range expired {
+			r.AddCookie(c)
+		}
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if w.Code != http.StatusServiceUnavailable || w.Header().Get("Retry-After") != "5" {
+			t.Error(w.Code)
+		}
+	})
 }
 
 func TestRouteConfiguration(t *testing.T) {

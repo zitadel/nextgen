@@ -49,6 +49,16 @@ final readonly class ZitadelSessions
         return $this->source instanceof ZitadelHostedSession;
     }
 
+    /**
+     * The host under which the browser reaches a hosted application, or null for another one.
+     *
+     * @internal
+     */
+    public function host(ServerRequestInterface $request): ?string
+    {
+        return $this->source instanceof ZitadelHostedSession ? $this->source->origin($request)[1] : null;
+    }
+
     public function load(ServerRequestInterface $request): ?ZitadelUserSession
     {
         return $this->source->load($request);

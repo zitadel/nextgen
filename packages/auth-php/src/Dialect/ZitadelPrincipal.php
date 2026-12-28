@@ -38,6 +38,13 @@ final readonly class ZitadelPrincipal implements \JsonSerializable
         public ?ZitadelAccessToken $token = null,
     ) {}
 
+    /** The same caller in another team. */
+    #[\NoDiscard]
+    public function withTeam(ZitadelTeamId $team): self
+    {
+        return clone($this, ['team' => $team]);
+    }
+
     #[\NoDiscard]
     public function withToken(ZitadelAccessToken $token): self
     {

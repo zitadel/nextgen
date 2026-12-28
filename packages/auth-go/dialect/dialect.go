@@ -15,6 +15,7 @@ import (
 	"go.zitadel.com/auth/identifier"
 	"go.zitadel.com/auth/internal/fail"
 	"go.zitadel.com/auth/internal/ids"
+	"go.zitadel.com/auth/internal/requestctx"
 	"go.zitadel.com/auth/jose"
 )
 
@@ -304,3 +305,11 @@ var (
 	_ ZitadelDialect = ZitadelV4Dialect{}
 	_ ZitadelDialect = ZitadelV5Dialect{}
 )
+
+func init() {
+	requestctx.WithTeam = func(principal any, team string) any {
+		p, _ := principal.(ZitadelPrincipal)
+		p.team = identifier.ZitadelTeamID(team)
+		return p
+	}
+}
