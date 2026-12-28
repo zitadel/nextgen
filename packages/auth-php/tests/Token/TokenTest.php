@@ -7,6 +7,7 @@ namespace Zitadel\Auth\Tests\Token;
 use Nyholm\Psr7\Request;
 use Nyholm\Psr7\Response;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use Zitadel\Auth\Credential\ZitadelAccessToken;
@@ -138,6 +139,19 @@ final class TokenTest extends AuthTestCase
             $t->clock->advance(70);
             self::assertSame('two', $source->token()->reveal());
         }];
+    }
+
+    #[TestWith([29, 'one'], 'within 30 seconds')]
+    #[TestWith([30, 'two'], 'after 30 seconds')]
+    public function testAServiceTokenWithoutALifetimeIsKeptForAMoment(int $later, string $expected): void
+    {
+        $this->issuer->answer('/token', ['access_token' => 'one', 'token_type' => 'Bearer']);
+        $source = $this->auth()->serviceTokens();
+        $source->token();
+        $this->issuer->answer('/token', ['access_token' => 'two', 'token_type' => 'Bearer']);
+        $this->clock->advance($later);
+
+        self::assertSame($expected, $source->token()->reveal());
     }
 
     #[DataProvider('accessTokenForAnotherAPICases')]

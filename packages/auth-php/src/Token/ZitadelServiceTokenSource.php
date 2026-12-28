@@ -21,7 +21,8 @@ use Zitadel\Auth\Proof\ZitadelDPoPSender;
 use Zitadel\Auth\Proof\ZitadelProofSenderInterface;
 
 /**
- * A token for a job without a user. It is reused until 30 seconds before it expires.
+ * A token for a job without a user. It is reused until 30 seconds before it expires, and one
+ * without a lifetime for 30 seconds, without the cache.
  *
  * With `secrets` it is kept sealed in the cache, so that all processes share it. Without them it
  * stays in the memory of this process only.
@@ -90,10 +91,10 @@ final class ZitadelServiceTokenSource implements ZitadelTokenSourceInterface, Pr
         }
         $set = $this->client->send($this->grant);
         $this->token = $set->accessToken;
-        $this->expires = $set->expiresAt ?? 0;
-        if ($this->cache !== null && $this->sealer !== null && $this->expires > $soon) {
+        $this->expires = $set->expiresAt ?? $soon + 30;
+        if ($this->cache !== null && $this->sealer !== null && $set->expiresAt !== null && $this->expires > $soon) {
             $value = Json::encode(['token' => $this->token->reveal(), 'expires' => $this->expires]);
-            $this->cache->put($this->key, $this->sealer->seal(self::PURPOSE, $value), $this->expires - $soon + 30);
+            $this->cache->put($this->key, $this->sealer->seal(self::PURPOSE, $value), $this->expires - $soon);
         }
 
         return $this->token;
