@@ -3,7 +3,7 @@
 use crate::failure::Invalid as _;
 use std::collections::{BTreeSet, HashMap};
 use std::fmt::Write as _;
-use std::net::{IpAddr, Ipv6Addr};
+use std::net::IpAddr;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -50,36 +50,30 @@ pub type ZitadelDefaultStream = std::convert::Infallible;
 fn private(ip: IpAddr) -> bool {
     match ip.to_canonical() {
         IpAddr::V4(v4) => {
-            let [a, b, ..] = v4.octets();
-            v4.is_private()
-                || v4.is_loopback()
-                || v4.is_link_local()
-                || v4.is_unspecified()
-                || v4.is_broadcast()
-                || v4.is_multicast()
-                || a == 0
-                || a >= 240
-                // RFC 6598, which some clouds use for their metadata service.
-                || (a == 100 && (64..128).contains(&b))
-                // RFC 6890, for protocol assignments.
-                || v4.octets()[..3] == [192, 0, 0]
-                // RFC 2544, for tests of network devices.
-                || (a == 198 && (b == 18 || b == 19))
+            let [a, b, c, _] = v4.octets();
+            // The ranges of the registry of IANA that are not the public internet.
+            matches!(
+                (a, b, c),
+                (0 | 10 | 127 | 224.., _, _)
+                    | (100, 64..128, _)
+                    | (169, 254, _)
+                    | (172, 16..32, _)
+                    | (192, 0, 0 | 2)
+                    | (192, 88, 99)
+                    | (192, 168, _)
+                    | (198, 18 | 19, _)
+                    | (198, 51, 100)
+                    | (203, 0, 113)
+            )
         }
         IpAddr::V6(v6) => {
-            let first = v6.segments()[0];
-            v6.is_loopback()
-                || v6 == Ipv6Addr::UNSPECIFIED
-                || v6.is_multicast()
-                // 6to4 and the old IPv4-compatible form carry an IPv4 address.
+            let [first, second, ..] = v6.segments();
+            // Only 2000::/3 is public, without protocol assignments with Teredo,
+            // documentation and 6to4.
+            !(0x2000..0x4000).contains(&first)
+                || (first == 0x2001 && (second < 0x200 || second == 0xdb8))
                 || first == 0x2002
-                // Teredo does too.
-                || v6.segments()[..2] == [0x2001, 0]
-                || v6.segments().iter().take(6).all(|s| *s == 0)
-                || (first & 0xfe00) == 0xfc00
-                || (first & 0xffc0) == 0xfe80
-                // The NAT64 prefix reaches IPv4 addresses.
-                || (first == 0x64 && v6.segments()[1] == 0xff9b)
+                || (first == 0x3fff && second < 0x1000)
         }
     }
 }

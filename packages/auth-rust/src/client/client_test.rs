@@ -251,6 +251,20 @@ mod only_public_addresses_are_dialed {
         guard.send(request.unwrap()).await
     }
 
+    #[test]
+    fn the_shared_addresses() {
+        let file: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../auth-testdata/vectors/addresses.json"
+        ))
+        .unwrap();
+        for (list, expected) in [("private", true), ("public", false)] {
+            for one in file[list].as_array().unwrap() {
+                let ip: IpAddr = one.as_str().unwrap().parse().unwrap();
+                assert_eq!(private(ip), expected, "{ip}");
+            }
+        }
+    }
+
     #[tokio::test]
     async fn private_addresses_are_refused() {
         for ip in [

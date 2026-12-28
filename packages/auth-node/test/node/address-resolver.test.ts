@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import dns from "node:dns";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -46,7 +47,19 @@ beforeEach(() => {
 
 afterEach(() => vi.restoreAllMocks());
 
+const shared = JSON.parse(
+  readFileSync(new URL("../../../auth-testdata/vectors/addresses.json", import.meta.url), "utf8"),
+) as { private: string[]; public: string[] };
+
 describe("isPrivateAddress", () => {
+  it.each(shared.private)("refuses the shared address %s", (address) => {
+    expect(isPrivateAddress(address)).toBe(true);
+  });
+
+  it.each(shared.public)("allows the shared address %s", (address) => {
+    expect(isPrivateAddress(address)).toBe(false);
+  });
+
   it.each(["127.0.0.1", "10.1.2.3", "169.254.169.254", "::1", "fd00::1", "::ffff:7f00:1"])(
     "refuses %s",
     (address) => {
