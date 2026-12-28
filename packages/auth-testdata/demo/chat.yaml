@@ -63,8 +63,8 @@ services:
       DEFAULT_MODELS: ${MODEL:-kilo-auto/free}
       # Only this model in the list of the chat window.
       OPENAI_API_CONFIGS: '{"0":{"model_ids":["${MODEL:-kilo-auto/free}"]}}'
-      WEBUI_BANNERS: >-
-        [{"id":"demo","type":"info","timestamp":0,"dismissible":false,"content":"Try **Delete the milk** as Bob, then as Alice. [Switch user](http://localhost:3000/oauth/clients/mcp:todos/authorize), then start a new chat."}]
+      WEBUI_BANNERS: |-
+        [{"id": "demo", "type": "info", "timestamp": 0, "dismissible": false, "content": "**1.** [Add the server](http://localhost:3000/settings/admin/integrations): ID `todos`, `http://localhost:3002/mcp`, `OAuth 2.1 (Static)`, `todos` / `demo-secret`. **2.** Delete the milk as Bob. **3.** [Switch user](http://localhost:3000/oauth/clients/mcp:todos/authorize) to Alice."}]
       DEFAULT_PROMPT_SUGGESTIONS: >-
         [{"title":["What are my to-dos?",""],"content":"What are my to-dos?"},
         {"title":["Delete the milk",""],"content":"Delete the milk"},
@@ -76,12 +76,6 @@ services:
       ENABLE_TAGS_GENERATION: "False"
       ENABLE_FOLLOW_UP_GENERATION: "False"
       ENABLE_VERSION_UPDATE_CHECK: "False"
-  connect:
-    image: curlimages/curl:8.17.0
-    network_mode: service:mock
-    entrypoint: ["sh", "/demo/connect.sh"]
-    volumes: ["./connect.sh:/demo/connect.sh:ro"]
-    depends_on: [chat, todos]
 volumes:
   store:
   gocache:

@@ -17,11 +17,26 @@ You need only Docker. There is no account and no API key. In this folder, run:
 docker compose -f chat.yaml up
 ```
 
-1. Wait for the line that starts with `Ready`.
-2. Open http://localhost:3000. The sign-in page opens. Press Bob.
-3. Press "Delete the milk". The server refuses, because Bob is not an owner of the list.
-4. Press "Switch user" at the top, and press Alice.
-5. Start a new chat and type "Delete the milk". The server deletes it.
+1. Open http://localhost:3000 and close the release notes. The chat has no tools yet.
+2. Open http://localhost:3000/settings/admin/integrations. Press the plus button next to "Connectors", then "MCP".
+3. Enter these values:
+
+   | Field | Value |
+   | --- | --- |
+   | Name | `To-dos` |
+   | Connection ID | `todos` |
+   | URL | `http://localhost:3002/mcp` |
+   | Auth | `OAuth 2.1 (Static)` |
+   | Client ID | `todos` |
+   | Client Secret | `demo-secret` |
+
+4. Press "Register Client", then "Save".
+5. Go to http://localhost:3000. The sign-in page opens. Press Bob.
+6. Ask "Delete the milk". The server refuses, because Bob is not an owner of the list.
+7. Press "Switch user" at the top, and press Alice.
+8. Start a new chat and ask "Delete the milk". The server deletes it.
+
+A `down` and `up` removes the connection, so you start at step 1 again.
 
 The chat window is Open WebUI. The model is a free one of the Kilo gateway, which allows about 200 requests an hour for each IP address. The provider of a free model can keep what you type, so use demo data only. For another OpenAI-compatible service, copy `.env.example` to `.env` and set `MODEL_URL`, `MODEL_KEY` and `MODEL`. The chat demo runs the Go server only. To stop, press Ctrl+C and run `docker compose -f chat.yaml down`.
 
