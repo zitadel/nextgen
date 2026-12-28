@@ -19,6 +19,11 @@
       "command": ["node", "../auth-testdata/record.mjs", "dotnet", "test", "--project", "tests/Zitadel.Auth.Tests"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/auth-testdata/**"]
     },
+    "spec": {
+      "outputs": [],
+      "command": ["dotnet", "test", "--project", "spec"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/auth-testdata/**"]
+    },
     "parity": {
       "outputs": [],
       "command": ["dotnet", "test", "--project", "tests/Zitadel.Auth.Tests", "--filter-class", "Zitadel.Auth.Tests.ParityTest"],

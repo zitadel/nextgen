@@ -7,6 +7,7 @@ Authentication for .NET 10: web login, sessions, logout, route guards and API pr
 Run them from this directory.
 
 - `dotnet test --project tests/Zitadel.Auth.Tests`: the tests and shared vectors.
+- `make spec`: the end-to-end specs in `spec/`, against the mock server in Docker.
 - `dotnet build Zitadel.Auth.slnx -warnaserror`: the library and the examples.
 - `dotnet format Zitadel.Auth.slnx`: fix the style. `--verify-no-changes` only checks it.
 

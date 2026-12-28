@@ -10,7 +10,6 @@ public class LogoutSpec
         await using var app = await App.StartAsync(map: Protect);
         await app.GetAsync("/orders");
         var response = await app.Stay.PostAsync(app.Url + "/auth/logout", new FormUrlEncodedContent(new Dictionary<string, string>()));
-        Assert.True(response.Headers.Location is not null, $"{response.StatusCode} {await response.Content.ReadAsStringAsync()}");
         Assert.StartsWith($"{MockServer.Address}/zitadel/endsession?", response.Headers.Location?.OriginalString);
         Assert.Equal(HttpStatusCode.Found, (await app.GetAsync("/orders", app.Stay)).Response.StatusCode);
     }

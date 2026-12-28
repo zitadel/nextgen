@@ -11,7 +11,10 @@ public class BackChannelLogoutSpec
         using var client = new HttpClient();
         var response = await client.PostAsync($"{MockServer.Address}/zitadel/token", new FormUrlEncodedContent(new Dictionary<string, string>
         {
-            ["grant_type"] = "client_credentials", ["scope"] = "logout", ["client_id"] = "test-client", ["client_secret"] = "test-client-secret",
+            ["grant_type"] = "client_credentials",
+            ["scope"] = "logout",
+            ["client_id"] = "test-client",
+            ["client_secret"] = "test-client-secret",
         }));
         using var answer = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         return answer.RootElement.GetProperty("access_token").GetString()!;
