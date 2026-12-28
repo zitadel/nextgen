@@ -75,12 +75,35 @@ private func guardOwner(_ found: any ZitadelGuardInterface) -> ObjectIdentifier?
     if let login = found as? ZitadelLoginGuard { return login.owner }
     if let signedOut = found as? ZitadelSignedOutGuard { return signedOut.owner }
     if let reject = found as? ZitadelRejectGuard { return reject.owner }
+    if let resource = found as? ZitadelProtectedResource { return resource.owner.map(ObjectIdentifier.init) }
     return nil
+}
+
+// Whether every check of one caller gives the same answer for the other.
+private func sameCaller(_ one: ZitadelPrincipal, _ other: ZitadelPrincipal) -> Bool {
+    one.kind == other.kind && one.id == other.id && one.team == other.team && one.clientId == other.clientId
+        && one.scopes == other.scopes && one.acr == other.acr && one.amr == other.amr
+        && one.authTime == other.authTime && one.actor == other.actor && one.claims == other.claims
+        && (one.team == nil || one.roles(in: one.team) == other.roles(in: one.team))
+}
+
+// A guard that found another caller than the chain returns refuses the chain.
+func onCaller(_ principal: ZitadelPrincipal?, _ result: ZitadelGuardResult) -> ZitadelGuardResult {
+    guard let principal, case .proceed(let proceed) = result, let found = proceed.principal,
+        !sameCaller(principal, found)
+    else { return result }
+    return denied()
+}
+
+private func current(
+    _ first: any ZitadelGuardInterface, _ request: ZitadelHttpRequest, _ context: ZitadelGuardContext
+) async -> ZitadelGuardResult {
+    onCaller(context.checked?.principal, await find(first, request, context))
 }
 
 // Inside `ZitadelAllGuards` a guard that already passed does not run again, because a
 // proof works once. A caller found by another instance is never reused.
-private func current(
+private func find(
     _ first: any ZitadelGuardInterface, _ request: ZitadelHttpRequest, _ context: ZitadelGuardContext
 ) async -> ZitadelGuardResult {
     if let checked = context.checked {
@@ -467,7 +490,7 @@ public final class ZitadelAllGuards: ZitadelGuardInterface, WrappingGuard {
             next.principal = checked?.principal ?? context.principal
             next.session = checked?.session ?? context.session
             next.checked = checked
-            let result = await found.decide(request, context: next)
+            let result = onCaller(principal ?? checked?.principal, await found.decide(request, context: next))
             guard case .proceed(let proceed) = result else { return result }
             if principal == nil, proceed.principal != nil { owner = guardOwner(found) }
             principal = principal ?? proceed.principal
@@ -489,7 +512,7 @@ public final class ZitadelAllGuards: ZitadelGuardInterface, WrappingGuard {
 
 /// The guards of an application.
 public struct ZitadelGuards: Sendable {
-    private let parts: ZitadelGuardParts
+    let parts: ZitadelGuardParts
 
     public init(_ parts: ZitadelGuardParts) { self.parts = parts }
 

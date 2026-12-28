@@ -62,10 +62,19 @@ public final class ZitadelProtectedResource: ZitadelGuardInterface {
     private let options: ZitadelProtectedResourceOptions
     private let verifier: any ZitadelTokenVerifier
     private let address: ZitadelResourceUrl
+    // What the guards of the instance have in common, so that they share the caller.
+    let owner: GuardOwner?
 
-    public init(
+    public convenience init(
         _ address: ZitadelResourceUrl, issuer: ZitadelIssuer, verifier: any ZitadelTokenVerifier,
         options: ZitadelProtectedResourceOptions = ZitadelProtectedResourceOptions()
+    ) throws {
+        try self.init(address, issuer: issuer, verifier: verifier, options: options, owner: nil)
+    }
+
+    init(
+        _ address: ZitadelResourceUrl, issuer: ZitadelIssuer, verifier: any ZitadelTokenVerifier,
+        options: ZitadelProtectedResourceOptions, owner: GuardOwner?
     ) throws {
         let audiences = options.audiences.isEmpty ? [try ZitadelAudience(address.value)] : options.audiences
         expectation = ZitadelExpectation(
@@ -78,6 +87,7 @@ public final class ZitadelProtectedResource: ZitadelGuardInterface {
         self.options = options
         self.verifier = verifier
         self.address = address
+        self.owner = owner
     }
 
     public func `guard`() -> ZitadelProtectedResource { self }

@@ -49,8 +49,13 @@ public struct ZitadelSessionMiddleware: Sendable {
         let principal = dialect.flatMap { dialect in
             usable ? session.flatMap { try? $0.principal(dialect) } : nil
         }
+        // A guard in front of this middleware approved a caller, which is never replaced.
+        let approved = ZitadelApproved.caller
         let response = try await next(
-            request, ZitadelGuardContext(principal: principal, session: session, state: state))
+            request,
+            ZitadelGuardContext(
+                principal: approved.map(\.principal) ?? principal, session: approved.map(\.session) ?? session,
+                state: state))
         return withSessionCookies(response, await state.cookies(request))
     }
 }

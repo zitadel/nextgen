@@ -19,6 +19,8 @@ return await admin.wrap(request) { _, caller in
 | `ZitadelAllGuards` | every guard of the list proceeds |
 | `signedOut()` | the request has no session |
 
+Guards that run after each other approve one caller. Every role, step-up and actor check runs on the caller that the chain returns. A request with a token of one caller and a session of another is refused, inside `ZitadelAllGuards` and across stacked guards and middleware.
+
 A service token passes a guard only with `callers: [.service]` and an expectation.
 
 A guard refuses a `POST`, `PUT`, `PATCH` or `DELETE` with a session when a browser sends it for another origin. It answers 403. A request with a token is not affected.

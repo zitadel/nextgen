@@ -44,6 +44,11 @@ public actor ZitadelRequestState {
     }
 }
 
+// The caller that a guard around the current work approved.
+enum ZitadelApproved {
+    @TaskLocal static var caller: ZitadelProceed?
+}
+
 public struct ZitadelProceed: Sendable {
     public var principal: ZitadelPrincipal?
     public var session: ZitadelUserSession?
@@ -133,7 +138,9 @@ extension ZitadelGuardInterface {
         _ handler: (ZitadelHttpRequest, ZitadelGuardContext) async throws -> ZitadelHttpResponse
     ) async rethrows -> ZitadelHttpResponse {
         let state = ZitadelRequestState()
-        let result = await decide(request, context: ZitadelGuardContext(state: state))
+        // Guards that run after each other approve one caller.
+        let approved = ZitadelApproved.caller
+        let result = onCaller(approved?.principal, await decide(request, context: ZitadelGuardContext(state: state)))
         await state.record(result)
         switch result {
         case .redirect(let redirect):
@@ -142,8 +149,10 @@ extension ZitadelGuardInterface {
         case .refuse(let refuse):
             return withSessionCookies(refuse.response, await state.cookies(request))
         case .proceed(let proceed):
-            var response = try await handler(
-                request, ZitadelGuardContext(principal: proceed.principal, session: proceed.session, state: state))
+            var response = try await ZitadelApproved.$caller.withValue(proceed.principal == nil ? approved : proceed) {
+                try await handler(
+                    request, ZitadelGuardContext(principal: proceed.principal, session: proceed.session, state: state))
+            }
             response.headers.append(contentsOf: proceed.headers)
             return withSessionCookies(response, await state.cookies(request))
         }
