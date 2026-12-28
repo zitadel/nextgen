@@ -197,8 +197,9 @@ private func signedWith(_ names: [String], _ headers: [String: String]) async th
     }
 
     @Test func refusesABodyOver1MiB() async throws {
-        #expect(await errorCode { _ = try await prove(body: String(repeating: "x", count: (1 << 20) + 1)) }
-            == "proof_invalid")
+        #expect(
+            await errorCode { _ = try await prove(body: String(repeating: "x", count: (1 << 20) + 1)) }
+                == "proof_invalid")
     }
 
     // A body of Swift is data, so it cannot be read before the check.

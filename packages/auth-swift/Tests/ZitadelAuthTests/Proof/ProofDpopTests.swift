@@ -262,8 +262,13 @@ private struct Down: ZitadelCache {
     func refuses(_ what: String) throws {
         let replay = ZitadelReplayGuard(try ZitadelMemoryCache())
         let window = what == "a wide window" ? 360 : what == "no window" ? 0 : 300
-        let algorithms = what == "none" ? ["none"] : what == "a shared secret" ? ["HS256"] : what == "no algorithm"
-            ? [] : ["ES256"]
+        let algorithms =
+            what == "none"
+            ? ["none"]
+            : what == "a shared secret"
+                ? ["HS256"]
+                : what == "no algorithm"
+                    ? [] : ["ES256"]
         #expect(throws: ZitadelAuthError.self) {
             _ = try ZitadelDPoPChecker(replay: replay, algorithms: algorithms, windowSeconds: window)
         }

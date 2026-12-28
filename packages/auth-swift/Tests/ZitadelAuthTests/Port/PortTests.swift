@@ -106,7 +106,8 @@ private func holder(_ locker: ZitadelMemoryLocker, _ log: Log) async throws -> T
         async let b: Void = job("b")
         _ = try await (a, b)
         let lines = await log.lines
-        #expect(lines == ["start a", "end a", "start b", "end b"] || lines == ["start b", "end b", "start a", "end a"])
+        #expect(
+            lines == ["start a", "end a", "start b", "end b"] || lines == ["start b", "end b", "start a", "end a"])
     }
 
     @Test func releasesTheLockWhenAJobFails() async throws {
