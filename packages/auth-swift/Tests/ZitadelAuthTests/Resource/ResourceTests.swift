@@ -316,19 +316,20 @@ private enum Sent: Sendable {
 }
 
 @Suite private struct DPoP {
-    @Test(arguments: [
-        (Sent.proven, false, 200, []),
-        (.otherHost, false, 401, ["DPoP error=\"invalid_dpop_proof\""]),
-        (.noProof, false, 401, ["DPoP error=\"invalid_dpop_proof\""]),
-        (.noToken, false, 401, ["DPoP resource_metadata=", "algs=\"RS256 PS256 ES256 ES384 EdDSA\""]),
-        (.stolen, false, 401, ["DPoP error=\"invalid_token\""]),
-        (.stolen, true, 401, ["Bearer error=\"invalid_token\""]),
-        (.stolenWithProof, true, 401, ["Bearer error=\"invalid_token\""]),
-        (.unbound, false, 401, ["DPoP error=\"invalid_token\""]),
-        (.unbound, true, 200, []),
-        (.unboundAsDpop, true, 401, ["DPoP error=\"invalid_token\"", "Bearer resource_metadata"]),
-        (.noToken, true, 401, ["Bearer resource_metadata", "DPoP resource_metadata"]),
-    ] as [(Sent, Bool, Int, [String])])
+    @Test(
+        arguments: [
+            (Sent.proven, false, 200, []),
+            (.otherHost, false, 401, ["DPoP error=\"invalid_dpop_proof\""]),
+            (.noProof, false, 401, ["DPoP error=\"invalid_dpop_proof\""]),
+            (.noToken, false, 401, ["DPoP resource_metadata=", "algs=\"RS256 PS256 ES256 ES384 EdDSA\""]),
+            (.stolen, false, 401, ["DPoP error=\"invalid_token\""]),
+            (.stolen, true, 401, ["Bearer error=\"invalid_token\""]),
+            (.stolenWithProof, true, 401, ["Bearer error=\"invalid_token\""]),
+            (.unbound, false, 401, ["DPoP error=\"invalid_token\""]),
+            (.unbound, true, 200, []),
+            (.unboundAsDpop, true, 401, ["DPoP error=\"invalid_token\"", "Bearer resource_metadata"]),
+            (.noToken, true, 401, ["Bearer resource_metadata", "DPoP resource_metadata"]),
+        ] as [(Sent, Bool, Int, [String])])
     private func answers(_ sent: Sent, _ mixed: Bool, _ status: Int, _ says: [String]) async throws {
         let response = try await sent.send(try await DpopApp(allowBearer: mixed))
         #expect(response.status == status)
