@@ -34,9 +34,13 @@ public class GuardTest
     {
         var away = new HttpRequestMessage(HttpMethod.Get, "http://app.example.com/");
         var own = new HttpRequestMessage(HttpMethod.Get, "http://localhost/");
+        Assert.Equal(["a=1; Secure"], Guarding.Secured(new HttpRequestMessage(HttpMethod.Get, "http://app.localhost/"), ["a=1"]));
         Assert.Equal(["a=1; Secure"], Guarding.Secured(away, ["a=1"]));
         Assert.Equal(["a=1"], Guarding.Secured(own, ["a=1"]));
         Assert.Equal(["a=1; secure"], Guarding.Secured(away, ["a=1; secure"]));
+        using var handled = new HttpResponseMessage();
+        handled.Headers.TryAddWithoutValidation("set-cookie", "a=; Max-Age=0");
+        Assert.Equal(["a=; Max-Age=0", "b=2"], Guarding.WithSessionCookies(handled, ["a=1", "b=2"]).SetCookies());
     }
 
     [Fact]

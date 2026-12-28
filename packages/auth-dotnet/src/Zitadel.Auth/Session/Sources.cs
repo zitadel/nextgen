@@ -28,9 +28,7 @@ internal static class Cookies
     public static string Set(string name, string value, long? maxAge, bool secure) =>
         $"{name}={value}; Path=/{(maxAge is { } age ? $"; Max-Age={age.ToString(CultureInfo.InvariantCulture)}" : "")}; HttpOnly; SameSite=Lax{(secure ? "; Secure" : "")}";
 
-    public static bool IsLoopbackHost(string host) =>
-        host == "localhost" || host.EndsWith(".localhost", StringComparison.Ordinal) || host is "[::1]" or "::1"
-        || (host.Split('.') is ["127", var a, var b, var c] && new[] { a, b, c }.All(p => p.Length is > 0 and <= 3 && p.All(char.IsAsciiDigit)));
+    public static bool IsLoopbackHost(string host) => host is "localhost" or "127.0.0.1" or "[::1]" or "::1";
 }
 
 internal static class Lifetimes
@@ -321,7 +319,7 @@ public sealed class ZitadelHostedSession : IZitadelUserSessionSource
         if (!_perRequestOrigin || request is null) return !_insecure;
         var origin = Origin(request);
         var host = origin.Host;
-        return origin.Scheme != "http" || !(host == "localhost" || host is "[::1]" || (System.Net.IPAddress.TryParse(host, out var ip) && System.Net.IPAddress.IsLoopback(ip)));
+        return origin.Scheme != "http" || !Cookies.IsLoopbackHost(host);
     }
 
     public async Task<ZitadelOpenedSession> ProbeAsync(HttpRequestMessage request, CancellationToken cancellationToken = default)

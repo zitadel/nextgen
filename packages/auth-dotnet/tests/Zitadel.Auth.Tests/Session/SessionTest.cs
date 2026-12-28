@@ -103,6 +103,8 @@ public class SessionTest
             world.Refuse();
             world.Clock.Advance(TimeSpan.FromSeconds(seconds));
             var opened = await world.OpenAsync();
+            // An old cookie is not written over one that another server renewed.
+            Assert.Empty(opened.Cookies);
             Support.Code(code, () => opened.Session!.AccessToken());
         }
         var last = await World.StartAsync();

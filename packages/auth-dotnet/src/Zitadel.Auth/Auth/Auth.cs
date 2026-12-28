@@ -101,7 +101,7 @@ public sealed class ZitadelAuth
                 : null);
         if (sessions.Hosted is not { } hosted)
             return new(Logout, Config.RedirectUrl, _login, receivers);
-        var proxy = new ZitadelHostedProxy(hosted, Services, Config.Issuer, Config.RedirectUrl, Config.LoginPath, Options.ClientAddress);
+        var proxy = new ZitadelHostedProxy(hosted, Services, Config.Issuer, Config.RedirectUrl, Config.LoginPath, Options.ClientAddress, Config.ProxyTimeout);
         return new(Logout, Config.RedirectUrl, null, receivers, proxy, request => hosted.Origin(request).Authority);
     }
 
