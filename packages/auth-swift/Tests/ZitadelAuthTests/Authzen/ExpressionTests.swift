@@ -54,6 +54,14 @@ private func run(_ expression: String) throws -> ZitadelJSON? {
         #expect(error?.field == "coaz")
     }
 
+    @Test func refusesAMappingThatRepeatsOverAList() {
+        let mapping: ZitadelJSON = [
+            "evaluation": ["action": ["name": "a"], "resource": ["type": "t", "id": "1"], "for_each": "x"]
+        ]
+        let error = #expect(throws: ZitadelAuthError.self) { _ = try zitadelCoazQuestions(mapping) }
+        #expect(error?.field == "coaz")
+    }
+
     @Test(arguments: cases("coaz", "expressions"))
     func fillsTheSharedExpression(_ one: Vector) throws {
         let file = try vectors("coaz")

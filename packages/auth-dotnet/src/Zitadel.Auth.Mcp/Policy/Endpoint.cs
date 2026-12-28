@@ -615,7 +615,7 @@ public sealed partial class ZitadelMcpEndpoint : IListSource
             var rules = await LoadRulesAsync(principal is null ? null : bearer, context, cancellationToken).ConfigureAwait(false);
             var forms = new List<string>();
             if (Json.Text(target.Name) is { } first) forms.Add(first);
-            var normal = target.List == "resources" && forms.Count > 0 && Uri.TryCreate(forms[0], UriKind.Absolute, out var parsed) ? parsed.AbsoluteUri : null;
+            var normal = target.List == "resources" && forms.Count > 0 ? Addresses.Normal(forms[0]) : null;
             if (normal is not null) forms.Add(normal);
             List<Entry> Find() => [.. rules.List(target.List).Where(e => forms.Any(e.Match))];
             var matches = Find();
@@ -911,7 +911,7 @@ public sealed partial class ZitadelMcpEndpoint : IListSource
     {
         var method = Json.Text(message["method"]);
         var uri = Json.Text(Json.Object(message["params"])["uri"]);
-        var normal = uri is not null && Uri.TryCreate(uri, UriKind.Absolute, out var parsed) ? parsed.AbsoluteUri : null;
+        var normal = uri is null ? null : Addresses.Normal(uri);
         if (normal is null || normal == uri) return [message];
         var served = message.DeepClone().AsObject();
         served["params"]!["uri"] = normal;

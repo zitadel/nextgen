@@ -687,6 +687,12 @@
       "testkit/issuer#TheFakeLoginRedirectsOnlyToSafeAddresses": "The fake issuer of PHP serves no authorization address, so it redirects nowhere.",
       "policy/endpoint#AClaimedSessionClosesItsAnonymousStream": "The PHP MCP SDK has no standalone stream: StreamableHttpTransport answers GET with 405, so a claimed session has no anonymous stream to close."
     },
+    "java": {
+      "auth/auth#DecoratorRunsAfterAllOptions": "Java has no decorator: every part is a method of the ZitadelAuthOptions builder."
+    },
+    "java": {
+      "auth/auth#DecoratorRunsAfterAllOptions": "Java has no decorator: every part is a method of the ZitadelAuthOptions builder."
+    },
     "python": {
       "auth/auth#DecoratorRunsAfterAllOptions": "Python has no decorator: every part is a field of ZitadelAuthOptions."
     }
