@@ -46,6 +46,12 @@ func TestClientSendsTheTokenToOneOriginOnly(t *testing.T) {
 		}
 		body, _ := io.ReadAll(res.Body)
 		_ = res.Body.Close()
+		if i == 1 {
+			if res.StatusCode != http.StatusFound {
+				t.Error("a redirect was followed", res.StatusCode)
+			}
+			continue
+		}
 		if want := []string{"Bearer at", "", ""}[i]; string(body) != want {
 			t.Error(url, string(body))
 		}
@@ -149,7 +155,7 @@ func TestAProofNeverGoesToAnotherOrigin(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = res.Body.Close() }()
-	if body, _ := io.ReadAll(res.Body); string(body) != "" {
-		t.Fatal(string(body))
+	if res.StatusCode != http.StatusFound {
+		t.Fatal("a redirect was followed", res.StatusCode)
 	}
 }

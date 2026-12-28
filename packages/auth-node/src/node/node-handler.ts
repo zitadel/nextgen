@@ -19,6 +19,13 @@ type Incoming = IncomingMessage & {
 const contexts = new WeakMap<IncomingMessage, ZitadelGuardContext>();
 const requests = new WeakMap<IncomingMessage, Request>();
 
+// A `Host` with a path, a query or a user in it would change the path that
+// guards check a proof against.
+function badHost(incoming: Incoming): boolean {
+  const host = incoming.headers.host;
+  return host !== undefined && !/^[^\s/?#\\@]+$/.test(host);
+}
+
 function toRequest(
   incoming: Incoming,
   signal: AbortSignal,
@@ -89,6 +96,10 @@ export function toNodeHandler(
   handler: (request: Request) => Promise<Response>,
 ): (incoming: IncomingMessage, outgoing: ServerResponse) => void {
   return (incoming, outgoing) => {
+    if (badHost(incoming)) {
+      outgoing.writeHead(400).end();
+      return;
+    }
     void (async () => {
       const body = Readable.toWeb(incoming) as ReadableStream;
       const request = toRequest(incoming, aborter(outgoing), body);
@@ -147,6 +158,10 @@ export function toNodeMiddleware(
       context = found;
       return new Response(null);
     };
+    if (badHost(incoming)) {
+      outgoing.writeHead(400).end();
+      return;
+    }
     void (async () => {
       // One request for all steps, so that a session is opened and renewed once.
       let request = requests.get(incoming);

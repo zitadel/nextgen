@@ -563,9 +563,12 @@ func (c *ZitadelMCPClient) ConnectService(ctx context.Context, server string) (*
 }
 
 func (c *ZitadelMCPClient) client(t *transport) *http.Client {
-	// No time limit, because a stream stays open.
-	return &http.Client{Transport: t}
+	// No time limit, because a stream stays open. A redirect is never followed,
+	// because it would send the body to another place.
+	return &http.Client{Transport: t, CheckRedirect: stay}
 }
+
+func stay(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 
 // transport adds the token to requests for one MCP server only.
 type transport struct {

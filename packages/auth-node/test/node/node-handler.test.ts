@@ -1,4 +1,4 @@
-import { createServer } from "node:http";
+import { createServer, request as send } from "node:http";
 import type { AddressInfo } from "node:net";
 
 import express from "express";
@@ -41,6 +41,26 @@ describe("toNodeHandler", () => {
     await expect(response.text()).resolves.toBe(peer);
     server.close();
   });
+
+  it.each(["api.example.com/other?", "api.example.com#", "user@api.example.com"])(
+    "refuses the host %s",
+    async (host) => {
+      const server = createServer(toNodeHandler(async () => new Response("ran"))).listen(
+        0,
+        "127.0.0.1",
+      );
+      await new Promise((resolve) => server.once("listening", resolve));
+      const { port } = server.address() as AddressInfo;
+      const status = await new Promise((resolve) => {
+        send({ port, host: "127.0.0.1", path: "/orders", headers: { host } }, (response) => {
+          response.resume();
+          resolve(response.statusCode);
+        }).end();
+      });
+      expect(status).toBe(400);
+      server.close();
+    },
+  );
 
   it("passes the request and writes the response with all cookies", async () => {
     const app = await serve(async (request) => {

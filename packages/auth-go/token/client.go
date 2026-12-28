@@ -86,7 +86,10 @@ func Client(source ZitadelTokenSource, opts ...ZitadelClientOption) *http.Client
 			t.origin = originOf(u)
 		}
 	}
-	return &http.Client{Transport: t}
+	// A redirect is never followed, because it would send the body to another place.
+	return &http.Client{Transport: t, CheckRedirect: func(*http.Request, []*http.Request) error {
+		return http.ErrUseLastResponse
+	}}
 }
 
 func (t *transport) allowed(u *url.URL) bool {
