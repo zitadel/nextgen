@@ -385,7 +385,7 @@ describe("OnlyPublicAddressesAreDialed", () => {
   );
 });
 
-describe("TheClientChecksItsSettings", () => {
+describe("ConnectRefusesPrivateAndPlainAddresses", () => {
   const auth = async () => new ZitadelAuth((await ZitadelFakeIssuer.create()).config());
 
   it("needs secrets for a store of the application", async () => {

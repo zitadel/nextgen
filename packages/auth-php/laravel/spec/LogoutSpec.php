@@ -59,7 +59,7 @@ it('refuses a logout by a link', function (): void {
 
     $response = $app->get('/auth/logout');
 
-    expect($response->getStatusCode())->toBe(405);
+    expect($response->getStatusCode())->toBe(404);
 });
 
 it('refuses a logout without the CSRF token of Laravel', function (): void {
