@@ -44,4 +44,7 @@ private func refuses(_ field: String, _ body: () throws -> Void) {
     for value in secure { #expect(try ZitadelIssuer(value).value == value) }
     for value in insecure { refuses("issuer") { _ = try ZitadelIssuer(value) } }
     refuses("scope") { _ = try ZitadelScope("a b") }
+    #expect(try ZitadelRole("abc/") == ZitadelRole("abc/") && ZitadelRole("abc/") != ZitadelRole("abc"))
+    #expect(try ZitadelScope("abc/") == ZitadelScope("abc/") && ZitadelScope("abc/") != ZitadelScope("abc"))
+    #expect(try ["a", "b"].map { try ZitadelScope($0).value } == ["a", "b"])
 }

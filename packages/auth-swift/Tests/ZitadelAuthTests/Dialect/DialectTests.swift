@@ -1,4 +1,6 @@
+import Foundation
 import Testing
+import ZitadelAuthTestKit
 
 @testable import ZitadelAuth
 
@@ -14,7 +16,15 @@ import Testing
                 #expect(found.holds(try ZitadelRole(role), team: try ZitadelTeamId(team)), "\(name) \(role)")
             }
         }
-        if one["roles"]?.object?.keys.isEmpty == true { #expect(found.roles().isEmpty, "\(name)") }
+        let expected = try #require(one["roles"]?.object)
+        for teams in expected.map(\.1) {
+            for team in teams.strings! {
+                for role in found.roles(in: try ZitadelTeamId(team)) {
+                    #expect(expected[role.value]?.strings?.contains(team) == true, "\(name) has no other role")
+                }
+            }
+        }
+        if expected.keys.isEmpty { #expect(found.roles().isEmpty, "\(name)") }
     }
 }
 
@@ -77,6 +87,23 @@ private func kind(_ json: String) throws -> ZitadelPrincipalKind {
     let issuer = try ZitadelIssuer("https://i.example")
     #expect(throws: ZitadelAuthError.self) { try ZitadelExpectation(issuer: issuer, audiences: []).check() }
     try ZitadelExpectation(issuer: issuer, audiences: [ZitadelAudience("a")]).check()
+    let signer = zitadelFakeSigner()
+    let jwt = ZitadelJwt()
+    let cases: [(String, Bool)] = [
+        (#"{"iss":"i","aud":"a"}"#, true), (#"{"iss":"i","aud":["x","a"]}"#, true),
+        (#"{"iss":"i","aud":"a/"}"#, false), (#"{"iss":"i/","aud":"a"}"#, false), (#"{"iss":"i"}"#, false),
+    ]
+    for (claims, accepted) in cases {
+        var found = try object(claims)
+        found["exp"] = ZitadelJSON(Int(Date().timeIntervalSince1970) + 60)
+        let token = try await jwt.sign(.object(found), signer: signer, header: ZitadelJSONObject())
+        let taken = await errorCode {
+            _ = try await jwt.verify(
+                token, keys: { _ in [try signer.publicKey()] },
+                expecting: ZitadelJwt.Expectation(issuer: "i", audiences: ["a"]))
+        }
+        #expect((taken == nil) == accepted, "\(claims)")
+    }
 }
 
 @Test private func ASignedV4TokenIsAUserOnlyWithTheApplicationInItsAudience() throws {
