@@ -173,7 +173,7 @@ import {
 import { validateFlowDefinition } from "@zitadel/config/validate";
 import { getDefaultHumanUserSchema, getDefaultLoginFlow } from "@zitadel/config/defaults";
 import { missingEndpoints } from "@zitadel/config/idp";
-import { schemaFileIssues } from "@zitadel/config/meta-schemas";
+import { connectionDocumentIssues, schemaFileIssues } from "@zitadel/config/meta-schemas";
 import {
   createFlowDefinitionRequestSchema,
   flowConfigSchema,
@@ -4088,9 +4088,27 @@ export function setupPlatformHandlers() {
       if (raw === null) {
         return HttpResponse.json(INVALID_JSON, { status: 400 });
       }
-      const body = parse(PublishConnectionBody, raw);
+      // Strict, as the server's decoder is: the generated Zod would drop a
+      // secret sent under a misspelt key.
+      const body = parse(z.strictObject(PublishConnectionBody.shape), raw);
       if (!body.ok) {
         return body.response;
+      }
+      // The server cannot store a team connection's secret yet (#3414).
+      if (body.data.client_secret !== undefined) {
+        return HttpResponse.json(
+          errorBody("not_implemented", "client_secret is not available yet"),
+          { status: 501 },
+        );
+      }
+      // The server checks the document as sent against connection.json: the
+      // Zod output has lost its unknown keys and the root allOf.
+      const issues = connectionDocumentIssues(raw.connection);
+      if (issues.length > 0) {
+        return HttpResponse.json(
+          errorBody("req.invalid", "request does not conform to spec", { issues }),
+          { status: 400 },
+        );
       }
 
       const definition = body.data.connection as unknown as Record<string, unknown>;

@@ -9,6 +9,7 @@ import {
   applicationConfigSchema,
   authenticationPolicyFileSchema,
   brandingConfigSchema,
+  connectionConfigSchema,
   declaredApplicationIssues,
   DEFAULT_USER_CREATE_POLICY,
   factorEnrollmentPolicyFileSchema,
@@ -382,6 +383,25 @@ describe("flowConfigSchema", () => {
     const result = flowConfigSchema.safeParse({ ...flow, status: "active" });
     expect(result.error?.issues).toEqual([
       expect.objectContaining({ code: "unrecognized_keys", keys: ["status"] }),
+    ]);
+  });
+});
+
+describe("connectionConfigSchema", () => {
+  it("still needs the secret reference, which the API's body leaves optional", () => {
+    const oidc = { issuer: "https://accounts.google.com", client_id: "id", scopes: ["openid"] };
+    const file = (block: object) => ({
+      slug: "google",
+      protocol: "oidc",
+      display_name: "Google",
+      oidc: block,
+    });
+    expect(
+      connectionConfigSchema.safeParse(file({ ...oidc, client_secret: "${{ SECRET }}" })).success,
+    ).toBe(true);
+    const result = connectionConfigSchema.safeParse(file(oidc));
+    expect(result.error?.issues.map((issue) => issue.path.join("."))).toEqual([
+      "oidc.client_secret",
     ]);
   });
 });

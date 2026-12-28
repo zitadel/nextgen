@@ -986,7 +986,7 @@ func TestDeploymentRefusesAMissingVariable(t *testing.T) {
 	connection := helpers.OIDCConnection("google")
 	oidc := connection.Oidc.Value
 	oidc.ClientID = "${{ ZEBRA }}"
-	oidc.ClientSecret = "${{ GONE }}"
+	oidc.ClientSecret = api.NewOptString("${{ GONE }}")
 	connection.Oidc = api.NewOptConnectionOidc(oidc)
 	created, err := fixture.client.PublishConnection(t.Context(), &api.PublishConnectionRequest{Connection: connection}, api.PublishConnectionParams{
 		ProjectID: api.ProjectID(fixture.project),

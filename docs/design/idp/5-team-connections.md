@@ -92,9 +92,8 @@ to the IdP design. ADR 102 decides both.
 
 ## How it is configured
 
-The schema drafts in [`schemas/`](schemas/) do not have these fields yet. The
-API contract story adds them
-([#3674](https://github.com/zitadel/nextgen/issues/3674)).
+The schema drafts in [`schemas/`](schemas/) have `team_id`, `enabled` and
+`team_connections` ([#3674](https://github.com/zitadel/nextgen/issues/3674)).
 
 ### The connection names the Team
 
@@ -115,7 +114,7 @@ POST /projects/<id of the app's Project>/connections HTTP/1.1
     }
     // The other fields are the same as for any connection, see area 1.
   },
-  "client_secret": "<secret from Acme's Okta>" // new: beside the document; the name of the field is open
+  "client_secret": "<secret from Acme's Okta>" // new: beside the document, never returned
 }
 ```
 
@@ -204,8 +203,8 @@ as a hash. That is not possible here: the provider issues the secret, and the
 server must send it to the provider.
 
 The secret is a field of the request body beside the `connection` document, because
-the server returns that document and stores it in every revision. The name
-of the field is open. The API contract story decides it.
+the server returns that document and stores it in every revision. The field
+is `client_secret`.
 
 ### `team_id` never changes
 

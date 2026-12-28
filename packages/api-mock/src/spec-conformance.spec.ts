@@ -1506,6 +1506,103 @@ describe("api-mock idp connections and variables", () => {
     expect((body.definition as Record<string, unknown>).display_name).toBe("Google Workspace");
   });
 
+  // A team connection names its Team and states enabled (ADR 102 §1 and §2).
+  const teamConnection = (enabled: boolean) =>
+    connection({
+      slug: `acme-okta-${enabled}`,
+      team_id: "team_01KZZY8PX8K8ATNVDSMRCZY4N1",
+      enabled,
+      oidc: {
+        issuer: "https://acme.okta.com",
+        scopes: ["openid"],
+        client_id: "0oa1b2c3d4",
+      },
+    });
+
+  test.each([true, false])(
+    "a team connection with enabled %s reads back as written",
+    async (enabled) => {
+      const projectId = await newProject("idp-team");
+      const created = (await (await putIdp(projectId, teamConnection(enabled))).json()) as {
+        id: string;
+      };
+
+      const res = await fetch(`${API}/projects/${projectId}/connections/${created.id}`);
+
+      expect(res.status).toBe(200);
+      const definition = ((await res.json()) as { definition: Record<string, unknown> }).definition;
+      expect(definition.team_id).toBe("team_01KZZY8PX8K8ATNVDSMRCZY4N1");
+      expect(definition.enabled).toBe(enabled);
+    },
+  );
+
+  test.each<[string, () => object]>([
+    [
+      "a project connection without a client secret reference",
+      () => connection({ oidc: { ...teamConnection(true).oidc, client_id: "id" } }),
+    ],
+    ["a team_id without enabled", () => ({ ...teamConnection(true), enabled: undefined })],
+    [
+      "a key the oidc block does not declare",
+      () => connection({ oidc: { ...connection().oidc, client_secret_value: "s3cr3t" } }),
+    ],
+  ])("refuses %s as the server's connection schema does", async (_case, idp) => {
+    const projectId = await newProject("idp-team-rules");
+
+    const res = await putIdp(projectId, idp());
+
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as { code: string }).code).toBe("req.invalid");
+    const listed = await fetch(`${API}/projects/${projectId}/connections/query`, {
+      method: "POST",
+    });
+    expect(((await listed.json()) as { connections: unknown[] }).connections).toEqual([]);
+  });
+
+  test.each<[string, () => object]>([
+    ["a team connection", () => teamConnection(true)],
+    ["a project connection", () => connection()],
+  ])("refuses the client secret of %s with 501, as the server does for now", async (_case, idp) => {
+    const projectId = await newProject("idp-client-secret");
+    const secret = "s3cr3t-from-the-provider";
+
+    const res = await fetch(`${API}/projects/${projectId}/connections`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ connection: idp(), client_secret: secret }),
+    });
+
+    expect(res.status).toBe(501);
+    const text = await res.text();
+    expect((JSON.parse(text) as { code: string }).code).toBe("not_implemented");
+    expect(text).not.toContain(secret);
+    const listed = await fetch(`${API}/projects/${projectId}/connections/query`, {
+      method: "POST",
+    });
+    expect(((await listed.json()) as { connections: unknown[] }).connections).toEqual([]);
+  });
+
+  test("refuses a key beside the connection, naming it and not its value", async () => {
+    const projectId = await newProject("idp-unknown-key");
+    const secret = "s3cr3t-under-a-wrong-key";
+
+    const res = await fetch(`${API}/projects/${projectId}/connections`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ connection: connection(), clientSecret: secret }),
+    });
+
+    expect(res.status).toBe(400);
+    const text = await res.text();
+    expect((JSON.parse(text) as { code: string }).code).toBe("req.invalid");
+    expect(text).toContain("clientSecret");
+    expect(text).not.toContain(secret);
+    const listed = await fetch(`${API}/projects/${projectId}/connections/query`, {
+      method: "POST",
+    });
+    expect(((await listed.json()) as { connections: unknown[] }).connections).toEqual([]);
+  });
+
   describe("an oidc block that names only some endpoints", () => {
     // The server's rule: none (discovery), or authorization_endpoint, jwks_uri,
     // token_endpoint, and userinfo_endpoint unless id_token_mapping is true.

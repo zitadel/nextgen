@@ -91,9 +91,22 @@ export const createFlowDefinitionRequestSchema = PublishFlowDefinitionBody.exten
  * One `.zitadel/connections/<slug>.json` body: the connection document `POST /idps`
  * carries under `idp`. The generated Zod enforces the contract the meta-schema
  * states, including that `client_secret` is a `${{ NAME }}` reference and
- * never a literal.
+ * never a literal. A file is always a project connection, since a team
+ * connection is written only through the API, so `oidc.client_secret` stays
+ * required here where the API's body lets a team connection leave it out.
  */
-export const connectionConfigSchema = PublishConnectionBody.shape.connection;
+const connectionBody = PublishConnectionBody.shape.connection;
+const connectionOidc = connectionBody.shape.oidc.unwrap();
+export const connectionConfigSchema = connectionBody.extend({
+  oidc: connectionOidc
+    .extend({
+      client_secret: connectionOidc.shape.client_secret
+        .unwrap()
+        .describe(connectionOidc.shape.client_secret.description ?? ""),
+    })
+    .optional()
+    .describe(connectionBody.shape.oidc.description ?? ""),
+});
 
 const applicationBody = PublishApplicationBody.shape.application;
 const applicationClientBody = applicationBody.shape.clients.element;

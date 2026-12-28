@@ -516,7 +516,8 @@ func TestPublishSchemaReturnsTheStoredSchema(t *testing.T) {
           "kind": "user-schema",
           "type": "object",
           "x-auth-methods": {
-            "passkey": { "enabled": true }
+            "passkey": { "enabled": true },
+            "sso": { "enabled": true, "team_connections": true }
           },
           "properties": {
             "givenName": { "type": "string" }
@@ -538,6 +539,7 @@ func TestPublishSchemaReturnsTheStoredSchema(t *testing.T) {
 	require.NoError(t, err)
 	require.IsType(t, &api.Schema{}, read, helpers.MustMarshal(t, read))
 	assert.JSONEq(t, helpers.MustMarshal(t, read), helpers.MustMarshal(t, created))
+	assert.Contains(t, helpers.MustMarshal(t, read), `"sso":{"enabled":true,"team_connections":true}`, "the sso slot keeps its switch")
 }
 
 // A schema's documents are fetched before the transaction that stores them, so

@@ -256,12 +256,13 @@ func validateSteps(steps []FlowDefinitionStep) error {
 				"step name %q is reserved for a step the engine inserts", step.Name), nil)
 		}
 		isTerminalStep := step.Complete != nil
-		// a terminal step must have no fields/actions/transitions/gates/sso_providers
+		offersSSO := len(step.SSOProviders) > 0 || step.SSOTeamConnection
+		// a terminal step must have no fields/actions/transitions/gates/sso_providers/sso_team_connection
 		if isTerminalStep {
 			if len(step.Fields) > 0 || len(step.Actions) > 0 || len(step.Transitions) > 0 ||
-				len(step.Gates) > 0 || len(step.SSOProviders) > 0 {
+				len(step.Gates) > 0 || offersSSO {
 				return ErrFlowDefinitionInvalid(fmt.Sprintf(
-					"step %q is terminal (complete is set) but has fields, actions, transitions, gates, or sso_providers", step.Name), nil)
+					"step %q is terminal (complete is set) but has fields, actions, transitions, gates, sso_providers, or sso_team_connection", step.Name), nil)
 			}
 			continue
 		}
@@ -307,18 +308,16 @@ func validateSteps(steps []FlowDefinitionStep) error {
 
 		// a non-terminal step must do something
 		_, hasSSOAuthenticated := step.Transitions[FlowImplicitOutcomeSSOAuthenticated]
-		if len(step.Fields) == 0 && len(step.Actions) == 0 && len(step.SSOProviders) == 0 &&
+		if len(step.Fields) == 0 && len(step.Actions) == 0 && !offersSSO &&
 			len(step.Gates) == 0 && !hasSSOAuthenticated {
 			return ErrFlowDefinitionInvalid(fmt.Sprintf(
-				"step %q is non-terminal but has no fields, actions, sso_providers, gates, or transitions.sso_authenticated", step.Name), nil)
+				"step %q is non-terminal but has no fields, actions, sso_providers, sso_team_connection, gates, or transitions.sso_authenticated", step.Name), nil)
 		}
 
-		// when sso_providers is non-empty, transitions.sso_authenticated must be defined
-		if len(step.SSOProviders) > 0 {
-			if !hasSSOAuthenticated {
-				return ErrFlowDefinitionInvalid(fmt.Sprintf(
-					"step %q: has sso_providers but is missing transitions.sso_authenticated", step.Name), nil)
-			}
+		// a step that offers a provider must define transitions.sso_authenticated
+		if offersSSO && !hasSSOAuthenticated {
+			return ErrFlowDefinitionInvalid(fmt.Sprintf(
+				"step %q: has sso_providers or sso_team_connection but is missing transitions.sso_authenticated", step.Name), nil)
 		}
 
 		// every action must have a matching transition key

@@ -296,6 +296,26 @@ describe("meta-schemas", () => {
       ],
       ["non-terminal step with fields", { fields: ["email"] }, true],
       [
+        "the team connection switch with an sso_authenticated transition",
+        { sso_team_connection: true, transitions: { sso_authenticated: { target: "extra" } } },
+        true,
+      ],
+      [
+        "the team connection switch without an sso_authenticated transition",
+        { fields: ["email"], sso_team_connection: true },
+        false,
+      ],
+      [
+        "terminal step with the team connection switch",
+        { complete: "show", sso_team_connection: true },
+        false,
+      ],
+      [
+        "non-terminal step with only the team connection switch off",
+        { sso_team_connection: false },
+        false,
+      ],
+      [
         "transition with both purpose and action",
         {
           fields: ["email"],

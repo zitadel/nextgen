@@ -46,12 +46,13 @@ func stepFromAPI(step api.FlowDefinitionStep) (domain.FlowDefinitionStep, error)
 		return domain.FlowDefinitionStep{}, err
 	}
 	out := domain.FlowDefinitionStep{
-		Name:         step.GetName(),
-		Fields:       domain.FieldsFromStrings(step.GetFields()),
-		Actions:      actions,
-		Gates:        gates,
-		SSOProviders: slices.Clone(step.GetSSOProviders()),
-		Transitions:  transitions,
+		Name:              step.GetName(),
+		Fields:            domain.FieldsFromStrings(step.GetFields()),
+		Actions:           actions,
+		Gates:             gates,
+		SSOProviders:      slices.Clone(step.GetSSOProviders()),
+		SSOTeamConnection: step.GetSSOTeamConnection().Or(false),
+		Transitions:       transitions,
 	}
 	if value, ok := step.GetOnSuccess().Get(); ok {
 		onSuccess, err := domain.FlowOnSuccessString(string(value))

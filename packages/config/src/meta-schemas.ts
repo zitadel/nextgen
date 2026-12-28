@@ -109,6 +109,32 @@ export type SchemaFileIssue = {
   key?: string;
 };
 
+/** The connection meta-schema, compiled on first use and kept for the process. */
+let connectionCheck: ValidateFunction | undefined;
+
+/**
+ * What the server's connection meta-schema refuses a connection document for,
+ * so the API mock judges a document as the server does. The generated Zod
+ * cannot carry the schema's root `allOf`, which ties `protocol` to the `oidc`
+ * block and states what a team connection (`team_id`) takes and what a
+ * project connection needs.
+ */
+export function connectionDocumentIssues(document: unknown): SchemaFileIssue[] {
+  connectionCheck ??= new Ajv2020({
+    strict: false,
+    validateFormats: false,
+    allErrors: true,
+  }).compile(idpConnectionMetaSchema);
+  const check = connectionCheck;
+  if (check(document)) {
+    return [];
+  }
+  return (check.errors ?? []).map((error) => ({
+    path: error.instancePath.slice(1).replaceAll("/", "."),
+    message: error.message ?? error.keyword,
+  }));
+}
+
 /** The user meta-schema, compiled on first use and kept for the process. */
 let userSchemaCheck: ValidateFunction | undefined;
 

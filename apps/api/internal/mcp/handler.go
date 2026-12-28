@@ -742,7 +742,7 @@ const (
 	// where the client can ask, and sent where it cannot.
 	confirmationWhereItCanNote = "Where this client can ask its user, the user is asked to confirm before it is sent."
 	secretNote                 = "The answer holds a credential, a secret or a link that gives access: pass it to the user, or store it where they keep secrets, and write it nowhere else."
-	takesSecretNote            = "The request body holds a secret, such as a password or a secret variable's value: take it from the user or from where they keep secrets, and write it nowhere else. A question before the call does not show it."
+	takesSecretNote            = "The request body holds a secret, such as a password or a secret variable's value: take it from the user or from where they keep secrets, and write it nowhere else. A question before the call leaves the body out, or shows it without the field that holds the secret."
 )
 
 // tool is an operation as a client lists it: named by its operationId, with

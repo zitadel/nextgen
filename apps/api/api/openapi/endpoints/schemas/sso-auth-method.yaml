@@ -23,6 +23,9 @@ properties:
     description: Slugs of the project's identity providers (external sign-ins such as Google) that users
       of this schema can sign in with. Each entry must match the `slug` of a connection document under
       `.zitadel/connections/`; an identity provider existing does not by itself make it available here.
+  team_connections:
+    type: boolean
+    description: "Whether users of this schema can sign in with the connection of their Team, a team connection. It is offered only on a flow step with `sso_team_connection`, to a visitor whose flow names the Team. It adds to `providers` and does not replace it. With `enabled: true`, set `providers`, `team_connections: true`, or both; with `enabled: false`, set neither. Team connections are not available yet."
 if:
   properties:
     enabled:
@@ -30,9 +33,18 @@ if:
   required:
   - enabled
 then:
-  required:
-  - providers
+  anyOf:
+  - required:
+    - providers
+  - required:
+    - team_connections
+    properties:
+      team_connections:
+        const: true
 else:
   not:
-    required:
-    - providers
+    anyOf:
+    - required:
+      - providers
+    - required:
+      - team_connections

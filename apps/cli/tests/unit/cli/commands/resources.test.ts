@@ -32,6 +32,7 @@ import {
 } from "@zitadel/api/generated/endpoints/zitadelNextGen.zod";
 
 import {
+  CONNECTION_CREATE_BODY,
   type CheckedRegistry,
   create,
   get,
@@ -1708,6 +1709,91 @@ describe("nested bodies", () => {
 
     expect(res.exitCode).toBe(0);
     expect(seen.at(-1)?.connection).toMatchObject(connection);
+  });
+
+  const { client_secret: _reference, ...teamOidc } = connection.oidc;
+  const team = { ...connection, team_id: "team_1", enabled: true, oidc: teamOidc };
+  const wholeBody = { connection: team, client_secret: "from-the-provider" };
+  // A file, since `--data` refuses a client_secret as a credential on the
+  // command line before the command reads the document.
+  it.for<[string, object, string[], string]>([
+    ["team_id", team, [], "team_id and enabled"],
+    ["enabled without team_id", { ...connection, enabled: false, oidc: teamOidc }, [], "enabled"],
+    ["the whole request body", wholeBody, [], "team_id, enabled, and client_secret"],
+    [
+      "the whole request body and the field flags",
+      wholeBody,
+      CONNECTION_FLAGS,
+      "team_id, enabled, and client_secret",
+    ],
+    [
+      "a client secret beside a project connection's fields",
+      { ...connection, client_secret: "from-the-provider" },
+      [],
+      "client_secret",
+    ],
+  ])(
+    "refuses a document with %s before it asks for a missing field",
+    async ([_case, document, flags, named], { server, dir: cwd }) => {
+      await makeProject(cwd);
+      const seen = capturingConnections(server);
+      const file = join(cwd, "connection.json");
+      await writeFile(file, JSON.stringify(document));
+
+      const res = await run(cwd, ["connection", "create", "--file", file, ...flags]);
+
+      expect(res.exitCode).toBe(2);
+      const json = parseJson(res.stdout) as { code: string; message: string };
+      expect(json.code).toBe("E_NOT_IMPLEMENTED");
+      expect(json.message).toBe(
+        `connection create cannot write a team connection or its client secret yet: the document sets ${named}`,
+      );
+      expect(res.stdout).not.toContain("from-the-provider");
+      expect(seen).toEqual([]);
+    },
+  );
+
+  it("takes a project connection whose id_jag block has its own enabled", async ({
+    server,
+    dir: cwd,
+  }) => {
+    await makeProject(cwd);
+    const seen = capturingConnections(server);
+    const trusting = {
+      ...connection,
+      id_jag: { issuer: "https://sso.acme.example", domains: ["acme.example"], enabled: false },
+    };
+
+    const res = await run(cwd, ["connection", "create", "--data", JSON.stringify(trusting)]);
+
+    expect(res.exitCode).toBe(0);
+    expect(seen.at(-1)?.connection).toMatchObject(trusting);
+  });
+
+  it("takes a connection file's $schema pointer", async ({ server, dir: cwd }) => {
+    await makeProject(cwd);
+    const seen = capturingConnections(server);
+
+    const res = await run(cwd, [
+      "connection",
+      "create",
+      "--data",
+      JSON.stringify({ $schema: "../meta/connection.json", ...connection }),
+    ]);
+
+    expect(res.exitCode).toBe(0);
+    expect(seen.at(-1)?.connection).toMatchObject(connection);
+  });
+
+  it("offers a project connection's flags only", () => {
+    const fields = describeBody(CONNECTION_CREATE_BODY, { root: "connection" });
+    expect(fields).toHaveLength(23);
+    expect(fields.map((field) => field.name)).not.toEqual(
+      expect.arrayContaining([expect.stringMatching(/^(team_id|enabled)$/)]),
+    );
+    expect(fields.find((field) => field.name === "oidc.client_secret")).toMatchObject({
+      requiredWith: ["oidc"],
+    });
   });
 
   it("refuses a literal client secret on the command line, pointing at a reference", async ({

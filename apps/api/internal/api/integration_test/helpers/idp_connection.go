@@ -33,7 +33,7 @@ func OIDCConnection(slug string) api.Connection {
 		Oidc: api.NewOptConnectionOidc(api.ConnectionOidc{
 			Issuer:       "https://accounts.google.com",
 			ClientID:     "google-client",
-			ClientSecret: "${{ GOOGLE_CLIENT_SECRET }}",
+			ClientSecret: api.NewOptString("${{ GOOGLE_CLIENT_SECRET }}"),
 			Scopes:       []string{"openid"},
 		}),
 	}

@@ -2,6 +2,7 @@ type: object
 description: The request body for creating or revising a connection.
 required:
   - connection
+additionalProperties: false
 properties:
   connection:
     $ref: connection.yaml
@@ -11,3 +12,16 @@ properties:
       one with that slug already exists, this becomes a new revision of it. The
       document is validated against the `connection.json` schema, and returned
       as the `definition` in the response.
+  client_secret:
+    type: string
+    format: password
+    writeOnly: true
+    minLength: 1
+    maxLength: 4096
+    pattern: '^[\x20-\x7E]+$'
+    x-zitadel-pattern-message: "must use only printable ASCII characters"
+    description: |
+      The client secret the provider issued, for a team connection. It is
+      never returned and never part of a revision. This field is not
+      available yet: a write that carries it is refused with
+      `501 not_implemented`.

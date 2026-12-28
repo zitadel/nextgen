@@ -125,8 +125,9 @@ func TestStepsFromAPI_MapsEveryField(t *testing.T) {
 				Config:   api.NewOptGateConfig(api.GateConfig{"threshold": jx.Raw("0.5")}),
 			},
 		}),
-		SSOProviders: []string{"google"},
-		OnSuccess:    api.NewOptFlowDefinitionStepOnSuccess(api.FlowDefinitionStepOnSuccessCreateUser),
+		SSOProviders:      []string{"google"},
+		SSOTeamConnection: api.NewOptBool(true),
+		OnSuccess:         api.NewOptFlowDefinitionStepOnSuccess(api.FlowDefinitionStepOnSuccessCreateUser),
 		Transitions: api.NewOptFlowDefinitionStepTransitions(api.FlowDefinitionStepTransitions{
 			"sign_in": {Purpose: api.NewOptNilFlowDefinitionStepTransitionsItemPurpose(api.FlowDefinitionStepTransitionsItemPurposeLogin)},
 			"other":   {Target: api.NewOptString("login"), Action: api.NewOptNilFlowDefinitionStepTransitionsItemAction(api.FlowDefinitionStepTransitionsItemActionSwitch)},
@@ -148,8 +149,9 @@ func TestStepsFromAPI_MapsEveryField(t *testing.T) {
 		Gates: map[string]domain.FlowStepGate{
 			"bot_check": {Kind: domain.FlowGateKindCaptcha, Provider: "example", Config: map[string]any{"threshold": 0.5}},
 		},
-		SSOProviders: []string{"google"},
-		OnSuccess:    &createUser,
+		SSOProviders:      []string{"google"},
+		SSOTeamConnection: true,
+		OnSuccess:         &createUser,
 		Transitions: map[string]domain.FlowStepTransition{
 			"sign_in": {Purpose: &login},
 			"other":   {Target: "login", Action: &switchFlow},

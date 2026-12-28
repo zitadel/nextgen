@@ -94,7 +94,7 @@ describe("describeBody", () => {
 
   it("gives every leaf of a connection a flag of its own", () => {
     const fields = describeBody(PublishConnectionBody, { root: "connection" });
-    expect(fields.length).toBe(23);
+    expect(fields.length).toBe(25);
     expect(fields.every((field) => field.flag !== undefined)).toBe(true);
   });
 

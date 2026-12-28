@@ -136,6 +136,14 @@ func TestCreateFlowDefinition(t *testing.T) {
 			}},
 		},
 		{
+			name: "a step offering team connections keeps its switch",
+			req:  newCreateFlowDefinitionRequest(teamConnectionFlowFixture("team-flow", userSchemaURI)),
+			wantResp: &api.FlowDefinitionResponse{
+				ProjectID:      project.ID,
+				FlowDefinition: teamConnectionFlowFixture("team-flow", userSchemaObjectType),
+			},
+		},
+		{
 			name: "same name publishes a new revision",
 			req:  newCreateFlowDefinitionRequest(newFlowDefinitionFixture("existing-flow", userSchemaURI)),
 			wantResp: &api.FlowDefinitionResponse{
@@ -310,6 +318,15 @@ func newFlowDefinitionFixture(name string, userSchemaURI string) api.FlowDefinit
 		},
 		Steps: validSteps(),
 	}
+}
+
+// teamConnectionFlowFixture is newFlowDefinitionFixture whose first step also
+// offers the Team's connection (ADR 102 §3).
+func teamConnectionFlowFixture(name string, userSchemaURI string) api.FlowDefinition {
+	flow := newFlowDefinitionFixture(name, userSchemaURI)
+	flow.Steps[0].SSOTeamConnection = api.NewOptBool(true)
+	flow.Steps[0].Transitions.Value["sso_authenticated"] = api.FlowDefinitionStepTransitionsItem{Target: api.NewOptString("step_2")}
+	return flow
 }
 
 func assertFlowDefinitionResponse(t *testing.T, want, got any) {

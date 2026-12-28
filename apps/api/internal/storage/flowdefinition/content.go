@@ -24,14 +24,17 @@ type AudienceJSON struct {
 }
 
 type StepJSON struct {
-	Name         string                    `json:"name"`
-	Fields       []string                  `json:"fields,omitempty"`
-	Actions      []ActionJSON              `json:"actions,omitempty"`
-	Gates        map[string]GateJSON       `json:"gates,omitempty"`
-	SSOProviders []SSOProviderJSON         `json:"sso_providers,omitempty"`
-	OnSuccess    *string                   `json:"on_success,omitempty"`
-	Complete     *string                   `json:"complete,omitempty"`
-	Transitions  map[string]TransitionJSON `json:"transitions,omitempty"`
+	Name         string              `json:"name"`
+	Fields       []string            `json:"fields,omitempty"`
+	Actions      []ActionJSON        `json:"actions,omitempty"`
+	Gates        map[string]GateJSON `json:"gates,omitempty"`
+	SSOProviders []SSOProviderJSON   `json:"sso_providers,omitempty"`
+	// SSOTeamConnection is left out when false, so revisions stored before
+	// the switch read back unchanged.
+	SSOTeamConnection bool                      `json:"sso_team_connection,omitempty"`
+	OnSuccess         *string                   `json:"on_success,omitempty"`
+	Complete          *string                   `json:"complete,omitempty"`
+	Transitions       map[string]TransitionJSON `json:"transitions,omitempty"`
 }
 
 type ActionJSON struct {
@@ -108,8 +111,9 @@ func Marshal(def *domain.FlowDefinition) ([]byte, error) {
 
 func marshalStep(s domain.FlowDefinitionStep) StepJSON {
 	out := StepJSON{
-		Name:   s.Name,
-		Fields: domain.FieldsToStrings(s.Fields),
+		Name:              s.Name,
+		Fields:            domain.FieldsToStrings(s.Fields),
+		SSOTeamConnection: s.SSOTeamConnection,
 	}
 	if len(s.Transitions) > 0 {
 		out.Transitions = make(map[string]TransitionJSON, len(s.Transitions))
@@ -233,8 +237,9 @@ func contentToDomain(
 
 func unmarshalStep(s StepJSON) (domain.FlowDefinitionStep, error) {
 	step := domain.FlowDefinitionStep{
-		Name:   s.Name,
-		Fields: domain.FieldsFromStrings(s.Fields),
+		Name:              s.Name,
+		Fields:            domain.FieldsFromStrings(s.Fields),
+		SSOTeamConnection: s.SSOTeamConnection,
 	}
 	if len(s.Transitions) > 0 {
 		step.Transitions = make(map[string]domain.FlowStepTransition, len(s.Transitions))

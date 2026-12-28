@@ -125,6 +125,13 @@ func (f idpFixture) queryOK(t *testing.T, req *api.QueryConnectionsRequest) *api
 // these tests are about.
 func (f idpFixture) postRaw(t *testing.T, body string) (int, api.ErrorDetails) {
 	t.Helper()
+	status, raw := f.postRawBody(t, body)
+	return status, *helpers.MustUnmarshal[api.ErrorDetails](t, raw)
+}
+
+// postRawBody is postRaw with the answer's body as sent.
+func (f idpFixture) postRawBody(t *testing.T, body string) (int, []byte) {
+	t.Helper()
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost,
 		harness.APIBaseURL(t)+"/projects/"+url.QueryEscape(f.project.ID)+"/connections",
 		strings.NewReader(body))
@@ -137,7 +144,7 @@ func (f idpFixture) postRaw(t *testing.T, body string) (int, api.ErrorDetails) {
 	defer resp.Body.Close()
 	raw, err := io.ReadAll(resp.Body)
 	require.NoError(t, err)
-	return resp.StatusCode, *helpers.MustUnmarshal[api.ErrorDetails](t, raw)
+	return resp.StatusCode, raw
 }
 
 func slugFilter(op api.FilterOperation, value string) api.QueryConnectionsRequestFilterItem {
@@ -211,6 +218,76 @@ func TestCreateIdp(t *testing.T) {
 		require.IsType(t, &api.ConnectionResponse{}, after, helpers.MustMarshal(t, after))
 		assert.Equal(t, revised.RevisionID, after.(*api.ConnectionResponse).RevisionID, "nothing was stored")
 	})
+
+	// A team connection names its Team, states enabled and writes its client
+	// id out (ADR 102 §1 and §2). The Team is not looked up yet (#3414).
+	for name, enabled := range map[string]bool{"switched on": true, "switched off": false} {
+		t.Run("a team connection "+name+" reads back as written", func(t *testing.T) {
+			team := helpers.OIDCConnection("acme-okta-" + strings.ReplaceAll(name, " ", "-"))
+			team.TeamID = api.NewOptString("team_01KZZY8PX8K8ATNVDSMRCZY4N1")
+			team.Enabled = api.NewOptBool(enabled)
+			oidc := team.Oidc.Value
+			oidc.ClientSecret = api.OptString{}
+			team.Oidc = api.NewOptConnectionOidc(oidc)
+
+			stored := f.create(t, team)
+			resp := f.get(t, stored.ID)
+			require.IsType(t, &api.ConnectionResponse{}, resp, helpers.MustMarshal(t, resp))
+			definition := resp.(*api.ConnectionResponse).Definition
+			assert.Equal(t, api.NewOptString("team_01KZZY8PX8K8ATNVDSMRCZY4N1"), definition.TeamID)
+			assert.Equal(t, api.NewOptBool(enabled), definition.Enabled)
+			assert.False(t, definition.Oidc.Value.ClientSecret.IsSet())
+		})
+	}
+}
+
+// TestPublishConnectionRefusesClientSecret sends the team connection's client
+// secret, which the server cannot store yet (#3414): the write is refused
+// with 501, the answer does not echo the secret, and nothing is stored.
+func TestPublishConnectionRefusesClientSecret(t *testing.T) {
+	t.Parallel()
+	f := newIdpFixture(t)
+
+	const secret = "s3cr3t-from-the-provider"
+	team := `{"slug":"acme-okta","protocol":"oidc","display_name":"Acme Okta","team_id":"team_01KZZY8PX8K8ATNVDSMRCZY4N1","enabled":true,` +
+		`"oidc":{"issuer":"https://acme.okta.com","client_id":"0oa1b2c3d4","scopes":["openid"]}}`
+	project := `{"slug":"google","protocol":"oidc","display_name":"Google",` +
+		`"oidc":{"issuer":"https://accounts.google.com","client_id":"id","client_secret":"${{ GOOGLE_CLIENT_SECRET }}","scopes":["openid"]}}`
+
+	for name, connection := range map[string]string{"team connection": team, "project connection": project} {
+		t.Run(name, func(t *testing.T) {
+			status, raw := f.postRawBody(t, `{"connection":`+connection+`,"client_secret":"`+secret+`"}`)
+			assert.Equal(t, http.StatusNotImplemented, status)
+			details := helpers.MustUnmarshal[api.ErrorDetails](t, raw)
+			assert.Equal(t, api.ErrorCode(domain.ErrNotImplemented().Code), details.Code)
+			assert.NotContains(t, string(raw), secret)
+		})
+	}
+
+	listed := f.queryOK(t, &api.QueryConnectionsRequest{})
+	assert.Empty(t, listed.Connections, "no connection was stored")
+}
+
+// TestPublishConnectionRefusesAnUnknownKey sends a secret under a key the body
+// does not declare. The server never takes a secret and drops it, so the
+// write is refused, naming the key and not its value, and nothing is stored.
+func TestPublishConnectionRefusesAnUnknownKey(t *testing.T) {
+	t.Parallel()
+	f := newIdpFixture(t)
+
+	const secret = "s3cr3t-under-a-wrong-key"
+	project := `{"slug":"google","protocol":"oidc","display_name":"Google",` +
+		`"oidc":{"issuer":"https://accounts.google.com","client_id":"id","client_secret":"${{ GOOGLE_CLIENT_SECRET }}","scopes":["openid"]}}`
+
+	status, raw := f.postRawBody(t, `{"connection":`+project+`,"clientSecret":"`+secret+`"}`)
+	assert.Equal(t, http.StatusBadRequest, status)
+	details := helpers.MustUnmarshal[api.ErrorDetails](t, raw)
+	assert.Equal(t, api.ErrorCode(domain.ErrRequestInvalid().Code), details.Code)
+	assert.Contains(t, string(raw), "clientSecret")
+	assert.NotContains(t, string(raw), secret)
+
+	listed := f.queryOK(t, &api.QueryConnectionsRequest{})
+	assert.Empty(t, listed.Connections, "no connection was stored")
 }
 
 // TestCreateIdpRejectsInvalidDocuments sends documents the idp-connection.json
