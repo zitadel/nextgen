@@ -109,7 +109,7 @@ final class MetadataTest extends AuthTestCase
             'token_endpoint' => $this->issuer->issuer->value . '/token',
             'authorization_response_iss_parameter_supported' => true,
         ]);
-        $discovery = new ZitadelDiscovery($this->issuer->issuer, $this->http(), $this->cache);
+        $discovery = new ZitadelDiscovery($this->issuer->issuer, $this->http(), $this->cache, clock: $this->clock);
         $sent = null;
         for ($i = 0; $i < 2; $i++) {
             $metadata = $discovery->metadata();
@@ -221,7 +221,7 @@ final class MetadataTest extends AuthTestCase
         $this->issuer->answer('/.well-known/openid-configuration', [], $first);
         $this->issuer->answer('/.well-known/oauth-authorization-server', [], $second);
         try {
-            new ZitadelDiscovery($this->issuer->issuer, $this->http(), $this->cache)->metadata();
+            new ZitadelDiscovery($this->issuer->issuer, $this->http(), $this->cache, clock: $this->clock)->metadata();
             self::fail('The outage was ignored.');
         } catch (ZitadelServerUnavailableException $e) {
             self::assertNull($e->serverError);
