@@ -54,22 +54,15 @@ public class AuthTest
         Assert.Equal(HttpStatusCode.Found, (await browser.SendAsync("/orders")).StatusCode);
 
         var issuer = new ZitadelFakeIssuer();
-        var seen = new List<string>();
         ZitadelHostedSession Hosted(Func<HttpRequestMessage, HttpResponseMessage> answer) =>
             new(ZitadelProjectId.From("proj-1"), ZitadelSecret.From(new string('p', 32)),
                 new ZitadelServices(new Stub(r => Task.FromResult(answer(r)))));
-        var routes = new ZitadelAuth(issuer.Config(), issuer.Options() with
-        {
-            SessionSource = Hosted(r =>
-            {
-                seen.Add(r.RequestUri!.AbsoluteUri);
-                return Stub.Json("ok");
-            }),
-        }).Routes();
+        // The proxy goes through the transport of the application, as in Go.
+        issuer.Answers["/api/v1/x"] = () => Stub.Json("ok");
+        var routes = new ZitadelAuth(issuer.Config(), issuer.Options() with { SessionSource = Hosted(_ => Stub.Json("{}")) }).Routes();
         Assert.Equal(HttpStatusCode.OK, (await routes.HandleAsync(Get("/__nextgen/api/v1/x"))).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await routes.HandleAsync(Get("/auth/login"))).StatusCode);
-        Assert.Equal([$"{issuer.Issuer}/api/v1/x"], seen);
-
+        Assert.Equal([$"{issuer.Issuer}/api/v1/x"], issuer.Requests.Select(r => r.Url.AbsoluteUri));
         var auth = new ZitadelAuth(issuer.Config(), issuer.Options() with
         {
             SessionSource = Hosted(r => r.RequestUri!.AbsolutePath.EndsWith("/csrf", StringComparison.Ordinal)
