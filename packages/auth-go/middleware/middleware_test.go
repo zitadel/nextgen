@@ -119,7 +119,7 @@ func TestAGuardedCallerStays(t *testing.T) {
 			t.Error(body)
 		}
 	})
-	t.Run("keeps another instance signed out behind a guard", func(t *testing.T) {
+	t.Run("does not take the caller of this one", func(t *testing.T) {
 		t.Parallel()
 		if body := behindTheMiddleware(t, false); body != "none" {
 			t.Error(body)

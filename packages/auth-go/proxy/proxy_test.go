@@ -388,6 +388,16 @@ func TestAProbedSharedSessionIsCopied(t *testing.T) {
 	}
 }
 
+func TestAProbeAnswerThatIsTooLargeIsNotKept(t *testing.T) {
+	t.Parallel()
+	w := pinned(t)
+	w.reply = func(rw http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(rw, strings.Repeat("x", 1<<20+1)) }
+	res := w.call(http.MethodGet, probe, "Cookie", shared+"=tok")
+	if res.Code != http.StatusBadGateway || len(cookies(res)) != 0 {
+		t.Fatal(res.Code, res.Header())
+	}
+}
+
 func TestSigningInOrOutRetiresTheSharedSession(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct {

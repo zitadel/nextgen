@@ -466,6 +466,18 @@ public class ProxyTest
         }
     }
 
+    public class AProbeAnswerThatIsTooLargeIsNotKept
+    {
+        [Fact]
+        public async Task Answers502AndCopiesNothing()
+        {
+            var behind = new Behind(reply: _ => new() { Content = new StringContent(new string('x', (1 << 20) + 1)) });
+            using var response = await behind.CallAsync(HttpMethod.Get, Probe, ("cookie", $"{SharedCookie}=tok"));
+            Assert.Equal(502, (int)response.StatusCode);
+            Assert.False(response.Headers.Contains("set-cookie"));
+        }
+    }
+
     public class ADirectlyBuiltProxy
     {
         [Fact]

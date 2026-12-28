@@ -237,7 +237,7 @@ class ZitadelGuardFilterTest {
     }
 
     @Test
-    void keepsAnotherInstanceSignedOutBehindAGuard() throws Exception {
+    void aSessionMiddlewareOfAnotherInstanceDoesNotTakeTheCallerOfThisOne() throws Exception {
         assertEquals("none false", behindTheSessionFilter(false, false));
     }
 }

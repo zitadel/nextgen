@@ -53,7 +53,7 @@ public class AspNetCoreTest
     }
 
     [Fact]
-    public async Task KeepsAnotherInstanceSignedOutBehindAGuard()
+    public async Task ASessionMiddlewareOfAnotherInstanceDoesNotTakeTheCallerOfThisOne()
     {
         var issuer = new ZitadelFakeIssuer();
         var first = new ZitadelAuth(issuer.Config(), issuer.Options());

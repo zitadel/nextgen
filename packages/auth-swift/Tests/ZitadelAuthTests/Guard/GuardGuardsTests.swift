@@ -408,7 +408,7 @@ private func adminSession(amr: [String] = []) async throws -> Setup {
         #expect(response.status == 403)
     }
 
-    @Test func keepsAnotherInstanceSignedOutBehindAGuard() async throws {
+    @Test func aSessionMiddlewareOfAnotherInstanceDoesNotTakeTheCallerOfThisOne() async throws {
         let first = try await adminSession()
         let second = try await Setup(secret: String(repeating: "z", count: 32))
         let login = try first.auth.guards.login()

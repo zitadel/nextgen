@@ -158,6 +158,9 @@ public final class ZitadelHostedProxy {
             return ZitadelHttpResponse.of(502, "{\"title\":\"ZITADEL is not reachable\",\"status\":502}")
                     .withHeader("content-type", "application/problem+json");
         }
+        if (probes && response.body().length > MAX_BODY) {
+            return ZitadelHttpResponse.of(502);
+        }
         boolean signedIn = response.headerValues("set-cookie").stream().anyMatch(
                 c -> ZitadelProxyHeaders.bare(c.split("=", 2)[0].strip()).equals(ZitadelProxyHeaders.SERVER_COOKIE));
         ZitadelHttpResponse out = headers.response(response, request);
