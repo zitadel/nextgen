@@ -217,6 +217,8 @@ The client uses the client ID and credential of your application only for the MC
 
 The error holds the address of the login page when the user must log in. Finish the login in the callback with `client.Finish`. A program without a user calls `client.ConnectService`.
 
+The client keeps tokens in memory. Your own store, given with `client.WithStore`, needs `ZITADEL_SECRET`, and without it `client.NewClient` fails with `config_invalid`.
+
 ## Scopes that a server asks for
 
 The MCP server names the scopes that the client asks the login server for, in its discovery document and in a challenge. By default the client takes no reserved scope from a server: `urn:zitadel:` scopes give access to Zitadel or to another project, and `team:` and `idp:` scopes choose the team and the login. `client.WithServerScopes("orders:read")` limits a server to the listed scopes, and a listed reserved scope is then taken too. `client.WithLoginScopes` adds scopes of your own.

@@ -446,7 +446,7 @@ Options of `token.Client` and `client.NewClient`:
 - `WithBaseTransport(base http.RoundTripper)`
 - `WithRegistrations(r ...ZitadelRegistration)`
 - `WithAppClientServers(origins ...string)` (the MCP servers that the client ID and credential of the application may be used for. None by default.)
-- `WithStore(s ZitadelTokenStore)`
+- `WithStore(s ZitadelTokenStore)` (your own store needs secrets in the configuration)
 - `WithRedirectURL(address string)`
 - `WithLoginScopes(scopes ...identifier.ZitadelScope)`
 - `WithAllowedIssuers(issuers ...identifier.ZitadelIssuer)`
