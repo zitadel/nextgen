@@ -154,10 +154,14 @@ class ZitadelRouteHandler:
             return self._proxy(request)
         login, logout = self._login, self._logout
         try:
-            if login is not None and path == callback and request.method == "GET":
-                if not is_("logout/callback", "GET"):
-                    finished = login.finish(request)
-                    return _redirect(finished.return_to, finished.cookies, 303)
+            if (
+                login is not None
+                and path == callback
+                and request.method == "GET"
+                and not is_("logout/callback", "GET")
+            ):
+                finished = login.finish(request)
+                return _redirect(finished.return_to, finished.cookies, 303)
             query = request.query
             if login is not None and is_("login", "GET"):
                 resource = _first(query, "resource")
