@@ -16,12 +16,12 @@
     },
     "test": {
       "outputs": [],
-      "command": ["dotnet", "test", "tests/Zitadel.Auth.Tests"],
+      "command": ["dotnet", "test", "--project", "tests/Zitadel.Auth.Tests"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/auth-testdata/**"]
     },
     "parity": {
       "outputs": [],
-      "command": ["dotnet", "test", "tests/Zitadel.Auth.Tests", "--filter", "FullyQualifiedName~ParityTest"],
+      "command": ["dotnet", "test", "--project", "tests/Zitadel.Auth.Tests", "--filter-class", "Zitadel.Auth.Tests.ParityTest"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/auth-testdata/**"]
     }
   }
