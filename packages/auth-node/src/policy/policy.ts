@@ -200,7 +200,7 @@ export function create(policy: Partial<ZitadelPolicy>): ZitadelPolicyMeta {
 }
 
 /**
- * The `_meta` of an entry that needs one of the roles in the active team.
+ * The `_meta` of an entry that needs every one of the roles in the active team.
  *
  * @example
  * ```ts

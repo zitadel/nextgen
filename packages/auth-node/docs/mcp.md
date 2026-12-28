@@ -54,7 +54,7 @@ Put `create(...)` in the `_meta` of a tool, prompt or resource. A rule has `publ
 
 - A tool without a rule needs a valid token.
 - `scopes` need all of the listed scopes. A missing scope gives 403 with `error="insufficient_scope"`, so the client can ask for it.
-- `roles` need at least one of them. A role counts only in the active team of the caller, so a caller without a team has no role.
+- `roles` need all of them. A role counts only in the active team of the caller, so a caller without a team has no role.
 - `login` asks for a strong or recent login, for example `{ mfa: true }`. A weaker login gives 401.
 - `callers` defaults to users only. Set it to let services call.
 - `public` needs no token, and it stands alone.

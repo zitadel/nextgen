@@ -1761,7 +1761,7 @@ function ownerOf(principal: ZitadelPrincipal | undefined): string {
 function hasRole(access: ZitadelPolicy, principal: ZitadelPrincipal): boolean {
   const roles = access.roles ?? [];
   return (
-    roles.length === 0 || roles.some((role) => principal.holds(ZitadelRole.from(String(role))))
+    roles.length === 0 || roles.every((role) => principal.holds(ZitadelRole.from(String(role))))
   );
 }
 
