@@ -22,8 +22,10 @@ use Zitadel\Auth\Internal\Dpop;
 use Zitadel\Auth\Internal\ProofHeaders;
 use Zitadel\Auth\Jose\ZitadelClaims;
 use Zitadel\Auth\Jose\ZitadelJwt;
+use Zitadel\Auth\Port\ZitadelAddOutcome;
 use Zitadel\Auth\Port\ZitadelCacheInterface;
 use Zitadel\Auth\Port\ZitadelMemoryCache;
+use Zitadel\Auth\Port\ZitadelQuota;
 use Zitadel\Auth\Proof\ZitadelDPoPChecker;
 use Zitadel\Auth\Proof\ZitadelDPoPSender;
 use Zitadel\Auth\Proof\ZitadelReplayGuard;
@@ -610,6 +612,25 @@ final class DpopTest extends TestCase
 
         self::assertNotSame('ok', self::outcome($checker, self::proven($sender)->withMethod('PUT'), $alice));
         self::assertSame('ok', self::outcome($checker, self::proven($sender), $alice));
+    }
+
+    public function testAUserHoldsALimitedNumberOfProofsStoresOnlyTheHashOfTheOwner(): void
+    {
+        $sender = new ZitadelDPoPSender(DpopKeys::es256());
+        $owner = '';
+        $cache = self::createStub(ZitadelCacheInterface::class);
+        $cache->method('addWithinLimit')->willReturnCallback(
+            static function (string $key, int $life, ZitadelQuota $quota) use (&$owner): ZitadelAddOutcome {
+                $owner = $quota->owner;
+
+                return ZitadelAddOutcome::Added;
+            },
+        );
+        $checker = new ZitadelDPoPChecker(new ZitadelReplayGuard($cache), new ZitadelFixedClock(time()));
+        $checker->check(self::proven($sender), self::user($sender->thumbprint, "<a>&/é\u{2028}\x08\x01\"\\", ''));
+
+        $raw = "[\"sub\",\"<a>&/é\u{2028}\\b\\u0001\\\"\\\\\",\"\"]";
+        self::assertSame('zitadel:replay:owner:' . rtrim(strtr(base64_encode(hash('sha256', $raw, true)), '+/', '-_'), '='), $owner);
     }
 
     public function testAUserHoldsALimitedNumberOfProofsFreesRoomWhenAProofExpires(): void

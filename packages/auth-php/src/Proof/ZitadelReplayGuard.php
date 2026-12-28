@@ -50,7 +50,6 @@ final readonly class ZitadelReplayGuard
         } catch (ZitadelAuthException $e) {
             throw $e;
         } catch (\Throwable $e) {
-            // Also an answer that is no outcome.
             throw ZitadelStoreUnavailableException::because($e);
         }
 

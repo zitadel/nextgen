@@ -131,7 +131,7 @@ final class PortTest extends TestCase
         }];
     }
 
-    public function testMemoryCacheRefusesANewKeyAtTheLimitAndStillFindsAUsedOne(): void
+    public function testMemoryCacheLimitsAnOwnerRefusesANewKeyAtTheLimitAndStillFindsAUsedOne(): void
     {
         $cache = new ZitadelMemoryCache(clock: new ZitadelFixedClock(1000));
         $quota = new ZitadelQuota('alice', 2);
@@ -142,7 +142,7 @@ final class PortTest extends TestCase
         self::assertSame(ZitadelAddOutcome::Present, $cache->addWithinLimit('a', 10, $quota));
     }
 
-    public function testMemoryCacheDoesNotLimitAnotherOwner(): void
+    public function testMemoryCacheLimitsAnOwnerDoesNotLimitAnotherOwner(): void
     {
         $cache = new ZitadelMemoryCache(clock: new ZitadelFixedClock(1000));
         $cache->addWithinLimit('a', 10, new ZitadelQuota('alice', 1));
@@ -150,7 +150,7 @@ final class PortTest extends TestCase
         self::assertSame(ZitadelAddOutcome::Added, $cache->addWithinLimit('b', 10, new ZitadelQuota('bob', 1)));
     }
 
-    public function testMemoryCacheFreesRoomAsKeysExpire(): void
+    public function testMemoryCacheLimitsAnOwnerFreesRoomAsKeysExpire(): void
     {
         $clock = new ZitadelFixedClock(1000);
         $cache = new ZitadelMemoryCache(clock: $clock);
@@ -164,7 +164,7 @@ final class PortTest extends TestCase
         self::assertSame(ZitadelAddOutcome::Added, $cache->addWithinLimit('d', 10, $quota));
     }
 
-    public function testMemoryCacheFailsClosedWhenTheWholeCacheIsFull(): void
+    public function testMemoryCacheLimitsAnOwnerFailsClosedWhenTheWholeCacheIsFull(): void
     {
         $cache = new ZitadelMemoryCache(1, new ZitadelFixedClock(1000));
         $quota = new ZitadelQuota('alice', 2);

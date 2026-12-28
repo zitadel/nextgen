@@ -23,14 +23,14 @@ class ZitadelReplayGuard:
         """True the first time. The value and the owner are kept only as hashes.
 
         ``quota`` counts the value against an owner. A new value of an owner that is at the
-        limit is refused with ``proof_limit_reached``.
+        limit is refused with ``proof_limit_reached``. A lone surrogate of the owner is hashed as
+        its escape, as the other libraries write it.
         """
         key = f"zitadel:replay:{kind}:{_digest(value)}"
         life = max(life_seconds, 1)
         try:
             if quota is None:
                 return self._cache.add_if_absent(key, life)
-            # A lone surrogate is hashed as its escape, as the other libraries write it.
             owner = f"zitadel:replay:owner:{_digest(quota.owner, 'backslashreplace')}"
             outcome = self._cache.add_within_limit(key, life, ZitadelQuota(owner, quota.limit))
         except ZitadelAuthError:

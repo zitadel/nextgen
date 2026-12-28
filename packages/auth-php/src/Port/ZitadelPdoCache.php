@@ -12,7 +12,8 @@ use Zitadel\Auth\Internal\SystemClock;
 /**
  * A cache in one database table, which several servers share. `addIfAbsent` is atomic, because it
  * is an insert on the primary key. `addWithinLimit` is one transaction, which first locks one row
- * of the owner. Create the table once:
+ * of the owner and writes a new value into it, so that every database counts it as changed. Create
+ * the table once:
  *
  *     CREATE TABLE zitadel_cache (cache_key VARCHAR(255) PRIMARY KEY, value TEXT NOT NULL, expires_at BIGINT NOT NULL, owner VARCHAR(255))
  *     CREATE INDEX zitadel_cache_expires_at ON zitadel_cache (expires_at)
@@ -66,25 +67,25 @@ final readonly class ZitadelPdoCache implements ZitadelCacheInterface
     public function addWithinLimit(string $key, int $lifeSeconds, ZitadelQuota $quota): ZitadelAddOutcome
     {
         $expires = $this->now() + $lifeSeconds;
-        // The second turn is for a lock row that was deleted as old between its insert and its lock.
-        for ($turn = 0; $turn < 2; $turn++) {
-            // Outside of the transaction, because a refused insert ends one on some databases.
-            $this->insert($quota->owner, '', $expires);
+        for ($turn = 0; $turn < 3; $turn++) {
             $outcome = $this->locked($key, $expires, $quota);
             if ($outcome !== null) {
                 return $outcome;
             }
+            $this->insert($quota->owner, '', $expires);
         }
         throw new ZitadelStoreUnavailableException('The cache cannot be used.');
     }
 
-    /** Null when the lock row of the owner is not there. */
+    /**
+     * Null when the lock row of the owner is not there. The row is added outside of this
+     * transaction, because a refused insert ends a transaction on some databases.
+     */
     private function locked(string $key, int $expires, ZitadelQuota $quota): ?ZitadelAddOutcome
     {
         try {
             $this->pdo->beginTransaction();
             try {
-                // A new value, so that every database counts the row as changed.
                 $lock = $this->run('UPDATE %s SET value = ?, expires_at = ? WHERE cache_key = ?', [bin2hex(random_bytes(8)), $expires, $quota->owner]);
                 $outcome = $lock->rowCount() === 0 ? null : $this->count($key, $expires, $quota);
                 if ($outcome === ZitadelAddOutcome::Added) {

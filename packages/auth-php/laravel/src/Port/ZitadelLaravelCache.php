@@ -69,13 +69,15 @@ final readonly class ZitadelLaravelCache implements ZitadelCacheInterface
         );
     }
 
-    /** Call it under the lock of the owner. */
+    /**
+     * Call it under the lock of the owner. The record of the owner holds how many keys end in each
+     * second, so that it stays small.
+     */
     private function count(string $key, int $lifeSeconds, ZitadelQuota $quota): ZitadelAddOutcome
     {
         if ($this->get($key) !== null) {
             return ZitadelAddOutcome::Present;
         }
-        // How many keys end in each second, so that the record stays small.
         $now = time();
         $ends = [];
         $held = 0;

@@ -78,7 +78,6 @@ final readonly class ZitadelRedisCache implements ZitadelCacheInterface
             throw new ZitadelStoreUnavailableException('The cache cannot be used.', $e);
         }
 
-        // A script that failed answers false.
         return (is_string($answer) ? ZitadelAddOutcome::tryFrom($answer) : null)
             ?? throw new ZitadelStoreUnavailableException('The cache cannot be used.');
     }

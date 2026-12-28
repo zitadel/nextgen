@@ -7,7 +7,9 @@ namespace Zitadel\Auth\Tests\Port;
 use PHPUnit\Framework\TestCase;
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
 use Zitadel\Auth\Failure\ZitadelStoreUnavailableException;
+use Zitadel\Auth\Port\ZitadelAddOutcome;
 use Zitadel\Auth\Port\ZitadelPdoCache;
+use Zitadel\Auth\Port\ZitadelQuota;
 use Zitadel\Auth\Testkit\ZitadelFixedClock;
 
 final class ZitadelPdoCacheTest extends TestCase
@@ -58,6 +60,23 @@ final class ZitadelPdoCacheTest extends TestCase
             'INDEX zitadel_cache_owner',
             $this->plan($pdo, "SELECT COUNT(*) FROM zitadel_cache WHERE owner = 'o' AND expires_at > 1"),
         );
+    }
+
+    public function testLimitsTheKeysOfAnOwner(): void
+    {
+        $clock = new ZitadelFixedClock(1000);
+        $pdo = $this->database();
+        $cache = new ZitadelPdoCache($pdo, clock: $clock);
+        $quota = new ZitadelQuota('alice', 1);
+
+        self::assertSame(ZitadelAddOutcome::Added, $cache->addWithinLimit('a', 10, $quota));
+        self::assertSame(ZitadelAddOutcome::Present, $cache->addWithinLimit('a', 10, $quota));
+        self::assertSame(ZitadelAddOutcome::OverLimit, $cache->addWithinLimit('b', 10, $quota));
+        self::assertSame(ZitadelAddOutcome::Added, $cache->addWithinLimit('c', 10, new ZitadelQuota('bob', 1)));
+        $clock->advance(10);
+        self::assertSame(ZitadelAddOutcome::Added, $cache->addWithinLimit('b', 10, $quota));
+        $pdo->exec("DELETE FROM zitadel_cache WHERE cache_key = 'alice'");
+        self::assertSame(ZitadelAddOutcome::OverLimit, $cache->addWithinLimit('d', 10, $quota));
     }
 
     private function plan(\PDO $pdo, string $query): string

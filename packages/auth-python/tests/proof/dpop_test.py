@@ -727,6 +727,25 @@ def test_AUserHoldsALimitedNumberOfProofs_does_not_count_a_refused_proof() -> No
     _limit_check(checker, sender, token, claims)
 
 
+def test_AUserHoldsALimitedNumberOfProofs_stores_only_the_hash_of_the_owner() -> None:
+    owners: list[str] = []
+
+    class Recording(ZitadelMemoryCache):
+        def add_within_limit(
+            self, key: str, life_seconds: float, quota: ZitadelQuota
+        ) -> ZitadelAddOutcome:
+            owners.append(quota.owner)
+            return "added"
+
+    clock, sender, _, token, claims = _dpop()
+    checker = ZitadelDPoPChecker(ZitadelReplayGuard(Recording()), clock=clock)
+    user = {**claims, "sub": '<a>&/é\u2028\b\x01"\\', "client_id": ""}
+    _limit_check(checker, sender, token, user)
+    raw = '["sub","<a>&/é\u2028\\b\\u0001\\"\\\\",""]'
+    digest = hashlib.sha256(raw.encode()).digest()
+    assert owners == [f"zitadel:replay:owner:{b64url(digest)}"]
+
+
 def test_AUserHoldsALimitedNumberOfProofs_frees_room_when_a_proof_expires() -> None:
     clock, sender, checker, token, claims = _dpop(max_proofs_per_user=1)
     _limit_check(checker, sender, token, claims)
@@ -737,22 +756,6 @@ def test_AUserHoldsALimitedNumberOfProofs_frees_room_when_a_proof_expires() -> N
 def test_AUserHoldsALimitedNumberOfProofs_holds_5000_proofs_by_default() -> None:
     assert _dpop()[2].max_proofs_per_user == 5000
     assert _dpop(max_proofs_per_user=7)[2].max_proofs_per_user == 7
-
-
-@pytest.mark.parametrize(
-    "limit",
-    [0, -1, 1.5, float("inf"), float("nan")],
-    ids=[
-        "a limit of no proofs",
-        "a negative limit",
-        "a part of a proof",
-        "an endless limit",
-        "a limit that is no number",
-    ],
-)
-def test_DPoPConfiguration_refuses_the_limit(limit: float) -> None:
-    with pytest.raises(ZitadelAuthError, match="config_invalid"):
-        _dpop(max_proofs_per_user=limit)
 
 
 def test_AProofNeedsOneTokenOfTheDPoPScheme() -> None:
@@ -907,8 +910,26 @@ def test_AProofNeedsOneTokenOfTheDPoPScheme_knows_a_checker_of_its_own() -> None
 
 @pytest.mark.parametrize(
     "options",
-    [{"algorithms": ["none"]}, {"algorithms": []}, {"nonce": object()}],
-    ids=["none", "no algorithm", "no sealer"],
+    [
+        {"algorithms": ["none"]},
+        {"algorithms": []},
+        {"nonce": object()},
+        {"max_proofs_per_user": 0},
+        {"max_proofs_per_user": -1},
+        {"max_proofs_per_user": 1.5},
+        {"max_proofs_per_user": float("inf")},
+        {"max_proofs_per_user": float("nan")},
+    ],
+    ids=[
+        "none",
+        "no algorithm",
+        "no sealer",
+        "a limit of no proofs",
+        "a negative limit",
+        "a part of a proof",
+        "an endless limit",
+        "a limit that is no number",
+    ],
 )
 def test_DPoPConfiguration_refuses(options: dict) -> None:
     with pytest.raises(ZitadelAuthError, match="config_invalid"):
