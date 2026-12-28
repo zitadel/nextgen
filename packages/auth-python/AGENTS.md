@@ -18,3 +18,8 @@ Run them from this directory.
 - Cookie, record, sealed value and cache key formats are shared with the other libraries. Change them together.
 - Secrets and tokens never appear in messages, logs or dumps.
 - No redirect is followed with a credential. Keep new network calls on the `Transport`.
+
+## Dev container
+
+- `turbo run lint build test --filter=@zitadel/auth-python` runs the `make` targets of those names in `.devcontainer/`, as CI does; it needs Docker.
+- Add a new check to a `make` target and a new tool to `.devcontainer/`, never to a workflow.
