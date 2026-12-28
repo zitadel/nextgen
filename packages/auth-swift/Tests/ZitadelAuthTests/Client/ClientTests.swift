@@ -19,10 +19,24 @@ import ZitadelAuthTestKit
     }
 }
 
+private final class Warned: @unchecked Sendable {
+    private let lock = NSLock()
+    private var found: [String] = []
+    var fields: [String] { lock.withLock { found } }
+    func add(_ event: ZitadelEvent) {
+        guard event.name == "warn" else { return }
+        lock.withLock { found.append(event.attributes["field"] ?? "") }
+    }
+}
+
 @Test func OnlyPublicAddressesAreDialed() async throws {
     let issuer = ZitadelFakeIssuer()
-    let auth = try ZitadelAuth(issuer.config())
+    let warned = Warned()
+    let services = ZitadelServices(observer: { warned.add($0) })
+    let auth = try ZitadelAuth(issuer.config(), options: ZitadelAuthOptions(services: services))
     let client = try ZitadelMcpClient(auth)
+    // Without a store the tokens are lost on a restart.
+    #expect(warned.fields == ["store"])
     // The default client cannot pin an address, and the error names what to replace.
     do {
         _ = try await client.connect(try ZitadelResourceUrl("https://93.184.216.34/mcp"), owner: "user")
