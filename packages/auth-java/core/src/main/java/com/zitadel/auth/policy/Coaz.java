@@ -80,7 +80,7 @@ final class Coaz {
         return list;
     }
 
-    // A whole number up to 2^53-1 is the same ID for every reader of the message.
+    /** A whole number up to 2^53-1 is the same ID for every reader of the message. */
     private static boolean whole(double number) {
         return number == Math.rint(number) && Math.abs(number) <= 0x1p53 - 1;
     }

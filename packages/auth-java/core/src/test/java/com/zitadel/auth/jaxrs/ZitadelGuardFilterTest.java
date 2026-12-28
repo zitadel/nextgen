@@ -53,6 +53,28 @@ class ZitadelGuardFilterTest {
         }
     }
 
+    @jakarta.annotation.Priority(1)
+    public static final class Earlier implements jakarta.ws.rs.container.ContainerRequestFilter {
+        @Override
+        public void filter(jakarta.ws.rs.container.ContainerRequestContext context) throws java.io.IOException {
+            new ZitadelGuardFilter(passing("bob")).filter(context);
+        }
+    }
+
+    private static ZitadelGuard passing(String id) {
+        return (request, context) -> new ZitadelProceed(new com.zitadel.auth.dialect.ZitadelV4Dialect().principal(
+                new com.zitadel.auth.jose.ZitadelClaims(java.util.Map.of("sub", id, "client_id", id)), null), null);
+    }
+
+    @Test
+    void refusesStackedGuardsThatFindDifferentCallers() throws Exception {
+        var config = new ResourceConfig(Pages.class).register(new Earlier())
+                .register(new ZitadelGuardFilter(passing("ada")));
+        try (Server server = new Server(config)) {
+            assertEquals(403, server.send(server.to("/")).statusCode());
+        }
+    }
+
     @Test
     void acceptsABearerToken() throws Exception {
         var fixture = new Fixture();
