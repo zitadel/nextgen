@@ -88,6 +88,15 @@ func TestCoaz(t *testing.T) {
 		q.Subject.ID != "ada" || q.Context["note"] != "$5" || len(q.Context) != 1 {
 		t.Fatal(out, q)
 	}
+	for sent, id := range map[string]string{"1.0": "1", "1e3": "1000", "-0": "0", "7": "7"} {
+		if ask(call("refund", `"invoice":`+sent), true, nil); len(engine.asked) != 1 || engine.asked[0].Resource.ID != id {
+			t.Error("the ID of the number", sent, engine.asked)
+		}
+	}
+	ask(`{"jsonrpc":"2.0","id":1,"method":"subscriptions/listen","params":{"notifications":{"toolsListChanged":true,"x":"$token.sub"}}}`, true, nil)
+	if got, _ := json.Marshal(engine.asked[0].Context["notifications"]); string(got) != `{"toolsListChanged":true,"x":"$token.sub"}` {
+		t.Error("the notifications of the question", string(got))
+	}
 	if ask(call("plain", ""), true, nil); engine.asked[0].Action != "tools/call" || engine.asked[0].Resource.ID != "plain" {
 		t.Fatal(engine.asked)
 	}
