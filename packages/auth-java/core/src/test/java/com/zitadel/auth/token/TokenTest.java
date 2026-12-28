@@ -1,7 +1,6 @@
 package com.zitadel.auth.token;
 
 import static org.junit.jupiter.api.Assertions.*;
-import com.zitadel.auth.Vectors;
 import org.junit.jupiter.api.Test;
 import com.zitadel.auth.auth.ZitadelAuth;
 import com.zitadel.auth.auth.ZitadelAuthOptions;
@@ -23,6 +22,19 @@ import java.util.List;
 import java.util.Map;
 
 class TokenTest {
+    private static final String RESOURCES_AUDIENCE =
+            "[{\"accepted\":true,\"aud\":[\"287456\"],\"dialect\":\"v4\",\"name\":\"v4 with a project\",\"project" +
+            "\":\"287456\",\"resource\":\"https://payroll.example.com\"},{\"accepted\":false,\"aud\":[\"https://p" +
+            "ayroll.example.com\"],\"dialect\":\"v4\",\"name\":\"v4 with a project, only the resource\",\"project" +
+            "\":\"287456\",\"resource\":\"https://payroll.example.com\"},{\"accepted\":true,\"aud\":[\"https://pa" +
+            "yroll.example.com\"],\"dialect\":\"v4\",\"name\":\"v4 without a project\",\"resource\":\"https://pay" +
+            "roll.example.com\"},{\"accepted\":false,\"aud\":[\"287456\"],\"dialect\":\"v4\",\"name\":\"v4 withou" +
+            "t a project, another audience\",\"resource\":\"https://payroll.example.com\"},{\"accepted\":false,\"" +
+            "aud\":[\"287456\"],\"dialect\":\"v5\",\"name\":\"v5 ignores the project\",\"project\":\"287456\",\"r" +
+            "esource\":\"https://payroll.example.com\"},{\"accepted\":false,\"aud\":[\"https://payroll.example.co" +
+            "m/\"],\"dialect\":\"v5\",\"name\":\"a slash is another address\",\"resource\":\"https://payroll.exam" +
+            "ple.com\"}]";
+
     private final ZitadelFixedClock clock = new ZitadelFixedClock(1_800_000_000L);
     private final ZitadelFakeIssuer issuer = new ZitadelFakeIssuer("https://zitadel.example.com", clock);
 
@@ -39,13 +51,13 @@ class TokenTest {
     }
 
     @Test
-    void resourceVectorAudiences() {
-        for (var one : com.zitadel.auth.Vectors.cases("resources", "audience")) {
-            Map<String, Object> c = one.map();
-            var resource = ZitadelResourceUrl.of(Vectors.text(c.get("resource")));
+    void resourceAudiences() {
+        for (var one : Json.list(Json.parse(RESOURCES_AUDIENCE))) {
+            Map<String, Object> c = Json.map(one);
+            var resource = ZitadelResourceUrl.of(Json.text(c.get("resource")));
             var projects = new java.util.LinkedHashMap<ZitadelResourceUrl, ZitadelProjectId>();
             projects.put(resource, c.get("project") == null ? null
-                    : ZitadelProjectId.of(Vectors.text(c.get("project"))));
+                    : ZitadelProjectId.of(Json.text(c.get("project"))));
             var session = ZitadelUserSession.builder().id("s1").userId("ada").tokens(set())
                     .requestedResources(projects)
                     .createdAt(clock.now()).lastUsed(clock.now()).clock(clock).build();
@@ -58,11 +70,10 @@ class TokenTest {
             } catch (ZitadelResourceTokenException e) {
                 accepted = false;
             } catch (ZitadelAuthException e) {
-                assertEquals("token_invalid", e.code().wire(), Vectors.text(c.get("name")));
+                assertEquals("token_invalid", e.code().wire(), Json.text(c.get("name")));
                 accepted = false;
             }
-            assertEquals(c.get("accepted"), accepted, Vectors.text(c.get("name")));
-            one.passed();
+            assertEquals(c.get("accepted"), accepted, Json.text(c.get("name")));
         }
     }
 

@@ -3,7 +3,6 @@ package com.zitadel.auth.policy;
 import static com.zitadel.auth.policy.McpFixture.*;
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.zitadel.auth.Vectors;
 import com.zitadel.auth.internal.Json;
 import com.zitadel.auth.port.ZitadelHttpRequest;
 import com.zitadel.auth.port.ZitadelHttpResponse;
@@ -22,6 +21,52 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class FilterTest {
+    private static final String CALLERS =
+            "{\"ada\":{\"team\":\"acme\",\"roles\":[],\"scopes\":[]},\"boss\":{\"team\":\"acme\",\"roles\":[\"adm" +
+            "in\"],\"scopes\":[\"todos:delete\"]}}";
+
+    private static final String VISIBILITY_ENTRIES =
+            "{\"open\":{\"public\":true},\"plain\":null,\"admin\":{\"roles\":[\"admin\"]},\"admin_shown\":{\"role" +
+            "s\":[\"admin\"],\"visibleToEveryone\":true},\"admin_hidden\":{\"roles\":[\"admin\"],\"visibleToEvery" +
+            "one\":false},\"team_shown\":{\"team\":{\"required\":true},\"visibleToEveryone\":true},\"scoped\":{\"" +
+            "scopes\":[\"todos:delete\"]},\"plain_shown\":{\"visibleToEveryone\":true}}";
+
+    private static final String VISIBILITY_LISTS =
+            "[{\"visibleToEveryone\":false,\"caller\":null,\"names\":[\"admin_shown\",\"open\",\"plain\",\"plain_" +
+            "shown\",\"team_shown\"]},{\"visibleToEveryone\":false,\"caller\":\"ada\",\"names\":[\"admin_shown\"," +
+            "\"open\",\"plain\",\"plain_shown\",\"scoped\",\"team_shown\"]},{\"visibleToEveryone\":false,\"caller" +
+            "\":\"boss\",\"names\":[\"admin\",\"admin_hidden\",\"admin_shown\",\"open\",\"plain\",\"plain_shown\"" +
+            ",\"scoped\",\"team_shown\"]},{\"visibleToEveryone\":true,\"caller\":null,\"names\":[\"admin\",\"admi" +
+            "n_shown\",\"open\",\"plain\",\"plain_shown\",\"scoped\",\"team_shown\"]},{\"visibleToEveryone\":true" +
+            ",\"caller\":\"ada\",\"names\":[\"admin\",\"admin_shown\",\"open\",\"plain\",\"plain_shown\",\"scoped" +
+            "\",\"team_shown\"]},{\"visibleToEveryone\":true,\"caller\":\"boss\",\"names\":[\"admin\",\"admin_hid" +
+            "den\",\"admin_shown\",\"open\",\"plain\",\"plain_shown\",\"scoped\",\"team_shown\"]}]";
+
+    private static final String VISIBILITY_CALLS =
+            "[{\"caller\":null,\"tool\":\"admin_shown\",\"status\":401},{\"caller\":null,\"tool\":\"plain_shown\"" +
+            ",\"status\":401},{\"caller\":\"ada\",\"tool\":\"admin_shown\",\"status\":403},{\"caller\":\"ada\",\"" +
+            "tool\":\"admin\",\"status\":403},{\"caller\":\"ada\",\"tool\":\"plain_shown\",\"status\":200},{\"cal" +
+            "ler\":\"boss\",\"tool\":\"admin_shown\",\"status\":200}]";
+
+    private static final String VISIBILITY_MALFORMED =
+            "[{\"visibleToEveryone\":\"yes\"},{\"visibleToEveryone\":null},{\"public\":true,\"visibleToEveryone\"" +
+            ":true}]";
+
+    private static final String POLICY_ENTRIES =
+            "{\"open\":{\"rule\":{\"public\":true}},\"plain\":{},\"mapped\":{\"mapped\":true},\"public_mapped\":{" +
+            "\"rule\":{\"public\":true},\"mapped\":true},\"mapped_shown\":{\"rule\":{\"visibleToEveryone\":true}," +
+            "\"mapped\":true},\"admin\":{\"rule\":{\"roles\":[\"admin\"]}},\"admin_shown\":{\"rule\":{\"roles\":[" +
+            "\"admin\"],\"visibleToEveryone\":true}},\"plain_hidden\":{\"rule\":{\"visibleToEveryone\":false}}}";
+
+    private static final String POLICY_ANONYMOUS_LISTS =
+            "[{\"visibleToEveryone\":false,\"names\":[\"admin_shown\",\"mapped_shown\",\"open\",\"plain\"]},{\"vi" +
+            "sibleToEveryone\":true,\"names\":[\"admin\",\"admin_shown\",\"mapped\",\"mapped_shown\",\"open\",\"p" +
+            "lain\",\"public_mapped\"]}]";
+
+    private static final String POLICY_ANONYMOUS_CALLS =
+            "[{\"name\":\"plain\",\"status\":401},{\"name\":\"mapped\",\"status\":401},{\"name\":\"public_mapped" +
+            "\",\"status\":401},{\"name\":\"mapped_shown\",\"status\":401},{\"name\":\"open\",\"status\":200}]";
+
     private static final Map<String, Object> CLAIMS = Map.of();
     private static final Map<String, Object> MAPPING = mapping("can_use", "thing", "one");
 
@@ -41,9 +86,9 @@ class FilterTest {
         return out;
     }
 
-    /** The entries of the shared {@code mcp_gate.json}. */
+    /** The shared MCP gate fixtures, inlined as JSON. */
     private static final class Shared {
-        final Map<String, Object> file = Vectors.file("mcp_gate");
+        final Map<String, Object> callers = Json.map(Json.parse(CALLERS));
         final McpFixture mcp = new McpFixture();
 
         static Map<String, Object> meta(Object value) {
@@ -70,8 +115,8 @@ class FilterTest {
         ZitadelHttpResponse send(ZitadelMcpEndpoint endpoint, Object caller, String method, Object params) {
             var request = post(message(method, params));
             if (caller != null) {
-                var fields = Vectors.map(Vectors.map(file.get("callers")).get(Vectors.text(caller)));
-                var user = new ZitadelFakeUser(Vectors.text(caller), Vectors.text(fields.get("team")),
+                var fields = Json.map(callers.get((String) caller));
+                var user = new ZitadelFakeUser((String) caller, (String) fields.get("team"),
                         Json.texts(fields.get("roles")), Json.texts(fields.get("scopes")), false);
                 request = request.withHeader("authorization", "Bearer " + mcp.issuer.token(user, URL));
             }
@@ -80,31 +125,28 @@ class FilterTest {
     }
 
     @Nested
-    class SharedVisibilityVectors {
+    class SharedVisibilityCases {
         private final Shared shared = new Shared();
-        private final Map<String, Object> entries =
-                Vectors.map(Vectors.map(shared.file.get("visibility")).get("entries"));
+        private final Map<String, Object> entries = Json.map(Json.parse(VISIBILITY_ENTRIES));
 
         @Test
         void listAsShared() {
-            for (var one : Vectors.cases("mcp_gate", "visibility.lists")) {
-                Map<String, Object> c = one.map();
+            for (var one : Json.list(Json.parse(VISIBILITY_LISTS))) {
+                Map<String, Object> c = Json.map(one);
                 var endpoint = shared.mcp.endpoint(shared.entries(entries),
                         options().visibleToEveryone(Boolean.TRUE.equals(c.get("visibleToEveryone"))));
                 var response = shared.send(endpoint, c.get("caller"), "tools/list", Map.of());
                 assertEquals(sorted(c.get("names")), names(response, "name"), c.toString());
-                one.passed();
             }
         }
 
         @Test
         void answerCallsAsShared() {
             var endpoint = shared.mcp.endpoint(shared.entries(entries), options().visibleToEveryone(true));
-            for (var one : Vectors.cases("mcp_gate", "visibility.calls")) {
-                Map<String, Object> c = one.map();
+            for (var one : Json.list(Json.parse(VISIBILITY_CALLS))) {
+                Map<String, Object> c = Json.map(one);
                 var response = shared.send(endpoint, c.get("caller"), "tools/call", Map.of("name", c.get("tool")));
-                assertEquals(Vectors.number(c.get("status")), response.status(), c.toString());
-                one.passed();
+                assertEquals(((Number) c.get("status")).longValue(), response.status(), c.toString());
             }
         }
     }
@@ -114,11 +156,10 @@ class FilterTest {
         @Test
         void answersTheBrokenRuleWith500() {
             var shared = new Shared();
-            for (var one : Vectors.cases("mcp_gate", "visibility.malformed")) {
-                var endpoint = shared.mcp.endpoint(new Server().tool("broken", Shared.meta(one.value())), options());
+            for (var one : Json.list(Json.parse(VISIBILITY_MALFORMED))) {
+                var endpoint = shared.mcp.endpoint(new Server().tool("broken", Shared.meta(one)), options());
                 var response = shared.send(endpoint, "ada", "tools/call", Map.of("name", "broken"));
-                assertEquals(500, response.status(), Json.write(one.value()));
-                one.passed();
+                assertEquals(500, response.status(), Json.write(one));
             }
         }
     }
@@ -439,21 +480,19 @@ class FilterTest {
     }
 
     @Nested
-    class SharedPolicyVisibilityVectors {
+    class SharedPolicyVisibilityCases {
         private final Shared shared = new Shared();
-        private final Map<String, Object> entries =
-                Vectors.map(Vectors.map(shared.file.get("policy")).get("entries"));
+        private final Map<String, Object> entries = Json.map(Json.parse(POLICY_ENTRIES));
 
         @Test
         void listToACallerWithoutAToken() {
-            for (var one : Vectors.cases("mcp_gate", "policy.anonymousLists")) {
-                Map<String, Object> c = one.map();
+            for (var one : Json.list(Json.parse(POLICY_ANONYMOUS_LISTS))) {
+                Map<String, Object> c = Json.map(one);
                 var policy = Decisions.all(true);
                 var endpoint = shared.mcp.endpoint(shared.entries(entries),
                         options().decider(policy).visibleToEveryone(Boolean.TRUE.equals(c.get("visibleToEveryone"))));
                 var response = shared.send(endpoint, null, "tools/list", Map.of());
                 assertEquals(sorted(c.get("names")), names(response, "name"), c.toString());
-                one.passed();
             }
         }
 
@@ -461,11 +500,10 @@ class FilterTest {
         void answerCallsWithoutAToken() {
             var policy = Decisions.all(true);
             var endpoint = shared.mcp.endpoint(shared.entries(entries), options().decider(policy));
-            for (var one : Vectors.cases("mcp_gate", "policy.anonymousCalls")) {
-                Map<String, Object> c = one.map();
+            for (var one : Json.list(Json.parse(POLICY_ANONYMOUS_CALLS))) {
+                Map<String, Object> c = Json.map(one);
                 var response = shared.send(endpoint, null, "tools/call", Map.of("name", c.get("name")));
-                assertEquals(Vectors.number(c.get("status")), response.status(), c.toString());
-                one.passed();
+                assertEquals(((Number) c.get("status")).longValue(), response.status(), c.toString());
             }
             assertEquals(List.of(), policy.asked);
         }

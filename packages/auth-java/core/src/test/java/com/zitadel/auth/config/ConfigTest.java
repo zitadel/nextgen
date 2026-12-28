@@ -2,47 +2,59 @@ package com.zitadel.auth.config;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.zitadel.auth.Vectors;
 import com.zitadel.auth.failure.ZitadelAuthException;
 import com.zitadel.auth.internal.Json;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 class ConfigTest {
+    private static final String LOGIN_PATHS_VALID =
+            "[\"/login\",\"/auth/sign-in\",\"/login/\",\"/login?lang=de\",\"/a.b/login\"]";
+
+    private static final String LOGIN_PATHS_INVALID =
+            "[\"\",\"login\",\"//evil.example\",\"https://evil.example/login\",\"/\\\\evil.example\",\"/a//b\",\"" +
+            "/../admin\",\"/a/%2e%2e/b\",\"/./login\",\"/\\tlogin\",\"/log\\nin\"]";
+
+    private static final String SIGN_IN_OPTIONS_VALID =
+            "[{},{\"accountName\":\"ada@example.com\",\"flowPurpose\":\"reauth\",\"teamId\":\"acme\"},{\"flowPurp" +
+            "ose\":\"link_account\"}]";
+
+    private static final String SIGN_IN_OPTIONS_INVALID =
+            "[{\"flowPurpose\":\"other\"},{\"accountName\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" +
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" +
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" +
+            "aaa\"},{\"accountName\":\"a\\u0000b\"},{\"accountName\":\"a\u202eb\"},{\"teamId\":\"aaaaaaaaaaaaaaaa" +
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" +
+            "aaaaaaaaaaaaa\"},{\"teamId\":\"a\\nb\"}]";
+
     private static ZitadelSignInOptions signIn(Map<String, Object> options) {
-        return new ZitadelSignInOptions(Vectors.text(options.get("accountName")),
-                Vectors.text(options.get("flowPurpose")), Vectors.text(options.get("teamId")));
+        return new ZitadelSignInOptions((String) options.get("accountName"),
+                (String) options.get("flowPurpose"), (String) options.get("teamId"));
     }
 
     @Test
-    void loginPathVectors() {
-        var paths = Vectors.map(Vectors.file("hosted").get("loginPaths"));
-        for (var one : com.zitadel.auth.Vectors.cases("hosted", "loginPaths.valid")) {
-            String path = one.text();
+    void loginPathCases() {
+        for (var one : Json.list(Json.parse(LOGIN_PATHS_VALID))) {
+            String path = (String) one;
             assertTrue(ZitadelAuthConfig.localPath(path), path);
-            one.passed();
         }
-        for (var one : com.zitadel.auth.Vectors.cases("hosted", "loginPaths.invalid")) {
-            String path = one.text();
+        for (var one : Json.list(Json.parse(LOGIN_PATHS_INVALID))) {
+            String path = (String) one;
             assertFalse(ZitadelAuthConfig.localPath(path), path);
-            one.passed();
         }
     }
 
     @Test
-    void signInOptionVectors() {
-        var options = Vectors.map(Vectors.file("hosted").get("signInOptions"));
-        for (var one : com.zitadel.auth.Vectors.cases("hosted", "signInOptions.valid")) {
-            Map<String, Object> c = one.map();
+    void signInOptionCases() {
+        for (var one : Json.list(Json.parse(SIGN_IN_OPTIONS_VALID))) {
+            Map<String, Object> c = Json.map(one);
             var options1 = signIn(c);
             assertDoesNotThrow(options1::check, c.toString());
-            one.passed();
         }
-        for (var one : com.zitadel.auth.Vectors.cases("hosted", "signInOptions.invalid")) {
-            Map<String, Object> c = one.map();
+        for (var one : Json.list(Json.parse(SIGN_IN_OPTIONS_INVALID))) {
+            Map<String, Object> c = Json.map(one);
             var options1 = signIn(c);
             assertThrows(ZitadelAuthException.class, options1::check, c.toString());
-            one.passed();
         }
     }
 

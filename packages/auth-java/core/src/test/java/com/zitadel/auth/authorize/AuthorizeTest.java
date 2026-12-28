@@ -8,18 +8,22 @@ import com.zitadel.auth.internal.Params;
 import com.zitadel.auth.port.ZitadelRandom;
 import java.time.Instant;
 import static org.junit.jupiter.api.Assertions.*;
-import com.zitadel.auth.Vectors;
 import org.junit.jupiter.api.Test;
 import java.util.Map;
 import com.zitadel.auth.internal.Bytes;
 
 class AuthorizeTest {
+    private static final String PKCE_CASES =
+            "[{\"verifier\":\"dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk\",\"challenge\":\"E9Melhoa2OwvFrEMTJguC" +
+            "HaoeK1t8URWbuGJSstw-cM\"},{\"verifier\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"challenge" +
+            "\":\"ZtNPunH49FD35FWYhT5Tv8I7vRKQJ8uxMaL0_9eHjNA\"},{\"verifier\":\"0123456789-._~ABCDEFGHIJKLMNOPQR" +
+            "STUVWXYZabcdefgh\",\"challenge\":\"i_caBufRJjOkDKFmp-Kjis2bTbI-Qv4ZqkKLiIwoPp8\"}]";
+
     @Test
-    void pKCEVectors() {
-        for (var one : com.zitadel.auth.Vectors.cases("pkce", "cases")) {
-            Map<String, Object> c = one.map();
-            assertEquals(c.get("challenge"), Bytes.sha256Url(Vectors.text(c.get("verifier"))));
-            one.passed();
+    void pKCECases() {
+        for (var one : Json.list(Json.parse(PKCE_CASES))) {
+            Map<String, Object> c = Json.map(one);
+            assertEquals(c.get("challenge"), Bytes.sha256Url(Json.text(c.get("verifier"))));
         }
     }
 

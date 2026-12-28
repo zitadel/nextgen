@@ -234,7 +234,7 @@ See [web](examples/web), [API](examples/api), [hosted](examples/hosted) and [MCP
 - `ZitadelMcpHttpClient` reads answers in full and does not open the standalone stream of a server.
 - A transport of your own (`ZitadelHttp`) must not follow redirects.
 
-Run the tests with `node ../auth-testdata/record.mjs mvn -B verify`: it records each shared case in `test-output/`.
+Run the tests with `mvn -B verify`.
 
 ## License
 

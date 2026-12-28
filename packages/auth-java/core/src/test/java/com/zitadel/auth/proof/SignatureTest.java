@@ -1,7 +1,7 @@
 package com.zitadel.auth.proof;
 
 import static org.junit.jupiter.api.Assertions.*;
-import com.zitadel.auth.Vectors;
+import com.zitadel.auth.internal.Json;
 import com.zitadel.auth.TestKeys;
 import com.zitadel.auth.credential.ZitadelAccessToken;
 import com.zitadel.auth.failure.ZitadelErrorCode;
@@ -20,28 +20,87 @@ import com.zitadel.auth.testkit.ZitadelFixedClock;
 import java.util.Map;
 
 class SignatureTest {
+    private static final String HTTP_SIGNATURE =
+            "{\"cases\":[{\"name\":\"get\",\"method\":\"GET\",\"url\":\"https://shop.example.com/orders?page=2\"," +
+            "\"headers\":{\"Signature\":\"sig1=:QvUL3oseRBLBrYYnqAwD2APbCQGMpZp90XRZYOejBMfitrsuGhl7pgrqpa5keYHUq" +
+            "ffkiFYRR9ed5BwnvlfXrg==:\",\"Signature-Input\":\"sig1=(\\\"@method\\\" \\\"@authority\\\" \\\"@path" +
+            "\\\" \\\"@query\\\");created=1800000000;keyid=\\\"ec-1\\\";alg=\\\"ecdsa-p256-sha256\\\";tag=\\\"age" +
+            "nt\\\"\"},\"valid\":true},{\"name\":\"post with body\",\"method\":\"POST\",\"url\":\"https://shop.ex" +
+            "ample.com/orders\",\"headers\":{\"Content-Digest\":\"sha-256=:AVq9f1zFei3ZS3WQ8ErYCEJzkF7jPsXOvq5iJ2" +
+            "qX+GI=:\",\"Signature\":\"sig1=:QlCCO4sLh37U2ejEXHejgH7b/FjqRj+uesJlUd06znblhryM6LAsSi0dmec3du07XA/G" +
+            "o0E/EcUIt1vdXxFruw==:\",\"Signature-Input\":\"sig1=(\\\"@method\\\" \\\"@authority\\\" \\\"@path\\\"" +
+            " \\\"@query\\\" \\\"content-digest\\\");created=1800000000;keyid=\\\"ec-1\\\";alg=\\\"ecdsa-p256-sha" +
+            "256\\\";tag=\\\"agent\\\"\"},\"body\":\"{\\\"a\\\":1}\",\"valid\":true},{\"name\":\"other method\"," +
+            "\"method\":\"DELETE\",\"url\":\"https://shop.example.com/orders?page=2\",\"headers\":{\"Signature\":" +
+            "\"sig1=:QvUL3oseRBLBrYYnqAwD2APbCQGMpZp90XRZYOejBMfitrsuGhl7pgrqpa5keYHUqffkiFYRR9ed5BwnvlfXrg==:\"," +
+            "\"Signature-Input\":\"sig1=(\\\"@method\\\" \\\"@authority\\\" \\\"@path\\\" \\\"@query\\\");created" +
+            "=1800000000;keyid=\\\"ec-1\\\";alg=\\\"ecdsa-p256-sha256\\\";tag=\\\"agent\\\"\"},\"valid\":false},{" +
+            "\"name\":\"other host\",\"method\":\"GET\",\"url\":\"https://evil.example.com/orders?page=2\",\"head" +
+            "ers\":{\"Signature\":\"sig1=:QvUL3oseRBLBrYYnqAwD2APbCQGMpZp90XRZYOejBMfitrsuGhl7pgrqpa5keYHUqffkiFY" +
+            "RR9ed5BwnvlfXrg==:\",\"Signature-Input\":\"sig1=(\\\"@method\\\" \\\"@authority\\\" \\\"@path\\\" \\" +
+            "\"@query\\\");created=1800000000;keyid=\\\"ec-1\\\";alg=\\\"ecdsa-p256-sha256\\\";tag=\\\"agent\\\"" +
+            "\"},\"valid\":false},{\"name\":\"other query\",\"method\":\"GET\",\"url\":\"https://shop.example.com" +
+            "/orders?page=3\",\"headers\":{\"Signature\":\"sig1=:QvUL3oseRBLBrYYnqAwD2APbCQGMpZp90XRZYOejBMfitrsu" +
+            "Ghl7pgrqpa5keYHUqffkiFYRR9ed5BwnvlfXrg==:\",\"Signature-Input\":\"sig1=(\\\"@method\\\" \\\"@authori" +
+            "ty\\\" \\\"@path\\\" \\\"@query\\\");created=1800000000;keyid=\\\"ec-1\\\";alg=\\\"ecdsa-p256-sha256" +
+            "\\\";tag=\\\"agent\\\"\"},\"valid\":false},{\"name\":\"changed body\",\"method\":\"POST\",\"url\":\"" +
+            "https://shop.example.com/orders\",\"headers\":{\"Content-Digest\":\"sha-256=:AVq9f1zFei3ZS3WQ8ErYCEJ" +
+            "zkF7jPsXOvq5iJ2qX+GI=:\",\"Signature\":\"sig1=:QlCCO4sLh37U2ejEXHejgH7b/FjqRj+uesJlUd06znblhryM6LAsS" +
+            "i0dmec3du07XA/Go0E/EcUIt1vdXxFruw==:\",\"Signature-Input\":\"sig1=(\\\"@method\\\" \\\"@authority\\" +
+            "\" \\\"@path\\\" \\\"@query\\\" \\\"content-digest\\\");created=1800000000;keyid=\\\"ec-1\\\";alg=\\" +
+            "\"ecdsa-p256-sha256\\\";tag=\\\"agent\\\"\"},\"body\":\"{\\\"a\\\":2}\",\"valid\":false},{\"name\":" +
+            "\"no signature\",\"method\":\"GET\",\"url\":\"https://shop.example.com/orders?page=2\",\"headers\":{" +
+            "\"Signature-Input\":\"sig1=(\\\"@method\\\" \\\"@authority\\\" \\\"@path\\\" \\\"@query\\\");created" +
+            "=1800000000;keyid=\\\"ec-1\\\";alg=\\\"ecdsa-p256-sha256\\\";tag=\\\"agent\\\"\"},\"valid\":false},{" +
+            "\"name\":\"expires later\",\"method\":\"GET\",\"url\":\"https://shop.example.com/orders?page=2\",\"h" +
+            "eaders\":{\"Signature\":\"sig1=:NIuier8NMAEIcB5g7lS0ybHpMP/p5mmURFTn3nbAcPhoBadAK9SURd8np1nyNJGCaywd" +
+            "RBc5asJDP44BlX8oZw==:\",\"Signature-Input\":\"sig1=(\\\"@method\\\" \\\"@authority\\\" \\\"@path\\\"" +
+            " \\\"@query\\\");created=1800000000;expires=1800000030;keyid=\\\"ec-2\\\";alg=\\\"ecdsa-p256-sha256" +
+            "\\\";tag=\\\"agent\\\"\"},\"valid\":true},{\"name\":\"expired by its own parameter\",\"method\":\"GE" +
+            "T\",\"url\":\"https://shop.example.com/orders?page=2\",\"headers\":{\"Signature\":\"sig1=:PuN6Qqhx9S" +
+            "Y2z1F6HXxvhSOn99zH/MdtSN1dXRB3bIok+Xb7PLz89mS8Yu2fJKF4FNinowYS38IbjKrIcfTbkA==:\",\"Signature-Input" +
+            "\":\"sig1=(\\\"@method\\\" \\\"@authority\\\" \\\"@path\\\" \\\"@query\\\");created=1800000000;expir" +
+            "es=1799999970;keyid=\\\"ec-2\\\";alg=\\\"ecdsa-p256-sha256\\\";tag=\\\"agent\\\"\"},\"valid\":false}" +
+            ",{\"name\":\"expires that is not a number\",\"method\":\"GET\",\"url\":\"https://shop.example.com/or" +
+            "ders?page=2\",\"headers\":{\"Signature\":\"sig1=:shWqhSc0ukRtJShx7Tm5CKz7cBsGLvXrNcSvwW+/NkfscMj8rOw" +
+            "5d5aZJvOyenNiC66DuHXzjZoA9wruET/SmQ==:\",\"Signature-Input\":\"sig1=(\\\"@method\\\" \\\"@authority" +
+            "\\\" \\\"@path\\\" \\\"@query\\\");created=1800000000;expires=soon;keyid=\\\"ec-2\\\";alg=\\\"ecdsa-" +
+            "p256-sha256\\\";tag=\\\"agent\\\"\"},\"valid\":false}],\"jwks\":{\"keys\":[{\"use\":\"sig\",\"kty\":" +
+            "\"EC\",\"kid\":\"ec-1\",\"crv\":\"P-256\",\"alg\":\"ES256\",\"x\":\"DB39wf8werXn6Yahl3T5FmjUe6EJwF3y" +
+            "628cx3TqfOM\",\"y\":\"sSIig7XdNunVc1l-ok3zhfTzWg5gr-Uvl4qnP-PBOzM\"},{\"use\":\"sig\",\"kty\":\"EC\"" +
+            ",\"x\":\"8rHJfdSBB109vCgKUOzhMbeH2cc-SOSbe7bYav5sado\",\"y\":\"5fcybzsB2qexlD8cnNO1en6lgMYWhXswgwun5" +
+            "dPOwBo\",\"crv\":\"P-256\",\"kid\":\"ec-2\",\"alg\":\"ES256\"}]},\"maxAgeSeconds\":60,\"now\":180000" +
+            "0000}";
+
+    private static ZitadelHttpRequest httpRequest(String method, String url, Object headers) {
+        var request = ZitadelHttpRequest.of(method, url);
+        for (var header : Json.map(headers).entrySet()) {
+            request = request.withHeader(header.getKey(), (String) header.getValue());
+        }
+        return request;
+    }
+
     @Test
-    void signatureVectors() {
-        var file = Vectors.file("http_signature");
-        var keys = Vectors.list(Vectors.map(file.get("jwks")).get("keys")).stream().map(k -> new ZitadelPublicKey(k,
-                Vectors.text(k.get("alg")), ZitadelKeyId.of(Vectors.text(k.get("kid"))))).toList();
-        for (var one : com.zitadel.auth.Vectors.cases("http_signature", "cases")) {
-            Map<String, Object> c = one.map();
+    void signatureCases() {
+        var file = Json.object(HTTP_SIGNATURE);
+        var keys = Json.list(Json.map(file.get("jwks")).get("keys")).stream().map(Json::map).map(k -> new ZitadelPublicKey(k,
+                Json.text(k.get("alg")), ZitadelKeyId.of(Json.text(k.get("kid"))))).toList();
+        for (var one : Json.list(file.get("cases"))) {
+            Map<String, Object> c = Json.map(one);
             var checker = new ZitadelHttpSignatureChecker(keys,
-                    new ZitadelFixedClock(Vectors.number(file.get("now"))));
-            var request = Vectors.request(Vectors.text(c.get("method")), Vectors.text(c.get("url")), c.get("headers"));
+                    new ZitadelFixedClock(((Number) file.get("now")).longValue()));
+            var request = httpRequest(Json.text(c.get("method")), Json.text(c.get("url")), c.get("headers"));
             if (c.get("body") != null) {
-                request = request.withBody(Vectors.text(c.get("body")));
+                request = request.withBody(Json.text(c.get("body")));
             }
             var sent = request;
             var claims = new ZitadelClaims(Map.of());
             if (Boolean.TRUE.equals(c.get("valid"))) {
-                assertDoesNotThrow(() -> checker.check(sent, claims), Vectors.text(c.get("name")));
+                assertDoesNotThrow(() -> checker.check(sent, claims), Json.text(c.get("name")));
             } else {
                 assertThrows(ZitadelAuthException.class, () -> checker.check(sent, claims),
-                        Vectors.text(c.get("name")));
+                        Json.text(c.get("name")));
             }
-            one.passed();
         }
     }
 

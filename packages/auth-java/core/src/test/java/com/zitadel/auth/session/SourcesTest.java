@@ -3,7 +3,6 @@ package com.zitadel.auth.session;
 import static com.zitadel.auth.session.Fixtures.*;
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.zitadel.auth.Vectors;
 import com.zitadel.auth.credential.ZitadelSealer;
 import com.zitadel.auth.credential.ZitadelSecret;
 import com.zitadel.auth.failure.ZitadelAuthException;
@@ -23,6 +22,87 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 class SourcesTest {
+    private static final String PROBE_CASES =
+            "[{\"name\":\"live\",\"status\":200,\"body\":{\"session_id\":\"s\",\"project_id\":\"abc\",\"user_id\"" +
+            ":\"ada\",\"user\":{\"identifier\":\"ada@example.com\",\"identifier_property\":\"email\",\"display\":" +
+            "\"Ada\"}},\"verdict\":\"live\"},{\"name\":\"unauthorized\",\"status\":401,\"body\":{\"code\":\"auth." +
+            "unauthorized\"},\"verdict\":\"refused\"},{\"name\":\"session not found\",\"status\":404,\"body\":{\"" +
+            "code\":\"sess.not_found\"},\"verdict\":\"refused\"},{\"name\":\"route not found\",\"status\":404,\"b" +
+            "ody\":{\"code\":\"req.not_found\"},\"verdict\":\"undecided\"},{\"name\":\"bare not found\",\"status" +
+            "\":404,\"body\":{},\"verdict\":\"undecided\"},{\"name\":\"another project\",\"status\":403,\"body\":" +
+            "{\"code\":\"sess.project_mismatch\"},\"verdict\":\"anonymous\"},{\"name\":\"forbidden\",\"status\":4" +
+            "03,\"body\":{\"code\":\"auth.forbidden\"},\"verdict\":\"undecided\"},{\"name\":\"answer of another p" +
+            "roject\",\"status\":200,\"body\":{\"session_id\":\"s\",\"project_id\":\"abcd\",\"user_id\":\"ada\"}," +
+            "\"verdict\":\"anonymous\"},{\"name\":\"no user\",\"status\":200,\"body\":{\"session_id\":\"s\",\"pro" +
+            "ject_id\":\"abc\"},\"verdict\":\"anonymous\"},{\"name\":\"not JSON\",\"status\":200,\"body\":\"<html" +
+            ">\",\"verdict\":\"undecided\"},{\"name\":\"server error\",\"status\":500,\"body\":{},\"verdict\":\"u" +
+            "ndecided\"},{\"name\":\"rate limit\",\"status\":429,\"body\":{},\"verdict\":\"undecided\"}]";
+
+    private static final String COOKIE_NAME_CASES =
+            "[{\"project\":\"abc\",\"secure\":true,\"name\":\"__Host-zitadel_session_abc\",\"shared\":\"__Host-zi" +
+            "tadel_session\"},{\"project\":\"abc\",\"secure\":false,\"name\":\"zitadel_session_abc\",\"shared\":" +
+            "\"zitadel_session\"},{\"project\":\"a b;c\",\"secure\":true,\"name\":\"__Host-zitadel_session_a%20b%" +
+            "3Bc\",\"shared\":\"__Host-zitadel_session\"}]";
+
+    private static final String COOKIE_FILE =
+            "{\"cases\":[{\"plaintext\":\"{\\\"sub\\\":\\\"ada\\\"}\",\"purpose\":\"session\",\"sealed\":\"AUxfJC" +
+            "7N6y0tYWgcSb3-CcspwFhbIwjiGeFetuN_5oAxc0kdjppI1R66\"},{\"plaintext\":\"\",\"purpose\":\"attempt\",\"" +
+            "sealed\":\"AWZaYLthVHMP27S74jkmp2JMc15BfIuhVG2GCFo\"}],\"secret\":\"0123456789abcdef0123456789abcdef" +
+            "\",\"names\":{\"session\":\"__Host-zitadel-session\",\"chunk\":\"__Host-zitadel-session.{1..9}\",\"a" +
+            "ttempt\":\"__Host-zitadel-attempt\",\"logout\":\"__Host-zitadel-logout\"},\"chunkSize\":4000,\"maxCh" +
+            "unks\":9,\"loopbackDropsPrefix\":true,\"purposes\":[\"session\",\"session-id\",\"attempt\",\"logout" +
+            "\",\"renewal\",\"service-token\",\"mcp-question\",\"mcp-client\",\"dpop-nonce\"],\"payloads\":[{\"na" +
+            "me\":\"session\",\"purpose\":\"session\",\"now\":1700000000,\"sealed\":\"AYnhwmiAynDDpC3TNcsLVpq0Rgt" +
+            "qWdrZGPNhlOTGM4OCbvrJ_I57qF6WuitYL4DEm_0jUXjWUANpkWC41R7fbQH1CwDXyxgdM77USQxfE4C08ZM1Y1SwDhGTi2NDdiz" +
+            "XScfFNlVtUXsBVf20dlvjdMa9RrswJeRgU0hlC-iI5vatDcjGvwRrLoeUVi2DU3SrjT5Nf0px34dngMOQcNHzsyyvWc94BRBLJV5" +
+            "D85V4TYRH50npnQM7jbIlYyyQEihoF_AnmnjUNzzFcVMyIwy1UKMcE1HcpIUMmNo8U2AXaPLnFiswUE_BRjuYDAkJYoAcu5nykWX" +
+            "tDBCPR5wMK8LFC80mWVwWPkRcVdGW-PDSySguDHrYhcxUq59fsJuFMS5tsVHAyFYGykKhWt-xEKSUBlc8kd-d8cvlNj40r0UCXt1" +
+            "e1xfUwbGiajCrj0dslIr3FY8gok7KZx5XwfUx84pRugvUe1h6lGm_Gic8h18iEq6YZMb7euHJn3Qe0O_GljlECo6C6Xsj1LKb_3u" +
+            "NloGBmqx733IU9T3Mo0gLfoDWx_gSlconfseiiycOluhvTp76gLWsVn5u5Q6zNm0g50YRM-r1_xR-AmwK1u3lB1xNlIfV\",\"js" +
+            "on\":{\"id\":\"s1\",\"user_id\":\"ada\",\"server_session_id\":\"z1\",\"team\":\"acme\",\"auth_time\"" +
+            ":1700000000,\"acr\":\"mfa\",\"amr\":[\"pwd\",\"mfa\"],\"claims\":{\"sub\":\"ada\"},\"tokens\":{\"acc" +
+            "ess_token\":\"access-1\",\"expires_at\":1700003600,\"refresh_token\":\"refresh-1\",\"id_token\":\"id" +
+            "-1\"},\"resources\":{\"https://api.example.com\":{\"access_token\":\"access-1\",\"expires_at\":17000" +
+            "03600,\"refresh_token\":\"refresh-1\",\"id_token\":\"id-1\"}},\"created_at\":1700000000,\"last_used" +
+            "\":1700000000}},{\"name\":\"login attempts\",\"purpose\":\"attempt\",\"now\":1700000000,\"sealed\":" +
+            "\"ATP4Vf3MobtzuxuSgz8KgEaUItiCIr8heDT2QtC-oSMqt1P_jFy5H_CQ3MPkUqcSq3AeGwYW_ZsDIUOrcpHwq6FFw4EaiDN2Xl" +
+            "u6kMFKU8wdaHti32TWxKfZce96n9_tH4rUrhwSOJS0Nfkl8ABODUzfeuBbUtEcQ6I7Un9qiS0ReiAPd6Gfq_W_nJr2K_XGMwu0sx" +
+            "DUPI0x-6-bOTpkIuQLYTQD1I-vQyrlP0iCyrDrW_VY7oRdU2XblKhIpp40seWWUauJcC5rihyl4hPr_dlB-8DYJzhbuxGWP1MPrF" +
+            "r1q49JUYu_lFtMgej9mVyi0RoN6ZtEM3iojsZX\",\"json\":[{\"state\":\"state-1\",\"nonce\":\"nonce-1\",\"ve" +
+            "rifier\":\"verifier-1\",\"return_to\":\"/home\",\"scopes\":[\"openid\",\"offline_access\"],\"created" +
+            "_at\":1700000000,\"team\":\"acme\",\"assurance\":{\"mfa\":true,\"maxAgeSeconds\":300,\"acrValues\":[" +
+            "\"mfa\"]}}]}]}";
+
+    private static final String RESOURCES_FILE =
+            "{\"audience\":[{\"accepted\":true,\"aud\":[\"287456\"],\"dialect\":\"v4\",\"name\":\"v4 with a proje" +
+            "ct\",\"project\":\"287456\",\"resource\":\"https://payroll.example.com\"},{\"accepted\":false,\"aud" +
+            "\":[\"https://payroll.example.com\"],\"dialect\":\"v4\",\"name\":\"v4 with a project, only the resou" +
+            "rce\",\"project\":\"287456\",\"resource\":\"https://payroll.example.com\"},{\"accepted\":true,\"aud" +
+            "\":[\"https://payroll.example.com\"],\"dialect\":\"v4\",\"name\":\"v4 without a project\",\"resource" +
+            "\":\"https://payroll.example.com\"},{\"accepted\":false,\"aud\":[\"287456\"],\"dialect\":\"v4\",\"na" +
+            "me\":\"v4 without a project, another audience\",\"resource\":\"https://payroll.example.com\"},{\"acc" +
+            "epted\":false,\"aud\":[\"287456\"],\"dialect\":\"v5\",\"name\":\"v5 ignores the project\",\"project" +
+            "\":\"287456\",\"resource\":\"https://payroll.example.com\"},{\"accepted\":false,\"aud\":[\"https://p" +
+            "ayroll.example.com/\"],\"dialect\":\"v5\",\"name\":\"a slash is another address\",\"resource\":\"htt" +
+            "ps://payroll.example.com\"}],\"payloads\":[{\"json\":{\"id\":\"s1\",\"user_id\":\"ada\",\"tokens\":{" +
+            "\"access_token\":\"access-1\",\"expires_at\":1700003600,\"refresh_token\":\"refresh-1\"},\"resources" +
+            "\":{\"https://api.example.com\":{\"access_token\":\"access-2\",\"expires_at\":1700003600},\"https://" +
+            "calendar.example.com\":{},\"https://payroll.example.com\":{\"project\":\"287456\"}},\"created_at\":1" +
+            "700000000,\"last_used\":1700000000},\"name\":\"session\",\"now\":1700000000,\"purpose\":\"session\"," +
+            "\"sealed\":\"AYdqNb0uu-dJ2dZBHCujumz9OpuAEZ_esZ3J1zmtuGQC4V3Gq_YIigdZgX9WB4jDbx7ekmItdZh7fUWjeeKZIMy" +
+            "kfoKglDzNynIFk6pntMR82qQbzyCNulDtuqRZVVqF-JsKhJujZbnxZlmmEvpCwDIqVWV1l-3pRTYw754etN6pZ831TB2Z_wUiFw9" +
+            "svsetOt-HwqMOSxufQqzWLURMo6QtLEkYGVu7iN4xqlhqLY-IPoT-Tx8znBzUvduotZLKAH42Ih488zmv4Bi8UdVc-Zab-tOz900" +
+            "L7a1hxZcIgjJm1sDiVEMiKeOSg3rR4QL06TJvXzHVGaKYVDlJQK2Q-7oBst5sfhiGvdAxMCXeBCZbLjvlQynzioHwvE-D9F3fCNF" +
+            "qs1ATWKWBKN0BBgHmpUR4ezfVYjAYWUMmYgBvRVq_Zd7BBcftTRci7dZqc0Z_fNUWYA8rOqExFSgPNN5FiFHN-R4GF3XEHTMogIj" +
+            "DcwOZ\"},{\"json\":[{\"state\":\"state-1\",\"nonce\":\"nonce-1\",\"verifier\":\"verifier-1\",\"retur" +
+            "n_to\":\"/home\",\"created_at\":1700000000,\"resources\":[\"https://calendar.example.com\",\"https:/" +
+            "/payroll.example.com\"],\"projects\":{\"https://payroll.example.com\":\"287456\"}}],\"name\":\"login" +
+            " attempts\",\"now\":1700000000,\"purpose\":\"attempt\",\"sealed\":\"AXLntN22yAsJZFqsj0AII_9vcfrxC6Xg" +
+            "0Ft1XGorCjxKz-zJKfpiqobwWJTOyPsowtLEYNU48lebUxwIOw6i4n8WbiHbEDfWO49acFeCisOMMXvulgPQbtrKe61KrCqUdcDG" +
+            "DHZd-0u2qHSSk015n25wul4jYrkodXEQ4rlHXcLG7hbt8X0CNJAdaIBRWAUn_8UHamKFvcyOiM0rpEQI4uS6tYwMJKBnCAcjXSyf" +
+            "4RWptSgrDQ-YiYsbQRh-qn_MGyz7eDWth1o0j9i6d0_rBCCxGy27_a07K5Hb1WyHxtlwJIF7IKp-0xwmFS1gOZj_rBTIjOamiokg" +
+            "qnsIRYfrhs2nkAqK39o\"}],\"secret\":\"0123456789abcdef0123456789abcdef\"}";
+
     private static final String NAME = "__Host-zitadel-session";
     private static final String OWN = "__Host-zitadel_session_abc";
     private static final String SHARED = "__Host-zitadel_session";
@@ -132,11 +212,11 @@ class SourcesTest {
     }
 
     @Test
-    void probeVectors() {
-        for (var one : Vectors.cases("hosted", "probe")) {
-            var c = one.map();
+    void probeCases() {
+        for (var one : Json.list(Json.parse(PROBE_CASES))) {
+            var c = Json.map(one);
             var body = c.get("body") instanceof String text ? text : Json.write(c.get("body"));
-            var hosted = hosted((int) Vectors.number(c.get("status")), body);
+            var hosted = hosted((int) ((Number) c.get("status")).longValue(), body);
             String got;
             try {
                 var opened = hosted.probe(holding(OWN + "=tok"));
@@ -145,8 +225,7 @@ class SourcesTest {
                 assertEquals(ZitadelErrorCode.SERVER_UNAVAILABLE, e.code());
                 got = "undecided";
             }
-            assertEquals(c.get("verdict"), got, Vectors.text(c.get("name")));
-            one.passed();
+            assertEquals(c.get("verdict"), got, (String) c.get("name"));
         }
     }
 
@@ -189,16 +268,15 @@ class SourcesTest {
     }
 
     @Test
-    void cookieNameVectors() {
-        for (var one : Vectors.cases("hosted", "cookieNames")) {
-            var c = one.map();
-            var hosted = new ZitadelHostedSession(ZitadelProjectId.of(Vectors.text(c.get("project"))),
+    void cookieNameCases() {
+        for (var one : Json.list(Json.parse(COOKIE_NAME_CASES))) {
+            var c = Json.map(one);
+            var hosted = new ZitadelHostedSession(ZitadelProjectId.of((String) c.get("project")),
                     ZitadelSecret.of("x"), (request, timeout) -> ZitadelHttpResponse.of(200), clock).forServer(
                             "https://id.example.com", !Boolean.TRUE.equals(c.get("secure")), false, false,
                             Duration.ofSeconds(5));
             assertEquals(c.get("name"), hosted.cookieName(null));
             assertEquals(c.get("shared"), hosted.sharedCookieName(null));
-            one.passed();
         }
     }
 
@@ -247,19 +325,20 @@ class SourcesTest {
     }
 
     @Test
-    void cookieVectorPayloadsAndChunks() {
-        for (String name : List.of("cookie", "resources")) {
-            for (var c : Vectors.list(Vectors.file(name).get("payloads"))) {
+    void cookiePayloadsAndChunks() {
+        for (String file : List.of(COOKIE_FILE, RESOURCES_FILE)) {
+            for (var c : Json.list(Json.map(Json.parse(file)).get("payloads")).stream().map(Json::map).toList()) {
                 if ("session".equals(c.get("purpose"))) {
                     String json = Json.write(c.get("json"));
-                    var session = ZitadelUserSession.decode(json, new ZitadelFixedClock(Vectors.number(c.get("now"))));
+                    var session = ZitadelUserSession.decode(json,
+                            new ZitadelFixedClock(((Number) c.get("now")).longValue()));
                     assertEquals(Json.parse(json), Json.parse(session.encode()));
                 }
             }
         }
-        var file = Vectors.file("cookie");
-        int chunk = (int) Vectors.number(file.get("chunkSize"));
-        int max = (int) Vectors.number(file.get("maxChunks"));
+        var file = Json.object(COOKIE_FILE);
+        int chunk = (int) ((Number) file.get("chunkSize")).longValue();
+        int max = (int) ((Number) file.get("maxChunks")).longValue();
         var big = login(clock, "r").toBuilder().claims(Map.of("large", "x".repeat(2 * chunk))).build();
         var cookies = cookies().save(big);
         assertTrue(cookies.size() >= 3);
@@ -270,17 +349,17 @@ class SourcesTest {
     }
 
     private static Map<String, Object> payload(Map<String, Object> file) {
-        return Vectors.list(file.get("payloads")).stream().filter(p -> "session".equals(p.get("purpose"))).findFirst()
-                .orElseThrow();
+        return Json.list(file.get("payloads")).stream().map(Json::map)
+                .filter(p -> "session".equals(p.get("purpose"))).findFirst().orElseThrow();
     }
 
     @Test
-    void cookieVectors() {
-        var file = Vectors.file("cookie");
-        var opener = new ZitadelSealer(List.of(ZitadelSecret.of(Vectors.text(file.get("secret")))));
+    void cookieCases() {
+        var file = Json.object(COOKIE_FILE);
+        var opener = new ZitadelSealer(List.of(ZitadelSecret.of((String) file.get("secret"))));
         var payload = payload(file);
         var source = new ZitadelCookieSession(opener, LIFETIME,
-                new ZitadelFixedClock(Vectors.number(payload.get("now"))), true);
+                new ZitadelFixedClock(((Number) payload.get("now")).longValue()), true);
         var session = source.load(holding(NAME + "=" + payload.get("sealed")));
         assertEquals("ada", session.userId().value());
         assertEquals("acme", session.team().value());
@@ -290,12 +369,12 @@ class SourcesTest {
     }
 
     @Test
-    void resourceVectorSession() {
-        var file = Vectors.file("resources");
-        var sealer = new ZitadelSealer(List.of(ZitadelSecret.of(Vectors.text(file.get("secret")))));
+    void resourceCaseSession() {
+        var file = Json.object(RESOURCES_FILE);
+        var sealer = new ZitadelSealer(List.of(ZitadelSecret.of((String) file.get("secret"))));
         var payload = payload(file);
         var source = new ZitadelCookieSession(sealer, LIFETIME,
-                new ZitadelFixedClock(Vectors.number(payload.get("now"))), true);
+                new ZitadelFixedClock(((Number) payload.get("now")).longValue()), true);
         var session = source.load(holding(NAME + "=" + payload.get("sealed")));
         assertEquals(3, session.requestedResources().size());
         assertEquals("287456",
@@ -304,7 +383,7 @@ class SourcesTest {
         assertTrue(calendar == null || calendar.accessToken() == null);
         var saved = source.save(session).get(0).split(";")[0].substring(NAME.length() + 1);
         var plain = sealer.open("session", saved);
-        assertEquals(Json.parse(Json.write(Vectors.map(payload.get("json")).get("resources"))),
+        assertEquals(Json.parse(Json.write(Json.map(payload.get("json")).get("resources"))),
                 Json.parse(Json.write(Json.object(plain).get("resources"))));
     }
 }
