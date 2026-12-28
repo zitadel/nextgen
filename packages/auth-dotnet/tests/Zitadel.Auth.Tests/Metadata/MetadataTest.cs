@@ -214,7 +214,7 @@ public class MetadataTest
     }
 
     [Theory]
-    [InlineData(200, """{"issuer":"x"}""", "issuer_mismatch")]
+    [InlineData(200, """{"issuer":"x"}""", "config_invalid")]
     [InlineData(200, """{"issuer":"https://a.example"}""", "server_refused")]
     [InlineData(200, "<html>", "server_unavailable")]
     [InlineData(404, "", "server_refused")]
