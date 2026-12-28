@@ -6,6 +6,18 @@ namespace Zitadel.Auth;
 /// <summary>The public keys of a server, read from its JWKS address and cached.</summary>
 public sealed class ZitadelKeySet
 {
+    private readonly IReadOnlyList<ZitadelPublicKey>? _fixed;
+
+    private ZitadelKeySet(IReadOnlyList<ZitadelPublicKey> keys)
+    {
+        _fixed = keys;
+        _url = "";
+        _services = null!;
+    }
+
+    /// <summary>Keys that are given and never read again.</summary>
+    internal static ZitadelKeySet Fixed(IReadOnlyList<ZitadelPublicKey> keys) => new(keys);
+
     private readonly string _url;
     private readonly ZitadelServices _services;
     private readonly object _gate = new();
@@ -23,6 +35,7 @@ public sealed class ZitadelKeySet
 
     public async ValueTask<IReadOnlyList<ZitadelPublicKey>> KeysAsync(string? keyId = null)
     {
+        if (_fixed is not null) return _fixed;
         Task? wait = null;
         lock (_gate)
         {
