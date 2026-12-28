@@ -103,7 +103,9 @@ public class JoseTest
         using var rsa = System.Security.Cryptography.RSA.Create(2048);
         var signer = new ZitadelKeyFileSigner(new System.Text.Json.Nodes.JsonObject
         {
-            ["key"] = rsa.ExportRSAPrivateKeyPem(), ["keyId"] = "7", ["userId"] = "svc",
+            ["key"] = rsa.ExportRSAPrivateKeyPem(),
+            ["keyId"] = "7",
+            ["userId"] = "svc",
         }.ToJsonString());
         var token = await Jwts.SignAsync(Json($$"""{"exp":{{At(10)}}}"""), signer, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal("svc", signer.Subject);
