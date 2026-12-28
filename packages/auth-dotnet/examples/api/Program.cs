@@ -23,7 +23,7 @@ app.MapGet("/orders", Orders).RequireZitadel(api.Guard());
 // The same token check, and then the caller must hold the role `admin`.
 app.MapGet("/admin/orders", Orders).RequireZitadel(api.Guard())
     .AddEndpointFilter(async (invocation, next) =>
-        (await auth.CanAsync(invocation.HttpContext.GetZitadelPrincipal()!, ZitadelRole.From("admin"))).Allowed
+        await auth.CanAsync(invocation.HttpContext.GetZitadelPrincipal()!, ZitadelRole.From("admin"))
             ? await next(invocation)
             : Results.StatusCode(StatusCodes.Status403Forbidden));
 

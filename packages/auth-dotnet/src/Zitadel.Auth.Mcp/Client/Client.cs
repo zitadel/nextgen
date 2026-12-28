@@ -16,10 +16,10 @@ public sealed record ZitadelMcpClientOptions
     public IReadOnlyList<ZitadelIssuer>? AllowedIssuers { get; init; }
     public int MaxStepUps { get; init; } = 2;
     /// <summary>
-    /// The MCP servers for which the application's own client secret or key may be used. Without one, a
-    /// confidential application refuses the server.
+    /// The origins of the MCP servers, such as https://mcp.example.com, that get the client ID and credential of
+    /// the application. http is accepted on the own machine only. Default: none. It does not apply to Registrations.
     /// </summary>
-    public IReadOnlyList<Uri>? AllowedServers { get; init; }
+    public IReadOnlyList<string>? AppClientServers { get; init; }
 }
 
 /// <summary>Calls MCP servers with the authorization of a user or of the application.</summary>
@@ -60,6 +60,7 @@ public sealed class ZitadelMcpClient
     private readonly ZitadelSealer _sealer;
     private readonly ZitadelServices _services;
     private readonly HttpMessageInvoker _checked;
+    private readonly IReadOnlySet<string> _appClientServers;
 
     public ZitadelMcpClient(ZitadelAuth auth, ZitadelMcpClientOptions? options = null)
     {
@@ -70,6 +71,7 @@ public sealed class ZitadelMcpClient
         if (options.Registrations is { Count: 0 }) throw ZitadelAuthException.Config("registrations");
         if (options.Store is null) auth.Options.Warn?.Invoke(ZitadelAuthException.Config("store"));
         _auth = auth;
+        _appClientServers = (options.AppClientServers ?? []).Select(ServerOrigin).ToHashSet(StringComparer.Ordinal);
         _options = options;
         _redirectUrl = redirectUrl!;
         _store = options.Store ?? new ZitadelMemoryTokenStore(auth.Services.Clock);
@@ -149,7 +151,7 @@ public sealed class ZitadelMcpClient
                 var soon = _services.Clock.Now().ToUnixTimeSeconds() + 30;
                 if (held is { } current && current.Token != rejected && current.Until > soon) return current.Token;
                 found = await ResourceAsync(server.Value, null, token).ConfigureAwait(false);
-                var (_, tokens) = await TokenClientAsync(found.Issuer, token).ConfigureAwait(false);
+                var (_, tokens) = await TokenClientAsync(found.Issuer, server.Value, token).ConfigureAwait(false);
                 var set = await tokens.RequestAsync(new ZitadelServiceGrant(
                     [.. FromServer(found.Scopes).Select(ZitadelScope.From), .. _options.Scopes ?? []], [server]), token).ConfigureAwait(false);
                 held = (set.AccessToken.Reveal(), set.ExpiresAt?.ToUnixTimeSeconds() ?? 0);
@@ -203,16 +205,17 @@ public sealed class ZitadelMcpClient
         if (!Uri.TryCreate(server.Value, UriKind.Absolute, out var address) || address.Fragment.Length > 0
             || (address.Scheme != "https" && !AllowedPrivate(address.Host)))
             throw ZitadelAuthException.Config("server");
-        AllowCredential(address);
         return address;
     }
 
-    private void AllowCredential(Uri server)
+    /// <summary>The origin of an entry of AppClientServers, which names nothing but a server.</summary>
+    private static string ServerOrigin(string entry)
     {
-        var secret = _options.Registrations is null && (_auth.Config.ClientSecret is not null || _auth.Options.Credential is not null);
-        var origin = server.GetLeftPart(UriPartial.Authority);
-        if (secret && !(_options.AllowedServers?.Any(one => one.GetLeftPart(UriPartial.Authority) == origin) ?? false))
-            throw ZitadelAuthException.Config("allowedServers");
+        if (!Uri.TryCreate(entry, UriKind.Absolute, out var url)
+            || !(url.Scheme == "https" || (url.Scheme == "http" && url.Host is "localhost" or "127.0.0.1" or "[::1]"))
+            || url.AbsolutePath != "/" || url.UserInfo.Length > 0 || entry.AsSpan().IndexOfAny("?#*") >= 0)
+            throw ZitadelAuthException.Config("appClientServers");
+        return url.GetLeftPart(UriPartial.Authority);
     }
 
     /// <summary>A token goes only to addresses below the server it was issued for.</summary>
@@ -243,7 +246,7 @@ public sealed class ZitadelMcpClient
         if (parameters.Get("error") is not null) throw new ZitadelAuthException(ZitadelErrorCode.LoginRefused);
         if (string.IsNullOrEmpty(code)) throw Invalid();
         var server = ZitadelResourceUrl.From(attempt.Server);
-        var (clientId, client) = await TokenClientAsync(attempt.Issuer, cancellationToken).ConfigureAwait(false);
+        var (clientId, client) = await TokenClientAsync(attempt.Issuer, attempt.Server, cancellationToken).ConfigureAwait(false);
         if (clientId != attempt.ClientId) throw Invalid();
         var set = await client.RequestAsync(new ZitadelCodeGrant(code, verifier, _redirectUrl, [server]), cancellationToken).ConfigureAwait(false);
         await LockedAsync(attempt.Server, owner, _ => SaveAsync(attempt with { Verifier = null }, set, cancellationToken), cancellationToken).ConfigureAwait(false);
@@ -293,17 +296,19 @@ public sealed class ZitadelMcpClient
         throw new ZitadelAuthException(ZitadelErrorCode.ServerRefused);
     }
 
-    private async Task<ZitadelRegisteredClient> ClientForAsync(ZitadelServerMetadata metadata, CancellationToken cancellationToken)
+    private async Task<ZitadelRegisteredClient> ClientForAsync(ZitadelServerMetadata metadata, string server, CancellationToken cancellationToken)
     {
-        foreach (var registration in _registrations)
+        // The own client is only for a server that the developer listed.
+        var applies = _options.Registrations is not null || _appClientServers.Contains(new Uri(server).GetLeftPart(UriPartial.Authority));
+        foreach (var registration in applies ? _registrations : [])
             if (await registration.ClientAsync(metadata, cancellationToken).ConfigureAwait(false) is { } found) return found;
         throw new ZitadelAuthException(ZitadelErrorCode.ServerRefused);
     }
 
-    private async Task<(string ClientId, ZitadelTokenClient Tokens)> TokenClientAsync(string issuer, CancellationToken cancellationToken)
+    private async Task<(string ClientId, ZitadelTokenClient Tokens)> TokenClientAsync(string issuer, string server, CancellationToken cancellationToken)
     {
         var metadata = (await DiscoverAsync(issuer, cancellationToken).ConfigureAwait(false)).Metadata;
-        var client = await ClientForAsync(metadata, cancellationToken).ConfigureAwait(false);
+        var client = await ClientForAsync(metadata, server, cancellationToken).ConfigureAwait(false);
         return (client.ClientId.Value, new ZitadelTokenClient(_ => Task.FromResult(metadata), client.Credential, _services, client.ClientId));
     }
 
@@ -359,7 +364,7 @@ public sealed class ZitadelMcpClient
         var resource = await ResourceAsync(server, challenge, cancellationToken).ConfigureAwait(false);
         var discovered = await DiscoverAsync(resource.Issuer, cancellationToken).ConfigureAwait(false);
         var endpoint = discovered.Metadata.AuthorizationEndpoint ?? throw new ZitadelAuthException(ZitadelErrorCode.ServerRefused);
-        var clientId = (await ClientForAsync(discovered.Metadata, cancellationToken).ConfigureAwait(false)).ClientId.Value;
+        var clientId = (await ClientForAsync(discovered.Metadata, server, cancellationToken).ConfigureAwait(false)).ClientId.Value;
         var asked = challenge?.Scope ?? resource.Scopes;
         var scopes = FromServer(earlier, asked)
             .Concat((_options.Scopes ?? []).Select(s => s.Value))
@@ -457,7 +462,7 @@ public sealed class ZitadelMcpClient
             if (current.Refresh is null) return null;
             try
             {
-                var (clientId, client) = await TokenClientAsync(current.Issuer, lease).ConfigureAwait(false);
+                var (clientId, client) = await TokenClientAsync(current.Issuer, server.Value, lease).ConfigureAwait(false);
                 if (clientId != current.ClientId) return null;
                 var next = await client.RequestAsync(new ZitadelRefreshGrant(ZitadelRefreshToken.From(current.Refresh), resources: [server]), lease).ConfigureAwait(false);
                 return await SaveAsync(current, next, lease).ConfigureAwait(false);

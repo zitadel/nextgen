@@ -113,11 +113,22 @@ public sealed class ZitadelAuth
         IReadOnlyList<IZitadelProofChecker>? proofs = null, bool problemDetails = false) =>
         new(address, issuer ?? ZitadelIssuer.From(Config.Issuer), verifier ?? TokenVerifier, audiences, tokenType, scopes, roles, callers, proofs, problemDetails);
 
-    public async Task<ZitadelAnswer> CanAsync(ZitadelPrincipal principal, ZitadelSubject subject, ZitadelObjectRef? @object = null,
+    /// <summary>Whether the caller has a role or a scope, or may do an action. <see cref="DecideAsync"/> gives the whole answer.</summary>
+    public async Task<bool> CanAsync(ZitadelPrincipal principal, ZitadelSubject subject, ZitadelObjectRef? @object = null,
+        ZitadelTeamId? team = null, CancellationToken cancellationToken = default) =>
+        (await DecideAsync(principal, subject, @object, team, cancellationToken).ConfigureAwait(false)).Allowed;
+
+    /// <summary>Asks one question about a role, a scope or an action.</summary>
+    public async Task<ZitadelAnswer> DecideAsync(ZitadelPrincipal principal, ZitadelSubject subject, ZitadelObjectRef? @object = null,
         ZitadelTeamId? team = null, CancellationToken cancellationToken = default) =>
         (await _permissions.DecideAsync([new(principal, subject, @object, team)], cancellationToken).ConfigureAwait(false))[0];
 
-    public Task<IReadOnlyList<ZitadelAnswer>> CanAllAsync(ZitadelPrincipal principal, ZitadelSubject subject,
+    /// <summary>Whether the answer is yes for every object; true for no object. <see cref="DecideAllAsync"/> gives each answer.</summary>
+    public async Task<bool> CanAllAsync(ZitadelPrincipal principal, ZitadelSubject subject,
+        IReadOnlyList<ZitadelObjectRef> objects, CancellationToken cancellationToken = default) =>
+        (await DecideAllAsync(principal, subject, objects, cancellationToken).ConfigureAwait(false)).All(answer => answer.Allowed);
+
+    public Task<IReadOnlyList<ZitadelAnswer>> DecideAllAsync(ZitadelPrincipal principal, ZitadelSubject subject,
         IReadOnlyList<ZitadelObjectRef> objects, CancellationToken cancellationToken = default) =>
         _permissions.DecideAsync([.. objects.Select(o => new ZitadelQuestion(principal, subject, o))], cancellationToken);
 

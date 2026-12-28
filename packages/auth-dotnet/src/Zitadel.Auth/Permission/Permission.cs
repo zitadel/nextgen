@@ -72,6 +72,8 @@ internal sealed class Permissions(IReadOnlyList<IZitadelDecider>? deciders = nul
 
     public IReadOnlyList<string> Answers => [.. _deciders.SelectMany(d => d.Answers)];
     public bool CanAnswer(string kind) => Find(kind) is not null;
+    /// <summary>False if the decider of this kind ignores the team of a question.</summary>
+    public bool ReadsTeam(string kind) => Find(kind) is not ZitadelScopeDecider;
     private IZitadelDecider? Find(string kind) => _deciders.FirstOrDefault(d => d.Answers.Contains(kind));
 
     public async Task<IReadOnlyList<ZitadelAnswer>> DecideAsync(IReadOnlyList<ZitadelQuestion> questions, CancellationToken cancellationToken = default)

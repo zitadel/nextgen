@@ -43,7 +43,12 @@ internal static class GuardChain
 public sealed class ZitadelLoginGuard : IZitadelGuard
 {
     private readonly GuardParts _parts;
-    internal ZitadelLoginGuard(GuardParts parts, ZitadelSignInOptions? signIn = null) => _parts = signIn is null ? parts : parts with { SignIn = signIn };
+    internal ZitadelLoginGuard(GuardParts parts, ZitadelSignInOptions? signIn = null)
+    {
+        // Only the login page of the hosted mode reads the sign-in options.
+        if (signIn is not null && parts.LoginPath is null) throw ZitadelAuthException.Config("signIn");
+        _parts = signIn is null ? parts : parts with { SignIn = signIn };
+    }
     public string Name => "login";
 
     public async Task<ZitadelGuardResult> DecideAsync(HttpRequestMessage request, ZitadelGuardContext? context = null, CancellationToken cancellationToken = default)
@@ -259,7 +264,9 @@ public sealed class ZitadelPermissionGuard : IZitadelGuard, IWrappingGuard
 
     internal ZitadelPermissionGuard(IZitadelGuard first, Permissions permissions, ZitadelSubject subject, ZitadelObjectRef? @object = null, ZitadelTeamId? team = null)
     {
-        if (!permissions.CanAnswer(subject.Kind) || (@object is not null && subject.Kind != "action")) throw ZitadelAuthException.Config("decider");
+        if (!permissions.CanAnswer(subject.Kind)) throw ZitadelAuthException.Config("decider");
+        if (@object is not null && subject.Kind != "action") throw ZitadelAuthException.Config("object");
+        if (team is not null && !permissions.ReadsTeam(subject.Kind)) throw ZitadelAuthException.Config("team");
         First = first;
         _permissions = permissions;
         _subject = subject;
@@ -409,6 +416,13 @@ public sealed class ZitadelGuards
     public IZitadelGuard StepUp(ZitadelAssurance assurance, IZitadelGuard? first = null) => new ZitadelAssuranceGuard(first ?? Login(), _parts, assurance);
     public IZitadelGuard Actor(IReadOnlyList<ZitadelUserId>? allowed = null) => new ZitadelActorGuard(Login(), allowed);
 
-    private IZitadelGuard Permission(ZitadelSubject subject, ZitadelRejectOptions? options, ZitadelObjectRef? @object, ZitadelTeamId? team) =>
-        new ZitadelPermissionGuard(options is { IsApi: true } ? Reject(options) : Login(), _parts.Permissions, subject, @object, team);
+    private IZitadelGuard Permission(ZitadelSubject subject, ZitadelRejectOptions? options, ZitadelObjectRef? @object, ZitadelTeamId? team)
+    {
+        // With callers or an expectation it is an API route, which is refused and never redirected.
+        var api = options is { IsApi: true };
+        // A login guard sends no problem details.
+        if (!api && options?.ProblemDetails == true) throw ZitadelAuthException.Config("problemDetails");
+        if (!api && options?.ProofAddress is not null) throw ZitadelAuthException.Config("proofs");
+        return new ZitadelPermissionGuard(api ? Reject(options) : Login(), _parts.Permissions, subject, @object, team);
+    }
 }

@@ -25,8 +25,8 @@ var tool = McpServerTool.Create((string listId) => "ok", new()
 ## Client
 
 ```csharp
-var client = new ZitadelMcpClient(auth, new() { AllowedServers = [new Uri("https://tools.example.com")] });
+var client = new ZitadelMcpClient(auth, new() { AppClientServers = ["https://tools.example.com"] });
 var http = await client.ConnectAsync(ZitadelResourceUrl.From("https://tools.example.com/mcp"), "user-1");
 ```
 
-`ConnectAsync` throws `login_required` with the address to send the user to, and `FinishAsync` completes the login. The `HttpClient` goes into the SDK's HTTP transport. `ConnectServiceAsync` uses the application's own token. An application with a client secret or key uses it only for servers in `AllowedServers`. The client never calls a private address and never follows a redirect. Give a shared `IZitadelTokenStore` when there is more than one process.
+`ConnectAsync` throws `login_required` with the address to send the user to, and `FinishAsync` completes the login. The `HttpClient` goes into the SDK's HTTP transport. `ConnectServiceAsync` uses the application's own token. Without `Registrations`, the client ID and credential of the application are used only for the origins in `AppClientServers`. The client never calls a private address and never follows a redirect. Give a shared `IZitadelTokenStore` when there is more than one process.
