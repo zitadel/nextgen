@@ -1,8 +1,30 @@
 # Zitadel auth for Java
 
-Pre-release, not published. Java 21. The `auth` artifact in `core/` covers login, sessions, logout,
-API protection, webhooks, MCP server authorization and the MCP client. Start with
-`com.zitadel.auth.auth.ZitadelAuth`, `com.zitadel.auth.policy.ZitadelMcpEndpoint` and
-`com.zitadel.auth.client.ZitadelMcpClient`.
+Pre-release, not published. Java 21. Login, sessions, logout, back-channel logout, the hosted proxy, API
+protection, webhooks, MCP server authorization and the MCP client.
 
-There are no servlet, Spring or MCP Java SDK adapters yet: pass requests in as `ZitadelHttpRequest`.
+| Artifact | Contents |
+| --- | --- |
+| `auth` (`core/`) | The library, with no dependency. |
+| `auth-servlet` (`servlet/`) | `ZitadelServletFilter` (routes and sessions) and `ZitadelGuardFilter` for Jakarta Servlet. |
+| `auth-mcp` (`mcp/`) | `ZitadelMcpServlet` and `ZitadelMcpHttpClient` for the [MCP Java SDK](https://github.com/modelcontextprotocol/java-sdk). |
+
+Examples: [web](examples/web), [API](examples/api), [hosted](examples/hosted), [MCP](examples/mcp)
+(`make check` in `examples/mcp` needs Docker).
+
+## Web application
+
+```java
+ZitadelAuth auth = new ZitadelAuth(ZitadelAuthConfig.fromEnv(System.getenv()));
+Filter sessions = new ZitadelServletFilter(auth);             // map it to /*
+Filter signedIn = new ZitadelGuardFilter(auth.guards().login()); // map it to the protected paths
+```
+
+A Spring Boot application registers both with `FilterRegistrationBean`. There is no Spring Security module.
+
+## Limits of the adapters
+
+- `ZitadelMcpServlet` buffers each answer of the server, so progress notifications of one call arrive with
+  its result. The standalone event stream of a `GET` is not buffered.
+- `ZitadelMcpHttpClient` reads answers in full and does not open the standalone stream of a server.
+- A transport of your own (`ZitadelHttp`) must not follow redirects.

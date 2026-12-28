@@ -12,6 +12,13 @@
       "outputs": [],
       "command": ["mvn", "-B", "verify"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/auth-testdata/**"]
+    },
+    "parity": {
+      "outputs": [],
+      "command": [
+        "mvn", "-B", "-q", "test", "-pl", "core", "-Dtest=ParityTest", "-Dsurefire.failIfNoSpecifiedTests=false"
+      ],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/auth-testdata/**"]
     }
   }
 }

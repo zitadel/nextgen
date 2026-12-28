@@ -12,6 +12,9 @@
     <module>servlet</module>
     <module>mcp</module>
     <module>examples/mcp</module>
+    <module>examples/web</module>
+    <module>examples/api</module>
+    <module>examples/hosted</module>
   </modules>
   <properties>
     <maven.compiler.release>21</maven.compiler.release>
