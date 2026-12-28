@@ -2,12 +2,12 @@
 
 # The guided demo.
 demo:
-	@./run.sh php demo
+	@./demo/run.sh demo
 
 # Only the servers, for your own MCP client.
 serve:
-	@./run.sh php serve
+	@./demo/run.sh serve
 
 # The automatic run of the same story.
 check:
-	@./run.sh php check
+	@./demo/run.sh check
