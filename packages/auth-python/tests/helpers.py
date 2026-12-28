@@ -3,8 +3,18 @@
 from __future__ import annotations
 
 import json
+import os
+from collections.abc import Mapping
 from typing import Any
 from urllib.parse import parse_qs, urlencode, urlsplit
+
+from cryptography.hazmat.primitives import hashes, hmac, padding, serialization
+from cryptography.hazmat.primitives.asymmetric import ec, ed25519, rsa
+from cryptography.hazmat.primitives.asymmetric import padding as rsa_padding
+from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
+from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from cryptography.hazmat.primitives.keywrap import aes_key_wrap
 
 from zitadel_auth.auth import ZitadelAuth
 from zitadel_auth.config.config import ZitadelLifetime
@@ -13,6 +23,7 @@ from zitadel_auth.credential.sealer import ZitadelSealer
 from zitadel_auth.credential.token import ZitadelAccessToken, ZitadelRefreshToken, ZitadelSecret
 from zitadel_auth.failure.failure import ZitadelAuthError
 from zitadel_auth.grant.grant import ZitadelTokenClient, ZitadelTokenRenewer, ZitadelTokenSet
+from zitadel_auth.internal.text import b64url, from_b64url
 from zitadel_auth.metadata.metadata import ZitadelServerMetadata
 from zitadel_auth.options import ZitadelAuthOptions
 from zitadel_auth.port.port import create_services
@@ -185,3 +196,103 @@ def hosted(server: Any, **options: Any) -> ZitadelHostedSession:
         project_id="abc", project_secret=ZitadelSecret("x"), transport=server
     )
     return source.for_server("https://id.example.com", False, **options)
+
+
+def pem_of(key: Any) -> str:
+    return key.private_bytes(
+        serialization.Encoding.PEM,
+        serialization.PrivateFormat.PKCS8,
+        serialization.NoEncryption(),
+    ).decode()
+
+
+def coordinates(key: Any) -> dict[str, str]:
+    numbers = key.public_key().public_numbers()
+    size = (key.curve.key_size + 7) // 8
+    return {
+        "x": b64url(numbers.x.to_bytes(size, "big")),
+        "y": b64url(numbers.y.to_bytes(size, "big")),
+    }
+
+
+def signed(content: str, key: ed25519.Ed25519PrivateKey | ec.EllipticCurvePrivateKey) -> str:
+    if isinstance(key, ed25519.Ed25519PrivateKey):
+        signature = key.sign(content.encode())
+    else:
+        r, s = decode_dss_signature(key.sign(content.encode(), ec.ECDSA(hashes.SHA256())))
+        signature = r.to_bytes(32, "big") + s.to_bytes(32, "big")
+    return f"{content}.{b64url(signature)}"
+
+
+def _party(header: Mapping[str, Any], name: str) -> bytes:
+    try:
+        return from_b64url(header.get(name, ""))
+    except ValueError:
+        return b""
+
+
+def _framed(value: bytes) -> bytes:
+    return len(value).to_bytes(4, "big") + value
+
+
+def _derived(secret: bytes, algorithm: str, header: Mapping[str, Any], size: int) -> bytes:
+    digest = hashes.Hash(hashes.SHA256())
+    digest.update(
+        (1).to_bytes(4, "big")
+        + secret
+        + _framed(algorithm.encode())
+        + _framed(_party(header, "apu"))
+        + _framed(_party(header, "apv"))
+        + (size * 8).to_bytes(4, "big")
+    )
+    return digest.finalize()[:size]
+
+
+def _sealed(enc: Any, key: bytes, iv: bytes, plaintext: bytes, extra: bytes) -> tuple[bytes, bytes]:
+    if enc != "A128CBC-HS256":
+        sealed = AESGCM(key).encrypt(iv, plaintext, extra)
+        return sealed[:-16], sealed[-16:]
+    half = len(key) // 2
+    padder = padding.PKCS7(128).padder()
+    encryptor = Cipher(algorithms.AES(key[half:]), modes.CBC(iv)).encryptor()
+    ciphertext = encryptor.update(padder.update(plaintext) + padder.finalize())
+    ciphertext += encryptor.finalize()
+    mac = hmac.HMAC(key[:half], hashes.SHA256())
+    mac.update(extra + iv + ciphertext + (len(extra) * 8).to_bytes(8, "big"))
+    return ciphertext, mac.finalize()[:half]
+
+
+def encrypted(
+    header: Any,
+    recipient: rsa.RSAPrivateKey | ec.EllipticCurvePrivateKey,
+    *,
+    size: int = 32,
+    iv_size: int = 12,
+) -> list[str]:
+    """The five parts of a compact JWE of ``hello``; ``header["epk"]`` turns the key into its JWK."""
+    written = header
+    if isinstance(recipient, rsa.RSAPrivateKey):
+        content = os.urandom(size)
+        scheme = (
+            rsa_padding.PKCS1v15()
+            if header and header["alg"] == "RSA1_5"
+            else rsa_padding.OAEP(rsa_padding.MGF1(hashes.SHA256()), hashes.SHA256(), None)
+        )
+        wrapped = recipient.public_key().encrypt(content, scheme)
+    else:
+        ephemeral = ec.generate_private_key(ec.SECP256R1())
+        secret = ephemeral.exchange(ec.ECDH(), recipient.public_key())
+        if "epk" in header:
+            jwk = {"kty": "EC", "crv": "P-256", **coordinates(ephemeral)}
+            written = {**header, "epk": header["epk"](jwk)}
+        if header["alg"] == "ECDH-ES":
+            content = _derived(secret, header["enc"], header, size)
+            wrapped = b""
+        else:
+            content = os.urandom(size)
+            wrapped = aes_key_wrap(_derived(secret, header["alg"], header, 32), content)
+    first = b64url(json.dumps(written, separators=(",", ":")))
+    iv = os.urandom(iv_size)
+    enc = header.get("enc") if header else None
+    ciphertext, tag = _sealed(enc, content, iv, b"hello", first.encode())
+    return [first, b64url(wrapped), b64url(iv), b64url(ciphertext), b64url(tag)]
