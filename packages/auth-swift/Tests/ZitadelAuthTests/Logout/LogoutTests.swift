@@ -4,7 +4,7 @@ import ZitadelAuthTestKit
 
 @testable import ZitadelAuth
 
-@Test func LogoutVectors() async throws {
+@Test private func LogoutVectors() async throws {
     let file = try vectors("logout")
     let issuer = file["issuer"]!.string!
     let clock = clockAt(file["now"])
@@ -41,7 +41,7 @@ import ZitadelAuthTestKit
     }
 }
 
-@Test func BackChannel() async throws {
+@Test private func BackChannel() async throws {
     let issuer = ZitadelFakeIssuer()
     let auth = try ZitadelAuth(
         issuer.config(),

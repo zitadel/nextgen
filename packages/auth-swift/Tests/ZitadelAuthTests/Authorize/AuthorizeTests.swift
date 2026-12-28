@@ -4,7 +4,7 @@ import ZitadelAuthTestKit
 
 @testable import ZitadelAuth
 
-@Test func PKCEVectors() async throws {
+@Test private func PKCEVectors() async throws {
     try await each("pkce", "cases") { one in
         #expect(Base64URL.encode(sha256(Data(one["verifier"]!.string!.utf8))) == one["challenge"]?.string)
     }
@@ -28,7 +28,7 @@ private func code(_ body: () async throws -> Void) async -> ZitadelErrorCode? {
     } catch { return (error as? ZitadelAuthError)?.code }
 }
 
-@Test func PKCEVectorOfRFC7636() async throws {
+@Test private func PKCEVectorOfRFC7636() async throws {
     let verifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"
     let bytes = try #require(
         Data(
@@ -39,7 +39,7 @@ private func code(_ body: () async throws -> Void) async -> ZitadelErrorCode? {
     #expect(out.value("code_challenge") == "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM")
 }
 
-@Test func StateStep() async throws {
+@Test private func StateStep() async throws {
     let request = ZitadelAuthorizeRequest()
     let out = try await ZitadelStateStep().prepare(request)
     #expect(out.value("state") == out.state && out.state != out.nonce && request.params.isEmpty)
@@ -50,7 +50,7 @@ private func code(_ body: () async throws -> Void) async -> ZitadelErrorCode? {
     }
 }
 
-@Test func PKCEStep() async throws {
+@Test private func PKCEStep() async throws {
     let out = try await ZitadelPkceStep().prepare(ZitadelAuthorizeRequest())
     let verifier = try #require(out.verifier)
     #expect(out.value("code_challenge_method") == "S256")
@@ -60,7 +60,7 @@ private func code(_ body: () async throws -> Void) async -> ZitadelErrorCode? {
     #expect(await code { _ = try await ZitadelPkceStep().accept(empty) } == .callbackInvalid)
 }
 
-@Test func IssuerStep() async throws {
+@Test private func IssuerStep() async throws {
     let right = changed { $0.params = [("iss", "https://a.example")] }
     _ = try await ZitadelIssuerStep().accept(right)
     _ = try await ZitadelIssuerStep().accept(answer)
@@ -70,7 +70,7 @@ private func code(_ body: () async throws -> Void) async -> ZitadelErrorCode? {
     #expect(await code { _ = try await ZitadelIssuerStep().accept(missing) } == .issuerMismatch)
 }
 
-@Test func ResourceAndAssuranceSteps() async throws {
+@Test private func ResourceAndAssuranceSteps() async throws {
     let resources = try ["https://a.example/1", "https://a.example/2"].map { try ZitadelResourceUrl($0) }
     let out = try await ZitadelResourceStep(resources).prepare(ZitadelAuthorizeRequest())
     #expect(out.params.filter { $0.0 == "resource" }.count == 2)
@@ -83,7 +83,7 @@ private func code(_ body: () async throws -> Void) async -> ZitadelErrorCode? {
     #expect(error?.field == "maxAgeSeconds")
 }
 
-@Test func AssuranceMet() {
+@Test private func AssuranceMet() {
     let now = Date(timeIntervalSince1970: 100)
     let ago = Date(timeIntervalSince1970: 50)
     let cases: [(ZitadelAssurance, String?, [String], Date?, Bool)] = [
@@ -99,7 +99,7 @@ private func code(_ body: () async throws -> Void) async -> ZitadelErrorCode? {
     }
 }
 
-@Test func AssuranceHasOneJSONForm() throws {
+@Test private func AssuranceHasOneJSONForm() throws {
     let assurance = ZitadelAssurance(mfa: true, maxAgeSeconds: 300, acr: ["a"])
     let sealer = try ZitadelSealer([ZitadelSecret(String(repeating: "a", count: 32))])
     let cookies = ZitadelAttemptCookie(sealer: sealer)

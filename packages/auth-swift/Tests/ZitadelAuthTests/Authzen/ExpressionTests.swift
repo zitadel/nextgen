@@ -2,7 +2,7 @@ import Testing
 
 @testable import ZitadelAuth
 
-@Test func CELSubset() async throws {
+@Test private func CELSubset() async throws {
     let file = try vectors("coaz")
     let token = try #require(file["token"])
     let params = try #require(file["params"])

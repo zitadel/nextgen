@@ -2,7 +2,7 @@ import Testing
 
 @testable import ZitadelAuth
 
-@Test func RoleVectors() async throws {
+@Test private func RoleVectors() async throws {
     try await each("roles", "cases") { one in
         let dialect: any ZitadelDialect = one["dialect"]?.string == "v4" ? ZitadelV4Dialect() : ZitadelV5Dialect()
         let found = try dialect.principal(try #require(one["claims"]?.object), token: nil)
@@ -20,7 +20,7 @@ import Testing
 
 private func object(_ json: String) throws -> ZitadelClaims { try #require(try ZitadelJSON.parse(json).object) }
 
-@Test func V4Principal() throws {
+@Test private func V4Principal() throws {
     let principal = try ZitadelV4Dialect().principal(
         object(
             #"{"sub":"u","auth_time":10,"scope":"a b","act":{"sub":"boss"},"urn:zitadel:iam:user:resourceowner:id":"t1","urn:zitadel:iam:org:project:roles":{"admin":{"t2":"x"}}}"#
@@ -45,7 +45,7 @@ private func kind(_ json: String) throws -> ZitadelPrincipalKind {
     try ZitadelV4Dialect().principal(object(json), token: nil).kind
 }
 
-@Test func ServiceIsNeverTakenForAUser() throws {
+@Test private func ServiceIsNeverTakenForAUser() throws {
     #expect(try kind(#"{"sub":"s","client_id":"s"}"#) == .service)
     let error = #expect(throws: ZitadelAuthError.self) { _ = try kind("{}") }
     #expect(error?.code == .tokenInvalid)
@@ -53,7 +53,7 @@ private func kind(_ json: String) throws -> ZitadelPrincipalKind {
     #expect(try kind(#"{"sub":"123","client_id":"job"}"#) == .service)
 }
 
-@Test func Scopes() throws {
+@Test private func Scopes() throws {
     let team = try ZitadelTeamId("t")
     let scopes = ZitadelV4Dialect().scopes(
         team: team, idpHint: try ZitadelIdpId("i"), projects: [try ZitadelProjectId("p")]
@@ -65,7 +65,7 @@ private func kind(_ json: String) throws -> ZitadelPrincipalKind {
     #expect(ZitadelV5Dialect().scopes(team: nil, idpHint: nil, projects: []).isEmpty)
 }
 
-@Test func V5Principal() throws {
+@Test private func V5Principal() throws {
     let team = try ZitadelTeamId("t")
     #expect(ZitadelV5Dialect().scopes(team: team, idpHint: nil, projects: []).map(\.value) == ["team:t"])
     let principal = try ZitadelV5Dialect().principal(
@@ -73,13 +73,13 @@ private func kind(_ json: String) throws -> ZitadelPrincipalKind {
     #expect(principal.hasRole(try ZitadelRole("r"), team: team))
 }
 
-@Test func Expectation() async throws {
+@Test private func Expectation() async throws {
     let issuer = try ZitadelIssuer("https://i.example")
     #expect(throws: ZitadelAuthError.self) { try ZitadelExpectation(issuer: issuer, audiences: []).check() }
     try ZitadelExpectation(issuer: issuer, audiences: [ZitadelAudience("a")]).check()
 }
 
-@Test func ASignedV4TokenIsAUserOnlyWithTheApplicationInItsAudience() throws {
+@Test private func ASignedV4TokenIsAUserOnlyWithTheApplicationInItsAudience() throws {
     #expect(try kind(#"{"sub":"1","client_id":"2","aud":["9","2","7"]}"#) == .user)
     #expect(try kind(#"{"sub":"3","client_id":"job","aud":["7"]}"#) == .service)
     #expect(try kind(#"{"sub":"1","client_id":"2"}"#) == .service)
@@ -87,7 +87,7 @@ private func kind(_ json: String) throws -> ZitadelPrincipalKind {
     #expect(try kind(#"{"sub":"1","aud":["7"]}"#) == .service)
 }
 
-@Test func AnIntrospectedMachineIsNotAUser() throws {
+@Test private func AnIntrospectedMachineIsNotAUser() throws {
     let login = #""amr":["pwd"],"auth_time":1700000000"#
     #expect(try kind(#"{"sub":"3","client_id":"job","username":"job",\#(login)}"#) == .service)
     #expect(try kind(#"{"sub":"1","client_id":"2@shop","username":"ada",\#(login)}"#) == .user)

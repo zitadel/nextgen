@@ -11,7 +11,7 @@ private func proxy() throws -> ZitadelHostedProxy {
         hosted: session, server: "https://zitadel.example.com", app: "https://app.example.com")
 }
 
-@Test func ProxyPathVectors() async throws {
+@Test private func ProxyPathVectors() async throws {
     let proxy = try proxy()
     try await each("hosted", "proxyPaths.forwarded") { one in
         if case .forward = proxy.route(one.string!) {} else { Issue.record("not forwarded: \(one.text())") }
@@ -21,7 +21,7 @@ private func proxy() throws -> ZitadelHostedProxy {
     }
 }
 
-@Test func ForwardedForVectors() async throws {
+@Test private func ForwardedForVectors() async throws {
     try await each("hosted", "forwardedFor") { one in
         let headers = ZitadelProxyHeaders(
             appCookie: "c", app: "https://app.example.com", peer: one["peer"]?.string,
@@ -33,7 +33,7 @@ private func proxy() throws -> ZitadelHostedProxy {
     }
 }
 
-@Test func TheServerIsToldHowItWasReached() async throws {
+@Test private func TheServerIsToldHowItWasReached() async throws {
     let seen = ZitadelScriptedTransport(ZitadelFakeIssuer())
     let proxy = try ZitadelHostedProxy(
         hosted: ZitadelHostedSession(

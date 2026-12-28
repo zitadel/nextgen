@@ -2,7 +2,7 @@ import Testing
 
 @testable import ZitadelAuth
 
-@Test func RefreshVectors() async throws {
+@Test private func RefreshVectors() async throws {
     try await each("refresh", "cases") { one in
         let services = ZitadelServices(http: always(one["status"]!.int!, one["body"]))
         let metadata = try ZitadelServerMetadata.parse(
@@ -25,7 +25,7 @@ import Testing
     }
 }
 
-@Test func Send() async throws {
+@Test private func Send() async throws {
     // A lifetime that is not a bounded number is not read.
     for (value, read) in [("60", true), ("\"60\"", true), ("1e300", false), ("\"inf\"", false), ("\"nan\"", false)] {
         let body = try ZitadelJSON.parse("{\"access_token\":\"a\",\"token_type\":\"Bearer\",\"expires_in\":\(value)}")

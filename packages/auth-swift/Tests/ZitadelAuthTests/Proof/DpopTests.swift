@@ -2,7 +2,7 @@ import Testing
 
 @testable import ZitadelAuth
 
-@Test func DPoPVectors() async throws {
+@Test private func DPoPVectors() async throws {
     let file = try vectors("dpop")
     try await each("dpop", "cases") { one in
         let clock = clockAt(one["now"])
@@ -27,7 +27,7 @@ import Testing
     }
 }
 
-@Test func DPoPTargets() async throws {
+@Test private func DPoPTargets() async throws {
     try await each("dpop", "targets") { one in
         let url = try #require(ZitadelURL(one["address"]!.string!))
         #expect(canonicalTarget(url) == one["htu"]?.string)

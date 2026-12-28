@@ -3,7 +3,7 @@ import Testing
 
 @testable import ZitadelAuth
 
-@Test func WebhookVectors() async throws {
+@Test private func WebhookVectors() async throws {
     let file = try vectors("webhook")
     let verifier = try ZitadelWebhookVerifier(
         try ZitadelSecret(file["secret"]!.string!), clock: clockAt(file["now"]),

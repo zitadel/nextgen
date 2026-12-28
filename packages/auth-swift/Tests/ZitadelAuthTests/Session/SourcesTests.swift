@@ -6,7 +6,7 @@ import ZitadelAuthTestKit
 
 private let lifetime = ZitadelLifetime(idleSeconds: 3600, maxSeconds: 86_400)
 
-@Test func CookieVectorPayloadsAndChunks() async throws {
+@Test private func CookieVectorPayloadsAndChunks() async throws {
     for name in ["cookie", "resources"] {
         let file = try vectors(name)
         let sealer = try ZitadelSealer([try ZitadelSecret(file["secret"]!.string!)])
@@ -17,7 +17,7 @@ private let lifetime = ZitadelLifetime(idleSeconds: 3600, maxSeconds: 86_400)
     }
 }
 
-@Test func CookieVectors() async throws {
+@Test private func CookieVectors() async throws {
     let file = try vectors("cookie")
     let payload = try #require(try list(file["payloads"]).first { $0["name"]?.string == "session" })
     let source = ZitadelCookieSession(
@@ -33,7 +33,7 @@ private let lifetime = ZitadelLifetime(idleSeconds: 3600, maxSeconds: 86_400)
     #expect(try session.accessToken().reveal() == "access-1")
 }
 
-@Test func ResourceVectorSession() async throws {
+@Test private func ResourceVectorSession() async throws {
     let file = try vectors("resources")
     let sealer = try ZitadelSealer([try ZitadelSecret(file["secret"]!.string!)])
     let one = try #require(try list(file["payloads"]).first { $0["purpose"]?.string == "session" })
@@ -51,7 +51,7 @@ private func hosted(_ project: String, _ http: any ZitadelHttpClient, insecure: 
     ).forServer("https://zitadel.example.com", insecure: insecure)
 }
 
-@Test func CookieNameVectors() async throws {
+@Test private func CookieNameVectors() async throws {
     try await each("hosted", "cookieNames") { one in
         let source = try hosted(one["project"]!.string!, always(200, nil), insecure: one["secure"]?.bool == false)
         let names = source.cookies()
@@ -60,7 +60,7 @@ private func hosted(_ project: String, _ http: any ZitadelHttpClient, insecure: 
     }
 }
 
-@Test func ProbeVectors() async throws {
+@Test private func ProbeVectors() async throws {
     try await each("hosted", "probe") { one in
         let source = try hosted("abc", always(one["status"]!.int!, one["body"]))
         let own = source.cookies().own

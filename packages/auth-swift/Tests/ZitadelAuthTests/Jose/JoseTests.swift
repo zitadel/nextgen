@@ -4,14 +4,14 @@ import ZitadelAuthTestKit
 
 @testable import ZitadelAuth
 
-@Test func ThumbprintVectors() async throws {
+@Test private func ThumbprintVectors() async throws {
     try await each("thumbprint", "cases") { one in
         let key = ZitadelPublicKey(jwk: try #require(one["jwk"]?.object), algorithm: "RS256")
         #expect(try ZitadelThumbprint.of(key) == one["thumbprint"]?.string)
     }
 }
 
-@Test func JWEVectors() async throws {
+@Test private func JWEVectors() async throws {
     let file = try vectors("jwe")
     try await each("jwe", "cases") { one in
         let token = one["token"]!.string!
@@ -31,7 +31,7 @@ import ZitadelAuthTestKit
     #expect(throws: (any Error).self) { _ = try ZitadelPemDecrypter(pem: file["weakPrivateKeyPem"]!.string!) }
 }
 
-@Test func RefusedKeys() async throws {
+@Test private func RefusedKeys() async throws {
     let file = try vectors("jwt")
     let jwt = ZitadelJwt(clock: clockAt(file["now"]))
     try await each("jwt", "refusedKeys") { one in
