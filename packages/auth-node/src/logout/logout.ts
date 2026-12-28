@@ -290,7 +290,12 @@ export class ZitadelLogout {
       }
     }
     const cookies = [...(await sessions.end(session, options))];
-    const { endSessionEndpoint } = await this.#parts.metadata(options);
+    // The cookies must be cleared also when the server cannot be asked.
+    const metadata = await this.#parts.metadata(options).catch((error: unknown) => {
+      warn?.(error);
+      return undefined;
+    });
+    const endSessionEndpoint = metadata?.endSessionEndpoint;
     // A session without an ID token ends with `end`.
     if (endSessionEndpoint === undefined || session.tokens.idToken === undefined) {
       return { kind: "redirect", location: returnTo, cookies };

@@ -79,6 +79,17 @@ describe("StartAndFinish", () => {
       expect(found).not.toContain(name);
     }
   });
+  it("clears the cookie also when the metadata cannot be read", async () => {
+    const { auth, issuer, request } = await setup();
+    issuer.answers.set(
+      "/.well-known/openid-configuration",
+      () => new Response(null, { status: 500 }),
+    );
+    const redirect = await auth.logout.start(request, { returnTo: "/bye" });
+    expect(redirect.location).toBe("/bye");
+    expect(redirect.cookies[0]).toContain("Max-Age=0");
+  });
+
   it("ends the session and sends the user to the server", async () => {
     const { auth, store, session, request } = await setup();
     const redirect = await auth.logout.start(request, { returnTo: "/bye" });
