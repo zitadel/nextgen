@@ -55,7 +55,7 @@ public struct ZitadelWebhookVerifier: Sendable {
         guard !time.isEmpty, time.utf8.allSatisfy({ $0 >= 48 && $0 <= 57 }), let sent = Double(time),
             abs(clock.now().timeIntervalSince1970 - sent) <= Double(tolerance)
         else { throw invalid }
-        let body = request.body ?? Data()
+        let body = request.body
         guard body.count <= bodyLimit else { throw invalid }
         let signed = Data("\(time).".utf8) + body
         let secret = SymmetricKey(data: Data(key.reveal().utf8))

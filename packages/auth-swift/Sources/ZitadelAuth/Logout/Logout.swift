@@ -87,7 +87,7 @@ private struct BackChannelReceiver: ZitadelLogoutReceiver {
 
     private func read(_ request: ZitadelHttpRequest) async throws -> (ZitadelLogoutTarget, String, Int) {
         let invalid = ZitadelAuthError(.tokenInvalid)
-        let body = request.body ?? Data()
+        let body = request.body
         // Anybody can call the back-channel address, so its body is limited.
         guard body.count <= 1024 * 1024,
             let token = ZitadelForm.decode(String(decoding: body, as: UTF8.self))

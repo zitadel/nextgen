@@ -1,0 +1,180 @@
+import Foundation
+
+/// Opens the session of every request.
+public struct ZitadelSessionMiddleware: Sendable {
+    private let sessions: ZitadelSessions
+    private let dialect: (any ZitadelDialect)?
+
+    public init(_ sessions: ZitadelSessions, dialect: (any ZitadelDialect)? = nil) {
+        self.sessions = sessions
+        self.dialect = dialect
+    }
+
+    public func handle(
+        _ request: ZitadelHttpRequest,
+        next: (ZitadelHttpRequest, ZitadelGuardContext) async throws -> ZitadelHttpResponse
+    ) async rethrows -> ZitadelHttpResponse {
+        let hosted = sessions.hosted != nil
+        let state = ZitadelRequestState()
+        // The routes of the hosted login handle their cookies themselves.
+        if hosted, ownRoute(request.address?.path ?? "") {
+            return try await next(request, ZitadelGuardContext(state: state))
+        }
+        var session: ZitadelUserSession?
+        do {
+            session = try await state.open(sessions, request).session
+        } catch {
+            // A refused renewal means that the user is logged out. The handler decides.
+            // A hosted session that could not be checked does not stop a public page.
+            let code = (error as? ZitadelAuthError)?.code
+            if !(hosted && code == .serverUnavailable), code != .renewalRefused {
+                let refused = refusal(error)
+                return ZitadelHttpResponse(status: refused.status, headers: refused.headers)
+            }
+        }
+        do {
+            _ = try session?.accessToken()
+        } catch {
+            // In the minute after expiry another server can still be renewing.
+            if (error as? ZitadelAuthError)?.code == .tryAgain {
+                var headers = ZitadelHeaders()
+                headers.set("retry-after", "1")
+                return withSessionCookies(
+                    ZitadelHttpResponse(status: 503, headers: headers), await state.cookies(request))
+            }
+        }
+        // A guard decides about a session that names no caller.
+        let principal = dialect.flatMap { dialect in session.flatMap { try? $0.principal(dialect) } }
+        let response = try await next(
+            request, ZitadelGuardContext(principal: principal, session: session, state: state))
+        return withSessionCookies(response, await state.cookies(request))
+    }
+}
+
+private func ownRoute(_ path: String) -> Bool {
+    path.hasPrefix("\(ZitadelHostedProxy.path)/") || path.hasPrefix(ZitadelHostedProxy.wellKnownPath)
+        || path == "/auth/logout"
+}
+
+private func redirect(_ location: String, _ cookies: [String], _ status: Int) -> ZitadelHttpResponse {
+    var headers = ZitadelHeaders()
+    headers.set("location", location)
+    headers.set("cache-control", "no-store")
+    return withSessionCookies(ZitadelHttpResponse(status: status, headers: headers), cookies)
+}
+
+private let formLimit = 16 * 1024
+
+// The fields of a small form body. A larger one counts as empty.
+private func formFields(_ request: ZitadelHttpRequest) -> [(String, String)] {
+    guard request.headers["content-type"]?.hasPrefix("application/x-www-form-urlencoded") == true,
+        request.body.count <= formLimit
+    else { return [] }
+    return ZitadelForm.decode(String(decoding: request.body, as: UTF8.self))
+}
+
+private func checkReceivers(_ receivers: [String: any ZitadelLogoutReceiver]) throws {
+    for name in receivers.keys {
+        guard !name.isEmpty, name.first != "/", !name.contains(where: { "{}?#".contains($0) }) else {
+            throw ZitadelAuthError.config("logoutReceivers")
+        }
+    }
+}
+
+// A form of another site must not act for the user. Without a fixed address, the
+// browser's own statement decides, else the host.
+private func isCrossSite(_ request: ZitadelHttpRequest, _ redirectURL: String?, _ host: String?) -> Bool {
+    let site = request.headers["sec-fetch-site"]
+    if let site, site != "same-origin", site != "none" { return true }
+    guard let origin = request.headers["origin"] else { return false }
+    if let redirectURL { return origin != ZitadelURL(redirectURL)?.origin }
+    return site == nil && ZitadelURL(origin)?.hostWithPort != host
+}
+
+/// The routes of the login and the logout.
+public struct ZitadelRouteHandler: Sendable {
+    private let redirectURL: String?
+    private let login: ZitadelLogin?
+    private let logout: ZitadelLogout
+    private let receivers: [String: any ZitadelLogoutReceiver]
+    private let proxy: ZitadelHostedProxy?
+    private let hosted: ZitadelHostedSession?
+
+    public init(
+        redirectURL: String? = nil, login: ZitadelLogin? = nil, logout: ZitadelLogout,
+        receivers: [String: any ZitadelLogoutReceiver] = [:], proxy: ZitadelHostedProxy? = nil,
+        hosted: ZitadelHostedSession? = nil
+    ) throws {
+        try checkReceivers(receivers)
+        guard proxy != nil || redirectURL != nil else { throw ZitadelAuthError.config("redirectUrl") }
+        self.redirectURL = redirectURL
+        self.login = login
+        self.logout = logout
+        self.receivers = receivers
+        self.proxy = proxy
+        self.hosted = hosted
+    }
+
+    public func handle(_ request: ZitadelHttpRequest) async -> ZitadelHttpResponse {
+        guard let url = request.address else { return ZitadelHttpResponse(status: 404) }
+        // The routes of the hosted login have fixed paths.
+        let callback = proxy != nil ? nil : redirectURL.flatMap(ZitadelURL.init)?.path
+        let base = callback.map { String($0[...($0.lastIndex(of: "/") ?? $0.startIndex)]) } ?? "/auth/"
+        let path = url.path
+        func route(_ name: String, _ method: String) -> Bool { path == base + name && request.method == method }
+        if let proxy,
+            path.hasPrefix("\(ZitadelHostedProxy.path)/") || path.hasPrefix(ZitadelHostedProxy.wellKnownPath)
+        {
+            return await proxy.fetch(request)
+        }
+        do {
+            // The logout callback can share the last segment, so it is matched first.
+            if let login, path == callback, request.method == "GET", !route("logout/callback", "GET") {
+                let result = try await login.finish(request)
+                return redirect(result.returnTo, result.cookies, 303)
+            }
+            if let login, route("login", "GET") {
+                var options = ZitadelLoginStartOptions(
+                    returnTo: url.queryValue("return_to"), loginHint: url.queryValue("login_hint"))
+                do {
+                    options.team = try url.queryValue("team").flatMap { $0.isEmpty ? nil : try ZitadelTeamId($0) }
+                    options.resources = try url.queryValue("resource").map { [try ZitadelResourceUrl($0)] } ?? []
+                } catch {
+                    // The browser sent it, so it is not a fault of the configuration.
+                    var response = noStoreText(400, "config_invalid")
+                    response.headers.set("cache-control", "no-store")
+                    return response
+                }
+                let found = try await login.start(options, request: request)
+                return redirect(found.location, found.cookies, 302)
+            }
+            if route("logout", "POST") {
+                // A cross-site form must not log the user out.
+                let host = hosted.flatMap { ZitadelURL($0.origin(request))?.hostWithPort } ?? url.hostWithPort
+                if isCrossSite(request, redirectURL, host) { return ZitadelHttpResponse(status: 403) }
+                let returnTo =
+                    formFields(request).first { $0.0 == "return_to" }?.1 ?? url.queryValue("return_to")
+                let found = try await logout.start(
+                    request, ZitadelLogoutStartOptions(returnTo: returnTo, revokeTokens: true))
+                return redirect(found.location, found.cookies, 303)
+            }
+            if proxy == nil, route("logout/callback", "GET") {
+                let found = try await logout.finish(request)
+                return redirect(found.location, found.cookies, 303)
+            }
+            for (name, receiver) in receivers where path == base + name {
+                return await receiver.receive(request)
+            }
+            return ZitadelHttpResponse(status: 404)
+        } catch {
+            let code = (error as? ZitadelAuthError)?.code ?? .serverRefused
+            return noStoreText(code.httpStatus, code.rawValue)
+        }
+    }
+
+    private func noStoreText(_ status: Int, _ text: String) -> ZitadelHttpResponse {
+        var headers = ZitadelHeaders()
+        headers.set("cache-control", "no-store")
+        return ZitadelHttpResponse(status: status, headers: headers, body: Data(text.utf8))
+    }
+}
