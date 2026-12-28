@@ -13,6 +13,8 @@ internal static class HttpMessages
     {
         if (context.Items.TryGetValue(Key, out var found) && found is HttpRequestMessage known) return known;
         var request = context.Request;
+        // A Host header with these would change the address that is read from it.
+        if (request.Host.Value?.AsSpan().IndexOfAny("/?#\\@") >= 0) throw new BadHttpRequestException("invalid host");
         // The path as it was sent, so that the checks of the proxy see its escapes.
         var target = context.Features.Get<IHttpRequestFeature>()?.RawTarget;
         if (string.IsNullOrEmpty(target) || target[0] != '/') target = $"{request.PathBase}{request.Path}{request.QueryString}";

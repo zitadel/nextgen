@@ -100,48 +100,48 @@ public class ZitadelFakeIssuer : HttpMessageHandler
                     ["code_challenge_methods_supported"] = new JsonArray("S256"),
                 });
             case "/authorize":
-            {
-                var query = Query.Parse(url.Query);
-                var target = query.Get("redirect_uri") ?? "";
-                if (!ZitadelServerMetadata.IsSecureUrl(target) || new Uri(target).UserInfo.Length > 0 || target.Contains('#'))
-                    return Json(new JsonObject { ["error"] = "invalid_request" }, HttpStatusCode.BadRequest);
-                var code = Guid.NewGuid().ToString();
-                _codes[code] = query.Get("nonce") ?? "";
-                var found = new HttpResponseMessage(HttpStatusCode.Found);
-                found.Headers.TryAddWithoutValidation("location",
-                    Query.Append(target, [new("code", code), new("state", query.Get("state") ?? "")]));
-                return found;
-            }
-            case "/keys":
-            {
-                var key = PublicKey();
-                var jwk = key.Jwk.DeepClone().AsObject();
-                jwk["kid"] = key.KeyId?.Value;
-                jwk["alg"] = key.Algorithm;
-                return Json(new JsonObject { ["keys"] = new JsonArray(jwk) });
-            }
-            case "/token":
-            {
-                var grant = form.Get("grant_type") ?? "";
-                var service = grant == "client_credentials" || grant.EndsWith(":jwt-bearer", StringComparison.Ordinal);
-                var code = form.Get("code") ?? "";
-                var nonce = _codes.GetValueOrDefault(code) ?? Nonce;
-                _codes.Remove(code);
-                _count++;
-                var resources = form.Where(p => p.Key == "resource").Select(p => (JsonNode)p.Value).ToArray();
-                var access = new JsonObject { ["jti"] = $"{_count}" };
-                if (resources.Length > 0) access["aud"] = new JsonArray(resources);
-                return Json(new JsonObject
                 {
-                    ["access_token"] = service
-                        ? await ServiceTokenAsync(ClientId, form.Get("resource") ?? ClientId).ConfigureAwait(false)
-                        : await TokenAsync(access).ConfigureAwait(false),
-                    ["id_token"] = await TokenAsync(new JsonObject { ["aud"] = ClientId, ["nonce"] = nonce }, "JWT").ConfigureAwait(false),
-                    ["refresh_token"] = $"refresh-{_count}",
-                    ["token_type"] = "Bearer",
-                    ["expires_in"] = 300,
-                });
-            }
+                    var query = Query.Parse(url.Query);
+                    var target = query.Get("redirect_uri") ?? "";
+                    if (!ZitadelServerMetadata.IsSecureUrl(target) || new Uri(target).UserInfo.Length > 0 || target.Contains('#'))
+                        return Json(new JsonObject { ["error"] = "invalid_request" }, HttpStatusCode.BadRequest);
+                    var code = Guid.NewGuid().ToString();
+                    _codes[code] = query.Get("nonce") ?? "";
+                    var found = new HttpResponseMessage(HttpStatusCode.Found);
+                    found.Headers.TryAddWithoutValidation("location",
+                        Query.Append(target, [new("code", code), new("state", query.Get("state") ?? "")]));
+                    return found;
+                }
+            case "/keys":
+                {
+                    var key = PublicKey();
+                    var jwk = key.Jwk.DeepClone().AsObject();
+                    jwk["kid"] = key.KeyId?.Value;
+                    jwk["alg"] = key.Algorithm;
+                    return Json(new JsonObject { ["keys"] = new JsonArray(jwk) });
+                }
+            case "/token":
+                {
+                    var grant = form.Get("grant_type") ?? "";
+                    var service = grant == "client_credentials" || grant.EndsWith(":jwt-bearer", StringComparison.Ordinal);
+                    var code = form.Get("code") ?? "";
+                    var nonce = _codes.GetValueOrDefault(code) ?? Nonce;
+                    _codes.Remove(code);
+                    _count++;
+                    var resources = form.Where(p => p.Key == "resource").Select(p => (JsonNode)p.Value).ToArray();
+                    var access = new JsonObject { ["jti"] = $"{_count}" };
+                    if (resources.Length > 0) access["aud"] = new JsonArray(resources);
+                    return Json(new JsonObject
+                    {
+                        ["access_token"] = service
+                            ? await ServiceTokenAsync(ClientId, form.Get("resource") ?? ClientId).ConfigureAwait(false)
+                            : await TokenAsync(access).ConfigureAwait(false),
+                        ["id_token"] = await TokenAsync(new JsonObject { ["aud"] = ClientId, ["nonce"] = nonce }, "JWT").ConfigureAwait(false),
+                        ["refresh_token"] = $"refresh-{_count}",
+                        ["token_type"] = "Bearer",
+                        ["expires_in"] = 300,
+                    });
+                }
             case "/introspect":
                 try
                 {

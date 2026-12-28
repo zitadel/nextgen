@@ -149,7 +149,7 @@ internal sealed class AttemptCookie(ZitadelSealer sealer, IZitadelClock clock, b
     }
 }
 
-public static class LoginPages
+internal static class LoginPages
 {
     public static string Url(string loginPath, Uri request, ZitadelSignInOptions? options = null)
     {

@@ -109,7 +109,6 @@ public sealed partial class ZitadelMcpEndpoint : IListSource
         if (Binding.SchemeChecker(_proofs) is not null && !Binding.AllowsBearer(_proofs) && options.AnonymousListing)
             throw Invalid("anonymousListing");
         _auth = auth;
-        if (options.Audiences?.Any(a => a.Value != options.ResourceUrl.Value) == true) Warn(Invalid("audiences"));
         _origins = [Origin(resource)];
         foreach (var one in options.Origins ?? [])
         {
@@ -279,7 +278,7 @@ public sealed partial class ZitadelMcpEndpoint : IListSource
         {
             try
             {
-                var audiences = _options.Audiences ?? [ZitadelAudience.From(_options.ResourceUrl.Value)];
+                IReadOnlyList<ZitadelAudience> audiences = [ZitadelAudience.From(_options.ResourceUrl.Value), .. _options.Audiences ?? []];
                 principal = await (_options.Verifier ?? _auth.TokenVerifier).VerifyAsync(ZitadelAccessToken.From(token),
                     new ZitadelExpectation(ZitadelIssuer.From(_auth.Issuer), audiences, null), cancellationToken).ConfigureAwait(false);
             }

@@ -4,7 +4,7 @@ using System.Net.Sockets;
 namespace Zitadel.Auth.Mcp;
 
 /// <summary>Keeps requests away from private and special-purpose addresses.</summary>
-public static class ZitadelAddresses
+internal static class ZitadelAddresses
 {
     private static readonly (uint Start, int Length)[] Special =
     [

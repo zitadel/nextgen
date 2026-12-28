@@ -4,8 +4,14 @@ namespace Zitadel.Auth.Tests;
 
 public class ConfigTest
 {
-    private static ZitadelAuthConfig Base => new() { Issuer = "https://id.example.com", ClientId = "app", RedirectUrl = "https://app.example.com/cb",
-        Secrets = [ZitadelSecret.From(new string('s', 32))], Lifetime = new(TimeSpan.FromHours(1), TimeSpan.FromDays(1)) };
+    private static ZitadelAuthConfig Base => new()
+    {
+        Issuer = "https://id.example.com",
+        ClientId = "app",
+        RedirectUrl = "https://app.example.com/cb",
+        Secrets = [ZitadelSecret.From(new string('s', 32))],
+        Lifetime = new(TimeSpan.FromHours(1), TimeSpan.FromDays(1))
+    };
 
     [Fact]
     public void LoginPathVectors()
