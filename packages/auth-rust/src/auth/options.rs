@@ -17,7 +17,10 @@ use crate::port::{
     ZitadelSystemClock, ZitadelSystemRandom,
 };
 use crate::proof::{ZitadelDPoPSender, ZitadelProofSender};
+use crate::proxy::ClientAddress;
 use crate::session::{ZitadelSessionIndex, ZitadelUserSessionSource, ZitadelUserSessionStore};
+use http::request::Parts;
+use std::net::IpAddr;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -56,6 +59,7 @@ pub struct ZitadelAuthBuilder {
     pub(crate) signing_keys: Vec<ZitadelPublicKey>,
     pub(crate) projects: Vec<ZitadelProjectId>,
     pub(crate) decorators: Vec<Decorator>,
+    pub(crate) client_address: Option<ClientAddress>,
 }
 
 macro_rules! part {
@@ -98,6 +102,7 @@ impl ZitadelAuthBuilder {
             signing_keys: Vec::new(),
             projects: Vec::new(),
             decorators: Vec::new(),
+            client_address: None,
         }
     }
 
@@ -185,6 +190,16 @@ impl ZitadelAuthBuilder {
         decorate: impl FnOnce(ZitadelParts) -> ZitadelParts + Send + 'static,
     ) -> Self {
         self.decorators.push(Box::new(decorate));
+        self
+    }
+
+    /// The address of the caller that the hosted proxy tells ZITADEL. Without one, the address
+    /// of the connection is used.
+    pub fn client_address(
+        mut self,
+        read: impl Fn(&Parts) -> Option<IpAddr> + Send + Sync + 'static,
+    ) -> Self {
+        self.client_address = Some(Arc::new(read));
         self
     }
 
