@@ -39,6 +39,7 @@ final class McpFixture {
         final Map<String, Map<String, Object>> prompts = new LinkedHashMap<>();
         final Map<String, Map<String, Object>> resources = new LinkedHashMap<>();
         final Map<String, Map<String, Object>> templates = new LinkedHashMap<>();
+        final Map<String, Object> schemas = new LinkedHashMap<>();
         final List<ZitadelHttpRequest> seen = new ArrayList<>();
         final List<ZitadelPrincipal> principals = new ArrayList<>();
 
@@ -62,11 +63,12 @@ final class McpFixture {
             return this;
         }
 
-        private static List<Object> list(String key, Map<String, Map<String, Object>> entries) {
+        private List<Object> list(String key, Map<String, Map<String, Object>> entries) {
             List<Object> out = new ArrayList<>();
             entries.forEach((name, meta) -> out.add(Json.of(key, name, "inputSchema",
-                    Map.of("type", "object", "properties", Map.of("team_id", Map.of("type", "string"))), "_meta",
-                    meta)));
+                    schemas.getOrDefault(name,
+                            Map.of("type", "object", "properties", Map.of("team_id", Map.of("type", "string")))),
+                    "_meta", meta)));
             return out;
         }
 
