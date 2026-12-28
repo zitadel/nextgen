@@ -813,7 +813,9 @@ class EndpointTest {
         @Test
         void appliesATemplateToWhatTheServerRoutesToIt() {
             var server = new Server().template("open://{id}", null);
-            var request = mcp.request("resources/read", Map.of("uri", "open://a?b"), CLAIMS);
+            var matched = mcp.request("resources/read", Map.of("uri", "open://a?b"), CLAIMS);
+            assertEquals(200, mcp.endpoint(server, options()).handle(matched).status());
+            var request = mcp.request("resources/read", Map.of("uri", "open://a/b"), CLAIMS);
             assertEquals(403, mcp.endpoint(server, options()).handle(request).status());
             var routed = mcp.endpoint(server,
                     options().resourceTemplates(template -> uri -> uri.startsWith("open://")));

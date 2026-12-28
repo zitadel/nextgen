@@ -228,7 +228,7 @@ class ClientTest {
         var auth = new ZitadelAuth(
                 ZitadelAuthConfig.builder().issuer("https://issuer.example.com").clientId("app")
                         .redirectUrl("https://app.example.com/auth/callback")
-                        .secrets(ZitadelFakeUser.TEST_SECRET).build(),
+                        .secrets(ZitadelFakeUser.TEST_SECRET).lifetime(3600, 86400).build(),
                 ZitadelAuthOptions.builder().http(http).clock(clock).build());
         var client = new ZitadelMcpClient(auth, new ZitadelMcpClient.Options());
         assertThrows(ZitadelAuthException.class,
