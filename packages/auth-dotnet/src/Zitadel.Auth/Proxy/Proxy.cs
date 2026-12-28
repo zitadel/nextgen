@@ -260,9 +260,21 @@ public sealed partial class ZitadelHostedProxy
         return origin is null || (Uri.TryCreate(origin, UriKind.Absolute, out var from) && from.Authority.ToLowerInvariant() == app.Authority);
     }
 
+    /// <summary>The path as it was sent: Uri decodes some escapes, which would hide them from the checks.</summary>
+    private static string RawPath(Uri url)
+    {
+        var text = url.OriginalString;
+        var authority = text.IndexOf("://", StringComparison.Ordinal);
+        if (authority < 0) return url.AbsolutePath;
+        var start = text.IndexOfAny(['/', '?', '#'], authority + 3);
+        if (start < 0 || text[start] != '/') return "/";
+        var end = text.IndexOfAny(['?', '#'], start);
+        return end < 0 ? text[start..] : text[start..end];
+    }
+
     private (string? Path, bool Foreign) Allowed(Uri url)
     {
-        var raw = url.AbsolutePath;
+        var raw = RawPath(url);
         var path = Uri.UnescapeDataString(raw);
         var clean = !raw.Contains("%2f", StringComparison.OrdinalIgnoreCase) && !Unclean().IsMatch(path);
         var own = $"/oauth/{_hosted.ProjectId}";

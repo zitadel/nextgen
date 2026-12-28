@@ -1,0 +1,72 @@
+using System.Text.Json.Nodes;
+
+namespace Zitadel.Auth.Tests;
+
+public class RedirectTest
+{
+    [Fact]
+    public void ReturnToVectors()
+    {
+        var file = Vectors.Load("return_to");
+        var origin = file["origin"].Text();
+        foreach (var one in file["safe"]!.AsArray())
+        {
+            var result = ZitadelReturnTo.Resolve(one!["value"].Text(), origin, "/fallback");
+            Assert.Equal(one["path"].Text(), new Uri(new Uri(origin), result).AbsolutePath);
+        }
+        foreach (var value in file["refused"].Texts()) Assert.Equal("/fallback", ZitadelReturnTo.Resolve(value, origin, "/fallback"));
+    }
+
+    private static IReadOnlyList<LoginAttempt> Read(string secret, JsonNode payload)
+    {
+        var cookie = new AttemptCookie(new ZitadelSealer([ZitadelSecret.From(secret)]), Vectors.Clock(payload["now"]!.GetValue<long>()), secure: false);
+        var request = new HttpRequestMessage(HttpMethod.Get, "http://localhost/auth/callback");
+        request.Headers.TryAddWithoutValidation("cookie", $"zitadel-attempt={payload["sealed"].Text()}");
+        return cookie.Read(request);
+    }
+
+    [Fact]
+    public void AttemptVectors()
+    {
+        var file = Vectors.Load("cookie");
+        var list = Read(file["secret"].Text(), file["payloads"]!.AsArray().Single(p => p!["name"].Text() == "login attempts")!);
+        var attempt = Assert.Single(list);
+        Assert.Equal("state-1", attempt.State);
+        Assert.Equal("verifier-1", attempt.Verifier);
+        Assert.True(attempt.Assurance!.Mfa);
+        Assert.Equal(300, attempt.Assurance.MaxAgeSeconds);
+        Assert.Equal(["mfa"], attempt.Assurance.Acr!);
+    }
+
+    [Fact]
+    public void ResourceVectorAttempt()
+    {
+        var file = Vectors.Load("resources");
+        var attempt = Assert.Single(Read(file["secret"].Text(), file["payloads"]!.AsArray()[1]!));
+        Assert.Equal(2, attempt.Resources!.Count);
+        Assert.Equal("287456", attempt.Projects!["https://payroll.example.com"]);
+    }
+
+    [Fact]
+    public void LoginPageVectors()
+    {
+        const string app = "https://app.example.com";
+        foreach (var one in Vectors.List("hosted", "loginRedirects"))
+        {
+            var page = LoginPages.Url(one!["loginPath"].Text(), new Uri(new Uri(app), one["request"].Text()), ConfigTest.Options(one["options"]!));
+            Assert.StartsWith("/", page);
+            var parsed = new Uri(new Uri(app), page);
+            Assert.Equal(one["path"].Text(), parsed.AbsolutePath);
+            Assert.Equal(one["query"]!.AsObject().Select(p => (p.Key, p.Value.Text())).Order(),
+                Query.Parse(parsed.Query).Select(p => (p.Key, p.Value)).Order());
+        }
+    }
+
+    [Fact]
+    public void PendingSignInVectors()
+    {
+        var file = Vectors.Load("hosted")["pendingSignIn"]!;
+        foreach (var query in file["pending"].Texts()) Assert.True(LoginPages.Pending(new Uri($"https://app.example.com/?{query}")), query);
+        foreach (var query in file["none"].Texts()) Assert.False(LoginPages.Pending(new Uri($"https://app.example.com/?{query}")), query);
+    }
+}
