@@ -15,6 +15,9 @@ let package = Package(
             dependencies: [
                 .product(name: "ZitadelAuth", package: "auth-swift"),
                 .product(name: "Vapor", package: "vapor"),
-            ])
+            ]),
+        .testTarget(
+            name: "ZitadelAuthVaporTests",
+            dependencies: ["ZitadelAuthVapor", .product(name: "VaporTesting", package: "vapor")]),
     ]
 )
