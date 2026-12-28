@@ -22,7 +22,7 @@ MCP support is part of `zitadel/auth`. In a Laravel or Symfony application, use 
 - Never print tokens or secrets. Keep them in `.env`. `fromEnv` needs `getenv()`, and PHP does not read `.env`.
 - Under PHP-FPM give a shared cache, never `ZitadelMemoryCache`.
 - ZITADEL v4: add the project ID to `audiences`, and give the API a client secret, because access tokens are opaque.
-- A `client_id` equal to `sub` or `username` is a machine, so the caller is a service. Otherwise a token with `auth_time`, `acr`, `amr` or `sid`, or with its `client_id` in `aud`, is a person.
+- A `client_id` equal to `sub`, or equal to `username` in a token without `sid`, is a machine, so the caller is a service. Otherwise a token with `auth_time`, `acr`, `amr` or `sid`, or with its `client_id` in `aud`, is a person.
 - Do not write your own token checks. Use a guard, a resource or the endpoint.
 - Logout is `POST`.
 

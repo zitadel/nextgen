@@ -41,6 +41,15 @@ const fromHex = (hex: string): Uint8Array<ArrayBuffer> | undefined =>
     ? Uint8Array.from(hex.match(/../g) as string[], (pair) => Number.parseInt(pair, 16))
     : undefined;
 
+// Reads every byte, so the time does not tell where two values differ.
+function equals(left: Uint8Array, right: Uint8Array): boolean {
+  let difference = left.length ^ right.length;
+  for (let index = 0; index < left.length; index += 1) {
+    difference |= (left[index] as number) ^ (right[index] ?? 0);
+  }
+  return difference === 0;
+}
+
 /**
  * Makes sure that a call of ZITADEL Actions is genuine and recent.
  *
@@ -98,14 +107,13 @@ export class ZitadelWebhookVerifier {
     const signed = new Blob([`${time}.`, body]);
     const algorithm = { name: "HMAC", hash: "SHA-256" };
     const secret = new TextEncoder().encode(this.#key.reveal());
-    const key = await crypto.subtle.importKey("raw", secret, algorithm, false, ["verify"]);
+    const key = await crypto.subtle.importKey("raw", secret, algorithm, false, ["sign"]);
     const data = await signed.arrayBuffer();
+    const expected = new Uint8Array(await crypto.subtle.sign("HMAC", key, data));
     let match = false;
     for (const [name, value] of fields) {
       const signature = name === "v1" ? fromHex(value ?? "") : undefined;
-      // `verify` compares in constant time.
-      match ||=
-        signature !== undefined && (await crypto.subtle.verify("HMAC", key, signature, data));
+      match ||= signature !== undefined && equals(signature, expected);
     }
     if (!match) {
       throw invalid();

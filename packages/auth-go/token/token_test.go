@@ -365,39 +365,50 @@ func TestBoundTokensAreNotSharedBetweenKeys(t *testing.T) {
 	}
 }
 
+func answeringEachTimeAnew(t *testing.T, field string) (token.ZitadelTokenSource, *testkit.ZitadelFixedClock) {
+	t.Helper()
+	var asked atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = fmt.Fprintf(w, `{"access_token":"t%d","token_type":"Bearer"%s}`, asked.Add(1), field)
+	}))
+	t.Cleanup(server.Close)
+	endpoint, err := url.Parse(server.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	clock := testkit.NewFixedClock(time.Unix(1_700_000_000, 0))
+	services := port.ZitadelServices{Clock: clock.Now}.WithDefaults()
+	client := grant.NewTokenClient(services, func(context.Context) (metadata.ZitadelServerMetadata, error) {
+		return metadata.ZitadelServerMetadata{TokenEndpoint: endpoint}, nil
+	}, credential.NewPublicCredential(), "web")
+	s, err := token.NewTokens(token.ZitadelTokensParts{Services: services, Tokens: client}).Service(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s, clock
+}
+
 func TestATokenWithoutALifetimeIsKeptForHalfAMinute(t *testing.T) {
 	t.Parallel()
-	for name, field := range map[string]string{"absent": "", "zero": `,"expires_in":0`} {
-		t.Run(name, func(t *testing.T) {
-			var asked atomic.Int32
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-				w.Header().Set("Content-Type", "application/json")
-				_, _ = fmt.Fprintf(w, `{"access_token":"t%d","token_type":"Bearer"%s}`, asked.Add(1), field)
-			}))
-			t.Cleanup(server.Close)
-			endpoint, err := url.Parse(server.URL)
-			if err != nil {
-				t.Fatal(err)
-			}
-			clock := testkit.NewFixedClock(time.Unix(1_700_000_000, 0))
-			services := port.ZitadelServices{Clock: clock.Now}.WithDefaults()
-			client := grant.NewTokenClient(services, func(context.Context) (metadata.ZitadelServerMetadata, error) {
-				return metadata.ZitadelServerMetadata{TokenEndpoint: endpoint}, nil
-			}, credential.NewPublicCredential(), "web")
-			s, err := token.NewTokens(token.ZitadelTokensParts{Services: services, Tokens: client}).Service(nil)
-			if err != nil {
-				t.Fatal(err)
-			}
-			first := get(t, s)
-			clock.Advance(29 * time.Second)
-			if get(t, s) != first {
-				t.Fatal("not kept")
-			}
-			clock.Advance(time.Second)
-			if get(t, s) == first {
-				t.Fatal("kept for too long")
-			}
-		})
+	s, clock := answeringEachTimeAnew(t, "")
+	first := get(t, s)
+	clock.Advance(29 * time.Second)
+	if get(t, s) != first {
+		t.Fatal("not kept")
+	}
+	clock.Advance(time.Second)
+	if get(t, s) == first {
+		t.Fatal("kept for too long")
+	}
+}
+
+func TestATokenWithALifetimeOfZeroIsNotKept(t *testing.T) {
+	t.Parallel()
+	s, _ := answeringEachTimeAnew(t, `,"expires_in":0`)
+	first := get(t, s)
+	if get(t, s) == first {
+		t.Fatal("kept")
 	}
 }
 

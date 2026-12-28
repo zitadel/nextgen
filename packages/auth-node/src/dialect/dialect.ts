@@ -219,7 +219,9 @@ function principal(
   // client_id, and its introspection has amr and auth_time too. A signed access
   // token of a person has no claim of the login, but its audience holds the ID
   // of the application in client_id. A machine is never in its own audience.
-  const machine = clientId !== undefined && (clientId === id || clientId === claims.username);
+  const machine =
+    clientId !== undefined &&
+    (clientId === id || (clientId === claims.username && text(claims.sid) === undefined));
   const person =
     !machine &&
     (typeof authTime === "number" ||

@@ -135,6 +135,15 @@ func TestAnIntrospectedMachineIsNotAUser(t *testing.T) {
 	}
 }
 
+func TestAUsernameEqualToTheClientKeepsASessionAUser(t *testing.T) {
+	t.Parallel()
+	claims := jose.ZitadelClaims{"sub": "1", "client_id": "ada", "username": "ada", "sid": "s"}
+	p, err := dialect.NewV4().Principal(claims, credential.ZitadelAccessToken{})
+	if err != nil || p.Kind() != dialect.UserKind() {
+		t.Error(p.Kind(), err)
+	}
+}
+
 func TestRoleVectors(t *testing.T) {
 	t.Parallel()
 	type roleCase struct {
