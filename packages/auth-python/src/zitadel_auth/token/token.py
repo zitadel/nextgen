@@ -25,7 +25,7 @@ from zitadel_auth.grant.grant import (
 )
 from zitadel_auth.identifier.identifier import ZitadelScope
 from zitadel_auth.internal.text import b64url, from_b64url, parse_json, to_json
-from zitadel_auth.jose.jose import ZitadelSigner
+from zitadel_auth.jose.jose import ZitadelSigner, ZitadelThumbprint
 from zitadel_auth.port.port import ZitadelServices
 from zitadel_auth.proof.signature import ZitadelProofSender
 
@@ -252,9 +252,9 @@ class ZitadelTokens:
         )
 
         def identity() -> str:
-            return f"assertion:{subject}:{signer.public_key().key_id or ''}"
+            return _assertion_key(signer, subject, self._issuer or "", self._client_id)
 
-        key = f"assertion:{subject}|{_cache_key(wanted)}"
+        key = f"{identity()}|{_cache_key(wanted)}"
         return self._source(key, grant=grant, id=identity, **wanted)
 
     def _wanted(
@@ -337,6 +337,13 @@ class ZitadelTokens:
             if self._sealer is not None:
                 for key in self._revocations.keys.copy():
                     _forget(self._services, self._sealer, key, revoked)
+
+
+def _assertion_key(signer: ZitadelSigner, subject: str, issuer: str, client_id: str) -> str:
+    key = signer.public_key()
+    return "\n".join(
+        [f"assertion:{subject}", key.key_id or "", ZitadelThumbprint.of(key), issuer, client_id]
+    )
 
 
 def _cache_key(wanted: dict[str, Any]) -> str:

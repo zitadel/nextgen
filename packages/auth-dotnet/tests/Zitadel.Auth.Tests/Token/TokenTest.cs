@@ -266,6 +266,18 @@ public class TokenTest
         }
     }
 
+    public class AnAssertionTokenBelongsToItsSigner
+    {
+        [Fact]
+        public async Task AsksAgainForAnotherKeyUnderTheSameNames()
+        {
+            var (issuer, auth) = Setup();
+            await auth.Tokens.Assertion("robot", ZitadelFakes.Signer()).TokenAsync();
+            await auth.Tokens.Assertion("robot", ZitadelFakes.Signer()).TokenAsync();
+            Assert.Equal(2, TokenCalls(issuer));
+        }
+    }
+
     public class OnlyZitadelV4NamesTheProjectAndReplacesTheAccessToken
     {
         [Fact]

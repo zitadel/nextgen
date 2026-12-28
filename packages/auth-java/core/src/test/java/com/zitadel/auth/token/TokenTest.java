@@ -129,6 +129,17 @@ class TokenTest {
     }
 
     @Test
+    void anAssertionTokenBelongsToItsSigner() {
+        var tokens = auth(false).tokens();
+        answering("first");
+        assertEquals("first", tokens.assertion("robot", com.zitadel.auth.TestKeys.signer(), null, null, null)
+                .token().reveal());
+        answering("second");
+        assertEquals("second", tokens.assertion("robot", com.zitadel.auth.TestKeys.signer(), null, null, null)
+                .token().reveal());
+    }
+
+    @Test
     void accessTokenForAnotherAPI() {
         var tokens = auth(false).tokens();
         var resource = ZitadelResourceUrl.of(PAYROLL);

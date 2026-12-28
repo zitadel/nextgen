@@ -16,6 +16,7 @@ import com.zitadel.auth.identifier.ZitadelScope;
 import com.zitadel.auth.internal.Bytes;
 import com.zitadel.auth.internal.Json;
 import com.zitadel.auth.jose.ZitadelSigner;
+import com.zitadel.auth.jose.ZitadelThumbprint;
 import com.zitadel.auth.port.ZitadelServices;
 import com.zitadel.auth.proof.ZitadelDPoPSender;
 import com.zitadel.auth.proof.ZitadelProofSender;
@@ -103,9 +104,11 @@ public final class ZitadelTokens {
         ZitadelAssertionGrant grant = new ZitadelAssertionGrant(signer, subject, parts.issuer(), want.scopes(),
                 parts.services().clock());
         String kid = signer.publicKey().keyId() == null ? "" : signer.publicKey().keyId().value();
-        return sources.computeIfAbsent("assertion:" + subject + "|" + want.key(),
+        String identity = String.join("\n", "assertion:" + subject, kid, ZitadelThumbprint.of(signer.publicKey()),
+                String.valueOf(parts.issuer()), String.valueOf(parts.clientId()));
+        return sources.computeIfAbsent(identity + "|" + want.key(),
                 k -> sharing(new ZitadelServiceTokenSource(parts.client(), parts.services(), parts.sealer(), grant,
-                        () -> String.join("\0", "assertion:" + subject + ":" + kid + proofKey(),
+                        () -> String.join("\0", identity + proofKey(),
                                 join(want.resources()), join(want.scopes())), parts.proof())));
     }
 

@@ -144,9 +144,18 @@ func (s *ZitadelServiceTokenSource) Token(ctx context.Context) (credential.Zitad
 		return s.current, nil
 	}
 	shared := s.key != "" && !parts.Sealer.IsZero()
+	key := s.key
+	if signed, ok := s.grant.(*assertion); ok && shared {
+		server, err := signed.tokens.parts.Tokens.Metadata(ctx)
+		if err != nil {
+			return credential.ZitadelAccessToken{}, err
+		}
+		sum := sha256.Sum256([]byte(s.key + "\x00" + string(server.Issuer)))
+		key = "zitadel:token:" + base64.RawURLEncoding.EncodeToString(sum[:])
+	}
 	if shared {
-		s.tokens.keys.Store(s.key, struct{}{})
-		if value, ok, err := parts.Services.Cache.Get(ctx, s.key); err == nil && ok {
+		s.tokens.keys.Store(key, struct{}{})
+		if value, ok, err := parts.Services.Cache.Get(ctx, key); err == nil && ok {
 			var c cached
 			if raw, err := parts.Sealer.Open(purpose, string(value)); err == nil && json.Unmarshal(raw, &c) == nil {
 				found, _ := credential.NewAccessToken(c.Token)
@@ -170,11 +179,11 @@ func (s *ZitadelServiceTokenSource) Token(ctx context.Context) (credential.Zitad
 	if ttl := set.ExpiresAt.Sub(parts.Services.Clock()); shared && ttl > early {
 		if raw, err := json.Marshal(cached{set.AccessToken.Reveal(), set.ExpiresAt}); err == nil {
 			if sealed, err := parts.Sealer.Seal(purpose, raw); err == nil {
-				if err := parts.Services.Cache.Put(ctx, s.key, []byte(sealed), ttl-early); err != nil {
+				if err := parts.Services.Cache.Put(ctx, key, []byte(sealed), ttl-early); err != nil {
 					parts.Services.Logger.WarnContext(ctx, "token was not cached", "code", failure.CodeOf(err))
 				}
 				if s.tokens.isRevoked(set.AccessToken.Reveal()) {
-					s.tokens.forget(context.WithoutCancel(ctx), s.key, set.AccessToken.Reveal())
+					s.tokens.forget(context.WithoutCancel(ctx), key, set.AccessToken.Reveal())
 				}
 			}
 		}
@@ -219,7 +228,13 @@ func (t *ZitadelTokens) Assertion(subject identifier.ZitadelUserID, signer jose.
 	g := &assertion{tokens: t, inner: grant.ZitadelAssertionGrant{
 		Signer: signer, Subject: subject, Scopes: o.scopes, Resource: o.resource, Clock: t.parts.Services.Clock,
 	}}
-	return t.source(t.parts.Tokens, g, "assertion:"+string(subject)+":"+string(signer.PublicKey().KeyID), o), nil
+	public := signer.PublicKey()
+	print, err := jose.Thumbprint(public)
+	if err != nil {
+		return nil, err
+	}
+	identity := strings.Join([]string{"assertion:" + string(subject), string(public.KeyID), string(print), string(t.parts.ClientID)}, "\n")
+	return t.source(t.parts.Tokens, g, identity, o), nil
 }
 
 func (t *ZitadelTokens) isRevoked(token string) bool {

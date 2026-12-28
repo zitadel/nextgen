@@ -987,9 +987,20 @@ impl ZitadelAuth {
         scopes: Vec<ZitadelScope>,
         resources: Vec<ZitadelResourceUrl>,
     ) -> ZitadelServiceTokenSource {
+        let public = signer.public_key();
+        let identity = [
+            format!("assertion:{subject}"),
+            public.key_id().map_or("", |id| id.as_str()).to_owned(),
+            public.thumbprint().as_str().to_owned(),
+            self.inner.config.issuer.as_str().to_owned(),
+            self.inner.config.client_id.to_string(),
+        ]
+        .join("\n");
+        let join = |parts: Vec<&str>| parts.join(" ");
         let key = format!(
-            "assertion:{subject}:{}",
-            signer.public_key().key_id().map_or("", |id| id.as_str())
+            "{identity}\0{}\0{}",
+            join(resources.iter().map(ZitadelResourceUrl::as_str).collect()),
+            join(scopes.iter().map(ZitadelScope::as_str).collect())
         );
         let grant = ZitadelAssertionGrant::new(
             signer,

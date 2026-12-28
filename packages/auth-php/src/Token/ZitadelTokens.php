@@ -28,6 +28,7 @@ use Zitadel\Auth\Identifier\ZitadelScope;
 use Zitadel\Auth\Identifier\ZitadelUserId;
 use Zitadel\Auth\Internal\ProofSource;
 use Zitadel\Auth\Internal\Revocations;
+use Zitadel\Auth\Jose\ZitadelThumbprint;
 use Zitadel\Auth\Jose\ZitadelJwt;
 use Zitadel\Auth\Jose\ZitadelSignerInterface;
 use Zitadel\Auth\Metadata\ZitadelDiscovery;
@@ -198,8 +199,16 @@ final readonly class ZitadelTokens
         array $projects = [],
     ): ZitadelServiceTokenSource {
         $scopes = $this->wanted($scopes, $projects);
-        $grant = new ZitadelAssertionGrant($signer, new ZitadelUserId($subject), $this->discovery->metadata()->issuer, $this->services->clock, $scopes);
-        $owner = 'assertion:' . $subject . ':' . ($signer->publicKey()->keyId->value ?? '');
+        $issuer = $this->discovery->metadata()->issuer;
+        $grant = new ZitadelAssertionGrant($signer, new ZitadelUserId($subject), $issuer, $this->services->clock, $scopes);
+        $key = $signer->publicKey();
+        $owner = implode("\n", [
+            'assertion:' . $subject,
+            $key->keyId->value ?? '',
+            ZitadelThumbprint::of($key),
+            $issuer->value,
+            $this->clientId->value ?? '',
+        ]);
 
         return ZitadelServiceTokenSource::cached($this->client, $grant, $this->services, $this->secrets, $owner, $scopes, $resource, $this->proof);
     }

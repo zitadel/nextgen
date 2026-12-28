@@ -321,3 +321,10 @@ def test_ATokenRevokedWhileItIsCachedDoesNotStayThere() -> None:
     cache.before_put = hook
     auth.tokens.service().token()
     assert cache.get(stored[0]) == ""
+
+
+def test_an_assertion_token_belongs_to_its_signer() -> None:
+    issuer, auth = world()
+    for signer in (fake_signer(), fake_signer()):
+        auth.tokens.assertion("machine", signer).token()
+    assert len(_token_calls(issuer)) == 2

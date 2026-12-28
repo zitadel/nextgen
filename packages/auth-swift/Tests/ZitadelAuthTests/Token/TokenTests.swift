@@ -144,6 +144,14 @@ private struct Setup {
     #expect(setup.tokenCalls.isEmpty)
 }
 
+@Test private func anAssertionTokenBelongsToItsSigner() async throws {
+    let setup = try Setup()
+    for signer in [zitadelFakeSigner(), zitadelFakeSigner()] {
+        _ = try await setup.auth.tokens.assertion(subject: "robot", signer: signer).token()
+    }
+    #expect(setup.tokenCalls.count == 2)
+}
+
 @Test private func AssertionAndRevoke() async throws {
     let setup = try Setup()
     let source = try setup.auth.tokens.assertion(subject: "robot", signer: zitadelFakeSigner())

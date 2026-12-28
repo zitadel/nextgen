@@ -223,8 +223,11 @@ public final class ZitadelTokens: @unchecked Sendable {
         let (scopes, resources) = wanted(scopes, resource, projects)
         let grant = ZitadelAssertionGrant(
             signer: signer, subject: subject, audience: issuer, scopes: scopes, clock: services.clock)
-        let id = "assertion:\(subject):\(try signer.publicKey().keyId?.value ?? "")"
-        return source("assertion:\(subject)|\(key(scopes, resources))") {
+        let key = try signer.publicKey()
+        let id = [
+            "assertion:\(subject)", key.keyId?.value ?? "", try ZitadelThumbprint.of(key), issuer, clientId,
+        ].joined(separator: "\n")
+        return source("\(id)|\(self.key(scopes, resources))") {
             ZitadelServiceTokenSource(
                 client: client, services: services, sealer: sealer, scopes: scopes, resources: resources,
                 grant: grant, id: id, proof: proof, revocations: revocations)

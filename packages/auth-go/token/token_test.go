@@ -101,6 +101,12 @@ func TestAssertionAndRevoke(t *testing.T) {
 	if _, err := a.tokens.Assertion("", signer); !errors.Is(err, failure.CodeConfigInvalid) {
 		t.Fatal(err)
 	}
+	again, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	second, _ := jose.FromCryptoSigner(again, jose.ES256, "k")
+	other, err := a.tokens.Assertion("robot", second)
+	if err != nil || get(t, other) == get(t, s) {
+		t.Fatal("a token of another key was reused", err)
+	}
 	refresh, _ := credential.NewRefreshToken("r")
 	if err := a.tokens.Revoke(t.Context(), refresh); err != nil || len(a.issuer.Revoked()) != 1 {
 		t.Fatal(err)

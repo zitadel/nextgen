@@ -503,3 +503,12 @@ describe("a revoked service token", () => {
     await expect(cache.get(stored)).resolves.toBe("");
   });
 });
+
+describe("AnAssertionTokenBelongsToItsSigner", () => {
+  it("asks again for another key under the same names", async () => {
+    const { auth, tokenCalls } = await setup();
+    await auth.tokens.assertion("robot" as never, await fakeSigner()).token();
+    await auth.tokens.assertion("robot" as never, await fakeSigner()).token();
+    expect(tokenCalls()).toHaveLength(2);
+  });
+});
