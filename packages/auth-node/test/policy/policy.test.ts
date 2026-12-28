@@ -8,7 +8,6 @@ import {
   scopes,
   type ZitadelPolicy,
 } from "../../src/policy/policy.ts";
-import { vectorFile, ran } from "../__fixtures__/vectors.ts";
 
 describe("RuleWritesTheVisibility", () => {
   it("writes the wire form", async () => {
@@ -59,7 +58,246 @@ type VectorCase = {
   readonly meta: unknown;
 };
 
-const vectors = vectorFile("policy") as { readonly cases: readonly VectorCase[] };
+const vectors = {
+  description:
+    "What the policy helpers put in _meta. Each helper case must equal create with the same fields.",
+  cases: [
+    {
+      name: "roles",
+      helper: {
+        roles: ["admin"],
+      },
+      meta: {
+        "com.zitadel/access": {
+          roles: ["admin"],
+        },
+      },
+    },
+    {
+      name: "scopes",
+      helper: {
+        scopes: ["todos:read", "todos:write"],
+      },
+      meta: {
+        "com.zitadel/access": {
+          scopes: ["todos:read", "todos:write"],
+        },
+      },
+    },
+    {
+      name: "coaz with arg",
+      helper: {
+        coaz: [
+          "can_delete",
+          "list",
+          {
+            arg: "listId",
+          },
+        ],
+      },
+      meta: {
+        "net.openid.authzen/coaz-mcp": {
+          evaluation: {
+            subject: {
+              type: "identity",
+              id: "$token.sub",
+            },
+            action: {
+              name: "can_delete",
+            },
+            resource: {
+              type: "list",
+              id: "$params.arguments.listId",
+            },
+          },
+        },
+      },
+    },
+    {
+      name: "coaz with a literal ID",
+      helper: {
+        coaz: ["can_read", "list", "groceries"],
+      },
+      meta: {
+        "net.openid.authzen/coaz-mcp": {
+          evaluation: {
+            subject: {
+              type: "identity",
+              id: "$token.sub",
+            },
+            action: {
+              name: "can_read",
+            },
+            resource: {
+              type: "list",
+              id: "groceries",
+            },
+          },
+        },
+      },
+    },
+    {
+      name: "create with roles and coaz",
+      create: {
+        roles: ["admin"],
+        coaz: [
+          {
+            action: "can_delete",
+            resource: {
+              type: "list",
+              id: {
+                arg: "listId",
+              },
+            },
+          },
+        ],
+      },
+      meta: {
+        "com.zitadel/access": {
+          roles: ["admin"],
+        },
+        "net.openid.authzen/coaz-mcp": {
+          evaluation: {
+            subject: {
+              type: "identity",
+              id: "$token.sub",
+            },
+            action: {
+              name: "can_delete",
+            },
+            resource: {
+              type: "list",
+              id: "$params.arguments.listId",
+            },
+          },
+        },
+      },
+    },
+    {
+      name: "create with context",
+      create: {
+        coaz: [
+          {
+            action: "can_delete",
+            resource: {
+              type: "list",
+              id: {
+                arg: "listId",
+              },
+            },
+            context: {
+              reason: "cleanup",
+            },
+          },
+        ],
+      },
+      meta: {
+        "net.openid.authzen/coaz-mcp": {
+          evaluation: {
+            subject: {
+              type: "identity",
+              id: "$token.sub",
+            },
+            action: {
+              name: "can_delete",
+            },
+            resource: {
+              type: "list",
+              id: "$params.arguments.listId",
+            },
+            context: {
+              reason: "cleanup",
+            },
+          },
+        },
+      },
+    },
+    {
+      name: "create public",
+      create: {
+        public: true,
+      },
+      meta: {
+        "com.zitadel/access": {
+          public: true,
+        },
+      },
+    },
+    {
+      name: "create with callers and visibility",
+      create: {
+        scopes: ["a"],
+        callers: ["user"],
+        visibleToEveryone: true,
+      },
+      meta: {
+        "com.zitadel/access": {
+          scopes: ["a"],
+          callers: ["user"],
+          visibleToEveryone: true,
+        },
+      },
+    },
+    {
+      name: "create with two questions",
+      create: {
+        coaz: [
+          {
+            action: "can_read",
+            resource: {
+              type: "list",
+              id: {
+                arg: "listId",
+              },
+            },
+          },
+          {
+            action: "can_delete",
+            resource: {
+              type: "list",
+              id: {
+                arg: "listId",
+              },
+            },
+          },
+        ],
+      },
+      meta: {
+        "net.openid.authzen/coaz-mcp": {
+          subject: {
+            type: "identity",
+            id: "$token.sub",
+          },
+          evaluations: [
+            {
+              action: {
+                name: "can_read",
+              },
+              resource: {
+                type: "list",
+                id: "$params.arguments.listId",
+              },
+            },
+            {
+              action: {
+                name: "can_delete",
+              },
+              resource: {
+                type: "list",
+                id: "$params.arguments.listId",
+              },
+            },
+          ],
+        },
+      },
+    },
+    {
+      name: "create with nothing",
+      create: {},
+      meta: {},
+    },
+  ],
+} as { readonly cases: readonly VectorCase[] };
 
 // The vectors write an argument as {"arg": name}, which is what arg(name) returns.
 const plain = (value: unknown): unknown => {
@@ -106,17 +344,14 @@ const fieldsOf: Readonly<Record<string, (args: unknown[]) => Partial<ZitadelPoli
 };
 
 describe("PolicyVectors", () => {
-  it.each(vectors.cases)(
-    "$name",
-    ran(vectors.cases, (vector) => {
-      if (vector.helper === undefined) {
-        expect(create(toPolicy(plain(vector.create)))).toEqual(vector.meta);
-        return;
-      }
-      const [name, args] = Object.entries(vector.helper)[0] ?? [];
-      const values = plain(args) as unknown[];
-      expect(helpers[name ?? ""]?.(...values)).toEqual(vector.meta);
-      expect(create(fieldsOf[name ?? ""]?.(values) ?? {})).toEqual(vector.meta);
-    }),
-  );
+  it.each(vectors.cases)("$name", (vector) => {
+    if (vector.helper === undefined) {
+      expect(create(toPolicy(plain(vector.create)))).toEqual(vector.meta);
+      return;
+    }
+    const [name, args] = Object.entries(vector.helper)[0] ?? [];
+    const values = plain(args) as unknown[];
+    expect(helpers[name ?? ""]?.(...values)).toEqual(vector.meta);
+    expect(create(fieldsOf[name ?? ""]?.(values) ?? {})).toEqual(vector.meta);
+  });
 });

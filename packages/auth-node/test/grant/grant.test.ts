@@ -20,7 +20,6 @@ import { ZitadelAccessToken } from "../../src/credential/token.ts";
 import { ZitadelDPoPSender } from "../../src/proof/dpop.ts";
 import { fakeSigner } from "../../src/testkit/fakes.ts";
 import { ZitadelFakeIssuer } from "../../src/testkit/issuer.ts";
-import { vectorFile as vectors, ran } from "../__fixtures__/vectors.ts";
 
 async function setup() {
   const issuer = await ZitadelFakeIssuer.create();
@@ -298,21 +297,70 @@ describe("RenewTwoAPIsWithOneUseRefreshTokens", () => {
   });
 });
 
-const refreshes = vectors<{ cases: Case[] }>("refresh").cases;
+const refreshes = (
+  {
+    cases: [
+      {
+        name: "renewed",
+        status: 200,
+        body: {
+          access_token: "new",
+          token_type: "Bearer",
+          expires_in: 3600,
+          refresh_token: "r2",
+        },
+        error: null,
+      },
+      {
+        name: "invalid grant",
+        status: 400,
+        body: {
+          error: "invalid_grant",
+        },
+        error: "renewal_refused",
+      },
+      {
+        name: "invalid request",
+        status: 400,
+        body: {
+          error: "invalid_request",
+        },
+        error: "renewal_refused",
+      },
+      {
+        name: "invalid client",
+        status: 401,
+        body: {
+          error: "invalid_client",
+        },
+        error: "server_refused",
+      },
+      {
+        name: "server error",
+        status: 500,
+        body: {},
+        error: "server_unavailable",
+      },
+      {
+        name: "too many requests",
+        status: 429,
+        body: {},
+        error: "server_unavailable",
+      },
+    ],
+  } as { cases: Case[] }
+).cases;
 
 describe("RefreshVectors", () => {
-  it.each(refreshes)(
-    "$name",
-    ran(refreshes, async (one) => {
-      const { issuer, renewer, set } = await setup();
-      issuer.answers.set("/token", () => Response.json(one.body, { status: one.status }));
-      const code = await renewer.renew(set).then(
-        () => null,
-        (error: { code: string }) => error.code,
-      );
-      expect(code).toBe(one.error);
-    }),
-  );
+  it.each(refreshes)("$name", async (one) => {
+    const { issuer, renewer, set } = await setup();
+    issuer.answers.set("/token", () => Response.json(one.body, { status: one.status }));
+    const code = await renewer.renew(set).then(
+      () => null,
+      (error: { code: string }) => error.code,
+    );
+    expect(code).toBe(one.error);
+  });
 });
 
 async function dpopClient(
