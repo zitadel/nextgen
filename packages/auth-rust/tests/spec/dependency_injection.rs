@@ -82,10 +82,8 @@ impl ZitadelCache for Failing {
 }
 
 #[tokio::test]
-async fn an_outage_of_the_cache_of_the_application_is_reported() {
+async fn an_outage_of_the_cache_of_the_application_does_not_stop_the_start() {
     let app = app_with("zitadel", |builder| builder.cache(Failing)).await;
 
-    let error = app.auth.ready().await.unwrap_err();
-
-    assert!(error.is_temporary(), "{error}");
+    app.auth.ready().await.unwrap();
 }
