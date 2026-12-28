@@ -67,7 +67,10 @@ type operation struct {
 	longBody      bool
 	returnsSecret bool
 	takesSecret   bool
-	appPlane      bool
+	// shownBody are the body's top-level properties a question shows on an
+	// operation that takes a secret; nil hides the whole body.
+	shownBody []string
+	appPlane  bool
 	// platformOf is, for one of the platform's own operations generated from
 	// a project operation (x-zitadel-platform-of), that operation's ID. The
 	// API serves and authorizes the platform's as that one, so a
@@ -241,6 +244,7 @@ func readCatalog(r io.Reader) (*catalog, error) {
 			}
 			op.bodyPages = c.bodyHas(op, pageToken)
 			op.longBody = slices.ContainsFunc(longFields, func(field string) bool { return c.bodyHas(op, field) })
+			op.shownBody = c.shownBodyOf(op)
 			op.answers = c.answerOf(declared.Responses, doc.Components.Responses)
 			if declared.Lists != "" {
 				listed, err := c.listedBy(op, declared.Lists, declared.Responses, doc.Components.Responses)
@@ -336,16 +340,49 @@ var longFields = []string{"targets", "scopes", "connection"}
 // bodyHas reports whether an operation's JSON body declares a property, on
 // the body's own schema or the component schema it refers to.
 func (c *catalog) bodyHas(op operation, property string) bool {
+	_, found := c.bodyProperties(op)[property]
+	return found
+}
+
+// bodyProperties are the top-level properties an operation's JSON body
+// declares, on the body's own schema or the component schema it refers to.
+func (c *catalog) bodyProperties(op operation) map[string]any {
 	if op.body == nil {
-		return false
+		return nil
 	}
 	schema, _ := op.body.schema.(map[string]any)
 	if ref, ok := schema["$ref"].(string); ok {
 		schema, _ = c.schemas[strings.TrimPrefix(ref, schemaRefPrefix)].(map[string]any)
 	}
 	properties, _ := schema["properties"].(map[string]any)
-	_, found := properties[property]
-	return found
+	return properties
+}
+
+// shownBodyOf is what a question shows of the body of an operation that takes
+// a secret: the top-level properties beside the ones the body marks
+// writeOnly, sorted. It is nil, and the question hides the whole body, when
+// the body marks none, since nothing then says where the secret is.
+func (c *catalog) shownBodyOf(op operation) []string {
+	if !op.takesSecret {
+		return nil
+	}
+	var shown []string
+	writeOnly := false
+	for name, property := range c.bodyProperties(op) {
+		// resolve swaps a property for the schema its $ref names, which drops
+		// a writeOnly written beside the $ref.
+		own, _ := property.(map[string]any)
+		if own["writeOnly"] == true || c.resolve(property)["writeOnly"] == true {
+			writeOnly = true
+			continue
+		}
+		shown = append(shown, name)
+	}
+	if !writeOnly {
+		return nil
+	}
+	slices.Sort(shown)
+	return shown
 }
 
 // listedBy is the answer of an operation that marks, in x-zitadel-lists, the

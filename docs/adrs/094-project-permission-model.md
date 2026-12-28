@@ -440,7 +440,11 @@ What this opens to a person, a PAT and a machine identity, each at its gate:
   Origins and deployments keep `admin`. A scope that reaches an operation
   marked `x-zitadel-takes-secret` is never remembered by a consent, the tool
   says what its body holds, and the question before a destructive call
-  leaves that body out.
+  leaves that body out. **Amended 2026-12-28:** where the body marks the
+  field that holds the secret `writeOnly`, the question shows the body's
+  other declared fields and hides that field and any key the body does not
+  declare. A body that marks no such field is still left out whole. No
+  operation marks one yet.
   `createProjectClaim`, `getProjectClaimStatus` and `queryProjects` stay with
   the project secret: a claim is bound to the secret that started it, and
   `listMyProjects` is a person's list of projects.

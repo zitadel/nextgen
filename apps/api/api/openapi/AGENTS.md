@@ -212,6 +212,8 @@ no command answers to.
   says so with `x-zitadel-returns-secret: true`.
 - The MCP endpoint's tool for it tells the agent that the answer holds a
   credential ([ADR 092 §4](../../../../docs/adrs/092-mcp-server.md#4-the-spec-says-what-may-be-a-tool)).
+- On an operation marked `x-zitadel-takes-secret`, mark every body field holding a secret `writeOnly: true`:
+  once one is, the MCP question shows the other declared fields (`TestCatalogShowsOnlyTheBodyBesideASecret`).
 
 ## Answers that list resources — `x-zitadel-lists`
 
