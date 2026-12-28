@@ -187,7 +187,7 @@ final class ZitadelAuth
         $source ??= new ZitadelCookieSession($sealer, $config->lifetime, $options->clock, $secure);
         $renewer = new ZitadelTokenRenewer($this->tokenClient, $sealer, $this->services);
         $this->webSessions = new ZitadelSessions($source, $renewer, $options->clock, $this->loginRoute());
-        $this->webTokens = new ZitadelTokens($renewer, $this->tokenClient, $this->discovery, $this->services, $config->secrets, $this->proofSender, $options->dialect);
+        $this->webTokens = new ZitadelTokens($renewer, $this->tokenClient, $this->discovery, $this->services, $config->secrets, $this->proofSender, $options->dialect, $config->clientId);
         $this->webLogin = new ZitadelLogin(
             $config,
             $this->services,

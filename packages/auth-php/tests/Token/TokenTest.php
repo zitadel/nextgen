@@ -291,6 +291,23 @@ final class TokenTest extends AuthTestCase
             $t->auth()->tokens->revoke(new ZitadelRefreshToken('r'));
             self::assertSame('r', $t->issuer->lastForm()['token'] ?? null);
         }];
+        yield 'revoke names an access token' => [static function (self $t): void {
+            $t->auth()->tokens->revoke(new ZitadelAccessToken('a'));
+            self::assertSame('access_token', $t->issuer->lastForm()['token_type_hint'] ?? null);
+        }];
+        yield 'a service of the application needs no credential' => [static function (self $t): void {
+            $t->issuer->answer('/token', ['access_token' => 'a', 'token_type' => 'Bearer']);
+            $t->auth()->tokens->service(projects: [new ZitadelProjectId('42')])->token();
+            self::assertSame('urn:zitadel:iam:user:resourceowner urn:zitadel:iam:org:projects:roles urn:zitadel:iam:org:project:id:42:aud', $t->issuer->lastForm()['scope'] ?? null);
+        }];
+        yield 'the token of a credential is not cached' => [static function (self $t): void {
+            $tokens = $t->auth()->tokens;
+            $credential = new ZitadelSecretCredential(new ZitadelClientId('job'), new ZitadelSecret('s'));
+            $t->issuer->answer('/token', ['access_token' => 'a', 'token_type' => 'Bearer', 'expires_in' => 100]);
+            $tokens->service($credential)->token();
+            $t->issuer->answer('/token', ['access_token' => 'b', 'token_type' => 'Bearer', 'expires_in' => 100]);
+            self::assertSame('b', $tokens->service($credential)->token()->reveal());
+        }];
         yield 'a service with its credential' => [static function (self $t): void {
             $tokens = $t->auth()->tokens;
             $t->issuer->answer('/token', ['access_token' => 'a', 'token_type' => 'Bearer']);
