@@ -129,7 +129,7 @@ internal static partial class ZitadelCoaz
         CheckValues(evaluation);
     }
 
-    // A whole number up to 2^53-1 is the same ID for every reader of the message.
+    /// <summary>A whole number up to 2^53-1 is the same ID for every reader of the message.</summary>
     private static string Number(JsonValue value)
     {
         var number = double.Parse(value.ToJsonString(), NumberStyles.Float, CultureInfo.InvariantCulture);

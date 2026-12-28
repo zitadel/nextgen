@@ -52,10 +52,21 @@ public class AspNetCoreTest
         Assert.Equal("user-1", await allowed.Content.ReadAsStringAsync());
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task ACheckedCallerStays(bool stacked)
+    [Fact]
+    public async Task RefusesStackedGuardsThatFindDifferentCallers()
+    {
+        var (status, _) = await TokenNextToSessionAsync(stacked: true);
+        Assert.Equal(HttpStatusCode.Forbidden, status);
+    }
+
+    [Fact]
+    public async Task KeepsTheCheckedCallerBehindTheSessionMiddleware()
+    {
+        var (_, body) = await TokenNextToSessionAsync(stacked: false);
+        Assert.Equal("bob", body);
+    }
+
+    private static async Task<(HttpStatusCode Status, string Body)> TokenNextToSessionAsync(bool stacked)
     {
         var issuer = new ZitadelFakeIssuer();
         var auth = new ZitadelAuth(issuer.Config(), issuer.Options());
@@ -80,8 +91,7 @@ public class AspNetCoreTest
         request.Headers.TryAddWithoutValidation("authorization",
             $"Bearer {await issuer.TokenAsync(new() { ["sub"] = "bob", ["aud"] = "https://api.example.com" })}");
         using var response = await client.SendAsync(request);
-        if (stacked) Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
-        else Assert.Equal("bob", await response.Content.ReadAsStringAsync());
+        return (response.StatusCode, await response.Content.ReadAsStringAsync());
     }
 
     [Fact]
