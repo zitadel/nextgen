@@ -16,3 +16,5 @@ The library is not published: build it with `mvn -B install` in `packages/auth-j
 4. MCP server: `auth-mcp`, `ZitadelMcpServlet` around a servlet transport of the MCP Java SDK, with
    `contextExtractor()` on the transport builder. See `examples/mcp`.
 5. MCP client: `ZitadelMcpHttpClient.transport(client, server, owner)`.
+
+One user and client can hold 5000 unexpired proofs, set with `maxProofsPerUser`. The next proof gets 429 `proof_limit_reached`. A store of your own implements `addWithinLimit` of `ZitadelCache` in one atomic step.

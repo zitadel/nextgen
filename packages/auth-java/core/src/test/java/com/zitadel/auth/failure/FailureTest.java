@@ -33,6 +33,8 @@ class FailureTest {
             "ller is of the wrong kind, or the decider said no\",\"guard\":{\"status\":403,\"challenge\":\"insuff" +
             "icient_scope\"}},{\"code\":\"proof_invalid\",\"temporary\":false,\"httpStatus\":401,\"meaning\":\"A " +
             "DPoP proof or an HTTP signature does not match the token or the request\",\"guard\":{\"status\":401}" +
+            "},{\"code\":\"proof_limit_reached\",\"temporary\":true,\"httpStatus\":429,\"meaning\":\"One user and " +
+            "client hold too many unexpired proofs\",\"guard\":{\"status\":429,\"retryAfterSeconds\":5}" +
             "},{\"code\":\"proof_repeated\",\"temporary\":false,\"httpStatus\":401,\"meaning\":\"A proof or a mes" +
             "sage was already used\",\"guard\":{\"status\":401}},{\"code\":\"renewal_refused\",\"temporary\":fals" +
             "e,\"httpStatus\":500,\"meaning\":\"ZITADEL refused the renewal of a session. ZITADEL v4 sends invali" +

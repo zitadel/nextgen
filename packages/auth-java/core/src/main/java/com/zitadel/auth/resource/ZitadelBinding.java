@@ -75,7 +75,7 @@ public final class ZitadelBinding {
                 return new Result(headers,
                         new Refused(401, e.code(), isDpop ? e.serverError() : "invalid_token", e));
             } catch (ZitadelAuthException e) {
-                int status = e.temporary() ? 503 : 401;
+                int status = e.code() == ZitadelErrorCode.PROOF_LIMIT_REACHED ? 429 : e.temporary() ? 503 : 401;
                 return new Result(headers, new Refused(status, e.code(),
                         isDpop && e.serverError() != null ? e.serverError() : "invalid_token", e));
             }

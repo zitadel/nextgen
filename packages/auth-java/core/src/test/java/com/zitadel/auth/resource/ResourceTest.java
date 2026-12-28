@@ -1,5 +1,7 @@
 package com.zitadel.auth.resource;
 
+import com.zitadel.auth.port.ZitadelQuota;
+import com.zitadel.auth.port.ZitadelAddOutcome;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.zitadel.auth.TestKeys;
@@ -375,8 +377,13 @@ class ResourceTest {
         final String unbound;
 
         DPoPApp(boolean allowBearer, ZitadelSealer nonce, boolean checks, List<ZitadelScope> scopes) {
+            this(allowBearer, nonce, checks, scopes, null);
+        }
+
+        DPoPApp(boolean allowBearer, ZitadelSealer nonce, boolean checks, List<ZitadelScope> scopes,
+                Integer maxProofsPerUser) {
             var checker = new ZitadelDPoPChecker(new ZitadelReplayGuard(new ZitadelMemoryCache(1000, clock)), null,
-                    null, nonce, allowBearer, clock);
+                    null, nonce, allowBearer, clock, maxProofsPerUser);
             resource = resource(v -> {
                 v.proofs = checks ? List.of(checker) : null;
                 v.scopes = scopes;
@@ -441,6 +448,16 @@ class ResourceTest {
         }
 
         @Test
+        void answers429ToAUserWithTooManyUnexpiredProofs() {
+            var app = new DPoPApp(false, null, true, null, 1);
+            app.send("DPoP", app.token, ORDERS);
+            var response = ((ZitadelRefuse) app.send("DPoP", app.token, ORDERS)).toResponse();
+            assertEquals(429, response.status());
+            assertEquals("5", response.header("retry-after"));
+            assertNull(response.header("www-authenticate"));
+        }
+
+        @Test
         void refusesATokenThatIsBoundToACertificateWhereOnlyDPoPIsChecked() {
             var app = new DPoPApp(true);
             var bound = token(Map.of("cnf", Map.of("x5t#S256", "x")));
@@ -479,6 +496,11 @@ class ResourceTest {
 
                 @Override
                 public boolean addIfAbsent(String key, long lifeSeconds) {
+                    throw new IllegalStateException("down");
+                }
+
+                @Override
+                public ZitadelAddOutcome addWithinLimit(String key, long lifeSeconds, ZitadelQuota quota) {
                     throw new IllegalStateException("down");
                 }
             };
