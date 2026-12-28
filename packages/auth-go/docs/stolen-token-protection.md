@@ -52,7 +52,7 @@ By default a token must come with a proof. These options change the checker:
 
 ### Limit for each user
 
-The API remembers each proof until it is too old to be used again. One user and client, by the `sub` and `client_id` of the token, can hold as many of them as `proof.WithMaxProofsPerUser` sets. A token without `sub` counts against its key. Only a proof that passes every other check counts.
+The API remembers each proof until it is too old to be used again. One user and client of one issuer, by the `iss`, `sub` and `client_id` of the token, can hold as many of them as `proof.WithMaxProofsPerUser` sets. A token without `sub` counts against its key. Only a proof that passes every other check counts.
 
 A new proof over the limit gets status 429 with the error `proof_limit_reached`. Other users are not affected, and a used proof is still refused as `proof_repeated`. The API never forgets a proof early to make room. Room is free again when a proof expires.
 

@@ -561,6 +561,63 @@ class DpopTest {
             one.check(bound(sender, null), claims("alice", "cli"));
         }
 
+        private ZitadelClaims issued(String issuer, ZitadelClaims claims) {
+            var all = new LinkedHashMap<String, Object>();
+            for (var name : new String[] {"cnf", "sub", "client_id"}) {
+                if (claims.get(name) != null) {
+                    all.put(name, claims.get(name));
+                }
+            }
+            all.put("iss", issuer);
+            return new ZitadelClaims(all);
+        }
+
+        @Test
+        void keepsASeparateLimitForEachIssuer() {
+            var one = limited(1, clock);
+            for (var user : java.util.List.of(claims("alice", "web"), boundTo(sender))) {
+                var first = issued("https://a.example", user);
+                one.check(bound(sender, null), first);
+                var error = assertThrows(ZitadelAuthException.class, () -> one.check(bound(sender, null), first));
+                assertEquals(ZitadelErrorCode.PROOF_LIMIT_REACHED, error.code());
+                one.check(bound(sender, null), issued("https://b.example", user));
+            }
+        }
+
+        @Test
+        void storesOnlyTheHashOfTheOwner() throws java.security.GeneralSecurityException {
+            var owners = new java.util.ArrayList<String>();
+            var cache = new ZitadelCache() {
+                @Override
+                public String get(String key) {
+                    return null;
+                }
+
+                @Override
+                public void put(String key, String value, long lifeSeconds) {
+                }
+
+                @Override
+                public boolean addIfAbsent(String key, long lifeSeconds) {
+                    return true;
+                }
+
+                @Override
+                public ZitadelAddOutcome addWithinLimit(String key, long lifeSeconds, ZitadelQuota quota) {
+                    owners.add(quota.owner());
+                    return ZitadelAddOutcome.ADDED;
+                }
+            };
+            var one = new ZitadelDPoPChecker(new ZitadelReplayGuard(cache), null, null, null, false, clock, 1);
+            one.check(bound(sender, null), issued("https://a.example/<é>&\"",
+                    claims("<a>&/é\u2028\b\001\"\\", "")));
+            var raw = "[\"sub\",\"https://a.example/<é>&\\\"\",\"<a>&/é\u2028\\b\\u0001\\\"\\\\\",\"\"]";
+            var sum = java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(raw.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            assertEquals(java.util.List.of("zitadel:replay:owner:"
+                    + java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(sum)), owners);
+        }
+
         @Test
         void countsTokensWithoutASubjectAgainstTheirKey() {
             var one = limited(1, clock);

@@ -401,6 +401,11 @@ mod a_user_holds_a_limited_number_of_proofs {
         claims.into()
     }
 
+    fn issued(issuer: &str, mut claims: ZitadelClaims) -> ZitadelClaims {
+        claims.set("iss", issuer.into());
+        claims
+    }
+
     fn limited(clock: &Arc<ZitadelFixedClock>) -> ZitadelDPoPChecker {
         checker(clock).max_proofs_per_user(1).unwrap()
     }
@@ -431,6 +436,21 @@ mod a_user_holds_a_limited_number_of_proofs {
         assert_eq!(check(&one, &sender, &bob).await, "ok");
         let cli = user(&sender, "alice", "cli");
         assert_eq!(check(&one, &sender, &cli).await, "ok");
+    }
+
+    #[tokio::test]
+    async fn keeps_a_separate_limit_for_each_issuer() {
+        let now = clock();
+        let sender = sender(&now);
+        let one = limited(&now);
+        let without_subject = bound_to(sender.thumbprint().as_str());
+        for claims in [user(&sender, "alice", "web"), without_subject] {
+            let first = issued("https://a.example", claims.clone());
+            let other = issued("https://b.example", claims);
+            assert_eq!(check(&one, &sender, &first).await, "ok");
+            assert_eq!(check(&one, &sender, &first).await, "proof_limit_reached");
+            assert_eq!(check(&one, &sender, &other).await, "ok");
+        }
     }
 
     #[tokio::test]
@@ -514,9 +534,13 @@ mod a_user_holds_a_limited_number_of_proofs {
         let owners = Arc::new(Owners::default());
         let guard = ZitadelReplayGuard::new(owners.clone());
         let check_owner = ZitadelDPoPChecker::new(guard, now.clone());
-        let claims = user(&sender, "<a>&/é\u{2028}\u{8}\u{1}\"\\", "");
+        let claims = issued(
+            "https://a.example/<é>&\"",
+            user(&sender, "<a>&/é\u{2028}\u{8}\u{1}\"\\", ""),
+        );
         assert_eq!(check(&check_owner, &sender, &claims).await, "ok");
-        let raw = "[\"sub\",\"<a>&/é\u{2028}\\b\\u0001\\\"\\\\\",\"\"]";
+        let raw =
+            "[\"sub\",\"https://a.example/<é>&\\\"\",\"<a>&/é\u{2028}\\b\\u0001\\\"\\\\\",\"\"]";
         let hashed = encode(&sha256(raw.as_bytes()));
         assert_eq!(
             *owners.0.lock().unwrap(),
