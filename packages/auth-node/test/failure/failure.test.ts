@@ -118,6 +118,16 @@ const { codes } = {
       },
     },
     {
+      code: "proof_limit_reached",
+      temporary: true,
+      httpStatus: 429,
+      meaning: "One user and client hold too many unexpired proofs",
+      guard: {
+        status: 429,
+        retryAfterSeconds: 5,
+      },
+    },
+    {
       code: "proof_repeated",
       temporary: false,
       httpStatus: 401,
@@ -317,7 +327,7 @@ describe("ErrorMessageHidesServerDescription", () => {
 
 describe("Codes", () => {
   it("lists the twenty codes of the contract", () => {
-    expect(new Set(Object.values(ZitadelErrorCode)).size).toBe(20);
+    expect(new Set(Object.values(ZitadelErrorCode)).size).toBe(21);
     expect(Object.isFrozen(ZitadelErrorCode)).toBe(true);
   });
 
@@ -335,6 +345,7 @@ describe("Codes", () => {
     ["config_invalid", 500, false],
     ["server_refused", 502, false],
     ["try_again", 503, true],
+    ["proof_limit_reached", 429, true],
     ["store_unavailable", 503, true],
   ] as const)("gives %s the status %i", (code, status, temporary) => {
     const error = new ZitadelAuthError(code, {} as never);

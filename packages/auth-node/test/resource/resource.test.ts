@@ -389,9 +389,18 @@ describe("DPoP", () => {
     );
   });
 
+  it("answers 429 to a user with too many unexpired proofs", async () => {
+    const app = await dpopApp({ maxProofsPerUser: 1 });
+    await app.send("DPoP", app.token, orders);
+    const response = await app.send("DPoP", app.token, orders);
+    expect(response.status).toBe(429);
+    expect(response.headers.get("retry-after")).toBe("5");
+    expect(response.headers.get("www-authenticate")).toBeNull();
+  });
+
   it("answers 503 when the check cannot be done", async () => {
     const cache = new ZitadelMemoryCache();
-    cache.addIfAbsent = () => Promise.reject(new Error("down"));
+    cache.addWithinLimit = () => Promise.reject(new Error("down"));
     const down = new ZitadelDPoPChecker(new ZitadelReplayGuard(cache));
     const app = await dpopApp({}, { proofs: [down] }, false);
     const sender = new ZitadelDPoPSender(await fakeSigner());

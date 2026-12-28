@@ -691,10 +691,56 @@ describe("AProofWorksOnce", () => {
 
   it("fails closed with a cache that fails", async () => {
     const cache = new ZitadelMemoryCache();
-    cache.addIfAbsent = () => Promise.reject(new Error("down"));
+    cache.addWithinLimit = () => Promise.reject(new Error("down"));
     const down = new ZitadelDPoPChecker(new ZitadelReplayGuard(cache));
     const error = await refusal(down.check(await proven(), claims));
     expect(error.code).toBe("store_unavailable");
+  });
+});
+
+describe("AUserHoldsALimitedNumberOfProofs", () => {
+  const alice = { ...claims, sub: "alice", client_id: "web" };
+
+  it("refuses the next proof of that user and client only", async () => {
+    const one = checker(system, { maxProofsPerUser: 1 });
+    const used = await proven();
+    await one.check(used, alice);
+    const error = await refusal(one.check(await proven(), alice));
+    expect([error.code, error.httpStatus]).toEqual(["proof_limit_reached", 429]);
+    expect((await refusal(one.check(used, alice))).code).toBe("proof_repeated");
+    await expect(one.check(await proven(), { ...alice, sub: "bob" })).resolves.toBeInstanceOf(
+      Headers,
+    );
+    await expect(one.check(await proven(), { ...alice, client_id: "cli" })).resolves.toBeInstanceOf(
+      Headers,
+    );
+  });
+
+  it("counts tokens without a subject against their key", async () => {
+    const one = checker(system, { maxProofsPerUser: 1 });
+    await one.check(await proven(), claims);
+    expect((await refusal(one.check(await proven(), claims))).code).toBe("proof_limit_reached");
+    await expect(one.check(await proven(), alice)).resolves.toBeInstanceOf(Headers);
+  });
+
+  it("does not count a refused proof", async () => {
+    const one = checker(system, { maxProofsPerUser: 1 });
+    await refusal(one.check(new Request(await proven(), { method: "PUT" }), alice));
+    await expect(one.check(await proven(), alice)).resolves.toBeInstanceOf(Headers);
+  });
+
+  it("frees room when a proof expires", async () => {
+    let seconds = 1_700_000_000;
+    const clock = { now: () => new Date(seconds * 1000) };
+    const one = checker(clock, { maxProofsPerUser: 1 });
+    await one.check(await proven(clock), alice);
+    seconds += 301;
+    await expect(one.check(await proven(clock), alice)).resolves.toBeInstanceOf(Headers);
+  });
+
+  it("holds 5000 proofs by default", () => {
+    expect(checker().maxProofsPerUser).toBe(5000);
+    expect(checker(system, { maxProofsPerUser: 7 }).maxProofsPerUser).toBe(7);
   });
 });
 
@@ -776,6 +822,11 @@ describe("DPoPConfiguration", () => {
     ["a shared secret", { algorithms: ["HS256"] }],
     ["no algorithm", { algorithms: [] }],
     ["no sealer", { nonce: {} as ZitadelSealer }],
+    ["a limit of no proofs", { maxProofsPerUser: 0 }],
+    ["a negative limit", { maxProofsPerUser: -1 }],
+    ["a part of a proof", { maxProofsPerUser: 1.5 }],
+    ["an endless limit", { maxProofsPerUser: Number.POSITIVE_INFINITY }],
+    ["a limit that is no number", { maxProofsPerUser: Number.NaN }],
   ])("refuses %s", (_name, options) => {
     expect(() => new ZitadelDPoPChecker(replay, options)).toThrow("config_invalid");
   });

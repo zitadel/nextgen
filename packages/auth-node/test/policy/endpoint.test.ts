@@ -2622,6 +2622,8 @@ describe("ASessionBelongsToOneCaller", () => {
         put: (key, value, life, options) =>
           key.includes("session") ? fail() : cache.put(key, value, life, options),
         addIfAbsent: (key, life, options) => cache.addIfAbsent(key, life, options),
+        addWithinLimit: (key, life, quota, options) =>
+          cache.addWithinLimit(key, life, quota, options),
       },
     });
     const gate = new ZitadelMcpEndpoint(
@@ -3186,6 +3188,15 @@ async function dpopGate(
 }
 
 describe("AToolThatNeedsDPoP", () => {
+  it("answers 429 to a user with too many unexpired proofs", async () => {
+    const { bound, call } = await dpopGate({ maxProofsPerUser: 1 });
+    await call("DPoP", bound, "plain");
+    const answer = await call("DPoP", bound, "plain");
+    expect(answer.status).toBe(429);
+    expect(answer.headers.get("retry-after")).toBe("5");
+    expect(answer.headers.get("www-authenticate")).toBeNull();
+  });
+
   it.each<[string, string, "bound" | "bearer" | "", string, number, string, string]>([
     ["a proven call", "DPoP", "bound", "proof", 200, "caller=user-1", ""],
     ["a plain tool", "DPoP", "bound", "plain", 200, "caller=user-1", ""],

@@ -31,6 +31,7 @@ const noncePurpose = "dpop-nonce";
 const maxWindowSeconds = 5 * 60;
 // A proof with an RSA key of 4096 bits fits.
 const maxProof = 4 * 1024;
+const defaultProofsPerUser = 5000;
 const defaultAlgorithms: readonly string[] = ["RS256", "PS256", "ES256", "ES384", "EdDSA"];
 const privateMembers = ["d", "p", "q", "dp", "dq", "qi", "oth", "k"];
 // The members of a public key, per key type.
@@ -284,6 +285,16 @@ function jkt(claims: ZitadelClaims): string | undefined {
 }
 
 /**
+ * The owner of a proof: one user and client. A token without `sub` counts
+ * against its key, so that such tokens do not share one limit.
+ */
+function proofOwner(claims: ZitadelClaims, thumbprint: string): string {
+  const { sub, client_id: client } = claims;
+  const user = typeof sub === "string" && sub !== "" ? ["sub", sub] : ["jkt", thumbprint];
+  return JSON.stringify([...user, typeof client === "string" ? client : null]);
+}
+
+/**
  * Checks DPoP proofs (RFC 9449 4.3). A request must come with the `DPoP` scheme,
  * and its token must be bound to the key of the proof.
  *
@@ -303,6 +314,10 @@ export class ZitadelDPoPChecker implements ZitadelProofChecker {
    * Tokens that are bound to no key pass with `Bearer`.
    */
   readonly allowBearer: boolean;
+  /**
+   * The most unexpired proofs that one user and client can hold.
+   */
+  readonly maxProofsPerUser: number;
   readonly #replay: ZitadelReplayGuard;
   readonly #clock: ZitadelClock;
   readonly #window: number;
@@ -318,6 +333,9 @@ export class ZitadelDPoPChecker implements ZitadelProofChecker {
    * makes it, so servers need no shared state for it.
    * @param options.allowBearer also accepts tokens that are bound to no key,
    * sent with `Bearer`. A bound token is never accepted with `Bearer`.
+   * @param options.maxProofsPerUser the most unexpired proofs that one user and
+   * client can hold, by the `sub` and `client_id` of the token. A token without
+   * `sub` counts against its key. The default is 5000.
    * @throws ZitadelAuthError `config_invalid`
    */
   constructor(
@@ -328,6 +346,7 @@ export class ZitadelDPoPChecker implements ZitadelProofChecker {
       readonly nonce?: ZitadelSealer | undefined;
       readonly allowBearer?: boolean | undefined;
       readonly clock?: ZitadelClock | undefined;
+      readonly maxProofsPerUser?: number | undefined;
     } = {},
   ) {
     const fail = (field: string) => new ZitadelAuthError("config_invalid", { field });
@@ -347,6 +366,11 @@ export class ZitadelDPoPChecker implements ZitadelProofChecker {
     if (algorithms.length === 0 || !algorithms.every((name) => known.includes(name))) {
       throw fail("algorithms");
     }
+    const limit = options.maxProofsPerUser ?? defaultProofsPerUser;
+    if (!(Number.isSafeInteger(limit) && limit >= 1)) {
+      throw fail("maxProofsPerUser");
+    }
+    this.maxProofsPerUser = limit;
     this.#replay = replay;
     this.#window = window;
     this.#nonce = nonce;
@@ -361,8 +385,8 @@ export class ZitadelDPoPChecker implements ZitadelProofChecker {
    *
    * @returns a `DPoP-Nonce` header when the client needs a new nonce. A refusal
    * carries it as `headers`.
-   * @throws ZitadelAuthError `proof_invalid`, `proof_repeated` or
-   * `store_unavailable`.
+   * @throws ZitadelAuthError `proof_invalid`, `proof_repeated`,
+   * `proof_limit_reached` or `store_unavailable`.
    */
   async check(
     request: Request,
@@ -435,7 +459,10 @@ export class ZitadelDPoPChecker implements ZitadelProofChecker {
       "dpop",
       `${thumbprint}.${jti}`,
       Math.ceil(iat - now + this.#window + 1),
-      options,
+      {
+        ...options,
+        quota: { owner: proofOwner(claims, thumbprint), limit: this.maxProofsPerUser },
+      },
     );
     if (!first) {
       throw refused("invalid_dpop_proof", "proof_repeated");
@@ -557,16 +584,27 @@ export function publicRequest(
 }
 
 /**
- * Why a token was not accepted. 503 means that the check could not be done.
+ * Why a token was not accepted. 503 means that the check could not be done, and
+ * 429 that the caller holds too many unexpired proofs.
  */
 export interface Refusal {
-  readonly status: 401 | 503;
+  readonly status: 401 | 429 | 503;
   /**
    * The error of the challenge.
    */
   readonly name: string;
   readonly code: ZitadelErrorCode;
   readonly cause?: unknown;
+}
+
+/**
+ * The HTTP status of a refused proof.
+ */
+function refusalStatus(code: ZitadelErrorCode): Refusal["status"] {
+  if (code === "proof_limit_reached") {
+    return 429;
+  }
+  return code === "store_unavailable" || code === "server_unavailable" ? 503 : 401;
 }
 
 /**
@@ -616,7 +654,7 @@ export async function checkBinding(
       return {
         headers,
         refusal: {
-          status: code === "store_unavailable" || code === "server_unavailable" ? 503 : 401,
+          status: refusalStatus(code),
           name: (scheme === "DPoP" && known?.serverError) || "invalid_token",
           code,
           cause,

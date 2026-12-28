@@ -209,7 +209,7 @@ export class ZitadelProtectedResource {
       proofs,
     );
     if (refused !== undefined) {
-      return refused.status === 503
+      return refused.status !== 401
         ? refusal(refused.cause, problemDetails)
         : rejected(refused.code, refused.name, headers, refused.cause);
     }
