@@ -147,7 +147,7 @@ public final class ZitadelMcpClient: Sendable {
     public init(_ auth: ZitadelAuth, _ options: ZitadelMcpClientOptions = ZitadelMcpClientOptions()) throws {
         let redirectURL = options.redirectURL ?? auth.config.redirectURL
         guard let redirectURL, let url = ZitadelURL(redirectURL),
-            url.scheme == "https" || url.isLoopback
+            url.scheme == "https" || url.isLoopback, !redirectURL.contains("#")
         else { throw ZitadelAuthError.config("redirectUrl") }
         if let registrations = options.registrations, registrations.isEmpty {
             throw ZitadelAuthError.config("registrations")
