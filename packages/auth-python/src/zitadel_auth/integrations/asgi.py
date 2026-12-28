@@ -9,7 +9,7 @@ from typing import Any
 from urllib.parse import quote
 
 from zitadel_auth.auth import ZitadelAuth
-from zitadel_auth.guard.guard import ZitadelGuard
+from zitadel_auth.guard.guard import ZitadelGuard, unwritten
 from zitadel_auth.integrations.common import (
     MAX_BODY,
     ZitadelChecked,
@@ -119,6 +119,12 @@ class ZitadelAsgiMiddleware:
                     (n, v)
                     for n, v in message.get("headers", [])
                     if n.lower() != b"cache-control" or b"cache-control" not in names
+                ]
+                written = [v.decode("latin-1") for n, v in kept if n.lower() == b"set-cookie"]
+                extra = [
+                    (n, v)
+                    for n, v in extra
+                    if n != b"set-cookie" or unwritten(written, [v.decode("latin-1")])
                 ]
                 message = {**message, "headers": kept + extra}
             await send(message)

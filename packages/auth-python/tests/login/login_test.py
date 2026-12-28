@@ -67,6 +67,15 @@ def test_FinishRefusals() -> None:
     auth.login.finish(callback)
     issuer.clock.advance(2)
     assert code_of(lambda: auth.login.finish(callback)) == "callback_invalid"
+    _a_token_for_another_party_is_refused()
+
+
+def _a_token_for_another_party_is_refused() -> None:
+    issuer, auth = world()
+    for azp, code in (("another", "token_invalid"), (issuer.client_id, None)):
+        issuer.claims = {**issuer.claims, "azp": azp}
+        callback = _browse(issuer, auth.login.start())
+        assert code_of(lambda callback=callback: auth.login.finish(callback)) == code
 
 
 class _Refusing:
@@ -95,9 +104,23 @@ class _Replacing:
         return answer
 
 
+class _Setting:
+    def __init__(self, name: str) -> None:
+        self.name = name
+
+    def prepare(self, request: Any) -> Any:
+        return replace(request, params=request.with_values({self.name: "mine"}))
+
+    def accept(self, answer: Any) -> Any:
+        return answer
+
+
 def test_OwnStepCannotReplaceSecurityValues() -> None:
     _, auth = world(authorize_steps=[_Replacing()])
     assert code_of(auth.login.start) == "config_invalid"
+    for name in ("scope", "request"):
+        _, auth = world(authorize_steps=[_Setting(name)])
+        assert code_of(auth.login.start) == "config_invalid", name
 
 
 def test_SecondTabStaysValid() -> None:

@@ -11,7 +11,7 @@ from django.core.exceptions import ImproperlyConfigured
 from django.http import HttpRequest, HttpResponse
 
 from zitadel_auth.auth import ZitadelAuth
-from zitadel_auth.guard.guard import ZitadelGuard
+from zitadel_auth.guard.guard import ZitadelGuard, unwritten
 from zitadel_auth.integrations.common import MAX_BODY, ZitadelWeb, build_request, check
 from zitadel_auth.port.web import Request, Response
 
@@ -90,9 +90,11 @@ def require(
                 return to_django(checked.response)
             request.zitadel = checked.context  # type: ignore[attr-defined]
             answer = view(request, *args, **kwargs)
+            written = [f"{one}=" for one in answer.cookies]
             for name, value in checked.headers:
                 if name.lower() == "set-cookie":
-                    _cookie(answer, value)
+                    if unwritten(written, [value]):
+                        _cookie(answer, value)
                 else:
                     answer[name] = value
             return answer

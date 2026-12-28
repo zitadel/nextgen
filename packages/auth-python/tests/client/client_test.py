@@ -300,7 +300,24 @@ def _listed(case: dict) -> None:
         assert raised.value.code == "server_refused" and raised.value.login_url is None
 
 
+def _a_store_of_your_own_needs_secrets() -> None:
+    class Shared:
+        put = take = get = staticmethod(lambda *args: None)
+
+    issuer = ZitadelFakeIssuer()
+    config = issuer.config(redirect_url=None, secrets=None, lifetime=None)
+    auth = ZitadelAuth(config, ZitadelAuthOptions(transport=issuer, clock=issuer.clock))
+    redirect = "https://app.example.com/callback"
+    options = ZitadelMcpClientOptions(store=Shared(), redirect_url=redirect)
+    with pytest.raises(ZitadelAuthError) as raised:
+        ZitadelMcpClient(auth, options)
+    assert (raised.value.code, raised.value.setting) == ("config_invalid", "secrets")
+    memory = ZitadelMemoryTokenStore()
+    ZitadelMcpClient(auth, ZitadelMcpClientOptions(store=memory, redirect_url=redirect))
+
+
 def test_AppClientServerVectors() -> None:
+    _a_store_of_your_own_needs_secrets()
     for case in vectors.load("app_client")["cases"]:
         _listed(case)
     for entry in vectors.load("app_client")["refused"]:
