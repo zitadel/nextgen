@@ -88,7 +88,11 @@ func NewFixedKeySet(keys ...ZitadelPublicKey) *ZitadelKeySet {
 func (s *ZitadelKeySet) Keys(ctx context.Context, keyID identifier.ZitadelKeyID, alg string) ([]ZitadelPublicKey, error) {
 	for {
 		s.mu.Lock()
-		now := s.clock()
+		// A fixed set has no clock.
+		var now time.Time
+		if !s.fixed {
+			now = s.clock()
+		}
 		if !s.fixed && len(s.keys) > 0 && now.Sub(s.fetched) >= keyCache {
 			s.keys, s.fetched, s.stale = nil, time.Time{}, false
 			if s.pending == nil {
