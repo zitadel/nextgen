@@ -75,6 +75,7 @@ class ZitadelUserSession:
         self._clock = clock
         self._unavailable = unavailable
         self.storage = _Storage()
+        self.renewal_refused = False
 
     @property
     def id(self) -> str:
@@ -165,6 +166,7 @@ class ZitadelUserSession:
             unavailable = self._unavailable
         other = ZitadelUserSession(clock=self._clock, unavailable=unavailable, **values)
         other.storage = self.storage
+        other.renewal_refused = self.renewal_refused
         return other
 
     def principal(self, dialect: ZitadelDialect) -> ZitadelPrincipal:
@@ -342,6 +344,10 @@ class ZitadelSessions:
     def _touch(
         self, session: ZitadelUserSession, updated: ZitadelUserSession
     ) -> ZitadelOpenedSession:
+        # After a refused renewal the cookie is not written: another server can have
+        # renewed it, and these are the tokens that were refused.
+        if updated.renewal_refused:
+            return ZitadelOpenedSession(updated)
         stale = self._clock.now() - updated.last_used >= 60
         if updated is session and not stale:
             return ZitadelOpenedSession(session)
@@ -405,8 +411,12 @@ class ZitadelSessions:
         # Another server can have renewed the same cookie, so the cookie is never deleted here.
         if self._clock.now() - expires >= 60:
             url = self._login_url(session.team, None)
-            return session.replace(unavailable=ZitadelAuthError("login_required", login_url=url))
-        return session.replace(unavailable=ZitadelAuthError("try_again"))
+            answer = ZitadelAuthError("login_required", login_url=url)
+        else:
+            answer = ZitadelAuthError("try_again")
+        refused = session.replace(unavailable=answer)
+        refused.renewal_refused = True
+        return refused
 
 
 __all__ = [
