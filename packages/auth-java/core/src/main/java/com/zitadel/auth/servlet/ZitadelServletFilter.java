@@ -2,6 +2,7 @@ package com.zitadel.auth.servlet;
 
 import com.zitadel.auth.auth.ZitadelAuth;
 import com.zitadel.auth.dialect.ZitadelPrincipal;
+import com.zitadel.auth.guard.ZitadelGuard;
 import com.zitadel.auth.guard.ZitadelGuardContext;
 import com.zitadel.auth.middleware.ZitadelRouteHandler;
 import com.zitadel.auth.middleware.ZitadelSessionMiddleware;
@@ -29,10 +30,12 @@ public final class ZitadelServletFilter implements Filter {
 
     private final ZitadelRouteHandler routes;
     private final ZitadelSessionMiddleware middleware;
+    private final ZitadelGuard own;
 
     public ZitadelServletFilter(ZitadelAuth auth) {
         this.routes = auth.routes();
         this.middleware = auth.middleware();
+        this.own = auth.guards().login();
     }
 
     /** The session of the request, if the caller is signed in. */
@@ -78,8 +81,12 @@ public final class ZitadelServletFilter implements Filter {
             return;
         }
         // The guard filters behind this one take the context, so that the session is opened once.
-        if (!(request.getAttribute(CONTEXT) instanceof ZitadelGuardContext earlier && earlier.approved())) {
+        ZitadelGuardContext earlier = request.getAttribute(CONTEXT) instanceof ZitadelGuardContext shared
+                && shared.approved() ? shared : null;
+        if (earlier == null) {
             request.setAttribute(CONTEXT, opened.context());
+        }
+        if (earlier == null || !earlier.approvedBy(own)) {
             request.setAttribute(SESSION, opened.session());
             request.setAttribute(PRINCIPAL, opened.principal());
         }

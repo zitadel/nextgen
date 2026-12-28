@@ -142,6 +142,18 @@ class ProxyTest {
     }
 
     @Nested
+    class AProbeAnswerThatIsTooLargeIsNotKept {
+        @Test
+        void answers502AndCopiesNothing() {
+            var world = new World();
+            world.reply = (request, limit) -> ZitadelHttpResponse.of(200, "x".repeat((1 << 20) + 1));
+            var response = world.call("GET", PROBE, Map.of("cookie", SHARED + "=tok"));
+            assertEquals(502, response.status());
+            assertEquals(List.of(), response.headerValues("set-cookie"));
+        }
+    }
+
+    @Nested
     class ProxyPathCases {
         @Test
         void forwardsOnlyTheSharedPaths() {

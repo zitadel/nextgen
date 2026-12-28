@@ -301,7 +301,7 @@ public final class ZitadelAuth: Sendable {
     }
 
     public func middleware() throws -> ZitadelSessionMiddleware {
-        ZitadelSessionMiddleware(try sessions, dialect: dialect)
+        ZitadelSessionMiddleware(try sessions, dialect: dialect, owner: guards.parts.owner)
     }
 
     public func clientAddress(_ request: ZitadelHttpRequest) -> String? {

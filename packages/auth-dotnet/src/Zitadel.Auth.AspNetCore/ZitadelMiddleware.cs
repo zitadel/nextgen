@@ -5,17 +5,21 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Zitadel.Auth.AspNetCore;
 
+/// <summary>The caller that guards approved, and the instances of those guards.</summary>
+internal sealed record ZitadelApproval(ZitadelPrincipal Principal, IReadOnlyList<object?> Owners);
+
 public static class ZitadelApplicationExtensions
 {
     internal static readonly object ContextKey = new();
     internal static readonly object ApprovedKey = new();
 
     /// <summary>Guards that run after each other approve one caller, so one that finds another caller is refused.</summary>
-    internal static ZitadelGuardResult Approve(this HttpContext context, ZitadelGuardResult result)
+    internal static ZitadelGuardResult Approve(this HttpContext context, IZitadelGuard guard, ZitadelGuardResult result)
     {
-        var approved = context.Items.TryGetValue(ApprovedKey, out var found) ? found as ZitadelPrincipal : null;
-        var checkedResult = GuardChain.OnCaller(approved, result);
-        if (checkedResult is ZitadelProceed { Principal: { } principal }) context.Items[ApprovedKey] = principal;
+        var approved = context.Items.TryGetValue(ApprovedKey, out var found) ? found as ZitadelApproval : null;
+        var checkedResult = GuardChain.OnCaller(approved?.Principal, result);
+        if (checkedResult is ZitadelProceed { Principal: { } principal })
+            context.Items[ApprovedKey] = new ZitadelApproval(principal, [.. approved?.Owners ?? [], GuardChain.OwnerOf(guard)]);
         return checkedResult;
     }
 
@@ -30,6 +34,7 @@ public static class ZitadelApplicationExtensions
         var auth = app.ApplicationServices.GetRequiredService<ZitadelAuth>();
         var routes = auth.Routes();
         var sessions = auth.Middleware();
+        var owner = GuardChain.OwnerOf(auth.Guards.Login());
         return app.Use(async (context, next) =>
         {
             var message = HttpMessages.Of(context);
@@ -53,7 +58,7 @@ public static class ZitadelApplicationExtensions
                 await HttpMessages.WriteAsync(context, refused);
                 return;
             }
-            if (!context.Items.ContainsKey(ApprovedKey))
+            if (context.Items.TryGetValue(ApprovedKey, out var approved) is false || !((ZitadelApproval)approved!).Owners.Contains(owner))
             {
                 context.Items[ContextKey] = found;
                 if (found?.Principal is { } principal) context.User = principal.ToClaimsPrincipal();
@@ -100,7 +105,7 @@ public static class ZitadelApplicationExtensions
         {
             var context = invocation.HttpContext;
             var message = HttpMessages.Of(context);
-            var decided = context.Approve(await Guarding.DecideAsync(guard, message, context.RequestAborted));
+            var decided = context.Approve(guard, await Guarding.DecideAsync(guard, message, context.RequestAborted));
             if (decided is not ZitadelProceed proceed)
             {
                 await HttpMessages.WriteAsync(context, Guarding.Response(decided, message));

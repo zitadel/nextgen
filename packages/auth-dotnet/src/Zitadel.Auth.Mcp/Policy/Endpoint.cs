@@ -60,6 +60,9 @@ public sealed partial class ZitadelMcpEndpoint : IListSource
     }
 
     private readonly ZitadelAuth _auth;
+
+    /// <summary>The instance whose guards share the caller of this endpoint.</summary>
+    internal object? GuardOwner => GuardChain.OwnerOf(_auth.Guards.Login());
     private readonly Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> _handler;
     private readonly ZitadelMcpEndpointOptions _options;
     private readonly Uri _resource;

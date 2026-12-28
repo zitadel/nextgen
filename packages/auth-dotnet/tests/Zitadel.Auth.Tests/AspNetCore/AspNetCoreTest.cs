@@ -53,6 +53,31 @@ public class AspNetCoreTest
     }
 
     [Fact]
+    public async Task ASessionMiddlewareOfAnotherInstanceDoesNotTakeTheCallerOfThisOne()
+    {
+        var issuer = new ZitadelFakeIssuer();
+        var first = new ZitadelAuth(issuer.Config(), issuer.Options());
+        var second = new ZitadelAuth(issuer.Config() with { Secrets = [ZitadelSecret.From(new string('z', 32))] }, issuer.Options());
+        var resource = first.Resource(ZitadelResourceUrl.From("https://api.example.com"));
+        var (app, client) = await StartAsync(b =>
+        {
+            b.Services.AddZitadelAuth(second);
+            b.Services.AddAuthentication(ZitadelAuthenticationHandler.Scheme).AddZitadel(resource);
+        }, a =>
+        {
+            a.UseAuthentication();
+            a.UseZitadel();
+            a.MapGet("/orders", (HttpContext c) => c.GetZitadelPrincipal()?.Id.Value ?? "none");
+        });
+        await using var _ = app;
+        var request = new HttpRequestMessage(HttpMethod.Get, "/orders");
+        request.Headers.TryAddWithoutValidation("authorization",
+            $"Bearer {await issuer.TokenAsync(new() { ["sub"] = "bob", ["aud"] = "https://api.example.com" })}");
+        using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+        Assert.Equal("none", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
     public async Task RefusesStackedGuardsThatFindDifferentCallers()
     {
         var (status, _) = await TokenNextToSessionAsync(stacked: true);
