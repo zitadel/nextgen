@@ -17,7 +17,7 @@ use rmcp::handler::server::router::tool::ToolRouter;
 use rmcp::model::{Prompt, Tool};
 use rmcp::transport::streamable_http_server::session::SessionManager;
 use rmcp::transport::streamable_http_server::{StreamableHttpServerConfig, StreamableHttpService};
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 use url::Url;
 
 use crate::auth::ZitadelAuth;
@@ -68,6 +68,38 @@ type Response = http::Response<ZitadelBody>;
 pub(super) struct CalledTool {
     pub(super) name: String,
     pub(super) arguments: Value,
+    /// Whether the client opens links, which it says in the capabilities of the request.
+    pub(super) url_mode: bool,
+}
+
+/// The origins whose consent pages a tool may link to: the one of the login server, and the
+/// `https` origins that the settings list.
+fn consent_origins(auth: &ZitadelAuth, listed: &[Url]) -> Result<Vec<url::Origin>> {
+    let plain = |origin: &Url| {
+        origin.scheme() == "https"
+            && origin.username().is_empty()
+            && origin.password().is_none()
+            && origin.path() == "/"
+            && origin.query().is_none()
+            && origin.fragment().is_none()
+    };
+    if !listed.iter().all(plain) {
+        return Err(ZitadelAuthError::config_invalid("consent_origins"));
+    }
+    let login = Url::parse(auth.config().issuer.as_str()).invalid("issuer")?;
+    Ok(std::iter::once(login.origin())
+        .chain(listed.iter().map(Url::origin))
+        .collect())
+}
+
+/// The capability of a client to open a link in URL mode, from the `_meta` of a request.
+fn url_mode(params: &Map<String, Value>) -> bool {
+    params
+        .get("_meta")
+        .and_then(|meta| meta.get("io.modelcontextprotocol/clientCapabilities"))
+        .and_then(|capabilities| capabilities.get("elicitation"))
+        .and_then(|elicitation| elicitation.get("url"))
+        .is_some()
 }
 
 /// The URIs of `subscriptions/listen`. `None` when they are not a list of texts.
@@ -615,6 +647,8 @@ struct Inner {
     /// The factory of `serve`, whose servers name scopes in the metadata.
     open: OnceLock<Open>,
     origins: Vec<url::Origin>,
+    /// The origins of the login server and of `consent_origins`, whose consent pages a tool may link to.
+    consent: Vec<url::Origin>,
     sessions: Mutex<Sessions>,
 }
 
@@ -639,6 +673,7 @@ pub struct ZitadelMcpEndpointBuilder {
     cel: Arc<dyn ZitadelExpressionEvaluator>,
     listed_tools: Vec<Tool>,
     origins: Vec<Url>,
+    consent_origins: Vec<Url>,
 }
 
 impl ZitadelMcpEndpointBuilder {
@@ -754,6 +789,14 @@ impl ZitadelMcpEndpointBuilder {
         self
     }
 
+    /// The `https` origins, besides the one of the login server, whose consent pages
+    /// [`ZitadelMcpEndpoint::ask_consent`] may link to. Each is an origin without a path, a query,
+    /// a fragment or user information. Default: none.
+    pub fn consent_origins(mut self, origins: impl IntoIterator<Item = Url>) -> Self {
+        self.consent_origins = origins.into_iter().collect();
+        self
+    }
+
     /// Checks the settings and builds the endpoint. [`ZitadelMcpEndpoint::serve`] puts it in front of
     /// a server.
     ///
@@ -834,6 +877,7 @@ impl ZitadelMcpEndpointBuilder {
         let mfa_values = self
             .mfa_values
             .unwrap_or_else(|| self.auth.mfa_values().to_vec());
+        let consent = consent_origins(&self.auth, &self.consent_origins)?;
         Ok(ZitadelMcpEndpoint {
             inner: Arc::new(Inner {
                 auth: self.auth,
@@ -853,6 +897,7 @@ impl ZitadelMcpEndpointBuilder {
                 listed_tools: self.listed_tools,
                 open: OnceLock::new(),
                 origins: self.origins.iter().map(Url::origin).collect(),
+                consent,
                 sessions: Mutex::default(),
             }),
         })
@@ -982,6 +1027,7 @@ impl ZitadelMcpEndpoint {
             cel: Arc::new(ZitadelCelSubset),
             listed_tools: Vec::new(),
             origins: Vec::new(),
+            consent_origins: Vec::new(),
         }
     }
 
@@ -1042,6 +1088,10 @@ impl ZitadelMcpEndpoint {
 
     pub(super) fn auth(&self) -> &ZitadelAuth {
         &self.inner.auth
+    }
+
+    pub(super) fn consent(&self) -> &[url::Origin] {
+        &self.inner.consent
     }
 
     pub(super) fn address(&self) -> &Url {
@@ -2262,6 +2312,7 @@ impl ZitadelMcpEndpoint {
             parts.extensions.insert(CalledTool {
                 name: message.name.clone(),
                 arguments: message.params.get("arguments").cloned().unwrap_or_default(),
+                url_mode: url_mode(&message.params),
             });
         }
         let body = ZitadelBody::new(Full::new(bytes));

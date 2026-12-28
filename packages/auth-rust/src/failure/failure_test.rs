@@ -271,6 +271,7 @@ fn raised(code: ZitadelErrorCode) -> ZitadelAuthError {
         C::ServerRefused => ZitadelAuthError::ServerRefused {
             server_error: None,
             server_description: None,
+            consent: None,
         },
         C::ServerUnavailable => ZitadelAuthError::server_unavailable(std::fmt::Error),
         C::SessionTooLarge => ZitadelAuthError::SessionTooLarge,

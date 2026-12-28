@@ -148,6 +148,43 @@ mod send_refusals {
         refused(json!({"token_type": "Bearer"})).await;
     }
 
+    #[tokio::test]
+    async fn a_consent_answer_keeps_the_link_and_cause() {
+        let (client, _) = server(|_, _| {
+            (
+                400,
+                json!({"error": "consent_required", "consent_url": "https://login.example/consent", "cause": "scope"}),
+            )
+        });
+        let error = client
+            .send(&ZitadelServiceGrant::default())
+            .await
+            .unwrap_err();
+        assert!(matches!(
+            &error,
+            ZitadelAuthError::ServerRefused { consent: Some(consent), .. }
+                if consent.0 == "https://login.example/consent" && consent.1.as_deref() == Some("scope")
+        ));
+    }
+
+    #[tokio::test]
+    async fn another_refusal_has_no_consent_link() {
+        let (client, _) = server(|_, _| {
+            (
+                400,
+                json!({"error": "invalid_request", "consent_url": "https://login.example/consent"}),
+            )
+        });
+        let error = client
+            .send(&ZitadelServiceGrant::default())
+            .await
+            .unwrap_err();
+        assert!(matches!(
+            &error,
+            ZitadelAuthError::ServerRefused { consent: None, .. }
+        ));
+    }
+
     async fn life(expires_in: Option<Value>) -> Option<i64> {
         let (client, services) = server(move |_, _| {
             let mut answer = json!({"access_token": "at", "token_type": "Bearer"});

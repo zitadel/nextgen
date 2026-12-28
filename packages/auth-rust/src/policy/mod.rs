@@ -22,4 +22,6 @@ pub use policy::{
     ZitadelLoginRule, ZitadelPolicy, ZitadelProof, ZitadelTeamRule, arg, caller, create, roles,
     scopes,
 };
-pub use question::{ZitadelUrlAnswer, ZitadelUrlQuestion, ZitadelUrlQuestionState};
+pub use question::{
+    ZitadelConsentPrompt, ZitadelUrlAnswer, ZitadelUrlQuestion, ZitadelUrlQuestionState,
+};
