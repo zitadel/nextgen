@@ -156,4 +156,10 @@ class DialectTest {
         assertEquals("user", v4("{\"sub\":\"1\",\"client_id\":\"2@shop\",\"username\":\"ada\",\"amr\":[\"pwd\"],"
                 + "\"auth_time\":1700000000}").kind().wire());
     }
+
+    @Test
+    void aUsernameEqualToTheClientKeepsASessionAUser() {
+        assertEquals("user", v4("{\"sub\":\"1\",\"client_id\":\"ada\",\"username\":\"ada\",\"sid\":\"s\"}")
+                .kind().wire());
+    }
 }

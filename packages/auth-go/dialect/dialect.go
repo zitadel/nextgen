@@ -263,7 +263,8 @@ func (p ZitadelPrincipal) loggedIn(sid string) bool {
 // machine of ZITADEL v4 has its account name as client_id, and its
 // introspection has amr and auth_time too.
 func machine(claims jose.ZitadelClaims, client string) bool {
-	return client != "" && (client == claims.String("sub") || client == claims.String("username"))
+	return client != "" && (client == claims.String("sub") ||
+		(client == claims.String("username") && claims.String("sid") == ""))
 }
 
 // common reads the standard claims. A caller counts as a user only when the

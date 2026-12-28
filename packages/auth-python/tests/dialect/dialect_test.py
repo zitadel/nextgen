@@ -179,6 +179,11 @@ def test_AnIntrospectedMachineIsNotAUser() -> None:
     assert _V4.principal(claims, None).kind == "service"
 
 
+def test_AUsernameEqualToTheClientKeepsASessionAUser() -> None:
+    claims = {"sub": "1", "client_id": "ada", "username": "ada", "sid": "s"}
+    assert _V4.principal(claims, None).kind == "user"
+
+
 def test_ASignedV4TokenIsAUserOnlyWithTheApplicationInItsAudience() -> None:
     claims = {"sub": "1", "client_id": "app", "aud": ["app"]}
     assert _V4.principal(claims, None).kind == "user"
