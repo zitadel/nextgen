@@ -151,6 +151,23 @@ final class KeysetTest extends AuthTestCase
         $this->keys()->key(new ZitadelKeyId('k'));
     }
 
+    public function testAKeyWithoutAKeyIdIsTriedForATokenWithOne(): void
+    {
+        $jwk = $this->issuer->signer->publicKey()->toJwk();
+        unset($jwk['kid']);
+        $this->issuer->answer('/keys', ['keys' => [$jwk]]);
+
+        self::assertCount(1, $this->keys()->keys(new ZitadelKeyId('a')));
+    }
+
+    public function testASetWithoutKeysIsUnavailable(): void
+    {
+        $this->issuer->answer('/keys', ['keys' => []]);
+        $this->expectException(ZitadelServerUnavailableException::class);
+
+        $this->keys()->key(new ZitadelKeyId('k'));
+    }
+
     /** @param \Closure(self): void $case */
     #[DataProvider('fixedKeySetCases')]
     public function testFixedKeySet(\Closure $case): void

@@ -367,7 +367,7 @@ final class DialectTest extends TestCase
         }
         $want = new ZitadelExpectation($issuer, [new ZitadelAudience('a')]);
         if ($claims === null) {
-            self::assertSame('at+jwt', $want->tokenType);
+            self::assertNull($want->tokenType);
 
             return;
         }

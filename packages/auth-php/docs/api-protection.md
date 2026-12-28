@@ -46,7 +46,7 @@ The options of `resource()`:
 | `callers` | `User`, `Service` or both. The default is `User` |
 | `verifier` | How tokens are checked, see below |
 | `issuer` | Another login server than the configured one |
-| `tokenType` | The `typ` header of a JWT access token, `at+jwt` by default. With the default, a `JWT` of ZITADEL v4 is accepted too when it has `jti` and no claim of an ID or logout token |
+| `tokenType` | The `typ` header that a JWT access token must have, none by default. Without it, `at+jwt` is accepted, and a `JWT` of ZITADEL v4 when it has `jti` and no claim of an ID or logout token |
 | `problemDetails` | Error bodies as `application/problem+json` (RFC 9457) |
 | `proofs` | Further proofs that each request must pass |
 

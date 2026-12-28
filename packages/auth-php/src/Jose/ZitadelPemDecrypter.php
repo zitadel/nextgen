@@ -25,7 +25,9 @@ final readonly class ZitadelPemDecrypter implements ZitadelDecrypterInterface
      */
     public function __construct(private ZitadelSecret $privateKey)
     {
-        $key = openssl_pkey_get_private($privateKey->reveal());
+        $text = $privateKey->reveal();
+        // A SEC 1 key is refused, as in each Zitadel library.
+        $key = str_contains($text, 'BEGIN EC PRIVATE KEY') ? false : openssl_pkey_get_private($text);
         $details = $key === false ? false : openssl_pkey_get_details($key);
         $usable = is_array($details) && match ($details['type'] ?? null) {
             OPENSSL_KEYTYPE_RSA => ($details['bits'] ?? 0) >= 2048,

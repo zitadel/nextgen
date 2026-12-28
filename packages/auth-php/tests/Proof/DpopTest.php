@@ -7,6 +7,7 @@ namespace Zitadel\Auth\Tests\Proof;
 use Nyholm\Psr7\Request;
 use Nyholm\Psr7\ServerRequest;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ServerRequestInterface;
 use Zitadel\Auth\Credential\ZitadelAccessToken;
@@ -16,6 +17,7 @@ use Zitadel\Auth\Failure\ZitadelAuthException;
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
 use Zitadel\Auth\Failure\ZitadelProofRepeatedException;
 use Zitadel\Auth\Failure\ZitadelStoreUnavailableException;
+use Zitadel\Auth\Internal\Dpop;
 use Zitadel\Auth\Internal\ProofHeaders;
 use Zitadel\Auth\Jose\ZitadelClaims;
 use Zitadel\Auth\Jose\ZitadelJwt;
@@ -519,6 +521,14 @@ final class DpopTest extends TestCase
 
             self::assertSame($target['htu'], ZitadelJwt::parse($proven->getHeaderLine('DPoP'))->claims->get('htu'));
         }
+    }
+
+    #[TestWith(['https://api.test/x/%2E%2e/a/./b', 'https://api.test/a/b'], 'dot segments')]
+    #[TestWith(['https://api.test/a/..', 'https://api.test/'], 'a final dot segment')]
+    #[TestWith(['https://api.test/%zz', 'https://api.test/%zz'], 'a broken escape')]
+    public function testATargetInItsOneForm(string $address, string $htu): void
+    {
+        self::assertSame($htu, Dpop::target($address));
     }
 
     public function testDPoPCheckerContract(): void

@@ -83,10 +83,12 @@ final readonly class ZitadelBackChannelReceiver implements ZitadelLogoutReceiver
             throw new ZitadelTokenInvalidException('The message has no logout token.');
         }
         $jwt = ZitadelJwt::parse($token);
-        $type = $jwt->header['typ'] ?? null;
-        if ($type !== null && (!is_string($type) || !in_array(strtolower($type), ['jwt', 'logout+jwt'], true))) {
+        $type = array_key_exists('typ', $jwt->header) ? $jwt->header['typ'] : 'jwt';
+        $type = is_string($type) ? preg_replace('#^application/#', '', strtolower($type)) : null;
+        if (!in_array($type, ['jwt', 'logout+jwt'], true)) {
             throw new ZitadelTokenInvalidException('The logout token has the wrong type.');
         }
+        $jwt->accepted($this->algorithms);
         $jwt->verifyAny($this->keys->keys($jwt->keyId(), $jwt->algorithm()), $this->algorithms);
         $now = $this->services->clock->now()->getTimestamp();
         $jwt->validate($this->issuer, [new ZitadelAudience($this->clientId->value)], $now, leeway: $this->leeway);

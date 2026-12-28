@@ -72,8 +72,10 @@ final readonly class ZitadelKeySet
         $key = 'zitadel:keys:' . $address->toString();
         $cached = $this->cache->get($key);
         $found = $cached === null ? [] : self::find($cached, $keyId, $algorithm);
-        Telemetry::lookup('keys', $found !== []);
-        if ($found !== []) {
+        // False for a key ID that no key names, which the server is then asked for.
+        $known = $keyId === null || ($cached !== null && self::names($cached, $keyId));
+        Telemetry::lookup('keys', $found !== [] && $known);
+        if ($found !== [] && $known) {
             if (!$this->cache->addIfAbsent($key . ':fresh', self::STALE_SECONDS)) {
                 return $found;
             }
@@ -89,10 +91,11 @@ final readonly class ZitadelKeySet
         }
         if ($cached !== null && !$this->cache->addIfAbsent($key . ':refresh', self::REFRESH_SECONDS)) {
             // The key can be a new one that the failed fetch would have brought.
-            if ($this->cache->get($key . ':failed') === '1') {
+            if (!$known && $this->cache->get($key . ':failed') === '1') {
                 throw new ZitadelServerUnavailableException('The signing keys cannot be read.');
             }
-            throw new ZitadelTokenInvalidException('The signing key of the token is unknown.');
+
+            return self::usable($found, $cached);
         }
         return $this->load($metadata, $address, $key, $cached === null ? 'start' : 'unknown_key', $keyId, $algorithm);
     }
@@ -129,9 +132,29 @@ final readonly class ZitadelKeySet
         $this->cache->put($key, $body, self::LIFE_SECONDS);
         $this->cache->put($key . ':fresh', '1', self::STALE_SECONDS);
 
-        $found = self::find($body, $keyId, $algorithm);
+        return self::usable(self::find($body, $keyId, $algorithm), $body);
+    }
 
-        return $found !== [] ? $found : throw new ZitadelTokenInvalidException('The signing key of the token is unknown.');
+    /**
+     * A set without a usable key is an outage, not a wrong token.
+     *
+     * @param list<ZitadelPublicKey> $found
+     * @return non-empty-list<ZitadelPublicKey>
+     */
+    private static function usable(array $found, string $body): array
+    {
+        if ($found !== []) {
+            return $found;
+        }
+        if (self::find($body, null, null) === []) {
+            throw new ZitadelServerUnavailableException('The signing keys cannot be read.');
+        }
+        throw new ZitadelTokenInvalidException('The signing key of the token is unknown.');
+    }
+
+    private static function names(string $body, ZitadelKeyId $keyId): bool
+    {
+        return array_any(self::find($body, null, null), static fn(ZitadelPublicKey $k): bool => $k->keyId?->value === $keyId->value);
     }
 
     /** @return non-empty-list<ZitadelPublicKey> */
@@ -169,7 +192,7 @@ final readonly class ZitadelKeySet
             $jwk = Json::map($entry);
             if (
                 $jwk !== null && ($jwk['use'] ?? null) !== 'enc'
-                && ($keyId === null || ($jwk['kid'] ?? null) === $keyId->value)
+                && ($keyId === null || in_array($jwk['kid'] ?? null, [null, '', $keyId->value], true))
             ) {
                 if (($jwk['kty'] ?? null) === 'RSA') {
                     $jwk['alg'] ??= 'RS256';

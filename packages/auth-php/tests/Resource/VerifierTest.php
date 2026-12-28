@@ -319,6 +319,23 @@ final class VerifierTest extends AuthTestCase
         yield 'refresh' => [['token_type' => 'refresh_token']];
     }
 
+    public function testATokenIdThatIsAnEmptyStringIsAccepted(): void
+    {
+        $token = $this->issuer->sign(['aud' => 'api', 'sub' => 'u', 'jti' => ''], $this->clock->now()->getTimestamp(), 'JWT');
+
+        $principal = $this->auth()->verifiers->local()->verify(new ZitadelAccessToken($token), $this->want());
+
+        self::assertSame('u', $principal->id->value);
+    }
+
+    public function testANullNonceStillMarksAnIdToken(): void
+    {
+        $token = $this->issuer->sign(['aud' => 'api', 'sub' => 'u', 'jti' => 'j', 'nonce' => null], $this->clock->now()->getTimestamp(), 'JWT');
+        $this->expectException(ZitadelTokenInvalidException::class);
+
+        $this->auth()->verifiers->local()->verify(new ZitadelAccessToken($token), $this->want());
+    }
+
     private function want(): ZitadelExpectation
     {
         return new ZitadelExpectation($this->issuer->issuer, [new ZitadelAudience('api')]);

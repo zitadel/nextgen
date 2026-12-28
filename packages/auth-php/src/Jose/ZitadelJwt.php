@@ -59,7 +59,8 @@ final readonly class ZitadelJwt
         if ($key->keyId !== null) {
             $header['kid'] = $key->keyId->value;
         }
-        $signed = Base64Url::encode(Json::encode($header)) . '.' . Base64Url::encode(Json::encode($claims));
+        $payload = $claims === [] ? '{}' : Json::encode($claims);
+        $signed = Base64Url::encode(Json::encode($header)) . '.' . Base64Url::encode($payload);
 
         return $signed . '.' . Base64Url::encode($signer->sign($signed));
     }
@@ -88,6 +89,25 @@ final readonly class ZitadelJwt
     }
 
     /**
+     * The accepted algorithm that the header names. `none` and HMAC names are never accepted,
+     * also from an own algorithm.
+     *
+     * @internal
+     * @param list<ZitadelAlgorithmInterface> $algorithms
+     * @throws ZitadelTokenInvalidException when the algorithm is not accepted
+     */
+    public function accepted(array $algorithms): ZitadelAlgorithmInterface
+    {
+        $name = $this->algorithm();
+        $blocked = preg_match('/^(none$|hs)/i', $name) === 1;
+        $found = array_find($algorithms, static fn(ZitadelAlgorithmInterface $a): bool => $a->name() === $name);
+
+        return !$blocked && $found !== null
+            ? $found
+            : throw new ZitadelTokenInvalidException('The signature of the token is not accepted.');
+    }
+
+    /**
      * Passes when one of the keys verifies the signature.
      *
      * @param list<ZitadelPublicKey> $keys
@@ -96,19 +116,19 @@ final readonly class ZitadelJwt
      */
     public function verifyAny(array $keys, array $algorithms): void
     {
-        foreach ($algorithms as $algorithm) {
-            if ($algorithm->name() === $this->algorithm()) {
-                if (array_any($keys, fn(ZitadelPublicKey $key): bool => $algorithm->verify($key, $this->signed, $this->signature))) {
-                    return;
-                }
-                break;
+        $algorithm = $this->accepted($algorithms);
+        $keyId = $this->header['kid'] ?? null;
+        foreach ($keys as $key) {
+            // An empty `kid` names no key, so only a key without an ID can have signed.
+            if (($keyId !== '' || $key->keyId === null) && $algorithm->verify($key, $this->signed, $this->signature)) {
+                return;
             }
         }
         throw new ZitadelTokenInvalidException('The signature of the token is not accepted.');
     }
 
     /**
-     * Checks `iss`, `aud`, `exp`, `nbf`, `iat` and, when it is given, `typ`.
+     * Checks `exp`, `nbf`, `iat`, `iss`, `aud` and, when it is given, `typ`.
      *
      * @param non-empty-list<ZitadelAudience> $audiences one of them must be in `aud`
      * @param int $leeway seconds of clock difference that are allowed
@@ -122,6 +142,10 @@ final readonly class ZitadelJwt
         ?string $type = null,
         int $leeway = 60,
     ): void {
+        if (!array_key_exists('exp', $this->claims->all())) {
+            throw new ZitadelTokenInvalidException('The token has no expiry.');
+        }
+        $this->validateTimes($now, $leeway);
         if ($type !== null) {
             $typ = $this->header['typ'] ?? null;
             $typ = is_string($typ) ? preg_replace('#^application/#i', '', $typ) : null;
@@ -136,19 +160,31 @@ final readonly class ZitadelJwt
         if (array_intersect($wanted, $this->claims->strings('aud')) === []) {
             throw new ZitadelTokenInvalidException('The token is for another audience.');
         }
-        $expiry = $this->claims->time('exp');
-        if ($expiry === null) {
-            throw new ZitadelTokenInvalidException('The token has no expiry.');
-        }
-        if ($expiry + $leeway <= $now) {
-            throw new ZitadelTokenExpiredException('The token expired.');
-        }
-        foreach (['nbf', 'iat'] as $name) {
-            $time = $this->claims->time($name);
-            if ($time === null && array_key_exists($name, $this->claims->all())) {
+    }
+
+    /**
+     * Checks the times that the token has, so `exp` can be missing.
+     *
+     * @internal
+     * @throws ZitadelTokenExpiredException when the token is past its expiry
+     * @throws ZitadelTokenInvalidException when a time is wrong
+     */
+    public function validateTimes(int $now, int $leeway = 60): void
+    {
+        foreach (['exp', 'nbf', 'iat'] as $name) {
+            if (!array_key_exists($name, $this->claims->all())) {
+                continue;
+            }
+            $time = $this->claims->get($name);
+            // The largest time that each Zitadel library reads.
+            if (!(is_int($time) || is_float($time)) || abs($time) >= 1e15) {
                 throw new ZitadelTokenInvalidException('The token has a time that is not a number.');
             }
-            if ($time > $now + $leeway) {
+            if ($name === 'exp') {
+                if ($now >= $time + $leeway) {
+                    throw new ZitadelTokenExpiredException('The token expired.');
+                }
+            } elseif ($now < $time - $leeway) {
                 throw new ZitadelTokenInvalidException('The token is not valid yet.');
             }
         }

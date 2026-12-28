@@ -7,6 +7,7 @@ namespace Zitadel\Auth\Tests\Logout;
 use Nyholm\Psr7\Response;
 use Nyholm\Psr7\ServerRequest;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Log\NullLogger;
@@ -19,6 +20,7 @@ use Zitadel\Auth\Identifier\ZitadelResourceUrl;
 use Zitadel\Auth\Identifier\ZitadelServerSessionId;
 use Zitadel\Auth\Identifier\ZitadelSessionId;
 use Zitadel\Auth\Identifier\ZitadelUserId;
+use Zitadel\Auth\Jose\ZitadelJwt;
 use Zitadel\Auth\Jose\ZitadelKeySet;
 use Zitadel\Auth\Jose\ZitadelPublicKey;
 use Zitadel\Auth\Jose\ZitadelStandardAlgorithms;
@@ -488,6 +490,23 @@ final class LogoutTest extends AuthTestCase
     {
         return new ServerRequest('POST', 'https://app.example.com/auth/backchannel-logout')
             ->withParsedBody(['logout_token' => $token]);
+    }
+
+    /** @param array<string, mixed> $header */
+    #[TestWith([['typ' => 'application/logout+jwt'], 200], 'the media type')]
+    #[TestWith([[], 200], 'no type')]
+    #[TestWith([['typ' => null], 400], 'a null type')]
+    #[TestWith([['typ' => 5], 400], 'a type that is a number')]
+    public function testTheTypeOfALogoutToken(array $header, int $status): void
+    {
+        $now = $this->clock->now()->getTimestamp();
+        $claims = [
+            'iss' => $this->issuer->issuer->value, 'aud' => self::CLIENT, 'jti' => 'typed', 'sid' => 'sid-1',
+            'iat' => $now, 'exp' => $now + 60, 'events' => [self::EVENT => new \stdClass()],
+        ];
+        $token = ZitadelJwt::sign($this->issuer->signer, $claims, $header);
+
+        self::assertSame($status, $this->receiver()->receive($this->post($token))->getStatusCode());
     }
 
     public function testAHostedLogoutClearsTheCookieWhenTheServerIsDown(): void
