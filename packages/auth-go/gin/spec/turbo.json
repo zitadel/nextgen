@@ -80,8 +80,7 @@
         "GOARCH"
       ],
       "inputs": [
-        "$TURBO_DEFAULT$",
-        "$TURBO_ROOT$/packages/auth-testdata/**"
+        "$TURBO_DEFAULT$"
       ]
     }
   }
