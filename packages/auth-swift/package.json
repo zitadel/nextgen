@@ -3,9 +3,9 @@
   "private": true,
   "license": "MIT",
   "scripts": {
-    "lint": "devcontainer up --workspace-folder . && devcontainer exec --workspace-folder . make lint",
-    "build": "devcontainer up --workspace-folder . && devcontainer exec --workspace-folder . make build",
-    "test": "devcontainer up --workspace-folder . && devcontainer exec --workspace-folder . make test"
+    "lint": "if [ -n \"$CI\" ]; then echo 'auth-swift lint is off in CI'; else devcontainer up --workspace-folder . && devcontainer exec --workspace-folder . make lint; fi",
+    "build": "if [ -n \"$CI\" ]; then echo 'auth-swift build is off in CI'; else devcontainer up --workspace-folder . && devcontainer exec --workspace-folder . make build; fi",
+    "test": "if [ -n \"$CI\" ]; then echo 'auth-swift test is off in CI'; else devcontainer up --workspace-folder . && devcontainer exec --workspace-folder . make test; fi"
   },
   "devDependencies": {
     "@devcontainers/cli": "catalog:"

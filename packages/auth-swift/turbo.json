@@ -9,6 +9,9 @@
         "$TURBO_DEFAULT$"
       ],
       "outputs": [],
+      "env": [
+        "CI"
+      ],
       "passThroughEnv": [
         "DOCKER_*",
         "TESTCONTAINERS_*"
@@ -22,6 +25,9 @@
         "$TURBO_DEFAULT$"
       ],
       "outputs": [],
+      "env": [
+        "CI"
+      ],
       "passThroughEnv": [
         "DOCKER_*",
         "TESTCONTAINERS_*"
@@ -35,6 +41,9 @@
         "$TURBO_DEFAULT$"
       ],
       "outputs": [],
+      "env": [
+        "CI"
+      ],
       "passThroughEnv": [
         "DOCKER_*",
         "TESTCONTAINERS_*"
