@@ -4,12 +4,207 @@ namespace Zitadel.Auth.Tests;
 
 public class DialectTest
 {
-    public static TheoryData<int, string> Roles => Vectors.Rows("roles", "cases");
+    private static JsonObject RolesData => JsonNode.Parse("""
+    {
+      "cases": [
+        {
+          "name": "v4 user",
+          "dialect": "v4",
+          "claims": {
+            "sub": "1",
+            "client_id": "2@shop",
+            "amr": [
+              "pwd"
+            ],
+            "urn:zitadel:iam:user:resourceowner:id": "acme",
+            "urn:zitadel:iam:org:project:roles": {
+              "admin": {
+                "acme": "acme.example.com"
+              },
+              "reader": {
+                "other": "other.example.com"
+              }
+            }
+          },
+          "kind": "user",
+          "team": "acme",
+          "roles": {
+            "admin": [
+              "acme"
+            ],
+            "reader": [
+              "other"
+            ]
+          }
+        },
+        {
+          "name": "v4 token without login claims",
+          "dialect": "v4",
+          "claims": {
+            "sub": "1",
+            "client_id": "2@shop"
+          },
+          "kind": "service",
+          "team": "",
+          "roles": {}
+        },
+        {
+          "name": "v4 introspected machine",
+          "dialect": "v4",
+          "claims": {
+            "sub": "3",
+            "client_id": "job",
+            "username": "job",
+            "amr": [
+              "pwd"
+            ],
+            "auth_time": 1700000000
+          },
+          "kind": "service",
+          "team": "",
+          "roles": {}
+        },
+        {
+          "name": "client credentials",
+          "dialect": "v4",
+          "claims": {
+            "sub": "job",
+            "client_id": "job",
+            "amr": [
+              "pwd"
+            ]
+          },
+          "kind": "service",
+          "team": "",
+          "roles": {}
+        },
+        {
+          "name": "v4 signed token of a person",
+          "dialect": "v4",
+          "claims": {
+            "sub": "1",
+            "client_id": "2",
+            "aud": [
+              "9",
+              "2",
+              "7"
+            ]
+          },
+          "kind": "user",
+          "team": "",
+          "roles": {}
+        },
+        {
+          "name": "v4 signed token of a machine",
+          "dialect": "v4",
+          "claims": {
+            "sub": "3",
+            "client_id": "job",
+            "aud": [
+              "7"
+            ]
+          },
+          "kind": "service",
+          "team": "",
+          "roles": {}
+        },
+        {
+          "name": "v4 personal access token",
+          "dialect": "v4",
+          "claims": {
+            "sub": "405716508086960131",
+            "aud": [
+              "405716530299404291",
+              "405716530249072643"
+            ]
+          },
+          "kind": "service",
+          "team": "",
+          "roles": {}
+        },
+        {
+          "name": "v4 jwt-bearer machine",
+          "dialect": "v4",
+          "claims": {
+            "sub": "405716508086960131",
+            "client_id": "api-user",
+            "username": "api-user",
+            "aud": [
+              "405716530249072643"
+            ],
+            "auth_time": 1798321896
+          },
+          "kind": "service",
+          "team": "",
+          "roles": {}
+        },
+        {
+          "name": "v5 user with roles",
+          "dialect": "v5",
+          "claims": {
+            "sub": "u1",
+            "client_id": "app",
+            "sid": "z1",
+            "team_id": "acme",
+            "roles": [
+              "admin",
+              "reader"
+            ]
+          },
+          "kind": "user",
+          "team": "acme",
+          "roles": {
+            "admin": [
+              "acme"
+            ],
+            "reader": [
+              "acme"
+            ]
+          }
+        },
+        {
+          "name": "v5 service",
+          "dialect": "v5",
+          "claims": {
+            "sub": "svc",
+            "client_id": "svc",
+            "team_id": "acme",
+            "roles": [
+              "writer"
+            ]
+          },
+          "kind": "service",
+          "team": "acme",
+          "roles": {
+            "writer": [
+              "acme"
+            ]
+          }
+        },
+        {
+          "name": "v5 service with its client in the audience",
+          "dialect": "v5",
+          "claims": {
+            "sub": "svc-id",
+            "client_id": "job",
+            "aud": [
+              "job"
+            ]
+          },
+          "kind": "service",
+          "team": "",
+          "roles": {}
+        }
+      ]
+    }
+    """)!.AsObject();
+
+    public static TheoryData<int, string> Roles => Support.Rows(RolesData["cases"]!.AsArray());
 
     [Theory, MemberData(nameof(Roles))]
     public void RoleVectors(int index, string name)
     {
-        var one = Vectors.List("roles", "cases")[index]!;
+        var one = RolesData["cases"]!.AsArray()[index]!;
         IZitadelDialect dialect = one["dialect"].Text() == "v5" ? new ZitadelV5Dialect() : new ZitadelV4Dialect();
         var principal = dialect.Principal(new ZitadelClaims(one["claims"].Element()));
         Assert.True(string.Equals(one["kind"].Text(), principal.Kind.ToString(), StringComparison.OrdinalIgnoreCase), name);
@@ -22,7 +217,6 @@ public class DialectTest
         foreach (var team in teamsSeen)
             Assert.Equal(want.Where(r => r.Value.Texts().Contains(team!)).Select(r => r.Key).Order(StringComparer.Ordinal),
                 principal.Roles(ZitadelTeamId.From(team!)).Select(r => r.Value).Order(StringComparer.Ordinal));
-        Ran.Case("roles", "cases", index);
     }
 
     private static readonly ZitadelV4Dialect V4 = new();

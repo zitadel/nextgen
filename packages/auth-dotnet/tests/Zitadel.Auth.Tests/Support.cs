@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Org.BouncyCastle.Crypto.Parameters;
 using Org.BouncyCastle.Crypto.Signers;
@@ -44,6 +45,27 @@ internal static class Support
     }
 
     public static void Field(string field, Func<object?> action) => Assert.Equal(field, Code("config_invalid", () => action()).Field);
+
+    public static ZitadelFixedClock Clock(long seconds) => new(DateTimeOffset.FromUnixTimeSeconds(seconds));
+
+    /// <summary>One theory row for each entry of a list.</summary>
+    public static TheoryData<int, string> Rows(JsonArray list)
+    {
+        var data = new TheoryData<int, string>();
+        for (var index = 0; index < list.Count; index++)
+            data.Add(index, list[index] is JsonObject o && o["name"] is JsonValue name ? name.ToString() : $"case {index}");
+        return data;
+    }
+
+    public static string Text(this JsonNode? node) => node!.GetValue<string>();
+
+    public static List<string> Texts(this JsonNode? node) => [.. node!.AsArray().Select(v => v.Text())];
+
+    public static JsonElement Element(this JsonNode? node)
+    {
+        using var document = JsonDocument.Parse(node?.ToJsonString() ?? "null");
+        return document.RootElement.Clone();
+    }
 }
 
 /// <summary>EdDSA as a user plugs it in: the verifier.</summary>
@@ -206,4 +228,15 @@ internal sealed class RecordingCache : IZitadelCache
     }
     public ValueTask<bool> AddIfAbsentAsync(string key, TimeSpan life, CancellationToken cancellationToken = default) =>
         _inner.AddIfAbsentAsync(key, life, cancellationToken);
+}
+
+/// <summary>A handler that answers with a function.</summary>
+internal sealed class Stub(Func<HttpRequestMessage, Task<HttpResponseMessage>> answer) : HttpMessageHandler
+{
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) => answer(request);
+
+    public static HttpResponseMessage Json(string body, int status = 200) => new((System.Net.HttpStatusCode)status)
+    {
+        Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json"),
+    };
 }

@@ -15,19 +15,16 @@
       "command": ["dotnet", "build", "Zitadel.Auth.slnx", "-c", "Release"]
     },
     "test": {
-      "outputs": ["test-output/vectors.txt"],
-      "command": ["node", "../auth-testdata/record.mjs", "dotnet", "test", "--project", "tests/Zitadel.Auth.Tests"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/auth-testdata/**"]
+      "outputs": [],
+      "command": ["dotnet", "test", "--project", "tests/Zitadel.Auth.Tests"]
     },
     "spec": {
       "outputs": [],
-      "command": ["dotnet", "test", "--project", "spec"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/auth-testdata/**"]
+      "command": ["dotnet", "test", "--project", "spec"]
     },
     "parity": {
       "outputs": [],
-      "command": ["dotnet", "test", "--project", "tests/Zitadel.Auth.Tests", "--filter-class", "Zitadel.Auth.Tests.ParityTest"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/auth-testdata/**"]
+      "command": ["dotnet", "test", "--project", "tests/Zitadel.Auth.Tests", "--filter-class", "Zitadel.Auth.Tests.ParityTest"]
     }
   }
 }
