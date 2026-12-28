@@ -169,10 +169,13 @@ public sealed partial class ZitadelHostedProxy
         if (sent.All(h => h.Key != "authorization") && NeedsSecret(request, path, app))
             sent.Add(new("authorization", $"Bearer {_hosted.ProjectSecret.Reveal()}"));
         byte[]? body = null;
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(_timeout);
         if (request.Content is not null)
         {
-            try { await request.Content.LoadIntoBufferAsync(MaxBody, cancellationToken).ConfigureAwait(false); }
+            try { await request.Content.LoadIntoBufferAsync(MaxBody, timeout.Token).ConfigureAwait(false); }
             catch (HttpRequestException) { return new HttpResponseMessage(HttpStatusCode.RequestEntityTooLarge); }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) { return new HttpResponseMessage(HttpStatusCode.RequestTimeout); }
             body = await request.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
             if (body.Length > MaxBody) return new HttpResponseMessage(HttpStatusCode.RequestEntityTooLarge);
         }
@@ -183,8 +186,6 @@ public sealed partial class ZitadelHostedProxy
             if (body is not null) forward.Content = new ByteArrayContent(body);
             foreach (var (name, value) in sent)
                 if (!forward.Headers.TryAddWithoutValidation(name, value)) forward.Content?.Headers.TryAddWithoutValidation(name, value);
-            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            timeout.CancelAfter(_timeout);
             // The shared handler neither follows redirects nor keeps cookies.
             var response = await _services.Http.SendAsync(forward, timeout.Token).ConfigureAwait(false);
             return await AnswerAsync(request, path, response, headers, probes && !string.IsNullOrEmpty(theirs), cancellationToken).ConfigureAwait(false);

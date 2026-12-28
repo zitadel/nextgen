@@ -385,6 +385,38 @@ public class ProxyTest
         }
     }
 
+    private sealed class Stalled : HttpContent
+    {
+        protected override Task SerializeToStreamAsync(Stream stream, System.Net.TransportContext? context) =>
+            SerializeToStreamAsync(stream, context, CancellationToken.None);
+
+        protected override Task SerializeToStreamAsync(Stream stream, System.Net.TransportContext? context, CancellationToken cancellationToken) =>
+            Task.Delay(Timeout.Infinite, cancellationToken);
+
+        protected override bool TryComputeLength(out long length)
+        {
+            length = 0;
+            return false;
+        }
+    }
+
+    public class ASlowBodyIsCutOff
+    {
+        [Fact]
+        public async Task Answers408AfterTheTimeLimit()
+        {
+            var services = new ZitadelServices(new Never());
+            var limit = TimeSpan.FromMilliseconds(10);
+            var hosted = new ZitadelHostedSession(ZitadelProjectId.From("abc"), ZitadelSecret.From("secret"), services)
+                .ForServer("https://zitadel.example.com", false, timeout: limit);
+            var proxy = new ZitadelHostedProxy(hosted, services, "https://zitadel.example.com", "https://app.example.com", timeout: limit);
+            var request = Get("/__nextgen/api/v1/projects/abc/sessions/me");
+            request.Content = new Stalled();
+            using var response = await proxy.HandleAsync(request, TestContext.Current.CancellationToken);
+            Assert.Equal(408, (int)response.StatusCode);
+        }
+    }
+
     public class ADirectlyBuiltProxy
     {
         [Fact]
