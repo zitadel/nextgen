@@ -34,6 +34,10 @@ public final class ZitadelSignedOutGuard implements ZitadelGuard {
 
     @Override
     public ZitadelGuardResult decide(ZitadelHttpRequest request, ZitadelGuardContext context) {
+        return context.recorded(parts.telemetry(), this, () -> evaluate(request, context));
+    }
+
+    private ZitadelGuardResult evaluate(ZitadelHttpRequest request, ZitadelGuardContext context) {
         try {
             ZitadelUserSession session = context.open(parts.sessions(), request).session();
             if (session == null) {

@@ -57,7 +57,7 @@ public final class ZitadelGuardFilter implements Filter {
             }
             chain.doFilter(signed ? new ReplayedRequest(request, found.body()) : request, response);
         } else if (result instanceof ZitadelRedirect redirect) {
-            redirect.cookies().forEach(cookie -> response.addHeader("set-cookie", cookie));
+            ZitadelGuardContext.secured(found, redirect.cookies()).forEach(cookie -> response.addHeader("set-cookie", cookie));
             ZitadelServlets.write(ZitadelHttpResponse.redirect(redirect.location())
                     .withHeader("cache-control", "no-store"), response);
         } else if (result instanceof ZitadelRefuse refuse) {

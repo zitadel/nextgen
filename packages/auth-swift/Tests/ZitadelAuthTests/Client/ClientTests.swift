@@ -57,6 +57,7 @@ private struct OwnStore: ZitadelTokenStore {
     var config = try issuer.config()
     config.secrets = nil
     config.redirectURL = nil
+    config.lifetime = nil
     let redirect = "https://app.example.com/callback"
     let auth = try ZitadelAuth(config, options: ZitadelAuthOptions(services: issuer.services))
     do {
