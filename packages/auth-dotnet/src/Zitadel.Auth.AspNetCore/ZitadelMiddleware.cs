@@ -76,7 +76,8 @@ public static class ZitadelApplicationExtensions
         if (principal.Team is { } team) claims.Add(new("team", team.Value));
         if (principal.ClientId is { } client) claims.Add(new("client_id", client.Value));
         claims.AddRange(principal.Scopes.Select(s => new Claim("scope", s.Value)));
-        claims.AddRange(principal.Roles().Select(r => new Claim(ClaimTypes.Role, r.Value)));
+        IReadOnlyList<ZitadelRole> roles = principal.Team is { } active ? principal.Roles(active) : [];
+        claims.AddRange(roles.Select(r => new Claim(ClaimTypes.Role, r.Value)));
         return new(new ClaimsIdentity(claims, scheme, ClaimTypes.NameIdentifier, ClaimTypes.Role));
     }
 

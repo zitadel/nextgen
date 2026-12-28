@@ -85,6 +85,13 @@ public class ResourceTest
 
     public class ARoleNeedsAnActiveTeam
     {
+        private static JsonObject Holding(params (string Role, string Team)[] grants)
+        {
+            var roles = new JsonObject();
+            foreach (var (role, team) in grants) roles[role] = new JsonObject { [team] = "example.com" };
+            return new() { ["urn:zitadel:iam:org:project:roles"] = roles, ["urn:zitadel:iam:user:resourceowner:id"] = "team-1" };
+        }
+
         private sealed class Teamless : IZitadelTokenVerifier
         {
             public Task<ZitadelPrincipal> VerifyAsync(ZitadelAccessToken token, ZitadelExpectation want, CancellationToken cancellationToken = default) =>
@@ -97,6 +104,15 @@ public class ResourceTest
         {
             var api = new Api(roles: [ZitadelRole.From("admin")], verifier: new Teamless());
             Assert.Equal(403, (int)(await api.CallAsync("Bearer t")).StatusCode);
+        }
+
+        [Fact]
+        public async Task NeedsEveryListedRoleInOneTeam()
+        {
+            var api = new Api(roles: [ZitadelRole.From("a"), ZitadelRole.From("b")]);
+            Assert.Equal(403, (int)(await api.CallAsync(await api.BearerAsync(Holding(("a", "team-1"))))).StatusCode);
+            Assert.Equal(403, (int)(await api.CallAsync(await api.BearerAsync(Holding(("a", "team-1"), ("b", "team-2"))))).StatusCode);
+            Assert.Equal(200, (int)(await api.CallAsync(await api.BearerAsync(Holding(("a", "team-1"), ("b", "team-1"))))).StatusCode);
         }
 
         [Fact]
@@ -476,6 +492,18 @@ public class ResourceTest
             Assert.Equal(200, (int)response.StatusCode);
             Assert.Equal("order", await response.Content.ReadAsStringAsync());
         }
+    }
+
+    [Fact]
+    public async Task AnApiVerifiesTokensWithoutAClientId()
+    {
+        var issuer = new ZitadelFakeIssuer();
+        var auth = new ZitadelAuth(issuer.Config() with { ClientId = null }, issuer.Options());
+        var resource = auth.Resource(ZitadelResourceUrl.From(Address), audiences: [ZitadelAudience.From(issuer.ClientId)]);
+
+        var principal = await resource.VerifyAsync(ZitadelAccessToken.From(await issuer.TokenAsync()));
+
+        Assert.Equal("user-1", principal.Id.Value);
     }
 
     [Fact]

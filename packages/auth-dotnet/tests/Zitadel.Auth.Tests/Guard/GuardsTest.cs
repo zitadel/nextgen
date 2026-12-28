@@ -424,4 +424,34 @@ public class GuardsTest
         guards.Role(Admin, new() { Callers = [ZitadelPrincipalKind.User] }, team);
         guards.Reject(new() { ProblemDetails = true });
     }
+
+    public class AGuardOnlyReusesACallerOfItsOwnInstance
+    {
+        private const string OtherSecret = "another-secret-with-more-than-32-bytes";
+
+        [Fact]
+        public async Task ACallerOfAnotherInstanceIsNotReused()
+        {
+            var issuer = new ZitadelFakeIssuer();
+            var first = new ZitadelAuth(issuer.Config(), issuer.Options());
+            var second = new ZitadelAuth(issuer.Config() with { Secrets = [ZitadelSecret.From(OtherSecret)] }, issuer.Options());
+            var request = await ZitadelFakeUser.Named("ada").RequestAsync(HttpMethod.Get, "/orders", issuer.Clock);
+
+            var answer = await new ZitadelAllGuards(first.Guards.Login(), second.Guards.Login()).DecideAsync(request, null, TestContext.Current.CancellationToken);
+
+            Assert.IsNotType<ZitadelProceed>(answer);
+        }
+
+        [Fact]
+        public async Task TheSameInstanceReusesItsCaller()
+        {
+            var issuer = new ZitadelFakeIssuer();
+            var auth = new ZitadelAuth(issuer.Config(), issuer.Options());
+            var request = await ZitadelFakeUser.Named("ada").RequestAsync(HttpMethod.Get, "/orders", issuer.Clock);
+
+            var answer = await new ZitadelAllGuards(auth.Guards.Login(), auth.Guards.Login()).DecideAsync(request, null, TestContext.Current.CancellationToken);
+
+            Assert.IsType<ZitadelProceed>(answer);
+        }
+    }
 }

@@ -28,7 +28,7 @@ A rule has `Public`, `Roles`, `Scopes`, `Callers`, `Team`, `Login`, `Proof`, `Vi
 
 - A tool without a rule needs a valid token.
 - `Scopes` need all of the listed scopes. A missing scope gives 403 with `error="insufficient_scope"`, so the client can ask for it.
-- `Roles` need at least one of them. A role counts only in the active team of the caller.
+- `Roles` need all of them, in the active team of the caller. A role of another team does not count.
 - `Login` asks for a strong or recent login. A weaker login gives 401.
 - `Callers` defaults to users only. Set it to let services call.
 - `Public` needs no token, and it stands alone.
@@ -56,6 +56,10 @@ Give the endpoint `Proofs = [new ZitadelDPoPChecker(new ZitadelReplayGuard(auth.
 A browser request must come from an allowed `Origin`, else it gets 403. The origin of `ResourceUrl` is always allowed. Set `Origins` for web clients on other origins. A caller without a token can read and end a session that was opened without a token, unless `AnonymousListing` is false. At most 1,000 such sessions are open at a time, and one more closes the least recently used one. A server session belongs to the caller who opened it: anybody else gets 404. A session without a token goes to the first caller who sends one. Several servers need a shared cache and a shared locker.
 
 One `subscriptions/listen` call can name 19 resources at most.
+
+## Consent
+
+When a call fails with `consent_required`, the error carries `ConsentUrl` and `ConsentCause`. `AskConsentAsync(context, error)` offers the consent page as an MCP URL mode elicitation, so the user can give consent and the client retries the call. The link must be https, on the origin of the login server or listed in `ConsentOrigins` of the endpoint options. The library never fetches it. A client without URL mode gets an error without the link. The consent page's backend must check that the signed in user is the user that asked for the consent.
 
 ## Production checklist
 
