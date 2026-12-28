@@ -544,6 +544,7 @@ public final class ZitadelMcpEndpoint: Sendable {
                 return nil
             }
         } catch {
+            auth.services.warn(error)
             return unavailable(.serverUnavailable)
         }
     }
@@ -553,6 +554,7 @@ public final class ZitadelMcpEndpoint: Sendable {
         do {
             try await auth.services.cache.put(key, ownerOf(principal), lifeSeconds: sessionSeconds)
         } catch {
+            auth.services.warn(error)
             return unavailable(.serverUnavailable)
         }
         if principal == nil, let evicted = await memory.add(key, session, auth.services.clock.now()) {
@@ -563,17 +565,21 @@ public final class ZitadelMcpEndpoint: Sendable {
 
     private func close(_ key: String, _ session: String) async {
         let cache = auth.services.cache
-        let closed = try? await auth.services.locker.withLock(key, leaseSeconds: 10, waitSeconds: 5) {
-            () async throws -> Bool in
-            guard try await cache.get(key) == "anonymous" else { return false }
-            try await cache.put(key, "closed", lifeSeconds: sessionSeconds)
-            return true
+        do {
+            let closed = try await auth.services.locker.withLock(key, leaseSeconds: 10, waitSeconds: 5) {
+                () async throws -> Bool in
+                guard try await cache.get(key) == "anonymous" else { return false }
+                try await cache.put(key, "closed", lifeSeconds: sessionSeconds)
+                return true
+            }
+            guard closed else { return }
+            var headers = ZitadelHeaders()
+            headers.set("mcp-session-id", session)
+            _ = try await handler.fetch(
+                ZitadelHttpRequest(method: "DELETE", url: options.resourceURL.value, headers: headers), authInfo: nil)
+        } catch {
+            auth.services.warn(error)
         }
-        guard closed == true else { return }
-        var headers = ZitadelHeaders()
-        headers.set("mcp-session-id", session)
-        _ = try? await handler.fetch(
-            ZitadelHttpRequest(method: "DELETE", url: options.resourceURL.value, headers: headers), authInfo: nil)
     }
 
     private func verify(_ token: ZitadelAccessToken) async throws -> ZitadelPrincipal {

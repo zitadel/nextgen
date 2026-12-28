@@ -195,6 +195,15 @@ func (b broken) Decide(context.Context, []permission.ZitadelQuestion) ([]permiss
 
 type decides bool
 
+// answering allows everything, and says which kinds it answers.
+type answering []string
+
+func (a answering) Answers() []string { return a }
+
+func (answering) Decide(ctx context.Context, q []permission.ZitadelQuestion) ([]permission.ZitadelAnswer, error) {
+	return decides(true).Decide(ctx, q)
+}
+
 func (d decides) Decide(_ context.Context, q []permission.ZitadelQuestion) ([]permission.ZitadelAnswer, error) {
 	out := make([]permission.ZitadelAnswer, len(q))
 	for i := range out {
@@ -251,6 +260,67 @@ func TestARoleGuardNeedsATeam(t *testing.T) {
 	if w := serve(admin, ada.Request(http.MethodGet, "/")); w.Code != http.StatusForbidden {
 		t.Error(w.Code)
 	}
+	t.Run("a session without a usable token does not pass", func(t *testing.T) {
+		t.Parallel()
+		guards := guard.NewGuards(parts())
+		reject, _ := guards.Reject()
+		for name, c := range map[string]struct {
+			expires time.Time
+			gone    bool
+			status  int
+			retry   string
+		}{
+			"no token":      {gone: true, status: http.StatusUnauthorized},
+			"expired token": {expires: time.Now().Add(-time.Minute), status: http.StatusServiceUnavailable, retry: "5"},
+		} {
+			s := testkit.NewFakeUser("ada").Session()
+			s.Tokens.ExpiresAt = c.expires
+			if c.gone {
+				s.Tokens.AccessToken = credential.ZitadelAccessToken{}
+			}
+			for guarded, g := range map[string]guard.ZitadelGuard{"login": guards.Login(), "reject": reject} {
+				r := get()
+				w := serve(g, r.WithContext(requestctx.WithSession(r.Context(), s)))
+				if w.Code != c.status || w.Header().Get("Retry-After") != c.retry {
+					t.Error(name, guarded, w.Code)
+				}
+			}
+		}
+	})
+	t.Run("a decider of the application can replace the roles", func(t *testing.T) {
+		t.Parallel()
+		p := parts()
+		p.Decider = answering{"role"}
+		admin, err := guard.NewGuards(p).Role("admin")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if w := serve(admin, testkit.NewFakeUser("ada").Request(http.MethodGet, "/")); w.Code != 299 {
+			t.Error(w.Code)
+		}
+		if _, err := guard.NewGuards(p).Permission(permission.Action("edit")); !errors.Is(err, failure.CodeConfigInvalid) {
+			t.Error("a decider of roles answers no action", err)
+		}
+	})
+	t.Run("an empty action or object is refused", func(t *testing.T) {
+		t.Parallel()
+		p := parts()
+		p.Decider = decides(true)
+		guards := guard.NewGuards(p)
+		for name, c := range map[string]struct {
+			subject permission.ZitadelSubject
+			options []permission.ZitadelQuestionOption
+		}{
+			"action":           {permission.Action(""), nil},
+			"object type":      {permission.Action("edit"), []permission.ZitadelQuestionOption{permission.WithObject(permission.ZitadelObjectRef{ID: "1"})}},
+			"object id":        {permission.Action("edit"), []permission.ZitadelQuestionOption{permission.WithObject(permission.ZitadelObjectRef{Type: "order"})}},
+			"object of a role": {permission.Role("admin"), []permission.ZitadelQuestionOption{permission.WithObject(permission.ZitadelObjectRef{Type: "order", ID: "1"})}},
+		} {
+			if _, err := guards.Permission(c.subject, c.options...); !errors.Is(err, failure.CodeConfigInvalid) {
+				t.Error(name, err)
+			}
+		}
+	})
 }
 
 // hosted are the parts of the hosted mode. The server answers each probe with

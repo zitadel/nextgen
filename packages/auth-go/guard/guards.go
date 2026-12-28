@@ -16,6 +16,8 @@ import (
 	"go.zitadel.com/auth/failure"
 	"go.zitadel.com/auth/identifier"
 	"go.zitadel.com/auth/internal/binding"
+	"go.zitadel.com/auth/internal/bridge"
+	"go.zitadel.com/auth/internal/deciders"
 	"go.zitadel.com/auth/internal/fail"
 	"go.zitadel.com/auth/internal/observe"
 	"go.zitadel.com/auth/internal/requestctx"
@@ -115,25 +117,53 @@ func sessionResult(p ZitadelGuardParts, r *http.Request) (result ZitadelGuardRes
 			return ZitadelGuardResult{cookies: cookies}, false
 		}
 	}
+	switch _, err := s.AccessToken(); failure.CodeOf(err) {
+	case "":
+	case failure.CodeLoginRequired, failure.CodeRenewalRefused:
+		return ZitadelGuardResult{cookies: cookies}, false
+	default:
+		status := codeOf(err).HTTPStatus()
+		if codeOf(err).Temporary() {
+			status = http.StatusServiceUnavailable
+		}
+		return Refuse(status, codeOf(err), WithCause(err)).WithCookies(cookies...), true
+	}
 	principal, err := s.Principal(p.Dialect)
 	if err != nil {
 		return Refuse(http.StatusUnauthorized, codeOf(err), WithCause(err)), true
 	}
-	if refused, cross := crossSite(r); cross {
+	if refused, cross := crossSite(p.Sessions, r); cross {
 		return refused.WithCookies(cookies...), true
 	}
 	return Proceed(principal, &s).WithCookies(cookies...), true
 }
 
-// crossSite refuses a write that a browser sends for another origin. A browser
-// adds the cookie of a session by itself, so the cookie alone does not show
-// that the application asked. GET, HEAD and OPTIONS pass, and so does a client
-// that is no browser.
-func crossSite(r *http.Request) (ZitadelGuardResult, bool) {
-	if err := http.NewCrossOriginProtection().Check(r); err != nil {
-		return Refuse(http.StatusForbidden, failure.CodePermissionMissing, WithCause(err)), true
+// crossSite refuses a write that another site made. The browser names the site
+// of a request, and without that the origin must have the host of the
+// application, which in the hosted mode can come from a trusted proxy.
+func crossSite(sessions *session.ZitadelSessions, r *http.Request) (ZitadelGuardResult, bool) {
+	switch r.Method {
+	case http.MethodGet, http.MethodHead, http.MethodOptions:
+		return ZitadelGuardResult{}, false
 	}
-	return ZitadelGuardResult{}, false
+	host := r.Host
+	if public, hosted := bridge.SessionsHost(sessions, r); hosted {
+		host = public
+	}
+	own := false
+	switch site, origin := r.Header.Get("Sec-Fetch-Site"), r.Header.Get("Origin"); {
+	case site != "":
+		own = site == "same-origin" || site == "none"
+	case origin == "":
+		own = true
+	default:
+		u, err := url.Parse(origin)
+		own = err == nil && strings.EqualFold(u.Host, host)
+	}
+	if own {
+		return ZitadelGuardResult{}, false
+	}
+	return Refuse(http.StatusForbidden, failure.CodePermissionMissing), true
 }
 
 func codeOf(err error) failure.ZitadelErrorCode {
@@ -441,7 +471,7 @@ func current(inner ZitadelGuard, r *http.Request) ZitadelGuardResult {
 		}
 		var s *session.ZitadelUserSession
 		if found, ok := session.From(r.Context()); ok {
-			if refused, cross := crossSite(r); cross {
+			if refused, cross := crossSite(nil, r); cross {
 				return refused
 			}
 			s = &found
@@ -515,11 +545,33 @@ func NewPermission(parts ZitadelGuardParts, inner ZitadelGuard, subject permissi
 	for _, o := range opts {
 		o(&q)
 	}
-	if _, action := subject.(permission.ZitadelAction); (action || q.Object != nil) && parts.Decider == nil {
-		return nil, fail.ConfigInvalid("decider")
+	switch v := subject.(type) {
+	case permission.ZitadelAction:
+		if v == "" {
+			return nil, fail.ConfigInvalid("action")
+		}
+		if parts.Decider == nil || !deciders.Answers(parts.Decider, "action") {
+			return nil, fail.ConfigInvalid("decider")
+		}
+	case permission.Role:
+		if v == "" {
+			return nil, fail.ConfigInvalid("role")
+		}
+	case permission.Scope:
+		if v == "" {
+			return nil, fail.ConfigInvalid("scope")
+		}
+	}
+	if o := q.Object; o != nil {
+		if o.Type == "" || o.ID == "" {
+			return nil, fail.ConfigInvalid("object")
+		}
+		if _, action := subject.(permission.ZitadelAction); !action {
+			return nil, fail.ConfigInvalid("object")
+		}
 	}
 	// A scope is read from the token, which has no teams.
-	if _, scope := subject.(permission.Scope); scope && q.Object == nil && q.Team != "" {
+	if _, scope := subject.(permission.Scope); scope && q.Team != "" && !deciders.Answers(parts.Decider, "scope") {
 		return nil, fail.ConfigInvalid("team")
 	}
 	return &ZitadelPermissionGuard{inner: inner, observer: parts.Observer, subject: subject, options: slices.Clone(opts), decider: parts.Decider}, nil
@@ -753,7 +805,15 @@ func (g *ZitadelGuards) Reject(opts ...ZitadelGuardOption) (*ZitadelRejectGuard,
 
 // Role passes users that have the role.
 func (g *ZitadelGuards) Role(role identifier.ZitadelRole, opts ...ZitadelGuardOption) (*ZitadelPermissionGuard, error) {
-	return NewRole(g.Login(), role, opts...)
+	guard, err := NewRole(g.Login(), role, opts...)
+	// A decider of the application that answers roles replaces the token.
+	if err == nil && deciders.Answers(g.parts.Decider, "role") {
+		guard.subject, guard.decider = permission.Role(role), g.parts.Decider
+		if guard.given {
+			guard.options = []permission.ZitadelQuestionOption{permission.WithTeam(guard.team)}
+		}
+	}
+	return guard, err
 }
 
 // StepUp asks for a stronger or newer login.

@@ -10,4 +10,4 @@ redirect, err := a.Logout().Start(r, logout.ZitadelLogoutStartOptions{ReturnTo: 
 
 ## Logout from Zitadel
 
-Zitadel can send a logout message to `/auth/backchannel-logout`. The route exists when the sessions are stored. The library checks the signature, the audience, the time and that the message is new.
+Zitadel can send a logout message to `/auth/backchannel-logout`, or to `backchannel-logout` next to your own callback path. The route exists when the sessions are stored. The library checks the signature, the audience, the time and that the message is new.
