@@ -1,5 +1,9 @@
 using System.Net;
 using System.Text;
+using System.Text.Json.Nodes;
+using Org.BouncyCastle.Crypto.Parameters;
+using Org.BouncyCastle.Crypto.Signers;
+using Org.BouncyCastle.Security;
 
 namespace Zitadel.Auth.Tests;
 
@@ -40,6 +44,46 @@ internal static class Support
     }
 
     public static void Field(string field, Func<object?> action) => Assert.Equal(field, Code("config_invalid", () => action()).Field);
+}
+
+/// <summary>EdDSA as a user plugs it in: the verifier.</summary>
+internal sealed class Ed25519Algorithm : IZitadelAlgorithm
+{
+    public string Name => "EdDSA";
+
+    public bool Verify(ZitadelPublicKey key, byte[] data, byte[] signature)
+    {
+        if (key.Algorithm != Name || key.Jwk["kty"]?.ToString() != "OKP" || key.Jwk["crv"]?.ToString() != "Ed25519"
+            || key.Jwk.ContainsKey("d") || signature.Length != 64) return false;
+        var x = new byte[32];
+        if (!System.Buffers.Text.Base64Url.TryDecodeFromChars(key.Jwk["x"]?.ToString(), x, out var length) || length != 32) return false;
+        var verifier = new Ed25519Signer();
+        verifier.Init(false, new Ed25519PublicKeyParameters(x));
+        verifier.BlockUpdate(data, 0, data.Length);
+        return verifier.VerifySignature(signature);
+    }
+}
+
+/// <summary>EdDSA as a user plugs it in: the signer, with a new key.</summary>
+internal sealed class Ed25519KeySigner : IZitadelSigner
+{
+    private readonly Ed25519PrivateKeyParameters _key = new(new SecureRandom());
+
+    public ValueTask<byte[]> SignAsync(byte[] data, CancellationToken cancellationToken = default)
+    {
+        var signer = new Ed25519Signer();
+        signer.Init(true, _key);
+        signer.BlockUpdate(data, 0, data.Length);
+        return new(signer.GenerateSignature());
+    }
+
+    public ZitadelPublicKey PublicKey() => new(new JsonObject
+    {
+        ["kty"] = "OKP",
+        ["crv"] = "Ed25519",
+        ["x"] = System.Buffers.Text.Base64Url.EncodeToString(_key.GeneratePublicKey().GetEncoded()),
+        ["alg"] = "EdDSA",
+    }, "EdDSA");
 }
 
 /// <summary>An application with a protected page, and a browser with a jar.</summary>

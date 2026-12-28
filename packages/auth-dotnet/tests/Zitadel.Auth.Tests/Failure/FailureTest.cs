@@ -134,8 +134,12 @@ public class FailureTest
         Assert.Equal((made.Error, made.Realm, "a"), (read.Error, read.Realm, read.Scope!.Single()));
         made = new()
         {
-            Error = "insufficient_user_authentication", ErrorDescription = "say \"hi\"", Scope = ["a", "b"], AcrValues = ["mfa"],
-            MaxAgeSeconds = 300, ResourceMetadata = "https://x/.well-known/oauth-protected-resource",
+            Error = "insufficient_user_authentication",
+            ErrorDescription = "say \"hi\"",
+            Scope = ["a", "b"],
+            AcrValues = ["mfa"],
+            MaxAgeSeconds = 300,
+            ResourceMetadata = "https://x/.well-known/oauth-protected-resource",
         };
         Assert.Equal(made.ToString(), ZitadelChallenge.Parse(made.ToString())!.ToString());
     }

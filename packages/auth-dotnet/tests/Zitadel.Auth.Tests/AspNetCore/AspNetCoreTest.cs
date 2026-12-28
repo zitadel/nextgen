@@ -83,6 +83,11 @@ public class AspNetCoreTest
         Assert.Contains("open", await listed.Content.ReadAsStringAsync());
         using var refused = await client.PostAsync(url, new StringContent("""{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"other"}}""", null, "application/json"));
         Assert.Equal(HttpStatusCode.Unauthorized, refused.StatusCode);
+        foreach (var other in new[] { $"{url}/", url.Replace("/mcp", "/MCP/", StringComparison.Ordinal), $"{url}/message" })
+        {
+            using var same = await client.PostAsync(other, new StringContent("""{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"other"}}""", null, "application/json"));
+            Assert.Equal(HttpStatusCode.Unauthorized, same.StatusCode);
+        }
     }
 
     [Fact]

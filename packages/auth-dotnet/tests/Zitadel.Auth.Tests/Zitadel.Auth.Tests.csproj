@@ -8,6 +8,8 @@
     <ProjectReference Include="../../src/Zitadel.Auth/Zitadel.Auth.csproj" />
     <ProjectReference Include="../../src/Zitadel.Auth.Mcp/Zitadel.Auth.Mcp.csproj" />
     <ProjectReference Include="../../src/Zitadel.Auth.AspNetCore/Zitadel.Auth.AspNetCore.csproj" />
+    <!-- Only for the EdDSA plug-in of the tests: .NET has no Ed25519. -->
+    <PackageReference Include="BouncyCastle.Cryptography" Version="2.7.0" />
     <PackageReference Include="ModelContextProtocol.AspNetCore" Version="2.5.0" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
