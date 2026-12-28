@@ -221,7 +221,8 @@ export function checkConfig(config: ZitadelAuthConfig): ZitadelAuthConfig {
   if (!(proxyTimeoutMs > 0)) {
     throw invalid("proxyTimeout");
   }
-  if (redirectUrl !== undefined && !isSecureUrl(redirectUrl)) {
+  // A redirect address has no fragment (RFC 6749 section 3.1.2).
+  if (redirectUrl !== undefined && (!isSecureUrl(redirectUrl) || redirectUrl.includes("#"))) {
     throw invalid("redirectUrl");
   }
   // The hosted mode keeps no session of its own, so it needs no secret.
