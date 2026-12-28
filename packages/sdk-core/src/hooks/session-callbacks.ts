@@ -1,10 +1,9 @@
-import { Session } from "@zitadel/components/session";
-
-import { getZitadelConfig, ZITADEL_CONFIGURED_EVENT } from "../config.js";
 import type { ZitadelClientSession } from "../middleware.js";
 import {
+  onSessionEnded,
   sessionGate,
   sessionStore,
+  subscribeFirst,
   type ZitadelSessionSnapshot,
   type ZitadelSessionStore,
 } from "./session-store.js";
@@ -46,7 +45,7 @@ interface Watchers {
    */
   userId: string | null;
   /**
-   * The user whose sign-out ended the page project's session while the store still shows them.
+   * The user whose sign-out ended the store's session while the store still shows them.
    */
   ended: string | null;
   /**
@@ -59,25 +58,6 @@ interface Watchers {
  * The watchers of each store.
  */
 const watched = new WeakMap<ZitadelSessionStore, Watchers>();
-
-/**
- * Listens for the end of the page project's session, such as a `signOut({ redirectTo })` that leaves the
- * page and keeps the store showing the user until it is gone.
- *
- * @param listener - Called once for each ended session.
- * @returns The function that stops listening.
- */
-function pageEnds(listener: () => void): () => void {
-  const project = getZitadelConfig();
-  if (!project?.projectId) {
-    return () => {};
-  }
-  const session: Partial<Pick<Session, "onEnded">> = Session.of(project);
-  if (typeof session.onEnded !== "function") {
-    return () => {};
-  }
-  return session.onEnded(listener);
-}
 
 /**
  * Calls each callback of the set. A callback that throws is reported with `console.error` and stops
@@ -93,6 +73,9 @@ function callAll(
   name: string,
 ): void {
   for (const callback of [...callbacks]) {
+    if (!callbacks.has(callback)) {
+      continue;
+    }
     try {
       callback(snapshot);
     } catch (error) {
@@ -112,7 +95,10 @@ function callAll(
  * signed-out callback runs first, while the snapshot already shows the new user, and then every
  * signed-in callback.
  *
- * A sign-out that leaves the page is reported when the page project's own session ends, because the
+ * The callbacks run before the store tells its other subscribers, so a component that the change
+ * removes still hears it.
+ *
+ * A sign-out that leaves the page is reported when the store's own session ends, because the
  * store keeps showing the user until the page is gone. The store's refreshing snapshots of that user, and the
  * ones that a failed read keeps, are ignored. A successful read that shows the user again counts as a new sign-in.
  *
@@ -122,8 +108,8 @@ function callAll(
  * @param store - The session store to watch.
  * @param transition - The change to listen for.
  * @param callback - Called with the snapshot that shows the change.
- * @param events - Where `zitadel-flow-complete` and the configuration event arrive; the page's `document`.
- * @param ends - Listens for the end of the page project's session; the page's own `Session` unless a test passes one.
+ * @param events - Where `zitadel-flow-complete` arrives; the page's `document`.
+ * @param ends - Listens for the end of the store's session, unless a test passes its own.
  * @returns The function that stops listening.
  *
  * @internal
@@ -154,7 +140,9 @@ export function watchSessionTransition(
   transition: ZitadelSessionTransition,
   callback: (snapshot: ZitadelSessionSnapshot) => void,
   events: EventTarget = document,
-  ends: (listener: () => void) => () => void = pageEnds,
+  ends: (listener: () => void) => () => void = (listener) => {
+    return onSessionEnded(store, listener);
+  },
 ): () => void {
   let watchers = watched.get(store);
   if (!watchers) {
@@ -188,14 +176,9 @@ export function watchSessionTransition(
     const completing = (): void => {
       mine.completed = mine.gate === null && store.getSnapshot().status === "error";
     };
-    let release = ends(leaving);
-    const configured = (): void => {
-      release();
-      release = ends(leaving);
-    };
+    const release = ends(leaving);
     events.addEventListener("zitadel-flow-complete", completing);
-    events.addEventListener(ZITADEL_CONFIGURED_EVENT, configured);
-    const unsubscribe = store.subscribe((snapshot) => {
+    const unsubscribe = subscribeFirst(store, (snapshot) => {
       const gate = sessionGate(snapshot);
       if (gate === null) {
         return;
@@ -229,7 +212,6 @@ export function watchSessionTransition(
     mine.stop = () => {
       release();
       events.removeEventListener("zitadel-flow-complete", completing);
-      events.removeEventListener(ZITADEL_CONFIGURED_EVENT, configured);
       unsubscribe();
       mine.stop = null;
       mine.gate = null;

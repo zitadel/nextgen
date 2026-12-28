@@ -40,7 +40,7 @@ function recorder(): { (...args: unknown[]): void; seen: unknown[] } {
 }
 
 /**
- * A page project's session that a test ends by hand.
+ * A session end that a test raises by hand.
  *
  * @returns The `ends` listener the watcher takes, and the step that ends the session.
  */
@@ -69,6 +69,7 @@ const test = it.extend<{
   watch: typeof watchSessionTransition;
   keep: (stop: () => void) => () => void;
   events: EventTarget;
+  stay: string;
   store: ZitadelSessionStore;
   unconfigured: { store: ZitadelSessionStore; configure: () => void };
 }>({
@@ -89,6 +90,15 @@ const test = it.extend<{
   // biome-ignore lint/correctness/noEmptyPattern: Vitest fixture signature requires the destructuring pattern
   events: async ({}, use) => {
     await use(new EventTarget());
+  },
+  // biome-ignore lint/correctness/noEmptyPattern: Vitest fixture signature requires the destructuring pattern
+  stay: async ({}, use) => {
+    const cancel = (event: Event): void => {
+      event.preventDefault();
+    };
+    window.navigation.addEventListener("navigate", cancel);
+    await use("/goodbye");
+    window.navigation.removeEventListener("navigate", cancel);
   },
   store: async ({ events }, use) => {
     await use(createSessionStore({ config: () => PROJECT, events }));
@@ -306,6 +316,70 @@ describe("onSignedIn() and onSignedOut()", () => {
     expect(order).toEqual(["out", "in"]);
   });
 
+  test("call onSignedOut before an earlier subscriber can remove the callback", async ({
+    watch,
+    keep,
+    store,
+  }) => {
+    applySession(BOB);
+    await store.settled();
+    const calls = recorder();
+    const screen = { remove: (): void => {} };
+    keep(
+      store.subscribe((snapshot) => {
+        if (snapshot.status === "unauthenticated") {
+          screen.remove();
+        }
+      }),
+    );
+    screen.remove = watch(store, "signed-out", calls);
+
+    applySession(null);
+    await store.refresh();
+
+    expect(calls.seen).toHaveLength(1);
+  });
+
+  test("call onSignedIn before an earlier subscriber can remove the callback", async ({
+    watch,
+    keep,
+    store,
+  }) => {
+    applySession(null);
+    await store.settled();
+    const calls = recorder();
+    const screen = { remove: (): void => {} };
+    keep(
+      store.subscribe((snapshot) => {
+        if (snapshot.status === "authenticated") {
+          screen.remove();
+        }
+      }),
+    );
+    screen.remove = watch(store, "signed-in", calls);
+
+    applySession(BOB);
+    await store.refresh();
+
+    expect(calls.seen).toHaveLength(1);
+  });
+
+  test("skip a callback that an earlier one unsubscribed", async ({ watch, store }) => {
+    applySession(BOB);
+    await store.settled();
+    const calls = recorder();
+    const later = { stop: (): void => {} };
+    watch(store, "signed-out", () => {
+      later.stop();
+    });
+    later.stop = watch(store, "signed-out", calls);
+
+    applySession(null);
+    await store.refresh();
+
+    expect(calls.seen).toHaveLength(0);
+  });
+
   test("call onSignedOut once for a sign-out that leaves the page", async ({
     watch,
     store,
@@ -435,6 +509,34 @@ describe("onSignedIn() and onSignedOut()", () => {
     await signOut();
 
     expect(calls.seen).toHaveLength(1);
+  });
+
+  test("call onSignedOut when signOut() leaves the page", async ({ keep, stay }) => {
+    applySession(BOB);
+    await sessionStore().refresh();
+    const calls = recorder();
+    keep(onSignedOut(calls));
+
+    await signOut({ redirectTo: stay });
+
+    expect(calls.seen).toHaveLength(1);
+    expect(sessionStore().getSnapshot().status).toBe("authenticated");
+  });
+
+  test("ignore a sign-out of a project that configureZitadel() named later", async ({ keep }) => {
+    applySession(BOB);
+    await sessionStore().refresh();
+    const calls = recorder();
+    keep(onSignedOut(calls));
+    keep(() => {
+      configureZitadel({ projectId: "callbacks-proj" });
+    });
+
+    configureZitadel({ projectId: "other-proj" });
+    applySession({ project_id: "other-proj", user_id: "user-2" });
+    await signOut();
+
+    expect(calls.seen).toHaveLength(0);
   });
 
   test("call the page's callbacks once for each change", async ({ keep }) => {

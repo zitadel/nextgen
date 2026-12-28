@@ -419,6 +419,22 @@ describe("Session.signOut", () => {
     expect(heard).toEqual([]);
   });
 
+  it("tells no onEnded listener that an earlier one stopped", async ({ session }) => {
+    const heard: string[] = [];
+    const later = { stop: (): void => {} };
+    session.onEnded(() => {
+      later.stop();
+    });
+    later.stop = session.onEnded(() => {
+      heard.push("ended");
+    });
+    await session.settled();
+
+    await session.signOut();
+
+    expect(heard).toEqual([]);
+  });
+
   it("tells its onEnded listeners while a page that is left still shows the user", async ({
     session,
   }) => {

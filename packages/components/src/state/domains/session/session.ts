@@ -333,6 +333,9 @@ export class Session {
     if ((ended || foundGone) && !answerChanged) {
       this.firing = true;
       for (const listener of [...this.endings]) {
+        if (!this.endings.has(listener)) {
+          continue;
+        }
         try {
           listener();
         } catch (error) {

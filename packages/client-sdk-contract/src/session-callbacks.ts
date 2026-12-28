@@ -82,6 +82,29 @@ export function describeSessionCallbacks<Fixtures extends object>(
       expect(count).toBe(1);
     });
 
+    test("call a callback that the change's own screen removes", async () => {
+      glue.configure();
+      applySession(session);
+      await store().refresh();
+      let count = 0;
+      const screen = { remove: (): void => {} };
+      const unmount = store().subscribe((snapshot) => {
+        if (snapshot.status === "unauthenticated") {
+          screen.remove();
+        }
+      });
+      screen.remove = onSignedOut(() => {
+        count += 1;
+      });
+
+      applySession(null);
+      await store().refresh();
+      screen.remove();
+      unmount();
+
+      expect(count).toBe(1);
+    });
+
     test("call neither for a page that loads signed in", async () => {
       glue.configure();
       applySession(session);

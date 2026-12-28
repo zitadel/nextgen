@@ -16,7 +16,7 @@ import type {
 } from "@zitadel/components";
 
 import { render, waitFor } from "@solidjs/testing-library";
-import { createSignal } from "solid-js";
+import { createSignal, onCleanup } from "solid-js";
 import { businessLocales as componentsBusinessLocales } from "@zitadel/components";
 import {
   ZITADEL_LOGIN_EVENT_HANDLERS,
@@ -167,6 +167,64 @@ describeSessionCallbacks({
 });
 
 describeSharedConfigHelpers(sdk);
+
+describe("a callback registered by a component that the change removes", () => {
+  const session = { project_id: "session-components", user_id: "user-1" };
+
+  it("hears the sign-out that removes it from ZitadelSignedIn", async () => {
+    configureZitadel({ projectId: "session-components", proxyPath: "/__nextgen" });
+    applySession(session);
+    await sessionStore().refresh();
+    const heard: string[] = [];
+    const Dashboard = () => {
+      onCleanup(
+        sdk.onSignedOut(() => {
+          heard.push("out");
+        }),
+      );
+      return <>{SIGNED_IN_CONTENT}</>;
+    };
+    const { container, unmount } = render(() => (
+      <ZitadelSignedIn>
+        <Dashboard />
+      </ZitadelSignedIn>
+    ));
+    await waitFor(() => expect(container.textContent).toBe(SIGNED_IN_CONTENT));
+
+    applySession(null);
+    await sessionStore().refresh();
+    unmount();
+
+    expect(heard).toEqual(["out"]);
+  });
+
+  it("hears the sign-in that removes it from ZitadelSignedOut", async () => {
+    configureZitadel({ projectId: "session-components", proxyPath: "/__nextgen" });
+    applySession(null);
+    await sessionStore().refresh();
+    const heard: string[] = [];
+    const Welcome = () => {
+      onCleanup(
+        sdk.onSignedIn((signedIn) => {
+          heard.push(signedIn.userId);
+        }),
+      );
+      return <>{SIGNED_OUT_CONTENT}</>;
+    };
+    const { container, unmount } = render(() => (
+      <ZitadelSignedOut>
+        <Welcome />
+      </ZitadelSignedOut>
+    ));
+    await waitFor(() => expect(container.textContent).toBe(SIGNED_OUT_CONTENT));
+
+    applySession(session);
+    await sessionStore().refresh();
+    unmount();
+
+    expect(heard).toEqual(["user-1"]);
+  });
+});
 
 describe("the exported props types describe what the components accept", () => {
   it("ZitadelLoginProps is accepted by ZitadelLogin", () => {
