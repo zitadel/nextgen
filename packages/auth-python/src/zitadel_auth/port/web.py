@@ -198,7 +198,9 @@ class Response:
 
 
 # Sends one request. It never follows a redirect, and raises OSError when the
-# server cannot be reached or the answer is too large or too slow.
+# server cannot be reached or the answer is too large or too slow. It gives the
+# answer to a ``Request.live`` as ``Response.stream``; one that reads it whole
+# holds the stream of a GET until its own timeout.
 Transport = Callable[[Request, float], Response]
 
 

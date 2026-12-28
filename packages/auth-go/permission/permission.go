@@ -4,11 +4,11 @@ package permission
 
 import (
 	"context"
-	"slices"
 
 	"go.zitadel.com/auth/dialect"
 	"go.zitadel.com/auth/failure"
 	"go.zitadel.com/auth/identifier"
+	"go.zitadel.com/auth/internal/deciders"
 	"go.zitadel.com/auth/internal/fail"
 )
 
@@ -52,6 +52,9 @@ type ZitadelAnswer struct {
 }
 
 // ZitadelDecider answers questions, one answer for each in the same order.
+// A decider can also have a method `Answers() []string` that names the kinds of
+// subject that it answers: "role", "scope" or "action". For a kind that it names,
+// the built-in decider is not asked. Without the method it answers actions.
 type ZitadelDecider interface {
 	Decide(ctx context.Context, questions []ZitadelQuestion) ([]ZitadelAnswer, error)
 }
@@ -116,7 +119,7 @@ func Decide(ctx context.Context, own ZitadelDecider, questions []ZitadelQuestion
 		if _, action := q.Subject.(ZitadelAction); !action && q.Object != nil {
 			return make([]ZitadelAnswer, len(questions)), fail.ConfigInvalid("decider")
 		}
-		if own != nil && Replaces(own, q.Subject) {
+		if own != nil && deciders.Answers(own, kind(q.Subject)) {
 			rest, at = append(rest, q), append(at, i)
 			continue
 		}
@@ -157,24 +160,13 @@ func Decide(ctx context.Context, own ZitadelDecider, questions []ZitadelQuestion
 	return answers, nil
 }
 
-// Replaces reports whether a decider of the application answers this kind of
-// subject. It names its kinds, "role", "scope" or "action", with a method
-// `Answers() []string`, and answers actions only without one. For a kind that it
-// names, the built-in decider is not asked.
-func Replaces(own ZitadelDecider, subject ZitadelSubject) bool {
-	if own == nil {
-		return false
-	}
-	kind := "action"
+// kind is the name of a kind of subject, as a decider lists it.
+func kind(subject ZitadelSubject) string {
 	switch subject.(type) {
 	case Role:
-		kind = "role"
+		return "role"
 	case Scope:
-		kind = "scope"
+		return "scope"
 	}
-	named, ok := own.(interface{ Answers() []string })
-	if !ok {
-		return kind == "action"
-	}
-	return slices.Contains(named.Answers(), kind)
+	return "action"
 }
