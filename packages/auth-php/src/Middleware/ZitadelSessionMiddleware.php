@@ -53,7 +53,7 @@ final readonly class ZitadelSessionMiddleware implements MiddlewareInterface
             [$session, $cookies, $checked] = [null, [], $e];
         }
         if ($hosted) {
-            $request = $request->withAttribute(ZitadelSessions::CHECKED, $checked);
+            $request = $request->withAttribute(ZitadelSessions::CHECKED, [$this->sessions, $checked]);
         }
         // In the minute after expiry another server can still be renewing.
         $usable = true;

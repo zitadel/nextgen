@@ -68,7 +68,7 @@ fn parts(request: &HttpRequest) -> http::request::Parts {
         parts.extensions.insert(session.clone());
     }
     if let Some(checked) = extensions.get::<Checked>() {
-        ZitadelSessions::checked(&mut parts.extensions, checked.0.clone());
+        checked.1.checked(&mut parts.extensions, checked.0.clone());
     }
     if let Some(peer) = request.peer_addr() {
         parts.extensions.insert(peer);
@@ -77,7 +77,7 @@ fn parts(request: &HttpRequest) -> http::request::Parts {
 }
 
 /// The session middleware asked about this request, with this outcome.
-struct Checked(Option<ZitadelAuthError>);
+struct Checked(Option<ZitadelAuthError>, ZitadelSessions);
 
 /// Marks the cookies in the headers of an answer.
 fn secure_headers(
@@ -357,7 +357,7 @@ where
                 Ok(sessions) if sessions.is_route(request.path()) => Ok((None, Vec::new())),
                 Ok(sessions) => {
                     let found = sessions.fresh(&parts(request.request())).await;
-                    let outcome = Checked(found.as_ref().err().cloned());
+                    let outcome = Checked(found.as_ref().err().cloned(), sessions.clone());
                     request.extensions_mut().insert(outcome);
                     found
                 }

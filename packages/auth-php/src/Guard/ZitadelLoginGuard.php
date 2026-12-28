@@ -11,6 +11,7 @@ use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
 use Zitadel\Auth\Failure\ZitadelErrorCode;
 use Zitadel\Auth\Failure\ZitadelTemporaryException;
 use Zitadel\Auth\Internal\CrossSite;
+use Zitadel\Auth\Internal\SessionOwner;
 use Zitadel\Auth\Login\ZitadelLogin;
 use Zitadel\Auth\Login\ZitadelRedirect;
 use Zitadel\Auth\Session\ZitadelCookie;
@@ -39,7 +40,7 @@ final readonly class ZitadelLoginGuard implements ZitadelGuardInterface
     public function decide(ServerRequestInterface $request): ZitadelProceed|ZitadelRedirect|ZitadelRefuse
     {
         $cookies = [];
-        $session = $request->getAttribute(ZitadelUserSession::class);
+        $session = SessionOwner::held($request, $this->sessions);
         if (!$session instanceof ZitadelUserSession) {
             try {
                 [$session, $cookies] = $this->sessions->fresh($request);

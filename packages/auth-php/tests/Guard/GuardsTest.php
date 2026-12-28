@@ -43,6 +43,7 @@ use Zitadel\Auth\Identifier\ZitadelRole;
 use Zitadel\Auth\Identifier\ZitadelScope;
 use Zitadel\Auth\Identifier\ZitadelTeamId;
 use Zitadel\Auth\Identifier\ZitadelUserId;
+use Zitadel\Auth\Internal\SessionOwner;
 use Zitadel\Auth\Jose\ZitadelClaims;
 use Zitadel\Auth\Login\ZitadelRedirect;
 use Zitadel\Auth\Permission\ZitadelAction;
@@ -83,6 +84,15 @@ final class GuardsTest extends AuthTestCase
             $result = $login->decide($t->asAdmin());
 
             self::assertSame(299, $result instanceof ZitadelRefuse ? $result->status : 299);
+        }];
+        yield 'a session of another instance is not taken' => [static function (self $t): void {
+            $request = $t->asAdmin()->withMethod('POST');
+            $session = $request->getAttribute(ZitadelUserSession::class);
+            self::assertInstanceOf(ZitadelUserSession::class, $session);
+            SessionOwner::keep($session, $t->auth()->sessions);
+            $result = $t->auth()->guards->login()->decide($request);
+
+            self::assertSame(401, $result instanceof ZitadelRefuse ? $result->status : 299);
         }];
         yield 'no session' => [static function (self $t): void {
             $guards = $t->auth()->guards;

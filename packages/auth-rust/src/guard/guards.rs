@@ -217,11 +217,16 @@ async fn session_of(
     sessions: &ZitadelSessions,
     parts: &http::request::Parts,
 ) -> Result<(Option<ZitadelUserSession>, Vec<HeaderValue>)> {
-    if let Some(session) = parts.extensions.get::<ZitadelUserSession>() {
+    let own = sessions.identity();
+    if let Some(session) = parts.extensions.get::<ZitadelUserSession>()
+        && (session.owner == 0 || session.owner == own)
+    {
         return Ok((Some(session.clone()), Vec::new()));
     }
-    if let Some(checked) = parts.extensions.get::<Checked>() {
-        return match &checked.0 {
+    if let Some(checked) = parts.extensions.get::<Checked>()
+        && checked.owner == own
+    {
+        return match &checked.outcome {
             Some(error) => Err(error.clone()),
             None => Ok((None, Vec::new())),
         };

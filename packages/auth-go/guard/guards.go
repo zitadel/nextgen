@@ -102,11 +102,14 @@ func sessionResult(p ZitadelGuardParts, r *http.Request) (result ZitadelGuardRes
 	var s session.ZitadelUserSession
 	var cookies []*http.Cookie
 	s, found = session.From(r.Context())
+	if found && p.Sessions != nil && bridge.ForeignSession(s, p.Sessions) {
+		s, found = session.ZitadelUserSession{}, false
+	}
 	if !found {
 		if p.Sessions == nil {
 			return result, false
 		}
-		checked, err := requestctx.Checked(r.Context())
+		checked, err := requestctx.Checked(r.Context(), p.Sessions)
 		if !checked {
 			s, found, cookies, err = p.Sessions.Fresh(r)
 		}

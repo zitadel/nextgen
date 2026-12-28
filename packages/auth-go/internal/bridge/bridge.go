@@ -17,6 +17,10 @@ import (
 // request in the hosted mode.
 var SessionsHost func(sessions any, r *http.Request) (host string, hosted bool)
 
+// ForeignSession takes a session.ZitadelUserSession and a
+// *session.ZitadelSessions, and says whether another instance opened the session.
+var ForeignSession func(userSession, sessions any) bool
+
 // HostedSession is what the proxy and the logout need of a hosted session.
 type HostedSession interface {
 	ProjectID() identifier.ZitadelProjectID
