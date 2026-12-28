@@ -1,3 +1,4 @@
+#![allow(clippy::unreadable_literal)]
 use super::*;
 use crate::credential::{ZitadelSealer, ZitadelSecret};
 use serde_json::Value;
@@ -185,7 +186,7 @@ mod attempt_cookie {
 }
 
 /// The attempts of the sealed cookie of a shared vector, its clear form and the case.
-fn shared(vectors: Value) -> (Vec<ZitadelLoginAttempt>, Value, Value) {
+fn shared(vectors: &Value) -> (Vec<ZitadelLoginAttempt>, Value, Value) {
     let secret = vectors["secret"].as_str().unwrap();
     let payload = vectors["payloads"]
         .as_array()
@@ -204,7 +205,7 @@ fn shared(vectors: Value) -> (Vec<ZitadelLoginAttempt>, Value, Value) {
 
 #[test]
 fn attempt_vectors() {
-    let (list, _, _) = shared(json_cookie());
+    let (list, _, _) = shared(&json_cookie());
 
     assert_eq!(list.len(), 1);
     assert_eq!(list[0].state, "state-1");
@@ -260,7 +261,7 @@ mod return_to_vectors {
 /// The login attempt names the APIs and their projects as the other libraries do.
 #[test]
 fn resource_vector_attempt() {
-    let (list, clear, _) = shared(json_resources());
+    let (list, clear, _) = shared(&json_resources());
 
     assert_eq!(list.len(), 1);
     assert_eq!(list[0].resources.len(), 2);

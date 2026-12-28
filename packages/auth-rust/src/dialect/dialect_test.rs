@@ -1,3 +1,4 @@
+#![allow(clippy::unreadable_literal)]
 use super::*;
 use crate::credential::ZitadelAccessToken;
 use crate::failure::ZitadelErrorCode;
