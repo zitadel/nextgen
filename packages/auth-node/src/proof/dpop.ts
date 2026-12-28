@@ -19,6 +19,7 @@ import {
   type ZitadelSigner,
   ZitadelStandardAlgorithms,
   ZitadelThumbprint,
+  usableJwk,
 } from "../jose/jose.ts";
 import { type ZitadelCallOptions, type ZitadelClock, systemClock } from "../port/port.ts";
 import type { ZitadelReplayGuard } from "./replay.ts";
@@ -118,7 +119,8 @@ function publicJwk(value: unknown): JsonWebKey | undefined {
   if (!names.every((name) => typeof members[name] === "string")) {
     return undefined;
   }
-  return Object.fromEntries(names.map((name) => [name, members[name]])) as JsonWebKey;
+  const jwk = Object.fromEntries(names.map((name) => [name, members[name]])) as JsonWebKey;
+  return usableJwk(jwk) ? jwk : undefined;
 }
 
 interface SenderKey {

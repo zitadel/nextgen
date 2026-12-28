@@ -118,6 +118,13 @@ describe("KeySetLoad", () => {
 });
 
 describe("KeySetUnavailable", () => {
+  it("keeps the other keys when one entry is null", async () => {
+    const { set, fetch } = await setup();
+    const key = (await fakeSigner()).publicKey();
+    fetch.mockResolvedValue(Response.json({ keys: [null, { ...key.jwk, alg: key.algorithm }] }));
+    await expect(set.keys()).resolves.toHaveLength(1);
+  });
+
   it("gives server_unavailable without any key", async () => {
     const { set, fetch } = await setup();
     fetch.mockResolvedValue(new Response(null, { status: 500 }));

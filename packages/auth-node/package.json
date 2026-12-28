@@ -212,9 +212,6 @@
     "access": "public",
     "provenance": true
   },
-  "dependencies": {
-    "jose": "catalog:"
-  },
   "devDependencies": {
     "@edge-runtime/vm": "catalog:",
     "@hono/node-server": "catalog:",

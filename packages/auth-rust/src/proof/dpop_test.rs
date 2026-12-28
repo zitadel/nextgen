@@ -32,6 +32,12 @@ impl ZitadelSigner for VectorSigner {
     }
 }
 
+fn public_of(key: &serde_json::Value) -> ZitadelPublicKey {
+    let mut members = key.clone();
+    members.as_object_mut().unwrap().remove("d");
+    ZitadelPublicKey::from_jwk(&members).unwrap()
+}
+
 fn sender(clock: &Arc<ZitadelFixedClock>) -> ZitadelDPoPSender {
     let key = &vectors()["privateKey"];
     let seed: [u8; 32] = crate::jose::decode(text(key, "d"))
@@ -40,7 +46,7 @@ fn sender(clock: &Arc<ZitadelFixedClock>) -> ZitadelDPoPSender {
         .unwrap();
     ZitadelDPoPSender::new(VectorSigner {
         private: ed25519_dalek::SigningKey::from_bytes(&seed),
-        public: ZitadelPublicKey::from_jwk(key).unwrap(),
+        public: public_of(key),
     })
     .unwrap()
     .clock(clock.clone())
@@ -314,6 +320,11 @@ async fn a_proof_needs_one_token_of_the_dpop_scheme() {
 
 #[tokio::test]
 async fn dpop_configuration() {
+    // The `alg` of the key of a proof is not read.
+    let mut key = vectors()["privateKey"].clone();
+    key.as_object_mut().unwrap().remove("d");
+    key["alg"] = "junk".into();
+    assert!(super::public_key(Some(&key)).is_some());
     let now = clock();
     let field = |outcome: Result<ZitadelDPoPChecker>| outcome.err().map(|e| e.code().as_str());
     for window in [0, 360] {

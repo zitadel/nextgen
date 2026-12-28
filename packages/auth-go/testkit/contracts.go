@@ -10,6 +10,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"maps"
 	"net/http"
@@ -22,8 +23,6 @@ import (
 	"testing"
 	"time"
 
-	gojose "github.com/go-jose/go-jose/v4"
-
 	"go.zitadel.com/auth/authorize"
 	"go.zitadel.com/auth/credential"
 	"go.zitadel.com/auth/dialect"
@@ -31,6 +30,7 @@ import (
 	"go.zitadel.com/auth/grant"
 	"go.zitadel.com/auth/guard"
 	"go.zitadel.com/auth/identifier"
+	"go.zitadel.com/auth/internal/jwk"
 	"go.zitadel.com/auth/jose"
 	"go.zitadel.com/auth/login"
 	"go.zitadel.com/auth/logout"
@@ -183,19 +183,21 @@ func testPublishedVectors(t *testing.T) {
 			"hgyY0il_MGCjP0JzlnLWG1PPOt7-09PGcvMg3AIbQR6dWbhijcNR4ki4iylGjg5BhVsPt9g7sVvpAr_MuM0KAg",
 		},
 	} {
-		var jwk gojose.JSONWebKey
-		if err := jwk.UnmarshalJSON([]byte(v.key)); err != nil {
+		var members map[string]any
+		if err := json.Unmarshal([]byte(v.key), &members); err != nil {
 			t.Fatal(err)
 		}
-		algorithm, found := jose.StandardAlgorithms().Find(jwk.Algorithm)
-		if !found {
-			t.Fatal("unknown algorithm", jwk.Algorithm)
+		public, ok := jwk.Parse(members)
+		name, _ := members["alg"].(string)
+		algorithm, found := jose.StandardAlgorithms().Find(name)
+		if !ok || !found {
+			t.Fatal("unknown key or algorithm", name)
 		}
 		signature, err := base64.RawURLEncoding.DecodeString(v.signature)
 		if err != nil {
 			t.Fatal(err)
 		}
-		TestAlgorithm(t, algorithm, jose.ZitadelPublicKey{Key: jwk.Key, Algorithm: algorithm.Name()}, []byte(v.input), signature)
+		TestAlgorithm(t, algorithm, jose.ZitadelPublicKey{Key: public, Algorithm: algorithm.Name()}, []byte(v.input), signature)
 	}
 }
 

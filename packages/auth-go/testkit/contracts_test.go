@@ -5,15 +5,10 @@ import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
-	"crypto/rsa"
-	"crypto/x509"
-	"encoding/pem"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 	"time"
-
-	gojose "github.com/go-jose/go-jose/v4"
 
 	"go.zitadel.com/auth"
 	"go.zitadel.com/auth/authorize"
@@ -21,6 +16,7 @@ import (
 	"go.zitadel.com/auth/credential"
 	"go.zitadel.com/auth/dialect"
 	"go.zitadel.com/auth/grant"
+	"go.zitadel.com/auth/internal/vectors"
 	"go.zitadel.com/auth/jose"
 	"go.zitadel.com/auth/permission"
 	"go.zitadel.com/auth/port"
@@ -53,31 +49,16 @@ func TestPortContracts(t *testing.T) {
 func TestKeyContracts(t *testing.T) {
 	t.Parallel()
 	testkit.TestSigner(t, ecSigner(t))
-	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	var v struct {
+		PrivateKeyPem string
+		Cases         []struct{ Token string }
+	}
+	vectors.Load(t, "jwe.json", &v)
+	decrypter, err := jose.NewPEMDecrypter([]byte(v.PrivateKeyPem))
 	if err != nil {
 		t.Fatal(err)
 	}
-	der, err := x509.MarshalPKCS8PrivateKey(key)
-	if err != nil {
-		t.Fatal(err)
-	}
-	decrypter, err := jose.NewPEMDecrypter(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	encrypter, err := gojose.NewEncrypter(gojose.A256GCM, gojose.Recipient{Algorithm: gojose.RSA_OAEP_256, Key: &key.PublicKey}, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	object, err := encrypter.Encrypt([]byte("hello"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	compact, err := object.CompactSerialize()
-	if err != nil {
-		t.Fatal(err)
-	}
-	testkit.TestDecrypter(t, decrypter, []byte(compact), []byte("hello"))
+	testkit.TestDecrypter(t, decrypter, []byte(v.Cases[0].Token), []byte("hello"))
 }
 
 func TestCredentialAndGrantContracts(t *testing.T) {

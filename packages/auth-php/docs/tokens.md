@@ -72,7 +72,7 @@ function signedCredential(string $keyFile): ZitadelAuthOptions
 }
 ```
 
-`ZitadelPemSigner` signs with RS256, ES256, ES384, ES512 or EdDSA. For a key in a key service, implement `ZitadelSignerInterface`.
+`ZitadelPemSigner` signs with RS256, ES256, ES384 or EdDSA. For a key in a key service, implement `ZitadelSignerInterface`.
 
 ## The token of the logged-in user
 

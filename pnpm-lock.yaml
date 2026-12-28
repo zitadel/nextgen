@@ -443,9 +443,6 @@ catalogs:
     is-wsl:
       specifier: ^3.1.0
       version: 3.1.1
-    jose:
-      specifier: ^6.3.1
-      version: 6.3.1
     jsdom:
       specifier: ^29.1.1
       version: 29.1.1
@@ -2203,10 +2200,6 @@ importers:
   packages/auth-go: {}
 
   packages/auth-node:
-    dependencies:
-      jose:
-        specifier: 'catalog:'
-        version: 6.3.1
     devDependencies:
       '@edge-runtime/vm':
         specifier: 'catalog:'

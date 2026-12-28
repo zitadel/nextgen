@@ -125,7 +125,6 @@ catalog:
   h3: ^2.1.2
   hono: ^5.0.6
   is-wsl: ^3.1.0
-  jose: ^6.3.1
   jsdom: ^29.1.1
   jsonc-parser: ^3.3.1
   knip: ^6.48.0

@@ -1,5 +1,4 @@
-import { generateKeyPairSync as generatePair } from "node:crypto";
-import { CompactEncrypt, importSPKI } from "jose";
+import { readFileSync } from "node:fs";
 import {
   ZitadelIssuerStep,
   ZitadelResourceStep,
@@ -131,14 +130,11 @@ type Lists = Readonly<Record<string, readonly contracts.ZitadelContractCase[]>>;
 const rows = (lists: Lists) =>
   Object.entries(lists).flatMap(([contract, list]) => list.map((one) => ({ contract, ...one })));
 
-const { privateKey: rsaKey, publicKey: rsaPublic } = generatePair("rsa", { modulusLength: 2048 });
-const jwe = await new CompactEncrypt(new TextEncoder().encode("hello"))
-  .setProtectedHeader({ alg: "RSA-OAEP-256", enc: "A256GCM" })
-  .encrypt(
-    await importSPKI(rsaPublic.export({ type: "spki", format: "pem" }) as string, "RSA-OAEP-256"),
-  );
-const decrypter = () =>
-  new ZitadelPemDecrypter(rsaKey.export({ type: "pkcs8", format: "pem" }) as string);
+const jweVectors = JSON.parse(
+  readFileSync(new URL("../../../auth-testdata/vectors/jwe.json", import.meta.url), "utf8"),
+) as { privateKeyPem: string; cases: { token: string }[] };
+const jwe = jweVectors.cases[0]?.token ?? "";
+const decrypter = () => new ZitadelPemDecrypter(jweVectors.privateKeyPem);
 
 describe("ApplicationContracts", () => {
   it.each(

@@ -37,7 +37,8 @@ final readonly class ZitadelClaims
     {
         $value = $this->get($name);
 
-        return is_int($value) || is_float($value) ? (int) $value : null;
+        // The largest time that each Zitadel library reads.
+        return (is_int($value) || is_float($value)) && abs($value) < 1e15 ? (int) $value : null;
     }
 
     /** @return list<string> a string claim gives a list with one entry */

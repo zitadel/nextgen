@@ -11,8 +11,9 @@ use Zitadel\Auth\Internal\Base64Url;
 use Zitadel\Auth\Internal\Json;
 
 /**
- * Opens a compact JWE with a private key in PEM form. It accepts RSA-OAEP-256 and ECDH-ES+A256KW
- * with A256GCM only, so RSA1_5 is refused (RFC 8725).
+ * Opens a compact JWE with a private key in PEM form: RSA of at least 2048 bits, or EC on P-256.
+ * It accepts RSA-OAEP-256 and ECDH-ES+A256KW with A256GCM only, so RSA1_5 is refused (RFC 8725).
+ * The steps are the same in each Zitadel library.
  */
 final readonly class ZitadelPemDecrypter implements ZitadelDecrypterInterface
 {
@@ -20,14 +21,19 @@ final readonly class ZitadelPemDecrypter implements ZitadelDecrypterInterface
     private const string WRAP_IV = "\xA6\xA6\xA6\xA6\xA6\xA6\xA6\xA6";
 
     /**
-     * @throws ZitadelConfigInvalidException when the key is not an RSA or EC private key
+     * @throws ZitadelConfigInvalidException when the key is not an RSA or P-256 private key
      */
     public function __construct(private ZitadelSecret $privateKey)
     {
         $key = openssl_pkey_get_private($privateKey->reveal());
         $details = $key === false ? false : openssl_pkey_get_details($key);
-        if (!is_array($details) || !in_array($details['type'] ?? null, [OPENSSL_KEYTYPE_RSA, OPENSSL_KEYTYPE_EC], true)) {
-            throw new ZitadelConfigInvalidException('pem', 'is not an RSA or EC private key');
+        $usable = is_array($details) && match ($details['type'] ?? null) {
+            OPENSSL_KEYTYPE_RSA => ($details['bits'] ?? 0) >= 2048,
+            OPENSSL_KEYTYPE_EC => is_array($details['ec'] ?? null) && ($details['ec']['curve_name'] ?? null) === 'prime256v1',
+            default => false,
+        };
+        if (!$usable) {
+            throw new ZitadelConfigInvalidException('pem', 'is not an RSA or P-256 private key');
         }
     }
 
@@ -49,7 +55,7 @@ final readonly class ZitadelPemDecrypter implements ZitadelDecrypterInterface
     #[\Override]
     public function decrypt(#[\SensitiveParameter] string $token): string
     {
-        $parts = explode('.', trim($token));
+        $parts = explode('.', trim($token, " \t\r\n"));
         if (count($parts) !== 5) {
             throw self::refused();
         }
@@ -57,7 +63,7 @@ final readonly class ZitadelPemDecrypter implements ZitadelDecrypterInterface
         [$header, $encryptedKey, $iv, $ciphertext, $tag] = array_map(Base64Url::decode(...), $parts);
         $header = $header === null ? null : Json::object($header);
         if (
-            $header === null || isset($header['crit']) || isset($header['zip'])
+            $header === null || array_key_exists('crit', $header) || array_key_exists('zip', $header)
             || ($header['enc'] ?? null) !== 'A256GCM'
             || $encryptedKey === null || $ciphertext === null
             || $iv === null || strlen($iv) !== 12 || $tag === null || strlen($tag) !== 16
@@ -97,20 +103,31 @@ final readonly class ZitadelPemDecrypter implements ZitadelDecrypterInterface
     private static function agreed(\OpenSSLAsymmetricKey $key, array $header, string $encryptedKey): string
     {
         $peer = $header['epk'] ?? null;
-        if (!is_array($peer) || ($peer['kty'] ?? null) !== 'EC') {
+        $size = static fn(mixed $value): int => is_string($value) ? strlen(Base64Url::decode($value) ?? '') : 0;
+        if (
+            !is_array($peer) || ($peer['kty'] ?? null) !== 'EC' || ($peer['crv'] ?? null) !== 'P-256' || array_key_exists('d', $peer)
+            || $size($peer['x'] ?? null) !== 32 || $size($peer['y'] ?? null) !== 32 || strlen($encryptedKey) !== 40
+        ) {
             throw self::refused();
         }
         /** @var array<string, mixed> $peer */
-        $public = openssl_pkey_get_public(ZitadelPublicKey::fromJwk($peer)->pem);
+        try {
+            $public = openssl_pkey_get_public(ZitadelPublicKey::fromJwk($peer)->pem);
+        } catch (ZitadelConfigInvalidException) {
+            throw self::refused();
+        }
         $shared = $public === false ? false : openssl_pkey_derive($public, $key);
         if ($shared === false) {
             throw self::refused();
         }
         $sized = static fn(string $value): string => pack('N', strlen($value)) . $value;
         $info = static function (string $name) use ($header): string {
-            $value = $header[$name] ?? null;
+            if (!array_key_exists($name, $header)) {
+                return '';
+            }
+            $value = $header[$name];
 
-            return is_string($value) ? (Base64Url::decode($value) ?? throw self::refused()) : '';
+            return is_string($value) ? (Base64Url::decode($value) ?? throw self::refused()) : throw self::refused();
         };
         // Concat KDF with one round, which gives the 256 bits of the wrapping key.
         $wrapping = hash(

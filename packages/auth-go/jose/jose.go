@@ -4,27 +4,35 @@ package jose
 import (
 	"context"
 	"crypto"
+	"crypto/aes"
+	"crypto/cipher"
+	"crypto/ecdh"
 	"crypto/ecdsa"
 	"crypto/ed25519"
 	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/rsa"
+	"crypto/sha256"
 	"crypto/x509"
 	"encoding/asn1"
 	"encoding/base64"
+	"encoding/binary"
 	"encoding/json"
 	"encoding/pem"
 	"errors"
 	"maps"
+	"math"
 	"math/big"
 	"os"
+	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
-	gojose "github.com/go-jose/go-jose/v4"
 	"go.zitadel.com/auth/failure"
 	"go.zitadel.com/auth/identifier"
 	"go.zitadel.com/auth/internal/fail"
+	"go.zitadel.com/auth/internal/jwk"
 )
 
 // The names of the standard algorithms.
@@ -285,29 +293,153 @@ type ZitadelDecrypter interface {
 // ZitadelPEMDecrypter opens a JWE with a PEM key.
 type ZitadelPEMDecrypter struct{ key any }
 
-// NewPEMDecrypter reads the private key.
+// NewPEMDecrypter reads the private key: RSA of at least 2048 bits, or EC on
+// P-256.
 func NewPEMDecrypter(data []byte) (*ZitadelPEMDecrypter, error) {
 	key, err := parsePrivateKey(data)
 	if err != nil {
 		return nil, err
 	}
-	return &ZitadelPEMDecrypter{key: key}, nil
+	switch private := key.(type) {
+	case *rsa.PrivateKey:
+		if private.N.BitLen() >= minRSABits {
+			return &ZitadelPEMDecrypter{key: private}, nil
+		}
+	case *ecdsa.PrivateKey:
+		if private.Curve == elliptic.P256() {
+			agreement, err := private.ECDH()
+			if err == nil {
+				return &ZitadelPEMDecrypter{key: agreement}, nil
+			}
+		}
+	}
+	return nil, fail.ConfigInvalid("privateKey")
 }
 
 // Decrypt opens a compact JWE. It accepts RSA-OAEP-256 and ECDH-ES+A256KW
-// with A256GCM only, so RSA1_5 is refused (RFC 8725).
+// with A256GCM only, so RSA1_5 is refused (RFC 8725). The steps are the same in
+// each Zitadel library.
 func (d *ZitadelPEMDecrypter) Decrypt(_ context.Context, token []byte) ([]byte, error) {
-	jwe, err := gojose.ParseEncryptedCompact(strings.TrimSpace(string(token)),
-		[]gojose.KeyAlgorithm{gojose.RSA_OAEP_256, gojose.ECDH_ES_A256KW},
-		[]gojose.ContentEncryption{gojose.A256GCM})
-	if err != nil {
-		return nil, failure.New(failure.CodeTokenInvalid, failure.Cause(err))
+	refused := failure.New(failure.CodeTokenInvalid)
+	// 1. Five parts, each in canonical base64url.
+	parts := strings.Split(strings.Trim(string(token), " \t\r\n"), ".")
+	if len(parts) != 5 {
+		return nil, refused
 	}
-	plain, err := jwe.Decrypt(d.key)
+	var raw [5][]byte
+	for i, part := range parts {
+		data, ok := jwk.Decode(part)
+		if !ok {
+			return nil, refused
+		}
+		raw[i] = data
+	}
+	wrapped, iv, ciphertext, tag := raw[1], raw[2], raw[3], raw[4]
+	// 2. The header. A map keeps the letter case of the names.
+	var header map[string]any
+	if json.Unmarshal(raw[0], &header) != nil {
+		return nil, refused
+	}
+	_, critical := header["crit"]
+	_, compressed := header["zip"]
+	if critical || compressed || header["enc"] != "A256GCM" || len(iv) != 12 || len(tag) != 16 {
+		return nil, refused
+	}
+	// 3. The content key.
+	content, err := d.contentKey(header, wrapped)
+	if err != nil || len(content) != 32 {
+		return nil, refused
+	}
+	// 4. The content, with the header as additional data.
+	block, err := aes.NewCipher(content)
 	if err != nil {
-		return nil, failure.New(failure.CodeTokenInvalid, failure.Cause(err))
+		return nil, refused
+	}
+	gcm, err := cipher.NewGCM(block)
+	if err != nil {
+		return nil, refused
+	}
+	plain, err := gcm.Open(nil, iv, append(ciphertext, tag...), []byte(parts[0]))
+	if err != nil {
+		return nil, refused
 	}
 	return plain, nil
+}
+
+func (d *ZitadelPEMDecrypter) contentKey(header map[string]any, wrapped []byte) ([]byte, error) {
+	refused := failure.New(failure.CodeTokenInvalid)
+	switch key := d.key.(type) {
+	case *rsa.PrivateKey:
+		if header["alg"] == "RSA-OAEP-256" {
+			return rsa.DecryptOAEP(sha256.New(), nil, key, wrapped, nil)
+		}
+	case *ecdh.PrivateKey:
+		epk, ok := header["epk"].(map[string]any)
+		if header["alg"] != "ECDH-ES+A256KW" || !ok || epk["kty"] != "EC" || epk["crv"] != "P-256" {
+			return nil, refused
+		}
+		public, ok := jwk.Parse(epk)
+		if !ok {
+			return nil, refused
+		}
+		peer, ok := public.(*ecdsa.PublicKey)
+		if !ok {
+			return nil, refused
+		}
+		point, err := peer.ECDH()
+		if err != nil {
+			return nil, refused
+		}
+		shared, err := key.ECDH(point)
+		if err != nil {
+			return nil, refused
+		}
+		// The Concat KDF (RFC 7518 4.6), one round for a key of 256 bits.
+		input := binary.BigEndian.AppendUint32(nil, 1)
+		input = append(input, shared...)
+		sized := func(value []byte) {
+			input = append(binary.BigEndian.AppendUint32(input, uint32(len(value))), value...)
+		}
+		sized([]byte("ECDH-ES+A256KW"))
+		for _, name := range []string{"apu", "apv"} {
+			var party []byte
+			if value, found := header[name]; found {
+				text, isText := value.(string)
+				if party, ok = jwk.Decode(text); !isText || !ok {
+					return nil, refused
+				}
+			}
+			sized(party)
+		}
+		kek := sha256.Sum256(binary.BigEndian.AppendUint32(input, 256))
+		return unwrap(kek[:], wrapped)
+	}
+	return nil, refused
+}
+
+// unwrap is AES key unwrap (RFC 3394) of a key of 256 bits. The Go standard
+// library has none.
+func unwrap(kek, wrapped []byte) ([]byte, error) {
+	refused := failure.New(failure.CodeTokenInvalid)
+	block, err := aes.NewCipher(kek)
+	if err != nil || len(wrapped) != 40 {
+		return nil, refused
+	}
+	check := binary.BigEndian.Uint64(wrapped)
+	key := slices.Clone(wrapped[8:])
+	var buffer [aes.BlockSize]byte
+	for t := uint64(24); t >= 1; t-- {
+		half := key[8*((t-1)%4):][:8]
+		binary.BigEndian.PutUint64(buffer[:8], check^t)
+		copy(buffer[8:], half)
+		block.Decrypt(buffer[:], buffer[:])
+		check = binary.BigEndian.Uint64(buffer[:8])
+		copy(half, buffer[8:])
+	}
+	if check != 0xA6A6A6A6A6A6A6A6 {
+		return nil, refused
+	}
+	return key, nil
 }
 
 // ZitadelThumbprint is a key fingerprint as RFC 7638 defines it.
@@ -315,12 +447,17 @@ type ZitadelThumbprint string
 
 // Thumbprint returns the SHA-256 fingerprint of the key.
 func Thumbprint(key ZitadelPublicKey) (ZitadelThumbprint, error) {
-	jwk := gojose.JSONWebKey{Key: key.Key}
-	sum, err := jwk.Thumbprint(crypto.SHA256)
+	members, ok := jwk.Members(key.Key)
+	if !ok {
+		return "", fail.ConfigInvalid("publicKey")
+	}
+	// A map is written with sorted names, as the standard needs.
+	canonical, err := json.Marshal(members)
 	if err != nil {
 		return "", fail.ConfigInvalid("publicKey", failure.Cause(err))
 	}
-	return ZitadelThumbprint(base64.RawURLEncoding.EncodeToString(sum)), nil
+	sum := sha256.Sum256(canonical)
+	return ZitadelThumbprint(base64.RawURLEncoding.EncodeToString(sum[:])), nil
 }
 
 // ZitadelClaims is the content of a checked token.
@@ -357,18 +494,22 @@ func (c ZitadelClaims) Strings(name string) []string {
 	return nil
 }
 
-// Time returns a NumericDate claim.
+// The largest time in seconds that is read, far after any real time and small
+// enough for each Zitadel library to hold exactly.
+const maxSeconds = 1e15
+
+// Time returns a NumericDate claim. A number past maxSeconds is not a time.
 func (c ZitadelClaims) Time(name string) (time.Time, bool) {
 	switch v := c[name].(type) {
 	case float64:
-		return time.Unix(int64(v), 0), true
+		return time.Unix(int64(v), 0), math.Abs(v) < maxSeconds
 	case int64:
 		return time.Unix(v, 0), true
 	case int:
 		return time.Unix(int64(v), 0), true
 	case json.Number:
 		n, err := v.Float64()
-		return time.Unix(int64(n), 0), err == nil
+		return time.Unix(int64(n), 0), err == nil && math.Abs(n) < maxSeconds
 	}
 	return time.Time{}, false
 }
@@ -418,13 +559,13 @@ func Parse(token string) (ZitadelJWT, error) {
 	}
 	var t ZitadelJWT
 	for i, target := range []*ZitadelClaims{&t.Header, &t.Claims} {
-		raw, err := base64.RawURLEncoding.DecodeString(parts[i])
-		if err != nil || json.Unmarshal(raw, target) != nil || *target == nil {
+		raw, ok := jwk.Decode(parts[i])
+		if !ok || !utf8.Valid(raw) || json.Unmarshal(raw, target) != nil || *target == nil {
 			return ZitadelJWT{}, invalid
 		}
 	}
-	signature, err := base64.RawURLEncoding.DecodeString(parts[2])
-	if err != nil {
+	signature, ok := jwk.Decode(parts[2])
+	if !ok {
 		return ZitadelJWT{}, invalid
 	}
 	t.signed, t.signature = parts[0]+"."+parts[1], signature
@@ -459,7 +600,8 @@ func (c ZitadelClaims) CheckTime(now time.Time, leeway time.Duration) error {
 		return failure.New(failure.CodeTokenExpired)
 	}
 	for _, name := range []string{"nbf", "iat"} {
-		if at, ok := c.Time(name); ok && at.After(now.Add(leeway)) {
+		at, ok := c.Time(name)
+		if _, found := c[name]; found && (!ok || at.After(now.Add(leeway))) {
 			return failure.New(failure.CodeTokenInvalid)
 		}
 	}

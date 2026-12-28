@@ -39,7 +39,7 @@ final readonly class ZitadelJwt
         $header = Json::object(Base64Url::decode($parts[0]) ?? '');
         $claims = Json::object(Base64Url::decode($parts[1]) ?? '');
         $signature = Base64Url::decode($parts[2]);
-        if ($header === null || $claims === null || $signature === null || isset($header['crit'])) {
+        if ($header === null || $claims === null || $signature === null || array_key_exists('crit', $header)) {
             throw new ZitadelTokenInvalidException('The token cannot be read.');
         }
 
@@ -131,8 +131,14 @@ final readonly class ZitadelJwt
         if ($expiry + $leeway <= $now) {
             throw new ZitadelTokenExpiredException('The token expired.');
         }
-        if (max($this->claims->time('nbf') ?? 0, $this->claims->time('iat') ?? 0) > $now + $leeway) {
-            throw new ZitadelTokenInvalidException('The token is not valid yet.');
+        foreach (['nbf', 'iat'] as $name) {
+            $time = $this->claims->time($name);
+            if ($time === null && array_key_exists($name, $this->claims->all())) {
+                throw new ZitadelTokenInvalidException('The token has a time that is not a number.');
+            }
+            if ($time > $now + $leeway) {
+                throw new ZitadelTokenInvalidException('The token is not valid yet.');
+            }
         }
     }
 }

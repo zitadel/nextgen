@@ -42,6 +42,11 @@ final readonly class ZitadelPublicKey
                 ? throw new ZitadelTokenInvalidException('A public key is incomplete.')
                 : $bytes;
         };
+        foreach (['d', 'p', 'q', 'dp', 'dq', 'qi', 'oth', 'k'] as $private) {
+            if (array_key_exists($private, $jwk)) {
+                throw new ZitadelTokenInvalidException('A public key has a private member.');
+            }
+        }
         $curve = $jwk['crv'] ?? null;
         $options = match ($jwk['kty'] ?? null) {
             'EC' => is_string($curve) && isset(self::CURVES[$curve])
@@ -51,7 +56,11 @@ final readonly class ZitadelPublicKey
             default => null,
         };
         if (($jwk['kty'] ?? null) === 'RSA') {
-            $key = openssl_pkey_get_public(Der::rsaPublicKey($part('n'), $part('e')));
+            $exponent = ltrim($part('e'), "\0");
+            // Odd, from 3 up to the largest signed 32-bit number.
+            $usable = $exponent !== '' && strlen($exponent) <= 4 && (ord($exponent[strlen($exponent) - 1]) & 1) === 1
+                && $exponent !== "\x01" && (strlen($exponent) < 4 || ord($exponent[0]) < 128);
+            $key = $usable ? openssl_pkey_get_public(Der::rsaPublicKey($part('n'), $exponent)) : false;
         } else {
             $key = $options === null ? false : @openssl_pkey_new($options);
         }

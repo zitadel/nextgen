@@ -16,9 +16,9 @@ import (
 	"testing"
 	"time"
 
-	jose4 "github.com/go-jose/go-jose/v4"
 	"go.zitadel.com/auth/credential"
 	"go.zitadel.com/auth/failure"
+	"go.zitadel.com/auth/internal/jwk"
 	"go.zitadel.com/auth/internal/vectors"
 	"go.zitadel.com/auth/jose"
 	"go.zitadel.com/auth/port"
@@ -158,7 +158,7 @@ func TestSignatureVectors(t *testing.T) {
 	t.Parallel()
 	var v struct {
 		Now, MaxAgeSeconds int64
-		JWKS               jose4.JSONWebKeySet
+		JWKS               struct{ Keys []map[string]any }
 		Cases              []struct {
 			Name, Method, URL, Body string
 			Headers                 map[string]string
@@ -168,7 +168,13 @@ func TestSignatureVectors(t *testing.T) {
 	vectors.Load(t, "http_signature.json", &v)
 	var keys []jose.ZitadelPublicKey
 	for _, k := range v.JWKS.Keys {
-		keys = append(keys, jose.ZitadelPublicKey{Key: k.Key, Algorithm: k.Algorithm, KeyID: identifier.ZitadelKeyID(k.KeyID)})
+		public, ok := jwk.Parse(k)
+		if !ok {
+			t.Fatal("bad key", k)
+		}
+		alg, _ := k["alg"].(string)
+		kid, _ := k["kid"].(string)
+		keys = append(keys, jose.ZitadelPublicKey{Key: public, Algorithm: alg, KeyID: identifier.ZitadelKeyID(kid)})
 	}
 	checker, err := proof.NewHTTPSignatureChecker(keys, func() time.Time { return time.Unix(v.Now, 0) },
 		proof.WithMaxAge(time.Duration(v.MaxAgeSeconds)*time.Second))

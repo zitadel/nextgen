@@ -49,6 +49,11 @@ fn member<'a>(jwk: &'a Value, name: &str) -> Result<&'a str> {
         .ok_or_else(|| ZitadelAuthError::config_invalid("key"))
 }
 
+/// True for an RSA key of at least 2048 bits (RFC 8725).
+fn strong(key: &rsa::PrivateKey) -> bool {
+    key.size() >= 256
+}
+
 fn bad_key() -> ZitadelAuthError {
     ZitadelAuthError::config_invalid("key")
 }
@@ -65,10 +70,22 @@ impl ZitadelPublicKey {
     /// Reads a JWK (RFC 7517) of the type RSA, EC P-256, EC P-384 or Ed25519.
     pub fn from_jwk(jwk: &Value) -> Result<Self> {
         let bytes = |name: &str| decode(member(jwk, name)?).map_err(|_| bad_key());
+        let private = ["d", "p", "q", "dp", "dq", "qi", "oth", "k"];
+        if private.iter().any(|name| jwk.get(name).is_some()) {
+            return Err(bad_key());
+        }
         let material = match member(jwk, "kty")? {
             "RSA" => {
                 let n = rsa::BoxedUint::from_be_slice_vartime(&bytes("n")?);
-                let e = rsa::BoxedUint::from_be_slice_vartime(&bytes("e")?);
+                let exponent = bytes("e")?;
+                // Odd, from 3 up to the largest signed 32-bit number.
+                let small = exponent.iter().try_fold(0_u64, |sum, byte| {
+                    sum.checked_mul(256)?.checked_add((*byte).into())
+                });
+                if !small.is_some_and(|e| e % 2 == 1 && (3..=0x7fff_ffff).contains(&e)) {
+                    return Err(bad_key());
+                }
+                let e = rsa::BoxedUint::from_be_slice_vartime(&exponent);
                 let key = rsa::PublicKey::new(n, e).map_err(|_| bad_key())?;
                 if key.size() < 256 {
                     return Err(bad_key());
@@ -76,10 +93,16 @@ impl ZitadelPublicKey {
                 Material::Rsa(key)
             }
             "EC" => {
+                let (x, y) = (bytes("x")?, bytes("y")?);
+                let curve = member(jwk, "crv")?;
+                let size = if curve == "P-384" { 48 } else { 32 };
+                if x.len() != size || y.len() != size {
+                    return Err(bad_key());
+                }
                 let mut point = vec![4];
-                point.extend(bytes("x")?);
-                point.extend(bytes("y")?);
-                match member(jwk, "crv")? {
+                point.extend(x);
+                point.extend(y);
+                match curve {
                     "P-256" => Material::P256(
                         p256::ecdsa::VerifyingKey::from_sec1_bytes(&point)
                             .map_err(|_| bad_key())?,
@@ -289,6 +312,7 @@ impl ZitadelPemSigner {
             let key = rsa::PrivateKey::from_pkcs8_pem(pem)
                 .ok()
                 .or_else(|| rsa::PrivateKey::from_pkcs1_pem(pem).ok())
+                .filter(strong)
                 .ok_or_else(bad_key)?;
             Private::Rsa(Box::new(rsa::pkcs1v15::SigningKey::new(key)))
         };
@@ -508,17 +532,14 @@ impl ZitadelClaims {
         if now >= exp.saturating_add(leeway) {
             return Err(ZitadelAuthError::TokenExpired);
         }
-        if self
-            .number("nbf")
-            .is_some_and(|nbf| nbf > now.saturating_add(leeway))
-        {
-            return Err(ZitadelAuthError::token_invalid("nbf"));
-        }
-        if self
-            .number("iat")
-            .is_some_and(|iat| iat > now.saturating_add(leeway))
-        {
-            return Err(ZitadelAuthError::token_invalid("iat"));
+        for name in ["nbf", "iat"] {
+            if self.get(name).is_some()
+                && self
+                    .number(name)
+                    .is_none_or(|time| time > now.saturating_add(leeway))
+            {
+                return Err(ZitadelAuthError::token_invalid(name));
+            }
         }
         Ok(())
     }
@@ -639,6 +660,7 @@ impl ZitadelPemDecrypter {
             let key = rsa::PrivateKey::from_pkcs8_pem(pem)
                 .ok()
                 .or_else(|| rsa::PrivateKey::from_pkcs1_pem(pem).ok())
+                .filter(strong)
                 .ok_or_else(|| ZitadelAuthError::config_invalid("pem"))?;
             DecryptionKey::Rsa(Box::new(key))
         };
@@ -653,7 +675,12 @@ impl ZitadelPemDecrypter {
                 .decrypt(rsa::Oaep::<Sha256>::new(), wrapped)
                 .map_err(|_| refused()),
             (DecryptionKey::Ec(key), Some("ECDH-ES+A256KW")) => {
-                let epk = header.get("epk").ok_or_else(refused)?;
+                let epk = header
+                    .get("epk")
+                    .filter(|epk| {
+                        epk["kty"] == "EC" && epk["crv"] == "P-256" && epk.get("d").is_none()
+                    })
+                    .ok_or_else(refused)?;
                 let coordinate = |name: &str| {
                     epk.get(name)
                         .and_then(Value::as_str)
@@ -669,10 +696,10 @@ impl ZitadelPemDecrypter {
                 let shared =
                     p256::ecdh::diffie_hellman(key.to_nonzero_scalar(), public.as_affine());
                 let party = |name: &str| {
-                    header
-                        .get(name)
-                        .and_then(Value::as_str)
-                        .map_or_else(|| Ok(Vec::new()), decode)
+                    header.get(name).map_or_else(
+                        || Ok(Vec::new()),
+                        |value| decode(value.as_str().ok_or_else(refused)?),
+                    )
                 };
                 let kek = concat_kdf(
                     shared.raw_secret_bytes(),
@@ -709,9 +736,13 @@ impl ZitadelDecrypter for ZitadelPemDecrypter {
     async fn decrypt(&self, token: &[u8]) -> Result<Vec<u8>> {
         use aes_gcm::aead::{Aead, KeyInit as _, Payload};
         let refused = || ZitadelAuthError::token_invalid("jwe");
-        let text = std::str::from_utf8(token).map_err(|_| refused())?;
+        // 1. Five parts, each in canonical base64url.
+        let text = std::str::from_utf8(token)
+            .map_err(|_| refused())?
+            .trim_matches([' ', '\t', '\r', '\n']);
         let [header, wrapped, nonce, ciphertext, tag] =
             <[&str; 5]>::try_from(text.split('.').collect::<Vec<_>>()).map_err(|_| refused())?;
+        // 2. The header.
         let fields: Value = serde_json::from_slice(&decode(header)?).map_err(|_| refused())?;
         if fields.get("enc").and_then(Value::as_str) != Some("A256GCM")
             || fields.get("crit").is_some()
@@ -719,11 +750,14 @@ impl ZitadelDecrypter for ZitadelPemDecrypter {
         {
             return Err(refused());
         }
+        let tag = <[u8; 16]>::try_from(decode(tag)?).map_err(|_| refused())?;
+        // 3. The content key.
         let key = self.content_key(&fields, &decode(wrapped)?)?;
+        // 4. The content, with the header as additional data.
         let cipher = aes_gcm::Aes256Gcm::new_from_slice(&key).map_err(|_| refused())?;
         let nonce = <[u8; 12]>::try_from(decode(nonce)?).map_err(|_| refused())?;
         let mut sealed = decode(ciphertext)?;
-        sealed.extend(decode(tag)?);
+        sealed.extend(tag);
         cipher
             .decrypt(
                 &nonce.into(),

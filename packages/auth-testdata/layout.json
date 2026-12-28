@@ -169,6 +169,7 @@
         "JWEVectors",
         "KeyFileSigner",
         "PEMDecrypter",
+        "RefusedKeys",
         "ParseRefusesBadTokens",
         "SignAndVerifyEveryAlgorithm",
         "SignerRefusesWrongAlgorithm",

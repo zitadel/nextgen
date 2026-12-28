@@ -8,10 +8,10 @@ import (
 	"sync"
 	"time"
 
-	gojose "github.com/go-jose/go-jose/v4"
 	"go.zitadel.com/auth/failure"
 	"go.zitadel.com/auth/identifier"
 	"go.zitadel.com/auth/internal/fail"
+	"go.zitadel.com/auth/internal/jwk"
 	"go.zitadel.com/auth/internal/observe"
 	"go.zitadel.com/auth/internal/wire"
 	"go.zitadel.com/auth/port"
@@ -245,17 +245,34 @@ func parseKeys(raw []byte) ([]ZitadelPublicKey, error) {
 	}
 	var out []ZitadelPublicKey
 	for _, item := range set.Keys {
-		var k gojose.JSONWebKey
 		// A key of an unknown type is skipped, so new types do not break old ones.
-		if k.UnmarshalJSON(item) != nil || !k.IsPublic() || k.Use == "enc" {
+		var members map[string]any
+		if json.Unmarshal(item, &members) != nil || members["use"] == "enc" {
 			continue
 		}
-		out = append(out, ZitadelPublicKey{Key: k.Key, Algorithm: k.Algorithm, KeyID: identifier.ZitadelKeyID(k.KeyID)})
+		public, ok := jwk.Parse(members)
+		if !ok {
+			continue
+		}
+		alg, _ := members["alg"].(string)
+		kid, _ := members["kid"].(string)
+		out = append(out, ZitadelPublicKey{Key: public, Algorithm: alg, KeyID: identifier.ZitadelKeyID(kid)})
 	}
 	return out, nil
 }
 
 // MarshalJWK returns the public key as a JSON Web Key.
 func MarshalJWK(key ZitadelPublicKey) ([]byte, error) {
-	return gojose.JSONWebKey{Key: key.Key, Algorithm: key.Algorithm, KeyID: string(key.KeyID), Use: "sig"}.MarshalJSON()
+	members, ok := jwk.Members(key.Key)
+	if !ok {
+		return nil, fail.ConfigInvalid("publicKey")
+	}
+	members["use"] = "sig"
+	if key.Algorithm != "" {
+		members["alg"] = key.Algorithm
+	}
+	if key.KeyID != "" {
+		members["kid"] = string(key.KeyID)
+	}
+	return json.Marshal(members)
 }

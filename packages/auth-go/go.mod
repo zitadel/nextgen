@@ -3,7 +3,6 @@ module go.zitadel.com/auth
 go 1.27.0
 
 require (
-	github.com/go-jose/go-jose/v4 v4.1.9
 	github.com/modelcontextprotocol/go-sdk v1.9.1
 	github.com/yosida95/uritemplate/v3 v3.0.2
 	go.opentelemetry.io/otel v1.48.0

@@ -7,20 +7,15 @@ namespace Zitadel\Auth\Jose;
 use Zitadel\Auth\Internal\Der;
 
 /**
- * The algorithms RS, PS, ES (256, 384, 512) and EdDSA. `none` and the HMAC names are never here.
+ * The algorithms RS256, PS256, ES256, ES384 and EdDSA, as in each Zitadel library. `none` and the HMAC names are never here.
  */
 final readonly class ZitadelStandardAlgorithms implements ZitadelAlgorithmInterface
 {
     private const array ALGORITHMS = [
         'RS256' => [OPENSSL_KEYTYPE_RSA, OPENSSL_ALGO_SHA256, 0],
-        'RS384' => [OPENSSL_KEYTYPE_RSA, OPENSSL_ALGO_SHA384, 0],
-        'RS512' => [OPENSSL_KEYTYPE_RSA, OPENSSL_ALGO_SHA512, 0],
         'PS256' => [OPENSSL_KEYTYPE_RSA, OPENSSL_ALGO_SHA256, OPENSSL_PKCS1_PSS_PADDING],
-        'PS384' => [OPENSSL_KEYTYPE_RSA, OPENSSL_ALGO_SHA384, OPENSSL_PKCS1_PSS_PADDING],
-        'PS512' => [OPENSSL_KEYTYPE_RSA, OPENSSL_ALGO_SHA512, OPENSSL_PKCS1_PSS_PADDING],
         'ES256' => [OPENSSL_KEYTYPE_EC, OPENSSL_ALGO_SHA256, 32],
         'ES384' => [OPENSSL_KEYTYPE_EC, OPENSSL_ALGO_SHA384, 48],
-        'ES512' => [OPENSSL_KEYTYPE_EC, OPENSSL_ALGO_SHA512, 66],
         'EdDSA' => [OPENSSL_KEYTYPE_ED25519, 0, 0],
     ];
 

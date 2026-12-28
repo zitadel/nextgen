@@ -1,11 +1,18 @@
-import { compactDecrypt, importPKCS8 } from "jose";
 import { ZitadelAuthError } from "../failure/failure.ts";
 import { ZitadelKeyId } from "../identifier/identifier.ts";
 import { type ZitadelCallOptions, type ZitadelClock, systemClock } from "../port/port.ts";
 
 const encoder = new TextEncoder();
 
-const decoder = new TextDecoder("utf-8", { fatal: true });
+// A byte order mark is kept, so that JSON text which starts with one is refused.
+const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+
+// The largest time in seconds that is read, as in each Zitadel library.
+const maxSeconds = 1e15;
+
+function isTime(value: unknown): value is number {
+  return typeof value === "number" && Math.abs(value) < maxSeconds;
+}
 
 /**
  * Encodes bytes or text as unpadded base64url.
@@ -27,7 +34,8 @@ export function base64Url(value: Uint8Array | string): string {
 /**
  * Decodes unpadded base64url.
  *
- * @throws Error if the text is not base64url.
+ * @throws Error if the text is not canonical base64url: no padding, no white space
+ *   and no unused bits, so that one value has one text.
  *
  * @example
  * ```ts
@@ -39,7 +47,11 @@ export function fromBase64Url(value: string): Uint8Array<ArrayBuffer> {
     throw new Error("not base64url");
   }
   const binary = atob(value.replaceAll("-", "+").replaceAll("_", "/"));
-  return Uint8Array.from(binary, (char) => char.charCodeAt(0));
+  const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+  if (base64Url(bytes) !== value) {
+    throw new Error("not base64url");
+  }
+  return bytes;
 }
 
 /**
@@ -89,6 +101,41 @@ const parameters: Readonly<Record<string, Parameters>> = {
   EdDSA: { key: { name: "Ed25519" }, use: { name: "Ed25519" } },
 };
 
+// The smallest RSA key that is accepted, RFC 8725.
+function requireStrength(key: CryptoKey): void {
+  const { modulusLength } = key.algorithm as Partial<RsaHashedKeyAlgorithm>;
+  if (modulusLength !== undefined && modulusLength < 2048) {
+    throw new Error("RSA key is too short");
+  }
+}
+
+/**
+ * True for a public key in the one form that each Zitadel library reads: no private
+ * member, canonical base64url, coordinates of the length of the curve and an RSA
+ * exponent that is odd, from 3 up to the largest signed 32-bit number.
+ *
+ * @internal
+ */
+export function usableJwk(jwk: JsonWebKey): boolean {
+  if (["d", "p", "q", "dp", "dq", "qi", "oth", "k"].some((name) => name in jwk)) {
+    return false;
+  }
+  try {
+    const size = (value: unknown): number => fromBase64Url(value as string).length;
+    if (jwk.kty === "RSA") {
+      const e = fromBase64Url(jwk.e as string).reduce((sum, byte) => sum * 256 + byte, 0);
+      return size(jwk.n) > 0 && e >= 3 && e <= 0x7fff_ffff && e % 2 === 1;
+    }
+    if (jwk.kty === "EC") {
+      const length = { "P-256": 32, "P-384": 48, "P-521": 66 }[jwk.crv as string];
+      return size(jwk.x) === length && size(jwk.y) === length;
+    }
+    return jwk.kty === "OKP" && size(jwk.x) === 32;
+  } catch {
+    return false;
+  }
+}
+
 function algorithm(name: string): ZitadelAlgorithm {
   const found = parameters[name] as Parameters;
   return Object.freeze({
@@ -99,7 +146,11 @@ function algorithm(name: string): ZitadelAlgorithm {
       }
       try {
         const { alg: _alg, use: _use, key_ops: _ops, ...jwk } = key.jwk;
+        if (!usableJwk(jwk)) {
+          return false;
+        }
         const imported = await crypto.subtle.importKey("jwk", jwk, found.key, false, ["verify"]);
+        requireStrength(imported);
         return await crypto.subtle.verify(
           found.use,
           imported,
@@ -153,6 +204,21 @@ function toPkcs8(pem: string): string {
   const rsa = der(0x30, der(0x06, Uint8Array.of(42, 134, 72, 134, 247, 13, 1, 1, 1)), der(0x05));
   const wrapped = der(0x30, der(0x02, Uint8Array.of(0)), rsa, der(0x04, pkcs1));
   return `-----BEGIN PRIVATE KEY-----\n${btoa(String.fromCharCode(...wrapped))}\n-----END PRIVATE KEY-----`;
+}
+
+async function privateKey(
+  pem: string,
+  params: Parameters["key"],
+  extractable: boolean,
+  usage: KeyUsage,
+): Promise<CryptoKey> {
+  const body = toPkcs8(pem)
+    .replace(/^-----BEGIN PRIVATE KEY-----/, "")
+    .replace(/-----END PRIVATE KEY-----$/, "");
+  const der = Uint8Array.from(atob(body.replace(/\s/g, "")), (char) => char.charCodeAt(0));
+  const key = await crypto.subtle.importKey("pkcs8", der, params, extractable, [usage]);
+  requireStrength(key);
+  return key;
 }
 
 /**
@@ -232,7 +298,8 @@ export class ZitadelPemSigner implements ZitadelSigner {
 
   async #import(): Promise<CryptoKey> {
     try {
-      const key = await importPKCS8(toPkcs8(this.#pem), this.#algorithm, { extractable: true });
+      const { key: params } = parameters[this.#algorithm] as Parameters;
+      const key = await privateKey(this.#pem, params, true, "sign");
       const full = await crypto.subtle.exportKey("jwk", key);
       const { d: _d, p: _p, q: _q, dp: _dp, dq: _dq, qi: _qi, key_ops: _o, ext: _e, ...jwk } = full;
       this.#public = Object.freeze({
@@ -282,8 +349,97 @@ export class ZitadelKeyFileSigner extends ZitadelPemSigner {
   }
 }
 
+function keyAgreementInput(
+  secret: Uint8Array,
+  header: Readonly<Record<string, unknown>>,
+): Uint8Array<ArrayBuffer> {
+  // The Concat KDF of RFC 7518 section 4.6, one round for a key of 256 bits.
+  const number = (value: number): number[] => [24, 16, 8, 0].map((n) => (value >>> n) & 255);
+  const sized = (value: Uint8Array): number[] => [...number(value.length), ...value];
+  const party = (name: string): Uint8Array => {
+    const value = header[name];
+    if (!(name in header)) {
+      return new Uint8Array();
+    }
+    if (typeof value !== "string") {
+      throw new Error("not text");
+    }
+    return fromBase64Url(value);
+  };
+  return Uint8Array.from([
+    ...number(1),
+    ...secret,
+    ...sized(encoder.encode("ECDH-ES+A256KW")),
+    ...sized(party("apu")),
+    ...sized(party("apv")),
+    ...number(256),
+  ]);
+}
+
+async function contentKey(
+  key: CryptoKey,
+  header: Readonly<Record<string, unknown>>,
+  wrapped: Uint8Array<ArrayBuffer>,
+): Promise<CryptoKey> {
+  if (header.alg === "RSA-OAEP-256" && key.algorithm.name === "RSA-OAEP") {
+    const raw = await crypto.subtle.decrypt({ name: "RSA-OAEP" }, key, wrapped);
+    if (raw.byteLength !== 32) {
+      throw new Error("content key");
+    }
+    return crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["decrypt"]);
+  }
+  const epk = header.epk as JsonWebKey | null | undefined;
+  if (
+    header.alg !== "ECDH-ES+A256KW" ||
+    key.algorithm.name !== "ECDH" ||
+    epk?.kty !== "EC" ||
+    epk.crv !== "P-256" ||
+    "d" in epk ||
+    typeof epk.x !== "string" ||
+    typeof epk.y !== "string" ||
+    fromBase64Url(epk.x).length !== 32 ||
+    fromBase64Url(epk.y).length !== 32 ||
+    wrapped.length !== 40
+  ) {
+    throw new Error("algorithm");
+  }
+  // The import refuses a point that is not on the curve.
+  const peer = await crypto.subtle.importKey(
+    "jwk",
+    { kty: "EC", crv: "P-256", x: epk.x, y: epk.y },
+    { name: "ECDH", namedCurve: "P-256" },
+    false,
+    [],
+  );
+  const secret = await crypto.subtle.deriveBits({ name: "ECDH", public: peer }, key, 256);
+  const input = keyAgreementInput(new Uint8Array(secret), header);
+  const kek = await crypto.subtle.importKey(
+    "raw",
+    await crypto.subtle.digest("SHA-256", input),
+    "AES-KW",
+    false,
+    ["unwrapKey"],
+  );
+  return crypto.subtle.unwrapKey("raw", wrapped, kek, "AES-KW", "AES-GCM", false, ["decrypt"]);
+}
+
+// Only these four characters are removed, as in each Zitadel library.
+function unpadded(token: string): string {
+  const space = " \t\r\n";
+  let start = 0;
+  let end = token.length;
+  while (start < end && space.includes(token.charAt(start))) {
+    start += 1;
+  }
+  while (end > start && space.includes(token.charAt(end - 1))) {
+    end -= 1;
+  }
+  return token.slice(start, end);
+}
+
 /**
- * Opens a JWE with a PEM private key.
+ * Opens a JWE with a PEM private key: `RSA-OAEP-256` with an RSA key of at least 2048
+ * bits, or `ECDH-ES+A256KW` with a P-256 key, each with `A256GCM`.
  *
  * @example
  * ```ts
@@ -297,7 +453,10 @@ export class ZitadelPemDecrypter implements ZitadelDecrypter {
   constructor(pem: string, options: { readonly algorithm?: string | undefined } = {}) {
     this.#pem = pem;
     this.#algorithm = options.algorithm ?? "RSA-OAEP-256";
-    if (!pem.includes("PRIVATE KEY")) {
+    if (
+      !pem.includes("PRIVATE KEY") ||
+      !["RSA-OAEP-256", "ECDH-ES+A256KW"].includes(this.#algorithm)
+    ) {
       throw new ZitadelAuthError("config_invalid", { field: "decrypter" });
     }
   }
@@ -313,7 +472,7 @@ export class ZitadelPemDecrypter implements ZitadelDecrypter {
   ): Promise<ZitadelPemDecrypter> {
     const decrypter = new ZitadelPemDecrypter(pem, options);
     try {
-      await importPKCS8(toPkcs8(pem), decrypter.#algorithm);
+      await decrypter.#key();
     } catch (cause) {
       throw new ZitadelAuthError("config_invalid", { field: "decrypter" }, { cause });
     }
@@ -323,15 +482,48 @@ export class ZitadelPemDecrypter implements ZitadelDecrypter {
   async decrypt(token: string, options?: ZitadelCallOptions): Promise<string> {
     options?.signal?.throwIfAborted();
     try {
-      const key = await importPKCS8(toPkcs8(this.#pem), this.#algorithm);
-      const { plaintext } = await compactDecrypt(token, key, {
-        keyManagementAlgorithms: ["RSA-OAEP-256", "ECDH-ES+A256KW"],
-        contentEncryptionAlgorithms: ["A256GCM"],
-      });
-      return decoder.decode(plaintext);
+      // 1. Five parts, each in canonical base64url.
+      const parts = unpadded(token).split(".");
+      if (parts.length !== 5) {
+        throw new Error("malformed");
+      }
+      const [, wrapped, iv, ciphertext, tag] = parts.map(fromBase64Url) as [
+        Uint8Array<ArrayBuffer>,
+        Uint8Array<ArrayBuffer>,
+        Uint8Array<ArrayBuffer>,
+        Uint8Array<ArrayBuffer>,
+        Uint8Array<ArrayBuffer>,
+      ];
+      // 2. The header.
+      const protectedHeader = parts[0] as string;
+      const header = record(protectedHeader);
+      if (
+        "crit" in header ||
+        "zip" in header ||
+        header.enc !== "A256GCM" ||
+        iv.length !== 12 ||
+        tag.length !== 16
+      ) {
+        throw new Error("header");
+      }
+      // 3. The content key.
+      const content = await contentKey(await this.#key(), header, wrapped);
+      // 4. The content, with the header as additional data.
+      const plain = await crypto.subtle.decrypt(
+        { name: "AES-GCM", iv, additionalData: encoder.encode(protectedHeader) },
+        content,
+        Uint8Array.from([...ciphertext, ...tag]),
+      );
+      return decoder.decode(plain);
     } catch (cause) {
       throw new ZitadelAuthError("token_invalid", {}, { cause });
     }
+  }
+
+  #key(): Promise<CryptoKey> {
+    return this.#algorithm === "RSA-OAEP-256"
+      ? privateKey(this.#pem, { name: "RSA-OAEP", hash: "SHA-256" }, false, "decrypt")
+      : privateKey(this.#pem, { name: "ECDH", namedCurve: "P-256" }, false, "deriveBits");
   }
 }
 
@@ -466,7 +658,7 @@ export class ZitadelJwt {
       throw invalid("malformed");
     }
     const found = this.#algorithms.find((candidate) => candidate.name === header.alg);
-    if (found === undefined || header.crit !== undefined) {
+    if (found === undefined || "crit" in header) {
       throw invalid("algorithm");
     }
     const kid = typeof header.kid === "string" ? header.kid : undefined;
@@ -494,16 +686,16 @@ export class ZitadelJwt {
   ): void {
     const now = this.#clock.now().getTime() / 1000;
     const { exp, nbf, iat, iss, aud } = claims;
-    if (exp === undefined ? want.requireExpiry !== false : typeof exp !== "number") {
+    if (exp === undefined ? want.requireExpiry !== false : !isTime(exp)) {
       throw invalid("exp");
     }
     if (typeof exp === "number" && now >= exp + this.#leewaySeconds) {
       throw new ZitadelAuthError("token_expired", {});
     }
-    if (nbf !== undefined && (typeof nbf !== "number" || now < nbf - this.#leewaySeconds)) {
+    if (nbf !== undefined && (!isTime(nbf) || now < nbf - this.#leewaySeconds)) {
       throw invalid("nbf");
     }
-    if (iat !== undefined && (typeof iat !== "number" || now < iat - this.#leewaySeconds)) {
+    if (iat !== undefined && (!isTime(iat) || now < iat - this.#leewaySeconds)) {
       throw invalid("iat");
     }
     if (want.types !== undefined) {

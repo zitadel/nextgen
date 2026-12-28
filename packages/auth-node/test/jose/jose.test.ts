@@ -1,6 +1,5 @@
 import { readFileSync } from "node:fs";
 import { generateKeyPairSync } from "node:crypto";
-import { CompactEncrypt, exportPKCS8, generateKeyPair } from "jose";
 import {
   base64Url,
   fromBase64Url,
@@ -25,6 +24,16 @@ async function signed(claims: Record<string, unknown>, header: Record<string, un
   return { token, keys: () => [signer.publicKey()] };
 }
 
+function newPem(algorithm: string): string {
+  const { privateKey } =
+    algorithm === "EdDSA"
+      ? generateKeyPairSync("ed25519")
+      : algorithm.startsWith("ES")
+        ? generateKeyPairSync("ec", { namedCurve: algorithm === "ES384" ? "P-384" : "P-256" })
+        : generateKeyPairSync("rsa", { modulusLength: 2048 });
+  return privateKey.export({ type: "pkcs8", format: "pem" }) as string;
+}
+
 const bad = "-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----";
 
 const vectors = <T>(name: string): T =>
@@ -37,6 +46,7 @@ type Thumb = { jwk: Record<string, string>; thumbprint: string };
 const jwe = vectors<{
   privateKeyPem: string;
   ecPrivateKeyPem: string;
+  weakPrivateKeyPem: string;
   cases: { name: string; key?: string; token: string; plaintext: string | null }[];
 }>("jwe");
 
@@ -123,13 +133,18 @@ describe("KeyFileSigner", () => {
 
 describe("PEMDecrypter", () => {
   it("opens a JWE and refuses a foreign one", async () => {
-    const pair = await generateKeyPair("RSA-OAEP-256", { extractable: true });
-    const jwe = await new CompactEncrypt(new TextEncoder().encode("hello"))
-      .setProtectedHeader({ alg: "RSA-OAEP-256", enc: "A256GCM" })
-      .encrypt(pair.publicKey);
-    const decrypter = new ZitadelPemDecrypter(await exportPKCS8(pair.privateKey));
-    await expect(decrypter.decrypt(jwe)).resolves.toBe("hello");
+    const decrypter = new ZitadelPemDecrypter(jwe.privateKeyPem);
+    await expect(decrypter.decrypt(jwe.cases[0]?.token ?? "")).resolves.toBe("hello");
     await expect(decrypter.decrypt("a.b.c.d.e")).rejects.toMatchObject({ code: "token_invalid" });
+  });
+
+  it("refuses an RSA key of fewer than 2048 bits", async () => {
+    await expect(ZitadelPemDecrypter.fromPem(jwe.weakPrivateKeyPem)).rejects.toMatchObject({
+      code: "config_invalid",
+    });
+    await expect(ZitadelPemSigner.fromPem(jwe.weakPrivateKeyPem)).rejects.toMatchObject({
+      code: "config_invalid",
+    });
   });
 
   it("gives a signer and a decrypter with their keys read", async () => {
@@ -165,8 +180,7 @@ describe("ParseRefusesBadTokens", () => {
 
 describe("SignAndVerifyEveryAlgorithm", () => {
   it("signs with a PEM key and shows only the public key", async () => {
-    const pair = await generateKeyPair("ES256", { extractable: true });
-    const signer = new ZitadelPemSigner(await exportPKCS8(pair.privateKey), { algorithm: "ES256" });
+    const signer = new ZitadelPemSigner(newPem("ES256"), { algorithm: "ES256" });
     expect(() => signer.publicKey()).toThrow("config_invalid");
     const token = await jwt.sign({ exp: now() + 10 }, signer);
     expect(signer.publicKey().jwk).not.toHaveProperty("d");
@@ -176,10 +190,7 @@ describe("SignAndVerifyEveryAlgorithm", () => {
   it("signs and verifies every algorithm", async () => {
     const other = await fakeSigner();
     for (const { name } of ZitadelStandardAlgorithms) {
-      const pair = await generateKeyPair(name === "EdDSA" ? "Ed25519" : name, {
-        extractable: true,
-      });
-      const signer = await ZitadelPemSigner.fromPem(await exportPKCS8(pair.privateKey), {
+      const signer = await ZitadelPemSigner.fromPem(newPem(name), {
         algorithm: name,
       });
       const token = await jwt.sign({ sub: "ada", exp: now() + 10 }, signer);
@@ -212,9 +223,8 @@ describe("SignerRefusesWrongAlgorithm", () => {
   });
 
   it("refuses a key of another algorithm", async () => {
-    const pair = await generateKeyPair("ES256", { extractable: true });
     await expect(
-      ZitadelPemSigner.fromPem(await exportPKCS8(pair.privateKey), { algorithm: "RS256" }),
+      ZitadelPemSigner.fromPem(newPem("ES256"), { algorithm: "RS256" }),
     ).rejects.toMatchObject({ code: "config_invalid" });
   });
 });
@@ -238,6 +248,18 @@ describe("ThumbprintVectors", () => {
       await expect(ZitadelThumbprint.of(key)).resolves.toBe(thumbprint);
     },
   );
+});
+
+describe("RefusedKeys", () => {
+  type Refused = { name: string; jwk: Record<string, string>; token: string };
+  const file = vectors<{ now: number; refusedKeys: Refused[] }>("jwt");
+  it.each(file.refusedKeys)("refuses a key with $name", async ({ jwk, token }) => {
+    const at = new ZitadelJwt({ clock: { now: () => new Date(file.now * 1000) } });
+    const algorithm = jwk.kty === "RSA" ? "RS256" : "ES256";
+    await expect(
+      at.verify(token, () => [{ jwk, algorithm, keyId: undefined }]),
+    ).rejects.toMatchObject({ code: "token_invalid" });
+  });
 });
 
 describe("VerifyRefusesNoneAndCritical", () => {

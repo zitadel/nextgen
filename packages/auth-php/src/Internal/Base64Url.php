@@ -16,7 +16,10 @@ final class Base64Url
         return rtrim(strtr(base64_encode($bytes), '+/', '-_'), '=');
     }
 
-    /** Null when the text is not strict base64url. */
+    /**
+     * Null when the text is not canonical base64url: no padding, no white space and no unused
+     * bits, so that one value has one text.
+     */
     public static function decode(#[\SensitiveParameter] string $text): ?string
     {
         if (preg_match('/^[A-Za-z0-9_-]*$/D', $text) !== 1 || strlen($text) % 4 === 1) {
@@ -24,6 +27,6 @@ final class Base64Url
         }
         $bytes = base64_decode(strtr($text, '-_', '+/'), true);
 
-        return $bytes === false ? null : $bytes;
+        return $bytes === false || self::encode($bytes) !== $text ? null : $bytes;
     }
 }

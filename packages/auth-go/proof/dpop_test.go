@@ -2,7 +2,7 @@ package proof_test
 
 import (
 	"context"
-	"crypto"
+	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/rsa"
 	"encoding/json"
@@ -12,10 +12,9 @@ import (
 	"testing"
 	"time"
 
-	gojose "github.com/go-jose/go-jose/v4"
-
 	"go.zitadel.com/auth/credential"
 	"go.zitadel.com/auth/failure"
+	"go.zitadel.com/auth/internal/jwk"
 	"go.zitadel.com/auth/internal/vectors"
 	"go.zitadel.com/auth/jose"
 	"go.zitadel.com/auth/port"
@@ -92,11 +91,15 @@ func TestDPoPVectors(t *testing.T) {
 
 func dpopSender(t *testing.T, clock func() time.Time) *proof.ZitadelDPoPSender {
 	t.Helper()
-	var key gojose.JSONWebKey
-	if err := key.UnmarshalJSON(loadDPoP(t).PrivateKey); err != nil {
+	var key struct{ D string }
+	if err := json.Unmarshal(loadDPoP(t).PrivateKey, &key); err != nil {
 		t.Fatal(err)
 	}
-	s, err := jose.FromCryptoSigner(key.Key.(crypto.Signer), jose.EdDSA, "")
+	seed, ok := jwk.Decode(key.D)
+	if !ok {
+		t.Fatal("bad key")
+	}
+	s, err := jose.FromCryptoSigner(ed25519.NewKeyFromSeed(seed), jose.EdDSA, "")
 	if err != nil {
 		t.Fatal(err)
 	}

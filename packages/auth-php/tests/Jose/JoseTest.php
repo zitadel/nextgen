@@ -34,7 +34,7 @@ final class JoseTest extends AuthTestCase
     {
         if ($options === null) {
             self::assertNull(ZitadelStandardAlgorithms::named($name));
-            self::assertCount(10, ZitadelStandardAlgorithms::all());
+            self::assertCount(5, ZitadelStandardAlgorithms::all());
 
             return;
         }
@@ -58,10 +58,8 @@ final class JoseTest extends AuthTestCase
     {
         $rsa = ['private_key_type' => OPENSSL_KEYTYPE_RSA, 'private_key_bits' => 2048];
         yield 'RS256' => ['RS256', $rsa];
-        yield 'PS256' => ['PS256', $rsa];
         yield 'ES256' => ['ES256', ['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']];
         yield 'ES384' => ['ES384', ['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'secp384r1']];
-        yield 'ES512' => ['ES512', ['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'secp521r1']];
         yield 'EdDSA' => ['EdDSA', ['private_key_type' => OPENSSL_KEYTYPE_ED25519]];
         yield 'HS256 is not one' => ['HS256', null];
         yield 'none is not one' => ['none', null];
@@ -338,6 +336,10 @@ final class JoseTest extends AuthTestCase
             self::assertContains(true, $opened);
             self::assertNotContains(false, $opened);
         }];
+        yield 'an RSA key of fewer than 2048 bits' => [static function (self $t): void {
+            $t->expectException(ZitadelConfigInvalidException::class);
+            ZitadelPemDecrypter::fromPem(Vectors::text(Vectors::file('jwe')['weakPrivateKeyPem']));
+        }];
         yield 'a text that is no key' => [static function (self $t): void {
             $t->expectException(ZitadelConfigInvalidException::class);
             ZitadelPemDecrypter::fromPem('not a key');
@@ -375,6 +377,23 @@ final class JoseTest extends AuthTestCase
     public function testThumbprintVectors(array $case): void
     {
         self::assertSame($case['thumbprint'], ZitadelThumbprint::of(ZitadelPublicKey::fromJwk(Json::map($case['jwk']) ?? [])));
+    }
+
+    /** @param array<string, mixed> $case */
+    #[DataProvider('refusedKeys')]
+    public function testRefusedKeys(array $case): void
+    {
+        $this->expectException(ZitadelTokenInvalidException::class);
+        ZitadelPublicKey::fromJwk(Json::map($case['jwk']) ?? []);
+    }
+
+    /** @return iterable<string, array{array<string, mixed>}> */
+    public static function refusedKeys(): iterable
+    {
+        foreach ((array) Vectors::file('jwt')['refusedKeys'] as $case) {
+            $case = Json::map($case) ?? [];
+            yield Vectors::text($case['name']) => [$case];
+        }
     }
 
     /** @return iterable<string, array{array<string, mixed>}> */

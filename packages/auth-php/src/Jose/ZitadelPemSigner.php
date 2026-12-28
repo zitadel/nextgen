@@ -9,7 +9,7 @@ use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
 use Zitadel\Auth\Identifier\ZitadelKeyId;
 
 /**
- * Signs with a private key in PEM form, with RS256, ES256, ES384, ES512 or EdDSA.
+ * Signs with a private key in PEM form, with RS256, ES256, ES384 or EdDSA.
  *
  * PS signing is refused, because PHP cannot set the salt length that RFC 7518 requires.
  */
@@ -17,10 +17,8 @@ final readonly class ZitadelPemSigner implements ZitadelSignerInterface
 {
     private const array ALGORITHMS = [
         'RS256' => [OPENSSL_KEYTYPE_RSA, OPENSSL_ALGO_SHA256, 0],
-        'PS256' => [OPENSSL_KEYTYPE_RSA, OPENSSL_ALGO_SHA256, 0],
         'ES256' => [OPENSSL_KEYTYPE_EC, OPENSSL_ALGO_SHA256, 32],
         'ES384' => [OPENSSL_KEYTYPE_EC, OPENSSL_ALGO_SHA384, 48],
-        'ES512' => [OPENSSL_KEYTYPE_EC, OPENSSL_ALGO_SHA512, 66],
         'EdDSA' => [OPENSSL_KEYTYPE_ED25519, 0, 0],
     ];
 
@@ -40,10 +38,28 @@ final readonly class ZitadelPemSigner implements ZitadelSignerInterface
         if (
             !is_array($details) || !is_string($pem) || !isset(self::ALGORITHMS[$algorithm])
             || ($details['type'] ?? null) !== self::ALGORITHMS[$algorithm][0]
+            || !self::fits($details, self::ALGORITHMS[$algorithm])
         ) {
             throw new ZitadelConfigInvalidException('privateKey', 'is not a private key for the algorithm');
         }
         $this->publicKey = new ZitadelPublicKey($pem, $algorithm, $keyId);
+    }
+
+    /**
+     * An RSA key of at least 2048 bits, or an EC key on the curve of the algorithm.
+     *
+     * @param array<array-key, mixed> $details
+     * @param array{int, int, int} $algorithm
+     */
+    private static function fits(array $details, array $algorithm): bool
+    {
+        $bits = $details['bits'] ?? 0;
+
+        return match ($algorithm[0]) {
+            OPENSSL_KEYTYPE_RSA => $bits >= 2048,
+            OPENSSL_KEYTYPE_EC => is_int($bits) && intdiv($bits + 7, 8) === $algorithm[2],
+            default => true,
+        };
     }
 
     public static function fromPem(#[\SensitiveParameter] string $pem, string $algorithm, ZitadelKeyId $keyId): self
@@ -67,7 +83,7 @@ final readonly class ZitadelPemSigner implements ZitadelSignerInterface
         [$type, $digest, $size] = self::ALGORITHMS[$this->algorithm];
         $key = openssl_pkey_get_private($this->privateKey->reveal());
         $signature = '';
-        if ($key === false || !openssl_sign($data, $signature, $key, $digest, $this->algorithm === 'PS256' ? OPENSSL_PKCS1_PSS_PADDING : 0) || !is_string($signature)) {
+        if ($key === false || !openssl_sign($data, $signature, $key, $digest, 0) || !is_string($signature)) {
             throw new ZitadelConfigInvalidException('privateKey', 'cannot sign');
         }
 

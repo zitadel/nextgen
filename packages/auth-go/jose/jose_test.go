@@ -12,12 +12,12 @@ import (
 	"encoding/json"
 	"encoding/pem"
 	"errors"
+	"os"
 	"testing"
 	"time"
 
-	gojose "github.com/go-jose/go-jose/v4"
-
 	"go.zitadel.com/auth/failure"
+	"go.zitadel.com/auth/internal/jwk"
 	"go.zitadel.com/auth/internal/vectors"
 	"go.zitadel.com/auth/jose"
 )
@@ -38,6 +38,19 @@ func pemOf(t *testing.T, key any) []byte {
 		t.Fatal(err)
 	}
 	return pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der})
+}
+
+func publicKeyOf(t *testing.T, raw []byte) crypto.PublicKey {
+	t.Helper()
+	var members map[string]any
+	if err := json.Unmarshal(raw, &members); err != nil {
+		t.Fatal(err)
+	}
+	key, ok := jwk.Parse(members)
+	if !ok {
+		t.Fatal("bad key", members)
+	}
+	return key
 }
 
 func TestSignAndVerifyEveryAlgorithm(t *testing.T) {
@@ -168,22 +181,23 @@ func TestKeyFileSigner(t *testing.T) {
 
 func TestPEMDecrypter(t *testing.T) {
 	t.Parallel()
-	key := ecKey(t)
-	enc, err := gojose.NewEncrypter(gojose.A256GCM, gojose.Recipient{Algorithm: gojose.ECDH_ES_A256KW, Key: &key.PublicKey}, nil)
+	var v struct{ WeakPrivateKeyPem string }
+	vectors.Load(t, "jwe.json", &v)
+	_, ed, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
 		t.Fatal(err)
 	}
-	object, err := enc.Encrypt([]byte("body"))
+	p384, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
 	if err != nil {
 		t.Fatal(err)
 	}
-	compact, _ := object.CompactSerialize()
-	d, err := jose.NewPEMDecrypter(pemOf(t, key))
-	if err != nil {
-		t.Fatal(err)
+	for name, key := range map[string][]byte{"weak": []byte(v.WeakPrivateKeyPem), "Ed25519": pemOf(t, ed), "P-384": pemOf(t, p384), "junk": []byte("x")} {
+		if _, err := jose.NewPEMDecrypter(key); !errors.Is(err, failure.CodeConfigInvalid) {
+			t.Error("accepted", name, err)
+		}
 	}
-	plain, err := d.Decrypt(t.Context(), []byte(compact))
-	if err != nil || string(plain) != "body" {
+	d, err := jose.NewPEMDecrypter(pemOf(t, ecKey(t)))
+	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := d.Decrypt(t.Context(), []byte("junk")); !errors.Is(err, failure.CodeTokenInvalid) {
@@ -193,11 +207,8 @@ func TestPEMDecrypter(t *testing.T) {
 
 func TestThumbprintRFC7638Vector(t *testing.T) {
 	t.Parallel()
-	var key gojose.JSONWebKey
-	if err := key.UnmarshalJSON([]byte(`{"kty":"RSA","n":"0vx7agoebGcQSuuPiLJXZptN9nndrQmbXEps2aiAFbWhM78LhWx4cbbfAAtVT86zwu1RK7aPFFxuhDR1L6tSoc_BJECPebWKRXjBZCiFV4n3oknjhMstn64tZ_2W-5JsGY4Hc5n9yBXArwl93lqt7_RN5w6Cf0h4QyQ5v-65YGjQR0_FDW2QvzqY368QQMicAtaSqzs8KJZgnYb9c7d0zgdAZHzu6qMQvRL5hajrn1n91CbOpbISD08qNLyrdkt-bFTWhAI4vMQFh6WeZu0fM4lFd2NcRwr3XPksINHaQ-G_xBniIqbw0Ls1jF44-csFCur-kEgU8awapJzKnqDKgw","e":"AQAB"}`)); err != nil {
-		t.Fatal(err)
-	}
-	got, err := jose.Thumbprint(jose.ZitadelPublicKey{Key: key.Key})
+	key := publicKeyOf(t, []byte(`{"kty":"RSA","n":"0vx7agoebGcQSuuPiLJXZptN9nndrQmbXEps2aiAFbWhM78LhWx4cbbfAAtVT86zwu1RK7aPFFxuhDR1L6tSoc_BJECPebWKRXjBZCiFV4n3oknjhMstn64tZ_2W-5JsGY4Hc5n9yBXArwl93lqt7_RN5w6Cf0h4QyQ5v-65YGjQR0_FDW2QvzqY368QQMicAtaSqzs8KJZgnYb9c7d0zgdAZHzu6qMQvRL5hajrn1n91CbOpbISD08qNLyrdkt-bFTWhAI4vMQFh6WeZu0fM4lFd2NcRwr3XPksINHaQ-G_xBniIqbw0Ls1jF44-csFCur-kEgU8awapJzKnqDKgw","e":"AQAB"}`))
+	got, err := jose.Thumbprint(jose.ZitadelPublicKey{Key: key})
 	if err != nil || got != "NzbLsXh8uDCcd-6MNwXF4W_7noWXFZAfHkxZsRGC9Xs" {
 		t.Fatal(got, err)
 	}
@@ -213,11 +224,7 @@ func TestThumbprintVectors(t *testing.T) {
 	}
 	vectors.Load(t, "thumbprint.json", &v)
 	for _, c := range v.Cases {
-		var key gojose.JSONWebKey
-		if err := key.UnmarshalJSON(c.JWK); err != nil {
-			t.Fatal(err)
-		}
-		got, err := jose.Thumbprint(jose.ZitadelPublicKey{Key: key.Key})
+		got, err := jose.Thumbprint(jose.ZitadelPublicKey{Key: publicKeyOf(t, c.JWK)})
 		if err != nil || got != c.Thumbprint {
 			t.Error(got, err)
 		}
@@ -251,5 +258,28 @@ func TestJWEVectors(t *testing.T) {
 		if c.Plaintext == nil && err == nil || c.Plaintext != nil && (err != nil || string(plain) != *c.Plaintext) {
 			t.Error(c.Name, err)
 		}
+	}
+}
+
+func TestRefusedKeys(t *testing.T) {
+	data, err := os.ReadFile("../../auth-testdata/vectors/jwt.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var file struct {
+		RefusedKeys []struct {
+			Name string
+			JWK  map[string]any
+		}
+	}
+	if err := json.Unmarshal(data, &file); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range file.RefusedKeys {
+		t.Run(c.Name, func(t *testing.T) {
+			if _, ok := jwk.Parse(c.JWK); ok {
+				t.Fatal("the key was read")
+			}
+		})
 	}
 }

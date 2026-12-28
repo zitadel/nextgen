@@ -396,6 +396,20 @@ mod pem_decrypter {
         let got = ZitadelPemDecrypter::from_pem("x");
         assert_eq!(code(got), Some("config_invalid"));
     }
+
+    #[test]
+    fn weak_key() {
+        let vectors = crate::vectors::load("jwe.json");
+        let pem = vectors["weakPrivateKeyPem"].as_str().unwrap();
+        assert_eq!(
+            code(ZitadelPemDecrypter::from_pem(pem)),
+            Some("config_invalid")
+        );
+        assert_eq!(
+            code(ZitadelPemSigner::from_pem(pem)),
+            Some("config_invalid")
+        );
+    }
 }
 
 #[test]
@@ -431,5 +445,17 @@ async fn jwe_vectors() {
         let plain = decrypter.decrypt(token.as_bytes()).await.ok();
         let want = case["plaintext"].as_str().map(|t| t.as_bytes().to_vec());
         assert_eq!(plain, want, "{}", case["name"]);
+    }
+}
+
+#[test]
+fn refused_keys() {
+    let vectors = crate::vectors::load("jwt.json");
+    for case in vectors["refusedKeys"].as_array().unwrap() {
+        assert!(
+            ZitadelPublicKey::from_jwk(&case["jwk"]).is_err(),
+            "{}",
+            case["name"]
+        );
     }
 }

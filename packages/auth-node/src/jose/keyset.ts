@@ -127,6 +127,10 @@ function publicKeys(text: string): readonly ZitadelPublicKey[] {
     return [];
   }
   return (body?.keys ?? []).flatMap((jwk) => {
+    // An entry that is no object must not disable the other keys.
+    if (typeof jwk !== "object" || jwk === null) {
+      return [];
+    }
     const name =
       jwk.alg ??
       (jwk.kty === "RSA"

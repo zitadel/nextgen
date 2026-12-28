@@ -2,6 +2,7 @@ package proof
 
 import (
 	"cmp"
+	"crypto"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
@@ -14,10 +15,10 @@ import (
 	"strings"
 	"time"
 
-	gojose "github.com/go-jose/go-jose/v4"
 	"go.zitadel.com/auth/credential"
 	"go.zitadel.com/auth/failure"
 	"go.zitadel.com/auth/internal/fail"
+	"go.zitadel.com/auth/internal/jwk"
 	"go.zitadel.com/auth/jose"
 )
 
@@ -56,11 +57,11 @@ func NewDPoPSender(signer jose.ZitadelSigner, clock func() time.Time) (*ZitadelD
 	if public.Algorithm != jose.ES256 && public.Algorithm != jose.EdDSA {
 		return nil, invalid
 	}
-	key := gojose.JSONWebKey{Key: public.Key}
-	if !key.Valid() || !key.IsPublic() {
+	members, ok := jwk.Members(public.Key)
+	if !ok {
 		return nil, invalid
 	}
-	jwk, err := key.MarshalJSON()
+	header, err := json.Marshal(members)
 	if err != nil {
 		return nil, invalid
 	}
@@ -71,7 +72,7 @@ func NewDPoPSender(signer jose.ZitadelSigner, clock func() time.Time) (*ZitadelD
 	if clock == nil {
 		clock = time.Now
 	}
-	return &ZitadelDPoPSender{signer: signer, jwk: jwk, print: print, clock: clock}, nil
+	return &ZitadelDPoPSender{signer: signer, jwk: header, print: print, clock: clock}, nil
 }
 
 // Thumbprint is the fingerprint of the key, which bound tokens carry as
@@ -220,22 +221,12 @@ func refuseDPoP(code failure.ZitadelErrorCode, name string) error {
 }
 
 // publicKey reads the jwk header, which must be a public key only.
-func publicKey(header any) (gojose.JSONWebKey, bool) {
-	var key gojose.JSONWebKey
+func publicKey(header any) (crypto.PublicKey, bool) {
 	members, ok := header.(map[string]any)
 	if !ok {
-		return key, false
+		return nil, false
 	}
-	for _, private := range []string{"d", "p", "q", "dp", "dq", "qi", "oth", "k"} {
-		if _, found := members[private]; found {
-			return key, false
-		}
-	}
-	raw, err := json.Marshal(members)
-	if err != nil || key.UnmarshalJSON(raw) != nil {
-		return key, false
-	}
-	return key, key.Valid() && key.IsPublic()
+	return jwk.Parse(members)
 }
 
 // Check checks the proof of a request whose URL is the public address of the
@@ -263,7 +254,7 @@ func (c *ZitadelDPoPChecker) Check(r *http.Request, claims jose.ZitadelClaims) (
 		return nil, badProof
 	}
 	key, ok := publicKey(parsed.Header["jwk"])
-	if !ok || parsed.Verify(jose.ZitadelPublicKey{Key: key.Key}, c.accepted) != nil {
+	if !ok || parsed.Verify(jose.ZitadelPublicKey{Key: key}, c.accepted) != nil {
 		return nil, badProof
 	}
 
@@ -287,7 +278,7 @@ func (c *ZitadelDPoPChecker) Check(r *http.Request, claims jose.ZitadelClaims) (
 	}
 
 	// The binding of the token.
-	thumbprint, err := jose.Thumbprint(jose.ZitadelPublicKey{Key: key.Key})
+	thumbprint, err := jose.Thumbprint(jose.ZitadelPublicKey{Key: key})
 	if err != nil {
 		return nil, badProof
 	}

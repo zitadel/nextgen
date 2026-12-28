@@ -235,7 +235,10 @@ fn public_key(jwk: Option<&Value>) -> Option<ZitadelPublicKey> {
     if private.iter().any(|name| members.contains_key(*name)) {
         return None;
     }
-    ZitadelPublicKey::from_jwk(jwk?).ok()
+    // The algorithm of a proof is in its header, so an `alg` of the key is not read.
+    let mut members = members.clone();
+    members.remove("alg");
+    ZitadelPublicKey::from_jwk(&Value::Object(members)).ok()
 }
 
 fn seconds(time: SystemTime) -> f64 {
