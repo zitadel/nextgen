@@ -38,6 +38,16 @@ mod parse {
         let deep = "[".repeat(200) + &"]".repeat(200);
         assert!(parse(format!(r#"{{"params":{{"a":{deep}}}}}"#).as_bytes()).is_none());
     }
+
+    #[test]
+    fn sixty_four_levels_are_the_limit() {
+        // The message and its parameters are two of the levels.
+        for (lists, read) in [(62, true), (63, false)] {
+            let deep = "[".repeat(lists) + &"]".repeat(lists);
+            let body = format!(r#"{{"params":{{"a":{deep}}}}}"#);
+            assert_eq!(parse(body.as_bytes()).is_some(), read, "{lists}");
+        }
+    }
 }
 
 mod parse_agrees_with_the_server {
@@ -111,6 +121,7 @@ mod parse_agrees_with_the_server {
             r#"{"method":"tools/call","params":{"name":"x","arguments":{"id":9007199254740993}}}"#,
             r#"{"method":"tools/call","params":{"name":"x","arguments":{"id":-9007199254740993}}}"#,
             r#"{"method":"tools/call","params":{"name":"x","arguments":{"id":99999999999999999999}}}"#,
+            r#"{"method":"tools/call","params":{"name":"x","arguments":{"id":[-9223372036854775809]}}}"#,
             r#"{"method":"tools/call","params":{"name":"x\ud800"}}"#,
             "{\"method\":\"tools/call\",\"params\":{\"name\":\"x\u{fffd}\"}}",
         ] {
@@ -122,6 +133,8 @@ mod parse_agrees_with_the_server {
     fn keys_of_tool_arguments_are_data() {
         // Keys of tool arguments are data.
         let body = br#"{"method":"tools/call","params":{"name":"a","arguments":{"Name":9007199254740992,"x":1.5}}}"#;
+        assert!(parse(body).is_some());
+        let body = br#"{"method":"tools/call","params":{"name":"a","arguments":{"n":1e30,"s":"9007199254740993"}}}"#;
         assert!(parse(body).is_some());
     }
 }

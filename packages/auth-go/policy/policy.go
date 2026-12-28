@@ -104,6 +104,39 @@ func Scopes(names ...string) mcp.Meta { return Create(ZitadelPolicy{Scopes: name
 // Arg is the expression of a tool or prompt argument, for a COAZ resource ID.
 func Arg(name string) string { return "$params.arguments." + name }
 
+var (
+	accessFields = []string{"public", "visibleToEveryone", "scopes", "roles", "team", "login", "callers", "proof"}
+	teamFields   = []string{"required", "argument"}
+	loginFields  = []string{"mfa", "maxAgeSeconds", "acr"}
+)
+
+// exactKeys reports a policy without a null and with the keys of the wire form
+// only, in their letter case. The decoder of Go would accept both.
+func exactKeys(raw []byte) bool {
+	var top map[string]any
+	if json.Unmarshal(raw, &top) != nil {
+		return false
+	}
+	known := func(object any, fields []string) bool {
+		entries, ok := object.(map[string]any)
+		for key, value := range entries {
+			if !slices.Contains(fields, key) || value == nil {
+				return false
+			}
+			if list, is := value.([]any); is && slices.Contains(list, nil) {
+				return false
+			}
+		}
+		return ok
+	}
+	for key, fields := range map[string][]string{"team": teamFields, "login": loginFields} {
+		if value, set := top[key]; set && !known(value, fields) {
+			return false
+		}
+	}
+	return known(top, accessFields)
+}
+
 // parseRule reads a policy strictly: a mistake must never open an entry. It
 // returns false without a policy.
 func parseRule(meta map[string]any) (ZitadelPolicy, bool, error) {
@@ -118,6 +151,9 @@ func parseRule(meta map[string]any) (ZitadelPolicy, bool, error) {
 	}
 	var keys map[string]json.RawMessage
 	if json.Unmarshal(raw, &keys) != nil || keys == nil {
+		return ZitadelPolicy{}, true, malformed
+	}
+	if !exactKeys(raw) {
 		return ZitadelPolicy{}, true, malformed
 	}
 	var w wireAccess
@@ -146,6 +182,13 @@ func parseRule(meta map[string]any) (ZitadelPolicy, bool, error) {
 			return a, true, malformed
 		}
 		a.Proof = ProofDPoP()
+	}
+	if _, set := keys["team"]; set {
+		var team map[string]any
+		_ = json.Unmarshal(keys["team"], &team)
+		if _, named := team["argument"]; named && a.Team.Argument == "" {
+			return a, true, malformed
+		}
 	}
 	if a.Public && len(keys) > 1 {
 		return a, true, malformed

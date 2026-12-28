@@ -109,6 +109,28 @@ final class KeysetTest extends AuthTestCase
             $keys->key($id);
             self::assertSame($before + 1, $t->fetches());
         }];
+        yield 'gives every key that fits' => [static function (self $t): void {
+            $jwk = $t->issuer->signer->publicKey()->toJwk();
+            unset($jwk['kid']);
+            $other = [...$jwk, 'use' => 'other'];
+            $t->issuer->answer('/keys', ['keys' => [$jwk, $other, [...$jwk, 'use' => 'enc']]]);
+
+            self::assertCount(2, $t->keys()->keys(null, 'ES256'));
+        }];
+        yield 'an RSA key without an algorithm signs RS256 only' => [static function (self $t): void {
+            $key = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_RSA, 'private_key_bits' => 2048]);
+            self::assertNotFalse($key);
+            $details = openssl_pkey_get_details($key);
+            self::assertIsArray($details);
+            $rsa = $details['rsa'] ?? null;
+            self::assertIsArray($rsa);
+            $encode = static fn(mixed $b): string => is_string($b) ? rtrim(strtr(base64_encode($b), '+/', '-_'), '=') : '';
+            $t->issuer->answer('/keys', ['keys' => [['kty' => 'RSA', 'n' => $encode($rsa['n'] ?? null), 'e' => $encode($rsa['e'] ?? null)]]]);
+
+            self::assertCount(1, $t->keys()->keys(null, 'RS256'));
+            $t->expectException(ZitadelTokenInvalidException::class);
+            $t->keys()->keys(null, 'PS256');
+        }];
         yield 'refuses a key that the server withdrew' => [static function (self $t): void {
             $keys = $t->keys();
             $id = $t->issuer->signer->publicKey()->keyId;

@@ -90,13 +90,19 @@ public final class ZitadelAuthZenDecider implements ZitadelDecider, ZitadelCoazE
         return Json.of("type", encode(entity.type()), "id", encode(entity.id()));
     }
 
+    /** The white space of {@code \s} in JavaScript, so that every language writes the same ID. */
+    private static boolean isSpace(int c) {
+        return (c >= 0x09 && c <= 0x0d) || c == 0x20 || c == 0xa0 || c == 0x1680 || (c >= 0x2000 && c <= 0x200a)
+                || c == 0x2028 || c == 0x2029 || c == 0x202f || c == 0x205f || c == 0x3000 || c == 0xfeff;
+    }
+
     private String encode(String value) {
         if (options.idEncoding() != ZitadelIdEncoding.OPENFGA) {
             return value;
         }
         StringBuilder out = new StringBuilder();
         value.codePoints().forEach(c -> {
-            if (":#@%".indexOf(c) >= 0 || Character.isWhitespace(c) || Character.isSpaceChar(c)) {
+            if (":#@%".indexOf(c) >= 0 || isSpace(c)) {
                 for (byte b : new String(Character.toChars(c)).getBytes(java.nio.charset.StandardCharsets.UTF_8)) {
                     out.append(String.format("%%%02X", b & 0xff));
                 }
@@ -197,7 +203,9 @@ public final class ZitadelAuthZenDecider implements ZitadelDecider, ZitadelCoazE
             return null;
         }
         if (!(value instanceof Map<?, ?>)) {
-            throw new ZitadelAuthException(response.status() >= 500 ? ZitadelErrorCode.SERVER_UNAVAILABLE
+            // A redirect is not followed, and says nothing about the question.
+            boolean moved = List.of(301, 302, 303, 307, 308).contains(response.status());
+            throw new ZitadelAuthException(response.status() >= 500 || moved ? ZitadelErrorCode.SERVER_UNAVAILABLE
                     : ZitadelErrorCode.SERVER_REFUSED);
         }
         return Json.map(value);

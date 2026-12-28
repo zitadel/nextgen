@@ -7,7 +7,7 @@
     },
     "lint": {
       "dependsOn": ["format"],
-      "command": "uv run --all-extras ruff check src tests spec examples && uv run --all-extras mypy"
+      "command": ["sh", "-c", "uv run --all-extras ruff check src tests spec examples && uv run --all-extras mypy"]
     },
     "build": {
       "extends": false
@@ -15,6 +15,11 @@
     "test": {
       "outputs": ["test-output/vectors.txt"],
       "command": ["uv", "run", "--all-extras", "pytest"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/auth-testdata/**"]
+    },
+    "spec": {
+      "outputs": [],
+      "command": ["uv", "run", "--all-extras", "pytest", "spec"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/auth-testdata/**"]
     },
     "parity": {

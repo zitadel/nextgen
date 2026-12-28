@@ -100,4 +100,31 @@ class PortTest {
                 .observe("zitadel.login.start", attributes, found -> null);
         assertEquals(java.util.List.of("zitadel.login.start"), seen);
     }
+
+    @Test
+    void jdkHttpCutsOffABodyThatTrickles() throws Exception {
+        var closed = new CountDownLatch(1);
+        try (var server = new java.net.ServerSocket(0)) {
+            Thread.ofVirtual().start(() -> {
+                try (var socket = server.accept()) {
+                    var out = socket.getOutputStream();
+                    socket.getInputStream().read(new byte[4096]);
+                    out.write("HTTP/1.1 200 OK\r\ncontent-length: 100000\r\n\r\n".getBytes());
+                    while (true) {
+                        out.write('a');
+                        out.flush();
+                        Thread.sleep(50);
+                    }
+                } catch (java.io.IOException e) {
+                    closed.countDown();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            });
+            var request = ZitadelHttpRequest.of("GET", "http://127.0.0.1:" + server.getLocalPort() + "/");
+            assertThrows(java.io.IOException.class,
+                    () -> new ZitadelJdkHttp().send(request, java.time.Duration.ofMillis(500)));
+            assertTrue(closed.await(10, java.util.concurrent.TimeUnit.SECONDS));
+        }
+    }
 }

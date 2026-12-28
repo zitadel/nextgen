@@ -11,11 +11,13 @@ use Psr\Http\Message\ServerRequestInterface;
 use Random\Randomizer;
 use Zitadel\Auth\Credential\ZitadelRefreshToken;
 use Zitadel\Auth\Credential\ZitadelSealer;
+use Zitadel\Auth\Credential\ZitadelSecret;
 use Zitadel\Auth\Failure\ZitadelCallbackInvalidException;
 use Zitadel\Auth\Failure\ZitadelChallenge;
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
 use Zitadel\Auth\Failure\ZitadelIssuerMismatchException;
 use Zitadel\Auth\Failure\ZitadelIssuerNotAllowedException;
+use Zitadel\Auth\Failure\ZitadelLoginRefusedException;
 use Zitadel\Auth\Failure\ZitadelLoginRequiredException;
 use Zitadel\Auth\Failure\ZitadelPermissionMissingException;
 use Zitadel\Auth\Failure\ZitadelServerRefusedException;
@@ -58,6 +60,8 @@ final readonly class ZitadelMcpClient
 
     private ?string $redirectUrl;
 
+    private ZitadelSealer $sealer;
+
     /** The registration of the application itself, for the servers of `$appClientServers`. */
     private ?ZitadelRegistrationInterface $application;
 
@@ -71,7 +75,8 @@ final readonly class ZitadelMcpClient
      * @param list<ZitadelRegistrationInterface> $registrations tried in order. They replace the
      *                                client ID of the application.
      * @param list<ZitadelScope> $scopes asked for at every login
-     * @param list<ZitadelIssuer> $allowedIssuers limits the login servers, when not empty
+     * @param list<ZitadelIssuer>|null $allowedIssuers limits the login servers. Null allows every
+     *                                one, an empty list none
      * @param list<ZitadelScope>|null $serverScopes the scopes that an MCP server may ask for, in its
      *                                discovery document or in a challenge. Null allows every scope
      *                                but the reserved `urn:zitadel:`, `team:` and `idp:` ones. A list
@@ -87,7 +92,7 @@ final readonly class ZitadelMcpClient
         ?ZitadelTokenStoreInterface $store = null,
         ?string $redirectUrl = null,
         private array $scopes = [],
-        private array $allowedIssuers = [],
+        private ?array $allowedIssuers = null,
         private int $maxStepUps = 2,
         private ?array $serverScopes = null,
         array $appClientServers = [],
@@ -98,7 +103,19 @@ final readonly class ZitadelMcpClient
             $auth->services->logger->warning('The MCP client keeps tokens in memory, so they are lost on restart.');
         }
         $this->store = $store ?? new ZitadelMemoryTokenStore(clock: $auth->services->clock);
+        if ($redirectUrl !== null) {
+            $uri = \Uri\Rfc3986\Uri::parse($redirectUrl);
+            if ($uri === null || ($uri->getScheme() !== 'https' && !in_array($uri->getHost(), ['localhost', '127.0.0.1', '[::1]'], true))) {
+                throw new ZitadelConfigInvalidException('redirectUrl', 'must be an https or loopback address');
+            }
+        }
         $this->redirectUrl = $redirectUrl ?? $auth->config->redirectUrl?->toRawString();
+        // Without secrets the stored values are sealed with a key of this process.
+        $secrets = $auth->config->secrets;
+        if ($secrets === [] && $store !== null) {
+            $auth->services->logger->warning('Without secrets, only this process can read the stored values of the MCP client.');
+        }
+        $this->sealer = new ZitadelSealer($secrets === [] ? [self::processSecret()] : $secrets);
         $this->registrations = $registrations;
         $this->appClientServers = array_map(self::listedOrigin(...), $appClientServers);
         $this->application = $registrations !== [] || $appClientServers === [] ? null : new ZitadelFixedRegistration(
@@ -145,8 +162,11 @@ final readonly class ZitadelMcpClient
         if (($iss === null && $metadata->sendsIssuerInAnswer()) || ($iss !== null && $iss !== $issuer->value)) {
             throw new ZitadelIssuerMismatchException('Another login server answered.');
         }
+        if (isset($query['error'])) {
+            throw ZitadelLoginRefusedException::because('The login server refused the login.');
+        }
         $code = $query['code'] ?? null;
-        if (!is_string($code) || $code === '' || isset($query['error'])) {
+        if (!is_string($code) || $code === '') {
             throw new ZitadelCallbackInvalidException('The answer has no code.');
         }
         $client = $this->register($metadata, $server);
@@ -157,7 +177,13 @@ final readonly class ZitadelMcpClient
             new ZitadelCodeGrant($code, (string) $this->redirectUrl, $this->text($attempt, 'verifier'), [$server]),
         );
         unset($attempt['verifier']);
-        $this->save($this->key('token', $owner, $server->value), $this->keep($attempt, $set), self::RECORD_SECONDS);
+        // A renewal that runs now must not replace the new login.
+        $name = $this->key('token', $owner, $server->value);
+        $this->auth->services->locker->withLock($name, 30, 30, function () use ($name, $attempt, $set): null {
+            $this->save($name, $this->keep($attempt, $set), self::RECORD_SECONDS);
+
+            return null;
+        });
 
         return $server;
     }
@@ -190,24 +216,29 @@ final readonly class ZitadelMcpClient
     {
         // The token never leaves the server it was asked for.
         if (!$this->covers($server, $request)) {
-            return $this->auth->services->http->client->sendRequest($request->withoutHeader('Authorization'));
+            throw new ZitadelConfigInvalidException('url', 'is not below the address of the server');
         }
         $current = $this->token($server, $owner, null);
         $response = $this->deliver($request, $current);
         $challenge = ZitadelChallenge::fromHeader($response->getHeaderLine('WWW-Authenticate'));
         $error = $challenge->parameters['error'] ?? null;
         $status = $response->getStatusCode();
-        if (($status === 401 && $error === 'insufficient_user_authentication') || ($status === 403 && $error === 'insufficient_scope')) {
+        $weak = $status === 401 && $error === 'insufficient_user_authentication';
+        if ($weak || ($status === 403 && $error === 'insufficient_scope')) {
             $steps = $this->number($current, 'stepUps');
-            if ($owner === null || $steps >= $this->maxStepUps) {
+            if ($owner === null || (!$weak && $steps >= $this->maxStepUps)) {
                 throw new ZitadelPermissionMissingException('The server still asks for more permission.');
+            }
+            if (!$weak) {
+                // Counted also when the user never finishes the new login.
+                $this->count($server, $owner, ++$steps);
             }
             $this->startLogin(
                 $owner,
                 $server,
                 $this->fromServer([...Json::strings($current['scopes'] ?? []), $challenge->parameters['scope'] ?? '']),
                 array_intersect_key($challenge->parameters ?? [], ['acr_values' => '', 'max_age' => '']),
-                $steps + 1,
+                $steps,
             );
         }
         if ($status === 401 && $error === 'invalid_token' && $request->getBody()->isSeekable()) {
@@ -219,19 +250,20 @@ final readonly class ZitadelMcpClient
         // A successful answer ends the operation, so the limit counts for each one and not for
         // the life of the token.
         if ($owner !== null && $status < 400 && $this->number($current, 'stepUps') > 0) {
-            $this->settled($server, $owner);
+            $this->count($server, $owner, 0);
         }
 
         return $response;
     }
 
-    private function settled(ZitadelResourceUrl $server, string $owner): void
+    /** Changes the count of new logins, and nothing else of the stored token. */
+    private function count(ZitadelResourceUrl $server, string $owner, int $stepUps): void
     {
         $name = $this->key('token', $owner, $server->value);
-        $this->auth->services->locker->withLock($name, 30, 30, function () use ($name): null {
+        $this->auth->services->locker->withLock($name, 30, 30, function () use ($name, $stepUps): null {
             $record = $this->load($name);
             if ($record !== null) {
-                $this->save($name, [...$record, 'stepUps' => 0], self::RECORD_SECONDS);
+                $this->save($name, [...$record, 'stepUps' => $stepUps], self::RECORD_SECONDS);
             }
 
             return null;
@@ -241,7 +273,7 @@ final readonly class ZitadelMcpClient
     /** @param array<string, mixed> $record */
     private function deliver(RequestInterface $request, array $record): ResponseInterface
     {
-        return $this->auth->services->http->client->sendRequest(
+        return $this->transport->forward(
             $request->withHeader('Authorization', 'Bearer ' . $this->text($record, 'access')),
         );
     }
@@ -407,10 +439,10 @@ final readonly class ZitadelMcpClient
             if (!is_string($declared) || rtrim($declared, '/') !== rtrim($resource, '/')) {
                 break;
             }
-            $allowed = array_map(static fn(ZitadelIssuer $i): string => $i->value, $this->allowedIssuers);
+            $allowed = $this->allowedIssuers === null ? null : array_map(static fn(ZitadelIssuer $i): string => $i->value, $this->allowedIssuers);
             $issuers = array_filter(
                 Json::strings($document['authorization_servers'] ?? []),
-                static fn(string $i): bool => $allowed === [] || in_array($i, $allowed, true),
+                static fn(string $i): bool => $allowed === null || in_array($i, $allowed, true),
             );
             $issuer = array_first($issuers) ?? throw new ZitadelIssuerNotAllowedException('No allowed login server.');
             $scopes = array_values(array_filter(explode(' ', $challenge?->parameters['scope'] ?? ''), static fn(string $s): bool => $s !== ''));
@@ -530,8 +562,7 @@ final readonly class ZitadelMcpClient
     private function save(string $key, array $record, int $lifeSeconds): void
     {
         $value = Json::encode($record);
-        $secrets = $this->auth->config->secrets;
-        $this->store->put($key, $secrets === [] ? $value : new ZitadelSealer($secrets)->seal(self::PURPOSE, $value), $lifeSeconds);
+        $this->store->put($key, $this->sealer->seal(self::PURPOSE, $value), $lifeSeconds);
     }
 
     /** @return array<string, mixed>|null */
@@ -545,12 +576,18 @@ final readonly class ZitadelMcpClient
     /** @return array<string, mixed>|null */
     private function open(string $value): ?array
     {
-        $secrets = $this->auth->config->secrets;
         try {
-            return Json::object($secrets === [] ? $value : new ZitadelSealer($secrets)->open(self::PURPOSE, $value));
+            return Json::object($this->sealer->open(self::PURPOSE, $value));
         } catch (ZitadelTokenInvalidException) {
             return null;
         }
+    }
+
+    private static function processSecret(): ZitadelSecret
+    {
+        static $secret = null;
+
+        return $secret instanceof ZitadelSecret ? $secret : $secret = new ZitadelSecret(Base64Url::encode(random_bytes(32)));
     }
 
     /** The scheme, host and effective port of an address. */

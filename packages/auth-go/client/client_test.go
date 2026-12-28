@@ -21,6 +21,7 @@ import (
 	"go.zitadel.com/auth/identifier"
 	"go.zitadel.com/auth/internal/vectors"
 	"go.zitadel.com/auth/policy"
+	"go.zitadel.com/auth/port"
 	"go.zitadel.com/auth/testkit"
 )
 
@@ -122,8 +123,87 @@ func follow(t *testing.T, err error) *http.Request {
 	return httptest.NewRequest(http.MethodGet, res.Header.Get("Location"), nil)
 }
 
+// recording notes what the client stores and which locks it takes.
+type recording struct {
+	*client.ZitadelMemoryTokenStore
+	locks *port.ZitadelMemoryLocker
+
+	mu     sync.Mutex
+	values []string
+	locked int
+}
+
+func (r *recording) Put(ctx context.Context, key string, value []byte, life time.Duration) error {
+	r.mu.Lock()
+	r.values = append(r.values, string(value))
+	r.mu.Unlock()
+	return r.ZitadelMemoryTokenStore.Put(ctx, key, value, life)
+}
+
+func (r *recording) WithLock(ctx context.Context, key string, lease time.Duration, job func(context.Context) error) error {
+	r.mu.Lock()
+	r.locked++
+	r.mu.Unlock()
+	return r.locks.WithLock(ctx, key, lease, job)
+}
+
+// Without secrets nothing is stored in the clear, a new login is saved under
+// the lock, and a refused login is named.
+func storedValues(t *testing.T) {
+	t.Helper()
+	w := serve(t)
+	cfg := w.issuer.Config()
+	cfg.RedirectURL, cfg.Secrets = "http://localhost:9/callback", nil
+	kept := &recording{ZitadelMemoryTokenStore: client.NewMemoryTokenStore(), locks: port.NewMemoryLocker()}
+	a, err := auth.New(cfg, local, auth.WithLocker(kept))
+	if err != nil {
+		t.Fatal(err)
+	}
+	connector, err := client.NewClient(a, client.WithAppClientServers(w.url), client.WithStore(kept))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = connector.Connect(t.Context(), w.api, "u")
+	callback := follow(t, err)
+	query := callback.URL.Query()
+	query.Del("code")
+	query.Set("error", "access_denied")
+	refused := httptest.NewRequest(http.MethodGet, "/callback?"+query.Encode(), nil)
+	if _, err := connector.Finish(refused, "u"); !errors.Is(err, failure.CodeLoginRefused) {
+		t.Fatal("a refused login", err)
+	}
+	_, err = connector.Connect(t.Context(), w.api, "u")
+	connected, err := connector.Finish(follow(t, err), "u")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if kept.locked == 0 {
+		t.Error("the login was saved without the lock")
+	}
+	for _, value := range kept.values {
+		if strings.Contains(value, w.api) {
+			t.Error("stored in the clear")
+		}
+	}
+	res, err := connected.Get(w.url + "/other")
+	if err == nil {
+		_ = res.Body.Close()
+	}
+	if !errors.Is(err, failure.CodeConfigInvalid) {
+		t.Error("outside the server address", err)
+	}
+	none, err := client.NewClient(a, client.WithAppClientServers(w.url), client.WithAllowedIssuers())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := none.Connect(t.Context(), w.api, "u"); !errors.Is(err, failure.CodeIssuerNotAllowed) {
+		t.Error("an empty list of issuers", err)
+	}
+}
+
 func TestConnectLogsInAndCallsTheServer(t *testing.T) {
 	t.Parallel()
+	t.Run("what is stored and sent", storedValues)
 	client, w := platform(t, local)
 	_, err := client.Connect(t.Context(), w.api, "user-1")
 	callback := follow(t, err)
@@ -329,6 +409,16 @@ func TestRenewalAndStepUps(t *testing.T) {
 	set(200, "", "once")
 	if code, err := call(); code != 200 || rejected == "once" {
 		t.Fatal("renewed after invalid_token", code, err)
+	}
+	// A new login that the user never finishes counts too.
+	for range 2 {
+		set(403, `Bearer error="insufficient_scope", scope="more"`, "")
+		if _, err := call(); !errors.Is(err, failure.CodeLoginRequired) {
+			t.Fatal("step-up", err)
+		}
+	}
+	if _, err := call(); !errors.Is(err, failure.CodePermissionMissing) {
+		t.Fatal("abandoned step-ups", err)
 	}
 	// A refused renewal starts a new login.
 	issuer.EndLogins()

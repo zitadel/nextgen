@@ -206,6 +206,13 @@ final class SignatureTest extends TestCase
             self::assertSame('api.test', $public->getHeaderLine('Host'));
             self::assertSame([], self::checker($signer, $clock)->check($public, new ZitadelClaims([])));
         }];
+        yield 'refuses a quoted time of creation' => [static function (): void {
+            $clock = new ZitadelFixedClock();
+            $signer = self::signer();
+            $request = self::covering($signer, $clock, [], '', '"');
+
+            self::assertRefused(self::checker($signer, $clock), $request, new ZitadelClaims([]), 'quoted created');
+        }];
         yield 'refuses an old proof' => [static function (): void {
             $clock = new ZitadelFixedClock();
             $signer = self::signer();
@@ -553,14 +560,14 @@ final class SignatureTest extends TestCase
      *
      * @param list<string> $names
      */
-    private static function covering(ZitadelPemSigner $signer, ZitadelFixedClock $clock, array $names, string $value): ServerRequest
+    private static function covering(ZitadelPemSigner $signer, ZitadelFixedClock $clock, array $names, string $value, string $quote = ''): ServerRequest
     {
         $request = new ServerRequest('GET', 'https://api.test/a');
         foreach ($names as $name) {
             $request = $request->withHeader($name, $value);
         }
         $all = ['@method', '@authority', '@path', '@query', ...$names];
-        $parameters = '("' . implode('" "', $all) . '");created=' . $clock->now()->getTimestamp();
+        $parameters = '("' . implode('" "', $all) . '");created=' . $quote . $clock->now()->getTimestamp() . $quote;
         // Built by hand, because the library builds no data that is too long.
         $base = '';
         foreach ($all as $name) {

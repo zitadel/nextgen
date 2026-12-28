@@ -54,7 +54,9 @@ impl ZitadelIdEncoding {
             Self::OpenFga => value
                 .chars()
                 .map(|c| {
-                    if matches!(c, ':' | '#' | '@' | '%') || c.is_whitespace() {
+                    // White space as ECMAScript defines it, the same in every library.
+                    let space = c == '\u{feff}' || c.is_whitespace() && c != '\u{85}';
+                    if matches!(c, ':' | '#' | '@' | '%') || space {
                         let mut bytes = [0; 4];
                         let mut escaped = String::new();
                         for byte in c.encode_utf8(&mut bytes).bytes() {

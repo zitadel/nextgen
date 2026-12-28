@@ -15,11 +15,9 @@ public class ParityTest
     [Fact]
     public void ThePublicNamesAreThoseOfTheParityFile()
     {
-        // Until parity.json has the section, the one of this folder counts.
-        var section = Parity["dotnet"] as JsonObject
-            ?? JsonNode.Parse(File.ReadAllText(Path.Combine(Data, "..", "auth-dotnet", "parity-section.json")))!.AsObject();
+        var section = Parity["dotnet"]!.AsObject();
         var listed = section.SelectMany(area => area.Value.Texts()).Order(StringComparer.Ordinal).ToList();
-        var found = new[] { typeof(ZitadelAuth).Assembly, typeof(ZitadelPolicy).Assembly, typeof(ZitadelAuthenticationHandler).Assembly }
+        var found = new[] { typeof(ZitadelAuth).Assembly, typeof(ZitadelPolicy).Assembly, typeof(ZitadelAuthenticationHandler).Assembly, typeof(ZitadelMcpExtensions).Assembly }
             .SelectMany(a => a.GetExportedTypes())
             .Where(t => !t.IsNested && t.Name.Contains("Zitadel", StringComparison.Ordinal))
             .Select(t => t.IsInterface ? $"{t.Name[1..]}Interface" : t.Name)

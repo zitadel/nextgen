@@ -21,6 +21,7 @@ from zitadel_auth.client import client as client_module
 from zitadel_auth.client.address import is_private_address
 from zitadel_auth.client.client import ZitadelMcpClient, ZitadelMcpClientOptions
 from zitadel_auth.client.store import ZitadelMemoryTokenStore
+from zitadel_auth.config.config import ZitadelAuthConfig
 from zitadel_auth.credential.token import ZitadelSecret
 from zitadel_auth.failure.failure import ZitadelAuthError
 from zitadel_auth.options import ZitadelAuthOptions
@@ -280,3 +281,13 @@ def test_AppClientServerVectors() -> None:
         with pytest.raises(ZitadelAuthError) as raised:
             ZitadelMcpClient(ZitadelAuth(ZitadelFakeIssuer().config()), options)
         assert (raised.value.code, raised.value.setting) == ("config_invalid", "appClientServers")
+    issuer = ZitadelFakeIssuer()
+    config = ZitadelAuthConfig(
+        issuer=issuer.config().issuer,
+        project_id="p",
+        project_secret=ZitadelSecret("0123456789abcdef0123456789abcdef"),
+        redirect_url="https://app.example.com/callback",
+    )
+    auth = ZitadelAuth(config, ZitadelAuthOptions(transport=issuer, clock=issuer.clock))
+    with pytest.raises(ZitadelAuthError, match="config_invalid"):
+        ZitadelMcpClient(auth, ZitadelMcpClientOptions(store=ZitadelMemoryTokenStore()))

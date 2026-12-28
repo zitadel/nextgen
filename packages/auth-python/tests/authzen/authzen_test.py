@@ -47,6 +47,9 @@ def test_Evaluate() -> None:
     )
     assert decider.evaluate([question])[0].allowed
     assert sent[0].headers.get("authorization", "").startswith("Bearer ")
+    decider, sent = _setup(lambda r: answer({"decision": True}), id_encoding="openfga")
+    decider.evaluate([_q("a b\ufeffc\u3000d\x1ce\x85f")])
+    assert json.loads(sent[0].body)["resource"]["id"] == "a%20b%EF%BB%BFc%E3%80%80d\x1ce\x85f"
 
 
 def _setup(reply: Any, **config: Any) -> tuple[ZitadelAuthZenDecider, list[Request]]:

@@ -53,21 +53,35 @@ func (g *ZitadelMCPEndpoint) addFilter(server *mcp.Server, key weak.Pointer[mcp.
 				return result, err
 			}
 			p, present := CallerFrom(req)
-			visible := func(meta mcp.Meta) bool {
-				rule, has, err := parseRule(meta)
-				_, mapped := meta[CoazKey]
-				switch {
-				case err != nil || mapped && g.options.decider == nil:
-					return false
-				case g.shownToEveryone(rule):
-					return true
-				case !present:
-					// Without a token only an entry that nothing restricts is shown.
-					// A mapped entry needs a policy, which cannot be asked about
-					// nobody.
-					return !mapped && (rule.Public || !has)
+			// An entry is shown when every rule that it is under says so.
+			visible := func(resource bool, metas ...mcp.Meta) bool {
+				everyone, usable := true, true
+				ruled := false
+				for _, meta := range metas {
+					rule, has, err := parseRule(meta)
+					_, mapped := meta[CoazKey]
+					if err != nil || mapped && g.options.decider == nil {
+						return false
+					}
+					if has {
+						ruled = true
+						everyone = everyone && g.shownToEveryone(rule)
+					}
+					switch {
+					case !present:
+						// Without a token only an entry that nothing restricts is
+						// shown. A mapped entry needs a policy, which cannot be
+						// asked about nobody.
+						usable = usable && !mapped && (rule.Public || !has)
+					case !rule.Public:
+						usable = usable && permitted(p, rule) && !serviceLogin(p, rule) &&
+							(!resource || rule.Team.Argument == "")
+					}
 				}
-				return rule.Public || permitted(p, rule)
+				if !ruled {
+					everyone = g.options.everyone
+				}
+				return len(metas) > 0 && (everyone || usable)
 			}
 			// The policy decides about a listed entry as it would about its
 			// call. It is not asked about a caller without a token.
@@ -76,9 +90,9 @@ func (g *ZitadelMCPEndpoint) addFilter(server *mcp.Server, key weak.Pointer[mcp.
 			// The answer depends on the caller, so no cache can share it.
 			switch r := result.(type) {
 			case *mcp.ListToolsResult:
-				r.Tools = keep(r.Tools, func(t *mcp.Tool) bool { return visible(t.Meta) })
+				r.Tools = keep(r.Tools, func(t *mcp.Tool) bool { return visible(false, t.Meta) })
 				for _, t := range r.Tools {
-					entries = append(entries, listed{t.Meta, message{method: "tools/call", name: t.Name,
+					entries = append(entries, listed{[]mcp.Meta{t.Meta}, message{method: "tools/call", name: t.Name,
 						params: map[string]any{"name": t.Name}}})
 				}
 				r.CacheScope = "private"
@@ -86,9 +100,9 @@ func (g *ZitadelMCPEndpoint) addFilter(server *mcp.Server, key weak.Pointer[mcp.
 					r.Tools, err = allowedBy(ctx, g, p, r.Tools, entries)
 				}
 			case *mcp.ListPromptsResult:
-				r.Prompts = keep(r.Prompts, func(t *mcp.Prompt) bool { return visible(t.Meta) })
+				r.Prompts = keep(r.Prompts, func(t *mcp.Prompt) bool { return visible(false, t.Meta) })
 				for _, t := range r.Prompts {
-					entries = append(entries, listed{t.Meta, message{method: "prompts/get", name: t.Name,
+					entries = append(entries, listed{[]mcp.Meta{t.Meta}, message{method: "prompts/get", name: t.Name,
 						params: map[string]any{"name": t.Name}}})
 				}
 				r.CacheScope = "private"
@@ -96,9 +110,23 @@ func (g *ZitadelMCPEndpoint) addFilter(server *mcp.Server, key weak.Pointer[mcp.
 					r.Prompts, err = allowedBy(ctx, g, p, r.Prompts, entries)
 				}
 			case *mcp.ListResourcesResult:
-				r.Resources = keep(r.Resources, func(t *mcp.Resource) bool { return visible(t.Meta) })
+				// A resource is also under the rules of the templates that match it.
+				var templates []*mcp.ResourceTemplate
+				if templates, err = g.templates(ctx, key.Value()); err != nil {
+					break
+				}
+				under := func(t *mcp.Resource) []mcp.Meta {
+					metas := []mcp.Meta{t.Meta}
+					for _, template := range templates {
+						if matches(template.URITemplate, t.URI) {
+							metas = append(metas, template.Meta)
+						}
+					}
+					return metas
+				}
+				r.Resources = keep(r.Resources, func(t *mcp.Resource) bool { return visible(true, under(t)...) })
 				for _, t := range r.Resources {
-					entries = append(entries, listed{t.Meta, message{method: "resources/read", uri: t.URI,
+					entries = append(entries, listed{under(t), message{method: "resources/read", uri: t.URI,
 						params: map[string]any{"uri": t.URI}}})
 				}
 				r.CacheScope = "private"
@@ -107,7 +135,7 @@ func (g *ZitadelMCPEndpoint) addFilter(server *mcp.Server, key weak.Pointer[mcp.
 				}
 			case *mcp.ListResourceTemplatesResult:
 				// A template has no address yet, so the policy cannot decide.
-				r.ResourceTemplates = keep(r.ResourceTemplates, func(t *mcp.ResourceTemplate) bool { return visible(t.Meta) })
+				r.ResourceTemplates = keep(r.ResourceTemplates, func(t *mcp.ResourceTemplate) bool { return visible(true, t.Meta) })
 				r.CacheScope = "private"
 			}
 			if err != nil {
@@ -127,14 +155,42 @@ func (g *ZitadelMCPEndpoint) shownToEveryone(rule ZitadelPolicy) bool {
 	return g.options.everyone
 }
 
+// allShown reports rules that all show their entry to every caller.
+func (g *ZitadelMCPEndpoint) allShown(metas []mcp.Meta) bool {
+	all, ruled := true, false
+	for _, meta := range metas {
+		rule, has, err := parseRule(meta)
+		if err != nil {
+			return false
+		}
+		if has {
+			ruled, all = true, all && g.shownToEveryone(rule)
+		}
+	}
+	return ruled && all || !ruled && g.options.everyone
+}
+
 func keep[T any](list []T, visible func(T) bool) []T {
 	return slices.DeleteFunc(slices.Clone(list), func(item T) bool { return !visible(item) })
 }
 
-// listed is one entry of a list and the message that would use it.
+// listed is one entry of a list, the rules that it is under and the message
+// that would use it.
 type listed struct {
-	meta mcp.Meta
-	use  message
+	metas []mcp.Meta
+	use   message
+}
+
+// templates are the resource templates of a server.
+func (g *ZitadelMCPEndpoint) templates(ctx context.Context, server *mcp.Server) ([]*mcp.ResourceTemplate, error) {
+	ctx, cancel := context.WithTimeout(ctx, bridge.Internals(g.auth).Services.Timeout)
+	defer cancel()
+	var out []*mcp.ResourceTemplate
+	err := g.serverLists(server).use(ctx, server, func(e entries) error {
+		out = e.templates
+		return nil
+	})
+	return out, err
 }
 
 // listBatch is the most questions that one request to the policy holds.
@@ -148,16 +204,28 @@ func allowedBy[T any](ctx context.Context, g *ZitadelMCPEndpoint, p dialect.Zita
 	var of []int
 	refused := make([]bool, len(items))
 	for i, e := range entries {
-		if rule, _, err := parseRule(e.meta); err == nil && g.shownToEveryone(rule) {
+		if g.allShown(e.metas) {
 			continue
 		}
-		mapping, err := g.mapping(e.meta)
-		if err == nil && mapping != nil && mapping.readsArguments() {
+		var mappings []*coazMapping
+		var err error
+		arguments := false
+		for _, meta := range e.metas {
+			var mapping *coazMapping
+			if mapping, err = g.mapping(meta); err != nil {
+				break
+			}
+			if mapping != nil {
+				mappings = append(mappings, mapping)
+				arguments = arguments || mapping.readsArguments()
+			}
+		}
+		if err == nil && arguments {
 			continue
 		}
 		var next []authzen.ZitadelEvaluation
 		if err == nil {
-			next, err = g.questions(p, mapping, e.use)
+			next, err = g.questions(p, mappings, e.use)
 		}
 		if err != nil {
 			// A call would be refused too.

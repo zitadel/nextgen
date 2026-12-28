@@ -105,6 +105,10 @@ def test_ParseRefusesBadTokens() -> None:
     key = _signer("ES256")
     for token in ("", "a", "a.b", "a.b.c", "!!.!!.!!", "a.b.c.d.e"):
         assert _refusal(token, key) == "token_invalid", token
+    for depth in [65, 100_000]:
+        claims = b64url('{"a":' + "[" * depth + "]" * depth + "}")
+        with pytest.raises(ZitadelAuthError, match="token_invalid"):
+            ZitadelJwt.peek(f"e30.{claims}.c2ln")
 
 
 def test_VerifyRefusesNoneAndCritical() -> None:

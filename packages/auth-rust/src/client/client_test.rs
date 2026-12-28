@@ -361,6 +361,8 @@ enum Mood {
     #[default]
     Fine,
     MissingScope,
+    /// Refuses with a 403 for another reason.
+    Forbidden,
     /// Refuses the token once, then accepts.
     OldToken,
 }
@@ -393,6 +395,9 @@ impl StreamableHttpClient for Server {
                     r#"Bearer error="insufficient_scope", scope="more""#.to_owned(),
                     Some("more".to_owned()),
                 ),
+            )),
+            Mood::Forbidden => Err(StreamableHttpError::InsufficientScope(
+                InsufficientScopeError::new(r#"Bearer error="access_denied""#.to_owned(), None),
             )),
             Mood::OldToken => {
                 *mood = Mood::Fine;
@@ -491,6 +496,109 @@ mod renewal_and_step_ups {
             it.answer_with(Mood::Fine);
             call(&it.client).await.unwrap();
         }
+    }
+
+    #[tokio::test]
+    async fn abandoned_logins_count_against_the_limit() {
+        let it = Connected::new().await;
+        it.answer_with(Mood::MissingScope);
+        for _ in 0..2 {
+            let error = call(&it.client).await.unwrap_err();
+            assert!(
+                matches!(error, ZitadelAuthError::LoginRequired { .. }),
+                "{error:?}"
+            );
+        }
+        let error = call(&it.client).await.unwrap_err();
+        assert!(
+            matches!(error, ZitadelAuthError::PermissionMissing { .. }),
+            "{error:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn another_403_starts_no_login() {
+        let it = Connected::new().await;
+        it.answer_with(Mood::Forbidden);
+        let transport = it.client.connect(SERVER, "u").await.unwrap();
+        let message = serde_json::from_value(json!({"jsonrpc": "2.0", "id": 1, "method": "ping"}));
+        let answer = transport
+            .post_message(SERVER.into(), message.unwrap(), None, None, Headers::new())
+            .await;
+        assert!(matches!(
+            answer,
+            Err(StreamableHttpError::InsufficientScope(_))
+        ));
+    }
+
+    #[tokio::test]
+    async fn a_request_outside_the_server_is_not_sent() {
+        let it = Connected::new().await;
+        let transport = it.client.connect(SERVER, "u").await.unwrap();
+        let message = serde_json::from_value(json!({"jsonrpc": "2.0", "id": 1, "method": "ping"}));
+        let other = "https://other.test/mcp";
+        let answer = transport
+            .post_message(other.into(), message.unwrap(), None, None, Headers::new())
+            .await;
+        assert!(matches!(
+            answer,
+            Err(StreamableHttpError::Client(ZitadelMcpClientError::Auth(
+                ZitadelAuthError::ConfigInvalid { .. }
+            )))
+        ));
+        assert!(it.server.tokens.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn tokens_are_stored_sealed_without_secrets() {
+        let it = Connected::new().await;
+        let name = key(&["token", "u", SERVER]);
+        let stored = it.client.settings.store.get(&name).await.unwrap().unwrap();
+        assert!(serde_json::from_slice::<serde_json::Value>(&stored).is_err());
+        assert!(it.client.settings.load(&name).await.unwrap().is_some());
+    }
+
+    #[tokio::test]
+    async fn a_finished_login_waits_for_a_renewal() {
+        let it = Connected::new().await;
+        let refused = it.client.connect(SERVER, "other").await.err().unwrap();
+        let callback = follow(&it.network.issuer, refused);
+        let limit = Duration::from_mins(1);
+        let locker = &it.client.settings.services.locker;
+        let name = key(&["token", "other", SERVER]);
+        let lease = locker.lock(&name, limit, limit).await.unwrap();
+        let finish = it.client.finish(&callback, "other");
+        let early = tokio::time::timeout(Duration::from_millis(100), finish).await;
+        lease.release().await;
+        assert!(early.is_err());
+    }
+
+    #[tokio::test]
+    async fn a_refused_login_at_the_callback_is_login_refused() {
+        let it = Connected::new().await;
+        let refused = it.client.connect(SERVER, "other").await.err().unwrap();
+        let mut callback = follow(&it.network.issuer, refused);
+        callback.uri = format!("{}&error=access_denied", callback.uri)
+            .parse()
+            .unwrap();
+        let error = it.client.finish(&callback, "other").await.err().unwrap();
+        assert!(
+            matches!(error, ZitadelAuthError::LoginRefused { .. }),
+            "{error:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn an_empty_list_of_issuers_allows_none() {
+        let (_, auth, _) = setup(&["mcp.test", "issuer.test"]);
+        let client = ZitadelMcpClient::with_client(&auth, Server::default())
+            .redirect_url(CALLBACK.parse().unwrap())
+            .allowed_issuers([]);
+        let error = client.connect(SERVER, "u").await.err().unwrap();
+        assert!(
+            matches!(error, ZitadelAuthError::IssuerNotAllowed),
+            "{error:?}"
+        );
     }
 
     #[tokio::test]

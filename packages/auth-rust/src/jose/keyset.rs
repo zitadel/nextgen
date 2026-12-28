@@ -93,6 +93,19 @@ impl ZitadelKeySet {
     /// end with the request that started it. A request whose key is known does not wait for
     /// the fetch of another one.
     pub async fn key(&self, key_id: Option<&str>, algorithm: &str) -> Result<ZitadelPublicKey> {
+        let found = self.matching(key_id, algorithm).await?;
+        found
+            .into_iter()
+            .next()
+            .ok_or_else(|| ZitadelAuthError::token_invalid("unknown key"))
+    }
+
+    /// Every key that the header of a token can mean, at least one.
+    pub(crate) async fn matching(
+        &self,
+        key_id: Option<&str>,
+        algorithm: &str,
+    ) -> Result<Vec<ZitadelPublicKey>> {
         match &self.source {
             KeySource::Fixed(keys) => find(keys, key_id, algorithm),
             KeySource::Remote { url, services } => {
@@ -107,7 +120,7 @@ impl ZitadelKeySet {
         services: &ZitadelServices,
         key_id: Option<&str>,
         algorithm: &str,
-    ) -> Result<ZitadelPublicKey> {
+    ) -> Result<Vec<ZitadelPublicKey>> {
         let cache_key = format!("zitadel:keys:{url}");
         // A failing cache only costs another fetch.
         let shared: Option<Stored> = services
@@ -120,7 +133,11 @@ impl ZitadelKeySet {
         let now = services.unix_now();
         let (stored, found, mut outcome) = {
             let mut state = locked(&self.state);
-            let stored = shared.or_else(|| state.fetched.clone());
+            // The newer one, so that a cache that keeps old keys does not hide an own fetch.
+            let stored = match (shared, state.fetched.clone()) {
+                (Some(shared), Some(own)) if own.fetched < shared.fetched => Some(shared),
+                (shared, own) => own.or(shared),
+            };
             let found = stored
                 .as_ref()
                 .map(|stored| find(&parse_keys(&stored.keys), key_id, algorithm));
@@ -242,15 +259,19 @@ fn find(
     keys: &[ZitadelPublicKey],
     key_id: Option<&str>,
     algorithm: &str,
-) -> Result<ZitadelPublicKey> {
-    let mut matching = keys.iter().filter(|key| {
-        key.allows(algorithm)
-            && key_id.is_none_or(|kid| key.key_id().map(ZitadelKeyId::as_str) == Some(kid))
-    });
-    match (matching.next(), matching.next()) {
-        (Some(key), None) => Ok(key.clone()),
-        _ => Err(ZitadelAuthError::token_invalid("unknown key")),
+) -> Result<Vec<ZitadelPublicKey>> {
+    let matching: Vec<_> = keys
+        .iter()
+        .filter(|key| {
+            key.allows(algorithm)
+                && key_id.is_none_or(|kid| key.key_id().map(ZitadelKeyId::as_str) == Some(kid))
+        })
+        .cloned()
+        .collect();
+    if matching.is_empty() {
+        return Err(ZitadelAuthError::token_invalid("unknown key"));
     }
+    Ok(matching)
 }
 
 async fn fetch_keys(url: &Url, services: &ZitadelServices) -> Result<Vec<Value>> {

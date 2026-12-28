@@ -291,7 +291,17 @@ def _bare(address: str) -> str:
 
 
 def _template(uri: str) -> Any:
-    """Matches a URI against an RFC 6570 template."""
+    """The matcher of a resource template, the one of the MCP SDK, so that the endpoint
+    and the server never read a URI in two ways. Without the SDK, a close copy of it."""
+    try:
+        from mcp.shared.uri_template import UriTemplate
+    except ImportError:
+        return _plain_template(uri)
+    parsed = UriTemplate.parse(uri)
+    return lambda name: name == uri or parsed.match(name) is not None
+
+
+def _plain_template(uri: str) -> Any:
     pattern = ""
     for index, part in enumerate(re.split(r"\{([^{}]*)\}", uri)):
         if index % 2 == 0:
@@ -749,6 +759,13 @@ class ZitadelMcpEndpoint:
                         del self._streams[key]
 
         stream.on_close(forget)
+        # A claim may have come between the check of the session and here.
+        try:
+            if self._auth.services.cache.get(key) != "anonymous":
+                stream.close()
+        except Exception as error:
+            warn(error)
+            stream.close()
 
     def _end_streams(self, key: str) -> None:
         with self._lock:

@@ -56,9 +56,8 @@ final class Address
         if ($packed === false) {
             return false;
         }
-        if (str_starts_with($packed, str_repeat("\0", 10) . "\xff\xff")) {
-            $ip = (string) inet_ntop(substr($packed, 12));
-        } elseif (strlen($packed) === 16 && !self::isIn($ip, '2000::', 3)) {
+        // Outside 2000::/3 is also every address that carries an IPv4 one.
+        if (strlen($packed) === 16 && !self::isIn($ip, '2000::', 3)) {
             return false;
         }
 

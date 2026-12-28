@@ -40,7 +40,7 @@ from zitadel_auth.grant.grant import (
     ZitadelTokenClient,
     ZitadelTokenSet,
 )
-from zitadel_auth.identifier.identifier import ZitadelScope
+from zitadel_auth.identifier.identifier import ZitadelClientId, ZitadelScope
 from zitadel_auth.internal.text import b64url, is_secure_url, origin, to_json
 from zitadel_auth.metadata.metadata import ZitadelServerMetadata, parse_server_metadata
 from zitadel_auth.port.web import Headers, Request, Response, urllib_transport
@@ -107,7 +107,7 @@ def _challenge(response: Response) -> ZitadelChallenge | None:
 def _authorized(request: Request, access: str) -> Request:
     headers = request.headers.copy()
     headers.set("authorization", f"Bearer {access}")
-    return Request(request.url, request.method, headers, request.body)
+    return replace(request, headers=headers)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -145,17 +145,15 @@ class ZitadelMcpClient:
             auth.services.clock
         )
         config = auth.config
-        if options.registrations is not None and not options.registrations:
-            raise config_invalid("registrations")
         self._registrations = tuple(options.registrations or ())
         # The application's own client is only for a server that the developer listed.
         self._app = (
             ZitadelFixedRegistration(
                 issuer=config.issuer,
-                client_id=config.client_id,
+                client_id=ZitadelClientId.from_string(config.client_id or ""),
                 credential=auth.credential,
             )
-            if options.registrations is None and config.client_id
+            if options.registrations is None
             else None
         )
         self._sealer = ZitadelSealer(
