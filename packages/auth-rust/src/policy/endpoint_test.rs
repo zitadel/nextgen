@@ -2584,7 +2584,7 @@ impl Proving {
 #[tokio::test]
 async fn a_tool_that_needs_dpop_answers_429_to_a_user_with_too_many_unexpired_proofs() {
     let limited = |checker: ZitadelDPoPChecker| checker.max_proofs_per_user(1).unwrap();
-    let endpoint = proving(Some(limited), |b| b).await;
+    let endpoint = proving(Some(limited), |b| b.anonymous_listing(false)).await;
     let plain = || call("plain", &json!({}));
     let first = endpoint.send("DPoP", &endpoint.bound, plain(), None).await;
     assert_eq!(first.0, 200, "{}", first.2);

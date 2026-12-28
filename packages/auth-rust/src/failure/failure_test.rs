@@ -316,7 +316,7 @@ fn error_vectors() {
         .as_array()
         .expect("a list")
         .clone();
-    assert_eq!(codes.len(), 20);
+    assert_eq!(codes.len(), 21);
     assert_eq!(codes.len(), ZitadelErrorCode::ALL.len());
     for case in codes {
         let code = ZitadelErrorCode::ALL
