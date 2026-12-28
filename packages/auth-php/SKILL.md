@@ -202,6 +202,8 @@ function dpopApi(ZitadelAuth $auth, ClockInterface $clock): ZitadelProtectedReso
 }
 ```
 
+One user and client can hold 5000 unexpired proofs, set with `maxProofsPerUser`. The next proof gets 429 `proof_limit_reached`. A store of your own implements `addWithinLimit` of `ZitadelCacheInterface` in one atomic step.
+
 ## Sessions and logout
 
 ```php

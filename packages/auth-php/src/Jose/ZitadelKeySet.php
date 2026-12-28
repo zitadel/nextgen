@@ -75,10 +75,8 @@ final readonly class ZitadelKeySet
         $metadata = $this->discovery->metadata();
         $address = $metadata->endpoint('jwks_uri');
         $key = 'zitadel:keys:' . $address->toString();
-        $cached = $this->cache->get($key);
-        if ($cached !== null && self::find($cached, null, null) === []) {
-            $cached = null;
-        }
+        // The keys of an old address stay in use until the new one has returned a usable set.
+        $cached = $this->stored($key) ?? $this->stored(self::latest($metadata));
         $found = $cached === null ? [] : self::find($cached, $keyId, $algorithm);
         $known = $keyId === null || ($cached !== null && self::names($cached, $keyId));
         Telemetry::lookup('keys', $found !== [] && $known);
@@ -135,9 +133,23 @@ final readonly class ZitadelKeySet
         }
         $this->cache->put($key . ':failed', '0', self::REFRESH_SECONDS);
         $this->cache->put($key, $body, self::LIFE_SECONDS);
+        $this->cache->put(self::latest($metadata), $body, self::LIFE_SECONDS);
         $this->cache->put($key . ':fresh', '1', self::STALE_SECONDS);
 
         return $body;
+    }
+
+    /** The cached body, when it holds a usable key. */
+    private function stored(string $key): ?string
+    {
+        $body = $this->cache->get($key);
+
+        return $body !== null && self::find($body, null, null) !== [] ? $body : null;
+    }
+
+    private static function latest(ZitadelServerMetadata $metadata): string
+    {
+        return 'zitadel:keys-latest:' . $metadata->issuer->value;
     }
 
     /**

@@ -18,6 +18,12 @@ public actor ZitadelKeySet {
         self.services = services
     }
 
+    /// Keeps the keys of an old address, as stale keys, until this one returns a usable set.
+    func takeOver(_ old: ZitadelKeySet) async {
+        let kept = await old.cached
+        if cached.isEmpty { cached = kept }
+    }
+
     public func keys(_ keyId: String? = nil) async throws -> [ZitadelPublicKey] {
         let now = services.clock.now()
         let stale = readAt.map { now.timeIntervalSince($0) > 600 } ?? true

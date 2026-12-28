@@ -92,7 +92,7 @@ class ZitadelAuth:
             parts.credential,
         )
         self._discovery = ZitadelDiscovery(self.services)
-        self._key_set: ZitadelKeySet | None = None
+        self._key_set: tuple[str, ZitadelKeySet] | None = None
         self._login: ZitadelLogin | None = None
         self._source: ZitadelUserSessionSource | None = None
         self._web: tuple[ZitadelSessions, ZitadelLogin | None, ZitadelLogout] | None = None
@@ -302,12 +302,23 @@ class ZitadelAuth:
         given = self.options.signing_keys
         if given is not None:
             return _GivenKeys(given)
-        if self._key_set is None:
+        current = self._key_set
+        try:
             url = self.metadata().keys_url
-            if url is None:
-                raise ZitadelAuthError("server_refused")
-            self._key_set = ZitadelKeySet(url, self.services)
-        return self._key_set
+        except Exception as cause:
+            # Without metadata the keys that there are stay in use.
+            refused = isinstance(cause, ZitadelAuthError) and cause.code != "server_unavailable"
+            if current is None or refused:
+                raise
+            return current[1]
+        if url is None:
+            raise ZitadelAuthError("server_refused")
+        if current is None or current[0] != url:
+            made = ZitadelKeySet(url, self.services)
+            if current is not None:
+                made._take_over(current[1])
+            current = self._key_set = (url, made)
+        return current[1]
 
     def _proof_sender(self) -> ZitadelProofSender | None:
         if self.options.dpop is None:

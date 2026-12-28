@@ -621,3 +621,87 @@ async fn me_needs_the_session_of_the_request() {
     let error = auth.me(&hosted_session("")).err().unwrap();
     assert_eq!(error.code().as_str(), "login_required");
 }
+
+/// The fake issuer, with other answers for the paths that a test names.
+#[derive(Clone)]
+struct MovedKeys {
+    issuer: ZitadelFakeIssuer,
+    answers: Arc<Mutex<std::collections::HashMap<String, (u16, String)>>>,
+}
+
+#[async_trait::async_trait]
+impl crate::port::ZitadelHttpClient for MovedKeys {
+    async fn send(
+        &self,
+        request: http::Request<bytes::Bytes>,
+    ) -> Result<http::Response<bytes::Bytes>> {
+        let moved = self
+            .answers
+            .lock()
+            .unwrap()
+            .get(request.uri().path())
+            .cloned();
+        let Some((status, body)) = moved else {
+            return self.issuer.send(request).await;
+        };
+        let mut response = http::Response::new(bytes::Bytes::from(body));
+        *response.status_mut() = StatusCode::from_u16(status).unwrap();
+        Ok(response)
+    }
+}
+
+#[tokio::test]
+async fn a_changed_keys_address_is_followed() {
+    let clock = ZitadelFixedClock::at(1_000_000);
+    let issuer = ZitadelFakeIssuer::new(clock.clone());
+    let moved = MovedKeys {
+        issuer: issuer.clone(),
+        answers: Arc::default(),
+    };
+    let auth = ZitadelAuth::builder(web_config())
+        .http_client(moved.clone())
+        .clock(clock.clone())
+        .build()
+        .unwrap();
+    let address: ZitadelResourceUrl = "https://orders.example.com".parse().unwrap();
+    let api = auth.resource(address.clone());
+    let other = crate::testkit::ec_signer();
+    let claims = || {
+        let now = crate::port::unix_seconds(crate::port::ZitadelClock::now(&clock));
+        serde_json::json!({"iss": ZitadelFakeIssuer::ISSUER, "sub": "ada", "client_id": "c",
+            "jti": now.to_string(), "aud": [address.as_str()], "iat": now, "exp": now + 300})
+    };
+    let verify = async |token: String| {
+        let token = ZitadelAccessToken::new(token);
+        api.verify(&token).await.err().map(|e| e.code().as_str())
+    };
+    let current = async || issuer.sign("at+jwt", &claims()).await;
+    let rotated = async || {
+        let header = serde_json::json!({"typ": "at+jwt"});
+        crate::jose::ZitadelJwt::sign(&other, header, &claims())
+            .await
+            .unwrap()
+    };
+    assert_eq!(verify(current().await).await, None);
+    let answer = |path: &str, status: u16, body: serde_json::Value| {
+        let mut answers = moved.answers.lock().unwrap();
+        answers.insert(path.to_owned(), (status, body.to_string()));
+    };
+    let base = ZitadelFakeIssuer::ISSUER;
+    answer(
+        "/.well-known/openid-configuration",
+        200,
+        serde_json::json!({"issuer": base, "token_endpoint": format!("{base}/token"),
+            "jwks_uri": format!("{base}/moved")}),
+    );
+    answer("/moved", 500, serde_json::json!({}));
+    clock.advance(std::time::Duration::from_secs(3601));
+    assert_eq!(verify(rotated().await).await, Some("server_unavailable"));
+    assert_eq!(verify(current().await).await, None);
+
+    let jwk = crate::jose::ZitadelSigner::public_key(&other).to_jwk();
+    answer("/moved", 200, serde_json::json!({"keys": [jwk]}));
+    clock.advance(std::time::Duration::from_secs(31));
+    assert_eq!(verify(rotated().await).await, None);
+    assert_eq!(verify(current().await).await, Some("token_invalid"));
+}

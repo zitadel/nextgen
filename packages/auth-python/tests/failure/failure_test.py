@@ -90,6 +90,13 @@ _ERRORS_DATA = {
             "guard": {"status": 401},
         },
         {
+            "code": "proof_limit_reached",
+            "temporary": True,
+            "httpStatus": 429,
+            "meaning": "One user and client hold too many unexpired proofs",
+            "guard": {"status": 429, "retryAfterSeconds": 5},
+        },
+        {
             "code": "proof_repeated",
             "temporary": False,
             "httpStatus": 401,

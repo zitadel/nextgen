@@ -24,7 +24,8 @@ $client = new Client(['timeout' => 10, 'connect_timeout' => 5, 'allow_redirects'
 
 // PHP forgets its memory after each request, so the cache must live outside the process.
 $database = new \PDO('sqlite:' . sys_get_temp_dir() . '/zitadel-example-web.sqlite', options: [\PDO::ATTR_TIMEOUT => 5]);
-$database->exec('CREATE TABLE IF NOT EXISTS zitadel_cache (cache_key VARCHAR(255) PRIMARY KEY, value TEXT NOT NULL, expires_at BIGINT NOT NULL)');
+$database->exec('CREATE TABLE IF NOT EXISTS zitadel_cache (cache_key VARCHAR(255) PRIMARY KEY, value TEXT NOT NULL, expires_at BIGINT NOT NULL, owner VARCHAR(255))');
+$database->exec('CREATE INDEX IF NOT EXISTS zitadel_cache_owner ON zitadel_cache (owner, expires_at)');
 $database->exec('CREATE INDEX IF NOT EXISTS zitadel_cache_expires_at ON zitadel_cache (expires_at)');
 
 $auth = new ZitadelAuth(

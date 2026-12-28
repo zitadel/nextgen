@@ -318,6 +318,36 @@ final class KeysetTest extends AuthTestCase
         self::assertSame($id?->value, $keys->key($id)->keyId?->value);
     }
 
+    public function testAChangedKeysAddressKeepsTheOldKeysUntilTheNewOneServes(): void
+    {
+        $id = $this->issuer->signer->publicKey()->keyId;
+        $this->keys()->keys($id);
+        $base = $this->issuer->issuer->value;
+        $this->issuer->answer('/.well-known/openid-configuration', [
+            'issuer' => $base,
+            'token_endpoint' => $base . '/token',
+            'jwks_uri' => $base . '/moved',
+        ]);
+        $this->issuer->answer('/moved', [], 500);
+        $this->clock->advance(3601);
+        $keys = $this->keys();
+
+        self::assertSame($id?->value, $keys->key($id)->keyId?->value);
+        try {
+            $keys->key(new ZitadelKeyId('b'));
+            self::fail('An unknown key was found.');
+        } catch (ZitadelServerUnavailableException) {
+        }
+
+        $jwk = $this->issuer->signer->publicKey()->toJwk();
+        $this->issuer->answer('/moved', ['keys' => [[...$jwk, 'kid' => 'b']]]);
+        $this->clock->advance(31);
+
+        self::assertSame('b', $keys->key(new ZitadelKeyId('b'))->keyId?->value);
+        $this->expectException(ZitadelTokenInvalidException::class);
+        $keys->key($id);
+    }
+
     private function serve(string $id): void
     {
         $key = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
