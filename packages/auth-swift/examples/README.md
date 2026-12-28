@@ -9,7 +9,7 @@ Run this command in this folder:
 ```sh
 docker run --rm -d --name zitadel-mock -p 127.0.0.1:8080:8080 \
   -e JSON_CONFIG_PATH=/config.json \
-  -v "$PWD/../../auth-testdata/navikt/config.json:/config.json:ro" \
+  -v "$PWD/../spec/Fixtures/navikt-config.json:/config.json:ro" \
   ghcr.io/zitadel/mock-oauth2-server:8.1.0-zitadel.5
 ```
 

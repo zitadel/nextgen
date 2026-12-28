@@ -1,7 +1,7 @@
 # End-to-end specs
 
-The library and its adapters against the mock OAuth server of
-[auth-testdata](../../auth-testdata/navikt/config.json), which each run starts in
+The library and its adapters against the mock OAuth server configured by
+[Fixtures/navikt-config.json](Fixtures/navikt-config.json), which each run starts in
 Docker:
 
 ```sh

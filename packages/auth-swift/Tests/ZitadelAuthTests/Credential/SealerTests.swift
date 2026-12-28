@@ -3,9 +3,16 @@ import Testing
 @testable import ZitadelAuth
 
 @Test private func OpenSharedVectors() async throws {
-    let file = try vectors("cookie")
-    let sealer = try ZitadelSealer([try ZitadelSecret(file["secret"]!.string!)])
-    try await each("cookie", "cases") { one in
+    let sealer = try ZitadelSealer([try ZitadelSecret("0123456789abcdef0123456789abcdef")])
+    let cases: [ZitadelJSON] = [
+        [
+            "plaintext": "{\"sub\":\"ada\"}",
+            "purpose": "session",
+            "sealed": "AUxfJC7N6y0tYWgcSb3-CcspwFhbIwjiGeFetuN_5oAxc0kdjppI1R66",
+        ],
+        ["plaintext": "", "purpose": "attempt", "sealed": "AWZaYLthVHMP27S74jkmp2JMc15BfIuhVG2GCFo"],
+    ]
+    for one in cases {
         #expect(sealer.open(one["purpose"]!.string!, one["sealed"]!.string!) == one["plaintext"]?.string)
     }
 }

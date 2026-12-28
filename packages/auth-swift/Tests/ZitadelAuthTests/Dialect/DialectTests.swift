@@ -5,10 +5,146 @@ import ZitadelAuthTestKit
 @testable import ZitadelAuth
 
 @Test private func RoleVectors() async throws {
-    try await each("roles", "cases") { one in
+    let cases: [Vector] = [
+        Vector(
+            id: "v4 user",
+            value: [
+                "dialect": "v4",
+                "claims": [
+                    "sub": "1",
+                    "client_id": "2@shop",
+                    "amr": ["pwd"],
+                    "urn:zitadel:iam:user:resourceowner:id": "acme",
+                    "urn:zitadel:iam:org:project:roles": [
+                        "admin": ["acme": "acme.example.com"],
+                        "reader": ["other": "other.example.com"],
+                    ],
+                ],
+                "kind": "user",
+                "team": "acme",
+                "roles": ["admin": ["acme"], "reader": ["other"]],
+            ]),
+        Vector(
+            id: "v4 token without login claims",
+            value: [
+                "dialect": "v4",
+                "claims": ["sub": "1", "client_id": "2@shop"],
+                "kind": "service",
+                "team": "",
+                "roles": [:],
+            ]),
+        Vector(
+            id: "v4 introspected machine",
+            value: [
+                "dialect": "v4",
+                "claims": [
+                    "sub": "3",
+                    "client_id": "job",
+                    "username": "job",
+                    "amr": ["pwd"],
+                    "auth_time": 1700000000,
+                ],
+                "kind": "service",
+                "team": "",
+                "roles": [:],
+            ]),
+        Vector(
+            id: "client credentials",
+            value: [
+                "dialect": "v4",
+                "claims": ["sub": "job", "client_id": "job", "amr": ["pwd"]],
+                "kind": "service",
+                "team": "",
+                "roles": [:],
+            ]),
+        Vector(
+            id: "v4 signed token of a person",
+            value: [
+                "dialect": "v4",
+                "claims": ["sub": "1", "client_id": "2", "aud": ["9", "2", "7"]],
+                "kind": "user",
+                "team": "",
+                "roles": [:],
+            ]),
+        Vector(
+            id: "v4 signed token of a machine",
+            value: [
+                "dialect": "v4",
+                "claims": ["sub": "3", "client_id": "job", "aud": ["7"]],
+                "kind": "service",
+                "team": "",
+                "roles": [:],
+            ]),
+        Vector(
+            id: "v4 personal access token",
+            value: [
+                "dialect": "v4",
+                "claims": [
+                    "sub": "405716508086960131",
+                    "aud": ["405716530299404291", "405716530249072643"],
+                ],
+                "kind": "service",
+                "team": "",
+                "roles": [:],
+            ]),
+        Vector(
+            id: "v4 jwt-bearer machine",
+            value: [
+                "dialect": "v4",
+                "claims": [
+                    "sub": "405716508086960131",
+                    "client_id": "api-user",
+                    "username": "api-user",
+                    "aud": ["405716530249072643"],
+                    "auth_time": 1798321896,
+                ],
+                "kind": "service",
+                "team": "",
+                "roles": [:],
+            ]),
+        Vector(
+            id: "v5 user with roles",
+            value: [
+                "dialect": "v5",
+                "claims": [
+                    "sub": "u1",
+                    "client_id": "app",
+                    "sid": "z1",
+                    "team_id": "acme",
+                    "roles": ["admin", "reader"],
+                ],
+                "kind": "user",
+                "team": "acme",
+                "roles": ["admin": ["acme"], "reader": ["acme"]],
+            ]),
+        Vector(
+            id: "v5 service",
+            value: [
+                "dialect": "v5",
+                "claims": [
+                    "sub": "svc",
+                    "client_id": "svc",
+                    "team_id": "acme",
+                    "roles": ["writer"],
+                ],
+                "kind": "service",
+                "team": "acme",
+                "roles": ["writer": ["acme"]],
+            ]),
+        Vector(
+            id: "v5 service with its client in the audience",
+            value: [
+                "dialect": "v5",
+                "claims": ["sub": "svc-id", "client_id": "job", "aud": ["job"]],
+                "kind": "service",
+                "team": "",
+                "roles": [:],
+            ]),
+    ]
+    for one in cases {
         let dialect: any ZitadelDialect = one["dialect"]?.string == "v4" ? ZitadelV4Dialect() : ZitadelV5Dialect()
         let found = try dialect.principal(try #require(one["claims"]?.object), token: nil)
-        let name = one["name"]!.text()
+        let name = one.id
         #expect(found.kind.rawValue == one["kind"]?.string, "\(name)")
         #expect((found.team?.value ?? "") == one["team"]?.string, "\(name)")
         for (role, teams) in try #require(one["roles"]?.object) {

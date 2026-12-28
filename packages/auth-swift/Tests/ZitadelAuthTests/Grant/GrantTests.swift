@@ -306,14 +306,69 @@ private actor OneUse {
     }
 }
 
-@Test(arguments: cases("refresh", "cases"))
+private let refreshCases: [Vector] = [
+    Vector(
+        id: "renewed",
+        value: [
+            "name": "renewed",
+            "status": 200,
+            "body": [
+                "access_token": "new",
+                "token_type": "Bearer",
+                "expires_in": 3600,
+                "refresh_token": "r2",
+            ],
+            "error": .null,
+        ]),
+    Vector(
+        id: "invalid grant",
+        value: [
+            "name": "invalid grant",
+            "status": 400,
+            "body": ["error": "invalid_grant"],
+            "error": "renewal_refused",
+        ]),
+    Vector(
+        id: "invalid request",
+        value: [
+            "name": "invalid request",
+            "status": 400,
+            "body": ["error": "invalid_request"],
+            "error": "renewal_refused",
+        ]),
+    Vector(
+        id: "invalid client",
+        value: [
+            "name": "invalid client",
+            "status": 401,
+            "body": ["error": "invalid_client"],
+            "error": "server_refused",
+        ]),
+    Vector(
+        id: "server error",
+        value: [
+            "name": "server error",
+            "status": 500,
+            "body": [:],
+            "error": "server_unavailable",
+        ]),
+    Vector(
+        id: "too many requests",
+        value: [
+            "name": "too many requests",
+            "status": 429,
+            "body": [:],
+            "error": "server_unavailable",
+        ]),
+]
+
+@Test(arguments: refreshCases)
 private func RefreshVectors(_ one: Vector) async throws {
     let setup = try await Setup()
     let status = try #require(one["status"]?.int)
     let body = try #require(one["body"])
     setup.issuer.answer("/token") { .json(body, status: status) }
     #expect(await errorCode { _ = try await setup.renewer.renew(setup.set) } == one["error"]?.string)
-    try one.ran()
 }
 
 private actor Calls {

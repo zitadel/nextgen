@@ -6,7 +6,7 @@ Authentication for server-side Swift: web login, sessions, logout, route guards,
 
 Run them from this directory.
 
-- `swift test`: the tests, with every shared vector.
+- `swift test`: the tests.
 - `swift build`: in each adapter folder, `examples` and `examples/mcp` too.
 - `make spec`: the end-to-end specs in `spec/`, against the mock OAuth server. They need Docker.
 - `make docs`: the API pages.
@@ -21,7 +21,7 @@ Run them from this directory.
 
 - `ZitadelAuth` depends on swift-crypto and the system libcurl (`Sources/CZitadelCurl`) only. Framework and MCP packages live in the adapter folders.
 - Public names start with `Zitadel`. Basenames are unique, so files are `<Module><File>.swift`.
-- The test files and test case names are those of `../auth-testdata/layout.json`.
+- Test data is written in the test that uses it. No test reads files from outside this package.
 - A spec belongs to one behavior of the library and uses `spec/Tests/Fixture.swift` for the server and the app.
 - Secrets and tokens never appear in messages, logs or dumps.
 - Cookie, record and sealed value formats are shared with the other libraries. Change them together.

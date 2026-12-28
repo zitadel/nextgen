@@ -60,20 +60,62 @@ private struct World {
 }
 
 @Suite private struct ProxyPathVectors {
-    @Test(arguments: cases("hosted", "proxyPaths.forwarded"))
+    @Test(arguments: [
+        Vector(id: "/__nextgen/api/v1/projects/abc/sessions/me", value: "/__nextgen/api/v1/projects/abc/sessions/me"),
+        Vector(id: "/__nextgen/idp/google/callback", value: "/__nextgen/idp/google/callback"),
+        Vector(id: "/__nextgen/oauth/abc", value: "/__nextgen/oauth/abc"),
+        Vector(id: "/__nextgen/oauth/abc/token", value: "/__nextgen/oauth/abc/token"),
+        Vector(
+            id: "/__nextgen/oauth/abc/.well-known/openid-configuration",
+            value: "/__nextgen/oauth/abc/.well-known/openid-configuration"),
+        Vector(
+            id: "/__nextgen/.well-known/oauth-authorization-server/oauth/abc",
+            value: "/__nextgen/.well-known/oauth-authorization-server/oauth/abc"),
+        Vector(
+            id: "/__nextgen/.well-known/openid-configuration/oauth/abc",
+            value: "/__nextgen/.well-known/openid-configuration/oauth/abc"),
+        Vector(
+            id: "/.well-known/oauth-authorization-server/__nextgen/oauth/abc",
+            value: "/.well-known/oauth-authorization-server/__nextgen/oauth/abc"),
+    ])
     func passesOn(_ one: Vector) async throws {
         let world = try World()
         #expect(await world.call("GET", one.value.string!).status == 200)
         #expect(world.log.all.count == 1)
-        try one.ran()
     }
 
-    @Test(arguments: cases("hosted", "proxyPaths.refused"))
+    @Test(arguments: [
+        Vector(id: "/__nextgen/oauth", value: "/__nextgen/oauth"),
+        Vector(id: "/__nextgen/oauth/abcd", value: "/__nextgen/oauth/abcd"),
+        Vector(id: "/__nextgen/oauth/abcd/token", value: "/__nextgen/oauth/abcd/token"),
+        Vector(id: "/__nextgen/oauth/ab", value: "/__nextgen/oauth/ab"),
+        Vector(
+            id: "/__nextgen/.well-known/oauth-authorization-server/oauth/abcd",
+            value: "/__nextgen/.well-known/oauth-authorization-server/oauth/abcd"),
+        Vector(
+            id: "/__nextgen/.well-known/openid-configuration/oauth/abcd",
+            value: "/__nextgen/.well-known/openid-configuration/oauth/abcd"),
+        Vector(
+            id: "/__nextgen/.well-known/oauth-authorization-server/oauth",
+            value: "/__nextgen/.well-known/oauth-authorization-server/oauth"),
+        Vector(
+            id: "/.well-known/oauth-authorization-server/__nextgen/oauth/abcd",
+            value: "/.well-known/oauth-authorization-server/__nextgen/oauth/abcd"),
+        Vector(
+            id: "/.well-known/oauth-authorization-server/__nextgen/oauth/abc/x",
+            value: "/.well-known/oauth-authorization-server/__nextgen/oauth/abc/x"),
+        Vector(
+            id: "/.well-known/oauth-authorization-server/__nextgen/oauth",
+            value: "/.well-known/oauth-authorization-server/__nextgen/oauth"),
+        Vector(id: "/__nextgen/%6Fauth/abc/token", value: "/__nextgen/%6Fauth/abc/token"),
+        Vector(id: "/__nextgen/oauth/abc/../abcd/token", value: "/__nextgen/oauth/abc/../abcd/token"),
+        Vector(id: "/__nextgen/oauth/abc%2F..%2Fabcd", value: "/__nextgen/oauth/abc%2F..%2Fabcd"),
+        Vector(id: "/__nextgen/admin", value: "/__nextgen/admin"),
+    ])
     func answers404AndCallsNothing(_ one: Vector) async throws {
         let world = try World()
         #expect(await world.call("GET", one.value.string!).status == 404)
         #expect(world.log.all.isEmpty)
-        try one.ran()
     }
 
     @Test(arguments: ["/other", "/__nextgen", "/__nextgen/api%2fv1/x", "/__nextgen/api/v1/%zz"])
@@ -124,14 +166,38 @@ private func WithoutAFixedAddressTheRequestNamesIt(_ trust: Bool, _ host: String
     #expect(world.sent("x-forwarded-host") == host && world.sent("x-forwarded-proto") == proto)
 }
 
-@Test(arguments: cases("hosted", "forwardedFor"))
+@Test(arguments: [
+    Vector(
+        id: "not trusted",
+        value: [
+            "trust": false,
+            "peer": "192.0.2.1",
+            "sent": "203.0.113.9",
+            "forwarded": "192.0.2.1",
+        ]),
+    Vector(
+        id: "trusted",
+        value: [
+            "trust": true,
+            "peer": "192.0.2.1",
+            "sent": "203.0.113.9",
+            "forwarded": "203.0.113.9, 192.0.2.1",
+        ]),
+    Vector(
+        id: "trusted without a chain",
+        value: [
+            "trust": true,
+            "peer": "192.0.2.1",
+            "sent": "",
+            "forwarded": "192.0.2.1",
+        ]),
+])
 private func ForwardedForVectors(_ one: Vector) async throws {
     let world = try World(trust: one["trust"]?.bool ?? false, peer: one["peer"]?.string)
     var headers = ZitadelHeaders()
     if let sent = one["sent"]?.string, !sent.isEmpty { headers.set("x-forwarded-for", sent) }
     await world.call("GET", probe, headers)
     #expect((world.sent("x-forwarded-for") ?? "") == (one["forwarded"]?.string ?? ""))
-    try one.ran()
 }
 
 @Suite private struct TheExchangeGetsTheSecretOfTheProject {

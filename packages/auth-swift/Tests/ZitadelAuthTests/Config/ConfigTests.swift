@@ -8,9 +8,23 @@ import Testing
             issuer: try ZitadelIssuer("https://zitadel.example.com"), projectId: try ZitadelProjectId("abc"),
             projectSecret: try ZitadelSecret("s"), loginPath: path)
     }
-    try await each("hosted", "loginPaths.valid") { one in try config(one.string!).check() }
+    let valid: [ZitadelJSON] = ["/login", "/auth/sign-in", "/login/", "/login?lang=de", "/a.b/login"]
+    for one in valid { try config(one.string!).check() }
     // An empty path means the default one.
-    try await each("hosted", "loginPaths.invalid") { one in
+    let invalid: [ZitadelJSON] = [
+        "",
+        "login",
+        "//evil.example",
+        "https://evil.example/login",
+        "/\\evil.example",
+        "/a//b",
+        "/../admin",
+        "/a/%2e%2e/b",
+        "/./login",
+        "/\tlogin",
+        "/log\nin",
+    ]
+    for one in invalid {
         if one.string != "" {
             #expect(throws: ZitadelAuthError.self, "\(one.string!)") { try config(one.string!).check() }
         }
@@ -23,8 +37,27 @@ import Testing
             accountName: value["accountName"]?.string, flowPurpose: value["flowPurpose"]?.string,
             teamId: value["teamId"]?.string)
     }
-    try await each("hosted", "signInOptions.valid") { one in try options(one).check() }
-    try await each("hosted", "signInOptions.invalid") { one in
+    let valid: [ZitadelJSON] = [
+        [:],
+        ["accountName": "ada@example.com", "flowPurpose": "reauth", "teamId": "acme"],
+        ["flowPurpose": "link_account"],
+    ]
+    for one in valid { try options(one).check() }
+    let invalid: [ZitadelJSON] = [
+        ["flowPurpose": "other"],
+        [
+            "accountName":
+                "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        ],
+        ["accountName": "a\u{0}b"],
+        ["accountName": "a\u{202E}b"],
+        [
+            "teamId":
+                "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        ],
+        ["teamId": "a\nb"],
+    ]
+    for one in invalid {
         #expect(throws: ZitadelAuthError.self, "\(one.text())") { try options(one).check() }
     }
 }

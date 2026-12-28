@@ -5,12 +5,32 @@ import ZitadelAuthTestKit
 @testable import ZitadelAuth
 
 @Test private func PKCEVectors() async throws {
-    try await each("pkce", "cases") { one in
+    let cases: [Vector] = [
+        Vector(
+            id: "rfc 7636 example",
+            value: [
+                "verifier": "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk",
+                "challenge": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+            ]),
+        Vector(
+            id: "repeated a",
+            value: [
+                "verifier": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "challenge": "ZtNPunH49FD35FWYhT5Tv8I7vRKQJ8uxMaL0_9eHjNA",
+            ]),
+        Vector(
+            id: "every unreserved character",
+            value: [
+                "verifier": "0123456789-._~ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefgh",
+                "challenge": "i_caBufRJjOkDKFmp-Kjis2bTbI-Qv4ZqkKLiIwoPp8",
+            ]),
+    ]
+    for one in cases {
         let verifier = one["verifier"]!.string!
         // The verifier is made of the random bytes, so the bytes give it back.
         guard let bytes = Base64URL.decode(verifier), Base64URL.encode(bytes) == verifier else {
             #expect(challenge(verifier) == one["challenge"]?.string)
-            return
+            continue
         }
         let step = ZitadelPkceStep(ZitadelFixedRandom([UInt8](bytes)))
         let out = try await step.prepare(ZitadelAuthorizeRequest())

@@ -39,9 +39,18 @@ private func reads(_ server: Server) async throws -> ZitadelMe {
     return try #require(source.me(session))
 }
 
-private let meReads = ((try? vectors("hosted"))?["meReads"]?.object ?? ZitadelJSONObject()).map {
-    Read(name: $0.0, path: $0.1.string ?? "")
-}
+private let meReads: [Read] = [
+    Read(name: "profile", path: "/api/v1/projects/abc/users/me"),
+    Read(name: "userSchema", path: "/api/v1/projects/abc/users/me/schema"),
+    Read(name: "sessionDetails", path: "/api/v1/projects/abc/sessions/me"),
+    Read(name: "sessions", path: "/api/v1/projects/abc/users/me/sessions"),
+    Read(name: "passkeys", path: "/api/v1/projects/abc/users/me/passkeys"),
+    Read(name: "identityLinks", path: "/api/v1/projects/abc/users/me/identity_links"),
+    Read(name: "consents", path: "/api/v1/projects/abc/users/me/consents"),
+    Read(name: "passwordState", path: "/api/v1/projects/abc/users/me/password"),
+    Read(name: "accessTokens", path: "/api/v1/platform/users/me/personal_access_tokens"),
+    Read(name: "teams", path: "/api/v1/projects/abc/users/me/teams"),
+]
 
 private struct Read: Sendable {
     let name: String
