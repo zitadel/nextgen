@@ -12,6 +12,8 @@ allowed = require(strong)
 
 A guard always runs the guards inside it, also after a session middleware. Only `ZitadelAllGuards` hands the caller of one guard to the next, so that a proof is checked once. A guard of `reject` takes a token only.
 
+Guards that run after each other approve one caller. Every role, step-up and actor check runs on the caller that the chain returns. A request with a token of one caller and a session of another is refused, inside `ZitadelAllGuards` and across stacked guards and middleware.
+
 A guard refuses a `POST`, `PUT`, `PATCH` or `DELETE` with a session when a browser sends it for another origin, also for another subdomain of your site. It answers 403. A request with a token is not affected.
 
 In the hosted login, `login` sends a page load to your login page, and `signed_out` keeps signed-in users away from it. A guard answers 503 when the server cannot be asked.
