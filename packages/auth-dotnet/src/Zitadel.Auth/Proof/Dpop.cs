@@ -119,8 +119,10 @@ public sealed class ZitadelDPoPChecker : IZitadelProofChecker
     private readonly ZitadelSealer? _nonce;
 
     public ZitadelDPoPChecker(ZitadelReplayGuard replay, IReadOnlyList<IZitadelAlgorithm>? algorithms = null, TimeSpan? window = null,
-        ZitadelSealer? nonce = null, bool allowBearer = false, IZitadelClock? clock = null)
+        ZitadelSealer? nonce = null, bool allowBearer = false, IZitadelClock? clock = null, int maxProofsPerUser = 5000)
     {
+        if (maxProofsPerUser < 1) throw ZitadelAuthException.Config("maxProofsPerUser");
+        MaxProofsPerUser = maxProofsPerUser;
         _replay = replay ?? throw ZitadelAuthException.Config("replayGuard");
         var span = window ?? TimeSpan.FromMinutes(5);
         if (span <= TimeSpan.Zero || span > TimeSpan.FromMinutes(5)) throw ZitadelAuthException.Config("window");
@@ -137,6 +139,12 @@ public sealed class ZitadelDPoPChecker : IZitadelProofChecker
     public bool BindsKey => true;
     public IReadOnlyList<string> Algorithms { get; }
     public bool AllowBearer { get; }
+
+    /// <summary>
+    /// The most unexpired proofs that one user and client can hold, by the <c>sub</c> and <c>client_id</c> of the token.
+    /// A token without <c>sub</c> counts against its key.
+    /// </summary>
+    public int MaxProofsPerUser { get; }
 
     public async Task<IReadOnlyDictionary<string, string>> CheckAsync(HttpRequestMessage request, ZitadelClaims claims,
         CancellationToken cancellationToken = default)
@@ -163,8 +171,45 @@ public sealed class ZitadelDPoPChecker : IZitadelProofChecker
         var headers = CheckNonce(payload.String("nonce"), now);
         // The replay guard comes last, so that a refused proof is not used up.
         var first = await _replay.FirstAsync("dpop", $"{thumbprint}.{jti}",
-            TimeSpan.FromSeconds(Math.Ceiling(issued.GetDouble() - now + _window + 1)), cancellationToken).ConfigureAwait(false);
+            TimeSpan.FromSeconds(Math.Ceiling(issued.GetDouble() - now + _window + 1)),
+            new ZitadelQuota(ProofOwner(claims, thumbprint), MaxProofsPerUser), cancellationToken).ConfigureAwait(false);
         return first ? headers : throw Dpop.Refused("invalid_dpop_proof", ZitadelErrorCode.ProofRepeated);
+    }
+
+    /// <summary>A token without sub counts against its key, so that such tokens do not share one limit.</summary>
+    private static string ProofOwner(ZitadelClaims claims, string thumbprint)
+    {
+        var user = claims.String("sub") is { Length: > 0 } sub ? $"\"sub\",{Quoted(sub)}" : $"\"jkt\",{Quoted(thumbprint)}";
+        var client = claims.String("client_id") is { } id ? Quoted(id) : "null";
+        return $"[{user},{client}]";
+    }
+
+    /// <summary>The JSON string that all Zitadel auth libraries write alike, as JSON.stringify does. The .NET serializer escapes more.</summary>
+    private static string Quoted(string value)
+    {
+        var result = new StringBuilder("\"");
+        for (var at = 0; at < value.Length; at++)
+        {
+            var c = value[at];
+            if (char.IsHighSurrogate(c) && at + 1 < value.Length && char.IsLowSurrogate(value[at + 1]))
+            {
+                result.Append(c).Append(value[++at]);
+                continue;
+            }
+            _ = c switch
+            {
+                '"' => result.Append("\\\""),
+                '\\' => result.Append("\\\\"),
+                '\b' => result.Append("\\b"),
+                '\f' => result.Append("\\f"),
+                '\n' => result.Append("\\n"),
+                '\r' => result.Append("\\r"),
+                '\t' => result.Append("\\t"),
+                _ when c < ' ' || char.IsSurrogate(c) => result.Append(CultureInfo.InvariantCulture, $"\\u{(int)c:x4}"),
+                _ => result.Append(c),
+            };
+        }
+        return result.Append('"').ToString();
     }
 
     private (ZitadelClaims, ZitadelPublicKey)? Open(string proof)
@@ -290,7 +335,12 @@ internal static class Binding
                 Collect(cause.Data[Dpop.Headers] as IReadOnlyDictionary<string, string>);
                 var known = cause as ZitadelAuthException;
                 var code = known?.Code ?? ZitadelErrorCode.ProofInvalid;
-                var status = code is ZitadelErrorCode.StoreUnavailable or ZitadelErrorCode.ServerUnavailable ? 503 : 401;
+                var status = code switch
+                {
+                    ZitadelErrorCode.ProofLimitReached => 429,
+                    ZitadelErrorCode.StoreUnavailable or ZitadelErrorCode.ServerUnavailable => 503,
+                    _ => 401,
+                };
                 return (headers, new(status, (scheme == "DPoP" ? known?.ServerError : null) ?? "invalid_token", code, cause));
             }
         }

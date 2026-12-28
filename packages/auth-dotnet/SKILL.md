@@ -15,6 +15,8 @@ description: Add ZITADEL login, sessions, logout, route guards, API protection a
 - Do not write your own token checks. Use a guard, a resource or the endpoint.
 - Logout is `POST`.
 
+One user and client can hold 5000 unexpired proofs, set with `maxProofsPerUser`. The next proof gets 429 `proof_limit_reached`. A store of your own implements `AddWithinLimitAsync` of `IZitadelCache` in one atomic step.
+
 ## Where to read
 
 | Task | Page |

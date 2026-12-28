@@ -101,6 +101,16 @@ public class FailureTest
           }
         },
         {
+          "code": "proof_limit_reached",
+          "temporary": true,
+          "httpStatus": 429,
+          "meaning": "One user and client hold too many unexpired proofs",
+          "guard": {
+            "status": 429,
+            "retryAfterSeconds": 5
+          }
+        },
+        {
           "code": "proof_repeated",
           "temporary": false,
           "httpStatus": 401,
@@ -366,13 +376,13 @@ public class FailureTest
     public void Codes()
     {
         var codes = typeof(ZitadelErrorCode).GetFields().Select(f => (string)f.GetRawConstantValue()!).Distinct().ToList();
-        Assert.Equal(20, codes.Count);
+        Assert.Equal(21, codes.Count);
         foreach (var code in new[] { "credential_failed", "server_unavailable", "store_unavailable", "try_again" })
             Assert.True(new ZitadelAuthException(code).Temporary);
         foreach (var (code, status, temporary) in new[]
         {
             ("callback_invalid", 400, false), ("token_expired", 401, false), ("permission_missing", 403, false),
-            ("config_invalid", 500, false), ("server_refused", 502, false), ("try_again", 503, true), ("store_unavailable", 503, true),
+            ("config_invalid", 500, false), ("server_refused", 502, false), ("try_again", 503, true), ("proof_limit_reached", 429, true), ("store_unavailable", 503, true),
         })
         {
             var error = new ZitadelAuthException(code);

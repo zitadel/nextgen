@@ -1,3 +1,4 @@
+import json
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -104,6 +105,40 @@ def _a_known_key_does_not_wait() -> None:
         release.set()
         assert len(first.result(5)) == len(second.result(5)) == 2
     assert len(calls) == 2
+
+
+def _unusable() -> list[dict[str, Any]]:
+    jwk = fake_signer("e").public_key().jwk
+    return [{"keys": []}, {}, {"keys": [{**jwk, "use": "enc"}, {"kty": "new"}]}]
+
+
+def test_KeySetUnavailable_keeps_the_keys_for_an_answer_without_a_usable_key() -> None:
+    for body in _unusable():
+        keys, calls, (clock, services) = _setup([_jwks("a"), answer(body)])
+        keys.keys("a")
+        stored = services.cache.get(f"zitadel:keys:{_URL}")
+        clock.advance(31)
+        assert code_of(lambda: keys.keys("b")) == "server_unavailable"
+        assert code_of(lambda: keys.keys("b")) == "server_unavailable"
+        assert [k.key_id for k in keys.keys("a")] == ["a"]
+        assert services.cache.get(f"zitadel:keys:{_URL}") == stored
+        assert len(calls) == 2
+
+
+def test_KeySetUnavailable_fails_the_first_load_without_a_usable_key() -> None:
+    for body in _unusable():
+        keys, _, (_, services) = _setup([answer(body)])
+        assert code_of(keys.keys) == "server_unavailable"
+        assert services.cache.get(f"zitadel:keys:{_URL}") is None
+
+
+def test_KeySetLoad_reads_the_server_when_the_cache_holds_no_usable_key() -> None:
+    for body in _unusable():
+        keys, calls, (_, services) = _setup([_jwks("a")])
+        services.cache.put(f"zitadel:keys:{_URL}", json.dumps(body), 60)
+        found = keys.keys()
+        assert [k.key_id for k in found] == ["a"]
+        assert len(calls) == 1
 
 
 def test_FixedKeySet() -> None:

@@ -28,6 +28,7 @@ private let noncePurpose = "dpop-nonce"
 private let maxWindow = 300.0
 /// A proof with an RSA key of 4096 bits fits.
 private let maxProof = 4096
+private let defaultProofsPerUser = 5000
 private let publicMembers = ["RSA": ["kty", "n", "e"], "EC": ["kty", "crv", "x", "y"], "OKP": ["kty", "crv", "x"]]
 private let privateJwkMembers = ["d", "p", "q", "dp", "dq", "qi", "oth", "k"]
 
@@ -173,26 +174,42 @@ private func boundThumbprint(_ claims: ZitadelClaims) -> String? {
     claims["cnf"]?["jkt"]?.string.flatMap { $0.isEmpty ? nil : $0 }
 }
 
+/// The owner of a proof: one user and client. A token without `sub` counts against its key, so that such tokens
+/// do not share one limit.
+private func proofOwner(_ claims: ZitadelClaims, _ thumbprint: String) -> String {
+    let subject = claims["sub"]?.string ?? ""
+    let user: [ZitadelJSON] = subject.isEmpty ? ["jkt", .string(thumbprint)] : ["sub", .string(subject)]
+    let client = claims["client_id"]?.string.map(ZitadelJSON.string) ?? .null
+    return ZitadelJSON.array(user + [client]).text()
+}
+
 /// Checks DPoP proofs at an API or an MCP server.
 public struct ZitadelDPoPChecker: ZitadelSchemeChecker {
     public let bindsKey = true
     public let algorithms: [String]
     public let allowBearer: Bool
+    /// The most unexpired proofs that one user and client can hold.
+    public let maxProofsPerUser: Int
     private let replay: ZitadelReplayGuard
     private let clock: any ZitadelClock
     private let window: Double
     private let nonce: ZitadelSealer?
 
+    /// `maxProofsPerUser` is the most unexpired proofs that one user and client can hold, by the `sub` and
+    /// `client_id` of the token. A token without `sub` counts against its key. The default is 5000.
     public init(
         replay: ZitadelReplayGuard, algorithms: [String] = ["RS256", "PS256", "ES256", "ES384", "EdDSA"],
         windowSeconds: Int = 300, nonce: ZitadelSealer? = nil, allowBearer: Bool = false,
-        clock: any ZitadelClock = ZitadelSystemClock()
+        maxProofsPerUser: Int? = nil, clock: any ZitadelClock = ZitadelSystemClock()
     ) throws {
         guard windowSeconds > 0, Double(windowSeconds) <= maxWindow else { throw ZitadelAuthError.config("window") }
         let known = ZitadelStandardAlgorithms.all.map(\.name)
         guard !algorithms.isEmpty, algorithms.allSatisfy(known.contains) else {
             throw ZitadelAuthError.config("algorithms")
         }
+        let limit = maxProofsPerUser ?? defaultProofsPerUser
+        guard limit >= 1 else { throw ZitadelAuthError.config("maxProofsPerUser") }
+        self.maxProofsPerUser = limit
         self.replay = replay
         window = Double(windowSeconds)
         self.nonce = nonce
@@ -238,7 +255,8 @@ public struct ZitadelDPoPChecker: ZitadelSchemeChecker {
         // Last, so that only a proof that holds is used up. The entry must outlive
         // the last moment at which the proof is fresh.
         let first = try await replay.first(
-            "dpop", "\(thumbprint).\(jti)", lifeSeconds: Int((iat - now + window + 1).rounded(.up)))
+            "dpop", "\(thumbprint).\(jti)", lifeSeconds: Int((iat - now + window + 1).rounded(.up)),
+            quota: ZitadelQuota(owner: proofOwner(claims, thumbprint), limit: maxProofsPerUser))
         guard first else { throw refused("invalid_dpop_proof", .proofRepeated) }
         return headers
     }
@@ -335,7 +353,9 @@ func checkBinding(
             let known = error as? ZitadelAuthError
             if let known { headers.append(contentsOf: known.responseHeaders) }
             let code = known?.code ?? .proofInvalid
-            let status = code == .storeUnavailable || code == .serverUnavailable ? 503 : 401
+            let status =
+                code == .proofLimitReached
+                ? 429 : code == .storeUnavailable || code == .serverUnavailable ? 503 : 401
             let name = scheme == "DPoP" ? known?.serverError ?? "invalid_token" : "invalid_token"
             return (headers, BindingRefusal(status: status, name: name, code: code, cause: error))
         }

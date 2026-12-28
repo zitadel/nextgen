@@ -88,6 +88,8 @@ When one of the four web login variables is set, all of them are needed. A varia
 
 Parts such as the session source, the decider, DPoP or the token verifier are replaced with `ZitadelAuthOptions`.
 
+`ZitadelDPoPChecker` takes `maxProofsPerUser` (default 5000), see [stolen token protection](docs/stolen-token-protection.md).
+
 ## Guides
 
 [Getting started](docs/getting-started.md), [login](docs/login.md), [web components](docs/web-components.md), [logout](docs/logout.md), [sessions](docs/sessions.md), [guards](docs/guards.md), [API protection](docs/api-protection.md), [tokens](docs/tokens.md), [stolen token protection](docs/stolen-token-protection.md), [permission](docs/permission.md), [MCP](docs/mcp.md), [errors](docs/errors.md), [testing](docs/testing.md), [own implementations](docs/own-implementations.md), [standards](docs/standards.md).

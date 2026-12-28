@@ -139,8 +139,8 @@ class ZitadelKeySet:
                 raise OSError(f"status {answer.status}")
             text = answer.body.decode("utf-8")
             keys = _public_keys(text)
-            if not keys and not isinstance(parse_json(text).get("keys"), list):
-                raise ValueError("not a key set")
+            if not keys:
+                raise ValueError("no usable signing key")
             self._keys = keys
             self._read_at = now
             self._failed = None

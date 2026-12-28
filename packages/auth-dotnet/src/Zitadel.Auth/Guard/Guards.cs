@@ -239,8 +239,8 @@ public sealed class ZitadelRejectGuard : IZitadelGuard
         if (principal is null) return failed!;
         var (headers, refused) = await Binding.CheckAsync(request, _options.ProofAddress?.Value, sent.Scheme, principal.Claims, _options.Proofs ?? [], cancellationToken).ConfigureAwait(false);
         if (refused is null) return Pass(new(principal, null, headers));
-        return refused.Status == 503
-            ? ZitadelRefuse.Of(503, refused.Code, headers: new Dictionary<string, string> { ["retry-after"] = "5" }, problemDetails: _options.ProblemDetails, cause: refused.Cause)
+        return refused.Status != 401
+            ? ZitadelRefuse.Of(refused.Status, refused.Code, headers: new Dictionary<string, string> { ["retry-after"] = "5" }, problemDetails: _options.ProblemDetails, cause: refused.Cause)
             : ZitadelRefuse.Of(401, refused.Code, Challenges(sent.Scheme, refused.Name), headers, _options.ProblemDetails, refused.Cause);
     }
 

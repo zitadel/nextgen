@@ -308,10 +308,11 @@ public class ResourceTest
         public string Token { get; private set; } = "";
         public string Unbound { get; private set; } = "";
 
-        private DpopApi(bool allowBearer, IReadOnlyList<ZitadelScope>? scopes, bool checks, ZitadelSealer? nonce, IZitadelCache? cache)
+        private DpopApi(bool allowBearer, IReadOnlyList<ZitadelScope>? scopes, bool checks, ZitadelSealer? nonce, IZitadelCache? cache, int maxProofsPerUser)
         {
             var checker = new ZitadelDPoPChecker(new ZitadelReplayGuard(cache ?? new ZitadelMemoryCache(clock: Issuer.Clock)), All,
-                nonce: nonce, allowBearer: allowBearer, clock: Issuer.Clock);
+                nonce: nonce, allowBearer: allowBearer, clock: Issuer.Clock,
+                maxProofsPerUser: maxProofsPerUser);
             var auth = new ZitadelAuth(Issuer.Config(), Issuer.Options());
             Resource = auth.Resource(ZitadelResourceUrl.From(Address), audiences: [ZitadelAudience.From(Issuer.ClientId)],
                 scopes: scopes, proofs: checks ? [checker] : null);
@@ -319,9 +320,9 @@ public class ResourceTest
         }
 
         public static async Task<DpopApi> CreateAsync(bool allowBearer = false, IReadOnlyList<ZitadelScope>? scopes = null,
-            bool checks = true, ZitadelSealer? nonce = null, IZitadelCache? cache = null)
+            bool checks = true, ZitadelSealer? nonce = null, IZitadelCache? cache = null, int maxProofsPerUser = 5000)
         {
-            var api = new DpopApi(allowBearer, scopes, checks, nonce, cache);
+            var api = new DpopApi(allowBearer, scopes, checks, nonce, cache, maxProofsPerUser);
             api.Token = await api.Issuer.TokenAsync(Bound(api._sender.Thumbprint));
             api.Unbound = await api.Issuer.TokenAsync();
             return api;
@@ -386,11 +387,25 @@ public class ResourceTest
             Assert.Contains("DPoP error=\"insufficient_scope\", scope=\"x\"", response.Head("www-authenticate"));
         }
 
+        [Fact]
+        public async Task Answers429ToAUserWithTooManyUnexpiredProofs()
+        {
+            var api = await DpopApi.CreateAsync(maxProofsPerUser: 1);
+            await api.SendAsync("DPoP", api.Token, Orders);
+            var response = await api.SendAsync("DPoP", api.Token, Orders);
+            Assert.Equal(429, (int)response.StatusCode);
+            Assert.Equal("5", response.Head("retry-after"));
+            Assert.Equal("", response.Head("www-authenticate"));
+        }
+
         private sealed class Down : IZitadelCache
         {
             public ValueTask<string?> GetAsync(string key, CancellationToken cancellationToken = default) => new((string?)null);
             public ValueTask PutAsync(string key, string value, TimeSpan life, CancellationToken cancellationToken = default) => default;
             public ValueTask<bool> AddIfAbsentAsync(string key, TimeSpan life, CancellationToken cancellationToken = default) =>
+                throw new InvalidOperationException("down");
+
+            public ValueTask<ZitadelAddOutcome> AddWithinLimitAsync(string key, TimeSpan life, ZitadelQuota quota, CancellationToken cancellationToken = default) =>
                 throw new InvalidOperationException("down");
         }
 

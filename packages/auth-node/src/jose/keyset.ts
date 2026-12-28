@@ -102,8 +102,8 @@ export class ZitadelKeySet {
       }
       const text = await boundedText(response);
       const keys = publicKeys(text);
-      if (keys.length === 0 && !Array.isArray((JSON.parse(text) as { keys?: unknown }).keys)) {
-        throw new Error("not a key set");
+      if (keys.length === 0) {
+        throw new Error("no usable signing key");
       }
       this.#keys = keys;
       this.#readAt = now;
@@ -131,7 +131,8 @@ function publicKeys(text: string): readonly ZitadelPublicKey[] {
   } catch {
     return [];
   }
-  return (body?.keys ?? []).flatMap((jwk) => {
+  const entries = Array.isArray(body?.keys) ? body.keys : [];
+  return entries.flatMap((jwk) => {
     // An entry that is no object must not disable the other keys.
     if (typeof jwk !== "object" || jwk === null) {
       return [];

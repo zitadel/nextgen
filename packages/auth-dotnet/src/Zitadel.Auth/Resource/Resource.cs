@@ -105,8 +105,8 @@ public sealed class ZitadelProtectedResource
         var (headers, refused) = await Binding.CheckAsync(request, _address.Value, sent.Scheme, principal.Claims, _proofs, cancellationToken).ConfigureAwait(false);
         if (refused is not null)
         {
-            return refused.Status == 503
-                ? ZitadelRefuse.Of(503, refused.Code, headers: new Dictionary<string, string> { ["retry-after"] = "5" }, problemDetails: _problemDetails, cause: refused.Cause)
+            return refused.Status != 401
+                ? ZitadelRefuse.Of(refused.Status, refused.Code, headers: new Dictionary<string, string> { ["retry-after"] = "5" }, problemDetails: _problemDetails, cause: refused.Cause)
                 : Rejected(refused.Code, refused.Name, headers, refused.Cause);
         }
         if (!_callers.Contains(principal.Kind)) return ZitadelRefuse.Of(403, ZitadelErrorCode.PermissionMissing, headers: headers, problemDetails: _problemDetails);

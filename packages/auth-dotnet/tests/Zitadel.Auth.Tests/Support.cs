@@ -185,6 +185,9 @@ internal sealed class RecordingCache : IZitadelCache
     }
     public ValueTask<bool> AddIfAbsentAsync(string key, TimeSpan life, CancellationToken cancellationToken = default) =>
         _inner.AddIfAbsentAsync(key, life, cancellationToken);
+
+    public ValueTask<ZitadelAddOutcome> AddWithinLimitAsync(string key, TimeSpan life, ZitadelQuota quota, CancellationToken cancellationToken = default) =>
+        _inner.AddWithinLimitAsync(key, life, quota, cancellationToken);
 }
 
 /// <summary>A handler that answers with a function.</summary>
