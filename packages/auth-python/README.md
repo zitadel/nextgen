@@ -1,1 +1,111 @@
 # zitadel-auth
+
+ZITADEL authentication for Python: web login (OAuth and OpenID Connect with PKCE), sessions,
+logout and back-channel logout, the hosted proxy, API protection (JWT, introspection, DPoP,
+HTTP message signatures), webhooks, MCP server authorization (access rules, COAZ, AuthZEN),
+an MCP client and test fakes.
+
+Pre-release and not published. Python 3.11 or later.
+
+## Install
+
+From a checkout, pick the extras you need: `fastapi`, `starlette`, `django`, `flask`, `mcp`.
+
+```sh
+uv add "zitadel-auth[fastapi] @ file:///path/to/packages/auth-python"
+```
+
+## Configuration
+
+`ZitadelAuthConfig.from_env(os.environ)` reads:
+
+| Variable | Use |
+| --- | --- |
+| `ZITADEL_ISSUER`, `ZITADEL_CLIENT_ID` | required |
+| `ZITADEL_CLIENT_SECRET` | confidential applications |
+| `ZITADEL_REDIRECT_URL`, `ZITADEL_SECRET`, `ZITADEL_SESSION_IDLE`, `ZITADEL_SESSION_MAX` | web login; the durations are seconds |
+| `ZITADEL_URL`, `ZITADEL_PROJECT_ID`, `ZITADEL_PROJECT_SECRET` | the hosted mode, instead of a client ID |
+
+## Web applications
+
+```python
+import os
+
+from fastapi import Depends, FastAPI
+
+from zitadel_auth import ZitadelAuth, ZitadelAuthConfig, ZitadelGuardContext
+from zitadel_auth.integrations.fastapi import install, require
+
+auth = ZitadelAuth(ZitadelAuthConfig.from_env(os.environ))
+app = FastAPI()
+install(app, auth)  # serves /auth/login, the callback and logout
+
+
+@app.get("/me")
+def me(context: ZitadelGuardContext = Depends(require(auth.guards.login()))) -> str:
+    return str(context.principal.id)
+```
+
+| Framework | Module in `zitadel_auth.integrations` |
+| --- | --- |
+| FastAPI, Starlette | `fastapi`, `starlette`: `install(app, auth)`, `Depends(require(guard))` |
+| Flask | `flask`: `install(app, auth)`, `@require(guard)`, caller in `flask.g.zitadel` |
+| Django | `django`: `ZitadelDjangoMiddleware` with `settings.ZITADEL_AUTH`, `@require(guard)` |
+| Any ASGI | `asgi`: `ZitadelAsgiMiddleware(app, auth)` |
+| Any WSGI | `wsgi`: `ZitadelWsgi(auth, app)`, `guarded(guard, app)` |
+
+Logout is a `POST`.
+
+## APIs
+
+`auth.resource(address)` accepts access tokens whose audience is the address, serves the
+protected resource metadata (`.document`) and is a guard (`.guard()`). It takes `audiences`,
+`scopes`, `roles`, `callers` and `proofs`. With ZITADEL v4, add the project ID to `audiences`
+and give the API a client secret, because the access tokens are opaque.
+
+## MCP servers
+
+```python
+from mcp.server.mcpserver import MCPServer
+
+from zitadel_auth.integrations.mcp import ZitadelMcpAsgiHandler, mcp_asgi_app
+from zitadel_auth.policy.endpoint import ZitadelMcpEndpointOptions, mcp
+from zitadel_auth.policy.policy import roles
+
+server = MCPServer("todos")
+
+
+@server.tool(meta=roles("admin"))
+def purge() -> str:
+    return "purged"
+
+
+handler = ZitadelMcpAsgiHandler(
+    server.streamable_http_app(stateless_http=True, json_response=True, host="0.0.0.0")
+)
+gate = mcp(auth, handler, ZitadelMcpEndpointOptions(resource_url="https://tools.example.com/mcp"))
+app = mcp_asgi_app(gate)
+```
+
+The gate buffers each answer. It offers no server-initiated stream (`GET` answers 405), so
+use stateless JSON responses. `auth_info(ctx)` gives a tool its caller, and `tool_context`
+with `gate.ask_url` asks the user a question on a page of the application.
+
+## MCP client
+
+`ZitadelMcpClient(auth, ZitadelMcpClientOptions(store=...)).connect(server, owner=user_id)`
+returns a function that sends a `Request` to the server with the token of that user. It raises
+`ZitadelAuthError("login_required")` with `login_url`; `finish(request, owner=...)` handles the
+redirect back. `connect_service(server)` calls as the application. Use a shared
+`ZitadelTokenStore` when there is more than one process.
+
+## Webhooks, command line programs, tests
+
+- `ZitadelWebhookVerifier(signing_key, auth.services).verify(request)` gives the checked body.
+- `ZitadelLoopbackLogin(auth.login).login(webbrowser.open)` logs a user in from a terminal.
+- `zitadel_auth.testkit.issuer.ZitadelFakeIssuer` is an issuer in memory: pass it as `transport`.
+  `zitadel_auth.testkit.contracts` checks your own cache, locker, store or other part.
+
+## Development
+
+See [AGENTS.md](AGENTS.md).
