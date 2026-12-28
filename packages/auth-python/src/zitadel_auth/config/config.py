@@ -177,7 +177,7 @@ def check_config(config: ZitadelAuthConfig) -> ZitadelAuthConfig:
     back = config.default_return_to
     if back is not None and not re.match(r"/(?![/\\])", back):
         raise config_invalid("defaultReturnTo")
-    if config.leeway_seconds is not None and not config.leeway_seconds >= 0:
+    if config.leeway_seconds is not None and not 0 <= config.leeway_seconds <= 300:
         raise config_invalid("leewaySeconds")
     return replace(
         config,

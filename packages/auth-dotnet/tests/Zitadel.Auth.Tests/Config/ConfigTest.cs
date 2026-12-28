@@ -419,6 +419,8 @@ public class ConfigTest
         Support.Field("clientId", () => (plain with { ClientId = "" }).Check());
         Support.Field("defaultReturnTo", () => (plain with { DefaultReturnTo = "//evil.example" }).Check());
         Support.Field("leewaySeconds", () => (plain with { Leeway = TimeSpan.FromSeconds(-1) }).Check());
+        Support.Field("leewaySeconds", () => (plain with { Leeway = TimeSpan.FromSeconds(301) }).Check());
+        Assert.Equal(TimeSpan.FromMinutes(5), (plain with { Leeway = TimeSpan.FromMinutes(5) }).Check().Leeway);
     }
 
     [Fact]

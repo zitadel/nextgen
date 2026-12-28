@@ -80,6 +80,15 @@ func TestWithDefaults(t *testing.T) {
 	}
 	off := base
 	off.Leeway = config.NoLeeway
+	most := base
+	most.Leeway = 5 * time.Minute
+	if c, err := most.WithDefaults(); err != nil || c.Leeway != 5*time.Minute {
+		t.Error("leeway", c.Leeway, err)
+	}
+	most.Leeway += time.Nanosecond
+	if _, err := most.WithDefaults(); field(err) != "leeway" {
+		t.Error("leeway", err)
+	}
 	if c, _ := off.WithDefaults(); c.Leeway != 0 {
 		t.Error("leeway", c.Leeway)
 	}

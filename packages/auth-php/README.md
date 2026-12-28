@@ -261,7 +261,7 @@ function mayRefund(ZitadelAuth $auth, ZitadelPrincipal $principal): bool
 | `lifetime` (max) | `ZITADEL_SESSION_MAX` | Seconds after which a session ends | required for web login |
 | `scopes` | none | Scopes of every login, besides `openid` | `offline_access` |
 | `defaultReturnTo` | none | The page after login and logout, a path | `/` |
-| `leeway` | none | Accepted clock difference, a `DateInterval` | 60 seconds |
+| `leeway` | none | Accepted clock difference, a `DateInterval` of at most 5 minutes | 60 seconds |
 | `projectId` | `ZITADEL_PROJECT_ID` | Without a client ID, turns on the [hosted mode](docs/web-components.md) | none |
 | `projectSecret` | `ZITADEL_PROJECT_SECRET` | The secret of the project | required in hosted mode |
 | `issuer` | `ZITADEL_URL` | The address of ZITADEL in hosted mode | required in hosted mode |

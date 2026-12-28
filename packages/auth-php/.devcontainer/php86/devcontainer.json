@@ -1,0 +1,13 @@
+{
+  "name": "auth-php-86",
+  "build": {
+    "dockerfile": "Dockerfile"
+  },
+  "workspaceMount": "source=${localWorkspaceFolder},target=${localWorkspaceFolder},type=bind",
+  "workspaceFolder": "${localWorkspaceFolder}",
+  "containerEnv": {
+    "CI": "${localEnv:CI}",
+    "DO_NOT_TRACK": "1",
+    "COMPOSER_ROOT_VERSION": "dev-main"
+  }
+}

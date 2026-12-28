@@ -1,0 +1,22 @@
+{
+  "name": "auth-python",
+  "image": "mcr.microsoft.com/devcontainers/python:3.13-trixie",
+  "workspaceMount": "source=${localWorkspaceFolder},target=${localWorkspaceFolder},type=bind",
+  "workspaceFolder": "${localWorkspaceFolder}",
+  "runArgs": [
+    "--network=host"
+  ],
+  "features": {
+    "ghcr.io/devcontainers/features/docker-outside-of-docker:1": {
+      "moby": false
+    }
+  },
+  "containerEnv": {
+    "CI": "${localEnv:CI}",
+    "DO_NOT_TRACK": "1",
+    "TESTCONTAINERS_HOST_OVERRIDE": "localhost",
+    "TESTCONTAINERS_RYUK_DISABLED": "${localEnv:TESTCONTAINERS_RYUK_DISABLED:false}",
+    "UV_PROJECT_ENVIRONMENT": "/home/vscode/venv"
+  },
+  "postCreateCommand": "pipx install uv"
+}

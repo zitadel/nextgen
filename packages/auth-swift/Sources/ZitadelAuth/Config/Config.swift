@@ -126,7 +126,7 @@ public struct ZitadelAuthConfig: Sendable {
         guard start.first == "/", start.count < 2 || (start[1] != "/" && start[1] != "\\") else {
             throw ZitadelAuthError.config("defaultReturnTo")
         }
-        guard leewaySeconds >= 0 else { throw ZitadelAuthError.config("leewaySeconds") }
+        guard (0...300).contains(leewaySeconds) else { throw ZitadelAuthError.config("leewaySeconds") }
     }
 
     /// Reads the settings from environment variables. An error names the variable.

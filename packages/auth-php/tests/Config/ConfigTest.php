@@ -181,6 +181,12 @@ final class ConfigTest extends TestCase
             $negative->invert = 1;
             self::assertField('leeway', static fn(): ZitadelAuthConfig => new ZitadelAuthConfig('https://id.example.com', new ZitadelClientId('app'), leeway: $negative));
         }];
+        yield 'a leeway of 5 minutes' => [static function (self $t): void {
+            self::assertSame(300, new ZitadelAuthConfig('https://id.example.com', new ZitadelClientId('app'), leeway: new \DateInterval('PT300S'))->leewaySeconds());
+        }];
+        yield 'a leeway over 5 minutes' => [static function (self $t): void {
+            self::assertField('leeway', static fn(): ZitadelAuthConfig => new ZitadelAuthConfig('https://id.example.com', new ZitadelClientId('app'), leeway: new \DateInterval('PT301S')));
+        }];
         yield 'a return address of another site' => [static function (self $t): void {
             self::assertField('defaultReturnTo', static fn(): ZitadelAuthConfig => new ZitadelAuthConfig('https://id.example.com', new ZitadelClientId('app'), defaultReturnTo: 'https://evil.example'));
         }];

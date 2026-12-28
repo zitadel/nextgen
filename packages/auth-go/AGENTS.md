@@ -13,6 +13,11 @@ The Go auth library of Zitadel, module `go.zitadel.com/auth`.
 
 - `net/http`, and any router that takes `func(http.Handler) http.Handler`, is built in: `auth.ZitadelAuth.Routes` and `guard.Middleware`.
 - Gin is in `gin/` (module `go.zitadel.com/auth/gin`, package `ginauth`): `ginauth.Register` and `ginauth.Require`. Its example is `gin/examples/web`.
-- A new framework module also needs a place in the module list of `.github/workflows/auth-libraries.yml`, in the `docs` target of the `Makefile`, and a row in the README table. The modules are outside `go.work`, so run Go with `GOWORK=off`.
+- A new framework module also needs a place in `MODULES` of the `Makefile`, in the `docs` target of the `Makefile`, and a row in the README table. The modules are outside `go.work`, so run Go with `GOWORK=off`.
 
 Run `golangci-lint run` with `.golangci.yml`. After a change of an exported name, update the list in `parity_test.go`. When a feature changes, change `docs/` and `SKILL.md` too.
+
+## Dev container
+
+- `turbo run lint build test --filter=@zitadel/auth-go` runs the `make` targets of those names in `.devcontainer/`, as CI does; it needs Docker.
+- Add a new check to a `make` target and a new tool to `.devcontainer/`, never to a workflow.

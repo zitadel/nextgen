@@ -26,6 +26,8 @@ uv add "zitadel-auth[fastapi] @ file:///path/to/packages/auth-python"
 | `ZITADEL_REDIRECT_URL`, `ZITADEL_SECRET`, `ZITADEL_SESSION_IDLE`, `ZITADEL_SESSION_MAX` | web login; the durations are seconds |
 | `ZITADEL_URL`, `ZITADEL_PROJECT_ID`, `ZITADEL_PROJECT_SECRET` | the hosted mode, instead of a client ID |
 
+`ZitadelAuthConfig.leeway_seconds` is the accepted clock difference, 60 by default and at most 300.
+
 ## Supported frameworks
 
 | Framework | Module in `zitadel_auth.integrations` | Tested |

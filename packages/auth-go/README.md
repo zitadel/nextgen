@@ -318,7 +318,7 @@ a, err = auth.New(cfg, auth.WithDecider(decider))
 | Lifetime.Idle, Lifetime.Max | `ZITADEL_SESSION_IDLE`, `ZITADEL_SESSION_MAX` | required for web login |
 | Scopes |  | none |
 | DefaultReturnTo |  | `/` |
-| Leeway |  | 60 seconds, `config.NoLeeway` for none |
+| Leeway |  | 60 seconds, `config.NoLeeway` for none, at most 5 minutes |
 | Timeout |  | 10 seconds |
 | MFAAcrValues |  | `mfa` |
 | ProjectID | `ZITADEL_PROJECT_ID` | required for hosted login |

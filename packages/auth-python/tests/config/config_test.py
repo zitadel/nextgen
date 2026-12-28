@@ -355,6 +355,9 @@ def test_ValidateWebLogin() -> None:
         {"lifetime": ZitadelLifetime(120, 60)},
         {"default_return_to": "//evil.example"},
         {"leeway_seconds": -1},
+        {"leeway_seconds": 301},
+        {"leeway_seconds": float("inf")},
     ):
         with pytest.raises(ZitadelAuthError):
             check_config(_valid(**changes))
+    assert check_config(_valid(leeway_seconds=300)).leeway_seconds == 300

@@ -1,0 +1,22 @@
+{
+  "name": "auth-rust",
+  "image": "mcr.microsoft.com/devcontainers/rust:2-trixie",
+  "workspaceMount": "source=${localWorkspaceFolder},target=${localWorkspaceFolder},type=bind",
+  "workspaceFolder": "${localWorkspaceFolder}",
+  "runArgs": [
+    "--network=host"
+  ],
+  "features": {
+    "ghcr.io/devcontainers/features/docker-outside-of-docker:1": {
+      "moby": false
+    }
+  },
+  "containerEnv": {
+    "CI": "${localEnv:CI}",
+    "DO_NOT_TRACK": "1",
+    "TESTCONTAINERS_HOST_OVERRIDE": "localhost",
+    "TESTCONTAINERS_RYUK_DISABLED": "${localEnv:TESTCONTAINERS_RYUK_DISABLED:false}",
+    "CARGO_TARGET_DIR": "/home/vscode/target"
+  },
+  "postCreateCommand": "rustup toolchain install && curl -sSfL https://raw.githubusercontent.com/cargo-bins/cargo-binstall/main/install-from-binstall-release.sh | bash && cargo binstall --no-confirm cargo-deny cargo-hack cargo-machete"
+}

@@ -19,6 +19,9 @@ import (
 // DefaultLeeway is the accepted clock difference.
 const DefaultLeeway = time.Minute
 
+// maxLeeway keeps expired tokens from being accepted for long.
+const maxLeeway = 5 * time.Minute
+
 // NoLeeway turns the leeway off.
 const NoLeeway = time.Duration(-1)
 
@@ -109,7 +112,7 @@ type ZitadelAuthConfig struct {
 	Lifetime        ZitadelLifetime
 	Scopes          []identifier.ZitadelScope
 	DefaultReturnTo string
-	// Leeway is the accepted clock difference. Zero means DefaultLeeway.
+	// Leeway is the accepted clock difference, at most 5 minutes. Zero means DefaultLeeway.
 	Leeway time.Duration
 	// Timeout is the time limit of each call. Zero means ten seconds.
 	Timeout time.Duration
@@ -173,7 +176,7 @@ func (c ZitadelAuthConfig) WithDefaults() (ZitadelAuthConfig, error) {
 		c.Leeway = DefaultLeeway
 	case c.Leeway == NoLeeway:
 		c.Leeway = 0
-	case c.Leeway < 0:
+	case c.Leeway < 0 || c.Leeway > maxLeeway:
 		return c, fail.ConfigInvalid("leeway")
 	}
 	if c.DefaultReturnTo == "" {

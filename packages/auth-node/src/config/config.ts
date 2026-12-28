@@ -250,7 +250,7 @@ export function checkConfig(config: ZitadelAuthConfig): ZitadelAuthConfig {
   if (defaultReturnTo !== undefined && !/^\/(?![/\\])/.test(defaultReturnTo)) {
     throw invalid("defaultReturnTo");
   }
-  if (leewaySeconds !== undefined && !(leewaySeconds >= 0)) {
+  if (leewaySeconds !== undefined && !(leewaySeconds >= 0 && leewaySeconds <= 300)) {
     throw invalid("leewaySeconds");
   }
   return Object.freeze({

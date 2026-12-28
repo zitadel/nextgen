@@ -1,4 +1,4 @@
-.PHONY: docs spec
+.PHONY: docs spec lint build test
 
 # Writes the API pages to core/target/reports/apidocs.
 docs:
@@ -8,3 +8,13 @@ docs:
 spec:
 	mvn -B -q install -DskipTests
 	mvn -B test -f spec/pom.xml
+
+lint:
+	java FormatCheck.java
+
+build:
+	mvn -B package -DskipTests
+
+test:
+	mvn -B verify
+	$(MAKE) spec

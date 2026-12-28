@@ -298,7 +298,7 @@ The library reads no other variable. `ZITADEL_SIGNING_KEY` in the examples is a 
 | `lifetime` | `idleSeconds` and `maxSeconds`. No default. |
 | `scopes` | Scopes of every login, next to `openid`. Default `offline_access`. A list replaces it. |
 | `defaultReturnTo` | A relative path. Default `/`. |
-| `leewaySeconds` | Accepted clock difference. Default 60. |
+| `leewaySeconds` | Accepted clock difference. Default 60, at most 300. |
 | `projectId` | As `ZITADEL_PROJECT_ID`. |
 | `projectSecret` | As `ZITADEL_PROJECT_SECRET`. |
 | `loginPath` | The login page of the hosted login. Default `/login`. |
