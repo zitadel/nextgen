@@ -7,10 +7,106 @@ import ZitadelAuthTestKit
 private let lifetime = ZitadelLifetime(idleSeconds: 3600, maxSeconds: 86_400)
 
 @Test private func CookieVectorPayloadsAndChunks() async throws {
-    for name in ["cookie", "resources"] {
-        let file = try vectors(name)
-        let sealer = try ZitadelSealer([try ZitadelSecret(file["secret"]!.string!)])
-        try await each(name, "payloads") { one in
+    let files: [(secret: String, payloads: [ZitadelJSON])] = [
+        (
+            "0123456789abcdef0123456789abcdef",
+            [
+                [
+                    "name": "session",
+                    "purpose": "session",
+                    "sealed":
+                        "AYnhwmiAynDDpC3TNcsLVpq0RgtqWdrZGPNhlOTGM4OCbvrJ_I57qF6WuitYL4DEm_0jUXjWUANpkWC41R7fbQH1CwDXyxgdM77USQxfE4C08ZM1Y1SwDhGTi2NDdizXScfFNlVtUXsBVf20dlvjdMa9RrswJeRgU0hlC-iI5vatDcjGvwRrLoeUVi2DU3SrjT5Nf0px34dngMOQcNHzsyyvWc94BRBLJV5D85V4TYRH50npnQM7jbIlYyyQEihoF_AnmnjUNzzFcVMyIwy1UKMcE1HcpIUMmNo8U2AXaPLnFiswUE_BRjuYDAkJYoAcu5nykWXtDBCPR5wMK8LFC80mWVwWPkRcVdGW-PDSySguDHrYhcxUq59fsJuFMS5tsVHAyFYGykKhWt-xEKSUBlc8kd-d8cvlNj40r0UCXt1e1xfUwbGiajCrj0dslIr3FY8gok7KZx5XwfUx84pRugvUe1h6lGm_Gic8h18iEq6YZMb7euHJn3Qe0O_GljlECo6C6Xsj1LKb_3uNloGBmqx733IU9T3Mo0gLfoDWx_gSlconfseiiycOluhvTp76gLWsVn5u5Q6zNm0g50YRM-r1_xR-AmwK1u3lB1xNlIfV",
+                    "json": [
+                        "id": "s1",
+                        "user_id": "ada",
+                        "server_session_id": "z1",
+                        "team": "acme",
+                        "auth_time": 1700000000,
+                        "acr": "mfa",
+                        "amr": ["pwd", "mfa"],
+                        "claims": ["sub": "ada"],
+                        "tokens": [
+                            "access_token": "access-1",
+                            "expires_at": 1700003600,
+                            "refresh_token": "refresh-1",
+                            "id_token": "id-1",
+                        ],
+                        "resources": [
+                            "https://api.example.com": [
+                                "access_token": "access-1",
+                                "expires_at": 1700003600,
+                                "refresh_token": "refresh-1",
+                                "id_token": "id-1",
+                            ]
+                        ],
+                        "created_at": 1700000000,
+                        "last_used": 1700000000,
+                    ],
+                ],
+                [
+                    "name": "login attempts",
+                    "purpose": "attempt",
+                    "sealed":
+                        "ATP4Vf3MobtzuxuSgz8KgEaUItiCIr8heDT2QtC-oSMqt1P_jFy5H_CQ3MPkUqcSq3AeGwYW_ZsDIUOrcpHwq6FFw4EaiDN2Xlu6kMFKU8wdaHti32TWxKfZce96n9_tH4rUrhwSOJS0Nfkl8ABODUzfeuBbUtEcQ6I7Un9qiS0ReiAPd6Gfq_W_nJr2K_XGMwu0sxDUPI0x-6-bOTpkIuQLYTQD1I-vQyrlP0iCyrDrW_VY7oRdU2XblKhIpp40seWWUauJcC5rihyl4hPr_dlB-8DYJzhbuxGWP1MPrFr1q49JUYu_lFtMgej9mVyi0RoN6ZtEM3iojsZX",
+                    "json": [
+                        [
+                            "state": "state-1",
+                            "nonce": "nonce-1",
+                            "verifier": "verifier-1",
+                            "return_to": "/home",
+                            "scopes": ["openid", "offline_access"],
+                            "created_at": 1700000000,
+                            "team": "acme",
+                            "assurance": ["mfa": true, "maxAgeSeconds": 300, "acrValues": ["mfa"]],
+                        ]
+                    ],
+                ],
+            ]
+        ),
+        (
+            "0123456789abcdef0123456789abcdef",
+            [
+                [
+                    "json": [
+                        "id": "s1",
+                        "user_id": "ada",
+                        "tokens": ["access_token": "access-1", "expires_at": 1700003600, "refresh_token": "refresh-1"],
+                        "resources": [
+                            "https://api.example.com": ["access_token": "access-2", "expires_at": 1700003600],
+                            "https://calendar.example.com": [:],
+                            "https://payroll.example.com": ["project": "287456"],
+                        ],
+                        "created_at": 1700000000,
+                        "last_used": 1700000000,
+                    ],
+                    "name": "session",
+                    "purpose": "session",
+                    "sealed":
+                        "AYdqNb0uu-dJ2dZBHCujumz9OpuAEZ_esZ3J1zmtuGQC4V3Gq_YIigdZgX9WB4jDbx7ekmItdZh7fUWjeeKZIMykfoKglDzNynIFk6pntMR82qQbzyCNulDtuqRZVVqF-JsKhJujZbnxZlmmEvpCwDIqVWV1l-3pRTYw754etN6pZ831TB2Z_wUiFw9svsetOt-HwqMOSxufQqzWLURMo6QtLEkYGVu7iN4xqlhqLY-IPoT-Tx8znBzUvduotZLKAH42Ih488zmv4Bi8UdVc-Zab-tOz900L7a1hxZcIgjJm1sDiVEMiKeOSg3rR4QL06TJvXzHVGaKYVDlJQK2Q-7oBst5sfhiGvdAxMCXeBCZbLjvlQynzioHwvE-D9F3fCNFqs1ATWKWBKN0BBgHmpUR4ezfVYjAYWUMmYgBvRVq_Zd7BBcftTRci7dZqc0Z_fNUWYA8rOqExFSgPNN5FiFHN-R4GF3XEHTMogIjDcwOZ",
+                ],
+                [
+                    "json": [
+                        [
+                            "state": "state-1",
+                            "nonce": "nonce-1",
+                            "verifier": "verifier-1",
+                            "return_to": "/home",
+                            "created_at": 1700000000,
+                            "resources": ["https://calendar.example.com", "https://payroll.example.com"],
+                            "projects": ["https://payroll.example.com": "287456"],
+                        ]
+                    ],
+                    "name": "login attempts",
+                    "purpose": "attempt",
+                    "sealed":
+                        "AXLntN22yAsJZFqsj0AII_9vcfrxC6Xg0Ft1XGorCjxKz-zJKfpiqobwWJTOyPsowtLEYNU48lebUxwIOw6i4n8WbiHbEDfWO49acFeCisOMMXvulgPQbtrKe61KrCqUdcDGDHZd-0u2qHSSk015n25wul4jYrkodXEQ4rlHXcLG7hbt8X0CNJAdaIBRWAUn_8UHamKFvcyOiM0rpEQI4uS6tYwMJKBnCAcjXSyf4RWptSgrDQ-YiYsbQRh-qn_MGyz7eDWth1o0j9i6d0_rBCCxGy27_a07K5Hb1WyHxtlwJIF7IKp-0xwmFS1gOZj_rBTIjOamiokgqnsIRYfrhs2nkAqK39o",
+                ],
+            ]
+        ),
+    ]
+    for file in files {
+        let sealer = try ZitadelSealer([try ZitadelSecret(file.secret)])
+        for one in file.payloads {
             let plain = try #require(sealer.open(one["purpose"]!.string!, one["sealed"]!.string!))
             #expect(canonical(try ZitadelJSON.parse(plain)) == canonical(one["json"]), "\(one["name"]!.text())")
         }
@@ -18,10 +114,13 @@ private let lifetime = ZitadelLifetime(idleSeconds: 3600, maxSeconds: 86_400)
 }
 
 @Test private func CookieVectors() async throws {
-    let file = try vectors("cookie")
-    let payload = try #require(try list(file["payloads"]).first { $0["name"]?.string == "session" })
+    let payload: ZitadelJSON = [
+        "now": 1700000000,
+        "sealed":
+            "AYnhwmiAynDDpC3TNcsLVpq0RgtqWdrZGPNhlOTGM4OCbvrJ_I57qF6WuitYL4DEm_0jUXjWUANpkWC41R7fbQH1CwDXyxgdM77USQxfE4C08ZM1Y1SwDhGTi2NDdizXScfFNlVtUXsBVf20dlvjdMa9RrswJeRgU0hlC-iI5vatDcjGvwRrLoeUVi2DU3SrjT5Nf0px34dngMOQcNHzsyyvWc94BRBLJV5D85V4TYRH50npnQM7jbIlYyyQEihoF_AnmnjUNzzFcVMyIwy1UKMcE1HcpIUMmNo8U2AXaPLnFiswUE_BRjuYDAkJYoAcu5nykWXtDBCPR5wMK8LFC80mWVwWPkRcVdGW-PDSySguDHrYhcxUq59fsJuFMS5tsVHAyFYGykKhWt-xEKSUBlc8kd-d8cvlNj40r0UCXt1e1xfUwbGiajCrj0dslIr3FY8gok7KZx5XwfUx84pRugvUe1h6lGm_Gic8h18iEq6YZMb7euHJn3Qe0O_GljlECo6C6Xsj1LKb_3uNloGBmqx733IU9T3Mo0gLfoDWx_gSlconfseiiycOluhvTp76gLWsVn5u5Q6zNm0g50YRM-r1_xR-AmwK1u3lB1xNlIfV",
+    ]
     let source = ZitadelCookieSession(
-        sealer: try ZitadelSealer([try ZitadelSecret(file["secret"]!.string!)]), lifetime: lifetime,
+        sealer: try ZitadelSealer([try ZitadelSecret("0123456789abcdef0123456789abcdef")]), lifetime: lifetime,
         clock: clockAt(payload["now"]))
     var head = ZitadelHeaders()
     head.set("cookie", "__Host-zitadel-session=\(payload["sealed"]!.string!)")
@@ -34,9 +133,18 @@ private let lifetime = ZitadelLifetime(idleSeconds: 3600, maxSeconds: 86_400)
 }
 
 @Test private func ResourceVectorSession() async throws {
-    let file = try vectors("resources")
-    let sealer = try ZitadelSealer([try ZitadelSecret(file["secret"]!.string!)])
-    let one = try #require(try list(file["payloads"]).first { $0["purpose"]?.string == "session" })
+    let sealer = try ZitadelSealer([try ZitadelSecret("0123456789abcdef0123456789abcdef")])
+    let one: ZitadelJSON = [
+        "sealed":
+            "AYdqNb0uu-dJ2dZBHCujumz9OpuAEZ_esZ3J1zmtuGQC4V3Gq_YIigdZgX9WB4jDbx7ekmItdZh7fUWjeeKZIMykfoKglDzNynIFk6pntMR82qQbzyCNulDtuqRZVVqF-JsKhJujZbnxZlmmEvpCwDIqVWV1l-3pRTYw754etN6pZ831TB2Z_wUiFw9svsetOt-HwqMOSxufQqzWLURMo6QtLEkYGVu7iN4xqlhqLY-IPoT-Tx8znBzUvduotZLKAH42Ih488zmv4Bi8UdVc-Zab-tOz900L7a1hxZcIgjJm1sDiVEMiKeOSg3rR4QL06TJvXzHVGaKYVDlJQK2Q-7oBst5sfhiGvdAxMCXeBCZbLjvlQynzioHwvE-D9F3fCNFqs1ATWKWBKN0BBgHmpUR4ezfVYjAYWUMmYgBvRVq_Zd7BBcftTRci7dZqc0Z_fNUWYA8rOqExFSgPNN5FiFHN-R4GF3XEHTMogIjDcwOZ",
+        "json": [
+            "resources": [
+                "https://api.example.com": ["access_token": "access-2", "expires_at": 1700003600],
+                "https://calendar.example.com": [:],
+                "https://payroll.example.com": ["project": "287456"],
+            ]
+        ],
+    ]
     let plain = try #require(sealer.open("session", one["sealed"]!.string!))
     let session = try #require(ZitadelUserSession.decode(plain, clock: ZitadelFixedClock()))
     let again = try ZitadelJSON.parse(session.encoded())
@@ -44,7 +152,17 @@ private let lifetime = ZitadelLifetime(idleSeconds: 3600, maxSeconds: 86_400)
 }
 
 @Test private func CookieNameVectors() async throws {
-    try await each("hosted", "cookieNames") { one in
+    let entries: [ZitadelJSON] = [
+        ["project": "abc", "secure": true, "name": "__Host-zitadel_session_abc", "shared": "__Host-zitadel_session"],
+        ["project": "abc", "secure": false, "name": "zitadel_session_abc", "shared": "zitadel_session"],
+        [
+            "project": "a b;c",
+            "secure": true,
+            "name": "__Host-zitadel_session_a%20b%3Bc",
+            "shared": "__Host-zitadel_session",
+        ],
+    ]
+    for one in entries {
         let source = try named(one["project"]!.string!, always(200, nil), insecure: one["secure"]?.bool == false)
         let names = source.cookies()
         #expect(names.own == one["name"]?.string)
@@ -53,7 +171,36 @@ private let lifetime = ZitadelLifetime(idleSeconds: 3600, maxSeconds: 86_400)
 }
 
 @Test private func ProbeVectors() async throws {
-    try await each("hosted", "probe") { one in
+    let probes: [ZitadelJSON] = [
+        [
+            "name": "live",
+            "status": 200,
+            "body": [
+                "session_id": "s",
+                "project_id": "abc",
+                "user_id": "ada",
+                "user": ["identifier": "ada@example.com", "identifier_property": "email", "display": "Ada"],
+            ],
+            "verdict": "live",
+        ],
+        ["name": "unauthorized", "status": 401, "body": ["code": "auth.unauthorized"], "verdict": "refused"],
+        ["name": "session not found", "status": 404, "body": ["code": "sess.not_found"], "verdict": "refused"],
+        ["name": "route not found", "status": 404, "body": ["code": "req.not_found"], "verdict": "undecided"],
+        ["name": "bare not found", "status": 404, "body": [:], "verdict": "undecided"],
+        ["name": "another project", "status": 403, "body": ["code": "sess.project_mismatch"], "verdict": "anonymous"],
+        ["name": "forbidden", "status": 403, "body": ["code": "auth.forbidden"], "verdict": "undecided"],
+        [
+            "name": "answer of another project",
+            "status": 200,
+            "body": ["session_id": "s", "project_id": "abcd", "user_id": "ada"],
+            "verdict": "anonymous",
+        ],
+        ["name": "no user", "status": 200, "body": ["session_id": "s", "project_id": "abc"], "verdict": "anonymous"],
+        ["name": "not JSON", "status": 200, "body": "<html>", "verdict": "undecided"],
+        ["name": "server error", "status": 500, "body": [:], "verdict": "undecided"],
+        ["name": "rate limit", "status": 429, "body": [:], "verdict": "undecided"],
+    ]
+    for one in probes {
         let source = try named("abc", always(one["status"]!.int!, one["body"]))
         let own = source.cookies().own
         var head = ZitadelHeaders()

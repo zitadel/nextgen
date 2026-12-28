@@ -5,11 +5,85 @@ import ZitadelAuthTestKit
 @testable import ZitadelAuth
 
 @Test private func MetadataVectors() async throws {
-    try await each("metadata", "cases") { one in
+    let cases: [Vector] = [
+        Vector(
+            id: "v4",
+            value: [
+                "issuer": "https://zitadel.example.com",
+                "document": [
+                    "issuer": "https://zitadel.example.com",
+                    "authorization_endpoint": "https://zitadel.example.com/oauth/v2/authorize",
+                    "token_endpoint": "https://zitadel.example.com/oauth/v2/token",
+                    "jwks_uri": "https://zitadel.example.com/oauth/v2/keys",
+                    "introspection_endpoint": "https://zitadel.example.com/oauth/v2/introspect",
+                    "end_session_endpoint": "https://zitadel.example.com/oidc/v1/end_session",
+                ],
+                "error": nil,
+            ]),
+        Vector(
+            id: "v5",
+            value: [
+                "issuer": "https://zitadel.example.com/project",
+                "document": [
+                    "issuer": "https://zitadel.example.com/project",
+                    "authorization_endpoint": "https://zitadel.example.com/project/oauth/v2/authorize",
+                    "token_endpoint": "https://zitadel.example.com/project/oauth/v2/token",
+                    "jwks_uri": "https://zitadel.example.com/project/oauth/v2/keys",
+                    "authorization_response_iss_parameter_supported": true,
+                    "client_id_metadata_document_supported": true,
+                    "code_challenge_methods_supported": ["S256"],
+                ],
+                "error": nil,
+            ]),
+        Vector(
+            id: "loopback",
+            value: [
+                "issuer": "http://localhost:8080",
+                "document": [
+                    "issuer": "http://localhost:8080",
+                    "authorization_endpoint": "http://localhost:8080/oauth/v2/authorize",
+                    "token_endpoint": "http://localhost:8080/oauth/v2/token",
+                    "jwks_uri": "http://localhost:8080/oauth/v2/keys",
+                ],
+                "error": nil,
+            ]),
+        Vector(
+            id: "other issuer",
+            value: [
+                "issuer": "https://zitadel.example.com",
+                "document": [
+                    "issuer": "https://zitadel.example.com/",
+                    "authorization_endpoint": "https://zitadel.example.com//oauth/v2/authorize",
+                    "token_endpoint": "https://zitadel.example.com//oauth/v2/token",
+                    "jwks_uri": "https://zitadel.example.com//oauth/v2/keys",
+                ],
+                "error": "issuer_mismatch",
+            ]),
+        Vector(
+            id: "plain endpoint",
+            value: [
+                "issuer": "https://zitadel.example.com",
+                "document": [
+                    "issuer": "https://zitadel.example.com",
+                    "authorization_endpoint": "https://zitadel.example.com/oauth/v2/authorize",
+                    "token_endpoint": "http://zitadel.example.com/token",
+                    "jwks_uri": "https://zitadel.example.com/oauth/v2/keys",
+                ],
+                "error": "server_refused",
+            ]),
+        Vector(
+            id: "not an object",
+            value: [
+                "issuer": "https://zitadel.example.com",
+                "document": [1],
+                "error": "server_refused",
+            ]),
+    ]
+    for one in cases {
         let code = await errorCode {
             _ = try ZitadelServerMetadata.parse(try #require(one["document"]), issuer: one["issuer"]!.string!)
         }
-        #expect(code == one["error"]?.string, "\(one["name"]!.text())")
+        #expect(code == one["error"]?.string, "\(one.id)")
     }
 }
 

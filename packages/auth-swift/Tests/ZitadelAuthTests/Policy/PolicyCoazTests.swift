@@ -188,15 +188,27 @@ private func subscriptions(_ count: Int) -> ZitadelJSON {
     }
 }
 
+private let coazToken: ZitadelJSON = ["sub": "ada", "aud": ["x"]]
+private let coazParams: ZitadelJSON = ["name": "refund", "arguments": ["invoiceId": "7", "amount": 2]]
+
 private func evaluated(_ expression: String) throws -> ZitadelJSON? {
-    let file = try vectors("coaz")
-    return try ZitadelCelSubset().evaluate(
-        "$\(expression)", token: try #require(file["token"]), params: try #require(file["params"]))
+    try ZitadelCelSubset().evaluate("$\(expression)", token: coazToken, params: coazParams)
 }
 
 @Suite private struct CoazVectors {
     @Test func fillsTheSharedExpressions() async throws {
-        try await each("coaz", "expressions") { one in
+        let cases: [Vector] = [
+            Vector(id: "token.sub", value: ["expression": "token.sub", "value": "ada"]),
+            Vector(
+                id: "params.arguments.invoiceId", value: ["expression": "params.arguments.invoiceId", "value": "7"]),
+            Vector(id: "params.arguments.amount", value: ["expression": "params.arguments.amount", "value": 2]),
+            Vector(id: "params.name", value: ["expression": "params.name", "value": "refund"]),
+            Vector(id: "'text'", value: ["expression": "'text'", "value": "text"]),
+            Vector(id: "12", value: ["expression": "12", "value": 12]),
+            Vector(id: "true", value: ["expression": "true", "value": true]),
+            Vector(id: "token.?client_id", value: ["expression": "token.?client_id", "absent": true]),
+        ]
+        for one in cases {
             let expression = try #require(one["expression"]?.string)
             let found = try evaluated(expression)
             let absent = one["absent"]?.bool == true
@@ -206,21 +218,42 @@ private func evaluated(_ expression: String) throws -> ZitadelJSON? {
     }
 
     @Test func refusesTheSharedExpressions() async throws {
-        try await each("coaz", "refused") { one in
-            let expression = try #require(one.string)
+        let refused = [
+            "token.client_id", "size(token.sub)", "token.sub + 'a'", "other.x", "token",
+            "params.arguments.invoiceId.more",
+        ]
+        for expression in refused {
             #expect(throws: (any Error).self, "\(expression)") { try evaluated(expression) }
         }
     }
 }
 
 @Test private func CoazMappingVectors() async throws {
-    let file = try vectors("coaz")
+    let mapping: ZitadelJSON = [
+        "net.openid.authzen/coaz-mcp": [
+            "evaluation": [
+                "subject": ["type": "identity", "id": "$token.sub"],
+                "action": ["name": "can_refund"],
+                "resource": ["type": "invoice", "id": "$params.arguments.invoiceId"],
+                "context": [
+                    "agent": "$token.?nothing",
+                    "amount": "$params.arguments.amount",
+                    "literal": "$$5",
+                ],
+            ]
+        ]
+    ]
+    let want: ZitadelJSON = [
+        "subject": ["type": "identity", "id": "ada"],
+        "action": ["name": "can_refund"],
+        "resource": ["type": "invoice", "id": "7"],
+        "context": ["amount": 2, "literal": "$5"],
+    ]
     let pdp = Pdp()
-    let server = FixtureServer(tools: [.init(name: "refund", meta: file["mapping"])])
+    let server = FixtureServer(tools: [.init(name: "refund", meta: mapping)])
     let app = try McpApp(server) { options, _ in options.decider = pdp }
-    let response = try await app.request("tools/call", try #require(file["params"]), ["sub": "ada"])
+    let response = try await app.request("tools/call", coazParams, ["sub": "ada"])
     #expect(response.status == 200)
-    let want = try #require(file["evaluation"])
     #expect(pdp.asked.count == 1)
     let got = try #require(pdp.asked.first)
     #expect(got.subject.id == want["subject"]?["id"]?.string)

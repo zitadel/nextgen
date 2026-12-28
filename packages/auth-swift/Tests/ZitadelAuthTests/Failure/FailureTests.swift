@@ -26,9 +26,118 @@ private func challenged(_ code: ZitadelErrorCode) async throws -> ZitadelRefuse?
 }
 
 @Test private func ErrorVectors() async throws {
-    let codes = try list(vectors("errors")["codes"])
+    let codes: [Vector] = [
+        Vector(
+            id: "assurance_required",
+            value: [
+                "code": "assurance_required", "temporary": false, "httpStatus": 401,
+                "guard": ["status": 401, "challenge": "insufficient_user_authentication"],
+            ]),
+        Vector(
+            id: "callback_invalid",
+            value: [
+                "code": "callback_invalid", "temporary": false, "httpStatus": 400, "guard": ["status": 400],
+            ]),
+        Vector(
+            id: "config_invalid",
+            value: [
+                "code": "config_invalid", "temporary": false, "httpStatus": 500, "guard": ["status": 500],
+            ]),
+        Vector(
+            id: "credential_failed",
+            value: [
+                "code": "credential_failed", "temporary": true, "httpStatus": 503,
+                "guard": ["status": 503, "retryAfterSeconds": 5],
+            ]),
+        Vector(
+            id: "issuer_mismatch",
+            value: [
+                "code": "issuer_mismatch", "temporary": false, "httpStatus": 400, "guard": ["status": 400],
+            ]),
+        Vector(
+            id: "issuer_not_allowed",
+            value: [
+                "code": "issuer_not_allowed", "temporary": false, "httpStatus": 500, "guard": ["status": 500],
+            ]),
+        Vector(
+            id: "login_refused",
+            value: [
+                "code": "login_refused", "temporary": false, "httpStatus": 403, "guard": ["status": 403],
+            ]),
+        Vector(
+            id: "login_required",
+            value: [
+                "code": "login_required", "temporary": false, "httpStatus": 401, "guard": ["status": 401],
+            ]),
+        Vector(
+            id: "permission_missing",
+            value: [
+                "code": "permission_missing", "temporary": false, "httpStatus": 403,
+                "guard": ["status": 403, "challenge": "insufficient_scope"],
+            ]),
+        Vector(
+            id: "proof_invalid",
+            value: [
+                "code": "proof_invalid", "temporary": false, "httpStatus": 401, "guard": ["status": 401],
+            ]),
+        Vector(
+            id: "proof_repeated",
+            value: [
+                "code": "proof_repeated", "temporary": false, "httpStatus": 401, "guard": ["status": 401],
+            ]),
+        Vector(
+            id: "renewal_refused",
+            value: [
+                "code": "renewal_refused", "temporary": false, "httpStatus": 500, "guard": ["status": 500],
+            ]),
+        Vector(
+            id: "server_refused",
+            value: [
+                "code": "server_refused", "temporary": false, "httpStatus": 502, "guard": ["status": 502],
+            ]),
+        Vector(
+            id: "server_unavailable",
+            value: [
+                "code": "server_unavailable", "temporary": true, "httpStatus": 503,
+                "guard": ["status": 503, "retryAfterSeconds": 5],
+            ]),
+        Vector(
+            id: "session_too_large",
+            value: [
+                "code": "session_too_large", "temporary": false, "httpStatus": 500, "guard": ["status": 500],
+            ]),
+        Vector(
+            id: "store_unavailable",
+            value: [
+                "code": "store_unavailable", "temporary": true, "httpStatus": 503,
+                "guard": ["status": 503, "retryAfterSeconds": 5],
+            ]),
+        Vector(
+            id: "token_expired",
+            value: [
+                "code": "token_expired", "temporary": false, "httpStatus": 401,
+                "guard": ["status": 401, "challenge": "invalid_token"],
+            ]),
+        Vector(
+            id: "token_invalid",
+            value: [
+                "code": "token_invalid", "temporary": false, "httpStatus": 401,
+                "guard": ["status": 401, "challenge": "invalid_token"],
+            ]),
+        Vector(
+            id: "try_again",
+            value: [
+                "code": "try_again", "temporary": true, "httpStatus": 503,
+                "guard": ["status": 503, "retryAfterSeconds": 5],
+            ]),
+        Vector(
+            id: "webhook_invalid",
+            value: [
+                "code": "webhook_invalid", "temporary": false, "httpStatus": 401, "guard": ["status": 401],
+            ]),
+    ]
     #expect(Set(codes.map { $0["code"]!.string! }) == Set(ZitadelErrorCode.allCases.map(\.rawValue)))
-    try await each("errors", "codes") { one in
+    for one in codes {
         let code = try #require(ZitadelErrorCode(rawValue: one["code"]!.string!))
         let error = ZitadelAuthError(code)
         #expect(error.temporary == one["temporary"]?.bool, "\(code.rawValue)")
@@ -47,7 +156,6 @@ private func challenged(_ code: ZitadelErrorCode) async throws -> ZitadelRefuse?
 }
 
 @Test private func ChallengeVectors() async throws {
-    let file = try vectors("challenge")
     func challenge(_ value: ZitadelJSON?) -> ZitadelChallenge {
         ZitadelChallenge(
             scheme: value?["scheme"]?.string ?? "Bearer", realm: value?["realm"]?.string,
@@ -56,17 +164,87 @@ private func challenged(_ code: ZitadelErrorCode) async throws -> ZitadelRefuse?
             maxAgeSeconds: value?["maxAgeSeconds"]?.int, resourceMetadata: value?["resourceMetadata"]?.string,
             algs: value?["algs"]?.strings)
     }
-    try await each("challenge", "build") { one in
+    let builds: [Vector] = [
+        Vector(id: "bare scheme", value: ["challenge": [:], "header": "Bearer"]),
+        Vector(
+            id: "insufficient scope with a scope and metadata",
+            value: [
+                "challenge": [
+                    "error": "insufficient_scope",
+                    "scope": ["a", "b"],
+                    "resourceMetadata": "https://api.example.com/.well-known/oauth-protected-resource",
+                ],
+                "header":
+                    #"Bearer error="insufficient_scope", scope="a b", resource_metadata="https://api.example.com/.well-known/oauth-protected-resource""#,
+            ]),
+        Vector(
+            id: "step-up with acr and max age",
+            value: [
+                "challenge": [
+                    "error": "insufficient_user_authentication",
+                    "acrValues": ["mfa"],
+                    "maxAgeSeconds": 300,
+                ],
+                "header": #"Bearer error="insufficient_user_authentication", acr_values="mfa", max_age=300"#,
+            ]),
+    ]
+    for one in builds {
         #expect(challenge(one["challenge"]).description == one["header"]?.string)
     }
-    try await each("challenge", "read") { one in
+    let reads: [Vector] = [
+        Vector(
+            id: "bare scheme",
+            value: [
+                "headers": ["Bearer"],
+                "found": true,
+                "challenge": [:],
+            ]),
+        Vector(
+            id: "another scheme",
+            value: [
+                "headers": [#"Basic realm="x""#],
+                "found": false,
+            ]),
+        Vector(
+            id: "lower case scheme with a quoted description",
+            value: [
+                "headers": [#"bearer error="invalid_token", error_description="a \"quoted\", text""#],
+                "found": true,
+                "challenge": [
+                    "error": "invalid_token",
+                    "errorDescription": #"a "quoted", text"#,
+                ],
+            ]),
+        Vector(
+            id: "several headers, the first another scheme",
+            value: [
+                "headers": [
+                    "Basic x",
+                    #"Bearer scope="a b", resource_metadata="https://m.example.com/x", max_age="0""#,
+                ],
+                "found": true,
+                "challenge": [
+                    "scope": ["a", "b"],
+                    "resourceMetadata": "https://m.example.com/x",
+                    "maxAgeSeconds": 0,
+                ],
+            ]),
+        Vector(
+            id: "dpop nonce",
+            value: [
+                "headers": [#"DPoP error="use_dpop_nonce""#],
+                "found": true,
+                "challenge": ["error": "use_dpop_nonce"],
+            ]),
+    ]
+    for one in reads {
         let found = ZitadelChallenge.parse(one["headers"]!.strings!)
-        #expect((found != nil) == one["found"]?.bool, "\(one.text())")
+        #expect((found != nil) == one["found"]?.bool, "\(one.id)")
         if let found {
             let want = challenge(one["challenge"])
-            #expect(found.error == want.error && found.errorDescription == want.errorDescription, "\(one.text())")
-            #expect(found.scope == want.scope && found.resourceMetadata == want.resourceMetadata, "\(one.text())")
-            #expect(found.maxAgeSeconds == want.maxAgeSeconds, "\(one.text())")
+            #expect(found.error == want.error && found.errorDescription == want.errorDescription, "\(one.id)")
+            #expect(found.scope == want.scope && found.resourceMetadata == want.resourceMetadata, "\(one.id)")
+            #expect(found.maxAgeSeconds == want.maxAgeSeconds, "\(one.id)")
         }
     }
 }

@@ -4,7 +4,110 @@ import ZitadelAuthTestKit
 
 @testable import ZitadelAuth
 
-private func shared() throws -> ZitadelJSON { try vectors("mcp_gate") }
+private let shared: ZitadelJSON = [
+    "callers": [
+        "ada": ["team": "acme", "roles": [], "scopes": []],
+        "boss": ["team": "acme", "roles": ["admin"], "scopes": ["todos:delete"]],
+    ],
+    "visibility": [
+        "entries": [
+            "open": ["public": true],
+            "plain": .null,
+            "admin": ["roles": ["admin"]],
+            "admin_shown": ["roles": ["admin"], "visibleToEveryone": true],
+            "admin_hidden": ["roles": ["admin"], "visibleToEveryone": false],
+            "team_shown": ["team": ["required": true], "visibleToEveryone": true],
+            "scoped": ["scopes": ["todos:delete"]],
+            "plain_shown": ["visibleToEveryone": true],
+        ]
+    ],
+    "policy": [
+        "entries": [
+            "open": ["rule": ["public": true]],
+            "plain": [:],
+            "mapped": ["mapped": true],
+            "public_mapped": ["rule": ["public": true], "mapped": true],
+            "mapped_shown": ["rule": ["visibleToEveryone": true], "mapped": true],
+            "admin": ["rule": ["roles": ["admin"]]],
+            "admin_shown": ["rule": ["roles": ["admin"], "visibleToEveryone": true]],
+            "plain_hidden": ["rule": ["visibleToEveryone": false]],
+        ]
+    ],
+]
+
+private let visibilityLists: [Vector] = [
+    Vector(
+        id: "visibleToEveryone false, no caller",
+        value: [
+            "visibleToEveryone": false, "caller": .null,
+            "names": ["admin_shown", "open", "plain", "plain_shown", "team_shown"],
+        ]),
+    Vector(
+        id: "visibleToEveryone false, ada",
+        value: [
+            "visibleToEveryone": false, "caller": "ada",
+            "names": ["admin_shown", "open", "plain", "plain_shown", "scoped", "team_shown"],
+        ]),
+    Vector(
+        id: "visibleToEveryone false, boss",
+        value: [
+            "visibleToEveryone": false, "caller": "boss",
+            "names": ["admin", "admin_hidden", "admin_shown", "open", "plain", "plain_shown", "scoped", "team_shown"],
+        ]),
+    Vector(
+        id: "visibleToEveryone true, no caller",
+        value: [
+            "visibleToEveryone": true, "caller": .null,
+            "names": ["admin", "admin_shown", "open", "plain", "plain_shown", "scoped", "team_shown"],
+        ]),
+    Vector(
+        id: "visibleToEveryone true, ada",
+        value: [
+            "visibleToEveryone": true, "caller": "ada",
+            "names": ["admin", "admin_shown", "open", "plain", "plain_shown", "scoped", "team_shown"],
+        ]),
+    Vector(
+        id: "visibleToEveryone true, boss",
+        value: [
+            "visibleToEveryone": true, "caller": "boss",
+            "names": ["admin", "admin_hidden", "admin_shown", "open", "plain", "plain_shown", "scoped", "team_shown"],
+        ]),
+]
+
+private let visibilityCalls: [Vector] = [
+    Vector(id: "no caller admin_shown", value: ["caller": .null, "tool": "admin_shown", "status": 401]),
+    Vector(id: "no caller plain_shown", value: ["caller": .null, "tool": "plain_shown", "status": 401]),
+    Vector(id: "ada admin_shown", value: ["caller": "ada", "tool": "admin_shown", "status": 403]),
+    Vector(id: "ada admin", value: ["caller": "ada", "tool": "admin", "status": 403]),
+    Vector(id: "ada plain_shown", value: ["caller": "ada", "tool": "plain_shown", "status": 200]),
+    Vector(id: "boss admin_shown", value: ["caller": "boss", "tool": "admin_shown", "status": 200]),
+]
+
+private let visibilityMalformed: [Vector] = [
+    Vector(id: "visibleToEveryone is a string", value: ["visibleToEveryone": "yes"]),
+    Vector(id: "visibleToEveryone is null", value: ["visibleToEveryone": .null]),
+    Vector(id: "visibleToEveryone with public", value: ["public": true, "visibleToEveryone": true]),
+]
+
+private let policyAnonymousLists: [Vector] = [
+    Vector(
+        id: "visibleToEveryone false",
+        value: ["visibleToEveryone": false, "names": ["admin_shown", "mapped_shown", "open", "plain"]]),
+    Vector(
+        id: "visibleToEveryone true",
+        value: [
+            "visibleToEveryone": true,
+            "names": ["admin", "admin_shown", "mapped", "mapped_shown", "open", "plain", "public_mapped"],
+        ]),
+]
+
+private let policyAnonymousCalls: [Vector] = [
+    Vector(id: "plain", value: ["name": "plain", "status": 401]),
+    Vector(id: "mapped", value: ["name": "mapped", "status": 401]),
+    Vector(id: "public_mapped", value: ["name": "public_mapped", "status": 401]),
+    Vector(id: "mapped_shown", value: ["name": "mapped_shown", "status": 401]),
+    Vector(id: "open", value: ["name": "open", "status": 200]),
+]
 
 private func ruled(_ value: ZitadelJSON?) -> [FixtureServer.Entry] {
     (value?.object ?? ZitadelJSONObject()).map { entry($0.0, $0.1) }
@@ -14,14 +117,14 @@ private func broken(_ name: String, _ rule: ZitadelJSON) -> FixtureServer.Entry 
     FixtureServer.Entry(name: name, meta: .object(ZitadelJSONObject([(zitadelAccessKey, rule)])))
 }
 
-/// An endpoint of `mcp_gate.json`, and the token claims of its callers.
+/// An endpoint of the shared gate fixture, and the token claims of its callers.
 private struct SharedGate {
     let app: McpApp
     let callers: ZitadelJSON
 
     init(_ server: FixtureServer, _ change: (inout ZitadelMcpEndpointOptions) -> Void = { _ in }) throws {
         app = try McpApp(server) { options, _ in change(&options) }
-        callers = try #require(try shared()["callers"])
+        callers = try #require(shared["callers"])
     }
 
     func claims(_ caller: ZitadelJSON?) throws -> ZitadelJSON? {
@@ -43,31 +146,31 @@ private struct SharedGate {
 }
 
 private func sharedEntries() throws -> FixtureServer {
-    FixtureServer(tools: ruled(try shared()["visibility"]?["entries"]))
+    FixtureServer(tools: ruled(shared["visibility"]?["entries"]))
 }
 
 @Test private func SharedVisibilityVectors() async throws {
-    try await each("mcp_gate", "visibility.lists") { one in
+    for one in visibilityLists {
         let gate = try SharedGate(try sharedEntries()) { $0.visibleToEveryone = one["visibleToEveryone"]!.bool! }
         let names = try listed(try await gate.app.request("tools/list", [:], gate.claims(one["caller"])))
-        #expect(names == one["names"]!.strings!.sorted(), "\(one.text())")
+        #expect(names == one["names"]!.strings!.sorted(), "\(one.value.text())")
     }
     let gate = try SharedGate(try sharedEntries()) { $0.visibleToEveryone = true }
-    try await each("mcp_gate", "visibility.calls") { one in
+    for one in visibilityCalls {
         let status = try await gate.call(one["caller"], one["tool"])
-        #expect(status == one["status"]?.int, "\(one.text())")
+        #expect(status == one["status"]?.int, "\(one.value.text())")
     }
 }
 
 @Test private func SharedMalformedVisibilityIsRefused() async throws {
-    try await each("mcp_gate", "visibility.malformed") { one in
-        let gate = try SharedGate(FixtureServer(tools: [broken("broken", one)]))
-        #expect(try await gate.call("ada", "broken") == 500, "\(one.text())")
+    for one in visibilityMalformed {
+        let gate = try SharedGate(FixtureServer(tools: [broken("broken", one.value)]))
+        #expect(try await gate.call("ada", "broken") == 500, "\(one.value.text())")
     }
 }
 
 @Test private func SharedPolicyVisibilityVectors() async throws {
-    let policy = try #require(try shared()["policy"])
+    let policy = try #require(shared["policy"])
     var server = FixtureServer()
     for (name, one) in try #require(policy["entries"]?.object) {
         var meta = ZitadelJSONObject()
@@ -77,17 +180,17 @@ private func sharedEntries() throws -> FixtureServer {
         }
         server.tools.append(.init(name: name, meta: .object(meta)))
     }
-    try await each("mcp_gate", "policy.anonymousLists") { one in
+    for one in policyAnonymousLists {
         let pdp = Pdp()
         let gate = try SharedGate(server) {
             $0.decider = pdp
             $0.visibleToEveryone = one["visibleToEveryone"]!.bool!
         }
         let names = try listed(try await gate.app.request("tools/list"))
-        #expect(names == one["names"]!.strings!.sorted(), "\(one.text())")
-        try await each("mcp_gate", "policy.anonymousCalls") { call in
+        #expect(names == one["names"]!.strings!.sorted(), "\(one.value.text())")
+        for call in policyAnonymousCalls {
             let status = try await gate.call(nil, call["name"])
-            #expect(status == call["status"]?.int, "\(call.text())")
+            #expect(status == call["status"]?.int, "\(call.value.text())")
         }
         #expect(pdp.asked.isEmpty)
     }

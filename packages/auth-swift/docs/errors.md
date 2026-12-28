@@ -33,4 +33,4 @@ do {
 | `try_again` | Another process is busy with the same work |
 | `webhook_invalid` | The webhook call is wrong, old, or repeated |
 
-The codes and statuses are those of `auth-testdata/vectors/errors.json`. `ZitadelServices(observer:)` receives an event for each step that you can record; `ZitadelAttributes` holds the span and attribute names of the other libraries.
+The codes and statuses are those that the error tests in `Tests/ZitadelAuthTests/Failure/FailureTests.swift` check. `ZitadelServices(observer:)` receives an event for each step that you can record; `ZitadelAttributes` holds the span and attribute names of the other libraries.

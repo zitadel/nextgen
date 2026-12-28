@@ -19,6 +19,54 @@ private final class Held<T>: @unchecked Sendable {
 
 private typealias Answer = @Sendable () async -> ZitadelHttpResponse
 
+private let appClientCases: [Vector] = [
+    Vector(
+        id: "the listed origin",
+        value: ["listed": ["https://mcp.example.com"], "server": "https://mcp.example.com/mcp", "used": true]),
+    Vector(
+        id: "a trailing slash",
+        value: ["listed": ["https://mcp.example.com/"], "server": "https://mcp.example.com/mcp", "used": true]),
+    Vector(
+        id: "the default port",
+        value: ["listed": ["https://mcp.example.com:443"], "server": "https://mcp.example.com/mcp", "used": true]),
+    Vector(
+        id: "another letter case",
+        value: ["listed": ["https://MCP.example.com"], "server": "https://mcp.example.com/mcp", "used": true]),
+    Vector(
+        id: "a local server",
+        value: ["listed": ["http://localhost:3000"], "server": "http://localhost:3000/mcp", "used": true]),
+    Vector(id: "an empty list", value: ["listed": [], "server": "https://mcp.example.com/mcp", "used": false]),
+    Vector(
+        id: "another host",
+        value: ["listed": ["https://mcp.example.com"], "server": "https://other.example.com/mcp", "used": false]),
+    Vector(
+        id: "a subdomain",
+        value: ["listed": ["https://example.com"], "server": "https://mcp.example.com/mcp", "used": false]),
+    Vector(
+        id: "a longer host",
+        value: [
+            "listed": ["https://mcp.example.com"], "server": "https://mcp.example.com.other.test/mcp", "used": false,
+        ]),
+    Vector(
+        id: "another port",
+        value: ["listed": ["https://mcp.example.com"], "server": "https://mcp.example.com:8443/mcp", "used": false]),
+    Vector(
+        id: "another scheme",
+        value: ["listed": ["https://localhost:3000"], "server": "http://localhost:3000/mcp", "used": false]),
+]
+
+private let appClientRefusedCases: [Vector] = [
+    Vector(id: "empty", value: ""),
+    Vector(id: "bare host", value: "mcp.example.com"),
+    Vector(id: "http", value: "http://mcp.example.com"),
+    Vector(id: "ftp", value: "ftp://mcp.example.com"),
+    Vector(id: "path", value: "https://mcp.example.com/mcp"),
+    Vector(id: "query", value: "https://mcp.example.com?a=1"),
+    Vector(id: "fragment", value: "https://mcp.example.com#a"),
+    Vector(id: "user info", value: "https://user@mcp.example.com"),
+    Vector(id: "wildcard", value: "https://*.example.com"),
+]
+
 private func json(_ value: ZitadelJSON) -> ZitadelHttpResponse {
     var headers = ZitadelHeaders()
     headers.set("content-type", "application/json")
@@ -458,7 +506,7 @@ private final class Warned: @unchecked Sendable {
                 store: ZitadelMemoryTokenStore(clock: issuer.clock), appClientServers: listed))
     }
 
-    @Test(arguments: cases("app_client", "cases"))
+    @Test(arguments: appClientCases)
     func usesTheOwnClientOnlyForAListedServer(_ one: Vector) async throws {
         let listed = one["listed"]?.strings ?? []
         let url = one["server"]?.string ?? ""
@@ -467,13 +515,11 @@ private final class Warned: @unchecked Sendable {
         let error = await refusal { _ = try await client.connect(try ZitadelResourceUrl(url), owner: "ada") }
         #expect(error?.code == (used ? .loginRequired : .serverRefused))
         if used { #expect(ZitadelURL(error?.loginURL ?? "")?.queryValue("client_id") == "client-1") }
-        try one.ran()
     }
 
-    @Test(arguments: cases("app_client", "refused"))
+    @Test(arguments: appClientRefusedCases)
     func refusesTheEntry(_ one: Vector) async throws {
         let error = await refusal { _ = try client([one.value.string ?? ""], server) }
         #expect(error?.field == "appClientServers")
-        try one.ran()
     }
 }

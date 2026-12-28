@@ -254,15 +254,171 @@ private func signedWith(_ names: [String], _ headers: [String: String]) async th
     }
 }
 
-@Test(arguments: cases("http_signature", "cases"))
+private let httpSignatureKeys: ZitadelJSON = [
+    "keys": [
+        [
+            "use": "sig", "kty": "EC", "kid": "ec-1", "crv": "P-256", "alg": "ES256",
+            "x": "DB39wf8werXn6Yahl3T5FmjUe6EJwF3y628cx3TqfOM", "y": "sSIig7XdNunVc1l-ok3zhfTzWg5gr-Uvl4qnP-PBOzM",
+        ],
+        [
+            "use": "sig", "kty": "EC", "x": "8rHJfdSBB109vCgKUOzhMbeH2cc-SOSbe7bYav5sado",
+            "y": "5fcybzsB2qexlD8cnNO1en6lgMYWhXswgwun5dPOwBo", "crv": "P-256", "kid": "ec-2", "alg": "ES256",
+        ],
+    ]
+]
+
+private let httpSignatureCases: [Vector] = [
+    Vector(
+        id: "get",
+        value: [
+            "method": "GET",
+            "url": "https://shop.example.com/orders?page=2",
+            "headers": [
+                "Signature":
+                    "sig1=:QvUL3oseRBLBrYYnqAwD2APbCQGMpZp90XRZYOejBMfitrsuGhl7pgrqpa5keYHUqffkiFYRR9ed5BwnvlfXrg==:",
+                "Signature-Input":
+                    "sig1=(\"@method\" \"@authority\" \"@path\" \"@query\");created=1800000000;keyid=\"ec-1\";alg=\"ecdsa-p256-sha256\";tag=\"agent\"",
+            ],
+            "valid": true,
+        ]
+    ),
+    Vector(
+        id: "post with body",
+        value: [
+            "method": "POST",
+            "url": "https://shop.example.com/orders",
+            "headers": [
+                "Content-Digest": "sha-256=:AVq9f1zFei3ZS3WQ8ErYCEJzkF7jPsXOvq5iJ2qX+GI=:",
+                "Signature":
+                    "sig1=:QlCCO4sLh37U2ejEXHejgH7b/FjqRj+uesJlUd06znblhryM6LAsSi0dmec3du07XA/Go0E/EcUIt1vdXxFruw==:",
+                "Signature-Input":
+                    "sig1=(\"@method\" \"@authority\" \"@path\" \"@query\" \"content-digest\");created=1800000000;keyid=\"ec-1\";alg=\"ecdsa-p256-sha256\";tag=\"agent\"",
+            ],
+            "body": "{\"a\":1}",
+            "valid": true,
+        ]
+    ),
+    Vector(
+        id: "other method",
+        value: [
+            "method": "DELETE",
+            "url": "https://shop.example.com/orders?page=2",
+            "headers": [
+                "Signature":
+                    "sig1=:QvUL3oseRBLBrYYnqAwD2APbCQGMpZp90XRZYOejBMfitrsuGhl7pgrqpa5keYHUqffkiFYRR9ed5BwnvlfXrg==:",
+                "Signature-Input":
+                    "sig1=(\"@method\" \"@authority\" \"@path\" \"@query\");created=1800000000;keyid=\"ec-1\";alg=\"ecdsa-p256-sha256\";tag=\"agent\"",
+            ],
+            "valid": false,
+        ]
+    ),
+    Vector(
+        id: "other host",
+        value: [
+            "method": "GET",
+            "url": "https://evil.example.com/orders?page=2",
+            "headers": [
+                "Signature":
+                    "sig1=:QvUL3oseRBLBrYYnqAwD2APbCQGMpZp90XRZYOejBMfitrsuGhl7pgrqpa5keYHUqffkiFYRR9ed5BwnvlfXrg==:",
+                "Signature-Input":
+                    "sig1=(\"@method\" \"@authority\" \"@path\" \"@query\");created=1800000000;keyid=\"ec-1\";alg=\"ecdsa-p256-sha256\";tag=\"agent\"",
+            ],
+            "valid": false,
+        ]
+    ),
+    Vector(
+        id: "other query",
+        value: [
+            "method": "GET",
+            "url": "https://shop.example.com/orders?page=3",
+            "headers": [
+                "Signature":
+                    "sig1=:QvUL3oseRBLBrYYnqAwD2APbCQGMpZp90XRZYOejBMfitrsuGhl7pgrqpa5keYHUqffkiFYRR9ed5BwnvlfXrg==:",
+                "Signature-Input":
+                    "sig1=(\"@method\" \"@authority\" \"@path\" \"@query\");created=1800000000;keyid=\"ec-1\";alg=\"ecdsa-p256-sha256\";tag=\"agent\"",
+            ],
+            "valid": false,
+        ]
+    ),
+    Vector(
+        id: "changed body",
+        value: [
+            "method": "POST",
+            "url": "https://shop.example.com/orders",
+            "headers": [
+                "Content-Digest": "sha-256=:AVq9f1zFei3ZS3WQ8ErYCEJzkF7jPsXOvq5iJ2qX+GI=:",
+                "Signature":
+                    "sig1=:QlCCO4sLh37U2ejEXHejgH7b/FjqRj+uesJlUd06znblhryM6LAsSi0dmec3du07XA/Go0E/EcUIt1vdXxFruw==:",
+                "Signature-Input":
+                    "sig1=(\"@method\" \"@authority\" \"@path\" \"@query\" \"content-digest\");created=1800000000;keyid=\"ec-1\";alg=\"ecdsa-p256-sha256\";tag=\"agent\"",
+            ],
+            "body": "{\"a\":2}",
+            "valid": false,
+        ]
+    ),
+    Vector(
+        id: "no signature",
+        value: [
+            "method": "GET",
+            "url": "https://shop.example.com/orders?page=2",
+            "headers": [
+                "Signature-Input":
+                    "sig1=(\"@method\" \"@authority\" \"@path\" \"@query\");created=1800000000;keyid=\"ec-1\";alg=\"ecdsa-p256-sha256\";tag=\"agent\""
+            ],
+            "valid": false,
+        ]
+    ),
+    Vector(
+        id: "expires later",
+        value: [
+            "method": "GET",
+            "url": "https://shop.example.com/orders?page=2",
+            "headers": [
+                "Signature":
+                    "sig1=:NIuier8NMAEIcB5g7lS0ybHpMP/p5mmURFTn3nbAcPhoBadAK9SURd8np1nyNJGCaywdRBc5asJDP44BlX8oZw==:",
+                "Signature-Input":
+                    "sig1=(\"@method\" \"@authority\" \"@path\" \"@query\");created=1800000000;expires=1800000030;keyid=\"ec-2\";alg=\"ecdsa-p256-sha256\";tag=\"agent\"",
+            ],
+            "valid": true,
+        ]
+    ),
+    Vector(
+        id: "expired by its own parameter",
+        value: [
+            "method": "GET",
+            "url": "https://shop.example.com/orders?page=2",
+            "headers": [
+                "Signature":
+                    "sig1=:PuN6Qqhx9SY2z1F6HXxvhSOn99zH/MdtSN1dXRB3bIok+Xb7PLz89mS8Yu2fJKF4FNinowYS38IbjKrIcfTbkA==:",
+                "Signature-Input":
+                    "sig1=(\"@method\" \"@authority\" \"@path\" \"@query\");created=1800000000;expires=1799999970;keyid=\"ec-2\";alg=\"ecdsa-p256-sha256\";tag=\"agent\"",
+            ],
+            "valid": false,
+        ]
+    ),
+    Vector(
+        id: "expires that is not a number",
+        value: [
+            "method": "GET",
+            "url": "https://shop.example.com/orders?page=2",
+            "headers": [
+                "Signature":
+                    "sig1=:shWqhSc0ukRtJShx7Tm5CKz7cBsGLvXrNcSvwW+/NkfscMj8rOw5d5aZJvOyenNiC66DuHXzjZoA9wruET/SmQ==:",
+                "Signature-Input":
+                    "sig1=(\"@method\" \"@authority\" \"@path\" \"@query\");created=1800000000;expires=soon;keyid=\"ec-2\";alg=\"ecdsa-p256-sha256\";tag=\"agent\"",
+            ],
+            "valid": false,
+        ]
+    ),
+]
+
+@Test(arguments: httpSignatureCases)
 private func SignatureVectors(_ one: Vector) async throws {
-    let file = try vectors("http_signature")
     let checker = try ZitadelHttpSignatureChecker(
-        keys: publicKeys(file["jwks"]), clock: clockAt(file["now"]),
-        maxAgeSeconds: try #require(file["maxAgeSeconds"]?.int))
+        keys: publicKeys(httpSignatureKeys), clock: clockAt(1800000000),
+        maxAgeSeconds: 60)
     let request = ZitadelHttpRequest(
         method: try #require(one["method"]?.string), url: try #require(one["url"]?.string),
         headers: headers(one["headers"]), body: Data((one["body"]?.string ?? "").utf8))
     #expect((await code(checker, request) == nil) == one["valid"]?.bool)
-    try one.ran()
 }

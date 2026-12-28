@@ -151,16 +151,81 @@ private struct Opens: ZitadelDecrypter {
     }
 }
 
-@Test(arguments: cases("webhook", "cases"))
+private let webhookCases: [Vector] = [
+    Vector(
+        id: "valid",
+        value: [
+            "name": "valid",
+            "header": "t=1800000000,v1=ce2f1c5f4ad44a903aaf5a13abdb0fa443ae592ddc938f60a615da213dedd1a3",
+            "body": "{\"event\":\"user.created\"}",
+            "valid": true,
+        ]),
+    Vector(
+        id: "second signature matches",
+        value: [
+            "name": "second signature matches",
+            "header": "t=1800000000,v1=00,v1=ce2f1c5f4ad44a903aaf5a13abdb0fa443ae592ddc938f60a615da213dedd1a3",
+            "body": "{\"event\":\"user.created\"}",
+            "valid": true,
+        ]),
+    Vector(
+        id: "changed body",
+        value: [
+            "name": "changed body",
+            "header": "t=1800000000,v1=ce2f1c5f4ad44a903aaf5a13abdb0fa443ae592ddc938f60a615da213dedd1a3",
+            "body": "{\"event\":\"user.created\"} ",
+            "valid": false,
+        ]),
+    Vector(
+        id: "old",
+        value: [
+            "name": "old",
+            "header": "t=1799999699,v1=579a357686e0a21dc7339e2f8b8c90a405127fda915de0b72ef6202b51ca2aea",
+            "body": "{\"event\":\"user.created\"}",
+            "valid": false,
+        ]),
+    Vector(
+        id: "future",
+        value: [
+            "name": "future",
+            "header": "t=1800000301,v1=0309d909d848bec6902b7135f2372c751e5dbecc5e3a971fc27a8f6143dbbc67",
+            "body": "{\"event\":\"user.created\"}",
+            "valid": false,
+        ]),
+    Vector(
+        id: "no time",
+        value: [
+            "name": "no time",
+            "header": "v1=ce2f1c5f4ad44a903aaf5a13abdb0fa443ae592ddc938f60a615da213dedd1a3",
+            "body": "{\"event\":\"user.created\"}",
+            "valid": false,
+        ]),
+    Vector(
+        id: "no signature",
+        value: [
+            "name": "no signature",
+            "header": "t=1800000000",
+            "body": "{\"event\":\"user.created\"}",
+            "valid": false,
+        ]),
+    Vector(
+        id: "not JSON",
+        value: [
+            "name": "not JSON",
+            "header": "t=1800000000,v1=adc4ba224346f38053231b23e084113196a32df10ad1bca69b8a664b1b2aeae5",
+            "body": "x",
+            "valid": false,
+        ]),
+]
+
+@Test(arguments: webhookCases)
 private func WebhookVectors(_ one: Vector) async throws {
-    let file = try vectors("webhook")
     let verifier = try ZitadelWebhookVerifier(
-        try ZitadelSecret(try #require(file["secret"]?.string)), clock: clockAt(file["now"]),
-        toleranceSeconds: try #require(file["toleranceSeconds"]?.int))
+        try ZitadelSecret("0123456789abcdef0123456789abcdef"), clock: clockAt(1800000000),
+        toleranceSeconds: 300)
     var head = ZitadelHeaders()
-    head.set(try #require(file["headerName"]?.string), try #require(one["header"]?.string))
+    head.set("ZITADEL-Signature", try #require(one["header"]?.string))
     let call = ZitadelHttpRequest(
         method: "POST", url: hook, headers: head, body: Data(try #require(one["body"]?.string).utf8))
     #expect((await code(verifier, call) == nil) == one["valid"]?.bool)
-    try one.ran()
 }

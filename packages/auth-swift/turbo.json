@@ -34,19 +34,12 @@
       "command": ["sh", "-c", "swift build && swift build --package-path vapor-adapter && swift build --package-path hummingbird-adapter && swift build --package-path mcp-adapter && swift build --package-path examples/mcp && swift build --package-path examples && swift build --build-tests --package-path spec"]
     },
     "test": {
-      "outputs": ["test-output/vectors.txt"],
-      "command": ["node", "../auth-testdata/record.mjs", "swift", "test"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/auth-testdata/**"]
+      "outputs": [],
+      "command": ["swift", "test"]
     },
     "spec": {
       "outputs": [],
-      "command": ["swift", "test", "--package-path", "spec"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/auth-testdata/**"]
-    },
-    "parity": {
-      "outputs": [],
-      "command": ["swift", "test", "--filter", "Parity"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/auth-testdata/**"]
+      "command": ["swift", "test", "--package-path", "spec"]
     }
   }
 }

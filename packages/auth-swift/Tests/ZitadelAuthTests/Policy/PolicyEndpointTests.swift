@@ -17,11 +17,517 @@ private func entries(_ value: ZitadelJSON?) -> [FixtureServer.Entry] {
     (value?.object ?? ZitadelJSONObject()).map { FixtureServer.Entry(name: $0.0, meta: access($0.1)) }
 }
 
+private let shared: ZitadelJSON = [
+    "callers": [
+        "ada": ["team": "acme", "roles": [], "scopes": []],
+        "boss": ["team": "acme", "roles": ["admin"], "scopes": ["todos:delete"]],
+    ],
+    "visibility": [
+        "entries": [
+            "open": ["public": true],
+            "plain": .null,
+            "admin": ["roles": ["admin"]],
+            "admin_shown": ["roles": ["admin"], "visibleToEveryone": true],
+            "admin_hidden": ["roles": ["admin"], "visibleToEveryone": false],
+            "team_shown": ["team": ["required": true], "visibleToEveryone": true],
+            "scoped": ["scopes": ["todos:delete"]],
+            "plain_shown": ["visibleToEveryone": true],
+        ]
+    ],
+    "noAnonymousListing": ["method": "tools/list", "status": 401],
+    "uris": [
+        "resources": [
+            "https://tools.example/secret": ["roles": ["admin"]],
+            "note://vault/secret": ["roles": ["admin"]],
+            "file:///docs/admin": ["roles": ["admin"]],
+            "http://tools.example/plain": ["roles": ["admin"]],
+            "https://[::1]/secret": ["roles": ["admin"]],
+            "doc://list": .null,
+        ],
+        "templates": ["doc://{+path}", "https://{+rest}", "http://{+rest}", "note://{+rest}", "file://{+rest}"],
+    ],
+]
+
+private let uriCases: [Vector] = [
+    Vector(id: "doc://a%20b", value: ["caller": "ada", "uri": "doc://a%20b", "status": 200]),
+    Vector(id: "doc://a%3Ab", value: ["caller": "ada", "uri": "doc://a%3Ab", "status": 200]),
+    Vector(id: "doc://list", value: ["caller": "ada", "uri": "doc://list", "status": 200]),
+    Vector(id: "doc://list?page=2", value: ["caller": "ada", "uri": "doc://list?page=2", "status": 403]),
+    Vector(
+        id: "https://tools.example/other",
+        value: ["caller": "ada", "uri": "https://tools.example/other", "status": 200]),
+    Vector(
+        id: "https://tools.example/secret boss",
+        value: ["caller": "boss", "uri": "https://tools.example/secret", "status": 200]),
+    Vector(
+        id: "https://tools.example/secret",
+        value: ["caller": "ada", "uri": "https://tools.example/secret", "status": 403]),
+    Vector(
+        id: "https://tools.example./secret",
+        value: ["caller": "ada", "uri": "https://tools.example./secret", "status": 403]),
+    Vector(
+        id: "https://u@tools.example/secret",
+        value: ["caller": "ada", "uri": "https://u@tools.example/secret", "status": 403]),
+    Vector(
+        id: "https://tools.example:443/secret",
+        value: ["caller": "ada", "uri": "https://tools.example:443/secret", "status": 403]),
+    Vector(
+        id: "https://u@tools.example.:443/secret",
+        value: ["caller": "ada", "uri": "https://u@tools.example.:443/secret", "status": 403]),
+    Vector(
+        id: "https://tools.example:/secret",
+        value: ["caller": "ada", "uri": "https://tools.example:/secret", "status": 403]),
+    Vector(
+        id: "https://tools.example:0443/secret",
+        value: ["caller": "ada", "uri": "https://tools.example:0443/secret", "status": 403]),
+    Vector(id: "file://u@/docs/admin", value: ["caller": "ada", "uri": "file://u@/docs/admin", "status": 403]),
+    Vector(
+        id: "https://u:pw@tools.example/secret/",
+        value: ["caller": "ada", "uri": "https://u:pw@tools.example/secret/", "status": 403]),
+    Vector(
+        id: "http://tools.example:80/plain",
+        value: ["caller": "ada", "uri": "http://tools.example:80/plain", "status": 403]),
+    Vector(id: "https://[::1]:443/secret", value: ["caller": "ada", "uri": "https://[::1]:443/secret", "status": 403]),
+    Vector(
+        id: "https://tools.example:8443/secret",
+        value: ["caller": "ada", "uri": "https://tools.example:8443/secret", "status": 200]),
+    Vector(
+        id: "https://tools.example.org/secret",
+        value: ["caller": "ada", "uri": "https://tools.example.org/secret", "status": 200]),
+    Vector(id: "note://vault./secret", value: ["caller": "ada", "uri": "note://vault./secret", "status": 403]),
+    Vector(id: "note://u@vault/secret", value: ["caller": "ada", "uri": "note://u@vault/secret", "status": 403]),
+    Vector(id: "note://vault/other", value: ["caller": "ada", "uri": "note://vault/other", "status": 200]),
+]
+
+private let sessionCases: [Vector] = [
+    Vector(
+        id: "the first token claims a session without one",
+        value: [
+            "name": "the first token claims a session without one",
+            "opener": .null,
+            "requests": [
+                ["caller": .null, "method": "tools/list", "status": 200],
+                ["caller": "ada", "method": "tools/call", "status": 200],
+                ["caller": "ada", "method": "tools/list", "status": 200],
+                ["caller": "boss", "method": "tools/list", "status": 404],
+                ["caller": .null, "method": "tools/list", "status": 404],
+                ["caller": .null, "method": "tools/call", "status": 401],
+                ["caller": "ada", "method": "tools/call", "status": 200],
+            ],
+        ]),
+    Vector(
+        id: "a session opened with a token",
+        value: [
+            "name": "a session opened with a token",
+            "opener": "ada",
+            "requests": [
+                ["caller": "boss", "method": "tools/list", "status": 404],
+                ["caller": .null, "method": "tools/list", "status": 404],
+                ["caller": .null, "method": "tools/call", "status": 401],
+                ["caller": "ada", "method": "tools/list", "status": 200],
+            ],
+        ]),
+]
+
+private let streamCases: [Vector] = [
+    Vector(
+        id: "GET without an opener or a caller",
+        value: ["opener": .null, "caller": .null, "method": "GET", "status": 200]),
+    Vector(
+        id: "DELETE without an opener or a caller",
+        value: ["opener": .null, "caller": .null, "method": "DELETE", "status": 204]),
+    Vector(
+        id: "GET of a session opened by ada", value: ["opener": "ada", "caller": .null, "method": "GET", "status": 404]),
+    Vector(
+        id: "DELETE of a session opened by ada",
+        value: ["opener": "ada", "caller": .null, "method": "DELETE", "status": 404]),
+    Vector(
+        id: "DELETE of a session opened by ada by boss",
+        value: ["opener": "ada", "caller": "boss", "method": "DELETE", "status": 404]),
+]
+
+private let addressCases: [Vector] = [
+    Vector(
+        id: "https://tools.example.com:443/mcp with host tools.example.com",
+        value: [
+            "resource": "https://tools.example.com:443/mcp", "allowed": [], "host": "tools.example.com",
+            "origin": "https://tools.example.com", "status": 204,
+        ]),
+    Vector(
+        id: "https://tools.example.com/mcp with host tools.example.com:443",
+        value: [
+            "resource": "https://tools.example.com/mcp", "allowed": [], "host": "tools.example.com:443",
+            "origin": "https://tools.example.com:443", "status": 204,
+        ]),
+    Vector(
+        id: "http://localhost:80/mcp with host localhost",
+        value: [
+            "resource": "http://localhost:80/mcp", "allowed": [], "host": "localhost", "origin": "http://localhost",
+            "status": 204,
+        ]),
+    Vector(
+        id: "https://app.example.com:443 allowed",
+        value: [
+            "resource": "https://tools.example.com/mcp", "allowed": ["https://app.example.com:443"],
+            "host": "tools.example.com", "origin": "https://app.example.com", "status": 204,
+        ]),
+    Vector(
+        id: "http://app.example.com allowed",
+        value: [
+            "resource": "https://tools.example.com/mcp", "allowed": ["http://app.example.com"],
+            "host": "tools.example.com", "origin": "http://app.example.com:80", "status": 204,
+        ]),
+    Vector(
+        id: "https://app.example.com:8443 allowed",
+        value: [
+            "resource": "https://tools.example.com/mcp", "allowed": ["https://app.example.com:8443"],
+            "host": "tools.example.com", "origin": "https://app.example.com", "status": 403,
+        ]),
+    Vector(
+        id: "https://tools.example.com:443/mcp with host other.example.com",
+        value: [
+            "resource": "https://tools.example.com:443/mcp", "allowed": [], "host": "other.example.com",
+            "origin": "https://tools.example.com", "status": 421,
+        ]),
+]
+
+private let mcpCases: [Vector] = [
+    Vector(
+        id: "list without a token",
+        value: [
+            "name": "list without a token", "caller": .null, "status": 200,
+            "body": ["jsonrpc": "2.0", "id": 1, "method": "tools/list"], "contains": "open",
+        ]),
+    Vector(
+        id: "public without a token",
+        value: [
+            "name": "public without a token", "caller": .null, "status": 200,
+            "body": ["jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": ["name": "open", "arguments": [:]]],
+        ]),
+    Vector(
+        id: "no token",
+        value: [
+            "name": "no token", "caller": .null, "status": 401,
+            "body": [
+                "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": ["name": "plain", "arguments": [:]],
+            ],
+            "contains": "resource_metadata",
+        ]),
+    Vector(
+        id: "unknown tool without a token",
+        value: [
+            "name": "unknown tool without a token", "caller": .null, "status": 401,
+            "body": ["jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": ["name": "nope", "arguments": [:]]],
+        ]),
+    Vector(
+        id: "token",
+        value: [
+            "name": "token", "caller": "ada", "status": 200,
+            "body": [
+                "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": ["name": "plain", "arguments": [:]],
+            ],
+        ]),
+    Vector(
+        id: "no role",
+        value: [
+            "name": "no role", "caller": "ada", "status": 403,
+            "body": [
+                "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": ["name": "admin", "arguments": [:]],
+            ],
+        ]),
+    Vector(
+        id: "role",
+        value: [
+            "name": "role", "caller": "boss", "status": 200,
+            "body": [
+                "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": ["name": "admin", "arguments": [:]],
+            ],
+        ]),
+    Vector(
+        id: "no scope",
+        value: [
+            "name": "no scope", "caller": "ada", "status": 403,
+            "body": [
+                "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": ["name": "scoped", "arguments": [:]],
+            ],
+            "contains": "insufficient_scope",
+        ]),
+    Vector(
+        id: "scope",
+        value: [
+            "name": "scope", "caller": "boss", "status": 200,
+            "body": [
+                "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": ["name": "scoped", "arguments": [:]],
+            ],
+        ]),
+    Vector(
+        id: "weak login",
+        value: [
+            "name": "weak login", "caller": "ada", "status": 401,
+            "body": [
+                "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": ["name": "strong", "arguments": [:]],
+            ],
+            "contains": "insufficient_user_authentication",
+        ]),
+    Vector(
+        id: "strong login",
+        value: [
+            "name": "strong login", "caller": "boss", "status": 200,
+            "body": [
+                "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": ["name": "strong", "arguments": [:]],
+            ],
+        ]),
+    Vector(
+        id: "own team",
+        value: [
+            "name": "own team", "caller": "ada", "status": 200,
+            "body": [
+                "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                "params": ["name": "team", "arguments": ["team_id": "acme"]],
+            ],
+        ]),
+    Vector(
+        id: "other team",
+        value: [
+            "name": "other team", "caller": "ada", "status": 403,
+            "body": [
+                "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                "params": ["name": "team", "arguments": ["team_id": "evil"]],
+            ],
+        ]),
+    Vector(
+        id: "unknown tool",
+        value: [
+            "name": "unknown tool", "caller": "ada", "status": 403,
+            "body": ["jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": ["name": "nope", "arguments": [:]]],
+        ]),
+    Vector(
+        id: "unknown resource subscription",
+        value: [
+            "name": "unknown resource subscription", "caller": "ada", "status": 403,
+            "body": [
+                "jsonrpc": "2.0", "id": 1, "method": "subscriptions/listen",
+                "params": ["notifications": ["resourceSubscriptions": ["todo://x"]]],
+            ],
+        ]),
+    Vector(
+        id: "unknown completion reference",
+        value: [
+            "name": "unknown completion reference", "caller": "ada", "status": 403,
+            "body": [
+                "jsonrpc": "2.0", "id": 1, "method": "completion/complete", "params": ["ref": ["type": "ref/other"]],
+            ],
+        ]),
+    Vector(
+        id: "subscribe to unknown resource",
+        value: [
+            "name": "subscribe to unknown resource", "caller": "ada", "status": 403,
+            "body": ["jsonrpc": "2.0", "id": 1, "method": "resources/subscribe", "params": ["uri": "todo://x"]],
+        ]),
+    Vector(
+        id: "broken rule",
+        value: [
+            "name": "broken rule", "caller": "ada", "status": 500,
+            "body": [
+                "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": ["name": "broken", "arguments": [:]],
+            ],
+        ]),
+    Vector(
+        id: "repeated key",
+        value: [
+            "name": "repeated key", "caller": "boss", "status": 400,
+            "request": #"{"jsonrpc":"2.0","id":1,"method":"ping","method":"tools/call"}"#,
+        ]),
+    Vector(
+        id: "key in another case",
+        value: [
+            "name": "key in another case", "caller": "boss", "status": 400,
+            "request": #"{"jsonrpc":"2.0","id":1,"Method":"tools/call"}"#,
+        ]),
+    Vector(
+        id: "name in another case",
+        value: [
+            "name": "name in another case", "caller": "boss", "status": 400,
+            "request": #"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"NAME":"admin"}}"#,
+        ]),
+    Vector(
+        id: "batch",
+        value: [
+            "name": "batch", "caller": "boss", "status": 400,
+            "request": #"[{"jsonrpc":"2.0","id":1,"method":"ping"}]"#,
+        ]),
+    Vector(
+        id: "resources/subscribe on a protected resource",
+        value: [
+            "name": "resources/subscribe on a protected resource", "caller": "ada",
+            "body": ["jsonrpc": "2.0", "id": 1, "method": "resources/subscribe", "params": ["uri": "todo://secret"]],
+            "status": 403,
+        ]),
+    Vector(
+        id: "resources/unsubscribe on a protected resource",
+        value: [
+            "name": "resources/unsubscribe on a protected resource", "caller": "ada",
+            "body": ["jsonrpc": "2.0", "id": 1, "method": "resources/unsubscribe", "params": ["uri": "todo://secret"]],
+            "status": 403,
+        ]),
+    Vector(
+        id: "resources/read on a protected resource",
+        value: [
+            "name": "resources/read on a protected resource", "caller": "ada",
+            "body": ["jsonrpc": "2.0", "id": 1, "method": "resources/read", "params": ["uri": "todo://secret"]],
+            "status": 403,
+        ]),
+    Vector(
+        id: "completion on a protected prompt",
+        value: [
+            "name": "completion on a protected prompt", "caller": "ada",
+            "body": [
+                "jsonrpc": "2.0", "id": 1, "method": "completion/complete",
+                "params": ["ref": ["type": "ref/prompt", "name": "audit"], "argument": ["name": "a", "value": ""]],
+            ],
+            "status": 403,
+        ]),
+    Vector(
+        id: "protected prompt",
+        value: [
+            "name": "protected prompt", "caller": "ada",
+            "body": ["jsonrpc": "2.0", "id": 1, "method": "prompts/get", "params": ["name": "audit"]],
+            "status": 403,
+        ]),
+    Vector(
+        id: "protected prompt with the role",
+        value: [
+            "name": "protected prompt with the role", "caller": "boss",
+            "body": ["jsonrpc": "2.0", "id": 1, "method": "prompts/get", "params": ["name": "audit"]],
+            "status": 200,
+        ]),
+    Vector(
+        id: "invalid UTF-8",
+        value: [
+            "name": "invalid UTF-8", "caller": "boss",
+            "requestBase64":
+                "eyJqc29ucnBjIjoiMi4wIiwiaWQiOjEsIm1ldGhvZCI6InRvb2xzL2NhbGwiLCJwYXJhbXMiOnsibmFtZSI6ImFkbf9pbiJ9fQ==",
+            "status": 400,
+        ]),
+    Vector(
+        id: "completion on a protected resource template",
+        value: [
+            "name": "completion on a protected resource template", "caller": "ada", "status": 403,
+            "body": [
+                "jsonrpc": "2.0", "id": 1, "method": "completion/complete",
+                "params": [
+                    "ref": ["type": "ref/resource", "uri": "todo://item/{id}"],
+                    "argument": ["name": "id", "value": "1"],
+                ],
+            ],
+        ]),
+    Vector(
+        id: "read of a protected resource template",
+        value: [
+            "name": "read of a protected resource template", "caller": "ada", "status": 403,
+            "body": ["jsonrpc": "2.0", "id": 1, "method": "resources/read", "params": ["uri": "todo://item/7"]],
+        ]),
+    Vector(
+        id: "a template serves another address",
+        value: [
+            "name": "a template serves another address", "caller": "ada", "status": 200,
+            "body": ["jsonrpc": "2.0", "id": 1, "method": "resources/read", "params": ["uri": "doc://public"]],
+        ]),
+    Vector(
+        id: "the static resource with the role",
+        value: [
+            "name": "the static resource with the role", "caller": "boss", "status": 200,
+            "body": ["jsonrpc": "2.0", "id": 1, "method": "resources/read", "params": ["uri": "doc://secret"]],
+        ]),
+    Vector(
+        id: "another spelling of a static resource: doc://secret/",
+        value: [
+            "name": "another spelling of a static resource: doc://secret/", "caller": "ada", "status": 403,
+            "body": ["jsonrpc": "2.0", "id": 1, "method": "resources/read", "params": ["uri": "doc://secret/"]],
+        ]),
+    Vector(
+        id: "another spelling of a static resource: doc://secret?x=1",
+        value: [
+            "name": "another spelling of a static resource: doc://secret?x=1", "caller": "ada", "status": 403,
+            "body": ["jsonrpc": "2.0", "id": 1, "method": "resources/read", "params": ["uri": "doc://secret?x=1"]],
+        ]),
+    Vector(
+        id: "another spelling of a static resource: doc://./secret",
+        value: [
+            "name": "another spelling of a static resource: doc://./secret", "caller": "ada", "status": 403,
+            "body": ["jsonrpc": "2.0", "id": 1, "method": "resources/read", "params": ["uri": "doc://./secret"]],
+        ]),
+    Vector(
+        id: "another spelling of a static resource: doc://../secret",
+        value: [
+            "name": "another spelling of a static resource: doc://../secret", "caller": "ada", "status": 403,
+            "body": ["jsonrpc": "2.0", "id": 1, "method": "resources/read", "params": ["uri": "doc://../secret"]],
+        ]),
+    Vector(
+        id: "another spelling of a static resource: doc:///secret",
+        value: [
+            "name": "another spelling of a static resource: doc:///secret", "caller": "ada", "status": 403,
+            "body": ["jsonrpc": "2.0", "id": 1, "method": "resources/read", "params": ["uri": "doc:///secret"]],
+        ]),
+    Vector(
+        id: "another spelling of a static resource: doc:/secret",
+        value: [
+            "name": "another spelling of a static resource: doc:/secret", "caller": "ada", "status": 403,
+            "body": ["jsonrpc": "2.0", "id": 1, "method": "resources/read", "params": ["uri": "doc:/secret"]],
+        ]),
+    Vector(
+        id: "another spelling of a static resource: doc:secret",
+        value: [
+            "name": "another spelling of a static resource: doc:secret", "caller": "ada", "status": 403,
+            "body": ["jsonrpc": "2.0", "id": 1, "method": "resources/read", "params": ["uri": "doc:secret"]],
+        ]),
+    Vector(
+        id: "another spelling of a static resource: doc://%2E/secret",
+        value: [
+            "name": "another spelling of a static resource: doc://%2E/secret", "caller": "ada", "status": 403,
+            "body": ["jsonrpc": "2.0", "id": 1, "method": "resources/read", "params": ["uri": "doc://%2E/secret"]],
+        ]),
+]
+
 @Test private func MCPVectors() async throws {
-    let file = try vectors("mcp")
+    let file: ZitadelJSON = [
+        "rules": [
+            "open": ["public": true],
+            "plain": .null,
+            "admin": ["roles": ["admin", "owner"]],
+            "scoped": ["scopes": ["todos:delete"]],
+            "strong": ["login": ["mfa": true]],
+            "team": ["team": ["argument": "team_id"]],
+            "broken": ["public": "yes"],
+        ],
+        "callers": [
+            "ada": ["team": "acme", "roles": [], "scopes": [], "mfa": false],
+            "boss": ["team": "acme", "roles": ["owner"], "scopes": ["todos:delete"], "mfa": true],
+        ],
+        "resources": [
+            "doc://secret": ["roles": ["owner"]],
+            "todo://secret": ["roles": ["owner"]],
+        ],
+        "prompts": ["audit": ["roles": ["owner"]]],
+        "resourceTemplates": [
+            "doc://{+path}": [:],
+            "todo://item/{id}": ["roles": ["owner"]],
+        ],
+    ]
+    let malformedRules: [ZitadelJSON] = [
+        ["rols": ["a"]],
+        ["public": "false"],
+        ["roles": [""]],
+        ["login": ["maxAgeSeconds": 0]],
+        ["callers": []],
+        ["callers": ["robot"]],
+        ["public": true, "roles": ["a"]],
+        "public",
+        .null,
+    ]
     var server = FixtureServer()
     server.tools = entries(file["rules"])
-    for (index, rule) in try list(file["malformedRules"]).enumerated() {
+    for (index, rule) in malformedRules.enumerated() {
         server.tools.append(.init(name: "malformed\(index)", meta: broken(rule)))
     }
     server.resources = entries(file["resources"])
@@ -30,7 +536,7 @@ private func entries(_ value: ZitadelJSON?) -> [FixtureServer.Entry] {
         server.templates.append(.init(name: uri, meta: rule.object?.keys.isEmpty == true ? nil : access(rule)))
     }
     let gate = try McpGate(server, callers: try #require(file["callers"]))
-    try await each("mcp", "cases") { one in
+    for one in mcpCases {
         let body: Data
         if let encoded = one["requestBase64"]?.string {
             body = try #require(Data(base64Encoded: encoded))
@@ -43,7 +549,7 @@ private func entries(_ value: ZitadelJSON?) -> [FixtureServer.Entry] {
         if let part = one["contains"]?.string { #expect(answer.contains(part), "\(one["name"]!.text())") }
     }
     var index = 0
-    try await each("mcp", "malformedRules") { _ in
+    for _ in malformedRules {
         var params = ZitadelJSONObject([("name", .string("malformed\(index)"))])
         params["arguments"] = .object(ZitadelJSONObject())
         let status = try await gate.call("boss", "tools/call", params).status
@@ -51,8 +557,6 @@ private func entries(_ value: ZitadelJSON?) -> [FixtureServer.Entry] {
         index += 1
     }
 }
-
-private func shared() throws -> ZitadelJSON { try vectors("mcp_gate") }
 
 /// A gate that also takes the tokens of the client of the fake issuer.
 private func gate(
@@ -72,12 +576,12 @@ private struct Allow: ZitadelCoazEvaluator {
 }
 
 @Test private func SharedSessionVectors() async throws {
-    let file = try shared()
+    let file = shared
     let server = FixtureServer(tools: entries(file["visibility"]?["entries"]), sessionId: "s1")
-    try await each("mcp_gate", "sessions") { session in
+    for session in sessionCases {
         let built = try gate(server, file)
         _ = try await built.call(session["opener"]?.string, "tools/list")
-        for one in try list(session["requests"]) {
+        for one in try #require(session["requests"]?.array) {
             let method = one["method"]!.string!
             let status = try await built.call(
                 one["caller"]?.string, method,
@@ -90,21 +594,21 @@ private struct Allow: ZitadelCoazEvaluator {
 }
 
 @Test private func SharedURIVectors() async throws {
-    let file = try shared()
+    let file = shared
     let uris = try #require(file["uris"])
     var server = FixtureServer(resources: entries(uris["resources"]))
-    server.templates = try list(uris["templates"]).map { .init(name: $0.string!) }
+    server.templates = try #require(uris["templates"]?.array).map { .init(name: $0.string!) }
     let built = try gate(server, file)
-    try await each("mcp_gate", "uris.cases") { one in
+    for one in uriCases {
         let status = try await built.call(
             one["caller"]?.string, "resources/read", ZitadelJSONObject([("uri", one["uri"]!)])
         ).status
-        #expect(status == one["status"]?.int, "URI \(one.text())")
+        #expect(status == one["status"]?.int, "URI \(one.value.text())")
     }
 }
 
 @Test private func SharedNoAnonymousListingVectors() async throws {
-    let file = try shared()
+    let file = shared
     let one = try #require(file["noAnonymousListing"])
     let server = FixtureServer(tools: entries(file["visibility"]?["entries"]))
     for decider in [nil, Allow()] as [(any ZitadelCoazEvaluator)?] {
@@ -117,9 +621,9 @@ private struct Allow: ZitadelCoazEvaluator {
 }
 
 @Test private func SharedAddressVectors() async throws {
-    let file = try shared()
+    let file = shared
     let server = FixtureServer(tools: entries(file["visibility"]?["entries"]))
-    try await each("mcp_gate", "addresses") { one in
+    for one in addressCases {
         let resource = try ZitadelResourceUrl(one["resource"]!.string!)
         let built = try gate(server, file) {
             $0.resourceURL = resource
@@ -131,14 +635,14 @@ private struct Allow: ZitadelCoazEvaluator {
         head.set("access-control-request-method", "POST")
         let answer = await built.endpoint.fetch(
             ZitadelHttpRequest(method: "OPTIONS", url: resource.value, headers: head))
-        #expect(answer.status == one["status"]?.int, "\(one.text())")
+        #expect(answer.status == one["status"]?.int, "\(one.value.text())")
     }
 }
 
 @Test private func ACallerWithoutATokenReadsAndEndsItsSession() async throws {
-    let file = try shared()
+    let file = shared
     let server = FixtureServer(tools: entries(file["visibility"]?["entries"]), sessionId: "s1")
-    try await each("mcp_gate", "streams") { one in
+    for one in streamCases {
         let built = try gate(server, file)
         _ = try await built.call(one["opener"]?.string, "tools/list")
         var head = ZitadelHeaders()
@@ -154,7 +658,7 @@ private struct Allow: ZitadelCoazEvaluator {
         let status = await built.endpoint.fetch(
             ZitadelHttpRequest(method: one["method"]!.string!, url: mcpURL, headers: head)
         ).status
-        #expect(status == one["status"]?.int, "\(one.text())")
+        #expect(status == one["status"]?.int, "\(one.value.text())")
     }
 }
 

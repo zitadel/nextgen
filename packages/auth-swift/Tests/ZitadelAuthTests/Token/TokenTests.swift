@@ -165,7 +165,67 @@ private struct Setup {
     #expect(next.tokens.accessToken.reveal() == "fake-access-token")
 }
 
-@Test(arguments: cases("resources", "audience"))
+private let resourceAudienceCases: [Vector] = [
+    Vector(
+        id: "v4 with a project",
+        value: [
+            "name": "v4 with a project",
+            "accepted": true,
+            "aud": ["287456"],
+            "dialect": "v4",
+            "project": "287456",
+            "resource": "https://payroll.example.com",
+        ]),
+    Vector(
+        id: "v4 with a project, only the resource",
+        value: [
+            "name": "v4 with a project, only the resource",
+            "accepted": false,
+            "aud": ["https://payroll.example.com"],
+            "dialect": "v4",
+            "project": "287456",
+            "resource": "https://payroll.example.com",
+        ]),
+    Vector(
+        id: "v4 without a project",
+        value: [
+            "name": "v4 without a project",
+            "accepted": true,
+            "aud": ["https://payroll.example.com"],
+            "dialect": "v4",
+            "resource": "https://payroll.example.com",
+        ]),
+    Vector(
+        id: "v4 without a project, another audience",
+        value: [
+            "name": "v4 without a project, another audience",
+            "accepted": false,
+            "aud": ["287456"],
+            "dialect": "v4",
+            "resource": "https://payroll.example.com",
+        ]),
+    Vector(
+        id: "v5 ignores the project",
+        value: [
+            "name": "v5 ignores the project",
+            "accepted": false,
+            "aud": ["287456"],
+            "dialect": "v5",
+            "project": "287456",
+            "resource": "https://payroll.example.com",
+        ]),
+    Vector(
+        id: "a slash is another address",
+        value: [
+            "name": "a slash is another address",
+            "accepted": false,
+            "aud": ["https://payroll.example.com/"],
+            "dialect": "v5",
+            "resource": "https://payroll.example.com",
+        ]),
+]
+
+@Test(arguments: resourceAudienceCases)
 private func ResourceVectorAudiences(_ one: Vector) async throws {
     let v4 = one["dialect"]?.string != "v5"
     let setup = try Setup(v5: !v4)
@@ -191,7 +251,6 @@ private func ResourceVectorAudiences(_ one: Vector) async throws {
     #expect((next.resourceTokens[resource] != nil) == accepted)
     #expect(next.tokens.refreshToken?.reveal() == "rotated")
     #expect(next.tokens.accessToken.reveal() == (v4 ? access : "fake-access-token"))
-    try one.ran()
 }
 
 @Suite private struct ServiceTokensAreCachedUntilTheyExpire {
