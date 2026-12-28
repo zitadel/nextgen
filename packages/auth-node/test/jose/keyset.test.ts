@@ -176,7 +176,8 @@ describe("KeySetWaitingOnACachedLoad", () => {
 describe("KeySetAnswerWithoutAUsableKey", () => {
   const bodies = async () => {
     const jwk = (await fakeSigner()).publicKey().jwk;
-    return [{ keys: [] }, {}, { keys: [{ ...jwk, use: "enc" }, { kty: "new" }] }];
+    const encryption = { keys: [{ ...jwk, use: "enc" }, { kty: "new" }] };
+    return [{ keys: [] }, {}, encryption, { keys: [{ ...jwk, key_ops: ["sign"] }] }];
   };
 
   async function served() {
@@ -191,6 +192,21 @@ describe("KeySetAnswerWithoutAUsableKey", () => {
     const stored = () => services.cache.get(`zitadel:keys:${address}`);
     return { set, fetch, time, answer, good, stored, cache: services.cache, address };
   }
+
+  it("skips a key whose key_ops lacks verify", async () => {
+    const { set, answer } = await served();
+    const { jwk } = (await fakeSigner()).publicKey();
+    const { key_ops: _ops, ...plain } = jwk;
+    answer.body = {
+      keys: [
+        { ...plain, kid: "no", key_ops: ["sign"] },
+        { ...plain, kid: "yes", key_ops: ["verify"] },
+        { ...plain, kid: "plain" },
+      ],
+    };
+    const found = await set.keys();
+    expect(found.map((key) => key.keyId)).toEqual(["yes", "plain"]);
+  });
 
   it("keeps the keys and the shared cache", async () => {
     for (const body of await bodies()) {

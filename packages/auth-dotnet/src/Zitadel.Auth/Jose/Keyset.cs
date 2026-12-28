@@ -148,6 +148,8 @@ public sealed class ZitadelKeySet
                 _ => null,
             });
             if (name is null || Jwk.Text(jwk, "use") == "enc" || (jwk["alg"] is not null && Jwk.Text(jwk, "alg") is null)) continue;
+            if (jwk.TryGetPropertyValue("key_ops", out var ops) && !(ops is JsonArray allowed
+                && allowed.Any(op => op is JsonValue value && value.TryGetValue<string>(out var text) && text == "verify"))) continue;
             var kid = Jwk.Text(jwk, "kid");
             found.Add(new((JsonObject)jwk.DeepClone(), name, string.IsNullOrEmpty(kid) ? null : ZitadelKeyId.From(kid)));
         }

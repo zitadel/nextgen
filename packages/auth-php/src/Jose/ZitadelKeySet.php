@@ -184,6 +184,16 @@ final readonly class ZitadelKeySet
         return $body;
     }
 
+    /** @param array<string, mixed> $jwk */
+    private static function verifies(array $jwk): bool
+    {
+        if (!array_key_exists('key_ops', $jwk)) {
+            return true;
+        }
+
+        return is_array($jwk['key_ops']) && in_array('verify', $jwk['key_ops'], true);
+    }
+
     /**
      * @return list<ZitadelPublicKey> the keys of the set that sign with the algorithm under the
      *                                key ID; an RSA key that names no algorithm signs RS256 only
@@ -195,7 +205,7 @@ final readonly class ZitadelKeySet
         foreach (is_array($keys) ? $keys : [] as $entry) {
             $jwk = Json::map($entry);
             if (
-                $jwk !== null && ($jwk['use'] ?? null) !== 'enc'
+                $jwk !== null && ($jwk['use'] ?? null) !== 'enc' && self::verifies($jwk)
                 && ($keyId === null || in_array($jwk['kid'] ?? null, [null, '', $keyId->value], true))
             ) {
                 if (($jwk['kty'] ?? null) === 'RSA') {

@@ -164,7 +164,8 @@ public final class ZitadelKeySet {
                     default -> null;
                 };
             }
-            if (name != null && !"enc".equals(jwk.get("use"))) {
+            boolean verifies = !jwk.containsKey("key_ops") || Json.list(jwk.get("key_ops")).contains("verify");
+            if (name != null && !"enc".equals(jwk.get("use")) && verifies) {
                 String kid = Json.text(jwk.get("kid"));
                 out.add(new ZitadelPublicKey(jwk, name, kid == null ? null : ZitadelKeyId.of(kid)));
             }
