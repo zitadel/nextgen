@@ -507,6 +507,23 @@ public class ClientTest
     }
 
     [Fact]
+    public async Task TheHandlerOfTheApplicationGetsTheCheckedAddress()
+    {
+        System.Net.IPAddress? seen = null;
+        var issuer = new ZitadelFakeIssuer();
+        var http = new Stub(request =>
+        {
+            request.Options.TryGetValue(ZitadelPinnedAddress.Option, out seen);
+            return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.NotFound));
+        });
+        var auth = new ZitadelAuth(issuer.Config(), issuer.Options() with { Http = http });
+        var client = new ZitadelMcpClient(auth, new() { Store = new ZitadelMemoryTokenStore(issuer.Clock) });
+        await Assert.ThrowsAsync<ZitadelAuthException>(() =>
+            client.ConnectAsync(ZitadelResourceUrl.From("https://93.184.216.34/mcp"), "ada", TestContext.Current.CancellationToken));
+        Assert.Equal(System.Net.IPAddress.Parse("93.184.216.34"), seen);
+    }
+
+    [Fact]
     public async Task AppClientServerVectors()
     {
         var cases = AppClientData["cases"]!.AsArray();

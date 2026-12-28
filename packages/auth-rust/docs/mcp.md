@@ -194,7 +194,7 @@ match client.connect("https://mcp.example.com/mcp", "ada").await {
 
 At the redirect address call `client.finish(&parts, "ada")`. The client reaches public addresses only, and it sends a token only to the server that the token belongs to. `connect_service` uses client credentials and needs a secret or a signed key.
 
-If you set your own `http_client` or call `with_client`, the MCP client checks the name before the call, but your transport connects on its own. It must check the address that it connects to, and it must not follow redirects.
+If you set your own `http_client`, the MCP client checks the name before the call and passes the checked address in the `ZitadelPinnedAddress` extension of the request. Your transport connects on its own, so it must connect to that address and must not follow redirects. A streaming client that you give to `with_client` gets no address. The client checks the name before each call, but your client must check the address that it connects to and must not follow redirects.
 
 The client uses the client ID and credential of the application only at the MCP server origins of `app_client_servers`, which is empty by default. An entry is an `https` origin, or an `http` origin of `localhost`, `127.0.0.1` or `[::1]`. For another server, add a `registration`.
 

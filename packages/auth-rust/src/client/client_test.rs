@@ -363,6 +363,32 @@ mod only_public_addresses_are_dialed {
         }
     }
 
+    #[derive(Default)]
+    struct Seen(Mutex<Vec<Option<ZitadelPinnedAddress>>>);
+
+    #[async_trait]
+    impl ZitadelHttpClient for Seen {
+        async fn send(&self, request: http::Request<Bytes>) -> Result<http::Response<Bytes>> {
+            let pinned = request.extensions().get::<ZitadelPinnedAddress>().copied();
+            self.0.lock().unwrap().push(pinned);
+            Ok(http::Response::new(Bytes::new()))
+        }
+    }
+
+    #[tokio::test]
+    async fn the_client_of_the_application_gets_the_checked_address() {
+        let seen = Arc::new(Seen::default());
+        let guard = Guard {
+            inner: seen.clone(),
+            allowed: Arc::from(Vec::new()),
+            resolve: true,
+        };
+        let request = http::Request::get("https://93.184.216.34/").body(Bytes::new());
+        guard.send(request.unwrap()).await.unwrap();
+        let expected = ZitadelPinnedAddress("93.184.216.34".parse().unwrap());
+        assert_eq!(*seen.0.lock().unwrap(), vec![Some(expected)]);
+    }
+
     #[tokio::test]
     async fn an_allowed_host_is_dialed() {
         assert!(send("mcp.test").await.is_ok());
