@@ -31,7 +31,7 @@ private actor KeyHolder {
     }
 }
 
-private final class NamedVerifiers: @unchecked Sendable {
+final class NamedVerifiers: @unchecked Sendable {
     private let lock = NSLock()
     private var found: [Data: any ZitadelTokenVerifier] = [:]
 
