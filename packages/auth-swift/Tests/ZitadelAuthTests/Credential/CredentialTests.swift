@@ -43,6 +43,9 @@ private func claims(_ jwt: String, _ part: Int) throws -> ZitadelJSON {
     #expect(body["aud"]?.string == "https://a.example")
     #expect(try claims(assertion, 0)["typ"]?.string == "client-authentication+jwt")
     #expect(body["jti"]?.string?.isEmpty == false)
+    _ = try await ZitadelJwt().verify(
+        assertion, keys: { _ in [try signer.publicKey()] },
+        expecting: ZitadelJwt.Expectation(issuer: "app", audiences: ["https://a.example"]))
     var other = ZitadelTokenRequest(url: "https://issuer.example.com/oauth/token")
     other.clientId = id
     other.issuer = "https://issuer.example.com/tenant"
