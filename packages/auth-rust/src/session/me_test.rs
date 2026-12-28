@@ -70,6 +70,7 @@ async fn me_fails_when_the_server_refuses() {
     let crate::failure::ZitadelAuthError::ServerRefused {
         server_error,
         server_description,
+        ..
     } = error
     else {
         panic!("{error}");

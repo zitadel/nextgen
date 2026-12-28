@@ -711,10 +711,15 @@ impl ZitadelTokenClient {
         }
         let body: Value = serde_json::from_slice(response.body()).unwrap_or(Value::Null);
         let text = |name: &str| body.get(name).and_then(Value::as_str).map(str::to_owned);
-        Err(ZitadelAuthError::server_refused(
-            text("error"),
-            text("error_description"),
-        ))
+        let consent = (text("error").as_deref() == Some("consent_required"))
+            .then(|| text("consent_url"))
+            .flatten()
+            .map(|url| Box::new((url, text("cause"))));
+        Err(ZitadelAuthError::ServerRefused {
+            server_error: text("error"),
+            server_description: text("error_description"),
+            consent,
+        })
     }
 }
 
