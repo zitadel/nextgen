@@ -19,7 +19,7 @@ import type {
   ZitadelResourceUrl,
   ZitadelTeamId,
 } from "./identifier/identifier.ts";
-import { ZitadelKeySet } from "./jose/keyset.ts";
+import { moveKeys, ZitadelKeySet } from "./jose/keyset.ts";
 import { ZitadelTokenClient, ZitadelTokenRenewer } from "./grant/grant.ts";
 import type { ZitadelGuard } from "./guard/guard.ts";
 import { ZitadelGuards } from "./guard/guards.ts";
@@ -157,17 +157,33 @@ export class ZitadelAuth {
     this.dialect = dialect;
     this.#discovery = new ZitadelDiscovery(this.services);
     let keySet: ZitadelKeySet | undefined;
+    let keySetUrl: string | undefined;
     const given = options.signingKeys;
     this.#keys = async (call) => {
       if (given !== undefined) {
         return { keys: async () => given };
       }
-      if (keySet === undefined) {
-        const { keysUrl } = await this.metadata(call);
-        if (keysUrl === undefined) {
-          throw new ZitadelAuthError("server_refused", {});
+      let keysUrl: string | undefined;
+      try {
+        ({ keysUrl } = await this.metadata(call));
+      } catch (cause) {
+        // Without metadata the keys that there are stay in use.
+        const refused = cause instanceof ZitadelAuthError && cause.code !== "server_unavailable";
+        if (keySet === undefined || refused) {
+          throw cause;
         }
-        keySet ??= new ZitadelKeySet(keysUrl, this.services);
+        return keySet;
+      }
+      if (keysUrl === undefined) {
+        throw new ZitadelAuthError("server_refused", {});
+      }
+      if (keySet === undefined || keySetUrl !== keysUrl) {
+        const next = new ZitadelKeySet(keysUrl, this.services);
+        if (keySet !== undefined) {
+          moveKeys(keySet, next);
+        }
+        keySet = next;
+        keySetUrl = keysUrl;
       }
       return keySet;
     };

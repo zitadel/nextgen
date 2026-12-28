@@ -33,6 +33,14 @@ public sealed class ZitadelKeySet
         _services = services;
     }
 
+    /// <summary>Keeps the keys of an old address, as stale keys, until this one returns a usable set.</summary>
+    internal void TakeOver(ZitadelKeySet old)
+    {
+        lock (old._gate) _keys = old._keys;
+    }
+
+    internal string Url => _url;
+
     public async ValueTask<IReadOnlyList<ZitadelPublicKey>> KeysAsync(string? keyId = null)
     {
         if (_fixed is not null) return _fixed;

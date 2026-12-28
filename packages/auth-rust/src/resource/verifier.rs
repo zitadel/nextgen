@@ -6,7 +6,7 @@ use crate::dialect::{
 use crate::failure::{Result, ZitadelAuthError};
 use crate::grant::ZitadelTokenClient;
 use crate::identifier::ZitadelAudience;
-use crate::jose::{ZitadelAlgorithm, ZitadelClaims, ZitadelJwt, ZitadelKeySet};
+use crate::jose::{Keys, ZitadelAlgorithm, ZitadelClaims, ZitadelJwt};
 use crate::metadata::ZitadelDiscovery;
 use crate::port::ZitadelServices;
 use crate::telemetry::{self, Operation};
@@ -18,7 +18,7 @@ use std::time::Duration;
 /// Checks signed access tokens without a call to the server.
 #[derive(Clone)]
 pub struct ZitadelLocalVerifier {
-    keys: Arc<tokio::sync::OnceCell<ZitadelKeySet>>,
+    keys: Arc<Keys>,
     discovery: ZitadelDiscovery,
     algorithms: Vec<Arc<dyn ZitadelAlgorithm>>,
     dialect: Arc<dyn ZitadelDialect>,
@@ -37,7 +37,7 @@ impl ZitadelLocalVerifier {
     ) -> Self {
         Self::with_keys(
             discovery,
-            Arc::new(tokio::sync::OnceCell::new()),
+            Arc::default(),
             algorithms,
             dialect,
             services,
@@ -48,7 +48,7 @@ impl ZitadelLocalVerifier {
     /// Shares the keys with the other parts of one application.
     pub(crate) fn with_keys(
         discovery: ZitadelDiscovery,
-        keys: Arc<tokio::sync::OnceCell<ZitadelKeySet>>,
+        keys: Arc<Keys>,
         algorithms: Vec<Arc<dyn ZitadelAlgorithm>>,
         dialect: Arc<dyn ZitadelDialect>,
         services: ZitadelServices,
@@ -116,17 +116,7 @@ impl ZitadelLocalVerifier {
             return Err(ZitadelAuthError::token_invalid("typ"));
         }
         jwt.accepted(&self.algorithms)?;
-        let keys = self
-            .keys
-            .get_or_try_init(|| async {
-                let metadata = self.discovery.metadata().await?;
-                let url = metadata
-                    .jwks_uri
-                    .clone()
-                    .ok_or_else(|| ZitadelAuthError::server_refused(None, None))?;
-                Ok::<_, ZitadelAuthError>(ZitadelKeySet::remote(url, self.services.clone()))
-            })
-            .await?;
+        let keys = self.keys.get(&self.discovery, &self.services).await?;
         let key = keys
             .matching(jwt.header("kid"), jwt.header("alg").unwrap_or_default())
             .await?;

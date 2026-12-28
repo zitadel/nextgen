@@ -15,7 +15,7 @@ use crate::identifier::{
     ZitadelClientId, ZitadelIdpId, ZitadelIssuer, ZitadelProjectId, ZitadelResourceUrl,
     ZitadelScope, ZitadelTeamId,
 };
-use crate::jose::{ZitadelAlgorithm, ZitadelClaims, ZitadelJwt, ZitadelKeySet};
+use crate::jose::{Keys, ZitadelAlgorithm, ZitadelClaims, ZitadelJwt};
 use crate::metadata::ZitadelDiscovery;
 use crate::port::{BoxError, ZitadelServices, read_limited};
 use crate::session::{ZitadelSessions, ZitadelUserSession};
@@ -197,7 +197,7 @@ pub(crate) struct LoginParts {
     pub leeway: u64,
     pub mfa_values: Vec<String>,
     pub discovery: ZitadelDiscovery,
-    pub keys: Arc<tokio::sync::OnceCell<ZitadelKeySet>>,
+    pub keys: Arc<Keys>,
     pub algorithms: Vec<Arc<dyn ZitadelAlgorithm>>,
     pub dialect: Arc<dyn ZitadelDialect>,
     pub client: ZitadelTokenClient,
@@ -585,17 +585,7 @@ impl ZitadelLogin {
         let p = &self.parts;
         let jwt = ZitadelJwt::parse(token)?;
         jwt.accepted(&p.algorithms)?;
-        let metadata = p.discovery.metadata().await?;
-        let keys = p
-            .keys
-            .get_or_try_init(|| async {
-                let url = metadata
-                    .jwks_uri
-                    .clone()
-                    .ok_or_else(|| ZitadelAuthError::server_refused(None, None))?;
-                Ok::<_, ZitadelAuthError>(ZitadelKeySet::remote(url, p.services.clone()))
-            })
-            .await?;
+        let keys = p.keys.get(&p.discovery, &p.services).await?;
         let key = keys
             .matching(jwt.header("kid"), jwt.header("alg").unwrap_or_default())
             .await?;

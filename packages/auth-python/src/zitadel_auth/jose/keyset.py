@@ -56,6 +56,10 @@ class ZitadelKeySet:
         self._lock = threading.Lock()
         self._pending: threading.Event | None = None
 
+    def _take_over(self, old: ZitadelKeySet) -> None:
+        """Keeps the keys of an old address, as stale keys, until this one returns a usable set."""
+        self._keys = old._keys
+
     def keys(self, key_id: str | None = None) -> tuple[ZitadelPublicKey, ...]:
         with self._lock:
             now = self._services.clock.now()

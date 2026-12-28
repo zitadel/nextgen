@@ -4,6 +4,7 @@ import com.zitadel.auth.failure.ZitadelAuthException;
 import com.zitadel.auth.failure.ZitadelErrorCode;
 import com.zitadel.auth.identifier.ZitadelKeyId;
 import com.zitadel.auth.internal.Json;
+import com.zitadel.auth.internal.KeyHandover;
 import com.zitadel.auth.port.ZitadelHttpRequest;
 import com.zitadel.auth.port.ZitadelHttpResponse;
 import com.zitadel.auth.port.ZitadelServices;
@@ -27,6 +28,10 @@ public final class ZitadelKeySet {
     private Long triedAt;
     private ZitadelAuthException failed;
     private final ReentrantLock lock = new ReentrantLock();
+
+    static {
+        KeyHandover.register((from, to) -> ((ZitadelKeySet) to).held = ((ZitadelKeySet) from).held);
+    }
 
     public ZitadelKeySet(String url, ZitadelServices services) {
         this.url = url;

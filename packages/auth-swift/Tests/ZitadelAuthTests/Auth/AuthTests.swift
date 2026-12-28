@@ -403,3 +403,50 @@ private func HostedModeHasNoOIDCRoutes(_ path: String) async throws {
         #expect(error.loginURL == "\(app)/login?next=%2F&team_id=acme")
     }
 }
+
+@Test private func aChangedKeysAddressIsFollowed() async throws {
+    let issuer = ZitadelFakeIssuer()
+    let auth = try ZitadelAuth(issuer.config(), options: ZitadelAuthOptions(services: issuer.services))
+    let address = try ZitadelResourceUrl("https://orders.example.com")
+    let resource = try auth.resource(address)
+    let other = zitadelFakeSigner(keyId: "b")
+    let base = issuer.issuer
+    let claims: @Sendable () -> ZitadelJSONObject = {
+        let now = Int(issuer.clock.now().timeIntervalSince1970)
+        return ZitadelJSONObject([
+            ("iss", .string(base)), ("sub", .string("ada")), ("client_id", .string("c")),
+            ("jti", .string("\(now)")), ("aud", .string("https://orders.example.com")),
+            ("iat", ZitadelJSON(now)), ("exp", ZitadelJSON(now + 300)),
+        ])
+    }
+    func rotated() async throws -> String {
+        try await ZitadelJwt(clock: issuer.clock).sign(
+            .object(claims()), signer: other, header: ZitadelJSONObject([("typ", .string("at+jwt"))]))
+    }
+    func verify(_ token: String) async -> String? {
+        await errorCode {
+            _ = try await auth.tokenVerifier.verify(
+                ZitadelAccessToken(token), expecting: resource.expectation)
+        }
+    }
+    #expect(await verify(try await issuer.token(claims())) == nil)
+
+    issuer.answer("/.well-known/openid-configuration") {
+        .json([
+            "issuer": .string(base), "token_endpoint": .string("\(base)/token"),
+            "jwks_uri": .string("\(base)/moved"),
+        ])
+    }
+    issuer.answer("/moved") { ZitadelHttpResponse(status: 500) }
+    issuer.clock.advance(3601)
+    #expect(await verify(try await rotated()) == "server_unavailable")
+    #expect(await verify(try await issuer.token(claims())) == nil)
+
+    var jwk = try other.publicKey().jwk
+    jwk["kid"] = .string("b")
+    let keys = ZitadelJSON.array([.object(jwk)])
+    issuer.answer("/moved") { .json(["keys": keys]) }
+    issuer.clock.advance(31)
+    #expect(await verify(try await rotated()) == nil)
+    #expect(await verify(try await issuer.token(claims())) == "token_invalid")
+}

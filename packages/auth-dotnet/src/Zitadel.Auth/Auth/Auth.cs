@@ -75,12 +75,25 @@ public sealed class ZitadelAuth
 
     private async Task<ZitadelKeySet> KeysAsync(CancellationToken cancellationToken)
     {
-        if (_keySet is not null) return _keySet;
-        if (Options.SigningKeys is { } given) return _keySet = ZitadelKeySet.Fixed(given);
-        var metadata = await MetadataAsync(cancellationToken).ConfigureAwait(false);
+        if (Options.SigningKeys is { } given) return _keySet ??= ZitadelKeySet.Fixed(given);
+        var current = _keySet;
+        ZitadelServerMetadata metadata;
+        try
+        {
+            metadata = await MetadataAsync(cancellationToken).ConfigureAwait(false);
+        }
+        // Without metadata the keys that there are stay in use.
+        catch (Exception cause) when (current is not null && !cancellationToken.IsCancellationRequested
+            && (cause is not ZitadelAuthException refused || refused.Code == ZitadelErrorCode.ServerUnavailable))
+        {
+            return current;
+        }
         var url = metadata.KeysUrl ?? throw new ZitadelAuthException(ZitadelErrorCode.ServerRefused);
-        Interlocked.CompareExchange(ref _keySet, new ZitadelKeySet(url, Services), null);
-        return _keySet;
+        if (current?.Url == url) return current;
+        var made = new ZitadelKeySet(url, Services);
+        if (current is not null) made.TakeOver(current);
+        Interlocked.CompareExchange(ref _keySet, made, current);
+        return _keySet!;
     }
 
     /// <summary>Reads the metadata and keys now, to fail at start and not at the first request.</summary>
