@@ -243,6 +243,24 @@ class TokenTest {
         assertEquals(bearer, with.apply(null));
     }
 
+    @Test
+    void serviceTokensOfTwoIssuersDoNotShareOneCache() {
+        var client = auth(false).tokenClient();
+        var services = com.zitadel.auth.port.ZitadelServices.builder().http(issuer).clock(clock)
+                .cache(new ZitadelMemoryCache(1000, clock)).build();
+        var sealer = new com.zitadel.auth.credential.ZitadelSealer(
+                List.of(com.zitadel.auth.credential.ZitadelSecret.of("0123456789abcdef".repeat(2))));
+        var resource = ZitadelResourceUrl.of("https://api.example.com");
+        answering("token-first");
+        var first = new ZitadelTokens(new ZitadelTokens.Settings(client, services, "app", sealer, null, true,
+                "https://first.example.com", null, null, null)).service(null, resource, null, null).token().reveal();
+        answering("token-second");
+        var second = new ZitadelTokens(new ZitadelTokens.Settings(client, services, "app", sealer, null, true,
+                "https://second.example.com", null, null, null)).service(null, resource, null, null).token().reveal();
+        assertEquals("token-first", first);
+        assertEquals("token-second", second);
+    }
+
     private static final class HookedCache implements ZitadelCache {
         private final ZitadelCache inner;
         private boolean broken;

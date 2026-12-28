@@ -83,7 +83,7 @@ internal sealed class BackChannelReceiver(LogoutParts parts, IZitadelSessionInde
             || !events.TryGetProperty(Event, out var happened) || happened.ValueKind != JsonValueKind.Object
             || claims.Get("nonce") is not null || claims.Get("iat")?.ValueKind != JsonValueKind.Number || jti is null
             || (sub is null && sid is null)) throw Invalid();
-        var mark = $"zitadel:replay:logout:{Crypto.Sha256(jti)}";
+        var mark = $"zitadel:replay:logout:{Crypto.Sha256(string.Join('\n', metadata.Issuer, jti))}";
         var exp = claims.Get("exp") is { ValueKind: JsonValueKind.Number } e ? e.GetDouble() : 0;
         var left = exp - (services.Clock.Now().ToUnixTimeMilliseconds() / 1000.0) + (parts.Config.Leeway?.TotalSeconds ?? 0);
         if (await services.Cache.GetAsync(mark, cancellationToken).ConfigureAwait(false) is not null)

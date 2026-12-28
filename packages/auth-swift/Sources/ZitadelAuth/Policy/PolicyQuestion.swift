@@ -91,7 +91,8 @@ public struct ZitadelUrlQuestions: Sendable {
             let page = ZitadelURL(origin + path), page.origin == origin
         else { throw ZitadelAuthError.config("question") }
         let sealer = try sealer()
-        let bound = stable(.array([.string(principal.id.value), call.name, call.arguments, .string(path)]))
+        let bound = stable(
+            .array([.string(auth.issuer.value), .string(principal.id.value), call.name, call.arguments, .string(path)]))
         let id = sha256(Data(bound.utf8)).map { String(format: "%02x", $0) }.joined()
         let key = "zitadel:mcp:question:\(id)"
         let cache = auth.services.cache

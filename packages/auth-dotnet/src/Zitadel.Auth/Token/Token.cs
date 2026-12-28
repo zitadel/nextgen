@@ -197,7 +197,8 @@ public sealed class ZitadelTokens
         var wanted = Wanted(scopes, resource, projects);
         if (credential is not null)
             return new ZitadelServiceTokenSource(_client.WithCredential(credential), _services, scopes: wanted.Scopes, resources: wanted.Resources, proof: _proof) { Revocations = _revocations };
-        return _sources.GetOrAdd(Key(wanted), _ => new(_client, _services, _sealer, wanted.Scopes, wanted.Resources, id: _clientId, proof: _proof) { Revocations = _revocations });
+        var id = string.Join('\n', _issuer ?? "", _clientId);
+        return _sources.GetOrAdd(Key(wanted), _ => new(_client, _services, _sealer, wanted.Scopes, wanted.Resources, id: id, proof: _proof) { Revocations = _revocations });
     }
 
     /// <summary>A token of a service user that signs its own assertion (RFC 7523).</summary>

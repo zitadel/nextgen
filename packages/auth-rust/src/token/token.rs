@@ -74,13 +74,25 @@ impl ZitadelServiceTokenSource {
         services: ZitadelServices,
         key: &str,
     ) -> Self {
-        let mut key = key.to_owned();
-        // A bound token works with one key only, so keys never share a token. The place is
-        // the one of all libraries: after the client.
+        let at = key.find('\0').unwrap_or(key.len());
+        Self::bound(client, grant, sealer, services, &key[..at], &key[at..])
+    }
+
+    /// `head` names the caller and `tail` the scopes and APIs. The DPoP thumbprint goes
+    /// between them: a bound token works with one key only, so keys never share a token.
+    pub(crate) fn bound(
+        client: ZitadelTokenClient,
+        grant: impl ZitadelGrant + 'static,
+        sealer: Option<ZitadelSealer>,
+        services: ZitadelServices,
+        head: &str,
+        tail: &str,
+    ) -> Self {
+        let mut key = head.to_owned();
         if let Some(sender) = client.dpop() {
-            let at = key.find('\0').unwrap_or(key.len());
-            key.insert_str(at, &format!("\0dpop:{}", sender.thumbprint().as_str()));
+            key.push_str(&format!("\0dpop:{}", sender.thumbprint().as_str()));
         }
+        key.push_str(tail);
         Self {
             client,
             grant: Arc::new(grant),

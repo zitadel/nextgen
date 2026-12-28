@@ -46,4 +46,18 @@ public class QuestionTest
         })
             await Support.CodeAsync("config_invalid", () => Ask(what: bad));
     }
+
+    [Fact]
+    public async Task TheSameQuestionUnderTwoIssuersHasTwoKeys()
+    {
+        var issuer = new ZitadelFakeIssuer();
+        var auth = new ZitadelAuth(issuer.Config(), issuer.Options());
+        var other = new ZitadelAuth(issuer.Config() with { Issuer = "https://other.example.com" }, issuer.Options());
+        var principal = ZitadelFakes.User(issuer.Clock).Principal(auth.Dialect);
+        var context = new ZitadelToolContext(principal, "connect", new JsonObject(), true);
+        var question = new ZitadelUrlQuestion("/connect/google", "Connect first.");
+        var first = await new UrlQuestions(auth, Url).AskAsync(context, question, TestContext.Current.CancellationToken);
+        var second = await new UrlQuestions(other, Url).AskAsync(context, question, TestContext.Current.CancellationToken);
+        Assert.NotEqual(first.Result!["requestState"]!.GetValue<string>(), second.Result!["requestState"]!.GetValue<string>());
+    }
 }

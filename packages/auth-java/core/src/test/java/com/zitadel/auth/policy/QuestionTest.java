@@ -69,6 +69,20 @@ class QuestionTest {
         }
 
         @Test
+        void theSameQuestionUnderTwoIssuersGetsADifferentKey() {
+            var otherAuth = new com.zitadel.auth.auth.ZitadelAuth(
+                    com.zitadel.auth.config.ZitadelAuthConfig.builder().issuer("https://other.example.com")
+                            .clientId("app").redirectUrl("https://app.example.com/auth/callback")
+                            .secrets(ZitadelFakeUser.TEST_SECRET).lifetime(3600, 86_400).build(),
+                    com.zitadel.auth.auth.ZitadelAuthOptions.builder().http(mcp.issuer).clock(mcp.clock).build());
+            var otherEndpoint = new ZitadelMcpEndpoint(otherAuth, server, McpFixture.options());
+            var question = new ZitadelUrlQuestion("/connect/google", "Connect first.", null);
+            var here = ask(true, "/connect/google", "Connect first.", null).result().get("requestState");
+            var there = otherEndpoint.askUrl(ada(), "connect", Map.of(), true, question).result().get("requestState");
+            assertNotEquals(here, there);
+        }
+
+        @Test
         void givesTheLinkAsTextToAClientThatCannotOpenOne() {
             var result = ask(false, "/connect/google", "Connect first.", null).result();
             assertEquals(true, result.get("isError"));
