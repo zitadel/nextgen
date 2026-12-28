@@ -66,7 +66,8 @@ final readonly class ZitadelProxyHeaders
             }
             if ($name === $this->appCookie) {
                 $own = $value;
-            } elseif (!$this->isSessionCookie($name) && !str_starts_with($this->bare($name), 'zitadel-')) {
+                // Only the cookies of ZITADEL go up: those of the application stay with it.
+            } elseif (str_starts_with($this->bare($name), '_z')) {
                 $cookies[] = $name . '=' . $value;
             }
         }

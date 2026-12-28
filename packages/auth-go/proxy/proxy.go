@@ -79,8 +79,8 @@ func (h ZitadelProxyHeaders) Request(in http.Header) http.Header {
 		switch {
 		case c.Name == h.AppCookie:
 			own = c.Value
-		case isSessionCookie(c.Name), strings.HasPrefix(bare(c.Name), "zitadel-"):
-		default:
+		// Only the cookies of ZITADEL go up: those of the application stay with it.
+		case strings.HasPrefix(bare(c.Name), "_z"):
 			cookies = append(cookies, c.Name+"="+c.Value)
 		}
 	}

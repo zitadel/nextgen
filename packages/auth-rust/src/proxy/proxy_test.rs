@@ -377,7 +377,7 @@ async fn the_authorization_of_the_caller_passes() {
 async fn only_the_own_session_cookie_goes_up() {
     let world = pinned();
     let cookies = format!(
-        "{OWN}=tok; {SHARED}=planted; __Host-zitadel-session=lib; zitadel_session_x=1; app=1"
+        "{OWN}=tok; {SHARED}=planted; __Host-zitadel-session=lib; zitadel_session_x=1; app=1; __Host-_zsso=s"
     );
     let headers = [
         ("connection", "X-Foo"),
@@ -388,7 +388,10 @@ async fn only_the_own_session_cookie_goes_up() {
     let sent = world.sent();
 
     assert_eq!(header(&sent, "x-foo"), "");
-    assert_eq!(header(&sent, "cookie"), format!("app=1; {SHARED}=tok"));
+    assert_eq!(
+        header(&sent, "cookie"),
+        format!("__Host-_zsso=s; {SHARED}=tok")
+    );
 }
 
 #[tokio::test]

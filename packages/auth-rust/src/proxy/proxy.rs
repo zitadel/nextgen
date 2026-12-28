@@ -386,7 +386,8 @@ impl ZitadelProxyHeaders {
                 own = Some(value);
             } else if name == self.shared_cookie {
                 shared = Some(value);
-            } else if !is_session_cookie(name) && !bare(name).starts_with("zitadel-") {
+            // Only the cookies of ZITADEL go up: those of the application stay with it.
+            } else if bare(name).starts_with("_z") {
                 cookies.push(format!("{name}={value}"));
             }
         }

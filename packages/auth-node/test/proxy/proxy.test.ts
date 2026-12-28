@@ -228,10 +228,10 @@ describe("OnlyTheOwnSessionCookieGoesUp", () => {
     await call("POST", exchange, {
       connection: "x-foo",
       "x-foo": "hop",
-      cookie: `${own}=tok; ${shared}=planted; __Host-zitadel-session=lib; zitadel_session_x=1; app=1`,
+      cookie: `${own}=tok; ${shared}=planted; __Host-zitadel-session=lib; zitadel_session_x=1; app=1; __Host-_zsso=s`,
     });
     expect(sent(got, "x-foo")).toBeNull();
-    expect(sent(got, "cookie")).toBe(`app=1; ${shared}=tok`);
+    expect(sent(got, "cookie")).toBe(`__Host-_zsso=s; ${shared}=tok`);
   });
 });
 

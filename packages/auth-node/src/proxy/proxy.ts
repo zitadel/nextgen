@@ -165,7 +165,8 @@ export class ZitadelProxyHeaders {
       }
       if (name === this.appCookie) {
         own = value;
-      } else if (!isSessionCookie(name) && !bare(name).startsWith("zitadel-")) {
+        // Only the cookies of ZITADEL go up: those of the application stay with it.
+      } else if (bare(name).startsWith("_z")) {
         cookies.push(`${name}=${value}`);
       }
     }

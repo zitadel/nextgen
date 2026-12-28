@@ -234,11 +234,11 @@ func TestOnlyTheOwnSessionCookieGoesUp(t *testing.T) {
 	t.Parallel()
 	w := pinned(t)
 	w.call(http.MethodPost, exchange, "Connection", "X-Foo", "X-Foo", "hop",
-		"Cookie", own+"=tok; "+shared+"=planted; __Host-zitadel-session=lib; zitadel_session_x=1; app=1")
+		"Cookie", own+"=tok; "+shared+"=planted; __Host-zitadel-session=lib; zitadel_session_x=1; app=1; __Host-_zsso=s")
 	if h := w.got[0].Header; h.Get("X-Foo") != "" {
 		t.Fatal(h)
 	}
-	if got := w.got[0].Header.Get("Cookie"); got != "app=1; "+shared+"=tok" {
+	if got := w.got[0].Header.Get("Cookie"); got != "__Host-_zsso=s; "+shared+"=tok" {
 		t.Fatal(got)
 	}
 }

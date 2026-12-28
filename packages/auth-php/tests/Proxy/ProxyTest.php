@@ -55,10 +55,10 @@ final class ProxyTest extends AuthTestCase
     public function testOnlyTheOwnSessionCookieGoesUp(): void
     {
         $this->pass('POST', self::EXCHANGE, [
-            self::OWN => 'tok', self::SHARED => 'planted', '__Host-zitadel-session' => 'lib', '__Host-zitadel_session_q' => 'b', 'app' => '1',
+            self::OWN => 'tok', self::SHARED => 'planted', '__Host-zitadel-session' => 'lib', '__Host-zitadel_session_q' => 'b', 'app' => '1', '__Host-_zsso' => 's',
         ], ['Connection' => 'X-Foo', 'X-Foo' => 'hop', 'X-Zitadel-Admin' => '1', 'X-Zitadel-CSRF' => 'c']);
 
-        self::assertSame('app=1; __Host-zitadel_session=tok', $this->sent()->getHeaderLine('Cookie'));
+        self::assertSame('__Host-_zsso=s; __Host-zitadel_session=tok', $this->sent()->getHeaderLine('Cookie'));
         self::assertFalse($this->sent()->hasHeader('X-Foo'));
         self::assertFalse($this->sent()->hasHeader('X-Zitadel-Admin'));
         self::assertSame('c', $this->sent()->getHeaderLine('X-Zitadel-CSRF'));
