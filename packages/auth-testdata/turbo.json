@@ -11,6 +11,7 @@
         "@zitadel/auth-php#test",
         "@zitadel/auth-rust#test",
         "@zitadel/auth-python#test",
+        "@zitadel/auth-java#test",
         "@zitadel/auth-dotnet#test",
         "@zitadel/auth-swift#test"
       ],
@@ -20,6 +21,7 @@
         "$TURBO_ROOT$/packages/auth-node/src/**/*.ts",
         "$TURBO_ROOT$/packages/auth-node/test/**/*.ts",
         "$TURBO_ROOT$/packages/auth-rust/src/**/*.rs",
+        "$TURBO_ROOT$/packages/auth-java/core/src/**/*.java",
         "$TURBO_ROOT$/packages/auth-php/src/**/*.php",
         "$TURBO_ROOT$/packages/auth-php/tests/**/*.php",
         "$TURBO_ROOT$/packages/auth-python/src/**/*.py",

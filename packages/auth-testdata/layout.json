@@ -560,7 +560,8 @@
     "rust",
     "node",
     "python",
-    "dotnet"
+    "dotnet",
+    "java"
   ],
   "exceptions": {
     "swift": {
