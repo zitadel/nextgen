@@ -47,9 +47,30 @@ internal static partial class Addresses
         return segments.Select((s, i) => s is not ("." or "..") && (s.Length > 0 || i == 0 || i == segments.Length - 1)).All(ok => ok);
     }
 
+    /// <summary>
+    /// The address in normal form, or null if it is none. Uri rewrites the host of an own scheme (todo://0 becomes
+    /// todo://0.0.0.0/), which a server does not, so only characters that need it are encoded there.
+    /// </summary>
+    public static string? Normal(string address)
+    {
+        if (!Uri.TryCreate(address, UriKind.Absolute, out var url)) return null;
+        if (url.Scheme is "http" or "https" or "ws" or "wss" or "ftp" or "file") return url.AbsoluteUri;
+        var normal = new StringBuilder(address.Length);
+        Span<byte> bytes = stackalloc byte[4];
+        foreach (var rune in address.EnumerateRunes())
+        {
+            if (rune.Value is > 0x20 and < 0x7f && !"\"<>`{}".Contains((char)rune.Value)) normal.Append((char)rune.Value);
+            else
+            {
+                foreach (var one in bytes[..rune.EncodeToUtf8(bytes)]) normal.Append(System.Globalization.CultureInfo.InvariantCulture, $"%{one:X2}");
+            }
+        }
+        return normal.ToString();
+    }
+
     public static string Bare(string address)
     {
-        var href = UserInfo().Replace(Uri.TryCreate(address, UriKind.Absolute, out var url) ? url.AbsoluteUri : address, "$1");
+        var href = UserInfo().Replace(Normal(address) ?? address, "$1");
         var path = Uri.UnescapeDataString(href.Split('?')[0]);
         var colon = path.IndexOf(':') + 1;
         var segments = path[colon..].Split('/').Where(s => s is not ("" or "." or "..")).ToList();
