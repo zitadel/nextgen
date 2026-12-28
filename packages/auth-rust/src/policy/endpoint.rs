@@ -294,6 +294,10 @@ fn open(method: &str) -> bool {
     ) || method.starts_with("notifications/")
 }
 
+fn needs_login(rule: &super::ZitadelLoginRule) -> bool {
+    rule.mfa || rule.max_age_seconds.is_some() || !rule.acr.is_empty()
+}
+
 /// Why the rules of an entry cannot be applied.
 enum RuleError {
     Unknown,
@@ -669,7 +673,8 @@ impl ZitadelMcpEndpointBuilder {
         self
     }
 
-    /// The accepted `Host` headers. Default: the host of the endpoint.
+    /// The accepted `Host` headers, with their port unless it is the default one of the
+    /// endpoint. Default: the host of the endpoint.
     pub fn hosts(mut self, hosts: impl IntoIterator<Item = impl Into<String>>) -> Self {
         self.hosts = hosts.into_iter().map(Into::into).collect();
         self
@@ -1164,14 +1169,20 @@ impl ZitadelMcpEndpoint {
         let Some(host) = host else {
             return false;
         };
-        let name = host
-            .rsplit_once(':')
-            .filter(|(_, port)| port.bytes().all(|b| b.is_ascii_digit()))
-            .map_or(host, |(name, _)| name);
-        self.inner
-            .hosts
-            .iter()
-            .any(|a| a.eq_ignore_ascii_case(host) || a.eq_ignore_ascii_case(name))
+        // Only the default port of the endpoint can be left out.
+        let default = if self.inner.address.scheme() == "https" {
+            ":443"
+        } else {
+            ":80"
+        };
+        let plain = |host: &str| {
+            let lower = host.to_ascii_lowercase();
+            lower
+                .strip_suffix(default)
+                .map_or_else(|| lower.clone(), str::to_owned)
+        };
+        let host = plain(host);
+        self.inner.hosts.iter().any(|a| plain(a) == host)
     }
 
     /// Lets the page of an accepted origin read the answer. A document keeps its `*`.
@@ -1343,12 +1354,19 @@ impl ZitadelMcpEndpoint {
                 return self.resource_entry(&message.uri, server);
             }
             ("completion/complete", _) => return Err(RuleError::Unknown),
+            // A method that the endpoint does not know, and that names an entry, cannot be
+            // resolved.
+            (method, _)
+                if !open(method)
+                    && ["name", "uri", "ref"]
+                        .iter()
+                        .any(|key| message.params.contains_key(*key)) =>
+            {
+                return Err(RuleError::Unknown);
+            }
             _ => return Ok(none),
         };
         let rule = ZitadelPolicy::of(meta.as_ref()).map_err(bad)?;
-        if !self.inner.anonymous && rule.as_ref().is_some_and(|r| r.public) {
-            return Err(bad(ZitadelAuthError::config_invalid(ZitadelPolicy::KEY)));
-        }
         // `build` sees no server, so a tool can still declare a mapping here.
         let declared = meta.as_ref().is_some_and(|m| m.0.contains_key(coaz::KEY));
         if self.inner.decider.is_none() && declared {
@@ -1397,11 +1415,6 @@ impl ZitadelMcpEndpoint {
             .filter(|(t, _)| applies(t))
             .map(|(_, r)| r.clone())
             .collect();
-        if !self.inner.anonymous && rules.iter().any(|r| r.public) {
-            return Err(RuleError::Malformed(ZitadelAuthError::config_invalid(
-                ZitadelPolicy::KEY,
-            )));
-        }
         if self.inner.decider.is_none() && mappings.iter().any(|(t, _)| applies(t)) {
             return Err(RuleError::Malformed(ZitadelAuthError::config_invalid(
                 coaz::KEY,
@@ -1640,7 +1653,10 @@ impl ZitadelMcpEndpoint {
                 .team
                 .as_ref()
                 .is_none_or(|t| !(t.required || t.argument.is_some()));
-        accepted && in_a_role && in_a_team
+        // A service has no login, so no new login can help it.
+        let logged_in = principal.kind != ZitadelPrincipalKind::Service
+            || !rule.login.as_ref().is_some_and(needs_login);
+        accepted && in_a_role && in_a_team && logged_in
     }
 
     /// Kind, role, team, scopes and login, in this order.
@@ -1700,15 +1716,18 @@ impl ZitadelMcpEndpoint {
         if !rule.scopes.iter().all(has) {
             let challenge = ZitadelChallenge::bearer()
                 .with("error", "insufficient_scope")
-                .with("scope", rule.scopes.join(" "));
+                .with("scope", self.needed(std::slice::from_ref(rule)).join(" "));
             return Err(because(
                 self.challenge(StatusCode::FORBIDDEN, challenge, scheme, bound),
                 ZitadelErrorCode::PermissionMissing,
             ));
         }
-        let Some(login) = &rule.login else {
+        let Some(login) = rule.login.as_ref().filter(|l| needs_login(l)) else {
             return Ok(());
         };
+        if principal.kind == ZitadelPrincipalKind::Service {
+            return Err(forbidden());
+        }
         let mut need = ZitadelAssurance::new();
         need.mfa = login.mfa;
         need.max_age_seconds = login.max_age_seconds;
@@ -1716,7 +1735,11 @@ impl ZitadelMcpEndpoint {
         let now = self.inner.auth.services().unix_now();
         need.check(&principal.claims, &self.inner.mfa_values, now)
             .map_err(|error| {
-                ZitadelChallenge::for_error(&error).map_or_else(forbidden, |challenge| {
+                ZitadelChallenge::for_error(&error).map_or_else(forbidden, |mut challenge| {
+                    let scopes = self.needed(std::slice::from_ref(rule));
+                    if !scopes.is_empty() {
+                        challenge = challenge.with("scope", scopes.join(" "));
+                    }
                     because(
                         self.challenge(StatusCode::UNAUTHORIZED, challenge, scheme, bound),
                         error.code(),
@@ -1746,31 +1769,30 @@ impl ZitadelMcpEndpoint {
             address: self.inner.resource_url.as_str(),
             audiences: &self.inner.audiences,
         };
-        let mut questions = Vec::new();
+        // Each message is asked about on its own, so that one call stays within a batch.
         for (target, mapping) in targets {
             let cel = self.inner.cel.as_ref();
-            match coaz::questions(principal, mapping, &target, &server, cel) {
-                Ok(Some(asked)) => questions.extend(asked),
+            let questions = match coaz::questions(principal, mapping, &target, &server, cel) {
+                Ok(Some(asked)) => asked,
                 Ok(None) => return deny(-32001, ZitadelErrorCode::PermissionMissing),
                 Err(_) => return deny(-32602, ZitadelErrorCode::ConfigInvalid),
-            }
-        }
-        match evaluator.evaluate(&questions).await {
-            Ok(answers) if answers.len() == questions.len() => {
-                if answers.iter().all(|a| a.allowed) {
-                    Ok(())
-                } else {
-                    deny(-32001, ZitadelErrorCode::PermissionMissing)
+            };
+            match evaluator.evaluate(&questions).await {
+                Ok(answers) if answers.len() == questions.len() => {
+                    if !answers.iter().all(|a| a.allowed) {
+                        return deny(-32001, ZitadelErrorCode::PermissionMissing);
+                    }
+                }
+                Err(ZitadelAuthError::ConfigInvalid { .. }) => {
+                    return deny(-32602, ZitadelErrorCode::ConfigInvalid);
+                }
+                _ => {
+                    tracing::error!("the policy decision point gave no answer");
+                    return deny(-32603, ZitadelErrorCode::PermissionMissing);
                 }
             }
-            Err(ZitadelAuthError::ConfigInvalid { .. }) => {
-                deny(-32602, ZitadelErrorCode::ConfigInvalid)
-            }
-            _ => {
-                tracing::error!("the policy decision point gave no answer");
-                deny(-32603, ZitadelErrorCode::PermissionMissing)
-            }
         }
+        Ok(())
     }
 
     /// Checks the rules of every target of the message.
