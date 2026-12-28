@@ -119,7 +119,6 @@ final readonly class ZitadelJwt
         $algorithm = $this->accepted($algorithms);
         $keyId = $this->header['kid'] ?? null;
         foreach ($keys as $key) {
-            // An empty `kid` names no key, so only a key without an ID can have signed.
             if (($keyId !== '' || $key->keyId === null) && $algorithm->verify($key, $this->signed, $this->signature)) {
                 return;
             }
@@ -176,7 +175,6 @@ final readonly class ZitadelJwt
                 continue;
             }
             $time = $this->claims->get($name);
-            // The largest time that each Zitadel library reads.
             if (!(is_int($time) || is_float($time)) || abs($time) >= 1e15) {
                 throw new ZitadelTokenInvalidException('The token has a time that is not a number.');
             }

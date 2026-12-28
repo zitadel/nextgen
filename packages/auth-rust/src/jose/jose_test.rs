@@ -148,6 +148,16 @@ mod own_algorithms_named_none_or_hmac_are_blocked {
 }
 
 #[test]
+fn an_rsa_key_of_more_than_8192_bits_is_read() {
+    let mut n = [0_u8; 1125];
+    getrandom::fill(&mut n).unwrap();
+    n[0] |= 0x80;
+    n[1124] |= 1;
+    let jwk = json!({"kty": "RSA", "e": "AQAB", "n": encode(&n)});
+    ZitadelPublicKey::from_jwk(&jwk).unwrap();
+}
+
+#[test]
 fn an_rsa_key_of_2047_bits_is_refused() {
     use rsa::pkcs8::EncodePrivateKey as _;
     let mut rng = getrandom::rand_core::UnwrapErr(getrandom::SysRng);

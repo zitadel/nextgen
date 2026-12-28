@@ -251,6 +251,28 @@ mod jwt_vectors {
         assert!(!access_type(&token, None));
     }
 
+    #[tokio::test]
+    async fn a_token_of_an_unaccepted_algorithm_asks_for_no_key() {
+        let transport = ZitadelScriptedTransport::default();
+        let services = services(transport.clone(), ZitadelFixedClock::at(1000));
+        let issuer: ZitadelIssuer = "https://issuer.test".parse().unwrap();
+        let verifier = ZitadelLocalVerifier::new(
+            ZitadelDiscovery::new(issuer.clone(), services.clone()),
+            crate::jose::ZitadelStandardAlgorithms::all(),
+            Arc::new(crate::dialect::ZitadelV4Dialect),
+            services,
+            60,
+        );
+        let audience = "https://api.test".parse().unwrap();
+        let want = ZitadelExpectation::new(issuer, [audience]).unwrap();
+        let token = keys::unsigned(r#"{"alg":"XX","typ":"at+jwt"}"#, "{}");
+        let checked = verifier
+            .verify(&ZitadelAccessToken::new(token), &want)
+            .await;
+        assert!(checked.is_err());
+        assert_eq!(transport.requests().len(), 0);
+    }
+
     #[test]
     fn declared_type() {
         let token = jwt("at+jwt", "{}");

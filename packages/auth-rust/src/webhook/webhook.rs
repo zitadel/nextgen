@@ -156,7 +156,6 @@ impl ZitadelWebhookVerifier {
             .as_ref()
             .ok_or_else(ZitadelAuthError::webhook_invalid)?;
         let invalid = |_| ZitadelAuthError::webhook_invalid();
-        // White space around the body is not part of a compact token.
         if body.trim_ascii().len() != body.len() {
             return Err(ZitadelAuthError::webhook_invalid());
         }

@@ -13,6 +13,7 @@ use Zitadel\Auth\Failure\ZitadelTokenExpiredException;
 use Zitadel\Auth\Failure\ZitadelTokenInvalidException;
 use Zitadel\Auth\Identifier\ZitadelAudience;
 use Zitadel\Auth\Identifier\ZitadelIssuer;
+use Zitadel\Auth\Identifier\ZitadelKeyId;
 use Zitadel\Auth\Internal\Base64Url;
 use Zitadel\Auth\Internal\Json;
 use Zitadel\Auth\Jose\ZitadelAlgorithmInterface;
@@ -676,6 +677,38 @@ final class JoseTest extends AuthTestCase
         $this->addToAssertionCount(1);
     }
 
+    public function testAnEmptyKeyIdDoesNotMatchAKeyWithAnId(): void
+    {
+        $key = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
+        self::assertNotFalse($key);
+        openssl_pkey_export($key, $pem);
+        self::assertIsString($pem);
+        $signer = new ZitadelPemSigner(new ZitadelSecret($pem), 'ES256');
+        $public = $signer->publicKey();
+        $jwt = ZitadelJwt::parse(ZitadelJwt::sign($signer, ['sub' => 'u'], ['kid' => '']));
+        $this->expectException(ZitadelTokenInvalidException::class);
+
+        $jwt->verify(new ZitadelPublicKey($public->pem, 'ES256', new ZitadelKeyId('a')), ZitadelStandardAlgorithms::all());
+    }
+
+    public function testAShortCoordinateIsRefused(): void
+    {
+        do {
+            $key = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
+            self::assertNotFalse($key);
+            $details = openssl_pkey_get_details($key);
+            self::assertIsArray($details);
+            self::assertIsArray($details['ec']);
+            self::assertIsString($details['ec']['x']);
+            self::assertIsString($details['ec']['y']);
+            $x = ltrim($details['ec']['x'], "\0");
+        } while (strlen($x) === 32);
+        $jwk = ['kty' => 'EC', 'crv' => 'P-256', 'x' => Base64Url::encode($x), 'y' => Base64Url::encode($details['ec']['y'])];
+        $this->expectException(ZitadelTokenInvalidException::class);
+
+        ZitadelPublicKey::fromJwk($jwk);
+    }
+
     public function testASec1KeyIsRefusedByTheSigner(): void
     {
         $this->expectException(ZitadelConfigInvalidException::class);
@@ -699,7 +732,6 @@ final class JoseTest extends AuthTestCase
         self::assertIsArray($details);
         self::assertIsArray($details['ec']);
         self::assertIsString($details['ec']['d']);
-        // SEQUENCE { version 1, the key, [0] the ID of the curve }
         $der = "\x30\x31\x02\x01\x01\x04\x20" . str_pad($details['ec']['d'], 32, "\0", STR_PAD_LEFT)
             . "\xa0\x0a\x06\x08\x2a\x86\x48\xce\x3d\x03\x01\x07";
 

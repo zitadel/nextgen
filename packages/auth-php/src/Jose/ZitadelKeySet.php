@@ -72,7 +72,6 @@ final readonly class ZitadelKeySet
         $key = 'zitadel:keys:' . $address->toString();
         $cached = $this->cache->get($key);
         $found = $cached === null ? [] : self::find($cached, $keyId, $algorithm);
-        // False for a key ID that no key names, which the server is then asked for.
         $known = $keyId === null || ($cached !== null && self::names($cached, $keyId));
         Telemetry::lookup('keys', $found !== [] && $known);
         if ($found !== [] && $known) {
@@ -80,14 +79,13 @@ final readonly class ZitadelKeySet
                 return $found;
             }
             try {
-                return $this->load($metadata, $address, $key, 'refresh', $keyId, $algorithm);
-            } catch (ZitadelTokenInvalidException $e) {
-                // The server answered, and it no longer has the key.
-                throw $e;
+                $body = $this->load($metadata, $address, $key, 'refresh');
             } catch (ZitadelAuthException) {
                 // The cached key still works, so an outage does not stop requests.
                 return $found;
             }
+
+            return self::usable(self::find($body, $keyId, $algorithm), $body);
         }
         if ($cached !== null && !$this->cache->addIfAbsent($key . ':refresh', self::REFRESH_SECONDS)) {
             // The key can be a new one that the failed fetch would have brought.
@@ -97,18 +95,17 @@ final readonly class ZitadelKeySet
 
             return self::usable($found, $cached);
         }
-        return $this->load($metadata, $address, $key, $cached === null ? 'start' : 'unknown_key', $keyId, $algorithm);
+        $body = $this->load($metadata, $address, $key, $cached === null ? 'start' : 'unknown_key');
+
+        return self::usable(self::find($body, $keyId, $algorithm), $body);
     }
 
-    /** @return non-empty-list<ZitadelPublicKey> */
     private function load(
         ZitadelServerMetadata $metadata,
         \Uri\Rfc3986\Uri $address,
         string $key,
         string $reason,
-        ?ZitadelKeyId $keyId,
-        ?string $algorithm,
-    ): array {
+    ): string {
         Telemetry::count(ZitadelAttributes::METRIC_KEY_FETCHES, [ZitadelAttributes::KEYS_REASON => $reason]);
         // Set before the fetch, so that others do not call a new key invalid meanwhile.
         $this->cache->put($key . ':failed', '1', self::REFRESH_SECONDS);
@@ -132,7 +129,7 @@ final readonly class ZitadelKeySet
         $this->cache->put($key, $body, self::LIFE_SECONDS);
         $this->cache->put($key . ':fresh', '1', self::STALE_SECONDS);
 
-        return self::usable(self::find($body, $keyId, $algorithm), $body);
+        return $body;
     }
 
     /**

@@ -160,6 +160,32 @@ final class KeysetTest extends AuthTestCase
         self::assertCount(1, $this->keys()->keys(new ZitadelKeyId('a')));
     }
 
+    public function testAnUnknownKeyIdIsAskedForAlsoWhenAKeyWithoutOneMatches(): void
+    {
+        $jwk = $this->issuer->signer->publicKey()->toJwk();
+        unset($jwk['kid']);
+        $this->issuer->answer('/keys', ['keys' => [$jwk]]);
+        $keys = $this->keys();
+        $keys->keys(new ZitadelKeyId('a'));
+
+        $keys->keys(new ZitadelKeyId('b'));
+
+        self::assertSame(2, $this->fetches());
+    }
+
+    public function testAStaleKeyThatTheServerWithdrewIsRefused(): void
+    {
+        $this->issuer->answer('/keys', ['keys' => [$this->issuer->signer->publicKey()->toJwk()]]);
+        $keys = $this->keys();
+        $id = $this->issuer->signer->publicKey()->keyId;
+        $keys->keys($id);
+        $this->issuer->answer('/keys', ['keys' => []]);
+        $this->clock->advance(3600);
+        $this->expectException(ZitadelServerUnavailableException::class);
+
+        $keys->keys($id);
+    }
+
     public function testASetWithoutKeysIsUnavailable(): void
     {
         $this->issuer->answer('/keys', ['keys' => []]);

@@ -33,7 +33,6 @@ final readonly class ZitadelPemSigner implements ZitadelSignerInterface
         ?ZitadelKeyId $keyId = null,
     ) {
         $text = $privateKey->reveal();
-        // A SEC 1 key is refused, as in each Zitadel library.
         $key = str_contains($text, 'BEGIN EC PRIVATE KEY') ? false : openssl_pkey_get_private($text);
         $details = $key === false ? false : openssl_pkey_get_details($key);
         $pem = is_array($details) ? ($details['key'] ?? null) : null;

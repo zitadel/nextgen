@@ -49,8 +49,6 @@ final class Dpop
         if ($default !== null && str_ends_with($host, $default)) {
             $host = substr($host, 0, -strlen($default));
         }
-        // These characters of a segment are written as they are. A segment with a broken escape
-        // stays as it is.
         $path = implode('/', array_map(
             static fn(string $segment): string => preg_match('/%(?![0-9A-Fa-f]{2})/', $segment) === 1
                 ? $segment

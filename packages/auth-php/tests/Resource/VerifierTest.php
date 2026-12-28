@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Zitadel\Auth\Tests\Resource;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use Psr\Http\Message\RequestInterface;
 use Zitadel\Auth\Credential\ZitadelAccessToken;
 use Zitadel\Auth\Dialect\ZitadelExpectation;
 use Zitadel\Auth\Dialect\ZitadelV4Dialect;
@@ -12,6 +13,7 @@ use Zitadel\Auth\Failure\ZitadelAuthException;
 use Zitadel\Auth\Failure\ZitadelTokenInvalidException;
 use Zitadel\Auth\Identifier\ZitadelAudience;
 use Zitadel\Auth\Identifier\ZitadelIssuer;
+use Zitadel\Auth\Internal\Base64Url;
 use Zitadel\Auth\Internal\Json;
 use Zitadel\Auth\Jose\ZitadelKeySet;
 use Zitadel\Auth\Jose\ZitadelPublicKey;
@@ -334,6 +336,26 @@ final class VerifierTest extends AuthTestCase
         $this->expectException(ZitadelTokenInvalidException::class);
 
         $this->auth()->verifiers->local()->verify(new ZitadelAccessToken($token), $this->want());
+    }
+
+    public function testARequiredTypeRefusesTheTypeJwt(): void
+    {
+        $token = $this->issuer->sign(['aud' => 'api', 'sub' => 'u', 'jti' => 'j'], $this->clock->now()->getTimestamp(), 'JWT');
+        $want = new ZitadelExpectation($this->issuer->issuer, [new ZitadelAudience('api')], 'at+jwt');
+        $this->expectException(ZitadelTokenInvalidException::class);
+
+        $this->auth()->verifiers->local()->verify(new ZitadelAccessToken($token), $want);
+    }
+
+    public function testATokenOfAnUnacceptedAlgorithmAsksForNoKey(): void
+    {
+        $token = Base64Url::encode('{"alg":"HS256","typ":"at+jwt"}') . '.' . Base64Url::encode('{}') . '.';
+        try {
+            $this->auth()->verifiers->local()->verify(new ZitadelAccessToken($token), $this->want());
+            self::fail('The token was accepted.');
+        } catch (ZitadelTokenInvalidException) {
+            self::assertSame([], array_filter($this->issuer->requests, static fn(RequestInterface $r): bool => $r->getUri()->getPath() === '/keys'));
+        }
     }
 
     private function want(): ZitadelExpectation

@@ -110,7 +110,6 @@ final readonly class ZitadelWebhookVerifier
     {
         \assert($this->decrypter !== null && $this->issuerKeys !== null);
 
-        // White space around the body is not part of a compact token.
         if (trim($body) !== $body) {
             throw new ZitadelWebhookInvalidException('The encrypted webhook body cannot be opened.');
         }
@@ -125,7 +124,6 @@ final readonly class ZitadelWebhookVerifier
             throw new ZitadelWebhookInvalidException('The encrypted webhook body cannot be opened.', $refused);
         }
 
-        // Read again as objects, so that an empty object does not become a list.
         $payload = json_decode((string) Base64Url::decode(explode('.', $plain)[1] ?? ''));
 
         return json_encode($payload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);

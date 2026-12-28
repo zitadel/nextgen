@@ -100,6 +100,9 @@ fn strong(key: &rsa::PrivateKey) -> bool {
     key.n().bit_width() >= 2048
 }
 
+/// The largest RSA key that OpenSSL verifies with.
+const MAX_RSA_BITS: usize = 16_384;
+
 fn bad_key() -> ZitadelAuthError {
     ZitadelAuthError::config_invalid("key")
 }
@@ -132,7 +135,8 @@ impl ZitadelPublicKey {
                     return Err(bad_key());
                 }
                 let e = rsa::BoxedUint::from_be_slice_vartime(&exponent);
-                let key = rsa::PublicKey::new(n, e).map_err(|_| bad_key())?;
+                let key = rsa::PublicKey::new_with_size_limits(n, e, 1024..=MAX_RSA_BITS)
+                    .map_err(|_| bad_key())?;
                 if key.n().bit_width() < 2048 {
                     return Err(bad_key());
                 }
@@ -299,12 +303,16 @@ impl ZitadelAlgorithm for ZitadelStandardAlgorithms {
         match &key.material {
             Material::Rsa(rsa_key) if self.0 == "RS256" => {
                 let verifier = rsa::pkcs1v15::VerifyingKey::<Sha256>::new(rsa_key.clone());
-                let signature = rsa::pkcs1v15::Signature::try_from(signature).map_err(bad)?;
+                let signature =
+                    rsa::pkcs1v15::Signature::from_bytes_with_max_len(signature, MAX_RSA_BITS / 8)
+                        .map_err(bad)?;
                 verifier.verify(data, &signature).map_err(bad)
             }
             Material::Rsa(rsa_key) => {
                 let verifier = rsa::pss::VerifyingKey::<Sha256>::new(rsa_key.clone());
-                let signature = rsa::pss::Signature::try_from(signature).map_err(bad)?;
+                let signature =
+                    rsa::pss::Signature::from_bytes_with_max_len(signature, MAX_RSA_BITS / 8)
+                        .map_err(bad)?;
                 verifier.verify(data, &signature).map_err(bad)
             }
             Material::P256(ec) => {

@@ -52,8 +52,28 @@ mod fixed_key_set {
 
 #[tokio::test]
 async fn a_key_without_a_key_id_is_tried_for_a_token_with_one() {
-    let set = ZitadelKeySet::fixed(vec![ec_signer().public_key().clone()]);
+    let set = ZitadelKeySet::fixed(vec![unnamed()]);
     set.key(Some("a"), "ES256").await.unwrap();
+}
+
+fn unnamed() -> ZitadelPublicKey {
+    let mut jwk = ec_signer().public_key().to_jwk();
+    jwk.as_object_mut().unwrap().remove("kid");
+    ZitadelPublicKey::from_jwk(&jwk).unwrap()
+}
+
+#[tokio::test]
+async fn an_unknown_key_id_is_asked_for_also_when_a_key_without_one_matches() {
+    let transport = ZitadelScriptedTransport::default();
+    let clock = ZitadelFixedClock::at(1000);
+    let set = ZitadelKeySet::remote(url(), services(transport.clone(), clock.clone()));
+    let answer = json!({"keys": [unnamed().to_jwk()]});
+    transport.answer(200, &answer);
+    transport.answer(200, &answer);
+    set.key(Some("a"), "ES256").await.unwrap();
+    clock.advance(Duration::from_secs(31));
+    set.key(Some("b"), "ES256").await.unwrap();
+    assert_eq!(transport.requests().len(), 2);
 }
 
 #[tokio::test]
