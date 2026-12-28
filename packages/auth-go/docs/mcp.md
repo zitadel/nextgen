@@ -63,6 +63,10 @@ A policy can also ask for more:
 
 A wrong role, team or kind of caller gets 403.
 
+## Ask the user for consent
+
+When a call fails with `consent_required`, the error carries `ConsentURL` and `ConsentCause`. Return the result of `endpoint.AskConsent(ctx, req, err)` from the tool, with the error of the call. A client with URL mode gets the link as an elicitation; a client without it gets a text without a link. The link must be `https` on the origin of the login server or on an origin listed in `policy.WithConsentOrigins` of the endpoint. The library never fetches it. Retrying the call after consent works. The consent page of the login server must check that the signed-in user is the one who made the call.
+
 ## Control who sees each tool
 
 A list shows only the entries that the policies of kind, role and team allow. A caller without a token sees public entries and entries without a policy, unless they have a mapping. A list still shows an entry that needs a scope or a stronger login, so that a client can ask for it.

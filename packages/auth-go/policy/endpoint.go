@@ -62,6 +62,8 @@ type endpointOptions struct {
 	authzenURL *string
 	cel        authzen.ZitadelExpressionEvaluator
 	origins    []string
+
+	consentOrigins []string
 }
 
 // ZitadelPolicyOption changes an endpoint.
@@ -75,6 +77,12 @@ func WithStreamableHTTPOptions(o *mcp.StreamableHTTPOptions) ZitadelPolicyOption
 // WithResourceURL sets the public address of the MCP endpoint. It is required.
 func WithResourceURL(address identifier.ZitadelResourceURL) ZitadelPolicyOption {
 	return func(g *endpointOptions) { g.url = address }
+}
+
+// WithConsentOrigins adds https origins, such as "https://consent.example.com",
+// besides the login server, whose consent pages AskConsent may link to.
+func WithConsentOrigins(origins ...string) ZitadelPolicyOption {
+	return func(g *endpointOptions) { g.consentOrigins = append(g.consentOrigins, origins...) }
 }
 
 // WithAudiences accepts these audiences instead of the address of the endpoint.
@@ -177,6 +185,11 @@ func Serve(a *auth.ZitadelAuth, factory func(*http.Request) *mcp.Server, opts ..
 	}
 	if o.bodyLimit < 64<<10 || o.bodyLimit > 16<<20 {
 		return nil, fail.ConfigInvalid("bodyLimit")
+	}
+	for _, origin := range o.consentOrigins {
+		if u, err := url.Parse(origin); err != nil || consentOrigin(u) == "" || consentOrigin(u) != origin {
+			return nil, fail.ConfigInvalid("consentOrigins")
+		}
 	}
 	if o.authzenURL != nil {
 		// The decider and the AuthZEN address are two ways to the same thing, so

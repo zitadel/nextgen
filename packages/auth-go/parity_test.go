@@ -481,6 +481,7 @@ func TestPublicNamesMatchParity(t *testing.T) {
 			"WithAuthZen",
 			"WithBodyLimit",
 			"WithCallers",
+			"WithConsentOrigins",
 			"WithDecider",
 			"WithExpressionEvaluator",
 			"WithHosts",
