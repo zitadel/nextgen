@@ -305,6 +305,11 @@ mod only_public_addresses_are_dialed {
         }
     }
 
+    #[test]
+    fn a_mapped_address_is_refused() {
+        assert!(private("::ffff:8.8.8.8".parse().unwrap()));
+    }
+
     #[tokio::test]
     async fn private_addresses_are_refused() {
         for ip in [
