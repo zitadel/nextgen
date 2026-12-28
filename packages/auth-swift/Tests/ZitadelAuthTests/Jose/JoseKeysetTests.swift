@@ -208,6 +208,23 @@ private func withOps(_ kid: String, _ operation: String?) throws -> ZitadelJSON 
         #expect(try await set.keys().compactMap(\.keyId?.value) == ["yes", "plain"])
     }
 
+    @Test func usesKeysFor24HoursAfterTheirFetch() async throws {
+        let server = try Server()
+        let clock = ZitadelFixedClock()
+        let shared = services(server, clock: clock, cache: try ZitadelMemoryCache())
+        let first = ZitadelKeySet(url: address, services: shared)
+        _ = try await first.keys("key-1")
+        await server.answer(ZitadelHttpResponse(status: 500))
+        clock.advance(82_800)
+        let second = ZitadelKeySet(url: address, services: shared)
+        #expect(try await second.keys("key-1").count == 1)
+        clock.advance(3599)
+        #expect(try await first.keys("key-1").count == 1)
+        clock.advance(2)
+        #expect(await code(first, "key-1") == "server_unavailable")
+        #expect(await code(second, "key-1") == "server_unavailable")
+    }
+
     @Test func keepsTheKeysAndTheSharedCache() async throws {
         for body in try unusable() {
             let server = try Server()

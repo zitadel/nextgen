@@ -236,3 +236,18 @@ def test_FixedKeySet_refuses_a_key_of_another_algorithm() -> None:
     token = ZitadelJwt().sign({"exp": time.time() + 10}, signer)
     another = ZitadelPublicKey(signer.public_key().jwk, "RS256", "a")
     assert code_of(lambda: ZitadelJwt().verify(token, lambda kid: [another])) == "token_invalid"
+
+
+def test_KeySetUnavailable_uses_keys_for_24_hours_after_their_fetch() -> None:
+    keys, _, (clock, services) = _setup([_jwks("1"), Response(500)])
+    keys.keys("1")
+    clock.advance(82_800)
+    second = ZitadelKeySet(_URL, services)
+    assert second.keys("1")
+    _settle(second)
+    clock.advance(3599)
+    assert keys.keys("1")
+    _settle(keys)
+    clock.advance(2)
+    assert code_of(lambda: keys.keys("1")) == "server_unavailable"
+    assert code_of(lambda: second.keys("1")) == "server_unavailable"

@@ -268,6 +268,29 @@ async fn a_key_whose_key_ops_lacks_verify_is_skipped() {
     assert_eq!(ids, ["yes", "plain"]);
 }
 
+#[tokio::test]
+async fn keys_are_used_for_24_hours_after_their_fetch() {
+    let transport = ZitadelScriptedTransport::default();
+    let clock = ZitadelFixedClock::at(1000);
+    let services = services(transport.clone(), clock.clone());
+    let first = ZitadelKeySet::remote(url(), services.clone());
+    transport.answer(200, &jwks("k1"));
+    first.key(Some("k1"), "ES256").await.unwrap();
+    for _ in 0..4 {
+        transport.answer(500, &json!({}));
+    }
+    clock.advance(Duration::from_hours(23));
+    let second = ZitadelKeySet::remote(url(), services);
+    second.key(Some("k1"), "ES256").await.unwrap();
+    clock.advance(Duration::from_secs(3599));
+    first.key(Some("k1"), "ES256").await.unwrap();
+    clock.advance(Duration::from_secs(2));
+    for set in [first, second] {
+        let got = set.key(Some("k1"), "ES256").await;
+        assert_eq!(code(got), Some("server_unavailable"));
+    }
+}
+
 fn unusable() -> [Value; 4] {
     let mut jwk = ec_signer().public_key().to_jwk();
     jwk["use"] = "enc".into();

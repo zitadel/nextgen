@@ -322,6 +322,19 @@ final class KeysetTest extends AuthTestCase
         self::assertSame(['yes', 'plain'], $ids);
     }
 
+    public function testKeysAreUsedFor24HoursAfterTheirFetch(): void
+    {
+        $id = $this->issuer->signer->publicKey()->keyId;
+        $this->keys()->keys($id);
+        $this->issuer->answer('/keys', [], 500);
+        $this->clock->advance(86_399);
+
+        self::assertSame($id?->value, $this->keys()->key($id)->keyId?->value);
+        $this->clock->advance(2);
+        $this->expectException(ZitadelServerUnavailableException::class);
+        $this->keys()->key($id);
+    }
+
     public function testAChangedKeysAddressKeepsTheOldKeysUntilTheNewOneServes(): void
     {
         $id = $this->issuer->signer->publicKey()->keyId;

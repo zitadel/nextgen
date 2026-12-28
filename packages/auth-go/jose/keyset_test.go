@@ -344,3 +344,45 @@ func TestAPublishedKeyWhoseKeyOpsLackVerifyIsSkipped(t *testing.T) {
 		t.Fatal(found, err)
 	}
 }
+
+func TestKeysAreUsedFor24HoursAfterTheirFetch(t *testing.T) {
+	t.Parallel()
+	key := withOps(t, "k1", nil)
+	var down atomic.Bool
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if down.Load() {
+			w.WriteHeader(http.StatusInternalServerError)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"keys": []any{key}})
+	}))
+	defer server.Close()
+	address, _ := url.Parse(server.URL)
+	var seconds atomic.Int64
+	clock := func() time.Time { return time.Unix(1000+seconds.Load(), 0) }
+	shared := port.NewMemoryCache(clock, 10)
+	first := jose.NewKeySet(server.Client(), address, shared, clock)
+	second := jose.NewKeySet(server.Client(), address, shared, clock)
+	get := func(set *jose.ZitadelKeySet) error {
+		_, err := set.Keys(t.Context(), "k1", jose.ES256)
+		return err
+	}
+	if err := get(first); err != nil {
+		t.Fatal(err)
+	}
+	down.Store(true)
+	seconds.Store(82_800)
+	if err := get(second); err != nil {
+		t.Fatal(err)
+	}
+	seconds.Store(86_399)
+	if err := get(first); err != nil {
+		t.Fatal(err)
+	}
+	seconds.Store(86_401)
+	for _, set := range []*jose.ZitadelKeySet{first, second} {
+		if err := get(set); !errors.Is(err, failure.CodeServerUnavailable) {
+			t.Fatal(err)
+		}
+	}
+}

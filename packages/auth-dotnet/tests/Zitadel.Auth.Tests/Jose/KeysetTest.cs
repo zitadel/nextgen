@@ -198,6 +198,23 @@ public class KeysetTest
     }
 
     [Fact]
+    public async Task UsesKeysFor24HoursAfterTheirFetch()
+    {
+        var server = new Server();
+        var first = server.Set();
+        await first.KeysAsync("key-1");
+        server.Status = 500;
+        server.Clock.Advance(TimeSpan.FromHours(23));
+        var second = server.Set();
+        Assert.Single(await second.KeysAsync("key-1"));
+        server.Clock.Advance(TimeSpan.FromSeconds(3599));
+        Assert.Single(await first.KeysAsync("key-1"));
+        server.Clock.Advance(TimeSpan.FromSeconds(2));
+        await Support.CodeAsync("server_unavailable", async () => await first.KeysAsync("key-1"));
+        await Support.CodeAsync("server_unavailable", async () => await second.KeysAsync("key-1"));
+    }
+
+    [Fact]
     public async Task KeySetLoad()
     {
         var down = new ZitadelServices(new Stub(_ => throw new HttpRequestException("offline")));

@@ -198,10 +198,12 @@ impl ZitadelKeySet {
             .and_then(|bytes| serde_json::from_slice::<Stored>(&bytes).ok())
             .filter(|stored| !parse_keys(&stored.keys).is_empty());
         let now = services.unix_now();
+        let usable = |stored: &Stored| now.saturating_sub(stored.fetched) < Self::LIFE.as_secs();
+        let shared = shared.filter(usable);
         let (stored, found, mut outcome) = {
             let mut state = locked(&self.state);
             // The newer one, so that a cache that keeps old keys does not hide an own fetch.
-            let stored = match (shared, state.fetched.clone()) {
+            let stored = match (shared, state.fetched.clone().filter(usable)) {
                 (Some(shared), Some(own)) if own.fetched < shared.fetched => Some(shared),
                 (shared, own) => own.or(shared),
             };
