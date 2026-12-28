@@ -6,7 +6,15 @@ import ZitadelAuthTestKit
 
 @Test private func PKCEVectors() async throws {
     try await each("pkce", "cases") { one in
-        #expect(Base64URL.encode(sha256(Data(one["verifier"]!.string!.utf8))) == one["challenge"]?.string)
+        let verifier = one["verifier"]!.string!
+        // The verifier is made of the random bytes, so the bytes give it back.
+        guard let bytes = Base64URL.decode(verifier), Base64URL.encode(bytes) == verifier else {
+            #expect(challenge(verifier) == one["challenge"]?.string)
+            return
+        }
+        let step = ZitadelPkceStep(ZitadelFixedRandom([UInt8](bytes)))
+        let out = try await step.prepare(ZitadelAuthorizeRequest())
+        #expect(out.value("code_challenge") == one["challenge"]?.string)
     }
 }
 
