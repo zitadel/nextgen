@@ -59,6 +59,8 @@ public struct ZitadelAuthError: Error, Sendable, CustomStringConvertible, Locali
     public let serverError: String?
     public let serverDescription: String?
     public let cause: (any Error)?
+    /// Headers that belong on the answer, such as a new `DPoP-Nonce`.
+    public var responseHeaders = ZitadelHeaders()
 
     public init(
         _ code: ZitadelErrorCode, field: String? = nil, loginURL: String? = nil, standard: String? = nil,

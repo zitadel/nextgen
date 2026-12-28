@@ -1,0 +1,237 @@
+import Foundation
+
+/// Gives an access token for calls to an API.
+public protocol ZitadelTokenSource: Sendable {
+    func token() async throws -> ZitadelAccessToken
+    /// The proof that goes with each request, if the token is bound to a key.
+    var proof: (any ZitadelProofSender)? { get }
+}
+
+/// A token for the application itself, cached until 30 seconds before it expires.
+public actor ZitadelServiceTokenSource: ZitadelTokenSource {
+    private let client: ZitadelTokenClient
+    private let services: ZitadelServices
+    private let sealer: ZitadelSealer?
+    private let grant: any ZitadelGrant
+    private let id: String
+    private var held: (token: ZitadelAccessToken, until: Date)?
+    private var pending: Task<ZitadelAccessToken, any Error>?
+    public nonisolated let proof: (any ZitadelProofSender)?
+
+    public init(
+        client: ZitadelTokenClient, services: ZitadelServices, sealer: ZitadelSealer? = nil,
+        scopes: [ZitadelScope] = [], resources: [ZitadelResourceUrl] = [], grant: (any ZitadelGrant)? = nil,
+        id: String? = nil, proof: (any ZitadelProofSender)? = nil
+    ) {
+        self.proof = proof
+        self.client = client
+        self.services = services
+        // Another grant without a name of its own can be another client.
+        self.sealer = grant == nil || id != nil ? sealer : nil
+        self.grant = grant ?? ZitadelServiceGrant(scopes: scopes, resources: resources)
+        // A bound token works with one key only, so keys never share a token.
+        let print = (try? (proof as? ZitadelDPoPSender)?.thumbprint()).map { "\0dpop:\($0)" } ?? ""
+        self.id = [
+            (id ?? "") + print, resources.map(\.value).joined(separator: " "),
+            scopes.map(\.value).joined(separator: " "),
+        ].joined(separator: "\0")
+    }
+
+    public func token() async throws -> ZitadelAccessToken {
+        try Task.checkCancellation()
+        if let held, held.until > services.clock.now() { return held.token }
+        if let pending { return try await pending.value }
+        let work = Task { try await self.fetch() }
+        pending = work
+        defer { pending = nil }
+        return try await work.value
+    }
+
+    private func fetch() async throws -> ZitadelAccessToken {
+        let key = "zitadel:token:\(sha256URL(id))"
+        let now = services.clock.now()
+        if let sealer, let sealed = try await services.cache.get(key), let plain = sealer.open("service-token", sealed),
+            let cached = try? ZitadelJSON.parse(plain), let token = cached["Token"]?.string,
+            let expires = cached["Expires"]?.string.flatMap(parseRFC3339)
+        {
+            let until = expires.addingTimeInterval(-30)
+            if until > now {
+                let found = try ZitadelAccessToken(token)
+                held = (found, until)
+                return found
+            }
+        }
+        let set = try await client.request(grant)
+        let until = (set.expiresAt ?? now.addingTimeInterval(60)).addingTimeInterval(-30)
+        held = (set.accessToken, until)
+        let life = Int(until.timeIntervalSince(now).rounded(.down))
+        if let sealer, let expiresAt = set.expiresAt, life > 0 {
+            let value: ZitadelJSON = [
+                "Token": .string(set.accessToken.reveal()),
+                "Expires": .string(expiresAt.formatted(Date.ISO8601FormatStyle(includingFractionalSeconds: true))),
+            ]
+            try await services.cache.put(key, try sealer.seal("service-token", value.text()), lifeSeconds: life)
+        }
+        return set.accessToken
+    }
+}
+
+/// An `accessTokenFor` refusal that still carries the session, which holds the rotated
+/// refresh token. Save the session, then treat it as `tokenInvalid`.
+public struct ZitadelResourceTokenError: Error, Sendable, CustomStringConvertible {
+    public let session: ZitadelUserSession
+    public var error: ZitadelAuthError { ZitadelAuthError(.tokenInvalid) }
+    public var description: String { error.description }
+}
+
+private struct SessionTokenSource: ZitadelTokenSource {
+    let session: ZitadelUserSession
+    let proof: (any ZitadelProofSender)?
+    func token() async throws -> ZitadelAccessToken { session.tokens.accessToken }
+}
+
+/// Tokens for the application, a service account or a signed-in user.
+public final class ZitadelTokens: @unchecked Sendable {
+    private let client: ZitadelTokenClient
+    private let services: ZitadelServices
+    private let sealer: ZitadelSealer?
+    private let clientId: String
+    private let renewer: ZitadelTokenRenewer
+    private let replacesAccessToken: Bool
+    private let issuer: String?
+    private let proof: (any ZitadelProofSender)?
+    private let loginURL: (@Sendable (ZitadelResourceUrl) -> String?)?
+    private let projectScopes: (@Sendable ([ZitadelProjectId]) -> [ZitadelScope])?
+    private let lock = NSLock()
+    private var sources: [String: ZitadelServiceTokenSource] = [:]
+
+    public init(
+        client: ZitadelTokenClient, services: ZitadelServices, sealer: ZitadelSealer? = nil, clientId: String,
+        renewer: ZitadelTokenRenewer? = nil, replacesAccessToken: Bool = false, issuer: String? = nil,
+        proof: (any ZitadelProofSender)? = nil, loginURL: (@Sendable (ZitadelResourceUrl) -> String?)? = nil,
+        projectScopes: (@Sendable ([ZitadelProjectId]) -> [ZitadelScope])? = nil
+    ) throws {
+        self.client = client
+        self.services = services
+        self.sealer = sealer
+        self.clientId = clientId
+        let own =
+            try sealer
+            ?? ZitadelSealer([ZitadelSecret(Base64URL.encode(ZitadelSystemRandom().bytes(32)))])
+        self.renewer = renewer ?? ZitadelTokenRenewer(client: client, sealer: own, services: services)
+        self.replacesAccessToken = replacesAccessToken
+        self.issuer = issuer
+        self.proof = proof
+        self.loginURL = loginURL
+        self.projectScopes = projectScopes
+    }
+
+    private func wanted(_ scopes: [ZitadelScope], _ resource: ZitadelResourceUrl?, _ projects: [ZitadelProjectId])
+        -> ([ZitadelScope], [ZitadelResourceUrl])
+    {
+        let own = projects.isEmpty ? [] : projectScopes?(projects) ?? []
+        return (scopes + own, resource.map { [$0] } ?? [])
+    }
+
+    private func source(_ key: String, _ make: () -> ZitadelServiceTokenSource) -> ZitadelServiceTokenSource {
+        lock.withLock {
+            if let found = sources[key] { return found }
+            let made = make()
+            sources[key] = made
+            return made
+        }
+    }
+
+    private func key(_ scopes: [ZitadelScope], _ resources: [ZitadelResourceUrl]) -> String {
+        "\(scopes.map(\.value).joined(separator: " "))|\(resources.map(\.value).joined(separator: " "))"
+    }
+
+    public func service(
+        scopes: [ZitadelScope] = [], resource: ZitadelResourceUrl? = nil, projects: [ZitadelProjectId] = [],
+        credential: (any ZitadelCredential)? = nil
+    ) -> any ZitadelTokenSource {
+        let (scopes, resources) = wanted(scopes, resource, projects)
+        if let credential {
+            return ZitadelServiceTokenSource(
+                client: client.withCredential(credential), services: services, scopes: scopes, resources: resources,
+                proof: proof)
+        }
+        return source(key(scopes, resources)) {
+            ZitadelServiceTokenSource(
+                client: client, services: services, sealer: sealer, scopes: scopes, resources: resources,
+                id: clientId, proof: proof)
+        }
+    }
+
+    public func assertion(
+        subject: String, signer: any ZitadelSigner, scopes: [ZitadelScope] = [],
+        resource: ZitadelResourceUrl? = nil, projects: [ZitadelProjectId] = []
+    ) throws -> any ZitadelTokenSource {
+        guard !subject.isEmpty, let issuer else { throw ZitadelAuthError.config("assertion") }
+        let (scopes, resources) = wanted(scopes, resource, projects)
+        let grant = ZitadelAssertionGrant(
+            signer: signer, subject: subject, audience: issuer, scopes: scopes, clock: services.clock)
+        let id = "assertion:\(subject):\(try signer.publicKey().keyId?.value ?? "")"
+        return source("assertion:\(subject)|\(key(scopes, resources))") {
+            ZitadelServiceTokenSource(
+                client: client, services: services, sealer: sealer, scopes: scopes, resources: resources,
+                grant: grant, id: id, proof: proof)
+        }
+    }
+
+    /// Gets a token of the signed-in user for an API that the login asked for. Save the
+    /// session that it returns, because the refresh token may have changed.
+    public func accessTokenFor(_ session: ZitadelUserSession, resource: ZitadelResourceUrl) async throws
+        -> ZitadelUserSession
+    {
+        let held = session.resourceTokens[resource]
+        guard held != nil || session.requestedResources[resource] != nil else {
+            throw ZitadelAuthError.config("resource")
+        }
+        let soon = services.clock.now().addingTimeInterval(30)
+        if let held, held.expiresAt.map({ $0 > soon }) ?? true { return session }
+        guard let refresh = session.tokens.refreshToken else { throw ZitadelAuthError(.loginRequired) }
+        let set: ZitadelTokenSet
+        do {
+            set = try await renewer.renew(session.tokens, resource: resource)
+        } catch let error as ZitadelAuthError
+            where !replacesAccessToken && error.code == .serverRefused && error.serverError == "invalid_target"
+        {
+            // Such a server grants each API with a login of its own.
+            throw ZitadelAuthError(.loginRequired, loginURL: loginURL?(resource), cause: error)
+        }
+        // A rotated refresh token replaces the old one, which no longer works. ZITADEL v4
+        // also cancels the old access token, also when the new one is refused below.
+        var next = session
+        if replacesAccessToken {
+            next.tokens.accessToken = set.accessToken
+            next.tokens.expiresAt = set.expiresAt
+        }
+        next.tokens.refreshToken = set.refreshToken ?? refresh
+        // ZITADEL v4 ignores the resource and names the project instead.
+        let project = session.requestedResources[resource] ?? nil
+        let audience = replacesAccessToken ? project ?? resource.value : resource.value
+        guard names(set.accessToken.reveal(), audience) else { throw ZitadelResourceTokenError(session: next) }
+        var token = set
+        token.refreshToken = nil
+        token.idToken = nil
+        if token.scopes.isEmpty { token.scopes = held?.scopes ?? [] }
+        next.resourceTokens[resource] = token
+        return next
+    }
+
+    public func session(_ session: ZitadelUserSession) -> any ZitadelTokenSource {
+        SessionTokenSource(session: session, proof: proof)
+    }
+
+    public func revoke(_ token: ZitadelSecret) async throws { try await client.revoke(token) }
+}
+
+/// Whether the token names the audience. An opaque token cannot be read here.
+private func names(_ token: String, _ audience: String) -> Bool {
+    let parts = token.split(separator: ".", omittingEmptySubsequences: false)
+    guard parts.count > 2, let data = Base64URL.decode(String(parts[1])), let claims = try? ZitadelJSON.parse(data)
+    else { return true }
+    let aud = claims["aud"]
+    return (aud?.array ?? (aud.map { [$0] } ?? [])).contains(.string(audience))
+}
