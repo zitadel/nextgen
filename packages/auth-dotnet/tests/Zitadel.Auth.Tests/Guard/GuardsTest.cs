@@ -51,7 +51,9 @@ public class GuardsTest
             CallAsync(guard, method, [("cookie", Cookie), .. headers]);
         public async Task<(string, string)> ApiAsync() => ("authorization", "Bearer " + await Issuer.TokenAsync(new()
         {
-            ["sub"] = "ada", ["aud"] = new JsonArray(Issuer.ClientId), ["amr"] = new JsonArray("pwd"),
+            ["sub"] = "ada",
+            ["aud"] = new JsonArray(Issuer.ClientId),
+            ["amr"] = new JsonArray("pwd"),
         }));
         public async Task<(string, string)> ServiceAsync() => ("authorization", "Bearer " + await Issuer.ServiceTokenAsync("svc", Issuer.ClientId));
     }

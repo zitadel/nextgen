@@ -100,13 +100,14 @@ public static class ZitadelContracts
             return Task.CompletedTask;
         });
 
-    public static IReadOnlyList<ZitadelContractCase> Signer(Func<IZitadelSigner> create) => One("signs what its public key verifies", async () =>
+    public static IReadOnlyList<ZitadelContractCase> Signer(Func<IZitadelSigner> create,
+        IReadOnlyList<IZitadelAlgorithm>? algorithms = null) => One("signs what its public key verifies", async () =>
     {
         var signer = create();
         var data = Encoding.UTF8.GetBytes("header.payload");
         var signature = await signer.SignAsync(data);
         var key = signer.PublicKey();
-        var algorithm = ZitadelStandardAlgorithms.All.FirstOrDefault(a => a.Name == key.Algorithm);
+        var algorithm = (algorithms ?? ZitadelStandardAlgorithms.All).FirstOrDefault(a => a.Name == key.Algorithm);
         Check(algorithm is not null, $"unknown algorithm {key.Algorithm}");
         Verifies(algorithm!, key, data, signature);
     });

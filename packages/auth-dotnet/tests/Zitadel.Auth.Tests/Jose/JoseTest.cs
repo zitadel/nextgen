@@ -103,7 +103,9 @@ public class JoseTest
         using var rsa = System.Security.Cryptography.RSA.Create(2048);
         var signer = new ZitadelKeyFileSigner(new System.Text.Json.Nodes.JsonObject
         {
-            ["key"] = rsa.ExportRSAPrivateKeyPem(), ["keyId"] = "7", ["userId"] = "svc",
+            ["key"] = rsa.ExportRSAPrivateKeyPem(),
+            ["keyId"] = "7",
+            ["userId"] = "svc",
         }.ToJsonString());
         var token = await Jwts.SignAsync(Json($$"""{"exp":{{At(10)}}}"""), signer, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal("svc", signer.Subject);
@@ -136,12 +138,6 @@ public class JoseTest
                 ? System.Security.Cryptography.ECCurve.NamedCurves.nistP384 : System.Security.Cryptography.ECCurve.NamedCurves.nistP256);
             return ec.ExportPkcs8PrivateKeyPem();
         }
-        if (algorithm == "EdDSA")
-        {
-            var key = new Org.BouncyCastle.Crypto.Parameters.Ed25519PrivateKeyParameters(new Org.BouncyCastle.Security.SecureRandom());
-            var info = Org.BouncyCastle.Pkcs.PrivateKeyInfoFactory.CreatePrivateKeyInfo(key);
-            return System.Security.Cryptography.PemEncoding.WriteString("PRIVATE KEY", info.ToAsn1Object().GetDerEncoded());
-        }
         using var rsa = System.Security.Cryptography.RSA.Create(2048);
         return rsa.ExportPkcs8PrivateKeyPem();
     }
@@ -150,13 +146,14 @@ public class JoseTest
     public async Task SignAndVerifyEveryAlgorithm()
     {
         var other = ZitadelFakes.Signer();
-        foreach (var name in ZitadelStandardAlgorithms.All.Select(a => a.Name))
+        ZitadelJwt jwts = new([.. ZitadelStandardAlgorithms.All, new Ed25519Algorithm()], Time);
+        IZitadelSigner[] signers = [.. ZitadelStandardAlgorithms.All.Select(a => new ZitadelPemSigner(NewPem(a.Name), a.Name)), new Ed25519KeySigner()];
+        foreach (var signer in signers)
         {
-            var signer = new ZitadelPemSigner(NewPem(name), name);
-            var token = await Jwts.SignAsync(Json($$"""{"sub":"ada","exp":{{At(10)}}}"""), signer, cancellationToken: TestContext.Current.CancellationToken);
+            var token = await jwts.SignAsync(Json($$"""{"sub":"ada","exp":{{At(10)}}}"""), signer, cancellationToken: TestContext.Current.CancellationToken);
             Assert.False(signer.PublicKey().Jwk.ContainsKey("d"));
-            Assert.Equal("ada", (await Jwts.VerifyAsync(token, _ => new([signer.PublicKey()]))).String("sub"));
-            await Support.CodeAsync("token_invalid", () => Jwts.VerifyAsync(token, _ => new([other.PublicKey()])));
+            Assert.Equal("ada", (await jwts.VerifyAsync(token, _ => new([signer.PublicKey()]))).String("sub"));
+            await Support.CodeAsync("token_invalid", () => jwts.VerifyAsync(token, _ => new([other.PublicKey()])));
         }
     }
 
@@ -190,6 +187,6 @@ public class JoseTest
             await Support.CodeAsync("token_invalid", () => Jwts.VerifyAsync(bad, keys));
         var (critical, set) = await SignedAsync(Json($$"""{"exp":{{At(10)}}}"""), new() { ["crit"] = new System.Text.Json.Nodes.JsonArray("x") });
         await Support.CodeAsync("token_invalid", () => Jwts.VerifyAsync(critical, set));
-        Assert.Equal(["RS256", "PS256", "ES256", "ES384", "EdDSA"], ZitadelStandardAlgorithms.All.Select(a => a.Name));
+        Assert.Equal(["RS256", "PS256", "ES256", "ES384"], ZitadelStandardAlgorithms.All.Select(a => a.Name));
     }
 }

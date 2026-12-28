@@ -92,7 +92,10 @@ public class LogoutTest
         {
             var all = new System.Text.Json.Nodes.JsonObject
             {
-                ["aud"] = Issuer.ClientId, ["sid"] = "server-session-1", ["jti"] = "1", ["auth_time"] = null,
+                ["aud"] = Issuer.ClientId,
+                ["sid"] = "server-session-1",
+                ["jti"] = "1",
+                ["auth_time"] = null,
                 ["events"] = new System.Text.Json.Nodes.JsonObject { ["http://schemas.openid.net/event/backchannel-logout"] = new System.Text.Json.Nodes.JsonObject() },
             };
             foreach (var (name, value) in claims ?? []) all[name] = value?.DeepClone();
@@ -193,7 +196,10 @@ public class LogoutTest
     {
         var auth = new ZitadelAuth(new()
         {
-            Issuer = "https://id.example.com", ProjectId = "abc", ProjectSecret = ZitadelSecret.From("x"), DefaultReturnTo = "/bye",
+            Issuer = "https://id.example.com",
+            ProjectId = "abc",
+            ProjectSecret = ZitadelSecret.From("x"),
+            DefaultReturnTo = "/bye",
         }, new() { Http = new Stub(_ => throw new HttpRequestException("down")) });
         var redirect = await auth.Logout.StartAsync(Support.Request("/auth/logout", HttpMethod.Post, ("cookie", "__Host-zitadel_session_abc=tok")),
             cancellationToken: TestContext.Current.CancellationToken);
