@@ -1,15 +1,75 @@
+using System.Text.Json.Nodes;
 namespace Zitadel.Auth.Tests;
 
 public class WebhookTest
 {
-    public static TheoryData<int, string> Cases => Vectors.Rows("webhook", "cases");
+    private static JsonObject WebhookData => JsonNode.Parse("""
+    {
+      "cases": [
+        {
+          "name": "valid",
+          "header": "t=1800000000,v1=ce2f1c5f4ad44a903aaf5a13abdb0fa443ae592ddc938f60a615da213dedd1a3",
+          "body": "{\"event\":\"user.created\"}",
+          "valid": true
+        },
+        {
+          "name": "second signature matches",
+          "header": "t=1800000000,v1=00,v1=ce2f1c5f4ad44a903aaf5a13abdb0fa443ae592ddc938f60a615da213dedd1a3",
+          "body": "{\"event\":\"user.created\"}",
+          "valid": true
+        },
+        {
+          "name": "changed body",
+          "header": "t=1800000000,v1=ce2f1c5f4ad44a903aaf5a13abdb0fa443ae592ddc938f60a615da213dedd1a3",
+          "body": "{\"event\":\"user.created\"} ",
+          "valid": false
+        },
+        {
+          "name": "old",
+          "header": "t=1799999699,v1=579a357686e0a21dc7339e2f8b8c90a405127fda915de0b72ef6202b51ca2aea",
+          "body": "{\"event\":\"user.created\"}",
+          "valid": false
+        },
+        {
+          "name": "future",
+          "header": "t=1800000301,v1=0309d909d848bec6902b7135f2372c751e5dbecc5e3a971fc27a8f6143dbbc67",
+          "body": "{\"event\":\"user.created\"}",
+          "valid": false
+        },
+        {
+          "name": "no time",
+          "header": "v1=ce2f1c5f4ad44a903aaf5a13abdb0fa443ae592ddc938f60a615da213dedd1a3",
+          "body": "{\"event\":\"user.created\"}",
+          "valid": false
+        },
+        {
+          "name": "no signature",
+          "header": "t=1800000000",
+          "body": "{\"event\":\"user.created\"}",
+          "valid": false
+        },
+        {
+          "name": "not JSON",
+          "header": "t=1800000000,v1=adc4ba224346f38053231b23e084113196a32df10ad1bca69b8a664b1b2aeae5",
+          "body": "x",
+          "valid": false
+        }
+      ],
+      "headerName": "ZITADEL-Signature",
+      "now": 1800000000,
+      "secret": "0123456789abcdef0123456789abcdef",
+      "toleranceSeconds": 300
+    }
+    """)!.AsObject();
+
+    public static TheoryData<int, string> Cases => Support.Rows(WebhookData["cases"]!.AsArray());
 
     [Theory, MemberData(nameof(Cases))]
     public async Task WebhookVectors(int index, string name)
     {
-        var file = Vectors.Load("webhook");
+        var file = WebhookData;
         var one = file["cases"]![index]!;
-        var verifier = new ZitadelWebhookVerifier(ZitadelSecret.From(file["secret"].Text()), Vectors.Clock(file["now"]!.GetValue<long>()),
+        var verifier = new ZitadelWebhookVerifier(ZitadelSecret.From(file["secret"].Text()), Support.Clock(file["now"]!.GetValue<long>()),
             TimeSpan.FromSeconds(file["toleranceSeconds"]!.GetValue<int>()));
         var request = new HttpRequestMessage(HttpMethod.Post, "https://app.example.com/hook")
         {
@@ -20,7 +80,6 @@ public class WebhookTest
         try { await verifier.VerifyAsync(request, TestContext.Current.CancellationToken); }
         catch (ZitadelAuthException) { passed = false; }
         Assert.True(one["valid"]!.GetValue<bool>() == passed, name);
-        Ran.Case("webhook", "cases", index);
     }
 
     private const string Key = "signing-key";

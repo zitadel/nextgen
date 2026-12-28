@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"go.zitadel.com/auth/credential"
 	"go.zitadel.com/auth/failure"
-	"go.zitadel.com/auth/internal/vectors"
 	"go.zitadel.com/auth/jose"
 	"go.zitadel.com/auth/port"
 	"go.zitadel.com/auth/proof"
@@ -333,7 +332,7 @@ func TestAStatefulSessionWorksWithTheSDKClient(t *testing.T) {
 
 func TestMCPVectors(t *testing.T) {
 	t.Parallel()
-	var v struct {
+	v := struct {
 		Rules              map[string]map[string]any
 		Resources, Prompts map[string]map[string]any
 		ResourceTemplates  map[string]map[string]any
@@ -344,8 +343,123 @@ func TestMCPVectors(t *testing.T) {
 		}
 		// MalformedRules sets up the server; the check records each one.
 		MalformedRules []any
+	}{
+		Rules: map[string]map[string]any{
+			"open": {
+				"public": true,
+			},
+			"plain": nil,
+			"admin": {
+				"roles": []any{
+					"admin",
+					"owner",
+				},
+			},
+			"scoped": {
+				"scopes": []any{
+					"todos:delete",
+				},
+			},
+			"strong": {
+				"login": map[string]any{
+					"mfa": true,
+				},
+			},
+			"team": {
+				"team": map[string]any{
+					"argument": "team_id",
+				},
+			},
+			"broken": {
+				"public": "yes",
+			},
+		},
+		Callers: map[string]struct {
+			Team          identifier.ZitadelTeamID
+			Roles, Scopes []string
+			MFA           bool
+		}{
+			"ada": {
+				Team:   "acme",
+				Roles:  []string{},
+				Scopes: []string{},
+				MFA:    false,
+			},
+			"boss": {
+				Team: "acme",
+				Roles: []string{
+					"owner",
+				},
+				Scopes: []string{
+					"todos:delete",
+				},
+				MFA: true,
+			},
+		},
+		MalformedRules: []any{
+			map[string]any{
+				"rols": []any{
+					"a",
+				},
+			},
+			map[string]any{
+				"public": "false",
+			},
+			map[string]any{
+				"roles": []any{
+					"",
+				},
+			},
+			map[string]any{
+				"login": map[string]any{
+					"maxAgeSeconds": 0,
+				},
+			},
+			map[string]any{
+				"callers": []any{},
+			},
+			map[string]any{
+				"callers": []any{
+					"robot",
+				},
+			},
+			map[string]any{
+				"public": true,
+				"roles": []any{
+					"a",
+				},
+			},
+			"public",
+			nil,
+		},
+		Resources: map[string]map[string]any{
+			"doc://secret": {
+				"roles": []any{
+					"owner",
+				},
+			},
+			"todo://secret": {
+				"roles": []any{
+					"owner",
+				},
+			},
+		},
+		Prompts: map[string]map[string]any{
+			"audit": {
+				"roles": []any{
+					"owner",
+				},
+			},
+		},
+		ResourceTemplates: map[string]map[string]any{
+			"doc://{+path}": {},
+			"todo://item/{id}": {
+				"roles": []any{
+					"owner",
+				},
+			},
+		},
 	}
-	vectors.Load(t, "mcp.json", &v)
 	rules := map[string]mcp.Meta{}
 	for name, rule := range v.Rules {
 		var meta mcp.Meta
@@ -397,25 +511,274 @@ func TestMCPVectors(t *testing.T) {
 		Body                            json.RawMessage
 		Status                          int
 	}
-	vectors.Each(t, "mcp.json", "cases", func(t *testing.T, c mcpCase) {
-		token, known := tokens[c.Caller]
-		if !known {
-			t.Fatal("unknown caller", c.Caller)
-		}
-		body := c.Request
-		if body == "" {
-			body = string(c.Body)
-		}
-		if c.RequestBase64 != nil {
-			body = string(c.RequestBase64)
-		}
-		res, out := w.send(t, token, body)
-		if res.StatusCode != c.Status || !strings.Contains(out+res.Header.Get("WWW-Authenticate"), c.Contains) {
-			t.Error(c.Name, res.StatusCode, res.Header.Get("WWW-Authenticate"), out)
-		}
-	})
+	for _, c := range []mcpCase{
+		{
+			Name:     "list without a token",
+			Status:   200,
+			Body:     json.RawMessage(`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`),
+			Contains: "open",
+		},
+		{
+			Name:   "public without a token",
+			Status: 200,
+			Body:   json.RawMessage(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"open","arguments":{}}}`),
+		},
+		{
+			Name:     "no token",
+			Status:   401,
+			Body:     json.RawMessage(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"plain","arguments":{}}}`),
+			Contains: "resource_metadata",
+		},
+		{
+			Name:   "unknown tool without a token",
+			Status: 401,
+			Body:   json.RawMessage(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"nope","arguments":{}}}`),
+		},
+		{
+			Name:   "token",
+			Caller: "ada",
+			Status: 200,
+			Body:   json.RawMessage(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"plain","arguments":{}}}`),
+		},
+		{
+			Name:   "no role",
+			Caller: "ada",
+			Status: 403,
+			Body:   json.RawMessage(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"admin","arguments":{}}}`),
+		},
+		{
+			Name:   "role",
+			Caller: "boss",
+			Status: 200,
+			Body:   json.RawMessage(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"admin","arguments":{}}}`),
+		},
+		{
+			Name:     "no scope",
+			Caller:   "ada",
+			Status:   403,
+			Body:     json.RawMessage(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"scoped","arguments":{}}}`),
+			Contains: "insufficient_scope",
+		},
+		{
+			Name:   "scope",
+			Caller: "boss",
+			Status: 200,
+			Body:   json.RawMessage(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"scoped","arguments":{}}}`),
+		},
+		{
+			Name:     "weak login",
+			Caller:   "ada",
+			Status:   401,
+			Body:     json.RawMessage(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"strong","arguments":{}}}`),
+			Contains: "insufficient_user_authentication",
+		},
+		{
+			Name:   "strong login",
+			Caller: "boss",
+			Status: 200,
+			Body:   json.RawMessage(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"strong","arguments":{}}}`),
+		},
+		{
+			Name:   "own team",
+			Caller: "ada",
+			Status: 200,
+			Body:   json.RawMessage(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"team","arguments":{"team_id":"acme"}}}`),
+		},
+		{
+			Name:   "other team",
+			Caller: "ada",
+			Status: 403,
+			Body:   json.RawMessage(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"team","arguments":{"team_id":"evil"}}}`),
+		},
+		{
+			Name:   "unknown tool",
+			Caller: "ada",
+			Status: 403,
+			Body:   json.RawMessage(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"nope","arguments":{}}}`),
+		},
+		{
+			Name:   "unknown resource subscription",
+			Caller: "ada",
+			Status: 403,
+			Body:   json.RawMessage(`{"jsonrpc":"2.0","id":1,"method":"subscriptions/listen","params":{"notifications":{"resourceSubscriptions":["todo://x"]}}}`),
+		},
+		{
+			Name:   "unknown completion reference",
+			Caller: "ada",
+			Status: 403,
+			Body:   json.RawMessage(`{"jsonrpc":"2.0","id":1,"method":"completion/complete","params":{"ref":{"type":"ref/other"}}}`),
+		},
+		{
+			Name:   "subscribe to unknown resource",
+			Caller: "ada",
+			Status: 403,
+			Body:   json.RawMessage(`{"jsonrpc":"2.0","id":1,"method":"resources/subscribe","params":{"uri":"todo://x"}}`),
+		},
+		{
+			Name:   "broken rule",
+			Caller: "ada",
+			Status: 500,
+			Body:   json.RawMessage(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"broken","arguments":{}}}`),
+		},
+		{
+			Name:    "repeated key",
+			Caller:  "boss",
+			Status:  400,
+			Request: "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\",\"method\":\"tools/call\"}",
+		},
+		{
+			Name:    "key in another case",
+			Caller:  "boss",
+			Status:  400,
+			Request: "{\"jsonrpc\":\"2.0\",\"id\":1,\"Method\":\"tools/call\"}",
+		},
+		{
+			Name:    "name in another case",
+			Caller:  "boss",
+			Status:  400,
+			Request: "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"NAME\":\"admin\"}}",
+		},
+		{
+			Name:    "batch",
+			Caller:  "boss",
+			Status:  400,
+			Request: "[{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}]",
+		},
+		{
+			Name:   "resources/subscribe on a protected resource",
+			Caller: "ada",
+			Body:   json.RawMessage(`{"jsonrpc":"2.0","id":1,"method":"resources/subscribe","params":{"uri":"todo://secret"}}`),
+			Status: 403,
+		},
+		{
+			Name:   "resources/unsubscribe on a protected resource",
+			Caller: "ada",
+			Body:   json.RawMessage(`{"jsonrpc":"2.0","id":1,"method":"resources/unsubscribe","params":{"uri":"todo://secret"}}`),
+			Status: 403,
+		},
+		{
+			Name:   "resources/read on a protected resource",
+			Caller: "ada",
+			Body:   json.RawMessage(`{"jsonrpc":"2.0","id":1,"method":"resources/read","params":{"uri":"todo://secret"}}`),
+			Status: 403,
+		},
+		{
+			Name:   "completion on a protected prompt",
+			Caller: "ada",
+			Body:   json.RawMessage(`{"jsonrpc":"2.0","id":1,"method":"completion/complete","params":{"ref":{"type":"ref/prompt","name":"audit"},"argument":{"name":"a","value":""}}}`),
+			Status: 403,
+		},
+		{
+			Name:   "protected prompt",
+			Caller: "ada",
+			Body:   json.RawMessage(`{"jsonrpc":"2.0","id":1,"method":"prompts/get","params":{"name":"audit"}}`),
+			Status: 403,
+		},
+		{
+			Name:   "protected prompt with the role",
+			Caller: "boss",
+			Body:   json.RawMessage(`{"jsonrpc":"2.0","id":1,"method":"prompts/get","params":{"name":"audit"}}`),
+			Status: 200,
+		},
+		{
+			Name:          "invalid UTF-8",
+			Caller:        "boss",
+			RequestBase64: []byte("\x7b\x22\x6a\x73\x6f\x6e\x72\x70\x63\x22\x3a\x22\x32\x2e\x30\x22\x2c\x22\x69\x64\x22\x3a\x31\x2c\x22\x6d\x65\x74\x68\x6f\x64\x22\x3a\x22\x74\x6f\x6f\x6c\x73\x2f\x63\x61\x6c\x6c\x22\x2c\x22\x70\x61\x72\x61\x6d\x73\x22\x3a\x7b\x22\x6e\x61\x6d\x65\x22\x3a\x22\x61\x64\x6d\xff\x69\x6e\x22\x7d\x7d"),
+			Status:        400,
+		},
+		{
+			Name:   "completion on a protected resource template",
+			Caller: "ada",
+			Status: 403,
+			Body:   json.RawMessage(`{"jsonrpc":"2.0","id":1,"method":"completion/complete","params":{"ref":{"type":"ref/resource","uri":"todo://item/{id}"},"argument":{"name":"id","value":"1"}}}`),
+		},
+		{
+			Name:   "read of a protected resource template",
+			Caller: "ada",
+			Status: 403,
+			Body:   json.RawMessage(`{"jsonrpc":"2.0","id":1,"method":"resources/read","params":{"uri":"todo://item/7"}}`),
+		},
+		{
+			Name:   "a template serves another address",
+			Caller: "ada",
+			Status: 200,
+			Body:   json.RawMessage(`{"jsonrpc":"2.0","id":1,"method":"resources/read","params":{"uri":"doc://public"}}`),
+		},
+		{
+			Name:   "the static resource with the role",
+			Caller: "boss",
+			Status: 200,
+			Body:   json.RawMessage(`{"jsonrpc":"2.0","id":1,"method":"resources/read","params":{"uri":"doc://secret"}}`),
+		},
+		{
+			Name:   "another spelling of a static resource: doc://secret/",
+			Caller: "ada",
+			Status: 403,
+			Body:   json.RawMessage(`{"jsonrpc":"2.0","id":1,"method":"resources/read","params":{"uri":"doc://secret/"}}`),
+		},
+		{
+			Name:   "another spelling of a static resource: doc://secret?x=1",
+			Caller: "ada",
+			Status: 403,
+			Body:   json.RawMessage(`{"jsonrpc":"2.0","id":1,"method":"resources/read","params":{"uri":"doc://secret?x=1"}}`),
+		},
+		{
+			Name:   "another spelling of a static resource: doc://./secret",
+			Caller: "ada",
+			Status: 403,
+			Body:   json.RawMessage(`{"jsonrpc":"2.0","id":1,"method":"resources/read","params":{"uri":"doc://./secret"}}`),
+		},
+		{
+			Name:   "another spelling of a static resource: doc://../secret",
+			Caller: "ada",
+			Status: 403,
+			Body:   json.RawMessage(`{"jsonrpc":"2.0","id":1,"method":"resources/read","params":{"uri":"doc://../secret"}}`),
+		},
+		{
+			Name:   "another spelling of a static resource: doc:///secret",
+			Caller: "ada",
+			Status: 403,
+			Body:   json.RawMessage(`{"jsonrpc":"2.0","id":1,"method":"resources/read","params":{"uri":"doc:///secret"}}`),
+		},
+		{
+			Name:   "another spelling of a static resource: doc:/secret",
+			Caller: "ada",
+			Status: 403,
+			Body:   json.RawMessage(`{"jsonrpc":"2.0","id":1,"method":"resources/read","params":{"uri":"doc:/secret"}}`),
+		},
+		{
+			Name:   "another spelling of a static resource: doc:secret",
+			Caller: "ada",
+			Status: 403,
+			Body:   json.RawMessage(`{"jsonrpc":"2.0","id":1,"method":"resources/read","params":{"uri":"doc:secret"}}`),
+		},
+		{
+			Name:   "another spelling of a static resource: doc://%2E/secret",
+			Caller: "ada",
+			Status: 403,
+			Body:   json.RawMessage(`{"jsonrpc":"2.0","id":1,"method":"resources/read","params":{"uri":"doc://%2E/secret"}}`),
+		},
+	} {
+		t.Run(c.Name, func(t *testing.T) {
+			token, known := tokens[c.Caller]
+			if !known {
+				t.Fatal("unknown caller", c.Caller)
+			}
+			body := c.Request
+			if body == "" {
+				body = string(c.Body)
+			}
+			if c.RequestBase64 != nil {
+				body = string(c.RequestBase64)
+			}
+			res, out := w.send(t, token, body)
+			if res.StatusCode != c.Status || !strings.Contains(out+res.Header.Get("WWW-Authenticate"), c.Contains) {
+				t.Error(c.Name, res.StatusCode, res.Header.Get("WWW-Authenticate"), out)
+			}
+		})
+	}
 	for i, rule := range v.MalformedRules {
-		vectors.One(t, "mcp.json", "malformedRules", strconv.Itoa(i), func(t *testing.T, _ any) {
+		t.Run(strconv.Itoa(i), func(t *testing.T) {
 			if res, out := w.send(t, tokens["boss"], call(fmt.Sprintf("malformed%d", i), "")); res.StatusCode != http.StatusInternalServerError {
 				t.Error(rule, res.StatusCode, out)
 			}
@@ -1042,8 +1405,169 @@ type uriCase struct {
 
 func loadEndpointVectors(t *testing.T) endpointVectors {
 	t.Helper()
-	var v endpointVectors
-	vectors.Load(t, "mcp_gate.json", &v)
+	v := endpointVectors{
+		Callers: map[string]struct {
+			Team          identifier.ZitadelTeamID
+			Roles, Scopes []string
+		}{
+			"ada": {
+				Team:   "acme",
+				Roles:  []string{},
+				Scopes: []string{},
+			},
+			"boss": {
+				Team: "acme",
+				Roles: []string{
+					"admin",
+				},
+				Scopes: []string{
+					"todos:delete",
+				},
+			},
+		},
+		Visibility: struct {
+			Entries map[string]map[string]any
+		}{
+			Entries: map[string]map[string]any{
+				"open": {
+					"public": true,
+				},
+				"plain": nil,
+				"admin": {
+					"roles": []any{
+						"admin",
+					},
+				},
+				"admin_shown": {
+					"roles": []any{
+						"admin",
+					},
+					"visibleToEveryone": true,
+				},
+				"admin_hidden": {
+					"roles": []any{
+						"admin",
+					},
+					"visibleToEveryone": false,
+				},
+				"team_shown": {
+					"team": map[string]any{
+						"required": true,
+					},
+					"visibleToEveryone": true,
+				},
+				"scoped": {
+					"scopes": []any{
+						"todos:delete",
+					},
+				},
+				"plain_shown": {
+					"visibleToEveryone": true,
+				},
+			},
+		},
+		Policy: struct {
+			Entries map[string]struct {
+				Rule   map[string]any
+				Mapped bool
+			}
+		}{
+			Entries: map[string]struct {
+				Rule   map[string]any
+				Mapped bool
+			}{
+				"open": {
+					Rule: map[string]any{
+						"public": true,
+					},
+				},
+				"plain": {},
+				"mapped": {
+					Mapped: true,
+				},
+				"public_mapped": {
+					Rule: map[string]any{
+						"public": true,
+					},
+					Mapped: true,
+				},
+				"mapped_shown": {
+					Rule: map[string]any{
+						"visibleToEveryone": true,
+					},
+					Mapped: true,
+				},
+				"admin": {
+					Rule: map[string]any{
+						"roles": []any{
+							"admin",
+						},
+					},
+				},
+				"admin_shown": {
+					Rule: map[string]any{
+						"roles": []any{
+							"admin",
+						},
+						"visibleToEveryone": true,
+					},
+				},
+				"plain_hidden": {
+					Rule: map[string]any{
+						"visibleToEveryone": false,
+					},
+				},
+			},
+		},
+		URIs: struct {
+			Resources map[string]map[string]any
+
+			Templates []string
+		}{
+			Resources: map[string]map[string]any{
+				"https://tools.example/secret": {
+					"roles": []any{
+						"admin",
+					},
+				},
+				"note://vault/secret": {
+					"roles": []any{
+						"admin",
+					},
+				},
+				"file:///docs/admin": {
+					"roles": []any{
+						"admin",
+					},
+				},
+				"http://tools.example/plain": {
+					"roles": []any{
+						"admin",
+					},
+				},
+				"https://[::1]/secret": {
+					"roles": []any{
+						"admin",
+					},
+				},
+				"doc://list": nil,
+			},
+			Templates: []string{
+				"doc://{+path}",
+				"https://{+rest}",
+				"http://{+rest}",
+				"note://{+rest}",
+				"file://{+rest}",
+			},
+		},
+		NoAnonymousListing: struct {
+			Method string
+			Status int
+		}{
+			Method: "tools/list",
+			Status: 401,
+		},
+	}
 	return v
 }
 
@@ -1075,26 +1599,96 @@ func (v endpointVectors) tokens(w world) map[string]string {
 func TestSharedSessionVectors(t *testing.T) {
 	t.Parallel()
 	v := loadEndpointVectors(t)
-	vectors.Each(t, "mcp_gate.json", "sessions", func(t *testing.T, c sessionCase) {
-		w := guarded(t, false, nil)
-		tokens := v.tokens(w)
-		res, out := w.send(t, token(t, tokens, c.Opener), initialize)
-		id := res.Header.Get("Mcp-Session-Id")
-		if id == "" {
-			t.Fatal(c.Name, res.StatusCode, out)
-		}
-		header := map[string]string{"Mcp-Session-Id": id}
-		w.do(t, http.MethodPost, token(t, tokens, c.Opener), `{"jsonrpc":"2.0","method":"notifications/initialized"}`, header)
-		for i, r := range c.Requests {
-			body := rpc("tools/list", `{}`)
-			if r.Method == "tools/call" {
-				body = call("plain", "")
+	for _, c := range []sessionCase{
+		{
+			Name: "the first token claims a session without one",
+			Requests: []struct {
+				Caller, Method string
+				Status         int
+			}{
+				{
+					Method: "tools/list",
+					Status: 200,
+				},
+				{
+					Caller: "ada",
+					Method: "tools/call",
+					Status: 200,
+				},
+				{
+					Caller: "ada",
+					Method: "tools/list",
+					Status: 200,
+				},
+				{
+					Caller: "boss",
+					Method: "tools/list",
+					Status: 404,
+				},
+				{
+					Method: "tools/list",
+					Status: 404,
+				},
+				{
+					Method: "tools/call",
+					Status: 401,
+				},
+				{
+					Caller: "ada",
+					Method: "tools/call",
+					Status: 200,
+				},
+			},
+		},
+		{
+			Name:   "a session opened with a token",
+			Opener: "ada",
+			Requests: []struct {
+				Caller, Method string
+				Status         int
+			}{
+				{
+					Caller: "boss",
+					Method: "tools/list",
+					Status: 404,
+				},
+				{
+					Method: "tools/list",
+					Status: 404,
+				},
+				{
+					Method: "tools/call",
+					Status: 401,
+				},
+				{
+					Caller: "ada",
+					Method: "tools/list",
+					Status: 200,
+				},
+			},
+		},
+	} {
+		t.Run(c.Name, func(t *testing.T) {
+			w := guarded(t, false, nil)
+			tokens := v.tokens(w)
+			res, out := w.send(t, token(t, tokens, c.Opener), initialize)
+			id := res.Header.Get("Mcp-Session-Id")
+			if id == "" {
+				t.Fatal(c.Name, res.StatusCode, out)
 			}
-			if res, out := w.do(t, http.MethodPost, token(t, tokens, r.Caller), body, header); res.StatusCode != r.Status {
-				t.Error(c.Name, i, res.StatusCode, out)
+			header := map[string]string{"Mcp-Session-Id": id}
+			w.do(t, http.MethodPost, token(t, tokens, c.Opener), `{"jsonrpc":"2.0","method":"notifications/initialized"}`, header)
+			for i, r := range c.Requests {
+				body := rpc("tools/list", `{}`)
+				if r.Method == "tools/call" {
+					body = call("plain", "")
+				}
+				if res, out := w.do(t, http.MethodPost, token(t, tokens, r.Caller), body, header); res.StatusCode != r.Status {
+					t.Error(c.Name, i, res.StatusCode, out)
+				}
 			}
-		}
-	})
+		})
+	}
 }
 
 func TestSharedURIVectors(t *testing.T) {
@@ -1116,12 +1710,125 @@ func TestSharedURIVectors(t *testing.T) {
 		}
 	})
 	tokens := v.tokens(w)
-	vectors.Each(t, "mcp_gate.json", "uris.cases", func(t *testing.T, c uriCase) {
-		res, out := w.send(t, token(t, tokens, c.Caller), rpc("resources/read", `{"uri":"`+c.URI+`"}`))
-		if res.StatusCode != c.Status || c.Status == http.StatusOK && !strings.Contains(out, `"result"`) {
-			t.Error(c.Caller, c.URI, res.StatusCode, out)
-		}
-	})
+	for i, c := range []uriCase{
+		{
+			Caller: "ada",
+			URI:    "doc://a%20b",
+			Status: 200,
+		},
+		{
+			Caller: "ada",
+			URI:    "doc://a%3Ab",
+			Status: 200,
+		},
+		{
+			Caller: "ada",
+			URI:    "doc://list",
+			Status: 200,
+		},
+		{
+			Caller: "ada",
+			URI:    "doc://list?page=2",
+			Status: 403,
+		},
+		{
+			Caller: "ada",
+			URI:    "https://tools.example/other",
+			Status: 200,
+		},
+		{
+			Caller: "boss",
+			URI:    "https://tools.example/secret",
+			Status: 200,
+		},
+		{
+			Caller: "ada",
+			URI:    "https://tools.example/secret",
+			Status: 403,
+		},
+		{
+			Caller: "ada",
+			URI:    "https://tools.example./secret",
+			Status: 403,
+		},
+		{
+			Caller: "ada",
+			URI:    "https://u@tools.example/secret",
+			Status: 403,
+		},
+		{
+			Caller: "ada",
+			URI:    "https://tools.example:443/secret",
+			Status: 403,
+		},
+		{
+			Caller: "ada",
+			URI:    "https://u@tools.example.:443/secret",
+			Status: 403,
+		},
+		{
+			Caller: "ada",
+			URI:    "https://tools.example:/secret",
+			Status: 403,
+		},
+		{
+			Caller: "ada",
+			URI:    "https://tools.example:0443/secret",
+			Status: 403,
+		},
+		{
+			Caller: "ada",
+			URI:    "file://u@/docs/admin",
+			Status: 403,
+		},
+		{
+			Caller: "ada",
+			URI:    "https://u:pw@tools.example/secret/",
+			Status: 403,
+		},
+		{
+			Caller: "ada",
+			URI:    "http://tools.example:80/plain",
+			Status: 403,
+		},
+		{
+			Caller: "ada",
+			URI:    "https://[::1]:443/secret",
+			Status: 403,
+		},
+		{
+			Caller: "ada",
+			URI:    "https://tools.example:8443/secret",
+			Status: 200,
+		},
+		{
+			Caller: "ada",
+			URI:    "https://tools.example.org/secret",
+			Status: 200,
+		},
+		{
+			Caller: "ada",
+			URI:    "note://vault./secret",
+			Status: 403,
+		},
+		{
+			Caller: "ada",
+			URI:    "note://u@vault/secret",
+			Status: 403,
+		},
+		{
+			Caller: "ada",
+			URI:    "note://vault/other",
+			Status: 200,
+		},
+	} {
+		t.Run(strconv.Itoa(i), func(t *testing.T) {
+			res, out := w.send(t, token(t, tokens, c.Caller), rpc("resources/read", `{"uri":"`+c.URI+`"}`))
+			if res.StatusCode != c.Status || c.Status == http.StatusOK && !strings.Contains(out, `"result"`) {
+				t.Error(c.Caller, c.URI, res.StatusCode, out)
+			}
+		})
+	}
 }
 
 func TestSharedAddressVectors(t *testing.T) {
@@ -1131,22 +1838,80 @@ func TestSharedAddressVectors(t *testing.T) {
 		t.Fatal(err)
 	}
 	server := mcp.NewServer(&mcp.Implementation{Name: "x", Version: "1"}, nil)
-	vectors.Each(t, "mcp_gate.json", "addresses", func(t *testing.T, c addressCase) {
-		endpoint, err := policy.Serve(a, func(*http.Request) *mcp.Server { return server },
-			policy.WithResourceURL(identifier.ZitadelResourceURL(c.Resource)), policy.WithAllowedOrigins(c.Allowed...))
-		if err != nil {
-			t.Fatal(c.Resource, err)
-		}
-		r := httptest.NewRequest(http.MethodOptions, c.Resource, nil)
-		r.Host = c.Host
-		r.Header.Set("Origin", c.Origin)
-		r.Header.Set("Access-Control-Request-Method", http.MethodPost)
-		w := httptest.NewRecorder()
-		endpoint.ServeHTTP(w, r)
-		if w.Code != c.Status {
-			t.Error(c.Resource, c.Allowed, c.Host, c.Origin, w.Code)
-		}
-	})
+	for i, c := range []addressCase{
+		{
+			Resource: "https://tools.example.com:443/mcp",
+			Allowed:  []string{},
+			Host:     "tools.example.com",
+			Origin:   "https://tools.example.com",
+			Status:   204,
+		},
+		{
+			Resource: "https://tools.example.com/mcp",
+			Allowed:  []string{},
+			Host:     "tools.example.com:443",
+			Origin:   "https://tools.example.com:443",
+			Status:   204,
+		},
+		{
+			Resource: "http://localhost:80/mcp",
+			Allowed:  []string{},
+			Host:     "localhost",
+			Origin:   "http://localhost",
+			Status:   204,
+		},
+		{
+			Resource: "https://tools.example.com/mcp",
+			Allowed: []string{
+				"https://app.example.com:443",
+			},
+			Host:   "tools.example.com",
+			Origin: "https://app.example.com",
+			Status: 204,
+		},
+		{
+			Resource: "https://tools.example.com/mcp",
+			Allowed: []string{
+				"http://app.example.com",
+			},
+			Host:   "tools.example.com",
+			Origin: "http://app.example.com:80",
+			Status: 204,
+		},
+		{
+			Resource: "https://tools.example.com/mcp",
+			Allowed: []string{
+				"https://app.example.com:8443",
+			},
+			Host:   "tools.example.com",
+			Origin: "https://app.example.com",
+			Status: 403,
+		},
+		{
+			Resource: "https://tools.example.com:443/mcp",
+			Allowed:  []string{},
+			Host:     "other.example.com",
+			Origin:   "https://tools.example.com",
+			Status:   421,
+		},
+	} {
+		t.Run(strconv.Itoa(i), func(t *testing.T) {
+			endpoint, err := policy.Serve(a, func(*http.Request) *mcp.Server { return server },
+				policy.WithResourceURL(identifier.ZitadelResourceURL(c.Resource)), policy.WithAllowedOrigins(c.Allowed...))
+			if err != nil {
+				t.Fatal(c.Resource, err)
+			}
+			r := httptest.NewRequest(http.MethodOptions, c.Resource, nil)
+			r.Host = c.Host
+			r.Header.Set("Origin", c.Origin)
+			r.Header.Set("Access-Control-Request-Method", http.MethodPost)
+			w := httptest.NewRecorder()
+			endpoint.ServeHTTP(w, r)
+			if w.Code != c.Status {
+				t.Error(c.Resource, c.Allowed, c.Host, c.Origin, w.Code)
+			}
+		})
+	}
 }
 
 // lazyLogin is a client that has no token until the server asks for one.
@@ -1218,35 +1983,62 @@ func TestSharedNoAnonymousListingVectors(t *testing.T) {
 func TestACallerWithoutATokenReadsAndEndsItsSession(t *testing.T) {
 	t.Parallel()
 	v := loadEndpointVectors(t)
-	vectors.Each(t, "mcp_gate.json", "streams", func(t *testing.T, c streamCase) {
-		w := guarded(t, false, nil)
-		tokens := v.tokens(w)
-		res, out := w.send(t, token(t, tokens, c.Opener), initialize)
-		id := res.Header.Get("Mcp-Session-Id")
-		if id == "" {
-			t.Fatal(res.StatusCode, out)
-		}
-		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
-		r, err := http.NewRequestWithContext(ctx, c.Method, w.api, nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		r.Header.Set("Accept", "text/event-stream")
-		r.Header.Set("Mcp-Session-Id", id)
-		if bearer := token(t, tokens, c.Caller); bearer != "" {
-			r.Header.Set("Authorization", "Bearer "+bearer)
-		}
-		// The answer of a stream stays open, so only its head is read.
-		answer, err := http.DefaultClient.Do(r)
-		if err != nil {
-			t.Fatal(c.Opener, c.Caller, c.Method, err)
-		}
-		if answer.StatusCode != c.Status {
-			t.Error(c.Opener, c.Caller, c.Method, answer.StatusCode)
-		}
-		cancel()
-		_ = answer.Body.Close()
-	})
+	for i, c := range []streamCase{
+		{
+			Method: "GET",
+			Status: 200,
+		},
+		{
+			Method: "DELETE",
+			Status: 204,
+		},
+		{
+			Opener: "ada",
+			Method: "GET",
+			Status: 404,
+		},
+		{
+			Opener: "ada",
+			Method: "DELETE",
+			Status: 404,
+		},
+		{
+			Opener: "ada",
+			Caller: "boss",
+			Method: "DELETE",
+			Status: 404,
+		},
+	} {
+		t.Run(strconv.Itoa(i), func(t *testing.T) {
+			w := guarded(t, false, nil)
+			tokens := v.tokens(w)
+			res, out := w.send(t, token(t, tokens, c.Opener), initialize)
+			id := res.Header.Get("Mcp-Session-Id")
+			if id == "" {
+				t.Fatal(res.StatusCode, out)
+			}
+			ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+			r, err := http.NewRequestWithContext(ctx, c.Method, w.api, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			r.Header.Set("Accept", "text/event-stream")
+			r.Header.Set("Mcp-Session-Id", id)
+			if bearer := token(t, tokens, c.Caller); bearer != "" {
+				r.Header.Set("Authorization", "Bearer "+bearer)
+			}
+			// The answer of a stream stays open, so only its head is read.
+			answer, err := http.DefaultClient.Do(r)
+			if err != nil {
+				t.Fatal(c.Opener, c.Caller, c.Method, err)
+			}
+			if answer.StatusCode != c.Status {
+				t.Error(c.Opener, c.Caller, c.Method, answer.StatusCode)
+			}
+			cancel()
+			_ = answer.Body.Close()
+		})
+	}
 }
 
 func TestAClaimedSessionClosesItsAnonymousStream(t *testing.T) {

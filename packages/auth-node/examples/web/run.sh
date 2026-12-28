@@ -6,7 +6,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 packages=$(cd "$here/../../.." && pwd)
 app=
 
-compose() { docker compose -p zitadel-web-example -f "$packages/auth-testdata/demo/compose.yaml" "$@" </dev/null; }
+compose() { docker compose -p zitadel-web-example -f "$here/compose.yaml" "$@" </dev/null; }
 
 for port in 3000 8080; do
   if curl -s -o /dev/null "http://localhost:$port/"; then

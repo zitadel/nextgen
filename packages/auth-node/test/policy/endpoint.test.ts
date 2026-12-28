@@ -33,7 +33,6 @@ import {
 } from "../../src/policy/endpoint.ts";
 import { ZitadelMemoryCache } from "../../src/port/port.ts";
 import { ZitadelFakeIssuer } from "../../src/testkit/index.ts";
-import { passed, vectorFile, ran } from "../__fixtures__/vectors.ts";
 
 const url = "https://mcp.example.com/mcp";
 const roles = { "urn:zitadel:iam:org:project:roles": { admin: { t: "x" } } };
@@ -356,7 +355,632 @@ const mcpVectors = (() => {
     requestBase64?: string;
     contains?: string;
   };
-  const file = vectorFile("mcp") as {
+  const file = {
+    rules: {
+      open: {
+        public: true,
+      },
+      plain: null,
+      admin: {
+        roles: ["admin", "owner"],
+      },
+      scoped: {
+        scopes: ["todos:delete"],
+      },
+      strong: {
+        login: {
+          mfa: true,
+        },
+      },
+      team: {
+        team: {
+          argument: "team_id",
+        },
+      },
+      broken: {
+        public: "yes",
+      },
+    },
+    callers: {
+      ada: {
+        team: "acme",
+        roles: [],
+        scopes: [],
+        mfa: false,
+      },
+      boss: {
+        team: "acme",
+        roles: ["owner"],
+        scopes: ["todos:delete"],
+        mfa: true,
+      },
+    },
+    malformedRules: [
+      {
+        rols: ["a"],
+      },
+      {
+        public: "false",
+      },
+      {
+        roles: [""],
+      },
+      {
+        login: {
+          maxAgeSeconds: 0,
+        },
+      },
+      {
+        callers: [],
+      },
+      {
+        callers: ["robot"],
+      },
+      {
+        public: true,
+        roles: ["a"],
+      },
+      "public",
+      null,
+    ],
+    cases: [
+      {
+        name: "list without a token",
+        caller: null,
+        status: 200,
+        body: {
+          jsonrpc: "2.0",
+          id: 1,
+          method: "tools/list",
+        },
+        contains: "open",
+      },
+      {
+        name: "public without a token",
+        caller: null,
+        status: 200,
+        body: {
+          jsonrpc: "2.0",
+          id: 1,
+          method: "tools/call",
+          params: {
+            name: "open",
+            arguments: {},
+          },
+        },
+      },
+      {
+        name: "no token",
+        caller: null,
+        status: 401,
+        body: {
+          jsonrpc: "2.0",
+          id: 1,
+          method: "tools/call",
+          params: {
+            name: "plain",
+            arguments: {},
+          },
+        },
+        contains: "resource_metadata",
+      },
+      {
+        name: "unknown tool without a token",
+        caller: null,
+        status: 401,
+        body: {
+          jsonrpc: "2.0",
+          id: 1,
+          method: "tools/call",
+          params: {
+            name: "nope",
+            arguments: {},
+          },
+        },
+      },
+      {
+        name: "token",
+        caller: "ada",
+        status: 200,
+        body: {
+          jsonrpc: "2.0",
+          id: 1,
+          method: "tools/call",
+          params: {
+            name: "plain",
+            arguments: {},
+          },
+        },
+      },
+      {
+        name: "no role",
+        caller: "ada",
+        status: 403,
+        body: {
+          jsonrpc: "2.0",
+          id: 1,
+          method: "tools/call",
+          params: {
+            name: "admin",
+            arguments: {},
+          },
+        },
+      },
+      {
+        name: "role",
+        caller: "boss",
+        status: 200,
+        body: {
+          jsonrpc: "2.0",
+          id: 1,
+          method: "tools/call",
+          params: {
+            name: "admin",
+            arguments: {},
+          },
+        },
+      },
+      {
+        name: "no scope",
+        caller: "ada",
+        status: 403,
+        body: {
+          jsonrpc: "2.0",
+          id: 1,
+          method: "tools/call",
+          params: {
+            name: "scoped",
+            arguments: {},
+          },
+        },
+        contains: "insufficient_scope",
+      },
+      {
+        name: "scope",
+        caller: "boss",
+        status: 200,
+        body: {
+          jsonrpc: "2.0",
+          id: 1,
+          method: "tools/call",
+          params: {
+            name: "scoped",
+            arguments: {},
+          },
+        },
+      },
+      {
+        name: "weak login",
+        caller: "ada",
+        status: 401,
+        body: {
+          jsonrpc: "2.0",
+          id: 1,
+          method: "tools/call",
+          params: {
+            name: "strong",
+            arguments: {},
+          },
+        },
+        contains: "insufficient_user_authentication",
+      },
+      {
+        name: "strong login",
+        caller: "boss",
+        status: 200,
+        body: {
+          jsonrpc: "2.0",
+          id: 1,
+          method: "tools/call",
+          params: {
+            name: "strong",
+            arguments: {},
+          },
+        },
+      },
+      {
+        name: "own team",
+        caller: "ada",
+        status: 200,
+        body: {
+          jsonrpc: "2.0",
+          id: 1,
+          method: "tools/call",
+          params: {
+            name: "team",
+            arguments: {
+              team_id: "acme",
+            },
+          },
+        },
+      },
+      {
+        name: "other team",
+        caller: "ada",
+        status: 403,
+        body: {
+          jsonrpc: "2.0",
+          id: 1,
+          method: "tools/call",
+          params: {
+            name: "team",
+            arguments: {
+              team_id: "evil",
+            },
+          },
+        },
+      },
+      {
+        name: "unknown tool",
+        caller: "ada",
+        status: 403,
+        body: {
+          jsonrpc: "2.0",
+          id: 1,
+          method: "tools/call",
+          params: {
+            name: "nope",
+            arguments: {},
+          },
+        },
+      },
+      {
+        name: "unknown resource subscription",
+        caller: "ada",
+        status: 403,
+        body: {
+          jsonrpc: "2.0",
+          id: 1,
+          method: "subscriptions/listen",
+          params: {
+            notifications: {
+              resourceSubscriptions: ["todo://x"],
+            },
+          },
+        },
+      },
+      {
+        name: "unknown completion reference",
+        caller: "ada",
+        status: 403,
+        body: {
+          jsonrpc: "2.0",
+          id: 1,
+          method: "completion/complete",
+          params: {
+            ref: {
+              type: "ref/other",
+            },
+          },
+        },
+      },
+      {
+        name: "subscribe to unknown resource",
+        caller: "ada",
+        status: 403,
+        body: {
+          jsonrpc: "2.0",
+          id: 1,
+          method: "resources/subscribe",
+          params: {
+            uri: "todo://x",
+          },
+        },
+      },
+      {
+        name: "broken rule",
+        caller: "ada",
+        status: 500,
+        body: {
+          jsonrpc: "2.0",
+          id: 1,
+          method: "tools/call",
+          params: {
+            name: "broken",
+            arguments: {},
+          },
+        },
+      },
+      {
+        name: "repeated key",
+        caller: "boss",
+        status: 400,
+        request: '{"jsonrpc":"2.0","id":1,"method":"ping","method":"tools/call"}',
+      },
+      {
+        name: "key in another case",
+        caller: "boss",
+        status: 400,
+        request: '{"jsonrpc":"2.0","id":1,"Method":"tools/call"}',
+      },
+      {
+        name: "name in another case",
+        caller: "boss",
+        status: 400,
+        request: '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"NAME":"admin"}}',
+      },
+      {
+        name: "batch",
+        caller: "boss",
+        status: 400,
+        request: '[{"jsonrpc":"2.0","id":1,"method":"ping"}]',
+      },
+      {
+        name: "resources/subscribe on a protected resource",
+        caller: "ada",
+        body: {
+          jsonrpc: "2.0",
+          id: 1,
+          method: "resources/subscribe",
+          params: {
+            uri: "todo://secret",
+          },
+        },
+        status: 403,
+      },
+      {
+        name: "resources/unsubscribe on a protected resource",
+        caller: "ada",
+        body: {
+          jsonrpc: "2.0",
+          id: 1,
+          method: "resources/unsubscribe",
+          params: {
+            uri: "todo://secret",
+          },
+        },
+        status: 403,
+      },
+      {
+        name: "resources/read on a protected resource",
+        caller: "ada",
+        body: {
+          jsonrpc: "2.0",
+          id: 1,
+          method: "resources/read",
+          params: {
+            uri: "todo://secret",
+          },
+        },
+        status: 403,
+      },
+      {
+        name: "completion on a protected prompt",
+        caller: "ada",
+        body: {
+          jsonrpc: "2.0",
+          id: 1,
+          method: "completion/complete",
+          params: {
+            ref: {
+              type: "ref/prompt",
+              name: "audit",
+            },
+            argument: {
+              name: "a",
+              value: "",
+            },
+          },
+        },
+        status: 403,
+      },
+      {
+        name: "protected prompt",
+        caller: "ada",
+        body: {
+          jsonrpc: "2.0",
+          id: 1,
+          method: "prompts/get",
+          params: {
+            name: "audit",
+          },
+        },
+        status: 403,
+      },
+      {
+        name: "protected prompt with the role",
+        caller: "boss",
+        body: {
+          jsonrpc: "2.0",
+          id: 1,
+          method: "prompts/get",
+          params: {
+            name: "audit",
+          },
+        },
+        status: 200,
+      },
+      {
+        name: "invalid UTF-8",
+        caller: "boss",
+        requestBase64:
+          "eyJqc29ucnBjIjoiMi4wIiwiaWQiOjEsIm1ldGhvZCI6InRvb2xzL2NhbGwiLCJwYXJhbXMiOnsibmFtZSI6ImFkbf9pbiJ9fQ==",
+        status: 400,
+      },
+      {
+        name: "completion on a protected resource template",
+        caller: "ada",
+        status: 403,
+        body: {
+          jsonrpc: "2.0",
+          id: 1,
+          method: "completion/complete",
+          params: {
+            ref: {
+              type: "ref/resource",
+              uri: "todo://item/{id}",
+            },
+            argument: {
+              name: "id",
+              value: "1",
+            },
+          },
+        },
+      },
+      {
+        name: "read of a protected resource template",
+        caller: "ada",
+        status: 403,
+        body: {
+          jsonrpc: "2.0",
+          id: 1,
+          method: "resources/read",
+          params: {
+            uri: "todo://item/7",
+          },
+        },
+      },
+      {
+        name: "a template serves another address",
+        caller: "ada",
+        status: 200,
+        body: {
+          jsonrpc: "2.0",
+          id: 1,
+          method: "resources/read",
+          params: {
+            uri: "doc://public",
+          },
+        },
+      },
+      {
+        name: "the static resource with the role",
+        caller: "boss",
+        status: 200,
+        body: {
+          jsonrpc: "2.0",
+          id: 1,
+          method: "resources/read",
+          params: {
+            uri: "doc://secret",
+          },
+        },
+      },
+      {
+        name: "another spelling of a static resource: doc://secret/",
+        caller: "ada",
+        status: 403,
+        body: {
+          jsonrpc: "2.0",
+          id: 1,
+          method: "resources/read",
+          params: {
+            uri: "doc://secret/",
+          },
+        },
+      },
+      {
+        name: "another spelling of a static resource: doc://secret?x=1",
+        caller: "ada",
+        status: 403,
+        body: {
+          jsonrpc: "2.0",
+          id: 1,
+          method: "resources/read",
+          params: {
+            uri: "doc://secret?x=1",
+          },
+        },
+      },
+      {
+        name: "another spelling of a static resource: doc://./secret",
+        caller: "ada",
+        status: 403,
+        body: {
+          jsonrpc: "2.0",
+          id: 1,
+          method: "resources/read",
+          params: {
+            uri: "doc://./secret",
+          },
+        },
+      },
+      {
+        name: "another spelling of a static resource: doc://../secret",
+        caller: "ada",
+        status: 403,
+        body: {
+          jsonrpc: "2.0",
+          id: 1,
+          method: "resources/read",
+          params: {
+            uri: "doc://../secret",
+          },
+        },
+      },
+      {
+        name: "another spelling of a static resource: doc:///secret",
+        caller: "ada",
+        status: 403,
+        body: {
+          jsonrpc: "2.0",
+          id: 1,
+          method: "resources/read",
+          params: {
+            uri: "doc:///secret",
+          },
+        },
+      },
+      {
+        name: "another spelling of a static resource: doc:/secret",
+        caller: "ada",
+        status: 403,
+        body: {
+          jsonrpc: "2.0",
+          id: 1,
+          method: "resources/read",
+          params: {
+            uri: "doc:/secret",
+          },
+        },
+      },
+      {
+        name: "another spelling of a static resource: doc:secret",
+        caller: "ada",
+        status: 403,
+        body: {
+          jsonrpc: "2.0",
+          id: 1,
+          method: "resources/read",
+          params: {
+            uri: "doc:secret",
+          },
+        },
+      },
+      {
+        name: "another spelling of a static resource: doc://%2E/secret",
+        caller: "ada",
+        status: 403,
+        body: {
+          jsonrpc: "2.0",
+          id: 1,
+          method: "resources/read",
+          params: {
+            uri: "doc://%2E/secret",
+          },
+        },
+      },
+    ],
+    resources: {
+      "doc://secret": {
+        roles: ["owner"],
+      },
+      "todo://secret": {
+        roles: ["owner"],
+      },
+    },
+    prompts: {
+      audit: {
+        roles: ["owner"],
+      },
+    },
+    resourceTemplates: {
+      "doc://{+path}": {},
+      "todo://item/{id}": {
+        roles: ["owner"],
+      },
+    },
+  } as {
     rules: Record<string, Rule>;
     malformedRules: Rule[];
     resources: Record<string, Rule>;
@@ -441,7 +1065,521 @@ const mcpVectors = (() => {
 })();
 
 const sharedVectors = (() => {
-  const shared = vectorFile("mcp_gate") as {
+  const shared = {
+    callers: {
+      ada: {
+        team: "acme",
+        roles: [],
+        scopes: [],
+      },
+      boss: {
+        team: "acme",
+        roles: ["admin"],
+        scopes: ["todos:delete"],
+      },
+    },
+    visibility: {
+      entries: {
+        open: {
+          public: true,
+        },
+        plain: null,
+        admin: {
+          roles: ["admin"],
+        },
+        admin_shown: {
+          roles: ["admin"],
+          visibleToEveryone: true,
+        },
+        admin_hidden: {
+          roles: ["admin"],
+          visibleToEveryone: false,
+        },
+        team_shown: {
+          team: {
+            required: true,
+          },
+          visibleToEveryone: true,
+        },
+        scoped: {
+          scopes: ["todos:delete"],
+        },
+        plain_shown: {
+          visibleToEveryone: true,
+        },
+      },
+      lists: [
+        {
+          visibleToEveryone: false,
+          caller: null,
+          names: ["admin_shown", "open", "plain", "plain_shown", "team_shown"],
+        },
+        {
+          visibleToEveryone: false,
+          caller: "ada",
+          names: ["admin_shown", "open", "plain", "plain_shown", "scoped", "team_shown"],
+        },
+        {
+          visibleToEveryone: false,
+          caller: "boss",
+          names: [
+            "admin",
+            "admin_hidden",
+            "admin_shown",
+            "open",
+            "plain",
+            "plain_shown",
+            "scoped",
+            "team_shown",
+          ],
+        },
+        {
+          visibleToEveryone: true,
+          caller: null,
+          names: ["admin", "admin_shown", "open", "plain", "plain_shown", "scoped", "team_shown"],
+        },
+        {
+          visibleToEveryone: true,
+          caller: "ada",
+          names: ["admin", "admin_shown", "open", "plain", "plain_shown", "scoped", "team_shown"],
+        },
+        {
+          visibleToEveryone: true,
+          caller: "boss",
+          names: [
+            "admin",
+            "admin_hidden",
+            "admin_shown",
+            "open",
+            "plain",
+            "plain_shown",
+            "scoped",
+            "team_shown",
+          ],
+        },
+      ],
+      calls: [
+        {
+          caller: null,
+          tool: "admin_shown",
+          status: 401,
+        },
+        {
+          caller: null,
+          tool: "plain_shown",
+          status: 401,
+        },
+        {
+          caller: "ada",
+          tool: "admin_shown",
+          status: 403,
+        },
+        {
+          caller: "ada",
+          tool: "admin",
+          status: 403,
+        },
+        {
+          caller: "ada",
+          tool: "plain_shown",
+          status: 200,
+        },
+        {
+          caller: "boss",
+          tool: "admin_shown",
+          status: 200,
+        },
+      ],
+      malformed: [
+        {
+          visibleToEveryone: "yes",
+        },
+        {
+          visibleToEveryone: null,
+        },
+        {
+          public: true,
+          visibleToEveryone: true,
+        },
+      ],
+    },
+    policy: {
+      entries: {
+        open: {
+          rule: {
+            public: true,
+          },
+        },
+        plain: {},
+        mapped: {
+          mapped: true,
+        },
+        public_mapped: {
+          rule: {
+            public: true,
+          },
+          mapped: true,
+        },
+        mapped_shown: {
+          rule: {
+            visibleToEveryone: true,
+          },
+          mapped: true,
+        },
+        admin: {
+          rule: {
+            roles: ["admin"],
+          },
+        },
+        admin_shown: {
+          rule: {
+            roles: ["admin"],
+            visibleToEveryone: true,
+          },
+        },
+        plain_hidden: {
+          rule: {
+            visibleToEveryone: false,
+          },
+        },
+      },
+      anonymousLists: [
+        {
+          visibleToEveryone: false,
+          names: ["admin_shown", "mapped_shown", "open", "plain"],
+        },
+        {
+          visibleToEveryone: true,
+          names: [
+            "admin",
+            "admin_shown",
+            "mapped",
+            "mapped_shown",
+            "open",
+            "plain",
+            "public_mapped",
+          ],
+        },
+      ],
+      anonymousCalls: [
+        {
+          name: "plain",
+          status: 401,
+        },
+        {
+          name: "mapped",
+          status: 401,
+        },
+        {
+          name: "public_mapped",
+          status: 401,
+        },
+        {
+          name: "mapped_shown",
+          status: 401,
+        },
+        {
+          name: "open",
+          status: 200,
+        },
+      ],
+    },
+    sessions: [
+      {
+        name: "the first token claims a session without one",
+        opener: null,
+        requests: [
+          {
+            caller: null,
+            method: "tools/list",
+            status: 200,
+          },
+          {
+            caller: "ada",
+            method: "tools/call",
+            status: 200,
+          },
+          {
+            caller: "ada",
+            method: "tools/list",
+            status: 200,
+          },
+          {
+            caller: "boss",
+            method: "tools/list",
+            status: 404,
+          },
+          {
+            caller: null,
+            method: "tools/list",
+            status: 404,
+          },
+          {
+            caller: null,
+            method: "tools/call",
+            status: 401,
+          },
+          {
+            caller: "ada",
+            method: "tools/call",
+            status: 200,
+          },
+        ],
+      },
+      {
+        name: "a session opened with a token",
+        opener: "ada",
+        requests: [
+          {
+            caller: "boss",
+            method: "tools/list",
+            status: 404,
+          },
+          {
+            caller: null,
+            method: "tools/list",
+            status: 404,
+          },
+          {
+            caller: null,
+            method: "tools/call",
+            status: 401,
+          },
+          {
+            caller: "ada",
+            method: "tools/list",
+            status: 200,
+          },
+        ],
+      },
+    ],
+    streams: [
+      {
+        opener: null,
+        caller: null,
+        method: "GET",
+        status: 200,
+      },
+      {
+        opener: null,
+        caller: null,
+        method: "DELETE",
+        status: 204,
+      },
+      {
+        opener: "ada",
+        caller: null,
+        method: "GET",
+        status: 404,
+      },
+      {
+        opener: "ada",
+        caller: null,
+        method: "DELETE",
+        status: 404,
+      },
+      {
+        opener: "ada",
+        caller: "boss",
+        method: "DELETE",
+        status: 404,
+      },
+    ],
+    uris: {
+      resources: {
+        "https://tools.example/secret": {
+          roles: ["admin"],
+        },
+        "note://vault/secret": {
+          roles: ["admin"],
+        },
+        "file:///docs/admin": {
+          roles: ["admin"],
+        },
+        "http://tools.example/plain": {
+          roles: ["admin"],
+        },
+        "https://[::1]/secret": {
+          roles: ["admin"],
+        },
+        "doc://list": null,
+      },
+      templates: [
+        "doc://{+path}",
+        "https://{+rest}",
+        "http://{+rest}",
+        "note://{+rest}",
+        "file://{+rest}",
+      ],
+      cases: [
+        {
+          caller: "ada",
+          uri: "doc://a%20b",
+          status: 200,
+        },
+        {
+          caller: "ada",
+          uri: "doc://a%3Ab",
+          status: 200,
+        },
+        {
+          caller: "ada",
+          uri: "doc://list",
+          status: 200,
+        },
+        {
+          caller: "ada",
+          uri: "doc://list?page=2",
+          status: 403,
+        },
+        {
+          caller: "ada",
+          uri: "https://tools.example/other",
+          status: 200,
+        },
+        {
+          caller: "boss",
+          uri: "https://tools.example/secret",
+          status: 200,
+        },
+        {
+          caller: "ada",
+          uri: "https://tools.example/secret",
+          status: 403,
+        },
+        {
+          caller: "ada",
+          uri: "https://tools.example./secret",
+          status: 403,
+        },
+        {
+          caller: "ada",
+          uri: "https://u@tools.example/secret",
+          status: 403,
+        },
+        {
+          caller: "ada",
+          uri: "https://tools.example:443/secret",
+          status: 403,
+        },
+        {
+          caller: "ada",
+          uri: "https://u@tools.example.:443/secret",
+          status: 403,
+        },
+        {
+          caller: "ada",
+          uri: "https://tools.example:/secret",
+          status: 403,
+        },
+        {
+          caller: "ada",
+          uri: "https://tools.example:0443/secret",
+          status: 403,
+        },
+        {
+          caller: "ada",
+          uri: "file://u@/docs/admin",
+          status: 403,
+        },
+        {
+          caller: "ada",
+          uri: "https://u:pw@tools.example/secret/",
+          status: 403,
+        },
+        {
+          caller: "ada",
+          uri: "http://tools.example:80/plain",
+          status: 403,
+        },
+        {
+          caller: "ada",
+          uri: "https://[::1]:443/secret",
+          status: 403,
+        },
+        {
+          caller: "ada",
+          uri: "https://tools.example:8443/secret",
+          status: 200,
+        },
+        {
+          caller: "ada",
+          uri: "https://tools.example.org/secret",
+          status: 200,
+        },
+        {
+          caller: "ada",
+          uri: "note://vault./secret",
+          status: 403,
+        },
+        {
+          caller: "ada",
+          uri: "note://u@vault/secret",
+          status: 403,
+        },
+        {
+          caller: "ada",
+          uri: "note://vault/other",
+          status: 200,
+        },
+      ],
+    },
+    noAnonymousListing: {
+      method: "tools/list",
+      status: 401,
+    },
+    addresses: [
+      {
+        resource: "https://tools.example.com:443/mcp",
+        allowed: [],
+        host: "tools.example.com",
+        origin: "https://tools.example.com",
+        status: 204,
+      },
+      {
+        resource: "https://tools.example.com/mcp",
+        allowed: [],
+        host: "tools.example.com:443",
+        origin: "https://tools.example.com:443",
+        status: 204,
+      },
+      {
+        resource: "http://localhost:80/mcp",
+        allowed: [],
+        host: "localhost",
+        origin: "http://localhost",
+        status: 204,
+      },
+      {
+        resource: "https://tools.example.com/mcp",
+        allowed: ["https://app.example.com:443"],
+        host: "tools.example.com",
+        origin: "https://app.example.com",
+        status: 204,
+      },
+      {
+        resource: "https://tools.example.com/mcp",
+        allowed: ["http://app.example.com"],
+        host: "tools.example.com",
+        origin: "http://app.example.com:80",
+        status: 204,
+      },
+      {
+        resource: "https://tools.example.com/mcp",
+        allowed: ["https://app.example.com:8443"],
+        host: "tools.example.com",
+        origin: "https://app.example.com",
+        status: 403,
+      },
+      {
+        resource: "https://tools.example.com:443/mcp",
+        allowed: [],
+        host: "other.example.com",
+        origin: "https://tools.example.com",
+        status: 421,
+      },
+    ],
+  } as unknown as {
     callers: Record<string, { team: string; roles: string[]; scopes: string[] }>;
     visibility: {
       entries: Record<string, Record<string, unknown> | null>;
@@ -1089,20 +2227,17 @@ describe("SubscriptionsAndCallersWithoutAToken", () => {
 });
 
 describe("MCPVectors", () => {
-  it.each(mcpVectors.file.cases)(
-    "$name",
-    ran(mcpVectors.file.cases, async (one) => {
-      const { gate } = mcpVectors;
-      const send = await gate();
-      const body = one.requestBase64
-        ? Buffer.from(one.requestBase64, "base64")
-        : (one.request ?? JSON.stringify(one.body));
-      const response = await send({ caller: one.caller, body });
-      expect(response.status).toBe(one.status);
-      const answer = (await response.text()) + response.headers.get("www-authenticate");
-      expect(answer).toContain(one.contains ?? "");
-    }),
-  );
+  it.each(mcpVectors.file.cases)("$name", async (one) => {
+    const { gate } = mcpVectors;
+    const send = await gate();
+    const body = one.requestBase64
+      ? Buffer.from(one.requestBase64, "base64")
+      : (one.request ?? JSON.stringify(one.body));
+    const response = await send({ caller: one.caller, body });
+    expect(response.status).toBe(one.status);
+    const answer = (await response.text()) + response.headers.get("www-authenticate");
+    expect(answer).toContain(one.contains ?? "");
+  });
 
   it.each(
     mcpVectors.file.malformedRules.map((value, index) => [JSON.stringify(value), index] as const),
@@ -1119,57 +2254,53 @@ describe("MCPVectors", () => {
       }),
     });
     expect(response.status).toBe(500);
-    passed(mcpVectors.file.malformedRules, mcpVectors.file.malformedRules[index]);
   });
 });
 
 describe("SharedSessionVectors", () => {
-  it.each(sharedVectors.shared.sessions)(
-    "keeps $name",
-    ran(sharedVectors.shared.sessions, async ({ opener, requests }) => {
-      const { gate, entries } = sharedVectors;
-      const { request } = await gate(
-        entries,
-        {},
-        {
-          fetch: async (one, options) => {
-            const answer = await createMcpHandler(entries).fetch(one, options);
-            const headers = new Headers(answer.headers);
-            if (!one.headers.has("mcp-session-id")) {
-              headers.set("mcp-session-id", "s1");
-            }
-            return new Response(answer.body, { status: answer.status, headers });
-          },
+  it.each(sharedVectors.shared.sessions)("keeps $name", async ({ opener, requests }) => {
+    const { gate, entries } = sharedVectors;
+    const { request } = await gate(
+      entries,
+      {},
+      {
+        fetch: async (one, options) => {
+          const answer = await createMcpHandler(entries).fetch(one, options);
+          const headers = new Headers(answer.headers);
+          if (!one.headers.has("mcp-session-id")) {
+            headers.set("mcp-session-id", "s1");
+          }
+          return new Response(answer.body, { status: answer.status, headers });
         },
-      );
-      await (await request(opener, "tools/list")).text();
-      const statuses: number[] = [];
-      for (const { caller, method } of requests) {
-        const params = method === "tools/call" ? { name: "plain" } : {};
-        const answer = await request(caller, method, params, { "mcp-session-id": "s1" });
-        await answer.text();
-        statuses.push(answer.status);
-      }
-      expect(statuses).toEqual(requests.map((one) => one.status));
-    }),
-  );
+      },
+    );
+    await (await request(opener, "tools/list")).text();
+    const statuses: number[] = [];
+    for (const { caller, method } of requests) {
+      const params = method === "tools/call" ? { name: "plain" } : {};
+      const answer = await request(caller, method, params, { "mcp-session-id": "s1" });
+      await answer.text();
+      statuses.push(answer.status);
+    }
+    expect(statuses).toEqual(requests.map((one) => one.status));
+  });
 });
 
 describe("SharedURIVectors", () => {
   it.each(sharedVectors.shared.uris.cases)(
     "answers $caller that reads $uri with $status",
-    ran(sharedVectors.shared.uris.cases, async ({ caller, uri, status }) => {
+    async ({ caller, uri, status }) => {
       const { gate, resources } = sharedVectors;
       const { request } = await gate(resources);
       expect((await request(caller, "resources/read", { uri })).status).toBe(status);
-    }),
+    },
   );
 });
 
 describe("SharedAddressVectors", () => {
   it.each(sharedVectors.shared.addresses)(
     "answers the preflight of $origin at $host for $resource with $status",
-    ran(sharedVectors.shared.addresses, async ({ resource, allowed, host, origin, status }) => {
+    async ({ resource, allowed, host, origin, status }) => {
       const { gate, entries } = sharedVectors;
       const { built } = await gate(entries, {
         resourceUrl: resource as never,
@@ -1182,7 +2313,7 @@ describe("SharedAddressVectors", () => {
         }),
       );
       expect(answer.status).toBe(status);
-    }),
+    },
   );
 });
 
@@ -1663,7 +2794,7 @@ describe("ACallerWithoutATokenReadsAndEndsItsSession", () => {
 
   it.each(shared.streams)(
     "answers $method of $caller on a session of $opener with $status",
-    ran(shared.streams, async ({ opener, caller, method, status }) => {
+    async ({ opener, caller, method, status }) => {
       const transport = new WebStandardStreamableHTTPServerTransport({
         sessionIdGenerator: () => "s1",
       });
@@ -1697,7 +2828,7 @@ describe("ACallerWithoutATokenReadsAndEndsItsSession", () => {
         status === 204 ? 200 : status,
       ]);
       await answer.body?.cancel();
-    }),
+    },
   );
 });
 

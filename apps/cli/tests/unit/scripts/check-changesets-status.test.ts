@@ -57,7 +57,6 @@ type ReleaseAutomationModule = {
 
 type ReleaseModule = {
   releasePublishEnv: (env?: NodeJS.ProcessEnv) => NodeJS.ProcessEnv;
-  releasesProduct: (changedFiles: string[]) => boolean;
   shouldFailManualPublishSkip: (
     options: { dryRun?: boolean; recoverVersion?: string },
     env?: NodeJS.ProcessEnv,
@@ -80,7 +79,7 @@ type CheckChangesetStatus = {
 
 const releaseManifest = (await import(
   new URL("../../../../../scripts/release-manifest.mjs", import.meta.url).href
-)) as { FIXED_GROUPS: string[][] };
+)) as { PUBLIC_PACKAGE_NAMES: string[] };
 
 async function loadModule(): Promise<CheckChangesetsStatusModule> {
   return (await import(
@@ -427,13 +426,15 @@ Improve local start behavior.
   });
 
   it("rejects a fixed group that omits server platform packages", async () => {
-    const { checkChangesetsStatus } = await loadModule();
+    const { checkChangesetsStatus, publicPackages } = await loadModule();
     const report = await checkChangesetsStatus({
       entries: [{ status: "M", file: "docs/release.md" }],
       config: {
-        fixed: validConfig().fixed.map((group) =>
-          group.filter((name) => name !== "@zitadel/server-linux-x64"),
-        ),
+        fixed: [
+          publicPackages
+            .map((pkg) => pkg.name)
+            .filter((name) => name !== "@zitadel/server-linux-x64"),
+        ],
       },
     });
 
@@ -446,49 +447,6 @@ Improve local start behavior.
         }),
       ]),
     );
-  });
-
-  it("rejects a library that shares a fixed group with the product", async () => {
-    const { checkChangesetsStatus } = await loadModule();
-    const [product = [], ...libraries] = validConfig().fixed;
-    const report = await checkChangesetsStatus({
-      entries: [{ status: "M", file: "docs/release.md" }],
-      config: { fixed: [[...product, "@zitadel/auth-go"], ...libraries] },
-    });
-
-    expect(report.errors).toEqual(
-      expect.arrayContaining([expect.objectContaining({ code: "fixed-group" })]),
-    );
-  });
-
-  it("allows a major library changeset while the product is below 1.0.0", async () => {
-    const { checkChangesetsStatus } = await loadModule();
-    const report = await checkChangesetsStatus({
-      version: "0.11.0",
-      entries: [{ status: "A", file: ".changeset/auth.md" }],
-      config: validConfig(),
-      changesetSources: {
-        ".changeset/auth.md": '---\n"@zitadel/auth-go": major\n---\n\nRelease.\n',
-      },
-      changesetStatus: { releases: [] },
-    });
-
-    expect(report.errors).toEqual([]);
-  });
-
-  it("requires a changeset for a change to a library, but not to its specs", async () => {
-    const { checkChangesetsStatus } = await loadModule();
-    const changed = await checkChangesetsStatus({
-      entries: [{ status: "M", file: "packages/auth-rust/src/lib.rs" }],
-      config: validConfig(),
-    });
-    const specs = await checkChangesetsStatus({
-      entries: [{ status: "M", file: "packages/auth-php/spec/LoginSpec.php" }],
-      config: validConfig(),
-    });
-
-    expect(changed.errors).toEqual([expect.objectContaining({ code: "missing-changeset" })]);
-    expect(specs.errors).toEqual([]);
   });
 
   it("passes a version PR with no pending changeset files", async () => {
@@ -646,13 +604,6 @@ describe("release publish guard", () => {
     expect(env.ZITADEL_RELEASE_TEST_BASE).toBe("preserved");
     expect(env.ZITADEL_RELEASE_TEST_OVERRIDE).toBe("included");
   });
-
-  it("releases the server only when the server's version moved", async () => {
-    const { releasesProduct } = await loadReleaseModule();
-
-    expect(releasesProduct(["apps/server/package.json"])).toBe(true);
-    expect(releasesProduct(["packages/auth-go/package.json"])).toBe(false);
-  });
 });
 
 const MAJOR_SERVER_CHANGESET = `---
@@ -672,6 +623,6 @@ function words(count: number): string {
 
 function validConfig(): { fixed: string[][] } {
   return {
-    fixed: releaseManifest.FIXED_GROUPS.map((group) => [...group]),
+    fixed: [[...releaseManifest.PUBLIC_PACKAGE_NAMES]],
   };
 }

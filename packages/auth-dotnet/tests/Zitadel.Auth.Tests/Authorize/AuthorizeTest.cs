@@ -1,19 +1,38 @@
+using System.Text.Json.Nodes;
 namespace Zitadel.Auth.Tests;
 
 public class AuthorizeTest
 {
+    private static JsonObject PkceData => JsonNode.Parse("""
+    {
+      "cases": [
+        {
+          "verifier": "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk",
+          "challenge": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
+        },
+        {
+          "verifier": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "challenge": "ZtNPunH49FD35FWYhT5Tv8I7vRKQJ8uxMaL0_9eHjNA"
+        },
+        {
+          "verifier": "0123456789-._~ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefgh",
+          "challenge": "i_caBufRJjOkDKFmp-Kjis2bTbI-Qv4ZqkKLiIwoPp8"
+        }
+      ]
+    }
+    """)!.AsObject();
+
     [Fact]
     public async Task PKCEVectors()
     {
-        foreach (var (at, one) in Vectors.List("pkce", "cases").Index())
+        foreach (var (at, one) in PkceData["cases"]!.AsArray().Index())
         {
             var verifier = one!["verifier"].Text();
             var challenge = one["challenge"].Text();
             Assert.Equal(challenge, ZitadelPkceStep.Challenge(verifier));
-            if (!Base64Url.TryDecode(verifier, out var bytes) || Base64Url.Encode(bytes) != verifier) { Ran.Case("pkce", "cases", at); continue; }
+            if (!Base64Url.TryDecode(verifier, out var bytes) || Base64Url.Encode(bytes) != verifier) { continue; }
             var request = await new ZitadelPkceStep(new ZitadelFixedRandom(bytes)).PrepareAsync(new([]), TestContext.Current.CancellationToken);
             Assert.Equal(challenge, request.Params.Single(p => p.Key == "code_challenge").Value);
-            Ran.Case("pkce", "cases", at);
         }
     }
 

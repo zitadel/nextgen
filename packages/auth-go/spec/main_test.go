@@ -23,7 +23,7 @@ func run(m *testing.M) int {
 		testcontainers.WithExposedPorts("8080/tcp"),
 		testcontainers.WithEnv(map[string]string{"JSON_CONFIG_PATH": "/config.json"}),
 		testcontainers.WithFiles(testcontainers.ContainerFile{
-			HostFilePath: "../../auth-testdata/navikt/config.json", ContainerFilePath: "/config.json", FileMode: 0o444,
+			HostFilePath: "testdata/config.json", ContainerFilePath: "/config.json", FileMode: 0o444,
 		}),
 		testcontainers.WithWaitStrategy(wait.ForHTTP("/zitadel/.well-known/openid-configuration").WithPort("8080/tcp")),
 	)

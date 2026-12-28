@@ -1,18 +1,95 @@
+using System.Text.Json.Nodes;
 namespace Zitadel.Auth.Tests;
 
 public class MetadataTest
 {
-    public static TheoryData<int, string> Cases => Vectors.Rows("metadata", "cases");
+    private static JsonObject MetadataData => JsonNode.Parse("""
+    {
+      "cases": [
+        {
+          "name": "v4",
+          "issuer": "https://zitadel.example.com",
+          "document": {
+            "issuer": "https://zitadel.example.com",
+            "authorization_endpoint": "https://zitadel.example.com/oauth/v2/authorize",
+            "token_endpoint": "https://zitadel.example.com/oauth/v2/token",
+            "jwks_uri": "https://zitadel.example.com/oauth/v2/keys",
+            "introspection_endpoint": "https://zitadel.example.com/oauth/v2/introspect",
+            "end_session_endpoint": "https://zitadel.example.com/oidc/v1/end_session"
+          },
+          "error": null
+        },
+        {
+          "name": "v5",
+          "issuer": "https://zitadel.example.com/project",
+          "document": {
+            "issuer": "https://zitadel.example.com/project",
+            "authorization_endpoint": "https://zitadel.example.com/project/oauth/v2/authorize",
+            "token_endpoint": "https://zitadel.example.com/project/oauth/v2/token",
+            "jwks_uri": "https://zitadel.example.com/project/oauth/v2/keys",
+            "authorization_response_iss_parameter_supported": true,
+            "client_id_metadata_document_supported": true,
+            "code_challenge_methods_supported": [
+              "S256"
+            ]
+          },
+          "error": null
+        },
+        {
+          "name": "loopback",
+          "issuer": "http://localhost:8080",
+          "document": {
+            "issuer": "http://localhost:8080",
+            "authorization_endpoint": "http://localhost:8080/oauth/v2/authorize",
+            "token_endpoint": "http://localhost:8080/oauth/v2/token",
+            "jwks_uri": "http://localhost:8080/oauth/v2/keys"
+          },
+          "error": null
+        },
+        {
+          "name": "other issuer",
+          "issuer": "https://zitadel.example.com",
+          "document": {
+            "issuer": "https://zitadel.example.com/",
+            "authorization_endpoint": "https://zitadel.example.com//oauth/v2/authorize",
+            "token_endpoint": "https://zitadel.example.com//oauth/v2/token",
+            "jwks_uri": "https://zitadel.example.com//oauth/v2/keys"
+          },
+          "error": "issuer_mismatch"
+        },
+        {
+          "name": "plain endpoint",
+          "issuer": "https://zitadel.example.com",
+          "document": {
+            "issuer": "https://zitadel.example.com",
+            "authorization_endpoint": "https://zitadel.example.com/oauth/v2/authorize",
+            "token_endpoint": "http://zitadel.example.com/token",
+            "jwks_uri": "https://zitadel.example.com/oauth/v2/keys"
+          },
+          "error": "server_refused"
+        },
+        {
+          "name": "not an object",
+          "issuer": "https://zitadel.example.com",
+          "document": [
+            1
+          ],
+          "error": "server_refused"
+        }
+      ]
+    }
+    """)!.AsObject();
+
+    public static TheoryData<int, string> Cases => Support.Rows(MetadataData["cases"]!.AsArray());
 
     [Theory, MemberData(nameof(Cases))]
     public void MetadataVectors(int index, string name)
     {
-        var one = Vectors.List("metadata", "cases")[index]!;
+        var one = MetadataData["cases"]!.AsArray()[index]!;
         string? code = null;
         try { ZitadelServerMetadata.Parse(one["document"].Element(), one["issuer"].Text()); }
         catch (ZitadelAuthException error) { code = error.Code; }
         Assert.True(one["error"]?.GetValue<string>() == code, $"{name}: {code}");
-        Ran.Case("metadata", "cases", index);
     }
 
     private static ZitadelDiscovery Discovery(Func<HttpRequestMessage, HttpResponseMessage> answer) =>
