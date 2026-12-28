@@ -3,8 +3,6 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using Org.BouncyCastle.Crypto.Parameters;
-using Org.BouncyCastle.Security;
 
 namespace Zitadel.Auth;
 
@@ -55,7 +53,7 @@ public sealed class ZitadelClaims
 public sealed record ZitadelJwtExpectation(string? Issuer = null, IReadOnlyList<string>? Audiences = null,
     IReadOnlyList<string>? Types = null, bool RequireExpiry = true);
 
-/// <summary>The signature algorithms that the library accepts: RS256, PS256, ES256, ES384 and EdDSA.</summary>
+/// <summary>The built-in signature algorithms: RS256, PS256, ES256 and ES384. .NET has no Ed25519, so EdDSA is your own <see cref="IZitadelAlgorithm"/>.</summary>
 public static class ZitadelStandardAlgorithms
 {
     private sealed class Standard(string name) : IZitadelAlgorithm
@@ -84,11 +82,6 @@ public static class ZitadelStandardAlgorithms
                             Q = new ECPoint { X = Part("x"), Y = Part("y") },
                         }))
                             return ec.VerifyData(data, signature, name == "ES256" ? HashAlgorithmName.SHA256 : HashAlgorithmName.SHA384);
-                    case "EdDSA" when kty == "OKP" && Jwk.Text(jwk, "crv") == "Ed25519":
-                        var signer = SignerUtilities.GetSigner("Ed25519");
-                        signer.Init(false, new Ed25519PublicKeyParameters(Part("x")));
-                        signer.BlockUpdate(data, 0, data.Length);
-                        return signature.Length == 64 && signer.VerifySignature(signature);
                     default:
                         return false;
                 }
@@ -101,7 +94,7 @@ public static class ZitadelStandardAlgorithms
     }
 
     public static IReadOnlyList<IZitadelAlgorithm> All { get; } =
-        [.. new[] { "RS256", "PS256", "ES256", "ES384", "EdDSA" }.Select(name => new Standard(name))];
+        [.. new[] { "RS256", "PS256", "ES256", "ES384" }.Select(name => new Standard(name))];
 }
 
 internal static class Jwk
@@ -166,21 +159,6 @@ public class ZitadelPemSigner : IZitadelSigner
                     jwk["y"] = Base64Url.Encode(point.Q.Y);
                     var hash = algorithm == "ES256" ? HashAlgorithmName.SHA256 : HashAlgorithmName.SHA384;
                     _sign = data => { lock (ec) return ec.SignData(data, hash); };
-                    break;
-                case "EdDSA":
-                    var found = PemEncoding.Find(pem);
-                    if (pem[found.Label] != "PRIVATE KEY") throw new CryptographicException("not a PKCS#8 key");
-                    var key = (Ed25519PrivateKeyParameters)PrivateKeyFactory.CreateKey(Convert.FromBase64String(pem[found.Base64Data]));
-                    jwk["kty"] = "OKP";
-                    jwk["crv"] = "Ed25519";
-                    jwk["x"] = Base64Url.Encode(key.GeneratePublicKey().GetEncoded());
-                    _sign = data =>
-                    {
-                        var signer = SignerUtilities.GetSigner("Ed25519");
-                        signer.Init(true, key);
-                        signer.BlockUpdate(data, 0, data.Length);
-                        return signer.GenerateSignature();
-                    };
                     break;
                 default:
                     throw new ArgumentException("unknown algorithm");

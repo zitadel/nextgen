@@ -187,15 +187,17 @@ internal static partial class HttpSignatures
 public sealed class ZitadelHttpSignatureChecker : IZitadelProofChecker
 {
     private readonly ZitadelPublicKey[] _keys;
+    private readonly IReadOnlyList<IZitadelAlgorithm> _algorithms;
     private readonly IZitadelClock _clock;
     private readonly TimeSpan _maxAge;
     private readonly ZitadelReplayGuard? _replay;
 
     public ZitadelHttpSignatureChecker(IReadOnlyList<ZitadelPublicKey> keys, IZitadelClock? clock = null, TimeSpan? maxAge = null,
-        ZitadelReplayGuard? replay = null, bool replayProtection = true)
+        ZitadelReplayGuard? replay = null, bool replayProtection = true, IReadOnlyList<IZitadelAlgorithm>? algorithms = null)
     {
         if (keys is not { Count: > 0 }) throw ZitadelAuthException.Config("keys");
         _keys = [.. keys];
+        _algorithms = algorithms ?? ZitadelStandardAlgorithms.All;
         _clock = clock ?? SystemClock.Instance;
         _maxAge = maxAge ?? TimeSpan.FromSeconds(60);
         _replay = replayProtection ? replay ?? new ZitadelReplayGuard(new ZitadelMemoryCache(clock: _clock)) : null;
@@ -234,7 +236,7 @@ public sealed class ZitadelHttpSignatureChecker : IZitadelProofChecker
         foreach (var key in _keys)
         {
             if (!string.IsNullOrEmpty(keyId) && key.KeyId?.Value != keyId) continue;
-            var algorithm = ZitadelStandardAlgorithms.All.FirstOrDefault(a => a.Name == key.Algorithm);
+            var algorithm = _algorithms.FirstOrDefault(a => a.Name == key.Algorithm);
             if (algorithm is null || !algorithm.Verify(key, signed, signature)) continue;
             if (claims.Get("cnf") is { } cnf && Binding.Thumbprint(cnf, "jkt") != ZitadelThumbprint.Of(key)) continue;
             // The replay value is the signed data: a second form of the same signature is still a replay.

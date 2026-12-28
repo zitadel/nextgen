@@ -21,6 +21,7 @@ public class DpopTest
         var one = file["cases"]![index]!;
         var clock = Vectors.Clock(one["now"]!.GetValue<long>());
         var checker = new ZitadelDPoPChecker(new ZitadelReplayGuard(new ZitadelMemoryCache(clock: clock)),
+            algorithms: [.. ZitadelStandardAlgorithms.All, new Ed25519Algorithm()],
             window: TimeSpan.FromSeconds(file["window"]!.GetValue<int>()), clock: clock);
         var claims = new ZitadelClaims(new JsonObject { ["cnf"] = new JsonObject { ["jkt"] = one["jkt"]?.DeepClone() } }.Element());
         var result = "ok";
