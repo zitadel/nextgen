@@ -37,6 +37,7 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -46,6 +47,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.regex.Matcher;
@@ -239,10 +241,12 @@ public final class ZitadelMcpEndpoint {
 
     private static final class Anonymous {
         final String session;
+        final long order;
         volatile long seen;
 
-        Anonymous(String session, long seen) {
+        Anonymous(String session, long order, long seen) {
             this.session = session;
+            this.order = order;
             this.seen = seen;
         }
     }
@@ -260,6 +264,7 @@ public final class ZitadelMcpEndpoint {
     private final ZitadelCoazEvaluator decider;
     private final UrlQuestions questions;
     private final Map<String, Anonymous> anonymous = new ConcurrentHashMap<>();
+    private final AtomicLong anonymousOrder = new AtomicLong();
     private final Map<String, ListFilter.Rules> sessionRules = new LinkedHashMap<>();
     // The streams that were opened without a token, by session.
     private final Map<String, Set<Events>> streams = new ConcurrentHashMap<>();
@@ -738,7 +743,8 @@ public final class ZitadelMcpEndpoint {
             auth.services().cache().put(key, ownerOf(principal), SESSION_SECONDS);
             if (principal == null) {
                 Map.Entry<String, Anonymous> evicted = makeRoom(key);
-                anonymous.put(key, new Anonymous(session, auth.services().clock().now().toEpochMilli()));
+                anonymous.put(key, new Anonymous(session, anonymousOrder.incrementAndGet(),
+                        auth.services().clock().now().toEpochMilli()));
                 if (evicted != null) {
                     close(evicted.getKey(), evicted.getValue().session);
                 }
@@ -757,7 +763,9 @@ public final class ZitadelMcpEndpoint {
             return null;
         }
         var oldest = anonymous.entrySet().stream()
-                .min((a, b) -> Long.compare(a.getValue().seen, b.getValue().seen)).orElse(null);
+                .min(Comparator.<Map.Entry<String, Anonymous>>comparingLong(e -> e.getValue().seen)
+                        .thenComparingLong(e -> e.getValue().order))
+                .orElse(null);
         if (oldest != null) {
             oldest = Map.entry(oldest.getKey(), oldest.getValue());
             anonymous.remove(oldest.getKey());

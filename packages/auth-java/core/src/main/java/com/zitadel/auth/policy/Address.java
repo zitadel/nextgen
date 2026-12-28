@@ -95,7 +95,7 @@ final class Address {
                 case '?', '&' -> "(?:\\" + operator + "[^#]*?)?";
                 case '/' -> "(?:/[^/?#]*?)*";
                 case '.', ';' -> "(?:\\" + operator + "[^/?#]*?)?";
-                default -> "[^/?#]+?";
+                default -> "[^/,]+?";
             });
             from = found.end();
         }

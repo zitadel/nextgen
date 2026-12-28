@@ -29,13 +29,13 @@ public final class Urls {
         }
     }
 
-    /** An absolute address of any scheme, or null. */
+    /** An absolute address of any scheme, or null. A space is read as {@code %20}, as a browser reads it. */
     public static URI any(String value) {
         if (value == null) {
             return null;
         }
         try {
-            URI uri = new URI(value);
+            URI uri = new URI(value.replace(" ", "%20"));
             return uri.getScheme() == null ? null : uri;
         } catch (URISyntaxException e) {
             return null;

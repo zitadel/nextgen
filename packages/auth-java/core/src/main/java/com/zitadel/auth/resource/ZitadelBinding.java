@@ -46,13 +46,14 @@ public final class ZitadelBinding {
             List<ZitadelProofChecker> checkers) {
         ZitadelDPoPChecker dpop = dpop(checkers);
         Object cnf = claims.values().get("cnf");
+        boolean bound = claims.values().containsKey("cnf");
         boolean isDpop = scheme.equals("dpop");
         boolean hasDpopKey = cnf instanceof Map<?, ?> map && map.get("jkt") != null;
         if (isDpop && (dpop == null || !hasDpopKey)) {
             return refused(scheme);
         }
         // A token that is bound to a key is worthless without a check of that key.
-        if (!isDpop && ((cnf != null && (dpop != null || checkers.stream().noneMatch(ZitadelProofChecker::bindsKey)))
+        if (!isDpop && ((bound && (dpop != null || checkers.stream().noneMatch(ZitadelProofChecker::bindsKey)))
                 || (dpop != null && !dpop.allowBearer()))) {
             return refused(scheme);
         }
