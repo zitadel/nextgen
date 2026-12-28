@@ -115,3 +115,13 @@ Give a PSR-3 logger as the `logger` option. Logs never hold tokens or secrets. W
 ## Next
 
 [Login](login.md), [sessions](sessions.md), [logout](logout.md), [guards](guards.md), [API protection](api-protection.md) and [MCP](mcp.md). With FrankenPHP, start from `etc/frankenphp/Caddyfile`.
+
+## Supported frameworks
+
+| Framework | Package | Tested |
+| --- | --- | --- |
+| Laravel 12 and 13 | [`zitadel/auth-laravel`](../laravel/README.md) | Yes |
+| Symfony 7.4 and 8.1 or later | [`zitadel/auth-symfony`](../symfony/README.md) | Yes |
+| Other PSR-15 frameworks, such as Slim or Mezzio | `zitadel/auth` (built in) | The PSR-15 classes, not inside these frameworks |
+
+"Tested" means that a test of this repository runs the framework. "Compiled only" means that the adapter is built but no test runs it.

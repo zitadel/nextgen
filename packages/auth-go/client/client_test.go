@@ -147,17 +147,29 @@ func (r *recording) WithLock(ctx context.Context, key string, lease time.Duratio
 	return r.locks.WithLock(ctx, key, lease, job)
 }
 
-// Without secrets nothing is stored in the clear, a new login is saved under
-// the lock, and a refused login is named.
+// A store of the caller needs secrets and gets nothing in the clear, a new
+// login is saved under the lock, and a refused login is named.
 func storedValues(t *testing.T) {
 	t.Helper()
 	w := serve(t)
 	cfg := w.issuer.Config()
-	cfg.RedirectURL, cfg.Secrets = "http://localhost:9/callback", nil
+	cfg.RedirectURL = "http://localhost:9/callback"
 	kept := &recording{ZitadelMemoryTokenStore: client.NewMemoryTokenStore(), locks: port.NewMemoryLocker()}
 	a, err := auth.New(cfg, local, auth.WithLocker(kept))
 	if err != nil {
 		t.Fatal(err)
+	}
+	bare := cfg
+	bare.Secrets = nil
+	unkeyed, err := auth.New(bare, local)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := client.NewClient(unkeyed, client.WithStore(kept)); !errors.Is(err, failure.CodeConfigInvalid) {
+		t.Error("a store of the caller without secrets", err)
+	}
+	if _, err := client.NewClient(unkeyed, client.WithStore(client.NewMemoryTokenStore())); err != nil {
+		t.Error("the memory store without secrets", err)
 	}
 	connector, err := client.NewClient(a, client.WithAppClientServers(w.url), client.WithStore(kept))
 	if err != nil {

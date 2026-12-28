@@ -19,11 +19,13 @@ This one module holds the packages below. You import only what you use.
 
 ## Supported frameworks
 
-| Framework | What to install | How to integrate |
-| --- | --- | --- |
-| `net/http` | Nothing more, it is built in | `a.Routes()` serves the login routes, and `guard.Middleware` wraps a handler |
-| Routers that take `func(http.Handler) http.Handler` | Nothing more, it is built in | Give `guard.Middleware(g)` to the router as middleware |
-| [Gin](https://gin-gonic.com) | `go get go.zitadel.com/auth/gin` | `ginauth.Register` adds the login routes, and `ginauth.Require` applies a guard |
+| Framework | What to install | How to integrate | Tested |
+| --- | --- | --- | --- |
+| `net/http` | Nothing more, it is built in | `a.Routes()` serves the login routes, and `guard.Middleware` wraps a handler | Yes |
+| Routers that take `func(http.Handler) http.Handler` | Nothing more, it is built in | Give `guard.Middleware(g)` to the router as middleware | No router besides `net/http` |
+| [Gin](https://gin-gonic.com) | `go get go.zitadel.com/auth/gin` | `ginauth.Register` adds the login routes, and `ginauth.Require` applies a guard | Yes |
+
+"Tested" means that a test of this repository runs the framework. "Compiled only" means that the adapter is built but no test runs it.
 
 The module `go.zitadel.com/auth/gin` (package `ginauth`) is separate, so that only Gin users depend on Gin. Import it as `ginauth "go.zitadel.com/auth/gin"`. Its [example](gin/examples/web/README.md) has a login, a protected page and a logout: run `make serve` in `gin/examples/web`.
 
@@ -446,7 +448,7 @@ Options of `token.Client` and `client.NewClient`:
 - `WithBaseTransport(base http.RoundTripper)`
 - `WithRegistrations(r ...ZitadelRegistration)`
 - `WithAppClientServers(origins ...string)` (the MCP servers that the client ID and credential of the application may be used for. None by default.)
-- `WithStore(s ZitadelTokenStore)`
+- `WithStore(s ZitadelTokenStore)` (your own store needs secrets in the configuration)
 - `WithRedirectURL(address string)`
 - `WithLoginScopes(scopes ...identifier.ZitadelScope)`
 - `WithAllowedIssuers(issuers ...identifier.ZitadelIssuer)`
