@@ -281,9 +281,6 @@ def test_AppClientServerVectors() -> None:
         with pytest.raises(ZitadelAuthError) as raised:
             ZitadelMcpClient(ZitadelAuth(ZitadelFakeIssuer().config()), options)
         assert (raised.value.code, raised.value.setting) == ("config_invalid", "appClientServers")
-
-
-def test_AClientWithoutAClientIDFailsAtConstruction() -> None:
     issuer = ZitadelFakeIssuer()
     config = ZitadelAuthConfig(
         issuer=issuer.config().issuer,
