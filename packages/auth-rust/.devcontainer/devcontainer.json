@@ -15,7 +15,8 @@
     "CI": "${localEnv:CI}",
     "DO_NOT_TRACK": "1",
     "TESTCONTAINERS_HOST_OVERRIDE": "localhost",
-    "TESTCONTAINERS_RYUK_DISABLED": "${localEnv:TESTCONTAINERS_RYUK_DISABLED:false}"
+    "TESTCONTAINERS_RYUK_DISABLED": "${localEnv:TESTCONTAINERS_RYUK_DISABLED:false}",
+    "CARGO_TARGET_DIR": "/home/vscode/target"
   },
   "postCreateCommand": "rustup toolchain install && curl -sSfL https://raw.githubusercontent.com/cargo-bins/cargo-binstall/main/install-from-binstall-release.sh | bash && cargo binstall --no-confirm cargo-deny cargo-hack cargo-machete"
 }
