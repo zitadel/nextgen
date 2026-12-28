@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Starts the to-do demo with the MCP server of one language, and stops all of it at the end.
-# Usage: run.sh <go|rust|php|node> <demo|serve|check>
+# Usage: run.sh <go|rust|php|node|java|dotnet|swift|python> <demo|serve|check>
 set -euo pipefail
 
 language=${1:?language}
@@ -39,11 +39,17 @@ case $language in
   rust) (cd "$packages/auth-rust" && cargo build -q -p zitadel-auth-example-mcp) ;;
   php) (cd "$packages/auth-php/examples/mcp" && composer install -q --no-interaction) ;;
   node) (cd "$packages/.." && pnpm install --silent && pnpm turbo run build --filter=@zitadel/auth >/dev/null) ;;
+  java) (cd "$packages/auth-java" && mvn -B -q package -DskipTests) ;;
+  dotnet) dotnet build -c Release "$packages/auth-dotnet/examples/mcp" -o "$work/app" >/dev/null ;;
+  swift) (cd "$packages/auth-swift/examples/mcp" && swift build -q) ;;
+  python) (cd "$packages/auth-python" && uv sync -q --all-extras) ;;
   *) echo "Unknown language: $language" >&2 && exit 1 ;;
 esac </dev/null
 
 echo "Starting the login server and OpenFGA..."
 compose up -d --wait >"$work/compose.log" 2>&1 || { cat "$work/compose.log" >&2; exit 1; }
+# The login server has no health check, so wait until it answers.
+for _ in $(seq 60); do curl -sf -o /dev/null "$ZITADEL_ISSUER/.well-known/openid-configuration" && break; sleep 1; done
 AUTHZEN_ENDPOINT=$(compose run --rm -T seed 2>"$work/seed.log") || { cat "$work/seed.log" >&2; exit 1; }
 export AUTHZEN_ENDPOINT
 
@@ -54,6 +60,10 @@ case $language in
   rust) (cd "$packages/auth-rust" && exec cargo run -q -p zitadel-auth-example-mcp) >"$work/server.log" 2>&1 & ;;
   php) (cd "$packages/auth-php/examples/mcp" && exec php -S localhost:3002 public/index.php) >"$work/server.log" 2>&1 & ;;
   node) (cd "$packages/auth-node/examples/mcp" && exec node --env-file-if-exists=.env src/main.ts) >"$work/server.log" 2>&1 & ;;
+  java) (cd "$packages/auth-java/examples/mcp" && exec java -cp "target/classes:target/dependency/*" com.zitadel.auth.example.TodoServer) >"$work/server.log" 2>&1 & ;;
+  dotnet) (cd "$work/app" && exec dotnet mcp.dll) >"$work/server.log" 2>&1 & ;;
+  swift) (cd "$packages/auth-swift/examples/mcp" && exec "$(swift build --show-bin-path)/TodoServer") >"$work/server.log" 2>&1 & ;;
+  python) (cd "$packages/auth-python" && exec uv run -q --all-extras python examples/mcp/main.py) >"$work/server.log" 2>&1 & ;;
 esac
 server=$!
 set +m
