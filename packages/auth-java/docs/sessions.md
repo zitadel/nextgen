@@ -15,6 +15,10 @@ ZitadelAuthOptions.builder().sessionSource(source).build();
 
 `store` implements `ZitadelUserSessionStore` (and `ZitadelSessionIndex` for logout by user). `ZitadelMemoryStore` is for one process. Check yours with `ZitadelUserSessionStoreContract`.
 
+## Use the session of the web components
+
+In the hosted mode, `ZitadelHostedSession` asks ZITADEL who the user is, and `auth.me(session)` reads the data of the user. See [web components](web-components.md).
+
 ## Teams and other APIs
 
 `auth.sessions().switchTeam(session, team)` asks for a new login when the session has no access to the team. `auth.tokens().accessTokenFor(session, resource)` gets a token for another API that the login asked for.

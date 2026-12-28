@@ -12,4 +12,30 @@ A `ZitadelGuard` decides about one request: proceed, redirect or refuse. `Zitade
 | `guards().stepUp(assurance)` | a recent or stronger login |
 | `guards().actor(users)` | impersonation by the listed users only |
 
+```java
+Filter admin = new ZitadelGuardFilter(auth.guards().role(ZitadelRole.of("admin")));
+```
+
+A service token passes a guard only with `ZitadelRejectOptions.of(expectation, ZitadelPrincipalKind.SERVICE)`.
+
+A guard refuses a `POST`, `PUT`, `PATCH` or `DELETE` with a session when a browser sends it for another origin, also for another subdomain of your site. It answers 403. A request with a token is not affected.
+
+A guard always runs the guards inside it, also after the session filter. Only `ZitadelAllGuards` hands the caller of one guard to the next, so that a proof is checked once.
+
+## Ask for a stronger login
+
+```java
+ZitadelGuard pay = auth.guards().stepUp(new ZitadelAssurance(true, 300L, null));
+// For an API, name its guard. The caller then gets a challenge instead of a login page.
+ZitadelGuard payApi = auth.guards().stepUp(ZitadelAssurance.withMfa(), auth.guards().reject());
+```
+
+A page is sent to a new login. An API answers 401 with `insufficient_user_authentication` (RFC 9470).
+
+## Signed-out pages
+
+`auth.guards().signedOut("/home")` passes a request without a session, and sends a signed-in user to the path that you give. It serves pages such as the login page of the [hosted login](web-components.md). In that mode `auth.guards().login(signIn)` sends a page load without a session to the login page of your application.
+
+A guard refuses an option that it would not read: it throws `config_invalid` with the name of the option in `field()`.
+
 Write your own as a lambda of `(request, context)`. Use one `ZitadelGuardContext` for all guards of a request. Check yours with `ZitadelGuardContract`.

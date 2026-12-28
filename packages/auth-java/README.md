@@ -17,6 +17,10 @@ Guides: [getting started](docs/getting-started.md), [login](docs/login.md), [ses
 [your own implementations](docs/own-implementations.md), [stolen token protection](docs/stolen-token-protection.md),
 [web components](docs/web-components.md), [standards](docs/standards.md).
 
+## Install
+
+The library needs Java 21. The `auth` artifact has no dependency. It is not released yet: run `mvn -B install` in `packages/auth-java`.
+
 ## Supported frameworks
 
 All adapters are in the `auth` artifact. The Servlet and Jakarta REST APIs are optional: your server brings them.
@@ -34,15 +38,155 @@ All adapters are in the `auth` artifact. The Servlet and Jakarta REST APIs are o
 Helidon 27 has no Helidon MP. Quarkus finds no provider in this library and runs pre-matching filters on its
 event loop, where the library must not block.
 
-## Web application
+## Quick start
+
+Set the variables of [Configuration](#configuration), then map the two filters.
 
 ```java
 ZitadelAuth auth = new ZitadelAuth(ZitadelAuthConfig.fromEnv(System.getenv()));
-Filter sessions = new ZitadelServletFilter(auth);             // map it to /*
-Filter signedIn = new ZitadelGuardFilter(auth.guards().login()); // map it to the protected paths
+Filter sessions = new ZitadelServletFilter(auth);                // map to /*
+Filter signedIn = new ZitadelGuardFilter(auth.guards().login()); // map to the protected paths
 ```
 
-A Spring Boot application registers both with `FilterRegistrationBean`. There is no Spring Security module.
+## Login
+
+The session filter serves `/auth/login`, `/auth/callback` and `/auth/logout`. To start a login yourself, call `auth.login().start`.
+
+```java
+auth.login().start(request, ZitadelLoginStartOptions.builder()
+        .returnTo("/orders").team(ZitadelTeamId.of("team-1")).loginHint("ada@example.com").build());
+```
+
+More: [login](docs/login.md) and [web components](docs/web-components.md).
+
+## Protect routes
+
+A guard decides about each request.
+
+```java
+Filter admin = new ZitadelGuardFilter(auth.guards().role(ZitadelRole.of("admin")));
+ZitadelGuard read = auth.guards().scope(ZitadelScope.of("orders:read"));
+ZitadelGuard pay = auth.guards().stepUp(new ZitadelAssurance(true, 300L, null));
+```
+
+More: [guards](docs/guards.md).
+
+## Protect an API
+
+`auth.resource` names one API. Its guard checks the access token.
+
+```java
+ZitadelProtectedResource orders = auth.resource(ZitadelResourceUrl.of("https://orders.example.com"),
+        ZitadelProtectedResource.Options.scopes("orders:read"));
+Filter guard = new ZitadelGuardFilter(orders.guard());
+```
+
+On ZITADEL v4, add the project ID as an audience, and give the API a client secret. More: [API protection](docs/api-protection.md) and [tokens](docs/tokens.md).
+
+## Protect an MCP server
+
+`ZitadelMcpEndpoint` checks the token and the rule of each tool before the MCP server sees the call. A call without a token gets 401 and a pointer to the login server. A call without a needed scope or role gets 403. The [guide to secure an MCP server](docs/mcp.md) covers scopes, tool visibility, fine-grained authorization, DPoP and a production checklist.
+
+## Sessions and logout
+
+The default session is an encrypted cookie. A [stored session](docs/sessions.md) keeps the data on the server. `POST /auth/logout` ends the session. `POST /auth/backchannel-logout` receives the logout messages of ZITADEL, and needs stored sessions. See [logout](docs/logout.md).
+
+## Hosted login
+
+A hosted session is for the login that runs in the Zitadel web components on your own page. It needs no OIDC client. Set `ZITADEL_URL`, `ZITADEL_PROJECT_ID` and `ZITADEL_PROJECT_SECRET`. See [web components](docs/web-components.md).
+
+## Permissions
+
+`auth.can` answers `true` or `false` from the roles and scopes of the token. For questions about actions, add a decider such as AuthZEN. See [permission](docs/permission.md).
+
+## Configuration
+
+`ZitadelAuthConfig.fromEnv` reads these variables. The four variables from `ZITADEL_REDIRECT_URL` to `ZITADEL_SESSION_MAX` go together.
+
+| Variable | Meaning |
+| --- | --- |
+| `ZITADEL_ISSUER` | Address of your ZITADEL instance. OIDC login only. |
+| `ZITADEL_CLIENT_ID` | Client ID of the application. OIDC login only. |
+| `ZITADEL_CLIENT_SECRET` | Client secret. Leave it unset for a public client. An empty value is an error. |
+| `ZITADEL_REDIRECT_URL` | Public address of the callback route. Web login only. |
+| `ZITADEL_SECRET` | Seals the cookies. 32 bytes or more. Commas separate old secrets, and the first one encrypts. |
+| `ZITADEL_SESSION_IDLE` | Longest time between two requests, in seconds. |
+| `ZITADEL_SESSION_MAX` | Longest life of a session, in seconds. |
+| `ZITADEL_URL` | Address of your ZITADEL instance. Hosted login only. |
+| `ZITADEL_PROJECT_ID` | Project of the application. It selects the hosted login when `ZITADEL_CLIENT_ID` is not set. |
+| `ZITADEL_PROJECT_SECRET` | Secret of the project. Hosted login only. |
+
+### `ZitadelAuthConfig`
+
+`ZitadelAuthConfig.builder()` takes `issuer`, `clientId`, `clientSecret`, `redirectUrl`, `secrets`, `lifetime`, `scopes` (default `offline_access`, next to `openid`), `defaultReturnTo` (default `/`), `leewaySeconds` (default 60), `projectId`, `projectSecret`, `loginPath` (default `/login`), `signIn`, `trustForwardedHeaders` (default off) and `proxyTimeout` (default 5 seconds).
+
+### `ZitadelAuth` options
+
+`ZitadelAuthOptions.builder()` takes these settings.
+
+| Option | Meaning |
+| --- | --- |
+| `http` | Transport of every outgoing call. It must not follow redirects. |
+| `timeout` | Time limit of each call. Default 10 seconds. |
+| `clock`, `random` | Source of the time and of random bytes. |
+| `telemetry` | Receives a span around each operation. |
+| `clientAddress` | Returns the address of the caller. |
+| `cache`, `locker` | Shared cache and locker. Default: memory of one process. |
+| `sessionSource` | Where sessions live. Default: the encrypted cookie. |
+| `credential` | How the application proves itself. Default: from `clientSecret`. |
+| `algorithms` | Signature algorithms. |
+| `authorizeSteps` | Extra parameters of the login request. |
+| `proofSender` | Adds a proof to each call with a token. |
+| `dpop` | A signing key for DPoP proofs. Not with `proofSender`. |
+| `loginHooks` | Your rules at login. |
+| `logoutReceivers` | Receivers by path below the auth routes. |
+| `tokenVerifier` | Replaces the token checks. |
+| `decider` | Answers questions that the token cannot answer. |
+| `defaultGuard` | Guard of a route that names none. |
+| `dialect` | ZITADEL version. Default v4. |
+| `mfaAcrValues` | `acr` values that count as a second factor. |
+| `serverMetadata`, `signingKeys` | Fixed server metadata and public keys. |
+| `allowedPrivateHosts` | Private hosts that the MCP client can call, for development. |
+
+### Login and logout
+
+`ZitadelLoginStartOptions` takes `returnTo`, `scopes`, `team`, `loginHint`, `idpHint`, `uiLocales`, `prompt`, `assurance`, `resources` and `projects`. `ZitadelLogoutStartOptions` takes `returnTo` and `revokeTokens`.
+
+### APIs and guards
+
+`ZitadelProtectedResource.Options` takes `audiences` (default: the resource address), `tokenType`, `scopes` (all needed), `roles` (one needed), `callers` (default: users only), `verifier`, `proofs` and `problemDetails` (RFC 9457). `ZitadelRejectOptions` takes `callers`, `expectation`, `proofAddress`, `proofs` and `problemDetails`. `ZitadelWebhookVerifier.Options` takes `toleranceSeconds`, `bodyLimit`, `decrypter`, `replay` and `keys`.
+
+### MCP
+
+`ZitadelMcpEndpoint.options(resourceUrl)`:
+
+| Option | Meaning |
+| --- | --- |
+| `metadataUrl` | Address of the resource metadata. |
+| `verifier` | Replaces the token checks. |
+| `audiences` | Accepted `aud` values. Default: the resource address. |
+| `scopes` | Every call with a token needs them. |
+| `callers` | Default: users only. |
+| `bodyLimit` | Default 1 MiB, from 64 KiB to 16 MiB. |
+| `hosts`, `origins` | Accepted `Host` values, and more accepted `Origin` values. |
+| `anonymousListing` | Connect, list, and read and end a session without a token. Default true. |
+| `visibleToEveryone` | List entries also to callers who cannot call them. Default false. |
+| `rulesPerRequest` | Read the rules on every request. |
+| `mfaAcrValues` | `acr` values that count as a second factor. |
+| `proofs` | Extra proofs of each call. |
+| `decider`, `authzen` | A policy decision point, or its address. Give one of them. |
+| `expressionEvaluator` | Fills mapping expressions. |
+| `resourceTemplates` | The matcher of the MCP server for resource templates. |
+
+`ZitadelMcpClient.Options` takes `appClientServers`, `registrations`, `store`, `redirectUrl`, `scopes`, `serverScopes`, `allowedIssuers` and `maxStepUps`.
+
+### AuthZEN
+
+`ZitadelAuthZenDecider.Options` takes `endpoint`, `tokenSource`, `maxEvaluations`, `idEncoding` and `timeout`.
+
+## Testing
+
+`ZitadelFakeIssuer` is a login server inside the test process. It signs real tokens. See [testing](docs/testing.md).
 
 ## Jakarta REST
 
@@ -73,6 +217,10 @@ takes one instance of a class, so combine several guards with `ZitadelAllGuards`
 Dropwizard takes the three instances with `environment.jersey().register(...)`, and Helidon MP from
 `getSingletons()` of your `Application`.
 
+## Examples
+
+See [web](examples/web), [API](examples/api), [hosted](examples/hosted) and [MCP](examples/mcp).
+
 ## Limits of the adapters
 
 - Jakarta REST filters see only paths below the application path. Set the redirect URL below it, such as
@@ -87,3 +235,7 @@ Dropwizard takes the three instances with `environment.jersey().register(...)`, 
 - A transport of your own (`ZitadelHttp`) must not follow redirects.
 
 Run the tests with `node ../auth-testdata/record.mjs mvn -B verify`: it records each shared case in `test-output/`.
+
+## License
+
+MIT, see [LICENSE](LICENSE).

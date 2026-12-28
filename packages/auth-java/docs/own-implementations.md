@@ -11,4 +11,6 @@ Each replaceable part is an interface, given to `ZitadelAuthOptions.builder()`. 
 | `ZitadelTokenVerifier` | `tokenVerifier` | `ZitadelTokenVerifierContract` |
 | `ZitadelDialect` | `dialect` | `ZitadelDialectContract` |
 
+Further kits check the clock, session index, token source, grant, signer, decrypter, algorithm, credential, proof sender and checker, authorize step, login hook, logout receiver, guard, token store and client registration. Their classes are named after the part, such as `ZitadelSignerContract`.
+
 `ZitadelHttp` (`http`) is the transport. It must not follow redirects.
