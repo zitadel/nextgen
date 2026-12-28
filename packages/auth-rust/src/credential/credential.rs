@@ -5,7 +5,6 @@ use crate::identifier::{ZitadelClientId, ZitadelIssuer};
 use crate::jose::{ZitadelJwt, ZitadelSigner};
 use crate::port::{ZitadelClock, ZitadelRandom, ZitadelSystemClock, ZitadelSystemRandom};
 use async_trait::async_trait;
-use base64::Engine;
 use serde_json::json;
 use std::sync::Arc;
 use url::Url;
@@ -137,7 +136,7 @@ impl ZitadelCredential for ZitadelSecretCredential {
         ));
         let mut value = http::HeaderValue::from_str(&format!(
             "Basic {}",
-            base64::engine::general_purpose::STANDARD.encode(pair.as_bytes())
+            crate::jose::encode_standard(pair.as_bytes())
         ))
         .invalid("header")?;
         value.set_sensitive(true);

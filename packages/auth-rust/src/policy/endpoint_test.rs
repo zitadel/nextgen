@@ -4,7 +4,6 @@ use std::sync::Once;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::time::Duration;
 
-use base64::Engine as _;
 use rmcp::handler::server::router::prompt::PromptRoute;
 use rmcp::model::{
     CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, GetPromptRequestParams,
@@ -1069,9 +1068,7 @@ mod mcp_vectors {
         let (vectors, world, tokens) = fixture().await;
         for case in vectors["cases"].as_array().unwrap() {
             let body = if let Some(text) = case["requestBase64"].as_str() {
-                base64::engine::general_purpose::STANDARD
-                    .decode(text)
-                    .unwrap()
+                crate::jose::decode_standard(text).unwrap()
             } else if let Some(text) = case["request"].as_str() {
                 text.as_bytes().to_vec()
             } else {

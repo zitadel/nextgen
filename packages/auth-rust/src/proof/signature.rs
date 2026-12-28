@@ -10,8 +10,6 @@ use crate::port::{
     ZitadelClock, ZitadelMemoryCache, ZitadelRandom, ZitadelSystemClock, ZitadelSystemRandom,
 };
 use async_trait::async_trait;
-use base64::Engine;
-use base64::engine::general_purpose::STANDARD;
 use bytes::Bytes;
 use http::{HeaderMap, HeaderValue};
 use std::fmt::Write as _;
@@ -78,7 +76,10 @@ impl<T: ZitadelProofSender + ?Sized> ZitadelProofSender for Arc<T> {
 
 /// The value of `content-digest` for a body (RFC 9530).
 fn content_digest(body: &[u8]) -> String {
-    format!("sha-256=:{}:", STANDARD.encode(crate::jose::sha256(body)))
+    format!(
+        "sha-256=:{}:",
+        crate::jose::encode_standard(&crate::jose::sha256(body))
+    )
 }
 
 /// The names and the size of the signed data are limited, because an attacker writes the list
@@ -192,7 +193,7 @@ impl ZitadelProofSender for ZitadelHttpSignatureSender {
             parts.headers.insert(http::header::HOST, value);
         }
         let base = signature_base(&parts, &covered, &parameters)?;
-        let signature = STANDARD.encode(self.signer.sign(base.as_bytes()).await?);
+        let signature = crate::jose::encode_standard(&self.signer.sign(base.as_bytes()).await?);
         let mut request = http::Request::from_parts(parts, body);
         let headers = request.headers_mut();
         headers.insert(
@@ -358,7 +359,7 @@ impl ZitadelProofChecker for ZitadelHttpSignatureChecker {
             .strip_prefix(label)
             .and_then(|v| v.strip_prefix("=:"))
             .and_then(|v| v.strip_suffix(':'))
-            .and_then(|v| STANDARD.decode(v).ok())
+            .and_then(crate::jose::decode_standard)
             .ok_or_else(invalid)?;
         let (list, rest) = parameters
             .strip_prefix('(')

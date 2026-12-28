@@ -26,7 +26,7 @@ fn ed25519_signer() -> ZitadelPemSigner {
 }
 
 fn pem(label: &str, der: &[u8]) -> String {
-    let text = base64::engine::general_purpose::STANDARD.encode(der);
+    let text = crate::jose::encode_standard(der);
     // A PEM body has lines of 64 characters.
     let (first, rest) = text.split_at(text.len().min(64));
     let body = [first, rest].join("\n");
@@ -155,6 +155,26 @@ mod parse_refuses_bad_tokens {
 
     #[test]
     fn not_base64() {
+        // The vectors of RFC 4648.
+        for (plain, text) in [
+            ("", ""),
+            ("f", "Zg=="),
+            ("fo", "Zm8="),
+            ("foobar", "Zm9vYmFy"),
+        ] {
+            assert_eq!(crate::jose::encode_standard(plain.as_bytes()), text);
+            assert_eq!(
+                crate::jose::decode_standard(text),
+                Some(plain.as_bytes().to_vec())
+            );
+        }
+        for text in ["Zg", "Zg=", "Zh==", "Zm9v====", "Zm9-", "Zm 9"] {
+            assert_eq!(crate::jose::decode_standard(text), None, "{text}");
+        }
+        for text in ["A", "Zh", "Zg==", "Zm+v", "Zm9v\n"] {
+            assert!(crate::jose::decode(text).is_err(), "{text}");
+        }
+        assert_eq!(crate::jose::encode(&[0xfb, 0xff]), "-_8");
         refuses_to_parse("a.b.c");
     }
 

@@ -1001,15 +1001,39 @@ impl Link {
 }
 
 /// Why a call of the transport failed.
-#[derive(Debug, thiserror::Error)]
+#[derive(Debug)]
 #[non_exhaustive]
 pub enum ZitadelMcpClientError<E: std::error::Error + Send + Sync + 'static> {
     /// The login or the token. `login_required` carries the login address.
-    #[error(transparent)]
-    Auth(#[from] ZitadelAuthError),
+    Auth(ZitadelAuthError),
     /// The streaming client.
-    #[error(transparent)]
     Client(E),
+}
+
+impl<E: std::error::Error + Send + Sync + 'static> std::fmt::Display for ZitadelMcpClientError<E> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Auth(error) => std::fmt::Display::fmt(error, f),
+            Self::Client(error) => std::fmt::Display::fmt(error, f),
+        }
+    }
+}
+
+impl<E: std::error::Error + Send + Sync + 'static> std::error::Error for ZitadelMcpClientError<E> {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Auth(error) => error.source(),
+            Self::Client(error) => error.source(),
+        }
+    }
+}
+
+impl<E: std::error::Error + Send + Sync + 'static> From<ZitadelAuthError>
+    for ZitadelMcpClientError<E>
+{
+    fn from(error: ZitadelAuthError) -> Self {
+        Self::Auth(error)
+    }
 }
 
 type TransportError<E> = StreamableHttpError<ZitadelMcpClientError<E>>;

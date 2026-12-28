@@ -2,8 +2,6 @@ use crate::failure::{Result, ZitadelAuthError};
 use crate::identifier::ZitadelKeyId;
 use aes_kw::KeyInit as _;
 use async_trait::async_trait;
-use base64::Engine;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use p256::pkcs8::DecodePrivateKey;
 use rsa::pkcs1::DecodeRsaPrivateKey;
 use rsa::traits::PublicKeyParts;
@@ -12,15 +10,63 @@ use sha2::{Digest, Sha256};
 use signature::{SignatureEncoding, Signer, Verifier};
 use std::sync::Arc;
 
+/// The two alphabets of RFC 4648. The standard one is padded, the URL one is not.
+const STANDARD: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+const URL_SAFE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+
+fn base64(bytes: &[u8], alphabet: &[u8; 64]) -> String {
+    let mut text = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for chunk in bytes.chunks(3) {
+        let group = (0..3).fold(0_u32, |group, at| {
+            (group << 8) | u32::from(chunk.get(at).copied().unwrap_or(0))
+        });
+        for at in 0..=chunk.len() {
+            let index = (group >> (18 - 6 * at)) & 63;
+            text.push(char::from(alphabet[index as usize]));
+        }
+    }
+    text
+}
+
+/// Reads unpadded text. `None` for a character outside the alphabet, a length that no
+/// bytes give, or unused bits that are set, so that one value has one text.
+fn unbase64(text: &str, alphabet: &[u8; 64]) -> Option<Vec<u8>> {
+    let mut bytes = Vec::with_capacity(text.len() / 4 * 3 + 2);
+    let (mut bits, mut count) = (0_u32, 0_u32);
+    for character in text.bytes() {
+        let value = alphabet.iter().position(|&known| known == character)?;
+        bits = ((bits << 6) | u32::try_from(value).ok()?) & 0xfff;
+        count += 6;
+        if count >= 8 {
+            count -= 8;
+            bytes.push(u8::try_from((bits >> count) & 0xff).ok()?);
+        }
+    }
+    (text.len() % 4 != 1 && bits & ((1 << count) - 1) == 0).then_some(bytes)
+}
+
 /// Base64url without padding.
 pub(crate) fn encode(bytes: &[u8]) -> String {
-    URL_SAFE_NO_PAD.encode(bytes)
+    base64(bytes, URL_SAFE)
 }
 
 pub(crate) fn decode(text: &str) -> Result<Vec<u8>> {
-    URL_SAFE_NO_PAD
-        .decode(text)
-        .map_err(|_| ZitadelAuthError::token_invalid("encoding"))
+    unbase64(text, URL_SAFE).ok_or_else(|| ZitadelAuthError::token_invalid("encoding"))
+}
+
+/// Base64 with padding, as HTTP headers use it.
+pub(crate) fn encode_standard(bytes: &[u8]) -> String {
+    let mut text = base64(bytes, STANDARD);
+    while !text.len().is_multiple_of(4) {
+        text.push('=');
+    }
+    text
+}
+
+/// Reads padded base64 and nothing else.
+pub(crate) fn decode_standard(text: &str) -> Option<Vec<u8>> {
+    let bytes = unbase64(text.trim_end_matches('='), STANDARD)?;
+    (encode_standard(&bytes) == text).then_some(bytes)
 }
 
 pub(crate) fn sha256(data: &[u8]) -> [u8; 32] {

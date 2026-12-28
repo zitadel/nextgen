@@ -119,11 +119,10 @@ impl fmt::Display for ZitadelErrorCode {
 }
 
 /// Every error of the library.
-#[derive(Debug, Clone, thiserror::Error)]
+#[derive(Debug, Clone)]
 #[non_exhaustive]
 pub enum ZitadelAuthError {
     /// The login is too weak or too old (RFC 9470).
-    #[error("a stronger or newer login is required")]
     #[non_exhaustive]
     AssuranceRequired {
         /// The accepted `acr` values.
@@ -132,41 +131,33 @@ pub enum ZitadelAuthError {
         max_age_seconds: Option<u64>,
     },
     /// The login answer matches no attempt.
-    #[error("the login answer does not match a login attempt")]
     #[non_exhaustive]
     CallbackInvalid,
     /// A setting is wrong or missing.
-    #[error("invalid configuration: {field}")]
     #[non_exhaustive]
     ConfigInvalid {
         /// The name of the value.
         field: Cow<'static, str>,
     },
     /// A signer of the application failed.
-    #[error("the credential of the application failed")]
     #[non_exhaustive]
     CredentialFailed {
         /// The cause.
-        #[source]
         source: Option<Source>,
     },
     /// Another issuer was named.
-    #[error("the issuer does not match")]
     #[non_exhaustive]
     IssuerMismatch,
     /// A login server is not accepted.
-    #[error("the login server is not accepted")]
     #[non_exhaustive]
     IssuerNotAllowed,
     /// The login was refused.
-    #[error("login refused")]
     #[non_exhaustive]
     LoginRefused {
         /// The reason, for the developer.
         reason: Cow<'static, str>,
     },
     /// There is no session, or it ended.
-    #[error("login required")]
     #[non_exhaustive]
     LoginRequired {
         /// Starts a new login.
@@ -176,26 +167,21 @@ pub enum ZitadelAuthError {
         server: Option<Box<(String, Option<String>)>>,
     },
     /// A scope, role or team is missing.
-    #[error("permission missing")]
     #[non_exhaustive]
     PermissionMissing {
         /// The scopes that are needed.
         scopes: Vec<String>,
     },
     /// A proof does not match.
-    #[error("the proof is invalid")]
     #[non_exhaustive]
     ProofInvalid,
     /// A proof or message was used before.
-    #[error("the proof was already used")]
     #[non_exhaustive]
     ProofRepeated,
     /// The renewal was refused.
-    #[error("the renewal of the session was refused")]
     #[non_exhaustive]
     RenewalRefused,
     /// The server refused a request or lacks a part.
-    #[error("the server refused the request")]
     #[non_exhaustive]
     ServerRefused {
         /// The `error` value of the server.
@@ -204,44 +190,75 @@ pub enum ZitadelAuthError {
         server_description: Option<String>,
     },
     /// The server did not answer.
-    #[error("server unavailable")]
     #[non_exhaustive]
     ServerUnavailable {
         /// The cause.
-        #[source]
         source: Option<Source>,
     },
     /// The session does not fit into cookies.
-    #[error("the session is too large for a cookie")]
     #[non_exhaustive]
     SessionTooLarge,
     /// A store, cache or lock failed.
-    #[error("store unavailable")]
     #[non_exhaustive]
     StoreUnavailable {
         /// The cause.
-        #[source]
         source: Option<Source>,
     },
     /// The token is expired.
-    #[error("the token is expired")]
     #[non_exhaustive]
     TokenExpired,
     /// The token is wrong.
-    #[error("the token is invalid: {reason}")]
     #[non_exhaustive]
     TokenInvalid {
         /// Which check failed.
         reason: Cow<'static, str>,
     },
     /// The same request can work later.
-    #[error("try again")]
     #[non_exhaustive]
     TryAgain,
     /// A webhook call is wrong.
-    #[error("the webhook call is invalid")]
     #[non_exhaustive]
     WebhookInvalid,
+}
+
+impl fmt::Display for ZitadelAuthError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::AssuranceRequired { .. } => write!(f, "a stronger or newer login is required"),
+            Self::CallbackInvalid => write!(f, "the login answer does not match a login attempt"),
+            Self::ConfigInvalid { field, .. } => write!(f, "invalid configuration: {field}"),
+            Self::CredentialFailed { .. } => write!(f, "the credential of the application failed"),
+            Self::IssuerMismatch => write!(f, "the issuer does not match"),
+            Self::IssuerNotAllowed => write!(f, "the login server is not accepted"),
+            Self::LoginRefused { .. } => write!(f, "login refused"),
+            Self::LoginRequired { .. } => write!(f, "login required"),
+            Self::PermissionMissing { .. } => write!(f, "permission missing"),
+            Self::ProofInvalid => write!(f, "the proof is invalid"),
+            Self::ProofRepeated => write!(f, "the proof was already used"),
+            Self::RenewalRefused => write!(f, "the renewal of the session was refused"),
+            Self::ServerRefused { .. } => write!(f, "the server refused the request"),
+            Self::ServerUnavailable { .. } => write!(f, "server unavailable"),
+            Self::SessionTooLarge => write!(f, "the session is too large for a cookie"),
+            Self::StoreUnavailable { .. } => write!(f, "store unavailable"),
+            Self::TokenExpired => write!(f, "the token is expired"),
+            Self::TokenInvalid { reason, .. } => write!(f, "the token is invalid: {reason}"),
+            Self::TryAgain => write!(f, "try again"),
+            Self::WebhookInvalid => write!(f, "the webhook call is invalid"),
+        }
+    }
+}
+
+impl std::error::Error for ZitadelAuthError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::CredentialFailed { source }
+            | Self::ServerUnavailable { source }
+            | Self::StoreUnavailable { source } => source
+                .as_deref()
+                .map(|cause| cause as &(dyn std::error::Error + 'static)),
+            _ => None,
+        }
+    }
 }
 
 impl ZitadelAuthError {

@@ -249,12 +249,15 @@ async fn a_second_form_of_the_signature_is_still_a_replay() {
         .unwrap()
         .to_owned();
     let (name, value) = header.split_once('=').unwrap();
-    let raw = STANDARD.decode(value.trim_matches(':')).unwrap();
+    let raw = crate::jose::decode_standard(value.trim_matches(':')).unwrap();
     let (r, s) = p256::ecdsa::Signature::from_slice(&raw)
         .unwrap()
         .split_scalars();
     let other = p256::ecdsa::Signature::from_scalars(r, -s).unwrap();
-    let header = format!("{name}=:{}:", STANDARD.encode(other.to_bytes()));
+    let header = format!(
+        "{name}=:{}:",
+        crate::jose::encode_standard(&other.to_bytes())
+    );
     request.set("signature", &header);
 
     assert_eq!(request.check(&pair.checker).await, Some("proof_repeated"));
@@ -457,7 +460,8 @@ async fn signed_over(names: &[&str], value: &str) -> (Pair, Signed) {
     }
     base.push_str("\"@signature-params\": ");
     base.push_str(&parameters);
-    let signature = STANDARD.encode(it.sender.signer.sign(base.as_bytes()).await.unwrap());
+    let signature =
+        crate::jose::encode_standard(&it.sender.signer.sign(base.as_bytes()).await.unwrap());
     let input = format!("sig1={parameters}");
     parts
         .headers
