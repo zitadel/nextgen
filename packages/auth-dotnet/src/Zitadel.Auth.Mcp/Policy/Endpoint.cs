@@ -718,7 +718,7 @@ public sealed partial class ZitadelMcpEndpoint : IListSource
         _callers.Contains(principal.Kind) && (access.Callers ?? _callers).Contains(principal.Kind);
 
     private static bool HasRole(ZitadelPolicy access, ZitadelPrincipal principal) =>
-        access.Roles is not { Count: > 0 } roles || roles.Any(r => principal.Holds(ZitadelRole.From(r)));
+        access.Roles is not { Count: > 0 } roles || roles.All(r => principal.Holds(ZitadelRole.From(r)));
 
     private HttpResponseMessage? Apply(ZitadelPolicy access, ZitadelPrincipal? principal, JsonObject arguments, string list, string scheme)
     {

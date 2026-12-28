@@ -28,7 +28,7 @@ A rule has `Public`, `Roles`, `Scopes`, `Callers`, `Team`, `Login`, `Proof`, `Vi
 
 - A tool without a rule needs a valid token.
 - `Scopes` need all of the listed scopes. A missing scope gives 403 with `error="insufficient_scope"`, so the client can ask for it.
-- `Roles` need at least one of them. A role counts only in the active team of the caller.
+- `Roles` need all of them, in the active team of the caller. A role of another team does not count.
 - `Login` asks for a strong or recent login. A weaker login gives 401.
 - `Callers` defaults to users only. Set it to let services call.
 - `Public` needs no token, and it stands alone.
