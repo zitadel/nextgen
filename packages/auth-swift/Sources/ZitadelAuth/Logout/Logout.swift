@@ -108,7 +108,8 @@ private struct BackChannelReceiver: ZitadelLogoutReceiver {
                 types: ["logout+jwt", "jwt", ""]))
         let sub = claims["sub"]?.string
         let sid = claims["sid"]?.string
-        guard claims["events"]?.object?[logoutEvent]?.object != nil, claims["nonce"] == nil, claims["iat"]?.number != nil,
+        guard claims["events"]?.object?[logoutEvent]?.object != nil, claims["nonce"] == nil,
+            claims["iat"]?.number != nil,
             let jti = claims["jti"]?.string, sub != nil || sid != nil
         else { throw invalid }
         let mark = "zitadel:replay:logout:\(sha256URL(jti))"
