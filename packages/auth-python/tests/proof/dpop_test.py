@@ -1,6 +1,7 @@
 import pytest
 import vectors
 
+from zitadel_auth.proof import dpop
 from zitadel_auth.credential.sealer import ZitadelSealer
 from zitadel_auth.credential.token import ZitadelAccessToken, ZitadelSecret
 from zitadel_auth.failure.failure import ZitadelAuthError
@@ -97,6 +98,8 @@ def test_DPoPTargets() -> None:
         moved = Request(url, method, out.headers)
         assert _check_code(checker, moved, claims) == "invalid_dpop_proof"
     assert _check_code(checker, Request(_URL + "?b=2", "GET", out.headers), claims) is None
+    for case in _FILE["targets"]:
+        assert dpop._target(case["address"]) == case["htu"], case["address"]
 
 
 def test_DPoPNonce() -> None:

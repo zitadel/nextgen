@@ -38,18 +38,12 @@ def _world(trust: bool = False, peer: str | None = None) -> tuple:
     return call, got
 
 
-@pytest.mark.parametrize("path", _VECTORS["proxyPaths"]["forwarded"])
-def test_ProxyPathVectors(path: str) -> None:
+def test_ProxyPathVectors() -> None:
     call, got = _world()
-    assert call("GET", path).status == 200
-    assert len(got) == 1
-
-
-@pytest.mark.parametrize("path", _VECTORS["proxyPaths"]["refused"])
-def test_RefusedProxyPathsCallNothing(path: str) -> None:
-    call, got = _world()
-    assert call("GET", path).status == 404
-    assert not got
+    for path in _VECTORS["proxyPaths"]["forwarded"]:
+        assert call("GET", path).status == 200 and len(got) == 1, path
+    for path in _VECTORS["proxyPaths"]["refused"]:
+        assert call("GET", path).status == 404 and not got, path
 
 
 @pytest.mark.parametrize("case", _VECTORS["forwardedFor"], ids=lambda c: c["name"])

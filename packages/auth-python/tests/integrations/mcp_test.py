@@ -1,13 +1,16 @@
+import asyncio
 import json
 
+from mcp import ClientSession
+from mcp.client.streamable_http import streamable_http_client
 from mcp.server.mcpserver import MCPServer
 
 from zitadel_auth.auth import ZitadelAuth
-from zitadel_auth.integrations.mcp import ZitadelMcpAsgiHandler
+from zitadel_auth.integrations.mcp import ZitadelMcpAsgiHandler, mcp_http_client
 from zitadel_auth.options import ZitadelAuthOptions
 from zitadel_auth.policy.endpoint import ZitadelMcpEndpoint, ZitadelMcpEndpointOptions
 from zitadel_auth.policy.policy import roles
-from zitadel_auth.port.web import Headers, Request
+from zitadel_auth.port.web import Headers, Request, Response
 from zitadel_auth.testkit.issuer import ZitadelFakeIssuer
 
 _URL = "https://tools.example.com/mcp"
@@ -48,5 +51,76 @@ def test_TheGateReadsTheRulesOfTheOfficialServer() -> None:
     try:
         assert call("plain") == 200
         assert call("purge") == 403
+    finally:
+        handler.close()
+
+
+def _gated() -> tuple[ZitadelMcpEndpoint, ZitadelMcpAsgiHandler, str]:
+    server = MCPServer("todos")
+
+    @server.tool()
+    def plain() -> str:
+        return "plain"
+
+    app = server.streamable_http_app(stateless_http=True, json_response=True, host="0.0.0.0")
+    handler = ZitadelMcpAsgiHandler(app)
+    issuer = ZitadelFakeIssuer()
+    auth = ZitadelAuth(issuer.config(), ZitadelAuthOptions(transport=issuer, clock=issuer.clock))
+    options = ZitadelMcpEndpointOptions(resource_url=_URL, audiences=[issuer.client_id])
+    return ZitadelMcpEndpoint(auth, handler, options), handler, issuer.token({})
+
+
+def test_TheClientOfTheOfficialSDKCallsThroughTheAdapter() -> None:
+    gate, handler, token = _gated()
+
+    def send(request: Request) -> Response:
+        request.headers.set("authorization", f"Bearer {token}")
+        return gate.fetch(request)
+
+    async def run() -> str:
+        async with (
+            mcp_http_client(send) as http,
+            streamable_http_client(_URL, http_client=http) as streams,
+            ClientSession(streams[0], streams[1]) as session,
+        ):
+            await session.initialize()
+            result = await session.call_tool("plain", {})
+            return result.content[0].text  # type: ignore[union-attr]
+
+    try:
+        assert asyncio.run(run()) == "plain"
+    finally:
+        handler.close()
+
+
+def test_ASubscriptionStaysOpenThroughTheGate() -> None:
+    gate, handler, token = _gated()
+    version = "2026-07-28"
+    meta = {
+        "io.modelcontextprotocol/protocolVersion": version,
+        "io.modelcontextprotocol/clientInfo": {"name": "t", "version": "1"},
+        "io.modelcontextprotocol/clientCapabilities": {},
+    }
+    message = {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "subscriptions/listen",
+        "params": {"notifications": {"toolsListChanged": True}, "_meta": meta},
+    }
+    headers = Headers(
+        {
+            "authorization": f"Bearer {token}",
+            "content-type": "application/json",
+            "accept": "application/json, text/event-stream",
+            "mcp-protocol-version": version,
+            "mcp-method": "subscriptions/listen",
+        }
+    )
+    try:
+        answer = gate.fetch(Request(_URL, "POST", headers, json.dumps(message).encode()))
+        assert answer.status == 200 and answer.stream is not None
+        first = next(iter(answer.stream))
+        assert b"notifications/subscriptions/acknowledged" in first
+        answer.stream.close()
     finally:
         handler.close()

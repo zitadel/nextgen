@@ -99,6 +99,8 @@ returns a function that sends a `Request` to the server with the token of that u
 redirect back. `connect_service(server)` calls as the application. Use a shared
 `ZitadelTokenStore` when there is more than one process.
 
+A confidential application must name the servers that may use its secret or key: `ZitadelMcpClientOptions(allowed_servers=[server])`. For the official SDK client, wrap the returned function with `zitadel_auth.integrations.mcp.mcp_http_client`.
+
 ## Webhooks, command line programs, tests
 
 - `ZitadelWebhookVerifier(signing_key, auth.services).verify(request)` gives the checked body.

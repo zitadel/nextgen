@@ -43,8 +43,15 @@ class Cases(list):  # type: ignore[type-arg]
         return found
 
 
+# Lists that are data and not cases, as layout.json of auth-testdata names them.
+_LAYOUT = DIRECTORY.parent / "layout.json"
+_DATA = set(json.loads(_LAYOUT.read_text("utf-8")).get("vectorData", {}))
+
+
 def _wrap(value: Any, file: str, section: str) -> Any:
     if isinstance(value, list):
+        if f"{file}#{section}" in _DATA:
+            return value
         return Cases(f"{file}#{section}", value)
     if isinstance(value, dict):
         for key, child in value.items():
