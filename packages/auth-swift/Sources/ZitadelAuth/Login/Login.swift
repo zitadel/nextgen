@@ -6,7 +6,8 @@ public protocol ZitadelLoginHook: Sendable {
 }
 
 private let reserved = [
-    "state", "nonce", "code_challenge", "code_challenge_method", "client_id", "redirect_uri", "response_type",
+    "response_type", "client_id", "redirect_uri", "scope", "state", "nonce", "code_challenge", "code_challenge_method",
+    "request",
 ]
 
 /// The OIDC authorization code flow with PKCE.

@@ -31,3 +31,26 @@ private func callback(_ issuer: ZitadelFakeIssuer, _ auth: ZitadelAuth) async th
     issuer.claims["azp"] = .string(issuer.clientId)
     _ = try await auth.login.finish(try await callback(issuer, auth))
 }
+
+private struct Replace: ZitadelAuthorizeStep {
+    let name: String
+    func prepare(_ request: ZitadelAuthorizeRequest) async throws -> ZitadelAuthorizeRequest {
+        var out = request
+        out.set(name, "other")
+        return out
+    }
+    func accept(_ answer: ZitadelAuthorizeAnswer) async throws -> ZitadelAuthorizeAnswer { answer }
+}
+
+@Test func OwnStepCannotReplaceSecurityValues() async throws {
+    let issuer = ZitadelFakeIssuer()
+    for name in ["scope", "request", "state"] {
+        let auth = try webAuth(issuer, steps: [Replace(name: name)])
+        do {
+            _ = try await auth.login.start()
+            Issue.record("accepted \(name)")
+        } catch let error as ZitadelAuthError {
+            #expect(error.field == "authorizeSteps")
+        }
+    }
+}
