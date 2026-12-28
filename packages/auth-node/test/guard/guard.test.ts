@@ -4,6 +4,7 @@ import {
   wrap,
   type ZitadelGuard,
   type ZitadelGuardResult,
+  withSessionCookies,
 } from "../../src/guard/guard.ts";
 import { ZitadelChallenge } from "../../src/failure/failure.ts";
 import { ZitadelRejectGuard } from "../../src/guard/guards.ts";
@@ -133,5 +134,13 @@ describe("CookiesAreSecureExceptOnTheOwnMachine", () => {
     const guard = fixed({ kind: "redirect", location: "/", cookies: [`${cookie}; secure`] });
     const response = await serve(guard);
     expect(response.headers.getSetCookie()).toEqual([`${cookie}; secure`]);
+  });
+});
+
+describe("ACookieOfTheHandlerWinsByName", () => {
+  it("leaves out a session cookie that the handler wrote itself", () => {
+    const answer = new Response(null, { headers: { "set-cookie": "a=; Max-Age=0" } });
+    const response = withSessionCookies(answer, ["a=renewed; Path=/", "b=1; Path=/"]);
+    expect(response.headers.getSetCookie()).toEqual(["a=; Max-Age=0", "b=1; Path=/"]);
   });
 });
