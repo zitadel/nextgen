@@ -1,6 +1,6 @@
 using System.Security.Claims;
 using System.Text.Json.Nodes;
-using ModelContextProtocol;
+using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 using Zitadel.Auth;
 using Zitadel.Auth.AspNetCore;
@@ -58,30 +58,33 @@ internal sealed class Todos
     };
     private int _next;
 
+    private static CallToolResult Answer(string text, bool failed = false) =>
+        new() { IsError = failed, Content = [new TextContentBlock { Text = text }] };
+
     public string Lines()
     {
         lock (_gate) return string.Join('\n', _lists.SelectMany(l => l.Value.Select(t => $"{l.Key} {t.Key} {t.Value}")));
     }
 
-    public string Add(string list, string title)
+    public CallToolResult Add(string list, string title)
     {
         lock (_gate)
         {
-            if (!_lists.TryGetValue(list, out var titles)) throw new McpException($"there is no list {list}");
+            if (!_lists.TryGetValue(list, out var titles)) return Answer($"there is no list {list}", failed: true);
             var id = $"todo-{++_next}";
             titles[id] = title;
-            return $"added {id} to {list}";
+            return Answer($"added {id} to {list}");
         }
     }
 
     /// <summary>The endpoint only checked the list, so a to-do of another list must not be found.</summary>
-    public string Delete(string list, string id)
+    public CallToolResult Delete(string list, string id)
     {
         lock (_gate)
         {
             if (!_lists.TryGetValue(list, out var titles) || !titles.Remove(id))
-                throw new McpException($"to-do {id} is not in list {list}");
-            return $"deleted {id} from {list}";
+                return Answer($"to-do {id} is not in list {list}", failed: true);
+            return Answer($"deleted {id} from {list}");
         }
     }
 }
