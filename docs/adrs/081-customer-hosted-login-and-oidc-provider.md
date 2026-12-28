@@ -731,12 +731,14 @@ its user schema, and `acr_values`.
 ## Amendment (2026-12-24): §4, the project's link target
 
 The link target is the `link_target` field of a project: one URL, which is
-a primary origin of the project followed by a path. The request, the
-project read and `project.updated` all have the link target as this one
-URL. Only `updateProject` sets the link target, and `null` removes it. The
-`createProject` request has no `link_target` field. The server accepts a
+a primary origin of the project followed by a path. The requests, the
+project read, `project.created` and `project.updated` all have the link
+target as this one URL. `createProject` and `updateProject` set the link
+target, and `null` on `updateProject` removes it. The server accepts a
 URL only when its origin is a primary origin of the project, and its path
-starts with a single `/` and has no query and no fragment.
+starts with a single `/` and has no query and no fragment. On
+`createProject` the primary origins of the project are the primary origins
+in the same request.
 
 A project has no default link target, which replaces the default of §4. The
 server cannot check that the app serves the path of a link target. A
@@ -758,12 +760,14 @@ The platform project cannot have a link target. The server replaces the
 primary origin of the platform project when its public base changes, and a
 link target would block the replacement when the server starts.
 
-`project.updated` records a change of the link target in `link_target`: the
-URL of the link target, or the empty string when the link target was
-removed. The payload has no `link_target` key when the request did not send
-`link_target`.
+`project.created` records the link target in `link_target` when the
+request sent one. `project.updated` records a change of the link target in
+`link_target`: the URL of the link target, or the empty string when the
+link target was removed. The payload of both events has no `link_target`
+key when the request did not send `link_target`.
 
-`zitadel project update` sets and removes the link target, and
+`zitadel project create --link-target` sets the link target when it creates
+the project. `zitadel project update` sets and removes the link target, and
 `zitadel project get` displays the link target. The CLI runs
 `project update` as the signed-in person and not with the project secret of
 a folder.
