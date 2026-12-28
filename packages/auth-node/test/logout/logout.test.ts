@@ -38,7 +38,11 @@ async function setup() {
   });
   const cookie = (await source.save(session))[0]?.split(";")[0] as string;
   const request = new Request("https://app.example.com/logout", { headers: { cookie } });
-  const post = async (claims: Record<string, unknown>, type = "JWT") => {
+  const post = async (
+    claims: Record<string, unknown>,
+    type = "JWT",
+    header: Record<string, unknown> = { typ: type },
+  ) => {
     const token = await issuer.token(
       {
         aud: issuer.clientId,
@@ -47,7 +51,7 @@ async function setup() {
         events: { "http://schemas.openid.net/event/backchannel-logout": {} },
         ...claims,
       },
-      { typ: type },
+      header,
     );
     return auth.logout.backChannel().receive(
       new Request("https://app.example.com/auth/backchannel-logout", {
@@ -58,6 +62,8 @@ async function setup() {
   };
   return { issuer, store, auth, session, request, post };
 }
+
+const logoutEvent = "http://schemas.openid.net/event/backchannel-logout";
 
 const file = vectors<{
   issuer: string;
@@ -118,6 +124,22 @@ describe("StartAndFinish", () => {
   it("refuses a return with a wrong state", async () => {
     const { auth } = await setup();
     const back = new Request("https://app.example.com/auth/logout/callback?state=x");
+    await expect(auth.logout.finish(back)).rejects.toMatchObject({ code: "callback_invalid" });
+  });
+
+  it.each([
+    ["shorter", (state: string) => state.slice(1)],
+    ["longer", (state: string) => `${state}x`],
+    ["in another case", (state: string) => state.toUpperCase()],
+  ])("refuses a state that is %s", async (_name, change) => {
+    const { auth, request } = await setup();
+    const redirect = await auth.logout.start(request);
+    const state = new URL(redirect.location).searchParams.get("state") as string;
+    const cookie = redirect.cookies[1]?.split(";")[0] as string;
+    const back = new Request(
+      `https://app.example.com/auth/logout/callback?state=${change(state)}`,
+      { headers: { cookie } },
+    );
     await expect(auth.logout.finish(back)).rejects.toMatchObject({ code: "callback_invalid" });
   });
 
@@ -203,6 +225,8 @@ describe("BackChannel", () => {
   it.each([
     ["a nonce", { nonce: "n" }],
     ["no event", { events: {} }],
+    ["an event that is no object", { events: { [logoutEvent]: "yes" } }],
+    ["an event that is a list", { events: { [logoutEvent]: [] } }],
     ["no jti", { jti: undefined }],
     ["no subject or session", { sid: undefined, sub: undefined }],
     ["another audience", { aud: "x" }],
@@ -210,6 +234,22 @@ describe("BackChannel", () => {
     const { post, store, session } = await setup();
     await expect(post(claims)).resolves.toMatchObject({ status: 400 });
     await expect(store.read(session.id)).resolves.toBeDefined();
+  });
+
+  it.each([
+    ["no type", { typ: undefined }, 200],
+    ["a type in another case", { typ: "Logout+JWT" }, 200],
+    ["a type that is no text", { typ: 5 }, 400],
+    ["another type", { typ: "at+jwt" }, 400],
+  ])("answers a token with %s", async (_name, header, status) => {
+    const { post } = await setup();
+    await expect(post({}, "JWT", header)).resolves.toMatchObject({ status });
+  });
+
+  it("accepts only one of two equal messages at the same moment", async () => {
+    const { post } = await setup();
+    const answers = await Promise.all([post({}), post({})]);
+    expect(answers.map((answer) => answer.status).sort()).toEqual([200, 400]);
   });
 
   it("accepts the same message again after a failed delete", async () => {
@@ -230,11 +270,10 @@ describe("BackChannel", () => {
 
   it("marks a logout message under the shared replay key", async () => {
     const { post, auth } = await setup();
-    const put = vi.spyOn(auth.services.cache, "put");
+    const add = vi.spyOn(auth.services.cache, "addIfAbsent");
     await post({});
-    expect(put).toHaveBeenCalledWith(
+    expect(add).toHaveBeenCalledWith(
       expect.stringMatching(/^zitadel:replay:logout:[\w-]{43}$/),
-      "used",
       expect.any(Number),
     );
   });

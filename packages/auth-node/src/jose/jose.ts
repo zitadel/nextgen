@@ -568,6 +568,16 @@ function mediaType(value: string): string {
 }
 
 /**
+ * Whether the header of a token names one of these types, in any case, or none.
+ * Use it only after the token was verified.
+ * @internal
+ */
+export function hasTypeOrNone(token: string, types: readonly string[]): boolean {
+  const { typ } = record(token.split(".")[0] ?? "");
+  return typ === undefined || (typeof typ === "string" && types.includes(mediaType(typ)));
+}
+
+/**
  * Creates and checks a signed JWT, RFC 7519.
  *
  * @example

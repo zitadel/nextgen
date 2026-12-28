@@ -9,7 +9,7 @@ import type {
   ZitadelServerSessionId,
   ZitadelUserId,
 } from "../identifier/identifier.ts";
-import { base64Url, type ZitadelAlgorithm, ZitadelJwt } from "../jose/jose.ts";
+import { base64Url, hasTypeOrNone, type ZitadelAlgorithm, ZitadelJwt } from "../jose/jose.ts";
 import type { ZitadelKeySet } from "../jose/keyset.ts";
 import type { ZitadelTokenClient } from "../grant/grant.ts";
 import { ZitadelReturnTo, type ZitadelRedirect } from "../login/redirect.ts";
@@ -60,6 +60,19 @@ export interface ZitadelLogoutTarget {
 
 const event = "http://schemas.openid.net/event/backchannel-logout";
 
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+// The time does not show how much of a guessed state is right.
+function sameState(expected: string, found: string): boolean {
+  let difference = expected.length ^ found.length;
+  for (let index = 0; index < expected.length; index++) {
+    difference |= expected.charCodeAt(index) ^ found.charCodeAt(index);
+  }
+  return difference === 0;
+}
+
 /**
  * OpenID Connect Back-Channel Logout. It needs a session store with an index.
  *
@@ -107,8 +120,11 @@ class ZitadelBackChannelReceiver implements ZitadelLogoutReceiver {
       } else if (target.userId !== undefined) {
         await index.deleteByUser(target.userId);
       }
-      // Marked after the delete, so that a failed delete can be sent again.
-      await this.#parts.services.cache.put(mark, "used", lifeSeconds);
+      // Marked after the delete, so that a failed delete can be sent again. Of two
+      // equal messages at the same moment only one is accepted.
+      if (!(await this.#parts.services.cache.addIfAbsent(mark, lifeSeconds))) {
+        throw new ZitadelAuthError("proof_repeated", {});
+      }
       return new Response(null, { status: 200, headers });
     } catch (error) {
       // 400 tells the server that the message is wrong, 503 that it can try again.
@@ -131,22 +147,17 @@ class ZitadelBackChannelReceiver implements ZitadelLogoutReceiver {
       clock: services.clock,
       leewaySeconds: config.leewaySeconds,
       algorithms: this.#parts.algorithms,
-    }).verify(
-      token,
-      (kid) => keys.keys(kid),
-      // ZITADEL v4 sends the type `JWT`, the standard says `logout+jwt`.
-      {
-        issuer: metadata.issuer,
-        audiences: [config.clientId as ZitadelClientId],
-        types: ["logout+jwt", "jwt"],
-      },
-    );
+    }).verify(token, (kid) => keys.keys(kid), {
+      issuer: metadata.issuer,
+      audiences: [config.clientId as ZitadelClientId],
+    });
     const events = claims.events;
     const { sub, sid, jti, nonce, iat } = claims;
+    // The type is optional. ZITADEL v4 sends `JWT`, the standard says `logout+jwt`.
     if (
-      typeof events !== "object" ||
-      events === null ||
-      !(event in events) ||
+      !hasTypeOrNone(token, ["logout+jwt", "jwt"]) ||
+      !isObject(events) ||
+      !isObject(events[event]) ||
       nonce !== undefined ||
       typeof iat !== "number" ||
       typeof jti !== "string" ||
@@ -337,7 +348,8 @@ export class ZitadelLogout {
     const stored = readCookies(request).get(name);
     const plain = stored === undefined ? undefined : await this.#sealer().open("logout", stored);
     const [state, returnTo = ""] = plain?.split("\n") ?? [];
-    if (!state || new URL(request.url).searchParams.get("state") !== state) {
+    const found = new URL(request.url).searchParams.get("state");
+    if (!state || found === null || !sameState(state, found)) {
       throw new ZitadelAuthError("callback_invalid", {});
     }
     const fallback = this.#parts.config.defaultReturnTo ?? "/";
