@@ -235,11 +235,11 @@ use zitadel_auth::dialect::ZitadelPrincipal;
 use zitadel_auth::permission::ZitadelSubject;
 
 async fn is_admin(auth: &ZitadelAuth, caller: &ZitadelPrincipal) -> Result<bool, Box<dyn std::error::Error>> {
-    Ok(auth.can(caller, ZitadelSubject::Role("admin".parse()?)).await?.allowed)
+    Ok(auth.can(caller, ZitadelSubject::Role("admin".parse()?)).await?)
 }
 ```
 
-Roles and scopes come from the token. For rules about single objects, give the builder a `ZitadelAuthZenDecider` with `.decider(..)`, and call `auth.can_all(..)`. A decider that cannot answer means no.
+Roles and scopes come from the token. For rules about single objects, give the builder a `ZitadelAuthZenDecider` with `.decider(..)`, and call `auth.can_all(..)`. `can` and `can_all` return a `bool`; `decide` and `decide_all` also give the reason. A decider that cannot answer means no.
 
 ## Errors
 

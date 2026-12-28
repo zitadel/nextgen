@@ -260,12 +260,14 @@ a, err := auth.New(cfg, auth.WithSessionSource(hosted))
 
 ```go
 caller, _ := guard.PrincipalFrom(r.Context())
-answer, err := a.Can(ctx, caller, permission.Role("admin"))
-if err != nil || !answer.Allowed {
+allowed, err := a.Can(ctx, caller, permission.Role("admin"))
+if err != nil || !allowed {
 	http.Error(w, "forbidden", http.StatusForbidden)
 	return nil
 }
 ```
+
+`Can` and `CanAll` answer with a boolean; `CanAll` is true only when every object is allowed. `Decide` and `DecideAll` give the whole answer, with the reason. An error always means no.
 
 Roles and scopes come from the token. For rules about single objects, use a policy engine that speaks AuthZEN.
 
@@ -391,7 +393,7 @@ Options of `guard.Refuse`, in your own guard:
 - `WithProblem(p failure.ZitadelProblem)`
 - `WithCause(err error)`
 
-Options of `a.Can` and `Guards().Permission`:
+Options of `a.Can`, `a.Decide` and `Guards().Permission`:
 
 - `WithTeam(team identifier.ZitadelTeamID)`
 - `WithObject(object ZitadelObjectRef)`

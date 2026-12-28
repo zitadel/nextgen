@@ -225,7 +225,7 @@ More: [web components](docs/web-components.md).
 
 ## Permissions
 
-`auth.can` answers from the roles and scopes of the token.
+`auth.can` answers `true` or `false` from the roles and scopes of the token, and `auth.canAll` is `true` only when the answer is `true` for every object. `auth.decide` and `auth.decideAll` return the whole answers.
 
 ```ts
 import type { ZitadelAuth } from "@zitadel/auth";

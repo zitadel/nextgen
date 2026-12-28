@@ -332,7 +332,7 @@ final class ZitadelServiceProvider extends ServiceProvider
                 return false;
             }
             try {
-                return $auth->can($principal, new ZitadelAction($name), object: $subject)->allowed;
+                return $auth->can($principal, new ZitadelAction($name), object: $subject);
             } catch (ZitadelConfigInvalidException $e) {
                 throw $e;
             } catch (ZitadelAuthException $e) {

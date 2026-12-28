@@ -301,24 +301,48 @@ final class ZitadelAuth
         return $this->hostedSource?->me($session instanceof ZitadelUserSession ? $session : null);
     }
 
-    /** May this caller do this? Roles and scopes need no network; an action needs the decider. */
+    /**
+     * May this caller do this? Roles and scopes need no network; an action needs the decider.
+     * decide() gives the whole answer.
+     */
     public function can(
         ZitadelPrincipal $principal,
         ZitadelRole|ZitadelScope|ZitadelAction $what,
         ?ZitadelTeamId $team = null,
         ?ZitadelObjectRef $object = null,
+    ): bool {
+        return $this->decide($principal, $what, $team, $object)->allowed;
+    }
+
+    /** The answer to the question of can(), with its reason. */
+    public function decide(
+        ZitadelPrincipal $principal,
+        ZitadelRole|ZitadelScope|ZitadelAction $what,
+        ?ZitadelTeamId $team = null,
+        ?ZitadelObjectRef $object = null,
     ): ZitadelAnswer {
-        return $this->decide([new ZitadelQuestion($principal, $what, $object, $team)])[0]
+        return $this->ask([new ZitadelQuestion($principal, $what, $object, $team)])[0]
             ?? new ZitadelAnswer(false, 'no answer');
+    }
+
+    /**
+     * May this caller do this with every one of the objects? True for no objects.
+     * decideAll() gives the answers.
+     *
+     * @param list<ZitadelObjectRef> $objects
+     */
+    public function canAll(ZitadelPrincipal $principal, ZitadelRole|ZitadelScope|ZitadelAction $what, array $objects): bool
+    {
+        return array_all($this->decideAll($principal, $what, $objects), fn($answer) => $answer->allowed);
     }
 
     /**
      * @param list<ZitadelObjectRef> $objects
      * @return list<ZitadelAnswer> one for each object, in the same order
      */
-    public function canAll(ZitadelPrincipal $principal, ZitadelRole|ZitadelScope|ZitadelAction $what, array $objects): array
+    public function decideAll(ZitadelPrincipal $principal, ZitadelRole|ZitadelScope|ZitadelAction $what, array $objects): array
     {
-        return $this->decide(array_map(
+        return $this->ask(array_map(
             static fn(ZitadelObjectRef $o): ZitadelQuestion => new ZitadelQuestion($principal, $what, $o),
             $objects,
         ));
@@ -328,7 +352,7 @@ final class ZitadelAuth
      * @param list<ZitadelQuestion> $questions all with the same subject
      * @return list<ZitadelAnswer>
      */
-    private function decide(array $questions): array
+    private function ask(array $questions): array
     {
         $first = $questions[0] ?? null;
         if ($first === null) {

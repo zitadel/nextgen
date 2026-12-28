@@ -290,12 +290,14 @@ Zitadel can send a logout message to `/auth/backchannel-logout`. The route exist
 
 ```go
 caller, _ := guard.PrincipalFrom(r.Context())
-answer, err := a.Can(ctx, caller, permission.Role("admin"))
-if err != nil || !answer.Allowed {
+allowed, err := a.Can(ctx, caller, permission.Role("admin"))
+if err != nil || !allowed {
 	http.Error(w, "forbidden", http.StatusForbidden)
 	return nil
 }
 ```
+
+`Can` and `CanAll` answer with a boolean; `CanAll` is true only when every object is allowed. `Decide` and `DecideAll` give the whole answer, with the reason. An error always means no.
 
 ```go
 decider, err := authzen.New(a, authzen.ZitadelAuthZenConfig{Endpoint: "https://pdp.example.com"})

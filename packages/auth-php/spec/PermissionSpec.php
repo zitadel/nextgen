@@ -30,7 +30,7 @@ it('answers a role question without a call', function (): void {
     [$app, $auth, $principal] = zitadelDecisions();
     $calls = count($app->transport->requests);
 
-    $answer = $auth->can($principal, new ZitadelRole('admin'), new ZitadelTeamId('acme'));
+    $answer = $auth->decide($principal, new ZitadelRole('admin'), new ZitadelTeamId('acme'));
 
     expect($answer->allowed)->toBeTrue()->and($app->transport->requests)->toHaveCount($calls);
 });
@@ -38,7 +38,7 @@ it('answers a role question without a call', function (): void {
 it('allows what the decision point allows', function (): void {
     [, $auth, $principal] = zitadelDecisions();
 
-    $answer = $auth->can($principal, new ZitadelAction('read'), object: new ZitadelObjectRef('document', '42'));
+    $answer = $auth->decide($principal, new ZitadelAction('read'), object: new ZitadelObjectRef('document', '42'));
 
     expect($answer->allowed)->toBeTrue();
 });
@@ -46,7 +46,7 @@ it('allows what the decision point allows', function (): void {
 it('refuses what the decision point refuses', function (): void {
     [, $auth, $principal] = zitadelDecisions();
 
-    $answer = $auth->can($principal, new ZitadelAction('delete'), object: new ZitadelObjectRef('document', '42'));
+    $answer = $auth->decide($principal, new ZitadelAction('delete'), object: new ZitadelObjectRef('document', '42'));
 
     expect($answer->allowed)->toBeFalse();
 });
@@ -54,7 +54,7 @@ it('refuses what the decision point refuses', function (): void {
 it('answers many objects in the order asked', function (): void {
     [, $auth, $principal] = zitadelDecisions();
 
-    $answers = $auth->canAll($principal, new ZitadelAction('read'), [new ZitadelObjectRef('document', '1'), new ZitadelObjectRef('document', '42')]);
+    $answers = $auth->decideAll($principal, new ZitadelAction('read'), [new ZitadelObjectRef('document', '1'), new ZitadelObjectRef('document', '42')]);
 
     expect(array_column($answers, 'allowed'))->toBe([false, true]);
 });

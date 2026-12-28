@@ -102,7 +102,7 @@ it('runs a permission decision over it', function (): void {
     $decider = new ZitadelAuthZenDecider($app->auth, $app->server . '/zitadel');
     $auth = new ZitadelAuth($app->auth->config, $app->http, $app->cache, new ZitadelAuthOptions(clock: $app->clock, decider: $decider));
 
-    $answer = $auth->can($app->session()->principal($auth->options->dialect), new ZitadelAction('read'), object: new ZitadelObjectRef('document', '42'));
+    $answer = $auth->decide($app->session()->principal($auth->options->dialect), new ZitadelAction('read'), object: new ZitadelObjectRef('document', '42'));
 
     expect($answer->allowed)->toBeTrue()->and($app->router->refused)->toBe([]);
 });

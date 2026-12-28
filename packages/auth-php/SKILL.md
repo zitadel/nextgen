@@ -259,12 +259,12 @@ function options(ZitadelAuth $auth): ZitadelAuthOptions
 
 function isAdmin(ZitadelAuth $auth, ZitadelPrincipal $principal): bool
 {
-    return $auth->can($principal, new ZitadelRole('admin'))->allowed;
+    return $auth->can($principal, new ZitadelRole('admin'));
 }
 
 function mayRefund(ZitadelAuth $auth, ZitadelPrincipal $principal): bool
 {
-    return $auth->can($principal, new ZitadelAction('orders.refund'), object: new ZitadelObjectRef('order', '1'))->allowed;
+    return $auth->can($principal, new ZitadelAction('orders.refund'), object: new ZitadelObjectRef('order', '1'));
 }
 ```
 

@@ -384,9 +384,25 @@ export class ZitadelAuth {
   }
 
   /**
-   * Asks one question about a role, a scope or an action.
+   * Whether the caller has a role or a scope, or may do an action.
+   * {@link ZitadelAuth.decide} gives the whole answer.
    */
   async can(
+    principal: ZitadelPrincipal,
+    subject: ZitadelSubject,
+    options: ZitadelCallOptions & {
+      readonly object?: ZitadelObjectRef | undefined;
+      readonly team?: ZitadelTeamId | undefined;
+    } = {},
+  ): Promise<boolean> {
+    const answer = await this.decide(principal, subject, options);
+    return answer.allowed === true;
+  }
+
+  /**
+   * Asks one question about a role, a scope or an action.
+   */
+  async decide(
     principal: ZitadelPrincipal,
     subject: ZitadelSubject,
     options: ZitadelCallOptions & {
@@ -402,9 +418,23 @@ export class ZitadelAuth {
   }
 
   /**
+   * Whether the answer is yes for every object; true for no object.
+   * {@link ZitadelAuth.decideAll} gives each answer.
+   */
+  async canAll(
+    principal: ZitadelPrincipal,
+    subject: ZitadelSubject,
+    objects: readonly ZitadelObjectRef[],
+    options?: ZitadelCallOptions,
+  ): Promise<boolean> {
+    const answers = await this.decideAll(principal, subject, objects, options);
+    return answers.every((answer) => answer.allowed === true);
+  }
+
+  /**
    * Asks the same question for many objects. The answers keep their order.
    */
-  canAll(
+  decideAll(
     principal: ZitadelPrincipal,
     subject: ZitadelSubject,
     objects: readonly ZitadelObjectRef[],

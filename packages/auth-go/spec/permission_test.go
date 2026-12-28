@@ -15,7 +15,7 @@ func TestTheRolesOfATokenAnswerQuestions(t *testing.T) {
 		p, _ := guard.PrincipalFrom(r.Context())
 		admin, err := a.auth.Can(r.Context(), p, permission.Role("admin"))
 		owner, other := a.auth.Can(r.Context(), p, permission.Role("owner"))
-		if err != nil || other != nil || !admin.Allowed || owner.Allowed {
+		if err != nil || other != nil || !admin || owner {
 			http.Error(w, "wrong answer", http.StatusInternalServerError)
 		}
 	})))
@@ -29,7 +29,7 @@ func TestAnActionWithoutADecisionPointIsRefused(t *testing.T) {
 	a := newApp(t, "zitadel")
 	a.mux.Handle("/can", guard.Middleware(a.auth.Guards().Login())(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p, _ := guard.PrincipalFrom(r.Context())
-		if got, err := a.auth.Can(r.Context(), p, permission.Action("read")); err == nil || got.Allowed {
+		if got, err := a.auth.Can(r.Context(), p, permission.Action("read")); err == nil || got {
 			http.Error(w, "allowed", http.StatusInternalServerError)
 		}
 	})))

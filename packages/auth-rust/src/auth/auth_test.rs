@@ -205,6 +205,51 @@ mod login_and_logout_through_the_routes {
 }
 
 #[tokio::test]
+async fn can_answers_a_boolean() {
+    let app = app(|b| b);
+    let ada = protected_api::caller(&app).await;
+    let admin = ZitadelRole::new("admin");
+    let owner = ZitadelRole::new("owner");
+
+    assert!(app.auth.can(&ada, admin).await.unwrap());
+    assert!(!app.auth.can(&ada, owner.clone()).await.unwrap());
+    assert!(!app.auth.decide(&ada, owner).await.unwrap().allowed);
+}
+
+/// Allows the object with the ID 1 only.
+struct OnlyTheFirst;
+
+#[async_trait::async_trait]
+impl ZitadelDecider for OnlyTheFirst {
+    async fn decide(&self, questions: &[ZitadelQuestion]) -> Result<Vec<ZitadelAnswer>> {
+        let first = Some(ZitadelObjectRef::new("d", "1"));
+        Ok(questions
+            .iter()
+            .map(|q| ZitadelAnswer::new(q.object == first, "test"))
+            .collect())
+    }
+}
+
+#[tokio::test]
+async fn can_all_is_true_only_when_every_object_is_allowed() {
+    let app = app(|b| b.decider(OnlyTheFirst));
+    let ada = protected_api::caller(&app).await;
+    let view = ZitadelAction::new("view");
+    let one = ZitadelObjectRef::new("d", "1");
+    let both = [one.clone(), ZitadelObjectRef::new("d", "2")];
+
+    let can_all = |objects: Vec<_>| app.auth.can_all(&ada, view.clone(), objects);
+    assert!(can_all(vec![]).await.unwrap());
+    assert!(can_all(vec![one]).await.unwrap());
+    assert!(!can_all(both.to_vec()).await.unwrap());
+    let answers = app.auth.decide_all(&ada, view.clone(), both).await.unwrap();
+    assert_eq!(
+        answers.iter().map(|a| a.allowed).collect::<Vec<_>>(),
+        [true, false]
+    );
+}
+
+#[tokio::test]
 async fn cross_site_logout_is_refused() {
     let mut app = app(|builder| builder);
 
@@ -222,7 +267,7 @@ async fn cross_site_logout_is_refused() {
 mod protected_api {
     use super::*;
 
-    async fn caller(app: &App) -> crate::dialect::ZitadelPrincipal {
+    pub(super) async fn caller(app: &App) -> crate::dialect::ZitadelPrincipal {
         let address: ZitadelResourceUrl = "https://orders.example.com".parse().unwrap();
         let api = app.auth.resource(address.clone());
         let user = ZitadelFakeUser::new("ada")
@@ -237,7 +282,7 @@ mod protected_api {
         let app = app(|b| b);
         let principal = caller(&app).await;
         let answer = app.auth.can(&principal, ZitadelRole::new("admin")).await;
-        assert!(answer.unwrap().allowed);
+        assert!(answer.unwrap());
     }
 
     #[tokio::test]

@@ -230,16 +230,6 @@ describe("ProtectedAPI", () => {
     expect(principal.id).toBe("ada");
   });
 
-  it("answers a question about a role", async () => {
-    const { auth, principal } = await verified();
-    await expect(auth.can(principal, ZitadelRole.from("admin"))).resolves.toMatchObject({
-      allowed: true,
-    });
-    await expect(auth.can(principal, ZitadelRole.from("other"))).resolves.toMatchObject({
-      allowed: false,
-    });
-  });
-
   it("refuses an action that no decider answers", async () => {
     const { auth, principal } = await verified();
     const object = new ZitadelObjectRef("d", "1");
@@ -252,22 +242,42 @@ describe("ProtectedAPI", () => {
     const { auth } = await verified();
     expect(auth.guards.stepUp({ mfa: true })).toBeDefined();
   });
+});
 
-  it("answers one question for each object, in order", async () => {
-    const issuer = await ZitadelFakeIssuer.create();
-    const auth = new ZitadelAuth(issuer.config(), {
-      fetch: issuer.fetch,
-      clock: issuer.clock,
-      decider: {
-        decide: async (questions) =>
-          questions.map(({ object }) => ({ allowed: object?.id === "a" })),
-      },
+// A caller of an application whose decider allows the object "a" only.
+async function decided() {
+  const issuer = await ZitadelFakeIssuer.create();
+  const auth = new ZitadelAuth(issuer.config(), {
+    fetch: issuer.fetch,
+    clock: issuer.clock,
+    decider: {
+      decide: async (questions) => questions.map(({ object }) => ({ allowed: object?.id === "a" })),
+    },
+  });
+  const principal = fakeUser({ clock: issuer.clock }).principal(auth.dialect);
+  const view = ZitadelAction.from("view");
+  const [a, b] = [new ZitadelObjectRef("doc", "a"), new ZitadelObjectRef("doc", "b")];
+  return { auth, principal, view, a, b };
+}
+
+describe("CanAnswersABoolean", () => {
+  it("answers true or false, and decide gives the whole answer", async () => {
+    const { auth, principal, view, a, b } = await decided();
+    await expect(auth.can(principal, view, { object: a })).resolves.toBe(true);
+    await expect(auth.can(principal, view, { object: b })).resolves.toBe(false);
+    await expect(auth.decide(principal, view, { object: b })).resolves.toMatchObject({
+      allowed: false,
     });
-    const answers = await auth.canAll(
-      fakeUser({ clock: issuer.clock }).principal(auth.dialect),
-      ZitadelAction.from("view"),
-      [new ZitadelObjectRef("doc", "a"), new ZitadelObjectRef("doc", "b")],
-    );
+  });
+});
+
+describe("CanAllIsTrueOnlyWhenEveryObjectIsAllowed", () => {
+  it("answers false for one refused object, and decideAll keeps the order", async () => {
+    const { auth, principal, view, a, b } = await decided();
+    await expect(auth.canAll(principal, view, [a])).resolves.toBe(true);
+    await expect(auth.canAll(principal, view, [a, b])).resolves.toBe(false);
+    await expect(auth.canAll(principal, view, [])).resolves.toBe(true);
+    const answers = await auth.decideAll(principal, view, [a, b]);
     expect(answers.map((answer) => answer.allowed)).toEqual([true, false]);
   });
 });

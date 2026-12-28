@@ -25,7 +25,6 @@ async fn an_api_accepts_the_token_of_the_server() {
         auth.can(&principal, ZitadelRole::new("admin"))
             .await
             .unwrap()
-            .allowed
     );
 }
 

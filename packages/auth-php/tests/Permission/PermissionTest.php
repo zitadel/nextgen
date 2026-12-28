@@ -41,33 +41,33 @@ final class PermissionTest extends AuthTestCase
             $role = new ZitadelRole('admin');
             $auth = $t->auth(new ZitadelAuthOptions(clock: $t->clock, decider: $t->decider(1)));
 
-            self::assertTrue($auth->can($ada, $role)->allowed);
+            self::assertTrue($auth->can($ada, $role));
         }];
         yield 'a role of another team' => [static function (self $t): void {
             $ada = $t->principal(new ZitadelTeamId('acme'));
             $role = new ZitadelRole('admin');
             $auth = $t->auth(new ZitadelAuthOptions(clock: $t->clock, decider: $t->decider(1)));
 
-            self::assertFalse($auth->can($ada, $role, new ZitadelTeamId('other'))->allowed);
+            self::assertFalse($auth->can($ada, $role, new ZitadelTeamId('other')));
         }];
         yield 'a scope that is held' => [static function (self $t): void {
             $ada = $t->principal(new ZitadelTeamId('acme'));
             $auth = $t->auth(new ZitadelAuthOptions(clock: $t->clock, decider: $t->decider(1)));
 
-            self::assertTrue($auth->can($ada, new ZitadelScope('orders:read'))->allowed);
+            self::assertTrue($auth->can($ada, new ZitadelScope('orders:read')));
         }];
         yield 'an action that the decider allows' => [static function (self $t): void {
             $ada = $t->principal(new ZitadelTeamId('acme'));
             $auth = $t->auth(new ZitadelAuthOptions(clock: $t->clock, decider: $t->decider(1)));
 
-            self::assertTrue($auth->can($ada, new ZitadelAction('edit'), object: new ZitadelObjectRef('document', '42'))->allowed);
+            self::assertTrue($auth->can($ada, new ZitadelAction('edit'), object: new ZitadelObjectRef('document', '42')));
         }];
         yield 'nobody' => [static function (self $t): void {
             $nobody = new ZitadelPrincipal(ZitadelPrincipalKind::User, new ZitadelUserId('nobody'), new ZitadelClaims([]));
             $role = new ZitadelRole('admin');
             $auth = $t->auth(new ZitadelAuthOptions(clock: $t->clock, decider: $t->decider(1)));
 
-            self::assertFalse($auth->can($nobody, $role)->allowed);
+            self::assertFalse($auth->can($nobody, $role));
         }];
         yield 'without a decider an action is an error' => [static function (self $t): void {
             $own = $t->auth();
@@ -82,7 +82,7 @@ final class PermissionTest extends AuthTestCase
         yield 'without a decider the token still decides a role' => [static function (self $t): void {
             $own = $t->auth();
 
-            self::assertTrue($own->can($t->principal(new ZitadelTeamId('acme')), new ZitadelRole('admin'))->allowed);
+            self::assertTrue($own->can($t->principal(new ZitadelTeamId('acme')), new ZitadelRole('admin')));
         }];
         yield 'with an answer that is missing an action is an error' => [static function (self $t): void {
             $own = $t->auth(new ZitadelAuthOptions(clock: $t->clock, decider: $t->decider(0)));
@@ -97,10 +97,10 @@ final class PermissionTest extends AuthTestCase
         yield 'with an answer that is missing the token still decides a role' => [static function (self $t): void {
             $own = $t->auth(new ZitadelAuthOptions(clock: $t->clock, decider: $t->decider(0)));
 
-            self::assertTrue($own->can($t->principal(new ZitadelTeamId('acme')), new ZitadelRole('admin'))->allowed);
+            self::assertTrue($own->can($t->principal(new ZitadelTeamId('acme')), new ZitadelRole('admin')));
         }];
         yield 'no objects need no decider' => [static function (self $t): void {
-            self::assertSame([], $t->auth()->canAll($t->principal(new ZitadelTeamId('acme')), new ZitadelAction('edit'), []));
+            self::assertSame([], $t->auth()->decideAll($t->principal(new ZitadelTeamId('acme')), new ZitadelAction('edit'), []));
         }];
         yield 'the role decider answers roles only' => [static function (self $t): void {
             $ada = $t->principal(new ZitadelTeamId('acme'));

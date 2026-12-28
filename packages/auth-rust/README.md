@@ -294,10 +294,10 @@ use zitadel_auth::dialect::ZitadelPrincipal;
 use zitadel_auth::permission::{ZitadelAction, ZitadelObjectRef, ZitadelSubject};
 
 async fn check(auth: &ZitadelAuth, caller: &ZitadelPrincipal) -> Result<bool, Box<dyn std::error::Error>> {
-    let answer = auth.can(caller, ZitadelSubject::Role("admin".parse()?)).await?;
+    let admin = auth.can(caller, ZitadelSubject::Role("admin".parse()?)).await?;
     let orders = [ZitadelObjectRef::new("order", "1"), ZitadelObjectRef::new("order", "2")];
-    let answers = auth.can_all(caller, ZitadelAction::new("view"), orders).await?;
-    Ok(answer.allowed && answers.iter().all(|a| a.allowed))
+    let all = auth.can_all(caller, ZitadelAction::new("view"), orders).await?;
+    Ok(admin && all)
 }
 
 fn with_policy_server(config: ZitadelAuthConfig) -> Result<ZitadelAuth, Box<dyn std::error::Error>> {

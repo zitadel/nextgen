@@ -320,6 +320,8 @@ export const home = wrap(auth.guards.login(), async (_request, { session }) => {
 
 ## Permissions
 
+`auth.can` and `auth.canAll` answer `true` or `false`; `canAll` is `true` only when every object is allowed. `auth.decide` and `auth.decideAll` return the whole answers.
+
 ```ts
 import type { ZitadelAuth } from "@zitadel/auth";
 import type { ZitadelPrincipal } from "@zitadel/auth/dialect";

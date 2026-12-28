@@ -13,7 +13,7 @@ async fn answers(auth: ZitadelAuth, who: ZitadelPrincipal) -> StatusCode {
     let role = |name: &str| ZitadelSubject::Role(name.parse().unwrap());
     let admin = auth.can(&who, role("admin")).await.unwrap();
     let owner = auth.can(&who, role("owner")).await.unwrap();
-    if admin.allowed && !owner.allowed {
+    if admin && !owner {
         StatusCode::OK
     } else {
         StatusCode::INTERNAL_SERVER_ERROR

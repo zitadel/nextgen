@@ -882,8 +882,19 @@ impl ZitadelAuth {
         ZitadelGuards { auth: self }
     }
 
-    /// One answer for each object, in order.
+    /// True only when the caller may do this with every object. True for no objects.
     pub async fn can_all(
+        &self,
+        principal: &ZitadelPrincipal,
+        action: ZitadelAction,
+        objects: impl IntoIterator<Item = ZitadelObjectRef>,
+    ) -> Result<bool> {
+        let answers = self.decide_all(principal, action, objects).await?;
+        Ok(answers.iter().all(|answer| answer.allowed))
+    }
+
+    /// One answer for each object, in order.
+    pub async fn decide_all(
         &self,
         principal: &ZitadelPrincipal,
         action: ZitadelAction,
@@ -901,6 +912,15 @@ impl ZitadelAuth {
 
     /// May the caller do this? A role in the team of the caller, a scope or an action.
     pub async fn can(
+        &self,
+        principal: &ZitadelPrincipal,
+        subject: impl Into<ZitadelSubject>,
+    ) -> Result<bool> {
+        Ok(self.decide(principal, subject).await?.allowed)
+    }
+
+    /// The same question as [`Self::can`], with the reason of the answer.
+    pub async fn decide(
         &self,
         principal: &ZitadelPrincipal,
         subject: impl Into<ZitadelSubject>,
