@@ -1,4 +1,5 @@
 import json
+import threading
 from collections.abc import Callable
 from dataclasses import replace
 
@@ -203,6 +204,31 @@ def test_ServiceTokensOfTwoIssuersStayApart() -> None:
     assert auth.tokens.service().token().reveal() == "at-first"
     assert other_auth.tokens.service().token().reveal() == "at-other"
     assert len(_token_calls(other)) == 1
+
+
+def test_AWaitingCallerTimesOutAndTheFetchGoesOn() -> None:
+    issuer = ZitadelFakeIssuer()
+    entered, release = threading.Event(), threading.Event()
+    issued: list[str] = []
+
+    def slow() -> Response:
+        entered.set()
+        release.wait(5)
+        return answer({"access_token": "at", "token_type": "Bearer", "expires_in": 300})
+
+    issuer.answers["/token"] = slow
+    auth = ZitadelAuth(
+        issuer.config(client_secret=ZitadelSecret("c")),
+        ZitadelAuthOptions(transport=issuer, clock=issuer.clock, timeout=0.2),
+    )
+    source = auth.tokens.service()
+    holder = threading.Thread(target=lambda: issued.append(source.token().reveal()))
+    holder.start()
+    assert entered.wait(5)
+    assert code_of(source.token) == "try_again"
+    release.set()
+    holder.join(5)
+    assert issued == ["at"]
 
 
 def test_BoundTokensAreNotSharedBetweenKeys() -> None:
