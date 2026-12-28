@@ -152,7 +152,7 @@ def test_Send() -> None:
     assert tokens.access_token.reveal() == "a" and len(tokens.scopes) == 2
     assert sent[0].method == "POST" and b"client_id=app" in sent[0].body
     for lifetime in [10**400, "inf", 1e300, "nan"]:
-        client, _ = _client(lambda r: answer({**_TOKEN, "expires_in": lifetime}))
+        client, _, _ = _client(lambda r: answer({**_TOKEN, "expires_in": lifetime}))
         assert client.request(ZitadelServiceGrant()).expires_at is None
 
 

@@ -1,3 +1,4 @@
+#![allow(clippy::unreadable_literal)]
 use super::*;
 use crate::jose::ZitadelPemSigner;
 use crate::testkit::{ZitadelFixedClock, ec_signer};

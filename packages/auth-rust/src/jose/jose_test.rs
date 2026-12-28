@@ -1,3 +1,4 @@
+#![allow(clippy::unreadable_literal)]
 use super::*;
 use crate::testkit::{ec_signer, rsa_signer};
 use p256::pkcs8::EncodePrivateKey;

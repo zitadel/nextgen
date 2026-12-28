@@ -1,3 +1,4 @@
+#![allow(clippy::unreadable_literal)]
 use super::*;
 use crate::jose::{ZitadelJwt, ZitadelPublicKey, ZitadelSigner as _};
 use crate::port::ZitadelMemoryCache;
