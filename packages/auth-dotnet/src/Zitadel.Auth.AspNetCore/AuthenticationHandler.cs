@@ -28,7 +28,7 @@ public sealed class ZitadelAuthenticationHandler(IOptionsMonitor<ZitadelAuthenti
 
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
     {
-        switch (await DecideAsync())
+        switch (Context.Approve(await DecideAsync()))
         {
             case ZitadelProceed { Principal: { } principal } proceed:
                 foreach (var (name, value) in proceed.Headers ?? new Dictionary<string, string>()) Response.Headers.Append(name, value);

@@ -62,7 +62,7 @@ internal static class Protocol
                     break;
                 case JsonTokenType.Number:
                     var number = Encoding.UTF8.GetString(reader.ValueSpan);
-                    if (stack.Any(l => l.Key == "arguments") && LosesDigits(number))
+                    if (stack.Any(l => l.Key == "params") && LosesDigits(number))
                         throw new JsonException("number that loses digits");
                     break;
                 case JsonTokenType.PropertyName:
@@ -85,8 +85,7 @@ internal static class Protocol
     {
         if (BigInteger.TryParse(number, out var whole)) return BigInteger.Abs(whole) > Exact;
         var value = double.Parse(number, NumberStyles.Float, CultureInfo.InvariantCulture);
-        return !double.IsFinite(value)
-            || (value == Math.Truncate(value) && Decimal(number) != Decimal(value.ToString("R", CultureInfo.InvariantCulture)));
+        return !double.IsFinite(value) || Decimal(number) != Decimal(value.ToString("R", CultureInfo.InvariantCulture));
     }
 
     private static (string Digits, BigInteger Power) Decimal(string number)
@@ -115,7 +114,7 @@ internal static class Protocol
         // A batch is refused by the endpoint itself.
         if (message is JsonArray) return;
         var top = Members(message, "method");
-        var read = Members(top["params"], "name", "uri");
+        var read = Members(top["params"], "name", "uri", "taskId");
         Members(read["arguments"]);
         var named = Json.Text(top["method"]) == "completion/complete" ? Members(read["ref"], "type", "name", "uri") : read;
         var both = (Json.Text(named["name"]) ?? "") + (Json.Text(named["uri"]) ?? "");
