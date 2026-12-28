@@ -16,6 +16,7 @@ import com.zitadel.auth.internal.Params;
 import java.net.URI;
 import java.util.List;
 import java.util.Map;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 class LoginTest {
@@ -61,41 +62,60 @@ class LoginTest {
                 code(() -> loopback.login(address -> { }, none, java.time.Duration.ofMillis(10))));
     }
 
-    @Test
-    void finishRefusals() {
-        var f = new AuthFixture();
-        var used = f.begin();
-        f.auth.login().finish(used.answer());
-        assertEquals(ZitadelErrorCode.CALLBACK_INVALID, code(() -> f.auth.login().finish(used.answer())));
-        record Case(String query, ZitadelErrorCode want) {
-        }
-        for (var c : List.of(new Case("code=c&state=wrong", ZitadelErrorCode.CALLBACK_INVALID),
-                new Case("error=access_denied&state=STATE", ZitadelErrorCode.LOGIN_REFUSED),
-                new Case("state=STATE", ZitadelErrorCode.CALLBACK_INVALID),
-                new Case("code=c&state=STATE&iss=https://evil.example", ZitadelErrorCode.ISSUER_MISMATCH))) {
+    @Nested
+    class FinishRefusals {
+        @Test
+        void finishRefusals() {
+            var f = new AuthFixture();
+            var used = f.begin();
+            f.auth.login().finish(used.answer());
+            assertEquals(ZitadelErrorCode.CALLBACK_INVALID, code(() -> f.auth.login().finish(used.answer())));
+            record Case(String query, ZitadelErrorCode want) {
+            }
+            for (var c : List.of(new Case("code=c&state=wrong", ZitadelErrorCode.CALLBACK_INVALID),
+                    new Case("error=access_denied&state=STATE", ZitadelErrorCode.LOGIN_REFUSED),
+                    new Case("state=STATE", ZitadelErrorCode.CALLBACK_INVALID),
+                    new Case("code=c&state=STATE&iss=https://evil.example", ZitadelErrorCode.ISSUER_MISMATCH))) {
+                var g = new AuthFixture();
+                var begun = g.begin();
+                assertEquals(c.want(), code(() -> g.auth.login().finish(begun.answer(c.query()))), c.query());
+                assertFalse(g.exchanged(), c.query());
+            }
             var g = new AuthFixture();
             var begun = g.begin();
-            assertEquals(c.want(), code(() -> g.auth.login().finish(begun.answer(c.query()))), c.query());
-            assertFalse(g.exchanged(), c.query());
+            var bare = com.zitadel.auth.port.ZitadelHttpRequest
+                    .get(CALLBACK + "?code=c&state=" + begun.params().get("state"));
+            assertEquals(ZitadelErrorCode.CALLBACK_INVALID, code(() -> g.auth.login().finish(bare)));
+            g.clock.advance(java.time.Duration.ofSeconds(601));
+            assertEquals(ZitadelErrorCode.CALLBACK_INVALID, code(() -> g.auth.login().finish(begun.answer())));
+            var h = new AuthFixture();
+            var other = h.begin();
+            h.tokens("other");
+            assertEquals(ZitadelErrorCode.TOKEN_INVALID, code(() -> h.auth.login().finish(other.answer())));
+            var i = new AuthFixture();
+            var teamed = i.begin(ZitadelLoginStartOptions.builder().team(ZitadelTeamId.of("t1")).build());
+            assertEquals(ZitadelErrorCode.LOGIN_REFUSED, code(() -> i.auth.login().finish(teamed.answer())));
+            var j = new AuthFixture();
+            var refused = j.begin();
+            j.issuer.answer("/token", 400, "{\"error\":\"invalid_grant\"}");
+            assertEquals(ZitadelErrorCode.SERVER_REFUSED, code(() -> j.auth.login().finish(refused.answer())));
         }
-        var g = new AuthFixture();
-        var begun = g.begin();
-        var bare = com.zitadel.auth.port.ZitadelHttpRequest
-                .get(CALLBACK + "?code=c&state=" + begun.params().get("state"));
-        assertEquals(ZitadelErrorCode.CALLBACK_INVALID, code(() -> g.auth.login().finish(bare)));
-        g.clock.advance(java.time.Duration.ofSeconds(601));
-        assertEquals(ZitadelErrorCode.CALLBACK_INVALID, code(() -> g.auth.login().finish(begun.answer())));
-        var h = new AuthFixture();
-        var other = h.begin();
-        h.tokens("other");
-        assertEquals(ZitadelErrorCode.TOKEN_INVALID, code(() -> h.auth.login().finish(other.answer())));
-        var i = new AuthFixture();
-        var teamed = i.begin(ZitadelLoginStartOptions.builder().team(ZitadelTeamId.of("t1")).build());
-        assertEquals(ZitadelErrorCode.LOGIN_REFUSED, code(() -> i.auth.login().finish(teamed.answer())));
-        var j = new AuthFixture();
-        var refused = j.begin();
-        j.issuer.answer("/token", 400, "{\"error\":\"invalid_grant\"}");
-        assertEquals(ZitadelErrorCode.SERVER_REFUSED, code(() -> j.auth.login().finish(refused.answer())));
+
+        @Test
+        void authorizedParty() {
+            for (var one : java.util.Map.of("app", true, "other", false).entrySet()) {
+                var f = new AuthFixture();
+                var begun = f.begin();
+                f.issuer.answer("/token", 200, com.zitadel.auth.internal.Json.write(Map.of("access_token", "opaque",
+                        "token_type", "Bearer", "id_token", f.issuer.sign(Map.of("aud", "app", "nonce",
+                                begun.params().get("nonce"), "azp", one.getKey())))));
+                if (one.getValue()) {
+                    assertNotNull(f.auth.login().finish(begun.answer()));
+                } else {
+                    assertEquals(ZitadelErrorCode.TOKEN_INVALID, code(() -> f.auth.login().finish(begun.answer())));
+                }
+            }
+        }
     }
 
     @Test
@@ -121,32 +141,14 @@ class LoginTest {
         assertEquals(ZitadelErrorCode.ASSURANCE_REQUIRED, code(() -> f.auth.login().finish(begun.answer())));
     }
 
-    @Test
-    void ownStepCannotReplaceSecurityValues() {
-        var step = new ZitadelAuthorizeStep() {
-            @Override
-            public ZitadelAuthorizeRequest prepare(ZitadelAuthorizeRequest request) {
-                request.params().set("state", "mine");
-                return request;
-            }
-
-            @Override
-            public ZitadelAuthorizeAnswer accept(ZitadelAuthorizeAnswer answer) {
-                return answer;
-            }
-        };
-        var f = new AuthFixture(o -> o.authorizeSteps(List.of(step)));
-        assertEquals(ZitadelErrorCode.CONFIG_INVALID,
-                code(() -> f.auth.login().start(null, ZitadelLoginStartOptions.none())));
-    }
-
-    @Test
-    void ownStepCannotChangeTheRequest() {
-        for (String name : List.of("scope", "request")) {
+    @Nested
+    class OwnStepCannotReplaceSecurityValues {
+        @Test
+        void ownStepCannotReplaceSecurityValues() {
             var step = new ZitadelAuthorizeStep() {
                 @Override
                 public ZitadelAuthorizeRequest prepare(ZitadelAuthorizeRequest request) {
-                    request.params().set(name, "mine");
+                    request.params().set("state", "mine");
                     return request;
                 }
 
@@ -157,22 +159,27 @@ class LoginTest {
             };
             var f = new AuthFixture(o -> o.authorizeSteps(List.of(step)));
             assertEquals(ZitadelErrorCode.CONFIG_INVALID,
-                    code(() -> f.auth.login().start(null, ZitadelLoginStartOptions.none())), name);
+                    code(() -> f.auth.login().start(null, ZitadelLoginStartOptions.none())));
         }
-    }
 
-    @Test
-    void authorizedParty() {
-        for (var one : java.util.Map.of("app", true, "other", false).entrySet()) {
-            var f = new AuthFixture();
-            var begun = f.begin();
-            f.issuer.answer("/token", 200, com.zitadel.auth.internal.Json.write(Map.of("access_token", "opaque",
-                    "token_type", "Bearer", "id_token", f.issuer.sign(Map.of("aud", "app", "nonce",
-                            begun.params().get("nonce"), "azp", one.getKey())))));
-            if (one.getValue()) {
-                assertNotNull(f.auth.login().finish(begun.answer()));
-            } else {
-                assertEquals(ZitadelErrorCode.TOKEN_INVALID, code(() -> f.auth.login().finish(begun.answer())));
+        @Test
+        void ownStepCannotChangeTheRequest() {
+            for (String name : List.of("scope", "request")) {
+                var step = new ZitadelAuthorizeStep() {
+                    @Override
+                    public ZitadelAuthorizeRequest prepare(ZitadelAuthorizeRequest request) {
+                        request.params().set(name, "mine");
+                        return request;
+                    }
+
+                    @Override
+                    public ZitadelAuthorizeAnswer accept(ZitadelAuthorizeAnswer answer) {
+                        return answer;
+                    }
+                };
+                var f = new AuthFixture(o -> o.authorizeSteps(List.of(step)));
+                assertEquals(ZitadelErrorCode.CONFIG_INVALID,
+                        code(() -> f.auth.login().start(null, ZitadelLoginStartOptions.none())), name);
             }
         }
     }

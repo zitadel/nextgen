@@ -1,19 +1,40 @@
 # Guards
 
+A guard decides about one request: proceed, redirect, or refuse. `wrap` puts a guard before a handler. With Hummingbird and Vapor, `protect` of the adapter guard does the same.
+
 ```swift
-let guards = auth.guards
-let page = try guards.login()
-let admin = try guards.all([page, guards.role(ZitadelRole("admin")), guards.stepUp(ZitadelAssurance(mfa: true, maxAgeSeconds: 300))])
+let admin = try auth.guards.role(ZitadelRole("admin"))
+return await admin.wrap(request) { _, caller in
+    ZitadelHttpResponse(status: 200, body: Data((caller.principal?.id.value ?? "").utf8))
+}
 ```
 
-| Guard | Passes |
+| Guard | Proceeds when |
 | --- | --- |
-| `login()` | a signed-in user; else redirects to the login |
-| `signedOut()` | a visitor without a session |
-| `reject()` | a caller with a valid bearer token |
-| `role`, `scope`, `permission` | a caller that may do it |
-| `stepUp` | a login that is strong and fresh enough |
-| `actor` | an allowed impersonator, or none |
-| `all` | every guard of the list |
+| `login()` | the request has a session |
+| `reject(options)` | the request has a session or a token. It never redirects. With `checkers`, it also checks proofs |
+| `role`, `scope`, `permission` | the caller holds the role, scope, or action |
+| `stepUp` | the login is strong or recent enough |
+| `actor()` | someone acts for the user |
+| `ZitadelAllGuards` | every guard of the list proceeds |
+| `signedOut()` | the request has no session |
 
-An option that a guard does not use is `config_invalid`. A write with a session cookie from another origin is refused with 403.
+A service token passes a guard only with `callers: [.service]` and an expectation.
+
+A guard refuses a `POST`, `PUT`, `PATCH` or `DELETE` with a session when a browser sends it for another origin. It answers 403. A request with a token is not affected.
+
+## Ask for a stronger login
+
+```swift
+let pay = try auth.guards.stepUp(ZitadelAssurance(mfa: true, maxAgeSeconds: 300))
+// For an API, name its guard. The caller then gets a challenge instead of a login page.
+let payApi = try auth.guards.stepUp(ZitadelAssurance(mfa: true), first: auth.guards.reject())
+```
+
+A page is sent to a new login. An API answers 401 with `insufficient_user_authentication` (RFC 9470).
+
+## Signed-out pages
+
+`auth.guards.signedOut(redirectTo: "/home")` passes a request without a session, and sends a signed-in user to the path that you give. It serves pages such as the login page of the [hosted login](web-components.md).
+
+A guard refuses an option that it would not read with `config_invalid` and the name of the option in `field`.

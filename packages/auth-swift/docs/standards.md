@@ -1,3 +1,28 @@
 # Standards
 
-OAuth 2.0 and OpenID Connect with PKCE (RFC 7636) and issuer identification (RFC 9207), token exchange with JWT assertions (RFC 7523), introspection (RFC 7662), revocation (RFC 7009), resource indicators (RFC 8707), protected resource metadata (RFC 9728), DPoP (RFC 9449), HTTP message signatures (RFC 9421), problem details (RFC 9457), step-up challenges (RFC 9470), OpenID back-channel logout, AuthZEN, COAZ and MCP authorization.
+| Standard | Where |
+| --- | --- |
+| OAuth 2.0 (RFC 6749), bearer tokens (RFC 6750) | Login, token requests, API answers |
+| PKCE (RFC 7636) | Every login, `S256` |
+| Authorization server issuer identification (RFC 9207) | Every login callback |
+| OpenID Connect Core | ID token checks |
+| OAuth 2.0 for native apps (RFC 8252) | `ZitadelLoopbackLogin` |
+| Resource indicators (RFC 8707) | `resources` of a login, `accessTokenFor`, MCP client |
+| Step-up authentication (RFC 9470) | `guards.stepUp`, `ZitadelAssurance` |
+| Token revocation (RFC 7009) | logout, `revoke` |
+| Token introspection (RFC 7662) | `ZitadelRemoteVerifier` |
+| JWT access tokens (RFC 9068) | `ZitadelLocalVerifier` |
+| JWT assertions (RFC 7523) | `ZitadelSignedCredential`, assertion grant |
+| Authorization server metadata (RFC 8414), OpenID discovery | `ZitadelDiscovery` |
+| Protected resource metadata (RFC 9728) | `resource().document`, `ZitadelMcpEndpoint` |
+| OpenID Connect RP-Initiated Logout and Back-Channel Logout | Logout |
+| HTTP message signatures (RFC 9421), content digest (RFC 9530) | Signature sender and checker |
+| DPoP (RFC 9449) | `ZitadelDPoPSender`, `ZitadelDPoPChecker` |
+| Problem details (RFC 9457) | `problemDetails`, `ZitadelProblem` |
+| Client ID Metadata Documents | `ZitadelClientDocument` |
+| MCP authorization | `ZitadelMcpEndpoint`, `ZitadelMcpClient` |
+| OpenID AuthZEN Authorization API 1.0, COAZ for MCP | `ZitadelAuthZenDecider`, endpoint option `decider` or `authzen` |
+
+## ZITADEL versions
+
+The default dialect is ZITADEL v4: `urn:zitadel:` scopes, roles as an object by name. `ZitadelV5Dialect` is for the next generation. Facts of v4 that matter: access tokens are opaque by default, a refresh token works once, and `resource` at login is ignored, so put the project ID into `audiences`.

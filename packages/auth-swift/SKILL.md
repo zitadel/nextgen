@@ -7,11 +7,14 @@ description: Add ZITADEL login, sessions, logout, route guards, API protection a
 
 ## Supported frameworks
 
-| Framework | Package | Product |
+| Framework | How to integrate | Tested |
 | --- | --- | --- |
-| Vapor 4 | `vapor-adapter/` | `ZitadelVaporMiddleware`, `ZitadelVaporGuard` |
-| Hummingbird 2 | `hummingbird-adapter/` | `ZitadelHummingbirdMiddleware`, `ZitadelHummingbirdGuard` |
-| Official MCP Swift SDK 1.0 | `mcp-adapter/` | `ZitadelMcpSDKHandler` (server), `ZitadelMcpTransport` (client), `ZitadelPinnedHttpClient` |
+| Hummingbird 2 | `ZitadelHummingbirdMiddleware` and `ZitadelHummingbirdGuard` of `hummingbird-adapter/` | Yes |
+| Official MCP Swift SDK | `ZitadelMcpSDKHandler`, `ZitadelMcpTransport` and `ZitadelPinnedHttpClient` of `mcp-adapter/` | Yes |
+| Vapor 4 | `ZitadelVaporMiddleware` and `ZitadelVaporGuard` of `vapor-adapter/` | Compiled only |
+| Other servers | `auth.routes()` and the guards take a `ZitadelHttpRequest` | No |
+
+"Tested" means that a test of this repository runs the framework. "Compiled only" means that the adapter is built but no test runs it.
 
 ## Rules
 
@@ -23,25 +26,48 @@ description: Add ZITADEL login, sessions, logout, route guards, API protection a
 - Do not write your own token checks. Use a guard, a resource or the endpoint.
 - Logout is `POST`.
 
-## Start
+## Getting started
 
 ```swift
 import ZitadelAuth
 
 let auth = try ZitadelAuth(ZitadelAuthConfig.fromEnv())
-
 // /auth/login, the callback and logout.
 let routes = try auth.routes()
 ```
 
-```swift
-let guards = auth.guards
-let page = try guards.login()
-let admin = try guards.all([page, guards.role(ZitadelRole("admin")), guards.stepUp(ZitadelAssurance(mfa: true, maxAgeSeconds: 300))])
-```
+With Hummingbird, add `ZitadelHummingbirdMiddleware<BasicRequestContext>(auth)` to the router; it serves these routes. With Vapor, add `ZitadelVaporMiddleware(auth)`.
+
+## Login and routes
+
+Guards: `auth.guards.login()`, `signedOut`, `reject`, `role`, `scope`, `permission`, `stepUp`, `actor`, and `ZitadelAllGuards`. Run a handler with `guard.wrap`, or with the `protect` of the adapter guard. `auth.login.start` starts a login in your own handler. `ZitadelLoopbackLogin(auth.login)` logs in a command-line tool.
+
+## API
 
 ```swift
 let api = try auth.resource(ZitadelResourceUrl("https://api.example.com"))
 ```
+
+Opaque tokens need a client secret. `auth.tokens.service()` gets a token for a job.
+
+## MCP
+
+`ZitadelMcpEndpoint(auth, ZitadelMcpSDKHandler { ... }, ZitadelMcpEndpointOptions(resourceURL:))` protects a server. Rules go into `_meta` with `ZitadelPolicyMeta`. `ZitadelMcpClient` calls a server, and needs `services.http` to be `ZitadelPinnedHttpClient`.
+
+## Sessions and hosted mode
+
+The default session is a sealed cookie; `ZitadelStoredSession` keeps it in a store. Without a client ID and with `ZITADEL_PROJECT_ID`, the login runs in the web components.
+
+## Permissions
+
+`auth.can`, `auth.canAll`, `auth.decide`. `ZitadelAuthZenDecider` asks a policy service.
+
+## Errors
+
+`ZitadelAuthError.code` is stable. The codes are in [docs/errors.md](docs/errors.md). `temporary` errors answer 503.
+
+## Testing
+
+`ZitadelFakeIssuer` in `ZitadelAuthTestKit`; `ZitadelAuthOptions(services: issuer.services)`.
 
 Guides are in `docs/`.

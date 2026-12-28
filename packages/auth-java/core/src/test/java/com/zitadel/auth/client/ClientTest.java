@@ -431,29 +431,7 @@ class ClientTest {
                 one.passed();
             }
         }
-    }
 
-    // The resolver of Java cannot be replaced in a test, so that the addresses are given as literals.
-    @Nested
-    class OnlyPublicAddressesAreDialed {
-        @ParameterizedTest
-        @ValueSource(strings = {
-            "127.0.0.1", "[::1]", "169.254.169.254", "10.0.0.1", "100.100.100.200", "0.0.0.0", "[::ffff:127.0.0.1]",
-            "[64:ff9b::a9fe:a9fe]", "[64:ff9b:1::a00:1]", "[2002:7f00:1::]", "[::127.0.0.1]", "198.18.0.1",
-            "198.19.255.1", "192.0.0.192", "240.0.0.1", "[2001::1]"
-        })
-        void refusesAPrivateAddress(String address) {
-            var world = new World();
-            world.privateHosts = List.of();
-            var client = world.client();
-            var server = ZitadelResourceUrl.of("https://" + address + "/mcp");
-            assertEquals(ZitadelErrorCode.SERVER_REFUSED, refused(() -> client.connect(server, "ada")));
-            assertEquals(0, world.sent.size());
-        }
-    }
-
-    @Nested
-    class TheClientChecksItsSettings {
         @Test
         void aStoreOfTheCallerNeedsSecrets() {
             ZitadelAuth auth = new ZitadelAuth(ZitadelAuthConfig.builder().issuer("https://zitadel.example.com")
@@ -504,6 +482,25 @@ class ClientTest {
                 logger.removeHandler(handler);
             }
             assertEquals(List.of("config_invalid (store)"), seen);
+        }
+    }
+
+    // The resolver of Java cannot be replaced in a test, so that the addresses are given as literals.
+    @Nested
+    class OnlyPublicAddressesAreDialed {
+        @ParameterizedTest
+        @ValueSource(strings = {
+            "127.0.0.1", "[::1]", "169.254.169.254", "10.0.0.1", "100.100.100.200", "0.0.0.0", "[::ffff:127.0.0.1]",
+            "[64:ff9b::a9fe:a9fe]", "[64:ff9b:1::a00:1]", "[2002:7f00:1::]", "[::127.0.0.1]", "198.18.0.1",
+            "198.19.255.1", "192.0.0.192", "240.0.0.1", "[2001::1]"
+        })
+        void refusesAPrivateAddress(String address) {
+            var world = new World();
+            world.privateHosts = List.of();
+            var client = world.client();
+            var server = ZitadelResourceUrl.of("https://" + address + "/mcp");
+            assertEquals(ZitadelErrorCode.SERVER_REFUSED, refused(() -> client.connect(server, "ada")));
+            assertEquals(0, world.sent.size());
         }
     }
 

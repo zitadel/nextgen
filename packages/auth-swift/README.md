@@ -14,38 +14,62 @@ Products: `ZitadelAuth` and `ZitadelAuthTestKit`. The only dependency is swift-c
 
 ## Supported frameworks
 
-| Framework | Package | Product | Tested |
-| --- | --- | --- | --- |
-| Vapor 4 | `vapor-adapter/` | `ZitadelVaporMiddleware`, `ZitadelVaporGuard` | Compiled only |
-| Hummingbird 2 | `hummingbird-adapter/` | `ZitadelHummingbirdMiddleware`, `ZitadelHummingbirdGuard` | Compiled only |
-| Official MCP Swift SDK 1.0 | `mcp-adapter/` | `ZitadelMcpSDKHandler` (server), `ZitadelMcpTransport` (client), `ZitadelPinnedHttpClient` | Compiled only |
+| Framework | How to integrate | Tested |
+| --- | --- | --- |
+| Hummingbird 2 | `ZitadelHummingbirdMiddleware` and `ZitadelHummingbirdGuard` of `hummingbird-adapter/` | Yes |
+| Official MCP Swift SDK | `ZitadelMcpSDKHandler`, `ZitadelMcpTransport` and `ZitadelPinnedHttpClient` of `mcp-adapter/` | Yes |
+| Vapor 4 | `ZitadelVaporMiddleware` and `ZitadelVaporGuard` of `vapor-adapter/` | Compiled only |
+| Other servers | `auth.routes()` and the guards take a `ZitadelHttpRequest` | No |
 
 "Tested" means that a test of this repository runs the framework. "Compiled only" means that the adapter is built but no test runs it.
-
-Every other server works through `ZitadelHttpRequest` and `ZitadelHttpResponse`.
 
 ## Quick start
 
 ```swift
+import Hummingbird
 import ZitadelAuth
+import ZitadelAuthHummingbird
 
 let auth = try ZitadelAuth(ZitadelAuthConfig.fromEnv())
-
-// /auth/login, the callback and logout.
-let routes = try auth.routes()
+let router = Router()
+// /auth/login, the callback, logout and the session of each request.
+router.add(middleware: try ZitadelHummingbirdMiddleware<BasicRequestContext>(auth))
 ```
+
+## Protect routes
 
 ```swift
-let guards = auth.guards
-let page = try guards.login()
-let admin = try guards.all([page, guards.role(ZitadelRole("admin")), guards.stepUp(ZitadelAssurance(mfa: true, maxAgeSeconds: 300))])
+let page = try auth.guards.login()
+let admin = try ZitadelAllGuards([
+    page, auth.guards.role(ZitadelRole("admin")),
+    auth.guards.stepUp(ZitadelAssurance(mfa: true, maxAgeSeconds: 300)),
+])
 ```
+
+A guard decides about a request with `decide`, runs your handler with `wrap`, or protects a route of Hummingbird or Vapor with the `protect` of the adapter guard. See [guards](docs/guards.md).
+
+## Protect an API
 
 ```swift
 let api = try auth.resource(ZitadelResourceUrl("https://api.example.com"))
+return await api.wrap(request) { _, caller in
+    ZitadelHttpResponse(status: 200, body: Data((caller.principal?.id.value ?? "").utf8))
+}
 ```
 
-A guard decides about a request with `decide`, or runs your handler with `wrap`.
+See [API protection](docs/api-protection.md).
+
+## MCP
+
+`ZitadelMcpEndpoint` protects an MCP server and `ZitadelMcpClient` calls one. See [MCP](docs/mcp.md).
+
+## Sessions, logout and the hosted mode
+
+The session is a sealed cookie, or a record in your store. Logout is `POST /auth/logout`. Without a client ID, `ZITADEL_PROJECT_ID` turns on the login of the Zitadel web components. See [sessions](docs/sessions.md), [logout](docs/logout.md) and [web components](docs/web-components.md).
+
+## Permissions
+
+`try await auth.can(principal, .role(ZitadelRole("admin")))` answers from the token. An AuthZEN service answers questions about objects. See [permission](docs/permission.md).
 
 ## Configuration
 
@@ -68,9 +92,18 @@ Parts such as the session source, the decider, DPoP or the token verifier are re
 
 [Getting started](docs/getting-started.md), [login](docs/login.md), [web components](docs/web-components.md), [logout](docs/logout.md), [sessions](docs/sessions.md), [guards](docs/guards.md), [API protection](docs/api-protection.md), [tokens](docs/tokens.md), [stolen token protection](docs/stolen-token-protection.md), [permission](docs/permission.md), [MCP](docs/mcp.md), [errors](docs/errors.md), [testing](docs/testing.md), [own implementations](docs/own-implementations.md), [standards](docs/standards.md).
 
+## Testing
+
+`ZitadelFakeIssuer` of `ZitadelAuthTestKit` is a login server in the test process. See [testing](docs/testing.md).
+
 ## Examples
 
-[examples/mcp](examples/mcp) is the to-do demo: an MCP server with AuthZEN decisions. `make demo` in that folder runs it.
+| Example | What it shows |
+| --- | --- |
+| [web](examples/web) | Login, a stored session and a token for an API |
+| [api](examples/api) | An API with a role check |
+| [hosted](examples/hosted) | The login of the web components |
+| [mcp](examples/mcp) | A to-do MCP server with AuthZEN decisions. `make demo` in that folder runs it |
 
 ## License
 
