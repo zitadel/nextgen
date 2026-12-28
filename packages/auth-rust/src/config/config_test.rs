@@ -129,30 +129,34 @@ mod validate_web_login {
 
     #[test]
     fn needs_secrets() {
-        assert_eq!(field(read(&without("ZITADEL_SECRET"))), "secrets");
+        assert_eq!(field(read(&without("ZITADEL_SECRET"))), "ZITADEL_SECRET");
     }
 
     #[test]
     fn needs_an_idle_time() {
         assert_eq!(
             field(read(&without("ZITADEL_SESSION_IDLE"))),
-            "lifetime.idle"
+            "ZITADEL_SESSION_IDLE"
         );
     }
 
     #[test]
     fn needs_a_longest_life() {
-        assert_eq!(field(read(&without("ZITADEL_SESSION_MAX"))), "lifetime.max");
+        let got = field(read(&without("ZITADEL_SESSION_MAX")));
+        assert_eq!(got, "ZITADEL_SESSION_MAX");
     }
 
     #[test]
-    fn is_off_without_a_redirect_address() {
-        assert!(
-            read(&without("ZITADEL_REDIRECT_URL"))
-                .unwrap()
-                .web_login
-                .is_none()
-        );
+    fn is_off_without_any_setting_of_it() {
+        let mut variables = full();
+        variables.retain(|name, _| ["ZITADEL_ISSUER", "ZITADEL_CLIENT_ID"].contains(name));
+        assert!(read(&variables).unwrap().web_login.is_none());
+    }
+
+    #[test]
+    fn needs_a_redirect_address_next_to_the_other_settings() {
+        let got = field(read(&without("ZITADEL_REDIRECT_URL")));
+        assert_eq!(got, "ZITADEL_REDIRECT_URL");
     }
 
     #[test]

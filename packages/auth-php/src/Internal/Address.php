@@ -39,7 +39,12 @@ final class Address
     /** The own machine, where `http` is accepted. */
     public static function isLoopback(string $host): bool
     {
-        return in_array(strtolower($host), ['localhost', '127.0.0.1', '::1', '[::1]'], true);
+        if (in_array(strtolower($host), ['localhost', '127.0.0.1'], true)) {
+            return true;
+        }
+        $packed = @inet_pton(trim($host, '[]'));
+
+        return $packed !== false && $packed === inet_pton('::1');
     }
 
     /** True for an address that only the public internet can reach. */

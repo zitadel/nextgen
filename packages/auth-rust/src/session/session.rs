@@ -139,7 +139,21 @@ impl ZitadelUserSession {
         let mut claims = self.claims.clone();
         claims.set("sub", self.user_id.as_str().into());
         // A session always comes from the login of a person.
-        claims.set("sid", self.id.as_str().into());
+        let sid = self.server_session_id.as_ref();
+        claims.set("sid", sid.map_or(self.id.as_str(), |s| s.as_str()).into());
+        // What the session holds counts, also when the claims of the login say less.
+        if let Some(acr) = &self.acr {
+            claims.set("acr", acr.as_str().into());
+        }
+        if !self.amr.is_empty() {
+            claims.set("amr", self.amr.clone().into());
+        }
+        if let Some(at) = self.auth_time {
+            claims.set("auth_time", serde_json::json!(at));
+        }
+        if let Some(actor) = &self.actor {
+            claims.set("act", serde_json::json!({"sub": actor.as_str()}));
+        }
         // The ID token does not name the scopes that were granted. The token set does.
         if claims.get("scope").is_none() && !self.tokens.scopes.is_empty() {
             let scopes: Vec<&str> = self
@@ -328,16 +342,6 @@ impl ZitadelSessions {
             }
             Entry::Page { .. } => ZitadelHostedProxy::serves(path) || path == "/auth/logout",
         }
-    }
-
-    /// True when `Set-Cookie` values of an answer already write the session cookie.
-    #[doc(hidden)]
-    pub fn writes_cookie<'a>(values: impl IntoIterator<Item = &'a [u8]>) -> bool {
-        values.into_iter().any(|v| {
-            let name = v.split(|b| *b == b'=').next().unwrap_or_default();
-            let name = name.strip_prefix(b"__Host-").unwrap_or(name);
-            name.starts_with(b"zitadel-session") || name.starts_with(b"zitadel_session")
-        })
     }
 
     /// The session of a request, without renewal.

@@ -15,7 +15,6 @@ use Zitadel\Auth\Failure\ZitadelTemporaryException;
 use Zitadel\Auth\Laravel\Auth\ZitadelUserResolverInterface;
 use Zitadel\Auth\Laravel\ZitadelRequestAdapter;
 use Zitadel\Auth\Laravel\ZitadelServiceProvider;
-use Zitadel\Auth\Middleware\ZitadelRouteHandler;
 use Zitadel\Auth\Resource\ZitadelProtectedResource;
 use Zitadel\Auth\Session\ZitadelUserSession;
 use Zitadel\Auth\ZitadelAuth;
@@ -83,7 +82,7 @@ final readonly class ZitadelRouteController
      */
     private function leaving(ServerRequestInterface $request): ?ZitadelUserSession
     {
-        if ($this->auth->hosted || $request->getMethod() !== 'POST' || rtrim($request->getUri()->getPath(), '/') !== ZitadelRouteHandler::LOGOUT) {
+        if ($this->auth->hosted || $request->getMethod() !== 'POST' || rtrim($request->getUri()->getPath(), '/') !== ZitadelServiceProvider::routePath($this->config->get('zitadel.redirect_url'), 'logout')) {
             return null;
         }
         try {

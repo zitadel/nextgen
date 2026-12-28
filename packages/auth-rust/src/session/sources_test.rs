@@ -47,6 +47,16 @@ fn sent(payload: &Value) -> Parts {
 mod cookie_round_trip {
     use super::*;
 
+    #[test]
+    fn the_first_cookie_of_a_name_wins() {
+        let (parts, ()) = http::Request::get("/")
+            .header(http::header::COOKIE, "a=1; a=2")
+            .body(())
+            .unwrap()
+            .into_parts();
+        assert_eq!(Cookies::read(&parts)["a"], "1");
+    }
+
     async fn saved() -> (ZitadelCookieSession, Vec<HeaderValue>) {
         let source = World::new().cookie_source();
         let mut stored = login();

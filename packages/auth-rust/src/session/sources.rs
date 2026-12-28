@@ -74,7 +74,11 @@ impl Cookies {
             .filter_map(|v| v.to_str().ok())
             .flat_map(|v| v.split(';'))
             .filter_map(|pair| pair.trim().split_once('='))
-            .collect()
+            // A browser sends the cookie of the closest path first, so it wins.
+            .fold(HashMap::new(), |mut jar, (name, value)| {
+                jar.entry(name).or_insert(value);
+                jar
+            })
     }
 }
 

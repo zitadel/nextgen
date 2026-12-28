@@ -452,9 +452,24 @@ impl ZitadelAuthConfig {
             })
             .transpose()?
             .unwrap_or_default();
-        let idle = seconds("ZITADEL_SESSION_IDLE")?.unwrap_or_default();
-        let max = seconds("ZITADEL_SESSION_MAX")?.unwrap_or_default();
-        if let Some(redirect_url) = get("ZITADEL_REDIRECT_URL")?.filter(|v| !v.is_empty()) {
+        // One of the four asks for a web login, which needs all of them.
+        let web = [
+            "ZITADEL_REDIRECT_URL",
+            "ZITADEL_SECRET",
+            "ZITADEL_SESSION_IDLE",
+            "ZITADEL_SESSION_MAX",
+        ];
+        if web
+            .iter()
+            .any(|name| variables.contains_key(OsStr::new(name)))
+        {
+            let redirect_url = need("ZITADEL_REDIRECT_URL")?;
+            need("ZITADEL_SECRET")?;
+            let lifetime = |name: &'static str| {
+                seconds(name)?.ok_or_else(|| ZitadelAuthError::config_invalid(name))
+            };
+            let idle = lifetime("ZITADEL_SESSION_IDLE")?;
+            let max = lifetime("ZITADEL_SESSION_MAX")?;
             config = config.web_login(ZitadelWebLogin::new(
                 &redirect_url,
                 secrets,

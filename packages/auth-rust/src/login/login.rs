@@ -466,7 +466,7 @@ impl ZitadelLogin {
             session.resources.insert(resource.clone(), held);
         }
         for hook in &p.hooks {
-            session = hook.after_login(session).await?;
+            session = run_hook(hook.as_ref(), session).await?;
         }
 
         let mut cookies = web.sessions.save(&session).await?;
@@ -535,13 +535,7 @@ impl ZitadelLogin {
                 if let Err(put) = release.await {
                     tracing::warn!(code = %put.code(), "a login attempt was not released");
                 }
-                return Err(match error {
-                    ZitadelAuthError::ServerRefused {
-                        server_error: Some(code),
-                        ..
-                    } if code == "invalid_grant" => ZitadelAuthError::CallbackInvalid,
-                    other => other,
-                });
+                return Err(error);
             }
         };
         let id_token = tokens
@@ -551,6 +545,9 @@ impl ZitadelLogin {
         let claims = self
             .check_id_token(id_token.reveal(), &attempt.nonce)
             .await?;
+        if attempt.team.is_some() && p.dialect.principal(&claims)?.team != attempt.team {
+            return Err(ZitadelAuthError::login_refused("team"));
+        }
         if let Some(assurance) = &attempt.assurance {
             assurance.check(&claims, &p.mfa_values, p.services.unix_now())?;
         }
@@ -613,6 +610,33 @@ impl ZitadelLogin {
 }
 
 /// Claims that are not needed after the check and only grow the session.
+/// Runs a hook. It can add to the session, and cannot make it the session of another login.
+async fn run_hook(
+    hook: &dyn ZitadelLoginHook,
+    session: ZitadelUserSession,
+) -> Result<ZitadelUserSession> {
+    let held = |s: &ZitadelUserSession| {
+        (
+            s.user_id.clone(),
+            s.server_session_id.clone(),
+            serde_json::to_value(&s.tokens).ok(),
+        )
+    };
+    let before = held(&session);
+    let next = hook
+        .after_login(session)
+        .await
+        .map_err(|error| match error {
+            ZitadelAuthError::LoginRefused { .. } => error,
+            other => ZitadelAuthError::login_refused(other.to_string()),
+        })?;
+    if held(&next) == before {
+        Ok(next)
+    } else {
+        Err(ZitadelAuthError::config_invalid("login_hooks"))
+    }
+}
+
 const PROTOCOL_CLAIMS: [&str; 10] = [
     "nonce", "at_hash", "c_hash", "iss", "aud", "exp", "iat", "nbf", "jti", "azp",
 ];
@@ -648,7 +672,7 @@ impl<'a> ZitadelLoopbackLogin<'a> {
             login: self.login,
             open,
             options: ZitadelLoginStartOptions::new(),
-            timeout: Duration::from_mins(2),
+            timeout: Duration::from_mins(5),
         }
     }
 }
@@ -697,7 +721,7 @@ where
         (self.open)(location.as_str()).map_err(|e| ZitadelAuthError::LoginRefused {
             reason: e.to_string().into(),
         })?;
-        let wait = accept_callback(&listener, &redirect_url);
+        let wait = accept_callback(&listener, &redirect_url, &attempt.state);
         let parameters = tokio::time::timeout(self.timeout, wait)
             .await
             .map_err(|_| ZitadelAuthError::TryAgain)??;
@@ -729,6 +753,7 @@ where
 async fn accept_callback(
     listener: &tokio::net::TcpListener,
     redirect_url: &Url,
+    state: &str,
 ) -> Result<HashMap<String, String>> {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     loop {
@@ -758,7 +783,13 @@ async fn accept_callback(
             .strip_prefix("GET ")
             .and_then(|l| l.split(' ').next())
             .and_then(|t| redirect_url.join(t).ok())
-            .filter(|u| u.path() == "/callback" && u.query_pairs().any(|(k, _)| k == "state"));
+            .filter(|u| {
+                // Only the answer to this login ends the wait.
+                u.path() == "/callback"
+                    && u.query_pairs()
+                        .find(|(k, _)| k == "state")
+                        .is_some_and(|(_, v)| v == state)
+            });
         // A browser also asks for other things, such as an icon.
         let status = if target.is_some() {
             "200 OK"

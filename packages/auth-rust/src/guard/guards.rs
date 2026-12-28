@@ -206,6 +206,11 @@ impl ZitadelLoginGuard {
     }
 }
 
+/// Why the access token of a session cannot be used. A session with none has its own reason.
+fn expired(session: &ZitadelUserSession) -> Option<ZitadelAuthError> {
+    session.access_token().err()
+}
+
 /// The session that the middleware loaded, or else loads and renews it. Without a session, the
 /// cookies are those that clear one which has ended.
 async fn session_of(
@@ -251,9 +256,23 @@ impl ZitadelGuard for ZitadelLoginGuard {
 
     async fn decide(&self, request: ZitadelGuardRequest) -> ZitadelGuardResult {
         match session_of(&self.sessions, &request.parts).await {
+            Ok((Some(session), cookies)) if expired(&session).is_some() => {
+                match expired(&session) {
+                    Some(
+                        ZitadelAuthError::LoginRequired { .. } | ZitadelAuthError::RenewalRefused,
+                    )
+                    | None
+                        if Self::navigation(&request.parts) =>
+                    {
+                        clearing(self.send_to_login(&request.parts, None).await, cookies)
+                    }
+                    error => refused(error.unwrap_or(ZitadelAuthError::TryAgain).into(), cookies),
+                }
+            }
             Ok((Some(session), cookies)) => match session.principal(self.dialect.as_ref()) {
                 Ok(principal) => own_write(
                     &request.parts,
+                    Some(&self.sessions),
                     ZitadelProceed {
                         principal: Some(principal),
                         session: Some(session),
@@ -319,7 +338,16 @@ impl ZitadelGuard for ZitadelSignedOutGuard {
         let parts = &request.parts;
         let cookies = match session_of(&self.sessions, parts).await {
             Ok((None, cleared)) => return pass(cleared),
-            Ok((Some(_), cookies)) => cookies,
+            Ok((Some(session), cookies)) => match expired(&session) {
+                None => cookies,
+                Some(ZitadelAuthError::LoginRequired { .. } | ZitadelAuthError::RenewalRefused) => {
+                    return pass(cookies);
+                }
+                Some(ZitadelAuthError::ServerUnavailable { .. }) if self.sessions.is_hosted() => {
+                    return pass(cookies);
+                }
+                Some(error) => return refused(error.into(), cookies),
+            },
             Err(ZitadelAuthError::ServerUnavailable { .. }) if self.sessions.is_hosted() => {
                 return pass(Vec::new());
             }
@@ -351,12 +379,17 @@ fn same_path(one: &str, other: &str) -> bool {
 /// Refuses a write that a browser sends for another origin. A browser adds the cookie of a
 /// session by itself, so the cookie alone does not show that the application asked. `GET`,
 /// `HEAD` and `OPTIONS` pass, and so does a client that is no browser.
-fn own_write(parts: &http::request::Parts, proceed: ZitadelProceed) -> ZitadelGuardResult {
+fn own_write(
+    parts: &http::request::Parts,
+    sessions: Option<&ZitadelSessions>,
+    proceed: ZitadelProceed,
+) -> ZitadelGuardResult {
     let safe = matches!(
         parts.method,
         http::Method::GET | http::Method::HEAD | http::Method::OPTIONS
     );
-    if safe || !crate::middleware::cross_site(parts) {
+    let origin = sessions.and_then(|s| s.hosted().map(|hosted| hosted.origin(parts)));
+    if safe || !crate::middleware::cross_site(parts, origin.as_ref()) {
         return ZitadelGuardResult::Proceed(proceed);
     }
     let error = ZitadelAuthError::permission_missing(Vec::new());
@@ -395,7 +428,10 @@ async fn current(
                 ..ZitadelProceed::default()
             };
             match session {
-                Some(_) => own_write(&request.parts, proceed),
+                Some(session) => match expired(session) {
+                    None => own_write(&request.parts, None, proceed),
+                    Some(error) => ZitadelGuardResult::refuse(error),
+                },
                 None => ZitadelGuardResult::Proceed(proceed),
             }
         }
@@ -430,6 +466,9 @@ impl ZitadelPermissionGuard {
         {
             return Err(ZitadelAuthError::config_invalid("decider"));
         }
+        if matches!(&subject, ZitadelSubject::Action(a) if a.as_str().is_empty()) {
+            return Err(ZitadelAuthError::config_invalid("action"));
+        }
         Ok(Self {
             inner: None,
             subject,
@@ -454,7 +493,12 @@ impl ZitadelPermissionGuard {
     /// `config_invalid` for a scope without an [`object`](Self::object), which no team changes.
     /// Call `object` first.
     pub fn team(mut self, team: ZitadelTeamId) -> Result<Self> {
-        if matches!(self.subject, ZitadelSubject::Scope(_)) && self.object.is_none() {
+        let replaced = self
+            .deciders
+            .actions
+            .as_ref()
+            .is_some_and(|d| d.answers_scopes());
+        if matches!(self.subject, ZitadelSubject::Scope(_)) && self.object.is_none() && !replaced {
             return Err(ZitadelAuthError::config_invalid("team"));
         }
         self.team = Some(team);
@@ -468,6 +512,9 @@ impl ZitadelPermissionGuard {
     pub fn object(mut self, object: ZitadelObjectRef) -> Result<Self> {
         if self.deciders.actions.is_none() {
             return Err(ZitadelAuthError::config_invalid("decider"));
+        }
+        if object.kind.is_empty() || object.id.is_empty() {
+            return Err(ZitadelAuthError::config_invalid("object"));
         }
         self.object = Some(object);
         Ok(self)
@@ -856,6 +903,17 @@ impl ZitadelGuard for ZitadelRejectGuard {
                 Vec::new(),
             )),
         };
+        // A session without a usable token is no caller. One that ended asks for a login.
+        let found = match found {
+            Ok((Some(session), cookies)) => match expired(&session) {
+                None => Ok((Some(session), cookies)),
+                Some(ZitadelAuthError::LoginRequired { .. } | ZitadelAuthError::RenewalRefused) => {
+                    Ok((None, cookies))
+                }
+                Some(error) => Err(error),
+            },
+            other => other,
+        };
         match found {
             Ok((Some(session), cookies)) => match session.principal(self.dialect.as_ref()) {
                 Ok(principal) => match self.pass(ZitadelProceed {
@@ -864,7 +922,9 @@ impl ZitadelGuard for ZitadelRejectGuard {
                     cookies,
                     headers: HeaderMap::new(),
                 }) {
-                    ZitadelGuardResult::Proceed(proceed) => own_write(&request.parts, proceed),
+                    ZitadelGuardResult::Proceed(proceed) => {
+                        own_write(&request.parts, self.sessions.as_ref(), proceed)
+                    }
                     refusal => refusal,
                 },
                 Err(error) => ZitadelGuardResult::refuse(error),

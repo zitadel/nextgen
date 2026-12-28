@@ -156,3 +156,36 @@ mod a_role_needs_a_team {
         assert!(!allowed(ZitadelV5Dialect.principal(&claims).unwrap()).await);
     }
 }
+
+/// A decider of the application that says no to every role.
+struct OwnRoles;
+
+#[async_trait]
+impl ZitadelDecider for OwnRoles {
+    async fn decide(&self, _: &[ZitadelQuestion]) -> Result<Vec<ZitadelAnswer>> {
+        Ok(vec![ZitadelAnswer::new(false, "own")])
+    }
+
+    fn answers_roles(&self) -> bool {
+        true
+    }
+}
+
+#[tokio::test]
+async fn a_decider_of_the_application_can_replace_the_one_for_roles() {
+    let own = Deciders {
+        actions: Some(Arc::new(OwnRoles)),
+    };
+    assert!(!own.ask(admin()).await.unwrap().allowed);
+}
+
+#[tokio::test]
+async fn empty_names_are_refused() {
+    let action = ZitadelQuestion::new(ada(), ZitadelAction::new(""));
+    let named = ZitadelObjectRef::new("document", "");
+    let object = ZitadelQuestion::new(ada(), ZitadelAction::new("edit")).object(named);
+    for question in [action, object] {
+        let got = deciders(Some(Allow(1))).ask(question).await;
+        assert_eq!(got.unwrap_err().code(), ZitadelErrorCode::ConfigInvalid);
+    }
+}

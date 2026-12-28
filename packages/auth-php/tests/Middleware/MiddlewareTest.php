@@ -140,6 +140,34 @@ final class MiddlewareTest extends AuthTestCase
             self::assertInstanceOf(\Zitadel\Auth\Guard\ZitadelRefuse::class, $guard);
             self::assertSame(503, $guard->status);
         }];
+        yield 'the routes are next to the callback' => [static function (self $t): void {
+            $config = $t->config();
+            $auth = new \Zitadel\Auth\ZitadelAuth(new \Zitadel\Auth\Config\ZitadelAuthConfig(
+                $config->issuer,
+                $config->clientId,
+                $config->clientSecret,
+                'https://app.example.com/sign/callback/',
+                $config->secrets,
+                $config->lifetime,
+            ), $t->http(), $t->cache, new \Zitadel\Auth\ZitadelAuthOptions(clock: $t->clock));
+
+            self::assertSame(302, $auth->routes()->handle($t->request(path: '/sign/login'))->getStatusCode());
+            self::assertSame(404, $auth->routes()->handle($t->request(path: '/auth/login'))->getStatusCode());
+            $redirect = $auth->guards->login()->decide($t->request());
+            self::assertInstanceOf(\Zitadel\Auth\Login\ZitadelRedirect::class, $redirect);
+            self::assertStringStartsWith('/sign/login?', $redirect->location->toString());
+        }];
+        yield 'a cookie of the handler wins' => [static function (self $t): void {
+            $auth = $t->auth();
+            $cookies = $t->logIn($auth)->cookies;
+            $t->clock->advance(90);
+            $handler = self::createStub(\Psr\Http\Server\RequestHandlerInterface::class);
+            $handler->method('handle')->willReturn(new \Nyholm\Psr7\Response(200, ['Set-Cookie' => '__Host-zitadel-session=mine']));
+            $response = $auth->guards->middleware($auth->guards->login())->process($t->request($cookies), $handler);
+            $own = array_filter($response->getHeader('Set-Cookie'), static fn(string $line): bool => str_starts_with($line, '__Host-zitadel-session='));
+
+            self::assertSame(['__Host-zitadel-session=mine'], array_values($own));
+        }];
         yield 'the login takes a resource' => [static function (self $t): void {
             $request = $t->request(query: ['resource' => 'https://pay.test'], path: '/auth/login');
 
