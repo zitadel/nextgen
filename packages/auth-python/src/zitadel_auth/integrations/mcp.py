@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import asyncio
 import threading
-from collections.abc import AsyncIterator, Callable, MutableMapping
+from collections.abc import AsyncIterator, Callable, Iterator, MutableMapping
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -33,11 +33,46 @@ from zitadel_auth.policy.question import ZitadelToolCall, ZitadelToolContext
 from zitadel_auth.port.web import Headers, Request, Response, Stream
 
 AUTH_INFO_KEY = "zitadel.auth_info"
+_AHEAD = 1 << 20
 
 
 def _wake(loop: asyncio.AbstractEventLoop, done: asyncio.Event) -> None:
     if not loop.is_closed():
         loop.call_soon_threadsafe(done.set)
+
+
+class _Paced(Stream):
+    """A stream whose writer waits while too much of it is not read."""
+
+    def __init__(self, loop: asyncio.AbstractEventLoop) -> None:
+        super().__init__()
+        self._loop = loop
+        self._ahead = 0
+        self._counted = threading.Lock()
+        self._room = asyncio.Event()
+        self.on_close(lambda: _wake(loop, self._room))
+
+    def put(self, chunk: bytes) -> None:
+        if self._closed.is_set():
+            return
+        with self._counted:
+            self._ahead += len(chunk)
+        super().put(chunk)
+
+    async def drained(self) -> None:
+        while not self._closed.is_set():
+            self._room.clear()
+            with self._counted:
+                if self._ahead <= _AHEAD:
+                    return
+            await self._room.wait()
+
+    def __iter__(self) -> Iterator[bytes]:
+        for chunk in super().__iter__():
+            with self._counted:
+                self._ahead -= len(chunk)
+            _wake(self._loop, self._room)
+            yield chunk
 
 
 class ZitadelMcpAsgiHandler:
@@ -132,7 +167,7 @@ class ZitadelMcpAsgiHandler:
         status, body = 500, bytearray()
         answered = Headers()
         loop = asyncio.get_running_loop()
-        stream: Stream | None = None
+        stream: _Paced | None = None
 
         async def receive() -> MutableMapping[str, Any]:
             nonlocal sent
@@ -150,13 +185,14 @@ class ZitadelMcpAsgiHandler:
                     answered.add(name.decode("latin-1"), value.decode("latin-1"))
                 kind = (answered.get("content-type") or "").split(";")[0].strip().lower()
                 if live and kind == "text/event-stream":
-                    stream = Stream()
+                    stream = _Paced(loop)
                     stream.on_close(lambda: _wake(loop, done))
                     started.set()
             elif message["type"] == "http.response.body":
                 chunk = message.get("body", b"")
                 if stream is not None:
                     stream.put(chunk)
+                    await stream.drained()
                 else:
                     body.extend(chunk)
                 if not message.get("more_body"):
