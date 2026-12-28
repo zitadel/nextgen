@@ -18,8 +18,8 @@ func TestToken(t *testing.T) {
 	}{
 		"Bearer a": {binding.Bearer, "a", false}, "dpop a": {binding.DPoP, "a", false}, "DPoP  a": {binding.DPoP, "a", false},
 		"Basic a": {"", "", false}, "DPoP": {binding.DPoP, "", true}, "DPoP a, b": {binding.DPoP, "", true},
-		"Bearer a.b-c_d~e+f/g==": {binding.Bearer, "a.b-c_d~e+f/g==", false}, "Bearer a%b": {binding.Bearer, "", true},
-		"Bearer a:b": {binding.Bearer, "", true}, "Bearer \"a\"": {binding.Bearer, "", true}, "DPoP a%b": {binding.DPoP, "a%b", false},
+		"Bearer a.b-c_d~e+f/g==": {binding.Bearer, "a.b-c_d~e+f/g==", false}, "Bearer a%b": {binding.Bearer, "a%b", false},
+		"Bearer a:b": {binding.Bearer, "a:b", false}, "Bearer \"a\"": {binding.Bearer, "\"a\"", false},
 	} {
 		r := httptest.NewRequest(http.MethodGet, "/", nil)
 		r.Header.Set("Authorization", value)
