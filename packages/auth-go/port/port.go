@@ -63,7 +63,30 @@ type ZitadelCache interface {
 	Put(ctx context.Context, key string, value []byte, life time.Duration) error
 	// AddIfAbsent is atomic. It reports false when the key exists.
 	AddIfAbsent(ctx context.Context, key string, life time.Duration) (added bool, err error)
+	// AddWithinLimit adds the key if it is absent and its owner holds fewer
+	// unexpired keys than the limit. The checks and the add are one atomic step
+	// over all servers that share the cache. A key that is present answers
+	// OutcomePresent, also at the limit. An unexpired key is never removed to
+	// make room.
+	AddWithinLimit(ctx context.Context, key string, life time.Duration, quota ZitadelQuota) (ZitadelAddOutcome, error)
 }
+
+// ZitadelQuota is who a key counts against, and how many keys that owner can
+// hold.
+type ZitadelQuota struct {
+	Owner string
+	Limit int
+}
+
+// ZitadelAddOutcome is what AddWithinLimit did.
+type ZitadelAddOutcome string
+
+// The outcomes of AddWithinLimit.
+const (
+	OutcomeAdded     ZitadelAddOutcome = "added"
+	OutcomePresent   ZitadelAddOutcome = "present"
+	OutcomeOverLimit ZitadelAddOutcome = "over_limit"
+)
 
 // ZitadelLocker lets one worker at a time do a job for one key.
 type ZitadelLocker interface {
@@ -76,16 +99,27 @@ const DefaultMaxEntries = 100_000
 
 // ZitadelMemoryCache is a cache in memory with a maximum size. When it is full
 // of live entries it refuses new ones, so that a replay check fails closed.
+// Keep the size well above the limit of one owner.
 type ZitadelMemoryCache struct {
 	clock   func() time.Time
 	max     int
 	mu      sync.Mutex
 	entries map[string]entry
+	owners  map[string]*owned
 }
 
 type entry struct {
 	value   []byte
 	expires time.Time
+	owner   string
+	counted bool
+}
+
+// owned are the keys of one owner, and the earliest time at which one of them
+// can expire.
+type owned struct {
+	keys    map[string]struct{}
+	soonest time.Time
 }
 
 // NewMemoryCache builds a memory cache. A maxEntries of zero means the default.
@@ -93,7 +127,7 @@ func NewMemoryCache(clock func() time.Time, maxEntries int) *ZitadelMemoryCache 
 	if maxEntries <= 0 {
 		maxEntries = DefaultMaxEntries
 	}
-	return &ZitadelMemoryCache{clock: clock, max: maxEntries, entries: map[string]entry{}}
+	return &ZitadelMemoryCache{clock: clock, max: maxEntries, entries: map[string]entry{}, owners: map[string]*owned{}}
 }
 
 // Get returns a copy of a live value.
@@ -102,7 +136,7 @@ func (c *ZitadelMemoryCache) Get(_ context.Context, key string) ([]byte, bool, e
 	defer c.mu.Unlock()
 	e, ok := c.entries[key]
 	if !ok || !e.expires.After(c.clock()) {
-		delete(c.entries, key)
+		c.remove(key)
 		return nil, false, nil
 	}
 	return append([]byte(nil), e.value...), true, nil
@@ -128,18 +162,91 @@ func (c *ZitadelMemoryCache) AddIfAbsent(_ context.Context, key string, life tim
 	return true, nil
 }
 
+// AddWithinLimit stores the key when no live entry has it and its owner holds
+// fewer live keys than the limit.
+func (c *ZitadelMemoryCache) AddWithinLimit(_ context.Context, key string, life time.Duration, quota ZitadelQuota) (ZitadelAddOutcome, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if e, ok := c.entries[key]; ok && e.expires.After(c.clock()) {
+		return OutcomePresent, nil
+	}
+	if c.held(quota) >= quota.Limit {
+		return OutcomeOverLimit, nil
+	}
+	if err := c.put(key, nil, life); err != nil {
+		return "", err
+	}
+	c.count(key, quota.Owner)
+	return OutcomeAdded, nil
+}
+
+// held is the number of live keys of the owner. They are read one by one only
+// when the limit is reached and one of them can have expired.
+func (c *ZitadelMemoryCache) held(quota ZitadelQuota) int {
+	o, ok := c.owners[quota.Owner]
+	if !ok {
+		return 0
+	}
+	now := c.clock()
+	if len(o.keys) >= quota.Limit && !o.soonest.After(now) {
+		var soonest time.Time
+		for key := range o.keys {
+			expires := c.entries[key].expires
+			switch {
+			case !expires.After(now):
+				c.remove(key)
+			case soonest.IsZero() || expires.Before(soonest):
+				soonest = expires
+			}
+		}
+		o.soonest = soonest
+	}
+	return len(o.keys)
+}
+
+// count adds a stored key to the keys of the owner.
+func (c *ZitadelMemoryCache) count(key, owner string) {
+	e := c.entries[key]
+	e.owner, e.counted = owner, true
+	c.entries[key] = e
+	o, ok := c.owners[owner]
+	if !ok {
+		o = &owned{keys: map[string]struct{}{}, soonest: e.expires}
+		c.owners[owner] = o
+	}
+	o.keys[key] = struct{}{}
+	if e.expires.Before(o.soonest) {
+		o.soonest = e.expires
+	}
+}
+
+// remove drops an entry, also from the keys of its owner.
+func (c *ZitadelMemoryCache) remove(key string) {
+	e, ok := c.entries[key]
+	delete(c.entries, key)
+	if !ok || !e.counted {
+		return
+	}
+	o := c.owners[e.owner]
+	delete(o.keys, key)
+	if len(o.keys) == 0 {
+		delete(c.owners, e.owner)
+	}
+}
+
 func (c *ZitadelMemoryCache) put(key string, value []byte, life time.Duration) error {
 	now := c.clock()
 	if _, ok := c.entries[key]; !ok && len(c.entries) >= c.max {
 		for k, e := range c.entries {
 			if !e.expires.After(now) {
-				delete(c.entries, k)
+				c.remove(k)
 			}
 		}
 		if len(c.entries) >= c.max {
 			return failure.New(failure.CodeStoreUnavailable)
 		}
 	}
+	c.remove(key)
 	c.entries[key] = entry{value: append([]byte(nil), value...), expires: now.Add(life)}
 	return nil
 }

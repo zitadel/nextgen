@@ -1,5 +1,5 @@
 use crate::failure::{Result, ZitadelAuthError};
-use crate::port::ZitadelCache;
+use crate::port::{ZitadelAddOutcome, ZitadelCache, ZitadelQuota};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -27,15 +27,35 @@ impl ZitadelReplayGuard {
 
     /// Fails with `proof_repeated` when the ID was already used within `life`.
     pub async fn first_use(&self, kind: &str, value: &str, life: Duration) -> Result<()> {
+        self.first_use_within(kind, value, life, None).await
+    }
+
+    /// As [`first_use`](Self::first_use). With a quota the value counts against its owner,
+    /// and a new value of an owner that is at the limit fails with `proof_limit_reached`.
+    pub async fn first_use_within(
+        &self,
+        kind: &str,
+        value: &str,
+        life: Duration,
+        quota: Option<&ZitadelQuota>,
+    ) -> Result<()> {
         let key = Self::key(kind, value);
-        if self
-            .cache
-            .add_if_absent(&key, life.max(Duration::from_secs(1)))
-            .await?
-        {
-            Ok(())
-        } else {
-            Err(ZitadelAuthError::ProofRepeated)
+        let life = life.max(Duration::from_secs(1));
+        let outcome = match quota {
+            None if self.cache.add_if_absent(&key, life).await? => ZitadelAddOutcome::Added,
+            None => ZitadelAddOutcome::Present,
+            Some(quota) => {
+                let hashed = ZitadelQuota {
+                    owner: Self::key("owner", &quota.owner),
+                    limit: quota.limit,
+                };
+                self.cache.add_within_limit(&key, life, &hashed).await?
+            }
+        };
+        match outcome {
+            ZitadelAddOutcome::Added => Ok(()),
+            ZitadelAddOutcome::Present => Err(ZitadelAuthError::ProofRepeated),
+            ZitadelAddOutcome::OverLimit => Err(ZitadelAuthError::ProofLimitReached),
         }
     }
 }

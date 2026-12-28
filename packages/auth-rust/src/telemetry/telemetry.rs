@@ -1,5 +1,5 @@
 use crate::failure::{Result, ZitadelAuthError, ZitadelErrorCode};
-use crate::port::ZitadelCache;
+use crate::port::{ZitadelAddOutcome, ZitadelCache, ZitadelQuota};
 use async_trait::async_trait;
 use bytes::Bytes;
 use std::future::Future;
@@ -167,6 +167,19 @@ impl ZitadelCache for CountingCache {
             proof_repeated(proof);
         }
         added
+    }
+
+    async fn add_within_limit(
+        &self,
+        key: &str,
+        life: Duration,
+        quota: &ZitadelQuota,
+    ) -> Result<ZitadelAddOutcome> {
+        let outcome = self.0.add_within_limit(key, life, quota).await;
+        if let (Some(("replay", proof)), Ok(ZitadelAddOutcome::Present)) = (kind(key), &outcome) {
+            proof_repeated(proof);
+        }
+        outcome
     }
 }
 

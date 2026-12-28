@@ -21,6 +21,19 @@ public class IdentifierTest
     }
 
     [Fact]
+    public void RefusesUserInfo()
+    {
+        foreach (var value in new[] { "https://user:s3cret@a.example", "https://user@a.example/x", "https://@a.example" })
+        {
+            var issuer = Assert.Throws<ZitadelAuthException>(() => ZitadelIssuer.From(value));
+            var resource = Assert.Throws<ZitadelAuthException>(() => ZitadelResourceUrl.From(value));
+            Assert.DoesNotContain("s3cret", issuer.ToString() + resource);
+        }
+        Assert.Equal("https://a.example/@x", ZitadelIssuer.From("https://a.example/@x").Value);
+        Assert.Equal("https://a.example/@x", ZitadelResourceUrl.From("https://a.example/@x").Value);
+    }
+
+    [Fact]
     public void StringsAndFromRoundTrip()
     {
         foreach (var (field, from) in new (string, Func<string, object>)[]

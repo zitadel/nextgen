@@ -74,6 +74,90 @@ mod memory_cache_refuses_when_full {
     }
 }
 
+mod memory_cache_limits_an_owner {
+    use super::*;
+
+    fn quota(owner: &str, limit: usize) -> ZitadelQuota {
+        ZitadelQuota {
+            owner: owner.to_owned(),
+            limit,
+        }
+    }
+
+    async fn add(
+        cache: &ZitadelMemoryCache,
+        key: &str,
+        life: Duration,
+        quota: &ZitadelQuota,
+    ) -> ZitadelAddOutcome {
+        cache.add_within_limit(key, life, quota).await.unwrap()
+    }
+
+    #[tokio::test]
+    async fn refuses_a_new_key_at_the_limit_and_still_finds_a_used_one() {
+        let (cache, _) = cache();
+        let alice = quota("alice", 2);
+        assert_eq!(
+            add(&cache, "a", MINUTE, &alice).await,
+            ZitadelAddOutcome::Added
+        );
+        assert_eq!(
+            add(&cache, "b", MINUTE, &alice).await,
+            ZitadelAddOutcome::Added
+        );
+        assert_eq!(
+            add(&cache, "c", MINUTE, &alice).await,
+            ZitadelAddOutcome::OverLimit
+        );
+        assert_eq!(
+            add(&cache, "a", MINUTE, &alice).await,
+            ZitadelAddOutcome::Present
+        );
+    }
+
+    #[tokio::test]
+    async fn does_not_limit_another_owner() {
+        let (cache, _) = cache();
+        add(&cache, "a", MINUTE, &quota("alice", 1)).await;
+        assert_eq!(
+            add(&cache, "b", MINUTE, &quota("bob", 1)).await,
+            ZitadelAddOutcome::Added
+        );
+    }
+
+    #[tokio::test]
+    async fn frees_room_as_keys_expire() {
+        let (cache, clock) = cache();
+        let alice = quota("alice", 2);
+        add(&cache, "a", SECOND, &alice).await;
+        add(&cache, "b", SECOND * 5, &alice).await;
+        clock.advance(SECOND);
+        assert_eq!(
+            add(&cache, "c", MINUTE, &alice).await,
+            ZitadelAddOutcome::Added
+        );
+        assert_eq!(
+            add(&cache, "d", MINUTE, &alice).await,
+            ZitadelAddOutcome::OverLimit
+        );
+        clock.advance(SECOND * 4);
+        assert_eq!(
+            add(&cache, "d", MINUTE, &alice).await,
+            ZitadelAddOutcome::Added
+        );
+    }
+
+    #[tokio::test]
+    async fn fails_closed_when_the_whole_cache_is_full() {
+        let (cache, _) = cache();
+        let cache = cache.max_entries(1);
+        let alice = quota("alice", 2);
+        add(&cache, "a", MINUTE, &alice).await;
+        let full = cache.add_within_limit("b", MINUTE, &alice).await;
+        assert_eq!(full.unwrap_err().code(), ZitadelErrorCode::StoreUnavailable);
+    }
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn memory_locker_runs_one_at_a_time() {
     let locker = ZitadelMemoryLocker::new(ZitadelTokioRuntime, ZitadelSystemClock);

@@ -103,9 +103,9 @@ pub use port::ZitadelReqwestClient;
 #[cfg(feature = "tokio")]
 pub use port::ZitadelTokioRuntime;
 pub use port::{
-    BoxError, ZitadelBody, ZitadelCache, ZitadelClock, ZitadelHttpClient, ZitadelLease,
-    ZitadelLocker, ZitadelMemoryCache, ZitadelMemoryLocker, ZitadelRandom, ZitadelRuntime,
-    ZitadelServices, ZitadelSystemClock, ZitadelSystemRandom,
+    BoxError, ZitadelAddOutcome, ZitadelBody, ZitadelCache, ZitadelClock, ZitadelHttpClient,
+    ZitadelLease, ZitadelLocker, ZitadelMemoryCache, ZitadelMemoryLocker, ZitadelQuota,
+    ZitadelRandom, ZitadelRuntime, ZitadelServices, ZitadelSystemClock, ZitadelSystemRandom,
 };
 pub use proof::{
     ZitadelDPoPChecker, ZitadelDPoPSender, ZitadelHttpSignatureChecker, ZitadelHttpSignatureSender,

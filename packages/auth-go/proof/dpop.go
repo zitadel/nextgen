@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"math"
 	"net/http"
 	"net/url"
@@ -20,6 +21,7 @@ import (
 	"go.zitadel.com/auth/internal/fail"
 	"go.zitadel.com/auth/internal/jwk"
 	"go.zitadel.com/auth/jose"
+	"go.zitadel.com/auth/port"
 )
 
 const (
@@ -31,7 +33,9 @@ const (
 	maxDPoPWindow = 5 * time.Minute
 	// maxDPoPProof bounds a proof. One with an RSA key of 4096 bits fits.
 	maxDPoPProof = 4 << 10
-	noncePurpose = "dpop-nonce"
+	// defaultProofsPerUser is the limit of unexpired proofs of one owner.
+	defaultProofsPerUser = 5000
+	noncePurpose         = "dpop-nonce"
 	// The error names of RFC 9449.
 	dpopInvalidProof = "invalid_dpop_proof"
 	dpopInvalidToken = "invalid_token"
@@ -176,6 +180,7 @@ type ZitadelDPoPChecker struct {
 	window      time.Duration
 	nonce       *credential.ZitadelSealer
 	allowBearer bool
+	maxProofs   int
 }
 
 // ZitadelDPoPOption changes a DPoP checker.
@@ -205,19 +210,29 @@ func WithAllowBearer() ZitadelDPoPOption {
 	return func(c *ZitadelDPoPChecker) { c.allowBearer = true }
 }
 
+// WithMaxProofsPerUser sets the most unexpired proofs that one user and client
+// can hold, by the sub and client_id of the token. A token without sub counts
+// against its key. The default is 5000, and the least is 1.
+func WithMaxProofsPerUser(n int) ZitadelDPoPOption {
+	return func(c *ZitadelDPoPChecker) { c.maxProofs = n }
+}
+
 // NewDPoPChecker needs a replay guard, which several servers must share, and
 // the clock.
 func NewDPoPChecker(replay ZitadelReplayGuard, clock func() time.Time, opts ...ZitadelDPoPOption) (*ZitadelDPoPChecker, error) {
 	if replay.cache == nil || clock == nil {
 		return nil, fail.ConfigInvalid("replayGuard")
 	}
-	c := &ZitadelDPoPChecker{replay: replay, clock: clock, window: maxDPoPWindow,
+	c := &ZitadelDPoPChecker{replay: replay, clock: clock, window: maxDPoPWindow, maxProofs: defaultProofsPerUser,
 		algorithms: []string{jose.RS256, jose.PS256, jose.ES256, jose.ES384, jose.EdDSA}}
 	for _, o := range opts {
 		o(c)
 	}
 	if c.window <= 0 || c.window > maxDPoPWindow {
 		return nil, fail.ConfigInvalid("window")
+	}
+	if c.maxProofs < 1 {
+		return nil, fail.ConfigInvalid("maxProofsPerUser")
 	}
 	if c.nonce != nil && c.nonce.IsZero() {
 		return nil, fail.ConfigInvalid("nonce")
@@ -244,6 +259,66 @@ func (c *ZitadelDPoPChecker) Algorithms() []string { return slices.Clone(c.algor
 
 // AllowBearer reports that tokens bound to no key pass with Bearer.
 func (c *ZitadelDPoPChecker) AllowBearer() bool { return c.allowBearer }
+
+// MaxProofsPerUser is the most unexpired proofs that one user and client can
+// hold.
+func (c *ZitadelDPoPChecker) MaxProofsPerUser() int { return c.maxProofs }
+
+// proofOwner is the owner of a proof: one user and client, as compact JSON. A
+// token without sub counts against its key, so that such tokens do not share
+// one limit.
+func proofOwner(claims jose.ZitadelClaims, thumbprint string) string {
+	kind, user := "sub", ""
+	if sub, _ := claims["sub"].(string); sub != "" {
+		user = sub
+	} else {
+		kind, user = "jkt", thumbprint
+	}
+	var out strings.Builder
+	out.WriteString("[")
+	writeJSONString(&out, kind)
+	out.WriteString(",")
+	writeJSONString(&out, user)
+	out.WriteString(",")
+	if client, ok := claims["client_id"].(string); ok {
+		writeJSONString(&out, client)
+	} else {
+		out.WriteString("null")
+	}
+	out.WriteString("]")
+	return out.String()
+}
+
+// writeJSONString writes a string as JSON.stringify does. encoding/json also
+// escapes U+2028 and U+2029, so the owner would differ between the libraries.
+func writeJSONString(out *strings.Builder, value string) {
+	out.WriteByte('"')
+	for _, r := range value {
+		switch r {
+		case '"':
+			out.WriteString(`\"`)
+		case '\\':
+			out.WriteString(`\\`)
+		case '\b':
+			out.WriteString(`\b`)
+		case '\f':
+			out.WriteString(`\f`)
+		case '\n':
+			out.WriteString(`\n`)
+		case '\r':
+			out.WriteString(`\r`)
+		case '\t':
+			out.WriteString(`\t`)
+		default:
+			if r < 0x20 {
+				fmt.Fprintf(out, `\u%04x`, r)
+				continue
+			}
+			out.WriteRune(r)
+		}
+	}
+	out.WriteByte('"')
+}
 
 // refuseDPoP is a refusal with the error name that the challenge tells.
 func refuseDPoP(code failure.ZitadelErrorCode, name string) error {
@@ -339,7 +414,8 @@ func (c *ZitadelDPoPChecker) Check(r *http.Request, claims jose.ZitadelClaims) (
 	// Last, so that only a proof that holds is used up. The entry must outlive
 	// the last moment at which the proof is fresh.
 	ttl := time.Duration((iat-seconds)*float64(time.Second)) + c.window + time.Second
-	first, err := c.replay.First(r.Context(), "dpop", thumbprint+"."+id, ttl)
+	first, err := c.replay.First(r.Context(), "dpop", thumbprint+"."+id, ttl,
+		port.ZitadelQuota{Owner: proofOwner(claims, thumbprint), Limit: c.maxProofs})
 	if err != nil {
 		return nil, err
 	}

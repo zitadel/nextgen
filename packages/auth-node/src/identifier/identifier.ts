@@ -93,6 +93,13 @@ export function isLoopback(hostname: string): boolean {
 }
 
 /**
+ * Whether an address carries a user name or a password, also an empty one.
+ */
+function hasUserInfo(value: string, url: URL): boolean {
+  return url.username !== "" || url.password !== "" || /^[^/]*\/\/[^/?#]*@/.test(value);
+}
+
+/**
  * The address of the Zitadel instance.
  * The text stays exactly as written, so no slash is added or removed.
  */
@@ -113,7 +120,14 @@ export const ZitadelIssuer: { readonly from: (value: string) => ZitadelIssuer } 
     const url = URL.canParse(value) ? new URL(value) : undefined;
     const secure =
       url?.protocol === "https:" || (url?.protocol === "http:" && loopback.has(url.hostname));
-    if (!secure || value.trim() !== value || value.includes("#") || value.includes("?")) {
+    if (
+      url === undefined ||
+      !secure ||
+      hasUserInfo(value, url) ||
+      value.trim() !== value ||
+      value.includes("#") ||
+      value.includes("?")
+    ) {
       throw new ZitadelAuthError("config_invalid", { field: "issuer" });
     }
     return value as ZitadelIssuer;
@@ -209,6 +223,7 @@ export const ZitadelResourceUrl: { readonly from: (value: string) => ZitadelReso
       if (
         url === undefined ||
         !secure ||
+        hasUserInfo(value, url) ||
         value.trim() !== value ||
         value.includes("#") ||
         value.includes("?")

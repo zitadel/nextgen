@@ -31,7 +31,7 @@ use crate::logout::ZitadelLogoutReceiver;
 #[cfg(feature = "mcp")]
 use crate::metadata::ZitadelServerMetadata;
 use crate::permission::{ZitadelDecider, ZitadelQuestion};
-use crate::port::{ZitadelCache, ZitadelClock, ZitadelLocker};
+use crate::port::{ZitadelAddOutcome, ZitadelCache, ZitadelClock, ZitadelLocker, ZitadelQuota};
 use crate::proof::{ZitadelProofChecker, ZitadelProofSender};
 use crate::session::{
     ZitadelSessionIndex, ZitadelUserSession, ZitadelUserSessionRecord, ZitadelUserSessionSource,
@@ -80,6 +80,84 @@ pub async fn test_cache(cache: Arc<dyn ZitadelCache>) {
         added += usize::from(add.await.expect("holds").expect("holds"));
     }
     assert_eq!(added, 1, "one of 1000 parallel adds wins");
+
+    adds_exactly_the_limit_of_100_parallel_keys_of_one_owner(&cache).await;
+    finds_a_present_key_at_the_limit_and_keeps_other_owners_free(cache.as_ref()).await;
+    does_not_count_an_expired_key(cache.as_ref()).await;
+}
+
+fn quota(name: &str, limit: usize) -> ZitadelQuota {
+    ZitadelQuota {
+        owner: unique(name),
+        limit,
+    }
+}
+
+async fn within(
+    cache: &dyn ZitadelCache,
+    key: &str,
+    life: Duration,
+    quota: &ZitadelQuota,
+) -> ZitadelAddOutcome {
+    cache
+        .add_within_limit(key, life, quota)
+        .await
+        .expect("holds")
+}
+
+async fn adds_exactly_the_limit_of_100_parallel_keys_of_one_owner(cache: &Arc<dyn ZitadelCache>) {
+    let owner = quota("owner", 10);
+    let adds: Vec<_> = (0..100)
+        .map(|_| {
+            let (cache, key, owner) = (Arc::clone(cache), unique("key"), owner.clone());
+            tokio::spawn(async move {
+                within(cache.as_ref(), &key, Duration::from_mins(1), &owner).await
+            })
+        })
+        .collect();
+    let mut outcomes = Vec::new();
+    for add in adds {
+        outcomes.push(add.await.expect("holds"));
+    }
+    let count = |wanted| outcomes.iter().filter(|one| **one == wanted).count();
+    assert_eq!(count(ZitadelAddOutcome::Added), 10, "not exactly the limit");
+    assert_eq!(
+        count(ZitadelAddOutcome::OverLimit),
+        90,
+        "not over the limit"
+    );
+}
+
+async fn finds_a_present_key_at_the_limit_and_keeps_other_owners_free(cache: &dyn ZitadelCache) {
+    let (key, owner, other) = (unique("key"), quota("owner", 1), quota("other", 1));
+    let minute = Duration::from_mins(1);
+    let first = within(cache, &key, minute, &owner).await;
+    assert_eq!(first, ZitadelAddOutcome::Added, "not added");
+    let again = within(cache, &key, minute, &owner).await;
+    assert_eq!(again, ZitadelAddOutcome::Present, "a repeat is not found");
+    let more = within(cache, &unique("key"), minute, &owner).await;
+    assert_eq!(
+        more,
+        ZitadelAddOutcome::OverLimit,
+        "the limit does not hold"
+    );
+    let kept = within(cache, &key, minute, &owner).await;
+    assert_eq!(kept, ZitadelAddOutcome::Present, "a used key was removed");
+    let another = within(cache, &unique("key"), minute, &other).await;
+    assert_eq!(
+        another,
+        ZitadelAddOutcome::Added,
+        "another owner is refused"
+    );
+}
+
+async fn does_not_count_an_expired_key(cache: &dyn ZitadelCache) {
+    let owner = quota("owner", 1);
+    let second = Duration::from_secs(1);
+    within(cache, &unique("key"), second, &owner).await;
+    tokio::time::sleep(Duration::from_millis(1100)).await;
+    let next = within(cache, &unique("key"), second, &owner).await;
+    assert_eq!(next, ZitadelAddOutcome::Added, "no room");
 }
 
 /// The contract of [`ZitadelClock`]: the time never goes back.

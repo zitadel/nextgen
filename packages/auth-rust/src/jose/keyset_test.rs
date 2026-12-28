@@ -438,6 +438,14 @@ impl crate::port::ZitadelCache for Stuck {
     async fn add_if_absent(&self, _: &str, _: Duration) -> Result<bool> {
         Ok(true)
     }
+    async fn add_within_limit(
+        &self,
+        _: &str,
+        _: Duration,
+        _: &crate::port::ZitadelQuota,
+    ) -> Result<crate::port::ZitadelAddOutcome> {
+        Ok(crate::port::ZitadelAddOutcome::Added)
+    }
 }
 
 #[async_trait::async_trait]
@@ -449,6 +457,14 @@ impl crate::port::ZitadelCache for Down {
         Err(ZitadelAuthError::unavailable())
     }
     async fn add_if_absent(&self, _: &str, _: Duration) -> Result<bool> {
+        Err(ZitadelAuthError::unavailable())
+    }
+    async fn add_within_limit(
+        &self,
+        _: &str,
+        _: Duration,
+        _: &crate::port::ZitadelQuota,
+    ) -> Result<crate::port::ZitadelAddOutcome> {
         Err(ZitadelAuthError::unavailable())
     }
 }
