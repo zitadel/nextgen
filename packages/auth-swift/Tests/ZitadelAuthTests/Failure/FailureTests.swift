@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 
 @testable import ZitadelAuth
@@ -36,4 +37,87 @@ import Testing
             #expect(found.maxAgeSeconds == want.maxAgeSeconds, "\(one.text())")
         }
     }
+}
+
+@Test func ErrorMatchesCodeAndCause() {
+    struct Cause: Error {}
+    let error = ZitadelAuthError(.configInvalid, field: "issuer", cause: Cause())
+    #expect(error.field == "issuer" && error.cause is Cause)
+    #expect(error.description == "config_invalid (issuer)" && !error.temporary)
+    #expect(ZitadelAuthError.matches(error) && ZitadelAuthError.matches(error, .configInvalid))
+    #expect(!ZitadelAuthError.matches(error, .tokenExpired) && !ZitadelAuthError.matches(Cause()))
+}
+
+@Test func ErrorMessageHidesServerDescription() {
+    let error = ZitadelAuthError(.serverRefused, serverDescription: "s3cret")
+    #expect(!"\(error) \(error.localizedDescription)".contains("s3cret"))
+}
+
+@Test func Codes() {
+    #expect(ZitadelErrorCode.allCases.count == 20)
+    for code in [ZitadelErrorCode.credentialFailed, .serverUnavailable, .storeUnavailable, .tryAgain] {
+        #expect(ZitadelAuthError(code).temporary)
+    }
+    let expected: [(ZitadelErrorCode, Int, Bool)] = [
+        (.callbackInvalid, 400, false), (.tokenExpired, 401, false), (.permissionMissing, 403, false),
+        (.configInvalid, 500, false), (.serverRefused, 502, false), (.tryAgain, 503, true),
+        (.storeUnavailable, 503, true),
+    ]
+    for (code, status, temporary) in expected {
+        let error = ZitadelAuthError(code)
+        #expect(error.httpStatus == status && error.temporary == temporary, "\(code)")
+    }
+}
+
+@Test func CodeOf() {
+    struct Other: Error {}
+    let error: any Error = ZitadelAuthError(.loginRefused)
+    #expect((error as? ZitadelAuthError)?.code == .loginRefused)
+    #expect(!ZitadelAuthError.matches(Other()))
+}
+
+@Test func ProblemWrite() throws {
+    let response = try ZitadelProblem(title: "Closed", status: 409).response()
+    #expect(response.status == 409)
+    #expect(response.headers["content-type"] == "application/problem+json")
+    #expect(try ZitadelJSON.parse(response.body).object?.count == 2)
+    for status in [200, 600] {
+        #expect(throws: ZitadelAuthError.self) { _ = try ZitadelProblem(title: "x", status: status) }
+    }
+    var extensions = ZitadelJSONObject()
+    extensions["status"] = ZitadelJSON(200)
+    extensions["order"] = .string("1")
+    let body = try ZitadelJSON.parse(try ZitadelProblem(title: "Closed", status: 409, extensions: extensions).response().body)
+    #expect(canonical(body) == canonical(try ZitadelJSON.parse(#"{"title":"Closed","status":409,"order":"1"}"#)))
+}
+
+@Test func ChallengeRoundTrip() {
+    let made = ZitadelChallenge(realm: #"x "y""#, error: "insufficient_scope", scope: ["a"])
+    #expect(ZitadelChallenge.parse(made.description) == made)
+    let all = ZitadelChallenge(
+        error: "insufficient_user_authentication", errorDescription: #"say "hi""#, scope: ["a", "b"],
+        acrValues: ["mfa"], maxAgeSeconds: 300, resourceMetadata: "https://x/.well-known/oauth-protected-resource")
+    #expect(ZitadelChallenge.parse(["Basic x", all.description]) == all)
+}
+
+@Test func ChallengeCannotInjectHeaderLines() {
+    #expect(ZitadelChallenge(error: "a\r\nb").description == #"Bearer error="ab""#)
+    #expect(!ZitadelChallenge(realm: "a\r\nX: y").description.contains { $0.isNewline })
+}
+
+@Test func ParseChallengeWithoutBearer() {
+    #expect(ZitadelChallenge.parse("DPoP max_age=60")?.maxAgeSeconds == 60)
+    #expect(ZitadelChallenge.parse(["Basic x", "Bearer"])?.description == "Bearer")
+    #expect(ZitadelChallenge.parse("Basic x") == nil)
+    for header in ["Bearer " + String(repeating: "-", count: 200_000), "Bearer " + String(repeating: "a=\"\\", count: 50_000)] {
+        let start = Date()
+        #expect(ZitadelChallenge.parse(header)?.error == nil)
+        #expect(Date().timeIntervalSince(start) < 2)
+    }
+}
+
+@Test func ADPoPChallengeNamesTheAlgorithms() {
+    let challenge = ZitadelChallenge(scheme: "DPoP", resourceMetadata: "https://a.example/m", algs: ["ES256", "EdDSA"])
+    #expect(challenge.description == #"DPoP resource_metadata="https://a.example/m", algs="ES256 EdDSA""#)
+    #expect(ZitadelChallenge.parse([challenge.description])?.algs == ["ES256", "EdDSA"])
 }
