@@ -100,6 +100,17 @@ func TestCreateProjectForAPerson(t *testing.T) {
 		assert.Contains(t, answer, `"link_target":"https://app.example.com/sign-in"`)
 	})
 
+	t.Run("a person's token: a link target on another origin is refused", func(t *testing.T) {
+		t.Parallel()
+		session, _ := personWithPersonalTeam(t)
+		token := harness.AccessToken(t, session, helpers.APIAudience, "project.write")
+
+		status, answer := bearerCall(t, token, http.MethodPost, "/projects", `{"name":"`+helpers.ProjectName()+
+			`","origins":[{"pattern":"https://app.example.com","kind":"primary"}],"link_target":"https://other.example.com/sign-in","seed_defaults":false}`)
+		require.Equal(t, http.StatusBadRequest, status, answer)
+		assert.Equal(t, "proj.link_target_invalid", errorCode([]byte(answer)))
+	})
+
 	t.Run("a person's token without project.write is refused, not taken as no credential", func(t *testing.T) {
 		t.Parallel()
 		session, _ := personWithPersonalTeam(t)
