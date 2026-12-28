@@ -81,7 +81,9 @@ final readonly class ZitadelCookieSession implements ZitadelUserSessionSourceInt
             }
             $cookies[] = $this->cookie($this->name, '', 0);
         }
-        for ($i = $used + 1; $i <= $session->chunks; $i++) {
+        // A new login cannot know what an earlier one left in the browser, so it clears all.
+        $last = $session->stored ? $session->chunks : self::CHUNKS;
+        for ($i = $used + 1; $i <= $last; $i++) {
             $cookies[] = $this->cookie($this->name . '.' . $i, '', 0);
         }
 
@@ -92,7 +94,8 @@ final readonly class ZitadelCookieSession implements ZitadelUserSessionSourceInt
     public function end(ZitadelUserSession $session): array
     {
         $cookies = [$this->cookie($this->name, '', 0)];
-        for ($i = 1; $i <= $session->chunks; $i++) {
+        // Every part, so that a part of an earlier login cannot come back.
+        for ($i = 1; $i <= self::CHUNKS; $i++) {
             $cookies[] = $this->cookie($this->name . '.' . $i, '', 0);
         }
 

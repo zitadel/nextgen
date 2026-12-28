@@ -148,16 +148,23 @@ func (c *ZitadelCookieSession) Save(_ context.Context, s ZitadelUserSession) ([]
 		}
 		out = append(out, c.names.cookie(c.names.name, "", -1))
 	}
-	for i := used + 1; i <= s.chunks; i++ {
+	// A new login cannot know what an earlier one left in the browser, so it
+	// clears all.
+	last := s.chunks
+	if !s.stored {
+		last = maxChunks
+	}
+	for i := used + 1; i <= last; i++ {
 		out = append(out, c.names.cookie(c.names.name+"."+strconv.Itoa(i), "", -1))
 	}
 	return out, nil
 }
 
 // End clears the cookie and its chunks.
-func (c *ZitadelCookieSession) End(_ context.Context, s ZitadelUserSession) ([]*http.Cookie, error) {
+func (c *ZitadelCookieSession) End(_ context.Context, _ ZitadelUserSession) ([]*http.Cookie, error) {
 	out := []*http.Cookie{c.names.cookie(c.names.name, "", -1)}
-	for i := 1; i <= s.chunks; i++ {
+	// Every part, so that a part of an earlier login cannot come back.
+	for i := 1; i <= maxChunks; i++ {
 		out = append(out, c.names.cookie(c.names.name+"."+strconv.Itoa(i), "", -1))
 	}
 	return out, nil

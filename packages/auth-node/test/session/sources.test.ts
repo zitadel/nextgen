@@ -71,6 +71,14 @@ describe("CookieChunksAndLimit", () => {
     expect(small.filter((one) => one.includes("Max-Age=0"))).toHaveLength(3);
   });
 
+  it("clears the parts of an earlier login", async () => {
+    const { clock, source } = cookieSource();
+    const login = await source.save(user(clock, { claims: {} }));
+    expect(login.filter((one) => /session\.\d=;/.test(one))).toHaveLength(9);
+    const loaded = (await source.load(request(login))) as ZitadelUserSession;
+    await expect(source.end(loaded)).resolves.toHaveLength(10);
+  });
+
   it("refuses a session that is too large", async () => {
     const { clock, source } = cookieSource();
     const huge = user(clock, { claims: { big: "x".repeat(40_000) } });

@@ -171,7 +171,7 @@ export class ZitadelCookieSession implements ZitadelUserSessionSource {
     if (session === undefined || ended(session, this.#lifetime, this.#clock.now())) {
       return undefined;
     }
-    storageOf(session).chunks = chunks;
+    Object.assign(storageOf(session), { chunks, stored: true });
     return session;
   }
 
@@ -198,18 +198,21 @@ export class ZitadelCookieSession implements ZitadelUserSessionSource {
       }
       out.push(setCookie(name, "", 0, this.#secure));
     }
-    for (let index = used + 1; index <= old; index++) {
+    // A new login cannot know what an earlier one left in the browser, so it clears all.
+    const last = storageOf(session).stored ? old : maxChunks;
+    for (let index = used + 1; index <= last; index++) {
       out.push(setCookie(`${name}.${index}`, "", 0, this.#secure));
     }
     storageOf(session).chunks = used;
     return out;
   }
 
-  async end(session: ZitadelUserSession, options?: ZitadelCallOptions): Promise<readonly string[]> {
+  async end(_: ZitadelUserSession, options?: ZitadelCallOptions): Promise<readonly string[]> {
     options?.signal?.throwIfAborted();
     const name = cookieName(sessionName, this.#secure);
     const out = [setCookie(name, "", 0, this.#secure)];
-    for (let index = 1; index <= storageOf(session).chunks; index++) {
+    // Every part, so that a part of an earlier login cannot come back.
+    for (let index = 1; index <= maxChunks; index++) {
       out.push(setCookie(`${name}.${index}`, "", 0, this.#secure));
     }
     return out;

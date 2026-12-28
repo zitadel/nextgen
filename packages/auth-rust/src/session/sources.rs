@@ -142,6 +142,7 @@ impl ZitadelUserSessionSource for ZitadelCookieSession {
         let now = self.services.unix_now();
         session.checked_at = now;
         session.chunks = chunks;
+        session.stored = true;
         Ok((!session.ended(self.lifetime, now)).then_some(session))
     }
 
@@ -150,9 +151,15 @@ impl ZitadelUserSessionSource for ZitadelCookieSession {
         let value = self.sealer.seal(PURPOSE, &plain)?;
         let age = session.remaining(self.lifetime, self.services.unix_now());
         let name = self.cookies.name(SESSION_COOKIE);
+        // A new login cannot know what an earlier one left in the browser, so it clears all.
+        let last = if session.stored {
+            session.chunks
+        } else {
+            CHUNKS
+        };
         if value.len() <= CHUNK {
             let mut out = vec![self.cookies.set(name, &value, age)?];
-            out.extend(self.clear_chunks(1, session.chunks)?);
+            out.extend(self.clear_chunks(1, last)?);
             return Ok(out);
         }
         if value.len() > CHUNK * CHUNKS {
@@ -169,13 +176,14 @@ impl ZitadelUserSessionSource for ZitadelCookieSession {
         }
         let used = out.len();
         out.push(self.cookies.clear(name)?);
-        out.extend(self.clear_chunks(used + 1, session.chunks)?);
+        out.extend(self.clear_chunks(used + 1, last)?);
         Ok(out)
     }
 
-    async fn end(&self, session: ZitadelUserSession) -> Result<Vec<HeaderValue>> {
+    async fn end(&self, _: ZitadelUserSession) -> Result<Vec<HeaderValue>> {
         let mut out = vec![self.cookies.clear(self.cookies.name(SESSION_COOKIE))?];
-        out.extend(self.clear_chunks(1, session.chunks)?);
+        // Every part, so that a part of an earlier login cannot come back.
+        out.extend(self.clear_chunks(1, CHUNKS)?);
         Ok(out)
     }
 }

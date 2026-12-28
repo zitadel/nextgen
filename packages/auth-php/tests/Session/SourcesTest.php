@@ -50,8 +50,10 @@ final class SourcesTest extends SessionTestCase
             $api = new ZitadelResourceUrl('https://api.test');
             $login = $t->session();
             $cookies = $source->save($login->withResource($api, new ZitadelProjectId('287456'))->withResourceTokens($api, $login->tokens));
-            self::assertCount(1, $cookies);
+            // The cookie, and the nine parts that an earlier login may have left.
+            self::assertCount(10, $cookies);
             self::assertSame(self::NAME, $cookies[0]->name);
+            self::assertSame(array_fill(0, 9, ''), array_map(static fn(ZitadelCookie $c): string => $c->value, array_slice($cookies, 1)));
             self::assertStringNotContainsString('access-old', $cookies[0]->value);
         }];
         yield 'its attributes' => [static function (self $t): void {

@@ -68,7 +68,8 @@ func TestCookieChunksAndLimit(t *testing.T) {
 		t.Fatal("chunks not joined")
 	}
 	cleared, _ := c.End(t.Context(), s)
-	if len(cleared) != len(cookies) {
+	// The cookie and every part, also parts of an earlier login.
+	if len(cleared) != 10 {
 		t.Fatal(len(cleared))
 	}
 	big.Claims["x"] = strings.Repeat("a", 40_000)
