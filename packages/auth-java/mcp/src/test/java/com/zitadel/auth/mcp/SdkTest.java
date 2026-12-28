@@ -85,7 +85,7 @@ class SdkTest {
         context.addServletMappingDecoded("/.well-known/oauth-protected-resource/mcp", "mcp");
         tomcat.start();
         ZitadelMcpClient client = new ZitadelMcpClient(auth,
-                new ZitadelMcpClient.Options().allowedServers(java.net.URI.create(url)));
+                new ZitadelMcpClient.Options().appClientServers("http://localhost:" + port));
         try (var sdk = McpClient.sync(ZitadelMcpHttpClient.serviceTransport(client, ZitadelResourceUrl.of(url)))
                 .build()) {
             sdk.initialize();

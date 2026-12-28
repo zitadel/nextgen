@@ -92,7 +92,15 @@ public final class ZitadelGuards {
 
     private ZitadelGuard permission(ZitadelSubject subject, ZitadelRejectOptions options, ZitadelObjectRef object,
             ZitadelTeamId team) {
-        ZitadelGuard first = options != null && options.api() ? reject(options) : login();
+        boolean api = options != null && options.api();
+        // A login guard sends no problem details and checks no proof address.
+        if (!api && options != null && options.problemDetails()) {
+            throw com.zitadel.auth.failure.ZitadelAuthException.config("problemDetails");
+        }
+        if (!api && options != null && options.proofAddress() != null) {
+            throw com.zitadel.auth.failure.ZitadelAuthException.config("proofAddress");
+        }
+        ZitadelGuard first = api ? reject(options) : login();
         return new ZitadelPermissionGuard(first, parts.permissions(), subject, object, team);
     }
 

@@ -650,7 +650,7 @@ public final class ZitadelMcpEndpoint {
     }
 
     private static ZitadelHttpResponse unavailable(ZitadelErrorCode code) {
-        return ZitadelRefuse.of(503, code, List.of(), Map.of("retry-after", "1"), false, null).toResponse();
+        return ZitadelRefuse.of(503, code, List.of(), Map.of("retry-after", "5"), false, null).toResponse();
     }
 
     private ZitadelHttpResponse checkProofs(ZitadelHttpRequest request, String scheme, ZitadelPrincipal principal,

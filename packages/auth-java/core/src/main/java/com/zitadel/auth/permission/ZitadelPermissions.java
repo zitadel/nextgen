@@ -25,6 +25,11 @@ public final class ZitadelPermissions implements ZitadelDecider {
         return find(kind) != null;
     }
 
+    /** False if the decider of this kind ignores the team of a question. */
+    public boolean readsTeam(String kind) {
+        return !(find(kind) instanceof ZitadelScopeDecider);
+    }
+
     @Override
     public Set<String> answers() {
         return Set.of("role", "scope", "action");

@@ -61,9 +61,12 @@ public final class ZitadelMcpClient {
         private List<ZitadelScope> serverScopes;
         private List<ZitadelIssuer> allowedIssuers;
         private int maxStepUps = 2;
-        private List<URI> allowedServers = List.of();
+        private Set<String> appClientServers = Set.of();
 
-        /** Tried in this order. Default: the client ID of the application at its own issuer. */
+        /**
+         * Tried in this order. Default: the client ID of the application at its own issuer, for the servers of
+         * {@code appClientServers} only.
+         */
         public Options registrations(ZitadelRegistration... value) { registrations = List.of(value); return this; }
         public Options store(ZitadelTokenStore value) { store = value; return this; }
         public Options redirectUrl(String value) { redirectUrl = value; return this; }
@@ -74,10 +77,15 @@ public final class ZitadelMcpClient {
         /** Default: every https issuer with a public address. */
         public Options allowedIssuers(List<ZitadelIssuer> value) { allowedIssuers = value; return this; }
         /**
-         * The MCP servers for which the application's own client secret or key may be used. Without one, a
-         * confidential application refuses the server.
+         * The origins of the MCP servers, such as {@code https://mcp.example.com}, that get the client ID and
+         * credential of the application. {@code http} is accepted on the own machine only. Default: none. It does
+         * not apply to {@code registrations}.
          */
-        public Options allowedServers(URI... value) { allowedServers = List.of(value); return this; }
+        public Options appClientServers(String... value) {
+            appClientServers = java.util.Arrays.stream(value).map(ZitadelMcpClient::serverOrigin)
+                    .collect(java.util.stream.Collectors.toUnmodifiableSet());
+            return this;
+        }
         /** New logins after {@code insufficient_scope}. */
         public Options maxStepUps(int value) { maxStepUps = value; return this; }
     }
@@ -196,7 +204,7 @@ public final class ZitadelMcpClient {
         if (owner == null || owner.isEmpty()) {
             throw ZitadelAuthException.config("owner");
         }
-        allowCredential(address(server.value()));
+        address(server.value());
         if (grant(server.value(), owner) == null) {
             login(server.value(), owner, probe(server.value()), null, null);
         }
@@ -206,7 +214,6 @@ public final class ZitadelMcpClient {
     /** A transport with a token without a user, from the client credentials grant. */
     public ZitadelHttp connectService(ZitadelResourceUrl server) {
         URI address = address(server.value());
-        allowCredential(address);
         // The server and its login server are read now, so that a wrong address fails here.
         resource(server.value(), probe(server.value()));
         String[] held = new String[1];
@@ -221,7 +228,7 @@ public final class ZitadelMcpClient {
                 List<ZitadelScope> scopes = new ArrayList<>(
                         fromServer(found.scopes()).stream().map(ZitadelScope::of).toList());
                 scopes.addAll(options.scopes);
-                ZitadelTokenSet set = tokenClient(found.issuer()).tokens()
+                ZitadelTokenSet set = tokenClient(found.issuer(), server.value()).tokens()
                         .request(new ZitadelServiceGrant(scopes, List.of(server)));
                 held[0] = set.accessToken().reveal();
                 until[0] = set.expiresAt() == null ? 0 : set.expiresAt().getEpochSecond();
@@ -253,13 +260,18 @@ public final class ZitadelMcpClient {
         return header == null ? null : ZitadelChallenge.parse(header);
     }
 
-    private void allowCredential(URI server) {
-        boolean secret = options.registrations == null
-                && (auth.config().clientSecret() != null || auth.options().credential() != null);
-        if (secret && options.allowedServers.stream()
-                .noneMatch(one -> Urls.origin(one).equals(Urls.origin(server)))) {
-            throw ZitadelAuthException.config("allowedServers");
+    // The origin of an entry of appClientServers, which names nothing but a server.
+    private static String serverOrigin(String entry) {
+        URI url = Urls.parse(entry);
+        boolean local = url != null && url.getHost() != null
+                && List.of("localhost", "127.0.0.1", "[::1]").contains(url.getHost().toLowerCase(Locale.ROOT));
+        if (url == null || url.getHost() == null
+                || !("https".equalsIgnoreCase(url.getScheme()) || ("http".equalsIgnoreCase(url.getScheme()) && local))
+                || !(url.getRawPath() == null || url.getRawPath().isEmpty() || url.getRawPath().equals("/"))
+                || url.getRawUserInfo() != null || entry.matches("(?s).*[?#*].*")) {
+            throw ZitadelAuthException.config("appClientServers");
         }
+        return Urls.origin(url).toLowerCase(Locale.ROOT);
     }
 
     private URI address(String server) {
@@ -305,7 +317,7 @@ public final class ZitadelMcpClient {
             throw new ZitadelAuthException(ZitadelErrorCode.CALLBACK_INVALID);
         }
         ZitadelResourceUrl server = ZitadelResourceUrl.of(attempt.server());
-        Client client = tokenClient(attempt.issuer());
+        Client client = tokenClient(attempt.issuer(), attempt.server());
         // A code goes only to the client that asked for it.
         if (!client.clientId().equals(attempt.clientId())) {
             throw new ZitadelAuthException(ZitadelErrorCode.CALLBACK_INVALID);
@@ -368,8 +380,11 @@ public final class ZitadelMcpClient {
         throw new ZitadelAuthException(ZitadelErrorCode.SERVER_REFUSED);
     }
 
-    private ZitadelRegisteredClient client(Discovered found) {
-        for (ZitadelRegistration registration : registrations) {
+    private ZitadelRegisteredClient client(Discovered found, String server) {
+        // The own client is only for a server that the developer listed.
+        boolean applies = options.registrations != null || options.appClientServers
+                .contains(Urls.origin(URI.create(server)).toLowerCase(Locale.ROOT));
+        for (ZitadelRegistration registration : applies ? registrations : List.<ZitadelRegistration>of()) {
             ZitadelRegisteredClient client = registration.client(found.metadata());
             if (client != null) {
                 return client;
@@ -378,9 +393,9 @@ public final class ZitadelMcpClient {
         throw new ZitadelAuthException(ZitadelErrorCode.SERVER_REFUSED);
     }
 
-    private Client tokenClient(String issuer) {
+    private Client tokenClient(String issuer, String server) {
         Discovered found = discover(issuer);
-        ZitadelRegisteredClient client = client(found);
+        ZitadelRegisteredClient client = client(found, server);
         return new Client(client.clientId().value(), new ZitadelTokenClient(found::metadata, client.credential(),
                 services, client.clientId()));
     }
@@ -446,7 +461,7 @@ public final class ZitadelMcpClient {
         if (found.metadata().authorizationEndpoint() == null) {
             throw new ZitadelAuthException(ZitadelErrorCode.SERVER_REFUSED);
         }
-        String clientId = client(found).clientId().value();
+        String clientId = client(found, server).clientId().value();
         List<String> asked = challenge != null && challenge.scope() != null ? challenge.scope() : resource.scopes();
         Set<String> scopes = new LinkedHashSet<>();
         // Stored scopes are filtered too: an older grant can hold any.
@@ -545,7 +560,7 @@ public final class ZitadelMcpClient {
                 return null;
             }
             try {
-                Client client = tokenClient(current.issuer());
+                Client client = tokenClient(current.issuer(), server.value());
                 // A refresh token goes only to the client that got it.
                 if (!client.clientId().equals(current.clientId())) {
                     return null;

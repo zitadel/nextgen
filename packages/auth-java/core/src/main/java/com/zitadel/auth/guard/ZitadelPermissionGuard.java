@@ -22,8 +22,14 @@ public final class ZitadelPermissionGuard extends ZitadelChained {
     public ZitadelPermissionGuard(ZitadelGuard first, ZitadelPermissions permissions, ZitadelSubject subject,
             ZitadelObjectRef object, ZitadelTeamId team) {
         super(first);
-        if (!permissions.canAnswer(subject.kind()) || (object != null && !subject.kind().equals("action"))) {
+        if (!permissions.canAnswer(subject.kind())) {
             throw ZitadelAuthException.config("decider");
+        }
+        if (object != null && !subject.kind().equals("action")) {
+            throw ZitadelAuthException.config("object");
+        }
+        if (team != null && !permissions.readsTeam(subject.kind())) {
+            throw ZitadelAuthException.config("team");
         }
         this.permissions = permissions;
         this.subject = subject;

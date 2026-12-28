@@ -318,16 +318,33 @@ public final class ZitadelAuth {
         return new ZitadelProtectedResource(address, config.issuer(), tokenVerifier, values);
     }
 
-    public ZitadelAnswer can(ZitadelPrincipal principal, ZitadelSubject subject) {
-        return can(principal, subject, null, null);
+    /** Whether the caller has a role or a scope, or may do an action. {@link #decide} gives the whole answer. */
+    public boolean can(ZitadelPrincipal principal, ZitadelSubject subject) {
+        return decide(principal, subject).allowed();
     }
 
-    public ZitadelAnswer can(ZitadelPrincipal principal, ZitadelSubject subject, ZitadelObjectRef object,
+    public boolean can(ZitadelPrincipal principal, ZitadelSubject subject, ZitadelObjectRef object,
+            ZitadelTeamId team) {
+        return decide(principal, subject, object, team).allowed();
+    }
+
+    /** Asks one question about a role, a scope or an action. */
+    public ZitadelAnswer decide(ZitadelPrincipal principal, ZitadelSubject subject) {
+        return decide(principal, subject, null, null);
+    }
+
+    public ZitadelAnswer decide(ZitadelPrincipal principal, ZitadelSubject subject, ZitadelObjectRef object,
             ZitadelTeamId team) {
         return permissions.decide(List.of(new ZitadelQuestion(principal, subject, object, team))).get(0);
     }
 
-    public List<ZitadelAnswer> canAll(ZitadelPrincipal principal, ZitadelSubject subject,
+    /** Whether the answer is yes for every object; true for no object. {@link #decideAll} gives each answer. */
+    public boolean canAll(ZitadelPrincipal principal, ZitadelSubject subject, List<ZitadelObjectRef> objects) {
+        return decideAll(principal, subject, objects).stream().allMatch(ZitadelAnswer::allowed);
+    }
+
+    /** Asks the same question for many objects. The answers keep their order. */
+    public List<ZitadelAnswer> decideAll(ZitadelPrincipal principal, ZitadelSubject subject,
             List<ZitadelObjectRef> objects) {
         return permissions.decide(objects.stream()
                 .map(o -> new ZitadelQuestion(principal, subject, o, null)).toList());

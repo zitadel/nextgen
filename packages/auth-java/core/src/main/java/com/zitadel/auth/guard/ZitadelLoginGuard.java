@@ -21,6 +21,10 @@ public final class ZitadelLoginGuard implements ZitadelGuard {
 
     public ZitadelLoginGuard(ZitadelGuardParts parts, ZitadelSignInOptions signIn) {
         this(signIn == null ? parts : parts.withSignIn(signIn));
+        // Only the login page of the hosted mode reads the sign-in options.
+        if (signIn != null && parts.loginPath() == null) {
+            throw com.zitadel.auth.failure.ZitadelAuthException.config("signIn");
+        }
     }
 
     @Override
