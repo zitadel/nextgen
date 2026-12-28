@@ -35388,6 +35388,26 @@
           }
         ]
       },
+      "proj-link_target_invalid": {
+        "description": "The link target is invalid\n\nError code: proj.link_target_invalid\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "proj.link_target_invalid"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
       "proj-name_invalid": {
         "description": "The project name is invalid. Expected a non-empty string.\n\nError code: proj.name_invalid\n",
         "allOf": [
@@ -35644,26 +35664,6 @@
             ]
           }
         }
-      },
-      "proj-link_target_invalid": {
-        "description": "The link target is invalid\n\nError code: proj.link_target_invalid\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "proj.link_target_invalid"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
       },
       "proj-password_hash_invalid": {
         "description": "The password hashing method is invalid\n\nError code: proj.password_hash_invalid\n",
@@ -47633,6 +47633,13 @@
           "message": "a primary origin is an exact URL, no wildcard"
         }
       },
+      "proj-link_target_invalid": {
+        "summary": "proj.link_target_invalid",
+        "value": {
+          "code": "proj.link_target_invalid",
+          "message": "the link target is invalid"
+        }
+      },
       "proj-name_invalid": {
         "summary": "proj.name_invalid",
         "value": {
@@ -47666,13 +47673,6 @@
         "value": {
           "code": "proj.permission_denied",
           "message": "the project management API requires the project secret"
-        }
-      },
-      "proj-link_target_invalid": {
-        "summary": "proj.link_target_invalid",
-        "value": {
-          "code": "proj.link_target_invalid",
-          "message": "the link target is invalid"
         }
       },
       "proj-password_hash_invalid": {
@@ -55378,6 +55378,9 @@
                   "$ref": "#/components/schemas/origin-primary_not_exact"
                 },
                 {
+                  "$ref": "#/components/schemas/proj-link_target_invalid"
+                },
+                {
                   "$ref": "#/components/schemas/proj-name_invalid"
                 },
                 {
@@ -55391,6 +55394,7 @@
                   "sch.invalid_request": "#/components/schemas/sch-invalid_request",
                   "origin.invalid": "#/components/schemas/origin-invalid",
                   "origin.primary_not_exact": "#/components/schemas/origin-primary_not_exact",
+                  "proj.link_target_invalid": "#/components/schemas/proj-link_target_invalid",
                   "proj.name_invalid": "#/components/schemas/proj-name_invalid",
                   "req.invalid": "#/components/schemas/req-invalid"
                 }
@@ -55408,6 +55412,9 @@
               },
               "origin.primary_not_exact": {
                 "$ref": "#/components/examples/origin-primary_not_exact"
+              },
+              "proj.link_target_invalid": {
+                "$ref": "#/components/examples/proj-link_target_invalid"
               },
               "proj.name_invalid": {
                 "$ref": "#/components/examples/proj-name_invalid"

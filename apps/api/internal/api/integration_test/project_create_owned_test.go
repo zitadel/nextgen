@@ -181,7 +181,7 @@ func TestCreateProjectForAPerson(t *testing.T) {
 
 	t.Run("a project secret counts as no credential", func(t *testing.T) {
 		t.Parallel()
-		project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, false)
+		project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, false, nil)
 		require.NoError(t, err)
 
 		status, answer := anonymousCreateProject(t, harness.ProjectSecret(t, project), body())
@@ -248,7 +248,7 @@ func TestCreateProjectThroughTheMCPEndpoint(t *testing.T) {
 
 	t.Run("a project secret is not shown it", func(t *testing.T) {
 		t.Parallel()
-		project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, false)
+		project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, false, nil)
 		require.NoError(t, err)
 		session := connect(t, harness.ProjectSecret(t, project))
 		assert.True(t, lists(t, session, "getProject"), "the secret is shown the project's tools")

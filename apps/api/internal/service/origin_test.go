@@ -174,7 +174,7 @@ func TestProjectService_Create_RejectsInvalidOrigins(t *testing.T) {
 	svc, _, _, _, _, _, _, _, _, _ := createMockedProjectService(t)
 	got, err := svc.Create(context.Background(), "test", []domain.Origin{
 		{Pattern: "https://*.example.com", Kind: domain.OriginKindPrimary},
-	}, false)
+	}, false, nil)
 	require.ErrorIs(t, err, domain.ErrOriginPrimaryNotExact())
 	assert.Nil(t, got)
 }

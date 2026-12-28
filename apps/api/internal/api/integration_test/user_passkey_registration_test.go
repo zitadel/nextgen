@@ -25,7 +25,7 @@ const mgmtPasskeyUserSchemaURL = "https://raw.githubusercontent.com/zitadel/next
 func seedMgmtPasskeyUser(t *testing.T) (projectID, userID string, client *helpers.ApiClient) {
 	t.Helper()
 
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	harness.CreateUserSchema(t, project, harness.EnsureTestData(t).Schemas.CreateSchemaRequestUserSchema)
 	team, err := harness.EnsureTeamService(t).Create(t.Context(), service.CreateTeamInput{

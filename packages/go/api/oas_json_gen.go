@@ -51302,6 +51302,22 @@ func (s CreateProjectBadRequest) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ProjLinkTargetInvalidCreateProjectBadRequest:
+		e.FieldStart("code")
+		e.Str("proj.link_target_invalid")
+		{
+			s := s.ProjLinkTargetInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case ProjNameInvalidCreateProjectBadRequest:
 		e.FieldStart("code")
 		e.Str("proj.name_invalid")
@@ -51372,6 +51388,9 @@ func (s *CreateProjectBadRequest) Decode(d *jx.Decoder) error {
 				case "origin.primary_not_exact":
 					s.Type = OriginPrimaryNotExactCreateProjectBadRequest
 					found = true
+				case "proj.link_target_invalid":
+					s.Type = ProjLinkTargetInvalidCreateProjectBadRequest
+					found = true
 				case "proj.name_invalid":
 					s.Type = ProjNameInvalidCreateProjectBadRequest
 					found = true
@@ -51406,6 +51425,10 @@ func (s *CreateProjectBadRequest) Decode(d *jx.Decoder) error {
 		}
 	case OriginPrimaryNotExactCreateProjectBadRequest:
 		if err := s.OriginPrimaryNotExact.Decode(d); err != nil {
+			return err
+		}
+	case ProjLinkTargetInvalidCreateProjectBadRequest:
+		if err := s.ProjLinkTargetInvalid.Decode(d); err != nil {
 			return err
 		}
 	case ProjNameInvalidCreateProjectBadRequest:

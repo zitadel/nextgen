@@ -31552,6 +31552,7 @@ type CreateProjectBadRequest struct {
 	SchInvalidRequest     SchInvalidRequest
 	OriginInvalid         OriginInvalid
 	OriginPrimaryNotExact OriginPrimaryNotExact
+	ProjLinkTargetInvalid ProjLinkTargetInvalid
 	ProjNameInvalid       ProjNameInvalid
 	ReqInvalid            ReqInvalid
 }
@@ -31565,6 +31566,7 @@ const (
 	SchInvalidRequestCreateProjectBadRequest     CreateProjectBadRequestType = "sch.invalid_request"
 	OriginInvalidCreateProjectBadRequest         CreateProjectBadRequestType = "origin.invalid"
 	OriginPrimaryNotExactCreateProjectBadRequest CreateProjectBadRequestType = "origin.primary_not_exact"
+	ProjLinkTargetInvalidCreateProjectBadRequest CreateProjectBadRequestType = "proj.link_target_invalid"
 	ProjNameInvalidCreateProjectBadRequest       CreateProjectBadRequestType = "proj.name_invalid"
 	ReqInvalidCreateProjectBadRequest            CreateProjectBadRequestType = "req.invalid"
 )
@@ -31587,6 +31589,11 @@ func (s CreateProjectBadRequest) IsOriginInvalid() bool {
 // IsOriginPrimaryNotExact reports whether CreateProjectBadRequest is OriginPrimaryNotExact.
 func (s CreateProjectBadRequest) IsOriginPrimaryNotExact() bool {
 	return s.Type == OriginPrimaryNotExactCreateProjectBadRequest
+}
+
+// IsProjLinkTargetInvalid reports whether CreateProjectBadRequest is ProjLinkTargetInvalid.
+func (s CreateProjectBadRequest) IsProjLinkTargetInvalid() bool {
+	return s.Type == ProjLinkTargetInvalidCreateProjectBadRequest
 }
 
 // IsProjNameInvalid reports whether CreateProjectBadRequest is ProjNameInvalid.
@@ -31680,6 +31687,27 @@ func (s CreateProjectBadRequest) GetOriginPrimaryNotExact() (v OriginPrimaryNotE
 func NewOriginPrimaryNotExactCreateProjectBadRequest(v OriginPrimaryNotExact) CreateProjectBadRequest {
 	var s CreateProjectBadRequest
 	s.SetOriginPrimaryNotExact(v)
+	return s
+}
+
+// SetProjLinkTargetInvalid sets CreateProjectBadRequest to ProjLinkTargetInvalid.
+func (s *CreateProjectBadRequest) SetProjLinkTargetInvalid(v ProjLinkTargetInvalid) {
+	s.Type = ProjLinkTargetInvalidCreateProjectBadRequest
+	s.ProjLinkTargetInvalid = v
+}
+
+// GetProjLinkTargetInvalid returns ProjLinkTargetInvalid and true boolean if CreateProjectBadRequest is ProjLinkTargetInvalid.
+func (s CreateProjectBadRequest) GetProjLinkTargetInvalid() (v ProjLinkTargetInvalid, ok bool) {
+	if !s.IsProjLinkTargetInvalid() {
+		return v, false
+	}
+	return s.ProjLinkTargetInvalid, true
+}
+
+// NewProjLinkTargetInvalidCreateProjectBadRequest returns new CreateProjectBadRequest from ProjLinkTargetInvalid.
+func NewProjLinkTargetInvalidCreateProjectBadRequest(v ProjLinkTargetInvalid) CreateProjectBadRequest {
+	var s CreateProjectBadRequest
+	s.SetProjLinkTargetInvalid(v)
 	return s
 }
 

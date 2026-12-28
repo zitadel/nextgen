@@ -35,7 +35,7 @@ func TestFlowAuthenticationPolicy(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			testServer := harness.EnsureTestServer(t)
-			project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+			project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 			require.NoError(t, err)
 			client, err := helpers.NewApiClient(testServer.URL)
 			require.NoError(t, err)

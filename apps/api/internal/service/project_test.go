@@ -102,9 +102,12 @@ func TestProjectService_Create(t *testing.T) {
 		projectName     string
 		origins         []domain.Origin
 		seedDefaults    bool
+		linkTarget      *string
 		setupMocks      func(masterKey *cryptomock.MockCrypter, statements *servicemocks.MockAllStatements)
 		wantErr         error
 		expectedOrigins []domain.Origin
+		// expectedLinkTarget is the link target on the project that was stored.
+		expectedLinkTarget *domain.LinkTarget
 	}{
 		{
 			name:         "ok — no preview origins",
@@ -190,6 +193,51 @@ func TestProjectService_Create(t *testing.T) {
 			expectedOrigins: make([]domain.Origin, 0),
 		},
 		{
+			name:        "ok — link target on a primary origin of the request",
+			projectName: "test",
+			origins:     []domain.Origin{{Pattern: "https://app.acme.com", Kind: domain.OriginKindPrimary}},
+			linkTarget:  new("https://app.acme.com/sign-in"),
+			setupMocks: func(masterKey *cryptomock.MockCrypter, statements *servicemocks.MockAllStatements) {
+				statements.EXPECT().CreateProject(gomock.Any(), gomock.Any()).DoAndReturn(
+					func(_ context.Context, p *domain.Project) error {
+						p.ID = "proj_generated"
+						return nil
+					},
+				)
+				masterKey.EXPECT().Encrypt(gomock.Any())
+				masterKey.EXPECT().Decrypt(gomock.Any()).Return("thiskeyis32byteslongforsurerealy", nil)
+				statements.EXPECT().NewManagedID(string(domain.PrefixEncryptionKey)).Return("enc_key_minted", nil)
+				statements.EXPECT().CreateEncryptionKey(gomock.Any(), gomock.Any()).Times(4)
+				statements.EXPECT().CreateSigningKey(gomock.Any(), gomock.Any()).Times(1)
+				statements.EXPECT().CreateAuthzAssignment(gomock.Any(), gomock.Any())
+			},
+			expectedOrigins:    []domain.Origin{{Pattern: "https://app.acme.com", Kind: domain.OriginKindPrimary}},
+			expectedLinkTarget: new(domain.LinkTarget("https://app.acme.com/sign-in")),
+		},
+		{
+			name:        "link target on an origin the request does not have",
+			projectName: "test",
+			origins:     []domain.Origin{{Pattern: "https://app.acme.com", Kind: domain.OriginKindPrimary}},
+			linkTarget:  new("https://other.acme.com/sign-in"),
+			setupMocks:  func(*cryptomock.MockCrypter, *servicemocks.MockAllStatements) {},
+			wantErr:     domain.ErrProjectLinkTargetInvalid(),
+		},
+		{
+			name:        "link target in a request without origins",
+			projectName: "test",
+			linkTarget:  new("https://app.acme.com/sign-in"),
+			setupMocks:  func(*cryptomock.MockCrypter, *servicemocks.MockAllStatements) {},
+			wantErr:     domain.ErrProjectLinkTargetInvalid(),
+		},
+		{
+			name:        "link target on a preview origin",
+			projectName: "test",
+			origins:     []domain.Origin{{Pattern: "https://*-acme.vercel.app", Kind: domain.OriginKindPreview}},
+			linkTarget:  new("https://pr-1-acme.vercel.app/sign-in"),
+			setupMocks:  func(*cryptomock.MockCrypter, *servicemocks.MockAllStatements) {},
+			wantErr:     domain.ErrProjectLinkTargetInvalid(),
+		},
+		{
 			name:        "project creation error should bubble up",
 			projectName: "test",
 			setupMocks: func(masterKey *cryptomock.MockCrypter, statements *servicemocks.MockAllStatements) {
@@ -213,7 +261,7 @@ func TestProjectService_Create(t *testing.T) {
 			svc, _, _, _, _, masterKey, _, _, _, statements := createMockedProjectService(t)
 			tc.setupMocks(masterKey, statements)
 
-			got, err := svc.Create(context.Background(), tc.projectName, tc.origins, tc.seedDefaults)
+			got, err := svc.Create(context.Background(), tc.projectName, tc.origins, tc.seedDefaults, tc.linkTarget)
 			if tc.wantErr != nil {
 				require.ErrorIs(t, err, tc.wantErr)
 				assert.Nil(t, got)
@@ -222,6 +270,7 @@ func TestProjectService_Create(t *testing.T) {
 			assert.NoError(t, err)
 			if assert.NotNil(t, got) {
 				assert.Equal(t, tc.expectedOrigins, got.Origins)
+				assert.Equal(t, tc.expectedLinkTarget, got.LinkTarget)
 			}
 		})
 	}
