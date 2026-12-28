@@ -648,6 +648,29 @@ describe("AllKeepsTheHeadersOfEveryGuard", () => {
   });
 });
 
+describe("AGuardOfAnotherInstanceChecksItsOwnCaller", () => {
+  it("does not pass the login of another instance on the caller of this one", async () => {
+    const { auth, cookie, call } = await setup();
+    const other = await setup();
+    const all = new ZitadelAllGuards(auth.guards.login(), other.auth.guards.login());
+    expect((await call(all, { cookie })).status).toBe(302);
+  });
+
+  it("does not pass the role of another instance on the caller of this one", async () => {
+    const { auth, cookie, call } = await setup(session);
+    const other = await setup();
+    const all = new ZitadelAllGuards(auth.guards.login(), other.auth.guards.role(admin));
+    expect((await call(all, { cookie })).status).not.toBe(200);
+  });
+
+  it("does not reuse the caller of this instance on a reject guard of another", async () => {
+    const { auth, cookie, call } = await setup();
+    const other = await setup();
+    const all = new ZitadelAllGuards(auth.guards.reject(), other.auth.guards.reject());
+    expect((await call(all, { cookie })).status).toBe(401);
+  });
+});
+
 describe("GuardOptionsThatTheGuardDoesNotUseAreRefused", () => {
   const scope = ZitadelScope.from("orders:read");
   const team = "t" as never;
