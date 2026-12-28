@@ -369,7 +369,7 @@ function world(setup: Setup = {}) {
       new Request(`http://app.internal${path}`, { method, headers, body: sent ?? null }),
     );
   };
-  return { call, got };
+  return { call, got, proxy };
 }
 
 const sent = (got: readonly Request[], name: string) => got[0]?.headers.get(name) ?? null;
@@ -632,6 +632,17 @@ describe("ASlowServerIsCutOff", () => {
         new Promise((_done, fail) => signal.addEventListener("abort", () => fail(signal.reason))),
     });
     expect((await call("GET", probe)).status).toBe(502);
+  });
+
+  it("answers 408 when the body is not sent in time", async () => {
+    const { proxy, got } = world({ timeoutMs: 10 });
+    const request = new Request("http://app.internal/__nextgen/api/v1/x", {
+      method: "POST",
+      body: new ReadableStream(),
+      duplex: "half",
+    } as RequestInit);
+    expect((await proxy.fetch(request)).status).toBe(408);
+    expect(got).toHaveLength(0);
   });
 
   it("answers 502 when ZITADEL cannot be reached, and 413 for a large body", async () => {

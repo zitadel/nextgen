@@ -12,6 +12,7 @@ use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\RequestInterface;
 use Zitadel\Auth\Failure\ZitadelServerRefusedException;
 use Zitadel\Auth\Failure\ZitadelServerUnavailableException;
+use Zitadel\Auth\Internal\PinnedClient;
 use Zitadel\Auth\Internal\Transport;
 use Zitadel\Auth\Port\ZitadelHttp;
 use Zitadel\Auth\Testkit\ZitadelScriptedTransport;
@@ -87,5 +88,45 @@ final class TransportTest extends TestCase
         $this->expectException(ZitadelServerRefusedException::class);
 
         $transport->send(new Request('GET', 'https://issuer.test'));
+    }
+
+    public function testGivesUpAnAnswerThatTakesTooLong(): void
+    {
+        $transport = new Transport(
+            ZitadelHttp::from(new ZitadelScriptedTransport(static fn(): Response => new Response()), new Psr17Factory()),
+            [],
+            static fn(): array => ['93.184.216.34'],
+            static fn(): Response => new Response(200, [], 'ok'),
+            0.0,
+        );
+        $this->expectException(ZitadelServerUnavailableException::class);
+
+        $transport->send(new Request('GET', 'https://public.example.com'));
+    }
+
+    public function testReadsTheHeadOfAnAnswerAndLeavesTheBody(): void
+    {
+        $stream = self::answer("HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 200 OK\r\nX-A: b\r\n\r\nbody");
+
+        self::assertSame(['HTTP/1.1 200 OK', 'X-A: b'], PinnedClient::head($stream, microtime(true) + 5));
+        self::assertSame('body', stream_get_contents($stream));
+    }
+
+    public function testGivesUpAHeadAfterTheDeadline(): void
+    {
+        $this->expectException(ZitadelServerUnavailableException::class);
+
+        PinnedClient::head(self::answer("HTTP/1.1 200 OK\r\n\r\n"), microtime(true) - 1);
+    }
+
+    /** @return resource */
+    private static function answer(string $text)
+    {
+        $stream = fopen('php://memory', 'r+b');
+        self::assertIsResource($stream);
+        fwrite($stream, $text);
+        rewind($stream);
+
+        return $stream;
     }
 }

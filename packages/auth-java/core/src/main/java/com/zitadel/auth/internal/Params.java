@@ -4,6 +4,7 @@ import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -85,6 +86,13 @@ public final class Params {
 
     public List<String> all(String name) {
         return entries.stream().filter(e -> e.getKey().equals(name)).map(Map.Entry::getValue).toList();
+    }
+
+    /** The values of every name, in the order in which the names first appear. */
+    public Map<String, List<String>> grouped() {
+        Map<String, List<String>> out = new LinkedHashMap<>();
+        entries.forEach(e -> out.computeIfAbsent(e.getKey(), key -> new ArrayList<>()).add(e.getValue()));
+        return out;
     }
 
     public List<String> names() {

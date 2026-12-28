@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import threading
-from collections.abc import Awaitable, Callable, MutableMapping
+from collections.abc import AsyncIterator, Awaitable, Callable, MutableMapping
 from typing import Any
 from urllib.parse import quote
 
@@ -17,7 +17,7 @@ from zitadel_auth.integrations.common import (
     build_request,
     check,
 )
-from zitadel_auth.port.web import Request, Response
+from zitadel_auth.port.web import Request, Response, Stream
 
 Scope = MutableMapping[str, Any]
 Receive = Callable[[], Awaitable[MutableMapping[str, Any]]]
@@ -59,6 +59,38 @@ async def check_async(guard: ZitadelGuard, request: Request) -> ZitadelChecked:
     return await asyncio.to_thread(check, guard, request)
 
 
+# The chunks that are taken from a stream before the client has taken them.
+_CHUNKS_AHEAD = 16
+
+
+async def chunks_of(stream: Stream) -> AsyncIterator[bytes]:
+    """The chunks of a stream, taken from it only as fast as they are used."""
+    loop = asyncio.get_running_loop()
+    chunks: asyncio.Queue[bytes | None] = asyncio.Queue()
+    room = threading.Semaphore(_CHUNKS_AHEAD)
+
+    def pump() -> None:
+        # A thread of its own, so that open streams do not use up the worker threads.
+        try:
+            for chunk in stream:
+                room.acquire()
+                if loop.is_closed():
+                    break
+                loop.call_soon_threadsafe(chunks.put_nowait, chunk)
+        finally:
+            if not loop.is_closed():
+                loop.call_soon_threadsafe(chunks.put_nowait, None)
+
+    threading.Thread(target=pump, daemon=True).start()
+    try:
+        while (chunk := await chunks.get()) is not None:
+            room.release()
+            yield chunk
+    finally:
+        stream.close()
+        room.release()
+
+
 async def respond(response: Response, send: Send, receive: Receive | None = None) -> None:
     headers = [(n.lower().encode("latin-1"), v.encode("latin-1")) for n, v in response.headers]
     await send({"type": "http.response.start", "status": response.status, "headers": headers})
@@ -66,16 +98,6 @@ async def respond(response: Response, send: Send, receive: Receive | None = None
         await send({"type": "http.response.body", "body": response.body})
         return
     stream = response.stream
-    loop = asyncio.get_running_loop()
-    chunks: asyncio.Queue[bytes | None] = asyncio.Queue()
-
-    def pump() -> None:
-        # A thread of its own, so that open streams do not use up the worker threads.
-        try:
-            for chunk in stream:
-                loop.call_soon_threadsafe(chunks.put_nowait, chunk)
-        finally:
-            loop.call_soon_threadsafe(chunks.put_nowait, None)
 
     async def gone() -> None:
         while receive is not None and (await receive())["type"] != "http.disconnect":
@@ -83,10 +105,9 @@ async def respond(response: Response, send: Send, receive: Receive | None = None
         if receive is not None:
             stream.close()
 
-    threading.Thread(target=pump, daemon=True).start()
     watching = asyncio.ensure_future(gone())
     try:
-        while (chunk := await chunks.get()) is not None:
+        async for chunk in chunks_of(stream):
             await send({"type": "http.response.body", "body": chunk, "more_body": True})
         await send({"type": "http.response.body", "body": b""})
     finally:

@@ -89,11 +89,11 @@ public final class ZitadelLoginGuard implements ZitadelGuard {
     public static String loginPageUrl(String loginPath, URI requestUrl, ZitadelSignInOptions signIn) {
         Params next = Params.parse(requestUrl.getRawQuery() == null ? "" : requestUrl.getRawQuery());
         Params kept = new Params();
-        for (String name : next.names()) {
+        next.grouped().forEach((name, values) -> {
             if (!name.equals("next")) {
-                next.all(name).forEach(v -> kept.add(name, v));
+                values.forEach(v -> kept.add(name, v));
             }
-        }
+        });
         TreeMap<String, String> values = new TreeMap<>();
         // The slashes are collapsed, so that next is never read as another host.
         values.put("next", Urls.path(requestUrl).replaceFirst("^/+", "/") + (kept.isEmpty() ? "" : "?" + kept));

@@ -24,6 +24,9 @@ final readonly class Transport
 {
     private const int MAX_BYTES = 1_048_576;
 
+    /** The time that the whole answer of a host that is not trusted can take. */
+    private const float TIMEOUT_SECONDS = 30.0;
+
     private ClientInterface $pinned;
 
     /**
@@ -38,6 +41,7 @@ final readonly class Transport
         private array $trustedHosts = [],
         ?\Closure $resolve = null,
         ?\Closure $connect = null,
+        private float $timeout = self::TIMEOUT_SECONDS,
     ) {
         $this->pinned = new PinnedClient($http, $resolve, $connect);
     }
@@ -71,8 +75,10 @@ final readonly class Transport
      */
     public function send(RequestInterface $request): array
     {
+        $host = $request->getUri()->getHost();
+        $deadline = in_array($host, $this->trustedHosts, true) ? INF : microtime(true) + $this->timeout;
         try {
-            $response = $this->client($request->getUri()->getHost())->sendRequest($request);
+            $response = $this->client($host)->sendRequest($request);
         } catch (ClientExceptionInterface $e) {
             throw new ZitadelServerUnavailableException('The server cannot be reached.', $e);
         }
@@ -84,14 +90,48 @@ final readonly class Transport
             throw new ZitadelServerRefusedException('The server answered with a redirect.');
         }
         $stream = $response->getBody();
-        $body = '';
-        while (!$stream->eof() && strlen($body) <= self::MAX_BYTES) {
-            $body .= $stream->read(8192);
+        if ($deadline === INF) {
+            $body = '';
+            while (!$stream->eof() && strlen($body) <= self::MAX_BYTES) {
+                $body .= $stream->read(8192);
+            }
+        } else {
+            $body = self::readBefore($stream->detach(), $deadline);
         }
         if (strlen($body) > self::MAX_BYTES) {
             throw new ZitadelServerRefusedException('The answer of the server is too long.');
         }
 
         return [$status, $body, $response];
+    }
+
+    /**
+     * Reads without blocking: a blocking read of a chunked answer waits until it has a whole
+     * buffer, so a server that sends little by little would pass the deadline.
+     *
+     * @param resource|null $source
+     * @throws ZitadelServerUnavailableException
+     */
+    private static function readBefore($source, float $deadline): string
+    {
+        if ($source === null) {
+            throw new ZitadelServerUnavailableException('The server sent no answer.');
+        }
+        stream_set_blocking($source, false);
+        $body = '';
+        while (!feof($source) && strlen($body) <= self::MAX_BYTES) {
+            if (microtime(true) >= $deadline) {
+                fclose($source);
+                throw new ZitadelServerUnavailableException('The server answers too slowly.');
+            }
+            $part = (string) fread($source, 8192);
+            if ($part === '') {
+                usleep(1000);
+            }
+            $body .= $part;
+        }
+        fclose($source);
+
+        return $body;
     }
 }

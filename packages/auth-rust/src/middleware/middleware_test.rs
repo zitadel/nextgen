@@ -371,6 +371,21 @@ fn hosted(transport: &crate::testkit::ZitadelScriptedTransport) -> ZitadelAuth {
         .unwrap()
 }
 
+/// A body that never comes.
+struct Stalled;
+
+impl http_body::Body for Stalled {
+    type Data = Bytes;
+    type Error = Infallible;
+
+    fn poll_frame(
+        self: std::pin::Pin<&mut Self>,
+        _: &mut Context<'_>,
+    ) -> Poll<Option<std::result::Result<http_body::Frame<Bytes>, Infallible>>> {
+        Poll::Pending
+    }
+}
+
 async fn has_no_route(path: &str) {
     let auth = hosted(&crate::testkit::ZitadelScriptedTransport::default());
     let request = http::Request::get(path).body(ZitadelBody::empty()).unwrap();
@@ -681,6 +696,18 @@ mod route_configuration {
             address,
             "https://zitadel.test/api/v1/projects/p1/sessions/exchange"
         );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_body_that_stalls_is_given_up_after_the_time_limit() {
+        let transport = crate::testkit::ZitadelScriptedTransport::default();
+        let request = http::Request::post("/__nextgen/api/v1/a")
+            .body(ZitadelBody::new(Stalled))
+            .unwrap();
+        let routes = hosted(&transport).routes();
+        let response = routes.unwrap().call(request).await.unwrap();
+        assert_eq!(response.status(), 408);
+        assert_eq!(transport.requests().len(), 0);
     }
 
     #[tokio::test]

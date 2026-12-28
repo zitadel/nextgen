@@ -1,5 +1,7 @@
 import asyncio
 import json
+import time
+from typing import Any
 
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
@@ -90,6 +92,34 @@ def test_TheClientOfTheOfficialSDKCallsThroughTheAdapter() -> None:
 
     try:
         assert asyncio.run(run()) == "plain"
+    finally:
+        handler.close()
+
+
+def test_TheServerCannotWriteFarAheadOfTheReaderOfAStream() -> None:
+    written: list[int] = []
+
+    async def app(scope: Any, receive: Any, send: Any) -> None:
+        if scope["type"] == "lifespan":
+            await receive()
+            await send({"type": "lifespan.startup.complete"})
+            await receive()
+            return
+        headers = [(b"content-type", b"text/event-stream")]
+        await send({"type": "http.response.start", "status": 200, "headers": headers})
+        for number in range(8):
+            body = b"x" * (1 << 20)
+            await send({"type": "http.response.body", "body": body, "more_body": True})
+            written.append(number)
+        await send({"type": "http.response.body"})
+
+    handler = ZitadelMcpAsgiHandler(app)
+    try:
+        answer = handler.fetch(Request("http://localhost/mcp", "GET", Headers()))
+        assert answer.stream is not None
+        time.sleep(0.2)
+        assert len(written) < 3
+        assert sum(map(len, answer.stream)) == 8 << 20
     finally:
         handler.close()
 

@@ -1,7 +1,9 @@
 package proxy_test
 
 import (
+	"bufio"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -136,6 +138,32 @@ func TestProxyPathVectors(t *testing.T) {
 			}
 		}
 	})
+}
+
+func TestABodyThatStallsIsGivenUpAfterTheTimeLimit(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, setup{options: []session.ZitadelHostedOption{session.CallTimeout(100 * time.Millisecond)}})
+	server := httptest.NewServer(w.proxy)
+	t.Cleanup(server.Close)
+	connection, err := net.Dial("tcp", server.Listener.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = connection.Close() })
+	if err := connection.SetDeadline(time.Now().Add(5 * time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := io.WriteString(connection, "POST /__nextgen/api/v1/a HTTP/1.1\r\nHost: app\r\nContent-Length: 10\r\n\r\nx"); err != nil {
+		t.Fatal(err)
+	}
+	res, err := http.ReadResponse(bufio.NewReader(connection), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = res.Body.Close() })
+	if res.StatusCode != http.StatusRequestTimeout || len(w.got) != 0 {
+		t.Fatal(res.Status, len(w.got))
+	}
 }
 
 func TestAnotherIssuerIsRefusedLikeTheServerRefusesIt(t *testing.T) {

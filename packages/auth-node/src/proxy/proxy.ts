@@ -235,15 +235,27 @@ export class ZitadelProxyHeaders {
   }
 }
 
-async function limited(request: Request): Promise<Uint8Array<ArrayBuffer> | undefined> {
+async function limited(
+  request: Request,
+  signal: AbortSignal,
+): Promise<Uint8Array<ArrayBuffer> | undefined> {
+  const reader = (request.body as ReadableStream<Uint8Array>).getReader();
+  const late = new Promise<never>((_done, fail) => {
+    signal.addEventListener("abort", () => fail(signal.reason), { once: true });
+  });
   const chunks: Uint8Array[] = [];
   let length = 0;
-  for await (const chunk of request.body as ReadableStream<Uint8Array>) {
-    length += chunk.length;
+  for (;;) {
+    const { done, value } = await Promise.race([reader.read(), late]);
+    if (done) {
+      break;
+    }
+    length += value.length;
     if (length > maxBody) {
+      await reader.cancel();
       return undefined;
     }
-    chunks.push(chunk);
+    chunks.push(value);
   }
   const data = new Uint8Array(length);
   let at = 0;
@@ -363,8 +375,13 @@ export class ZitadelHostedProxy {
       sent.set("authorization", `Bearer ${this.#hosted.projectSecret.reveal()}`);
     }
     let body: Uint8Array<ArrayBuffer> | undefined;
+    const timeout = AbortSignal.timeout(this.#hosted.timeoutMs);
     if (request.body !== null) {
-      body = await limited(request);
+      try {
+        body = await limited(request, timeout);
+      } catch {
+        return new Response(null, { status: timeout.aborted ? 408 : 400 });
+      }
       if (body === undefined) {
         return new Response(null, { status: 413 });
       }
@@ -376,7 +393,7 @@ export class ZitadelHostedProxy {
         method: request.method,
         headers: sent,
         redirect: "manual",
-        signal: AbortSignal.any([request.signal, AbortSignal.timeout(this.#hosted.timeoutMs)]),
+        signal: AbortSignal.any([request.signal, timeout]),
         ...(body !== undefined && { body }),
       });
       return await this.#answer(request, found, response, headers, probes && Boolean(theirs));

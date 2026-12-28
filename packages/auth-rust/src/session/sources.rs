@@ -744,10 +744,14 @@ impl ZitadelHostedSession {
         &self,
         request: http::Request<Bytes>,
     ) -> Result<http::Response<Bytes>> {
-        let call = self.client.send(request);
+        self.limit(self.client.send(request)).await?
+    }
+
+    /// Runs a future with the time limit of a call. A timeout is `server_unavailable`.
+    pub(crate) async fn limit<F: Future>(&self, future: F) -> Result<F::Output> {
         match &self.runtime {
-            Some(runtime) => within(runtime.as_ref(), self.timeout, call).await?,
-            None => call.await,
+            Some(runtime) => within(runtime.as_ref(), self.timeout, future).await,
+            None => Ok(future.await),
         }
     }
 

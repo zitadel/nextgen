@@ -206,6 +206,11 @@ impl ZitadelHostedProxy {
         }
     }
 
+    /// Runs the read of a request body with the time limit of a call.
+    pub(crate) async fn limit<F: Future>(&self, future: F) -> Result<F::Output> {
+        self.hosted.limit(future).await
+    }
+
     /// Passes a call of the reserved path to ZITADEL.
     pub async fn handle(&self, parts: Parts, body: Bytes) -> http::Response<Bytes> {
         let (rest, path) = match self.target(parts.uri.path()) {
