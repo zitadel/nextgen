@@ -609,7 +609,7 @@ final class GuardsTest extends AuthTestCase
         $result = $auth->guards->login(signIn: new ZitadelSignInOptions(flowPurpose: 'reauth', teamId: 'acme'))->decide($this->browse('GET', '/a'));
 
         self::assertInstanceOf(ZitadelRedirect::class, $result);
-        self::assertSame('/login?next=%2Fa&flow_purpose=reauth&team_id=acme', $result->location->toRawString());
+        self::assertSame('/login?flow_purpose=reauth&next=%2Fa&team_id=acme', $result->location->toRawString());
     }
 
     public function testAHostedGuardRefusesAWrite(): void

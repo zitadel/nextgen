@@ -564,6 +564,13 @@ final class RedirectTest extends AuthTestCase
         }
     }
 
+    public function testTheLoginPageQueryIsSortedByName(): void
+    {
+        $url = ZitadelLogin::loginPageUrl('/login?z=1&lang=a+b', '/a', new ZitadelSignInOptions('ada', 'reauth', 'acme'));
+
+        self::assertSame('account_name=ada&flow_purpose=reauth&lang=a+b&next=%2Fa&team_id=acme&z=1', $url->getRawQuery());
+    }
+
     public function testPendingSignInVectors(): void
     {
         foreach (self::PENDING_SIGN_IN['pending'] as $query) {
