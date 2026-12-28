@@ -111,6 +111,13 @@ final class GrantTest extends AuthTestCase
         yield 'counts the expiry from now' => [static function (self $t): void {
             self::assertSame($t->clock->now()->getTimestamp() + 60, $t->sendServiceGrant()->expiresAt);
         }];
+        foreach (['a string' => '60', 'a fraction' => 60.5] as $name => $expires) {
+            yield 'takes the expiry as ' . $name => [static function (self $t) use ($expires): void {
+                $t->issuer->answer('/token', ['access_token' => 'at', 'token_type' => 'Bearer', 'expires_in' => $expires]);
+
+                self::assertSame($t->clock->now()->getTimestamp() + 60, $t->auth()->tokenClient->send(new ZitadelServiceGrant())->expiresAt);
+            }];
+        }
         yield 'authenticates with basic credentials' => [static function (self $t): void {
             $t->sendServiceGrant();
 

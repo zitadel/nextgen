@@ -181,11 +181,23 @@ final readonly class ZitadelTokenClient
         );
     }
 
+    /** Some servers send `expires_in` as a string or a fraction. */
+    private static function seconds(mixed $value): ?int
+    {
+        if (!is_int($value) && !is_float($value) && !(is_string($value) && is_numeric($value))) {
+            return null;
+        }
+        $seconds = (float) $value;
+
+        return is_finite($seconds) ? (int) floor(max(-1.0e12, min($seconds, 1.0e12))) : null;
+    }
+
     /**
      * Asks the token endpoint for tokens.
      */
     public function send(ZitadelGrantInterface $grant): ZitadelTokenSet
     {
+        $started = $this->services->clock->now()->getTimestamp();
         $answer = $this->grant($grant);
         $type = $answer['token_type'] ?? null;
         $access = $answer['access_token'] ?? null;
@@ -198,7 +210,7 @@ final readonly class ZitadelTokenClient
         }
         $refresh = $answer['refresh_token'] ?? null;
         $id = $answer['id_token'] ?? null;
-        $expires = $answer['expires_in'] ?? null;
+        $expires = self::seconds($answer['expires_in'] ?? null);
         $scopes = [];
         foreach (explode(' ', is_string($answer['scope'] ?? null) ? $answer['scope'] : '') as $scope) {
             if ($scope !== '') {
@@ -208,7 +220,7 @@ final readonly class ZitadelTokenClient
 
         return new ZitadelTokenSet(
             new ZitadelAccessToken($access),
-            is_int($expires) && $expires > 0 ? $this->services->clock->now()->getTimestamp() + $expires : null,
+            $expires === null ? null : $started + $expires,
             is_string($refresh) && $refresh !== '' ? new ZitadelRefreshToken($refresh) : null,
             is_string($id) && $id !== '' ? new ZitadelIdToken($id) : null,
             $scopes,
