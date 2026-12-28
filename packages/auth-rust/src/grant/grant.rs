@@ -573,6 +573,9 @@ impl ZitadelTokenClient {
             .map_or_else(String::new, |(_, value)| value.clone());
         let answer = async {
             let parameters = parameters?;
+            if self.client_id.as_str().is_empty() {
+                return Err(ZitadelAuthError::config_invalid("client_id"));
+            }
             let metadata = self.discovery.metadata().await?;
             let now = self.services.unix_now();
             let endpoint = metadata.token_endpoint()?.clone();

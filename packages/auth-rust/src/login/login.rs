@@ -237,6 +237,14 @@ impl ZitadelLogin {
             .ok_or_else(|| ZitadelAuthError::config_invalid("web_login"))
     }
 
+    /// The client ID, which login and its callback need. A protected API has none.
+    fn require_client(&self) -> Result<()> {
+        if self.parts.client_id.as_str().is_empty() {
+            return Err(ZitadelAuthError::config_invalid("client_id"));
+        }
+        Ok(())
+    }
+
     /// Starts a login. It replaces attempts that the browser already has open.
     pub async fn start(&self, options: ZitadelLoginStartOptions) -> Result<ZitadelRedirect> {
         self.begin(Vec::new(), options).await
@@ -258,6 +266,7 @@ impl ZitadelLogin {
         attempts: Vec<ZitadelLoginAttempt>,
         options: ZitadelLoginStartOptions,
     ) -> Result<ZitadelRedirect> {
+        self.require_client()?;
         let operation = Operation::new(
             telemetry::SPAN_LOGIN_START,
             telemetry::span!(telemetry::SPAN_LOGIN_START, zitadel.authorize.steps),
@@ -419,6 +428,7 @@ impl ZitadelLogin {
         B: http_body::Body<Data = Bytes> + Send + 'static,
         B::Error: Into<BoxError>,
     {
+        self.require_client()?;
         let operation = Operation::new(
             telemetry::SPAN_LOGIN_CALLBACK,
             telemetry::span!(telemetry::SPAN_LOGIN_CALLBACK),

@@ -434,10 +434,28 @@ impl ZitadelAuthConfig {
             let secret = ZitadelSecret::new(need("ZITADEL_PROJECT_SECRET")?);
             return Ok(Self::hosted(url, project, secret));
         }
-        let mut config = Self::new(
-            need("ZITADEL_ISSUER")?.parse()?,
-            need("ZITADEL_CLIENT_ID")?.parse()?,
-        );
+        let issuer: ZitadelIssuer = need("ZITADEL_ISSUER")?.parse()?;
+        // Without a client ID the settings protect an API. Login and logout then fail with
+        // `config_invalid` for `client_id`, and a secret or a web login needs the client ID.
+        let client_id = if get("ZITADEL_CLIENT_ID")?.is_some() {
+            need("ZITADEL_CLIENT_ID")?.parse()?
+        } else {
+            let needs_client = [
+                "ZITADEL_CLIENT_SECRET",
+                "ZITADEL_REDIRECT_URL",
+                "ZITADEL_SECRET",
+                "ZITADEL_SESSION_IDLE",
+                "ZITADEL_SESSION_MAX",
+            ];
+            if needs_client
+                .iter()
+                .any(|name| variables.contains_key(OsStr::new(name)))
+            {
+                return Err(ZitadelAuthError::config_invalid("ZITADEL_CLIENT_ID"));
+            }
+            ZitadelClientId::new("")
+        };
+        let mut config = Self::new(issuer, client_id);
         if let Some(secret) = get("ZITADEL_CLIENT_SECRET")? {
             // Set but empty means that a value was lost.
             if secret.is_empty() {

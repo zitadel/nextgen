@@ -551,3 +551,41 @@ mod the_session_keeps_the_resources_of_the_login {
         assert_eq!(held.project.as_ref().unwrap().as_str(), "287456");
     }
 }
+
+mod without_a_client_id {
+    use super::*;
+
+    fn app() -> ZitadelAuth {
+        let clock = ZitadelFixedClock::at(1_700_000_000);
+        let server = Recording {
+            issuer: ZitadelFakeIssuer::new(clock.clone()),
+            last: Arc::default(),
+        };
+        let config = ZitadelAuthConfig::new(
+            ZitadelFakeIssuer::ISSUER.parse().unwrap(),
+            ZitadelClientId::new(""),
+        );
+        ZitadelAuth::builder(config)
+            .http_client(server)
+            .clock(clock)
+            .build()
+            .unwrap()
+    }
+
+    #[tokio::test]
+    async fn a_login_names_the_client_id() {
+        let auth = app();
+        let started = auth.login().start(ZitadelLoginStartOptions::new()).await;
+        assert_eq!(code(started), "config_invalid");
+    }
+
+    #[tokio::test]
+    async fn a_callback_names_the_client_id() {
+        let auth = app();
+        let request = http::Request::get("https://app.test/auth/callback?code=x")
+            .body(String::new())
+            .unwrap();
+        let finished = auth.login().finish(request).await;
+        assert_eq!(code(finished), "config_invalid");
+    }
+}
