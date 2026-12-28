@@ -145,7 +145,7 @@ final class TokenTest extends AuthTestCase
         }];
     }
 
-    public function testAServiceTokenIsCachedInTheSharedFormat(): void
+    public function testHasTheFormAndTheKeyThatAllLibrariesShare(): void
     {
         $this->issuer->answer('/token', ['access_token' => 'one', 'token_type' => 'Bearer', 'expires_in' => 100]);
         $expires = gmdate('Y-m-d\TH:i:s\Z', $this->clock->now()->getTimestamp() + 100);
@@ -160,7 +160,7 @@ final class TokenTest extends AuthTestCase
         );
     }
 
-    public function testTwoIssuersDoNotShareAServiceToken(): void
+    public function testKeepsTheCachedTokenOfEachIssuerApart(): void
     {
         $other = $this->otherIssuer();
         $this->issuer->answer('/token', ['access_token' => 'one', 'token_type' => 'Bearer', 'expires_in' => 100]);
@@ -270,7 +270,7 @@ final class TokenTest extends AuthTestCase
     }
 
     #[DataProvider('unasked')]
-    public function testAccessTokenForRefusesAResourceThatTheLoginDidNotAskFor(string $resource): void
+    public function testRefusesAResourceThatTheLoginDidNotAskFor(string $resource): void
     {
         $auth = $this->auth();
         $session = $this->logInFor($auth, [self::PAYROLL]);
@@ -292,7 +292,7 @@ final class TokenTest extends AuthTestCase
     }
 
     #[DataProvider('assertionAndRevokeCases')]
-    public function testAssertionAndRevoke(\Closure $case): void
+    public function testAssertsAndRevokes(\Closure $case): void
     {
         $case($this);
     }
@@ -496,7 +496,7 @@ final class TokenTest extends AuthTestCase
         $this->issuer->answer('/token', ['access_token' => $token, 'token_type' => 'Bearer', 'expires_in' => 3600]);
     }
 
-    public function testARevokedTokenLeavesTheSourceAndTheCache(): void
+    public function testLeavesTheSourceAndTheCache(): void
     {
         $cache = $this->hooked();
         $auth = $this->authWith($cache);
@@ -511,7 +511,7 @@ final class TokenTest extends AuthTestCase
         self::assertSame('at-2', $source->token()->reveal());
     }
 
-    public function testATokenIsRevokedAtTheServerThoughTheCacheFails(): void
+    public function testIsRevokedAtTheServerThoughTheCacheFails(): void
     {
         $cache = $this->hooked();
         $auth = $this->authWith($cache);
@@ -522,7 +522,7 @@ final class TokenTest extends AuthTestCase
         self::assertSame('at-1', $this->issuer->lastForm()['token'] ?? null);
     }
 
-    public function testATokenRevokedWhileItIsCachedDoesNotStayThere(): void
+    public function testDoesNotStayInTheCacheWhenRevokedWhileStored(): void
     {
         $cache = $this->hooked();
         $auth = $this->authWith($cache);

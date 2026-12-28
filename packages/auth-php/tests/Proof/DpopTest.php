@@ -571,7 +571,7 @@ final class DpopTest extends TestCase
         $down->check(self::proven($ahead), $claims);
     }
 
-    public function testAUserHoldsALimitedNumberOfProofsRefusesTheNextProofOfThatUserAndClientOnly(): void
+    public function testRefusesTheNextProofOfThatUserAndClientOnly(): void
     {
         $sender = new ZitadelDPoPSender(DpopKeys::es256());
         $clock = new ZitadelFixedClock(time());
@@ -591,7 +591,7 @@ final class DpopTest extends TestCase
         self::assertSame('ok', self::outcome($checker, self::proven($sender), self::user($sender->thumbprint, 'alice', 'cli')));
     }
 
-    public function testAUserHoldsALimitedNumberOfProofsCountsTokensWithoutASubjectAgainstTheirKey(): void
+    public function testCountsTokensWithoutASubjectAgainstTheirKey(): void
     {
         $sender = new ZitadelDPoPSender(DpopKeys::es256());
         $clock = new ZitadelFixedClock(time());
@@ -603,7 +603,7 @@ final class DpopTest extends TestCase
         $checker->check(self::proven($sender), self::bound($sender->thumbprint));
     }
 
-    public function testAUserHoldsALimitedNumberOfProofsKeepsASeparateLimitForEachIssuer(): void
+    public function testKeepsASeparateLimitForEachIssuer(): void
     {
         $sender = new ZitadelDPoPSender(DpopKeys::es256());
         $clock = new ZitadelFixedClock(time());
@@ -623,7 +623,7 @@ final class DpopTest extends TestCase
         return new ZitadelClaims(['iss' => $issuer] + $claims->all());
     }
 
-    public function testAUserHoldsALimitedNumberOfProofsDoesNotCountARefusedProof(): void
+    public function testDoesNotCountARefusedProof(): void
     {
         $sender = new ZitadelDPoPSender(DpopKeys::es256());
         $clock = new ZitadelFixedClock(time());
@@ -634,7 +634,7 @@ final class DpopTest extends TestCase
         self::assertSame('ok', self::outcome($checker, self::proven($sender), $alice));
     }
 
-    public function testAUserHoldsALimitedNumberOfProofsStoresOnlyTheHashOfTheOwner(): void
+    public function testStoresOnlyTheHashOfTheOwner(): void
     {
         $sender = new ZitadelDPoPSender(DpopKeys::es256());
         $owner = '';
@@ -654,7 +654,7 @@ final class DpopTest extends TestCase
         self::assertSame('zitadel:replay:owner:' . rtrim(strtr(base64_encode(hash('sha256', $raw, true)), '+/', '-_'), '='), $owner);
     }
 
-    public function testAUserHoldsALimitedNumberOfProofsFreesRoomWhenAProofExpires(): void
+    public function testFreesRoomWhenAProofExpires(): void
     {
         $clock = self::at(1_700_000_000);
         $sender = new ZitadelDPoPSender(DpopKeys::es256(), $clock);
@@ -666,7 +666,7 @@ final class DpopTest extends TestCase
         self::assertSame('ok', self::outcome($checker, self::proven($sender), $alice));
     }
 
-    public function testAUserHoldsALimitedNumberOfProofsHolds5000ProofsByDefault(): void
+    public function testHolds5000ProofsByDefault(): void
     {
         $clock = self::at(1_700_000_000);
 

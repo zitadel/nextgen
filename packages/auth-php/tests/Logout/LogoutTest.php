@@ -131,7 +131,7 @@ final class LogoutTest extends AuthTestCase
 
     /** @param \Closure(self): void $case */
     #[DataProvider('startAndFinishCases')]
-    public function testStartAndFinish(\Closure $case): void
+    public function testStartsAndFinishesALogin(\Closure $case): void
     {
         $case($this);
     }
