@@ -92,6 +92,8 @@ const reserved = [
   "client_id",
   "redirect_uri",
   "response_type",
+  "scope",
+  "request",
 ];
 
 /**
@@ -181,11 +183,14 @@ export class ZitadelLogin {
     for (const step of this.#steps(start)) {
       request = await step.prepare(request, options);
     }
-    const protectedValues = reserved.map((name) => request.params.get(name));
+    // Every value of a name counts, so that an added second one is seen too.
+    const protect = (): string =>
+      JSON.stringify(reserved.map((name) => request.params.getAll(name)));
+    const protectedValues = protect();
     for (const step of this.#parts.steps ?? []) {
       request = await step.prepare(request, options);
     }
-    if (reserved.some((name, index) => request.params.get(name) !== protectedValues[index])) {
+    if (protect() !== protectedValues) {
       throw new ZitadelAuthError("config_invalid", { field: "authorizeSteps" });
     }
     const location = new URL(metadata.authorizationEndpoint);
@@ -359,7 +364,9 @@ export class ZitadelLogin {
       issuer: metadata.issuer,
       audiences: [config.clientId as ZitadelClientId],
     });
-    if (claims.nonce !== nonce) {
+    // A token that was made for another client names it in `azp`.
+    const foreign = claims.azp !== undefined && claims.azp !== config.clientId;
+    if (claims.nonce !== nonce || foreign) {
       throw new ZitadelAuthError("token_invalid", {});
     }
     const principal = dialect.principal(claims);

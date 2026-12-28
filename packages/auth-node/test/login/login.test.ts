@@ -229,6 +229,51 @@ describe("OwnStepCannotReplaceSecurityValues", () => {
   });
 });
 
+describe("OwnStepCannotChangeTheRequest", () => {
+  it.each([
+    ["sets", "scope"],
+    ["sets", "request"],
+    ["appends", "scope"],
+    ["appends", "state"],
+  ])("refuses a step that %s %s", async (action, name) => {
+    const step = {
+      prepare: async (request: { params: URLSearchParams }) => {
+        const params = new URLSearchParams(request.params);
+        if (action === "sets") {
+          params.set(name, "mine");
+        } else {
+          params.append(name, "mine");
+        }
+        return { ...request, params };
+      },
+      accept: async (answer: never) => answer,
+    };
+    const { auth } = await setup({ authorizeSteps: [step] });
+    await expect(auth.login.start()).rejects.toMatchObject({ code: "config_invalid" });
+  });
+});
+
+describe("AuthorizedParty", () => {
+  it.each([
+    ["another client", "other", false],
+    ["no text", 1, false],
+    ["the own client", undefined, true],
+  ])("checks an ID token whose azp names %s", async (_name, azp, accepted) => {
+    const { auth, issuer, begin } = await setup();
+    const token = issuer.token.bind(issuer);
+    vi.spyOn(issuer, "token").mockImplementation((claims, header) =>
+      token({ ...claims, azp: azp ?? issuer.clientId }, header),
+    );
+    const { answer } = await begin();
+    const finished = auth.login.finish(answer());
+    if (accepted) {
+      await expect(finished).resolves.toBeDefined();
+    } else {
+      await expect(finished).rejects.toMatchObject({ code: "token_invalid" });
+    }
+  });
+});
+
 describe("SecondTabStaysValid", () => {
   it("finishes the first login after a second one started", async () => {
     const { auth, issuer, begin } = await setup();
