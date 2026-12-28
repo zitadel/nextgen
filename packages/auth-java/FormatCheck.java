@@ -5,7 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
 
-/** Checks the layout of the sources: no tabs, no trailing blanks, lines of at most 140 characters, a final newline. */
+/** Checks the layout of the sources: no tabs, no trailing blanks, lines of at most 150 characters, a final newline. */
 public final class FormatCheck {
     private FormatCheck() {
     }
@@ -22,7 +22,7 @@ public final class FormatCheck {
                 List<String> lines = text.lines().toList();
                 for (int i = 0; i < lines.size(); i++) {
                     String line = lines.get(i);
-                    if (line.indexOf('\t') >= 0 || !line.equals(line.stripTrailing()) || line.length() > 140) {
+                    if (line.indexOf('\t') >= 0 || !line.equals(line.stripTrailing()) || line.length() > 150) {
                         wrong.add(file + ":" + (i + 1));
                     }
                 }

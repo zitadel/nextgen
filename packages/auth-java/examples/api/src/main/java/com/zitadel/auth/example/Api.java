@@ -5,6 +5,7 @@ import com.zitadel.auth.config.ZitadelAuthConfig;
 import com.zitadel.auth.dialect.ZitadelPrincipalKind;
 import com.zitadel.auth.identifier.ZitadelAudience;
 import com.zitadel.auth.identifier.ZitadelResourceUrl;
+import com.zitadel.auth.identifier.ZitadelRole;
 import com.zitadel.auth.identifier.ZitadelScope;
 import com.zitadel.auth.resource.ZitadelProtectedResource;
 import com.zitadel.auth.servlet.ZitadelGuardFilter;
@@ -59,15 +60,21 @@ public final class Api {
         };
     }
 
+    private static ZitadelProtectedResource.Options orders(String project, List<ZitadelRole> roles) {
+        return new ZitadelProtectedResource.Options(
+                project == null ? null : List.of(ZitadelAudience.of(project)), null,
+                List.of(ZitadelScope.of("orders:read")), roles,
+                List.of(ZitadelPrincipalKind.USER, ZitadelPrincipalKind.SERVICE), null, null, true);
+    }
+
     public static void main(String[] args) throws Exception {
         ZitadelAuth auth = new ZitadelAuth(ZitadelAuthConfig.fromEnv(System.getenv()));
         // ZITADEL v4 puts the project ID into `aud`, not the address of the API.
         String project = System.getenv("ZITADEL_PROJECT_ID");
-        ZitadelProtectedResource api = auth.resource(ZitadelResourceUrl.of(System.getenv("ZITADEL_RESOURCE_URL")),
-                new ZitadelProtectedResource.Options(
-                        project == null ? null : List.of(ZitadelAudience.of(project)), null,
-                        List.of(ZitadelScope.of("orders:read")), null,
-                        List.of(ZitadelPrincipalKind.USER, ZitadelPrincipalKind.SERVICE), null, null, true));
+        ZitadelResourceUrl address = ZitadelResourceUrl.of(System.getenv("ZITADEL_RESOURCE_URL"));
+        ZitadelProtectedResource api = auth.resource(address, orders(project, null));
+        // The same API, and the caller must also have the role "admin".
+        ZitadelProtectedResource admin = auth.resource(address, orders(project, List.of(ZitadelRole.of("admin"))));
         Tomcat tomcat = new Tomcat();
         tomcat.setPort(3000);
         tomcat.setBaseDir(Files.createTempDirectory("example").toString());
@@ -81,6 +88,8 @@ public final class Api {
         });
         route(context, "/orders", page("application/json", request -> "{\"orders\":[]}"),
                 new ZitadelGuardFilter(api.guard()));
+        route(context, "/admin/orders", page("application/json", request -> "{\"orders\":[]}"),
+                new ZitadelGuardFilter(admin.guard()));
         tomcat.start();
         tomcat.getServer().await();
     }

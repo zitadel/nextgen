@@ -77,7 +77,8 @@ class ResourceTokenSpec {
             var session = context.open(a.auth.sessions(), request).session();
             faults.refuse = true;
             try {
-                a.auth.tokens().accessTokenFor(session.toBuilder().resourceTokens(java.util.Map.of()).requestedResources(java.util.Map.of(BILLING,
+                a.auth.tokens().accessTokenFor(session.toBuilder().resourceTokens(java.util.Map.of())
+                        .requestedResources(java.util.Map.of(BILLING,
                         com.zitadel.auth.identifier.ZitadelProjectId.of("p1"))).build(), BILLING);
             } catch (ZitadelAuthException e) {
                 if (e.code() == ZitadelErrorCode.LOGIN_REQUIRED) {
