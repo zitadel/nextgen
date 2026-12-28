@@ -17,7 +17,7 @@ public class ParityTest
     {
         var section = Parity["dotnet"]!.AsObject();
         var listed = section.SelectMany(area => area.Value.Texts()).Order(StringComparer.Ordinal).ToList();
-        var found = new[] { typeof(ZitadelAuth).Assembly, typeof(ZitadelPolicy).Assembly, typeof(ZitadelAuthenticationHandler).Assembly }
+        var found = new[] { typeof(ZitadelAuth).Assembly, typeof(ZitadelPolicy).Assembly, typeof(ZitadelAuthenticationHandler).Assembly, typeof(ZitadelMcpExtensions).Assembly }
             .SelectMany(a => a.GetExportedTypes())
             .Where(t => !t.IsNested && t.Name.Contains("Zitadel", StringComparison.Ordinal))
             .Select(t => t.IsInterface ? $"{t.Name[1..]}Interface" : t.Name)
