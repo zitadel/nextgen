@@ -135,6 +135,22 @@ private struct OwnCredential: ZitadelCredential {
         _ = try auth.resource(ZitadelResourceUrl("https://a.example"))
     }
 
+    @Test func protectsAnAPIWithoutAClientID() throws {
+        var config = try apiOnly(issuer)
+        config.clientId = nil
+        _ = try auth(config).resource(ZitadelResourceUrl("https://a.example"))
+    }
+
+    @Test func refusesAServiceTokenWithoutAClientID() async throws {
+        var config = try apiOnly(issuer)
+        config.clientId = nil
+        let error = await #expect(throws: ZitadelAuthError.self) {
+            try await auth(config).tokens.service().token()
+        }
+        #expect(error?.description == "config_invalid (clientId)")
+        #expect(!issuer.requests.contains { $0.url.path == "/token" })
+    }
+
     @Test func hasNoSessionsWithoutWebSettings() throws {
         let auth = try auth(apiOnly(issuer))
         #expect(refusedField { _ = try auth.sessions } == "config_invalid (redirectUrl)")

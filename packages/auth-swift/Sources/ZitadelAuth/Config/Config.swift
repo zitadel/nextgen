@@ -103,7 +103,8 @@ public struct ZitadelAuthConfig: Sendable {
     public func check() throws {
         if isHosted {
             guard projectSecret != nil else { throw ZitadelAuthError.config("projectSecret") }
-        } else {
+        } else if clientSecret != nil || redirectURL != nil || secrets != nil || lifetime != nil {
+            // Protecting an API needs no client. Login, logout and the other flows need one.
             guard clientId != nil else { throw ZitadelAuthError.config("clientId") }
         }
         guard parseLocalPath(loginPath) != nil else { throw ZitadelAuthError.config("loginPath") }
