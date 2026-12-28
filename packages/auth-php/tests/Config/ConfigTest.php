@@ -126,6 +126,22 @@ final class ConfigTest extends TestCase
         self::assertField($name, static fn(): ZitadelAuthConfig => ZitadelAuthConfig::fromEnv([...self::BASE, ...self::WEB, $name => $value]));
     }
 
+    /** @param array<string, string> $web */
+    #[TestWith([[]], 'without web login')]
+    #[TestWith([self::WEB], 'with web login')]
+    public function testFromEnvKeepsTheOptions(array $web): void
+    {
+        $signIn = new ZitadelSignInOptions(teamId: 'acme');
+        $timeout = new \DateInterval('PT9S');
+
+        $config = ZitadelAuthConfig::fromEnv([...self::BASE, ...$web], loginPath: '/enter', signIn: $signIn, trustForwardedHeaders: true, proxyTimeout: $timeout);
+
+        self::assertSame(
+            ['/enter', $signIn, true, $timeout],
+            [$config->loginPath, $config->signIn, $config->trustForwardedHeaders, $config->proxyTimeout],
+        );
+    }
+
     /** @param \Closure(self): void $case */
     #[DataProvider('defaults')]
     public function testWithDefaults(\Closure $case): void

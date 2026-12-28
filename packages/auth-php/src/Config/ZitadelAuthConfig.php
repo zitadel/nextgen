@@ -176,7 +176,18 @@ final readonly class ZitadelAuthConfig
 
         $web = ['ZITADEL_REDIRECT_URL', 'ZITADEL_SECRET', 'ZITADEL_SESSION_IDLE', 'ZITADEL_SESSION_MAX'];
         if (array_intersect_key($env, array_flip($web)) === []) {
-            return new self($issuer, new ZitadelClientId($clientId), $clientSecret, scopes: $scopes, defaultReturnTo: $defaultReturnTo, leeway: $leeway);
+            return new self(
+                $issuer,
+                new ZitadelClientId($clientId),
+                $clientSecret,
+                scopes: $scopes,
+                defaultReturnTo: $defaultReturnTo,
+                leeway: $leeway,
+                loginPath: $loginPath,
+                signIn: $signIn,
+                trustForwardedHeaders: $trustForwardedHeaders,
+                proxyTimeout: $proxyTimeout,
+            );
         }
 
         $redirectUrl = self::required($env, 'ZITADEL_REDIRECT_URL');
@@ -202,6 +213,10 @@ final readonly class ZitadelAuthConfig
             $scopes,
             $defaultReturnTo,
             $leeway,
+            loginPath: $loginPath,
+            signIn: $signIn,
+            trustForwardedHeaders: $trustForwardedHeaders,
+            proxyTimeout: $proxyTimeout,
         );
     }
 
