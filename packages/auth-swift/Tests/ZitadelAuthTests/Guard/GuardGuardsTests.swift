@@ -45,13 +45,14 @@ private struct Setup {
     init(
         team: String? = nil, claims: ZitadelJSONObject? = nil, amr: [String] = [], actor: String? = nil,
         decider: (any ZitadelDecider)? = nil, source: (any ZitadelUserSessionSource)? = nil,
-        observer: (@Sendable (ZitadelEvent) -> Void)? = nil
+        observer: (@Sendable (ZitadelEvent) -> Void)? = nil, secret: String? = nil
     ) async throws {
         var services = issuer.services
         services.observer = observer
+        var config = issuer.config()
+        if let secret { config.secrets = [try ZitadelSecret(secret)] }
         auth = try ZitadelAuth(
-            issuer.config(),
-            options: ZitadelAuthOptions(services: services, sessionSource: source, decider: decider))
+            config, options: ZitadelAuthOptions(services: services, sessionSource: source, decider: decider))
         var user = try zitadelFakeUserSession(team: team, claims: claims, clock: issuer.clock)
         user.amr = amr
         user.actor = try actor.map(ZitadelUserId.init)
@@ -275,6 +276,16 @@ private struct Refusing: ZitadelUserSessionSource {
             try setup.auth.guards.stepUp(ZitadelAssurance(mfa: true), first: tokenOnly),
         ])
         #expect(await setup.call(all, cookie: true).status == 401)
+    }
+
+    @Test func doesNotReuseACallerOfAnotherInstance() async throws {
+        let mine = try await Setup()
+        let theirs = try await Setup(secret: String(repeating: "z", count: 32))
+        var headers = ZitadelHeaders()
+        headers.set("cookie", mine.cookie)
+        #expect(await mine.call(try ZitadelAllGuards([try mine.auth.guards.login()]), headers).status == 200)
+        let all = try ZitadelAllGuards([try mine.auth.guards.login(), try theirs.auth.guards.login()])
+        #expect(await theirs.call(all, headers).status != 200)
     }
 
     @Test func keepsTheFirstCallerOfAll() async throws {
