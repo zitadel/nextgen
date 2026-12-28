@@ -13,7 +13,8 @@ private func ipv4(_ text: String) -> UInt32? {
     guard parts.count == 4 else { return nil }
     var out: UInt32 = 0
     for part in parts {
-        guard !part.isEmpty, part.count <= 3, part.count == 1 || part.first != "0", part.utf8.allSatisfy({ $0 >= 48 && $0 <= 57 }), let byte = UInt8(part)
+        guard !part.isEmpty, part.count <= 3, part.count == 1 || part.first != "0",
+            part.utf8.allSatisfy({ $0 >= 48 && $0 <= 57 }), let byte = UInt8(part)
         else { return nil }
         out = out << 8 | UInt32(byte)
     }
