@@ -1,0 +1,161 @@
+package view_test
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/go-faster/jx"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"go.zitadel.com/zitadel/v5/api"
+	"go.zitadel.com/zitadel/v5/login/view"
+)
+
+// upper stands in for a locale: every key renders upper-cased, so a test can
+// tell a resolved key from a literal; an error payload is one key per "; ",
+// each naming the step it was resolved for.
+type upper struct{}
+
+func (upper) Text(key string) string { return strings.ToUpper(key) }
+
+func (u upper) Errors(step, raw string) []string {
+	var out []string
+	for key := range strings.SplitSeq(raw, "; ") {
+		out = append(out, step+":"+u.Text(key))
+	}
+	return out
+}
+
+// The variant selectors are the login package's to decide; here the step must
+// simply render whatever key it is handed, so these pass the key through. The
+// selection itself is covered by TestTextsCustomIdentifier.
+func (upper) DescriptionKey(key string, _ []api.Field) string { return key }
+
+func (upper) NoticeKey(notice string, _ []api.Field) string { return notice }
+
+func render(t *testing.T, step api.FlowStep) string {
+	t.Helper()
+	var out strings.Builder
+	require.NoError(t, view.Step(step, upper{}, "?flow=flow_1").Render(t.Context(), &out))
+	return out.String()
+}
+
+func TestField(t *testing.T) {
+	for _, tc := range []struct {
+		typ   api.FieldType
+		value string
+		want  string
+	}{
+		{api.FieldTypeText, `"Ada"`, `<input type="text" value="Ada" autocomplete="name" data-testid="zitadel-input-f" name="f" required>`},
+		{api.FieldTypeEmail, ``, `<input type="email" value="" autocomplete="name" data-testid="zitadel-input-f" name="f" required>`},
+		{api.FieldTypePassword, ``, `<input type="password" value=""`},
+		{api.FieldTypeTel, ``, `<input type="tel"`},
+		{api.FieldTypeNumber, `42.50`, `<input type="number" value="42.50"`},
+		{api.FieldTypeURL, ``, `<input type="url"`},
+		{api.FieldTypeDate, ``, `<input type="date"`},
+		{api.FieldTypeDateTime, ``, `<input type="datetime-local"`},
+		{api.FieldTypeHidden, `"x"`, `<input type="hidden" name="f" value="x">`},
+		{api.FieldTypeCheckbox, `true`, `<input type="checkbox" value="true" checked autocomplete="name" data-testid="zitadel-checkbox-f" name="f" required>`},
+		{api.FieldTypeSelect, `"b"`, `<select autocomplete="name" data-testid="zitadel-select-f" name="f" required><option value=""></option> <option value="a">a</option><option value="b" selected>b</option></select>`},
+	} {
+		t.Run(string(tc.typ), func(t *testing.T) {
+			field := api.Field{
+				Name:         "f",
+				Type:         tc.typ,
+				TextKey:      "f.label",
+				Autocomplete: api.NewOptString("name"),
+				Required:     api.NewOptBool(true),
+				Value:        jx.Raw(tc.value),
+				Validation:   api.NewOptFieldValidation(api.FieldValidation{Enum: []string{"a", "b"}}),
+			}
+			html := render(t, api.FlowStep{Fields: []api.Field{field}})
+			assert.Contains(t, html, tc.want)
+			if tc.typ != api.FieldTypeHidden {
+				assert.Contains(t, html, "F.LABEL", "the label is resolved")
+			}
+		})
+	}
+
+	html := render(t, api.FlowStep{Fields: []api.Field{{Name: "f", Type: api.FieldTypeText, ReadOnly: api.NewOptBool(true)}}})
+	assert.Contains(t, html, `<input type="text" value="" data-testid="zitadel-input-f" name="f" readonly>`, "no autocomplete attribute when the API sends none")
+	html = render(t, api.FlowStep{Fields: []api.Field{{Name: "f", Type: api.FieldTypeText, Value: jx.Raw(`null`)}}})
+	assert.Contains(t, html, `value=""`, "a null value is no value")
+
+	// A credential field is named for its method in the automation hooks,
+	// while the control keeps the wire key it submits under.
+	html = render(t, api.FlowStep{Fields: []api.Field{{Name: "x-auth-methods#password", Type: api.FieldTypePassword}}})
+	assert.Contains(t, html, `data-testid="zitadel-input-password"`, "the hook drops the credential prefix")
+	assert.Contains(t, html, `name="x-auth-methods#password"`, "the submitted name keeps it")
+}
+
+func TestFieldReadOnlyCheckboxAndSelect(t *testing.T) {
+	// A browser lets a readonly checkbox or select be changed anyway, so the
+	// control is disabled and its value submitted beside it instead.
+	checked := api.Field{Name: "f", Type: api.FieldTypeCheckbox, ReadOnly: api.NewOptBool(true), Value: jx.Raw(`true`)}
+	html := render(t, api.FlowStep{Fields: []api.Field{checked}})
+	assert.Contains(t, html, "disabled")
+	assert.NotContains(t, html, "readonly", "readonly would not hold it")
+	assert.Contains(t, html, `<input type="hidden" name="f" value="true">`, "and the value is still submitted")
+
+	unchecked := api.Field{Name: "f", Type: api.FieldTypeCheckbox, ReadOnly: api.NewOptBool(true), Value: jx.Raw(`false`)}
+	html = render(t, api.FlowStep{Fields: []api.Field{unchecked}})
+	assert.NotContains(t, html, `type="hidden"`, "an unchecked box submits nothing, as a live one would")
+
+	sel := api.Field{
+		Name: "f", Type: api.FieldTypeSelect, ReadOnly: api.NewOptBool(true), Value: jx.Raw(`"b"`),
+		Validation: api.NewOptFieldValidation(api.FieldValidation{Enum: []string{"a", "b"}}),
+	}
+	html = render(t, api.FlowStep{Fields: []api.Field{sel}})
+	assert.Contains(t, html, "disabled")
+	assert.Contains(t, html, `<input type="hidden" name="f" value="b">`)
+}
+
+func TestStepDescriptionDropsTheProviderWording(t *testing.T) {
+	// The API appends .sso whenever the step has providers, and that wording
+	// offers to continue with one; this renderer shows no provider buttons.
+	html := render(t, api.FlowStep{
+		Name:         "password",
+		Texts:        api.NewOptStepTexts(api.StepTexts{DescriptionKey: api.NewOptNilString("password.description.sso")}),
+		SSOProviders: []api.SSOProvider{{ID: "idp_1", Name: "Example IdP", Template: "generic"}},
+	})
+	assert.Contains(t, html, `<p class="description">PASSWORD.DESCRIPTION</p>`, "the plain sentence, not the provider one")
+	assert.NotContains(t, html, "PASSWORD.DESCRIPTION.SSO")
+}
+
+func TestStep(t *testing.T) {
+	html := render(t, api.FlowStep{
+		Name: "password",
+		Texts: api.NewOptStepTexts(api.StepTexts{
+			TitleKey:       api.NewOptString("password.title"),
+			DescriptionKey: api.NewOptNilString("password.description"),
+		}),
+		Error:      api.NewOptNilString("error.email_required; error.password_required"),
+		Notice:     api.NewOptNilString("notice.user_already_exists"),
+		Identifier: api.NewOptFlowStepIdentifier(api.FlowStepIdentifier{Value: "a@example.com", Autocomplete: "username"}),
+		Actions: []api.FlowStepAction{
+			{Name: "submit", Kind: api.FlowStepActionKindSubmit, Primary: api.NewOptBool(true), TextKey: api.NewOptString("password.action.signin")},
+			{Name: "back", Kind: api.FlowStepActionKindBack},
+			{Name: "passkey", Kind: api.FlowStepActionKindPasskey},
+		},
+		SSOProviders: []api.SSOProvider{{ID: "idp_1", Name: "Example"}},
+	})
+
+	// novalidate: without it the browser refuses the passkey button's
+	// requestSubmit() while a required field is empty, and drops the proof.
+	assert.Contains(t, html, `<form method="post" action="?flow=flow_1" class="step" data-step="password" novalidate>`)
+	assert.Contains(t, html, "<h1>PASSWORD.TITLE</h1>")
+	assert.Contains(t, html, `<p class="description">PASSWORD.DESCRIPTION</p>`)
+	assert.Contains(t, html, `<p class="notice" role="status">NOTICE.USER_ALREADY_EXISTS</p>`)
+	assert.Contains(t, html, `<p class="error" role="alert">password:ERROR.EMAIL_REQUIRED</p><p class="error" role="alert">password:ERROR.PASSWORD_REQUIRED</p>`, "one alert per key, resolved for the step it belongs to")
+	assert.Contains(t, html, `<input id="zl-paired-identifier" class="identifier" type="text" value="a@example.com" autocomplete="username" readonly`)
+	assert.Contains(t, html, `<button type="submit" name="action" value="submit" class="action primary" data-testid="zitadel-action-submit">PASSWORD.ACTION.SIGNIN</button>`)
+	assert.Contains(t, html, `<button type="submit" name="action" value="back" class="action back" data-testid="zitadel-action-back">BACK</button>`)
+	assert.Contains(t, html, `<button type="submit" name="action" value="passkey" class="action" data-testid="zitadel-action-passkey">PASSKEY</button>`, "a passkey action posts like any other")
+	// The step offers a provider and the page offers nothing: external
+	// sign-in ends on a callback path this host does not serve, so a button
+	// would send the visitor to a 404 after a successful provider login.
+	assert.NotContains(t, html, "sso_provider_id", "no provider button until the callback proxy exists")
+	assert.NotContains(t, html, `class="sso"`)
+	assert.NotContains(t, html, "SSO.DIVIDER")
+}
