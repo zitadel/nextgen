@@ -42,7 +42,9 @@ final class AddressTest extends TestCase
         $shared = Vectors::file('addresses');
         foreach (['private' => false, 'public' => true] as $list => $public) {
             foreach ((array) $shared[$list] as $address) {
-                $cases[(string) $address] = $public;
+                if (is_string($address)) {
+                    $cases[$address] = $public;
+                }
             }
         }
         foreach ($cases as $address => $public) {

@@ -1,7 +1,6 @@
 package client_test
 
 import (
-	"go.zitadel.com/auth/internal/vectors"
 	"context"
 	"errors"
 	"fmt"
@@ -20,6 +19,7 @@ import (
 	"go.zitadel.com/auth/client"
 	"go.zitadel.com/auth/failure"
 	"go.zitadel.com/auth/identifier"
+	"go.zitadel.com/auth/internal/vectors"
 	"go.zitadel.com/auth/policy"
 	"go.zitadel.com/auth/testkit"
 )
