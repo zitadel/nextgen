@@ -876,9 +876,8 @@ async fn the_proxied_calls_are_not_probed() {
 }
 
 #[tokio::test]
-async fn keeps_the_checked_caller_behind_the_session_middleware() {
+async fn refuses_the_session_middleware_behind_a_guard_with_a_different_caller() {
     use crate::dialect::ZitadelDialect as _;
-    use http_body_util::BodyExt as _;
     let mut app = App::new(false);
     app.log_in().await;
     let claims = json!({"sub": "bob", "sid": "s"});
@@ -895,8 +894,107 @@ async fn keeps_the_checked_caller_behind_the_session_middleware() {
 
     let response = service.call(request).await.unwrap();
 
+    assert_eq!(response.status(), 403);
+}
+
+fn another_instance(app: &App) -> ZitadelAuth {
+    let secret = "o".repeat(32);
+    let variables = [
+        ("ZITADEL_ISSUER", ZitadelFakeIssuer::ISSUER),
+        ("ZITADEL_CLIENT_ID", "client"),
+        ("ZITADEL_REDIRECT_URL", "https://app.test/auth/callback"),
+        ("ZITADEL_SECRET", &secret),
+        ("ZITADEL_SESSION_IDLE", "86400"),
+        ("ZITADEL_SESSION_MAX", "86400"),
+    ]
+    .map(|(k, v)| (k.into(), v.into()));
+    ZitadelAuth::builder(ZitadelAuthConfig::from_env(variables).unwrap())
+        .http_client(app.issuer.clone())
+        .clock(app.clock.clone())
+        .build()
+        .unwrap()
+}
+
+fn approving(id: &str) -> Arc<dyn ZitadelGuard> {
+    use crate::dialect::ZitadelDialect as _;
+    let claims = json!({"sub": id, "sid": "s"});
+    let claims = claims.as_object().cloned().unwrap_or_default();
+    let principal = crate::dialect::ZitadelV4Dialect
+        .principal(&claims.into())
+        .unwrap();
+    Arc::new(crate::guard::from_fn(move |_| {
+        let principal = principal.clone();
+        async move {
+            crate::guard::ZitadelGuardResult::Proceed(crate::guard::ZitadelProceed {
+                principal: Some(principal),
+                ..Default::default()
+            })
+        }
+    }))
+}
+
+async fn status_of<S>(app: &App, mut service: S) -> u16
+where
+    S: Service<http::Request<ZitadelBody>, Response = Response, Error = Infallible>,
+{
+    let request = app.request(Method::GET, "https://app.test/orders", String::new());
+    service.call(request).await.unwrap().status().as_u16()
+}
+
+#[tokio::test]
+async fn refuses_a_session_of_another_user_behind_the_guards_of_two_instances() {
+    let mut app = App::new(false);
+    app.log_in().await;
+    let session = app.auth.session_middleware().unwrap().layer(Who);
+    let second = approving("bob").into_layer().layer(session);
+    let service = approving("bob").into_layer().layer(second);
+
+    assert_eq!(status_of(&app, service).await, 403);
+}
+
+#[tokio::test]
+async fn refuses_a_session_of_another_user_behind_a_resource_guard() {
+    let mut app = App::new(false);
+    app.log_in().await;
+    let session = app.auth.session_middleware().unwrap().layer(Who);
+    let service = approving("bob").into_layer().layer(session);
+
+    assert_eq!(status_of(&app, service).await, 403);
+}
+
+#[tokio::test]
+async fn does_not_expose_the_first_session_to_another_instance_behind_all_guards() {
+    use http_body_util::BodyExt as _;
+    let mut app = App::new(false);
+    app.log_in().await;
+    let other = another_instance(&app);
+    let guest: Arc<dyn ZitadelGuard> = Arc::new(crate::guard::from_fn(|_| async {
+        crate::guard::ZitadelGuardResult::Proceed(crate::guard::ZitadelProceed::default())
+    }));
+    let login: Arc<dyn ZitadelGuard> = Arc::new(app.auth.guards().login().unwrap());
+    let all: Arc<dyn ZitadelGuard> = Arc::new(ZitadelAllGuards::new([guest, login]).unwrap());
+    let mut service = all
+        .into_layer()
+        .layer(other.session_middleware().unwrap().layer(Seen));
+    let request = app.request(Method::GET, "https://app.test/orders", String::new());
+
+    let response = service.call(request).await.unwrap();
+
     let body = response.into_body().collect().await.unwrap().to_bytes();
-    assert_eq!(body, "bob");
+    assert_eq!(body, "false,false");
+}
+
+#[tokio::test]
+async fn refuses_a_token_of_another_user_behind_the_session_middleware_of_another_instance() {
+    let mut app = App::new(false);
+    app.log_in().await;
+    let other = another_instance(&app);
+    let resource = approving("bob").into_layer().layer(Who);
+    let session = other.session_middleware().unwrap().layer(resource);
+    let login: Arc<dyn ZitadelGuard> = Arc::new(app.auth.guards().login().unwrap());
+    let service = login.into_layer().layer(session);
+
+    assert_eq!(status_of(&app, service).await, 403);
 }
 
 #[tokio::test]

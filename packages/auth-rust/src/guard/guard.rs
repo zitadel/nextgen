@@ -80,8 +80,13 @@ impl ZitadelProceed {
     /// the cookies of this decision.
     #[doc(hidden)]
     pub fn another_caller(&self, earlier: &ZitadelPrincipal) -> Option<ZitadelRefuse> {
-        let principal = self.principal.as_ref()?;
-        if earlier.same_caller(principal) {
+        // A session without a principal names its caller by the user.
+        let same = match (&self.principal, &self.session) {
+            (Some(principal), _) => earlier.same_caller(principal),
+            (None, Some(session)) => earlier.id() == &session.user_id,
+            (None, None) => true,
+        };
+        if same {
             return None;
         }
         let error = ZitadelAuthError::permission_missing(Vec::new());

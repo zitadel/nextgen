@@ -413,39 +413,38 @@ where
             let hosted = auth.sessions().is_ok_and(ZitadelSessions::is_hosted);
             let cookies = match found {
                 Ok((Some(renewed), _)) => {
+                    let token = renewed.session.access_token();
+                    let found = token
+                        .as_ref()
+                        .ok()
+                        .and_then(|_| renewed.session.principal(auth.dialect().as_ref()).ok());
+                    // A request has one caller, whichever instance approved it.
+                    let mut checked = ZitadelProceed::default();
+                    checked.principal.clone_from(&found);
+                    checked.session = Some(renewed.session.clone());
+                    let another = request
+                        .extensions()
+                        .get::<Approved>()
+                        .and_then(|earlier| checked.another_caller(&earlier.0));
                     // In the minute after expiry another server can still be renewing.
-                    let waiting = renewed
-                        .session
-                        .access_token()
-                        .err()
-                        .filter(|e| matches!(e, ZitadelAuthError::TryAgain { .. }));
-                    if let Some(error) = waiting {
-                        let refuse = ZitadelRefuse::from(error);
+                    let refused = if matches!(token, Err(ZitadelAuthError::TryAgain { .. })) {
+                        token.err().map(ZitadelRefuse::from)
+                    } else {
+                        another
+                    };
+                    if let Some(refuse) = refused {
                         let mut answer = response(refuse.into_response()).await;
                         set_cookies(answer.headers_mut(), &renewed.cookies);
                         return Ok(request.into_response(answer).map_into_right_body());
                     }
-                    let found = renewed
-                        .session
-                        .access_token()
-                        .ok()
-                        .and_then(|_| renewed.session.principal(auth.dialect().as_ref()).ok());
-                    // A caller that a guard passed stays, so the handler gets the checked one.
-                    let another = request
-                        .extensions()
-                        .get::<Approved>()
-                        .filter(|a| a.1.is_none_or(|o| o == own))
-                        .is_some_and(|earlier| {
-                            let mut checked = ZitadelProceed::default();
-                            checked.principal.clone_from(&found);
-                            found.is_none() || checked.another_caller(&earlier.0).is_some()
-                        });
-                    if !another {
-                        if let Some(principal) = found {
-                            request.extensions_mut().insert(principal);
+                    if let Some(principal) = found {
+                        if request.extensions().get::<Approved>().is_none() {
+                            let approved = Approved(principal.clone(), Some(own));
+                            request.extensions_mut().insert(approved);
                         }
-                        request.extensions_mut().insert(renewed.session);
+                        request.extensions_mut().insert(principal);
                     }
+                    request.extensions_mut().insert(renewed.session);
                     renewed.cookies
                 }
                 // The session has ended: the guard sends the user to the login.

@@ -1,6 +1,6 @@
 use crate::dialect::{ZitadelDialect, ZitadelPrincipal, ZitadelV4Dialect};
 use crate::failure::{Result, ZitadelAuthError};
-use crate::guard::{Approved, ZitadelRefuse, owner_of};
+use crate::guard::{Approved, ZitadelProceed, ZitadelRefuse, owner_of};
 use crate::identifier::{ZitadelResourceUrl, ZitadelTeamId};
 use crate::login::{ZitadelLogin, ZitadelLoginStartOptions, ZitadelRedirect};
 use crate::logout::{ZitadelLogout, ZitadelLogoutReceiver, ZitadelLogoutStartOptions};
@@ -106,41 +106,40 @@ where
             }
             let cookies = match opened {
                 Ok((Some(renewed), _)) => {
-                    // In the minute after expiry another server can still be renewing.
-                    if matches!(
-                        renewed.session.access_token(),
-                        Err(ZitadelAuthError::TryAgain)
-                    ) {
-                        let mut refuse =
-                            ZitadelRefuse::from(ZitadelAuthError::TryAgain).into_response();
-                        if !renewed.cookies.is_empty() {
-                            crate::proxy::private(refuse.headers_mut());
-                        }
-                        for cookie in renewed.cookies {
-                            refuse
-                                .headers_mut()
-                                .append(http::header::SET_COOKIE, cookie);
-                        }
-                        return Ok(refuse);
-                    }
-                    let found = renewed
-                        .session
-                        .access_token()
+                    let token = renewed.session.access_token();
+                    let found = token
+                        .as_ref()
                         .ok()
                         .and_then(|_| renewed.session.principal(dialect.as_ref()).ok());
-                    // A caller that a guard passed stays, so the handler gets the checked one.
-                    let own = owner_of(dialect.as_ref());
-                    let approved = parts.extensions.get::<Approved>();
-                    let another = approved.filter(|a| a.1.is_none_or(|o| o == own));
-                    let another = another.is_some_and(|earlier| {
-                        found.as_ref().is_none_or(|p| !earlier.0.same_caller(p))
-                    });
-                    if !another {
-                        if let Some(principal) = found {
-                            parts.extensions.insert(principal);
-                        }
-                        parts.extensions.insert(renewed.session);
+                    // A request has one caller, whichever instance approved it.
+                    let checked = ZitadelProceed {
+                        principal: found.clone(),
+                        session: Some(renewed.session.clone()),
+                        ..ZitadelProceed::default()
+                    };
+                    let another = parts
+                        .extensions
+                        .get::<Approved>()
+                        .and_then(|earlier| checked.another_caller(&earlier.0));
+                    // In the minute after expiry another server can still be renewing.
+                    let refused = if matches!(token, Err(ZitadelAuthError::TryAgain)) {
+                        Some(ZitadelRefuse::from(ZitadelAuthError::TryAgain))
+                    } else {
+                        another
+                    };
+                    if let Some(refuse) = refused {
+                        let refuse = with_cookies(refuse, renewed.cookies);
+                        return Ok(refuse);
                     }
+                    if let Some(principal) = found {
+                        if parts.extensions.get::<Approved>().is_none() {
+                            parts
+                                .extensions
+                                .insert(Approved(principal.clone(), Some(own)));
+                        }
+                        parts.extensions.insert(principal);
+                    }
+                    parts.extensions.insert(renewed.session);
                     renewed.cookies
                 }
                 // The session has ended: the guard sends the user to the login.
@@ -182,6 +181,23 @@ where
             Ok(response.map(ZitadelBody::new))
         })
     }
+}
+
+/// A refusal that still carries the renewed session cookies.
+fn with_cookies(
+    refuse: ZitadelRefuse,
+    cookies: Vec<http::HeaderValue>,
+) -> http::Response<ZitadelBody> {
+    let mut response = refuse.into_response();
+    if !cookies.is_empty() {
+        crate::proxy::private(response.headers_mut());
+    }
+    for cookie in cookies {
+        response
+            .headers_mut()
+            .append(http::header::SET_COOKIE, cookie);
+    }
+    response
 }
 
 /// A receiver path is a plain path below the login routes, and each one has one receiver.
