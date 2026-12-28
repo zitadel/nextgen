@@ -8,7 +8,7 @@ import java.util.List;
 /** What a verified token must name. {@code tokenType} may be null. */
 public record ZitadelExpectation(ZitadelIssuer issuer, List<ZitadelAudience> audiences, String tokenType) {
     public ZitadelExpectation {
-        if (issuer == null || audiences == null || audiences.isEmpty() || audiences.contains(null)) {
+        if (issuer == null || audiences == null || audiences.isEmpty() || audiences.stream().anyMatch(java.util.Objects::isNull)) {
             throw ZitadelAuthException.config("expectation");
         }
         audiences = List.copyOf(audiences);

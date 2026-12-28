@@ -29,6 +29,35 @@ public final class Urls {
         }
     }
 
+    /** An absolute address of any scheme, or null. */
+    public static URI any(String value) {
+        if (value == null) {
+            return null;
+        }
+        try {
+            URI uri = new URI(value);
+            return uri.getScheme() == null ? null : uri;
+        } catch (URISyntaxException e) {
+            return null;
+        }
+    }
+
+    /** The normal form of an address, as a browser writes it, or null. */
+    public static String href(String value) {
+        URI uri = any(value);
+        if (uri == null) {
+            return null;
+        }
+        String scheme = uri.getScheme().toLowerCase(Locale.ROOT);
+        URI normal = uri.normalize();
+        if (parse(value) == null) {
+            return scheme + normal.toString().substring(scheme.length());
+        }
+        return scheme + "://" + (uri.getRawUserInfo() == null ? "" : uri.getRawUserInfo() + "@") + host(uri)
+                + path(normal) + (uri.getRawQuery() == null ? "" : "?" + uri.getRawQuery())
+                + (uri.getRawFragment() == null ? "" : "#" + uri.getRawFragment());
+    }
+
     public static boolean isLoopback(String host) {
         return host != null && LOOPBACK.contains(host.toLowerCase(Locale.ROOT));
     }

@@ -218,7 +218,7 @@ public final class ZitadelUserSession {
                 team() == null ? null : team().value(), "auth_time",
                 authTime() == null ? null : authTime().getEpochSecond(), "acr", acr(), "amr",
                 amr().isEmpty() ? null : amr(), "actor", actor() == null ? null : actor().value(), "claims",
-                fields.claims, "tokens", tokens().toWire(), "resources", resources.isEmpty() ? null : resources,
+                fields.claims.isEmpty() ? null : fields.claims, "tokens", tokens().toWire(), "resources", resources.isEmpty() ? null : resources,
                 "created_at", createdAt().getEpochSecond(), "last_used", lastUsed().getEpochSecond()));
     }
 

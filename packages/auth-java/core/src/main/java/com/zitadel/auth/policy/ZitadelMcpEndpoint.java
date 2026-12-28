@@ -757,9 +757,8 @@ public final class ZitadelMcpEndpoint {
             }
             String normal = null;
             if (list.equals("resources") && !forms.isEmpty()) {
-                URI parsed = Urls.parse(forms.get(0));
-                if (parsed != null && parsed.getScheme() != null) {
-                    normal = parsed.normalize().toString();
+                normal = Urls.href(forms.get(0));
+                if (normal != null) {
                     forms.add(normal);
                 }
             }
@@ -1106,8 +1105,7 @@ public final class ZitadelMcpEndpoint {
 
     private static List<Map<String, Object>> asServed(Map<String, Object> message) {
         Map<String, Object> params = Coaz.object(message.get("params"));
-        URI parsed = params.get("uri") instanceof String uri ? Urls.parse(uri) : null;
-        String normal = parsed == null || parsed.getScheme() == null ? null : parsed.normalize().toString();
+        String normal = params.get("uri") instanceof String uri ? Urls.href(uri) : null;
         if (normal == null || normal.equals(params.get("uri"))) {
             return List.of(message);
         }

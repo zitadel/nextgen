@@ -17,7 +17,7 @@ final class Address {
 
     /** True if the address has only one reading. */
     static boolean readAsWritten(String address) {
-        URI url = Urls.parse(address);
+        URI url = Urls.any(address);
         if (url == null || url.getScheme() == null
                 || address.codePoints().anyMatch(c -> Character.isISOControl(c) || c == '\\' || c == '#')) {
             return false;
@@ -56,10 +56,9 @@ final class Address {
     /** The address without the parts that two spellings may differ in. */
     static String bare(String address) {
         String href = address.replaceFirst("^([^:/?#]+:)", "$1");
-        URI url = Urls.parse(address);
-        if (url != null && url.getScheme() != null) {
-            href = url.normalize().toString();
-            href = url.getScheme().toLowerCase(Locale.ROOT) + href.substring(url.getScheme().length());
+        URI url = Urls.any(address);
+        if (url != null) {
+            href = Urls.href(address);
         }
         href = href.replaceFirst("^([^:/?#]+://)[^/?#]*@", "$1");
         String path = href.split("\\?", -1)[0];
