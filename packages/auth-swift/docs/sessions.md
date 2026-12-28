@@ -1,3 +1,33 @@
 # Sessions
 
-The session is an encrypted cookie (`ZitadelCookieSession`), in chunks if it is long. `ZitadelStoredSession` keeps it in your `ZitadelUserSessionStore` instead, so that it can be ended from outside; `ZitadelMemoryStore` is for one process. A session without a refresh token ends with its token. `auth.middleware()` loads and renews the session and ends the cookie of one that the server refuses. The cookie, record and sealed value formats are those of the other libraries.
+A session source keeps the session between requests. The default keeps it sealed in a cookie (`ZitadelCookieSession`), in chunks if it is long. A session without a refresh token ends with its token.
+
+## Keep sessions on the server
+
+Use a stored session when the cookie must stay small, or when logout must end the session at once.
+
+```swift
+let config = try ZitadelAuthConfig.fromEnv()
+let store = ZitadelStoredSession(
+    store: ZitadelMemoryStore(), sealer: try ZitadelSealer(config.secrets ?? []),
+    lifetime: config.lifetime ?? ZitadelLifetime(idleSeconds: 3600, maxSeconds: 86_400))
+let auth = try ZitadelAuth(config, options: ZitadelAuthOptions(sessionSource: store))
+```
+
+`ZitadelMemoryStore` holds the sessions of one process. For more processes, write a `ZitadelUserSessionStore` and test it with `zitadelUserSessionStoreContract`.
+
+## Use the session of the web components
+
+`ZitadelHostedSession` asks ZITADEL who the user is. See [web-components.md](web-components.md).
+
+## Renewal
+
+The library renews the access token before it expires. It renews once for parallel requests of one session. Use `auth.middleware()` to load and renew a session in your own handler. It also ends the cookie of a session that the server refuses.
+
+```swift
+return try await auth.middleware().handle(request) { _, caller in
+    ZitadelHttpResponse(status: 200, body: Data((caller.session?.userId.value ?? "nobody").utf8))
+}
+```
+
+The cookie, record and sealed value formats are those of the other libraries.

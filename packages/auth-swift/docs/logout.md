@@ -1,3 +1,11 @@
 # Logout
 
-Logout is `POST /auth/logout`, so use a form. It ends the session, can revoke the tokens and goes to the server to end its session. `returnTo` must stay on your site. Cookies are cleared even when the metadata of the server cannot be read. Back-channel logout needs a stored session with a `ZitadelSessionIndex`; `auth.logout.backChannel()` receives it, and `routes()` serves it too.
+`POST /auth/logout` ends the session, revokes the refresh token and sends the browser to the logout page of ZITADEL, so use a form. The form field or query parameter `return_to` names the page to return to, which must stay on your site. A request of another site is refused. Cookies are cleared even when the metadata of the server cannot be read.
+
+`POST /auth/backchannel-logout` receives the logout messages of ZITADEL. It needs a [session source that stores sessions](sessions.md), because a cookie session lives in the browser only. `routes()` serves it when the session source is a `ZitadelStoredSession` with an index.
+
+`ZitadelFakeIssuer` of `ZitadelAuthTestKit` builds such a message with `logoutToken`.
+
+## Hosted login
+
+With the [hosted login](web-components.md), `POST /auth/logout` ends the session at ZITADEL and clears the cookies. It clears them also when ZITADEL does not answer.
