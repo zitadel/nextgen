@@ -131903,6 +131903,9 @@ func (o *OptLinkTarget) Decode(d *jx.Decoder) error {
 
 // MarshalJSON implements stdjson.Marshaler.
 func (s OptLinkTarget) MarshalJSON() ([]byte, error) {
+	if !s.Set {
+		return []byte("null"), nil
+	}
 	e := jx.Encoder{}
 	s.Encode(&e)
 	return e.Bytes(), nil
@@ -131910,6 +131913,10 @@ func (s OptLinkTarget) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *OptLinkTarget) UnmarshalJSON(data []byte) error {
+	if string(data) == "null" {
+		*s = OptLinkTarget{}
+		return nil
+	}
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
