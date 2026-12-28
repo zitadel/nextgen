@@ -45,6 +45,8 @@ The endpoint filters every list that leaves the server. It reads all pages and r
 
 A role or a scope cannot say who owns one list. For that, ask a policy decision point over the OpenID AuthZEN Authorization API. `ZitadelPolicy.Authorize(action, resourceType, id)` maps a tool call to an AuthZEN question (the COAZ binding for MCP). Set `AuthZen` to the address of the decision point, or `Decider` to a `ZitadelAuthZenDecider` of your own. Give one, never both. A refusal is HTTP 200 with a JSON-RPC error with the code -32001. A decision point that does not answer refuses the call with -32603. A tool with a mapping on an endpoint without a decider gives 500, so it never runs unchecked.
 
+An ID that is a number must be a whole number up to 2^53-1. A fraction or a larger number is refused, and so is a message with a number that a 64-bit floating point reader would change, so the ID that is checked is the one your tool reads. Send such an ID as a string.
+
 The endpoint only checks what the mapping names. The tool must still check the rest.
 
 ## Sender-bound tokens (DPoP)

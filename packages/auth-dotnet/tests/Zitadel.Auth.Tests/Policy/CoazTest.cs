@@ -326,6 +326,35 @@ public class CoazTest
         }
     }
 
+    public class ANumericIdIsAuthorizedOnlyAsTheHandlerReadsIt
+    {
+        private static JsonObject Team(string id) => new() { ["team_id"] = JsonNode.Parse(id) };
+
+        [Theory]
+        [InlineData("42")]
+        [InlineData("-7")]
+        [InlineData("9007199254740991")]
+        public async Task AuthorizesTheWholeNumber(string id)
+        {
+            var (gate, decider) = Policy(Todos());
+            await gate.CallAsync("refund", [], Team(id));
+            Assert.Equal(id, decider.Asked[0].Resource.Id);
+        }
+
+        [Theory]
+        [InlineData("1.5")]
+        [InlineData("1e-7")]
+        [InlineData("9007199254740992")]
+        [InlineData("1e21")]
+        [InlineData("1e30")]
+        public async Task RefusesTheNumber(string id)
+        {
+            var (gate, decider) = Policy(Todos());
+            await gate.CallAsync("refund", [], Team(id));
+            Assert.Empty(decider.Asked);
+        }
+    }
+
     private sealed class Recording : IZitadelCoazEvaluator
     {
         public List<ZitadelEvaluation> Asked { get; } = [];
@@ -367,10 +396,10 @@ public class CoazTest
         };
         request.Headers.TryAddWithoutValidation("authorization", $"Bearer {await issuer.TokenAsync(new() { ["sub"] = "ada" })}");
         using var response = await endpoint.HandleAsync(request, TestContext.Current.CancellationToken);
-        // A shared audience is told once, and a numeric ID is written as JavaScript writes it.
+        // A shared audience is told once, and a whole number is the ID that is written.
         Assert.Contains("audiences", warned);
         var numbers = JsonNode.Parse("""{"action":{"name":"a"},"resource":{"type":"t","id":"$params.arguments.id"}}""")!.AsObject();
-        foreach (var (sent, text) in new[] { ("1.0", "1"), ("1e3", "1000"), ("-2.50", "-2.5"), ("1e21", "1e+21"), ("0.0000001", "1e-7") })
+        foreach (var (sent, text) in new[] { ("1.0", "1"), ("1e3", "1000"), ("-7", "-7") })
         {
             var arguments = JsonNode.Parse($$$"""{"name":"refund","arguments":{"id":{{{sent}}}}}""")!.AsObject();
             var filled = ZitadelCoaz.Fill(numbers, new() { ["sub"] = "ada" }, arguments);

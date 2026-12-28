@@ -129,22 +129,12 @@ internal static partial class ZitadelCoaz
         CheckValues(evaluation);
     }
 
-    /// <summary>A number as text, as JavaScript writes it, so 1.0 and 1e3 are the IDs 1 and 1000.</summary>
+    // A whole number up to 2^53-1 is the same ID for every reader of the message.
     private static string Number(JsonValue value)
     {
         var number = double.Parse(value.ToJsonString(), NumberStyles.Float, CultureInfo.InvariantCulture);
-        if (number == 0) return "0";
-        // The shortest digits that give the number, and the place of the decimal point in them.
-        var parts = Math.Abs(number).ToString("R", CultureInfo.InvariantCulture).Split('E');
-        var whole = parts[0].IndexOf('.') is var dot and >= 0 ? dot : parts[0].Length;
-        var all = parts[0].Replace(".", "", StringComparison.Ordinal);
-        var digits = all.Trim('0');
-        var point = whole - (all.Length - all.TrimStart('0').Length) + (parts.Length > 1 ? int.Parse(parts[1], CultureInfo.InvariantCulture) : 0);
-        var text = digits.Length <= point && point <= 21 ? digits + new string('0', point - digits.Length)
-            : point is > 0 and <= 21 ? $"{digits[..point]}.{digits[point..]}"
-            : point is > -6 and <= 0 ? $"0.{new string('0', -point)}{digits}"
-            : $"{digits[0]}{(digits.Length > 1 ? $".{digits[1..]}" : "")}e{(point > 0 ? "+" : "")}{point - 1}";
-        return number < 0 ? $"-{text}" : text;
+        return number == Math.Truncate(number) && Math.Abs(number) <= 9007199254740991d
+            ? ((long)number).ToString(CultureInfo.InvariantCulture) : throw Invalid();
     }
 
     public static ZitadelEvaluation Fill(JsonObject evaluation, JsonObject token, JsonObject parameters, IZitadelExpressionEvaluator? evaluator = null)
