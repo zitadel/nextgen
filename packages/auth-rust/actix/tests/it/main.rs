@@ -7,10 +7,11 @@ use actix_web::{App, HttpResponse, test, web};
 use http::HeaderValue;
 use zitadel_auth::auth::ZitadelAuth;
 use zitadel_auth::config::ZitadelAuthConfig;
+use zitadel_auth::credential::ZitadelSecret;
 use zitadel_auth::failure::ZitadelAuthError;
 use zitadel_auth::guard::{ZitadelGuardResult, ZitadelProceed, ZitadelRefuse, from_fn};
 use zitadel_auth::login::ZitadelRedirect;
-use zitadel_auth::testkit::{ZitadelFakeIssuer, ZitadelFixedClock};
+use zitadel_auth::testkit::{ZitadelFakeIssuer, ZitadelFixedClock, ZitadelScriptedTransport};
 use zitadel_auth_actix::{ZitadelRequire, configure};
 
 fn auth() -> ZitadelAuth {
@@ -134,7 +135,16 @@ async fn a_guard_cookie_is_secure_except_on_the_own_machine() {
 /// HTTP/2 names the host in the address and sends no `Host` header.
 #[actix_web::test]
 async fn a_request_without_a_host_header_is_read_by_its_address() {
-    let app = test::init_service(App::new().configure(configure(auth()))).await;
+    let config = ZitadelAuthConfig::hosted(
+        "https://zitadel.test".parse().unwrap(),
+        "abc".parse().unwrap(),
+        ZitadelSecret::new("x"),
+    );
+    let auth = ZitadelAuth::builder(config)
+        .http_client(ZitadelScriptedTransport::default())
+        .build()
+        .unwrap();
+    let app = test::init_service(App::new().configure(configure(auth))).await;
     let request = test::TestRequest::post()
         .uri("http://app.test/auth/logout")
         .insert_header(("origin", "http://app.test"))
