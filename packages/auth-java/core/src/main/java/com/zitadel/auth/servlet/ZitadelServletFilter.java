@@ -39,6 +39,11 @@ public final class ZitadelServletFilter implements Filter {
         return Optional.ofNullable((ZitadelUserSession) request.getAttribute(SESSION));
     }
 
+    static void signIn(HttpServletRequest request, ZitadelPrincipal principal, ZitadelUserSession session) {
+        request.setAttribute(SESSION, session);
+        request.setAttribute(PRINCIPAL, principal);
+    }
+
     /** The signed-in caller of the request. */
     public static Optional<ZitadelPrincipal> principal(HttpServletRequest request) {
         return Optional.ofNullable((ZitadelPrincipal) request.getAttribute(PRINCIPAL));

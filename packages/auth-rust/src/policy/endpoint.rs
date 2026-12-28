@@ -1653,7 +1653,7 @@ impl ZitadelMcpEndpoint {
             .as_ref()
             .is_none_or(|c| c.contains(&principal.kind));
         let in_a_role = rule.roles.is_empty()
-            || rule.roles.iter().any(|role| {
+            || rule.roles.iter().all(|role| {
                 team.is_some()
                     && role
                         .parse::<ZitadelRole>()
@@ -1694,7 +1694,7 @@ impl ZitadelMcpEndpoint {
         }
         let team = principal.team.as_ref();
         if !rule.roles.is_empty()
-            && !rule.roles.iter().any(|role| {
+            && !rule.roles.iter().all(|role| {
                 team.is_some()
                     && role
                         .parse::<ZitadelRole>()

@@ -18,6 +18,15 @@ abstract class ZitadelChained implements ZitadelGuard {
         return guard instanceof ZitadelAllGuards all ? authenticating(all.head()) : guard;
     }
 
+    // The instance whose guard finds the caller. A caller found by another instance is not reused.
+    static Object ownerOf(ZitadelGuard guard) {
+        ZitadelGuard found = authenticating(guard);
+        if (found instanceof ZitadelLoginGuard login) {
+            return login.parts();
+        }
+        return found instanceof ZitadelRejectGuard reject ? reject.parts() : null;
+    }
+
     // The telemetry of the guard that finds the caller; an own guard has none.
     ZitadelTelemetry telemetry() {
         ZitadelGuard found = authenticating(first);
@@ -28,7 +37,7 @@ abstract class ZitadelChained implements ZitadelGuard {
     }
 
     ZitadelGuardResult current(ZitadelHttpRequest request, ZitadelGuardContext context) {
-        if (context.checked) {
+        if (context.checked && context.owner != null && context.owner == ownerOf(first)) {
             ZitadelProceed passed = context.passed.get(first);
             if (passed != null) {
                 return passed;

@@ -35,7 +35,7 @@ A rule has `isPublic`, `roles`, `scopes`, `callers`, `team`, `login`, `proof` or
 
 - A tool without a rule needs a valid token.
 - `scopes` need all of the listed scopes. A missing scope gives 403 with `error="insufficient_scope"`, so the client can ask for it.
-- `roles` need at least one of them. A role counts only in the active team of the caller, so a caller without a team has no role.
+- `roles` need all of them in the active team of the caller, so a caller without a team has no role.
 - `login` asks for a strong or recent login. A weaker login gives 401.
 - `callers` defaults to users only. Set it to let services call.
 - `isPublic` needs no token, and it stands alone.
@@ -65,6 +65,10 @@ var options = ZitadelMcpEndpoint.options(ZitadelResourceUrl.of("https://mcp.exam
 The subject is always the caller. `authzen` builds the decider with the default settings. OpenFGA needs another ID encoding, so build a `ZitadelAuthZenDecider` yourself and pass it as `decider`. Give `decider` or `authzen`, never both. A refusal is HTTP 200 with a JSON-RPC error with the code -32001, not 403. A decision point that does not answer refuses the call with -32603. A tool with a mapping on an endpoint without a decision point gives 500, so it never runs unchecked.
 
 The endpoint only checks what the mapping names. If the mapping names a list, the tool must still make sure that the to-do is in that list.
+
+## Ask for consent
+
+When a token exchange is refused with `consent_required`, the error carries `consentUrl()` and `consentCause()`. Pass it to `askConsent(principal, tool, arguments, opensLinks, error)` from a tool, which answers with an MCP URL elicitation for a client that opens links, and with text that holds no link for one that does not. The link must be on the login server's origin or on one listed in the `consentOrigins` option; any other link, an http link or a link with user information is refused, and the library never fetches it. Retry the tool call after the user has consented. The consent page on the login server must check that its signed-in user is the one that the link was made for.
 
 ## Sender-bound tokens (DPoP)
 

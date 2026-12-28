@@ -103,7 +103,11 @@ class ConfigTest {
         assertNull(config.redirectUrl());
         assertEquals(0, base().leewaySeconds(0).build().leeway());
         assertEquals("issuer", field(() -> base().issuer("http://id.example.com").build()));
-        assertEquals("clientId", field(() -> ZitadelAuthConfig.builder().issuer("https://id.example.com").build()));
+        assertNull(ZitadelAuthConfig.builder().issuer("https://id.example.com").build().clientId());
+        assertEquals("clientId", field(() -> ZitadelAuthConfig.builder().issuer("https://id.example.com")
+                .clientSecret("s").build()));
+        assertEquals("clientId", field(() -> ZitadelAuthConfig.builder().issuer("https://id.example.com").build()
+                .requireClientId()));
         assertEquals("leewaySeconds", field(() -> base().leewaySeconds(-1).build()));
         assertEquals("leewaySeconds", field(() -> base().leewaySeconds(301).build()));
         assertEquals(300, base().leewaySeconds(300).build().leeway());

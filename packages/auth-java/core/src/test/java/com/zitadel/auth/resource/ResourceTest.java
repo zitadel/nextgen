@@ -15,6 +15,7 @@ import com.zitadel.auth.credential.ZitadelSecret;
 import com.zitadel.auth.jose.ZitadelClaims;
 import com.zitadel.auth.dialect.ZitadelTokenVerifier;
 import com.zitadel.auth.dialect.ZitadelPrincipalKind;
+import com.zitadel.auth.dialect.ZitadelV4Dialect;
 import com.zitadel.auth.dialect.ZitadelV5Dialect;
 import com.zitadel.auth.failure.ZitadelAuthException;
 import com.zitadel.auth.failure.ZitadelErrorCode;
@@ -180,6 +181,26 @@ class ResourceTest {
 
     @Nested
     class ARoleNeedsAnActiveTeam {
+        private ZitadelProtectedResource holding(Map<String, Object> roles, List<ZitadelRole> required) {
+            return resource(v -> {
+                v.verifier = (token, want) -> new ZitadelV4Dialect().principal(new ZitadelClaims(Map.of(
+                        "sub", "u", "sid", "s", "auth_time", clock.now().getEpochSecond(), "aud", "app",
+                        "urn:zitadel:iam:user:resourceowner:id", "t", "urn:zitadel:iam:org:project:roles", roles)), token);
+                v.roles = required;
+            });
+        }
+
+        @Test
+        void needsEveryRoleOfTheListInTheActiveTeam() {
+            var required = List.of(ZitadelRole.of("admin"), ZitadelRole.of("editor"));
+            var onlyAdmin = holding(Map.of("admin", Map.of("t", Map.of())), required);
+            assertEquals(403, status(call(onlyAdmin, "Bearer t")));
+            var split = holding(Map.of("admin", Map.of("t", Map.of()), "editor", Map.of("other", Map.of())), required);
+            assertEquals(403, status(call(split, "Bearer t")));
+            var both = holding(Map.of("admin", Map.of("t", Map.of()), "editor", Map.of("t", Map.of())), required);
+            assertEquals(200, status(call(both, "Bearer t")));
+        }
+
         @Test
         void refusesARoleOfACallerWithoutAnActiveTeam() {
             var api = resource(v -> {
@@ -198,6 +219,29 @@ class ResourceTest {
             service.put("sub", "s");
             service.put("client_id", "s");
             assertEquals(403, status(call(api, "Bearer " + token(service))));
+        }
+    }
+
+    @Nested
+    class AnApiNeedsNoClientId {
+        @Test
+        void verifiesATokenWithoutAClientId() {
+            var api = new ZitadelAuth(ZitadelAuthConfig.builder().issuer(issuer.issuer()).build(),
+                    ZitadelAuthOptions.builder().http(issuer).clock(clock).build())
+                    .resource(ZitadelResourceUrl.of(ADDRESS), new Values().build());
+            assertEquals(200, status(call(api, "Bearer " + token(Map.of()))));
+        }
+    }
+
+    @Nested
+    class AnIssuerWithATrailingSlashIsAConfigurationError {
+        @Test
+        void refusesTheTokenWithTheConfigurationStatus() {
+            var slashed = new ZitadelAuth(
+                    ZitadelAuthConfig.builder().issuer(issuer.issuer() + "/").clientId("app").build(),
+                    ZitadelAuthOptions.builder().http(issuer).clock(clock).build());
+            var api = slashed.resource(ZitadelResourceUrl.of(ADDRESS), new Values().build());
+            assertEquals(500, status(call(api, "Bearer " + token(Map.of()))));
         }
     }
 

@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class QuestionTest {
     @Nested
@@ -96,6 +97,60 @@ class QuestionTest {
         void refuses(String path, String message, Long ttl) {
             var error = assertThrows(ZitadelAuthException.class, () -> ask(true, path, message, ttl));
             assertEquals("question", error.field());
+        }
+    }
+
+    @Nested
+    class AskConsent {
+        private final McpFixture mcp = new McpFixture();
+        private final McpFixture.Server server = new McpFixture.Server().tool("connect", null);
+        private final ZitadelMcpEndpoint endpoint = mcp.endpoint(server,
+                McpFixture.options().consentOrigins("https://accounts.example.com"));
+
+        private ZitadelPrincipal ada() {
+            endpoint.handle(mcp.request("tools/call", Map.of("name", "connect"), Map.of("sub", "ada")));
+            return server.principals.get(server.principals.size() - 1);
+        }
+
+        private ZitadelMcpEndpoint.Asked consent(String link, boolean opensLinks) {
+            return endpoint.askConsent(ada(), "connect", Map.of(), opensLinks,
+                    ZitadelAuthException.consentRequired(link, "terms", null));
+        }
+
+        private String linkOf(ZitadelMcpEndpoint.Asked asked) {
+            var url = Json.map(Json.map(Json.map(asked.result().get("inputRequests")).get("url")).get("params"));
+            return (String) url.get("url");
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"https://zitadel.example.com/consent?id=1", "https://accounts.example.com/consent"})
+        void offersALinkOnTheLoginServerOrAListedOrigin(String link) {
+            assertEquals(link, linkOf(consent(link, true)));
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {
+            "https://evil.example/consent", "http://zitadel.example.com/consent",
+            "https://zitadel.example.com@evil.example/consent", "https://zitadel.example.com.evil.example/consent",
+            "http://accounts.example.com/consent"
+        })
+        void refusesAnyOtherLink(String link) {
+            var error = assertThrows(ZitadelAuthException.class, () -> consent(link, true));
+            assertEquals("consentUrl", error.field());
+        }
+
+        @Test
+        void givesNoLinkToAClientThatCannotOpenOne() {
+            var result = consent("https://accounts.example.com/consent", false).result();
+            assertEquals(true, result.get("isError"));
+            assertFalse(Json.write(result.get("content")).contains("https://"));
+        }
+
+        @Test
+        void refusesAnOriginWithAPathOrAnHttpScheme() {
+            var error = assertThrows(ZitadelAuthException.class, () -> mcp.endpoint(server,
+                    McpFixture.options().consentOrigins("http://accounts.example.com")));
+            assertEquals("consentOrigins", error.field());
         }
     }
 }

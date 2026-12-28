@@ -387,6 +387,8 @@ class EndpointTest {
         @CsvSource(delimiter = '|', value = {
             "plain||{}|401", "unknown||{}|401", "unknown|{}|{}|403", "admin|{}|{}|403",
             "admin|{\"urn:zitadel:iam:org:project:roles\":{\"admin\":{\"t\":\"x\"}},"
+                    + "\"urn:zitadel:iam:user:resourceowner:id\":\"t\"}|{}|403",
+            "admin|{\"urn:zitadel:iam:org:project:roles\":{\"admin\":{\"t\":\"x\"},\"owner\":{\"t\":\"x\"}},"
                     + "\"urn:zitadel:iam:user:resourceowner:id\":\"t\"}|{}|200",
             "scoped|{}|{}|403", "scoped|{\"scope\":\"todos:delete\"}|{}|200",
             "own_team|{\"urn:zitadel:iam:user:resourceowner:id\":\"t\"}|{\"team_id\":\"other\"}|403",

@@ -538,6 +538,33 @@ class GuardsTest {
     }
 
     @Nested
+    class AGuardReusesOnlyTheCallerOfItsOwnInstance {
+        private final ZitadelAuth first = auth();
+        private final ZitadelAuth second = otherInstance();
+
+        private ZitadelAuth otherInstance() {
+            return new ZitadelAuth(ZitadelAuthConfig.builder().issuer(issuer.issuer()).clientId("app")
+                    .redirectUrl("https://app.example.com/auth/callback").secrets("another-secret-of-35-bytes-long")
+                    .lifetime(3600, 86_400).build(),
+                    ZitadelAuthOptions.builder().http(issuer).clock(clock).build());
+        }
+
+        @Test
+        void doesNotPassARejectGuardOnTheSessionOfAnotherInstance() {
+            var all = new ZitadelAllGuards(first.guards().login(),
+                    second.guards().stepUp(new ZitadelAssurance(true, null, null),
+                            second.guards().reject(tokens())));
+            assertEquals(401, status(all, signedIn()));
+        }
+
+        @Test
+        void runsTheLoginOfAnotherInstanceAfterACallerOfThisOne() {
+            var all = new ZitadelAllGuards(first.guards().reject(tokens()), second.guards().actor(List.of()));
+            assertEquals(302, status(all, bearer(apiToken())));
+        }
+    }
+
+    @Nested
     class ASessionIsOpenedOnceForEachInstance {
         private ZitadelSessions counting(AtomicInteger loads) {
             return new ZitadelSessions(new ZitadelUserSessionSource() {

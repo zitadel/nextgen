@@ -40,7 +40,7 @@ class MetadataTest {
             "0/oauth/v2/keys\"},\"error\":null},{\"name\":\"other issuer\",\"issuer\":\"https://zitadel.example.c" +
             "om\",\"document\":{\"issuer\":\"https://zitadel.example.com/\",\"authorization_endpoint\":\"https://" +
             "zitadel.example.com//oauth/v2/authorize\",\"token_endpoint\":\"https://zitadel.example.com//oauth/v2" +
-            "/token\",\"jwks_uri\":\"https://zitadel.example.com//oauth/v2/keys\"},\"error\":\"issuer_mismatch\"}" +
+            "/token\",\"jwks_uri\":\"https://zitadel.example.com//oauth/v2/keys\"},\"error\":\"config_invalid\"}" +
             ",{\"name\":\"plain endpoint\",\"issuer\":\"https://zitadel.example.com\",\"document\":{\"issuer\":\"" +
             "https://zitadel.example.com\",\"authorization_endpoint\":\"https://zitadel.example.com/oauth/v2/auth" +
             "orize\",\"token_endpoint\":\"http://zitadel.example.com/token\",\"jwks_uri\":\"https://zitadel.examp" +
@@ -95,7 +95,8 @@ class MetadataTest {
 
     @Test
     void parseRefusals() {
-        Map.of("{\"issuer\":\"https://id.example.com/\"}", ZitadelErrorCode.ISSUER_MISMATCH,
+        Map.of("{\"issuer\":\"https://id.example.com/\"}", ZitadelErrorCode.CONFIG_INVALID,
+                "{\"issuer\":\"https://other.example.com\"}", ZitadelErrorCode.ISSUER_MISMATCH,
                 "{\"issuer\":\"https://id.example.com\",\"token_endpoint\":\"http://evil.example\"}",
                 ZitadelErrorCode.SERVER_REFUSED).forEach((body, want) -> assertEquals(want,
                         assertThrows(ZitadelAuthException.class,

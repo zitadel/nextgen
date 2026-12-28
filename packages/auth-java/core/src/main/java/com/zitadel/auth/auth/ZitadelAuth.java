@@ -102,6 +102,7 @@ public final class ZitadelAuth {
         ZitadelProofSender proof = proofSender();
         ZitadelTokenClient client = new ZitadelTokenClient(this::metadata, parts.credential(), services,
                 config.clientId() != null ? config.clientId()
+                        : config.projectId() == null ? null
                         : com.zitadel.auth.identifier.ZitadelClientId.of(config.projectId().value()));
         this.tokenClient = proof instanceof ZitadelDPoPSender dpop ? client.withDpop(dpop) : client;
         ZitadelSealer sealer = config.secrets() == null ? null : new ZitadelSealer(config.secrets());
