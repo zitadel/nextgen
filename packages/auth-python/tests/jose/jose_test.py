@@ -10,13 +10,13 @@ from helpers import Clock, coordinates, encrypted, pem_of, signed
 from zitadel_auth.failure.failure import ZitadelAuthError
 from zitadel_auth.internal.text import b64url, from_b64url, to_json
 from zitadel_auth.jose.jose import (
+    STANDARD_ALGORITHMS,
     ZitadelJwt,
     ZitadelKeyFileSigner,
     ZitadelPemDecrypter,
     ZitadelPemSigner,
     ZitadelPublicKey,
     ZitadelThumbprint,
-    usable_jwk,
 )
 
 _REFUSED = ec.generate_private_key(ec.SECP256R1())
@@ -597,9 +597,10 @@ _THUMBPRINT_DATA = {
 
 def _keys(jwks: list[dict]) -> list[ZitadelPublicKey]:
     return [
-        ZitadelPublicKey(jwk=k, algorithm=k.get("alg"), key_id=k.get("kid"))
+        ZitadelPublicKey(
+            jwk=k, algorithm="RS256" if k["kty"] == "RSA" else "ES256", key_id=k.get("kid")
+        )
         for k in jwks
-        if usable_jwk(k)
     ]
 
 
@@ -613,7 +614,7 @@ def _outcome(token: str, keys: list[ZitadelPublicKey]) -> str | None:
 
 @pytest.mark.parametrize("case", _JWT["refusedKeys"], ids=lambda c: c["name"])
 def test_RefusedKeys(case: dict) -> None:
-    assert _outcome(case["token"], _keys([case["jwk"]])) is not None
+    assert _outcome(case["token"], _keys([case["jwk"]])) == "token_invalid"
 
 
 @pytest.mark.parametrize("case", _JWE["cases"], ids=lambda c: c["name"])
@@ -746,3 +747,119 @@ def test_ThumbprintRFC7638Vector() -> None:
     }
     found = ZitadelThumbprint.of(ZitadelPublicKey(jwk, "RS256"))
     assert found == "NzbLsXh8uDCcd-6MNwXF4W_7noWXFZAfHkxZsRGC9Xs"
+
+
+def test_CheckTime_refuses_a_token_of_the_future() -> None:
+    key = _signer("ES256")
+    now = int(time.time())
+    jwt = ZitadelJwt()
+    assert _refusal(jwt.sign({"exp": now + 2000, "iat": now + 500}, key), key) == "token_invalid"
+    assert _refusal(jwt.sign({"exp": now - 10, "iat": now + 10}, key), key) == ""
+
+
+def test_Claims_reads_an_audience_that_is_text_or_a_list() -> None:
+    key = _signer("ES256")
+    for aud in ("a", ["b", "a"]):
+        token = ZitadelJwt().sign({"aud": aud, "exp": time.time() + 60}, key)
+        assert _refusal(token, key, audiences=["a"]) == "", aud
+
+
+def test_ParseRefusesBadTokens_round_trips_and_refuses_other_text() -> None:
+    raw = bytes([251, 255, 254])
+    assert b64url(raw) == "-__-"
+    assert from_b64url("-__-") == raw
+    with pytest.raises(ValueError, match="not base64url"):
+        from_b64url("a+b=")
+
+
+def test_ParseRefusesBadTokens_refuses_an_unterminated_text_at_once() -> None:
+    header = b64url('"' + '\\"' * 500_000)
+    with pytest.raises(ZitadelAuthError, match="token_invalid"):
+        ZitadelJwt().verify(f"{header}.e30.c2ln", lambda kid: [])
+
+
+_BAD_PEM = "-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----"
+
+
+@pytest.mark.parametrize(
+    "make", [ZitadelPemSigner, ZitadelPemDecrypter], ids=["signer", "decrypter"]
+)
+def test_SignerRefusesWrongAlgorithm_refuses_a_key_that_cannot_be_read(make) -> None:  # type: ignore[no-untyped-def]
+    with pytest.raises(ZitadelAuthError, match="config_invalid"):
+        make(_BAD_PEM)
+
+
+def test_SignerRefusesWrongAlgorithm_refuses_what_is_not_a_private_key() -> None:
+    with pytest.raises(ZitadelAuthError, match="config_invalid"):
+        ZitadelPemSigner("hello")
+
+
+@pytest.mark.parametrize("algorithm", ["ES256", "ECDH-ES+A256KW"])
+def test_SignerRefusesWrongAlgorithm_refuses_a_SEC1_EC_key(algorithm: str) -> None:
+    pem = _EC.private_bytes(
+        serialization.Encoding.PEM,
+        serialization.PrivateFormat.TraditionalOpenSSL,
+        serialization.NoEncryption(),
+    ).decode()
+    make = ZitadelPemSigner if algorithm == "ES256" else ZitadelPemDecrypter
+    with pytest.raises(ZitadelAuthError, match="config_invalid"):
+        make(pem, algorithm=algorithm)
+
+
+def test_PEMDecrypter_opens_a_JWE_and_refuses_a_foreign_one() -> None:
+    decrypter = ZitadelPemDecrypter(pem_of(_RSA))
+    assert decrypter.decrypt(_jwe(_JWE["cases"][0])) == "hello"
+    with pytest.raises(ZitadelAuthError, match="token_invalid"):
+        decrypter.decrypt("a.b.c.d.e")
+
+
+def test_PEMDecrypter_refuses_an_RSA_key_of_fewer_than_2048_bits() -> None:
+    with pytest.raises(ZitadelAuthError, match="config_invalid"):
+        ZitadelPemSigner(pem_of(_WEAK))
+
+
+def test_PEMDecrypter_gives_a_signer_and_a_decrypter_with_their_keys_read() -> None:
+    assert ZitadelPemSigner(pem_of(_RSA)).public_key().algorithm == "RS256"
+    assert ZitadelPemDecrypter(pem_of(_RSA))
+
+
+def test_SignAndVerifyEveryAlgorithm_signs_with_a_PEM_key_and_shows_only_the_public_key() -> None:
+    signer = _signer("ES256")
+    assert "d" not in signer.public_key().jwk
+    assert _refusal(ZitadelJwt().sign({"exp": time.time() + 60}, signer), signer) == ""
+
+
+def test_VerifyRefusesNoneAndCritical_refuses_a_changed_token_and_another_key() -> None:
+    key = _signer("ES256")
+    token = ZitadelJwt().sign({"exp": time.time() + 10}, key)
+    head, _, signature = token.split(".")
+    changed = f"{head}.{b64url(to_json({'exp': time.time() + 99}))}.{signature}"
+    for bad in (changed, "a.b", "!.!.!"):
+        assert _refusal(bad, key) == "token_invalid", bad
+    assert _refusal(token, _signer("ES256")) == "token_invalid"
+
+
+def test_VerifyRefusesNoneAndCritical_lists_only_asymmetric_algorithms() -> None:
+    names = [one.name for one in STANDARD_ALGORITHMS]
+    assert names == ["RS256", "PS256", "ES256", "ES384", "EdDSA"]
+
+
+class _Anything:
+    def __init__(self, name: str) -> None:
+        self.name = name
+
+    def verify(self, key: ZitadelPublicKey, data: bytes, signature: bytes) -> bool:
+        return True
+
+
+@pytest.mark.parametrize("name", ["none", "None", "HS256", "hs512"])
+def test_VerifyRefusesNoneAndCritical_refuses_a_custom_algorithm_named(name: str) -> None:
+    token = f"{b64url(to_json({'alg': name}))}.{b64url(to_json({'exp': time.time() + 60}))}.c2ln"
+    jwt = ZitadelJwt(algorithms=[_Anything(name)])
+    with pytest.raises(ZitadelAuthError, match="token_invalid"):
+        jwt.verify(token, lambda kid: [ZitadelPublicKey({}, name)])
+
+
+def test_KeyFileSigner_takes_the_client_when_the_user_is_null() -> None:
+    content = json.dumps({"keyId": "7", "userId": None, "clientId": "c", "key": pem_of(_RSA)})
+    assert ZitadelKeyFileSigner(content).subject == "c"

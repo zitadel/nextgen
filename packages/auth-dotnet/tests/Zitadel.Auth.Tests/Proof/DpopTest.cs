@@ -579,6 +579,8 @@ public class DpopTest
         [InlineData("https://a.example/%24%26%2B%3A%3D%40", "https://a.example/$&+:=@")]
         [InlineData("https://a.example/!*'();,", "https://a.example/%21%2A%27%28%29%3B%2C")]
         [InlineData("https://a.example/%ff%c3%A9", "https://a.example/%FF%C3%A9")]
+        [InlineData("https://bücher.example:8443/a", "https://xn--bcher-kva.example:8443/a")]
+        [InlineData("https://[::1]:8443/a", "https://[::1]:8443/a")]
         public async Task EscapesThePathAsTheOtherLibrariesDo(string address, string htu) =>
             Assert.Equal(htu, await TargetAsync(address));
     }

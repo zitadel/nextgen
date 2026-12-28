@@ -116,6 +116,17 @@ class LoginTest {
                 }
             }
         }
+
+        @Test
+        void refusesAnAuthorizedPartyThatIsNull() {
+            var f = new AuthFixture();
+            var begun = f.begin();
+            var claims = new java.util.HashMap<String, Object>(Map.of("aud", "app", "nonce", begun.params().get("nonce")));
+            claims.put("azp", null);
+            f.issuer.answer("/token", 200, com.zitadel.auth.internal.Json.write(Map.of("access_token", "opaque",
+                    "token_type", "Bearer", "id_token", f.issuer.sign(claims))));
+            assertEquals(ZitadelErrorCode.TOKEN_INVALID, code(() -> f.auth.login().finish(begun.answer())));
+        }
     }
 
     @Test

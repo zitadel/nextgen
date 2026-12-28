@@ -194,8 +194,8 @@ public struct ZitadelLogin: Sendable {
             expecting: ZitadelJwt.Expectation(
                 issuer: metadata.issuer, audiences: [parts.config.clientId?.value ?? ""]))
         // `azp` names the client that the token was made for.
-        let party = claims["azp"]?.string ?? ""
-        guard claims["nonce"]?.string == nonce, party.isEmpty || party == parts.config.clientId?.value else {
+        let foreign = claims["azp"].map { !sameText($0.string, parts.config.clientId?.value) } ?? false
+        guard claims["nonce"]?.string == nonce, !foreign else {
             throw ZitadelAuthError(.tokenInvalid)
         }
         let principal = try parts.dialect.principal(claims, token: nil)

@@ -1,9 +1,12 @@
 import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
+import pytest
 from helpers import answer, code_of, world
 
+from zitadel_auth.jose.jose import ZitadelJwt, ZitadelPublicKey
 from zitadel_auth.jose.keyset import ZitadelKeySet
 from zitadel_auth.port.port import create_services
 from zitadel_auth.port.web import Request, Response
@@ -30,6 +33,12 @@ def _setup(replies: list[Response], cache: Any = None) -> tuple[ZitadelKeySet, l
     return ZitadelKeySet(_URL, services), calls, (clock, services)
 
 
+def _settle(keys: ZitadelKeySet) -> None:
+    pending = keys._pending
+    if pending is not None:
+        pending.wait(5)
+
+
 def test_KeySetCachesAndLimitsRequests() -> None:
     keys, calls, (clock, _) = _setup([_jwks("a")])
     assert keys.keys("a") and keys.keys("a") and len(calls) == 1
@@ -51,7 +60,8 @@ def test_KeySetLoad() -> None:
     entries = [1, {"kty": "oct"}, {**fake_signer("e").public_key().jwk, "use": "enc"}]
     good = {**fake_signer("g").public_key().jwk, "kid": "g"}
     keys, _, _ = _setup([answer({"keys": [*entries, good]})])
-    assert [(k.key_id, k.algorithm) for k in keys.keys()]  # noqa: SIM118 == [("g", "ES256")]
+    found = keys.keys()
+    assert [(k.key_id, k.algorithm) for k in found] == [("g", "ES256")]
 
 
 def test_KeySetUnavailable() -> None:
@@ -61,7 +71,9 @@ def test_KeySetUnavailable() -> None:
     keys, calls, (clock, _) = _setup([_jwks("a"), Response(500)])
     keys.keys()
     clock.advance(601)
-    assert keys.keys("a") and len(calls) == 2
+    assert keys.keys("a")
+    _settle(keys)
+    assert len(calls) == 2
     clock.advance(31)
     assert code_of(lambda: keys.keys("b")) == "server_unavailable"
     _a_known_key_does_not_wait()
@@ -97,3 +109,81 @@ def _a_known_key_does_not_wait() -> None:
 def test_FixedKeySet() -> None:
     _, auth = world(signing_keys=[fake_signer("fixed").public_key()])
     assert [k.key_id for k in auth._keys().keys("fixed")] == ["fixed"]
+
+
+@pytest.mark.parametrize(("seconds", "reads"), [(599, 1), (601, 2)])
+def test_KeySetCachesAndLimitsRequests_reads_known_keys_again(seconds: int, reads: int) -> None:
+    keys, calls, (clock, _) = _setup([_jwks("a")])
+    keys.keys("a")
+    clock.advance(seconds)
+    keys.keys("a")
+    _settle(keys)
+    assert len(calls) == reads
+
+
+def test_KeySetCachesAndLimitsRequests_does_not_delay_a_known_key_for_a_refresh() -> None:
+    release = threading.Event()
+    calls: list[str] = []
+
+    def transport(request: Request, timeout: float) -> Response:
+        calls.append(request.url)
+        if len(calls) > 1:
+            release.wait(5)
+        return _jwks("a")
+
+    clock = ZitadelFixedClock()
+    keys = ZitadelKeySet(_URL, create_services(transport=transport, clock=clock))
+    keys.keys("a")
+    clock.advance(601)
+    with ThreadPoolExecutor(1) as pool:
+        assert [k.key_id for k in pool.submit(keys.keys, "a").result(1)] == ["a"]
+    release.set()
+    _settle(keys)
+
+
+def test_KeySetLoad_gives_server_unavailable_when_the_server_cannot_be_reached() -> None:
+    def transport(request: Request, timeout: float) -> Response:
+        raise OSError("down")
+
+    keys = ZitadelKeySet(_URL, create_services(transport=transport))
+    assert code_of(keys.keys) == "server_unavailable"
+
+
+def test_KeySetUnavailable_keeps_the_other_keys_when_one_entry_is_null() -> None:
+    good = {**fake_signer("g").public_key().jwk, "kid": "g"}
+    keys, _, _ = _setup([answer({"keys": [None, good]})])
+    assert len(keys.keys()) == 1
+
+
+def test_KeySetUnavailable_asks_again_at_once_while_it_has_no_key() -> None:
+    keys, _, _ = _setup([Response(500), _jwks("a")])
+    assert code_of(keys.keys) == "server_unavailable"
+    assert len(keys.keys()) == 1
+
+
+def test_KeySetUnavailable_forgets_a_failed_fetch_after_a_load_from_the_cache() -> None:
+    keys, _, (_, services) = _setup([Response(500)])
+    assert code_of(keys.keys) == "server_unavailable"
+    other, _, _ = _setup([_jwks("a")], services.cache)
+    other.keys("a")
+    assert keys.keys("a")
+    assert keys._failed is None
+
+
+def test_KeySetWaitingOnACachedLoad_reads_the_server_for_a_key_that_the_cache_lacks() -> None:
+    first, _, (_, services) = _setup([_jwks("1")])
+    first.keys("1")
+    second, calls, _ = _setup([_jwks("1", "2")], services.cache)
+    with ThreadPoolExecutor(2) as pool:
+        known = pool.submit(second.keys, "1")
+        found = pool.submit(second.keys, "2")
+        assert known.result(5)
+        assert [k.key_id for k in found.result(5)] == ["1", "2"]
+    assert len(calls) == 1
+
+
+def test_FixedKeySet_refuses_a_key_of_another_algorithm() -> None:
+    signer = fake_signer("a")
+    token = ZitadelJwt().sign({"exp": time.time() + 10}, signer)
+    another = ZitadelPublicKey(signer.public_key().jwk, "RS256", "a")
+    assert code_of(lambda: ZitadelJwt().verify(token, lambda kid: [another])) == "token_invalid"

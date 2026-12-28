@@ -101,14 +101,13 @@ private struct BackChannelReceiver: ZitadelLogoutReceiver {
             algorithms: parts.algorithms, clock: parts.services.clock, leewaySeconds: parts.config.leewaySeconds
         ).verify(
             token, keys: { try await keys.keys($0) },
-            // ZITADEL v4 sends the type `JWT`, the standard says `logout+jwt`.
             expecting: ZitadelJwt.Expectation(
-                issuer: metadata.issuer, audiences: [parts.config.clientId?.value ?? ""],
-                // The type is optional.
-                types: ["logout+jwt", "jwt", ""]))
+                issuer: metadata.issuer, audiences: [parts.config.clientId?.value ?? ""]))
         let sub = claims["sub"]?.string
         let sid = claims["sid"]?.string
-        guard claims["events"]?.object?[logoutEvent]?.object != nil, claims["nonce"] == nil,
+        // The type is optional. ZITADEL v4 sends `JWT`, the standard says `logout+jwt`.
+        guard hasTypeOrNone(token, ["logout+jwt", "jwt"]), claims["events"]?.object?[logoutEvent]?.object != nil,
+            claims["nonce"] == nil,
             claims["iat"]?.number != nil,
             let jti = claims["jti"]?.string, sub != nil || sid != nil
         else { throw invalid }

@@ -279,7 +279,7 @@ class LogoutTest {
             none.put("typ", null);
             var other = new java.util.HashMap<>(claims);
             other.put("jti", "10");
-            assertEquals(200, receiver.receive(message(new ZitadelJwt(clock).sign(other, signer, none))).status());
+            assertEquals(400, receiver.receive(message(new ZitadelJwt(clock).sign(other, signer, none))).status());
         }
 
         @Test

@@ -114,7 +114,7 @@ public final class ZitadelKeySet {
             if (!response.ok()) {
                 throw new IOException("status " + response.status());
             }
-            String text = response.text();
+            String text = withoutByteOrderMark(response.text());
             List<ZitadelPublicKey> keys = publicKeys(text);
             if (keys.isEmpty() && !(Json.object(text).get("keys") instanceof List<?>)) {
                 throw new IOException("not a key set");
@@ -136,6 +136,10 @@ public final class ZitadelKeySet {
         }
     }
 
+    private static String withoutByteOrderMark(String text) {
+        return text.startsWith("\uFEFF") ? text.substring(1) : text;
+    }
+
     private static List<ZitadelPublicKey> publicKeys(String text) {
         Map<String, Object> body;
         try {
@@ -147,7 +151,7 @@ public final class ZitadelKeySet {
         for (Object item : Json.list(body.get("keys"))) {
             Map<String, Object> jwk = Json.map(item);
             String name = Json.text(jwk.get("alg"));
-            if (name == null) {
+            if (jwk.get("alg") == null) {
                 name = "RSA".equals(jwk.get("kty")) ? "RS256" : switch (String.valueOf(jwk.get("crv"))) {
                     case "P-256" -> "ES256";
                     case "P-384" -> "ES384";

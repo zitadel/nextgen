@@ -559,3 +559,60 @@ private func RefusedKeys(_ one: Vector) async throws {
         #expect(ZitadelStandardAlgorithms.all.map(\.name) == ["RS256", "PS256", "ES256", "ES384", "EdDSA"])
     }
 }
+
+private struct Anything: ZitadelAlgorithm {
+    let name: String
+
+    func verify(_ key: ZitadelPublicKey, _ data: Data, _ signature: Data) -> Bool { true }
+}
+
+@Suite private struct RefusesWhatTheOtherLibrariesRefuse {
+    @Test(arguments: ["none", "None", "HS256", "hs512"])
+    func refusesACustomAlgorithmNamed(_ name: String) async {
+        let header = Base64URL.encode("{\"alg\":\"\(name)\"}")
+        let claims = Base64URL.encode("{\"exp\":\(now() + 60)}")
+        let other = ZitadelJwt(algorithms: [Anything(name: name)], clock: clock)
+        let key = ZitadelPublicKey(jwk: ZitadelJSONObject(), algorithm: name)
+        #expect(
+            await errorCode { _ = try await other.verify("\(header).\(claims).c2ln", keys: { _ in [key] }) }
+                == "token_invalid")
+    }
+
+    @Test(arguments: ["\\u-000", "\\u+000", "\\u00g0"])
+    func refusesAnEscapeThatIsNotFourHexDigits(_ escape: String) {
+        #expect(throws: (any Error).self) { _ = try ZitadelJSON.parse("\"\(escape)\"") }
+    }
+
+    @Test func refusesAnAudienceThatIsOnlyCanonicallyEquivalent() async throws {
+        let made = try await signed([("exp", ZitadelJSON(now() + 10)), ("aud", "\u{212A}")])
+        #expect(await code(made.token, made.keys, .init(audiences: ["K"])) == "token_invalid")
+    }
+
+    @Test func refusesASec1EcKey() {
+        let der =
+            Data([48, 49, 2, 1, 1, 4, 32]) + P256.Signing.PrivateKey().rawRepresentation
+            + Data([160, 10, 6, 8, 42, 134, 72, 206, 61, 3, 1, 7])
+        let pem = "-----BEGIN EC PRIVATE KEY-----\n\(der.base64EncodedString())\n-----END EC PRIVATE KEY-----"
+        #expect(field { _ = try ZitadelPemSigner(pem: pem, algorithm: "ES256") } == "config_invalid signer")
+        #expect(
+            field { _ = try ZitadelPemDecrypter(pem: pem, algorithm: "ECDH-ES+A256KW") }
+                == "config_invalid decrypter")
+    }
+
+    @Test func readsAnRsaExponentWithLeadingZeros() async throws {
+        let signer = try ZitadelPemSigner(pem: try newPem("RS256"))
+        let key = signer.publicKey()
+        var jwk = key.jwk
+        jwk["e"] = .string(Base64URL.encode(Data([0, 0, 1, 0, 1])))
+        let token = try await jwt.sign(["exp": ZitadelJSON(now() + 10)], signer: signer)
+        #expect(await code(token, [ZitadelPublicKey(jwk: jwk, algorithm: "RS256")]) == nil)
+    }
+
+    @Test func takesTheClientOfAKeyFileWhoseUserIsNull() throws {
+        let file = ZitadelJSON.object(
+            ZitadelJSONObject([
+                ("key", .string(try newPem("RS256"))), ("keyId", "7"), ("userId", .null), ("clientId", "c"),
+            ]))
+        #expect(try ZitadelKeyFileSigner(file.text()).subject == "c")
+    }
+}

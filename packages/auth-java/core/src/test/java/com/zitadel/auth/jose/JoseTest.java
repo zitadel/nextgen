@@ -464,6 +464,65 @@ class JoseTest {
     }
 
     @Test
+    void refusesACustomAlgorithmNamedNoneOrHs() {
+        for (var name : List.of("none", "HS256")) {
+            ZitadelAlgorithm custom = new ZitadelAlgorithm() {
+                @Override
+                public String name() {
+                    return name;
+                }
+
+                @Override
+                public boolean verify(ZitadelPublicKey key, byte[] data, byte[] signature) {
+                    return true;
+                }
+            };
+            assertEquals(ZitadelErrorCode.CONFIG_INVALID,
+                    code(() -> new ZitadelJwt(List.of(custom), new ZitadelFixedClock(1000), 60)), name);
+        }
+    }
+
+    @Test
+    void refusesWhatIsNotAPrivateKey() {
+        var sec1 = pemOf("EC", "secp256r1").replace("PRIVATE KEY", "EC PRIVATE KEY");
+        assertEquals(ZitadelErrorCode.CONFIG_INVALID, code(() -> new ZitadelPemSigner(sec1, "ES256", null)));
+        assertEquals(ZitadelErrorCode.CONFIG_INVALID,
+                code(() -> new ZitadelPemDecrypter(sec1, "ECDH-ES+A256KW")));
+    }
+
+    @Test
+    void refusesAKeyOfAnotherCurveOfTheSameSize() {
+        for (var curve : List.of("06052b8104000a", "06092b2403030208010107")) {
+            var pem = onCurve(curve);
+            assertEquals(ZitadelErrorCode.CONFIG_INVALID, code(() -> new ZitadelPemSigner(pem, "ES256", null)), curve);
+            assertEquals(ZitadelErrorCode.CONFIG_INVALID,
+                    code(() -> new ZitadelPemDecrypter(pem, "ECDH-ES+A256KW")), curve);
+        }
+    }
+
+    private static String onCurve(String curve) {
+        var hex = java.util.HexFormat.of();
+        var p256 = "06082a8648ce3d030107";
+        var generated = pemOf("EC", "secp256r1").replaceAll("-----[^-]+-----|\\s", "");
+        var key = hex.formatHex(Base64.getDecoder().decode(generated));
+        var algorithm = "06072a8648ce3d0201" + curve;
+        var body = "020100" + "30" + hex.toHexDigits((byte) (algorithm.length() / 2)) + algorithm
+                + key.substring(key.indexOf(p256) + p256.length());
+        var length = hex.toHexDigits((byte) (body.length() / 2));
+        var der = hex.parseHex("30" + (body.length() / 2 < 128 ? length : "81" + length) + body);
+        return "-----BEGIN PRIVATE KEY-----\n" + Base64.getMimeEncoder().encodeToString(der)
+                + "\n-----END PRIVATE KEY-----\n";
+    }
+
+    @Test
+    void removesWhiteSpaceWithoutBacktracking() {
+        var decrypter = new ZitadelPemDecrypter(TestKeys.pem(RSA));
+        var token = "a" + " ".repeat(500_000) + "a";
+        assertTimeoutPreemptively(java.time.Duration.ofSeconds(30),
+                () -> assertThrows(ZitadelAuthException.class, () -> decrypter.decrypt(token)));
+    }
+
+    @Test
     void parseRefusesBadTokens() {
         for (var token : List.of("", "a.b", "a.b.c", "e30.bnVsbA.x")) {
             assertEquals(ZitadelErrorCode.TOKEN_INVALID, code(() -> new ZitadelJwt()

@@ -15,6 +15,7 @@ from zitadel_auth.credential.token import (
     ZitadelSecret,
 )
 from zitadel_auth.grant.grant import ZitadelTokenSet
+from zitadel_auth.internal.text import b64url, to_json
 from zitadel_auth.jose.jose import ZitadelJwt
 from zitadel_auth.logout.logout import ZitadelLogoutStartOptions
 from zitadel_auth.options import ZitadelAuthOptions
@@ -281,7 +282,9 @@ def _the_type_is_optional_and_the_event_is_an_object() -> None:
     issuer.claims = {}
     event = "http://schemas.openid.net/event/backchannel-logout"
     cases: list[tuple[str | None, Any, int]] = [
-        (None, {}, 200),
+        (None, {}, 400),
+        ("", {}, 400),
+        ("application/", {}, 400),
         ("Logout+JWT", {}, 200),
         ("at+jwt", {}, 400),
         ("logout+jwt", True, 400),
@@ -290,6 +293,18 @@ def _the_type_is_optional_and_the_event_is_an_object() -> None:
         body = {**claims, "jti": f"j{index}", "events": {event: value}}
         token = issuer.token(body, {"typ": typ})
         assert receiver.receive(_message(token)).status == status, typ
+    now = int(issuer.clock.now())
+    body = {
+        **claims,
+        "iat": now,
+        "exp": now + 120,
+        "jti": "untyped",
+        "events": {event: {}},
+    }
+    header = {"alg": issuer._signer.public_key().algorithm}
+    data = f"{b64url(to_json(header))}.{b64url(to_json(body))}"
+    token = f"{data}.{b64url(issuer._signer.sign(data.encode()))}"
+    assert receiver.receive(_message(token)).status == 200
 
 
 def test_BackChannelNeedsAnIndex() -> None:

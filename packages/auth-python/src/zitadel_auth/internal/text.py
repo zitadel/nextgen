@@ -45,7 +45,7 @@ def _refuse(_: str) -> NoReturn:
 
 
 _MAX_DEPTH = 64
-_STRING = re.compile(r'"(?:[^"\\]|\\.)*"', re.S)
+_STRING = re.compile(r'"(?:[^"\\]|\\.)*"?', re.S)
 
 
 def _check_depth(text: str) -> None:
