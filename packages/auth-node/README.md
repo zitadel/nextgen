@@ -273,7 +273,7 @@ The library reads these variables with `ZitadelAuthConfig.fromEnv`. For a web lo
 
 | Variable | Meaning |
 | --- | --- |
-| `ZITADEL_ISSUER` | Address of your ZITADEL instance. OIDC login only. |
+| `ZITADEL_ISSUER` | Address of your ZITADEL instance. |
 | `ZITADEL_CLIENT_ID` | Client ID of the application. OIDC login only. |
 | `ZITADEL_CLIENT_SECRET` | Client secret. Leave it unset for a public client. An empty value is an error. |
 | `ZITADEL_REDIRECT_URL` | Public address of the callback route. Web login only. |
