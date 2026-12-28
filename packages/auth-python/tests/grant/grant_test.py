@@ -240,7 +240,7 @@ def test_ADPoPClientNeverTakesABearerToken() -> None:
 
 
 def _proof(request: Request) -> dict:
-    return dict(ZitadelJwt.parse(request.headers.get("dpop") or "").claims)
+    return dict(ZitadelJwt.peek(request.headers.get("dpop") or ""))
 
 
 def _assertion(request: Request) -> str:

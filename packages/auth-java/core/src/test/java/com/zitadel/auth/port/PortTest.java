@@ -43,6 +43,45 @@ class PortTest {
         assertTrue(cache.addIfAbsent("b", 60));
     }
 
+    @Nested
+    class MemoryCacheLimitsAnOwner {
+        private final ZitadelQuota quota = new ZitadelQuota("alice", 2);
+        private final ZitadelMemoryCache cache = new ZitadelMemoryCache(10, clock);
+
+        @Test
+        void refusesANewKeyAtTheLimitAndStillFindsAUsedOne() {
+            assertEquals(ZitadelAddOutcome.ADDED, cache.addWithinLimit("a", 10, quota));
+            assertEquals(ZitadelAddOutcome.ADDED, cache.addWithinLimit("b", 10, quota));
+            assertEquals(ZitadelAddOutcome.OVER_LIMIT, cache.addWithinLimit("c", 10, quota));
+            assertEquals(ZitadelAddOutcome.PRESENT, cache.addWithinLimit("a", 10, quota));
+        }
+
+        @Test
+        void doesNotLimitAnotherOwner() {
+            cache.addWithinLimit("a", 10, new ZitadelQuota("alice", 1));
+            assertEquals(ZitadelAddOutcome.ADDED, cache.addWithinLimit("b", 10, new ZitadelQuota("bob", 1)));
+        }
+
+        @Test
+        void freesRoomAsKeysExpire() {
+            cache.addWithinLimit("a", 1, quota);
+            cache.addWithinLimit("b", 5, quota);
+            clock.advance(java.time.Duration.ofSeconds(1));
+            assertEquals(ZitadelAddOutcome.ADDED, cache.addWithinLimit("c", 10, quota));
+            assertEquals(ZitadelAddOutcome.OVER_LIMIT, cache.addWithinLimit("d", 10, quota));
+            clock.advance(java.time.Duration.ofSeconds(4));
+            assertEquals(ZitadelAddOutcome.ADDED, cache.addWithinLimit("d", 10, quota));
+        }
+
+        @Test
+        void failsClosedWhenTheWholeCacheIsFull() {
+            var full = new ZitadelMemoryCache(1, clock);
+            full.addWithinLimit("a", 10, quota);
+            var error = assertThrows(ZitadelAuthException.class, () -> full.addWithinLimit("b", 10, quota));
+            assertEquals(ZitadelErrorCode.STORE_UNAVAILABLE, error.code());
+        }
+    }
+
     @Test
     void memoryLockerRunsOneAtATime() {
         var locker = new ZitadelMemoryLocker();

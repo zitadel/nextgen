@@ -1,5 +1,8 @@
 package com.zitadel.auth.proof;
 
+import org.junit.jupiter.api.Nested;
+import com.zitadel.auth.port.ZitadelQuota;
+import com.zitadel.auth.port.ZitadelAddOutcome;
 import static org.junit.jupiter.api.Assertions.*;
 import com.zitadel.auth.TestKeys;
 import com.zitadel.auth.credential.ZitadelAccessToken;
@@ -517,11 +520,81 @@ class DpopTest {
             public boolean addIfAbsent(String key, long lifeSeconds) {
                 throw new IllegalStateException("down");
             }
+
+            @Override
+            public ZitadelAddOutcome addWithinLimit(String key, long lifeSeconds, ZitadelQuota quota) {
+                throw new IllegalStateException("down");
+            }
         };
         var down = new ZitadelDPoPChecker(new ZitadelReplayGuard(broken), null, null, null, false,
                 new ZitadelFixedClock(AT + 300));
         var error = assertThrows(ZitadelAuthException.class, () -> down.check(bound(ahead, null), claims));
         assertEquals(ZitadelErrorCode.STORE_UNAVAILABLE, error.code());
+    }
+
+    @Nested
+    class AUserHoldsALimitedNumberOfProofs {
+        private final ZitadelDPoPSender sender = sender(AT);
+
+        private ZitadelDPoPChecker limited(Integer limit, ZitadelFixedClock at) {
+            return new ZitadelDPoPChecker(new ZitadelReplayGuard(new ZitadelMemoryCache(100, at)), null, null, null,
+                    false, at, limit);
+        }
+
+        private ZitadelClaims claims(String sub, String client) {
+            return new ZitadelClaims(Map.of("cnf", Map.of("jkt", sender.thumbprint()), "sub", sub, "client_id",
+                    client));
+        }
+
+        @Test
+        void refusesTheNextProofOfThatUserAndClientOnly() {
+            var one = limited(1, clock);
+            var alice = claims("alice", "web");
+            var used = bound(sender, null);
+            one.check(used, alice);
+            var error = assertThrows(ZitadelAuthException.class, () -> one.check(bound(sender, null), alice));
+            assertEquals(ZitadelErrorCode.PROOF_LIMIT_REACHED, error.code());
+            assertEquals(429, error.code().httpStatus());
+            var again = assertThrows(ZitadelAuthException.class, () -> one.check(used, alice));
+            assertEquals(ZitadelErrorCode.PROOF_REPEATED, again.code());
+            one.check(bound(sender, null), claims("bob", "web"));
+            one.check(bound(sender, null), claims("alice", "cli"));
+        }
+
+        @Test
+        void countsTokensWithoutASubjectAgainstTheirKey() {
+            var one = limited(1, clock);
+            one.check(bound(sender, null), boundTo(sender));
+            var error = assertThrows(ZitadelAuthException.class,
+                    () -> one.check(bound(sender, null), boundTo(sender)));
+            assertEquals(ZitadelErrorCode.PROOF_LIMIT_REACHED, error.code());
+            one.check(bound(sender, null), claims("alice", "web"));
+        }
+
+        @Test
+        void doesNotCountARefusedProof() {
+            var one = limited(1, clock);
+            var alice = claims("alice", "web");
+            var request = bound(sender, null);
+            var wrong = new ZitadelHttpRequest("PUT", request.url(), request.headers(), request.body());
+            assertThrows(ZitadelAuthException.class, () -> one.check(wrong, alice));
+            one.check(bound(sender, null), alice);
+        }
+
+        @Test
+        void freesRoomWhenAProofExpires() {
+            var one = limited(1, clock);
+            var alice = claims("alice", "web");
+            one.check(bound(sender, null), alice);
+            clock.advance(java.time.Duration.ofSeconds(301));
+            one.check(bound(sender(AT + 301), null), alice);
+        }
+
+        @Test
+        void holds5000ProofsByDefault() {
+            assertEquals(5000, checker(null).maxProofsPerUser());
+            assertEquals(7, limited(7, clock).maxProofsPerUser());
+        }
     }
 
     @Test
@@ -587,6 +660,12 @@ class DpopTest {
                 java.util.List.<String>of())) {
             assertThrows(ZitadelAuthException.class,
                     () -> new ZitadelDPoPChecker(replay, algorithms, null, null, false, clock));
+        }
+        for (var limit : java.util.List.of(0, -1)) {
+            var error = assertThrows(ZitadelAuthException.class,
+                    () -> new ZitadelDPoPChecker(replay, null, null, null, false, clock, limit));
+            assertEquals(ZitadelErrorCode.CONFIG_INVALID, error.code());
+            assertEquals("maxProofsPerUser", error.field());
         }
         assertThrows(ZitadelAuthException.class, () -> new ZitadelDPoPChecker(null));
         var checker = new ZitadelDPoPChecker(replay, java.util.List.of("EdDSA"), null, null, true, clock);

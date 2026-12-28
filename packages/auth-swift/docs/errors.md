@@ -1,6 +1,6 @@
 # Errors
 
-Each failure is a `ZitadelAuthError` with a stable `code`, `httpStatus` and `temporary`. The message holds no secret and not the text of the server. A temporary error means that the same call can work later. Guards answer it with 503 and `retry-after: 5`. `ZitadelProblem` writes an RFC 9457 answer.
+Each failure is a `ZitadelAuthError` with a stable `code`, `httpStatus` and `temporary`. The message holds no secret and not the text of the server. A temporary error means that the same call can work later. Guards answer it with 503 and `retry-after: 5`, or 429 for `proof_limit_reached`. `ZitadelProblem` writes an RFC 9457 answer.
 
 ```swift
 do {
@@ -22,6 +22,7 @@ do {
 | `login_required` | The user must log in |
 | `permission_missing` | The caller lacks a role, scope, or action |
 | `proof_invalid` | The request proof is wrong or missing |
+| `proof_limit_reached` | One user and client sent too many proofs. The answer is 429. It is temporary |
 | `proof_repeated` | A proof came twice |
 | `renewal_refused` | The server did not renew the session |
 | `server_refused` | The server refused a request |

@@ -50,6 +50,8 @@ let api = try auth.resource(ZitadelResourceUrl("https://api.example.com"))
 
 Opaque tokens need a client secret. `auth.tokens.service()` gets a token for a job.
 
+One user and client can hold 5000 unexpired proofs, set with `maxProofsPerUser`. The next proof gets 429 `proof_limit_reached`. A store of your own implements `addWithinLimit` of `ZitadelCache` in one atomic step.
+
 ## MCP
 
 `ZitadelMcpEndpoint(auth, ZitadelMcpSDKHandler { ... }, ZitadelMcpEndpointOptions(resourceURL:))` protects a server. Rules go into `_meta` with `ZitadelPolicyMeta`. `ZitadelMcpClient` calls a server; an own `services.http` must connect to the `pinnedAddress` of a request.
@@ -64,7 +66,7 @@ The default session is a sealed cookie; `ZitadelStoredSession` keeps it in a sto
 
 ## Errors
 
-`ZitadelAuthError.code` is stable. The codes are in [docs/errors.md](docs/errors.md). `temporary` errors answer 503.
+`ZitadelAuthError.code` is stable. The codes are in [docs/errors.md](docs/errors.md). `temporary` errors answer 503, or 429 for `proof_limit_reached`.
 
 ## Testing
 

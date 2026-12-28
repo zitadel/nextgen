@@ -12,6 +12,7 @@ public enum ZitadelErrorCode: String, Sendable, CaseIterable {
     case loginRequired = "login_required"
     case permissionMissing = "permission_missing"
     case proofInvalid = "proof_invalid"
+    case proofLimitReached = "proof_limit_reached"
     case proofRepeated = "proof_repeated"
     case renewalRefused = "renewal_refused"
     case serverRefused = "server_refused"
@@ -31,6 +32,7 @@ public enum ZitadelErrorCode: String, Sendable, CaseIterable {
             401
         case .callbackInvalid, .issuerMismatch: 400
         case .loginRefused, .permissionMissing: 403
+        case .proofLimitReached: 429
         case .serverRefused: 502
         case .credentialFailed, .serverUnavailable, .storeUnavailable, .tryAgain: 503
         case .configInvalid, .issuerNotAllowed, .renewalRefused, .sessionTooLarge: 500
@@ -40,7 +42,7 @@ public enum ZitadelErrorCode: String, Sendable, CaseIterable {
     /// Whether the same call can work later.
     public var isTemporary: Bool {
         switch self {
-        case .credentialFailed, .serverUnavailable, .storeUnavailable, .tryAgain: true
+        case .credentialFailed, .proofLimitReached, .serverUnavailable, .storeUnavailable, .tryAgain: true
         default: false
         }
     }

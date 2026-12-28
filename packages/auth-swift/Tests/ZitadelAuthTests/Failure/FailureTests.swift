@@ -81,6 +81,12 @@ private func challenged(_ code: ZitadelErrorCode) async throws -> ZitadelRefuse?
                 "code": "proof_invalid", "temporary": false, "httpStatus": 401, "guard": ["status": 401],
             ]),
         Vector(
+            id: "proof_limit_reached",
+            value: [
+                "code": "proof_limit_reached", "temporary": true, "httpStatus": 429,
+                "guard": ["status": 429, "retryAfterSeconds": 5],
+            ]),
+        Vector(
             id: "proof_repeated",
             value: [
                 "code": "proof_repeated", "temporary": false, "httpStatus": 401, "guard": ["status": 401],
@@ -264,14 +270,14 @@ private func challenged(_ code: ZitadelErrorCode) async throws -> ZitadelRefuse?
 }
 
 @Test private func Codes() {
-    #expect(ZitadelErrorCode.allCases.count == 20)
+    #expect(ZitadelErrorCode.allCases.count == 21)
     for code in [ZitadelErrorCode.credentialFailed, .serverUnavailable, .storeUnavailable, .tryAgain] {
         #expect(ZitadelAuthError(code).temporary)
     }
     let expected: [(ZitadelErrorCode, Int, Bool)] = [
         (.callbackInvalid, 400, false), (.tokenExpired, 401, false), (.permissionMissing, 403, false),
         (.configInvalid, 500, false), (.serverRefused, 502, false), (.tryAgain, 503, true),
-        (.storeUnavailable, 503, true),
+        (.proofLimitReached, 429, true), (.storeUnavailable, 503, true),
     ]
     for (code, status, temporary) in expected {
         let error = ZitadelAuthError(code)

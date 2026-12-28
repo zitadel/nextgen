@@ -371,6 +371,44 @@ public func zitadelCacheContract(_ create: @escaping @Sendable () async throws -
             }
             try check(won == 1, "not exactly one add won")
         },
+        ZitadelContractCase(name: "adds exactly the limit of 100 parallel keys of one owner") {
+            let cache = try await create()
+            let quota = ZitadelQuota(owner: unique("owner"), limit: 10)
+            let outcomes = try await withThrowingTaskGroup(of: ZitadelAddOutcome.self) { group in
+                for _ in 0..<100 {
+                    group.addTask { try await cache.addWithinLimit(unique("key"), lifeSeconds: 60, quota: quota) }
+                }
+                var all: [ZitadelAddOutcome] = []
+                for try await outcome in group { all.append(outcome) }
+                return all
+            }
+            try check(outcomes.filter { $0 == .added }.count == 10, "not exactly the limit")
+            try check(outcomes.filter { $0 == .overLimit }.count == 90, "not over the limit")
+        },
+        ZitadelContractCase(name: "finds a present key at the limit and keeps other owners free") {
+            let cache = try await create()
+            let key = unique("key")
+            let quota = ZitadelQuota(owner: unique("owner"), limit: 1)
+            let added = try await cache.addWithinLimit(key, lifeSeconds: 60, quota: quota)
+            try check(added == .added, "not added")
+            let repeated = try await cache.addWithinLimit(key, lifeSeconds: 60, quota: quota)
+            try check(repeated == .present, "a repeat is not found")
+            let more = try await cache.addWithinLimit(unique("key"), lifeSeconds: 60, quota: quota)
+            try check(more == .overLimit, "the limit does not hold")
+            let kept = try await cache.addWithinLimit(key, lifeSeconds: 60, quota: quota)
+            try check(kept == .present, "a used key was removed")
+            let other = ZitadelQuota(owner: unique("owner"), limit: 1)
+            let free = try await cache.addWithinLimit(unique("key"), lifeSeconds: 60, quota: other)
+            try check(free == .added, "another owner is refused")
+        },
+        ZitadelContractCase(name: "does not count an expired key") {
+            let cache = try await create()
+            let quota = ZitadelQuota(owner: unique("owner"), limit: 1)
+            _ = try await cache.addWithinLimit(unique("key"), lifeSeconds: 1, quota: quota)
+            try await Task.sleep(nanoseconds: 1_100_000_000)
+            let next = try await cache.addWithinLimit(unique("key"), lifeSeconds: 1, quota: quota)
+            try check(next == .added, "no room")
+        },
     ]
 }
 
