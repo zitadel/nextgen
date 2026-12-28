@@ -227,7 +227,11 @@ impl ZitadelRouteHandler {
             && ZitadelHostedProxy::serves(&path)
         {
             let (parts, body) = request.into_parts();
-            let Ok(body) = read_limited(body, ZitadelHostedProxy::BODY_LIMIT).await else {
+            let read = read_limited(body, ZitadelHostedProxy::BODY_LIMIT);
+            let Ok(read) = proxy.limit(read).await else {
+                return Ok(status(StatusCode::REQUEST_TIMEOUT));
+            };
+            let Ok(body) = read else {
                 return Ok(status(StatusCode::PAYLOAD_TOO_LARGE));
             };
             return Ok(proxy.handle(parts, body).await.map(ZitadelBody::from));
