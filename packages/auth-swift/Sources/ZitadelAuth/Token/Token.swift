@@ -211,7 +211,7 @@ public final class ZitadelTokens: @unchecked Sendable {
         return source(key(scopes, resources)) {
             ZitadelServiceTokenSource(
                 client: client, services: services, sealer: sealer, scopes: scopes, resources: resources,
-                id: [issuer ?? "", clientId].joined(separator: "\0"), proof: proof, revocations: revocations)
+                id: [issuer ?? "", clientId].joined(separator: "\n"), proof: proof, revocations: revocations)
         }
     }
 

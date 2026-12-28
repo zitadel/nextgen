@@ -90,7 +90,7 @@ public final class ZitadelTokens {
         }
         return sources.computeIfAbsent(want.key(), k -> sharing(new ZitadelServiceTokenSource(parts.client(),
                 parts.services(), parts.sealer(), grant,
-                () -> String.join("\0", String.valueOf(parts.issuer()), parts.clientId() + proofKey(),
+                () -> String.join("\0", String.valueOf(parts.issuer()) + "\n" + parts.clientId() + proofKey(),
                         join(want.resources()), join(want.scopes())),
                 parts.proof())));
     }

@@ -304,7 +304,7 @@ public class LogoutTest
         Assert.Equal(503, await world.PostAsync());
         Assert.Equal(200, await world.PostAsync());
         Assert.False(await world.StoredAsync());
-        Assert.NotNull(await world.Auth.Cache.GetAsync($"zitadel:replay:logout:{Crypto.Sha256(string.Join('\0', world.Issuer.Issuer, "1"))}", TestContext.Current.CancellationToken));
+        Assert.NotNull(await world.Auth.Cache.GetAsync($"zitadel:replay:logout:{Crypto.Sha256(string.Join('\n', world.Issuer.Issuer, "1"))}", TestContext.Current.CancellationToken));
         Assert.Equal(400, await world.PostAsync());
         using var get = await world.Auth.Logout.BackChannel().ReceiveAsync(Support.Get("/auth/backchannel-logout"), TestContext.Current.CancellationToken);
         Assert.Equal(405, (int)get.StatusCode);

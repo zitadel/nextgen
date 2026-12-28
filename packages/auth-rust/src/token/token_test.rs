@@ -715,8 +715,8 @@ async fn service_tokens_of_two_issuers_are_not_shared() {
         .reveal()
         .to_owned()
     };
-    let first = token("https://a.test\0app").await;
-    assert_ne!(token("https://b.test\0app").await, first);
+    let first = token("https://a.test\napp").await;
+    assert_ne!(token("https://b.test\napp").await, first);
 }
 
 fn json_resources() -> serde_json::Value {

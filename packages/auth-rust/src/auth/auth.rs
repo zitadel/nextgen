@@ -965,7 +965,7 @@ impl ZitadelAuth {
         // The identity of all libraries: issuer, client, API and scopes.
         let join = |parts: Vec<&str>| parts.join(" ");
         let head = format!(
-            "{}\0{}",
+            "{}\n{}",
             self.inner.config.issuer.as_str(),
             self.inner.config.client_id
         );
