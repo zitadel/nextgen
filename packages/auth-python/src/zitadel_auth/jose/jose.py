@@ -132,6 +132,7 @@ class _Standard:
 
 
 STANDARD_ALGORITHMS: tuple[ZitadelAlgorithm, ...] = tuple(_Standard(n) for n in _ALGORITHMS)
+ZitadelStandardAlgorithms = STANDARD_ALGORITHMS
 
 
 def _load_private(pem: str) -> Any:

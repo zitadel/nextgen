@@ -19,6 +19,9 @@ from zitadel_auth.port.web import Headers, Request, Response, Transport
 from zitadel_auth.token.client import ZitadelAuthorizedClient
 from zitadel_auth.token.token import ZitadelTokenSource
 
+ZitadelIdEncoding = str
+"""How an ID is written: "none" or "openfga"."""
+
 
 @dataclass(frozen=True)
 class ZitadelEntity:
@@ -45,7 +48,7 @@ class ZitadelAuthZenConfig:
     endpoint: str | None = None
     token_source: ZitadelTokenSource | None = None
     max_evaluations: int = 20
-    id_encoding: str = "none"
+    id_encoding: ZitadelIdEncoding = "none"
     timeout: float | None = None
 
 
