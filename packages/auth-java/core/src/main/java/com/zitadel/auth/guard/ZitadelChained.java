@@ -35,7 +35,7 @@ abstract class ZitadelChained implements ZitadelGuard {
         return found instanceof ZitadelOwned owned ? owned.owner() : null;
     }
 
-    // The permissions are one per instance, also for a login guard with its own sign-in options.
+    /** The permissions are one per instance, also for a login guard with its own sign-in options. */
     private static Object instance(ZitadelGuardParts parts) {
         return parts.permissions() != null ? parts.permissions() : parts;
     }
@@ -72,7 +72,6 @@ abstract class ZitadelChained implements ZitadelGuard {
     }
 
     private ZitadelGuardResult find(ZitadelHttpRequest request, ZitadelGuardContext context) {
-        // The guard that already passed does not authenticate twice, because a proof works once.
         ZitadelProceed passed = context.passed.get(first);
         if (passed != null) {
             return passed;

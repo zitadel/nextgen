@@ -35,7 +35,7 @@ internal static class GuardChain
             ? ZitadelRefuse.Of(403, ZitadelErrorCode.PermissionMissing)
             : result;
 
-    // Whether every check of one caller gives the same answer for the other.
+    /// <summary>Whether every check of one caller gives the same answer for the other.</summary>
     private static bool SameCaller(ZitadelPrincipal one, ZitadelPrincipal other) =>
         ReferenceEquals(one, other)
         || (one.Kind == other.Kind && one.Id == other.Id && one.Team == other.Team && one.ClientId == other.ClientId
@@ -51,7 +51,6 @@ internal static class GuardChain
 
     private static Task<ZitadelGuardResult> FindAsync(IZitadelGuard first, HttpRequestMessage request, ZitadelGuardContext? context, CancellationToken cancellationToken)
     {
-        // The guard that already passed does not authenticate twice, because a proof works once.
         if (context?.Checked is { } checkedChain && checkedChain.Passed.TryGetValue(first, out var passed))
             return Task.FromResult<ZitadelGuardResult>(passed);
         if (context?.Checked is { Owner: not null } done && done.Owner == OwnerOf(first))

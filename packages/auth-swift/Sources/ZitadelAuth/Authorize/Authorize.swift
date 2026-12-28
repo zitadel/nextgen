@@ -103,7 +103,9 @@ public struct ZitadelIssuerStep: ZitadelAuthorizeStep {
 
     public func accept(_ answer: ZitadelAuthorizeAnswer) async throws -> ZitadelAuthorizeAnswer {
         let found = answer.values("iss").first
-        if found.map({ !sameText($0, answer.issuer) }) ?? answer.issuerRequired { throw ZitadelAuthError(.issuerMismatch) }
+        if found.map({ !sameText($0, answer.issuer) }) ?? answer.issuerRequired {
+            throw ZitadelAuthError(.issuerMismatch)
+        }
         return answer
     }
 }

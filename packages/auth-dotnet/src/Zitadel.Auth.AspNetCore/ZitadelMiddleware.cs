@@ -10,7 +10,7 @@ public static class ZitadelApplicationExtensions
     internal static readonly object ContextKey = new();
     internal static readonly object ApprovedKey = new();
 
-    // Guards that run after each other approve one caller, so one that finds another caller is refused.
+    /// <summary>Guards that run after each other approve one caller, so one that finds another caller is refused.</summary>
     internal static ZitadelGuardResult Approve(this HttpContext context, ZitadelGuardResult result)
     {
         var approved = context.Items.TryGetValue(ApprovedKey, out var found) ? found as ZitadelPrincipal : null;
@@ -53,7 +53,6 @@ public static class ZitadelApplicationExtensions
                 await HttpMessages.WriteAsync(context, refused);
                 return;
             }
-            // A guard in front of this middleware approved a caller, which is never replaced.
             if (!context.Items.ContainsKey(ApprovedKey))
             {
                 context.Items[ContextKey] = found;

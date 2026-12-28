@@ -106,7 +106,6 @@ public func zitadelFillCoaz(
     func text(_ expression: String) throws -> String {
         switch try evaluator.evaluate(expression, token: token, params: params) {
         case .string(let value) where !value.isEmpty: return value
-        // A whole number up to 2^53-1 is the same ID for every reader of the message.
         case .number(let value) where value == value.rounded() && abs(value) <= 9_007_199_254_740_991:
             return String(Int(value))
         default: throw invalidMapping()

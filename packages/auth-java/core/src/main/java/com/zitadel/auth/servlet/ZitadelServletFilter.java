@@ -78,7 +78,6 @@ public final class ZitadelServletFilter implements Filter {
             return;
         }
         // The guard filters behind this one take the context, so that the session is opened once.
-        // A guard in front of this filter approved a caller, which is never replaced.
         if (!(request.getAttribute(CONTEXT) instanceof ZitadelGuardContext earlier && earlier.approved())) {
             request.setAttribute(CONTEXT, opened.context());
             request.setAttribute(SESSION, opened.session());

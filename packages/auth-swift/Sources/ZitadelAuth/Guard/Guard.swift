@@ -44,9 +44,11 @@ public actor ZitadelRequestState {
     }
 }
 
-// The caller that a guard around the current work approved.
-enum ZitadelApproved {
-    @TaskLocal static var caller: ZitadelProceed?
+/// The caller that a guard around the current work approved.
+@_spi(ZitadelAdapters)
+public enum ZitadelApproved {
+    /// Set while the handler of a guard runs.
+    @TaskLocal public static var caller: ZitadelProceed?
 }
 
 public struct ZitadelProceed: Sendable {
@@ -138,7 +140,6 @@ extension ZitadelGuardInterface {
         _ handler: (ZitadelHttpRequest, ZitadelGuardContext) async throws -> ZitadelHttpResponse
     ) async rethrows -> ZitadelHttpResponse {
         let state = ZitadelRequestState()
-        // Guards that run after each other approve one caller.
         let approved = ZitadelApproved.caller
         let result = onCaller(approved?.principal, await decide(request, context: ZitadelGuardContext(state: state)))
         await state.record(result)
