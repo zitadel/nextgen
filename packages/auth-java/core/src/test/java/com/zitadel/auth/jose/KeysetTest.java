@@ -97,6 +97,20 @@ class KeysetTest {
             release.countDown();
             fetching.get(10, TimeUnit.SECONDS);
         }
+
+        @Test
+        void readsTheServerForAKeyThatTheSharedCacheDoesNotHave() throws Exception {
+            var shared = new ZitadelMemoryCache(10, clock);
+            served.set(document("1"));
+            set(serving(), shared).keys("1");
+            served.set(document("2"));
+            var second = set(serving(), shared);
+            var first = CompletableFuture.supplyAsync(() -> second.keys("1"), Thread.ofVirtual()::start);
+            var found = CompletableFuture.supplyAsync(() -> second.keys("2"), Thread.ofVirtual()::start);
+            first.get(10, TimeUnit.SECONDS);
+            assertTrue(has(found.get(10, TimeUnit.SECONDS), "2"));
+            assertEquals(2, calls.get());
+        }
     }
 
     @Test
@@ -137,23 +151,6 @@ class KeysetTest {
             for (var id : first) {
                 assertTrue(has(set.keys(id), id), first.toString());
             }
-        }
-    }
-
-    @Nested
-    class KeySetWaitingOnACachedLoad {
-        @Test
-        void readsTheServerForAKeyThatTheSharedCacheDoesNotHave() throws Exception {
-            var shared = new ZitadelMemoryCache(10, clock);
-            served.set(document("1"));
-            set(serving(), shared).keys("1");
-            served.set(document("2"));
-            var second = set(serving(), shared);
-            var first = CompletableFuture.supplyAsync(() -> second.keys("1"), Thread.ofVirtual()::start);
-            var found = CompletableFuture.supplyAsync(() -> second.keys("2"), Thread.ofVirtual()::start);
-            first.get(10, TimeUnit.SECONDS);
-            assertTrue(has(found.get(10, TimeUnit.SECONDS), "2"));
-            assertEquals(2, calls.get());
         }
     }
 }
