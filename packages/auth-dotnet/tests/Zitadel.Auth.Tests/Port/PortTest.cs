@@ -96,6 +96,9 @@ public class PortTest
     public void WithDefaults()
     {
         var services = new ZitadelServices();
+        using var following = new SocketsHttpHandler();
+        _ = new ZitadelServices(new ZitadelScriptedTransport(following));
+        Assert.False(following.AllowAutoRedirect);
         Assert.Equal((Ten, (IZitadelRandom)SystemRandom.Instance), (services.Timeout, services.Random));
         var clock = new ZitadelFixedClock();
         var kept = new ZitadelServices(clock: clock, timeout: TimeSpan.FromMilliseconds(1));
