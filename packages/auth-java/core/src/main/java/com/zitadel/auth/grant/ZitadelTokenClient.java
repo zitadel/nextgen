@@ -111,25 +111,11 @@ public final class ZitadelTokenClient {
     }
 
     private Map<String, Object> token(ZitadelServerMetadata server, ZitadelGrant grant, Params parameters) {
-        String url = server.tokenEndpoint();
-        if (dpop == null) {
-            return send(url, parameters, false, null);
-        }
-        if (server.dpopSigningAlgValuesSupported() == null
-                || !server.dpopSigningAlgValuesSupported().contains(dpop.algorithm())) {
+        if (dpop != null && (server.dpopSigningAlgValuesSupported() == null
+                || !server.dpopSigningAlgValuesSupported().contains(dpop.algorithm()))) {
             throw ZitadelAuthException.standard(ZitadelErrorCode.SERVER_REFUSED, "RFC 9449", null);
         }
-        String before = nonces.get(url);
-        try {
-            return send(url, parameters, false, dpop);
-        } catch (ZitadelAuthException e) {
-            boolean asked = "use_dpop_nonce".equals(e.serverError())
-                    && !java.util.Objects.equals(nonces.get(url), before);
-            if (!asked) {
-                throw e;
-            }
-            return send(url, grant.parameters(), false, dpop);
-        }
+        return send(server.tokenEndpoint(), parameters, false, grant::parameters);
     }
 
     public Map<String, Object> introspect(ZitadelAccessToken token) {
@@ -137,7 +123,8 @@ public final class ZitadelTokenClient {
         if (url == null) {
             throw new ZitadelAuthException(ZitadelErrorCode.SERVER_REFUSED);
         }
-        return send(url, Params.of("token", token.reveal()), false, null);
+        Params parameters = Params.of("token", token.reveal());
+        return send(url, parameters, false, () -> parameters);
     }
 
     public void revoke(ZitadelSecret token) {
@@ -146,10 +133,25 @@ public final class ZitadelTokenClient {
             throw new ZitadelAuthException(ZitadelErrorCode.SERVER_REFUSED);
         }
         String hint = token instanceof ZitadelRefreshToken ? "refresh_token" : "access_token";
-        send(url, Params.of("token", token.reveal(), "token_type_hint", hint), true, null);
+        Params parameters = Params.of("token", token.reveal(), "token_type_hint", hint);
+        send(url, parameters, true, () -> parameters);
     }
 
-    private Map<String, Object> send(String url, Params body, boolean empty, ZitadelDPoPSender sender) {
+    private Map<String, Object> send(String url, Params body, boolean empty, Supplier<Params> again) {
+        String before = nonces.get(url);
+        try {
+            return attempt(url, body, empty);
+        } catch (ZitadelAuthException e) {
+            boolean asked = "use_dpop_nonce".equals(e.serverError())
+                    && !java.util.Objects.equals(nonces.get(url), before);
+            if (!asked) {
+                throw e;
+            }
+            return attempt(url, again.get(), empty);
+        }
+    }
+
+    private Map<String, Object> attempt(String url, Params body, boolean empty) {
         Map<String, String> headers = new LinkedHashMap<>();
         headers.put("accept", "application/json");
         headers.put("content-type", "application/x-www-form-urlencoded");
@@ -159,8 +161,8 @@ public final class ZitadelTokenClient {
         request.headers().forEach((name, value) -> all.put(name, List.of(value)));
         ZitadelHttpRequest out = new ZitadelHttpRequest("POST", URI.create(request.url()), all, null)
                 .withBody(request.body().toString());
-        if (sender != null) {
-            ZitadelHttpRequest proven = sender.prove(ZitadelHttpRequest.of("POST", request.url()), null,
+        if (dpop != null) {
+            ZitadelHttpRequest proven = dpop.prove(ZitadelHttpRequest.of("POST", request.url()), null,
                     nonces.get(url));
             out = out.withHeader("dpop", proven.header("dpop"));
         }
@@ -170,7 +172,7 @@ public final class ZitadelTokenClient {
         } catch (IOException e) {
             throw new ZitadelAuthException(ZitadelErrorCode.SERVER_UNAVAILABLE, e);
         }
-        String nonce = sender == null ? null : response.header("dpop-nonce");
+        String nonce = dpop == null ? null : response.header("dpop-nonce");
         if (nonce != null && !nonce.isEmpty()) {
             nonces.put(url, nonce);
         }
