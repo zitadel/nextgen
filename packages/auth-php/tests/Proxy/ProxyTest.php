@@ -11,11 +11,62 @@ use Psr\Http\Message\ResponseInterface;
 use Zitadel\Auth\Config\ZitadelAuthConfig;
 use Zitadel\Auth\Tests\AuthTestCase;
 use Zitadel\Auth\Tests\HostedFixture;
-use Zitadel\Auth\Tests\Vectors;
 
 final class ProxyTest extends AuthTestCase
 {
     use HostedFixture;
+    private const array PROXY_PATHS = [
+        'forwarded' => [
+            '/__nextgen/api/v1/projects/abc/sessions/me',
+            '/__nextgen/idp/google/callback',
+            '/__nextgen/oauth/abc',
+            '/__nextgen/oauth/abc/token',
+            '/__nextgen/oauth/abc/.well-known/openid-configuration',
+            '/__nextgen/.well-known/oauth-authorization-server/oauth/abc',
+            '/__nextgen/.well-known/openid-configuration/oauth/abc',
+            '/.well-known/oauth-authorization-server/__nextgen/oauth/abc',
+        ],
+        'refused' => [
+            '/__nextgen/oauth',
+            '/__nextgen/oauth/abcd',
+            '/__nextgen/oauth/abcd/token',
+            '/__nextgen/oauth/ab',
+            '/__nextgen/.well-known/oauth-authorization-server/oauth/abcd',
+            '/__nextgen/.well-known/openid-configuration/oauth/abcd',
+            '/__nextgen/.well-known/oauth-authorization-server/oauth',
+            '/.well-known/oauth-authorization-server/__nextgen/oauth/abcd',
+            '/.well-known/oauth-authorization-server/__nextgen/oauth/abc/x',
+            '/.well-known/oauth-authorization-server/__nextgen/oauth',
+            '/__nextgen/%6Fauth/abc/token',
+            '/__nextgen/oauth/abc/../abcd/token',
+            '/__nextgen/oauth/abc%2F..%2Fabcd',
+            '/__nextgen/admin',
+        ],
+    ];
+
+    private const array FORWARDED_FOR = [
+        [
+            'name' => 'not trusted',
+            'trust' => false,
+            'peer' => '192.0.2.1',
+            'sent' => '203.0.113.9',
+            'forwarded' => '192.0.2.1',
+        ],
+        [
+            'name' => 'trusted',
+            'trust' => true,
+            'peer' => '192.0.2.1',
+            'sent' => '203.0.113.9',
+            'forwarded' => '203.0.113.9, 192.0.2.1',
+        ],
+        [
+            'name' => 'trusted without a chain',
+            'trust' => true,
+            'peer' => '192.0.2.1',
+            'sent' => '',
+            'forwarded' => '192.0.2.1',
+        ],
+    ];
 
     private const string EXCHANGE = '/__nextgen/api/v1/projects/abc/sessions/exchange';
     private const string PROBE = '/__nextgen/api/v1/projects/abc/sessions/me';
@@ -167,7 +218,7 @@ final class ProxyTest extends AuthTestCase
     #[DataProvider('forwardedForCases')]
     public function testForwardedForVectors(array $case): void
     {
-        $sent = Vectors::text($case['sent']);
+        $sent = is_string($case['sent']) ? $case['sent'] : throw new \RuntimeException('The sent address is not a string');
         $this->pass('GET', '/__nextgen/api/v1/x', headers: $sent === '' ? [] : ['X-Forwarded-For' => $sent], config: $this->hostedConfig(trust: $case['trust'] === true));
 
         self::assertSame($case['forwarded'], $this->sent()->getHeaderLine('X-Forwarded-For'));
@@ -176,17 +227,19 @@ final class ProxyTest extends AuthTestCase
     /** @return iterable<string, array{array<string, mixed>}> */
     public static function forwardedForCases(): iterable
     {
-        yield from Vectors::cases('hosted', 'forwardedFor');
+        foreach (self::FORWARDED_FOR as $case) {
+            yield $case['name'] => [$case];
+        }
     }
 
     public function testProxyPathVectors(): void
     {
-        foreach (Vectors::eachText('hosted', 'proxyPaths.forwarded') as $path) {
+        foreach (self::PROXY_PATHS['forwarded'] as $path) {
             $before = count($this->server()->requests);
             $this->pass('GET', $path);
             self::assertCount($before + 1, $this->server()->requests, $path);
         }
-        foreach (Vectors::eachText('hosted', 'proxyPaths.refused') as $path) {
+        foreach (self::PROXY_PATHS['refused'] as $path) {
             $before = count($this->server()->requests);
             self::assertSame(404, $this->pass('GET', $path)->getStatusCode(), $path);
             self::assertCount($before, $this->server()->requests, $path);

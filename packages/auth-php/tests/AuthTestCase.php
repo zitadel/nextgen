@@ -24,8 +24,6 @@ use Zitadel\Auth\ZitadelAuthOptions;
  */
 abstract class AuthTestCase extends TestCase
 {
-    use RecordsVectors;
-
     protected const string CLIENT = 'app';
 
     protected ZitadelFixedClock $clock;

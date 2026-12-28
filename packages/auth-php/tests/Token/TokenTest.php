@@ -33,13 +33,72 @@ use Zitadel\Auth\Testkit\ZitadelScriptedTransport;
 use Zitadel\Auth\Tests\AuthTestCase;
 use Zitadel\Auth\Tests\DpopKeys;
 use Zitadel\Auth\Tests\DpopServer;
-use Zitadel\Auth\Tests\Vectors;
 use Zitadel\Auth\Token\ZitadelAuthorizedClient;
 use Zitadel\Auth\ZitadelAuth;
 use Zitadel\Auth\ZitadelAuthOptions;
 
 final class TokenTest extends AuthTestCase
 {
+    private const array AUDIENCE = [
+        [
+            'accepted' => true,
+            'aud' => [
+                '287456',
+            ],
+            'dialect' => 'v4',
+            'name' => 'v4 with a project',
+            'project' => '287456',
+            'resource' => 'https://payroll.example.com',
+        ],
+        [
+            'accepted' => false,
+            'aud' => [
+                'https://payroll.example.com',
+            ],
+            'dialect' => 'v4',
+            'name' => 'v4 with a project, only the resource',
+            'project' => '287456',
+            'resource' => 'https://payroll.example.com',
+        ],
+        [
+            'accepted' => true,
+            'aud' => [
+                'https://payroll.example.com',
+            ],
+            'dialect' => 'v4',
+            'name' => 'v4 without a project',
+            'resource' => 'https://payroll.example.com',
+        ],
+        [
+            'accepted' => false,
+            'aud' => [
+                '287456',
+            ],
+            'dialect' => 'v4',
+            'name' => 'v4 without a project, another audience',
+            'resource' => 'https://payroll.example.com',
+        ],
+        [
+            'accepted' => false,
+            'aud' => [
+                '287456',
+            ],
+            'dialect' => 'v5',
+            'name' => 'v5 ignores the project',
+            'project' => '287456',
+            'resource' => 'https://payroll.example.com',
+        ],
+        [
+            'accepted' => false,
+            'aud' => [
+                'https://payroll.example.com/',
+            ],
+            'dialect' => 'v5',
+            'name' => 'a slash is another address',
+            'resource' => 'https://payroll.example.com',
+        ],
+    ];
+
     private const string PAYROLL = 'https://payroll.example.com';
 
     #[DataProvider('serviceTokensAreCachedUntilTheyExpireCases')]
@@ -267,8 +326,11 @@ final class TokenTest extends AuthTestCase
     public function testResourceVectorAudiences(mixed $case): void
     {
         $case = Json::map($case) ?? [];
-        $project = isset($case['project']) ? Vectors::text($case['project']) : null;
-        $resource = Vectors::text($case['resource']);
+        $project = null;
+        if (isset($case['project'])) {
+            $project = is_string($case['project']) ? $case['project'] : throw new \RuntimeException('project must be a string');
+        }
+        $resource = is_string($case['resource']) ? $case['resource'] : throw new \RuntimeException('resource must be a string');
         $auth = $this->auth($case['dialect'] === 'v5' ? new ZitadelAuthOptions(clock: $this->clock, dialect: new ZitadelV5Dialect()) : null);
         $session = $this->logInFor($auth, [$resource], $project);
         $jwt = $this->issuer->sign(['aud' => $case['aud']], $this->clock->now()->getTimestamp());
@@ -286,8 +348,8 @@ final class TokenTest extends AuthTestCase
     /** @return iterable<string, array{mixed}> */
     public static function vectorAudiences(): iterable
     {
-        foreach (Vectors::cases('resources', 'audience') as $name => [$case]) {
-            yield $name => [$case];
+        foreach (self::AUDIENCE as $case) {
+            yield $case['name'] => [$case];
         }
     }
 

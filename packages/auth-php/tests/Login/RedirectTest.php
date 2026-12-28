@@ -20,10 +20,332 @@ use Zitadel\Auth\Login\ZitadelReturnTo;
 use Zitadel\Auth\Session\ZitadelCookie;
 use Zitadel\Auth\Testkit\ZitadelFixedClock;
 use Zitadel\Auth\Tests\AuthTestCase;
-use Zitadel\Auth\Tests\Vectors;
 
 final class RedirectTest extends AuthTestCase
 {
+    private const array RESOURCES = [
+        'audience' => [
+            [
+                'accepted' => true,
+                'aud' => [
+                    '287456',
+                ],
+                'dialect' => 'v4',
+                'name' => 'v4 with a project',
+                'project' => '287456',
+                'resource' => 'https://payroll.example.com',
+            ],
+            [
+                'accepted' => false,
+                'aud' => [
+                    'https://payroll.example.com',
+                ],
+                'dialect' => 'v4',
+                'name' => 'v4 with a project, only the resource',
+                'project' => '287456',
+                'resource' => 'https://payroll.example.com',
+            ],
+            [
+                'accepted' => true,
+                'aud' => [
+                    'https://payroll.example.com',
+                ],
+                'dialect' => 'v4',
+                'name' => 'v4 without a project',
+                'resource' => 'https://payroll.example.com',
+            ],
+            [
+                'accepted' => false,
+                'aud' => [
+                    '287456',
+                ],
+                'dialect' => 'v4',
+                'name' => 'v4 without a project, another audience',
+                'resource' => 'https://payroll.example.com',
+            ],
+            [
+                'accepted' => false,
+                'aud' => [
+                    '287456',
+                ],
+                'dialect' => 'v5',
+                'name' => 'v5 ignores the project',
+                'project' => '287456',
+                'resource' => 'https://payroll.example.com',
+            ],
+            [
+                'accepted' => false,
+                'aud' => [
+                    'https://payroll.example.com/',
+                ],
+                'dialect' => 'v5',
+                'name' => 'a slash is another address',
+                'resource' => 'https://payroll.example.com',
+            ],
+        ],
+        'payloads' => [
+            [
+                'json' => [
+                    'id' => 's1',
+                    'user_id' => 'ada',
+                    'tokens' => [
+                        'access_token' => 'access-1',
+                        'expires_at' => 1700003600,
+                        'refresh_token' => 'refresh-1',
+                    ],
+                    'resources' => [
+                        'https://api.example.com' => [
+                            'access_token' => 'access-2',
+                            'expires_at' => 1700003600,
+                        ],
+                        'https://calendar.example.com' => [],
+                        'https://payroll.example.com' => [
+                            'project' => '287456',
+                        ],
+                    ],
+                    'created_at' => 1700000000,
+                    'last_used' => 1700000000,
+                ],
+                'name' => 'session',
+                'now' => 1700000000,
+                'purpose' => 'session',
+                'sealed' => 'AYdqNb0uu-dJ2dZBHCujumz9OpuAEZ_esZ3J1zmtuGQC4V3Gq_YIigdZgX9WB4jDbx7ekmItdZh7fUWjeeKZIMykfoKglDzNynIFk6pntMR82qQbzyCNulDtuqRZVVqF-JsKhJujZbnxZlmmEvpCwDIqVWV1l-3pRTYw754etN6pZ831TB2Z_wUiFw9svsetOt-HwqMOSxufQqzWLURMo6QtLEkYGVu7iN4xqlhqLY-IPoT-Tx8znBzUvduotZLKAH42Ih488zmv4Bi8UdVc-Zab-tOz900L7a1hxZcIgjJm1sDiVEMiKeOSg3rR4QL06TJvXzHVGaKYVDlJQK2Q-7oBst5sfhiGvdAxMCXeBCZbLjvlQynzioHwvE-D9F3fCNFqs1ATWKWBKN0BBgHmpUR4ezfVYjAYWUMmYgBvRVq_Zd7BBcftTRci7dZqc0Z_fNUWYA8rOqExFSgPNN5FiFHN-R4GF3XEHTMogIjDcwOZ',
+            ],
+            [
+                'json' => [
+                    [
+                        'state' => 'state-1',
+                        'nonce' => 'nonce-1',
+                        'verifier' => 'verifier-1',
+                        'return_to' => '/home',
+                        'created_at' => 1700000000,
+                        'resources' => [
+                            'https://calendar.example.com',
+                            'https://payroll.example.com',
+                        ],
+                        'projects' => [
+                            'https://payroll.example.com' => '287456',
+                        ],
+                    ],
+                ],
+                'name' => 'login attempts',
+                'now' => 1700000000,
+                'purpose' => 'attempt',
+                'sealed' => 'AXLntN22yAsJZFqsj0AII_9vcfrxC6Xg0Ft1XGorCjxKz-zJKfpiqobwWJTOyPsowtLEYNU48lebUxwIOw6i4n8WbiHbEDfWO49acFeCisOMMXvulgPQbtrKe61KrCqUdcDGDHZd-0u2qHSSk015n25wul4jYrkodXEQ4rlHXcLG7hbt8X0CNJAdaIBRWAUn_8UHamKFvcyOiM0rpEQI4uS6tYwMJKBnCAcjXSyf4RWptSgrDQ-YiYsbQRh-qn_MGyz7eDWth1o0j9i6d0_rBCCxGy27_a07K5Hb1WyHxtlwJIF7IKp-0xwmFS1gOZj_rBTIjOamiokgqnsIRYfrhs2nkAqK39o',
+            ],
+        ],
+        'secret' => '0123456789abcdef0123456789abcdef',
+    ];
+
+    private const array COOKIE = [
+        'cases' => [
+            [
+                'plaintext' => '{"sub":"ada"}',
+                'purpose' => 'session',
+                'sealed' => 'AUxfJC7N6y0tYWgcSb3-CcspwFhbIwjiGeFetuN_5oAxc0kdjppI1R66',
+            ],
+            [
+                'plaintext' => '',
+                'purpose' => 'attempt',
+                'sealed' => 'AWZaYLthVHMP27S74jkmp2JMc15BfIuhVG2GCFo',
+            ],
+        ],
+        'secret' => '0123456789abcdef0123456789abcdef',
+        'names' => [
+            'session' => '__Host-zitadel-session',
+            'chunk' => '__Host-zitadel-session.{1..9}',
+            'attempt' => '__Host-zitadel-attempt',
+            'logout' => '__Host-zitadel-logout',
+        ],
+        'chunkSize' => 4000,
+        'maxChunks' => 9,
+        'loopbackDropsPrefix' => true,
+        'purposes' => [
+            'session',
+            'session-id',
+            'attempt',
+            'logout',
+            'renewal',
+            'service-token',
+            'mcp-question',
+            'mcp-client',
+            'dpop-nonce',
+        ],
+        'payloads' => [
+            [
+                'name' => 'session',
+                'purpose' => 'session',
+                'now' => 1700000000,
+                'sealed' => 'AYnhwmiAynDDpC3TNcsLVpq0RgtqWdrZGPNhlOTGM4OCbvrJ_I57qF6WuitYL4DEm_0jUXjWUANpkWC41R7fbQH1CwDXyxgdM77USQxfE4C08ZM1Y1SwDhGTi2NDdizXScfFNlVtUXsBVf20dlvjdMa9RrswJeRgU0hlC-iI5vatDcjGvwRrLoeUVi2DU3SrjT5Nf0px34dngMOQcNHzsyyvWc94BRBLJV5D85V4TYRH50npnQM7jbIlYyyQEihoF_AnmnjUNzzFcVMyIwy1UKMcE1HcpIUMmNo8U2AXaPLnFiswUE_BRjuYDAkJYoAcu5nykWXtDBCPR5wMK8LFC80mWVwWPkRcVdGW-PDSySguDHrYhcxUq59fsJuFMS5tsVHAyFYGykKhWt-xEKSUBlc8kd-d8cvlNj40r0UCXt1e1xfUwbGiajCrj0dslIr3FY8gok7KZx5XwfUx84pRugvUe1h6lGm_Gic8h18iEq6YZMb7euHJn3Qe0O_GljlECo6C6Xsj1LKb_3uNloGBmqx733IU9T3Mo0gLfoDWx_gSlconfseiiycOluhvTp76gLWsVn5u5Q6zNm0g50YRM-r1_xR-AmwK1u3lB1xNlIfV',
+                'json' => [
+                    'id' => 's1',
+                    'user_id' => 'ada',
+                    'server_session_id' => 'z1',
+                    'team' => 'acme',
+                    'auth_time' => 1700000000,
+                    'acr' => 'mfa',
+                    'amr' => [
+                        'pwd',
+                        'mfa',
+                    ],
+                    'claims' => [
+                        'sub' => 'ada',
+                    ],
+                    'tokens' => [
+                        'access_token' => 'access-1',
+                        'expires_at' => 1700003600,
+                        'refresh_token' => 'refresh-1',
+                        'id_token' => 'id-1',
+                    ],
+                    'resources' => [
+                        'https://api.example.com' => [
+                            'access_token' => 'access-1',
+                            'expires_at' => 1700003600,
+                            'refresh_token' => 'refresh-1',
+                            'id_token' => 'id-1',
+                        ],
+                    ],
+                    'created_at' => 1700000000,
+                    'last_used' => 1700000000,
+                ],
+            ],
+            [
+                'name' => 'login attempts',
+                'purpose' => 'attempt',
+                'now' => 1700000000,
+                'sealed' => 'ATP4Vf3MobtzuxuSgz8KgEaUItiCIr8heDT2QtC-oSMqt1P_jFy5H_CQ3MPkUqcSq3AeGwYW_ZsDIUOrcpHwq6FFw4EaiDN2Xlu6kMFKU8wdaHti32TWxKfZce96n9_tH4rUrhwSOJS0Nfkl8ABODUzfeuBbUtEcQ6I7Un9qiS0ReiAPd6Gfq_W_nJr2K_XGMwu0sxDUPI0x-6-bOTpkIuQLYTQD1I-vQyrlP0iCyrDrW_VY7oRdU2XblKhIpp40seWWUauJcC5rihyl4hPr_dlB-8DYJzhbuxGWP1MPrFr1q49JUYu_lFtMgej9mVyi0RoN6ZtEM3iojsZX',
+                'json' => [
+                    [
+                        'state' => 'state-1',
+                        'nonce' => 'nonce-1',
+                        'verifier' => 'verifier-1',
+                        'return_to' => '/home',
+                        'scopes' => [
+                            'openid',
+                            'offline_access',
+                        ],
+                        'created_at' => 1700000000,
+                        'team' => 'acme',
+                        'assurance' => [
+                            'mfa' => true,
+                            'maxAgeSeconds' => 300,
+                            'acrValues' => [
+                                'mfa',
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ],
+    ];
+
+    private const array PENDING_SIGN_IN = [
+        'pending' => [
+            'auth_request=1',
+            'flow=abc',
+            'flow=',
+            'flow_purpose=profiling',
+            'flow_purpose=reauth',
+            'flow_purpose=link_account',
+        ],
+        'none' => [
+            '',
+            'flow_purpose=login',
+            'flow_purpose=register',
+            'flow_purpose=recovery',
+            'next=%2Fa',
+        ],
+    ];
+
+    private const array LOGIN_REDIRECTS = [
+        [
+            'name' => 'next holds the path and the query',
+            'loginPath' => '/login',
+            'request' => '/reports?tab=open',
+            'options' => [],
+            'path' => '/login',
+            'query' => [
+                'next' => '/reports?tab=open',
+            ],
+        ],
+        [
+            'name' => 'sign-in options go beside next',
+            'loginPath' => '/login',
+            'request' => '/a',
+            'options' => [
+                'accountName' => 'ada@example.com',
+                'flowPurpose' => 'reauth',
+                'teamId' => 'acme',
+            ],
+            'path' => '/login',
+            'query' => [
+                'next' => '/a',
+                'account_name' => 'ada@example.com',
+                'flow_purpose' => 'reauth',
+                'team_id' => 'acme',
+            ],
+        ],
+        [
+            'name' => 'an earlier next is not nested',
+            'loginPath' => '/login',
+            'request' => '/a?next=%2Fb&x=1',
+            'options' => [],
+            'path' => '/login',
+            'query' => [
+                'next' => '/a?x=1',
+            ],
+        ],
+        [
+            'name' => 'the login path keeps its query but not its next',
+            'loginPath' => '/login?lang=de&next=%2Fz',
+            'request' => '/a',
+            'options' => [],
+            'path' => '/login',
+            'query' => [
+                'lang' => 'de',
+                'next' => '/a',
+            ],
+        ],
+    ];
+
+    private const array RETURN_TO = [
+        'origin' => 'https://app.example.com/auth/callback',
+        'safe' => [
+            [
+                'value' => '/',
+                'path' => '/',
+            ],
+            [
+                'value' => '/orders',
+                'path' => '/orders',
+            ],
+            [
+                'value' => '/orders?page=2#top',
+                'path' => '/orders',
+            ],
+            [
+                'value' => 'https://app.example.com/orders',
+                'path' => '/orders',
+            ],
+        ],
+        'refused' => [
+            '',
+            'orders',
+            'https://evil.example.com/',
+            '//evil.com',
+            '/\\evil.com',
+            '\\\\evil.com',
+            '/%5Cevil.com',
+            "/\tevil.com",
+            "/\n/evil.com",
+            ' /orders',
+            'https://user@app.example.com/',
+            'javascript:alert(1)',
+            'http://app.example.com/orders',
+            '/%2F%2Fevil.com',
+        ],
+    ];
+
     #[DataProvider('returnAddresses')]
     public function testParseReturnTo(string $value, ?string $expected): void
     {
@@ -129,7 +451,7 @@ final class RedirectTest extends AuthTestCase
     #[DataProvider('returnToVectors')]
     public function testReturnToVectors(string $value, ?string $path): void
     {
-        $origin = new \Uri\Rfc3986\Uri(Vectors::text(Vectors::file('return_to')['origin']));
+        $origin = new \Uri\Rfc3986\Uri(self::RETURN_TO['origin']);
         $result = ZitadelReturnTo::parse($value, $origin);
 
         self::assertSame($path, $result === null ? null : parse_url($result, PHP_URL_PATH));
@@ -138,17 +460,17 @@ final class RedirectTest extends AuthTestCase
     /** @return iterable<string, array{string, ?string}> */
     public static function returnToVectors(): iterable
     {
-        foreach (Vectors::cases('return_to', 'safe') as $name => [$case]) {
-            yield 'safe ' . $name => [Vectors::text($case['value']), Vectors::text($case['path'])];
+        foreach (self::RETURN_TO['safe'] as $index => $case) {
+            yield 'safe ' . $index => [$case['value'], $case['path']];
         }
-        foreach (Vectors::texts('return_to', 'refused') as $name => [$value]) {
-            yield 'refused ' . json_encode($value, JSON_THROW_ON_ERROR) . ' ' . $name => [$value, null];
+        foreach (self::RETURN_TO['refused'] as $index => $value) {
+            yield 'refused ' . json_encode($value, JSON_THROW_ON_ERROR) . ' ' . $index => [$value, null];
         }
     }
 
     public function testAttemptVectors(): void
     {
-        $attempts = $this->sealed('cookie');
+        $attempts = $this->sealed('cookie', self::COOKIE['secret'], self::COOKIE['payloads']);
 
         self::assertCount(1, $attempts);
         self::assertSame('state-1', $attempts[0]->state);
@@ -158,7 +480,7 @@ final class RedirectTest extends AuthTestCase
 
     public function testResourceVectorAttempt(): void
     {
-        $attempts = $this->sealed('resources');
+        $attempts = $this->sealed('resources', self::RESOURCES['secret'], self::RESOURCES['payloads']);
 
         self::assertCount(1, $attempts);
         self::assertCount(2, $attempts[0]->resources);
@@ -169,18 +491,19 @@ final class RedirectTest extends AuthTestCase
     /**
      * Reads the login attempts that another library sealed.
      *
+     * @param list<array<string, mixed>> $payloads
+     *
      * @return list<ZitadelLoginAttempt>
      */
-    private function sealed(string $name): array
+    private function sealed(string $name, string $secret, array $payloads): array
     {
-        $secret = new ZitadelSecret(Vectors::text(Vectors::file($name)['secret']));
-        foreach (Vectors::cases($name, 'payloads') as $label => [$case]) {
+        foreach ($payloads as $case) {
             if ($case['purpose'] !== 'attempt') {
                 continue;
             }
-            $clock = new ZitadelFixedClock(new \DateTimeImmutable('@' . Vectors::number($case['now'])));
-            $cookie = new ZitadelAttemptCookie(new ZitadelSealer([$secret]), $clock);
-            $request = new ServerRequest('GET', 'https://app.example.com/')->withCookieParams([$cookie->name => Vectors::text($case['sealed'])]);
+            $clock = new ZitadelFixedClock(new \DateTimeImmutable('@' . self::text($case['now'])));
+            $cookie = new ZitadelAttemptCookie(new ZitadelSealer([new ZitadelSecret($secret)]), $clock);
+            $request = new ServerRequest('GET', 'https://app.example.com/')->withCookieParams([$cookie->name => $case['sealed']]);
             $attempts = $cookie->read($request);
 
             self::assertEquals(
@@ -188,7 +511,6 @@ final class RedirectTest extends AuthTestCase
                 array_map(static fn(ZitadelLoginAttempt $a): array => $a->toArray(), $attempts),
                 $name,
             );
-            Vectors::passed($label);
 
             return $attempts;
         }
@@ -200,10 +522,10 @@ final class RedirectTest extends AuthTestCase
     public function testLoginPageVectors(array $case): void
     {
         $options = Json::map($case['options']) ?? [];
-        $text = static fn(string $name): ?string => isset($options[$name]) ? Vectors::text($options[$name]) : null;
+        $text = static fn(string $name): ?string => is_string($options[$name] ?? null) ? $options[$name] : null;
         $url = ZitadelLogin::loginPageUrl(
-            Vectors::text($case['loginPath']),
-            Vectors::text($case['request']),
+            self::text($case['loginPath']),
+            self::text($case['request']),
             new ZitadelSignInOptions($text('accountName'), $text('flowPurpose'), $text('teamId')),
         );
         parse_str($url->getRawQuery() ?? '', $query);
@@ -215,18 +537,33 @@ final class RedirectTest extends AuthTestCase
         self::assertSame($want, $query);
     }
 
+    /** @throws \RuntimeException when the value of a vector is neither text nor a whole number */
+    private static function text(mixed $value): string
+    {
+        if (is_string($value)) {
+            return $value;
+        }
+        if (is_int($value)) {
+            return (string) $value;
+        }
+
+        throw new \RuntimeException('The value of the vector is neither text nor a whole number.');
+    }
+
     /** @return iterable<string, array{array<string, mixed>}> */
     public static function loginRedirects(): iterable
     {
-        yield from Vectors::cases('hosted', 'loginRedirects');
+        foreach (self::LOGIN_REDIRECTS as $case) {
+            yield $case['name'] => [$case];
+        }
     }
 
     public function testPendingSignInVectors(): void
     {
-        foreach (Vectors::eachText('hosted', 'pendingSignIn.pending') as $query) {
+        foreach (self::PENDING_SIGN_IN['pending'] as $query) {
             self::assertTrue(ZitadelLogin::pendingSignIn($query), $query);
         }
-        foreach (Vectors::eachText('hosted', 'pendingSignIn.none') as $query) {
+        foreach (self::PENDING_SIGN_IN['none'] as $query) {
             self::assertFalse(ZitadelLogin::pendingSignIn($query), $query);
         }
     }

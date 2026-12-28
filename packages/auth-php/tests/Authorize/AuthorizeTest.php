@@ -22,12 +22,23 @@ use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
 use Zitadel\Auth\Failure\ZitadelIssuerMismatchException;
 use Zitadel\Auth\Identifier\ZitadelIssuer;
 use Zitadel\Auth\Identifier\ZitadelResourceUrl;
-use Zitadel\Auth\Tests\RecordsVectors;
-use Zitadel\Auth\Tests\Vectors;
 
 final class AuthorizeTest extends TestCase
 {
-    use RecordsVectors;
+    private const array PKCE = [
+        [
+            'verifier' => 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk',
+            'challenge' => 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM',
+        ],
+        [
+            'verifier' => 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+            'challenge' => 'ZtNPunH49FD35FWYhT5Tv8I7vRKQJ8uxMaL0_9eHjNA',
+        ],
+        [
+            'verifier' => '0123456789-._~ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefgh',
+            'challenge' => 'i_caBufRJjOkDKFmp-Kjis2bTbI-Qv4ZqkKLiIwoPp8',
+        ],
+    ];
 
     public function testPkceVectorOfRfc7636(): void
     {
@@ -262,8 +273,8 @@ final class AuthorizeTest extends TestCase
     /** @return iterable<string, array{string, string}> */
     public static function pkceVectors(): iterable
     {
-        foreach (Vectors::cases('pkce') as $name => [$case]) {
-            yield $name => [Vectors::text($case['verifier']), Vectors::text($case['challenge'])];
+        foreach (self::PKCE as $index => $case) {
+            yield (string) $index => [$case['verifier'], $case['challenge']];
         }
     }
 

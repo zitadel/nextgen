@@ -28,11 +28,347 @@ use Zitadel\Auth\Session\ZitadelStoredSession;
 use Zitadel\Auth\Session\ZitadelUserSessionRecord;
 use Zitadel\Auth\Testkit\ZitadelFixedClock;
 use Zitadel\Auth\Tests\HostedFixture;
-use Zitadel\Auth\Tests\Vectors;
 
 final class SourcesTest extends SessionTestCase
 {
     use HostedFixture;
+    private const array RESOURCES = [
+        'audience' => [
+            [
+                'accepted' => true,
+                'aud' => [
+                    '287456',
+                ],
+                'dialect' => 'v4',
+                'name' => 'v4 with a project',
+                'project' => '287456',
+                'resource' => 'https://payroll.example.com',
+            ],
+            [
+                'accepted' => false,
+                'aud' => [
+                    'https://payroll.example.com',
+                ],
+                'dialect' => 'v4',
+                'name' => 'v4 with a project, only the resource',
+                'project' => '287456',
+                'resource' => 'https://payroll.example.com',
+            ],
+            [
+                'accepted' => true,
+                'aud' => [
+                    'https://payroll.example.com',
+                ],
+                'dialect' => 'v4',
+                'name' => 'v4 without a project',
+                'resource' => 'https://payroll.example.com',
+            ],
+            [
+                'accepted' => false,
+                'aud' => [
+                    '287456',
+                ],
+                'dialect' => 'v4',
+                'name' => 'v4 without a project, another audience',
+                'resource' => 'https://payroll.example.com',
+            ],
+            [
+                'accepted' => false,
+                'aud' => [
+                    '287456',
+                ],
+                'dialect' => 'v5',
+                'name' => 'v5 ignores the project',
+                'project' => '287456',
+                'resource' => 'https://payroll.example.com',
+            ],
+            [
+                'accepted' => false,
+                'aud' => [
+                    'https://payroll.example.com/',
+                ],
+                'dialect' => 'v5',
+                'name' => 'a slash is another address',
+                'resource' => 'https://payroll.example.com',
+            ],
+        ],
+        'payloads' => [
+            [
+                'json' => [
+                    'id' => 's1',
+                    'user_id' => 'ada',
+                    'tokens' => [
+                        'access_token' => 'access-1',
+                        'expires_at' => 1700003600,
+                        'refresh_token' => 'refresh-1',
+                    ],
+                    'resources' => [
+                        'https://api.example.com' => [
+                            'access_token' => 'access-2',
+                            'expires_at' => 1700003600,
+                        ],
+                        'https://calendar.example.com' => [],
+                        'https://payroll.example.com' => [
+                            'project' => '287456',
+                        ],
+                    ],
+                    'created_at' => 1700000000,
+                    'last_used' => 1700000000,
+                ],
+                'name' => 'session',
+                'now' => 1700000000,
+                'purpose' => 'session',
+                'sealed' => 'AYdqNb0uu-dJ2dZBHCujumz9OpuAEZ_esZ3J1zmtuGQC4V3Gq_YIigdZgX9WB4jDbx7ekmItdZh7fUWjeeKZIMykfoKglDzNynIFk6pntMR82qQbzyCNulDtuqRZVVqF-JsKhJujZbnxZlmmEvpCwDIqVWV1l-3pRTYw754etN6pZ831TB2Z_wUiFw9svsetOt-HwqMOSxufQqzWLURMo6QtLEkYGVu7iN4xqlhqLY-IPoT-Tx8znBzUvduotZLKAH42Ih488zmv4Bi8UdVc-Zab-tOz900L7a1hxZcIgjJm1sDiVEMiKeOSg3rR4QL06TJvXzHVGaKYVDlJQK2Q-7oBst5sfhiGvdAxMCXeBCZbLjvlQynzioHwvE-D9F3fCNFqs1ATWKWBKN0BBgHmpUR4ezfVYjAYWUMmYgBvRVq_Zd7BBcftTRci7dZqc0Z_fNUWYA8rOqExFSgPNN5FiFHN-R4GF3XEHTMogIjDcwOZ',
+            ],
+            [
+                'json' => [
+                    [
+                        'state' => 'state-1',
+                        'nonce' => 'nonce-1',
+                        'verifier' => 'verifier-1',
+                        'return_to' => '/home',
+                        'created_at' => 1700000000,
+                        'resources' => [
+                            'https://calendar.example.com',
+                            'https://payroll.example.com',
+                        ],
+                        'projects' => [
+                            'https://payroll.example.com' => '287456',
+                        ],
+                    ],
+                ],
+                'name' => 'login attempts',
+                'now' => 1700000000,
+                'purpose' => 'attempt',
+                'sealed' => 'AXLntN22yAsJZFqsj0AII_9vcfrxC6Xg0Ft1XGorCjxKz-zJKfpiqobwWJTOyPsowtLEYNU48lebUxwIOw6i4n8WbiHbEDfWO49acFeCisOMMXvulgPQbtrKe61KrCqUdcDGDHZd-0u2qHSSk015n25wul4jYrkodXEQ4rlHXcLG7hbt8X0CNJAdaIBRWAUn_8UHamKFvcyOiM0rpEQI4uS6tYwMJKBnCAcjXSyf4RWptSgrDQ-YiYsbQRh-qn_MGyz7eDWth1o0j9i6d0_rBCCxGy27_a07K5Hb1WyHxtlwJIF7IKp-0xwmFS1gOZj_rBTIjOamiokgqnsIRYfrhs2nkAqK39o',
+            ],
+        ],
+        'secret' => '0123456789abcdef0123456789abcdef',
+    ];
+
+    private const array COOKIE = [
+        'cases' => [
+            [
+                'plaintext' => '{"sub":"ada"}',
+                'purpose' => 'session',
+                'sealed' => 'AUxfJC7N6y0tYWgcSb3-CcspwFhbIwjiGeFetuN_5oAxc0kdjppI1R66',
+            ],
+            [
+                'plaintext' => '',
+                'purpose' => 'attempt',
+                'sealed' => 'AWZaYLthVHMP27S74jkmp2JMc15BfIuhVG2GCFo',
+            ],
+        ],
+        'secret' => '0123456789abcdef0123456789abcdef',
+        'names' => [
+            'session' => '__Host-zitadel-session',
+            'chunk' => '__Host-zitadel-session.{1..9}',
+            'attempt' => '__Host-zitadel-attempt',
+            'logout' => '__Host-zitadel-logout',
+        ],
+        'chunkSize' => 4000,
+        'maxChunks' => 9,
+        'loopbackDropsPrefix' => true,
+        'purposes' => [
+            'session',
+            'session-id',
+            'attempt',
+            'logout',
+            'renewal',
+            'service-token',
+            'mcp-question',
+            'mcp-client',
+            'dpop-nonce',
+        ],
+        'payloads' => [
+            [
+                'name' => 'session',
+                'purpose' => 'session',
+                'now' => 1700000000,
+                'sealed' => 'AYnhwmiAynDDpC3TNcsLVpq0RgtqWdrZGPNhlOTGM4OCbvrJ_I57qF6WuitYL4DEm_0jUXjWUANpkWC41R7fbQH1CwDXyxgdM77USQxfE4C08ZM1Y1SwDhGTi2NDdizXScfFNlVtUXsBVf20dlvjdMa9RrswJeRgU0hlC-iI5vatDcjGvwRrLoeUVi2DU3SrjT5Nf0px34dngMOQcNHzsyyvWc94BRBLJV5D85V4TYRH50npnQM7jbIlYyyQEihoF_AnmnjUNzzFcVMyIwy1UKMcE1HcpIUMmNo8U2AXaPLnFiswUE_BRjuYDAkJYoAcu5nykWXtDBCPR5wMK8LFC80mWVwWPkRcVdGW-PDSySguDHrYhcxUq59fsJuFMS5tsVHAyFYGykKhWt-xEKSUBlc8kd-d8cvlNj40r0UCXt1e1xfUwbGiajCrj0dslIr3FY8gok7KZx5XwfUx84pRugvUe1h6lGm_Gic8h18iEq6YZMb7euHJn3Qe0O_GljlECo6C6Xsj1LKb_3uNloGBmqx733IU9T3Mo0gLfoDWx_gSlconfseiiycOluhvTp76gLWsVn5u5Q6zNm0g50YRM-r1_xR-AmwK1u3lB1xNlIfV',
+                'json' => [
+                    'id' => 's1',
+                    'user_id' => 'ada',
+                    'server_session_id' => 'z1',
+                    'team' => 'acme',
+                    'auth_time' => 1700000000,
+                    'acr' => 'mfa',
+                    'amr' => [
+                        'pwd',
+                        'mfa',
+                    ],
+                    'claims' => [
+                        'sub' => 'ada',
+                    ],
+                    'tokens' => [
+                        'access_token' => 'access-1',
+                        'expires_at' => 1700003600,
+                        'refresh_token' => 'refresh-1',
+                        'id_token' => 'id-1',
+                    ],
+                    'resources' => [
+                        'https://api.example.com' => [
+                            'access_token' => 'access-1',
+                            'expires_at' => 1700003600,
+                            'refresh_token' => 'refresh-1',
+                            'id_token' => 'id-1',
+                        ],
+                    ],
+                    'created_at' => 1700000000,
+                    'last_used' => 1700000000,
+                ],
+            ],
+            [
+                'name' => 'login attempts',
+                'purpose' => 'attempt',
+                'now' => 1700000000,
+                'sealed' => 'ATP4Vf3MobtzuxuSgz8KgEaUItiCIr8heDT2QtC-oSMqt1P_jFy5H_CQ3MPkUqcSq3AeGwYW_ZsDIUOrcpHwq6FFw4EaiDN2Xlu6kMFKU8wdaHti32TWxKfZce96n9_tH4rUrhwSOJS0Nfkl8ABODUzfeuBbUtEcQ6I7Un9qiS0ReiAPd6Gfq_W_nJr2K_XGMwu0sxDUPI0x-6-bOTpkIuQLYTQD1I-vQyrlP0iCyrDrW_VY7oRdU2XblKhIpp40seWWUauJcC5rihyl4hPr_dlB-8DYJzhbuxGWP1MPrFr1q49JUYu_lFtMgej9mVyi0RoN6ZtEM3iojsZX',
+                'json' => [
+                    [
+                        'state' => 'state-1',
+                        'nonce' => 'nonce-1',
+                        'verifier' => 'verifier-1',
+                        'return_to' => '/home',
+                        'scopes' => [
+                            'openid',
+                            'offline_access',
+                        ],
+                        'created_at' => 1700000000,
+                        'team' => 'acme',
+                        'assurance' => [
+                            'mfa' => true,
+                            'maxAgeSeconds' => 300,
+                            'acrValues' => [
+                                'mfa',
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ],
+    ];
+
+    private const array COOKIE_NAMES = [
+        [
+            'project' => 'abc',
+            'secure' => true,
+            'name' => '__Host-zitadel_session_abc',
+            'shared' => '__Host-zitadel_session',
+        ],
+        [
+            'project' => 'abc',
+            'secure' => false,
+            'name' => 'zitadel_session_abc',
+            'shared' => 'zitadel_session',
+        ],
+        [
+            'project' => 'a b;c',
+            'secure' => true,
+            'name' => '__Host-zitadel_session_a%20b%3Bc',
+            'shared' => '__Host-zitadel_session',
+        ],
+    ];
+
+    private const array PROBE = [
+        [
+            'name' => 'live',
+            'status' => 200,
+            'body' => [
+                'session_id' => 's',
+                'project_id' => 'abc',
+                'user_id' => 'ada',
+                'user' => [
+                    'identifier' => 'ada@example.com',
+                    'identifier_property' => 'email',
+                    'display' => 'Ada',
+                ],
+            ],
+            'verdict' => 'live',
+        ],
+        [
+            'name' => 'unauthorized',
+            'status' => 401,
+            'body' => [
+                'code' => 'auth.unauthorized',
+            ],
+            'verdict' => 'refused',
+        ],
+        [
+            'name' => 'session not found',
+            'status' => 404,
+            'body' => [
+                'code' => 'sess.not_found',
+            ],
+            'verdict' => 'refused',
+        ],
+        [
+            'name' => 'route not found',
+            'status' => 404,
+            'body' => [
+                'code' => 'req.not_found',
+            ],
+            'verdict' => 'undecided',
+        ],
+        [
+            'name' => 'bare not found',
+            'status' => 404,
+            'body' => [],
+            'verdict' => 'undecided',
+        ],
+        [
+            'name' => 'another project',
+            'status' => 403,
+            'body' => [
+                'code' => 'sess.project_mismatch',
+            ],
+            'verdict' => 'anonymous',
+        ],
+        [
+            'name' => 'forbidden',
+            'status' => 403,
+            'body' => [
+                'code' => 'auth.forbidden',
+            ],
+            'verdict' => 'undecided',
+        ],
+        [
+            'name' => 'answer of another project',
+            'status' => 200,
+            'body' => [
+                'session_id' => 's',
+                'project_id' => 'abcd',
+                'user_id' => 'ada',
+            ],
+            'verdict' => 'anonymous',
+        ],
+        [
+            'name' => 'no user',
+            'status' => 200,
+            'body' => [
+                'session_id' => 's',
+                'project_id' => 'abc',
+            ],
+            'verdict' => 'anonymous',
+        ],
+        [
+            'name' => 'not JSON',
+            'status' => 200,
+            'body' => '<html>',
+            'verdict' => 'undecided',
+        ],
+        [
+            'name' => 'server error',
+            'status' => 500,
+            'body' => [],
+            'verdict' => 'undecided',
+        ],
+        [
+            'name' => 'rate limit',
+            'status' => 429,
+            'body' => [],
+            'verdict' => 'undecided',
+        ],
+    ];
 
     private const string NAME = '__Host-zitadel-session';
 
@@ -269,7 +605,8 @@ final class SourcesTest extends SessionTestCase
     #[DataProvider('probes')]
     public function testProbeVectors(array $case): void
     {
-        $this->override = static fn(): ResponseInterface => self::json(Vectors::number($case['status']), $case['body']);
+        $status = is_int($case['status']) ? $case['status'] : throw new \RuntimeException('status must be an int');
+        $this->override = static fn(): ResponseInterface => self::json($status, $case['body']);
         try {
             [$session, $cookies] = $this->source()->probe($this->browse('GET', '/', [self::OWN => 'tok']));
             $verdict = match (true) {
@@ -289,7 +626,9 @@ final class SourcesTest extends SessionTestCase
     /** @return iterable<string, array{array<string, mixed>}> */
     public static function probes(): iterable
     {
-        yield from Vectors::cases('hosted', 'probe');
+        foreach (self::PROBE as $case) {
+            yield $case['name'] => [$case];
+        }
     }
 
     public function testAServerThatIsNotReachedDecidesNothing(): void
@@ -342,7 +681,8 @@ final class SourcesTest extends SessionTestCase
     #[DataProvider('cookieNameCases')]
     public function testCookieNameVectors(array $case): void
     {
-        $source = new ZitadelHostedSession(new ZitadelProjectId(Vectors::text($case['project'])), new ZitadelSecret('s'), $this->transportHttp(), $this->clock)
+        $project = is_string($case['project']) ? $case['project'] : throw new \RuntimeException('project must be a string');
+        $source = new ZitadelHostedSession(new ZitadelProjectId($project), new ZitadelSecret('s'), $this->transportHttp(), $this->clock)
             ->forServer($this->issuer->issuer, $case['secure'] === true);
 
         self::assertSame([$case['name'], $case['shared']], $source->cookieNames($this->browse()));
@@ -351,7 +691,9 @@ final class SourcesTest extends SessionTestCase
     /** @return iterable<string, array{array<string, mixed>}> */
     public static function cookieNameCases(): iterable
     {
-        yield from Vectors::cases('hosted', 'cookieNames');
+        foreach (self::COOKIE_NAMES as $case) {
+            yield $case['name'] => [$case];
+        }
     }
 
     public function testTheCookieNameFollowsTheRequest(): void
@@ -395,8 +737,10 @@ final class SourcesTest extends SessionTestCase
     public function testCookieVectors(mixed $payload): void
     {
         $payload = Json::map($payload) ?? [];
-        $source = new ZitadelCookieSession($this->vectorSealer('cookie'), $this->lifetime(), new ZitadelFixedClock(Vectors::number($payload['now'])));
-        $session = $source->load($this->request([new ZitadelCookie(self::NAME, Vectors::text($payload['sealed']), 60)]));
+        $now = is_int($payload['now']) ? $payload['now'] : throw new \RuntimeException('now must be an int');
+        $sealed = is_string($payload['sealed']) ? $payload['sealed'] : throw new \RuntimeException('sealed must be a string');
+        $source = new ZitadelCookieSession($this->vectorSealer(self::COOKIE['secret']), $this->lifetime(), new ZitadelFixedClock($now));
+        $session = $source->load($this->request([new ZitadelCookie(self::NAME, $sealed, 60)]));
 
         self::assertNotNull($session);
         self::assertSame('ada', $session->userId->value);
@@ -408,9 +752,9 @@ final class SourcesTest extends SessionTestCase
     /** @return iterable<string, array{mixed}> */
     public static function cookiePayloads(): iterable
     {
-        foreach (Vectors::cases('cookie', 'payloads') as $name => [$payload]) {
-            if (($payload['name'] ?? $payload['purpose']) === 'session') {
-                yield 'the session: ' . $name => [$payload];
+        foreach (self::COOKIE['payloads'] as $payload) {
+            if ($payload['name'] === 'session') {
+                yield 'the session: ' . $payload['name'] => [$payload];
             }
         }
     }
@@ -424,23 +768,22 @@ final class SourcesTest extends SessionTestCase
     /** @return iterable<string, array{\Closure}> */
     public static function payloadsAndChunks(): iterable
     {
-        foreach (Vectors::cases('cookie', 'payloads') as $name => [$payload]) {
-            yield 'the clear form: ' . $name => [static function (self $t) use ($payload): void {
-                $plain = $t->vectorSealer('cookie')->open(Vectors::text($payload['purpose']), Vectors::text($payload['sealed']));
+        foreach (self::COOKIE['payloads'] as $payload) {
+            yield 'the clear form: ' . $payload['name'] => [static function (self $t) use ($payload): void {
+                $plain = $t->vectorSealer(self::COOKIE['secret'])->open($payload['purpose'], $payload['sealed']);
                 self::assertEquals($payload['json'], json_decode($plain, true));
             }];
         }
         yield 'a large session is split' => [static function (self $t): void {
-            $chunk = Vectors::number(Vectors::file('cookie')['chunkSize']);
+            $chunk = self::COOKIE['chunkSize'];
             $cookies = $t->cookieSource()->save($t->session(claims: ['large' => str_repeat('x', 2 * $chunk)]));
             self::assertGreaterThanOrEqual(3, count($cookies));
             self::assertSame($chunk, strlen($cookies[0]->value));
             self::assertSame(self::NAME . '.1', $cookies[0]->name);
         }];
         yield 'too many chunks' => [static function (self $t): void {
-            $file = Vectors::file('cookie');
             $t->expectException(ZitadelSessionTooLargeException::class);
-            $t->cookieSource()->save($t->session(claims: ['large' => str_repeat('x', Vectors::number($file['chunkSize']) * Vectors::number($file['maxChunks']))]));
+            $t->cookieSource()->save($t->session(claims: ['large' => str_repeat('x', self::COOKIE['chunkSize'] * self::COOKIE['maxChunks'])]));
         }];
     }
 
@@ -454,63 +797,38 @@ final class SourcesTest extends SessionTestCase
     public static function resourceVectorSessionCases(): iterable
     {
         yield 'lists each resource of the login' => [static function (self $t): void {
-            $sealer = $t->vectorSealer('resources');
-            $payload = null;
-            $label = '';
-            foreach (Vectors::cases('resources', 'payloads') as $name => [$entry]) {
-                $payload = $entry;
-                $label = $name;
-                break;
-            }
-            self::assertNotNull($payload);
-            $source = new ZitadelCookieSession($sealer, $t->lifetime(), new ZitadelFixedClock(Vectors::number($payload['now'])));
-            $session = $source->load($t->request([new ZitadelCookie(self::NAME, Vectors::text($payload['sealed']), 60)]));
+            $sealer = $t->vectorSealer(self::RESOURCES['secret']);
+            $payload = self::RESOURCES['payloads'][0];
+            $source = new ZitadelCookieSession($sealer, $t->lifetime(), new ZitadelFixedClock($payload['now']));
+            $session = $source->load($t->request([new ZitadelCookie(self::NAME, $payload['sealed'], 60)]));
             self::assertNotNull($session);
             self::assertCount(3, $session->resources);
             self::assertArrayHasKey('https://calendar.example.com', $session->resources);
             self::assertNull($session->resources['https://calendar.example.com']);
-            Vectors::passed($label);
         }];
         yield 'keeps the project of a resource' => [static function (self $t): void {
-            $sealer = $t->vectorSealer('resources');
-            $payload = null;
-            $label = '';
-            foreach (Vectors::cases('resources', 'payloads') as $name => [$entry]) {
-                $payload = $entry;
-                $label = $name;
-                break;
-            }
-            self::assertNotNull($payload);
-            $source = new ZitadelCookieSession($sealer, $t->lifetime(), new ZitadelFixedClock(Vectors::number($payload['now'])));
-            $session = $source->load($t->request([new ZitadelCookie(self::NAME, Vectors::text($payload['sealed']), 60)]));
+            $sealer = $t->vectorSealer(self::RESOURCES['secret']);
+            $payload = self::RESOURCES['payloads'][0];
+            $source = new ZitadelCookieSession($sealer, $t->lifetime(), new ZitadelFixedClock($payload['now']));
+            $session = $source->load($t->request([new ZitadelCookie(self::NAME, $payload['sealed'], 60)]));
             self::assertNotNull($session);
             self::assertSame('287456', ($session->resourceProjects['https://payroll.example.com'] ?? null)?->value);
-            Vectors::passed($label);
         }];
         yield 'saves them as they were' => [static function (self $t): void {
-            $sealer = $t->vectorSealer('resources');
-            $payload = null;
-            $label = '';
-            foreach (Vectors::cases('resources', 'payloads') as $name => [$entry]) {
-                $payload = $entry;
-                $label = $name;
-                break;
-            }
-            self::assertNotNull($payload);
-            $source = new ZitadelCookieSession($sealer, $t->lifetime(), new ZitadelFixedClock(Vectors::number($payload['now'])));
-            $session = $source->load($t->request([new ZitadelCookie(self::NAME, Vectors::text($payload['sealed']), 60)]));
+            $sealer = $t->vectorSealer(self::RESOURCES['secret']);
+            $payload = self::RESOURCES['payloads'][0];
+            $source = new ZitadelCookieSession($sealer, $t->lifetime(), new ZitadelFixedClock($payload['now']));
+            $session = $source->load($t->request([new ZitadelCookie(self::NAME, $payload['sealed'], 60)]));
             self::assertNotNull($session);
             $saved = $source->save($session);
-            $plain = json_decode($sealer->open(Vectors::text($payload['name']), $saved[0]->value), true);
+            $plain = json_decode($sealer->open($payload['name'], $saved[0]->value), true);
             self::assertIsArray($plain);
-            self::assertIsArray($payload['json']);
             self::assertEquals($payload['json']['resources'], $plain['resources']);
-            Vectors::passed($label);
         }];
     }
 
-    private function vectorSealer(string $file): ZitadelSealer
+    private function vectorSealer(string $secret): ZitadelSealer
     {
-        return new ZitadelSealer([new ZitadelSecret(Vectors::text(Vectors::file($file)['secret']))]);
+        return new ZitadelSealer([new ZitadelSecret($secret)]);
     }
 }

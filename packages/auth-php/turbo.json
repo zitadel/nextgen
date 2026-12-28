@@ -14,20 +14,17 @@
     },
     "test": {
       "dependsOn": ["test-laravel", "test-symfony"],
-      "outputs": ["test-output/vectors.txt"],
-      "command": ["node", "../auth-testdata/record.mjs", "composer", "test"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/auth-testdata/**"]
+      "outputs": [],
+      "command": ["composer", "test"]
     },
     "spec": {
       "dependsOn": ["spec-laravel", "spec-symfony"],
       "outputs": [],
-      "command": ["composer", "spec"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/auth-testdata/**"]
+      "command": ["composer", "spec"]
     },
     "parity": {
       "outputs": [],
-      "command": ["vendor/bin/phpunit", "tests/ParityTest.php"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/auth-testdata/**"]
+      "command": ["vendor/bin/phpunit", "tests/ParityTest.php"]
     },
     "install-laravel": {
       "cache": false,
@@ -46,8 +43,7 @@
     "spec-laravel": {
       "dependsOn": ["install-laravel"],
       "outputs": [],
-      "command": ["composer", "spec", "--working-dir=laravel"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/auth-testdata/**"]
+      "command": ["composer", "spec", "--working-dir=laravel"]
     },
     "install-symfony": {
       "cache": false,
@@ -66,8 +62,7 @@
     "spec-symfony": {
       "dependsOn": ["install-symfony"],
       "outputs": [],
-      "command": ["composer", "spec", "--working-dir=symfony"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/auth-testdata/**"]
+      "command": ["composer", "spec", "--working-dir=symfony"]
     }
   }
 }
