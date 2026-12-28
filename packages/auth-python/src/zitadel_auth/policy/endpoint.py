@@ -291,7 +291,17 @@ def _bare(address: str) -> str:
 
 
 def _template(uri: str) -> Any:
-    """Matches a URI against an RFC 6570 template."""
+    """The matcher of a resource template, the one of the MCP SDK, so that the endpoint
+    and the server never read a URI in two ways. Without the SDK, a close copy of it."""
+    try:
+        from mcp.shared.uri_template import UriTemplate
+    except ImportError:
+        return _plain_template(uri)
+    parsed = UriTemplate.parse(uri)
+    return lambda name: name == uri or parsed.match(name) is not None
+
+
+def _plain_template(uri: str) -> Any:
     pattern = ""
     for index, part in enumerate(re.split(r"\{([^{}]*)\}", uri)):
         if index % 2 == 0:
