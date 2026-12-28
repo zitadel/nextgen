@@ -256,6 +256,16 @@ final class ResourceTest extends AuthTestCase
         self::assertSame(403, $result->status);
     }
 
+    public function testAnApiNeedsNoClient(): void
+    {
+        $auth = new ZitadelAuth(new ZitadelAuthConfig($this->issuer->issuer), $this->http(), $this->cache, new ZitadelAuthOptions(clock: $this->clock));
+        $token = $this->issuer->user('ada')->token(self::API);
+
+        self::assertInstanceOf(ZitadelProceed::class, $auth->resource(new ZitadelResourceUrl(self::API))->decide($this->call(['Bearer ' . $token->reveal()])));
+        $this->expectException(ZitadelConfigInvalidException::class);
+        $auth->serviceTokens();
+    }
+
     public function testEveryRoleIsNeededInOneTeam(): void
     {
         $team = new ZitadelTeamId('acme');
