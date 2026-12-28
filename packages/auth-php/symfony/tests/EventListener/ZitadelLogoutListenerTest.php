@@ -57,11 +57,21 @@ final class ZitadelLogoutListenerTest extends TestCase
         self::assertTrue($cookie->isCleared());
     }
 
-    private function hostedLogout(ZitadelScriptedTransport $server): Response
+    public function testEndsTheSessionOfTheHostedModeNextToAnotherCallback(): void
     {
-        $request = Request::create('http://localhost/auth/logout', 'POST', cookies: ['zitadel_session_abc' => 'tok'], server: ['HTTP_ORIGIN' => 'http://localhost']);
+        $server = Fixtures::sessionServer();
+
+        $response = $this->hostedLogout($server, '/oidc/done', '/oidc/logout');
+
+        self::assertSame(303, $response->getStatusCode());
+        self::assertContains('DELETE', array_map(static fn(RequestInterface $r): string => $r->getMethod(), $server->requests));
+    }
+
+    private function hostedLogout(ZitadelScriptedTransport $server, string $callbackPath = '/auth/callback', string $path = '/auth/logout'): Response
+    {
+        $request = Request::create('http://localhost' . $path, 'POST', cookies: ['zitadel_session_abc' => 'tok'], server: ['HTTP_ORIGIN' => 'http://localhost']);
         $event = new LogoutEvent($request, null);
-        new ZitadelLogoutListener(Fixtures::hosted($server), new ZitadelRequestAdapter(new Psr17Factory()))->onLogout($event);
+        new ZitadelLogoutListener(Fixtures::hosted($server), new ZitadelRequestAdapter(new Psr17Factory()), $callbackPath)->onLogout($event);
         $response = $event->getResponse();
         self::assertNotNull($response);
 

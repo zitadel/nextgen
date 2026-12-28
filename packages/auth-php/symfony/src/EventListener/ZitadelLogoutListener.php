@@ -34,7 +34,11 @@ final readonly class ZitadelLogoutListener implements EventSubscriberInterface
         if (rtrim($request->getPathInfo(), '/') !== ZitadelRouteHandler::base($this->callbackPath) . 'logout') {
             return;
         }
-        $response = $this->auth->routes()->handle($this->adapter->toPsrWithBody($request));
+        $psr = $this->adapter->toPsrWithBody($request);
+        if ($this->auth->hosted) {
+            $psr = $psr->withUri($psr->getUri()->withPath(ZitadelRouteHandler::LOGOUT));
+        }
+        $response = $this->auth->routes()->handle($psr);
         $event->setResponse($this->adapter->toSymfony($response));
     }
 }
