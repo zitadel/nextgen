@@ -68,9 +68,7 @@ public actor ZitadelKeySet {
                 ZitadelHttpRequest(url: url, headers: ["accept": "application/json"]))
             guard response.ok, response.body.count <= 1_048_576 else { throw ZitadelReason("status") }
             let found = Self.publicKeys(response.text)
-            if found.isEmpty, try ZitadelJSON.parse(response.body)["keys"]?.array == nil {
-                throw ZitadelReason("not a key set")
-            }
+            if found.isEmpty { throw ZitadelReason("no usable signing key") }
             cached = found
             readAt = now
             failed = nil

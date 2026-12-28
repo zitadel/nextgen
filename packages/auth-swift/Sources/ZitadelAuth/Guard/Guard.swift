@@ -154,7 +154,8 @@ func refusal(_ error: any Error, problemDetails: Bool = false) -> ZitadelRefuse 
         var headers = ZitadelHeaders()
         headers.set("retry-after", "5")
         return ZitadelRefuse(
-            status: 503, code: error.code, headers: headers, problemDetails: problemDetails, cause: error)
+            status: error.code.httpStatus == 429 ? 429 : 503, code: error.code, headers: headers,
+            problemDetails: problemDetails, cause: error)
     }
     return ZitadelRefuse(
         status: error.code.httpStatus, code: error.code, problemDetails: problemDetails, cause: error)

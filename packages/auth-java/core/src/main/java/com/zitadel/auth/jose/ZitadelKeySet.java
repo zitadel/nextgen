@@ -116,8 +116,8 @@ public final class ZitadelKeySet {
             }
             String text = withoutByteOrderMark(response.text());
             List<ZitadelPublicKey> keys = publicKeys(text);
-            if (keys.isEmpty() && !(Json.object(text).get("keys") instanceof List<?>)) {
-                throw new IOException("not a key set");
+            if (keys.isEmpty()) {
+                throw new IOException("no usable signing key");
             }
             held = keys;
             readAt = now;

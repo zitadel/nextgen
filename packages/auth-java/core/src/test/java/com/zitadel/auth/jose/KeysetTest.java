@@ -132,6 +132,57 @@ class KeysetTest {
         }
     }
 
+    private static List<String> unusable() {
+        var jwk = new LinkedHashMap<>(TestKeys.signer().publicKey().jwk());
+        jwk.put("use", "enc");
+        return List.of("{\"keys\":[]}", "{}", Json.write(Map.of("keys", List.of(jwk, Map.of("kty", "new")))));
+    }
+
+    private static final String CACHE_KEY = "zitadel:keys:https://id.example.com/keys";
+
+    @Test
+    void keepsTheKeysForAnAnswerWithoutAUsableKey() {
+        for (String body : unusable()) {
+            served.set(document("k1"));
+            calls.set(0);
+            var shared = new ZitadelMemoryCache(10, clock);
+            var set = set(serving(), shared);
+            set.keys("k1");
+            var stored = shared.get(CACHE_KEY);
+            served.set(body);
+            clock.advance(Duration.ofSeconds(31));
+            for (int i = 0; i < 2; i++) {
+                var error = assertThrows(ZitadelAuthException.class, () -> set.keys("new"), body);
+                assertEquals(ZitadelErrorCode.SERVER_UNAVAILABLE, error.code());
+            }
+            assertTrue(has(set.keys("k1"), "k1"), body);
+            assertEquals(stored, shared.get(CACHE_KEY));
+            assertEquals(2, calls.get());
+        }
+    }
+
+    @Test
+    void failsTheFirstLoadWithoutAUsableKey() {
+        for (String body : unusable()) {
+            served.set(body);
+            var shared = new ZitadelMemoryCache(10, clock);
+            var error = assertThrows(ZitadelAuthException.class, () -> set(serving(), shared).keys(null), body);
+            assertEquals(ZitadelErrorCode.SERVER_UNAVAILABLE, error.code());
+            assertNull(shared.get(CACHE_KEY));
+        }
+    }
+
+    @Test
+    void readsTheServerWhenTheCacheHoldsNoUsableKey() {
+        for (String body : unusable()) {
+            var shared = new ZitadelMemoryCache(10, clock);
+            shared.put(CACHE_KEY, body, 60);
+            calls.set(0);
+            assertTrue(has(set(serving(), shared).keys("k1"), "k1"), body);
+            assertEquals(1, calls.get());
+        }
+    }
+
     @Test
     void keySetUnavailable() {
         var set = set((request, timeout) -> ZitadelHttpResponse.of(500), new ZitadelMemoryCache(10, clock));
