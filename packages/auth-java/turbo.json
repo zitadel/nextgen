@@ -1,0 +1,17 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "lint": {
+      "command": ["mvn", "-B", "-q", "test-compile"]
+    },
+    "build": {
+      "extends": false
+    },
+    "test": {
+      "outputs": [],
+      "command": ["mvn", "-B", "verify"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/auth-testdata/**"]
+    }
+  }
+}

@@ -101,6 +101,10 @@ public final class ZitadelHostedSession implements ZitadelUserSessionSource {
             protocol = proto.isEmpty() ? protocol : proto;
             host = forwarded.isEmpty() ? host : forwarded;
         }
+        // Such a host would move the path or the user of the address.
+        if (host.matches(".*[/?#\\\\@].*")) {
+            host = Urls.host(url);
+        }
         URI found = Urls.parse((protocol.equals("http") ? "http" : "https") + "://" + host);
         return URI.create(Urls.origin(found == null || found.getRawUserInfo() != null ? url : found));
     }

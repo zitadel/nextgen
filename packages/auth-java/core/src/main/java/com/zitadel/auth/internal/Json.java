@@ -12,7 +12,7 @@ import java.util.Map;
  * integers {@code Long} and other numbers {@code Double}. Not part of the public API.
  */
 public final class Json {
-    private static final int MAX_DEPTH = 500;
+    private static final int MAX_DEPTH = 64;
     private final String text;
     private final boolean unique;
     private int at;

@@ -61,6 +61,7 @@ public final class ZitadelMcpClient {
         private List<ZitadelScope> serverScopes;
         private List<ZitadelIssuer> allowedIssuers;
         private int maxStepUps = 2;
+        private List<URI> allowedServers = List.of();
 
         /** Tried in this order. Default: the client ID of the application at its own issuer. */
         public Options registrations(ZitadelRegistration... value) { registrations = List.of(value); return this; }
@@ -72,6 +73,11 @@ public final class ZitadelMcpClient {
         public Options serverScopes(List<ZitadelScope> value) { serverScopes = value; return this; }
         /** Default: every https issuer with a public address. */
         public Options allowedIssuers(List<ZitadelIssuer> value) { allowedIssuers = value; return this; }
+        /**
+         * The MCP servers for which the application's own client secret or key may be used. Without one, a
+         * confidential application refuses the server.
+         */
+        public Options allowedServers(URI... value) { allowedServers = List.of(value); return this; }
         /** New logins after {@code insufficient_scope}. */
         public Options maxStepUps(int value) { maxStepUps = value; return this; }
     }
@@ -190,7 +196,7 @@ public final class ZitadelMcpClient {
         if (owner == null || owner.isEmpty()) {
             throw ZitadelAuthException.config("owner");
         }
-        address(server.value());
+        allowCredential(address(server.value()));
         if (grant(server.value(), owner) == null) {
             login(server.value(), owner, probe(server.value()), null, null);
         }
@@ -200,6 +206,7 @@ public final class ZitadelMcpClient {
     /** A transport with a token without a user, from the client credentials grant. */
     public ZitadelHttp connectService(ZitadelResourceUrl server) {
         URI address = address(server.value());
+        allowCredential(address);
         // The server and its login server are read now, so that a wrong address fails here.
         resource(server.value(), probe(server.value()));
         String[] held = new String[1];
@@ -244,6 +251,15 @@ public final class ZitadelMcpClient {
     private static ZitadelChallenge challenge(ZitadelHttpResponse response) {
         String header = response.header("www-authenticate");
         return header == null ? null : ZitadelChallenge.parse(header);
+    }
+
+    private void allowCredential(URI server) {
+        boolean secret = options.registrations == null
+                && (auth.config().clientSecret() != null || auth.options().credential() != null);
+        if (secret && options.allowedServers.stream()
+                .noneMatch(one -> Urls.origin(one).equals(Urls.origin(server)))) {
+            throw ZitadelAuthException.config("allowedServers");
+        }
     }
 
     private URI address(String server) {
