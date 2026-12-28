@@ -428,6 +428,11 @@ where
                     Ok(response)
                 }
                 ZitadelGuardResult::Refuse(refuse) => {
+                    tracing::warn!(
+                        code = %refuse.code,
+                        status = refuse.status.as_u16(),
+                        "a request was refused"
+                    );
                     let mut response = refuse.into_response();
                     secure_cookies(local, response.headers_mut());
                     Ok(response)
