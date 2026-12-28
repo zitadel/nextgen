@@ -305,7 +305,7 @@ function client(ZitadelAuth $auth, ZitadelTokenStoreInterface $store): ZitadelMc
 }
 ```
 
-Without a store, tokens stay in memory. Under PHP-FPM they are gone after each request, so `finish()` followed by `connect()` asks for the login again: give a store there. A store is a `ZitadelTokenStoreInterface` with `get`, `put` and an atomic `take`; values are sealed with the `secrets` of the configuration, so a store of your own needs them: without them the client throws `config_invalid`. `allowedIssuers` limits which login servers are accepted.
+Without a store, tokens stay in memory. Under PHP-FPM they are gone after each request, so `finish()` followed by `connect()` asks for the login again: give a store there. A store is a `ZitadelTokenStoreInterface` with `get`, `put` and an atomic `take`; values are sealed with the `secrets` of the configuration, which belong to web login and need its `redirectUrl` and `lifetime`, so a store of your own needs them: without them the client throws `config_invalid`. `allowedIssuers` limits which login servers are accepted.
 
 ## Reference
 
