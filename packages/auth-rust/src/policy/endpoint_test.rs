@@ -1304,6 +1304,59 @@ mod the_named_entry_is_the_one_that_is_checked {
 }
 
 #[tokio::test]
+async fn an_unknown_method_that_names_an_entry_is_refused() {
+    let world = serve(&json!({"plain": {}}));
+    let ada = world.token("ada").await;
+    for member in ["name", "uri", "ref"] {
+        let body = rpc("things/do", &json!({ member: "plain" }));
+        let (status, text) = world.send(Some(&ada), body).await;
+        assert_eq!(status, 403, "{member}: {text}");
+    }
+}
+
+#[tokio::test]
+async fn a_host_is_matched_with_its_port() {
+    let world = serve(&json!({"open": ruled(&json!({"public": true}))}));
+    for (host, expected) in [
+        ("mcp.test", 200),
+        ("MCP.test:443", 200),
+        ("mcp.test:80", 421),
+        ("mcp.test:8443", 421),
+    ] {
+        let body = call("open", &json!({})).into();
+        let (status, _, text) = world
+            .request("POST", "/mcp", None, &[("host", host)], body)
+            .await;
+        assert_eq!(status, expected, "{host}: {text}");
+    }
+}
+
+#[tokio::test]
+async fn a_service_cannot_meet_a_login_rule() {
+    let todos = Todos::with_tools(&json!({"strong": ruled(&json!({"login": {"mfa": true}}))}));
+    let world = world(todos, false, |b| {
+        b.callers([ZitadelPrincipalKind::User, ZitadelPrincipalKind::Service])
+    });
+    let robot = world.issuer.service_token("robot", API).await;
+    let (status, text) = world.send(Some(&robot), call("strong", &json!({}))).await;
+    assert_eq!(status, 403, "{text}");
+    assert!(!text.contains("insufficient_user_authentication"), "{text}");
+    let (_, tools) = world.send(Some(&robot), list()).await;
+    assert!(!tools.contains("strong"), "{tools}");
+}
+
+#[tokio::test]
+async fn a_missing_scope_names_the_scopes_of_the_endpoint() {
+    let todos = Todos::with_tools(&json!({"pay": ruled(&json!({"scopes": ["pay"]}))}));
+    let world = world(todos, false, |b| b.scopes([ZitadelScope::new("base")]));
+    let ada = ZitadelFakeUser::new("ada").scope("base");
+    let token = world.token_of(&ada).await;
+    let (status, text) = world.send(Some(&token), call("pay", &json!({}))).await;
+    assert_eq!(status, 403, "{text}");
+    assert!(text.contains(r#"scope="base pay""#), "{text}");
+}
+
+#[tokio::test]
 async fn a_role_rule_needs_an_active_team() {
     let world = guarded(false, None);
     let user = ZitadelFakeUser::new("low")
@@ -2053,12 +2106,18 @@ async fn a_client_that_logs_in_after_connecting_keeps_its_session() {
 }
 
 #[tokio::test]
+async fn a_public_tool_is_called_without_anonymous_listing() {
+    let world = guarded_with(false, None, |b| b.anonymous_listing(false));
+    let (status, text) = world.send(None, call("open", &json!({}))).await;
+    assert_eq!(status, 200, "{text}");
+}
+
+#[tokio::test]
 async fn shared_no_anonymous_listing_vectors() {
     let want = &shared()["noAnonymousListing"];
     for policy in [None, Some(Policy::default())] {
         let engine = policy.is_some();
         let world = guarded_with(false, policy, |b| b.anonymous_listing(false));
-        // The public entries of the server are refused with such an endpoint, so it lists only.
         let body = rpc(want["method"].as_str().unwrap(), &json!({}));
         let (status, text) = world.send(None, body).await;
         assert_eq!(u64::from(status), want["status"], "{engine}: {text}");

@@ -13,4 +13,4 @@ The endpoint does not stream: it answers each request with one body.
 
 ## Client
 
-`ZitadelMcpClient.connect(server, owner:)` gives an HTTP client that logs in and adds tokens. Use `ZitadelMcpTransport` with the official SDK. It dials public addresses only. Your application's client ID and credential go only to the origins in `appClientServers`. Otherwise give `registrations`, such as `ZitadelClientDocument` or `ZitadelFixedRegistration`.
+`ZitadelMcpClient.connect(server, owner:)` gives an HTTP client that logs in and adds tokens. Use `ZitadelMcpTransport` with the official SDK. It dials public addresses only, so `services.http` of `ZitadelAuth` must be `ZitadelPinnedHttpClient`, which is in `mcp-adapter/`: the default client cannot connect to a checked address. Your application's client ID and credential go only to the origins in `appClientServers`. Otherwise give `registrations`, such as `ZitadelClientDocument` or `ZitadelFixedRegistration`.

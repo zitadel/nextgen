@@ -107,7 +107,7 @@ def _challenge(response: Response) -> ZitadelChallenge | None:
 def _authorized(request: Request, access: str) -> Request:
     headers = request.headers.copy()
     headers.set("authorization", f"Bearer {access}")
-    return Request(request.url, request.method, headers, request.body)
+    return replace(request, headers=headers)
 
 
 @dataclass(frozen=True, kw_only=True)

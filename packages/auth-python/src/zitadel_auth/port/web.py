@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import contextlib
 import http.client
+import io
 import queue
+import socket
 import threading
 import time
 import urllib.error
@@ -11,6 +14,7 @@ import urllib.request
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from email.message import Message
+from functools import partial
 from typing import IO, Any
 from urllib.parse import parse_qs, urlsplit
 
@@ -79,6 +83,8 @@ class Request:
     method: str = "GET"
     headers: Headers = field(default_factory=Headers)
     body: bytes = b""
+    # A GET for an event stream that stays open: the answer comes as ``Response.stream``.
+    live: bool = False
 
     def __post_init__(self) -> None:
         if not isinstance(self.headers, Headers):
@@ -139,6 +145,36 @@ class Stream:
         self.close()
 
 
+class _SocketStream(Stream):
+    """The events of an answer, read from the socket only as fast as they are taken."""
+
+    def __init__(self, answer: Any) -> None:
+        reader: _BoundedReader = answer.reader
+        reader.unbounded()
+        super().__init__(reader.shutdown)
+        self._answer = answer
+
+    def __iter__(self) -> Iterator[bytes]:
+        try:
+            while not self._closed.is_set():
+                chunk = self._answer.read1(65536)
+                if not chunk or self._closed.is_set():
+                    break
+                yield chunk
+        except (OSError, http.client.HTTPException, ValueError):
+            pass
+        finally:
+            self.close()
+            self._answer.close()
+
+
+def _stays_open(request: Request, status: int, content_type: str | None) -> bool:
+    kind = (content_type or "").split(";")[0].strip().lower()
+    return (
+        request.live and request.method == "GET" and status == 200 and kind == "text/event-stream"
+    )
+
+
 @dataclass
 class Response:
     """One HTTP answer."""
@@ -166,6 +202,108 @@ class Response:
 Transport = Callable[[Request, float], Response]
 
 
+def _remaining(deadline: float) -> float:
+    left = deadline - time.monotonic()
+    if left <= 0:
+        raise TimeoutError("the server is too slow")
+    return left
+
+
+class _BoundedReader(io.RawIOBase):
+    """Each read of the socket gets only the time that is left of the whole request."""
+
+    def __init__(self, sock: socket.socket, deadline: float) -> None:
+        self._sock = sock
+        self._raw = sock.makefile("rb", buffering=0)
+        self._deadline: float | None = deadline
+
+    def unbounded(self) -> None:
+        """The headers of an event stream came in time; its events can come at any time."""
+        self._deadline = None
+
+    def readable(self) -> bool:
+        return True
+
+    def readinto(self, buffer: Any) -> int | None:
+        deadline = self._deadline
+        self._sock.settimeout(None if deadline is None else _remaining(deadline))
+        return self._raw.readinto(buffer)
+
+    def shutdown(self) -> None:
+        # Not the method of SSLSocket, which drops the TLS state under a running read.
+        with contextlib.suppress(OSError):
+            socket.socket.shutdown(self._sock, socket.SHUT_RDWR)
+
+    def close(self) -> None:
+        self._raw.close()
+        super().close()
+
+
+class _BoundedConnection(http.client.HTTPConnection):
+    """One deadline for the connection, the headers and the body."""
+
+    def __init__(self, *args: Any, deadline: float, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self._deadline = deadline
+        self._create_connection = self._open_socket
+
+        def respond(sock: socket.socket, *more: Any, **named: Any) -> http.client.HTTPResponse:
+            response = http.client.HTTPResponse(sock, *more, **named)
+            response.fp.close()
+            reader = _BoundedReader(sock, deadline)
+            response.fp = io.BufferedReader(reader)
+            response.reader = reader  # type: ignore[attr-defined]
+            return response
+
+        self.response_class = respond  # type: ignore[assignment]
+
+    def _open_socket(
+        self, address: tuple[str, int], timeout: Any = None, source: Any = None
+    ) -> socket.socket:
+        failure = OSError("the name has no address")
+        for family, kind, protocol, _, found in socket.getaddrinfo(
+            *address, type=socket.SOCK_STREAM
+        ):
+            sock = socket.socket(family, kind, protocol)
+            try:
+                sock.settimeout(_remaining(self._deadline))
+                if source:
+                    sock.bind(source)
+                sock.connect(found)
+                # What is left is also the limit of a TLS handshake and of the sending.
+                sock.settimeout(_remaining(self._deadline))
+                return sock
+            except OSError as error:
+                sock.close()
+                failure = error
+        raise failure
+
+    def send(self, data: Any) -> None:
+        if self.sock is not None:
+            self.sock.settimeout(_remaining(self._deadline))
+        super().send(data)
+
+
+class _BoundedHttpsConnection(_BoundedConnection, http.client.HTTPSConnection):
+    pass
+
+
+class _Request(urllib.request.Request):
+    deadline: float
+
+
+class _Http(urllib.request.HTTPHandler):
+    def http_open(self, req: urllib.request.Request) -> Any:
+        assert isinstance(req, _Request)
+        return self.do_open(partial(_BoundedConnection, deadline=req.deadline), req)
+
+
+class _Https(urllib.request.HTTPSHandler):
+    def https_open(self, req: urllib.request.Request) -> Any:
+        assert isinstance(req, _Request)
+        return self.do_open(partial(_BoundedHttpsConnection, deadline=req.deadline), req)
+
+
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(
         self,
@@ -179,7 +317,7 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
-_OPENER = urllib.request.build_opener(_NoRedirect)
+_OPENER = urllib.request.build_opener(_NoRedirect, _Http, _Https)
 
 
 def urllib_transport(request: Request, timeout: float) -> Response:
@@ -191,18 +329,21 @@ def urllib_transport(request: Request, timeout: float) -> Response:
         key = name.lower()
         headers[key] = f"{headers[key]}, {value}" if key in headers else value
     headers.setdefault("user-agent", "zitadel-auth-python")
-    deadline = time.monotonic() + timeout
-    outgoing = urllib.request.Request(
+    outgoing = _Request(
         request.url,
         data=request.body if request.body or request.method in ("POST", "PUT", "PATCH") else None,
         headers=headers,
         method=request.method,
     )
+    outgoing.deadline = time.monotonic() + timeout
     try:
         try:
             answer: Any = _OPENER.open(outgoing, timeout=timeout)
         except urllib.error.HTTPError as error:
             answer = error
+        if _stays_open(request, answer.status, answer.headers.get("content-type")):
+            headers_of = Headers(answer.headers.items())
+            return Response(answer.status, headers_of, stream=_SocketStream(answer))
         with answer:
             chunks: list[bytes] = []
             size = 0
@@ -210,8 +351,6 @@ def urllib_transport(request: Request, timeout: float) -> Response:
                 size += len(chunk)
                 if size > MAX_ANSWER:
                     raise OSError("the answer is too large")
-                if time.monotonic() > deadline:
-                    raise TimeoutError("the answer is too slow")
                 chunks.append(chunk)
             return Response(answer.status, Headers(answer.headers.items()), b"".join(chunks))
     except (TimeoutError, urllib.error.URLError, http.client.HTTPException, ValueError) as error:

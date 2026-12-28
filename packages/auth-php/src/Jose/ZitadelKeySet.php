@@ -44,26 +44,41 @@ final readonly class ZitadelKeySet
     ) {}
 
     /**
+     * The first key that fits.
+     *
      * @throws ZitadelTokenInvalidException when the server has no such key
      * @throws ZitadelServerUnavailableException when the keys cannot be fetched
      */
     public function key(?ZitadelKeyId $keyId): ZitadelPublicKey
     {
+        return $this->keys($keyId)[0];
+    }
+
+    /**
+     * Every key that fits the key ID and the algorithm of a token. The token is good when one of
+     * them verifies it.
+     *
+     * @return non-empty-list<ZitadelPublicKey>
+     * @throws ZitadelTokenInvalidException when the server has no such key
+     * @throws ZitadelServerUnavailableException when the keys cannot be fetched
+     */
+    public function keys(?ZitadelKeyId $keyId, ?string $algorithm = null): array
+    {
         if ($this->fixed !== []) {
-            return $this->given($keyId);
+            return $this->given($keyId, $algorithm);
         }
         $metadata = $this->discovery->metadata();
         $address = $metadata->endpoint('jwks_uri');
         $key = 'zitadel:keys:' . $address->toString();
         $cached = $this->cache->get($key);
-        $found = $cached === null ? null : self::find($cached, $keyId);
-        Telemetry::lookup('keys', $found !== null);
-        if ($found !== null) {
+        $found = $cached === null ? [] : self::find($cached, $keyId, $algorithm);
+        Telemetry::lookup('keys', $found !== []);
+        if ($found !== []) {
             if (!$this->cache->addIfAbsent($key . ':fresh', self::STALE_SECONDS)) {
                 return $found;
             }
             try {
-                return $this->load($metadata, $address, $key, 'refresh', $keyId);
+                return $this->load($metadata, $address, $key, 'refresh', $keyId, $algorithm);
             } catch (ZitadelTokenInvalidException $e) {
                 // The server answered, and it no longer has the key.
                 throw $e;
@@ -79,16 +94,18 @@ final readonly class ZitadelKeySet
             }
             throw new ZitadelTokenInvalidException('The signing key of the token is unknown.');
         }
-        return $this->load($metadata, $address, $key, $cached === null ? 'start' : 'unknown_key', $keyId);
+        return $this->load($metadata, $address, $key, $cached === null ? 'start' : 'unknown_key', $keyId, $algorithm);
     }
 
+    /** @return non-empty-list<ZitadelPublicKey> */
     private function load(
         ZitadelServerMetadata $metadata,
         \Uri\Rfc3986\Uri $address,
         string $key,
         string $reason,
         ?ZitadelKeyId $keyId,
-    ): ZitadelPublicKey {
+        ?string $algorithm,
+    ): array {
         Telemetry::count(ZitadelAttributes::METRIC_KEY_FETCHES, [ZitadelAttributes::KEYS_REASON => $reason]);
         // Set before the fetch, so that others do not call a new key invalid meanwhile.
         $this->cache->put($key . ':failed', '1', self::REFRESH_SECONDS);
@@ -112,20 +129,21 @@ final readonly class ZitadelKeySet
         $this->cache->put($key, $body, self::LIFE_SECONDS);
         $this->cache->put($key . ':fresh', '1', self::STALE_SECONDS);
 
-        return self::find($body, $keyId)
-            ?? throw new ZitadelTokenInvalidException('The signing key of the token is unknown.');
+        $found = self::find($body, $keyId, $algorithm);
+
+        return $found !== [] ? $found : throw new ZitadelTokenInvalidException('The signing key of the token is unknown.');
     }
 
-    private function given(?ZitadelKeyId $keyId): ZitadelPublicKey
+    /** @return non-empty-list<ZitadelPublicKey> */
+    private function given(?ZitadelKeyId $keyId, ?string $algorithm): array
     {
         $matching = array_values(array_filter(
             $this->fixed,
-            static fn(ZitadelPublicKey $k): bool => $keyId === null || $k->keyId === null || $k->keyId->value === $keyId->value,
+            static fn(ZitadelPublicKey $k): bool => ($keyId === null || $k->keyId === null || $k->keyId->value === $keyId->value)
+                && ($algorithm === null || $k->algorithm === null || $k->algorithm === $algorithm),
         ));
 
-        return count($matching) === 1
-            ? $matching[0]
-            : throw new ZitadelTokenInvalidException('The signing key of the token is unknown.');
+        return $matching !== [] ? $matching : throw new ZitadelTokenInvalidException('The signing key of the token is unknown.');
     }
 
     private function fetch(RequestInterface $request, string $issuer): string
@@ -139,25 +157,35 @@ final readonly class ZitadelKeySet
         return $body;
     }
 
-    /** Without a key ID, only a set with exactly one signing key gives a key. */
-    private static function find(string $body, ?ZitadelKeyId $keyId): ?ZitadelPublicKey
+    /**
+     * @return list<ZitadelPublicKey> the keys of the set that sign with the algorithm under the
+     *                                key ID; an RSA key that names no algorithm signs RS256 only
+     */
+    private static function find(string $body, ?ZitadelKeyId $keyId, ?string $algorithm): array
     {
         $keys = Json::object($body)['keys'] ?? null;
         $matching = [];
         foreach (is_array($keys) ? $keys : [] as $entry) {
             $jwk = Json::map($entry);
             if (
-                $jwk !== null && ($jwk['use'] ?? 'sig') === 'sig'
+                $jwk !== null && ($jwk['use'] ?? null) !== 'enc'
                 && ($keyId === null || ($jwk['kid'] ?? null) === $keyId->value)
             ) {
+                if (($jwk['kty'] ?? null) === 'RSA') {
+                    $jwk['alg'] ??= 'RS256';
+                }
                 // A key of an unknown type is skipped, so new types do not break old ones.
                 try {
-                    $matching[] = ZitadelPublicKey::fromJwk($jwk);
+                    $key = ZitadelPublicKey::fromJwk($jwk);
                 } catch (ZitadelTokenInvalidException) {
+                    continue;
+                }
+                if ($algorithm === null || $key->algorithm === null || $key->algorithm === $algorithm) {
+                    $matching[] = $key;
                 }
             }
         }
 
-        return count($matching) === 1 ? $matching[0] : null;
+        return $matching;
     }
 }

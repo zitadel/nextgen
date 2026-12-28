@@ -283,6 +283,10 @@ public final class ZitadelMcpEndpoint: Sendable {
             guard !authzen.isEmpty else { throw invalid("authzen") }
             decider = try ZitadelAuthZenDecider(auth, ZitadelAuthZenConfig(endpoint: authzen))
         }
+        // Every token for a shared audience works at each server that accepts it.
+        if (options.audiences ?? []).contains(where: { $0.value != options.resourceURL.value }) {
+            auth.services.warn(ZitadelAuthError.config("audiences"))
+        }
         self.auth = auth
         self.handler = handler
         self.options = options
@@ -702,8 +706,10 @@ public final class ZitadelMcpEndpoint: Sendable {
                 entries.append(access)
             }
         } catch let error as ZitadelAuthError where error.code == .configInvalid {
+            auth.services.warn(error)
             return refuse(500, .configInvalid)
         } catch {
+            auth.services.warn(error)
             return unavailable(.serverUnavailable)
         }
         let unprovable = entries.contains {
@@ -713,7 +719,10 @@ public final class ZitadelMcpEndpoint: Sendable {
         if principal == nil, !mappings.isEmpty || unprovable {
             return refuse(401, .loginRequired, nil, scheme, bound: entries.contains { $0.proof == .dpop })
         }
-        if unprovable { return refuse(500, .configInvalid) }
+        if unprovable {
+            auth.services.warn(ZitadelAuthError.config("access"))
+            return refuse(500, .configInvalid)
+        }
         let arguments = params["arguments"]?.object ?? ZitadelJSONObject()
         for access in entries {
             if let refused = apply(access, principal, arguments, named.list, scheme) { return refused }
@@ -734,6 +743,7 @@ public final class ZitadelMcpEndpoint: Sendable {
             if answers.count != questions.count { return coazError(id, -32603) }
             return answers.allSatisfy(\.allowed) ? nil : coazError(id, -32001)
         } catch {
+            auth.services.warn(error)
             return coazError(id, (error as? ZitadelAuthError)?.code == .configInvalid ? -32602 : -32603)
         }
     }
@@ -869,6 +879,8 @@ extension ZitadelMcpEndpoint: ListSource {
 
     func changed() async { await memory.changed() }
 
+    func warn(_ error: any Error) { auth.services.warn(error) }
+
     func load(_ listAs: ZitadelMcpAuthInfo?, _ context: McpContext?) async throws -> McpRules {
         if options.rulesPerRequest {
             do {
@@ -909,6 +921,8 @@ extension ZitadelMcpEndpoint: ListSource {
 
     func mayCall(_ meta: ZitadelJSON, _ principal: ZitadelPrincipal?, _ list: ZitadelListKind) -> Bool {
         let mapping = meta[zitadelCoazKey]
+        // An entry with a mapping and no decider stays hidden, and the warning says why.
+        if mapping != nil, decider == nil { auth.services.warn(ZitadelAuthError.config("decider")) }
         if mapping != nil, decider == nil || principal == nil { return false }
         guard let access = try? meta[zitadelAccessKey].map(parseZitadelPolicy) ?? ZitadelPolicy() else { return false }
         if access.public == true { return true }

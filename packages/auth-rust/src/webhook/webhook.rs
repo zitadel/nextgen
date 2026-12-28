@@ -149,14 +149,14 @@ impl ZitadelWebhookVerifier {
             .map_err(invalid)?;
         let jwt = ZitadelJwt::parse(&String::from_utf8_lossy(&plain)).map_err(invalid)?;
         let key = keys
-            .key(jwt.header("kid"), jwt.header("alg").unwrap_or_default())
+            .matching(jwt.header("kid"), jwt.header("alg").unwrap_or_default())
             .await
             // Keys that cannot be read are an outage, not a wrong call.
             .map_err(|error| match error {
                 ZitadelAuthError::TokenInvalid { .. } => ZitadelAuthError::webhook_invalid(),
                 other => other,
             })?;
-        let claims = jwt.verify(&key, &self.algorithms).map_err(invalid)?;
+        let claims = jwt.verify_any(&key, &self.algorithms).map_err(invalid)?;
         serde_json::to_vec(claims.as_map())
             .map(Bytes::from)
             .map_err(|_| ZitadelAuthError::webhook_invalid())

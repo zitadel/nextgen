@@ -304,7 +304,9 @@ private struct JSONParser {
             default: throw JSONError.invalid
             }
         }
-        guard let text = String(validating: out, as: UTF8.self) else { throw JSONError.invalid }
+        // Decoding repairs invalid bytes, so a repaired text is refused.
+        let text = String(decoding: out, as: UTF8.self)
+        guard text.utf8.elementsEqual(out) else { throw JSONError.invalid }
         return text
     }
 }
