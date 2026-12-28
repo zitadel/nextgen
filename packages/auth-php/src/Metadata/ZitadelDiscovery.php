@@ -4,9 +4,13 @@ declare(strict_types=1);
 
 namespace Zitadel\Auth\Metadata;
 
+use Psr\Clock\ClockInterface;
+use Zitadel\Auth\Failure\ZitadelIssuerMismatchException;
 use Zitadel\Auth\Failure\ZitadelServerRefusedException;
+use Zitadel\Auth\Failure\ZitadelServerUnavailableException;
 use Zitadel\Auth\Identifier\ZitadelIssuer;
 use Zitadel\Auth\Internal\Json;
+use Zitadel\Auth\Internal\SystemClock;
 use Zitadel\Auth\Internal\Telemetry;
 use Zitadel\Auth\Internal\Transport;
 use Zitadel\Auth\Port\ZitadelCacheInterface;
@@ -15,10 +19,17 @@ use Zitadel\Auth\Telemetry\ZitadelAttributes;
 
 /**
  * Reads every server address from the issuer, and keeps the document in the cache for one hour.
+ *
+ * While the server fails for a short time, the old copy is used for 24 hours at most, and the server
+ * is asked again after 30 seconds. An invalid answer is an error.
  */
 final readonly class ZitadelDiscovery
 {
-    private const int LIFE_SECONDS = 3600;
+    private const int FRESH_SECONDS = 3600;
+
+    private const int RETRY_SECONDS = 30;
+
+    private const int KEPT_SECONDS = 86_400;
 
     private Transport $transport;
 
@@ -32,6 +43,7 @@ final readonly class ZitadelDiscovery
         private ZitadelCacheInterface $cache,
         ?array $trustedHosts = null,
         private ?ZitadelServerMetadata $fixed = null,
+        private ClockInterface $clock = new SystemClock(),
     ) {
         $this->transport = new Transport($http, $trustedHosts ?? [$http->uriFactory->createUri($issuer->value)->getHost()]);
     }
@@ -43,16 +55,33 @@ final readonly class ZitadelDiscovery
         }
         $key = 'zitadel:metadata:' . $this->issuer->value;
         $cached = $this->cache->get($key);
-        $values = $cached === null ? null : Json::object($cached);
-        Telemetry::lookup('metadata', $values !== null);
-        if ($values !== null) {
-            return ZitadelServerMetadata::fromArray($this->issuer, $values);
+        $entry = $cached === null ? null : Json::object($cached);
+        $until = $entry['until'] ?? null;
+        $document = Json::map($entry['document'] ?? null);
+        $old = is_int($until) && $document !== null
+            ? ZitadelServerMetadata::fromArray($this->issuer, $document)
+            : null;
+        Telemetry::lookup('metadata', $old !== null);
+        if ($old !== null && $until > $this->clock->now()->getTimestamp()) {
+            return $old;
         }
-        return Telemetry::span(
-            ZitadelAttributes::SPAN_METADATA_FETCH,
-            [ZitadelAttributes::SERVER_ADDRESS => $this->http->uriFactory->createUri($this->issuer->value)->getHost()],
-            fn(): ZitadelServerMetadata => $this->fetch($key),
-        );
+        if ($old !== null && !$this->cache->addIfAbsent('zitadel:metadata-retry:' . $this->issuer->value, self::RETRY_SECONDS)) {
+            return $old;
+        }
+        try {
+            return Telemetry::span(
+                ZitadelAttributes::SPAN_METADATA_FETCH,
+                [ZitadelAttributes::SERVER_ADDRESS => $this->http->uriFactory->createUri($this->issuer->value)->getHost()],
+                fn(): ZitadelServerMetadata => $this->fetch($key),
+            );
+        } catch (ZitadelServerUnavailableException $e) {
+            return $old ?? throw $e;
+        } catch (ZitadelServerRefusedException|ZitadelIssuerMismatchException $e) {
+            if ($old !== null) {
+                $this->cache->put($key, '{}', 1);
+            }
+            throw $e;
+        }
     }
 
     private function fetch(string $key): ZitadelServerMetadata
@@ -72,7 +101,8 @@ final readonly class ZitadelDiscovery
             throw new ZitadelServerRefusedException('The server metadata cannot be read.');
         }
         $metadata = ZitadelServerMetadata::fromArray($this->issuer, $values);
-        $this->cache->put($key, $body, self::LIFE_SECONDS);
+        $until = $this->clock->now()->getTimestamp() + self::FRESH_SECONDS;
+        $this->cache->put($key, Json::encode(['until' => $until, 'document' => $values]), self::KEPT_SECONDS);
 
         return $metadata;
     }
