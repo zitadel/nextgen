@@ -18,6 +18,7 @@ import type {
   ZitadelProjectId,
   ZitadelResourceUrl,
   ZitadelTeamId,
+  ZitadelIssuer,
 } from "./identifier/identifier.ts";
 import { ZitadelKeySet } from "./jose/keyset.ts";
 import { ZitadelTokenClient, ZitadelTokenRenewer } from "./grant/grant.ts";
@@ -135,6 +136,7 @@ export class ZitadelAuth {
   readonly credential: ZitadelCredential;
   readonly #discovery: ZitadelDiscovery;
   readonly #keys: (options?: ZitadelCallOptions) => Promise<Pick<ZitadelKeySet, "keys">>;
+  readonly #verifierFor: (issuer: ZitadelIssuer) => ZitadelTokenVerifier;
   #login: ZitadelLogin | undefined;
   #source: ZitadelUserSessionSource | undefined;
   readonly #web:
@@ -156,21 +158,24 @@ export class ZitadelAuth {
     this.services = services;
     this.dialect = dialect;
     this.#discovery = new ZitadelDiscovery(this.services);
-    let keySet: ZitadelKeySet | undefined;
-    const given = options.signingKeys;
-    this.#keys = async (call) => {
-      if (given !== undefined) {
-        return { keys: async () => given };
-      }
-      if (keySet === undefined) {
-        const { keysUrl } = await this.metadata(call);
-        if (keysUrl === undefined) {
-          throw new ZitadelAuthError("server_refused", {});
+    const keysOf = (metadata: (call?: ZitadelCallOptions) => Promise<ZitadelServerMetadata>) => {
+      let keySet: ZitadelKeySet | undefined;
+      return async (call?: ZitadelCallOptions) => {
+        if (keySet === undefined) {
+          const { keysUrl } = await metadata(call);
+          if (keysUrl === undefined) {
+            throw new ZitadelAuthError("server_refused", {});
+          }
+          keySet ??= new ZitadelKeySet(keysUrl, this.services);
         }
-        keySet ??= new ZitadelKeySet(keysUrl, this.services);
-      }
-      return keySet;
+        return keySet;
+      };
     };
+    const given = options.signingKeys;
+    this.#keys =
+      given === undefined
+        ? keysOf((call) => this.metadata(call))
+        : async () => ({ keys: async () => given });
     this.credential = credential;
     const metadata = (call?: ZitadelCallOptions): Promise<ZitadelServerMetadata> =>
       this.metadata(call);
@@ -206,18 +211,33 @@ export class ZitadelAuth {
       },
       projectScopes: (projects) => this.dialect.scopes(undefined, undefined, projects),
     });
+    const local = (keys: (call?: ZitadelCallOptions) => Promise<Pick<ZitadelKeySet, "keys">>) =>
+      new ZitadelLocalVerifier({
+        keys,
+        dialect: this.dialect,
+        clock: this.services.clock,
+        leewaySeconds,
+        algorithms: options.algorithms,
+      });
     this.tokenVerifier =
       options.tokenVerifier ??
       new ZitadelTokenFormVerifier(
-        new ZitadelLocalVerifier({
-          keys: this.#keys,
-          dialect: this.dialect,
-          clock: this.services.clock,
-          leewaySeconds,
-          algorithms: options.algorithms,
-        }),
+        local(this.#keys),
         new ZitadelRemoteVerifier(this.tokenClient, { dialect: this.dialect }),
       );
+    // Another issuer has its own keys, and never gets the credential of this application.
+    const named = new Map<ZitadelIssuer, ZitadelTokenVerifier>();
+    this.#verifierFor = (issuer) => {
+      if (issuer === this.config.issuer || options.tokenVerifier !== undefined) {
+        return this.tokenVerifier;
+      }
+      let found = named.get(issuer);
+      if (found === undefined) {
+        found = local(keysOf((call) => this.#discovery.discover(issuer, call)));
+        named.set(issuer, found);
+      }
+      return found;
+    };
     this.permissions = new ZitadelPermissions([
       ...(options.decider ? [options.decider] : []),
       new ZitadelRoleDecider(),
@@ -376,10 +396,11 @@ export class ZitadelAuth {
     address: ZitadelResourceUrl,
     options: ZitadelProtectedResourceOptions = {},
   ): ZitadelProtectedResource {
+    const issuer = options.issuer ?? this.config.issuer;
     return new ZitadelProtectedResource(address, {
       ...options,
-      issuer: options.issuer ?? this.config.issuer,
-      verifier: options.verifier ?? this.tokenVerifier,
+      issuer,
+      verifier: options.verifier ?? this.#verifierFor(issuer),
     });
   }
 

@@ -445,3 +445,23 @@ private func aCustomListOfAudiencesReplacesTheAddress(
     let response = await respond(resource, ZitadelHttpRequest(url: address, headers: headers))
     #expect(response.status == status)
 }
+
+@Test func aResourceOfAnotherIssuerReadsTheKeysOfThatIssuer() async throws {
+    let named = ZitadelFakeIssuer()
+    var config = try named.config()
+    config.issuer = try ZitadelIssuer("https://app.example.net")
+    let auth = try ZitadelAuth(config, options: ZitadelAuthOptions(services: named.services))
+    var options = ZitadelProtectedResourceOptions()
+    options.audiences = [try ZitadelAudience(named.clientId)]
+    let resource = try auth.resource(
+        try ZitadelResourceUrl(address), options: options, issuer: try ZitadelIssuer(named.issuer))
+    func status(_ token: String) async -> Int {
+        var headers = ZitadelHeaders()
+        headers.set("authorization", "Bearer \(token)")
+        return await respond(resource, ZitadelHttpRequest(url: "\(address)/", headers: headers)).status
+    }
+
+    #expect(await status(try await named.token()) == 200)
+    #expect(await status("opaque-token") == 401)
+    #expect(named.requests.allSatisfy { $0.url.host == "issuer.example.com" })
+}

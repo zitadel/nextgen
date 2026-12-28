@@ -93,6 +93,7 @@ class ZitadelAuth:
         )
         self._discovery = ZitadelDiscovery(self.services)
         self._key_set: ZitadelKeySet | None = None
+        self._named: dict[str, ZitadelLocalVerifier] = {}
         self._login: ZitadelLogin | None = None
         self._source: ZitadelUserSessionSource | None = None
         self._web: tuple[ZitadelSessions, ZitadelLogin | None, ZitadelLogout] | None = None
@@ -251,8 +252,9 @@ class ZitadelAuth:
         return None if found is None else found(request)
 
     def resource(self, address: str, **options: Any) -> ZitadelProtectedResource:
-        options.setdefault("issuer", self.config.issuer)
-        options.setdefault("verifier", self.token_verifier)
+        issuer = options.setdefault("issuer", self.config.issuer)
+        if "verifier" not in options:
+            options["verifier"] = self._verifier_for(issuer)
         return ZitadelProtectedResource(address, **options)
 
     def can(
@@ -303,11 +305,39 @@ class ZitadelAuth:
         if given is not None:
             return _GivenKeys(given)
         if self._key_set is None:
-            url = self.metadata().keys_url
-            if url is None:
-                raise ZitadelAuthError("server_refused")
-            self._key_set = ZitadelKeySet(url, self.services)
+            self._key_set = self._key_set_of(self.metadata())
         return self._key_set
+
+    def _verifier_for(self, issuer: str) -> Any:
+        """Another issuer has its own keys, and never gets the credential of this application."""
+        if issuer == self.config.issuer or self.options.token_verifier is not None:
+            return self.token_verifier
+        found = self._named.get(issuer)
+        if found is None:
+            key_set: ZitadelKeySet | None = None
+
+            def keys() -> ZitadelKeySet:
+                nonlocal key_set
+                if key_set is None:
+                    key_set = self._key_set_of(self._discovery.discover(issuer))
+                return key_set
+
+            found = self._named.setdefault(
+                issuer,
+                ZitadelLocalVerifier(
+                    keys=keys,
+                    dialect=self.dialect,
+                    clock=self.services.clock,
+                    leeway_seconds=self._leeway,
+                    algorithms=self.options.algorithms,
+                ),
+            )
+        return found
+
+    def _key_set_of(self, metadata: ZitadelServerMetadata) -> ZitadelKeySet:
+        if metadata.keys_url is None:
+            raise ZitadelAuthError("server_refused")
+        return ZitadelKeySet(metadata.keys_url, self.services)
 
     def _proof_sender(self) -> ZitadelProofSender | None:
         if self.options.dpop is None:

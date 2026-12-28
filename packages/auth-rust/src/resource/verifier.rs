@@ -5,14 +5,15 @@ use crate::dialect::{
 };
 use crate::failure::{Result, ZitadelAuthError};
 use crate::grant::ZitadelTokenClient;
-use crate::identifier::ZitadelAudience;
+use crate::identifier::{ZitadelAudience, ZitadelIssuer};
 use crate::jose::{ZitadelAlgorithm, ZitadelClaims, ZitadelJwt, ZitadelKeySet};
 use crate::metadata::ZitadelDiscovery;
 use crate::port::ZitadelServices;
 use crate::telemetry::{self, Operation};
 use async_trait::async_trait;
 use serde_json::{Value, json};
-use std::sync::Arc;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 /// Checks signed access tokens without a call to the server.
@@ -20,10 +21,20 @@ use std::time::Duration;
 pub struct ZitadelLocalVerifier {
     keys: Arc<tokio::sync::OnceCell<ZitadelKeySet>>,
     discovery: ZitadelDiscovery,
+    /// The keys of other issuers. Without it, every issuer is read with the keys above.
+    others: Option<OtherIssuers>,
     algorithms: Vec<Arc<dyn ZitadelAlgorithm>>,
     dialect: Arc<dyn ZitadelDialect>,
     services: ZitadelServices,
     leeway: u64,
+}
+
+type OtherIssuers = Arc<Mutex<HashMap<ZitadelIssuer, Arc<OtherIssuer>>>>;
+
+/// An issuer that a resource names, with keys from its own metadata.
+struct OtherIssuer {
+    discovery: ZitadelDiscovery,
+    keys: tokio::sync::OnceCell<ZitadelKeySet>,
 }
 
 impl ZitadelLocalVerifier {
@@ -35,14 +46,15 @@ impl ZitadelLocalVerifier {
         services: ZitadelServices,
         leeway: u64,
     ) -> Self {
-        Self::with_keys(
+        Self {
+            keys: Arc::default(),
             discovery,
-            Arc::new(tokio::sync::OnceCell::new()),
+            others: None,
             algorithms,
             dialect,
             services,
             leeway,
-        )
+        }
     }
 
     /// Shares the keys with the other parts of one application.
@@ -57,6 +69,7 @@ impl ZitadelLocalVerifier {
         Self {
             keys,
             discovery,
+            others: Some(Arc::default()),
             algorithms,
             dialect,
             services,
@@ -106,6 +119,21 @@ impl ZitadelTokenVerifier for ZitadelLocalVerifier {
 }
 
 impl ZitadelLocalVerifier {
+    fn other(&self, issuer: &ZitadelIssuer) -> Option<Arc<OtherIssuer>> {
+        let others = self.others.as_ref()?;
+        if issuer == self.discovery.issuer() {
+            return None;
+        }
+        let mut others = others.lock().unwrap_or_else(PoisonError::into_inner);
+        let other = others.entry(issuer.clone()).or_insert_with(|| {
+            Arc::new(OtherIssuer {
+                discovery: ZitadelDiscovery::new(issuer.clone(), self.services.clone()),
+                keys: tokio::sync::OnceCell::new(),
+            })
+        });
+        Some(Arc::clone(other))
+    }
+
     async fn checked(
         &self,
         token: &ZitadelAccessToken,
@@ -116,10 +144,14 @@ impl ZitadelLocalVerifier {
             return Err(ZitadelAuthError::token_invalid("typ"));
         }
         jwt.accepted(&self.algorithms)?;
-        let keys = self
-            .keys
+        let other = self.other(&want.issuer);
+        let (discovery, cell) = match &other {
+            Some(other) => (&other.discovery, &other.keys),
+            None => (&self.discovery, &*self.keys),
+        };
+        let keys = cell
             .get_or_try_init(|| async {
-                let metadata = self.discovery.metadata().await?;
+                let metadata = discovery.metadata().await?;
                 let url = metadata
                     .jwks_uri
                     .clone()
@@ -276,7 +308,10 @@ impl ZitadelTokenVerifier for DefaultVerifier {
         want: &ZitadelExpectation,
     ) -> Result<ZitadelPrincipal> {
         match &self.remote {
-            Some(remote) if token.reveal().split('.').count() != 3 => {
+            Some(remote)
+                if token.reveal().split('.').count() != 3
+                    && want.issuer == *self.local.discovery.issuer() =>
+            {
                 remote.verify(token, want).await
             }
             _ => self.local.verify(token, want).await,

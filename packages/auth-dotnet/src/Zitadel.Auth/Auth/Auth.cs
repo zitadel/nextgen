@@ -7,6 +7,7 @@ public sealed class ZitadelAuth
     private readonly Permissions _permissions;
     private readonly ZitadelGuards _guards;
     private ZitadelKeySet? _keySet;
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, IZitadelTokenVerifier> _named = new(StringComparer.Ordinal);
     private ZitadelLogin? _login;
     private ZitadelSessions? _sessions;
     private ZitadelLogout? _logout;
@@ -78,9 +79,25 @@ public sealed class ZitadelAuth
         if (_keySet is not null) return _keySet;
         if (Options.SigningKeys is { } given) return _keySet = ZitadelKeySet.Fixed(given);
         var metadata = await MetadataAsync(cancellationToken).ConfigureAwait(false);
-        var url = metadata.KeysUrl ?? throw new ZitadelAuthException(ZitadelErrorCode.ServerRefused);
-        Interlocked.CompareExchange(ref _keySet, new ZitadelKeySet(url, Services), null);
+        Interlocked.CompareExchange(ref _keySet, KeySetOf(metadata), null);
         return _keySet;
+    }
+
+    private ZitadelKeySet KeySetOf(ZitadelServerMetadata metadata) =>
+        new(metadata.KeysUrl ?? throw new ZitadelAuthException(ZitadelErrorCode.ServerRefused), Services);
+
+    // Another issuer has its own keys, and never gets the credential of this application.
+    private IZitadelTokenVerifier VerifierFor(ZitadelIssuer? issuer)
+    {
+        if (issuer is not { } other || other.Value == Config.Issuer || Options.TokenVerifier is not null)
+            return TokenVerifier;
+        return _named.GetOrAdd(other.Value, name =>
+        {
+            ZitadelKeySet? set = null;
+            return new ZitadelLocalVerifier(async cancellationToken =>
+                set ??= KeySetOf(await _discovery.DiscoverAsync(name, cancellationToken).ConfigureAwait(false)),
+                Dialect, Services.Clock, Config.Leeway, Options.Algorithms);
+        });
     }
 
     /// <summary>Reads the metadata and keys now, to fail at start and not at the first request.</summary>
@@ -111,7 +128,7 @@ public sealed class ZitadelAuth
         IReadOnlyList<ZitadelAudience>? audiences = null, string? tokenType = null, IReadOnlyList<ZitadelScope>? scopes = null,
         IReadOnlyList<ZitadelRole>? roles = null, IReadOnlyList<ZitadelPrincipalKind>? callers = null,
         IReadOnlyList<IZitadelProofChecker>? proofs = null, bool problemDetails = false) =>
-        new(address, issuer ?? ZitadelIssuer.From(Config.Issuer), verifier ?? TokenVerifier, audiences, tokenType, scopes, roles, callers, proofs, problemDetails);
+        new(address, issuer ?? ZitadelIssuer.From(Config.Issuer), verifier ?? VerifierFor(issuer), audiences, tokenType, scopes, roles, callers, proofs, problemDetails);
 
     /// <summary>Whether the caller has a role or a scope, or may do an action. <see cref="DecideAsync"/> gives the whole answer.</summary>
     public async Task<bool> CanAsync(ZitadelPrincipal principal, ZitadelSubject subject, ZitadelObjectRef? @object = null,

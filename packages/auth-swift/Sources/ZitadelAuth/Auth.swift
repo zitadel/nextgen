@@ -11,6 +11,20 @@ private actor KeyHolder {
     }
 }
 
+private final class NamedVerifiers: @unchecked Sendable {
+    private let lock = NSLock()
+    private var found: [String: any ZitadelTokenVerifier] = [:]
+
+    func verifier(_ issuer: String, _ make: () -> any ZitadelTokenVerifier) -> any ZitadelTokenVerifier {
+        lock.withLock {
+            if let known = found[issuer] { return known }
+            let made = make()
+            found[issuer] = made
+            return made
+        }
+    }
+}
+
 /// The entry point of the library.
 public final class ZitadelAuth: Sendable {
     public let config: ZitadelAuthConfig
@@ -27,6 +41,7 @@ public final class ZitadelAuth: Sendable {
     private let metadataSource: ZitadelTokenClient.Metadata
     private let keySource: @Sendable () async throws -> @Sendable (String?) async throws -> [ZitadelPublicKey]
     private let keySet: @Sendable () async throws -> ZitadelKeySet
+    private let namedVerifier: @Sendable (ZitadelIssuer) -> any ZitadelTokenVerifier
     private let webSessions: ZitadelSessions?
     private let webLogin: ZitadelLogin?
     private let webLogout: ZitadelLogout?
@@ -175,6 +190,26 @@ public final class ZitadelAuth: Sendable {
         metadataSource = metadata
         self.keySource = keySource
         self.keySet = keySet
+        // Another issuer has its own keys, and never gets the credential of this application.
+        let named = NamedVerifiers()
+        let custom = options.tokenVerifier != nil
+        let leeway = config.leewaySeconds
+        let algorithms = options.algorithms
+        namedVerifier = { other in
+            guard other != config.issuer, !custom else { return verifier }
+            return named.verifier(other.value) {
+                let holder = KeyHolder()
+                return ZitadelLocalVerifier(
+                    keys: {
+                        guard let url = try await discovery.discover(other.value).keysURL else {
+                            throw ZitadelAuthError(.serverRefused)
+                        }
+                        let set = await holder.keys(url, services)
+                        return { try await set.keys($0) }
+                    },
+                    dialect: dialect, clock: services.clock, leewaySeconds: leeway, algorithms: algorithms)
+            }
+        }
         webSessions = sessions
         webLogin = login
         webLogout = logout
@@ -256,7 +291,7 @@ public final class ZitadelAuth: Sendable {
         issuer: ZitadelIssuer? = nil, verifier: (any ZitadelTokenVerifier)? = nil
     ) throws -> ZitadelProtectedResource {
         try ZitadelProtectedResource(
-            address, issuer: issuer ?? config.issuer, verifier: verifier ?? tokenVerifier, options: resource)
+            address, issuer: issuer ?? config.issuer, verifier: verifier ?? namedVerifier(issuer ?? config.issuer), options: resource)
     }
 
     /// Whether the caller has a role or a scope, or may do an action. `decide` gives the
