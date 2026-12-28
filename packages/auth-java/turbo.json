@@ -1,24 +1,70 @@
 {
   "$schema": "https://turborepo.dev/schema.json",
-  "extends": ["//"],
+  "extends": [
+    "//"
+  ],
   "tasks": {
+    "format": {
+      "command": [
+        "java",
+        "FormatCheck.java"
+      ]
+    },
     "lint": {
-      "command": ["mvn", "-B", "-q", "test-compile"]
+      "dependsOn": [
+        "format"
+      ],
+      "command": [
+        "mvn",
+        "-B",
+        "-q",
+        "test-compile"
+      ]
     },
     "build": {
       "extends": false
     },
     "test": {
       "outputs": [],
-      "command": ["node", "../auth-testdata/record.mjs", "mvn", "-B", "verify"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/auth-testdata/**"]
+      "command": [
+        "node",
+        "../auth-testdata/record.mjs",
+        "mvn",
+        "-B",
+        "verify"
+      ],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/packages/auth-testdata/**"
+      ]
     },
     "parity": {
       "outputs": [],
       "command": [
-        "mvn", "-B", "-q", "test", "-pl", "core", "-Dtest=ParityTest", "-Dsurefire.failIfNoSpecifiedTests=false"
+        "mvn",
+        "-B",
+        "-q",
+        "test",
+        "-pl",
+        "core",
+        "-Dtest=ParityTest",
+        "-Dsurefire.failIfNoSpecifiedTests=false"
       ],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/auth-testdata/**"]
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/packages/auth-testdata/**"
+      ]
+    },
+    "spec": {
+      "outputs": [],
+      "command": [
+        "make",
+        "spec"
+      ],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/packages/auth-testdata/**"
+      ]
     }
   }
 }
