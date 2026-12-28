@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageId>Zitadel.Auth</PackageId>
+    <Description>Login and API protection with ZITADEL.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The platform has no Ed25519. -->
+    <PackageReference Include="BouncyCastle.Cryptography" Version="2.7.0" />
+  </ItemGroup>
+</Project>

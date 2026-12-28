@@ -1,0 +1,28 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "format": {
+      "command": ["dotnet", "format", "Zitadel.Auth.slnx", "--verify-no-changes"]
+    },
+    "lint": {
+      "dependsOn": ["format"],
+      "outputs": [],
+      "command": ["dotnet", "build", "Zitadel.Auth.slnx", "-warnaserror"]
+    },
+    "build": {
+      "outputs": ["src/*/bin/**"],
+      "command": ["dotnet", "build", "Zitadel.Auth.slnx", "-c", "Release"]
+    },
+    "test": {
+      "outputs": [],
+      "command": ["dotnet", "test", "tests/Zitadel.Auth.Tests"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/auth-testdata/**"]
+    },
+    "parity": {
+      "outputs": [],
+      "command": ["dotnet", "test", "tests/Zitadel.Auth.Tests", "--filter", "FullyQualifiedName~ParityTest"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/auth-testdata/**"]
+    }
+  }
+}

@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="src/Zitadel.Auth/Zitadel.Auth.csproj" />
+  <Project Path="src/Zitadel.Auth.Mcp/Zitadel.Auth.Mcp.csproj" />
+  <Project Path="src/Zitadel.Auth.AspNetCore/Zitadel.Auth.AspNetCore.csproj" />
+  <Project Path="tests/Zitadel.Auth.Tests/Zitadel.Auth.Tests.csproj" />
+</Solution>

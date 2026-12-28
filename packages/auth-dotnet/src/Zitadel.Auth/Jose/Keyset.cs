@@ -1,0 +1,130 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace Zitadel.Auth;
+
+/// <summary>The public keys of a server, read from its JWKS address and cached.</summary>
+public sealed class ZitadelKeySet
+{
+    private readonly string _url;
+    private readonly ZitadelServices _services;
+    private readonly object _gate = new();
+    private IReadOnlyList<ZitadelPublicKey> _keys = [];
+    private DateTimeOffset _readAt = DateTimeOffset.MinValue;
+    private DateTimeOffset _triedAt = DateTimeOffset.MinValue;
+    private Task? _pending;
+    private ZitadelAuthException? _failed;
+
+    public ZitadelKeySet(string url, ZitadelServices services)
+    {
+        _url = url;
+        _services = services;
+    }
+
+    public async ValueTask<IReadOnlyList<ZitadelPublicKey>> KeysAsync(string? keyId = null)
+    {
+        Task? wait = null;
+        lock (_gate)
+        {
+            var now = _services.Clock.Now();
+            var stale = now - _readAt > TimeSpan.FromMinutes(10);
+            var unknown = keyId is not null && !_keys.Any(k => k.KeyId?.Value == keyId);
+            if ((stale || unknown) && now - _triedAt > TimeSpan.FromSeconds(30) && _pending is null)
+            {
+                _triedAt = now;
+                var reason = _keys.Count == 0 ? "start" : unknown ? "unknown_key" : "refresh";
+                Telemetry.Count(ZitadelAttributes.MetricKeysFetches, (ZitadelAttributes.KeysReason, reason));
+                _pending = Task.Run(() => Telemetry.Observe(ZitadelAttributes.SpanKeysFetch, async _ =>
+                {
+                    await ReadAsync(now, keyId).ConfigureAwait(false);
+                    return true;
+                }, (ZitadelAttributes.KeysReason, reason), (ZitadelAttributes.ServerAddress, Telemetry.Host(_url))));
+                _pending.ContinueWith(task => _ = task.Exception, TaskScheduler.Default);
+            }
+            if (_pending is not null && (_keys.Count == 0 || unknown)) wait = _pending;
+        }
+        if (wait is not null) await wait.ConfigureAwait(false);
+        lock (_gate)
+        {
+            if (_keys.Count == 0) throw new ZitadelAuthException(ZitadelErrorCode.ServerUnavailable);
+            if (_failed is not null && keyId is not null && !_keys.Any(k => k.KeyId?.Value == keyId)) throw _failed;
+            return _keys;
+        }
+    }
+
+    private async Task ReadAsync(DateTimeOffset now, string? keyId)
+    {
+        var cacheKey = $"zitadel:keys:{_url}";
+        try
+        {
+            if (_keys.Count == 0 && _readAt == DateTimeOffset.MinValue)
+            {
+                string? stored = null;
+                try { stored = await _services.Cache.GetAsync(cacheKey).ConfigureAwait(false); }
+                catch (Exception) { /* The server answers instead. */ }
+                var shared = stored is null ? [] : Parse(stored) ?? [];
+                lock (_gate)
+                {
+                    _keys = shared;
+                    if (shared.Count > 0 && (keyId is null || shared.Any(k => k.KeyId?.Value == keyId)))
+                    {
+                        _readAt = now;
+                        // Keys from the shared cache do not stop a fetch for an unknown key ID.
+                        _triedAt = DateTimeOffset.MinValue;
+                        _pending = null;
+                        return;
+                    }
+                }
+            }
+            using var request = new HttpRequestMessage(HttpMethod.Get, _url);
+            request.Headers.Add("accept", "application/json");
+            var (response, text) = await _services.SendAsync(request, default).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode) throw new HttpRequestException($"status {(int)response.StatusCode}");
+            var keys = Parse(text) ?? throw new InvalidDataException("not a key set");
+            lock (_gate)
+            {
+                _keys = keys;
+                _readAt = now;
+                _failed = null;
+                _pending = null;
+            }
+            try { await _services.Cache.PutAsync(cacheKey, text, TimeSpan.FromDays(1)).ConfigureAwait(false); }
+            catch (Exception) { /* A cache that is down does not stop verification. */ }
+        }
+        catch (Exception cause)
+        {
+            var failure = new ZitadelAuthException(ZitadelErrorCode.ServerUnavailable, cause: cause);
+            lock (_gate)
+            {
+                _failed = failure;
+                if (_keys.Count == 0) _triedAt = DateTimeOffset.MinValue;
+                _pending = null;
+            }
+            throw failure;
+        }
+    }
+
+    /// <summary>The usable public keys of a JWKS document, or null when it is not one.</summary>
+    internal static IReadOnlyList<ZitadelPublicKey>? Parse(string text)
+    {
+        JsonNode? body;
+        try { body = JsonNode.Parse(text); }
+        catch (JsonException) { return null; }
+        if (body is not JsonObject root || !root.TryGetPropertyValue("keys", out var list) || list is not JsonArray array) return null;
+        var found = new List<ZitadelPublicKey>();
+        foreach (var jwk in array.OfType<JsonObject>())
+        {
+            var name = Jwk.Text(jwk, "alg") ?? (Jwk.Text(jwk, "kty") == "RSA" ? "RS256" : Jwk.Text(jwk, "crv") switch
+            {
+                "P-256" => "ES256",
+                "P-384" => "ES384",
+                "Ed25519" => "EdDSA",
+                _ => null,
+            });
+            if (name is null || Jwk.Text(jwk, "use") == "enc") continue;
+            var kid = Jwk.Text(jwk, "kid");
+            found.Add(new((JsonObject)jwk.DeepClone(), name, string.IsNullOrEmpty(kid) ? null : ZitadelKeyId.From(kid)));
+        }
+        return found;
+    }
+}
