@@ -142,6 +142,9 @@ func TestCrossSiteLogoutIsRefused(t *testing.T) {
 		if w.Code != http.StatusAccepted {
 			t.Error(w.Code)
 		}
+		if _, err := auth.New(cfg, auth.WithLogoutReceiver("/auth/logout", own)); !errors.Is(err, failure.CodeConfigInvalid) {
+			t.Error("a receiver on the logout route", err)
+		}
 	})
 }
 

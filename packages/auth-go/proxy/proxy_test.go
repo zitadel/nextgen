@@ -104,7 +104,7 @@ func TestProxyPathVectors(t *testing.T) {
 			r.ContentLength = length
 			rw := httptest.NewRecorder()
 			w.proxy.ServeHTTP(rw, r)
-			if rw.Code != http.StatusRequestEntityTooLarge {
+			if rw.Code != http.StatusRequestEntityTooLarge || len(w.got) != 0 {
 				t.Error(name, rw.Code)
 			}
 		}

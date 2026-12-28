@@ -27,16 +27,6 @@ func SetSessionCookies(w http.ResponseWriter, cookies []*http.Cookie) {
 	}
 }
 
-// Fail answers with a problem document.
-func Fail(w http.ResponseWriter, status int, err error) {
-	code := failure.CodeOf(err)
-	problem := failure.ZitadelProblem{Status: status, Title: http.StatusText(status)}
-	if code != "" {
-		problem.Extensions = map[string]any{"code": string(code)}
-	}
-	problem.Write(w)
-}
-
 // refuse answers a route with the code as text.
 func refuse(w http.ResponseWriter, err error) {
 	answer(w, status(err), err)
@@ -135,7 +125,7 @@ func New(parts Parts) (*Handler, error) {
 		if path == "" {
 			return nil
 		}
-		if !strings.HasPrefix(path, "/") || strings.ContainsAny(path, "{}") || seen[method+path] || (method != "" && seen[path]) {
+		if !strings.HasPrefix(path, "/") || strings.ContainsAny(path, "{}") || seen[method+path] || seen[path] || (method == "" && methods[path] != nil) {
 			return fail.ConfigInvalid("routes")
 		}
 		seen[method+path] = true

@@ -130,7 +130,7 @@ func TestStartAndFinish(t *testing.T) {
 	if _, found, _ := a.store.Read(t.Context(), "session-ada"); found {
 		t.Fatal("session kept")
 	}
-	if got := a.issuer.Revoked(); len(got) != 1 || got[0] != "refresh" {
+	if got := a.issuer.Revoked(); len(got) != 2 || got[0] != "refresh" {
 		t.Fatal(got)
 	}
 	back, err := a.logout.Finish(request("/auth/logout/callback?state="+url.QueryEscape(q.Get("state")), redirect.Cookies))
@@ -159,7 +159,7 @@ func TestRevocationSkipsAResourceWithoutAToken(t *testing.T) {
 	if _, err := a.logout.Start(request("/", cookies), logout.ZitadelLogoutStartOptions{RevokeTokens: true}); err != nil {
 		t.Fatal(err)
 	}
-	if got := a.issuer.Revoked(); len(got) != 1 || got[0] != "refresh" {
+	if got := a.issuer.Revoked(); len(got) != 2 || got[0] != "refresh" {
 		t.Fatal(got)
 	}
 }
