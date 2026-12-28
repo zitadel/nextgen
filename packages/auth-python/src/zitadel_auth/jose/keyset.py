@@ -1,0 +1,121 @@
+"""The signing keys of a server, cached, with a limit on how often they are fetched."""
+
+from __future__ import annotations
+
+import threading
+
+from zitadel_auth.failure.failure import ZitadelAuthError
+from zitadel_auth.internal.text import parse_json
+from zitadel_auth.jose.jose import ZitadelPublicKey
+from zitadel_auth.port.port import ZitadelServices
+from zitadel_auth.port.web import Headers, Request, fetch
+from zitadel_auth.telemetry.telemetry import ZitadelAttributes, observe, server
+
+
+def _public_keys(text: str) -> tuple[ZitadelPublicKey, ...]:
+    """The signing keys of a key set, without keys of an unknown kind."""
+    try:
+        body = parse_json(text)
+    except ValueError:
+        return ()
+    entries = body.get("keys") if isinstance(body, dict) else None
+    found = []
+    for jwk in entries if isinstance(entries, list) else []:
+        # An entry that is no object must not disable the other keys.
+        if not isinstance(jwk, dict):
+            continue
+        name = jwk.get("alg")
+        if name is None:
+            name = (
+                "RS256"
+                if jwk.get("kty") == "RSA"
+                else {"P-256": "ES256", "P-384": "ES384", "Ed25519": "EdDSA"}.get(str(jwk.get("crv")))
+            )
+        if name is None or jwk.get("use") == "enc":
+            continue
+        kid = jwk.get("kid")
+        found.append(ZitadelPublicKey(jwk, name, kid if isinstance(kid, str) and kid else None))
+    return tuple(found)
+
+
+class ZitadelKeySet:
+    """Keys are refreshed after 10 minutes and, at most every 30 seconds, for an unknown ID."""
+
+    def __init__(self, url: str, services: ZitadelServices) -> None:
+        self._url = url
+        self._services = services
+        self._keys: tuple[ZitadelPublicKey, ...] = ()
+        self._read_at = float("-inf")
+        self._tried_at = float("-inf")
+        self._failed: ZitadelAuthError | None = None
+        self._lock = threading.Lock()
+
+    def keys(self, key_id: str | None = None) -> tuple[ZitadelPublicKey, ...]:
+        with self._lock:
+            now = self._services.clock.now()
+            stale = now - self._read_at > 600
+            unknown = key_id is not None and not any(k.key_id == key_id for k in self._keys)
+            if (stale or unknown) and now - self._tried_at > 30:
+                self._tried_at = now
+                reason = "start" if not self._keys else "unknown_key" if unknown else "refresh"
+                try:
+                    with observe(
+                        ZitadelAttributes.SPAN_KEYS_FETCH,
+                        {ZitadelAttributes.KEYS_REASON: reason, **server(self._url)},
+                    ):
+                        self._read(now, key_id)
+                except ZitadelAuthError:
+                    # A refresh that only renews known keys never fails a check.
+                    if not self._keys or unknown:
+                        raise
+            if not self._keys:
+                raise ZitadelAuthError("server_unavailable")
+            # The key can be a new one that the failed fetch would have brought.
+            if self._failed is not None and not self._has(key_id):
+                raise self._failed
+            return self._keys
+
+    def _has(self, key_id: str | None) -> bool:
+        return key_id is None or any(k.key_id == key_id for k in self._keys)
+
+    def _read(self, now: float, key_id: str | None) -> None:
+        cache = self._services.cache
+        key = f"zitadel:keys:{self._url}"
+        try:
+            # Only the first load can come from the cache: later ones look for new keys.
+            if not self._keys and self._read_at < 0:
+                try:
+                    stored = cache.get(key)
+                except Exception:
+                    stored = None
+                self._keys = () if stored is None else _public_keys(stored)
+                # A cache that does not have a new key yet must not hide it.
+                if self._keys and self._has(key_id):
+                    self._read_at = now
+                    self._tried_at = float("-inf")
+                    return
+            answer = fetch(
+                self._services.transport,
+                Request(self._url, headers=Headers({"accept": "application/json"})),
+                self._services.timeout,
+            )
+            if not answer.ok:
+                raise OSError(f"status {answer.status}")
+            text = answer.body.decode("utf-8")
+            keys = _public_keys(text)
+            if not keys and not isinstance(parse_json(text).get("keys"), list):
+                raise ValueError("not a key set")
+            self._keys = keys
+            self._read_at = now
+            self._failed = None
+            # A failing cache only costs another fetch.
+            try:
+                cache.put(key, text, 86_400)
+            except Exception:
+                pass
+        except Exception as cause:
+            self._failed = ZitadelAuthError("server_unavailable", cause=cause)
+            # Without any key the next request tries again.
+            if not self._keys:
+                self._tried_at = float("-inf")
+            raise self._failed from cause
