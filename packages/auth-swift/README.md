@@ -14,11 +14,13 @@ Products: `ZitadelAuth` and `ZitadelAuthTestKit`. The only dependency is swift-c
 
 ## Supported frameworks
 
-| Framework | Package | Product |
-| --- | --- | --- |
-| Vapor 4 | `vapor-adapter/` | `ZitadelVaporMiddleware`, `ZitadelVaporGuard` |
-| Hummingbird 2 | `hummingbird-adapter/` | `ZitadelHummingbirdMiddleware`, `ZitadelHummingbirdGuard` |
-| Official MCP Swift SDK 1.0 | `mcp-adapter/` | `ZitadelMcpSDKHandler` (server), `ZitadelMcpTransport` (client), `ZitadelPinnedHttpClient` |
+| Framework | Package | Product | Tested |
+| --- | --- | --- | --- |
+| Vapor 4 | `vapor-adapter/` | `ZitadelVaporMiddleware`, `ZitadelVaporGuard` | Compiled only |
+| Hummingbird 2 | `hummingbird-adapter/` | `ZitadelHummingbirdMiddleware`, `ZitadelHummingbirdGuard` | Compiled only |
+| Official MCP Swift SDK 1.0 | `mcp-adapter/` | `ZitadelMcpSDKHandler` (server), `ZitadelMcpTransport` (client), `ZitadelPinnedHttpClient` | Compiled only |
+
+"Tested" means that a test of this repository runs the framework. "Compiled only" means that the adapter is built but no test runs it.
 
 Every other server works through `ZitadelHttpRequest` and `ZitadelHttpResponse`.
 
