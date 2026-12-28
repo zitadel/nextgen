@@ -35,10 +35,10 @@ final readonly class ZitadelGuardMiddleware implements MiddlewareInterface
     {
         $decided = $this->decide($request);
         // Middleware that runs after each other is one chain, so it approves one caller.
-        $earlier = $request->getAttribute(ZitadelPrincipal::class);
+        $earlier = $request->getAttribute(Caller::FIRST);
         if (
             $decided instanceof ZitadelProceed && $decided->principal !== null
-            && $earlier instanceof ZitadelPrincipal && Caller::approved($earlier)
+            && $earlier instanceof ZitadelPrincipal
             && !Caller::same($earlier, $decided->principal)
         ) {
             $decided = new ZitadelRefuse(403, ZitadelErrorCode::PermissionMissing, headers: $decided->headers, cookies: $decided->cookies);
@@ -51,7 +51,9 @@ final readonly class ZitadelGuardMiddleware implements MiddlewareInterface
             return $result->toResponse($this->http->responseFactory, $this->http->streamFactory);
         }
         if ($result->principal !== null) {
-            Caller::approve($result->principal);
+            if (!$earlier instanceof ZitadelPrincipal) {
+                $request = $request->withAttribute(Caller::FIRST, $result->principal);
+            }
             // A caller of a token is not the user of a session cookie.
             $request = $request->withAttribute(ZitadelPrincipal::class, $result->principal)
                 ->withoutAttribute(ZitadelUserSession::class);

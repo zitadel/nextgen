@@ -14,8 +14,8 @@ use Zitadel\Auth\Session\ZitadelSessions;
  */
 final class Caller
 {
-    /** @var \WeakMap<ZitadelPrincipal, true>|null */
-    private static ?\WeakMap $approved = null;
+    /** The request attribute with the first caller of the request. Nothing removes it. */
+    public const string FIRST = self::class;
 
     /** @var \WeakMap<ZitadelPrincipal, \WeakReference<object>>|null */
     private static ?\WeakMap $owners = null;
@@ -44,19 +44,6 @@ final class Caller
         $owner = isset(self::$owners[$principal]) ? self::$owners[$principal]->get() : null;
 
         return $owner !== null && $owner !== $sessions;
-    }
-
-    public static function approve(ZitadelPrincipal $principal): void
-    {
-        /** @var \WeakMap<ZitadelPrincipal, true> $approved */
-        $approved = self::$approved ??= new \WeakMap();
-        $approved[$principal] = true;
-    }
-
-    /** True for a caller that a guard passed, not for one that only a middleware found. */
-    public static function approved(ZitadelPrincipal $principal): bool
-    {
-        return isset(self::$approved[$principal]);
     }
 
     /** Whether every check of one caller gives the same answer for the other. */
