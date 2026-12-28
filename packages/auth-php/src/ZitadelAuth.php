@@ -469,6 +469,7 @@ final class ZitadelAuth
             $audiences,
             $tokenType,
             $proofs,
+            $this->webSessions,
         );
     }
 
