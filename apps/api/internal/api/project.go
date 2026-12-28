@@ -23,10 +23,14 @@ func (h *Handler) CreateProject(ctx context.Context, req *api.CreateProjectReque
 		project *domain.Project
 		err     error
 	)
+	var linkTarget *string
+	if url, ok := req.LinkTarget.Get(); ok {
+		linkTarget = new(string(url))
+	}
 	if person, ok := projectCreator(ctx); ok {
-		project, err = h.projectService.CreateOwned(ctx, req.Name, origins, seedDefaults, h.platformProjectID, person, nil)
+		project, err = h.projectService.CreateOwned(ctx, req.Name, origins, seedDefaults, h.platformProjectID, person, linkTarget)
 	} else {
-		project, err = h.projectService.Create(ctx, req.Name, origins, seedDefaults, nil)
+		project, err = h.projectService.Create(ctx, req.Name, origins, seedDefaults, linkTarget)
 	}
 	if err != nil {
 		return nil, err
@@ -52,6 +56,7 @@ func (h *Handler) CreateProject(ctx context.Context, req *api.CreateProjectReque
 		ProjectSecret: projectSecret,
 		PreviewSecret: previewSecret,
 		Origins:       domainOriginsToAPI(project.Origins),
+		LinkTarget:    linkTargetResponse(project),
 		CreatedAt:     project.CreatedAt,
 		TeamID:        optTeamID(project.OwningTeamID),
 	}, nil

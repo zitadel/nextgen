@@ -147,6 +147,14 @@ func TestCreateProject(t *testing.T) {
 				},
 			},
 		},
+		{
+			name: "with a link target",
+			req: &api.CreateProjectRequest{
+				Name:       helpers.ProjectName(),
+				Origins:    []api.ProjectOrigin{{Pattern: "https://app.example.com", Kind: api.ProjectOriginKindPrimary}},
+				LinkTarget: api.NewOptLinkTarget("https://app.example.com/sign-in"),
+			},
+		},
 	}
 
 	for _, tc := range tcs {
@@ -167,6 +175,7 @@ func TestCreateProject(t *testing.T) {
 			assert.NotEmpty(t, got.ProjectSecret)
 			assert.NotEmpty(t, got.PreviewSecret)
 			assert.Equal(t, tc.req.Origins, got.Origins)
+			assert.Equal(t, tc.req.LinkTarget.Or(""), got.LinkTarget.Or(""))
 		})
 	}
 }

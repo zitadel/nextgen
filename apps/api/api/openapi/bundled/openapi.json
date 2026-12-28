@@ -35296,6 +35296,10 @@
             },
             "description": "The origins the project starts with. An omitted or empty list admits no\norigin except a loopback origin, which is admitted without a pattern.\n"
           },
+          "link_target": {
+            "$ref": "#/components/schemas/link-target",
+            "description": "The URL of the login page that a link opens when the server creates\nthe link outside a browser request. It starts with one of the `primary`\norigins in this request. Leave the field out to create the project\nwithout a link target.\n"
+          },
           "seed_defaults": {
             "type": "boolean",
             "default": true,
@@ -35336,6 +35340,17 @@
               "$ref": "#/components/schemas/project-origin"
             },
             "description": "The project's origins. An empty list admits no origin except a loopback\norigin, which is admitted without a pattern.\n"
+          },
+          "link_target": {
+            "description": "The URL of the login page that a link opens when the server creates\nthe link outside a browser request. Null when the request sent no\n`link_target`.\n",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/link-target"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "created_at": {
             "type": "string",
@@ -44805,7 +44820,7 @@
           },
           "link_target": {
             "type": "string",
-            "description": "The URL the project's link target was set to. The empty string means\nthe link target was removed. The payload has no `link_target` key when\nthe request did not send `link_target`.\n"
+            "description": "The URL the project's link target was set to, when the project was\ncreated or by an update. In `project.updated` the empty string means\nthe link target was removed. The payload has no `link_target` key when\nthe request did not send `link_target`.\n"
           }
         }
       },

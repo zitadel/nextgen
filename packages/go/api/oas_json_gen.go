@@ -52167,6 +52167,12 @@ func (s *CreateProjectRequest) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.LinkTarget.Set {
+			e.FieldStart("link_target")
+			s.LinkTarget.Encode(e)
+		}
+	}
+	{
 		if s.SeedDefaults.Set {
 			e.FieldStart("seed_defaults")
 			s.SeedDefaults.Encode(e)
@@ -52174,10 +52180,11 @@ func (s *CreateProjectRequest) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfCreateProjectRequest = [3]string{
+var jsonFieldsNameOfCreateProjectRequest = [4]string{
 	0: "name",
 	1: "origins",
-	2: "seed_defaults",
+	2: "link_target",
+	3: "seed_defaults",
 }
 
 // Decode decodes CreateProjectRequest from json.
@@ -52218,6 +52225,16 @@ func (s *CreateProjectRequest) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"origins\"")
+			}
+		case "link_target":
+			if err := func() error {
+				s.LinkTarget.Reset()
+				if err := s.LinkTarget.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"link_target\"")
 			}
 		case "seed_defaults":
 			if err := func() error {
@@ -52319,6 +52336,12 @@ func (s *CreateProjectResponse) encodeFields(e *jx.Encoder) {
 		e.ArrEnd()
 	}
 	{
+		if s.LinkTarget.Set {
+			e.FieldStart("link_target")
+			s.LinkTarget.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("created_at")
 		json.EncodeDateTime(e, s.CreatedAt)
 	}
@@ -52330,14 +52353,15 @@ func (s *CreateProjectResponse) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfCreateProjectResponse = [7]string{
+var jsonFieldsNameOfCreateProjectResponse = [8]string{
 	0: "id",
 	1: "name",
 	2: "project_secret",
 	3: "preview_secret",
 	4: "origins",
-	5: "created_at",
-	6: "team_id",
+	5: "link_target",
+	6: "created_at",
+	7: "team_id",
 }
 
 // Decode decodes CreateProjectResponse from json.
@@ -52415,8 +52439,18 @@ func (s *CreateProjectResponse) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"origins\"")
 			}
+		case "link_target":
+			if err := func() error {
+				s.LinkTarget.Reset()
+				if err := s.LinkTarget.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"link_target\"")
+			}
 		case "created_at":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.CreatedAt = v
@@ -52447,7 +52481,7 @@ func (s *CreateProjectResponse) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00111111,
+		0b01011111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -130401,6 +130435,39 @@ func (s OptLimit) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *OptLimit) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes LinkTarget as json.
+func (o OptLinkTarget) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes LinkTarget from json.
+func (o *OptLinkTarget) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptLinkTarget to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptLinkTarget) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptLinkTarget) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }

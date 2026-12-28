@@ -12,6 +12,13 @@ properties:
     description: |
       The origins the project starts with. An omitted or empty list admits no
       origin except a loopback origin, which is admitted without a pattern.
+  link_target:
+    $ref: link-target.yaml
+    description: |
+      The URL of the login page that a link opens when the server creates
+      the link outside a browser request. It starts with one of the `primary`
+      origins in this request. Leave the field out to create the project
+      without a link target.
   seed_defaults:
     type: boolean
     default: true

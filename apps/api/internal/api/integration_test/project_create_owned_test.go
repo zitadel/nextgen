@@ -84,7 +84,8 @@ func TestCreateProjectForAPerson(t *testing.T) {
 		session, teamID := personWithPersonalTeam(t)
 		token := harness.AccessToken(t, session, helpers.APIAudience, "project.write")
 
-		status, answer := bearerCall(t, token, http.MethodPost, "/projects", body())
+		status, answer := bearerCall(t, token, http.MethodPost, "/projects", `{"name":"`+helpers.ProjectName()+
+			`","origins":[{"pattern":"https://app.example.com","kind":"primary"}],"link_target":"https://app.example.com/sign-in","seed_defaults":false}`)
 		require.Equal(t, http.StatusCreated, status, answer)
 		created := decodeCreatedProject(t, answer)
 		require.NotNil(t, created.TeamID, answer)
@@ -96,6 +97,7 @@ func TestCreateProjectForAPerson(t *testing.T) {
 		status, answer = bearerCall(t, token, http.MethodGet, "/projects/"+created.ID, "")
 		require.Equal(t, http.StatusOK, status, answer)
 		assert.Contains(t, answer, `"owning_team_id":"`+teamID+`"`)
+		assert.Contains(t, answer, `"link_target":"https://app.example.com/sign-in"`)
 	})
 
 	t.Run("a person's token without project.write is refused, not taken as no credential", func(t *testing.T) {
