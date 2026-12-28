@@ -38,6 +38,9 @@ import com.zitadel.auth.proof.ZitadelDPoPChecker;
 import com.zitadel.auth.proof.ZitadelDPoPSender;
 import com.zitadel.auth.proof.ZitadelProofChecker;
 import com.zitadel.auth.proof.ZitadelReplayGuard;
+import com.zitadel.auth.session.ZitadelSessions;
+import com.zitadel.auth.session.ZitadelUserSession;
+import com.zitadel.auth.session.ZitadelUserSessionSource;
 import com.zitadel.auth.telemetry.ZitadelAttributes;
 import com.zitadel.auth.telemetry.ZitadelTelemetry;
 import com.zitadel.auth.testkit.ZitadelFakeIssuer;
@@ -531,6 +534,43 @@ class GuardsTest {
         @Test
         void answers500InsteadOfALoop() {
             assertEquals(500, status(hosted(401, null).login(), page("/login/")));
+        }
+    }
+
+    @Nested
+    class ASessionIsOpenedOnceForEachInstance {
+        private ZitadelSessions counting(AtomicInteger loads) {
+            return new ZitadelSessions(new ZitadelUserSessionSource() {
+                @Override
+                public ZitadelUserSession load(ZitadelHttpRequest request) {
+                    loads.incrementAndGet();
+                    return null;
+                }
+
+                @Override
+                public List<String> save(ZitadelUserSession session) {
+                    return List.of();
+                }
+
+                @Override
+                public List<String> end(ZitadelUserSession session) {
+                    return List.of();
+                }
+            }, null, null, null, null, 10);
+        }
+
+        @Test
+        void doesNotGiveOneInstanceTheSessionOfAnother() {
+            var first = new AtomicInteger();
+            var second = new AtomicInteger();
+            var one = counting(first);
+            var other = counting(second);
+            var context = new ZitadelGuardContext();
+            var request = page("/a");
+            context.open(one, request);
+            context.open(other, request);
+            context.open(one, request);
+            assertEquals(List.of(1, 1), List.of(first.get(), second.get()));
         }
     }
 

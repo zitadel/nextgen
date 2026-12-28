@@ -12,18 +12,24 @@ const (
 	checkedKey
 )
 
-type checked struct{ err error }
-
-// WithChecked notes that the hosted session of the request was asked for, so
-// that a guard does not ask again. err says that nothing was decided.
-func WithChecked(ctx context.Context, err error) context.Context {
-	return context.WithValue(ctx, checkedKey, checked{err})
+type checked struct {
+	owner any
+	err   error
 }
 
-// Checked returns what WithChecked noted.
-func Checked(ctx context.Context) (ok bool, err error) {
+// WithChecked notes that owner asked for the hosted session of the request, so
+// that its guards do not ask again. err says that nothing was decided.
+func WithChecked(ctx context.Context, owner any, err error) context.Context {
+	return context.WithValue(ctx, checkedKey, checked{owner, err})
+}
+
+// Checked returns what WithChecked noted for owner.
+func Checked(ctx context.Context, owner any) (ok bool, err error) {
 	c, ok := ctx.Value(checkedKey).(checked)
-	return ok, c.err
+	if !ok || c.owner != owner {
+		return false, nil
+	}
+	return true, c.err
 }
 
 // WithSession puts the session into the context.

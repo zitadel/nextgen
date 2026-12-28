@@ -3,8 +3,8 @@ import Foundation
 /// What is known about one request. The guards and the middleware share it, so that a
 /// session is opened once and a proof is checked once.
 public actor ZitadelRequestState {
-    private var opened: ZitadelOpenedSession?
-    private var undecided: ZitadelAuthError?
+    private var opened: [UUID: ZitadelOpenedSession] = [:]
+    private var undecided: [UUID: ZitadelAuthError] = [:]
     private var observer: (@Sendable (ZitadelEvent) -> Void)?
 
     public init() {}
@@ -26,21 +26,21 @@ public actor ZitadelRequestState {
     }
 
     public func open(_ sessions: ZitadelSessions, _ request: ZitadelHttpRequest) async throws -> ZitadelOpenedSession {
-        if let opened { return opened }
-        if let undecided { throw undecided }
+        if let found = opened[sessions.identity] { return found }
+        if let failed = undecided[sessions.identity] { throw failed }
         do {
             let found = try await sessions.open(request)
-            opened = found
+            opened[sessions.identity] = found
             return found
         } catch let error as ZitadelAuthError where error.code == .serverUnavailable && sessions.hosted != nil {
-            undecided = error
+            undecided[sessions.identity] = error
             throw error
         }
     }
 
     /// The cookies of the answer. A cookie only travels over https, except to the own machine.
     public func cookies(_ request: ZitadelHttpRequest) -> [String] {
-        secured(request, opened?.cookies ?? [])
+        secured(request, opened.values.flatMap(\.cookies))
     }
 }
 

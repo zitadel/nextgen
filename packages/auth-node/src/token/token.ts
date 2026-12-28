@@ -21,7 +21,7 @@ import {
   ZitadelSecret,
 } from "../credential/credential.ts";
 import { ZitadelAuthError } from "../failure/failure.ts";
-import { base64Url, type ZitadelSigner } from "../jose/jose.ts";
+import { base64Url, type ZitadelSigner, ZitadelThumbprint } from "../jose/jose.ts";
 import type { ZitadelCallOptions, ZitadelServices } from "../port/port.ts";
 import type { ZitadelUserSession } from "../session/session.ts";
 
@@ -195,6 +195,7 @@ function cacheKey(wanted: {
  * ```
  */
 export class ZitadelTokens {
+  readonly #signed = new WeakMap<ZitadelSigner, Map<string, ZitadelServiceTokenSource>>();
   readonly #client: ZitadelTokenClient;
   readonly #services: ZitadelServices;
   readonly #sealer: ZitadelSealer | undefined;
@@ -325,10 +326,22 @@ export class ZitadelTokens {
     // The key ID of a signer is known only after its key is read.
     const id = async () => {
       await (signer as { ready?(): Promise<void> }).ready?.();
-      return `assertion:${subject}:${signer.publicKey().keyId ?? ""}`;
+      const key = signer.publicKey();
+      return [
+        `assertion:${subject}`,
+        key.keyId ?? "",
+        await ZitadelThumbprint.of(key),
+        audience,
+        this.#clientId,
+      ].join("\n");
     };
     const wanted = this.#wanted(options);
-    return this.#source(`assertion:${subject}|${cacheKey(wanted)}`, { ...wanted, grant, id });
+    let own = this.#signed.get(signer);
+    if (own === undefined) {
+      own = new Map();
+      this.#signed.set(signer, own);
+    }
+    return this.#source(`${subject}|${cacheKey(wanted)}`, { ...wanted, grant, id }, own);
   }
 
   // The scopes and the resources of a source, as the grants take them.
@@ -352,8 +365,9 @@ export class ZitadelTokens {
   #source(
     key: string,
     options: Partial<ConstructorParameters<typeof ZitadelServiceTokenSource>[0]>,
+    sources = this.#sources,
   ): ZitadelServiceTokenSource {
-    let source = this.#sources.get(key);
+    let source = sources.get(key);
     if (source === undefined) {
       source = new ZitadelServiceTokenSource({
         ...options,
@@ -362,7 +376,7 @@ export class ZitadelTokens {
         sealer: this.#sealer,
         proof: this.#proof,
       });
-      this.#sources.set(key, source);
+      sources.set(key, source);
       revocationsOf.set(source, this.#revocations);
     }
     return source;

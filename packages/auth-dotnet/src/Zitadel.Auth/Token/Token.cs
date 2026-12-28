@@ -207,8 +207,9 @@ public sealed class ZitadelTokens
         if (string.IsNullOrEmpty(subject) || signer is null || _issuer is null) throw ZitadelAuthException.Config("assertion");
         var wanted = Wanted(scopes, resource, projects);
         var grant = new ZitadelAssertionGrant(signer, subject, _issuer, wanted.Scopes, _services.Clock);
-        var id = $"assertion:{subject}:{signer.PublicKey().KeyId?.Value}";
-        return _sources.GetOrAdd($"assertion:{subject}|{Key(wanted)}", _ => new(_client, _services, _sealer, wanted.Scopes, wanted.Resources, grant, id, _proof) { Revocations = _revocations });
+        var key = signer.PublicKey();
+        var id = string.Join('\n', $"assertion:{subject}", key.KeyId?.Value, ZitadelThumbprint.Of(key), _issuer, _clientId);
+        return _sources.GetOrAdd($"{id}|{Key(wanted)}", _ => new(_client, _services, _sealer, wanted.Scopes, wanted.Resources, grant, id, _proof) { Revocations = _revocations });
     }
 
     /// <summary>Returns the session with a usable token for the resource. Save it when it changed.</summary>

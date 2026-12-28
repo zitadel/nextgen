@@ -137,3 +137,25 @@ private let cookie = "a=1; Path=/"
         #expect(await serve(guardian).headers.values("set-cookie") == ["\(cookie); secure"])
     }
 }
+
+private actor CountingSource: ZitadelUserSessionSource {
+    private(set) var loads = 0
+    func load(_ request: ZitadelHttpRequest) async throws -> ZitadelUserSession? {
+        loads += 1
+        return nil
+    }
+    func save(_ session: ZitadelUserSession) async throws -> [String] { [] }
+    func end(_ session: ZitadelUserSession) async throws -> [String] { [] }
+}
+
+@Test private func aSessionIsOpenedOnceForEachInstance() async throws {
+    let (first, second) = (CountingSource(), CountingSource())
+    let (one, other) = (ZitadelSessions(source: first), ZitadelSessions(source: second))
+    let state = ZitadelRequestState()
+    let request = ZitadelHttpRequest(url: "https://app.example.com/", headers: ZitadelHeaders())
+    for sessions in [one, other, one] {
+        _ = try await state.open(sessions, request)
+    }
+    #expect(await first.loads == 1)
+    #expect(await second.loads == 1)
+}

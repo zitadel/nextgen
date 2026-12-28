@@ -96,7 +96,7 @@ where
                 sessions.fresh(&parts).await
             };
             if !skipped {
-                ZitadelSessions::checked(&mut parts.extensions, opened.as_ref().err().cloned());
+                sessions.checked(&mut parts.extensions, opened.as_ref().err().cloned());
             }
             let cookies = match opened {
                 Ok((Some(renewed), _)) => {

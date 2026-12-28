@@ -209,3 +209,31 @@ func TestTheProxiedCallsAreNotProbed(t *testing.T) {
 		}
 	}
 }
+
+func TestASessionOfOneInstanceIsNotTakenByAnother(t *testing.T) {
+	t.Parallel()
+	sessions := func(key string) (*session.ZitadelSessions, *session.ZitadelCookieSession) {
+		secret, _ := credential.NewSecret(key)
+		sealer, _ := credential.NewSealer([]credential.ZitadelSecret{secret})
+		source, err := session.NewCookie(sealer, config.ZitadelLifetime{Idle: time.Hour, Max: time.Hour}, time.Now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return session.NewSessions(source, nil, time.Now, nil), source
+	}
+	first, source := sessions("0123456789abcdef0123456789abcdef")
+	second, _ := sessions("fedcba9876543210fedcba9876543210")
+	cookies, _ := source.Save(t.Context(), testkit.NewFakeUser("ada").Session())
+	login := guard.NewLogin(guard.ZitadelGuardParts{Sessions: second, Dialect: dialect.NewV4()})
+	h := middleware.NewSessionMiddleware(first, dialect.NewV4()).Handler(guard.Middleware(login)(
+		http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })))
+	r := httptest.NewRequest(http.MethodGet, "/", nil)
+	for _, c := range cookies {
+		r.AddCookie(c)
+	}
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	if w.Code != http.StatusUnauthorized {
+		t.Fatal(w.Code)
+	}
+}

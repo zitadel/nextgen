@@ -96,26 +96,30 @@ def refusal(error: BaseException, problem_details: bool = False) -> ZitadelRefus
 
 
 def open_session(sessions: ZitadelSessions, request: Request) -> ZitadelOpenedSession:
-    """The session of a request, opened once."""
-    found = request.__dict__.get("_zitadel_opened")
+    """The session of a request, opened once for each ``sessions``."""
+    opened: dict[ZitadelSessions, ZitadelOpenedSession] = request.__dict__.setdefault(
+        "_zitadel_opened", {}
+    )
+    found = opened.get(sessions)
     if found is None:
         # A hosted session that could not be checked is asked for once per request.
-        failed = request.__dict__.get("_zitadel_undecided")
+        undecided = request.__dict__.setdefault("_zitadel_undecided", {})
+        failed = undecided.get(sessions)
         if failed is not None:
             raise failed
         try:
             found = sessions.open(request)
         except ZitadelAuthError as error:
             if sessions.hosted is not None and error.code == "server_unavailable":
-                request.__dict__["_zitadel_undecided"] = error
+                undecided[sessions] = error
             raise
-        request.__dict__["_zitadel_opened"] = found
+        opened[sessions] = found
     return found
 
 
 def session_cookies(request: Request) -> list[str]:
-    found = request.__dict__.get("_zitadel_opened")
-    return secured(request, found.cookies if found else ())
+    opened = request.__dict__.get("_zitadel_opened", {})
+    return secured(request, [cookie for found in opened.values() for cookie in found.cookies])
 
 
 def is_loopback(hostname: str) -> bool:

@@ -431,6 +431,19 @@ mod built_in_guards {
     }
 
     #[tokio::test]
+    async fn login_with_a_session_of_another_instance() {
+        let mut parts = ada().request(Method::POST, "/admin").into_parts().0;
+        parts
+            .extensions
+            .get_mut::<ZitadelUserSession>()
+            .expect("a session")
+            .owner = 1;
+        let login = login_guard(&App::new(false));
+        let result = login.decide(ZitadelGuardRequest::new(parts)).await;
+        assert_eq!(status(&result), 401);
+    }
+
+    #[tokio::test]
     async fn login_without_session() {
         let mut posted = request(None);
         posted.parts.method = Method::POST;

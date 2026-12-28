@@ -816,6 +816,10 @@ var (
 )
 
 func init() {
+	bridge.ForeignSession = func(userSession, sessions any) bool {
+		s, _ := userSession.(ZitadelUserSession)
+		return s.owner != nil && sessions != s.owner
+	}
 	bridge.SessionsHost = func(sessions any, r *http.Request) (string, bool) {
 		s, _ := sessions.(*ZitadelSessions)
 		if s == nil {

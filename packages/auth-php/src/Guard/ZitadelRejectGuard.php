@@ -19,6 +19,7 @@ use Zitadel\Auth\Failure\ZitadelTemporaryException;
 use Zitadel\Auth\Identifier\ZitadelResourceUrl;
 use Zitadel\Auth\Internal\Binding;
 use Zitadel\Auth\Internal\CrossSite;
+use Zitadel\Auth\Internal\SessionOwner;
 use Zitadel\Auth\Proof\ZitadelProofCheckerInterface;
 use Zitadel\Auth\Session\ZitadelCookie;
 use Zitadel\Auth\Session\ZitadelSessions;
@@ -70,7 +71,7 @@ final readonly class ZitadelRejectGuard implements ZitadelGuardInterface
                 }
             }
             if ($this->sessions !== null) {
-                $session = $request->getAttribute(ZitadelUserSession::class);
+                $session = SessionOwner::held($request, $this->sessions);
                 if (!$session instanceof ZitadelUserSession) {
                     [$session, $cookies] = $this->sessions->fresh($request);
                 }

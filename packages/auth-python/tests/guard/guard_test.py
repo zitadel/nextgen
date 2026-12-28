@@ -13,6 +13,7 @@ from zitadel_auth.guard.guard import (
     ZitadelProceed,
     ZitadelRefuse,
     bearer_token,
+    open_session,
     refusal,
     refuse,
     secured,
@@ -27,6 +28,7 @@ from zitadel_auth.guard.guards import (
 from zitadel_auth.permission.permission import ZitadelPermissions
 from zitadel_auth.port.web import Headers, Request, Response
 from zitadel_auth.resource.resource import ZitadelProtectedResource
+from zitadel_auth.session.session import ZitadelSessions, ZitadelUserSession
 from zitadel_auth.testkit.fakes import ZitadelFakeUser, ZitadelFixedClock
 
 _ERRORS_DATA = {
@@ -353,3 +355,26 @@ def test_CookiesAreSecureExceptOnTheOwnMachine(host: str, secure: bool) -> None:
     given = ["a=1"]
     found = secured(Request(f"http://{host}/"), given)
     assert found == ["a=1; Secure" if secure else "a=1"] and given == ["a=1"]
+
+
+class _CountingSource:
+    def __init__(self) -> None:
+        self.loads = 0
+
+    def load(self, request: Request) -> None:
+        self.loads += 1
+
+    def save(self, session: ZitadelUserSession) -> list[str]:
+        return []
+
+    def end(self, session: ZitadelUserSession) -> list[str]:
+        return []
+
+
+def test_ASessionIsOpenedOnceForEachInstance() -> None:
+    sources = [_CountingSource(), _CountingSource()]
+    first, second = (ZitadelSessions(source=source) for source in sources)
+    request = Request("https://app.example.com/")
+    for sessions in (first, second, first):
+        open_session(sessions, request)
+    assert [source.loads for source in sources] == [1, 1]

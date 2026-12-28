@@ -322,6 +322,13 @@ final class TokenTest extends AuthTestCase
             self::assertSame('a', $tokens->assertion('svc', $t->issuer->signer)->token()->reveal());
             self::assertSame('urn:ietf:params:oauth:grant-type:jwt-bearer', $t->issuer->lastForm()['grant_type'] ?? null);
         }];
+        yield 'an assertion with another key gets its own token' => [static function (self $t): void {
+            $tokens = $t->auth()->tokens;
+            $t->issuer->answer('/token', ['access_token' => 'a', 'token_type' => 'Bearer', 'expires_in' => 300]);
+            $tokens->assertion('svc', $t->issuer->signer)->token();
+            $t->issuer->answer('/token', ['access_token' => 'b', 'token_type' => 'Bearer', 'expires_in' => 300]);
+            self::assertSame('b', $tokens->assertion('svc', DpopKeys::es256())->token()->reveal());
+        }];
         yield 'an assertion without a subject' => [static function (self $t): void {
             $t->expectException(ZitadelConfigInvalidException::class);
             $t->auth()->tokens->assertion('', $t->issuer->signer);

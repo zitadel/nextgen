@@ -71,6 +71,8 @@ pub struct ZitadelUserSession {
     #[serde(skip)]
     pub(crate) chunks: usize,
     #[serde(skip)]
+    pub(crate) owner: usize,
+    #[serde(skip)]
     pub(crate) stored: bool,
     /// Why the token was not renewed.
     #[serde(skip)]
@@ -104,6 +106,7 @@ impl ZitadelUserSession {
             last_used: now,
             checked_at: now,
             chunks: 0,
+            owner: 0,
             stored: false,
             unavailable: None,
         }
@@ -257,9 +260,12 @@ pub(crate) enum Entry {
     },
 }
 
-/// The request was asked about already, with this outcome.
+/// The request was asked about already, with this outcome, by the sessions that `owner` names.
 #[derive(Clone)]
-pub(crate) struct Checked(pub(crate) Option<ZitadelAuthError>);
+pub(crate) struct Checked {
+    pub(crate) outcome: Option<ZitadelAuthError>,
+    pub(crate) owner: usize,
+}
 
 /// A loaded session and the cookies that the answer must carry.
 #[derive(Debug, Clone)]
@@ -327,8 +333,16 @@ impl ZitadelSessions {
     /// Notes that a middleware asked about this request, so that no guard asks again.
     #[doc(hidden)]
     #[doc(hidden)]
-    pub fn checked(extensions: &mut http::Extensions, outcome: Option<ZitadelAuthError>) {
-        extensions.insert(Checked(outcome));
+    pub fn checked(&self, extensions: &mut http::Extensions, outcome: Option<ZitadelAuthError>) {
+        extensions.insert(Checked {
+            outcome,
+            owner: self.identity(),
+        });
+    }
+
+    /// Tells the sessions of one application from those of another.
+    pub(crate) fn identity(&self) -> usize {
+        Arc::as_ptr(&self.source).cast::<()>() as usize
     }
 
     /// True for the login routes, which must work without a usable session.
@@ -406,6 +420,17 @@ impl ZitadelSessions {
     /// The session of [`Self::open`], for a framework wrapper. A session that a refused
     /// renewal ended is none, with the cookies that clear it.
     pub async fn fresh(
+        &self,
+        parts: &Parts,
+    ) -> Result<(Option<ZitadelRenewedSession>, Vec<HeaderValue>)> {
+        let (mut renewed, cleared) = self.opened(parts).await?;
+        if let Some(found) = &mut renewed {
+            found.session.owner = self.identity();
+        }
+        Ok((renewed, cleared))
+    }
+
+    async fn opened(
         &self,
         parts: &Parts,
     ) -> Result<(Option<ZitadelRenewedSession>, Vec<HeaderValue>)> {

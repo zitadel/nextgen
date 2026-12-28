@@ -55,6 +55,7 @@ type ZitadelUserSession struct {
 	CreatedAt        time.Time
 	LastUsed         time.Time
 
+	owner       *ZitadelSessions
 	stored      bool
 	chunks      int
 	unavailable error
@@ -316,6 +317,11 @@ func (s *ZitadelSessions) Hosted() bool {
 // expire, and slides its idle limit. It returns the cookies to set. A temporary
 // failure keeps the session.
 func (s *ZitadelSessions) Fresh(r *http.Request) (session ZitadelUserSession, found bool, cookies []*http.Cookie, err error) {
+	defer func() {
+		if found {
+			session.owner = s
+		}
+	}()
 	// The hosted session needs no renewal. An error means that nothing was
 	// decided, and a cookie to clear comes without a session.
 	if p, ok := s.source.(prober); ok {

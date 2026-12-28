@@ -327,6 +327,29 @@ mod assertion_and_revoke {
         assert_ne!(source.token().await.unwrap().reveal(), "");
     }
 
+    #[tokio::test]
+    async fn an_assertion_token_belongs_to_its_signer_and_scopes() {
+        let app = App::new();
+        let robot: ZitadelUserId = "robot".parse().unwrap();
+        let first = app
+            .auth
+            .assertion_tokens(&robot, ec_signer(), Vec::new(), Vec::new());
+        let other = app
+            .auth
+            .assertion_tokens(&robot, ec_signer(), Vec::new(), Vec::new());
+        let scoped = app.auth.assertion_tokens(
+            &robot,
+            ec_signer(),
+            vec!["openid".parse().unwrap()],
+            Vec::new(),
+        );
+
+        let token = first.token().await.unwrap();
+
+        assert_ne!(other.token().await.unwrap().reveal(), token.reveal());
+        assert_ne!(scoped.token().await.unwrap().reveal(), token.reveal());
+    }
+
     /// A user ID is never empty, and the grant refuses an empty subject.
     #[tokio::test]
     async fn an_empty_subject_is_refused() {

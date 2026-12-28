@@ -1,5 +1,6 @@
 import {
   bearerToken,
+  openSession,
   refuse,
   wrap,
   type ZitadelGuard,
@@ -9,6 +10,7 @@ import {
 import { ZitadelChallenge } from "../../src/failure/failure.ts";
 import { ZitadelRejectGuard } from "../../src/guard/guards.ts";
 import { ZitadelAuth } from "../../src/auth.ts";
+import { ZitadelSessions } from "../../src/session/session.ts";
 import { ZitadelFakeIssuer } from "../../src/testkit/issuer.ts";
 
 const url = "https://app.example.com/";
@@ -143,5 +145,29 @@ describe("ACookieOfTheHandlerWinsByName", () => {
     const answer = new Response(null, { headers: { "set-cookie": "a=; Max-Age=0" } });
     const response = withSessionCookies(answer, ["a=renewed; Path=/", "b=1; Path=/"]);
     expect(response.headers.getSetCookie()).toEqual(["a=; Max-Age=0", "b=1; Path=/"]);
+  });
+});
+
+describe("ASessionIsOpenedOnceForEachInstance", () => {
+  it("does not give one instance the session that another opened", async () => {
+    const loads = [0, 0];
+    const [first, second] = loads.map(
+      (_, at) =>
+        new ZitadelSessions({
+          source: {
+            load: async () => {
+              loads[at] = (loads[at] ?? 0) + 1;
+              return undefined;
+            },
+            save: async () => [],
+            end: async () => [],
+          },
+        }),
+    ) as [ZitadelSessions, ZitadelSessions];
+    const request = new Request(url);
+    for (const sessions of [first, second, first]) {
+      await openSession(sessions, request);
+    }
+    expect(loads).toEqual([1, 1]);
   });
 });

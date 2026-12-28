@@ -15,6 +15,7 @@ use Zitadel\Auth\Grant\ZitadelRefreshGrant;
 use Zitadel\Auth\Grant\ZitadelTokenRenewer;
 use Zitadel\Auth\Grant\ZitadelTokenSet;
 use Zitadel\Auth\Identifier\ZitadelTeamId;
+use Zitadel\Auth\Internal\SessionOwner;
 use Zitadel\Auth\Internal\Telemetry;
 use Zitadel\Auth\Login\ZitadelLogin;
 use Zitadel\Auth\Telemetry\ZitadelAttributes;
@@ -106,15 +107,25 @@ final readonly class ZitadelSessions
      */
     public function fresh(ServerRequestInterface $request): array
     {
+        $found = $this->opened($request);
+        if ($found[0] !== null) {
+            SessionOwner::keep($found[0], $this);
+        }
+
+        return $found;
+    }
+
+    /** @return array{?ZitadelUserSession, list<ZitadelCookie>} */
+    private function opened(ServerRequestInterface $request): array
+    {
         if ($this->source instanceof ZitadelHostedSession) {
-            $checked = $request->getAttribute(self::CHECKED);
+            $mark = $request->getAttribute(self::CHECKED);
+            $checked = is_array($mark) && ($mark[0] ?? null) === $this ? ($mark[1] ?? null) : null;
             if ($checked instanceof ZitadelTemporaryException) {
                 throw $checked;
             }
             if ($checked === true) {
-                $found = $request->getAttribute(ZitadelUserSession::class);
-
-                return [$found instanceof ZitadelUserSession ? $found : null, []];
+                return [SessionOwner::held($request, $this), []];
             }
 
             return $this->source->probe($request);

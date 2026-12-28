@@ -46,7 +46,7 @@ func (m *ZitadelSessionMiddleware) Handler(next http.Handler) http.Handler {
 		}
 		routes.SetSessionCookies(w, cookies)
 		if hosted {
-			r = r.WithContext(requestctx.WithChecked(r.Context(), err))
+			r = r.WithContext(requestctx.WithChecked(r.Context(), m.sessions, err))
 		}
 		if found {
 			// In the minute after expiry another server can still be renewing.

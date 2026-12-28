@@ -132,13 +132,13 @@ export function refusal(error: unknown, problemDetails = false): ZitadelRefuse {
   return refuse(status, error.code, { problemDetails, cause: error });
 }
 
-const opened = new WeakMap<Request, ZitadelOpenedSession>();
+const opened = new WeakMap<Request, Map<ZitadelSessions, ZitadelOpenedSession>>();
 
 // A hosted session that could not be checked is asked for once per request.
-const undecided = new WeakMap<Request, unknown>();
+const undecided = new WeakMap<Request, Map<ZitadelSessions, unknown>>();
 
 /**
- * Loads the session of a request once. The cookies that a renewal produced are
+ * Loads the session of a request once for each `sessions`. The cookies that a renewal produced are
  * written by {@link wrap} or the session middleware.
  *
  * @example
@@ -150,20 +150,20 @@ export async function openSession(
   sessions: ZitadelSessions,
   request: Request,
 ): Promise<ZitadelOpenedSession> {
-  let found = opened.get(request);
+  let found = opened.get(request)?.get(sessions);
   if (found === undefined) {
-    if (undecided.has(request)) {
-      throw undecided.get(request);
+    if (undecided.get(request)?.has(sessions) === true) {
+      throw undecided.get(request)?.get(sessions);
     }
     try {
       found = await sessions.open(request, { signal: request.signal });
     } catch (error) {
       if (sessions.hosted !== undefined && ZitadelAuthError.is(error, "server_unavailable")) {
-        undecided.set(request, error);
+        undecided.set(request, (undecided.get(request) ?? new Map()).set(sessions, error));
       }
       throw error;
     }
-    opened.set(request, found);
+    opened.set(request, (opened.get(request) ?? new Map()).set(sessions, found));
   }
   return found;
 }
@@ -177,7 +177,10 @@ export async function openSession(
  * ```
  */
 export function sessionCookies(request: Request): readonly string[] {
-  return secured(request, opened.get(request)?.cookies ?? []);
+  return secured(
+    request,
+    [...(opened.get(request)?.values() ?? [])].flatMap((one) => one.cookies),
+  );
 }
 
 function cookieNameOf(cookie: string): string {
