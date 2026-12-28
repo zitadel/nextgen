@@ -13,7 +13,14 @@ private func zitadelRequest(_ request: Request, bodyLimit: Int) async throws -> 
     let scheme = request.application.http.server.configuration.tlsConfiguration == nil ? "http" : "https"
     return ZitadelHttpRequest(
         method: request.method.rawValue, url: "\(scheme)://\(host)\(request.url.string)", headers: headers,
-        body: body.map { Data($0.readableBytesView) } ?? Data())
+        body: body.map { Data($0.readableBytesView) } ?? Data(), peerAddress: peer(request))
+}
+
+// `remoteAddress` is the socket: `peerAddress` of Vapor believes forwarded headers.
+private func peer(_ request: Request) -> String? {
+    guard let address = request.remoteAddress?.ipAddress else { return nil }
+    // A dual-stack listener names an IPv4 peer in its IPv6 form.
+    return address.hasPrefix("::ffff:") && address.contains(".") ? String(address.dropFirst(7)) : address
 }
 
 private func vaporResponse(_ response: ZitadelHttpResponse) -> Response {

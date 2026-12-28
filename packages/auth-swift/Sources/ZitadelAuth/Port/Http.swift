@@ -50,10 +50,12 @@ public struct ZitadelHttpRequest: Sendable {
     /// The IP address to connect to instead of looking up the host again.
     public var pinnedAddress: String?
     public var timeout: TimeInterval
+    /// The address that the server saw the request come from, when it knows it.
+    public var peerAddress: String?
 
     public init(
         method: String = "GET", url: String, headers: ZitadelHeaders = ZitadelHeaders(), body: Data = Data(),
-        pinnedAddress: String? = nil, timeout: TimeInterval = 10
+        pinnedAddress: String? = nil, timeout: TimeInterval = 10, peerAddress: String? = nil
     ) {
         self.method = method
         self.url = url
@@ -61,6 +63,7 @@ public struct ZitadelHttpRequest: Sendable {
         self.body = body
         self.pinnedAddress = pinnedAddress
         self.timeout = timeout
+        self.peerAddress = peerAddress
     }
 
     public var address: ZitadelURL? { ZitadelURL(url) }
