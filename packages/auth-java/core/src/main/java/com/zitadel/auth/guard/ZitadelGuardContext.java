@@ -46,7 +46,22 @@ public final class ZitadelGuardContext {
         return checked;
     }
 
-    /** Whether a guard approved a caller of this request. */
+    /**
+     * Approves the caller that a session names. It is false for another caller than the request already has. A
+     * session without a principal names its caller by the user.
+     */
+    public boolean claim(ZitadelPrincipal found, ZitadelUserSession of) {
+        if (approved == null) {
+            approved = found;
+            return true;
+        }
+        if (found != null) {
+            return ZitadelChained.sameCaller(approved, found);
+        }
+        return of == null || approved.id().equals(of.userId());
+    }
+
+    /** Whether a guard or a session approved a caller of this request. */
     public boolean approved() {
         return approved != null;
     }

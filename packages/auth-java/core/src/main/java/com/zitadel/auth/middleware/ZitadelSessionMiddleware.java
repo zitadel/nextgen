@@ -90,6 +90,7 @@ public final class ZitadelSessionMiddleware {
         } catch (RuntimeException e) {
             // A session without a usable principal is still a session.
         }
+        context.claim(principal, session);
         return new Opened(null, principal, session, context, context.cookies(request));
     }
 

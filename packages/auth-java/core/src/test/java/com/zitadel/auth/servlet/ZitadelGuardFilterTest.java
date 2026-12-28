@@ -232,8 +232,73 @@ class ZitadelGuardFilterTest {
     }
 
     @Test
-    void keepsTheCheckedCallerBehindTheSessionMiddleware() throws Exception {
-        assertEquals("bob false", behindTheSessionFilter(true, true));
+    void refusesASessionOfAnotherUserBehindAResourceGuard() throws Exception {
+        assertNull(behindTheSessionFilter(true, true));
+    }
+
+    @Test
+    void refusesASessionOfAnotherUserBehindTheGuardsOfTwoInstances() throws Exception {
+        var fixture = new TwoInstances();
+        assertEquals(List.of(403), fixture.run(fixture.resource(fixture.first), fixture.resource(fixture.second),
+                new ZitadelServletFilter(fixture.first)));
+    }
+
+    @Test
+    void doesNotExposeTheFirstSessionToAnotherInstanceBehindAllGuards() throws Exception {
+        var fixture = new TwoInstances();
+        fixture.headers.remove("authorization");
+        var all = new com.zitadel.auth.guard.ZitadelAllGuards(fixture.second.guards().signedOut("/home"),
+                fixture.first.guards().login());
+        assertEquals(List.of(), fixture.run(new ZitadelGuardFilter(all), new ZitadelServletFilter(fixture.second)));
+        assertEquals("none false", fixture.seen.get());
+    }
+
+    @Test
+    void refusesATokenOfAnotherUserBehindTheSessionMiddlewareOfAnotherInstance() throws Exception {
+        var fixture = new TwoInstances();
+        assertEquals(List.of(403), fixture.run(new ZitadelGuardFilter(fixture.first.guards().login()),
+                new ZitadelServletFilter(fixture.second), fixture.resource(fixture.second)));
+    }
+
+    private static final class TwoInstances {
+        private final com.zitadel.auth.auth.ZitadelAuth first;
+        private final com.zitadel.auth.auth.ZitadelAuth second;
+        private final java.util.HashMap<String, String> headers = new java.util.HashMap<>();
+        private final AtomicReference<String> seen = new AtomicReference<>();
+
+        TwoInstances() throws Exception {
+            var clock = new com.zitadel.auth.testkit.ZitadelFixedClock(1_800_000_000L);
+            var issuer = new com.zitadel.auth.testkit.ZitadelFakeIssuer("https://issuer.example.com", clock);
+            first = auth(issuer, clock, com.zitadel.auth.testkit.ZitadelFakeUser.TEST_SECRET);
+            second = auth(issuer, clock, "z".repeat(32));
+            headers.put("cookie", com.zitadel.auth.testkit.ZitadelFakeUser.named("ada")
+                    .request("GET", "/", clock).header("cookie"));
+            headers.put("authorization", "Bearer " + issuer.token(
+                    com.zitadel.auth.testkit.ZitadelFakeUser.named("bob"), "https://app.example.com"));
+        }
+
+        ZitadelGuardFilter resource(com.zitadel.auth.auth.ZitadelAuth of) {
+            return new ZitadelGuardFilter(of.resource(
+                    com.zitadel.auth.identifier.ZitadelResourceUrl.of("https://app.example.com")).guard());
+        }
+
+        List<Object> run(jakarta.servlet.Filter... filters) throws Exception {
+            var status = new java.util.ArrayList<Object>();
+            chain(filters, 0).doFilter(page(new java.util.HashMap<>(), headers), answer(status));
+            return status;
+        }
+
+        private FilterChain chain(jakarta.servlet.Filter[] filters, int at) {
+            return (request, response) -> {
+                if (at == filters.length) {
+                    seen.set(ZitadelServletFilter.principal((HttpServletRequest) request)
+                            .map(found -> found.id().value()).orElse("none")
+                            + " " + ZitadelServletFilter.session((HttpServletRequest) request).isPresent());
+                } else {
+                    filters[at].doFilter(request, response, chain(filters, at + 1));
+                }
+            };
+        }
     }
 
     @Test

@@ -85,6 +85,10 @@ public final class ZitadelServletFilter implements Filter {
                 && shared.approved() ? shared : null;
         if (earlier == null) {
             request.setAttribute(CONTEXT, opened.context());
+        } else if (!earlier.claim(opened.principal(), opened.session())) {
+            opened.cookies().forEach(cookie -> response.addHeader("set-cookie", cookie));
+            response.setStatus(403);
+            return;
         }
         if (earlier == null || !earlier.approvedBy(own)) {
             request.setAttribute(SESSION, opened.session());
