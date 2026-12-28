@@ -25,7 +25,7 @@ internal static class GuardChain
     /// <summary>The result of the inner guard, without asking again what a combination already asked.</summary>
     public static Task<ZitadelGuardResult> CurrentAsync(IZitadelGuard first, HttpRequestMessage request, ZitadelGuardContext? context, CancellationToken cancellationToken)
     {
-        if (context?.Checked is { } done)
+        if (context?.Checked is { Owner: not null } done && done.Owner == OwnerOf(first))
         {
             if (done.Passed.TryGetValue(first, out var passed)) return Task.FromResult<ZitadelGuardResult>(passed);
             if (first is ZitadelLoginGuard) return Task.FromResult<ZitadelGuardResult>(new ZitadelProceed(done.Principal, done.Session));
@@ -34,13 +34,15 @@ internal static class GuardChain
         return first.DecideAsync(request, context, cancellationToken);
     }
 
+    public static object? OwnerOf(IZitadelGuard guard) => Authenticating(guard) is IOwnedGuard owned ? owned.Owner : null;
+
     public static bool IsPageLoad(HttpRequestMessage request) => request.Method.Method is "GET" or "HEAD";
     public static bool SamePath(string one, string other) => one.TrimEnd('/') == other.TrimEnd('/');
     public static ZitadelRefuse Loop(string field) => ZitadelRefuse.Of(500, ZitadelErrorCode.ConfigInvalid, cause: ZitadelAuthException.Config(field));
 }
 
 /// <summary>Lets signed in users pass and sends everyone else to the login.</summary>
-public sealed class ZitadelLoginGuard : IZitadelGuard
+public sealed class ZitadelLoginGuard : IZitadelGuard, IOwnedGuard
 {
     private readonly GuardParts _parts;
     internal ZitadelLoginGuard(GuardParts parts, ZitadelSignInOptions? signIn = null)
@@ -50,6 +52,7 @@ public sealed class ZitadelLoginGuard : IZitadelGuard
         _parts = signIn is null ? parts : parts with { SignIn = signIn };
     }
     public string Name => "login";
+    object? IOwnedGuard.Owner => _parts.Permissions;
 
     public async Task<ZitadelGuardResult> DecideAsync(HttpRequestMessage request, ZitadelGuardContext? context = null, CancellationToken cancellationToken = default)
     {
@@ -99,7 +102,7 @@ public sealed class ZitadelLoginGuard : IZitadelGuard
 }
 
 /// <summary>Sends signed in users away from a page for signed out users.</summary>
-public sealed class ZitadelSignedOutGuard : IZitadelGuard
+public sealed class ZitadelSignedOutGuard : IZitadelGuard, IOwnedGuard
 {
     private readonly GuardParts _parts;
     private readonly string _redirectTo;
@@ -113,6 +116,7 @@ public sealed class ZitadelSignedOutGuard : IZitadelGuard
     }
 
     public string Name => "signedout";
+    object? IOwnedGuard.Owner => _parts.Permissions;
 
     public async Task<ZitadelGuardResult> DecideAsync(HttpRequestMessage request, ZitadelGuardContext? context = null, CancellationToken cancellationToken = default)
     {
@@ -148,7 +152,7 @@ public sealed record ZitadelRejectOptions
 }
 
 /// <summary>Refuses a request without a caller, without a redirect.</summary>
-public sealed class ZitadelRejectGuard : IZitadelGuard
+public sealed class ZitadelRejectGuard : IZitadelGuard, IOwnedGuard
 {
     private readonly GuardParts _parts;
     private readonly ZitadelRejectOptions _options;
@@ -169,6 +173,7 @@ public sealed class ZitadelRejectGuard : IZitadelGuard
     }
 
     public string Name => "reject";
+    object? IOwnedGuard.Owner => _parts.Permissions;
 
     public async Task<ZitadelGuardResult> DecideAsync(HttpRequestMessage request, ZitadelGuardContext? context = null, CancellationToken cancellationToken = default)
     {
@@ -393,7 +398,7 @@ public sealed class ZitadelAllGuards : IZitadelGuard, IWrappingGuard
             session ??= proceed.Session;
             var passed = new Dictionary<IZitadelGuard, ZitadelProceed>(done?.Passed ?? new Dictionary<IZitadelGuard, ZitadelProceed>());
             if (proceed.Principal is not null) passed[GuardChain.Authenticating(guard)] = new(proceed.Principal, proceed.Session);
-            if (principal is not null) done = new(principal, session, passed);
+            if (principal is not null) done = new(principal, session, passed, done?.Owner ?? GuardChain.OwnerOf(guard));
             foreach (var (name, value) in proceed.Headers ?? new Dictionary<string, string>())
                 headers[name] = headers.TryGetValue(name, out var old) ? $"{old}, {value}" : value;
         }
