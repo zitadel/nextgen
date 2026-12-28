@@ -138,7 +138,9 @@ class ZitadelMcpClient:
         self._app_servers = frozenset(map(_server_origin, options.app_client_servers))
         # Without secrets the values are sealed with a key of this process, so a store
         # that outlives it, or that other processes read, could not be opened again.
-        shared = options.store is not None and type(options.store) is not ZitadelMemoryTokenStore
+        shared = options.store is not None and not isinstance(
+            options.store, ZitadelMemoryTokenStore
+        )
         if shared and not auth.config.secrets:
             raise config_invalid("secrets")
         if options.store is None:
