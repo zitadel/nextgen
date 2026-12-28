@@ -126,6 +126,6 @@ The client refuses private network addresses. The `allowedPrivateHosts` option o
 
 ## Limits
 
-Each answer of the server is buffered, so progress notifications of one call arrive with its result. The standalone event stream of a `GET` is filtered as it passes. The client reads answers in full and does not open the standalone stream.
+Each answer of the server is buffered, so progress notifications of one call arrive with its result. The standalone event stream of a `GET` is filtered as it passes. The client reads answers in full, and the standalone stream of the server as it comes. A `ZitadelHttp` of your own opens that stream only if it implements `stream`.
 
 See [example](../examples/mcp).
