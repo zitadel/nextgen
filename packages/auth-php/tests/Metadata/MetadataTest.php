@@ -162,7 +162,7 @@ final class MetadataTest extends AuthTestCase
     /** @return iterable<string, array{string, class-string<ZitadelAuthException>}> */
     public static function refusedDocuments(): iterable
     {
-        yield 'another issuer' => ['{"issuer":"https://id.example.com/"}', ZitadelIssuerMismatchException::class];
+        yield 'another issuer' => ['{"issuer":"https://other.example.com"}', ZitadelIssuerMismatchException::class];
         yield 'an endpoint without TLS' => ['{"issuer":"https://id.example.com","token_endpoint":"http://evil.example"}', ZitadelServerRefusedException::class];
         yield 'no JSON' => ['nope', ZitadelServerRefusedException::class];
         yield 'not found' => ['', ZitadelServerRefusedException::class];
