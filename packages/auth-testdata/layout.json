@@ -1,11 +1,12 @@
 {
   "description": "One layout and one list of tests for the four auth libraries. Each module has the same source files, and each source file has one mirrored test file with the same test cases. parity.test.mjs checks this.",
   "testNames": "A test name is compared without its prefix (Test in Go), lower case, letters and digits only. So AClientThatLogsIn equals a_client_that_logs_in.",
-  "groups": "A name in modules is a group of separate test cases, never one case that holds them all. Go: func TestName with t.Run. Rust: fn name, or mod name with its test fns. Node: a top level describe('Name') with one it or it.each row per case. PHP: method testName, with data provider rows.",
+  "groups": "A name in modules is a group of separate test cases, never one case that holds them all. Go: func TestName with t.Run. Rust: fn name, or mod name with its test fns. Node: a top level describe('Name') with one it or it.each row per case. PHP: method testName, with data provider rows. .NET: method TestName, or a public class TestName nested in the test class.",
   "naming": {
     "go": "<module>/<file>.go, test <module>/<file>_test.go; the module auth is the root folder.",
     "rust": "<module>/mod.rs and <module>/<file>.rs; test <module>/<file>_test.rs, declared with #[cfg(test)] #[path = \"<file>_test.rs\"].",
     "node": "src/<module>/<file>.ts, test test/<module>/<file>.test.ts.",
+    "dotnet": "src/Zitadel.Auth*/<Module>/<File>.cs, test tests/Zitadel.Auth.Tests/<Module>/<File>Test.cs; PascalCase for the snake case of the layout.",
     "php": "src/<Module>/ keeps one class per file; test tests/<Module>/<Name>Test.php. The module folder and the test case names must match, not the file names."
   },
   "modules": {
@@ -543,6 +544,7 @@
     "mcp_gate.json#uris.templates": "Templates that the test registers before it runs uris.cases."
   },
   "vectorExceptions": {
+    "dotnet": {},
     "go": {},
     "rust": {},
     "php": {},
@@ -557,6 +559,21 @@
     "python"
   ],
   "exceptions": {
+    "dotnet": {
+      "**/GlobalUsings.cs": "Global using directives, a C# convention.",
+      "**/InternalsVisible.cs": "Gives the other assemblies and the tests the internal names, a .NET convention.",
+      "src/Zitadel.Auth.AspNetCore/": "The ASP.NET Core adapter, its own package.",
+      "src/Zitadel.Auth.AspNetCore.Mcp/": "The ASP.NET Core adapter of the MCP endpoint, its own package.",
+      "tests/Zitadel.Auth.Tests/AspNetCore/": "Tests of the ASP.NET Core adapters.",
+      "src/Zitadel.Auth/Jose/Base64Url.cs": "Helpers that are not public.",
+      "src/Zitadel.Auth.Mcp/Client/AddressResolver.cs": "Address rules of the MCP client, which Node keeps in node/.",
+      "src/Zitadel.Auth.Mcp/Policy/Addresses.cs": "Helpers that are not public.",
+      "src/Zitadel.Auth/Login/Loopback.cs": "Command line login, which Node keeps in node/.",
+      "tests/Zitadel.Auth.Tests/ParityTest.cs": "Compares the public names with parity.json, with no source file.",
+      "tests/Zitadel.Auth.Tests/Support.cs": "Shared test helpers.",
+      "tests/Zitadel.Auth.Tests/Vectors.cs": "Reads and records the shared vectors.",
+      "tests/Zitadel.Auth.Tests/Policy/FakeMcpServer.cs": "MCP server that the tests run against."
+    },
     "go": {
       "**/doc.go": "Package documentation, a Go convention.",
       "**/export_test.go": "Gives the tests of a package its private names, a Go convention.",
@@ -615,6 +632,7 @@
     }
   },
   "missingModules": {
+    "dotnet": {},
     "rust": {
       "client/testkit": "Rust has the MCP contracts in testkit."
     },
@@ -624,6 +642,7 @@
     "python": {}
   },
   "testExceptions": {
+    "dotnet": {},
     "go": {},
     "rust": {
       "testkit/issuer#TheFakeLoginRedirectsOnlyToSafeAddresses": "The fake issuer of Rust only returns the query of the answer, so it redirects nowhere."
