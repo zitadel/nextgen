@@ -21,13 +21,8 @@ impl ZitadelReplayGuard {
     }
 
     /// True when the ID was used before. It does not record a use.
-    /// Gives a value back. The cache has no delete, so the entry gets a short life.
-    pub(crate) async fn release(&self, kind: &str, value: &str) {
-        let key = Self::key(kind, value);
-        let life = Duration::from_secs(1);
-        if let Err(error) = self.cache.put(&key, bytes::Bytes::new(), life).await {
-            tracing::warn!(code = %error.code(), "a message was not released");
-        }
+    pub(crate) async fn used(&self, kind: &str, value: &str) -> Result<bool> {
+        Ok(self.cache.get(&Self::key(kind, value)).await?.is_some())
     }
 
     /// Fails with `proof_repeated` when the ID was already used within `life`.

@@ -169,9 +169,9 @@ pub(crate) fn check_receivers(
     receivers: &[(String, Arc<dyn ZitadelLogoutReceiver>)],
 ) -> Result<()> {
     let mut seen = std::collections::HashSet::new();
-    let plain = receivers
-        .iter()
-        .all(|(path, _)| !path.is_empty() && !path.contains(['{', '}']) && seen.insert(path));
+    let plain = receivers.iter().all(|(path, _)| {
+        !path.is_empty() && !path.contains(['{', '}', '?', '#']) && seen.insert(path)
+    });
     if plain {
         Ok(())
     } else {

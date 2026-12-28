@@ -414,6 +414,41 @@ mod session_middleware {
         assert_eq!(response.status(), 302);
         assert!(app.session().is_none());
     }
+
+    /// A handler that ends the session cookie itself.
+    #[derive(Clone)]
+    struct Clearing;
+
+    impl Service<http::Request<ZitadelBody>> for Clearing {
+        type Response = Response;
+        type Error = Infallible;
+        type Future = std::future::Ready<std::result::Result<Response, Infallible>>;
+        fn poll_ready(&mut self, _: &mut Context<'_>) -> Poll<std::result::Result<(), Infallible>> {
+            Poll::Ready(Ok(()))
+        }
+        fn call(&mut self, _: http::Request<ZitadelBody>) -> Self::Future {
+            let mut response = http::Response::new(ZitadelBody::empty());
+            response.headers_mut().insert(
+                http::header::SET_COOKIE,
+                http::HeaderValue::from_static("__Host-zitadel-session=mine"),
+            );
+            std::future::ready(Ok(response))
+        }
+    }
+
+    #[tokio::test]
+    async fn a_cookie_of_the_handler_wins_by_its_name() {
+        let mut app = App::new(false);
+        app.log_in().await;
+        app.clock.advance(Duration::from_secs(3590));
+        let mut service = app.auth.session_middleware().unwrap().layer(Clearing);
+        let request = app.request(Method::GET, "https://app.test/orders", String::new());
+
+        let response = service.call(request).await.unwrap();
+
+        let cookies = response.headers().get_all(http::header::SET_COOKIE);
+        assert_eq!(cookies.iter().count(), 1);
+    }
 }
 
 mod route_configuration {
@@ -432,6 +467,9 @@ mod route_configuration {
     #[tokio::test]
     async fn a_logout_of_the_own_origin_passes() {
         assert_eq!(logout_with("origin", "https://app.test").await, 303);
+        assert_eq!(logout_with("origin", "https://APP.test").await, 303);
+        // The scheme is part of the origin of the redirect address.
+        assert_eq!(logout_with("origin", "http://app.test").await, 403);
     }
 
     #[test]

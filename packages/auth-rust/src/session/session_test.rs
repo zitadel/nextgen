@@ -379,6 +379,20 @@ mod principal_and_context {
         let found = extensions.get::<ZitadelUserSession>().unwrap();
         assert_eq!(found.id.as_str(), "s1");
     }
+
+    #[test]
+    fn the_login_of_the_session_is_in_the_principal() {
+        let mut session = login();
+        session.amr = vec!["mfa".into()];
+        session.auth_time = Some(7);
+        session.actor = Some("eve".parse().unwrap());
+
+        let principal = session.principal(&ZitadelV4Dialect).unwrap();
+
+        assert_eq!(principal.claims.number("auth_time"), Some(7));
+        assert_eq!(principal.claims.strings("amr"), ["mfa"]);
+        assert_eq!(principal.actor.unwrap().as_str(), "eve");
+    }
 }
 
 #[test]

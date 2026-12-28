@@ -373,8 +373,17 @@ impl ZitadelLogin {
         names.resize(names.len() + p.steps.len(), "custom");
         tracing::Span::current()
             .record(crate::telemetry::ATTRIBUTE_AUTHORIZE_STEPS, names.join(" "));
-        for step in self.steps(&attempt, options.resources, false) {
+        let mut steps = self.steps(&attempt, options.resources, false);
+        let own = steps.split_off(steps.len() - p.steps.len());
+        for step in steps {
             request = step.prepare(request).await?;
+        }
+        let protected = request.protected();
+        for step in own {
+            request = step.prepare(request).await?;
+        }
+        if request.protected() != protected {
+            return Err(ZitadelAuthError::config_invalid("authorize_steps"));
         }
 
         Ok((request.url(), attempt))
@@ -587,9 +596,9 @@ impl ZitadelLogin {
             })
             .await?;
         let key = keys
-            .key(jwt.header("kid"), jwt.header("alg").unwrap_or_default())
+            .matching(jwt.header("kid"), jwt.header("alg").unwrap_or_default())
             .await?;
-        let claims = jwt.verify(&key, &p.algorithms)?;
+        let claims = jwt.verify_any(&key, &p.algorithms)?;
         claims.check(
             p.issuer.as_str(),
             &[p.client_id.as_str()],

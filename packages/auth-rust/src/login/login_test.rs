@@ -300,6 +300,26 @@ mod finish_refusals {
 
         assert_eq!(finish(&good).await, "ok");
     }
+
+    #[tokio::test]
+    async fn hook_fails() {
+        let app = app_with(&[], |builder| builder.login_hook(Failing));
+        let redirect = app.start(ZitadelLoginStartOptions::new()).await;
+
+        let result = app.finish(&redirect).await;
+
+        assert_eq!(code(result), "login_refused");
+    }
+
+    #[tokio::test]
+    async fn hook_changes_the_user() {
+        let app = app_with(&[], |builder| builder.login_hook(Impersonating));
+        let redirect = app.start(ZitadelLoginStartOptions::new()).await;
+
+        let result = app.finish(&redirect).await;
+
+        assert_eq!(code(result), "config_invalid");
+    }
 }
 
 struct Refusing;
@@ -341,26 +361,6 @@ impl ZitadelLoginHook for Impersonating {
 }
 
 #[tokio::test]
-async fn hook_fails() {
-    let app = app_with(&[], |builder| builder.login_hook(Failing));
-    let redirect = app.start(ZitadelLoginStartOptions::new()).await;
-
-    let result = app.finish(&redirect).await;
-
-    assert_eq!(code(result), "login_refused");
-}
-
-#[tokio::test]
-async fn hook_changes_the_user() {
-    let app = app_with(&[], |builder| builder.login_hook(Impersonating));
-    let redirect = app.start(ZitadelLoginStartOptions::new()).await;
-
-    let result = app.finish(&redirect).await;
-
-    assert_eq!(code(result), "config_invalid");
-}
-
-#[tokio::test]
 async fn assurance_refused() {
     let app = app();
     let mut assurance = ZitadelAssurance::new();
@@ -386,8 +386,29 @@ impl ZitadelAuthorizeStep for Replacing {
     }
 }
 
+struct Adding;
+
+#[async_trait]
+impl ZitadelAuthorizeStep for Adding {
+    async fn prepare(&self, request: ZitadelAuthorizeRequest) -> Result<ZitadelAuthorizeRequest> {
+        request.parameter("request", "mine")
+    }
+
+    async fn accept(&self, answer: ZitadelAuthorizeAnswer) -> Result<ZitadelAuthorizeAnswer> {
+        Ok(answer)
+    }
+}
+
 #[tokio::test]
 async fn own_step_cannot_replace_security_values() {
+    let adding = app_with(&[], |builder| builder.authorize_step(Adding));
+    let added = adding
+        .auth
+        .login()
+        .start(ZitadelLoginStartOptions::new())
+        .await;
+    assert_eq!(code(added), "config_invalid");
+
     let app = app_with(&[], |builder| builder.authorize_step(Replacing));
 
     let result = app

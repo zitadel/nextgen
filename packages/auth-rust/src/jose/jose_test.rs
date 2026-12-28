@@ -144,6 +144,20 @@ mod verify_refuses_none_and_critical {
             .unwrap();
         assert_eq!(code(ZitadelJwt::parse(&critical)), Some("token_invalid"));
     }
+
+    #[tokio::test]
+    async fn every_key_that_can_be_meant_is_tried() {
+        let signer = crate::testkit::rsa_signer();
+        let token = ZitadelJwt::sign(&signer, json!({}), &json!({"sub": "ada"}))
+            .await
+            .unwrap();
+        let jwt = ZitadelJwt::parse(&token).unwrap();
+        let other = crate::testkit::ec_signer().public_key().clone();
+        let keys = [other, signer.public_key().clone()];
+        let algorithms = ZitadelStandardAlgorithms::all();
+        assert!(jwt.verify_any(&keys, &algorithms).is_ok());
+        assert!(jwt.verify_any(&keys[..1], &algorithms).is_err());
+    }
 }
 
 fn refuses_to_parse(bad: &str) {

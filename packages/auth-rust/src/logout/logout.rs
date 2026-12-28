@@ -397,26 +397,25 @@ impl ZitadelBackChannelReceiver {
             .ok_or_else(|| ZitadelAuthError::token_invalid("jti"))?;
         let life = claims.number("exp").unwrap_or_default() + self.leeway;
         let life = life.saturating_sub(self.services.unix_now()).max(1);
-        // Taken first, so that of two deliveries at once only one is accepted. A delivery
-        // that failed gives it back, so that the server can send it again.
+        // The message counts as used only after the sessions ended, so that the server can
+        // send it again after a failure.
         let replay = ZitadelReplayGuard::new(Arc::clone(&self.services.cache));
-        replay
-            .first_use("logout", jti, Duration::from_secs(life))
-            .await?;
-        let ended = match target {
+        if replay.used("logout", jti).await? {
+            return Err(ZitadelAuthError::ProofRepeated);
+        }
+        match target {
             ZitadelLogoutTarget::User(id) => self.index.delete_by_user(&id).await,
             ZitadelLogoutTarget::ServerSession(id) => {
                 self.index.delete_by_server_session(&id).await
             }
-        };
-        if let Err(error) = ended {
-            replay.release("logout", jti).await;
-            return Err(match error {
-                ZitadelAuthError::StoreUnavailable { .. } => error,
-                other => ZitadelAuthError::store_unavailable(other),
-            });
         }
-        Ok(())
+        .map_err(|error| match error {
+            ZitadelAuthError::StoreUnavailable { .. } => error,
+            other => ZitadelAuthError::store_unavailable(other),
+        })?;
+        replay
+            .first_use("logout", jti, Duration::from_secs(life))
+            .await
     }
 }
 

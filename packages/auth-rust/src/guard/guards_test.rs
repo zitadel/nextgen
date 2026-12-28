@@ -655,6 +655,29 @@ mod built_in_guards {
         assert_eq!(proceed.principal.unwrap().id.as_str(), "ada");
         assert_eq!(proceed.session.unwrap().user_id.as_str(), "ada");
     }
+
+    #[tokio::test]
+    async fn an_expired_token_passes_no_guard() {
+        let app = App::new(false);
+        let token = crate::credential::ZitadelAccessToken::new("at");
+        let session = crate::session::ZitadelUserSession::new(
+            "s1".parse().unwrap(),
+            "ada".parse().unwrap(),
+            crate::ZitadelTokenSet::new(token, 1),
+            100,
+        );
+        let guards = app.auth.guards();
+        let all: [Arc<dyn ZitadelGuard>; 3] = [
+            guards.login().unwrap().into_shared(),
+            guards.reject().into_shared(),
+            guards.signed_out("/").unwrap().into_shared(),
+        ];
+        for guard in all {
+            let mut request = browser(&app, Method::GET);
+            request.parts.extensions.insert(session.clone());
+            assert_eq!(status(&guard.decide(request).await), 503);
+        }
+    }
 }
 
 /// A guard that passes with the session of this user, and names no caller.

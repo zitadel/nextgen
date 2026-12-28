@@ -404,7 +404,18 @@ where
                     if !proceed.cookies.is_empty() {
                         crate::proxy::private(response.headers_mut());
                     }
-                    for cookie in proceed.cookies {
+                    // A cookie that the handler wrote itself wins by its name.
+                    let name = |c: &HeaderValue| {
+                        c.as_bytes()
+                            .split(|b| *b == b'=')
+                            .next()
+                            .map(<[u8]>::to_vec)
+                    };
+                    let written = response.headers().get_all(http::header::SET_COOKIE);
+                    let written: Vec<_> = written.iter().map(name).collect();
+                    let mut cookies = proceed.cookies;
+                    cookies.retain(|c| !written.contains(&name(c)));
+                    for cookie in cookies {
                         response
                             .headers_mut()
                             .append(http::header::SET_COOKIE, secure(local, cookie));

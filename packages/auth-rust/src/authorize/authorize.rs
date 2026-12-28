@@ -128,6 +128,14 @@ impl ZitadelAuthorizeRequest {
             .map(|(_, v)| v.as_str())
     }
 
+    /// The values that own steps leave as they are, absent ones too.
+    pub(crate) fn protected(&self) -> [Vec<String>; PROTECTED.len()] {
+        PROTECTED.map(|name| {
+            let named = self.parameters.iter().filter(|(n, _)| n == name);
+            named.map(|(_, v)| v.clone()).collect()
+        })
+    }
+
     /// The address of the login page with all parameters.
     pub fn url(&self) -> Url {
         let mut url = self.endpoint.clone();

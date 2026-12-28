@@ -79,17 +79,17 @@ mod strings_and_from_round_trip {
     fn refuses_an_empty_role_in_json() {
         assert!(serde_json::from_str::<ZitadelRole>("\"\"").is_err());
     }
-}
 
-#[test]
-fn only_three_hosts_take_plain_http() {
-    for (url, ok) in [
-        ("http://localhost:1", true),
-        ("http://127.0.0.1", true),
-        ("http://[::1]", true),
-        ("http://127.0.0.2", false),
-        ("http://app.localhost", false),
-    ] {
-        assert_eq!(url.parse::<ZitadelIssuer>().is_ok(), ok, "{url}");
+    #[test]
+    fn only_three_hosts_take_plain_http() {
+        for (url, ok) in [
+            ("http://localhost:1", true),
+            ("http://127.0.0.1", true),
+            ("http://[::1]", true),
+            ("http://127.0.0.2", false),
+            ("http://app.localhost", false),
+        ] {
+            assert_eq!(url.parse::<ZitadelIssuer>().is_ok(), ok, "{url}");
+        }
     }
 }
