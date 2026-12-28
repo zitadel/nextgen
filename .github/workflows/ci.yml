@@ -272,13 +272,14 @@ jobs:
           curl -fsSL --retry 3 -o swift.tar.gz "$url"
           curl -fsSL --retry 3 -o swift.tar.gz.sig "$url.sig"
           export GNUPGHOME="$(mktemp -d)"
-          curl -fsSL --retry 3 https://swift.org/keys/all-keys.asc | gpg --batch --quiet --import
+          curl -fsSL --compressed --retry 3 -o keys.asc https://www.swift.org/keys/all-keys.asc
+          gpg --batch --quiet --import keys.asc || { file keys.asc; head -c 300 keys.asc; exit 1; }
           gpg --batch --status-fd 1 --verify swift.tar.gz.sig swift.tar.gz > status.txt || true
           grep -q "^\[GNUPG:\] VALIDSIG .*$SWIFT_SIGNING_KEY" status.txt
           if grep -q "^\[GNUPG:\] REVKEYSIG " status.txt; then exit 1; fi
           mkdir swift
           tar -xzf swift.tar.gz -C swift --strip-components=1
-          rm swift.tar.gz swift.tar.gz.sig status.txt
+          rm swift.tar.gz swift.tar.gz.sig status.txt keys.asc
 
       - name: Install Swift
         run: |
