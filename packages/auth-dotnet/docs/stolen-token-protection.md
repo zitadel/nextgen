@@ -8,14 +8,14 @@ A proof is a small signed token in the `DPoP` header. It names the method and th
 
 ### Send
 
-Give the application a key with `ZitadelAuthOptions.Dpop`. The token requests then carry proofs, and so does `ZitadelAuthorizedClient`. Keep the key as long as you keep the tokens. Servers that share a token cache need the same key.
+Give the application a key with `ZitadelAuthOptions.Dpop`. The token, introspection and revocation requests then carry proofs, and so does `ZitadelAuthorizedClient`. Keep the key as long as you keep the tokens. Servers that share a token cache need the same key.
 
 ```csharp
 var auth = new ZitadelAuth(ZitadelAuthConfig.FromEnv(), new() { Dpop = ZitadelFakes.Signer() });
 var api = new HttpClient(new ZitadelAuthorizedClient(auth.Tokens.Service()));
 ```
 
-`ZitadelFakes.Signer` makes a new key at each start: use your own `IZitadelSigner` in production. A DPoP key is ES256. For Ed25519 keys, add [EdDSA](../README.md#eddsa). The server must answer with `token_type` `DPoP`. When a server asks for a nonce, the request is sent once more. A session of the hosted login and the MCP client do not send proofs.
+`ZitadelFakes.Signer` makes a new key at each start: use your own `IZitadelSigner` in production. A DPoP key is ES256. For Ed25519 keys, add [EdDSA](../README.md#eddsa). For token requests, the server must list the algorithm in `dpop_signing_alg_values_supported`, and it must answer with `token_type` `DPoP`. Introspection and revocation do not need the list. When a server asks for a nonce, the request is sent once more. A session of the hosted login and the MCP client do not send proofs.
 
 ### Check
 
