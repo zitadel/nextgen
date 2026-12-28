@@ -5,8 +5,6 @@
   <artifactId>auth</artifactId>
   <name>ZITADEL Auth</name>
   <dependencies>
-    <!-- Only the packages com.zitadel.auth.policy and com.zitadel.auth.client need the MCP SDK. -->
-    <dependency><groupId>io.modelcontextprotocol.sdk</groupId><artifactId>mcp</artifactId><version>${mcp.version}</version><optional>true</optional></dependency>
     <dependency><groupId>org.junit.jupiter</groupId><artifactId>junit-jupiter</artifactId><version>${junit.version}</version><scope>test</scope></dependency>
   </dependencies>
   <build><plugins>

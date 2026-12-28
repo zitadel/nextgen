@@ -1,0 +1,81 @@
+package com.zitadel.auth.servlet;
+
+import com.zitadel.auth.auth.ZitadelAuth;
+import com.zitadel.auth.dialect.ZitadelPrincipal;
+import com.zitadel.auth.middleware.ZitadelRouteHandler;
+import com.zitadel.auth.middleware.ZitadelSessionMiddleware;
+import com.zitadel.auth.port.ZitadelHttpRequest;
+import com.zitadel.auth.session.ZitadelUserSession;
+import jakarta.servlet.Filter;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.ServletRequest;
+import jakarta.servlet.ServletResponse;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import java.util.Optional;
+
+/**
+ * Answers the login and logout routes and the hosted proxy, and opens the session of every other request. It
+ * refuses nobody who is signed out: protect a page with a guard of {@link ZitadelAuth#guards()}.
+ */
+public final class ZitadelServletFilter implements Filter {
+    private static final String SESSION = "com.zitadel.auth.session";
+    private static final String PRINCIPAL = "com.zitadel.auth.principal";
+    private static final int ROUTE_BODY = 1024 * 1024;
+
+    private final ZitadelRouteHandler routes;
+    private final ZitadelSessionMiddleware middleware;
+
+    public ZitadelServletFilter(ZitadelAuth auth) {
+        this.routes = auth.routes();
+        this.middleware = auth.middleware();
+    }
+
+    /** The session of the request, if the caller is signed in. */
+    public static Optional<ZitadelUserSession> session(HttpServletRequest request) {
+        return Optional.ofNullable((ZitadelUserSession) request.getAttribute(SESSION));
+    }
+
+    /** The signed-in caller of the request. */
+    public static Optional<ZitadelPrincipal> principal(HttpServletRequest request) {
+        return Optional.ofNullable((ZitadelPrincipal) request.getAttribute(PRINCIPAL));
+    }
+
+    @Override
+    public void doFilter(ServletRequest servletRequest, ServletResponse servletResponse, FilterChain chain)
+            throws IOException, ServletException {
+        if (!(servletRequest instanceof HttpServletRequest request)
+                || !(servletResponse instanceof HttpServletResponse response)) {
+            chain.doFilter(servletRequest, servletResponse);
+            return;
+        }
+        String path = request.getRequestURI();
+        boolean route = routes.handles(path);
+        ZitadelHttpRequest found;
+        try {
+            // Only an own route reads the body, so that the application can still read it.
+            found = ZitadelServlets.request(request, route ? ROUTE_BODY : -1);
+        } catch (IllegalArgumentException e) {
+            response.setStatus(400);
+            return;
+        }
+        if (route) {
+            ZitadelServlets.write(routes.handle(found), response);
+            return;
+        }
+        ZitadelSessionMiddleware.Opened opened = middleware.open(found);
+        if (opened.response() != null) {
+            ZitadelServlets.write(opened.response(), response);
+            return;
+        }
+        request.setAttribute(SESSION, opened.session());
+        request.setAttribute(PRINCIPAL, opened.principal());
+        if (!opened.cookies().isEmpty()) {
+            opened.cookies().forEach(cookie -> response.addHeader("set-cookie", cookie));
+            response.setHeader("cache-control", "private, no-store");
+        }
+        chain.doFilter(request, response);
+    }
+}
