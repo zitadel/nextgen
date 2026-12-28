@@ -10,20 +10,28 @@ import com.zitadel.auth.credential.ZitadelRefreshToken;
 import com.zitadel.auth.dialect.ZitadelV4Dialect;
 import com.zitadel.auth.dialect.ZitadelV5Dialect;
 import com.zitadel.auth.failure.ZitadelAuthException;
+import com.zitadel.auth.failure.ZitadelErrorCode;
 import com.zitadel.auth.grant.ZitadelTokenRenewer;
 import com.zitadel.auth.grant.ZitadelTokenSet;
 import com.zitadel.auth.identifier.ZitadelProjectId;
 import com.zitadel.auth.identifier.ZitadelResourceUrl;
 import com.zitadel.auth.port.ZitadelAddOutcome;
 import com.zitadel.auth.port.ZitadelCache;
+import com.zitadel.auth.port.ZitadelHttp;
+import com.zitadel.auth.port.ZitadelHttpRequest;
 import com.zitadel.auth.port.ZitadelMemoryCache;
 import com.zitadel.auth.port.ZitadelQuota;
 import com.zitadel.auth.internal.Json;
 import com.zitadel.auth.session.ZitadelUserSession;
 import com.zitadel.auth.testkit.ZitadelFakeIssuer;
 import com.zitadel.auth.testkit.ZitadelFixedClock;
+import java.io.IOException;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 class TokenTest {
     private static final String RESOURCES_AUDIENCE =
@@ -95,6 +103,50 @@ class TokenTest {
     private void answering(String access) {
         issuer.answer("/token", 200, Json.write(Map.of("access_token", access, "token_type", "Bearer", "expires_in",
                 3600, "refresh_token", "rotated")));
+    }
+
+    @Test
+    void anInterruptedWaiterLeavesTheFetchForTheOthers() throws Exception {
+        var entered = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        var requests = new AtomicInteger();
+        ZitadelHttp slow = (ZitadelHttpRequest request, java.time.Duration timeout) -> {
+            if (request.url().getPath().endsWith("/token")) {
+                requests.incrementAndGet();
+                entered.countDown();
+                try {
+                    release.await();
+                } catch (InterruptedException e) {
+                    throw new IOException(e);
+                }
+            }
+            return issuer.send(request, timeout);
+        };
+        var auth = new ZitadelAuth(ZitadelAuthConfig.builder().issuer(issuer.issuer()).clientId("app")
+                .redirectUrl("https://app.example.com/auth/callback").secrets("0123456789abcdef0123456789abcdef")
+                .lifetime(3600, 86400).build(), ZitadelAuthOptions.builder().http(slow).clock(clock).build());
+        answering(issuer.sign(Map.of("aud", "a", "jti", "1")));
+        var source = auth.tokens().service(null, ZitadelResourceUrl.of("https://api.example.com"), null, null);
+        var interrupted = new AtomicReference<RuntimeException>();
+        var first = new Thread(() -> {
+            try {
+                source.token();
+            } catch (RuntimeException e) {
+                interrupted.set(e);
+            }
+        });
+        first.start();
+        assertTrue(entered.await(5, TimeUnit.SECONDS));
+        first.interrupt();
+        first.join(5_000);
+        assertEquals(ZitadelErrorCode.TRY_AGAIN, ((ZitadelAuthException) interrupted.get()).code());
+        var token = new AtomicReference<String>();
+        var second = new Thread(() -> token.set(source.token().reveal()));
+        second.start();
+        release.countDown();
+        second.join(5_000);
+        assertNotNull(token.get());
+        assertEquals(1, requests.get());
     }
 
     @Test
