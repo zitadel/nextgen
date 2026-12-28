@@ -7,7 +7,7 @@ An MCP server (Model Context Protocol, a tool server for AI agents) must know wh
 ## What you need
 
 - A ZITADEL issuer and an application for your MCP server.
-- The variables `ZITADEL_ISSUER`, `ZITADEL_CLIENT_ID` and `ZITADEL_CLIENT_SECRET`.
+- The variable `ZITADEL_ISSUER`. `ZITADEL_CLIENT_ID` and `ZITADEL_CLIENT_SECRET` are needed only for the calls that log in or use the client, such as a token for another server. A server that only checks tokens needs no client ID.
 - The public address of the MCP endpoint. It must use HTTPS, except on `localhost`.
 - The packages `@zitadel/auth` and `@modelcontextprotocol/server`.
 
@@ -60,6 +60,10 @@ Put `create(...)` in the `_meta` of a tool, prompt or resource. A rule has `publ
 - `public` needs no token, and it stands alone.
 
 The endpoint option `scopes` lists scopes that every call with a token needs.
+
+## Ask the user for consent
+
+When a call fails with `consent_required`, the error carries `consentUrl` and `consentCause`. Return `endpoint.askConsent(ctx, error)` from the tool. A client with URL mode gets the link as an elicitation; a client without it gets a text without a link. The link must be `https` on the origin of the login server or on an origin listed in `consentOrigins` of the endpoint. The library never fetches it. Retrying the call after consent works. The consent page of the login server must check that the signed-in user is the one who made the call.
 
 ## Control who sees each tool
 

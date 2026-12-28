@@ -632,7 +632,8 @@ export class ZitadelAuth {
     readonly logout: ZitadelLogout;
   } {
     if (this.#web === undefined) {
-      throw new ZitadelAuthError("config_invalid", { field: "redirectUrl" });
+      const field = this.config.clientId === undefined ? "clientId" : "redirectUrl";
+      throw new ZitadelAuthError("config_invalid", { field });
     }
     return this.#web;
   }

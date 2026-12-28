@@ -60,6 +60,21 @@ async function forget(
 }
 
 /**
+ * Waits for the work, and rejects as soon as the signal aborts. The work goes on,
+ * so other callers still get its result.
+ */
+function untilAborted<T>(work: Promise<T>, signal: AbortSignal | undefined): Promise<T> {
+  if (signal === undefined) {
+    return work;
+  }
+  return new Promise<T>((resolve, reject) => {
+    const stop = () => reject(signal.reason);
+    signal.addEventListener("abort", stop, { once: true });
+    work.then(resolve, reject).finally(() => signal.removeEventListener("abort", stop));
+  });
+}
+
+/**
  * Tokens for the application itself. The token is cached sealed, and renewed 30
  * seconds before it expires.
  *
@@ -135,7 +150,7 @@ export class ZitadelServiceTokenSource implements ZitadelTokenSource {
     this.#pending ??= this.#fetch().finally(() => {
       this.#pending = undefined;
     });
-    return this.#pending;
+    return untilAborted(this.#pending, options?.signal);
   }
 
   async #fetch(): Promise<ZitadelAccessToken> {

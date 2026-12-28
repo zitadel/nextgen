@@ -344,6 +344,32 @@ describe("ResourceVectorAudiences", () => {
   });
 });
 
+describe("AServiceTokenWaitCanBeCancelled", () => {
+  it("rejects the cancelled wait and keeps the fetch for the other callers", async () => {
+    const issuer = await ZitadelFakeIssuer.create();
+    let open: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      open = resolve;
+    });
+    const fetch: typeof globalThis.fetch = async (input, init) => {
+      if (new URL(String(input instanceof Request ? input.url : input)).pathname === "/token") {
+        await gate;
+      }
+      return issuer.fetch(input, init);
+    };
+    const auth = new ZitadelAuth(issuer.config(), { fetch, clock: issuer.clock });
+    const source = auth.tokens.service({ scopes: [ZitadelScope.from("a")] });
+    const controller = new AbortController();
+    const cancelled = source.token({ signal: controller.signal });
+    const waiting = source.token();
+    controller.abort(new Error("stop waiting"));
+    await expect(cancelled).rejects.toThrow("stop waiting");
+    open();
+    expect((await waiting).reveal()).toBeTruthy();
+    expect(issuer.requests.filter((one) => one.url.pathname === "/token")).toHaveLength(1);
+  });
+});
+
 describe("ServiceTokensAreCachedUntilTheyExpire", () => {
   it("fetches once and again shortly before expiry", async () => {
     const { issuer, auth, tokenCalls } = await setup();
