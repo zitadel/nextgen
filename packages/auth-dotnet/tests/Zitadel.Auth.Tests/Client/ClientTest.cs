@@ -5,6 +5,13 @@ namespace Zitadel.Auth.Tests;
 
 public class ClientTest
 {
+    private sealed class Unused : IZitadelTokenStore
+    {
+        public Task<string?> GetAsync(string key, CancellationToken cancellationToken = default) => Task.FromResult<string?>(null);
+        public Task PutAsync(string key, string value, TimeSpan life, CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task<string?> TakeAsync(string key, CancellationToken cancellationToken = default) => Task.FromResult<string?>(null);
+    }
+
     private static ZitadelMcpClient ClientFor(IReadOnlyList<string> listed, string server)
     {
         var issuer = new ZitadelFakeIssuer();
@@ -45,5 +52,11 @@ public class ClientTest
             Assert.Equal(("config_invalid", "appClientServers"), (error.Code, error.Field));
             Ran.Case("app_client", "refused", index);
         }
+        // A store of its own needs secrets; the memory store does not.
+        var issuer = new ZitadelFakeIssuer();
+        var open = new ZitadelAuth(issuer.Config() with { Secrets = null, RedirectUrl = null, Lifetime = null }, issuer.Options());
+        var own = Assert.Throws<ZitadelAuthException>(() => new ZitadelMcpClient(open,
+            new() { Store = new Unused(), RedirectUrl = "https://app.example.com/cb" }));
+        Assert.Equal(("config_invalid", "secrets"), (own.Code, own.Field));
     }
 }
