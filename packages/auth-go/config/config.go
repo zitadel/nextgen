@@ -254,7 +254,7 @@ func FromEnv(lookup func(string) (string, bool)) (ZitadelAuthConfig, error) {
 			continue
 		}
 		seconds, err := strconv.ParseInt(v, 10, 32)
-		if err != nil || seconds <= 0 {
+		if err != nil || seconds <= 0 || strconv.FormatInt(seconds, 10) != v {
 			return c, fail.ConfigInvalid(name)
 		}
 		*target = time.Duration(seconds) * time.Second

@@ -21,6 +21,9 @@ const (
 	DPoP   = "DPoP"
 )
 
+// token68 are the characters of a Bearer token (RFC 9110).
+const token68 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~+/="
+
 // Token reads the access token and its scheme. An empty scheme means no token.
 // Two headers, or a token in the query, are an error.
 func Token(r *http.Request) (token, scheme string, err error) {
@@ -45,7 +48,7 @@ func Token(r *http.Request) (token, scheme string, err error) {
 		return "", "", nil
 	}
 	value = strings.TrimSpace(value)
-	if value == "" || strings.ContainsAny(value, " ,") {
+	if value == "" || strings.ContainsAny(value, " ,") || scheme == Bearer && strings.Trim(value, token68) != "" {
 		return "", scheme, invalid
 	}
 	return value, scheme, nil

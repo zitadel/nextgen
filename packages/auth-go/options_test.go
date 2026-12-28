@@ -8,10 +8,13 @@ import (
 	"go.zitadel.com/auth/jose"
 	"go.zitadel.com/auth/proof"
 	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"go.zitadel.com/auth"
 	"go.zitadel.com/auth/config"
+	"go.zitadel.com/auth/credential"
+	"go.zitadel.com/auth/identifier"
 )
 
 func TestMissingPartsAreRefused(t *testing.T) {
@@ -58,5 +61,27 @@ func TestDPoPNeedsAKeyThatItCanUse(t *testing.T) {
 		if _, err := auth.New(cfg, options...); !errors.Is(err, auth.ErrConfigInvalid) {
 			t.Error(name, err)
 		}
+	}
+}
+
+func TestTheProxyOfTheApplicationSendsTheClientAddress(t *testing.T) {
+	t.Parallel()
+	sent := make(chan string, 1)
+	server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		sent <- r.Header.Get("X-Forwarded-For")
+	}))
+	t.Cleanup(server.Close)
+	secret, err := credential.NewSecret("project-secret")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err := auth.New(config.ZitadelAuthConfig{Issuer: identifier.ZitadelIssuer(server.URL), ProjectID: "abc", ProjectSecret: secret},
+		auth.WithClientAddress(func(*http.Request) string { return "198.51.100.7" }))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.Routes().ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/__nextgen/api/v1/projects/abc", nil))
+	if got := <-sent; got != "198.51.100.7" {
+		t.Fatal(got)
 	}
 }
