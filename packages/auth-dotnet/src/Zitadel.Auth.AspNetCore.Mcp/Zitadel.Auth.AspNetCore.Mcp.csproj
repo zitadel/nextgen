@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageId>Zitadel.Auth.AspNetCore.Mcp</PackageId>
+    <Description>Puts Zitadel.Auth.Mcp in front of an MCP server in ASP.NET Core.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="../Zitadel.Auth.AspNetCore/Zitadel.Auth.AspNetCore.csproj" />
+    <ProjectReference Include="../Zitadel.Auth.Mcp/Zitadel.Auth.Mcp.csproj" />
+  </ItemGroup>
+</Project>
