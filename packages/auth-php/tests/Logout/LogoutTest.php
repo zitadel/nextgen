@@ -324,7 +324,7 @@ final class LogoutTest extends AuthTestCase
             $receiver = $t->receiver();
             $failing = new ZitadelBackChannelReceiver(
                 $t->auth()->services,
-                new ZitadelKeySet(new ZitadelDiscovery($t->issuer->issuer, $t->http(), $t->cache), $t->http(), $t->cache),
+                new ZitadelKeySet(new ZitadelDiscovery($t->issuer->issuer, $t->http(), $t->cache, clock: $t->clock), $t->http(), $t->cache),
                 new class implements ZitadelSessionIndexInterface {
                     #[\Override]
                     public function deleteByUser(ZitadelUserId $id): void
@@ -370,7 +370,7 @@ final class LogoutTest extends AuthTestCase
             };
             $receiver = new ZitadelBackChannelReceiver(
                 $t->auth()->services,
-                new ZitadelKeySet(new ZitadelDiscovery($t->issuer->issuer, $t->http(), $t->cache), $t->http(), $t->cache),
+                new ZitadelKeySet(new ZitadelDiscovery($t->issuer->issuer, $t->http(), $t->cache, clock: $t->clock), $t->http(), $t->cache),
                 $index,
                 $t->issuer->issuer,
                 new ZitadelClientId(self::CLIENT),
@@ -471,7 +471,7 @@ final class LogoutTest extends AuthTestCase
     {
         $this->store = new ZitadelMemoryStore();
         $this->store->create(new ZitadelUserSessionRecord(new ZitadelSessionId('local'), new ZitadelUserId('u'), 'd', PHP_INT_MAX, new ZitadelServerSessionId('sid-1')));
-        $keys = new ZitadelKeySet(new ZitadelDiscovery($this->issuer->issuer, $this->http(), $this->cache), $this->http(), $this->cache);
+        $keys = new ZitadelKeySet(new ZitadelDiscovery($this->issuer->issuer, $this->http(), $this->cache, clock: $this->clock), $this->http(), $this->cache);
 
         return new ZitadelBackChannelReceiver($this->auth()->services, $keys, $this->store, $this->issuer->issuer, new ZitadelClientId(self::CLIENT), ZitadelStandardAlgorithms::all());
     }

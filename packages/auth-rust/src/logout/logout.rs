@@ -3,7 +3,7 @@ use crate::failure::Invalid as _;
 use crate::failure::{Result, ZitadelAuthError};
 use crate::grant::ZitadelTokenClient;
 use crate::identifier::{ZitadelClientId, ZitadelIssuer, ZitadelServerSessionId, ZitadelUserId};
-use crate::jose::{ZitadelAlgorithm, ZitadelClaims, ZitadelJwt, ZitadelKeySet};
+use crate::jose::{Keys, ZitadelAlgorithm, ZitadelClaims, ZitadelJwt};
 use crate::login::{ZitadelRedirect, return_to};
 use crate::metadata::ZitadelDiscovery;
 use crate::port::ZitadelServices;
@@ -297,7 +297,7 @@ pub(crate) struct ZitadelBackChannelReceiver {
     issuer: ZitadelIssuer,
     client_id: ZitadelClientId,
     discovery: ZitadelDiscovery,
-    keys: Arc<tokio::sync::OnceCell<ZitadelKeySet>>,
+    keys: Arc<Keys>,
     algorithms: Vec<Arc<dyn ZitadelAlgorithm>>,
     index: Arc<dyn ZitadelSessionIndex>,
     services: ZitadelServices,
@@ -313,7 +313,7 @@ impl ZitadelBackChannelReceiver {
         issuer: ZitadelIssuer,
         client_id: ZitadelClientId,
         discovery: ZitadelDiscovery,
-        keys: Arc<tokio::sync::OnceCell<ZitadelKeySet>>,
+        keys: Arc<Keys>,
         algorithms: Vec<Arc<dyn ZitadelAlgorithm>>,
         index: Arc<dyn ZitadelSessionIndex>,
         services: ZitadelServices,
@@ -335,19 +335,7 @@ impl ZitadelBackChannelReceiver {
     async fn check(&self, token: &str) -> Result<ZitadelClaims> {
         let jwt = ZitadelJwt::parse(token)?;
         jwt.accepted(&self.algorithms)?;
-        let keys = self
-            .keys
-            .get_or_try_init(|| async {
-                let url = self
-                    .discovery
-                    .metadata()
-                    .await?
-                    .jwks_uri
-                    .clone()
-                    .ok_or_else(|| ZitadelAuthError::server_refused(None, None))?;
-                Ok::<_, ZitadelAuthError>(ZitadelKeySet::remote(url, self.services.clone()))
-            })
-            .await?;
+        let keys = self.keys.get(&self.discovery, &self.services).await?;
         let key = keys
             .matching(jwt.header("kid"), jwt.header("alg").unwrap_or_default())
             .await?;

@@ -109,7 +109,7 @@ final class ZitadelAuth
     ) {
         $this->services = new ZitadelServices($http, $options->clock, $options->random, $cache, $options->locker, $options->logger);
         $hosts = [$http->uriFactory->createUri($config->issuer->value)->getHost(), ...$options->allowedPrivateHosts];
-        $this->discovery = new ZitadelDiscovery($config->issuer, $http, $cache, $hosts, $options->serverMetadata);
+        $this->discovery = new ZitadelDiscovery($config->issuer, $http, $cache, $hosts, $options->serverMetadata, $this->services->clock);
         if ($options->credential !== null && $config->clientSecret !== null) {
             throw new ZitadelConfigInvalidException('clientSecret', 'cannot be set together with a credential');
         }

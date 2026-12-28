@@ -7,6 +7,14 @@ import { boundedText } from "../metadata/metadata.ts";
 import type { ZitadelPublicKey } from "./jose.ts";
 
 /**
+ * Gives the key set of a new address the keys of the old one. They stay in use, as stale keys,
+ * until the new address has returned a usable set.
+ *
+ * @internal
+ */
+export let moveKeys: (from: ZitadelKeySet, to: ZitadelKeySet) => void;
+
+/**
  * The signing keys of one server. It caches them, reads them again after ten minutes
  * or for an unknown key ID, and asks at most once in 30 seconds.
  *
@@ -20,6 +28,12 @@ import type { ZitadelPublicKey } from "./jose.ts";
  * ```
  */
 export class ZitadelKeySet {
+  static {
+    moveKeys = (from, to) => {
+      to.#keys = from.#keys;
+    };
+  }
+
   readonly #url: string;
   readonly #services: Pick<ZitadelServices, "fetch" | "clock" | "timeoutMs"> &
     Partial<Pick<ZitadelServices, "cache">>;

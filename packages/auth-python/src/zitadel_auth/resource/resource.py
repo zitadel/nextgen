@@ -174,7 +174,7 @@ class ZitadelProtectedResource:
             request, self._address, sent.scheme, principal.claims, self._proofs
         )
         if refused is not None:
-            if refused.status == 503 and refused.cause is not None:
+            if refused.status != 401 and refused.cause is not None:
                 return refusal(refused.cause, problem)
             return rejected(refused.code, refused.name, headers, refused.cause)
 

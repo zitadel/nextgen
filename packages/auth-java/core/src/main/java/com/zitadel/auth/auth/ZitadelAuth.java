@@ -21,6 +21,7 @@ import com.zitadel.auth.identifier.ZitadelTeamId;
 import com.zitadel.auth.internal.Params;
 import com.zitadel.auth.internal.Urls;
 import com.zitadel.auth.jose.ZitadelJwt;
+import com.zitadel.auth.internal.KeyHandover;
 import com.zitadel.auth.jose.ZitadelKeySet;
 import com.zitadel.auth.jose.ZitadelPublicKey;
 import com.zitadel.auth.login.ZitadelAttemptCookie;
@@ -83,6 +84,7 @@ public final class ZitadelAuth {
     private ZitadelLogout logout;
     private ZitadelUserSessionSource source;
     private ZitadelKeySet keySet;
+    private String keySetUrl;
 
     public ZitadelAuth(ZitadelAuthConfig config) {
         this(config, ZitadelAuthOptions.none());
@@ -150,18 +152,42 @@ public final class ZitadelAuth {
         return new ZitadelDPoPSender(options.dpop(), services.clock());
     }
 
-    private synchronized Function<String, List<ZitadelPublicKey>> keys() {
+    private Function<String, List<ZitadelPublicKey>> keys() {
         if (options.signingKeys() != null) {
             return kid -> options.signingKeys();
         }
-        if (keySet == null) {
-            String url = metadata().keysUrl();
-            if (url == null) {
-                throw new ZitadelAuthException(ZitadelErrorCode.SERVER_REFUSED);
+        String url;
+        try {
+            url = metadata().keysUrl();
+        } catch (RuntimeException e) {
+            // Without metadata the keys that there are stay in use.
+            ZitadelKeySet current = currentKeys();
+            if (current == null || e instanceof ZitadelAuthException refused
+                    && refused.code() != ZitadelErrorCode.SERVER_UNAVAILABLE) {
+                throw e;
             }
-            keySet = new ZitadelKeySet(url, services);
+            return current::keys;
         }
-        return keySet::keys;
+        if (url == null) {
+            throw new ZitadelAuthException(ZitadelErrorCode.SERVER_REFUSED);
+        }
+        return keysAt(url)::keys;
+    }
+
+    private synchronized ZitadelKeySet currentKeys() {
+        return keySet;
+    }
+
+    private synchronized ZitadelKeySet keysAt(String url) {
+        if (keySet == null || !url.equals(keySetUrl)) {
+            ZitadelKeySet made = new ZitadelKeySet(url, services);
+            if (keySet != null) {
+                KeyHandover.takeOver(keySet, made);
+            }
+            keySet = made;
+            keySetUrl = url;
+        }
+        return keySet;
     }
 
     private URI resourceLoginUrl(ZitadelResourceUrl resource) {

@@ -117,8 +117,8 @@ final readonly class ZitadelProtectedResource implements ZitadelGuardInterface
         }
         [$headers, $refused] = Binding::check(Binding::public($request, $this->url), $scheme, $principal->claims, $this->proofs);
         if ($refused !== null) {
-            return $refused->status === 503
-                ? new ZitadelRefuse(503, $refused->code, headers: $headers + ['Retry-After' => '5'], previous: $refused->cause)
+            return $refused->status !== 401
+                ? new ZitadelRefuse($refused->status, $refused->code, headers: $headers + ['Retry-After' => '5'], previous: $refused->cause)
                 : $this->refuse($scheme, $refused->status, $refused->code, $refused->name, $refused->cause, $headers);
         }
         if (!in_array($principal->kind, $this->callers, true)) {

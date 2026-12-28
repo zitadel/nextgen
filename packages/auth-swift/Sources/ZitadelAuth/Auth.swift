@@ -1,12 +1,32 @@
 import Foundation
 
 private actor KeyHolder {
-    private var set: ZitadelKeySet?
+    private(set) var current: (url: String, set: ZitadelKeySet)?
 
-    func keys(_ url: String, _ services: ZitadelServices) -> ZitadelKeySet {
-        if let set { return set }
+    /// The keys that there are stay in use while the metadata cannot be read, and until a new
+    /// address has returned a usable set.
+    func follow(
+        _ metadata: @Sendable () async throws -> ZitadelServerMetadata, _ services: ZitadelServices
+    ) async throws -> ZitadelKeySet {
+        let url: String?
+        do {
+            url = try await metadata().keysURL
+        } catch {
+            let refused = (error as? ZitadelAuthError).map { $0.code != .serverUnavailable } ?? false
+            guard let current, !refused else { throw error }
+            return current.set
+        }
+        guard let url else { throw ZitadelAuthError(.serverRefused) }
+        return await keys(url, services)
+    }
+
+    private func keys(_ url: String, _ services: ZitadelServices) async -> ZitadelKeySet {
+        if let current, current.url == url { return current.set }
         let made = ZitadelKeySet(url: url, services: services)
-        set = made
+        if let old = current?.set { await made.takeOver(old) }
+        // Another call can have made the set while this one waited.
+        if let current, current.url == url { return current.set }
+        current = (url, made)
         return made
     }
 }
@@ -76,8 +96,7 @@ public final class ZitadelAuth: Sendable {
         }
         let holder = KeyHolder()
         let keySet: @Sendable () async throws -> ZitadelKeySet = {
-            guard let url = try await metadata().keysURL else { throw ZitadelAuthError(.serverRefused) }
-            return await holder.keys(url, services)
+            try await holder.follow(metadata, services)
         }
         let signingKeys = options.signingKeys
         let keySource: @Sendable () async throws -> @Sendable (String?) async throws -> [ZitadelPublicKey] = {
@@ -201,10 +220,8 @@ public final class ZitadelAuth: Sendable {
                 let holder = KeyHolder()
                 return ZitadelLocalVerifier(
                     keys: {
-                        guard let url = try await discovery.discover(other.value).keysURL else {
-                            throw ZitadelAuthError(.serverRefused)
-                        }
-                        let set = await holder.keys(url, services)
+                        let set = try await holder.follow(
+                            { try await discovery.discover(other.value) }, services)
                         return { try await set.keys($0) }
                     },
                     dialect: dialect, clock: services.clock, leewaySeconds: leeway, algorithms: algorithms)

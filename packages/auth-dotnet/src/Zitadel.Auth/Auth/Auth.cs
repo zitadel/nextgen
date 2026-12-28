@@ -7,6 +7,7 @@ public sealed class ZitadelAuth
     private readonly Permissions _permissions;
     private readonly ZitadelGuards _guards;
     private ZitadelKeySet? _keySet;
+    private readonly Held _keys = new();
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, IZitadelTokenVerifier> _named = new(StringComparer.Ordinal);
     private ZitadelLogin? _login;
     private ZitadelSessions? _sessions;
@@ -76,15 +77,39 @@ public sealed class ZitadelAuth
 
     private async Task<ZitadelKeySet> KeysAsync(CancellationToken cancellationToken)
     {
-        if (_keySet is not null) return _keySet;
-        if (Options.SigningKeys is { } given) return _keySet = ZitadelKeySet.Fixed(given);
-        var metadata = await MetadataAsync(cancellationToken).ConfigureAwait(false);
-        Interlocked.CompareExchange(ref _keySet, KeySetOf(metadata), null);
-        return _keySet;
+        if (Options.SigningKeys is { } given) return _keySet ??= ZitadelKeySet.Fixed(given);
+        return await FollowAsync(_keys, MetadataAsync, cancellationToken).ConfigureAwait(false);
     }
 
-    private ZitadelKeySet KeySetOf(ZitadelServerMetadata metadata) =>
-        new(metadata.KeysUrl ?? throw new ZitadelAuthException(ZitadelErrorCode.ServerRefused), Services);
+    private sealed class Held
+    {
+        public ZitadelKeySet? Set;
+    }
+
+    // The keys that there are stay in use while the metadata cannot be read, and until a new
+    // address has returned a usable set.
+    private async Task<ZitadelKeySet> FollowAsync(Held held,
+        Func<CancellationToken, Task<ZitadelServerMetadata>> source, CancellationToken cancellationToken)
+    {
+        var current = held.Set;
+        ZitadelServerMetadata metadata;
+        try
+        {
+            metadata = await source(cancellationToken).ConfigureAwait(false);
+        }
+        // Without metadata the keys that there are stay in use.
+        catch (Exception cause) when (current is not null && !cancellationToken.IsCancellationRequested
+            && (cause is not ZitadelAuthException refused || refused.Code == ZitadelErrorCode.ServerUnavailable))
+        {
+            return current;
+        }
+        var url = metadata.KeysUrl ?? throw new ZitadelAuthException(ZitadelErrorCode.ServerRefused);
+        if (current?.Url == url) return current;
+        var made = new ZitadelKeySet(url, Services);
+        if (current is not null) made.TakeOver(current);
+        Interlocked.CompareExchange(ref held.Set, made, current);
+        return held.Set!;
+    }
 
     // Another issuer has its own keys, and never gets the credential of this application.
     private IZitadelTokenVerifier VerifierFor(ZitadelIssuer? issuer)
@@ -93,9 +118,9 @@ public sealed class ZitadelAuth
             return TokenVerifier;
         return _named.GetOrAdd(other.Value, name =>
         {
-            ZitadelKeySet? set = null;
-            return new ZitadelLocalVerifier(async cancellationToken =>
-                set ??= KeySetOf(await _discovery.DiscoverAsync(name, cancellationToken).ConfigureAwait(false)),
+            var held = new Held();
+            return new ZitadelLocalVerifier(cancellationToken =>
+                FollowAsync(held, token => _discovery.DiscoverAsync(name, token), cancellationToken),
                 Dialect, Services.Clock, Config.Leeway, Options.Algorithms);
         });
     }

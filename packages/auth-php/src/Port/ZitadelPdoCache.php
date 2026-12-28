@@ -11,10 +11,13 @@ use Zitadel\Auth\Internal\SystemClock;
 
 /**
  * A cache in one database table, which several servers share. `addIfAbsent` is atomic, because it
- * is an insert on the primary key. Create the table once:
+ * is an insert on the primary key. `addWithinLimit` is one transaction, which first locks one row
+ * of the owner and writes a new value into it, so that every database counts it as changed. Create
+ * the table once:
  *
- *     CREATE TABLE zitadel_cache (cache_key VARCHAR(255) PRIMARY KEY, value TEXT NOT NULL, expires_at BIGINT NOT NULL)
+ *     CREATE TABLE zitadel_cache (cache_key VARCHAR(255) PRIMARY KEY, value TEXT NOT NULL, expires_at BIGINT NOT NULL, owner VARCHAR(255))
  *     CREATE INDEX zitadel_cache_expires_at ON zitadel_cache (expires_at)
+ *     CREATE INDEX zitadel_cache_owner ON zitadel_cache (owner, expires_at)
  *
  * Delete old rows now and then: `DELETE FROM zitadel_cache WHERE expires_at <= <now>`. With an
  * index on `expires_at`, this reads only the old rows.
@@ -60,10 +63,65 @@ final readonly class ZitadelPdoCache implements ZitadelCacheInterface
         return $this->insert($key, '', $this->now() + $lifeSeconds);
     }
 
-    private function insert(string $key, string $value, int $expires): bool
+    #[\Override]
+    public function addWithinLimit(string $key, int $lifeSeconds, ZitadelQuota $quota): ZitadelAddOutcome
+    {
+        $expires = $this->now() + $lifeSeconds;
+        for ($turn = 0; $turn < 3; $turn++) {
+            $outcome = $this->locked($key, $expires, $quota);
+            if ($outcome !== null) {
+                return $outcome;
+            }
+            $this->insert($quota->owner, '', $expires);
+        }
+        throw new ZitadelStoreUnavailableException('The cache cannot be used.');
+    }
+
+    /**
+     * Null when the lock row of the owner is not there. The row is added outside of this
+     * transaction, because a refused insert ends a transaction on some databases.
+     */
+    private function locked(string $key, int $expires, ZitadelQuota $quota): ?ZitadelAddOutcome
     {
         try {
-            $this->run('INSERT INTO %s (cache_key, value, expires_at) VALUES (?, ?, ?)', [$key, $value, $expires]);
+            $this->pdo->beginTransaction();
+            try {
+                $lock = $this->run('UPDATE %s SET value = ?, expires_at = ? WHERE cache_key = ?', [bin2hex(random_bytes(8)), $expires, $quota->owner]);
+                $outcome = $lock->rowCount() === 0 ? null : $this->count($key, $expires, $quota);
+                if ($outcome === ZitadelAddOutcome::Added) {
+                    $this->pdo->commit();
+                }
+
+                return $outcome;
+            } finally {
+                if ($this->pdo->inTransaction()) {
+                    $this->pdo->rollBack();
+                }
+            }
+        } catch (\PDOException $e) {
+            throw new ZitadelStoreUnavailableException('The cache cannot be used.', $e);
+        }
+    }
+
+    private function count(string $key, int $expires, ZitadelQuota $quota): ZitadelAddOutcome
+    {
+        if ($this->get($key) !== null) {
+            return ZitadelAddOutcome::Present;
+        }
+        $this->run('DELETE FROM %s WHERE owner = ? AND expires_at <= ?', [$quota->owner, $this->now()]);
+        $this->run('DELETE FROM %s WHERE cache_key = ? AND expires_at <= ?', [$key, $this->now()]);
+        $held = $this->run('SELECT COUNT(*) FROM %s WHERE owner = ? AND expires_at > ?', [$quota->owner, $this->now()])->fetchColumn();
+        if ((int) $held >= $quota->limit) {
+            return ZitadelAddOutcome::OverLimit;
+        }
+
+        return $this->insert($key, '', $expires, $quota->owner) ? ZitadelAddOutcome::Added : ZitadelAddOutcome::Present;
+    }
+
+    private function insert(string $key, string $value, int $expires, ?string $owner = null): bool
+    {
+        try {
+            $this->run('INSERT INTO %s (cache_key, value, expires_at, owner) VALUES (?, ?, ?, ?)', [$key, $value, $expires, $owner]);
         } catch (ZitadelStoreUnavailableException $e) {
             $previous = $e->getPrevious();
             // Class 23 is a broken constraint: the row is already there.
@@ -76,7 +134,7 @@ final readonly class ZitadelPdoCache implements ZitadelCacheInterface
         return true;
     }
 
-    /** @param list<string|int> $values */
+    /** @param list<string|int|null> $values */
     private function run(string $sql, array $values): \PDOStatement
     {
         try {

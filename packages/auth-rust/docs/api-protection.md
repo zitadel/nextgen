@@ -16,3 +16,7 @@ The guard checks signed tokens locally with the keys of the server. It asks the 
 `.proof(checker)` also checks a signature of the request. See [stolen token protection](stolen-token-protection.md). A checker that refuses the token gives 401 and `invalid_token`. An outage of the login server or of the store of a checker gives 503.
 
 To accept only tokens that a stolen copy cannot use, add a DPoP checker with `.proof(checker)`. See [stolen token protection](stolen-token-protection.md).
+
+## Server metadata
+
+The library keeps the server metadata for one hour, or for the `max-age` that the server names. If a refresh fails for a short time (no connection, time limit, status 429 or 5xx), it uses the old copy, for up to 24 hours after the last good fetch, and asks again after 30 seconds. An invalid answer, such as another issuer, is an error and drops the old copy.

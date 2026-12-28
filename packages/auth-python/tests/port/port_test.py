@@ -6,7 +6,12 @@ import time
 import pytest
 from helpers import code_of
 
-from zitadel_auth.port.port import ZitadelMemoryCache, ZitadelMemoryLocker, create_services
+from zitadel_auth.port.port import (
+    ZitadelMemoryCache,
+    ZitadelMemoryLocker,
+    ZitadelQuota,
+    create_services,
+)
 from zitadel_auth.port.web import Request, urllib_transport
 from zitadel_auth.telemetry.telemetry import observe, subscribe_cache, subscribe_operations
 from zitadel_auth.testkit.fakes import ZitadelFixedClock
@@ -86,6 +91,57 @@ def test_MemoryCacheRefusesWhenFull() -> None:
     assert cache.add_if_absent("marker", 10)
     assert code_of(lambda: cache.add_if_absent("other", 10)) == "store_unavailable"
     assert code_of(lambda: cache.put("value", "v", 10)) == "store_unavailable"
+
+
+def test_MemoryCacheLimitsAnOwner_refuses_a_new_key_at_the_limit_and_still_finds_a_used_one() -> (
+    None
+):
+    cache = ZitadelMemoryCache()
+    quota = ZitadelQuota("alice", 2)
+    assert cache.add_within_limit("a", 10, quota) == "added"
+    assert cache.add_within_limit("b", 10, quota) == "added"
+    assert cache.add_within_limit("c", 10, quota) == "over_limit"
+    assert cache.add_within_limit("a", 10, quota) == "present"
+
+
+def test_MemoryCacheLimitsAnOwner_does_not_limit_another_owner() -> None:
+    cache = ZitadelMemoryCache()
+    cache.add_within_limit("a", 10, ZitadelQuota("alice", 1))
+    assert cache.add_within_limit("b", 10, ZitadelQuota("bob", 1)) == "added"
+
+
+def test_MemoryCacheLimitsAnOwner_frees_room_as_keys_expire() -> None:
+    clock = ZitadelFixedClock()
+    cache = ZitadelMemoryCache(clock=clock)
+    quota = ZitadelQuota("alice", 2)
+    cache.add_within_limit("a", 1, quota)
+    cache.add_within_limit("b", 5, quota)
+    clock.advance(1)
+    assert cache.add_within_limit("c", 10, quota) == "added"
+    assert cache.add_within_limit("d", 10, quota) == "over_limit"
+    clock.advance(4)
+    assert cache.add_within_limit("d", 10, quota) == "added"
+
+
+def test_MemoryCacheLimitsAnOwner_fails_closed_when_the_whole_cache_is_full() -> None:
+    cache = ZitadelMemoryCache(max_entries=1)
+    quota = ZitadelQuota("alice", 2)
+    cache.add_within_limit("a", 10, quota)
+    assert code_of(lambda: cache.add_within_limit("b", 10, quota)) == "store_unavailable"
+
+
+def test_MemoryCacheLimitsAnOwner_counts_a_present_key_as_a_repeated_proof() -> None:
+    seen: list[tuple[str, str]] = []
+    stop = subscribe_cache(lambda kind, result: seen.append((kind, result)))
+    cache = create_services().cache
+    quota = ZitadelQuota("alice", 1)
+    try:
+        cache.add_within_limit("zitadel:replay:dpop:x", 60, quota)
+        cache.add_within_limit("zitadel:replay:dpop:x", 60, quota)
+        cache.add_within_limit("zitadel:replay:dpop:y", 60, quota)
+    finally:
+        stop()
+    assert seen == [("dpop", "repeated")]
 
 
 def _take(locker: ZitadelMemoryLocker, wait: float) -> None:

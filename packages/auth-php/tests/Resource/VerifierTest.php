@@ -259,7 +259,7 @@ final class VerifierTest extends AuthTestCase
             $clock = new ZitadelFixedClock(self::jwt()['now']);
             $http = $this->http();
             $keys = new ZitadelKeySet(
-                new ZitadelDiscovery($issuer, $http, $this->cache),
+                new ZitadelDiscovery($issuer, $http, $this->cache, clock: $this->clock),
                 $http,
                 $this->cache,
                 [],

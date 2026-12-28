@@ -6,7 +6,7 @@ use crate::dialect::{
 use crate::failure::{Result, ZitadelAuthError};
 use crate::grant::ZitadelTokenClient;
 use crate::identifier::{ZitadelAudience, ZitadelIssuer};
-use crate::jose::{ZitadelAlgorithm, ZitadelClaims, ZitadelJwt, ZitadelKeySet};
+use crate::jose::{Keys, ZitadelAlgorithm, ZitadelClaims, ZitadelJwt};
 use crate::metadata::ZitadelDiscovery;
 use crate::port::ZitadelServices;
 use crate::telemetry::{self, Operation};
@@ -19,7 +19,7 @@ use std::time::Duration;
 /// Checks signed access tokens without a call to the server.
 #[derive(Clone)]
 pub struct ZitadelLocalVerifier {
-    keys: Arc<tokio::sync::OnceCell<ZitadelKeySet>>,
+    keys: Arc<Keys>,
     discovery: ZitadelDiscovery,
     /// The keys of other issuers. Without it, every issuer is read with the keys above.
     others: Option<OtherIssuers>,
@@ -34,7 +34,7 @@ type OtherIssuers = Arc<Mutex<HashMap<ZitadelIssuer, Arc<OtherIssuer>>>>;
 /// An issuer that a resource names, with keys from its own metadata.
 struct OtherIssuer {
     discovery: ZitadelDiscovery,
-    keys: tokio::sync::OnceCell<ZitadelKeySet>,
+    keys: Keys,
 }
 
 impl ZitadelLocalVerifier {
@@ -60,7 +60,7 @@ impl ZitadelLocalVerifier {
     /// Shares the keys with the other parts of one application.
     pub(crate) fn with_keys(
         discovery: ZitadelDiscovery,
-        keys: Arc<tokio::sync::OnceCell<ZitadelKeySet>>,
+        keys: Arc<Keys>,
         algorithms: Vec<Arc<dyn ZitadelAlgorithm>>,
         dialect: Arc<dyn ZitadelDialect>,
         services: ZitadelServices,
@@ -128,7 +128,7 @@ impl ZitadelLocalVerifier {
         let other = others.entry(issuer.clone()).or_insert_with(|| {
             Arc::new(OtherIssuer {
                 discovery: ZitadelDiscovery::new(issuer.clone(), self.services.clone()),
-                keys: tokio::sync::OnceCell::new(),
+                keys: Keys::default(),
             })
         });
         Some(Arc::clone(other))
@@ -145,20 +145,11 @@ impl ZitadelLocalVerifier {
         }
         jwt.accepted(&self.algorithms)?;
         let other = self.other(&want.issuer);
-        let (discovery, cell) = match &other {
+        let (discovery, keys) = match &other {
             Some(other) => (&other.discovery, &other.keys),
             None => (&self.discovery, &*self.keys),
         };
-        let keys = cell
-            .get_or_try_init(|| async {
-                let metadata = discovery.metadata().await?;
-                let url = metadata
-                    .jwks_uri
-                    .clone()
-                    .ok_or_else(|| ZitadelAuthError::server_refused(None, None))?;
-                Ok::<_, ZitadelAuthError>(ZitadelKeySet::remote(url, self.services.clone()))
-            })
-            .await?;
+        let keys = keys.get(discovery, &self.services).await?;
         let key = keys
             .matching(jwt.header("kid"), jwt.header("alg").unwrap_or_default())
             .await?;

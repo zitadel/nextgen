@@ -20,7 +20,7 @@ import type {
   ZitadelTeamId,
   ZitadelIssuer,
 } from "./identifier/identifier.ts";
-import { ZitadelKeySet } from "./jose/keyset.ts";
+import { moveKeys, ZitadelKeySet } from "./jose/keyset.ts";
 import { ZitadelTokenClient, ZitadelTokenRenewer } from "./grant/grant.ts";
 import type { ZitadelGuard } from "./guard/guard.ts";
 import { ZitadelGuards } from "./guard/guards.ts";
@@ -158,15 +158,33 @@ export class ZitadelAuth {
     this.services = services;
     this.dialect = dialect;
     this.#discovery = new ZitadelDiscovery(this.services);
+    // The keys that there are stay in use while the metadata cannot be read, and until a new
+    // address has returned a usable set.
     const keysOf = (metadata: (call?: ZitadelCallOptions) => Promise<ZitadelServerMetadata>) => {
       let keySet: ZitadelKeySet | undefined;
+      let keySetUrl: string | undefined;
       return async (call?: ZitadelCallOptions) => {
-        if (keySet === undefined) {
-          const { keysUrl } = await metadata(call);
-          if (keysUrl === undefined) {
-            throw new ZitadelAuthError("server_refused", {});
+        let keysUrl: string | undefined;
+        try {
+          ({ keysUrl } = await metadata(call));
+        } catch (cause) {
+          // Without metadata the keys that there are stay in use.
+          const refused = cause instanceof ZitadelAuthError && cause.code !== "server_unavailable";
+          if (keySet === undefined || refused) {
+            throw cause;
           }
-          keySet ??= new ZitadelKeySet(keysUrl, this.services);
+          return keySet;
+        }
+        if (keysUrl === undefined) {
+          throw new ZitadelAuthError("server_refused", {});
+        }
+        if (keySet === undefined || keySetUrl !== keysUrl) {
+          const next = new ZitadelKeySet(keysUrl, this.services);
+          if (keySet !== undefined) {
+            moveKeys(keySet, next);
+          }
+          keySet = next;
+          keySetUrl = keysUrl;
         }
         return keySet;
       };

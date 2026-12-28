@@ -92,7 +92,7 @@ class ZitadelAuth:
             parts.credential,
         )
         self._discovery = ZitadelDiscovery(self.services)
-        self._key_set: ZitadelKeySet | None = None
+        self._key_set: tuple[str, ZitadelKeySet] | None = None
         self._named: dict[str, ZitadelLocalVerifier] = {}
         self._login: ZitadelLogin | None = None
         self._source: ZitadelUserSessionSource | None = None
@@ -304,9 +304,31 @@ class ZitadelAuth:
         given = self.options.signing_keys
         if given is not None:
             return _GivenKeys(given)
-        if self._key_set is None:
-            self._key_set = self._key_set_of(self.metadata())
-        return self._key_set
+        self._key_set = self._follow(self._key_set, self.metadata)
+        return self._key_set[1]
+
+    def _follow(
+        self,
+        current: tuple[str, ZitadelKeySet] | None,
+        metadata: Callable[[], ZitadelServerMetadata],
+    ) -> tuple[str, ZitadelKeySet]:
+        """The keys that there are stay in use while the metadata cannot be read, and until a
+        new address has returned a usable set."""
+        try:
+            url = metadata().keys_url
+        except Exception as cause:
+            refused = isinstance(cause, ZitadelAuthError) and cause.code != "server_unavailable"
+            if current is None or refused:
+                raise
+            return current
+        if url is None:
+            raise ZitadelAuthError("server_refused")
+        if current is not None and current[0] == url:
+            return current
+        made = ZitadelKeySet(url, self.services)
+        if current is not None:
+            made._take_over(current[1])
+        return url, made
 
     def _verifier_for(self, issuer: str) -> Any:
         """Another issuer has its own keys, and never gets the credential of this application."""
@@ -314,13 +336,12 @@ class ZitadelAuth:
             return self.token_verifier
         found = self._named.get(issuer)
         if found is None:
-            key_set: ZitadelKeySet | None = None
+            held: tuple[str, ZitadelKeySet] | None = None
 
             def keys() -> ZitadelKeySet:
-                nonlocal key_set
-                if key_set is None:
-                    key_set = self._key_set_of(self._discovery.discover(issuer))
-                return key_set
+                nonlocal held
+                held = self._follow(held, lambda: self._discovery.discover(issuer))
+                return held[1]
 
             found = self._named.setdefault(
                 issuer,
@@ -333,11 +354,6 @@ class ZitadelAuth:
                 ),
             )
         return found
-
-    def _key_set_of(self, metadata: ZitadelServerMetadata) -> ZitadelKeySet:
-        if metadata.keys_url is None:
-            raise ZitadelAuthError("server_refused")
-        return ZitadelKeySet(metadata.keys_url, self.services)
 
     def _proof_sender(self) -> ZitadelProofSender | None:
         if self.options.dpop is None:

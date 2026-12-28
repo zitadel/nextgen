@@ -1116,6 +1116,17 @@ def test_AToolThatNeedsDPoP() -> None:
         assert not never or never not in found, (scheme, name, found)
 
 
+def test_AToolThatNeedsDPoP_answers_429_to_a_user_with_too_many_unexpired_proofs() -> None:
+    proofs = (_checker(allow_bearer=True, max_proofs_per_user=1),)
+    world = World(Server(_DPOP_RULES), proofs=proofs)
+    sender, bound = _bound(world)
+    _dpop(world, sender, "DPoP", bound, "plain")
+    answer = _dpop(world, sender, "DPoP", bound, "plain")
+    assert answer.status == 429
+    assert answer.headers.get("retry-after") == "5"
+    assert answer.headers.get("www-authenticate") is None
+
+
 def test_ADPoPRuleNeedsAChecker() -> None:
     world = World(Server(_DPOP_RULES))
     assert world.send(world.token("bob"), call("proof")).status == 500

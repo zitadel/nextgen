@@ -445,6 +445,21 @@ final class ResourceTest extends AuthTestCase
         self::assertSame('order', $request->getBody()->getContents());
     }
 
+    public function testDPoPAnswers429ToAUserWithTooManyUnexpiredProofs(): void
+    {
+        $sender = $this->sender();
+        $bound = $this->boundToken($sender);
+        $url = self::API . '/orders';
+        $api = $this->api([new ZitadelDPoPChecker(new ZitadelReplayGuard($this->cache), $this->clock, maxProofsPerUser: 1)]);
+        $this->answer($api, $this->incoming($sender, 'DPoP', $bound, $url));
+
+        $response = $this->answer($api, $this->incoming($sender, 'DPoP', $bound, $url));
+
+        self::assertSame(429, $response->getStatusCode());
+        self::assertSame('5', $response->getHeaderLine('Retry-After'));
+        self::assertSame('', $response->getHeaderLine('WWW-Authenticate'));
+    }
+
     private function sender(): ZitadelDPoPSender
     {
         return new ZitadelDPoPSender(DpopKeys::es256(), $this->clock);

@@ -131,8 +131,10 @@ impl ZitadelDiscovery {
 
     /// How long the document is used when the server says nothing.
     const DEFAULT_LIFE: u64 = 60 * 60;
-    /// How long an old document stays usable while the server is unreachable.
-    const KEEP: Duration = Duration::from_hours(7 * 24);
+    /// How long after its fetch an old document stays usable while the server is unreachable.
+    const KEEP: Duration = Duration::from_hours(24);
+    /// The time between two tries to refresh an old document.
+    const RETRY: Duration = Duration::from_secs(30);
 
     /// Discovery from the issuer.
     pub fn new(issuer: ZitadelIssuer, services: ZitadelServices) -> Self {
@@ -158,41 +160,70 @@ impl ZitadelDiscovery {
         Ok(discovery)
     }
 
-    /// The metadata.
+    /// The metadata. While the server fails for a short time, the old copy is used for 24
+    /// hours at most, and the server is asked again after 30 seconds. An invalid answer is
+    /// an error.
     pub async fn metadata(&self) -> Result<Arc<ZitadelServerMetadata>> {
         if let Some(given) = &self.given {
             return Ok(Arc::clone(given));
         }
-        let _one = self.fetching.lock().await;
         let key = format!("zitadel:metadata:{}", self.issuer);
-        let cached: Option<Cached> = self
+        let Some(old) = self.cached(&key).await? else {
+            let _one = self.fetching.lock().await;
+            return match self.cached(&key).await? {
+                Some(found) if found.until > self.services.unix_now() => {
+                    Ok(Arc::new(found.document))
+                }
+                _ => self.refresh(&key).await,
+            };
+        };
+        if old.until > self.services.unix_now() {
+            return Ok(Arc::new(old.document));
+        }
+        let gate = format!("zitadel:metadata-retry:{}", self.issuer);
+        if !self
             .services
             .cache
-            .get(&key)
+            .add_if_absent(&gate, Self::RETRY)
             .await?
-            .and_then(|bytes| serde_json::from_slice(&bytes).ok());
-        let now = self.services.unix_now();
-        match cached {
-            Some(cached) if cached.until > now => Ok(Arc::new(cached.document)),
-            stale => match self.fetch().await {
-                Ok((document, life)) => {
-                    let value = Cached {
-                        until: now + life,
-                        document: document.clone(),
-                    };
-                    let bytes = serde_json::to_vec(&value).unwrap_or_default();
-                    self.services
-                        .cache
-                        .put(&key, bytes.into(), Self::KEEP)
-                        .await?;
-                    Ok(Arc::new(document))
-                }
-                Err(error) => match stale {
-                    Some(stale) if error.is_temporary() => Ok(Arc::new(stale.document)),
-                    _ => Err(error),
-                },
-            },
+        {
+            return Ok(Arc::new(old.document));
         }
+        match self.refresh(&key).await {
+            Ok(document) => Ok(document),
+            Err(error) if error.is_temporary() => Ok(Arc::new(old.document)),
+            Err(error) => {
+                let empty = Bytes::from_static(b"{}");
+                self.services
+                    .cache
+                    .put(&key, empty, Duration::from_secs(1))
+                    .await?;
+                Err(error)
+            }
+        }
+    }
+
+    async fn cached(&self, key: &str) -> Result<Option<Cached>> {
+        Ok(self
+            .services
+            .cache
+            .get(key)
+            .await?
+            .and_then(|bytes| serde_json::from_slice(&bytes).ok()))
+    }
+
+    async fn refresh(&self, key: &str) -> Result<Arc<ZitadelServerMetadata>> {
+        let (document, life) = self.fetch().await?;
+        let value = Cached {
+            until: self.services.unix_now() + life,
+            document: document.clone(),
+        };
+        let bytes = serde_json::to_vec(&value).unwrap_or_default();
+        self.services
+            .cache
+            .put(key, bytes.into(), Self::KEEP)
+            .await?;
+        Ok(Arc::new(document))
     }
 
     async fn get(&self, url: &str) -> Result<http::Response<Bytes>> {

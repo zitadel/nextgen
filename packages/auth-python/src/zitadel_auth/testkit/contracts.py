@@ -35,7 +35,7 @@ from zitadel_auth.jose.jose import (
 from zitadel_auth.login.login import ZitadelLoginHook
 from zitadel_auth.logout.logout import ZitadelLogoutReceiver
 from zitadel_auth.permission.permission import ZitadelDecider, ZitadelQuestion
-from zitadel_auth.port.port import ZitadelCache, ZitadelClock, ZitadelLocker
+from zitadel_auth.port.port import ZitadelCache, ZitadelClock, ZitadelLocker, ZitadelQuota
 from zitadel_auth.port.web import Headers, Request
 from zitadel_auth.proof.signature import ZitadelProofChecker, ZitadelProofSender
 from zitadel_auth.session.session import ZitadelUserSession, ZitadelUserSessionSource
@@ -100,10 +100,48 @@ def cache_contract(create: Callable[[], ZitadelCache]) -> list[ZitadelContractCa
             added = list(pool.map(lambda _: cache.add_if_absent(key, 60), range(1000)))
         _check(added.count(True) == 1, "not exactly one add won")
 
+    def limit_of_parallel_adds() -> None:
+        cache, quota = create(), ZitadelQuota(_unique("owner"), 10)
+        with ThreadPoolExecutor(32) as pool:
+            outcomes = list(
+                pool.map(lambda _: cache.add_within_limit(_unique("key"), 60, quota), range(100))
+            )
+        _check(outcomes.count("added") == 10, "not exactly the limit")
+        _check(outcomes.count("over_limit") == 90, "not over the limit")
+
+    def present_at_limit() -> None:
+        cache, key = create(), _unique("key")
+        quota = ZitadelQuota(_unique("owner"), 1)
+        _check(cache.add_within_limit(key, 60, quota) == "added", "not added")
+        _check(cache.add_within_limit(key, 60, quota) == "present", "a repeat is not found")
+        _check(
+            cache.add_within_limit(_unique("key"), 60, quota) == "over_limit",
+            "the limit does not hold",
+        )
+        _check(cache.add_within_limit(key, 60, quota) == "present", "a used key was removed")
+        other = ZitadelQuota(_unique("owner"), 1)
+        _check(
+            cache.add_within_limit(_unique("key"), 60, other) == "added",
+            "another owner is refused",
+        )
+
+    def expired_key() -> None:
+        cache, quota = create(), ZitadelQuota(_unique("owner"), 1)
+        cache.add_within_limit(_unique("key"), 1, quota)
+        time.sleep(1.1)
+        _check(cache.add_within_limit(_unique("key"), 1, quota) == "added", "no room")
+
     return [
         ZitadelContractCase("does not find a missing key", missing),
         ZitadelContractCase("gives a value until it expires", expires),
         ZitadelContractCase("lets one of 1,000 parallel adds win", one_add),
+        ZitadelContractCase(
+            "adds exactly the limit of 100 parallel keys of one owner", limit_of_parallel_adds
+        ),
+        ZitadelContractCase(
+            "finds a present key at the limit and keeps other owners free", present_at_limit
+        ),
+        ZitadelContractCase("does not count an expired key", expired_key),
     ]
 
 
