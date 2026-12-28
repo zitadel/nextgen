@@ -107,7 +107,7 @@ final readonly class ZitadelBackChannelReceiver implements ZitadelLogoutReceiver
         }
         // As long as the token is accepted, so that it cannot be sent again.
         $life = max(1, (int) $claims->time('exp') - $now + $this->leeway);
-        $key = 'zitadel:replay:logout:' . Base64Url::encode(hash('sha256', $id, true));
+        $key = 'zitadel:replay:logout:' . Base64Url::encode(hash('sha256', $this->issuer->value . "\n" . $id, true));
         $used = $this->services->cache->get($key) !== null;
         Telemetry::lookup('replay', $used);
         if ($used) {

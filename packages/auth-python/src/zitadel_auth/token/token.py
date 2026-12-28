@@ -229,7 +229,9 @@ class ZitadelTokens:
             )
             own._revocations = self._revocations
             return own
-        return self._source(_cache_key(wanted), id=self._client_id, **wanted)
+        return self._source(
+            _cache_key(wanted), id="\n".join([self._issuer or "", self._client_id]), **wanted
+        )
 
     def assertion(
         self,

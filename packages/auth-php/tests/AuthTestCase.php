@@ -11,6 +11,7 @@ use Zitadel\Auth\Config\ZitadelAuthConfig;
 use Zitadel\Auth\Config\ZitadelLifetime;
 use Zitadel\Auth\Credential\ZitadelSecret;
 use Zitadel\Auth\Identifier\ZitadelClientId;
+use Zitadel\Auth\Identifier\ZitadelIssuer;
 use Zitadel\Auth\Port\ZitadelHttp;
 use Zitadel\Auth\Port\ZitadelMemoryCache;
 use Zitadel\Auth\Session\ZitadelCookie;
@@ -45,10 +46,25 @@ abstract class AuthTestCase extends TestCase
         return ZitadelHttp::from($this->issuer, $this->factory);
     }
 
-    protected function config(): ZitadelAuthConfig
+    protected function otherIssuer(): ZitadelFakeIssuer
+    {
+        return new ZitadelFakeIssuer($this->factory, $this->factory, 'https://other.example.com', $this->clock);
+    }
+
+    protected function authOf(ZitadelFakeIssuer $issuer): ZitadelAuth
+    {
+        return new ZitadelAuth(
+            $this->config($issuer->issuer),
+            ZitadelHttp::from($issuer, $this->factory),
+            $this->cache,
+            new ZitadelAuthOptions(clock: $this->clock),
+        );
+    }
+
+    protected function config(?ZitadelIssuer $issuer = null): ZitadelAuthConfig
     {
         return new ZitadelAuthConfig(
-            $this->issuer->issuer,
+            $issuer ?? $this->issuer->issuer,
             new ZitadelClientId(self::CLIENT),
             new ZitadelSecret('client-secret'),
             'https://app.example.com/auth/callback',

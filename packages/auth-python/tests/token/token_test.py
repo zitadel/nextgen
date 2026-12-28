@@ -181,6 +181,30 @@ def test_ServiceTokensAreCachedUntilTheyExpire() -> None:
     assert len(_token_calls(issuer)) == 2
 
 
+def test_ServiceTokensOfTwoIssuersStayApart() -> None:
+    first = ZitadelFakeIssuer()
+    other = ZitadelFakeIssuer("https://other.example.com", clock=first.clock)
+    first.answers["/token"] = lambda: answer(
+        {"access_token": "at-first", "token_type": "Bearer", "expires_in": 300}
+    )
+    other.answers["/token"] = lambda: answer(
+        {"access_token": "at-other", "token_type": "Bearer", "expires_in": 300}
+    )
+    cache = ZitadelMemoryCache(clock=first.clock)
+    secret = ZitadelSecret("c")
+    auth = ZitadelAuth(
+        first.config(client_secret=secret),
+        ZitadelAuthOptions(transport=first, clock=first.clock, cache=cache),
+    )
+    other_auth = ZitadelAuth(
+        other.config(client_secret=secret),
+        ZitadelAuthOptions(transport=other, clock=first.clock, cache=cache),
+    )
+    assert auth.tokens.service().token().reveal() == "at-first"
+    assert other_auth.tokens.service().token().reveal() == "at-other"
+    assert len(_token_calls(other)) == 1
+
+
 def test_BoundTokensAreNotSharedBetweenKeys() -> None:
     issuer, auth = world()
     issuer.answers["/token"] = lambda: answer(

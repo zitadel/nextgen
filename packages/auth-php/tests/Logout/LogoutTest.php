@@ -443,6 +443,22 @@ final class LogoutTest extends AuthTestCase
         }
     }
 
+    public function testTheSameLogoutTokenIdIsAcceptedUnderTwoIssuers(): void
+    {
+        $other = $this->otherIssuer();
+        $http = ZitadelHttp::from($other, $this->factory);
+        $keys = new ZitadelKeySet(new ZitadelDiscovery($other->issuer, $http, $this->cache, clock: $this->clock), $http, $this->cache);
+        $otherReceiver = new ZitadelBackChannelReceiver($this->auth()->services, $keys, new ZitadelMemoryStore(), $other->issuer, new ZitadelClientId(self::CLIENT), ZitadelStandardAlgorithms::all());
+        $token = $other->sign(
+            ['aud' => self::CLIENT, 'jti' => 'j1', 'sid' => 'sid-1', 'events' => [self::EVENT => new \stdClass()]],
+            $this->clock->now()->getTimestamp(),
+            'logout+jwt',
+        );
+
+        self::assertSame(200, $this->receiver()->receive($this->message([]))->getStatusCode());
+        self::assertSame(200, $otherReceiver->receive($this->post($token))->getStatusCode());
+    }
+
     private function stored(): ZitadelAuth
     {
         $this->store = new ZitadelMemoryStore();

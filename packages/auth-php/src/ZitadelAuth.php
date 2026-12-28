@@ -498,7 +498,7 @@ final class ZitadelAuth
             new ZitadelServiceGrant($scopes, $resource),
             $this->services,
             $this->config->secrets,
-            $client->value,
+            implode("\n", [$this->config->issuer->value, $client->value]),
             $scopes,
             $resource,
             $this->proofSender,

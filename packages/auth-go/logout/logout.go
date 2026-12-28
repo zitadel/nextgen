@@ -330,7 +330,8 @@ func (b *backChannelReceiver) receive(ctx context.Context, w http.ResponseWriter
 	}
 	// The message counts as used only after the sessions ended, so that the
 	// server can send it again after a failure.
-	sum := sha256.Sum256([]byte(jti))
+	replayed := string(server.Issuer) + "\n" + jti
+	sum := sha256.Sum256([]byte(replayed))
 	if _, seen, err := b.parts.Services.Cache.Get(ctx, "zitadel:replay:logout:"+base64.RawURLEncoding.EncodeToString(sum[:])); err != nil {
 		return fail.StoreUnavailable(err)
 	} else if seen {
@@ -343,7 +344,7 @@ func (b *backChannelReceiver) receive(ctx context.Context, w http.ResponseWriter
 	}
 	// Recorded after the sessions ended, so that a failed message can be sent
 	// again, and only once when two copies arrive together.
-	first, err := b.replay.First(ctx, "logout", jti, expires.Sub(now)+b.parts.Leeway)
+	first, err := b.replay.First(ctx, "logout", replayed, expires.Sub(now)+b.parts.Leeway)
 	if err != nil {
 		return err
 	}

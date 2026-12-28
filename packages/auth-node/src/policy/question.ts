@@ -176,7 +176,13 @@ export class ZitadelUrlQuestions {
       throw new ZitadelAuthError("config_invalid", { field: "question" });
     }
     const sealer = this.#sealer();
-    const bound = stable([principal.id, call.name, call.arguments ?? null, path]);
+    const bound = stable([
+      this.#auth.issuer,
+      principal.id,
+      call.name,
+      call.arguments ?? null,
+      path,
+    ]);
     const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(bound));
     const id = Array.from(new Uint8Array(digest), (byte) =>
       byte.toString(16).padStart(2, "0"),

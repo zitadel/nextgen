@@ -166,7 +166,10 @@ class ZitadelBackChannelReceiver implements ZitadelLogoutReceiver {
     ) {
       throw new ZitadelAuthError("token_invalid", {});
     }
-    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(jti));
+    const digest = await crypto.subtle.digest(
+      "SHA-256",
+      new TextEncoder().encode([metadata.issuer, jti].join("\n")),
+    );
     const mark = `zitadel:replay:logout:${base64Url(new Uint8Array(digest))}`;
     const left =
       (typeof claims.exp === "number" ? claims.exp : 0) -

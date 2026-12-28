@@ -447,6 +447,18 @@ func TestServiceSourcesAreKeptForEachScopeAndResource(t *testing.T) {
 	}
 }
 
+func TestServiceTokensOfAnotherIssuerAreNotShared(t *testing.T) {
+	t.Parallel()
+	a := newApp(t)
+	b := newApp(t)
+	b.parts.Services.Cache = a.parts.Services.Cache
+	b.tokens = token.NewTokens(b.parts)
+	first := get(t, service(t, a.tokens))
+	if other := get(t, service(t, b.tokens)); other == first {
+		t.Fatal("a token of another issuer was reused from the shared cache")
+	}
+}
+
 type hookedCache struct {
 	port.ZitadelCache
 	beforePut func(key string, value []byte)

@@ -8,6 +8,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Zitadel\Auth\Failure\ZitadelCallbackInvalidException;
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
 use Zitadel\Auth\Failure\ZitadelPermissionMissingException;
+use Zitadel\Auth\Identifier\ZitadelResourceUrl;
+use Zitadel\Auth\Policy\ZitadelMcpEndpoint;
 use Zitadel\Auth\Policy\ZitadelUrlAnswer;
 use Zitadel\Auth\Policy\ZitadelUrlQuestion;
 use Zitadel\Auth\Session\ZitadelUserSession;
@@ -27,6 +29,7 @@ final class QuestionTest extends McpTestCase
         yield 'asks on a page and accepts once' => [static fn(self $t) => $t->asksTheUserOnAPageAndAcceptsTheAnswerOnce()];
         yield 'a question it did not make' => [static fn(self $t) => $t->refusesAQuestionThatItDidNotMake()];
         yield 'completes only a question' => [static fn(self $t) => $t->completesOnlyAQuestion()];
+        yield 'an answer under one issuer does not answer another' => [static fn(self $t) => $t->answerUnderOneIssuerDoesNotAnswerTheOther()];
         foreach (self::bad() as $name => $row) {
             yield 'path: ' . self::named($name, $row) => [static fn(self $t) => $t->allowsOnlyALocalPath(...$row)];
         }
@@ -53,6 +56,23 @@ final class QuestionTest extends McpTestCase
         $endpoint->urlAnswer($page->withAttribute(ZitadelUserSession::class, $this->session('u')))->complete();
         self::assertTrue($endpoint->askUrl($context, $question)->answered);
         self::assertFalse($endpoint->askUrl($context, $question)->answered);
+    }
+
+    private function answerUnderOneIssuerDoesNotAnswerTheOther(): void
+    {
+        $endpoint = $this->endpoint();
+        $other = new ZitadelMcpEndpoint($this->authOf($this->otherIssuer()), $this->catalog(), new ZitadelResourceUrl(self::URL));
+        $context = $this->context('u');
+        $question = new ZitadelUrlQuestion('/confirm', 'Confirm the deletion.');
+
+        $asked = $endpoint->askUrl($context, $question);
+        $json = json_encode($asked->result(), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
+        self::assertSame(1, preg_match('#https://mcp\.example\.com/confirm\?question=([A-Za-z0-9_-]+)#', $json, $match));
+        $page = $this->request(query: ['question' => $match[1] ?? ''])->withAttribute(ZitadelUserSession::class, $this->session('u'));
+        $endpoint->urlAnswer($page)->complete();
+
+        self::assertFalse($other->askUrl($context, $question)->answered);
+        self::assertTrue($endpoint->askUrl($context, $question)->answered);
     }
 
     private function refusesAQuestionThatItDidNotMake(): void

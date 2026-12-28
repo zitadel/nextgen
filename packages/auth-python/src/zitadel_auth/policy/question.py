@@ -92,7 +92,10 @@ class ZitadelUrlQuestions:
         sealer = self._sealer()
         bound = to_json(
             json.loads(
-                json.dumps([str(principal.id), call.name, call.arguments, path], sort_keys=True)
+                json.dumps(
+                    [self._auth.config.issuer, str(principal.id), call.name, call.arguments, path],
+                    sort_keys=True,
+                )
             )
         )
         digest = hashlib.sha256(bound.encode("utf-8", "surrogatepass")).hexdigest()

@@ -83,7 +83,7 @@ func (g *ZitadelMCPEndpoint) AskURL(ctx context.Context, req *mcp.CallToolReques
 			return state, fail.ConfigInvalid("arguments")
 		}
 	}
-	bound, err := json.Marshal([]any{caller.ID(), req.Params.Name, arguments, q.Path})
+	bound, err := json.Marshal([]any{string(g.auth.Config().Issuer), caller.ID(), req.Params.Name, arguments, q.Path})
 	if err != nil {
 		return state, err
 	}

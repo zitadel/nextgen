@@ -145,7 +145,8 @@ class _BackChannelReceiver:
             or (not isinstance(sub, str) and not isinstance(sid, str))
         ):
             raise ZitadelAuthError("token_invalid")
-        mark = f"zitadel:replay:logout:{b64url(hashlib.sha256(jti.encode()).digest())}"
+        digest = hashlib.sha256(f"{metadata.issuer}\n{jti}".encode()).digest()
+        mark = f"zitadel:replay:logout:{b64url(digest)}"
         exp = claims.get("exp")
         until = float(exp) if isinstance(exp, int | float) else 0.0
         life = max(math.ceil(until - services.clock.now() + leeway), 1)
