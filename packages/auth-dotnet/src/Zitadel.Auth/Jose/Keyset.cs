@@ -57,12 +57,15 @@ public sealed class ZitadelKeySet
             if (_pending is not null && (_keys.Count == 0 || unknown)) wait = _pending;
         }
         if (wait is not null) await wait.ConfigureAwait(false);
+        var again = false;
         lock (_gate)
         {
+            again = wait is not null && _keys.Count > 0 && _failed is null && keyId is not null && !_keys.Any(k => k.KeyId?.Value == keyId);
             if (_keys.Count == 0) throw new ZitadelAuthException(ZitadelErrorCode.ServerUnavailable);
             if (_failed is not null && keyId is not null && !_keys.Any(k => k.KeyId?.Value == keyId)) throw _failed;
-            return _keys;
+            if (!again) return _keys;
         }
+        return await KeysAsync(keyId).ConfigureAwait(false);
     }
 
     private async Task ReadAsync(DateTimeOffset now, string? keyId)
@@ -93,6 +96,7 @@ public sealed class ZitadelKeySet
             request.Headers.Add("accept", "application/json");
             var (response, text) = await _services.SendAsync(request, default).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode) throw new HttpRequestException($"status {(int)response.StatusCode}");
+            if (text.StartsWith('\uFEFF')) text = text[1..];
             var keys = Parse(text) ?? throw new InvalidDataException("not a key set");
             lock (_gate)
             {
@@ -134,7 +138,7 @@ public sealed class ZitadelKeySet
                 "Ed25519" => "EdDSA",
                 _ => null,
             });
-            if (name is null || Jwk.Text(jwk, "use") == "enc") continue;
+            if (name is null || Jwk.Text(jwk, "use") == "enc" || (jwk["alg"] is not null && Jwk.Text(jwk, "alg") is null)) continue;
             var kid = Jwk.Text(jwk, "kid");
             found.Add(new((JsonObject)jwk.DeepClone(), name, string.IsNullOrEmpty(kid) ? null : ZitadelKeyId.From(kid)));
         }

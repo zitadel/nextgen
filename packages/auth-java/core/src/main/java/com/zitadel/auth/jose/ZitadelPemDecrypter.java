@@ -52,9 +52,7 @@ public final class ZitadelPemDecrypter implements ZitadelDecrypter {
     @Override
     public String decrypt(String token) {
         try {
-            // Only these four characters are removed, as in each Zitadel library.
-            String trimmed = token.replaceAll("^[ \t\r\n]+|[ \t\r\n]+$", "");
-            String[] parts = trimmed.split("\\.", -1);
+            String[] parts = unpadded(token).split("\\.", -1);
             if (parts.length != 5) {
                 throw new IllegalArgumentException("malformed");
             }
@@ -75,6 +73,20 @@ public final class ZitadelPemDecrypter implements ZitadelDecrypter {
         } catch (GeneralSecurityException | IllegalArgumentException e) {
             throw new ZitadelAuthException(ZitadelErrorCode.TOKEN_INVALID, e);
         }
+    }
+
+    /** Only these four characters are removed, as in each Zitadel library. */
+    private static String unpadded(String token) {
+        String space = " \t\r\n";
+        int start = 0;
+        int end = token.length();
+        while (start < end && space.indexOf(token.charAt(start)) >= 0) {
+            start++;
+        }
+        while (end > start && space.indexOf(token.charAt(end - 1)) >= 0) {
+            end--;
+        }
+        return token.substring(start, end);
     }
 
     private SecretKeySpec contentKey(Map<String, Object> header, byte[] wrapped) throws GeneralSecurityException {

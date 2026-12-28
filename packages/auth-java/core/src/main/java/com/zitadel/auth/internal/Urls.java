@@ -4,10 +4,14 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.Locale;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /** The parts of an address as a browser reads them. Not part of the public API. */
 public final class Urls {
     private static final Set<String> LOOPBACK = Set.of("localhost", "127.0.0.1", "[::1]");
+
+    private static final Pattern NAMED = Pattern.compile("([A-Za-z0-9._-]+)(?::(\\d{0,5}))?");
 
     private Urls() {
     }
@@ -68,10 +72,23 @@ public final class Urls {
         return uri != null && (uri.getScheme().equalsIgnoreCase("https") || isLoopback(uri.getHost()));
     }
 
-    /** {@code host} or {@code host:port}, without a default port. */
+    /** {@code host} or {@code host:port}, without a default port, or null. A host may hold {@code _}. */
     public static String host(URI uri) {
-        String host = uri.getHost().toLowerCase(Locale.ROOT);
+        String host = uri.getHost();
         int port = uri.getPort();
+        if (host == null) {
+            String authority = uri.getRawAuthority() == null ? "" : uri.getRawAuthority();
+            Matcher found = NAMED.matcher(authority.substring(authority.lastIndexOf('@') + 1));
+            if (!found.matches()) {
+                return null;
+            }
+            host = found.group(1);
+            port = found.group(2) == null || found.group(2).isEmpty() ? -1 : Integer.parseInt(found.group(2));
+        }
+        if (port > 65535) {
+            return null;
+        }
+        host = host.toLowerCase(Locale.ROOT);
         int usual = uri.getScheme().equalsIgnoreCase("https") ? 443 : 80;
         return port < 0 || port == usual ? host : host + ":" + port;
     }

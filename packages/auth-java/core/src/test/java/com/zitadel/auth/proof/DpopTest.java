@@ -407,6 +407,23 @@ class DpopTest {
         }
     }
 
+    @Test
+    void escapesThePathAsTheOtherLibrariesDo() {
+        for (var one : Map.of("https://a.example/\u00e9", "https://a.example/%C3%A9",
+                "https://a.example/x/../orders", "https://a.example/orders",
+                "https://a.example/a/./b/%2E%2e", "https://a.example/a/",
+                "https://My_svc:8443/a", "https://my_svc:8443/a").entrySet()) {
+            assertEquals(one.getValue(), Targets.canonical(URI.create(one.getKey())), one.getKey());
+        }
+    }
+
+    @Test
+    void acceptsAProofForAHostWithAnUnderscore() {
+        var sender = sender(AT);
+        var request = sender.prove(ZitadelHttpRequest.get("https://my_svc/orders"), ZitadelAccessToken.of("at"), null);
+        assertDoesNotThrow(() -> checker(null).check(request, boundTo(sender)));
+    }
+
     private static final long AT = 1_700_000_000L;
     private final ZitadelFixedClock clock = new ZitadelFixedClock(AT);
 

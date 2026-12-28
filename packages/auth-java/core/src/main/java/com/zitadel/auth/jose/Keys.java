@@ -181,7 +181,7 @@ final class Keys {
             ECParameterSpec spec = ec.getParams();
             int size = spec.getCurve().getField().getFieldSize();
             String crv = size == 256 ? "P-256" : size == 384 ? "P-384" : null;
-            if (crv == null) {
+            if (crv == null || !curve(crv).getCurve().equals(spec.getCurve())) {
                 throw new GeneralSecurityException("curve");
             }
             ECPoint point = multiply(spec, ec.getS());
