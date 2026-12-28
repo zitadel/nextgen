@@ -118,6 +118,18 @@ private struct OwnCredential: ZitadelCredential {
             } == "config_invalid (serverMetadata)")
     }
 
+    @Test(arguments: [
+        "http://consent.example.com", "https://consent.example.com/path", "https://u@consent.example.com",
+        "not a url",
+    ])
+    func refusesAConsentOriginThatIsNotAnHttpsOrigin(_ origin: String) throws {
+        #expect(
+            refusedField {
+                _ = try ZitadelAuth(
+                    issuer.config(), options: ZitadelAuthOptions(services: issuer.services, consentOrigins: [origin]))
+            } == "config_invalid (consentOrigins)")
+    }
+
     @Test func refusesAMissingIssuer() {
         #expect(refusedField { _ = try ZitadelIssuer("") } == "config_invalid (issuer)")
     }
