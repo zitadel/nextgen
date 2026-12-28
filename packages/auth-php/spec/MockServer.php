@@ -87,7 +87,7 @@ final class MockServer
 
     private static function settings(\OpenSSLAsymmetricKey $key): string
     {
-        $source = (string) file_get_contents(__DIR__ . '/../../auth-testdata/navikt/config.json');
+        $source = (string) file_get_contents(__DIR__ . '/navikt/config.json');
         $config = json_decode($source, false, 32, JSON_THROW_ON_ERROR);
         $details = openssl_pkey_get_details($key);
         $rsa = is_array($details) ? ($details['rsa'] ?? null) : null;

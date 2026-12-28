@@ -2,12 +2,12 @@
 
 # The guided demo.
 demo:
-	@../../../auth-testdata/demo/run.sh php demo
+	@./run.sh php demo
 
 # Only the servers, for your own MCP client.
 serve:
-	@../../../auth-testdata/demo/run.sh php serve
+	@./run.sh php serve
 
 # The automatic run of the same story.
 check:
-	@../../../auth-testdata/demo/run.sh php check
+	@./run.sh php check

@@ -16,10 +16,82 @@ use Zitadel\Auth\Port\ZitadelHttp;
 use Zitadel\Auth\Port\ZitadelMemoryCache;
 use Zitadel\Auth\Testkit\ZitadelScriptedTransport;
 use Zitadel\Auth\Tests\AuthTestCase;
-use Zitadel\Auth\Tests\Vectors;
 
 final class MetadataTest extends AuthTestCase
 {
+    private const array METADATA_CASES = [
+        [
+            'name' => 'v4',
+            'issuer' => 'https://zitadel.example.com',
+            'document' => [
+                'issuer' => 'https://zitadel.example.com',
+                'authorization_endpoint' => 'https://zitadel.example.com/oauth/v2/authorize',
+                'token_endpoint' => 'https://zitadel.example.com/oauth/v2/token',
+                'jwks_uri' => 'https://zitadel.example.com/oauth/v2/keys',
+                'introspection_endpoint' => 'https://zitadel.example.com/oauth/v2/introspect',
+                'end_session_endpoint' => 'https://zitadel.example.com/oidc/v1/end_session',
+            ],
+            'error' => null,
+        ],
+        [
+            'name' => 'v5',
+            'issuer' => 'https://zitadel.example.com/project',
+            'document' => [
+                'issuer' => 'https://zitadel.example.com/project',
+                'authorization_endpoint' => 'https://zitadel.example.com/project/oauth/v2/authorize',
+                'token_endpoint' => 'https://zitadel.example.com/project/oauth/v2/token',
+                'jwks_uri' => 'https://zitadel.example.com/project/oauth/v2/keys',
+                'authorization_response_iss_parameter_supported' => true,
+                'client_id_metadata_document_supported' => true,
+                'code_challenge_methods_supported' => [
+                    'S256',
+                ],
+            ],
+            'error' => null,
+        ],
+        [
+            'name' => 'loopback',
+            'issuer' => 'http://localhost:8080',
+            'document' => [
+                'issuer' => 'http://localhost:8080',
+                'authorization_endpoint' => 'http://localhost:8080/oauth/v2/authorize',
+                'token_endpoint' => 'http://localhost:8080/oauth/v2/token',
+                'jwks_uri' => 'http://localhost:8080/oauth/v2/keys',
+            ],
+            'error' => null,
+        ],
+        [
+            'name' => 'other issuer',
+            'issuer' => 'https://zitadel.example.com',
+            'document' => [
+                'issuer' => 'https://zitadel.example.com/',
+                'authorization_endpoint' => 'https://zitadel.example.com//oauth/v2/authorize',
+                'token_endpoint' => 'https://zitadel.example.com//oauth/v2/token',
+                'jwks_uri' => 'https://zitadel.example.com//oauth/v2/keys',
+            ],
+            'error' => 'issuer_mismatch',
+        ],
+        [
+            'name' => 'plain endpoint',
+            'issuer' => 'https://zitadel.example.com',
+            'document' => [
+                'issuer' => 'https://zitadel.example.com',
+                'authorization_endpoint' => 'https://zitadel.example.com/oauth/v2/authorize',
+                'token_endpoint' => 'http://zitadel.example.com/token',
+                'jwks_uri' => 'https://zitadel.example.com/oauth/v2/keys',
+            ],
+            'error' => 'server_refused',
+        ],
+        [
+            'name' => 'not an object',
+            'issuer' => 'https://zitadel.example.com',
+            'document' => [
+                1,
+            ],
+            'error' => 'server_refused',
+        ],
+    ];
+
     #[DataProvider('documents')]
     public function testDiscoverCachesAndFallsBack(string $name): void
     {
@@ -109,24 +181,30 @@ final class MetadataTest extends AuthTestCase
         }];
     }
 
-    /** @return iterable<string, array{array<string, mixed>}> */
+    /** @return iterable<string, array{string}> */
     public static function shared(): iterable
     {
-        return Vectors::cases('metadata');
+        foreach (self::METADATA_CASES as $case) {
+            yield $case['name'] => [$case['name']];
+        }
     }
 
-    /** @param array<string, mixed> $case */
     #[DataProvider('shared')]
-    public function testMetadataVectors(array $case): void
+    public function testMetadataVectors(string $name): void
     {
-        $error = null;
-        try {
-            $this->serving(200, json_encode($case['document'], JSON_THROW_ON_ERROR), Vectors::text($case['issuer']))->metadata();
-        } catch (ZitadelAuthException $e) {
-            $error = $e->errorCode->value;
-        }
+        foreach (self::METADATA_CASES as $case) {
+            if ($case['name'] !== $name) {
+                continue;
+            }
+            $error = null;
+            try {
+                $this->serving(200, json_encode($case['document'], JSON_THROW_ON_ERROR), $case['issuer'])->metadata();
+            } catch (ZitadelAuthException $e) {
+                $error = $e->errorCode->value;
+            }
 
-        self::assertSame($case['error'], $error);
+            self::assertSame($case['error'], $error);
+        }
     }
 
     #[DataProvider('outages')]

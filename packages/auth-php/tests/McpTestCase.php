@@ -40,6 +40,588 @@ use Zitadel\Auth\Session\ZitadelUserSession;
 
 abstract class McpTestCase extends AuthTestCase
 {
+    private const array MCP_GATE = [
+        'callers' => [
+            'ada' => [
+                'team' => 'acme',
+                'roles' => [],
+                'scopes' => [],
+            ],
+            'boss' => [
+                'team' => 'acme',
+                'roles' => [
+                    'admin',
+                ],
+                'scopes' => [
+                    'todos:delete',
+                ],
+            ],
+        ],
+        'visibility' => [
+            'entries' => [
+                'open' => [
+                    'public' => true,
+                ],
+                'plain' => null,
+                'admin' => [
+                    'roles' => [
+                        'admin',
+                    ],
+                ],
+                'admin_shown' => [
+                    'roles' => [
+                        'admin',
+                    ],
+                    'visibleToEveryone' => true,
+                ],
+                'admin_hidden' => [
+                    'roles' => [
+                        'admin',
+                    ],
+                    'visibleToEveryone' => false,
+                ],
+                'team_shown' => [
+                    'team' => [
+                        'required' => true,
+                    ],
+                    'visibleToEveryone' => true,
+                ],
+                'scoped' => [
+                    'scopes' => [
+                        'todos:delete',
+                    ],
+                ],
+                'plain_shown' => [
+                    'visibleToEveryone' => true,
+                ],
+            ],
+            'lists' => [
+                [
+                    'visibleToEveryone' => false,
+                    'caller' => null,
+                    'names' => [
+                        'admin_shown',
+                        'open',
+                        'plain',
+                        'plain_shown',
+                        'team_shown',
+                    ],
+                ],
+                [
+                    'visibleToEveryone' => false,
+                    'caller' => 'ada',
+                    'names' => [
+                        'admin_shown',
+                        'open',
+                        'plain',
+                        'plain_shown',
+                        'scoped',
+                        'team_shown',
+                    ],
+                ],
+                [
+                    'visibleToEveryone' => false,
+                    'caller' => 'boss',
+                    'names' => [
+                        'admin',
+                        'admin_hidden',
+                        'admin_shown',
+                        'open',
+                        'plain',
+                        'plain_shown',
+                        'scoped',
+                        'team_shown',
+                    ],
+                ],
+                [
+                    'visibleToEveryone' => true,
+                    'caller' => null,
+                    'names' => [
+                        'admin',
+                        'admin_shown',
+                        'open',
+                        'plain',
+                        'plain_shown',
+                        'scoped',
+                        'team_shown',
+                    ],
+                ],
+                [
+                    'visibleToEveryone' => true,
+                    'caller' => 'ada',
+                    'names' => [
+                        'admin',
+                        'admin_shown',
+                        'open',
+                        'plain',
+                        'plain_shown',
+                        'scoped',
+                        'team_shown',
+                    ],
+                ],
+                [
+                    'visibleToEveryone' => true,
+                    'caller' => 'boss',
+                    'names' => [
+                        'admin',
+                        'admin_hidden',
+                        'admin_shown',
+                        'open',
+                        'plain',
+                        'plain_shown',
+                        'scoped',
+                        'team_shown',
+                    ],
+                ],
+            ],
+            'calls' => [
+                [
+                    'caller' => null,
+                    'tool' => 'admin_shown',
+                    'status' => 401,
+                ],
+                [
+                    'caller' => null,
+                    'tool' => 'plain_shown',
+                    'status' => 401,
+                ],
+                [
+                    'caller' => 'ada',
+                    'tool' => 'admin_shown',
+                    'status' => 403,
+                ],
+                [
+                    'caller' => 'ada',
+                    'tool' => 'admin',
+                    'status' => 403,
+                ],
+                [
+                    'caller' => 'ada',
+                    'tool' => 'plain_shown',
+                    'status' => 200,
+                ],
+                [
+                    'caller' => 'boss',
+                    'tool' => 'admin_shown',
+                    'status' => 200,
+                ],
+            ],
+            'malformed' => [
+                [
+                    'visibleToEveryone' => 'yes',
+                ],
+                [
+                    'visibleToEveryone' => null,
+                ],
+                [
+                    'public' => true,
+                    'visibleToEveryone' => true,
+                ],
+            ],
+        ],
+        'policy' => [
+            'entries' => [
+                'open' => [
+                    'rule' => [
+                        'public' => true,
+                    ],
+                ],
+                'plain' => [],
+                'mapped' => [
+                    'mapped' => true,
+                ],
+                'public_mapped' => [
+                    'rule' => [
+                        'public' => true,
+                    ],
+                    'mapped' => true,
+                ],
+                'mapped_shown' => [
+                    'rule' => [
+                        'visibleToEveryone' => true,
+                    ],
+                    'mapped' => true,
+                ],
+                'admin' => [
+                    'rule' => [
+                        'roles' => [
+                            'admin',
+                        ],
+                    ],
+                ],
+                'admin_shown' => [
+                    'rule' => [
+                        'roles' => [
+                            'admin',
+                        ],
+                        'visibleToEveryone' => true,
+                    ],
+                ],
+                'plain_hidden' => [
+                    'rule' => [
+                        'visibleToEveryone' => false,
+                    ],
+                ],
+            ],
+            'anonymousLists' => [
+                [
+                    'visibleToEveryone' => false,
+                    'names' => [
+                        'admin_shown',
+                        'mapped_shown',
+                        'open',
+                        'plain',
+                    ],
+                ],
+                [
+                    'visibleToEveryone' => true,
+                    'names' => [
+                        'admin',
+                        'admin_shown',
+                        'mapped',
+                        'mapped_shown',
+                        'open',
+                        'plain',
+                        'public_mapped',
+                    ],
+                ],
+            ],
+            'anonymousCalls' => [
+                [
+                    'name' => 'plain',
+                    'status' => 401,
+                ],
+                [
+                    'name' => 'mapped',
+                    'status' => 401,
+                ],
+                [
+                    'name' => 'public_mapped',
+                    'status' => 401,
+                ],
+                [
+                    'name' => 'mapped_shown',
+                    'status' => 401,
+                ],
+                [
+                    'name' => 'open',
+                    'status' => 200,
+                ],
+            ],
+        ],
+        'sessions' => [
+            [
+                'name' => 'the first token claims a session without one',
+                'opener' => null,
+                'requests' => [
+                    [
+                        'caller' => null,
+                        'method' => 'tools/list',
+                        'status' => 200,
+                    ],
+                    [
+                        'caller' => 'ada',
+                        'method' => 'tools/call',
+                        'status' => 200,
+                    ],
+                    [
+                        'caller' => 'ada',
+                        'method' => 'tools/list',
+                        'status' => 200,
+                    ],
+                    [
+                        'caller' => 'boss',
+                        'method' => 'tools/list',
+                        'status' => 404,
+                    ],
+                    [
+                        'caller' => null,
+                        'method' => 'tools/list',
+                        'status' => 404,
+                    ],
+                    [
+                        'caller' => null,
+                        'method' => 'tools/call',
+                        'status' => 401,
+                    ],
+                    [
+                        'caller' => 'ada',
+                        'method' => 'tools/call',
+                        'status' => 200,
+                    ],
+                ],
+            ],
+            [
+                'name' => 'a session opened with a token',
+                'opener' => 'ada',
+                'requests' => [
+                    [
+                        'caller' => 'boss',
+                        'method' => 'tools/list',
+                        'status' => 404,
+                    ],
+                    [
+                        'caller' => null,
+                        'method' => 'tools/list',
+                        'status' => 404,
+                    ],
+                    [
+                        'caller' => null,
+                        'method' => 'tools/call',
+                        'status' => 401,
+                    ],
+                    [
+                        'caller' => 'ada',
+                        'method' => 'tools/list',
+                        'status' => 200,
+                    ],
+                ],
+            ],
+        ],
+        'streams' => [
+            [
+                'opener' => null,
+                'caller' => null,
+                'method' => 'GET',
+                'status' => 200,
+            ],
+            [
+                'opener' => null,
+                'caller' => null,
+                'method' => 'DELETE',
+                'status' => 204,
+            ],
+            [
+                'opener' => 'ada',
+                'caller' => null,
+                'method' => 'GET',
+                'status' => 404,
+            ],
+            [
+                'opener' => 'ada',
+                'caller' => null,
+                'method' => 'DELETE',
+                'status' => 404,
+            ],
+            [
+                'opener' => 'ada',
+                'caller' => 'boss',
+                'method' => 'DELETE',
+                'status' => 404,
+            ],
+        ],
+        'uris' => [
+            'resources' => [
+                'https://tools.example/secret' => [
+                    'roles' => [
+                        'admin',
+                    ],
+                ],
+                'note://vault/secret' => [
+                    'roles' => [
+                        'admin',
+                    ],
+                ],
+                'file:///docs/admin' => [
+                    'roles' => [
+                        'admin',
+                    ],
+                ],
+                'http://tools.example/plain' => [
+                    'roles' => [
+                        'admin',
+                    ],
+                ],
+                'https://[::1]/secret' => [
+                    'roles' => [
+                        'admin',
+                    ],
+                ],
+                'doc://list' => null,
+            ],
+            'templates' => [
+                'doc://{+path}',
+                'https://{+rest}',
+                'http://{+rest}',
+                'note://{+rest}',
+                'file://{+rest}',
+            ],
+            'cases' => [
+                [
+                    'caller' => 'ada',
+                    'uri' => 'doc://a%20b',
+                    'status' => 200,
+                ],
+                [
+                    'caller' => 'ada',
+                    'uri' => 'doc://a%3Ab',
+                    'status' => 200,
+                ],
+                [
+                    'caller' => 'ada',
+                    'uri' => 'doc://list',
+                    'status' => 200,
+                ],
+                [
+                    'caller' => 'ada',
+                    'uri' => 'doc://list?page=2',
+                    'status' => 403,
+                ],
+                [
+                    'caller' => 'ada',
+                    'uri' => 'https://tools.example/other',
+                    'status' => 200,
+                ],
+                [
+                    'caller' => 'boss',
+                    'uri' => 'https://tools.example/secret',
+                    'status' => 200,
+                ],
+                [
+                    'caller' => 'ada',
+                    'uri' => 'https://tools.example/secret',
+                    'status' => 403,
+                ],
+                [
+                    'caller' => 'ada',
+                    'uri' => 'https://tools.example./secret',
+                    'status' => 403,
+                ],
+                [
+                    'caller' => 'ada',
+                    'uri' => 'https://u@tools.example/secret',
+                    'status' => 403,
+                ],
+                [
+                    'caller' => 'ada',
+                    'uri' => 'https://tools.example:443/secret',
+                    'status' => 403,
+                ],
+                [
+                    'caller' => 'ada',
+                    'uri' => 'https://u@tools.example.:443/secret',
+                    'status' => 403,
+                ],
+                [
+                    'caller' => 'ada',
+                    'uri' => 'https://tools.example:/secret',
+                    'status' => 403,
+                ],
+                [
+                    'caller' => 'ada',
+                    'uri' => 'https://tools.example:0443/secret',
+                    'status' => 403,
+                ],
+                [
+                    'caller' => 'ada',
+                    'uri' => 'file://u@/docs/admin',
+                    'status' => 403,
+                ],
+                [
+                    'caller' => 'ada',
+                    'uri' => 'https://u:pw@tools.example/secret/',
+                    'status' => 403,
+                ],
+                [
+                    'caller' => 'ada',
+                    'uri' => 'http://tools.example:80/plain',
+                    'status' => 403,
+                ],
+                [
+                    'caller' => 'ada',
+                    'uri' => 'https://[::1]:443/secret',
+                    'status' => 403,
+                ],
+                [
+                    'caller' => 'ada',
+                    'uri' => 'https://tools.example:8443/secret',
+                    'status' => 200,
+                ],
+                [
+                    'caller' => 'ada',
+                    'uri' => 'https://tools.example.org/secret',
+                    'status' => 200,
+                ],
+                [
+                    'caller' => 'ada',
+                    'uri' => 'note://vault./secret',
+                    'status' => 403,
+                ],
+                [
+                    'caller' => 'ada',
+                    'uri' => 'note://u@vault/secret',
+                    'status' => 403,
+                ],
+                [
+                    'caller' => 'ada',
+                    'uri' => 'note://vault/other',
+                    'status' => 200,
+                ],
+            ],
+        ],
+        'noAnonymousListing' => [
+            'method' => 'tools/list',
+            'status' => 401,
+        ],
+        'addresses' => [
+            [
+                'resource' => 'https://tools.example.com:443/mcp',
+                'allowed' => [],
+                'host' => 'tools.example.com',
+                'origin' => 'https://tools.example.com',
+                'status' => 204,
+            ],
+            [
+                'resource' => 'https://tools.example.com/mcp',
+                'allowed' => [],
+                'host' => 'tools.example.com:443',
+                'origin' => 'https://tools.example.com:443',
+                'status' => 204,
+            ],
+            [
+                'resource' => 'http://localhost:80/mcp',
+                'allowed' => [],
+                'host' => 'localhost',
+                'origin' => 'http://localhost',
+                'status' => 204,
+            ],
+            [
+                'resource' => 'https://tools.example.com/mcp',
+                'allowed' => [
+                    'https://app.example.com:443',
+                ],
+                'host' => 'tools.example.com',
+                'origin' => 'https://app.example.com',
+                'status' => 204,
+            ],
+            [
+                'resource' => 'https://tools.example.com/mcp',
+                'allowed' => [
+                    'http://app.example.com',
+                ],
+                'host' => 'tools.example.com',
+                'origin' => 'http://app.example.com:80',
+                'status' => 204,
+            ],
+            [
+                'resource' => 'https://tools.example.com/mcp',
+                'allowed' => [
+                    'https://app.example.com:8443',
+                ],
+                'host' => 'tools.example.com',
+                'origin' => 'https://app.example.com',
+                'status' => 403,
+            ],
+            [
+                'resource' => 'https://tools.example.com:443/mcp',
+                'allowed' => [],
+                'host' => 'other.example.com',
+                'origin' => 'https://tools.example.com',
+                'status' => 421,
+            ],
+        ],
+    ];
+
     protected const string URL = 'https://mcp.example.com/mcp';
 
     /** @var list<string> the questions that the decision point got */
@@ -222,9 +804,9 @@ abstract class McpTestCase extends AuthTestCase
         if ($name === null) {
             return null;
         }
-        $name = Vectors::text($name);
-        $caller = self::map(self::map(Vectors::file('mcp_gate')['callers'] ?? null)[$name] ?? null);
-        $team = Vectors::text($caller['team']);
+        $name = self::text($name);
+        $caller = self::map(self::map(self::MCP_GATE['callers'])[$name] ?? null);
+        $team = self::text($caller['team']);
         $roles = [];
         foreach (Json::strings($caller['roles']) as $role) {
             $roles[$role] = [$team => $team];
@@ -242,6 +824,12 @@ abstract class McpTestCase extends AuthTestCase
     protected static function map(mixed $value): array
     {
         return Json::map($value) ?? throw new \RuntimeException('The vector holds no object.');
+    }
+
+    /** @return string the text of a value that holds text */
+    protected static function text(mixed $value): string
+    {
+        return is_string($value) ? $value : throw new \RuntimeException('The vector holds no text.');
     }
 
     /** @return list<array<array-key, mixed>> */
@@ -340,7 +928,7 @@ abstract class McpTestCase extends AuthTestCase
         self::assertIsArray($entries, (string) $response->getBody());
         $names = [];
         foreach ($entries as $entry) {
-            $names[] = Vectors::text(self::map($entry)[$key] ?? null);
+            $names[] = self::text(self::map($entry)[$key] ?? null);
         }
         sort($names);
 

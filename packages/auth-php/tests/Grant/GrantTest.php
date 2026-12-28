@@ -37,12 +37,61 @@ use Zitadel\Auth\Proof\ZitadelDPoPSender;
 use Zitadel\Auth\Tests\AuthTestCase;
 use Zitadel\Auth\Tests\DpopKeys;
 use Zitadel\Auth\Tests\DpopServer;
-use Zitadel\Auth\Tests\Vectors;
 use Zitadel\Auth\ZitadelAuth;
 use Zitadel\Auth\ZitadelAuthOptions;
 
 final class GrantTest extends AuthTestCase
 {
+    private const array REFRESH = [
+        [
+            'name' => 'renewed',
+            'status' => 200,
+            'body' => [
+                'access_token' => 'new',
+                'token_type' => 'Bearer',
+                'expires_in' => 3600,
+                'refresh_token' => 'r2',
+            ],
+            'error' => null,
+        ],
+        [
+            'name' => 'invalid grant',
+            'status' => 400,
+            'body' => [
+                'error' => 'invalid_grant',
+            ],
+            'error' => 'renewal_refused',
+        ],
+        [
+            'name' => 'invalid request',
+            'status' => 400,
+            'body' => [
+                'error' => 'invalid_request',
+            ],
+            'error' => 'renewal_refused',
+        ],
+        [
+            'name' => 'invalid client',
+            'status' => 401,
+            'body' => [
+                'error' => 'invalid_client',
+            ],
+            'error' => 'server_refused',
+        ],
+        [
+            'name' => 'server error',
+            'status' => 500,
+            'body' => [],
+            'error' => 'server_unavailable',
+        ],
+        [
+            'name' => 'too many requests',
+            'status' => 429,
+            'body' => [],
+            'error' => 'server_unavailable',
+        ],
+    ];
+
     /** @param \Closure(self): void $case */
     #[DataProvider('sendCases')]
     public function testSend(\Closure $case): void
@@ -301,14 +350,17 @@ final class GrantTest extends AuthTestCase
     /** @return iterable<string, array{array<string, mixed>}> */
     public static function shared(): iterable
     {
-        return Vectors::cases('refresh');
+        foreach (self::REFRESH as $case) {
+            yield $case['name'] => [$case];
+        }
     }
 
     /** @param array<string, mixed> $case */
     #[DataProvider('shared')]
     public function testRefreshVectors(array $case): void
     {
-        $this->issuer->answer('/token', Json::map($case['body']) ?? [], Vectors::number($case['status']));
+        $status = is_int($case['status']) ? $case['status'] : throw new \RuntimeException('The status of the vector is not a whole number.');
+        $this->issuer->answer('/token', Json::map($case['body']) ?? [], $status);
         $error = null;
         try {
             $set = $this->renewer()->renew(new ZitadelRefreshGrant(new ZitadelRefreshToken('old')));
