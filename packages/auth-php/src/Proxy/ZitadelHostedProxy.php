@@ -11,6 +11,7 @@ use Zitadel\Auth\Config\ZitadelAuthConfig;
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
 use Zitadel\Auth\Failure\ZitadelProblem;
 use Zitadel\Auth\Identifier\ZitadelIssuer;
+use Zitadel\Auth\Login\ZitadelReturnTo;
 use Zitadel\Auth\Port\ZitadelHttp;
 use Zitadel\Auth\Session\ZitadelCookie;
 use Zitadel\Auth\Session\ZitadelHostedSession;
@@ -224,6 +225,6 @@ final readonly class ZitadelHostedProxy implements RequestHandlerInterface
         $uri = \Uri\Rfc3986\Uri::parse($origin);
 
         return $uri !== null && strcasecmp((string) $uri->getRawHost(), (string) $app->getRawHost()) === 0
-            && $uri->getPort() === $app->getPort();
+            && ZitadelReturnTo::port($uri) === ZitadelReturnTo::port($app);
     }
 }

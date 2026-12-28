@@ -81,6 +81,13 @@ final class ProxyTest extends AuthTestCase
         }
     }
 
+    public function testAnOriginWithTheDefaultPortGetsTheSecret(): void
+    {
+        $this->pass('POST', self::EXCHANGE, headers: ['Origin' => 'https://app.example.com:443']);
+
+        self::assertSame('Bearer project-secret', $this->sent()->getHeaderLine('Authorization'));
+    }
+
     public function testOtherCallsDoNotGetTheSecret(): void
     {
         foreach ([

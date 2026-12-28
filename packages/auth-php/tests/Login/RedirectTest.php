@@ -383,6 +383,12 @@ final class RedirectTest extends AuthTestCase
         yield 'empty' => ['', null];
         yield 'https://u@app.example.com/a' => ['https://u@app.example.com/a', null];
         yield 'https://app.example.com//evil' => ['https://app.example.com//evil', null];
+        yield 'a dot segment before two slashes' => ['/.//evil.example.com', null];
+        yield 'a parent segment before two slashes' => ['/a/..//evil.example.com', null];
+        yield 'an escaped dot segment before two slashes' => ['/%2e%2e//evil.example.com', null];
+        yield 'a dot segment before an encoded slash' => ['/./%2fevil.example.com', null];
+        yield 'the default port' => ['https://app.example.com:443/a', '/a'];
+        yield 'another port' => ['https://app.example.com:8443/a', null];
         yield 'a redirect sets the cookies' => ['redirect', null];
     }
 
