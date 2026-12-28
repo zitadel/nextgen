@@ -285,13 +285,18 @@ function jkt(claims: ZitadelClaims): string | undefined {
 }
 
 /**
- * The owner of a proof: one user and client. A token without `sub` counts
- * against its key, so that such tokens do not share one limit.
+ * The owner of a proof: one user and client of one issuer. A token without
+ * `sub` counts against its key, so that such tokens do not share one limit.
  */
 function proofOwner(claims: ZitadelClaims, thumbprint: string): string {
-  const { sub, client_id: client } = claims;
-  const user = typeof sub === "string" && sub !== "" ? ["sub", sub] : ["jkt", thumbprint];
-  return JSON.stringify([...user, typeof client === "string" ? client : null]);
+  const { iss, sub, client_id: client } = claims;
+  const [kind, user] = typeof sub === "string" && sub !== "" ? ["sub", sub] : ["jkt", thumbprint];
+  return JSON.stringify([
+    kind,
+    typeof iss === "string" ? iss : null,
+    user,
+    typeof client === "string" ? client : null,
+  ]);
 }
 
 /**
@@ -334,7 +339,7 @@ export class ZitadelDPoPChecker implements ZitadelProofChecker {
    * @param options.allowBearer also accepts tokens that are bound to no key,
    * sent with `Bearer`. A bound token is never accepted with `Bearer`.
    * @param options.maxProofsPerUser the most unexpired proofs that one user and
-   * client can hold, by the `sub` and `client_id` of the token. A token without
+   * client can hold, by the `iss`, `sub` and `client_id` of the token. A token without
    * `sub` counts against its key. The default is 5000.
    * @throws ZitadelAuthError `config_invalid`
    */

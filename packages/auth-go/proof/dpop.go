@@ -211,7 +211,7 @@ func WithAllowBearer() ZitadelDPoPOption {
 }
 
 // WithMaxProofsPerUser sets the most unexpired proofs that one user and client
-// can hold, by the sub and client_id of the token. A token without sub counts
+// can hold, by the iss, sub and client_id of the token. A token without sub counts
 // against its key. The default is 5000, and the least is 1.
 func WithMaxProofsPerUser(n int) ZitadelDPoPOption {
 	return func(c *ZitadelDPoPChecker) { c.maxProofs = n }
@@ -277,6 +277,12 @@ func proofOwner(claims jose.ZitadelClaims, thumbprint string) string {
 	var out strings.Builder
 	out.WriteString("[")
 	writeJSONString(&out, kind)
+	out.WriteString(",")
+	if issuer, ok := claims["iss"].(string); ok {
+		writeJSONString(&out, issuer)
+	} else {
+		out.WriteString("null")
+	}
 	out.WriteString(",")
 	writeJSONString(&out, user)
 	out.WriteString(",")

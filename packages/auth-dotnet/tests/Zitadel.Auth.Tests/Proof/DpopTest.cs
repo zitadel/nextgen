@@ -657,6 +657,54 @@ public class DpopTest
             await one.CheckAsync(await ProvenAsync(), Of("alice", "cli"));
         }
 
+        private static ZitadelClaims Issued(string issuer, string? sub) => new(new JsonObject
+        {
+            ["cnf"] = new JsonObject { ["jkt"] = Thumbprint },
+            ["iss"] = issuer,
+            ["sub"] = sub,
+            ["client_id"] = "",
+        }.Element());
+
+        [Fact]
+        public async Task KeepsASeparateLimitForEachIssuer()
+        {
+            var one = Checker(maxProofsPerUser: 1);
+            foreach (var sub in new[] { "alice", null })
+            {
+                await one.CheckAsync(await ProvenAsync(), Issued("https://a.example", sub));
+                var error = await RefusalAsync(one.CheckAsync(await ProvenAsync(), Issued("https://a.example", sub)));
+                Assert.Equal("proof_limit_reached", error.Code);
+                await one.CheckAsync(await ProvenAsync(), Issued("https://b.example", sub));
+            }
+        }
+
+        private sealed class Owners : IZitadelCache
+        {
+            public List<string> Seen { get; } = [];
+
+            public ValueTask<string?> GetAsync(string key, CancellationToken cancellationToken = default) => new((string?)null);
+            public ValueTask PutAsync(string key, string value, TimeSpan life, CancellationToken cancellationToken = default) => default;
+            public ValueTask<bool> AddIfAbsentAsync(string key, TimeSpan life, CancellationToken cancellationToken = default) => new(true);
+
+            public ValueTask<ZitadelAddOutcome> AddWithinLimitAsync(string key, TimeSpan life, ZitadelQuota quota, CancellationToken cancellationToken = default)
+            {
+                Seen.Add(quota.Owner);
+                return new(ZitadelAddOutcome.Added);
+            }
+        }
+
+        [Fact]
+        public async Task StoresOnlyTheHashOfTheOwner()
+        {
+            var cache = new Owners();
+            var one = new ZitadelDPoPChecker(new ZitadelReplayGuard(cache), [.. ZitadelStandardAlgorithms.All]);
+            await one.CheckAsync(await ProvenAsync(), Issued("https://a.example/<é>&\"", "<a>&/é\u2028\b\u0001\"\\"));
+            var raw = "[\"sub\",\"https://a.example/<é>&\\\"\",\"<a>&/é\u2028\\b\\u0001\\\"\\\\\",\"\"]";
+            var sum = SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(raw));
+            var encoded = Convert.ToBase64String(sum).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+            Assert.Equal([$"zitadel:replay:owner:{encoded}"], cache.Seen);
+        }
+
         [Fact]
         public async Task CountsTokensWithoutASubjectAgainstTheirKey()
         {

@@ -716,6 +716,36 @@ describe("AUserHoldsALimitedNumberOfProofs", () => {
     );
   });
 
+  it("keeps a separate limit for each issuer", async () => {
+    const one = checker(system, { maxProofsPerUser: 1 });
+    for (const user of [alice, claims]) {
+      const first = { ...user, iss: "https://a.example" };
+      await one.check(await proven(), first);
+      expect((await refusal(one.check(await proven(), first))).code).toBe("proof_limit_reached");
+      await expect(
+        one.check(await proven(), { ...user, iss: "https://b.example" }),
+      ).resolves.toBeInstanceOf(Headers);
+    }
+  });
+
+  it("stores only the hash of the owner", async () => {
+    let owner = "";
+    const cache = new ZitadelMemoryCache();
+    cache.addWithinLimit = (_key, _life, quota) => {
+      owner = quota.owner;
+      return Promise.resolve("added");
+    };
+    await new ZitadelDPoPChecker(new ZitadelReplayGuard(cache)).check(await proven(), {
+      ...claims,
+      iss: 'https://a.example/<é>&"',
+      sub: '<a>&/é\u2028\b\u0001"\\',
+      client_id: "",
+    });
+    const raw = '["sub","https://a.example/<é>&\\"","<a>&/é\u2028\\b\\u0001\\"\\\\",""]';
+    const sum = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(raw));
+    expect(owner).toBe(`zitadel:replay:owner:${Buffer.from(sum).toString("base64url")}`);
+  });
+
   it("counts tokens without a subject against their key", async () => {
     const one = checker(system, { maxProofsPerUser: 1 });
     await one.check(await proven(), claims);
