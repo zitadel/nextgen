@@ -505,3 +505,22 @@ def test_GuardOptionsThatTheGuardDoesNotUseAreRefused() -> None:
         with pytest.raises(ZitadelAuthError) as raised:
             make()
         assert (raised.value.code, raised.value.setting) == ("config_invalid", field)
+
+
+class _Found:
+    def __init__(self, parts: ZitadelGuardParts, principal: Any) -> None:
+        self._parts = parts
+        self._principal = principal
+
+    def decide(self, request: Request, context: Any = None) -> Any:
+        return ZitadelProceed(self._principal)
+
+
+def test_AGuardOfAnotherInstanceDoesNotReuseTheCaller() -> None:
+    principal = ZitadelV4Dialect().principal(ZitadelFakeUser("ada", roles=("admin",)).claims())
+    first, second = _parts(), _parts()
+    admin = ZitadelRole("admin")
+    same = ZitadelAllGuards(_Found(first, principal), ZitadelGuards(first).role(admin))
+    other = ZitadelAllGuards(_Found(first, principal), ZitadelGuards(second).role(admin))
+    assert _serve(same, get("/")).status == 299
+    assert _serve(other, get("/")).status != 299
