@@ -504,6 +504,15 @@ final class ZitadelServiceProviderTest extends TestCase
         $this->get('/reports')->assertRedirect('/login?next=%2Freports&team_id=acme');
     }
 
+    public function testAnswers503OnTheLoginPageWhenZitadelFails(): void
+    {
+        $this->hosted(500);
+        Route::get('/orders', static fn(): string => 'orders')->middleware('web', Authenticate::class . ':zitadel');
+
+        $this->disableCookieEncryption()->withUnencryptedCookie('zitadel_session_abc', 'tok');
+        $this->get('/orders')->assertStatus(503);
+    }
+
     public function testASessionOfTheHostedModeIsTheUser(): void
     {
         $server = $this->hosted();
@@ -542,13 +551,13 @@ final class ZitadelServiceProviderTest extends TestCase
         $app->make(Repository::class)->set('zitadel.redirect_url', 'http://localhost/oidc/done');
     }
 
-    private function hosted(): ZitadelScriptedTransport
+    private function hosted(int $status = 200): ZitadelScriptedTransport
     {
         config()->set('zitadel.url', 'https://id.example.com');
         config()->set('zitadel.project_id', 'abc');
         config()->set('zitadel.project_secret', 'secret');
         $server = new ZitadelScriptedTransport(static fn(RequestInterface $r): ResponseInterface => new Response(
-            200,
+            $status,
             [],
             (string) json_encode(['session_id' => 's', 'project_id' => 'abc', 'user_id' => 'ada', 'csrf_token' => 'c']),
         ));
