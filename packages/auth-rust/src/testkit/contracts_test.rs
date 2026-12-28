@@ -54,37 +54,9 @@ mod port_contracts {
 }
 
 /// A compact JWE with `RSA-OAEP-256` and `A256GCM` for this key.
-fn encrypted(key: &rsa::PublicKey, plaintext: &[u8]) -> String {
-    use aes_gcm::aead::{Aead, KeyInit as _, Payload};
-    let encode = crate::jose::encode;
-    let header = encode(br#"{"alg":"RSA-OAEP-256","enc":"A256GCM"}"#);
-    let content = [3_u8; 32];
-    let mut rng = getrandom::rand_core::UnwrapErr(getrandom::SysRng);
-    let wrapped = key
-        .encrypt(&mut rng, rsa::Oaep::<sha2::Sha256>::new(), &content)
-        .unwrap();
-    let sealed = aes_gcm::Aes256Gcm::new_from_slice(&content)
-        .unwrap()
-        .encrypt(
-            &[1_u8; 12].into(),
-            Payload {
-                msg: plaintext,
-                aad: header.as_bytes(),
-            },
-        )
-        .unwrap();
-    let (text, tag) = sealed.split_at(sealed.len() - 16);
-    format!(
-        "{header}.{}.{}.{}.{}",
-        encode(&wrapped),
-        encode(&[1; 12]),
-        encode(text),
-        encode(tag)
-    )
-}
-
 mod key_contracts {
     use super::*;
+    use crate::testkit::keys;
 
     #[tokio::test]
     async fn signer() {
@@ -98,12 +70,9 @@ mod key_contracts {
 
     #[tokio::test]
     async fn decrypter() {
-        use rsa::pkcs8::EncodePrivateKey as _;
-        let mut rng = getrandom::rand_core::UnwrapErr(getrandom::SysRng);
-        let key = rsa::PrivateKey::new(&mut rng, 2048).unwrap();
-        let pem = key.to_pkcs8_pem(rsa::pkcs8::LineEnding::LF).unwrap();
-        let decrypter = ZitadelPemDecrypter::from_pem(&pem).unwrap();
-        let token = encrypted(&key.to_public_key(), b"hello");
+        let decrypter = ZitadelPemDecrypter::from_pem(&keys::pem("rsa")).unwrap();
+        let header = r#"{"alg":"RSA-OAEP-256","enc":"A256GCM"}"#;
+        let token = keys::jwe("rsa", header, b"hello", keys::Jwe::default());
         test_decrypter(&decrypter, token.as_bytes(), b"hello").await;
     }
 }

@@ -4,7 +4,6 @@ use bytes::Bytes;
 use super::*;
 use crate::auth::ZitadelAuth;
 use crate::failure::ZitadelErrorCode;
-use crate::jose::ZitadelPemSigner;
 use crate::testkit::ec_signer;
 use crate::testkit::{ZitadelFixedClock, ZitadelScriptedTransport};
 
@@ -59,9 +58,7 @@ fn dpop_needs_a_key_that_it_can_use() {
     let refused = |builder: ZitadelAuthBuilder| builder.build().err().map(|e| e.code());
     let invalid = Some(ZitadelErrorCode::ConfigInvalid);
     assert_eq!(refused(builder().dpop(ec_signer())), None);
-    let key = p384::ecdsa::SigningKey::from_slice(&[7; 48]).unwrap();
-    let pem = p384::pkcs8::EncodePrivateKey::to_pkcs8_pem(&key, p384::pkcs8::LineEnding::LF);
-    let es384 = ZitadelPemSigner::from_pem(&pem.unwrap()).unwrap();
+    let es384 = crate::testkit::keys::signer("p384");
     assert_eq!(refused(builder().dpop(es384)), invalid);
     let sender = ZitadelDPoPSender::new(ec_signer()).unwrap();
     let both = builder().dpop(ec_signer()).proof_sender(sender);

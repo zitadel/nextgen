@@ -2418,7 +2418,6 @@ dependencies = [
  "aes-gcm",
  "aes-kw",
  "async-trait",
- "base64",
  "bytes",
  "ed25519-dalek",
  "futures-core",
@@ -2439,7 +2438,6 @@ dependencies = [
  "signature",
  "sse-stream",
  "subtle",
- "thiserror",
  "tokio",
  "tower-layer",
  "tower-service",
@@ -2452,7 +2450,9 @@ dependencies = [
 name = "zitadel-auth-fuzz"
 version = "0.0.0"
 dependencies = [
+ "getrandom 0.4.4",
  "libfuzzer-sys",
+ "p256",
  "serde_json",
  "tokio",
  "zitadel-auth",
