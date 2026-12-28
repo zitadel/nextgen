@@ -48,8 +48,16 @@ public final class ZitadelRejectGuard implements ZitadelGuard {
         return ZitadelBinding.challenges(ZitadelChallenge.builder().error(error).build(), scheme, checkers());
     }
 
+    ZitadelGuardParts parts() {
+        return parts;
+    }
+
     @Override
     public ZitadelGuardResult decide(ZitadelHttpRequest request, ZitadelGuardContext context) {
+        return context.recorded(parts.telemetry(), this, () -> evaluate(request, context));
+    }
+
+    private ZitadelGuardResult evaluate(ZitadelHttpRequest request, ZitadelGuardContext context) {
         if (options.expectation() != null) {
             ZitadelSentToken sent = ZitadelSentToken.read(request);
             if (sent.invalid()) {

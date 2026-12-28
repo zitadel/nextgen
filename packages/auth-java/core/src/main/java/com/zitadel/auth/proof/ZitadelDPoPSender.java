@@ -32,6 +32,9 @@ public final class ZitadelDPoPSender implements ZitadelProofSender {
         this.signer = signer;
         this.clock = clock;
         ZitadelPublicKey found = signer.publicKey();
+        if (found == null) {
+            throw ZitadelAuthException.config("dpop");
+        }
         Map<String, Object> jwk = new LinkedHashMap<>(found.jwk());
         for (String name : new String[] {"alg", "key_ops", "ext", "use", "kid"}) {
             jwk.remove(name);

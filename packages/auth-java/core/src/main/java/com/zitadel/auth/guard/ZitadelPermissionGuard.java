@@ -39,6 +39,10 @@ public final class ZitadelPermissionGuard extends ZitadelChained {
 
     @Override
     public ZitadelGuardResult decide(ZitadelHttpRequest request, ZitadelGuardContext context) {
+        return context.recorded(telemetry(), this, () -> evaluate(request, context));
+    }
+
+    private ZitadelGuardResult evaluate(ZitadelHttpRequest request, ZitadelGuardContext context) {
         ZitadelGuardResult result = current(request, context);
         if (!(result instanceof ZitadelProceed proceed)) {
             return result;

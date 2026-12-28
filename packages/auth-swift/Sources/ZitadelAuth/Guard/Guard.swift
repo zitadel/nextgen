@@ -5,8 +5,25 @@ import Foundation
 public actor ZitadelRequestState {
     private var opened: ZitadelOpenedSession?
     private var undecided: ZitadelAuthError?
+    private var observer: (@Sendable (ZitadelEvent) -> Void)?
 
     public init() {}
+
+    func observe(with observer: (@Sendable (ZitadelEvent) -> Void)?) { self.observer = observer }
+
+    // Reports the outcome of a guard, as the event `guard.decide`.
+    func record(_ result: ZitadelGuardResult) {
+        guard let observer else { return }
+        var attributes: [String: String] = [:]
+        switch result {
+        case .proceed: attributes["result"] = "proceed"
+        case .redirect: attributes["result"] = "redirect"
+        case .refuse(let refuse):
+            attributes["result"] = "refuse"
+            attributes["errorCode"] = refuse.code.rawValue
+        }
+        observer(ZitadelEvent("guard.decide", attributes))
+    }
 
     public func open(_ sessions: ZitadelSessions, _ request: ZitadelHttpRequest) async throws -> ZitadelOpenedSession {
         if let opened { return opened }
@@ -115,6 +132,7 @@ extension ZitadelGuardInterface {
     ) async rethrows -> ZitadelHttpResponse {
         let state = ZitadelRequestState()
         let result = await decide(request, context: ZitadelGuardContext(state: state))
+        await state.record(result)
         switch result {
         case .redirect(let redirect):
             let cookies = await state.cookies(request) + secured(request, redirect.cookies)
@@ -142,14 +160,8 @@ func refusal(_ error: any Error, problemDetails: Bool = false) -> ZitadelRefuse 
         status: error.code.httpStatus, code: error.code, problemDetails: problemDetails, cause: error)
 }
 
-func isLoopbackName(_ host: String) -> Bool {
-    if host == "localhost" || host.hasSuffix(".localhost") || host == "[::1]" { return true }
-    let parts = host.split(separator: ".", omittingEmptySubsequences: false)
-    return parts.count == 4 && parts[0] == "127" && parts.allSatisfy { UInt8($0) != nil }
-}
-
 func secured(_ request: ZitadelHttpRequest, _ cookies: [String]) -> [String] {
-    if let host = request.address?.host, isLoopbackName(host) { return cookies }
+    if request.address?.isLoopback == true { return cookies }
     return cookies.map { cookie in
         cookie.split(separator: ";").contains { $0.trimmingCharacters(in: .whitespaces).lowercased() == "secure" }
             ? cookie : "\(cookie); Secure"
