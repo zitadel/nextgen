@@ -25,7 +25,7 @@ public struct ZitadelFixedRegistration: ZitadelRegistration {
     }
 
     public func client(_ server: ZitadelServerMetadata) async throws -> ZitadelRegisteredClient? {
-        server.issuer == issuer.value ? registered : nil
+        sameText(server.issuer, issuer.value) ? registered : nil
     }
 }
 

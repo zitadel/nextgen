@@ -33,13 +33,14 @@ private actor KeyHolder {
 
 private final class NamedVerifiers: @unchecked Sendable {
     private let lock = NSLock()
-    private var found: [String: any ZitadelTokenVerifier] = [:]
+    private var found: [Data: any ZitadelTokenVerifier] = [:]
 
     func verifier(_ issuer: String, _ make: () -> any ZitadelTokenVerifier) -> any ZitadelTokenVerifier {
         lock.withLock {
-            if let known = found[issuer] { return known }
+            let key = Data(issuer.utf8)
+            if let known = found[key] { return known }
             let made = make()
-            found[issuer] = made
+            found[key] = made
             return made
         }
     }
@@ -80,7 +81,7 @@ public final class ZitadelAuth: Sendable {
         let replaced = try Parts(config, options)
         let services = replaced.services
         if let metadata = options.serverMetadata {
-            guard metadata.issuer == config.issuer.value, isSecureURL(metadata.tokenEndpoint),
+            guard sameText(metadata.issuer, config.issuer.value), isSecureURL(metadata.tokenEndpoint),
                 metadata.keysURL != nil || options.signingKeys != nil
             else { throw ZitadelAuthError.config("serverMetadata") }
         }
@@ -215,7 +216,7 @@ public final class ZitadelAuth: Sendable {
         let leeway = config.leewaySeconds
         let algorithms = options.algorithms
         namedVerifier = { other in
-            guard other != config.issuer, !custom else { return verifier }
+            guard !sameText(other.value, config.issuer.value), !custom else { return verifier }
             return named.verifier(other.value) {
                 let holder = KeyHolder()
                 return ZitadelLocalVerifier(
