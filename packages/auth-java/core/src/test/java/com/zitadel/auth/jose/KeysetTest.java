@@ -22,6 +22,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 class KeysetTest {
@@ -52,20 +53,50 @@ class KeysetTest {
         return keys.stream().anyMatch(k -> k.keyId() != null && k.keyId().value().equals(kid));
     }
 
-    @Test
-    void keySetCachesAndLimitsRequests() {
-        var set = set(serving(), new ZitadelMemoryCache(10, clock));
-        for (int i = 0; i < 3; i++) {
-            assertTrue(has(set.keys("k1"), "k1"));
+    @Nested
+    class KeySetCachesAndLimitsRequests {
+        @Test
+        void keySetCachesAndLimitsRequests() {
+            var set = set(serving(), new ZitadelMemoryCache(10, clock));
+            for (int i = 0; i < 3; i++) {
+                assertTrue(has(set.keys("k1"), "k1"));
+            }
+            for (int i = 0; i < 3; i++) {
+                assertFalse(has(set.keys("unknown"), "unknown"));
+            }
+            assertTrue(calls.get() <= 2, "calls " + calls);
+            clock.advance(Duration.ofMinutes(11));
+            int before = calls.get();
+            set.keys("k1");
+            assertEquals(before + 1, calls.get());
         }
-        for (int i = 0; i < 3; i++) {
-            assertFalse(has(set.keys("unknown"), "unknown"));
+
+        @Test
+        void keySetAnswersAKnownKeyWhileAnotherRequestFetches() throws Exception {
+            var entered = new CountDownLatch(1);
+            var release = new CountDownLatch(1);
+            var set = set((request, timeout) -> {
+                if (calls.incrementAndGet() > 1) {
+                    entered.countDown();
+                    try {
+                        release.await(30, TimeUnit.SECONDS);
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    }
+                }
+                return ZitadelHttpResponse.json(200, served.get());
+            }, new ZitadelMemoryCache(10, clock));
+            set.keys("k1");
+            clock.advance(Duration.ofMinutes(11));
+            var fetching = CompletableFuture.supplyAsync(() -> set.keys("k1"), Thread.ofVirtual()::start);
+            assertTrue(entered.await(10, TimeUnit.SECONDS));
+            for (var kid : new String[] {"k1", null}) {
+                var found = CompletableFuture.supplyAsync(() -> set.keys(kid), Thread.ofVirtual()::start);
+                assertTrue(has(found.get(5, TimeUnit.SECONDS), "k1"));
+            }
+            release.countDown();
+            fetching.get(10, TimeUnit.SECONDS);
         }
-        assertTrue(calls.get() <= 2, "calls " + calls);
-        clock.advance(Duration.ofMinutes(11));
-        int before = calls.get();
-        set.keys("k1");
-        assertEquals(before + 1, calls.get());
     }
 
     @Test
@@ -109,30 +140,20 @@ class KeysetTest {
         }
     }
 
-    @Test
-    void keySetAnswersAKnownKeyWhileAnotherRequestFetches() throws Exception {
-        var entered = new CountDownLatch(1);
-        var release = new CountDownLatch(1);
-        var set = set((request, timeout) -> {
-            if (calls.incrementAndGet() > 1) {
-                entered.countDown();
-                try {
-                    release.await(30, TimeUnit.SECONDS);
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                }
-            }
-            return ZitadelHttpResponse.json(200, served.get());
-        }, new ZitadelMemoryCache(10, clock));
-        set.keys("k1");
-        clock.advance(Duration.ofMinutes(11));
-        var fetching = CompletableFuture.supplyAsync(() -> set.keys("k1"), Thread.ofVirtual()::start);
-        assertTrue(entered.await(10, TimeUnit.SECONDS));
-        for (var kid : new String[] {"k1", null}) {
-            var found = CompletableFuture.supplyAsync(() -> set.keys(kid), Thread.ofVirtual()::start);
-            assertTrue(has(found.get(5, TimeUnit.SECONDS), "k1"));
+    @Nested
+    class KeySetWaitingOnACachedLoad {
+        @Test
+        void readsTheServerForAKeyThatTheSharedCacheDoesNotHave() throws Exception {
+            var shared = new ZitadelMemoryCache(10, clock);
+            served.set(document("1"));
+            set(serving(), shared).keys("1");
+            served.set(document("2"));
+            var second = set(serving(), shared);
+            var first = CompletableFuture.supplyAsync(() -> second.keys("1"), Thread.ofVirtual()::start);
+            var found = CompletableFuture.supplyAsync(() -> second.keys("2"), Thread.ofVirtual()::start);
+            first.get(10, TimeUnit.SECONDS);
+            assertTrue(has(found.get(10, TimeUnit.SECONDS), "2"));
+            assertEquals(2, calls.get());
         }
-        release.countDown();
-        fetching.get(10, TimeUnit.SECONDS);
     }
 }
