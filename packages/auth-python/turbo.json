@@ -13,19 +13,11 @@
       "extends": false
     },
     "test": {
-      "outputs": ["test-output/vectors.txt"],
-      "command": ["uv", "run", "--all-extras", "pytest"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/auth-testdata/**"]
+      "command": ["uv", "run", "--all-extras", "pytest"]
     },
     "spec": {
       "outputs": [],
-      "command": ["uv", "run", "--all-extras", "pytest", "spec"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/auth-testdata/**"]
-    },
-    "parity": {
-      "outputs": [],
-      "command": ["uv", "run", "--all-extras", "pytest", "tests/parity_test.py"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/auth-testdata/**"]
+      "command": ["uv", "run", "--all-extras", "pytest", "spec"]
     }
   }
 }

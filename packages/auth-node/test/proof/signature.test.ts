@@ -9,7 +9,6 @@ import {
   ZitadelHttpSignatureChecker,
   ZitadelHttpSignatureSender,
 } from "../../src/proof/signature.ts";
-import { vectorFile as vectors, ran } from "../__fixtures__/vectors.ts";
 
 const { privateKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
 
@@ -46,7 +45,156 @@ async function checker(
   return new ZitadelHttpSignatureChecker([signer.publicKey()], { clock, ...options });
 }
 
-const file = vectors<{
+const file = {
+  cases: [
+    {
+      name: "get",
+      method: "GET",
+      url: "https://shop.example.com/orders?page=2",
+      headers: {
+        Signature:
+          "sig1=:QvUL3oseRBLBrYYnqAwD2APbCQGMpZp90XRZYOejBMfitrsuGhl7pgrqpa5keYHUqffkiFYRR9ed5BwnvlfXrg==:",
+        "Signature-Input":
+          'sig1=("@method" "@authority" "@path" "@query");created=1800000000;keyid="ec-1";alg="ecdsa-p256-sha256";tag="agent"',
+      },
+      valid: true,
+    },
+    {
+      name: "post with body",
+      method: "POST",
+      url: "https://shop.example.com/orders",
+      headers: {
+        "Content-Digest": "sha-256=:AVq9f1zFei3ZS3WQ8ErYCEJzkF7jPsXOvq5iJ2qX+GI=:",
+        Signature:
+          "sig1=:QlCCO4sLh37U2ejEXHejgH7b/FjqRj+uesJlUd06znblhryM6LAsSi0dmec3du07XA/Go0E/EcUIt1vdXxFruw==:",
+        "Signature-Input":
+          'sig1=("@method" "@authority" "@path" "@query" "content-digest");created=1800000000;keyid="ec-1";alg="ecdsa-p256-sha256";tag="agent"',
+      },
+      body: '{"a":1}',
+      valid: true,
+    },
+    {
+      name: "other method",
+      method: "DELETE",
+      url: "https://shop.example.com/orders?page=2",
+      headers: {
+        Signature:
+          "sig1=:QvUL3oseRBLBrYYnqAwD2APbCQGMpZp90XRZYOejBMfitrsuGhl7pgrqpa5keYHUqffkiFYRR9ed5BwnvlfXrg==:",
+        "Signature-Input":
+          'sig1=("@method" "@authority" "@path" "@query");created=1800000000;keyid="ec-1";alg="ecdsa-p256-sha256";tag="agent"',
+      },
+      valid: false,
+    },
+    {
+      name: "other host",
+      method: "GET",
+      url: "https://evil.example.com/orders?page=2",
+      headers: {
+        Signature:
+          "sig1=:QvUL3oseRBLBrYYnqAwD2APbCQGMpZp90XRZYOejBMfitrsuGhl7pgrqpa5keYHUqffkiFYRR9ed5BwnvlfXrg==:",
+        "Signature-Input":
+          'sig1=("@method" "@authority" "@path" "@query");created=1800000000;keyid="ec-1";alg="ecdsa-p256-sha256";tag="agent"',
+      },
+      valid: false,
+    },
+    {
+      name: "other query",
+      method: "GET",
+      url: "https://shop.example.com/orders?page=3",
+      headers: {
+        Signature:
+          "sig1=:QvUL3oseRBLBrYYnqAwD2APbCQGMpZp90XRZYOejBMfitrsuGhl7pgrqpa5keYHUqffkiFYRR9ed5BwnvlfXrg==:",
+        "Signature-Input":
+          'sig1=("@method" "@authority" "@path" "@query");created=1800000000;keyid="ec-1";alg="ecdsa-p256-sha256";tag="agent"',
+      },
+      valid: false,
+    },
+    {
+      name: "changed body",
+      method: "POST",
+      url: "https://shop.example.com/orders",
+      headers: {
+        "Content-Digest": "sha-256=:AVq9f1zFei3ZS3WQ8ErYCEJzkF7jPsXOvq5iJ2qX+GI=:",
+        Signature:
+          "sig1=:QlCCO4sLh37U2ejEXHejgH7b/FjqRj+uesJlUd06znblhryM6LAsSi0dmec3du07XA/Go0E/EcUIt1vdXxFruw==:",
+        "Signature-Input":
+          'sig1=("@method" "@authority" "@path" "@query" "content-digest");created=1800000000;keyid="ec-1";alg="ecdsa-p256-sha256";tag="agent"',
+      },
+      body: '{"a":2}',
+      valid: false,
+    },
+    {
+      name: "no signature",
+      method: "GET",
+      url: "https://shop.example.com/orders?page=2",
+      headers: {
+        "Signature-Input":
+          'sig1=("@method" "@authority" "@path" "@query");created=1800000000;keyid="ec-1";alg="ecdsa-p256-sha256";tag="agent"',
+      },
+      valid: false,
+    },
+    {
+      name: "expires later",
+      method: "GET",
+      url: "https://shop.example.com/orders?page=2",
+      headers: {
+        Signature:
+          "sig1=:NIuier8NMAEIcB5g7lS0ybHpMP/p5mmURFTn3nbAcPhoBadAK9SURd8np1nyNJGCaywdRBc5asJDP44BlX8oZw==:",
+        "Signature-Input":
+          'sig1=("@method" "@authority" "@path" "@query");created=1800000000;expires=1800000030;keyid="ec-2";alg="ecdsa-p256-sha256";tag="agent"',
+      },
+      valid: true,
+    },
+    {
+      name: "expired by its own parameter",
+      method: "GET",
+      url: "https://shop.example.com/orders?page=2",
+      headers: {
+        Signature:
+          "sig1=:PuN6Qqhx9SY2z1F6HXxvhSOn99zH/MdtSN1dXRB3bIok+Xb7PLz89mS8Yu2fJKF4FNinowYS38IbjKrIcfTbkA==:",
+        "Signature-Input":
+          'sig1=("@method" "@authority" "@path" "@query");created=1800000000;expires=1799999970;keyid="ec-2";alg="ecdsa-p256-sha256";tag="agent"',
+      },
+      valid: false,
+    },
+    {
+      name: "expires that is not a number",
+      method: "GET",
+      url: "https://shop.example.com/orders?page=2",
+      headers: {
+        Signature:
+          "sig1=:shWqhSc0ukRtJShx7Tm5CKz7cBsGLvXrNcSvwW+/NkfscMj8rOw5d5aZJvOyenNiC66DuHXzjZoA9wruET/SmQ==:",
+        "Signature-Input":
+          'sig1=("@method" "@authority" "@path" "@query");created=1800000000;expires=soon;keyid="ec-2";alg="ecdsa-p256-sha256";tag="agent"',
+      },
+      valid: false,
+    },
+  ],
+  jwks: {
+    keys: [
+      {
+        use: "sig",
+        kty: "EC",
+        kid: "ec-1",
+        crv: "P-256",
+        alg: "ES256",
+        x: "DB39wf8werXn6Yahl3T5FmjUe6EJwF3y628cx3TqfOM",
+        y: "sSIig7XdNunVc1l-ok3zhfTzWg5gr-Uvl4qnP-PBOzM",
+      },
+      {
+        use: "sig",
+        kty: "EC",
+        x: "8rHJfdSBB109vCgKUOzhMbeH2cc-SOSbe7bYav5sado",
+        y: "5fcybzsB2qexlD8cnNO1en6lgMYWhXswgwun5dPOwBo",
+        crv: "P-256",
+        kid: "ec-2",
+        alg: "ES256",
+      },
+    ],
+  },
+  maxAgeSeconds: 60,
+  now: 1800000000,
+} as {
   now: number;
   maxAgeSeconds: number;
   jwks: { keys: Record<string, string>[] };
@@ -58,7 +206,7 @@ const file = vectors<{
     body?: string;
     valid: boolean;
   }[];
-}>("http_signature");
+};
 
 const keys = file.jwks.keys.map((jwk) => ({
   jwk,
@@ -310,25 +458,22 @@ describe("Signature", () => {
 });
 
 describe("SignatureVectors", () => {
-  it.each(file.cases)(
-    "$name",
-    ran(file.cases, async (one) => {
-      const checker = new ZitadelHttpSignatureChecker(keys, {
-        clock: { now: () => new Date(file.now * 1000) },
-        maxAgeSeconds: file.maxAgeSeconds,
-      });
-      const request = new Request(one.url, {
-        method: one.method,
-        headers: one.headers,
-        ...(one.body && { body: one.body }),
-      });
-      const passed = await checker.check(request, {}).then(
-        () => true,
-        () => false,
-      );
-      expect(passed).toBe(one.valid);
-    }),
-  );
+  it.each(file.cases)("$name", async (one) => {
+    const checker = new ZitadelHttpSignatureChecker(keys, {
+      clock: { now: () => new Date(file.now * 1000) },
+      maxAgeSeconds: file.maxAgeSeconds,
+    });
+    const request = new Request(one.url, {
+      method: one.method,
+      headers: one.headers,
+      ...(one.body && { body: one.body }),
+    });
+    const passed = await checker.check(request, {}).then(
+      () => true,
+      () => false,
+    );
+    expect(passed).toBe(one.valid);
+  });
 });
 
 describe("TheCreatedTimeIsDigitsOnly", () => {

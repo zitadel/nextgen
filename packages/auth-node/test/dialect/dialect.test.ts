@@ -4,7 +4,6 @@ import { ZitadelJwt } from "../../src/jose/jose.ts";
 import { fakeSigner } from "../../src/testkit/fakes.ts";
 import { checkExpectation, ZitadelV4Dialect, ZitadelV5Dialect } from "../../src/dialect/dialect.ts";
 import { ZitadelScope } from "../../src/identifier/identifier.ts";
-import { vectorFile as vectors, ran } from "../__fixtures__/vectors.ts";
 
 interface RoleCase {
   name: string;
@@ -148,37 +147,190 @@ describe("AnIntrospectedMachineIsNotAUser", () => {
   });
 });
 
-const roles = vectors<{ cases: RoleCase[] }>("roles").cases;
+const roles = (
+  {
+    cases: [
+      {
+        name: "v4 user",
+        dialect: "v4",
+        claims: {
+          sub: "1",
+          client_id: "2@shop",
+          amr: ["pwd"],
+          "urn:zitadel:iam:user:resourceowner:id": "acme",
+          "urn:zitadel:iam:org:project:roles": {
+            admin: {
+              acme: "acme.example.com",
+            },
+            reader: {
+              other: "other.example.com",
+            },
+          },
+        },
+        kind: "user",
+        team: "acme",
+        roles: {
+          admin: ["acme"],
+          reader: ["other"],
+        },
+      },
+      {
+        name: "v4 token without login claims",
+        dialect: "v4",
+        claims: {
+          sub: "1",
+          client_id: "2@shop",
+        },
+        kind: "service",
+        team: "",
+        roles: {},
+      },
+      {
+        name: "v4 introspected machine",
+        dialect: "v4",
+        claims: {
+          sub: "3",
+          client_id: "job",
+          username: "job",
+          amr: ["pwd"],
+          auth_time: 1700000000,
+        },
+        kind: "service",
+        team: "",
+        roles: {},
+      },
+      {
+        name: "client credentials",
+        dialect: "v4",
+        claims: {
+          sub: "job",
+          client_id: "job",
+          amr: ["pwd"],
+        },
+        kind: "service",
+        team: "",
+        roles: {},
+      },
+      {
+        name: "v4 signed token of a person",
+        dialect: "v4",
+        claims: {
+          sub: "1",
+          client_id: "2",
+          aud: ["9", "2", "7"],
+        },
+        kind: "user",
+        team: "",
+        roles: {},
+      },
+      {
+        name: "v4 signed token of a machine",
+        dialect: "v4",
+        claims: {
+          sub: "3",
+          client_id: "job",
+          aud: ["7"],
+        },
+        kind: "service",
+        team: "",
+        roles: {},
+      },
+      {
+        name: "v4 personal access token",
+        dialect: "v4",
+        claims: {
+          sub: "405716508086960131",
+          aud: ["405716530299404291", "405716530249072643"],
+        },
+        kind: "service",
+        team: "",
+        roles: {},
+      },
+      {
+        name: "v4 jwt-bearer machine",
+        dialect: "v4",
+        claims: {
+          sub: "405716508086960131",
+          client_id: "api-user",
+          username: "api-user",
+          aud: ["405716530249072643"],
+          auth_time: 1798321896,
+        },
+        kind: "service",
+        team: "",
+        roles: {},
+      },
+      {
+        name: "v5 user with roles",
+        dialect: "v5",
+        claims: {
+          sub: "u1",
+          client_id: "app",
+          sid: "z1",
+          team_id: "acme",
+          roles: ["admin", "reader"],
+        },
+        kind: "user",
+        team: "acme",
+        roles: {
+          admin: ["acme"],
+          reader: ["acme"],
+        },
+      },
+      {
+        name: "v5 service",
+        dialect: "v5",
+        claims: {
+          sub: "svc",
+          client_id: "svc",
+          team_id: "acme",
+          roles: ["writer"],
+        },
+        kind: "service",
+        team: "acme",
+        roles: {
+          writer: ["acme"],
+        },
+      },
+      {
+        name: "v5 service with its client in the audience",
+        dialect: "v5",
+        claims: {
+          sub: "svc-id",
+          client_id: "job",
+          aud: ["job"],
+        },
+        kind: "service",
+        team: "",
+        roles: {},
+      },
+    ],
+  } as { cases: RoleCase[] }
+).cases;
 
 describe("RoleVectors", () => {
-  it.each(roles)(
-    "$name",
-    ran(roles, (one) => {
-      const dialect = one.dialect === "v5" ? new ZitadelV5Dialect() : new ZitadelV4Dialect();
-      const principal = dialect.principal(one.claims);
-      expect({ kind: principal.kind, team: principal.team ?? "" }).toEqual({
-        kind: one.kind,
-        team: one.team,
-      });
-      const roles = principal.roles().map(String);
-      expect([...roles].sort()).toEqual(Object.keys(one.roles).sort());
-      for (const [role, teams] of Object.entries(one.roles)) {
-        for (const team of teams) {
-          expect(principal.hasRole(ZitadelRole.from(role), ZitadelTeamId.from(team))).toBe(true);
-        }
+  it.each(roles)("$name", (one) => {
+    const dialect = one.dialect === "v5" ? new ZitadelV5Dialect() : new ZitadelV4Dialect();
+    const principal = dialect.principal(one.claims);
+    expect({ kind: principal.kind, team: principal.team ?? "" }).toEqual({
+      kind: one.kind,
+      team: one.team,
+    });
+    const roles = principal.roles().map(String);
+    expect([...roles].sort()).toEqual(Object.keys(one.roles).sort());
+    for (const [role, teams] of Object.entries(one.roles)) {
+      for (const team of teams) {
+        expect(principal.hasRole(ZitadelRole.from(role), ZitadelTeamId.from(team))).toBe(true);
       }
-    }),
-  );
+    }
+  });
 
-  it.each(roles)(
-    "$name has no other role",
-    ran(roles, (one) => {
-      const principal = (one.dialect === "v5" ? v5 : v4).principal(one.claims);
-      for (const team of Object.values(one.roles).flat()) {
-        for (const role of principal.roles(ZitadelTeamId.from(team))) {
-          expect(one.roles[String(role)]).toContain(team);
-        }
+  it.each(roles)("$name has no other role", (one) => {
+    const principal = (one.dialect === "v5" ? v5 : v4).principal(one.claims);
+    for (const team of Object.values(one.roles).flat()) {
+      for (const role of principal.roles(ZitadelTeamId.from(team))) {
+        expect(one.roles[String(role)]).toContain(team);
       }
-    }),
-  );
+    }
+  });
 });

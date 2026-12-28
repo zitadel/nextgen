@@ -11,7 +11,6 @@ import {
 import { ZitadelSealer, ZitadelSecret } from "../../src/credential/credential.ts";
 import { ZitadelAttemptCookie } from "../../src/login/redirect.ts";
 import { createServices } from "../../src/port/port.ts";
-import { vectorFile as vectors, ran } from "../__fixtures__/vectors.ts";
 
 const answer: ZitadelAuthorizeAnswer = {
   params: new URLSearchParams({ state: "s" }),
@@ -185,20 +184,34 @@ describe("AssuranceHasOneJSONForm", () => {
   });
 });
 
-const pkce = vectors<{ cases: { verifier: string; challenge: string }[] }>("pkce").cases;
+const pkce = (
+  {
+    cases: [
+      {
+        verifier: "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk",
+        challenge: "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+      },
+      {
+        verifier: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        challenge: "ZtNPunH49FD35FWYhT5Tv8I7vRKQJ8uxMaL0_9eHjNA",
+      },
+      {
+        verifier: "0123456789-._~ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefgh",
+        challenge: "i_caBufRJjOkDKFmp-Kjis2bTbI-Qv4ZqkKLiIwoPp8",
+      },
+    ],
+  } as { cases: { verifier: string; challenge: string }[] }
+).cases;
 
 describe("PKCEVectors", () => {
-  it.each(pkce)(
-    "gives the challenge of $verifier",
-    ran(pkce, async ({ verifier, challenge }) => {
-      // The verifier is made of the random bytes, so the bytes give it back.
-      const bytes = Buffer.from(verifier, "base64url");
-      if (bytes.toString("base64url") !== verifier) {
-        expect(await challengeOf(verifier)).toBe(challenge);
-        return;
-      }
-      const out = await new ZitadelPkceStep(fixedRandom(bytes)).prepare(request);
-      expect(out.params.get("code_challenge")).toBe(challenge);
-    }),
-  );
+  it.each(pkce)("gives the challenge of $verifier", async ({ verifier, challenge }) => {
+    // The verifier is made of the random bytes, so the bytes give it back.
+    const bytes = Buffer.from(verifier, "base64url");
+    if (bytes.toString("base64url") !== verifier) {
+      expect(await challengeOf(verifier)).toBe(challenge);
+      return;
+    }
+    const out = await new ZitadelPkceStep(fixedRandom(bytes)).prepare(request);
+    expect(out.params.get("code_challenge")).toBe(challenge);
+  });
 });

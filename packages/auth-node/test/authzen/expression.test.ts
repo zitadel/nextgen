@@ -1,7 +1,6 @@
 import { coazQuestions, fillCoaz } from "../../src/policy/coaz.ts";
 import { create } from "../../src/policy/policy.ts";
 import { celSubset } from "../../src/authzen/expression.ts";
-import { vectorFile as vectors, ran } from "../__fixtures__/vectors.ts";
 
 const input = { token: { sub: "u" }, params: { arguments: { id: "7", list: [1] } } };
 
@@ -10,12 +9,105 @@ const evaluation = {
   resource: { type: "invoice", id: "$params.arguments.id" },
   context: { agent: "$token.?client_id" },
 };
-const file = vectors<{
+const file = {
+  token: {
+    sub: "ada",
+    aud: ["x"],
+  },
+  params: {
+    name: "refund",
+    arguments: {
+      invoiceId: "7",
+      amount: 2,
+    },
+  },
+  expressions: [
+    {
+      expression: "token.sub",
+      value: "ada",
+    },
+    {
+      expression: "params.arguments.invoiceId",
+      value: "7",
+    },
+    {
+      expression: "params.arguments.amount",
+      value: 2,
+    },
+    {
+      expression: "params.name",
+      value: "refund",
+    },
+    {
+      expression: "'text'",
+      value: "text",
+    },
+    {
+      expression: "12",
+      value: 12,
+    },
+    {
+      expression: "true",
+      value: true,
+    },
+    {
+      expression: "token.?client_id",
+      absent: true,
+    },
+  ],
+  refused: [
+    "token.client_id",
+    "size(token.sub)",
+    "token.sub + 'a'",
+    "other.x",
+    "token",
+    "params.arguments.invoiceId.more",
+  ],
+  mapping: {
+    "net.openid.authzen/coaz-mcp": {
+      evaluation: {
+        subject: {
+          type: "identity",
+          id: "$token.sub",
+        },
+        action: {
+          name: "can_refund",
+        },
+        resource: {
+          type: "invoice",
+          id: "$params.arguments.invoiceId",
+        },
+        context: {
+          agent: "$token.?nothing",
+          amount: "$params.arguments.amount",
+          literal: "$$5",
+        },
+      },
+    },
+  },
+  evaluation: {
+    subject: {
+      type: "identity",
+      id: "ada",
+    },
+    action: {
+      name: "can_refund",
+    },
+    resource: {
+      type: "invoice",
+      id: "7",
+    },
+    context: {
+      amount: 2,
+      literal: "$5",
+    },
+  },
+} as {
   token: unknown;
   params: unknown;
   expressions: { expression: string; value?: unknown; absent?: boolean }[];
   refused: string[];
-}>("coaz");
+};
 const run = (expression: string) =>
   celSubset.evaluate(expression, { token: file.token, params: file.params });
 
@@ -63,21 +155,15 @@ describe("CELSubset", () => {
     );
   });
 
-  it.each(file.expressions)(
-    "$expression",
-    ran(file.expressions, ({ expression, value, absent }) => {
-      const found = run(`$${expression}`);
-      expect(found.present).toBe(!absent);
-      expect(absent ? undefined : found.value).toEqual(value);
-    }),
-  );
+  it.each(file.expressions)("$expression", ({ expression, value, absent }) => {
+    const found = run(`$${expression}`);
+    expect(found.present).toBe(!absent);
+    expect(absent ? undefined : found.value).toEqual(value);
+  });
 
-  it.each(file.refused)(
-    "refuses %s",
-    ran(file.refused, (expression) => {
-      expect(() => run(`$${expression}`)).toThrow();
-    }),
-  );
+  it.each(file.refused)("refuses %s", (expression) => {
+    expect(() => run(`$${expression}`)).toThrow();
+  });
 
   it("refuses a subject inside one of the evaluations", () => {
     expect(() =>

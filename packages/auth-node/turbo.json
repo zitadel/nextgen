@@ -3,18 +3,15 @@
   "extends": ["//"],
   "tasks": {
     "test": {
-      "outputs": ["$TURBO_EXTENDS$", "test-output/vectors.txt"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/auth-testdata/**"]
+      "outputs": ["$TURBO_EXTENDS$"]
     },
     "test:e2e": {
       "dependsOn": ["build"],
       "command": ["vitest", "run", "--config", "vitest.spec.config.ts"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/auth-testdata/**"],
       "outputs": []
     },
     "parity": {
       "command": ["vitest", "run", "test/index.test.ts", "--coverage.enabled=false"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/auth-testdata/**"],
       "outputs": []
     },
     "docs:api": {
