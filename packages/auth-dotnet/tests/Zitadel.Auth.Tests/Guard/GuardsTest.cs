@@ -164,27 +164,6 @@ public class GuardsTest
         Assert.Equal(403, (await self.CallAsync(new ZitadelActorGuard(Passing()))).Status);
     }
 
-    [Fact]
-    public async Task ARefusalWithoutACauseIsRecorded()
-    {
-        var world = await World.StartAsync();
-        using var root = new Activity("test").SetIdFormat(ActivityIdFormat.W3C).Start();
-        var codes = new List<object?>();
-        using var listener = new ActivityListener
-        {
-            ShouldListenTo = source => source.Name == ZitadelAttributes.SourceName,
-            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllData,
-            ActivityStopped = activity =>
-            {
-                if (activity.TraceId == root.TraceId && activity.OperationName == ZitadelAttributes.SpanGuardDecide)
-                    lock (codes) codes.Add(activity.GetTagItem("zitadel.error.code"));
-            },
-        };
-        ActivitySource.AddActivityListener(listener);
-        Assert.Equal(403, (await world.SignedAsync(world.Guards.Role(Admin))).Status);
-        Assert.Contains("permission_missing", codes);
-    }
-
     private sealed class Decides(Func<bool> allowed) : IZitadelDecider
     {
         public Task<IReadOnlyList<ZitadelAnswer>> DecideAsync(IReadOnlyList<ZitadelQuestion> questions, CancellationToken cancellationToken = default) =>

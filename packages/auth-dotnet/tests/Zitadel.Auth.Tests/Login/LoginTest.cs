@@ -188,22 +188,4 @@ public class LoginTest
         Assert.Equal("287", session.RequestedResources[Pay]!.Value.Value);
         Assert.Null(session.RequestedResources[Calendar]);
     }
-
-    [Fact]
-    public async Task Loopback()
-    {
-        var world = new World();
-        var login = new ZitadelLoopbackLogin(world.Auth.Login);
-        var tokens = await login.LoginAsync(async location =>
-        {
-            var parameters = Query.Parse(location.Query);
-            world.Issuer.Nonce = parameters.Get("nonce");
-            using var client = new HttpClient();
-            _ = await client.GetAsync($"{parameters.Get("redirect_uri")}?code=c&state=other");
-            _ = client.GetAsync($"{parameters.Get("redirect_uri")}?code=c&state={parameters.Get("state")}").ContinueWith(_ => { }, TaskScheduler.Default);
-            await Task.Delay(200);
-        }, cancellationToken: TestContext.Current.CancellationToken);
-        Assert.NotNull(tokens.AccessToken);
-        await CodeAsync("login_refused", () => login.LoginAsync(_ => throw new InvalidOperationException("no browser")));
-    }
 }

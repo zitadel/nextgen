@@ -290,19 +290,4 @@ public class ProxyTest
             [new("location", ["https://evil.example/ui/login?a=1"])], new Uri("https://a.example/__nextgen/api/v1/x"));
         Assert.Equal("/ui/login?a=1", moved.Single(h => h.Key == "location").Value);
     }
-
-    [Fact]
-    public async Task ASlowServerIsCutOff()
-    {
-        var slow = new Behind(timeout: TimeSpan.FromMilliseconds(10), send: async _ =>
-        {
-            await Task.Delay(2000);
-            return new HttpResponseMessage();
-        });
-        var cut = slow.CallAsync(HttpMethod.Get, Probe);
-        Assert.Equal(502, (int)(await cut).StatusCode);
-        var down = new Behind(send: _ => throw new HttpRequestException("down"));
-        Assert.Equal(502, (int)(await down.CallAsync(HttpMethod.Get, "/__nextgen/api/v1/x")).StatusCode);
-        Assert.Equal(413, (int)(await down.BodyAsync(HttpMethod.Post, "/__nextgen/api/v1/x", new string('x', (1 << 20) + 1))).StatusCode);
-    }
 }

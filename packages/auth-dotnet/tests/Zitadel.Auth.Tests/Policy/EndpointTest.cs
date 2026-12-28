@@ -143,7 +143,7 @@ public class EndpointTest
         {
             var gate = new Gate(Entries(file), o => o with { VisibleToEveryone = true }, clientAudience: true);
             var (status, _) = await gate.SendAsync(await Token(gate, file, one!["caller"]),
-                Message("tools/call", new() { ["name"] = one["name"]!.DeepClone() }));
+                Message("tools/call", new() { ["name"] = one["tool"]!.DeepClone() }));
             Assert.True(one["status"]!.GetValue<int>() == status, $"{one.ToJsonString()}: {status}");
         }
         Ran.All("mcp_gate", "visibility.lists");
