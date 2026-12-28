@@ -296,12 +296,12 @@ pub(super) fn refused(mut refuse: ZitadelRefuse, cookies: Vec<HeaderValue>) -> Z
 
 /// The caller that an earlier guard layer of the request approved.
 #[derive(Clone)]
-pub(crate) struct Approved(pub(crate) ZitadelPrincipal);
+pub(crate) struct Approved(pub(crate) ZitadelPrincipal, pub(crate) Option<usize>);
 
 /// Guards that run after each other are one chain, so they approve one caller.
 fn chained(extensions: &http::Extensions, decision: ZitadelGuardResult) -> ZitadelGuardResult {
     let another = match (&decision, extensions.get::<Approved>()) {
-        (ZitadelGuardResult::Proceed(proceed), Some(Approved(earlier))) => {
+        (ZitadelGuardResult::Proceed(proceed), Some(Approved(earlier, _))) => {
             proceed.another_caller(earlier)
         }
         _ => None,
@@ -413,6 +413,7 @@ where
             let (parts, body) = request.into_parts();
             let local = own_machine(&parts);
             let limit = guard.body_limit();
+            let instance = guard.owner();
             let (body, buffered) = if limit == 0 {
                 (ZitadelBody::new(body), None)
             } else {
@@ -441,7 +442,7 @@ where
                         extensions.remove::<ZitadelUserSession>();
                     }
                     if let Some(principal) = proceed.principal {
-                        extensions.insert(Approved(principal.clone()));
+                        extensions.insert(Approved(principal.clone(), instance));
                         extensions.insert(principal);
                     }
                     if let Some(session) = proceed.session {

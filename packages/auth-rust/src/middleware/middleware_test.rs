@@ -888,11 +888,43 @@ async fn keeps_the_checked_caller_behind_the_session_middleware() {
         .unwrap();
     let mut request = app.request(Method::GET, "https://app.test/", String::new());
     request.extensions_mut().insert(bob.clone());
-    request.extensions_mut().insert(crate::guard::Approved(bob));
+    request
+        .extensions_mut()
+        .insert(crate::guard::Approved(bob, None));
     let mut service = app.auth.session_middleware().unwrap().layer(Who);
 
     let response = service.call(request).await.unwrap();
 
     let body = response.into_body().collect().await.unwrap().to_bytes();
     assert_eq!(body, "bob");
+}
+
+#[tokio::test]
+async fn does_not_take_the_caller_of_another_instance() {
+    use http_body_util::BodyExt as _;
+    let mut app = App::new(false);
+    app.log_in().await;
+    let secret = "o".repeat(32);
+    let variables = [
+        ("ZITADEL_ISSUER", ZitadelFakeIssuer::ISSUER),
+        ("ZITADEL_CLIENT_ID", "client"),
+        ("ZITADEL_REDIRECT_URL", "https://app.test/auth/callback"),
+        ("ZITADEL_SECRET", &secret),
+        ("ZITADEL_SESSION_IDLE", "86400"),
+        ("ZITADEL_SESSION_MAX", "86400"),
+    ]
+    .map(|(k, v)| (k.into(), v.into()));
+    let other = ZitadelAuth::builder(ZitadelAuthConfig::from_env(variables).unwrap())
+        .http_client(app.issuer.clone())
+        .clock(app.clock.clone())
+        .build()
+        .unwrap();
+    let inner = other.session_middleware().unwrap().layer(Seen);
+    let mut service = app.auth.guards().login().unwrap().into_layer().layer(inner);
+    let request = app.request(Method::GET, "https://app.test/orders", String::new());
+
+    let response = service.call(request).await.unwrap();
+
+    let body = response.into_body().collect().await.unwrap().to_bytes();
+    assert_eq!(body, "false,false");
 }

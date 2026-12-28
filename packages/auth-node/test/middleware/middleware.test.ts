@@ -259,3 +259,27 @@ describe("TheProxiedCallsAreNotProbed", () => {
     expect(calls).toEqual([]);
   });
 });
+
+describe("ASessionMiddlewareOfAnotherInstance", () => {
+  it("does not take the caller of this one", async () => {
+    const { auth, cookie, issuer } = await setup();
+    const secrets = [ZitadelSecret.from("another-secret-".repeat(3))];
+    const other = new ZitadelAuth(issuer.config({ secrets }), {
+      fetch: issuer.fetch,
+      clock: issuer.clock,
+    });
+    const handler = wrap(auth.guards.login(), async (request) =>
+      other
+        .middleware()
+        .handle(
+          request,
+          async (_found, { principal, session }) =>
+            new Response(`${principal?.id},${session?.userId}`),
+        ),
+    );
+
+    const response = await handler(new Request(`${app}/orders`, { headers: { cookie } }));
+
+    expect(await response.text()).toBe("undefined,undefined");
+  });
+});

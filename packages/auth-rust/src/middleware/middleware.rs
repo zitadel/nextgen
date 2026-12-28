@@ -1,12 +1,12 @@
-use crate::dialect::{ZitadelDialect, ZitadelV4Dialect};
+use crate::dialect::{ZitadelDialect, ZitadelPrincipal, ZitadelV4Dialect};
 use crate::failure::{Result, ZitadelAuthError};
-use crate::guard::{Approved, ZitadelRefuse};
+use crate::guard::{Approved, ZitadelRefuse, owner_of};
 use crate::identifier::{ZitadelResourceUrl, ZitadelTeamId};
 use crate::login::{ZitadelLogin, ZitadelLoginStartOptions, ZitadelRedirect};
 use crate::logout::{ZitadelLogout, ZitadelLogoutReceiver, ZitadelLogoutStartOptions};
 use crate::port::{BoxError, ZitadelBody, read_limited};
 use crate::proxy::{PROXY_PATH, ZitadelHostedProxy};
-use crate::session::ZitadelSessions;
+use crate::session::{ZitadelSessions, ZitadelUserSession};
 use bytes::Bytes;
 use http::{Method, StatusCode};
 use std::convert::Infallible;
@@ -98,6 +98,13 @@ where
             if !skipped {
                 sessions.checked(&mut parts.extensions, opened.as_ref().err().cloned());
             }
+            // A caller that a guard of another instance approved is not one of this.
+            let own = owner_of(dialect.as_ref());
+            let approved = parts.extensions.get::<Approved>();
+            if !skipped && approved.is_some_and(|a| a.1.is_some_and(|o| o != own)) {
+                parts.extensions.remove::<ZitadelPrincipal>();
+                parts.extensions.remove::<ZitadelUserSession>();
+            }
             let cookies = match opened {
                 Ok((Some(renewed), _)) => {
                     // In the minute after expiry another server can still be renewing.
@@ -123,7 +130,10 @@ where
                         .ok()
                         .and_then(|_| renewed.session.principal(dialect.as_ref()).ok());
                     // A caller that a guard passed stays, so the handler gets the checked one.
-                    let another = parts.extensions.get::<Approved>().is_some_and(|earlier| {
+                    let own = owner_of(dialect.as_ref());
+                    let approved = parts.extensions.get::<Approved>();
+                    let another = approved.filter(|a| a.1.is_none_or(|o| o == own));
+                    let another = another.is_some_and(|earlier| {
                         found.as_ref().is_none_or(|p| !earlier.0.same_caller(p))
                     });
                     if !another {

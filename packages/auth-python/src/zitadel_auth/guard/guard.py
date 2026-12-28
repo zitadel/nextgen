@@ -186,32 +186,54 @@ def same_caller(one: ZitadelPrincipal, other: ZitadelPrincipal) -> bool:
 _CALLER = "_zitadel_caller"
 
 
-def keep_caller(request: Request, principal: ZitadelPrincipal | None) -> None:
-    """Sets the caller that an earlier guard of this request approved."""
+_INSTANCE = "_zitadel_caller_instance"
+
+
+def keep_caller(
+    request: Request, principal: ZitadelPrincipal | None, instance: object | None = None
+) -> None:
+    """Sets the caller that an earlier guard of this request approved, and its instance."""
     if principal is not None:
         request.__dict__[_CALLER] = principal
+        if instance is not None:
+            request.__dict__.setdefault(_INSTANCE, instance)
 
 
-def kept_caller(request: Request) -> ZitadelPrincipal | None:
-    """The caller that an earlier guard of this request approved."""
+def kept_caller(request: Request, instance: object | None = None) -> ZitadelPrincipal | None:
+    """The caller that an earlier guard of this request approved. A guard of another instance than
+    ``instance`` approves no caller of it."""
+    found = request.__dict__.get(_INSTANCE)
+    if instance is not None and found is not None and found is not instance:
+        return None
     return request.__dict__.get(_CALLER)
 
 
-def _chained(request: Request, result: ZitadelGuardResult) -> ZitadelGuardResult:
+def instance_of(guard: object) -> object | None:
+    """The instance that a guard belongs to, by the permissions that its parts hold."""
+    inner = getattr(guard, "_inner", None)
+    if inner is not None:
+        return instance_of(inner)
+    parts = getattr(guard, "_parts", None)
+    return getattr(guard, "_owned_by", None) if parts is None else parts.permissions
+
+
+def _chained(
+    request: Request, result: ZitadelGuardResult, instance: object | None
+) -> ZitadelGuardResult:
     """Guards that run after each other are one chain, so they approve one caller."""
     if result.kind != "proceed" or result.principal is None:
         return result
     earlier = kept_caller(request)
     if earlier is not None and not same_caller(earlier, result.principal):
         return refuse(403, "permission_missing")
-    keep_caller(request, result.principal)
+    keep_caller(request, result.principal, instance)
     return result
 
 
 def decide(guard: ZitadelGuard, request: Request) -> ZitadelGuardResult:
     """The decision of a guard, with its telemetry."""
     with observe(ZitadelAttributes.SPAN_GUARD_DECIDE) as attributes:
-        result = _chained(request, guard.decide(request))
+        result = _chained(request, guard.decide(request), instance_of(guard))
         attributes[ZitadelAttributes.GUARD_NAME] = _guard_name(guard)
         attributes[ZitadelAttributes.GUARD_RESULT] = result.kind
         if result.kind == "refuse":
