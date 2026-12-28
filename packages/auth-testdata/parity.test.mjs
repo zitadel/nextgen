@@ -143,6 +143,24 @@ const libraries = {
     }),
     testCase: /^(?:async )?def test_(\w+)\(/gm,
   },
+  java: {
+    root: new URL("../auth-java/core/src/", import.meta.url),
+    folders: ["main/java/com/zitadel/auth", "test/java/com/zitadel/auth"],
+    file: /\.java$/,
+    // One class per file, as in PHP.
+    byModule: true,
+    parse: (path) => {
+      const parts = path.split("/").slice(5);
+      return {
+        key: parts.length > 1 ? parts.slice(0, -1).join("/") : "auth",
+        test: path.startsWith("test/"),
+      };
+    },
+    // A group is a test method or a @Nested class at the top level of a test
+    // class; the cases of a class are indented further.
+    testCase:
+      /^ {4}(?:(?:@(?:Test|ParameterizedTest|TestFactory)\b.*\n(?: {4}(?: {4})*[@"{}].*\n)* {4}(?!@)(?:[\w<>,.?[\]]+ )+)|(?:@Nested\s+class ))(\w+)/gm,
+  },
 };
 
 const normalize = (name) => name.toLowerCase().replace(/[^a-z0-9]/g, "");

@@ -549,7 +549,8 @@
     "rust": {},
     "php": {},
     "node": {},
-    "python": {}
+    "python": {},
+    "java": {}
   },
   "checked": [
     "go",
@@ -629,6 +630,17 @@
       "tests/helpers.py": "Shared test helpers.",
       "tests/vectors.py": "Reads and records the shared vectors.",
       "tests/mcp_server.py": "MCP server that the tests run against."
+    },
+    "java": {
+      "main/java/com/zitadel/auth/internal/": "Helpers that are not public.",
+      "test/java/com/zitadel/auth/internal/": "Tests of the internal helpers.",
+      "main/java/com/zitadel/auth/jaxrs/": "Jakarta REST adapter, on optional APIs.",
+      "test/java/com/zitadel/auth/jaxrs/": "Tests of the Jakarta REST adapter.",
+      "main/java/com/zitadel/auth/servlet/": "Jakarta Servlet adapter, on optional APIs.",
+      "test/java/com/zitadel/auth/servlet/": "Tests of the Jakarta Servlet adapter.",
+      "test/java/com/zitadel/auth/ParityTest.java": "Compares the public names with parity.json.",
+      "test/java/com/zitadel/auth/TestKeys.java": "Test keys that the tests share.",
+      "test/java/com/zitadel/auth/Vectors.java": "Reads and records the shared vectors."
     }
   },
   "missingModules": {
@@ -639,7 +651,10 @@
     "php": {
       "client/testkit": "PHP has the MCP contracts in Testkit."
     },
-    "python": {}
+    "python": {},
+    "java": {
+      "client/testkit": "Java has the MCP contracts in testkit."
+    }
   },
   "testExceptions": {
     "dotnet": {},
