@@ -953,6 +953,7 @@ impl ZitadelAuth {
             address,
             self.inner.config.issuer.clone(),
             Arc::clone(&self.inner.verifier),
+            crate::guard::owner_of(self.inner.dialect.as_ref()),
         )
     }
 

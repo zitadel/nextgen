@@ -76,6 +76,24 @@ pub struct ZitadelProceed {
 }
 
 impl ZitadelProceed {
+    /// The refusal of a chain that already approved another caller than this one. It carries
+    /// the cookies of this decision.
+    #[doc(hidden)]
+    pub fn another_caller(&self, earlier: &ZitadelPrincipal) -> Option<ZitadelRefuse> {
+        let principal = self.principal.as_ref()?;
+        if earlier.same_caller(principal) {
+            return None;
+        }
+        let error = ZitadelAuthError::permission_missing(Vec::new());
+        let mut refuse = ZitadelRefuse::from(error);
+        for cookie in &self.cookies {
+            refuse
+                .headers
+                .append(http::header::SET_COOKIE, cookie.clone());
+        }
+        Some(refuse)
+    }
+
     /// The cookie of a guard as the answer to this host carries it. It only travels over
     /// `https`, except to the own machine, where development runs on `http`.
     #[doc(hidden)]
@@ -276,6 +294,21 @@ pub(super) fn refused(mut refuse: ZitadelRefuse, cookies: Vec<HeaderValue>) -> Z
     ZitadelGuardResult::Refuse(refuse)
 }
 
+/// The caller that an earlier guard layer of the request approved.
+#[derive(Clone)]
+struct Approved(ZitadelPrincipal);
+
+/// Guards that run after each other are one chain, so they approve one caller.
+fn chained(extensions: &http::Extensions, decision: ZitadelGuardResult) -> ZitadelGuardResult {
+    let another = match (&decision, extensions.get::<Approved>()) {
+        (ZitadelGuardResult::Proceed(proceed), Some(Approved(earlier))) => {
+            proceed.another_caller(earlier)
+        }
+        _ => None,
+    };
+    another.map_or(decision, ZitadelGuardResult::Refuse)
+}
+
 /// The `tower` layer of a guard.
 pub struct ZitadelGuardLayer<G: ?Sized> {
     guard: Arc<G>,
@@ -399,6 +432,7 @@ where
             };
             let copy = seen.copy();
             let decision = observed(guard.as_ref(), copy).await;
+            let decision = chained(&seen.parts.extensions, decision);
             match decision {
                 ZitadelGuardResult::Proceed(proceed) => {
                     let extensions = &mut seen.parts.extensions;
@@ -407,6 +441,7 @@ where
                         extensions.remove::<ZitadelUserSession>();
                     }
                     if let Some(principal) = proceed.principal {
+                        extensions.insert(Approved(principal.clone()));
                         extensions.insert(principal);
                     }
                     if let Some(session) = proceed.session {

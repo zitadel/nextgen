@@ -100,6 +100,7 @@ pub struct ZitadelProtectedResource {
     verifier: Arc<dyn ZitadelTokenVerifier>,
     pub(crate) proofs: Vec<Arc<dyn ZitadelProofChecker>>,
     problem_details: bool,
+    owner: usize,
 }
 
 impl ZitadelProtectedResource {
@@ -107,6 +108,7 @@ impl ZitadelProtectedResource {
         address: ZitadelResourceUrl,
         issuer: ZitadelIssuer,
         verifier: Arc<dyn ZitadelTokenVerifier>,
+        owner: usize,
     ) -> Self {
         Self {
             audiences: vec![ZitadelAudience::new(address.as_str())],
@@ -119,6 +121,7 @@ impl ZitadelProtectedResource {
             verifier,
             proofs: Vec::new(),
             problem_details: false,
+            owner,
         }
     }
 
@@ -381,6 +384,10 @@ fn unanswered(error: ZitadelAuthError) -> ZitadelRefuse {
 
 #[async_trait]
 impl ZitadelGuard for ZitadelProtectedResource {
+    fn owner(&self) -> Option<usize> {
+        Some(self.owner)
+    }
+
     fn telemetry_name(&self) -> Option<&'static str> {
         Some("resource")
     }

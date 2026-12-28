@@ -76,6 +76,9 @@ fn parts(request: &HttpRequest) -> http::request::Parts {
     parts
 }
 
+/// The caller that an earlier guard of the request approved.
+struct Approved(ZitadelPrincipal);
+
 /// The instance of the last guard that let the request on.
 #[derive(Clone, Copy)]
 struct GuardOwner(Option<usize>);
@@ -281,8 +284,20 @@ where
             };
             match guard.decide(seen).await {
                 ZitadelGuardResult::Proceed(proceed) => {
+                    // Guards that run after each other are one chain, so they approve one caller.
+                    let another = request
+                        .extensions()
+                        .get::<Approved>()
+                        .and_then(|earlier| proceed.another_caller(&earlier.0));
+                    if let Some(refuse) = another {
+                        let mut answer = refuse.into_response();
+                        secure_headers(&secure, answer.headers_mut());
+                        let answer = response(answer).await;
+                        return Ok(request.into_response(answer).map_into_right_body());
+                    }
                     request.extensions_mut().insert(GuardOwner(owner));
                     if let Some(principal) = proceed.principal {
+                        request.extensions_mut().insert(Approved(principal.clone()));
                         request.extensions_mut().insert(principal);
                     }
                     if let Some(session) = proceed.session {
