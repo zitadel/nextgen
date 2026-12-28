@@ -322,8 +322,7 @@ async fn a_proof_needs_one_token_of_the_dpop_scheme() {
 #[tokio::test]
 async fn dpop_configuration() {
     // The `alg` of the key of a proof is not read.
-    let mut key = vectors()["privateKey"].clone();
-    key.as_object_mut().unwrap().remove("d");
+    let mut key = keys::jwk("ed");
     key["alg"] = "junk".into();
     assert!(super::public_key(Some(&key)).is_some());
     let now = clock();

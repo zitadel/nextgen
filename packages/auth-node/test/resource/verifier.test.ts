@@ -306,6 +306,7 @@ const file = {
       token: jws(
         '{"alg":"ES256","kid":"","typ":"at+jwt"}',
         '{"aud":["https://api.example.com"],"client_id":"app","exp":1800003600,"iat":1800000000,"iss":"https://zitadel.example.com","jti":"j1","sub":"ada"}',
+        { key: strictPair.privateKey },
       ),
       error: "token_invalid",
     },

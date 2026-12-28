@@ -320,8 +320,8 @@ func TestLogoutVectors(t *testing.T) {
 		ClientID: "app",
 		Issuer:   "https://zitadel.example.com",
 		Now:      1800000000,
-	}
-	v.JWKS = keys.jwks(t)
+
+		JWKS: keys.jwks(t)}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(v.JWKS) }))
 	t.Cleanup(server.Close)
 	address, err := url.Parse(server.URL)
