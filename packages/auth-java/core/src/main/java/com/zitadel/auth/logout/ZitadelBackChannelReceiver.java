@@ -82,7 +82,7 @@ final class ZitadelBackChannelReceiver implements ZitadelLogoutReceiver {
                 || !(values.get("jti") instanceof String jti) || (sub == null && sid == null)) {
             throw invalid();
         }
-        String mark = "zitadel:replay:logout:" + Bytes.sha256Url(jti);
+        String mark = "zitadel:replay:logout:" + Bytes.sha256Url(String.valueOf(metadata.issuer()) + "\0" + jti);
         double left = (values.get("exp") instanceof Number exp ? exp.doubleValue() : 0)
                 - parts.services().clock().now().toEpochMilli() / 1000.0 + parts.config().leeway();
         // Marked before the delete, so that a second copy of the message ends no newer session.

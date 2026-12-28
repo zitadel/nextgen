@@ -304,7 +304,7 @@ public class LogoutTest
         Assert.Equal(503, await world.PostAsync());
         Assert.Equal(200, await world.PostAsync());
         Assert.False(await world.StoredAsync());
-        Assert.NotNull(await world.Auth.Cache.GetAsync($"zitadel:replay:logout:{Crypto.Sha256("1")}", TestContext.Current.CancellationToken));
+        Assert.NotNull(await world.Auth.Cache.GetAsync($"zitadel:replay:logout:{Crypto.Sha256(string.Join('\0', world.Issuer.Issuer, "1"))}", TestContext.Current.CancellationToken));
         Assert.Equal(400, await world.PostAsync());
         using var get = await world.Auth.Logout.BackChannel().ReceiveAsync(Support.Get("/auth/backchannel-logout"), TestContext.Current.CancellationToken);
         Assert.Equal(405, (int)get.StatusCode);
@@ -312,6 +312,25 @@ public class LogoutTest
         var large = await World.StartAsync();
         Assert.Equal(400, await large.PostAsync(new() { ["padding"] = new string('a', 1024 * 1024) }));
         Assert.True(await large.StoredAsync());
+    }
+
+    [Fact]
+    public async Task TheSameTokenFromTwoIssuersIsNotARepeat()
+    {
+        var other = "https://other.example.com";
+        var first = await World.StartAsync();
+        var second = await World.StartAsync();
+        var cache = new ZitadelMemoryCache(clock: first.Issuer.Clock);
+        first.Auth = new(first.Issuer.Config(), first.Issuer.Options() with { SessionSource = first.Source, Cache = cache });
+        second.Auth = new(second.Issuer.Config() with { Issuer = other }, second.Issuer.Options() with
+        {
+            SessionSource = second.Source,
+            Cache = cache,
+            ServerMetadata = new ZitadelServerMetadata(other, $"{other}/token") { KeysUrl = $"{other}/keys" },
+        });
+        Assert.Equal(200, await first.PostAsync());
+        Assert.Equal(200, await second.PostAsync(new() { ["iss"] = other }));
+        Assert.Equal(400, await second.PostAsync(new() { ["iss"] = other }));
     }
 
     [Fact]

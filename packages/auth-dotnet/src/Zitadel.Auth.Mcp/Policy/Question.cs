@@ -45,7 +45,7 @@ internal sealed class UrlQuestions(ZitadelAuth auth, string resourceUrl)
             || !Uri.TryCreate(_origin, path, out var page) || page.GetLeftPart(UriPartial.Authority) != _origin.GetLeftPart(UriPartial.Authority))
             throw ZitadelAuthException.Config("question");
         var sealer = Sealer();
-        var bound = new JsonArray(principal.Id.Value, name, Stable(context.Arguments), path).ToJsonString();
+        var bound = new JsonArray(auth.Issuer, principal.Id.Value, name, Stable(context.Arguments), path).ToJsonString();
         var id = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(bound)));
         var key = $"zitadel:mcp:question:{id}";
         var (cache, clock) = (auth.Services.Cache, auth.Services.Clock);

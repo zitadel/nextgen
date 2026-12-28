@@ -7,10 +7,14 @@ import ZitadelAuthTestKit
 private struct Asking {
     let issuer: ZitadelFakeIssuer
     let endpoint: ZitadelMcpEndpoint
+    let name: String
     // The error of the last question.
     let refused = Box<ZitadelAuthError?>(nil)
 
-    init(path: String = "/connect/google", message: String = "Connect first.", ttlSeconds: Int? = nil) throws {
+    init(
+        path: String = "/connect/google", message: String = "Connect first.", ttlSeconds: Int? = nil,
+        issuerName: String? = nil, cache: (any ZitadelCache)? = nil
+    ) throws {
         let asker = Box<ZitadelMcpEndpoint?>(nil)
         let refused = self.refused
         let handler = ClosureMcpHandler { request, authInfo in
@@ -39,16 +43,19 @@ private struct Asking {
             return ZitadelHttpResponse(
                 status: 200, headers: headers, body: Data(ZitadelJSON.object(answer).text().utf8))
         }
-        let app = try McpApp(handler)
+        let app = try McpApp(
+            handler, services: { services in if let cache { services.cache = cache } }, issuerName: issuerName)
         issuer = app.issuer
         endpoint = app.endpoint
+        name = issuerName ?? app.issuer.issuer
         asker.change { $0 = app.endpoint }
     }
 
     func call(_ capabilities: ZitadelJSON = ["elicitation": ["url": [:]]]) async throws -> ZitadelJSON {
         var headers = ZitadelHeaders()
         headers.set("content-type", "application/json")
-        headers.set("authorization", "Bearer \(try await issuer.token(ZitadelJSONObject([("sub", "ada")])))")
+        let claims = ZitadelJSONObject([("sub", "ada"), ("iss", .string(name))])
+        headers.set("authorization", "Bearer \(try await issuer.token(claims))")
         headers.set("mcp-protocol-version", "2026-07-28")
         let body = message(
             "tools/call",
@@ -90,6 +97,14 @@ private struct Asking {
         #expect(await errorCode { _ = try await app.open("\(address)x", "ada") } == "callback_invalid")
         app.issuer.clock.advance(601)
         #expect(await errorCode { _ = try await app.open(address, "ada") } == "callback_invalid")
+    }
+
+    @Test func keepsTheAnswerOfOneIssuerApartFromAnotherIssuer() async throws {
+        let cache = try ZitadelMemoryCache(clock: ZitadelFixedClock())
+        let first = try Asking(cache: cache)
+        try await first.open(try await first.link(), "ada").complete()
+        let second = try Asking(issuerName: "https://other.example.com", cache: cache)
+        #expect(try await second.call()["resultType"]?.string == "input_required")
     }
 
     @Test func givesTheLinkAsTextToAClientThatCannotOpenOne() async throws {

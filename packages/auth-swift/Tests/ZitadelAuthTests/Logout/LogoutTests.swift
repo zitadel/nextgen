@@ -98,8 +98,26 @@ private struct Setup {
             ZitadelHttpRequest(url: "\(app)/auth/logout/callback?state=\(state)", headers: ["cookie": cookie]))
     }
 
+    /// An application of another issuer that shares the store and the cache of this one.
+    func other(_ name: String) throws -> ZitadelAuth {
+        var config = try issuer.config()
+        config.issuer = try ZitadelIssuer(name)
+        var services = issuer.services
+        services.cache = keys
+        var options = ZitadelAuthOptions(services: services, sessionSource: source)
+        options.serverMetadata = try ZitadelServerMetadata.parse(
+            [
+                "issuer": .string(name), "authorization_endpoint": .string("\(name)/authorize"),
+                "token_endpoint": .string("\(name)/token"), "jwks_uri": .string("\(name)/keys"),
+            ], issuer: name)
+        options.signingKeys = [try issuer.publicKey()]
+        return try ZitadelAuth(config, options: options)
+    }
+
     // A claim set to `.null` is left out, and so is a header member.
-    func post(_ claims: ZitadelJSON = [:], header: ZitadelJSON = ["typ": "JWT"]) async throws -> Int {
+    func post(
+        _ claims: ZitadelJSON = [:], header: ZitadelJSON = ["typ": "JWT"], through: ZitadelAuth? = nil
+    ) async throws -> Int {
         let now = Int(issuer.clock.now().timeIntervalSince1970)
         var all = object([
             "iss": .string(issuer.issuer), "aud": .string(issuer.clientId), "iat": ZitadelJSON(now),
@@ -112,11 +130,12 @@ private struct Setup {
         var head = ZitadelJSONObject()
         for (name, value) in object(header) where value != .null { head[name] = value }
         return try await send(
-            try await ZitadelJwt(clock: issuer.clock).sign(.object(kept), signer: signer, header: head))
+            try await ZitadelJwt(clock: issuer.clock).sign(.object(kept), signer: signer, header: head),
+            through: through)
     }
 
-    func send(_ token: String) async throws -> Int {
-        try await auth.logout.backChannel().receive(
+    func send(_ token: String, through: ZitadelAuth? = nil) async throws -> Int {
+        try await (through ?? auth).logout.backChannel().receive(
             ZitadelHttpRequest(
                 method: "POST", url: "\(app)/auth/backchannel-logout",
                 headers: ["content-type": "application/x-www-form-urlencoded"],
@@ -297,6 +316,13 @@ private func state(_ redirect: ZitadelRedirect) throws -> String {
         let setup = try await Setup()
         _ = try await setup.post()
         #expect(setup.keys.added.contains { $0.wholeMatch(of: /zitadel:replay:logout:[A-Za-z0-9_-]{43}/) != nil })
+    }
+
+    @Test func acceptsTheSameIdentifierFromAnotherIssuer() async throws {
+        let setup = try await Setup()
+        let other = "https://other.example.com"
+        #expect(try await setup.post() == 200)
+        #expect(try await setup.post(["iss": .string(other)], through: setup.other(other)) == 200)
     }
 
     @Test func refusesTextThatIsNoToken() async throws {

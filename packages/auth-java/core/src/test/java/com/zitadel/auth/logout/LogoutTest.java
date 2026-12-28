@@ -347,6 +347,27 @@ class LogoutTest {
             assertEquals(400, other.logout().backChannel().receive(message(token)).status());
             assertTrue(stored());
         }
+
+        @Test
+        void theSameJtiFromTwoIssuersIsNotARepeat() {
+            String otherIssuer = "https://other.example.com";
+            var cache = new com.zitadel.auth.port.ZitadelMemoryCache(1000, clock);
+            var otherFake = new ZitadelFakeIssuer(otherIssuer, clock);
+            var otherConfig = ZitadelAuthConfig.builder().issuer(otherIssuer).clientId("app")
+                    .redirectUrl("https://app.example.com/auth/callback").secrets("0123456789abcdef0123456789abcdef")
+                    .lifetime(3600, 86400).build();
+            var first = new ZitadelAuth(config, ZitadelAuthOptions.builder().http(issuer).clock(clock)
+                    .sessionSource(source).cache(cache).build());
+            var second = new ZitadelAuth(otherConfig, ZitadelAuthOptions.builder().http(otherFake).clock(clock)
+                    .sessionSource(source).cache(cache).build());
+            var events = Map.of("http://schemas.openid.net/event/backchannel-logout", Map.of());
+            var fromFirst = new ZitadelJwt(clock).sign(Map.of("iss", ISSUER, "sub", "ada", "aud", "app", "jti", "7",
+                    "iat", 10_000, "exp", 10_600, "events", events), signer, Map.of("typ", "logout+jwt"));
+            var fromSecond = otherFake.sign(Map.of("sub", "ada", "aud", "app", "jti", "7", "iat", 10_000, "exp",
+                    10_600, "events", events), Map.of("typ", "logout+jwt"));
+            assertEquals(200, first.logout().backChannel().receive(message(fromFirst)).status());
+            assertEquals(200, second.logout().backChannel().receive(message(fromSecond)).status());
+        }
     }
 
     @Test

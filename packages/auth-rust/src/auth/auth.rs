@@ -962,20 +962,25 @@ impl ZitadelAuth {
         scopes: Vec<ZitadelScope>,
         resources: Vec<ZitadelResourceUrl>,
     ) -> ZitadelServiceTokenSource {
-        // The identity of all libraries: client, API and scopes.
+        // The identity of all libraries: issuer, client, API and scopes.
         let join = |parts: Vec<&str>| parts.join(" ");
-        let key = format!(
-            "{}\0{}\0{}",
-            self.inner.config.client_id,
+        let head = format!(
+            "{}\0{}",
+            self.inner.config.issuer.as_str(),
+            self.inner.config.client_id
+        );
+        let tail = format!(
+            "\0{}\0{}",
             join(resources.iter().map(ZitadelResourceUrl::as_str).collect()),
             join(scopes.iter().map(ZitadelScope::as_str).collect())
         );
-        ZitadelServiceTokenSource::new(
+        ZitadelServiceTokenSource::bound(
             self.inner.client.clone(),
             ZitadelServiceGrant::new(scopes, resources),
             self.inner.sealer.clone(),
             self.inner.services.clone(),
-            &key,
+            &head,
+            &tail,
         )
     }
 

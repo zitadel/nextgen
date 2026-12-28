@@ -408,6 +408,33 @@ public class TokenTest
             string[] again = [await Token(first), await Token()];
             Assert.Equal(["at-2", "at-1"], again);
         }
+
+        [Fact]
+        public async Task TwoIssuersDoNotShareAServiceToken()
+        {
+            var issuer = new ZitadelFakeIssuer();
+            var cache = new ZitadelMemoryCache(clock: issuer.Clock);
+            var count = 0;
+            issuer.Answers["/token"] = () => Stub.Json(new JsonObject
+            {
+                ["access_token"] = $"at-{++count}",
+                ["expires_in"] = 3600,
+                ["token_type"] = "Bearer",
+            }.ToJsonString());
+            var other = "https://other.example.com";
+            var first = new ZitadelAuth(issuer.Config(), issuer.Options() with
+            {
+                Cache = cache,
+                ServerMetadata = new ZitadelServerMetadata(issuer.Issuer, $"{issuer.Issuer}/token") { KeysUrl = $"{issuer.Issuer}/keys" },
+            });
+            var second = new ZitadelAuth(issuer.Config() with { Issuer = other }, issuer.Options() with
+            {
+                Cache = cache,
+                ServerMetadata = new ZitadelServerMetadata(other, $"{other}/token") { KeysUrl = $"{other}/keys" },
+            });
+            Assert.Equal("at-1", (await first.Tokens.Service().TokenAsync()).Reveal());
+            Assert.Equal("at-2", (await second.Tokens.Service().TokenAsync()).Reveal());
+        }
     }
 
     private sealed class HookedCache(IZitadelCache inner) : IZitadelCache

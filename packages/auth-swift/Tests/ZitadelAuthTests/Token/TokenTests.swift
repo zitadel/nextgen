@@ -357,6 +357,29 @@ private actor Counter {
     #expect([try await token(first), try await token()] == ["at-2", "at-1"])
 }
 
+@Test private func ServiceTokensOfTwoIssuersAreNotSharedInOneCache() async throws {
+    let issuer = ZitadelFakeIssuer()
+    let cache = try ZitadelMemoryCache(clock: issuer.clock)
+    func fetches() -> Int { issuer.requests.filter { $0.url.path == "/token" }.count }
+    func token(_ name: String) async throws {
+        var config = try issuer.config()
+        config.issuer = try ZitadelIssuer(name)
+        var options = ZitadelAuthOptions(services: ZitadelServices(http: issuer, clock: issuer.clock, cache: cache))
+        options.serverMetadata = try ZitadelServerMetadata.parse(
+            [
+                "issuer": .string(name), "authorization_endpoint": .string("\(name)/authorize"),
+                "token_endpoint": .string("\(issuer.issuer)/token"), "jwks_uri": .string("\(issuer.issuer)/keys"),
+            ], issuer: name)
+        _ = try await ZitadelAuth(config, options: options).tokens.service(scopes: [try ZitadelScope("a")]).token()
+    }
+    try await token("https://one.example.com")
+    #expect(fetches() == 1)
+    try await token("https://two.example.com")
+    #expect(fetches() == 2)
+    try await token("https://one.example.com")
+    #expect(fetches() == 2)
+}
+
 private actor HookedCache: ZitadelCache {
     private let inner: any ZitadelCache
     private var broken = false

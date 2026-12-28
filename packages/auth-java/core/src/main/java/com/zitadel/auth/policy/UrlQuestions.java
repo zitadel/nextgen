@@ -66,6 +66,7 @@ final class UrlQuestions {
         }
         ZitadelSealer sealer = sealer();
         List<Object> bound = new ArrayList<>();
+        bound.add(auth.config().issuer().value());
         bound.add(principal.id().value());
         bound.add(tool);
         bound.add(sorted(arguments));

@@ -111,7 +111,7 @@ private struct BackChannelReceiver: ZitadelLogoutReceiver {
             claims["iat"]?.number != nil,
             let jti = claims["jti"]?.string, sub != nil || sid != nil
         else { throw invalid }
-        let mark = "zitadel:replay:logout:\(sha256URL(jti))"
+        let mark = "zitadel:replay:logout:\(sha256URL(metadata.issuer + "\0" + jti))"
         let left =
             (claims["exp"]?.number ?? 0) - parts.services.clock.now().timeIntervalSince1970
             + Double(parts.config.leewaySeconds)

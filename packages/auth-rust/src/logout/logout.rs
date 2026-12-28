@@ -391,8 +391,9 @@ impl ZitadelBackChannelReceiver {
         let life = life.saturating_sub(self.services.unix_now()).max(1);
         // The message counts as used only after the sessions ended, so that the server can
         // send it again after a failure.
+        let mark = format!("{}\0{jti}", self.issuer.as_str());
         let replay = ZitadelReplayGuard::new(Arc::clone(&self.services.cache));
-        if replay.used("logout", jti).await? {
+        if replay.used("logout", &mark).await? {
             return Err(ZitadelAuthError::ProofRepeated);
         }
         match target {
@@ -406,7 +407,7 @@ impl ZitadelBackChannelReceiver {
             other => ZitadelAuthError::store_unavailable(other),
         })?;
         replay
-            .first_use("logout", jti, Duration::from_secs(life))
+            .first_use("logout", &mark, Duration::from_secs(life))
             .await
     }
 }

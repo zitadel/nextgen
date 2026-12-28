@@ -150,6 +150,7 @@ impl ZitadelMcpEndpoint {
             return Err(invalid());
         }
         let bound = serde_json::to_vec(&canonical(&Value::Array(vec![
+            self.auth().config().issuer.as_str().into(),
             caller.id.as_str().into(),
             tool.name.clone().into(),
             tool.arguments.clone(),
