@@ -36,13 +36,6 @@ export const LOGGED_LINES = {
 const WRITE_LOGGED_LINES = `process.stderr.write(${JSON.stringify(`${Object.values(LOGGED_LINES).join("\n")}\n`)});
 `;
 
-/**
- * The variable that names the file a stand-in server appends its process id to: a `daemon`
- * fixture's `pidLog()`, for a server the code under test starts in a folder of its own, where no
- * record can be read to end it with the test.
- */
-export const FAKE_SERVER_PID_LOG = "ZITADEL_FAKE_SERVER_PID_LOG";
-
 /** The `dying` server, after its `#!` line. */
 const DYING_SERVER = `console.error(${JSON.stringify(DYING_WORDS)});
 process.exit(1);
@@ -50,9 +43,6 @@ process.exit(1);
 
 /** The stand-in server, after its `#!` line. */
 const PLAIN_SERVER = `const http = require("node:http");
-if (process.env.${FAKE_SERVER_PID_LOG}) {
-  require("node:fs").appendFileSync(process.env.${FAKE_SERVER_PID_LOG}, String(process.pid) + "\\n");
-}
 const port = Number((process.env.NEXTGEN_SERVER_ADDRESS || ":8080").split(":").at(-1));
 const server = http.createServer((req, res) => {
   res.writeHead(req.url === "/readyz" ? 200 : 404).end("ok");
@@ -67,17 +57,25 @@ process.on("SIGINT", () => server.close(() => process.exit(0)));
  * Its directory is removed when the test ends.
  *
  * @param shape - How the stand-in behaves.
+ * @param pidLog - The file it appends its process id to: a `daemon` fixture's `pidLog()`, for a
+ *   server the code under test starts in a folder of its own, where no record can be read to end
+ *   it with the test. It is written into the stand-in, since such a server gets none of the test's
+ *   variables.
  * @returns The path of the executable to start.
  */
-export async function aFakeServerBinary(shape: ServerShape): Promise<string> {
+export async function aFakeServerBinary(shape: ServerShape, pidLog?: string): Promise<string> {
   const dir = await scratchDir("zitadel-fake-server-");
   // The run that made this server, so a later run can tell it from one left behind.
   await writeFile(join(dir, "owner"), String(process.pid));
   const server = join(dir, "nextgen");
+  const report =
+    pidLog === undefined
+      ? ""
+      : `require("node:fs").appendFileSync(${JSON.stringify(pidLog)}, String(process.pid) + "\\n");\n`;
   const body =
     shape === "dying"
       ? DYING_SERVER
-      : `${shape === "logging" ? WRITE_LOGGED_LINES : ""}${PLAIN_SERVER}`;
+      : `${report}${shape === "logging" ? WRITE_LOGGED_LINES : ""}${PLAIN_SERVER}`;
   await writeFile(server, `#!/usr/bin/env node\n${body}`);
   await chmod(server, 0o755);
   if (shape !== "orphaned") {

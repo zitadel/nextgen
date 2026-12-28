@@ -69,11 +69,17 @@ describe("local server binary helpers", () => {
     expect(runtime.env).toEqual({ injected: [] });
   });
 
-  it("starts a sealed server on its own database, whatever the shell names", async ({ dir }) => {
+  it("starts a sealed server on its own database and address, whatever the shell names", async ({
+    dir,
+  }) => {
     vi.stubEnv("ZITADEL_SERVER_BINARY", "/tmp/fake-nextgen-server");
     vi.stubEnv("NEXTGEN_DATABASE_SQLITE", join(dir, "developer.db"));
     vi.stubEnv("NEXTGEN_DATABASE_POSTGRES", "postgres://developer@localhost/zitadel");
     vi.stubEnv("nextgen_server_console_enabled", "true");
+    vi.stubEnv("TLS_CERT_FILE", join(dir, "cert.pem"));
+    vi.stubEnv("TLS_KEY_FILE", join(dir, "key.pem"));
+    vi.stubEnv("OTEL_EXPORTER_OTLP_ENDPOINT", "https://collector.example.com");
+    vi.stubEnv("TMPDIR", dir);
     const dataDir = join(dir, "data");
 
     await new BinaryLauncher({
@@ -92,12 +98,15 @@ describe("local server binary helpers", () => {
     const config = join(dataDir, "sealed-server.json");
     expect(args).toEqual(["--config", config, "--migrate"]);
     expect(options.cwd).toBe(dataDir);
+    const system =
+      /^(PATH|PATHEXT|HOME|USERPROFILE|(LOCAL)?APPDATA|TMPDIR|TE?MP|SYSTEM(ROOT|DRIVE)|WINDIR|TZ|SSL_CERT_(FILE|DIR))$/i;
     expect(
       Object.keys(options.env)
-        .filter((name) => /^nextgen_/i.test(name))
+        .filter((name) => !system.test(name))
         .sort(),
     ).toEqual(["NEXTGEN_SERVER_ADDRESS", "NEXTGEN_SERVER_DATA_DIR", "NEXTGEN_SERVER_PUBLIC_BASE"]);
-    expect(options.env.ZITADEL_SERVER_BINARY).toBe("/tmp/fake-nextgen-server");
+    expect(options.env.NEXTGEN_SERVER_ADDRESS).toBe("127.0.0.1:8091");
+    expect(options.env.TMPDIR).toBe(dir);
     expect(JSON.parse(readFileSync(config, "utf8"))).toEqual({
       database: { sqlite: { path: join(dataDir, "zitadel.db") } },
       server: { console_enabled: false },

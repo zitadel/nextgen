@@ -10,12 +10,7 @@ import { snapshotPlatformStore } from "@zitadel/api-mock/platform";
 import { expect, onTestFinished, vi } from "vitest";
 import { z } from "zod";
 
-import {
-  aFakeServerBinary,
-  FAKE_SERVER_PID_LOG,
-  trackLocalServerDir,
-  type ServerShape,
-} from "./local-server";
+import { aFakeServerBinary, trackLocalServerDir, type ServerShape } from "./local-server";
 import { COMMANDS } from "@/index";
 import { EXIT_CODES } from "@/lib/errors";
 import { SignInStore, signInsPath } from "@/lib/sign-in/store";
@@ -2246,8 +2241,7 @@ export class ScaffoldedApp {
     args: string[] = [],
   ): Promise<CliResult> {
     return this.runWithoutServer(["check", ...args], {
-      ZITADEL_SERVER_BINARY: await aFakeServerBinary(shape),
-      [FAKE_SERVER_PID_LOG]: started,
+      ZITADEL_SERVER_BINARY: await aFakeServerBinary(shape, started),
     });
   }
 

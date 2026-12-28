@@ -194,8 +194,8 @@ export class BinaryLauncher implements Launcher<BinaryRuntimeMetadata> {
         env: {
           ...(sealed?.env ?? process.env),
           // Declared project variables ride the child's environment, never argv.
-          // None of them reaches a sealed server's configuration.
-          ...(sealed ? withoutServerVariables(env.values) : env.values),
+          // A sealed server gets none of them.
+          ...(sealed ? {} : env.values),
           // Loopback only, as Docker publishes its port: the network cannot reach the server.
           NEXTGEN_SERVER_ADDRESS: `127.0.0.1:${String(target.port)}`,
           NEXTGEN_SERVER_DATA_DIR: spec.dataDir,
@@ -924,20 +924,43 @@ async function waitForExit(pid: number, timeoutMs: number): Promise<boolean> {
   );
 }
 
-/** The prefix of every variable the server reads its configuration from. */
-const SERVER_VARIABLE = /^NEXTGEN_/i;
+/**
+ * What a sealed server gets of the shell: where the system keeps programs,
+ * homes, temporary files and trusted certificates. These are the names to
+ * pass on rather than the ones to hold back, because the server reads more
+ * than `NEXTGEN_*`: `TLS_CERT_FILE` and `TLS_KEY_FILE` have it listen on every
+ * interface, and `OTEL_*` sends what it does elsewhere.
+ */
+const SYSTEM_VARIABLES = new Set([
+  "PATH",
+  "PATHEXT",
+  "HOME",
+  "USERPROFILE",
+  "APPDATA",
+  "LOCALAPPDATA",
+  "TMPDIR",
+  "TEMP",
+  "TMP",
+  "SYSTEMROOT",
+  "SYSTEMDRIVE",
+  "WINDIR",
+  "TZ",
+  "SSL_CERT_FILE",
+  "SSL_CERT_DIR",
+]);
 
 /** The configuration file a sealed server reads, in its data directory. */
 const SEALED_CONFIG = "sealed-server.json";
 
 /**
  * How to start a server that reads nothing of the developer's, so its data
- * can land nowhere but its own data directory. The server reads its
- * configuration from `NEXTGEN_*` variables and from a `nextgen.yaml` in the
- * folder it starts in, in `./config` or in `/etc/nextgen`: any of them can
- * point it at another database, which it then migrates and writes to. So it
- * gets the shell without a single `NEXTGEN_*` variable, starts in its data
- * directory, and reads only a file written for it there. The file pins its
+ * can land nowhere but its own data directory and only this machine reaches
+ * it. The server reads its configuration from variables and from a
+ * `nextgen.yaml` in the folder it starts in, in `./config` or in
+ * `/etc/nextgen`: any of them can point it at another database, which it then
+ * migrates and writes to, or open another port. So it gets only the shell's
+ * {@link SYSTEM_VARIABLES}, starts in its data directory, and reads only a
+ * file written for it there. The file pins its
  * database to the SQLite file in that directory, turns its console off, which
  * nobody opens on a throwaway server, and lets it reach this machine's
  * loopback as every local server may (`LOCAL_DEFAULTS`), where the identity
@@ -959,20 +982,13 @@ async function sealedServer(
   return {
     args: ["--config", join(dataDir, SEALED_CONFIG)],
     cwd: dataDir,
-    env: withoutServerVariables(process.env),
+    // Windows spells a name in any case, such as `Path`.
+    env: Object.fromEntries(
+      Object.entries(process.env).filter(([name]) => {
+        return SYSTEM_VARIABLES.has(name.toUpperCase());
+      }),
+    ),
   };
-}
-
-/**
- * An environment without the variables the server reads its configuration from.
- *
- * @param env - The environment.
- * @returns The same, less every `NEXTGEN_*` variable, in any case.
- */
-function withoutServerVariables<T extends string | undefined>(
-  env: Readonly<Record<string, T>>,
-): Record<string, T> {
-  return Object.fromEntries(Object.entries(env).filter(([name]) => !SERVER_VARIABLE.test(name)));
 }
 
 /**

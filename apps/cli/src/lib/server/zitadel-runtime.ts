@@ -415,9 +415,10 @@ export type StartRequest = Readonly<{
   signal?: AbortSignal;
   /**
    * Start a server that reads nothing of the developer's, for a throwaway one
-   * such as the server `zitadel check` runs on: no `NEXTGEN_*` variable of the
-   * shell or of the folder's env files, no configuration file but one written
-   * for it, and its database is the SQLite file in its own data directory.
+   * such as the server `zitadel check` runs on: no variable of the folder's
+   * env files, none of the shell but those that say where the system keeps
+   * things, and no configuration file but one written for it. Its database is
+   * the SQLite file in its own data directory, and it listens on loopback only.
    * It is always a process (`binary`), whatever else the request names.
    */
   sealed?: boolean;
