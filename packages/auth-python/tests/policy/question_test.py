@@ -76,7 +76,7 @@ def _consent(link: str, opens: bool = True, **options: Any) -> tuple[ZitadelUrlQ
 
 
 def test_AConsentPageIsOfferedAsURLElicitationWithoutBeingFetched() -> None:
-    link = "https://id.example.com/ui/consent?id=1"
+    link = "https://issuer.example.com/ui/consent?id=1"
     questions, (context, error, issuer) = _consent(link)
     state = questions.consent(context, error)
     params = state.result["inputRequests"]["url"]["params"]
@@ -87,10 +87,10 @@ def test_AConsentPageIsOfferedAsURLElicitationWithoutBeingFetched() -> None:
 @pytest.mark.parametrize(
     "link",
     [
-        "http://id.example.com/ui/consent",
+        "http://issuer.example.com/ui/consent",
         "https://evil.example/consent",
-        "https://id.example.com@evil.example/consent",
-        "https://id.example.com.evil.example/consent",
+        "https://issuer.example.com@evil.example/consent",
+        "https://issuer.example.com.evil.example/consent",
     ],
 )
 def test_AConsentLinkOffTheLoginServerIsRefused(link: str) -> None:
@@ -109,7 +109,7 @@ def test_AConsentOriginListedInOptionsIsOffered() -> None:
 
 
 def test_AClientWithoutURLModeGetsAnErrorWithoutTheLink() -> None:
-    link = "https://id.example.com/ui/consent?id=1"
+    link = "https://issuer.example.com/ui/consent?id=1"
     questions, (context, error, _) = _consent(link, opens=False)
     state = questions.consent(context, error)
     assert state.result is not None and state.result["isError"] is True
