@@ -165,6 +165,8 @@ export const orders = auth.resource(ZitadelResourceUrl.from("https://orders.exam
 });
 ```
 
+One user and client can hold 5000 unexpired proofs, set with `maxProofsPerUser`. The next proof gets 429 `proof_limit_reached`. A store of your own implements `addWithinLimit` of `ZitadelCache` in one atomic step.
+
 To send proofs, give the application a key for ES256 or EdDSA with the option `dpop`. Token, introspection and revocation requests then carry them.
 
 Check the signature of a webhook call from ZITADEL.
@@ -385,6 +387,7 @@ try {
 | `login_required` | The user must log in |
 | `permission_missing` | The caller lacks a role, scope or action |
 | `proof_invalid` | The request proof is wrong or missing |
+| `proof_limit_reached` | One user and client sent too many proofs. The answer is 429 |
 | `proof_repeated` | A proof came twice |
 | `renewal_refused` | The server did not renew the session |
 | `server_refused` | The server refused a request |

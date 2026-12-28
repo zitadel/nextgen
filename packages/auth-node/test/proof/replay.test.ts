@@ -9,6 +9,26 @@ describe("ReplayGuard", () => {
     await expect(guard.first("b", "v", 60)).resolves.toBe(true);
   });
 
+  it("refuses a new value of an owner at the limit", async () => {
+    const guard = new ZitadelReplayGuard(new ZitadelMemoryCache());
+    const quota = { owner: "alice", limit: 1 };
+    await expect(guard.first("jti", "a", 60, { quota })).resolves.toBe(true);
+    await expect(guard.first("jti", "b", 60, { quota })).rejects.toMatchObject({
+      code: "proof_limit_reached",
+      httpStatus: 429,
+    });
+    await expect(guard.first("jti", "a", 60, { quota })).resolves.toBe(false);
+  });
+
+  it("fails closed on an answer that it does not know", async () => {
+    const cache = new ZitadelMemoryCache();
+    cache.addWithinLimit = () => Promise.resolve(true as never);
+    const quota = { owner: "alice", limit: 1 };
+    await expect(
+      new ZitadelReplayGuard(cache).first("jti", "a", 60, { quota }),
+    ).rejects.toMatchObject({ code: "store_unavailable" });
+  });
+
   it("fails closed when the cache fails", async () => {
     const cache = new ZitadelMemoryCache();
     cache.addIfAbsent = () => Promise.reject(new Error("down"));

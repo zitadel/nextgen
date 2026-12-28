@@ -26,4 +26,6 @@ for (const { name, run } of cacheContract(createCache)) {
 
 `@zitadel/auth/client/testkit` has `tokenStoreContract` and `registrationContract`.
 
+A cache has `addWithinLimit(key, lifeSeconds, { owner, limit })`. It answers `added`, `present` or `over_limit`. A shared store must remove expired keys of the owner, look for the key, count and add in one atomic step, for example in one script or one transaction. A key that is present answers `present`, also at the limit. Never remove an unexpired key to make room.
+
 Pass your part to the `ZitadelAuth` options, for example `cache`, `locker`, `fetch`, `decider`, `dialect`, or `credential`.
