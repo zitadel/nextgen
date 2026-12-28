@@ -10,8 +10,10 @@ from zitadel_auth.dialect.dialect import ZitadelDialect, ZitadelPrincipal
 from zitadel_auth.failure.failure import ZitadelAuthError, config_invalid
 from zitadel_auth.guard.guard import (
     ZitadelGuardContext,
+    kept_caller,
     open_session,
     refusal,
+    same_caller,
     session_cookies,
     with_session_cookies,
 )
@@ -72,6 +74,12 @@ class ZitadelSessionMiddleware:
                 principal = session.principal(self._dialect)
         except ZitadelAuthError:
             pass
+        # A caller that a guard passed stays, so the handler gets the one that was checked.
+        checked = kept_caller(request)
+        if checked is not None:
+            if principal is None or not same_caller(checked, principal):
+                session = None
+            principal = checked
         answer = next(request, ZitadelGuardContext(principal, session))
         return with_session_cookies(answer, session_cookies(request))
 

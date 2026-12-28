@@ -9,10 +9,10 @@ from zitadel_auth.auth import ZitadelAuth
 from zitadel_auth.config.config import ZitadelLifetime
 from zitadel_auth.credential.sealer import ZitadelSealer
 from zitadel_auth.credential.token import ZitadelAccessToken, ZitadelRefreshToken, ZitadelSecret
-from zitadel_auth.dialect.dialect import ZitadelV4Dialect
+from zitadel_auth.dialect.dialect import ZitadelPrincipal, ZitadelV4Dialect
 from zitadel_auth.failure.failure import ZitadelAuthError
 from zitadel_auth.grant.grant import ZitadelTokenSet
-from zitadel_auth.guard.guard import ZitadelGuardContext, wrap
+from zitadel_auth.guard.guard import ZitadelGuardContext, keep_caller, wrap
 from zitadel_auth.guard.guards import ZitadelGuardParts, ZitadelLoginGuard
 from zitadel_auth.middleware.middleware import ZitadelRouteHandler, ZitadelSessionMiddleware
 from zitadel_auth.options import ZitadelAuthOptions
@@ -67,6 +67,26 @@ def test_ARefusedRenewalOfAnExpiredTokenNamesNoCaller() -> None:
     auth.middleware().handle(Request(f"{_APP}/", "GET", Headers({"cookie": cookie})), page)
     assert seen[0].principal is None
     assert seen[0].session is not None
+
+
+def test_KeepsTheCheckedCallerBehindTheSessionMiddleware() -> None:
+    clock = ZitadelFixedClock()
+    source = ZitadelCookieSession(
+        sealer=ZitadelSealer([ZitadelSecret(TEST_SECRET)]),
+        lifetime=ZitadelLifetime(3600, 3600),
+        clock=clock,
+    )
+    middleware = ZitadelSessionMiddleware(
+        ZitadelSessions(source=source, clock=clock), ZitadelV4Dialect()
+    )
+    request = ZitadelFakeUser("ada").request("GET", "/")
+    keep_caller(request, ZitadelPrincipal(kind="user", id="bob"))
+
+    def page(found: Request, context: ZitadelGuardContext) -> Response:
+        principal, session = context.principal, context.session
+        return Response(200, Headers(), f"{principal.id},{session}".encode())
+
+    assert middleware.handle(request, page).body == b"bob,None"
 
 
 class _Receiver:
