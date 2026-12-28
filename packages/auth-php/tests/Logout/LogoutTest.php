@@ -11,6 +11,7 @@ use PHPUnit\Framework\Attributes\TestWith;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Log\NullLogger;
+use Zitadel\Auth\Config\ZitadelAuthConfig;
 use Zitadel\Auth\Failure\ZitadelCallbackInvalidException;
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
 use Zitadel\Auth\Failure\ZitadelTokenInvalidException;
@@ -529,6 +530,20 @@ final class LogoutTest extends AuthTestCase
     {
         $this->override = static fn(): ResponseInterface => self::json(500, []);
         $redirect = $this->hostedAuth()->logout->start($this->browse('POST', '/auth/logout', [self::OWN => 'live', self::SHARED => 'live']));
+
+        self::assertSame('/', $redirect->location->toRawString());
+        self::assertSame([self::OWN], array_map(static fn(ZitadelCookie $c): string => $c->name, $redirect->cookies));
+    }
+
+    public function testAHostedLogoutNeedsNoClientID(): void
+    {
+        $auth = new ZitadelAuth(
+            new ZitadelAuthConfig(self::SERVER),
+            $this->transportHttp(),
+            $this->cache,
+            new ZitadelAuthOptions(clock: $this->clock, sessionSource: $this->source()),
+        );
+        $redirect = $auth->logout->start($this->browse('POST', '/auth/logout', [self::OWN => 'live', self::SHARED => 'live']));
 
         self::assertSame('/', $redirect->location->toRawString());
         self::assertSame([self::OWN], array_map(static fn(ZitadelCookie $c): string => $c->name, $redirect->cookies));
