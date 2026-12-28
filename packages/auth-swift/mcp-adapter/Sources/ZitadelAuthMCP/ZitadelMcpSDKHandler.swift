@@ -43,3 +43,8 @@ public struct ZitadelMcpSDKHandler: ZitadelMcpHandler {
         return ZitadelHttpResponse(status: answer.statusCode, headers: headers, body: body)
     }
 }
+
+/// What `ZitadelPolicyMeta` returns, as the `_meta` of a tool, a resource or a prompt.
+public func zitadelMetadata(_ policy: ZitadelJSONObject) throws -> Metadata {
+    try JSONDecoder().decode(Metadata.self, from: ZitadelJSON.object(policy).data())
+}

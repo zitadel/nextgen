@@ -1,0 +1,19 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "format": { "command": ["swift", "format", "lint", "--recursive", "--strict", "Sources", "Tests"] },
+    "lint": { "dependsOn": ["format"], "command": ["swift", "build", "--build-tests"] },
+    "build": { "outputs": [], "command": ["swift", "build"] },
+    "test": {
+      "outputs": ["test-output/vectors.txt"],
+      "command": ["node", "../auth-testdata/record.mjs", "swift", "test"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/auth-testdata/**"]
+    },
+    "parity": {
+      "outputs": [],
+      "command": ["swift", "test", "--filter", "Parity"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/auth-testdata/**"]
+    }
+  }
+}

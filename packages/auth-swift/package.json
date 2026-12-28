@@ -1,0 +1,7 @@
+{
+  "name": "@zitadel/auth-swift",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Login and API protection with ZITADEL for Swift.",
+  "license": "MIT"
+}
