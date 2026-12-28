@@ -22,3 +22,8 @@ Supported frameworks: `tower` is built in, and axum and Actix Web have their own
   `cargo clippy --workspace --all-targets --all-features -- -D warnings`,
   `cargo clippy --no-default-features -- -D warnings` and
   `cargo test --workspace --all-features`.
+
+## Dev container
+
+- `turbo run lint build test --filter=@zitadel/auth-rust` runs the `make` targets of those names in `.devcontainer/`, as CI does; it needs Docker.
+- Add a new check to a `make` target and a new tool to `.devcontainer/`, never to a workflow.

@@ -5,7 +5,7 @@ Authentication for Node and web runtimes: web login, sessions, logout, route gua
 ## Commands
 
 - `pnpm run test`: unit tests with coverage.
-- `pnpm run test:e2e`: end-to-end specs. They need Docker and start the mock OAuth 2 server with `spec/navikt/config.json`.
+- `turbo run test:e2e --filter=@zitadel/auth`: end-to-end specs, after a build; `test` runs them too. They need Docker and start the mock OAuth 2 server with `spec/navikt/config.json`.
 - `pnpm run typecheck` and `pnpm run build`.
 
 ## Frameworks

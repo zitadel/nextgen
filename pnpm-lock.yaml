@@ -212,6 +212,9 @@ catalogs:
     '@dagrejs/dagre':
       specifier: ^3.1.3
       version: 3.1.3
+    '@devcontainers/cli':
+      specifier: ^0.93.0
+      version: 0.93.0
     '@edge-runtime/vm':
       specifier: ^5.0.0
       version: 5.0.0
@@ -2185,6 +2188,24 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
 
+  packages/auth-dotnet:
+    devDependencies:
+      '@devcontainers/cli':
+        specifier: 'catalog:'
+        version: 0.93.0
+
+  packages/auth-go:
+    devDependencies:
+      '@devcontainers/cli':
+        specifier: 'catalog:'
+        version: 0.93.0
+
+  packages/auth-java:
+    devDependencies:
+      '@devcontainers/cli':
+        specifier: 'catalog:'
+        version: 0.93.0
+
   packages/auth-node:
     devDependencies:
       '@edge-runtime/vm':
@@ -2274,6 +2295,30 @@ importers:
       '@zitadel/auth':
         specifier: workspace:*
         version: link:../..
+
+  packages/auth-php:
+    devDependencies:
+      '@devcontainers/cli':
+        specifier: 'catalog:'
+        version: 0.93.0
+
+  packages/auth-python:
+    devDependencies:
+      '@devcontainers/cli':
+        specifier: 'catalog:'
+        version: 0.93.0
+
+  packages/auth-rust:
+    devDependencies:
+      '@devcontainers/cli':
+        specifier: 'catalog:'
+        version: 0.93.0
+
+  packages/auth-swift:
+    devDependencies:
+      '@devcontainers/cli':
+        specifier: 'catalog:'
+        version: 0.93.0
 
   packages/client-sdk-contract:
     dependencies:
@@ -4544,6 +4589,11 @@ packages:
 
   '@dagrejs/graphlib@4.0.6':
     resolution: {integrity: sha512-Hjv7hbfmSBMP4nVXMFt4gusqWWHghQF0qNT4V5KHo4Jatvd+2L5VHKFnnIjXVuDnaHIRz7ZuHSnlf0RuZkOwWA==}
+
+  '@devcontainers/cli@0.93.0':
+    resolution: {integrity: sha512-6oaKr3HakQSU33REqORLQukMPS80HHIYiVnBmrSPZbeUlWQgQkF0vOehL1txiB3I84gv7asJ0Vt3jb8rmmmhsA==}
+    engines: {node: '>=22.12.0'}
+    hasBin: true
 
   '@devframes/hub-ui-onboard@1.4.0':
     resolution: {integrity: sha512-VQ//F58HTu1hlbYlYhw82ozjZxfCp3aunegnzTwpgla00Y/jyNDvckHMIlMf+Ynw3B2kLvSXaumjfEC6Iv88DA==}
@@ -21702,6 +21752,8 @@ snapshots:
 
   '@dagrejs/graphlib@4.0.6': {}
 
+  '@devcontainers/cli@0.93.0': {}
+
   '@devframes/hub-ui-onboard@1.4.0':
     dependencies:
       nostics: 1.4.0
@@ -37990,7 +38042,7 @@ snapshots:
     dependencies:
       bytes: 3.1.2
       http-errors: 2.0.1
-      iconv-lite: 0.7.2
+      iconv-lite: 0.7.3
       unpipe: 1.0.0
 
   rc9@3.1.0:

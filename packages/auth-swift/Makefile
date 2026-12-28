@@ -1,7 +1,8 @@
-.PHONY: test adapters check docs spec
+.PHONY: test adapters check docs spec lint build
 
 test:
 	swift test
+	$(MAKE) spec
 
 adapters:
 	cd vapor-adapter && swift build
@@ -24,3 +25,18 @@ docs:
 # End-to-end specs against the mock OAuth server, which needs Docker.
 spec:
 	swift test --package-path spec
+
+lint:
+	swift format lint --recursive --strict Package.swift Sources Tests \
+		vapor-adapter/Package.swift vapor-adapter/Sources \
+		hummingbird-adapter/Package.swift hummingbird-adapter/Sources \
+		mcp-adapter/Package.swift mcp-adapter/Sources \
+		examples/Package.swift examples/web/Sources examples/api/Sources examples/hosted/Sources \
+		examples/mcp/Package.swift examples/mcp/Sources \
+		spec/Package.swift spec/Tests
+
+build:
+	swift build --build-tests
+	for package in vapor-adapter hummingbird-adapter mcp-adapter examples/mcp examples; do \
+		swift build --package-path "$$package" || exit 1; \
+	done

@@ -1,0 +1,24 @@
+{
+  "name": "auth-java",
+  "image": "mcr.microsoft.com/devcontainers/java:21-trixie",
+  "workspaceMount": "source=${localWorkspaceFolder},target=${localWorkspaceFolder},type=bind",
+  "workspaceFolder": "${localWorkspaceFolder}",
+  "runArgs": [
+    "--network=host"
+  ],
+  "features": {
+    "ghcr.io/devcontainers/features/java:1": {
+      "version": "none",
+      "installMaven": "true"
+    },
+    "ghcr.io/devcontainers/features/docker-outside-of-docker:1": {
+      "moby": false
+    }
+  },
+  "containerEnv": {
+    "CI": "${localEnv:CI}",
+    "DO_NOT_TRACK": "1",
+    "TESTCONTAINERS_HOST_OVERRIDE": "localhost",
+    "TESTCONTAINERS_RYUK_DISABLED": "${localEnv:TESTCONTAINERS_RYUK_DISABLED:false}"
+  }
+}

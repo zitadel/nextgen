@@ -25,3 +25,8 @@ Run them from this directory.
 - A spec belongs to one behavior of the library and uses `spec/Tests/Fixture.swift` for the server and the app.
 - Secrets and tokens never appear in messages, logs or dumps.
 - Cookie, record and sealed value formats are shared with the other libraries. Change them together.
+
+## Dev container
+
+- `turbo run lint build test --filter=@zitadel/auth-swift` runs the `make` targets of those names in `.devcontainer/`, as CI does; it needs Docker.
+- Add a new check to a `make` target and a new tool to `.devcontainer/`, never to a workflow.

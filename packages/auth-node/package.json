@@ -31,7 +31,7 @@
     "lint": "biome check . && knip --directory ../.. --workspace @zitadel/auth --reporter symbols --reporter github-actions",
     "docs:api": "typedoc",
     "prepack": "publint --strict",
-    "test:e2e": "vite build && vitest run --config vitest.spec.config.ts"
+    "test:e2e": "vitest run --config vitest.spec.config.ts"
   },
   "exports": {
     ".": {
