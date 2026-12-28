@@ -33,7 +33,7 @@ class HostedSessionSpec {
         try {
             var hosted = new ZitadelHostedSession(ZitadelProjectId.of("p1"), ZitadelSecret.of(SEAL),
                     new ZitadelJdkHttp(), ZitadelClock.SYSTEM)
-                    .forServer("http://127.0.0.1:" + sessions.getAddress().getPort(), true, false, false, null);
+                    .forServer("http://127.0.0.1:" + sessions.getAddress().getPort(), true, false, false, java.time.Duration.ofSeconds(10));
             return hosted.load(ZitadelHttpRequest.get("http://localhost/")
                     .withHeader("cookie", "zitadel_session_p1=token"));
         } finally {

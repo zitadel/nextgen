@@ -43,7 +43,7 @@ class WebhookSpec {
     void aCallThatIsUnsignedOldChangedOrRepeatedIsRefused() throws Exception {
         var verifier = new ZitadelWebhookVerifier(ZitadelSecret.of(SEAL), ZitadelClock.SYSTEM,
                 new ZitadelWebhookVerifier.Options(null, null, null,
-                        new ZitadelReplayGuard(new ZitadelMemoryCache())));
+                        new ZitadelReplayGuard(new ZitadelMemoryCache()), null));
         Instant now = Instant.now();
         for (ZitadelHttpRequest bad : new ZitadelHttpRequest[] {call(null, BODY), call(now.minusSeconds(3600), BODY),
                 call(now, BODY + " ")}) {

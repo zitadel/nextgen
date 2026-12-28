@@ -60,7 +60,8 @@ final class Fixture {
             KeyPairGenerator generator = KeyPairGenerator.getInstance("EC");
             generator.initialize(new ECGenParameterSpec("secp256r1"));
             String key = Base64.getMimeEncoder().encodeToString(generator.generateKeyPair().getPrivate().getEncoded());
-            return new ZitadelPemSigner("-----BEGIN PRIVATE KEY-----\n" + key + "\n-----END PRIVATE KEY-----\n");
+            return new ZitadelPemSigner("-----BEGIN PRIVATE KEY-----\n" + key + "\n-----END PRIVATE KEY-----\n", "ES256",
+                    com.zitadel.auth.identifier.ZitadelKeyId.of("key-1"));
         } catch (java.security.GeneralSecurityException e) {
             throw new IllegalStateException(e);
         }

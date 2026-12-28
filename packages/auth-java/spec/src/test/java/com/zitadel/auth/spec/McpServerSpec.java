@@ -56,7 +56,8 @@ class McpServerSpec {
         serve(a);
         String token = serviceToken(a.auth).reveal();
         call(a, HttpClientStreamableHttpTransport.builder(a.url).endpoint("/mcp")
-                .customizeRequest(request -> request.header("authorization", "Bearer " + token)).build());
+                .requestBuilder(java.net.http.HttpRequest.newBuilder().header("authorization", "Bearer " + token))
+                .build());
     }
 
     @Test

@@ -22,7 +22,7 @@ class AssertionTokenSpec {
     @Test
     void aFileThatIsNotAKeyIsRefused() {
         var error = assertThrows(ZitadelAuthException.class,
-                () -> new ZitadelKeyFileSigner("{\"type\":\"serviceaccount\"}"));
+                () -> ZitadelKeyFileSigner.of("{\"type\":\"serviceaccount\"}"));
         assertEquals(ZitadelErrorCode.CONFIG_INVALID, error.code());
     }
 }
