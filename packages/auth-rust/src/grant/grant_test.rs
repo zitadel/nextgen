@@ -148,33 +148,48 @@ mod send_refusals {
         refused(json!({"token_type": "Bearer"})).await;
     }
 
-    async fn expires_at(expires_in: Value) -> Result<u64> {
-        let (client, _) = server(move |_, _| {
-            (
-                200,
-                json!({"access_token": "at", "token_type": "Bearer", "expires_in": expires_in}),
-            )
+    async fn life(expires_in: Option<Value>) -> Option<i64> {
+        let (client, services) = server(move |_, _| {
+            let mut answer = json!({"access_token": "at", "token_type": "Bearer"});
+            if let Some(value) = &expires_in {
+                answer["expires_in"] = value.clone();
+            }
+            (200, answer)
         });
-        let set = client.send(&ZitadelServiceGrant::default()).await?;
-        Ok(set.expires_at)
+        let set = client.send(&ZitadelServiceGrant::default()).await.unwrap();
+        let now = services.unix_now();
+        (set.expires_at != 0).then(|| set.expires_at.cast_signed() - now.cast_signed())
     }
 
     #[tokio::test]
-    async fn a_lifetime_as_text() {
-        assert!(expires_at(json!("60")).await.unwrap() > 0);
-    }
-
-    #[tokio::test]
-    async fn a_text_that_is_no_number_gives_no_end() {
-        for text in ["soon", "inf", "NaN"] {
-            assert_eq!(expires_at(json!(text)).await.unwrap(), 0, "{text}");
+    async fn a_lifetime_is_read_like_a_javascript_number() {
+        let cases = [
+            (json!(60), Some(60)),
+            (json!("60"), Some(60)),
+            (json!("0x3c"), Some(60)),
+            (json!(["60"]), Some(60)),
+            (json!(true), Some(1)),
+            (json!(0), Some(0)),
+            (json!(false), Some(0)),
+            (json!(null), Some(0)),
+            (json!(""), Some(0)),
+            (json!([]), Some(0)),
+            (json!(-60), Some(-60)),
+            (json!("soon"), None),
+            (json!("Infinity"), None),
+            (json!({}), None),
+            (json!([1, 2]), None),
+            (json!([true]), None),
+        ];
+        for (value, wanted) in cases {
+            let found = life(Some(value.clone())).await;
+            assert_eq!(found, wanted, "{value}");
         }
     }
 
     #[tokio::test]
-    async fn a_lifetime_that_is_no_number() {
-        let error = expires_at(json!(true)).await.unwrap_err();
-        assert_eq!(error.code().as_str(), "server_refused");
+    async fn an_answer_without_a_lifetime_has_no_known_end() {
+        assert_eq!(life(None).await, None);
     }
 }
 
