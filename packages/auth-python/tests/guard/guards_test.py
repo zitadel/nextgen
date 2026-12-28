@@ -1,0 +1,487 @@
+from __future__ import annotations
+
+from typing import Any
+
+import pytest
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import ec
+from helpers import answer, get
+
+from zitadel_auth.authorize.authorize import ZitadelAssurance
+from zitadel_auth.config.config import ZitadelSignInOptions
+from zitadel_auth.credential.token import ZitadelAccessToken, ZitadelSecret
+from zitadel_auth.dialect.dialect import ZitadelExpectation, ZitadelV4Dialect
+from zitadel_auth.failure.failure import ZitadelAuthError
+from zitadel_auth.guard.guard import ZitadelGuardContext, ZitadelProceed, wrap
+from zitadel_auth.guard.guards import (
+    ZitadelActorGuard,
+    ZitadelAllGuards,
+    ZitadelAssuranceGuard,
+    ZitadelGuardParts,
+    ZitadelGuards,
+    ZitadelPermissionGuard,
+    ZitadelProofRequirement,
+)
+from zitadel_auth.identifier.identifier import ZitadelRole, ZitadelScope
+from zitadel_auth.jose.jose import ZitadelPemSigner
+from zitadel_auth.permission.permission import (
+    ZitadelAction,
+    ZitadelAnswer,
+    ZitadelObjectRef,
+    ZitadelPermissions,
+    ZitadelRoleDecider,
+    ZitadelScopeDecider,
+)
+from zitadel_auth.port.port import ZitadelMemoryCache
+from zitadel_auth.port.web import Headers, Request, Response
+from zitadel_auth.proof.dpop import ZitadelDPoPChecker, ZitadelDPoPSender
+from zitadel_auth.proof.replay import ZitadelReplayGuard
+from zitadel_auth.session.session import ZitadelSessions, ZitadelUserSession
+from zitadel_auth.session.sources import ZitadelCookieSession, ZitadelHostedSession
+from zitadel_auth.testkit.fakes import ZitadelFakeUser, ZitadelFixedClock
+
+_API = "https://orders.example.com"
+_HOSTED = "__Host-zitadel_session_abc=tok"
+
+
+def _parts(**given: Any) -> ZitadelGuardParts:
+    values: dict[str, Any] = {
+        "dialect": ZitadelV4Dialect(),
+        "verifier": _Claimed({}),
+        "permissions": ZitadelPermissions(),
+        "clock": ZitadelFixedClock(),
+    }
+    return ZitadelGuardParts(**{**values, **given})
+
+
+def _session_parts(**given: Any) -> ZitadelGuardParts:
+    """The parts of an application that reads the cookie of a fake user."""
+    from zitadel_auth.config.config import ZitadelLifetime
+    from zitadel_auth.credential.sealer import ZitadelSealer
+    from zitadel_auth.testkit.fakes import TEST_SECRET
+
+    clock = ZitadelFixedClock()
+    source = ZitadelCookieSession(
+        sealer=ZitadelSealer([ZitadelSecret(TEST_SECRET)]),
+        lifetime=ZitadelLifetime(3600, 86_400),
+        clock=clock,
+    )
+    return _parts(sessions=ZitadelSessions(source=source, clock=clock), **given)
+
+
+class _Claimed:
+    """Accepts every token with the claims."""
+
+    def __init__(self, claims: dict[str, Any]) -> None:
+        self._claims = claims
+
+    def verify(self, token: ZitadelAccessToken, expectation: Any) -> Any:
+        return ZitadelV4Dialect().principal(self._claims, token)
+
+
+def _serve(guard: Any, request: Request) -> Response:
+    return wrap(guard, lambda r, c: Response(299))(request)
+
+
+def _ada(method: str = "GET", path: str = "/admin", **fields: Any) -> Request:
+    fields.setdefault("team", "acme")
+    fields.setdefault("roles", ("admin",))
+    return ZitadelFakeUser("ada", **fields).request(method, path)
+
+
+_WRITES = (
+    ("POST", "cross-site", "", 403),
+    ("DELETE", "same-site", "", 403),
+    ("PUT", "", "https://evil.example", 403),
+    ("POST", "same-origin", "", 299),
+    ("GET", "cross-site", "", 299),
+    ("POST", "", "", 299),
+)
+
+
+def test_BuiltInGuards() -> None:
+    guards = ZitadelGuards(_session_parts())
+    admin = guards.role(ZitadelRole("admin"), team="acme")
+    elsewhere = guards.role(ZitadelRole("admin"), team="other")
+    strong = guards.step_up(ZitadelAssurance(mfa=True))
+    reject = guards.reject()
+    both = ZitadelAllGuards(guards.login(), admin)
+    neither = ZitadelAllGuards(guards.login(), elsewhere)
+    cases: list[tuple[str, Any, Request, int]] = [
+        ("login", guards.login(), _ada(), 299),
+        ("no session", guards.login(), get("/"), 401),
+        ("role", admin, _ada(), 299),
+        ("role elsewhere", elsewhere, _ada(), 403),
+        ("reject", reject, _ada(), 299),
+        ("reject no session", reject, get("/"), 401),
+        ("step up", strong, _ada(), 401),
+        ("all", both, _ada(), 299),
+        ("all refuses", neither, _ada(), 403),
+    ]
+    for name, guard, request, status in cases:
+        response = _serve(guard, request)
+        assert response.status == status, name
+        if name == "step up":
+            assert response.headers.get("www-authenticate") == (
+                'Bearer error="insufficient_user_authentication", acr_values="mfa"'
+            )
+    with pytest.raises(ZitadelAuthError):
+        ZitadelAllGuards()
+    with pytest.raises(ZitadelAuthError):
+        guards.step_up(ZitadelAssurance(max_age_seconds=0))
+    _a_principal_in_the_context_skips_no_guard()
+    for write in _WRITES:
+        _a_write_of_a_session(*write)
+
+
+def _a_principal_in_the_context_skips_no_guard() -> None:
+    parts = _session_parts()
+    guards = ZitadelGuards(parts)
+    admin = guards.role(ZitadelRole("admin"), team="acme")
+    grace = ZitadelFakeUser("grace", team="acme")
+    principal = ZitadelV4Dialect().principal(grace.claims())
+    recent = ZitadelAssurance(max_age_seconds=360_000_000)
+    over_role = ZitadelAssuranceGuard(admin, parts, recent)
+    actor = ZitadelActorGuard(admin)
+    login = guards.login()
+    # What a session middleware put into the context never skips a guard.
+    for guard in (
+        admin,
+        over_role,
+        actor,
+        ZitadelAllGuards(login, over_role),
+        ZitadelAllGuards(login, actor),
+    ):
+        request = grace.request("GET", "/admin")
+        result = guard.decide(request, ZitadelGuardContext(principal, None))
+        assert result.kind == "refuse" and result.status == 403
+
+
+def _a_write_of_a_session(method: str, site: str, origin: str, status: int) -> None:
+    guards = ZitadelGuards(_session_parts())
+    for guard in (guards.login(), guards.role(ZitadelRole("admin"), team="acme"), guards.reject()):
+        request = _ada(method)
+        if site:
+            request.headers.set("sec-fetch-site", site)
+        if origin:
+            request.headers.set("origin", origin)
+        assert _serve(guard, request).status == status
+
+
+class _Actor:
+    def __init__(self, actor: str | None) -> None:
+        self._actor = actor
+
+    def decide(self, request: Request, context: Any = None) -> Any:
+        claims: dict[str, Any] = {"sub": "ada"}
+        if self._actor:
+            claims["act"] = {"sub": self._actor}
+        return ZitadelProceed(ZitadelV4Dialect().principal(claims))
+
+
+@pytest.mark.parametrize(
+    ("actor", "allowed", "status"),
+    [
+        (None, (), 299),
+        ("support", (), 403),
+        ("support", ("support",), 299),
+        ("eve", ("support",), 403),
+    ],
+)
+def test_ActorGuard(actor: str | None, allowed: tuple[str, ...], status: int) -> None:
+    guard = ZitadelActorGuard(_Actor(actor), allowed=allowed)
+    assert _serve(guard, get("/")).status == status
+
+
+def test_ARefusalWithoutACauseIsRecorded() -> None:
+    from zitadel_auth.guard.guard import decide
+    from zitadel_auth.telemetry import telemetry
+
+    seen: list[dict[str, Any]] = []
+    original = telemetry.observe
+    owner = ZitadelGuards(_session_parts()).role(ZitadelRole("owner"), team="acme")
+    import contextlib
+
+    from zitadel_auth.guard import guard as module
+
+    @contextlib.contextmanager
+    def record(name: str) -> Any:
+        attributes: dict[str, Any] = {}
+        seen.append(attributes)
+        yield attributes
+
+    module.observe = record  # type: ignore[assignment]
+    try:
+        decide(owner, _ada())
+    finally:
+        module.observe = original
+    assert [one.get(telemetry.ZitadelAttributes.ERROR_CODE) for one in seen] == [
+        "permission_missing"
+    ]
+
+
+class _Broken:
+    answers = ("action",)
+
+    def __init__(self, error: Exception) -> None:
+        self._error = error
+
+    def decide(self, questions: Any) -> list[ZitadelAnswer]:
+        raise self._error
+
+
+class _Decides:
+    answers = ("action",)
+
+    def __init__(self, allowed: bool) -> None:
+        self._allowed = allowed
+
+    def decide(self, questions: Any) -> list[ZitadelAnswer]:
+        return [ZitadelAnswer(self._allowed) for _ in questions]
+
+
+_ORDER = ZitadelObjectRef("order", "1")
+
+
+@pytest.mark.parametrize(
+    ("decider", "subject", "obj", "status"),
+    [
+        (None, "orders:read", None, 299),
+        (None, "admin", None, 403),
+        (_Decides(True), ZitadelAction("edit"), None, 299),
+        (_Decides(False), ZitadelAction("edit"), None, 403),
+        (_Broken(ZitadelAuthError("server_unavailable")), ZitadelAction("edit"), None, 503),
+        (_Broken(RuntimeError("boom")), ZitadelAction("edit"), None, 403),
+        (_Decides(True), ZitadelAction("edit"), _ORDER, 299),
+    ],
+)
+def test_PermissionGuard(decider: Any, subject: Any, obj: Any, status: int) -> None:
+    if isinstance(subject, str):
+        subject = ZitadelScope(subject)
+    deciders = [*([decider] if decider else []), ZitadelRoleDecider(), ZitadelScopeDecider()]
+    guards = ZitadelGuards(_session_parts(permissions=ZitadelPermissions(deciders)))
+    guard = guards.permission(subject, obj)
+    request = ZitadelFakeUser("ada", scopes=(ZitadelScope("orders:read"),), team="acme").request(
+        "GET", "/"
+    )
+    assert _serve(guard, request).status == status
+    _an_action_or_object_needs_a_decider()
+
+
+def _an_action_or_object_needs_a_decider() -> None:
+    guards = ZitadelGuards(_session_parts())
+    with pytest.raises(ZitadelAuthError, match="config_invalid"):
+        guards.permission(ZitadelAction("edit"))
+    with pytest.raises(ZitadelAuthError, match="config_invalid"):
+        guards.permission(ZitadelScope("a"), _ORDER)
+
+
+def test_ARoleGuardNeedsATeam() -> None:
+    # A role belongs to a team: without an active team, no role counts.
+    claims = ZitadelFakeUser("ada", roles=("admin",)).claims()
+    del claims["urn:zitadel:iam:user:resourceowner:id"]
+    principal = ZitadelV4Dialect().principal(claims)
+    assert principal.team is None
+
+    class _Signed:
+        def decide(self, request: Request, context: Any = None) -> Any:
+            return ZitadelProceed(principal)
+
+    guard = ZitadelPermissionGuard(_Signed(), ZitadelPermissions(), ZitadelRole("admin"))
+    assert _serve(guard, get("/")).status == 403
+
+
+def _hosted(status: int, **given: Any) -> ZitadelGuardParts:
+    """The parts of the hosted mode. The server answers each probe with the status."""
+
+    def transport(request: Request, timeout: float) -> Response:
+        return answer({"session_id": "s", "project_id": "abc", "user_id": "ada"}, status)
+
+    source = ZitadelHostedSession(
+        project_id="abc", project_secret=ZitadelSecret("x"), transport=transport
+    ).for_server("https://id.example.com", False)
+    return _parts(sessions=ZitadelSessions(source=source), login_path="/login", **given)
+
+
+def _decide(guard: Any, method: str, path: str) -> Response:
+    headers = Headers({"cookie": _HOSTED})
+    return _serve(guard, Request(f"https://app.example.com{path}", method, headers))
+
+
+def test_AHostedUserPassesTheLoginGuard() -> None:
+    request = Request("https://app.example.com/a", "GET", Headers({"cookie": _HOSTED}))
+    result = ZitadelGuards(_hosted(200)).login().decide(request)
+    assert result.kind == "proceed" and result.principal.id == "ada"
+
+
+def test_AHostedGuardSendsToTheLoginPage() -> None:
+    parts = _hosted(401, sign_in=ZitadelSignInOptions(team_id="acme"))
+    response = _decide(ZitadelGuards(parts).login(), "GET", "/reports?tab=open")
+    assert response.status == 302
+    assert response.headers.get("location") == "/login?next=%2Freports%3Ftab%3Dopen&team_id=acme"
+    # The refused cookie is cleared, and no cache keeps that answer.
+    cookies = response.headers.get_all("set-cookie")
+    assert len(cookies) == 1 and "Max-Age=0" in cookies[0]
+    assert response.headers.get("cache-control") == "private, no-store"
+
+
+def test_AGuardCanHaveItsOwnSignInOptions() -> None:
+    guards = ZitadelGuards(_hosted(401))
+    guard = guards.login(sign_in=ZitadelSignInOptions(flow_purpose="reauth"))
+    response = _decide(guard, "GET", "/a")
+    assert response.headers.get("location") == "/login?flow_purpose=reauth&next=%2Fa"
+
+
+def test_AHostedGuardRefusesAWrite() -> None:
+    assert _decide(ZitadelGuards(_hosted(401)).login(), "POST", "/a").status == 401
+
+
+def test_ALoginPageBehindItsGuardIsAnError() -> None:
+    assert _decide(ZitadelGuards(_hosted(401)).login(), "GET", "/login/").status == 500
+
+
+def test_AHostedGuardAnswers503WithoutAVerdict() -> None:
+    response = _decide(ZitadelGuards(_hosted(500)).login(), "GET", "/a")
+    assert response.status == 503 and not response.headers.get_all("set-cookie")
+
+
+@pytest.mark.parametrize(
+    ("status", "code", "path", "to"),
+    [
+        (200, 302, "/login", "/home"),
+        (401, 299, "/login", None),
+        (500, 299, "/login", None),
+        (200, 299, "/login?flow=1", None),
+        (200, 299, "/login?auth_request=1", None),
+        (200, 299, "/login?flow_purpose=reauth", None),
+        (200, 302, "/login?flow_purpose=login", "/home"),
+        (200, 500, "/home/", None),
+    ],
+)
+def test_SignedOutGuard(status: int, code: int, path: str, to: str | None) -> None:
+    response = _decide(ZitadelGuards(_hosted(status)).signed_out("/home"), "GET", path)
+    assert (response.status, response.headers.get("location")) == (code, to)
+
+
+@pytest.mark.parametrize("status", [401, 500])
+def test_AVisitorOfTheSignedOutPageHasNoCaller(status: int) -> None:
+    seen: list[ZitadelGuardContext] = []
+    guard = ZitadelGuards(_hosted(status)).signed_out("/home")
+
+    def page(request: Request, context: ZitadelGuardContext) -> Response:
+        seen.append(context)
+        return Response(200)
+
+    headers = Headers({"cookie": _HOSTED})
+    wrap(guard, page)(Request("https://app.example.com/login", "GET", headers))
+    assert len(seen) == 1 and seen[0].principal is None
+    session: ZitadelUserSession | None = seen[0].session
+    assert session is None
+
+
+def test_ASignedOutGuardNeedsALocalTarget() -> None:
+    with pytest.raises(ZitadelAuthError, match="config_invalid"):
+        ZitadelGuards(_hosted(200)).signed_out("//evil.example")
+
+
+class _Adding:
+    def __init__(self, name: str, value: str) -> None:
+        self._header = (name, value)
+
+    def decide(self, request: Request, context: Any = None) -> Any:
+        principal = ZitadelV4Dialect().principal({"sub": "ada"})
+        return ZitadelProceed(principal, headers=Headers([self._header]))
+
+
+def test_AllKeepsTheHeadersOfEveryGuard() -> None:
+    guard = ZitadelAllGuards(_Adding("dpop-nonce", "n"), _Adding("x-other", "o"))
+    response = _serve(guard, get("/"))
+    assert response.headers.get("dpop-nonce") == "n"
+    assert response.headers.get("x-other") == "o"
+
+
+def _sender() -> ZitadelDPoPSender:
+    pem = ec.generate_private_key(ec.SECP256R1()).private_bytes(
+        serialization.Encoding.PEM,
+        serialization.PrivateFormat.PKCS8,
+        serialization.NoEncryption(),
+    )
+    return ZitadelDPoPSender(ZitadelPemSigner(pem.decode(), algorithm="ES256"))
+
+
+def test_ARejectGuardChecksProofs() -> None:
+    sender = _sender()
+    claims = {"sub": "ada", "auth_time": 1_700_000_000, "cnf": {"jkt": str(sender.thumbprint())}}
+    replay = ZitadelReplayGuard(ZitadelMemoryCache())
+    checker = ZitadelDPoPChecker(replay)
+    expect = ZitadelExpectation("https://id.example.com", (_API,))
+    guards = ZitadelGuards(_parts(verifier=_Claimed(claims)))
+    plain = guards.reject(expectation=expect)
+    proven = guards.reject(expectation=expect, proofs=ZitadelProofRequirement(_API, [checker]))
+
+    def signed() -> Request:
+        out = sender.prove(Request(f"{_API}/orders"), ZitadelAccessToken("at"))
+        return Request(f"{_API}/orders", "GET", out.headers)
+
+    def bearer() -> Request:
+        return Request(f"{_API}/orders", "GET", Headers({"authorization": "Bearer at"}))
+
+    cases: list[tuple[str, Any, Request, int, str]] = [
+        ("a proven token", proven, signed(), 299, ""),
+        ("a bound token as bearer", proven, bearer(), 401, 'DPoP error="invalid_token"'),
+        ("a bound bearer token", plain, bearer(), 401, 'Bearer error="invalid_token"'),
+        ("DPoP without a checker", plain, signed(), 401, 'Bearer error="invalid_token"'),
+        ("no token", proven, Request(f"{_API}/orders"), 401, "DPoP algs="),
+    ]
+    for name, guard, request, status, says in cases:
+        response = _serve(guard, request)
+        assert response.status == status, name
+        assert says in (response.headers.get("www-authenticate") or ""), name
+
+    # All checks a proof once and every guard runs.
+    role = ZitadelPermissionGuard(proven, ZitadelPermissions(), ZitadelRole("admin"))
+    services = guards.reject(callers=("service",), expectation=expect)
+    for second, status in (
+        (ZitadelActorGuard(proven), 299),
+        (ZitadelActorGuard(role), 403),
+        (ZitadelActorGuard(services), 403),
+    ):
+        assert _serve(ZitadelAllGuards(proven, second), signed()).status == status
+
+    unbound = _Claimed({"sub": "ada", "auth_time": 1_700_000_000})
+    lenient = ZitadelGuards(_parts(verifier=unbound)).reject(
+        expectation=expect,
+        proofs=ZitadelProofRequirement(_API, [ZitadelDPoPChecker(replay, allow_bearer=True)]),
+    )
+    strict = ZitadelGuards(_parts(verifier=unbound)).reject(
+        expectation=expect, proofs=ZitadelProofRequirement(_API, [checker])
+    )
+    mixed = ZitadelAllGuards(lenient, ZitadelActorGuard(strict))
+    assert _serve(mixed, bearer()).status == 401
+    unproven = ZitadelAllGuards(_Adding("x-a", "b"), ZitadelActorGuard(proven))
+    assert _serve(unproven, bearer()).status == 401
+
+    for options in (
+        {"proofs": ZitadelProofRequirement(_API, [checker])},
+        {
+            "expectation": expect,
+            "proofs": ZitadelProofRequirement("http://orders.example.com", [checker]),
+        },
+        {"expectation": expect, "proofs": ZitadelProofRequirement(_API, [])},
+        {"expectation": expect, "proofs": ZitadelProofRequirement(_API, [None])},  # type: ignore[list-item]
+    ):
+        with pytest.raises(ZitadelAuthError, match="config_invalid"):
+            guards.reject(**options)  # type: ignore[arg-type]
+
+
+def test_GuardOptionsThatTheGuardDoesNotUseAreRefused() -> None:
+    guards = ZitadelGuards(_session_parts())
+    cases: list[tuple[str, Any]] = [
+        ("signIn", lambda: guards.login(sign_in=ZitadelSignInOptions(flow_purpose="reauth"))),
+        ("team", lambda: guards.permission(ZitadelScope("orders"), team="acme")),
+        ("problemDetails", lambda: guards.role(ZitadelRole("admin"), problem_details=True)),
+    ]
+    for field, make in cases:
+        with pytest.raises(ZitadelAuthError) as raised:
+            make()
+        assert (raised.value.code, raised.value.setting) == ("config_invalid", field)
