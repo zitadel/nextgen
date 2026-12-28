@@ -246,7 +246,8 @@ public struct ZitadelPemDecrypter: ZitadelDecrypter {
             let box = try AES.GCM.SealedBox(
                 nonce: AES.GCM.Nonce(data: decoded[2]), ciphertext: decoded[3], tag: decoded[4])
             let plain = try AES.GCM.open(box, using: content, authenticating: Data(parts[0].utf8))
-            guard let text = String(validating: plain, as: UTF8.self) else { throw JSONError.invalid }
+            let text = String(decoding: plain, as: UTF8.self)
+            guard text.utf8.elementsEqual(plain) else { throw JSONError.invalid }
             return text
         } catch {
             throw ZitadelAuthError(.tokenInvalid, cause: error)
