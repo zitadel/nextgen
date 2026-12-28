@@ -229,6 +229,24 @@ jobs:
         if: ${{ steps.auth.outputs.php == 'true' }}
         run: scripts/test-auth-php-versions.sh
 
+      # The toolchains of the Java, .NET and Python auth libraries. Their
+      # checks are turbo tasks.
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: "10.0.x"
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+
+      - name: Install uv
+        run: pip install uv
+
       # The turbo tasks run `composer` in packages/auth-php and expect its
       # dependencies. They reach the core package only, so the framework
       # packages are checked here.

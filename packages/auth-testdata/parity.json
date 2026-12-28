@@ -1939,5 +1939,847 @@
       "Hosted identity and me reads: the session has identifier, identifierProperty and display from user in the probe answer. me has ten reads (vectors/hosted.json meReads) that send the session cookie __Host-zitadel_session, take extra query values (project_id replaces the project of the path) and fail with server_unavailable (5xx, no answer) or server_refused.",
       "Session tokens of the hosted mode are opaque. JWT session tokens are not read: ZITADEL serves no keys for them."
     ]
+  },
+  "java": {
+    "auth": [
+      "ZitadelAuth",
+      "ZitadelAuthOptions",
+      "ZitadelParts"
+    ],
+    "authorize": [
+      "ZitadelAssurance",
+      "ZitadelAssuranceStep",
+      "ZitadelAuthorizeAnswer",
+      "ZitadelAuthorizeRequest",
+      "ZitadelAuthorizeStep",
+      "ZitadelIssuerStep",
+      "ZitadelPkceStep",
+      "ZitadelResourceStep",
+      "ZitadelStateStep"
+    ],
+    "authzen": [
+      "ZitadelAuthZenDecider",
+      "ZitadelCelSubset",
+      "ZitadelCoazEvaluator",
+      "ZitadelEntity",
+      "ZitadelEvaluation",
+      "ZitadelExpressionEvaluator",
+      "ZitadelIdEncoding"
+    ],
+    "client": [
+      "ZitadelClientDocument",
+      "ZitadelClientDocumentHandler",
+      "ZitadelClientInfo",
+      "ZitadelFixedRegistration",
+      "ZitadelMcpClient",
+      "ZitadelMemoryTokenStore",
+      "ZitadelRegisteredClient",
+      "ZitadelRegistration",
+      "ZitadelTokenStore"
+    ],
+    "config": [
+      "ZitadelAuthConfig",
+      "ZitadelLifetime",
+      "ZitadelSignInOptions"
+    ],
+    "credential": [
+      "ZitadelAccessToken",
+      "ZitadelCredential",
+      "ZitadelIdToken",
+      "ZitadelPublicCredential",
+      "ZitadelRefreshToken",
+      "ZitadelSealer",
+      "ZitadelSecret",
+      "ZitadelSecretCredential",
+      "ZitadelSignedCredential",
+      "ZitadelTokenRequest"
+    ],
+    "dialect": [
+      "ZitadelDialect",
+      "ZitadelExpectation",
+      "ZitadelPrincipal",
+      "ZitadelPrincipalKind",
+      "ZitadelTokenVerifier",
+      "ZitadelV4Dialect",
+      "ZitadelV5Dialect"
+    ],
+    "failure": [
+      "ZitadelAuthException",
+      "ZitadelChallenge",
+      "ZitadelErrorCode",
+      "ZitadelProblem"
+    ],
+    "grant": [
+      "ZitadelAssertionGrant",
+      "ZitadelCodeGrant",
+      "ZitadelGrant",
+      "ZitadelRefreshGrant",
+      "ZitadelRevocation",
+      "ZitadelServiceGrant",
+      "ZitadelTokenClient",
+      "ZitadelTokenRenewer",
+      "ZitadelTokenSet"
+    ],
+    "guard": [
+      "ZitadelActorGuard",
+      "ZitadelAllGuards",
+      "ZitadelAssuranceGuard",
+      "ZitadelGuard",
+      "ZitadelGuardContext",
+      "ZitadelGuardParts",
+      "ZitadelGuardResult",
+      "ZitadelGuards",
+      "ZitadelLoginGuard",
+      "ZitadelPermissionGuard",
+      "ZitadelProceed",
+      "ZitadelRedirect",
+      "ZitadelRefuse",
+      "ZitadelRejectGuard",
+      "ZitadelRejectOptions",
+      "ZitadelSignedOutGuard"
+    ],
+    "identifier": [
+      "ZitadelAudience",
+      "ZitadelClientId",
+      "ZitadelIdpId",
+      "ZitadelIssuer",
+      "ZitadelKeyId",
+      "ZitadelProjectId",
+      "ZitadelResourceUrl",
+      "ZitadelRole",
+      "ZitadelScope",
+      "ZitadelServerSessionId",
+      "ZitadelSessionId",
+      "ZitadelTeamId",
+      "ZitadelUserId"
+    ],
+    "jose": [
+      "ZitadelAlgorithm",
+      "ZitadelClaims",
+      "ZitadelDecrypter",
+      "ZitadelJwt",
+      "ZitadelJwtExpectation",
+      "ZitadelKeyFileSigner",
+      "ZitadelKeySet",
+      "ZitadelPemDecrypter",
+      "ZitadelPemSigner",
+      "ZitadelPublicKey",
+      "ZitadelSigner",
+      "ZitadelStandardAlgorithms",
+      "ZitadelThumbprint"
+    ],
+    "login": [
+      "ZitadelAttemptCookie",
+      "ZitadelLogin",
+      "ZitadelLoginAttempt",
+      "ZitadelLoginHook",
+      "ZitadelLoginResult",
+      "ZitadelLoginStartOptions",
+      "ZitadelLoopbackLogin",
+      "ZitadelPrompt",
+      "ZitadelReturnTo"
+    ],
+    "logout": [
+      "ZitadelLogout",
+      "ZitadelLogoutReceiver"
+    ],
+    "metadata": [
+      "ZitadelDiscovery",
+      "ZitadelServerMetadata"
+    ],
+    "middleware": [
+      "ZitadelRouteHandler",
+      "ZitadelSessionMiddleware"
+    ],
+    "permission": [
+      "ZitadelAction",
+      "ZitadelAnswer",
+      "ZitadelDecider",
+      "ZitadelObjectRef",
+      "ZitadelPermissions",
+      "ZitadelQuestion",
+      "ZitadelRoleDecider",
+      "ZitadelScopeDecider",
+      "ZitadelSubject"
+    ],
+    "policy": [
+      "ZitadelCoazEvaluation",
+      "ZitadelCoazResource",
+      "ZitadelLoginRule",
+      "ZitadelMcpEndpoint",
+      "ZitadelPolicy",
+      "ZitadelProof",
+      "ZitadelServerCard",
+      "ZitadelTeamRule",
+      "ZitadelUrlAnswer",
+      "ZitadelUrlQuestion"
+    ],
+    "port": [
+      "ZitadelCache",
+      "ZitadelClock",
+      "ZitadelHttp",
+      "ZitadelHttpRequest",
+      "ZitadelHttpResponse",
+      "ZitadelJdkHttp",
+      "ZitadelLocker",
+      "ZitadelMemoryCache",
+      "ZitadelMemoryLocker",
+      "ZitadelRandom",
+      "ZitadelServices"
+    ],
+    "proof": [
+      "ZitadelDPoPChecker",
+      "ZitadelDPoPSender",
+      "ZitadelHttpSignatureChecker",
+      "ZitadelHttpSignatureSender",
+      "ZitadelProofChecker",
+      "ZitadelProofRefusedException",
+      "ZitadelProofSender",
+      "ZitadelReplayGuard"
+    ],
+    "proxy": [
+      "ZitadelHostedProxy",
+      "ZitadelProxyHeaders"
+    ],
+    "resource": [
+      "ZitadelBinding",
+      "ZitadelLocalVerifier",
+      "ZitadelProtectedResource",
+      "ZitadelRemoteVerifier",
+      "ZitadelResourceDocument",
+      "ZitadelSentToken",
+      "ZitadelTokenFormVerifier"
+    ],
+    "session": [
+      "ZitadelCookie",
+      "ZitadelCookieSession",
+      "ZitadelHostedSession",
+      "ZitadelMe",
+      "ZitadelMemoryStore",
+      "ZitadelOpenedSession",
+      "ZitadelSessionIndex",
+      "ZitadelSessions",
+      "ZitadelStoredSession",
+      "ZitadelUserSession",
+      "ZitadelUserSessionRecord",
+      "ZitadelUserSessionSource",
+      "ZitadelUserSessionStore"
+    ],
+    "telemetry": [
+      "ZitadelAttributes",
+      "ZitadelTelemetry"
+    ],
+    "testkit": [
+      "ZitadelAlgorithmContract",
+      "ZitadelAuthorizeStepContract",
+      "ZitadelCacheContract",
+      "ZitadelClockContract",
+      "ZitadelCredentialContract",
+      "ZitadelDeciderContract",
+      "ZitadelDecrypterContract",
+      "ZitadelDialectContract",
+      "ZitadelFakeIssuer",
+      "ZitadelFakeUser",
+      "ZitadelFixedClock",
+      "ZitadelFixedRandom",
+      "ZitadelGrantContract",
+      "ZitadelGuardContract",
+      "ZitadelLockerContract",
+      "ZitadelLoginHookContract",
+      "ZitadelLogoutReceiverContract",
+      "ZitadelProofCheckerContract",
+      "ZitadelProofSenderContract",
+      "ZitadelRegistrationContract",
+      "ZitadelScriptedTransport",
+      "ZitadelSessionIndexContract",
+      "ZitadelSignerContract",
+      "ZitadelTokenSourceContract",
+      "ZitadelTokenStoreContract",
+      "ZitadelTokenVerifierContract",
+      "ZitadelUserSessionSourceContract",
+      "ZitadelUserSessionStoreContract"
+    ],
+    "token": [
+      "ZitadelAuthorizedClient",
+      "ZitadelResourceTokenException",
+      "ZitadelServiceTokenSource",
+      "ZitadelTokenSource",
+      "ZitadelTokens"
+    ],
+    "webhook": [
+      "ZitadelWebhookVerifier"
+    ]
+  },
+  "dotnet": {
+    "aspnetcore": [
+      "ZitadelApplicationExtensions",
+      "ZitadelAuthenticationExtensions",
+      "ZitadelAuthenticationHandler",
+      "ZitadelAuthenticationOptions",
+      "ZitadelMcpExtensions"
+    ],
+    "auth": [
+      "ZitadelAuth",
+      "ZitadelAuthOptions"
+    ],
+    "authorize": [
+      "ZitadelAssurance",
+      "ZitadelAssuranceStep",
+      "ZitadelAuthorizeAnswer",
+      "ZitadelAuthorizeRequest",
+      "ZitadelAuthorizeStepInterface",
+      "ZitadelIssuerStep",
+      "ZitadelPkceStep",
+      "ZitadelResourceStep",
+      "ZitadelStateStep"
+    ],
+    "authzen": [
+      "ZitadelAuthZenDecider",
+      "ZitadelCelSubset",
+      "ZitadelCoazEvaluatorInterface",
+      "ZitadelEntity",
+      "ZitadelEvaluation",
+      "ZitadelExpressionEvaluatorInterface",
+      "ZitadelIdEncoding"
+    ],
+    "client": [
+      "ZitadelClientDocument",
+      "ZitadelClientInfo",
+      "ZitadelFixedRegistration",
+      "ZitadelMcpClient",
+      "ZitadelMcpClientOptions",
+      "ZitadelMemoryTokenStore",
+      "ZitadelRegisteredClient",
+      "ZitadelRegistrationContract",
+      "ZitadelRegistrationInterface",
+      "ZitadelTokenStoreContract",
+      "ZitadelTokenStoreInterface"
+    ],
+    "config": [
+      "ZitadelAuthConfig",
+      "ZitadelLifetime",
+      "ZitadelSignInOptions"
+    ],
+    "credential": [
+      "ZitadelAccessToken",
+      "ZitadelCredentialInterface",
+      "ZitadelIdToken",
+      "ZitadelPublicCredential",
+      "ZitadelRefreshToken",
+      "ZitadelSealer",
+      "ZitadelSecret",
+      "ZitadelSecretCredential",
+      "ZitadelSignedCredential",
+      "ZitadelTokenRequest"
+    ],
+    "dialect": [
+      "ZitadelDialectInterface",
+      "ZitadelExpectation",
+      "ZitadelPrincipal",
+      "ZitadelPrincipalKind",
+      "ZitadelTokenVerifierInterface",
+      "ZitadelV4Dialect",
+      "ZitadelV5Dialect"
+    ],
+    "failure": [
+      "ZitadelAuthException",
+      "ZitadelChallenge",
+      "ZitadelErrorCode",
+      "ZitadelProblem"
+    ],
+    "grant": [
+      "ZitadelAssertionGrant",
+      "ZitadelCodeGrant",
+      "ZitadelGrantInterface",
+      "ZitadelRefreshGrant",
+      "ZitadelRevocation",
+      "ZitadelServiceGrant",
+      "ZitadelTokenClient",
+      "ZitadelTokenRenewer",
+      "ZitadelTokenSet"
+    ],
+    "guard": [
+      "ZitadelActorGuard",
+      "ZitadelAllGuards",
+      "ZitadelAssuranceGuard",
+      "ZitadelGuardContext",
+      "ZitadelGuardInterface",
+      "ZitadelGuardResult",
+      "ZitadelGuards",
+      "ZitadelLoginGuard",
+      "ZitadelPermissionGuard",
+      "ZitadelProceed",
+      "ZitadelRedirectResult",
+      "ZitadelRefuse",
+      "ZitadelRejectGuard",
+      "ZitadelRejectOptions",
+      "ZitadelSignedOutGuard"
+    ],
+    "identifier": [
+      "ZitadelAudience",
+      "ZitadelClientId",
+      "ZitadelIdpId",
+      "ZitadelIssuer",
+      "ZitadelKeyId",
+      "ZitadelProjectId",
+      "ZitadelResourceUrl",
+      "ZitadelRole",
+      "ZitadelScope",
+      "ZitadelServerSessionId",
+      "ZitadelSessionId",
+      "ZitadelTeamId",
+      "ZitadelUserId"
+    ],
+    "jose": [
+      "ZitadelAlgorithmInterface",
+      "ZitadelClaims",
+      "ZitadelDecrypterInterface",
+      "ZitadelJwt",
+      "ZitadelJwtExpectation",
+      "ZitadelKeyFileSigner",
+      "ZitadelKeySet",
+      "ZitadelPemDecrypter",
+      "ZitadelPemSigner",
+      "ZitadelPublicKey",
+      "ZitadelSignerInterface",
+      "ZitadelStandardAlgorithms",
+      "ZitadelThumbprint"
+    ],
+    "login": [
+      "ZitadelLogin",
+      "ZitadelLoginHookInterface",
+      "ZitadelLoginResult",
+      "ZitadelLoginStartOptions",
+      "ZitadelLoopbackLogin",
+      "ZitadelPrompt",
+      "ZitadelRedirect",
+      "ZitadelReturnTo"
+    ],
+    "logout": [
+      "ZitadelLogout",
+      "ZitadelLogoutReceiverInterface",
+      "ZitadelLogoutStartOptions",
+      "ZitadelLogoutTarget"
+    ],
+    "metadata": [
+      "ZitadelDiscovery",
+      "ZitadelServerMetadata"
+    ],
+    "middleware": [
+      "ZitadelRouteHandler",
+      "ZitadelSessionMiddleware"
+    ],
+    "permission": [
+      "ZitadelAction",
+      "ZitadelAnswer",
+      "ZitadelDeciderInterface",
+      "ZitadelObjectRef",
+      "ZitadelQuestion",
+      "ZitadelRoleDecider",
+      "ZitadelScopeDecider",
+      "ZitadelSubject"
+    ],
+    "policy": [
+      "ZitadelCoazEvaluation",
+      "ZitadelCoazResource",
+      "ZitadelLoginRule",
+      "ZitadelMcpAuthInfo",
+      "ZitadelMcpEndpoint",
+      "ZitadelMcpEndpointOptions",
+      "ZitadelPolicy",
+      "ZitadelServerCard",
+      "ZitadelServerCards",
+      "ZitadelTeamRule",
+      "ZitadelToolContext",
+      "ZitadelUrlAnswer",
+      "ZitadelUrlQuestion",
+      "ZitadelUrlQuestionState"
+    ],
+    "port": [
+      "ZitadelCacheInterface",
+      "ZitadelClockInterface",
+      "ZitadelLockerInterface",
+      "ZitadelMemoryCache",
+      "ZitadelMemoryLocker",
+      "ZitadelRandomInterface",
+      "ZitadelServices"
+    ],
+    "proof": [
+      "ZitadelDPoPChecker",
+      "ZitadelDPoPSender",
+      "ZitadelHttpSignatureChecker",
+      "ZitadelHttpSignatureSender",
+      "ZitadelProofCheckerInterface",
+      "ZitadelProofSenderInterface",
+      "ZitadelReplayGuard"
+    ],
+    "proxy": [
+      "ZitadelHostedProxy",
+      "ZitadelProxyHeaders"
+    ],
+    "resource": [
+      "ZitadelLocalVerifier",
+      "ZitadelProtectedResource",
+      "ZitadelRemoteVerifier",
+      "ZitadelResourceDocument"
+    ],
+    "session": [
+      "ZitadelCookieSession",
+      "ZitadelHostedSession",
+      "ZitadelMe",
+      "ZitadelMemoryStore",
+      "ZitadelOpenedSession",
+      "ZitadelSessionIndexInterface",
+      "ZitadelSessions",
+      "ZitadelStoredSession",
+      "ZitadelUserSession",
+      "ZitadelUserSessionRecord",
+      "ZitadelUserSessionSourceInterface",
+      "ZitadelUserSessionStoreInterface"
+    ],
+    "telemetry": [
+      "ZitadelAttributes"
+    ],
+    "testkit": [
+      "ZitadelContractCase",
+      "ZitadelContracts",
+      "ZitadelFakeIssuer",
+      "ZitadelFakeRequest",
+      "ZitadelFakeUser",
+      "ZitadelFakes",
+      "ZitadelFixedClock",
+      "ZitadelFixedRandom",
+      "ZitadelIndexedStoreInterface",
+      "ZitadelScriptedTransport"
+    ],
+    "token": [
+      "ZitadelAuthorizedClient",
+      "ZitadelResourceTokenException",
+      "ZitadelServiceTokenSource",
+      "ZitadelTokenSourceInterface",
+      "ZitadelTokens"
+    ],
+    "webhook": [
+      "ZitadelWebhookVerifier"
+    ]
+  },
+  "python": {
+    "auth": [
+      "ZitadelAuth",
+      "ZitadelAuthConfig",
+      "ZitadelAuthError",
+      "ZitadelAuthOptions",
+      "ZitadelErrorCode",
+      "ZitadelLifetime"
+    ],
+    "authorize": [
+      "ZitadelAssurance",
+      "ZitadelAssuranceStep",
+      "ZitadelAuthorizeAnswer",
+      "ZitadelAuthorizeRequest",
+      "ZitadelAuthorizeStep",
+      "ZitadelIssuerStep",
+      "ZitadelPkceStep",
+      "ZitadelResourceStep",
+      "ZitadelStateStep",
+      "check_assurance",
+      "meets_assurance"
+    ],
+    "authzen": [
+      "ZitadelAuthZenConfig",
+      "ZitadelAuthZenDecider",
+      "ZitadelAuthZenSource",
+      "ZitadelCoazEvaluation",
+      "ZitadelCoazEvaluator",
+      "ZitadelCoazResource",
+      "ZitadelEntity",
+      "ZitadelEvaluation",
+      "ZitadelExpressionEvaluator",
+      "ZitadelIdEncoding",
+      "cel_subset"
+    ],
+    "client": [
+      "ZitadelClientDocument",
+      "ZitadelClientInfo",
+      "ZitadelFixedRegistration",
+      "ZitadelMcpClient",
+      "ZitadelMcpClientOptions",
+      "ZitadelMemoryTokenStore",
+      "ZitadelRegisteredClient",
+      "ZitadelRegistration",
+      "ZitadelTokenStore"
+    ],
+    "client/testkit": [
+      "ZitadelContractCase",
+      "registration_contract",
+      "token_store_contract"
+    ],
+    "config": [
+      "DEFAULT_LOGIN_PATH",
+      "DEFAULT_PROXY_TIMEOUT",
+      "ZitadelAuthConfig",
+      "ZitadelLifetime",
+      "ZitadelSignInOptions",
+      "parse_local_path"
+    ],
+    "credential": [
+      "ZitadelAccessToken",
+      "ZitadelCredential",
+      "ZitadelIdToken",
+      "ZitadelPublicCredential",
+      "ZitadelRefreshToken",
+      "ZitadelSealer",
+      "ZitadelSecret",
+      "ZitadelSecretCredential",
+      "ZitadelSignedCredential",
+      "ZitadelTokenRequest"
+    ],
+    "dialect": [
+      "ZitadelDialect",
+      "ZitadelExpectation",
+      "ZitadelPrincipal",
+      "ZitadelPrincipalKind",
+      "ZitadelTokenVerifier",
+      "ZitadelV4Dialect",
+      "ZitadelV5Dialect",
+      "check_expectation"
+    ],
+    "failure": [
+      "ZitadelAuthError",
+      "ZitadelChallenge",
+      "ZitadelErrorCode",
+      "ZitadelProblem"
+    ],
+    "grant": [
+      "ZitadelAssertionGrant",
+      "ZitadelCodeGrant",
+      "ZitadelGrant",
+      "ZitadelRefreshGrant",
+      "ZitadelRevocation",
+      "ZitadelServiceGrant",
+      "ZitadelTokenClient",
+      "ZitadelTokenRenewer",
+      "ZitadelTokenSet",
+      "from_wire_tokens",
+      "to_wire_tokens"
+    ],
+    "guard": [
+      "ZitadelActorGuard",
+      "ZitadelAllGuards",
+      "ZitadelAssuranceGuard",
+      "ZitadelGuard",
+      "ZitadelGuardContext",
+      "ZitadelGuardParts",
+      "ZitadelGuardResult",
+      "ZitadelGuards",
+      "ZitadelLoginGuard",
+      "ZitadelPermissionGuard",
+      "ZitadelProceed",
+      "ZitadelRefuse",
+      "ZitadelRejectGuard",
+      "ZitadelSignedOutGuard",
+      "bearer_token",
+      "open_session",
+      "refusal",
+      "refuse",
+      "session_cookies",
+      "wrap"
+    ],
+    "identifier": [
+      "ZitadelAudience",
+      "ZitadelClientId",
+      "ZitadelIdpId",
+      "ZitadelIssuer",
+      "ZitadelKeyId",
+      "ZitadelProjectId",
+      "ZitadelResourceUrl",
+      "ZitadelRole",
+      "ZitadelScope",
+      "ZitadelServerSessionId",
+      "ZitadelSessionId",
+      "ZitadelTeamId",
+      "ZitadelUserId"
+    ],
+    "jose": [
+      "ZitadelAlgorithm",
+      "ZitadelClaims",
+      "ZitadelDecrypter",
+      "ZitadelJwt",
+      "ZitadelKeyFileSigner",
+      "ZitadelKeySet",
+      "ZitadelPemDecrypter",
+      "ZitadelPemSigner",
+      "ZitadelPublicKey",
+      "ZitadelSigner",
+      "ZitadelStandardAlgorithms",
+      "ZitadelThumbprint"
+    ],
+    "login": [
+      "ZitadelFakeIssuer",
+      "ZitadelKeyFileSigner",
+      "ZitadelLogin",
+      "ZitadelLoginHook",
+      "ZitadelLoginParts",
+      "ZitadelLoginResult",
+      "ZitadelLoginStartOptions",
+      "ZitadelLoopbackLogin",
+      "ZitadelPrompt",
+      "ZitadelRedirect",
+      "ZitadelReturnTo",
+      "login_page_url",
+      "pending_sign_in"
+    ],
+    "logout": [
+      "ZitadelLogout",
+      "ZitadelLogoutReceiver",
+      "ZitadelLogoutStartOptions",
+      "ZitadelLogoutTarget"
+    ],
+    "metadata": [
+      "ZitadelDiscovery",
+      "ZitadelServerMetadata",
+      "is_secure_url",
+      "parse_server_metadata"
+    ],
+    "middleware": [
+      "ZitadelSessionMiddleware"
+    ],
+    "permission": [
+      "ZitadelAction",
+      "ZitadelAnswer",
+      "ZitadelDecider",
+      "ZitadelObjectRef",
+      "ZitadelPermissions",
+      "ZitadelQuestion",
+      "ZitadelRoleDecider",
+      "ZitadelScopeDecider",
+      "ZitadelSubject"
+    ],
+    "policy": [
+      "ZitadelCoazEvaluation",
+      "ZitadelCoazEvaluator",
+      "ZitadelCoazMapping",
+      "ZitadelCoazResource",
+      "ZitadelLoginRule",
+      "ZitadelMcpAuthInfo",
+      "ZitadelMcpEndpoint",
+      "ZitadelMcpEndpointOptions",
+      "ZitadelMcpHandler",
+      "ZitadelPolicy",
+      "ZitadelProof",
+      "ZitadelQuestionResult",
+      "ZitadelServerCard",
+      "ZitadelTeamRule",
+      "ZitadelToolContext",
+      "ZitadelUrlAnswer",
+      "ZitadelUrlQuestion",
+      "ZitadelUrlQuestionState",
+      "arg",
+      "caller",
+      "coaz",
+      "create",
+      "mcp",
+      "parse_policy",
+      "roles",
+      "scopes"
+    ],
+    "port": [
+      "ZitadelCache",
+      "ZitadelClock",
+      "ZitadelLocker",
+      "ZitadelMemoryCache",
+      "ZitadelMemoryLocker",
+      "ZitadelServices",
+      "create_services",
+      "system_clock"
+    ],
+    "proof": [
+      "ZitadelDPoPChecker",
+      "ZitadelDPoPSender",
+      "ZitadelHttpSignatureChecker",
+      "ZitadelHttpSignatureSender",
+      "ZitadelProofChecker",
+      "ZitadelProofSender",
+      "ZitadelReplayGuard"
+    ],
+    "proxy": [
+      "HOSTED_PROXY_PATH",
+      "WELL_KNOWN_PATH",
+      "ZitadelHostedProxy",
+      "ZitadelProxyHeaders"
+    ],
+    "resource": [
+      "ZitadelLocalVerifier",
+      "ZitadelProtectedResource",
+      "ZitadelRemoteVerifier",
+      "ZitadelResourceDocument",
+      "ZitadelTokenFormVerifier"
+    ],
+    "session": [
+      "ZitadelCookieSession",
+      "ZitadelHostedSession",
+      "ZitadelMe",
+      "ZitadelMemoryStore",
+      "ZitadelOpenedSession",
+      "ZitadelSessionIndex",
+      "ZitadelSessions",
+      "ZitadelStoredSession",
+      "ZitadelUserSession",
+      "ZitadelUserSessionRecord",
+      "ZitadelUserSessionSource",
+      "ZitadelUserSessionStore",
+      "cookie_name",
+      "decode_session",
+      "encode_session",
+      "read_cookies",
+      "set_cookie",
+      "with_cookies"
+    ],
+    "telemetry": [
+      "ZitadelAttributes"
+    ],
+    "testkit": [
+      "ZitadelContractCase",
+      "ZitadelFakeIssuer",
+      "ZitadelFakeRequest",
+      "ZitadelFakeUser",
+      "ZitadelFixedClock",
+      "ZitadelFixedRandom",
+      "ZitadelIndexedStore",
+      "ZitadelScriptedTransport",
+      "algorithm_contract",
+      "authorize_step_contract",
+      "cache_contract",
+      "clock_contract",
+      "credential_contract",
+      "decider_contract",
+      "decrypter_contract",
+      "dialect_contract",
+      "fake_opaque_token",
+      "fake_signer",
+      "grant_contract",
+      "guard_contract",
+      "locker_contract",
+      "login_hook_contract",
+      "logout_receiver_contract",
+      "proof_checker_contract",
+      "proof_sender_contract",
+      "session_index_contract",
+      "session_source_contract",
+      "session_store_contract",
+      "signer_contract",
+      "token_source_contract",
+      "token_verifier_contract"
+    ],
+    "token": [
+      "ZitadelResourceTokenError",
+      "ZitadelServiceTokenSource",
+      "ZitadelTokenSource",
+      "ZitadelTokens"
+    ],
+    "webhook": [
+      "ZitadelWebhookOptions",
+      "ZitadelWebhookVerifier"
+    ]
   }
 }

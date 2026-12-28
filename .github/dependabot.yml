@@ -63,6 +63,36 @@ updates:
       prefix: build
       include: scope
 
+  - package-ecosystem: maven
+    directory: /packages/auth-java
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: build
+      include: scope
+
+  - package-ecosystem: nuget
+    directory: /packages/auth-dotnet
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: build
+      include: scope
+
+  - package-ecosystem: uv
+    directory: /packages/auth-python
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: build
+      include: scope
+
   # The actions the workflows use, majors included: they are pinned by major
   # tag, so nothing else proposes a new one.
   - package-ecosystem: github-actions
