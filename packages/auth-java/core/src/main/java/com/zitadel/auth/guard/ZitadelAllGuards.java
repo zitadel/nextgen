@@ -8,7 +8,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** All guards must let the request through. */
+/** All guards must let the request through, all of them for one caller. */
 public final class ZitadelAllGuards implements ZitadelGuard {
     private final List<ZitadelGuard> guards;
 
@@ -30,7 +30,8 @@ public final class ZitadelAllGuards implements ZitadelGuard {
         Object owner = null;
         Map<String, String> headers = new LinkedHashMap<>();
         for (ZitadelGuard guard : guards) {
-            ZitadelGuardResult result = guard.decide(request, context);
+            ZitadelGuardResult result = ZitadelChained.onCaller(principal != null ? principal
+                    : context.checked ? context.principal : null, guard.decide(request, context));
             if (!(result instanceof ZitadelProceed proceed)) {
                 return result;
             }

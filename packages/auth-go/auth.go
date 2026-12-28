@@ -467,7 +467,11 @@ func (a *ZitadelAuth) Resource(address identifier.ZitadelResourceURL, opts ...re
 	} else {
 		parts.Remote = func(time.Duration) dialect.ZitadelTokenVerifier { return a.parts.TokenVerifier }
 	}
-	return resource.NewProtectedResource(parts, address, opts...)
+	protected, err := resource.NewProtectedResource(parts, address, opts...)
+	if err == nil {
+		bridge.OwnResource(protected, bridge.GuardsOwner(a.guards))
+	}
+	return protected, err
 }
 
 // Can reports whether the caller is allowed. An error gives false. Decide gives

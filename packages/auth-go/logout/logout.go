@@ -114,9 +114,6 @@ func (l *ZitadelLogout) Start(r *http.Request, o ZitadelLogoutStartOptions) (red
 	defer func() {
 		end(err, telemetry.ZitadelAttribute{Key: telemetry.AttributeLogoutRevoke, Value: o.RevokeTokens})
 	}()
-	if l.parts.ClientID == "" {
-		return redirect, failure.New(failure.CodeConfigInvalid, failure.Field("clientId"))
-	}
 	returnTo := l.returnTo(r, o.ReturnTo)
 	local, err := url.Parse(returnTo)
 	if err != nil {
@@ -128,6 +125,9 @@ func (l *ZitadelLogout) Start(r *http.Request, o ZitadelLogoutStartOptions) (red
 	// The hosted session ends at ZITADEL, also when its check fails.
 	if hosted, ok := l.parts.Sessions.(*session.ZitadelHostedSession); ok {
 		return login.ZitadelRedirect{Location: local, Cookies: bridge.Hosted(hosted).SignOut(r)}, nil
+	}
+	if l.parts.ClientID == "" {
+		return redirect, failure.New(failure.CodeConfigInvalid, failure.Field("clientId"))
 	}
 	// ZITADEL sends the browser back to it, with the state of this logout.
 	if l.parts.ReturnURL == "" {

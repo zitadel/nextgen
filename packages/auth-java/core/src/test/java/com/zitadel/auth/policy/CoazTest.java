@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.*;
 import com.zitadel.auth.authzen.ZitadelCelSubset;
 import com.zitadel.auth.authzen.ZitadelEvaluation;
 import com.zitadel.auth.internal.Json;
+import org.junit.jupiter.params.provider.ValueSource;
+import com.zitadel.auth.port.ZitadelHttpResponse;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -257,6 +259,32 @@ class CoazTest {
         void refuses20SubscriptionsOfOneCallAndAsksNothing() {
             var response = endpoint.handle(mcp.request("subscriptions/listen", listen(20), CLAIMS));
             assertEquals(400, response.status());
+            assertEquals(List.of(), policy.asked);
+        }
+    }
+
+    @Nested
+    class ANumericIdIsAuthorizedOnlyAsTheHandlerReadsIt {
+        private final McpFixture mcp = new McpFixture();
+        private final Decisions policy = Decisions.all(true);
+        private final ZitadelMcpEndpoint endpoint = mcp.endpoint(todos(), options().decider(policy));
+
+        private ZitadelHttpResponse call(String id) {
+            return endpoint.handle(mcp.request("tools/call",
+                    Map.of("name", "refund", "arguments", Json.object("{\"team_id\":" + id + "}")), CLAIMS));
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"42", "-7", "9007199254740991"})
+        void authorizesTheWholeNumber(String id) {
+            call(id);
+            assertEquals(id, policy.asked.get(0).resource().id());
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"1.5", "1e-7", "9007199254740992", "1e21", "1e30"})
+        void refusesTheNumber(String id) {
+            call(id);
             assertEquals(List.of(), policy.asked);
         }
     }

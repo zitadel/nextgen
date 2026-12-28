@@ -56,11 +56,14 @@ func (m *ZitadelSessionMiddleware) Handler(next http.Handler) http.Handler {
 				w.WriteHeader(http.StatusServiceUnavailable)
 				return
 			}
-			ctx := requestctx.WithSession(r.Context(), s)
-			if p, err := s.Principal(m.dialect); err == nil && tokenErr == nil {
-				ctx = requestctx.WithPrincipal(ctx, p)
+			// A caller that a guard approved is never replaced.
+			if requestctx.Approved(r.Context()) == nil {
+				ctx := requestctx.WithSession(r.Context(), s)
+				if p, err := s.Principal(m.dialect); err == nil && tokenErr == nil {
+					ctx = requestctx.WithPrincipal(ctx, p)
+				}
+				r = r.WithContext(ctx)
 			}
-			r = r.WithContext(ctx)
 		}
 		next.ServeHTTP(w, r)
 	})

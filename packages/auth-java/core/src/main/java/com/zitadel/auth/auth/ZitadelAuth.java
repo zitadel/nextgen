@@ -342,7 +342,7 @@ public final class ZitadelAuth {
     }
 
     public ZitadelProtectedResource resource(ZitadelResourceUrl address, ZitadelProtectedResource.Options values) {
-        return new ZitadelProtectedResource(address, config.issuer(), tokenVerifier, values);
+        return new ZitadelProtectedResource(address, config.issuer(), tokenVerifier, values, permissions);
     }
 
     /** Whether the caller has a role or a scope, or may do an action. {@link #decide} gives the whole answer. */

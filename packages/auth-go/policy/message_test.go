@@ -33,6 +33,24 @@ func TestParse(t *testing.T) {
 	}
 }
 
+func TestParseRefusesNumbersThatLoseDigits(t *testing.T) {
+	t.Parallel()
+	for name, body := range map[string]string{
+		"refuses the fraction that loses digits 1.0000000000000001":       `{"params":{"arguments":{"n":1.0000000000000001}}}`,
+		"refuses the fraction that loses digits 0.1000000000000000000001": `{"params":{"arguments":{"n":0.1000000000000000000001}}}`,
+		"refuses the fraction that loses digits 1.5000000000000001e0":     `{"params":{"arguments":{"n":1.5000000000000001e0}}}`,
+		"refuses a number that loses digits outside the arguments":        `{"params":{"_meta":{"id":9007199254740993}}}`,
+		"refuses a task ID that is a number":                              `{"method":"tasks/get","params":{"taskId":1}}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			if _, err := parse([]byte(body)); err == nil {
+				t.Error(body)
+			}
+		})
+	}
+}
+
 // Where the endpoint and the server could read two different entries, the message is
 // refused or read as the server reads it.
 func TestParseAgreesWithTheServer(t *testing.T) {

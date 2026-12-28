@@ -69,7 +69,8 @@ class EndpointTest {
 
     private static final String MCP_CALLERS =
             "{\"ada\":{\"team\":\"acme\",\"roles\":[],\"scopes\":[],\"mfa\":false},\"boss\":{\"team\":\"acme\",\"" +
-            "roles\":[\"owner\"],\"scopes\":[\"todos:delete\"],\"mfa\":true}}";
+            "roles\":[\"admin\",\"owner\"],\"scopes\":[\"todos:delete\"],\"mfa\":true},\"lead\":{\"team\":" +
+            "\"acme\",\"roles\":[\"owner\"],\"scopes\":[],\"mfa\":false}}";
 
     private static final String MCP_CASES =
             "[{\"name\":\"list without a token\",\"caller\":null,\"status\":200,\"body\":{\"jsonrpc\":\"2.0\",\"i" +
@@ -84,7 +85,9 @@ class EndpointTest {
             "}}},{\"name\":\"no role\",\"caller\":\"ada\",\"status\":403,\"body\":{\"jsonrpc\":\"2.0\",\"id\":1," +
             "\"method\":\"tools/call\",\"params\":{\"name\":\"admin\",\"arguments\":{}}}},{\"name\":\"role\",\"ca" +
             "ller\":\"boss\",\"status\":200,\"body\":{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"pa" +
-            "rams\":{\"name\":\"admin\",\"arguments\":{}}}},{\"name\":\"no scope\",\"caller\":\"ada\",\"status\":" +
+            "rams\":{\"name\":\"admin\",\"arguments\":{}}}},{\"name\":\"one of two roles\",\"caller\":\"lead\"," +
+            "\"status\":403,\"body\":{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{" +
+            "\"name\":\"admin\",\"arguments\":{}}}},{\"name\":\"no scope\",\"caller\":\"ada\",\"status\":" +
             "403,\"body\":{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"scoped\"" +
             ",\"arguments\":{}}},\"contains\":\"insufficient_scope\"},{\"name\":\"scope\",\"caller\":\"boss\",\"s" +
             "tatus\":200,\"body\":{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"" +
@@ -220,7 +223,7 @@ class EndpointTest {
             Map.of(), "clientInfo", Map.of("name", "c", "version", "1"));
 
     private static Server todos() {
-        var admin = ZitadelPolicy.ofRoles("admin");
+        var admin = ZitadelPolicy.ofRoles("admin", "owner");
         return new Server().tool("open", ZitadelPolicy.builder().isPublic(true).meta()).tool("plain", null)
                 .tool("admin", admin).tool("scoped", ZitadelPolicy.ofScopes("todos:delete"))
                 .tool("own_team", ZitadelPolicy.builder().team(new ZitadelTeamRule(null, "team_id")).meta())

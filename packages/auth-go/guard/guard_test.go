@@ -16,6 +16,7 @@ import (
 	"go.zitadel.com/auth/dialect"
 	"go.zitadel.com/auth/failure"
 	"go.zitadel.com/auth/guard"
+	"go.zitadel.com/auth/identifier"
 	"go.zitadel.com/auth/resource"
 	"go.zitadel.com/auth/session"
 	"go.zitadel.com/auth/testkit"
@@ -341,7 +342,7 @@ func TestTwoInstancesDoNotShareACaller(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	expect := guard.WithExpectation(dialect.ZitadelExpectation{})
+	expect := guard.WithExpectation(dialect.ZitadelExpectation{Issuer: "https://id.example.com", Audiences: []identifier.ZitadelAudience{"app"}})
 	first := guard.NewGuards(guard.ZitadelGuardParts{Verifier: accepting{ada}})
 	second := guard.NewGuards(guard.ZitadelGuardParts{Verifier: failing{err: failure.New(failure.CodeTokenInvalid)}})
 	firstReject, err := first.Reject(expect)

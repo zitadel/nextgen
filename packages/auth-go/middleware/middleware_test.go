@@ -66,6 +66,39 @@ func TestSessionMiddleware(t *testing.T) {
 	})
 }
 
+// A guard in front of the middleware approved the caller of the token.
+func TestAGuardedCallerStays(t *testing.T) {
+	t.Parallel()
+	t.Run("keeps the checked caller behind the session middleware", func(t *testing.T) {
+		t.Parallel()
+		secret, _ := credential.NewSecret("0123456789abcdef0123456789abcdef")
+		sealer, _ := credential.NewSealer([]credential.ZitadelSecret{secret})
+		source, err := session.NewCookie(sealer, config.ZitadelLifetime{Idle: time.Hour, Max: time.Hour}, time.Now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		cookies, _ := source.Save(t.Context(), testkit.NewFakeUser("ada").Session())
+		bob, err := testkit.NewFakeUser("bob").Session().Principal(dialect.NewV4())
+		if err != nil {
+			t.Fatal(err)
+		}
+		h := middleware.NewSessionMiddleware(session.NewSessions(source, nil, time.Now, nil), dialect.NewV4()).
+			Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				p, _ := guard.PrincipalFrom(r.Context())
+				_, _ = io.WriteString(w, string(p.ID()))
+			}))
+		r := httptest.NewRequest(http.MethodGet, "/", nil)
+		for _, c := range cookies {
+			r.AddCookie(c)
+		}
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r.WithContext(guard.Proceed(bob, nil).Context(r.Context())))
+		if w.Body.String() != "bob" {
+			t.Error(w.Body.String())
+		}
+	})
+}
+
 // failingRefresh answers each refresh with a server error.
 type failingRefresh struct{}
 

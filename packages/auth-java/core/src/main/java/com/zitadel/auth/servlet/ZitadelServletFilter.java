@@ -2,6 +2,7 @@ package com.zitadel.auth.servlet;
 
 import com.zitadel.auth.auth.ZitadelAuth;
 import com.zitadel.auth.dialect.ZitadelPrincipal;
+import com.zitadel.auth.guard.ZitadelGuardContext;
 import com.zitadel.auth.middleware.ZitadelRouteHandler;
 import com.zitadel.auth.middleware.ZitadelSessionMiddleware;
 import com.zitadel.auth.port.ZitadelHttpRequest;
@@ -77,9 +78,12 @@ public final class ZitadelServletFilter implements Filter {
             return;
         }
         // The guard filters behind this one take the context, so that the session is opened once.
-        request.setAttribute(CONTEXT, opened.context());
-        request.setAttribute(SESSION, opened.session());
-        request.setAttribute(PRINCIPAL, opened.principal());
+        // A guard in front of this filter approved a caller, which is never replaced.
+        if (!(request.getAttribute(CONTEXT) instanceof ZitadelGuardContext earlier && earlier.approved())) {
+            request.setAttribute(CONTEXT, opened.context());
+            request.setAttribute(SESSION, opened.session());
+            request.setAttribute(PRINCIPAL, opened.principal());
+        }
         if (!opened.cookies().isEmpty()) {
             opened.cookies().forEach(cookie -> response.addHeader("set-cookie", cookie));
             response.setHeader("cache-control", "private, no-store");

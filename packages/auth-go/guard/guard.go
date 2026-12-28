@@ -6,11 +6,13 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"reflect"
 	"slices"
 	"strings"
 
 	"go.zitadel.com/auth/dialect"
 	"go.zitadel.com/auth/failure"
+	"go.zitadel.com/auth/identifier"
 	"go.zitadel.com/auth/internal/binding"
 	"go.zitadel.com/auth/internal/requestctx"
 	"go.zitadel.com/auth/internal/wire"
@@ -198,12 +200,42 @@ func setCookie(w http.ResponseWriter, r *http.Request, c *http.Cookie) {
 // Context returns a context with the caller and the session of the result.
 func (r ZitadelGuardResult) Context(ctx context.Context) context.Context {
 	if p, ok := r.Principal(); ok {
-		ctx = requestctx.WithPrincipal(ctx, p)
+		ctx = requestctx.WithApproved(requestctx.WithPrincipal(ctx, p), p)
+		// A session of an earlier step is not that of a caller with a token.
+		if _, session := r.Session(); !session {
+			ctx = requestctx.WithSession(ctx, nil)
+		}
 	}
 	if s, ok := r.Session(); ok {
 		ctx = requestctx.WithSession(ctx, *s)
 	}
 	return ctx
+}
+
+// sameCaller reports whether every check of one caller gives the same answer for
+// the other.
+func sameCaller(one, other dialect.ZitadelPrincipal) bool {
+	return one.Kind() == other.Kind() && one.ID() == other.ID() && one.Team() == other.Team() &&
+		one.ClientID() == other.ClientID() && one.ACR() == other.ACR() && one.Actor() == other.Actor() &&
+		one.AuthTime().Equal(other.AuthTime()) && slices.Equal(one.AMR(), other.AMR()) &&
+		slices.Equal(one.Scopes(), other.Scopes()) && slices.Equal(sortedRoles(one), sortedRoles(other)) &&
+		reflect.DeepEqual(one.Claims(), other.Claims())
+}
+
+func sortedRoles(p dialect.ZitadelPrincipal) []identifier.ZitadelRole {
+	roles := p.Roles(p.Team())
+	slices.Sort(roles)
+	return roles
+}
+
+// chained refuses a guard that finds another caller than one before it on the
+// same request. Guards that run after each other are one chain.
+func chained(ctx context.Context, result ZitadelGuardResult) ZitadelGuardResult {
+	earlier, approved := requestctx.Approved(ctx).(dialect.ZitadelPrincipal)
+	if p, ok := result.Principal(); ok && approved && !sameCaller(earlier, p) {
+		return otherCaller(result)
+	}
+	return result
 }
 
 // PrincipalFrom returns the caller that a guard put into the context.
@@ -212,7 +244,7 @@ func PrincipalFrom(ctx context.Context) (dialect.ZitadelPrincipal, bool) {
 	return p, ok
 }
 
-// Middleware protects a handler with a guard.
+// Middleware protects a handler with a guard. Stacked guards approve one caller.
 func Middleware(g ZitadelGuard) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -223,7 +255,7 @@ func Middleware(g ZitadelGuard) func(http.Handler) http.Handler {
 			if l, ok := g.(ZitadelBodyLimiter); ok && r.Body != nil && l.BodyLimit() > 0 {
 				r.Body = http.MaxBytesReader(w, r.Body, l.BodyLimit())
 			}
-			result := g.Decide(r)
+			result := chained(r.Context(), g.Decide(r))
 			result.Write(w, r)
 			if result.Allowed() {
 				next.ServeHTTP(w, r.WithContext(result.Context(r.Context())))

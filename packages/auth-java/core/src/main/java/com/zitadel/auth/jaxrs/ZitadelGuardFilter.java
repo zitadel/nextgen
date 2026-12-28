@@ -38,7 +38,7 @@ public class ZitadelGuardFilter implements ContainerRequestFilter, ContainerResp
         ZitadelGuardContext guards = context.getProperty(ZitadelJaxRsFilter.CONTEXT) instanceof ZitadelGuardContext
                 shared ? shared : new ZitadelGuardContext();
         context.setProperty(ZitadelJaxRsFilter.CONTEXT, guards);
-        ZitadelGuardResult result = guard.decide(found, guards);
+        ZitadelGuardResult result = guards.approve(guard.decide(found, guards));
         ZitadelJaxRs.keep(context, guards.cookies(found),
                 result instanceof ZitadelProceed proceed ? proceed.headers() : java.util.Map.of());
         if (result instanceof ZitadelProceed proceed) {

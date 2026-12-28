@@ -93,6 +93,20 @@ func TestCoaz(t *testing.T) {
 			t.Error("the ID of the number", sent, engine.asked)
 		}
 	}
+	for _, id := range []string{"42", "-7", "9007199254740991"} {
+		t.Run("authorizes the whole number "+id, func(t *testing.T) {
+			if ask(call("refund", `"invoice":`+id), true, nil); len(engine.asked) != 1 || engine.asked[0].Resource.ID != id {
+				t.Error(engine.asked)
+			}
+		})
+	}
+	for _, id := range []string{"1.5", "1e-7", "9007199254740992", "1e21", "1e30"} {
+		t.Run("refuses the number "+id, func(t *testing.T) {
+			if _, out := ask(call("refund", `"invoice":`+id), true, nil); !strings.Contains(out, "-32602") || engine.asked != nil {
+				t.Error(out, engine.asked)
+			}
+		})
+	}
 	ask(`{"jsonrpc":"2.0","id":1,"method":"subscriptions/listen","params":{"notifications":{"toolsListChanged":true,"x":"$token.sub"}}}`, true, nil)
 	if got, _ := json.Marshal(engine.asked[0].Context["notifications"]); string(got) != `{"toolsListChanged":true,"x":"$token.sub"}` {
 		t.Error("the notifications of the question", string(got))

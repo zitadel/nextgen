@@ -52,6 +52,15 @@ type ZitadelGuardParts struct {
 	owner *byte
 }
 
+func init() {
+	bridge.GuardsOwner = func(guards any) any {
+		if g, ok := guards.(*ZitadelGuards); ok {
+			return g.parts.owner
+		}
+		return nil
+	}
+}
+
 type options struct {
 	callers   []dialect.ZitadelPrincipalKind
 	called    bool
@@ -416,7 +425,7 @@ type checkedCaller struct {
 	principal dialect.ZitadelPrincipal
 	session   *session.ZitadelUserSession
 	// owner is the instance whose guard checked the principal.
-	owner *byte
+	owner any
 	// passed are the guards that authenticated and passed, each with what it
 	// found.
 	passed []passedGuard
@@ -453,7 +462,7 @@ func same(a, b ZitadelGuard) bool {
 }
 
 // ownerOf is the instance that made the guard, or nil.
-func ownerOf(g ZitadelGuard) *byte {
+func ownerOf(g ZitadelGuard) any {
 	switch w := g.(type) {
 	case *ZitadelLoginGuard:
 		return w.parts.owner
@@ -468,13 +477,31 @@ func ownerOf(g ZitadelGuard) *byte {
 	case *ZitadelAllGuards:
 		return ownerOf(w.guards[0])
 	}
+	if bridge.ResourceOwner != nil {
+		return bridge.ResourceOwner(g)
+	}
 	return nil
 }
 
-// current decides with inner, which finds the caller of the request. A caller
-// that an earlier guard of All found is reused only by guards of the same
-// instance.
+// otherCaller answers a guard that found another caller than an earlier one.
+func otherCaller(result ZitadelGuardResult) ZitadelGuardResult {
+	return Refuse(http.StatusForbidden, failure.CodePermissionMissing).WithCookies(result.cookies...)
+}
+
+// current decides with inner, which finds the caller of the request. Inside All
+// it refuses a caller other than the one that All returns.
 func current(inner ZitadelGuard, r *http.Request) ZitadelGuardResult {
+	result := find(inner, r)
+	c, checked := r.Context().Value(checkedCallerKey{}).(checkedCaller)
+	if checked && !c.principal.IsZero() && result.Allowed() && !result.principal.IsZero() && !sameCaller(c.principal, result.principal) {
+		return otherCaller(result)
+	}
+	return result
+}
+
+// find gives the caller for current. A caller that an earlier guard of All found
+// is reused only by guards of the same instance.
+func find(inner ZitadelGuard, r *http.Request) ZitadelGuardResult {
 	c, checked := r.Context().Value(checkedCallerKey{}).(checkedCaller)
 	mine := checked && !c.principal.IsZero() && c.owner == ownerOf(inner)
 	// The guard that already passed in this All does not authenticate twice,
@@ -487,7 +514,7 @@ func current(inner ZitadelGuard, r *http.Request) ZitadelGuardResult {
 	switch g := inner.(type) {
 	case nil:
 		// Without an inner guard the caller comes from the request.
-		if mine {
+		if checked && !c.principal.IsZero() {
 			return Proceed(c.principal, c.session)
 		}
 		p, ok := PrincipalFrom(r.Context())
@@ -725,7 +752,9 @@ func (g *ZitadelAssuranceGuard) decide(r *http.Request) ZitadelGuardResult {
 // ZitadelAllGuards passes a request that every one of its guards passes.
 type ZitadelAllGuards struct{ guards []ZitadelGuard }
 
-// All passes a request that every guard passes. The first refusal wins.
+// All passes a request that every guard passes, all of them for one caller. The
+// first refusal wins, and a guard that finds another caller than an earlier one
+// refuses with 403.
 func All(guards ...ZitadelGuard) (*ZitadelAllGuards, error) {
 	if len(guards) == 0 || slices.Contains(guards, nil) {
 		return nil, fail.ConfigInvalid("guards")
@@ -743,6 +772,9 @@ func (a *ZitadelAllGuards) Decide(r *http.Request) ZitadelGuardResult {
 		result := g.Decide(r)
 		if !result.Allowed() {
 			return result.WithCookies(out.cookies...)
+		}
+		if !checked.principal.IsZero() && !result.principal.IsZero() && !sameCaller(checked.principal, result.principal) {
+			return otherCaller(result).WithCookies(out.cookies...)
 		}
 		if out.principal.IsZero() && !result.principal.IsZero() {
 			checked.owner = ownerOf(g)

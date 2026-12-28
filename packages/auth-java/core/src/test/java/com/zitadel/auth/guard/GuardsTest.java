@@ -38,6 +38,7 @@ import com.zitadel.auth.proof.ZitadelDPoPChecker;
 import com.zitadel.auth.proof.ZitadelDPoPSender;
 import com.zitadel.auth.proof.ZitadelProofChecker;
 import com.zitadel.auth.proof.ZitadelReplayGuard;
+import com.zitadel.auth.resource.ZitadelProtectedResource;
 import com.zitadel.auth.session.ZitadelSessions;
 import com.zitadel.auth.session.ZitadelUserSession;
 import com.zitadel.auth.session.ZitadelUserSessionSource;
@@ -282,7 +283,7 @@ class GuardsTest {
             var inner = passing("a", first);
             var all = new ZitadelAllGuards(inner, auth.guards().stepUp(mfa, inner),
                     auth.guards().stepUp(mfa, passing("b", second)));
-            assertEquals("a", caller(all.decide(get())));
+            assertEquals(403, status(all, get()));
             assertEquals(1, first.get());
             assertEquals(1, second.get());
         }
@@ -311,9 +312,9 @@ class GuardsTest {
         }
 
         @Test
-        void keepsTheFirstCallerOfAll() {
+        void refusesAGuardThatFindsAnotherCaller() {
             var all = new ZitadelAllGuards(passing("a", new AtomicInteger()), passing("b", new AtomicInteger()));
-            assertEquals("a", caller(all.decide(get())));
+            assertEquals(403, status(all, get()));
         }
 
         @ParameterizedTest
@@ -538,13 +539,78 @@ class GuardsTest {
     }
 
     @Nested
+    class AChainChecksTheCallerItReturns {
+        private final ZitadelAuth app = auth();
+        private final ZitadelAssurance mfa = new ZitadelAssurance(true, null, null);
+        private final ZitadelGuard resource = app.resource(ZitadelResourceUrl.of("https://app.example.com"),
+                new ZitadelProtectedResource.Options(List.of(ZitadelAudience.of("app")), null, null, null, null,
+                        null, null, false))
+                .guard();
+
+        private ZitadelHttpRequest mixed(ZitadelFakeUser stored, Map<String, Object> claims) {
+            Map<String, Object> token = new java.util.HashMap<>(
+                    Map.of("sub", "bob", "aud", "app", "amr", List.of("pwd")));
+            token.putAll(claims);
+            return signedIn(stored).withHeader("authorization", "Bearer " + issuer.sign(token));
+        }
+
+        private ZitadelFakeUser admin() {
+            return user().withRole("admin");
+        }
+
+        @Test
+        void refusesATokenWithoutTheRoleNextToTheSessionOfAnAdmin() {
+            var all = new ZitadelAllGuards(resource, app.guards().role(ADMIN));
+            assertEquals(403, status(all, mixed(admin(), Map.of())));
+        }
+
+        @Test
+        void refusesStepUpOnTheTokenCallerNextToAStrongerSession() {
+            var all = new ZitadelAllGuards(resource, app.guards().stepUp(mfa));
+            assertEquals(401, status(all, mixed(admin().withMfa(), Map.of())));
+        }
+
+        @Test
+        void refusesAnActorTokenNextToTheSessionOfACallerWithoutAnActor() {
+            var all = new ZitadelAllGuards(resource, app.guards().actor(List.of()));
+            assertEquals(403, status(all, mixed(admin(), Map.of("act", Map.of("sub", "eve")))));
+        }
+
+        @Test
+        void checksTheTokenCallerNextToAWeakerSession() {
+            var all = new ZitadelAllGuards(resource, app.guards().stepUp(mfa));
+            assertEquals("bob", caller(all.decide(mixed(admin(), Map.of("amr", List.of("mfa"))))));
+        }
+
+        @Test
+        void refusesAResourceGuardThatFindsAnotherCallerThanTheSession() {
+            var all = new ZitadelAllGuards(app.guards().login(), resource);
+            assertEquals(403, status(all, mixed(admin(), Map.of())));
+        }
+
+        @Test
+        void doesNotPassTheRoleOfAnotherInstanceOnTheTokenCaller() {
+            var all = new ZitadelAllGuards(resource, auth().guards().role(ADMIN));
+            assertEquals(403, status(all, mixed(admin(), Map.of())));
+        }
+
+        @Test
+        void refusesStackedGuardsThatFindDifferentCallers() {
+            var context = new ZitadelGuardContext();
+            var request = mixed(admin(), Map.of());
+            assertEquals(200, status(context.approve(resource.decide(request, context))));
+            assertEquals(403, status(context.approve(app.guards().role(ADMIN).decide(request, context))));
+        }
+    }
+
+    @Nested
     class AGuardReusesOnlyTheCallerOfItsOwnInstance {
         private final ZitadelAuth first = auth();
         private final ZitadelAuth second = otherInstance();
 
         private ZitadelAuth otherInstance() {
             return new ZitadelAuth(ZitadelAuthConfig.builder().issuer(issuer.issuer()).clientId("app")
-                    .redirectUrl("https://app.example.com/auth/callback").secrets("another-secret-of-35-bytes-long")
+                    .redirectUrl("https://app.example.com/auth/callback").secrets("another-secret-of-more-than-32-bytes")
                     .lifetime(3600, 86_400).build(),
                     ZitadelAuthOptions.builder().http(issuer).clock(clock).build());
         }

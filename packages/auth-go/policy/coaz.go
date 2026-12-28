@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"maps"
+	"math"
 	"net/http"
 	"reflect"
 	"regexp"
@@ -338,18 +339,22 @@ func (g *ZitadelMCPEndpoint) defaults(claims map[string]any, m message) ([]map[s
 	return nil, errNoMapping
 }
 
-// identifierText is a text or a number as the text of an ID. A number is
-// written as JavaScript writes it, so that 1.0 is "1" in every library.
+// identifierText is a text or a number as the text of an ID. A number must be a
+// whole number up to 2^53-1, which every reader of the message takes for the
+// same one, so that 1.0 is "1" in every library.
 func identifierText(value any) (string, bool) {
 	switch v := value.(type) {
 	case string:
 		return v, true
 	case json.Number:
 		f, err := v.Float64()
-		if err != nil {
+		if err != nil || !exact(v) {
 			return "", false
 		}
 		value = f
+	}
+	if f, ok := value.(float64); ok && (f != math.Trunc(f) || math.Abs(f) > 1<<53-1) {
+		return "", false
 	}
 	switch reflect.ValueOf(value).Kind() {
 	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
