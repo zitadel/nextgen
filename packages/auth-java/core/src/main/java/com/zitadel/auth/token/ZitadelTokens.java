@@ -191,7 +191,7 @@ public final class ZitadelTokens {
         try {
             parts.client().revoke(token);
         } finally {
-            revocations.tokens.add(token.reveal());
+            revocations.revoke(token.reveal());
             if (parts.sealer() != null) {
                 revocations.keys.forEach(
                         key -> ZitadelRevocations.forget(parts.services(), parts.sealer(), key, token.reveal()));

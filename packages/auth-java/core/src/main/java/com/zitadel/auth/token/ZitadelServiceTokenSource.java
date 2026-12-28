@@ -44,7 +44,7 @@ public final class ZitadelServiceTokenSource implements ZitadelTokenSource {
     @Override
     public synchronized ZitadelAccessToken token() {
         long now = services.clock().now().toEpochMilli();
-        if (held != null && until > now && !revocations.tokens.contains(held.reveal())) {
+        if (held != null && until > now && !revocations.has(held.reveal())) {
             return held;
         }
         String key = sealer == null ? null : "zitadel:token:" + Bytes.sha256Url(id.get());
@@ -56,7 +56,7 @@ public final class ZitadelServiceTokenSource implements ZitadelTokenSource {
         if (plain != null) {
             Map<String, Object> cached = Json.object(plain);
             long end = Instant.parse((String) cached.get("Expires")).toEpochMilli() - 30_000;
-            if (end > now && !revocations.tokens.contains((String) cached.get("Token"))) {
+            if (end > now && !revocations.has((String) cached.get("Token"))) {
                 held = ZitadelAccessToken.of((String) cached.get("Token"));
                 until = end;
                 return held;
@@ -69,7 +69,7 @@ public final class ZitadelServiceTokenSource implements ZitadelTokenSource {
         if (key != null && set.expiresAt() != null && life > 0) {
             services.cache().put(key, sealer.seal("service-token", Json.write(
                     Json.of("Token", held.reveal(), "Expires", set.expiresAt().toString()))), life);
-            if (revocations.tokens.contains(held.reveal())) {
+            if (revocations.has(held.reveal())) {
                 ZitadelRevocations.forget(services, sealer, key, held.reveal());
             }
         }

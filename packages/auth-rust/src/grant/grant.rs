@@ -15,7 +15,7 @@ use crate::telemetry::{self, Operation};
 use async_trait::async_trait;
 use bytes::Bytes;
 use serde_json::{Value, json};
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 use url::Url;
@@ -406,7 +406,8 @@ pub struct ZitadelTokenClient {
 /// The revoked tokens, and the cache entries of the service token sources.
 #[derive(Default)]
 pub(crate) struct Revocations {
-    tokens: Mutex<HashSet<String>>,
+    /// The digests of the last revoked tokens, the oldest first.
+    tokens: Mutex<VecDeque<[u8; 32]>>,
     entries: Mutex<HashMap<String, CacheEntry>>,
 }
 
@@ -419,9 +420,22 @@ struct CacheEntry {
 impl Revocations {
     pub(crate) const PURPOSE: &'static str = "service-token";
 
+    const REMEMBERED: usize = 10_000;
+
     pub(crate) fn has(&self, token: &str) -> bool {
+        let digest = crate::jose::sha256(token.as_bytes());
         let tokens = self.tokens.lock().unwrap_or_else(PoisonError::into_inner);
-        tokens.contains(token)
+        tokens.iter().any(|revoked| revoked[..] == digest[..])
+    }
+
+    fn remember(&self, token: &str) {
+        let mut digest = [0; 32];
+        digest.copy_from_slice(&crate::jose::sha256(token.as_bytes())[..]);
+        let mut tokens = self.tokens.lock().unwrap_or_else(PoisonError::into_inner);
+        if tokens.len() == Self::REMEMBERED {
+            tokens.pop_front();
+        }
+        tokens.push_back(digest);
     }
 
     pub(crate) fn watch(&self, key: &str, sealer: &ZitadelSealer, services: &ZitadelServices) {
@@ -433,10 +447,7 @@ impl Revocations {
     }
 
     async fn revoke(&self, token: &str) {
-        self.tokens
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .insert(token.to_owned());
+        self.remember(token);
         let entries: Vec<_> = self
             .entries
             .lock()
@@ -590,7 +601,7 @@ impl ZitadelTokenClient {
         answer
     }
 
-    async fn revoke_at_server(&self, token: &str) -> Result<()> {
+    pub(crate) async fn revoke_at_server(&self, token: &str) -> Result<()> {
         let metadata = self.discovery.metadata().await?;
         let endpoint = metadata
             .revocation_endpoint

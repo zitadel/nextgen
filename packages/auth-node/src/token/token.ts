@@ -37,7 +37,7 @@ export interface ZitadelTokenSource {
   readonly proof?: ZitadelProofSender | undefined;
 }
 
-// The revoked tokens and the cache keys of the sources of one ZitadelTokens.
+/** The revoked tokens and the cache keys of the sources of one ZitadelTokens. */
 interface Revocations {
   readonly tokens: Set<string>;
   readonly keys: Set<string>;
@@ -45,7 +45,7 @@ interface Revocations {
 
 const revocationsOf = new WeakMap<ZitadelServiceTokenSource, Revocations>();
 
-// Replaces the cache entry with one that reads as absent, if it holds the token.
+/** Replaces the cache entry with one that reads as absent, if it holds the token. */
 async function forget(
   services: ZitadelServices,
   sealer: ZitadelSealer,
@@ -453,6 +453,10 @@ export class ZitadelTokens {
     } finally {
       const revoked = token.reveal();
       this.#revocations.tokens.add(revoked);
+      const [oldest] = this.#revocations.tokens;
+      if (this.#revocations.tokens.size > 10_000 && oldest !== undefined) {
+        this.#revocations.tokens.delete(oldest);
+      }
       const sealer = this.#sealer;
       if (sealer !== undefined) {
         await Promise.allSettled(

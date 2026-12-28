@@ -15,3 +15,7 @@ A web application gets a token for a second API from the session.
 ```python
 session = auth.tokens.access_token_for(session, "https://payroll.example.com")
 ```
+
+## Revoke a token
+
+`auth.tokens.revoke(token)` cancels an access or refresh token (RFC 7009). The token sources give it no more, and the service token is removed from the cache.

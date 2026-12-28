@@ -293,6 +293,8 @@ def test_ARevokedTokenLeavesTheSourceAndTheCache() -> None:
     auth = create()
     source = auth.tokens.service()
     first = source.token()
+    auth.tokens.revoke(ZitadelAccessToken("other"))
+    assert create().tokens.service().token().reveal() == "at-1"
     auth.tokens.revoke(first)
     assert create().tokens.service().token().reveal() == "at-2"
     assert source.token().reveal() != "at-1"

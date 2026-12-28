@@ -471,6 +471,8 @@ describe("a revoked service token", () => {
     const source = auth.tokens.service();
     const first = await source.token();
 
+    await auth.tokens.revoke(ZitadelAccessToken.from("other"));
+    expect((await create().tokens.service().token()).reveal()).toBe("at-1");
     await auth.tokens.revoke(first);
 
     expect((await create().tokens.service().token()).reveal()).toBe("at-2");

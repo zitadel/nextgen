@@ -415,6 +415,8 @@ private struct Hooked {
         let source = auth.tokens.service()
         setup.answers("at-1")
         let first = try await source.token()
+        try await auth.tokens.revoke(try ZitadelAccessToken("other"))
+        #expect(try await setup.auth().tokens.service().token().reveal() == "at-1")
         try await auth.tokens.revoke(first)
         setup.answers("at-2")
         #expect(try await setup.auth().tokens.service().token().reveal() == "at-2")

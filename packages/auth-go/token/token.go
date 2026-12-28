@@ -79,8 +79,10 @@ type ZitadelTokens struct {
 	parts ZitadelTokensParts
 	// services holds the sources of the application, one for each key.
 	services sync.Map
-	// revoked holds the revoked tokens, so that no source gives one again.
-	revoked sync.Map
+	// mu guards revoked and oldest, the digests of the last revoked tokens.
+	mu      sync.Mutex
+	revoked map[[sha256.Size]byte]struct{}
+	oldest  [][sha256.Size]byte
 	// keys holds the cache keys of the sources.
 	keys sync.Map
 }
@@ -221,8 +223,31 @@ func (t *ZitadelTokens) Assertion(subject identifier.ZitadelUserID, signer jose.
 }
 
 func (t *ZitadelTokens) isRevoked(token string) bool {
-	_, found := t.revoked.Load(token)
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	_, found := t.revoked[sha256.Sum256([]byte(token))]
 	return found
+}
+
+// maxRevoked is how many revoked tokens are remembered.
+const maxRevoked = 10_000
+
+func (t *ZitadelTokens) remember(token string) {
+	sum := sha256.Sum256([]byte(token))
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if _, found := t.revoked[sum]; found {
+		return
+	}
+	if t.revoked == nil {
+		t.revoked = map[[sha256.Size]byte]struct{}{}
+	}
+	if len(t.oldest) == maxRevoked {
+		delete(t.revoked, t.oldest[0])
+		t.oldest = t.oldest[1:]
+	}
+	t.revoked[sum] = struct{}{}
+	t.oldest = append(t.oldest, sum)
 }
 
 // forget replaces the cache entry of the key with one that reads as absent, if
@@ -252,7 +277,7 @@ func (t *ZitadelTokens) forget(ctx context.Context, key, token string) {
 func (t *ZitadelTokens) Revoke(ctx context.Context, token interface{ Reveal() string }) error {
 	defer func() {
 		revoked := token.Reveal()
-		t.revoked.Store(revoked, struct{}{})
+		t.remember(revoked)
 		t.keys.Range(func(key, _ any) bool {
 			t.forget(context.WithoutCancel(ctx), key.(string), revoked)
 			return true

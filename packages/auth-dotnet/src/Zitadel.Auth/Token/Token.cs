@@ -16,8 +16,27 @@ public interface IZitadelTokenSource
 /// <summary>The revoked tokens and the cache keys of the sources of one <see cref="ZitadelTokens"/>.</summary>
 internal sealed class ZitadelRevocations
 {
-    public ConcurrentDictionary<string, byte> Tokens { get; } = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _digests = new(StringComparer.Ordinal);
+    private readonly Queue<string> _oldest = new();
     public ConcurrentDictionary<string, byte> Keys { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>Remembers the digest of the token, for the last 10,000 of them.</summary>
+    public void Revoke(string token)
+    {
+        var digest = Crypto.Sha256(token);
+        lock (_digests)
+        {
+            if (!_digests.Add(digest)) return;
+            _oldest.Enqueue(digest);
+            if (_oldest.Count > 10_000) _digests.Remove(_oldest.Dequeue());
+        }
+    }
+
+    public bool Has(string token)
+    {
+        var digest = Crypto.Sha256(token);
+        lock (_digests) return _digests.Contains(digest);
+    }
 
     /// <summary>Replaces the cache entry with one that reads as absent, if it holds the token. A failing cache is ignored.</summary>
     public static async Task ForgetAsync(ZitadelServices services, ZitadelSealer sealer, string key, string token)
@@ -71,11 +90,11 @@ public sealed class ZitadelServiceTokenSource : IZitadelTokenSource
     public async ValueTask<ZitadelAccessToken> TokenAsync(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (_held is { } held && held.Until > _services.Clock.Now() && !Revocations.Tokens.ContainsKey(held.Token.Reveal())) return held.Token;
+        if (_held is { } held && held.Until > _services.Clock.Now() && !Revocations.Has(held.Token.Reveal())) return held.Token;
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            if (_held is { } other && other.Until > _services.Clock.Now() && !Revocations.Tokens.ContainsKey(other.Token.Reveal())) return other.Token;
+            if (_held is { } other && other.Until > _services.Clock.Now() && !Revocations.Has(other.Token.Reveal())) return other.Token;
             var key = $"zitadel:token:{Crypto.Sha256(_id())}";
             var now = _services.Clock.Now();
             if (_sealer is not null) Revocations.Keys.TryAdd(key, 0);
@@ -85,7 +104,7 @@ public sealed class ZitadelServiceTokenSource : IZitadelTokenSource
                 using var document = JsonDocument.Parse(plain);
                 var cached = new ZitadelClaims(document.RootElement);
                 var end = DateTimeOffset.Parse(cached.String("Expires")!, System.Globalization.CultureInfo.InvariantCulture).AddSeconds(-30);
-                if (end > now && !Revocations.Tokens.ContainsKey(cached.String("Token")!))
+                if (end > now && !Revocations.Has(cached.String("Token")!))
                 {
                     _held = new(ZitadelAccessToken.From(cached.String("Token")!), end);
                     return _held.Token;
@@ -103,7 +122,7 @@ public sealed class ZitadelServiceTokenSource : IZitadelTokenSource
                     ["Expires"] = expires.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", System.Globalization.CultureInfo.InvariantCulture),
                 };
                 await _services.Cache.PutAsync(key, _sealer.Seal("service-token", value.ToJsonString()), TimeSpan.FromSeconds(life), cancellationToken).ConfigureAwait(false);
-                if (Revocations.Tokens.ContainsKey(set.AccessToken.Reveal()))
+                if (Revocations.Has(set.AccessToken.Reveal()))
                     await ZitadelRevocations.ForgetAsync(_services, _sealer, key, set.AccessToken.Reveal()).ConfigureAwait(false);
             }
             return set.AccessToken;
@@ -242,7 +261,7 @@ public sealed class ZitadelTokens
         finally
         {
             var revoked = token.Reveal();
-            _revocations.Tokens.TryAdd(revoked, 0);
+            _revocations.Revoke(revoked);
             if (_sealer is not null)
                 foreach (var key in _revocations.Keys.Keys)
                     await ZitadelRevocations.ForgetAsync(_services, _sealer, key, revoked).ConfigureAwait(false);

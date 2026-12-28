@@ -44,8 +44,19 @@ class _Revocations:
     """The revoked tokens and the cache keys of the sources of one ``ZitadelTokens``."""
 
     def __init__(self) -> None:
-        self.tokens: set[str] = set()
+        self._tokens: dict[bytes, None] = {}
+        self._lock = threading.Lock()
         self.keys: set[str] = set()
+
+    def revoke(self, token: str) -> None:
+        """Remember the digest of the token, for the last 10,000 of them."""
+        with self._lock:
+            self._tokens[hashlib.sha256(token.encode()).digest()] = None
+            if len(self._tokens) > 10_000:
+                del self._tokens[next(iter(self._tokens))]
+
+    def has(self, token: str) -> bool:
+        return hashlib.sha256(token.encode()).digest() in self._tokens
 
 
 def _forget(services: ZitadelServices, sealer: ZitadelSealer, key: str, token: str) -> None:
@@ -101,7 +112,7 @@ class ZitadelServiceTokenSource:
             if (
                 self._held is not None
                 and self._held[1] > self._services.clock.now()
-                and self._held[0].reveal() not in self._revocations.tokens
+                and not self._revocations.has(self._held[0].reveal())
             ):
                 return self._held[0]
             return self._fetch()
@@ -118,7 +129,7 @@ class ZitadelServiceTokenSource:
         if plain is not None:
             cached = parse_json(plain)
             until = parse_time(cached["Expires"]) - 30
-            if until > now and cached["Token"] not in self._revocations.tokens:
+            if until > now and not self._revocations.has(cached["Token"]):
                 self._held = (ZitadelAccessToken(cached["Token"]), until)
                 return self._held[0]
         tokens = self._client.request(self._grant)
@@ -131,7 +142,7 @@ class ZitadelServiceTokenSource:
                 "Expires": format_time(tokens.expires_at),
             }
             self._services.cache.put(key, sealer.seal("service-token", to_json(value)), life)
-            if value["Token"] in self._revocations.tokens:
+            if self._revocations.has(value["Token"]):
                 _forget(self._services, sealer, key, value["Token"])
         return tokens.access_token
 
@@ -322,7 +333,7 @@ class ZitadelTokens:
             self._client.revoke(token)
         finally:
             revoked = token.reveal()
-            self._revocations.tokens.add(revoked)
+            self._revocations.revoke(revoked)
             if self._sealer is not None:
                 for key in self._revocations.keys.copy():
                     _forget(self._services, self._sealer, key, revoked)

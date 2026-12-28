@@ -48,6 +48,9 @@ final class Revocations
     public function revoke(#[\SensitiveParameter] string $token): void
     {
         $this->tokens[hash('sha256', $token)] = true;
+        if (count($this->tokens) > 10_000) {
+            unset($this->tokens[array_key_first($this->tokens)]);
+        }
         foreach ($this->entries as [$cache, $sealer, $key]) {
             self::forget($cache, $sealer, $key, $token);
         }

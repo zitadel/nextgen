@@ -787,13 +787,16 @@ mod a_revoked_service_token {
         world.answers("a");
         source.token().await.unwrap();
         world.transport.answer(200, &json!({}));
-
+        client.revoke("other").await.unwrap();
+        let (second, _) = super::client(&world.services);
+        assert_eq!(world.source(&second).token().await.unwrap().reveal(), "a");
+        world.transport.answer(200, &json!({}));
         client.revoke("a").await.unwrap();
 
         world.answers("b");
+        let (third, _) = super::client(&world.services);
+        assert_eq!(world.source(&third).token().await.unwrap().reveal(), "b");
         assert_eq!(source.token().await.unwrap().reveal(), "b");
-        let other = world.source(&client);
-        assert_eq!(other.token().await.unwrap().reveal(), "b");
     }
 
     #[tokio::test]

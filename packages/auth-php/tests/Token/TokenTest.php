@@ -32,6 +32,7 @@ use Zitadel\Auth\Login\ZitadelLoginStartOptions;
 use Zitadel\Auth\Port\ZitadelHttp;
 use Zitadel\Auth\Proof\ZitadelProofSenderInterface;
 use Zitadel\Auth\Session\ZitadelUserSession;
+use Zitadel\Auth\Testkit\ZitadelFixedClock;
 use Zitadel\Auth\Testkit\ZitadelScriptedTransport;
 use Zitadel\Auth\Tests\AuthTestCase;
 use Zitadel\Auth\Tests\DpopKeys;
@@ -467,9 +468,9 @@ final class TokenTest extends AuthTestCase
         return new HookedCache($this->cache);
     }
 
-    private function authWith(HookedCache $cache): ZitadelAuth
+    private function authWith(HookedCache $cache, ?ZitadelFixedClock $clock = null): ZitadelAuth
     {
-        return new ZitadelAuth($this->config(), $this->http(), $cache, new ZitadelAuthOptions(clock: $this->clock));
+        return new ZitadelAuth($this->config(), $this->http(), $cache, new ZitadelAuthOptions(clock: $clock ?? $this->clock));
     }
 
     private function answers(string $token): void
@@ -484,9 +485,11 @@ final class TokenTest extends AuthTestCase
         $source = $auth->serviceTokens();
         $this->answers('at-1');
         $first = $source->token();
+        $auth->tokens->revoke(new ZitadelAccessToken('other'));
+        self::assertSame('at-1', $this->authWith($cache, clone $this->clock)->serviceTokens()->token()->reveal());
         $auth->tokens->revoke($first);
         $this->answers('at-2');
-        self::assertSame('at-2', $this->authWith($cache)->serviceTokens()->token()->reveal());
+        self::assertSame('at-2', $this->authWith($cache, clone $this->clock)->serviceTokens()->token()->reveal());
         self::assertSame('at-2', $source->token()->reveal());
     }
 

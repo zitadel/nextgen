@@ -10,17 +10,24 @@ public protocol ZitadelTokenSource: Sendable {
 /// The revoked tokens and the cache keys of the sources of one `ZitadelTokens`.
 final class ZitadelRevocations: @unchecked Sendable {
     private let lock = NSLock()
-    private var tokens: Set<String> = []
+    private var digests: Set<String> = []
+    private var oldest: [String] = []
     private var keys: Set<String> = []
 
+    /// Remembers the digest of the token, for the last 10,000 of them, and gives the watched keys.
     func revoke(_ token: String) -> [String] {
-        lock.withLock {
-            tokens.insert(token)
+        let digest = sha256URL(token)
+        return lock.withLock {
+            if digests.insert(digest).inserted { oldest.append(digest) }
+            if oldest.count > 10_000 { digests.remove(oldest.removeFirst()) }
             return Array(keys)
         }
     }
 
-    func has(_ token: String) -> Bool { lock.withLock { tokens.contains(token) } }
+    func has(_ token: String) -> Bool {
+        let digest = sha256URL(token)
+        return lock.withLock { digests.contains(digest) }
+    }
 
     func watch(_ key: String) { lock.withLock { _ = keys.insert(key) } }
 

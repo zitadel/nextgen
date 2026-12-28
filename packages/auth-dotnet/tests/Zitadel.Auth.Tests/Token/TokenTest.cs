@@ -447,6 +447,8 @@ public class TokenTest
         var auth = create();
         var source = auth.Tokens.Service();
         var first = await source.TokenAsync();
+        await auth.Tokens.RevokeAsync(ZitadelAccessToken.From("other"));
+        Assert.Equal("at-1", (await create().Tokens.Service().TokenAsync()).Reveal());
         await auth.Tokens.RevokeAsync(first);
         Assert.Equal("at-2", (await create().Tokens.Service().TokenAsync()).Reveal());
         Assert.NotEqual("at-1", (await source.TokenAsync()).Reveal());

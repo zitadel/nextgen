@@ -26,3 +26,7 @@ A web application gets a token for a second API from the session.
 s, _ := session.From(r.Context())
 s, err := a.Tokens().AccessTokenFor(r.Context(), s, "https://payroll.example.com")
 ```
+
+## Revoke a token
+
+`a.Tokens().Revoke(ctx, token)` cancels an access or refresh token (RFC 7009). The token sources give it no more, and the service token is removed from the cache.

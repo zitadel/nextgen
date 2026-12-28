@@ -227,7 +227,7 @@ impl ZitadelLogout {
             let access = Some(set.access_token.reveal());
             for token in refresh.into_iter().chain(access).filter(|t| !t.is_empty()) {
                 // The local session ends also when the server cannot be told.
-                if let Err(error) = parts.client.revoke(token).await {
+                if let Err(error) = parts.client.revoke_at_server(token).await {
                     tracing::warn!(code = %error.code(), "a token was not revoked");
                 }
             }

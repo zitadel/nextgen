@@ -111,3 +111,7 @@ function signingClient(
     return new ZitadelAuthorizedClient($inner, $source, ['https://api.example.com'], $proof);
 }
 ```
+
+## Revoke a token
+
+`$auth->tokens->revoke($token)` cancels an access or refresh token (RFC 7009). The token sources give it no more, and the service token is removed from the cache.

@@ -499,6 +499,10 @@ func TestARevokedTokenLeavesTheSourceAndTheCache(t *testing.T) {
 	a, _ := hooked(t)
 	s := service(t, a.tokens)
 	first := get(t, s)
+	revoke(t, a.tokens, "other")
+	if get(t, service(t, token.NewTokens(a.parts))) != first {
+		t.Fatal("another token was removed")
+	}
 	revoke(t, a.tokens, first)
 	if get(t, service(t, token.NewTokens(a.parts))) == first {
 		t.Fatal("the cache still gives the token")

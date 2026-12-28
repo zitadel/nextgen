@@ -288,6 +288,8 @@ class TokenTest {
         var source = tokens.service();
         answering("at-1");
         var first = source.token();
+        tokens.revoke(ZitadelAccessToken.of("other"));
+        assertEquals("at-1", hooked().tokens().service().token().reveal());
         tokens.revoke(first);
         answering("at-2");
         assertEquals("at-2", hooked().tokens().service().token().reveal());
