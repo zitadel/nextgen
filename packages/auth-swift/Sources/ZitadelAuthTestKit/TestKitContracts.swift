@@ -39,7 +39,9 @@ private func withCookies(_ cookies: [String]) -> ZitadelHttpRequest {
     return ZitadelHttpRequest(method: "GET", url: "https://app.example.com/", headers: headers)
 }
 
-private func verifies(_ algorithm: any ZitadelAlgorithm, _ key: ZitadelPublicKey, _ data: Data, _ signature: Data) throws {
+private func verifies(_ algorithm: any ZitadelAlgorithm, _ key: ZitadelPublicKey, _ data: Data, _ signature: Data)
+    throws
+{
     try check(!algorithm.name.isEmpty && algorithm.name != "none", "the name")
     try check(algorithm.verify(key, data, signature), "a valid signature is refused")
     var changed = [UInt8](signature)
@@ -49,13 +51,17 @@ private func verifies(_ algorithm: any ZitadelAlgorithm, _ key: ZitadelPublicKey
     try check(!algorithm.verify(key, data, Data()), "an empty signature passes")
 }
 
-public func zitadelAlgorithmContract(_ algorithm: any ZitadelAlgorithm, key: ZitadelPublicKey, data: Data, signature: Data) -> [ZitadelContractCase] {
+public func zitadelAlgorithmContract(
+    _ algorithm: any ZitadelAlgorithm, key: ZitadelPublicKey, data: Data, signature: Data
+) -> [ZitadelContractCase] {
     one("accepts only the signature of the data") {
         try verifies(algorithm, key, data, signature)
     }
 }
 
-public func zitadelSignerContract(_ create: @escaping @Sendable () async throws -> any ZitadelSigner) -> [ZitadelContractCase] {
+public func zitadelSignerContract(_ create: @escaping @Sendable () async throws -> any ZitadelSigner)
+    -> [ZitadelContractCase]
+{
     one("signs what its public key verifies") {
         let signer = try await create()
         let data = Data("header.payload".utf8)
@@ -68,7 +74,9 @@ public func zitadelSignerContract(_ create: @escaping @Sendable () async throws 
     }
 }
 
-public func zitadelDecrypterContract(_ create: @escaping @Sendable () async throws -> any ZitadelDecrypter, jwe: String, plaintext: String) -> [ZitadelContractCase] {
+public func zitadelDecrypterContract(
+    _ create: @escaping @Sendable () async throws -> any ZitadelDecrypter, jwe: String, plaintext: String
+) -> [ZitadelContractCase] {
     one("opens its token and no changed one") {
         let decrypter = try await create()
         try check(try await decrypter.decrypt(jwe) == plaintext, "another text")
@@ -81,7 +89,9 @@ public func zitadelDecrypterContract(_ create: @escaping @Sendable () async thro
     }
 }
 
-public func zitadelCredentialContract(_ create: @escaping @Sendable () async throws -> any ZitadelCredential) -> [ZitadelContractCase] {
+public func zitadelCredentialContract(_ create: @escaping @Sendable () async throws -> any ZitadelCredential)
+    -> [ZitadelContractCase]
+{
     one("adds its proof and keeps the request") {
         let credential = try await create()
         let url = "https://id.example.com/oauth/v2/token"
@@ -93,19 +103,26 @@ public func zitadelCredentialContract(_ create: @escaping @Sendable () async thr
     }
 }
 
-public func zitadelProofSenderContract(_ create: @escaping @Sendable () async throws -> any ZitadelProofSender) -> [ZitadelContractCase] {
+public func zitadelProofSenderContract(_ create: @escaping @Sendable () async throws -> any ZitadelProofSender)
+    -> [ZitadelContractCase]
+{
     one("adds a proof and keeps the request") {
         let sender = try await create()
         let url = "https://api.example.com/orders?page=1"
         let request = ZitadelHttpRequest(method: "POST", url: url, body: Data("{\"a\":1}".utf8))
         let out = try await sender.prove(request, token: try ZitadelAccessToken("access"), nonce: "nonce")
         try check(out.method == "POST" && out.url == url, "the request is changed")
-        try check(out.headers.values("authorization") + out.headers.values("dpop") + out.headers.values("signature") != [], "no proof is added")
+        try check(
+            out.headers.values("authorization") + out.headers.values("dpop") + out.headers.values("signature") != [],
+            "no proof is added")
         try check(out.body == request.body, "the body is lost")
     }
 }
 
-public func zitadelProofCheckerContract(_ create: @escaping @Sendable () async throws -> any ZitadelProofChecker, claims: ZitadelClaims, proven: @escaping @Sendable () async throws -> ZitadelHttpRequest) -> [ZitadelContractCase] {
+public func zitadelProofCheckerContract(
+    _ create: @escaping @Sendable () async throws -> any ZitadelProofChecker, claims: ZitadelClaims,
+    proven: @escaping @Sendable () async throws -> ZitadelHttpRequest
+) -> [ZitadelContractCase] {
     one("accepts only a valid proof") {
         let checker = try await create()
         _ = try await checker.check(try await proven(), claims: claims)
@@ -118,7 +135,9 @@ public func zitadelProofCheckerContract(_ create: @escaping @Sendable () async t
     }
 }
 
-public func zitadelAuthorizeStepContract(_ create: @escaping @Sendable () async throws -> any ZitadelAuthorizeStep) -> [ZitadelContractCase] {
+public func zitadelAuthorizeStepContract(_ create: @escaping @Sendable () async throws -> any ZitadelAuthorizeStep)
+    -> [ZitadelContractCase]
+{
     one("accepts its own answer and keeps parameters") {
         let step = try await create()
         let out = try await step.prepare(ZitadelAuthorizeRequest(params: [("client_id", "app")]))
@@ -130,7 +149,9 @@ public func zitadelAuthorizeStepContract(_ create: @escaping @Sendable () async 
     }
 }
 
-public func zitadelGrantContract(_ create: @escaping @Sendable () async throws -> any ZitadelGrant) -> [ZitadelContractCase] {
+public func zitadelGrantContract(_ create: @escaping @Sendable () async throws -> any ZitadelGrant)
+    -> [ZitadelContractCase]
+{
     one("names its grant type and no client") {
         let grant = try await create()
         for _ in 0..<2 {
@@ -143,14 +164,18 @@ public func zitadelGrantContract(_ create: @escaping @Sendable () async throws -
     }
 }
 
-public func zitadelTokenSourceContract(_ create: @escaping @Sendable () async throws -> any ZitadelTokenSource) -> [ZitadelContractCase] {
+public func zitadelTokenSourceContract(_ create: @escaping @Sendable () async throws -> any ZitadelTokenSource)
+    -> [ZitadelContractCase]
+{
     one("gives a token each time") {
         let source = try await create()
         for _ in 0..<2 { try check(!(try await source.token().reveal()).isEmpty, "no token") }
     }
 }
 
-public func zitadelLoginHookContract(_ create: @escaping @Sendable () async throws -> any ZitadelLoginHook) -> [ZitadelContractCase] {
+public func zitadelLoginHookContract(_ create: @escaping @Sendable () async throws -> any ZitadelLoginHook)
+    -> [ZitadelContractCase]
+{
     one("keeps the user or refuses with a code") {
         let hook = try await create()
         let session = try zitadelFakeUserSession()
@@ -161,7 +186,9 @@ public func zitadelLoginHookContract(_ create: @escaping @Sendable () async thro
     }
 }
 
-public func zitadelUserSessionSourceContract(_ create: @escaping @Sendable () async throws -> any ZitadelUserSessionSource) -> [ZitadelContractCase] {
+public func zitadelUserSessionSourceContract(
+    _ create: @escaping @Sendable () async throws -> any ZitadelUserSessionSource
+) -> [ZitadelContractCase] {
     one("saves, loads and ends a session") {
         let source = try await create()
         try check(try await source.load(withCookies([])) == nil, "a session without a cookie")
@@ -188,7 +215,9 @@ private func record(_ id: String, user: ZitadelUserId? = nil) throws -> ZitadelU
         expiresAt: Date().addingTimeInterval(3600))
 }
 
-public func zitadelUserSessionStoreContract(_ create: @escaping @Sendable () async throws -> any ZitadelUserSessionStore) -> [ZitadelContractCase] {
+public func zitadelUserSessionStoreContract(
+    _ create: @escaping @Sendable () async throws -> any ZitadelUserSessionStore
+) -> [ZitadelContractCase] {
     one("never brings a deleted session back") {
         let store = try await create()
         var first = try record("one")
@@ -207,7 +236,9 @@ public func zitadelUserSessionStoreContract(_ create: @escaping @Sendable () asy
     }
 }
 
-public func zitadelSessionIndexContract(_ create: @escaping @Sendable () async throws -> any ZitadelUserSessionStore & ZitadelSessionIndex) -> [ZitadelContractCase] {
+public func zitadelSessionIndexContract(
+    _ create: @escaping @Sendable () async throws -> any ZitadelUserSessionStore & ZitadelSessionIndex
+) -> [ZitadelContractCase] {
     one("deletes by server session and by user") {
         let store = try await create()
         let first = try record("one")
@@ -227,7 +258,9 @@ public func zitadelSessionIndexContract(_ create: @escaping @Sendable () async t
     }
 }
 
-public func zitadelLogoutReceiverContract(_ create: @escaping @Sendable () async throws -> any ZitadelLogoutReceiver) -> [ZitadelContractCase] {
+public func zitadelLogoutReceiverContract(_ create: @escaping @Sendable () async throws -> any ZitadelLogoutReceiver)
+    -> [ZitadelContractCase]
+{
     one("refuses what is not a logout message") {
         let receiver = try await create()
         let url = "https://app.example.com/auth/backchannel-logout"
@@ -241,20 +274,27 @@ public func zitadelLogoutReceiverContract(_ create: @escaping @Sendable () async
     }
 }
 
-public func zitadelTokenVerifierContract(_ create: @escaping @Sendable () async throws -> any ZitadelTokenVerifier, valid: ZitadelAccessToken, expecting want: ZitadelExpectation) -> [ZitadelContractCase] {
+public func zitadelTokenVerifierContract(
+    _ create: @escaping @Sendable () async throws -> any ZitadelTokenVerifier, valid: ZitadelAccessToken,
+    expecting want: ZitadelExpectation
+) -> [ZitadelContractCase] {
     one("accepts a token for its audience only") {
         let verifier = try await create()
         _ = try await verifier.verify(valid, expecting: want)
         var other = want
         other.audiences = [try ZitadelAudience("https://another.example.com")]
         let wrong = other
-        try check(await refused { _ = try await verifier.verify(valid, expecting: wrong) } != nil, "a token for another audience passes")
+        try check(
+            await refused { _ = try await verifier.verify(valid, expecting: wrong) } != nil,
+            "a token for another audience passes")
         let code = await refused { _ = try await verifier.verify(try ZitadelAccessToken("nonsense"), expecting: want) }
         try check(code != nil && code != "", "nonsense passes or fails without a code")
     }
 }
 
-public func zitadelDeciderContract(_ create: @escaping @Sendable () async throws -> any ZitadelDecider, questions: [ZitadelQuestion]) -> [ZitadelContractCase] {
+public func zitadelDeciderContract(
+    _ create: @escaping @Sendable () async throws -> any ZitadelDecider, questions: [ZitadelQuestion]
+) -> [ZitadelContractCase] {
     one("answers each question the same way each time") {
         let decider = try await create()
         try check(try await decider.decide([]).isEmpty, "an answer without a question")
@@ -264,7 +304,9 @@ public func zitadelDeciderContract(_ create: @escaping @Sendable () async throws
     }
 }
 
-public func zitadelGuardContract(_ create: @escaping @Sendable () async throws -> any ZitadelGuardInterface) -> [ZitadelContractCase] {
+public func zitadelGuardContract(_ create: @escaping @Sendable () async throws -> any ZitadelGuardInterface)
+    -> [ZitadelContractCase]
+{
     one("lets no request pass without a caller") {
         let guardian = try await create()
         for method in ["GET", "POST"] {
@@ -276,18 +318,25 @@ public func zitadelGuardContract(_ create: @escaping @Sendable () async throws -
     }
 }
 
-public func zitadelDialectContract(_ create: @escaping @Sendable () async throws -> any ZitadelDialect) -> [ZitadelContractCase] {
+public func zitadelDialectContract(_ create: @escaping @Sendable () async throws -> any ZitadelDialect)
+    -> [ZitadelContractCase]
+{
     one("reads the caller of the claims") {
         let dialect = try await create()
         let token = try ZitadelAccessToken("t")
         let principal = try dialect.principal(ZitadelJSONObject([("sub", "ada")]), token: token)
         try check(principal.id.value == "ada", "another caller")
-        try check(await refused { _ = try dialect.principal(ZitadelClaims(), token: token) } != nil, "claims without sub give a caller")
-        try check(!dialect.scopes(team: nil, idpHint: nil, projects: []).contains { $0.value.isEmpty }, "an empty scope")
+        try check(
+            await refused { _ = try dialect.principal(ZitadelClaims(), token: token) } != nil,
+            "claims without sub give a caller")
+        try check(
+            !dialect.scopes(team: nil, idpHint: nil, projects: []).contains { $0.value.isEmpty }, "an empty scope")
     }
 }
 
-public func zitadelClockContract(_ create: @escaping @Sendable () async throws -> any ZitadelClock) -> [ZitadelContractCase] {
+public func zitadelClockContract(_ create: @escaping @Sendable () async throws -> any ZitadelClock)
+    -> [ZitadelContractCase]
+{
     one("never goes back") {
         let clock = try await create()
         let first = clock.now()
@@ -296,7 +345,9 @@ public func zitadelClockContract(_ create: @escaping @Sendable () async throws -
     }
 }
 
-public func zitadelCacheContract(_ create: @escaping @Sendable () async throws -> any ZitadelCache) -> [ZitadelContractCase] {
+public func zitadelCacheContract(_ create: @escaping @Sendable () async throws -> any ZitadelCache)
+    -> [ZitadelContractCase]
+{
     [
         ZitadelContractCase(name: "does not find a missing key") {
             try check(try await create().get(unique("missing")) == nil, "a missing key")
@@ -337,7 +388,9 @@ private actor Running {
     }
 }
 
-public func zitadelLockerContract(_ create: @escaping @Sendable () async throws -> any ZitadelLocker) -> [ZitadelContractCase] {
+public func zitadelLockerContract(_ create: @escaping @Sendable () async throws -> any ZitadelLocker)
+    -> [ZitadelContractCase]
+{
     [
         ZitadelContractCase(name: "runs every job and never two at once") {
             let locker = try await create()
@@ -370,7 +423,9 @@ public func zitadelLockerContract(_ create: @escaping @Sendable () async throws 
     ]
 }
 
-public func zitadelTokenStoreContract(_ create: @escaping @Sendable () async throws -> any ZitadelTokenStore) -> [ZitadelContractCase] {
+public func zitadelTokenStoreContract(_ create: @escaping @Sendable () async throws -> any ZitadelTokenStore)
+    -> [ZitadelContractCase]
+{
     one("keeps a value and takes it once") {
         let store = try await create()
         let key = unique("token")

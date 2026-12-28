@@ -58,7 +58,8 @@ func list(_ value: ZitadelJSON?) throws -> [ZitadelJSON] {
 func canonical(_ value: ZitadelJSON?) -> String {
     switch value {
     case .object(let object):
-        return "{" + object.keys.sorted().map { "\($0.debugDescription):\(canonical(object[$0]))" }.joined(separator: ",")
+        return "{"
+            + object.keys.sorted().map { "\($0.debugDescription):\(canonical(object[$0]))" }.joined(separator: ",")
             + "}"
     case .array(let array): return "[" + array.map { canonical($0) }.joined(separator: ",") + "]"
     case .some(let other): return other.text()

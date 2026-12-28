@@ -105,7 +105,8 @@ public struct ZitadelSignedCredential: ZitadelCredential {
         request.set("client_assertion_type", "urn:ietf:params:oauth:client-assertion-type:jwt-bearer")
         request.set(
             "client_assertion",
-            try await ZitadelJwt().sign(claims, signer: signer, header: ZitadelJSONObject([("typ", "client-authentication+jwt")])))
+            try await ZitadelJwt().sign(
+                claims, signer: signer, header: ZitadelJSONObject([("typ", "client-authentication+jwt")])))
         return request
     }
 }

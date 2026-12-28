@@ -87,7 +87,8 @@ import Testing
     var extensions = ZitadelJSONObject()
     extensions["status"] = ZitadelJSON(200)
     extensions["order"] = .string("1")
-    let body = try ZitadelJSON.parse(try ZitadelProblem(title: "Closed", status: 409, extensions: extensions).response().body)
+    let body = try ZitadelJSON.parse(
+        try ZitadelProblem(title: "Closed", status: 409, extensions: extensions).response().body)
     #expect(canonical(body) == canonical(try ZitadelJSON.parse(#"{"title":"Closed","status":409,"order":"1"}"#)))
 }
 
@@ -109,7 +110,9 @@ import Testing
     #expect(ZitadelChallenge.parse("DPoP max_age=60")?.maxAgeSeconds == 60)
     #expect(ZitadelChallenge.parse(["Basic x", "Bearer"])?.description == "Bearer")
     #expect(ZitadelChallenge.parse("Basic x") == nil)
-    for header in ["Bearer " + String(repeating: "-", count: 200_000), "Bearer " + String(repeating: "a=\"\\", count: 50_000)] {
+    for header in [
+        "Bearer " + String(repeating: "-", count: 200_000), "Bearer " + String(repeating: "a=\"\\", count: 50_000),
+    ] {
         let start = Date()
         #expect(ZitadelChallenge.parse(header)?.error == nil)
         #expect(Date().timeIntervalSince(start) < 2)

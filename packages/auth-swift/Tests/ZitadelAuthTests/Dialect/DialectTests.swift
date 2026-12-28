@@ -55,8 +55,10 @@ private func kind(_ json: String) throws -> ZitadelPrincipalKind {
 
 @Test func Scopes() throws {
     let team = try ZitadelTeamId("t")
-    let scopes = ZitadelV4Dialect().scopes(team: team, idpHint: try ZitadelIdpId("i"), projects: [try ZitadelProjectId("p")])
-        .map(\.value)
+    let scopes = ZitadelV4Dialect().scopes(
+        team: team, idpHint: try ZitadelIdpId("i"), projects: [try ZitadelProjectId("p")]
+    )
+    .map(\.value)
     #expect(scopes.contains("urn:zitadel:iam:org:id:t"))
     #expect(scopes.contains("urn:zitadel:iam:org:idp:id:i"))
     #expect(scopes.contains("urn:zitadel:iam:org:project:id:p:aud"))
@@ -66,7 +68,8 @@ private func kind(_ json: String) throws -> ZitadelPrincipalKind {
 @Test func V5Principal() throws {
     let team = try ZitadelTeamId("t")
     #expect(ZitadelV5Dialect().scopes(team: team, idpHint: nil, projects: []).map(\.value) == ["team:t"])
-    let principal = try ZitadelV5Dialect().principal(object(#"{"sub":"u","sid":"s","team_id":"t","roles":["r"]}"#), token: nil)
+    let principal = try ZitadelV5Dialect().principal(
+        object(#"{"sub":"u","sid":"s","team_id":"t","roles":["r"]}"#), token: nil)
     #expect(principal.hasRole(try ZitadelRole("r"), team: team))
 }
 

@@ -155,7 +155,8 @@ struct ListFilter {
         }
     }
 
-    private func shows(_ metas: [ZitadelJSON], _ name: String, _ listing: Listing, _ asked: Asked) async throws -> Bool {
+    private func shows(_ metas: [ZitadelJSON], _ name: String, _ listing: Listing, _ asked: Asked) async throws -> Bool
+    {
         if isForEveryone(metas) { return true }
         let principal = asked.principal
         guard !metas.isEmpty,

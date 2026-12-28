@@ -10,7 +10,9 @@ import Testing
     }
 }
 
-private func secrets(_ letter: String) throws -> ZitadelSecret { try ZitadelSecret(String(repeating: letter, count: 32)) }
+private func secrets(_ letter: String) throws -> ZitadelSecret {
+    try ZitadelSecret(String(repeating: letter, count: 32))
+}
 
 @Test func SealerNeedsLongSecrets() throws {
     for list in [[], [try ZitadelSecret("short")]] as [[ZitadelSecret]] {

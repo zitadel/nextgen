@@ -481,7 +481,8 @@ public struct ZitadelGuards: Sendable {
         try ZitadelRejectGuard(parts, options)
     }
 
-    public func role(_ role: ZitadelRole, _ options: ZitadelRejectOptions = ZitadelRejectOptions(),
+    public func role(
+        _ role: ZitadelRole, _ options: ZitadelRejectOptions = ZitadelRejectOptions(),
         team: ZitadelTeamId? = nil
     ) throws -> ZitadelPermissionGuard {
         try permission(.role(role), options, object: nil, team: team)

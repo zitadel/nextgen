@@ -11,6 +11,9 @@ import ZitadelAuthMCP
 // The address is the same for the demo server of every language.
 private let resource = "http://localhost:3002/mcp"
 
+// The client sees this as the answer of the tool, not as a protocol error.
+private struct ToolFailure: Error, CustomStringConvertible { let description: String }
+
 // The to-dos live as long as the process, not as long as one MCP server.
 private actor Todos {
     private var lists = [
@@ -24,7 +27,7 @@ private actor Todos {
     }
 
     func add(_ list: String, _ title: String) throws -> String {
-        guard lists[list] != nil else { throw MCPError.invalidParams("there is no list \(list)") }
+        guard lists[list] != nil else { throw ToolFailure(description: "there is no list \(list)") }
         added += 1
         lists[list]?.append((id: "todo-\(added)", title: title))
         return "added todo-\(added) to \(list)"
@@ -33,7 +36,7 @@ private actor Todos {
     // The endpoint only checked the list, so a to-do of another list must not be found.
     func delete(_ list: String, _ todo: String) throws -> String {
         guard let at = lists[list]?.firstIndex(where: { $0.id == todo }) else {
-            throw MCPError.invalidParams("to-do \(todo) is not in list \(list)")
+            throw ToolFailure(description: "to-do \(todo) is not in list \(list)")
         }
         lists[list]?.remove(at: at)
         return "deleted \(todo) from \(list)"
@@ -71,18 +74,22 @@ private func makeServer(_ authInfo: ZitadelMcpAuthInfo?) async throws -> Server 
             inputSchema: schema(["listId": listId, "todoId": "the ID of the to-do in that list"]),
             meta: try onList("can_delete_todo")),
     ]
-    await server.withMethodHandler(ListTools.self) { _ in .init(tools: tools) }
-    await server.withMethodHandler(CallTool.self) { call in
+    await server.setHandler(for: ListTools.self) { _, _ in .init(tools: tools) }
+    await server.setHandler(for: CallTool.self) { call, _ in
         let argument = { (name: String) in call.arguments?[name]?.stringValue ?? "" }
-        let text: String
-        switch call.name {
-        case "whoami": text = authInfo?.principal.id.value ?? ""
-        case "list_todos": text = await todos.all()
-        case "add_todo": text = try await todos.add(argument("listId"), argument("title"))
-        case "delete_todo": text = try await todos.delete(argument("listId"), argument("todoId"))
-        default: throw MCPError.invalidParams("there is no tool \(call.name)")
+        do {
+            let text: String
+            switch call.name {
+            case "whoami": text = authInfo?.principal.id.value ?? ""
+            case "list_todos": text = await todos.all()
+            case "add_todo": text = try await todos.add(argument("listId"), argument("title"))
+            case "delete_todo": text = try await todos.delete(argument("listId"), argument("todoId"))
+            default: throw MCPError.invalidParams("there is no tool \(call.name)")
+            }
+            return .init(content: [.text(text, annotations: nil, meta: nil)])
+        } catch let failure as ToolFailure {
+            return .init(content: [.text(failure.description, annotations: nil, meta: nil)], isError: true)
         }
-        return .init(content: [.text(text: text, annotations: nil, _meta: nil)])
     }
     return server
 }

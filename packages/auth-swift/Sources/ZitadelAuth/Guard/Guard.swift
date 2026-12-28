@@ -194,7 +194,8 @@ public func bearerToken(_ request: ZitadelHttpRequest) throws -> ZitadelAccessTo
     let allowed = "._~+/=-"
     guard parts.count == 2,
         parts[1].unicodeScalars.allSatisfy({
-            $0.isASCII && ($0.properties.isAlphabetic || ("0"..."9").contains($0) || allowed.unicodeScalars.contains($0))
+            $0.isASCII
+                && ($0.properties.isAlphabetic || ("0"..."9").contains($0) || allowed.unicodeScalars.contains($0))
         })
     else { throw invalid }
     return try ZitadelAccessToken(String(parts[1]))

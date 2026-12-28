@@ -91,10 +91,18 @@ public func parseZitadelPolicy(_ value: ZitadelJSON) throws -> ZitadelPolicy {
     var policy = ZitadelPolicy()
     for (key, one) in fields {
         switch key {
-        case "public": guard let found = one.bool else { throw invalid }; policy.public = found
-        case "visibleToEveryone": guard let found = one.bool else { throw invalid }; policy.visibleToEveryone = found
-        case "scopes": guard let found = names(one) else { throw invalid }; policy.scopes = found
-        case "roles": guard let found = names(one) else { throw invalid }; policy.roles = found
+        case "public":
+            guard let found = one.bool else { throw invalid }
+            policy.public = found
+        case "visibleToEveryone":
+            guard let found = one.bool else { throw invalid }
+            policy.visibleToEveryone = found
+        case "scopes":
+            guard let found = names(one) else { throw invalid }
+            policy.scopes = found
+        case "roles":
+            guard let found = names(one) else { throw invalid }
+            policy.roles = found
         case "callers":
             guard let list = one.array, !list.isEmpty else { throw invalid }
             policy.callers = try list.map {
@@ -131,7 +139,9 @@ public func parseZitadelPolicy(_ value: ZitadelJSON) throws -> ZitadelPolicy {
                 }
             }
             policy.login = rule
-        case "proof": guard one.string == "dpop" else { throw invalid }; policy.proof = .dpop
+        case "proof":
+            guard one.string == "dpop" else { throw invalid }
+            policy.proof = .dpop
         default: throw invalid
         }
     }

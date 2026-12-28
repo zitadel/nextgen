@@ -22,15 +22,30 @@ public indirect enum ZitadelJSON: Sendable, Equatable {
 
     public static func parse(_ text: String) throws -> ZitadelJSON { try parse(Data(text.utf8)) }
 
-    public var string: String? { if case .string(let v) = self { return v }; return nil }
-    public var bool: Bool? { if case .bool(let v) = self { return v }; return nil }
-    public var number: Double? { if case .number(let v) = self { return v }; return nil }
+    public var string: String? {
+        if case .string(let v) = self { return v }
+        return nil
+    }
+    public var bool: Bool? {
+        if case .bool(let v) = self { return v }
+        return nil
+    }
+    public var number: Double? {
+        if case .number(let v) = self { return v }
+        return nil
+    }
     public var int: Int? {
         guard let n = number, abs(n) < 1e15, n == n.rounded() else { return nil }
         return Int(n)
     }
-    public var array: [ZitadelJSON]? { if case .array(let v) = self { return v }; return nil }
-    public var object: ZitadelJSONObject? { if case .object(let v) = self { return v }; return nil }
+    public var array: [ZitadelJSON]? {
+        if case .array(let v) = self { return v }
+        return nil
+    }
+    public var object: ZitadelJSONObject? {
+        if case .object(let v) = self { return v }
+        return nil
+    }
     public var isNull: Bool { self == .null }
     public var strings: [String]? { array?.compactMap(\.string) }
 
@@ -192,9 +207,15 @@ private struct JSONParser {
                 return .array(array)
             }
         case UInt8(ascii: "\""): return .string(try string())
-        case UInt8(ascii: "t"): try word("true"); return .bool(true)
-        case UInt8(ascii: "f"): try word("false"); return .bool(false)
-        case UInt8(ascii: "n"): try word("null"); return .null
+        case UInt8(ascii: "t"):
+            try word("true")
+            return .bool(true)
+        case UInt8(ascii: "f"):
+            try word("false")
+            return .bool(false)
+        case UInt8(ascii: "n"):
+            try word("null")
+            return .null
         default: return .number(try number())
         }
     }

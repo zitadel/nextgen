@@ -144,7 +144,8 @@ public final class ZitadelAuth: Sendable {
             replacesAccessToken: dialect is ZitadelV4Dialect, issuer: issuer, proof: proofSender,
             loginURL: { resource in
                 guard let redirectURL, !hostedMode, let base = ZitadelURL(redirectURL) else { return nil }
-                return "\(base.origin)\(directory(base.path))login?\(ZitadelForm.encode([("resource", resource.value)]))"
+                return
+                    "\(base.origin)\(directory(base.path))login?\(ZitadelForm.encode([("resource", resource.value)]))"
             },
             projectScopes: { dialect.scopes(team: nil, idpHint: nil, projects: $0) })
         let verifier: any ZitadelTokenVerifier =

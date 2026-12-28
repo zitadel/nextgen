@@ -3,7 +3,7 @@ import Testing
 @testable import ZitadelAuth
 
 @Test func LoginPathVectors() async throws {
-        func config(_ path: String) throws -> ZitadelAuthConfig {
+    func config(_ path: String) throws -> ZitadelAuthConfig {
         ZitadelAuthConfig(
             issuer: try ZitadelIssuer("https://zitadel.example.com"), projectId: try ZitadelProjectId("abc"),
             projectSecret: try ZitadelSecret("s"), loginPath: path)

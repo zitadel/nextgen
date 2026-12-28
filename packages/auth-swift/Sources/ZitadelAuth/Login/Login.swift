@@ -71,7 +71,9 @@ public struct ZitadelLogin: Sendable {
         guard let endpoint = metadata.authorizationEndpoint.flatMap(ZitadelURL.init), let clientId = config.clientId
         else { throw ZitadelAuthError(.serverRefused) }
         // The projects of the resources that this login asks for.
-        guard start.projects.keys.allSatisfy(start.resources.contains) else { throw ZitadelAuthError.config("projects") }
+        guard start.projects.keys.allSatisfy(start.resources.contains) else {
+            throw ZitadelAuthError.config("projects")
+        }
         let projects = start.resources.compactMap { start.projects[$0] }
         // The configured scopes replace the default, `offline_access`.
         var scopes = ["openid"] + (config.scopes.isEmpty ? ["offline_access"] : config.scopes.map(\.value))

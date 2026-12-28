@@ -30,8 +30,10 @@ private func code(_ body: () async throws -> Void) async -> ZitadelErrorCode? {
 
 @Test func PKCEVectorOfRFC7636() async throws {
     let verifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"
-    let bytes = try #require(Data(base64Encoded: verifier.replacingOccurrences(of: "-", with: "+")
-        .replacingOccurrences(of: "_", with: "/") + "="))
+    let bytes = try #require(
+        Data(
+            base64Encoded: verifier.replacingOccurrences(of: "-", with: "+")
+                .replacingOccurrences(of: "_", with: "/") + "="))
     let out = try await ZitadelPkceStep(ZitadelFixedRandom([UInt8](bytes))).prepare(ZitadelAuthorizeRequest())
     #expect(out.verifier == verifier)
     #expect(out.value("code_challenge") == "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM")

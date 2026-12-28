@@ -24,7 +24,8 @@ public struct ZitadelPinnedHttpClient: ZitadelHttpClient {
             wire.method = HTTPMethod(rawValue: request.method)
             for (name, value) in request.headers { wire.headers.add(name: name, value: value) }
             if !request.body.isEmpty { wire.body = .bytes(ByteBuffer(bytes: request.body)) }
-            let response = try await client.execute(wire, timeout: .seconds(Int64((request.timeout ?? 10).rounded(.up))))
+            let response = try await client.execute(
+                wire, timeout: .seconds(Int64((request.timeout ?? 10).rounded(.up))))
             var headers = ZitadelHeaders()
             for (name, value) in response.headers { headers.add(name, value) }
             let body = try await response.body.collect(upTo: responseLimit)

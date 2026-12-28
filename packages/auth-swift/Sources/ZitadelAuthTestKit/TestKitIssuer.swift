@@ -72,7 +72,8 @@ public final class ZitadelFakeIssuer: ZitadelHttpClient, @unchecked Sendable {
     public func logIn(_ user: ZitadelFakeUser) { claims = user.claims() }
 
     /// A signed token. A claim set to `.null` is left out.
-    public func token(_ extra: ZitadelJSONObject = ZitadelJSONObject(), type: String = "at+jwt") async throws -> String {
+    public func token(_ extra: ZitadelJSONObject = ZitadelJSONObject(), type: String = "at+jwt") async throws -> String
+    {
         let now = Int(clock.now().timeIntervalSince1970)
         var all = ZitadelJSONObject([
             ("iss", .string(issuer)), ("aud", .array([.string(clientId)])), ("iat", ZitadelJSON(now)),

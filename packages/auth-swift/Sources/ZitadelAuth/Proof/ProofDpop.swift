@@ -42,20 +42,26 @@ private func canonicalSegment(_ value: Substring) -> String {
     while at < bytes.count {
         var byte = bytes[at]
         if byte == UInt8(ascii: "%") {
-            guard at + 2 < bytes.count, let decoded = UInt8(String(decoding: bytes[(at + 1)...(at + 2)], as: UTF8.self), radix: 16),
+            guard at + 2 < bytes.count,
+                let decoded = UInt8(String(decoding: bytes[(at + 1)...(at + 2)], as: UTF8.self), radix: 16),
                 bytes[at + 1] != UInt8(ascii: "+")
             else { return String(value) }
             byte = decoded
             at += 2
         }
-        if unreserved(byte) { out.unicodeScalars.append(Unicode.Scalar(byte)) } else { out += ZitadelForm.percent(byte) }
+        if unreserved(byte) {
+            out.unicodeScalars.append(Unicode.Scalar(byte))
+        } else {
+            out += ZitadelForm.percent(byte)
+        }
         at += 1
     }
     return out
 }
 
 func canonicalTarget(_ url: ZitadelURL) -> String {
-    url.origin + url.path.split(separator: "/", omittingEmptySubsequences: false).map(canonicalSegment)
+    url.origin
+        + url.path.split(separator: "/", omittingEmptySubsequences: false).map(canonicalSegment)
         .joined(separator: "/")
 }
 
@@ -295,7 +301,8 @@ func checkBinding(
     for checker in checkers {
         if checker is ZitadelDPoPChecker, scheme != "DPoP" { continue }
         do {
-            headers.append(contentsOf: try await checker.check(publicRequest(request, address: address), claims: claims))
+            headers.append(
+                contentsOf: try await checker.check(publicRequest(request, address: address), claims: claims))
         } catch {
             try Task.checkCancellation()
             let known = error as? ZitadelAuthError

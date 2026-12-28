@@ -116,7 +116,8 @@ public final class ZitadelProtectedResource: ZitadelGuardInterface {
             principal = try await verifier.verify(try ZitadelAccessToken(token), expecting: expectation)
         } catch {
             let result = refusal(error, problemDetails: details)
-            return result.status == 401 ? rejected(result.code, "invalid_token", ZitadelHeaders(), error)
+            return result.status == 401
+                ? rejected(result.code, "invalid_token", ZitadelHeaders(), error)
                 : .refuse(result)
         }
         do {

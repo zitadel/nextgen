@@ -206,7 +206,8 @@ private struct Allow: ZitadelCoazEvaluator {
             let team = file["callers"]![caller]!["team"]!
             head.set(
                 "authorization",
-                "Bearer \(try await built.issuer.token(ZitadelJSONObject([("sub", .string(caller)), ("urn:zitadel:iam:user:resourceowner:id", team)])))")
+                "Bearer \(try await built.issuer.token(ZitadelJSONObject([("sub", .string(caller)), ("urn:zitadel:iam:user:resourceowner:id", team)])))"
+            )
         }
         let status = await built.endpoint.fetch(
             ZitadelHttpRequest(method: one["method"]!.string!, url: mcpURL, headers: head)

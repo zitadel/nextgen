@@ -198,7 +198,8 @@ private actor McpMemory {
         }
     }
 
-    func inSession(_ session: String, _ make: @escaping @Sendable () async throws -> McpRules) async throws -> McpRules {
+    func inSession(_ session: String, _ make: @escaping @Sendable () async throws -> McpRules) async throws -> McpRules
+    {
         let task = sessionRules.first { $0.0 == session }?.1 ?? Task { try await make() }
         if !sessionRules.contains(where: { $0.0 == session }) {
             if sessionRules.count == maxSessionRules { sessionRules.removeFirst() }
@@ -872,13 +873,13 @@ extension ZitadelMcpEndpoint: ListSource {
         if options.rulesPerRequest {
             do {
                 return try await list(listAs, nil)
-            } catch where context != nil {
+            } catch  where context != nil {
                 return try await list(listAs, context)
             }
         }
         do {
             return try await memory.shared { try await self.list(nil, nil) }
-        } catch where context != nil {
+        } catch  where context != nil {
             let found = context!
             return try await memory.inSession(found.session) { try await self.list(nil, found) }
         }
