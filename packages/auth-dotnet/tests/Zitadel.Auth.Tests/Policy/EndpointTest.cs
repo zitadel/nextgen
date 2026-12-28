@@ -1,302 +1,1301 @@
+using System.Diagnostics;
+using System.IO.Pipelines;
 using System.Text;
 using System.Text.Json.Nodes;
 using Zitadel.Auth.Mcp;
+using static Zitadel.Auth.Tests.McpGate;
+using static Zitadel.Auth.Tests.McpServers;
 
 namespace Zitadel.Auth.Tests;
 
 public class EndpointTest
 {
-    private const string Url = "https://mcp.example.com/mcp";
+    private const string Url = McpGate.Url;
 
-    private sealed class Gate(FakeMcpServer server, Func<ZitadelMcpEndpointOptions, ZitadelMcpEndpointOptions>? change = null,
-        string resource = Url, bool clientAudience = false)
+    private static readonly JsonObject User = [];
+    private static readonly Uri Metadata = new("https://mcp.example.com/.well-known/oauth-protected-resource/mcp");
+
+    private static JsonObject Sub(string name) => new() { ["sub"] = name };
+
+    private static JsonObject Machine => Claims("""{"sub":"s","client_id":"s","sid":null,"auth_time":null}""");
+
+    private static (string, string)[] Session(string id = "s1") => [("mcp-session-id", id)];
+
+    private static Task<HttpResponseMessage> Empty(string? session = null)
     {
-        private ZitadelFakeIssuer? _issuer;
-        private ZitadelMcpEndpoint? _endpoint;
+        var response = new HttpResponseMessage { Content = new ByteArrayContent([]) };
+        if (session is not null) response.Headers.TryAddWithoutValidation("mcp-session-id", session);
+        return Task.FromResult(response);
+    }
 
-        public ZitadelMcpEndpoint Endpoint
+    /// <summary>Opens the session s1 and answers everything else with nothing.</summary>
+    private static Task<HttpResponseMessage> Sessionful(HttpRequestMessage request, CancellationToken cancellationToken) =>
+        Empty(request.Headers.Contains("mcp-session-id") ? null : "s1");
+
+    private static async Task<JsonObject> ReadAsync(HttpRequestMessage request) =>
+        request.Content is null ? [] : JsonNode.Parse(await request.Content.ReadAsStringAsync())!.AsObject();
+
+    private sealed class Verifier(string claims) : IZitadelTokenVerifier
+    {
+        public Task<ZitadelPrincipal> VerifyAsync(ZitadelAccessToken token, ZitadelExpectation want, CancellationToken cancellationToken = default) =>
+            Task.FromResult(new ZitadelV5Dialect().Principal(new ZitadelClaims(JsonNode.Parse(claims)!.AsObject().Element()), token));
+    }
+
+    private sealed class Refusing : IZitadelProofChecker
+    {
+        public List<string?> Seen { get; } = [];
+        public bool Passes { get; init; }
+        public bool BindsKey => false;
+
+        public Task<IReadOnlyDictionary<string, string>> CheckAsync(HttpRequestMessage request, ZitadelClaims claims,
+            CancellationToken cancellationToken = default)
         {
-            get
-            {
-                if (_endpoint is not null) return _endpoint;
-                _issuer = new ZitadelFakeIssuer();
-                var auth = new ZitadelAuth(_issuer.Config(), _issuer.Options());
-                var options = new ZitadelMcpEndpointOptions { ResourceUrl = ZitadelResourceUrl.From(resource) };
-                if (clientAudience) options = options with { Audiences = [ZitadelAudience.From(_issuer.ClientId)] };
-                return _endpoint = new(auth, server.HandleAsync, change?.Invoke(options) ?? options);
-            }
+            Seen.Add(claims.Get("sub")?.GetString());
+            return Passes
+                ? Task.FromResult<IReadOnlyDictionary<string, string>>(new Dictionary<string, string>())
+                : throw new ZitadelAuthException(ZitadelErrorCode.ProofInvalid);
+        }
+    }
+
+    public class Configuration
+    {
+        [Theory]
+        [InlineData("resourceUrl")]
+        [InlineData("metadataUrl")]
+        [InlineData("bodyLimit")]
+        [InlineData("callers")]
+        [InlineData("origins")]
+        public void RefusesToStartWithAWrong(string field) => Support.Field(field, () => new McpGate(Tools(), o => field switch
+        {
+            "resourceUrl" => o with { ResourceUrl = ZitadelResourceUrl.From("http://mcp.example.com") },
+            "metadataUrl" => o with { MetadataUrl = "https://other.example/x" },
+            "bodyLimit" => o with { BodyLimit = 1 },
+            "callers" => o with { Callers = [] },
+            _ => o with { Origins = ["not an origin"] },
+        }));
+    }
+
+    public class DiscoveryDocumentsAndHosts
+    {
+        [Fact]
+        public async Task ServesItsMetadataWithTheScopesOfTheRules()
+        {
+            var answer = await new McpGate(Todos()).SendAsync(HttpMethod.Get, url: Metadata.AbsoluteUri);
+            var document = JsonNode.Parse(answer.Text)!;
+            Assert.Equal(Url, document["resource"].Text());
+            Assert.Equal(["todos:delete"], document["scopes_supported"].Texts());
         }
 
-        public async Task<string> TokenAsync(string name, JsonNode caller)
+        [Fact]
+        public async Task RefusesAnotherHost()
         {
-            _ = Endpoint;
-            var team = caller["team"].Text();
-            var claims = new JsonObject
+            var gate = new McpGate(Todos());
+            Assert.Equal(421, (await gate.RequestAsync("ping", headers: [("host", "evil.example")])).Status);
+            // Without a token a GET reaches the server.
+            Assert.Equal(200, (await gate.SendAsync(HttpMethod.Get)).Status);
+        }
+
+        [Theory]
+        [InlineData(Url, "mcp.example.com:443", 200)]
+        [InlineData("https://mcp.example.com:443/mcp", "mcp.example.com", 200)]
+        [InlineData("http://localhost:80/mcp", "localhost", 200)]
+        [InlineData("http://[::1]:80/mcp", "[::1]", 200)]
+        [InlineData("http://[::1]/mcp", "[::1]:80", 200)]
+        [InlineData(Url, "mcp.example.com:80", 421)]
+        [InlineData(Url, "mcp.example.com:8443", 421)]
+        public async Task ServesTheHost(string resource, string host, int status)
+        {
+            var gate = new McpGate(Hard(), o => o with { ResourceUrl = ZitadelResourceUrl.From(resource) });
+            Assert.Equal(status, (await gate.RequestAsync("tools/list", headers: [("host", host)])).Status);
+        }
+
+        [Fact]
+        public async Task TakesATokenForThePortlessFormOfAnAddressWithTheDefaultPort()
+        {
+            var gate = new McpGate(Hard(), o => o with
             {
-                ["sub"] = name,
-                ["scope"] = string.Join(' ', caller["scopes"].Texts()),
-                ["urn:zitadel:iam:user:resourceowner:id"] = team,
-                ["urn:zitadel:iam:org:project:roles"] = new JsonObject(caller["roles"].Texts()
-                    .Select(r => KeyValuePair.Create(r, (JsonNode?)new JsonObject { [team] = "x" }))),
-                ["amr"] = caller["mfa"]?.GetValue<bool>() == true ? new JsonArray("pwd", "mfa") : new JsonArray("pwd"),
-                ["auth_time"] = _issuer!.Clock.Now().ToUnixTimeSeconds(),
+                ResourceUrl = ZitadelResourceUrl.From("https://mcp.example.com:443/mcp"),
+                Audiences = null,
+            });
+            Assert.Equal(200, (await gate.RequestAsync("ping", claims: new() { ["aud"] = Url })).Status);
+        }
+
+        [Fact]
+        public async Task TakesAConfiguredHostWithTheDefaultPort()
+        {
+            var gate = new McpGate(Hard(), o => o with { Hosts = ["Other.example:443"] });
+            Assert.Equal(200, (await gate.RequestAsync("tools/list", headers: [("host", "other.example")])).Status);
+        }
+    }
+
+    public class Gate
+    {
+        [Fact]
+        public async Task LetsAnybodyListAndCallPublicTools()
+        {
+            var gate = new McpGate(Todos());
+            Assert.Equal(200, (await gate.RequestAsync("tools/list")).Status);
+            Assert.Contains("open by nobody", (await gate.CallAsync("open")).Text);
+        }
+
+        [Fact]
+        public async Task GivesTheToolItsCaller() =>
+            Assert.Contains("plain by user-1", (await new McpGate(Todos()).CallAsync("plain", User)).Text);
+
+        [Theory]
+        [InlineData("plain", null, "{}", 401)]
+        [InlineData("unknown", null, "{}", 401)]
+        [InlineData("unknown", "{}", "{}", 403)]
+        [InlineData("admin", "{}", "{}", 403)]
+        [InlineData("admin", """{"urn:zitadel:iam:org:project:roles":{"admin":{"t":"x"}},"urn:zitadel:iam:user:resourceowner:id":"t"}""", "{}", 200)]
+        [InlineData("scoped", "{}", "{}", 403)]
+        [InlineData("scoped", """{"scope":"todos:delete"}""", "{}", 200)]
+        [InlineData("own_team", """{"urn:zitadel:iam:user:resourceowner:id":"t"}""", """{"team_id":"other"}""", 403)]
+        [InlineData("own_team", """{"urn:zitadel:iam:user:resourceowner:id":"t"}""", """{"team_id":"t"}""", 200)]
+        [InlineData("strong", "{}", "{}", 401)]
+        [InlineData("strong", """{"amr":["mfa"]}""", "{}", 200)]
+        [InlineData("broken", "{}", "{}", 500)]
+        // A mapping without `coaz` must not run unchecked.
+        [InlineData("policy", "{}", "{}", 500)]
+        [InlineData("plain", """{"sub":"s","client_id":"s","sid":null,"auth_time":null}""", "{}", 403)]
+        [InlineData("plain", """{"aud":"other"}""", "{}", 401)]
+        public async Task Answers(string name, string? claims, string arguments, int status)
+        {
+            var answer = await new McpGate(Todos()).CallAsync(name, claims is null ? null : Claims(claims), Claims(arguments));
+            Assert.Equal(status, answer.Status);
+        }
+
+        [Fact]
+        public async Task NamesTheMissingScopeAndTheNeededLoginInTheChallenge()
+        {
+            var gate = new McpGate(Todos());
+            Assert.Contains("scope=\"todos:delete\"", (await gate.CallAsync("scoped")).Header("www-authenticate"));
+            Assert.Contains("error=\"insufficient_user_authentication\", acr_values=\"mfa\"",
+                (await gate.CallAsync("strong", User)).Header("www-authenticate"));
+            Assert.True(string.IsNullOrEmpty((await gate.CallAsync("admin", User)).Header("www-authenticate")));
+        }
+
+        [Theory]
+        [InlineData("plain", null, 401)]
+        [InlineData("scoped", "{}", 403)]
+        [InlineData("plain", """{"aud":"other"}""", 401)]
+        public async Task RefusesByAnEmptyBody(string name, string? claims, int status)
+        {
+            var answer = await new McpGate(Todos()).CallAsync(name, claims is null ? null : Claims(claims));
+            Assert.Equal((status, ""), (answer.Status, answer.Text));
+        }
+
+        [Fact]
+        public async Task AppliesTheRuleOfAResource() => Assert.Equal(403,
+            (await new McpGate(Todos()).RequestAsync("resources/read", new() { ["uri"] = "todo://archive" }, User)).Status);
+
+        [Fact]
+        public async Task RefusesAnUnknownMethodThatNamesAnEntry() => Assert.Equal(403,
+            (await new McpGate(Todos()).RequestAsync("tools/run", new() { ["name"] = "plain" }, User)).Status);
+
+        [Fact]
+        public async Task RefusesABatch() =>
+            Assert.Equal(400, (await new McpGate(Todos()).PostAsync($"[{Message("ping")}]")).Status);
+
+        [Theory]
+        [InlineData("repeated", 400)]
+        [InlineData("too large", 413)]
+        [InlineData("[]", 400)]
+        public async Task RefusesTheBody(string kind, int status)
+        {
+            var body = kind switch
+            {
+                "repeated" => """{"method":"ping","method":"tools/call"}""",
+                "too large" => $$"""{"a":"{{new string('x', 70_000)}}"}""",
+                _ => kind,
             };
-            if (!clientAudience) claims["aud"] = new JsonArray(resource);
-            return await _issuer.TokenAsync(claims);
+            var gate = new McpGate(Todos(), o => o with { BodyLimit = 64 * 1024 });
+            Assert.Equal(status, (await gate.PostAsync(body)).Status);
         }
 
-        public async Task<(int Status, string Text)> SendAsync(string? token, byte[]? body, HttpMethod? method = null,
-            (string, string)[]? headers = null)
+        [Fact]
+        public async Task RefusesATokenThatIsBoundToAKeyWithoutAChecker() => Assert.Equal(401,
+            (await new McpGate(Todos()).SendAsync(HttpMethod.Get, claims: Claims("""{"cnf":{"jkt":"x"}}"""))).Status);
+
+        [Fact]
+        public async Task AsksEveryChecker()
         {
-            var request = new HttpRequestMessage(method ?? HttpMethod.Post, resource);
-            if (body is not null)
+            var checker = new Refusing();
+            var gate = new McpGate(Todos(), o => o with { Proofs = [checker] });
+            Assert.Equal(401, (await gate.SendAsync(HttpMethod.Get, claims: User)).Status);
+            Assert.Equal(["user-1"], checker.Seen);
+        }
+
+        [Fact]
+        public async Task AnswersFromAHandlerThatRejectsTheOldProtocol()
+        {
+            var server = Hard();
+            var gate = new McpGate((request, cancellationToken) =>
+                request.Headers.Contains("mcp-protocol-version")
+                    ? server.HandleAsync(request, cancellationToken)
+                    : Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.BadRequest) { Content = new StringContent("old") }));
+            // The call itself is in the old form, so the server refuses it, and not the gate.
+            Assert.NotEqual(503, (await gate.RequestAsync("tools/call", new() { ["name"] = "plain" }, User)).Status);
+        }
+
+        [Theory]
+        [InlineData(null, """{"urn:zitadel:iam:org:project:roles":{"admin":{"t":"x"}}}""")]
+        [InlineData("""{"sub":"u","sid":"s","roles":["admin"]}""", "{}")]
+        public async Task GivesTheToolNoRolesWithoutATeam(string? verified, string claims)
+        {
+            bool? holds = null;
+            var gate = new McpGate((request, _) =>
             {
-                request.Content = new ByteArrayContent(body);
-                request.Content.Headers.TryAddWithoutValidation("content-type", "application/json");
-            }
-            request.Headers.TryAddWithoutValidation("accept", "application/json, text/event-stream");
-            if (token is not null) request.Headers.TryAddWithoutValidation("authorization", $"Bearer {token}");
-            foreach (var (name, value) in headers ?? []) request.Headers.TryAddWithoutValidation(name, value);
-            var response = await Endpoint.HandleAsync(request, TestContext.Current.CancellationToken);
-            var challenge = response.Headers.NonValidated.TryGetValues("www-authenticate", out var found) ? string.Join(", ", found.ToArray()) : "";
-            var text = method == HttpMethod.Get && response.IsSuccessStatusCode ? "" : await response.Content.ReadAsStringAsync();
-            return ((int)response.StatusCode, text + challenge);
+                holds = ZitadelMcpEndpoint.Caller(request)?.Holds(ZitadelRole.From("admin"));
+                return Empty();
+            }, o => verified is null ? o : o with { Verifier = new Verifier(verified) });
+            await gate.RequestAsync("ping", claims: Claims(claims));
+            Assert.False(holds);
+        }
+
+        [Fact]
+        public async Task RefusesABoundTokenWhenNoCheckerBindsKeys()
+        {
+            var gate = new McpGate(Hard(), o => o with { Proofs = [new Refusing { Passes = true }] });
+            var answer = await gate.RequestAsync("tools/call", new() { ["name"] = "plain" }, Claims("""{"cnf":{}}"""));
+            Assert.Equal(401, answer.Status);
+        }
+
+        [Fact]
+        public async Task ReturnsOnlyAPrincipalThatTheGateWrote()
+        {
+            var callers = new List<string?>();
+            var gate = new McpGate((request, _) =>
+            {
+                callers.Add(ZitadelMcpEndpoint.Caller(request)?.Id.Value);
+                return Empty();
+            });
+            await gate.RequestAsync("ping", headers: [("x-principal", "u")]);
+            await gate.RequestAsync("ping", claims: User);
+            Assert.Equal([null, "user-1"], callers);
         }
     }
 
-    private static byte[] Message(string method, JsonObject? parameters = null) => Encoding.UTF8.GetBytes(
-        new JsonObject { ["jsonrpc"] = "2.0", ["id"] = 1, ["method"] = method, ["params"] = parameters ?? [] }.ToJsonString());
-
-    private static JsonNode? Access(JsonNode? rule) => new JsonObject { ["com.zitadel/access"] = rule?.DeepClone() };
-
-    private static FakeMcpServer Plain(JsonObject file)
+    public class AResourceAddressMustBeInNormalForm
     {
+        [Fact]
+        public async Task AppliesEveryRuleOfBothFormsOfAUri() => Assert.Equal(403,
+            (await new McpGate(Todos()).RequestAsync("resources/read", new() { ["uri"] = "todo://arch\tive" }, User)).Status);
+
+        [Theory]
+        [InlineData("https://files.example/public/../secret")]
+        [InlineData("https://files.example/public/%2e%2e/secret")]
+        public async Task RefusesAUriThatIsNotWrittenAsItIsServed(string uri)
+        {
+            var decider = new McpDecider();
+            var gate = new McpGate(Hard(), o => o with { Decider = decider });
+            Assert.Equal(403, (await gate.RequestAsync("resources/read", new() { ["uri"] = uri }, User)).Status);
+            Assert.Equal(403, (await gate.RequestAsync("resources/subscribe", new() { ["uri"] = uri }, User)).Status);
+            Assert.Empty(decider.Asked);
+        }
+    }
+
+    public class TheRulesAreReadOnceAndAgainAfterAChange
+    {
+        [Fact]
+        public async Task ListsTheRulesAsTheCallerWhenTheyDifferPerCaller()
+        {
+            var server = Todos();
+            var seen = new List<bool>();
+            var gate = new McpGate((request, cancellationToken) =>
+            {
+                seen.Add(request.Headers.Contains("authorization"));
+                return server.HandleAsync(request, cancellationToken);
+            }, o => o with { RulesPerRequest = true });
+            await gate.CallAsync("plain", User);
+            Assert.Equal([true, true, true, true, true], seen);
+        }
+
+        private sealed class Slowly(byte[] bytes) : MemoryStream(bytes)
+        {
+            public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) =>
+                base.ReadAsync(buffer[..Math.Min(30, buffer.Length)], cancellationToken);
+        }
+
+        [Fact]
+        public async Task ReadsTheRulesAgainAfterListChangedAlsoAcrossChunks()
+        {
+            var lists = 0;
+            var announce = false;
+            var gate = new McpGate(async (request, _) =>
+            {
+                var method = (await ReadAsync(request))["method"].Text();
+                if (method.EndsWith("/list", StringComparison.Ordinal))
+                {
+                    lists++;
+                    return Stub.Json("""{"result":{"tools":[{"name":"a"}]}}""");
+                }
+                if (!announce) return Stub.Json("{}");
+                var content = new StreamContent(new Slowly("data: {\"method\":\"notifications/tools/list_changed\"}\n\n"u8.ToArray()));
+                content.Headers.TryAddWithoutValidation("content-type", "text/event-stream");
+                return new HttpResponseMessage { Content = content };
+            });
+            await gate.CallAsync("a", User);
+            await gate.CallAsync("a", User);
+            var once = lists;
+            announce = true;
+            await gate.CallAsync("a", User);
+            await gate.CallAsync("a", User);
+            Assert.Equal(once * 2, lists);
+        }
+    }
+
+    public class SubscriptionsAndCallersWithoutAToken
+    {
+        [Theory]
+        [InlineData("""["todo://archive"]""", 403)]
+        [InlineData("""["nothing://x"]""", 403)]
+        [InlineData("[1]", 400)]
+        public async Task AppliesTheRuleOfEachResource(string uris, int status)
+        {
+            var parameters = new JsonObject { ["notifications"] = new JsonObject { ["resourceSubscriptions"] = JsonNode.Parse(uris) } };
+            Assert.Equal(status, (await new McpGate(Todos()).RequestAsync("subscriptions/listen", parameters, User)).Status);
+        }
+    }
+
+    private static FakeMcpServer Vectored()
+    {
+        var file = Vectors.Load("mcp");
         var server = new FakeMcpServer();
-        foreach (var (name, rule) in file["rules"]!.AsObject()) server.Tools.Add((name, rule is null ? null : Access(rule)));
+        foreach (var (name, rule) in file["rules"]!.AsObject()) server.Tools.Add((name, rule is null ? null : Access(rule.ToJsonString())));
         var malformed = file["malformedRules"]!.AsArray();
-        for (var index = 0; index < malformed.Count; index++) server.Tools.Add(($"malformed{index}", Access(malformed[index])));
-        foreach (var (uri, rule) in file["resources"]!.AsObject()) server.Resources.Add((uri, rule is null ? null : Access(rule)));
-        foreach (var (name, rule) in file["prompts"]!.AsObject()) server.Prompts.Add((name, rule is null ? null : Access(rule)));
+        // A rule that is `null` is broken, and not a missing rule.
+        for (var index = 0; index < malformed.Count; index++)
+            server.Tools.Add(($"malformed{index}", Access(malformed[index]?.ToJsonString() ?? "null")));
+        foreach (var (uri, rule) in file["resources"]!.AsObject()) server.Resources.Add((uri, rule is null ? null : Access(rule.ToJsonString())));
+        foreach (var (name, rule) in file["prompts"]!.AsObject()) server.Prompts.Add((name, rule is null ? null : Access(rule.ToJsonString())));
         foreach (var (uri, rule) in file["resourceTemplates"]!.AsObject())
-            server.Templates.Add((uri, rule is null || rule.AsObject().Count == 0 ? null : Access(rule)));
+            server.Templates.Add((uri, rule is null || rule.AsObject().Count == 0 ? null : Access(rule.ToJsonString())));
         return server;
     }
 
-    public static TheoryData<int, string> McpCases => Vectors.Rows("mcp", "cases");
-
-    [Theory, MemberData(nameof(McpCases))]
-    public async Task MCPVectors(int index, string name)
+    private static JsonObject VectorCaller(McpGate gate, string name)
     {
-        var file = Vectors.Load("mcp");
-        var one = file["cases"]![index]!;
-        var gate = new Gate(Plain(file));
-        var body = one["requestBase64"] is { } encoded ? Convert.FromBase64String(encoded.Text())
-            : Encoding.UTF8.GetBytes(one["request"]?.Text() ?? one["body"]!.ToJsonString());
-        var caller = one["caller"]?.GetValue<string>();
-        var token = caller is null ? null : await gate.TokenAsync(caller, file["callers"]![caller]!);
-        var (status, text) = await gate.SendAsync(token, body);
-        Assert.True(one["status"]!.GetValue<int>() == status, $"{name}: {status} {text}");
-        Assert.Contains(one["contains"]?.Text() ?? "", text);
-        Ran.Case("mcp", "cases", index);
-    }
-
-    [Fact]
-    public async Task MCPVectorsAnswerABrokenRuleWith500()
-    {
-        var file = Vectors.Load("mcp");
-        for (var index = 0; index < file["malformedRules"]!.AsArray().Count; index++)
+        var caller = Vectors.Load("mcp")["callers"]![name]!;
+        var team = caller["team"].Text();
+        return new()
         {
-            var gate = new Gate(Plain(file));
-            var (status, _) = await gate.SendAsync(await gate.TokenAsync("boss", file["callers"]!["boss"]!),
-                Message("tools/call", new() { ["name"] = $"malformed{index}", ["arguments"] = new JsonObject() }));
-            Assert.True(status == 500, $"malformed{index}: {status}");
-        }
-        Ran.All("mcp", "malformedRules");
+            ["sub"] = name,
+            ["aud"] = new JsonArray(Url),
+            ["scope"] = string.Join(' ', caller["scopes"].Texts()),
+            ["amr"] = caller["mfa"]?.GetValue<bool>() == true ? new JsonArray("pwd", "mfa") : new JsonArray("pwd"),
+            ["auth_time"] = gate.Issuer.Clock.Now().ToUnixTimeSeconds(),
+            ["urn:zitadel:iam:user:resourceowner:id"] = team,
+            ["urn:zitadel:iam:org:project:roles"] = new JsonObject(caller["roles"].Texts()
+                .Select(r => KeyValuePair.Create(r, (JsonNode?)new JsonObject { [team] = "x" }))),
+        };
     }
 
-    private static FakeMcpServer Entries(JsonObject file)
+    public class MCPVectors
+    {
+        public static TheoryData<int, string> Cases => Vectors.Rows("mcp", "cases");
+        public static TheoryData<int> Malformed => [.. Enumerable.Range(0, Vectors.Load("mcp")["malformedRules"]!.AsArray().Count)];
+
+        [Theory, MemberData(nameof(Cases))]
+        public async Task RunsTheCase(int index, string name)
+        {
+            var one = Vectors.Load("mcp")["cases"]![index]!;
+            var gate = new McpGate(Vectored(), o => o with { Audiences = null });
+            var bytes = one["requestBase64"] is { } encoded ? Convert.FromBase64String(encoded.Text())
+                : Encoding.UTF8.GetBytes(one["request"]?.Text() ?? one["body"]!.ToJsonString());
+            var caller = one["caller"]?.GetValue<string>();
+            var request = await gate.BuildAsync(HttpMethod.Post, null, caller is null ? null : VectorCaller(gate, caller));
+            request.Content = new ByteArrayContent(bytes);
+            request.Content.Headers.TryAddWithoutValidation("content-type", "application/json");
+            var answer = await gate.AnswerAsync(request);
+            Assert.True(one["status"]!.GetValue<int>() == answer.Status, $"{name}: {answer.Status} {answer.Text}");
+            Assert.Contains(one["contains"]?.Text() ?? "", answer.Text + answer.Header("www-authenticate"));
+            Ran.Case("mcp", "cases", index);
+        }
+
+        [Theory, MemberData(nameof(Malformed))]
+        public async Task AnswersTheBrokenRuleWith500(int index)
+        {
+            var gate = new McpGate(Vectored(), o => o with { Audiences = null });
+            var answer = await gate.CallAsync($"malformed{index}", VectorCaller(gate, "boss"));
+            Assert.Equal(500, answer.Status);
+            Ran.Case("mcp", "malformedRules", index);
+        }
+    }
+
+    private static JsonNode Shared => Vectors.Load("mcp_gate");
+
+    private static JsonObject? SharedCaller(JsonNode? name)
+    {
+        if (name?.GetValue<string>() is not { } known) return null;
+        var caller = Shared["callers"]![known]!;
+        var team = caller["team"].Text();
+        return new()
+        {
+            ["sub"] = known,
+            ["urn:zitadel:iam:user:resourceowner:id"] = team,
+            ["urn:zitadel:iam:org:project:roles"] = new JsonObject(caller["roles"].Texts()
+                .Select(r => KeyValuePair.Create(r, (JsonNode?)new JsonObject { [team] = "x" }))),
+            ["scope"] = string.Join(' ', caller["scopes"].Texts()),
+        };
+    }
+
+    private static FakeMcpServer SharedEntries()
     {
         var server = new FakeMcpServer();
-        foreach (var (name, rule) in file["visibility"]!["entries"]!.AsObject()) server.Tools.Add((name, rule is null ? null : Access(rule)));
+        foreach (var (name, rule) in Shared["visibility"]!["entries"]!.AsObject())
+            server.Tools.Add((name, rule is null ? null : Access(rule.ToJsonString())));
+        server.Sessions = true;
         return server;
     }
 
-    private static List<string> Listed(string text) =>
-        [.. JsonNode.Parse(text)!["result"]!["tools"]!.AsArray().Select(t => t!["name"].Text()).Order(StringComparer.Ordinal)];
+    private static TheoryData<int> Indexes(string section) =>
+        [.. Enumerable.Range(0, section.Split('.').Aggregate(Shared, (node, key) => node[key]!).AsArray().Count)];
 
-    private static async Task<string?> Token(Gate gate, JsonObject file, JsonNode? caller) =>
-        caller?.GetValue<string>() is { } name ? await gate.TokenAsync(name, file["callers"]![name]!) : null;
-
-    [Fact]
-    public async Task SharedVisibilityVectors()
+    public class SharedSessionVectors
     {
-        var file = Vectors.Load("mcp_gate");
-        foreach (var one in file["visibility"]!["lists"]!.AsArray())
-        {
-            var shown = one!["visibleToEveryone"]!.GetValue<bool>();
-            var gate = new Gate(Entries(file), o => o with { VisibleToEveryone = shown }, clientAudience: true);
-            var (status, text) = await gate.SendAsync(await Token(gate, file, one["caller"]), Message("tools/list"));
-            Assert.Equal(200, status);
-            Assert.Equal(one["names"].Texts(), Listed(text));
-        }
-        foreach (var one in file["visibility"]!["calls"]!.AsArray())
-        {
-            var gate = new Gate(Entries(file), o => o with { VisibleToEveryone = true }, clientAudience: true);
-            var (status, _) = await gate.SendAsync(await Token(gate, file, one!["caller"]),
-                Message("tools/call", new() { ["name"] = one["tool"]!.DeepClone() }));
-            Assert.True(one["status"]!.GetValue<int>() == status, $"{one.ToJsonString()}: {status}");
-        }
-        Ran.All("mcp_gate", "visibility.lists");
-        Ran.All("mcp_gate", "visibility.calls");
-    }
+        public static TheoryData<int> Sessions => Indexes("sessions");
 
-    [Fact]
-    public async Task SharedMalformedVisibilityIsRefused()
-    {
-        var file = Vectors.Load("mcp_gate");
-        foreach (var value in file["visibility"]!["malformed"]!.AsArray())
+        [Theory, MemberData(nameof(Sessions))]
+        public async Task KeepsTheSession(int index)
         {
-            var server = new FakeMcpServer();
-            server.Tools.Add(("broken", Access(value)));
-            var gate = new Gate(server, clientAudience: true);
-            var (status, _) = await gate.SendAsync(await gate.TokenAsync("ada", file["callers"]!["ada"]!),
-                Message("tools/call", new() { ["name"] = "broken" }));
-            Assert.True(status == 500, $"{value?.ToJsonString()}: {status}");
-        }
-        Ran.All("mcp_gate", "visibility.malformed");
-    }
-
-    private sealed class Counting : IZitadelCoazEvaluator
-    {
-        public int Asked { get; private set; }
-        public Task<IReadOnlyList<ZitadelAnswer>> EvaluateAsync(IReadOnlyList<ZitadelEvaluation> questions, CancellationToken cancellationToken = default)
-        {
-            Asked += questions.Count;
-            return Task.FromResult<IReadOnlyList<ZitadelAnswer>>([.. questions.Select(_ => new ZitadelAnswer(true))]);
-        }
-    }
-
-    [Fact]
-    public async Task SharedPolicyVisibilityVectors()
-    {
-        var file = Vectors.Load("mcp_gate");
-        var policy = file["policy"]!;
-        FakeMcpServer Made()
-        {
-            var server = new FakeMcpServer();
-            foreach (var (name, entry) in policy["entries"]!.AsObject())
-            {
-                var meta = entry!["mapped"]?.GetValue<bool>() == true
-                    ? ZitadelPolicy.Create(new() { Coaz = [new("use", new("entry", name))] }) : [];
-                if (entry["rule"] is { } rule) meta["com.zitadel/access"] = rule.DeepClone();
-                server.Tools.Add((name, meta));
-            }
-            return server;
-        }
-        foreach (var one in policy["anonymousLists"]!.AsArray())
-        {
-            var decider = new Counting();
-            var shown = one!["visibleToEveryone"]!.GetValue<bool>();
-            var gate = new Gate(Made(), o => o with { Decider = decider, VisibleToEveryone = shown }, clientAudience: true);
-            var (_, text) = await gate.SendAsync(null, Message("tools/list"));
-            Assert.Equal(one["names"].Texts().Order(StringComparer.Ordinal), Listed(text));
-            foreach (var call in policy["anonymousCalls"]!.AsArray())
-            {
-                var (status, _) = await gate.SendAsync(null, Message("tools/call", new() { ["name"] = call!["name"]!.DeepClone() }));
-                Assert.True(call["status"]!.GetValue<int>() == status, $"{call["name"]}: {status}");
-            }
-            Assert.Equal(0, decider.Asked);
-        }
-        Ran.All("mcp_gate", "policy.anonymousLists");
-        Ran.All("mcp_gate", "policy.anonymousCalls");
-    }
-
-    [Fact]
-    public async Task SharedSessionVectors()
-    {
-        var file = Vectors.Load("mcp_gate");
-        foreach (var session in file["sessions"]!.AsArray())
-        {
-            var server = Entries(file);
-            server.Sessions = true;
-            var gate = new Gate(server, clientAudience: true);
-            await gate.SendAsync(await Token(gate, file, session!["opener"]), Message("tools/list"));
+            var session = Shared["sessions"]![index]!;
+            var gate = new McpGate(SharedEntries());
+            await gate.RequestAsync("tools/list", claims: SharedCaller(session["opener"]));
             var statuses = new List<int>();
             foreach (var one in session["requests"]!.AsArray())
             {
                 var method = one!["method"].Text();
                 var parameters = method == "tools/call" ? new JsonObject { ["name"] = "plain" } : null;
-                var (status, _) = await gate.SendAsync(await Token(gate, file, one["caller"]), Message(method, parameters),
-                    headers: [("mcp-session-id", "s1")]);
-                statuses.Add(status);
+                statuses.Add((await gate.RequestAsync(method, parameters, SharedCaller(one["caller"]), Session())).Status);
             }
             Assert.Equal(session["requests"]!.AsArray().Select(r => r!["status"]!.GetValue<int>()), statuses);
+            Ran.Case("mcp_gate", "sessions", index);
         }
-        Ran.All("mcp_gate", "sessions");
     }
 
-    [Fact]
-    public async Task SharedStreamVectors()
+    public class SharedURIVectors
     {
-        var file = Vectors.Load("mcp_gate");
-        foreach (var one in file["streams"]!.AsArray())
-        {
-            var server = Entries(file);
-            server.Sessions = true;
-            var gate = new Gate(server, clientAudience: true);
-            await gate.SendAsync(await Token(gate, file, one!["opener"]), Message("tools/list"));
-            var (status, _) = await gate.SendAsync(await Token(gate, file, one["caller"]), null,
-                new HttpMethod(one["method"].Text()), [("mcp-session-id", "s1")]);
-            Assert.True(one["status"]!.GetValue<int>() == status, $"{one.ToJsonString()}: {status}");
-        }
-        Ran.All("mcp_gate", "streams");
-    }
+        public static TheoryData<int> Cases => Indexes("uris.cases");
 
-    [Fact]
-    public async Task SharedURIVectors()
-    {
-        var file = Vectors.Load("mcp_gate");
-        var uris = file["uris"]!;
-        var server = new FakeMcpServer();
-        foreach (var (uri, rule) in uris["resources"]!.AsObject()) server.Resources.Add((uri, rule is null ? null : Access(rule)));
-        foreach (var template in uris["templates"].Texts()) server.Templates.Add((template, null));
-        var gate = new Gate(server, clientAudience: true);
-        var failed = new List<string>();
-        foreach (var one in uris["cases"]!.AsArray())
+        [Theory, MemberData(nameof(Cases))]
+        public async Task AnswersTheRead(int index)
         {
-            var (status, _) = await gate.SendAsync(await Token(gate, file, one!["caller"]),
-                Message("resources/read", new() { ["uri"] = one["uri"]!.DeepClone() }));
-            if (one["status"]!.GetValue<int>() != status) failed.Add($"{one["uri"]}: {status}");
+            var uris = Shared["uris"]!;
+            var server = new FakeMcpServer();
+            foreach (var (uri, rule) in uris["resources"]!.AsObject()) server.Resources.Add((uri, rule is null ? null : Access(rule.ToJsonString())));
+            foreach (var template in uris["templates"].Texts()) server.Templates.Add((template, null));
+            var one = uris["cases"]![index]!;
+            var answer = await new McpGate(server).RequestAsync("resources/read", new() { ["uri"] = one["uri"]!.DeepClone() },
+                SharedCaller(one["caller"]));
+            Assert.Equal(one["status"]!.GetValue<int>(), answer.Status);
+            Ran.Case("mcp_gate", "uris.cases", index);
         }
-        Assert.Empty(failed);
-        Ran.All("mcp_gate", "uris.cases");
+
         // The SDK routes the scheme in any case.
-        Assert.True(Addresses.Template("note://{id}")("NOTE://1"));
+        [Fact]
+        public void MatchesTheSchemeInAnyCase() => Assert.True(Addresses.Template("note://{id}")("NOTE://1"));
     }
 
-    [Fact]
-    public async Task SharedAddressVectors()
+    public class SharedAddressVectors
     {
-        var file = Vectors.Load("mcp_gate");
-        foreach (var one in file["addresses"]!.AsArray())
+        public static TheoryData<int> Cases => Indexes("addresses");
+
+        [Theory, MemberData(nameof(Cases))]
+        public async Task AnswersThePreflight(int index)
         {
-            var resource = one!["resource"].Text();
+            var one = Shared["addresses"]![index]!;
+            var resource = one["resource"].Text();
             var allowed = one["allowed"].Texts();
-            var gate = new Gate(Entries(file), o => o with { Origins = allowed }, resource, clientAudience: true);
-            var (status, _) = await gate.SendAsync(null, null, HttpMethod.Options,
-                [("host", one["host"].Text()), ("origin", one["origin"].Text()), ("access-control-request-method", "POST")]);
-            Assert.True(one["status"]!.GetValue<int>() == status, $"{one.ToJsonString()}: {status}");
+            var gate = new McpGate(SharedEntries(), o => o with { Origins = allowed, ResourceUrl = ZitadelResourceUrl.From(resource) });
+            var answer = await gate.SendAsync(HttpMethod.Options, url: resource,
+                headers: [("host", one["host"].Text()), ("origin", one["origin"].Text()), ("access-control-request-method", "POST")]);
+            Assert.Equal(one["status"]!.GetValue<int>(), answer.Status);
+            Ran.Case("mcp_gate", "addresses", index);
         }
-        Ran.All("mcp_gate", "addresses");
     }
 
-    [Fact]
-    public async Task SharedNoAnonymousListingVectors()
+    public class SharedNoAnonymousListingVectors
     {
-        var file = Vectors.Load("mcp_gate");
-        var want = file["noAnonymousListing"]!;
-        var gate = new Gate(Entries(file), o => o with { AnonymousListing = false }, clientAudience: true);
-        var (status, _) = await gate.SendAsync(null, Message(want["method"].Text()));
-        Assert.Equal(want["status"]!.GetValue<int>(), status);
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task RefusesAListWithoutAToken(bool decides)
+        {
+            var gate = new McpGate(SharedEntries(), o => o with { AnonymousListing = false, Decider = decides ? new McpDecider() : null });
+            var want = Shared["noAnonymousListing"]!;
+            Assert.Equal(want["status"]!.GetValue<int>(), (await gate.RequestAsync(want["method"].Text())).Status);
+        }
+    }
+
+    public class ACallerWithoutATokenReadsAndEndsItsSession
+    {
+        public static TheoryData<int> Streams => Indexes("streams");
+
+        [Theory, MemberData(nameof(Streams))]
+        public async Task AnswersTheRequestOfASession(int index)
+        {
+            var one = Shared["streams"]![index]!;
+            var gate = new McpGate(SharedEntries());
+            await gate.RequestAsync("tools/list", claims: SharedCaller(one["opener"]));
+            var answer = await gate.SendAsync(new HttpMethod(one["method"].Text()), claims: SharedCaller(one["caller"]), headers: Session());
+            Assert.Equal(one["status"]!.GetValue<int>(), answer.Status);
+            Ran.Case("mcp_gate", "streams", index);
+        }
+    }
+
+    public class AMappingNeedsAPolicyEngine
+    {
+        [Theory]
+        [InlineData("mapped")]
+        [InlineData("pubmapped")]
+        public async Task DoesNotRunTheMappedToolWithoutADecisionPoint(string name) =>
+            Assert.Equal(500, (await new McpGate(Hard()).CallAsync(name, User)).Status);
+    }
+
+    public class ATemplateDoesNotBypassTheRuleOfAResource
+    {
+        private static Task<McpAnswer> Read(McpGate gate, string uri, JsonObject? claims = null, string method = "resources/read") =>
+            gate.RequestAsync(method, new() { ["uri"] = uri }, claims);
+
+        [Theory]
+        [InlineData("note://payroll?x", 200)]
+        [InlineData("note://payroll#x", 401)]
+        public async Task AppliesTheRuleOfTheTemplateThatMatches(string uri, int anonymous)
+        {
+            // The .NET SDK does not route a query to {id}, but to the public {+rest}.
+            Assert.Equal(anonymous, (await Read(new McpGate(Hard()), uri)).Status);
+            var admins = new FakeMcpServer();
+            admins.Templates.Add(("note://{id}", Rule(new() { Roles = ["admin"] })));
+            Assert.Equal(403, (await Read(new McpGate(admins), uri, User)).Status);
+        }
+
+        [Theory]
+        [InlineData("https://files.example./admin")]
+        [InlineData("https://user@files.example/admin")]
+        [InlineData("https://user:pw@files.example/admin")]
+        [InlineData("https://files.example:443/admin")]
+        [InlineData("https://u%2Fx@files.example.:443/admin")]
+        [InlineData("note://files.example./admin")]
+        [InlineData("note://user@files.example/admin")]
+        [InlineData("note://user:pw@files.example./admin")]
+        public async Task DoesNotLetItStepAroundTheRuleOfOneResource(string uri)
+        {
+            var gate = new McpGate(Exact());
+            foreach (var method in new[] { "resources/read", "resources/subscribe" })
+            {
+                Assert.Equal(401, (await Read(gate, uri, method: method)).Status);
+                Assert.Equal(403, (await Read(gate, uri, User, method)).Status);
+            }
+        }
+
+        [Theory]
+        [InlineData("https://other.example./admin")]
+        [InlineData("https://user@files.example/open")]
+        [InlineData("note://other.example/admin")]
+        public async Task StillServesItByTheTemplate(string uri) => Assert.Equal(200, (await Read(new McpGate(Exact()), uri)).Status);
+
+        [Theory]
+        [InlineData("note://vault")]
+        [InlineData("note://va\nult")]
+        [InlineData("note://vault?x")]
+        [InlineData("note://vault/")]
+        [InlineData("note://vault//")]
+        [InlineData("note://vault#x")]
+        [InlineData("note://x/../vault")]
+        [InlineData("note://vault/.")]
+        [InlineData("note:////vault")]
+        [InlineData("note://a//b")]
+        [InlineData("note://%76ault")]
+        [InlineData("note://./vault")]
+        [InlineData("note://../vault")]
+        [InlineData("note://%2E/vault")]
+        [InlineData("NOTE://vault")]
+        public async Task DoesNotReadTheAdminResourceAs(string uri) =>
+            Assert.Equal(403, (await Read(new McpGate(Outgoing()), uri, User)).Status);
+
+        [Fact]
+        public async Task ReadsAnotherResourceOfTheTemplate() =>
+            Assert.Equal(200, (await Read(new McpGate(Outgoing()), "note://shelf/1?page=2", User)).Status);
+
+        [Theory]
+        [InlineData("note://x/a%20b")]
+        [InlineData("note://x/%C3%A9")]
+        [InlineData("note://x/%c3%a9")]
+        public async Task DoesNotReadAnAdminResourceByTheEncodedAddress(string uri)
+        {
+            var server = Outgoing();
+            foreach (var admin in new[] { "note://x/a b", "note://x/\u00e9" }) server.Resources.Add((admin, Rule(new() { Roles = ["admin"] })));
+            Assert.Equal(403, (await Read(new McpGate(server), uri, User)).Status);
+        }
+    }
+
+    public class TheNamedEntryIsTheOneThatIsChecked
+    {
+        [Fact]
+        public async Task DoesNotLetParamsRefReplaceTheNamedEntry()
+        {
+            var gate = new McpGate(Hard());
+            static JsonObject Ref() => new() { ["type"] = "ref/prompt", ["name"] = "ask" };
+            Assert.Equal(403, (await gate.RequestAsync("tools/call", new() { ["name"] = "admin", ["ref"] = Ref() }, User)).Status);
+            Assert.Equal(403, (await gate.RequestAsync("resources/read", new() { ["uri"] = "note://x", ["ref"] = Ref() }, User)).Status);
+        }
+
+        [Theory]
+        [InlineData("""{"City":{}}""")]
+        [InlineData("""{"city":{"ZIP":"1"}}""")]
+        public async Task RefusesArgumentsInAnotherLetterCase(string arguments) =>
+            Assert.Equal(400, (await new McpGate(Outgoing()).CallAsync("typed", User, Claims(arguments))).Status);
+
+        [Theory]
+        [InlineData("$params.arguments.account")]
+        [InlineData("$params.arguments.?account")]
+        public async Task RefusesAnotherLetterCaseOfAnArgumentThatOnlyTheMappingReads(string id)
+        {
+            var server = new FakeMcpServer();
+            server.Tools.Add(("pay", Rule(new() { Coaz = [new("pay", new("account", id))] })));
+            var gate = new McpGate(server, o => o with { Decider = new McpDecider() });
+            Assert.Equal(400, (await gate.CallAsync("pay", User, Claims("""{"Account":"1"}"""))).Status);
+        }
+    }
+
+    public class AnotherSiteIsRefused
+    {
+        private const string Own = "https://mcp.example.com";
+
+        private static Task<McpAnswer> From(McpGate gate, string origin, string method = "tools/list") =>
+            gate.RequestAsync(method, headers: [("origin", origin)]);
+
+        private static McpGate Allowing(params string[] origins) => new(Hard(), o => o with { Origins = origins });
+
+        [Theory]
+        [InlineData("https://evil.example")]
+        [InlineData("null")]
+        [InlineData("http://mcp.example.com")]
+        public async Task RefusesTheOrigin(string origin) => Assert.Equal(403, (await From(Allowing(), origin)).Status);
+
+        [Fact]
+        public async Task TakesItsOwnOriginAndTheConfiguredOnes()
+        {
+            Assert.Equal(200, (await From(Allowing(), Own)).Status);
+            var other = Allowing("https://app.example");
+            foreach (var origin in new[] { "https://app.example", Own })
+            {
+                var answer = await From(other, origin);
+                Assert.Equal((200, origin), (answer.Status, answer.Header("access-control-allow-origin")));
+            }
+        }
+
+        [Theory]
+        [InlineData("https://app.example:443", "https://app.example")]
+        [InlineData("https://app.example", "https://app.example:443")]
+        [InlineData("http://app.example:80", "http://app.example")]
+        [InlineData(null, "https://mcp.example.com:443")]
+        public async Task TakesTheOriginWithTheDefaultPort(string? allowed, string origin)
+        {
+            var answer = await From(Allowing(allowed is null ? [] : [allowed]), origin);
+            Assert.Equal((200, origin), (answer.Status, answer.Header("access-control-allow-origin")));
+        }
+
+        [Theory]
+        [InlineData("https://mcp.example.com:8443")]
+        [InlineData("https://user@mcp.example.com")]
+        [InlineData("https://mcp.example.com/path")]
+        [InlineData("https://mcp.example.com/")]
+        public async Task RefusesTheOtherSpellingOfItsOrigin(string origin) =>
+            Assert.Equal(403, (await From(Allowing(), origin)).Status);
+
+        [Fact]
+        public async Task AllowsTheParameterHeadersThatTheBrowserAsksForAndNoOthers()
+        {
+            var answer = await Allowing().SendAsync(HttpMethod.Options, headers:
+            [
+                ("origin", Own), ("access-control-request-method", "POST"),
+                ("access-control-request-headers", "content-type, mcp-param-region, x-evil, Mcp-Param-Tenant-Id, mcp-param-, mcp-param-a b"),
+            ]);
+            Assert.Equal("Authorization, Content-Type, Accept, DPoP, Last-Event-ID, Mcp-Session-Id, Mcp-Protocol-Version, "
+                + "Mcp-Method, Mcp-Name, mcp-param-region, Mcp-Param-Tenant-Id", answer.Header("access-control-allow-headers"));
+        }
+
+        [Fact]
+        public async Task AnswersThePreflightOfAnAllowedOriginItselfWithoutAToken()
+        {
+            var reached = 0;
+            var gate = new McpGate((_, _) =>
+            {
+                reached++;
+                return Empty();
+            });
+            Task<McpAnswer> Preflight(string origin) =>
+                gate.SendAsync(HttpMethod.Options, headers: [("origin", origin), ("access-control-request-method", "POST")]);
+            var answer = await Preflight(Own);
+            Assert.Equal(204, answer.Status);
+            Assert.Equal(Own, answer.Header("access-control-allow-origin"));
+            Assert.Equal("GET, POST, DELETE", answer.Header("access-control-allow-methods"));
+            Assert.Equal("600", answer.Header("access-control-max-age"));
+            Assert.Equal("Origin", answer.Header("vary"));
+            Assert.Equal(403, (await Preflight("https://evil.example")).Status);
+            Assert.Equal(0, reached);
+        }
+
+        [Theory]
+        [InlineData("tools/list", 200)]
+        [InlineData("logging/setLevel", 401)]
+        public async Task LetsABrowserOfAnAllowedOriginReadTheAnswer(string method, int status)
+        {
+            var answer = await From(Allowing("https://app.example"), "https://app.example", method);
+            Assert.Equal(status, answer.Status);
+            Assert.Equal("https://app.example", answer.Header("access-control-allow-origin"));
+            Assert.Equal("Mcp-Session-Id, WWW-Authenticate, DPoP-Nonce", answer.Header("access-control-expose-headers"));
+            Assert.Contains("Origin", answer.Header("vary"));
+        }
+    }
+
+    public class TheChallengeNamesTheScopes
+    {
+        private static JsonObject? Params(string? name) => name is null ? null : new() { ["name"] = name };
+
+        [Theory]
+        [InlineData("logging/setLevel", null, null)]
+        [InlineData("tools/call", "plain", null)]
+        [InlineData("tools/call", "scoped", null)]
+        [InlineData("tools/call", "plain", "other")]
+        public async Task NamesTheConfiguredScopesInThe401(string method, string? name, string? audience)
+        {
+            var gate = new McpGate(Hard(), o => o with { Scopes = [ZitadelScope.From("mcp")] });
+            var answer = await gate.RequestAsync(method, Params(name), audience is null ? null : new() { ["aud"] = audience });
+            Assert.Equal(401, answer.Status);
+            Assert.Matches("scope=\"mcp[ \"]", answer.Header("www-authenticate"));
+        }
+
+        [Theory]
+        [InlineData("logging/setLevel", null, null)]
+        [InlineData("tools/call", "plain", null)]
+        [InlineData("tools/call", "plain", "other")]
+        public async Task NamesTheScopesOfTheRulesInThe401(string method, string? name, string? audience)
+        {
+            var answer = await new McpGate(Hard()).RequestAsync(method, Params(name),
+                audience is null ? null : new() { ["aud"] = audience });
+            Assert.Equal(401, answer.Status);
+            Assert.Contains("scope=\"todos:delete\"", answer.Header("www-authenticate"));
+        }
+    }
+
+    public class ASessionBelongsToOneCaller
+    {
+        private static async Task<int> Ping(McpGate gate, JsonObject? claims = null, string id = "s1") =>
+            (await gate.RequestAsync("ping", claims: claims, headers: Session(id))).Status;
+
+        private static async Task<McpGate> Opened(JsonObject? claims = null)
+        {
+            var gate = new McpGate(Sessionful);
+            Assert.Equal(200, (await gate.RequestAsync("initialize", claims: claims)).Status);
+            return gate;
+        }
+
+        private sealed class Down : IZitadelCache
+        {
+            private readonly ZitadelMemoryCache _inner = new();
+            private static void Fail(string key)
+            {
+                if (key.Contains("session", StringComparison.Ordinal)) throw new InvalidOperationException("down");
+            }
+            public ValueTask<string?> GetAsync(string key, CancellationToken cancellationToken = default)
+            {
+                Fail(key);
+                return _inner.GetAsync(key, cancellationToken);
+            }
+            public ValueTask PutAsync(string key, string value, TimeSpan life, CancellationToken cancellationToken = default)
+            {
+                Fail(key);
+                return _inner.PutAsync(key, value, life, cancellationToken);
+            }
+            public ValueTask<bool> AddIfAbsentAsync(string key, TimeSpan life, CancellationToken cancellationToken = default) =>
+                _inner.AddIfAbsentAsync(key, life, cancellationToken);
+        }
+
+        [Fact]
+        public async Task RefusesASessionWhenTheCacheFails()
+        {
+            var gate = new McpGate((_, _) => Empty("s1"), auth: o => o with { Cache = new Down() });
+            Assert.Equal(503, (await gate.SendAsync(HttpMethod.Get, claims: User)).Status);
+            Assert.Equal(503, (await gate.SendAsync(HttpMethod.Get, claims: User, headers: Session())).Status);
+        }
+
+        [Theory]
+        [InlineData("GET")]
+        [InlineData("DELETE")]
+        public async Task GivesASessionToItsUserOnly(string method)
+        {
+            var gate = await Opened(Sub("alice"));
+            async Task<int> Use(JsonObject? claims = null, string id = "s1") =>
+                (await gate.SendAsync(new HttpMethod(method), claims: claims, headers: Session(id))).Status;
+            Assert.Equal(200, await Use(Sub("alice")));
+            Assert.Equal(404, await Use(Sub("bob")));
+            Assert.Equal(404, await Use(Sub("alice"), "other"));
+            Assert.Equal(404, await Use());
+        }
+
+        [Fact]
+        public async Task HidesTheSessionOfAUserFromACallerWithoutAToken() =>
+            Assert.Equal(404, await Ping(await Opened(Sub("alice"))));
+
+        [Fact]
+        public async Task KeepsASessionWithoutATokenForCallersWithoutOne() => Assert.Equal(200, await Ping(await Opened()));
+
+        [Fact]
+        public async Task GivesASessionWithoutATokenToTheFirstCallerWithOne()
+        {
+            var gate = await Opened();
+            Assert.Equal(200, await Ping(gate, Sub("alice")));
+            Assert.Equal(404, await Ping(gate, Sub("bob")));
+            Assert.Equal(404, await Ping(gate));
+            Assert.Equal(200, await Ping(gate, Sub("alice")));
+        }
+
+        [Fact]
+        public async Task GivesItToOnlyOneOfTwoCallersAtTheSameTime()
+        {
+            var gate = await Opened();
+            var statuses = await Task.WhenAll(Ping(gate, Sub("alice")), Ping(gate, Sub("bob")));
+            Assert.Equal([200, 404], statuses.Order());
+        }
+
+        [Fact]
+        public async Task KeepsTheClaimAgainstACallerWithoutATokenAtTheSameTime()
+        {
+            var gate = await Opened();
+            await Task.WhenAll(Ping(gate, Sub("alice")), Ping(gate));
+            Assert.Equal(404, await Ping(gate));
+            Assert.Equal(200, await Ping(gate, Sub("alice")));
+        }
+
+        [Fact]
+        public async Task DoesNotGiveItToACallerThatTheGateRefuses()
+        {
+            var gate = await Opened();
+            Assert.Equal(403, await Ping(gate, Machine));
+            Assert.Equal(200, await Ping(gate));
+        }
+
+        [Fact]
+        public async Task NeverReadsTheRulesInASessionThatTheCallerDoesNotOwn()
+        {
+            var used = new List<string?>();
+            var gate = new McpGate((request, _) =>
+            {
+                used.Add(request.Headers.TryGetValues("mcp-session-id", out var found) ? found.First() : null);
+                return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.BadRequest) { Content = new ByteArrayContent([]) });
+            });
+            await gate.RequestAsync("tools/call", new() { ["name"] = "plain" }, User, Session("of-another"));
+            Assert.DoesNotContain("of-another", used);
+        }
+
+        [Fact]
+        public async Task Answers404ForASessionThatAStatefulServerDoesNotKnow()
+        {
+            var answer = await new McpGate(SharedEntries()).RequestAsync("tools/call", new() { ["name"] = "plain" }, User, Session("expired"));
+            Assert.Equal(404, answer.Status);
+        }
+    }
+
+    public class ARoleRuleNeedsAnActiveTeam
+    {
+        [Fact]
+        public async Task RefusesARoleRuleWhenTheCallerHasNoActiveTeam()
+        {
+            // A nextgen token without a team claim has roles that belong to no team.
+            var gate = new McpGate(Hard(), o => o with { Verifier = new Verifier("""{"sub":"u","sid":"s","roles":["admin"]}""") });
+            Assert.Equal(403, (await gate.CallAsync("admin", User)).Status);
+        }
+    }
+
+    public class AStatefulSessionWorksWithTheSDKClient
+    {
+        [Fact]
+        public async Task AnswersACallInTheSessionThatTheServerOpened()
+        {
+            var gate = new McpGate(SharedEntries());
+            await gate.RequestAsync("initialize", claims: User);
+            var answer = await gate.RequestAsync("tools/call", new() { ["name"] = "plain" }, User, Session());
+            Assert.Equal(200, answer.Status);
+            Assert.Contains("plain by user-1", answer.Text);
+        }
+    }
+
+    public class AClientThatLogsInAfterConnectingKeepsItsSession
+    {
+        [Fact]
+        public async Task LetsAClientLogInWithoutANewSession()
+        {
+            var server = Hard();
+            server.Sessions = true;
+            var gate = new McpGate(server);
+            await gate.RequestAsync("initialize");
+            Task<McpAnswer> Call(JsonObject? claims = null) =>
+                gate.RequestAsync("tools/call", new() { ["name"] = "plain" }, claims, Session());
+            Assert.Equal(401, (await Call()).Status);
+            Assert.Contains("plain", (await Call(Sub("alice"))).Text);
+            Assert.Equal(404, (await Call(Sub("bob"))).Status);
+        }
+    }
+
+    public class ASessionKeepsTheRulesOfItsServer
+    {
+        [Fact]
+        public async Task KeepsTheRulesWhenALaterRequestAsksForAnotherServer()
+        {
+            // A session keeps the server that it was opened on.
+            var strict = new FakeMcpServer();
+            strict.Tools.Add(("do", Rule(new() { Roles = ["admin"] })));
+            var open = new FakeMcpServer();
+            open.Tools.Add(("do", Rule(new() { Public = true })));
+            var sessions = new Dictionary<string, FakeMcpServer>();
+            var gate = new McpGate(async (request, cancellationToken) =>
+            {
+                var id = request.Headers.TryGetValues("mcp-session-id", out var found) ? found.First() : null;
+                var chosen = id is null ? request.Headers.Contains("x-open") ? open : strict : sessions.GetValueOrDefault(id);
+                if (chosen is null) return new HttpResponseMessage(System.Net.HttpStatusCode.NotFound) { Content = new ByteArrayContent([]) };
+                var initialize = id is null && (await ReadAsync(request))["method"].Text() == "initialize";
+                // This server lists its entries only inside a session.
+                if (id is null && !initialize)
+                    return new HttpResponseMessage(System.Net.HttpStatusCode.BadRequest) { Content = new ByteArrayContent([]) };
+                var answer = await chosen.HandleAsync(request, cancellationToken);
+                if (!initialize) return answer;
+                sessions["s1"] = chosen;
+                answer.Headers.TryAddWithoutValidation("mcp-session-id", "s1");
+                return answer;
+            });
+            await gate.RequestAsync("initialize", claims: User);
+            async Task<int> Call(string session) =>
+                (await gate.RequestAsync("tools/call", new() { ["name"] = "do" }, User, [("mcp-session-id", session), ("x-open", "1")])).Status;
+            Assert.Equal(403, await Call("s1"));
+            Assert.Equal(404, await Call("unknown"));
+        }
+    }
+
+    public class ASpanCarriesTheReasonOfARefusal
+    {
+        [Fact]
+        public async Task PublishesTheCodeOfARefusedCall()
+        {
+            var codes = new List<object?>();
+            using var parent = new Activity("test").Start();
+            using var listener = new ActivityListener
+            {
+                ShouldListenTo = source => source.Name == ZitadelAttributes.SourceName,
+                Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllData,
+                ActivityStopped = activity =>
+                {
+                    if (activity.OperationName == ZitadelAttributes.SpanMcpCall && activity.TraceId == parent.TraceId)
+                        codes.Add(activity.GetTagItem(ZitadelAttributes.ErrorCode));
+                },
+            };
+            ActivitySource.AddActivityListener(listener);
+            var gate = new McpGate(Todos());
+            await gate.CallAsync("strong", User);
+            await gate.RequestAsync("tools/call", new() { ["name"] = "strong" }, headers: [("authorization", "Bearer broken")]);
+            await gate.CallAsync("strong");
+            Assert.Equal(["assurance_required", "token_invalid", "login_required"], codes.Select(c => c?.ToString()));
+        }
+    }
+
+    public class AnEntryOfANewKindIsFoundAfterTheFirstRead
+    {
+        [Fact]
+        public async Task ReadsTheRulesAgainForAnEntryThatItDoesNotKnow()
+        {
+            var server = Tools("plain");
+            var gate = new McpGate(server);
+            Assert.Equal(200, (await gate.CallAsync("plain", User)).Status);
+            server.Prompts.Add(("late", null));
+            var answer = await gate.RequestAsync("prompts/get", new() { ["name"] = "late" }, User);
+            Assert.Equal(200, answer.Status);
+            Assert.Contains("\"messages\":[]", answer.Text);
+        }
+
+        [Fact]
+        public async Task ReadsTheRulesForUnknownEntriesAtMostOnceASecond()
+        {
+            var server = Tools();
+            var gate = new McpGate(server);
+            Task<McpAnswer> Call() => gate.CallAsync("gone", User);
+            await Call();
+            var first = server.Asked.Count;
+            await Call();
+            await Call();
+            Assert.Equal(first, server.Asked.Count);
+            gate.Issuer.Clock.Advance(TimeSpan.FromSeconds(1));
+            await Call();
+            Assert.True(server.Asked.Count > first);
+        }
+    }
+
+    public class SessionsWithoutATokenAreBounded
+    {
+        [Fact]
+        public async Task ClosesTheLeastRecentlyUsedOneForOneMoreThan1000()
+        {
+            var made = 0;
+            var closed = new List<string>();
+            var gate = new McpGate((request, _) =>
+            {
+                var id = request.Headers.TryGetValues("mcp-session-id", out var found) ? found.First() : null;
+                if (request.Method == HttpMethod.Delete)
+                {
+                    closed.Add(id!);
+                    return Empty();
+                }
+                return Empty(id ?? $"s{++made}");
+            });
+            async Task Open(int count)
+            {
+                for (var index = 0; index < count; index++) Assert.Equal(200, (await gate.RequestAsync("initialize")).Status);
+            }
+            async Task<int> Use(string id) => (await gate.RequestAsync("ping", headers: Session(id))).Status;
+            await Open(1000);
+            gate.Issuer.Clock.Advance(TimeSpan.FromSeconds(1));
+            Assert.Equal(200, await Use("s1"));
+            await Open(1);
+            Assert.Equal(["s2"], closed);
+            int[] after = [await Use("s2"), await Use("s1"), await Use("s1001")];
+            Assert.Equal([404, 200, 200], after);
+        }
+    }
+
+    public class AClaimedSessionClosesItsAnonymousStream
+    {
+        private static readonly (string, string)[] InSession = [("mcp-session-id", "s1")];
+
+        private static async Task<(McpGate, Task<int>)> ListeningAsync()
+        {
+            var gate = new McpGate((request, _) =>
+            {
+                if (request.Method != HttpMethod.Get) return Empty(request.Headers.Contains("mcp-session-id") ? null : "s1");
+                // A stream that stays open.
+                var content = new StreamContent(new Pipe().Reader.AsStream());
+                content.Headers.TryAddWithoutValidation("content-type", "text/event-stream");
+                return Task.FromResult(new HttpResponseMessage { Content = content });
+            });
+            await gate.RequestAsync("initialize");
+            var stream = await gate.Endpoint.HandleAsync(await gate.BuildAsync(HttpMethod.Get, null, null, InSession),
+                TestContext.Current.CancellationToken);
+            var body = await stream.Content.ReadAsStreamAsync(TestContext.Current.CancellationToken);
+            return (gate, body.ReadAsync(new byte[64], TestContext.Current.CancellationToken).AsTask());
+        }
+
+        [Fact]
+        public async Task EndsTheStreamWhenACallerWithATokenTakesTheSession()
+        {
+            var (gate, read) = await ListeningAsync();
+            await gate.RequestAsync("ping", claims: User, headers: InSession);
+            Assert.Equal(0, await read.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
+        }
+
+        [Fact]
+        public async Task LeavesThePlaceOfTheStreamFreeForTheOwner()
+        {
+            var (gate, _) = await ListeningAsync();
+            await gate.RequestAsync("ping", claims: User, headers: InSession);
+            var owned = await gate.Endpoint.HandleAsync(await gate.BuildAsync(HttpMethod.Get, null, User, InSession),
+                TestContext.Current.CancellationToken);
+            Assert.Equal(200, (int)owned.StatusCode);
+        }
+
+        [Fact]
+        public async Task KeepsTheStreamOpenForARequestWithoutAToken()
+        {
+            var (gate, read) = await ListeningAsync();
+            await gate.RequestAsync("ping", headers: InSession);
+            Assert.False(read.IsCompleted);
+        }
+    }
+
+    // A gate with one entry that needs DPoP, a plain one and a public one.
+    private sealed class Billing
+    {
+        public McpGate Gate { get; }
+        public ZitadelDPoPSender Sender { get; }
+        public ZitadelSealer Sealer { get; } = new([ZitadelSecret.From(ZitadelFakeUser.TestSecret)]);
+
+        public Billing(bool checker = true, bool allowBearer = true, bool nonce = false,
+            Func<ZitadelMcpEndpointOptions, ZitadelMcpEndpointOptions>? change = null)
+        {
+            var server = new FakeMcpServer();
+            server.Tools.AddRange(
+            [
+                ("pay", Rule(new() { Proof = "dpop", Scopes = ["pay"] })), ("proof", Rule(new() { Proof = "dpop" })),
+                ("plain", null), ("open", Rule(new() { Public = true })),
+            ]);
+            ZitadelFixedClock? clock = null;
+            Gate = new McpGate(server.HandleAsync, o =>
+            {
+                var options = o with
+                {
+                    Proofs = checker
+                        ? [new ZitadelDPoPChecker(new ZitadelReplayGuard(new ZitadelMemoryCache(clock: clock)),
+                            nonce: nonce ? Sealer : null, allowBearer: allowBearer, clock: clock)]
+                        : [],
+                };
+                return change?.Invoke(options) ?? options;
+            }, auth: o =>
+            {
+                clock = (ZitadelFixedClock)o.Clock!;
+                return o;
+            });
+            Sender = new ZitadelDPoPSender(ZitadelFakes.Signer(), Gate.Issuer.Clock);
+        }
+
+        private JsonObject Bound() => new() { ["cnf"] = new JsonObject { ["jkt"] = Sender.Thumbprint } };
+
+        public async Task<McpAnswer> CallAsync(string scheme, string token, string tool, string url = Url, string? nonce = null)
+        {
+            var access = token switch
+            {
+                "bound" => await Gate.Issuer.TokenAsync(Bound()),
+                "bearer" => await Gate.Issuer.TokenAsync(Sub("bob")),
+                _ => null,
+            };
+            var request = await Gate.BuildAsync(HttpMethod.Post, Message("tools/call", new() { ["name"] = tool }), null, url: url);
+            if (scheme == "Bearer") request.Headers.TryAddWithoutValidation("authorization", $"Bearer {access}");
+            if (scheme == "DPoP")
+            {
+                using var signed = new HttpRequestMessage(HttpMethod.Post, Url);
+                await Sender.ProveAsync(signed, ZitadelAccessToken.From(access!), nonce);
+                request.Headers.TryAddWithoutValidation("authorization", $"DPoP {access}");
+                request.Headers.TryAddWithoutValidation("dpop", signed.Headers.GetValues("dpop").Single());
+            }
+            var answer = await Gate.AnswerAsync(request);
+            return answer with { Text = $"{answer.Header("www-authenticate")}\n{answer.Text}" };
+        }
+    }
+
+    public class AToolThatNeedsDPoP
+    {
+        [Theory]
+        [InlineData("DPoP", "bound", "proof", 200, "by user-1", "")]
+        [InlineData("DPoP", "bound", "plain", 200, "by user-1", "")]
+        [InlineData("Bearer", "bearer", "plain", 200, "by bob", "")]
+        [InlineData("", "", "open", 200, "by nobody", "")]
+        [InlineData("Bearer", "bearer", "proof", 401, "DPoP error=\"invalid_token\"", "Bearer ")]
+        [InlineData("", "", "proof", 401, "DPoP scope=\"pay\", resource_metadata=", "Bearer ")]
+        [InlineData("Bearer", "bound", "open", 401, "Bearer error=\"invalid_token\"", " by ")]
+        [InlineData("DPoP", "bound", "pay", 403, "DPoP error=\"insufficient_scope\", scope=\"pay\"", "Bearer ")]
+        [InlineData("", "", "plain", 401, "Bearer scope=\"pay\", resource_metadata=", "")]
+        public async Task Answers(string scheme, string token, string tool, int status, string says, string not)
+        {
+            var answer = await new Billing().CallAsync(scheme, token, tool);
+            Assert.Equal(status, answer.Status);
+            Assert.Contains(says, answer.Text);
+            if (not.Length > 0) Assert.DoesNotContain(not, answer.Text);
+        }
+
+        [Fact]
+        public async Task ChecksTheProofAgainstTheAddressOfTheServerWhereverItIsMounted() => Assert.Equal(200,
+            (await new Billing().CallAsync("DPoP", "bound", "proof", "https://mcp.example.com/other")).Status);
+
+        [Fact]
+        public async Task LetsABrowserReadTheNonce()
+        {
+            var app = new Billing(nonce: true);
+            var answer = await app.CallAsync("DPoP", "bound", "proof");
+            Assert.Equal(401, answer.Status);
+            Assert.Contains("DPoP error=\"use_dpop_nonce\"", answer.Text);
+            Assert.NotNull(answer.Header("dpop-nonce"));
+            var deleted = await app.Gate.SendAsync(HttpMethod.Delete, headers: [("origin", "https://mcp.example.com")]);
+            Assert.Contains("DPoP-Nonce", deleted.Header("access-control-expose-headers"));
+        }
+
+        [Fact]
+        public async Task SendsANewNonceWithAServedCallAndWithARefusal()
+        {
+            var app = new Billing(nonce: true);
+            var sealed_ = (await app.CallAsync("DPoP", "bound", "proof")).Header("dpop-nonce");
+            app.Gate.Issuer.Clock.Advance(TimeSpan.FromSeconds(200));
+            var served = await app.CallAsync("DPoP", "bound", "proof", nonce: sealed_);
+            Assert.Equal(200, served.Status);
+            Assert.NotNull(served.Header("dpop-nonce"));
+            var refused = await app.CallAsync("DPoP", "bound", "pay", nonce: sealed_);
+            Assert.Equal(403, refused.Status);
+            Assert.NotNull(refused.Header("dpop-nonce"));
+        }
+
+        [Fact]
+        public async Task TakesAnEmptyAuthorizationHeaderAsNone()
+        {
+            var answer = await new Billing().Gate.PostAsync(Message("tools/call", new() { ["name"] = "open" }), headers: [("authorization", "")]);
+            Assert.Equal(200, answer.Status);
+        }
+
+        [Fact]
+        public async Task LeavesASignedBodyToACheckerOfSignatures()
+        {
+            var signer = ZitadelFakes.Signer();
+            ZitadelFixedClock? clock = null;
+            var gate = new McpGate(Todos().HandleAsync,
+                o => o with { Proofs = [new ZitadelHttpSignatureChecker([signer.PublicKey()], clock: clock)] },
+                o =>
+                {
+                    clock = (ZitadelFixedClock)o.Clock!;
+                    return o;
+                });
+            var request = await gate.BuildAsync(HttpMethod.Post, Message("tools/list"), User);
+            var token = ZitadelAccessToken.From(request.Headers.Authorization!.Parameter!);
+            await new ZitadelHttpSignatureSender(signer, clock: clock).ProveAsync(request, token, null);
+            Assert.Equal(200, (await gate.AnswerAsync(request)).Status);
+        }
+    }
+
+    public class AGateWithoutBearerTokens
+    {
+        [Fact]
+        public void RefusesToBuildWithAnonymousListing() =>
+            Support.Field("anonymousListing", () => new Billing(allowBearer: false));
+
+        private static Billing Bound() => new(allowBearer: false, change: o => o with { AnonymousListing = false });
+
+        [Theory]
+        [InlineData("DPoP", "bound", "plain", 200, "by user-1")]
+        [InlineData("DPoP", "bound", "open", 500, "")]
+        [InlineData("Bearer", "bearer", "plain", 401, "DPoP error=\"invalid_token\"")]
+        [InlineData("", "", "open", 401, "DPoP scope=\"pay\", resource_metadata=")]
+        public async Task Answers(string scheme, string token, string tool, int status, string says)
+        {
+            var answer = await Bound().CallAsync(scheme, token, tool);
+            Assert.Equal(status, answer.Status);
+            Assert.Contains(says, answer.Text);
+            Assert.DoesNotContain("Bearer ", answer.Text);
+        }
+
+        [Fact]
+        public async Task SaysInItsDocumentThatTokensMustBeBound()
+        {
+            var answer = await Bound().Gate.SendAsync(HttpMethod.Get, url: Metadata.AbsoluteUri);
+            Assert.True(JsonNode.Parse(answer.Text)!["dpop_bound_access_tokens_required"]!.GetValue<bool>());
+        }
+    }
+
+    public class ADPoPRuleNeedsAChecker
+    {
+        [Fact]
+        public async Task Answers500ForARuleThatNoCheckerCanServe() =>
+            Assert.Equal(500, (await new Billing(checker: false).CallAsync("Bearer", "bearer", "proof")).Status);
+    }
+
+    public class DecisionOptions
+    {
+        private const string Pdp = "https://pdp.example.test/";
+
+        [Fact]
+        public void RefusesADeciderAndAnAddressTogether() => Support.Field("decider",
+            () => new McpGate(Todos(), o => o with { Decider = new McpDecider(), AuthZen = Pdp }));
+
+        [Fact]
+        public void RefusesAnAddressThatIsNoAddress() =>
+            Support.Field("authzen", () => new McpGate(Todos(), o => o with { AuthZen = "" }));
+
+        [Fact]
+        public void BuildsTheDecisionPointFromTheAddressAlone() =>
+            Assert.NotNull(new McpGate(Todos(), o => o with { AuthZen = Pdp }).Endpoint);
     }
 }
