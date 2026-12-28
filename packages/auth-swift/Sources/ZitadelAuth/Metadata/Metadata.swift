@@ -33,7 +33,7 @@ public struct ZitadelServerMetadata: Sendable, Equatable {
     public static func parse(_ document: ZitadelJSON, issuer: String) throws -> ZitadelServerMetadata {
         guard let source = document.object else { throw ZitadelAuthError(.serverRefused) }
         guard let found = source["issuer"]?.string, Array(found.utf8) == Array(issuer.utf8) else {
-            throw ZitadelAuthError(.issuerMismatch)
+            throw ZitadelAuthError.config("issuer")
         }
         func endpoint(_ name: String) -> String? { source[name]?.string.flatMap { isSecureURL($0) ? $0 : nil } }
         guard let token = endpoint("token_endpoint") else { throw ZitadelAuthError(.serverRefused) }
