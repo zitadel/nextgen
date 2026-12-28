@@ -308,7 +308,8 @@ public final class ZitadelAuth: Sendable {
         issuer: ZitadelIssuer? = nil, verifier: (any ZitadelTokenVerifier)? = nil
     ) throws -> ZitadelProtectedResource {
         try ZitadelProtectedResource(
-            address, issuer: issuer ?? config.issuer, verifier: verifier ?? namedVerifier(issuer ?? config.issuer), options: resource)
+            address, issuer: issuer ?? config.issuer, verifier: verifier ?? namedVerifier(issuer ?? config.issuer),
+            options: resource)
     }
 
     /// Whether the caller has a role or a scope, or may do an action. `decide` gives the

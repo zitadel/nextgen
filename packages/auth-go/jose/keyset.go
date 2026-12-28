@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"sync"
 	"time"
 
@@ -87,13 +88,19 @@ func NewFixedKeySet(keys ...ZitadelPublicKey) *ZitadelKeySet {
 func (s *ZitadelKeySet) Keys(ctx context.Context, keyID identifier.ZitadelKeyID, alg string) ([]ZitadelPublicKey, error) {
 	for {
 		s.mu.Lock()
+		now := s.clock()
+		if !s.fixed && len(s.keys) > 0 && now.Sub(s.fetched) >= keyCache {
+			s.keys, s.fetched, s.stale = nil, time.Time{}, false
+			if s.pending == nil {
+				s.tried = time.Time{}
+			}
+		}
 		found := s.match(keyID, alg)
 		exact := names(found, keyID)
 		if s.fixed {
 			s.mu.Unlock()
 			return known(found)
 		}
-		now := s.clock()
 		if exact && !s.stale && now.Sub(s.fetched) < keyRefresh {
 			s.mu.Unlock()
 			return found, nil
@@ -170,9 +177,10 @@ func (s *ZitadelKeySet) run(ctx context.Context, running *fetch, first bool, fet
 	// The first load can come from the shared cache.
 	if first {
 		if raw, ok, err := s.cache.Get(ctx, cacheKey); err == nil && ok {
-			if keys, err := parseKeys(raw); err == nil {
+			at := fetchedAt(raw, s.clock())
+			if keys, err := parseKeys(raw); err == nil && s.clock().Sub(at) < keyCache {
 				s.mu.Lock()
-				s.keys, s.fetched, s.tried, s.failed = keys, s.clock(), time.Time{}, nil
+				s.keys, s.fetched, s.tried, s.failed = keys, at, time.Time{}, nil
 				s.stale = false
 				fetched = s.fetched
 				enough := keyID == "" || names(s.match(keyID, alg), keyID)
@@ -199,7 +207,7 @@ func (s *ZitadelKeySet) run(ctx context.Context, running *fetch, first bool, fet
 	s.mu.Unlock()
 	if err == nil {
 		// A failing cache only costs another fetch.
-		_ = s.cache.Put(ctx, cacheKey, raw, keyCache)
+		_ = s.cache.Put(ctx, cacheKey, stamped(raw, s.clock()), keyCache)
 	}
 }
 
@@ -267,6 +275,32 @@ func (s *ZitadelKeySet) load(ctx context.Context, fetched time.Time) (keys []Zit
 		return nil, nil, failure.New(failure.CodeServerUnavailable, failure.Cause(err))
 	}
 	return keys, res.Body, nil
+}
+
+// stamped adds the time of the fetch to a key set, for the shared cache.
+func stamped(raw []byte, at time.Time) []byte {
+	var set map[string]json.RawMessage
+	if json.Unmarshal(raw, &set) != nil {
+		return raw
+	}
+	set["fetched"] = json.RawMessage(strconv.FormatInt(at.Unix(), 10))
+	out, err := json.Marshal(set)
+	if err != nil {
+		return raw
+	}
+	return out
+}
+
+// fetchedAt is the time of the fetch of a cached set. A set without one is taken
+// as new.
+func fetchedAt(raw []byte, now time.Time) time.Time {
+	var set struct {
+		Fetched int64 `json:"fetched"`
+	}
+	if json.Unmarshal(raw, &set) != nil || set.Fetched == 0 {
+		return now
+	}
+	return time.Unix(set.Fetched, 0)
 }
 
 func parseKeys(raw []byte) ([]ZitadelPublicKey, error) {

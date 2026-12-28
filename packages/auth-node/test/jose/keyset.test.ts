@@ -210,14 +210,15 @@ describe("KeySetAnswerWithoutAUsableKey", () => {
 
   it("keeps the keys and the shared cache", async () => {
     for (const body of await bodies()) {
-      const { set, fetch, time, answer, good, stored } = await served();
+      const { set, fetch, time, answer, stored } = await served();
       await set.keys("key-1");
+      const before = await stored();
       answer.body = body;
       time.advance(31);
       await expect(set.keys("new")).rejects.toMatchObject({ code: "server_unavailable" });
       await expect(set.keys("new")).rejects.toMatchObject({ code: "server_unavailable" });
       await expect(set.keys("key-1")).resolves.toHaveLength(1);
-      await expect(stored()).resolves.toBe(JSON.stringify(good));
+      await expect(stored()).resolves.toBe(before);
       expect(fetch).toHaveBeenCalledTimes(2);
     }
   });
@@ -238,6 +239,29 @@ describe("KeySetAnswerWithoutAUsableKey", () => {
       await expect(set.keys()).resolves.toHaveLength(1);
       expect(fetch).toHaveBeenCalledTimes(1);
     }
+  });
+});
+
+describe("KeySetMaximumAge", () => {
+  it("uses the keys for 24 hours after their fetch, also from the shared cache", async () => {
+    const jwk = (await fakeSigner()).publicKey().jwk;
+    let down = false;
+    const fetch = async () =>
+      down ? new Response(null, { status: 500 }) : Response.json({ keys: [{ ...jwk, kid: "1" }] });
+    const time = new ZitadelFixedClock();
+    const services = { ...createServices(), fetch, clock: time };
+    const address = "https://old.example/keys";
+    const first = new ZitadelKeySet(address, services);
+    await first.keys("1");
+    down = true;
+    time.advance(82_800);
+    const second = new ZitadelKeySet(address, services);
+    await expect(second.keys("1")).resolves.toHaveLength(1);
+    time.advance(3599);
+    await expect(first.keys("1")).resolves.toHaveLength(1);
+    time.advance(2);
+    await expect(first.keys("1")).rejects.toMatchObject({ code: "server_unavailable" });
+    await expect(second.keys("1")).rejects.toMatchObject({ code: "server_unavailable" });
   });
 });
 
