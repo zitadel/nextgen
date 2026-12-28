@@ -410,8 +410,9 @@ impl ZitadelAuthConfig {
         let seconds = |name: &'static str| {
             get(name)?
                 .map(|v| {
-                    v.parse::<i32>()
-                        .ok()
+                    Some(&v)
+                        .filter(|v| v.starts_with(|c| matches!(c, '1'..='9')))
+                        .and_then(|v| v.parse::<i32>().ok())
                         .and_then(|s| u64::try_from(s).ok())
                         .filter(|s| *s > 0)
                         .map(Duration::from_secs)

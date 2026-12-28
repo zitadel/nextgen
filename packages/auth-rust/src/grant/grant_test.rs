@@ -148,18 +148,32 @@ mod send_refusals {
         refused(json!({"token_type": "Bearer"})).await;
     }
 
-    #[tokio::test]
-    async fn a_lifetime_that_is_no_number() {
-        let (client, _) = server(|_, _| {
+    async fn expires_at(expires_in: Value) -> Result<u64> {
+        let (client, _) = server(move |_, _| {
             (
                 200,
-                json!({"access_token": "at", "token_type": "Bearer", "expires_in": "60"}),
+                json!({"access_token": "at", "token_type": "Bearer", "expires_in": expires_in}),
             )
         });
-        let error = client
-            .send(&ZitadelServiceGrant::default())
-            .await
-            .unwrap_err();
+        let set = client.send(&ZitadelServiceGrant::default()).await?;
+        Ok(set.expires_at)
+    }
+
+    #[tokio::test]
+    async fn a_lifetime_as_text() {
+        assert!(expires_at(json!("60")).await.unwrap() > 0);
+    }
+
+    #[tokio::test]
+    async fn a_text_that_is_no_number_gives_no_end() {
+        for text in ["soon", "inf", "NaN"] {
+            assert_eq!(expires_at(json!(text)).await.unwrap(), 0, "{text}");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_lifetime_that_is_no_number() {
+        let error = expires_at(json!(true)).await.unwrap_err();
         assert_eq!(error.code().as_str(), "server_refused");
     }
 }

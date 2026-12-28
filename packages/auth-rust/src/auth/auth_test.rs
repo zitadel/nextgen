@@ -540,6 +540,34 @@ async fn a_hosted_logout_ends_the_session_through_the_route() {
 }
 
 #[tokio::test]
+async fn the_hosted_proxy_asks_for_the_client_address() {
+    let asked = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let seen = Arc::clone(&asked);
+    let config = ZitadelAuthConfig::hosted(
+        "https://zitadel.test".parse().unwrap(),
+        "abc".parse().unwrap(),
+        crate::credential::ZitadelSecret::new("x"),
+    );
+    let auth = ZitadelAuth::builder(config)
+        .http_client(crate::session::source_tests::Zitadel::live())
+        .client_address(move |_| {
+            seen.store(true, std::sync::atomic::Ordering::SeqCst);
+            None
+        })
+        .build()
+        .unwrap();
+
+    routed(
+        &auth,
+        http::Method::GET,
+        "/__nextgen/api/v1/projects/abc/sessions/me",
+    )
+    .await;
+
+    assert!(asked.load(std::sync::atomic::Ordering::SeqCst));
+}
+
+#[tokio::test]
 async fn a_hosted_step_up_refuses() {
     let auth = hosted_app(&crate::session::source_tests::Zitadel::live());
     let assurance = crate::authorize::ZitadelAssurance::new().mfa();

@@ -6,6 +6,7 @@ use bytes::Bytes;
 use http::request::Parts;
 use http::{HeaderMap, HeaderValue, Method, StatusCode, header};
 use std::net::{IpAddr, SocketAddr};
+use std::sync::Arc;
 use url::Url;
 
 /// The reserved path of the web components.
@@ -69,12 +70,16 @@ enum Target<'a> {
     Outside,
 }
 
+/// Reads the address of the caller from a request.
+pub(crate) type ClientAddress = Arc<dyn Fn(&Parts) -> Option<IpAddr> + Send + Sync>;
+
 /// Serves the reserved path `/__nextgen` and passes the calls to ZITADEL.
 #[derive(Clone)]
 pub struct ZitadelHostedProxy {
     hosted: ZitadelHostedSession,
     app: Option<Url>,
     login_path: String,
+    client_address: Option<ClientAddress>,
 }
 
 impl ZitadelHostedProxy {
@@ -104,6 +109,7 @@ impl ZitadelHostedProxy {
             hosted,
             app,
             login_path: DEFAULT_LOGIN_PATH.to_owned(),
+            client_address: None,
         }
     }
 
@@ -112,6 +118,22 @@ impl ZitadelHostedProxy {
     pub fn login_path(mut self, path: &str) -> Self {
         let end = path.find(['?', '#']).unwrap_or(path.len());
         path[..end].clone_into(&mut self.login_path);
+        self
+    }
+
+    /// The address of the caller, such as from a header that a load balancer sets. Without
+    /// one, the address of the connection is used.
+    #[must_use]
+    pub fn client_address(
+        mut self,
+        read: impl Fn(&Parts) -> Option<IpAddr> + Send + Sync + 'static,
+    ) -> Self {
+        self.client_address = Some(Arc::new(read));
+        self
+    }
+
+    pub(crate) fn with_client_address(mut self, read: Option<ClientAddress>) -> Self {
+        self.client_address = read;
         self
     }
 
@@ -238,7 +260,11 @@ impl ZitadelHostedProxy {
             },
             app: app.clone(),
             login_path: self.login_path.clone(),
-            peer: parts.extensions.get::<SocketAddr>().map(SocketAddr::ip),
+            peer: self
+                .client_address
+                .as_ref()
+                .and_then(|read| read(parts))
+                .or_else(|| parts.extensions.get::<SocketAddr>().map(SocketAddr::ip)),
             trusted: self.hosted.trusts_forwarded_headers(),
         };
         let query = parts

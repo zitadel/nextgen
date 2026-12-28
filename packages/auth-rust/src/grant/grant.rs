@@ -339,6 +339,7 @@ impl ZitadelTokenSet {
             })?;
         // An answer without a lifetime gives a token that does not expire here.
         let life = match body.get("expires_in").filter(|v| !v.is_null()) {
+            Some(Value::String(text)) => text.trim().parse::<f64>().ok(),
             Some(value) => Some(
                 value
                     .as_f64()
@@ -348,7 +349,7 @@ impl ZitadelTokenSet {
         };
         #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
         let expires_at = life
-            .filter(|l| *l > 0.0)
+            .filter(|l| l.is_finite() && *l > 0.0)
             .map_or(0, |l| now.saturating_add(l as u64));
         let mut set = Self::new(ZitadelAccessToken::new(access), expires_at);
         set.refresh_token = text("refresh_token").map(ZitadelRefreshToken::new);

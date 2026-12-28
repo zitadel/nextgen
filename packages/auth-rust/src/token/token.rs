@@ -61,6 +61,8 @@ impl ZitadelServiceTokenSource {
     const PURPOSE: &'static str = "service-token";
     /// A token this close to its end is not reused.
     const MARGIN: u64 = 30;
+    /// How long a token is taken to live when the server does not say.
+    const UNKNOWN_LIFE: u64 = 60;
 
     /// `key` separates the tokens of different scopes and APIs in a shared cache.
     /// Without a sealer, the token stays in this value only.
@@ -93,7 +95,7 @@ impl ZitadelServiceTokenSource {
 
     fn fresh(&self, set: &ZitadelTokenSet) -> bool {
         !set.access_token.reveal().is_empty()
-            && (set.expires_at == 0 || self.services.unix_now() + Self::MARGIN < set.expires_at)
+            && self.services.unix_now() + Self::MARGIN < set.expires_at
     }
 
     async fn cached(&self) -> Option<ZitadelTokenSet> {
@@ -134,9 +136,12 @@ impl ZitadelTokenSource for ZitadelServiceTokenSource {
             *current = Some(set);
             return Ok(token);
         }
-        let set = self.client.send(self.grant.as_ref()).await?;
+        let mut set = self.client.send(self.grant.as_ref()).await?;
         let token = set.access_token.clone();
         let expires_at = set.expires_at;
+        if expires_at == 0 {
+            set.expires_at = self.services.unix_now() + Self::UNKNOWN_LIFE;
+        }
         *current = Some(set);
         // A token is cached only while it can still be reused.
         let life = expires_at.saturating_sub(self.services.unix_now());
@@ -243,7 +248,7 @@ impl ZitadelTokens {
             .get(resource)
             .ok_or_else(|| ZitadelAuthError::config_invalid("resource"))?;
         let fresh = !held.access_token.reveal().is_empty()
-            && held.expires_at > now + ZitadelServiceTokenSource::MARGIN;
+            && (held.expires_at == 0 || held.expires_at > now + ZitadelServiceTokenSource::MARGIN);
         if fresh {
             return Ok(session.clone());
         }
