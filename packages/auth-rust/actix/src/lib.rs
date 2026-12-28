@@ -354,6 +354,9 @@ where
             let hosted = auth.sessions().is_ok_and(ZitadelSessions::is_hosted);
             let cookies = match found {
                 Ok((Some(renewed), _)) => {
+                    if let Ok(principal) = renewed.session.principal(auth.dialect().as_ref()) {
+                        request.extensions_mut().insert(principal);
+                    }
                     request.extensions_mut().insert(renewed.session);
                     renewed.cookies
                 }

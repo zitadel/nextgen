@@ -20,7 +20,7 @@ const KNOWN: [&str; 11] = [
     "result",
     "error",
 ];
-const MAX_DEPTH: usize = 100;
+const MAX_DEPTH: usize = 64;
 
 /// The same text for every key that a decoder without case can take for another one, such as
 /// U+017F for s.

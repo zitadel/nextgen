@@ -648,15 +648,16 @@ pub struct ZitadelGuards<'a> {
 }
 
 impl ZitadelGuards<'_> {
-    /// The default guard: a session, or else the login page.
+    /// A session, or else the login page.
     ///
     /// # Errors
-    /// `config_invalid` without `web_login` and without an own default guard.
+    /// `config_invalid` without `web_login`.
     pub fn login(&self) -> Result<Arc<dyn ZitadelGuard>> {
         self.auth
             .inner
-            .default_guard
+            .login_guard
             .clone()
+            .map(|guard| Arc::new(guard) as Arc<dyn ZitadelGuard>)
             .ok_or_else(|| ZitadelAuthError::config_invalid("web_login"))
     }
 

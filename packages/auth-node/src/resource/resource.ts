@@ -78,7 +78,8 @@ export class ZitadelResourceDocument {
 
 export interface ZitadelProtectedResourceOptions {
   /**
-   * Default: the address of the resource. On Zitadel v4 set it to the project ID.
+   * Further accepted values of `aud`, besides the address of the resource. On
+   * Zitadel v4 add the project ID.
    */
   readonly audiences?: readonly ZitadelAudience[] | undefined;
   readonly issuer?: ZitadelIssuer | undefined;
@@ -131,7 +132,7 @@ export class ZitadelProtectedResource {
       readonly verifier: ZitadelTokenVerifier;
     },
   ) {
-    const audiences = options.audiences ?? [ZitadelAudience.from(address)];
+    const audiences = [ZitadelAudience.from(address), ...(options.audiences ?? [])];
     this.expectation = Object.freeze({
       issuer: options.issuer,
       audiences: audiences as ZitadelExpectation["audiences"],

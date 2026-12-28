@@ -65,7 +65,7 @@ func unambiguous(data []byte) error {
 	d.UseNumber()
 	var walk func(depth int, protected bool) error
 	walk = func(depth int, protected bool) error {
-		if depth > 100 {
+		if depth > 64 {
 			return errMessage
 		}
 		token, err := d.Token()

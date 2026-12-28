@@ -122,10 +122,10 @@ impl ZitadelProtectedResource {
         }
     }
 
-    /// Accepted values of `aud`, instead of the address.
+    /// Further accepted values of `aud`, besides the address.
     #[must_use]
     pub fn audiences(mut self, audiences: impl IntoIterator<Item = ZitadelAudience>) -> Self {
-        self.audiences = audiences.into_iter().collect();
+        self.audiences.extend(audiences);
         self
     }
 

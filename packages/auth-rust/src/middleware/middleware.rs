@@ -262,7 +262,10 @@ impl ZitadelRouteHandler {
                 if cross_site(&parts) {
                     return Ok(status(StatusCode::FORBIDDEN));
                 }
-                let options = ZitadelLogoutStartOptions::new().revoke_tokens();
+                let mut options = ZitadelLogoutStartOptions::new().revoke_tokens();
+                if let Some(target) = query(&parts, "return_to") {
+                    options = options.return_to(target);
+                }
                 Ok(self.routes.logout.start(&parts, options).await?.into())
             }
             ("logout/callback", &Method::GET) if login => {
