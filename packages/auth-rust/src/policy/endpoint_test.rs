@@ -2240,6 +2240,33 @@ mod a_claimed_session_closes_its_anonymous_stream {
     }
 }
 
+mod a_session_belongs_to_one_client_of_its_user {
+    use super::*;
+    use crate::port::ZitadelClock as _;
+
+    async fn token(world: &World, client: &str) -> String {
+        let now = crate::port::unix_seconds(world.clock.now());
+        let claims = json!({"iss": ZitadelFakeIssuer::ISSUER, "aud": API, "sub": "ada",
+            "client_id": client, "jti": format!("{client}-{now}"), "auth_time": now,
+            "iat": now, "exp": now + 600, "acr": "pwd", "amr": ["pwd"]});
+        world.issuer.sign("at+jwt", &claims).await
+    }
+
+    #[tokio::test]
+    async fn another_client_learns_nothing() {
+        let world = guarded(true, None);
+        let first = token(&world, "first").await;
+        let second = token(&world, "second").await;
+        let plain = call("plain", &json!({}));
+        for opener in [None, Some(first.as_str())] {
+            let id = world.open(opener).await;
+            assert_eq!(world.step(Some(&first), "POST", &id, &plain).await, 200);
+            assert_eq!(world.step(Some(&second), "POST", &id, &plain).await, 404);
+            assert_eq!(world.step(Some(&first), "POST", &id, &plain).await, 200);
+        }
+    }
+}
+
 mod a_session_keeps_the_rules_of_its_server {
     use super::*;
 

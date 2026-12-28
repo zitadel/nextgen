@@ -113,7 +113,13 @@ private func roleMatches(_ access: ZitadelPolicy, _ principal: ZitadelPrincipal)
 }
 
 private func ownerOf(_ principal: ZitadelPrincipal?) -> String {
-    principal.map { "\($0.kind.rawValue):\($0.id.value)" } ?? "anonymous"
+    guard let principal else { return "anonymous" }
+    let claims = principal.claims
+    let client = claims["client_id"]?.string ?? claims["azp"]?.string
+    return ZitadelJSON.array([
+        .string(principal.kind.rawValue), claims["iss"] ?? .null, client.map(ZitadelJSON.string) ?? .null,
+        .string(principal.id.value),
+    ]).text()
 }
 
 private func entryOf(_ method: String, _ params: ZitadelJSONObject) -> (list: ZitadelListKind, name: ZitadelJSON?)? {

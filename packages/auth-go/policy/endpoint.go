@@ -3,6 +3,7 @@ package policy
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"maps"
@@ -693,11 +694,19 @@ func (g *ZitadelMCPEndpoint) anonymousStream(ctx context.Context, id string) (co
 	}, true
 }
 
+// owner names whose session it is: the issuer, the application and the user.
 func owner(p dialect.ZitadelPrincipal) string {
 	if p.IsZero() {
 		return ""
 	}
-	return string(p.Kind()) + ":" + string(p.ID())
+	claims := p.Claims()
+	client := claims.String("client_id")
+	if client == "" {
+		client = claims.String("azp")
+	}
+	// Strings always encode.
+	name, _ := json.Marshal([]string{string(p.Kind()), claims.String("iss"), client, string(p.ID())})
+	return string(name)
 }
 
 func (g *ZitadelMCPEndpoint) stateless() bool {
