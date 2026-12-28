@@ -1,6 +1,8 @@
 package com.zitadel.auth.telemetry;
 
+import com.zitadel.auth.port.ZitadelAddOutcome;
 import com.zitadel.auth.port.ZitadelCache;
+import com.zitadel.auth.port.ZitadelQuota;
 import java.util.Map;
 import java.util.function.Function;
 
@@ -51,6 +53,17 @@ public interface ZitadelTelemetry {
                             Map.of(ZitadelAttributes.PROOF_KIND, parts[2]));
                 }
                 return added;
+            }
+
+            @Override
+            public ZitadelAddOutcome addWithinLimit(String key, long lifeSeconds, ZitadelQuota quota) {
+                ZitadelAddOutcome outcome = cache.addWithinLimit(key, lifeSeconds, quota);
+                String[] parts = key.split(":");
+                if (outcome == ZitadelAddOutcome.PRESENT && parts.length > 2 && parts[1].equals("replay")) {
+                    telemetry.count(ZitadelAttributes.METRIC_PROOFS_REPEATED,
+                            Map.of(ZitadelAttributes.PROOF_KIND, parts[2]));
+                }
+                return outcome;
             }
         };
     }

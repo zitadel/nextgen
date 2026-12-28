@@ -34,7 +34,8 @@ public record ZitadelRefuse(int status, ZitadelErrorCode code, Map<String, List<
             throw error;
         }
         return auth.temporary()
-                ? of(503, auth.code(), List.of(), Map.of("retry-after", "5"), problemDetails, auth)
+                ? of(auth.httpStatus() == 429 ? 429 : 503, auth.code(), List.of(), Map.of("retry-after", "5"),
+                        problemDetails, auth)
                 : of(auth.httpStatus(), auth.code(), List.of(), Map.of(), problemDetails, auth);
     }
 
