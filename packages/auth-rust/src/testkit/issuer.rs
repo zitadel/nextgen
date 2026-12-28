@@ -168,7 +168,9 @@ impl ZitadelFakeIssuer {
             token
         };
         let audience = form.get("resource").map_or("client", String::as_str);
-        let access_token = self.access_token(&user, audience, 3600).await;
+        let mut access_claims = self.claims(&user, audience, 3600);
+        access_claims["jti"] = json!(refresh_token);
+        let access_token = self.sign("at+jwt", &access_claims).await;
         let mut id_claims = self.claims(&user, "client", 3600);
         id_claims["sid"] = json!(format!(
             "sid-{}",
