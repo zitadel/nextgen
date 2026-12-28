@@ -11,9 +11,6 @@ on:
       - "apps/**/package.json"
       - "apps/api/go.mod"
       - "apps/api/go.sum"
-      - "packages/auth-*/**/Cargo.lock"
-      - "packages/auth-*/**/Cargo.toml"
-      - "packages/auth-*/**/go.mod"
       - "packages/**/CHANGELOG.md"
       - "packages/**/package.json"
       - "pnpm-lock.yaml"
@@ -91,7 +88,7 @@ jobs:
         uses: changesets/action@8e7ff653316c02f4d48119ea3c54515d9625d65a # v2.2.0
         with:
           github-token: ${{ steps.app-token.outputs.token }}
-          version-script: node scripts/release-libraries.mjs version
+          version-script: corepack pnpm exec changeset version
           pr-title: "build: version packages"
           commit-message: "build: version packages"
           create-github-releases: false
@@ -199,52 +196,3 @@ jobs:
           # linking each npm package to this workflow run.
           PNPM_CONFIG_PROVENANCE: "true"
           RECOVER_VERSION: ${{ github.event_name == 'workflow_dispatch' && inputs.recover_version || '' }}
-
-      # The auth libraries (scripts/release-libraries.mjs), each on its own
-      # version line. A library below 1.0.0 is not released, so its
-      # credentials are only asked for from then on.
-      - name: Dry run the auth libraries
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
-        run: node scripts/release-libraries.mjs publish --dry-run
-
-      - name: Find the released auth libraries
-        id: libraries
-        if: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && ! inputs.dry_run) }}
-        run: |
-          for library in rust php; do
-            version="$(node -p "require('./packages/auth-$library/package.json').version")"
-            case "$version" in
-              0.*) echo "$library=false" >> "$GITHUB_OUTPUT" ;;
-              *) echo "$library=true" >> "$GITHUB_OUTPUT" ;;
-            esac
-          done
-
-      - name: Install the Rust toolchain
-        if: ${{ steps.libraries.outputs.rust == 'true' }}
-        working-directory: packages/auth-rust
-        run: rustup toolchain install
-
-      - name: Log in to crates.io
-        if: ${{ steps.libraries.outputs.rust == 'true' }}
-        id: crates
-        uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
-
-      - name: Generate the PHP mirror token
-        if: ${{ steps.libraries.outputs.php == 'true' }}
-        id: mirror-token
-        uses: actions/create-github-app-token@v3
-        with:
-          app-id: ${{ secrets.RELEASE_APP_ID }}
-          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
-          owner: zitadel
-          repositories: |
-            auth-php
-            auth-laravel
-            auth-symfony
-
-      - name: Publish the auth libraries
-        if: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && ! inputs.dry_run) }}
-        run: node scripts/release-libraries.mjs publish
-        env:
-          CARGO_REGISTRY_TOKEN: ${{ steps.crates.outputs.token }}
-          PHP_MIRROR_TOKEN: ${{ steps.mirror-token.outputs.token }}

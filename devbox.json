@@ -6,13 +6,5 @@
     "GOROOT":      null,
     "DEVBOX_COREPACK_ENABLED": "true"
   },
-  "packages": {
-    "go":                    "1.27",
-    "nodejs":                "24",
-    "kubernetes-helm":       "3",
-    "kubectl":               "latest",
-    "rustup":                "latest",
-    "php85":                 { "version": "latest", "disable_plugin": true },
-    "php85Packages.composer": "latest"
-  }
+  "packages": ["go@1.27", "nodejs@24", "kubernetes-helm@3", "kubectl"]
 }

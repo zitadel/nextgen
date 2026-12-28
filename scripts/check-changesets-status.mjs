@@ -6,21 +6,15 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { forwardedArgs, isDirectRun, runCapture } from "./dev-process.mjs";
-import {
-  FIXED_GROUPS,
-  LIBRARY_RELEASE_PACKAGES,
-  PUBLIC_RELEASE_PACKAGES,
-} from "./release-manifest.mjs";
+import { PUBLIC_RELEASE_PACKAGES } from "./release-manifest.mjs";
 
-// Every released package, mirrored by the fixed groups in
+// Public product packages, mirrored by the fixed group in
 // `.changeset/config.json`. `validateFixedGroup()` fails the release check if
 // the manifest and Changesets config drift.
-export const publicPackages = [...PUBLIC_RELEASE_PACKAGES, ...LIBRARY_RELEASE_PACKAGES].map(
-  (pkg) => ({
-    name: pkg.name,
-    root: `${pkg.dir}/`,
-  }),
-);
+export const publicPackages = PUBLIC_RELEASE_PACKAGES.map((pkg) => ({
+  name: pkg.name,
+  root: `${pkg.dir}/`,
+}));
 
 // The console publishes no npm package of its own — it is built into the
 // server container, so a user-visible change there ships inside
@@ -32,7 +26,6 @@ export const embeddedServerSurfaces = [{ name: "@zitadel/server", root: "apps/co
 
 const publicPackageNames = publicPackages.map((pkg) => pkg.name);
 const publicPackageNameSet = new Set(publicPackageNames);
-const productPackageNameSet = new Set(FIXED_GROUPS[0]);
 const repoRoot = fileURLToPath(new URL("..", import.meta.url));
 
 export function parseArgs(args) {
@@ -134,14 +127,8 @@ export function isVersionOutputFile(file) {
     file === ".changeset/config.json" ||
     file.startsWith(".changeset/") ||
     file.endsWith("/package.json") ||
-    file.endsWith("/CHANGELOG.md") ||
-    isLibraryVersionFile(file)
+    file.endsWith("/CHANGELOG.md")
   );
-}
-
-// The files the version step writes a library's new version into.
-function isLibraryVersionFile(file) {
-  return /^packages\/auth-[^/]+\/(.+\/)?(Cargo\.toml|Cargo\.lock|go\.mod)$/.test(file);
 }
 
 export function isChangesetMarkdown(file) {
@@ -155,7 +142,6 @@ export function isTestFile(file) {
   return (
     /\.(test|spec)\.[cm]?[jt]sx?$/.test(file) ||
     file.endsWith("_test.go") ||
-    /^packages\/auth-[^/]+\/(.+\/)?spec\//.test(file) ||
     /(^|\/)(tests?|__tests__)\//.test(file)
   );
 }
@@ -239,7 +225,7 @@ export function previewMajorErrors(changesets, version) {
   }
   return changesets.flatMap(({ file, releases }) =>
     releases
-      .filter((release) => release.type === "major" && productPackageNameSet.has(release.name))
+      .filter((release) => release.type === "major")
       .map((release) => ({
         code: "preview-major",
         message: `${file} bumps ${release.name} as major, which would release every public package as 1.0.0`,
@@ -248,32 +234,27 @@ export function previewMajorErrors(changesets, version) {
 }
 
 export function validateFixedGroup(config) {
+  const errors = [];
   if (!Array.isArray(config.fixed)) {
     return ["changesets config must define a fixed group array"];
   }
-  const errors = [];
-  if (config.fixed.length !== FIXED_GROUPS.length) {
-    errors.push(`expected ${FIXED_GROUPS.length} fixed groups, found ${config.fixed.length}`);
+  if (config.fixed.length !== 1) {
+    errors.push(`expected exactly one fixed group, found ${config.fixed.length}`);
   }
 
-  for (const [index, expected] of FIXED_GROUPS.entries()) {
-    // A library's group holds that library alone, so a group is found by any
-    // of its expected members, not by its position in the config.
-    const group = config.fixed.find((names) => names.some((name) => expected.includes(name))) ?? [];
-    const label = index === 0 ? "fixed group" : `fixed group of ${expected[0]}`;
-    const missing = expected.filter((name) => !group.includes(name));
-    const extra = group.filter((name) => !expected.includes(name));
-    const duplicates = group.filter((name, position) => group.indexOf(name) !== position);
+  const group = Array.isArray(config.fixed[0]) ? config.fixed[0] : [];
+  const missing = publicPackageNames.filter((name) => !group.includes(name));
+  const extra = group.filter((name) => !publicPackageNameSet.has(name));
+  const duplicates = group.filter((name, index) => group.indexOf(name) !== index);
 
-    if (missing.length > 0) {
-      errors.push(`${label} is missing: ${missing.join(", ")}`);
-    }
-    if (extra.length > 0) {
-      errors.push(`${label} contains packages that do not belong: ${extra.join(", ")}`);
-    }
-    if (duplicates.length > 0) {
-      errors.push(`${label} contains duplicates: ${[...new Set(duplicates)].join(", ")}`);
-    }
+  if (missing.length > 0) {
+    errors.push(`fixed group is missing: ${missing.join(", ")}`);
+  }
+  if (extra.length > 0) {
+    errors.push(`fixed group contains non-public packages: ${extra.join(", ")}`);
+  }
+  if (duplicates.length > 0) {
+    errors.push(`fixed group contains duplicates: ${[...new Set(duplicates)].join(", ")}`);
   }
 
   return errors;
@@ -627,7 +608,7 @@ function nextAction({ analysis, errors, changesetStatus, pending, parsedChangese
     return "Edit the changeset frontmatter so it names only public publishable packages from `.changeset/README.md`.";
   }
   if (errors.some((error) => error.code === "fixed-group")) {
-    return "Update `.changeset/config.json` so the fixed groups match scripts/release-manifest.mjs.";
+    return "Update `.changeset/config.json` so the fixed group matches the public product package list.";
   }
   if (errors.some((error) => error.code === "preview-major")) {
     return "Until 1.0.0, bump a breaking change as `minor` and say what breaks in a paragraph that starts with `**Breaking:**` (`.changeset/README.md#preview-versions`).";

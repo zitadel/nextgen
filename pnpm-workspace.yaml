@@ -47,7 +47,6 @@ catalog:
   # check of its TypeScript sample, so keep it on fumadocs-openapi's range.
   "@fumadocs/json-schema": ^0.3.5
   "@fumadocs/story": ^1.5.3
-  "@hono/node-server": ^2.2.0
   "@lit/task": ^1.0.3
   "@modelcontextprotocol/client": ^2.6.0
   "@modelcontextprotocol/server": ^2.4.0
@@ -114,7 +113,6 @@ catalog:
   escape-string-regexp: ^5.0.0
   execa: ^9.6.1
   express: ^4.22.3
-  "express-5": "npm:express@^5.3.0"
   fastest-levenshtein: ^1.0.16
   fs-extra: ^11.3.2
   fumadocs-core: ^16.17.1
@@ -122,8 +120,6 @@ catalog:
   fumadocs-openapi: ^12.5.2
   # The Base UI flavour, which Fumadocs' own templates install as fumadocs-ui.
   fumadocs-ui: npm:@fumadocs/base-ui@^16.17.1
-  h3: ^2.1.2
-  hono: ^5.0.6
   is-wsl: ^3.1.0
   jsdom: ^29.1.1
   jsonc-parser: ^3.3.1
@@ -321,5 +317,3 @@ verifyDepsBeforeRun: false
 # Drop the patch when TypeDoc uses the public partial match API.
 patchedDependencies:
   typedoc@0.28.20: patches/typedoc@0.28.20.patch
-minimumReleaseAgeExclude:
-  - hono@5.0.6
