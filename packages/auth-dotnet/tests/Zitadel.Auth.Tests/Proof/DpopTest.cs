@@ -6,7 +6,7 @@ namespace Zitadel.Auth.Tests;
 
 public class DpopTest
 {
-    private static JsonObject DpopData => JsonNode.Parse("""
+    private static JsonObject DpopData => Generated(JsonNode.Parse("""
     {
       "ath": "SWPCuiO_Lla1Zfhy0RH87LJzueOAPvODUxpckhl_kl0",
       "cases": [
@@ -296,8 +296,6 @@ public class DpopTest
           "method": "GET",
           "url": "https://api.example.com/orders",
           "token": "at-1.example.token",
-          "jkt": "DbM95ppF8Jz2P34i3YILzIKtlvy6m_6fQzjAKLD3vxU",
-          "proof": "eyJhbGciOiJFZERTQSIsImp3ayI6eyJrdHkiOiJPS1AiLCJjcnYiOiJFZDI1NTE5IiwieCI6Im5RRjRnbjNXRHdqM3NEOGdfc2tEbjJYSHhFQjdaV1NpbHUyaURGQkZ1WTQiLCJkIjoiUWpNZ2JqeGhlVXByb3BJX0F6M3MzUHlwVTFQOVd3cjhWOEZqYUdyQzBFSSJ9LCJ0eXAiOiJkcG9wK2p3dCJ9.eyJhdGgiOiJTV1BDdWlPX0xsYTFaZmh5MFJIODdMSnp1ZU9BUHZPRFV4cGNraGxfa2wwIiwiaHRtIjoiR0VUIiwiaHR1IjoiaHR0cHM6Ly9hcGkuZXhhbXBsZS5jb20vb3JkZXJzIiwiaWF0IjoxNzAwMDAwMDAwLCJqdGkiOiJpZC0xIn0.NBJVS-Tljloj6d4wHlg8JZMtVe4X3F09nkmjLX1szKaTVJ2lmuxGKiTTBAIKt73m7MdLBnrQiv6WwXMcV-H7DQ",
           "result": "invalid_dpop_proof"
         },
         {
@@ -327,7 +325,6 @@ public class DpopTest
           "url": "https://api.example.com/orders",
           "token": "at-1.example.token",
           "jkt": "DbM95ppF8Jz2P34i3YILzIKtlvy6m_6fQzjAKLD3vxU",
-          "proof": "eyJhbGciOiJIUzI1NiIsInR5cCI6ImRwb3Arand0IiwiandrIjp7Imt0eSI6Im9jdCIsImsiOiJjMlZqY21WMCJ9fQ.eyJhdGgiOiJTV1BDdWlPX0xsYTFaZmh5MFJIODdMSnp1ZU9BUHZPRFV4cGNraGxfa2wwIiwiaHRtIjoiR0VUIiwiaHR1IjoiaHR0cHM6Ly9hcGkuZXhhbXBsZS5jb20vb3JkZXJzIiwiaWF0IjoxNzAwMDAwMDAwLCJqdGkiOiJpZC0xIn0.c2ln",
           "result": "invalid_dpop_proof"
         },
         {
@@ -395,13 +392,7 @@ public class DpopTest
           "result": "ok"
         }
       ],
-      "description": "DPoP proofs (RFC 9449). A checker with a window of 300 seconds, no nonce and a fresh replay guard gives result for each case: ok, or the error name of the challenge. jkt is cnf.jkt of the token, empty for a token without cnf. privateKey signs the valid cases; a sender with it and the clock at now writes a header with typ and jwk, and the claims htm, htu, iat, jti, ath.",
-      "privateKey": {
-        "kty": "OKP",
-        "crv": "Ed25519",
-        "x": "nQF4gn3WDwj3sD8g_skDn2XHxEB7ZWSilu2iDFBFuY4",
-        "d": "QjMgbjxheUpropI_Az3s3PypU1P9Wwr8V8FjaGrC0EI"
-      },
+      "description": "DPoP proofs (RFC 9449). A checker with a window of 300 seconds, no nonce and a fresh replay guard gives result for each case: ok, or the error name of the challenge. jkt is cnf.jkt of the token, empty for a token without cnf. A sender with it and the clock at now writes a header with typ and jwk, and the claims htm, htu, iat, jti, ath.",
       "publicKey": {
         "kty": "OKP",
         "crv": "Ed25519",
@@ -433,7 +424,27 @@ public class DpopTest
       "token": "at-1.example.token",
       "window": 300
     }
-    """)!.AsObject();
+    """)!.AsObject());
+
+    private const string ProofClaims =
+        """{"ath":"SWPCuiO_Lla1Zfhy0RH87LJzueOAPvODUxpckhl_kl0","htm":"GET","htu":"https://api.example.com/orders","iat":1700000000,"jti":"id-1"}""";
+
+    private static JsonObject Generated(JsonObject file)
+    {
+        var cases = file["cases"]!.AsArray();
+        using var key = System.Security.Cryptography.ECDsa.Create(System.Security.Cryptography.ECCurve.NamedCurves.nistP256);
+        var jwk = TestKeys.EcJwk(key);
+        var thumbprint = ZitadelThumbprint.Of(new(jwk.DeepClone().AsObject(), "ES256"));
+        jwk["d"] = System.Buffers.Text.Base64Url.EncodeToString(key.ExportParameters(true).D);
+        var exposed = cases.Single(c => c!["name"].Text() == "a jwk with the private key")!;
+        exposed["jkt"] = thumbprint;
+        exposed["proof"] = TestKeys.Sign(key, $$"""{"alg":"ES256","jwk":{{jwk.ToJsonString()}},"typ":"dpop+jwt"}""", ProofClaims);
+        var secret = System.Security.Cryptography.RandomNumberGenerator.GetBytes(32);
+        var shared = System.Buffers.Text.Base64Url.EncodeToString(secret);
+        cases.Single(c => c!["name"].Text() == "alg HS256")!["proof"] =
+            TestKeys.Hmac(secret, $$$"""{"alg":"HS256","typ":"dpop+jwt","jwk":{"kty":"oct","k":"{{{shared}}}"}}""", ProofClaims);
+        return file;
+    }
 
     private const long Start = 1_700_000_000;
     private const string Orders = "https://api.example.com/orders";
