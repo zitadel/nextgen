@@ -359,9 +359,10 @@ func (c *catalog) bodyProperties(op operation) map[string]any {
 }
 
 // shownBodyOf is what a question shows of the body of an operation that takes
-// a secret: the top-level properties beside the ones the body marks
-// writeOnly, sorted. It is nil, and the question hides the whole body, when
+// a secret: the top-level properties beside the ones that hold a writeOnly
+// field, sorted. It is nil, and the question hides the whole body, when
 // the body marks none, since nothing then says where the secret is.
+// A top-level field that holds a secret anywhere inside is hidden whole.
 func (c *catalog) shownBodyOf(op operation) []string {
 	if !op.takesSecret {
 		return nil
@@ -369,10 +370,7 @@ func (c *catalog) shownBodyOf(op operation) []string {
 	var shown []string
 	writeOnly := false
 	for name, property := range c.bodyProperties(op) {
-		// resolve swaps a property for the schema its $ref names, which drops
-		// a writeOnly written beside the $ref.
-		own, _ := property.(map[string]any)
-		if own["writeOnly"] == true || c.resolve(property)["writeOnly"] == true {
+		if c.holdsWriteOnly(property, map[string]bool{}) {
 			writeOnly = true
 			continue
 		}
@@ -383,6 +381,36 @@ func (c *catalog) shownBodyOf(op operation) []string {
 	}
 	slices.Sort(shown)
 	return shown
+}
+
+// holdsWriteOnly reports whether a schema, or any schema inside it, is
+// writeOnly: through a $ref, the members of allOf, oneOf and anyOf, its
+// properties, additionalProperties and items. seen holds the refs followed,
+// so a schema that refers to itself ends.
+func (c *catalog) holdsWriteOnly(schema any, seen map[string]bool) bool {
+	object, ok := schema.(map[string]any)
+	if !ok {
+		return false
+	}
+	if object["writeOnly"] == true {
+		return true
+	}
+	if ref, ok := object["$ref"].(string); ok && !seen[ref] {
+		seen[ref] = true
+		if c.holdsWriteOnly(c.schemas[strings.TrimPrefix(ref, schemaRefPrefix)], seen) {
+			return true
+		}
+	}
+	inner := []any{object["additionalProperties"], object["items"]}
+	for _, key := range []string{"allOf", "oneOf", "anyOf"} {
+		members, _ := object[key].([]any)
+		inner = append(inner, members...)
+	}
+	properties, _ := object["properties"].(map[string]any)
+	for _, property := range properties {
+		inner = append(inner, property)
+	}
+	return slices.ContainsFunc(inner, func(schema any) bool { return c.holdsWriteOnly(schema, seen) })
 }
 
 // listedBy is the answer of an operation that marks, in x-zitadel-lists, the

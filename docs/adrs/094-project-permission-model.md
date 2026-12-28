@@ -442,8 +442,9 @@ What this opens to a person, a PAT and a machine identity, each at its gate:
   says what its body holds, and the question before a destructive call
   leaves that body out. **Amended 2026-12-28:** where the body marks the
   field that holds the secret `writeOnly`, the question shows the body's
-  other declared fields and hides that field and any key the body does not
-  declare. A body that marks no such field is still left out whole. No
+  other declared fields. It hides each top-level field that is marked
+  `writeOnly` or holds such a field at any depth, and any key the body does
+  not declare. A body that marks no such field is still left out whole. No
   operation marks one yet.
   `createProjectClaim`, `getProjectClaimStatus` and `queryProjects` stay with
   the project secret: a claim is bound to the secret that started it, and
