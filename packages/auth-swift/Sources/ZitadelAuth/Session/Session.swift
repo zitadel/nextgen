@@ -87,7 +87,7 @@ public struct ZitadelUserSession: Sendable, CustomStringConvertible, CustomRefle
         }
         if let acr { all["acr"] = .string(acr) }
         if !amr.isEmpty { all["amr"] = ZitadelJSON(amr) }
-        if let authTime { all["auth_time"] = ZitadelJSON(Int(authTime.timeIntervalSince1970.rounded(.down))) }
+        if let authTime { all["auth_time"] = Self.seconds(authTime) }
         if let actor { all["act"] = ["sub": .string(actor.value)] }
         let principal = try dialect.principal(all, token: tokens.accessToken)
         return team.map(principal.withTeam) ?? principal
@@ -105,7 +105,7 @@ public struct ZitadelUserSession: Sendable, CustomStringConvertible, CustomRefle
     // MARK: - The sealed form, shared with the other libraries
 
     private static func seconds(_ date: Date) -> ZitadelJSON {
-        ZitadelJSON(Int(date.timeIntervalSince1970.rounded(.down)))
+        ZitadelJSON(Int(min(max(date.timeIntervalSince1970.rounded(.down), -1e15), 1e15)))
     }
 
     func encoded() -> String {

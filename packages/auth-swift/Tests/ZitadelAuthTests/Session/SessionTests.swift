@@ -23,3 +23,9 @@ import ZitadelAuthTestKit
     #expect(opened.session != nil)
     #expect(opened.cookies.isEmpty)
 }
+
+@Test func PrincipalAndContext() throws {
+    var session = try zitadelFakeUserSession()
+    session.authTime = Date(timeIntervalSince1970: 1e30)
+    #expect(try session.principal(ZitadelV5Dialect()).authTime == nil)
+}
