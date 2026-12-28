@@ -3,11 +3,11 @@
   "extends": ["//"],
   "tasks": {
     "format": {
-      "command": ["uv", "run", "--all-extras", "ruff", "format", "--check", "src", "tests"]
+      "command": ["uv", "run", "--all-extras", "ruff", "format", "--check", "src", "tests", "examples"]
     },
     "lint": {
       "dependsOn": ["format"],
-      "command": "uv run --all-extras ruff check src tests && uv run --all-extras mypy"
+      "command": "uv run --all-extras ruff check src tests examples && uv run --all-extras mypy"
     },
     "build": {
       "extends": false
