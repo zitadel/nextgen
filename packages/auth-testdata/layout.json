@@ -544,6 +544,7 @@
     "mcp_gate.json#uris.templates": "Templates that the test registers before it runs uris.cases."
   },
   "vectorExceptions": {
+    "swift": {},
     "dotnet": {},
     "go": {},
     "rust": {},
@@ -560,6 +561,18 @@
     "python"
   ],
   "exceptions": {
+    "swift": {
+      "Sources/ZitadelAuth/Login/LoginLoopback.swift": "The loopback login, which Node keeps in src/node.",
+      "Sources/ZitadelAuth/Node/": "The address resolver, which Node keeps in src/node.",
+      "Sources/ZitadelAuth/Policy/PolicyAddress.swift": "The resource address checks of the endpoint, in their own file to keep the endpoint file smaller.",
+      "Sources/ZitadelAuth/Port/Http.swift": "Server Swift has no standard request and response types, so the library defines them.",
+      "Sources/ZitadelAuth/Port/UrlSessionClient.swift": "The default HTTP client. Node has fetch built in.",
+      "Sources/ZitadelAuth/Support/": "Encoding and JSON helpers that Swift and Foundation do not have.",
+      "Tests/ZitadelAuthTests/Node/": "Tests of Sources/ZitadelAuth/Node.",
+      "Tests/ZitadelAuthTests/ParityTests.swift": "Compares the public names with parity.json, with no source file.",
+      "Tests/ZitadelAuthTests/Policy/McpServerFixture.swift": "The MCP server that the endpoint tests run against.",
+      "Tests/ZitadelAuthTests/Vectors.swift": "Reads the shared vectors in tests."
+    },
     "dotnet": {
       "**/GlobalUsings.cs": "Global using directives, a C# convention.",
       "**/InternalsVisible.cs": "Gives the other assemblies and the tests the internal names, a .NET convention.",
@@ -644,6 +657,7 @@
     }
   },
   "missingModules": {
+    "swift": { "client/testkit": "Swift has the store and registration contracts in ZitadelAuthTestKit." },
     "dotnet": {},
     "rust": {
       "client/testkit": "Rust has the MCP contracts in testkit."
@@ -657,6 +671,7 @@
     }
   },
   "testExceptions": {
+    "swift": {},
     "dotnet": {},
     "go": {},
     "rust": {

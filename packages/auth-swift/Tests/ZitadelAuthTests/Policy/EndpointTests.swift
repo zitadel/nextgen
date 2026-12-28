@@ -17,7 +17,7 @@ private func entries(_ value: ZitadelJSON?) -> [FixtureServer.Entry] {
     (value?.object ?? ZitadelJSONObject()).map { FixtureServer.Entry(name: $0.0, meta: access($0.1)) }
 }
 
-@Test func MCPVectors() async throws {
+@Test private func MCPVectors() async throws {
     let file = try vectors("mcp")
     var server = FixtureServer()
     server.tools = entries(file["rules"])
@@ -74,7 +74,7 @@ private func names(_ response: ZitadelHttpResponse) throws -> [String] {
     return (answer["result"]?["tools"]?.array ?? []).map { $0["name"]!.string! }.sorted()
 }
 
-@Test func SharedVisibilityVectors() async throws {
+@Test private func SharedVisibilityVectors() async throws {
     let file = try shared()
     let visibility = try #require(file["visibility"])
     let server = FixtureServer(tools: entries(visibility["entries"]))
@@ -90,7 +90,7 @@ private func names(_ response: ZitadelHttpResponse) throws -> [String] {
     }
 }
 
-@Test func SharedMalformedVisibilityIsRefused() async throws {
+@Test private func SharedMalformedVisibilityIsRefused() async throws {
     let file = try shared()
     try await each("mcp_gate", "visibility.malformed") { one in
         let built = try gate(FixtureServer(tools: [.init(name: "broken", meta: broken(one))]), file)
@@ -104,7 +104,7 @@ private struct Allow: ZitadelCoazEvaluator {
     }
 }
 
-@Test func SharedPolicyVisibilityVectors() async throws {
+@Test private func SharedPolicyVisibilityVectors() async throws {
     let file = try shared()
     let policy = try #require(file["policy"])
     var server = FixtureServer()
@@ -130,7 +130,7 @@ private struct Allow: ZitadelCoazEvaluator {
     }
 }
 
-@Test func SharedSessionVectors() async throws {
+@Test private func SharedSessionVectors() async throws {
     let file = try shared()
     let server = FixtureServer(tools: entries(file["visibility"]?["entries"]), sessionId: "s1")
     try await each("mcp_gate", "sessions") { session in
@@ -147,7 +147,7 @@ private struct Allow: ZitadelCoazEvaluator {
     }
 }
 
-@Test func SharedURIVectors() async throws {
+@Test private func SharedURIVectors() async throws {
     let file = try shared()
     let uris = try #require(file["uris"])
     var server = FixtureServer(resources: entries(uris["resources"]))
@@ -161,7 +161,7 @@ private struct Allow: ZitadelCoazEvaluator {
     }
 }
 
-@Test func SharedNoAnonymousListingVectors() async throws {
+@Test private func SharedNoAnonymousListingVectors() async throws {
     let file = try shared()
     let one = try #require(file["noAnonymousListing"])
     let server = FixtureServer(tools: entries(file["visibility"]?["entries"]))
@@ -174,7 +174,7 @@ private struct Allow: ZitadelCoazEvaluator {
     }
 }
 
-@Test func SharedAddressVectors() async throws {
+@Test private func SharedAddressVectors() async throws {
     let file = try shared()
     let server = FixtureServer(tools: entries(file["visibility"]?["entries"]))
     try await each("mcp_gate", "addresses") { one in
@@ -193,7 +193,7 @@ private struct Allow: ZitadelCoazEvaluator {
     }
 }
 
-@Test func SharedStreamVectors() async throws {
+@Test private func SharedStreamVectors() async throws {
     let file = try shared()
     let server = FixtureServer(tools: entries(file["visibility"]?["entries"]), sessionId: "s1")
     try await each("mcp_gate", "streams") { one in
@@ -226,7 +226,7 @@ private final class Warnings: @unchecked Sendable {
     }
 }
 
-@Test func AMappingNeedsAPolicyEngine() async throws {
+@Test private func AMappingNeedsAPolicyEngine() async throws {
     let warnings = Warnings()
     let issuer = ZitadelFakeIssuer()
     let services = ZitadelServices(http: issuer, clock: issuer.clock, observer: { warnings.add($0) })

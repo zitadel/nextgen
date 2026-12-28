@@ -7,9 +7,8 @@ private let package = URL(fileURLWithPath: #filePath)
 /// The public Zitadel types of the sources are those of the section of this library.
 @Test func Parity() throws {
     let shared = try ZitadelParity.json(package.appendingPathComponent("../auth-testdata/parity.json"))
-    let section =
-        try shared["swift"] ?? ZitadelParity.json(package.appendingPathComponent("parity-section.json"))
-    let wanted = Set((section as? [String: [String]] ?? [:]).values.joined())
+    let section = shared["swift"] as? [String: [String]] ?? [:]
+    let wanted = Set(section.values.joined())
     #expect(wanted.subtracting(try ZitadelParity.types()).sorted() == [])
     #expect(try ZitadelParity.types().subtracting(wanted).sorted() == [])
 }

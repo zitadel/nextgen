@@ -3,7 +3,7 @@ import ZitadelAuthTestKit
 
 @testable import ZitadelAuth
 
-@Test func ReturnToVectors() async throws {
+@Test private func ReturnToVectors() async throws {
     let file = try vectors("return_to")
     let origin = file["origin"]!.string!
     try await each("return_to", "safe") { one in
@@ -16,7 +16,7 @@ import ZitadelAuthTestKit
     }
 }
 
-@Test func LoginPageVectors() async throws {
+@Test private func LoginPageVectors() async throws {
     try await each("hosted", "loginRedirects") { one in
         let request = try #require(ZitadelURL("https://app.example.com\(one["request"]!.string!)"))
         let options = one["options"]
@@ -33,7 +33,7 @@ import ZitadelAuthTestKit
     }
 }
 
-@Test func PendingSignInVectors() async throws {
+@Test private func PendingSignInVectors() async throws {
     for (name, pending) in [("pending", true), ("none", false)] {
         try await each("hosted", "pendingSignIn.\(name)") { one in
             let url = try #require(ZitadelURL("https://app.example.com/login?\(one.string!)"))
@@ -42,7 +42,7 @@ import ZitadelAuthTestKit
     }
 }
 
-@Test func AttemptVectors() async throws {
+@Test private func AttemptVectors() async throws {
     for name in ["cookie", "resources"] {
         let file = try vectors(name)
         let sealer = try ZitadelSealer([try ZitadelSecret(file["secret"]!.string!)])

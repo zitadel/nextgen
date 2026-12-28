@@ -4,7 +4,7 @@ import ZitadelAuthTestKit
 
 @testable import ZitadelAuth
 
-@Test func RefusedRenewalKeepsTheCookie() async throws {
+@Test private func RefusedRenewalKeepsTheCookie() async throws {
     let issuer = ZitadelFakeIssuer()
     let auth = try ZitadelAuth(issuer.config(), options: ZitadelAuthOptions(services: issuer.services))
     var session = try zitadelFakeUserSession(clock: issuer.clock)
@@ -25,7 +25,7 @@ import ZitadelAuthTestKit
     #expect(throws: ZitadelAuthError.self) { try opened.session?.accessToken() }
 }
 
-@Test func PrincipalAndContext() throws {
+@Test private func PrincipalAndContext() throws {
     var session = try zitadelFakeUserSession()
     session.authTime = Date(timeIntervalSince1970: 1e30)
     #expect(try session.principal(ZitadelV5Dialect()).authTime == nil)

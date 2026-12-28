@@ -4,7 +4,7 @@ import ZitadelAuthTestKit
 
 @testable import ZitadelAuth
 
-@Test func AppClientServerVectors() async throws {
+@Test private func AppClientServerVectors() async throws {
     let issuer = ZitadelFakeIssuer()
     let auth = try ZitadelAuth(issuer.config(), options: ZitadelAuthOptions(services: issuer.services))
     try await each("app_client", "cases") { one in
@@ -29,7 +29,7 @@ private final class Warned: @unchecked Sendable {
     }
 }
 
-@Test func OnlyPublicAddressesAreDialed() async throws {
+@Test private func OnlyPublicAddressesAreDialed() async throws {
     let issuer = ZitadelFakeIssuer()
     let warned = Warned()
     let services = ZitadelServices(observer: { warned.add($0) })
@@ -52,7 +52,7 @@ private struct OwnStore: ZitadelTokenStore {
     func take(_ key: String) async throws -> String? { nil }
 }
 
-@Test func ATokenStoreNeedsSecrets() throws {
+@Test private func ATokenStoreNeedsSecrets() throws {
     let issuer = ZitadelFakeIssuer()
     var config = try issuer.config()
     config.secrets = nil

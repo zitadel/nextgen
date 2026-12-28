@@ -2,7 +2,7 @@ import Testing
 
 @testable import ZitadelAuth
 
-@Test func LoginPathVectors() async throws {
+@Test private func LoginPathVectors() async throws {
     func config(_ path: String) throws -> ZitadelAuthConfig {
         ZitadelAuthConfig(
             issuer: try ZitadelIssuer("https://zitadel.example.com"), projectId: try ZitadelProjectId("abc"),
@@ -17,7 +17,7 @@ import Testing
     }
 }
 
-@Test func SignInOptionVectors() async throws {
+@Test private func SignInOptionVectors() async throws {
     func options(_ value: ZitadelJSON) -> ZitadelSignInOptions {
         ZitadelSignInOptions(
             accountName: value["accountName"]?.string, flowPurpose: value["flowPurpose"]?.string,
@@ -50,7 +50,7 @@ private func base() throws -> ZitadelAuthConfig {
     ZitadelAuthConfig(issuer: try ZitadelIssuer("https://a.example"), clientId: try ZitadelClientId("app"))
 }
 
-@Test func FromEnv() throws {
+@Test private func FromEnv() throws {
     let config = try ZitadelAuthConfig.fromEnv(env)
     #expect(config.lifetime == ZitadelLifetime(idleSeconds: 60, maxSeconds: 120))
     #expect(config.secrets?.count == 2 && config.clientSecret == nil)
@@ -58,7 +58,7 @@ private func base() throws -> ZitadelAuthConfig {
     #expect(small.redirectURL == nil)
 }
 
-@Test func FromEnvNamesTheVariable() {
+@Test private func FromEnvNamesTheVariable() {
     for name in env.keys {
         var changed = env
         changed[name] = nil
@@ -74,7 +74,7 @@ private func base() throws -> ZitadelAuthConfig {
     }
 }
 
-@Test func WithDefaults() throws {
+@Test private func WithDefaults() throws {
     let config = try base()
     try config.check()
     #expect(config.leewaySeconds == 60 && config.defaultReturnTo == "/" && config.redirectURL == nil)
@@ -91,7 +91,7 @@ private func base() throws -> ZitadelAuthConfig {
     #expect(field { _ = try ZitadelClientId("") } == "clientId")
 }
 
-@Test func ValidateWebLogin() throws {
+@Test private func ValidateWebLogin() throws {
     let good = try ZitadelAuthConfig.fromEnv(env)
     try good.check()
     let changes: [(String, (inout ZitadelAuthConfig) throws -> Void)] = [
@@ -110,7 +110,7 @@ private func base() throws -> ZitadelAuthConfig {
     }
 }
 
-@Test func HostedSettingsFromEnv() throws {
+@Test private func HostedSettingsFromEnv() throws {
     let config = try ZitadelAuthConfig.fromEnv(hostedEnv)
     #expect(config.isHosted && config.issuer.value == "https://id.example.com" && config.projectId?.value == "abc")
     #expect(config.projectSecret?.reveal() == "s")
@@ -121,12 +121,12 @@ private func base() throws -> ZitadelAuthConfig {
     }
 }
 
-@Test func AClientIDKeepsTheOIDCSettings() throws {
+@Test private func AClientIDKeepsTheOIDCSettings() throws {
     let config = try ZitadelAuthConfig.fromEnv(env.merging(["ZITADEL_PROJECT_ID": "abc"]) { $1 })
     #expect(!config.isHosted && config.issuer.value == "https://a.example" && config.clientId?.value == "c")
 }
 
-@Test func HostedDefaults() throws {
+@Test private func HostedDefaults() throws {
     let config = try ZitadelAuthConfig.fromEnv(hostedEnv)
     #expect(config.loginPath == "/login" && config.proxyTimeout == 5 && !config.trustForwardedHeaders)
     var wrong = config

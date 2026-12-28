@@ -2,7 +2,7 @@ import Testing
 
 @testable import ZitadelAuth
 
-@Test func JWTVectors() async throws {
+@Test private func JWTVectors() async throws {
     let file = try vectors("jwt")
     let clock = clockAt(file["now"])
     let set = ZitadelKeySet(

@@ -3,7 +3,7 @@ import Testing
 
 @testable import ZitadelAuth
 
-@Test func ErrorVectors() async throws {
+@Test private func ErrorVectors() async throws {
     let codes = try list(vectors("errors")["codes"])
     #expect(Set(codes.map { $0["code"]!.string! }) == Set(ZitadelErrorCode.allCases.map(\.rawValue)))
     try await each("errors", "codes") { one in
@@ -14,7 +14,7 @@ import Testing
     }
 }
 
-@Test func ChallengeVectors() async throws {
+@Test private func ChallengeVectors() async throws {
     let file = try vectors("challenge")
     func challenge(_ value: ZitadelJSON?) -> ZitadelChallenge {
         ZitadelChallenge(
@@ -39,7 +39,7 @@ import Testing
     }
 }
 
-@Test func ErrorMatchesCodeAndCause() {
+@Test private func ErrorMatchesCodeAndCause() {
     struct Cause: Error {}
     let error = ZitadelAuthError(.configInvalid, field: "issuer", cause: Cause())
     #expect(error.field == "issuer" && error.cause is Cause)
@@ -48,12 +48,12 @@ import Testing
     #expect(!ZitadelAuthError.matches(error, .tokenExpired) && !ZitadelAuthError.matches(Cause()))
 }
 
-@Test func ErrorMessageHidesServerDescription() {
+@Test private func ErrorMessageHidesServerDescription() {
     let error = ZitadelAuthError(.serverRefused, serverDescription: "s3cret")
     #expect(!"\(error) \(error.localizedDescription)".contains("s3cret"))
 }
 
-@Test func Codes() {
+@Test private func Codes() {
     #expect(ZitadelErrorCode.allCases.count == 20)
     for code in [ZitadelErrorCode.credentialFailed, .serverUnavailable, .storeUnavailable, .tryAgain] {
         #expect(ZitadelAuthError(code).temporary)
@@ -69,14 +69,14 @@ import Testing
     }
 }
 
-@Test func CodeOf() {
+@Test private func CodeOf() {
     struct Other: Error {}
     let error: any Error = ZitadelAuthError(.loginRefused)
     #expect((error as? ZitadelAuthError)?.code == .loginRefused)
     #expect(!ZitadelAuthError.matches(Other()))
 }
 
-@Test func ProblemWrite() throws {
+@Test private func ProblemWrite() throws {
     let response = try ZitadelProblem(title: "Closed", status: 409).response()
     #expect(response.status == 409)
     #expect(response.headers["content-type"] == "application/problem+json")
@@ -92,7 +92,7 @@ import Testing
     #expect(canonical(body) == canonical(try ZitadelJSON.parse(#"{"title":"Closed","status":409,"order":"1"}"#)))
 }
 
-@Test func ChallengeRoundTrip() {
+@Test private func ChallengeRoundTrip() {
     let made = ZitadelChallenge(realm: #"x "y""#, error: "insufficient_scope", scope: ["a"])
     #expect(ZitadelChallenge.parse(made.description) == made)
     let all = ZitadelChallenge(
@@ -101,12 +101,12 @@ import Testing
     #expect(ZitadelChallenge.parse(["Basic x", all.description]) == all)
 }
 
-@Test func ChallengeCannotInjectHeaderLines() {
+@Test private func ChallengeCannotInjectHeaderLines() {
     #expect(ZitadelChallenge(error: "a\r\nb").description == #"Bearer error="ab""#)
     #expect(!ZitadelChallenge(realm: "a\r\nX: y").description.contains { $0.isNewline })
 }
 
-@Test func ParseChallengeWithoutBearer() {
+@Test private func ParseChallengeWithoutBearer() {
     #expect(ZitadelChallenge.parse("DPoP max_age=60")?.maxAgeSeconds == 60)
     #expect(ZitadelChallenge.parse(["Basic x", "Bearer"])?.description == "Bearer")
     #expect(ZitadelChallenge.parse("Basic x") == nil)
@@ -119,7 +119,7 @@ import Testing
     }
 }
 
-@Test func ADPoPChallengeNamesTheAlgorithms() {
+@Test private func ADPoPChallengeNamesTheAlgorithms() {
     let challenge = ZitadelChallenge(scheme: "DPoP", resourceMetadata: "https://a.example/m", algs: ["ES256", "EdDSA"])
     #expect(challenge.description == #"DPoP resource_metadata="https://a.example/m", algs="ES256 EdDSA""#)
     #expect(ZitadelChallenge.parse([challenge.description])?.algs == ["ES256", "EdDSA"])

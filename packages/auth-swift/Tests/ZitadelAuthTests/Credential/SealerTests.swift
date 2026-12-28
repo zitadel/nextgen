@@ -2,7 +2,7 @@ import Testing
 
 @testable import ZitadelAuth
 
-@Test func OpenSharedVectors() async throws {
+@Test private func OpenSharedVectors() async throws {
     let file = try vectors("cookie")
     let sealer = try ZitadelSealer([try ZitadelSecret(file["secret"]!.string!)])
     try await each("cookie", "cases") { one in
@@ -14,14 +14,14 @@ private func secrets(_ letter: String) throws -> ZitadelSecret {
     try ZitadelSecret(String(repeating: letter, count: 32))
 }
 
-@Test func SealerNeedsLongSecrets() throws {
+@Test private func SealerNeedsLongSecrets() throws {
     for list in [[], [try ZitadelSecret("short")]] as [[ZitadelSecret]] {
         let error = #expect(throws: ZitadelAuthError.self) { _ = try ZitadelSealer(list) }
         #expect(error?.field == "secrets")
     }
 }
 
-@Test func SealerRotationAndPurpose() throws {
+@Test private func SealerRotationAndPurpose() throws {
     let sealer = try ZitadelSealer([secrets("a")])
     let value = try sealer.seal("session", "text")
     #expect(try ZitadelSealer([secrets("b"), secrets("a")]).open("session", value) == "text")

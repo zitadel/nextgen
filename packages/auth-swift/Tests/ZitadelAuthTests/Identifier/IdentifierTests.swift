@@ -14,7 +14,7 @@ private func refuses(_ field: String, _ body: () throws -> Void) {
     #expect(error?.field == field)
 }
 
-@Test func ResourceURLAudienceKeepsText() throws {
+@Test private func ResourceURLAudienceKeepsText() throws {
     for value in secure { #expect(try ZitadelResourceUrl(value).value == value) }
     for (value, written) in [
         ("https://a.example:443", "https://a.example"), ("https://a.example:443/mcp", "https://a.example/mcp"),
@@ -29,7 +29,7 @@ private func refuses(_ field: String, _ body: () throws -> Void) {
     #expect(try ZitadelAudience(address.value).value == "https://api.example.com/")
 }
 
-@Test func StringsAndFromRoundTrip() throws {
+@Test private func StringsAndFromRoundTrip() throws {
     let types: [(any ZitadelIdentifier.Type, String)] = [
         (ZitadelAudience.self, "audience"), (ZitadelClientId.self, "clientId"), (ZitadelKeyId.self, "keyId"),
         (ZitadelProjectId.self, "projectId"), (ZitadelRole.self, "role"), (ZitadelScope.self, "scope"),
