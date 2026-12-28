@@ -373,7 +373,9 @@ func (c *ZitadelHTTPSignatureChecker) Check(r *http.Request, claims jose.Zitadel
 			return nil, invalid()
 		}
 	}
-	created, err := strconv.ParseInt(in.params["created"], 10, 64)
+	// ParseUint takes digits only, without a sign.
+	seconds, err := strconv.ParseUint(in.params["created"], 10, 63)
+	created := int64(seconds)
 	age := c.clock().Sub(time.Unix(created, 0))
 	if err != nil || age > c.maxAge || age < -c.maxAge {
 		return nil, invalid()
@@ -386,7 +388,13 @@ func (c *ZitadelHTTPSignatureChecker) Check(r *http.Request, claims jose.Zitadel
 		}
 	}
 	encoded, ok := strings.CutPrefix(r.Header.Get("Signature"), label+"=:")
-	signature, err := base64.StdEncoding.DecodeString(strings.TrimSuffix(encoded, ":"))
+	// The padding can be left out.
+	encoded = strings.TrimSuffix(encoded, ":")
+	encoding := base64.StdEncoding
+	if len(encoded)%4 != 0 {
+		encoding = base64.RawStdEncoding
+	}
+	signature, err := encoding.DecodeString(encoded)
 	if !ok || err != nil {
 		return nil, invalid()
 	}

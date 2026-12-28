@@ -14,7 +14,8 @@ The public `@zitadel/*` packages are the `fixed` group in
 
 The auth libraries (`packages/auth-*`) have a `fixed` group each, so each has a
 version line of its own and may take a `major` while the product is below 1.0.0.
-`scripts/release-libraries.mjs` releases the Go, Rust and PHP ones.
+`scripts/release-libraries.mjs` releases the Go, Rust and PHP ones; the Java,
+.NET, Python and Swift ones are versioned but not published yet.
 
 ## When a change needs a changeset
 

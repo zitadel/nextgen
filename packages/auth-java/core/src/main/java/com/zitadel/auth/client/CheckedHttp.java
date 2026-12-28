@@ -2,6 +2,7 @@ package com.zitadel.auth.client;
 
 import com.zitadel.auth.failure.ZitadelAuthException;
 import com.zitadel.auth.failure.ZitadelErrorCode;
+import com.zitadel.auth.internal.Deadline;
 import com.zitadel.auth.internal.Urls;
 import com.zitadel.auth.port.ZitadelHttp;
 import com.zitadel.auth.port.ZitadelHttpRequest;
@@ -62,9 +63,9 @@ final class CheckedHttp implements ZitadelHttp {
         int port = url.getPort() < 0 ? 443 : url.getPort();
         long deadline = System.nanoTime() + timeout.toNanos();
         int millis = (int) Math.max(1, Math.min(Integer.MAX_VALUE, timeout.toMillis()));
-        InetAddress address = publicAddress(host);
-        try (Socket plain = new Socket()) {
-            plain.connect(new InetSocketAddress(address, port), millis);
+        Socket plain = new Socket();
+        return Deadline.within(timeout, plain, () -> {
+            plain.connect(new InetSocketAddress(publicAddress(host), port), millis);
             plain.setSoTimeout(millis);
             try (SSLSocket socket = (SSLSocket) ((SSLSocketFactory) SSLSocketFactory.getDefault())
                     .createSocket(plain, host, port, true)) {
@@ -95,7 +96,7 @@ final class CheckedHttp implements ZitadelHttp {
                 socket.getOutputStream().flush();
                 return read(socket.getInputStream(), request.method(), deadline);
             }
-        }
+        });
     }
 
     private static String line(InputStream in) throws IOException {
