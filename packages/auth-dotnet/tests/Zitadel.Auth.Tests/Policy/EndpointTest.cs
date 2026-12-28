@@ -1124,7 +1124,7 @@ public class EndpointTest
             var server = new FakeMcpServer();
             server.Tools.AddRange(
             [
-                ("pay", Rule(new() { Proof = "dpop", Scopes = ["pay"] })), ("proof", Rule(new() { Proof = "dpop" })),
+                ("pay", Rule(new() { Proof = ZitadelProof.DPoP, Scopes = ["pay"] })), ("proof", Rule(new() { Proof = ZitadelProof.DPoP })),
                 ("plain", null), ("open", Rule(new() { Public = true })),
             ]);
             ZitadelFixedClock? clock = null;

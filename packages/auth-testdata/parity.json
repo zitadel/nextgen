@@ -1,5 +1,15 @@
 {
   "differences": {
+    "ZitadelApplicationExtensions": "ASP.NET Core adds middleware and routes through extension methods, which C# declares in a named static class.",
+    "ZitadelAuthenticationExtensions": "ASP.NET Core registers an authentication scheme through extension methods, which C# declares in a named static class.",
+    "ZitadelMcpExtensions": "ASP.NET Core adds the MCP endpoint through extension methods, which C# declares in a named static class.",
+    "ZitadelAuthenticationHandler": "ASP.NET Core authentication schemes are a handler class with an options class.",
+    "ZitadelAuthenticationOptions": "ASP.NET Core authentication schemes are a handler class with an options class.",
+    "ZitadelRedirectResult": "The redirect that a .NET guard decides, apart from ZitadelRedirect with cookies that login and logout return.",
+    "ZitadelServerCards": "C# has no free functions, so the server card handlers are in a static class.",
+    "ZitadelContracts": "C# has no free functions, so the contract kits are in a static class.",
+    "ZitadelFakes": "C# has no free functions, so the fake values are in a static class.",
+    "ZitadelResourceToken": ".NET has an exception class where the others have an error value.",
     "ZitadelDPoPOption": "Go uses functional options. PHP uses named arguments, Rust builder methods and Node an options object.",
     "ZitadelHostedOption": "Go uses functional options. PHP uses named arguments, Rust builder methods and Node an options object.",
     "ZitadelProxyOption": "Go uses functional options. PHP uses named arguments, Rust builder methods and Node an options object.",
@@ -2401,6 +2411,7 @@
       "ZitadelMcpEndpoint",
       "ZitadelMcpEndpointOptions",
       "ZitadelPolicy",
+      "ZitadelProof",
       "ZitadelServerCard",
       "ZitadelServerCards",
       "ZitadelTeamRule",

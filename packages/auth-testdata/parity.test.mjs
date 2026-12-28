@@ -6,7 +6,7 @@ import { test } from "node:test";
 // test compares the sections with each other: every type that one library has,
 // every other library has too, or `differences` says why not.
 const parity = JSON.parse(readFileSync(new URL("parity.json", import.meta.url), "utf8"));
-const languages = ["go", "rust", "php", "node"].filter((name) => parity[name]);
+const languages = ["go", "rust", "php", "node", "dotnet"].filter((name) => parity[name]);
 
 // A type name starts with Zitadel. The letter case of an initialism differs
 // between the languages.
