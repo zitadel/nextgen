@@ -164,6 +164,46 @@ const file = {
       accepted: false,
     },
     {
+      name: "type with the application prefix",
+      token: jws(
+        '{"alg":"RS256","kid":"rsa-1","typ":"application/logout+jwt"}',
+        '{"aud":"app","events":{"http://schemas.openid.net/event/backchannel-logout":{}},"exp":1800000120,"iat":1800000000,"iss":"https://zitadel.example.com","jti":"l","sid":"s1"}',
+      ),
+      accepted: true,
+    },
+    {
+      name: "empty type",
+      token: jws(
+        '{"alg":"RS256","kid":"rsa-1","typ":""}',
+        '{"aud":"app","events":{"http://schemas.openid.net/event/backchannel-logout":{}},"exp":1800000120,"iat":1800000000,"iss":"https://zitadel.example.com","jti":"m","sid":"s1"}',
+      ),
+      accepted: false,
+    },
+    {
+      name: "type that is a number",
+      token: jws(
+        '{"alg":"RS256","kid":"rsa-1","typ":5}',
+        '{"aud":"app","events":{"http://schemas.openid.net/event/backchannel-logout":{}},"exp":1800000120,"iat":1800000000,"iss":"https://zitadel.example.com","jti":"n","sid":"s1"}',
+      ),
+      accepted: false,
+    },
+    {
+      name: "type that is null",
+      token: jws(
+        '{"alg":"RS256","kid":"rsa-1","typ":null}',
+        '{"aud":"app","events":{"http://schemas.openid.net/event/backchannel-logout":{}},"exp":1800000120,"iat":1800000000,"iss":"https://zitadel.example.com","jti":"o","sid":"s1"}',
+      ),
+      accepted: false,
+    },
+    {
+      name: "empty token ID",
+      token: jws(
+        '{"alg":"RS256","kid":"rsa-1","typ":"logout+jwt"}',
+        '{"aud":"app","events":{"http://schemas.openid.net/event/backchannel-logout":{}},"exp":1800000120,"iat":1800000000,"iss":"https://zitadel.example.com","jti":"","sid":"s1"}',
+      ),
+      accepted: false,
+    },
+    {
       name: "no user and no session",
       token: jws(
         '{"alg":"RS256","kid":"rsa-1","typ":"logout+jwt"}',

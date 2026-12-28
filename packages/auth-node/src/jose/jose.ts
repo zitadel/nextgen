@@ -332,7 +332,7 @@ export class ZitadelKeyFileSigner extends ZitadelPemSigner {
   constructor(content: string) {
     let file: { key?: unknown; keyId?: unknown; userId?: unknown; clientId?: unknown };
     try {
-      file = JSON.parse(content) as typeof file;
+      file = (JSON.parse(content) ?? {}) as typeof file;
     } catch {
       file = {};
     }
@@ -668,7 +668,12 @@ export class ZitadelJwt {
       throw invalid("malformed");
     }
     const found = this.#algorithms.find((candidate) => candidate.name === header.alg);
-    if (found === undefined || "crit" in header) {
+    if (
+      found === undefined ||
+      found.name === "none" ||
+      found.name.startsWith("HS") ||
+      "crit" in header
+    ) {
       throw invalid("algorithm");
     }
     const kid = typeof header.kid === "string" ? header.kid : undefined;

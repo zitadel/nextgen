@@ -278,6 +278,46 @@ const file = {
       error: "token_invalid",
     },
     {
+      name: "expired and wrong audience",
+      token: jws(
+        '{"alg":"ES256","kid":"ec-strict","typ":"at+jwt"}',
+        '{"aud":["https://other.example.com"],"client_id":"app","exp":1799996400,"iat":1800000000,"iss":"https://zitadel.example.com","jti":"j1","sub":"ada"}',
+      ),
+      error: "token_expired",
+    },
+    {
+      name: "typ that is a number",
+      token: jws(
+        '{"alg":"ES256","kid":"ec-strict","typ":5}',
+        '{"aud":["https://api.example.com"],"client_id":"app","exp":1800003600,"iat":1800000000,"iss":"https://zitadel.example.com","jti":"j1","sub":"ada"}',
+      ),
+      error: "token_invalid",
+    },
+    {
+      name: "typ that is a list",
+      token: jws(
+        '{"alg":"ES256","kid":"ec-strict","typ":["at+jwt"]}',
+        '{"aud":["https://api.example.com"],"client_id":"app","exp":1800003600,"iat":1800000000,"iss":"https://zitadel.example.com","jti":"j1","sub":"ada"}',
+      ),
+      error: "token_invalid",
+    },
+    {
+      name: "empty kid",
+      token: jws(
+        '{"alg":"ES256","kid":"","typ":"at+jwt"}',
+        '{"aud":["https://api.example.com"],"client_id":"app","exp":1800003600,"iat":1800000000,"iss":"https://zitadel.example.com","jti":"j1","sub":"ada"}',
+      ),
+      error: "token_invalid",
+    },
+    {
+      name: "empty token ID",
+      token: jws(
+        '{"alg":"ES256","kid":"ec-strict","typ":"JWT"}',
+        '{"aud":["https://api.example.com"],"client_id":"app","exp":1800003600,"iat":1800000000,"iss":"https://zitadel.example.com","jti":"","sub":"ada"}',
+      ),
+      error: "token_invalid",
+    },
+    {
       name: "PS256",
       token: jws(
         '{"alg":"PS256","kid":"rsa-pss","typ":"at+jwt"}',

@@ -474,7 +474,7 @@ describe("KeyFileSigner", () => {
     await expect(jwt.verify(token, () => [signer.publicKey()])).resolves.toBeDefined();
   });
 
-  it.each(["{}", "no json", '{"key":"k","keyId":"1"}'])("refuses %s", (content) => {
+  it.each(["{}", "no json", "null", '{"key":"k","keyId":"1"}'])("refuses %s", (content) => {
     expect(() => new ZitadelKeyFileSigner(content)).toThrow("config_invalid (keyFile)");
   });
 });
@@ -501,6 +501,31 @@ describe("PEMDecrypter", () => {
     const signer = await ZitadelPemSigner.fromPem(pem);
     expect(signer.publicKey().algorithm).toBe("RS256");
     await expect(ZitadelPemDecrypter.fromPem(pem)).resolves.toBeInstanceOf(ZitadelPemDecrypter);
+  });
+});
+
+describe("ASEC1ECKeyIsRefused", () => {
+  it.each([
+    ["signer", (pem: string) => ZitadelPemSigner.fromPem(pem, { algorithm: "ES256" })],
+    [
+      "decrypter",
+      (pem: string) => ZitadelPemDecrypter.fromPem(pem, { algorithm: "ECDH-ES+A256KW" }),
+    ],
+  ])("refuses a SEC1 EC key for a %s", async (field, make) => {
+    const { privateKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
+    const pem = privateKey.export({ type: "sec1", format: "pem" }) as string;
+    await expect(make(pem)).rejects.toMatchObject({ code: "config_invalid", details: { field } });
+  });
+});
+
+describe("CustomAlgorithmsNamedNoneOrHSAreRefused", () => {
+  it.each(["none", "HS256"])("refuses %s", async (name) => {
+    const custom = new ZitadelJwt({ algorithms: [{ name, verify: async () => true }] });
+    const token = `${base64Url(JSON.stringify({ alg: name }))}.${base64Url("{}")}.`;
+    const keys = () => [{ jwk: {}, algorithm: name }];
+    await expect(custom.verify(token, keys, { requireExpiry: false })).rejects.toMatchObject({
+      code: "token_invalid",
+    });
   });
 });
 

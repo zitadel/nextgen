@@ -45,7 +45,7 @@ const senderKeys: Readonly<Record<string, readonly [string, string]>> = {
 };
 
 const encoder = new TextEncoder();
-const decoder = new TextDecoder("utf-8", { fatal: true });
+const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
 type ErrorName = "invalid_dpop_proof" | "invalid_token" | "use_dpop_nonce";
 
