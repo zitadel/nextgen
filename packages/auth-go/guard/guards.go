@@ -17,6 +17,7 @@ import (
 	"go.zitadel.com/auth/identifier"
 	"go.zitadel.com/auth/internal/binding"
 	"go.zitadel.com/auth/internal/bridge"
+	"go.zitadel.com/auth/internal/deciders"
 	"go.zitadel.com/auth/internal/fail"
 	"go.zitadel.com/auth/internal/observe"
 	"go.zitadel.com/auth/internal/requestctx"
@@ -549,7 +550,7 @@ func NewPermission(parts ZitadelGuardParts, inner ZitadelGuard, subject permissi
 		if v == "" {
 			return nil, fail.ConfigInvalid("action")
 		}
-		if parts.Decider == nil || !permission.Replaces(parts.Decider, v) {
+		if parts.Decider == nil || !deciders.Answers(parts.Decider, "action") {
 			return nil, fail.ConfigInvalid("decider")
 		}
 	case permission.Role:
@@ -570,7 +571,7 @@ func NewPermission(parts ZitadelGuardParts, inner ZitadelGuard, subject permissi
 		}
 	}
 	// A scope is read from the token, which has no teams.
-	if _, scope := subject.(permission.Scope); scope && q.Team != "" && !permission.Replaces(parts.Decider, subject) {
+	if _, scope := subject.(permission.Scope); scope && q.Team != "" && !deciders.Answers(parts.Decider, "scope") {
 		return nil, fail.ConfigInvalid("team")
 	}
 	return &ZitadelPermissionGuard{inner: inner, observer: parts.Observer, subject: subject, options: slices.Clone(opts), decider: parts.Decider}, nil
@@ -806,7 +807,7 @@ func (g *ZitadelGuards) Reject(opts ...ZitadelGuardOption) (*ZitadelRejectGuard,
 func (g *ZitadelGuards) Role(role identifier.ZitadelRole, opts ...ZitadelGuardOption) (*ZitadelPermissionGuard, error) {
 	guard, err := NewRole(g.Login(), role, opts...)
 	// A decider of the application that answers roles replaces the token.
-	if err == nil && permission.Replaces(g.parts.Decider, permission.Role(role)) {
+	if err == nil && deciders.Answers(g.parts.Decider, "role") {
 		guard.subject, guard.decider = permission.Role(role), g.parts.Decider
 		if guard.given {
 			guard.options = []permission.ZitadelQuestionOption{permission.WithTeam(guard.team)}
