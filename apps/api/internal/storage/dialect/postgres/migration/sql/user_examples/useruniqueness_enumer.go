@@ -33,11 +33,14 @@ func _UserUniquenessNoOp() {
 var _UserUniquenessValues = []UserUniqueness{UserUniquenessUnspecified, UserUniquenessOrganization, UserUniquenessGlobal}
 
 var _UserUniquenessNameToValueMap = map[string]UserUniqueness{
-	_UserUniquenessName[0:11]:       UserUniquenessUnspecified,
+	_UserUniquenessName[0:11]:  UserUniquenessUnspecified,
+	_UserUniquenessName[11:23]: UserUniquenessOrganization,
+	_UserUniquenessName[23:29]: UserUniquenessGlobal,
+}
+
+var _UserUniquenessLowerNameToValueMap = map[string]UserUniqueness{
 	_UserUniquenessLowerName[0:11]:  UserUniquenessUnspecified,
-	_UserUniquenessName[11:23]:      UserUniquenessOrganization,
 	_UserUniquenessLowerName[11:23]: UserUniquenessOrganization,
-	_UserUniquenessName[23:29]:      UserUniquenessGlobal,
 	_UserUniquenessLowerName[23:29]: UserUniquenessGlobal,
 }
 
@@ -54,7 +57,7 @@ func UserUniquenessString(s string) (UserUniqueness, error) {
 		return val, nil
 	}
 
-	if val, ok := _UserUniquenessNameToValueMap[strings.ToLower(s)]; ok {
+	if val, ok := _UserUniquenessLowerNameToValueMap[strings.ToLower(s)]; ok {
 		return val, nil
 	}
 	return 0, fmt.Errorf("%s does not belong to UserUniqueness values", s)

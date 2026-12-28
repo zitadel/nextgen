@@ -32,9 +32,12 @@ func _DeploymentOriginKindNoOp() {
 var _DeploymentOriginKindValues = []DeploymentOriginKind{DeploymentOriginKindPrimary, DeploymentOriginKindPreview}
 
 var _DeploymentOriginKindNameToValueMap = map[string]DeploymentOriginKind{
-	_DeploymentOriginKindName[0:7]:       DeploymentOriginKindPrimary,
+	_DeploymentOriginKindName[0:7]:  DeploymentOriginKindPrimary,
+	_DeploymentOriginKindName[7:14]: DeploymentOriginKindPreview,
+}
+
+var _DeploymentOriginKindLowerNameToValueMap = map[string]DeploymentOriginKind{
 	_DeploymentOriginKindLowerName[0:7]:  DeploymentOriginKindPrimary,
-	_DeploymentOriginKindName[7:14]:      DeploymentOriginKindPreview,
 	_DeploymentOriginKindLowerName[7:14]: DeploymentOriginKindPreview,
 }
 
@@ -50,7 +53,7 @@ func DeploymentOriginKindString(s string) (DeploymentOriginKind, error) {
 		return val, nil
 	}
 
-	if val, ok := _DeploymentOriginKindNameToValueMap[strings.ToLower(s)]; ok {
+	if val, ok := _DeploymentOriginKindLowerNameToValueMap[strings.ToLower(s)]; ok {
 		return val, nil
 	}
 	return 0, fmt.Errorf("%s does not belong to DeploymentOriginKind values", s)

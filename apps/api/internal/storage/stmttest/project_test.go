@@ -189,7 +189,7 @@ func TestProjectStatements_PasswordHashPolicy(t *testing.T) {
 	})
 }
 
-// Four column lists read the two link target columns, so the round trip
+// Four column lists read the link target column, so the round trip
 // checks the value through each of them.
 func TestProjectStatements_LinkTarget(t *testing.T) {
 	forEachDialect(t, func(t *testing.T, d dialect) {

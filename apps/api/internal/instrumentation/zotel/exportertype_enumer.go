@@ -38,23 +38,26 @@ func _ExporterTypeNoOp() {
 var _ExporterTypeValues = []ExporterType{ExporterTypeUnspecified, ExporterTypeNone, ExporterTypeStdOut, ExporterTypeStdErr, ExporterTypeGRPC, ExporterTypeHTTP, ExporterTypeGoogle, ExporterTypePrometheus, ExporterTypeAuto}
 
 var _ExporterTypeNameToValueMap = map[string]ExporterType{
-	_ExporterTypeName[0:0]:        ExporterTypeUnspecified,
+	_ExporterTypeName[0:0]:   ExporterTypeUnspecified,
+	_ExporterTypeName[0:4]:   ExporterTypeNone,
+	_ExporterTypeName[4:10]:  ExporterTypeStdOut,
+	_ExporterTypeName[10:16]: ExporterTypeStdErr,
+	_ExporterTypeName[16:20]: ExporterTypeGRPC,
+	_ExporterTypeName[20:24]: ExporterTypeHTTP,
+	_ExporterTypeName[24:30]: ExporterTypeGoogle,
+	_ExporterTypeName[30:40]: ExporterTypePrometheus,
+	_ExporterTypeName[40:44]: ExporterTypeAuto,
+}
+
+var _ExporterTypeLowerNameToValueMap = map[string]ExporterType{
 	_ExporterTypeLowerName[0:0]:   ExporterTypeUnspecified,
-	_ExporterTypeName[0:4]:        ExporterTypeNone,
 	_ExporterTypeLowerName[0:4]:   ExporterTypeNone,
-	_ExporterTypeName[4:10]:       ExporterTypeStdOut,
 	_ExporterTypeLowerName[4:10]:  ExporterTypeStdOut,
-	_ExporterTypeName[10:16]:      ExporterTypeStdErr,
 	_ExporterTypeLowerName[10:16]: ExporterTypeStdErr,
-	_ExporterTypeName[16:20]:      ExporterTypeGRPC,
 	_ExporterTypeLowerName[16:20]: ExporterTypeGRPC,
-	_ExporterTypeName[20:24]:      ExporterTypeHTTP,
 	_ExporterTypeLowerName[20:24]: ExporterTypeHTTP,
-	_ExporterTypeName[24:30]:      ExporterTypeGoogle,
 	_ExporterTypeLowerName[24:30]: ExporterTypeGoogle,
-	_ExporterTypeName[30:40]:      ExporterTypePrometheus,
 	_ExporterTypeLowerName[30:40]: ExporterTypePrometheus,
-	_ExporterTypeName[40:44]:      ExporterTypeAuto,
 	_ExporterTypeLowerName[40:44]: ExporterTypeAuto,
 }
 
@@ -77,7 +80,7 @@ func ExporterTypeString(s string) (ExporterType, error) {
 		return val, nil
 	}
 
-	if val, ok := _ExporterTypeNameToValueMap[strings.ToLower(s)]; ok {
+	if val, ok := _ExporterTypeLowerNameToValueMap[strings.ToLower(s)]; ok {
 		return val, nil
 	}
 	return 0, fmt.Errorf("%s does not belong to ExporterType values", s)
