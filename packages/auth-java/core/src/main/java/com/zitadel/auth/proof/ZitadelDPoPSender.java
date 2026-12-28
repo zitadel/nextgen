@@ -56,6 +56,10 @@ public final class ZitadelDPoPSender implements ZitadelProofSender {
         return key.algorithm();
     }
 
+    /**
+     * A copy of the request with a {@code DPoP} header, and with a token also the {@code Authorization} header of
+     * the DPoP scheme. Token, introspection and revocation requests pass no token.
+     */
     @Override
     public ZitadelHttpRequest prove(ZitadelHttpRequest request, ZitadelAccessToken token, String nonce) {
         byte[] id = new byte[16];

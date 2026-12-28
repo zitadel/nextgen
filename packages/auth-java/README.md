@@ -137,7 +137,7 @@ A hosted session is for the login that runs in the Zitadel web components on you
 | `algorithms` | Signature algorithms. |
 | `authorizeSteps` | Extra parameters of the login request. |
 | `proofSender` | Adds a proof to each call with a token. |
-| `dpop` | A signing key for DPoP proofs. Not with `proofSender`. |
+| `dpop` | A signing key for ES256 or EdDSA. Token, introspection and revocation requests then send DPoP proofs. Not with `proofSender`. |
 | `loginHooks` | Your rules at login. |
 | `logoutReceivers` | Receivers by path below the auth routes. |
 | `tokenVerifier` | Replaces the token checks. |

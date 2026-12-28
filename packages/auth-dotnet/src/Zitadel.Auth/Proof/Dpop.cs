@@ -96,6 +96,10 @@ public sealed class ZitadelDPoPSender : IZitadelProofSender
             new JsonObject { ["typ"] = "dpop+jwt", ["jwk"] = _jwk.DeepClone() }, cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Sets the <c>DPoP</c> header, and with a token also the <c>Authorization</c> header of the DPoP scheme.
+    /// Token, introspection and revocation requests pass no token.
+    /// </summary>
     public async Task ProveAsync(HttpRequestMessage request, ZitadelAccessToken? token, string? nonce, CancellationToken cancellationToken = default)
     {
         var proof = await ProofAsync(request.Method.Method, request.RequestUri!.AbsoluteUri, token, nonce, cancellationToken).ConfigureAwait(false);

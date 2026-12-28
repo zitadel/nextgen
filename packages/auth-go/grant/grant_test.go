@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -256,6 +257,7 @@ func dpopClient(t *testing.T, algorithms []string, h http.HandlerFunc) *grant.Zi
 	t.Cleanup(s.Close)
 	token, _ := url.Parse(s.URL + "/token")
 	revoke, _ := url.Parse(s.URL + "/revoke")
+	introspect, _ := url.Parse(s.URL + "/introspect")
 	private, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		t.Fatal(err)
@@ -270,22 +272,20 @@ func dpopClient(t *testing.T, algorithms []string, h http.HandlerFunc) *grant.Zi
 	}
 	source := func(context.Context) (metadata.ZitadelServerMetadata, error) {
 		return metadata.ZitadelServerMetadata{Issuer: "https://id", TokenEndpoint: token, RevocationEndpoint: revoke,
-			DPoPSigningAlgValues: algorithms}, nil
+			IntrospectionEndpoint: introspect, DPoPSigningAlgValues: algorithms}, nil
+	}
+	client, err := credential.NewSignedCredential(signer)
+	if err != nil {
+		t.Fatal(err)
 	}
 	services := port.ZitadelServices{HTTPClient: s.Client()}.WithDefaults()
-	return grant.NewTokenClient(services, source, credential.NewPublicCredential(), "app").WithDPoP(sender)
+	return grant.NewTokenClient(services, source, client, "app").WithDPoP(sender)
 }
 
 func TestADPoPTokenRequest(t *testing.T) {
 	t.Parallel()
 	var calls atomic.Int32
 	c := dpopClient(t, []string{"ES256"}, func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/revoke" {
-			if r.Header.Get("DPoP") != "" {
-				w.WriteHeader(http.StatusBadRequest)
-			}
-			return
-		}
 		calls.Add(1)
 		signed, err := jose.Parse(r.Header.Get("DPoP"))
 		if err != nil || signed.Claims.String("htm") != "POST" || !strings.HasSuffix(signed.Claims.String("htu"), "/token") ||
@@ -310,8 +310,152 @@ func TestADPoPTokenRequest(t *testing.T) {
 	if _, err := c.WithCredential(credential.NewPublicCredential(), "other").Send(t.Context(), grant.ZitadelServiceGrant{}); err != nil {
 		t.Fatal(err)
 	}
-	if err := grant.NewRevocation(c).Revoke(t.Context(), mustToken(t)); err != nil {
-		t.Fatal("a revocation has a proof", err)
+}
+
+var tokenCalls = []struct {
+	path string
+	call func(*testing.T, *grant.ZitadelTokenClient) error
+}{
+	{"introspect", func(t *testing.T, c *grant.ZitadelTokenClient) error {
+		_, _, err := c.Introspect(t.Context(), mustToken(t))
+		return err
+	}},
+	{"revoke", func(t *testing.T, c *grant.ZitadelTokenClient) error {
+		return grant.NewRevocation(c).Revoke(t.Context(), mustToken(t))
+	}},
+}
+
+type tokenRequest struct {
+	proof     string
+	assertion string
+}
+
+type tokenRequests struct {
+	mu   sync.Mutex
+	seen []tokenRequest
+}
+
+func (s *tokenRequests) add(r *http.Request) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.seen = append(s.seen, tokenRequest{proof: r.Header.Get("DPoP"), assertion: r.PostFormValue("client_assertion")})
+}
+
+func (s *tokenRequests) all() []tokenRequest {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Clone(s.seen)
+}
+
+func proofClaims(t *testing.T, value string) jose.ZitadelClaims {
+	t.Helper()
+	signed, err := jose.Parse(value)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return signed.Claims
+}
+
+func TestADPoPIntrospectionAndRevocation(t *testing.T) {
+	t.Parallel()
+	for _, c := range tokenCalls {
+		t.Run("sends a proof on "+c.path, func(t *testing.T) {
+			t.Parallel()
+			requests := &tokenRequests{}
+			client := dpopClient(t, []string{"ES256"}, func(w http.ResponseWriter, r *http.Request) {
+				requests.add(r)
+				answer(w, 200, `{"active":true}`)
+			})
+			if err := c.call(t, client); err != nil {
+				t.Fatal(err)
+			}
+			seen := requests.all()
+			if len(seen) != 1 {
+				t.Fatal(len(seen))
+			}
+			claims := proofClaims(t, seen[0].proof)
+			if claims.String("htm") != "POST" || !strings.HasSuffix(claims.String("htu"), "/"+c.path) ||
+				claims["ath"] != nil || claims["nonce"] != nil {
+				t.Fatal(claims)
+			}
+		})
+		t.Run("tries "+c.path+" once more with the nonce and a fresh client assertion", func(t *testing.T) {
+			t.Parallel()
+			requests := &tokenRequests{}
+			client := dpopClient(t, []string{"ES256"}, func(w http.ResponseWriter, r *http.Request) {
+				requests.add(r)
+				signed, err := jose.Parse(r.Header.Get("DPoP"))
+				if err != nil || signed.Claims.String("nonce") != "n-1" {
+					w.Header().Set("DPoP-Nonce", "n-1")
+					answer(w, 400, `{"error":"use_dpop_nonce"}`)
+					return
+				}
+				answer(w, 200, `{"active":true}`)
+			})
+			if err := c.call(t, client); err != nil {
+				t.Fatal(err)
+			}
+			seen := requests.all()
+			if len(seen) != 2 || proofClaims(t, seen[1].proof).String("nonce") != "n-1" ||
+				seen[1].assertion == seen[0].assertion {
+				t.Fatal(seen)
+			}
+			if err := c.call(t, client); err != nil || len(requests.all()) != 3 {
+				t.Fatal(err, len(requests.all()))
+			}
+		})
+		t.Run("tries "+c.path+" only once more", func(t *testing.T) {
+			t.Parallel()
+			var calls atomic.Int32
+			client := dpopClient(t, []string{"ES256"}, func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("DPoP-Nonce", fmt.Sprintf("n-%d", calls.Add(1)))
+				answer(w, 400, `{"error":"use_dpop_nonce"}`)
+			})
+			err := c.call(t, client)
+			refused, ok := errors.AsType[*failure.ZitadelAuthError](err)
+			if !ok || refused.ServerError != "use_dpop_nonce" || calls.Load() != 2 {
+				t.Fatal(err, calls.Load())
+			}
+		})
+		t.Run("asks on "+c.path+" a server that lists no algorithm", func(t *testing.T) {
+			t.Parallel()
+			requests := &tokenRequests{}
+			client := dpopClient(t, nil, func(w http.ResponseWriter, r *http.Request) {
+				requests.add(r)
+				answer(w, 200, `{"active":true}`)
+			})
+			if err := c.call(t, client); err != nil {
+				t.Fatal(err)
+			}
+			if seen := requests.all(); len(seen) != 1 || seen[0].proof == "" {
+				t.Fatal(seen)
+			}
+		})
+		t.Run("sends no proof on "+c.path+" without DPoP", func(t *testing.T) {
+			t.Parallel()
+			requests := &tokenRequests{}
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				requests.add(r)
+				answer(w, 200, `{"active":true}`)
+			}))
+			t.Cleanup(server.Close)
+			address, err := url.Parse(server.URL + "/" + c.path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			source := func(context.Context) (metadata.ZitadelServerMetadata, error) {
+				return metadata.ZitadelServerMetadata{Issuer: "https://id", IntrospectionEndpoint: address,
+					RevocationEndpoint: address}, nil
+			}
+			services := port.ZitadelServices{HTTPClient: server.Client()}.WithDefaults()
+			client := grant.NewTokenClient(services, source, credential.NewPublicCredential(), "app")
+			if err := c.call(t, client); err != nil {
+				t.Fatal(err)
+			}
+			if seen := requests.all(); len(seen) != 1 || seen[0].proof != "" {
+				t.Fatal(seen)
+			}
+		})
 	}
 }
 

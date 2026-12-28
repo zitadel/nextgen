@@ -83,7 +83,8 @@ func (s *ZitadelDPoPSender) Thumbprint() jose.ZitadelThumbprint { return s.print
 func (s *ZitadelDPoPSender) Algorithm() string { return s.signer.PublicKey().Algorithm }
 
 // Prove returns a copy of the request with a DPoP header, and with a token also
-// the Authorization header of the DPoP scheme. A token request has no token.
+// the Authorization header of the DPoP scheme. Token, introspection and
+// revocation requests pass no token.
 func (s *ZitadelDPoPSender) Prove(request *http.Request, token *credential.ZitadelAccessToken, nonce string) (*http.Request, error) {
 	address := *request.URL
 	if request.Host != "" {

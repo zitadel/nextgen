@@ -1,5 +1,5 @@
 use super::*;
-use crate::credential::{ZitadelPublicCredential, ZitadelSecret};
+use crate::credential::{ZitadelPublicCredential, ZitadelSecret, ZitadelSignedCredential};
 use crate::jose::ZitadelJwt;
 use crate::port::ZitadelHttpClient;
 use crate::proof::ZitadelDPoPSender;
@@ -486,7 +486,10 @@ fn dpop_client(
     };
     let services = services(server, ZitadelFixedClock::at(1000));
     let sender = ZitadelDPoPSender::new(ec_signer()).unwrap();
-    (client(&services).0.proof_sender(Arc::new(sender)), calls)
+    let client = client(&services)
+        .0
+        .with_credential(Arc::new(ZitadelSignedCredential::new(ec_signer())));
+    (client.proof_sender(Arc::new(sender)), calls)
 }
 
 type Proven = dyn Fn(&str, &ZitadelJwt) -> (u16, Value, Option<&'static str>) + Send + Sync;
@@ -507,13 +510,10 @@ impl ZitadelHttpClient for Bound {
             (
                 200,
                 json!({"issuer": "https://issuer.test", "token_endpoint": at("/token"),
+                    "introspection_endpoint": at("/introspect"),
                     "revocation_endpoint": at("/revoke"), "jwks_uri": at("/keys"),
                     "dpop_signing_alg_values_supported": self.algorithms}),
             )
-        } else if path == "/revoke" {
-            // A revocation has no proof.
-            let proven = request.headers().contains_key("dpop");
-            (if proven { 400 } else { 200 }, json!({}))
         } else {
             self.calls.fetch_add(1, Ordering::SeqCst);
             let proof = request.headers()["dpop"].to_str().unwrap();
@@ -560,7 +560,193 @@ async fn a_dpop_token_request() {
         .clone()
         .with_credential(Arc::new(ZitadelPublicCredential));
     other.send(&ZitadelServiceGrant::default()).await.unwrap();
-    client.revoke("at").await.unwrap();
+}
+
+#[derive(Clone, Copy, Debug)]
+enum TokenCall {
+    Introspect,
+    Revoke,
+}
+
+const TOKEN_CALLS: [TokenCall; 2] = [TokenCall::Introspect, TokenCall::Revoke];
+
+impl TokenCall {
+    fn path(self) -> &'static str {
+        match self {
+            Self::Introspect => "introspect",
+            Self::Revoke => "revoke",
+        }
+    }
+
+    async fn run(self, client: &ZitadelTokenClient) -> Result<()> {
+        match self {
+            Self::Introspect => client.introspect("at").await.map(drop),
+            Self::Revoke => client.revoke("at").await,
+        }
+    }
+}
+
+mod a_dpop_introspection_and_revocation {
+    use super::*;
+
+    type Seen = Arc<Mutex<Vec<(Option<String>, Option<String>)>>>;
+
+    /// Records the proof and the client assertion of each request.
+    struct Recorder {
+        seen: Seen,
+        answer: Box<Recorded>,
+    }
+
+    type Recorded = dyn Fn(usize, Option<&str>) -> (u16, Value, Option<String>) + Send + Sync;
+
+    #[async_trait]
+    impl ZitadelHttpClient for Recorder {
+        async fn send(&self, request: http::Request<Bytes>) -> Result<http::Response<Bytes>> {
+            let at = |path: &str| format!("https://issuer.test{path}");
+            let (status, body, nonce) = if request.uri().path().starts_with("/.well-known/") {
+                let metadata = json!({"issuer": "https://issuer.test",
+                    "token_endpoint": at("/token"), "introspection_endpoint": at("/introspect"),
+                    "revocation_endpoint": at("/revoke"), "jwks_uri": at("/keys")});
+                (200, metadata, None)
+            } else {
+                let proof = request
+                    .headers()
+                    .get("dpop")
+                    .map(|value| value.to_str().unwrap().to_owned());
+                let assertion = url::form_urlencoded::parse(request.body())
+                    .find(|(name, _)| name == "client_assertion")
+                    .map(|(_, value)| value.into_owned());
+                let mut seen = self.seen.lock().unwrap();
+                seen.push((proof.clone(), assertion));
+                (self.answer)(seen.len(), proof.as_deref())
+            };
+            let mut response = http::Response::new(Bytes::from(body.to_string()));
+            *response.status_mut() = http::StatusCode::from_u16(status).unwrap();
+            if let Some(nonce) = nonce {
+                let value = http::HeaderValue::from_str(&nonce).unwrap();
+                response.headers_mut().insert("dpop-nonce", value);
+            }
+            Ok(response)
+        }
+    }
+
+    fn recording(
+        bound: bool,
+        answer: impl Fn(usize, Option<&str>) -> (u16, Value, Option<String>) + Send + Sync + 'static,
+    ) -> (ZitadelTokenClient, Seen) {
+        let seen = Seen::default();
+        let server = Recorder {
+            seen: seen.clone(),
+            answer: Box::new(answer),
+        };
+        let services = services(server, ZitadelFixedClock::at(1000));
+        let mut client = client(&services)
+            .0
+            .with_credential(Arc::new(ZitadelSignedCredential::new(ec_signer())));
+        if bound {
+            let sender = ZitadelDPoPSender::new(ec_signer()).unwrap();
+            client = client.proof_sender(Arc::new(sender));
+        }
+        (client, seen)
+    }
+
+    fn active(_: usize, _: Option<&str>) -> (u16, Value, Option<String>) {
+        (200, json!({"active": true}), None)
+    }
+
+    fn claim(proof: Option<&str>, name: &str) -> Option<String> {
+        let token = ZitadelJwt::parse(proof?).unwrap();
+        token.unverified_claims().string(name).map(str::to_owned)
+    }
+
+    #[tokio::test]
+    async fn sends_a_proof() {
+        for call in TOKEN_CALLS {
+            let (client, seen) = recording(true, active);
+
+            call.run(&client).await.unwrap();
+
+            let seen = seen.lock().unwrap();
+            assert_eq!(seen.len(), 1, "{call:?}");
+            let proof = seen[0].0.as_deref();
+            let target = format!("https://issuer.test/{}", call.path());
+            assert_eq!(claim(proof, "htm").as_deref(), Some("POST"), "{call:?}");
+            assert_eq!(claim(proof, "htu"), Some(target), "{call:?}");
+            assert_eq!(claim(proof, "ath"), None, "{call:?}");
+            assert_eq!(claim(proof, "nonce"), None, "{call:?}");
+        }
+    }
+
+    #[tokio::test]
+    async fn tries_once_more_with_the_nonce_and_a_fresh_client_assertion() {
+        for call in TOKEN_CALLS {
+            let (client, seen) = recording(true, |_, proof| {
+                if claim(proof, "nonce").as_deref() == Some("n-1") {
+                    (200, json!({"active": true}), None)
+                } else {
+                    let error = json!({"error": "use_dpop_nonce"});
+                    (400, error, Some("n-1".to_owned()))
+                }
+            });
+
+            call.run(&client).await.unwrap();
+
+            {
+                let seen = seen.lock().unwrap();
+                assert_eq!(seen.len(), 2, "{call:?}");
+                let nonce = claim(seen[1].0.as_deref(), "nonce");
+                assert_eq!(nonce.as_deref(), Some("n-1"), "{call:?}");
+                assert_ne!(seen[0].1, seen[1].1, "{call:?}");
+            }
+            call.run(&client).await.unwrap();
+            assert_eq!(seen.lock().unwrap().len(), 3, "{call:?}");
+        }
+    }
+
+    #[tokio::test]
+    async fn tries_only_once_more() {
+        for call in TOKEN_CALLS {
+            let (client, seen) = recording(true, |number, _| {
+                let error = json!({"error": "use_dpop_nonce"});
+                (400, error, Some(format!("n-{number}")))
+            });
+
+            let error = call.run(&client).await.unwrap_err();
+
+            assert!(
+                matches!(&error, ZitadelAuthError::ServerRefused { server_error, .. }
+                    if server_error.as_deref() == Some("use_dpop_nonce")),
+                "{call:?}"
+            );
+            assert_eq!(seen.lock().unwrap().len(), 2, "{call:?}");
+        }
+    }
+
+    #[tokio::test]
+    async fn asks_a_server_that_lists_no_algorithm() {
+        for call in TOKEN_CALLS {
+            let (client, seen) = recording(true, active);
+
+            call.run(&client).await.unwrap();
+
+            let seen = seen.lock().unwrap();
+            assert_eq!(seen.len(), 1, "{call:?}");
+            assert!(seen[0].0.is_some(), "{call:?}");
+        }
+    }
+
+    #[tokio::test]
+    async fn sends_no_proof_without_dpop() {
+        for call in TOKEN_CALLS {
+            let (client, seen) = recording(false, active);
+
+            call.run(&client).await.unwrap();
+
+            let seen = seen.lock().unwrap();
+            assert_eq!(seen.len(), 1, "{call:?}");
+            assert_eq!(seen[0].0, None, "{call:?}");
+        }
+    }
 }
 
 #[tokio::test]

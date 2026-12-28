@@ -148,8 +148,8 @@ impl ZitadelAuthBuilder {
         proof_sender,
         ZitadelProofSender
     );
-    /// Binds the tokens to the key of this signer (RFC 9449). The token requests and the
-    /// authorized clients send DPoP proofs. The key must sign with `ES256` or `EdDSA`, and
+    /// Binds the tokens to the key of this signer (RFC 9449). Token, introspection and
+    /// revocation requests and the authorized clients then send DPoP proofs. The key must sign with `ES256` or `EdDSA`, and
     /// it cannot be used together with [`proof_sender`](Self::proof_sender).
     pub fn dpop(mut self, signer: impl ZitadelSigner + 'static) -> Self {
         self.dpop = Some(ZitadelDPoPSender::new(signer));

@@ -432,8 +432,9 @@ impl ZitadelTokenClient {
         self
     }
 
-    /// Adds a proof to each request. A [`ZitadelDPoPSender`](crate::ZitadelDPoPSender) goes
-    /// only to the token endpoint, and binds the tokens to its key (RFC 9449).
+    /// Adds a proof to each token, introspection and revocation request. A
+    /// [`ZitadelDPoPSender`](crate::ZitadelDPoPSender) also binds the tokens to its key
+    /// (RFC 9449).
     #[must_use]
     pub fn proof_sender(mut self, proof: Arc<dyn ZitadelProofSender>) -> Self {
         self.proof = Some(proof);
@@ -492,18 +493,8 @@ impl ZitadelTokenClient {
             }) {
                 return Err(ZitadelAuthError::server_refused(None, None));
             }
-            let (mut body, asked) = self.post(endpoint.clone(), parameters, true).await;
-            // A server that asks for its nonce gets the request once more, with fresh
-            // parameters.
-            if sender.is_some()
-                && asked
-                && matches!(&body, Err(ZitadelAuthError::ServerRefused { server_error, .. })
-                    if server_error.as_deref() == Some("use_dpop_nonce"))
-            {
-                let parameters = grant.parameters().await?;
-                body = self.post(endpoint, parameters, true).await.0;
-            }
-            ZitadelTokenSet::from_answer(&body?, now, sender.is_some())
+            let body = self.post(endpoint, parameters, Some(grant)).await?;
+            ZitadelTokenSet::from_answer(&body, now, sender.is_some())
         };
         match answer.await {
             Ok(set) => Ok((grant_type, set)),
@@ -518,9 +509,8 @@ impl ZitadelTokenClient {
             .revocation_endpoint
             .clone()
             .ok_or_else(|| ZitadelAuthError::server_refused(None, None))?;
-        self.post(endpoint, pairs(&[("token", token)]), false)
-            .await
-            .0?;
+        self.post(endpoint, pairs(&[("token", token)]), None)
+            .await?;
         Ok(())
     }
 
@@ -535,35 +525,38 @@ impl ZitadelTokenClient {
             .run(async {
                 let metadata = self.discovery.metadata().await?;
                 let endpoint = metadata.introspection_endpoint()?.clone();
-                self.post(endpoint, pairs(&[("token", token)]), false)
-                    .await
-                    .0
+                self.post(endpoint, pairs(&[("token", token)]), None).await
             })
             .await;
         operation.end(&result);
         result
     }
 
-    /// Sends the form. The flag says that the server named a nonce for a DPoP proof.
-    /// `token` says that this is the token endpoint.
+    /// Sends the form. With DPoP, a server that asks for its nonce gets the request once
+    /// more, with fresh parameters of the grant in `again`, or with the same form.
     async fn post(
         &self,
         endpoint: Url,
         form: Vec<(String, String)>,
-        token: bool,
-    ) -> (Result<Value>, bool) {
-        let mut asked = false;
-        let body = self.answer(endpoint, form, token, &mut asked).await;
-        (body, asked)
+        again: Option<&dyn ZitadelGrant>,
+    ) -> Result<Value> {
+        let before = self.nonces().get(&endpoint).cloned();
+        let body = self.attempt(endpoint.clone(), form.clone()).await;
+        let asked = matches!(&body, Err(ZitadelAuthError::ServerRefused { server_error, .. })
+            if server_error.as_deref() == Some("use_dpop_nonce"))
+            && self.nonces().get(&endpoint) != before.as_ref();
+        if !asked {
+            return body;
+        }
+        let form = match again {
+            Some(grant) => grant.parameters().await?,
+            None => form,
+        };
+        self.attempt(endpoint, form).await
     }
 
-    async fn answer(
-        &self,
-        endpoint: Url,
-        form: Vec<(String, String)>,
-        token: bool,
-        asked: &mut bool,
-    ) -> Result<Value> {
+    /// Sends the form once, with new client authentication and a new proof.
+    async fn attempt(&self, endpoint: Url, form: Vec<(String, String)>) -> Result<Value> {
         let address = endpoint.clone();
         let request = ZitadelTokenRequest {
             client_id: self.client_id.clone(),
@@ -586,7 +579,7 @@ impl ZitadelTokenClient {
             .invalid("http")?;
         message.headers_mut().extend(request.headers);
         let bound = self.proof.as_ref().is_some_and(|p| p.dpop().is_some());
-        if let Some(proof) = self.proof.as_ref().filter(|_| token || !bound) {
+        if let Some(proof) = &self.proof {
             let nonce = self.nonces().get(&address).cloned();
             message = proof.prove(message, None, nonce.as_deref()).await?;
         }
@@ -597,7 +590,6 @@ impl ZitadelTokenClient {
             .and_then(|v| v.to_str().ok())
             .filter(|n| bound && !n.is_empty());
         if let Some(nonce) = nonce {
-            *asked = true;
             self.nonces().insert(address, nonce.to_owned());
         }
         tracing::Span::current().record(

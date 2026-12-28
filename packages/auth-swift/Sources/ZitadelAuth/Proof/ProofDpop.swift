@@ -125,6 +125,8 @@ public struct ZitadelDPoPSender: ZitadelProofSender {
         try ZitadelThumbprint.of(ZitadelPublicKey(jwk: jwk, algorithm: algorithm))
     }
 
+    /// A copy of the request with a `DPoP` header, and with a token also the `Authorization` header of the
+    /// DPoP scheme. Token, introspection and revocation requests pass no token.
     public func prove(_ request: ZitadelHttpRequest, token: ZitadelAccessToken?, nonce: String?) async throws
         -> ZitadelHttpRequest
     {

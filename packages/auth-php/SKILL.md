@@ -184,7 +184,7 @@ The endpoint lets a caller without a token list the entries that need no rule or
 
 ## Tokens bound to a key
 
-DPoP (RFC 9449) binds a token to a key, and every request carries a proof that is signed with that key. Read `docs/stolen-token-protection.md` before you use it. To send proofs, pass an ES256 or EdDSA signer as `new ZitadelAuthOptions(dpop: $signer)`. To check them, add a checker to the `proofs` of an API:
+DPoP (RFC 9449) binds a token to a key, and every request carries a proof that is signed with that key. Read `docs/stolen-token-protection.md` before you use it. To send proofs, pass an ES256 or EdDSA signer as `new ZitadelAuthOptions(dpop: $signer)`. Token, introspection and revocation requests then carry them. To check them, add a checker to the `proofs` of an API:
 
 ```php
 use Psr\Clock\ClockInterface;

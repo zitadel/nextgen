@@ -19,7 +19,6 @@ use Zitadel\Auth\Internal\Dpop;
 use Zitadel\Auth\Internal\Form;
 use Zitadel\Auth\Internal\Json;
 use Zitadel\Auth\Internal\Nonces;
-use Zitadel\Auth\Internal\ProofHeaders;
 use Zitadel\Auth\Internal\Telemetry;
 use Zitadel\Auth\Internal\Transport;
 use Zitadel\Auth\Metadata\ZitadelDiscovery;
@@ -37,7 +36,8 @@ final readonly class ZitadelTokenClient
 
     /**
      * @param list<string>|null $trustedHosts hosts that can be private; the issuer host by default
-     * @param ZitadelDPoPSender|null $dpop binds the tokens of the grants to its key (RFC 9449)
+     * @param ZitadelDPoPSender|null $dpop binds the tokens of the grants to its key
+     *                                    (RFC 9449), and proves introspection and revocation
      */
     public function __construct(
         private ZitadelServices $services,
@@ -70,7 +70,7 @@ final readonly class ZitadelTokenClient
      */
     public function introspect(#[\SensitiveParameter] string $token): array
     {
-        return $this->request('introspection_endpoint', ['token' => $token]);
+        return $this->post('introspection_endpoint', ['token' => $token]);
     }
 
     /**
@@ -81,7 +81,7 @@ final readonly class ZitadelTokenClient
      */
     public function revoke(#[\SensitiveParameter] string $token, ?string $hint = null): void
     {
-        $this->request('revocation_endpoint', ['token' => $token] + ($hint === null ? [] : ['token_type_hint' => $hint]));
+        $this->post('revocation_endpoint', ['token' => $token] + ($hint === null ? [] : ['token_type_hint' => $hint]));
     }
 
     /**
@@ -112,8 +112,7 @@ final readonly class ZitadelTokenClient
     }
 
     /**
-     * Sends a grant to the token endpoint. With DPoP, a server that asks for its nonce gets the
-     * request once more, with fresh parameters.
+     * Sends a grant to the token endpoint.
      *
      * @return array<string, mixed>
      */
@@ -123,23 +122,40 @@ final readonly class ZitadelTokenClient
         $type = $parameters['grant_type'] ?? '';
 
         return $this->measured(is_string($type) ? $type : '', function () use ($grant, $parameters): array {
-            if ($this->dpop === null) {
-                return $this->request('token_endpoint', $parameters);
-            }
             // A server without DPoP would give a bearer token.
-            if (!in_array($this->dpop->algorithm, $this->metadata()->strings('dpop_signing_alg_values_supported'), true)) {
+            if (
+                $this->dpop !== null
+                && !in_array($this->dpop->algorithm, $this->metadata()->strings('dpop_signing_alg_values_supported'), true)
+            ) {
                 throw new ZitadelServerRefusedException('The server does not accept these DPoP proofs.', standard: Dpop::STANDARD);
             }
-            try {
-                return $this->request('token_endpoint', $parameters, $this->dpop);
-            } catch (ZitadelServerRefusedException $e) {
-                if ($e->serverError !== 'use_dpop_nonce' || !$e->getPrevious() instanceof ProofHeaders) {
-                    throw $e;
-                }
 
-                return $this->request('token_endpoint', $grant->parameters(), $this->dpop);
-            }
+            return $this->post('token_endpoint', $parameters, $grant->parameters(...));
         });
+    }
+
+    /**
+     * With DPoP, a server that asks for its nonce gets the request once more.
+     *
+     * @param non-empty-string $endpoint
+     * @param array<string, string|list<string>> $form
+     * @param (\Closure(): array<string, string|list<string>>)|null $again the parameters of the
+     *                                        second attempt; the first ones when null
+     * @return array<string, mixed>
+     */
+    private function post(string $endpoint, #[\SensitiveParameter] array $form, ?\Closure $again = null): array
+    {
+        $key = $this->metadata()->endpoint($endpoint)->toString();
+        $before = $this->nonces->get($key);
+        try {
+            return $this->request($endpoint, $form);
+        } catch (ZitadelServerRefusedException $e) {
+            if ($e->serverError !== 'use_dpop_nonce' || $this->nonces->get($key) === $before) {
+                throw $e;
+            }
+
+            return $this->request($endpoint, $again === null ? $form : $again());
+        }
     }
 
     /**
@@ -147,7 +163,7 @@ final readonly class ZitadelTokenClient
      * @param array<string, string|list<string>> $form
      * @return array<string, mixed>
      */
-    private function request(string $endpoint, #[\SensitiveParameter] array $form, ?ZitadelDPoPSender $dpop = null): array
+    private function request(string $endpoint, #[\SensitiveParameter] array $form): array
     {
         $metadata = $this->metadata();
         $address = $metadata->endpoint($endpoint);
@@ -163,10 +179,12 @@ final readonly class ZitadelTokenClient
             $request = $request->withHeader($name, $value);
         }
         $key = $address->toString();
-        $request = $dpop?->prove($request, null, $this->nonces->get($key)) ?? $request;
+        $request = $this->dpop?->prove($request, null, $this->nonces->get($key)) ?? $request;
         $trusted = $http->uriFactory->createUri($metadata->issuer->value)->getHost();
         [$status, $body, $response] = new Transport($http, $this->trustedHosts ?? [$trusted])->send($request);
-        $nonce = $dpop === null ? '' : $this->nonces->keep($key, $response);
+        if ($this->dpop !== null) {
+            $this->nonces->keep($key, $response);
+        }
         $answer = Json::object($body);
         if ($status === 200) {
             return $answer ?? [];
@@ -175,7 +193,6 @@ final readonly class ZitadelTokenClient
         $description = is_string($answer['error_description'] ?? null) ? $answer['error_description'] : null;
         throw new ZitadelServerRefusedException(
             'The server refused the request.',
-            previous: $nonce === '' ? null : new ProofHeaders([Dpop::NONCE_HEADER => $nonce]),
             serverError: $error,
             serverDescription: $description,
         );

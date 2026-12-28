@@ -219,24 +219,14 @@ public struct ZitadelTokenClient: Sendable {
             scopes: try (body["scope"]?.string ?? "").split(separator: " ").map { try ZitadelScope(String($0)) })
     }
 
-    // With DPoP, a server that asks for its nonce gets the request once more, with fresh parameters.
     private func token(
         _ metadata: ZitadelServerMetadata, _ grant: any ZitadelGrant, _ parameters: [(String, String)]
     ) async throws -> ZitadelJSONObject {
-        let url = metadata.tokenEndpoint
-        guard let dpop else { return try await send(url, parameters) }
         // A server without DPoP would give a bearer token.
-        guard metadata.dpopSigningAlgValuesSupported?.contains(dpop.algorithm) == true else {
+        if let dpop, metadata.dpopSigningAlgValuesSupported?.contains(dpop.algorithm) != true {
             throw ZitadelAuthError(.serverRefused, standard: "RFC 9449")
         }
-        let before = await nonces.get(url)
-        do {
-            return try await send(url, parameters, dpop: dpop)
-        } catch let error as ZitadelAuthError {
-            let after = await nonces.get(url)
-            guard error.serverError == "use_dpop_nonce", after != before else { throw error }
-            return try await send(url, try await grant.parameters(), dpop: dpop)
-        }
+        return try await send(metadata.tokenEndpoint, parameters) { try await grant.parameters() }
     }
 
     public func introspect(_ token: ZitadelAccessToken) async throws -> ZitadelJSONObject {
@@ -251,8 +241,20 @@ public struct ZitadelTokenClient: Sendable {
     }
 
     private func send(
-        _ url: String, _ body: [(String, String)], empty: Bool = false, dpop: ZitadelDPoPSender? = nil
+        _ url: String, _ body: [(String, String)], empty: Bool = false,
+        again: (() async throws -> [(String, String)])? = nil
     ) async throws -> ZitadelJSONObject {
+        let before = await nonces.get(url)
+        do {
+            return try await attempt(url, body, empty: empty)
+        } catch let error as ZitadelAuthError {
+            let after = await nonces.get(url)
+            guard error.serverError == "use_dpop_nonce", after != before else { throw error }
+            return try await attempt(url, try await again?() ?? body, empty: empty)
+        }
+    }
+
+    private func attempt(_ url: String, _ body: [(String, String)], empty: Bool) async throws -> ZitadelJSONObject {
         let initial = ZitadelTokenRequest(
             url: url,
             headers: ["accept": "application/json", "content-type": "application/x-www-form-urlencoded"],

@@ -87,6 +87,10 @@ public record ZitadelAuthOptions(ZitadelHttp http, Duration timeout, ZitadelCloc
         public Builder algorithms(List<ZitadelAlgorithm> v) { algorithms = v; return this; }
         public Builder authorizeSteps(List<ZitadelAuthorizeStep> v) { authorizeSteps = v; return this; }
         public Builder proofSender(ZitadelProofSender v) { proofSender = v; return this; }
+        /**
+         * Binds the tokens of the application to this ES256 or EdDSA key, with DPoP (RFC 9449). Token,
+         * introspection and revocation requests then carry a proof. It cannot go with {@code proofSender}.
+         */
         public Builder dpop(ZitadelSigner v) { dpop = v; return this; }
         public Builder loginHooks(List<ZitadelLoginHook> v) { loginHooks = v; return this; }
         public Builder logoutReceivers(Map<String, ZitadelLogoutReceiver> v) { logoutReceivers = v; return this; }
