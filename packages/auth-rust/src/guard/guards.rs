@@ -838,7 +838,7 @@ impl ZitadelRejectGuard {
                 ..ZitadelProceed::default()
             });
         };
-        if refusal.status == StatusCode::SERVICE_UNAVAILABLE {
+        if refusal.status != StatusCode::UNAUTHORIZED {
             return ZitadelGuardResult::refuse(refusal.error);
         }
         let mut refuse = self.unauthorized(refusal.error, scheme, &refusal.name);

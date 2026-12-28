@@ -2555,6 +2555,19 @@ impl Proving {
 }
 
 #[tokio::test]
+async fn a_tool_that_needs_dpop_answers_429_to_a_user_with_too_many_unexpired_proofs() {
+    let limited = |checker: ZitadelDPoPChecker| checker.max_proofs_per_user(1).unwrap();
+    let endpoint = proving(Some(limited), |b| b).await;
+    let plain = || call("plain", &json!({}));
+    let first = endpoint.send("DPoP", &endpoint.bound, plain(), None).await;
+    assert_eq!(first.0, 200, "{}", first.2);
+    let (status, head, says) = endpoint.send("DPoP", &endpoint.bound, plain(), None).await;
+    assert_eq!(status, 429, "{says}");
+    assert_eq!(head["retry-after"], "5");
+    assert!(!head.contains_key(header::WWW_AUTHENTICATE), "{says}");
+}
+
+#[tokio::test]
 #[allow(clippy::too_many_lines)]
 async fn a_tool_that_needs_dpop() {
     let endpoint = proving(Some(ZitadelDPoPChecker::allow_bearer), |b| b).await;

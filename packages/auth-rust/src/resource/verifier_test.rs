@@ -336,6 +336,14 @@ impl crate::port::ZitadelCache for Down {
     async fn add_if_absent(&self, _: &str, _: Duration) -> Result<bool> {
         Err(ZitadelAuthError::unavailable())
     }
+    async fn add_within_limit(
+        &self,
+        _: &str,
+        _: Duration,
+        _: &crate::port::ZitadelQuota,
+    ) -> Result<crate::port::ZitadelAddOutcome> {
+        Err(ZitadelAuthError::unavailable())
+    }
 }
 
 fn json_jwt() -> serde_json::Value {

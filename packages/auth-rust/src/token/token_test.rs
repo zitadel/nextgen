@@ -251,6 +251,14 @@ mod service_tokens_are_cached_until_they_expire {
         async fn add_if_absent(&self, _: &str, _: Duration) -> crate::failure::Result<bool> {
             Ok(true)
         }
+        async fn add_within_limit(
+            &self,
+            _: &str,
+            _: Duration,
+            _: &crate::port::ZitadelQuota,
+        ) -> crate::failure::Result<crate::port::ZitadelAddOutcome> {
+            Ok(crate::port::ZitadelAddOutcome::Added)
+        }
     }
 
     #[tokio::test]
