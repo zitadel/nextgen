@@ -81,6 +81,49 @@ public class KeysetTest
         Assert.Equal(["new"], (await second.KeysAsync("new")).Select(k => k.KeyId!.Value.Value));
     }
 
+    private sealed class SlowCache(string stored, Task released) : IZitadelCache
+    {
+        public async ValueTask<string?> GetAsync(string key, CancellationToken cancellationToken = default)
+        {
+            await released;
+            return stored;
+        }
+
+        public ValueTask PutAsync(string key, string value, TimeSpan life, CancellationToken cancellationToken = default) => default;
+
+        public ValueTask<bool> AddIfAbsentAsync(string key, TimeSpan life, CancellationToken cancellationToken = default) => new(true);
+    }
+
+    [Fact]
+    public async Task ReadsTheServerForAKeyThatTheSharedCacheDoesNotHave()
+    {
+        var released = new TaskCompletionSource();
+        var services = new ZitadelServices(new Stub(_ => Task.FromResult(Stub.Json(Keys("2")))),
+            cache: new SlowCache(Keys("1"), released.Task));
+        var set = new ZitadelKeySet("https://a.example/keys", services);
+        var first = set.KeysAsync("1").AsTask();
+        var second = set.KeysAsync("2").AsTask();
+        released.SetResult();
+        await first;
+        Assert.Equal(["2"], (await second).Select(k => k.KeyId!.Value.Value));
+    }
+
+    [Fact]
+    public async Task ReadsAKeySetThatStartsWithAByteOrderMark()
+    {
+        var server = new Server { Body = "\uFEFF" + Keys("key-1") };
+        Assert.Single(await server.Set().KeysAsync("key-1"));
+    }
+
+    [Fact]
+    public async Task LeavesOutAKeyWithAnOddAlgorithm()
+    {
+        var jwk = Signer.PublicKey().Jwk.DeepClone().AsObject();
+        jwk["alg"] = 5;
+        var server = new Server { Body = new JsonObject { ["keys"] = new JsonArray(jwk) }.ToJsonString() };
+        await Support.CodeAsync("server_unavailable", async () => await server.Set().KeysAsync());
+    }
+
     [Fact]
     public async Task KeySetLoad()
     {

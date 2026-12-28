@@ -539,6 +539,68 @@ public class JoseTest
     }
 
     [Fact]
+    public async Task RefusesAHeaderWithALoneSurrogate()
+    {
+        var signer = ZitadelFakes.Signer();
+        foreach (var header in new[] { """{"alg":"\ud800"}""", """{"alg":"ES256","typ":"\udc00","crit":1}""" })
+            await Support.CodeAsync("token_invalid", () => Jwts.VerifyAsync($"{Base64Url.Encode(header)}.{Base64Url.Encode("{}")}.AAAA", _ => new([signer.PublicKey()])));
+        using var document = System.Text.Json.JsonDocument.Parse("""{"typ":"\ud800","aud":["\udc00"]}""");
+        var claims = new ZitadelClaims(document.RootElement);
+        Assert.Equal("\uFFFD", claims.String("typ"));
+        Assert.Equal(["\uFFFD"], claims.Strings("aud"));
+    }
+
+    [Fact]
+    public void RefusesWhatIsNotAPrivateKey()
+    {
+        using var rsa = System.Security.Cryptography.RSA.Create(2048);
+        using var ec = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        using var other = ECDsa.Create(ECCurve.NamedCurves.nistP384);
+        var open = rsa.ExportSubjectPublicKeyInfoPem();
+        var sec1 = ec.ExportECPrivateKeyPem();
+        Support.Field("signer", () => new ZitadelPemSigner(open));
+        Support.Field("signer", () => new ZitadelPemSigner(sec1, "ES256"));
+        Support.Field("signer", () => new ZitadelPemSigner(other.ExportPkcs8PrivateKeyPem(), "ES256"));
+        Support.Field("decrypter", () => new ZitadelPemDecrypter(open));
+        Support.Field("decrypter", () => new ZitadelPemDecrypter(sec1, "ECDH-ES+A256KW"));
+        Support.Field("decrypter", () => new ZitadelPemDecrypter(other.ExportPkcs8PrivateKeyPem(), "ECDH-ES+A256KW"));
+    }
+
+    private sealed class Custom(string name) : IZitadelAlgorithm
+    {
+        public string Name => name;
+
+        public bool Verify(ZitadelPublicKey key, byte[] data, byte[] signature) => true;
+    }
+
+    [Fact]
+    public void RefusesACustomAlgorithmNamedNoneOrHs()
+    {
+        foreach (var name in new[] { "none", "HS256" })
+            Support.Field("algorithms", () => new ZitadelJwt([new Custom(name)]));
+    }
+
+    [Fact]
+    public void ReadsAnExponentWithLeadingZeros()
+    {
+        using var rsa = System.Security.Cryptography.RSA.Create(2048);
+        var signer = new ZitadelPemSigner(rsa.ExportPkcs8PrivateKeyPem());
+        var jwk = signer.PublicKey().Jwk;
+        jwk["e"] = Base64Url.Encode([0, 0, 1, 0, 1]);
+        byte[] data = [1, 2, 3];
+        var signature = rsa.SignData(data, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        Assert.True(ZitadelStandardAlgorithms.All[0].Verify(new(jwk, "RS256"), data, signature));
+    }
+
+    [Fact]
+    public void RefusesAUserIdThatIsNoText()
+    {
+        using var rsa = System.Security.Cryptography.RSA.Create(2048);
+        var content = new JsonObject { ["key"] = rsa.ExportRSAPrivateKeyPem(), ["keyId"] = "7", ["userId"] = 5, ["clientId"] = "app" };
+        Support.Field("keyFile", () => new ZitadelKeyFileSigner(content.ToJsonString()));
+    }
+
+    [Fact]
     public void SignerRefusesWrongAlgorithm()
     {
         var bad = new string(PemEncoding.Write("PRIVATE KEY", new byte[3]));

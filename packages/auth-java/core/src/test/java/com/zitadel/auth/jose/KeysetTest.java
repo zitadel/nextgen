@@ -114,6 +114,25 @@ class KeysetTest {
     }
 
     @Test
+    void readsAKeySetThatStartsWithAByteOrderMark() {
+        served.set("\uFEFF" + document("k1"));
+        assertTrue(has(set(serving(), new ZitadelMemoryCache(10, clock)).keys("k1"), "k1"));
+    }
+
+    @Test
+    void leavesOutAKeyWithAnEmptyOrAnOddAlgorithm() {
+        for (Object algorithm : new Object[] {"", 5}) {
+            var jwk = new LinkedHashMap<>(TestKeys.signer().publicKey().jwk());
+            jwk.put("kid", "odd");
+            jwk.put("alg", algorithm);
+            served.set(Json.write(Map.of("keys", List.of(jwk))));
+            var set = set(serving(), new ZitadelMemoryCache(10, clock));
+            var error = assertThrows(ZitadelAuthException.class, () -> set.keys(null), "alg " + algorithm);
+            assertEquals(ZitadelErrorCode.SERVER_UNAVAILABLE, error.code());
+        }
+    }
+
+    @Test
     void keySetUnavailable() {
         var set = set((request, timeout) -> ZitadelHttpResponse.of(500), new ZitadelMemoryCache(10, clock));
         var error = assertThrows(ZitadelAuthException.class, () -> set.keys("k"));

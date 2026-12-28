@@ -138,10 +138,11 @@ public final class ZitadelDPoPChecker implements ZitadelProofChecker {
             throw refused("invalid_dpop_proof");
         }
         Map<String, Object> body = opened.claims();
-        URI target = body.get("htu") instanceof String htu ? Urls.parse(htu) : null;
+        URI target = body.get("htu") instanceof String htu ? Urls.any(htu) : null;
         if (request.url().getScheme() == null || request.url().getRawAuthority() == null
                 || !request.method().equals(body.get("htm")) || target == null || target.getScheme() == null
-                || target.getRawUserInfo() != null
+                || target.getRawAuthority() == null || target.getRawAuthority().contains("@")
+                || Urls.host(target) == null || Urls.host(request.url()) == null
                 || !Targets.canonical(target).equals(Targets.canonical(request.url()))) {
             throw refused("invalid_dpop_proof");
         }

@@ -29,6 +29,9 @@ public final class ZitadelJwt {
 
     public ZitadelJwt(List<ZitadelAlgorithm> algorithms, ZitadelClock clock, long leewaySeconds) {
         this.algorithms = List.copyOf(algorithms == null ? ZitadelStandardAlgorithms.all() : algorithms);
+        if (this.algorithms.stream().anyMatch(a -> a.name().equals("none") || a.name().startsWith("HS"))) {
+            throw ZitadelAuthException.config("algorithms");
+        }
         this.clock = clock;
         this.leewaySeconds = leewaySeconds;
     }
