@@ -369,7 +369,6 @@ describe("ServiceTokensAreCachedUntilTheyExpire", () => {
       });
     });
     const serverMetadata = {
-      issuer: issuer.issuer,
       tokenEndpoint: `${issuer.issuer}/token`,
       keysUrl: `${issuer.issuer}/keys`,
     };
@@ -377,7 +376,12 @@ describe("ServiceTokensAreCachedUntilTheyExpire", () => {
     const token = async (other: string) => {
       const auth = new ZitadelAuth(
         { ...config, issuer: ZitadelIssuer.from(other) },
-        { fetch: issuer.fetch, clock: issuer.clock, cache, serverMetadata },
+        {
+          fetch: issuer.fetch,
+          clock: issuer.clock,
+          cache,
+          serverMetadata: { ...serverMetadata, issuer: ZitadelIssuer.from(other) },
+        },
       );
       return (await auth.tokens.service().token()).reveal();
     };

@@ -86,11 +86,13 @@ final class GuardsTest extends AuthTestCase
             self::assertSame(299, $result instanceof ZitadelRefuse ? $result->status : 299);
         }];
         yield 'a session of another instance is not taken' => [static function (self $t): void {
+            $owner = $t->auth();
+            $login = $t->auth()->guards->login();
             $request = $t->asAdmin()->withMethod('POST');
             $session = $request->getAttribute(ZitadelUserSession::class);
             self::assertInstanceOf(ZitadelUserSession::class, $session);
-            SessionOwner::keep($session, $t->auth()->sessions);
-            $result = $t->auth()->guards->login()->decide($request);
+            SessionOwner::keep($session, $owner->sessions);
+            $result = $login->decide($request);
 
             self::assertSame(401, $result instanceof ZitadelRefuse ? $result->status : 299);
         }];
