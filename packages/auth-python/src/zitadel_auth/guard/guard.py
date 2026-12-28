@@ -1,0 +1,239 @@
+"""The result of a guard, and how a handler runs behind one."""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Callable, Iterable, Sequence
+from dataclasses import dataclass, field
+from typing import Any, Protocol
+from urllib.parse import urlsplit
+
+from zitadel_auth.credential.token import ZitadelAccessToken
+from zitadel_auth.dialect.dialect import ZitadelPrincipal
+from zitadel_auth.failure.failure import ZitadelAuthError, ZitadelChallenge, ZitadelProblem
+from zitadel_auth.internal.text import host_of
+from zitadel_auth.port.web import Headers, Request, Response
+from zitadel_auth.session.session import (
+    ZitadelOpenedSession,
+    ZitadelSessions,
+    ZitadelUserSession,
+)
+from zitadel_auth.session.sources import with_cookies
+from zitadel_auth.telemetry.telemetry import ZitadelAttributes, observe
+
+
+@dataclass
+class ZitadelProceed:
+    principal: ZitadelPrincipal | None = None
+    session: ZitadelUserSession | None = None
+    headers: Headers | None = None
+    kind: str = "proceed"
+
+
+@dataclass
+class ZitadelRefuse:
+    status: int
+    code: str
+    headers: Headers = field(default_factory=Headers)
+    problem: ZitadelProblem | None = None
+    cause: BaseException | None = None
+    kind: str = "refuse"
+
+    def to_response(self) -> Response:
+        status = 500 if self.status < 400 else self.status
+        if self.problem is not None:
+            return self.problem.to_response(self.headers)
+        return Response(status, self.headers.copy())
+
+
+# Also a ZitadelRedirect, which has kind "redirect".
+ZitadelGuardResult = Any
+
+
+@dataclass(eq=False)
+class ZitadelGuardContext:
+    principal: ZitadelPrincipal | None = None
+    session: ZitadelUserSession | None = None
+
+
+class ZitadelGuard(Protocol):
+    def decide(
+        self, request: Request, context: ZitadelGuardContext | None = None
+    ) -> ZitadelGuardResult: ...
+
+
+def refuse(
+    status: int,
+    code: str,
+    *,
+    challenge: ZitadelChallenge | Sequence[ZitadelChallenge] | None = None,
+    headers: Headers | Iterable[tuple[str, str]] | None = None,
+    problem_details: bool = False,
+    cause: BaseException | None = None,
+) -> ZitadelRefuse:
+    out = Headers(headers or ())
+    if isinstance(challenge, ZitadelChallenge):
+        challenge = [challenge]
+    for one in challenge or ():
+        out.add("www-authenticate", str(one))
+    problem = ZitadelProblem(title=str(code), status=status) if problem_details else None
+    return ZitadelRefuse(status, str(code), out, problem, cause)
+
+
+def refusal(error: BaseException, problem_details: bool = False) -> ZitadelRefuse:
+    """The refusal for a library failure. Any other exception is raised."""
+    if not isinstance(error, ZitadelAuthError):
+        raise error
+    if error.temporary:
+        return refuse(
+            503,
+            error.code,
+            headers=[("retry-after", "1")],
+            problem_details=problem_details,
+            cause=error,
+        )
+    return refuse(error.http_status, error.code, problem_details=problem_details, cause=error)
+
+
+def open_session(sessions: ZitadelSessions, request: Request) -> ZitadelOpenedSession:
+    """The session of a request, opened once."""
+    found = request.__dict__.get("_zitadel_opened")
+    if found is None:
+        # A hosted session that could not be checked is asked for once per request.
+        failed = request.__dict__.get("_zitadel_undecided")
+        if failed is not None:
+            raise failed
+        try:
+            found = sessions.open(request)
+        except ZitadelAuthError as error:
+            if sessions.hosted is not None and error.code == "server_unavailable":
+                request.__dict__["_zitadel_undecided"] = error
+            raise
+        request.__dict__["_zitadel_opened"] = found
+    return found
+
+
+def session_cookies(request: Request) -> list[str]:
+    found = request.__dict__.get("_zitadel_opened")
+    return secured(request, found.cookies if found else ())
+
+
+def is_loopback(hostname: str) -> bool:
+    hostname = hostname.strip("[]")
+    return (
+        hostname == "localhost"
+        or hostname.endswith(".localhost")
+        or hostname == "::1"
+        or re.fullmatch(r"127\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}", hostname) is not None
+    )
+
+
+def secured(request: Request, cookies: Sequence[str]) -> list[str]:
+    """A cookie only travels over https, except to the own machine."""
+    if is_loopback(urlsplit(request.url).hostname or ""):
+        return list(cookies)
+    return [
+        c if any(p.strip().lower() == "secure" for p in c.split(";")) else f"{c}; Secure"
+        for c in cookies
+    ]
+
+
+def with_session_cookies(response: Response, cookies: Sequence[str]) -> Response:
+    if not cookies:
+        return response
+    present = set(response.headers.get_all("set-cookie"))
+    out = with_cookies(response, [c for c in cookies if c not in present])
+    headers = out.headers.copy()
+    headers.set("cache-control", "private, no-store")
+    return Response(out.status, headers, out.body)
+
+
+def _guard_name(guard: ZitadelGuard) -> str:
+    name = getattr(guard, "name", None)
+    return name or re.sub(r"^Zitadel|Guards?$", "", type(guard).__name__).lower()
+
+
+def decide(guard: ZitadelGuard, request: Request) -> ZitadelGuardResult:
+    """The decision of a guard, with its telemetry."""
+    with observe(ZitadelAttributes.SPAN_GUARD_DECIDE) as attributes:
+        result = guard.decide(request)
+        attributes[ZitadelAttributes.GUARD_NAME] = _guard_name(guard)
+        attributes[ZitadelAttributes.GUARD_RESULT] = result.kind
+        if result.kind == "refuse":
+            attributes[ZitadelAttributes.ERROR_CODE] = result.code
+        return result
+
+
+def refused_response(request: Request, result: ZitadelGuardResult) -> Response:
+    """The answer for a result that does not proceed."""
+    if result.kind == "redirect":
+        response = Response(
+            302, Headers({"location": result.location, "cache-control": "no-store"})
+        )
+        cookies = session_cookies(request) + secured(request, result.cookies)
+        return with_session_cookies(response, cookies)
+    if result.kind == "refuse":
+        return with_session_cookies(result.to_response(), session_cookies(request))
+    return Response(500)
+
+
+def passed_response(request: Request, result: ZitadelProceed, answer: Response) -> Response:
+    """The answer of a handler with the headers of the guard and the session cookies."""
+    if result.headers is not None and len(result.headers):
+        headers = answer.headers.copy()
+        for name, value in result.headers:
+            headers.add(name, value)
+        answer = Response(answer.status, headers, answer.body)
+    return with_session_cookies(answer, session_cookies(request))
+
+
+def wrap(
+    guard: ZitadelGuard, handler: Callable[[Request, ZitadelGuardContext], Response]
+) -> Callable[[Request], Response]:
+    """Runs the handler only when the guard proceeds."""
+
+    def guarded(request: Request) -> Response:
+        result = decide(guard, request)
+        # Only a proceed runs the handler, whatever an own guard returns.
+        if result.kind != "proceed":
+            return refused_response(request, result)
+        context = ZitadelGuardContext(result.principal, result.session)
+        return passed_response(request, result, handler(request, context))
+
+    return guarded
+
+
+def cross_site(
+    request: Request, sessions: ZitadelSessions, problem_details: bool = False
+) -> ZitadelRefuse | None:
+    if request.method in ("GET", "HEAD", "OPTIONS"):
+        return None
+    site = request.headers.get("sec-fetch-site")
+    sent = request.headers.get("origin")
+    hosted = sessions.hosted
+    host = host_of(hosted.origin(request) if hosted else request.url)
+    if site is not None:
+        own = site in ("same-origin", "none")
+    elif sent is None:
+        own = True
+    else:
+        try:
+            own = host_of(sent) == host and "://" in sent
+        except ValueError:
+            own = False
+    if own:
+        return None
+    return refuse(403, "permission_missing", problem_details=problem_details)
+
+
+def bearer_token(request: Request) -> ZitadelAccessToken | None:
+    header = request.headers.get("authorization")
+    bearer = header is not None and re.match(r"Bearer( |$)", header, re.I) is not None
+    found = (
+        re.fullmatch(r"Bearer +([A-Za-z0-9._~+/=-]+)", header, re.I)
+        if bearer and header is not None
+        else None
+    )
+    if "access_token" in request.query or (bearer and found is None):
+        raise ZitadelAuthError("token_invalid", server_error="invalid_request")
+    return None if found is None else ZitadelAccessToken(found[1])

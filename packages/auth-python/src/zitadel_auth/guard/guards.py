@@ -1,0 +1,595 @@
+"""The guards of a page or an API route."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import dataclass, replace
+from urllib.parse import urljoin, urlsplit
+
+from zitadel_auth.authorize.authorize import (
+    ZitadelAssurance,
+    check_assurance,
+    meets_assurance,
+)
+from zitadel_auth.config.config import (
+    ZitadelSignInOptions,
+    check_sign_in_options,
+    parse_local_path,
+)
+from zitadel_auth.credential.token import ZitadelAccessToken
+from zitadel_auth.dialect.dialect import (
+    ZitadelDialect,
+    ZitadelExpectation,
+    ZitadelPrincipal,
+    ZitadelTokenVerifier,
+    check_expectation,
+)
+from zitadel_auth.failure.failure import ZitadelAuthError, ZitadelChallenge, config_invalid
+from zitadel_auth.guard.guard import (
+    ZitadelGuard,
+    ZitadelGuardContext,
+    ZitadelGuardResult,
+    ZitadelProceed,
+    ZitadelRefuse,
+    cross_site,
+    is_loopback,
+    open_session,
+    refusal,
+    refuse,
+)
+from zitadel_auth.identifier.identifier import ZitadelRole, ZitadelScope
+from zitadel_auth.login.login import ZitadelLogin, ZitadelLoginStartOptions
+from zitadel_auth.login.redirect import ZitadelRedirect, login_page_url, pending_sign_in
+from zitadel_auth.permission.permission import (
+    ZitadelAction,
+    ZitadelObjectRef,
+    ZitadelPermissions,
+    ZitadelQuestion,
+    ZitadelSubject,
+    subject_kind,
+)
+from zitadel_auth.port.port import ZitadelClock
+from zitadel_auth.port.web import Headers, Request
+from zitadel_auth.proof.dpop import SentToken, binding_challenges, check_binding, read_token
+from zitadel_auth.proof.signature import ZitadelProofChecker
+from zitadel_auth.session.session import ZitadelSessions, ZitadelUserSession
+
+
+@dataclass(eq=False)
+class _Context(ZitadelGuardContext):
+    # What the earlier guards of one ZitadelAllGuards passed. Only All creates it, so a
+    # principal that a middleware put into a context never replaces a guard.
+    passed: dict[int, ZitadelProceed] | None = None
+
+
+def _authenticating(guard: ZitadelGuard) -> ZitadelGuard:
+    """The guard that finds the caller for this one."""
+    inner = getattr(guard, "_inner", None)
+    return guard if inner is None else _authenticating(inner)
+
+
+def _current(
+    first: ZitadelGuard, request: Request, context: ZitadelGuardContext | None
+) -> ZitadelGuardResult:
+    # Inside ZitadelAllGuards a guard that already passed does not run again,
+    # because a proof works once.
+    if isinstance(context, _Context) and context.passed is not None:
+        found = context.passed.get(id(first))
+        if found is not None:
+            return found
+        principal, session = context.principal, context.session
+        if principal is not None:
+            # A login guard only reads the session, which an earlier one did.
+            if isinstance(first, ZitadelLoginGuard):
+                return ZitadelProceed(principal, session)
+            if isinstance(first, ZitadelRejectGuard) and first.repeats(session):
+                return first.again(request, principal, session)
+    return first.decide(request, context)
+
+
+def _page_load(request: Request) -> bool:
+    return request.method in ("GET", "HEAD")
+
+
+@dataclass(kw_only=True)
+class ZitadelGuardParts:
+    dialect: ZitadelDialect
+    verifier: ZitadelTokenVerifier
+    permissions: ZitadelPermissions
+    clock: ZitadelClock
+    leeway_seconds: float = 60
+    mfa_acr_values: Sequence[str] = ("mfa",)
+    sessions: ZitadelSessions | None = None
+    login: ZitadelLogin | None = None
+    login_path: str | None = None
+    sign_in: ZitadelSignInOptions | None = None
+
+
+def _same_path(one: str, other: str) -> bool:
+    return one.rstrip("/") == other.rstrip("/")
+
+
+def _loop(setting: str) -> ZitadelRefuse:
+    return refuse(500, "config_invalid", cause=config_invalid(setting))
+
+
+def _start_login(
+    login: ZitadelLogin, request: Request, assurance: ZitadelAssurance | None = None
+) -> ZitadelGuardResult:
+    parts = urlsplit(request.url)
+    return_to = f"{parts.path}?{parts.query}" if parts.query else parts.path
+    try:
+        return login.start(
+            ZitadelLoginStartOptions(return_to=return_to, assurance=assurance), request=request
+        )
+    except ZitadelAuthError as error:
+        return refusal(error)
+
+
+_ENDED = ("login_required", "renewal_refused")
+
+
+class ZitadelLoginGuard:
+    def __init__(
+        self, parts: ZitadelGuardParts, *, sign_in: ZitadelSignInOptions | None = None
+    ) -> None:
+        self._parts = parts if sign_in is None else replace(parts, sign_in=sign_in)
+
+    def decide(
+        self, request: Request, context: ZitadelGuardContext | None = None
+    ) -> ZitadelGuardResult:
+        try:
+            sessions = self._parts.sessions
+            session = None if sessions is None else open_session(sessions, request).session
+            if sessions is None or session is None:
+                return self._login(request)
+            session.access_token()
+            return cross_site(request, sessions) or ZitadelProceed(
+                session.principal(self._parts.dialect), session
+            )
+        except ZitadelAuthError as error:
+            if error.code in _ENDED:
+                return self._login(request)
+            return refusal(error)
+
+    def _login(self, request: Request) -> ZitadelGuardResult:
+        parts = self._parts
+        if parts.login_path is not None:
+            return self._page(request, parts.login_path)
+        if parts.login is None or not _page_load(request):
+            return refuse(401, "login_required")
+        return _start_login(parts.login, request)
+
+    def _page(self, request: Request, login_path: str) -> ZitadelGuardResult:
+        """The login page of the hosted mode, which the application serves."""
+        if not _page_load(request):
+            return refuse(401, "login_required")
+        sign_in = self._parts.sign_in or ZitadelSignInOptions()
+        try:
+            check_sign_in_options(sign_in)
+        except ZitadelAuthError as error:
+            return refuse(500, "config_invalid", cause=error)
+        location = login_page_url(login_path, request.url, sign_in)
+        # The login page itself is behind this guard.
+        if _same_path(urlsplit(urljoin(request.url, location)).path, request.path):
+            return _loop("loginPath")
+        return ZitadelRedirect(location)
+
+
+class ZitadelSignedOutGuard:
+    def __init__(self, parts: ZitadelGuardParts, redirect_to: str = "/") -> None:
+        if parse_local_path(redirect_to) is None:
+            raise config_invalid("redirectTo")
+        if parts.sessions is None:
+            raise config_invalid("sessionSource")
+        self._parts = parts
+        self._sessions = parts.sessions
+        self._redirect_to = redirect_to
+
+    def decide(
+        self, request: Request, context: ZitadelGuardContext | None = None
+    ) -> ZitadelGuardResult:
+        try:
+            session = open_session(self._sessions, request).session
+            if session is None:
+                return ZitadelProceed()
+            session.access_token()
+            if pending_sign_in(request.query):
+                return ZitadelProceed(session.principal(self._parts.dialect), session)
+            target = urlsplit(urljoin(request.url, self._redirect_to)).path
+            if _same_path(target, request.path):
+                return _loop("redirectTo")
+            return ZitadelRedirect(self._redirect_to)
+        except ZitadelAuthError as error:
+            gone = error.code in _ENDED or (
+                self._sessions.hosted is not None and error.code == "server_unavailable"
+            )
+            return ZitadelProceed() if gone else refusal(error)
+
+
+@dataclass(frozen=True)
+class ZitadelProofRequirement:
+    address: str
+    checkers: Sequence[ZitadelProofChecker]
+
+
+def _secure_address(address: str) -> bool:
+    parts = urlsplit(address)
+    if not parts.hostname:
+        return False
+    return parts.scheme == "https" or (parts.scheme == "http" and is_loopback(parts.hostname))
+
+
+class ZitadelRejectGuard:
+    """Refuses instead of redirecting. With an expectation it also accepts tokens."""
+
+    def __init__(
+        self,
+        parts: ZitadelGuardParts,
+        *,
+        callers: Sequence[str] = ("user",),
+        expectation: ZitadelExpectation | None = None,
+        proofs: ZitadelProofRequirement | None = None,
+        problem_details: bool = False,
+    ) -> None:
+        self._parts = parts
+        self._callers = tuple(callers)
+        self._expectation = expectation
+        self._proofs = proofs
+        self._problem_details = problem_details
+        if not self._callers:
+            raise config_invalid("callers")
+        if expectation is not None:
+            check_expectation(expectation)
+        elif "service" in self._callers:
+            raise config_invalid("expectation")
+        if proofs is not None and (
+            not _secure_address(proofs.address)
+            or expectation is None
+            or not proofs.checkers
+            or any(not c for c in proofs.checkers)
+        ):
+            raise config_invalid("proofs")
+
+    def decide(
+        self, request: Request, context: ZitadelGuardContext | None = None
+    ) -> ZitadelGuardResult:
+        if self._expectation is not None:
+            sent = read_token(request)
+            if sent.invalid:
+                return self._invalid(sent)
+            if sent.scheme:
+                return self._token(request, sent, self._expectation)
+        try:
+            sessions = self._parts.sessions
+            session = None if sessions is None else open_session(sessions, request).session
+            if session is not None:
+                session.access_token()
+            if sessions is None or session is None:
+                return self._login_required()
+            principal = session.principal(self._parts.dialect)
+            return cross_site(request, sessions, self._problem_details) or self._pass(
+                ZitadelProceed(principal, session)
+            )
+        except ZitadelAuthError as error:
+            # The session ended, so the caller has to log in again.
+            if error.code in _ENDED:
+                return self._login_required()
+            return refusal(error, self._problem_details)
+
+    def repeats(self, session: ZitadelUserSession | None) -> bool:
+        return self._proofs is None and (self._parts.sessions is not None or session is None)
+
+    def again(
+        self,
+        request: Request,
+        principal: ZitadelPrincipal,
+        session: ZitadelUserSession | None,
+    ) -> ZitadelGuardResult:
+        if self._expectation is not None:
+            sent = read_token(request)
+            if sent.invalid:
+                return self._invalid(sent)
+            if sent.scheme:
+                verified = self._verify(request, sent, self._expectation)
+                if isinstance(verified, ZitadelRefuse):
+                    return verified
+        return self._pass(ZitadelProceed(principal, session))
+
+    def _invalid(self, sent: SentToken) -> ZitadelRefuse:
+        return refuse(
+            400,
+            "token_invalid",
+            challenge=self._challenges(sent.scheme, "invalid_request"),
+            problem_details=self._problem_details,
+        )
+
+    def _verify(
+        self, request: Request, sent: SentToken, expectation: ZitadelExpectation
+    ) -> ZitadelPrincipal | ZitadelRefuse:
+        try:
+            token = ZitadelAccessToken(sent.token or "")
+            return self._parts.verifier.verify(token, expectation)
+        except ZitadelAuthError as error:
+            refused = refusal(error, self._problem_details)
+            if refused.status != 401:
+                return refused
+            return refuse(
+                401,
+                refused.code,
+                challenge=self._challenges(sent.scheme, "invalid_token"),
+                problem_details=self._problem_details,
+                cause=error,
+            )
+
+    def _token(
+        self, request: Request, sent: SentToken, expectation: ZitadelExpectation
+    ) -> ZitadelGuardResult:
+        principal = self._verify(request, sent, expectation)
+        if isinstance(principal, ZitadelRefuse):
+            return principal
+        proofs = self._proofs
+        headers, refused = check_binding(
+            request,
+            None if proofs is None else proofs.address,
+            sent.scheme,
+            principal.claims,
+            () if proofs is None else proofs.checkers,
+        )
+        if refused is not None:
+            if refused.status == 503 and refused.cause is not None:
+                return refusal(refused.cause, self._problem_details)
+            return refuse(
+                401,
+                refused.code,
+                challenge=self._challenges(sent.scheme, refused.name),
+                headers=headers,
+                problem_details=self._problem_details,
+                cause=refused.cause,
+            )
+        return self._pass(ZitadelProceed(principal, headers=headers))
+
+    def _challenges(self, scheme: str, error: str | None = None) -> list[ZitadelChallenge]:
+        checkers = () if self._proofs is None else self._proofs.checkers
+        return binding_challenges({"error": error}, scheme, checkers)
+
+    def _login_required(self) -> ZitadelRefuse:
+        return refuse(
+            401,
+            "login_required",
+            challenge=self._challenges(""),
+            problem_details=self._problem_details,
+        )
+
+    def _pass(self, result: ZitadelProceed) -> ZitadelGuardResult:
+        assert result.principal is not None
+        if result.principal.kind in self._callers:
+            return result
+        return refuse(403, "permission_missing", problem_details=self._problem_details)
+
+
+class ZitadelPermissionGuard:
+    def __init__(
+        self,
+        first: ZitadelGuard,
+        permissions: ZitadelPermissions,
+        subject: ZitadelSubject,
+        *,
+        object: ZitadelObjectRef | None = None,
+        team: str | None = None,
+    ) -> None:
+        kind = subject_kind(subject)
+        if not permissions.can_answer(kind) or (object is not None and kind != "action"):
+            raise config_invalid("decider")
+        self._inner = first
+        self._permissions = permissions
+        self._subject = subject
+        self._object = object
+        self._team = team
+
+    def decide(
+        self, request: Request, context: ZitadelGuardContext | None = None
+    ) -> ZitadelGuardResult:
+        result = _current(self._inner, request, context)
+        if result.kind != "proceed":
+            return result
+        if result.principal is None:
+            return refuse(403, "permission_missing")
+        try:
+            question = ZitadelQuestion(result.principal, self._subject, self._object, self._team)
+            answers = self._permissions.decide([question])
+            return result if answers[0].allowed else refuse(403, "permission_missing")
+        except Exception as error:
+            # A decider that cannot answer denies. Only an outage asks to try again.
+            if isinstance(error, ZitadelAuthError) and error.temporary:
+                return refusal(error)
+            return refuse(403, "permission_missing", cause=error)
+
+
+class ZitadelAssuranceGuard:
+    def __init__(
+        self, first: ZitadelGuard, parts: ZitadelGuardParts, assurance: ZitadelAssurance
+    ) -> None:
+        check_assurance(assurance)
+        self._inner = first
+        self._parts = parts
+        self._assurance = assurance
+
+    def decide(
+        self, request: Request, context: ZitadelGuardContext | None = None
+    ) -> ZitadelGuardResult:
+        result = _current(self._inner, request, context)
+        if result.kind != "proceed":
+            return result
+        parts, principal = self._parts, result.principal
+        if principal is not None and meets_assurance(
+            self._assurance,
+            acr=principal.acr,
+            amr=principal.amr,
+            auth_time=principal.auth_time,
+            now=parts.clock.now(),
+            leeway_seconds=parts.leeway_seconds,
+            mfa_acr_values=parts.mfa_acr_values,
+        ):
+            return result
+        wanted = self._assurance
+        # A browser with a session gets a new login, an API client gets the challenge.
+        if (
+            parts.login is not None
+            and _page_load(request)
+            and result.session is not None
+            and request.headers.get("authorization") is None
+        ):
+            return _start_login(parts.login, request, wanted)
+        values = wanted.acr or (tuple(parts.mfa_acr_values) if wanted.mfa else ())
+        return refuse(
+            401,
+            "assurance_required",
+            challenge=ZitadelChallenge(
+                error="insufficient_user_authentication",
+                acr_values=tuple(values),
+                max_age_seconds=wanted.max_age_seconds,
+            ),
+        )
+
+
+class ZitadelActorGuard:
+    def __init__(self, first: ZitadelGuard, *, allowed: Sequence[str] = ()) -> None:
+        self._inner = first
+        self._allowed = tuple(allowed)
+
+    def decide(
+        self, request: Request, context: ZitadelGuardContext | None = None
+    ) -> ZitadelGuardResult:
+        result = _current(self._inner, request, context)
+        if result.kind != "proceed":
+            return result
+        principal = result.principal
+        # Without a caller nothing shows that nobody acts for another person.
+        passes = principal is not None and (
+            principal.actor is None or principal.actor in self._allowed
+        )
+        return result if passes else refuse(403, "permission_missing")
+
+
+class ZitadelAllGuards:
+    def __init__(self, *guards: ZitadelGuard) -> None:
+        if not guards:
+            raise config_invalid("guards")
+        self._inner = guards[0]
+        self._guards = guards
+
+    def decide(
+        self, request: Request, context: ZitadelGuardContext | None = None
+    ) -> ZitadelGuardResult:
+        passed = context.passed if isinstance(context, _Context) else None
+        found = context if passed is not None else None
+        # Only what the guards of this All found, never what a middleware put there.
+        principal: ZitadelPrincipal | None = None
+        session: ZitadelUserSession | None = None
+        headers = Headers()
+        for guard in self._guards:
+            source = found or context
+            inner = _Context(
+                source.principal if source else None,
+                source.session if source else None,
+                None if found is None else found.passed,  # type: ignore[union-attr]
+            )
+            result = guard.decide(request, inner)
+            if result.kind != "proceed":
+                return result
+            principal = principal or result.principal
+            session = session or result.session
+            seen = dict(found.passed or {}) if isinstance(found, _Context) else {}
+            if result.principal is not None:
+                # Without headers, which are added once.
+                seen[id(_authenticating(guard))] = ZitadelProceed(result.principal, result.session)
+            if principal is not None:
+                found = _Context(principal, session, seen)
+            for name, value in result.headers or ():
+                headers.add(name, value)
+        return ZitadelProceed(principal, session, headers)
+
+
+class ZitadelGuards:
+    def __init__(self, parts: ZitadelGuardParts) -> None:
+        self._parts = parts
+
+    def login(self, *, sign_in: ZitadelSignInOptions | None = None) -> ZitadelGuard:
+        return ZitadelLoginGuard(self._parts, sign_in=sign_in)
+
+    def signed_out(self, redirect_to: str = "/") -> ZitadelGuard:
+        return ZitadelSignedOutGuard(self._parts, redirect_to)
+
+    def reject(
+        self,
+        *,
+        callers: Sequence[str] = ("user",),
+        expectation: ZitadelExpectation | None = None,
+        proofs: ZitadelProofRequirement | None = None,
+        problem_details: bool = False,
+    ) -> ZitadelGuard:
+        return ZitadelRejectGuard(
+            self._parts,
+            callers=callers,
+            expectation=expectation,
+            proofs=proofs,
+            problem_details=problem_details,
+        )
+
+    def role(
+        self,
+        role: ZitadelRole,
+        *,
+        team: str | None = None,
+        callers: Sequence[str] | None = None,
+        expectation: ZitadelExpectation | None = None,
+        proofs: ZitadelProofRequirement | None = None,
+        problem_details: bool = False,
+    ) -> ZitadelGuard:
+        first = self._first(callers, expectation, proofs, problem_details)
+        return ZitadelPermissionGuard(first, self._parts.permissions, role, team=team)
+
+    def scope(
+        self,
+        scope: ZitadelScope,
+        *,
+        callers: Sequence[str] | None = None,
+        expectation: ZitadelExpectation | None = None,
+        proofs: ZitadelProofRequirement | None = None,
+        problem_details: bool = False,
+    ) -> ZitadelGuard:
+        first = self._first(callers, expectation, proofs, problem_details)
+        return ZitadelPermissionGuard(first, self._parts.permissions, scope)
+
+    def permission(
+        self, action: ZitadelAction, object: ZitadelObjectRef | None = None
+    ) -> ZitadelGuard:
+        return ZitadelPermissionGuard(
+            self.login(), self._parts.permissions, action, object=object
+        )
+
+    def step_up(
+        self, assurance: ZitadelAssurance, first: ZitadelGuard | None = None
+    ) -> ZitadelGuard:
+        return ZitadelAssuranceGuard(first or self.login(), self._parts, assurance)
+
+    def actor(self, *, allowed: Sequence[str] = ()) -> ZitadelGuard:
+        return ZitadelActorGuard(self.login(), allowed=allowed)
+
+    def _first(
+        self,
+        callers: Sequence[str] | None,
+        expectation: ZitadelExpectation | None,
+        proofs: ZitadelProofRequirement | None,
+        problem_details: bool,
+    ) -> ZitadelGuard:
+        # With `callers` or an expectation it is an API route, which is refused, never redirected.
+        if callers is None and expectation is None and proofs is None:
+            return self.login()
+        return self.reject(
+            callers=("user",) if callers is None else callers,
+            expectation=expectation,
+            proofs=proofs,
+            problem_details=problem_details,
+        )
