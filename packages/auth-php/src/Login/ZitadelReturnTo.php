@@ -64,6 +64,6 @@ final class ZitadelReturnTo
         $read = \Uri\WhatWg\Url::parse($path, new \Uri\WhatWg\Url('http://app.invalid/'));
         $normalized = rawurldecode($read?->getPath() ?? '//');
 
-        return str_starts_with($normalized, '//') || str_starts_with($normalized, '/\\');
+        return preg_match('//u', $normalized) !== 1 || str_starts_with($normalized, '//') || str_starts_with($normalized, '/\\');
     }
 }
