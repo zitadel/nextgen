@@ -12,7 +12,7 @@ requires-python = ">=3.11"
 dependencies = ["cryptography>=43"]
 
 [project.optional-dependencies]
-mcp = ["mcp>=1.26", "starlette>=0.40"]
+mcp = ["mcp>=2", "starlette>=0.40"]
 fastapi = ["fastapi>=0.115"]
 django = ["django>=5.0"]
 flask = ["flask>=3.0"]

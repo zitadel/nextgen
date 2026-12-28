@@ -1656,7 +1656,7 @@ requires-dist = [
     { name = "django", marker = "extra == 'django'", specifier = ">=5.0" },
     { name = "fastapi", marker = "extra == 'fastapi'", specifier = ">=0.115" },
     { name = "flask", marker = "extra == 'flask'", specifier = ">=3.0" },
-    { name = "mcp", marker = "extra == 'mcp'", specifier = ">=1.26" },
+    { name = "mcp", marker = "extra == 'mcp'", specifier = ">=2" },
     { name = "starlette", marker = "extra == 'mcp'", specifier = ">=0.40" },
 ]
 provides-extras = ["mcp", "fastapi", "django", "flask"]
