@@ -267,7 +267,8 @@ fn proof_owner(claims: &ZitadelClaims, thumbprint: &str) -> String {
         .filter(|sub| !sub.is_empty())
         .map_or(("jkt", thumbprint), |sub| ("sub", sub));
     let client = claims.get("client_id").and_then(Value::as_str);
-    json!([user.0, user.1, client]).to_string()
+    let issuer = claims.get("iss").and_then(Value::as_str);
+    json!([user.0, issuer, user.1, client]).to_string()
 }
 
 /// The `jwk` header, which must be a public key only.

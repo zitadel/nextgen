@@ -994,9 +994,9 @@ def test_ASessionBelongsToOneCaller() -> None:
 
 def test_ASessionBelongsToOneClientOfItsUser() -> None:
     world = guarded(stateful=True)
-    first = world.token("ada", {"client_id": "first"})
-    second = world.token("ada", {"client_id": "second"})
-    again = world.token("ada", {"client_id": "first", "jti": "again"})
+    first = world.token("ada", client_id="first")
+    second = world.token("ada", client_id="second")
+    again = world.token("ada", client_id="first", jti="again")
     for opener in ("", first):
         session = _open(world, opener)
         for token, status in ((first, 200), (second, 404), (again, 200)):

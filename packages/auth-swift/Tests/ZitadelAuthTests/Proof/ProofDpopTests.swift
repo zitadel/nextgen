@@ -853,6 +853,21 @@ private struct Down: ZitadelCache {
     }
 }
 
+private actor Owners: ZitadelCache {
+    var seen: [String] = []
+
+    func get(_ key: String) -> String? { nil }
+
+    func put(_ key: String, _ value: String, lifeSeconds: Int) {}
+
+    func addIfAbsent(_ key: String, lifeSeconds: Int) -> Bool { true }
+
+    func addWithinLimit(_ key: String, lifeSeconds: Int, quota: ZitadelQuota) -> ZitadelAddOutcome {
+        seen.append(quota.owner)
+        return .added
+    }
+}
+
 @Suite private struct AUserHoldsALimitedNumberOfProofs {
     private func claims(_ subject: String, _ client: String = "web") throws -> ZitadelClaims {
         var claims = try bound()
@@ -871,6 +886,33 @@ private struct Down: ZitadelCache {
         #expect(await refusal(one, used, try claims("alice"))?.code == .proofRepeated)
         _ = try await one.check(try await proven(), claims: try claims("bob"))
         _ = try await one.check(try await proven(), claims: try claims("alice", "cli"))
+    }
+
+    @Test func keepsASeparateLimitForEachIssuer() async throws {
+        let one = try checker(maxProofsPerUser: 1)
+        for user in [try claims("alice"), try bound()] {
+            var first = user
+            first["iss"] = "https://a.example"
+            var other = user
+            other["iss"] = "https://b.example"
+            _ = try await one.check(try await proven(), claims: first)
+            #expect(await refusal(one, try await proven(), first)?.code == .proofLimitReached)
+            _ = try await one.check(try await proven(), claims: other)
+        }
+    }
+
+    @Test func storesOnlyTheHashOfTheOwner() async throws {
+        let cache = Owners()
+        let one = try ZitadelDPoPChecker(replay: ZitadelReplayGuard(cache))
+        var user = try claims("<a>&/é\u{2028}\u{8}\u{1}\"\\", "")
+        user["iss"] = "https://a.example/<é>&\""
+        _ = try await one.check(try await proven(), claims: user)
+        let raw = "[\"sub\",\"https://a.example/<é>&\\\"\",\"<a>&/é\u{2028}\\b\\u0001\\\"\\\\\",\"\"]"
+        let encoded = Data(SHA256.hash(data: Data(raw.utf8))).base64EncodedString()
+            .replacingOccurrences(of: "+", with: "-")
+            .replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: "=", with: "")
+        #expect(await cache.seen == ["zitadel:replay:owner:\(encoded)"])
     }
 
     @Test func countsTokensWithoutASubjectAgainstTheirKey() async throws {

@@ -141,7 +141,7 @@ public sealed class ZitadelDPoPChecker : IZitadelProofChecker
     public bool AllowBearer { get; }
 
     /// <summary>
-    /// The most unexpired proofs that one user and client can hold, by the <c>sub</c> and <c>client_id</c> of the token.
+    /// The most unexpired proofs that one user and client can hold, by the <c>iss</c>, <c>sub</c> and <c>client_id</c> of the token.
     /// A token without <c>sub</c> counts against its key.
     /// </summary>
     public int MaxProofsPerUser { get; }
@@ -179,9 +179,10 @@ public sealed class ZitadelDPoPChecker : IZitadelProofChecker
     /// <summary>A token without sub counts against its key, so that such tokens do not share one limit.</summary>
     private static string ProofOwner(ZitadelClaims claims, string thumbprint)
     {
-        var user = claims.String("sub") is { Length: > 0 } sub ? $"\"sub\",{Quoted(sub)}" : $"\"jkt\",{Quoted(thumbprint)}";
+        var (kind, user) = claims.String("sub") is { Length: > 0 } sub ? ("sub", sub) : ("jkt", thumbprint);
+        var issuer = claims.String("iss") is { } iss ? Quoted(iss) : "null";
         var client = claims.String("client_id") is { } id ? Quoted(id) : "null";
-        return $"[{user},{client}]";
+        return $"[\"{kind}\",{issuer},{Quoted(user)},{client}]";
     }
 
     /// <summary>The JSON string that all Zitadel auth libraries write alike, as JSON.stringify does. The .NET serializer escapes more.</summary>

@@ -222,7 +222,7 @@ func TestErrorVectors(t *testing.T) {
 			}
 		})
 	}
-	if count != 20 {
+	if count != 21 {
 		t.Fatal(count)
 	}
 }

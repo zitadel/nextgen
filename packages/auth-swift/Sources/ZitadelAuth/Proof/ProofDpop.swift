@@ -178,9 +178,11 @@ private func boundThumbprint(_ claims: ZitadelClaims) -> String? {
 /// do not share one limit.
 private func proofOwner(_ claims: ZitadelClaims, _ thumbprint: String) -> String {
     let subject = claims["sub"]?.string ?? ""
-    let user: [ZitadelJSON] = subject.isEmpty ? ["jkt", .string(thumbprint)] : ["sub", .string(subject)]
+    let kind: ZitadelJSON = subject.isEmpty ? "jkt" : "sub"
+    let issuer = claims["iss"]?.string.map(ZitadelJSON.string) ?? .null
+    let user = ZitadelJSON.string(subject.isEmpty ? thumbprint : subject)
     let client = claims["client_id"]?.string.map(ZitadelJSON.string) ?? .null
-    return ZitadelJSON.array(user + [client]).text()
+    return ZitadelJSON.array([kind, issuer, user, client]).text()
 }
 
 /// Checks DPoP proofs at an API or an MCP server.

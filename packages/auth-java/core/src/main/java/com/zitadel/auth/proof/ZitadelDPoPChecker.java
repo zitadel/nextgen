@@ -96,9 +96,11 @@ public final class ZitadelDPoPChecker implements ZitadelProofChecker {
      */
     private static String proofOwner(ZitadelClaims claims, String thumbprint) {
         boolean subject = claims.get("sub") instanceof String sub && !sub.isEmpty();
-        String user = subject ? "[\"sub\"," + quoted((String) claims.get("sub")) : "[\"jkt\"," + quoted(thumbprint);
+        String issuer = claims.get("iss") instanceof String iss ? quoted(iss) : "null";
+        String kind = subject ? "[\"sub\"," : "[\"jkt\",";
+        String user = quoted(subject ? (String) claims.get("sub") : thumbprint);
         String client = claims.get("client_id") instanceof String id ? quoted(id) : "null";
-        return user + "," + client + "]";
+        return kind + issuer + "," + user + "," + client + "]";
     }
 
     /** The JSON string that all Zitadel auth libraries write alike, as {@code JSON.stringify} does. */
