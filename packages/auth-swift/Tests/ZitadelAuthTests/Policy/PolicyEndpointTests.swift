@@ -29,7 +29,7 @@ private func entries(_ value: ZitadelJSON?) -> [FixtureServer.Entry] {
     for (uri, rule) in file["resourceTemplates"]?.object ?? ZitadelJSONObject() {
         server.templates.append(.init(name: uri, meta: rule.object?.keys.isEmpty == true ? nil : access(rule)))
     }
-    let gate = try Gate(server, callers: try #require(file["callers"]))
+    let gate = try McpGate(server, callers: try #require(file["callers"]))
     try await each("mcp", "cases") { one in
         let body: Data
         if let encoded = one["requestBase64"]?.string {
@@ -58,8 +58,8 @@ private func shared() throws -> ZitadelJSON { try vectors("mcp_gate") }
 private func gate(
     _ server: FixtureServer, _ file: ZitadelJSON,
     _ change: (inout ZitadelMcpEndpointOptions) -> Void = { _ in }
-) throws -> Gate {
-    try Gate(server, callers: file["callers"]!) { options, issuer in
+) throws -> McpGate {
+    try McpGate(server, callers: file["callers"]!) { options, issuer in
         options.audiences = [try ZitadelAudience(issuer.clientId), try ZitadelAudience(mcpURL)]
         change(&options)
     }

@@ -34,6 +34,8 @@ public final class ZitadelAuth: Sendable {
     private let storedIndex: (any ZitadelSessionIndex)?
 
     public var issuer: ZitadelIssuer { config.issuer }
+    public var cache: any ZitadelCache { services.cache }
+    public var clock: any ZitadelClock { services.clock }
 
     public init(_ config: ZitadelAuthConfig, options: ZitadelAuthOptions = ZitadelAuthOptions()) throws {
         try config.check()
@@ -47,6 +49,7 @@ public final class ZitadelAuth: Sendable {
                 metadata.keysURL != nil || options.signingKeys != nil
             else { throw ZitadelAuthError.config("serverMetadata") }
         }
+        try checkReceivers(options.logoutReceivers ?? [:])
         let dialect = replaced.dialect
         let credential = replaced.credential
         let discovery = ZitadelDiscovery(services)
@@ -182,7 +185,7 @@ public final class ZitadelAuth: Sendable {
                 sessions: sessions, dialect: dialect, login: login, verifier: verifier, permissions: permissions,
                 clock: services.clock, leewaySeconds: config.leewaySeconds, mfaAcrValues: options.mfaAcrValues,
                 loginPath: hosted == nil ? nil : config.loginPath,
-                signIn: hosted == nil ? ZitadelSignInOptions() : config.signIn))
+                signIn: hosted == nil ? ZitadelSignInOptions() : config.signIn, observer: services.observer))
     }
 
     public func metadata() async throws -> ZitadelServerMetadata { try await metadataSource() }

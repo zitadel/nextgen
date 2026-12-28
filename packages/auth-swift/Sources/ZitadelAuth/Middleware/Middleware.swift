@@ -73,7 +73,7 @@ private func formFields(_ request: ZitadelHttpRequest) -> [(String, String)] {
     return ZitadelForm.decode(String(decoding: request.body, as: UTF8.self))
 }
 
-private func checkReceivers(_ receivers: [String: any ZitadelLogoutReceiver]) throws {
+func checkReceivers(_ receivers: [String: any ZitadelLogoutReceiver]) throws {
     for name in receivers.keys {
         guard !name.isEmpty, name.first != "/", !name.contains(where: { "{}?#".contains($0) }) else {
             throw ZitadelAuthError.config("logoutReceivers")
