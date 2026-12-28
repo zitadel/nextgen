@@ -178,8 +178,11 @@ const RESIDENCY = {
   },
 } as const satisfies Refused<string>;
 
-/** What `--team` holds when it names a team by its id rather than its name. */
-const TEAM_ID = /^team_[A-Za-z0-9_-]+$/;
+/**
+ * What `--team` holds when it can only be a team's id: `team_` and the ULID
+ * the server mints. Anything else that starts with `team_` may be a name.
+ */
+const TEAM_ID = /^team_[0-7][0-9A-HJKMNP-TV-Z]{25}$/;
 
 /** How a create is refused that names no cell on a server that has some, and cannot ask. */
 const RESIDENCY_REQUIRED_REFUSAL = {
@@ -815,10 +818,12 @@ export default class ProjectCreate extends Telemetered(
 
   /**
    * The id of the team `--team` names, which the create sends as `team_id`.
-   * An id (`team_…`) is sent as it is, since the server checks it and a
-   * lookup would need the team.read scope; a name is looked up among the
-   * platform's teams as the person, as `platform team member add` looks one
-   * up.
+   * An id the server minted ({@link TEAM_ID}) is sent as it is, since the
+   * server checks it and a lookup would need the team.read scope; a name is
+   * looked up among the platform's teams as the person, as `platform team
+   * member add` looks one up. A name such as `team_acme` could be an id of
+   * another shape: it is looked up as both, and sent as it is when the
+   * credential may not look it up.
    *
    * @param team - The team `--team` names, if any.
    * @param owner - The person's token the project is created with.
@@ -856,6 +861,9 @@ export default class ProjectCreate extends Telemetered(
         throw refusalError(TEAM_UNNAMED_REFUSAL, { team, server });
       }
       if (error instanceof ForbiddenError) {
+        if (team.startsWith("team_")) {
+          return team;
+        }
         throw refusalError(TEAM_UNREADABLE_REFUSAL, { team, server });
       }
       throw error;

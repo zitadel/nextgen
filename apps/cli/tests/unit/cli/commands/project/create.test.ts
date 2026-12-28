@@ -468,7 +468,10 @@ function aDeploymentWithCells(
 }
 
 /** A shared team of the platform, such as a company's, that the person admins. */
-const COMPANY_TEAM = { id: "team_company", name: "Acme Corp" } as const;
+const COMPANY_TEAM = { id: "team_01KX3RG8A7F0N9WD3P2E4YM5C1", name: "Acme Corp" } as const;
+
+/** Another, whose name is spelled like an id. */
+const ID_LIKE_TEAM = { id: "team_01KX3RG8A7F0N9WD3P2E4YM5C2", name: "team_acme" } as const;
 
 /** What a create that names a team was sent, and with which credential. */
 type TeamCreate = { team_id: unknown; authorization: string | null };
@@ -476,12 +479,12 @@ type TeamCreate = { team_id: unknown; authorization: string | null };
 /**
  * Answers project creation as the server does for a person who names a team:
  * the team owns the project, which the answer names, or `refusal` in place of
- * the project. It looks up the platform's teams by name, and knows
- * {@link COMPANY_TEAM} alone.
+ * the project. It looks up the platform's teams by id and by name, and knows
+ * {@link COMPANY_TEAM} and {@link ID_LIKE_TEAM}.
  *
  * @param server - The test's msw server.
  * @param options - How the create is refused, if it is, and how the lookup of a name is.
- * @returns The team each create was sent, and the names looked up.
+ * @returns The team each create was sent, and the ids and names looked up.
  */
 function aServerCreatingTeamsProjects(
   server: SetupServer,
@@ -500,6 +503,11 @@ function aServerCreatingTeamsProjects(
   const sent: TeamCreate[] = [];
   const looked: unknown[] = [];
   server.use(
+    http.get("*/api/v1/platform/teams/:id", ({ params }) => {
+      looked.push(params.id);
+      const { code, status } = lookup ?? { code: "team.team_not_found", status: 404 };
+      return HttpResponse.json({ code, message: "refused" }, { status });
+    }),
     http.post("*/api/v1/platform/teams/query", async ({ request }) => {
       const body = (await request.json()) as { filter?: Array<{ value?: unknown }> };
       const name = body.filter?.[0]?.value;
@@ -511,17 +519,14 @@ function aServerCreatingTeamsProjects(
         );
       }
       return HttpResponse.json({
-        teams:
-          name === COMPANY_TEAM.name
-            ? [
-                {
-                  ...COMPANY_TEAM,
-                  status: "active",
-                  created_at: "2026-01-01T00:00:00.000Z",
-                  updated_at: "2026-01-01T00:00:00.000Z",
-                },
-              ]
-            : [],
+        teams: [COMPANY_TEAM, ID_LIKE_TEAM]
+          .filter((team) => team.name === name)
+          .map((team) => ({
+            ...team,
+            status: "active",
+            created_at: "2026-01-01T00:00:00.000Z",
+            updated_at: "2026-01-01T00:00:00.000Z",
+          })),
       });
     }),
     http.post("*/api/v1/projects", async ({ request }) => {
@@ -1963,6 +1968,27 @@ describe("project create", () => {
       expect(sent).toEqual([{ team_id: COMPANY_TEAM.id, authorization: `Bearer ${PERSON_TOKEN}` }]);
     });
 
+    it("finds a team whose name starts as an id does", async ({ dir, server }) => {
+      const { sent } = aServerCreatingTeamsProjects(server);
+
+      await createOn(SERVER, dir, ["--team", ID_LIKE_TEAM.name], signedIn(dir));
+
+      expect(sent).toEqual([{ team_id: ID_LIKE_TEAM.id, authorization: `Bearer ${PERSON_TOKEN}` }]);
+    });
+
+    it("sends what may be an id as it is when the credential may not look it up", async ({
+      dir,
+      server,
+    }) => {
+      const { sent } = aServerCreatingTeamsProjects(server, { lookup: SCOPE_REFUSAL });
+
+      await createOn(SERVER, dir, ["--team", "team_localadmin"], signedIn(dir));
+
+      expect(sent).toEqual([
+        { team_id: "team_localadmin", authorization: `Bearer ${PERSON_TOKEN}` },
+      ]);
+    });
+
     it("answers the team that owns the project", async ({ dir, server }) => {
       aServerCreatingTeamsProjects(server);
 
@@ -2175,25 +2201,28 @@ describe("project create", () => {
       });
     });
 
-    it("says on a dry run that a team's name is not looked up", async ({ dir, server }) => {
-      const { looked } = aServerCreatingTeamsProjects(server);
+    it.for([COMPANY_TEAM.name, ID_LIKE_TEAM.name])(
+      "says on a dry run that the team's name %s is not looked up",
+      async (name, { dir, server }) => {
+        const { looked } = aServerCreatingTeamsProjects(server);
 
-      const { envelope } = await createOn(
-        SERVER,
-        dir,
-        ["--dry-run", "--team", COMPANY_TEAM.name],
-        signedIn(dir),
-      );
+        const { envelope } = await createOn(
+          SERVER,
+          dir,
+          ["--dry-run", "--team", name],
+          signedIn(dir),
+        );
 
-      expect({ body: envelope.data.body, warnings: envelope.warnings, looked }).toEqual({
-        body: expect.objectContaining({ team_id: `<the id of the team ${COMPANY_TEAM.name}>` }),
-        warnings: [
-          expect.stringContaining("The server was not asked"),
-          expect.stringContaining("The team was not looked up"),
-        ],
-        looked: [],
-      });
-    });
+        expect({ body: envelope.data.body, warnings: envelope.warnings, looked }).toEqual({
+          body: expect.objectContaining({ team_id: `<the id of the team ${name}>` }),
+          warnings: [
+            expect.stringContaining("The server was not asked"),
+            expect.stringContaining("The team was not looked up"),
+          ],
+          looked: [],
+        });
+      },
+    );
   });
 
   describe("an unclaimed project", () => {
