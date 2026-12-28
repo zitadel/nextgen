@@ -191,10 +191,13 @@ final readonly class ZitadelTokenClient
         }
         $error = is_string($answer['error'] ?? null) ? $answer['error'] : null;
         $description = is_string($answer['error_description'] ?? null) ? $answer['error_description'] : null;
+        $consent = $error === 'consent_required';
         throw new ZitadelServerRefusedException(
             'The server refused the request.',
             serverError: $error,
             serverDescription: $description,
+            consentUrl: $consent && is_string($answer['consent_url'] ?? null) ? $answer['consent_url'] : null,
+            consentCause: $consent && is_string($answer['cause'] ?? null) ? $answer['cause'] : null,
         );
     }
 
