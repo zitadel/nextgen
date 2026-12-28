@@ -15,7 +15,7 @@ final readonly class ZitadelCelSubset implements ZitadelExpressionEvaluatorInter
     /** Refuses an expression outside the subset, before a request needs it. */
     public function check(string $expression): void
     {
-        if (preg_match('/^(?:true|false|null|\'[^\'\\\\]*\'|"[^"\\\\]*"|-?\d+(\.\d+)?|(token|params)(\.\??[A-Za-z_][A-Za-z0-9_]*)+)$/D', $expression) !== 1) {
+        if (preg_match('/^(?:true|false|null|\'[^\'\\\\]*\'|"[^"\\\\]*"|-?\d+(\.\d+)?([eE][+-]?\d+)?|(token|params)(\.\??[A-Za-z_][A-Za-z0-9_]*)+)$/D', $expression) !== 1) {
             throw new ZitadelConfigInvalidException('coaz', 'has an expression outside the subset');
         }
     }
@@ -30,8 +30,8 @@ final readonly class ZitadelCelSubset implements ZitadelExpressionEvaluatorInter
         if (preg_match('/^(?:\'([^\'\\\\]*)\'|"([^"\\\\]*)")$/D', $expression, $quoted) === 1) {
             return ['present' => true, 'value' => $quoted[2] ?? $quoted[1]];
         }
-        if (preg_match('/^-?\d+(\.\d+)?$/D', $expression) === 1) {
-            return ['present' => true, 'value' => str_contains($expression, '.') ? (float) $expression : (int) $expression];
+        if (preg_match('/^-?\d+(\.\d+)?([eE][+-]?\d+)?$/D', $expression) === 1) {
+            return ['present' => true, 'value' => strpbrk($expression, '.eE') !== false ? (float) $expression : (int) $expression];
         }
         if (preg_match('/^(token|params)(\.\??[A-Za-z_][A-Za-z0-9_]*)+$/D', $expression, $root) !== 1) {
             throw new ZitadelConfigInvalidException('coaz', 'has an expression outside the subset');

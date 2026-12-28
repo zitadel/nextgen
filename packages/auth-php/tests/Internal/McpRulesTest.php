@@ -37,7 +37,11 @@ final class McpRulesTest extends TestCase
         $registry->registerResource(new ResourceDefinition($resource, 'secret', meta: \Zitadel\Auth\Policy\roles('admin')), static fn(): string => '');
         $registry->registerResourceTemplate(new ResourceTemplate((str_starts_with($resource, 'doc:') ? 'doc' : 'https') . '://{host}/{page}', 'open'), static fn(): string => '');
 
-        self::assertSame($found, new McpRules($registry)->find('resources/read', ['uri' => $uri])['found']);
+        $entry = new McpRules($registry)->find('resources/read', ['uri' => $uri]);
+        self::assertSame($found, $entry['found']);
+        // An exact resource keeps the rules of the templates that match it.
+        $exact = new McpRules($registry)->find('resources/read', ['uri' => $resource]);
+        self::assertCount(1, $exact['others'] ?? []);
     }
 
     /** @return iterable<string, array{string, string, bool}> */

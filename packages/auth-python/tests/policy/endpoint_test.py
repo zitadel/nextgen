@@ -12,6 +12,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 from mcp.server.mcpserver import MCPServer
+from mcp.shared.uri_template import UriTemplate
 from mcp_server import (
     ADMIN,
     URL,
@@ -32,7 +33,7 @@ from zitadel_auth.identifier.identifier import ZitadelScope
 from zitadel_auth.integrations.mcp import ZitadelMcpAsgiHandler, mcp_http_client
 from zitadel_auth.jose.jose import ZitadelPemSigner
 from zitadel_auth.options import ZitadelAuthOptions
-from zitadel_auth.policy.endpoint import ZitadelMcpEndpoint, ZitadelMcpEndpointOptions
+from zitadel_auth.policy.endpoint import ZitadelMcpEndpoint, ZitadelMcpEndpointOptions, _template
 from zitadel_auth.policy.policy import coaz, create
 from zitadel_auth.port.port import ZitadelMemoryCache
 from zitadel_auth.port.web import Headers, Request, Response, Stream
@@ -689,3 +690,17 @@ def test_AStreamThatIsRegisteredAfterAClaimEnds() -> None:
         stream.on_close(lambda ended=ended: ended.append(True))
         endpoint._watch(key, stream)
         assert bool(ended) is ends
+
+
+@pytest.mark.parametrize(
+    ("template", "uri"),
+    [
+        ("file:///{name}", "file:///a%2Fb"),
+        ("file:///docs{?q,r}", "file:///docs?r=2&q=1"),
+        ("file:///docs{?q}", "file:///docs"),
+        ("file:///{+path}", "file:///a/b"),
+    ],
+)
+def test_ATemplateMatchesWhatTheServerRoutes(template: str, uri: str) -> None:
+    served = UriTemplate.parse(template).match(uri) is not None
+    assert _template(template)(uri) is served

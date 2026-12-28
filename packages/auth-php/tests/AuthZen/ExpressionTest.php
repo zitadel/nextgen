@@ -56,6 +56,7 @@ final class ExpressionTest extends TestCase
         ] as $expression => $value) {
             yield 'reads ' . $expression => ['own', (string) $expression, ['present' => true, 'value' => $value]];
         }
+        yield 'reads an exponent' => ['own', '1e3', ['present' => true, 'value' => 1000.0]];
         yield 'an absent optional claim' => ['own', 'token.?client_id', ['present' => false, 'value' => null]];
         foreach (Vectors::cases('coaz', 'expressions') as $name => [$case]) {
             $expression = Vectors::text($case['expression']);
