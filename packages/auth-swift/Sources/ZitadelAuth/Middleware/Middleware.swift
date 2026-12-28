@@ -116,6 +116,7 @@ public struct ZitadelRouteHandler: Sendable {
     }
 
     public func handle(_ request: ZitadelHttpRequest) async -> ZitadelHttpResponse {
+        if let host = request.headers["host"], badHost(host) { return ZitadelHttpResponse(status: 400) }
         guard let url = request.address else { return ZitadelHttpResponse(status: 404) }
         // The routes of the hosted login have fixed paths.
         let callback = proxy != nil ? nil : redirectURL.flatMap(ZitadelURL.init)?.path

@@ -384,6 +384,7 @@ public final class ZitadelMcpEndpoint: Sendable {
         guard let url = request.address else { return ZitadelHttpResponse(status: 400) }
         if request.method == "GET", url.path == ZitadelURL(metadataURL)?.path { return await metadata() }
         let host = request.headers["host"] ?? url.hostWithPort
+        if badHost(host) { return ZitadelHttpResponse(status: 400) }
         guard hosts.contains(Self.hostOf(host, resource.scheme)) else { return ZitadelHttpResponse(status: 421) }
         let origin = request.headers["origin"]
         if let origin, !allowsOrigin(origin) { return ZitadelHttpResponse(status: 403) }
@@ -571,7 +572,7 @@ public final class ZitadelMcpEndpoint: Sendable {
     }
 
     private func verify(_ token: ZitadelAccessToken) async throws -> ZitadelPrincipal {
-        let audiences = try options.audiences ?? [ZitadelAudience(options.resourceURL.value)]
+        let audiences = try [ZitadelAudience(options.resourceURL.value)] + (options.audiences ?? [])
         return try await (options.verifier ?? auth.tokenVerifier).verify(
             token, expecting: ZitadelExpectation(issuer: auth.issuer, audiences: audiences))
     }

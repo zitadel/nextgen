@@ -114,3 +114,8 @@ public struct ZitadelClosureHttpClient: ZitadelHttpClient {
 
     public func send(_ request: ZitadelHttpRequest) async throws -> ZitadelHttpResponse { try await run(request) }
 }
+
+/// A `Host` with a path, a query or a user in it would change the path that guards check.
+func badHost(_ host: String) -> Bool {
+    host.isEmpty || host.contains { $0.isWhitespace || "/?#\\@".contains($0) }
+}
