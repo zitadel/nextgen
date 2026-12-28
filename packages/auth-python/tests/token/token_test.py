@@ -231,6 +231,20 @@ def test_AWaitingCallerTimesOutAndTheFetchGoesOn() -> None:
     assert issued == ["at"]
 
 
+def test_ATokenAfterConsentIsGivenOnRetry() -> None:
+    issuer = ZitadelFakeIssuer()
+    refused = {"error": "consent_required", "consent_url": "https://id.example.com/consent"}
+    issuer.answers["/token"] = lambda: answer(refused, 403)
+    auth = ZitadelAuth(
+        issuer.config(client_secret=ZitadelSecret("c")),
+        ZitadelAuthOptions(transport=issuer, clock=issuer.clock),
+    )
+    source = auth.tokens.service()
+    assert code_of(source.token) == "server_refused"
+    issuer.answers["/token"] = lambda: answer({"access_token": "at", "token_type": "Bearer"})
+    assert source.token().reveal() == "at"
+
+
 def test_BoundTokensAreNotSharedBetweenKeys() -> None:
     issuer, auth = world()
     issuer.answers["/token"] = lambda: answer(

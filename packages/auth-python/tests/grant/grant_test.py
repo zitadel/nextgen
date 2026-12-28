@@ -175,6 +175,17 @@ def test_SendRefusals() -> None:
         assert len(sent) == 1
 
 
+def test_AConsentErrorKeepsItsLinkAndCauseOutOfTheMessage() -> None:
+    link = "https://id.example.com/ui/consent?id=1"
+    reply = answer({"error": "consent_required", "consent_url": link, "cause": "orders"}, 403)
+    client, _, _ = _client(lambda r: reply)
+    with pytest.raises(ZitadelAuthError) as refused:
+        client.request(ZitadelServiceGrant())
+    assert refused.value.server_error == "consent_required"
+    assert refused.value.consent_url == link and refused.value.consent_cause == "orders"
+    assert link not in str(refused.value)
+
+
 def test_Revoke() -> None:
     client, _, sent = _client(lambda r: Response(200))
     client.revoke(ZitadelRefreshToken("r"))

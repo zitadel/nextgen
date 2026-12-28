@@ -153,6 +153,12 @@ A request from a web page of another origin gets 403:
 curl -i -X POST http://localhost:3002/mcp -H 'Origin: https://evil.example.com' -d '{}'
 ```
 
+## Consent
+
+When a call to another API fails with `consent_required`, the error holds `consent_url` and `consent_cause`. `gate.ask_consent(tool_context(ctx, name, args), error)` offers the consent page as MCP URL mode elicitation. The link must be https, and on the login server or on an origin listed in the `consent_origins` option. The library never fetches it. A client that does not open links gets an error without the link. After the user gives consent, the same call works again.
+
+The consent page of your login must check that the user who opens it is the user of the call.
+
 ## Production checklist
 
 - Serve the endpoint with HTTPS, and set `resource_url` to the public address.
