@@ -77,7 +77,9 @@ private struct BackChannelReceiver: ZitadelLogoutReceiver {
                 try await index.deleteByUser(id)
             }
             // Marked after the delete, so that a failed delete can be sent again.
-            try await parts.services.cache.put(mark, "used", lifeSeconds: lifeSeconds)
+            guard try await parts.services.cache.addIfAbsent(mark, lifeSeconds: lifeSeconds) else {
+                throw ZitadelAuthError(.proofRepeated)
+            }
             return noStore(200)
         } catch {
             // 400 tells the server that the message is wrong, 503 that it can try again.
@@ -102,10 +104,12 @@ private struct BackChannelReceiver: ZitadelLogoutReceiver {
             // ZITADEL v4 sends the type `JWT`, the standard says `logout+jwt`.
             expecting: ZitadelJwt.Expectation(
                 issuer: metadata.issuer, audiences: [parts.config.clientId?.value ?? ""],
-                types: ["logout+jwt", "jwt"]))
+                // The type is optional.
+                types: ["logout+jwt", "jwt", ""]))
         let sub = claims["sub"]?.string
         let sid = claims["sid"]?.string
-        guard claims["events"]?.object?[logoutEvent] != nil, claims["nonce"] == nil, claims["iat"]?.number != nil,
+        guard claims["events"]?.object?[logoutEvent]?.object != nil, claims["nonce"] == nil,
+            claims["iat"]?.number != nil,
             let jti = claims["jti"]?.string, sub != nil || sid != nil
         else { throw invalid }
         let mark = "zitadel:replay:logout:\(sha256URL(jti))"

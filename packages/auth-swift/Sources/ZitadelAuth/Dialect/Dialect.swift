@@ -115,7 +115,8 @@ private func makePrincipal(
 ) throws -> ZitadelPrincipal {
     guard let id = text(claims["sub"]) else { throw ZitadelAuthError(.tokenInvalid) }
     let clientId = text(claims["client_id"])
-    let authTime = claims["auth_time"]?.number
+    // A time that no date can hold counts as absent.
+    let authTime = claims["auth_time"]?.number.flatMap { abs($0) < 1e15 ? $0 : nil }
     // A machine token of ZITADEL v4 has the account name of the machine as client_id, and
     // its introspection has amr and auth_time too. A signed access token of a person has no
     // claim of the login, but its audience holds the ID of the application in client_id.

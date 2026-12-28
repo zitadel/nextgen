@@ -4,6 +4,13 @@ import Hummingbird
 import NIOCore
 import ZitadelAuth
 
+// Only a context that is a `RemoteAddressRequestContext` knows the peer.
+private func peer(_ context: some RequestContext) -> String? {
+    guard let address = (context as? any RemoteAddressRequestContext)?.remoteAddress?.ipAddress else { return nil }
+    // A dual-stack listener names an IPv4 peer in its IPv6 form.
+    return address.hasPrefix("::ffff:") && address.contains(".") ? String(address.dropFirst(7)) : address
+}
+
 private func zitadelRequest(_ request: Request, bodyLimit: Int) async throws -> ZitadelHttpRequest {
     let authority = request.head.authority ?? "localhost"
     // A `Host` with a path, a query or a user in it would change the checked path.
@@ -46,7 +53,8 @@ public struct ZitadelHummingbirdMiddleware<Context: RequestContext>: RouterMiddl
     ) async throws -> Response {
         var request = input
         _ = try await request.collectBody(upTo: bodyLimit)
-        let found = try await zitadelRequest(request, bodyLimit: bodyLimit)
+        var found = try await zitadelRequest(request, bodyLimit: bodyLimit)
+        found.peerAddress = peer(context)
         let response = try await auth.middleware().handle(found) { _, _ in
             try await collected(request, context, next)
         }

@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "ZitadelAuthMCP",
-    platforms: [.macOS(.v14)],
+    platforms: [.macOS(.v15)],
     products: [.library(name: "ZitadelAuthMCP", targets: ["ZitadelAuthMCP"])],
     dependencies: [
         .package(path: ".."),

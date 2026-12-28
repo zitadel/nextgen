@@ -1,4 +1,5 @@
 import Testing
+import ZitadelAuthTestKit
 
 @testable import ZitadelAuth
 
@@ -30,4 +31,15 @@ private func proxy() throws -> ZitadelHostedProxy {
         let got = headers.request(incoming)["x-forwarded-for"]
         #expect((got ?? "") == (one["forwarded"]?.string ?? ""), "\(one["name"]!.text())")
     }
+}
+
+@Test func TheServerIsToldHowItWasReached() async throws {
+    let seen = ZitadelScriptedTransport(ZitadelFakeIssuer())
+    let proxy = try ZitadelHostedProxy(
+        hosted: ZitadelHostedSession(
+            projectId: try ZitadelProjectId("p"), projectSecret: try ZitadelSecret(zitadelTestSecret), http: seen),
+        server: "https://issuer.example.com")
+    _ = await proxy.fetch(
+        ZitadelHttpRequest(url: "https://app.example.com/__zitadel/x", peerAddress: "203.0.113.7"))
+    #expect(seen.calls.first?.headers["x-forwarded-for"] == "203.0.113.7")
 }

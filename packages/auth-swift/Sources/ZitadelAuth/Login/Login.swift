@@ -6,7 +6,8 @@ public protocol ZitadelLoginHook: Sendable {
 }
 
 private let reserved = [
-    "state", "nonce", "code_challenge", "code_challenge_method", "client_id", "redirect_uri", "response_type",
+    "response_type", "client_id", "redirect_uri", "scope", "state", "nonce", "code_challenge", "code_challenge_method",
+    "request",
 ]
 
 /// The OIDC authorization code flow with PKCE.
@@ -192,7 +193,11 @@ public struct ZitadelLogin: Sendable {
             idToken.reveal(), keys: { try await keys.keys($0) },
             expecting: ZitadelJwt.Expectation(
                 issuer: metadata.issuer, audiences: [parts.config.clientId?.value ?? ""]))
-        guard claims["nonce"]?.string == nonce else { throw ZitadelAuthError(.tokenInvalid) }
+        // `azp` names the client that the token was made for.
+        let party = claims["azp"]?.string ?? ""
+        guard claims["nonce"]?.string == nonce, party.isEmpty || party == parts.config.clientId?.value else {
+            throw ZitadelAuthError(.tokenInvalid)
+        }
         let principal = try parts.dialect.principal(claims, token: nil)
         var kept = claims
         for name in ["nonce", "at_hash", "c_hash", "exp", "iat"] { kept[name] = nil }

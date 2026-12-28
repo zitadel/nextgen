@@ -96,7 +96,7 @@ private func serverOrigin(_ entry: String) throws -> String {
     let refused = ZitadelAuthError.config("appClientServers")
     guard let url = ZitadelURL(entry), !entry.contains(where: { "?#*".contains($0) }), url.userInfo == nil,
         !url.host.isEmpty, url.path == "/" || url.path.isEmpty,
-        url.scheme == "https" || (url.scheme == "http" && ["localhost", "127.0.0.1", "[::1]"].contains(url.host))
+        url.scheme == "https" || (url.scheme == "http" && url.isLoopback)
     else { throw refused }
     return url.origin.lowercased()
 }
@@ -147,7 +147,7 @@ public final class ZitadelMcpClient: Sendable {
     public init(_ auth: ZitadelAuth, _ options: ZitadelMcpClientOptions = ZitadelMcpClientOptions()) throws {
         let redirectURL = options.redirectURL ?? auth.config.redirectURL
         guard let redirectURL, let url = ZitadelURL(redirectURL),
-            url.scheme == "https" || ["localhost", "127.0.0.1", "[::1]"].contains(url.host)
+            url.scheme == "https" || url.isLoopback
         else { throw ZitadelAuthError.config("redirectUrl") }
         if let registrations = options.registrations, registrations.isEmpty {
             throw ZitadelAuthError.config("registrations")
@@ -156,6 +156,10 @@ public final class ZitadelMcpClient: Sendable {
         self.auth = auth
         self.options = options
         self.redirectURL = redirectURL
+        // Values are sealed with the configured secrets, so a shared store needs them.
+        if auth.config.secrets?.isEmpty ?? true, let store = options.store, !(store is ZitadelMemoryTokenStore) {
+            throw ZitadelAuthError.config("secrets")
+        }
         if options.store == nil { auth.services.warn(ZitadelAuthError.config("store")) }
         store = options.store ?? ZitadelMemoryTokenStore(clock: auth.services.clock)
         let config = auth.config

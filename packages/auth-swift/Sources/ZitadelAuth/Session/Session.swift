@@ -87,7 +87,7 @@ public struct ZitadelUserSession: Sendable, CustomStringConvertible, CustomRefle
         }
         if let acr { all["acr"] = .string(acr) }
         if !amr.isEmpty { all["amr"] = ZitadelJSON(amr) }
-        if let authTime { all["auth_time"] = ZitadelJSON(Int(authTime.timeIntervalSince1970.rounded(.down))) }
+        if let authTime { all["auth_time"] = Self.seconds(authTime) }
         if let actor { all["act"] = ["sub": .string(actor.value)] }
         let principal = try dialect.principal(all, token: tokens.accessToken)
         return team.map(principal.withTeam) ?? principal
@@ -105,7 +105,7 @@ public struct ZitadelUserSession: Sendable, CustomStringConvertible, CustomRefle
     // MARK: - The sealed form, shared with the other libraries
 
     private static func seconds(_ date: Date) -> ZitadelJSON {
-        ZitadelJSON(Int(date.timeIntervalSince1970.rounded(.down)))
+        ZitadelJSON(Int(min(max(date.timeIntervalSince1970.rounded(.down), -1e15), 1e15)))
     }
 
     func encoded() -> String {
@@ -234,12 +234,14 @@ public struct ZitadelSessions: Sendable {
         }
     }
 
-    private func touch(_ session: ZitadelUserSession, _ next: (ZitadelUserSession, changed: Bool)) async throws
+    private func touch(_ session: ZitadelUserSession, _ next: (ZitadelUserSession, changed: Bool?)) async throws
         -> ZitadelOpenedSession
     {
+        // `nil`: the cookie stays as it is.
+        guard let changed = next.changed else { return ZitadelOpenedSession(session: next.0) }
         var used = next.0
         let stale = clock.now().timeIntervalSince(used.lastUsed) >= 60
-        if !next.changed, !stale { return ZitadelOpenedSession(session: session) }
+        if !changed, !stale { return ZitadelOpenedSession(session: session) }
         used.lastUsed = clock.now()
         return ZitadelOpenedSession(session: used, cookies: try await source.save(used))
     }
@@ -259,7 +261,7 @@ public struct ZitadelSessions: Sendable {
         throw ZitadelAuthError(.loginRequired, loginURL: loginURL(team, session.storage.origin))
     }
 
-    private func renew(_ session: ZitadelUserSession) async throws -> (ZitadelUserSession, changed: Bool) {
+    private func renew(_ session: ZitadelUserSession) async throws -> (ZitadelUserSession, changed: Bool?) {
         let now = clock.now()
         guard let renewer, let expiresAt = session.tokens.expiresAt, expiresAt.timeIntervalSince(now) <= 30 else {
             return (session, false)
@@ -283,7 +285,7 @@ public struct ZitadelSessions: Sendable {
     }
 
     private func refused(_ session: ZitadelUserSession, _ expiresAt: Date, _ error: ZitadelAuthError) async throws
-        -> (ZitadelUserSession, changed: Bool)
+        -> (ZitadelUserSession, changed: Bool?)
     {
         if let store = source as? ZitadelStoredSession {
             if let other = try await store.read(session.id),
@@ -301,6 +303,6 @@ public struct ZitadelSessions: Sendable {
             late
             ? ZitadelAuthError(.loginRequired, loginURL: loginURL(session.team, nil))
             : ZitadelAuthError(.tryAgain)
-        return (next, true)
+        return (next, nil)
     }
 }

@@ -204,7 +204,7 @@ public struct ZitadelHostedProxy: Sendable {
         let probes = request.method == "GET" && jar[own] == nil && isSession(found, "/sessions/me")
         let app = self.app ?? hosted.origin(request)
         let headers = ZitadelProxyHeaders(
-            appCookie: own, app: app, loginPath: loginPath, peer: clientAddress?(request),
+            appCookie: own, app: app, loginPath: loginPath, peer: clientAddress?(request) ?? request.peerAddress,
             trusted: hosted.trustsForwardedHeaders, sharedCookie: probes ? theirs : nil)
         var sent = headers.request(request.headers)
         // Only the exchange of a login that the application itself makes carries the

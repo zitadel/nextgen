@@ -45,3 +45,24 @@ private final class Warned: @unchecked Sendable {
         #expect(error.field == "http")
     }
 }
+
+private struct OwnStore: ZitadelTokenStore {
+    func get(_ key: String) async throws -> String? { nil }
+    func put(_ key: String, _ value: String, lifeSeconds: Int) async throws {}
+    func take(_ key: String) async throws -> String? { nil }
+}
+
+@Test func ATokenStoreNeedsSecrets() throws {
+    let issuer = ZitadelFakeIssuer()
+    var config = try issuer.config()
+    config.secrets = nil
+    config.redirectURL = nil
+    let auth = try ZitadelAuth(config, options: ZitadelAuthOptions(services: issuer.services))
+    do {
+        _ = try ZitadelMcpClient(auth, ZitadelMcpClientOptions(store: OwnStore()))
+        Issue.record("accepted")
+    } catch let error as ZitadelAuthError {
+        #expect(error.field == "secrets")
+    }
+    _ = try ZitadelMcpClient(auth, ZitadelMcpClientOptions(store: ZitadelMemoryTokenStore()))
+}

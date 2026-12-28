@@ -56,7 +56,7 @@ public struct ZitadelClientInfo: Sendable {
 private func isLocal(_ url: String) -> Bool {
     let lower = url.lowercased()
     guard lower.hasPrefix("http:") || lower.hasPrefix("https:") else { return true }
-    return ["localhost", "127.0.0.1", "[::1]"].contains(ZitadelURL(url)?.host ?? "")
+    return ZitadelURL(url)?.isLoopback == true
 }
 
 /// A Client ID Metadata Document, which the application serves at its address.

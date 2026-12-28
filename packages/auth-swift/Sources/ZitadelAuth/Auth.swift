@@ -303,7 +303,9 @@ public final class ZitadelAuth: Sendable {
         ZitadelSessionMiddleware(try sessions, dialect: dialect)
     }
 
-    public func clientAddress(_ request: ZitadelHttpRequest) -> String? { options.clientAddress?(request) }
+    public func clientAddress(_ request: ZitadelHttpRequest) -> String? {
+        options.clientAddress?(request) ?? request.peerAddress
+    }
 
     public func resource(
         _ address: ZitadelResourceUrl,
