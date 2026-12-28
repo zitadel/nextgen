@@ -142,7 +142,7 @@ def test_Configuration(case: str) -> None:
 def test_AnApiNeedsNoClientIDButFailsAtTokenUse() -> None:
     _, auth = world({"client_id": None, "redirect_url": None, "secrets": None, "lifetime": None})
     assert auth.config.client_id is None and auth.resource("https://api.example.com")
-    assert code_of(lambda: auth.service_token_source()().token()) == "config_invalid"
+    assert code_of(lambda: auth.service_token_source().token()) == "config_invalid"
 
 
 def _hosted() -> tuple[ZitadelAuth, Any]:

@@ -72,6 +72,8 @@ A list comes as one page without `nextCursor`, because a cursor of the MCP SDK n
 
 A policy cannot say "the owner of this list". For that, the gate asks a policy engine with the AuthZEN API. A COAZ mapping in the `_meta` of an entry says which question a call asks.
 
+An ID that is a number must be a whole number up to 2^53-1. A fraction or a larger number is refused, and so is a message with a number that a 64-bit floating point reader would change, so the ID that is checked is the one your tool reads. Send such an ID as a string.
+
 ```python
 @server.tool(meta=coaz("can_delete_todo", "list", arg("listId")))
 def delete_todo(listId: str) -> str: ...

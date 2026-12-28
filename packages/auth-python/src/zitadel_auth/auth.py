@@ -14,7 +14,7 @@ from zitadel_auth.dialect.dialect import ZitadelPrincipal, ZitadelV4Dialect
 from zitadel_auth.failure.failure import ZitadelAuthError, config_invalid
 from zitadel_auth.grant.grant import ZitadelTokenClient, ZitadelTokenRenewer
 from zitadel_auth.guard.guard import ZitadelGuard
-from zitadel_auth.guard.guards import ZitadelGuardParts, ZitadelGuards
+from zitadel_auth.guard.guards import ZitadelGuardParts, ZitadelGuards, own_guard
 from zitadel_auth.internal.text import host_of, is_secure_url
 from zitadel_auth.jose.keyset import ZitadelKeySet
 from zitadel_auth.login.login import ZitadelLogin, ZitadelLoginParts
@@ -256,7 +256,9 @@ class ZitadelAuth:
         issuer = options.setdefault("issuer", self.config.issuer)
         if "verifier" not in options:
             options["verifier"] = self._verifier_for(issuer)
-        return ZitadelProtectedResource(address, **options)
+        resource = ZitadelProtectedResource(address, **options)
+        own_guard(resource.guard(), self.permissions)
+        return resource
 
     def can(
         self,

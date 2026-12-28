@@ -18,6 +18,9 @@ _MEMBERS = ("subject", "action", "resource", "context")
 _EXPRESSION = re.compile(r"(\$\$.*|\$(token|params)((\.\??[A-Za-z_][A-Za-z0-9_]*)+)|[^$].*|)", re.S)
 
 
+_EXACT = 2**53
+
+
 def record(value: Any) -> dict[str, Any]:
     return value if isinstance(value, dict) else {}
 
@@ -90,16 +93,14 @@ def fill_coaz(
     def text(expression: str) -> str:
         found = evaluator.evaluate(expression, input)
         value = found.value
-        if (
-            not found.present
-            or isinstance(value, bool)
-            or not isinstance(value, str | int | float)
-            or value == ""
-        ):
+        if not found.present or isinstance(value, bool):
             raise config_invalid("coaz")
-        if isinstance(value, float) and value.is_integer():
-            value = int(value)
-        return str(value)
+        if isinstance(value, str) and value:
+            return value
+        # Another reader of the message could take any other number for another ID.
+        if isinstance(value, int | float) and abs(value) < _EXACT and value == int(value):
+            return str(int(value))
+        raise config_invalid("coaz")
 
     def fill(value: Any) -> tuple[bool, Any]:
         if isinstance(value, str):

@@ -85,7 +85,8 @@ def require(
     def decorator(view: Callable[..., HttpResponse]) -> Callable[..., HttpResponse]:
         @wraps(view)
         def wrapped(request: HttpRequest, *args: Any, **kwargs: Any) -> HttpResponse:
-            checked = check(guard, request_from_django(request))
+            earlier = getattr(request, "zitadel", None)
+            checked = check(guard, request_from_django(request), earlier)
             if checked.response is not None:
                 return to_django(checked.response)
             request.zitadel = checked.context  # type: ignore[attr-defined]

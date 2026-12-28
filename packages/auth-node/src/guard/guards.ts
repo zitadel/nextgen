@@ -35,6 +35,7 @@ import {
   openSession,
   refusal,
   refuse,
+  sameCaller,
   type ZitadelGuard,
   type ZitadelGuardResult,
   type ZitadelProceed,
@@ -75,6 +76,29 @@ function ownerOf(guard: ZitadelGuard): object | undefined {
   return owners.get(authenticating(guard));
 }
 
+/**
+ * Makes a guard one of the instance with these parts, so that it shares its caller.
+ *
+ * @internal
+ */
+export function ownGuard(guard: ZitadelGuard, parts: ZitadelGuardParts): void {
+  owners.set(guard, parts);
+}
+
+// A guard that found another caller than the chain returns refuses the chain.
+async function onCaller(
+  principal: ZitadelPrincipal | undefined,
+  decision: Promise<ZitadelGuardResult>,
+): Promise<ZitadelGuardResult> {
+  const result = await decision;
+  const other =
+    principal !== undefined &&
+    result.kind === "proceed" &&
+    result.principal !== undefined &&
+    !sameCaller(principal, result.principal);
+  return other ? refuse(403, "permission_missing") : result;
+}
+
 // The decision of the inner guard. Inside ZitadelAllGuards a guard that already
 // passed does not run again, because a proof works once.
 function current(
@@ -98,7 +122,7 @@ function current(
       return first.again(request, principal, session);
     }
   }
-  return first.decide(request, context);
+  return onCaller(checked?.principal, first.decide(request, context));
 }
 
 // Only a page load can go to the login page and come back.
@@ -697,7 +721,8 @@ export class ZitadelActorGuard implements ZitadelGuard {
 }
 
 /**
- * Every guard must proceed, in order.
+ * Every guard must proceed, in order, and all of them for one caller. A guard
+ * that finds another caller than an earlier one refuses with 403.
  *
  * @example
  * ```ts
@@ -734,7 +759,7 @@ export class ZitadelAllGuards implements ZitadelGuard {
       if (checked !== undefined) {
         checks.set(inner, checked);
       }
-      const result = await guard.decide(request, inner);
+      const result = await onCaller(checked?.principal, guard.decide(request, inner));
       if (result.kind !== "proceed") {
         return result;
       }

@@ -247,6 +247,63 @@ function guardName(guard: ZitadelGuard): string {
   return name ?? guard.constructor.name.replace(/^Zitadel|Guards?$/g, "").toLowerCase();
 }
 
+// The caller that the guards of a request approved first.
+const approved = new WeakMap<Request, ZitadelPrincipal>();
+
+// Every field that a check of a caller reads.
+function described(principal: ZitadelPrincipal): string {
+  const { kind, id, team, clientId, scopes, acr, amr, authTime, actor, claims } = principal;
+  const roles = principal.roles().filter((role) => principal.holds(role));
+  return JSON.stringify([
+    ...[kind, id, team, clientId, acr, amr, authTime, actor, claims],
+    scopes.map(String),
+    roles.map(String),
+  ]);
+}
+
+/**
+ * Whether every check of one caller gives the same answer for the other.
+ *
+ * @internal
+ */
+export function sameCaller(one: ZitadelPrincipal, other: ZitadelPrincipal): boolean {
+  return one === other || described(one) === described(other);
+}
+
+/**
+ * Keeps the approved caller of a request on a second object for the same request.
+ *
+ * @internal
+ */
+export function keepCaller(from: Request, to: Request): void {
+  const principal = approved.get(from);
+  if (principal !== undefined) {
+    approved.set(to, principal);
+  }
+}
+
+/**
+ * Whether a guard approved a caller of this request.
+ *
+ * @internal
+ */
+export function hasCaller(request: Request): boolean {
+  return approved.has(request);
+}
+
+// Guards that run after each other are one chain, so they approve one caller.
+function chained(request: Request, result: ZitadelGuardResult): ZitadelGuardResult {
+  if (result.kind !== "proceed" || result.principal === undefined) {
+    return result;
+  }
+  const earlier = approved.get(request);
+  if (earlier !== undefined && !sameCaller(earlier, result.principal)) {
+    return refuse(403, "permission_missing");
+  }
+  approved.set(request, result.principal);
+  return result;
+}
+
 /**
  * Turns a guard into a handler. It is the only place that writes a guard result.
  *
@@ -261,7 +318,7 @@ export function wrap<A extends unknown[]>(
 ): (request: Request, ...rest: A) => Promise<Response> {
   return async (request, ...rest) => {
     const result = await observe(ZitadelAttributes.spanGuardDecide, {}, async (attributes) => {
-      const decided = await guard.decide(request, { signal: request.signal });
+      const decided = chained(request, await guard.decide(request, { signal: request.signal }));
       attributes[ZitadelAttributes.guardName] = guardName(guard);
       attributes[ZitadelAttributes.guardResult] = decided.kind;
       if (decided.kind === "refuse") {

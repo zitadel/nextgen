@@ -1,4 +1,5 @@
 import { celSubset } from "../../src/authzen/authzen.ts";
+import { fillCoaz } from "../../src/policy/coaz.ts";
 import { createMcpHandler, McpServer, ResourceTemplate } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { ZitadelAuth } from "../../src/auth.ts";
@@ -593,6 +594,26 @@ const vectors = {
   mapping: Record<string, unknown>;
   evaluation: Record<string, unknown> & { action: { name: string } };
 };
+
+describe("ANumericIdIsAuthorizedOnlyAsTheHandlerReadsIt", () => {
+  const ask = (id: unknown) =>
+    fillCoaz(
+      { action: { name: "read" }, resource: { type: "doc", id: "$params.arguments.id" } },
+      { token: { sub: "ada" }, params: { arguments: { id } } },
+    ).resource.id;
+
+  it.each([
+    [42, "42"],
+    [-7, "-7"],
+    [9_007_199_254_740_991, "9007199254740991"],
+  ])("authorizes the whole number %s", async (id, text) => {
+    expect(ask(id)).toBe(text);
+  });
+
+  it.each([1.5, 1e-7, 9_007_199_254_740_992, 1e21, 1e30])("refuses the number %s", async (id) => {
+    expect(() => ask(id)).toThrow("config_invalid (coaz)");
+  });
+});
 
 describe("CoazVectors", () => {
   const run = (expression: string) =>

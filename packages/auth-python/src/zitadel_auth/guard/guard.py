@@ -160,10 +160,53 @@ def _guard_name(guard: ZitadelGuard) -> str:
     return name or re.sub(r"^Zitadel|Guards?$", "", type(guard).__name__).lower()
 
 
+def _described(principal: ZitadelPrincipal) -> tuple[Any, ...]:
+    """Every field that a check of a caller reads."""
+    held = tuple(role.value for role in principal.roles() if principal.holds(role))
+    return (
+        principal.kind,
+        principal.id,
+        principal.team,
+        principal.client_id,
+        principal.acr,
+        principal.amr,
+        principal.auth_time,
+        principal.actor,
+        principal.claims,
+        principal.scopes,
+        held,
+    )
+
+
+def same_caller(one: ZitadelPrincipal, other: ZitadelPrincipal) -> bool:
+    """Whether every check of one caller gives the same answer for the other."""
+    return one is other or _described(one) == _described(other)
+
+
+_CALLER = "_zitadel_caller"
+
+
+def keep_caller(request: Request, principal: ZitadelPrincipal | None) -> None:
+    """Sets the caller that an earlier guard of this request approved."""
+    if principal is not None:
+        request.__dict__[_CALLER] = principal
+
+
+def _chained(request: Request, result: ZitadelGuardResult) -> ZitadelGuardResult:
+    """Guards that run after each other are one chain, so they approve one caller."""
+    if result.kind != "proceed" or result.principal is None:
+        return result
+    earlier = request.__dict__.get(_CALLER)
+    if earlier is not None and not same_caller(earlier, result.principal):
+        return refuse(403, "permission_missing")
+    keep_caller(request, result.principal)
+    return result
+
+
 def decide(guard: ZitadelGuard, request: Request) -> ZitadelGuardResult:
     """The decision of a guard, with its telemetry."""
     with observe(ZitadelAttributes.SPAN_GUARD_DECIDE) as attributes:
-        result = guard.decide(request)
+        result = _chained(request, guard.decide(request))
         attributes[ZitadelAttributes.GUARD_NAME] = _guard_name(guard)
         attributes[ZitadelAttributes.GUARD_RESULT] = result.kind
         if result.kind == "refuse":

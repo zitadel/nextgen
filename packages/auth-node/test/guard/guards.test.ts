@@ -14,7 +14,12 @@ import { ZitadelPrincipal, ZitadelV4Dialect } from "../../src/dialect/dialect.ts
 import { ZitadelMemoryCache, systemClock } from "../../src/port/port.ts";
 import { ZitadelDPoPChecker, ZitadelDPoPSender } from "../../src/proof/dpop.ts";
 import { ZitadelReplayGuard } from "../../src/proof/replay.ts";
-import { ZitadelProjectId, ZitadelRole, ZitadelScope } from "../../src/identifier/identifier.ts";
+import {
+  ZitadelProjectId,
+  ZitadelResourceUrl,
+  ZitadelRole,
+  ZitadelScope,
+} from "../../src/identifier/identifier.ts";
 import { ZitadelAction, ZitadelObjectRef } from "../../src/permission/permission.ts";
 import type { ZitadelAuthOptions } from "../../src/options.ts";
 import { fakeSigner, fakeUser } from "../../src/testkit/fakes.ts";
@@ -220,7 +225,7 @@ describe("BuiltInGuards", () => {
       auth.guards.stepUp({ mfa: true }, inner),
       auth.guards.stepUp({ mfa: true }, other),
     );
-    expect(await (await call(all)).text()).toBe("a");
+    expect((await call(all)).status).toBe(403);
     expect(inner.decide).toHaveBeenCalledTimes(1);
     expect(other.decide).toHaveBeenCalledTimes(1);
   });
@@ -253,10 +258,10 @@ describe("BuiltInGuards", () => {
     expect((await call(all, { cookie })).status).toBe(401);
   });
 
-  it("keeps the first caller of All", async () => {
+  it("refuses a guard that finds another caller", async () => {
     const { call } = await setup();
     const all = new ZitadelAllGuards(passing("a"), passing("b"));
-    expect(await (await call(all)).text()).toBe("a");
+    expect((await call(all)).status).toBe(403);
   });
 
   it.each<[string, Record<string, string>, string, number]>([
@@ -668,6 +673,73 @@ describe("AGuardOfAnotherInstanceChecksItsOwnCaller", () => {
     const other = await setup();
     const all = new ZitadelAllGuards(auth.guards.reject(), other.auth.guards.reject());
     expect((await call(all, { cookie })).status).toBe(401);
+  });
+});
+
+describe("AChainChecksTheCallerItReturns", () => {
+  async function mixed(
+    stored: Parameters<typeof fakeUser>[0] = session,
+    claims: Record<string, unknown> = {},
+  ) {
+    const found = await setup(stored);
+    const { auth, issuer } = found;
+    const resource = auth.resource(ZitadelResourceUrl.from("https://app.example.com"), {
+      audiences: [issuer.clientId as never],
+    });
+    const token = await issuer.token({
+      sub: "bob",
+      aud: [issuer.clientId],
+      amr: ["pwd"],
+      ...claims,
+    });
+    return { ...found, resource, authorization: `Bearer ${token}` };
+  }
+
+  it("refuses a token without the role next to the session of an admin", async () => {
+    const { auth, call, cookie, resource, authorization } = await mixed();
+    const all = new ZitadelAllGuards(resource.guard(), auth.guards.role(admin));
+    expect((await call(all, { authorization, cookie })).status).toBe(403);
+  });
+
+  it("refuses step-up on the token caller next to a stronger session", async () => {
+    const { auth, call, cookie, resource, authorization } = await mixed({ amr: ["mfa"] });
+    const all = new ZitadelAllGuards(resource.guard(), auth.guards.stepUp({ mfa: true }));
+    expect((await call(all, { authorization, cookie })).status).toBe(401);
+  });
+
+  it("refuses an actor token next to the session of a caller without an actor", async () => {
+    const { auth, call, cookie, resource, authorization } = await mixed(session, {
+      act: { sub: "eve" },
+    });
+    const all = new ZitadelAllGuards(resource.guard(), auth.guards.actor());
+    expect((await call(all, { authorization, cookie })).status).toBe(403);
+  });
+
+  it("checks the token caller next to a weaker session", async () => {
+    const { auth, call, cookie, resource, authorization } = await mixed(session, { amr: ["mfa"] });
+    const all = new ZitadelAllGuards(resource.guard(), auth.guards.stepUp({ mfa: true }));
+    expect(await (await call(all, { authorization, cookie })).text()).toBe("bob");
+  });
+
+  it("refuses a resource guard that finds another caller than the session", async () => {
+    const { auth, call, cookie, resource, authorization } = await mixed();
+    const all = new ZitadelAllGuards(auth.guards.login(), resource.guard());
+    expect((await call(all, { authorization, cookie })).status).toBe(403);
+  });
+
+  it("does not pass the role of another instance on the token caller", async () => {
+    const { call, resource, authorization } = await mixed();
+    const other = await setup(session);
+    const all = new ZitadelAllGuards(resource.guard(), other.auth.guards.role(admin));
+    expect((await call(all, { authorization, cookie: other.cookie })).status).toBe(403);
+  });
+
+  it("refuses stacked guards that find different callers", async () => {
+    const { auth, cookie, resource, authorization } = await mixed();
+    const inner = wrap(auth.guards.role(admin), async () => new Response("ran"));
+    const outer = wrap(resource.guard(), async (request) => inner(request));
+    const response = await outer(new Request(url, { headers: { authorization, cookie } }));
+    expect(response.status).toBe(403);
   });
 });
 
