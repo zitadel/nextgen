@@ -599,7 +599,7 @@ func TestCookieVectorPayloadsAndChunks(t *testing.T) {
 		t.Run(strconv.Itoa(i), func(t *testing.T) {
 			plain, err := opener.Open(p.Purpose, p.Sealed)
 			var got any
-			if err != nil || json.Unmarshal(plain, &got) != nil || !reflect.DeepEqual(got, p.JSON) {
+			if err != nil || json.Unmarshal(plain, &got) != nil || !reflect.DeepEqual(got, jsonValue(t, p.JSON)) {
 				t.Error(p.Purpose, err, string(plain))
 			}
 		})
@@ -677,9 +677,22 @@ func TestResourceVectorSession(t *testing.T) {
 			}
 			plain, err := sealer.Open(p.Name, saved[0].Value)
 			var got any
-			if err != nil || json.Unmarshal(plain, &got) != nil || !reflect.DeepEqual(got.(map[string]any)["resources"], p.JSON.(map[string]any)["resources"]) {
+			if err != nil || json.Unmarshal(plain, &got) != nil || !reflect.DeepEqual(got.(map[string]any)["resources"], jsonValue(t, p.JSON.(map[string]any)["resources"])) {
 				t.Fatal(err, string(plain))
 			}
 		})
 	}
+}
+
+func jsonValue(t *testing.T, v any) any {
+	t.Helper()
+	raw, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out any
+	if err := json.Unmarshal(raw, &out); err != nil {
+		t.Fatal(err)
+	}
+	return out
 }

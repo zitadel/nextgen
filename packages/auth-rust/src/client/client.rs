@@ -29,7 +29,7 @@ use crate::grant::{
 };
 use crate::identifier::{ZitadelIssuer, ZitadelResourceUrl, ZitadelScope, is_loopback};
 use crate::metadata::{ZitadelDiscovery, ZitadelServerMetadata};
-use crate::port::{ZitadelHttpClient, ZitadelServices};
+use crate::port::{ZitadelHttpClient, ZitadelPinnedAddress, ZitadelServices};
 
 use super::registration::{ZitadelFixedRegistration, ZitadelRegisteredClient, ZitadelRegistration};
 use super::store::{ZitadelMemoryTokenStore, ZitadelTokenStore};
@@ -104,37 +104,47 @@ impl Guard {
         self.allowed.iter().any(|a| a.eq_ignore_ascii_case(host))
     }
 
-    async fn check(&self, url: &Url) -> Result<()> {
+    async fn check(&self, url: &Url) -> Result<Option<IpAddr>> {
         let refused = || ZitadelAuthError::server_refused(None, None);
         let host = url.host_str().ok_or_else(refused)?;
         if self.allows(host) {
-            return Ok(());
+            return Ok(None);
         }
         let literal = host
             .trim_start_matches('[')
             .trim_end_matches(']')
             .parse::<IpAddr>();
         if let Ok(ip) = literal {
-            return if private(ip) { Err(refused()) } else { Ok(()) };
+            return if private(ip) {
+                Err(refused())
+            } else {
+                Ok(self.resolve.then_some(ip))
+            };
         }
         if self.resolve {
             let port = url.port_or_known_default().unwrap_or(443);
-            let mut found = tokio::net::lookup_host((host, port))
+            let found: Vec<_> = tokio::net::lookup_host((host, port))
                 .await
-                .map_err(ZitadelAuthError::server_unavailable)?;
-            if found.any(|a| private(a.ip())) {
+                .map_err(ZitadelAuthError::server_unavailable)?
+                .collect();
+            if found.iter().any(|a| private(a.ip())) {
                 return Err(refused());
             }
+            return Ok(found.first().map(std::net::SocketAddr::ip));
         }
-        Ok(())
+        Ok(None)
     }
 }
 
 #[async_trait]
 impl ZitadelHttpClient for Guard {
-    async fn send(&self, request: http::Request<Bytes>) -> Result<http::Response<Bytes>> {
+    async fn send(&self, mut request: http::Request<Bytes>) -> Result<http::Response<Bytes>> {
         let url = Url::parse(&request.uri().to_string()).invalid("url")?;
-        self.check(&url).await?;
+        if let Some(address) = self.check(&url).await? {
+            request
+                .extensions_mut()
+                .insert(ZitadelPinnedAddress(address));
+        }
         self.inner.send(request).await
     }
 }
@@ -664,7 +674,11 @@ impl ZitadelMcpClient {
         let allowed: Arc<[String]> = auth.private_hosts().into();
         let stream = guarded_reqwest(allowed)
             .map_err(|_| ZitadelAuthError::config_invalid("http_client"))?;
-        Ok(Self::with_client(auth, stream))
+        let mut client = Self::with_client(auth, stream);
+        if let Some(settings) = Arc::get_mut(&mut client.settings) {
+            settings.guard.resolve = auth.own_transport();
+        }
+        Ok(client)
     }
 }
 
@@ -698,7 +712,10 @@ where
             settings: Arc::new(Settings {
                 auth: auth.clone(),
                 services: guarded,
-                guard,
+                guard: Guard {
+                    resolve: true,
+                    ..guard
+                },
                 registrations: None,
                 store,
                 redirect: None,

@@ -627,6 +627,7 @@ describe("the guides", () => {
   it("README.md has the sections of all libraries", () => {
     expect(headings("README.md")).toEqual([
       "Install",
+      "Supported frameworks",
       "Quick start",
       "Login",
       "Protect routes",

@@ -38,6 +38,7 @@ public class ParityTest
         "ZitadelFixedRegistration",
         "ZitadelMcpClient",
         "ZitadelMcpClientOptions",
+        "ZitadelPinnedAddress",
         "ZitadelMemoryTokenStore",
         "ZitadelRegisteredClient",
         "ZitadelRegistrationContract",

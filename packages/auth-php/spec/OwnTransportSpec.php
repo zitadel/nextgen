@@ -81,7 +81,7 @@ it('runs a check at the login server over it', function (): void {
 
     $principal = $app->auth->verifiers->remote()->verify(
         new \Zitadel\Auth\Credential\ZitadelAccessToken($app->auth->serviceTokens()->token()->reveal()),
-        $app->auth->resource(new ZitadelResourceUrl(SpecFixture::API), audiences: [new \Zitadel\Auth\Identifier\ZitadelAudience('default')])->expectation(),
+        $app->auth->resource(new ZitadelResourceUrl(SpecFixture::API), audiences: [new \Zitadel\Auth\Identifier\ZitadelAudience(SpecFixture::API), new \Zitadel\Auth\Identifier\ZitadelAudience('default')])->expectation(),
     );
 
     expect($principal->id->value)->toBe('ada')->and($app->router->refused)->toBe([]);

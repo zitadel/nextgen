@@ -6,6 +6,7 @@ use bytes::Bytes;
 use http_body_util::{BodyExt, combinators::UnsyncBoxBody};
 use std::collections::{HashMap, HashSet};
 use std::future::Future;
+use std::net::IpAddr;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::task::{Context, Poll};
@@ -13,6 +14,11 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 /// A boxed error of a body.
 pub type BoxError = Box<dyn std::error::Error + Send + Sync>;
+
+/// The address that the MCP client checked, as an extension of the request. A HTTP client of the
+/// application connects to it, so that a second name lookup cannot give another address.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ZitadelPinnedAddress(pub IpAddr);
 
 /// Sends one request. It must not follow redirects.
 #[async_trait]

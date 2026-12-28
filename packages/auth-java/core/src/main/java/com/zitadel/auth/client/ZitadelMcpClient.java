@@ -182,22 +182,27 @@ public final class ZitadelMcpClient {
         return new ZitadelHttp() {
             @Override
             public ZitadelHttpResponse send(ZitadelHttpRequest request, Duration timeout) throws IOException {
-                return route(request, checked).send(request, timeout);
+                Route route = route(request, checked);
+                return route.http().send(route.request(), timeout);
             }
 
             @Override
             public ZitadelHttpResponse stream(ZitadelHttpRequest request, Duration timeout,
                     BiConsumer<ZitadelHttpResponse, InputStream> reader) throws IOException {
-                return route(request, checked).stream(request, timeout, reader);
+                Route route = route(request, checked);
+                return route.http().stream(route.request(), timeout, reader);
             }
         };
     }
 
-    private ZitadelHttp route(ZitadelHttpRequest request, ZitadelHttp checked) {
+    private record Route(ZitadelHttp http, ZitadelHttpRequest request) {
+    }
+
+    private Route route(ZitadelHttpRequest request, ZitadelHttp checked) {
         URI url = request.url();
         String host = url.getHost() == null ? "" : url.getHost();
         if (allowedPrivate(host)) {
-            return auth.services().http();
+            return new Route(auth.services().http(), request);
         }
         String bare = host.replaceAll("^\\[|]$", "").toLowerCase(Locale.ROOT);
         boolean literal = bare.matches("[\\d.]+") || bare.contains(":");
@@ -206,13 +211,11 @@ public final class ZitadelMcpClient {
             throw new ZitadelAuthException(ZitadelErrorCode.SERVER_REFUSED);
         }
         if (auth.options().http() == null) {
-            return checked;
+            return new Route(checked, request);
         }
-        // A transport of the application connects on its own, so the name is checked first.
-        if (!literal) {
-            CheckedHttp.publicAddress(bare);
-        }
-        return auth.services().http();
+        // A transport of the application connects on its own, so it gets the checked address.
+        String address = CheckedHttp.publicAddress(bare).getHostAddress();
+        return new Route(auth.services().http(), request.withPinnedAddress(address));
     }
 
     private boolean allowedPrivate(String host) {

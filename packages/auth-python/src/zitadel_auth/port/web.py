@@ -85,6 +85,8 @@ class Request:
     body: bytes = b""
     # A GET for an event stream that stays open: the answer comes as ``Response.stream``.
     live: bool = False
+    pinned_address: str | None = None
+    """The address that the MCP client checked. A transport of the application connects to it."""
 
     def __post_init__(self) -> None:
         if not isinstance(self.headers, Headers):

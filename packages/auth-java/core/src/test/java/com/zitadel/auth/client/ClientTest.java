@@ -217,6 +217,25 @@ class ClientTest {
 
     private static final String SCOPE_REFUSAL = "Bearer error=\"insufficient_scope\", scope=\"a b\"";
 
+    @Test
+    void theTransportOfTheApplicationGetsTheCheckedAddress() {
+        var seen = new ArrayList<String>();
+        ZitadelHttp http = (request, timeout) -> {
+            seen.add(request.pinnedAddress());
+            return ZitadelHttpResponse.of(404);
+        };
+        var clock = new ZitadelFixedClock(1_800_000_000L);
+        var auth = new ZitadelAuth(
+                ZitadelAuthConfig.builder().issuer("https://issuer.example.com").clientId("app")
+                        .redirectUrl("https://app.example.com/auth/callback")
+                        .secrets(ZitadelFakeUser.TEST_SECRET).build(),
+                ZitadelAuthOptions.builder().http(http).clock(clock).build());
+        var client = new ZitadelMcpClient(auth, new ZitadelMcpClient.Options());
+        assertThrows(ZitadelAuthException.class,
+                () -> client.connect(ZitadelResourceUrl.of("https://93.184.216.34/mcp"), "ada"));
+        assertEquals("93.184.216.34", seen.get(0));
+    }
+
     private static ZitadelMcpClient client(List<String> privateHosts, String server, String... listed) {
         String issuer = "https://zitadel.example.com";
         ZitadelHttp http = (request, timeout) -> {

@@ -285,14 +285,16 @@ class ZitadelMcpClient:
             raise ZitadelAuthError("server_refused")
         if self._auth.options.transport is None and transport is urllib_transport:
             return checked_transport(request, timeout)
+        addresses = [host]
         if not literal:
             try:
                 addresses = resolve_host(host)
             except OSError:
                 # A name that does not resolve is refused, not trusted.
                 raise ZitadelAuthError("server_refused") from None
-            if any(map(is_private_address, addresses)):
+            if not addresses or any(map(is_private_address, addresses)):
                 raise ZitadelAuthError("server_refused")
+        request.pinned_address = addresses[0]
         return transport(request, timeout)
 
     def _send(self, request: Request) -> Response:

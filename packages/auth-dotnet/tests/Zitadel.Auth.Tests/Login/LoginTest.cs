@@ -20,12 +20,13 @@ public class LoginTest
             var (issuer, tool) = Tool();
             using var browser = new HttpClient();
             var statuses = new List<int>();
+            Task? browsing = null;
             var tokens = await tool.LoginAsync(async address =>
             {
                 var query = Query.Parse(address.Query);
                 issuer.Nonce = query.Get("nonce");
                 // The browser answers while the tool waits.
-                _ = Task.Run(async () =>
+                browsing = Task.Run(async () =>
                 {
                     foreach (var state in new[] { "other", query.Get("state")! })
                     {
@@ -35,6 +36,7 @@ public class LoginTest
                 });
                 await Task.CompletedTask;
             }, cancellationToken: TestContext.Current.CancellationToken);
+            await browsing!;
             Assert.Equal([404, 200], statuses);
             Assert.NotNull(tokens.RefreshToken);
         }

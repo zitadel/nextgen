@@ -106,11 +106,9 @@ public sealed class ZitadelMcpClient
         try
         {
             if (_auth.Options.Http is null) return await _checked.SendAsync(request, cancellationToken).ConfigureAwait(false);
-            if (!literal)
-            {
-                var found = await Dns.GetHostAddressesAsync(host, cancellationToken).ConfigureAwait(false);
-                if (found.Any(a => ZitadelAddresses.IsPrivate(a.ToString()))) throw new ZitadelAuthException(ZitadelErrorCode.ServerRefused);
-            }
+            var found = literal ? [IPAddress.Parse(host)] : await Dns.GetHostAddressesAsync(host, cancellationToken).ConfigureAwait(false);
+            if (found.Length == 0 || found.Any(a => ZitadelAddresses.IsPrivate(a.ToString()))) throw new ZitadelAuthException(ZitadelErrorCode.ServerRefused);
+            request.Options.Set(ZitadelPinnedAddress.Option, found[0]);
             return await _auth.Services.Http.SendAsync(request, cancellationToken).ConfigureAwait(false);
         }
         catch (HttpRequestException error) when (error.InnerException is ZitadelAuthException refused)
