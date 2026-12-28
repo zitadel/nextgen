@@ -1,0 +1,27 @@
+---
+name: zitadel-auth-dotnet
+description: Add ZITADEL login, sessions, logout, route guards, API protection and MCP server protection to a .NET 10 or ASP.NET Core application with the Zitadel.Auth library. Use when writing C# that authenticates users or checks access tokens of ZITADEL.
+---
+
+# Zitadel auth for .NET
+
+## Rules
+
+- Read the signature in `src/` before you use a class. Public names start with `Zitadel`.
+- A transport of your own must not follow redirects and must have a time limit.
+- Never print tokens or secrets.
+- With more than one server, give a shared cache and locker, never the memory ones.
+- ZITADEL v4: add the project ID to `audiences`, and give the API a client secret, because access tokens are opaque.
+- Do not write your own token checks. Use a guard, a resource or the endpoint.
+- Logout is `POST`.
+
+## Where to read
+
+| Task | Page |
+| --- | --- |
+| Set up | [getting started](docs/getting-started.md) |
+| Login and logout | [login](docs/login.md), [logout](docs/logout.md), [sessions](docs/sessions.md) |
+| Protect pages | [guards](docs/guards.md) |
+| Protect an API | [API protection](docs/api-protection.md), [tokens](docs/tokens.md) |
+| Protect or call an MCP server | [MCP](docs/mcp.md) |
+| Test | [testing](docs/testing.md) |

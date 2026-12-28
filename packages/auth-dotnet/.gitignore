@@ -3,3 +3,4 @@ obj/
 TestResults/
 *.user
 test-output/
+.env
