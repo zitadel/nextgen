@@ -143,6 +143,14 @@ func TestRefusedRenewalKeepsTheCookie(t *testing.T) {
 			}
 		}
 	}
+	// Without a refresh token the login ends with its token.
+	last := login(w)
+	last.Tokens.RefreshToken = credential.ZitadelRefreshToken{}
+	cookies, _ = c.Save(t.Context(), last)
+	w.now = last.Tokens.ExpiresAt
+	if _, found, _, err := sessions.Fresh(request(cookies)); found || err != nil {
+		t.Fatal("an expired login without a refresh token", found, err)
+	}
 }
 
 func TestRefusedRenewalEndsAStoredSession(t *testing.T) {

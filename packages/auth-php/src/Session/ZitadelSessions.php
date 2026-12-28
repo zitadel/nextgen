@@ -116,6 +116,10 @@ final readonly class ZitadelSessions
         $now = $this->clock->now()->getTimestamp();
         $save = $now - $session->lastUsed >= self::SLIDE_AFTER_SECONDS;
         $tokens = $session->tokens;
+        // Nothing can renew it, so the login ends with its token.
+        if ($tokens->refreshToken === null && $tokens->expiresAt !== null && $tokens->expiresAt <= $now) {
+            return [null, []];
+        }
         if (
             $this->renewer !== null && $tokens->refreshToken !== null && $tokens->expiresAt !== null
             && $tokens->expiresAt - $now < self::RENEW_BEFORE_SECONDS

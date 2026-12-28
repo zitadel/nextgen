@@ -245,6 +245,18 @@ mod refused_renewal_keeps_the_cookie {
     }
 
     #[tokio::test]
+    async fn without_a_refresh_token_the_login_ends_with_its_token() {
+        let world = World::new();
+        let source = Arc::new(world.cookie_source());
+        let sessions = world.sessions(source.clone());
+        let mut last = login();
+        last.tokens.refresh_token = None;
+        let cookies = source.save(&last).await.unwrap();
+        world.clock.advance(Duration::from_secs(600));
+        assert!(sessions.open(&request(&cookies)).await.unwrap().is_none());
+    }
+
+    #[tokio::test]
     async fn an_outage_keeps_an_expired_session() {
         let opened = opened(900, 503).await.unwrap();
         assert_eq!(code(&opened), Some("server_unavailable"));

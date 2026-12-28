@@ -308,6 +308,10 @@ func (s *ZitadelSessions) Fresh(r *http.Request) (session ZitadelUserSession, fo
 	now := s.clock()
 	save := now.Sub(session.LastUsed) >= time.Minute && !session.LastUsed.IsZero()
 	tokens := session.Tokens
+	// Nothing can renew it, so the login ends with its token.
+	if tokens.RefreshToken.IsZero() && !tokens.ExpiresAt.IsZero() && !now.Before(tokens.ExpiresAt) {
+		return ZitadelUserSession{}, false, nil, nil
+	}
 	if s.renewer != nil && !tokens.RefreshToken.IsZero() && !tokens.ExpiresAt.IsZero() && tokens.ExpiresAt.Sub(now) < renewBefore {
 		renewed, renewErr := s.renewer.Renew(ctx, grant.ZitadelRefreshGrant{RefreshToken: tokens.RefreshToken})
 		switch {

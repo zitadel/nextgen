@@ -157,6 +157,15 @@ describe("RefusedRenewalKeepsTheCookie", () => {
     const { session } = await sessions.open(request(cookies));
     expect(() => session?.accessToken()).toThrow(code);
   });
+
+  it("ends a login without a refresh token with its token", async () => {
+    const { clock, sessions } = await openSessions();
+    const last = user(clock);
+    const cookies = await sessions.save(
+      last.with({ tokens: { ...last.tokens, expiresAt: clock.now(), refreshToken: undefined } }),
+    );
+    await expect(sessions.open(request(cookies))).resolves.toMatchObject({ session: undefined });
+  });
 });
 
 describe("SwitchTeam", () => {

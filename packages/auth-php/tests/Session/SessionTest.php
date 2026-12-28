@@ -82,6 +82,20 @@ final class SessionTest extends SessionTestCase
             $t->expectException(ZitadelTryAgainException::class);
             $session->accessToken();
         }];
+        yield 'without a refresh token the login ends with its token' => [static function (self $t): void {
+            $source = $t->cookieSource();
+            $sessions = $t->sessions($source);
+            $last = $t->session();
+            $cookies = $source->save($last->withTokens(new ZitadelTokenSet(
+                $last->tokens->accessToken,
+                $t->clock->now()->getTimestamp() + 10,
+                null,
+                null,
+                $last->tokens->scopes,
+            )));
+            $t->clock->advance(10);
+            self::assertSame([null, []], $sessions->fresh($t->request($cookies)));
+        }];
         yield 'the session ends later' => [static function (self $t): void {
             $source = $t->cookieSource();
             $sessions = $t->sessions($source);

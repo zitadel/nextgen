@@ -418,6 +418,11 @@ impl ZitadelSessions {
             return Ok((None, Vec::new()));
         };
         let now = self.services.unix_now();
+        // Nothing can renew it, so the login ends with its token.
+        let expires_at = session.tokens.expires_at;
+        if session.tokens.refresh_token.is_none() && expires_at != 0 && expires_at <= now {
+            return Ok((None, Vec::new()));
+        }
         let mut changed = now.saturating_sub(session.last_used) >= Self::TOUCH;
         if session.tokens.expires_at != 0
             && session.tokens.expires_at < now + Self::WINDOW

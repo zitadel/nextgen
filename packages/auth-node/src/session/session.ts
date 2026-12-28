@@ -435,7 +435,11 @@ export class ZitadelSessions {
       return this.#source.probe(request, options);
     }
     const session = await this.#source.load(request, options);
-    if (session === undefined) {
+    const { expiresAt, refreshToken } = session?.tokens ?? {};
+    // Nothing can renew it, so the login ends with its token.
+    const over =
+      refreshToken === undefined && expiresAt !== undefined && expiresAt <= this.#clock.now();
+    if (session === undefined || over) {
       return { session: undefined, cookies: [] };
     }
     if (this.#source instanceof ZitadelStoredSession && this.#renewable(session)) {
