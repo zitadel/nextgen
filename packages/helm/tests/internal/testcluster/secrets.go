@@ -19,11 +19,9 @@ func CreateTLSSecret(t *testing.T, k *k8s.KubectlOptions, name string, caCert, t
 	require.NoError(t, err, "failed to create k8s client")
 
 	secret := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      name,
-			Namespace: k.Namespace,
-		},
-		Type: corev1.SecretTypeTLS,
+		Name:      name,
+		Namespace: k.Namespace,
+		Type:      corev1.SecretTypeTLS,
 		Data: map[string][]byte{
 			"ca.crt":  caCert,
 			"tls.crt": tlsCert,
@@ -43,10 +41,8 @@ func CreateOpaqueSecret(t *testing.T, k *k8s.KubectlOptions, name string, data m
 	require.NoError(t, err, "failed to create k8s client")
 
 	secret := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      name,
-			Namespace: k.Namespace,
-		},
+		Name:       name,
+		Namespace:  k.Namespace,
 		Type:       corev1.SecretTypeOpaque,
 		StringData: data,
 	}

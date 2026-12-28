@@ -14,8 +14,6 @@ import (
 	v1beta2 "k8s.io/api/apps/v1beta2"
 	v13 "k8s.io/api/autoscaling/v1"
 	v2 "k8s.io/api/autoscaling/v2"
-	v2beta1 "k8s.io/api/autoscaling/v2beta1"
-	v2beta2 "k8s.io/api/autoscaling/v2beta2"
 	v14 "k8s.io/api/batch/v1"
 	v1beta12 "k8s.io/api/batch/v1beta1"
 	v15 "k8s.io/api/certificates/v1"
@@ -34,31 +32,61 @@ import (
 	v1beta18 "k8s.io/api/flowcontrol/v1beta1"
 	v1beta21 "k8s.io/api/flowcontrol/v1beta2"
 	v1beta3 "k8s.io/api/flowcontrol/v1beta3"
+	v1alpha13 "k8s.io/api/lifecycle/v1alpha1"
 	v111 "k8s.io/api/networking/v1"
 	v1beta19 "k8s.io/api/networking/v1beta1"
 	v112 "k8s.io/api/node/v1"
-	v1alpha13 "k8s.io/api/node/v1alpha1"
+	v1alpha14 "k8s.io/api/node/v1alpha1"
 	v1beta110 "k8s.io/api/node/v1beta1"
 	v113 "k8s.io/api/policy/v1"
 	v1beta111 "k8s.io/api/policy/v1beta1"
 	v114 "k8s.io/api/rbac/v1"
-	v1alpha14 "k8s.io/api/rbac/v1alpha1"
+	v1alpha15 "k8s.io/api/rbac/v1alpha1"
 	v1beta112 "k8s.io/api/rbac/v1beta1"
 	v115 "k8s.io/api/resource/v1"
 	v1alpha3 "k8s.io/api/resource/v1alpha3"
 	v1beta113 "k8s.io/api/resource/v1beta1"
 	v1beta22 "k8s.io/api/resource/v1beta2"
 	v116 "k8s.io/api/scheduling/v1"
-	v1alpha15 "k8s.io/api/scheduling/v1alpha1"
+	v1alpha31 "k8s.io/api/scheduling/v1alpha3"
 	v1beta114 "k8s.io/api/scheduling/v1beta1"
 	v117 "k8s.io/api/storage/v1"
 	v1alpha16 "k8s.io/api/storage/v1alpha1"
 	v1beta115 "k8s.io/api/storage/v1beta1"
+	v118 "k8s.io/api/storagemigration/v1"
 	v1beta116 "k8s.io/api/storagemigration/v1beta1"
 	errors "k8s.io/apimachinery/pkg/api/errors"
 	v11 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"testing"
 )
+
+// GetMutatingAdmissionPolicy fetches a MutatingAdmissionPolicy by name, failing the test on error.
+func (env *Env) GetMutatingAdmissionPolicy(t *testing.T, name string) *v1.MutatingAdmissionPolicy {
+	t.Helper()
+	obj, err := env.Client.AdmissionregistrationV1().MutatingAdmissionPolicies().Get(env.Ctx, name, v11.GetOptions{})
+	require.NoError(t, err, "failed to get MutatingAdmissionPolicy %s", name)
+	return obj
+}
+
+// GetMutatingAdmissionPolicyE fetches a MutatingAdmissionPolicy by name, returning the error for non-existence checks.
+func (env *Env) GetMutatingAdmissionPolicyE(t *testing.T, name string) (*v1.MutatingAdmissionPolicy, error) {
+	t.Helper()
+	return env.Client.AdmissionregistrationV1().MutatingAdmissionPolicies().Get(env.Ctx, name, v11.GetOptions{})
+}
+
+// GetMutatingAdmissionPolicyBinding fetches a MutatingAdmissionPolicyBinding by name, failing the test on error.
+func (env *Env) GetMutatingAdmissionPolicyBinding(t *testing.T, name string) *v1.MutatingAdmissionPolicyBinding {
+	t.Helper()
+	obj, err := env.Client.AdmissionregistrationV1().MutatingAdmissionPolicyBindings().Get(env.Ctx, name, v11.GetOptions{})
+	require.NoError(t, err, "failed to get MutatingAdmissionPolicyBinding %s", name)
+	return obj
+}
+
+// GetMutatingAdmissionPolicyBindingE fetches a MutatingAdmissionPolicyBinding by name, returning the error for non-existence checks.
+func (env *Env) GetMutatingAdmissionPolicyBindingE(t *testing.T, name string) (*v1.MutatingAdmissionPolicyBinding, error) {
+	t.Helper()
+	return env.Client.AdmissionregistrationV1().MutatingAdmissionPolicyBindings().Get(env.Ctx, name, v11.GetOptions{})
+}
 
 // GetMutatingWebhookConfiguration fetches a MutatingWebhookConfiguration by name, failing the test on error.
 func (env *Env) GetMutatingWebhookConfiguration(t *testing.T, name string) *v1.MutatingWebhookConfiguration {
@@ -172,6 +200,34 @@ func (env *Env) GetAdmissionregistrationV1alpha1ValidatingAdmissionPolicyBinding
 	return env.Client.AdmissionregistrationV1alpha1().ValidatingAdmissionPolicyBindings().Get(env.Ctx, name, v11.GetOptions{})
 }
 
+// GetAdmissionregistrationV1beta1MutatingAdmissionPolicy fetches a AdmissionregistrationV1beta1MutatingAdmissionPolicy by name, failing the test on error.
+func (env *Env) GetAdmissionregistrationV1beta1MutatingAdmissionPolicy(t *testing.T, name string) *v1beta1.MutatingAdmissionPolicy {
+	t.Helper()
+	obj, err := env.Client.AdmissionregistrationV1beta1().MutatingAdmissionPolicies().Get(env.Ctx, name, v11.GetOptions{})
+	require.NoError(t, err, "failed to get AdmissionregistrationV1beta1MutatingAdmissionPolicy %s", name)
+	return obj
+}
+
+// GetAdmissionregistrationV1beta1MutatingAdmissionPolicyE fetches a AdmissionregistrationV1beta1MutatingAdmissionPolicy by name, returning the error for non-existence checks.
+func (env *Env) GetAdmissionregistrationV1beta1MutatingAdmissionPolicyE(t *testing.T, name string) (*v1beta1.MutatingAdmissionPolicy, error) {
+	t.Helper()
+	return env.Client.AdmissionregistrationV1beta1().MutatingAdmissionPolicies().Get(env.Ctx, name, v11.GetOptions{})
+}
+
+// GetAdmissionregistrationV1beta1MutatingAdmissionPolicyBinding fetches a AdmissionregistrationV1beta1MutatingAdmissionPolicyBinding by name, failing the test on error.
+func (env *Env) GetAdmissionregistrationV1beta1MutatingAdmissionPolicyBinding(t *testing.T, name string) *v1beta1.MutatingAdmissionPolicyBinding {
+	t.Helper()
+	obj, err := env.Client.AdmissionregistrationV1beta1().MutatingAdmissionPolicyBindings().Get(env.Ctx, name, v11.GetOptions{})
+	require.NoError(t, err, "failed to get AdmissionregistrationV1beta1MutatingAdmissionPolicyBinding %s", name)
+	return obj
+}
+
+// GetAdmissionregistrationV1beta1MutatingAdmissionPolicyBindingE fetches a AdmissionregistrationV1beta1MutatingAdmissionPolicyBinding by name, returning the error for non-existence checks.
+func (env *Env) GetAdmissionregistrationV1beta1MutatingAdmissionPolicyBindingE(t *testing.T, name string) (*v1beta1.MutatingAdmissionPolicyBinding, error) {
+	t.Helper()
+	return env.Client.AdmissionregistrationV1beta1().MutatingAdmissionPolicyBindings().Get(env.Ctx, name, v11.GetOptions{})
+}
+
 // GetAdmissionregistrationV1beta1MutatingWebhookConfiguration fetches a AdmissionregistrationV1beta1MutatingWebhookConfiguration by name, failing the test on error.
 func (env *Env) GetAdmissionregistrationV1beta1MutatingWebhookConfiguration(t *testing.T, name string) *v1beta1.MutatingWebhookConfiguration {
 	t.Helper()
@@ -226,34 +282,6 @@ func (env *Env) GetAdmissionregistrationV1beta1ValidatingWebhookConfiguration(t 
 func (env *Env) GetAdmissionregistrationV1beta1ValidatingWebhookConfigurationE(t *testing.T, name string) (*v1beta1.ValidatingWebhookConfiguration, error) {
 	t.Helper()
 	return env.Client.AdmissionregistrationV1beta1().ValidatingWebhookConfigurations().Get(env.Ctx, name, v11.GetOptions{})
-}
-
-// GetMutatingAdmissionPolicy fetches a MutatingAdmissionPolicy by name, failing the test on error.
-func (env *Env) GetMutatingAdmissionPolicy(t *testing.T, name string) *v1beta1.MutatingAdmissionPolicy {
-	t.Helper()
-	obj, err := env.Client.AdmissionregistrationV1beta1().MutatingAdmissionPolicies().Get(env.Ctx, name, v11.GetOptions{})
-	require.NoError(t, err, "failed to get MutatingAdmissionPolicy %s", name)
-	return obj
-}
-
-// GetMutatingAdmissionPolicyE fetches a MutatingAdmissionPolicy by name, returning the error for non-existence checks.
-func (env *Env) GetMutatingAdmissionPolicyE(t *testing.T, name string) (*v1beta1.MutatingAdmissionPolicy, error) {
-	t.Helper()
-	return env.Client.AdmissionregistrationV1beta1().MutatingAdmissionPolicies().Get(env.Ctx, name, v11.GetOptions{})
-}
-
-// GetMutatingAdmissionPolicyBinding fetches a MutatingAdmissionPolicyBinding by name, failing the test on error.
-func (env *Env) GetMutatingAdmissionPolicyBinding(t *testing.T, name string) *v1beta1.MutatingAdmissionPolicyBinding {
-	t.Helper()
-	obj, err := env.Client.AdmissionregistrationV1beta1().MutatingAdmissionPolicyBindings().Get(env.Ctx, name, v11.GetOptions{})
-	require.NoError(t, err, "failed to get MutatingAdmissionPolicyBinding %s", name)
-	return obj
-}
-
-// GetMutatingAdmissionPolicyBindingE fetches a MutatingAdmissionPolicyBinding by name, returning the error for non-existence checks.
-func (env *Env) GetMutatingAdmissionPolicyBindingE(t *testing.T, name string) (*v1beta1.MutatingAdmissionPolicyBinding, error) {
-	t.Helper()
-	return env.Client.AdmissionregistrationV1beta1().MutatingAdmissionPolicyBindings().Get(env.Ctx, name, v11.GetOptions{})
 }
 
 // GetControllerRevision fetches a ControllerRevision by name, failing the test on error.
@@ -466,34 +494,6 @@ func (env *Env) GetHorizontalPodAutoscalerE(t *testing.T, name string) (*v2.Hori
 	return env.Client.AutoscalingV2().HorizontalPodAutoscalers(env.Kube.Namespace).Get(env.Ctx, name, v11.GetOptions{})
 }
 
-// GetAutoscalingV2beta1HorizontalPodAutoscaler fetches a AutoscalingV2beta1HorizontalPodAutoscaler by name, failing the test on error.
-func (env *Env) GetAutoscalingV2beta1HorizontalPodAutoscaler(t *testing.T, name string) *v2beta1.HorizontalPodAutoscaler {
-	t.Helper()
-	obj, err := env.Client.AutoscalingV2beta1().HorizontalPodAutoscalers(env.Kube.Namespace).Get(env.Ctx, name, v11.GetOptions{})
-	require.NoError(t, err, "failed to get AutoscalingV2beta1HorizontalPodAutoscaler %s", name)
-	return obj
-}
-
-// GetAutoscalingV2beta1HorizontalPodAutoscalerE fetches a AutoscalingV2beta1HorizontalPodAutoscaler by name, returning the error for non-existence checks.
-func (env *Env) GetAutoscalingV2beta1HorizontalPodAutoscalerE(t *testing.T, name string) (*v2beta1.HorizontalPodAutoscaler, error) {
-	t.Helper()
-	return env.Client.AutoscalingV2beta1().HorizontalPodAutoscalers(env.Kube.Namespace).Get(env.Ctx, name, v11.GetOptions{})
-}
-
-// GetAutoscalingV2beta2HorizontalPodAutoscaler fetches a AutoscalingV2beta2HorizontalPodAutoscaler by name, failing the test on error.
-func (env *Env) GetAutoscalingV2beta2HorizontalPodAutoscaler(t *testing.T, name string) *v2beta2.HorizontalPodAutoscaler {
-	t.Helper()
-	obj, err := env.Client.AutoscalingV2beta2().HorizontalPodAutoscalers(env.Kube.Namespace).Get(env.Ctx, name, v11.GetOptions{})
-	require.NoError(t, err, "failed to get AutoscalingV2beta2HorizontalPodAutoscaler %s", name)
-	return obj
-}
-
-// GetAutoscalingV2beta2HorizontalPodAutoscalerE fetches a AutoscalingV2beta2HorizontalPodAutoscaler by name, returning the error for non-existence checks.
-func (env *Env) GetAutoscalingV2beta2HorizontalPodAutoscalerE(t *testing.T, name string) (*v2beta2.HorizontalPodAutoscaler, error) {
-	t.Helper()
-	return env.Client.AutoscalingV2beta2().HorizontalPodAutoscalers(env.Kube.Namespace).Get(env.Ctx, name, v11.GetOptions{})
-}
-
 // GetCronJob fetches a CronJob by name, failing the test on error.
 func (env *Env) GetCronJob(t *testing.T, name string) *v14.CronJob {
 	t.Helper()
@@ -550,6 +550,34 @@ func (env *Env) GetCertificateSigningRequestE(t *testing.T, name string) (*v15.C
 	return env.Client.CertificatesV1().CertificateSigningRequests().Get(env.Ctx, name, v11.GetOptions{})
 }
 
+// GetClusterTrustBundle fetches a ClusterTrustBundle by name, failing the test on error.
+func (env *Env) GetClusterTrustBundle(t *testing.T, name string) *v15.ClusterTrustBundle {
+	t.Helper()
+	obj, err := env.Client.CertificatesV1().ClusterTrustBundles().Get(env.Ctx, name, v11.GetOptions{})
+	require.NoError(t, err, "failed to get ClusterTrustBundle %s", name)
+	return obj
+}
+
+// GetClusterTrustBundleE fetches a ClusterTrustBundle by name, returning the error for non-existence checks.
+func (env *Env) GetClusterTrustBundleE(t *testing.T, name string) (*v15.ClusterTrustBundle, error) {
+	t.Helper()
+	return env.Client.CertificatesV1().ClusterTrustBundles().Get(env.Ctx, name, v11.GetOptions{})
+}
+
+// GetPodCertificateRequest fetches a PodCertificateRequest by name, failing the test on error.
+func (env *Env) GetPodCertificateRequest(t *testing.T, name string) *v15.PodCertificateRequest {
+	t.Helper()
+	obj, err := env.Client.CertificatesV1().PodCertificateRequests(env.Kube.Namespace).Get(env.Ctx, name, v11.GetOptions{})
+	require.NoError(t, err, "failed to get PodCertificateRequest %s", name)
+	return obj
+}
+
+// GetPodCertificateRequestE fetches a PodCertificateRequest by name, returning the error for non-existence checks.
+func (env *Env) GetPodCertificateRequestE(t *testing.T, name string) (*v15.PodCertificateRequest, error) {
+	t.Helper()
+	return env.Client.CertificatesV1().PodCertificateRequests(env.Kube.Namespace).Get(env.Ctx, name, v11.GetOptions{})
+}
+
 // GetCertificatesV1alpha1ClusterTrustBundle fetches a CertificatesV1alpha1ClusterTrustBundle by name, failing the test on error.
 func (env *Env) GetCertificatesV1alpha1ClusterTrustBundle(t *testing.T, name string) *v1alpha11.ClusterTrustBundle {
 	t.Helper()
@@ -578,30 +606,30 @@ func (env *Env) GetCertificatesV1beta1CertificateSigningRequestE(t *testing.T, n
 	return env.Client.CertificatesV1beta1().CertificateSigningRequests().Get(env.Ctx, name, v11.GetOptions{})
 }
 
-// GetClusterTrustBundle fetches a ClusterTrustBundle by name, failing the test on error.
-func (env *Env) GetClusterTrustBundle(t *testing.T, name string) *v1beta13.ClusterTrustBundle {
+// GetCertificatesV1beta1ClusterTrustBundle fetches a CertificatesV1beta1ClusterTrustBundle by name, failing the test on error.
+func (env *Env) GetCertificatesV1beta1ClusterTrustBundle(t *testing.T, name string) *v1beta13.ClusterTrustBundle {
 	t.Helper()
 	obj, err := env.Client.CertificatesV1beta1().ClusterTrustBundles().Get(env.Ctx, name, v11.GetOptions{})
-	require.NoError(t, err, "failed to get ClusterTrustBundle %s", name)
+	require.NoError(t, err, "failed to get CertificatesV1beta1ClusterTrustBundle %s", name)
 	return obj
 }
 
-// GetClusterTrustBundleE fetches a ClusterTrustBundle by name, returning the error for non-existence checks.
-func (env *Env) GetClusterTrustBundleE(t *testing.T, name string) (*v1beta13.ClusterTrustBundle, error) {
+// GetCertificatesV1beta1ClusterTrustBundleE fetches a CertificatesV1beta1ClusterTrustBundle by name, returning the error for non-existence checks.
+func (env *Env) GetCertificatesV1beta1ClusterTrustBundleE(t *testing.T, name string) (*v1beta13.ClusterTrustBundle, error) {
 	t.Helper()
 	return env.Client.CertificatesV1beta1().ClusterTrustBundles().Get(env.Ctx, name, v11.GetOptions{})
 }
 
-// GetPodCertificateRequest fetches a PodCertificateRequest by name, failing the test on error.
-func (env *Env) GetPodCertificateRequest(t *testing.T, name string) *v1beta13.PodCertificateRequest {
+// GetCertificatesV1beta1PodCertificateRequest fetches a CertificatesV1beta1PodCertificateRequest by name, failing the test on error.
+func (env *Env) GetCertificatesV1beta1PodCertificateRequest(t *testing.T, name string) *v1beta13.PodCertificateRequest {
 	t.Helper()
 	obj, err := env.Client.CertificatesV1beta1().PodCertificateRequests(env.Kube.Namespace).Get(env.Ctx, name, v11.GetOptions{})
-	require.NoError(t, err, "failed to get PodCertificateRequest %s", name)
+	require.NoError(t, err, "failed to get CertificatesV1beta1PodCertificateRequest %s", name)
 	return obj
 }
 
-// GetPodCertificateRequestE fetches a PodCertificateRequest by name, returning the error for non-existence checks.
-func (env *Env) GetPodCertificateRequestE(t *testing.T, name string) (*v1beta13.PodCertificateRequest, error) {
+// GetCertificatesV1beta1PodCertificateRequestE fetches a CertificatesV1beta1PodCertificateRequest by name, returning the error for non-existence checks.
+func (env *Env) GetCertificatesV1beta1PodCertificateRequestE(t *testing.T, name string) (*v1beta13.PodCertificateRequest, error) {
 	t.Helper()
 	return env.Client.CertificatesV1beta1().PodCertificateRequests(env.Kube.Namespace).Get(env.Ctx, name, v11.GetOptions{})
 }
@@ -1138,6 +1166,34 @@ func (env *Env) GetStorageVersionE(t *testing.T, name string) (*v1alpha12.Storag
 	return env.Client.InternalV1alpha1().StorageVersions().Get(env.Ctx, name, v11.GetOptions{})
 }
 
+// GetEviction fetches a Eviction by name, failing the test on error.
+func (env *Env) GetEviction(t *testing.T, name string) *v1alpha13.Eviction {
+	t.Helper()
+	obj, err := env.Client.LifecycleV1alpha1().Evictions(env.Kube.Namespace).Get(env.Ctx, name, v11.GetOptions{})
+	require.NoError(t, err, "failed to get Eviction %s", name)
+	return obj
+}
+
+// GetEvictionE fetches a Eviction by name, returning the error for non-existence checks.
+func (env *Env) GetEvictionE(t *testing.T, name string) (*v1alpha13.Eviction, error) {
+	t.Helper()
+	return env.Client.LifecycleV1alpha1().Evictions(env.Kube.Namespace).Get(env.Ctx, name, v11.GetOptions{})
+}
+
+// GetEvictionRequest fetches a EvictionRequest by name, failing the test on error.
+func (env *Env) GetEvictionRequest(t *testing.T, name string) *v1alpha13.EvictionRequest {
+	t.Helper()
+	obj, err := env.Client.LifecycleV1alpha1().EvictionRequests(env.Kube.Namespace).Get(env.Ctx, name, v11.GetOptions{})
+	require.NoError(t, err, "failed to get EvictionRequest %s", name)
+	return obj
+}
+
+// GetEvictionRequestE fetches a EvictionRequest by name, returning the error for non-existence checks.
+func (env *Env) GetEvictionRequestE(t *testing.T, name string) (*v1alpha13.EvictionRequest, error) {
+	t.Helper()
+	return env.Client.LifecycleV1alpha1().EvictionRequests(env.Kube.Namespace).Get(env.Ctx, name, v11.GetOptions{})
+}
+
 // GetIPAddress fetches a IPAddress by name, failing the test on error.
 func (env *Env) GetIPAddress(t *testing.T, name string) *v111.IPAddress {
 	t.Helper()
@@ -1279,7 +1335,7 @@ func (env *Env) GetRuntimeClassE(t *testing.T, name string) (*v112.RuntimeClass,
 }
 
 // GetNodeV1alpha1RuntimeClass fetches a NodeV1alpha1RuntimeClass by name, failing the test on error.
-func (env *Env) GetNodeV1alpha1RuntimeClass(t *testing.T, name string) *v1alpha13.RuntimeClass {
+func (env *Env) GetNodeV1alpha1RuntimeClass(t *testing.T, name string) *v1alpha14.RuntimeClass {
 	t.Helper()
 	obj, err := env.Client.NodeV1alpha1().RuntimeClasses().Get(env.Ctx, name, v11.GetOptions{})
 	require.NoError(t, err, "failed to get NodeV1alpha1RuntimeClass %s", name)
@@ -1287,7 +1343,7 @@ func (env *Env) GetNodeV1alpha1RuntimeClass(t *testing.T, name string) *v1alpha1
 }
 
 // GetNodeV1alpha1RuntimeClassE fetches a NodeV1alpha1RuntimeClass by name, returning the error for non-existence checks.
-func (env *Env) GetNodeV1alpha1RuntimeClassE(t *testing.T, name string) (*v1alpha13.RuntimeClass, error) {
+func (env *Env) GetNodeV1alpha1RuntimeClassE(t *testing.T, name string) (*v1alpha14.RuntimeClass, error) {
 	t.Helper()
 	return env.Client.NodeV1alpha1().RuntimeClasses().Get(env.Ctx, name, v11.GetOptions{})
 }
@@ -1391,7 +1447,7 @@ func (env *Env) GetRoleBindingE(t *testing.T, name string) (*v114.RoleBinding, e
 }
 
 // GetRbacV1alpha1ClusterRole fetches a RbacV1alpha1ClusterRole by name, failing the test on error.
-func (env *Env) GetRbacV1alpha1ClusterRole(t *testing.T, name string) *v1alpha14.ClusterRole {
+func (env *Env) GetRbacV1alpha1ClusterRole(t *testing.T, name string) *v1alpha15.ClusterRole {
 	t.Helper()
 	obj, err := env.Client.RbacV1alpha1().ClusterRoles().Get(env.Ctx, name, v11.GetOptions{})
 	require.NoError(t, err, "failed to get RbacV1alpha1ClusterRole %s", name)
@@ -1399,13 +1455,13 @@ func (env *Env) GetRbacV1alpha1ClusterRole(t *testing.T, name string) *v1alpha14
 }
 
 // GetRbacV1alpha1ClusterRoleE fetches a RbacV1alpha1ClusterRole by name, returning the error for non-existence checks.
-func (env *Env) GetRbacV1alpha1ClusterRoleE(t *testing.T, name string) (*v1alpha14.ClusterRole, error) {
+func (env *Env) GetRbacV1alpha1ClusterRoleE(t *testing.T, name string) (*v1alpha15.ClusterRole, error) {
 	t.Helper()
 	return env.Client.RbacV1alpha1().ClusterRoles().Get(env.Ctx, name, v11.GetOptions{})
 }
 
 // GetRbacV1alpha1ClusterRoleBinding fetches a RbacV1alpha1ClusterRoleBinding by name, failing the test on error.
-func (env *Env) GetRbacV1alpha1ClusterRoleBinding(t *testing.T, name string) *v1alpha14.ClusterRoleBinding {
+func (env *Env) GetRbacV1alpha1ClusterRoleBinding(t *testing.T, name string) *v1alpha15.ClusterRoleBinding {
 	t.Helper()
 	obj, err := env.Client.RbacV1alpha1().ClusterRoleBindings().Get(env.Ctx, name, v11.GetOptions{})
 	require.NoError(t, err, "failed to get RbacV1alpha1ClusterRoleBinding %s", name)
@@ -1413,13 +1469,13 @@ func (env *Env) GetRbacV1alpha1ClusterRoleBinding(t *testing.T, name string) *v1
 }
 
 // GetRbacV1alpha1ClusterRoleBindingE fetches a RbacV1alpha1ClusterRoleBinding by name, returning the error for non-existence checks.
-func (env *Env) GetRbacV1alpha1ClusterRoleBindingE(t *testing.T, name string) (*v1alpha14.ClusterRoleBinding, error) {
+func (env *Env) GetRbacV1alpha1ClusterRoleBindingE(t *testing.T, name string) (*v1alpha15.ClusterRoleBinding, error) {
 	t.Helper()
 	return env.Client.RbacV1alpha1().ClusterRoleBindings().Get(env.Ctx, name, v11.GetOptions{})
 }
 
 // GetRbacV1alpha1Role fetches a RbacV1alpha1Role by name, failing the test on error.
-func (env *Env) GetRbacV1alpha1Role(t *testing.T, name string) *v1alpha14.Role {
+func (env *Env) GetRbacV1alpha1Role(t *testing.T, name string) *v1alpha15.Role {
 	t.Helper()
 	obj, err := env.Client.RbacV1alpha1().Roles(env.Kube.Namespace).Get(env.Ctx, name, v11.GetOptions{})
 	require.NoError(t, err, "failed to get RbacV1alpha1Role %s", name)
@@ -1427,13 +1483,13 @@ func (env *Env) GetRbacV1alpha1Role(t *testing.T, name string) *v1alpha14.Role {
 }
 
 // GetRbacV1alpha1RoleE fetches a RbacV1alpha1Role by name, returning the error for non-existence checks.
-func (env *Env) GetRbacV1alpha1RoleE(t *testing.T, name string) (*v1alpha14.Role, error) {
+func (env *Env) GetRbacV1alpha1RoleE(t *testing.T, name string) (*v1alpha15.Role, error) {
 	t.Helper()
 	return env.Client.RbacV1alpha1().Roles(env.Kube.Namespace).Get(env.Ctx, name, v11.GetOptions{})
 }
 
 // GetRbacV1alpha1RoleBinding fetches a RbacV1alpha1RoleBinding by name, failing the test on error.
-func (env *Env) GetRbacV1alpha1RoleBinding(t *testing.T, name string) *v1alpha14.RoleBinding {
+func (env *Env) GetRbacV1alpha1RoleBinding(t *testing.T, name string) *v1alpha15.RoleBinding {
 	t.Helper()
 	obj, err := env.Client.RbacV1alpha1().RoleBindings(env.Kube.Namespace).Get(env.Ctx, name, v11.GetOptions{})
 	require.NoError(t, err, "failed to get RbacV1alpha1RoleBinding %s", name)
@@ -1441,7 +1497,7 @@ func (env *Env) GetRbacV1alpha1RoleBinding(t *testing.T, name string) *v1alpha14
 }
 
 // GetRbacV1alpha1RoleBindingE fetches a RbacV1alpha1RoleBinding by name, returning the error for non-existence checks.
-func (env *Env) GetRbacV1alpha1RoleBindingE(t *testing.T, name string) (*v1alpha14.RoleBinding, error) {
+func (env *Env) GetRbacV1alpha1RoleBindingE(t *testing.T, name string) (*v1alpha15.RoleBinding, error) {
 	t.Helper()
 	return env.Client.RbacV1alpha1().RoleBindings(env.Kube.Namespace).Get(env.Ctx, name, v11.GetOptions{})
 }
@@ -1516,6 +1572,20 @@ func (env *Env) GetDeviceClassE(t *testing.T, name string) (*v115.DeviceClass, e
 	return env.Client.ResourceV1().DeviceClasses().Get(env.Ctx, name, v11.GetOptions{})
 }
 
+// GetDeviceTaintRule fetches a DeviceTaintRule by name, failing the test on error.
+func (env *Env) GetDeviceTaintRule(t *testing.T, name string) *v115.DeviceTaintRule {
+	t.Helper()
+	obj, err := env.Client.ResourceV1().DeviceTaintRules().Get(env.Ctx, name, v11.GetOptions{})
+	require.NoError(t, err, "failed to get DeviceTaintRule %s", name)
+	return obj
+}
+
+// GetDeviceTaintRuleE fetches a DeviceTaintRule by name, returning the error for non-existence checks.
+func (env *Env) GetDeviceTaintRuleE(t *testing.T, name string) (*v115.DeviceTaintRule, error) {
+	t.Helper()
+	return env.Client.ResourceV1().DeviceTaintRules().Get(env.Ctx, name, v11.GetOptions{})
+}
+
 // GetResourceClaim fetches a ResourceClaim by name, failing the test on error.
 func (env *Env) GetResourceClaim(t *testing.T, name string) *v115.ResourceClaim {
 	t.Helper()
@@ -1558,16 +1628,30 @@ func (env *Env) GetResourceSliceE(t *testing.T, name string) (*v115.ResourceSlic
 	return env.Client.ResourceV1().ResourceSlices().Get(env.Ctx, name, v11.GetOptions{})
 }
 
-// GetDeviceTaintRule fetches a DeviceTaintRule by name, failing the test on error.
-func (env *Env) GetDeviceTaintRule(t *testing.T, name string) *v1alpha3.DeviceTaintRule {
+// GetResourcePoolStatusRequest fetches a ResourcePoolStatusRequest by name, failing the test on error.
+func (env *Env) GetResourcePoolStatusRequest(t *testing.T, name string) *v1alpha3.ResourcePoolStatusRequest {
 	t.Helper()
-	obj, err := env.Client.ResourceV1alpha3().DeviceTaintRules().Get(env.Ctx, name, v11.GetOptions{})
-	require.NoError(t, err, "failed to get DeviceTaintRule %s", name)
+	obj, err := env.Client.ResourceV1alpha3().ResourcePoolStatusRequests().Get(env.Ctx, name, v11.GetOptions{})
+	require.NoError(t, err, "failed to get ResourcePoolStatusRequest %s", name)
 	return obj
 }
 
-// GetDeviceTaintRuleE fetches a DeviceTaintRule by name, returning the error for non-existence checks.
-func (env *Env) GetDeviceTaintRuleE(t *testing.T, name string) (*v1alpha3.DeviceTaintRule, error) {
+// GetResourcePoolStatusRequestE fetches a ResourcePoolStatusRequest by name, returning the error for non-existence checks.
+func (env *Env) GetResourcePoolStatusRequestE(t *testing.T, name string) (*v1alpha3.ResourcePoolStatusRequest, error) {
+	t.Helper()
+	return env.Client.ResourceV1alpha3().ResourcePoolStatusRequests().Get(env.Ctx, name, v11.GetOptions{})
+}
+
+// GetResourceV1alpha3DeviceTaintRule fetches a ResourceV1alpha3DeviceTaintRule by name, failing the test on error.
+func (env *Env) GetResourceV1alpha3DeviceTaintRule(t *testing.T, name string) *v1alpha3.DeviceTaintRule {
+	t.Helper()
+	obj, err := env.Client.ResourceV1alpha3().DeviceTaintRules().Get(env.Ctx, name, v11.GetOptions{})
+	require.NoError(t, err, "failed to get ResourceV1alpha3DeviceTaintRule %s", name)
+	return obj
+}
+
+// GetResourceV1alpha3DeviceTaintRuleE fetches a ResourceV1alpha3DeviceTaintRule by name, returning the error for non-existence checks.
+func (env *Env) GetResourceV1alpha3DeviceTaintRuleE(t *testing.T, name string) (*v1alpha3.DeviceTaintRule, error) {
 	t.Helper()
 	return env.Client.ResourceV1alpha3().DeviceTaintRules().Get(env.Ctx, name, v11.GetOptions{})
 }
@@ -1642,6 +1726,20 @@ func (env *Env) GetResourceV1beta2DeviceClassE(t *testing.T, name string) (*v1be
 	return env.Client.ResourceV1beta2().DeviceClasses().Get(env.Ctx, name, v11.GetOptions{})
 }
 
+// GetResourceV1beta2DeviceTaintRule fetches a ResourceV1beta2DeviceTaintRule by name, failing the test on error.
+func (env *Env) GetResourceV1beta2DeviceTaintRule(t *testing.T, name string) *v1beta22.DeviceTaintRule {
+	t.Helper()
+	obj, err := env.Client.ResourceV1beta2().DeviceTaintRules().Get(env.Ctx, name, v11.GetOptions{})
+	require.NoError(t, err, "failed to get ResourceV1beta2DeviceTaintRule %s", name)
+	return obj
+}
+
+// GetResourceV1beta2DeviceTaintRuleE fetches a ResourceV1beta2DeviceTaintRule by name, returning the error for non-existence checks.
+func (env *Env) GetResourceV1beta2DeviceTaintRuleE(t *testing.T, name string) (*v1beta22.DeviceTaintRule, error) {
+	t.Helper()
+	return env.Client.ResourceV1beta2().DeviceTaintRules().Get(env.Ctx, name, v11.GetOptions{})
+}
+
 // GetResourceV1beta2ResourceClaim fetches a ResourceV1beta2ResourceClaim by name, failing the test on error.
 func (env *Env) GetResourceV1beta2ResourceClaim(t *testing.T, name string) *v1beta22.ResourceClaim {
 	t.Helper()
@@ -1698,32 +1796,74 @@ func (env *Env) GetPriorityClassE(t *testing.T, name string) (*v116.PriorityClas
 	return env.Client.SchedulingV1().PriorityClasses().Get(env.Ctx, name, v11.GetOptions{})
 }
 
-// GetSchedulingV1alpha1PriorityClass fetches a SchedulingV1alpha1PriorityClass by name, failing the test on error.
-func (env *Env) GetSchedulingV1alpha1PriorityClass(t *testing.T, name string) *v1alpha15.PriorityClass {
+// GetSchedulingV1alpha3CompositePodGroup fetches a SchedulingV1alpha3CompositePodGroup by name, failing the test on error.
+func (env *Env) GetSchedulingV1alpha3CompositePodGroup(t *testing.T, name string) *v1alpha31.CompositePodGroup {
 	t.Helper()
-	obj, err := env.Client.SchedulingV1alpha1().PriorityClasses().Get(env.Ctx, name, v11.GetOptions{})
-	require.NoError(t, err, "failed to get SchedulingV1alpha1PriorityClass %s", name)
+	obj, err := env.Client.SchedulingV1alpha3().CompositePodGroups(env.Kube.Namespace).Get(env.Ctx, name, v11.GetOptions{})
+	require.NoError(t, err, "failed to get SchedulingV1alpha3CompositePodGroup %s", name)
 	return obj
 }
 
-// GetSchedulingV1alpha1PriorityClassE fetches a SchedulingV1alpha1PriorityClass by name, returning the error for non-existence checks.
-func (env *Env) GetSchedulingV1alpha1PriorityClassE(t *testing.T, name string) (*v1alpha15.PriorityClass, error) {
+// GetSchedulingV1alpha3CompositePodGroupE fetches a SchedulingV1alpha3CompositePodGroup by name, returning the error for non-existence checks.
+func (env *Env) GetSchedulingV1alpha3CompositePodGroupE(t *testing.T, name string) (*v1alpha31.CompositePodGroup, error) {
 	t.Helper()
-	return env.Client.SchedulingV1alpha1().PriorityClasses().Get(env.Ctx, name, v11.GetOptions{})
+	return env.Client.SchedulingV1alpha3().CompositePodGroups(env.Kube.Namespace).Get(env.Ctx, name, v11.GetOptions{})
 }
 
-// GetWorkload fetches a Workload by name, failing the test on error.
-func (env *Env) GetWorkload(t *testing.T, name string) *v1alpha15.Workload {
+// GetSchedulingV1alpha3PodGroup fetches a SchedulingV1alpha3PodGroup by name, failing the test on error.
+func (env *Env) GetSchedulingV1alpha3PodGroup(t *testing.T, name string) *v1alpha31.PodGroup {
 	t.Helper()
-	obj, err := env.Client.SchedulingV1alpha1().Workloads(env.Kube.Namespace).Get(env.Ctx, name, v11.GetOptions{})
-	require.NoError(t, err, "failed to get Workload %s", name)
+	obj, err := env.Client.SchedulingV1alpha3().PodGroups(env.Kube.Namespace).Get(env.Ctx, name, v11.GetOptions{})
+	require.NoError(t, err, "failed to get SchedulingV1alpha3PodGroup %s", name)
 	return obj
 }
 
-// GetWorkloadE fetches a Workload by name, returning the error for non-existence checks.
-func (env *Env) GetWorkloadE(t *testing.T, name string) (*v1alpha15.Workload, error) {
+// GetSchedulingV1alpha3PodGroupE fetches a SchedulingV1alpha3PodGroup by name, returning the error for non-existence checks.
+func (env *Env) GetSchedulingV1alpha3PodGroupE(t *testing.T, name string) (*v1alpha31.PodGroup, error) {
 	t.Helper()
-	return env.Client.SchedulingV1alpha1().Workloads(env.Kube.Namespace).Get(env.Ctx, name, v11.GetOptions{})
+	return env.Client.SchedulingV1alpha3().PodGroups(env.Kube.Namespace).Get(env.Ctx, name, v11.GetOptions{})
+}
+
+// GetSchedulingV1alpha3Workload fetches a SchedulingV1alpha3Workload by name, failing the test on error.
+func (env *Env) GetSchedulingV1alpha3Workload(t *testing.T, name string) *v1alpha31.Workload {
+	t.Helper()
+	obj, err := env.Client.SchedulingV1alpha3().Workloads(env.Kube.Namespace).Get(env.Ctx, name, v11.GetOptions{})
+	require.NoError(t, err, "failed to get SchedulingV1alpha3Workload %s", name)
+	return obj
+}
+
+// GetSchedulingV1alpha3WorkloadE fetches a SchedulingV1alpha3Workload by name, returning the error for non-existence checks.
+func (env *Env) GetSchedulingV1alpha3WorkloadE(t *testing.T, name string) (*v1alpha31.Workload, error) {
+	t.Helper()
+	return env.Client.SchedulingV1alpha3().Workloads(env.Kube.Namespace).Get(env.Ctx, name, v11.GetOptions{})
+}
+
+// GetCompositePodGroup fetches a CompositePodGroup by name, failing the test on error.
+func (env *Env) GetCompositePodGroup(t *testing.T, name string) *v1beta114.CompositePodGroup {
+	t.Helper()
+	obj, err := env.Client.SchedulingV1beta1().CompositePodGroups(env.Kube.Namespace).Get(env.Ctx, name, v11.GetOptions{})
+	require.NoError(t, err, "failed to get CompositePodGroup %s", name)
+	return obj
+}
+
+// GetCompositePodGroupE fetches a CompositePodGroup by name, returning the error for non-existence checks.
+func (env *Env) GetCompositePodGroupE(t *testing.T, name string) (*v1beta114.CompositePodGroup, error) {
+	t.Helper()
+	return env.Client.SchedulingV1beta1().CompositePodGroups(env.Kube.Namespace).Get(env.Ctx, name, v11.GetOptions{})
+}
+
+// GetPodGroup fetches a PodGroup by name, failing the test on error.
+func (env *Env) GetPodGroup(t *testing.T, name string) *v1beta114.PodGroup {
+	t.Helper()
+	obj, err := env.Client.SchedulingV1beta1().PodGroups(env.Kube.Namespace).Get(env.Ctx, name, v11.GetOptions{})
+	require.NoError(t, err, "failed to get PodGroup %s", name)
+	return obj
+}
+
+// GetPodGroupE fetches a PodGroup by name, returning the error for non-existence checks.
+func (env *Env) GetPodGroupE(t *testing.T, name string) (*v1beta114.PodGroup, error) {
+	t.Helper()
+	return env.Client.SchedulingV1beta1().PodGroups(env.Kube.Namespace).Get(env.Ctx, name, v11.GetOptions{})
 }
 
 // GetSchedulingV1beta1PriorityClass fetches a SchedulingV1beta1PriorityClass by name, failing the test on error.
@@ -1738,6 +1878,20 @@ func (env *Env) GetSchedulingV1beta1PriorityClass(t *testing.T, name string) *v1
 func (env *Env) GetSchedulingV1beta1PriorityClassE(t *testing.T, name string) (*v1beta114.PriorityClass, error) {
 	t.Helper()
 	return env.Client.SchedulingV1beta1().PriorityClasses().Get(env.Ctx, name, v11.GetOptions{})
+}
+
+// GetWorkload fetches a Workload by name, failing the test on error.
+func (env *Env) GetWorkload(t *testing.T, name string) *v1beta114.Workload {
+	t.Helper()
+	obj, err := env.Client.SchedulingV1beta1().Workloads(env.Kube.Namespace).Get(env.Ctx, name, v11.GetOptions{})
+	require.NoError(t, err, "failed to get Workload %s", name)
+	return obj
+}
+
+// GetWorkloadE fetches a Workload by name, returning the error for non-existence checks.
+func (env *Env) GetWorkloadE(t *testing.T, name string) (*v1beta114.Workload, error) {
+	t.Helper()
+	return env.Client.SchedulingV1beta1().Workloads(env.Kube.Namespace).Get(env.Ctx, name, v11.GetOptions{})
 }
 
 // GetCSIDriver fetches a CSIDriver by name, failing the test on error.
@@ -1951,15 +2105,29 @@ func (env *Env) GetStorageV1beta1VolumeAttributesClassE(t *testing.T, name strin
 }
 
 // GetStorageVersionMigration fetches a StorageVersionMigration by name, failing the test on error.
-func (env *Env) GetStorageVersionMigration(t *testing.T, name string) *v1beta116.StorageVersionMigration {
+func (env *Env) GetStorageVersionMigration(t *testing.T, name string) *v118.StorageVersionMigration {
 	t.Helper()
-	obj, err := env.Client.StoragemigrationV1beta1().StorageVersionMigrations().Get(env.Ctx, name, v11.GetOptions{})
+	obj, err := env.Client.StoragemigrationV1().StorageVersionMigrations().Get(env.Ctx, name, v11.GetOptions{})
 	require.NoError(t, err, "failed to get StorageVersionMigration %s", name)
 	return obj
 }
 
 // GetStorageVersionMigrationE fetches a StorageVersionMigration by name, returning the error for non-existence checks.
-func (env *Env) GetStorageVersionMigrationE(t *testing.T, name string) (*v1beta116.StorageVersionMigration, error) {
+func (env *Env) GetStorageVersionMigrationE(t *testing.T, name string) (*v118.StorageVersionMigration, error) {
+	t.Helper()
+	return env.Client.StoragemigrationV1().StorageVersionMigrations().Get(env.Ctx, name, v11.GetOptions{})
+}
+
+// GetStoragemigrationV1beta1StorageVersionMigration fetches a StoragemigrationV1beta1StorageVersionMigration by name, failing the test on error.
+func (env *Env) GetStoragemigrationV1beta1StorageVersionMigration(t *testing.T, name string) *v1beta116.StorageVersionMigration {
+	t.Helper()
+	obj, err := env.Client.StoragemigrationV1beta1().StorageVersionMigrations().Get(env.Ctx, name, v11.GetOptions{})
+	require.NoError(t, err, "failed to get StoragemigrationV1beta1StorageVersionMigration %s", name)
+	return obj
+}
+
+// GetStoragemigrationV1beta1StorageVersionMigrationE fetches a StoragemigrationV1beta1StorageVersionMigration by name, returning the error for non-existence checks.
+func (env *Env) GetStoragemigrationV1beta1StorageVersionMigrationE(t *testing.T, name string) (*v1beta116.StorageVersionMigration, error) {
 	t.Helper()
 	return env.Client.StoragemigrationV1beta1().StorageVersionMigrations().Get(env.Ctx, name, v11.GetOptions{})
 }

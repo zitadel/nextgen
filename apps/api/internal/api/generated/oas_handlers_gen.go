@@ -49,6 +49,9 @@ func (c *codeRecorder) Unwrap() http.ResponseWriter {
 //
 // POST /platform/invitations/accept
 func (s *Server) handleAcceptInvitationRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/invitations/accept"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -209,6 +212,7 @@ func (s *Server) handleAcceptInvitationRequest(args [0]string, argsEscaped bool,
 			Body:             request,
 			RawBody:          rawBody,
 			Params:           middleware.Parameters{},
+			ParamsStruct:     nil,
 			Raw:              r,
 		}
 
@@ -270,6 +274,9 @@ func (s *Server) handleAcceptInvitationRequest(args [0]string, argsEscaped bool,
 //
 // POST /platform/origins
 func (s *Server) handleAddPlatformOriginRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/origins"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -430,6 +437,7 @@ func (s *Server) handleAddPlatformOriginRequest(args [0]string, argsEscaped bool
 			Body:             request,
 			RawBody:          rawBody,
 			Params:           middleware.Parameters{},
+			ParamsStruct:     nil,
 			Raw:              r,
 		}
 
@@ -484,6 +492,9 @@ func (s *Server) handleAddPlatformOriginRequest(args [0]string, argsEscaped bool
 //
 // POST /projects/{project_id}/domains
 func (s *Server) handleAddProjectDomainRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/domains"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -659,7 +670,8 @@ func (s *Server) handleAddProjectDomainRequest(args [1]string, argsEscaped bool,
 					In:   "path",
 				}: params.ProjectID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -717,6 +729,9 @@ func (s *Server) handleAddProjectDomainRequest(args [1]string, argsEscaped bool,
 //
 // POST /projects/{project_id}/origins
 func (s *Server) handleAddProjectOriginRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/origins"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -892,7 +907,8 @@ func (s *Server) handleAddProjectOriginRequest(args [1]string, argsEscaped bool,
 					In:   "path",
 				}: params.ProjectID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -973,6 +989,9 @@ func (s *Server) handleAddProjectOriginRequest(args [1]string, argsEscaped bool,
 //
 // POST /platform/releases/build
 func (s *Server) handleBuildPlatformReleaseRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/releases/build"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -1115,6 +1134,7 @@ func (s *Server) handleBuildPlatformReleaseRequest(args [0]string, argsEscaped b
 			Body:             request,
 			RawBody:          rawBody,
 			Params:           middleware.Parameters{},
+			ParamsStruct:     nil,
 			Raw:              r,
 		}
 
@@ -1193,6 +1213,9 @@ func (s *Server) handleBuildPlatformReleaseRequest(args [0]string, argsEscaped b
 //
 // POST /projects/{project_id}/releases/build
 func (s *Server) handleBuildReleaseRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/releases/build"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -1350,7 +1373,8 @@ func (s *Server) handleBuildReleaseRequest(args [1]string, argsEscaped bool, w h
 					In:   "path",
 				}: params.ProjectID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -1400,6 +1424,9 @@ func (s *Server) handleBuildReleaseRequest(args [1]string, argsEscaped bool, w h
 //
 // DELETE /projects/{project_id}/invitations/{invitation_id}
 func (s *Server) handleCancelInvitationRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/invitations/{invitation_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -1564,7 +1591,8 @@ func (s *Server) handleCancelInvitationRequest(args [2]string, argsEscaped bool,
 					In:   "path",
 				}: params.ProjectID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -1626,6 +1654,9 @@ func (s *Server) handleCancelInvitationRequest(args [2]string, argsEscaped bool,
 //
 // POST /projects/{project_id}/users/me/passkeys/registrations/{registration_id}
 func (s *Server) handleCompleteMyPasskeyRegistrationRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/users/me/passkeys/registrations/{registration_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -1787,7 +1818,8 @@ func (s *Server) handleCompleteMyPasskeyRegistrationRequest(args [2]string, args
 					In:   "path",
 				}: params.RegistrationID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -1852,6 +1884,9 @@ func (s *Server) handleCompleteMyPasskeyRegistrationRequest(args [2]string, args
 //
 // POST /platform/users/me/passkeys/registrations/{registration_id}
 func (s *Server) handleCompleteMyPlatformPasskeyRegistrationRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/users/me/passkeys/registrations/{registration_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -2009,7 +2044,8 @@ func (s *Server) handleCompleteMyPlatformPasskeyRegistrationRequest(args [1]stri
 					In:   "path",
 				}: params.RegistrationID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -2074,6 +2110,9 @@ func (s *Server) handleCompleteMyPlatformPasskeyRegistrationRequest(args [1]stri
 //
 // [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 func (s *Server) handleCompletePlatformUserPasskeyRegistrationRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/users/{user_id}/passkeys/registrations/{registration_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -2235,7 +2274,8 @@ func (s *Server) handleCompletePlatformUserPasskeyRegistrationRequest(args [2]st
 					In:   "path",
 				}: params.RegistrationID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -2292,6 +2332,9 @@ func (s *Server) handleCompletePlatformUserPasskeyRegistrationRequest(args [2]st
 //
 // POST /projects/{project_id}/claim/complete
 func (s *Server) handleCompleteProjectClaimRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/claim/complete"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -2449,7 +2492,8 @@ func (s *Server) handleCompleteProjectClaimRequest(args [1]string, argsEscaped b
 					In:   "path",
 				}: params.ProjectID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -2511,6 +2555,9 @@ func (s *Server) handleCompleteProjectClaimRequest(args [1]string, argsEscaped b
 //
 // [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 func (s *Server) handleCompleteUserPasskeyRegistrationRequest(args [3]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/users/{user_id}/passkeys/registrations/{registration_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -2676,7 +2723,8 @@ func (s *Server) handleCompleteUserPasskeyRegistrationRequest(args [3]string, ar
 					In:   "path",
 				}: params.RegistrationID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -2752,6 +2800,9 @@ func (s *Server) handleCompleteUserPasskeyRegistrationRequest(args [3]string, ar
 //
 // POST /projects/{project_id}/auth_attempts
 func (s *Server) handleCreateAuthAttemptRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/auth_attempts"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -2909,7 +2960,8 @@ func (s *Server) handleCreateAuthAttemptRequest(args [1]string, argsEscaped bool
 					In:   "path",
 				}: params.ProjectID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -2959,6 +3011,9 @@ func (s *Server) handleCreateAuthAttemptRequest(args [1]string, argsEscaped bool
 //
 // POST /projects/{project_id}/auth_attempts/{attempt_id}/challenges
 func (s *Server) handleCreateAuthAttemptChallengeRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/auth_attempts/{attempt_id}/challenges"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -3120,7 +3175,8 @@ func (s *Server) handleCreateAuthAttemptChallengeRequest(args [2]string, argsEsc
 					In:   "path",
 				}: params.AttemptID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -3187,6 +3243,9 @@ func (s *Server) handleCreateAuthAttemptChallengeRequest(args [2]string, argsEsc
 //
 // POST /projects/{project_id}/auth_attempts/{attempt_id}/handoff
 func (s *Server) handleCreateAuthAttemptHandoffRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/auth_attempts/{attempt_id}/handoff"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -3337,7 +3396,8 @@ func (s *Server) handleCreateAuthAttemptHandoffRequest(args [2]string, argsEscap
 					In:   "header",
 				}: params.IdempotencyKey,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -3426,6 +3486,9 @@ func (s *Server) handleCreateAuthAttemptHandoffRequest(args [2]string, argsEscap
 //
 // POST /projects/{project_id}/deployments
 func (s *Server) handleCreateDeploymentRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/deployments"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -3601,7 +3664,8 @@ func (s *Server) handleCreateDeploymentRequest(args [1]string, argsEscaped bool,
 					In:   "path",
 				}: params.ProjectID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -3692,6 +3756,9 @@ func (s *Server) handleCreateDeploymentRequest(args [1]string, argsEscaped bool,
 //
 // POST /projects/{project_id}/flows
 func (s *Server) handleCreateFlowRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/flows"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -3809,7 +3876,8 @@ func (s *Server) handleCreateFlowRequest(args [1]string, argsEscaped bool, w htt
 					In:   "header",
 				}: params.Origin,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -3873,6 +3941,9 @@ func (s *Server) handleCreateFlowRequest(args [1]string, argsEscaped bool, w htt
 //
 // POST /projects/{project_id}/invitations
 func (s *Server) handleCreateInvitationRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/invitations"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -4048,7 +4119,8 @@ func (s *Server) handleCreateInvitationRequest(args [1]string, argsEscaped bool,
 					In:   "path",
 				}: params.ProjectID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -4131,6 +4203,9 @@ func (s *Server) handleCreateInvitationRequest(args [1]string, argsEscaped bool,
 //
 // POST /projects/{project_id}/users/me/passkeys/registrations
 func (s *Server) handleCreateMyPasskeyRegistrationRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/users/me/passkeys/registrations"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -4292,7 +4367,8 @@ func (s *Server) handleCreateMyPasskeyRegistrationRequest(args [1]string, argsEs
 					In:   "header",
 				}: params.Origin,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -4358,6 +4434,9 @@ func (s *Server) handleCreateMyPasskeyRegistrationRequest(args [1]string, argsEs
 //
 // POST /platform/users/me/personal_access_tokens
 func (s *Server) handleCreateMyPersonalAccessTokenRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/users/me/personal_access_tokens"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -4518,6 +4597,7 @@ func (s *Server) handleCreateMyPersonalAccessTokenRequest(args [0]string, argsEs
 			Body:             request,
 			RawBody:          rawBody,
 			Params:           middleware.Parameters{},
+			ParamsStruct:     nil,
 			Raw:              r,
 		}
 
@@ -4604,6 +4684,9 @@ func (s *Server) handleCreateMyPersonalAccessTokenRequest(args [0]string, argsEs
 //
 // POST /platform/users/me/passkeys/registrations
 func (s *Server) handleCreateMyPlatformPasskeyRegistrationRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/users/me/passkeys/registrations"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -4761,7 +4844,8 @@ func (s *Server) handleCreateMyPlatformPasskeyRegistrationRequest(args [0]string
 					In:   "header",
 				}: params.Origin,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -4819,6 +4903,9 @@ func (s *Server) handleCreateMyPlatformPasskeyRegistrationRequest(args [0]string
 //
 // [ADR 098]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/098-root-account-and-platform-admins.md
 func (s *Server) handleCreatePlatformAdminRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/admins"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -4961,6 +5048,7 @@ func (s *Server) handleCreatePlatformAdminRequest(args [0]string, argsEscaped bo
 			Body:             request,
 			RawBody:          rawBody,
 			Params:           middleware.Parameters{},
+			ParamsStruct:     nil,
 			Raw:              r,
 		}
 
@@ -5040,6 +5128,9 @@ func (s *Server) handleCreatePlatformAdminRequest(args [0]string, argsEscaped bo
 //
 // POST /platform/auth_attempts
 func (s *Server) handleCreatePlatformAuthAttemptRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/auth_attempts"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -5182,6 +5273,7 @@ func (s *Server) handleCreatePlatformAuthAttemptRequest(args [0]string, argsEsca
 			Body:             request,
 			RawBody:          rawBody,
 			Params:           middleware.Parameters{},
+			ParamsStruct:     nil,
 			Raw:              r,
 		}
 
@@ -5235,6 +5327,9 @@ func (s *Server) handleCreatePlatformAuthAttemptRequest(args [0]string, argsEsca
 //
 // POST /platform/auth_attempts/{attempt_id}/challenges
 func (s *Server) handleCreatePlatformAuthAttemptChallengeRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/auth_attempts/{attempt_id}/challenges"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -5392,7 +5487,8 @@ func (s *Server) handleCreatePlatformAuthAttemptChallengeRequest(args [1]string,
 					In:   "path",
 				}: params.AttemptID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -5462,6 +5558,9 @@ func (s *Server) handleCreatePlatformAuthAttemptChallengeRequest(args [1]string,
 //
 // POST /platform/auth_attempts/{attempt_id}/handoff
 func (s *Server) handleCreatePlatformAuthAttemptHandoffRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/auth_attempts/{attempt_id}/handoff"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -5608,7 +5707,8 @@ func (s *Server) handleCreatePlatformAuthAttemptHandoffRequest(args [1]string, a
 					In:   "header",
 				}: params.IdempotencyKey,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -5700,6 +5800,9 @@ func (s *Server) handleCreatePlatformAuthAttemptHandoffRequest(args [1]string, a
 //
 // POST /platform/deployments
 func (s *Server) handleCreatePlatformDeploymentRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/deployments"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -5860,6 +5963,7 @@ func (s *Server) handleCreatePlatformDeploymentRequest(args [0]string, argsEscap
 			Body:             request,
 			RawBody:          rawBody,
 			Params:           middleware.Parameters{},
+			ParamsStruct:     nil,
 			Raw:              r,
 		}
 
@@ -5954,6 +6058,9 @@ func (s *Server) handleCreatePlatformDeploymentRequest(args [0]string, argsEscap
 //
 // POST /platform/flows
 func (s *Server) handleCreatePlatformFlowRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/flows"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -6067,7 +6174,8 @@ func (s *Server) handleCreatePlatformFlowRequest(args [0]string, argsEscaped boo
 					In:   "header",
 				}: params.Origin,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -6148,6 +6256,9 @@ func (s *Server) handleCreatePlatformFlowRequest(args [0]string, argsEscaped boo
 //
 // POST /platform/releases
 func (s *Server) handleCreatePlatformReleaseRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/releases"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -6290,6 +6401,7 @@ func (s *Server) handleCreatePlatformReleaseRequest(args [0]string, argsEscaped 
 			Body:             request,
 			RawBody:          rawBody,
 			Params:           middleware.Parameters{},
+			ParamsStruct:     nil,
 			Raw:              r,
 		}
 
@@ -6364,6 +6476,9 @@ func (s *Server) handleCreatePlatformReleaseRequest(args [0]string, argsEscaped 
 //
 // POST /platform/sessions
 func (s *Server) handleCreatePlatformSessionRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/sessions"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -6506,6 +6621,7 @@ func (s *Server) handleCreatePlatformSessionRequest(args [0]string, argsEscaped 
 			Body:             request,
 			RawBody:          rawBody,
 			Params:           middleware.Parameters{},
+			ParamsStruct:     nil,
 			Raw:              r,
 		}
 
@@ -6561,6 +6677,9 @@ func (s *Server) handleCreatePlatformSessionRequest(args [0]string, argsEscaped 
 //
 // POST /platform/teams
 func (s *Server) handleCreatePlatformTeamRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/teams"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -6721,6 +6840,7 @@ func (s *Server) handleCreatePlatformTeamRequest(args [0]string, argsEscaped boo
 			Body:             request,
 			RawBody:          rawBody,
 			Params:           middleware.Parameters{},
+			ParamsStruct:     nil,
 			Raw:              r,
 		}
 
@@ -6793,6 +6913,9 @@ func (s *Server) handleCreatePlatformTeamRequest(args [0]string, argsEscaped boo
 // [ADR 099]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md
 // [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 func (s *Server) handleCreatePlatformTeamMembershipRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/teams/{team_id}/memberships"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -6968,7 +7091,8 @@ func (s *Server) handleCreatePlatformTeamMembershipRequest(args [1]string, argsE
 					In:   "path",
 				}: params.TeamID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -7032,6 +7156,9 @@ func (s *Server) handleCreatePlatformTeamMembershipRequest(args [1]string, argsE
 //
 // POST /platform/users
 func (s *Server) handleCreatePlatformUserRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/users"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -7211,7 +7338,8 @@ func (s *Server) handleCreatePlatformUserRequest(args [0]string, argsEscaped boo
 					In:   "query",
 				}: params.LifecycleOwnerTeamID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -7276,6 +7404,9 @@ func (s *Server) handleCreatePlatformUserRequest(args [0]string, argsEscaped boo
 //
 // [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 func (s *Server) handleCreatePlatformUserPasskeyRegistrationRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/users/{user_id}/passkeys/registrations"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -7433,7 +7564,8 @@ func (s *Server) handleCreatePlatformUserPasskeyRegistrationRequest(args [1]stri
 					In:   "path",
 				}: params.UserID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -7495,6 +7627,9 @@ func (s *Server) handleCreatePlatformUserPasskeyRegistrationRequest(args [1]stri
 //
 // POST /projects
 func (s *Server) handleCreateProjectRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -7638,6 +7773,7 @@ func (s *Server) handleCreateProjectRequest(args [0]string, argsEscaped bool, w 
 			Body:             request,
 			RawBody:          rawBody,
 			Params:           middleware.Parameters{},
+			ParamsStruct:     nil,
 			Raw:              r,
 		}
 
@@ -7699,6 +7835,9 @@ func (s *Server) handleCreateProjectRequest(args [0]string, argsEscaped bool, w 
 //
 // POST /projects/{project_id}/claim/init
 func (s *Server) handleCreateProjectClaimRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/claim/init"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -7841,7 +7980,8 @@ func (s *Server) handleCreateProjectClaimRequest(args [1]string, argsEscaped boo
 					In:   "path",
 				}: params.ProjectID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -7919,6 +8059,9 @@ func (s *Server) handleCreateProjectClaimRequest(args [1]string, argsEscaped boo
 //
 // POST /projects/{project_id}/releases
 func (s *Server) handleCreateReleaseRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/releases"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -8076,7 +8219,8 @@ func (s *Server) handleCreateReleaseRequest(args [1]string, argsEscaped bool, w 
 					In:   "path",
 				}: params.ProjectID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -8145,6 +8289,9 @@ func (s *Server) handleCreateReleaseRequest(args [1]string, argsEscaped bool, w 
 //
 // POST /projects/{project_id}/role_assignments
 func (s *Server) handleCreateRoleAssignmentRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/role_assignments"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -8320,7 +8467,8 @@ func (s *Server) handleCreateRoleAssignmentRequest(args [1]string, argsEscaped b
 					In:   "path",
 				}: params.ProjectID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -8391,6 +8539,9 @@ func (s *Server) handleCreateRoleAssignmentRequest(args [1]string, argsEscaped b
 //
 // POST /projects/{project_id}/sessions
 func (s *Server) handleCreateSessionRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/sessions"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -8548,7 +8699,8 @@ func (s *Server) handleCreateSessionRequest(args [1]string, argsEscaped bool, w 
 					In:   "path",
 				}: params.ProjectID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -8599,6 +8751,9 @@ func (s *Server) handleCreateSessionRequest(args [1]string, argsEscaped bool, w 
 //
 // POST /projects/{project_id}/sign_ins
 func (s *Server) handleCreateSignInRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/sign_ins"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -8756,7 +8911,8 @@ func (s *Server) handleCreateSignInRequest(args [1]string, argsEscaped bool, w h
 					In:   "path",
 				}: params.ProjectID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -8817,6 +8973,9 @@ func (s *Server) handleCreateSignInRequest(args [1]string, argsEscaped bool, w h
 //
 // POST /projects/{project_id}/sign_ups
 func (s *Server) handleCreateSignUpRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/sign_ups"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -8974,7 +9133,8 @@ func (s *Server) handleCreateSignUpRequest(args [1]string, argsEscaped bool, w h
 					In:   "path",
 				}: params.ProjectID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -9026,6 +9186,9 @@ func (s *Server) handleCreateSignUpRequest(args [1]string, argsEscaped bool, w h
 //
 // POST /projects/{project_id}/teams
 func (s *Server) handleCreateTeamRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/teams"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -9201,7 +9364,8 @@ func (s *Server) handleCreateTeamRequest(args [1]string, argsEscaped bool, w htt
 					In:   "path",
 				}: params.ProjectID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -9270,6 +9434,9 @@ func (s *Server) handleCreateTeamRequest(args [1]string, argsEscaped bool, w htt
 // [ADR 099]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md
 // [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 func (s *Server) handleCreateTeamMembershipRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/teams/{team_id}/memberships"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -9449,7 +9616,8 @@ func (s *Server) handleCreateTeamMembershipRequest(args [2]string, argsEscaped b
 					In:   "path",
 				}: params.TeamID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -9510,6 +9678,9 @@ func (s *Server) handleCreateTeamMembershipRequest(args [2]string, argsEscaped b
 //
 // POST /projects/{project_id}/users
 func (s *Server) handleCreateUserRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/users"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -9693,7 +9864,8 @@ func (s *Server) handleCreateUserRequest(args [1]string, argsEscaped bool, w htt
 					In:   "query",
 				}: params.LifecycleOwnerTeamID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -9755,6 +9927,9 @@ func (s *Server) handleCreateUserRequest(args [1]string, argsEscaped bool, w htt
 //
 // [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 func (s *Server) handleCreateUserPasskeyRegistrationRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/users/{user_id}/passkeys/registrations"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -9916,7 +10091,8 @@ func (s *Server) handleCreateUserPasskeyRegistrationRequest(args [2]string, args
 					In:   "path",
 				}: params.UserID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -9987,6 +10163,9 @@ func (s *Server) handleCreateUserPasskeyRegistrationRequest(args [2]string, args
 //
 // [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 func (s *Server) handleDeactivatePlatformTeamRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/teams/{team_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -10129,7 +10308,8 @@ func (s *Server) handleDeactivatePlatformTeamRequest(args [1]string, argsEscaped
 					In:   "path",
 				}: params.TeamID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -10197,6 +10377,9 @@ func (s *Server) handleDeactivatePlatformTeamRequest(args [1]string, argsEscaped
 //
 // [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 func (s *Server) handleDeactivateTeamRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/teams/{team_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -10343,7 +10526,8 @@ func (s *Server) handleDeactivateTeamRequest(args [2]string, argsEscaped bool, w
 					In:   "path",
 				}: params.TeamID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -10410,6 +10594,9 @@ func (s *Server) handleDeactivateTeamRequest(args [2]string, argsEscaped bool, w
 //
 // DELETE /projects/{project_id}/users/me/identity_links/{identity_link_id}
 func (s *Server) handleDeleteMyIdentityLinkRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/users/me/identity_links/{identity_link_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -10556,7 +10743,8 @@ func (s *Server) handleDeleteMyIdentityLinkRequest(args [2]string, argsEscaped b
 					In:   "path",
 				}: params.ProjectID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -10633,6 +10821,9 @@ func (s *Server) handleDeleteMyIdentityLinkRequest(args [2]string, argsEscaped b
 //
 // DELETE /projects/{project_id}/users/me/passkeys/{passkey_id}
 func (s *Server) handleDeleteMyPasskeyRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/users/me/passkeys/{passkey_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -10783,7 +10974,8 @@ func (s *Server) handleDeleteMyPasskeyRequest(args [2]string, argsEscaped bool, 
 					In:   "query",
 				}: params.AuthAttemptID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -10853,6 +11045,9 @@ func (s *Server) handleDeleteMyPasskeyRequest(args [2]string, argsEscaped bool, 
 //
 // DELETE /platform/users/me/identity_links/{identity_link_id}
 func (s *Server) handleDeleteMyPlatformIdentityLinkRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/users/me/identity_links/{identity_link_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -10995,7 +11190,8 @@ func (s *Server) handleDeleteMyPlatformIdentityLinkRequest(args [1]string, argsE
 					In:   "path",
 				}: params.IdentityLinkID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -11075,6 +11271,9 @@ func (s *Server) handleDeleteMyPlatformIdentityLinkRequest(args [1]string, argsE
 //
 // DELETE /platform/users/me/passkeys/{passkey_id}
 func (s *Server) handleDeleteMyPlatformPasskeyRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/users/me/passkeys/{passkey_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -11221,7 +11420,8 @@ func (s *Server) handleDeleteMyPlatformPasskeyRequest(args [1]string, argsEscape
 					In:   "query",
 				}: params.AuthAttemptID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -11278,6 +11478,9 @@ func (s *Server) handleDeleteMyPlatformPasskeyRequest(args [1]string, argsEscape
 //
 // [ADR 098]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/098-root-account-and-platform-admins.md
 func (s *Server) handleDeletePlatformAdminRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/admins/{user_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -11420,7 +11623,8 @@ func (s *Server) handleDeletePlatformAdminRequest(args [1]string, argsEscaped bo
 					In:   "path",
 				}: params.UserID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -11488,6 +11692,9 @@ func (s *Server) handleDeletePlatformAdminRequest(args [1]string, argsEscaped bo
 //
 // [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 func (s *Server) handleDeletePlatformTeamMembershipRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/teams/{team_id}/memberships/{user_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -11652,7 +11859,8 @@ func (s *Server) handleDeletePlatformTeamMembershipRequest(args [2]string, argsE
 					In:   "path",
 				}: params.UserID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -11708,6 +11916,9 @@ func (s *Server) handleDeletePlatformTeamMembershipRequest(args [2]string, argsE
 //
 // [ADR 099]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md
 func (s *Server) handleDeletePlatformTeamRoleRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/teams/{team_id}/memberships/{user_id}/role"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -11872,7 +12083,8 @@ func (s *Server) handleDeletePlatformTeamRoleRequest(args [2]string, argsEscaped
 					In:   "path",
 				}: params.UserID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -11937,6 +12149,9 @@ func (s *Server) handleDeletePlatformTeamRoleRequest(args [2]string, argsEscaped
 //
 // [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 func (s *Server) handleDeletePlatformUserRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/users/{user_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -12097,7 +12312,8 @@ func (s *Server) handleDeletePlatformUserRequest(args [1]string, argsEscaped boo
 					In:   "path",
 				}: params.UserID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -12168,6 +12384,9 @@ func (s *Server) handleDeletePlatformUserRequest(args [1]string, argsEscaped boo
 //
 // [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 func (s *Server) handleDeletePlatformUserPasskeyRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/users/{user_id}/passkeys/{passkey_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -12332,7 +12551,8 @@ func (s *Server) handleDeletePlatformUserPasskeyRequest(args [2]string, argsEsca
 					In:   "path",
 				}: params.PasskeyID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -12386,6 +12606,9 @@ func (s *Server) handleDeletePlatformUserPasskeyRequest(args [2]string, argsEsca
 //
 // DELETE /platform/variables/{variable_name}
 func (s *Server) handleDeletePlatformVariableRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/variables/{variable_name}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -12532,7 +12755,8 @@ func (s *Server) handleDeletePlatformVariableRequest(args [1]string, argsEscaped
 					In:   "query",
 				}: params.Kind,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -12584,6 +12808,9 @@ func (s *Server) handleDeletePlatformVariableRequest(args [1]string, argsEscaped
 //
 // DELETE /projects/{project_id}/role_assignments/{role_assignment_id}
 func (s *Server) handleDeleteRoleAssignmentRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/role_assignments/{role_assignment_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -12748,7 +12975,8 @@ func (s *Server) handleDeleteRoleAssignmentRequest(args [2]string, argsEscaped b
 					In:   "path",
 				}: params.ProjectID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -12813,6 +13041,9 @@ func (s *Server) handleDeleteRoleAssignmentRequest(args [2]string, argsEscaped b
 //
 // [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 func (s *Server) handleDeleteTeamMembershipRequest(args [3]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/teams/{team_id}/memberships/{user_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -12981,7 +13212,8 @@ func (s *Server) handleDeleteTeamMembershipRequest(args [3]string, argsEscaped b
 					In:   "path",
 				}: params.UserID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -13043,6 +13275,9 @@ func (s *Server) handleDeleteTeamMembershipRequest(args [3]string, argsEscaped b
 //
 // [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 func (s *Server) handleDeleteUserRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/users/{user_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -13207,7 +13442,8 @@ func (s *Server) handleDeleteUserRequest(args [2]string, argsEscaped bool, w htt
 					In:   "path",
 				}: params.UserID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -13275,6 +13511,9 @@ func (s *Server) handleDeleteUserRequest(args [2]string, argsEscaped bool, w htt
 //
 // [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 func (s *Server) handleDeleteUserPasskeyRequest(args [3]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/users/{user_id}/passkeys/{passkey_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -13443,7 +13682,8 @@ func (s *Server) handleDeleteUserPasskeyRequest(args [3]string, argsEscaped bool
 					In:   "path",
 				}: params.PasskeyID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -13494,6 +13734,9 @@ func (s *Server) handleDeleteUserPasskeyRequest(args [3]string, argsEscaped bool
 //
 // DELETE /projects/{project_id}/variables/{variable_name}
 func (s *Server) handleDeleteVariableRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/variables/{variable_name}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -13644,7 +13887,8 @@ func (s *Server) handleDeleteVariableRequest(args [2]string, argsEscaped bool, w
 					In:   "query",
 				}: params.Kind,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -13718,6 +13962,9 @@ func (s *Server) handleDeleteVariableRequest(args [2]string, argsEscaped bool, w
 //
 // POST /platform/policies/evaluate
 func (s *Server) handleEvaluatePlatformPolicyRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/policies/evaluate"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -13878,6 +14125,7 @@ func (s *Server) handleEvaluatePlatformPolicyRequest(args [0]string, argsEscaped
 			Body:             request,
 			RawBody:          rawBody,
 			Params:           middleware.Parameters{},
+			ParamsStruct:     nil,
 			Raw:              r,
 		}
 
@@ -13949,6 +14197,9 @@ func (s *Server) handleEvaluatePlatformPolicyRequest(args [0]string, argsEscaped
 //
 // POST /projects/{project_id}/policies/evaluate
 func (s *Server) handleEvaluatePolicyRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/policies/evaluate"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -14124,7 +14375,8 @@ func (s *Server) handleEvaluatePolicyRequest(args [1]string, argsEscaped bool, w
 					In:   "path",
 				}: params.ProjectID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -14195,6 +14447,9 @@ func (s *Server) handleEvaluatePolicyRequest(args [1]string, argsEscaped bool, w
 //
 // POST /projects/{project_id}/sessions/exchange
 func (s *Server) handleExchangeHandoffRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/sessions/exchange"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -14356,7 +14611,8 @@ func (s *Server) handleExchangeHandoffRequest(args [1]string, argsEscaped bool, 
 					In:   "header",
 				}: params.IdempotencyKey,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -14430,6 +14686,9 @@ func (s *Server) handleExchangeHandoffRequest(args [1]string, argsEscaped bool, 
 //
 // POST /platform/sessions/exchange
 func (s *Server) handleExchangePlatformHandoffRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/sessions/exchange"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -14587,7 +14846,8 @@ func (s *Server) handleExchangePlatformHandoffRequest(args [0]string, argsEscape
 					In:   "header",
 				}: params.IdempotencyKey,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -14636,6 +14896,9 @@ func (s *Server) handleExchangePlatformHandoffRequest(args [0]string, argsEscape
 //
 // GET /projects/{project_id}/applications/{application_id}
 func (s *Server) handleGetApplicationRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/applications/{application_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -14800,7 +15063,8 @@ func (s *Server) handleGetApplicationRequest(args [2]string, argsEscaped bool, w
 					In:   "path",
 				}: params.ApplicationID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -14850,6 +15114,9 @@ func (s *Server) handleGetApplicationRequest(args [2]string, argsEscaped bool, w
 //
 // GET /projects/{project_id}/applications/revisions/{revision_id}
 func (s *Server) handleGetApplicationRevisionRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/applications/revisions/{revision_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -15014,7 +15281,8 @@ func (s *Server) handleGetApplicationRevisionRequest(args [2]string, argsEscaped
 					In:   "path",
 				}: params.RevisionID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -15065,6 +15333,9 @@ func (s *Server) handleGetApplicationRevisionRequest(args [2]string, argsEscaped
 //
 // GET /projects/{project_id}/auth_attempts/{attempt_id}
 func (s *Server) handleGetAuthAttemptRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/auth_attempts/{attempt_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -15211,7 +15482,8 @@ func (s *Server) handleGetAuthAttemptRequest(args [2]string, argsEscaped bool, w
 					In:   "path",
 				}: params.AttemptID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -15257,6 +15529,9 @@ func (s *Server) handleGetAuthAttemptRequest(args [2]string, argsEscaped bool, w
 //
 // GET /projects/{project_id}/branding/{branding_id}
 func (s *Server) handleGetBrandingRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/branding/{branding_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -15421,7 +15696,8 @@ func (s *Server) handleGetBrandingRequest(args [2]string, argsEscaped bool, w ht
 					In:   "path",
 				}: params.BrandingID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -15469,6 +15745,9 @@ func (s *Server) handleGetBrandingRequest(args [2]string, argsEscaped bool, w ht
 //
 // GET /projects/{project_id}/connections/{connection_id}
 func (s *Server) handleGetConnectionRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/connections/{connection_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -15633,7 +15912,8 @@ func (s *Server) handleGetConnectionRequest(args [2]string, argsEscaped bool, w 
 					In:   "path",
 				}: params.ConnectionID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -15681,6 +15961,9 @@ func (s *Server) handleGetConnectionRequest(args [2]string, argsEscaped bool, w 
 //
 // GET /projects/{project_id}/connections/revisions/{revision_id}
 func (s *Server) handleGetConnectionRevisionRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/connections/revisions/{revision_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -15845,7 +16128,8 @@ func (s *Server) handleGetConnectionRevisionRequest(args [2]string, argsEscaped 
 					In:   "path",
 				}: params.RevisionID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -15893,6 +16177,9 @@ func (s *Server) handleGetConnectionRevisionRequest(args [2]string, argsEscaped 
 //
 // GET /projects/{project_id}/delegations/{delegation_id}
 func (s *Server) handleGetDelegationRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/delegations/{delegation_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -16039,7 +16326,8 @@ func (s *Server) handleGetDelegationRequest(args [2]string, argsEscaped bool, w 
 					In:   "path",
 				}: params.ProjectID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -16092,6 +16380,9 @@ func (s *Server) handleGetDelegationRequest(args [2]string, argsEscaped bool, w 
 //
 // GET /projects/{project_id}/deployments/{deployment_id}
 func (s *Server) handleGetDeploymentRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/deployments/{deployment_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -16256,7 +16547,8 @@ func (s *Server) handleGetDeploymentRequest(args [2]string, argsEscaped bool, w 
 					In:   "path",
 				}: params.DeploymentID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -16309,6 +16601,9 @@ func (s *Server) handleGetDeploymentRequest(args [2]string, argsEscaped bool, w 
 //
 // GET /projects/{project_id}/events/{event_id}
 func (s *Server) handleGetEventRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/events/{event_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -16473,7 +16768,8 @@ func (s *Server) handleGetEventRequest(args [2]string, argsEscaped bool, w http.
 					In:   "path",
 				}: params.ProjectID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -16519,6 +16815,9 @@ func (s *Server) handleGetEventRequest(args [2]string, argsEscaped bool, w http.
 //
 // GET /projects/{project_id}/flow_definitions/{flow_definition_id}
 func (s *Server) handleGetFlowDefinitionRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/flow_definitions/{flow_definition_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -16683,7 +16982,8 @@ func (s *Server) handleGetFlowDefinitionRequest(args [2]string, argsEscaped bool
 					In:   "path",
 				}: params.FlowDefinitionID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -16749,6 +17049,9 @@ func (s *Server) handleGetFlowDefinitionRequest(args [2]string, argsEscaped bool
 //
 // GET /projects/{project_id}/flows/{flow_id}
 func (s *Server) handleGetFlowStepRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/flows/{flow_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -16851,7 +17154,8 @@ func (s *Server) handleGetFlowStepRequest(args [2]string, argsEscaped bool, w ht
 					In:   "path",
 				}: params.FlowID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -16900,6 +17204,9 @@ func (s *Server) handleGetFlowStepRequest(args [2]string, argsEscaped bool, w ht
 //
 // GET /projects/{project_id}/invitations/{invitation_id}
 func (s *Server) handleGetInvitationRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/invitations/{invitation_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -17064,7 +17371,8 @@ func (s *Server) handleGetInvitationRequest(args [2]string, argsEscaped bool, w 
 					In:   "path",
 				}: params.ProjectID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -17114,6 +17422,9 @@ func (s *Server) handleGetInvitationRequest(args [2]string, argsEscaped bool, w 
 //
 // GET /livez
 func (s *Server) handleGetLiveRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/livez"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -17193,6 +17504,7 @@ func (s *Server) handleGetLiveRequest(args [0]string, argsEscaped bool, w http.R
 			Body:             nil,
 			RawBody:          rawBody,
 			Params:           middleware.Parameters{},
+			ParamsStruct:     nil,
 			Raw:              r,
 		}
 
@@ -17245,6 +17557,9 @@ func (s *Server) handleGetLiveRequest(args [0]string, argsEscaped bool, w http.R
 //
 // GET /projects/{project_id}/users/me/password
 func (s *Server) handleGetMyPasswordStateRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/users/me/password"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -17405,7 +17720,8 @@ func (s *Server) handleGetMyPasswordStateRequest(args [1]string, argsEscaped boo
 					In:   "path",
 				}: params.ProjectID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -17460,6 +17776,9 @@ func (s *Server) handleGetMyPasswordStateRequest(args [1]string, argsEscaped boo
 //
 // GET /platform/users/me/password
 func (s *Server) handleGetMyPlatformPasswordStateRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/users/me/password"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -17605,6 +17924,7 @@ func (s *Server) handleGetMyPlatformPasswordStateRequest(args [0]string, argsEsc
 			Body:             nil,
 			RawBody:          rawBody,
 			Params:           middleware.Parameters{},
+			ParamsStruct:     nil,
 			Raw:              r,
 		}
 
@@ -17661,6 +17981,9 @@ func (s *Server) handleGetMyPlatformPasswordStateRequest(args [0]string, argsEsc
 //
 // GET /platform/sessions/me
 func (s *Server) handleGetMyPlatformSessionRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/sessions/me"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -17788,6 +18111,7 @@ func (s *Server) handleGetMyPlatformSessionRequest(args [0]string, argsEscaped b
 			Body:             nil,
 			RawBody:          rawBody,
 			Params:           middleware.Parameters{},
+			ParamsStruct:     nil,
 			Raw:              r,
 		}
 
@@ -17842,6 +18166,9 @@ func (s *Server) handleGetMyPlatformSessionRequest(args [0]string, argsEscaped b
 //
 // GET /platform/sessions/me/csrf
 func (s *Server) handleGetMyPlatformSessionCsrfTokenRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/sessions/me/csrf"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -17969,6 +18296,7 @@ func (s *Server) handleGetMyPlatformSessionCsrfTokenRequest(args [0]string, args
 			Body:             nil,
 			RawBody:          rawBody,
 			Params:           middleware.Parameters{},
+			ParamsStruct:     nil,
 			Raw:              r,
 		}
 
@@ -18025,6 +18353,9 @@ func (s *Server) handleGetMyPlatformSessionCsrfTokenRequest(args [0]string, args
 //
 // GET /platform/users/me
 func (s *Server) handleGetMyPlatformUserRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/users/me"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -18170,6 +18501,7 @@ func (s *Server) handleGetMyPlatformUserRequest(args [0]string, argsEscaped bool
 			Body:             nil,
 			RawBody:          rawBody,
 			Params:           middleware.Parameters{},
+			ParamsStruct:     nil,
 			Raw:              r,
 		}
 
@@ -18223,6 +18555,9 @@ func (s *Server) handleGetMyPlatformUserRequest(args [0]string, argsEscaped bool
 //
 // GET /platform/users/me/schema
 func (s *Server) handleGetMyPlatformUserSchemaRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/users/me/schema"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -18368,6 +18703,7 @@ func (s *Server) handleGetMyPlatformUserSchemaRequest(args [0]string, argsEscape
 			Body:             nil,
 			RawBody:          rawBody,
 			Params:           middleware.Parameters{},
+			ParamsStruct:     nil,
 			Raw:              r,
 		}
 
@@ -18421,6 +18757,9 @@ func (s *Server) handleGetMyPlatformUserSchemaRequest(args [0]string, argsEscape
 //
 // GET /projects/{project_id}/sessions/me
 func (s *Server) handleGetMySessionRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/sessions/me"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -18563,7 +18902,8 @@ func (s *Server) handleGetMySessionRequest(args [1]string, argsEscaped bool, w h
 					In:   "path",
 				}: params.ProjectID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -18614,6 +18954,9 @@ func (s *Server) handleGetMySessionRequest(args [1]string, argsEscaped bool, w h
 //
 // GET /projects/{project_id}/sessions/me/csrf
 func (s *Server) handleGetMySessionCsrfTokenRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/sessions/me/csrf"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -18756,7 +19099,8 @@ func (s *Server) handleGetMySessionCsrfTokenRequest(args [1]string, argsEscaped 
 					In:   "path",
 				}: params.ProjectID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -18809,6 +19153,9 @@ func (s *Server) handleGetMySessionCsrfTokenRequest(args [1]string, argsEscaped 
 //
 // GET /projects/{project_id}/users/me
 func (s *Server) handleGetMyUserRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/users/me"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -18969,7 +19316,8 @@ func (s *Server) handleGetMyUserRequest(args [1]string, argsEscaped bool, w http
 					In:   "path",
 				}: params.ProjectID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -19019,6 +19367,9 @@ func (s *Server) handleGetMyUserRequest(args [1]string, argsEscaped bool, w http
 //
 // GET /projects/{project_id}/users/me/schema
 func (s *Server) handleGetMyUserSchemaRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/users/me/schema"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -19179,7 +19530,8 @@ func (s *Server) handleGetMyUserSchemaRequest(args [1]string, argsEscaped bool, 
 					In:   "path",
 				}: params.ProjectID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -19229,6 +19581,9 @@ func (s *Server) handleGetMyUserSchemaRequest(args [1]string, argsEscaped bool, 
 //
 // GET /projects/{project_id}/oauth_settings/{oauth_settings_id}
 func (s *Server) handleGetOAuthSettingsRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/oauth_settings/{oauth_settings_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -19393,7 +19748,8 @@ func (s *Server) handleGetOAuthSettingsRequest(args [2]string, argsEscaped bool,
 					In:   "path",
 				}: params.OAuthSettingsID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -19444,6 +19800,9 @@ func (s *Server) handleGetOAuthSettingsRequest(args [2]string, argsEscaped bool,
 //
 // GET /platform
 func (s *Server) handleGetPlatformRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -19589,6 +19948,7 @@ func (s *Server) handleGetPlatformRequest(args [0]string, argsEscaped bool, w ht
 			Body:             nil,
 			RawBody:          rawBody,
 			Params:           middleware.Parameters{},
+			ParamsStruct:     nil,
 			Raw:              r,
 		}
 
@@ -19641,6 +20001,9 @@ func (s *Server) handleGetPlatformRequest(args [0]string, argsEscaped bool, w ht
 //
 // GET /platform/applications/{application_id}
 func (s *Server) handleGetPlatformApplicationRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/applications/{application_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -19801,7 +20164,8 @@ func (s *Server) handleGetPlatformApplicationRequest(args [1]string, argsEscaped
 					In:   "path",
 				}: params.ApplicationID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -19854,6 +20218,9 @@ func (s *Server) handleGetPlatformApplicationRequest(args [1]string, argsEscaped
 //
 // GET /platform/applications/revisions/{revision_id}
 func (s *Server) handleGetPlatformApplicationRevisionRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/applications/revisions/{revision_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -20014,7 +20381,8 @@ func (s *Server) handleGetPlatformApplicationRevisionRequest(args [1]string, arg
 					In:   "path",
 				}: params.RevisionID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -20068,6 +20436,9 @@ func (s *Server) handleGetPlatformApplicationRevisionRequest(args [1]string, arg
 //
 // GET /platform/auth_attempts/{attempt_id}
 func (s *Server) handleGetPlatformAuthAttemptRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/auth_attempts/{attempt_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -20210,7 +20581,8 @@ func (s *Server) handleGetPlatformAuthAttemptRequest(args [1]string, argsEscaped
 					In:   "path",
 				}: params.AttemptID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -20259,6 +20631,9 @@ func (s *Server) handleGetPlatformAuthAttemptRequest(args [1]string, argsEscaped
 //
 // GET /platform/branding/{branding_id}
 func (s *Server) handleGetPlatformBrandingRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/branding/{branding_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -20419,7 +20794,8 @@ func (s *Server) handleGetPlatformBrandingRequest(args [1]string, argsEscaped bo
 					In:   "path",
 				}: params.BrandingID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -20470,6 +20846,9 @@ func (s *Server) handleGetPlatformBrandingRequest(args [1]string, argsEscaped bo
 //
 // GET /platform/connections/{connection_id}
 func (s *Server) handleGetPlatformConnectionRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/connections/{connection_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -20630,7 +21009,8 @@ func (s *Server) handleGetPlatformConnectionRequest(args [1]string, argsEscaped 
 					In:   "path",
 				}: params.ConnectionID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -20681,6 +21061,9 @@ func (s *Server) handleGetPlatformConnectionRequest(args [1]string, argsEscaped 
 //
 // GET /platform/connections/revisions/{revision_id}
 func (s *Server) handleGetPlatformConnectionRevisionRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/connections/revisions/{revision_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -20841,7 +21224,8 @@ func (s *Server) handleGetPlatformConnectionRevisionRequest(args [1]string, args
 					In:   "path",
 				}: params.RevisionID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -20892,6 +21276,9 @@ func (s *Server) handleGetPlatformConnectionRevisionRequest(args [1]string, args
 //
 // GET /platform/delegations/{delegation_id}
 func (s *Server) handleGetPlatformDelegationRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/delegations/{delegation_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -21034,7 +21421,8 @@ func (s *Server) handleGetPlatformDelegationRequest(args [1]string, argsEscaped 
 					In:   "path",
 				}: params.DelegationID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -21090,6 +21478,9 @@ func (s *Server) handleGetPlatformDelegationRequest(args [1]string, argsEscaped 
 //
 // GET /platform/deployments/{deployment_id}
 func (s *Server) handleGetPlatformDeploymentRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/deployments/{deployment_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -21250,7 +21641,8 @@ func (s *Server) handleGetPlatformDeploymentRequest(args [1]string, argsEscaped 
 					In:   "path",
 				}: params.DeploymentID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -21306,6 +21698,9 @@ func (s *Server) handleGetPlatformDeploymentRequest(args [1]string, argsEscaped 
 //
 // GET /platform/events/{event_id}
 func (s *Server) handleGetPlatformEventRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/events/{event_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -21466,7 +21861,8 @@ func (s *Server) handleGetPlatformEventRequest(args [1]string, argsEscaped bool,
 					In:   "path",
 				}: params.EventID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -21515,6 +21911,9 @@ func (s *Server) handleGetPlatformEventRequest(args [1]string, argsEscaped bool,
 //
 // GET /platform/flow_definitions/{flow_definition_id}
 func (s *Server) handleGetPlatformFlowDefinitionRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/flow_definitions/{flow_definition_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -21675,7 +22074,8 @@ func (s *Server) handleGetPlatformFlowDefinitionRequest(args [1]string, argsEsca
 					In:   "path",
 				}: params.FlowDefinitionID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -21744,6 +22144,9 @@ func (s *Server) handleGetPlatformFlowDefinitionRequest(args [1]string, argsEsca
 //
 // GET /platform/flows/{flow_id}
 func (s *Server) handleGetPlatformFlowStepRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/flows/{flow_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -21842,7 +22245,8 @@ func (s *Server) handleGetPlatformFlowStepRequest(args [1]string, argsEscaped bo
 					In:   "path",
 				}: params.FlowID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -21895,6 +22299,9 @@ func (s *Server) handleGetPlatformFlowStepRequest(args [1]string, argsEscaped bo
 //
 // GET /platform/oauth_settings/{oauth_settings_id}
 func (s *Server) handleGetPlatformOAuthSettingsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/oauth_settings/{oauth_settings_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -22055,7 +22462,8 @@ func (s *Server) handleGetPlatformOAuthSettingsRequest(args [1]string, argsEscap
 					In:   "path",
 				}: params.OAuthSettingsID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -22109,6 +22517,9 @@ func (s *Server) handleGetPlatformOAuthSettingsRequest(args [1]string, argsEscap
 //
 // GET /platform/policies/{policy_id}
 func (s *Server) handleGetPlatformPolicyRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/policies/{policy_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -22269,7 +22680,8 @@ func (s *Server) handleGetPlatformPolicyRequest(args [1]string, argsEscaped bool
 					In:   "path",
 				}: params.PolicyID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -22323,6 +22735,9 @@ func (s *Server) handleGetPlatformPolicyRequest(args [1]string, argsEscaped bool
 //
 // GET /platform/policies/revisions/{revision_id}
 func (s *Server) handleGetPlatformPolicyRevisionRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/policies/revisions/{revision_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -22483,7 +22898,8 @@ func (s *Server) handleGetPlatformPolicyRevisionRequest(args [1]string, argsEsca
 					In:   "path",
 				}: params.RevisionID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -22544,6 +22960,9 @@ func (s *Server) handleGetPlatformPolicyRevisionRequest(args [1]string, argsEsca
 //
 // GET /platform/releases/{release_id}
 func (s *Server) handleGetPlatformReleaseRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/releases/{release_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -22704,7 +23123,8 @@ func (s *Server) handleGetPlatformReleaseRequest(args [1]string, argsEscaped boo
 					In:   "path",
 				}: params.ReleaseID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -22759,6 +23179,9 @@ func (s *Server) handleGetPlatformReleaseRequest(args [1]string, argsEscaped boo
 //
 // GET /platform/schemas/{schema_id}
 func (s *Server) handleGetPlatformSchemaRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/schemas/{schema_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -22923,7 +23346,8 @@ func (s *Server) handleGetPlatformSchemaRequest(args [1]string, argsEscaped bool
 					In:   "query",
 				}: params.TeamID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -22980,6 +23404,9 @@ func (s *Server) handleGetPlatformSchemaRequest(args [1]string, argsEscaped bool
 //
 // GET /platform/sessions/{session_id}
 func (s *Server) handleGetPlatformSessionRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/sessions/{session_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -23122,7 +23549,8 @@ func (s *Server) handleGetPlatformSessionRequest(args [1]string, argsEscaped boo
 					In:   "path",
 				}: params.SessionID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -23173,6 +23601,9 @@ func (s *Server) handleGetPlatformSessionRequest(args [1]string, argsEscaped boo
 //
 // GET /platform/teams/{team_id}
 func (s *Server) handleGetPlatformTeamRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/teams/{team_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -23333,7 +23764,8 @@ func (s *Server) handleGetPlatformTeamRequest(args [1]string, argsEscaped bool, 
 					In:   "path",
 				}: params.TeamID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -23387,6 +23819,9 @@ func (s *Server) handleGetPlatformTeamRequest(args [1]string, argsEscaped bool, 
 //
 // [ADR 099]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md
 func (s *Server) handleGetPlatformTeamRoleRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/teams/{team_id}/memberships/{user_id}/role"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -23551,7 +23986,8 @@ func (s *Server) handleGetPlatformTeamRoleRequest(args [2]string, argsEscaped bo
 					In:   "path",
 				}: params.UserID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -23601,6 +24037,9 @@ func (s *Server) handleGetPlatformTeamRoleRequest(args [2]string, argsEscaped bo
 //
 // GET /platform/users/{user_id}
 func (s *Server) handleGetPlatformUserRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/users/{user_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -23765,7 +24204,8 @@ func (s *Server) handleGetPlatformUserRequest(args [1]string, argsEscaped bool, 
 					In:   "path",
 				}: params.UserID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -23816,6 +24256,9 @@ func (s *Server) handleGetPlatformUserRequest(args [1]string, argsEscaped bool, 
 //
 // GET /platform/users/{user_id}/password
 func (s *Server) handleGetPlatformUserPasswordStateRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/users/{user_id}/password"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -23976,7 +24419,8 @@ func (s *Server) handleGetPlatformUserPasswordStateRequest(args [1]string, argsE
 					In:   "path",
 				}: params.UserID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -24029,6 +24473,9 @@ func (s *Server) handleGetPlatformUserPasswordStateRequest(args [1]string, argsE
 //
 // GET /platform/variables/{variable_name}
 func (s *Server) handleGetPlatformVariableRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/variables/{variable_name}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -24193,7 +24640,8 @@ func (s *Server) handleGetPlatformVariableRequest(args [1]string, argsEscaped bo
 					In:   "query",
 				}: params.Kind,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -24244,6 +24692,9 @@ func (s *Server) handleGetPlatformVariableRequest(args [1]string, argsEscaped bo
 //
 // GET /projects/{project_id}/policies/{policy_id}
 func (s *Server) handleGetPolicyRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/policies/{policy_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -24408,7 +24859,8 @@ func (s *Server) handleGetPolicyRequest(args [2]string, argsEscaped bool, w http
 					In:   "path",
 				}: params.PolicyID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -24459,6 +24911,9 @@ func (s *Server) handleGetPolicyRequest(args [2]string, argsEscaped bool, w http
 //
 // GET /projects/{project_id}/policies/revisions/{revision_id}
 func (s *Server) handleGetPolicyRevisionRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/policies/revisions/{revision_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -24623,7 +25078,8 @@ func (s *Server) handleGetPolicyRevisionRequest(args [2]string, argsEscaped bool
 					In:   "path",
 				}: params.RevisionID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -24671,6 +25127,9 @@ func (s *Server) handleGetPolicyRevisionRequest(args [2]string, argsEscaped bool
 //
 // GET /projects/{project_id}
 func (s *Server) handleGetProjectRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -24831,7 +25290,8 @@ func (s *Server) handleGetProjectRequest(args [1]string, argsEscaped bool, w htt
 					In:   "path",
 				}: params.ProjectID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -24892,6 +25352,9 @@ func (s *Server) handleGetProjectRequest(args [1]string, argsEscaped bool, w htt
 //
 // GET /projects/{project_id}/claim/status
 func (s *Server) handleGetProjectClaimStatusRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/claim/status"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -25038,7 +25501,8 @@ func (s *Server) handleGetProjectClaimStatusRequest(args [1]string, argsEscaped 
 					In:   "query",
 				}: params.ChallengeID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -25095,6 +25559,9 @@ func (s *Server) handleGetProjectClaimStatusRequest(args [1]string, argsEscaped 
 //
 // GET /projects/{project_id}/claim/window
 func (s *Server) handleGetProjectClaimWindowRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/claim/window"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -25197,7 +25664,8 @@ func (s *Server) handleGetProjectClaimWindowRequest(args [1]string, argsEscaped 
 					In:   "query",
 				}: params.ChallengeID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -25245,6 +25713,9 @@ func (s *Server) handleGetProjectClaimWindowRequest(args [1]string, argsEscaped 
 //
 // GET /projects/{project_id}/domains/{domain_id}
 func (s *Server) handleGetProjectDomainRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/domains/{domain_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -25409,7 +25880,8 @@ func (s *Server) handleGetProjectDomainRequest(args [2]string, argsEscaped bool,
 					In:   "path",
 				}: params.DomainID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -25460,6 +25932,9 @@ func (s *Server) handleGetProjectDomainRequest(args [2]string, argsEscaped bool,
 //
 // GET /readyz
 func (s *Server) handleGetReadyRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/readyz"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -25539,6 +26014,7 @@ func (s *Server) handleGetReadyRequest(args [0]string, argsEscaped bool, w http.
 			Body:             nil,
 			RawBody:          rawBody,
 			Params:           middleware.Parameters{},
+			ParamsStruct:     nil,
 			Raw:              r,
 		}
 
@@ -25597,6 +26073,9 @@ func (s *Server) handleGetReadyRequest(args [0]string, argsEscaped bool, w http.
 //
 // GET /projects/{project_id}/releases/{release_id}
 func (s *Server) handleGetReleaseRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/releases/{release_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -25761,7 +26240,8 @@ func (s *Server) handleGetReleaseRequest(args [2]string, argsEscaped bool, w htt
 					In:   "path",
 				}: params.ReleaseID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -25820,6 +26300,9 @@ func (s *Server) handleGetReleaseRequest(args [2]string, argsEscaped bool, w htt
 //
 // GET /projects/{project_id}/role_assignments/{role_assignment_id}
 func (s *Server) handleGetRoleAssignmentRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/role_assignments/{role_assignment_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -25988,7 +26471,8 @@ func (s *Server) handleGetRoleAssignmentRequest(args [2]string, argsEscaped bool
 					In:   "query",
 				}: params.Expand,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -26040,6 +26524,9 @@ func (s *Server) handleGetRoleAssignmentRequest(args [2]string, argsEscaped bool
 //
 // GET /projects/{project_id}/schemas/{schema_id}
 func (s *Server) handleGetSchemaRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/schemas/{schema_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -26208,7 +26695,8 @@ func (s *Server) handleGetSchemaRequest(args [2]string, argsEscaped bool, w http
 					In:   "path",
 				}: params.ProjectID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -26262,6 +26750,9 @@ func (s *Server) handleGetSchemaRequest(args [2]string, argsEscaped bool, w http
 //
 // GET /projects/{project_id}/sessions/{session_id}
 func (s *Server) handleGetSessionRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/sessions/{session_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -26408,7 +26899,8 @@ func (s *Server) handleGetSessionRequest(args [2]string, argsEscaped bool, w htt
 					In:   "path",
 				}: params.SessionID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -26456,6 +26948,9 @@ func (s *Server) handleGetSessionRequest(args [2]string, argsEscaped bool, w htt
 //
 // GET /projects/{project_id}/teams/{team_id}
 func (s *Server) handleGetTeamRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/teams/{team_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -26620,7 +27115,8 @@ func (s *Server) handleGetTeamRequest(args [2]string, argsEscaped bool, w http.R
 					In:   "path",
 				}: params.TeamID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -26667,6 +27163,9 @@ func (s *Server) handleGetTeamRequest(args [2]string, argsEscaped bool, w http.R
 //
 // GET /projects/{project_id}/users/{user_id}
 func (s *Server) handleGetUserRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/users/{user_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -26835,7 +27334,8 @@ func (s *Server) handleGetUserRequest(args [2]string, argsEscaped bool, w http.R
 					In:   "path",
 				}: params.UserID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -26883,6 +27383,9 @@ func (s *Server) handleGetUserRequest(args [2]string, argsEscaped bool, w http.R
 //
 // GET /projects/{project_id}/users/{user_id}/password
 func (s *Server) handleGetUserPasswordStateRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/users/{user_id}/password"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -27047,7 +27550,8 @@ func (s *Server) handleGetUserPasswordStateRequest(args [2]string, argsEscaped b
 					In:   "path",
 				}: params.UserID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -27097,6 +27601,9 @@ func (s *Server) handleGetUserPasswordStateRequest(args [2]string, argsEscaped b
 //
 // GET /projects/{project_id}/variables/{variable_name}
 func (s *Server) handleGetVariableRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/variables/{variable_name}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -27265,7 +27772,8 @@ func (s *Server) handleGetVariableRequest(args [2]string, argsEscaped bool, w ht
 					In:   "query",
 				}: params.Kind,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -27317,6 +27825,9 @@ func (s *Server) handleGetVariableRequest(args [2]string, argsEscaped bool, w ht
 //
 // GET /projects/{project_id}/branding
 func (s *Server) handleListBrandingRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/branding"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -27485,7 +27996,8 @@ func (s *Server) handleListBrandingRequest(args [1]string, argsEscaped bool, w h
 					In:   "query",
 				}: params.PageToken,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -27533,6 +28045,9 @@ func (s *Server) handleListBrandingRequest(args [1]string, argsEscaped bool, w h
 //
 // GET /projects/{project_id}/connections/{connection_id}/revisions
 func (s *Server) handleListConnectionRevisionsRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/connections/{connection_id}/revisions"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -27687,7 +28202,8 @@ func (s *Server) handleListConnectionRevisionsRequest(args [2]string, argsEscape
 					In:   "query",
 				}: params.PageToken,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -27736,6 +28252,9 @@ func (s *Server) handleListConnectionRevisionsRequest(args [2]string, argsEscape
 //
 // GET /projects/{project_id}/deployments/{deployment_id}/variables
 func (s *Server) handleListDeploymentVariablesRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/deployments/{deployment_id}/variables"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -27882,7 +28401,8 @@ func (s *Server) handleListDeploymentVariablesRequest(args [2]string, argsEscape
 					In:   "path",
 				}: params.DeploymentID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -27948,6 +28468,9 @@ func (s *Server) handleListDeploymentVariablesRequest(args [2]string, argsEscape
 //
 // GET /projects/{project_id}/deployments
 func (s *Server) handleListDeploymentsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/deployments"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -28132,7 +28655,8 @@ func (s *Server) handleListDeploymentsRequest(args [1]string, argsEscaped bool, 
 					In:   "query",
 				}: params.PageToken,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -28203,6 +28727,9 @@ func (s *Server) handleListDeploymentsRequest(args [1]string, argsEscaped bool, 
 //
 // GET /projects/{project_id}/events
 func (s *Server) handleListEventsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/events"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -28443,7 +28970,8 @@ func (s *Server) handleListEventsRequest(args [1]string, argsEscaped bool, w htt
 					In:   "query",
 				}: params.Limit,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -28493,6 +29021,9 @@ func (s *Server) handleListEventsRequest(args [1]string, argsEscaped bool, w htt
 //
 // GET /projects/{project_id}/flow_definitions
 func (s *Server) handleListFlowDefinitionsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/flow_definitions"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -28677,7 +29208,8 @@ func (s *Server) handleListFlowDefinitionsRequest(args [1]string, argsEscaped bo
 					In:   "query",
 				}: params.Expand,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -28729,6 +29261,9 @@ func (s *Server) handleListFlowDefinitionsRequest(args [1]string, argsEscaped bo
 //
 // GET /projects/{project_id}/invitations
 func (s *Server) handleListInvitationsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/invitations"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -28909,7 +29444,8 @@ func (s *Server) handleListInvitationsRequest(args [1]string, argsEscaped bool, 
 					In:   "query",
 				}: params.Expand,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -28965,6 +29501,9 @@ func (s *Server) handleListInvitationsRequest(args [1]string, argsEscaped bool, 
 //
 // GET /projects/{project_id}/users/me/consents
 func (s *Server) handleListMyConsentsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/users/me/consents"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -29133,7 +29672,8 @@ func (s *Server) handleListMyConsentsRequest(args [1]string, argsEscaped bool, w
 					In:   "path",
 				}: params.ProjectID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -29184,6 +29724,9 @@ func (s *Server) handleListMyConsentsRequest(args [1]string, argsEscaped bool, w
 //
 // GET /projects/{project_id}/users/me/identity_links
 func (s *Server) handleListMyIdentityLinksRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/users/me/identity_links"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -29352,7 +29895,8 @@ func (s *Server) handleListMyIdentityLinksRequest(args [1]string, argsEscaped bo
 					In:   "path",
 				}: params.ProjectID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -29404,6 +29948,9 @@ func (s *Server) handleListMyIdentityLinksRequest(args [1]string, argsEscaped bo
 //
 // GET /projects/{project_id}/users/me/passkeys
 func (s *Server) handleListMyPasskeysRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/users/me/passkeys"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -29572,7 +30119,8 @@ func (s *Server) handleListMyPasskeysRequest(args [1]string, argsEscaped bool, w
 					In:   "path",
 				}: params.ProjectID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -29621,6 +30169,9 @@ func (s *Server) handleListMyPasskeysRequest(args [1]string, argsEscaped bool, w
 //
 // GET /platform/users/me/personal_access_tokens
 func (s *Server) handleListMyPersonalAccessTokensRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/users/me/personal_access_tokens"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -29785,7 +30336,8 @@ func (s *Server) handleListMyPersonalAccessTokensRequest(args [0]string, argsEsc
 					In:   "query",
 				}: params.PageToken,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -29844,6 +30396,9 @@ func (s *Server) handleListMyPersonalAccessTokensRequest(args [0]string, argsEsc
 //
 // GET /platform/users/me/consents
 func (s *Server) handleListMyPlatformConsentsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/users/me/consents"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -30008,7 +30563,8 @@ func (s *Server) handleListMyPlatformConsentsRequest(args [0]string, argsEscaped
 					In:   "query",
 				}: params.PageToken,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -30062,6 +30618,9 @@ func (s *Server) handleListMyPlatformConsentsRequest(args [0]string, argsEscaped
 //
 // GET /platform/users/me/identity_links
 func (s *Server) handleListMyPlatformIdentityLinksRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/users/me/identity_links"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -30226,7 +30785,8 @@ func (s *Server) handleListMyPlatformIdentityLinksRequest(args [0]string, argsEs
 					In:   "query",
 				}: params.PageToken,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -30281,6 +30841,9 @@ func (s *Server) handleListMyPlatformIdentityLinksRequest(args [0]string, argsEs
 //
 // GET /platform/users/me/passkeys
 func (s *Server) handleListMyPlatformPasskeysRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/users/me/passkeys"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -30445,7 +31008,8 @@ func (s *Server) handleListMyPlatformPasskeysRequest(args [0]string, argsEscaped
 					In:   "query",
 				}: params.PageToken,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -30504,6 +31068,9 @@ func (s *Server) handleListMyPlatformPasskeysRequest(args [0]string, argsEscaped
 //
 // GET /platform/users/me/sessions
 func (s *Server) handleListMyPlatformSessionsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/users/me/sessions"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -30668,7 +31235,8 @@ func (s *Server) handleListMyPlatformSessionsRequest(args [0]string, argsEscaped
 					In:   "query",
 				}: params.PageToken,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -30721,6 +31289,9 @@ func (s *Server) handleListMyPlatformSessionsRequest(args [0]string, argsEscaped
 //
 // GET /platform/users/me/teams
 func (s *Server) handleListMyPlatformTeamsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/users/me/teams"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -30885,7 +31456,8 @@ func (s *Server) handleListMyPlatformTeamsRequest(args [0]string, argsEscaped bo
 					In:   "query",
 				}: params.PageToken,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -30950,6 +31522,9 @@ func (s *Server) handleListMyPlatformTeamsRequest(args [0]string, argsEscaped bo
 //
 // GET /platform/users/me/projects
 func (s *Server) handleListMyProjectsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/users/me/projects"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -31122,7 +31697,8 @@ func (s *Server) handleListMyProjectsRequest(args [0]string, argsEscaped bool, w
 					In:   "query",
 				}: params.Order,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -31178,6 +31754,9 @@ func (s *Server) handleListMyProjectsRequest(args [0]string, argsEscaped bool, w
 //
 // GET /projects/{project_id}/users/me/sessions
 func (s *Server) handleListMySessionsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/users/me/sessions"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -31346,7 +31925,8 @@ func (s *Server) handleListMySessionsRequest(args [1]string, argsEscaped bool, w
 					In:   "path",
 				}: params.ProjectID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -31396,6 +31976,9 @@ func (s *Server) handleListMySessionsRequest(args [1]string, argsEscaped bool, w
 //
 // GET /projects/{project_id}/users/me/teams
 func (s *Server) handleListMyTeamsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/users/me/teams"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -31564,7 +32147,8 @@ func (s *Server) handleListMyTeamsRequest(args [1]string, argsEscaped bool, w ht
 					In:   "path",
 				}: params.ProjectID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -31617,6 +32201,9 @@ func (s *Server) handleListMyTeamsRequest(args [1]string, argsEscaped bool, w ht
 // [ADR 098]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/098-root-account-and-platform-admins.md
 // [ADR 099]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md
 func (s *Server) handleListPlatformAdminsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/admins"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -31762,6 +32349,7 @@ func (s *Server) handleListPlatformAdminsRequest(args [0]string, argsEscaped boo
 			Body:             nil,
 			RawBody:          rawBody,
 			Params:           middleware.Parameters{},
+			ParamsStruct:     nil,
 			Raw:              r,
 		}
 
@@ -31817,6 +32405,9 @@ func (s *Server) handleListPlatformAdminsRequest(args [0]string, argsEscaped boo
 //
 // GET /platform/branding
 func (s *Server) handleListPlatformBrandingRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/branding"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -31981,7 +32572,8 @@ func (s *Server) handleListPlatformBrandingRequest(args [0]string, argsEscaped b
 					In:   "query",
 				}: params.PageToken,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -32032,6 +32624,9 @@ func (s *Server) handleListPlatformBrandingRequest(args [0]string, argsEscaped b
 //
 // GET /platform/connections/{connection_id}/revisions
 func (s *Server) handleListPlatformConnectionRevisionsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/connections/{connection_id}/revisions"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -32182,7 +32777,8 @@ func (s *Server) handleListPlatformConnectionRevisionsRequest(args [1]string, ar
 					In:   "query",
 				}: params.PageToken,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -32234,6 +32830,9 @@ func (s *Server) handleListPlatformConnectionRevisionsRequest(args [1]string, ar
 //
 // GET /platform/deployments/{deployment_id}/variables
 func (s *Server) handleListPlatformDeploymentVariablesRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/deployments/{deployment_id}/variables"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -32376,7 +32975,8 @@ func (s *Server) handleListPlatformDeploymentVariablesRequest(args [1]string, ar
 					In:   "path",
 				}: params.DeploymentID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -32445,6 +33045,9 @@ func (s *Server) handleListPlatformDeploymentVariablesRequest(args [1]string, ar
 //
 // GET /platform/deployments
 func (s *Server) handleListPlatformDeploymentsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/deployments"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -32625,7 +33228,8 @@ func (s *Server) handleListPlatformDeploymentsRequest(args [0]string, argsEscape
 					In:   "query",
 				}: params.PageToken,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -32699,6 +33303,9 @@ func (s *Server) handleListPlatformDeploymentsRequest(args [0]string, argsEscape
 //
 // GET /platform/events
 func (s *Server) handleListPlatformEventsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/events"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -32935,7 +33542,8 @@ func (s *Server) handleListPlatformEventsRequest(args [0]string, argsEscaped boo
 					In:   "query",
 				}: params.Limit,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -32988,6 +33596,9 @@ func (s *Server) handleListPlatformEventsRequest(args [0]string, argsEscaped boo
 //
 // GET /platform/flow_definitions
 func (s *Server) handleListPlatformFlowDefinitionsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/flow_definitions"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -33168,7 +33779,8 @@ func (s *Server) handleListPlatformFlowDefinitionsRequest(args [0]string, argsEs
 					In:   "query",
 				}: params.Expand,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -33222,6 +33834,9 @@ func (s *Server) handleListPlatformFlowDefinitionsRequest(args [0]string, argsEs
 //
 // GET /platform/policies
 func (s *Server) handleListPlatformPoliciesRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/policies"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -33390,7 +34005,8 @@ func (s *Server) handleListPlatformPoliciesRequest(args [0]string, argsEscaped b
 					In:   "query",
 				}: params.Policy,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -33445,6 +34061,9 @@ func (s *Server) handleListPlatformPoliciesRequest(args [0]string, argsEscaped b
 //
 // GET /platform/policies/{policy_id}/revisions
 func (s *Server) handleListPlatformPolicyRevisionsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/policies/{policy_id}/revisions"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -33613,7 +34232,8 @@ func (s *Server) handleListPlatformPolicyRevisionsRequest(args [1]string, argsEs
 					In:   "query",
 				}: params.PageToken,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -33664,6 +34284,9 @@ func (s *Server) handleListPlatformPolicyRevisionsRequest(args [1]string, argsEs
 //
 // GET /platform/previews
 func (s *Server) handleListPlatformPreviewsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/previews"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -33810,7 +34433,8 @@ func (s *Server) handleListPlatformPreviewsRequest(args [0]string, argsEscaped b
 					In:   "query",
 				}: params.PageToken,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -33869,6 +34493,9 @@ func (s *Server) handleListPlatformPreviewsRequest(args [0]string, argsEscaped b
 //
 // GET /platform/releases
 func (s *Server) handleListPlatformReleasesRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/releases"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -34037,7 +34664,8 @@ func (s *Server) handleListPlatformReleasesRequest(args [0]string, argsEscaped b
 					In:   "query",
 				}: params.PageToken,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -34088,6 +34716,9 @@ func (s *Server) handleListPlatformReleasesRequest(args [0]string, argsEscaped b
 //
 // GET /platform/schemas
 func (s *Server) handleListPlatformSchemasRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/schemas"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -34268,7 +34899,8 @@ func (s *Server) handleListPlatformSchemasRequest(args [0]string, argsEscaped bo
 					In:   "query",
 				}: params.Expand,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -34317,6 +34949,9 @@ func (s *Server) handleListPlatformSchemasRequest(args [0]string, argsEscaped bo
 //
 // GET /platform/users/{user_id}/identity_links
 func (s *Server) handleListPlatformUserIdentityLinksRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/users/{user_id}/identity_links"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -34485,7 +35120,8 @@ func (s *Server) handleListPlatformUserIdentityLinksRequest(args [1]string, args
 					In:   "path",
 				}: params.UserID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -34536,6 +35172,9 @@ func (s *Server) handleListPlatformUserIdentityLinksRequest(args [1]string, args
 //
 // GET /platform/users/{user_id}/passkeys
 func (s *Server) handleListPlatformUserPasskeysRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/users/{user_id}/passkeys"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -34704,7 +35343,8 @@ func (s *Server) handleListPlatformUserPasskeysRequest(args [1]string, argsEscap
 					In:   "path",
 				}: params.UserID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -34757,6 +35397,9 @@ func (s *Server) handleListPlatformUserPasskeysRequest(args [1]string, argsEscap
 //
 // GET /platform/users/{user_id}/teams
 func (s *Server) handleListPlatformUserTeamsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/users/{user_id}/teams"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -34925,7 +35568,8 @@ func (s *Server) handleListPlatformUserTeamsRequest(args [1]string, argsEscaped 
 					In:   "path",
 				}: params.UserID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -34977,6 +35621,9 @@ func (s *Server) handleListPlatformUserTeamsRequest(args [1]string, argsEscaped 
 //
 // GET /platform/variables
 func (s *Server) handleListPlatformVariablesRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/variables"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -35137,7 +35784,8 @@ func (s *Server) handleListPlatformVariablesRequest(args [0]string, argsEscaped 
 					In:   "query",
 				}: params.Kind,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -35188,6 +35836,9 @@ func (s *Server) handleListPlatformVariablesRequest(args [0]string, argsEscaped 
 //
 // GET /projects/{project_id}/policies
 func (s *Server) handleListPoliciesRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/policies"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -35360,7 +36011,8 @@ func (s *Server) handleListPoliciesRequest(args [1]string, argsEscaped bool, w h
 					In:   "query",
 				}: params.Policy,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -35412,6 +36064,9 @@ func (s *Server) handleListPoliciesRequest(args [1]string, argsEscaped bool, w h
 //
 // GET /projects/{project_id}/policies/{policy_id}/revisions
 func (s *Server) handleListPolicyRevisionsRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/policies/{policy_id}/revisions"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -35584,7 +36239,8 @@ func (s *Server) handleListPolicyRevisionsRequest(args [2]string, argsEscaped bo
 					In:   "query",
 				}: params.PageToken,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -35632,6 +36288,9 @@ func (s *Server) handleListPolicyRevisionsRequest(args [2]string, argsEscaped bo
 //
 // GET /projects/{project_id}/domains
 func (s *Server) handleListProjectDomainsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/domains"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -35800,7 +36459,8 @@ func (s *Server) handleListProjectDomainsRequest(args [1]string, argsEscaped boo
 					In:   "query",
 				}: params.PageToken,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -35879,6 +36539,9 @@ func (s *Server) handleListProjectDomainsRequest(args [1]string, argsEscaped boo
 //
 // GET /projects/{project_id}/members
 func (s *Server) handleListProjectMembersRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/members"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -36051,7 +36714,8 @@ func (s *Server) handleListProjectMembersRequest(args [1]string, argsEscaped boo
 					In:   "query",
 				}: params.Role,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -36099,6 +36763,9 @@ func (s *Server) handleListProjectMembersRequest(args [1]string, argsEscaped boo
 //
 // GET /projects/{project_id}/previews
 func (s *Server) handleListProjectPreviewsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/previews"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -36249,7 +36916,8 @@ func (s *Server) handleListProjectPreviewsRequest(args [1]string, argsEscaped bo
 					In:   "query",
 				}: params.PageToken,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -36305,6 +36973,9 @@ func (s *Server) handleListProjectPreviewsRequest(args [1]string, argsEscaped bo
 //
 // GET /projects/{project_id}/releases
 func (s *Server) handleListReleasesRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/releases"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -36477,7 +37148,8 @@ func (s *Server) handleListReleasesRequest(args [1]string, argsEscaped bool, w h
 					In:   "query",
 				}: params.PageToken,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -36525,6 +37197,9 @@ func (s *Server) handleListReleasesRequest(args [1]string, argsEscaped bool, w h
 //
 // GET /projects/{project_id}/schemas
 func (s *Server) handleListSchemasRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/schemas"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -36709,7 +37384,8 @@ func (s *Server) handleListSchemasRequest(args [1]string, argsEscaped bool, w ht
 					In:   "query",
 				}: params.Expand,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -36755,6 +37431,9 @@ func (s *Server) handleListSchemasRequest(args [1]string, argsEscaped bool, w ht
 //
 // GET /projects/{project_id}/users/{user_id}/identity_links
 func (s *Server) handleListUserIdentityLinksRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/users/{user_id}/identity_links"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -36927,7 +37606,8 @@ func (s *Server) handleListUserIdentityLinksRequest(args [2]string, argsEscaped 
 					In:   "path",
 				}: params.UserID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -36975,6 +37655,9 @@ func (s *Server) handleListUserIdentityLinksRequest(args [2]string, argsEscaped 
 //
 // GET /projects/{project_id}/users/{user_id}/passkeys
 func (s *Server) handleListUserPasskeysRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/users/{user_id}/passkeys"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -37147,7 +37830,8 @@ func (s *Server) handleListUserPasskeysRequest(args [2]string, argsEscaped bool,
 					In:   "path",
 				}: params.UserID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -37197,6 +37881,9 @@ func (s *Server) handleListUserPasskeysRequest(args [2]string, argsEscaped bool,
 //
 // GET /projects/{project_id}/users/{user_id}/teams
 func (s *Server) handleListUserTeamsRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/users/{user_id}/teams"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -37369,7 +38056,8 @@ func (s *Server) handleListUserTeamsRequest(args [2]string, argsEscaped bool, w 
 					In:   "path",
 				}: params.UserID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -37418,6 +38106,9 @@ func (s *Server) handleListUserTeamsRequest(args [2]string, argsEscaped bool, w 
 //
 // GET /projects/{project_id}/variables
 func (s *Server) handleListVariablesRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/variables"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -37582,7 +38273,8 @@ func (s *Server) handleListVariablesRequest(args [1]string, argsEscaped bool, w 
 					In:   "query",
 				}: params.Kind,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -37637,6 +38329,9 @@ func (s *Server) handleListVariablesRequest(args [1]string, argsEscaped bool, w 
 //
 // POST /platform/invitations/lookup
 func (s *Server) handleLookupInvitationRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/invitations/lookup"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -37797,6 +38492,7 @@ func (s *Server) handleLookupInvitationRequest(args [0]string, argsEscaped bool,
 			Body:             request,
 			RawBody:          rawBody,
 			Params:           middleware.Parameters{},
+			ParamsStruct:     nil,
 			Raw:              r,
 		}
 
@@ -37869,6 +38565,9 @@ func (s *Server) handleLookupInvitationRequest(args [0]string, argsEscaped bool,
 //
 // POST /projects/{project_id}/applications
 func (s *Server) handlePublishApplicationRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/applications"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -38030,7 +38729,8 @@ func (s *Server) handlePublishApplicationRequest(args [1]string, argsEscaped boo
 					In:   "header",
 				}: params.IdempotencyKey,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -38083,6 +38783,9 @@ func (s *Server) handlePublishApplicationRequest(args [1]string, argsEscaped boo
 //
 // POST /projects/{project_id}/branding
 func (s *Server) handlePublishBrandingRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/branding"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -38240,7 +38943,8 @@ func (s *Server) handlePublishBrandingRequest(args [1]string, argsEscaped bool, 
 					In:   "path",
 				}: params.ProjectID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -38323,6 +39027,9 @@ func (s *Server) handlePublishBrandingRequest(args [1]string, argsEscaped bool, 
 //
 // POST /projects/{project_id}/connections
 func (s *Server) handlePublishConnectionRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/connections"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -38480,7 +39187,8 @@ func (s *Server) handlePublishConnectionRequest(args [1]string, argsEscaped bool
 					In:   "path",
 				}: params.ProjectID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -38539,6 +39247,9 @@ func (s *Server) handlePublishConnectionRequest(args [1]string, argsEscaped bool
 //
 // POST /projects/{project_id}/flow_definitions
 func (s *Server) handlePublishFlowDefinitionRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/flow_definitions"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -38696,7 +39407,8 @@ func (s *Server) handlePublishFlowDefinitionRequest(args [1]string, argsEscaped 
 					In:   "path",
 				}: params.ProjectID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -38771,6 +39483,9 @@ func (s *Server) handlePublishFlowDefinitionRequest(args [1]string, argsEscaped 
 //
 // POST /platform/applications
 func (s *Server) handlePublishPlatformApplicationRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/applications"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -38928,7 +39643,8 @@ func (s *Server) handlePublishPlatformApplicationRequest(args [0]string, argsEsc
 					In:   "header",
 				}: params.IdempotencyKey,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -38984,6 +39700,9 @@ func (s *Server) handlePublishPlatformApplicationRequest(args [0]string, argsEsc
 //
 // POST /platform/branding
 func (s *Server) handlePublishPlatformBrandingRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/branding"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -39126,6 +39845,7 @@ func (s *Server) handlePublishPlatformBrandingRequest(args [0]string, argsEscape
 			Body:             request,
 			RawBody:          rawBody,
 			Params:           middleware.Parameters{},
+			ParamsStruct:     nil,
 			Raw:              r,
 		}
 
@@ -39212,6 +39932,9 @@ func (s *Server) handlePublishPlatformBrandingRequest(args [0]string, argsEscape
 //
 // POST /platform/connections
 func (s *Server) handlePublishPlatformConnectionRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/connections"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -39354,6 +40077,7 @@ func (s *Server) handlePublishPlatformConnectionRequest(args [0]string, argsEsca
 			Body:             request,
 			RawBody:          rawBody,
 			Params:           middleware.Parameters{},
+			ParamsStruct:     nil,
 			Raw:              r,
 		}
 
@@ -39416,6 +40140,9 @@ func (s *Server) handlePublishPlatformConnectionRequest(args [0]string, argsEsca
 //
 // POST /platform/flow_definitions
 func (s *Server) handlePublishPlatformFlowDefinitionRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/flow_definitions"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -39558,6 +40285,7 @@ func (s *Server) handlePublishPlatformFlowDefinitionRequest(args [0]string, args
 			Body:             request,
 			RawBody:          rawBody,
 			Params:           middleware.Parameters{},
+			ParamsStruct:     nil,
 			Raw:              r,
 		}
 
@@ -39624,6 +40352,9 @@ func (s *Server) handlePublishPlatformFlowDefinitionRequest(args [0]string, args
 //
 // POST /platform/policies
 func (s *Server) handlePublishPlatformPolicyRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/policies"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -39766,6 +40497,7 @@ func (s *Server) handlePublishPlatformPolicyRequest(args [0]string, argsEscaped 
 			Body:             request,
 			RawBody:          rawBody,
 			Params:           middleware.Parameters{},
+			ParamsStruct:     nil,
 			Raw:              r,
 		}
 
@@ -39825,6 +40557,9 @@ func (s *Server) handlePublishPlatformPolicyRequest(args [0]string, argsEscaped 
 //
 // POST /platform/schemas
 func (s *Server) handlePublishPlatformSchemaRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/schemas"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -39982,7 +40717,8 @@ func (s *Server) handlePublishPlatformSchemaRequest(args [0]string, argsEscaped 
 					In:   "query",
 				}: params.TeamID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -40045,6 +40781,9 @@ func (s *Server) handlePublishPlatformSchemaRequest(args [0]string, argsEscaped 
 //
 // POST /projects/{project_id}/policies
 func (s *Server) handlePublishPolicyRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/policies"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -40202,7 +40941,8 @@ func (s *Server) handlePublishPolicyRequest(args [1]string, argsEscaped bool, w 
 					In:   "path",
 				}: params.ProjectID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -40258,6 +40998,9 @@ func (s *Server) handlePublishPolicyRequest(args [1]string, argsEscaped bool, w 
 //
 // POST /projects/{project_id}/schemas
 func (s *Server) handlePublishSchemaRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/schemas"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -40419,7 +41162,8 @@ func (s *Server) handlePublishSchemaRequest(args [1]string, argsEscaped bool, w 
 					In:   "query",
 				}: params.TeamID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -40474,6 +41218,9 @@ func (s *Server) handlePublishSchemaRequest(args [1]string, argsEscaped bool, w 
 //
 // POST /projects/{project_id}/applications/query
 func (s *Server) handleQueryApplicationsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/applications/query"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -40649,7 +41396,8 @@ func (s *Server) handleQueryApplicationsRequest(args [1]string, argsEscaped bool
 					In:   "path",
 				}: params.ProjectID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -40695,6 +41443,9 @@ func (s *Server) handleQueryApplicationsRequest(args [1]string, argsEscaped bool
 //
 // POST /projects/{project_id}/connections/query
 func (s *Server) handleQueryConnectionsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/connections/query"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -40870,7 +41621,8 @@ func (s *Server) handleQueryConnectionsRequest(args [1]string, argsEscaped bool,
 					In:   "path",
 				}: params.ProjectID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -40923,6 +41675,9 @@ func (s *Server) handleQueryConnectionsRequest(args [1]string, argsEscaped bool,
 //
 // POST /projects/{project_id}/delegations/query
 func (s *Server) handleQueryDelegationsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/delegations/query"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -41080,7 +41835,8 @@ func (s *Server) handleQueryDelegationsRequest(args [1]string, argsEscaped bool,
 					In:   "path",
 				}: params.ProjectID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -41138,6 +41894,9 @@ func (s *Server) handleQueryDelegationsRequest(args [1]string, argsEscaped bool,
 //
 // POST /platform/applications/query
 func (s *Server) handleQueryPlatformApplicationsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/applications/query"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -41298,6 +42057,7 @@ func (s *Server) handleQueryPlatformApplicationsRequest(args [0]string, argsEsca
 			Body:             request,
 			RawBody:          rawBody,
 			Params:           middleware.Parameters{},
+			ParamsStruct:     nil,
 			Raw:              r,
 		}
 
@@ -41347,6 +42107,9 @@ func (s *Server) handleQueryPlatformApplicationsRequest(args [0]string, argsEsca
 //
 // POST /platform/connections/query
 func (s *Server) handleQueryPlatformConnectionsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/connections/query"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -41507,6 +42270,7 @@ func (s *Server) handleQueryPlatformConnectionsRequest(args [0]string, argsEscap
 			Body:             request,
 			RawBody:          rawBody,
 			Params:           middleware.Parameters{},
+			ParamsStruct:     nil,
 			Raw:              r,
 		}
 
@@ -41563,6 +42327,9 @@ func (s *Server) handleQueryPlatformConnectionsRequest(args [0]string, argsEscap
 //
 // POST /platform/delegations/query
 func (s *Server) handleQueryPlatformDelegationsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/delegations/query"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -41705,6 +42472,7 @@ func (s *Server) handleQueryPlatformDelegationsRequest(args [0]string, argsEscap
 			Body:             request,
 			RawBody:          rawBody,
 			Params:           middleware.Parameters{},
+			ParamsStruct:     nil,
 			Raw:              r,
 		}
 
@@ -41757,6 +42525,9 @@ func (s *Server) handleQueryPlatformDelegationsRequest(args [0]string, argsEscap
 //
 // POST /platform/sessions/query
 func (s *Server) handleQueryPlatformSessionsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/sessions/query"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -41899,6 +42670,7 @@ func (s *Server) handleQueryPlatformSessionsRequest(args [0]string, argsEscaped 
 			Body:             request,
 			RawBody:          rawBody,
 			Params:           middleware.Parameters{},
+			ParamsStruct:     nil,
 			Raw:              r,
 		}
 
@@ -41949,6 +42721,9 @@ func (s *Server) handleQueryPlatformSessionsRequest(args [0]string, argsEscaped 
 //
 // POST /platform/teams/query
 func (s *Server) handleQueryPlatformTeamsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/teams/query"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -42109,6 +42884,7 @@ func (s *Server) handleQueryPlatformTeamsRequest(args [0]string, argsEscaped boo
 			Body:             request,
 			RawBody:          rawBody,
 			Params:           middleware.Parameters{},
+			ParamsStruct:     nil,
 			Raw:              r,
 		}
 
@@ -42165,6 +42941,9 @@ func (s *Server) handleQueryPlatformTeamsRequest(args [0]string, argsEscaped boo
 //
 // POST /platform/users/query
 func (s *Server) handleQueryPlatformUsersRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/users/query"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -42325,6 +43104,7 @@ func (s *Server) handleQueryPlatformUsersRequest(args [0]string, argsEscaped boo
 			Body:             request,
 			RawBody:          rawBody,
 			Params:           middleware.Parameters{},
+			ParamsStruct:     nil,
 			Raw:              r,
 		}
 
@@ -42373,6 +43153,9 @@ func (s *Server) handleQueryPlatformUsersRequest(args [0]string, argsEscaped boo
 //
 // POST /projects/query
 func (s *Server) handleQueryProjectsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/query"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -42515,6 +43298,7 @@ func (s *Server) handleQueryProjectsRequest(args [0]string, argsEscaped bool, w 
 			Body:             request,
 			RawBody:          rawBody,
 			Params:           middleware.Parameters{},
+			ParamsStruct:     nil,
 			Raw:              r,
 		}
 
@@ -42574,6 +43358,9 @@ func (s *Server) handleQueryProjectsRequest(args [0]string, argsEscaped bool, w 
 //
 // POST /projects/{project_id}/role_assignments/query
 func (s *Server) handleQueryRoleAssignmentsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/role_assignments/query"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -42749,7 +43536,8 @@ func (s *Server) handleQueryRoleAssignmentsRequest(args [1]string, argsEscaped b
 					In:   "path",
 				}: params.ProjectID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -42798,6 +43586,9 @@ func (s *Server) handleQueryRoleAssignmentsRequest(args [1]string, argsEscaped b
 //
 // POST /projects/{project_id}/sessions/query
 func (s *Server) handleQuerySessionsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/sessions/query"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -42955,7 +43746,8 @@ func (s *Server) handleQuerySessionsRequest(args [1]string, argsEscaped bool, w 
 					In:   "path",
 				}: params.ProjectID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -43002,6 +43794,9 @@ func (s *Server) handleQuerySessionsRequest(args [1]string, argsEscaped bool, w 
 //
 // POST /projects/{project_id}/teams/query
 func (s *Server) handleQueryTeamsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/teams/query"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -43177,7 +43972,8 @@ func (s *Server) handleQueryTeamsRequest(args [1]string, argsEscaped bool, w htt
 					In:   "path",
 				}: params.ProjectID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -43230,6 +44026,9 @@ func (s *Server) handleQueryTeamsRequest(args [1]string, argsEscaped bool, w htt
 //
 // POST /projects/{project_id}/users/query
 func (s *Server) handleQueryUsersRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/users/query"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -43405,7 +44204,8 @@ func (s *Server) handleQueryUsersRequest(args [1]string, argsEscaped bool, w htt
 					In:   "path",
 				}: params.ProjectID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -43459,6 +44259,9 @@ func (s *Server) handleQueryUsersRequest(args [1]string, argsEscaped bool, w htt
 //
 // POST /platform/invitations/reject
 func (s *Server) handleRejectInvitationRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/invitations/reject"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -43619,6 +44422,7 @@ func (s *Server) handleRejectInvitationRequest(args [0]string, argsEscaped bool,
 			Body:             request,
 			RawBody:          rawBody,
 			Params:           middleware.Parameters{},
+			ParamsStruct:     nil,
 			Raw:              r,
 		}
 
@@ -43673,6 +44477,9 @@ func (s *Server) handleRejectInvitationRequest(args [0]string, argsEscaped bool,
 //
 // POST /platform/origins/remove
 func (s *Server) handleRemovePlatformOriginRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/origins/remove"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -43833,6 +44640,7 @@ func (s *Server) handleRemovePlatformOriginRequest(args [0]string, argsEscaped b
 			Body:             request,
 			RawBody:          rawBody,
 			Params:           middleware.Parameters{},
+			ParamsStruct:     nil,
 			Raw:              r,
 		}
 
@@ -43888,6 +44696,9 @@ func (s *Server) handleRemovePlatformOriginRequest(args [0]string, argsEscaped b
 //
 // POST /platform/previews/remove
 func (s *Server) handleRemovePlatformPreviewRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/previews/remove"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -44030,6 +44841,7 @@ func (s *Server) handleRemovePlatformPreviewRequest(args [0]string, argsEscaped 
 			Body:             request,
 			RawBody:          rawBody,
 			Params:           middleware.Parameters{},
+			ParamsStruct:     nil,
 			Raw:              r,
 		}
 
@@ -44079,6 +44891,9 @@ func (s *Server) handleRemovePlatformPreviewRequest(args [0]string, argsEscaped 
 //
 // DELETE /projects/{project_id}/domains/{domain_id}
 func (s *Server) handleRemoveProjectDomainRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/domains/{domain_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -44243,7 +45058,8 @@ func (s *Server) handleRemoveProjectDomainRequest(args [2]string, argsEscaped bo
 					In:   "path",
 				}: params.DomainID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -44294,6 +45110,9 @@ func (s *Server) handleRemoveProjectDomainRequest(args [2]string, argsEscaped bo
 //
 // POST /projects/{project_id}/origins/remove
 func (s *Server) handleRemoveProjectOriginRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/origins/remove"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -44469,7 +45288,8 @@ func (s *Server) handleRemoveProjectOriginRequest(args [1]string, argsEscaped bo
 					In:   "path",
 				}: params.ProjectID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -44521,6 +45341,9 @@ func (s *Server) handleRemoveProjectOriginRequest(args [1]string, argsEscaped bo
 //
 // POST /projects/{project_id}/previews/remove
 func (s *Server) handleRemoveProjectPreviewRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/previews/remove"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -44678,7 +45501,8 @@ func (s *Server) handleRemoveProjectPreviewRequest(args [1]string, argsEscaped b
 					In:   "path",
 				}: params.ProjectID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -44729,6 +45553,9 @@ func (s *Server) handleRemoveProjectPreviewRequest(args [1]string, argsEscaped b
 //
 // POST /projects/{project_id}/delegations/{delegation_id}/revoke
 func (s *Server) handleRevokeDelegationRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/delegations/{delegation_id}/revoke"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -44875,7 +45702,8 @@ func (s *Server) handleRevokeDelegationRequest(args [2]string, argsEscaped bool,
 					In:   "path",
 				}: params.ProjectID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -44931,6 +45759,9 @@ func (s *Server) handleRevokeDelegationRequest(args [2]string, argsEscaped bool,
 //
 // DELETE /projects/{project_id}/users/me/consents/{consent_id}
 func (s *Server) handleRevokeMyConsentRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/users/me/consents/{consent_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -45077,7 +45908,8 @@ func (s *Server) handleRevokeMyConsentRequest(args [2]string, argsEscaped bool, 
 					In:   "path",
 				}: params.ProjectID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -45134,6 +45966,9 @@ func (s *Server) handleRevokeMyConsentRequest(args [2]string, argsEscaped bool, 
 //
 // DELETE /projects/{project_id}/users/me/consents
 func (s *Server) handleRevokeMyConsentsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/users/me/consents"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -45276,7 +46111,8 @@ func (s *Server) handleRevokeMyConsentsRequest(args [1]string, argsEscaped bool,
 					In:   "path",
 				}: params.ProjectID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -45327,6 +46163,9 @@ func (s *Server) handleRevokeMyConsentsRequest(args [1]string, argsEscaped bool,
 //
 // DELETE /platform/users/me/personal_access_tokens/{personal_access_token_id}
 func (s *Server) handleRevokeMyPersonalAccessTokenRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/users/me/personal_access_tokens/{personal_access_token_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -45487,7 +46326,8 @@ func (s *Server) handleRevokeMyPersonalAccessTokenRequest(args [1]string, argsEs
 					In:   "path",
 				}: params.PersonalAccessTokenID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -45546,6 +46386,9 @@ func (s *Server) handleRevokeMyPersonalAccessTokenRequest(args [1]string, argsEs
 //
 // DELETE /platform/users/me/consents/{consent_id}
 func (s *Server) handleRevokeMyPlatformConsentRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/users/me/consents/{consent_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -45688,7 +46531,8 @@ func (s *Server) handleRevokeMyPlatformConsentRequest(args [1]string, argsEscape
 					In:   "path",
 				}: params.ConsentID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -45748,6 +46592,9 @@ func (s *Server) handleRevokeMyPlatformConsentRequest(args [1]string, argsEscape
 //
 // DELETE /platform/users/me/consents
 func (s *Server) handleRevokeMyPlatformConsentsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/users/me/consents"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -45875,6 +46722,7 @@ func (s *Server) handleRevokeMyPlatformConsentsRequest(args [0]string, argsEscap
 			Body:             nil,
 			RawBody:          rawBody,
 			Params:           middleware.Parameters{},
+			ParamsStruct:     nil,
 			Raw:              r,
 		}
 
@@ -45931,6 +46779,9 @@ func (s *Server) handleRevokeMyPlatformConsentsRequest(args [0]string, argsEscap
 //
 // DELETE /platform/sessions/me
 func (s *Server) handleRevokeMyPlatformSessionRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/sessions/me"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -46058,6 +46909,7 @@ func (s *Server) handleRevokeMyPlatformSessionRequest(args [0]string, argsEscape
 			Body:             nil,
 			RawBody:          rawBody,
 			Params:           middleware.Parameters{},
+			ParamsStruct:     nil,
 			Raw:              r,
 		}
 
@@ -46111,6 +46963,9 @@ func (s *Server) handleRevokeMyPlatformSessionRequest(args [0]string, argsEscape
 //
 // DELETE /projects/{project_id}/sessions/me
 func (s *Server) handleRevokeMySessionRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/sessions/me"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -46253,7 +47108,8 @@ func (s *Server) handleRevokeMySessionRequest(args [1]string, argsEscaped bool, 
 					In:   "path",
 				}: params.ProjectID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -46307,6 +47163,9 @@ func (s *Server) handleRevokeMySessionRequest(args [1]string, argsEscaped bool, 
 //
 // POST /platform/delegations/{delegation_id}/revoke
 func (s *Server) handleRevokePlatformDelegationRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/delegations/{delegation_id}/revoke"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -46449,7 +47308,8 @@ func (s *Server) handleRevokePlatformDelegationRequest(args [1]string, argsEscap
 					In:   "path",
 				}: params.DelegationID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -46516,6 +47376,9 @@ func (s *Server) handleRevokePlatformDelegationRequest(args [1]string, argsEscap
 //
 // POST /platform/releases/{release_id}/revoke
 func (s *Server) handleRevokePlatformReleaseRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/releases/{release_id}/revoke"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -46676,7 +47539,8 @@ func (s *Server) handleRevokePlatformReleaseRequest(args [1]string, argsEscaped 
 					In:   "path",
 				}: params.ReleaseID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -46736,6 +47600,9 @@ func (s *Server) handleRevokePlatformReleaseRequest(args [1]string, argsEscaped 
 //
 // DELETE /platform/sessions/{session_id}
 func (s *Server) handleRevokePlatformSessionRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/sessions/{session_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -46896,7 +47763,8 @@ func (s *Server) handleRevokePlatformSessionRequest(args [1]string, argsEscaped 
 					In:   "path",
 				}: params.SessionID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -46966,6 +47834,9 @@ func (s *Server) handleRevokePlatformSessionRequest(args [1]string, argsEscaped 
 //
 // [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 func (s *Server) handleRevokePlatformUserConsentsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/users/{user_id}/consents"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -47108,7 +47979,8 @@ func (s *Server) handleRevokePlatformUserConsentsRequest(args [1]string, argsEsc
 					In:   "path",
 				}: params.UserID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -47172,6 +48044,9 @@ func (s *Server) handleRevokePlatformUserConsentsRequest(args [1]string, argsEsc
 //
 // POST /projects/{project_id}/releases/{release_id}/revoke
 func (s *Server) handleRevokeReleaseRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/releases/{release_id}/revoke"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -47336,7 +48211,8 @@ func (s *Server) handleRevokeReleaseRequest(args [2]string, argsEscaped bool, w 
 					In:   "path",
 				}: params.ReleaseID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -47393,6 +48269,9 @@ func (s *Server) handleRevokeReleaseRequest(args [2]string, argsEscaped bool, w 
 //
 // DELETE /projects/{project_id}/sessions/{session_id}
 func (s *Server) handleRevokeSessionRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/sessions/{session_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -47557,7 +48436,8 @@ func (s *Server) handleRevokeSessionRequest(args [2]string, argsEscaped bool, w 
 					In:   "path",
 				}: params.SessionID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -47624,6 +48504,9 @@ func (s *Server) handleRevokeSessionRequest(args [2]string, argsEscaped bool, w 
 //
 // [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 func (s *Server) handleRevokeUserConsentsRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/users/{user_id}/consents"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -47770,7 +48653,8 @@ func (s *Server) handleRevokeUserConsentsRequest(args [2]string, argsEscaped boo
 					In:   "path",
 				}: params.UserID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -47847,6 +48731,9 @@ func (s *Server) handleRevokeUserConsentsRequest(args [2]string, argsEscaped boo
 //
 // POST /projects/{project_id}/deployments/{deployment_id}/rollback
 func (s *Server) handleRollbackDeploymentRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/deployments/{deployment_id}/rollback"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -48026,7 +48913,8 @@ func (s *Server) handleRollbackDeploymentRequest(args [2]string, argsEscaped boo
 					In:   "path",
 				}: params.DeploymentID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -48106,6 +48994,9 @@ func (s *Server) handleRollbackDeploymentRequest(args [2]string, argsEscaped boo
 //
 // POST /platform/deployments/{deployment_id}/rollback
 func (s *Server) handleRollbackPlatformDeploymentRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/deployments/{deployment_id}/rollback"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -48281,7 +49172,8 @@ func (s *Server) handleRollbackPlatformDeploymentRequest(args [1]string, argsEsc
 					In:   "path",
 				}: params.DeploymentID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -48350,6 +49242,9 @@ func (s *Server) handleRollbackPlatformDeploymentRequest(args [1]string, argsEsc
 //
 // POST /projects/{project_id}/applications/{application_id}/client_secret/rotate
 func (s *Server) handleRotateApplicationClientSecretRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/applications/{application_id}/client_secret/rotate"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -48511,7 +49406,8 @@ func (s *Server) handleRotateApplicationClientSecretRequest(args [2]string, args
 					In:   "path",
 				}: params.ApplicationID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -48583,6 +49479,9 @@ func (s *Server) handleRotateApplicationClientSecretRequest(args [2]string, args
 //
 // POST /platform/applications/{application_id}/client_secret/rotate
 func (s *Server) handleRotatePlatformApplicationClientSecretRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/applications/{application_id}/client_secret/rotate"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -48740,7 +49639,8 @@ func (s *Server) handleRotatePlatformApplicationClientSecretRequest(args [1]stri
 					In:   "path",
 				}: params.ApplicationID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -48828,6 +49728,9 @@ func (s *Server) handleRotatePlatformApplicationClientSecretRequest(args [1]stri
 //
 // POST /platform/search
 func (s *Server) handleSearchRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/search"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -49003,7 +49906,8 @@ func (s *Server) handleSearchRequest(args [0]string, argsEscaped bool, w http.Re
 					In:   "query",
 				}: params.ProjectID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -49067,6 +49971,9 @@ func (s *Server) handleSearchRequest(args [0]string, argsEscaped bool, w http.Re
 //
 // [ADR 099]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md
 func (s *Server) handleSetPlatformTeamRoleRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/teams/{team_id}/memberships/{user_id}/role"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -49246,7 +50153,8 @@ func (s *Server) handleSetPlatformTeamRoleRequest(args [2]string, argsEscaped bo
 					In:   "path",
 				}: params.UserID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -49337,6 +50245,9 @@ func (s *Server) handleSetPlatformTeamRoleRequest(args [2]string, argsEscaped bo
 //
 // [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 func (s *Server) handleSetPlatformUserPasswordRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/users/{user_id}/password"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -49516,7 +50427,8 @@ func (s *Server) handleSetPlatformUserPasswordRequest(args [1]string, argsEscape
 					In:   "header",
 				}: params.Origin,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -49581,6 +50493,9 @@ func (s *Server) handleSetPlatformUserPasswordRequest(args [1]string, argsEscape
 //
 // PATCH /platform/variables
 func (s *Server) handleSetPlatformVariablesRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/variables"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -49738,7 +50653,8 @@ func (s *Server) handleSetPlatformVariablesRequest(args [0]string, argsEscaped b
 					In:   "query",
 				}: params.Kind,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -49826,6 +50742,9 @@ func (s *Server) handleSetPlatformVariablesRequest(args [0]string, argsEscaped b
 //
 // [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 func (s *Server) handleSetUserPasswordRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/users/{user_id}/password"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -50009,7 +50928,8 @@ func (s *Server) handleSetUserPasswordRequest(args [2]string, argsEscaped bool, 
 					In:   "header",
 				}: params.Origin,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -50071,6 +50991,9 @@ func (s *Server) handleSetUserPasswordRequest(args [2]string, argsEscaped bool, 
 //
 // PATCH /projects/{project_id}/variables
 func (s *Server) handleSetVariablesRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/variables"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -50232,7 +51155,8 @@ func (s *Server) handleSetVariablesRequest(args [1]string, argsEscaped bool, w h
 					In:   "query",
 				}: params.Kind,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -50369,6 +51293,9 @@ func (s *Server) handleSetVariablesRequest(args [1]string, argsEscaped bool, w h
 //
 // POST /projects/{project_id}/flows/{flow_id}/submit
 func (s *Server) handleSubmitFlowStepRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/flows/{flow_id}/submit"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -50490,7 +51417,8 @@ func (s *Server) handleSubmitFlowStepRequest(args [2]string, argsEscaped bool, w
 					In:   "header",
 				}: params.Origin,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -50630,6 +51558,9 @@ func (s *Server) handleSubmitFlowStepRequest(args [2]string, argsEscaped bool, w
 //
 // POST /platform/flows/{flow_id}/submit
 func (s *Server) handleSubmitPlatformFlowStepRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/flows/{flow_id}/submit"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -50747,7 +51678,8 @@ func (s *Server) handleSubmitPlatformFlowStepRequest(args [1]string, argsEscaped
 					In:   "header",
 				}: params.Origin,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -50807,6 +51739,9 @@ func (s *Server) handleSubmitPlatformFlowStepRequest(args [1]string, argsEscaped
 //
 // PATCH /projects/{project_id}/users/me/passkeys/{passkey_id}
 func (s *Server) handleUpdateMyPasskeyRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/users/me/passkeys/{passkey_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -50968,7 +51903,8 @@ func (s *Server) handleUpdateMyPasskeyRequest(args [2]string, argsEscaped bool, 
 					In:   "path",
 				}: params.ProjectID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -51031,6 +51967,9 @@ func (s *Server) handleUpdateMyPasskeyRequest(args [2]string, argsEscaped bool, 
 //
 // PATCH /platform/users/me/passkeys/{passkey_id}
 func (s *Server) handleUpdateMyPlatformPasskeyRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/users/me/passkeys/{passkey_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -51188,7 +52127,8 @@ func (s *Server) handleUpdateMyPlatformPasskeyRequest(args [1]string, argsEscape
 					In:   "path",
 				}: params.PasskeyID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -51242,6 +52182,9 @@ func (s *Server) handleUpdateMyPlatformPasskeyRequest(args [1]string, argsEscape
 //
 // PATCH /platform/users/me
 func (s *Server) handleUpdateMyPlatformUserRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/users/me"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -51402,6 +52345,7 @@ func (s *Server) handleUpdateMyPlatformUserRequest(args [0]string, argsEscaped b
 			Body:             request,
 			RawBody:          rawBody,
 			Params:           middleware.Parameters{},
+			ParamsStruct:     nil,
 			Raw:              r,
 		}
 
@@ -51453,6 +52397,9 @@ func (s *Server) handleUpdateMyPlatformUserRequest(args [0]string, argsEscaped b
 //
 // PATCH /projects/{project_id}/users/me
 func (s *Server) handleUpdateMyUserRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/users/me"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -51628,7 +52575,8 @@ func (s *Server) handleUpdateMyUserRequest(args [1]string, argsEscaped bool, w h
 					In:   "path",
 				}: params.ProjectID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -51683,6 +52631,9 @@ func (s *Server) handleUpdateMyUserRequest(args [1]string, argsEscaped bool, w h
 //
 // PATCH /platform
 func (s *Server) handleUpdatePlatformRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -51843,6 +52794,7 @@ func (s *Server) handleUpdatePlatformRequest(args [0]string, argsEscaped bool, w
 			Body:             request,
 			RawBody:          rawBody,
 			Params:           middleware.Parameters{},
+			ParamsStruct:     nil,
 			Raw:              r,
 		}
 
@@ -51896,6 +52848,9 @@ func (s *Server) handleUpdatePlatformRequest(args [0]string, argsEscaped bool, w
 //
 // PATCH /platform/teams/{team_id}
 func (s *Server) handleUpdatePlatformTeamRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/teams/{team_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -52071,7 +53026,8 @@ func (s *Server) handleUpdatePlatformTeamRequest(args [1]string, argsEscaped boo
 					In:   "path",
 				}: params.TeamID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -52144,6 +53100,9 @@ func (s *Server) handleUpdatePlatformTeamRequest(args [1]string, argsEscaped boo
 //
 // [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 func (s *Server) handleUpdatePlatformUserRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/users/{user_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -52319,7 +53278,8 @@ func (s *Server) handleUpdatePlatformUserRequest(args [1]string, argsEscaped boo
 					In:   "path",
 				}: params.UserID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -52371,6 +53331,9 @@ func (s *Server) handleUpdatePlatformUserRequest(args [1]string, argsEscaped boo
 //
 // PATCH /projects/{project_id}
 func (s *Server) handleUpdateProjectRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -52546,7 +53509,8 @@ func (s *Server) handleUpdateProjectRequest(args [1]string, argsEscaped bool, w 
 					In:   "path",
 				}: params.ProjectID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -52596,6 +53560,9 @@ func (s *Server) handleUpdateProjectRequest(args [1]string, argsEscaped bool, w 
 //
 // PATCH /projects/{project_id}/teams/{team_id}
 func (s *Server) handleUpdateTeamRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/teams/{team_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -52775,7 +53742,8 @@ func (s *Server) handleUpdateTeamRequest(args [2]string, argsEscaped bool, w htt
 					In:   "path",
 				}: params.TeamID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -52845,6 +53813,9 @@ func (s *Server) handleUpdateTeamRequest(args [2]string, argsEscaped bool, w htt
 //
 // [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 func (s *Server) handleUpdateUserRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/users/{user_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -53024,7 +53995,8 @@ func (s *Server) handleUpdateUserRequest(args [2]string, argsEscaped bool, w htt
 					In:   "path",
 				}: params.UserID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -53084,6 +54056,9 @@ func (s *Server) handleUpdateUserRequest(args [2]string, argsEscaped bool, w htt
 //
 // POST /projects/{project_id}/auth_attempts/{attempt_id}/challenges/{challenge_id}/verify
 func (s *Server) handleVerifyAuthAttemptChallengeRequest(args [3]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/auth_attempts/{attempt_id}/challenges/{challenge_id}/verify"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -53253,7 +54228,8 @@ func (s *Server) handleVerifyAuthAttemptChallengeRequest(args [3]string, argsEsc
 					In:   "header",
 				}: params.IdempotencyKey,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -53316,6 +54292,9 @@ func (s *Server) handleVerifyAuthAttemptChallengeRequest(args [3]string, argsEsc
 //
 // POST /platform/auth_attempts/{attempt_id}/challenges/{challenge_id}/verify
 func (s *Server) handleVerifyPlatformAuthAttemptChallengeRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/platform/auth_attempts/{attempt_id}/challenges/{challenge_id}/verify"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -53481,7 +54460,8 @@ func (s *Server) handleVerifyPlatformAuthAttemptChallengeRequest(args [2]string,
 					In:   "header",
 				}: params.IdempotencyKey,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -53535,6 +54515,9 @@ func (s *Server) handleVerifyPlatformAuthAttemptChallengeRequest(args [2]string,
 //
 // POST /projects/{project_id}/domains/{domain_id}/verify
 func (s *Server) handleVerifyProjectDomainRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/domains/{domain_id}/verify"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -53699,7 +54682,8 @@ func (s *Server) handleVerifyProjectDomainRequest(args [2]string, argsEscaped bo
 					In:   "path",
 				}: params.DomainID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -53746,6 +54730,9 @@ func (s *Server) handleVerifyProjectDomainRequest(args [2]string, argsEscaped bo
 //
 // POST /projects/{project_id}/sign_ins/{attempt_id}/verify
 func (s *Server) handleVerifySignInRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/projects/{project_id}/sign_ins/{attempt_id}/verify"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -53907,7 +54894,8 @@ func (s *Server) handleVerifySignInRequest(args [2]string, argsEscaped bool, w h
 					In:   "path",
 				}: params.AttemptID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
