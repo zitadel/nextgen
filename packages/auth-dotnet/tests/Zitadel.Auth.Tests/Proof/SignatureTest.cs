@@ -25,10 +25,11 @@ public class SignatureTest
         if (passed && request.Headers.TryGetValues("signature", out var signed))
         {
             // The padding of the signature is optional.
-            var unpadded = signed.Single().Replace("=:", ":", StringComparison.Ordinal).Replace("=:", ":", StringComparison.Ordinal);
+            var unpadded = System.Text.RegularExpressions.Regex.Replace(signed.Single(), "=+:$", ":");
             request.Headers.Remove("signature");
             request.Headers.TryAddWithoutValidation("signature", unpadded);
-            await checker.CheckAsync(request, new ZitadelClaims(new System.Text.Json.Nodes.JsonObject().Element()), TestContext.Current.CancellationToken);
+            var again = new ZitadelHttpSignatureChecker(keys, clock, TimeSpan.FromSeconds(file["maxAgeSeconds"]!.GetValue<int>()));
+            await again.CheckAsync(request, new ZitadelClaims(new System.Text.Json.Nodes.JsonObject().Element()), TestContext.Current.CancellationToken);
         }
         Ran.Case("http_signature", "cases", index);
     }
