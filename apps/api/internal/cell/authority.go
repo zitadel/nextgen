@@ -131,6 +131,9 @@ type Answer struct {
 	// active cells, for a question about a person that names no project: a
 	// cell checks a create's residency against them (ADR 104 §11).
 	Residencies []string `json:"residencies,omitempty"`
+	// Cached says the answer came from a cell's cache, not from the platform
+	// just now. The platform never sends it.
+	Cached bool `json:"-"`
 }
 
 // PlatformAuthority answers who a platform credential is and what it holds
@@ -151,6 +154,21 @@ type readOnlyKey struct{}
 // most a minute ago (ADR 104 §6). Every other request needs a fresh answer.
 func WithReadOnly(ctx context.Context) context.Context {
 	return context.WithValue(ctx, readOnlyKey{}, true)
+}
+
+type askAgainKey struct{}
+
+// WithAskAgain marks ctx as a question a cell asks the platform again,
+// whatever it cached: a cached answer led to a refusal that a newer one may
+// not (a team the person has just created).
+func WithAskAgain(ctx context.Context) context.Context {
+	return context.WithValue(ctx, askAgainKey{}, true)
+}
+
+// IsAskAgain reports whether ctx is a question [WithAskAgain] marked.
+func IsAskAgain(ctx context.Context) bool {
+	again, _ := ctx.Value(askAgainKey{}).(bool)
+	return again
 }
 
 // IsReadOnly reports whether ctx is a request [WithReadOnly] marked.

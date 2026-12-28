@@ -273,6 +273,9 @@ is the platform's, and the cell answers it `421` naming the platform.
   keyed by an HMAC of the credential, under a key the cell process keeps
   to itself, and the project, never past the credential's expiry. Refusals are kept 1 s; errors never. Nothing pushes
   invalidations to cells.
+- A create that a cached answer refuses, because it does not hold the named
+  team, the person's admin role on it or the named cell, is asked about once
+  more: a team created a moment ago can hold a project at once.
 - A sign-out, a revoked PAT, a role on a project removed, a person removed
   from a team, a platform role removed or a person deactivated takes
   effect on cells within **10 s**. On the platform's own paths it takes effect at once.

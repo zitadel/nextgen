@@ -85,6 +85,10 @@ func (g stubGate) TakesNewProjects(context.Context) (bool, []string, error) {
 	return g.takes, g.residencies, g.err
 }
 
+func (g stubGate) AskAgain(context.Context, cell.AuthorizeRequest) (*cell.Answer, error) {
+	return nil, domain.ErrPlatformUnavailable()
+}
+
 // An anonymous create brings no answer of the platform's, so the cell asks
 // about itself: a cell the platform retired is told nothing but no, and one
 // that cannot reach the platform goes on creating in its own residency.
@@ -222,6 +226,64 @@ func TestCreateOnCellWhenTheClaimFails(t *testing.T) {
 			}
 			require.NoError(t, err)
 			assert.Equal(t, project, created)
+		})
+	}
+}
+
+// stubPlatform answers every question the same and keeps them.
+type stubPlatform struct {
+	stubGate
+	answer *cell.Answer
+	err    error
+	asked  []cell.AuthorizeRequest
+}
+
+func (s *stubPlatform) AskAgain(_ context.Context, req cell.AuthorizeRequest) (*cell.Answer, error) {
+	s.asked = append(s.asked, req)
+	return s.answer, s.err
+}
+
+// A team the person created, or became an admin of, since the cell cached the
+// platform's answer can hold a project at once: a refusal a cached answer
+// leads to is checked once against the platform's answer now.
+func TestAdmitPersonAsksAgainBeforeACachedRefusal(t *testing.T) {
+	t.Parallel()
+	known := []string{"eu1", "us1"}
+	answerWith := func(cached bool, residencies []string, teams ...cell.Team) *cell.Answer {
+		return &cell.Answer{Principal: cell.Principal{Teams: teams}, Residencies: residencies, Cached: cached}
+	}
+	admin, member := cell.Team{ID: "team_new", Admin: true}, cell.Team{ID: "team_new"}
+	for _, tt := range []struct {
+		name      string
+		answer    *cell.Answer
+		now       *stubPlatform
+		residency string
+		want      error
+		asked     int
+	}{
+		{name: "a team created since", answer: answerWith(true, known), now: &stubPlatform{answer: answerWith(false, known, admin)}, residency: "us1", asked: 1},
+		{name: "an admin role given since", answer: answerWith(true, known, member), now: &stubPlatform{answer: answerWith(false, known, admin)}, residency: "us1", asked: 1},
+		{name: "a cell taken in since", answer: answerWith(true, []string{"eu1"}, admin), now: &stubPlatform{answer: answerWith(false, known, admin)}, residency: "us1", asked: 1},
+		{name: "a team that is still unknown", answer: answerWith(true, known), now: &stubPlatform{answer: answerWith(false, known)}, residency: "us1", want: domain.ErrTeamNotFound(), asked: 1},
+		{name: "a credential revoked since", answer: answerWith(true, known), now: &stubPlatform{err: cell.ErrRefused}, residency: "us1", want: domain.ErrAuthUnauthorized(nil), asked: 1},
+		{name: "a platform that does not answer", answer: answerWith(true, known), now: &stubPlatform{err: domain.ErrPlatformUnavailable()}, residency: "us1", want: domain.ErrPlatformUnavailable(), asked: 1},
+		{name: "the platform's own refusal just now", answer: answerWith(false, known), now: &stubPlatform{}, residency: "us1", want: domain.ErrTeamNotFound()},
+		{name: "a cached answer that admits", answer: answerWith(true, known, admin), now: &stubPlatform{}, residency: "us1"},
+		{name: "a request no newer answer helps", answer: answerWith(true, known, admin), now: &stubPlatform{}, want: domain.ErrProjectResidencyRequired()},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			asked := cell.AuthorizeRequest{Credential: "zpat_a", Endpoint: cell.EndpointAPI, ClientAddress: "192.0.2.1"}
+			err := CellPlacement{Self: "us1", Gate: tt.now}.admitPerson(t.Context(), asked, tt.answer, tt.residency, "team_new")
+			if tt.want == nil {
+				require.NoError(t, err)
+			} else {
+				require.ErrorIs(t, err, tt.want)
+			}
+			require.Len(t, tt.now.asked, tt.asked)
+			if tt.asked > 0 {
+				assert.Equal(t, asked, tt.now.asked[0])
+			}
 		})
 	}
 }

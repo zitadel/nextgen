@@ -319,3 +319,34 @@ func TestARefusalIsNeverServedStale(t *testing.T) {
 	_, err = client.Authorize(cell.WithReadOnly(t.Context()), question("zpat_a"))
 	require.ErrorIs(t, err, domain.ErrPlatformUnavailable(), "the refusal replaced the answer")
 }
+
+// A question asked again is not answered from the cache, and its answer
+// replaces the cached one; only an answer from the cache says it is.
+func TestAQuestionAskedAgainReachesThePlatform(t *testing.T) {
+	c := newClock()
+	p := newFakePlatform(t, answering("user_1", time.Now().Add(time.Hour)))
+	client := cachingClient(p, c)
+
+	answer, err := client.Authorize(t.Context(), question("zpat_a"))
+	require.NoError(t, err)
+	assert.False(t, answer.Cached)
+	answer, err = client.Authorize(t.Context(), question("zpat_a"))
+	require.NoError(t, err)
+	assert.True(t, answer.Cached)
+
+	p.set(answering("user_2", time.Now().Add(time.Hour)))
+	answer, err = client.Authorize(cell.WithAskAgain(t.Context()), question("zpat_a"))
+	require.NoError(t, err)
+	assert.Equal(t, "user_2", answer.Principal.UserID)
+	assert.False(t, answer.Cached)
+	assert.Equal(t, int32(2), p.asked.Load())
+
+	answer, err = client.Authorize(t.Context(), question("zpat_a"))
+	require.NoError(t, err)
+	assert.Equal(t, "user_2", answer.Principal.UserID, "the newer answer is kept")
+	assert.Equal(t, int32(2), p.asked.Load())
+
+	p.set(refusing)
+	_, err = client.Authorize(cell.WithAskAgain(t.Context()), question("zpat_a"))
+	require.ErrorIs(t, err, cell.ErrRefused)
+}

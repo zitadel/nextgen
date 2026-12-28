@@ -33,12 +33,16 @@ type CellPlacement struct {
 	Gate CellGate
 }
 
-// CellGate says whether this cell takes new projects: it is active on the
-// platform (cphttp.Client.TakesNewProjects). residencies are the cells the
+// CellGate is what a create asks the platform. TakesNewProjects says whether
+// this cell takes new projects: it is active on the platform
+// (cphttp.Client.TakesNewProjects). residencies are the cells the
 // platform creates new projects in. An error comes with takes true: the
 // platform could not say, and the create goes on.
 type CellGate interface {
 	TakesNewProjects(ctx context.Context) (takes bool, residencies []string, err error)
+	// AskAgain asks the platform again about a person whose create its cached
+	// answer refuses. A credential it refuses by now is cell.ErrRefused.
+	AskAgain(ctx context.Context, req cell.AuthorizeRequest) (*cell.Answer, error)
 }
 
 // WithCellPlacement has the handler create projects as a server of a
@@ -89,17 +93,19 @@ func (h *Handler) createOnCell(ctx context.Context, req *api.CreateProjectReques
 		project, err := h.projectService.Create(ctx, req.Name, origins, seedDefaults)
 		return project, false, err
 	}
+	var clientAddress string
+	if ua, ok := middleware.UserAgentFromContext(ctx); ok {
+		clientAddress = ua.IP
+	}
 	credential, answer := platformBearerOf(ctx)
-	if err := h.placement.refusePerson(answer, residency, teamID); err != nil {
+	if err := h.placement.admitPerson(ctx, cell.AuthorizeRequest{
+		Credential: credential, Endpoint: platformEndpointOf(ctx), ClientAddress: clientAddress,
+	}, answer, residency, teamID); err != nil {
 		return nil, false, err
 	}
 	project, err := h.projectService.Create(ctx, req.Name, origins, seedDefaults)
 	if err != nil {
 		return nil, false, err
-	}
-	var clientAddress string
-	if ua, ok := middleware.UserAgentFromContext(ctx); ok {
-		clientAddress = ua.IP
 	}
 	held, err := h.claimService.ClaimCreated(ctx, project, credential, platformEndpointOf(ctx), clientAddress, teamID)
 	switch {
@@ -152,6 +158,26 @@ func (p CellPlacement) refuseAnonymous(ctx context.Context, residency string) er
 		return residencyUnknown(residencies)
 	}
 	return nil
+}
+
+// admitPerson is refusePerson on answer, the platform's answer to asked. A
+// cached answer does not know a team or a role the person got since, nor a
+// cell the platform took in since, so a refusal it leads to is checked once
+// more against what the platform says now.
+func (p CellPlacement) admitPerson(ctx context.Context, asked cell.AuthorizeRequest, answer *cell.Answer, residency, teamID string) error {
+	err := p.refusePerson(answer, residency, teamID)
+	if err == nil || answer == nil || !answer.Cached || p.Gate == nil || !errors.Is(err, domain.ErrTeamNotFound()) &&
+		!errors.Is(err, domain.ErrTeamAdminRequired()) && !errors.Is(err, domain.ErrProjectResidencyUnknown()) {
+		return err
+	}
+	answer, asking := p.Gate.AskAgain(ctx, asked)
+	switch {
+	case errors.Is(asking, cell.ErrRefused):
+		return domain.ErrAuthUnauthorized(asking)
+	case asking != nil:
+		return asking
+	}
+	return p.refusePerson(answer, residency, teamID)
 }
 
 // refusePerson refuses a person's create this cell does not serve: a teamID

@@ -244,6 +244,15 @@ func (p *platformClaimer) Forward(ctx context.Context, r *http.Request, body []b
 	return client.Forward(ctx, r, body, vouch)
 }
 
+// AskAgain implements [api.CellGate].
+func (p *platformClaimer) AskAgain(ctx context.Context, req cell.AuthorizeRequest) (*cell.Answer, error) {
+	client := p.client.Load()
+	if client == nil {
+		return nil, domain.ErrPlatformUnavailable().WithParent(errors.New("the cell has not joined the platform yet"))
+	}
+	return client.Authorize(cell.WithAskAgain(ctx), req)
+}
+
 // TakesNewProjects implements [api.CellGate]: before the cell joined, it
 // takes every project, as it does when the platform cannot say.
 func (p *platformClaimer) TakesNewProjects(ctx context.Context) (bool, []string, error) {

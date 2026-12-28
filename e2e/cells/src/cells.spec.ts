@@ -319,8 +319,6 @@ test("the CLI creates a team's project in the cell --residency names", async () 
     200,
   ).body;
   await joinTeam(team.id, rootUser, "admin");
-  // A token of its own: a cell may keep its answer about the root's PAT from
-  // before the team existed (ANSWER_FOR_MS).
   const token = await mintToken(root, ["project.write", "team.read"]);
 
   const envelope = await zitadel(
@@ -415,6 +413,24 @@ test("us1 refuses a create for a team the person does not admin", async () => {
     expect(refused.status, `${who}: ${refused.describe}`).toBe(status);
     expect(refused.body.code, `${who}: ${refused.describe}`).toBe(code);
   }
+});
+
+test("a team made a moment ago holds a us1 project at once, with a token us1 already knows", async () => {
+  const person = await createPerson();
+  const token = await mintToken(person.session, ["project.write", "team.read"]);
+  const create = (team?: string) =>
+    call(stack.router, "POST", "/api/v1/projects?residency=us1", {
+      bearer: token,
+      body: { name: unique("e2e new team"), ...(team === undefined ? {} : { team_id: team }) },
+    });
+  // us1 now keeps the platform's answer about the token, without the team.
+  expectStatus(await create(), 201);
+
+  const team = await createTeam();
+  await joinTeam(team.id, person.id, "admin");
+  const held = expectStatus(await create(team.id), 201);
+
+  expect(held.body.team_id, held.describe).toBe(team.id);
 });
 
 test("one session and one personal access token work in both cells through the router", async () => {

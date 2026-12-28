@@ -162,24 +162,31 @@ func (c *answerCache) evictLocked(now time.Time) {
 // cachedAuthorize is Authorize with the cache: a fresh entry answers; else
 // the platform is asked (once for every caller asking the same at the same
 // time), and its answer or refusal kept. When it cannot answer, a read gets
-// an answer at most StaleFor old, and everything else the error.
+// an answer at most StaleFor old, and everything else the error. A question
+// marked [cell.WithAskAgain] is not answered from the cache, but its answer
+// is kept there.
 //
 // TODO(ADR 104 §5, ADR 078): a per-client-address limit belongs in front of
 // the platform call; the server has no limiter to reuse yet (ADR 078: the
 // server enforces no limit), so none is applied here.
 func (c *Client) cachedAuthorize(ctx context.Context, req cell.AuthorizeRequest) (*cell.Answer, error) {
 	key := cacheKey(req)
-	if e, ok := c.cache.get(key); ok && c.now().Before(e.fresh) {
+	flight := key
+	if cell.IsAskAgain(ctx) {
+		// Not the flight of an ordinary question, which may have been asked
+		// before what this one asks about happened.
+		flight = "again " + key
+	} else if e, ok := c.cache.get(key); ok && c.now().Before(e.fresh) {
 		if e.refusal != nil {
 			return nil, e.refusal
 		}
-		return cloneAnswer(e.answer), nil
+		return cachedAnswer(e), nil
 	}
 
 	// One question for every caller asking the same: the first caller's
 	// deadline does not end the others' wait, the timeout does.
 	asked := context.WithoutCancel(ctx)
-	result, err, _ := c.cache.flight.Do(key, func() (any, error) {
+	result, err, _ := c.cache.flight.Do(flight, func() (any, error) {
 		answer, err := c.ask(asked, req)
 		now := c.now()
 		switch {
@@ -205,9 +212,16 @@ func (c *Client) cachedAuthorize(ctx context.Context, req cell.AuthorizeRequest)
 	// The platform could not answer: a read may be served with what it
 	// answered at most StaleFor ago (ADR 104 §6).
 	if e, ok := c.cache.get(key); ok && e.refusal == nil && c.now().Before(e.stale) {
-		return cloneAnswer(e.answer), nil
+		return cachedAnswer(e), nil
 	}
 	return nil, err
+}
+
+// cachedAnswer is a copy of e's answer that says it came from the cache.
+func cachedAnswer(e entry) *cell.Answer {
+	answer := cloneAnswer(e.answer)
+	answer.Cached = true
+	return answer
 }
 
 // answerEntry is the entry for answer, got at now: fresh for AnswerFor, never
