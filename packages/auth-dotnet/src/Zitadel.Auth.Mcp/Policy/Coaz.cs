@@ -134,10 +134,12 @@ internal static partial class ZitadelCoaz
     {
         var number = double.Parse(value.ToJsonString(), NumberStyles.Float, CultureInfo.InvariantCulture);
         if (number == 0) return "0";
-        var parts = Math.Abs(number).ToString("E16", CultureInfo.InvariantCulture).Split('E');
-        var shortest = Math.Abs(number).ToString("R", CultureInfo.InvariantCulture).Split('E')[0].Replace(".", "", StringComparison.Ordinal);
-        var digits = shortest.Trim('0');
-        var point = int.Parse(parts[1], CultureInfo.InvariantCulture) + 1;
+        // The shortest digits that give the number, and the place of the decimal point in them.
+        var parts = Math.Abs(number).ToString("R", CultureInfo.InvariantCulture).Split('E');
+        var whole = parts[0].IndexOf('.') is var dot and >= 0 ? dot : parts[0].Length;
+        var all = parts[0].Replace(".", "", StringComparison.Ordinal);
+        var digits = all.Trim('0');
+        var point = whole - (all.Length - all.TrimStart('0').Length) + (parts.Length > 1 ? int.Parse(parts[1], CultureInfo.InvariantCulture) : 0);
         var text = digits.Length <= point && point <= 21 ? digits + new string('0', point - digits.Length)
             : point is > 0 and <= 21 ? $"{digits[..point]}.{digits[point..]}"
             : point is > -6 and <= 0 ? $"0.{new string('0', -point)}{digits}"
