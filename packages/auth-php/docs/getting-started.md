@@ -87,9 +87,9 @@ function databaseCache(\PDO $pdo): ZitadelCacheInterface
 `ZitadelPdoCache` needs one table. Delete old rows now and then; the index makes that read only the old rows.
 
 ```sql
-CREATE TABLE zitadel_cache (cache_key VARCHAR(255) PRIMARY KEY, value TEXT NOT NULL, expires_at BIGINT NOT NULL);
+CREATE TABLE zitadel_cache (cache_key VARCHAR(255) PRIMARY KEY, value TEXT NOT NULL, expires_at BIGINT NOT NULL, owner VARCHAR(255));
 CREATE INDEX zitadel_cache_expires_at ON zitadel_cache (expires_at);
-CREATE INDEX zitadel_cache_expires_at ON zitadel_cache (expires_at);
+CREATE INDEX zitadel_cache_owner ON zitadel_cache (owner, expires_at);
 ```
 
 ## The lock

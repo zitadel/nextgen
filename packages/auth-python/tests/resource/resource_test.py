@@ -274,6 +274,18 @@ def test_DPoP() -> None:
     assert 'DPoP error="insufficient_scope", scope="x"' in _challenge(response)
 
 
+def test_DPoP_answers_429_to_a_user_with_too_many_unexpired_proofs() -> None:
+    world = _World()
+    sender, bound = _bound(world)
+    proofs = (world.checker(max_proofs_per_user=1),)
+    guard = wrap(world.auth.resource(_API, proofs=proofs).guard(), _ok)
+    guard(_proven(sender, "DPoP", bound, _URL))
+    response = guard(_proven(sender, "DPoP", bound, _URL))
+    assert response.status == 429
+    assert response.headers.get("retry-after") == "5"
+    assert response.headers.get("www-authenticate") is None
+
+
 def test_ADPoPNonceReachesTheClient() -> None:
     world = _World()
     sender, bound = _bound(world)

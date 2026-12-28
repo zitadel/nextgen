@@ -132,7 +132,8 @@ $client = new Client(['timeout' => 3, 'allow_redirects' => false]);
 // which session was opened without a login.
 $database = new PDO('sqlite:' . sys_get_temp_dir() . '/zitadel-example-mcp.sqlite');
 $database->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-$database->exec('CREATE TABLE IF NOT EXISTS zitadel_cache (cache_key VARCHAR(255) PRIMARY KEY, value TEXT NOT NULL, expires_at BIGINT NOT NULL)');
+$database->exec('CREATE TABLE IF NOT EXISTS zitadel_cache (cache_key VARCHAR(255) PRIMARY KEY, value TEXT NOT NULL, expires_at BIGINT NOT NULL, owner VARCHAR(255))');
+$database->exec('CREATE INDEX IF NOT EXISTS zitadel_cache_owner ON zitadel_cache (owner, expires_at)');
 
 $auth = new ZitadelAuth(
     ZitadelAuthConfig::fromEnv($env),

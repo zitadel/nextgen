@@ -31,8 +31,12 @@ The network, the clock and the random source are PSR-18, PSR-17, PSR-20 and `Ran
 
 ## A cache
 
+A cache has `addWithinLimit($key, $lifeSeconds, $quota)`. It answers `Added`, `Present` or `OverLimit`. A shared store must remove expired keys of the owner, look for the key, count and add in one atomic step, for example in one script or one transaction. A key that is present answers `Present`, also at the limit. Never remove an unexpired key to make room.
+
 ```php
+use Zitadel\Auth\Port\ZitadelAddOutcome;
 use Zitadel\Auth\Port\ZitadelCacheInterface;
+use Zitadel\Auth\Port\ZitadelQuota;
 use Zitadel\Auth\Testkit\ZitadelCacheContract;
 
 final class FileCache implements ZitadelCacheInterface
@@ -65,6 +69,29 @@ final class FileCache implements ZitadelCacheInterface
             $this->write($file, '', $lifeSeconds);
 
             return true;
+        });
+    }
+
+    public function addWithinLimit(string $key, int $lifeSeconds, ZitadelQuota $quota): ZitadelAddOutcome
+    {
+        // The file of the owner holds one line for each key. Its lock makes this one step.
+        return $this->locked($quota->owner, function ($file) use ($key, $lifeSeconds, $quota): ZitadelAddOutcome {
+            if ($this->get($key) !== null) {
+                return ZitadelAddOutcome::Present;
+            }
+            $ends = array_filter(explode("\n", (string) stream_get_contents($file)), static fn(string $end): bool => (int) $end > time());
+            if (count($ends) >= $quota->limit) {
+                return ZitadelAddOutcome::OverLimit;
+            }
+            if (!$this->addIfAbsent($key, $lifeSeconds)) {
+                return ZitadelAddOutcome::Present;
+            }
+            $ends[] = (string) (time() + $lifeSeconds);
+            ftruncate($file, 0);
+            rewind($file);
+            fwrite($file, implode("\n", $ends));
+
+            return ZitadelAddOutcome::Added;
         });
     }
 

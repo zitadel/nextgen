@@ -110,8 +110,8 @@ final readonly class ZitadelRejectGuard implements ZitadelGuardInterface
         $public = $this->address === null ? $request : Binding::public($request, $this->address);
         [$headers, $refused] = Binding::check($public, $scheme, $principal->claims, $this->proofs);
         if ($refused !== null) {
-            return $refused->status === 503
-                ? new ZitadelRefuse(503, $refused->code, headers: $headers + ['Retry-After' => '5'], previous: $refused->cause)
+            return $refused->status !== 401
+                ? new ZitadelRefuse($refused->status, $refused->code, headers: $headers + ['Retry-After' => '5'], previous: $refused->cause)
                 : $this->refuse($refused->status, $refused->code, $refused->name, $refused->cause, scheme: $scheme, headers: $headers);
         }
 

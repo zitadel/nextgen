@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Zitadel\Auth\Testkit;
 
 use PHPUnit\Framework\TestCase;
+use Zitadel\Auth\Port\ZitadelAddOutcome;
 use Zitadel\Auth\Port\ZitadelCacheInterface;
+use Zitadel\Auth\Port\ZitadelQuota;
 
 /**
  * The rules of a cache.
@@ -37,5 +39,38 @@ abstract class ZitadelCacheContract extends TestCase
 
         self::assertSame(1, $added);
         self::assertTrue($cache->addIfAbsent('other', 60));
+    }
+
+    public function testAddsExactlyTheLimitOf100ParallelKeysOfOneOwner(): void
+    {
+        $cache = $this->createCache();
+        $quota = new ZitadelQuota('owner', 10);
+        $outcomes = [];
+        for ($i = 0; $i < 100; $i++) {
+            $outcomes[] = $cache->addWithinLimit('key-' . $i, 60, $quota)->value;
+        }
+
+        self::assertSame(['added' => 10, 'over_limit' => 90], array_count_values($outcomes));
+    }
+
+    public function testFindsAPresentKeyAtTheLimitAndKeepsOtherOwnersFree(): void
+    {
+        $cache = $this->createCache();
+        $quota = new ZitadelQuota('owner', 1);
+        self::assertSame(ZitadelAddOutcome::Added, $cache->addWithinLimit('a', 60, $quota));
+        self::assertSame(ZitadelAddOutcome::Present, $cache->addWithinLimit('a', 60, $quota));
+        self::assertSame(ZitadelAddOutcome::OverLimit, $cache->addWithinLimit('b', 60, $quota));
+        self::assertSame(ZitadelAddOutcome::Present, $cache->addWithinLimit('a', 60, $quota));
+        self::assertSame(ZitadelAddOutcome::Added, $cache->addWithinLimit('c', 60, new ZitadelQuota('other', 1)));
+    }
+
+    public function testDoesNotCountAnExpiredKey(): void
+    {
+        $cache = $this->createCache();
+        $quota = new ZitadelQuota('owner', 1);
+        $cache->addWithinLimit('a', 1, $quota);
+        usleep(1_100_000);
+
+        self::assertSame(ZitadelAddOutcome::Added, $cache->addWithinLimit('b', 1, $quota));
     }
 }

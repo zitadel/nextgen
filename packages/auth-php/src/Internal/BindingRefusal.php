@@ -14,7 +14,8 @@ use Zitadel\Auth\Failure\ZitadelErrorCode;
 final readonly class BindingRefusal
 {
     /**
-     * @param int $status 401, or 503 when the check could not be done
+     * @param int $status 401, 503 when the check could not be done, or 429 when the caller holds too
+     *                    many unexpired proofs
      * @param string $name the `error` of the challenge
      */
     public function __construct(
