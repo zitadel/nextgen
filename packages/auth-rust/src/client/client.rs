@@ -33,6 +33,7 @@ use crate::port::{ZitadelHttpClient, ZitadelServices};
 
 use super::registration::{ZitadelFixedRegistration, ZitadelRegisteredClient, ZitadelRegistration};
 use super::store::{ZitadelMemoryTokenStore, ZitadelTokenStore};
+use std::any::TypeId;
 
 const ATTEMPT_LIFE: Duration = Duration::from_mins(10);
 const RECORD_LIFE: Duration = Duration::from_hours(720);
@@ -296,6 +297,8 @@ struct Settings {
     issuers: Option<Vec<ZitadelIssuer>>,
     /// Seals the stored values when no secrets are set. It lives as long as the client.
     own_secret: Option<ZitadelSecret>,
+    /// The application gave a store of its own, which can outlive that secret.
+    foreign_store: bool,
     /// The MCP servers that may see the client of the application.
     app_client_servers: Vec<url::Origin>,
     max_step_ups: u64,
@@ -336,6 +339,9 @@ impl Settings {
     fn sealer(&self) -> Result<ZitadelSealer> {
         let secrets = match &self.auth.config().web_login {
             Some(web) => web.secrets(),
+            None if self.foreign_store => {
+                return Err(ZitadelAuthError::config_invalid("secrets"));
+            }
             None => self.own_secret.as_slice(),
         };
         ZitadelSealer::with_random(secrets, Arc::clone(&self.services.random))
@@ -699,6 +705,7 @@ where
                 server_scopes: None,
                 issuers: None,
                 own_secret: own_secret(),
+                foreign_store: false,
                 app_client_servers: Vec::new(),
                 max_step_ups: 2,
             }),
@@ -722,10 +729,18 @@ where
         })
     }
 
-    /// Another place for attempts and tokens.
+    /// Another place for attempts and tokens. A store other than
+    /// [`ZitadelMemoryTokenStore`] needs the secrets of the web login, or else the client
+    /// refuses with `config_invalid`.
     #[must_use]
-    pub fn store(self, store: impl ZitadelTokenStore + 'static) -> Self {
-        self.change(|s| s.store = Arc::new(store))
+    pub fn store<S: ZitadelTokenStore + 'static>(self, store: S) -> Self {
+        let kind = TypeId::of::<S>();
+        let memory = kind == TypeId::of::<ZitadelMemoryTokenStore>()
+            || kind == TypeId::of::<Arc<ZitadelMemoryTokenStore>>();
+        self.change(|s| {
+            s.foreign_store = !memory;
+            s.store = Arc::new(store);
+        })
     }
 
     /// The callback address, instead of the one of the settings.
