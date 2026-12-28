@@ -93,6 +93,7 @@ class ZitadelAuth:
         )
         self._discovery = ZitadelDiscovery(self.services)
         self._key_set: tuple[str, ZitadelKeySet] | None = None
+        self._named: dict[str, ZitadelLocalVerifier] = {}
         self._login: ZitadelLogin | None = None
         self._source: ZitadelUserSessionSource | None = None
         self._web: tuple[ZitadelSessions, ZitadelLogin | None, ZitadelLogout] | None = None
@@ -251,8 +252,9 @@ class ZitadelAuth:
         return None if found is None else found(request)
 
     def resource(self, address: str, **options: Any) -> ZitadelProtectedResource:
-        options.setdefault("issuer", self.config.issuer)
-        options.setdefault("verifier", self.token_verifier)
+        issuer = options.setdefault("issuer", self.config.issuer)
+        if "verifier" not in options:
+            options["verifier"] = self._verifier_for(issuer)
         return ZitadelProtectedResource(address, **options)
 
     def can(
@@ -302,23 +304,56 @@ class ZitadelAuth:
         given = self.options.signing_keys
         if given is not None:
             return _GivenKeys(given)
-        current = self._key_set
+        self._key_set = self._follow(self._key_set, self.metadata)
+        return self._key_set[1]
+
+    def _follow(
+        self,
+        current: tuple[str, ZitadelKeySet] | None,
+        metadata: Callable[[], ZitadelServerMetadata],
+    ) -> tuple[str, ZitadelKeySet]:
+        """The keys that there are stay in use while the metadata cannot be read, and until a
+        new address has returned a usable set."""
         try:
-            url = self.metadata().keys_url
+            url = metadata().keys_url
         except Exception as cause:
-            # Without metadata the keys that there are stay in use.
             refused = isinstance(cause, ZitadelAuthError) and cause.code != "server_unavailable"
             if current is None or refused:
                 raise
-            return current[1]
+            return current
         if url is None:
             raise ZitadelAuthError("server_refused")
-        if current is None or current[0] != url:
-            made = ZitadelKeySet(url, self.services)
-            if current is not None:
-                made._take_over(current[1])
-            current = self._key_set = (url, made)
-        return current[1]
+        if current is not None and current[0] == url:
+            return current
+        made = ZitadelKeySet(url, self.services)
+        if current is not None:
+            made._take_over(current[1])
+        return url, made
+
+    def _verifier_for(self, issuer: str) -> Any:
+        """Another issuer has its own keys, and never gets the credential of this application."""
+        if issuer == self.config.issuer or self.options.token_verifier is not None:
+            return self.token_verifier
+        found = self._named.get(issuer)
+        if found is None:
+            held: tuple[str, ZitadelKeySet] | None = None
+
+            def keys() -> ZitadelKeySet:
+                nonlocal held
+                held = self._follow(held, lambda: self._discovery.discover(issuer))
+                return held[1]
+
+            found = self._named.setdefault(
+                issuer,
+                ZitadelLocalVerifier(
+                    keys=keys,
+                    dialect=self.dialect,
+                    clock=self.services.clock,
+                    leeway_seconds=self._leeway,
+                    algorithms=self.options.algorithms,
+                ),
+            )
+        return found
 
     def _proof_sender(self) -> ZitadelProofSender | None:
         if self.options.dpop is None:

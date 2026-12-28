@@ -5,6 +5,7 @@ import { wrap } from "../../src/guard/guard.ts";
 import { ZitadelAllGuards } from "../../src/guard/guards.ts";
 import {
   ZitadelAudience,
+  ZitadelIssuer,
   ZitadelResourceUrl,
   ZitadelRole,
   ZitadelScope,
@@ -485,5 +486,23 @@ describe("ACustomListOfAudiencesReplacesTheAddress", () => {
       audiences: listed?.map((one) => ZitadelAudience.from(one)),
     });
     expect((await call(await bearer({ aud: audience }))).status).toBe(status);
+  });
+});
+
+describe("a resource of another issuer", () => {
+  it("reads the keys of that issuer and asks no other", async () => {
+    const named = await ZitadelFakeIssuer.create();
+    const auth = new ZitadelAuth(
+      named.config({ issuer: ZitadelIssuer.from("https://app.example.net") }),
+      { fetch: named.fetch, clock: named.clock },
+    );
+    const resource = auth.resource(address, { issuer: ZitadelIssuer.from(named.issuer) });
+    const handler = wrap(resource.guard(), async () => new Response("ok"));
+    const send = async (token: string) =>
+      (await handler(new Request(address, { headers: { authorization: `Bearer ${token}` } })))
+        .status;
+    expect(await send(await named.token({ aud: [address] }))).toBe(200);
+    expect(await send("opaque-token")).toBe(401);
+    expect(new Set(named.requests.map(({ url }) => url.origin))).toEqual(new Set([named.issuer]));
   });
 });
