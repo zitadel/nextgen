@@ -46,7 +46,7 @@ func NewLinkTarget(rawURL string, projectOrigins []Origin) (*LinkTarget, error) 
 	}
 	// A path the parser would rewrite is refused, so the stored path is the checked one.
 	if u, err := httputil.ParseRedirectTarget(normalized + path); err != nil || u.String() != normalized+path {
-		return nil, linkTargetInvalid("the link target path is not a valid path")
+		return nil, linkTargetInvalid("the link target is not a valid URL, or is longer than 2048 bytes")
 	}
 	return new(LinkTarget(normalized + path)), nil
 }

@@ -1,6 +1,7 @@
 package domain_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -18,7 +19,7 @@ func TestNewLinkTarget(t *testing.T) {
 	const (
 		badOrigin = "the link target must start with a primary origin of the project"
 		badPath   = "the link target must have a path after the origin, and no query or fragment"
-		badParse  = "the link target path is not a valid path"
+		badParse  = "the link target is not a valid URL, or is longer than 2048 bytes"
 	)
 	tests := []struct {
 		name        string
@@ -46,6 +47,7 @@ func TestNewLinkTarget(t *testing.T) {
 		{name: "path with a fragment", url: "https://app.acme.com/login#x", wantMessage: badPath},
 		{name: "path with two leading slashes", url: "https://app.acme.com//evil.example", wantMessage: badParse},
 		{name: "path the parser would rewrite", url: "https://app.acme.com/100%", wantMessage: badParse},
+		{name: "longer than 2048 bytes", url: "https://app.acme.com/" + strings.Repeat("a", 2048), wantMessage: badParse},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
