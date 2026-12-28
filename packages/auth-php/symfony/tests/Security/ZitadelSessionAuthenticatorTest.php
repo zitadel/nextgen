@@ -103,7 +103,7 @@ final class ZitadelSessionAuthenticatorTest extends TestCase
         $server = Fixtures::sessionServer(500);
         $auth = Fixtures::hosted($server);
         $request = Request::create('http://localhost/a', server: ['HTTP_ACCEPT' => 'text/html'], cookies: ['zitadel_session_abc' => 'tok']);
-        $request->attributes->set(ZitadelSessions::CHECKED, new ZitadelServerUnavailableException('down'));
+        $request->attributes->set(ZitadelSessions::CHECKED, [$auth->sessions, new ZitadelServerUnavailableException('down')]);
         $authenticator = new ZitadelSessionAuthenticator($auth, new ZitadelRequestAdapter(new Psr17Factory()), new ZitadelUserFactory(), self::createStub(Security::class));
 
         self::assertSame(503, $authenticator->start($request)->getStatusCode());
