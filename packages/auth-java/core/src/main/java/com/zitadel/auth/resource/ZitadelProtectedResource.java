@@ -111,7 +111,7 @@ public final class ZitadelProtectedResource {
                 options.proofs() == null ? List.of() : options.proofs());
         ZitadelBinding.Refused refused = binding.refused();
         if (refused != null) {
-            return refused.status() == 503 ? ZitadelRefuse.from(refused.cause(), details)
+            return refused.status() != 401 ? ZitadelRefuse.from(refused.cause(), details)
                     : ZitadelRefuse.of(401, refused.code(), challenges(sent, refused.name(), needed),
                             binding.headers(), details, refused.cause());
         }

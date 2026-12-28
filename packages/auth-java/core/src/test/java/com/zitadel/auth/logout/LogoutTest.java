@@ -1,5 +1,7 @@
 package com.zitadel.auth.logout;
 
+import com.zitadel.auth.port.ZitadelQuota;
+import com.zitadel.auth.port.ZitadelAddOutcome;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.zitadel.auth.TestKeys;
@@ -330,6 +332,11 @@ class LogoutTest {
                 @Override
                 public boolean addIfAbsent(String key, long lifeSeconds) {
                     return false;
+                }
+
+                @Override
+                public ZitadelAddOutcome addWithinLimit(String key, long lifeSeconds, ZitadelQuota quota) {
+                    return ZitadelAddOutcome.PRESENT;
                 }
             };
             var other = new ZitadelAuth(config, ZitadelAuthOptions.builder().http(issuer).clock(clock)

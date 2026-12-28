@@ -30,6 +30,7 @@ const (
 	CodeLoginRequired     ZitadelErrorCode = "login_required"
 	CodePermissionMissing ZitadelErrorCode = "permission_missing"
 	CodeProofInvalid      ZitadelErrorCode = "proof_invalid"
+	CodeProofLimitReached ZitadelErrorCode = "proof_limit_reached"
 	CodeProofRepeated     ZitadelErrorCode = "proof_repeated"
 	CodeRenewalRefused    ZitadelErrorCode = "renewal_refused"
 	CodeServerRefused     ZitadelErrorCode = "server_refused"
@@ -48,7 +49,7 @@ func (c ZitadelErrorCode) Error() string { return "zitadel: " + string(c) }
 // Temporary reports whether the same call can work later.
 func (c ZitadelErrorCode) Temporary() bool {
 	switch c {
-	case CodeCredentialFailed, CodeServerUnavailable, CodeStoreUnavailable, CodeTryAgain:
+	case CodeCredentialFailed, CodeProofLimitReached, CodeServerUnavailable, CodeStoreUnavailable, CodeTryAgain:
 		return true
 	}
 	return false
@@ -64,6 +65,8 @@ func (c ZitadelErrorCode) HTTPStatus() int {
 		return http.StatusUnauthorized
 	case CodeLoginRefused, CodePermissionMissing:
 		return http.StatusForbidden
+	case CodeProofLimitReached:
+		return http.StatusTooManyRequests
 	case CodeServerRefused:
 		return http.StatusBadGateway
 	case CodeCredentialFailed, CodeServerUnavailable, CodeStoreUnavailable, CodeTryAgain:

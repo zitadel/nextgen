@@ -582,6 +582,23 @@ func TestARejectGuardChecksProofs(t *testing.T) {
 			t.Error("bound token as bearer", w.Code)
 		}
 	})
+	t.Run("answers 429 to a user with too many unexpired proofs", func(t *testing.T) {
+		t.Parallel()
+		one, err := proof.NewDPoPChecker(proof.NewReplayGuard(port.NewMemoryCache(time.Now, 100)), time.Now,
+			proof.WithMaxProofsPerUser(1))
+		if err != nil {
+			t.Fatal(err)
+		}
+		limited, err := guard.NewReject(verifier, expect, guard.WithProofs(api, one))
+		if err != nil {
+			t.Fatal(err)
+		}
+		serve(limited, signed())
+		w := serve(limited, signed())
+		if w.Code != http.StatusTooManyRequests || w.Header().Get("Retry-After") != "5" || w.Header().Get("WWW-Authenticate") != "" {
+			t.Error(w.Code, w.Header())
+		}
+	})
 	for name, opts := range map[string][]guard.ZitadelGuardOption{
 		"no expectation": {guard.WithProofs(api, checker)},
 		"plain http":     {expect, guard.WithProofs("http://orders.example.com", checker)},

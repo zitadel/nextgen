@@ -49,6 +49,8 @@ public class ParityTest
         "ZitadelLifetime",
         "ZitadelSignInOptions",
         "ZitadelAccessToken",
+        "ZitadelAddOutcome",
+        "ZitadelQuota",
         "ZitadelCredentialInterface",
         "ZitadelIdToken",
         "ZitadelPublicCredential",

@@ -48,6 +48,15 @@ By default a token must come with a proof. These options change the checker:
 - `proof.WithDPoPAlgorithms(...)` sets the accepted algorithms.
 - `proof.WithWindow(...)` sets how old a proof can be. The default is 5 minutes.
 - `proof.WithNonce(sealer)` makes a client put a value of the server into its proof.
+- `proof.WithMaxProofsPerUser(...)` sets how many unexpired proofs one user and client can hold. The default is 5000. It is a whole number of at least 1.
+
+### Limit for each user
+
+The API remembers each proof until it is too old to be used again. One user and client, by the `sub` and `client_id` of the token, can hold as many of them as `proof.WithMaxProofsPerUser` sets. A token without `sub` counts against its key. Only a proof that passes every other check counts.
+
+A new proof over the limit gets status 429 with the error `proof_limit_reached`. Other users are not affected, and a used proof is still refused as `proof_repeated`. The API never forgets a proof early to make room. Room is free again when a proof expires.
+
+A proof stays for about five minutes with the default window, so 5000 allows about 16 requests each second for one user and client. Raise the limit for a busy service account. The cache in memory holds 100,000 entries for all users, so keep its `maxEntries` well above the limit.
 
 The API compares the address in the proof with the public address that you gave to the library. It does not read the `Host` header. The path is the path of the request that the guard sees. If a router removes a prefix before the guard, the address does not match, so put the guard in front of that router.
 

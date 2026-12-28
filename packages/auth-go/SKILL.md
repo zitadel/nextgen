@@ -184,6 +184,8 @@ if err != nil {
 api, err := a.Resource("https://api.example.com", resource.WithProofs(dpop))
 ```
 
+One user and client can hold 5000 unexpired proofs, set with `WithMaxProofsPerUser`. The next proof gets 429 `proof_limit_reached`. A store of your own implements `AddWithinLimit` of `ZitadelCache` in one atomic step.
+
 A call from Zitadel to your application is checked with a webhook verifier.
 
 ```go

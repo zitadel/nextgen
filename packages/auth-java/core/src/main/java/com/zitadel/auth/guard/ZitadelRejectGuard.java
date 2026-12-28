@@ -136,7 +136,7 @@ public final class ZitadelRejectGuard implements ZitadelGuard {
                 principal.claims(), checkers());
         ZitadelBinding.Refused refused = result.refused();
         if (refused != null) {
-            return refused.status() == 503 ? ZitadelRefuse.from(refused.cause(), options.problemDetails())
+            return refused.status() != 401 ? ZitadelRefuse.from(refused.cause(), options.problemDetails())
                     : ZitadelRefuse.of(401, refused.code(), challenges(sent.scheme(), refused.name()),
                             result.headers(), options.problemDetails(), refused.cause());
         }

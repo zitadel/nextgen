@@ -240,6 +240,76 @@ mod key_set_caches_and_limits_requests {
     }
 }
 
+fn unusable() -> [Value; 3] {
+    let mut jwk = ec_signer().public_key().to_jwk();
+    jwk["use"] = "enc".into();
+    [
+        json!({"keys": []}),
+        json!({}),
+        json!({"keys": [jwk, {"kty": "new"}]}),
+    ]
+}
+
+mod an_answer_without_a_usable_key {
+    use super::*;
+
+    async fn stored(services: &ZitadelServices) -> Option<Bytes> {
+        services
+            .cache
+            .get(&format!("zitadel:keys:{}", url()))
+            .await
+            .unwrap()
+    }
+
+    #[tokio::test]
+    async fn keeps_the_keys_and_the_shared_cache() {
+        for body in unusable() {
+            let transport = ZitadelScriptedTransport::default();
+            let clock = ZitadelFixedClock::at(1000);
+            let services = services(transport.clone(), clock.clone());
+            let set = ZitadelKeySet::remote(url(), services.clone());
+            transport.answer(200, &jwks("k1"));
+            set.key(Some("k1"), "ES256").await.unwrap();
+            let before = stored(&services).await;
+            clock.advance(Duration::from_secs(31));
+            transport.answer(200, &body);
+            for _ in 0..2 {
+                let got = set.key(Some("new"), "ES256").await;
+                assert_eq!(code(got), Some("server_unavailable"), "{body}");
+            }
+            set.key(Some("k1"), "ES256").await.unwrap();
+            assert_eq!(stored(&services).await, before);
+            assert_eq!(transport.requests().len(), 2);
+        }
+    }
+
+    #[tokio::test]
+    async fn fails_the_first_load_and_caches_nothing() {
+        for body in unusable() {
+            let transport = ZitadelScriptedTransport::default();
+            let services = services(transport.clone(), ZitadelFixedClock::at(1000));
+            transport.answer(200, &body);
+            let set = ZitadelKeySet::remote(url(), services.clone());
+            assert_eq!(code(set.load().await), Some("server_unavailable"), "{body}");
+            assert_eq!(stored(&services).await, None);
+        }
+    }
+
+    #[tokio::test]
+    async fn in_the_shared_cache_is_not_used() {
+        for body in unusable() {
+            let transport = ZitadelScriptedTransport::default();
+            let mut services = services(transport.clone(), ZitadelFixedClock::at(1000));
+            let cached = json!({"fetched": 1000, "keys": body.get("keys").unwrap_or(&json!([]))});
+            services.cache = Arc::new(Stuck(cached.to_string().into()));
+            transport.answer(200, &jwks("k1"));
+            let set = ZitadelKeySet::remote(url(), services);
+            set.key(Some("k1"), "ES256").await.unwrap();
+            assert_eq!(transport.requests().len(), 1);
+        }
+    }
+}
+
 #[tokio::test]
 async fn key_set_unavailable() {
     let transport = ZitadelScriptedTransport::default();
@@ -368,6 +438,14 @@ impl crate::port::ZitadelCache for Stuck {
     async fn add_if_absent(&self, _: &str, _: Duration) -> Result<bool> {
         Ok(true)
     }
+    async fn add_within_limit(
+        &self,
+        _: &str,
+        _: Duration,
+        _: &crate::port::ZitadelQuota,
+    ) -> Result<crate::port::ZitadelAddOutcome> {
+        Ok(crate::port::ZitadelAddOutcome::Added)
+    }
 }
 
 #[async_trait::async_trait]
@@ -379,6 +457,14 @@ impl crate::port::ZitadelCache for Down {
         Err(ZitadelAuthError::unavailable())
     }
     async fn add_if_absent(&self, _: &str, _: Duration) -> Result<bool> {
+        Err(ZitadelAuthError::unavailable())
+    }
+    async fn add_within_limit(
+        &self,
+        _: &str,
+        _: Duration,
+        _: &crate::port::ZitadelQuota,
+    ) -> Result<crate::port::ZitadelAddOutcome> {
         Err(ZitadelAuthError::unavailable())
     }
 }

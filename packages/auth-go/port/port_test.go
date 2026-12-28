@@ -57,6 +57,51 @@ func TestMemoryCacheRefusesWhenFull(t *testing.T) {
 	}
 }
 
+func TestMemoryCacheLimitsAnOwner(t *testing.T) {
+	t.Parallel()
+	quota := port.ZitadelQuota{Owner: "alice", Limit: 2}
+	add := func(t *testing.T, c *port.ZitadelMemoryCache, key string, life time.Duration, quota port.ZitadelQuota, want port.ZitadelAddOutcome) {
+		t.Helper()
+		if outcome, err := c.AddWithinLimit(t.Context(), key, life, quota); err != nil || outcome != want {
+			t.Fatal(key, outcome, err)
+		}
+	}
+	t.Run("refuses a new key at the limit and still finds a used one", func(t *testing.T) {
+		t.Parallel()
+		c := port.NewMemoryCache(time.Now, 0)
+		add(t, c, "a", time.Minute, quota, port.OutcomeAdded)
+		add(t, c, "b", time.Minute, quota, port.OutcomeAdded)
+		add(t, c, "c", time.Minute, quota, port.OutcomeOverLimit)
+		add(t, c, "a", time.Minute, quota, port.OutcomePresent)
+	})
+	t.Run("does not limit another owner", func(t *testing.T) {
+		t.Parallel()
+		c := port.NewMemoryCache(time.Now, 0)
+		add(t, c, "a", time.Minute, port.ZitadelQuota{Owner: "alice", Limit: 1}, port.OutcomeAdded)
+		add(t, c, "b", time.Minute, port.ZitadelQuota{Owner: "bob", Limit: 1}, port.OutcomeAdded)
+	})
+	t.Run("frees room as keys expire", func(t *testing.T) {
+		t.Parallel()
+		now := time.Unix(0, 0)
+		c := port.NewMemoryCache(func() time.Time { return now }, 0)
+		add(t, c, "a", time.Second, quota, port.OutcomeAdded)
+		add(t, c, "b", 5*time.Second, quota, port.OutcomeAdded)
+		now = now.Add(time.Second)
+		add(t, c, "c", 10*time.Second, quota, port.OutcomeAdded)
+		add(t, c, "d", 10*time.Second, quota, port.OutcomeOverLimit)
+		now = now.Add(4 * time.Second)
+		add(t, c, "d", 10*time.Second, quota, port.OutcomeAdded)
+	})
+	t.Run("fails closed when the whole cache is full", func(t *testing.T) {
+		t.Parallel()
+		c := port.NewMemoryCache(time.Now, 1)
+		add(t, c, "a", time.Minute, quota, port.OutcomeAdded)
+		if _, err := c.AddWithinLimit(t.Context(), "b", time.Minute, quota); !errors.Is(err, failure.CodeStoreUnavailable) {
+			t.Fatal(err)
+		}
+	})
+}
+
 func TestMemoryLockerRunsOneAtATime(t *testing.T) {
 	t.Parallel()
 	l := port.NewMemoryLocker()

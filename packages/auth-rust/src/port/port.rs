@@ -27,6 +27,26 @@ pub trait ZitadelHttpClient: Send + Sync {
     async fn send(&self, request: http::Request<Bytes>) -> Result<http::Response<Bytes>>;
 }
 
+/// Who a key counts against, and how many keys that owner can hold.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ZitadelQuota {
+    /// Who the key counts against.
+    pub owner: String,
+    /// The most unexpired keys of the owner.
+    pub limit: usize,
+}
+
+/// What [`ZitadelCache::add_within_limit`] did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ZitadelAddOutcome {
+    /// The key is stored now.
+    Added,
+    /// The key was already there.
+    Present,
+    /// The owner holds as many keys as the limit allows.
+    OverLimit,
+}
+
 /// Keeps values for a limited time.
 #[async_trait]
 pub trait ZitadelCache: Send + Sync {
@@ -36,6 +56,16 @@ pub trait ZitadelCache: Send + Sync {
     async fn put(&self, key: &str, value: Bytes, life: Duration) -> Result<()>;
     /// Stores a marker. False when the key already exists.
     async fn add_if_absent(&self, key: &str, life: Duration) -> Result<bool>;
+    /// Adds the key if it is absent and its owner holds fewer unexpired keys than the limit.
+    /// The checks and the add are one atomic step over all servers that share the cache. A
+    /// key that is present answers [`ZitadelAddOutcome::Present`], also at the limit. An
+    /// unexpired key is never removed to make room.
+    async fn add_within_limit(
+        &self,
+        key: &str,
+        life: Duration,
+        quota: &ZitadelQuota,
+    ) -> Result<ZitadelAddOutcome>;
 }
 
 /// Lets one worker at a time do a job.
@@ -104,6 +134,14 @@ macro_rules! forward_parts {
             }
             async fn add_if_absent(&self, key: &str, life: Duration) -> Result<bool> {
                 (**self).add_if_absent(key, life).await
+            }
+            async fn add_within_limit(
+                &self,
+                key: &str,
+                life: Duration,
+                quota: &ZitadelQuota,
+            ) -> Result<ZitadelAddOutcome> {
+                (**self).add_within_limit(key, life, quota).await
             }
         }
 
@@ -258,12 +296,109 @@ impl ZitadelRuntime for ZitadelTokioRuntime {
     }
 }
 
-/// A cache in the memory of this process.
+/// A cache in the memory of this process. Keep its size well above the limit of one owner.
 #[derive(Clone)]
 pub struct ZitadelMemoryCache {
     clock: Arc<dyn ZitadelClock>,
-    entries: Arc<Mutex<HashMap<String, (Bytes, SystemTime)>>>,
+    store: Arc<Mutex<Store>>,
     max_entries: usize,
+}
+
+struct Entry {
+    value: Bytes,
+    until: SystemTime,
+    owner: Option<String>,
+}
+
+/// The keys of one owner, and the earliest time at which one of them can expire.
+struct Owned {
+    keys: HashSet<String>,
+    soonest: SystemTime,
+}
+
+#[derive(Default)]
+struct Store {
+    entries: HashMap<String, Entry>,
+    owners: HashMap<String, Owned>,
+}
+
+impl Store {
+    fn live(&self, key: &str, now: SystemTime) -> Option<&Entry> {
+        self.entries.get(key).filter(|entry| entry.until > now)
+    }
+
+    /// Drops an entry, also from the keys of its owner.
+    fn remove(&mut self, key: &str) {
+        let Some(owner) = self.entries.remove(key).and_then(|entry| entry.owner) else {
+            return;
+        };
+        if let Some(owned) = self.owners.get_mut(&owner) {
+            owned.keys.remove(key);
+            if owned.keys.is_empty() {
+                self.owners.remove(&owner);
+            }
+        }
+    }
+
+    /// The unexpired keys of the owner. They are read one by one only when the limit is
+    /// reached and one of them can have expired.
+    fn held(&mut self, quota: &ZitadelQuota, now: SystemTime) -> usize {
+        let Some(owned) = self.owners.get(&quota.owner) else {
+            return 0;
+        };
+        if owned.keys.len() >= quota.limit && owned.soonest <= now {
+            let (expired, live): (Vec<String>, Vec<String>) = owned
+                .keys
+                .iter()
+                .cloned()
+                .partition(|key| self.live(key, now).is_none());
+            let soonest = live
+                .iter()
+                .filter_map(|key| self.entries.get(key))
+                .map(|entry| entry.until)
+                .min();
+            for key in expired {
+                self.remove(&key);
+            }
+            if let (Some(owned), Some(soonest)) = (self.owners.get_mut(&quota.owner), soonest) {
+                owned.soonest = soonest;
+            }
+        }
+        self.owners
+            .get(&quota.owner)
+            .map_or(0, |owned| owned.keys.len())
+    }
+
+    /// A full cache of live entries refuses new ones, so that a replay check fails closed.
+    fn insert(&mut self, key: &str, entry: Entry, now: SystemTime, max: usize) -> Result<()> {
+        if !self.entries.contains_key(key) && self.entries.len() >= max {
+            let expired: Vec<String> = self
+                .entries
+                .iter()
+                .filter(|(_, entry)| entry.until <= now)
+                .map(|(key, _)| key.clone())
+                .collect();
+            for key in expired {
+                self.remove(&key);
+            }
+            if self.entries.len() >= max {
+                return Err(ZitadelAuthError::store_unavailable(std::io::Error::other(
+                    "the cache is full",
+                )));
+            }
+        }
+        self.remove(key);
+        if let Some(owner) = &entry.owner {
+            let owned = self.owners.entry(owner.clone()).or_insert_with(|| Owned {
+                keys: HashSet::new(),
+                soonest: entry.until,
+            });
+            owned.keys.insert(key.to_owned());
+            owned.soonest = owned.soonest.min(entry.until);
+        }
+        self.entries.insert(key.to_owned(), entry);
+        Ok(())
+    }
 }
 
 impl Default for ZitadelMemoryCache {
@@ -280,7 +415,7 @@ impl ZitadelMemoryCache {
     pub fn new(clock: impl ZitadelClock + 'static) -> Self {
         Self {
             clock: Arc::new(clock),
-            entries: Arc::default(),
+            store: Arc::default(),
             max_entries: Self::DEFAULT_MAX_ENTRIES,
         }
     }
@@ -292,59 +427,65 @@ impl ZitadelMemoryCache {
         self
     }
 
-    fn with<R>(
-        &self,
-        job: impl FnOnce(&mut HashMap<String, (Bytes, SystemTime)>, SystemTime) -> R,
-    ) -> R {
+    fn with<R>(&self, job: impl FnOnce(&mut Store, SystemTime) -> R) -> R {
         let now = self.clock.now();
-        let mut entries = self.entries.lock().unwrap_or_else(PoisonError::into_inner);
-        job(&mut entries, now)
-    }
-
-    /// A full cache of live entries refuses new ones, so that a replay check fails closed.
-    fn store(
-        &self,
-        entries: &mut HashMap<String, (Bytes, SystemTime)>,
-        now: SystemTime,
-        key: &str,
-        value: Bytes,
-        life: Duration,
-    ) -> Result<()> {
-        if !entries.contains_key(key) && entries.len() >= self.max_entries {
-            entries.retain(|_, (_, until)| *until > now);
-            if entries.len() >= self.max_entries {
-                return Err(ZitadelAuthError::store_unavailable(std::io::Error::other(
-                    "the cache is full",
-                )));
-            }
-        }
-        entries.insert(key.to_owned(), (value, now + life));
-        Ok(())
+        let mut store = self.store.lock().unwrap_or_else(PoisonError::into_inner);
+        job(&mut store, now)
     }
 }
 
 #[async_trait]
 impl ZitadelCache for ZitadelMemoryCache {
     async fn get(&self, key: &str) -> Result<Option<Bytes>> {
-        Ok(self.with(|entries, now| {
-            entries
-                .get(key)
-                .filter(|(_, until)| *until > now)
-                .map(|(value, _)| value.clone())
-        }))
+        Ok(self.with(|store, now| store.live(key, now).map(|entry| entry.value.clone())))
     }
 
     async fn put(&self, key: &str, value: Bytes, life: Duration) -> Result<()> {
-        self.with(|entries, now| self.store(entries, now, key, value, life))
+        self.with(|store, now| {
+            let entry = Entry {
+                value,
+                until: now + life,
+                owner: None,
+            };
+            store.insert(key, entry, now, self.max_entries)
+        })
     }
 
     async fn add_if_absent(&self, key: &str, life: Duration) -> Result<bool> {
-        self.with(|entries, now| {
-            if entries.get(key).is_some_and(|(_, until)| *until > now) {
+        self.with(|store, now| {
+            if store.live(key, now).is_some() {
                 return Ok(false);
             }
-            self.store(entries, now, key, Bytes::new(), life)?;
+            let entry = Entry {
+                value: Bytes::new(),
+                until: now + life,
+                owner: None,
+            };
+            store.insert(key, entry, now, self.max_entries)?;
             Ok(true)
+        })
+    }
+
+    async fn add_within_limit(
+        &self,
+        key: &str,
+        life: Duration,
+        quota: &ZitadelQuota,
+    ) -> Result<ZitadelAddOutcome> {
+        self.with(|store, now| {
+            if store.live(key, now).is_some() {
+                return Ok(ZitadelAddOutcome::Present);
+            }
+            if store.held(quota, now) >= quota.limit {
+                return Ok(ZitadelAddOutcome::OverLimit);
+            }
+            let entry = Entry {
+                value: Bytes::new(),
+                until: now + life,
+                owner: Some(quota.owner.clone()),
+            };
+            store.insert(key, entry, now, self.max_entries)?;
+            Ok(ZitadelAddOutcome::Added)
         })
     }
 }

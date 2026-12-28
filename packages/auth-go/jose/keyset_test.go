@@ -1,6 +1,7 @@
 package jose_test
 
 import (
+	"bytes"
 	"context"
 	"crypto/rsa"
 	"encoding/json"
@@ -212,7 +213,10 @@ func TestAKeySetAnswerWithoutKeysKeepsTheKeys(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, answer := range []string{`{}`, `null`, `{"keys":null}`, `{"error":"x"}`} {
+	for _, answer := range []string{
+		`{}`, `null`, `{"keys":null}`, `{"error":"x"}`, `{"keys":[]}`, `{"keys":[{"kty":"new"}]}`,
+		`{"keys":[{"kty":"EC","use":"enc"}]}`,
+	} {
 		var broken atomic.Bool
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			if broken.Load() {
@@ -225,8 +229,14 @@ func TestAKeySetAnswerWithoutKeysKeepsTheKeys(t *testing.T) {
 		address, _ := url.Parse(server.URL)
 		var seconds atomic.Int64
 		clock := func() time.Time { return time.Unix(1000+seconds.Load(), 0) }
-		set := jose.NewKeySet(server.Client(), address, port.NewMemoryCache(clock, 10), clock)
+		shared := port.NewMemoryCache(clock, 10)
+		set := jose.NewKeySet(server.Client(), address, shared, clock)
 		if _, err := set.Keys(t.Context(), "k1", jose.ES256); err != nil {
+			t.Fatal(err)
+		}
+		cacheKey := "zitadel:keys:" + address.String()
+		stored, _, err := shared.Get(t.Context(), cacheKey)
+		if err != nil {
 			t.Fatal(err)
 		}
 		broken.Store(true)
@@ -236,6 +246,25 @@ func TestAKeySetAnswerWithoutKeysKeepsTheKeys(t *testing.T) {
 		}
 		if _, err := set.Keys(t.Context(), "k1", jose.ES256); err != nil {
 			t.Error(answer, err)
+		}
+		if kept, _, err := shared.Get(t.Context(), cacheKey); err != nil || !bytes.Equal(kept, stored) {
+			t.Error("the shared cache changed", answer, err)
+		}
+		empty := port.NewMemoryCache(clock, 10)
+		first := jose.NewKeySet(server.Client(), address, empty, clock)
+		if err := first.Load(t.Context()); !errors.Is(err, failure.CodeServerUnavailable) {
+			t.Error("first load", answer, err)
+		}
+		if _, found, err := empty.Get(t.Context(), cacheKey); err != nil || found {
+			t.Error("cached", answer, err)
+		}
+		broken.Store(false)
+		seeded := port.NewMemoryCache(clock, 10)
+		if err := seeded.Put(t.Context(), cacheKey, []byte(answer), time.Minute); err != nil {
+			t.Fatal(err)
+		}
+		if err := jose.NewKeySet(server.Client(), address, seeded, clock).Load(t.Context()); err != nil {
+			t.Error("seeded", answer, err)
 		}
 	}
 }

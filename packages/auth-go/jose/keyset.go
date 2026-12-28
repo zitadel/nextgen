@@ -265,9 +265,6 @@ func parseKeys(raw []byte) ([]ZitadelPublicKey, error) {
 	if err := json.Unmarshal(set["keys"], &items); err != nil {
 		return nil, err
 	}
-	if items == nil {
-		return nil, errors.New("not a key set")
-	}
 	var out []ZitadelPublicKey
 	for _, item := range items {
 		// A key of an unknown type is skipped, so new types do not break old ones.
@@ -285,6 +282,9 @@ func parseKeys(raw []byte) ([]ZitadelPublicKey, error) {
 		}
 		kid, _ := members["kid"].(string)
 		out = append(out, ZitadelPublicKey{Key: public, Algorithm: alg, KeyID: identifier.ZitadelKeyID(kid)})
+	}
+	if len(out) == 0 {
+		return nil, errors.New("no usable signing key")
 	}
 	return out, nil
 }

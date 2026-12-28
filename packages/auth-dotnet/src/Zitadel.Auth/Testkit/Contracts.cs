@@ -60,6 +60,37 @@ public static class ZitadelContracts
                 .Select(_ => Task.Run(async () => await cache.AddIfAbsentAsync(key, TimeSpan.FromSeconds(60)))));
             Check(added.Count(a => a) == 1, "not exactly one add won");
         }),
+        new("adds exactly the limit of 100 parallel keys of one owner", async () =>
+        {
+            var cache = create();
+            var quota = new ZitadelQuota(Unique("owner"), 10);
+            var outcomes = await Task.WhenAll(Enumerable.Range(0, 100)
+                .Select(_ => Task.Run(async () => await cache.AddWithinLimitAsync(Unique("key"), TimeSpan.FromSeconds(60), quota))));
+            Check(outcomes.Count(one => one == ZitadelAddOutcome.Added) == 10, "not exactly the limit");
+            Check(outcomes.Count(one => one == ZitadelAddOutcome.OverLimit) == 90, "not over the limit");
+        }),
+        new("finds a present key at the limit and keeps other owners free", async () =>
+        {
+            var cache = create();
+            var key = Unique("key");
+            var minute = TimeSpan.FromSeconds(60);
+            var quota = new ZitadelQuota(Unique("owner"), 1);
+            Check(await cache.AddWithinLimitAsync(key, minute, quota) == ZitadelAddOutcome.Added, "not added");
+            Check(await cache.AddWithinLimitAsync(key, minute, quota) == ZitadelAddOutcome.Present, "a repeat is not found");
+            Check(await cache.AddWithinLimitAsync(Unique("key"), minute, quota) == ZitadelAddOutcome.OverLimit, "the limit does not hold");
+            Check(await cache.AddWithinLimitAsync(key, minute, quota) == ZitadelAddOutcome.Present, "a used key was removed");
+            var other = new ZitadelQuota(Unique("owner"), 1);
+            Check(await cache.AddWithinLimitAsync(Unique("key"), minute, other) == ZitadelAddOutcome.Added, "another owner is refused");
+        }),
+        new("does not count an expired key", async () =>
+        {
+            var cache = create();
+            var second = TimeSpan.FromSeconds(1);
+            var quota = new ZitadelQuota(Unique("owner"), 1);
+            await cache.AddWithinLimitAsync(Unique("key"), second, quota);
+            await Task.Delay(1100);
+            Check(await cache.AddWithinLimitAsync(Unique("key"), second, quota) == ZitadelAddOutcome.Added, "no room");
+        }),
     ];
 
     public static IReadOnlyList<ZitadelContractCase> Locker(Func<IZitadelLocker> create)

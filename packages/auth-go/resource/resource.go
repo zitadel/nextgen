@@ -264,7 +264,7 @@ func (g *ZitadelResourceGuard) decide(r *http.Request) guard.ZitadelGuardResult 
 	}
 	header, refused := binding.Check(r, scheme, principal.Claims(), g.resource.options.proofs)
 	if refused != nil {
-		if refused.Status == http.StatusServiceUnavailable {
+		if refused.Status != http.StatusUnauthorized {
 			return guard.Refuse(refused.Status, refused.Code, guard.WithCause(refused.Cause))
 		}
 		return g.refuse(refused.Status, scheme, refused.Name, refused.Code, refused.Cause, header)

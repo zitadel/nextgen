@@ -129,7 +129,8 @@ impl ZitadelKeySet {
             .await
             .ok()
             .flatten()
-            .and_then(|bytes| serde_json::from_slice(&bytes).ok());
+            .and_then(|bytes| serde_json::from_slice::<Stored>(&bytes).ok())
+            .filter(|stored| !parse_keys(&stored.keys).is_empty());
         let now = services.unix_now();
         let (stored, found, mut outcome) = {
             let mut state = locked(&self.state);
@@ -308,9 +309,13 @@ async fn fetch_keys(url: &Url, services: &ZitadelServices) -> Result<Vec<Value>>
     if !response.status().is_success() {
         return Err(ZitadelAuthError::unavailable());
     }
-    serde_json::from_slice::<Jwks>(response.body())
-        .map(|jwks| jwks.keys)
-        .map_err(ZitadelAuthError::server_unavailable)
+    let keys = serde_json::from_slice::<Jwks>(response.body())
+        .map_err(ZitadelAuthError::server_unavailable)?
+        .keys;
+    if parse_keys(&keys).is_empty() {
+        return Err(ZitadelAuthError::unavailable());
+    }
+    Ok(keys)
 }
 
 #[cfg(test)]

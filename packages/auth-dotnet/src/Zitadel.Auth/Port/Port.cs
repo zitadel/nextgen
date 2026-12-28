@@ -5,11 +5,30 @@ using System.Text;
 namespace Zitadel.Auth;
 
 /// <summary>Shared state: keys, metadata, tokens and replay marks. Share it between all instances of an application.</summary>
+/// <summary>Who a key counts against, and how many keys that owner can hold.</summary>
+public sealed record ZitadelQuota(string Owner, int Limit);
+
+/// <summary>What <see cref="IZitadelCache.AddWithinLimitAsync"/> did.</summary>
+public enum ZitadelAddOutcome
+{
+    Added = 1,
+    Present = 2,
+    OverLimit = 3,
+}
+
 public interface IZitadelCache
 {
     ValueTask<string?> GetAsync(string key, CancellationToken cancellationToken = default);
     ValueTask PutAsync(string key, string value, TimeSpan life, CancellationToken cancellationToken = default);
     ValueTask<bool> AddIfAbsentAsync(string key, TimeSpan life, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Adds the key if it is absent and its owner holds fewer unexpired keys than the limit. The checks and the add are
+    /// one atomic step over all servers that share the cache. A key that is present answers <c>Present</c>, also at the
+    /// limit. An unexpired key is never removed to make room.
+    /// </summary>
+    ValueTask<ZitadelAddOutcome> AddWithinLimitAsync(string key, TimeSpan life, ZitadelQuota quota,
+        CancellationToken cancellationToken = default);
 }
 
 public interface IZitadelClock
@@ -43,7 +62,16 @@ internal sealed class SystemRandom : IZitadelRandom
 
 public sealed class ZitadelMemoryCache : IZitadelCache
 {
-    private readonly record struct Entry(string Value, DateTimeOffset Until, bool Marker, long Order);
+    private readonly record struct Entry(string Value, DateTimeOffset Until, bool Marker, long Order, string? Owner = null);
+
+    /// <summary>The keys of one owner, and the earliest time at which one of them can expire.</summary>
+    private sealed class Owned
+    {
+        public readonly HashSet<string> Keys = new(StringComparer.Ordinal);
+        public DateTimeOffset Soonest = DateTimeOffset.MaxValue;
+    }
+
+    private readonly Dictionary<string, Owned> _owners = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Entry> _entries = new(StringComparer.Ordinal);
     private readonly IZitadelClock _clock;
     private readonly int _max;
@@ -67,7 +95,7 @@ public sealed class ZitadelMemoryCache : IZitadelCache
         cancellationToken.ThrowIfCancellationRequested();
         lock (_entries)
         {
-            _entries.Remove(key);
+            Delete(key);
             Sweep();
             if (_entries.Count >= _max) Evict();
             _entries[key] = new(value, _clock.Now() + life, false, _order++);
@@ -81,19 +109,65 @@ public sealed class ZitadelMemoryCache : IZitadelCache
         lock (_entries)
         {
             if (Live(key) is not null) return new(false);
-            Sweep();
-            // A full cache must not forget a replay mark.
-            if (_entries.Count >= _max) throw new ZitadelAuthException(ZitadelErrorCode.StoreUnavailable);
-            _entries[key] = new("", _clock.Now() + life, true, _order++);
+            Mark(key, life, null);
             return new(true);
         }
+    }
+
+    public ValueTask<ZitadelAddOutcome> AddWithinLimitAsync(string key, TimeSpan life, ZitadelQuota quota,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        lock (_entries)
+        {
+            if (Live(key) is not null) return new(ZitadelAddOutcome.Present);
+            if (Held(quota) >= quota.Limit) return new(ZitadelAddOutcome.OverLimit);
+            Mark(key, life, quota.Owner);
+            return new(ZitadelAddOutcome.Added);
+        }
+    }
+
+    private void Mark(string key, TimeSpan life, string? owner)
+    {
+        Sweep();
+        // A full cache must not forget a replay mark.
+        if (_entries.Count >= _max) throw new ZitadelAuthException(ZitadelErrorCode.StoreUnavailable);
+        var until = _clock.Now() + life;
+        _entries[key] = new("", until, true, _order++, owner);
+        if (owner is null) return;
+        if (!_owners.TryGetValue(owner, out var owned)) _owners[owner] = owned = new Owned();
+        owned.Keys.Add(key);
+        if (until < owned.Soonest) owned.Soonest = until;
+    }
+
+    /// <summary>The keys are read one by one only when the limit is reached and one of them can have expired.</summary>
+    private int Held(ZitadelQuota quota)
+    {
+        if (!_owners.TryGetValue(quota.Owner, out var owned)) return 0;
+        if (owned.Keys.Count >= quota.Limit && owned.Soonest <= _clock.Now())
+        {
+            var soonest = DateTimeOffset.MaxValue;
+            foreach (var key in owned.Keys.ToList())
+                if (Live(key) is { } entry && entry.Until < soonest) soonest = entry.Until;
+            owned.Soonest = soonest;
+        }
+        return owned.Keys.Count;
+    }
+
+    /// <summary>Drops an entry, also from the keys of its owner.</summary>
+    private void Delete(string key)
+    {
+        if (!_entries.Remove(key, out var entry) || entry.Owner is null) return;
+        var owned = _owners[entry.Owner];
+        owned.Keys.Remove(key);
+        if (owned.Keys.Count == 0) _owners.Remove(entry.Owner);
     }
 
     private Entry? Live(string key)
     {
         if (!_entries.TryGetValue(key, out var entry)) return null;
         if (entry.Until > _clock.Now()) return entry;
-        _entries.Remove(key);
+        Delete(key);
         return null;
     }
 
@@ -101,7 +175,7 @@ public sealed class ZitadelMemoryCache : IZitadelCache
     {
         var oldest = _entries.Where(one => !one.Value.Marker).OrderBy(one => one.Value.Order).Select(one => one.Key).FirstOrDefault();
         if (oldest is null) throw new ZitadelAuthException(ZitadelErrorCode.StoreUnavailable);
-        _entries.Remove(oldest);
+        Delete(oldest);
     }
 
     private void Sweep()
@@ -175,6 +249,15 @@ internal sealed class CountedCache(IZitadelCache inner) : IZitadelCache
         if (!added && key.Split(':') is [_, "replay", var proof, ..])
             Telemetry.Count(ZitadelAttributes.MetricProofsRepeated, (ZitadelAttributes.ProofKind, proof));
         return added;
+    }
+
+    public async ValueTask<ZitadelAddOutcome> AddWithinLimitAsync(string key, TimeSpan life, ZitadelQuota quota,
+        CancellationToken cancellationToken = default)
+    {
+        var outcome = await inner.AddWithinLimitAsync(key, life, quota, cancellationToken).ConfigureAwait(false);
+        if (outcome == ZitadelAddOutcome.Present && key.Split(':') is [_, "replay", var proof, ..])
+            Telemetry.Count(ZitadelAttributes.MetricProofsRepeated, (ZitadelAttributes.ProofKind, proof));
+        return outcome;
     }
 }
 

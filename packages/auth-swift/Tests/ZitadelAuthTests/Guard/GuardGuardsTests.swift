@@ -560,6 +560,21 @@ private func serve(_ guardian: any ZitadelGuardInterface, _ request: ZitadelHttp
 }
 
 @Suite private struct ARejectGuardChecksProofs {
+    @Test func answers429ToAUserWithTooManyUnexpiredProofs() async throws {
+        let setup = try ProofSetup()
+        let checker = try ZitadelDPoPChecker(
+            replay: ZitadelReplayGuard(try ZitadelMemoryCache()), maxProofsPerUser: 1)
+        let guardian = try ZitadelRejectGuard(
+            setup.parts,
+            ZitadelRejectOptions(
+                expectation: setup.expectation, address: try ZitadelResourceUrl(api), checkers: [checker]))
+        _ = await serve(guardian, try await setup.request("signed"))
+        let response = await serve(guardian, try await setup.request("signed"))
+        #expect(response.status == 429)
+        #expect(response.headers["retry-after"] == "5")
+        #expect(response.headers["www-authenticate"] == nil)
+    }
+
     @Test(arguments: [
         (true, "signed", 200, ""), (true, "bearer", 401, #"DPoP error="invalid_token""#),
         (false, "bearer", 401, #"Bearer error="invalid_token""#),

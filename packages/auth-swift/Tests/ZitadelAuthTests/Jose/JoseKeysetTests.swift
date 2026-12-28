@@ -177,6 +177,58 @@ private func code(_ set: ZitadelKeySet, _ keyId: String? = nil) async -> String?
     }
 }
 
+private func unusable() throws -> [ZitadelJSON] {
+    var jwk = try zitadelFakeSigner().publicKey().jwk
+    jwk["use"] = "enc"
+    let new = ZitadelJSON.object(ZitadelJSONObject([("kty", .string("new"))]))
+    return [["keys": []], [:], ["keys": [.object(jwk), new]]]
+}
+
+@Suite private struct KeySetAnswerWithoutAUsableKey {
+    private let address = "https://f.example/keys"
+    private let cacheKey = "zitadel:keys:https://f.example/keys"
+
+    @Test func keepsTheKeysAndTheSharedCache() async throws {
+        for body in try unusable() {
+            let server = try Server()
+            let clock = ZitadelFixedClock()
+            let cache = try ZitadelMemoryCache()
+            let set = ZitadelKeySet(url: address, services: services(server, clock: clock, cache: cache))
+            _ = try await set.keys("key-1")
+            let stored = try await cache.get(cacheKey)
+            await server.answer(.json(body))
+            clock.advance(31)
+            #expect(await code(set, "new") == "server_unavailable")
+            #expect(await code(set, "new") == "server_unavailable")
+            #expect(try await set.keys("key-1").count == 1)
+            #expect(try await cache.get(cacheKey) == stored)
+            #expect(await server.requests == 2)
+        }
+    }
+
+    @Test func failsTheFirstLoadAndCachesNothing() async throws {
+        for body in try unusable() {
+            let server = try Server()
+            let cache = try ZitadelMemoryCache()
+            let set = ZitadelKeySet(url: address, services: services(server, cache: cache))
+            await server.answer(.json(body))
+            #expect(await code(set) == "server_unavailable")
+            #expect(try await cache.get(cacheKey) == nil)
+        }
+    }
+
+    @Test func readsTheServerWhenTheSharedCacheHoldsSuchABody() async throws {
+        for body in try unusable() {
+            let server = try Server()
+            let cache = try ZitadelMemoryCache()
+            try await cache.put(cacheKey, body.text(), lifeSeconds: 60)
+            let set = ZitadelKeySet(url: address, services: services(server, cache: cache))
+            #expect(try await set.keys().count == 1)
+            #expect(await server.requests == 1)
+        }
+    }
+}
+
 @Suite private struct KeySetFollowsTheOtherLibraries {
     @Test func neverUsesAKeyWhoseAlgorithmIsNoText() async throws {
         var jwk = try zitadelFakeSigner().publicKey().jwk

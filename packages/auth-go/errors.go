@@ -17,6 +17,7 @@ const (
 	ErrLoginRequired     = failure.CodeLoginRequired
 	ErrPermissionMissing = failure.CodePermissionMissing
 	ErrProofInvalid      = failure.CodeProofInvalid
+	ErrProofLimitReached = failure.CodeProofLimitReached
 	ErrProofRepeated     = failure.CodeProofRepeated
 	ErrRenewalRefused    = failure.CodeRenewalRefused
 	ErrServerRefused     = failure.CodeServerRefused

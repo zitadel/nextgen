@@ -5,7 +5,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use bytes::Bytes;
 use zitadel_auth::failure::ZitadelAuthError;
-use zitadel_auth::port::{ZitadelCache, ZitadelMemoryCache};
+use zitadel_auth::port::{ZitadelAddOutcome, ZitadelCache, ZitadelMemoryCache, ZitadelQuota};
 
 use crate::fixture::app_with;
 
@@ -25,6 +25,14 @@ impl ZitadelCache for Counting {
     }
     async fn add_if_absent(&self, key: &str, life: Duration) -> Result<bool, ZitadelAuthError> {
         self.inner.add_if_absent(key, life).await
+    }
+    async fn add_within_limit(
+        &self,
+        key: &str,
+        life: Duration,
+        quota: &ZitadelQuota,
+    ) -> Result<ZitadelAddOutcome, ZitadelAuthError> {
+        self.inner.add_within_limit(key, life, quota).await
     }
 }
 
@@ -57,6 +65,16 @@ impl ZitadelCache for Failing {
         )))
     }
     async fn add_if_absent(&self, _: &str, _: Duration) -> Result<bool, ZitadelAuthError> {
+        Err(ZitadelAuthError::store_unavailable(std::io::Error::other(
+            "down",
+        )))
+    }
+    async fn add_within_limit(
+        &self,
+        _: &str,
+        _: Duration,
+        _: &ZitadelQuota,
+    ) -> Result<ZitadelAddOutcome, ZitadelAuthError> {
         Err(ZitadelAuthError::store_unavailable(std::io::Error::other(
             "down",
         )))

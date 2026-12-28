@@ -160,6 +160,11 @@ func TestErrorVectors(t *testing.T) {
 			HTTPStatus: 401,
 		},
 		{
+			Code:       "proof_limit_reached",
+			Temporary:  true,
+			HTTPStatus: 429,
+		},
+		{
 			Code:       "proof_repeated",
 			Temporary:  false,
 			HTTPStatus: 401,
