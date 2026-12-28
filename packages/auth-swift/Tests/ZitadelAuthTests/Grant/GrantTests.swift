@@ -129,10 +129,11 @@ private func serviceError(_ setup: Setup, _ status: Int, _ body: String) async t
     @Test func keepsTheConsentLinkAndCauseAndSucceedsAfterConsent() async throws {
         let setup = try await Setup()
         setup.issuer.answer("/token") {
-            .json([
-                "error": "consent_required", "consent_url": "https://issuer.example.com/ui/consent?id=1",
-                "cause": "scope",
-            ], status: 400)
+            .json(
+                [
+                    "error": "consent_required", "consent_url": "https://issuer.example.com/ui/consent?id=1",
+                    "cause": "scope",
+                ], status: 400)
         }
         let error = await #expect(throws: ZitadelAuthError.self) {
             try await setup.client.request(ZitadelServiceGrant())

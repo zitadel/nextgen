@@ -134,7 +134,8 @@ public actor ZitadelServiceTokenSource: ZitadelTokenSource {
 private func awaitShared(_ work: Task<ZitadelAccessToken, any Error>) async throws -> ZitadelAccessToken {
     let wait = SharedWait()
     return try await withTaskCancellationHandler {
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<ZitadelAccessToken, any Error>) in
+        try await withCheckedThrowingContinuation {
+            (continuation: CheckedContinuation<ZitadelAccessToken, any Error>) in
             wait.install(continuation)
             Task { wait.finish(await work.result) }
         }

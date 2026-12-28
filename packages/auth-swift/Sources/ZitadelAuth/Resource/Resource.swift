@@ -62,7 +62,7 @@ public final class ZitadelProtectedResource: ZitadelGuardInterface {
     private let options: ZitadelProtectedResourceOptions
     private let verifier: any ZitadelTokenVerifier
     private let address: ZitadelResourceUrl
-    // What the guards of the instance have in common, so that they share the caller.
+    /// What the guards of the instance have in common, so that they share the caller.
     let owner: GuardOwner?
 
     public convenience init(

@@ -95,7 +95,8 @@ public struct ZitadelRemoteVerifier: ZitadelTokenVerifier {
         }
         if expires <= now { throw ZitadelAuthError(.tokenExpired) }
         let audience = found["aud"]?.strings ?? found["aud"]?.string.map { [$0] } ?? []
-        guard sameText(found["iss"]?.string, want.issuer.value), want.audiences.contains(where: { audience.contains($0.value) })
+        guard sameText(found["iss"]?.string, want.issuer.value),
+            want.audiences.contains(where: { audience.contains($0.value) })
         else { throw ZitadelAuthError(.tokenInvalid) }
         let life = min(Double(cacheForSeconds), expires - now)
         if fresh, life >= 1 {

@@ -79,7 +79,7 @@ private func guardOwner(_ found: any ZitadelGuardInterface) -> ObjectIdentifier?
     return nil
 }
 
-// Whether every check of one caller gives the same answer for the other.
+/// Whether every check of one caller gives the same answer for the other.
 private func sameCaller(_ one: ZitadelPrincipal, _ other: ZitadelPrincipal) -> Bool {
     one.kind == other.kind && one.id == other.id && one.team == other.team && one.clientId == other.clientId
         && one.scopes == other.scopes && one.acr == other.acr && one.amr == other.amr
@@ -87,7 +87,7 @@ private func sameCaller(_ one: ZitadelPrincipal, _ other: ZitadelPrincipal) -> B
         && (one.team == nil || one.roles(in: one.team) == other.roles(in: one.team))
 }
 
-// A guard that found another caller than the chain returns refuses the chain.
+/// A guard that found another caller than the chain returns refuses the chain.
 func onCaller(_ principal: ZitadelPrincipal?, _ result: ZitadelGuardResult) -> ZitadelGuardResult {
     guard let principal, case .proceed(let proceed) = result, let found = proceed.principal,
         !sameCaller(principal, found)
