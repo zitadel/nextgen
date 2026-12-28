@@ -1,0 +1,18 @@
+use ZitadelClient::SecretString
+
+module ZitadelClient::Models
+  class UserCreateEvaluateRequest < Dry::Struct
+    ATTRIBUTE_MAP: Hash[Symbol, String]
+    JSON_KEY_MAP: Hash[String, Symbol]
+    OPENAPI_TYPES: Hash[Symbol, String]
+    OPENAPI_FORMATS: Hash[Symbol, String]
+    REQUIRED_NULLABLE: Hash[Symbol, bool]
+    PASSWORD_ATTRIBUTES: Hash[Symbol, bool]
+    def inspect: () -> String
+    def to_s: () -> String
+    def with: (**untyped) -> UserCreateEvaluateRequest
+    attr_reader policy: String
+    attr_reader config: UserCreateConfig
+    attr_reader input: UserCreateEvaluateInput
+  end
+end

@@ -1,0 +1,47 @@
+module ZitadelClient
+  module Api
+    interface _RoleAssignmentsApiInterface
+      def create_role_assignment: (String project_id, Models::CreateRoleAssignmentRequest create_role_assignment_request, ?Options::CreateRoleAssignmentOptions? options) -> Models::RoleAssignment
+      def create_role_assignment_with_http_info: (String project_id, Models::CreateRoleAssignmentRequest create_role_assignment_request, ?Options::CreateRoleAssignmentOptions? options) -> ::ZitadelClient::ApiResult[Models::RoleAssignment]
+      def create_role_assignment_with_streaming_response: (String project_id, Models::CreateRoleAssignmentRequest create_role_assignment_request, ?Options::CreateRoleAssignmentOptions? options) -> ::ZitadelClient::ByteStream
+      def create_role_assignment_as_request: (String project_id, Models::CreateRoleAssignmentRequest create_role_assignment_request, ?Options::CreateRoleAssignmentOptions? options) -> ::ZitadelClient::BuiltRequest
+      def delete_role_assignment: (String role_assignment_id, String project_id, ?Options::DeleteRoleAssignmentOptions? options) -> void
+      def delete_role_assignment_with_http_info: (String role_assignment_id, String project_id, ?Options::DeleteRoleAssignmentOptions? options) -> ::ZitadelClient::ApiResult[nil]
+      def delete_role_assignment_as_request: (String role_assignment_id, String project_id, ?Options::DeleteRoleAssignmentOptions? options) -> ::ZitadelClient::BuiltRequest
+      def get_role_assignment: (String role_assignment_id, String project_id, ?Options::GetRoleAssignmentOptions? options) -> Models::RoleAssignment
+      def get_role_assignment_with_http_info: (String role_assignment_id, String project_id, ?Options::GetRoleAssignmentOptions? options) -> ::ZitadelClient::ApiResult[Models::RoleAssignment]
+      def get_role_assignment_with_streaming_response: (String role_assignment_id, String project_id, ?Options::GetRoleAssignmentOptions? options) -> ::ZitadelClient::ByteStream
+      def get_role_assignment_as_request: (String role_assignment_id, String project_id, ?Options::GetRoleAssignmentOptions? options) -> ::ZitadelClient::BuiltRequest
+      def query_role_assignments: (String project_id, Models::QueryRoleAssignmentsRequest query_role_assignments_request, ?Options::QueryRoleAssignmentsOptions? options) -> Models::QueryRoleAssignmentsResponse
+      def query_role_assignments_with_http_info: (String project_id, Models::QueryRoleAssignmentsRequest query_role_assignments_request, ?Options::QueryRoleAssignmentsOptions? options) -> ::ZitadelClient::ApiResult[Models::QueryRoleAssignmentsResponse]
+      def query_role_assignments_with_streaming_response: (String project_id, Models::QueryRoleAssignmentsRequest query_role_assignments_request, ?Options::QueryRoleAssignmentsOptions? options) -> ::ZitadelClient::ByteStream
+      def query_role_assignments_as_request: (String project_id, Models::QueryRoleAssignmentsRequest query_role_assignments_request, ?Options::QueryRoleAssignmentsOptions? options) -> ::ZitadelClient::BuiltRequest
+    end
+    class RoleAssignmentsApi < BaseApi
+      def initialize: (?::ZitadelClient::ApiClient? api_client, ?::ZitadelClient::Configuration config, ?::ZitadelClient::Auth::Authenticator? authenticator, ?Hash[String, ::ZitadelClient::Auth::Authenticator] scheme_authenticators) -> void
+      CREATE_ROLE_ASSIGNMENT_METADATA: ::ZitadelClient::OperationMetadata
+      def create_role_assignment: (String project_id, Models::CreateRoleAssignmentRequest create_role_assignment_request, ?Options::CreateRoleAssignmentOptions? options) -> Models::RoleAssignment
+      def create_role_assignment_with_http_info: (String project_id, Models::CreateRoleAssignmentRequest create_role_assignment_request, ?Options::CreateRoleAssignmentOptions? options) -> ::ZitadelClient::ApiResult[Models::RoleAssignment]
+      def create_role_assignment_with_streaming_response: (String project_id, Models::CreateRoleAssignmentRequest create_role_assignment_request, ?Options::CreateRoleAssignmentOptions? options) -> ::ZitadelClient::ByteStream
+      def create_role_assignment_as_request: (String project_id, Models::CreateRoleAssignmentRequest create_role_assignment_request, ?Options::CreateRoleAssignmentOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def create_role_assignment_call_description: (String project_id, Models::CreateRoleAssignmentRequest create_role_assignment_request, ?Options::CreateRoleAssignmentOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      DELETE_ROLE_ASSIGNMENT_METADATA: ::ZitadelClient::OperationMetadata
+      def delete_role_assignment: (String role_assignment_id, String project_id, ?Options::DeleteRoleAssignmentOptions? options) -> void
+      def delete_role_assignment_with_http_info: (String role_assignment_id, String project_id, ?Options::DeleteRoleAssignmentOptions? options) -> ::ZitadelClient::ApiResult[nil]
+      def delete_role_assignment_as_request: (String role_assignment_id, String project_id, ?Options::DeleteRoleAssignmentOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def delete_role_assignment_call_description: (String role_assignment_id, String project_id, ?Options::DeleteRoleAssignmentOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      GET_ROLE_ASSIGNMENT_METADATA: ::ZitadelClient::OperationMetadata
+      def get_role_assignment: (String role_assignment_id, String project_id, ?Options::GetRoleAssignmentOptions? options) -> Models::RoleAssignment
+      def get_role_assignment_with_http_info: (String role_assignment_id, String project_id, ?Options::GetRoleAssignmentOptions? options) -> ::ZitadelClient::ApiResult[Models::RoleAssignment]
+      def get_role_assignment_with_streaming_response: (String role_assignment_id, String project_id, ?Options::GetRoleAssignmentOptions? options) -> ::ZitadelClient::ByteStream
+      def get_role_assignment_as_request: (String role_assignment_id, String project_id, ?Options::GetRoleAssignmentOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def get_role_assignment_call_description: (String role_assignment_id, String project_id, ?Options::GetRoleAssignmentOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      QUERY_ROLE_ASSIGNMENTS_METADATA: ::ZitadelClient::OperationMetadata
+      def query_role_assignments: (String project_id, Models::QueryRoleAssignmentsRequest query_role_assignments_request, ?Options::QueryRoleAssignmentsOptions? options) -> Models::QueryRoleAssignmentsResponse
+      def query_role_assignments_with_http_info: (String project_id, Models::QueryRoleAssignmentsRequest query_role_assignments_request, ?Options::QueryRoleAssignmentsOptions? options) -> ::ZitadelClient::ApiResult[Models::QueryRoleAssignmentsResponse]
+      def query_role_assignments_with_streaming_response: (String project_id, Models::QueryRoleAssignmentsRequest query_role_assignments_request, ?Options::QueryRoleAssignmentsOptions? options) -> ::ZitadelClient::ByteStream
+      def query_role_assignments_as_request: (String project_id, Models::QueryRoleAssignmentsRequest query_role_assignments_request, ?Options::QueryRoleAssignmentsOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def query_role_assignments_call_description: (String project_id, Models::QueryRoleAssignmentsRequest query_role_assignments_request, ?Options::QueryRoleAssignmentsOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+    end
+  end
+end

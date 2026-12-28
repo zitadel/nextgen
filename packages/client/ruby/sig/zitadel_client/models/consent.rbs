@@ -1,0 +1,24 @@
+use ZitadelClient::SecretString
+
+module ZitadelClient::Models
+  class Consent < Dry::Struct
+    ATTRIBUTE_MAP: Hash[Symbol, String]
+    JSON_KEY_MAP: Hash[String, Symbol]
+    OPENAPI_TYPES: Hash[Symbol, String]
+    OPENAPI_FORMATS: Hash[Symbol, String]
+    REQUIRED_NULLABLE: Hash[Symbol, bool]
+    PASSWORD_ATTRIBUTES: Hash[Symbol, bool]
+    def inspect: () -> String
+    def to_s: () -> String
+    def with: (**untyped) -> Consent
+    attr_reader id: String
+    attr_reader client_id: String
+    attr_reader client_name: String?
+    attr_reader resource: String?
+    attr_reader scopes: Array[String]
+    attr_reader declined_scopes: Array[String]
+    attr_reader created_at: Time
+    attr_reader updated_at: Time
+    attr_reader expires_at: Time
+  end
+end

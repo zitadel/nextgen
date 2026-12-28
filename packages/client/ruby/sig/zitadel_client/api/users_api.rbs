@@ -1,0 +1,339 @@
+module ZitadelClient
+  module Api
+    interface _UsersApiInterface
+      def complete_my_passkey_registration: (String project_id, String registration_id, Models::CompleteMyPasskeyRegistrationRequest complete_my_passkey_registration_request, ?Options::CompleteMyPasskeyRegistrationOptions? options) -> Models::FinishUserPasskeyRegistrationResponse
+      def complete_my_passkey_registration_with_http_info: (String project_id, String registration_id, Models::CompleteMyPasskeyRegistrationRequest complete_my_passkey_registration_request, ?Options::CompleteMyPasskeyRegistrationOptions? options) -> ::ZitadelClient::ApiResult[Models::FinishUserPasskeyRegistrationResponse]
+      def complete_my_passkey_registration_with_streaming_response: (String project_id, String registration_id, Models::CompleteMyPasskeyRegistrationRequest complete_my_passkey_registration_request, ?Options::CompleteMyPasskeyRegistrationOptions? options) -> ::ZitadelClient::ByteStream
+      def complete_my_passkey_registration_as_request: (String project_id, String registration_id, Models::CompleteMyPasskeyRegistrationRequest complete_my_passkey_registration_request, ?Options::CompleteMyPasskeyRegistrationOptions? options) -> ::ZitadelClient::BuiltRequest
+      def complete_user_passkey_registration: (String project_id, String user_id, String registration_id, Models::FinishUserPasskeyRegistrationRequest finish_user_passkey_registration_request, ?Options::CompleteUserPasskeyRegistrationOptions? options) -> Models::FinishUserPasskeyRegistrationResponse
+      def complete_user_passkey_registration_with_http_info: (String project_id, String user_id, String registration_id, Models::FinishUserPasskeyRegistrationRequest finish_user_passkey_registration_request, ?Options::CompleteUserPasskeyRegistrationOptions? options) -> ::ZitadelClient::ApiResult[Models::FinishUserPasskeyRegistrationResponse]
+      def complete_user_passkey_registration_with_streaming_response: (String project_id, String user_id, String registration_id, Models::FinishUserPasskeyRegistrationRequest finish_user_passkey_registration_request, ?Options::CompleteUserPasskeyRegistrationOptions? options) -> ::ZitadelClient::ByteStream
+      def complete_user_passkey_registration_as_request: (String project_id, String user_id, String registration_id, Models::FinishUserPasskeyRegistrationRequest finish_user_passkey_registration_request, ?Options::CompleteUserPasskeyRegistrationOptions? options) -> ::ZitadelClient::BuiltRequest
+      def create_my_passkey_registration: (String project_id, Models::CreateMyPasskeyRegistrationRequest create_my_passkey_registration_request, Options::CreateMyPasskeyRegistrationOptions options) -> Models::CreateMyPasskeyRegistrationResponse
+      def create_my_passkey_registration_with_http_info: (String project_id, Models::CreateMyPasskeyRegistrationRequest create_my_passkey_registration_request, Options::CreateMyPasskeyRegistrationOptions options) -> ::ZitadelClient::ApiResult[Models::CreateMyPasskeyRegistrationResponse]
+      def create_my_passkey_registration_with_streaming_response: (String project_id, Models::CreateMyPasskeyRegistrationRequest create_my_passkey_registration_request, Options::CreateMyPasskeyRegistrationOptions options) -> ::ZitadelClient::ByteStream
+      def create_my_passkey_registration_as_request: (String project_id, Models::CreateMyPasskeyRegistrationRequest create_my_passkey_registration_request, Options::CreateMyPasskeyRegistrationOptions options) -> ::ZitadelClient::BuiltRequest
+      def create_my_personal_access_token: (Models::CreatePersonalAccessTokenRequest create_personal_access_token_request, ?Options::CreateMyPersonalAccessTokenOptions? options) -> Models::CreatePersonalAccessTokenResponse
+      def create_my_personal_access_token_with_http_info: (Models::CreatePersonalAccessTokenRequest create_personal_access_token_request, ?Options::CreateMyPersonalAccessTokenOptions? options) -> ::ZitadelClient::ApiResult[Models::CreatePersonalAccessTokenResponse]
+      def create_my_personal_access_token_with_streaming_response: (Models::CreatePersonalAccessTokenRequest create_personal_access_token_request, ?Options::CreateMyPersonalAccessTokenOptions? options) -> ::ZitadelClient::ByteStream
+      def create_my_personal_access_token_as_request: (Models::CreatePersonalAccessTokenRequest create_personal_access_token_request, ?Options::CreateMyPersonalAccessTokenOptions? options) -> ::ZitadelClient::BuiltRequest
+      def create_user: (String project_id, Models::CreateUserRequest create_user_request, ?Options::CreateUserOptions? options) -> Models::User
+      def create_user_with_http_info: (String project_id, Models::CreateUserRequest create_user_request, ?Options::CreateUserOptions? options) -> ::ZitadelClient::ApiResult[Models::User]
+      def create_user_with_streaming_response: (String project_id, Models::CreateUserRequest create_user_request, ?Options::CreateUserOptions? options) -> ::ZitadelClient::ByteStream
+      def create_user_as_request: (String project_id, Models::CreateUserRequest create_user_request, ?Options::CreateUserOptions? options) -> ::ZitadelClient::BuiltRequest
+      def create_user_passkey_registration: (String project_id, String user_id, Models::BeginUserPasskeyRegistrationRequest begin_user_passkey_registration_request, ?Options::CreateUserPasskeyRegistrationOptions? options) -> Models::BeginUserPasskeyRegistrationResponse
+      def create_user_passkey_registration_with_http_info: (String project_id, String user_id, Models::BeginUserPasskeyRegistrationRequest begin_user_passkey_registration_request, ?Options::CreateUserPasskeyRegistrationOptions? options) -> ::ZitadelClient::ApiResult[Models::BeginUserPasskeyRegistrationResponse]
+      def create_user_passkey_registration_with_streaming_response: (String project_id, String user_id, Models::BeginUserPasskeyRegistrationRequest begin_user_passkey_registration_request, ?Options::CreateUserPasskeyRegistrationOptions? options) -> ::ZitadelClient::ByteStream
+      def create_user_passkey_registration_as_request: (String project_id, String user_id, Models::BeginUserPasskeyRegistrationRequest begin_user_passkey_registration_request, ?Options::CreateUserPasskeyRegistrationOptions? options) -> ::ZitadelClient::BuiltRequest
+      def delete_my_identity_link: (String identity_link_id, String project_id, ?Options::DeleteMyIdentityLinkOptions? options) -> void
+      def delete_my_identity_link_with_http_info: (String identity_link_id, String project_id, ?Options::DeleteMyIdentityLinkOptions? options) -> ::ZitadelClient::ApiResult[nil]
+      def delete_my_identity_link_as_request: (String identity_link_id, String project_id, ?Options::DeleteMyIdentityLinkOptions? options) -> ::ZitadelClient::BuiltRequest
+      def delete_my_passkey: (String passkey_id, String project_id, ?Options::DeleteMyPasskeyOptions? options) -> void
+      def delete_my_passkey_with_http_info: (String passkey_id, String project_id, ?Options::DeleteMyPasskeyOptions? options) -> ::ZitadelClient::ApiResult[nil]
+      def delete_my_passkey_as_request: (String passkey_id, String project_id, ?Options::DeleteMyPasskeyOptions? options) -> ::ZitadelClient::BuiltRequest
+      def delete_user: (String project_id, String user_id, ?Options::DeleteUserOptions? options) -> void
+      def delete_user_with_http_info: (String project_id, String user_id, ?Options::DeleteUserOptions? options) -> ::ZitadelClient::ApiResult[nil]
+      def delete_user_as_request: (String project_id, String user_id, ?Options::DeleteUserOptions? options) -> ::ZitadelClient::BuiltRequest
+      def delete_user_passkey: (String project_id, String user_id, String passkey_id, ?Options::DeleteUserPasskeyOptions? options) -> void
+      def delete_user_passkey_with_http_info: (String project_id, String user_id, String passkey_id, ?Options::DeleteUserPasskeyOptions? options) -> ::ZitadelClient::ApiResult[nil]
+      def delete_user_passkey_as_request: (String project_id, String user_id, String passkey_id, ?Options::DeleteUserPasskeyOptions? options) -> ::ZitadelClient::BuiltRequest
+      def get_my_password_state: (String project_id, ?Options::GetMyPasswordStateOptions? options) -> Models::UserPasswordState
+      def get_my_password_state_with_http_info: (String project_id, ?Options::GetMyPasswordStateOptions? options) -> ::ZitadelClient::ApiResult[Models::UserPasswordState]
+      def get_my_password_state_with_streaming_response: (String project_id, ?Options::GetMyPasswordStateOptions? options) -> ::ZitadelClient::ByteStream
+      def get_my_password_state_as_request: (String project_id, ?Options::GetMyPasswordStateOptions? options) -> ::ZitadelClient::BuiltRequest
+      def get_my_user: (String project_id, ?Options::GetMyUserOptions? options) -> Models::User
+      def get_my_user_with_http_info: (String project_id, ?Options::GetMyUserOptions? options) -> ::ZitadelClient::ApiResult[Models::User]
+      def get_my_user_with_streaming_response: (String project_id, ?Options::GetMyUserOptions? options) -> ::ZitadelClient::ByteStream
+      def get_my_user_as_request: (String project_id, ?Options::GetMyUserOptions? options) -> ::ZitadelClient::BuiltRequest
+      def get_my_user_schema: (String project_id, ?Options::GetMyUserSchemaOptions? options) -> Models::Schema
+      def get_my_user_schema_with_http_info: (String project_id, ?Options::GetMyUserSchemaOptions? options) -> ::ZitadelClient::ApiResult[Models::Schema]
+      def get_my_user_schema_with_streaming_response: (String project_id, ?Options::GetMyUserSchemaOptions? options) -> ::ZitadelClient::ByteStream
+      def get_my_user_schema_as_request: (String project_id, ?Options::GetMyUserSchemaOptions? options) -> ::ZitadelClient::BuiltRequest
+      def get_user: (String project_id, String user_id, ?Options::GetUserOptions? options) -> Models::User
+      def get_user_with_http_info: (String project_id, String user_id, ?Options::GetUserOptions? options) -> ::ZitadelClient::ApiResult[Models::User]
+      def get_user_with_streaming_response: (String project_id, String user_id, ?Options::GetUserOptions? options) -> ::ZitadelClient::ByteStream
+      def get_user_as_request: (String project_id, String user_id, ?Options::GetUserOptions? options) -> ::ZitadelClient::BuiltRequest
+      def get_user_password_state: (String project_id, String user_id, ?Options::GetUserPasswordStateOptions? options) -> Models::UserPasswordState
+      def get_user_password_state_with_http_info: (String project_id, String user_id, ?Options::GetUserPasswordStateOptions? options) -> ::ZitadelClient::ApiResult[Models::UserPasswordState]
+      def get_user_password_state_with_streaming_response: (String project_id, String user_id, ?Options::GetUserPasswordStateOptions? options) -> ::ZitadelClient::ByteStream
+      def get_user_password_state_as_request: (String project_id, String user_id, ?Options::GetUserPasswordStateOptions? options) -> ::ZitadelClient::BuiltRequest
+      def list_my_consents: (String project_id, ?Options::ListMyConsentsOptions? options) -> Models::ListMyConsentsResponse
+      def list_my_consents_with_http_info: (String project_id, ?Options::ListMyConsentsOptions? options) -> ::ZitadelClient::ApiResult[Models::ListMyConsentsResponse]
+      def list_my_consents_with_streaming_response: (String project_id, ?Options::ListMyConsentsOptions? options) -> ::ZitadelClient::ByteStream
+      def list_my_consents_as_request: (String project_id, ?Options::ListMyConsentsOptions? options) -> ::ZitadelClient::BuiltRequest
+      def list_my_consents_pages: (String project_id, ?Options::ListMyConsentsOptions? options) -> ::ZitadelClient::Paginator[Models::Consent, String]
+      def list_my_identity_links: (String project_id, ?Options::ListMyIdentityLinksOptions? options) -> Models::ListUserIdentityLinksResponse
+      def list_my_identity_links_with_http_info: (String project_id, ?Options::ListMyIdentityLinksOptions? options) -> ::ZitadelClient::ApiResult[Models::ListUserIdentityLinksResponse]
+      def list_my_identity_links_with_streaming_response: (String project_id, ?Options::ListMyIdentityLinksOptions? options) -> ::ZitadelClient::ByteStream
+      def list_my_identity_links_as_request: (String project_id, ?Options::ListMyIdentityLinksOptions? options) -> ::ZitadelClient::BuiltRequest
+      def list_my_identity_links_pages: (String project_id, ?Options::ListMyIdentityLinksOptions? options) -> ::ZitadelClient::Paginator[Models::UserIdentityLink, String]
+      def list_my_passkeys: (String project_id, ?Options::ListMyPasskeysOptions? options) -> Models::ListUserPasskeysResponse
+      def list_my_passkeys_with_http_info: (String project_id, ?Options::ListMyPasskeysOptions? options) -> ::ZitadelClient::ApiResult[Models::ListUserPasskeysResponse]
+      def list_my_passkeys_with_streaming_response: (String project_id, ?Options::ListMyPasskeysOptions? options) -> ::ZitadelClient::ByteStream
+      def list_my_passkeys_as_request: (String project_id, ?Options::ListMyPasskeysOptions? options) -> ::ZitadelClient::BuiltRequest
+      def list_my_passkeys_pages: (String project_id, ?Options::ListMyPasskeysOptions? options) -> ::ZitadelClient::Paginator[Models::UserPasskey, String]
+      def list_my_personal_access_tokens: (?Options::ListMyPersonalAccessTokensOptions? options) -> Models::ListPersonalAccessTokensResponse
+      def list_my_personal_access_tokens_with_http_info: (?Options::ListMyPersonalAccessTokensOptions? options) -> ::ZitadelClient::ApiResult[Models::ListPersonalAccessTokensResponse]
+      def list_my_personal_access_tokens_with_streaming_response: (?Options::ListMyPersonalAccessTokensOptions? options) -> ::ZitadelClient::ByteStream
+      def list_my_personal_access_tokens_as_request: (?Options::ListMyPersonalAccessTokensOptions? options) -> ::ZitadelClient::BuiltRequest
+      def list_my_personal_access_tokens_pages: (?Options::ListMyPersonalAccessTokensOptions? options) -> ::ZitadelClient::Paginator[Models::PersonalAccessToken, String]
+      def list_my_sessions: (String project_id, ?Options::ListMySessionsOptions? options) -> Models::QuerySessionsResponse
+      def list_my_sessions_with_http_info: (String project_id, ?Options::ListMySessionsOptions? options) -> ::ZitadelClient::ApiResult[Models::QuerySessionsResponse]
+      def list_my_sessions_with_streaming_response: (String project_id, ?Options::ListMySessionsOptions? options) -> ::ZitadelClient::ByteStream
+      def list_my_sessions_as_request: (String project_id, ?Options::ListMySessionsOptions? options) -> ::ZitadelClient::BuiltRequest
+      def list_my_sessions_pages: (String project_id, ?Options::ListMySessionsOptions? options) -> ::ZitadelClient::Paginator[Models::SessionResponse, String]
+      def list_my_teams: (String project_id, ?Options::ListMyTeamsOptions? options) -> Models::ListUserTeamsResponse
+      def list_my_teams_with_http_info: (String project_id, ?Options::ListMyTeamsOptions? options) -> ::ZitadelClient::ApiResult[Models::ListUserTeamsResponse]
+      def list_my_teams_with_streaming_response: (String project_id, ?Options::ListMyTeamsOptions? options) -> ::ZitadelClient::ByteStream
+      def list_my_teams_as_request: (String project_id, ?Options::ListMyTeamsOptions? options) -> ::ZitadelClient::BuiltRequest
+      def list_my_teams_pages: (String project_id, ?Options::ListMyTeamsOptions? options) -> ::ZitadelClient::Paginator[Models::UserTeam, String]
+      def list_user_identity_links: (String project_id, String user_id, ?Options::ListUserIdentityLinksOptions? options) -> Models::ListUserIdentityLinksResponse
+      def list_user_identity_links_with_http_info: (String project_id, String user_id, ?Options::ListUserIdentityLinksOptions? options) -> ::ZitadelClient::ApiResult[Models::ListUserIdentityLinksResponse]
+      def list_user_identity_links_with_streaming_response: (String project_id, String user_id, ?Options::ListUserIdentityLinksOptions? options) -> ::ZitadelClient::ByteStream
+      def list_user_identity_links_as_request: (String project_id, String user_id, ?Options::ListUserIdentityLinksOptions? options) -> ::ZitadelClient::BuiltRequest
+      def list_user_identity_links_pages: (String project_id, String user_id, ?Options::ListUserIdentityLinksOptions? options) -> ::ZitadelClient::Paginator[Models::UserIdentityLink, String]
+      def list_user_passkeys: (String project_id, String user_id, ?Options::ListUserPasskeysOptions? options) -> Models::ListUserPasskeysResponse
+      def list_user_passkeys_with_http_info: (String project_id, String user_id, ?Options::ListUserPasskeysOptions? options) -> ::ZitadelClient::ApiResult[Models::ListUserPasskeysResponse]
+      def list_user_passkeys_with_streaming_response: (String project_id, String user_id, ?Options::ListUserPasskeysOptions? options) -> ::ZitadelClient::ByteStream
+      def list_user_passkeys_as_request: (String project_id, String user_id, ?Options::ListUserPasskeysOptions? options) -> ::ZitadelClient::BuiltRequest
+      def list_user_passkeys_pages: (String project_id, String user_id, ?Options::ListUserPasskeysOptions? options) -> ::ZitadelClient::Paginator[Models::UserPasskey, String]
+      def list_user_teams: (String project_id, String user_id, ?Options::ListUserTeamsOptions? options) -> Models::ListUserTeamsResponse
+      def list_user_teams_with_http_info: (String project_id, String user_id, ?Options::ListUserTeamsOptions? options) -> ::ZitadelClient::ApiResult[Models::ListUserTeamsResponse]
+      def list_user_teams_with_streaming_response: (String project_id, String user_id, ?Options::ListUserTeamsOptions? options) -> ::ZitadelClient::ByteStream
+      def list_user_teams_as_request: (String project_id, String user_id, ?Options::ListUserTeamsOptions? options) -> ::ZitadelClient::BuiltRequest
+      def list_user_teams_pages: (String project_id, String user_id, ?Options::ListUserTeamsOptions? options) -> ::ZitadelClient::Paginator[Models::UserTeam, String]
+      def query_users: (String project_id, Models::QueryUsersRequest query_users_request, ?Options::QueryUsersOptions? options) -> Models::QueryUsersResponse
+      def query_users_with_http_info: (String project_id, Models::QueryUsersRequest query_users_request, ?Options::QueryUsersOptions? options) -> ::ZitadelClient::ApiResult[Models::QueryUsersResponse]
+      def query_users_with_streaming_response: (String project_id, Models::QueryUsersRequest query_users_request, ?Options::QueryUsersOptions? options) -> ::ZitadelClient::ByteStream
+      def query_users_as_request: (String project_id, Models::QueryUsersRequest query_users_request, ?Options::QueryUsersOptions? options) -> ::ZitadelClient::BuiltRequest
+      def revoke_my_consent: (String consent_id, String project_id, ?Options::RevokeMyConsentOptions? options) -> void
+      def revoke_my_consent_with_http_info: (String consent_id, String project_id, ?Options::RevokeMyConsentOptions? options) -> ::ZitadelClient::ApiResult[nil]
+      def revoke_my_consent_as_request: (String consent_id, String project_id, ?Options::RevokeMyConsentOptions? options) -> ::ZitadelClient::BuiltRequest
+      def revoke_my_consents: (String project_id, ?Options::RevokeMyConsentsOptions? options) -> void
+      def revoke_my_consents_with_http_info: (String project_id, ?Options::RevokeMyConsentsOptions? options) -> ::ZitadelClient::ApiResult[nil]
+      def revoke_my_consents_as_request: (String project_id, ?Options::RevokeMyConsentsOptions? options) -> ::ZitadelClient::BuiltRequest
+      def revoke_my_personal_access_token: (String personal_access_token_id, ?Options::RevokeMyPersonalAccessTokenOptions? options) -> void
+      def revoke_my_personal_access_token_with_http_info: (String personal_access_token_id, ?Options::RevokeMyPersonalAccessTokenOptions? options) -> ::ZitadelClient::ApiResult[nil]
+      def revoke_my_personal_access_token_as_request: (String personal_access_token_id, ?Options::RevokeMyPersonalAccessTokenOptions? options) -> ::ZitadelClient::BuiltRequest
+      def revoke_user_consents: (String project_id, String user_id, ?Options::RevokeUserConsentsOptions? options) -> void
+      def revoke_user_consents_with_http_info: (String project_id, String user_id, ?Options::RevokeUserConsentsOptions? options) -> ::ZitadelClient::ApiResult[nil]
+      def revoke_user_consents_as_request: (String project_id, String user_id, ?Options::RevokeUserConsentsOptions? options) -> ::ZitadelClient::BuiltRequest
+      def set_user_password: (String project_id, String user_id, Models::SetUserPasswordRequest set_user_password_request, ?Options::SetUserPasswordOptions? options) -> void
+      def set_user_password_with_http_info: (String project_id, String user_id, Models::SetUserPasswordRequest set_user_password_request, ?Options::SetUserPasswordOptions? options) -> ::ZitadelClient::ApiResult[nil]
+      def set_user_password_as_request: (String project_id, String user_id, Models::SetUserPasswordRequest set_user_password_request, ?Options::SetUserPasswordOptions? options) -> ::ZitadelClient::BuiltRequest
+      def update_my_passkey: (String passkey_id, String project_id, Models::UpdateMyPasskeyRequest update_my_passkey_request, ?Options::UpdateMyPasskeyOptions? options) -> Models::UserPasskey
+      def update_my_passkey_with_http_info: (String passkey_id, String project_id, Models::UpdateMyPasskeyRequest update_my_passkey_request, ?Options::UpdateMyPasskeyOptions? options) -> ::ZitadelClient::ApiResult[Models::UserPasskey]
+      def update_my_passkey_with_streaming_response: (String passkey_id, String project_id, Models::UpdateMyPasskeyRequest update_my_passkey_request, ?Options::UpdateMyPasskeyOptions? options) -> ::ZitadelClient::ByteStream
+      def update_my_passkey_as_request: (String passkey_id, String project_id, Models::UpdateMyPasskeyRequest update_my_passkey_request, ?Options::UpdateMyPasskeyOptions? options) -> ::ZitadelClient::BuiltRequest
+      def update_my_user: (String project_id, Models::PatchMyUserRequest patch_my_user_request, ?Options::UpdateMyUserOptions? options) -> Models::User
+      def update_my_user_with_http_info: (String project_id, Models::PatchMyUserRequest patch_my_user_request, ?Options::UpdateMyUserOptions? options) -> ::ZitadelClient::ApiResult[Models::User]
+      def update_my_user_with_streaming_response: (String project_id, Models::PatchMyUserRequest patch_my_user_request, ?Options::UpdateMyUserOptions? options) -> ::ZitadelClient::ByteStream
+      def update_my_user_as_request: (String project_id, Models::PatchMyUserRequest patch_my_user_request, ?Options::UpdateMyUserOptions? options) -> ::ZitadelClient::BuiltRequest
+      def update_user: (String project_id, String user_id, Models::PatchUserRequest patch_user_request, ?Options::UpdateUserOptions? options) -> Models::User
+      def update_user_with_http_info: (String project_id, String user_id, Models::PatchUserRequest patch_user_request, ?Options::UpdateUserOptions? options) -> ::ZitadelClient::ApiResult[Models::User]
+      def update_user_with_streaming_response: (String project_id, String user_id, Models::PatchUserRequest patch_user_request, ?Options::UpdateUserOptions? options) -> ::ZitadelClient::ByteStream
+      def update_user_as_request: (String project_id, String user_id, Models::PatchUserRequest patch_user_request, ?Options::UpdateUserOptions? options) -> ::ZitadelClient::BuiltRequest
+    end
+    class UsersApi < BaseApi
+      def initialize: (?::ZitadelClient::ApiClient? api_client, ?::ZitadelClient::Configuration config, ?::ZitadelClient::Auth::Authenticator? authenticator, ?Hash[String, ::ZitadelClient::Auth::Authenticator] scheme_authenticators) -> void
+      COMPLETE_MY_PASSKEY_REGISTRATION_METADATA: ::ZitadelClient::OperationMetadata
+      def complete_my_passkey_registration: (String project_id, String registration_id, Models::CompleteMyPasskeyRegistrationRequest complete_my_passkey_registration_request, ?Options::CompleteMyPasskeyRegistrationOptions? options) -> Models::FinishUserPasskeyRegistrationResponse
+      def complete_my_passkey_registration_with_http_info: (String project_id, String registration_id, Models::CompleteMyPasskeyRegistrationRequest complete_my_passkey_registration_request, ?Options::CompleteMyPasskeyRegistrationOptions? options) -> ::ZitadelClient::ApiResult[Models::FinishUserPasskeyRegistrationResponse]
+      def complete_my_passkey_registration_with_streaming_response: (String project_id, String registration_id, Models::CompleteMyPasskeyRegistrationRequest complete_my_passkey_registration_request, ?Options::CompleteMyPasskeyRegistrationOptions? options) -> ::ZitadelClient::ByteStream
+      def complete_my_passkey_registration_as_request: (String project_id, String registration_id, Models::CompleteMyPasskeyRegistrationRequest complete_my_passkey_registration_request, ?Options::CompleteMyPasskeyRegistrationOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def complete_my_passkey_registration_call_description: (String project_id, String registration_id, Models::CompleteMyPasskeyRegistrationRequest complete_my_passkey_registration_request, ?Options::CompleteMyPasskeyRegistrationOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      COMPLETE_USER_PASSKEY_REGISTRATION_METADATA: ::ZitadelClient::OperationMetadata
+      def complete_user_passkey_registration: (String project_id, String user_id, String registration_id, Models::FinishUserPasskeyRegistrationRequest finish_user_passkey_registration_request, ?Options::CompleteUserPasskeyRegistrationOptions? options) -> Models::FinishUserPasskeyRegistrationResponse
+      def complete_user_passkey_registration_with_http_info: (String project_id, String user_id, String registration_id, Models::FinishUserPasskeyRegistrationRequest finish_user_passkey_registration_request, ?Options::CompleteUserPasskeyRegistrationOptions? options) -> ::ZitadelClient::ApiResult[Models::FinishUserPasskeyRegistrationResponse]
+      def complete_user_passkey_registration_with_streaming_response: (String project_id, String user_id, String registration_id, Models::FinishUserPasskeyRegistrationRequest finish_user_passkey_registration_request, ?Options::CompleteUserPasskeyRegistrationOptions? options) -> ::ZitadelClient::ByteStream
+      def complete_user_passkey_registration_as_request: (String project_id, String user_id, String registration_id, Models::FinishUserPasskeyRegistrationRequest finish_user_passkey_registration_request, ?Options::CompleteUserPasskeyRegistrationOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def complete_user_passkey_registration_call_description: (String project_id, String user_id, String registration_id, Models::FinishUserPasskeyRegistrationRequest finish_user_passkey_registration_request, ?Options::CompleteUserPasskeyRegistrationOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      CREATE_MY_PASSKEY_REGISTRATION_METADATA: ::ZitadelClient::OperationMetadata
+      def create_my_passkey_registration: (String project_id, Models::CreateMyPasskeyRegistrationRequest create_my_passkey_registration_request, Options::CreateMyPasskeyRegistrationOptions options) -> Models::CreateMyPasskeyRegistrationResponse
+      def create_my_passkey_registration_with_http_info: (String project_id, Models::CreateMyPasskeyRegistrationRequest create_my_passkey_registration_request, Options::CreateMyPasskeyRegistrationOptions options) -> ::ZitadelClient::ApiResult[Models::CreateMyPasskeyRegistrationResponse]
+      def create_my_passkey_registration_with_streaming_response: (String project_id, Models::CreateMyPasskeyRegistrationRequest create_my_passkey_registration_request, Options::CreateMyPasskeyRegistrationOptions options) -> ::ZitadelClient::ByteStream
+      def create_my_passkey_registration_as_request: (String project_id, Models::CreateMyPasskeyRegistrationRequest create_my_passkey_registration_request, Options::CreateMyPasskeyRegistrationOptions options) -> ::ZitadelClient::BuiltRequest
+      private def create_my_passkey_registration_call_description: (String project_id, Models::CreateMyPasskeyRegistrationRequest create_my_passkey_registration_request, Options::CreateMyPasskeyRegistrationOptions options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      CREATE_MY_PERSONAL_ACCESS_TOKEN_METADATA: ::ZitadelClient::OperationMetadata
+      def create_my_personal_access_token: (Models::CreatePersonalAccessTokenRequest create_personal_access_token_request, ?Options::CreateMyPersonalAccessTokenOptions? options) -> Models::CreatePersonalAccessTokenResponse
+      def create_my_personal_access_token_with_http_info: (Models::CreatePersonalAccessTokenRequest create_personal_access_token_request, ?Options::CreateMyPersonalAccessTokenOptions? options) -> ::ZitadelClient::ApiResult[Models::CreatePersonalAccessTokenResponse]
+      def create_my_personal_access_token_with_streaming_response: (Models::CreatePersonalAccessTokenRequest create_personal_access_token_request, ?Options::CreateMyPersonalAccessTokenOptions? options) -> ::ZitadelClient::ByteStream
+      def create_my_personal_access_token_as_request: (Models::CreatePersonalAccessTokenRequest create_personal_access_token_request, ?Options::CreateMyPersonalAccessTokenOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def create_my_personal_access_token_call_description: (Models::CreatePersonalAccessTokenRequest create_personal_access_token_request, ?Options::CreateMyPersonalAccessTokenOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      CREATE_USER_METADATA: ::ZitadelClient::OperationMetadata
+      def create_user: (String project_id, Models::CreateUserRequest create_user_request, ?Options::CreateUserOptions? options) -> Models::User
+      def create_user_with_http_info: (String project_id, Models::CreateUserRequest create_user_request, ?Options::CreateUserOptions? options) -> ::ZitadelClient::ApiResult[Models::User]
+      def create_user_with_streaming_response: (String project_id, Models::CreateUserRequest create_user_request, ?Options::CreateUserOptions? options) -> ::ZitadelClient::ByteStream
+      def create_user_as_request: (String project_id, Models::CreateUserRequest create_user_request, ?Options::CreateUserOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def create_user_call_description: (String project_id, Models::CreateUserRequest create_user_request, ?Options::CreateUserOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      CREATE_USER_PASSKEY_REGISTRATION_METADATA: ::ZitadelClient::OperationMetadata
+      def create_user_passkey_registration: (String project_id, String user_id, Models::BeginUserPasskeyRegistrationRequest begin_user_passkey_registration_request, ?Options::CreateUserPasskeyRegistrationOptions? options) -> Models::BeginUserPasskeyRegistrationResponse
+      def create_user_passkey_registration_with_http_info: (String project_id, String user_id, Models::BeginUserPasskeyRegistrationRequest begin_user_passkey_registration_request, ?Options::CreateUserPasskeyRegistrationOptions? options) -> ::ZitadelClient::ApiResult[Models::BeginUserPasskeyRegistrationResponse]
+      def create_user_passkey_registration_with_streaming_response: (String project_id, String user_id, Models::BeginUserPasskeyRegistrationRequest begin_user_passkey_registration_request, ?Options::CreateUserPasskeyRegistrationOptions? options) -> ::ZitadelClient::ByteStream
+      def create_user_passkey_registration_as_request: (String project_id, String user_id, Models::BeginUserPasskeyRegistrationRequest begin_user_passkey_registration_request, ?Options::CreateUserPasskeyRegistrationOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def create_user_passkey_registration_call_description: (String project_id, String user_id, Models::BeginUserPasskeyRegistrationRequest begin_user_passkey_registration_request, ?Options::CreateUserPasskeyRegistrationOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      DELETE_MY_IDENTITY_LINK_METADATA: ::ZitadelClient::OperationMetadata
+      def delete_my_identity_link: (String identity_link_id, String project_id, ?Options::DeleteMyIdentityLinkOptions? options) -> void
+      def delete_my_identity_link_with_http_info: (String identity_link_id, String project_id, ?Options::DeleteMyIdentityLinkOptions? options) -> ::ZitadelClient::ApiResult[nil]
+      def delete_my_identity_link_as_request: (String identity_link_id, String project_id, ?Options::DeleteMyIdentityLinkOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def delete_my_identity_link_call_description: (String identity_link_id, String project_id, ?Options::DeleteMyIdentityLinkOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      DELETE_MY_PASSKEY_METADATA: ::ZitadelClient::OperationMetadata
+      def delete_my_passkey: (String passkey_id, String project_id, ?Options::DeleteMyPasskeyOptions? options) -> void
+      def delete_my_passkey_with_http_info: (String passkey_id, String project_id, ?Options::DeleteMyPasskeyOptions? options) -> ::ZitadelClient::ApiResult[nil]
+      def delete_my_passkey_as_request: (String passkey_id, String project_id, ?Options::DeleteMyPasskeyOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def delete_my_passkey_call_description: (String passkey_id, String project_id, ?Options::DeleteMyPasskeyOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      DELETE_USER_METADATA: ::ZitadelClient::OperationMetadata
+      def delete_user: (String project_id, String user_id, ?Options::DeleteUserOptions? options) -> void
+      def delete_user_with_http_info: (String project_id, String user_id, ?Options::DeleteUserOptions? options) -> ::ZitadelClient::ApiResult[nil]
+      def delete_user_as_request: (String project_id, String user_id, ?Options::DeleteUserOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def delete_user_call_description: (String project_id, String user_id, ?Options::DeleteUserOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      DELETE_USER_PASSKEY_METADATA: ::ZitadelClient::OperationMetadata
+      def delete_user_passkey: (String project_id, String user_id, String passkey_id, ?Options::DeleteUserPasskeyOptions? options) -> void
+      def delete_user_passkey_with_http_info: (String project_id, String user_id, String passkey_id, ?Options::DeleteUserPasskeyOptions? options) -> ::ZitadelClient::ApiResult[nil]
+      def delete_user_passkey_as_request: (String project_id, String user_id, String passkey_id, ?Options::DeleteUserPasskeyOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def delete_user_passkey_call_description: (String project_id, String user_id, String passkey_id, ?Options::DeleteUserPasskeyOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      GET_MY_PASSWORD_STATE_METADATA: ::ZitadelClient::OperationMetadata
+      def get_my_password_state: (String project_id, ?Options::GetMyPasswordStateOptions? options) -> Models::UserPasswordState
+      def get_my_password_state_with_http_info: (String project_id, ?Options::GetMyPasswordStateOptions? options) -> ::ZitadelClient::ApiResult[Models::UserPasswordState]
+      def get_my_password_state_with_streaming_response: (String project_id, ?Options::GetMyPasswordStateOptions? options) -> ::ZitadelClient::ByteStream
+      def get_my_password_state_as_request: (String project_id, ?Options::GetMyPasswordStateOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def get_my_password_state_call_description: (String project_id, ?Options::GetMyPasswordStateOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      GET_MY_USER_METADATA: ::ZitadelClient::OperationMetadata
+      def get_my_user: (String project_id, ?Options::GetMyUserOptions? options) -> Models::User
+      def get_my_user_with_http_info: (String project_id, ?Options::GetMyUserOptions? options) -> ::ZitadelClient::ApiResult[Models::User]
+      def get_my_user_with_streaming_response: (String project_id, ?Options::GetMyUserOptions? options) -> ::ZitadelClient::ByteStream
+      def get_my_user_as_request: (String project_id, ?Options::GetMyUserOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def get_my_user_call_description: (String project_id, ?Options::GetMyUserOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      GET_MY_USER_SCHEMA_METADATA: ::ZitadelClient::OperationMetadata
+      def get_my_user_schema: (String project_id, ?Options::GetMyUserSchemaOptions? options) -> Models::Schema
+      def get_my_user_schema_with_http_info: (String project_id, ?Options::GetMyUserSchemaOptions? options) -> ::ZitadelClient::ApiResult[Models::Schema]
+      def get_my_user_schema_with_streaming_response: (String project_id, ?Options::GetMyUserSchemaOptions? options) -> ::ZitadelClient::ByteStream
+      def get_my_user_schema_as_request: (String project_id, ?Options::GetMyUserSchemaOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def get_my_user_schema_call_description: (String project_id, ?Options::GetMyUserSchemaOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      GET_USER_METADATA: ::ZitadelClient::OperationMetadata
+      def get_user: (String project_id, String user_id, ?Options::GetUserOptions? options) -> Models::User
+      def get_user_with_http_info: (String project_id, String user_id, ?Options::GetUserOptions? options) -> ::ZitadelClient::ApiResult[Models::User]
+      def get_user_with_streaming_response: (String project_id, String user_id, ?Options::GetUserOptions? options) -> ::ZitadelClient::ByteStream
+      def get_user_as_request: (String project_id, String user_id, ?Options::GetUserOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def get_user_call_description: (String project_id, String user_id, ?Options::GetUserOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      GET_USER_PASSWORD_STATE_METADATA: ::ZitadelClient::OperationMetadata
+      def get_user_password_state: (String project_id, String user_id, ?Options::GetUserPasswordStateOptions? options) -> Models::UserPasswordState
+      def get_user_password_state_with_http_info: (String project_id, String user_id, ?Options::GetUserPasswordStateOptions? options) -> ::ZitadelClient::ApiResult[Models::UserPasswordState]
+      def get_user_password_state_with_streaming_response: (String project_id, String user_id, ?Options::GetUserPasswordStateOptions? options) -> ::ZitadelClient::ByteStream
+      def get_user_password_state_as_request: (String project_id, String user_id, ?Options::GetUserPasswordStateOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def get_user_password_state_call_description: (String project_id, String user_id, ?Options::GetUserPasswordStateOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      LIST_MY_CONSENTS_METADATA: ::ZitadelClient::OperationMetadata
+      def list_my_consents: (String project_id, ?Options::ListMyConsentsOptions? options) -> Models::ListMyConsentsResponse
+      def list_my_consents_with_http_info: (String project_id, ?Options::ListMyConsentsOptions? options) -> ::ZitadelClient::ApiResult[Models::ListMyConsentsResponse]
+      def list_my_consents_with_streaming_response: (String project_id, ?Options::ListMyConsentsOptions? options) -> ::ZitadelClient::ByteStream
+      def list_my_consents_as_request: (String project_id, ?Options::ListMyConsentsOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def list_my_consents_call_description: (String project_id, ?Options::ListMyConsentsOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      def list_my_consents_pages: (String project_id, ?Options::ListMyConsentsOptions? options) -> ::ZitadelClient::Paginator[Models::Consent, String]
+      LIST_MY_IDENTITY_LINKS_METADATA: ::ZitadelClient::OperationMetadata
+      def list_my_identity_links: (String project_id, ?Options::ListMyIdentityLinksOptions? options) -> Models::ListUserIdentityLinksResponse
+      def list_my_identity_links_with_http_info: (String project_id, ?Options::ListMyIdentityLinksOptions? options) -> ::ZitadelClient::ApiResult[Models::ListUserIdentityLinksResponse]
+      def list_my_identity_links_with_streaming_response: (String project_id, ?Options::ListMyIdentityLinksOptions? options) -> ::ZitadelClient::ByteStream
+      def list_my_identity_links_as_request: (String project_id, ?Options::ListMyIdentityLinksOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def list_my_identity_links_call_description: (String project_id, ?Options::ListMyIdentityLinksOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      def list_my_identity_links_pages: (String project_id, ?Options::ListMyIdentityLinksOptions? options) -> ::ZitadelClient::Paginator[Models::UserIdentityLink, String]
+      LIST_MY_PASSKEYS_METADATA: ::ZitadelClient::OperationMetadata
+      def list_my_passkeys: (String project_id, ?Options::ListMyPasskeysOptions? options) -> Models::ListUserPasskeysResponse
+      def list_my_passkeys_with_http_info: (String project_id, ?Options::ListMyPasskeysOptions? options) -> ::ZitadelClient::ApiResult[Models::ListUserPasskeysResponse]
+      def list_my_passkeys_with_streaming_response: (String project_id, ?Options::ListMyPasskeysOptions? options) -> ::ZitadelClient::ByteStream
+      def list_my_passkeys_as_request: (String project_id, ?Options::ListMyPasskeysOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def list_my_passkeys_call_description: (String project_id, ?Options::ListMyPasskeysOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      def list_my_passkeys_pages: (String project_id, ?Options::ListMyPasskeysOptions? options) -> ::ZitadelClient::Paginator[Models::UserPasskey, String]
+      LIST_MY_PERSONAL_ACCESS_TOKENS_METADATA: ::ZitadelClient::OperationMetadata
+      def list_my_personal_access_tokens: (?Options::ListMyPersonalAccessTokensOptions? options) -> Models::ListPersonalAccessTokensResponse
+      def list_my_personal_access_tokens_with_http_info: (?Options::ListMyPersonalAccessTokensOptions? options) -> ::ZitadelClient::ApiResult[Models::ListPersonalAccessTokensResponse]
+      def list_my_personal_access_tokens_with_streaming_response: (?Options::ListMyPersonalAccessTokensOptions? options) -> ::ZitadelClient::ByteStream
+      def list_my_personal_access_tokens_as_request: (?Options::ListMyPersonalAccessTokensOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def list_my_personal_access_tokens_call_description: (?Options::ListMyPersonalAccessTokensOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      def list_my_personal_access_tokens_pages: (?Options::ListMyPersonalAccessTokensOptions? options) -> ::ZitadelClient::Paginator[Models::PersonalAccessToken, String]
+      LIST_MY_SESSIONS_METADATA: ::ZitadelClient::OperationMetadata
+      def list_my_sessions: (String project_id, ?Options::ListMySessionsOptions? options) -> Models::QuerySessionsResponse
+      def list_my_sessions_with_http_info: (String project_id, ?Options::ListMySessionsOptions? options) -> ::ZitadelClient::ApiResult[Models::QuerySessionsResponse]
+      def list_my_sessions_with_streaming_response: (String project_id, ?Options::ListMySessionsOptions? options) -> ::ZitadelClient::ByteStream
+      def list_my_sessions_as_request: (String project_id, ?Options::ListMySessionsOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def list_my_sessions_call_description: (String project_id, ?Options::ListMySessionsOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      def list_my_sessions_pages: (String project_id, ?Options::ListMySessionsOptions? options) -> ::ZitadelClient::Paginator[Models::SessionResponse, String]
+      LIST_MY_TEAMS_METADATA: ::ZitadelClient::OperationMetadata
+      def list_my_teams: (String project_id, ?Options::ListMyTeamsOptions? options) -> Models::ListUserTeamsResponse
+      def list_my_teams_with_http_info: (String project_id, ?Options::ListMyTeamsOptions? options) -> ::ZitadelClient::ApiResult[Models::ListUserTeamsResponse]
+      def list_my_teams_with_streaming_response: (String project_id, ?Options::ListMyTeamsOptions? options) -> ::ZitadelClient::ByteStream
+      def list_my_teams_as_request: (String project_id, ?Options::ListMyTeamsOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def list_my_teams_call_description: (String project_id, ?Options::ListMyTeamsOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      def list_my_teams_pages: (String project_id, ?Options::ListMyTeamsOptions? options) -> ::ZitadelClient::Paginator[Models::UserTeam, String]
+      LIST_USER_IDENTITY_LINKS_METADATA: ::ZitadelClient::OperationMetadata
+      def list_user_identity_links: (String project_id, String user_id, ?Options::ListUserIdentityLinksOptions? options) -> Models::ListUserIdentityLinksResponse
+      def list_user_identity_links_with_http_info: (String project_id, String user_id, ?Options::ListUserIdentityLinksOptions? options) -> ::ZitadelClient::ApiResult[Models::ListUserIdentityLinksResponse]
+      def list_user_identity_links_with_streaming_response: (String project_id, String user_id, ?Options::ListUserIdentityLinksOptions? options) -> ::ZitadelClient::ByteStream
+      def list_user_identity_links_as_request: (String project_id, String user_id, ?Options::ListUserIdentityLinksOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def list_user_identity_links_call_description: (String project_id, String user_id, ?Options::ListUserIdentityLinksOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      def list_user_identity_links_pages: (String project_id, String user_id, ?Options::ListUserIdentityLinksOptions? options) -> ::ZitadelClient::Paginator[Models::UserIdentityLink, String]
+      LIST_USER_PASSKEYS_METADATA: ::ZitadelClient::OperationMetadata
+      def list_user_passkeys: (String project_id, String user_id, ?Options::ListUserPasskeysOptions? options) -> Models::ListUserPasskeysResponse
+      def list_user_passkeys_with_http_info: (String project_id, String user_id, ?Options::ListUserPasskeysOptions? options) -> ::ZitadelClient::ApiResult[Models::ListUserPasskeysResponse]
+      def list_user_passkeys_with_streaming_response: (String project_id, String user_id, ?Options::ListUserPasskeysOptions? options) -> ::ZitadelClient::ByteStream
+      def list_user_passkeys_as_request: (String project_id, String user_id, ?Options::ListUserPasskeysOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def list_user_passkeys_call_description: (String project_id, String user_id, ?Options::ListUserPasskeysOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      def list_user_passkeys_pages: (String project_id, String user_id, ?Options::ListUserPasskeysOptions? options) -> ::ZitadelClient::Paginator[Models::UserPasskey, String]
+      LIST_USER_TEAMS_METADATA: ::ZitadelClient::OperationMetadata
+      def list_user_teams: (String project_id, String user_id, ?Options::ListUserTeamsOptions? options) -> Models::ListUserTeamsResponse
+      def list_user_teams_with_http_info: (String project_id, String user_id, ?Options::ListUserTeamsOptions? options) -> ::ZitadelClient::ApiResult[Models::ListUserTeamsResponse]
+      def list_user_teams_with_streaming_response: (String project_id, String user_id, ?Options::ListUserTeamsOptions? options) -> ::ZitadelClient::ByteStream
+      def list_user_teams_as_request: (String project_id, String user_id, ?Options::ListUserTeamsOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def list_user_teams_call_description: (String project_id, String user_id, ?Options::ListUserTeamsOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      def list_user_teams_pages: (String project_id, String user_id, ?Options::ListUserTeamsOptions? options) -> ::ZitadelClient::Paginator[Models::UserTeam, String]
+      QUERY_USERS_METADATA: ::ZitadelClient::OperationMetadata
+      def query_users: (String project_id, Models::QueryUsersRequest query_users_request, ?Options::QueryUsersOptions? options) -> Models::QueryUsersResponse
+      def query_users_with_http_info: (String project_id, Models::QueryUsersRequest query_users_request, ?Options::QueryUsersOptions? options) -> ::ZitadelClient::ApiResult[Models::QueryUsersResponse]
+      def query_users_with_streaming_response: (String project_id, Models::QueryUsersRequest query_users_request, ?Options::QueryUsersOptions? options) -> ::ZitadelClient::ByteStream
+      def query_users_as_request: (String project_id, Models::QueryUsersRequest query_users_request, ?Options::QueryUsersOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def query_users_call_description: (String project_id, Models::QueryUsersRequest query_users_request, ?Options::QueryUsersOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      REVOKE_MY_CONSENT_METADATA: ::ZitadelClient::OperationMetadata
+      def revoke_my_consent: (String consent_id, String project_id, ?Options::RevokeMyConsentOptions? options) -> void
+      def revoke_my_consent_with_http_info: (String consent_id, String project_id, ?Options::RevokeMyConsentOptions? options) -> ::ZitadelClient::ApiResult[nil]
+      def revoke_my_consent_as_request: (String consent_id, String project_id, ?Options::RevokeMyConsentOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def revoke_my_consent_call_description: (String consent_id, String project_id, ?Options::RevokeMyConsentOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      REVOKE_MY_CONSENTS_METADATA: ::ZitadelClient::OperationMetadata
+      def revoke_my_consents: (String project_id, ?Options::RevokeMyConsentsOptions? options) -> void
+      def revoke_my_consents_with_http_info: (String project_id, ?Options::RevokeMyConsentsOptions? options) -> ::ZitadelClient::ApiResult[nil]
+      def revoke_my_consents_as_request: (String project_id, ?Options::RevokeMyConsentsOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def revoke_my_consents_call_description: (String project_id, ?Options::RevokeMyConsentsOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      REVOKE_MY_PERSONAL_ACCESS_TOKEN_METADATA: ::ZitadelClient::OperationMetadata
+      def revoke_my_personal_access_token: (String personal_access_token_id, ?Options::RevokeMyPersonalAccessTokenOptions? options) -> void
+      def revoke_my_personal_access_token_with_http_info: (String personal_access_token_id, ?Options::RevokeMyPersonalAccessTokenOptions? options) -> ::ZitadelClient::ApiResult[nil]
+      def revoke_my_personal_access_token_as_request: (String personal_access_token_id, ?Options::RevokeMyPersonalAccessTokenOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def revoke_my_personal_access_token_call_description: (String personal_access_token_id, ?Options::RevokeMyPersonalAccessTokenOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      REVOKE_USER_CONSENTS_METADATA: ::ZitadelClient::OperationMetadata
+      def revoke_user_consents: (String project_id, String user_id, ?Options::RevokeUserConsentsOptions? options) -> void
+      def revoke_user_consents_with_http_info: (String project_id, String user_id, ?Options::RevokeUserConsentsOptions? options) -> ::ZitadelClient::ApiResult[nil]
+      def revoke_user_consents_as_request: (String project_id, String user_id, ?Options::RevokeUserConsentsOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def revoke_user_consents_call_description: (String project_id, String user_id, ?Options::RevokeUserConsentsOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      SET_USER_PASSWORD_METADATA: ::ZitadelClient::OperationMetadata
+      def set_user_password: (String project_id, String user_id, Models::SetUserPasswordRequest set_user_password_request, ?Options::SetUserPasswordOptions? options) -> void
+      def set_user_password_with_http_info: (String project_id, String user_id, Models::SetUserPasswordRequest set_user_password_request, ?Options::SetUserPasswordOptions? options) -> ::ZitadelClient::ApiResult[nil]
+      def set_user_password_as_request: (String project_id, String user_id, Models::SetUserPasswordRequest set_user_password_request, ?Options::SetUserPasswordOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def set_user_password_call_description: (String project_id, String user_id, Models::SetUserPasswordRequest set_user_password_request, ?Options::SetUserPasswordOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      UPDATE_MY_PASSKEY_METADATA: ::ZitadelClient::OperationMetadata
+      def update_my_passkey: (String passkey_id, String project_id, Models::UpdateMyPasskeyRequest update_my_passkey_request, ?Options::UpdateMyPasskeyOptions? options) -> Models::UserPasskey
+      def update_my_passkey_with_http_info: (String passkey_id, String project_id, Models::UpdateMyPasskeyRequest update_my_passkey_request, ?Options::UpdateMyPasskeyOptions? options) -> ::ZitadelClient::ApiResult[Models::UserPasskey]
+      def update_my_passkey_with_streaming_response: (String passkey_id, String project_id, Models::UpdateMyPasskeyRequest update_my_passkey_request, ?Options::UpdateMyPasskeyOptions? options) -> ::ZitadelClient::ByteStream
+      def update_my_passkey_as_request: (String passkey_id, String project_id, Models::UpdateMyPasskeyRequest update_my_passkey_request, ?Options::UpdateMyPasskeyOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def update_my_passkey_call_description: (String passkey_id, String project_id, Models::UpdateMyPasskeyRequest update_my_passkey_request, ?Options::UpdateMyPasskeyOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      UPDATE_MY_USER_METADATA: ::ZitadelClient::OperationMetadata
+      def update_my_user: (String project_id, Models::PatchMyUserRequest patch_my_user_request, ?Options::UpdateMyUserOptions? options) -> Models::User
+      def update_my_user_with_http_info: (String project_id, Models::PatchMyUserRequest patch_my_user_request, ?Options::UpdateMyUserOptions? options) -> ::ZitadelClient::ApiResult[Models::User]
+      def update_my_user_with_streaming_response: (String project_id, Models::PatchMyUserRequest patch_my_user_request, ?Options::UpdateMyUserOptions? options) -> ::ZitadelClient::ByteStream
+      def update_my_user_as_request: (String project_id, Models::PatchMyUserRequest patch_my_user_request, ?Options::UpdateMyUserOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def update_my_user_call_description: (String project_id, Models::PatchMyUserRequest patch_my_user_request, ?Options::UpdateMyUserOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      UPDATE_USER_METADATA: ::ZitadelClient::OperationMetadata
+      def update_user: (String project_id, String user_id, Models::PatchUserRequest patch_user_request, ?Options::UpdateUserOptions? options) -> Models::User
+      def update_user_with_http_info: (String project_id, String user_id, Models::PatchUserRequest patch_user_request, ?Options::UpdateUserOptions? options) -> ::ZitadelClient::ApiResult[Models::User]
+      def update_user_with_streaming_response: (String project_id, String user_id, Models::PatchUserRequest patch_user_request, ?Options::UpdateUserOptions? options) -> ::ZitadelClient::ByteStream
+      def update_user_as_request: (String project_id, String user_id, Models::PatchUserRequest patch_user_request, ?Options::UpdateUserOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def update_user_call_description: (String project_id, String user_id, Models::PatchUserRequest patch_user_request, ?Options::UpdateUserOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+    end
+  end
+end

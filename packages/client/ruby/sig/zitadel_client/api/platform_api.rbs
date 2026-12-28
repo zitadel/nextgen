@@ -1,0 +1,641 @@
+module ZitadelClient
+  module Api
+    interface _PlatformApiInterface
+      def add_platform_origin: (Models::ProjectOrigin project_origin, ?Options::AddPlatformOriginOptions? options) -> Models::AddOriginResponse
+      def add_platform_origin_with_http_info: (Models::ProjectOrigin project_origin, ?Options::AddPlatformOriginOptions? options) -> ::ZitadelClient::ApiResult[Models::AddOriginResponse]
+      def add_platform_origin_with_streaming_response: (Models::ProjectOrigin project_origin, ?Options::AddPlatformOriginOptions? options) -> ::ZitadelClient::ByteStream
+      def add_platform_origin_as_request: (Models::ProjectOrigin project_origin, ?Options::AddPlatformOriginOptions? options) -> ::ZitadelClient::BuiltRequest
+      def build_platform_release: (Models::BuildReleaseRequest build_release_request, ?Options::BuildPlatformReleaseOptions? options) -> Models::Release
+      def build_platform_release_with_http_info: (Models::BuildReleaseRequest build_release_request, ?Options::BuildPlatformReleaseOptions? options) -> ::ZitadelClient::ApiResult[Models::Release]
+      def build_platform_release_with_streaming_response: (Models::BuildReleaseRequest build_release_request, ?Options::BuildPlatformReleaseOptions? options) -> ::ZitadelClient::ByteStream
+      def build_platform_release_as_request: (Models::BuildReleaseRequest build_release_request, ?Options::BuildPlatformReleaseOptions? options) -> ::ZitadelClient::BuiltRequest
+      def create_platform_admin: (Models::CreatePlatformAdminRequest create_platform_admin_request, ?Options::CreatePlatformAdminOptions? options) -> Models::PlatformAdmin
+      def create_platform_admin_with_http_info: (Models::CreatePlatformAdminRequest create_platform_admin_request, ?Options::CreatePlatformAdminOptions? options) -> ::ZitadelClient::ApiResult[Models::PlatformAdmin]
+      def create_platform_admin_with_streaming_response: (Models::CreatePlatformAdminRequest create_platform_admin_request, ?Options::CreatePlatformAdminOptions? options) -> ::ZitadelClient::ByteStream
+      def create_platform_admin_as_request: (Models::CreatePlatformAdminRequest create_platform_admin_request, ?Options::CreatePlatformAdminOptions? options) -> ::ZitadelClient::BuiltRequest
+      def create_platform_auth_attempt: (Models::CreateAuthAttemptRequest create_auth_attempt_request, ?Options::CreatePlatformAuthAttemptOptions? options) -> Models::AuthAttemptResponse
+      def create_platform_auth_attempt_with_http_info: (Models::CreateAuthAttemptRequest create_auth_attempt_request, ?Options::CreatePlatformAuthAttemptOptions? options) -> ::ZitadelClient::ApiResult[Models::AuthAttemptResponse]
+      def create_platform_auth_attempt_with_streaming_response: (Models::CreateAuthAttemptRequest create_auth_attempt_request, ?Options::CreatePlatformAuthAttemptOptions? options) -> ::ZitadelClient::ByteStream
+      def create_platform_auth_attempt_as_request: (Models::CreateAuthAttemptRequest create_auth_attempt_request, ?Options::CreatePlatformAuthAttemptOptions? options) -> ::ZitadelClient::BuiltRequest
+      def create_platform_auth_attempt_challenge: (String attempt_id, Models::IssueChallengeRequest issue_challenge_request, ?Options::CreatePlatformAuthAttemptChallengeOptions? options) -> Models::ChallengeResponse
+      def create_platform_auth_attempt_challenge_with_http_info: (String attempt_id, Models::IssueChallengeRequest issue_challenge_request, ?Options::CreatePlatformAuthAttemptChallengeOptions? options) -> ::ZitadelClient::ApiResult[Models::ChallengeResponse]
+      def create_platform_auth_attempt_challenge_with_streaming_response: (String attempt_id, Models::IssueChallengeRequest issue_challenge_request, ?Options::CreatePlatformAuthAttemptChallengeOptions? options) -> ::ZitadelClient::ByteStream
+      def create_platform_auth_attempt_challenge_as_request: (String attempt_id, Models::IssueChallengeRequest issue_challenge_request, ?Options::CreatePlatformAuthAttemptChallengeOptions? options) -> ::ZitadelClient::BuiltRequest
+      def create_platform_auth_attempt_handoff: (String attempt_id, ?Options::CreatePlatformAuthAttemptHandoffOptions? options) -> Models::HandoffResponse
+      def create_platform_auth_attempt_handoff_with_http_info: (String attempt_id, ?Options::CreatePlatformAuthAttemptHandoffOptions? options) -> ::ZitadelClient::ApiResult[Models::HandoffResponse]
+      def create_platform_auth_attempt_handoff_with_streaming_response: (String attempt_id, ?Options::CreatePlatformAuthAttemptHandoffOptions? options) -> ::ZitadelClient::ByteStream
+      def create_platform_auth_attempt_handoff_as_request: (String attempt_id, ?Options::CreatePlatformAuthAttemptHandoffOptions? options) -> ::ZitadelClient::BuiltRequest
+      def create_platform_deployment: (Models::CreateDeploymentRequest create_deployment_request, ?Options::CreatePlatformDeploymentOptions? options) -> Models::Deployment
+      def create_platform_deployment_with_http_info: (Models::CreateDeploymentRequest create_deployment_request, ?Options::CreatePlatformDeploymentOptions? options) -> ::ZitadelClient::ApiResult[Models::Deployment]
+      def create_platform_deployment_with_streaming_response: (Models::CreateDeploymentRequest create_deployment_request, ?Options::CreatePlatformDeploymentOptions? options) -> ::ZitadelClient::ByteStream
+      def create_platform_deployment_as_request: (Models::CreateDeploymentRequest create_deployment_request, ?Options::CreatePlatformDeploymentOptions? options) -> ::ZitadelClient::BuiltRequest
+      def create_platform_flow: (Models::CreateFlowRequest create_flow_request, ?Options::CreatePlatformFlowOptions? options) -> Models::FlowResponse
+      def create_platform_flow_with_http_info: (Models::CreateFlowRequest create_flow_request, ?Options::CreatePlatformFlowOptions? options) -> ::ZitadelClient::ApiResult[Models::FlowResponse]
+      def create_platform_flow_with_streaming_response: (Models::CreateFlowRequest create_flow_request, ?Options::CreatePlatformFlowOptions? options) -> ::ZitadelClient::ByteStream
+      def create_platform_flow_as_request: (Models::CreateFlowRequest create_flow_request, ?Options::CreatePlatformFlowOptions? options) -> ::ZitadelClient::BuiltRequest
+      def create_platform_release: (Models::CreateReleaseRequest create_release_request, ?Options::CreatePlatformReleaseOptions? options) -> Models::Release
+      def create_platform_release_with_http_info: (Models::CreateReleaseRequest create_release_request, ?Options::CreatePlatformReleaseOptions? options) -> ::ZitadelClient::ApiResult[Models::Release]
+      def create_platform_release_with_streaming_response: (Models::CreateReleaseRequest create_release_request, ?Options::CreatePlatformReleaseOptions? options) -> ::ZitadelClient::ByteStream
+      def create_platform_release_as_request: (Models::CreateReleaseRequest create_release_request, ?Options::CreatePlatformReleaseOptions? options) -> ::ZitadelClient::BuiltRequest
+      def delete_platform_admin: (String user_id, ?Options::DeletePlatformAdminOptions? options) -> void
+      def delete_platform_admin_with_http_info: (String user_id, ?Options::DeletePlatformAdminOptions? options) -> ::ZitadelClient::ApiResult[nil]
+      def delete_platform_admin_as_request: (String user_id, ?Options::DeletePlatformAdminOptions? options) -> ::ZitadelClient::BuiltRequest
+      def delete_platform_variable: (String variable_name, ?Options::DeletePlatformVariableOptions? options) -> void
+      def delete_platform_variable_with_http_info: (String variable_name, ?Options::DeletePlatformVariableOptions? options) -> ::ZitadelClient::ApiResult[nil]
+      def delete_platform_variable_as_request: (String variable_name, ?Options::DeletePlatformVariableOptions? options) -> ::ZitadelClient::BuiltRequest
+      def evaluate_platform_policy: (Models::EvaluatePolicyRequest evaluate_policy_request, ?Options::EvaluatePlatformPolicyOptions? options) -> Models::EvaluatePolicyResponse
+      def evaluate_platform_policy_with_http_info: (Models::EvaluatePolicyRequest evaluate_policy_request, ?Options::EvaluatePlatformPolicyOptions? options) -> ::ZitadelClient::ApiResult[Models::EvaluatePolicyResponse]
+      def evaluate_platform_policy_with_streaming_response: (Models::EvaluatePolicyRequest evaluate_policy_request, ?Options::EvaluatePlatformPolicyOptions? options) -> ::ZitadelClient::ByteStream
+      def evaluate_platform_policy_as_request: (Models::EvaluatePolicyRequest evaluate_policy_request, ?Options::EvaluatePlatformPolicyOptions? options) -> ::ZitadelClient::BuiltRequest
+      def get_platform: (?Options::GetPlatformOptions? options) -> Models::ProjectDetailResponse
+      def get_platform_with_http_info: (?Options::GetPlatformOptions? options) -> ::ZitadelClient::ApiResult[Models::ProjectDetailResponse]
+      def get_platform_with_streaming_response: (?Options::GetPlatformOptions? options) -> ::ZitadelClient::ByteStream
+      def get_platform_as_request: (?Options::GetPlatformOptions? options) -> ::ZitadelClient::BuiltRequest
+      def get_platform_application: (String application_id, ?Options::GetPlatformApplicationOptions? options) -> Models::ApplicationResponse
+      def get_platform_application_with_http_info: (String application_id, ?Options::GetPlatformApplicationOptions? options) -> ::ZitadelClient::ApiResult[Models::ApplicationResponse]
+      def get_platform_application_with_streaming_response: (String application_id, ?Options::GetPlatformApplicationOptions? options) -> ::ZitadelClient::ByteStream
+      def get_platform_application_as_request: (String application_id, ?Options::GetPlatformApplicationOptions? options) -> ::ZitadelClient::BuiltRequest
+      def get_platform_application_revision: (String revision_id, ?Options::GetPlatformApplicationRevisionOptions? options) -> Models::ApplicationResponse
+      def get_platform_application_revision_with_http_info: (String revision_id, ?Options::GetPlatformApplicationRevisionOptions? options) -> ::ZitadelClient::ApiResult[Models::ApplicationResponse]
+      def get_platform_application_revision_with_streaming_response: (String revision_id, ?Options::GetPlatformApplicationRevisionOptions? options) -> ::ZitadelClient::ByteStream
+      def get_platform_application_revision_as_request: (String revision_id, ?Options::GetPlatformApplicationRevisionOptions? options) -> ::ZitadelClient::BuiltRequest
+      def get_platform_auth_attempt: (String attempt_id, ?Options::GetPlatformAuthAttemptOptions? options) -> Models::AuthAttemptResponse
+      def get_platform_auth_attempt_with_http_info: (String attempt_id, ?Options::GetPlatformAuthAttemptOptions? options) -> ::ZitadelClient::ApiResult[Models::AuthAttemptResponse]
+      def get_platform_auth_attempt_with_streaming_response: (String attempt_id, ?Options::GetPlatformAuthAttemptOptions? options) -> ::ZitadelClient::ByteStream
+      def get_platform_auth_attempt_as_request: (String attempt_id, ?Options::GetPlatformAuthAttemptOptions? options) -> ::ZitadelClient::BuiltRequest
+      def get_platform_branding: (String branding_id, ?Options::GetPlatformBrandingOptions? options) -> Models::BrandingRevisionResponse
+      def get_platform_branding_with_http_info: (String branding_id, ?Options::GetPlatformBrandingOptions? options) -> ::ZitadelClient::ApiResult[Models::BrandingRevisionResponse]
+      def get_platform_branding_with_streaming_response: (String branding_id, ?Options::GetPlatformBrandingOptions? options) -> ::ZitadelClient::ByteStream
+      def get_platform_branding_as_request: (String branding_id, ?Options::GetPlatformBrandingOptions? options) -> ::ZitadelClient::BuiltRequest
+      def get_platform_connection: (String connection_id, ?Options::GetPlatformConnectionOptions? options) -> Models::ConnectionResponse
+      def get_platform_connection_with_http_info: (String connection_id, ?Options::GetPlatformConnectionOptions? options) -> ::ZitadelClient::ApiResult[Models::ConnectionResponse]
+      def get_platform_connection_with_streaming_response: (String connection_id, ?Options::GetPlatformConnectionOptions? options) -> ::ZitadelClient::ByteStream
+      def get_platform_connection_as_request: (String connection_id, ?Options::GetPlatformConnectionOptions? options) -> ::ZitadelClient::BuiltRequest
+      def get_platform_connection_revision: (String revision_id, ?Options::GetPlatformConnectionRevisionOptions? options) -> Models::ConnectionResponse
+      def get_platform_connection_revision_with_http_info: (String revision_id, ?Options::GetPlatformConnectionRevisionOptions? options) -> ::ZitadelClient::ApiResult[Models::ConnectionResponse]
+      def get_platform_connection_revision_with_streaming_response: (String revision_id, ?Options::GetPlatformConnectionRevisionOptions? options) -> ::ZitadelClient::ByteStream
+      def get_platform_connection_revision_as_request: (String revision_id, ?Options::GetPlatformConnectionRevisionOptions? options) -> ::ZitadelClient::BuiltRequest
+      def get_platform_delegation: (String delegation_id, ?Options::GetPlatformDelegationOptions? options) -> Models::Delegation
+      def get_platform_delegation_with_http_info: (String delegation_id, ?Options::GetPlatformDelegationOptions? options) -> ::ZitadelClient::ApiResult[Models::Delegation]
+      def get_platform_delegation_with_streaming_response: (String delegation_id, ?Options::GetPlatformDelegationOptions? options) -> ::ZitadelClient::ByteStream
+      def get_platform_delegation_as_request: (String delegation_id, ?Options::GetPlatformDelegationOptions? options) -> ::ZitadelClient::BuiltRequest
+      def get_platform_deployment: (String deployment_id, ?Options::GetPlatformDeploymentOptions? options) -> Models::Deployment
+      def get_platform_deployment_with_http_info: (String deployment_id, ?Options::GetPlatformDeploymentOptions? options) -> ::ZitadelClient::ApiResult[Models::Deployment]
+      def get_platform_deployment_with_streaming_response: (String deployment_id, ?Options::GetPlatformDeploymentOptions? options) -> ::ZitadelClient::ByteStream
+      def get_platform_deployment_as_request: (String deployment_id, ?Options::GetPlatformDeploymentOptions? options) -> ::ZitadelClient::BuiltRequest
+      def get_platform_event: (String event_id, ?Options::GetPlatformEventOptions? options) -> Models::Event
+      def get_platform_event_with_http_info: (String event_id, ?Options::GetPlatformEventOptions? options) -> ::ZitadelClient::ApiResult[Models::Event]
+      def get_platform_event_with_streaming_response: (String event_id, ?Options::GetPlatformEventOptions? options) -> ::ZitadelClient::ByteStream
+      def get_platform_event_as_request: (String event_id, ?Options::GetPlatformEventOptions? options) -> ::ZitadelClient::BuiltRequest
+      def get_platform_flow_definition: (String flow_definition_id, ?Options::GetPlatformFlowDefinitionOptions? options) -> Models::FlowDefinitionResponse
+      def get_platform_flow_definition_with_http_info: (String flow_definition_id, ?Options::GetPlatformFlowDefinitionOptions? options) -> ::ZitadelClient::ApiResult[Models::FlowDefinitionResponse]
+      def get_platform_flow_definition_with_streaming_response: (String flow_definition_id, ?Options::GetPlatformFlowDefinitionOptions? options) -> ::ZitadelClient::ByteStream
+      def get_platform_flow_definition_as_request: (String flow_definition_id, ?Options::GetPlatformFlowDefinitionOptions? options) -> ::ZitadelClient::BuiltRequest
+      def get_platform_flow_step: (String flow_id, ?Options::GetPlatformFlowStepOptions? options) -> Models::FlowResponse
+      def get_platform_flow_step_with_http_info: (String flow_id, ?Options::GetPlatformFlowStepOptions? options) -> ::ZitadelClient::ApiResult[Models::FlowResponse]
+      def get_platform_flow_step_with_streaming_response: (String flow_id, ?Options::GetPlatformFlowStepOptions? options) -> ::ZitadelClient::ByteStream
+      def get_platform_flow_step_as_request: (String flow_id, ?Options::GetPlatformFlowStepOptions? options) -> ::ZitadelClient::BuiltRequest
+      def get_platform_o_auth_settings: (String oauth_settings_id, ?Options::GetPlatformOAuthSettingsOptions? options) -> Models::OauthSettingsRevisionResponse
+      def get_platform_o_auth_settings_with_http_info: (String oauth_settings_id, ?Options::GetPlatformOAuthSettingsOptions? options) -> ::ZitadelClient::ApiResult[Models::OauthSettingsRevisionResponse]
+      def get_platform_o_auth_settings_with_streaming_response: (String oauth_settings_id, ?Options::GetPlatformOAuthSettingsOptions? options) -> ::ZitadelClient::ByteStream
+      def get_platform_o_auth_settings_as_request: (String oauth_settings_id, ?Options::GetPlatformOAuthSettingsOptions? options) -> ::ZitadelClient::BuiltRequest
+      def get_platform_policy: (String policy_id, ?Options::GetPlatformPolicyOptions? options) -> Models::Policy
+      def get_platform_policy_with_http_info: (String policy_id, ?Options::GetPlatformPolicyOptions? options) -> ::ZitadelClient::ApiResult[Models::Policy]
+      def get_platform_policy_with_streaming_response: (String policy_id, ?Options::GetPlatformPolicyOptions? options) -> ::ZitadelClient::ByteStream
+      def get_platform_policy_as_request: (String policy_id, ?Options::GetPlatformPolicyOptions? options) -> ::ZitadelClient::BuiltRequest
+      def get_platform_policy_revision: (String revision_id, ?Options::GetPlatformPolicyRevisionOptions? options) -> Models::Policy
+      def get_platform_policy_revision_with_http_info: (String revision_id, ?Options::GetPlatformPolicyRevisionOptions? options) -> ::ZitadelClient::ApiResult[Models::Policy]
+      def get_platform_policy_revision_with_streaming_response: (String revision_id, ?Options::GetPlatformPolicyRevisionOptions? options) -> ::ZitadelClient::ByteStream
+      def get_platform_policy_revision_as_request: (String revision_id, ?Options::GetPlatformPolicyRevisionOptions? options) -> ::ZitadelClient::BuiltRequest
+      def get_platform_release: (String release_id, ?Options::GetPlatformReleaseOptions? options) -> Models::Release
+      def get_platform_release_with_http_info: (String release_id, ?Options::GetPlatformReleaseOptions? options) -> ::ZitadelClient::ApiResult[Models::Release]
+      def get_platform_release_with_streaming_response: (String release_id, ?Options::GetPlatformReleaseOptions? options) -> ::ZitadelClient::ByteStream
+      def get_platform_release_as_request: (String release_id, ?Options::GetPlatformReleaseOptions? options) -> ::ZitadelClient::BuiltRequest
+      def get_platform_schema: (String schema_id, ?Options::GetPlatformSchemaOptions? options) -> Models::Schema
+      def get_platform_schema_with_http_info: (String schema_id, ?Options::GetPlatformSchemaOptions? options) -> ::ZitadelClient::ApiResult[Models::Schema]
+      def get_platform_schema_with_streaming_response: (String schema_id, ?Options::GetPlatformSchemaOptions? options) -> ::ZitadelClient::ByteStream
+      def get_platform_schema_as_request: (String schema_id, ?Options::GetPlatformSchemaOptions? options) -> ::ZitadelClient::BuiltRequest
+      def get_platform_variable: (String variable_name, ?Options::GetPlatformVariableOptions? options) -> Models::VariableByKind
+      def get_platform_variable_with_http_info: (String variable_name, ?Options::GetPlatformVariableOptions? options) -> ::ZitadelClient::ApiResult[Models::VariableByKind]
+      def get_platform_variable_with_streaming_response: (String variable_name, ?Options::GetPlatformVariableOptions? options) -> ::ZitadelClient::ByteStream
+      def get_platform_variable_as_request: (String variable_name, ?Options::GetPlatformVariableOptions? options) -> ::ZitadelClient::BuiltRequest
+      def list_platform_admins: (?Options::ListPlatformAdminsOptions? options) -> Models::ListPlatformAdminsResponse
+      def list_platform_admins_with_http_info: (?Options::ListPlatformAdminsOptions? options) -> ::ZitadelClient::ApiResult[Models::ListPlatformAdminsResponse]
+      def list_platform_admins_with_streaming_response: (?Options::ListPlatformAdminsOptions? options) -> ::ZitadelClient::ByteStream
+      def list_platform_admins_as_request: (?Options::ListPlatformAdminsOptions? options) -> ::ZitadelClient::BuiltRequest
+      def list_platform_branding: (?Options::ListPlatformBrandingOptions? options) -> Models::ListBrandingResponse
+      def list_platform_branding_with_http_info: (?Options::ListPlatformBrandingOptions? options) -> ::ZitadelClient::ApiResult[Models::ListBrandingResponse]
+      def list_platform_branding_with_streaming_response: (?Options::ListPlatformBrandingOptions? options) -> ::ZitadelClient::ByteStream
+      def list_platform_branding_as_request: (?Options::ListPlatformBrandingOptions? options) -> ::ZitadelClient::BuiltRequest
+      def list_platform_branding_pages: (?Options::ListPlatformBrandingOptions? options) -> ::ZitadelClient::Paginator[Models::BrandingRevisionSummary, String]
+      def list_platform_connection_revisions: (String connection_id, ?Options::ListPlatformConnectionRevisionsOptions? options) -> Models::ListConnectionRevisionsResponse
+      def list_platform_connection_revisions_with_http_info: (String connection_id, ?Options::ListPlatformConnectionRevisionsOptions? options) -> ::ZitadelClient::ApiResult[Models::ListConnectionRevisionsResponse]
+      def list_platform_connection_revisions_with_streaming_response: (String connection_id, ?Options::ListPlatformConnectionRevisionsOptions? options) -> ::ZitadelClient::ByteStream
+      def list_platform_connection_revisions_as_request: (String connection_id, ?Options::ListPlatformConnectionRevisionsOptions? options) -> ::ZitadelClient::BuiltRequest
+      def list_platform_connection_revisions_pages: (String connection_id, ?Options::ListPlatformConnectionRevisionsOptions? options) -> ::ZitadelClient::Paginator[Models::ConnectionResponse, String]
+      def list_platform_deployment_variables: (String deployment_id, ?Options::ListPlatformDeploymentVariablesOptions? options) -> Hash[String, Models::Variable]
+      def list_platform_deployment_variables_with_http_info: (String deployment_id, ?Options::ListPlatformDeploymentVariablesOptions? options) -> ::ZitadelClient::ApiResult[Hash[String, Models::Variable]]
+      def list_platform_deployment_variables_with_streaming_response: (String deployment_id, ?Options::ListPlatformDeploymentVariablesOptions? options) -> ::ZitadelClient::ByteStream
+      def list_platform_deployment_variables_as_request: (String deployment_id, ?Options::ListPlatformDeploymentVariablesOptions? options) -> ::ZitadelClient::BuiltRequest
+      def list_platform_deployments: (?Options::ListPlatformDeploymentsOptions? options) -> Models::ListDeploymentsResponse
+      def list_platform_deployments_with_http_info: (?Options::ListPlatformDeploymentsOptions? options) -> ::ZitadelClient::ApiResult[Models::ListDeploymentsResponse]
+      def list_platform_deployments_with_streaming_response: (?Options::ListPlatformDeploymentsOptions? options) -> ::ZitadelClient::ByteStream
+      def list_platform_deployments_as_request: (?Options::ListPlatformDeploymentsOptions? options) -> ::ZitadelClient::BuiltRequest
+      def list_platform_deployments_pages: (?Options::ListPlatformDeploymentsOptions? options) -> ::ZitadelClient::Paginator[Models::Deployment, String]
+      def list_platform_events: (?Options::ListPlatformEventsOptions? options) -> Models::ListEventsResponse
+      def list_platform_events_with_http_info: (?Options::ListPlatformEventsOptions? options) -> ::ZitadelClient::ApiResult[Models::ListEventsResponse]
+      def list_platform_events_with_streaming_response: (?Options::ListPlatformEventsOptions? options) -> ::ZitadelClient::ByteStream
+      def list_platform_events_as_request: (?Options::ListPlatformEventsOptions? options) -> ::ZitadelClient::BuiltRequest
+      def list_platform_events_pages: (?Options::ListPlatformEventsOptions? options) -> ::ZitadelClient::Paginator[Models::Event, String]
+      def list_platform_flow_definitions: (?Options::ListPlatformFlowDefinitionsOptions? options) -> Models::FlowDefinitionListResponse
+      def list_platform_flow_definitions_with_http_info: (?Options::ListPlatformFlowDefinitionsOptions? options) -> ::ZitadelClient::ApiResult[Models::FlowDefinitionListResponse]
+      def list_platform_flow_definitions_with_streaming_response: (?Options::ListPlatformFlowDefinitionsOptions? options) -> ::ZitadelClient::ByteStream
+      def list_platform_flow_definitions_as_request: (?Options::ListPlatformFlowDefinitionsOptions? options) -> ::ZitadelClient::BuiltRequest
+      def list_platform_flow_definitions_pages: (?Options::ListPlatformFlowDefinitionsOptions? options) -> ::ZitadelClient::Paginator[Models::FlowDefinitionResponse, String]
+      def list_platform_policies: (?Options::ListPlatformPoliciesOptions? options) -> Models::ListPoliciesResponse
+      def list_platform_policies_with_http_info: (?Options::ListPlatformPoliciesOptions? options) -> ::ZitadelClient::ApiResult[Models::ListPoliciesResponse]
+      def list_platform_policies_with_streaming_response: (?Options::ListPlatformPoliciesOptions? options) -> ::ZitadelClient::ByteStream
+      def list_platform_policies_as_request: (?Options::ListPlatformPoliciesOptions? options) -> ::ZitadelClient::BuiltRequest
+      def list_platform_policies_pages: (?Options::ListPlatformPoliciesOptions? options) -> ::ZitadelClient::Paginator[Models::Policy, String]
+      def list_platform_policy_revisions: (String policy_id, ?Options::ListPlatformPolicyRevisionsOptions? options) -> Models::ListPolicyRevisionsResponse
+      def list_platform_policy_revisions_with_http_info: (String policy_id, ?Options::ListPlatformPolicyRevisionsOptions? options) -> ::ZitadelClient::ApiResult[Models::ListPolicyRevisionsResponse]
+      def list_platform_policy_revisions_with_streaming_response: (String policy_id, ?Options::ListPlatformPolicyRevisionsOptions? options) -> ::ZitadelClient::ByteStream
+      def list_platform_policy_revisions_as_request: (String policy_id, ?Options::ListPlatformPolicyRevisionsOptions? options) -> ::ZitadelClient::BuiltRequest
+      def list_platform_policy_revisions_pages: (String policy_id, ?Options::ListPlatformPolicyRevisionsOptions? options) -> ::ZitadelClient::Paginator[Models::Policy, String]
+      def list_platform_previews: (?Options::ListPlatformPreviewsOptions? options) -> Models::ListPreviewsResponse
+      def list_platform_previews_with_http_info: (?Options::ListPlatformPreviewsOptions? options) -> ::ZitadelClient::ApiResult[Models::ListPreviewsResponse]
+      def list_platform_previews_with_streaming_response: (?Options::ListPlatformPreviewsOptions? options) -> ::ZitadelClient::ByteStream
+      def list_platform_previews_as_request: (?Options::ListPlatformPreviewsOptions? options) -> ::ZitadelClient::BuiltRequest
+      def list_platform_previews_pages: (?Options::ListPlatformPreviewsOptions? options) -> ::ZitadelClient::Paginator[Models::Preview, String]
+      def list_platform_releases: (?Options::ListPlatformReleasesOptions? options) -> Models::ListReleasesResponse
+      def list_platform_releases_with_http_info: (?Options::ListPlatformReleasesOptions? options) -> ::ZitadelClient::ApiResult[Models::ListReleasesResponse]
+      def list_platform_releases_with_streaming_response: (?Options::ListPlatformReleasesOptions? options) -> ::ZitadelClient::ByteStream
+      def list_platform_releases_as_request: (?Options::ListPlatformReleasesOptions? options) -> ::ZitadelClient::BuiltRequest
+      def list_platform_releases_pages: (?Options::ListPlatformReleasesOptions? options) -> ::ZitadelClient::Paginator[Models::ReleaseSummary, String]
+      def list_platform_schemas: (?Options::ListPlatformSchemasOptions? options) -> Models::ListSchemasResponse
+      def list_platform_schemas_with_http_info: (?Options::ListPlatformSchemasOptions? options) -> ::ZitadelClient::ApiResult[Models::ListSchemasResponse]
+      def list_platform_schemas_with_streaming_response: (?Options::ListPlatformSchemasOptions? options) -> ::ZitadelClient::ByteStream
+      def list_platform_schemas_as_request: (?Options::ListPlatformSchemasOptions? options) -> ::ZitadelClient::BuiltRequest
+      def list_platform_schemas_pages: (?Options::ListPlatformSchemasOptions? options) -> ::ZitadelClient::Paginator[Models::Schema, String]
+      def list_platform_variables: (?Options::ListPlatformVariablesOptions? options) -> Hash[String, Models::VariableByKind]
+      def list_platform_variables_with_http_info: (?Options::ListPlatformVariablesOptions? options) -> ::ZitadelClient::ApiResult[Hash[String, Models::VariableByKind]]
+      def list_platform_variables_with_streaming_response: (?Options::ListPlatformVariablesOptions? options) -> ::ZitadelClient::ByteStream
+      def list_platform_variables_as_request: (?Options::ListPlatformVariablesOptions? options) -> ::ZitadelClient::BuiltRequest
+      def publish_platform_application: (Models::CreateApplicationRequest create_application_request, ?Options::PublishPlatformApplicationOptions? options) -> Models::CreateApplicationResponse
+      def publish_platform_application_with_http_info: (Models::CreateApplicationRequest create_application_request, ?Options::PublishPlatformApplicationOptions? options) -> ::ZitadelClient::ApiResult[Models::CreateApplicationResponse]
+      def publish_platform_application_with_streaming_response: (Models::CreateApplicationRequest create_application_request, ?Options::PublishPlatformApplicationOptions? options) -> ::ZitadelClient::ByteStream
+      def publish_platform_application_as_request: (Models::CreateApplicationRequest create_application_request, ?Options::PublishPlatformApplicationOptions? options) -> ::ZitadelClient::BuiltRequest
+      def publish_platform_branding: (Models::Branding branding, ?Options::PublishPlatformBrandingOptions? options) -> Models::BrandingRevisionResponse
+      def publish_platform_branding_with_http_info: (Models::Branding branding, ?Options::PublishPlatformBrandingOptions? options) -> ::ZitadelClient::ApiResult[Models::BrandingRevisionResponse]
+      def publish_platform_branding_with_streaming_response: (Models::Branding branding, ?Options::PublishPlatformBrandingOptions? options) -> ::ZitadelClient::ByteStream
+      def publish_platform_branding_as_request: (Models::Branding branding, ?Options::PublishPlatformBrandingOptions? options) -> ::ZitadelClient::BuiltRequest
+      def publish_platform_connection: (Models::PublishConnectionRequest publish_connection_request, ?Options::PublishPlatformConnectionOptions? options) -> Models::ConnectionResponse
+      def publish_platform_connection_with_http_info: (Models::PublishConnectionRequest publish_connection_request, ?Options::PublishPlatformConnectionOptions? options) -> ::ZitadelClient::ApiResult[Models::ConnectionResponse]
+      def publish_platform_connection_with_streaming_response: (Models::PublishConnectionRequest publish_connection_request, ?Options::PublishPlatformConnectionOptions? options) -> ::ZitadelClient::ByteStream
+      def publish_platform_connection_as_request: (Models::PublishConnectionRequest publish_connection_request, ?Options::PublishPlatformConnectionOptions? options) -> ::ZitadelClient::BuiltRequest
+      def publish_platform_flow_definition: (Models::CreateFlowDefinitionRequest create_flow_definition_request, ?Options::PublishPlatformFlowDefinitionOptions? options) -> Models::FlowDefinitionResponse
+      def publish_platform_flow_definition_with_http_info: (Models::CreateFlowDefinitionRequest create_flow_definition_request, ?Options::PublishPlatformFlowDefinitionOptions? options) -> ::ZitadelClient::ApiResult[Models::FlowDefinitionResponse]
+      def publish_platform_flow_definition_with_streaming_response: (Models::CreateFlowDefinitionRequest create_flow_definition_request, ?Options::PublishPlatformFlowDefinitionOptions? options) -> ::ZitadelClient::ByteStream
+      def publish_platform_flow_definition_as_request: (Models::CreateFlowDefinitionRequest create_flow_definition_request, ?Options::PublishPlatformFlowDefinitionOptions? options) -> ::ZitadelClient::BuiltRequest
+      def publish_platform_policy: (Models::PublishPolicyRequest publish_policy_request, ?Options::PublishPlatformPolicyOptions? options) -> Models::Policy
+      def publish_platform_policy_with_http_info: (Models::PublishPolicyRequest publish_policy_request, ?Options::PublishPlatformPolicyOptions? options) -> ::ZitadelClient::ApiResult[Models::Policy]
+      def publish_platform_policy_with_streaming_response: (Models::PublishPolicyRequest publish_policy_request, ?Options::PublishPlatformPolicyOptions? options) -> ::ZitadelClient::ByteStream
+      def publish_platform_policy_as_request: (Models::PublishPolicyRequest publish_policy_request, ?Options::PublishPlatformPolicyOptions? options) -> ::ZitadelClient::BuiltRequest
+      def publish_platform_schema: (Models::PublishSchemaRequest publish_schema_request, ?Options::PublishPlatformSchemaOptions? options) -> Models::Schema
+      def publish_platform_schema_with_http_info: (Models::PublishSchemaRequest publish_schema_request, ?Options::PublishPlatformSchemaOptions? options) -> ::ZitadelClient::ApiResult[Models::Schema]
+      def publish_platform_schema_with_streaming_response: (Models::PublishSchemaRequest publish_schema_request, ?Options::PublishPlatformSchemaOptions? options) -> ::ZitadelClient::ByteStream
+      def publish_platform_schema_as_request: (Models::PublishSchemaRequest publish_schema_request, ?Options::PublishPlatformSchemaOptions? options) -> ::ZitadelClient::BuiltRequest
+      def query_platform_applications: (Models::QueryApplicationsRequest query_applications_request, ?Options::QueryPlatformApplicationsOptions? options) -> Models::QueryApplicationsResponse
+      def query_platform_applications_with_http_info: (Models::QueryApplicationsRequest query_applications_request, ?Options::QueryPlatformApplicationsOptions? options) -> ::ZitadelClient::ApiResult[Models::QueryApplicationsResponse]
+      def query_platform_applications_with_streaming_response: (Models::QueryApplicationsRequest query_applications_request, ?Options::QueryPlatformApplicationsOptions? options) -> ::ZitadelClient::ByteStream
+      def query_platform_applications_as_request: (Models::QueryApplicationsRequest query_applications_request, ?Options::QueryPlatformApplicationsOptions? options) -> ::ZitadelClient::BuiltRequest
+      def query_platform_connections: (Models::QueryConnectionsRequest query_connections_request, ?Options::QueryPlatformConnectionsOptions? options) -> Models::QueryConnectionsResponse
+      def query_platform_connections_with_http_info: (Models::QueryConnectionsRequest query_connections_request, ?Options::QueryPlatformConnectionsOptions? options) -> ::ZitadelClient::ApiResult[Models::QueryConnectionsResponse]
+      def query_platform_connections_with_streaming_response: (Models::QueryConnectionsRequest query_connections_request, ?Options::QueryPlatformConnectionsOptions? options) -> ::ZitadelClient::ByteStream
+      def query_platform_connections_as_request: (Models::QueryConnectionsRequest query_connections_request, ?Options::QueryPlatformConnectionsOptions? options) -> ::ZitadelClient::BuiltRequest
+      def query_platform_delegations: (Models::QueryDelegationsRequest query_delegations_request, ?Options::QueryPlatformDelegationsOptions? options) -> Models::QueryDelegationsResponse
+      def query_platform_delegations_with_http_info: (Models::QueryDelegationsRequest query_delegations_request, ?Options::QueryPlatformDelegationsOptions? options) -> ::ZitadelClient::ApiResult[Models::QueryDelegationsResponse]
+      def query_platform_delegations_with_streaming_response: (Models::QueryDelegationsRequest query_delegations_request, ?Options::QueryPlatformDelegationsOptions? options) -> ::ZitadelClient::ByteStream
+      def query_platform_delegations_as_request: (Models::QueryDelegationsRequest query_delegations_request, ?Options::QueryPlatformDelegationsOptions? options) -> ::ZitadelClient::BuiltRequest
+      def remove_platform_origin: (Models::RemoveProjectOriginRequest remove_project_origin_request, ?Options::RemovePlatformOriginOptions? options) -> void
+      def remove_platform_origin_with_http_info: (Models::RemoveProjectOriginRequest remove_project_origin_request, ?Options::RemovePlatformOriginOptions? options) -> ::ZitadelClient::ApiResult[nil]
+      def remove_platform_origin_as_request: (Models::RemoveProjectOriginRequest remove_project_origin_request, ?Options::RemovePlatformOriginOptions? options) -> ::ZitadelClient::BuiltRequest
+      def remove_platform_preview: (Models::RemovePreviewRequest remove_preview_request, ?Options::RemovePlatformPreviewOptions? options) -> void
+      def remove_platform_preview_with_http_info: (Models::RemovePreviewRequest remove_preview_request, ?Options::RemovePlatformPreviewOptions? options) -> ::ZitadelClient::ApiResult[nil]
+      def remove_platform_preview_as_request: (Models::RemovePreviewRequest remove_preview_request, ?Options::RemovePlatformPreviewOptions? options) -> ::ZitadelClient::BuiltRequest
+      def revoke_platform_delegation: (String delegation_id, ?Options::RevokePlatformDelegationOptions? options) -> Models::Delegation
+      def revoke_platform_delegation_with_http_info: (String delegation_id, ?Options::RevokePlatformDelegationOptions? options) -> ::ZitadelClient::ApiResult[Models::Delegation]
+      def revoke_platform_delegation_with_streaming_response: (String delegation_id, ?Options::RevokePlatformDelegationOptions? options) -> ::ZitadelClient::ByteStream
+      def revoke_platform_delegation_as_request: (String delegation_id, ?Options::RevokePlatformDelegationOptions? options) -> ::ZitadelClient::BuiltRequest
+      def revoke_platform_release: (String release_id, ?Options::RevokePlatformReleaseOptions? options) -> Models::Release
+      def revoke_platform_release_with_http_info: (String release_id, ?Options::RevokePlatformReleaseOptions? options) -> ::ZitadelClient::ApiResult[Models::Release]
+      def revoke_platform_release_with_streaming_response: (String release_id, ?Options::RevokePlatformReleaseOptions? options) -> ::ZitadelClient::ByteStream
+      def revoke_platform_release_as_request: (String release_id, ?Options::RevokePlatformReleaseOptions? options) -> ::ZitadelClient::BuiltRequest
+      def rollback_platform_deployment: (String deployment_id, Models::RollbackDeploymentRequest? rollback_deployment_request, ?Options::RollbackPlatformDeploymentOptions? options) -> Models::Deployment
+      def rollback_platform_deployment_with_http_info: (String deployment_id, Models::RollbackDeploymentRequest? rollback_deployment_request, ?Options::RollbackPlatformDeploymentOptions? options) -> ::ZitadelClient::ApiResult[Models::Deployment]
+      def rollback_platform_deployment_with_streaming_response: (String deployment_id, Models::RollbackDeploymentRequest? rollback_deployment_request, ?Options::RollbackPlatformDeploymentOptions? options) -> ::ZitadelClient::ByteStream
+      def rollback_platform_deployment_as_request: (String deployment_id, Models::RollbackDeploymentRequest? rollback_deployment_request, ?Options::RollbackPlatformDeploymentOptions? options) -> ::ZitadelClient::BuiltRequest
+      def rotate_platform_application_client_secret: (String application_id, Models::RotateClientSecretRequest rotate_client_secret_request, ?Options::RotatePlatformApplicationClientSecretOptions? options) -> Models::RotateClientSecretResponse
+      def rotate_platform_application_client_secret_with_http_info: (String application_id, Models::RotateClientSecretRequest rotate_client_secret_request, ?Options::RotatePlatformApplicationClientSecretOptions? options) -> ::ZitadelClient::ApiResult[Models::RotateClientSecretResponse]
+      def rotate_platform_application_client_secret_with_streaming_response: (String application_id, Models::RotateClientSecretRequest rotate_client_secret_request, ?Options::RotatePlatformApplicationClientSecretOptions? options) -> ::ZitadelClient::ByteStream
+      def rotate_platform_application_client_secret_as_request: (String application_id, Models::RotateClientSecretRequest rotate_client_secret_request, ?Options::RotatePlatformApplicationClientSecretOptions? options) -> ::ZitadelClient::BuiltRequest
+      def set_platform_variables: (Hash[String, Models::VariableInput] request_body_param, ?Options::SetPlatformVariablesOptions? options) -> Hash[String, Models::VariableByKind]
+      def set_platform_variables_with_http_info: (Hash[String, Models::VariableInput] request_body_param, ?Options::SetPlatformVariablesOptions? options) -> ::ZitadelClient::ApiResult[Hash[String, Models::VariableByKind]]
+      def set_platform_variables_with_streaming_response: (Hash[String, Models::VariableInput] request_body_param, ?Options::SetPlatformVariablesOptions? options) -> ::ZitadelClient::ByteStream
+      def set_platform_variables_as_request: (Hash[String, Models::VariableInput] request_body_param, ?Options::SetPlatformVariablesOptions? options) -> ::ZitadelClient::BuiltRequest
+      def submit_platform_flow_step: (String flow_id, Models::FlowSubmitRequest flow_submit_request, ?Options::SubmitPlatformFlowStepOptions? options) -> Models::FlowResponse
+      def submit_platform_flow_step_with_http_info: (String flow_id, Models::FlowSubmitRequest flow_submit_request, ?Options::SubmitPlatformFlowStepOptions? options) -> ::ZitadelClient::ApiResult[Models::FlowResponse]
+      def submit_platform_flow_step_with_streaming_response: (String flow_id, Models::FlowSubmitRequest flow_submit_request, ?Options::SubmitPlatformFlowStepOptions? options) -> ::ZitadelClient::ByteStream
+      def submit_platform_flow_step_as_request: (String flow_id, Models::FlowSubmitRequest flow_submit_request, ?Options::SubmitPlatformFlowStepOptions? options) -> ::ZitadelClient::BuiltRequest
+      def update_platform: (Models::PatchProjectRequest patch_project_request, ?Options::UpdatePlatformOptions? options) -> Models::ProjectDetailResponse
+      def update_platform_with_http_info: (Models::PatchProjectRequest patch_project_request, ?Options::UpdatePlatformOptions? options) -> ::ZitadelClient::ApiResult[Models::ProjectDetailResponse]
+      def update_platform_with_streaming_response: (Models::PatchProjectRequest patch_project_request, ?Options::UpdatePlatformOptions? options) -> ::ZitadelClient::ByteStream
+      def update_platform_as_request: (Models::PatchProjectRequest patch_project_request, ?Options::UpdatePlatformOptions? options) -> ::ZitadelClient::BuiltRequest
+      def verify_platform_auth_attempt_challenge: (String attempt_id, String challenge_id, Models::VerifyChallengeRequest verify_challenge_request, ?Options::VerifyPlatformAuthAttemptChallengeOptions? options) -> Models::AuthAttemptResponse
+      def verify_platform_auth_attempt_challenge_with_http_info: (String attempt_id, String challenge_id, Models::VerifyChallengeRequest verify_challenge_request, ?Options::VerifyPlatformAuthAttemptChallengeOptions? options) -> ::ZitadelClient::ApiResult[Models::AuthAttemptResponse]
+      def verify_platform_auth_attempt_challenge_with_streaming_response: (String attempt_id, String challenge_id, Models::VerifyChallengeRequest verify_challenge_request, ?Options::VerifyPlatformAuthAttemptChallengeOptions? options) -> ::ZitadelClient::ByteStream
+      def verify_platform_auth_attempt_challenge_as_request: (String attempt_id, String challenge_id, Models::VerifyChallengeRequest verify_challenge_request, ?Options::VerifyPlatformAuthAttemptChallengeOptions? options) -> ::ZitadelClient::BuiltRequest
+    end
+    class PlatformApi < BaseApi
+      def initialize: (?::ZitadelClient::ApiClient? api_client, ?::ZitadelClient::Configuration config, ?::ZitadelClient::Auth::Authenticator? authenticator, ?Hash[String, ::ZitadelClient::Auth::Authenticator] scheme_authenticators) -> void
+      ADD_PLATFORM_ORIGIN_METADATA: ::ZitadelClient::OperationMetadata
+      def add_platform_origin: (Models::ProjectOrigin project_origin, ?Options::AddPlatformOriginOptions? options) -> Models::AddOriginResponse
+      def add_platform_origin_with_http_info: (Models::ProjectOrigin project_origin, ?Options::AddPlatformOriginOptions? options) -> ::ZitadelClient::ApiResult[Models::AddOriginResponse]
+      def add_platform_origin_with_streaming_response: (Models::ProjectOrigin project_origin, ?Options::AddPlatformOriginOptions? options) -> ::ZitadelClient::ByteStream
+      def add_platform_origin_as_request: (Models::ProjectOrigin project_origin, ?Options::AddPlatformOriginOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def add_platform_origin_call_description: (Models::ProjectOrigin project_origin, ?Options::AddPlatformOriginOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      BUILD_PLATFORM_RELEASE_METADATA: ::ZitadelClient::OperationMetadata
+      def build_platform_release: (Models::BuildReleaseRequest build_release_request, ?Options::BuildPlatformReleaseOptions? options) -> Models::Release
+      def build_platform_release_with_http_info: (Models::BuildReleaseRequest build_release_request, ?Options::BuildPlatformReleaseOptions? options) -> ::ZitadelClient::ApiResult[Models::Release]
+      def build_platform_release_with_streaming_response: (Models::BuildReleaseRequest build_release_request, ?Options::BuildPlatformReleaseOptions? options) -> ::ZitadelClient::ByteStream
+      def build_platform_release_as_request: (Models::BuildReleaseRequest build_release_request, ?Options::BuildPlatformReleaseOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def build_platform_release_call_description: (Models::BuildReleaseRequest build_release_request, ?Options::BuildPlatformReleaseOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      CREATE_PLATFORM_ADMIN_METADATA: ::ZitadelClient::OperationMetadata
+      def create_platform_admin: (Models::CreatePlatformAdminRequest create_platform_admin_request, ?Options::CreatePlatformAdminOptions? options) -> Models::PlatformAdmin
+      def create_platform_admin_with_http_info: (Models::CreatePlatformAdminRequest create_platform_admin_request, ?Options::CreatePlatformAdminOptions? options) -> ::ZitadelClient::ApiResult[Models::PlatformAdmin]
+      def create_platform_admin_with_streaming_response: (Models::CreatePlatformAdminRequest create_platform_admin_request, ?Options::CreatePlatformAdminOptions? options) -> ::ZitadelClient::ByteStream
+      def create_platform_admin_as_request: (Models::CreatePlatformAdminRequest create_platform_admin_request, ?Options::CreatePlatformAdminOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def create_platform_admin_call_description: (Models::CreatePlatformAdminRequest create_platform_admin_request, ?Options::CreatePlatformAdminOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      CREATE_PLATFORM_AUTH_ATTEMPT_METADATA: ::ZitadelClient::OperationMetadata
+      def create_platform_auth_attempt: (Models::CreateAuthAttemptRequest create_auth_attempt_request, ?Options::CreatePlatformAuthAttemptOptions? options) -> Models::AuthAttemptResponse
+      def create_platform_auth_attempt_with_http_info: (Models::CreateAuthAttemptRequest create_auth_attempt_request, ?Options::CreatePlatformAuthAttemptOptions? options) -> ::ZitadelClient::ApiResult[Models::AuthAttemptResponse]
+      def create_platform_auth_attempt_with_streaming_response: (Models::CreateAuthAttemptRequest create_auth_attempt_request, ?Options::CreatePlatformAuthAttemptOptions? options) -> ::ZitadelClient::ByteStream
+      def create_platform_auth_attempt_as_request: (Models::CreateAuthAttemptRequest create_auth_attempt_request, ?Options::CreatePlatformAuthAttemptOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def create_platform_auth_attempt_call_description: (Models::CreateAuthAttemptRequest create_auth_attempt_request, ?Options::CreatePlatformAuthAttemptOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      CREATE_PLATFORM_AUTH_ATTEMPT_CHALLENGE_METADATA: ::ZitadelClient::OperationMetadata
+      def create_platform_auth_attempt_challenge: (String attempt_id, Models::IssueChallengeRequest issue_challenge_request, ?Options::CreatePlatformAuthAttemptChallengeOptions? options) -> Models::ChallengeResponse
+      def create_platform_auth_attempt_challenge_with_http_info: (String attempt_id, Models::IssueChallengeRequest issue_challenge_request, ?Options::CreatePlatformAuthAttemptChallengeOptions? options) -> ::ZitadelClient::ApiResult[Models::ChallengeResponse]
+      def create_platform_auth_attempt_challenge_with_streaming_response: (String attempt_id, Models::IssueChallengeRequest issue_challenge_request, ?Options::CreatePlatformAuthAttemptChallengeOptions? options) -> ::ZitadelClient::ByteStream
+      def create_platform_auth_attempt_challenge_as_request: (String attempt_id, Models::IssueChallengeRequest issue_challenge_request, ?Options::CreatePlatformAuthAttemptChallengeOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def create_platform_auth_attempt_challenge_call_description: (String attempt_id, Models::IssueChallengeRequest issue_challenge_request, ?Options::CreatePlatformAuthAttemptChallengeOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      CREATE_PLATFORM_AUTH_ATTEMPT_HANDOFF_METADATA: ::ZitadelClient::OperationMetadata
+      def create_platform_auth_attempt_handoff: (String attempt_id, ?Options::CreatePlatformAuthAttemptHandoffOptions? options) -> Models::HandoffResponse
+      def create_platform_auth_attempt_handoff_with_http_info: (String attempt_id, ?Options::CreatePlatformAuthAttemptHandoffOptions? options) -> ::ZitadelClient::ApiResult[Models::HandoffResponse]
+      def create_platform_auth_attempt_handoff_with_streaming_response: (String attempt_id, ?Options::CreatePlatformAuthAttemptHandoffOptions? options) -> ::ZitadelClient::ByteStream
+      def create_platform_auth_attempt_handoff_as_request: (String attempt_id, ?Options::CreatePlatformAuthAttemptHandoffOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def create_platform_auth_attempt_handoff_call_description: (String attempt_id, ?Options::CreatePlatformAuthAttemptHandoffOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      CREATE_PLATFORM_DEPLOYMENT_METADATA: ::ZitadelClient::OperationMetadata
+      def create_platform_deployment: (Models::CreateDeploymentRequest create_deployment_request, ?Options::CreatePlatformDeploymentOptions? options) -> Models::Deployment
+      def create_platform_deployment_with_http_info: (Models::CreateDeploymentRequest create_deployment_request, ?Options::CreatePlatformDeploymentOptions? options) -> ::ZitadelClient::ApiResult[Models::Deployment]
+      def create_platform_deployment_with_streaming_response: (Models::CreateDeploymentRequest create_deployment_request, ?Options::CreatePlatformDeploymentOptions? options) -> ::ZitadelClient::ByteStream
+      def create_platform_deployment_as_request: (Models::CreateDeploymentRequest create_deployment_request, ?Options::CreatePlatformDeploymentOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def create_platform_deployment_call_description: (Models::CreateDeploymentRequest create_deployment_request, ?Options::CreatePlatformDeploymentOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      CREATE_PLATFORM_FLOW_METADATA: ::ZitadelClient::OperationMetadata
+      def create_platform_flow: (Models::CreateFlowRequest create_flow_request, ?Options::CreatePlatformFlowOptions? options) -> Models::FlowResponse
+      def create_platform_flow_with_http_info: (Models::CreateFlowRequest create_flow_request, ?Options::CreatePlatformFlowOptions? options) -> ::ZitadelClient::ApiResult[Models::FlowResponse]
+      def create_platform_flow_with_streaming_response: (Models::CreateFlowRequest create_flow_request, ?Options::CreatePlatformFlowOptions? options) -> ::ZitadelClient::ByteStream
+      def create_platform_flow_as_request: (Models::CreateFlowRequest create_flow_request, ?Options::CreatePlatformFlowOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def create_platform_flow_call_description: (Models::CreateFlowRequest create_flow_request, ?Options::CreatePlatformFlowOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      CREATE_PLATFORM_RELEASE_METADATA: ::ZitadelClient::OperationMetadata
+      def create_platform_release: (Models::CreateReleaseRequest create_release_request, ?Options::CreatePlatformReleaseOptions? options) -> Models::Release
+      def create_platform_release_with_http_info: (Models::CreateReleaseRequest create_release_request, ?Options::CreatePlatformReleaseOptions? options) -> ::ZitadelClient::ApiResult[Models::Release]
+      def create_platform_release_with_streaming_response: (Models::CreateReleaseRequest create_release_request, ?Options::CreatePlatformReleaseOptions? options) -> ::ZitadelClient::ByteStream
+      def create_platform_release_as_request: (Models::CreateReleaseRequest create_release_request, ?Options::CreatePlatformReleaseOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def create_platform_release_call_description: (Models::CreateReleaseRequest create_release_request, ?Options::CreatePlatformReleaseOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      DELETE_PLATFORM_ADMIN_METADATA: ::ZitadelClient::OperationMetadata
+      def delete_platform_admin: (String user_id, ?Options::DeletePlatformAdminOptions? options) -> void
+      def delete_platform_admin_with_http_info: (String user_id, ?Options::DeletePlatformAdminOptions? options) -> ::ZitadelClient::ApiResult[nil]
+      def delete_platform_admin_as_request: (String user_id, ?Options::DeletePlatformAdminOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def delete_platform_admin_call_description: (String user_id, ?Options::DeletePlatformAdminOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      DELETE_PLATFORM_VARIABLE_METADATA: ::ZitadelClient::OperationMetadata
+      def delete_platform_variable: (String variable_name, ?Options::DeletePlatformVariableOptions? options) -> void
+      def delete_platform_variable_with_http_info: (String variable_name, ?Options::DeletePlatformVariableOptions? options) -> ::ZitadelClient::ApiResult[nil]
+      def delete_platform_variable_as_request: (String variable_name, ?Options::DeletePlatformVariableOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def delete_platform_variable_call_description: (String variable_name, ?Options::DeletePlatformVariableOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      EVALUATE_PLATFORM_POLICY_METADATA: ::ZitadelClient::OperationMetadata
+      def evaluate_platform_policy: (Models::EvaluatePolicyRequest evaluate_policy_request, ?Options::EvaluatePlatformPolicyOptions? options) -> Models::EvaluatePolicyResponse
+      def evaluate_platform_policy_with_http_info: (Models::EvaluatePolicyRequest evaluate_policy_request, ?Options::EvaluatePlatformPolicyOptions? options) -> ::ZitadelClient::ApiResult[Models::EvaluatePolicyResponse]
+      def evaluate_platform_policy_with_streaming_response: (Models::EvaluatePolicyRequest evaluate_policy_request, ?Options::EvaluatePlatformPolicyOptions? options) -> ::ZitadelClient::ByteStream
+      def evaluate_platform_policy_as_request: (Models::EvaluatePolicyRequest evaluate_policy_request, ?Options::EvaluatePlatformPolicyOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def evaluate_platform_policy_call_description: (Models::EvaluatePolicyRequest evaluate_policy_request, ?Options::EvaluatePlatformPolicyOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      GET_PLATFORM_METADATA: ::ZitadelClient::OperationMetadata
+      def get_platform: (?Options::GetPlatformOptions? options) -> Models::ProjectDetailResponse
+      def get_platform_with_http_info: (?Options::GetPlatformOptions? options) -> ::ZitadelClient::ApiResult[Models::ProjectDetailResponse]
+      def get_platform_with_streaming_response: (?Options::GetPlatformOptions? options) -> ::ZitadelClient::ByteStream
+      def get_platform_as_request: (?Options::GetPlatformOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def get_platform_call_description: (?Options::GetPlatformOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      GET_PLATFORM_APPLICATION_METADATA: ::ZitadelClient::OperationMetadata
+      def get_platform_application: (String application_id, ?Options::GetPlatformApplicationOptions? options) -> Models::ApplicationResponse
+      def get_platform_application_with_http_info: (String application_id, ?Options::GetPlatformApplicationOptions? options) -> ::ZitadelClient::ApiResult[Models::ApplicationResponse]
+      def get_platform_application_with_streaming_response: (String application_id, ?Options::GetPlatformApplicationOptions? options) -> ::ZitadelClient::ByteStream
+      def get_platform_application_as_request: (String application_id, ?Options::GetPlatformApplicationOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def get_platform_application_call_description: (String application_id, ?Options::GetPlatformApplicationOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      GET_PLATFORM_APPLICATION_REVISION_METADATA: ::ZitadelClient::OperationMetadata
+      def get_platform_application_revision: (String revision_id, ?Options::GetPlatformApplicationRevisionOptions? options) -> Models::ApplicationResponse
+      def get_platform_application_revision_with_http_info: (String revision_id, ?Options::GetPlatformApplicationRevisionOptions? options) -> ::ZitadelClient::ApiResult[Models::ApplicationResponse]
+      def get_platform_application_revision_with_streaming_response: (String revision_id, ?Options::GetPlatformApplicationRevisionOptions? options) -> ::ZitadelClient::ByteStream
+      def get_platform_application_revision_as_request: (String revision_id, ?Options::GetPlatformApplicationRevisionOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def get_platform_application_revision_call_description: (String revision_id, ?Options::GetPlatformApplicationRevisionOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      GET_PLATFORM_AUTH_ATTEMPT_METADATA: ::ZitadelClient::OperationMetadata
+      def get_platform_auth_attempt: (String attempt_id, ?Options::GetPlatformAuthAttemptOptions? options) -> Models::AuthAttemptResponse
+      def get_platform_auth_attempt_with_http_info: (String attempt_id, ?Options::GetPlatformAuthAttemptOptions? options) -> ::ZitadelClient::ApiResult[Models::AuthAttemptResponse]
+      def get_platform_auth_attempt_with_streaming_response: (String attempt_id, ?Options::GetPlatformAuthAttemptOptions? options) -> ::ZitadelClient::ByteStream
+      def get_platform_auth_attempt_as_request: (String attempt_id, ?Options::GetPlatformAuthAttemptOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def get_platform_auth_attempt_call_description: (String attempt_id, ?Options::GetPlatformAuthAttemptOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      GET_PLATFORM_BRANDING_METADATA: ::ZitadelClient::OperationMetadata
+      def get_platform_branding: (String branding_id, ?Options::GetPlatformBrandingOptions? options) -> Models::BrandingRevisionResponse
+      def get_platform_branding_with_http_info: (String branding_id, ?Options::GetPlatformBrandingOptions? options) -> ::ZitadelClient::ApiResult[Models::BrandingRevisionResponse]
+      def get_platform_branding_with_streaming_response: (String branding_id, ?Options::GetPlatformBrandingOptions? options) -> ::ZitadelClient::ByteStream
+      def get_platform_branding_as_request: (String branding_id, ?Options::GetPlatformBrandingOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def get_platform_branding_call_description: (String branding_id, ?Options::GetPlatformBrandingOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      GET_PLATFORM_CONNECTION_METADATA: ::ZitadelClient::OperationMetadata
+      def get_platform_connection: (String connection_id, ?Options::GetPlatformConnectionOptions? options) -> Models::ConnectionResponse
+      def get_platform_connection_with_http_info: (String connection_id, ?Options::GetPlatformConnectionOptions? options) -> ::ZitadelClient::ApiResult[Models::ConnectionResponse]
+      def get_platform_connection_with_streaming_response: (String connection_id, ?Options::GetPlatformConnectionOptions? options) -> ::ZitadelClient::ByteStream
+      def get_platform_connection_as_request: (String connection_id, ?Options::GetPlatformConnectionOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def get_platform_connection_call_description: (String connection_id, ?Options::GetPlatformConnectionOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      GET_PLATFORM_CONNECTION_REVISION_METADATA: ::ZitadelClient::OperationMetadata
+      def get_platform_connection_revision: (String revision_id, ?Options::GetPlatformConnectionRevisionOptions? options) -> Models::ConnectionResponse
+      def get_platform_connection_revision_with_http_info: (String revision_id, ?Options::GetPlatformConnectionRevisionOptions? options) -> ::ZitadelClient::ApiResult[Models::ConnectionResponse]
+      def get_platform_connection_revision_with_streaming_response: (String revision_id, ?Options::GetPlatformConnectionRevisionOptions? options) -> ::ZitadelClient::ByteStream
+      def get_platform_connection_revision_as_request: (String revision_id, ?Options::GetPlatformConnectionRevisionOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def get_platform_connection_revision_call_description: (String revision_id, ?Options::GetPlatformConnectionRevisionOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      GET_PLATFORM_DELEGATION_METADATA: ::ZitadelClient::OperationMetadata
+      def get_platform_delegation: (String delegation_id, ?Options::GetPlatformDelegationOptions? options) -> Models::Delegation
+      def get_platform_delegation_with_http_info: (String delegation_id, ?Options::GetPlatformDelegationOptions? options) -> ::ZitadelClient::ApiResult[Models::Delegation]
+      def get_platform_delegation_with_streaming_response: (String delegation_id, ?Options::GetPlatformDelegationOptions? options) -> ::ZitadelClient::ByteStream
+      def get_platform_delegation_as_request: (String delegation_id, ?Options::GetPlatformDelegationOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def get_platform_delegation_call_description: (String delegation_id, ?Options::GetPlatformDelegationOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      GET_PLATFORM_DEPLOYMENT_METADATA: ::ZitadelClient::OperationMetadata
+      def get_platform_deployment: (String deployment_id, ?Options::GetPlatformDeploymentOptions? options) -> Models::Deployment
+      def get_platform_deployment_with_http_info: (String deployment_id, ?Options::GetPlatformDeploymentOptions? options) -> ::ZitadelClient::ApiResult[Models::Deployment]
+      def get_platform_deployment_with_streaming_response: (String deployment_id, ?Options::GetPlatformDeploymentOptions? options) -> ::ZitadelClient::ByteStream
+      def get_platform_deployment_as_request: (String deployment_id, ?Options::GetPlatformDeploymentOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def get_platform_deployment_call_description: (String deployment_id, ?Options::GetPlatformDeploymentOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      GET_PLATFORM_EVENT_METADATA: ::ZitadelClient::OperationMetadata
+      def get_platform_event: (String event_id, ?Options::GetPlatformEventOptions? options) -> Models::Event
+      def get_platform_event_with_http_info: (String event_id, ?Options::GetPlatformEventOptions? options) -> ::ZitadelClient::ApiResult[Models::Event]
+      def get_platform_event_with_streaming_response: (String event_id, ?Options::GetPlatformEventOptions? options) -> ::ZitadelClient::ByteStream
+      def get_platform_event_as_request: (String event_id, ?Options::GetPlatformEventOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def get_platform_event_call_description: (String event_id, ?Options::GetPlatformEventOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      GET_PLATFORM_FLOW_DEFINITION_METADATA: ::ZitadelClient::OperationMetadata
+      def get_platform_flow_definition: (String flow_definition_id, ?Options::GetPlatformFlowDefinitionOptions? options) -> Models::FlowDefinitionResponse
+      def get_platform_flow_definition_with_http_info: (String flow_definition_id, ?Options::GetPlatformFlowDefinitionOptions? options) -> ::ZitadelClient::ApiResult[Models::FlowDefinitionResponse]
+      def get_platform_flow_definition_with_streaming_response: (String flow_definition_id, ?Options::GetPlatformFlowDefinitionOptions? options) -> ::ZitadelClient::ByteStream
+      def get_platform_flow_definition_as_request: (String flow_definition_id, ?Options::GetPlatformFlowDefinitionOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def get_platform_flow_definition_call_description: (String flow_definition_id, ?Options::GetPlatformFlowDefinitionOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      GET_PLATFORM_FLOW_STEP_METADATA: ::ZitadelClient::OperationMetadata
+      def get_platform_flow_step: (String flow_id, ?Options::GetPlatformFlowStepOptions? options) -> Models::FlowResponse
+      def get_platform_flow_step_with_http_info: (String flow_id, ?Options::GetPlatformFlowStepOptions? options) -> ::ZitadelClient::ApiResult[Models::FlowResponse]
+      def get_platform_flow_step_with_streaming_response: (String flow_id, ?Options::GetPlatformFlowStepOptions? options) -> ::ZitadelClient::ByteStream
+      def get_platform_flow_step_as_request: (String flow_id, ?Options::GetPlatformFlowStepOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def get_platform_flow_step_call_description: (String flow_id, ?Options::GetPlatformFlowStepOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      GET_PLATFORM_O_AUTH_SETTINGS_METADATA: ::ZitadelClient::OperationMetadata
+      def get_platform_o_auth_settings: (String oauth_settings_id, ?Options::GetPlatformOAuthSettingsOptions? options) -> Models::OauthSettingsRevisionResponse
+      def get_platform_o_auth_settings_with_http_info: (String oauth_settings_id, ?Options::GetPlatformOAuthSettingsOptions? options) -> ::ZitadelClient::ApiResult[Models::OauthSettingsRevisionResponse]
+      def get_platform_o_auth_settings_with_streaming_response: (String oauth_settings_id, ?Options::GetPlatformOAuthSettingsOptions? options) -> ::ZitadelClient::ByteStream
+      def get_platform_o_auth_settings_as_request: (String oauth_settings_id, ?Options::GetPlatformOAuthSettingsOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def get_platform_o_auth_settings_call_description: (String oauth_settings_id, ?Options::GetPlatformOAuthSettingsOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      GET_PLATFORM_POLICY_METADATA: ::ZitadelClient::OperationMetadata
+      def get_platform_policy: (String policy_id, ?Options::GetPlatformPolicyOptions? options) -> Models::Policy
+      def get_platform_policy_with_http_info: (String policy_id, ?Options::GetPlatformPolicyOptions? options) -> ::ZitadelClient::ApiResult[Models::Policy]
+      def get_platform_policy_with_streaming_response: (String policy_id, ?Options::GetPlatformPolicyOptions? options) -> ::ZitadelClient::ByteStream
+      def get_platform_policy_as_request: (String policy_id, ?Options::GetPlatformPolicyOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def get_platform_policy_call_description: (String policy_id, ?Options::GetPlatformPolicyOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      GET_PLATFORM_POLICY_REVISION_METADATA: ::ZitadelClient::OperationMetadata
+      def get_platform_policy_revision: (String revision_id, ?Options::GetPlatformPolicyRevisionOptions? options) -> Models::Policy
+      def get_platform_policy_revision_with_http_info: (String revision_id, ?Options::GetPlatformPolicyRevisionOptions? options) -> ::ZitadelClient::ApiResult[Models::Policy]
+      def get_platform_policy_revision_with_streaming_response: (String revision_id, ?Options::GetPlatformPolicyRevisionOptions? options) -> ::ZitadelClient::ByteStream
+      def get_platform_policy_revision_as_request: (String revision_id, ?Options::GetPlatformPolicyRevisionOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def get_platform_policy_revision_call_description: (String revision_id, ?Options::GetPlatformPolicyRevisionOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      GET_PLATFORM_RELEASE_METADATA: ::ZitadelClient::OperationMetadata
+      def get_platform_release: (String release_id, ?Options::GetPlatformReleaseOptions? options) -> Models::Release
+      def get_platform_release_with_http_info: (String release_id, ?Options::GetPlatformReleaseOptions? options) -> ::ZitadelClient::ApiResult[Models::Release]
+      def get_platform_release_with_streaming_response: (String release_id, ?Options::GetPlatformReleaseOptions? options) -> ::ZitadelClient::ByteStream
+      def get_platform_release_as_request: (String release_id, ?Options::GetPlatformReleaseOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def get_platform_release_call_description: (String release_id, ?Options::GetPlatformReleaseOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      GET_PLATFORM_SCHEMA_METADATA: ::ZitadelClient::OperationMetadata
+      def get_platform_schema: (String schema_id, ?Options::GetPlatformSchemaOptions? options) -> Models::Schema
+      def get_platform_schema_with_http_info: (String schema_id, ?Options::GetPlatformSchemaOptions? options) -> ::ZitadelClient::ApiResult[Models::Schema]
+      def get_platform_schema_with_streaming_response: (String schema_id, ?Options::GetPlatformSchemaOptions? options) -> ::ZitadelClient::ByteStream
+      def get_platform_schema_as_request: (String schema_id, ?Options::GetPlatformSchemaOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def get_platform_schema_call_description: (String schema_id, ?Options::GetPlatformSchemaOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      GET_PLATFORM_VARIABLE_METADATA: ::ZitadelClient::OperationMetadata
+      def get_platform_variable: (String variable_name, ?Options::GetPlatformVariableOptions? options) -> Models::VariableByKind
+      def get_platform_variable_with_http_info: (String variable_name, ?Options::GetPlatformVariableOptions? options) -> ::ZitadelClient::ApiResult[Models::VariableByKind]
+      def get_platform_variable_with_streaming_response: (String variable_name, ?Options::GetPlatformVariableOptions? options) -> ::ZitadelClient::ByteStream
+      def get_platform_variable_as_request: (String variable_name, ?Options::GetPlatformVariableOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def get_platform_variable_call_description: (String variable_name, ?Options::GetPlatformVariableOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      LIST_PLATFORM_ADMINS_METADATA: ::ZitadelClient::OperationMetadata
+      def list_platform_admins: (?Options::ListPlatformAdminsOptions? options) -> Models::ListPlatformAdminsResponse
+      def list_platform_admins_with_http_info: (?Options::ListPlatformAdminsOptions? options) -> ::ZitadelClient::ApiResult[Models::ListPlatformAdminsResponse]
+      def list_platform_admins_with_streaming_response: (?Options::ListPlatformAdminsOptions? options) -> ::ZitadelClient::ByteStream
+      def list_platform_admins_as_request: (?Options::ListPlatformAdminsOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def list_platform_admins_call_description: (?Options::ListPlatformAdminsOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      LIST_PLATFORM_BRANDING_METADATA: ::ZitadelClient::OperationMetadata
+      def list_platform_branding: (?Options::ListPlatformBrandingOptions? options) -> Models::ListBrandingResponse
+      def list_platform_branding_with_http_info: (?Options::ListPlatformBrandingOptions? options) -> ::ZitadelClient::ApiResult[Models::ListBrandingResponse]
+      def list_platform_branding_with_streaming_response: (?Options::ListPlatformBrandingOptions? options) -> ::ZitadelClient::ByteStream
+      def list_platform_branding_as_request: (?Options::ListPlatformBrandingOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def list_platform_branding_call_description: (?Options::ListPlatformBrandingOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      def list_platform_branding_pages: (?Options::ListPlatformBrandingOptions? options) -> ::ZitadelClient::Paginator[Models::BrandingRevisionSummary, String]
+      LIST_PLATFORM_CONNECTION_REVISIONS_METADATA: ::ZitadelClient::OperationMetadata
+      def list_platform_connection_revisions: (String connection_id, ?Options::ListPlatformConnectionRevisionsOptions? options) -> Models::ListConnectionRevisionsResponse
+      def list_platform_connection_revisions_with_http_info: (String connection_id, ?Options::ListPlatformConnectionRevisionsOptions? options) -> ::ZitadelClient::ApiResult[Models::ListConnectionRevisionsResponse]
+      def list_platform_connection_revisions_with_streaming_response: (String connection_id, ?Options::ListPlatformConnectionRevisionsOptions? options) -> ::ZitadelClient::ByteStream
+      def list_platform_connection_revisions_as_request: (String connection_id, ?Options::ListPlatformConnectionRevisionsOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def list_platform_connection_revisions_call_description: (String connection_id, ?Options::ListPlatformConnectionRevisionsOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      def list_platform_connection_revisions_pages: (String connection_id, ?Options::ListPlatformConnectionRevisionsOptions? options) -> ::ZitadelClient::Paginator[Models::ConnectionResponse, String]
+      LIST_PLATFORM_DEPLOYMENT_VARIABLES_METADATA: ::ZitadelClient::OperationMetadata
+      def list_platform_deployment_variables: (String deployment_id, ?Options::ListPlatformDeploymentVariablesOptions? options) -> Hash[String, Models::Variable]
+      def list_platform_deployment_variables_with_http_info: (String deployment_id, ?Options::ListPlatformDeploymentVariablesOptions? options) -> ::ZitadelClient::ApiResult[Hash[String, Models::Variable]]
+      def list_platform_deployment_variables_with_streaming_response: (String deployment_id, ?Options::ListPlatformDeploymentVariablesOptions? options) -> ::ZitadelClient::ByteStream
+      def list_platform_deployment_variables_as_request: (String deployment_id, ?Options::ListPlatformDeploymentVariablesOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def list_platform_deployment_variables_call_description: (String deployment_id, ?Options::ListPlatformDeploymentVariablesOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      LIST_PLATFORM_DEPLOYMENTS_METADATA: ::ZitadelClient::OperationMetadata
+      def list_platform_deployments: (?Options::ListPlatformDeploymentsOptions? options) -> Models::ListDeploymentsResponse
+      def list_platform_deployments_with_http_info: (?Options::ListPlatformDeploymentsOptions? options) -> ::ZitadelClient::ApiResult[Models::ListDeploymentsResponse]
+      def list_platform_deployments_with_streaming_response: (?Options::ListPlatformDeploymentsOptions? options) -> ::ZitadelClient::ByteStream
+      def list_platform_deployments_as_request: (?Options::ListPlatformDeploymentsOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def list_platform_deployments_call_description: (?Options::ListPlatformDeploymentsOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      def list_platform_deployments_pages: (?Options::ListPlatformDeploymentsOptions? options) -> ::ZitadelClient::Paginator[Models::Deployment, String]
+      LIST_PLATFORM_EVENTS_METADATA: ::ZitadelClient::OperationMetadata
+      def list_platform_events: (?Options::ListPlatformEventsOptions? options) -> Models::ListEventsResponse
+      def list_platform_events_with_http_info: (?Options::ListPlatformEventsOptions? options) -> ::ZitadelClient::ApiResult[Models::ListEventsResponse]
+      def list_platform_events_with_streaming_response: (?Options::ListPlatformEventsOptions? options) -> ::ZitadelClient::ByteStream
+      def list_platform_events_as_request: (?Options::ListPlatformEventsOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def list_platform_events_call_description: (?Options::ListPlatformEventsOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      def list_platform_events_pages: (?Options::ListPlatformEventsOptions? options) -> ::ZitadelClient::Paginator[Models::Event, String]
+      LIST_PLATFORM_FLOW_DEFINITIONS_METADATA: ::ZitadelClient::OperationMetadata
+      def list_platform_flow_definitions: (?Options::ListPlatformFlowDefinitionsOptions? options) -> Models::FlowDefinitionListResponse
+      def list_platform_flow_definitions_with_http_info: (?Options::ListPlatformFlowDefinitionsOptions? options) -> ::ZitadelClient::ApiResult[Models::FlowDefinitionListResponse]
+      def list_platform_flow_definitions_with_streaming_response: (?Options::ListPlatformFlowDefinitionsOptions? options) -> ::ZitadelClient::ByteStream
+      def list_platform_flow_definitions_as_request: (?Options::ListPlatformFlowDefinitionsOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def list_platform_flow_definitions_call_description: (?Options::ListPlatformFlowDefinitionsOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      def list_platform_flow_definitions_pages: (?Options::ListPlatformFlowDefinitionsOptions? options) -> ::ZitadelClient::Paginator[Models::FlowDefinitionResponse, String]
+      LIST_PLATFORM_POLICIES_METADATA: ::ZitadelClient::OperationMetadata
+      def list_platform_policies: (?Options::ListPlatformPoliciesOptions? options) -> Models::ListPoliciesResponse
+      def list_platform_policies_with_http_info: (?Options::ListPlatformPoliciesOptions? options) -> ::ZitadelClient::ApiResult[Models::ListPoliciesResponse]
+      def list_platform_policies_with_streaming_response: (?Options::ListPlatformPoliciesOptions? options) -> ::ZitadelClient::ByteStream
+      def list_platform_policies_as_request: (?Options::ListPlatformPoliciesOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def list_platform_policies_call_description: (?Options::ListPlatformPoliciesOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      def list_platform_policies_pages: (?Options::ListPlatformPoliciesOptions? options) -> ::ZitadelClient::Paginator[Models::Policy, String]
+      LIST_PLATFORM_POLICY_REVISIONS_METADATA: ::ZitadelClient::OperationMetadata
+      def list_platform_policy_revisions: (String policy_id, ?Options::ListPlatformPolicyRevisionsOptions? options) -> Models::ListPolicyRevisionsResponse
+      def list_platform_policy_revisions_with_http_info: (String policy_id, ?Options::ListPlatformPolicyRevisionsOptions? options) -> ::ZitadelClient::ApiResult[Models::ListPolicyRevisionsResponse]
+      def list_platform_policy_revisions_with_streaming_response: (String policy_id, ?Options::ListPlatformPolicyRevisionsOptions? options) -> ::ZitadelClient::ByteStream
+      def list_platform_policy_revisions_as_request: (String policy_id, ?Options::ListPlatformPolicyRevisionsOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def list_platform_policy_revisions_call_description: (String policy_id, ?Options::ListPlatformPolicyRevisionsOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      def list_platform_policy_revisions_pages: (String policy_id, ?Options::ListPlatformPolicyRevisionsOptions? options) -> ::ZitadelClient::Paginator[Models::Policy, String]
+      LIST_PLATFORM_PREVIEWS_METADATA: ::ZitadelClient::OperationMetadata
+      def list_platform_previews: (?Options::ListPlatformPreviewsOptions? options) -> Models::ListPreviewsResponse
+      def list_platform_previews_with_http_info: (?Options::ListPlatformPreviewsOptions? options) -> ::ZitadelClient::ApiResult[Models::ListPreviewsResponse]
+      def list_platform_previews_with_streaming_response: (?Options::ListPlatformPreviewsOptions? options) -> ::ZitadelClient::ByteStream
+      def list_platform_previews_as_request: (?Options::ListPlatformPreviewsOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def list_platform_previews_call_description: (?Options::ListPlatformPreviewsOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      def list_platform_previews_pages: (?Options::ListPlatformPreviewsOptions? options) -> ::ZitadelClient::Paginator[Models::Preview, String]
+      LIST_PLATFORM_RELEASES_METADATA: ::ZitadelClient::OperationMetadata
+      def list_platform_releases: (?Options::ListPlatformReleasesOptions? options) -> Models::ListReleasesResponse
+      def list_platform_releases_with_http_info: (?Options::ListPlatformReleasesOptions? options) -> ::ZitadelClient::ApiResult[Models::ListReleasesResponse]
+      def list_platform_releases_with_streaming_response: (?Options::ListPlatformReleasesOptions? options) -> ::ZitadelClient::ByteStream
+      def list_platform_releases_as_request: (?Options::ListPlatformReleasesOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def list_platform_releases_call_description: (?Options::ListPlatformReleasesOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      def list_platform_releases_pages: (?Options::ListPlatformReleasesOptions? options) -> ::ZitadelClient::Paginator[Models::ReleaseSummary, String]
+      LIST_PLATFORM_SCHEMAS_METADATA: ::ZitadelClient::OperationMetadata
+      def list_platform_schemas: (?Options::ListPlatformSchemasOptions? options) -> Models::ListSchemasResponse
+      def list_platform_schemas_with_http_info: (?Options::ListPlatformSchemasOptions? options) -> ::ZitadelClient::ApiResult[Models::ListSchemasResponse]
+      def list_platform_schemas_with_streaming_response: (?Options::ListPlatformSchemasOptions? options) -> ::ZitadelClient::ByteStream
+      def list_platform_schemas_as_request: (?Options::ListPlatformSchemasOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def list_platform_schemas_call_description: (?Options::ListPlatformSchemasOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      def list_platform_schemas_pages: (?Options::ListPlatformSchemasOptions? options) -> ::ZitadelClient::Paginator[Models::Schema, String]
+      LIST_PLATFORM_VARIABLES_METADATA: ::ZitadelClient::OperationMetadata
+      def list_platform_variables: (?Options::ListPlatformVariablesOptions? options) -> Hash[String, Models::VariableByKind]
+      def list_platform_variables_with_http_info: (?Options::ListPlatformVariablesOptions? options) -> ::ZitadelClient::ApiResult[Hash[String, Models::VariableByKind]]
+      def list_platform_variables_with_streaming_response: (?Options::ListPlatformVariablesOptions? options) -> ::ZitadelClient::ByteStream
+      def list_platform_variables_as_request: (?Options::ListPlatformVariablesOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def list_platform_variables_call_description: (?Options::ListPlatformVariablesOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      PUBLISH_PLATFORM_APPLICATION_METADATA: ::ZitadelClient::OperationMetadata
+      def publish_platform_application: (Models::CreateApplicationRequest create_application_request, ?Options::PublishPlatformApplicationOptions? options) -> Models::CreateApplicationResponse
+      def publish_platform_application_with_http_info: (Models::CreateApplicationRequest create_application_request, ?Options::PublishPlatformApplicationOptions? options) -> ::ZitadelClient::ApiResult[Models::CreateApplicationResponse]
+      def publish_platform_application_with_streaming_response: (Models::CreateApplicationRequest create_application_request, ?Options::PublishPlatformApplicationOptions? options) -> ::ZitadelClient::ByteStream
+      def publish_platform_application_as_request: (Models::CreateApplicationRequest create_application_request, ?Options::PublishPlatformApplicationOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def publish_platform_application_call_description: (Models::CreateApplicationRequest create_application_request, ?Options::PublishPlatformApplicationOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      PUBLISH_PLATFORM_BRANDING_METADATA: ::ZitadelClient::OperationMetadata
+      def publish_platform_branding: (Models::Branding branding, ?Options::PublishPlatformBrandingOptions? options) -> Models::BrandingRevisionResponse
+      def publish_platform_branding_with_http_info: (Models::Branding branding, ?Options::PublishPlatformBrandingOptions? options) -> ::ZitadelClient::ApiResult[Models::BrandingRevisionResponse]
+      def publish_platform_branding_with_streaming_response: (Models::Branding branding, ?Options::PublishPlatformBrandingOptions? options) -> ::ZitadelClient::ByteStream
+      def publish_platform_branding_as_request: (Models::Branding branding, ?Options::PublishPlatformBrandingOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def publish_platform_branding_call_description: (Models::Branding branding, ?Options::PublishPlatformBrandingOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      PUBLISH_PLATFORM_CONNECTION_METADATA: ::ZitadelClient::OperationMetadata
+      def publish_platform_connection: (Models::PublishConnectionRequest publish_connection_request, ?Options::PublishPlatformConnectionOptions? options) -> Models::ConnectionResponse
+      def publish_platform_connection_with_http_info: (Models::PublishConnectionRequest publish_connection_request, ?Options::PublishPlatformConnectionOptions? options) -> ::ZitadelClient::ApiResult[Models::ConnectionResponse]
+      def publish_platform_connection_with_streaming_response: (Models::PublishConnectionRequest publish_connection_request, ?Options::PublishPlatformConnectionOptions? options) -> ::ZitadelClient::ByteStream
+      def publish_platform_connection_as_request: (Models::PublishConnectionRequest publish_connection_request, ?Options::PublishPlatformConnectionOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def publish_platform_connection_call_description: (Models::PublishConnectionRequest publish_connection_request, ?Options::PublishPlatformConnectionOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      PUBLISH_PLATFORM_FLOW_DEFINITION_METADATA: ::ZitadelClient::OperationMetadata
+      def publish_platform_flow_definition: (Models::CreateFlowDefinitionRequest create_flow_definition_request, ?Options::PublishPlatformFlowDefinitionOptions? options) -> Models::FlowDefinitionResponse
+      def publish_platform_flow_definition_with_http_info: (Models::CreateFlowDefinitionRequest create_flow_definition_request, ?Options::PublishPlatformFlowDefinitionOptions? options) -> ::ZitadelClient::ApiResult[Models::FlowDefinitionResponse]
+      def publish_platform_flow_definition_with_streaming_response: (Models::CreateFlowDefinitionRequest create_flow_definition_request, ?Options::PublishPlatformFlowDefinitionOptions? options) -> ::ZitadelClient::ByteStream
+      def publish_platform_flow_definition_as_request: (Models::CreateFlowDefinitionRequest create_flow_definition_request, ?Options::PublishPlatformFlowDefinitionOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def publish_platform_flow_definition_call_description: (Models::CreateFlowDefinitionRequest create_flow_definition_request, ?Options::PublishPlatformFlowDefinitionOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      PUBLISH_PLATFORM_POLICY_METADATA: ::ZitadelClient::OperationMetadata
+      def publish_platform_policy: (Models::PublishPolicyRequest publish_policy_request, ?Options::PublishPlatformPolicyOptions? options) -> Models::Policy
+      def publish_platform_policy_with_http_info: (Models::PublishPolicyRequest publish_policy_request, ?Options::PublishPlatformPolicyOptions? options) -> ::ZitadelClient::ApiResult[Models::Policy]
+      def publish_platform_policy_with_streaming_response: (Models::PublishPolicyRequest publish_policy_request, ?Options::PublishPlatformPolicyOptions? options) -> ::ZitadelClient::ByteStream
+      def publish_platform_policy_as_request: (Models::PublishPolicyRequest publish_policy_request, ?Options::PublishPlatformPolicyOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def publish_platform_policy_call_description: (Models::PublishPolicyRequest publish_policy_request, ?Options::PublishPlatformPolicyOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      PUBLISH_PLATFORM_SCHEMA_METADATA: ::ZitadelClient::OperationMetadata
+      def publish_platform_schema: (Models::PublishSchemaRequest publish_schema_request, ?Options::PublishPlatformSchemaOptions? options) -> Models::Schema
+      def publish_platform_schema_with_http_info: (Models::PublishSchemaRequest publish_schema_request, ?Options::PublishPlatformSchemaOptions? options) -> ::ZitadelClient::ApiResult[Models::Schema]
+      def publish_platform_schema_with_streaming_response: (Models::PublishSchemaRequest publish_schema_request, ?Options::PublishPlatformSchemaOptions? options) -> ::ZitadelClient::ByteStream
+      def publish_platform_schema_as_request: (Models::PublishSchemaRequest publish_schema_request, ?Options::PublishPlatformSchemaOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def publish_platform_schema_call_description: (Models::PublishSchemaRequest publish_schema_request, ?Options::PublishPlatformSchemaOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      QUERY_PLATFORM_APPLICATIONS_METADATA: ::ZitadelClient::OperationMetadata
+      def query_platform_applications: (Models::QueryApplicationsRequest query_applications_request, ?Options::QueryPlatformApplicationsOptions? options) -> Models::QueryApplicationsResponse
+      def query_platform_applications_with_http_info: (Models::QueryApplicationsRequest query_applications_request, ?Options::QueryPlatformApplicationsOptions? options) -> ::ZitadelClient::ApiResult[Models::QueryApplicationsResponse]
+      def query_platform_applications_with_streaming_response: (Models::QueryApplicationsRequest query_applications_request, ?Options::QueryPlatformApplicationsOptions? options) -> ::ZitadelClient::ByteStream
+      def query_platform_applications_as_request: (Models::QueryApplicationsRequest query_applications_request, ?Options::QueryPlatformApplicationsOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def query_platform_applications_call_description: (Models::QueryApplicationsRequest query_applications_request, ?Options::QueryPlatformApplicationsOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      QUERY_PLATFORM_CONNECTIONS_METADATA: ::ZitadelClient::OperationMetadata
+      def query_platform_connections: (Models::QueryConnectionsRequest query_connections_request, ?Options::QueryPlatformConnectionsOptions? options) -> Models::QueryConnectionsResponse
+      def query_platform_connections_with_http_info: (Models::QueryConnectionsRequest query_connections_request, ?Options::QueryPlatformConnectionsOptions? options) -> ::ZitadelClient::ApiResult[Models::QueryConnectionsResponse]
+      def query_platform_connections_with_streaming_response: (Models::QueryConnectionsRequest query_connections_request, ?Options::QueryPlatformConnectionsOptions? options) -> ::ZitadelClient::ByteStream
+      def query_platform_connections_as_request: (Models::QueryConnectionsRequest query_connections_request, ?Options::QueryPlatformConnectionsOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def query_platform_connections_call_description: (Models::QueryConnectionsRequest query_connections_request, ?Options::QueryPlatformConnectionsOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      QUERY_PLATFORM_DELEGATIONS_METADATA: ::ZitadelClient::OperationMetadata
+      def query_platform_delegations: (Models::QueryDelegationsRequest query_delegations_request, ?Options::QueryPlatformDelegationsOptions? options) -> Models::QueryDelegationsResponse
+      def query_platform_delegations_with_http_info: (Models::QueryDelegationsRequest query_delegations_request, ?Options::QueryPlatformDelegationsOptions? options) -> ::ZitadelClient::ApiResult[Models::QueryDelegationsResponse]
+      def query_platform_delegations_with_streaming_response: (Models::QueryDelegationsRequest query_delegations_request, ?Options::QueryPlatformDelegationsOptions? options) -> ::ZitadelClient::ByteStream
+      def query_platform_delegations_as_request: (Models::QueryDelegationsRequest query_delegations_request, ?Options::QueryPlatformDelegationsOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def query_platform_delegations_call_description: (Models::QueryDelegationsRequest query_delegations_request, ?Options::QueryPlatformDelegationsOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      REMOVE_PLATFORM_ORIGIN_METADATA: ::ZitadelClient::OperationMetadata
+      def remove_platform_origin: (Models::RemoveProjectOriginRequest remove_project_origin_request, ?Options::RemovePlatformOriginOptions? options) -> void
+      def remove_platform_origin_with_http_info: (Models::RemoveProjectOriginRequest remove_project_origin_request, ?Options::RemovePlatformOriginOptions? options) -> ::ZitadelClient::ApiResult[nil]
+      def remove_platform_origin_as_request: (Models::RemoveProjectOriginRequest remove_project_origin_request, ?Options::RemovePlatformOriginOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def remove_platform_origin_call_description: (Models::RemoveProjectOriginRequest remove_project_origin_request, ?Options::RemovePlatformOriginOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      REMOVE_PLATFORM_PREVIEW_METADATA: ::ZitadelClient::OperationMetadata
+      def remove_platform_preview: (Models::RemovePreviewRequest remove_preview_request, ?Options::RemovePlatformPreviewOptions? options) -> void
+      def remove_platform_preview_with_http_info: (Models::RemovePreviewRequest remove_preview_request, ?Options::RemovePlatformPreviewOptions? options) -> ::ZitadelClient::ApiResult[nil]
+      def remove_platform_preview_as_request: (Models::RemovePreviewRequest remove_preview_request, ?Options::RemovePlatformPreviewOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def remove_platform_preview_call_description: (Models::RemovePreviewRequest remove_preview_request, ?Options::RemovePlatformPreviewOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      REVOKE_PLATFORM_DELEGATION_METADATA: ::ZitadelClient::OperationMetadata
+      def revoke_platform_delegation: (String delegation_id, ?Options::RevokePlatformDelegationOptions? options) -> Models::Delegation
+      def revoke_platform_delegation_with_http_info: (String delegation_id, ?Options::RevokePlatformDelegationOptions? options) -> ::ZitadelClient::ApiResult[Models::Delegation]
+      def revoke_platform_delegation_with_streaming_response: (String delegation_id, ?Options::RevokePlatformDelegationOptions? options) -> ::ZitadelClient::ByteStream
+      def revoke_platform_delegation_as_request: (String delegation_id, ?Options::RevokePlatformDelegationOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def revoke_platform_delegation_call_description: (String delegation_id, ?Options::RevokePlatformDelegationOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      REVOKE_PLATFORM_RELEASE_METADATA: ::ZitadelClient::OperationMetadata
+      def revoke_platform_release: (String release_id, ?Options::RevokePlatformReleaseOptions? options) -> Models::Release
+      def revoke_platform_release_with_http_info: (String release_id, ?Options::RevokePlatformReleaseOptions? options) -> ::ZitadelClient::ApiResult[Models::Release]
+      def revoke_platform_release_with_streaming_response: (String release_id, ?Options::RevokePlatformReleaseOptions? options) -> ::ZitadelClient::ByteStream
+      def revoke_platform_release_as_request: (String release_id, ?Options::RevokePlatformReleaseOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def revoke_platform_release_call_description: (String release_id, ?Options::RevokePlatformReleaseOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      ROLLBACK_PLATFORM_DEPLOYMENT_METADATA: ::ZitadelClient::OperationMetadata
+      def rollback_platform_deployment: (String deployment_id, Models::RollbackDeploymentRequest? rollback_deployment_request, ?Options::RollbackPlatformDeploymentOptions? options) -> Models::Deployment
+      def rollback_platform_deployment_with_http_info: (String deployment_id, Models::RollbackDeploymentRequest? rollback_deployment_request, ?Options::RollbackPlatformDeploymentOptions? options) -> ::ZitadelClient::ApiResult[Models::Deployment]
+      def rollback_platform_deployment_with_streaming_response: (String deployment_id, Models::RollbackDeploymentRequest? rollback_deployment_request, ?Options::RollbackPlatformDeploymentOptions? options) -> ::ZitadelClient::ByteStream
+      def rollback_platform_deployment_as_request: (String deployment_id, Models::RollbackDeploymentRequest? rollback_deployment_request, ?Options::RollbackPlatformDeploymentOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def rollback_platform_deployment_call_description: (String deployment_id, Models::RollbackDeploymentRequest? rollback_deployment_request, ?Options::RollbackPlatformDeploymentOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      ROTATE_PLATFORM_APPLICATION_CLIENT_SECRET_METADATA: ::ZitadelClient::OperationMetadata
+      def rotate_platform_application_client_secret: (String application_id, Models::RotateClientSecretRequest rotate_client_secret_request, ?Options::RotatePlatformApplicationClientSecretOptions? options) -> Models::RotateClientSecretResponse
+      def rotate_platform_application_client_secret_with_http_info: (String application_id, Models::RotateClientSecretRequest rotate_client_secret_request, ?Options::RotatePlatformApplicationClientSecretOptions? options) -> ::ZitadelClient::ApiResult[Models::RotateClientSecretResponse]
+      def rotate_platform_application_client_secret_with_streaming_response: (String application_id, Models::RotateClientSecretRequest rotate_client_secret_request, ?Options::RotatePlatformApplicationClientSecretOptions? options) -> ::ZitadelClient::ByteStream
+      def rotate_platform_application_client_secret_as_request: (String application_id, Models::RotateClientSecretRequest rotate_client_secret_request, ?Options::RotatePlatformApplicationClientSecretOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def rotate_platform_application_client_secret_call_description: (String application_id, Models::RotateClientSecretRequest rotate_client_secret_request, ?Options::RotatePlatformApplicationClientSecretOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      SET_PLATFORM_VARIABLES_METADATA: ::ZitadelClient::OperationMetadata
+      def set_platform_variables: (Hash[String, Models::VariableInput] request_body_param, ?Options::SetPlatformVariablesOptions? options) -> Hash[String, Models::VariableByKind]
+      def set_platform_variables_with_http_info: (Hash[String, Models::VariableInput] request_body_param, ?Options::SetPlatformVariablesOptions? options) -> ::ZitadelClient::ApiResult[Hash[String, Models::VariableByKind]]
+      def set_platform_variables_with_streaming_response: (Hash[String, Models::VariableInput] request_body_param, ?Options::SetPlatformVariablesOptions? options) -> ::ZitadelClient::ByteStream
+      def set_platform_variables_as_request: (Hash[String, Models::VariableInput] request_body_param, ?Options::SetPlatformVariablesOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def set_platform_variables_call_description: (Hash[String, Models::VariableInput] request_body_param, ?Options::SetPlatformVariablesOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      SUBMIT_PLATFORM_FLOW_STEP_METADATA: ::ZitadelClient::OperationMetadata
+      def submit_platform_flow_step: (String flow_id, Models::FlowSubmitRequest flow_submit_request, ?Options::SubmitPlatformFlowStepOptions? options) -> Models::FlowResponse
+      def submit_platform_flow_step_with_http_info: (String flow_id, Models::FlowSubmitRequest flow_submit_request, ?Options::SubmitPlatformFlowStepOptions? options) -> ::ZitadelClient::ApiResult[Models::FlowResponse]
+      def submit_platform_flow_step_with_streaming_response: (String flow_id, Models::FlowSubmitRequest flow_submit_request, ?Options::SubmitPlatformFlowStepOptions? options) -> ::ZitadelClient::ByteStream
+      def submit_platform_flow_step_as_request: (String flow_id, Models::FlowSubmitRequest flow_submit_request, ?Options::SubmitPlatformFlowStepOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def submit_platform_flow_step_call_description: (String flow_id, Models::FlowSubmitRequest flow_submit_request, ?Options::SubmitPlatformFlowStepOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      UPDATE_PLATFORM_METADATA: ::ZitadelClient::OperationMetadata
+      def update_platform: (Models::PatchProjectRequest patch_project_request, ?Options::UpdatePlatformOptions? options) -> Models::ProjectDetailResponse
+      def update_platform_with_http_info: (Models::PatchProjectRequest patch_project_request, ?Options::UpdatePlatformOptions? options) -> ::ZitadelClient::ApiResult[Models::ProjectDetailResponse]
+      def update_platform_with_streaming_response: (Models::PatchProjectRequest patch_project_request, ?Options::UpdatePlatformOptions? options) -> ::ZitadelClient::ByteStream
+      def update_platform_as_request: (Models::PatchProjectRequest patch_project_request, ?Options::UpdatePlatformOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def update_platform_call_description: (Models::PatchProjectRequest patch_project_request, ?Options::UpdatePlatformOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      VERIFY_PLATFORM_AUTH_ATTEMPT_CHALLENGE_METADATA: ::ZitadelClient::OperationMetadata
+      def verify_platform_auth_attempt_challenge: (String attempt_id, String challenge_id, Models::VerifyChallengeRequest verify_challenge_request, ?Options::VerifyPlatformAuthAttemptChallengeOptions? options) -> Models::AuthAttemptResponse
+      def verify_platform_auth_attempt_challenge_with_http_info: (String attempt_id, String challenge_id, Models::VerifyChallengeRequest verify_challenge_request, ?Options::VerifyPlatformAuthAttemptChallengeOptions? options) -> ::ZitadelClient::ApiResult[Models::AuthAttemptResponse]
+      def verify_platform_auth_attempt_challenge_with_streaming_response: (String attempt_id, String challenge_id, Models::VerifyChallengeRequest verify_challenge_request, ?Options::VerifyPlatformAuthAttemptChallengeOptions? options) -> ::ZitadelClient::ByteStream
+      def verify_platform_auth_attempt_challenge_as_request: (String attempt_id, String challenge_id, Models::VerifyChallengeRequest verify_challenge_request, ?Options::VerifyPlatformAuthAttemptChallengeOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def verify_platform_auth_attempt_challenge_call_description: (String attempt_id, String challenge_id, Models::VerifyChallengeRequest verify_challenge_request, ?Options::VerifyPlatformAuthAttemptChallengeOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+    end
+  end
+end

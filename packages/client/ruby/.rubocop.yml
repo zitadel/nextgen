@@ -1,0 +1,142 @@
+# Declared here rather than passed on each command line so every rubocop
+# invocation -- the spec, the Makefile, an editor -- sees the same cops.
+plugins:
+  - rubocop-minitest
+  - rubocop-rake
+
+AllCops:
+  TargetRubyVersion: 4.0
+  NewCops: enable
+  SuggestExtensions: false
+
+# The cops below are the only ones turned off. No generated file carries a
+# `# rubocop:disable` of any kind, so every other cop runs over lib/
+# and a new violation fails the build. Each entry names one cop and says why
+# the generated shape cannot satisfy it; anything a generation-time
+# `rubocop -A` pass can correct is corrected there instead of being listed.
+
+# The twelve SDKs share their doc prose and their method bodies line for line,
+# so a Ruby-only re-wrap would make this one SDK read differently from the
+# other eleven.
+Layout/LineLength:
+  Enabled: false
+# Same reason: the call chains are laid out to match the other eleven SDKs,
+# not to Ruby's preferred continuation indent.
+Layout/MultilineMethodCallIndentation:
+  Enabled: false
+
+# The Metrics cops all measure the size of a method, class or block. A
+# generated operation carries the whole request pipeline -- parameter
+# validation, query and header assembly, body serialization, response
+# dispatch -- in one method because every other SDK generates it as one
+# method, and a model carries one accessor pair per property in the spec. The
+# size is a property of the spec being generated, not a defect in the
+# template.
+Metrics/AbcSize:
+  Enabled: false
+Metrics/BlockLength:
+  Enabled: false
+Metrics/BlockNesting:
+  Enabled: false
+Metrics/ClassLength:
+  Enabled: false
+Metrics/CyclomaticComplexity:
+  Enabled: false
+Metrics/MethodLength:
+  Enabled: false
+# The constraint validator holds one check per model that declares a
+# validation keyword, so its length is likewise a property of the spec.
+Metrics/ModuleLength:
+  Enabled: false
+Metrics/ParameterLists:
+  Enabled: false
+Metrics/PerceivedComplexity:
+  Enabled: false
+
+# One behaviour is often worth several assertions -- that a failure carries
+# the right type, status and cause is one fact checked three ways -- and the
+# same test is written the same way in all twelve SDKs. Inserting a blank line
+# before every assertion would make the Ruby suite the only one shaped that
+# way.
+# Reports nothing against the generated tests, which are spec-style `it` blocks
+# it cannot see into -- but a real client's hand-written suite uses `def test_x`,
+# where one behaviour is legitimately checked by several assertions (that a
+# failure carries the right type, status and cause is one fact, three asserts).
+# Removing this because the golden shows zero offences breaks those six clients.
+Minitest/MultipleAssertions:
+  Enabled: false
+
+Minitest/EmptyLineBeforeAssertionMethods:
+  Enabled: false
+
+# The accessors are named for the property they expose in all twelve SDKs
+# (`get_url`, `get_token`), so renaming them Ruby-style would break the one
+# name a reader moving between two of these SDKs can rely on.
+Naming/AccessorMethodName:
+  Enabled: false
+
+# `accept_challenge` remembers a Digest challenge and reports whether it took
+# one. It changes the authenticator's state, so it is a command rather than a
+# predicate, and it keeps the name the other eleven SDKs give it.
+Naming/PredicateMethod:
+  AllowedMethods:
+    - call
+    - accept_challenge
+
+# Spec text (descriptions, defaults, enum values) is emitted verbatim inside
+# single-quoted literals, where a literal `#{x}` is data the spec chose, not a
+# forgotten interpolation.
+Lint/InterpolationCheck:
+  Enabled: false
+
+# Parameter names are the API's own names (`q`, a digit-leading name mapped to
+# `n2nd_page`), so the keyword a caller passes matches the spec in all twelve
+# SDKs instead of a Ruby-only rename.
+Naming/MethodParameterName:
+  Enabled: false
+
+# An operation whose name collides with another gets a numeric suffix
+# (`submit_ticket_0`), the same name the other SDKs derive, so the spec's own
+# operation names stay identical across all twelve.
+Naming/VariableNumber:
+  Enabled: false
+Lint/UnderscorePrefixedVariableName:
+  Enabled: false
+
+# Anonymous argument forwarding (`*`) erases the parameter names that the
+# generated RBS signatures in sig/ declare, so steep can no longer match the
+# method against its signature.
+Style/ArgumentsForwarding:
+  Enabled: false
+
+# Every generated file opens its namespace in the compact `module A::B` form.
+# The nested form would re-indent every file by two levels per namespace
+# segment and, more importantly, change constant lookup inside those files --
+# which is the exact failure the Ruby constant-resolution regression covers.
+Style/ClassAndModuleChildren:
+  Enabled: false
+
+# A per-scheme authenticator whose constructor only forwards to its base class
+# defines no constructor of its own (a redundant one is a different offence),
+# which leaves the class body empty. The class is the scheme's name for callers.
+Lint/EmptyClass:
+  Enabled: false
+
+# The only undocumented module is the empty namespace shim the gem entrypoint
+# opens so that the compact `module A::B` form in every other file has its
+# parent defined. There is nothing there to document.
+Style/Documentation:
+  Enabled: false
+
+# The root error constant is written fully qualified from the root (`::A::B::
+# Error`) everywhere, including at the top level where the `::` is redundant,
+# so that the same text resolves identically whether it is read inside a
+# nested module or outside one.
+Style/RedundantConstantBase:
+  Enabled: false
+
+# A security requirement is written as an array of the quoted scheme ids it names
+# together, and an id may hold characters a `%w[]` word array cannot carry, so
+# the generator keeps one form for every id.
+Style/WordArray:
+  Enabled: false

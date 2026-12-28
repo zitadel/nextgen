@@ -1,0 +1,36 @@
+use ZitadelClient::SecretString
+
+module ZitadelClient::Models
+  class ApplicationClient < Dry::Struct
+    class TypeEnum
+      CONFIDENTIAL: String
+      VALUES: Array[String]
+      def self.all_vars: () -> Array[String]
+      def self.validate!: (String?) -> String?
+    end
+    class GrantTypesEnum
+      AUTHORIZATION_CODE: String
+      REFRESH_TOKEN: String
+      VALUES: Array[String]
+      def self.all_vars: () -> Array[String]
+      def self.validate!: (String?) -> String?
+    end
+    ATTRIBUTE_MAP: Hash[Symbol, String]
+    JSON_KEY_MAP: Hash[String, Symbol]
+    OPENAPI_TYPES: Hash[Symbol, String]
+    OPENAPI_FORMATS: Hash[Symbol, String]
+    REQUIRED_NULLABLE: Hash[Symbol, bool]
+    PASSWORD_ATTRIBUTES: Hash[Symbol, bool]
+    def inspect: () -> String
+    def to_s: () -> String
+    def with: (**untyped) -> ApplicationClient
+    attr_reader slug: String
+    attr_reader name: String?
+    attr_reader client_id: String?
+    attr_reader type: String
+    attr_reader grant_types: Set[String]
+    attr_reader redirect_uris: Set[String]?
+    attr_reader secret: String?
+    attr_reader first_party: bool?
+  end
+end

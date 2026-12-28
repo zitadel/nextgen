@@ -1,0 +1,41 @@
+module ZitadelClient
+  module Api
+    interface _FlowDefinitionsApiInterface
+      def get_flow_definition: (String project_id, String flow_definition_id, ?Options::GetFlowDefinitionOptions? options) -> Models::FlowDefinitionResponse
+      def get_flow_definition_with_http_info: (String project_id, String flow_definition_id, ?Options::GetFlowDefinitionOptions? options) -> ::ZitadelClient::ApiResult[Models::FlowDefinitionResponse]
+      def get_flow_definition_with_streaming_response: (String project_id, String flow_definition_id, ?Options::GetFlowDefinitionOptions? options) -> ::ZitadelClient::ByteStream
+      def get_flow_definition_as_request: (String project_id, String flow_definition_id, ?Options::GetFlowDefinitionOptions? options) -> ::ZitadelClient::BuiltRequest
+      def list_flow_definitions: (String project_id, ?Options::ListFlowDefinitionsOptions? options) -> Models::FlowDefinitionListResponse
+      def list_flow_definitions_with_http_info: (String project_id, ?Options::ListFlowDefinitionsOptions? options) -> ::ZitadelClient::ApiResult[Models::FlowDefinitionListResponse]
+      def list_flow_definitions_with_streaming_response: (String project_id, ?Options::ListFlowDefinitionsOptions? options) -> ::ZitadelClient::ByteStream
+      def list_flow_definitions_as_request: (String project_id, ?Options::ListFlowDefinitionsOptions? options) -> ::ZitadelClient::BuiltRequest
+      def list_flow_definitions_pages: (String project_id, ?Options::ListFlowDefinitionsOptions? options) -> ::ZitadelClient::Paginator[Models::FlowDefinitionResponse, String]
+      def publish_flow_definition: (String project_id, Models::CreateFlowDefinitionRequest create_flow_definition_request, ?Options::PublishFlowDefinitionOptions? options) -> Models::FlowDefinitionResponse
+      def publish_flow_definition_with_http_info: (String project_id, Models::CreateFlowDefinitionRequest create_flow_definition_request, ?Options::PublishFlowDefinitionOptions? options) -> ::ZitadelClient::ApiResult[Models::FlowDefinitionResponse]
+      def publish_flow_definition_with_streaming_response: (String project_id, Models::CreateFlowDefinitionRequest create_flow_definition_request, ?Options::PublishFlowDefinitionOptions? options) -> ::ZitadelClient::ByteStream
+      def publish_flow_definition_as_request: (String project_id, Models::CreateFlowDefinitionRequest create_flow_definition_request, ?Options::PublishFlowDefinitionOptions? options) -> ::ZitadelClient::BuiltRequest
+    end
+    class FlowDefinitionsApi < BaseApi
+      def initialize: (?::ZitadelClient::ApiClient? api_client, ?::ZitadelClient::Configuration config, ?::ZitadelClient::Auth::Authenticator? authenticator, ?Hash[String, ::ZitadelClient::Auth::Authenticator] scheme_authenticators) -> void
+      GET_FLOW_DEFINITION_METADATA: ::ZitadelClient::OperationMetadata
+      def get_flow_definition: (String project_id, String flow_definition_id, ?Options::GetFlowDefinitionOptions? options) -> Models::FlowDefinitionResponse
+      def get_flow_definition_with_http_info: (String project_id, String flow_definition_id, ?Options::GetFlowDefinitionOptions? options) -> ::ZitadelClient::ApiResult[Models::FlowDefinitionResponse]
+      def get_flow_definition_with_streaming_response: (String project_id, String flow_definition_id, ?Options::GetFlowDefinitionOptions? options) -> ::ZitadelClient::ByteStream
+      def get_flow_definition_as_request: (String project_id, String flow_definition_id, ?Options::GetFlowDefinitionOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def get_flow_definition_call_description: (String project_id, String flow_definition_id, ?Options::GetFlowDefinitionOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      LIST_FLOW_DEFINITIONS_METADATA: ::ZitadelClient::OperationMetadata
+      def list_flow_definitions: (String project_id, ?Options::ListFlowDefinitionsOptions? options) -> Models::FlowDefinitionListResponse
+      def list_flow_definitions_with_http_info: (String project_id, ?Options::ListFlowDefinitionsOptions? options) -> ::ZitadelClient::ApiResult[Models::FlowDefinitionListResponse]
+      def list_flow_definitions_with_streaming_response: (String project_id, ?Options::ListFlowDefinitionsOptions? options) -> ::ZitadelClient::ByteStream
+      def list_flow_definitions_as_request: (String project_id, ?Options::ListFlowDefinitionsOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def list_flow_definitions_call_description: (String project_id, ?Options::ListFlowDefinitionsOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      def list_flow_definitions_pages: (String project_id, ?Options::ListFlowDefinitionsOptions? options) -> ::ZitadelClient::Paginator[Models::FlowDefinitionResponse, String]
+      PUBLISH_FLOW_DEFINITION_METADATA: ::ZitadelClient::OperationMetadata
+      def publish_flow_definition: (String project_id, Models::CreateFlowDefinitionRequest create_flow_definition_request, ?Options::PublishFlowDefinitionOptions? options) -> Models::FlowDefinitionResponse
+      def publish_flow_definition_with_http_info: (String project_id, Models::CreateFlowDefinitionRequest create_flow_definition_request, ?Options::PublishFlowDefinitionOptions? options) -> ::ZitadelClient::ApiResult[Models::FlowDefinitionResponse]
+      def publish_flow_definition_with_streaming_response: (String project_id, Models::CreateFlowDefinitionRequest create_flow_definition_request, ?Options::PublishFlowDefinitionOptions? options) -> ::ZitadelClient::ByteStream
+      def publish_flow_definition_as_request: (String project_id, Models::CreateFlowDefinitionRequest create_flow_definition_request, ?Options::PublishFlowDefinitionOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def publish_flow_definition_call_description: (String project_id, Models::CreateFlowDefinitionRequest create_flow_definition_request, ?Options::PublishFlowDefinitionOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+    end
+  end
+end

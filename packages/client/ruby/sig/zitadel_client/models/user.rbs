@@ -1,0 +1,24 @@
+use ZitadelClient::SecretString
+
+module ZitadelClient::Models
+  class User < Dry::Struct
+    ATTRIBUTE_MAP: Hash[Symbol, String]
+    JSON_KEY_MAP: Hash[String, Symbol]
+    OPENAPI_TYPES: Hash[Symbol, String]
+    OPENAPI_FORMATS: Hash[Symbol, String]
+    REQUIRED_NULLABLE: Hash[Symbol, bool]
+    PASSWORD_ATTRIBUTES: Hash[Symbol, bool]
+    def inspect: () -> String
+    def to_s: () -> String
+    def with: (**untyped) -> User
+    attr_reader id: String
+    attr_reader schema: String
+    attr_reader _attributes: Hash[String, untyped]
+    attr_reader metadata: UserMetadata
+    attr_reader identifier: String?
+    attr_reader identifier_property: String?
+    attr_reader display: String?
+    attr_reader teams: Array[UserTeam]?
+    attr_reader teams_truncated: bool?
+  end
+end

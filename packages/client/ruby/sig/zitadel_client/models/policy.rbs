@@ -1,0 +1,26 @@
+use ZitadelClient::SecretString
+
+module ZitadelClient::Models
+  module Policy
+    def self.openapi_one_of: () -> Array[Symbol]
+    def self.serialize_oneof: (untyped) -> untyped
+    def self.as_authentication_policy: (untyped) -> AuthenticationPolicy?
+    def self.authentication_policy_variant?: (untyped) -> bool
+    def self.from_authentication_policy: (AuthenticationPolicy) -> AuthenticationPolicy
+    def self.as_client_admit_policy: (untyped) -> ClientAdmitPolicy?
+    def self.client_admit_policy_variant?: (untyped) -> bool
+    def self.from_client_admit_policy: (ClientAdmitPolicy) -> ClientAdmitPolicy
+    def self.as_factor_enrollment_policy: (untyped) -> FactorEnrollmentPolicy?
+    def self.factor_enrollment_policy_variant?: (untyped) -> bool
+    def self.from_factor_enrollment_policy: (FactorEnrollmentPolicy) -> FactorEnrollmentPolicy
+    def self.as_password_set_policy: (untyped) -> PasswordSetPolicy?
+    def self.password_set_policy_variant?: (untyped) -> bool
+    def self.from_password_set_policy: (PasswordSetPolicy) -> PasswordSetPolicy
+    def self.as_user_create_policy: (untyped) -> UserCreatePolicy?
+    def self.user_create_policy_variant?: (untyped) -> bool
+    def self.from_user_create_policy: (UserCreatePolicy) -> UserCreatePolicy
+    def self.openapi_discriminator_name: () -> Symbol
+    def self.openapi_discriminator_mapping: () -> Hash[String, Symbol]
+    def self.build: (untyped) -> untyped
+  end
+end

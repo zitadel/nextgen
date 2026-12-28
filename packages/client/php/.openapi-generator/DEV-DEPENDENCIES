@@ -1,0 +1,6 @@
+fakerphp/faker ^1.24  # ObjectSerializerTest (the D220 round trip)
+nyholm/psr7 ^1.8  # Psr18ApiClientUnitTest
+open-telemetry/sdk ^1.0  # TraceContextUtilTest, BaseApiTest, OpenTelemetryCallHookTest
+pestphp/pest ^4.0  # every generated test
+psr/log ^2.0|^3.0  # CallHookChainTest (LoggingCallHook)
+testcontainers/testcontainers ^1.0  # the container bootstrap

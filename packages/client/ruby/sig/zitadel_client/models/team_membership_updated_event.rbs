@@ -1,0 +1,76 @@
+use ZitadelClient::SecretString
+
+module ZitadelClient::Models
+  class TeamMembershipUpdatedEvent < Dry::Struct
+    class EventTypeEnum
+      TEAM_MEMBERSHIP_UPDATED: String
+      VALUES: Array[String]
+      def self.all_vars: () -> Array[String]
+      def self.validate!: (String?) -> String?
+    end
+    class CategoryEnum
+      REQUEST: String
+      AUTH: String
+      SESSION: String
+      ADMIN: String
+      ENTITY: String
+      SIGNAL: String
+      POLICY: String
+      AUTHZ: String
+      VALUES: Array[String]
+      def self.all_vars: () -> Array[String]
+      def self.validate!: (String?) -> String?
+    end
+    class ActorTypeEnum
+      HUMAN: String
+      SERVICE: String
+      SYSTEM: String
+      AGENT: String
+      VALUES: Array[String]
+      def self.all_vars: () -> Array[String]
+      def self.validate!: (String?) -> String?
+    end
+    class DelegationTypeEnum
+      DIRECT: String
+      DELEGATED: String
+      PAT_SHARED: String
+      EXCHANGED: String
+      VALUES: Array[String]
+      def self.all_vars: () -> Array[String]
+      def self.validate!: (String?) -> String?
+    end
+    ATTRIBUTE_MAP: Hash[Symbol, String]
+    JSON_KEY_MAP: Hash[String, Symbol]
+    OPENAPI_TYPES: Hash[Symbol, String]
+    OPENAPI_FORMATS: Hash[Symbol, String]
+    REQUIRED_NULLABLE: Hash[Symbol, bool]
+    PASSWORD_ATTRIBUTES: Hash[Symbol, bool]
+    def inspect: () -> String
+    def to_s: () -> String
+    def with: (**untyped) -> TeamMembershipUpdatedEvent
+    attr_reader id: String
+    attr_reader project_id: String
+    attr_reader team_id: String?
+    attr_reader event_type: String
+    attr_reader category: String
+    attr_reader occurred_at: Time
+    attr_reader created_at: Time
+    attr_reader actor_id: String?
+    attr_reader actor_type: String?
+    attr_reader entity_type: String?
+    attr_reader entity_id: String?
+    attr_reader user_id: String?
+    attr_reader client_id: String
+    attr_reader token_id: String?
+    attr_reader delegation_type: String?
+    attr_reader delegation_id: String?
+    attr_reader grantor: String?
+    attr_reader fingerprint: String?
+    attr_reader request_id: String?
+    attr_reader session_id: String?
+    attr_reader flow_id: String?
+    attr_reader correlation_id: String?
+    attr_reader metadata: EventMetadata?
+    attr_reader payload: TeamMembershipUpdatedPayload
+  end
+end

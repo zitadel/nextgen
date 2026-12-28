@@ -1,0 +1,61 @@
+module ZitadelClient
+  module Api
+    interface _DeploymentsApiInterface
+      def create_deployment: (String project_id, Models::CreateDeploymentRequest create_deployment_request, ?Options::CreateDeploymentOptions? options) -> Models::Deployment
+      def create_deployment_with_http_info: (String project_id, Models::CreateDeploymentRequest create_deployment_request, ?Options::CreateDeploymentOptions? options) -> ::ZitadelClient::ApiResult[Models::Deployment]
+      def create_deployment_with_streaming_response: (String project_id, Models::CreateDeploymentRequest create_deployment_request, ?Options::CreateDeploymentOptions? options) -> ::ZitadelClient::ByteStream
+      def create_deployment_as_request: (String project_id, Models::CreateDeploymentRequest create_deployment_request, ?Options::CreateDeploymentOptions? options) -> ::ZitadelClient::BuiltRequest
+      def get_deployment: (String project_id, String deployment_id, ?Options::GetDeploymentOptions? options) -> Models::Deployment
+      def get_deployment_with_http_info: (String project_id, String deployment_id, ?Options::GetDeploymentOptions? options) -> ::ZitadelClient::ApiResult[Models::Deployment]
+      def get_deployment_with_streaming_response: (String project_id, String deployment_id, ?Options::GetDeploymentOptions? options) -> ::ZitadelClient::ByteStream
+      def get_deployment_as_request: (String project_id, String deployment_id, ?Options::GetDeploymentOptions? options) -> ::ZitadelClient::BuiltRequest
+      def list_deployment_variables: (String project_id, String deployment_id, ?Options::ListDeploymentVariablesOptions? options) -> Hash[String, Models::Variable]
+      def list_deployment_variables_with_http_info: (String project_id, String deployment_id, ?Options::ListDeploymentVariablesOptions? options) -> ::ZitadelClient::ApiResult[Hash[String, Models::Variable]]
+      def list_deployment_variables_with_streaming_response: (String project_id, String deployment_id, ?Options::ListDeploymentVariablesOptions? options) -> ::ZitadelClient::ByteStream
+      def list_deployment_variables_as_request: (String project_id, String deployment_id, ?Options::ListDeploymentVariablesOptions? options) -> ::ZitadelClient::BuiltRequest
+      def list_deployments: (String project_id, ?Options::ListDeploymentsOptions? options) -> Models::ListDeploymentsResponse
+      def list_deployments_with_http_info: (String project_id, ?Options::ListDeploymentsOptions? options) -> ::ZitadelClient::ApiResult[Models::ListDeploymentsResponse]
+      def list_deployments_with_streaming_response: (String project_id, ?Options::ListDeploymentsOptions? options) -> ::ZitadelClient::ByteStream
+      def list_deployments_as_request: (String project_id, ?Options::ListDeploymentsOptions? options) -> ::ZitadelClient::BuiltRequest
+      def list_deployments_pages: (String project_id, ?Options::ListDeploymentsOptions? options) -> ::ZitadelClient::Paginator[Models::Deployment, String]
+      def rollback_deployment: (String project_id, String deployment_id, Models::RollbackDeploymentRequest? rollback_deployment_request, ?Options::RollbackDeploymentOptions? options) -> Models::Deployment
+      def rollback_deployment_with_http_info: (String project_id, String deployment_id, Models::RollbackDeploymentRequest? rollback_deployment_request, ?Options::RollbackDeploymentOptions? options) -> ::ZitadelClient::ApiResult[Models::Deployment]
+      def rollback_deployment_with_streaming_response: (String project_id, String deployment_id, Models::RollbackDeploymentRequest? rollback_deployment_request, ?Options::RollbackDeploymentOptions? options) -> ::ZitadelClient::ByteStream
+      def rollback_deployment_as_request: (String project_id, String deployment_id, Models::RollbackDeploymentRequest? rollback_deployment_request, ?Options::RollbackDeploymentOptions? options) -> ::ZitadelClient::BuiltRequest
+    end
+    class DeploymentsApi < BaseApi
+      def initialize: (?::ZitadelClient::ApiClient? api_client, ?::ZitadelClient::Configuration config, ?::ZitadelClient::Auth::Authenticator? authenticator, ?Hash[String, ::ZitadelClient::Auth::Authenticator] scheme_authenticators) -> void
+      CREATE_DEPLOYMENT_METADATA: ::ZitadelClient::OperationMetadata
+      def create_deployment: (String project_id, Models::CreateDeploymentRequest create_deployment_request, ?Options::CreateDeploymentOptions? options) -> Models::Deployment
+      def create_deployment_with_http_info: (String project_id, Models::CreateDeploymentRequest create_deployment_request, ?Options::CreateDeploymentOptions? options) -> ::ZitadelClient::ApiResult[Models::Deployment]
+      def create_deployment_with_streaming_response: (String project_id, Models::CreateDeploymentRequest create_deployment_request, ?Options::CreateDeploymentOptions? options) -> ::ZitadelClient::ByteStream
+      def create_deployment_as_request: (String project_id, Models::CreateDeploymentRequest create_deployment_request, ?Options::CreateDeploymentOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def create_deployment_call_description: (String project_id, Models::CreateDeploymentRequest create_deployment_request, ?Options::CreateDeploymentOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      GET_DEPLOYMENT_METADATA: ::ZitadelClient::OperationMetadata
+      def get_deployment: (String project_id, String deployment_id, ?Options::GetDeploymentOptions? options) -> Models::Deployment
+      def get_deployment_with_http_info: (String project_id, String deployment_id, ?Options::GetDeploymentOptions? options) -> ::ZitadelClient::ApiResult[Models::Deployment]
+      def get_deployment_with_streaming_response: (String project_id, String deployment_id, ?Options::GetDeploymentOptions? options) -> ::ZitadelClient::ByteStream
+      def get_deployment_as_request: (String project_id, String deployment_id, ?Options::GetDeploymentOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def get_deployment_call_description: (String project_id, String deployment_id, ?Options::GetDeploymentOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      LIST_DEPLOYMENT_VARIABLES_METADATA: ::ZitadelClient::OperationMetadata
+      def list_deployment_variables: (String project_id, String deployment_id, ?Options::ListDeploymentVariablesOptions? options) -> Hash[String, Models::Variable]
+      def list_deployment_variables_with_http_info: (String project_id, String deployment_id, ?Options::ListDeploymentVariablesOptions? options) -> ::ZitadelClient::ApiResult[Hash[String, Models::Variable]]
+      def list_deployment_variables_with_streaming_response: (String project_id, String deployment_id, ?Options::ListDeploymentVariablesOptions? options) -> ::ZitadelClient::ByteStream
+      def list_deployment_variables_as_request: (String project_id, String deployment_id, ?Options::ListDeploymentVariablesOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def list_deployment_variables_call_description: (String project_id, String deployment_id, ?Options::ListDeploymentVariablesOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      LIST_DEPLOYMENTS_METADATA: ::ZitadelClient::OperationMetadata
+      def list_deployments: (String project_id, ?Options::ListDeploymentsOptions? options) -> Models::ListDeploymentsResponse
+      def list_deployments_with_http_info: (String project_id, ?Options::ListDeploymentsOptions? options) -> ::ZitadelClient::ApiResult[Models::ListDeploymentsResponse]
+      def list_deployments_with_streaming_response: (String project_id, ?Options::ListDeploymentsOptions? options) -> ::ZitadelClient::ByteStream
+      def list_deployments_as_request: (String project_id, ?Options::ListDeploymentsOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def list_deployments_call_description: (String project_id, ?Options::ListDeploymentsOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      def list_deployments_pages: (String project_id, ?Options::ListDeploymentsOptions? options) -> ::ZitadelClient::Paginator[Models::Deployment, String]
+      ROLLBACK_DEPLOYMENT_METADATA: ::ZitadelClient::OperationMetadata
+      def rollback_deployment: (String project_id, String deployment_id, Models::RollbackDeploymentRequest? rollback_deployment_request, ?Options::RollbackDeploymentOptions? options) -> Models::Deployment
+      def rollback_deployment_with_http_info: (String project_id, String deployment_id, Models::RollbackDeploymentRequest? rollback_deployment_request, ?Options::RollbackDeploymentOptions? options) -> ::ZitadelClient::ApiResult[Models::Deployment]
+      def rollback_deployment_with_streaming_response: (String project_id, String deployment_id, Models::RollbackDeploymentRequest? rollback_deployment_request, ?Options::RollbackDeploymentOptions? options) -> ::ZitadelClient::ByteStream
+      def rollback_deployment_as_request: (String project_id, String deployment_id, Models::RollbackDeploymentRequest? rollback_deployment_request, ?Options::RollbackDeploymentOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def rollback_deployment_call_description: (String project_id, String deployment_id, Models::RollbackDeploymentRequest? rollback_deployment_request, ?Options::RollbackDeploymentOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+    end
+  end
+end

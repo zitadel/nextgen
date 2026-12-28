@@ -1,0 +1,12 @@
+use ZitadelClient::SecretString
+
+module ZitadelClient::Models
+  class AuthenticationEvaluateOperation
+    AUTH_ATTEMPT_HAND_OFF: String
+    TOKEN_REFRESH: String
+    SESSION_READ: String
+    VALUES: Array[String]
+    def self.all_vars: () -> Array[String]
+    def self.validate!: (String?) -> String?
+  end
+end

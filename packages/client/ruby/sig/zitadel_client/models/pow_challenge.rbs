@@ -1,0 +1,22 @@
+use ZitadelClient::SecretString
+
+module ZitadelClient::Models
+  class PowChallenge < Dry::Struct
+    ATTRIBUTE_MAP: Hash[Symbol, String]
+    JSON_KEY_MAP: Hash[String, Symbol]
+    OPENAPI_TYPES: Hash[Symbol, String]
+    OPENAPI_FORMATS: Hash[Symbol, String]
+    REQUIRED_NULLABLE: Hash[Symbol, bool]
+    PASSWORD_ATTRIBUTES: Hash[Symbol, bool]
+    def inspect: () -> String
+    def to_s: () -> String
+    def with: (**untyped) -> PowChallenge
+    attr_reader protocol: String
+    attr_reader challenge_id: String
+    attr_reader profile_id: String
+    attr_reader salt: String
+    attr_reader nonce: String
+    attr_reader key_prefix: String
+    attr_reader expires_at: Time
+  end
+end

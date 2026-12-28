@@ -1,0 +1,29 @@
+use ZitadelClient::SecretString
+
+module ZitadelClient::Models
+  module InlineObject76
+    def self.openapi_one_of: () -> Array[Symbol]
+    def self.serialize_oneof: (untyped) -> untyped
+    def self.as_evt_invalid: (untyped) -> EvtInvalid?
+    def self.evt_invalid_variant?: (untyped) -> bool
+    def self.from_evt_invalid: (EvtInvalid) -> EvtInvalid
+    def self.as_sch_invalid_request: (untyped) -> SchInvalidRequest?
+    def self.sch_invalid_request_variant?: (untyped) -> bool
+    def self.from_sch_invalid_request: (SchInvalidRequest) -> SchInvalidRequest
+    def self.as_origin_invalid: (untyped) -> OriginInvalid?
+    def self.origin_invalid_variant?: (untyped) -> bool
+    def self.from_origin_invalid: (OriginInvalid) -> OriginInvalid
+    def self.as_origin_primary_not_exact: (untyped) -> OriginPrimaryNotExact?
+    def self.origin_primary_not_exact_variant?: (untyped) -> bool
+    def self.from_origin_primary_not_exact: (OriginPrimaryNotExact) -> OriginPrimaryNotExact
+    def self.as_proj_name_invalid: (untyped) -> ProjNameInvalid?
+    def self.proj_name_invalid_variant?: (untyped) -> bool
+    def self.from_proj_name_invalid: (ProjNameInvalid) -> ProjNameInvalid
+    def self.as_req_invalid: (untyped) -> ReqInvalid?
+    def self.req_invalid_variant?: (untyped) -> bool
+    def self.from_req_invalid: (ReqInvalid) -> ReqInvalid
+    def self.openapi_discriminator_name: () -> Symbol
+    def self.openapi_discriminator_mapping: () -> Hash[String, Symbol]
+    def self.build: (untyped) -> untyped
+  end
+end

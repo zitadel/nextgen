@@ -1,0 +1,3 @@
+Bogus 35.6.1  # ObjectSerializerTest (the D220 round trip)
+Testcontainers 4.14.0  # ChasmFixture
+xunit.v3 3.2.2  # every generated test

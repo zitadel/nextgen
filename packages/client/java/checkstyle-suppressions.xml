@@ -1,0 +1,68 @@
+<?xml version="1.0"?>
+<!DOCTYPE suppressions PUBLIC
+    "-//Checkstyle//DTD SuppressionFilter Configuration 1.2//EN"
+    "https://checkstyle.org/dtds/suppressions_1_2.dtd">
+<!--
+  The ruleset is google_checks, unmodified. These are the only checks that
+  generated code cannot satisfy; each is named individually with the reason.
+  No generated source file disables a check, a rule set, or a tool.
+-->
+<suppressions>
+  <!-- The summary sentence is the OpenAPI document's own summary/description,
+       reproduced verbatim and identically in all twelve SDKs, so its
+       punctuation belongs to the document author, not to the generator. -->
+  <suppress checks="SummaryJavadoc" files="."/>
+
+  <!-- Identifiers come from the document (operationIds, schema and tag names)
+       and from the cross-SDK type-name contract (OAuth2ServerException and its
+       siblings), so the generator cannot pick a spelling with fewer
+       consecutive capitals. -->
+  <suppress checks="AbbreviationAsWordInName" files="."/>
+
+  <!-- Line length is off in every one of the twelve SDKs. A generated Javadoc
+       line reproduces the OpenAPI document's own description verbatim, and
+       google-java-format does not rewrap text inside a comment, so a specification with
+       long descriptions (as real specs have) leaves lines over 100 columns that
+       no formatter can break. A document whose descriptions are all short would
+       hide this; a real specification does not. -->
+  <suppress checks="LineLength" files="."/>
+
+  <!-- google-java-format breaks any declaration whose line passes 100 columns, so a
+       model class name longer than about 85 characters (a schema name the document
+       chose) moves `public`, `class` and the constructor and build names onto lines
+       of their own, and Checkstyle's Indentation check reads those wrapped lines as
+       wrong. No formatter setting avoids that, and the name cannot be shortened, so
+       Indentation is suppressed for a model file of that length only. -->
+  <suppress checks="Indentation" files="[\\/]models[\\/][^\\/]{86,}\.java$"/>
+
+  <!-- A property whose wire name is a Java keyword is escaped with a leading
+       underscore (_class, _return); the field has to stay recognisable as the
+       wire name it carries. -->
+  <suppress checks="MemberName" files="."/>
+
+  <!-- An Options or ResponseHeaders accessor and its parameter are named after
+       the document's parameter or header (q, X-Correlation-Id as xCorrelationId,
+       2ndPage as n2ndPage), so the generator cannot guarantee two leading
+       lowercase letters. -->
+  <suppress checks="MethodName|ParameterName" files="[\\/]api[\\/]options[\\/][^\\/]*(Options|ResponseHeaders)\.java$"/>
+
+  <!-- A model builder method and its parameter are named after the document's
+       property, which keeps its name when it equals its type (a property IPAM of
+       type IPAM), so the generator cannot guarantee a leading lowercase letter. -->
+  <suppress checks="MethodName|ParameterName" files="[\\/]models[\\/][^\\/]*\.java$"/>
+
+  <!-- Operation names are identical in all twelve SDKs, and two operationIds that
+       collide (status and Status, or a repeated id) get a numbered name such as
+       submitTicket_0, so a method of an API file may carry an underscore. -->
+  <suppress checks="MethodName" files="[\\/]api[\\/][^\\/]*Api(Interface)?\.java$"/>
+
+  <!-- A generated API file is operation-major: each operation's overloads and
+       its private *Internal helper form one block, as in every other SDK.
+       Grouping by method name instead would interleave unrelated operations. -->
+  <suppress checks="OverloadMethodsDeclarationOrder" files="[\\/]api[\\/][^\\/]*Api(Interface)?\.java$"/>
+
+  <!-- A generated request body declares its parts (path, query params, header
+       params, auth) in one fixed order, whether or not a given operation uses
+       each one. -->
+  <suppress checks="VariableDeclarationUsageDistance" files="."/>
+</suppressions>

@@ -1,0 +1,29 @@
+use ZitadelClient::SecretString
+
+module ZitadelClient::Models
+  class UserMetadata < Dry::Struct
+    class StatusEnum
+      ACTIVE: String
+      SUSPENDED: String
+      DEACTIVATED: String
+      PENDING_PURGE: String
+      VALUES: Array[String]
+      def self.all_vars: () -> Array[String]
+      def self.validate!: (String?) -> String?
+    end
+    ATTRIBUTE_MAP: Hash[Symbol, String]
+    JSON_KEY_MAP: Hash[String, Symbol]
+    OPENAPI_TYPES: Hash[Symbol, String]
+    OPENAPI_FORMATS: Hash[Symbol, String]
+    REQUIRED_NULLABLE: Hash[Symbol, bool]
+    PASSWORD_ATTRIBUTES: Hash[Symbol, bool]
+    def inspect: () -> String
+    def to_s: () -> String
+    def with: (**untyped) -> UserMetadata
+    attr_reader created_at: Time
+    attr_reader updated_at: Time
+    attr_reader status: String
+    attr_reader lifecycle_owner_team_id: String?
+    attr_reader lifecycle_owner_team: TeamResponse?
+  end
+end

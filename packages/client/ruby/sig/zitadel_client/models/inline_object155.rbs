@@ -1,0 +1,29 @@
+use ZitadelClient::SecretString
+
+module ZitadelClient::Models
+  module InlineObject155
+    def self.openapi_one_of: () -> Array[Symbol]
+    def self.serialize_oneof: (untyped) -> untyped
+    def self.as_evt_invalid: (untyped) -> EvtInvalid?
+    def self.evt_invalid_variant?: (untyped) -> bool
+    def self.from_evt_invalid: (EvtInvalid) -> EvtInvalid
+    def self.as_var_invalid_name: (untyped) -> VarInvalidName?
+    def self.var_invalid_name_variant?: (untyped) -> bool
+    def self.from_var_invalid_name: (VarInvalidName) -> VarInvalidName
+    def self.as_var_invalid_value: (untyped) -> VarInvalidValue?
+    def self.var_invalid_value_variant?: (untyped) -> bool
+    def self.from_var_invalid_value: (VarInvalidValue) -> VarInvalidValue
+    def self.as_var_no_project_id: (untyped) -> VarNoProjectId?
+    def self.var_no_project_id_variant?: (untyped) -> bool
+    def self.from_var_no_project_id: (VarNoProjectId) -> VarNoProjectId
+    def self.as_req_invalid: (untyped) -> ReqInvalid?
+    def self.req_invalid_variant?: (untyped) -> bool
+    def self.from_req_invalid: (ReqInvalid) -> ReqInvalid
+    def self.as_var_limit_exceeded: (untyped) -> VarLimitExceeded?
+    def self.var_limit_exceeded_variant?: (untyped) -> bool
+    def self.from_var_limit_exceeded: (VarLimitExceeded) -> VarLimitExceeded
+    def self.openapi_discriminator_name: () -> Symbol
+    def self.openapi_discriminator_mapping: () -> Hash[String, Symbol]
+    def self.build: (untyped) -> untyped
+  end
+end

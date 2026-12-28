@@ -1,0 +1,27 @@
+use ZitadelClient::SecretString
+
+module ZitadelClient::Models
+  class PasskeyChallengePayloadPublicKey < Dry::Struct
+    class UserVerificationEnum
+      REQUIRED: String
+      PREFERRED: String
+      DISCOURAGED: String
+      VALUES: Array[String]
+      def self.all_vars: () -> Array[String]
+      def self.validate!: (String?) -> String?
+    end
+    ATTRIBUTE_MAP: Hash[Symbol, String]
+    JSON_KEY_MAP: Hash[String, Symbol]
+    OPENAPI_TYPES: Hash[Symbol, String]
+    OPENAPI_FORMATS: Hash[Symbol, String]
+    REQUIRED_NULLABLE: Hash[Symbol, bool]
+    PASSWORD_ATTRIBUTES: Hash[Symbol, bool]
+    def inspect: () -> String
+    def to_s: () -> String
+    def with: (**untyped) -> PasskeyChallengePayloadPublicKey
+    attr_reader challenge: String
+    attr_reader allowed_credentials: Array[PasskeyChallengePayloadPublicKeyAllowedCredentialsInner]?
+    attr_reader user_verification: String?
+    attr_reader rp_id: String?
+  end
+end

@@ -1,0 +1,29 @@
+use ZitadelClient::SecretString
+
+module ZitadelClient::Models
+  class ChallengeResponse < Dry::Struct
+    class StateEnum
+      PENDING: String
+      FAILED: String
+      EXPIRED: String
+      VALUES: Array[String]
+      def self.all_vars: () -> Array[String]
+      def self.validate!: (String?) -> String?
+    end
+    ATTRIBUTE_MAP: Hash[Symbol, String]
+    JSON_KEY_MAP: Hash[String, Symbol]
+    OPENAPI_TYPES: Hash[Symbol, String]
+    OPENAPI_FORMATS: Hash[Symbol, String]
+    REQUIRED_NULLABLE: Hash[Symbol, bool]
+    PASSWORD_ATTRIBUTES: Hash[Symbol, bool]
+    def inspect: () -> String
+    def to_s: () -> String
+    def with: (**untyped) -> ChallengeResponse
+    attr_reader challenge_id: String
+    attr_reader _method: String
+    attr_reader state: String
+    attr_reader created_at: Time
+    attr_reader expires_at: Time?
+    attr_reader payload: ChallengeResponsePayload?
+  end
+end

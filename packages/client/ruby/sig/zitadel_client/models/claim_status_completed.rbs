@@ -1,0 +1,25 @@
+use ZitadelClient::SecretString
+
+module ZitadelClient::Models
+  class ClaimStatusCompleted < Dry::Struct
+    class StatusEnum
+      COMPLETED: String
+      VALUES: Array[String]
+      def self.all_vars: () -> Array[String]
+      def self.validate!: (String?) -> String?
+    end
+    ATTRIBUTE_MAP: Hash[Symbol, String]
+    JSON_KEY_MAP: Hash[String, Symbol]
+    OPENAPI_TYPES: Hash[Symbol, String]
+    OPENAPI_FORMATS: Hash[Symbol, String]
+    REQUIRED_NULLABLE: Hash[Symbol, bool]
+    PASSWORD_ATTRIBUTES: Hash[Symbol, bool]
+    def inspect: () -> String
+    def to_s: () -> String
+    def with: (**untyped) -> ClaimStatusCompleted
+    attr_reader status: String
+    attr_reader team_id: String
+    attr_reader claimed_at: Time
+    attr_reader dashboard_url: String
+  end
+end

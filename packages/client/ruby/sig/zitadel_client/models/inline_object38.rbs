@@ -1,0 +1,20 @@
+use ZitadelClient::SecretString
+
+module ZitadelClient::Models
+  module InlineObject38
+    def self.openapi_one_of: () -> Array[Symbol]
+    def self.serialize_oneof: (untyped) -> untyped
+    def self.as_auth_csrf_invalid: (untyped) -> AuthCsrfInvalid?
+    def self.auth_csrf_invalid_variant?: (untyped) -> bool
+    def self.from_auth_csrf_invalid: (AuthCsrfInvalid) -> AuthCsrfInvalid
+    def self.as_platform_permission_denied: (untyped) -> PlatformPermissionDenied?
+    def self.platform_permission_denied_variant?: (untyped) -> bool
+    def self.from_platform_permission_denied: (PlatformPermissionDenied) -> PlatformPermissionDenied
+    def self.as_auth_sign_in_required: (untyped) -> AuthSignInRequired?
+    def self.auth_sign_in_required_variant?: (untyped) -> bool
+    def self.from_auth_sign_in_required: (AuthSignInRequired) -> AuthSignInRequired
+    def self.openapi_discriminator_name: () -> Symbol
+    def self.openapi_discriminator_mapping: () -> Hash[String, Symbol]
+    def self.build: (untyped) -> untyped
+  end
+end

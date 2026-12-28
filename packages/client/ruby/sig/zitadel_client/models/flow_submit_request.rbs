@@ -1,0 +1,22 @@
+use ZitadelClient::SecretString
+
+module ZitadelClient::Models
+  class FlowSubmitRequest < Dry::Struct
+    ATTRIBUTE_MAP: Hash[Symbol, String]
+    JSON_KEY_MAP: Hash[String, Symbol]
+    OPENAPI_TYPES: Hash[Symbol, String]
+    OPENAPI_FORMATS: Hash[Symbol, String]
+    REQUIRED_NULLABLE: Hash[Symbol, bool]
+    PASSWORD_ATTRIBUTES: Hash[Symbol, bool]
+    def inspect: () -> String
+    def to_s: () -> String
+    def with: (**untyped) -> FlowSubmitRequest
+    attr_reader session_token: String?
+    attr_reader action: String
+    attr_reader fields: Hash[String, untyped]?
+    attr_reader gate_proofs: Hash[String, String]?
+    attr_reader challenge_response: FlowSubmitRequestChallengeResponse?
+    attr_reader sso_provider_id: String?
+    attr_reader return_target: String?
+  end
+end

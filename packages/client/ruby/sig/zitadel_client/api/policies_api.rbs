@@ -1,0 +1,73 @@
+module ZitadelClient
+  module Api
+    interface _PoliciesApiInterface
+      def evaluate_policy: (String project_id, Models::EvaluatePolicyRequest evaluate_policy_request, ?Options::EvaluatePolicyOptions? options) -> Models::EvaluatePolicyResponse
+      def evaluate_policy_with_http_info: (String project_id, Models::EvaluatePolicyRequest evaluate_policy_request, ?Options::EvaluatePolicyOptions? options) -> ::ZitadelClient::ApiResult[Models::EvaluatePolicyResponse]
+      def evaluate_policy_with_streaming_response: (String project_id, Models::EvaluatePolicyRequest evaluate_policy_request, ?Options::EvaluatePolicyOptions? options) -> ::ZitadelClient::ByteStream
+      def evaluate_policy_as_request: (String project_id, Models::EvaluatePolicyRequest evaluate_policy_request, ?Options::EvaluatePolicyOptions? options) -> ::ZitadelClient::BuiltRequest
+      def get_policy: (String project_id, String policy_id, ?Options::GetPolicyOptions? options) -> Models::Policy
+      def get_policy_with_http_info: (String project_id, String policy_id, ?Options::GetPolicyOptions? options) -> ::ZitadelClient::ApiResult[Models::Policy]
+      def get_policy_with_streaming_response: (String project_id, String policy_id, ?Options::GetPolicyOptions? options) -> ::ZitadelClient::ByteStream
+      def get_policy_as_request: (String project_id, String policy_id, ?Options::GetPolicyOptions? options) -> ::ZitadelClient::BuiltRequest
+      def get_policy_revision: (String project_id, String revision_id, ?Options::GetPolicyRevisionOptions? options) -> Models::Policy
+      def get_policy_revision_with_http_info: (String project_id, String revision_id, ?Options::GetPolicyRevisionOptions? options) -> ::ZitadelClient::ApiResult[Models::Policy]
+      def get_policy_revision_with_streaming_response: (String project_id, String revision_id, ?Options::GetPolicyRevisionOptions? options) -> ::ZitadelClient::ByteStream
+      def get_policy_revision_as_request: (String project_id, String revision_id, ?Options::GetPolicyRevisionOptions? options) -> ::ZitadelClient::BuiltRequest
+      def list_policies: (String project_id, ?Options::ListPoliciesOptions? options) -> Models::ListPoliciesResponse
+      def list_policies_with_http_info: (String project_id, ?Options::ListPoliciesOptions? options) -> ::ZitadelClient::ApiResult[Models::ListPoliciesResponse]
+      def list_policies_with_streaming_response: (String project_id, ?Options::ListPoliciesOptions? options) -> ::ZitadelClient::ByteStream
+      def list_policies_as_request: (String project_id, ?Options::ListPoliciesOptions? options) -> ::ZitadelClient::BuiltRequest
+      def list_policies_pages: (String project_id, ?Options::ListPoliciesOptions? options) -> ::ZitadelClient::Paginator[Models::Policy, String]
+      def list_policy_revisions: (String project_id, String policy_id, ?Options::ListPolicyRevisionsOptions? options) -> Models::ListPolicyRevisionsResponse
+      def list_policy_revisions_with_http_info: (String project_id, String policy_id, ?Options::ListPolicyRevisionsOptions? options) -> ::ZitadelClient::ApiResult[Models::ListPolicyRevisionsResponse]
+      def list_policy_revisions_with_streaming_response: (String project_id, String policy_id, ?Options::ListPolicyRevisionsOptions? options) -> ::ZitadelClient::ByteStream
+      def list_policy_revisions_as_request: (String project_id, String policy_id, ?Options::ListPolicyRevisionsOptions? options) -> ::ZitadelClient::BuiltRequest
+      def list_policy_revisions_pages: (String project_id, String policy_id, ?Options::ListPolicyRevisionsOptions? options) -> ::ZitadelClient::Paginator[Models::Policy, String]
+      def publish_policy: (String project_id, Models::PublishPolicyRequest publish_policy_request, ?Options::PublishPolicyOptions? options) -> Models::Policy
+      def publish_policy_with_http_info: (String project_id, Models::PublishPolicyRequest publish_policy_request, ?Options::PublishPolicyOptions? options) -> ::ZitadelClient::ApiResult[Models::Policy]
+      def publish_policy_with_streaming_response: (String project_id, Models::PublishPolicyRequest publish_policy_request, ?Options::PublishPolicyOptions? options) -> ::ZitadelClient::ByteStream
+      def publish_policy_as_request: (String project_id, Models::PublishPolicyRequest publish_policy_request, ?Options::PublishPolicyOptions? options) -> ::ZitadelClient::BuiltRequest
+    end
+    class PoliciesApi < BaseApi
+      def initialize: (?::ZitadelClient::ApiClient? api_client, ?::ZitadelClient::Configuration config, ?::ZitadelClient::Auth::Authenticator? authenticator, ?Hash[String, ::ZitadelClient::Auth::Authenticator] scheme_authenticators) -> void
+      EVALUATE_POLICY_METADATA: ::ZitadelClient::OperationMetadata
+      def evaluate_policy: (String project_id, Models::EvaluatePolicyRequest evaluate_policy_request, ?Options::EvaluatePolicyOptions? options) -> Models::EvaluatePolicyResponse
+      def evaluate_policy_with_http_info: (String project_id, Models::EvaluatePolicyRequest evaluate_policy_request, ?Options::EvaluatePolicyOptions? options) -> ::ZitadelClient::ApiResult[Models::EvaluatePolicyResponse]
+      def evaluate_policy_with_streaming_response: (String project_id, Models::EvaluatePolicyRequest evaluate_policy_request, ?Options::EvaluatePolicyOptions? options) -> ::ZitadelClient::ByteStream
+      def evaluate_policy_as_request: (String project_id, Models::EvaluatePolicyRequest evaluate_policy_request, ?Options::EvaluatePolicyOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def evaluate_policy_call_description: (String project_id, Models::EvaluatePolicyRequest evaluate_policy_request, ?Options::EvaluatePolicyOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      GET_POLICY_METADATA: ::ZitadelClient::OperationMetadata
+      def get_policy: (String project_id, String policy_id, ?Options::GetPolicyOptions? options) -> Models::Policy
+      def get_policy_with_http_info: (String project_id, String policy_id, ?Options::GetPolicyOptions? options) -> ::ZitadelClient::ApiResult[Models::Policy]
+      def get_policy_with_streaming_response: (String project_id, String policy_id, ?Options::GetPolicyOptions? options) -> ::ZitadelClient::ByteStream
+      def get_policy_as_request: (String project_id, String policy_id, ?Options::GetPolicyOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def get_policy_call_description: (String project_id, String policy_id, ?Options::GetPolicyOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      GET_POLICY_REVISION_METADATA: ::ZitadelClient::OperationMetadata
+      def get_policy_revision: (String project_id, String revision_id, ?Options::GetPolicyRevisionOptions? options) -> Models::Policy
+      def get_policy_revision_with_http_info: (String project_id, String revision_id, ?Options::GetPolicyRevisionOptions? options) -> ::ZitadelClient::ApiResult[Models::Policy]
+      def get_policy_revision_with_streaming_response: (String project_id, String revision_id, ?Options::GetPolicyRevisionOptions? options) -> ::ZitadelClient::ByteStream
+      def get_policy_revision_as_request: (String project_id, String revision_id, ?Options::GetPolicyRevisionOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def get_policy_revision_call_description: (String project_id, String revision_id, ?Options::GetPolicyRevisionOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      LIST_POLICIES_METADATA: ::ZitadelClient::OperationMetadata
+      def list_policies: (String project_id, ?Options::ListPoliciesOptions? options) -> Models::ListPoliciesResponse
+      def list_policies_with_http_info: (String project_id, ?Options::ListPoliciesOptions? options) -> ::ZitadelClient::ApiResult[Models::ListPoliciesResponse]
+      def list_policies_with_streaming_response: (String project_id, ?Options::ListPoliciesOptions? options) -> ::ZitadelClient::ByteStream
+      def list_policies_as_request: (String project_id, ?Options::ListPoliciesOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def list_policies_call_description: (String project_id, ?Options::ListPoliciesOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      def list_policies_pages: (String project_id, ?Options::ListPoliciesOptions? options) -> ::ZitadelClient::Paginator[Models::Policy, String]
+      LIST_POLICY_REVISIONS_METADATA: ::ZitadelClient::OperationMetadata
+      def list_policy_revisions: (String project_id, String policy_id, ?Options::ListPolicyRevisionsOptions? options) -> Models::ListPolicyRevisionsResponse
+      def list_policy_revisions_with_http_info: (String project_id, String policy_id, ?Options::ListPolicyRevisionsOptions? options) -> ::ZitadelClient::ApiResult[Models::ListPolicyRevisionsResponse]
+      def list_policy_revisions_with_streaming_response: (String project_id, String policy_id, ?Options::ListPolicyRevisionsOptions? options) -> ::ZitadelClient::ByteStream
+      def list_policy_revisions_as_request: (String project_id, String policy_id, ?Options::ListPolicyRevisionsOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def list_policy_revisions_call_description: (String project_id, String policy_id, ?Options::ListPolicyRevisionsOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      def list_policy_revisions_pages: (String project_id, String policy_id, ?Options::ListPolicyRevisionsOptions? options) -> ::ZitadelClient::Paginator[Models::Policy, String]
+      PUBLISH_POLICY_METADATA: ::ZitadelClient::OperationMetadata
+      def publish_policy: (String project_id, Models::PublishPolicyRequest publish_policy_request, ?Options::PublishPolicyOptions? options) -> Models::Policy
+      def publish_policy_with_http_info: (String project_id, Models::PublishPolicyRequest publish_policy_request, ?Options::PublishPolicyOptions? options) -> ::ZitadelClient::ApiResult[Models::Policy]
+      def publish_policy_with_streaming_response: (String project_id, Models::PublishPolicyRequest publish_policy_request, ?Options::PublishPolicyOptions? options) -> ::ZitadelClient::ByteStream
+      def publish_policy_as_request: (String project_id, Models::PublishPolicyRequest publish_policy_request, ?Options::PublishPolicyOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def publish_policy_call_description: (String project_id, Models::PublishPolicyRequest publish_policy_request, ?Options::PublishPolicyOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+    end
+  end
+end

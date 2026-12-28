@@ -1,0 +1,16 @@
+use ZitadelClient::SecretString
+
+module ZitadelClient::Models
+  class PasskeyProofPasskey < Dry::Struct
+    ATTRIBUTE_MAP: Hash[Symbol, String]
+    JSON_KEY_MAP: Hash[String, Symbol]
+    OPENAPI_TYPES: Hash[Symbol, String]
+    OPENAPI_FORMATS: Hash[Symbol, String]
+    REQUIRED_NULLABLE: Hash[Symbol, bool]
+    PASSWORD_ATTRIBUTES: Hash[Symbol, bool]
+    def inspect: () -> String
+    def to_s: () -> String
+    def with: (**untyped) -> PasskeyProofPasskey
+    attr_reader assertion: Hash[String, untyped]
+  end
+end

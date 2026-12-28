@@ -1,0 +1,75 @@
+module ZitadelClient
+  module Api
+    interface _TeamsApiInterface
+      def create_team: (String project_id, Models::CreateTeamRequest create_team_request, ?Options::CreateTeamOptions? options) -> Models::TeamResponse
+      def create_team_with_http_info: (String project_id, Models::CreateTeamRequest create_team_request, ?Options::CreateTeamOptions? options) -> ::ZitadelClient::ApiResult[Models::TeamResponse]
+      def create_team_with_streaming_response: (String project_id, Models::CreateTeamRequest create_team_request, ?Options::CreateTeamOptions? options) -> ::ZitadelClient::ByteStream
+      def create_team_as_request: (String project_id, Models::CreateTeamRequest create_team_request, ?Options::CreateTeamOptions? options) -> ::ZitadelClient::BuiltRequest
+      def create_team_membership: (String project_id, String team_id, Models::CreateTeamMembershipRequest create_team_membership_request, ?Options::CreateTeamMembershipOptions? options) -> Models::TeamMembership
+      def create_team_membership_with_http_info: (String project_id, String team_id, Models::CreateTeamMembershipRequest create_team_membership_request, ?Options::CreateTeamMembershipOptions? options) -> ::ZitadelClient::ApiResult[Models::TeamMembership]
+      def create_team_membership_with_streaming_response: (String project_id, String team_id, Models::CreateTeamMembershipRequest create_team_membership_request, ?Options::CreateTeamMembershipOptions? options) -> ::ZitadelClient::ByteStream
+      def create_team_membership_as_request: (String project_id, String team_id, Models::CreateTeamMembershipRequest create_team_membership_request, ?Options::CreateTeamMembershipOptions? options) -> ::ZitadelClient::BuiltRequest
+      def deactivate_team: (String project_id, String team_id, ?Options::DeactivateTeamOptions? options) -> void
+      def deactivate_team_with_http_info: (String project_id, String team_id, ?Options::DeactivateTeamOptions? options) -> ::ZitadelClient::ApiResult[nil]
+      def deactivate_team_as_request: (String project_id, String team_id, ?Options::DeactivateTeamOptions? options) -> ::ZitadelClient::BuiltRequest
+      def delete_team_membership: (String project_id, String team_id, String user_id, ?Options::DeleteTeamMembershipOptions? options) -> void
+      def delete_team_membership_with_http_info: (String project_id, String team_id, String user_id, ?Options::DeleteTeamMembershipOptions? options) -> ::ZitadelClient::ApiResult[nil]
+      def delete_team_membership_as_request: (String project_id, String team_id, String user_id, ?Options::DeleteTeamMembershipOptions? options) -> ::ZitadelClient::BuiltRequest
+      def get_team: (String project_id, String team_id, ?Options::GetTeamOptions? options) -> Models::TeamResponse
+      def get_team_with_http_info: (String project_id, String team_id, ?Options::GetTeamOptions? options) -> ::ZitadelClient::ApiResult[Models::TeamResponse]
+      def get_team_with_streaming_response: (String project_id, String team_id, ?Options::GetTeamOptions? options) -> ::ZitadelClient::ByteStream
+      def get_team_as_request: (String project_id, String team_id, ?Options::GetTeamOptions? options) -> ::ZitadelClient::BuiltRequest
+      def query_teams: (String project_id, Models::QueryTeamsRequest query_teams_request, ?Options::QueryTeamsOptions? options) -> Models::QueryTeamsResponse
+      def query_teams_with_http_info: (String project_id, Models::QueryTeamsRequest query_teams_request, ?Options::QueryTeamsOptions? options) -> ::ZitadelClient::ApiResult[Models::QueryTeamsResponse]
+      def query_teams_with_streaming_response: (String project_id, Models::QueryTeamsRequest query_teams_request, ?Options::QueryTeamsOptions? options) -> ::ZitadelClient::ByteStream
+      def query_teams_as_request: (String project_id, Models::QueryTeamsRequest query_teams_request, ?Options::QueryTeamsOptions? options) -> ::ZitadelClient::BuiltRequest
+      def update_team: (String project_id, String team_id, Models::UpdateTeamRequest update_team_request, ?Options::UpdateTeamOptions? options) -> Models::TeamResponse
+      def update_team_with_http_info: (String project_id, String team_id, Models::UpdateTeamRequest update_team_request, ?Options::UpdateTeamOptions? options) -> ::ZitadelClient::ApiResult[Models::TeamResponse]
+      def update_team_with_streaming_response: (String project_id, String team_id, Models::UpdateTeamRequest update_team_request, ?Options::UpdateTeamOptions? options) -> ::ZitadelClient::ByteStream
+      def update_team_as_request: (String project_id, String team_id, Models::UpdateTeamRequest update_team_request, ?Options::UpdateTeamOptions? options) -> ::ZitadelClient::BuiltRequest
+    end
+    class TeamsApi < BaseApi
+      def initialize: (?::ZitadelClient::ApiClient? api_client, ?::ZitadelClient::Configuration config, ?::ZitadelClient::Auth::Authenticator? authenticator, ?Hash[String, ::ZitadelClient::Auth::Authenticator] scheme_authenticators) -> void
+      CREATE_TEAM_METADATA: ::ZitadelClient::OperationMetadata
+      def create_team: (String project_id, Models::CreateTeamRequest create_team_request, ?Options::CreateTeamOptions? options) -> Models::TeamResponse
+      def create_team_with_http_info: (String project_id, Models::CreateTeamRequest create_team_request, ?Options::CreateTeamOptions? options) -> ::ZitadelClient::ApiResult[Models::TeamResponse]
+      def create_team_with_streaming_response: (String project_id, Models::CreateTeamRequest create_team_request, ?Options::CreateTeamOptions? options) -> ::ZitadelClient::ByteStream
+      def create_team_as_request: (String project_id, Models::CreateTeamRequest create_team_request, ?Options::CreateTeamOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def create_team_call_description: (String project_id, Models::CreateTeamRequest create_team_request, ?Options::CreateTeamOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      CREATE_TEAM_MEMBERSHIP_METADATA: ::ZitadelClient::OperationMetadata
+      def create_team_membership: (String project_id, String team_id, Models::CreateTeamMembershipRequest create_team_membership_request, ?Options::CreateTeamMembershipOptions? options) -> Models::TeamMembership
+      def create_team_membership_with_http_info: (String project_id, String team_id, Models::CreateTeamMembershipRequest create_team_membership_request, ?Options::CreateTeamMembershipOptions? options) -> ::ZitadelClient::ApiResult[Models::TeamMembership]
+      def create_team_membership_with_streaming_response: (String project_id, String team_id, Models::CreateTeamMembershipRequest create_team_membership_request, ?Options::CreateTeamMembershipOptions? options) -> ::ZitadelClient::ByteStream
+      def create_team_membership_as_request: (String project_id, String team_id, Models::CreateTeamMembershipRequest create_team_membership_request, ?Options::CreateTeamMembershipOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def create_team_membership_call_description: (String project_id, String team_id, Models::CreateTeamMembershipRequest create_team_membership_request, ?Options::CreateTeamMembershipOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      DEACTIVATE_TEAM_METADATA: ::ZitadelClient::OperationMetadata
+      def deactivate_team: (String project_id, String team_id, ?Options::DeactivateTeamOptions? options) -> void
+      def deactivate_team_with_http_info: (String project_id, String team_id, ?Options::DeactivateTeamOptions? options) -> ::ZitadelClient::ApiResult[nil]
+      def deactivate_team_as_request: (String project_id, String team_id, ?Options::DeactivateTeamOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def deactivate_team_call_description: (String project_id, String team_id, ?Options::DeactivateTeamOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      DELETE_TEAM_MEMBERSHIP_METADATA: ::ZitadelClient::OperationMetadata
+      def delete_team_membership: (String project_id, String team_id, String user_id, ?Options::DeleteTeamMembershipOptions? options) -> void
+      def delete_team_membership_with_http_info: (String project_id, String team_id, String user_id, ?Options::DeleteTeamMembershipOptions? options) -> ::ZitadelClient::ApiResult[nil]
+      def delete_team_membership_as_request: (String project_id, String team_id, String user_id, ?Options::DeleteTeamMembershipOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def delete_team_membership_call_description: (String project_id, String team_id, String user_id, ?Options::DeleteTeamMembershipOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      GET_TEAM_METADATA: ::ZitadelClient::OperationMetadata
+      def get_team: (String project_id, String team_id, ?Options::GetTeamOptions? options) -> Models::TeamResponse
+      def get_team_with_http_info: (String project_id, String team_id, ?Options::GetTeamOptions? options) -> ::ZitadelClient::ApiResult[Models::TeamResponse]
+      def get_team_with_streaming_response: (String project_id, String team_id, ?Options::GetTeamOptions? options) -> ::ZitadelClient::ByteStream
+      def get_team_as_request: (String project_id, String team_id, ?Options::GetTeamOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def get_team_call_description: (String project_id, String team_id, ?Options::GetTeamOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      QUERY_TEAMS_METADATA: ::ZitadelClient::OperationMetadata
+      def query_teams: (String project_id, Models::QueryTeamsRequest query_teams_request, ?Options::QueryTeamsOptions? options) -> Models::QueryTeamsResponse
+      def query_teams_with_http_info: (String project_id, Models::QueryTeamsRequest query_teams_request, ?Options::QueryTeamsOptions? options) -> ::ZitadelClient::ApiResult[Models::QueryTeamsResponse]
+      def query_teams_with_streaming_response: (String project_id, Models::QueryTeamsRequest query_teams_request, ?Options::QueryTeamsOptions? options) -> ::ZitadelClient::ByteStream
+      def query_teams_as_request: (String project_id, Models::QueryTeamsRequest query_teams_request, ?Options::QueryTeamsOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def query_teams_call_description: (String project_id, Models::QueryTeamsRequest query_teams_request, ?Options::QueryTeamsOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      UPDATE_TEAM_METADATA: ::ZitadelClient::OperationMetadata
+      def update_team: (String project_id, String team_id, Models::UpdateTeamRequest update_team_request, ?Options::UpdateTeamOptions? options) -> Models::TeamResponse
+      def update_team_with_http_info: (String project_id, String team_id, Models::UpdateTeamRequest update_team_request, ?Options::UpdateTeamOptions? options) -> ::ZitadelClient::ApiResult[Models::TeamResponse]
+      def update_team_with_streaming_response: (String project_id, String team_id, Models::UpdateTeamRequest update_team_request, ?Options::UpdateTeamOptions? options) -> ::ZitadelClient::ByteStream
+      def update_team_as_request: (String project_id, String team_id, Models::UpdateTeamRequest update_team_request, ?Options::UpdateTeamOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def update_team_call_description: (String project_id, String team_id, Models::UpdateTeamRequest update_team_request, ?Options::UpdateTeamOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+    end
+  end
+end

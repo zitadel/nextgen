@@ -1,0 +1,9 @@
+module ZitadelClient
+  module Auth
+    module OAuth
+      class Oauth2SchemeAuthorizationCodeAuthenticator < OAuth2AuthorizationCodeAuthenticator
+        def initialize: (String host, ?String? client_id, ?String? client_secret, ?String? redirect_uri, ?env: untyped) -> void
+      end
+    end
+  end
+end

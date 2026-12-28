@@ -1,0 +1,17 @@
+use ZitadelClient::SecretString
+
+module ZitadelClient::Models
+  module InlineObject111
+    def self.openapi_one_of: () -> Array[Symbol]
+    def self.serialize_oneof: (untyped) -> untyped
+    def self.as_auth_unauthorized: (untyped) -> AuthUnauthorized?
+    def self.auth_unauthorized_variant?: (untyped) -> bool
+    def self.from_auth_unauthorized: (AuthUnauthorized) -> AuthUnauthorized
+    def self.as_sess_token_invalid: (untyped) -> SessTokenInvalid?
+    def self.sess_token_invalid_variant?: (untyped) -> bool
+    def self.from_sess_token_invalid: (SessTokenInvalid) -> SessTokenInvalid
+    def self.openapi_discriminator_name: () -> Symbol
+    def self.openapi_discriminator_mapping: () -> Hash[String, Symbol]
+    def self.build: (untyped) -> untyped
+  end
+end

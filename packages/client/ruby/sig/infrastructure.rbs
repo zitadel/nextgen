@@ -1,0 +1,3013 @@
+module ZitadelClient
+  VERSION: String
+
+  module Types
+    Builder: untyped
+    Any: untyped
+    Required: untyped
+    String: untyped
+    Integer: untyped
+    Float: untyped
+    Decimal: untyped
+    Bool: untyped
+    Date: untyped
+    DateTime: untyped
+    Time: untyped
+    Hash: untyped
+    Array: untyped
+    Nil: untyped
+    def self.Instance: (untyped) -> untyped
+  end
+
+  class SecretString
+    def initialize: (String) -> void
+    def expose: () -> String
+    def ==: (untyped) -> bool
+    def eql?: (untyped) -> bool
+    def hash: () -> Integer
+    def to_s: () -> String
+    def inspect: () -> String
+    def to_json: (*untyped) -> String
+    def pretty_print: (untyped) -> void
+    def marshal_dump: () -> bot
+  end
+
+  interface _CallObserver
+    def finish: (CallOutcome) -> untyped
+  end
+
+  # An observer that is also told of each retry of the call; the method is optional.
+  interface _RetryObserver
+    def finish: (CallOutcome) -> untyped
+    def retry: (RetryInfo) -> untyped
+  end
+
+  interface _ContentDecoder
+    def call: (String) -> String
+  end
+
+  # What the logging call hook writes to; a standard Logger is one.
+  interface _CallLogger
+    def debug: () { () -> untyped } -> untyped
+    def warn: () { () -> untyped } -> untyped
+  end
+
+  interface _CallHook
+    def start: (CallInfo, Hash[String, String]) -> _CallObserver?
+  end
+
+  class CallInfo < Data
+    attr_reader operation_id: String
+    attr_reader http_method: String
+    attr_reader url_template: String
+    attr_reader url: String
+    attr_reader server_address: String
+    attr_reader clock: untyped
+    attr_reader tags: Array[String]
+    attr_reader summary: String
+    attr_reader deprecated: bool
+    attr_reader security: Array[Array[SecurityRequirement]]
+    attr_reader extensions: Hash[String, String]
+    def self.new: (operation_id: String, http_method: String, url_template: String, url: String, server_address: String, clock: untyped, ?tags: Array[String], ?summary: String, ?deprecated: bool, ?security: Array[Array[SecurityRequirement]], ?extensions: Hash[String, String]) -> CallInfo
+                | (String, String, String, String, String, untyped, ?Array[String], ?String, ?bool, ?Array[Array[SecurityRequirement]], ?Hash[String, String]) -> CallInfo
+    def initialize: (operation_id: String, http_method: String, url_template: String, url: String, server_address: String, clock: untyped, ?tags: Array[String], ?summary: String, ?deprecated: bool, ?security: Array[Array[SecurityRequirement]], ?extensions: Hash[String, String]) -> void
+  end
+
+  class SecurityRequirement < Data
+    attr_reader scheme: String
+    attr_reader scopes: Array[String]
+    def self.new: (scheme: String, scopes: Array[String]) -> SecurityRequirement
+                | (String, Array[String]) -> SecurityRequirement
+    def initialize: (scheme: String, scopes: Array[String]) -> void
+  end
+
+  class OperationMetadata < Data
+    attr_reader operation_id: String
+    attr_reader http_method: String
+    attr_reader url_template: String
+    attr_reader tags: Array[String]
+    attr_reader summary: String
+    attr_reader deprecated: bool
+    attr_reader security: Array[Array[SecurityRequirement]]
+    attr_reader extensions: Hash[String, String]
+    def self.new: (operation_id: String, http_method: String, url_template: String, tags: Array[String], summary: String, deprecated: bool, security: Array[Array[SecurityRequirement]], extensions: Hash[String, String]) -> OperationMetadata
+                | (String, String, String, Array[String], String, bool, Array[Array[SecurityRequirement]], Hash[String, String]) -> OperationMetadata
+    def initialize: (operation_id: String, http_method: String, url_template: String, tags: Array[String], summary: String, deprecated: bool, security: Array[Array[SecurityRequirement]], extensions: Hash[String, String]) -> void
+  end
+
+  class CallOutcome < Data
+    attr_reader status_code: Integer
+    attr_reader headers: ResponseHeaders?
+    attr_reader error: Exception?
+    attr_reader duration: ISO8601::Duration
+    attr_reader request_body_size: Integer?
+    def self.new: (status_code: Integer, headers: ResponseHeaders?, error: Exception?, duration: ISO8601::Duration, ?request_body_size: Integer?) -> CallOutcome
+                | (Integer, ResponseHeaders?, Exception?, ISO8601::Duration, ?Integer?) -> CallOutcome
+    def initialize: (status_code: Integer, headers: ResponseHeaders?, error: Exception?, duration: ISO8601::Duration, ?request_body_size: Integer?) -> void
+  end
+
+  class RetryInfo < Data
+    attr_reader attempt: Integer
+    attr_reader delay: ISO8601::Duration
+    attr_reader status_code: Integer
+    attr_reader error: Exception?
+    def self.new: (attempt: Integer, delay: ISO8601::Duration, status_code: Integer, error: Exception?) -> RetryInfo
+                | (Integer, ISO8601::Duration, Integer, Exception?) -> RetryInfo
+  end
+
+  module CallHook
+    class ChainObserver
+      def initialize: (Array[untyped]) -> void
+      def retry: (RetryInfo) -> void
+      def finish: (CallOutcome) -> void
+    end
+    class Chain
+      def initialize: (Array[untyped]) -> void
+      def start: (CallInfo, Hash[String, String]) -> ChainObserver
+    end
+    def self.chain: (*untyped) -> Chain
+  end
+
+  class LoggingCallHook
+    class Observer
+      def initialize: (_CallLogger, CallInfo, String?) -> void
+      def retry: (RetryInfo) -> void
+      def finish: (CallOutcome) -> void
+
+      private
+
+      def record: (String, String?, Hash[String, untyped]) -> Hash[String, untyped]
+      def status_of: (CallOutcome | RetryInfo) -> Integer?
+      def media_type_of: (String?) -> String?
+      def retry_reason: (RetryInfo) -> String
+      def error_type: (CallOutcome) -> String?
+    end
+
+    def initialize: (_CallLogger) -> void
+    def start: (CallInfo, Hash[String, String]) -> Observer
+
+    private
+
+    def trace_id_of: (Hash[String, String]) -> String?
+  end
+
+  class Configuration
+    attr_reader base_url: String
+    attr_reader default_headers: Hash[String, String]
+    attr_reader call_hook: _CallHook?
+    attr_reader validate_constraints: bool
+    attr_reader default_query_params: Hash[String, untyped]
+    def initialize: (base_url: String, default_headers: Hash[String, String], ?call_hook: _CallHook?, ?validate_constraints: bool, ?default_query_params: Hash[String, untyped]) -> void
+    def self.builder: () -> Configuration::Builder
+    def self.default_configuration: () -> Configuration
+    def inspect: () -> String
+    def to_s: () -> String
+
+    class Builder
+      def base_url: (String) -> Builder
+      def default_header: (String, String) -> Builder
+      def default_headers: (Hash[String, String]) -> Builder
+      def default_query_params: (Hash[String, untyped]) -> Builder
+      def call_hook: (untyped) -> Builder
+      def validate_constraints: (bool) -> Builder
+      def server: (ServerConfiguration, ?Hash[String, String]) -> Builder
+      def build: () -> Configuration
+    end
+  end
+
+  class TransportOptions
+    SENSITIVE_HEADER_NAME: Regexp
+
+    attr_reader verify_ssl: bool
+    attr_reader ca_cert_path: String?
+    attr_reader proxy: String?
+    attr_reader timeout: Numeric?
+    attr_reader follow_redirects: bool
+    attr_reader max_redirects: Integer?
+    attr_reader user_agent: String?
+    attr_reader default_headers: Hash[String, String]
+    attr_reader inject_request_id: bool
+    attr_reader idempotency_header: String?
+    attr_reader attempt_header: String?
+    attr_reader compress_requests: bool
+    attr_reader max_retries: Integer
+    attr_reader jitter: bool
+    attr_reader connection: untyped
+    attr_reader idle_timeout: (Integer | Float)?
+    attr_reader max_response_bytes: Integer?
+    attr_reader content_decoders: Hash[String, _ContentDecoder]
+    attr_reader cancellation_token: CancellationToken?
+    def initialize: (verify_ssl: bool, ca_cert_path: String?, proxy: String?, timeout: Numeric?, follow_redirects: bool, max_redirects: Integer?, user_agent: String?, default_headers: Hash[String, String], inject_request_id: bool, ?max_retries: Integer, ?jitter: bool, ?connection: untyped, ?idle_timeout: (Integer | Float)?, ?max_response_bytes: Integer?, ?content_decoders: Hash[String, _ContentDecoder], ?cancellation_token: CancellationToken?, ?idempotency_header: String?, ?attempt_header: String?, ?compress_requests: bool) -> void
+    def self.builder: () -> TransportOptions::Builder
+    def self.follows_redirects?: (untyped) -> bool
+    def self.validate_proxy!: (String?) -> void
+    def self.validate_timeout!: (untyped) -> Numeric?
+    def self.validate_max_retries!: (untyped) -> Integer
+    def self.validate_should_retry!: (untyped) -> untyped
+    def self.validate_max_redirects!: (untyped) -> untyped
+    def self.validate_idle_timeout!: (untyped) -> (Integer | Float)?
+    def self.validate_max_response_bytes!: (untyped) -> Integer?
+    def self.validate_content_decoder_name!: (String) -> String
+    def self.validate_idempotency_header!: (untyped) -> String?
+    def self.validate_attempt_header!: (untyped) -> String?
+    private def self.validate_header_name!: (String, untyped) -> String?
+    def self.validate_omit_headers!: (untyped) -> Array[String]?
+    def self.validate_content_decoders!: (Hash[String, _ContentDecoder]) -> Hash[String, _ContentDecoder]
+    def self.validate_connection!: (untyped, bool, String?, String?) -> void
+    def self.redact_headers: (Hash[String, untyped]) -> Hash[String, untyped]
+    def self.redact_url: (String?) -> String?
+    def self.mask_userinfo: (String) -> String
+    def self.sensitive_header?: (String) -> bool
+    def inspect: () -> String
+    def to_s: () -> String
+
+    class Builder
+      def verify_ssl: (bool) -> Builder
+      def ca_cert_path: (String?) -> Builder
+      def proxy: (String?) -> Builder
+      def timeout: (Numeric?) -> Builder
+      def follow_redirects: (bool) -> Builder
+      def max_redirects: (Integer?) -> Builder
+      def user_agent: (String?) -> Builder
+      def default_header: (String, String) -> Builder
+      def default_headers: (Hash[String, String]) -> Builder
+      def inject_request_id: (bool) -> Builder
+      def idempotency_header: (String?) -> Builder
+      def attempt_header: (String?) -> Builder
+      def compress_requests: (bool) -> Builder
+      def max_retries: (Integer) -> Builder
+      def jitter: (bool) -> Builder
+      def connection: (untyped) -> Builder
+      def idle_timeout: ((Integer | Float)?) -> Builder
+      def max_response_bytes: (Integer?) -> Builder
+      def content_decoder: (String, _ContentDecoder) -> Builder
+      def cancellation_token: (CancellationToken?) -> Builder
+      def build: () -> TransportOptions
+    end
+  end
+
+  class ServerVariable
+    attr_reader default_value: String
+    attr_reader description: String?
+    attr_reader enum_values: Array[String]
+    def initialize: (default_value: String, ?description: String?, ?enum_values: Array[String]) -> void
+    def ==: (untyped) -> bool
+    def eql?: (untyped) -> bool
+    def hash: () -> Integer
+  end
+
+  class ServerConfiguration
+    attr_reader url_template: String
+    attr_reader description: String?
+    attr_reader variables: Hash[String, ServerVariable]
+    attr_reader name: String?
+    def initialize: (url_template: String, ?description: String?, ?variables: Hash[String, ServerVariable], ?name: String?) -> void
+    def url: (?Hash[String, String]) -> String
+  end
+
+  module Servers
+    SERVER_0: ServerConfiguration
+    ALL: Array[ServerConfiguration]
+    def self.by_name: (String) -> ServerConfiguration
+  end
+
+  # The headers of a response, every value of each header kept in order and
+  # never joined. get returns the first value; get_fields returns every value.
+  # Frozen after construction.
+  class ResponseHeaders
+    def initialize: (?(Hash[untyped, untyped]?)) -> void
+    def self.wrap: (ResponseHeaders | Hash[untyped, untyped] | nil) -> ResponseHeaders?
+    def get: (String) -> String?
+    def get_fields: (String) -> Array[String]
+    def to_h: () -> Hash[String, Array[String]]
+    def names: () -> Array[String]
+    def empty?: () -> bool
+    def without: (*String) -> ResponseHeaders
+  end
+
+  class ApiHttpResponse
+    attr_reader status_code: Integer
+    attr_reader body: String
+    attr_reader headers: ResponseHeaders
+    def initialize: (status_code: Integer, body: String, headers: ResponseHeaders | Hash[String, String]) -> void
+  end
+
+  class ApiResult[T]
+    attr_reader status_code: Integer
+    attr_reader data: T
+    attr_reader raw_body: String
+    attr_reader headers: ResponseHeaders
+    def initialize: (status_code: Integer, data: T, raw_body: String, headers: ResponseHeaders | Hash[String, String]) -> void
+  end
+
+  class BuiltRequest
+    attr_reader method: String
+    attr_reader url: String
+    attr_reader headers: Hash[String, String]
+    attr_reader body: (String | BodySource)?
+    def initialize: (method: String, url: String, headers: Hash[String, String], body: (String | BodySource)?) -> void
+    def inspect: () -> String
+    def to_s: () -> String
+  end
+
+  interface _StreamSource
+    def read: (Integer) -> String?
+    def close: () -> void
+  end
+
+  class ApiStreamResponse
+    attr_reader status_code: Integer
+    attr_reader headers: ResponseHeaders
+    attr_reader body: _StreamSource
+    def initialize: (status_code: Integer, headers: ResponseHeaders | Hash[String, String], body: _StreamSource) -> void
+    def read_bounded: (Integer) -> ApiHttpResponse
+    def close: () -> void
+    def inspect: () -> String
+    def to_s: () -> String
+    private
+    def read_up_to: (Integer) -> String
+    def text_content_type?: (String) -> bool
+    def decode_text: (String, String) -> String
+  end
+
+  class CancellationToken
+    @lock: Thread::Mutex
+    @cancelled: bool
+    @listeners: Array[^() -> void]
+    def initialize: () -> void
+    def cancel: () -> void
+    def cancelled?: () -> bool
+    def on_cancel: () { () -> void } -> ^() -> void
+    def self.guard: [T] (CancellationToken?) { () -> T } -> T
+  end
+
+  class BodySource
+    LABELS: Hash[Symbol, String]
+    class Parts
+      CHUNK: Integer
+      @parts: Array[String | BodySource]
+      @index: Integer
+      @stream: untyped
+      @piece: untyped
+      @pending: String
+      def initialize: (Array[String | BodySource]) -> void
+      def read: (?Integer? length, ?String? outbuf) -> String?
+      def readpartial: (Integer length, ?String? outbuf) -> String
+      def close: () -> void
+      private
+      def fill: () -> void
+      def release_current: () -> void
+    end
+    def self.composed: (Array[String | BodySource]) -> BodySource
+    def self.of: (String) -> BodySource
+    def self.of_file: (String | Pathname) -> BodySource
+    def self.from_factory: (?untyped, ?length: Integer?) ?{ () -> untyped } -> BodySource
+    def self.once: (untyped, ?length: Integer?) -> BodySource
+    private def self.checked_length: (Integer?) -> Integer?
+    attr_reader bytes: String?
+    def replayable?: () -> bool
+    def length: () -> Integer?
+    def open: () -> untyped
+    def release: (untyped) -> void
+    attr_reader filename: String?
+    attr_reader content_type: String?
+    def with_filename: (String?) -> BodySource
+    def with_content_type: (String?) -> BodySource
+    def to_s: () -> String
+    def inspect: () -> String
+    private
+    def copy_with: (Symbol, String?) -> BodySource
+    def initialize: (Symbol, ?bytes: String?, ?path: String?, ?factory: untyped, ?stream: untyped, ?length: Integer?, ?parts: Array[String | BodySource]?, ?replayable: bool) -> void
+    def open_file: () -> File
+    def open_factory: () -> untyped
+    def open_parts: () -> Parts
+    def take_stream: () -> untyped
+  end
+
+  class ByteStream
+    CHUNK_SIZE: Integer
+    attr_reader status_code: Integer
+    attr_reader headers: ResponseHeaders
+    def initialize: (status_code: Integer, headers: ResponseHeaders | Hash[String, String], source: _StreamSource) -> void
+    def read: (?Integer? length, ?String? outbuf) -> String?
+    def read_partial: (?Integer) -> String?
+    def each: (?Integer) ?{ (String) -> void } -> (Enumerator[String, ByteStream] | ByteStream)
+    def read_all: () -> String
+    def close: () -> void
+    def inspect: () -> String
+    def to_s: () -> String
+    private
+    def ensure_open: () -> void
+    def take: (Integer) -> String
+    def take_all: () -> String
+    def fill: (Integer?) -> void
+    def finish_read: (String?, String?) -> String?
+  end
+
+  class ServerSentEvent < Data
+    attr_reader id: String?
+    attr_reader event: String
+    attr_reader data: untyped
+    attr_reader retry: Integer?
+    attr_reader raw: String
+    def self.new: (id: String?, event: String, data: untyped, retry: Integer?, raw: String) -> ServerSentEvent
+                | (String?, String, untyped, Integer?, String) -> ServerSentEvent
+    def inspect: () -> String
+    def to_s: () -> String
+  end
+
+  class StreamOptions
+    attr_reader idle_timeout: (Integer | Float)?
+    attr_reader max_reconnects: Integer?
+    attr_reader reconnect_delay: Integer?
+    attr_reader last_event_id: String?
+    attr_reader max_event_bytes: Integer?
+    def initialize: (?idle_timeout: (Integer | Float)?, ?max_reconnects: Integer?, ?reconnect_delay: Integer?, ?last_event_id: String?, ?max_event_bytes: Integer?) -> void
+    def inspect: () -> String
+    def to_s: () -> String
+    private
+    def at_least!: (Integer, untyped, String) -> Integer?
+  end
+
+  class RequestOptions
+    attr_reader timeout: Numeric?
+    attr_reader max_retries: Integer?
+    attr_reader cancellation_token: CancellationToken?
+    attr_reader credential_origins: Array[String]?
+    attr_reader omit_headers: Array[String]?
+    attr_reader should_retry: (^(RetryInfo, bool) -> bool)?
+    def initialize: (?timeout: Numeric?, ?max_retries: Integer?, ?cancellation_token: CancellationToken?, ?credential_origins: Array[String]?, ?omit_headers: Array[String]?, ?should_retry: (^(RetryInfo, bool) -> bool)?) -> void
+  end
+
+  module EventStream
+    class TooLongError < StandardError
+    end
+
+    class RawEvent < Data
+      attr_reader id: String?
+      attr_reader event: String
+      attr_reader data: String
+      attr_reader retry: Integer?
+      def self.new: (id: String?, event: String, data: String, retry: Integer?) -> RawEvent
+                  | (String?, String, String, Integer?) -> RawEvent
+    end
+
+    interface _PartialReader
+      def read_partial: (?Integer) -> String?
+    end
+
+    class LineReader
+      CHUNK_SIZE: Integer
+      def initialize: (_PartialReader, Integer) -> void
+      def terminated?: () -> bool
+      def read_line: () -> String?
+      private
+      def drop_line_feed: () -> void
+      def take_line: (Integer) -> String
+      def take_unterminated: () -> String?
+      def decode: (String) -> String
+    end
+
+    class SseParser
+      attr_reader last_event_id: String
+      attr_reader server_retry: Integer?
+      def initialize: (_PartialReader, Integer, String?) -> void
+      def next_event: () -> RawEvent?
+      private
+      def dispatch: (String, String) -> RawEvent
+    end
+  end
+
+  class JsonLinesStream
+    include Enumerable[untyped]
+    RECORD_SEPARATOR: String
+    MULTIPART_MIXED: Regexp
+    RECORD_MEDIA_TYPE: Regexp
+    LINE_MEDIA_TYPE: Regexp
+    BOUNDARY_PARAMETER: Regexp
+    def initialize: (source: ByteStream, decoder: (^(String) -> untyped)?, max_line_bytes: Integer, method: String, path: String, ?record_separated: bool) -> void
+    def status_code: () -> Integer
+    def headers: () -> ResponseHeaders
+    def each: () { (untyped) -> void } -> self
+            | () -> Enumerator[untyped, self]
+    def close: () -> void
+    def inspect: () -> String
+    def to_s: () -> String
+    private
+    def read_item: () -> Array[untyped]?
+    def read_record: () -> Array[untyped]?
+    def read_part: () -> Array[untyped]?
+    def decode_record: (String, Integer, ?String?) -> Array[untyped]?
+    def missing_separator: () -> Errors::SerializationException
+    def decode: (String) -> untyped
+    def refuse_null: (untyped) -> untyped
+    def failure: (String, Exception?) -> Errors::SerializationException
+  end
+
+  interface _Opener
+    def call: (String) -> ByteStream
+  end
+
+  class SseStream
+    include Enumerable[ServerSentEvent]
+    MAX_RECONNECT_DELAY_MS: Integer
+    RETRY_AFTER_CAP_MS: Integer
+    RECONNECTABLE_STATUSES: Array[Integer]
+    def self.open: (opener: _Opener, decoder: (^(String) -> untyped)?, terminator: String?, options: StreamOptions?, has_body: bool, method: String, path: String, ?single_use_body: bool, ?clock: untyped, ?jitter: bool) -> SseStream
+    def self.connect_to: (_Opener, String, String, String) -> ByteStream
+    def self.reconnect_wait_ms: (Integer, Integer, Integer?, Integer?, Float) -> Integer
+    attr_reader last_event_id: String
+    def status_code: () -> Integer
+    def headers: () -> ResponseHeaders
+    def each: () { (ServerSentEvent) -> void } -> self
+            | () -> Enumerator[ServerSentEvent, self]
+    def close: () -> void
+    def inspect: () -> String
+    def to_s: () -> String
+    private
+    def initialize: (_Opener, (^(String) -> untyped)?, String?, StreamOptions, bool, bool, String, String, ByteStream, String, ?clock: untyped, ?jitter: bool) -> void
+    def read_next: () -> ServerSentEvent?
+    def advance: () -> ServerSentEvent?
+    def deliver: (EventStream::RawEvent) -> ServerSentEvent?
+    def decode: (String) -> untyped
+    def reconnect: (Errors::NetworkException?) -> bool
+    def exhausted: (Errors::ApiException?) -> Errors::ApiException
+    def retry_after_of: (untyped) -> Integer?
+    def pause: (Integer) -> void
+    def finish: () -> void
+    def serialization_error: (String, Exception) -> Errors::SerializationException
+  end
+
+  class Page[T, C]
+    attr_reader items: Array[T]
+    attr_reader next_cursor: C?
+    attr_reader result: ApiResult[untyped]
+    def initialize: (items: Array[T], next_cursor: C?, result: ApiResult[untyped]) -> void
+    def inspect: () -> String
+    def to_s: () -> String
+  end
+
+  module LinkHeader
+    class Link < Struct[untyped]
+      attr_accessor target: String
+      attr_accessor relations: Array[String]
+      def self.new: (String, Array[String]) -> Link
+    end
+    def self.next_target: (String?) -> String?
+    def self.parse: (String) -> Array[Link]
+    private def self.read_parameters: (String, Integer) -> [Integer, Array[String]]
+    private def self.read_value: (String, Integer) -> [String, Integer]
+    private def self.skip_to_comma: (String, Integer) -> Integer
+  end
+
+  interface _PageWalker[T, C]
+    def next_page: () -> Page[T, C]?
+  end
+
+  class Paginator[T, C]
+    include Enumerable[T]
+    class CursorPages[T, C]
+      def initialize: (C?, ^(C?) -> ApiResult[untyped], ^(untyped) -> Array[T]?, ^(C?, untyped, Array[T]) -> C?, String) -> void
+      def next_page: () -> Page[T, C]?
+      private
+      def fetch_page: () -> ApiResult[untyped]
+      def repeated_error: () -> Errors::PaginationException
+    end
+    class LinkPages[T]
+      def initialize: (String, ^(String?) -> ApiResult[untyped], ^(untyped) -> Array[T]?, ^(ApiResult[untyped]) -> String?, String) -> void
+      def next_page: () -> Page[T, nil]?
+      def self.link_header_of: (ResponseHeaders) -> String?
+      private
+      def fetch_page: () -> ApiResult[untyped]
+      def repeated_error: () -> Errors::PaginationException
+      def resolve: (String) -> String
+      def same_origin?: (URI::Generic, URI::Generic) -> bool
+    end
+    def self.of_cursor: [T, C] (start: C?, fetch: ^(C?) -> ApiResult[untyped], items: untyped, next_cursor: untyped, request_path: String, ?has_more: untyped) -> Paginator[T, C]
+    def self.of_offset: [T] (start: Integer?, fetch: ^(Integer?) -> ApiResult[untyped], items: untyped, request_path: String, ?has_more: untyped) -> Paginator[T, Integer]
+    def self.of_page: [T] (start: Integer?, fetch: ^(Integer?) -> ApiResult[untyped], items: untyped, request_path: String, ?has_more: untyped) -> Paginator[T, Integer]
+    private def self.counted: (untyped) { (untyped, untyped) -> untyped } -> ^(untyped, untyped, untyped) -> untyped
+    def self.of_link: [T] (base_url: String, fetch: ^(String?) -> ApiResult[untyped], items: untyped, request_path: String) -> Paginator[T, nil]
+    def self.of_next_url: [T] (base_url: String, fetch: ^(String?) -> ApiResult[untyped], items: untyped, next_url: untyped, request_path: String) -> Paginator[T, nil]
+    def initialize: (^() -> _PageWalker[T, C]) -> void
+    def each: () { (T) -> void } -> self
+            | () -> Enumerator[T, void]
+    def items: () -> Enumerator[T, void]
+    def pages: () -> Enumerator[Page[T, C], void]
+  end
+
+  class StreamBody
+    CLOSED_MESSAGE: String
+    QUEUE_CAPACITY: Integer
+    ABORT_WAIT_S: Integer
+    WAIT_SLICE_S: Float
+    SINK_KEY: Symbol
+    attr_reader status: Integer?
+    attr_reader headers: ResponseHeaders?
+    def initialize: (method: String, url: String, idle_ms: (Integer | Float)?, ?clock: untyped) -> void
+    def start: () { (StreamBody) -> void } -> StreamBody
+    def push_head: (Integer, untyped) -> void
+    def push_data: (String) -> void
+    def await_head: (Float?) -> StreamBody?
+    def decode_with: (String?) -> void
+    def on_release: () { (StreamBody) -> void } -> void
+    def read: (Integer) -> String?
+    def close: () -> void
+    def cancel: () -> void
+    def bind_cancellation: (CancellationToken) -> void
+    private
+    def cancel_call: () -> void
+    def request_path_of: (String) -> String
+    def check_readable: () -> void
+    def take: (Integer) -> String
+    def next_event: (Float?) -> untyped
+    def pull: () -> void
+    def handle: (untyped) -> void
+    def receive: (String) -> void
+    def inflate: (String) -> String
+    def finish_body: () -> void
+    def translate: (Exception) -> Errors::ApiException
+    def decode_error: (Exception) -> Errors::ApiException
+    def with_cause: (Errors::ApiException, Exception) -> Errors::ApiException
+    def fail_with: (Errors::ApiException) -> bot
+    def halt: () -> void
+    def release: () -> void
+  end
+
+  module Errors
+    class OpenAPIException < StandardError
+    end
+
+    class ApiException < ::ZitadelClient::Errors::OpenAPIException
+      attr_reader status_code: Integer
+      attr_reader response_headers: ResponseHeaders?
+      attr_reader response_body: String?
+      attr_reader error_body: untyped
+      attr_reader request_method: String?
+      attr_reader request_path: String?
+      def self.from_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?error_schemas: Hash[String, untyped]?) -> ApiException
+      private def self.declared_error_class: (Hash[String, untyped]?, Integer) -> untyped
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def self.status_error: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?marked_field: String?, ?description: String?) -> ApiException
+      def self.status_fallback: (Integer, (ResponseHeaders | Hash[String, String])?, String?, Exception, ?request_method: String?, ?request_path: String?, ?marked_field: String?, ?description: String?) -> ApiException
+      def self.message_of: (Integer, String?, ?marked_field: String?, ?description: String?) -> String
+      private def self.server_message: (String?, String?) -> String?
+      private def self.words: (untyped) -> String?
+      private def self.plain_text: (String?) -> String?
+      MESSAGE_FIELDS: Array[String]
+      MAX_MESSAGE_BYTES: Integer
+      PLAIN_LINE: Regexp
+      private def self.parse_error_body: (String?) -> untyped
+      def initialize: (?untyped) -> void
+      def detail_message: () -> String
+      def message: () -> String
+      def typed_error_body: (untyped) -> untyped
+      def retryable?: () -> bool
+      def request_id: () -> String?
+      MAX_RENDERED_BODY_BYTES: Integer
+      CREDENTIAL_RESPONSE_HEADERS: Array[String]
+
+      private
+
+      def rendered_headers: () -> Hash[String, String | Array[String]]
+      def rendered_body: () -> String
+    end
+
+    class ClientException < ApiException
+    end
+
+    class BadRequestException < ClientException
+      def initialize: (?message: String?, ?response_body: String?, ?response_headers: (ResponseHeaders | Hash[String, String])?, ?error_body: untyped, ?request_method: String?, ?request_path: String?) -> void
+    end
+
+    class UnauthorizedException < ClientException
+      def initialize: (?message: String?, ?response_body: String?, ?response_headers: (ResponseHeaders | Hash[String, String])?, ?error_body: untyped, ?request_method: String?, ?request_path: String?) -> void
+    end
+
+    class ForbiddenException < ClientException
+      def initialize: (?message: String?, ?response_body: String?, ?response_headers: (ResponseHeaders | Hash[String, String])?, ?error_body: untyped, ?request_method: String?, ?request_path: String?) -> void
+    end
+
+    class NotFoundException < ClientException
+      def initialize: (?message: String?, ?response_body: String?, ?response_headers: (ResponseHeaders | Hash[String, String])?, ?error_body: untyped, ?request_method: String?, ?request_path: String?) -> void
+    end
+
+    class ConflictException < ClientException
+      def initialize: (?message: String?, ?response_body: String?, ?response_headers: (ResponseHeaders | Hash[String, String])?, ?error_body: untyped, ?request_method: String?, ?request_path: String?) -> void
+    end
+
+    class PaymentRequiredException < ClientException
+      def initialize: (?message: String?, ?response_body: String?, ?response_headers: (ResponseHeaders | Hash[String, String])?, ?error_body: untyped, ?request_method: String?, ?request_path: String?) -> void
+    end
+
+    class MethodNotAllowedException < ClientException
+      def initialize: (?message: String?, ?response_body: String?, ?response_headers: (ResponseHeaders | Hash[String, String])?, ?error_body: untyped, ?request_method: String?, ?request_path: String?) -> void
+    end
+
+    class RequestTimeoutException < ClientException
+      def initialize: (?message: String?, ?response_body: String?, ?response_headers: (ResponseHeaders | Hash[String, String])?, ?error_body: untyped, ?request_method: String?, ?request_path: String?) -> void
+    end
+
+    class GoneException < ClientException
+      def initialize: (?message: String?, ?response_body: String?, ?response_headers: (ResponseHeaders | Hash[String, String])?, ?error_body: untyped, ?request_method: String?, ?request_path: String?) -> void
+    end
+
+    class PayloadTooLargeException < ClientException
+      def initialize: (?message: String?, ?response_body: String?, ?response_headers: (ResponseHeaders | Hash[String, String])?, ?error_body: untyped, ?request_method: String?, ?request_path: String?) -> void
+    end
+
+    class UnsupportedMediaTypeException < ClientException
+      def initialize: (?message: String?, ?response_body: String?, ?response_headers: (ResponseHeaders | Hash[String, String])?, ?error_body: untyped, ?request_method: String?, ?request_path: String?) -> void
+    end
+
+    class LockedException < ClientException
+      def initialize: (?message: String?, ?response_body: String?, ?response_headers: (ResponseHeaders | Hash[String, String])?, ?error_body: untyped, ?request_method: String?, ?request_path: String?) -> void
+    end
+
+    class NotImplementedException < ServerException
+      def initialize: (?message: String?, ?response_body: String?, ?response_headers: (ResponseHeaders | Hash[String, String])?, ?error_body: untyped, ?request_method: String?, ?request_path: String?) -> void
+    end
+
+    class BadGatewayException < ServerException
+      def initialize: (?message: String?, ?response_body: String?, ?response_headers: (ResponseHeaders | Hash[String, String])?, ?error_body: untyped, ?request_method: String?, ?request_path: String?) -> void
+    end
+
+    class ServiceUnavailableException < ServerException
+      def initialize: (?message: String?, ?response_body: String?, ?response_headers: (ResponseHeaders | Hash[String, String])?, ?error_body: untyped, ?request_method: String?, ?request_path: String?) -> void
+    end
+
+    class GatewayTimeoutException < ServerException
+      def initialize: (?message: String?, ?response_body: String?, ?response_headers: (ResponseHeaders | Hash[String, String])?, ?error_body: untyped, ?request_method: String?, ?request_path: String?) -> void
+    end
+
+    class UnprocessableEntityException < ClientException
+      def initialize: (?message: String?, ?response_body: String?, ?response_headers: (ResponseHeaders | Hash[String, String])?, ?error_body: untyped, ?request_method: String?, ?request_path: String?) -> void
+    end
+
+    class TooManyRequestsException < ClientException
+      def initialize: (?message: String?, ?response_body: String?, ?response_headers: (ResponseHeaders | Hash[String, String])?, ?error_body: untyped, ?request_method: String?, ?request_path: String?) -> void
+    end
+
+    class ServerException < ApiException
+    end
+
+    class InternalServerErrorException < ServerException
+      def initialize: (?message: String?, ?response_body: String?, ?response_headers: (ResponseHeaders | Hash[String, String])?, ?error_body: untyped, ?request_method: String?, ?request_path: String?) -> void
+    end
+
+    class NetworkException < ApiException
+      def initialize: (?message: String?, ?request_method: String?, ?request_path: String?) -> void
+    end
+
+    class NetworkTimeoutException < NetworkException
+    end
+
+    class StreamException < NetworkException
+    end
+
+    class CancelledException < StandardError
+      def initialize: (?String message) -> void
+    end
+
+    class ResponseTooLargeException < ApiException
+      attr_reader limit: Integer
+      def initialize: (limit: Integer, ?status_code: Integer, ?response_headers: (ResponseHeaders | Hash[String, String])?, ?request_method: String?, ?request_path: String?) -> void
+    end
+
+    class PaginationException < ::ZitadelClient::Errors::OpenAPIException
+      attr_reader request_path: String?
+      def initialize: (String, ?String?) -> void
+    end
+
+    class SerializationException < ::ZitadelClient::Errors::OpenAPIException
+      attr_reader cause: Exception?
+      attr_reader status_code: Integer?
+      attr_reader response_headers: ResponseHeaders?
+      attr_reader response_body: String?
+      attr_reader request_method: String?
+      attr_reader request_path: String?
+      def initialize: (String, ?Exception?) -> void
+      def with_response: (status_code: Integer, headers: ResponseHeaders?, body: String?, request_method: String?, request_path: String?) -> SerializationException
+    end
+
+    class ReqInvalidException < BadRequestException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::ReqInvalid
+    end
+
+    class AuthUnauthorizedException < UnauthorizedException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::AuthUnauthorized
+    end
+
+    class InlineObject121Exception < ForbiddenException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject121
+    end
+
+    class AppNotFoundException < NotFoundException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::AppNotFound
+    end
+
+    class InternalException < InternalServerErrorException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::Internal
+    end
+
+    class NotImplementedModelException < NotImplementedException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::NotImplemented
+    end
+
+    class UnavailableException < ServiceUnavailableException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::Unavailable
+    end
+
+    class ErrorDetailsException < ApiException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::ErrorDetails
+    end
+
+    class InlineObject120Exception < BadRequestException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject120
+    end
+
+    class InlineObject122Exception < ConflictException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject122
+    end
+
+    class ReqTooLargeException < PayloadTooLargeException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::ReqTooLarge
+    end
+
+    class AppIdempotencyKeyReusedException < UnprocessableEntityException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::AppIdempotencyKeyReused
+    end
+
+    class InlineObject123Exception < ForbiddenException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject123
+    end
+
+    class InlineObject124Exception < BadRequestException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject124
+    end
+
+    class InlineObject125Exception < NotFoundException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject125
+    end
+
+    class AppDeclaredException < ConflictException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::AppDeclared
+    end
+
+    class InlineObject26Exception < BadRequestException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject26
+    end
+
+    class InlineObject69Exception < ForbiddenException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject69
+    end
+
+    class InlineObject70Exception < NotFoundException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject70
+    end
+
+    class InlineObject71Exception < ConflictException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject71
+    end
+
+    class InlineObject72Exception < InternalServerErrorException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject72
+    end
+
+    class InlineObject73Exception < BadRequestException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject73
+    end
+
+    class AttNotFoundException < NotFoundException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::AttNotFound
+    end
+
+    class InlineObject13Exception < ConflictException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject13
+    end
+
+    class InlineObject3Exception < BadRequestException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject3
+    end
+
+    class InlineObject75Exception < ConflictException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject75
+    end
+
+    class InlineObject14Exception < BadRequestException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject14
+    end
+
+    class InlineObject12Exception < NotFoundException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject12
+    end
+
+    class InlineObject74Exception < ConflictException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject74
+    end
+
+    class TooManyRequestsModelException < TooManyRequestsException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::TooManyRequests
+    end
+
+    class InlineObject114Exception < ForbiddenException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject114
+    end
+
+    class BrndNotFoundException < NotFoundException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::BrndNotFound
+    end
+
+    class InlineObject115Exception < BadRequestException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject115
+    end
+
+    class InlineObject117Exception < ForbiddenException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject117
+    end
+
+    class ConnNotFoundException < NotFoundException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::ConnNotFound
+    end
+
+    class InlineObject118Exception < ConflictException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject118
+    end
+
+    class InlineObject119Exception < ForbiddenException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject119
+    end
+
+    class InlineObject143Exception < ForbiddenException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject143
+    end
+
+    class DlgNotFoundException < NotFoundException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::DlgNotFound
+    end
+
+    class CreateDeploymentBadRequestException < BadRequestException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::CreateDeploymentBadRequest
+    end
+
+    class InlineObject158Exception < ForbiddenException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject158
+    end
+
+    class InlineObject159Exception < NotFoundException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject159
+    end
+
+    class DeploymentConflictException < ConflictException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::DeploymentConflict
+    end
+
+    class InlineObject160Exception < InternalServerErrorException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject160
+    end
+
+    class InlineObject89Exception < ForbiddenException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject89
+    end
+
+    class DepNotFoundException < NotFoundException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::DepNotFound
+    end
+
+    class InlineObject163Exception < ForbiddenException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject163
+    end
+
+    class InlineObject164Exception < NotFoundException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject164
+    end
+
+    class InlineObject161Exception < BadRequestException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject161
+    end
+
+    class InlineObject162Exception < ForbiddenException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject162
+    end
+
+    class InlineObject153Exception < ForbiddenException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject153
+    end
+
+    class EvtNotFoundException < NotFoundException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::EvtNotFound
+    end
+
+    class InlineObject105Exception < BadRequestException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject105
+    end
+
+    class InlineObject103Exception < ForbiddenException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject103
+    end
+
+    class FlowdefNotFoundException < NotFoundException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::FlowdefNotFound
+    end
+
+    class InlineObject99Exception < BadRequestException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject99
+    end
+
+    class InlineObject100Exception < ForbiddenException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject100
+    end
+
+    class InlineObject101Exception < NotFoundException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject101
+    end
+
+    class InlineObject102Exception < BadRequestException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject102
+    end
+
+    class FlowdefRevisionConflictException < ConflictException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::FlowdefRevisionConflict
+    end
+
+    class InlineObject104Exception < InternalServerErrorException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject104
+    end
+
+    class InlineObject49Exception < BadRequestException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject49
+    end
+
+    class InlineObject50Exception < ForbiddenException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject50
+    end
+
+    class InlineObject51Exception < NotFoundException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject51
+    end
+
+    class InlineObject52Exception < ConflictException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject52
+    end
+
+    class InlineObject53Exception < InternalServerErrorException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject53
+    end
+
+    class InlineObject54Exception < BadRequestException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject54
+    end
+
+    class InlineObject55Exception < UnauthorizedException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject55
+    end
+
+    class FlowTooManyRequestsException < TooManyRequestsException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::FlowTooManyRequests
+    end
+
+    class InlineObject56Exception < InternalServerErrorException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject56
+    end
+
+    class SubmitFlowStep400ResponseException < BadRequestException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::SubmitFlowStep400Response
+    end
+
+    class InlineObject57Exception < ForbiddenException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject57
+    end
+
+    class InlineObject58Exception < NotFoundException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject58
+    end
+
+    class InlineObject59Exception < ConflictException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject59
+    end
+
+    class InlineObject150Exception < ForbiddenException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject150
+    end
+
+    class InvNotFoundException < NotFoundException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InvNotFound
+    end
+
+    class InlineObject151Exception < ConflictException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject151
+    end
+
+    class InlineObject146Exception < ForbiddenException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject146
+    end
+
+    class InlineObject145Exception < BadRequestException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject145
+    end
+
+    class InlineObject147Exception < ConflictException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject147
+    end
+
+    class InlineObject148Exception < InternalServerErrorException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject148
+    end
+
+    class InlineObject144Exception < ForbiddenException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject144
+    end
+
+    class InlineObject149Exception < ForbiddenException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject149
+    end
+
+    class InlineObject152Exception < ForbiddenException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject152
+    end
+
+    class InvAlreadyMemberException < ConflictException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InvAlreadyMember
+    end
+
+    class InlineObject116Exception < ForbiddenException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject116
+    end
+
+    class OauthsetNotFoundException < NotFoundException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::OauthsetNotFound
+    end
+
+    class InlineObject85Exception < BadRequestException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject85
+    end
+
+    class InlineObject86Exception < ForbiddenException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject86
+    end
+
+    class InlineObject87Exception < NotFoundException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject87
+    end
+
+    class OriginKindConflictException < ConflictException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::OriginKindConflict
+    end
+
+    class BuildReleaseBadRequestException < BadRequestException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::BuildReleaseBadRequest
+    end
+
+    class InlineObject130Exception < ForbiddenException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject130
+    end
+
+    class InlineObject133Exception < NotFoundException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject133
+    end
+
+    class InlineObject134Exception < ConflictException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject134
+    end
+
+    class InlineObject37Exception < BadRequestException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject37
+    end
+
+    class InlineObject38Exception < ForbiddenException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject38
+    end
+
+    class InlineObject39Exception < NotFoundException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject39
+    end
+
+    class InlineObject40Exception < ConflictException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject40
+    end
+
+    class InlineObject131Exception < BadRequestException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject131
+    end
+
+    class InlineObject132Exception < NotFoundException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject132
+    end
+
+    class AppRegisteredException < ConflictException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::AppRegistered
+    end
+
+    class InlineObject41Exception < NotFoundException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject41
+    end
+
+    class PlatformAdminFromConfigurationException < ConflictException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::PlatformAdminFromConfiguration
+    end
+
+    class InlineObject154Exception < ForbiddenException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject154
+    end
+
+    class VarNotFoundException < NotFoundException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::VarNotFound
+    end
+
+    class InlineObject128Exception < BadRequestException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject128
+    end
+
+    class InlineObject129Exception < ForbiddenException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject129
+    end
+
+    class PolNotFoundException < NotFoundException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::PolNotFound
+    end
+
+    class InlineObject79Exception < ForbiddenException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject79
+    end
+
+    class ProjNotFoundException < NotFoundException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::ProjNotFound
+    end
+
+    class InlineObject126Exception < ForbiddenException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject126
+    end
+
+    class RelNotFoundException < NotFoundException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::RelNotFound
+    end
+
+    class InlineObject96Exception < ForbiddenException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject96
+    end
+
+    class SchNotFoundException < NotFoundException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::SchNotFound
+    end
+
+    class InlineObject36Exception < ForbiddenException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject36
+    end
+
+    class ReqNotFoundException < NotFoundException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::ReqNotFound
+    end
+
+    class InlineObject127Exception < BadRequestException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject127
+    end
+
+    class PolRevisionConflictException < ConflictException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::PolRevisionConflict
+    end
+
+    class InlineObject97Exception < BadRequestException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject97
+    end
+
+    class InlineObject98Exception < ConflictException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject98
+    end
+
+    class InlineObject88Exception < BadRequestException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject88
+    end
+
+    class OriginNotFoundException < NotFoundException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::OriginNotFound
+    end
+
+    class InlineObject90Exception < NotFoundException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject90
+    end
+
+    class InlineObject135Exception < ForbiddenException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject135
+    end
+
+    class RevokeReleaseConflictException < ConflictException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::RevokeReleaseConflict
+    end
+
+    class InlineObject155Exception < BadRequestException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject155
+    end
+
+    class InlineObject156Exception < NotFoundException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject156
+    end
+
+    class InlineObject157Exception < InternalServerErrorException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject157
+    end
+
+    class InlineObject80Exception < BadRequestException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject80
+    end
+
+    class InlineObject81Exception < ForbiddenException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject81
+    end
+
+    class InlineObject25Exception < ForbiddenException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject25
+    end
+
+    class InlineObject29Exception < ConflictException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject29
+    end
+
+    class UserPasswordHashingBusyException < TooManyRequestsException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::UserPasswordHashingBusy
+    end
+
+    class InlineObject8Exception < ForbiddenException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject8
+    end
+
+    class InlineObject15Exception < ConflictException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject15
+    end
+
+    class InlineObject27Exception < ForbiddenException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject27
+    end
+
+    class InlineObject28Exception < ConflictException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject28
+    end
+
+    class InlineObject91Exception < InternalServerErrorException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject91
+    end
+
+    class InlineObject106Exception < BadRequestException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject106
+    end
+
+    class InlineObject107Exception < ForbiddenException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject107
+    end
+
+    class InlineObject108Exception < NotFoundException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject108
+    end
+
+    class TeamAlreadyExistsException < ConflictException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::TeamAlreadyExists
+    end
+
+    class InlineObject47Exception < NotFoundException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject47
+    end
+
+    class TeamUserNotActiveException < ConflictException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::TeamUserNotActive
+    end
+
+    class InlineObjectException < BadRequestException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject
+    end
+
+    class InlineObject1Exception < ForbiddenException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject1
+    end
+
+    class UserNotFoundException < NotFoundException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::UserNotFound
+    end
+
+    class UserAlreadyExistsException < ConflictException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::UserAlreadyExists
+    end
+
+    class InlineObject11Exception < BadRequestException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject11
+    end
+
+    class InlineObject109Exception < ForbiddenException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject109
+    end
+
+    class TeamTeamNotFoundException < NotFoundException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::TeamTeamNotFound
+    end
+
+    class InlineObject110Exception < ConflictException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject110
+    end
+
+    class InlineObject23Exception < ForbiddenException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject23
+    end
+
+    class InlineObject24Exception < NotFoundException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject24
+    end
+
+    class UserLastSignInMethodException < ConflictException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::UserLastSignInMethod
+    end
+
+    class UserPasskeyNotFoundException < NotFoundException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::UserPasskeyNotFound
+    end
+
+    class AttUnmetAuthenticationRequirementsException < ConflictException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::AttUnmetAuthenticationRequirements
+    end
+
+    class InlineObject5Exception < ConflictException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject5
+    end
+
+    class InlineObject44Exception < ForbiddenException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject44
+    end
+
+    class InlineObject4Exception < ForbiddenException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject4
+    end
+
+    class InlineObject10Exception < NotFoundException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject10
+    end
+
+    class InlineObject93Exception < BadRequestException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject93
+    end
+
+    class InlineObject94Exception < NotFoundException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject94
+    end
+
+    class RelRevokedException < ConflictException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::RelRevoked
+    end
+
+    class InlineObject20Exception < ForbiddenException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject20
+    end
+
+    class InlineObject9Exception < NotFoundException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject9
+    end
+
+    class SessProjectMismatchException < ForbiddenException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::SessProjectMismatch
+    end
+
+    class SessNotFoundException < NotFoundException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::SessNotFound
+    end
+
+    class InlineObject92Exception < ForbiddenException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject92
+    end
+
+    class InlineObject42Exception < ForbiddenException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject42
+    end
+
+    class InlineObject43Exception < NotFoundException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject43
+    end
+
+    class InlineObject2Exception < ForbiddenException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject2
+    end
+
+    class InlineObject48Exception < BadRequestException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject48
+    end
+
+    class InlineObject22Exception < ForbiddenException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject22
+    end
+
+    class ConsentNotFoundException < NotFoundException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::ConsentNotFound
+    end
+
+    class InlineObject95Exception < ForbiddenException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject95
+    end
+
+    class InlineObject45Exception < NotFoundException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject45
+    end
+
+    class InlineObject46Exception < ConflictException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject46
+    end
+
+    class InlineObject16Exception < BadRequestException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject16
+    end
+
+    class InlineObject17Exception < ForbiddenException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject17
+    end
+
+    class InlineObject18Exception < NotFoundException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject18
+    end
+
+    class InlineObject19Exception < ConflictException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject19
+    end
+
+    class InlineObject21Exception < ForbiddenException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject21
+    end
+
+    class InlineObject7Exception < ConflictException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject7
+    end
+
+    class InlineObject6Exception < ForbiddenException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject6
+    end
+
+    class CompleteProjectClaim403ResponseException < ForbiddenException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::CompleteProjectClaim403Response
+    end
+
+    class InlineObject84Exception < NotFoundException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject84
+    end
+
+    class AlreadyClaimedResponseException < ConflictException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::AlreadyClaimedResponse
+    end
+
+    class GetProjectClaimStatus410ResponseException < GoneException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::GetProjectClaimStatus410Response
+    end
+
+    class InlineObject76Exception < BadRequestException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject76
+    end
+
+    class InlineObject77Exception < ForbiddenException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject77
+    end
+
+    class InlineObject78Exception < InternalServerErrorException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject78
+    end
+
+    class InlineObject82Exception < BadRequestException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject82
+    end
+
+    class InlineObject83Exception < ForbiddenException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject83
+    end
+
+    class ProjClaimWindowExpiredException < GoneException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::ProjClaimWindowExpired
+    end
+
+    class GetProjectClaimStatus403ResponseException < ForbiddenException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::GetProjectClaimStatus403Response
+    end
+
+    class ClaimChallengeNotFoundException < NotFoundException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::ClaimChallengeNotFound
+    end
+
+    class InlineObject35Exception < ForbiddenException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject35
+    end
+
+    class ProjPermissionDeniedException < ForbiddenException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::ProjPermissionDenied
+    end
+
+    class InlineObject136Exception < BadRequestException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject136
+    end
+
+    class InlineObject137Exception < ForbiddenException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject137
+    end
+
+    class InlineObject138Exception < NotFoundException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject138
+    end
+
+    class RoleAssignmentAlreadyExistsException < ConflictException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::RoleAssignmentAlreadyExists
+    end
+
+    class InlineObject142Exception < ForbiddenException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject142
+    end
+
+    class RoleAssignmentNotFoundException < NotFoundException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::RoleAssignmentNotFound
+    end
+
+    class InlineObject141Exception < ForbiddenException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject141
+    end
+
+    class InlineObject139Exception < BadRequestException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject139
+    end
+
+    class InlineObject140Exception < ForbiddenException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject140
+    end
+
+    class InlineObject111Exception < UnauthorizedException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject111
+    end
+
+    class InlineObject112Exception < ForbiddenException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject112
+    end
+
+    class InlineObject113Exception < NotFoundException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject113
+    end
+
+    class InlineObject60Exception < BadRequestException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject60
+    end
+
+    class InlineObject61Exception < ForbiddenException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject61
+    end
+
+    class InlineObject62Exception < NotFoundException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject62
+    end
+
+    class InlineObject63Exception < ConflictException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject63
+    end
+
+    class InlineObject64Exception < InternalServerErrorException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject64
+    end
+
+    class InlineObject65Exception < ForbiddenException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject65
+    end
+
+    class InlineObject66Exception < ConflictException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject66
+    end
+
+    class InlineObject67Exception < TooManyRequestsException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject67
+    end
+
+    class InlineObject68Exception < InternalServerErrorException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject68
+    end
+
+    class InlineObject31Exception < BadRequestException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject31
+    end
+
+    class InlineObject32Exception < ForbiddenException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject32
+    end
+
+    class InlineObject33Exception < InternalServerErrorException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject33
+    end
+
+    class InlineObject30Exception < ForbiddenException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject30
+    end
+
+    class InlineObject34Exception < ForbiddenException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::InlineObject34
+    end
+
+    class TknPatNotFoundException < NotFoundException
+      MESSAGE_FIELD: String?
+      def self.from_error_response: (Integer, (ResponseHeaders | Hash[String, String])?, String?, ?request_method: String?, ?request_path: String?, ?description: String?) -> ApiException
+      def error_body: () -> ::ZitadelClient::Models::TknPatNotFound
+    end
+
+    class OAuth2TokenException < ::ZitadelClient::Errors::OpenAPIException
+    end
+
+    class OAuth2ServerException < ::ZitadelClient::Errors::OpenAPIException
+      attr_reader status_code: Integer
+      attr_reader code: String?
+      attr_reader description: String?
+      attr_reader uri: String?
+      attr_reader raw_body: String
+      def initialize: (Integer, String?, String?, String?, String) -> void
+    end
+  end
+
+  class ApiClient
+    def send_request: (Symbol | String, String, Hash[String, String], untyped, ?no_redirect: bool) -> ApiHttpResponse
+    def send_streaming: (Symbol | String, String, Hash[String, String], untyped, ?timeout: Numeric?, ?max_retries: Integer?, ?idle_timeout: (Integer | Float)?) -> ApiStreamResponse
+    def close: () -> void
+  end
+
+  class SystemClock
+    def now: () -> Time
+    def monotonic: () -> Float
+    def sleep: (Integer | Float | Rational) -> void
+  end
+
+  def self.clock_of: (untyped) -> untyped
+
+  class DefaultApiClient < ApiClient
+    EXTRA_SENSITIVE_HEADER_NAMES: Array[String]
+    IDEMPOTENT_METHODS: Array[String]
+    SAFE_METHODS: Array[String]
+    FILE_MEDIA_TYPES: Hash[String, String]
+    STANDARD_METHODS: Array[Symbol]
+    RETRYABLE_STATUS_CODES: Array[Integer]
+    private def tls_failure?: (untyped) -> bool
+    RETRY_BASE_DELAY_S: Float
+    RETRY_MAX_DELAY_S: Float
+    RETRY_JITTER: Float
+    RETRY_AFTER_CAP_S: Float
+    HTTP_MONTH: Regexp
+    HTTP_TIME: Regexp
+    HTTP_DATES: Array[Regexp]
+    STREAM_ENCODINGS: String
+    STREAM_READ_TIMEOUT_S: Integer
+    DECODE_INPUT_SLICE: Integer
+    class StreamSpec
+      attr_reader idle_ms: (Integer | Float)?
+      def initialize: ((Integer | Float)?) -> void
+    end
+    module HeadSignal
+      RAW_HEAD_KEY: Symbol
+      def request: (untyped, ?untyped) ?{ (untyped) -> untyped } -> untyped
+    end
+    module StrictEof
+      def connection_for: (untyped) ?{ (untyped) -> untyped } -> untyped
+    end
+    module QueryParamsEncoder
+      RAW_QUERY_KEY: String
+      def self.encode: (untyped) -> String?
+      def self.decode: (String?) -> untyped
+    end
+    attr_reader clock: untyped
+    def jitter: () -> bool
+    def idempotency_header_for: (Symbol | String, ?Array[String]) -> String?
+    def attempt_header_for: (?Array[String]) -> String?
+    def compresses_requests?: (?Array[String]) -> bool
+    def self.without_headers: (Hash[String, String], Array[String]) -> Hash[String, String]
+    def write_multipart: (Hash[String, String], untyped) -> [Hash[String, String], String | BodySource]
+
+    def initialize: (?TransportOptions?, ?clock: untyped) -> void
+    def send_request: (Symbol | String, String, Hash[String, String], untyped, ?no_redirect: bool, ?retry_headers: (^() -> Hash[String, String])?, ?no_default_headers: bool, ?timeout: (Numeric | false)?, ?max_retries: Integer?, ?cancellation_token: CancellationToken?, ?on_retry: (^(RetryInfo) -> untyped)?, ?omit_default_headers: Array[String], ?plain_body: (^() -> String)?, ?should_retry: (^(RetryInfo, bool) -> bool)?) -> ApiHttpResponse
+    def send_streaming: (Symbol | String, String, Hash[String, String], untyped, ?no_redirect: bool, ?retry_headers: (^() -> Hash[String, String])?, ?no_default_headers: bool, ?timeout: (Numeric | false)?, ?max_retries: Integer?, ?idle_timeout: (Integer | Float)?, ?on_retry: (^(RetryInfo) -> untyped)?, ?omit_default_headers: Array[String], ?plain_body: (^() -> String)?, ?should_retry: (^(RetryInfo, bool) -> bool)?) -> ApiStreamResponse
+    def with_client_cancellation: [T] (?CancellationToken?) { () -> T } -> T
+    def remaining_call_options: (Hash[Symbol, untyped], Float, Integer) -> Hash[Symbol, untyped]
+    def close: () -> void
+    def self.supported_encodings: () -> String
+    def self.safe_parse_uri: (String) -> URI::Generic?
+    def self.same_origin?: (String, String) -> bool
+    def self.effective_port: (URI::Generic) -> Integer
+    def self.retry_after_seconds: (String?, Time) -> Float?
+    def self.should_retry?: (Integer, String?) -> bool
+    def self.retry_after_ms_seconds: (String?) -> Float?
+    private def self.http_date: (String, Time) -> Time?
+    private
+    def default_headers_for: (bool, Array[String]) -> Hash[String, String]
+    def unless_default: (String?, Array[String]) -> String?
+    def perform_stream: (Symbol | String, String, Hash[String, String], untyped, bool, (^() -> Hash[String, String])?, Hash[String, String], (Numeric | false)?, Integer?, (Integer | Float)?, ?(^(RetryInfo) -> untyped)?, ?(^() -> String)?, ?(^(RetryInfo, bool) -> bool)?) -> ApiStreamResponse
+    def open_stream: (StreamBody) -> ApiStreamResponse
+    def register_stream: (StreamBody) -> void
+    def abort_hop: (untyped) -> void
+    def open_hop: (Symbol, String, untyped, Hash[String, String], Float?, Numeric?, StreamSpec) -> StreamBody
+    def perform_request: (Symbol | String, String, Hash[String, String], untyped, bool, (^() -> Hash[String, String])?, Hash[String, String], (Numeric | false)?, Integer?, ?(^(RetryInfo) -> untyped)?, ?(^() -> String)?, ?(^(RetryInfo, bool) -> bool)?) -> ApiHttpResponse
+    def enter_request: () -> void
+    def leave_request: () -> void
+    def release_connection: () -> void
+    def transmit: (Symbol | String, String, Hash[String, String], untyped, bool, Float?, Hash[String, String], Numeric?, ?StreamSpec?) -> untyped
+    def transmit_with_retries: (Symbol | String, String, Hash[String, String], untyped, bool, Float?, (^() -> Hash[String, String])?, Hash[String, String], Numeric?, Integer, ?StreamSpec?, ?(^(RetryInfo) -> untyped)?, ?(^() -> String)?, ?(^(RetryInfo, bool) -> bool)?) -> untyped
+    def guarded_notice: ((^(RetryInfo) -> untyped)?, ?CancellationToken?) -> (^(RetryInfo) -> untyped)?
+    def retry_info: (Integer, Float, untyped, Errors::NetworkException?) -> RetryInfo
+    def retry_refused?: (^(RetryInfo, bool) -> bool, RetryInfo, bool, untyped) -> bool
+    def give_up: (Errors::NetworkException?, untyped) -> untyped
+    def retryable_network_error?: (Errors::NetworkException) -> bool
+    def renewed_headers: (^() -> Hash[String, String], untyped) -> Hash[String, String]?
+    def replayable_body?: (untyped) -> bool
+    def retry_delay: (Integer, untyped) -> Float
+    def retry_response?: (untyped) -> bool
+    def server_delay: (untyped) -> Float?
+    def pause: (Float) -> void
+    def jitter_sample: () -> Float
+    def run_hop: (Symbol, String, untyped, Hash[String, String], Float?, Numeric?, ?StreamSpec?) -> untyped
+    def dispatch: (Symbol, String, untyped, Hash[String, String]) ?{ (untyped) -> void } -> untyped
+    def buffered_dispatch: (Symbol, String, untyped, Hash[String, String]) ?{ (untyped) -> void } -> untyped
+    def response_too_large: (untyped, untyped, untyped) -> Errors::ResponseTooLargeException
+    def check_decoded_size!: (untyped, Integer) -> void
+    def each_decoded_slice: (String, String) { (String) -> void } -> void
+    def each_input_slice: (String) { (String) -> void } -> void
+    def wire_body: (BodySource) -> [untyped, Hash[String, String]]
+    def dispatch_wire: (Symbol, String, untyped, Hash[String, String]) ?{ (untyped) -> void } -> untyped
+    def header?: (Hash[String, String], String) -> bool
+    def validate_header_values!: (Hash[String, untyped]) -> void
+    def redact_url_text: (String?) -> String
+    def network_error_class: (Faraday::Error) -> singleton(Errors::NetworkException)
+    def validate_ca_cert_path: (String?) -> void
+    def https_to_http_downgrade?: (String, String) -> bool
+    def text_content_type?: (String) -> bool
+    def decode_text_body: (String, String?) -> String
+    def detect_encoding: (String?) -> Encoding
+    def utf16_bom?: (untyped) -> bool
+    def unusable_response: (untyped, String) -> Errors::ApiException
+    def advertised_encodings: () -> String
+    def decompress_body: (untyped, untyped, Hash[String, _ContentDecoder]) -> untyped
+    def zstd_inflate: (String) -> String
+    def connection: () -> untyped
+    def build_connection: () -> untyped
+    def proxy_settings: (String?) -> (String | Hash[Symbol, untyped])?
+    def build_multipart_body: (Hash[String, untyped], String) -> (String | BodySource)
+    def build_ordered_multipart_body: (Array[untyped], String) -> (String | BodySource)
+    def ordered_part_pieces: (untyped, String, ValueSerializer::EncodedPart?) -> Array[String | BodySource]
+    def nested_encoding?: (untyped) -> bool
+    def nested_part_pieces: (String?, untyped, untyped, String) -> Array[String | BodySource]
+    def multipart_pieces: (untyped, untyped, String, ?ValueSerializer::EncodedPart?) -> Array[String | BodySource]
+    def file_part_mime: (BodySource, ValueSerializer::EncodedPart?, String?) -> String
+    def multipart_part: (String, untyped, String, ?ValueSerializer::EncodedPart?) -> String
+    def encoded_part_headers: (ValueSerializer::EncodedPart?) -> String
+    def sanitize_multipart_field_name: (String | Symbol) -> String
+    def build_content_disposition: ((String | Symbol)?, String?) -> String
+    def escape_quoted: (String) -> String
+    def rfc5987_encode: (String) -> String
+    def sniff_part_mime: (String?) -> String
+    def redirect_status?: (Integer | String) -> bool
+    def resolve_url: (String, String) -> String?
+  end
+
+  class ValueSerializer
+    def self.serialize: (untyped, Symbol, String, ?collection_format: Symbol?) -> untyped
+    def self.serialize_styled: (String, untyped, Symbol, String, Symbol?, String?, bool) -> untyped
+    def self.serialize_deep_object: (String, untyped) -> Hash[String, String]
+    private def self.deep_object_items: (String, Array[untyped]) -> Hash[String, String]
+    def self.query_entries: (String, untyped, String, Symbol?, String?, bool, bool) -> Hash[String, untyped]
+    def self.wire_entries: (Hash[untyped, untyped]) -> Array[[untyped, untyped]]
+    def self.serialize_query_string: (String, untyped, Hash[String, String], Array[String]) -> Hash[String, untyped]
+    def self.query_string_value: (String, String, untyped, String?) -> untyped
+    def self.encode_query_allowing_reserved: (String?) -> String
+    def self.maybe_allow_reserved: (untyped, bool) -> untyped
+    def self.encoded_part: (untyped, String?, Array[[String, String]], ?NestedEncoding?) -> untyped
+    def self.part_content_type: (String, String?, Array[String]) -> String?
+    def self.part_headers: (String, Array[[String, String]], *[String, String?]) -> Array[[String, String]]
+    def self.encode_path_segment: (String str) -> String
+    def self.encode_content_cookie: (String?) -> String
+    def self.cookie_pairs: (String, untyped, bool) -> String
+    def self.allow_reserved_in_path: (String) -> String
+
+    PRESERVE_ENCODED: Hash[String, String]
+    RESERVED_PRESERVED: Hash[String, String]
+    COOKIE_OCTETS: Regexp
+
+    class AllowReservedValue
+      attr_reader value: untyped
+      def initialize: (untyped) -> void
+    end
+
+    class ExplodedFields
+      attr_reader fields: Hash[String, untyped]
+      def initialize: (Hash[String, untyped]) -> void
+    end
+
+    class PartEncoding
+      attr_reader content_type: String?
+      attr_reader headers: Hash[String, String]
+      attr_reader nested: NestedEncoding?
+      def initialize: (String?, Hash[String, String], ?NestedEncoding?) -> void
+    end
+
+    class NestedEncoding
+      attr_reader named: Hash[String, PartEncoding]
+      attr_reader prefix: Array[PartEncoding]
+      attr_reader item: PartEncoding?
+      def initialize: (Hash[String, PartEncoding], Array[PartEncoding], PartEncoding?) -> void
+    end
+
+    class OrderedParts
+      attr_reader parts: Array[untyped]
+      def initialize: (Array[untyped]) -> void
+    end
+
+    def self.ordered_parts: (Array[untyped], Array[PartEncoding], PartEncoding?) -> OrderedParts
+    def self.part_encoding: (String?, Array[[String, String]], ?NestedEncoding?) -> PartEncoding
+    def self.nested_encoding: (Hash[String, PartEncoding], Array[PartEncoding], PartEncoding?) -> NestedEncoding
+
+    class EncodedPart
+      attr_reader value: untyped
+      attr_reader content_type: String?
+      attr_reader headers: Hash[String, String]
+      attr_reader nested: NestedEncoding?
+      def initialize: (untyped, String?, Hash[String, String], ?NestedEncoding?) -> void
+    end
+
+    private
+
+    def self.date_only: (untyped) -> untyped
+    def self.serialize_nil: (Symbol) -> untyped
+    def self.serialize_array: (Array[untyped], Symbol, Symbol?) -> untyped
+    def self.serialize_query_array: (Array[untyped], Symbol?) -> untyped
+    def self.write_styled: (String, untyped, Symbol, String, Symbol?, String?, bool) -> untyped
+    def self.encode_item: (untyped value, Symbol location) -> String
+    def self.object_fields: (untyped) -> Hash[untyped, untyped]?
+    def self.serialize_object: (String, Hash[untyped, untyped], Symbol, String?, bool) -> String
+    def self.object_field_text: (String, untyped, untyped) -> String
+    def self.cookie_octets: (String, String) -> String
+  end
+
+  class ObjectSerializer
+    DEFAULT_DATETIME_FORMAT: String
+    RFC3339_DATETIME_REGEX: Regexp
+    FULL_DATE_REGEX: Regexp
+    PARTIAL_TIME_REGEX: Regexp
+    PLAIN_PATH_NAME: Regexp
+    MAX_JSON_DEPTH: Integer
+    EXACT_NUMBER_TOKEN: String
+    EXACT_NUMBER_PREFIX: String
+    WRITTEN_SCALE: ObjectSpace::WeakMap[BigDecimal, Integer]
+    module ScaledDecimal
+      def self.try_convert: (String) -> BigDecimal
+    end
+    def self.scaled_decimal: (String) -> BigDecimal
+    PROTOBUF_DURATION_REGEX: Regexp
+    PROTOBUF_DURATION_MAX_SECONDS: Integer
+    UUID_REGEX: Regexp
+    PLAIN_DECIMAL_REGEX: Regexp
+    INT64_RANGE: Range[Integer]
+    def self.stringify: (untyped) -> String
+    def self.encode_base64_param: (String?) -> String?
+    def self.serialize: (untyped, ?Hash[String, untyped]?) -> String
+    def self.serialize_json_value: (untyped) -> String
+    private def self.merge_raw_body: (untyped, Hash[String, untyped]) -> untyped
+    private def self.raw_json_value: (untyped) -> untyped
+    def self.encode_oneof_body: (untyped, String) -> untyped
+    def self.parse_json: (String, ?symbolize_names: bool, ?decimal: bool) -> untyped
+    private def self.exact_number_pattern: () -> Regexp
+    def self.decimal_to_plain: (BigDecimal) -> String
+    def self.ip_to_text: (IPAddr) -> String
+    def self.parse_ip: (untyped, ?Symbol?) -> IPAddr
+    def self.check_ip_family: (IPAddr, Symbol?) -> IPAddr
+    def self.parse_decimal_string: (untyped) -> BigDecimal
+    private def self.free_form_value: (untyped) -> untyped
+    private def self.json_keys: (untyped) -> untyped
+    IPV4_REGEX: Regexp
+    IPV6_REGEX: Regexp
+    private def self.json_max_depth: (String) -> Integer
+    def self.deserialize: (untyped, String) -> untyped
+    def self.to_path_value: (untyped) -> String
+    def self.to_query_value: (untyped, ?Symbol?) -> untyped
+    def self.to_header_value: (untyped) -> String
+    def self.to_cookie_value: (untyped) -> String
+    def self.to_form_value: (untyped) -> String
+    def self.convert_element: (untyped, String) -> untyped
+    def self.model_type?: (String) -> bool
+    def self.convert_to_type: (untyped, String) -> untyped
+    private def self.sanitize_for_serialization: (untyped, ?Set[Integer]) -> untyped
+    def self.sort_scalar_set: (Array[untyped]) -> Array[untyped]
+    private def self.deserialize_model: (untyped, untyped) -> untyped
+    private def self.build_model: (untyped, Hash[untyped, untyped]) -> untyped
+    private def self.decode_at: [T] (String | Integer) { () -> T } -> T
+    private def self.located: (StandardError, String | Integer) -> StandardError
+    private def self.decode_path_text: (Array[String | Integer]?) -> String
+    private def self.decode_items: (untyped) { (untyped) -> untyped } -> Array[untyped]
+    private def self.decode_values: (untyped) { (untyped) -> untyped } -> Hash[untyped, untyped]
+    private def self.deserialize_tuple: (untyped, untyped) -> untyped
+    def self.apply_format_on_deserialize: (untyped, String?) -> untyped
+    def self.apply_format_on_serialize: (untyped, String?) -> untyped
+    def self.validate_uuid: (untyped) -> String
+    def self.validate_int32: (Integer?) -> Integer?
+    URI_REGEX: Regexp
+    def self.validate_uri: (untyped) -> String
+    def self.encode_byte: (untyped) -> String
+    def self.decode_byte: (untyped) -> String
+    def self.parse_date_time: (String) -> Time
+    def self.parse_date: (String) -> Date
+    def self.parse_time_of_day: (String) -> Tod::TimeOfDay
+    def self.format_time_of_day: (Tod::TimeOfDay) -> String
+    def self.duration_to_protobuf_json: (ISO8601::Duration) -> String
+    def self.duration_from_protobuf_json: (String) -> ISO8601::Duration
+  end
+
+  class TraceContextUtil
+    def self.inject_trace_context: (Hash[String, String]) -> void
+  end
+
+  module ConstraintValidator
+    APPLICATION_SLUG_PATTERN: Regexp?
+    APPLICATION_CLIENT_SLUG_PATTERN: Regexp?
+    APPLICATION_CLIENT_CLIENT_ID_PATTERN: Regexp?
+    APPLICATION_CLIENT_SECRET_PATTERN: Regexp?
+    BRANDING_TYPOGRAPHY_FONT_FAMILY_PATTERN: Regexp?
+    COMPLETE_CLAIM_REQUEST_CHALLENGE_ID_PATTERN: Regexp?
+    COMPLETE_MY_PASSKEY_REGISTRATION_REQUEST_AUTH_ATTEMPT_ID_PATTERN: Regexp?
+    CONNECTION_SLUG_PATTERN: Regexp?
+    CONNECTION_ID_JAG_ISSUER_PATTERN: Regexp?
+    CONNECTION_OIDC_ISSUER_PATTERN: Regexp?
+    CONNECTION_OIDC_JWKS_URI_PATTERN: Regexp?
+    CONNECTION_OIDC_AUTHORIZATION_ENDPOINT_PATTERN: Regexp?
+    CONNECTION_OIDC_TOKEN_ENDPOINT_PATTERN: Regexp?
+    CONNECTION_OIDC_USERINFO_ENDPOINT_PATTERN: Regexp?
+    CONNECTION_OIDC_CLIENT_SECRET_PATTERN: Regexp?
+    CREATE_FLOW_REQUEST_FLOW_DEFINITION_NAME_PATTERN: Regexp?
+    CREATE_FLOW_REQUEST_SCHEMA_VERSION_PATTERN: Regexp?
+    CREATE_MY_PASSKEY_REGISTRATION_REQUEST_AUTH_ATTEMPT_ID_PATTERN: Regexp?
+    FLOW_DEFINITION_NAME_PATTERN: Regexp?
+    FLOW_DEFINITION_STEP_NAME_PATTERN: Regexp?
+    INVITATION_TEAM_MEMBER_PAYLOAD_TEAM_ID_PATTERN: Regexp?
+    def self.validate: (untyped) -> void
+
+    private
+
+    def self.compile: (String) -> Regexp?
+    def self.validate_value: (untyped, String) -> void
+    def self.check_application: (untyped, String) -> void
+    def self.check_application_client: (untyped, String) -> void
+    def self.check_auth_methods: (untyped, String) -> void
+    def self.check_authentication_evaluate_facts: (untyped, String) -> void
+    def self.check_authentication_evaluate_request: (untyped, String) -> void
+    def self.check_begin_user_passkey_registration_request: (untyped, String) -> void
+    def self.check_branding: (untyped, String) -> void
+    def self.check_branding_shape: (untyped, String) -> void
+    def self.check_branding_typography: (untyped, String) -> void
+    def self.check_build_release_request: (untyped, String) -> void
+    def self.check_client_admit_config: (untyped, String) -> void
+    def self.check_client_admit_evaluate_input: (untyped, String) -> void
+    def self.check_client_admit_evaluate_request: (untyped, String) -> void
+    def self.check_client_admit_policy_input: (untyped, String) -> void
+    def self.check_complete_claim_request: (untyped, String) -> void
+    def self.check_complete_my_passkey_registration_request: (untyped, String) -> void
+    def self.check_configuration_bundle: (untyped, String) -> void
+    def self.check_connection: (untyped, String) -> void
+    def self.check_connection_id_jag: (untyped, String) -> void
+    def self.check_connection_oidc: (untyped, String) -> void
+    def self.check_create_application_request: (untyped, String) -> void
+    def self.check_create_deployment_request: (untyped, String) -> void
+    def self.check_create_flow_definition_request: (untyped, String) -> void
+    def self.check_create_flow_request: (untyped, String) -> void
+    def self.check_create_invitation_common: (untyped, String) -> void
+    def self.check_create_invitation_project_member_request: (untyped, String) -> void
+    def self.check_create_invitation_team_member_request: (untyped, String) -> void
+    def self.check_create_my_passkey_registration_request: (untyped, String) -> void
+    def self.check_create_personal_access_token_request: (untyped, String) -> void
+    def self.check_create_release_pointer: (untyped, String) -> void
+    def self.check_create_release_request: (untyped, String) -> void
+    def self.check_create_role_assignment_request: (untyped, String) -> void
+    def self.check_create_sign_in_request: (untyped, String) -> void
+    def self.check_create_sign_up_request: (untyped, String) -> void
+    def self.check_create_team_request: (untyped, String) -> void
+    def self.check_create_user_request: (untyped, String) -> void
+    def self.check_factor_enrollment_config: (untyped, String) -> void
+    def self.check_factor_enrollment_policy_input: (untyped, String) -> void
+    def self.check_flow_definition: (untyped, String) -> void
+    def self.check_flow_definition_step: (untyped, String) -> void
+    def self.check_flow_definition_step_transitions_value: (untyped, String) -> void
+    def self.check_flow_hint: (untyped, String) -> void
+    def self.check_flow_submit_request: (untyped, String) -> void
+    def self.check_invitation_metadata: (untyped, String) -> void
+    def self.check_invitation_team_member_payload: (untyped, String) -> void
+    def self.check_invitation_token_request: (untyped, String) -> void
+    def self.check_password_set_config: (untyped, String) -> void
+    def self.check_password_set_evaluate_facts: (untyped, String) -> void
+    def self.check_password_set_evaluate_input: (untyped, String) -> void
+    def self.check_password_set_evaluate_request: (untyped, String) -> void
+    def self.check_password_set_policy_input: (untyped, String) -> void
+    def self.check_patch_my_user_request: (untyped, String) -> void
+    def self.check_patch_user_request: (untyped, String) -> void
+    def self.check_publish_connection_request: (untyped, String) -> void
+    def self.check_query_applications_request: (untyped, String) -> void
+    def self.check_query_connections_request: (untyped, String) -> void
+    def self.check_query_delegations_request: (untyped, String) -> void
+    def self.check_query_projects_request: (untyped, String) -> void
+    def self.check_query_role_assignments_request: (untyped, String) -> void
+    def self.check_query_sessions_request: (untyped, String) -> void
+    def self.check_query_teams_request: (untyped, String) -> void
+    def self.check_query_users_request: (untyped, String) -> void
+    def self.check_rollback_deployment_request: (untyped, String) -> void
+    def self.check_schema_document: (untyped, String) -> void
+    def self.check_search_request: (untyped, String) -> void
+    def self.check_sign_in_client: (untyped, String) -> void
+    def self.check_sso_auth_method: (untyped, String) -> void
+    def self.check_step_action: (untyped, String) -> void
+    def self.check_team_locator: (untyped, String) -> void
+    def self.check_update_my_passkey_request: (untyped, String) -> void
+    def self.check_update_team_request: (untyped, String) -> void
+    def self.check_user_locator: (untyped, String) -> void
+    def self.check_user_schema: (untyped, String) -> void
+    def self.check_verify_sign_in_request: (untyped, String) -> void
+    def self.mismatch?: (Regexp?, String) -> bool
+    def self.below?: (Integer | Float, Integer | Float) -> bool
+    def self.above?: (Integer | Float, Integer | Float) -> bool
+    def self.at_least?: (Integer | Float, Integer | Float) -> bool
+    def self.at_most?: (Integer | Float, Integer | Float) -> bool
+    def self.multiple_of?: (Integer | Float, Float) -> bool
+    def self.fail_at: (String, String) -> bot
+  end
+
+  class HeaderSelector
+    JSON_MIME_PATTERN: Regexp
+    def select_headers: (Array[String], String, bool) -> Hash[String, String]
+    def json_mime?: (String?) -> bool
+    private
+    def select_accept_header: (Array[String]?) -> String?
+  end
+
+  module Auth
+    class Authenticator
+      def host: () -> String
+      def auth_headers: () -> Hash[String, String]
+      def query_params: () -> Hash[String, String]
+      def cookie_params: () -> Hash[String, String]
+    end
+
+    class AuthenticationChallenge
+      TOKEN: Regexp
+      TOKEN68: Regexp
+      attr_reader scheme: String
+      attr_reader realm: String?
+      attr_reader error: String?
+      attr_reader error_description: String?
+      attr_reader scope: String?
+      attr_reader acr_values: String?
+      attr_reader max_age: Integer?
+      attr_reader parameters: Hash[String, String]
+      attr_reader raw_header: String
+      def initialize: (scheme: String, ?realm: String?, ?error: String?, ?error_description: String?, ?scope: String?, ?acr_values: String?, ?max_age: Integer?, ?parameters: Hash[String, String], ?raw_header: String) -> void
+      def self.parse: (String) -> Array[AuthenticationChallenge]
+      def inspect: () -> String
+      def to_s: () -> String
+
+      private
+
+      def self.quoted_text: (StringScanner) -> String
+      def self.from_parameters: (String, Hash[String, String], String) -> AuthenticationChallenge
+    end
+
+    class AuthServerClient
+      FORM_KEY_ORDER: Array[String]
+      @api_client: ApiClient
+      def initialize: (ApiClient) -> void
+      def post_form: (String, Hash[String, String]) -> Hash[String, untyped]
+
+      private
+
+      def post: (String, Hash[String, String], Hash[String, String]) -> String
+      def form_pairs: (Hash[String, String]) -> Array[[String, String]]
+      def server_error: (Integer, String) -> ::ZitadelClient::Errors::OAuth2ServerException
+      def parse_json: (String) -> untyped
+    end
+
+    class ChallengeResponder
+      class Answer < Data
+        attr_reader run: Integer
+        attr_reader given: bool
+        attr_reader failure: StandardError?
+        def self.new: (run: Integer, given: bool, failure: StandardError?) -> Answer
+      end
+      @running: Thread::Mutex
+      @runner: Thread?
+      @state: Thread::Mutex
+      @settings: Integer
+      @callback: (^(AuthenticationChallenge, CallInfo, AuthServerClient) -> Authenticator?)?
+      @given: Authenticator?
+      @runs: Integer
+      @answers: Hash[Array[untyped], Answer]
+      attr_reader given: Authenticator?
+      attr_reader runs: Integer
+      def initialize: () -> void
+      def callback=: ((^(AuthenticationChallenge, CallInfo, AuthServerClient) -> Authenticator?)?) -> void
+      def active?: () -> bool
+      def forget: (Authenticator) -> void
+      def to_answer: (String) -> AuthenticationChallenge?
+      def answer: (AuthenticationChallenge, CallInfo, AuthServerClient, Integer) -> bool
+
+      private
+
+      def running_here?: () -> bool
+      def run: (Array[untyped], Integer) { () -> Authenticator? } -> bool
+      def outcome_of: (Answer) -> bool
+      def remember: (Array[untyped], Integer, Authenticator?, StandardError?) -> bool
+      def own?: (untyped) -> bool
+    end
+
+    class BaseAuthenticator < Authenticator
+      ENV_PREFIX: String
+      @challenge_responder: ChallengeResponder?
+      def initialize: () -> void
+      def challenge_callback=: ((^(AuthenticationChallenge, CallInfo, AuthServerClient) -> Authenticator?)?) -> void
+      def query_params: () -> Hash[String, String]
+      def cookie_params: () -> Hash[String, String]
+
+      private
+
+      attr_reader challenge_responder: ChallengeResponder?
+      def credential_from: (String?, String, untyped) -> String?
+      def require_credential: (String?, String, String, untyped) -> String
+    end
+
+    module HttpAwareAuthenticator
+      def api_client=: (ApiClient) -> void
+      def invalidate_access_token: () -> void
+      def invalidate_refused_token: (String) -> void
+    end
+
+    class AllOfAuthenticator < Authenticator
+      def self.of: (Array[Authenticator]) -> Authenticator
+      def initialize: (Array[Authenticator]) -> void
+
+      private
+
+      attr_reader parts: Array[untyped]
+    end
+
+    class AllOfHttpAwareAuthenticator < AllOfAuthenticator
+      include HttpAwareAuthenticator
+      def api_client=: (ApiClient) -> void
+      def invalidate_access_token: () -> void
+      def invalidate_refused_token: (String) -> void
+    end
+
+    module ApiKeyLocation
+      HEADER: Symbol
+      QUERY: Symbol
+      COOKIE: Symbol
+    end
+
+    class BearerAuthenticator < BaseAuthenticator
+      def initialize: (String, ?(String | SecretString)?, ?token_provider: (^() -> String)?, ?env: untyped, ?token_env: String) -> void
+      def inspect: () -> String
+      def to_s: () -> String
+      def auth_headers: () -> Hash[String, String]
+
+      private
+
+      def fresh_token: () -> String
+      def validate_token!: (String?) -> void
+    end
+
+    class ApiKeyAuthenticator < BaseAuthenticator
+      def initialize: (String, String, (String | SecretString)?, Symbol, ?api_key_provider: (^() -> String?)?, ?env: untyped, ?api_key_env: String) -> void
+      def inspect: () -> String
+      def to_s: () -> String
+      private
+      def current_key: () -> String
+      def validate_api_key!: (String, String?, Symbol) -> void
+    end
+
+    module OAuth
+      module ClientAuthMethod
+        BODY: :body
+        BASIC: :basic
+        def self.credentials: (String, String, Symbol) -> [Hash[String, String], Hash[String, String]]
+      end
+      class OAuth2ClientCredentialsAuthenticator < BaseAuthenticator
+        include HttpAwareAuthenticator
+        def initialize: (String, String, String, String, Array[String], ?client_auth_method: Symbol) -> void
+        def api_client=: (ApiClient) -> void
+        def token_params=: (Hash[String, String]) -> void
+        def token_listener=: ((^(OAuth2Token) -> untyped)?) -> void
+        def restore_token: (OAuth2Token) -> void
+        def revocation_url=: (String) -> void
+        def revoke_token: (?String?) -> void
+        def invalidate_access_token: () -> void
+        def invalidate_refused_token: (String) -> void
+        def with_scopes: (Array[String]) -> self
+        private def use_scopes: (Array[String], OAuth2TokenManager) -> void
+      end
+      class OAuth2AuthorizationCodeAuthenticator < BaseAuthenticator
+        include HttpAwareAuthenticator
+        def initialize: (String, String, String, String, String, String, Array[String], ?refresh_url: String?, ?token_manager: OAuth2TokenManager?, ?pkce_verifier: String?) -> void
+        attr_reader token_manager: OAuth2TokenManager
+        attr_reader pkce_verifier: String?
+        def api_client=: (ApiClient) -> void
+        def token_params=: (Hash[String, String]) -> void
+        def token_listener=: ((^(OAuth2Token) -> untyped)?) -> void
+        def restore_token: (OAuth2Token) -> void
+        def revocation_url=: (String) -> void
+        def revoke_token: (?String?) -> void
+        def invalidate_access_token: () -> void
+        def invalidate_refused_token: (String) -> void
+        def build_authorization_url: (?String?) -> String
+        def exchange_code: (String) -> void
+        def exchange_code_checking_id_token: (String) ?{ (String?) -> void } -> void
+      end
+
+      class OAuth2Token
+        attr_reader access_token: SecretString
+        attr_reader refresh_token: SecretString?
+        attr_reader expires_at: Time?
+        attr_reader scopes: Array[String]
+        def initialize: (access_token: SecretString, ?refresh_token: SecretString?, ?expires_at: Time?, ?scopes: Array[String]) -> void
+        def inspect: () -> String
+        def to_s: () -> String
+      end
+
+      class OAuth2TokenManager
+        EXPIRY_SAFETY_MARGIN_S: Integer
+        MAX_EXPIRES_IN_S: Integer
+        attr_writer api_client: ApiClient?
+        attr_reader refresh_token: String?
+        def initialize: () -> void
+        def get_access_token: (String, Hash[String, String], ?Hash[String, String], ?refresh_url: String?) -> String
+        def exchange: (String, Hash[String, String], ?Hash[String, String]) ?{ (String?) -> void } -> String
+        def post_form: (String, Hash[String, String]) -> String
+        def lifetime_seconds: (untyped) -> Integer
+        def access_token=: (String) -> void
+        def token_params=: (Hash[String, String]) -> void
+        def token_listener=: ((^(OAuth2Token) -> untyped)?) -> void
+        def restore_token: (OAuth2Token) -> void
+        def revocation_url=: (String?) -> void
+        def revoke_token: (String?, Hash[String, String], ?Hash[String, String]) -> void
+        def invalidate_access_token: () -> void
+        def invalidate_refused_token: (String) -> void
+        @scopes: Array[String]
+        @token_params: Hash[String, String]
+        @revocation_url: String?
+        @token_listener: (^(OAuth2Token) -> untyped)?
+        @scoped: Hash[String, OAuth2TokenManager]
+        def for_scopes: (Array[String]) -> OAuth2TokenManager
+        def mark_exchanged: () -> void
+        def exchanged?: () -> bool
+        def stop: () -> void
+        def inspect: () -> String
+        def to_s: () -> String
+        private
+        def held_grant: (Hash[String, String]) -> Hash[String, String]
+        def scoped_manager: (Array[String]) -> OAuth2TokenManager
+        def use_scopes: (Array[String]) -> void
+        def replace_session: (OAuth2Token) -> void
+        def present: (SecretString?) -> String?
+        def revocation_form: () -> Hash[String, String]
+        def notify_token_listener: () -> void
+        def raise_if_stopped: () -> void
+        def token_still_valid?: () -> bool
+        def try_refresh_token: (String, Hash[String, String], Hash[String, String]) -> bool
+        def build_refresh_params: (String, Hash[String, String]) -> Hash[String, String]
+        def fetch_token: (String, Hash[String, String], ?Hash[String, String]) -> void
+        def post_token_form: (String, Hash[String, String], Hash[String, String]) -> String
+        def parse_token_response: (String?) -> Hash[String, untyped]
+        def require_api_client: () -> ApiClient
+        def apply_token_response: (Hash[String, untyped]) -> void
+        def parse_expires_in: (untyped) -> Integer
+        def parse_raw_expires_in: (untyped) -> Integer
+      end
+    end
+  end
+
+  interface _ClientInterface
+    def applications: () -> Api::_ApplicationsApiInterface
+    def authentication_attempts: () -> Api::_AuthenticationAttemptsApiInterface
+    def branding: () -> Api::_BrandingApiInterface
+    def connections: () -> Api::_ConnectionsApiInterface
+    def delegations: () -> Api::_DelegationsApiInterface
+    def deployments: () -> Api::_DeploymentsApiInterface
+    def events: () -> Api::_EventsApiInterface
+    def flow_definitions: () -> Api::_FlowDefinitionsApiInterface
+    def flows: () -> Api::_FlowsApiInterface
+    def invitations: () -> Api::_InvitationsApiInterface
+    def o_auth_settings: () -> Api::_OAuthSettingsApiInterface
+    def platform: () -> Api::_PlatformApiInterface
+    def platform_accounts: () -> Api::_PlatformAccountsApiInterface
+    def policies: () -> Api::_PoliciesApiInterface
+    def previews: () -> Api::_PreviewsApiInterface
+    def projects: () -> Api::_ProjectsApiInterface
+    def releases: () -> Api::_ReleasesApiInterface
+    def role_assignments: () -> Api::_RoleAssignmentsApiInterface
+    def schemas: () -> Api::_SchemasApiInterface
+    def search: () -> Api::_SearchApiInterface
+    def sessions: () -> Api::_SessionsApiInterface
+    def sign_in: () -> Api::_SignInApiInterface
+    def system: () -> Api::_SystemApiInterface
+    def teams: () -> Api::_TeamsApiInterface
+    def users: () -> Api::_UsersApiInterface
+    def variables: () -> Api::_VariablesApiInterface
+    def close: () -> void
+  end
+
+  class Client
+    attr_reader applications: Api::ApplicationsApi
+    attr_reader authentication_attempts: Api::AuthenticationAttemptsApi
+    attr_reader branding: Api::BrandingApi
+    attr_reader connections: Api::ConnectionsApi
+    attr_reader delegations: Api::DelegationsApi
+    attr_reader deployments: Api::DeploymentsApi
+    attr_reader events: Api::EventsApi
+    attr_reader flow_definitions: Api::FlowDefinitionsApi
+    attr_reader flows: Api::FlowsApi
+    attr_reader invitations: Api::InvitationsApi
+    attr_reader o_auth_settings: Api::OAuthSettingsApi
+    attr_reader platform: Api::PlatformApi
+    attr_reader platform_accounts: Api::PlatformAccountsApi
+    attr_reader policies: Api::PoliciesApi
+    attr_reader previews: Api::PreviewsApi
+    attr_reader projects: Api::ProjectsApi
+    attr_reader releases: Api::ReleasesApi
+    attr_reader role_assignments: Api::RoleAssignmentsApi
+    attr_reader schemas: Api::SchemasApi
+    attr_reader search: Api::SearchApi
+    attr_reader sessions: Api::SessionsApi
+    attr_reader sign_in: Api::SignInApi
+    attr_reader system: Api::SystemApi
+    attr_reader teams: Api::TeamsApi
+    attr_reader users: Api::UsersApi
+    attr_reader variables: Api::VariablesApi
+    @api_client: DefaultApiClient
+    @generic_api: Api::BaseApi
+    def initialize: (?Auth::Authenticator?, ?TransportOptions?, ?oauth2: Auth::Authenticator?, ?session_cookie: Auth::Authenticator?, ?call_hook: _CallHook?, ?default_query_params: Hash[String, untyped], ?clock: untyped) -> void
+    def close: () -> void
+    def request: ((String | Symbol), String, ?Hash[String, untyped]?, ?Hash[String, String]?, ?untyped, ?RequestOptions?) -> ApiResult[untyped]
+    def self.with_token: (String, ?String?, ?TransportOptions?, ?token_provider: (^() -> String)?, ?call_hook: _CallHook?, ?default_query_params: Hash[String, untyped], ?clock: untyped) -> Client
+    def self.with_authenticator: (Auth::Authenticator, ?TransportOptions?, ?call_hook: _CallHook?, ?default_query_params: Hash[String, untyped], ?clock: untyped) -> Client
+  end
+
+  module Models
+  end
+
+  module Api
+    class BaseApi
+      STREAM_ERROR_BODY_LIMIT: Integer
+      # Sentinel marking an explicitly-unauthenticated (security:[]) operation.
+      # A plain Object identity-compared against the per-call auth argument.
+      NO_AUTH: Object
+      attr_reader config: Configuration
+      def initialize: (?ApiClient?, ?Configuration, ?Auth::Authenticator?, ?Hash[String, Auth::Authenticator]) -> void
+      private def scheme_authenticator: (*String, ?scopes: Hash[String, Array[String]]) -> Auth::Authenticator?
+      private def requirement_authenticator: (*Array[String], ?scopes: Hash[String, Array[String]]) -> Auth::Authenticator?
+      private def scoped_authenticator: (Auth::Authenticator, Array[String]?) -> Auth::Authenticator
+      private def scoped_fallback: (Hash[String, Array[String]]) -> Auth::Authenticator?
+      private def invoke_api_for_result: (Symbol, String, Hash[String, untyped], Hash[String, String], untyped, Array[String], String?, (String | Hash[Integer | String, String])?, ?(Auth::Authenticator | Object)?, ?raw_body: bool, ?operation_id: String?, ?request_options: untyped, ?error_schemas: Hash[String, untyped]?, ?spec_operation_id: String?, ?url_template: String?, ?stream: bool, ?idle_timeout: Numeric?, ?max_retries: Integer?, ?metadata: OperationMetadata?) -> ApiResult[untyped]
+      private def invoke_api_for_json_lines: (Symbol, String, Hash[String, untyped], Hash[String, String], untyped, Array[String], String?, ?(Auth::Authenticator | Object)?, ?item_type: String?, ?stream_options: StreamOptions?, ?raw_body: bool, ?operation_id: String?, ?request_options: untyped, ?error_schemas: Hash[String, untyped]?, ?spec_operation_id: String?, ?url_template: String?, ?record_separated: bool, ?max_retries: Integer?, ?metadata: OperationMetadata?) -> JsonLinesStream
+      private def invoke_api_for_sse: (Symbol, String, Hash[String, untyped], Hash[String, String], untyped, Array[String], String?, ?(Auth::Authenticator | Object)?, ?item_type: String?, ?terminator: String?, ?stream_options: StreamOptions?, ?raw_body: bool, ?operation_id: String?, ?request_options: untyped, ?error_schemas: Hash[String, untyped]?, ?spec_operation_id: String?, ?url_template: String?, ?max_retries: Integer?, ?metadata: OperationMetadata?) -> SseStream
+      private def invoke_api_for_stream: (Symbol, String, Hash[String, untyped], Hash[String, String], untyped, Array[String], String?, ?(Auth::Authenticator | Object)?, ?raw_body: bool, ?operation_id: String?, ?request_options: untyped, ?error_schemas: Hash[String, untyped]?, ?spec_operation_id: String?, ?url_template: String?, ?max_retries: Integer?, ?metadata: OperationMetadata?) -> ApiResult[ByteStream]
+      private def invoke_api: (Symbol, String, Hash[String, untyped], Hash[String, String], untyped, Array[String], String?, String?, ?(Auth::Authenticator | Object)?, ?operation_id: String?) -> untyped
+      def request: ((String | Symbol), String, ?Hash[String, untyped]?, ?Hash[String, String]?, ?untyped, ?RequestOptions?) -> ApiResult[untyped]
+      class CallDescription
+        attr_reader arguments: [Symbol, String, Hash[String, untyped], Hash[String, String], untyped, Array[String], String?]
+        attr_reader auth: untyped
+        attr_reader settings: Hash[Symbol, untyped]
+        def initialize: ([Symbol, String, Hash[String, untyped], Hash[String, String], untyped, Array[String], String?], untyped, Hash[Symbol, untyped]) -> void
+      end
+      class PreparedCall
+        attr_reader url: String
+        attr_reader headers: Hash[String, String]
+        attr_reader auth: untyped
+        attr_reader own_headers: Hash[String, String]
+        attr_reader omitted: Array[String]
+        attr_reader merged_body: String?
+        attr_reader attempt_header: String?
+        attr_accessor credentials: untyped
+        attr_reader challenged: ChallengedCall?
+        def initialize: (String, Hash[String, String], untyped, Hash[String, String], Array[String], String?, String?, untyped, ChallengedCall?) -> void
+      end
+      class ChallengedCall < Data
+        attr_reader configured: Auth::Authenticator
+        attr_reader responder: Auth::ChallengeResponder
+        attr_reader given: Auth::Authenticator?
+        attr_reader runs: Integer
+        def self.new: (configured: Auth::Authenticator, responder: Auth::ChallengeResponder, given: Auth::Authenticator?, runs: Integer) -> ChallengedCall
+      end
+      private
+      def prepare_call: (Symbol, String, Hash[String, untyped], Hash[String, String], untyped, Array[String], String?, untyped, bool, untyped) -> PreparedCall
+      def encode_body: (PreparedCall, Hash[String, String], untyped, String?, bool) -> [untyped, String?]
+      def attempt_headers: (PreparedCall, Integer) -> Hash[String, String]
+      def build_request: (CallDescription, ?StreamOptions?) -> BuiltRequest
+      def event_stream_headers: (Hash[String, String], untyped) -> Hash[String, String]
+      def at_request_url: (CallDescription) -> CallDescription
+      def absolute_http_url?: (untyped) -> bool
+      def authority_of: (String) -> String?
+      def credential_allowed?: (String, String, Array[String]) -> bool
+      def gzip: (String) -> String
+      def attempt_header_for: (Hash[String, String], Array[String]) -> String?
+      def add_idempotency_key: (Hash[String, String], Symbol, Array[String]) -> void
+      def authenticated_headers: (Hash[String, String], PreparedCall, untyped) -> Hash[String, String]
+      def credentialed_headers: (Hash[String, String], PreparedCall, untyped) -> Hash[String, String]
+      def rebuilt_headers: (Hash[String, String], PreparedCall, bool, Hash[Symbol, untyped]?, bool, untyped) -> Hash[String, String]
+      def challenged_call: (untyped) -> ChallengedCall?
+      def challenge_responder_of: (untyped) -> Auth::ChallengeResponder?
+      def current_credentials: (untyped) -> Auth::Authenticator
+      def answered_by_callback?: (ChallengedCall, untyped, untyped, CallInfo) -> bool
+      def answered_headers: (PreparedCall, ChallengedCall, ^(?bool, ?bool) -> Hash[String, String]) -> Hash[String, String]?
+      def closing_on_error: [T] (untyped) { () -> T } -> T
+      def request_target_of: (String) -> String
+      def header_delta: (Hash[String, String], Hash[String, String]) -> Hash[Symbol, untyped]
+      def apply_header_delta: (Hash[String, String], Hash[Symbol, untyped], Array[String]) -> void
+      def call_info_of: (Symbol, String, String, String?, OperationMetadata?) -> CallInfo
+      def server_address_of: (String) -> String
+      def error_outcome: (untyped, untyped, Integer?) -> CallOutcome
+      def call_duration: (untyped) -> ISO8601::Duration
+      def finish_call: (_CallObserver, CallOutcome) -> void
+      def dispatch_request: (Symbol, String, Hash[String, String], untyped, ^(?bool) -> Hash[String, String], ?Hash[Symbol, untyped]) -> ApiHttpResponse
+      def dispatch_stream: (Symbol, String, Hash[String, String], untyped, ^(?bool) -> Hash[String, String], ?Hash[Symbol, untyped]) -> ApiStreamResponse
+      def stream_decoder: (String?) -> (^(String) -> untyped)?
+      def send_call: (bool, Symbol, String, Hash[String, String], untyped, ^(?bool) -> Hash[String, String], Hash[Symbol, untyped]) -> untyped
+      def replayable_body?: (untyped) -> bool
+      def decode_success_body: (ApiHttpResponse, String, String?) -> untyped
+      def throw_api_error: (ApiHttpResponse, Symbol, String, ?Hash[String, untyped]?) -> void
+      def request_path_of: (String) -> String
+      def merge_call_headers: (Hash[String, String], untyped) -> void
+      def replace_header: (Hash[String, String], String, String) -> void
+      def drop_refused_token: (untyped, Hash[String, String], Hash[Symbol, untyped]?) -> void
+      RAW_QUERY_PATTERN: Regexp
+      REQUEST_METHODS: Array[String]
+      def validate_raw_query: (untyped) -> void
+      def append_raw_query: (String, String?) -> String
+      def with_default_query: (String, String?) -> String
+      def transport_call_options: (untyped) -> Hash[Symbol, untyped]
+      def option_of: (untyped, Symbol) -> untyped
+      def merged_raw_body: (untyped, untyped, String?, bool) -> String?
+      def request_query: (Hash[String, untyped]?) -> Hash[String, untyped]
+      def decode_untyped: (ApiResult[untyped], String, String) -> ApiResult[untyped]
+      def remaining_deadline: (Hash[Symbol, untyped], Float) -> Hash[Symbol, untyped]
+      def replay_options: (Hash[Symbol, untyped], Float, Integer) -> Hash[Symbol, untyped]
+      def build_query_string: (Hash[String, untyped]) -> String
+      def encode_query_value: (untyped, bool) -> String
+      def serialize_body: (untyped, String?, ?raw_body: bool) -> untyped
+      def binary_part_from_form_body: (Hash[String, untyped]) -> untyped
+      def encode_form_component: (String) -> String
+      def unwrap_allow_reserved: (untyped) -> untyped
+      def unwrap_encoded_part: (untyped) -> untyped
+      def unwrap_multipart_value: (untyped) -> untyped
+      def return_type_for_status: ((String | Hash[Integer | String, String])?, Integer) -> String?
+      def decode_success_data: (ApiHttpResponse, (String | Hash[Integer | String, String])?, String?) -> untyped
+      def binary_return_type?: (String?) -> bool
+      def other_json_document?: (ApiHttpResponse) -> bool
+      def text_response_content_type?: (String?) -> bool
+      def decode_carrier: (String) -> String
+    end
+  end
+end
+
+$ERROR_INFO: Exception?
+
+module MIME
+  class Types
+    def self.type_for: (String) -> Array[untyped]
+  end
+end

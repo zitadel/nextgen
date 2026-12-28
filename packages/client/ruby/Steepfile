@@ -1,0 +1,13 @@
+# frozen_string_literal: true
+
+D = Steep::Diagnostic
+
+target :lib do
+  check 'lib'
+  signature 'sig'
+  library 'base64', 'bigdecimal', 'date', 'digest', 'ipaddr', 'json', 'securerandom', 'time', 'cgi', 'uri', 'zlib', 'stringio', 'strscan', 'openssl', 'timeout'
+  # RBS marks DateTime deprecated, but a caller may still pass one, so the serializers and their tests name it.
+  configure_code_diagnostics(D::Ruby.default) do |hash|
+    hash[D::Ruby::DeprecatedReference] = nil
+  end
+end

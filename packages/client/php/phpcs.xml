@@ -1,0 +1,27 @@
+<?xml version="1.0"?>
+<ruleset name="Zitadel\Client">
+    <!--
+      The standard is PSR-12, unmodified except for the sniffs below. Each
+      is named individually with the reason generated code cannot satisfy it.
+      No generated source file disables a sniff, a standard, or the tool.
+    -->
+    <rule ref="PSR12">
+        <!--
+          Every emitted test is a Pest file: it declares the helper classes and
+          closures a test needs and calls test()/beforeEach() in the same file,
+          which is what Pest's API requires. There is no way to split the two.
+        -->
+        <exclude name="PSR1.Files.SideEffects"/>
+        <!--
+          Operation names are the same in all twelve SDKs and come from the spec, so two
+          operationIds that differ only in case end up as `status` and `status_0`. The name
+          is public API, so the camel caps rule cannot hold.
+        -->
+        <exclude name="PSR1.Methods.CamelCapsMethodName"/>
+    </rule>
+    <file>.</file>
+    <exclude-pattern>vendor/</exclude-pattern>
+    <exclude-pattern>.out/</exclude-pattern>
+    <exclude-pattern>.phpstan/</exclude-pattern>
+    <exclude-pattern>*.cache</exclude-pattern>
+</ruleset>

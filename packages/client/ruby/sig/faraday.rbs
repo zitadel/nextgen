@@ -1,0 +1,55 @@
+# Faraday signatures for the generated client, which has no gem_rbs_collection.
+# Real SDKs that vendor these through `rbs collection` (.gem_rbs_collection/faraday)
+# receive only the Connection#proxy= reopen from sig/vendor.rbs, so this stub is
+# emitted for every client (independent of generateTests) and lets Steep check the
+# shipped SDK on its own. The class hierarchy mirrors the gem (TimeoutError <
+# ServerException) so the two never disagree should the gem ever be added here.
+# Connection#proxy= is intentionally omitted: the gem does not declare it and
+# sig/vendor.rbs reopens Connection to add it in both contexts.
+module Faraday
+  def self.new: (?String? url, ?Hash[Symbol, untyped] options) ?{ (Connection) -> void } -> Connection
+
+  class Error < StandardError
+  end
+
+  class ClientException < Error
+  end
+
+  class ServerException < Error
+  end
+
+  class ConnectionFailed < Error
+  end
+
+  class TimeoutError < ServerException
+  end
+
+  class SSLError < Error
+  end
+
+  class Connection
+    def ssl: () -> SSLOptions
+    def adapter: (Symbol, *untyped) ?{ (untyped) -> void } -> void
+    def options: () -> RequestOptions
+    def builder: () -> untyped
+  end
+
+  class SSLOptions
+    def verify=: (bool) -> void
+    def ca_file=: (String?) -> void
+    def cert_store=: (OpenSSL::X509::Store) -> void
+    def cert_store: () -> OpenSSL::X509::Store?
+  end
+
+  class RequestOptions
+    def timeout=: (Numeric?) -> void
+    def open_timeout=: (Numeric?) -> void
+    def write_timeout=: (Numeric?) -> void
+    def params_encoder=: (untyped) -> void
+  end
+
+  module NestedParamsEncoder
+    def self.encode: (untyped) -> String
+    def self.decode: (String?) -> untyped
+  end
+end

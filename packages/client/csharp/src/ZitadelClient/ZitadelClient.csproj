@@ -1,0 +1,53 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Version>0.0.1</Version>
+    <Description>This is the next generation of the Zitadel identity platform.</Description>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>14</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <EnableNETAnalyzers>true</EnableNETAnalyzers>
+    <AnalysisLevel>latest-all</AnalysisLevel>
+    <AnalysisMode>All</AnalysisMode>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <!-- Marks the package as safe for trimming and Native AOT, and turns on the analysers that prove it. -->
+    <IsAotCompatible>true</IsAotCompatible>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <Deterministic>true</Deterministic>
+    <ContinuousIntegrationBuild Condition="'$(CI)' == 'true' Or '$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The package page shows the README, so it is packed at the package root. -->
+    <None Include="../../README.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The spec test project is a separate assembly. Expose the SDK's
+         `internal` members (the test-only DefaultApiClient(HttpClient[,
+         TransportOptions]) seams, the internal serde/transport helpers such as
+         ObjectSerializer/ValueSerializer/HeaderSelector/TraceContextUtil) to it
+         so existing coverage keeps compiling without those types leaking into
+         the public API surface. -->
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">
+      <_Parameter1>ZitadelClient.Test</_Parameter1>
+    </AssemblyAttribute>
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.NetAnalyzers" Version="10.0.100">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers</IncludeAssets>
+    </PackageReference>
+    <!-- The ILogger interface of LoggingCallHook. NuGet has no optional dependency; the package
+         holds abstractions only, and nothing is logged until that hook is set. The major version
+         is that of the target framework: a newer one replaces assemblies of the framework. -->
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.0" />
+    <!-- StyleCop.Analyzers dropped: hundreds of style-only SA violations
+         (SA1200 using outside namespace, SA1513 brace blank-line, SA1633
+         missing XML file header) that don't reflect real bugs and would
+         require a template-wide restyle to satisfy. -->
+  </ItemGroup>
+</Project>

@@ -1,0 +1,21 @@
+use ZitadelClient::SecretString
+
+module ZitadelClient::Models
+  class Release < Dry::Struct
+    ATTRIBUTE_MAP: Hash[Symbol, String]
+    JSON_KEY_MAP: Hash[String, Symbol]
+    OPENAPI_TYPES: Hash[Symbol, String]
+    OPENAPI_FORMATS: Hash[Symbol, String]
+    REQUIRED_NULLABLE: Hash[Symbol, bool]
+    PASSWORD_ATTRIBUTES: Hash[Symbol, bool]
+    def inspect: () -> String
+    def to_s: () -> String
+    def with: (**untyped) -> Release
+    attr_reader id: String
+    attr_reader project_id: String
+    attr_reader content_hash: String
+    attr_reader metadata: ReleaseMetadata
+    attr_reader revoked_at: Time
+    attr_reader pointers: Array[ReleasePointer]
+  end
+end

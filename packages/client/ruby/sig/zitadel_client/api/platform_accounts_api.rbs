@@ -1,0 +1,479 @@
+module ZitadelClient
+  module Api
+    interface _PlatformAccountsApiInterface
+      def complete_my_platform_passkey_registration: (String registration_id, Models::CompleteMyPasskeyRegistrationRequest complete_my_passkey_registration_request, ?Options::CompleteMyPlatformPasskeyRegistrationOptions? options) -> Models::FinishUserPasskeyRegistrationResponse
+      def complete_my_platform_passkey_registration_with_http_info: (String registration_id, Models::CompleteMyPasskeyRegistrationRequest complete_my_passkey_registration_request, ?Options::CompleteMyPlatformPasskeyRegistrationOptions? options) -> ::ZitadelClient::ApiResult[Models::FinishUserPasskeyRegistrationResponse]
+      def complete_my_platform_passkey_registration_with_streaming_response: (String registration_id, Models::CompleteMyPasskeyRegistrationRequest complete_my_passkey_registration_request, ?Options::CompleteMyPlatformPasskeyRegistrationOptions? options) -> ::ZitadelClient::ByteStream
+      def complete_my_platform_passkey_registration_as_request: (String registration_id, Models::CompleteMyPasskeyRegistrationRequest complete_my_passkey_registration_request, ?Options::CompleteMyPlatformPasskeyRegistrationOptions? options) -> ::ZitadelClient::BuiltRequest
+      def complete_platform_user_passkey_registration: (String user_id, String registration_id, Models::FinishUserPasskeyRegistrationRequest finish_user_passkey_registration_request, ?Options::CompletePlatformUserPasskeyRegistrationOptions? options) -> Models::FinishUserPasskeyRegistrationResponse
+      def complete_platform_user_passkey_registration_with_http_info: (String user_id, String registration_id, Models::FinishUserPasskeyRegistrationRequest finish_user_passkey_registration_request, ?Options::CompletePlatformUserPasskeyRegistrationOptions? options) -> ::ZitadelClient::ApiResult[Models::FinishUserPasskeyRegistrationResponse]
+      def complete_platform_user_passkey_registration_with_streaming_response: (String user_id, String registration_id, Models::FinishUserPasskeyRegistrationRequest finish_user_passkey_registration_request, ?Options::CompletePlatformUserPasskeyRegistrationOptions? options) -> ::ZitadelClient::ByteStream
+      def complete_platform_user_passkey_registration_as_request: (String user_id, String registration_id, Models::FinishUserPasskeyRegistrationRequest finish_user_passkey_registration_request, ?Options::CompletePlatformUserPasskeyRegistrationOptions? options) -> ::ZitadelClient::BuiltRequest
+      def create_my_platform_passkey_registration: (Models::CreateMyPasskeyRegistrationRequest create_my_passkey_registration_request, Options::CreateMyPlatformPasskeyRegistrationOptions options) -> Models::CreateMyPasskeyRegistrationResponse
+      def create_my_platform_passkey_registration_with_http_info: (Models::CreateMyPasskeyRegistrationRequest create_my_passkey_registration_request, Options::CreateMyPlatformPasskeyRegistrationOptions options) -> ::ZitadelClient::ApiResult[Models::CreateMyPasskeyRegistrationResponse]
+      def create_my_platform_passkey_registration_with_streaming_response: (Models::CreateMyPasskeyRegistrationRequest create_my_passkey_registration_request, Options::CreateMyPlatformPasskeyRegistrationOptions options) -> ::ZitadelClient::ByteStream
+      def create_my_platform_passkey_registration_as_request: (Models::CreateMyPasskeyRegistrationRequest create_my_passkey_registration_request, Options::CreateMyPlatformPasskeyRegistrationOptions options) -> ::ZitadelClient::BuiltRequest
+      def create_platform_session: (Models::CreateSessionRequest create_session_request, ?Options::CreatePlatformSessionOptions? options) -> Models::SessionWithTokenResponse
+      def create_platform_session_with_http_info: (Models::CreateSessionRequest create_session_request, ?Options::CreatePlatformSessionOptions? options) -> ::ZitadelClient::ApiResult[Models::SessionWithTokenResponse]
+      def create_platform_session_with_streaming_response: (Models::CreateSessionRequest create_session_request, ?Options::CreatePlatformSessionOptions? options) -> ::ZitadelClient::ByteStream
+      def create_platform_session_as_request: (Models::CreateSessionRequest create_session_request, ?Options::CreatePlatformSessionOptions? options) -> ::ZitadelClient::BuiltRequest
+      def create_platform_team: (Models::CreateTeamRequest create_team_request, ?Options::CreatePlatformTeamOptions? options) -> Models::TeamResponse
+      def create_platform_team_with_http_info: (Models::CreateTeamRequest create_team_request, ?Options::CreatePlatformTeamOptions? options) -> ::ZitadelClient::ApiResult[Models::TeamResponse]
+      def create_platform_team_with_streaming_response: (Models::CreateTeamRequest create_team_request, ?Options::CreatePlatformTeamOptions? options) -> ::ZitadelClient::ByteStream
+      def create_platform_team_as_request: (Models::CreateTeamRequest create_team_request, ?Options::CreatePlatformTeamOptions? options) -> ::ZitadelClient::BuiltRequest
+      def create_platform_team_membership: (String team_id, Models::CreateTeamMembershipRequest create_team_membership_request, ?Options::CreatePlatformTeamMembershipOptions? options) -> Models::TeamMembership
+      def create_platform_team_membership_with_http_info: (String team_id, Models::CreateTeamMembershipRequest create_team_membership_request, ?Options::CreatePlatformTeamMembershipOptions? options) -> ::ZitadelClient::ApiResult[Models::TeamMembership]
+      def create_platform_team_membership_with_streaming_response: (String team_id, Models::CreateTeamMembershipRequest create_team_membership_request, ?Options::CreatePlatformTeamMembershipOptions? options) -> ::ZitadelClient::ByteStream
+      def create_platform_team_membership_as_request: (String team_id, Models::CreateTeamMembershipRequest create_team_membership_request, ?Options::CreatePlatformTeamMembershipOptions? options) -> ::ZitadelClient::BuiltRequest
+      def create_platform_user: (Models::CreateUserRequest create_user_request, ?Options::CreatePlatformUserOptions? options) -> Models::User
+      def create_platform_user_with_http_info: (Models::CreateUserRequest create_user_request, ?Options::CreatePlatformUserOptions? options) -> ::ZitadelClient::ApiResult[Models::User]
+      def create_platform_user_with_streaming_response: (Models::CreateUserRequest create_user_request, ?Options::CreatePlatformUserOptions? options) -> ::ZitadelClient::ByteStream
+      def create_platform_user_as_request: (Models::CreateUserRequest create_user_request, ?Options::CreatePlatformUserOptions? options) -> ::ZitadelClient::BuiltRequest
+      def create_platform_user_passkey_registration: (String user_id, Models::BeginUserPasskeyRegistrationRequest begin_user_passkey_registration_request, ?Options::CreatePlatformUserPasskeyRegistrationOptions? options) -> Models::BeginUserPasskeyRegistrationResponse
+      def create_platform_user_passkey_registration_with_http_info: (String user_id, Models::BeginUserPasskeyRegistrationRequest begin_user_passkey_registration_request, ?Options::CreatePlatformUserPasskeyRegistrationOptions? options) -> ::ZitadelClient::ApiResult[Models::BeginUserPasskeyRegistrationResponse]
+      def create_platform_user_passkey_registration_with_streaming_response: (String user_id, Models::BeginUserPasskeyRegistrationRequest begin_user_passkey_registration_request, ?Options::CreatePlatformUserPasskeyRegistrationOptions? options) -> ::ZitadelClient::ByteStream
+      def create_platform_user_passkey_registration_as_request: (String user_id, Models::BeginUserPasskeyRegistrationRequest begin_user_passkey_registration_request, ?Options::CreatePlatformUserPasskeyRegistrationOptions? options) -> ::ZitadelClient::BuiltRequest
+      def deactivate_platform_team: (String team_id, ?Options::DeactivatePlatformTeamOptions? options) -> void
+      def deactivate_platform_team_with_http_info: (String team_id, ?Options::DeactivatePlatformTeamOptions? options) -> ::ZitadelClient::ApiResult[nil]
+      def deactivate_platform_team_as_request: (String team_id, ?Options::DeactivatePlatformTeamOptions? options) -> ::ZitadelClient::BuiltRequest
+      def delete_my_platform_identity_link: (String identity_link_id, ?Options::DeleteMyPlatformIdentityLinkOptions? options) -> void
+      def delete_my_platform_identity_link_with_http_info: (String identity_link_id, ?Options::DeleteMyPlatformIdentityLinkOptions? options) -> ::ZitadelClient::ApiResult[nil]
+      def delete_my_platform_identity_link_as_request: (String identity_link_id, ?Options::DeleteMyPlatformIdentityLinkOptions? options) -> ::ZitadelClient::BuiltRequest
+      def delete_my_platform_passkey: (String passkey_id, ?Options::DeleteMyPlatformPasskeyOptions? options) -> void
+      def delete_my_platform_passkey_with_http_info: (String passkey_id, ?Options::DeleteMyPlatformPasskeyOptions? options) -> ::ZitadelClient::ApiResult[nil]
+      def delete_my_platform_passkey_as_request: (String passkey_id, ?Options::DeleteMyPlatformPasskeyOptions? options) -> ::ZitadelClient::BuiltRequest
+      def delete_platform_team_membership: (String team_id, String user_id, ?Options::DeletePlatformTeamMembershipOptions? options) -> void
+      def delete_platform_team_membership_with_http_info: (String team_id, String user_id, ?Options::DeletePlatformTeamMembershipOptions? options) -> ::ZitadelClient::ApiResult[nil]
+      def delete_platform_team_membership_as_request: (String team_id, String user_id, ?Options::DeletePlatformTeamMembershipOptions? options) -> ::ZitadelClient::BuiltRequest
+      def delete_platform_team_role: (String team_id, String user_id, ?Options::DeletePlatformTeamRoleOptions? options) -> void
+      def delete_platform_team_role_with_http_info: (String team_id, String user_id, ?Options::DeletePlatformTeamRoleOptions? options) -> ::ZitadelClient::ApiResult[nil]
+      def delete_platform_team_role_as_request: (String team_id, String user_id, ?Options::DeletePlatformTeamRoleOptions? options) -> ::ZitadelClient::BuiltRequest
+      def delete_platform_user: (String user_id, ?Options::DeletePlatformUserOptions? options) -> void
+      def delete_platform_user_with_http_info: (String user_id, ?Options::DeletePlatformUserOptions? options) -> ::ZitadelClient::ApiResult[nil]
+      def delete_platform_user_as_request: (String user_id, ?Options::DeletePlatformUserOptions? options) -> ::ZitadelClient::BuiltRequest
+      def delete_platform_user_passkey: (String user_id, String passkey_id, ?Options::DeletePlatformUserPasskeyOptions? options) -> void
+      def delete_platform_user_passkey_with_http_info: (String user_id, String passkey_id, ?Options::DeletePlatformUserPasskeyOptions? options) -> ::ZitadelClient::ApiResult[nil]
+      def delete_platform_user_passkey_as_request: (String user_id, String passkey_id, ?Options::DeletePlatformUserPasskeyOptions? options) -> ::ZitadelClient::BuiltRequest
+      def exchange_platform_handoff: (Models::ExchangeRequest exchange_request, ?Options::ExchangePlatformHandoffOptions? options) -> Models::SessionWithTokenResponse
+      def exchange_platform_handoff_with_http_info: (Models::ExchangeRequest exchange_request, ?Options::ExchangePlatformHandoffOptions? options) -> ::ZitadelClient::ApiResult[Models::SessionWithTokenResponse]
+      def exchange_platform_handoff_with_streaming_response: (Models::ExchangeRequest exchange_request, ?Options::ExchangePlatformHandoffOptions? options) -> ::ZitadelClient::ByteStream
+      def exchange_platform_handoff_as_request: (Models::ExchangeRequest exchange_request, ?Options::ExchangePlatformHandoffOptions? options) -> ::ZitadelClient::BuiltRequest
+      def get_my_platform_password_state: (?Options::GetMyPlatformPasswordStateOptions? options) -> Models::UserPasswordState
+      def get_my_platform_password_state_with_http_info: (?Options::GetMyPlatformPasswordStateOptions? options) -> ::ZitadelClient::ApiResult[Models::UserPasswordState]
+      def get_my_platform_password_state_with_streaming_response: (?Options::GetMyPlatformPasswordStateOptions? options) -> ::ZitadelClient::ByteStream
+      def get_my_platform_password_state_as_request: (?Options::GetMyPlatformPasswordStateOptions? options) -> ::ZitadelClient::BuiltRequest
+      def get_my_platform_session: (?Options::GetMyPlatformSessionOptions? options) -> Models::SessionResponse
+      def get_my_platform_session_with_http_info: (?Options::GetMyPlatformSessionOptions? options) -> ::ZitadelClient::ApiResult[Models::SessionResponse]
+      def get_my_platform_session_with_streaming_response: (?Options::GetMyPlatformSessionOptions? options) -> ::ZitadelClient::ByteStream
+      def get_my_platform_session_as_request: (?Options::GetMyPlatformSessionOptions? options) -> ::ZitadelClient::BuiltRequest
+      def get_my_platform_session_csrf_token: (?Options::GetMyPlatformSessionCsrfTokenOptions? options) -> Models::CsrfTokenResponse
+      def get_my_platform_session_csrf_token_with_http_info: (?Options::GetMyPlatformSessionCsrfTokenOptions? options) -> ::ZitadelClient::ApiResult[Models::CsrfTokenResponse]
+      def get_my_platform_session_csrf_token_with_streaming_response: (?Options::GetMyPlatformSessionCsrfTokenOptions? options) -> ::ZitadelClient::ByteStream
+      def get_my_platform_session_csrf_token_as_request: (?Options::GetMyPlatformSessionCsrfTokenOptions? options) -> ::ZitadelClient::BuiltRequest
+      def get_my_platform_user: (?Options::GetMyPlatformUserOptions? options) -> Models::User
+      def get_my_platform_user_with_http_info: (?Options::GetMyPlatformUserOptions? options) -> ::ZitadelClient::ApiResult[Models::User]
+      def get_my_platform_user_with_streaming_response: (?Options::GetMyPlatformUserOptions? options) -> ::ZitadelClient::ByteStream
+      def get_my_platform_user_as_request: (?Options::GetMyPlatformUserOptions? options) -> ::ZitadelClient::BuiltRequest
+      def get_my_platform_user_schema: (?Options::GetMyPlatformUserSchemaOptions? options) -> Models::Schema
+      def get_my_platform_user_schema_with_http_info: (?Options::GetMyPlatformUserSchemaOptions? options) -> ::ZitadelClient::ApiResult[Models::Schema]
+      def get_my_platform_user_schema_with_streaming_response: (?Options::GetMyPlatformUserSchemaOptions? options) -> ::ZitadelClient::ByteStream
+      def get_my_platform_user_schema_as_request: (?Options::GetMyPlatformUserSchemaOptions? options) -> ::ZitadelClient::BuiltRequest
+      def get_platform_session: (String session_id, ?Options::GetPlatformSessionOptions? options) -> Models::SessionResponse
+      def get_platform_session_with_http_info: (String session_id, ?Options::GetPlatformSessionOptions? options) -> ::ZitadelClient::ApiResult[Models::SessionResponse]
+      def get_platform_session_with_streaming_response: (String session_id, ?Options::GetPlatformSessionOptions? options) -> ::ZitadelClient::ByteStream
+      def get_platform_session_as_request: (String session_id, ?Options::GetPlatformSessionOptions? options) -> ::ZitadelClient::BuiltRequest
+      def get_platform_team: (String team_id, ?Options::GetPlatformTeamOptions? options) -> Models::TeamResponse
+      def get_platform_team_with_http_info: (String team_id, ?Options::GetPlatformTeamOptions? options) -> ::ZitadelClient::ApiResult[Models::TeamResponse]
+      def get_platform_team_with_streaming_response: (String team_id, ?Options::GetPlatformTeamOptions? options) -> ::ZitadelClient::ByteStream
+      def get_platform_team_as_request: (String team_id, ?Options::GetPlatformTeamOptions? options) -> ::ZitadelClient::BuiltRequest
+      def get_platform_team_role: (String team_id, String user_id, ?Options::GetPlatformTeamRoleOptions? options) -> Models::TeamRole
+      def get_platform_team_role_with_http_info: (String team_id, String user_id, ?Options::GetPlatformTeamRoleOptions? options) -> ::ZitadelClient::ApiResult[Models::TeamRole]
+      def get_platform_team_role_with_streaming_response: (String team_id, String user_id, ?Options::GetPlatformTeamRoleOptions? options) -> ::ZitadelClient::ByteStream
+      def get_platform_team_role_as_request: (String team_id, String user_id, ?Options::GetPlatformTeamRoleOptions? options) -> ::ZitadelClient::BuiltRequest
+      def get_platform_user: (String user_id, ?Options::GetPlatformUserOptions? options) -> Models::User
+      def get_platform_user_with_http_info: (String user_id, ?Options::GetPlatformUserOptions? options) -> ::ZitadelClient::ApiResult[Models::User]
+      def get_platform_user_with_streaming_response: (String user_id, ?Options::GetPlatformUserOptions? options) -> ::ZitadelClient::ByteStream
+      def get_platform_user_as_request: (String user_id, ?Options::GetPlatformUserOptions? options) -> ::ZitadelClient::BuiltRequest
+      def get_platform_user_password_state: (String user_id, ?Options::GetPlatformUserPasswordStateOptions? options) -> Models::UserPasswordState
+      def get_platform_user_password_state_with_http_info: (String user_id, ?Options::GetPlatformUserPasswordStateOptions? options) -> ::ZitadelClient::ApiResult[Models::UserPasswordState]
+      def get_platform_user_password_state_with_streaming_response: (String user_id, ?Options::GetPlatformUserPasswordStateOptions? options) -> ::ZitadelClient::ByteStream
+      def get_platform_user_password_state_as_request: (String user_id, ?Options::GetPlatformUserPasswordStateOptions? options) -> ::ZitadelClient::BuiltRequest
+      def list_my_platform_consents: (?Options::ListMyPlatformConsentsOptions? options) -> Models::ListMyConsentsResponse
+      def list_my_platform_consents_with_http_info: (?Options::ListMyPlatformConsentsOptions? options) -> ::ZitadelClient::ApiResult[Models::ListMyConsentsResponse]
+      def list_my_platform_consents_with_streaming_response: (?Options::ListMyPlatformConsentsOptions? options) -> ::ZitadelClient::ByteStream
+      def list_my_platform_consents_as_request: (?Options::ListMyPlatformConsentsOptions? options) -> ::ZitadelClient::BuiltRequest
+      def list_my_platform_consents_pages: (?Options::ListMyPlatformConsentsOptions? options) -> ::ZitadelClient::Paginator[Models::Consent, String]
+      def list_my_platform_identity_links: (?Options::ListMyPlatformIdentityLinksOptions? options) -> Models::ListUserIdentityLinksResponse
+      def list_my_platform_identity_links_with_http_info: (?Options::ListMyPlatformIdentityLinksOptions? options) -> ::ZitadelClient::ApiResult[Models::ListUserIdentityLinksResponse]
+      def list_my_platform_identity_links_with_streaming_response: (?Options::ListMyPlatformIdentityLinksOptions? options) -> ::ZitadelClient::ByteStream
+      def list_my_platform_identity_links_as_request: (?Options::ListMyPlatformIdentityLinksOptions? options) -> ::ZitadelClient::BuiltRequest
+      def list_my_platform_identity_links_pages: (?Options::ListMyPlatformIdentityLinksOptions? options) -> ::ZitadelClient::Paginator[Models::UserIdentityLink, String]
+      def list_my_platform_passkeys: (?Options::ListMyPlatformPasskeysOptions? options) -> Models::ListUserPasskeysResponse
+      def list_my_platform_passkeys_with_http_info: (?Options::ListMyPlatformPasskeysOptions? options) -> ::ZitadelClient::ApiResult[Models::ListUserPasskeysResponse]
+      def list_my_platform_passkeys_with_streaming_response: (?Options::ListMyPlatformPasskeysOptions? options) -> ::ZitadelClient::ByteStream
+      def list_my_platform_passkeys_as_request: (?Options::ListMyPlatformPasskeysOptions? options) -> ::ZitadelClient::BuiltRequest
+      def list_my_platform_passkeys_pages: (?Options::ListMyPlatformPasskeysOptions? options) -> ::ZitadelClient::Paginator[Models::UserPasskey, String]
+      def list_my_platform_sessions: (?Options::ListMyPlatformSessionsOptions? options) -> Models::QuerySessionsResponse
+      def list_my_platform_sessions_with_http_info: (?Options::ListMyPlatformSessionsOptions? options) -> ::ZitadelClient::ApiResult[Models::QuerySessionsResponse]
+      def list_my_platform_sessions_with_streaming_response: (?Options::ListMyPlatformSessionsOptions? options) -> ::ZitadelClient::ByteStream
+      def list_my_platform_sessions_as_request: (?Options::ListMyPlatformSessionsOptions? options) -> ::ZitadelClient::BuiltRequest
+      def list_my_platform_sessions_pages: (?Options::ListMyPlatformSessionsOptions? options) -> ::ZitadelClient::Paginator[Models::SessionResponse, String]
+      def list_my_platform_teams: (?Options::ListMyPlatformTeamsOptions? options) -> Models::ListUserTeamsResponse
+      def list_my_platform_teams_with_http_info: (?Options::ListMyPlatformTeamsOptions? options) -> ::ZitadelClient::ApiResult[Models::ListUserTeamsResponse]
+      def list_my_platform_teams_with_streaming_response: (?Options::ListMyPlatformTeamsOptions? options) -> ::ZitadelClient::ByteStream
+      def list_my_platform_teams_as_request: (?Options::ListMyPlatformTeamsOptions? options) -> ::ZitadelClient::BuiltRequest
+      def list_my_platform_teams_pages: (?Options::ListMyPlatformTeamsOptions? options) -> ::ZitadelClient::Paginator[Models::UserTeam, String]
+      def list_platform_user_identity_links: (String user_id, ?Options::ListPlatformUserIdentityLinksOptions? options) -> Models::ListUserIdentityLinksResponse
+      def list_platform_user_identity_links_with_http_info: (String user_id, ?Options::ListPlatformUserIdentityLinksOptions? options) -> ::ZitadelClient::ApiResult[Models::ListUserIdentityLinksResponse]
+      def list_platform_user_identity_links_with_streaming_response: (String user_id, ?Options::ListPlatformUserIdentityLinksOptions? options) -> ::ZitadelClient::ByteStream
+      def list_platform_user_identity_links_as_request: (String user_id, ?Options::ListPlatformUserIdentityLinksOptions? options) -> ::ZitadelClient::BuiltRequest
+      def list_platform_user_identity_links_pages: (String user_id, ?Options::ListPlatformUserIdentityLinksOptions? options) -> ::ZitadelClient::Paginator[Models::UserIdentityLink, String]
+      def list_platform_user_passkeys: (String user_id, ?Options::ListPlatformUserPasskeysOptions? options) -> Models::ListUserPasskeysResponse
+      def list_platform_user_passkeys_with_http_info: (String user_id, ?Options::ListPlatformUserPasskeysOptions? options) -> ::ZitadelClient::ApiResult[Models::ListUserPasskeysResponse]
+      def list_platform_user_passkeys_with_streaming_response: (String user_id, ?Options::ListPlatformUserPasskeysOptions? options) -> ::ZitadelClient::ByteStream
+      def list_platform_user_passkeys_as_request: (String user_id, ?Options::ListPlatformUserPasskeysOptions? options) -> ::ZitadelClient::BuiltRequest
+      def list_platform_user_passkeys_pages: (String user_id, ?Options::ListPlatformUserPasskeysOptions? options) -> ::ZitadelClient::Paginator[Models::UserPasskey, String]
+      def list_platform_user_teams: (String user_id, ?Options::ListPlatformUserTeamsOptions? options) -> Models::ListUserTeamsResponse
+      def list_platform_user_teams_with_http_info: (String user_id, ?Options::ListPlatformUserTeamsOptions? options) -> ::ZitadelClient::ApiResult[Models::ListUserTeamsResponse]
+      def list_platform_user_teams_with_streaming_response: (String user_id, ?Options::ListPlatformUserTeamsOptions? options) -> ::ZitadelClient::ByteStream
+      def list_platform_user_teams_as_request: (String user_id, ?Options::ListPlatformUserTeamsOptions? options) -> ::ZitadelClient::BuiltRequest
+      def list_platform_user_teams_pages: (String user_id, ?Options::ListPlatformUserTeamsOptions? options) -> ::ZitadelClient::Paginator[Models::UserTeam, String]
+      def query_platform_sessions: (Models::QuerySessionsRequest query_sessions_request, ?Options::QueryPlatformSessionsOptions? options) -> Models::QuerySessionsResponse
+      def query_platform_sessions_with_http_info: (Models::QuerySessionsRequest query_sessions_request, ?Options::QueryPlatformSessionsOptions? options) -> ::ZitadelClient::ApiResult[Models::QuerySessionsResponse]
+      def query_platform_sessions_with_streaming_response: (Models::QuerySessionsRequest query_sessions_request, ?Options::QueryPlatformSessionsOptions? options) -> ::ZitadelClient::ByteStream
+      def query_platform_sessions_as_request: (Models::QuerySessionsRequest query_sessions_request, ?Options::QueryPlatformSessionsOptions? options) -> ::ZitadelClient::BuiltRequest
+      def query_platform_teams: (Models::QueryTeamsRequest query_teams_request, ?Options::QueryPlatformTeamsOptions? options) -> Models::QueryTeamsResponse
+      def query_platform_teams_with_http_info: (Models::QueryTeamsRequest query_teams_request, ?Options::QueryPlatformTeamsOptions? options) -> ::ZitadelClient::ApiResult[Models::QueryTeamsResponse]
+      def query_platform_teams_with_streaming_response: (Models::QueryTeamsRequest query_teams_request, ?Options::QueryPlatformTeamsOptions? options) -> ::ZitadelClient::ByteStream
+      def query_platform_teams_as_request: (Models::QueryTeamsRequest query_teams_request, ?Options::QueryPlatformTeamsOptions? options) -> ::ZitadelClient::BuiltRequest
+      def query_platform_users: (Models::QueryUsersRequest query_users_request, ?Options::QueryPlatformUsersOptions? options) -> Models::QueryUsersResponse
+      def query_platform_users_with_http_info: (Models::QueryUsersRequest query_users_request, ?Options::QueryPlatformUsersOptions? options) -> ::ZitadelClient::ApiResult[Models::QueryUsersResponse]
+      def query_platform_users_with_streaming_response: (Models::QueryUsersRequest query_users_request, ?Options::QueryPlatformUsersOptions? options) -> ::ZitadelClient::ByteStream
+      def query_platform_users_as_request: (Models::QueryUsersRequest query_users_request, ?Options::QueryPlatformUsersOptions? options) -> ::ZitadelClient::BuiltRequest
+      def revoke_my_platform_consent: (String consent_id, ?Options::RevokeMyPlatformConsentOptions? options) -> void
+      def revoke_my_platform_consent_with_http_info: (String consent_id, ?Options::RevokeMyPlatformConsentOptions? options) -> ::ZitadelClient::ApiResult[nil]
+      def revoke_my_platform_consent_as_request: (String consent_id, ?Options::RevokeMyPlatformConsentOptions? options) -> ::ZitadelClient::BuiltRequest
+      def revoke_my_platform_consents: (?Options::RevokeMyPlatformConsentsOptions? options) -> void
+      def revoke_my_platform_consents_with_http_info: (?Options::RevokeMyPlatformConsentsOptions? options) -> ::ZitadelClient::ApiResult[nil]
+      def revoke_my_platform_consents_as_request: (?Options::RevokeMyPlatformConsentsOptions? options) -> ::ZitadelClient::BuiltRequest
+      def revoke_my_platform_session: (?Options::RevokeMyPlatformSessionOptions? options) -> void
+      def revoke_my_platform_session_with_http_info: (?Options::RevokeMyPlatformSessionOptions? options) -> ::ZitadelClient::ApiResult[nil]
+      def revoke_my_platform_session_as_request: (?Options::RevokeMyPlatformSessionOptions? options) -> ::ZitadelClient::BuiltRequest
+      def revoke_platform_session: (String session_id, ?Options::RevokePlatformSessionOptions? options) -> void
+      def revoke_platform_session_with_http_info: (String session_id, ?Options::RevokePlatformSessionOptions? options) -> ::ZitadelClient::ApiResult[nil]
+      def revoke_platform_session_as_request: (String session_id, ?Options::RevokePlatformSessionOptions? options) -> ::ZitadelClient::BuiltRequest
+      def revoke_platform_user_consents: (String user_id, ?Options::RevokePlatformUserConsentsOptions? options) -> void
+      def revoke_platform_user_consents_with_http_info: (String user_id, ?Options::RevokePlatformUserConsentsOptions? options) -> ::ZitadelClient::ApiResult[nil]
+      def revoke_platform_user_consents_as_request: (String user_id, ?Options::RevokePlatformUserConsentsOptions? options) -> ::ZitadelClient::BuiltRequest
+      def set_platform_team_role: (String team_id, String user_id, Models::SetTeamRoleRequest set_team_role_request, ?Options::SetPlatformTeamRoleOptions? options) -> Models::TeamRole
+      def set_platform_team_role_with_http_info: (String team_id, String user_id, Models::SetTeamRoleRequest set_team_role_request, ?Options::SetPlatformTeamRoleOptions? options) -> ::ZitadelClient::ApiResult[Models::TeamRole]
+      def set_platform_team_role_with_streaming_response: (String team_id, String user_id, Models::SetTeamRoleRequest set_team_role_request, ?Options::SetPlatformTeamRoleOptions? options) -> ::ZitadelClient::ByteStream
+      def set_platform_team_role_as_request: (String team_id, String user_id, Models::SetTeamRoleRequest set_team_role_request, ?Options::SetPlatformTeamRoleOptions? options) -> ::ZitadelClient::BuiltRequest
+      def set_platform_user_password: (String user_id, Models::SetUserPasswordRequest set_user_password_request, ?Options::SetPlatformUserPasswordOptions? options) -> void
+      def set_platform_user_password_with_http_info: (String user_id, Models::SetUserPasswordRequest set_user_password_request, ?Options::SetPlatformUserPasswordOptions? options) -> ::ZitadelClient::ApiResult[nil]
+      def set_platform_user_password_as_request: (String user_id, Models::SetUserPasswordRequest set_user_password_request, ?Options::SetPlatformUserPasswordOptions? options) -> ::ZitadelClient::BuiltRequest
+      def update_my_platform_passkey: (String passkey_id, Models::UpdateMyPasskeyRequest update_my_passkey_request, ?Options::UpdateMyPlatformPasskeyOptions? options) -> Models::UserPasskey
+      def update_my_platform_passkey_with_http_info: (String passkey_id, Models::UpdateMyPasskeyRequest update_my_passkey_request, ?Options::UpdateMyPlatformPasskeyOptions? options) -> ::ZitadelClient::ApiResult[Models::UserPasskey]
+      def update_my_platform_passkey_with_streaming_response: (String passkey_id, Models::UpdateMyPasskeyRequest update_my_passkey_request, ?Options::UpdateMyPlatformPasskeyOptions? options) -> ::ZitadelClient::ByteStream
+      def update_my_platform_passkey_as_request: (String passkey_id, Models::UpdateMyPasskeyRequest update_my_passkey_request, ?Options::UpdateMyPlatformPasskeyOptions? options) -> ::ZitadelClient::BuiltRequest
+      def update_my_platform_user: (Models::PatchMyUserRequest patch_my_user_request, ?Options::UpdateMyPlatformUserOptions? options) -> Models::User
+      def update_my_platform_user_with_http_info: (Models::PatchMyUserRequest patch_my_user_request, ?Options::UpdateMyPlatformUserOptions? options) -> ::ZitadelClient::ApiResult[Models::User]
+      def update_my_platform_user_with_streaming_response: (Models::PatchMyUserRequest patch_my_user_request, ?Options::UpdateMyPlatformUserOptions? options) -> ::ZitadelClient::ByteStream
+      def update_my_platform_user_as_request: (Models::PatchMyUserRequest patch_my_user_request, ?Options::UpdateMyPlatformUserOptions? options) -> ::ZitadelClient::BuiltRequest
+      def update_platform_team: (String team_id, Models::UpdateTeamRequest update_team_request, ?Options::UpdatePlatformTeamOptions? options) -> Models::TeamResponse
+      def update_platform_team_with_http_info: (String team_id, Models::UpdateTeamRequest update_team_request, ?Options::UpdatePlatformTeamOptions? options) -> ::ZitadelClient::ApiResult[Models::TeamResponse]
+      def update_platform_team_with_streaming_response: (String team_id, Models::UpdateTeamRequest update_team_request, ?Options::UpdatePlatformTeamOptions? options) -> ::ZitadelClient::ByteStream
+      def update_platform_team_as_request: (String team_id, Models::UpdateTeamRequest update_team_request, ?Options::UpdatePlatformTeamOptions? options) -> ::ZitadelClient::BuiltRequest
+      def update_platform_user: (String user_id, Models::PatchUserRequest patch_user_request, ?Options::UpdatePlatformUserOptions? options) -> Models::User
+      def update_platform_user_with_http_info: (String user_id, Models::PatchUserRequest patch_user_request, ?Options::UpdatePlatformUserOptions? options) -> ::ZitadelClient::ApiResult[Models::User]
+      def update_platform_user_with_streaming_response: (String user_id, Models::PatchUserRequest patch_user_request, ?Options::UpdatePlatformUserOptions? options) -> ::ZitadelClient::ByteStream
+      def update_platform_user_as_request: (String user_id, Models::PatchUserRequest patch_user_request, ?Options::UpdatePlatformUserOptions? options) -> ::ZitadelClient::BuiltRequest
+    end
+    class PlatformAccountsApi < BaseApi
+      def initialize: (?::ZitadelClient::ApiClient? api_client, ?::ZitadelClient::Configuration config, ?::ZitadelClient::Auth::Authenticator? authenticator, ?Hash[String, ::ZitadelClient::Auth::Authenticator] scheme_authenticators) -> void
+      COMPLETE_MY_PLATFORM_PASSKEY_REGISTRATION_METADATA: ::ZitadelClient::OperationMetadata
+      def complete_my_platform_passkey_registration: (String registration_id, Models::CompleteMyPasskeyRegistrationRequest complete_my_passkey_registration_request, ?Options::CompleteMyPlatformPasskeyRegistrationOptions? options) -> Models::FinishUserPasskeyRegistrationResponse
+      def complete_my_platform_passkey_registration_with_http_info: (String registration_id, Models::CompleteMyPasskeyRegistrationRequest complete_my_passkey_registration_request, ?Options::CompleteMyPlatformPasskeyRegistrationOptions? options) -> ::ZitadelClient::ApiResult[Models::FinishUserPasskeyRegistrationResponse]
+      def complete_my_platform_passkey_registration_with_streaming_response: (String registration_id, Models::CompleteMyPasskeyRegistrationRequest complete_my_passkey_registration_request, ?Options::CompleteMyPlatformPasskeyRegistrationOptions? options) -> ::ZitadelClient::ByteStream
+      def complete_my_platform_passkey_registration_as_request: (String registration_id, Models::CompleteMyPasskeyRegistrationRequest complete_my_passkey_registration_request, ?Options::CompleteMyPlatformPasskeyRegistrationOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def complete_my_platform_passkey_registration_call_description: (String registration_id, Models::CompleteMyPasskeyRegistrationRequest complete_my_passkey_registration_request, ?Options::CompleteMyPlatformPasskeyRegistrationOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      COMPLETE_PLATFORM_USER_PASSKEY_REGISTRATION_METADATA: ::ZitadelClient::OperationMetadata
+      def complete_platform_user_passkey_registration: (String user_id, String registration_id, Models::FinishUserPasskeyRegistrationRequest finish_user_passkey_registration_request, ?Options::CompletePlatformUserPasskeyRegistrationOptions? options) -> Models::FinishUserPasskeyRegistrationResponse
+      def complete_platform_user_passkey_registration_with_http_info: (String user_id, String registration_id, Models::FinishUserPasskeyRegistrationRequest finish_user_passkey_registration_request, ?Options::CompletePlatformUserPasskeyRegistrationOptions? options) -> ::ZitadelClient::ApiResult[Models::FinishUserPasskeyRegistrationResponse]
+      def complete_platform_user_passkey_registration_with_streaming_response: (String user_id, String registration_id, Models::FinishUserPasskeyRegistrationRequest finish_user_passkey_registration_request, ?Options::CompletePlatformUserPasskeyRegistrationOptions? options) -> ::ZitadelClient::ByteStream
+      def complete_platform_user_passkey_registration_as_request: (String user_id, String registration_id, Models::FinishUserPasskeyRegistrationRequest finish_user_passkey_registration_request, ?Options::CompletePlatformUserPasskeyRegistrationOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def complete_platform_user_passkey_registration_call_description: (String user_id, String registration_id, Models::FinishUserPasskeyRegistrationRequest finish_user_passkey_registration_request, ?Options::CompletePlatformUserPasskeyRegistrationOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      CREATE_MY_PLATFORM_PASSKEY_REGISTRATION_METADATA: ::ZitadelClient::OperationMetadata
+      def create_my_platform_passkey_registration: (Models::CreateMyPasskeyRegistrationRequest create_my_passkey_registration_request, Options::CreateMyPlatformPasskeyRegistrationOptions options) -> Models::CreateMyPasskeyRegistrationResponse
+      def create_my_platform_passkey_registration_with_http_info: (Models::CreateMyPasskeyRegistrationRequest create_my_passkey_registration_request, Options::CreateMyPlatformPasskeyRegistrationOptions options) -> ::ZitadelClient::ApiResult[Models::CreateMyPasskeyRegistrationResponse]
+      def create_my_platform_passkey_registration_with_streaming_response: (Models::CreateMyPasskeyRegistrationRequest create_my_passkey_registration_request, Options::CreateMyPlatformPasskeyRegistrationOptions options) -> ::ZitadelClient::ByteStream
+      def create_my_platform_passkey_registration_as_request: (Models::CreateMyPasskeyRegistrationRequest create_my_passkey_registration_request, Options::CreateMyPlatformPasskeyRegistrationOptions options) -> ::ZitadelClient::BuiltRequest
+      private def create_my_platform_passkey_registration_call_description: (Models::CreateMyPasskeyRegistrationRequest create_my_passkey_registration_request, Options::CreateMyPlatformPasskeyRegistrationOptions options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      CREATE_PLATFORM_SESSION_METADATA: ::ZitadelClient::OperationMetadata
+      def create_platform_session: (Models::CreateSessionRequest create_session_request, ?Options::CreatePlatformSessionOptions? options) -> Models::SessionWithTokenResponse
+      def create_platform_session_with_http_info: (Models::CreateSessionRequest create_session_request, ?Options::CreatePlatformSessionOptions? options) -> ::ZitadelClient::ApiResult[Models::SessionWithTokenResponse]
+      def create_platform_session_with_streaming_response: (Models::CreateSessionRequest create_session_request, ?Options::CreatePlatformSessionOptions? options) -> ::ZitadelClient::ByteStream
+      def create_platform_session_as_request: (Models::CreateSessionRequest create_session_request, ?Options::CreatePlatformSessionOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def create_platform_session_call_description: (Models::CreateSessionRequest create_session_request, ?Options::CreatePlatformSessionOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      CREATE_PLATFORM_TEAM_METADATA: ::ZitadelClient::OperationMetadata
+      def create_platform_team: (Models::CreateTeamRequest create_team_request, ?Options::CreatePlatformTeamOptions? options) -> Models::TeamResponse
+      def create_platform_team_with_http_info: (Models::CreateTeamRequest create_team_request, ?Options::CreatePlatformTeamOptions? options) -> ::ZitadelClient::ApiResult[Models::TeamResponse]
+      def create_platform_team_with_streaming_response: (Models::CreateTeamRequest create_team_request, ?Options::CreatePlatformTeamOptions? options) -> ::ZitadelClient::ByteStream
+      def create_platform_team_as_request: (Models::CreateTeamRequest create_team_request, ?Options::CreatePlatformTeamOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def create_platform_team_call_description: (Models::CreateTeamRequest create_team_request, ?Options::CreatePlatformTeamOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      CREATE_PLATFORM_TEAM_MEMBERSHIP_METADATA: ::ZitadelClient::OperationMetadata
+      def create_platform_team_membership: (String team_id, Models::CreateTeamMembershipRequest create_team_membership_request, ?Options::CreatePlatformTeamMembershipOptions? options) -> Models::TeamMembership
+      def create_platform_team_membership_with_http_info: (String team_id, Models::CreateTeamMembershipRequest create_team_membership_request, ?Options::CreatePlatformTeamMembershipOptions? options) -> ::ZitadelClient::ApiResult[Models::TeamMembership]
+      def create_platform_team_membership_with_streaming_response: (String team_id, Models::CreateTeamMembershipRequest create_team_membership_request, ?Options::CreatePlatformTeamMembershipOptions? options) -> ::ZitadelClient::ByteStream
+      def create_platform_team_membership_as_request: (String team_id, Models::CreateTeamMembershipRequest create_team_membership_request, ?Options::CreatePlatformTeamMembershipOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def create_platform_team_membership_call_description: (String team_id, Models::CreateTeamMembershipRequest create_team_membership_request, ?Options::CreatePlatformTeamMembershipOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      CREATE_PLATFORM_USER_METADATA: ::ZitadelClient::OperationMetadata
+      def create_platform_user: (Models::CreateUserRequest create_user_request, ?Options::CreatePlatformUserOptions? options) -> Models::User
+      def create_platform_user_with_http_info: (Models::CreateUserRequest create_user_request, ?Options::CreatePlatformUserOptions? options) -> ::ZitadelClient::ApiResult[Models::User]
+      def create_platform_user_with_streaming_response: (Models::CreateUserRequest create_user_request, ?Options::CreatePlatformUserOptions? options) -> ::ZitadelClient::ByteStream
+      def create_platform_user_as_request: (Models::CreateUserRequest create_user_request, ?Options::CreatePlatformUserOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def create_platform_user_call_description: (Models::CreateUserRequest create_user_request, ?Options::CreatePlatformUserOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      CREATE_PLATFORM_USER_PASSKEY_REGISTRATION_METADATA: ::ZitadelClient::OperationMetadata
+      def create_platform_user_passkey_registration: (String user_id, Models::BeginUserPasskeyRegistrationRequest begin_user_passkey_registration_request, ?Options::CreatePlatformUserPasskeyRegistrationOptions? options) -> Models::BeginUserPasskeyRegistrationResponse
+      def create_platform_user_passkey_registration_with_http_info: (String user_id, Models::BeginUserPasskeyRegistrationRequest begin_user_passkey_registration_request, ?Options::CreatePlatformUserPasskeyRegistrationOptions? options) -> ::ZitadelClient::ApiResult[Models::BeginUserPasskeyRegistrationResponse]
+      def create_platform_user_passkey_registration_with_streaming_response: (String user_id, Models::BeginUserPasskeyRegistrationRequest begin_user_passkey_registration_request, ?Options::CreatePlatformUserPasskeyRegistrationOptions? options) -> ::ZitadelClient::ByteStream
+      def create_platform_user_passkey_registration_as_request: (String user_id, Models::BeginUserPasskeyRegistrationRequest begin_user_passkey_registration_request, ?Options::CreatePlatformUserPasskeyRegistrationOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def create_platform_user_passkey_registration_call_description: (String user_id, Models::BeginUserPasskeyRegistrationRequest begin_user_passkey_registration_request, ?Options::CreatePlatformUserPasskeyRegistrationOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      DEACTIVATE_PLATFORM_TEAM_METADATA: ::ZitadelClient::OperationMetadata
+      def deactivate_platform_team: (String team_id, ?Options::DeactivatePlatformTeamOptions? options) -> void
+      def deactivate_platform_team_with_http_info: (String team_id, ?Options::DeactivatePlatformTeamOptions? options) -> ::ZitadelClient::ApiResult[nil]
+      def deactivate_platform_team_as_request: (String team_id, ?Options::DeactivatePlatformTeamOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def deactivate_platform_team_call_description: (String team_id, ?Options::DeactivatePlatformTeamOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      DELETE_MY_PLATFORM_IDENTITY_LINK_METADATA: ::ZitadelClient::OperationMetadata
+      def delete_my_platform_identity_link: (String identity_link_id, ?Options::DeleteMyPlatformIdentityLinkOptions? options) -> void
+      def delete_my_platform_identity_link_with_http_info: (String identity_link_id, ?Options::DeleteMyPlatformIdentityLinkOptions? options) -> ::ZitadelClient::ApiResult[nil]
+      def delete_my_platform_identity_link_as_request: (String identity_link_id, ?Options::DeleteMyPlatformIdentityLinkOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def delete_my_platform_identity_link_call_description: (String identity_link_id, ?Options::DeleteMyPlatformIdentityLinkOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      DELETE_MY_PLATFORM_PASSKEY_METADATA: ::ZitadelClient::OperationMetadata
+      def delete_my_platform_passkey: (String passkey_id, ?Options::DeleteMyPlatformPasskeyOptions? options) -> void
+      def delete_my_platform_passkey_with_http_info: (String passkey_id, ?Options::DeleteMyPlatformPasskeyOptions? options) -> ::ZitadelClient::ApiResult[nil]
+      def delete_my_platform_passkey_as_request: (String passkey_id, ?Options::DeleteMyPlatformPasskeyOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def delete_my_platform_passkey_call_description: (String passkey_id, ?Options::DeleteMyPlatformPasskeyOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      DELETE_PLATFORM_TEAM_MEMBERSHIP_METADATA: ::ZitadelClient::OperationMetadata
+      def delete_platform_team_membership: (String team_id, String user_id, ?Options::DeletePlatformTeamMembershipOptions? options) -> void
+      def delete_platform_team_membership_with_http_info: (String team_id, String user_id, ?Options::DeletePlatformTeamMembershipOptions? options) -> ::ZitadelClient::ApiResult[nil]
+      def delete_platform_team_membership_as_request: (String team_id, String user_id, ?Options::DeletePlatformTeamMembershipOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def delete_platform_team_membership_call_description: (String team_id, String user_id, ?Options::DeletePlatformTeamMembershipOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      DELETE_PLATFORM_TEAM_ROLE_METADATA: ::ZitadelClient::OperationMetadata
+      def delete_platform_team_role: (String team_id, String user_id, ?Options::DeletePlatformTeamRoleOptions? options) -> void
+      def delete_platform_team_role_with_http_info: (String team_id, String user_id, ?Options::DeletePlatformTeamRoleOptions? options) -> ::ZitadelClient::ApiResult[nil]
+      def delete_platform_team_role_as_request: (String team_id, String user_id, ?Options::DeletePlatformTeamRoleOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def delete_platform_team_role_call_description: (String team_id, String user_id, ?Options::DeletePlatformTeamRoleOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      DELETE_PLATFORM_USER_METADATA: ::ZitadelClient::OperationMetadata
+      def delete_platform_user: (String user_id, ?Options::DeletePlatformUserOptions? options) -> void
+      def delete_platform_user_with_http_info: (String user_id, ?Options::DeletePlatformUserOptions? options) -> ::ZitadelClient::ApiResult[nil]
+      def delete_platform_user_as_request: (String user_id, ?Options::DeletePlatformUserOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def delete_platform_user_call_description: (String user_id, ?Options::DeletePlatformUserOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      DELETE_PLATFORM_USER_PASSKEY_METADATA: ::ZitadelClient::OperationMetadata
+      def delete_platform_user_passkey: (String user_id, String passkey_id, ?Options::DeletePlatformUserPasskeyOptions? options) -> void
+      def delete_platform_user_passkey_with_http_info: (String user_id, String passkey_id, ?Options::DeletePlatformUserPasskeyOptions? options) -> ::ZitadelClient::ApiResult[nil]
+      def delete_platform_user_passkey_as_request: (String user_id, String passkey_id, ?Options::DeletePlatformUserPasskeyOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def delete_platform_user_passkey_call_description: (String user_id, String passkey_id, ?Options::DeletePlatformUserPasskeyOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      EXCHANGE_PLATFORM_HANDOFF_METADATA: ::ZitadelClient::OperationMetadata
+      def exchange_platform_handoff: (Models::ExchangeRequest exchange_request, ?Options::ExchangePlatformHandoffOptions? options) -> Models::SessionWithTokenResponse
+      def exchange_platform_handoff_with_http_info: (Models::ExchangeRequest exchange_request, ?Options::ExchangePlatformHandoffOptions? options) -> ::ZitadelClient::ApiResult[Models::SessionWithTokenResponse]
+      def exchange_platform_handoff_with_streaming_response: (Models::ExchangeRequest exchange_request, ?Options::ExchangePlatformHandoffOptions? options) -> ::ZitadelClient::ByteStream
+      def exchange_platform_handoff_as_request: (Models::ExchangeRequest exchange_request, ?Options::ExchangePlatformHandoffOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def exchange_platform_handoff_call_description: (Models::ExchangeRequest exchange_request, ?Options::ExchangePlatformHandoffOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      GET_MY_PLATFORM_PASSWORD_STATE_METADATA: ::ZitadelClient::OperationMetadata
+      def get_my_platform_password_state: (?Options::GetMyPlatformPasswordStateOptions? options) -> Models::UserPasswordState
+      def get_my_platform_password_state_with_http_info: (?Options::GetMyPlatformPasswordStateOptions? options) -> ::ZitadelClient::ApiResult[Models::UserPasswordState]
+      def get_my_platform_password_state_with_streaming_response: (?Options::GetMyPlatformPasswordStateOptions? options) -> ::ZitadelClient::ByteStream
+      def get_my_platform_password_state_as_request: (?Options::GetMyPlatformPasswordStateOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def get_my_platform_password_state_call_description: (?Options::GetMyPlatformPasswordStateOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      GET_MY_PLATFORM_SESSION_METADATA: ::ZitadelClient::OperationMetadata
+      def get_my_platform_session: (?Options::GetMyPlatformSessionOptions? options) -> Models::SessionResponse
+      def get_my_platform_session_with_http_info: (?Options::GetMyPlatformSessionOptions? options) -> ::ZitadelClient::ApiResult[Models::SessionResponse]
+      def get_my_platform_session_with_streaming_response: (?Options::GetMyPlatformSessionOptions? options) -> ::ZitadelClient::ByteStream
+      def get_my_platform_session_as_request: (?Options::GetMyPlatformSessionOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def get_my_platform_session_call_description: (?Options::GetMyPlatformSessionOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      GET_MY_PLATFORM_SESSION_CSRF_TOKEN_METADATA: ::ZitadelClient::OperationMetadata
+      def get_my_platform_session_csrf_token: (?Options::GetMyPlatformSessionCsrfTokenOptions? options) -> Models::CsrfTokenResponse
+      def get_my_platform_session_csrf_token_with_http_info: (?Options::GetMyPlatformSessionCsrfTokenOptions? options) -> ::ZitadelClient::ApiResult[Models::CsrfTokenResponse]
+      def get_my_platform_session_csrf_token_with_streaming_response: (?Options::GetMyPlatformSessionCsrfTokenOptions? options) -> ::ZitadelClient::ByteStream
+      def get_my_platform_session_csrf_token_as_request: (?Options::GetMyPlatformSessionCsrfTokenOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def get_my_platform_session_csrf_token_call_description: (?Options::GetMyPlatformSessionCsrfTokenOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      GET_MY_PLATFORM_USER_METADATA: ::ZitadelClient::OperationMetadata
+      def get_my_platform_user: (?Options::GetMyPlatformUserOptions? options) -> Models::User
+      def get_my_platform_user_with_http_info: (?Options::GetMyPlatformUserOptions? options) -> ::ZitadelClient::ApiResult[Models::User]
+      def get_my_platform_user_with_streaming_response: (?Options::GetMyPlatformUserOptions? options) -> ::ZitadelClient::ByteStream
+      def get_my_platform_user_as_request: (?Options::GetMyPlatformUserOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def get_my_platform_user_call_description: (?Options::GetMyPlatformUserOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      GET_MY_PLATFORM_USER_SCHEMA_METADATA: ::ZitadelClient::OperationMetadata
+      def get_my_platform_user_schema: (?Options::GetMyPlatformUserSchemaOptions? options) -> Models::Schema
+      def get_my_platform_user_schema_with_http_info: (?Options::GetMyPlatformUserSchemaOptions? options) -> ::ZitadelClient::ApiResult[Models::Schema]
+      def get_my_platform_user_schema_with_streaming_response: (?Options::GetMyPlatformUserSchemaOptions? options) -> ::ZitadelClient::ByteStream
+      def get_my_platform_user_schema_as_request: (?Options::GetMyPlatformUserSchemaOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def get_my_platform_user_schema_call_description: (?Options::GetMyPlatformUserSchemaOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      GET_PLATFORM_SESSION_METADATA: ::ZitadelClient::OperationMetadata
+      def get_platform_session: (String session_id, ?Options::GetPlatformSessionOptions? options) -> Models::SessionResponse
+      def get_platform_session_with_http_info: (String session_id, ?Options::GetPlatformSessionOptions? options) -> ::ZitadelClient::ApiResult[Models::SessionResponse]
+      def get_platform_session_with_streaming_response: (String session_id, ?Options::GetPlatformSessionOptions? options) -> ::ZitadelClient::ByteStream
+      def get_platform_session_as_request: (String session_id, ?Options::GetPlatformSessionOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def get_platform_session_call_description: (String session_id, ?Options::GetPlatformSessionOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      GET_PLATFORM_TEAM_METADATA: ::ZitadelClient::OperationMetadata
+      def get_platform_team: (String team_id, ?Options::GetPlatformTeamOptions? options) -> Models::TeamResponse
+      def get_platform_team_with_http_info: (String team_id, ?Options::GetPlatformTeamOptions? options) -> ::ZitadelClient::ApiResult[Models::TeamResponse]
+      def get_platform_team_with_streaming_response: (String team_id, ?Options::GetPlatformTeamOptions? options) -> ::ZitadelClient::ByteStream
+      def get_platform_team_as_request: (String team_id, ?Options::GetPlatformTeamOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def get_platform_team_call_description: (String team_id, ?Options::GetPlatformTeamOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      GET_PLATFORM_TEAM_ROLE_METADATA: ::ZitadelClient::OperationMetadata
+      def get_platform_team_role: (String team_id, String user_id, ?Options::GetPlatformTeamRoleOptions? options) -> Models::TeamRole
+      def get_platform_team_role_with_http_info: (String team_id, String user_id, ?Options::GetPlatformTeamRoleOptions? options) -> ::ZitadelClient::ApiResult[Models::TeamRole]
+      def get_platform_team_role_with_streaming_response: (String team_id, String user_id, ?Options::GetPlatformTeamRoleOptions? options) -> ::ZitadelClient::ByteStream
+      def get_platform_team_role_as_request: (String team_id, String user_id, ?Options::GetPlatformTeamRoleOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def get_platform_team_role_call_description: (String team_id, String user_id, ?Options::GetPlatformTeamRoleOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      GET_PLATFORM_USER_METADATA: ::ZitadelClient::OperationMetadata
+      def get_platform_user: (String user_id, ?Options::GetPlatformUserOptions? options) -> Models::User
+      def get_platform_user_with_http_info: (String user_id, ?Options::GetPlatformUserOptions? options) -> ::ZitadelClient::ApiResult[Models::User]
+      def get_platform_user_with_streaming_response: (String user_id, ?Options::GetPlatformUserOptions? options) -> ::ZitadelClient::ByteStream
+      def get_platform_user_as_request: (String user_id, ?Options::GetPlatformUserOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def get_platform_user_call_description: (String user_id, ?Options::GetPlatformUserOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      GET_PLATFORM_USER_PASSWORD_STATE_METADATA: ::ZitadelClient::OperationMetadata
+      def get_platform_user_password_state: (String user_id, ?Options::GetPlatformUserPasswordStateOptions? options) -> Models::UserPasswordState
+      def get_platform_user_password_state_with_http_info: (String user_id, ?Options::GetPlatformUserPasswordStateOptions? options) -> ::ZitadelClient::ApiResult[Models::UserPasswordState]
+      def get_platform_user_password_state_with_streaming_response: (String user_id, ?Options::GetPlatformUserPasswordStateOptions? options) -> ::ZitadelClient::ByteStream
+      def get_platform_user_password_state_as_request: (String user_id, ?Options::GetPlatformUserPasswordStateOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def get_platform_user_password_state_call_description: (String user_id, ?Options::GetPlatformUserPasswordStateOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      LIST_MY_PLATFORM_CONSENTS_METADATA: ::ZitadelClient::OperationMetadata
+      def list_my_platform_consents: (?Options::ListMyPlatformConsentsOptions? options) -> Models::ListMyConsentsResponse
+      def list_my_platform_consents_with_http_info: (?Options::ListMyPlatformConsentsOptions? options) -> ::ZitadelClient::ApiResult[Models::ListMyConsentsResponse]
+      def list_my_platform_consents_with_streaming_response: (?Options::ListMyPlatformConsentsOptions? options) -> ::ZitadelClient::ByteStream
+      def list_my_platform_consents_as_request: (?Options::ListMyPlatformConsentsOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def list_my_platform_consents_call_description: (?Options::ListMyPlatformConsentsOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      def list_my_platform_consents_pages: (?Options::ListMyPlatformConsentsOptions? options) -> ::ZitadelClient::Paginator[Models::Consent, String]
+      LIST_MY_PLATFORM_IDENTITY_LINKS_METADATA: ::ZitadelClient::OperationMetadata
+      def list_my_platform_identity_links: (?Options::ListMyPlatformIdentityLinksOptions? options) -> Models::ListUserIdentityLinksResponse
+      def list_my_platform_identity_links_with_http_info: (?Options::ListMyPlatformIdentityLinksOptions? options) -> ::ZitadelClient::ApiResult[Models::ListUserIdentityLinksResponse]
+      def list_my_platform_identity_links_with_streaming_response: (?Options::ListMyPlatformIdentityLinksOptions? options) -> ::ZitadelClient::ByteStream
+      def list_my_platform_identity_links_as_request: (?Options::ListMyPlatformIdentityLinksOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def list_my_platform_identity_links_call_description: (?Options::ListMyPlatformIdentityLinksOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      def list_my_platform_identity_links_pages: (?Options::ListMyPlatformIdentityLinksOptions? options) -> ::ZitadelClient::Paginator[Models::UserIdentityLink, String]
+      LIST_MY_PLATFORM_PASSKEYS_METADATA: ::ZitadelClient::OperationMetadata
+      def list_my_platform_passkeys: (?Options::ListMyPlatformPasskeysOptions? options) -> Models::ListUserPasskeysResponse
+      def list_my_platform_passkeys_with_http_info: (?Options::ListMyPlatformPasskeysOptions? options) -> ::ZitadelClient::ApiResult[Models::ListUserPasskeysResponse]
+      def list_my_platform_passkeys_with_streaming_response: (?Options::ListMyPlatformPasskeysOptions? options) -> ::ZitadelClient::ByteStream
+      def list_my_platform_passkeys_as_request: (?Options::ListMyPlatformPasskeysOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def list_my_platform_passkeys_call_description: (?Options::ListMyPlatformPasskeysOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      def list_my_platform_passkeys_pages: (?Options::ListMyPlatformPasskeysOptions? options) -> ::ZitadelClient::Paginator[Models::UserPasskey, String]
+      LIST_MY_PLATFORM_SESSIONS_METADATA: ::ZitadelClient::OperationMetadata
+      def list_my_platform_sessions: (?Options::ListMyPlatformSessionsOptions? options) -> Models::QuerySessionsResponse
+      def list_my_platform_sessions_with_http_info: (?Options::ListMyPlatformSessionsOptions? options) -> ::ZitadelClient::ApiResult[Models::QuerySessionsResponse]
+      def list_my_platform_sessions_with_streaming_response: (?Options::ListMyPlatformSessionsOptions? options) -> ::ZitadelClient::ByteStream
+      def list_my_platform_sessions_as_request: (?Options::ListMyPlatformSessionsOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def list_my_platform_sessions_call_description: (?Options::ListMyPlatformSessionsOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      def list_my_platform_sessions_pages: (?Options::ListMyPlatformSessionsOptions? options) -> ::ZitadelClient::Paginator[Models::SessionResponse, String]
+      LIST_MY_PLATFORM_TEAMS_METADATA: ::ZitadelClient::OperationMetadata
+      def list_my_platform_teams: (?Options::ListMyPlatformTeamsOptions? options) -> Models::ListUserTeamsResponse
+      def list_my_platform_teams_with_http_info: (?Options::ListMyPlatformTeamsOptions? options) -> ::ZitadelClient::ApiResult[Models::ListUserTeamsResponse]
+      def list_my_platform_teams_with_streaming_response: (?Options::ListMyPlatformTeamsOptions? options) -> ::ZitadelClient::ByteStream
+      def list_my_platform_teams_as_request: (?Options::ListMyPlatformTeamsOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def list_my_platform_teams_call_description: (?Options::ListMyPlatformTeamsOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      def list_my_platform_teams_pages: (?Options::ListMyPlatformTeamsOptions? options) -> ::ZitadelClient::Paginator[Models::UserTeam, String]
+      LIST_PLATFORM_USER_IDENTITY_LINKS_METADATA: ::ZitadelClient::OperationMetadata
+      def list_platform_user_identity_links: (String user_id, ?Options::ListPlatformUserIdentityLinksOptions? options) -> Models::ListUserIdentityLinksResponse
+      def list_platform_user_identity_links_with_http_info: (String user_id, ?Options::ListPlatformUserIdentityLinksOptions? options) -> ::ZitadelClient::ApiResult[Models::ListUserIdentityLinksResponse]
+      def list_platform_user_identity_links_with_streaming_response: (String user_id, ?Options::ListPlatformUserIdentityLinksOptions? options) -> ::ZitadelClient::ByteStream
+      def list_platform_user_identity_links_as_request: (String user_id, ?Options::ListPlatformUserIdentityLinksOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def list_platform_user_identity_links_call_description: (String user_id, ?Options::ListPlatformUserIdentityLinksOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      def list_platform_user_identity_links_pages: (String user_id, ?Options::ListPlatformUserIdentityLinksOptions? options) -> ::ZitadelClient::Paginator[Models::UserIdentityLink, String]
+      LIST_PLATFORM_USER_PASSKEYS_METADATA: ::ZitadelClient::OperationMetadata
+      def list_platform_user_passkeys: (String user_id, ?Options::ListPlatformUserPasskeysOptions? options) -> Models::ListUserPasskeysResponse
+      def list_platform_user_passkeys_with_http_info: (String user_id, ?Options::ListPlatformUserPasskeysOptions? options) -> ::ZitadelClient::ApiResult[Models::ListUserPasskeysResponse]
+      def list_platform_user_passkeys_with_streaming_response: (String user_id, ?Options::ListPlatformUserPasskeysOptions? options) -> ::ZitadelClient::ByteStream
+      def list_platform_user_passkeys_as_request: (String user_id, ?Options::ListPlatformUserPasskeysOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def list_platform_user_passkeys_call_description: (String user_id, ?Options::ListPlatformUserPasskeysOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      def list_platform_user_passkeys_pages: (String user_id, ?Options::ListPlatformUserPasskeysOptions? options) -> ::ZitadelClient::Paginator[Models::UserPasskey, String]
+      LIST_PLATFORM_USER_TEAMS_METADATA: ::ZitadelClient::OperationMetadata
+      def list_platform_user_teams: (String user_id, ?Options::ListPlatformUserTeamsOptions? options) -> Models::ListUserTeamsResponse
+      def list_platform_user_teams_with_http_info: (String user_id, ?Options::ListPlatformUserTeamsOptions? options) -> ::ZitadelClient::ApiResult[Models::ListUserTeamsResponse]
+      def list_platform_user_teams_with_streaming_response: (String user_id, ?Options::ListPlatformUserTeamsOptions? options) -> ::ZitadelClient::ByteStream
+      def list_platform_user_teams_as_request: (String user_id, ?Options::ListPlatformUserTeamsOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def list_platform_user_teams_call_description: (String user_id, ?Options::ListPlatformUserTeamsOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      def list_platform_user_teams_pages: (String user_id, ?Options::ListPlatformUserTeamsOptions? options) -> ::ZitadelClient::Paginator[Models::UserTeam, String]
+      QUERY_PLATFORM_SESSIONS_METADATA: ::ZitadelClient::OperationMetadata
+      def query_platform_sessions: (Models::QuerySessionsRequest query_sessions_request, ?Options::QueryPlatformSessionsOptions? options) -> Models::QuerySessionsResponse
+      def query_platform_sessions_with_http_info: (Models::QuerySessionsRequest query_sessions_request, ?Options::QueryPlatformSessionsOptions? options) -> ::ZitadelClient::ApiResult[Models::QuerySessionsResponse]
+      def query_platform_sessions_with_streaming_response: (Models::QuerySessionsRequest query_sessions_request, ?Options::QueryPlatformSessionsOptions? options) -> ::ZitadelClient::ByteStream
+      def query_platform_sessions_as_request: (Models::QuerySessionsRequest query_sessions_request, ?Options::QueryPlatformSessionsOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def query_platform_sessions_call_description: (Models::QuerySessionsRequest query_sessions_request, ?Options::QueryPlatformSessionsOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      QUERY_PLATFORM_TEAMS_METADATA: ::ZitadelClient::OperationMetadata
+      def query_platform_teams: (Models::QueryTeamsRequest query_teams_request, ?Options::QueryPlatformTeamsOptions? options) -> Models::QueryTeamsResponse
+      def query_platform_teams_with_http_info: (Models::QueryTeamsRequest query_teams_request, ?Options::QueryPlatformTeamsOptions? options) -> ::ZitadelClient::ApiResult[Models::QueryTeamsResponse]
+      def query_platform_teams_with_streaming_response: (Models::QueryTeamsRequest query_teams_request, ?Options::QueryPlatformTeamsOptions? options) -> ::ZitadelClient::ByteStream
+      def query_platform_teams_as_request: (Models::QueryTeamsRequest query_teams_request, ?Options::QueryPlatformTeamsOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def query_platform_teams_call_description: (Models::QueryTeamsRequest query_teams_request, ?Options::QueryPlatformTeamsOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      QUERY_PLATFORM_USERS_METADATA: ::ZitadelClient::OperationMetadata
+      def query_platform_users: (Models::QueryUsersRequest query_users_request, ?Options::QueryPlatformUsersOptions? options) -> Models::QueryUsersResponse
+      def query_platform_users_with_http_info: (Models::QueryUsersRequest query_users_request, ?Options::QueryPlatformUsersOptions? options) -> ::ZitadelClient::ApiResult[Models::QueryUsersResponse]
+      def query_platform_users_with_streaming_response: (Models::QueryUsersRequest query_users_request, ?Options::QueryPlatformUsersOptions? options) -> ::ZitadelClient::ByteStream
+      def query_platform_users_as_request: (Models::QueryUsersRequest query_users_request, ?Options::QueryPlatformUsersOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def query_platform_users_call_description: (Models::QueryUsersRequest query_users_request, ?Options::QueryPlatformUsersOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      REVOKE_MY_PLATFORM_CONSENT_METADATA: ::ZitadelClient::OperationMetadata
+      def revoke_my_platform_consent: (String consent_id, ?Options::RevokeMyPlatformConsentOptions? options) -> void
+      def revoke_my_platform_consent_with_http_info: (String consent_id, ?Options::RevokeMyPlatformConsentOptions? options) -> ::ZitadelClient::ApiResult[nil]
+      def revoke_my_platform_consent_as_request: (String consent_id, ?Options::RevokeMyPlatformConsentOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def revoke_my_platform_consent_call_description: (String consent_id, ?Options::RevokeMyPlatformConsentOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      REVOKE_MY_PLATFORM_CONSENTS_METADATA: ::ZitadelClient::OperationMetadata
+      def revoke_my_platform_consents: (?Options::RevokeMyPlatformConsentsOptions? options) -> void
+      def revoke_my_platform_consents_with_http_info: (?Options::RevokeMyPlatformConsentsOptions? options) -> ::ZitadelClient::ApiResult[nil]
+      def revoke_my_platform_consents_as_request: (?Options::RevokeMyPlatformConsentsOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def revoke_my_platform_consents_call_description: (?Options::RevokeMyPlatformConsentsOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      REVOKE_MY_PLATFORM_SESSION_METADATA: ::ZitadelClient::OperationMetadata
+      def revoke_my_platform_session: (?Options::RevokeMyPlatformSessionOptions? options) -> void
+      def revoke_my_platform_session_with_http_info: (?Options::RevokeMyPlatformSessionOptions? options) -> ::ZitadelClient::ApiResult[nil]
+      def revoke_my_platform_session_as_request: (?Options::RevokeMyPlatformSessionOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def revoke_my_platform_session_call_description: (?Options::RevokeMyPlatformSessionOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      REVOKE_PLATFORM_SESSION_METADATA: ::ZitadelClient::OperationMetadata
+      def revoke_platform_session: (String session_id, ?Options::RevokePlatformSessionOptions? options) -> void
+      def revoke_platform_session_with_http_info: (String session_id, ?Options::RevokePlatformSessionOptions? options) -> ::ZitadelClient::ApiResult[nil]
+      def revoke_platform_session_as_request: (String session_id, ?Options::RevokePlatformSessionOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def revoke_platform_session_call_description: (String session_id, ?Options::RevokePlatformSessionOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      REVOKE_PLATFORM_USER_CONSENTS_METADATA: ::ZitadelClient::OperationMetadata
+      def revoke_platform_user_consents: (String user_id, ?Options::RevokePlatformUserConsentsOptions? options) -> void
+      def revoke_platform_user_consents_with_http_info: (String user_id, ?Options::RevokePlatformUserConsentsOptions? options) -> ::ZitadelClient::ApiResult[nil]
+      def revoke_platform_user_consents_as_request: (String user_id, ?Options::RevokePlatformUserConsentsOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def revoke_platform_user_consents_call_description: (String user_id, ?Options::RevokePlatformUserConsentsOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      SET_PLATFORM_TEAM_ROLE_METADATA: ::ZitadelClient::OperationMetadata
+      def set_platform_team_role: (String team_id, String user_id, Models::SetTeamRoleRequest set_team_role_request, ?Options::SetPlatformTeamRoleOptions? options) -> Models::TeamRole
+      def set_platform_team_role_with_http_info: (String team_id, String user_id, Models::SetTeamRoleRequest set_team_role_request, ?Options::SetPlatformTeamRoleOptions? options) -> ::ZitadelClient::ApiResult[Models::TeamRole]
+      def set_platform_team_role_with_streaming_response: (String team_id, String user_id, Models::SetTeamRoleRequest set_team_role_request, ?Options::SetPlatformTeamRoleOptions? options) -> ::ZitadelClient::ByteStream
+      def set_platform_team_role_as_request: (String team_id, String user_id, Models::SetTeamRoleRequest set_team_role_request, ?Options::SetPlatformTeamRoleOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def set_platform_team_role_call_description: (String team_id, String user_id, Models::SetTeamRoleRequest set_team_role_request, ?Options::SetPlatformTeamRoleOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      SET_PLATFORM_USER_PASSWORD_METADATA: ::ZitadelClient::OperationMetadata
+      def set_platform_user_password: (String user_id, Models::SetUserPasswordRequest set_user_password_request, ?Options::SetPlatformUserPasswordOptions? options) -> void
+      def set_platform_user_password_with_http_info: (String user_id, Models::SetUserPasswordRequest set_user_password_request, ?Options::SetPlatformUserPasswordOptions? options) -> ::ZitadelClient::ApiResult[nil]
+      def set_platform_user_password_as_request: (String user_id, Models::SetUserPasswordRequest set_user_password_request, ?Options::SetPlatformUserPasswordOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def set_platform_user_password_call_description: (String user_id, Models::SetUserPasswordRequest set_user_password_request, ?Options::SetPlatformUserPasswordOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      UPDATE_MY_PLATFORM_PASSKEY_METADATA: ::ZitadelClient::OperationMetadata
+      def update_my_platform_passkey: (String passkey_id, Models::UpdateMyPasskeyRequest update_my_passkey_request, ?Options::UpdateMyPlatformPasskeyOptions? options) -> Models::UserPasskey
+      def update_my_platform_passkey_with_http_info: (String passkey_id, Models::UpdateMyPasskeyRequest update_my_passkey_request, ?Options::UpdateMyPlatformPasskeyOptions? options) -> ::ZitadelClient::ApiResult[Models::UserPasskey]
+      def update_my_platform_passkey_with_streaming_response: (String passkey_id, Models::UpdateMyPasskeyRequest update_my_passkey_request, ?Options::UpdateMyPlatformPasskeyOptions? options) -> ::ZitadelClient::ByteStream
+      def update_my_platform_passkey_as_request: (String passkey_id, Models::UpdateMyPasskeyRequest update_my_passkey_request, ?Options::UpdateMyPlatformPasskeyOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def update_my_platform_passkey_call_description: (String passkey_id, Models::UpdateMyPasskeyRequest update_my_passkey_request, ?Options::UpdateMyPlatformPasskeyOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      UPDATE_MY_PLATFORM_USER_METADATA: ::ZitadelClient::OperationMetadata
+      def update_my_platform_user: (Models::PatchMyUserRequest patch_my_user_request, ?Options::UpdateMyPlatformUserOptions? options) -> Models::User
+      def update_my_platform_user_with_http_info: (Models::PatchMyUserRequest patch_my_user_request, ?Options::UpdateMyPlatformUserOptions? options) -> ::ZitadelClient::ApiResult[Models::User]
+      def update_my_platform_user_with_streaming_response: (Models::PatchMyUserRequest patch_my_user_request, ?Options::UpdateMyPlatformUserOptions? options) -> ::ZitadelClient::ByteStream
+      def update_my_platform_user_as_request: (Models::PatchMyUserRequest patch_my_user_request, ?Options::UpdateMyPlatformUserOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def update_my_platform_user_call_description: (Models::PatchMyUserRequest patch_my_user_request, ?Options::UpdateMyPlatformUserOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      UPDATE_PLATFORM_TEAM_METADATA: ::ZitadelClient::OperationMetadata
+      def update_platform_team: (String team_id, Models::UpdateTeamRequest update_team_request, ?Options::UpdatePlatformTeamOptions? options) -> Models::TeamResponse
+      def update_platform_team_with_http_info: (String team_id, Models::UpdateTeamRequest update_team_request, ?Options::UpdatePlatformTeamOptions? options) -> ::ZitadelClient::ApiResult[Models::TeamResponse]
+      def update_platform_team_with_streaming_response: (String team_id, Models::UpdateTeamRequest update_team_request, ?Options::UpdatePlatformTeamOptions? options) -> ::ZitadelClient::ByteStream
+      def update_platform_team_as_request: (String team_id, Models::UpdateTeamRequest update_team_request, ?Options::UpdatePlatformTeamOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def update_platform_team_call_description: (String team_id, Models::UpdateTeamRequest update_team_request, ?Options::UpdatePlatformTeamOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      UPDATE_PLATFORM_USER_METADATA: ::ZitadelClient::OperationMetadata
+      def update_platform_user: (String user_id, Models::PatchUserRequest patch_user_request, ?Options::UpdatePlatformUserOptions? options) -> Models::User
+      def update_platform_user_with_http_info: (String user_id, Models::PatchUserRequest patch_user_request, ?Options::UpdatePlatformUserOptions? options) -> ::ZitadelClient::ApiResult[Models::User]
+      def update_platform_user_with_streaming_response: (String user_id, Models::PatchUserRequest patch_user_request, ?Options::UpdatePlatformUserOptions? options) -> ::ZitadelClient::ByteStream
+      def update_platform_user_as_request: (String user_id, Models::PatchUserRequest patch_user_request, ?Options::UpdatePlatformUserOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def update_platform_user_call_description: (String user_id, Models::PatchUserRequest patch_user_request, ?Options::UpdatePlatformUserOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+    end
+  end
+end

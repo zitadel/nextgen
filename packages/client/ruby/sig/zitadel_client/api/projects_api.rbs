@@ -1,0 +1,131 @@
+module ZitadelClient
+  module Api
+    interface _ProjectsApiInterface
+      def add_project_origin: (String project_id, Models::ProjectOrigin project_origin, ?Options::AddProjectOriginOptions? options) -> Models::AddOriginResponse
+      def add_project_origin_with_http_info: (String project_id, Models::ProjectOrigin project_origin, ?Options::AddProjectOriginOptions? options) -> ::ZitadelClient::ApiResult[Models::AddOriginResponse]
+      def add_project_origin_with_streaming_response: (String project_id, Models::ProjectOrigin project_origin, ?Options::AddProjectOriginOptions? options) -> ::ZitadelClient::ByteStream
+      def add_project_origin_as_request: (String project_id, Models::ProjectOrigin project_origin, ?Options::AddProjectOriginOptions? options) -> ::ZitadelClient::BuiltRequest
+      def complete_project_claim: (String project_id, Models::CompleteClaimRequest complete_claim_request, ?Options::CompleteProjectClaimOptions? options) -> Models::CompleteClaimResponse
+      def complete_project_claim_with_http_info: (String project_id, Models::CompleteClaimRequest complete_claim_request, ?Options::CompleteProjectClaimOptions? options) -> ::ZitadelClient::ApiResult[Models::CompleteClaimResponse]
+      def complete_project_claim_with_streaming_response: (String project_id, Models::CompleteClaimRequest complete_claim_request, ?Options::CompleteProjectClaimOptions? options) -> ::ZitadelClient::ByteStream
+      def complete_project_claim_as_request: (String project_id, Models::CompleteClaimRequest complete_claim_request, ?Options::CompleteProjectClaimOptions? options) -> ::ZitadelClient::BuiltRequest
+      def create_project: (Models::CreateProjectRequest create_project_request, ?Options::CreateProjectOptions? options) -> Models::CreateProjectResponse
+      def create_project_with_http_info: (Models::CreateProjectRequest create_project_request, ?Options::CreateProjectOptions? options) -> ::ZitadelClient::ApiResult[Models::CreateProjectResponse]
+      def create_project_with_streaming_response: (Models::CreateProjectRequest create_project_request, ?Options::CreateProjectOptions? options) -> ::ZitadelClient::ByteStream
+      def create_project_as_request: (Models::CreateProjectRequest create_project_request, ?Options::CreateProjectOptions? options) -> ::ZitadelClient::BuiltRequest
+      def create_project_claim: (String project_id, ?Options::CreateProjectClaimOptions? options) -> Models::InitClaimResponse
+      def create_project_claim_with_http_info: (String project_id, ?Options::CreateProjectClaimOptions? options) -> ::ZitadelClient::ApiResult[Models::InitClaimResponse]
+      def create_project_claim_with_streaming_response: (String project_id, ?Options::CreateProjectClaimOptions? options) -> ::ZitadelClient::ByteStream
+      def create_project_claim_as_request: (String project_id, ?Options::CreateProjectClaimOptions? options) -> ::ZitadelClient::BuiltRequest
+      def get_project: (String project_id, ?Options::GetProjectOptions? options) -> Models::ProjectDetailResponse
+      def get_project_with_http_info: (String project_id, ?Options::GetProjectOptions? options) -> ::ZitadelClient::ApiResult[Models::ProjectDetailResponse]
+      def get_project_with_streaming_response: (String project_id, ?Options::GetProjectOptions? options) -> ::ZitadelClient::ByteStream
+      def get_project_as_request: (String project_id, ?Options::GetProjectOptions? options) -> ::ZitadelClient::BuiltRequest
+      def get_project_claim_status: (String project_id, Options::GetProjectClaimStatusOptions options) -> Models::ClaimStatusResponse
+      def get_project_claim_status_with_http_info: (String project_id, Options::GetProjectClaimStatusOptions options) -> ::ZitadelClient::ApiResult[Models::ClaimStatusResponse]
+      def get_project_claim_status_with_streaming_response: (String project_id, Options::GetProjectClaimStatusOptions options) -> ::ZitadelClient::ByteStream
+      def get_project_claim_status_as_request: (String project_id, Options::GetProjectClaimStatusOptions options) -> ::ZitadelClient::BuiltRequest
+      def get_project_claim_window: (String project_id, Options::GetProjectClaimWindowOptions options) -> Models::ClaimWindowResponse
+      def get_project_claim_window_with_http_info: (String project_id, Options::GetProjectClaimWindowOptions options) -> ::ZitadelClient::ApiResult[Models::ClaimWindowResponse]
+      def get_project_claim_window_with_streaming_response: (String project_id, Options::GetProjectClaimWindowOptions options) -> ::ZitadelClient::ByteStream
+      def get_project_claim_window_as_request: (String project_id, Options::GetProjectClaimWindowOptions options) -> ::ZitadelClient::BuiltRequest
+      def list_my_projects: (?Options::ListMyProjectsOptions? options) -> Models::ListMyProjectsResponse
+      def list_my_projects_with_http_info: (?Options::ListMyProjectsOptions? options) -> ::ZitadelClient::ApiResult[Models::ListMyProjectsResponse]
+      def list_my_projects_with_streaming_response: (?Options::ListMyProjectsOptions? options) -> ::ZitadelClient::ByteStream
+      def list_my_projects_as_request: (?Options::ListMyProjectsOptions? options) -> ::ZitadelClient::BuiltRequest
+      def list_my_projects_pages: (?Options::ListMyProjectsOptions? options) -> ::ZitadelClient::Paginator[Models::ProjectResponse, String]
+      def list_project_members: (String project_id, ?Options::ListProjectMembersOptions? options) -> Models::ListProjectMembersResponse
+      def list_project_members_with_http_info: (String project_id, ?Options::ListProjectMembersOptions? options) -> ::ZitadelClient::ApiResult[Models::ListProjectMembersResponse]
+      def list_project_members_with_streaming_response: (String project_id, ?Options::ListProjectMembersOptions? options) -> ::ZitadelClient::ByteStream
+      def list_project_members_as_request: (String project_id, ?Options::ListProjectMembersOptions? options) -> ::ZitadelClient::BuiltRequest
+      def list_project_members_pages: (String project_id, ?Options::ListProjectMembersOptions? options) -> ::ZitadelClient::Paginator[Models::ProjectMember, String]
+      def query_projects: (Models::QueryProjectsRequest query_projects_request, ?Options::QueryProjectsOptions? options) -> Models::QueryProjectsResponse
+      def query_projects_with_http_info: (Models::QueryProjectsRequest query_projects_request, ?Options::QueryProjectsOptions? options) -> ::ZitadelClient::ApiResult[Models::QueryProjectsResponse]
+      def query_projects_with_streaming_response: (Models::QueryProjectsRequest query_projects_request, ?Options::QueryProjectsOptions? options) -> ::ZitadelClient::ByteStream
+      def query_projects_as_request: (Models::QueryProjectsRequest query_projects_request, ?Options::QueryProjectsOptions? options) -> ::ZitadelClient::BuiltRequest
+      def remove_project_origin: (String project_id, Models::RemoveProjectOriginRequest remove_project_origin_request, ?Options::RemoveProjectOriginOptions? options) -> void
+      def remove_project_origin_with_http_info: (String project_id, Models::RemoveProjectOriginRequest remove_project_origin_request, ?Options::RemoveProjectOriginOptions? options) -> ::ZitadelClient::ApiResult[nil]
+      def remove_project_origin_as_request: (String project_id, Models::RemoveProjectOriginRequest remove_project_origin_request, ?Options::RemoveProjectOriginOptions? options) -> ::ZitadelClient::BuiltRequest
+      def update_project: (String project_id, Models::PatchProjectRequest patch_project_request, ?Options::UpdateProjectOptions? options) -> Models::ProjectDetailResponse
+      def update_project_with_http_info: (String project_id, Models::PatchProjectRequest patch_project_request, ?Options::UpdateProjectOptions? options) -> ::ZitadelClient::ApiResult[Models::ProjectDetailResponse]
+      def update_project_with_streaming_response: (String project_id, Models::PatchProjectRequest patch_project_request, ?Options::UpdateProjectOptions? options) -> ::ZitadelClient::ByteStream
+      def update_project_as_request: (String project_id, Models::PatchProjectRequest patch_project_request, ?Options::UpdateProjectOptions? options) -> ::ZitadelClient::BuiltRequest
+    end
+    class ProjectsApi < BaseApi
+      def initialize: (?::ZitadelClient::ApiClient? api_client, ?::ZitadelClient::Configuration config, ?::ZitadelClient::Auth::Authenticator? authenticator, ?Hash[String, ::ZitadelClient::Auth::Authenticator] scheme_authenticators) -> void
+      ADD_PROJECT_ORIGIN_METADATA: ::ZitadelClient::OperationMetadata
+      def add_project_origin: (String project_id, Models::ProjectOrigin project_origin, ?Options::AddProjectOriginOptions? options) -> Models::AddOriginResponse
+      def add_project_origin_with_http_info: (String project_id, Models::ProjectOrigin project_origin, ?Options::AddProjectOriginOptions? options) -> ::ZitadelClient::ApiResult[Models::AddOriginResponse]
+      def add_project_origin_with_streaming_response: (String project_id, Models::ProjectOrigin project_origin, ?Options::AddProjectOriginOptions? options) -> ::ZitadelClient::ByteStream
+      def add_project_origin_as_request: (String project_id, Models::ProjectOrigin project_origin, ?Options::AddProjectOriginOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def add_project_origin_call_description: (String project_id, Models::ProjectOrigin project_origin, ?Options::AddProjectOriginOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      COMPLETE_PROJECT_CLAIM_METADATA: ::ZitadelClient::OperationMetadata
+      def complete_project_claim: (String project_id, Models::CompleteClaimRequest complete_claim_request, ?Options::CompleteProjectClaimOptions? options) -> Models::CompleteClaimResponse
+      def complete_project_claim_with_http_info: (String project_id, Models::CompleteClaimRequest complete_claim_request, ?Options::CompleteProjectClaimOptions? options) -> ::ZitadelClient::ApiResult[Models::CompleteClaimResponse]
+      def complete_project_claim_with_streaming_response: (String project_id, Models::CompleteClaimRequest complete_claim_request, ?Options::CompleteProjectClaimOptions? options) -> ::ZitadelClient::ByteStream
+      def complete_project_claim_as_request: (String project_id, Models::CompleteClaimRequest complete_claim_request, ?Options::CompleteProjectClaimOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def complete_project_claim_call_description: (String project_id, Models::CompleteClaimRequest complete_claim_request, ?Options::CompleteProjectClaimOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      CREATE_PROJECT_METADATA: ::ZitadelClient::OperationMetadata
+      def create_project: (Models::CreateProjectRequest create_project_request, ?Options::CreateProjectOptions? options) -> Models::CreateProjectResponse
+      def create_project_with_http_info: (Models::CreateProjectRequest create_project_request, ?Options::CreateProjectOptions? options) -> ::ZitadelClient::ApiResult[Models::CreateProjectResponse]
+      def create_project_with_streaming_response: (Models::CreateProjectRequest create_project_request, ?Options::CreateProjectOptions? options) -> ::ZitadelClient::ByteStream
+      def create_project_as_request: (Models::CreateProjectRequest create_project_request, ?Options::CreateProjectOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def create_project_call_description: (Models::CreateProjectRequest create_project_request, ?Options::CreateProjectOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      CREATE_PROJECT_CLAIM_METADATA: ::ZitadelClient::OperationMetadata
+      def create_project_claim: (String project_id, ?Options::CreateProjectClaimOptions? options) -> Models::InitClaimResponse
+      def create_project_claim_with_http_info: (String project_id, ?Options::CreateProjectClaimOptions? options) -> ::ZitadelClient::ApiResult[Models::InitClaimResponse]
+      def create_project_claim_with_streaming_response: (String project_id, ?Options::CreateProjectClaimOptions? options) -> ::ZitadelClient::ByteStream
+      def create_project_claim_as_request: (String project_id, ?Options::CreateProjectClaimOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def create_project_claim_call_description: (String project_id, ?Options::CreateProjectClaimOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      GET_PROJECT_METADATA: ::ZitadelClient::OperationMetadata
+      def get_project: (String project_id, ?Options::GetProjectOptions? options) -> Models::ProjectDetailResponse
+      def get_project_with_http_info: (String project_id, ?Options::GetProjectOptions? options) -> ::ZitadelClient::ApiResult[Models::ProjectDetailResponse]
+      def get_project_with_streaming_response: (String project_id, ?Options::GetProjectOptions? options) -> ::ZitadelClient::ByteStream
+      def get_project_as_request: (String project_id, ?Options::GetProjectOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def get_project_call_description: (String project_id, ?Options::GetProjectOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      GET_PROJECT_CLAIM_STATUS_METADATA: ::ZitadelClient::OperationMetadata
+      def get_project_claim_status: (String project_id, Options::GetProjectClaimStatusOptions options) -> Models::ClaimStatusResponse
+      def get_project_claim_status_with_http_info: (String project_id, Options::GetProjectClaimStatusOptions options) -> ::ZitadelClient::ApiResult[Models::ClaimStatusResponse]
+      def get_project_claim_status_with_streaming_response: (String project_id, Options::GetProjectClaimStatusOptions options) -> ::ZitadelClient::ByteStream
+      def get_project_claim_status_as_request: (String project_id, Options::GetProjectClaimStatusOptions options) -> ::ZitadelClient::BuiltRequest
+      private def get_project_claim_status_call_description: (String project_id, Options::GetProjectClaimStatusOptions options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      GET_PROJECT_CLAIM_WINDOW_METADATA: ::ZitadelClient::OperationMetadata
+      def get_project_claim_window: (String project_id, Options::GetProjectClaimWindowOptions options) -> Models::ClaimWindowResponse
+      def get_project_claim_window_with_http_info: (String project_id, Options::GetProjectClaimWindowOptions options) -> ::ZitadelClient::ApiResult[Models::ClaimWindowResponse]
+      def get_project_claim_window_with_streaming_response: (String project_id, Options::GetProjectClaimWindowOptions options) -> ::ZitadelClient::ByteStream
+      def get_project_claim_window_as_request: (String project_id, Options::GetProjectClaimWindowOptions options) -> ::ZitadelClient::BuiltRequest
+      private def get_project_claim_window_call_description: (String project_id, Options::GetProjectClaimWindowOptions options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      LIST_MY_PROJECTS_METADATA: ::ZitadelClient::OperationMetadata
+      def list_my_projects: (?Options::ListMyProjectsOptions? options) -> Models::ListMyProjectsResponse
+      def list_my_projects_with_http_info: (?Options::ListMyProjectsOptions? options) -> ::ZitadelClient::ApiResult[Models::ListMyProjectsResponse]
+      def list_my_projects_with_streaming_response: (?Options::ListMyProjectsOptions? options) -> ::ZitadelClient::ByteStream
+      def list_my_projects_as_request: (?Options::ListMyProjectsOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def list_my_projects_call_description: (?Options::ListMyProjectsOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      def list_my_projects_pages: (?Options::ListMyProjectsOptions? options) -> ::ZitadelClient::Paginator[Models::ProjectResponse, String]
+      LIST_PROJECT_MEMBERS_METADATA: ::ZitadelClient::OperationMetadata
+      def list_project_members: (String project_id, ?Options::ListProjectMembersOptions? options) -> Models::ListProjectMembersResponse
+      def list_project_members_with_http_info: (String project_id, ?Options::ListProjectMembersOptions? options) -> ::ZitadelClient::ApiResult[Models::ListProjectMembersResponse]
+      def list_project_members_with_streaming_response: (String project_id, ?Options::ListProjectMembersOptions? options) -> ::ZitadelClient::ByteStream
+      def list_project_members_as_request: (String project_id, ?Options::ListProjectMembersOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def list_project_members_call_description: (String project_id, ?Options::ListProjectMembersOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      def list_project_members_pages: (String project_id, ?Options::ListProjectMembersOptions? options) -> ::ZitadelClient::Paginator[Models::ProjectMember, String]
+      QUERY_PROJECTS_METADATA: ::ZitadelClient::OperationMetadata
+      def query_projects: (Models::QueryProjectsRequest query_projects_request, ?Options::QueryProjectsOptions? options) -> Models::QueryProjectsResponse
+      def query_projects_with_http_info: (Models::QueryProjectsRequest query_projects_request, ?Options::QueryProjectsOptions? options) -> ::ZitadelClient::ApiResult[Models::QueryProjectsResponse]
+      def query_projects_with_streaming_response: (Models::QueryProjectsRequest query_projects_request, ?Options::QueryProjectsOptions? options) -> ::ZitadelClient::ByteStream
+      def query_projects_as_request: (Models::QueryProjectsRequest query_projects_request, ?Options::QueryProjectsOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def query_projects_call_description: (Models::QueryProjectsRequest query_projects_request, ?Options::QueryProjectsOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      REMOVE_PROJECT_ORIGIN_METADATA: ::ZitadelClient::OperationMetadata
+      def remove_project_origin: (String project_id, Models::RemoveProjectOriginRequest remove_project_origin_request, ?Options::RemoveProjectOriginOptions? options) -> void
+      def remove_project_origin_with_http_info: (String project_id, Models::RemoveProjectOriginRequest remove_project_origin_request, ?Options::RemoveProjectOriginOptions? options) -> ::ZitadelClient::ApiResult[nil]
+      def remove_project_origin_as_request: (String project_id, Models::RemoveProjectOriginRequest remove_project_origin_request, ?Options::RemoveProjectOriginOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def remove_project_origin_call_description: (String project_id, Models::RemoveProjectOriginRequest remove_project_origin_request, ?Options::RemoveProjectOriginOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      UPDATE_PROJECT_METADATA: ::ZitadelClient::OperationMetadata
+      def update_project: (String project_id, Models::PatchProjectRequest patch_project_request, ?Options::UpdateProjectOptions? options) -> Models::ProjectDetailResponse
+      def update_project_with_http_info: (String project_id, Models::PatchProjectRequest patch_project_request, ?Options::UpdateProjectOptions? options) -> ::ZitadelClient::ApiResult[Models::ProjectDetailResponse]
+      def update_project_with_streaming_response: (String project_id, Models::PatchProjectRequest patch_project_request, ?Options::UpdateProjectOptions? options) -> ::ZitadelClient::ByteStream
+      def update_project_as_request: (String project_id, Models::PatchProjectRequest patch_project_request, ?Options::UpdateProjectOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def update_project_call_description: (String project_id, Models::PatchProjectRequest patch_project_request, ?Options::UpdateProjectOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+    end
+  end
+end

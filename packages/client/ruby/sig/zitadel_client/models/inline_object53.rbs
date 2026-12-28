@@ -1,0 +1,32 @@
+use ZitadelClient::SecretString
+
+module ZitadelClient::Models
+  module InlineObject53
+    def self.openapi_one_of: () -> Array[Symbol]
+    def self.serialize_oneof: (untyped) -> untyped
+    def self.as_enc_key_decrypt_failed: (untyped) -> EncKeyDecryptFailed?
+    def self.enc_key_decrypt_failed_variant?: (untyped) -> bool
+    def self.from_enc_key_decrypt_failed: (EncKeyDecryptFailed) -> EncKeyDecryptFailed
+    def self.as_enc_key_encrypt_failed: (untyped) -> EncKeyEncryptFailed?
+    def self.enc_key_encrypt_failed_variant?: (untyped) -> bool
+    def self.from_enc_key_encrypt_failed: (EncKeyEncryptFailed) -> EncKeyEncryptFailed
+    def self.as_enc_key_not_found: (untyped) -> EncKeyNotFound?
+    def self.enc_key_not_found_variant?: (untyped) -> bool
+    def self.from_enc_key_not_found: (EncKeyNotFound) -> EncKeyNotFound
+    def self.as_flow_integrity: (untyped) -> FlowIntegrity?
+    def self.flow_integrity_variant?: (untyped) -> bool
+    def self.from_flow_integrity: (FlowIntegrity) -> FlowIntegrity
+    def self.as_internal: (untyped) -> Internal?
+    def self.internal_variant?: (untyped) -> bool
+    def self.from_internal: (Internal) -> Internal
+    def self.as_tkn_invalid: (untyped) -> TknInvalid?
+    def self.tkn_invalid_variant?: (untyped) -> bool
+    def self.from_tkn_invalid: (TknInvalid) -> TknInvalid
+    def self.as_enc_key_unknown_alg: (untyped) -> EncKeyUnknownAlg?
+    def self.enc_key_unknown_alg_variant?: (untyped) -> bool
+    def self.from_enc_key_unknown_alg: (EncKeyUnknownAlg) -> EncKeyUnknownAlg
+    def self.openapi_discriminator_name: () -> Symbol
+    def self.openapi_discriminator_mapping: () -> Hash[String, Symbol]
+    def self.build: (untyped) -> untyped
+  end
+end

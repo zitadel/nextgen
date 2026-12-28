@@ -1,0 +1,29 @@
+use ZitadelClient::SecretString
+
+module ZitadelClient::Models
+  class FieldValidation < Dry::Struct
+    class FormatEnum
+      EMAIL: String
+      DATE_TIME: String
+      UUID: String
+      URI: String
+      VALUES: Array[String]
+      def self.all_vars: () -> Array[String]
+      def self.validate!: (String?) -> String?
+    end
+    ATTRIBUTE_MAP: Hash[Symbol, String]
+    JSON_KEY_MAP: Hash[String, Symbol]
+    OPENAPI_TYPES: Hash[Symbol, String]
+    OPENAPI_FORMATS: Hash[Symbol, String]
+    REQUIRED_NULLABLE: Hash[Symbol, bool]
+    PASSWORD_ATTRIBUTES: Hash[Symbol, bool]
+    def inspect: () -> String
+    def to_s: () -> String
+    def with: (**untyped) -> FieldValidation
+    attr_reader format: String?
+    attr_reader min_length: Integer?
+    attr_reader max_length: Integer?
+    attr_reader enum: Array[String]?
+    attr_reader const: untyped?
+  end
+end

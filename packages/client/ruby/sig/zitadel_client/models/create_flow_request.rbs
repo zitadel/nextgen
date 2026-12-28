@@ -1,0 +1,36 @@
+use ZitadelClient::SecretString
+
+module ZitadelClient::Models
+  class CreateFlowRequest < Dry::Struct
+    class PurposeEnum
+      LOGIN: String
+      REGISTER: String
+      RECOVERY: String
+      PROFILING: String
+      REAUTH: String
+      LINK_ACCOUNT: String
+      VALUES: Array[String]
+      def self.all_vars: () -> Array[String]
+      def self.validate!: (String?) -> String?
+    end
+    ATTRIBUTE_MAP: Hash[Symbol, String]
+    JSON_KEY_MAP: Hash[String, Symbol]
+    OPENAPI_TYPES: Hash[Symbol, String]
+    OPENAPI_FORMATS: Hash[Symbol, String]
+    REQUIRED_NULLABLE: Hash[Symbol, bool]
+    PASSWORD_ATTRIBUTES: Hash[Symbol, bool]
+    def inspect: () -> String
+    def to_s: () -> String
+    def with: (**untyped) -> CreateFlowRequest
+    attr_reader purpose: String
+    attr_reader flow_definition_name: String?
+    attr_reader dry_run: bool?
+    attr_reader schema_version: String?
+    attr_reader challenge_nonce: String?
+    attr_reader session_id: String?
+    attr_reader session_token: SecretString?
+    attr_reader auth_request_id: String?
+    attr_reader redirect_uri: String?
+    attr_reader hint: FlowHint?
+  end
+end

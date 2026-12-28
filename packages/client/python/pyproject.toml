@@ -1,0 +1,89 @@
+[project]
+name = "zitadel-client"
+version = "0.0.1"
+description = "This is the next generation of the Zitadel identity platform."
+license = "MIT"
+requires-python = ">=3.10"
+dependencies = [
+    "urllib3>=2.8.0,<3.0.0",
+    "pydantic>=2.11,<3",
+]
+
+[project.optional-dependencies]
+# Response decompression for the br/zstd codecs is OPTIONAL: the client imports
+# brotli and zstandard behind try/except ImportError and advertises a codec in
+# Accept-Encoding only when its package is installed. Keeping them out of the
+# mandatory dependency set lets a consumer slim the install; enable them with
+# `pip install zitadel-client[compression]`. Mirrors java/kotlin/ruby/php/node,
+# which treat these as optional/probed. (go and rust compile br+zstd in as
+# mandatory crate/module deps; csharp/dart/swift use stdlib/transport codecs.)
+compression = [
+    "brotli>=1.0.0",
+    "zstandard>=0.23.0",
+]
+# The OpenTelemetry call hook (opentelemetry_call_hook.py) is OPTIONAL and built
+# on the API package only; the rest of the package never imports it.
+opentelemetry = [
+    "opentelemetry-api>=1.20.0",
+]
+# The transport that sends on the event loop (TransportOptions.async_transport) is
+# OPTIONAL and built on httpx; the default transport needs urllib3 only.
+httpx = [
+    "httpx>=0.28.0,<1",
+]
+
+[dependency-groups]
+dev = [
+    # The optional compression extra is installed in dev so the test suite
+    # exercises the br/zstd decompression paths (they are optional at runtime).
+    "brotli>=1.0.0",
+    "zstandard>=0.23.0",
+    # The optional httpx extra, for the type check and the tests of the async transport.
+    "httpx>=0.28.0,<1",
+    "mypy>=1,<3",
+    "ruff>=0.15,<0.16",
+    "pip-audit>=2.7",
+    # tomllib joined the standard library in Python 3.11; the tests read the
+    # manifest through the backport on 3.10, and mypy checks that branch too.
+    "tomli>=2.0",
+    "opentelemetry-sdk>=1.20.0",
+    "sphinx>=7,<10",
+    "furo>=2024.1.29",
+]
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["zitadel_client*"]
+
+[tool.setuptools.package-data]
+zitadel_client = ["py.typed"]
+
+# Ruff and mypy run with their industry-default configuration; no custom or
+# relaxed rules, line length or rule selection are declared here. No generated
+# module carries a suppression of any kind: every rule applies to every file,
+# and the only exceptions are the two named below.
+
+[tool.ruff.lint.per-file-ignores]
+# Two schemas that reference each other (A has a B, B has an A) generate two
+# modules that import each other, so the model imports have to follow the
+# class definition or the cycle fails at import time.
+"zitadel_client/models/*.py" = ["E402"]
+# The typed subclasses import the root exception from this module, so their
+# re-export can only follow the class definition.
+"zitadel_client/errors/__init__.py" = ["E402"]
+
+[tool.mypy]
+# The oldest supported runtime: the standard library calls the SDK makes are
+# checked against it, so a newer-only API fails here rather than on a user's
+# machine.
+python_version = "3.10"
+
+[[tool.mypy.overrides]]
+# brotli ships neither stubs nor a py.typed marker, and the SDK imports it
+# behind a try/except. Declaring that here keeps the check on the SDK's own
+# code strict rather than silencing the import inline.
+module = ["brotli"]
+ignore_missing_imports = true

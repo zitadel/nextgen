@@ -1,0 +1,20 @@
+use ZitadelClient::SecretString
+
+module ZitadelClient::Models
+  class QueryRoleAssignmentsRequest < Dry::Struct
+    ATTRIBUTE_MAP: Hash[Symbol, String]
+    JSON_KEY_MAP: Hash[String, Symbol]
+    OPENAPI_TYPES: Hash[Symbol, String]
+    OPENAPI_FORMATS: Hash[Symbol, String]
+    REQUIRED_NULLABLE: Hash[Symbol, bool]
+    PASSWORD_ATTRIBUTES: Hash[Symbol, bool]
+    def inspect: () -> String
+    def to_s: () -> String
+    def with: (**untyped) -> QueryRoleAssignmentsRequest
+    attr_reader limit: Integer?
+    attr_reader page_token: String?
+    attr_reader expand: Set[String]?
+    attr_reader sorting: QueryRoleAssignmentsRequestSorting?
+    attr_reader filter: Array[QueryRoleAssignmentsRequestFilterInner]?
+  end
+end

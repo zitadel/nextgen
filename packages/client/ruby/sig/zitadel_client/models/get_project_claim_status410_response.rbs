@@ -1,0 +1,17 @@
+use ZitadelClient::SecretString
+
+module ZitadelClient::Models
+  module GetProjectClaimStatus410Response
+    def self.openapi_one_of: () -> Array[Symbol]
+    def self.serialize_oneof: (untyped) -> untyped
+    def self.as_proj_claim_expired: (untyped) -> ProjClaimExpired?
+    def self.proj_claim_expired_variant?: (untyped) -> bool
+    def self.from_proj_claim_expired: (ProjClaimExpired) -> ProjClaimExpired
+    def self.as_proj_claim_window_expired: (untyped) -> ProjClaimWindowExpired?
+    def self.proj_claim_window_expired_variant?: (untyped) -> bool
+    def self.from_proj_claim_window_expired: (ProjClaimWindowExpired) -> ProjClaimWindowExpired
+    def self.openapi_discriminator_name: () -> Symbol
+    def self.openapi_discriminator_mapping: () -> Hash[String, Symbol]
+    def self.build: (untyped) -> untyped
+  end
+end

@@ -1,0 +1,22 @@
+use ZitadelClient::SecretString
+
+module ZitadelClient::Models
+  class CreateProjectResponse < Dry::Struct
+    ATTRIBUTE_MAP: Hash[Symbol, String]
+    JSON_KEY_MAP: Hash[String, Symbol]
+    OPENAPI_TYPES: Hash[Symbol, String]
+    OPENAPI_FORMATS: Hash[Symbol, String]
+    REQUIRED_NULLABLE: Hash[Symbol, bool]
+    PASSWORD_ATTRIBUTES: Hash[Symbol, bool]
+    def inspect: () -> String
+    def to_s: () -> String
+    def with: (**untyped) -> CreateProjectResponse
+    attr_reader id: String
+    attr_reader name: String
+    attr_reader project_secret: String
+    attr_reader preview_secret: String
+    attr_reader origins: Array[ProjectOrigin]
+    attr_reader created_at: Time
+    attr_reader team_id: String?
+  end
+end

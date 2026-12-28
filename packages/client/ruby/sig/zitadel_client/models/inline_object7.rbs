@@ -1,0 +1,17 @@
+use ZitadelClient::SecretString
+
+module ZitadelClient::Models
+  module InlineObject7
+    def self.openapi_one_of: () -> Array[Symbol]
+    def self.serialize_oneof: (untyped) -> untyped
+    def self.as_user_already_exists: (untyped) -> UserAlreadyExists?
+    def self.user_already_exists_variant?: (untyped) -> bool
+    def self.from_user_already_exists: (UserAlreadyExists) -> UserAlreadyExists
+    def self.as_user_conflict: (untyped) -> UserConflict?
+    def self.user_conflict_variant?: (untyped) -> bool
+    def self.from_user_conflict: (UserConflict) -> UserConflict
+    def self.openapi_discriminator_name: () -> Symbol
+    def self.openapi_discriminator_mapping: () -> Hash[String, Symbol]
+    def self.build: (untyped) -> untyped
+  end
+end

@@ -1,0 +1,19 @@
+module ZitadelClient
+  module Api
+    module Options
+      # The response headers an operation declares, read in their declared
+      # types; a header the response does not carry is nil. Instances are
+      # frozen after construction, so only readers are exposed.
+      class GetMyUserSchemaResponseHeaders
+        DECIMAL: Regexp
+        attr_reader cache_control: String?
+        def initialize: (?cache_control: String?) -> void
+        def self.from_headers: (ResponseHeaders | Hash[String, String] headers) -> GetMyUserSchemaResponseHeaders
+        private def self.lines_of: (ResponseHeaders headers, String name) -> Array[String]?
+        private def self.parse_value: (String name, String kind, String parser, String value) -> untyped
+        private def self.parse_integer: (String value, Integer bound) -> Integer?
+        private def self.parse_date_time: (String value) -> Time?
+      end
+    end
+  end
+end

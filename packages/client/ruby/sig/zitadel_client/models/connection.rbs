@@ -1,0 +1,26 @@
+use ZitadelClient::SecretString
+
+module ZitadelClient::Models
+  class Connection < Dry::Struct
+    ATTRIBUTE_MAP: Hash[Symbol, String]
+    JSON_KEY_MAP: Hash[String, Symbol]
+    OPENAPI_TYPES: Hash[Symbol, String]
+    OPENAPI_FORMATS: Hash[Symbol, String]
+    REQUIRED_NULLABLE: Hash[Symbol, bool]
+    PASSWORD_ATTRIBUTES: Hash[Symbol, bool]
+    def inspect: () -> String
+    def to_s: () -> String
+    def with: (**untyped) -> Connection
+    attr_reader schema: String?
+    attr_reader slug: String
+    attr_reader protocol: String?
+    attr_reader template: String?
+    attr_reader display_name: String
+    attr_reader subject_claim: String?
+    attr_reader claim_mapping: Hash[String, String]?
+    attr_reader verified_claims: Hash[String, ConnectionVerifiedClaimsValue]?
+    attr_reader provisioning: ConnectionProvisioning?
+    attr_reader oidc: ConnectionOidc?
+    attr_reader id_jag: ConnectionIdJag?
+  end
+end

@@ -1,0 +1,25 @@
+module ZitadelClient
+  module Api
+    interface _SystemApiInterface
+      def get_live: (?Options::GetLiveOptions? options) -> void
+      def get_live_with_http_info: (?Options::GetLiveOptions? options) -> ::ZitadelClient::ApiResult[nil]
+      def get_live_as_request: (?Options::GetLiveOptions? options) -> ::ZitadelClient::BuiltRequest
+      def get_ready: (?Options::GetReadyOptions? options) -> void
+      def get_ready_with_http_info: (?Options::GetReadyOptions? options) -> ::ZitadelClient::ApiResult[nil]
+      def get_ready_as_request: (?Options::GetReadyOptions? options) -> ::ZitadelClient::BuiltRequest
+    end
+    class SystemApi < BaseApi
+      def initialize: (?::ZitadelClient::ApiClient? api_client, ?::ZitadelClient::Configuration config, ?::ZitadelClient::Auth::Authenticator? authenticator, ?Hash[String, ::ZitadelClient::Auth::Authenticator] scheme_authenticators) -> void
+      GET_LIVE_METADATA: ::ZitadelClient::OperationMetadata
+      def get_live: (?Options::GetLiveOptions? options) -> void
+      def get_live_with_http_info: (?Options::GetLiveOptions? options) -> ::ZitadelClient::ApiResult[nil]
+      def get_live_as_request: (?Options::GetLiveOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def get_live_call_description: (?Options::GetLiveOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      GET_READY_METADATA: ::ZitadelClient::OperationMetadata
+      def get_ready: (?Options::GetReadyOptions? options) -> void
+      def get_ready_with_http_info: (?Options::GetReadyOptions? options) -> ::ZitadelClient::ApiResult[nil]
+      def get_ready_as_request: (?Options::GetReadyOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def get_ready_call_description: (?Options::GetReadyOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+    end
+  end
+end

@@ -1,0 +1,20 @@
+use ZitadelClient::SecretString
+
+module ZitadelClient::Models
+  class FlowDefinitionStepNotAnyOf2 < Dry::Struct
+    ATTRIBUTE_MAP: Hash[Symbol, String]
+    JSON_KEY_MAP: Hash[String, Symbol]
+    OPENAPI_TYPES: Hash[Symbol, String]
+    OPENAPI_FORMATS: Hash[Symbol, String]
+    REQUIRED_NULLABLE: Hash[Symbol, bool]
+    PASSWORD_ATTRIBUTES: Hash[Symbol, bool]
+    def inspect: () -> String
+    def to_s: () -> String
+    def with: (**untyped) -> FlowDefinitionStepNotAnyOf2
+    attr_reader fields: untyped?
+    attr_reader actions: untyped?
+    attr_reader sso_providers: untyped?
+    attr_reader gates: untyped?
+    attr_reader transitions: untyped?
+  end
+end

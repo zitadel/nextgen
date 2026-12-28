@@ -1,0 +1,34 @@
+use ZitadelClient::SecretString
+
+module ZitadelClient::Models
+  class SessionResponse < Dry::Struct
+    class StateEnum
+      BUILDING: String
+      ACTIVE: String
+      EXPIRED: String
+      VALUES: Array[String]
+      def self.all_vars: () -> Array[String]
+      def self.validate!: (String?) -> String?
+    end
+    ATTRIBUTE_MAP: Hash[Symbol, String]
+    JSON_KEY_MAP: Hash[String, Symbol]
+    OPENAPI_TYPES: Hash[Symbol, String]
+    OPENAPI_FORMATS: Hash[Symbol, String]
+    REQUIRED_NULLABLE: Hash[Symbol, bool]
+    PASSWORD_ATTRIBUTES: Hash[Symbol, bool]
+    def inspect: () -> String
+    def to_s: () -> String
+    def with: (**untyped) -> SessionResponse
+    attr_reader session_id: String
+    attr_reader project_id: String
+    attr_reader state: String
+    attr_reader user_id: String?
+    attr_reader user: UserRef?
+    attr_reader factors: Array[CompletedFactor]
+    attr_reader assurance_levels: Array[String]?
+    attr_reader metadata: Hash[String, untyped]?
+    attr_reader user_agent: SessionResponseUserAgent?
+    attr_reader created_at: Time
+    attr_reader expires_at: Time
+  end
+end

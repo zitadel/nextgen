@@ -1,0 +1,3 @@
+# The code written from the OpenAPI document, which GitHub folds in a diff and leaves out of the language statistics
+src/api/** linguist-generated=true
+src/models/** linguist-generated=true

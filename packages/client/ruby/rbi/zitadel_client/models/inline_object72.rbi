@@ -1,0 +1,47 @@
+# typed: true
+
+module ZitadelClient::Models
+  module InlineObject72
+    sig { returns(T::Array[Symbol]) }
+    def self.openapi_one_of; end
+
+    sig { params(arg0: T.untyped).returns(T.untyped) }
+    def self.serialize_oneof(arg0); end
+
+    sig { params(arg0: T.untyped).returns(T.nilable(EncKeyDecryptFailed)) }
+    def self.as_enc_key_decrypt_failed(arg0); end
+
+    sig { params(arg0: T.untyped).returns(T::Boolean) }
+    def self.enc_key_decrypt_failed_variant?(arg0); end
+
+    sig { params(arg0: EncKeyDecryptFailed).returns(EncKeyDecryptFailed) }
+    def self.from_enc_key_decrypt_failed(arg0); end
+
+    sig { params(arg0: T.untyped).returns(T.nilable(Internal)) }
+    def self.as_internal(arg0); end
+
+    sig { params(arg0: T.untyped).returns(T::Boolean) }
+    def self.internal_variant?(arg0); end
+
+    sig { params(arg0: Internal).returns(Internal) }
+    def self.from_internal(arg0); end
+
+    sig { params(arg0: T.untyped).returns(T.nilable(EncKeyUnknownAlg)) }
+    def self.as_enc_key_unknown_alg(arg0); end
+
+    sig { params(arg0: T.untyped).returns(T::Boolean) }
+    def self.enc_key_unknown_alg_variant?(arg0); end
+
+    sig { params(arg0: EncKeyUnknownAlg).returns(EncKeyUnknownAlg) }
+    def self.from_enc_key_unknown_alg(arg0); end
+
+    sig { returns(Symbol) }
+    def self.openapi_discriminator_name; end
+
+    sig { returns(T::Hash[String, Symbol]) }
+    def self.openapi_discriminator_mapping; end
+
+    sig { params(arg0: T.untyped).returns(T.untyped) }
+    def self.build(arg0); end
+  end
+end

@@ -1,0 +1,29 @@
+module ZitadelClient
+  module Api
+    interface _PreviewsApiInterface
+      def list_project_previews: (String project_id, ?Options::ListProjectPreviewsOptions? options) -> Models::ListPreviewsResponse
+      def list_project_previews_with_http_info: (String project_id, ?Options::ListProjectPreviewsOptions? options) -> ::ZitadelClient::ApiResult[Models::ListPreviewsResponse]
+      def list_project_previews_with_streaming_response: (String project_id, ?Options::ListProjectPreviewsOptions? options) -> ::ZitadelClient::ByteStream
+      def list_project_previews_as_request: (String project_id, ?Options::ListProjectPreviewsOptions? options) -> ::ZitadelClient::BuiltRequest
+      def list_project_previews_pages: (String project_id, ?Options::ListProjectPreviewsOptions? options) -> ::ZitadelClient::Paginator[Models::Preview, String]
+      def remove_project_preview: (String project_id, Models::RemovePreviewRequest remove_preview_request, ?Options::RemoveProjectPreviewOptions? options) -> void
+      def remove_project_preview_with_http_info: (String project_id, Models::RemovePreviewRequest remove_preview_request, ?Options::RemoveProjectPreviewOptions? options) -> ::ZitadelClient::ApiResult[nil]
+      def remove_project_preview_as_request: (String project_id, Models::RemovePreviewRequest remove_preview_request, ?Options::RemoveProjectPreviewOptions? options) -> ::ZitadelClient::BuiltRequest
+    end
+    class PreviewsApi < BaseApi
+      def initialize: (?::ZitadelClient::ApiClient? api_client, ?::ZitadelClient::Configuration config, ?::ZitadelClient::Auth::Authenticator? authenticator, ?Hash[String, ::ZitadelClient::Auth::Authenticator] scheme_authenticators) -> void
+      LIST_PROJECT_PREVIEWS_METADATA: ::ZitadelClient::OperationMetadata
+      def list_project_previews: (String project_id, ?Options::ListProjectPreviewsOptions? options) -> Models::ListPreviewsResponse
+      def list_project_previews_with_http_info: (String project_id, ?Options::ListProjectPreviewsOptions? options) -> ::ZitadelClient::ApiResult[Models::ListPreviewsResponse]
+      def list_project_previews_with_streaming_response: (String project_id, ?Options::ListProjectPreviewsOptions? options) -> ::ZitadelClient::ByteStream
+      def list_project_previews_as_request: (String project_id, ?Options::ListProjectPreviewsOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def list_project_previews_call_description: (String project_id, ?Options::ListProjectPreviewsOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      def list_project_previews_pages: (String project_id, ?Options::ListProjectPreviewsOptions? options) -> ::ZitadelClient::Paginator[Models::Preview, String]
+      REMOVE_PROJECT_PREVIEW_METADATA: ::ZitadelClient::OperationMetadata
+      def remove_project_preview: (String project_id, Models::RemovePreviewRequest remove_preview_request, ?Options::RemoveProjectPreviewOptions? options) -> void
+      def remove_project_preview_with_http_info: (String project_id, Models::RemovePreviewRequest remove_preview_request, ?Options::RemoveProjectPreviewOptions? options) -> ::ZitadelClient::ApiResult[nil]
+      def remove_project_preview_as_request: (String project_id, Models::RemovePreviewRequest remove_preview_request, ?Options::RemoveProjectPreviewOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def remove_project_preview_call_description: (String project_id, Models::RemovePreviewRequest remove_preview_request, ?Options::RemoveProjectPreviewOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+    end
+  end
+end

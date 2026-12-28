@@ -1,0 +1,7 @@
+io.opentelemetry:opentelemetry-sdk 1.62.0  # TraceContextUtilTest, BaseApiTest
+io.opentelemetry:opentelemetry-sdk-testing 1.62.0  # TraceContextUtilTest
+net.datafaker:datafaker 2.4.2  # ObjectSerializerTest (the D220 round trip)
+org.assertj:assertj-core 3.27.7  # MetadataTest, ComposedSchemaTest and the per-tag API tests
+org.junit.jupiter:junit-jupiter-api 6.1.0  # every generated test
+org.junit.jupiter:junit-jupiter-params 6.1.0  # BaseApiTest, OAuth2TokenManagerTest
+org.testcontainers:testcontainers 1.21.4  # ChasmContainer, SquidContainer

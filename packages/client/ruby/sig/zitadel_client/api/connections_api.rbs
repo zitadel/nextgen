@@ -1,0 +1,61 @@
+module ZitadelClient
+  module Api
+    interface _ConnectionsApiInterface
+      def get_connection: (String project_id, String connection_id, ?Options::GetConnectionOptions? options) -> Models::ConnectionResponse
+      def get_connection_with_http_info: (String project_id, String connection_id, ?Options::GetConnectionOptions? options) -> ::ZitadelClient::ApiResult[Models::ConnectionResponse]
+      def get_connection_with_streaming_response: (String project_id, String connection_id, ?Options::GetConnectionOptions? options) -> ::ZitadelClient::ByteStream
+      def get_connection_as_request: (String project_id, String connection_id, ?Options::GetConnectionOptions? options) -> ::ZitadelClient::BuiltRequest
+      def get_connection_revision: (String project_id, String revision_id, ?Options::GetConnectionRevisionOptions? options) -> Models::ConnectionResponse
+      def get_connection_revision_with_http_info: (String project_id, String revision_id, ?Options::GetConnectionRevisionOptions? options) -> ::ZitadelClient::ApiResult[Models::ConnectionResponse]
+      def get_connection_revision_with_streaming_response: (String project_id, String revision_id, ?Options::GetConnectionRevisionOptions? options) -> ::ZitadelClient::ByteStream
+      def get_connection_revision_as_request: (String project_id, String revision_id, ?Options::GetConnectionRevisionOptions? options) -> ::ZitadelClient::BuiltRequest
+      def list_connection_revisions: (String project_id, String connection_id, ?Options::ListConnectionRevisionsOptions? options) -> Models::ListConnectionRevisionsResponse
+      def list_connection_revisions_with_http_info: (String project_id, String connection_id, ?Options::ListConnectionRevisionsOptions? options) -> ::ZitadelClient::ApiResult[Models::ListConnectionRevisionsResponse]
+      def list_connection_revisions_with_streaming_response: (String project_id, String connection_id, ?Options::ListConnectionRevisionsOptions? options) -> ::ZitadelClient::ByteStream
+      def list_connection_revisions_as_request: (String project_id, String connection_id, ?Options::ListConnectionRevisionsOptions? options) -> ::ZitadelClient::BuiltRequest
+      def list_connection_revisions_pages: (String project_id, String connection_id, ?Options::ListConnectionRevisionsOptions? options) -> ::ZitadelClient::Paginator[Models::ConnectionResponse, String]
+      def publish_connection: (String project_id, Models::PublishConnectionRequest publish_connection_request, ?Options::PublishConnectionOptions? options) -> Models::ConnectionResponse
+      def publish_connection_with_http_info: (String project_id, Models::PublishConnectionRequest publish_connection_request, ?Options::PublishConnectionOptions? options) -> ::ZitadelClient::ApiResult[Models::ConnectionResponse]
+      def publish_connection_with_streaming_response: (String project_id, Models::PublishConnectionRequest publish_connection_request, ?Options::PublishConnectionOptions? options) -> ::ZitadelClient::ByteStream
+      def publish_connection_as_request: (String project_id, Models::PublishConnectionRequest publish_connection_request, ?Options::PublishConnectionOptions? options) -> ::ZitadelClient::BuiltRequest
+      def query_connections: (String project_id, Models::QueryConnectionsRequest query_connections_request, ?Options::QueryConnectionsOptions? options) -> Models::QueryConnectionsResponse
+      def query_connections_with_http_info: (String project_id, Models::QueryConnectionsRequest query_connections_request, ?Options::QueryConnectionsOptions? options) -> ::ZitadelClient::ApiResult[Models::QueryConnectionsResponse]
+      def query_connections_with_streaming_response: (String project_id, Models::QueryConnectionsRequest query_connections_request, ?Options::QueryConnectionsOptions? options) -> ::ZitadelClient::ByteStream
+      def query_connections_as_request: (String project_id, Models::QueryConnectionsRequest query_connections_request, ?Options::QueryConnectionsOptions? options) -> ::ZitadelClient::BuiltRequest
+    end
+    class ConnectionsApi < BaseApi
+      def initialize: (?::ZitadelClient::ApiClient? api_client, ?::ZitadelClient::Configuration config, ?::ZitadelClient::Auth::Authenticator? authenticator, ?Hash[String, ::ZitadelClient::Auth::Authenticator] scheme_authenticators) -> void
+      GET_CONNECTION_METADATA: ::ZitadelClient::OperationMetadata
+      def get_connection: (String project_id, String connection_id, ?Options::GetConnectionOptions? options) -> Models::ConnectionResponse
+      def get_connection_with_http_info: (String project_id, String connection_id, ?Options::GetConnectionOptions? options) -> ::ZitadelClient::ApiResult[Models::ConnectionResponse]
+      def get_connection_with_streaming_response: (String project_id, String connection_id, ?Options::GetConnectionOptions? options) -> ::ZitadelClient::ByteStream
+      def get_connection_as_request: (String project_id, String connection_id, ?Options::GetConnectionOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def get_connection_call_description: (String project_id, String connection_id, ?Options::GetConnectionOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      GET_CONNECTION_REVISION_METADATA: ::ZitadelClient::OperationMetadata
+      def get_connection_revision: (String project_id, String revision_id, ?Options::GetConnectionRevisionOptions? options) -> Models::ConnectionResponse
+      def get_connection_revision_with_http_info: (String project_id, String revision_id, ?Options::GetConnectionRevisionOptions? options) -> ::ZitadelClient::ApiResult[Models::ConnectionResponse]
+      def get_connection_revision_with_streaming_response: (String project_id, String revision_id, ?Options::GetConnectionRevisionOptions? options) -> ::ZitadelClient::ByteStream
+      def get_connection_revision_as_request: (String project_id, String revision_id, ?Options::GetConnectionRevisionOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def get_connection_revision_call_description: (String project_id, String revision_id, ?Options::GetConnectionRevisionOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      LIST_CONNECTION_REVISIONS_METADATA: ::ZitadelClient::OperationMetadata
+      def list_connection_revisions: (String project_id, String connection_id, ?Options::ListConnectionRevisionsOptions? options) -> Models::ListConnectionRevisionsResponse
+      def list_connection_revisions_with_http_info: (String project_id, String connection_id, ?Options::ListConnectionRevisionsOptions? options) -> ::ZitadelClient::ApiResult[Models::ListConnectionRevisionsResponse]
+      def list_connection_revisions_with_streaming_response: (String project_id, String connection_id, ?Options::ListConnectionRevisionsOptions? options) -> ::ZitadelClient::ByteStream
+      def list_connection_revisions_as_request: (String project_id, String connection_id, ?Options::ListConnectionRevisionsOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def list_connection_revisions_call_description: (String project_id, String connection_id, ?Options::ListConnectionRevisionsOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      def list_connection_revisions_pages: (String project_id, String connection_id, ?Options::ListConnectionRevisionsOptions? options) -> ::ZitadelClient::Paginator[Models::ConnectionResponse, String]
+      PUBLISH_CONNECTION_METADATA: ::ZitadelClient::OperationMetadata
+      def publish_connection: (String project_id, Models::PublishConnectionRequest publish_connection_request, ?Options::PublishConnectionOptions? options) -> Models::ConnectionResponse
+      def publish_connection_with_http_info: (String project_id, Models::PublishConnectionRequest publish_connection_request, ?Options::PublishConnectionOptions? options) -> ::ZitadelClient::ApiResult[Models::ConnectionResponse]
+      def publish_connection_with_streaming_response: (String project_id, Models::PublishConnectionRequest publish_connection_request, ?Options::PublishConnectionOptions? options) -> ::ZitadelClient::ByteStream
+      def publish_connection_as_request: (String project_id, Models::PublishConnectionRequest publish_connection_request, ?Options::PublishConnectionOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def publish_connection_call_description: (String project_id, Models::PublishConnectionRequest publish_connection_request, ?Options::PublishConnectionOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      QUERY_CONNECTIONS_METADATA: ::ZitadelClient::OperationMetadata
+      def query_connections: (String project_id, Models::QueryConnectionsRequest query_connections_request, ?Options::QueryConnectionsOptions? options) -> Models::QueryConnectionsResponse
+      def query_connections_with_http_info: (String project_id, Models::QueryConnectionsRequest query_connections_request, ?Options::QueryConnectionsOptions? options) -> ::ZitadelClient::ApiResult[Models::QueryConnectionsResponse]
+      def query_connections_with_streaming_response: (String project_id, Models::QueryConnectionsRequest query_connections_request, ?Options::QueryConnectionsOptions? options) -> ::ZitadelClient::ByteStream
+      def query_connections_as_request: (String project_id, Models::QueryConnectionsRequest query_connections_request, ?Options::QueryConnectionsOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def query_connections_call_description: (String project_id, Models::QueryConnectionsRequest query_connections_request, ?Options::QueryConnectionsOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+    end
+  end
+end

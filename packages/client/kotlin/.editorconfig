@@ -1,0 +1,32 @@
+root = true
+
+[*]
+indent_style = space
+indent_size = 4
+end_of_line = lf
+charset = utf-8
+trim_trailing_whitespace = true
+insert_final_newline = true
+
+[*.kt]
+ktlint_code_style = ktlint_official
+# Owner decision: generated Kotlin lines may be longer than ktlint's default limit,
+# so max-line-length is switched off for generated projects only.
+ktlint_standard_max-line-length = disabled
+# Operation names are the same in all twelve SDKs and come from the spec, so two operationIds
+# that differ only in case end up as `status` and `status_0`. ktlint's function-naming rule
+# rejects the underscore, and the name is public API, so the rule is off for generated code.
+ktlint_standard_function-naming = disabled
+# The only three on-demand imports the generator emits. Ktor's request,
+# statement and http packages are extension-function DSLs meant to be imported
+# whole; JUnit's Assertions is a facade of static asserts; and the SDK's own
+# packages are imported whole by the generated tests, because which types exist
+# there is decided by the OpenAPI document, not by the template. Every other
+# wildcard import is still an error. No other rule is switched off.
+ij_kotlin_packages_to_use_import_on_demand = io.ktor.**,org.junit.jupiter.api.Assertions.**,com.zitadel.client.**
+
+[*.kts]
+ktlint_code_style = ktlint_official
+
+[Makefile]
+indent_style = tab

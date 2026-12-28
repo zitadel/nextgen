@@ -1,0 +1,39 @@
+use ZitadelClient::SecretString
+
+module ZitadelClient::Models
+  class AuthTokenRevokedPayload < Dry::Struct
+    class ReasonEnum
+      PASSWORD_SET: String
+      PASSKEY_REMOVED: String
+      APPS_DISCONNECTED: String
+      APP_DISCONNECTED: String
+      ADMIN_REVOKED: String
+      CLIENT_REVOKED: String
+      USER_DELETED: String
+      IDENTITY_UNLINKED: String
+      SCOPES_DECLINED: String
+      CLIENT_NOT_ADMITTED: String
+      VALUES: Array[String]
+      def self.all_vars: () -> Array[String]
+      def self.validate!: (String?) -> String?
+    end
+    class TypeEnum
+      PERSONAL_ACCESS_TOKEN: String
+      VALUES: Array[String]
+      def self.all_vars: () -> Array[String]
+      def self.validate!: (String?) -> String?
+    end
+    ATTRIBUTE_MAP: Hash[Symbol, String]
+    JSON_KEY_MAP: Hash[String, Symbol]
+    OPENAPI_TYPES: Hash[Symbol, String]
+    OPENAPI_FORMATS: Hash[Symbol, String]
+    REQUIRED_NULLABLE: Hash[Symbol, bool]
+    PASSWORD_ATTRIBUTES: Hash[Symbol, bool]
+    def inspect: () -> String
+    def to_s: () -> String
+    def with: (**untyped) -> AuthTokenRevokedPayload
+    attr_reader reason: String?
+    attr_reader type: String?
+    attr_reader count: Integer?
+  end
+end

@@ -1,0 +1,4 @@
+# The code written from the OpenAPI document, which GitHub folds in a diff and leaves out of the language statistics
+pkg/*_api.go linguist-generated=true
+pkg/options/** linguist-generated=true
+pkg/models/** linguist-generated=true

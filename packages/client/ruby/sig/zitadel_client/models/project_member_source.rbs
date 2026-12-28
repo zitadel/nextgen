@@ -1,0 +1,17 @@
+use ZitadelClient::SecretString
+
+module ZitadelClient::Models
+  module ProjectMemberSource
+    def self.openapi_one_of: () -> Array[Symbol]
+    def self.serialize_oneof: (untyped) -> untyped
+    def self.as_project_member_owning_team_source: (untyped) -> ProjectMemberOwningTeamSource?
+    def self.project_member_owning_team_source_variant?: (untyped) -> bool
+    def self.from_project_member_owning_team_source: (ProjectMemberOwningTeamSource) -> ProjectMemberOwningTeamSource
+    def self.as_project_member_role_assignment_source: (untyped) -> ProjectMemberRoleAssignmentSource?
+    def self.project_member_role_assignment_source_variant?: (untyped) -> bool
+    def self.from_project_member_role_assignment_source: (ProjectMemberRoleAssignmentSource) -> ProjectMemberRoleAssignmentSource
+    def self.openapi_discriminator_name: () -> Symbol
+    def self.openapi_discriminator_mapping: () -> Hash[String, Symbol]
+    def self.build: (untyped) -> untyped
+  end
+end

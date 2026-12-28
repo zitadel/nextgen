@@ -1,0 +1,59 @@
+module ZitadelClient
+  module Api
+    interface _AuthenticationAttemptsApiInterface
+      def create_auth_attempt: (String project_id, Models::CreateAuthAttemptRequest create_auth_attempt_request, ?Options::CreateAuthAttemptOptions? options) -> Models::AuthAttemptResponse
+      def create_auth_attempt_with_http_info: (String project_id, Models::CreateAuthAttemptRequest create_auth_attempt_request, ?Options::CreateAuthAttemptOptions? options) -> ::ZitadelClient::ApiResult[Models::AuthAttemptResponse]
+      def create_auth_attempt_with_streaming_response: (String project_id, Models::CreateAuthAttemptRequest create_auth_attempt_request, ?Options::CreateAuthAttemptOptions? options) -> ::ZitadelClient::ByteStream
+      def create_auth_attempt_as_request: (String project_id, Models::CreateAuthAttemptRequest create_auth_attempt_request, ?Options::CreateAuthAttemptOptions? options) -> ::ZitadelClient::BuiltRequest
+      def create_auth_attempt_challenge: (String project_id, String attempt_id, Models::IssueChallengeRequest issue_challenge_request, ?Options::CreateAuthAttemptChallengeOptions? options) -> Models::ChallengeResponse
+      def create_auth_attempt_challenge_with_http_info: (String project_id, String attempt_id, Models::IssueChallengeRequest issue_challenge_request, ?Options::CreateAuthAttemptChallengeOptions? options) -> ::ZitadelClient::ApiResult[Models::ChallengeResponse]
+      def create_auth_attempt_challenge_with_streaming_response: (String project_id, String attempt_id, Models::IssueChallengeRequest issue_challenge_request, ?Options::CreateAuthAttemptChallengeOptions? options) -> ::ZitadelClient::ByteStream
+      def create_auth_attempt_challenge_as_request: (String project_id, String attempt_id, Models::IssueChallengeRequest issue_challenge_request, ?Options::CreateAuthAttemptChallengeOptions? options) -> ::ZitadelClient::BuiltRequest
+      def create_auth_attempt_handoff: (String project_id, String attempt_id, ?Options::CreateAuthAttemptHandoffOptions? options) -> Models::HandoffResponse
+      def create_auth_attempt_handoff_with_http_info: (String project_id, String attempt_id, ?Options::CreateAuthAttemptHandoffOptions? options) -> ::ZitadelClient::ApiResult[Models::HandoffResponse]
+      def create_auth_attempt_handoff_with_streaming_response: (String project_id, String attempt_id, ?Options::CreateAuthAttemptHandoffOptions? options) -> ::ZitadelClient::ByteStream
+      def create_auth_attempt_handoff_as_request: (String project_id, String attempt_id, ?Options::CreateAuthAttemptHandoffOptions? options) -> ::ZitadelClient::BuiltRequest
+      def get_auth_attempt: (String project_id, String attempt_id, ?Options::GetAuthAttemptOptions? options) -> Models::AuthAttemptResponse
+      def get_auth_attempt_with_http_info: (String project_id, String attempt_id, ?Options::GetAuthAttemptOptions? options) -> ::ZitadelClient::ApiResult[Models::AuthAttemptResponse]
+      def get_auth_attempt_with_streaming_response: (String project_id, String attempt_id, ?Options::GetAuthAttemptOptions? options) -> ::ZitadelClient::ByteStream
+      def get_auth_attempt_as_request: (String project_id, String attempt_id, ?Options::GetAuthAttemptOptions? options) -> ::ZitadelClient::BuiltRequest
+      def verify_auth_attempt_challenge: (String project_id, String attempt_id, String challenge_id, Models::VerifyChallengeRequest verify_challenge_request, ?Options::VerifyAuthAttemptChallengeOptions? options) -> Models::AuthAttemptResponse
+      def verify_auth_attempt_challenge_with_http_info: (String project_id, String attempt_id, String challenge_id, Models::VerifyChallengeRequest verify_challenge_request, ?Options::VerifyAuthAttemptChallengeOptions? options) -> ::ZitadelClient::ApiResult[Models::AuthAttemptResponse]
+      def verify_auth_attempt_challenge_with_streaming_response: (String project_id, String attempt_id, String challenge_id, Models::VerifyChallengeRequest verify_challenge_request, ?Options::VerifyAuthAttemptChallengeOptions? options) -> ::ZitadelClient::ByteStream
+      def verify_auth_attempt_challenge_as_request: (String project_id, String attempt_id, String challenge_id, Models::VerifyChallengeRequest verify_challenge_request, ?Options::VerifyAuthAttemptChallengeOptions? options) -> ::ZitadelClient::BuiltRequest
+    end
+    class AuthenticationAttemptsApi < BaseApi
+      def initialize: (?::ZitadelClient::ApiClient? api_client, ?::ZitadelClient::Configuration config, ?::ZitadelClient::Auth::Authenticator? authenticator, ?Hash[String, ::ZitadelClient::Auth::Authenticator] scheme_authenticators) -> void
+      CREATE_AUTH_ATTEMPT_METADATA: ::ZitadelClient::OperationMetadata
+      def create_auth_attempt: (String project_id, Models::CreateAuthAttemptRequest create_auth_attempt_request, ?Options::CreateAuthAttemptOptions? options) -> Models::AuthAttemptResponse
+      def create_auth_attempt_with_http_info: (String project_id, Models::CreateAuthAttemptRequest create_auth_attempt_request, ?Options::CreateAuthAttemptOptions? options) -> ::ZitadelClient::ApiResult[Models::AuthAttemptResponse]
+      def create_auth_attempt_with_streaming_response: (String project_id, Models::CreateAuthAttemptRequest create_auth_attempt_request, ?Options::CreateAuthAttemptOptions? options) -> ::ZitadelClient::ByteStream
+      def create_auth_attempt_as_request: (String project_id, Models::CreateAuthAttemptRequest create_auth_attempt_request, ?Options::CreateAuthAttemptOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def create_auth_attempt_call_description: (String project_id, Models::CreateAuthAttemptRequest create_auth_attempt_request, ?Options::CreateAuthAttemptOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      CREATE_AUTH_ATTEMPT_CHALLENGE_METADATA: ::ZitadelClient::OperationMetadata
+      def create_auth_attempt_challenge: (String project_id, String attempt_id, Models::IssueChallengeRequest issue_challenge_request, ?Options::CreateAuthAttemptChallengeOptions? options) -> Models::ChallengeResponse
+      def create_auth_attempt_challenge_with_http_info: (String project_id, String attempt_id, Models::IssueChallengeRequest issue_challenge_request, ?Options::CreateAuthAttemptChallengeOptions? options) -> ::ZitadelClient::ApiResult[Models::ChallengeResponse]
+      def create_auth_attempt_challenge_with_streaming_response: (String project_id, String attempt_id, Models::IssueChallengeRequest issue_challenge_request, ?Options::CreateAuthAttemptChallengeOptions? options) -> ::ZitadelClient::ByteStream
+      def create_auth_attempt_challenge_as_request: (String project_id, String attempt_id, Models::IssueChallengeRequest issue_challenge_request, ?Options::CreateAuthAttemptChallengeOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def create_auth_attempt_challenge_call_description: (String project_id, String attempt_id, Models::IssueChallengeRequest issue_challenge_request, ?Options::CreateAuthAttemptChallengeOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      CREATE_AUTH_ATTEMPT_HANDOFF_METADATA: ::ZitadelClient::OperationMetadata
+      def create_auth_attempt_handoff: (String project_id, String attempt_id, ?Options::CreateAuthAttemptHandoffOptions? options) -> Models::HandoffResponse
+      def create_auth_attempt_handoff_with_http_info: (String project_id, String attempt_id, ?Options::CreateAuthAttemptHandoffOptions? options) -> ::ZitadelClient::ApiResult[Models::HandoffResponse]
+      def create_auth_attempt_handoff_with_streaming_response: (String project_id, String attempt_id, ?Options::CreateAuthAttemptHandoffOptions? options) -> ::ZitadelClient::ByteStream
+      def create_auth_attempt_handoff_as_request: (String project_id, String attempt_id, ?Options::CreateAuthAttemptHandoffOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def create_auth_attempt_handoff_call_description: (String project_id, String attempt_id, ?Options::CreateAuthAttemptHandoffOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      GET_AUTH_ATTEMPT_METADATA: ::ZitadelClient::OperationMetadata
+      def get_auth_attempt: (String project_id, String attempt_id, ?Options::GetAuthAttemptOptions? options) -> Models::AuthAttemptResponse
+      def get_auth_attempt_with_http_info: (String project_id, String attempt_id, ?Options::GetAuthAttemptOptions? options) -> ::ZitadelClient::ApiResult[Models::AuthAttemptResponse]
+      def get_auth_attempt_with_streaming_response: (String project_id, String attempt_id, ?Options::GetAuthAttemptOptions? options) -> ::ZitadelClient::ByteStream
+      def get_auth_attempt_as_request: (String project_id, String attempt_id, ?Options::GetAuthAttemptOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def get_auth_attempt_call_description: (String project_id, String attempt_id, ?Options::GetAuthAttemptOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      VERIFY_AUTH_ATTEMPT_CHALLENGE_METADATA: ::ZitadelClient::OperationMetadata
+      def verify_auth_attempt_challenge: (String project_id, String attempt_id, String challenge_id, Models::VerifyChallengeRequest verify_challenge_request, ?Options::VerifyAuthAttemptChallengeOptions? options) -> Models::AuthAttemptResponse
+      def verify_auth_attempt_challenge_with_http_info: (String project_id, String attempt_id, String challenge_id, Models::VerifyChallengeRequest verify_challenge_request, ?Options::VerifyAuthAttemptChallengeOptions? options) -> ::ZitadelClient::ApiResult[Models::AuthAttemptResponse]
+      def verify_auth_attempt_challenge_with_streaming_response: (String project_id, String attempt_id, String challenge_id, Models::VerifyChallengeRequest verify_challenge_request, ?Options::VerifyAuthAttemptChallengeOptions? options) -> ::ZitadelClient::ByteStream
+      def verify_auth_attempt_challenge_as_request: (String project_id, String attempt_id, String challenge_id, Models::VerifyChallengeRequest verify_challenge_request, ?Options::VerifyAuthAttemptChallengeOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def verify_auth_attempt_challenge_call_description: (String project_id, String attempt_id, String challenge_id, Models::VerifyChallengeRequest verify_challenge_request, ?Options::VerifyAuthAttemptChallengeOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+    end
+  end
+end

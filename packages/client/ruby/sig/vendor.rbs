@@ -1,0 +1,83 @@
+module Dry
+  def self.Types: () -> Module
+
+  module Types
+    class CoercionError < StandardError
+    end
+
+    # The failure of one attribute of a struct, by its name.
+    class SchemaError < CoercionError
+      attr_reader key: Symbol
+    end
+  end
+
+  class Struct
+    class Error < Types::CoercionError
+    end
+
+    def self.attribute: (Symbol, untyped) -> void
+    def self.transform_keys: () { (untyped) -> untyped } -> void
+
+    # Dry::Struct instances are built from keyword attributes (the generated
+    # Models::* classes declare attr_readers but inherit construction from here).
+    # Accept arbitrary keywords so `Model.new(field: value)` type-checks; the
+    # readers on each subclass provide the precise per-field types.
+    def self.new: (**untyped) -> instance
+    def initialize: (**untyped) -> void
+    def attributes: () -> Hash[Symbol, untyped]
+  end
+end
+
+module Brotli
+  def self.inflate: (String) -> String
+
+  class Decompressor
+    def initialize: () -> void
+    def process: (String) -> String
+  end
+end
+
+module Zstd
+  def self.decompress: (String) -> String
+
+  class StreamingDecompress
+    def initialize: () -> void
+    def decompress: (String) -> String
+  end
+end
+
+# 4.8: format: time — Tod::TimeOfDay surface for HH:MM:SS values.
+module Tod
+  class TimeOfDay
+    def self.parse: (String) -> TimeOfDay
+    def self.new: (Integer, ?Integer, ?Integer) -> TimeOfDay
+    def strftime: (String) -> String
+    def to_s: () -> String
+    def hour: () -> Integer
+    def minute: () -> Integer
+    def second: () -> Integer
+  end
+end
+
+# 4.8: format: duration — ISO8601::Duration surface for ISO-8601 durations.
+module ISO8601
+  class Duration
+    def self.new: (String) -> Duration
+    def to_s: () -> String
+    # to_seconds yields a concrete Float so arithmetic (`*`, `-`, `floor`) in
+    # ObjectSerializer.duration_to_protobuf_json type-checks; abstract Numeric
+    # declares none of those operators in RBS.
+    def to_seconds: () -> Float
+  end
+end
+# Faraday signatures come from the gem_rbs_collection (.gem_rbs_collection/faraday).
+# Do NOT redeclare its classes (e.g. Error, TimeoutError, SSLOptions,
+# RequestOptions) — the collection already defines them (with
+# `TimeoutError < ServerException`), so redeclaring here triggers conflicting
+# superclass errors. Only reopen Connection to ADD the one writer the
+# collection omits but the generated client uses.
+module Faraday
+  class Connection
+    def proxy=: ((String | Hash[Symbol, untyped])?) -> void
+  end
+end

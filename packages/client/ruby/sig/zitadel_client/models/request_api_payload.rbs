@@ -1,0 +1,32 @@
+use ZitadelClient::SecretString
+
+module ZitadelClient::Models
+  class RequestApiPayload < Dry::Struct
+    class MethodEnum
+      GET: String
+      POST: String
+      PUT: String
+      PATCH: String
+      DELETE: String
+      HEAD: String
+      OPTIONS: String
+      VALUES: Array[String]
+      def self.all_vars: () -> Array[String]
+      def self.validate!: (String?) -> String?
+    end
+    ATTRIBUTE_MAP: Hash[Symbol, String]
+    JSON_KEY_MAP: Hash[String, Symbol]
+    OPENAPI_TYPES: Hash[Symbol, String]
+    OPENAPI_FORMATS: Hash[Symbol, String]
+    REQUIRED_NULLABLE: Hash[Symbol, bool]
+    PASSWORD_ATTRIBUTES: Hash[Symbol, bool]
+    def inspect: () -> String
+    def to_s: () -> String
+    def with: (**untyped) -> RequestApiPayload
+    attr_reader operation_id: String
+    attr_reader _method: String
+    attr_reader route_template: String
+    attr_reader status: Integer
+    attr_reader duration_ms: Integer
+  end
+end

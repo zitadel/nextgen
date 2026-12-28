@@ -1,0 +1,20 @@
+use ZitadelClient::SecretString
+
+module ZitadelClient::Models
+  class FlowStepConsentClient < Dry::Struct
+    ATTRIBUTE_MAP: Hash[Symbol, String]
+    JSON_KEY_MAP: Hash[String, Symbol]
+    OPENAPI_TYPES: Hash[Symbol, String]
+    OPENAPI_FORMATS: Hash[Symbol, String]
+    REQUIRED_NULLABLE: Hash[Symbol, bool]
+    PASSWORD_ATTRIBUTES: Hash[Symbol, bool]
+    def inspect: () -> String
+    def to_s: () -> String
+    def with: (**untyped) -> FlowStepConsentClient
+    attr_reader client_id: String
+    attr_reader name: String
+    attr_reader redirect_host: String
+    attr_reader document_host: String?
+    attr_reader loopback: bool?
+  end
+end

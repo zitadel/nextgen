@@ -1,0 +1,17 @@
+use ZitadelClient::SecretString
+
+module ZitadelClient::Models
+  module DeploymentConflict
+    def self.openapi_one_of: () -> Array[Symbol]
+    def self.serialize_oneof: (untyped) -> untyped
+    def self.as_deployment_guard_conflict: (untyped) -> DeploymentGuardConflict?
+    def self.deployment_guard_conflict_variant?: (untyped) -> bool
+    def self.from_deployment_guard_conflict: (DeploymentGuardConflict) -> DeploymentGuardConflict
+    def self.as_release_revoked_conflict: (untyped) -> ReleaseRevokedConflict?
+    def self.release_revoked_conflict_variant?: (untyped) -> bool
+    def self.from_release_revoked_conflict: (ReleaseRevokedConflict) -> ReleaseRevokedConflict
+    def self.openapi_discriminator_name: () -> Symbol
+    def self.openapi_discriminator_mapping: () -> Hash[String, Symbol]
+    def self.build: (untyped) -> untyped
+  end
+end

@@ -1,0 +1,41 @@
+module ZitadelClient
+  module Api
+    interface _SchemasApiInterface
+      def get_schema: (String schema_id, String project_id, ?Options::GetSchemaOptions? options) -> Models::Schema
+      def get_schema_with_http_info: (String schema_id, String project_id, ?Options::GetSchemaOptions? options) -> ::ZitadelClient::ApiResult[Models::Schema]
+      def get_schema_with_streaming_response: (String schema_id, String project_id, ?Options::GetSchemaOptions? options) -> ::ZitadelClient::ByteStream
+      def get_schema_as_request: (String schema_id, String project_id, ?Options::GetSchemaOptions? options) -> ::ZitadelClient::BuiltRequest
+      def list_schemas: (String project_id, ?Options::ListSchemasOptions? options) -> Models::ListSchemasResponse
+      def list_schemas_with_http_info: (String project_id, ?Options::ListSchemasOptions? options) -> ::ZitadelClient::ApiResult[Models::ListSchemasResponse]
+      def list_schemas_with_streaming_response: (String project_id, ?Options::ListSchemasOptions? options) -> ::ZitadelClient::ByteStream
+      def list_schemas_as_request: (String project_id, ?Options::ListSchemasOptions? options) -> ::ZitadelClient::BuiltRequest
+      def list_schemas_pages: (String project_id, ?Options::ListSchemasOptions? options) -> ::ZitadelClient::Paginator[Models::Schema, String]
+      def publish_schema: (String project_id, Models::PublishSchemaRequest publish_schema_request, ?Options::PublishSchemaOptions? options) -> Models::Schema
+      def publish_schema_with_http_info: (String project_id, Models::PublishSchemaRequest publish_schema_request, ?Options::PublishSchemaOptions? options) -> ::ZitadelClient::ApiResult[Models::Schema]
+      def publish_schema_with_streaming_response: (String project_id, Models::PublishSchemaRequest publish_schema_request, ?Options::PublishSchemaOptions? options) -> ::ZitadelClient::ByteStream
+      def publish_schema_as_request: (String project_id, Models::PublishSchemaRequest publish_schema_request, ?Options::PublishSchemaOptions? options) -> ::ZitadelClient::BuiltRequest
+    end
+    class SchemasApi < BaseApi
+      def initialize: (?::ZitadelClient::ApiClient? api_client, ?::ZitadelClient::Configuration config, ?::ZitadelClient::Auth::Authenticator? authenticator, ?Hash[String, ::ZitadelClient::Auth::Authenticator] scheme_authenticators) -> void
+      GET_SCHEMA_METADATA: ::ZitadelClient::OperationMetadata
+      def get_schema: (String schema_id, String project_id, ?Options::GetSchemaOptions? options) -> Models::Schema
+      def get_schema_with_http_info: (String schema_id, String project_id, ?Options::GetSchemaOptions? options) -> ::ZitadelClient::ApiResult[Models::Schema]
+      def get_schema_with_streaming_response: (String schema_id, String project_id, ?Options::GetSchemaOptions? options) -> ::ZitadelClient::ByteStream
+      def get_schema_as_request: (String schema_id, String project_id, ?Options::GetSchemaOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def get_schema_call_description: (String schema_id, String project_id, ?Options::GetSchemaOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      LIST_SCHEMAS_METADATA: ::ZitadelClient::OperationMetadata
+      def list_schemas: (String project_id, ?Options::ListSchemasOptions? options) -> Models::ListSchemasResponse
+      def list_schemas_with_http_info: (String project_id, ?Options::ListSchemasOptions? options) -> ::ZitadelClient::ApiResult[Models::ListSchemasResponse]
+      def list_schemas_with_streaming_response: (String project_id, ?Options::ListSchemasOptions? options) -> ::ZitadelClient::ByteStream
+      def list_schemas_as_request: (String project_id, ?Options::ListSchemasOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def list_schemas_call_description: (String project_id, ?Options::ListSchemasOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      def list_schemas_pages: (String project_id, ?Options::ListSchemasOptions? options) -> ::ZitadelClient::Paginator[Models::Schema, String]
+      PUBLISH_SCHEMA_METADATA: ::ZitadelClient::OperationMetadata
+      def publish_schema: (String project_id, Models::PublishSchemaRequest publish_schema_request, ?Options::PublishSchemaOptions? options) -> Models::Schema
+      def publish_schema_with_http_info: (String project_id, Models::PublishSchemaRequest publish_schema_request, ?Options::PublishSchemaOptions? options) -> ::ZitadelClient::ApiResult[Models::Schema]
+      def publish_schema_with_streaming_response: (String project_id, Models::PublishSchemaRequest publish_schema_request, ?Options::PublishSchemaOptions? options) -> ::ZitadelClient::ByteStream
+      def publish_schema_as_request: (String project_id, Models::PublishSchemaRequest publish_schema_request, ?Options::PublishSchemaOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def publish_schema_call_description: (String project_id, Models::PublishSchemaRequest publish_schema_request, ?Options::PublishSchemaOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+    end
+  end
+end

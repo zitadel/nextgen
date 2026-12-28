@@ -1,0 +1,15 @@
+use ZitadelClient::SecretString
+
+module ZitadelClient::Models
+  module VariableInput
+    def self.openapi_one_of: () -> Array[Symbol]
+    def self.serialize_oneof: (untyped) -> untyped
+    def self.as_variable_scalar: (untyped) -> VariableScalar?
+    def self.variable_scalar_variant?: (untyped) -> bool
+    def self.from_variable_scalar: (VariableScalar) -> VariableScalar
+    def self.as_secret_variable_input: (untyped) -> SecretVariableInput?
+    def self.secret_variable_input_variant?: (untyped) -> bool
+    def self.from_secret_variable_input: (SecretVariableInput) -> SecretVariableInput
+    def self.build: (untyped) -> untyped
+  end
+end

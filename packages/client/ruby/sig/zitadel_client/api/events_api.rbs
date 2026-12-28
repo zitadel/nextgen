@@ -1,0 +1,31 @@
+module ZitadelClient
+  module Api
+    interface _EventsApiInterface
+      def get_event: (String event_id, String project_id, ?Options::GetEventOptions? options) -> Models::Event
+      def get_event_with_http_info: (String event_id, String project_id, ?Options::GetEventOptions? options) -> ::ZitadelClient::ApiResult[Models::Event]
+      def get_event_with_streaming_response: (String event_id, String project_id, ?Options::GetEventOptions? options) -> ::ZitadelClient::ByteStream
+      def get_event_as_request: (String event_id, String project_id, ?Options::GetEventOptions? options) -> ::ZitadelClient::BuiltRequest
+      def list_events: (String project_id, ?Options::ListEventsOptions? options) -> Models::ListEventsResponse
+      def list_events_with_http_info: (String project_id, ?Options::ListEventsOptions? options) -> ::ZitadelClient::ApiResult[Models::ListEventsResponse]
+      def list_events_with_streaming_response: (String project_id, ?Options::ListEventsOptions? options) -> ::ZitadelClient::ByteStream
+      def list_events_as_request: (String project_id, ?Options::ListEventsOptions? options) -> ::ZitadelClient::BuiltRequest
+      def list_events_pages: (String project_id, ?Options::ListEventsOptions? options) -> ::ZitadelClient::Paginator[Models::Event, String]
+    end
+    class EventsApi < BaseApi
+      def initialize: (?::ZitadelClient::ApiClient? api_client, ?::ZitadelClient::Configuration config, ?::ZitadelClient::Auth::Authenticator? authenticator, ?Hash[String, ::ZitadelClient::Auth::Authenticator] scheme_authenticators) -> void
+      GET_EVENT_METADATA: ::ZitadelClient::OperationMetadata
+      def get_event: (String event_id, String project_id, ?Options::GetEventOptions? options) -> Models::Event
+      def get_event_with_http_info: (String event_id, String project_id, ?Options::GetEventOptions? options) -> ::ZitadelClient::ApiResult[Models::Event]
+      def get_event_with_streaming_response: (String event_id, String project_id, ?Options::GetEventOptions? options) -> ::ZitadelClient::ByteStream
+      def get_event_as_request: (String event_id, String project_id, ?Options::GetEventOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def get_event_call_description: (String event_id, String project_id, ?Options::GetEventOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      LIST_EVENTS_METADATA: ::ZitadelClient::OperationMetadata
+      def list_events: (String project_id, ?Options::ListEventsOptions? options) -> Models::ListEventsResponse
+      def list_events_with_http_info: (String project_id, ?Options::ListEventsOptions? options) -> ::ZitadelClient::ApiResult[Models::ListEventsResponse]
+      def list_events_with_streaming_response: (String project_id, ?Options::ListEventsOptions? options) -> ::ZitadelClient::ByteStream
+      def list_events_as_request: (String project_id, ?Options::ListEventsOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def list_events_call_description: (String project_id, ?Options::ListEventsOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      def list_events_pages: (String project_id, ?Options::ListEventsOptions? options) -> ::ZitadelClient::Paginator[Models::Event, String]
+    end
+  end
+end

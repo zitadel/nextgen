@@ -1,0 +1,17 @@
+use ZitadelClient::SecretString
+
+module ZitadelClient::Models
+  module InlineObject40
+    def self.openapi_one_of: () -> Array[Symbol]
+    def self.serialize_oneof: (untyped) -> untyped
+    def self.as_platform_admin_from_configuration: (untyped) -> PlatformAdminFromConfiguration?
+    def self.platform_admin_from_configuration_variant?: (untyped) -> bool
+    def self.from_platform_admin_from_configuration: (PlatformAdminFromConfiguration) -> PlatformAdminFromConfiguration
+    def self.as_platform_admin_user_not_active: (untyped) -> PlatformAdminUserNotActive?
+    def self.platform_admin_user_not_active_variant?: (untyped) -> bool
+    def self.from_platform_admin_user_not_active: (PlatformAdminUserNotActive) -> PlatformAdminUserNotActive
+    def self.openapi_discriminator_name: () -> Symbol
+    def self.openapi_discriminator_mapping: () -> Hash[String, Symbol]
+    def self.build: (untyped) -> untyped
+  end
+end

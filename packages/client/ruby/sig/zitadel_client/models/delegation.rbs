@@ -1,0 +1,30 @@
+use ZitadelClient::SecretString
+
+module ZitadelClient::Models
+  class Delegation < Dry::Struct
+    ATTRIBUTE_MAP: Hash[Symbol, String]
+    JSON_KEY_MAP: Hash[String, Symbol]
+    OPENAPI_TYPES: Hash[Symbol, String]
+    OPENAPI_FORMATS: Hash[Symbol, String]
+    REQUIRED_NULLABLE: Hash[Symbol, bool]
+    PASSWORD_ATTRIBUTES: Hash[Symbol, bool]
+    def inspect: () -> String
+    def to_s: () -> String
+    def with: (**untyped) -> Delegation
+    attr_reader id: String
+    attr_reader project_id: String
+    attr_reader type: String
+    attr_reader user_id: String
+    attr_reader client_id: String
+    attr_reader grantor: String
+    attr_reader connection_id: String
+    attr_reader resource: String?
+    attr_reader scopes: Array[String]
+    attr_reader issuer: String?
+    attr_reader created_at: Time
+    attr_reader expires_at: Time
+    attr_reader revoked_at: Time?
+    attr_reader revoked_reason: String?
+    attr_reader active: bool
+  end
+end

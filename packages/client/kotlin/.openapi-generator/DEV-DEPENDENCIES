@@ -1,0 +1,9 @@
+com.fasterxml.jackson.core:jackson-databind 2.22.0  # BaseApiTest, DefaultApiClientTest
+com.github.luben:zstd-jni 1.5.6-4  # DefaultApiClientTest (zstd decompression; optional codec, compileOnly in main)
+io.kotest:kotest-property 5.9.1  # ObjectSerializerTest (the D220 round trip)
+org.brotli:dec 0.1.2  # DefaultApiClientTest (brotli decompression; optional codec, compileOnly in main)
+io.opentelemetry:opentelemetry-sdk 1.62.0  # TraceContextUtilTest, BaseApiTest, OpenTelemetryCallHookTest
+io.opentelemetry:opentelemetry-sdk-testing 1.62.0  # TraceContextUtilTest, OpenTelemetryCallHookTest
+org.jetbrains.kotlin:kotlin-test-junit5 2.2.0  # every generated test
+org.slf4j:slf4j-api 2.0.17  # CallHookTest (LoggingCallHook; compileOnly in main)
+org.testcontainers:testcontainers 1.21.4  # ChasmContainer, SquidContainer

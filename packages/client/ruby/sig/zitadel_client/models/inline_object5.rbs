@@ -1,0 +1,17 @@
+use ZitadelClient::SecretString
+
+module ZitadelClient::Models
+  module InlineObject5
+    def self.openapi_one_of: () -> Array[Symbol]
+    def self.serialize_oneof: (untyped) -> untyped
+    def self.as_proj_last_owner: (untyped) -> ProjLastOwner?
+    def self.proj_last_owner_variant?: (untyped) -> bool
+    def self.from_proj_last_owner: (ProjLastOwner) -> ProjLastOwner
+    def self.as_team_last_admin: (untyped) -> TeamLastAdmin?
+    def self.team_last_admin_variant?: (untyped) -> bool
+    def self.from_team_last_admin: (TeamLastAdmin) -> TeamLastAdmin
+    def self.openapi_discriminator_name: () -> Symbol
+    def self.openapi_discriminator_mapping: () -> Hash[String, Symbol]
+    def self.build: (untyped) -> untyped
+  end
+end

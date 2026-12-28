@@ -1,0 +1,23 @@
+use ZitadelClient::SecretString
+
+module ZitadelClient::Models
+  module InlineObject120
+    def self.openapi_one_of: () -> Array[Symbol]
+    def self.serialize_oneof: (untyped) -> untyped
+    def self.as_app_field_immutable: (untyped) -> AppFieldImmutable?
+    def self.app_field_immutable_variant?: (untyped) -> bool
+    def self.from_app_field_immutable: (AppFieldImmutable) -> AppFieldImmutable
+    def self.as_app_invalid: (untyped) -> AppInvalid?
+    def self.app_invalid_variant?: (untyped) -> bool
+    def self.from_app_invalid: (AppInvalid) -> AppInvalid
+    def self.as_evt_invalid: (untyped) -> EvtInvalid?
+    def self.evt_invalid_variant?: (untyped) -> bool
+    def self.from_evt_invalid: (EvtInvalid) -> EvtInvalid
+    def self.as_req_invalid: (untyped) -> ReqInvalid?
+    def self.req_invalid_variant?: (untyped) -> bool
+    def self.from_req_invalid: (ReqInvalid) -> ReqInvalid
+    def self.openapi_discriminator_name: () -> Symbol
+    def self.openapi_discriminator_mapping: () -> Hash[String, Symbol]
+    def self.build: (untyped) -> untyped
+  end
+end

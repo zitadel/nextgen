@@ -1,0 +1,27 @@
+use ZitadelClient::SecretString
+
+module ZitadelClient::Models
+  class InvitationCommon < Dry::Struct
+    ATTRIBUTE_MAP: Hash[Symbol, String]
+    JSON_KEY_MAP: Hash[String, Symbol]
+    OPENAPI_TYPES: Hash[Symbol, String]
+    OPENAPI_FORMATS: Hash[Symbol, String]
+    REQUIRED_NULLABLE: Hash[Symbol, bool]
+    PASSWORD_ATTRIBUTES: Hash[Symbol, bool]
+    def inspect: () -> String
+    def to_s: () -> String
+    def with: (**untyped) -> InvitationCommon
+    attr_reader id: String
+    attr_reader project_id: String
+    attr_reader metadata: InvitationMetadata?
+    attr_reader status: String
+    attr_reader created_by: String?
+    attr_reader created_by_type: String?
+    attr_reader created_at: Time
+    attr_reader expires_at: Time
+    attr_reader journey_id: String
+    attr_reader responded_by: String?
+    attr_reader responded_at: Time?
+    attr_reader inviter: UserRef?
+  end
+end

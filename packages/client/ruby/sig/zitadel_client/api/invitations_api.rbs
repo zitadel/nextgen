@@ -1,0 +1,79 @@
+module ZitadelClient
+  module Api
+    interface _InvitationsApiInterface
+      def accept_invitation: (Models::InvitationTokenRequest invitation_token_request, ?Options::AcceptInvitationOptions? options) -> Models::Invitation
+      def accept_invitation_with_http_info: (Models::InvitationTokenRequest invitation_token_request, ?Options::AcceptInvitationOptions? options) -> ::ZitadelClient::ApiResult[Models::Invitation]
+      def accept_invitation_with_streaming_response: (Models::InvitationTokenRequest invitation_token_request, ?Options::AcceptInvitationOptions? options) -> ::ZitadelClient::ByteStream
+      def accept_invitation_as_request: (Models::InvitationTokenRequest invitation_token_request, ?Options::AcceptInvitationOptions? options) -> ::ZitadelClient::BuiltRequest
+      def cancel_invitation: (String invitation_id, String project_id, ?Options::CancelInvitationOptions? options) -> void
+      def cancel_invitation_with_http_info: (String invitation_id, String project_id, ?Options::CancelInvitationOptions? options) -> ::ZitadelClient::ApiResult[nil]
+      def cancel_invitation_as_request: (String invitation_id, String project_id, ?Options::CancelInvitationOptions? options) -> ::ZitadelClient::BuiltRequest
+      def create_invitation: (String project_id, Models::CreateInvitationRequest create_invitation_request, ?Options::CreateInvitationOptions? options) -> Models::CreateInvitationResponse
+      def create_invitation_with_http_info: (String project_id, Models::CreateInvitationRequest create_invitation_request, ?Options::CreateInvitationOptions? options) -> ::ZitadelClient::ApiResult[Models::CreateInvitationResponse]
+      def create_invitation_with_streaming_response: (String project_id, Models::CreateInvitationRequest create_invitation_request, ?Options::CreateInvitationOptions? options) -> ::ZitadelClient::ByteStream
+      def create_invitation_as_request: (String project_id, Models::CreateInvitationRequest create_invitation_request, ?Options::CreateInvitationOptions? options) -> ::ZitadelClient::BuiltRequest
+      def get_invitation: (String invitation_id, String project_id, ?Options::GetInvitationOptions? options) -> Models::Invitation
+      def get_invitation_with_http_info: (String invitation_id, String project_id, ?Options::GetInvitationOptions? options) -> ::ZitadelClient::ApiResult[Models::Invitation]
+      def get_invitation_with_streaming_response: (String invitation_id, String project_id, ?Options::GetInvitationOptions? options) -> ::ZitadelClient::ByteStream
+      def get_invitation_as_request: (String invitation_id, String project_id, ?Options::GetInvitationOptions? options) -> ::ZitadelClient::BuiltRequest
+      def list_invitations: (String project_id, ?Options::ListInvitationsOptions? options) -> Models::ListInvitationsResponse
+      def list_invitations_with_http_info: (String project_id, ?Options::ListInvitationsOptions? options) -> ::ZitadelClient::ApiResult[Models::ListInvitationsResponse]
+      def list_invitations_with_streaming_response: (String project_id, ?Options::ListInvitationsOptions? options) -> ::ZitadelClient::ByteStream
+      def list_invitations_as_request: (String project_id, ?Options::ListInvitationsOptions? options) -> ::ZitadelClient::BuiltRequest
+      def list_invitations_pages: (String project_id, ?Options::ListInvitationsOptions? options) -> ::ZitadelClient::Paginator[Models::Invitation, String]
+      def lookup_invitation: (Models::InvitationTokenRequest invitation_token_request, ?Options::LookupInvitationOptions? options) -> Models::InvitationLookupResponse
+      def lookup_invitation_with_http_info: (Models::InvitationTokenRequest invitation_token_request, ?Options::LookupInvitationOptions? options) -> ::ZitadelClient::ApiResult[Models::InvitationLookupResponse]
+      def lookup_invitation_with_streaming_response: (Models::InvitationTokenRequest invitation_token_request, ?Options::LookupInvitationOptions? options) -> ::ZitadelClient::ByteStream
+      def lookup_invitation_as_request: (Models::InvitationTokenRequest invitation_token_request, ?Options::LookupInvitationOptions? options) -> ::ZitadelClient::BuiltRequest
+      def reject_invitation: (Models::InvitationTokenRequest invitation_token_request, ?Options::RejectInvitationOptions? options) -> Models::Invitation
+      def reject_invitation_with_http_info: (Models::InvitationTokenRequest invitation_token_request, ?Options::RejectInvitationOptions? options) -> ::ZitadelClient::ApiResult[Models::Invitation]
+      def reject_invitation_with_streaming_response: (Models::InvitationTokenRequest invitation_token_request, ?Options::RejectInvitationOptions? options) -> ::ZitadelClient::ByteStream
+      def reject_invitation_as_request: (Models::InvitationTokenRequest invitation_token_request, ?Options::RejectInvitationOptions? options) -> ::ZitadelClient::BuiltRequest
+    end
+    class InvitationsApi < BaseApi
+      def initialize: (?::ZitadelClient::ApiClient? api_client, ?::ZitadelClient::Configuration config, ?::ZitadelClient::Auth::Authenticator? authenticator, ?Hash[String, ::ZitadelClient::Auth::Authenticator] scheme_authenticators) -> void
+      ACCEPT_INVITATION_METADATA: ::ZitadelClient::OperationMetadata
+      def accept_invitation: (Models::InvitationTokenRequest invitation_token_request, ?Options::AcceptInvitationOptions? options) -> Models::Invitation
+      def accept_invitation_with_http_info: (Models::InvitationTokenRequest invitation_token_request, ?Options::AcceptInvitationOptions? options) -> ::ZitadelClient::ApiResult[Models::Invitation]
+      def accept_invitation_with_streaming_response: (Models::InvitationTokenRequest invitation_token_request, ?Options::AcceptInvitationOptions? options) -> ::ZitadelClient::ByteStream
+      def accept_invitation_as_request: (Models::InvitationTokenRequest invitation_token_request, ?Options::AcceptInvitationOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def accept_invitation_call_description: (Models::InvitationTokenRequest invitation_token_request, ?Options::AcceptInvitationOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      CANCEL_INVITATION_METADATA: ::ZitadelClient::OperationMetadata
+      def cancel_invitation: (String invitation_id, String project_id, ?Options::CancelInvitationOptions? options) -> void
+      def cancel_invitation_with_http_info: (String invitation_id, String project_id, ?Options::CancelInvitationOptions? options) -> ::ZitadelClient::ApiResult[nil]
+      def cancel_invitation_as_request: (String invitation_id, String project_id, ?Options::CancelInvitationOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def cancel_invitation_call_description: (String invitation_id, String project_id, ?Options::CancelInvitationOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      CREATE_INVITATION_METADATA: ::ZitadelClient::OperationMetadata
+      def create_invitation: (String project_id, Models::CreateInvitationRequest create_invitation_request, ?Options::CreateInvitationOptions? options) -> Models::CreateInvitationResponse
+      def create_invitation_with_http_info: (String project_id, Models::CreateInvitationRequest create_invitation_request, ?Options::CreateInvitationOptions? options) -> ::ZitadelClient::ApiResult[Models::CreateInvitationResponse]
+      def create_invitation_with_streaming_response: (String project_id, Models::CreateInvitationRequest create_invitation_request, ?Options::CreateInvitationOptions? options) -> ::ZitadelClient::ByteStream
+      def create_invitation_as_request: (String project_id, Models::CreateInvitationRequest create_invitation_request, ?Options::CreateInvitationOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def create_invitation_call_description: (String project_id, Models::CreateInvitationRequest create_invitation_request, ?Options::CreateInvitationOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      GET_INVITATION_METADATA: ::ZitadelClient::OperationMetadata
+      def get_invitation: (String invitation_id, String project_id, ?Options::GetInvitationOptions? options) -> Models::Invitation
+      def get_invitation_with_http_info: (String invitation_id, String project_id, ?Options::GetInvitationOptions? options) -> ::ZitadelClient::ApiResult[Models::Invitation]
+      def get_invitation_with_streaming_response: (String invitation_id, String project_id, ?Options::GetInvitationOptions? options) -> ::ZitadelClient::ByteStream
+      def get_invitation_as_request: (String invitation_id, String project_id, ?Options::GetInvitationOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def get_invitation_call_description: (String invitation_id, String project_id, ?Options::GetInvitationOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      LIST_INVITATIONS_METADATA: ::ZitadelClient::OperationMetadata
+      def list_invitations: (String project_id, ?Options::ListInvitationsOptions? options) -> Models::ListInvitationsResponse
+      def list_invitations_with_http_info: (String project_id, ?Options::ListInvitationsOptions? options) -> ::ZitadelClient::ApiResult[Models::ListInvitationsResponse]
+      def list_invitations_with_streaming_response: (String project_id, ?Options::ListInvitationsOptions? options) -> ::ZitadelClient::ByteStream
+      def list_invitations_as_request: (String project_id, ?Options::ListInvitationsOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def list_invitations_call_description: (String project_id, ?Options::ListInvitationsOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      def list_invitations_pages: (String project_id, ?Options::ListInvitationsOptions? options) -> ::ZitadelClient::Paginator[Models::Invitation, String]
+      LOOKUP_INVITATION_METADATA: ::ZitadelClient::OperationMetadata
+      def lookup_invitation: (Models::InvitationTokenRequest invitation_token_request, ?Options::LookupInvitationOptions? options) -> Models::InvitationLookupResponse
+      def lookup_invitation_with_http_info: (Models::InvitationTokenRequest invitation_token_request, ?Options::LookupInvitationOptions? options) -> ::ZitadelClient::ApiResult[Models::InvitationLookupResponse]
+      def lookup_invitation_with_streaming_response: (Models::InvitationTokenRequest invitation_token_request, ?Options::LookupInvitationOptions? options) -> ::ZitadelClient::ByteStream
+      def lookup_invitation_as_request: (Models::InvitationTokenRequest invitation_token_request, ?Options::LookupInvitationOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def lookup_invitation_call_description: (Models::InvitationTokenRequest invitation_token_request, ?Options::LookupInvitationOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      REJECT_INVITATION_METADATA: ::ZitadelClient::OperationMetadata
+      def reject_invitation: (Models::InvitationTokenRequest invitation_token_request, ?Options::RejectInvitationOptions? options) -> Models::Invitation
+      def reject_invitation_with_http_info: (Models::InvitationTokenRequest invitation_token_request, ?Options::RejectInvitationOptions? options) -> ::ZitadelClient::ApiResult[Models::Invitation]
+      def reject_invitation_with_streaming_response: (Models::InvitationTokenRequest invitation_token_request, ?Options::RejectInvitationOptions? options) -> ::ZitadelClient::ByteStream
+      def reject_invitation_as_request: (Models::InvitationTokenRequest invitation_token_request, ?Options::RejectInvitationOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def reject_invitation_call_description: (Models::InvitationTokenRequest invitation_token_request, ?Options::RejectInvitationOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+    end
+  end
+end

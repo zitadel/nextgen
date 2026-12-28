@@ -1,0 +1,24 @@
+use ZitadelClient::SecretString
+
+module ZitadelClient::Models
+  class Deployment < Dry::Struct
+    ATTRIBUTE_MAP: Hash[Symbol, String]
+    JSON_KEY_MAP: Hash[String, Symbol]
+    OPENAPI_TYPES: Hash[Symbol, String]
+    OPENAPI_FORMATS: Hash[Symbol, String]
+    REQUIRED_NULLABLE: Hash[Symbol, bool]
+    PASSWORD_ATTRIBUTES: Hash[Symbol, bool]
+    def inspect: () -> String
+    def to_s: () -> String
+    def with: (**untyped) -> Deployment
+    attr_reader id: String
+    attr_reader project_id: String
+    attr_reader release_id: String
+    attr_reader kind: String
+    attr_reader targets: Array[DeploymentTarget]
+    attr_reader status: String
+    attr_reader deployed_at: Time
+    attr_reader metadata: DeploymentMetadata
+    attr_reader release: Release?
+  end
+end

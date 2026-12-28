@@ -1,0 +1,24 @@
+use ZitadelClient::SecretString
+
+module ZitadelClient::Models
+  class EventMetadata < Dry::Struct
+    ATTRIBUTE_MAP: Hash[Symbol, String]
+    JSON_KEY_MAP: Hash[String, Symbol]
+    OPENAPI_TYPES: Hash[Symbol, String]
+    OPENAPI_FORMATS: Hash[Symbol, String]
+    REQUIRED_NULLABLE: Hash[Symbol, bool]
+    PASSWORD_ATTRIBUTES: Hash[Symbol, bool]
+    def inspect: () -> String
+    def to_s: () -> String
+    def with: (**untyped) -> EventMetadata
+    ADDITIONAL_PROPERTIES: bool
+    attr_reader additional_properties: Hash[String, untyped]?
+    attr_reader authorization: EventMetadataAuthorization?
+    attr_reader target_project_id: String?
+    attr_reader trace_id: String?
+    attr_reader invoked_by: String?
+    attr_reader mcp: EventMetadataMcp?
+    attr_reader client: EventMetadataClient?
+    attr_reader visitor: EventMetadataVisitor?
+  end
+end

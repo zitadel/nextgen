@@ -1,0 +1,7 @@
+# The code written from the OpenAPI document, which GitHub folds in a diff and leaves out of the language statistics
+lib/zitadel_client/api/** linguist-generated=true
+lib/zitadel_client/models/** linguist-generated=true
+sig/zitadel_client/api/** linguist-generated=true
+sig/zitadel_client/models/** linguist-generated=true
+rbi/zitadel_client/api/** linguist-generated=true
+rbi/zitadel_client/models/** linguist-generated=true

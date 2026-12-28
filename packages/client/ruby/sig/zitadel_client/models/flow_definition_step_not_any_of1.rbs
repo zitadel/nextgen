@@ -1,0 +1,34 @@
+use ZitadelClient::SecretString
+
+module ZitadelClient::Models
+  module FlowDefinitionStepNotAnyOf1
+    class Composite
+      attr_reader anyof_matched_instances: Array[untyped]
+      def initialize: (Array[untyped]) -> void
+      def method_missing: (Symbol, *untyped) ?{ (*untyped) -> untyped } -> untyped
+      private def respond_to_missing?: (Symbol, ?bool) -> bool
+      def ==: (untyped) -> bool
+      def eql?: (untyped) -> bool
+      def hash: () -> Integer
+    end
+    def self.openapi_any_of: () -> Array[Symbol]
+    def self.actual_instance: (untyped) -> untyped
+    def self.matched_instances: (untyped) -> Array[untyped]
+    def self.as_flow_definition_step_not_any_of1_any_of: (untyped) -> FlowDefinitionStepNotAnyOf1AnyOf?
+    def self.flow_definition_step_not_any_of1_any_of_variant?: (untyped) -> bool
+    def self.from_flow_definition_step_not_any_of1_any_of: (FlowDefinitionStepNotAnyOf1AnyOf) -> FlowDefinitionStepNotAnyOf1AnyOf
+    def self.as_flow_definition_step_not_any_of1_any_of1: (untyped) -> FlowDefinitionStepNotAnyOf1AnyOf1?
+    def self.flow_definition_step_not_any_of1_any_of1_variant?: (untyped) -> bool
+    def self.from_flow_definition_step_not_any_of1_any_of1: (FlowDefinitionStepNotAnyOf1AnyOf1) -> FlowDefinitionStepNotAnyOf1AnyOf1
+    def self.as_flow_definition_step_not_any_of1_any_of2: (untyped) -> FlowDefinitionStepNotAnyOf1AnyOf2?
+    def self.flow_definition_step_not_any_of1_any_of2_variant?: (untyped) -> bool
+    def self.from_flow_definition_step_not_any_of1_any_of2: (FlowDefinitionStepNotAnyOf1AnyOf2) -> FlowDefinitionStepNotAnyOf1AnyOf2
+    def self.as_flow_definition_step_not_any_of1_any_of3: (untyped) -> FlowDefinitionStepNotAnyOf1AnyOf3?
+    def self.flow_definition_step_not_any_of1_any_of3_variant?: (untyped) -> bool
+    def self.from_flow_definition_step_not_any_of1_any_of3: (FlowDefinitionStepNotAnyOf1AnyOf3) -> FlowDefinitionStepNotAnyOf1AnyOf3
+    def self.as_flow_definition_step_not_any_of1_any_of4: (untyped) -> FlowDefinitionStepNotAnyOf1AnyOf4?
+    def self.flow_definition_step_not_any_of1_any_of4_variant?: (untyped) -> bool
+    def self.from_flow_definition_step_not_any_of1_any_of4: (FlowDefinitionStepNotAnyOf1AnyOf4) -> FlowDefinitionStepNotAnyOf1AnyOf4
+    def self.build: (untyped) -> untyped
+  end
+end

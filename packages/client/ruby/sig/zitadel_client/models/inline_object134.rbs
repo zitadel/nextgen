@@ -1,0 +1,26 @@
+use ZitadelClient::SecretString
+
+module ZitadelClient::Models
+  module InlineObject134
+    def self.openapi_one_of: () -> Array[Symbol]
+    def self.serialize_oneof: (untyped) -> untyped
+    def self.as_app_registered: (untyped) -> AppRegistered?
+    def self.app_registered_variant?: (untyped) -> bool
+    def self.from_app_registered: (AppRegistered) -> AppRegistered
+    def self.as_app_revision_conflict: (untyped) -> AppRevisionConflict?
+    def self.app_revision_conflict_variant?: (untyped) -> bool
+    def self.from_app_revision_conflict: (AppRevisionConflict) -> AppRevisionConflict
+    def self.as_conn_issuer_taken: (untyped) -> ConnIssuerTaken?
+    def self.conn_issuer_taken_variant?: (untyped) -> bool
+    def self.from_conn_issuer_taken: (ConnIssuerTaken) -> ConnIssuerTaken
+    def self.as_sch_already_exists: (untyped) -> SchAlreadyExists?
+    def self.sch_already_exists_variant?: (untyped) -> bool
+    def self.from_sch_already_exists: (SchAlreadyExists) -> SchAlreadyExists
+    def self.as_pol_revision_conflict: (untyped) -> PolRevisionConflict?
+    def self.pol_revision_conflict_variant?: (untyped) -> bool
+    def self.from_pol_revision_conflict: (PolRevisionConflict) -> PolRevisionConflict
+    def self.openapi_discriminator_name: () -> Symbol
+    def self.openapi_discriminator_mapping: () -> Hash[String, Symbol]
+    def self.build: (untyped) -> untyped
+  end
+end

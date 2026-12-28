@@ -1,0 +1,23 @@
+use ZitadelClient::SecretString
+
+module ZitadelClient::Models
+  class CreateApplicationResponse < Dry::Struct
+    ATTRIBUTE_MAP: Hash[Symbol, String]
+    JSON_KEY_MAP: Hash[String, Symbol]
+    OPENAPI_TYPES: Hash[Symbol, String]
+    OPENAPI_FORMATS: Hash[Symbol, String]
+    REQUIRED_NULLABLE: Hash[Symbol, bool]
+    PASSWORD_ATTRIBUTES: Hash[Symbol, bool]
+    def inspect: () -> String
+    def to_s: () -> String
+    def with: (**untyped) -> CreateApplicationResponse
+    attr_reader id: String
+    attr_reader revision_id: String
+    attr_reader slug: String
+    attr_reader declared: bool
+    attr_reader created_at: Time
+    attr_reader updated_at: Time
+    attr_reader definition: Application
+    attr_reader client_secrets: Array[ApplicationClientSecret]?
+  end
+end

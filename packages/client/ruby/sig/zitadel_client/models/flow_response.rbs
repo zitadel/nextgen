@@ -1,0 +1,24 @@
+use ZitadelClient::SecretString
+
+module ZitadelClient::Models
+  class FlowResponse < Dry::Struct
+    ATTRIBUTE_MAP: Hash[Symbol, String]
+    JSON_KEY_MAP: Hash[String, Symbol]
+    OPENAPI_TYPES: Hash[Symbol, String]
+    OPENAPI_FORMATS: Hash[Symbol, String]
+    REQUIRED_NULLABLE: Hash[Symbol, bool]
+    PASSWORD_ATTRIBUTES: Hash[Symbol, bool]
+    def inspect: () -> String
+    def to_s: () -> String
+    def with: (**untyped) -> FlowResponse
+    attr_reader id: String
+    attr_reader session_id: String
+    attr_reader session_token: String?
+    attr_reader step: FlowStep
+    attr_reader branding: Branding?
+    attr_reader client: FlowClient?
+    attr_reader redirect_uri: String?
+    attr_reader handoff_token: String?
+    attr_reader handoff_token_expires_at: Time?
+  end
+end

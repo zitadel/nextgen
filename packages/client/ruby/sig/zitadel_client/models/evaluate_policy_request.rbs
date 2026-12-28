@@ -1,0 +1,23 @@
+use ZitadelClient::SecretString
+
+module ZitadelClient::Models
+  module EvaluatePolicyRequest
+    def self.openapi_one_of: () -> Array[Symbol]
+    def self.serialize_oneof: (untyped) -> untyped
+    def self.as_client_admit_evaluate_request: (untyped) -> ClientAdmitEvaluateRequest?
+    def self.client_admit_evaluate_request_variant?: (untyped) -> bool
+    def self.from_client_admit_evaluate_request: (ClientAdmitEvaluateRequest) -> ClientAdmitEvaluateRequest
+    def self.as_password_set_evaluate_request: (untyped) -> PasswordSetEvaluateRequest?
+    def self.password_set_evaluate_request_variant?: (untyped) -> bool
+    def self.from_password_set_evaluate_request: (PasswordSetEvaluateRequest) -> PasswordSetEvaluateRequest
+    def self.as_user_create_evaluate_request: (untyped) -> UserCreateEvaluateRequest?
+    def self.user_create_evaluate_request_variant?: (untyped) -> bool
+    def self.from_user_create_evaluate_request: (UserCreateEvaluateRequest) -> UserCreateEvaluateRequest
+    def self.as_authentication_evaluate_request: (untyped) -> AuthenticationEvaluateRequest?
+    def self.authentication_evaluate_request_variant?: (untyped) -> bool
+    def self.from_authentication_evaluate_request: (AuthenticationEvaluateRequest) -> AuthenticationEvaluateRequest
+    def self.openapi_discriminator_name: () -> Symbol
+    def self.openapi_discriminator_mapping: () -> Hash[String, Symbol]
+    def self.build: (untyped) -> untyped
+  end
+end

@@ -1,0 +1,61 @@
+module ZitadelClient
+  module Api
+    interface _ReleasesApiInterface
+      def build_release: (String project_id, Models::BuildReleaseRequest build_release_request, ?Options::BuildReleaseOptions? options) -> Models::Release
+      def build_release_with_http_info: (String project_id, Models::BuildReleaseRequest build_release_request, ?Options::BuildReleaseOptions? options) -> ::ZitadelClient::ApiResult[Models::Release]
+      def build_release_with_streaming_response: (String project_id, Models::BuildReleaseRequest build_release_request, ?Options::BuildReleaseOptions? options) -> ::ZitadelClient::ByteStream
+      def build_release_as_request: (String project_id, Models::BuildReleaseRequest build_release_request, ?Options::BuildReleaseOptions? options) -> ::ZitadelClient::BuiltRequest
+      def create_release: (String project_id, Models::CreateReleaseRequest create_release_request, ?Options::CreateReleaseOptions? options) -> Models::Release
+      def create_release_with_http_info: (String project_id, Models::CreateReleaseRequest create_release_request, ?Options::CreateReleaseOptions? options) -> ::ZitadelClient::ApiResult[Models::Release]
+      def create_release_with_streaming_response: (String project_id, Models::CreateReleaseRequest create_release_request, ?Options::CreateReleaseOptions? options) -> ::ZitadelClient::ByteStream
+      def create_release_as_request: (String project_id, Models::CreateReleaseRequest create_release_request, ?Options::CreateReleaseOptions? options) -> ::ZitadelClient::BuiltRequest
+      def get_release: (String project_id, String release_id, ?Options::GetReleaseOptions? options) -> Models::Release
+      def get_release_with_http_info: (String project_id, String release_id, ?Options::GetReleaseOptions? options) -> ::ZitadelClient::ApiResult[Models::Release]
+      def get_release_with_streaming_response: (String project_id, String release_id, ?Options::GetReleaseOptions? options) -> ::ZitadelClient::ByteStream
+      def get_release_as_request: (String project_id, String release_id, ?Options::GetReleaseOptions? options) -> ::ZitadelClient::BuiltRequest
+      def list_releases: (String project_id, ?Options::ListReleasesOptions? options) -> Models::ListReleasesResponse
+      def list_releases_with_http_info: (String project_id, ?Options::ListReleasesOptions? options) -> ::ZitadelClient::ApiResult[Models::ListReleasesResponse]
+      def list_releases_with_streaming_response: (String project_id, ?Options::ListReleasesOptions? options) -> ::ZitadelClient::ByteStream
+      def list_releases_as_request: (String project_id, ?Options::ListReleasesOptions? options) -> ::ZitadelClient::BuiltRequest
+      def list_releases_pages: (String project_id, ?Options::ListReleasesOptions? options) -> ::ZitadelClient::Paginator[Models::ReleaseSummary, String]
+      def revoke_release: (String project_id, String release_id, ?Options::RevokeReleaseOptions? options) -> Models::Release
+      def revoke_release_with_http_info: (String project_id, String release_id, ?Options::RevokeReleaseOptions? options) -> ::ZitadelClient::ApiResult[Models::Release]
+      def revoke_release_with_streaming_response: (String project_id, String release_id, ?Options::RevokeReleaseOptions? options) -> ::ZitadelClient::ByteStream
+      def revoke_release_as_request: (String project_id, String release_id, ?Options::RevokeReleaseOptions? options) -> ::ZitadelClient::BuiltRequest
+    end
+    class ReleasesApi < BaseApi
+      def initialize: (?::ZitadelClient::ApiClient? api_client, ?::ZitadelClient::Configuration config, ?::ZitadelClient::Auth::Authenticator? authenticator, ?Hash[String, ::ZitadelClient::Auth::Authenticator] scheme_authenticators) -> void
+      BUILD_RELEASE_METADATA: ::ZitadelClient::OperationMetadata
+      def build_release: (String project_id, Models::BuildReleaseRequest build_release_request, ?Options::BuildReleaseOptions? options) -> Models::Release
+      def build_release_with_http_info: (String project_id, Models::BuildReleaseRequest build_release_request, ?Options::BuildReleaseOptions? options) -> ::ZitadelClient::ApiResult[Models::Release]
+      def build_release_with_streaming_response: (String project_id, Models::BuildReleaseRequest build_release_request, ?Options::BuildReleaseOptions? options) -> ::ZitadelClient::ByteStream
+      def build_release_as_request: (String project_id, Models::BuildReleaseRequest build_release_request, ?Options::BuildReleaseOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def build_release_call_description: (String project_id, Models::BuildReleaseRequest build_release_request, ?Options::BuildReleaseOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      CREATE_RELEASE_METADATA: ::ZitadelClient::OperationMetadata
+      def create_release: (String project_id, Models::CreateReleaseRequest create_release_request, ?Options::CreateReleaseOptions? options) -> Models::Release
+      def create_release_with_http_info: (String project_id, Models::CreateReleaseRequest create_release_request, ?Options::CreateReleaseOptions? options) -> ::ZitadelClient::ApiResult[Models::Release]
+      def create_release_with_streaming_response: (String project_id, Models::CreateReleaseRequest create_release_request, ?Options::CreateReleaseOptions? options) -> ::ZitadelClient::ByteStream
+      def create_release_as_request: (String project_id, Models::CreateReleaseRequest create_release_request, ?Options::CreateReleaseOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def create_release_call_description: (String project_id, Models::CreateReleaseRequest create_release_request, ?Options::CreateReleaseOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      GET_RELEASE_METADATA: ::ZitadelClient::OperationMetadata
+      def get_release: (String project_id, String release_id, ?Options::GetReleaseOptions? options) -> Models::Release
+      def get_release_with_http_info: (String project_id, String release_id, ?Options::GetReleaseOptions? options) -> ::ZitadelClient::ApiResult[Models::Release]
+      def get_release_with_streaming_response: (String project_id, String release_id, ?Options::GetReleaseOptions? options) -> ::ZitadelClient::ByteStream
+      def get_release_as_request: (String project_id, String release_id, ?Options::GetReleaseOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def get_release_call_description: (String project_id, String release_id, ?Options::GetReleaseOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      LIST_RELEASES_METADATA: ::ZitadelClient::OperationMetadata
+      def list_releases: (String project_id, ?Options::ListReleasesOptions? options) -> Models::ListReleasesResponse
+      def list_releases_with_http_info: (String project_id, ?Options::ListReleasesOptions? options) -> ::ZitadelClient::ApiResult[Models::ListReleasesResponse]
+      def list_releases_with_streaming_response: (String project_id, ?Options::ListReleasesOptions? options) -> ::ZitadelClient::ByteStream
+      def list_releases_as_request: (String project_id, ?Options::ListReleasesOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def list_releases_call_description: (String project_id, ?Options::ListReleasesOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      def list_releases_pages: (String project_id, ?Options::ListReleasesOptions? options) -> ::ZitadelClient::Paginator[Models::ReleaseSummary, String]
+      REVOKE_RELEASE_METADATA: ::ZitadelClient::OperationMetadata
+      def revoke_release: (String project_id, String release_id, ?Options::RevokeReleaseOptions? options) -> Models::Release
+      def revoke_release_with_http_info: (String project_id, String release_id, ?Options::RevokeReleaseOptions? options) -> ::ZitadelClient::ApiResult[Models::Release]
+      def revoke_release_with_streaming_response: (String project_id, String release_id, ?Options::RevokeReleaseOptions? options) -> ::ZitadelClient::ByteStream
+      def revoke_release_as_request: (String project_id, String release_id, ?Options::RevokeReleaseOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def revoke_release_call_description: (String project_id, String release_id, ?Options::RevokeReleaseOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+    end
+  end
+end

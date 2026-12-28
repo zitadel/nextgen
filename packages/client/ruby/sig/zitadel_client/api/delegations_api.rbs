@@ -1,0 +1,39 @@
+module ZitadelClient
+  module Api
+    interface _DelegationsApiInterface
+      def get_delegation: (String delegation_id, String project_id, ?Options::GetDelegationOptions? options) -> Models::Delegation
+      def get_delegation_with_http_info: (String delegation_id, String project_id, ?Options::GetDelegationOptions? options) -> ::ZitadelClient::ApiResult[Models::Delegation]
+      def get_delegation_with_streaming_response: (String delegation_id, String project_id, ?Options::GetDelegationOptions? options) -> ::ZitadelClient::ByteStream
+      def get_delegation_as_request: (String delegation_id, String project_id, ?Options::GetDelegationOptions? options) -> ::ZitadelClient::BuiltRequest
+      def query_delegations: (String project_id, Models::QueryDelegationsRequest query_delegations_request, ?Options::QueryDelegationsOptions? options) -> Models::QueryDelegationsResponse
+      def query_delegations_with_http_info: (String project_id, Models::QueryDelegationsRequest query_delegations_request, ?Options::QueryDelegationsOptions? options) -> ::ZitadelClient::ApiResult[Models::QueryDelegationsResponse]
+      def query_delegations_with_streaming_response: (String project_id, Models::QueryDelegationsRequest query_delegations_request, ?Options::QueryDelegationsOptions? options) -> ::ZitadelClient::ByteStream
+      def query_delegations_as_request: (String project_id, Models::QueryDelegationsRequest query_delegations_request, ?Options::QueryDelegationsOptions? options) -> ::ZitadelClient::BuiltRequest
+      def revoke_delegation: (String delegation_id, String project_id, ?Options::RevokeDelegationOptions? options) -> Models::Delegation
+      def revoke_delegation_with_http_info: (String delegation_id, String project_id, ?Options::RevokeDelegationOptions? options) -> ::ZitadelClient::ApiResult[Models::Delegation]
+      def revoke_delegation_with_streaming_response: (String delegation_id, String project_id, ?Options::RevokeDelegationOptions? options) -> ::ZitadelClient::ByteStream
+      def revoke_delegation_as_request: (String delegation_id, String project_id, ?Options::RevokeDelegationOptions? options) -> ::ZitadelClient::BuiltRequest
+    end
+    class DelegationsApi < BaseApi
+      def initialize: (?::ZitadelClient::ApiClient? api_client, ?::ZitadelClient::Configuration config, ?::ZitadelClient::Auth::Authenticator? authenticator, ?Hash[String, ::ZitadelClient::Auth::Authenticator] scheme_authenticators) -> void
+      GET_DELEGATION_METADATA: ::ZitadelClient::OperationMetadata
+      def get_delegation: (String delegation_id, String project_id, ?Options::GetDelegationOptions? options) -> Models::Delegation
+      def get_delegation_with_http_info: (String delegation_id, String project_id, ?Options::GetDelegationOptions? options) -> ::ZitadelClient::ApiResult[Models::Delegation]
+      def get_delegation_with_streaming_response: (String delegation_id, String project_id, ?Options::GetDelegationOptions? options) -> ::ZitadelClient::ByteStream
+      def get_delegation_as_request: (String delegation_id, String project_id, ?Options::GetDelegationOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def get_delegation_call_description: (String delegation_id, String project_id, ?Options::GetDelegationOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      QUERY_DELEGATIONS_METADATA: ::ZitadelClient::OperationMetadata
+      def query_delegations: (String project_id, Models::QueryDelegationsRequest query_delegations_request, ?Options::QueryDelegationsOptions? options) -> Models::QueryDelegationsResponse
+      def query_delegations_with_http_info: (String project_id, Models::QueryDelegationsRequest query_delegations_request, ?Options::QueryDelegationsOptions? options) -> ::ZitadelClient::ApiResult[Models::QueryDelegationsResponse]
+      def query_delegations_with_streaming_response: (String project_id, Models::QueryDelegationsRequest query_delegations_request, ?Options::QueryDelegationsOptions? options) -> ::ZitadelClient::ByteStream
+      def query_delegations_as_request: (String project_id, Models::QueryDelegationsRequest query_delegations_request, ?Options::QueryDelegationsOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def query_delegations_call_description: (String project_id, Models::QueryDelegationsRequest query_delegations_request, ?Options::QueryDelegationsOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      REVOKE_DELEGATION_METADATA: ::ZitadelClient::OperationMetadata
+      def revoke_delegation: (String delegation_id, String project_id, ?Options::RevokeDelegationOptions? options) -> Models::Delegation
+      def revoke_delegation_with_http_info: (String delegation_id, String project_id, ?Options::RevokeDelegationOptions? options) -> ::ZitadelClient::ApiResult[Models::Delegation]
+      def revoke_delegation_with_streaming_response: (String delegation_id, String project_id, ?Options::RevokeDelegationOptions? options) -> ::ZitadelClient::ByteStream
+      def revoke_delegation_as_request: (String delegation_id, String project_id, ?Options::RevokeDelegationOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def revoke_delegation_call_description: (String delegation_id, String project_id, ?Options::RevokeDelegationOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+    end
+  end
+end

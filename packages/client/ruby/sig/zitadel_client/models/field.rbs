@@ -1,0 +1,39 @@
+use ZitadelClient::SecretString
+
+module ZitadelClient::Models
+  class Field < Dry::Struct
+    class TypeEnum
+      TEXT: String
+      EMAIL: String
+      PASSWORD: String
+      TEL: String
+      NUMBER: String
+      URL: String
+      DATE: String
+      DATE_TIME: String
+      HIDDEN: String
+      CHECKBOX: String
+      SELECT: String
+      VALUES: Array[String]
+      def self.all_vars: () -> Array[String]
+      def self.validate!: (String?) -> String?
+    end
+    ATTRIBUTE_MAP: Hash[Symbol, String]
+    JSON_KEY_MAP: Hash[String, Symbol]
+    OPENAPI_TYPES: Hash[Symbol, String]
+    OPENAPI_FORMATS: Hash[Symbol, String]
+    REQUIRED_NULLABLE: Hash[Symbol, bool]
+    PASSWORD_ATTRIBUTES: Hash[Symbol, bool]
+    def inspect: () -> String
+    def to_s: () -> String
+    def with: (**untyped) -> Field
+    attr_reader name: String
+    attr_reader type: String
+    attr_reader text_key: String
+    attr_reader autocomplete: String?
+    attr_reader required: bool?
+    attr_reader value: untyped?
+    attr_reader read_only: bool?
+    attr_reader validation: FieldValidation?
+  end
+end

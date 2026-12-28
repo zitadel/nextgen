@@ -1,0 +1,14 @@
+use ZitadelClient::SecretString
+
+module ZitadelClient::Models
+  module ChallengeResponsePayload
+    def self.openapi_one_of: () -> Array[Symbol]
+    def self.serialize_oneof: (untyped) -> untyped
+    def self.as_passkey_challenge_payload: (untyped) -> PasskeyChallengePayload?
+    def self.passkey_challenge_payload_variant?: (untyped) -> bool
+    def self.from_passkey_challenge_payload: (PasskeyChallengePayload) -> PasskeyChallengePayload
+    def self.openapi_discriminator_name: () -> Symbol
+    def self.openapi_discriminator_mapping: () -> Hash[String, Symbol]
+    def self.build: (untyped) -> untyped
+  end
+end

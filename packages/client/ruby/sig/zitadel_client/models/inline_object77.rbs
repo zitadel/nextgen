@@ -1,0 +1,20 @@
+use ZitadelClient::SecretString
+
+module ZitadelClient::Models
+  module InlineObject77
+    def self.openapi_one_of: () -> Array[Symbol]
+    def self.serialize_oneof: (untyped) -> untyped
+    def self.as_auth_scope_insufficient: (untyped) -> AuthScopeInsufficient?
+    def self.auth_scope_insufficient_variant?: (untyped) -> bool
+    def self.from_auth_scope_insufficient: (AuthScopeInsufficient) -> AuthScopeInsufficient
+    def self.as_claim_no_personal_team: (untyped) -> ClaimNoPersonalTeam?
+    def self.claim_no_personal_team_variant?: (untyped) -> bool
+    def self.from_claim_no_personal_team: (ClaimNoPersonalTeam) -> ClaimNoPersonalTeam
+    def self.as_claim_personal_team_not_active: (untyped) -> ClaimPersonalTeamNotActive?
+    def self.claim_personal_team_not_active_variant?: (untyped) -> bool
+    def self.from_claim_personal_team_not_active: (ClaimPersonalTeamNotActive) -> ClaimPersonalTeamNotActive
+    def self.openapi_discriminator_name: () -> Symbol
+    def self.openapi_discriminator_mapping: () -> Hash[String, Symbol]
+    def self.build: (untyped) -> untyped
+  end
+end

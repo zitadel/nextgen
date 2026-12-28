@@ -1,0 +1,17 @@
+use ZitadelClient::SecretString
+
+module ZitadelClient::Models
+  module InlineObject67
+    def self.openapi_one_of: () -> Array[Symbol]
+    def self.serialize_oneof: (untyped) -> untyped
+    def self.as_flow_rate_limited: (untyped) -> FlowRateLimited?
+    def self.flow_rate_limited_variant?: (untyped) -> bool
+    def self.from_flow_rate_limited: (FlowRateLimited) -> FlowRateLimited
+    def self.as_user_password_hashing_busy: (untyped) -> UserPasswordHashingBusy?
+    def self.user_password_hashing_busy_variant?: (untyped) -> bool
+    def self.from_user_password_hashing_busy: (UserPasswordHashingBusy) -> UserPasswordHashingBusy
+    def self.openapi_discriminator_name: () -> Symbol
+    def self.openapi_discriminator_mapping: () -> Hash[String, Symbol]
+    def self.build: (untyped) -> untyped
+  end
+end

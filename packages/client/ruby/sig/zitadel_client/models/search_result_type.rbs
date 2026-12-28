@@ -1,0 +1,15 @@
+use ZitadelClient::SecretString
+
+module ZitadelClient::Models
+  class SearchResultType
+    USER: String
+    TEAM: String
+    SCHEMA: String
+    FLOW_DEFINITION: String
+    CONNECTION: String
+    APPLICATION: String
+    VALUES: Array[String]
+    def self.all_vars: () -> Array[String]
+    def self.validate!: (String?) -> String?
+  end
+end

@@ -1,0 +1,12 @@
+use ZitadelClient::SecretString
+
+module ZitadelClient::Models
+  class ChallengeMethod
+    IDENTIFIER: String
+    PASSWORD: String
+    PASSKEY: String
+    VALUES: Array[String]
+    def self.all_vars: () -> Array[String]
+    def self.validate!: (String?) -> String?
+  end
+end

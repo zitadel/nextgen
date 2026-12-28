@@ -1,0 +1,27 @@
+use ZitadelClient::SecretString
+
+module ZitadelClient::Models
+  class BrandingPalette < Dry::Struct
+    ATTRIBUTE_MAP: Hash[Symbol, String]
+    JSON_KEY_MAP: Hash[String, Symbol]
+    OPENAPI_TYPES: Hash[Symbol, String]
+    OPENAPI_FORMATS: Hash[Symbol, String]
+    REQUIRED_NULLABLE: Hash[Symbol, bool]
+    PASSWORD_ATTRIBUTES: Hash[Symbol, bool]
+    def inspect: () -> String
+    def to_s: () -> String
+    def with: (**untyped) -> BrandingPalette
+    attr_reader primary: String?
+    attr_reader on_primary: String?
+    attr_reader background: String?
+    attr_reader surface: String?
+    attr_reader muted: String?
+    attr_reader border: String?
+    attr_reader text: String?
+    attr_reader text_muted: String?
+    attr_reader link: String?
+    attr_reader success: String?
+    attr_reader warning: String?
+    attr_reader error: String?
+  end
+end

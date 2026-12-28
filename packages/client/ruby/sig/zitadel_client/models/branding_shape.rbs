@@ -1,0 +1,26 @@
+use ZitadelClient::SecretString
+
+module ZitadelClient::Models
+  class BrandingShape < Dry::Struct
+    class DensityEnum
+      COMPACT: String
+      REGULAR: String
+      COMFORTABLE: String
+      VALUES: Array[String]
+      def self.all_vars: () -> Array[String]
+      def self.validate!: (String?) -> String?
+    end
+    ATTRIBUTE_MAP: Hash[Symbol, String]
+    JSON_KEY_MAP: Hash[String, Symbol]
+    OPENAPI_TYPES: Hash[Symbol, String]
+    OPENAPI_FORMATS: Hash[Symbol, String]
+    REQUIRED_NULLABLE: Hash[Symbol, bool]
+    PASSWORD_ATTRIBUTES: Hash[Symbol, bool]
+    def inspect: () -> String
+    def to_s: () -> String
+    def with: (**untyped) -> BrandingShape
+    attr_reader radius: BrandingShapeRadius?
+    attr_reader density: String?
+    attr_reader logo_scale: BigDecimal?
+  end
+end

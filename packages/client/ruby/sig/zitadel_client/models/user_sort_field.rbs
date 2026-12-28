@@ -1,0 +1,14 @@
+use ZitadelClient::SecretString
+
+module ZitadelClient::Models
+  class UserSortField
+    CREATED_AT: String
+    ID: String
+    SCHEMA: String
+    STATUS: String
+    LIFECYCLE_OWNER_TEAM_ID: String
+    VALUES: Array[String]
+    def self.all_vars: () -> Array[String]
+    def self.validate!: (String?) -> String?
+  end
+end

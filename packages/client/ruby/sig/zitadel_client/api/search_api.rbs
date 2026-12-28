@@ -1,0 +1,19 @@
+module ZitadelClient
+  module Api
+    interface _SearchApiInterface
+      def search: (Models::SearchRequest search_request, ?Options::SearchOptions? options) -> Models::SearchResponse
+      def search_with_http_info: (Models::SearchRequest search_request, ?Options::SearchOptions? options) -> ::ZitadelClient::ApiResult[Models::SearchResponse]
+      def search_with_streaming_response: (Models::SearchRequest search_request, ?Options::SearchOptions? options) -> ::ZitadelClient::ByteStream
+      def search_as_request: (Models::SearchRequest search_request, ?Options::SearchOptions? options) -> ::ZitadelClient::BuiltRequest
+    end
+    class SearchApi < BaseApi
+      def initialize: (?::ZitadelClient::ApiClient? api_client, ?::ZitadelClient::Configuration config, ?::ZitadelClient::Auth::Authenticator? authenticator, ?Hash[String, ::ZitadelClient::Auth::Authenticator] scheme_authenticators) -> void
+      SEARCH_METADATA: ::ZitadelClient::OperationMetadata
+      def search: (Models::SearchRequest search_request, ?Options::SearchOptions? options) -> Models::SearchResponse
+      def search_with_http_info: (Models::SearchRequest search_request, ?Options::SearchOptions? options) -> ::ZitadelClient::ApiResult[Models::SearchResponse]
+      def search_with_streaming_response: (Models::SearchRequest search_request, ?Options::SearchOptions? options) -> ::ZitadelClient::ByteStream
+      def search_as_request: (Models::SearchRequest search_request, ?Options::SearchOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def search_call_description: (Models::SearchRequest search_request, ?Options::SearchOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+    end
+  end
+end

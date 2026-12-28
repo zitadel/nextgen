@@ -1,0 +1,7 @@
+module ZitadelClient
+  module Auth
+    class SessionCookieAuthenticator < ApiKeyAuthenticator
+      def initialize: (String host, ?String? api_key, ?api_key_provider: (^() -> String)?, ?env: untyped) -> void
+    end
+  end
+end

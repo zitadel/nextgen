@@ -1,0 +1,21 @@
+use ZitadelClient::SecretString
+
+module ZitadelClient::Models
+  class BundleResourceError < Dry::Struct
+    ATTRIBUTE_MAP: Hash[Symbol, String]
+    JSON_KEY_MAP: Hash[String, Symbol]
+    OPENAPI_TYPES: Hash[Symbol, String]
+    OPENAPI_FORMATS: Hash[Symbol, String]
+    REQUIRED_NULLABLE: Hash[Symbol, bool]
+    PASSWORD_ATTRIBUTES: Hash[Symbol, bool]
+    def inspect: () -> String
+    def to_s: () -> String
+    def with: (**untyped) -> BundleResourceError
+    attr_reader code: String
+    attr_reader message: String
+    attr_reader details: Hash[String, untyped]?
+    attr_reader kind: String
+    attr_reader index: Integer
+    attr_reader handle: String?
+  end
+end

@@ -1,0 +1,19 @@
+module ZitadelClient
+  module Api
+    interface _OAuthSettingsApiInterface
+      def get_o_auth_settings: (String project_id, String oauth_settings_id, ?Options::GetOAuthSettingsOptions? options) -> Models::OauthSettingsRevisionResponse
+      def get_o_auth_settings_with_http_info: (String project_id, String oauth_settings_id, ?Options::GetOAuthSettingsOptions? options) -> ::ZitadelClient::ApiResult[Models::OauthSettingsRevisionResponse]
+      def get_o_auth_settings_with_streaming_response: (String project_id, String oauth_settings_id, ?Options::GetOAuthSettingsOptions? options) -> ::ZitadelClient::ByteStream
+      def get_o_auth_settings_as_request: (String project_id, String oauth_settings_id, ?Options::GetOAuthSettingsOptions? options) -> ::ZitadelClient::BuiltRequest
+    end
+    class OAuthSettingsApi < BaseApi
+      def initialize: (?::ZitadelClient::ApiClient? api_client, ?::ZitadelClient::Configuration config, ?::ZitadelClient::Auth::Authenticator? authenticator, ?Hash[String, ::ZitadelClient::Auth::Authenticator] scheme_authenticators) -> void
+      GET_O_AUTH_SETTINGS_METADATA: ::ZitadelClient::OperationMetadata
+      def get_o_auth_settings: (String project_id, String oauth_settings_id, ?Options::GetOAuthSettingsOptions? options) -> Models::OauthSettingsRevisionResponse
+      def get_o_auth_settings_with_http_info: (String project_id, String oauth_settings_id, ?Options::GetOAuthSettingsOptions? options) -> ::ZitadelClient::ApiResult[Models::OauthSettingsRevisionResponse]
+      def get_o_auth_settings_with_streaming_response: (String project_id, String oauth_settings_id, ?Options::GetOAuthSettingsOptions? options) -> ::ZitadelClient::ByteStream
+      def get_o_auth_settings_as_request: (String project_id, String oauth_settings_id, ?Options::GetOAuthSettingsOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def get_o_auth_settings_call_description: (String project_id, String oauth_settings_id, ?Options::GetOAuthSettingsOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+    end
+  end
+end

@@ -1,0 +1,25 @@
+use ZitadelClient::SecretString
+
+module ZitadelClient::Models
+  class AuthFactorPasskeyEnrollmentRefusedPayload < Dry::Struct
+    class ReasonEnum
+      NO_CHECK: String
+      NO_USER_VERIFIED_PASSKEY: String
+      EXTERNAL_SIGN_IN_NOT_RECENT: String
+      VALUES: Array[String]
+      def self.all_vars: () -> Array[String]
+      def self.validate!: (String?) -> String?
+    end
+    ATTRIBUTE_MAP: Hash[Symbol, String]
+    JSON_KEY_MAP: Hash[String, Symbol]
+    OPENAPI_TYPES: Hash[Symbol, String]
+    OPENAPI_FORMATS: Hash[Symbol, String]
+    REQUIRED_NULLABLE: Hash[Symbol, bool]
+    PASSWORD_ATTRIBUTES: Hash[Symbol, bool]
+    def inspect: () -> String
+    def to_s: () -> String
+    def with: (**untyped) -> AuthFactorPasskeyEnrollmentRefusedPayload
+    attr_reader auth_attempt_id: String
+    attr_reader reason: String
+  end
+end

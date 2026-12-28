@@ -1,0 +1,47 @@
+module ZitadelClient
+  module Api
+    interface _VariablesApiInterface
+      def delete_variable: (String project_id, String variable_name, ?Options::DeleteVariableOptions? options) -> void
+      def delete_variable_with_http_info: (String project_id, String variable_name, ?Options::DeleteVariableOptions? options) -> ::ZitadelClient::ApiResult[nil]
+      def delete_variable_as_request: (String project_id, String variable_name, ?Options::DeleteVariableOptions? options) -> ::ZitadelClient::BuiltRequest
+      def get_variable: (String project_id, String variable_name, ?Options::GetVariableOptions? options) -> Models::VariableByKind
+      def get_variable_with_http_info: (String project_id, String variable_name, ?Options::GetVariableOptions? options) -> ::ZitadelClient::ApiResult[Models::VariableByKind]
+      def get_variable_with_streaming_response: (String project_id, String variable_name, ?Options::GetVariableOptions? options) -> ::ZitadelClient::ByteStream
+      def get_variable_as_request: (String project_id, String variable_name, ?Options::GetVariableOptions? options) -> ::ZitadelClient::BuiltRequest
+      def list_variables: (String project_id, ?Options::ListVariablesOptions? options) -> Hash[String, Models::VariableByKind]
+      def list_variables_with_http_info: (String project_id, ?Options::ListVariablesOptions? options) -> ::ZitadelClient::ApiResult[Hash[String, Models::VariableByKind]]
+      def list_variables_with_streaming_response: (String project_id, ?Options::ListVariablesOptions? options) -> ::ZitadelClient::ByteStream
+      def list_variables_as_request: (String project_id, ?Options::ListVariablesOptions? options) -> ::ZitadelClient::BuiltRequest
+      def set_variables: (String project_id, Hash[String, Models::VariableInput] request_body_param, ?Options::SetVariablesOptions? options) -> Hash[String, Models::VariableByKind]
+      def set_variables_with_http_info: (String project_id, Hash[String, Models::VariableInput] request_body_param, ?Options::SetVariablesOptions? options) -> ::ZitadelClient::ApiResult[Hash[String, Models::VariableByKind]]
+      def set_variables_with_streaming_response: (String project_id, Hash[String, Models::VariableInput] request_body_param, ?Options::SetVariablesOptions? options) -> ::ZitadelClient::ByteStream
+      def set_variables_as_request: (String project_id, Hash[String, Models::VariableInput] request_body_param, ?Options::SetVariablesOptions? options) -> ::ZitadelClient::BuiltRequest
+    end
+    class VariablesApi < BaseApi
+      def initialize: (?::ZitadelClient::ApiClient? api_client, ?::ZitadelClient::Configuration config, ?::ZitadelClient::Auth::Authenticator? authenticator, ?Hash[String, ::ZitadelClient::Auth::Authenticator] scheme_authenticators) -> void
+      DELETE_VARIABLE_METADATA: ::ZitadelClient::OperationMetadata
+      def delete_variable: (String project_id, String variable_name, ?Options::DeleteVariableOptions? options) -> void
+      def delete_variable_with_http_info: (String project_id, String variable_name, ?Options::DeleteVariableOptions? options) -> ::ZitadelClient::ApiResult[nil]
+      def delete_variable_as_request: (String project_id, String variable_name, ?Options::DeleteVariableOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def delete_variable_call_description: (String project_id, String variable_name, ?Options::DeleteVariableOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      GET_VARIABLE_METADATA: ::ZitadelClient::OperationMetadata
+      def get_variable: (String project_id, String variable_name, ?Options::GetVariableOptions? options) -> Models::VariableByKind
+      def get_variable_with_http_info: (String project_id, String variable_name, ?Options::GetVariableOptions? options) -> ::ZitadelClient::ApiResult[Models::VariableByKind]
+      def get_variable_with_streaming_response: (String project_id, String variable_name, ?Options::GetVariableOptions? options) -> ::ZitadelClient::ByteStream
+      def get_variable_as_request: (String project_id, String variable_name, ?Options::GetVariableOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def get_variable_call_description: (String project_id, String variable_name, ?Options::GetVariableOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      LIST_VARIABLES_METADATA: ::ZitadelClient::OperationMetadata
+      def list_variables: (String project_id, ?Options::ListVariablesOptions? options) -> Hash[String, Models::VariableByKind]
+      def list_variables_with_http_info: (String project_id, ?Options::ListVariablesOptions? options) -> ::ZitadelClient::ApiResult[Hash[String, Models::VariableByKind]]
+      def list_variables_with_streaming_response: (String project_id, ?Options::ListVariablesOptions? options) -> ::ZitadelClient::ByteStream
+      def list_variables_as_request: (String project_id, ?Options::ListVariablesOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def list_variables_call_description: (String project_id, ?Options::ListVariablesOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      SET_VARIABLES_METADATA: ::ZitadelClient::OperationMetadata
+      def set_variables: (String project_id, Hash[String, Models::VariableInput] request_body_param, ?Options::SetVariablesOptions? options) -> Hash[String, Models::VariableByKind]
+      def set_variables_with_http_info: (String project_id, Hash[String, Models::VariableInput] request_body_param, ?Options::SetVariablesOptions? options) -> ::ZitadelClient::ApiResult[Hash[String, Models::VariableByKind]]
+      def set_variables_with_streaming_response: (String project_id, Hash[String, Models::VariableInput] request_body_param, ?Options::SetVariablesOptions? options) -> ::ZitadelClient::ByteStream
+      def set_variables_as_request: (String project_id, Hash[String, Models::VariableInput] request_body_param, ?Options::SetVariablesOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def set_variables_call_description: (String project_id, Hash[String, Models::VariableInput] request_body_param, ?Options::SetVariablesOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+    end
+  end
+end

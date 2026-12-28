@@ -1,0 +1,29 @@
+use ZitadelClient::SecretString
+
+module ZitadelClient::Models
+  module InlineObject131
+    def self.openapi_one_of: () -> Array[Symbol]
+    def self.serialize_oneof: (untyped) -> untyped
+    def self.as_evt_invalid: (untyped) -> EvtInvalid?
+    def self.evt_invalid_variant?: (untyped) -> bool
+    def self.from_evt_invalid: (EvtInvalid) -> EvtInvalid
+    def self.as_rel_invalid: (untyped) -> RelInvalid?
+    def self.rel_invalid_variant?: (untyped) -> bool
+    def self.from_rel_invalid: (RelInvalid) -> RelInvalid
+    def self.as_rel_revision_not_found: (untyped) -> RelRevisionNotFound?
+    def self.rel_revision_not_found_variant?: (untyped) -> bool
+    def self.from_rel_revision_not_found: (RelRevisionNotFound) -> RelRevisionNotFound
+    def self.as_rel_revision_unpinnable: (untyped) -> RelRevisionUnpinnable?
+    def self.rel_revision_unpinnable_variant?: (untyped) -> bool
+    def self.from_rel_revision_unpinnable: (RelRevisionUnpinnable) -> RelRevisionUnpinnable
+    def self.as_rel_unresolved_reference: (untyped) -> RelUnresolvedReference?
+    def self.rel_unresolved_reference_variant?: (untyped) -> bool
+    def self.from_rel_unresolved_reference: (RelUnresolvedReference) -> RelUnresolvedReference
+    def self.as_req_invalid: (untyped) -> ReqInvalid?
+    def self.req_invalid_variant?: (untyped) -> bool
+    def self.from_req_invalid: (ReqInvalid) -> ReqInvalid
+    def self.openapi_discriminator_name: () -> Symbol
+    def self.openapi_discriminator_mapping: () -> Hash[String, Symbol]
+    def self.build: (untyped) -> untyped
+  end
+end

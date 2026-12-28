@@ -1,0 +1,37 @@
+use ZitadelClient::SecretString
+
+module ZitadelClient::Models
+  class FlowDefinitionStep < Dry::Struct
+    class OnSuccessEnum
+      CREATE_USER: String
+      CREATE_USER_WITH_SSO: String
+      VALUES: Array[String]
+      def self.all_vars: () -> Array[String]
+      def self.validate!: (String?) -> String?
+    end
+    class CompleteEnum
+      REDIRECT: String
+      SHOW: String
+      VALUES: Array[String]
+      def self.all_vars: () -> Array[String]
+      def self.validate!: (String?) -> String?
+    end
+    ATTRIBUTE_MAP: Hash[Symbol, String]
+    JSON_KEY_MAP: Hash[String, Symbol]
+    OPENAPI_TYPES: Hash[Symbol, String]
+    OPENAPI_FORMATS: Hash[Symbol, String]
+    REQUIRED_NULLABLE: Hash[Symbol, bool]
+    PASSWORD_ATTRIBUTES: Hash[Symbol, bool]
+    def inspect: () -> String
+    def to_s: () -> String
+    def with: (**untyped) -> FlowDefinitionStep
+    attr_reader name: String
+    attr_reader fields: Set[String]?
+    attr_reader actions: Array[StepAction]?
+    attr_reader gates: Hash[String, Gate]?
+    attr_reader sso_providers: Set[String]?
+    attr_reader on_success: String?
+    attr_reader complete: String?
+    attr_reader transitions: Hash[String, FlowDefinitionStepTransitionsValue]?
+  end
+end

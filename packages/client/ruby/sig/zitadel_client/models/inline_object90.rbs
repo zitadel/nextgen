@@ -1,0 +1,17 @@
+use ZitadelClient::SecretString
+
+module ZitadelClient::Models
+  module InlineObject90
+    def self.openapi_one_of: () -> Array[Symbol]
+    def self.serialize_oneof: (untyped) -> untyped
+    def self.as_dep_not_found: (untyped) -> DepNotFound?
+    def self.dep_not_found_variant?: (untyped) -> bool
+    def self.from_dep_not_found: (DepNotFound) -> DepNotFound
+    def self.as_env_project_not_found: (untyped) -> EnvProjectNotFound?
+    def self.env_project_not_found_variant?: (untyped) -> bool
+    def self.from_env_project_not_found: (EnvProjectNotFound) -> EnvProjectNotFound
+    def self.openapi_discriminator_name: () -> Symbol
+    def self.openapi_discriminator_mapping: () -> Hash[String, Symbol]
+    def self.build: (untyped) -> untyped
+  end
+end

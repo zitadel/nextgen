@@ -1,0 +1,18 @@
+use ZitadelClient::SecretString
+
+module ZitadelClient::Models
+  class DelegationFilterField
+    USER_ID: String
+    CLIENT_ID: String
+    CONNECTION_ID: String
+    RESOURCE: String
+    TYPE: String
+    ISSUER: String
+    ACTIVE: String
+    CREATED_AT: String
+    EXPIRES_AT: String
+    VALUES: Array[String]
+    def self.all_vars: () -> Array[String]
+    def self.validate!: (String?) -> String?
+  end
+end

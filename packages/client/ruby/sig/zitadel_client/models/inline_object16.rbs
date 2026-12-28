@@ -1,0 +1,29 @@
+use ZitadelClient::SecretString
+
+module ZitadelClient::Models
+  module InlineObject16
+    def self.openapi_one_of: () -> Array[Symbol]
+    def self.serialize_oneof: (untyped) -> untyped
+    def self.as_evt_invalid: (untyped) -> EvtInvalid?
+    def self.evt_invalid_variant?: (untyped) -> bool
+    def self.from_evt_invalid: (EvtInvalid) -> EvtInvalid
+    def self.as_req_invalid: (untyped) -> ReqInvalid?
+    def self.req_invalid_variant?: (untyped) -> bool
+    def self.from_req_invalid: (ReqInvalid) -> ReqInvalid
+    def self.as_user_invalid: (untyped) -> UserInvalid?
+    def self.user_invalid_variant?: (untyped) -> bool
+    def self.from_user_invalid: (UserInvalid) -> UserInvalid
+    def self.as_user_password_empty: (untyped) -> UserPasswordEmpty?
+    def self.user_password_empty_variant?: (untyped) -> bool
+    def self.from_user_password_empty: (UserPasswordEmpty) -> UserPasswordEmpty
+    def self.as_user_password_policy_violation: (untyped) -> UserPasswordPolicyViolation?
+    def self.user_password_policy_violation_variant?: (untyped) -> bool
+    def self.from_user_password_policy_violation: (UserPasswordPolicyViolation) -> UserPasswordPolicyViolation
+    def self.as_user_password_too_long: (untyped) -> UserPasswordTooLong?
+    def self.user_password_too_long_variant?: (untyped) -> bool
+    def self.from_user_password_too_long: (UserPasswordTooLong) -> UserPasswordTooLong
+    def self.openapi_discriminator_name: () -> Symbol
+    def self.openapi_discriminator_mapping: () -> Hash[String, Symbol]
+    def self.build: (untyped) -> untyped
+  end
+end

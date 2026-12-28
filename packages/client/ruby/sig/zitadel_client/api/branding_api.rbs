@@ -1,0 +1,41 @@
+module ZitadelClient
+  module Api
+    interface _BrandingApiInterface
+      def get_branding: (String project_id, String branding_id, ?Options::GetBrandingOptions? options) -> Models::BrandingRevisionResponse
+      def get_branding_with_http_info: (String project_id, String branding_id, ?Options::GetBrandingOptions? options) -> ::ZitadelClient::ApiResult[Models::BrandingRevisionResponse]
+      def get_branding_with_streaming_response: (String project_id, String branding_id, ?Options::GetBrandingOptions? options) -> ::ZitadelClient::ByteStream
+      def get_branding_as_request: (String project_id, String branding_id, ?Options::GetBrandingOptions? options) -> ::ZitadelClient::BuiltRequest
+      def list_branding: (String project_id, ?Options::ListBrandingOptions? options) -> Models::ListBrandingResponse
+      def list_branding_with_http_info: (String project_id, ?Options::ListBrandingOptions? options) -> ::ZitadelClient::ApiResult[Models::ListBrandingResponse]
+      def list_branding_with_streaming_response: (String project_id, ?Options::ListBrandingOptions? options) -> ::ZitadelClient::ByteStream
+      def list_branding_as_request: (String project_id, ?Options::ListBrandingOptions? options) -> ::ZitadelClient::BuiltRequest
+      def list_branding_pages: (String project_id, ?Options::ListBrandingOptions? options) -> ::ZitadelClient::Paginator[Models::BrandingRevisionSummary, String]
+      def publish_branding: (String project_id, Models::Branding branding, ?Options::PublishBrandingOptions? options) -> Models::BrandingRevisionResponse
+      def publish_branding_with_http_info: (String project_id, Models::Branding branding, ?Options::PublishBrandingOptions? options) -> ::ZitadelClient::ApiResult[Models::BrandingRevisionResponse]
+      def publish_branding_with_streaming_response: (String project_id, Models::Branding branding, ?Options::PublishBrandingOptions? options) -> ::ZitadelClient::ByteStream
+      def publish_branding_as_request: (String project_id, Models::Branding branding, ?Options::PublishBrandingOptions? options) -> ::ZitadelClient::BuiltRequest
+    end
+    class BrandingApi < BaseApi
+      def initialize: (?::ZitadelClient::ApiClient? api_client, ?::ZitadelClient::Configuration config, ?::ZitadelClient::Auth::Authenticator? authenticator, ?Hash[String, ::ZitadelClient::Auth::Authenticator] scheme_authenticators) -> void
+      GET_BRANDING_METADATA: ::ZitadelClient::OperationMetadata
+      def get_branding: (String project_id, String branding_id, ?Options::GetBrandingOptions? options) -> Models::BrandingRevisionResponse
+      def get_branding_with_http_info: (String project_id, String branding_id, ?Options::GetBrandingOptions? options) -> ::ZitadelClient::ApiResult[Models::BrandingRevisionResponse]
+      def get_branding_with_streaming_response: (String project_id, String branding_id, ?Options::GetBrandingOptions? options) -> ::ZitadelClient::ByteStream
+      def get_branding_as_request: (String project_id, String branding_id, ?Options::GetBrandingOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def get_branding_call_description: (String project_id, String branding_id, ?Options::GetBrandingOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      LIST_BRANDING_METADATA: ::ZitadelClient::OperationMetadata
+      def list_branding: (String project_id, ?Options::ListBrandingOptions? options) -> Models::ListBrandingResponse
+      def list_branding_with_http_info: (String project_id, ?Options::ListBrandingOptions? options) -> ::ZitadelClient::ApiResult[Models::ListBrandingResponse]
+      def list_branding_with_streaming_response: (String project_id, ?Options::ListBrandingOptions? options) -> ::ZitadelClient::ByteStream
+      def list_branding_as_request: (String project_id, ?Options::ListBrandingOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def list_branding_call_description: (String project_id, ?Options::ListBrandingOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      def list_branding_pages: (String project_id, ?Options::ListBrandingOptions? options) -> ::ZitadelClient::Paginator[Models::BrandingRevisionSummary, String]
+      PUBLISH_BRANDING_METADATA: ::ZitadelClient::OperationMetadata
+      def publish_branding: (String project_id, Models::Branding branding, ?Options::PublishBrandingOptions? options) -> Models::BrandingRevisionResponse
+      def publish_branding_with_http_info: (String project_id, Models::Branding branding, ?Options::PublishBrandingOptions? options) -> ::ZitadelClient::ApiResult[Models::BrandingRevisionResponse]
+      def publish_branding_with_streaming_response: (String project_id, Models::Branding branding, ?Options::PublishBrandingOptions? options) -> ::ZitadelClient::ByteStream
+      def publish_branding_as_request: (String project_id, Models::Branding branding, ?Options::PublishBrandingOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def publish_branding_call_description: (String project_id, Models::Branding branding, ?Options::PublishBrandingOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+    end
+  end
+end

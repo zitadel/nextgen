@@ -1,0 +1,112 @@
+[package]
+name = "zitadel-client"
+version = "0.0.1"
+edition = "2021"
+rust-version = "1.89"
+license = "MIT"
+description = "This is the next generation of the Zitadel identity platform."
+
+# Lint configuration for the generated crate.
+#
+# This is the single, documented home for lint exclusions. No generated source
+# file carries `#![allow(...)]` or `#[allow(...)]`: a lint that machine-
+# generated code cannot satisfy is named here, once, with the reason it cannot.
+# Everything else stays at its default level and `cargo clippy -- -D warnings`
+# enforces it.
+[lints.rust]
+# The SDK has no use for `unsafe`: its shared state sits behind `Arc`, `Mutex`
+# and `RwLock`, so `Send` and `Sync` follow from the field types. Forbidding it
+# keeps a hand-written `unsafe impl Send` from masking a field that is not.
+unsafe_code = "forbid"
+# A schema may mark models, fields and operations deprecated, and the generated
+# constructors, accessors and tests must still set and read them.
+deprecated = "allow"
+# The request builders declare their locals (`path`, `query_params`,
+# `header_params`, `cookie_parts`, `form_pairs`) up front and mutate them only
+# in the branches the operation's parameters emit, so `mut` is unused for an
+# operation that declares none of them.
+unused_mut = "allow"
+# `object_serializer` and `value_serializer` are crate-private and expose a
+# complete parameter-encoding helper set (`to_query_value`, `to_header_value`,
+# `to_cookie_value`, `to_form_value`, `serialize_value`, ...). A given document
+# exercises only the subset its parameter styles require.
+dead_code = "allow"
+
+[lints.clippy]
+# Operation signatures take one argument per parameter the OpenAPI document
+# declares, and their result types are the document's response types.
+too_many_arguments = "allow"
+type_complexity = "allow"
+# Enum variants are emitted verbatim from the document's enum strings
+# (`US`, `EU`, `SANDBOX`), which callers match against.
+upper_case_acronyms = "allow"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_repr = "0.1"
+# `raw_value` lets a `format: decimal` number be read from, and written as, its
+# exact source text instead of passing through an `f64`.
+serde_json = { version = "1", features = ["unbounded_depth", "preserve_order", "raw_value"] }
+reqwest = { version = "0.13", default-features = false, features = ["json", "multipart", "stream", "charset"] }
+tokio = { version = "1", features = ["macros", "time", "sync", "io-util"] }
+# CancellationToken: the per-call and client-level cancellation (D202).
+tokio-util = { version = "0.7", default-features = false }
+bytes = "1"
+futures-core = "0.3"
+futures-util = "0.3"
+base64 = "0.22"
+sha2 = "0.10"
+uuid = { version = "1", features = ["serde", "v4"] }
+chrono = { version = "0.4", features = ["serde"] }
+rust_decimal = { version = "1", default-features = false, features = ["std", "serde"] }
+regex = "1"
+urlencoding = "2"
+encoding_rs = "0.8"
+# Gzip in pure Rust (its default miniz_oxide backend): the request bodies on every
+# target, and the responses of a native build.
+flate2 = "1"
+
+# The transport differs by target (`src/platform_native.rs` and `src/platform_wasm.rs`).
+# A native build runs reqwest on hyper and Tokio's multi-threaded runtime with
+# rustls, decodes gzip, deflate, brotli and zstd itself, and reads files.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+reqwest = { version = "0.13", default-features = false, features = ["http2", "rustls"] }
+tokio = { version = "1", features = ["rt-multi-thread", "fs"] }
+brotli = "7"
+zstd = "0.13"
+
+# A browser build runs reqwest on `fetch`, which owns TLS, proxies, redirects and
+# content decoding. `send_wrapper` marks its single-threaded futures `Send`, and
+# `uuid/js` takes random bytes from the browser.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+tokio = { version = "1", features = ["rt"] }
+uuid = { version = "1", features = ["js"] }
+send_wrapper = { version = "0.6", features = ["futures"] }
+
+# The crate of a large document holds thousands of models. Incremental data and full debug
+# information multiply the memory the compiler needs for it, so the SDK's own dev build keeps neither.
+# A crate that depends on this one uses its own profile, so nothing changes for its users.
+[profile.dev]
+incremental = false
+debug = "line-tables-only"
+
+[features]
+default = []
+log = ["dep:log"]
+opentelemetry = ["dep:opentelemetry"]
+
+[dependencies.log]
+version = "0.4.21"
+optional = true
+features = ["kv"]
+
+[dependencies.opentelemetry]
+version = "0.32"
+optional = true
+features = ["trace", "metrics"]
+
+[dev-dependencies]
+# The in-crate trace-context tests install the OpenTelemetry SDK with an
+# in-memory exporter and a current span. They are compiled with the
+# `opentelemetry` feature, so run the tests with `--all-features`.
+opentelemetry_sdk = { version = "0.32", features = ["testing"] }

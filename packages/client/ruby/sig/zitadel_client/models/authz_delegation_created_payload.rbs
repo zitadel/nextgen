@@ -1,0 +1,29 @@
+use ZitadelClient::SecretString
+
+module ZitadelClient::Models
+  class AuthzDelegationCreatedPayload < Dry::Struct
+    class TypeEnum
+      ID_JAG: String
+      VALUES: Array[String]
+      def self.all_vars: () -> Array[String]
+      def self.validate!: (String?) -> String?
+    end
+    ATTRIBUTE_MAP: Hash[Symbol, String]
+    JSON_KEY_MAP: Hash[String, Symbol]
+    OPENAPI_TYPES: Hash[Symbol, String]
+    OPENAPI_FORMATS: Hash[Symbol, String]
+    REQUIRED_NULLABLE: Hash[Symbol, bool]
+    PASSWORD_ATTRIBUTES: Hash[Symbol, bool]
+    def inspect: () -> String
+    def to_s: () -> String
+    def with: (**untyped) -> AuthzDelegationCreatedPayload
+    attr_reader type: String
+    attr_reader client_id: String
+    attr_reader grantor: String
+    attr_reader resource: String
+    attr_reader scopes: Array[String]
+    attr_reader issuer: String
+    attr_reader connection_id: String
+    attr_reader expires_at: Time
+  end
+end

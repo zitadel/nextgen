@@ -1,0 +1,16 @@
+use ZitadelClient::SecretString
+
+module ZitadelClient::Models
+  class ReleasePointerKind
+    SCHEMA: String
+    FLOW_DEFINITION: String
+    BRANDING: String
+    IDP: String
+    POLICY: String
+    OAUTH: String
+    APPLICATION: String
+    VALUES: Array[String]
+    def self.all_vars: () -> Array[String]
+    def self.validate!: (String?) -> String?
+  end
+end

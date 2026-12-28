@@ -1,0 +1,17 @@
+use ZitadelClient::SecretString
+
+module ZitadelClient::Models
+  module InlineObject101
+    def self.openapi_one_of: () -> Array[Symbol]
+    def self.serialize_oneof: (untyped) -> untyped
+    def self.as_flowdef_not_found: (untyped) -> FlowdefNotFound?
+    def self.flowdef_not_found_variant?: (untyped) -> bool
+    def self.from_flowdef_not_found: (FlowdefNotFound) -> FlowdefNotFound
+    def self.as_sch_not_found: (untyped) -> SchNotFound?
+    def self.sch_not_found_variant?: (untyped) -> bool
+    def self.from_sch_not_found: (SchNotFound) -> SchNotFound
+    def self.openapi_discriminator_name: () -> Symbol
+    def self.openapi_discriminator_mapping: () -> Hash[String, Symbol]
+    def self.build: (untyped) -> untyped
+  end
+end

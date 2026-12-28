@@ -1,0 +1,29 @@
+use ZitadelClient::SecretString
+
+module ZitadelClient::Models
+  class SignInResponse < Dry::Struct
+    class StateEnum
+      IN_PROGRESS: String
+      DONE: String
+      VALUES: Array[String]
+      def self.all_vars: () -> Array[String]
+      def self.validate!: (String?) -> String?
+    end
+    ATTRIBUTE_MAP: Hash[Symbol, String]
+    JSON_KEY_MAP: Hash[String, Symbol]
+    OPENAPI_TYPES: Hash[Symbol, String]
+    OPENAPI_FORMATS: Hash[Symbol, String]
+    REQUIRED_NULLABLE: Hash[Symbol, bool]
+    PASSWORD_ATTRIBUTES: Hash[Symbol, bool]
+    def inspect: () -> String
+    def to_s: () -> String
+    def with: (**untyped) -> SignInResponse
+    attr_reader attempt_id: String
+    attr_reader state: String
+    attr_reader actions: Array[SignInAction]
+    attr_reader captcha: SignUpCaptcha?
+    attr_reader session: SessionResponse?
+    attr_reader session_token: String?
+    attr_reader expires_at: Time
+  end
+end

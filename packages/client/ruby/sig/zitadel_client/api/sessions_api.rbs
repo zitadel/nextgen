@@ -1,0 +1,85 @@
+module ZitadelClient
+  module Api
+    interface _SessionsApiInterface
+      def create_session: (String project_id, Models::CreateSessionRequest create_session_request, ?Options::CreateSessionOptions? options) -> Models::SessionWithTokenResponse
+      def create_session_with_http_info: (String project_id, Models::CreateSessionRequest create_session_request, ?Options::CreateSessionOptions? options) -> ::ZitadelClient::ApiResult[Models::SessionWithTokenResponse]
+      def create_session_with_streaming_response: (String project_id, Models::CreateSessionRequest create_session_request, ?Options::CreateSessionOptions? options) -> ::ZitadelClient::ByteStream
+      def create_session_as_request: (String project_id, Models::CreateSessionRequest create_session_request, ?Options::CreateSessionOptions? options) -> ::ZitadelClient::BuiltRequest
+      def exchange_handoff: (String project_id, Models::ExchangeRequest exchange_request, ?Options::ExchangeHandoffOptions? options) -> Models::SessionWithTokenResponse
+      def exchange_handoff_with_http_info: (String project_id, Models::ExchangeRequest exchange_request, ?Options::ExchangeHandoffOptions? options) -> ::ZitadelClient::ApiResult[Models::SessionWithTokenResponse]
+      def exchange_handoff_with_streaming_response: (String project_id, Models::ExchangeRequest exchange_request, ?Options::ExchangeHandoffOptions? options) -> ::ZitadelClient::ByteStream
+      def exchange_handoff_as_request: (String project_id, Models::ExchangeRequest exchange_request, ?Options::ExchangeHandoffOptions? options) -> ::ZitadelClient::BuiltRequest
+      def get_my_session: (String project_id, ?Options::GetMySessionOptions? options) -> Models::SessionResponse
+      def get_my_session_with_http_info: (String project_id, ?Options::GetMySessionOptions? options) -> ::ZitadelClient::ApiResult[Models::SessionResponse]
+      def get_my_session_with_streaming_response: (String project_id, ?Options::GetMySessionOptions? options) -> ::ZitadelClient::ByteStream
+      def get_my_session_as_request: (String project_id, ?Options::GetMySessionOptions? options) -> ::ZitadelClient::BuiltRequest
+      def get_my_session_csrf_token: (String project_id, ?Options::GetMySessionCsrfTokenOptions? options) -> Models::CsrfTokenResponse
+      def get_my_session_csrf_token_with_http_info: (String project_id, ?Options::GetMySessionCsrfTokenOptions? options) -> ::ZitadelClient::ApiResult[Models::CsrfTokenResponse]
+      def get_my_session_csrf_token_with_streaming_response: (String project_id, ?Options::GetMySessionCsrfTokenOptions? options) -> ::ZitadelClient::ByteStream
+      def get_my_session_csrf_token_as_request: (String project_id, ?Options::GetMySessionCsrfTokenOptions? options) -> ::ZitadelClient::BuiltRequest
+      def get_session: (String project_id, String session_id, ?Options::GetSessionOptions? options) -> Models::SessionResponse
+      def get_session_with_http_info: (String project_id, String session_id, ?Options::GetSessionOptions? options) -> ::ZitadelClient::ApiResult[Models::SessionResponse]
+      def get_session_with_streaming_response: (String project_id, String session_id, ?Options::GetSessionOptions? options) -> ::ZitadelClient::ByteStream
+      def get_session_as_request: (String project_id, String session_id, ?Options::GetSessionOptions? options) -> ::ZitadelClient::BuiltRequest
+      def query_sessions: (String project_id, Models::QuerySessionsRequest query_sessions_request, ?Options::QuerySessionsOptions? options) -> Models::QuerySessionsResponse
+      def query_sessions_with_http_info: (String project_id, Models::QuerySessionsRequest query_sessions_request, ?Options::QuerySessionsOptions? options) -> ::ZitadelClient::ApiResult[Models::QuerySessionsResponse]
+      def query_sessions_with_streaming_response: (String project_id, Models::QuerySessionsRequest query_sessions_request, ?Options::QuerySessionsOptions? options) -> ::ZitadelClient::ByteStream
+      def query_sessions_as_request: (String project_id, Models::QuerySessionsRequest query_sessions_request, ?Options::QuerySessionsOptions? options) -> ::ZitadelClient::BuiltRequest
+      def revoke_my_session: (String project_id, ?Options::RevokeMySessionOptions? options) -> void
+      def revoke_my_session_with_http_info: (String project_id, ?Options::RevokeMySessionOptions? options) -> ::ZitadelClient::ApiResult[nil]
+      def revoke_my_session_as_request: (String project_id, ?Options::RevokeMySessionOptions? options) -> ::ZitadelClient::BuiltRequest
+      def revoke_session: (String project_id, String session_id, ?Options::RevokeSessionOptions? options) -> void
+      def revoke_session_with_http_info: (String project_id, String session_id, ?Options::RevokeSessionOptions? options) -> ::ZitadelClient::ApiResult[nil]
+      def revoke_session_as_request: (String project_id, String session_id, ?Options::RevokeSessionOptions? options) -> ::ZitadelClient::BuiltRequest
+    end
+    class SessionsApi < BaseApi
+      def initialize: (?::ZitadelClient::ApiClient? api_client, ?::ZitadelClient::Configuration config, ?::ZitadelClient::Auth::Authenticator? authenticator, ?Hash[String, ::ZitadelClient::Auth::Authenticator] scheme_authenticators) -> void
+      CREATE_SESSION_METADATA: ::ZitadelClient::OperationMetadata
+      def create_session: (String project_id, Models::CreateSessionRequest create_session_request, ?Options::CreateSessionOptions? options) -> Models::SessionWithTokenResponse
+      def create_session_with_http_info: (String project_id, Models::CreateSessionRequest create_session_request, ?Options::CreateSessionOptions? options) -> ::ZitadelClient::ApiResult[Models::SessionWithTokenResponse]
+      def create_session_with_streaming_response: (String project_id, Models::CreateSessionRequest create_session_request, ?Options::CreateSessionOptions? options) -> ::ZitadelClient::ByteStream
+      def create_session_as_request: (String project_id, Models::CreateSessionRequest create_session_request, ?Options::CreateSessionOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def create_session_call_description: (String project_id, Models::CreateSessionRequest create_session_request, ?Options::CreateSessionOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      EXCHANGE_HANDOFF_METADATA: ::ZitadelClient::OperationMetadata
+      def exchange_handoff: (String project_id, Models::ExchangeRequest exchange_request, ?Options::ExchangeHandoffOptions? options) -> Models::SessionWithTokenResponse
+      def exchange_handoff_with_http_info: (String project_id, Models::ExchangeRequest exchange_request, ?Options::ExchangeHandoffOptions? options) -> ::ZitadelClient::ApiResult[Models::SessionWithTokenResponse]
+      def exchange_handoff_with_streaming_response: (String project_id, Models::ExchangeRequest exchange_request, ?Options::ExchangeHandoffOptions? options) -> ::ZitadelClient::ByteStream
+      def exchange_handoff_as_request: (String project_id, Models::ExchangeRequest exchange_request, ?Options::ExchangeHandoffOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def exchange_handoff_call_description: (String project_id, Models::ExchangeRequest exchange_request, ?Options::ExchangeHandoffOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      GET_MY_SESSION_METADATA: ::ZitadelClient::OperationMetadata
+      def get_my_session: (String project_id, ?Options::GetMySessionOptions? options) -> Models::SessionResponse
+      def get_my_session_with_http_info: (String project_id, ?Options::GetMySessionOptions? options) -> ::ZitadelClient::ApiResult[Models::SessionResponse]
+      def get_my_session_with_streaming_response: (String project_id, ?Options::GetMySessionOptions? options) -> ::ZitadelClient::ByteStream
+      def get_my_session_as_request: (String project_id, ?Options::GetMySessionOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def get_my_session_call_description: (String project_id, ?Options::GetMySessionOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      GET_MY_SESSION_CSRF_TOKEN_METADATA: ::ZitadelClient::OperationMetadata
+      def get_my_session_csrf_token: (String project_id, ?Options::GetMySessionCsrfTokenOptions? options) -> Models::CsrfTokenResponse
+      def get_my_session_csrf_token_with_http_info: (String project_id, ?Options::GetMySessionCsrfTokenOptions? options) -> ::ZitadelClient::ApiResult[Models::CsrfTokenResponse]
+      def get_my_session_csrf_token_with_streaming_response: (String project_id, ?Options::GetMySessionCsrfTokenOptions? options) -> ::ZitadelClient::ByteStream
+      def get_my_session_csrf_token_as_request: (String project_id, ?Options::GetMySessionCsrfTokenOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def get_my_session_csrf_token_call_description: (String project_id, ?Options::GetMySessionCsrfTokenOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      GET_SESSION_METADATA: ::ZitadelClient::OperationMetadata
+      def get_session: (String project_id, String session_id, ?Options::GetSessionOptions? options) -> Models::SessionResponse
+      def get_session_with_http_info: (String project_id, String session_id, ?Options::GetSessionOptions? options) -> ::ZitadelClient::ApiResult[Models::SessionResponse]
+      def get_session_with_streaming_response: (String project_id, String session_id, ?Options::GetSessionOptions? options) -> ::ZitadelClient::ByteStream
+      def get_session_as_request: (String project_id, String session_id, ?Options::GetSessionOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def get_session_call_description: (String project_id, String session_id, ?Options::GetSessionOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      QUERY_SESSIONS_METADATA: ::ZitadelClient::OperationMetadata
+      def query_sessions: (String project_id, Models::QuerySessionsRequest query_sessions_request, ?Options::QuerySessionsOptions? options) -> Models::QuerySessionsResponse
+      def query_sessions_with_http_info: (String project_id, Models::QuerySessionsRequest query_sessions_request, ?Options::QuerySessionsOptions? options) -> ::ZitadelClient::ApiResult[Models::QuerySessionsResponse]
+      def query_sessions_with_streaming_response: (String project_id, Models::QuerySessionsRequest query_sessions_request, ?Options::QuerySessionsOptions? options) -> ::ZitadelClient::ByteStream
+      def query_sessions_as_request: (String project_id, Models::QuerySessionsRequest query_sessions_request, ?Options::QuerySessionsOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def query_sessions_call_description: (String project_id, Models::QuerySessionsRequest query_sessions_request, ?Options::QuerySessionsOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      REVOKE_MY_SESSION_METADATA: ::ZitadelClient::OperationMetadata
+      def revoke_my_session: (String project_id, ?Options::RevokeMySessionOptions? options) -> void
+      def revoke_my_session_with_http_info: (String project_id, ?Options::RevokeMySessionOptions? options) -> ::ZitadelClient::ApiResult[nil]
+      def revoke_my_session_as_request: (String project_id, ?Options::RevokeMySessionOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def revoke_my_session_call_description: (String project_id, ?Options::RevokeMySessionOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+      REVOKE_SESSION_METADATA: ::ZitadelClient::OperationMetadata
+      def revoke_session: (String project_id, String session_id, ?Options::RevokeSessionOptions? options) -> void
+      def revoke_session_with_http_info: (String project_id, String session_id, ?Options::RevokeSessionOptions? options) -> ::ZitadelClient::ApiResult[nil]
+      def revoke_session_as_request: (String project_id, String session_id, ?Options::RevokeSessionOptions? options) -> ::ZitadelClient::BuiltRequest
+      private def revoke_session_call_description: (String project_id, String session_id, ?Options::RevokeSessionOptions? options) -> ::ZitadelClient::Api::BaseApi::CallDescription
+    end
+  end
+end

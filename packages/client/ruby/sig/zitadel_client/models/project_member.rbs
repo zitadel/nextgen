@@ -1,0 +1,26 @@
+use ZitadelClient::SecretString
+
+module ZitadelClient::Models
+  class ProjectMember < Dry::Struct
+    class RoleEnum
+      VIEWER: String
+      EDITOR: String
+      ADMIN: String
+      VALUES: Array[String]
+      def self.all_vars: () -> Array[String]
+      def self.validate!: (String?) -> String?
+    end
+    ATTRIBUTE_MAP: Hash[Symbol, String]
+    JSON_KEY_MAP: Hash[String, Symbol]
+    OPENAPI_TYPES: Hash[Symbol, String]
+    OPENAPI_FORMATS: Hash[Symbol, String]
+    REQUIRED_NULLABLE: Hash[Symbol, bool]
+    PASSWORD_ATTRIBUTES: Hash[Symbol, bool]
+    def inspect: () -> String
+    def to_s: () -> String
+    def with: (**untyped) -> ProjectMember
+    attr_reader user: UserRef
+    attr_reader role: String
+    attr_reader sources: Array[ProjectMemberSource]
+  end
+end

@@ -1,0 +1,20 @@
+use ZitadelClient::SecretString
+
+module ZitadelClient::Models
+  class AuthMethods < Dry::Struct
+    ATTRIBUTE_MAP: Hash[Symbol, String]
+    JSON_KEY_MAP: Hash[String, Symbol]
+    OPENAPI_TYPES: Hash[Symbol, String]
+    OPENAPI_FORMATS: Hash[Symbol, String]
+    REQUIRED_NULLABLE: Hash[Symbol, bool]
+    PASSWORD_ATTRIBUTES: Hash[Symbol, bool]
+    def inspect: () -> String
+    def to_s: () -> String
+    def with: (**untyped) -> AuthMethods
+    attr_reader password: AuthMethod?
+    attr_reader passkey: AuthMethod?
+    attr_reader magic_link: AuthMethod?
+    attr_reader sso: SsoAuthMethod?
+    attr_reader otp: AuthMethod?
+  end
+end

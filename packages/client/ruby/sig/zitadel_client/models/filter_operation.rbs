@@ -1,0 +1,18 @@
+use ZitadelClient::SecretString
+
+module ZitadelClient::Models
+  class FilterOperation
+    EQUALS: String
+    NOT_EQUALS: String
+    CONTAINS: String
+    NOT_CONTAINS: String
+    STARTS_WITH: String
+    LESS_THAN: String
+    LESS_THAN_OR_EQUAL: String
+    GREATER_THAN: String
+    GREATER_THAN_OR_EQUAL: String
+    VALUES: Array[String]
+    def self.all_vars: () -> Array[String]
+    def self.validate!: (String?) -> String?
+  end
+end
