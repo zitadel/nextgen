@@ -314,25 +314,35 @@ func (t *ZitadelTokenClient) Send(ctx context.Context, g ZitadelGrant) (set Zita
 	if answer.IDToken != "" {
 		set.IDToken, _ = credential.NewIDToken(answer.IDToken)
 	}
-	if answer.ExpiresIn > 0 {
-		set.ExpiresAt = t.services.Clock().Add(time.Duration(answer.ExpiresIn) * time.Second)
+	if answer.ExpiresIn.named {
+		set.ExpiresAt = t.services.Clock().Add(time.Duration(answer.ExpiresIn.seconds * float64(time.Second)))
 	}
 	set.Scopes = ids.From[identifier.ZitadelScope](strings.Fields(answer.Scope))
 	return set, nil
 }
 
 // lifetime is the "expires_in" of an answer in seconds. Some servers send it as
-// a string. Any other value names no lifetime, and is zero.
-type lifetime float64
+// a string. A value that is no number names no lifetime.
+type lifetime struct {
+	seconds float64
+	named   bool
+}
 
-// UnmarshalJSON reads a number or a string that holds one.
+// UnmarshalJSON reads the value as the number that JavaScript makes of it.
 func (l *lifetime) UnmarshalJSON(data []byte) error {
 	text := string(data)
-	if quoted := ""; json.Unmarshal(data, &quoted) == nil {
-		text = strings.TrimSpace(quoted)
+	switch quoted := ""; {
+	case text == "null" || text == "false":
+		text = "0"
+	case text == "true":
+		text = "1"
+	case json.Unmarshal(data, &quoted) == nil:
+		if text = strings.TrimSpace(quoted); text == "" {
+			text = "0"
+		}
 	}
 	if seconds, err := strconv.ParseFloat(text, 64); err == nil && !math.IsNaN(seconds) && !math.IsInf(seconds, 0) {
-		*l = lifetime(seconds)
+		*l = lifetime{seconds: seconds, named: true}
 	}
 	return nil
 }
