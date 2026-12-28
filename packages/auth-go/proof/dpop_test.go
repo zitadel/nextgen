@@ -844,7 +844,7 @@ func TestAProofIsReadAsABrowserReadsIt(t *testing.T) {
 		"htu with white space":  " https://api.example.com/orders ",
 	} {
 		proof := dpopProof(t, dpopOf{Claims: map[string]any{"htu": address}})
-		_, err := checker(t, clock).Check(dpopRequest("GET", "https://api.example.com/orders", "Kz~8mXK1EalYznwH-LC-1fBAo.4Ljp~zsPE_NeO.gxU", proof), boundTo(vectorJKT))
+		_, err := checker(t, clock).Check(dpopRequest("GET", "https://api.example.com/orders", "at-1.example.token", proof), boundTo(vectorJKT))
 		if err != nil {
 			t.Error(name, err)
 		}
