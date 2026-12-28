@@ -598,8 +598,8 @@ class GuardsTest {
         void refusesStackedGuardsThatFindDifferentCallers() {
             var context = new ZitadelGuardContext();
             var request = mixed(admin(), Map.of());
-            assertEquals(200, status(context.approve(resource.decide(request, context))));
-            assertEquals(403, status(context.approve(app.guards().role(ADMIN).decide(request, context))));
+            assertEquals(200, status(context.approve(resource, resource.decide(request, context))));
+            assertEquals(403, status(context.approve(app.guards().role(ADMIN), app.guards().role(ADMIN).decide(request, context))));
         }
     }
 

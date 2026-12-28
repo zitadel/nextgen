@@ -12,6 +12,7 @@ import com.zitadel.auth.port.ZitadelHttpRequest;
 import com.zitadel.auth.session.ZitadelOpenedSession;
 import com.zitadel.auth.session.ZitadelSessions;
 import com.zitadel.auth.session.ZitadelUserSession;
+import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -30,15 +31,17 @@ public final class ZitadelGuardContext {
     boolean checked;
     private boolean recording;
     private ZitadelPrincipal approved;
+    private final List<Object> approvers = new ArrayList<>();
 
     /**
      * The result of a guard behind the others of this request. Guards that run after each other approve one
      * caller, so one that finds another caller is refused with 403.
      */
-    public ZitadelGuardResult approve(ZitadelGuardResult result) {
+    public ZitadelGuardResult approve(ZitadelGuard guard, ZitadelGuardResult result) {
         ZitadelGuardResult checked = ZitadelChained.onCaller(approved, result);
         if (checked instanceof ZitadelProceed proceed && proceed.principal() != null) {
             approved = proceed.principal();
+            approvers.add(ZitadelChained.ownerOf(guard));
         }
         return checked;
     }
@@ -46,6 +49,12 @@ public final class ZitadelGuardContext {
     /** Whether a guard approved a caller of this request. */
     public boolean approved() {
         return approved != null;
+    }
+
+    /** Whether a guard of the same instance as {@code guard} approved the caller. */
+    public boolean approvedBy(ZitadelGuard guard) {
+        Object owner = ZitadelChained.ownerOf(guard);
+        return owner != null && approvers.stream().anyMatch(found -> found == owner);
     }
 
     /** Runs the decision of a guard in a span. Only the outermost guard of a chain records it. */

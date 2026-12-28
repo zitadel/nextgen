@@ -160,8 +160,7 @@ class ZitadelGuardFilterTest {
         return new ZitadelGuardFilter((found, context) -> new ZitadelProceed(caller(id), null));
     }
 
-    private static HttpServletRequest page(Map<String, Object> attributes, String cookie) {
-        Map<String, String> headers = cookie == null ? Map.of() : Map.of("cookie", cookie);
+    private static HttpServletRequest page(Map<String, Object> attributes, Map<String, String> headers) {
         return fake(HttpServletRequest.class, (method, arguments) -> switch (method) {
             case "getMethod" -> "GET";
             case "getRequestURI" -> "/a";
@@ -188,7 +187,7 @@ class ZitadelGuardFilterTest {
 
     @Test
     void refusesStackedGuardsThatFindDifferentCallers() throws Exception {
-        var request = page(new java.util.HashMap<>(), null);
+        var request = page(new java.util.HashMap<>(), Map.of());
         var status = new java.util.ArrayList<Object>();
         var reached = new AtomicReference<Boolean>(false);
         passing("bob").doFilter(request, answer(status), (next, response) -> passing("ada")
@@ -197,23 +196,48 @@ class ZitadelGuardFilterTest {
         assertFalse(reached.get());
     }
 
-    @Test
-    void keepsTheCheckedCallerBehindTheSessionMiddleware() throws Exception {
+    private static com.zitadel.auth.auth.ZitadelAuth auth(com.zitadel.auth.testkit.ZitadelFakeIssuer issuer,
+            com.zitadel.auth.testkit.ZitadelFixedClock clock, String secret) {
+        return new com.zitadel.auth.auth.ZitadelAuth(com.zitadel.auth.config.ZitadelAuthConfig.builder()
+                .issuer(issuer.issuer()).clientId("app").redirectUrl("https://app.example.com/auth/callback")
+                .secrets(secret).lifetime(3600, 86_400).build(),
+                com.zitadel.auth.auth.ZitadelAuthOptions.builder().http(issuer).clock(clock).build());
+    }
+
+    private static String behindTheSessionFilter(boolean sameInstance, boolean token) throws Exception {
         var clock = new com.zitadel.auth.testkit.ZitadelFixedClock(1_800_000_000L);
         var issuer = new com.zitadel.auth.testkit.ZitadelFakeIssuer("https://issuer.example.com", clock);
-        var auth = new com.zitadel.auth.auth.ZitadelAuth(com.zitadel.auth.config.ZitadelAuthConfig.builder()
-                .issuer(issuer.issuer()).clientId("app").redirectUrl("https://app.example.com/auth/callback")
-                .secrets(com.zitadel.auth.testkit.ZitadelFakeUser.TEST_SECRET).lifetime(3600, 86_400).build(),
-                com.zitadel.auth.auth.ZitadelAuthOptions.builder().http(issuer).clock(clock).build());
-        String cookie = com.zitadel.auth.testkit.ZitadelFakeUser.named("ada")
-                .request("GET", "/", clock).header("cookie");
-        var session = new ZitadelServletFilter(auth);
-        var request = page(new java.util.HashMap<>(), cookie);
+        var first = auth(issuer, clock, com.zitadel.auth.testkit.ZitadelFakeUser.TEST_SECRET);
+        var second = sameInstance ? first : auth(issuer, clock, "z".repeat(32));
+        var headers = new java.util.HashMap<String, String>();
+        headers.put("cookie", com.zitadel.auth.testkit.ZitadelFakeUser.named("ada")
+                .request("GET", "/", clock).header("cookie"));
+        ZitadelGuardFilter guard;
+        if (token) {
+            headers.put("authorization", "Bearer " + issuer.token(
+                    com.zitadel.auth.testkit.ZitadelFakeUser.named("bob"), "https://app.example.com"));
+            guard = new ZitadelGuardFilter(first.resource(
+                    com.zitadel.auth.identifier.ZitadelResourceUrl.of("https://app.example.com")).guard());
+        } else {
+            guard = new ZitadelGuardFilter(first.guards().login());
+        }
+        var session = new ZitadelServletFilter(second);
+        var request = page(new java.util.HashMap<>(), headers);
         var seen = new AtomicReference<String>();
-        var status = new java.util.ArrayList<Object>();
-        passing("bob").doFilter(request, answer(status), (next, response) -> session.doFilter(next, response,
-                (a, b) -> seen.set(ZitadelServletFilter.principal((HttpServletRequest) a).orElseThrow().id().value()
+        guard.doFilter(request, answer(new java.util.ArrayList<>()), (next, response) -> session.doFilter(next,
+                response, (a, b) -> seen.set(ZitadelServletFilter.principal((HttpServletRequest) a)
+                        .map(found -> found.id().value()).orElse("none")
                         + " " + ZitadelServletFilter.session((HttpServletRequest) a).isPresent())));
-        assertEquals("bob false", seen.get());
+        return seen.get();
+    }
+
+    @Test
+    void keepsTheCheckedCallerBehindTheSessionMiddleware() throws Exception {
+        assertEquals("bob false", behindTheSessionFilter(true, true));
+    }
+
+    @Test
+    void keepsAnotherInstanceSignedOutBehindAGuard() throws Exception {
+        assertEquals("none false", behindTheSessionFilter(false, false));
     }
 }
