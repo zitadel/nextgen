@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import threading
 
 from zitadel_auth.failure.failure import ZitadelAuthError
@@ -111,10 +112,8 @@ class ZitadelKeySet:
             self._read_at = now
             self._failed = None
             # A failing cache only costs another fetch.
-            try:
+            with contextlib.suppress(Exception):
                 cache.put(key, text, 86_400)
-            except Exception:
-                pass
         except Exception as cause:
             self._failed = ZitadelAuthError("server_unavailable", cause=cause)
             # Without any key the next request tries again.

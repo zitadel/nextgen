@@ -493,7 +493,7 @@ class ZitadelAllGuards:
             inner = _Context(
                 source.principal if source else None,
                 source.session if source else None,
-                None if found is None else found.passed,  # type: ignore[union-attr]
+                found.passed if isinstance(found, _Context) else None,
             )
             result = guard.decide(request, inner)
             if result.kind != "proceed":

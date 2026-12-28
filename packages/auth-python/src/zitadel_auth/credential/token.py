@@ -24,6 +24,8 @@ class ZitadelSecret:
     def from_string(cls, value: str) -> Self:
         return cls(value)
 
+    __value: str
+
     def reveal(self) -> str:
         return self.__value
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import threading
 import uuid
@@ -429,10 +430,8 @@ class ZitadelTokenRenewer:
                 # Also under the token that was spent now, for a session that holds it.
                 keys.append(self._key(current))
             for one in keys:
-                try:
+                with contextlib.suppress(Exception):
                     self._remember(one, sets, full.refresh_token)
-                except Exception:
-                    pass
             return full
 
     def _remember(

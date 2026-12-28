@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import math
 import re
@@ -528,10 +529,8 @@ class ZitadelHostedSession:
             return False
         if sign_out:
             # The browser drops the cookie also when the server does not answer.
-            try:
+            with contextlib.suppress(ZitadelAuthError):
                 self._revoke(token)
-            except ZitadelAuthError:
-                pass
         return True
 
     def sign_out(self, request: Request) -> list[str]:
@@ -540,10 +539,8 @@ class ZitadelHostedSession:
         out: list[str] = []
         mine = jar.get(own)
         if mine:
-            try:
+            with contextlib.suppress(ZitadelAuthError):
                 self._revoke(mine)
-            except ZitadelAuthError:
-                pass
             out.append(self.cookie(request, own, "", 0))
         theirs = jar.get(shared)
         if theirs and self.retire(theirs, True):

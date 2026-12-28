@@ -138,8 +138,8 @@ class _BackChannelReceiver:
             raise ZitadelAuthError("token_invalid")
         mark = f"zitadel:replay:logout:{b64url(hashlib.sha256(jti.encode()).digest())}"
         exp = claims.get("exp")
-        left = (exp if type(exp) in (int, float) else 0) - services.clock.now() + leeway
-        life = max(math.ceil(left), 1)  # type: ignore[arg-type]
+        until = float(exp) if isinstance(exp, int | float) else 0.0
+        life = max(math.ceil(until - services.clock.now() + leeway), 1)
         if services.cache.get(mark) is not None:
             raise ZitadelAuthError("proof_repeated")
         target = ZitadelLogoutTarget(

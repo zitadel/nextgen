@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 from collections.abc import Callable, Iterable
@@ -127,10 +128,8 @@ class ZitadelRemoteVerifier:
         life = min(self._cache_for, exp - now)
         if fresh and life >= 1:
             # A cache failure is not an answer.
-            try:
+            with contextlib.suppress(Exception):
                 self._services.cache.put(key, to_json(claims), int(life))
-            except Exception:
-                pass
         return self._dialect.principal(claims, token)
 
     def _cached(self, key: str) -> dict[str, Any] | None:

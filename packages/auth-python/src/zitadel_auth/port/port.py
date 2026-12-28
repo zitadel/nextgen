@@ -49,8 +49,7 @@ class ZitadelLocker(Protocol):
     ) -> AbstractContextManager[None]: ...
 
 
-class ZitadelRandom(Protocol):
-    def __call__(self, size: int) -> bytes: ...
+ZitadelRandom = Callable[[int], bytes]
 
 
 @dataclass

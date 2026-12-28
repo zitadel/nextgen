@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any
 
-from zitadel_auth.port.web import Response
+from zitadel_auth.port.web import Headers, Response
 
 
 class ZitadelErrorCode(StrEnum):
@@ -143,7 +143,7 @@ class ZitadelChallenge:
                 value = re.sub(r"\\(.)", r"\1", quoted) if closing == '"' else (plain or "")
                 found[name.lower()] = value
 
-            def words(name: str) -> tuple[str, ...] | None:
+            def words(name: str, found: dict[str, str] = found) -> tuple[str, ...] | None:
                 value = found.get(name)
                 return None if value is None else tuple(value.split())
 
@@ -215,7 +215,9 @@ class ZitadelProblem:
 
     def to_response(self, headers: Iterable[tuple[str, str]] = ()) -> Response:
         result = Response(
-            self.status, list(headers), json.dumps(self.to_dict(), separators=(",", ":")).encode()
+            self.status,
+            Headers(headers),
+            json.dumps(self.to_dict(), separators=(",", ":")).encode(),
         )
         result.headers.set("content-type", "application/problem+json")
         return result

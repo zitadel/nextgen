@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
@@ -258,10 +259,8 @@ class ZitadelLogin:
         except Exception:
             # A refused code must not hold a place in the cache, which anybody can
             # fill with made-up answers. The entry ends after a second.
-            try:
+            with contextlib.suppress(Exception):
                 parts.services.cache.put(once, "", 1)
-            except Exception:
-                pass
             raise
         if not tokens.scopes:
             asked = tuple(ZitadelScope.from_string(s) for s in attempt.scopes or () if s)

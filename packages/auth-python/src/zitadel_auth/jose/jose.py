@@ -305,7 +305,7 @@ class ZitadelPemDecrypter:
     def _content_key(self, header: Mapping[str, Any], wrapped: bytes) -> bytes:
         alg = header.get("alg")
         if alg == "RSA-OAEP-256" and self._algorithm == alg:
-            raw = self._key.decrypt(
+            raw = self._key.decrypt(  # type: ignore[union-attr]
                 wrapped,
                 padding.OAEP(padding.MGF1(hashes.SHA256()), hashes.SHA256(), None),
             )
@@ -329,7 +329,7 @@ class ZitadelPemDecrypter:
         peer = ec.EllipticCurvePublicNumbers(
             _integer(epk["x"]), _integer(epk["y"]), ec.SECP256R1()
         ).public_key()
-        secret = self._key.exchange(ec.ECDH(), peer)
+        secret = self._key.exchange(ec.ECDH(), peer)  # type: ignore[union-attr]
         key = aes_key_unwrap(_concat_kdf(secret, header), wrapped)
         if len(key) != 32:
             raise ValueError("content key")
