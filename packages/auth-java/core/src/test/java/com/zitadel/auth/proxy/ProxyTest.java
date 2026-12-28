@@ -36,22 +36,27 @@ class ProxyTest {
     void forwardsOnlyTheSharedPaths() {
         var paths = Vectors.map(file.get("proxyPaths"));
         var proxy = proxy(false, "192.0.2.1");
-        for (String path : Json.texts(paths.get("forwarded"))) {
+        for (var one : com.zitadel.auth.Vectors.cases("hosted", "proxyPaths.forwarded")) {
+            String path = one.text();
             int before = http.requests().size();
             http.answer(ZitadelHttpResponse.of(200));
             proxy.handle(ZitadelHttpRequest.get("https://app.example.com" + path));
             assertEquals(before + 1, http.requests().size(), path);
+            one.passed();
         }
-        for (String path : Json.texts(paths.get("refused"))) {
+        for (var one : com.zitadel.auth.Vectors.cases("hosted", "proxyPaths.refused")) {
+            String path = one.text();
             int before = http.requests().size();
             proxy.handle(ZitadelHttpRequest.get("https://app.example.com" + path));
             assertEquals(before, http.requests().size(), path);
+            one.passed();
         }
     }
 
     @Test
     void setsTheSharedForwardedForChain() {
-        for (var c : Vectors.list(file.get("forwardedFor"))) {
+        for (var one : com.zitadel.auth.Vectors.cases("hosted", "forwardedFor")) {
+            Map<String, Object> c = one.map();
             http.answer(ZitadelHttpResponse.of(200));
             var request = ZitadelHttpRequest.get("https://app.example.com/__nextgen/oauth/abc/token");
             if (!Vectors.text(c.get("sent")).isEmpty()) {
@@ -60,22 +65,26 @@ class ProxyTest {
             proxy(Boolean.TRUE.equals(c.get("trust")), Vectors.text(c.get("peer"))).handle(request);
             var sent = http.requests().get(http.requests().size() - 1);
             assertEquals(c.get("forwarded"), sent.header("x-forwarded-for"), Vectors.text(c.get("name")));
+            one.passed();
         }
     }
 
     @Test
     void namesTheCookiesAsShared() {
-        for (var c : Vectors.list(file.get("cookieNames"))) {
+        for (var one : com.zitadel.auth.Vectors.cases("hosted", "cookieNames")) {
+            Map<String, Object> c = one.map();
             var hosted = hosted(Vectors.text(c.get("project"))).forServer("https://zitadel.example.com",
                     !Boolean.TRUE.equals(c.get("secure")), false, false, java.time.Duration.ofSeconds(5));
             assertEquals(c.get("name"), hosted.cookieName(null));
             assertEquals(c.get("shared"), hosted.sharedCookieName(null));
+            one.passed();
         }
     }
 
     @Test
     void readsTheSharedProbeAnswers() {
-        for (var c : Vectors.list(file.get("probe"))) {
+        for (var one : com.zitadel.auth.Vectors.cases("hosted", "probe")) {
+            Map<String, Object> c = one.map();
             http.answer(ZitadelHttpResponse.json((int) Vectors.number(c.get("status")), Json.write(c.get("body"))));
             var hosted = hosted("abc").forServer("https://zitadel.example.com", false, false, false,
                     java.time.Duration.ofSeconds(5));
@@ -90,6 +99,7 @@ class ProxyTest {
             }
             assertTrue(Vectors.text(c.get("verdict")).startsWith(got) || got.equals(c.get("verdict")),
                     c.get("name") + ": " + got);
+            one.passed();
         }
     }
 

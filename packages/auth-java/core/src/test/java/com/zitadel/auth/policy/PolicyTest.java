@@ -10,7 +10,8 @@ import java.util.Map;
 class PolicyTest {
     @Test
     void writesAndReadsTheSharedMetadata() {
-        for (var c : Vectors.list(Vectors.file("policy").get("cases"))) {
+        for (var one : com.zitadel.auth.Vectors.cases("policy", "cases")) {
+            Map<String, Object> c = one.map();
             var meta = Vectors.map(c.get("meta"));
             var access = meta.get(ZitadelPolicy.ACCESS_KEY);
             if (access != null) {
@@ -28,6 +29,15 @@ class PolicyTest {
                         : (String) coaz.get(2);
                 assertSame(meta, ZitadelPolicy.coazOf((String) coaz.get(0), (String) coaz.get(1), id), meta);
             }
+            one.passed();
+        }
+    }
+
+    @Test
+    void refusesTheSharedMalformedRules() {
+        for (var one : com.zitadel.auth.Vectors.cases("mcp", "malformedRules")) {
+            assertThrows(RuntimeException.class, () -> ZitadelPolicy.parse(one.value()), one.id());
+            one.passed();
         }
     }
 

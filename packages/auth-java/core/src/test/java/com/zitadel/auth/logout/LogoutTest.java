@@ -3,6 +3,7 @@ package com.zitadel.auth.logout;
 import static org.junit.jupiter.api.Assertions.*;
 import com.zitadel.auth.Vectors;
 import org.junit.jupiter.api.Test;
+import java.util.Map;
 import com.zitadel.auth.auth.ZitadelAuth;
 import com.zitadel.auth.auth.ZitadelAuthOptions;
 import com.zitadel.auth.config.ZitadelAuthConfig;
@@ -20,7 +21,8 @@ class LogoutTest {
         var file = Vectors.file("logout");
         String issuer = Vectors.text(file.get("issuer"));
         var clock = new ZitadelFixedClock(Vectors.number(file.get("now")));
-        for (var c : Vectors.list(file.get("cases"))) {
+        for (var one : com.zitadel.auth.Vectors.cases("logout", "cases")) {
+            Map<String, Object> c = one.map();
             var http = new ZitadelScriptedTransport()
                     .answer(ZitadelHttpResponse.json(200, Json.write(java.util.Map.of("issuer", issuer,
                             "token_endpoint", issuer + "/token", "jwks_uri", issuer + "/keys"))))
@@ -39,6 +41,7 @@ class LogoutTest {
                             .withBody("logout_token=" + c.get("token")));
             assertEquals(Boolean.TRUE.equals(c.get("accepted")), response.status() == 200,
                     Vectors.text(c.get("name")));
+            one.passed();
         }
     }
 }

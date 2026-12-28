@@ -84,7 +84,8 @@ class EndpointTest {
                         Vectors.map(file.get("resources")), Vectors.map(file.get("resourceTemplates"))),
                 ZitadelMcpEndpoint.options(ZitadelResourceUrl.of(URL)).bodyLimit(65_536));
         List<String> failures = new ArrayList<>();
-        for (var c : Vectors.list(file.get("cases"))) {
+        for (var one : com.zitadel.auth.Vectors.cases("mcp", "cases")) {
+            Map<String, Object> c = one.map();
             ZitadelHttpRequest request = post("");
             if (c.get("requestBase64") != null) {
                 request = request.withBody(Base64.getDecoder().decode(Vectors.text(c.get("requestBase64"))));
@@ -97,6 +98,10 @@ class EndpointTest {
             if (response.status() != Vectors.number(c.get("status"))
                     || (c.get("contains") != null && !seen.contains(Vectors.text(c.get("contains"))))) {
                 failures.add(c.get("name") + " as " + c.get("caller") + ": " + response.status() + " " + seen);
+            }
+            if (response.status() == Vectors.number(c.get("status"))
+                    && (c.get("contains") == null || seen.contains(Vectors.text(c.get("contains"))))) {
+                one.passed();
             }
         }
         assertEquals(List.of(), failures);

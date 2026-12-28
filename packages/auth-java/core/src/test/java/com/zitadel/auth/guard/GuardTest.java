@@ -44,13 +44,17 @@ class GuardTest {
                 ZitadelAuthOptions.builder().http(new ZitadelScriptedTransport()).sessionSource(source).build());
         var guard = auth.guards().signedOut("/home");
         var pending = Vectors.map(Vectors.file("hosted").get("pendingSignIn"));
-        for (String query : Json.texts(pending.get("pending"))) {
+        for (var one : com.zitadel.auth.Vectors.cases("hosted", "pendingSignIn.pending")) {
+            String query = one.text();
             var result = guard.decide(ZitadelHttpRequest.get("https://app.example.com/login?" + query));
             assertInstanceOf(ZitadelProceed.class, result, query);
+            one.passed();
         }
-        for (String query : Json.texts(pending.get("none"))) {
+        for (var one : com.zitadel.auth.Vectors.cases("hosted", "pendingSignIn.none")) {
+            String query = one.text();
             var result = guard.decide(ZitadelHttpRequest.get("https://app.example.com/login?" + query));
             assertInstanceOf(ZitadelRedirect.class, result, query);
+            one.passed();
         }
     }
 }

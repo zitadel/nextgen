@@ -40,7 +40,8 @@ class TokenTest {
 
     @Test
     void renewsAsTheSharedVectors() {
-        for (var c : Vectors.list(Vectors.file("refresh").get("cases"))) {
+        for (var one : com.zitadel.auth.Vectors.cases("refresh", "cases")) {
+            Map<String, Object> c = one.map();
             issuer.answer("/token", (int) Vectors.number(c.get("status")), Json.write(c.get("body")));
             var auth = auth(false);
             var renewer = new ZitadelTokenRenewer(auth.tokenClient(),
@@ -52,12 +53,14 @@ class TokenTest {
                         Vectors.text(c.get("name")));
                 assertEquals(c.get("error"), thrown.code().wire(), Vectors.text(c.get("name")));
             }
+            one.passed();
         }
     }
 
     @Test
     void checksTheSharedAudiences() {
-        for (var c : Vectors.list(Vectors.file("resources").get("audience"))) {
+        for (var one : com.zitadel.auth.Vectors.cases("resources", "audience")) {
+            Map<String, Object> c = one.map();
             var resource = ZitadelResourceUrl.of(Vectors.text(c.get("resource")));
             var projects = new java.util.LinkedHashMap<ZitadelResourceUrl, ZitadelProjectId>();
             projects.put(resource, c.get("project") == null ? null
@@ -78,6 +81,7 @@ class TokenTest {
                 accepted = false;
             }
             assertEquals(c.get("accepted"), accepted, Vectors.text(c.get("name")));
+            one.passed();
         }
     }
 }

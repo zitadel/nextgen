@@ -114,19 +114,25 @@ class FilterTest {
     void listsAndRefusesByVisibility() {
         var visibility = Vectors.map(file.get("visibility"));
         var entries = Vectors.map(visibility.get("entries"));
-        for (var c : Vectors.list(visibility.get("lists"))) {
+        for (var one : com.zitadel.auth.Vectors.cases("mcp_gate", "visibility.lists")) {
+            Map<String, Object> c = one.map();
             var endpoint = endpoint(server(entries, Map.of(), List.of()),
                     options().visibleToEveryone(Boolean.TRUE.equals(c.get("visibleToEveryone"))));
             var response = endpoint.handle(send("POST", c.get("caller"), "tools/list", Map.of()));
             assertEquals(sorted(c.get("names")), names(response), c.toString());
+            one.passed();
         }
         var endpoint = endpoint(server(entries, Map.of(), List.of()), options());
-        for (var c : Vectors.list(visibility.get("calls"))) {
+        for (var one : com.zitadel.auth.Vectors.cases("mcp_gate", "visibility.calls")) {
+            Map<String, Object> c = one.map();
             var response = endpoint.handle(send("POST", c.get("caller"), "tools/call", Map.of("name", c.get("name"))));
             assertEquals(Vectors.number(c.get("status")), response.status(), c.toString());
+            one.passed();
         }
-        for (var c : Json.list(visibility.get("malformed"))) {
+        for (var one : com.zitadel.auth.Vectors.cases("mcp_gate", "visibility.malformed")) {
+            Object c = one.value();
             assertThrows(RuntimeException.class, () -> ZitadelPolicy.parse(c), Json.write(c));
+            one.passed();
         }
     }
 
@@ -135,22 +141,27 @@ class FilterTest {
         var policy = Vectors.map(file.get("policy"));
         var entries = Vectors.map(policy.get("entries"));
         ZitadelCoazEvaluator allow = questions -> questions.stream().map(q -> ZitadelAnswer.allow()).toList();
-        for (var c : Vectors.list(policy.get("anonymousLists"))) {
+        for (var one : com.zitadel.auth.Vectors.cases("mcp_gate", "policy.anonymousLists")) {
+            Map<String, Object> c = one.map();
             var endpoint = endpoint(server(entries, Map.of(), List.of()),
                     options().decider(allow).visibleToEveryone(Boolean.TRUE.equals(c.get("visibleToEveryone"))));
             assertEquals(sorted(c.get("names")),
                     names(endpoint.handle(send("POST", null, "tools/list", Map.of()))), c.toString());
+            one.passed();
         }
         var endpoint = endpoint(server(entries, Map.of(), List.of()), options().decider(allow));
-        for (var c : Vectors.list(policy.get("anonymousCalls"))) {
+        for (var one : com.zitadel.auth.Vectors.cases("mcp_gate", "policy.anonymousCalls")) {
+            Map<String, Object> c = one.map();
             var response = endpoint.handle(send("POST", null, "tools/call", Map.of("name", c.get("name"))));
             assertEquals(Vectors.number(c.get("status")), response.status(), c.toString());
+            one.passed();
         }
     }
 
     @Test
     void bindsSessionsAsShared() {
-        for (var c : Vectors.list(file.get("sessions"))) {
+        for (var one : com.zitadel.auth.Vectors.cases("mcp_gate", "sessions")) {
+            Map<String, Object> c = one.map();
             var endpoint = endpoint(server(Map.of("plain", Map.of()), Map.of(), List.of()), options());
             endpoint.handle(send("POST", c.get("opener"), "initialize", Map.of()));
             for (var step : Vectors.list(c.get("requests"))) {
@@ -160,13 +171,16 @@ class FilterTest {
                         .withHeader("mcp-session-id", "s-1"));
                 assertEquals(Vectors.number(step.get("status")), response.status(), c.get("name") + " " + step);
             }
+            one.passed();
         }
-        for (var c : Vectors.list(file.get("streams"))) {
+        for (var one : com.zitadel.auth.Vectors.cases("mcp_gate", "streams")) {
+            Map<String, Object> c = one.map();
             var endpoint = endpoint(server(Map.of(), Map.of(), List.of()), options());
             endpoint.handle(send("POST", c.get("opener"), "initialize", Map.of()));
             var response = endpoint.handle(send(Vectors.text(c.get("method")), c.get("caller"), null, null)
                     .withHeader("mcp-session-id", "s-1"));
             assertEquals(Vectors.number(c.get("status")), response.status(), c.toString());
+            one.passed();
         }
         var closed = Vectors.map(file.get("noAnonymousListing"));
         var endpoint = endpoint(server(Map.of(), Map.of(), List.of()), options().anonymousListing(false));
@@ -180,11 +194,15 @@ class FilterTest {
         var endpoint = endpoint(
                 server(Map.of(), Vectors.map(uris.get("resources")), Json.texts(uris.get("templates"))), options());
         List<String> failures = new ArrayList<>();
-        for (var c : Vectors.list(uris.get("cases"))) {
+        for (var one : com.zitadel.auth.Vectors.cases("mcp_gate", "uris.cases")) {
+            Map<String, Object> c = one.map();
             var response = endpoint
                     .handle(send("POST", c.get("caller"), "resources/read", Map.of("uri", c.get("uri"))));
             if (response.status() != Vectors.number(c.get("status"))) {
                 failures.add(c + " got " + response.status());
+            }
+            if (response.status() == Vectors.number(c.get("status"))) {
+                one.passed();
             }
         }
         assertEquals(List.of(), failures);
@@ -192,7 +210,8 @@ class FilterTest {
 
     @Test
     void answersTheSharedOrigins() {
-        for (var c : Vectors.list(file.get("addresses"))) {
+        for (var one : com.zitadel.auth.Vectors.cases("mcp_gate", "addresses")) {
+            Map<String, Object> c = one.map();
             var endpoint = endpoint(server(Map.of(), Map.of(), List.of()),
                     ZitadelMcpEndpoint.options(ZitadelResourceUrl.of(Vectors.text(c.get("resource"))))
                             .origins(Json.texts(c.get("allowed")).toArray(String[]::new)));
@@ -201,6 +220,7 @@ class FilterTest {
                     .withHeader("origin", Vectors.text(c.get("origin")))
                     .withHeader("access-control-request-method", "POST"));
             assertEquals(Vectors.number(c.get("status")), response.status(), c.toString());
+            one.passed();
         }
     }
 }

@@ -3,6 +3,7 @@ package com.zitadel.auth.dialect;
 import static org.junit.jupiter.api.Assertions.*;
 import com.zitadel.auth.Vectors;
 import org.junit.jupiter.api.Test;
+import java.util.Map;
 import com.zitadel.auth.credential.ZitadelAccessToken;
 import com.zitadel.auth.internal.Json;
 import com.zitadel.auth.jose.ZitadelClaims;
@@ -10,7 +11,8 @@ import com.zitadel.auth.jose.ZitadelClaims;
 class DialectTest {
     @Test
     void readsTheSharedRoles() {
-        for (var c : Vectors.list(Vectors.file("roles").get("cases"))) {
+        for (var one : com.zitadel.auth.Vectors.cases("roles", "cases")) {
+            Map<String, Object> c = one.map();
             ZitadelDialect dialect = "v5".equals(c.get("dialect")) ? new ZitadelV5Dialect() : new ZitadelV4Dialect();
             var principal = dialect.principal(new ZitadelClaims(Vectors.map(c.get("claims"))),
                     ZitadelAccessToken.of("token"));
@@ -22,6 +24,7 @@ class DialectTest {
             roles.forEach((role, teams) -> Json.texts(teams).forEach(team -> assertTrue(principal.holds(
                     com.zitadel.auth.identifier.ZitadelRole.of(role),
                     com.zitadel.auth.identifier.ZitadelTeamId.of(team)), name)));
+            one.passed();
         }
     }
 }

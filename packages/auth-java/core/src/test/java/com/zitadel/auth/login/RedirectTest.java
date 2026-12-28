@@ -3,6 +3,7 @@ package com.zitadel.auth.login;
 import static org.junit.jupiter.api.Assertions.*;
 import com.zitadel.auth.Vectors;
 import org.junit.jupiter.api.Test;
+import java.util.Map;
 import com.zitadel.auth.config.ZitadelSignInOptions;
 import com.zitadel.auth.guard.ZitadelLoginGuard;
 import com.zitadel.auth.internal.Json;
@@ -14,18 +15,23 @@ class RedirectTest {
     void keepsTheSharedReturnAddresses() {
         var file = Vectors.file("return_to");
         String origin = Vectors.text(file.get("origin"));
-        for (var c : Vectors.list(file.get("safe"))) {
+        for (var one : com.zitadel.auth.Vectors.cases("return_to", "safe")) {
+            Map<String, Object> c = one.map();
             String got = ZitadelReturnTo.resolve(Vectors.text(c.get("value")), origin, "/fallback");
             assertEquals(c.get("path"), got.split("[?#]")[0], Vectors.text(c.get("value")));
+            one.passed();
         }
-        for (String value : Json.texts(file.get("refused"))) {
+        for (var one : com.zitadel.auth.Vectors.cases("return_to", "refused")) {
+            String value = one.text();
             assertEquals("/fallback", ZitadelReturnTo.resolve(value, origin, "/fallback"), value);
+            one.passed();
         }
     }
 
     @Test
     void buildsTheSharedLoginRedirects() {
-        for (var c : Vectors.list(Vectors.file("hosted").get("loginRedirects"))) {
+        for (var one : com.zitadel.auth.Vectors.cases("hosted", "loginRedirects")) {
+            Map<String, Object> c = one.map();
             var options = Vectors.map(c.get("options"));
             var signIn = new ZitadelSignInOptions(Vectors.text(options.get("accountName")),
                     Vectors.text(options.get("flowPurpose")), Vectors.text(options.get("teamId")));
@@ -36,6 +42,7 @@ class RedirectTest {
             var want = Vectors.map(c.get("query"));
             assertEquals(want.size(), query.names().size(), Vectors.text(c.get("name")));
             want.forEach((key, value) -> assertEquals(value, query.get(key), Vectors.text(c.get("name"))));
+            one.passed();
         }
     }
 }

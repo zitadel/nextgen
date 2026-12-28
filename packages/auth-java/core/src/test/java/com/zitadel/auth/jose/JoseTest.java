@@ -26,7 +26,8 @@ class JoseTest {
         var want = new com.zitadel.auth.dialect.ZitadelExpectation(
                 com.zitadel.auth.identifier.ZitadelIssuer.of(Vectors.text(file.get("issuer"))),
                 com.zitadel.auth.identifier.ZitadelAudience.of(Vectors.text(file.get("audience"))));
-        for (var c : Vectors.list(file.get("cases"))) {
+        for (var one : com.zitadel.auth.Vectors.cases("jwt", "cases")) {
+            Map<String, Object> c = one.map();
             var token = com.zitadel.auth.credential.ZitadelAccessToken.of(Vectors.text(c.get("token")));
             String error = Vectors.text(c.get("error"));
             if (error == null) {
@@ -36,18 +37,22 @@ class JoseTest {
                         Vectors.text(c.get("name")));
                 assertEquals(error, thrown.code().wire(), Vectors.text(c.get("name")));
             }
+            one.passed();
         }
-        for (var c : Vectors.list(file.get("refusedKeys"))) {
+        for (var one : com.zitadel.auth.Vectors.cases("jwt", "refusedKeys")) {
+            Map<String, Object> c = one.map();
             var key = keys(Map.of("keys", List.of(c.get("jwk"))));
             assertThrows(ZitadelAuthException.class,
                     () -> jwt.verify(Vectors.text(c.get("token")), id -> key, expected), Vectors.text(c.get("name")));
+            one.passed();
         }
     }
 
     @Test
     void decryptsTheSharedTokens() {
         Map<String, Object> file = Vectors.file("jwe");
-        for (var c : Vectors.list(file.get("cases"))) {
+        for (var one : com.zitadel.auth.Vectors.cases("jwe", "cases")) {
+            Map<String, Object> c = one.map();
             String token = Vectors.text(c.get("token"));
             boolean curve = "ec".equals(c.get("key"));
             String pem = Vectors.text(file.get(curve ? "ecPrivateKeyPem" : "privateKeyPem"));
@@ -58,6 +63,7 @@ class JoseTest {
             } else {
                 assertEquals(plain, new ZitadelPemDecrypter(pem, curve ? "ECDH-ES+A256KW" : "RSA-OAEP-256").decrypt(token), Vectors.text(c.get("name")));
             }
+            one.passed();
         }
         assertThrows(ZitadelAuthException.class,
                 () -> new ZitadelPemDecrypter(Vectors.text(file.get("weakPrivateKeyPem"))));
@@ -65,10 +71,12 @@ class JoseTest {
 
     @Test
     void computesTheSharedThumbprints() {
-        for (var c : Vectors.list(Vectors.file("thumbprint").get("cases"))) {
+        for (var one : com.zitadel.auth.Vectors.cases("thumbprint", "cases")) {
+            Map<String, Object> c = one.map();
             var jwk = Vectors.map(c.get("jwk"));
             assertEquals(c.get("thumbprint"), ZitadelThumbprint.of(
                     new ZitadelPublicKey(jwk, Vectors.text(jwk.get("alg")), null)));
+            one.passed();
         }
     }
 }

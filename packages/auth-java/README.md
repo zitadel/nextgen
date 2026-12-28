@@ -28,3 +28,5 @@ A Spring Boot application registers both with `FilterRegistrationBean`. There is
   its result. The standalone event stream of a `GET` is not buffered.
 - `ZitadelMcpHttpClient` reads answers in full and does not open the standalone stream of a server.
 - A transport of your own (`ZitadelHttp`) must not follow redirects.
+
+Run the tests with `node ../auth-testdata/record.mjs mvn -B verify`: it records each shared case in `test-output/`.

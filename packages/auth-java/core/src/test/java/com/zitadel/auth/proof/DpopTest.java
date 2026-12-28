@@ -14,7 +14,8 @@ class DpopTest {
     @Test
     void checksTheSharedProofs() {
         var file = Vectors.file("dpop");
-        for (var c : Vectors.list(file.get("cases"))) {
+        for (var one : com.zitadel.auth.Vectors.cases("dpop", "cases")) {
+            Map<String, Object> c = one.map();
             var clock = new ZitadelFixedClock(Vectors.number(c.get("now")));
             var checker = new ZitadelDPoPChecker(new ZitadelReplayGuard(new ZitadelMemoryCache(100, clock)), null,
                     null, null, false, clock);
@@ -32,13 +33,16 @@ class DpopTest {
                 assertThrows(ZitadelAuthException.class, () -> checker.check(sent, claims),
                         Vectors.text(c.get("name")));
             }
+            one.passed();
         }
     }
 
     @Test
     void writesTheSharedTargets() {
-        for (var c : Vectors.list(Vectors.file("dpop").get("targets"))) {
+        for (var one : com.zitadel.auth.Vectors.cases("dpop", "targets")) {
+            Map<String, Object> c = one.map();
             assertEquals(c.get("htu"), Targets.canonical(URI.create(Vectors.text(c.get("address")))));
+            one.passed();
         }
     }
 }

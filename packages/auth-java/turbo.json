@@ -10,7 +10,7 @@
     },
     "test": {
       "outputs": [],
-      "command": ["mvn", "-B", "verify"],
+      "command": ["node", "../auth-testdata/record.mjs", "mvn", "-B", "verify"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/auth-testdata/**"]
     },
     "parity": {
