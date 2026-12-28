@@ -86,6 +86,8 @@ The session is a sealed cookie, or a record in your store. Logout is `POST /auth
 
 When one of the four web login variables is set, all of them are needed. A variable that is set but empty is refused.
 
+`ZitadelAuthConfig.leewaySeconds` is the accepted clock difference, 60 by default and at most 300.
+
 Parts such as the session source, the decider, DPoP or the token verifier are replaced with `ZitadelAuthOptions`.
 
 `ZitadelDPoPChecker` takes `maxProofsPerUser` (default 5000), see [stolen token protection](docs/stolen-token-protection.md).

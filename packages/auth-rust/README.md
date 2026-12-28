@@ -334,7 +334,7 @@ A decider that cannot answer means no, with status 403. An outage of the decider
 | `ZITADEL_PROJECT_ID` | hosted login | The project. Without `ZITADEL_CLIENT_ID`, it turns on the hosted login. |
 | `ZITADEL_PROJECT_SECRET` | hosted login | The secret of the project. |
 
-In code, the same settings are `ZitadelAuthConfig::new(issuer, client_id)` with `.web_login(..)`, `.scopes(..)` (scopes of every login, which replace the default `offline_access`) and `.leeway(..)` (accepted clock difference, default 60 seconds). The hosted login uses `ZitadelAuthConfig::hosted(url, project_id, project_secret)` with `.login_path(..)` (default `/login`), `.sign_in(..)`, `.default_return_to(path)` (the page after a logout, default `/`), `.redirect_url(..)`, `.trust_forwarded_headers()` and `.proxy_timeout(..)` (default 5 seconds). `ZitadelWebLogin::new(redirect_url, secrets, lifetime)` has `.default_return_to(path)` (default `/`). The lifetime is `ZitadelLifetime::idle(..).max(..)`.
+In code, the same settings are `ZitadelAuthConfig::new(issuer, client_id)` with `.web_login(..)`, `.scopes(..)` (scopes of every login, which replace the default `offline_access`) and `.leeway(..)` (accepted clock difference, default 60 seconds, at most 5 minutes). The hosted login uses `ZitadelAuthConfig::hosted(url, project_id, project_secret)` with `.login_path(..)` (default `/login`), `.sign_in(..)`, `.default_return_to(path)` (the page after a logout, default `/`), `.redirect_url(..)`, `.trust_forwarded_headers()` and `.proxy_timeout(..)` (default 5 seconds). `ZitadelWebLogin::new(redirect_url, secrets, lifetime)` has `.default_return_to(path)` (default `/`). The lifetime is `ZitadelLifetime::idle(..).max(..)`.
 
 ```rust,no_run
 use std::time::Duration;

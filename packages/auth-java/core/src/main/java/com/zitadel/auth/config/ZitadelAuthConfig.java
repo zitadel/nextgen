@@ -127,7 +127,7 @@ public record ZitadelAuthConfig(ZitadelIssuer issuer, ZitadelClientId clientId, 
         if (defaultReturnTo != null && !defaultReturnTo.matches("(?s)^/(?![/\\\\]).*")) {
             throw ZitadelAuthException.config("defaultReturnTo");
         }
-        if (leewaySeconds != null && leewaySeconds < 0) {
+        if (leewaySeconds != null && (leewaySeconds < 0 || leewaySeconds > 300)) {
             throw ZitadelAuthException.config("leewaySeconds");
         }
         return new ZitadelAuthConfig(issuer, hosted ? null : clientId, clientSecret, redirectUrl, secrets, lifetime,

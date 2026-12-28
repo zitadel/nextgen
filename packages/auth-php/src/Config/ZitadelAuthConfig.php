@@ -43,7 +43,7 @@ final readonly class ZitadelAuthConfig
      * @param list<ZitadelSecret> $secrets the first one encrypts, every one can decrypt
      * @param list<ZitadelScope> $scopes scopes of every login; `offline_access` when empty
      * @param string $defaultReturnTo the page after login and logout, a path of this site
-     * @param \DateInterval|null $leeway the accepted clock difference, 60 seconds by default
+     * @param \DateInterval|null $leeway the accepted clock difference, at most 5 minutes, 60 seconds by default
      * @param string $loginPath the login page of the application in hosted mode
      * @param ZitadelSignInOptions|null $signIn goes on the login page of each redirect of a guard
      * @param bool $trustForwardedHeaders reads X-Forwarded-Host, -Proto and -For; only behind a
@@ -87,6 +87,9 @@ final readonly class ZitadelAuthConfig
         $this->leeway = $leeway ?? new \DateInterval('PT60S');
         if ($this->leewaySeconds() < 0) {
             throw new ZitadelConfigInvalidException('leeway', 'must not be negative');
+        }
+        if ($this->leewaySeconds() > 300) {
+            throw new ZitadelConfigInvalidException('leeway', 'must be at most 5 minutes');
         }
         if (!str_starts_with($defaultReturnTo, '/') || str_starts_with($defaultReturnTo, '//') || str_contains($defaultReturnTo, '\\')) {
             throw new ZitadelConfigInvalidException('defaultReturnTo', 'must be a path of this site');

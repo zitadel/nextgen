@@ -201,6 +201,21 @@ mod with_defaults {
         assert_eq!(config().leeway(Duration::ZERO).leeway, Duration::ZERO);
     }
 
+    #[cfg(all(feature = "tokio", feature = "reqwest"))]
+    #[test]
+    fn a_leeway_of_5_minutes_is_accepted() {
+        let longest = config().leeway(Duration::from_secs(300));
+        assert!(ZitadelAuth::builder(longest).build().is_ok());
+    }
+
+    #[cfg(all(feature = "tokio", feature = "reqwest"))]
+    #[test]
+    fn a_longer_leeway_is_refused() {
+        let longer = config().leeway(Duration::from_secs(301));
+        let built = ZitadelAuth::builder(longer).build().map(|_| ());
+        assert_eq!(field(built), "leeway");
+    }
+
     #[test]
     fn mfa_values() {
         assert_eq!(ZitadelAuth::builder(config()).mfa_values, ["mfa"]);

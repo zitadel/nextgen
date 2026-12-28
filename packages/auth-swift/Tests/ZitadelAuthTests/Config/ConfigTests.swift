@@ -120,6 +120,10 @@ private func base() throws -> ZitadelAuthConfig {
     wrong = config
     wrong.leewaySeconds = -1
     #expect(field { try wrong.check() } == "leewaySeconds")
+    wrong.leewaySeconds = 301
+    #expect(field { try wrong.check() } == "leewaySeconds")
+    wrong.leewaySeconds = 300
+    try wrong.check()
     #expect(field { _ = try ZitadelIssuer("http://id.example.com") } == "issuer")
     #expect(field { _ = try ZitadelClientId("") } == "clientId")
 }

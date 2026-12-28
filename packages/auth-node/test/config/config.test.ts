@@ -84,11 +84,17 @@ describe("WithDefaults", () => {
     expect(checkConfig({ ...base, leewaySeconds: 0 }).leewaySeconds).toBe(0);
   });
 
+  it("keeps a leeway of 5 minutes", () => {
+    expect(checkConfig({ ...base, leewaySeconds: 300 }).leewaySeconds).toBe(300);
+  });
+
   it.each([
     ["issuer", { issuer: "http://id.example.com" }],
     ["clientId", { clientId: "" }],
     ["defaultReturnTo", { defaultReturnTo: "//evil.example" }],
     ["leewaySeconds", { leewaySeconds: -1 }],
+    ["leewaySeconds", { leewaySeconds: 301 }],
+    ["leewaySeconds", { leewaySeconds: Number.POSITIVE_INFINITY }],
   ])("refuses a wrong %s", (field, change) => {
     expect(() => checkConfig({ ...base, ...(change as object) })).toThrow(
       `config_invalid (${field})`,

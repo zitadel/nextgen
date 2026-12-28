@@ -105,6 +105,8 @@ class ConfigTest {
         assertEquals("issuer", field(() -> base().issuer("http://id.example.com").build()));
         assertEquals("clientId", field(() -> ZitadelAuthConfig.builder().issuer("https://id.example.com").build()));
         assertEquals("leewaySeconds", field(() -> base().leewaySeconds(-1).build()));
+        assertEquals("leewaySeconds", field(() -> base().leewaySeconds(301).build()));
+        assertEquals(300, base().leewaySeconds(300).build().leeway());
         assertEquals("defaultReturnTo", field(() -> base().defaultReturnTo("//evil.example").build()));
     }
 
