@@ -283,14 +283,18 @@ mod service_tokens_are_cached_until_they_expire {
     }
 
     #[tokio::test]
-    async fn a_token_without_a_lifetime_stays_and_is_not_cached() {
-        let world = scripted(None);
-        world.source.token().await.unwrap();
+    async fn a_token_without_a_lifetime_lives_60_seconds_and_is_not_shared() {
+        for life in [None, Some(0)] {
+            let world = scripted(life);
+            world.source.token().await.unwrap();
+            assert_eq!(cached(&world.services).await, None);
 
-        world.clock.advance(Duration::from_hours(48));
+            world.clock.advance(Duration::from_secs(29));
+            assert_eq!(world.source.token().await.unwrap().reveal(), "a");
+            world.clock.advance(Duration::from_secs(1));
 
-        assert_eq!(world.source.token().await.unwrap().reveal(), "a");
-        assert_eq!(cached(&world.services).await, None);
+            assert_eq!(world.source.token().await.unwrap().reveal(), "b");
+        }
     }
 }
 
@@ -368,6 +372,19 @@ mod access_token_for_another_api {
         let api = resource(PAYROLL);
         let mut held = session(Some("unknown"));
         let set = ZitadelTokenSet::new(ZitadelAccessToken::new("payroll"), NOW + 3600);
+        held.resources.insert(api.clone(), set);
+
+        let next = app.tokens().access_token_for(&held, &api).await.unwrap();
+
+        assert_eq!(next.resources[&api].access_token.reveal(), "payroll");
+    }
+
+    #[tokio::test]
+    async fn a_token_without_a_lifetime_is_kept() {
+        let app = App::new();
+        let api = resource(PAYROLL);
+        let mut held = session(Some("unknown"));
+        let set = ZitadelTokenSet::new(ZitadelAccessToken::new("payroll"), 0);
         held.resources.insert(api.clone(), set);
 
         let next = app.tokens().access_token_for(&held, &api).await.unwrap();
