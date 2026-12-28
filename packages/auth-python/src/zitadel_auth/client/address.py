@@ -94,6 +94,10 @@ def checked_transport(request: Request, timeout: float) -> Response:
             events = _SocketStream(answer)
             # Closing the connection would close the answer too.
             streaming = True
+            if connection.sock is not None:
+                # The reference of the reader keeps the socket open until the stream ends.
+                connection.sock.close()
+                connection.sock = None
             return Response(answer.status, Headers(answer.getheaders()), stream=events)
         body = answer.read(MAX_ANSWER + 1)
         if len(body) > MAX_ANSWER:

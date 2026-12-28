@@ -232,6 +232,11 @@ func TestBackChannel(t *testing.T) {
 			t.Fatal("session kept")
 		}
 	})
+	w = httptest.NewRecorder()
+	receiver.ServeHTTP(w, post("nonsense"))
+	if w.Body.Len() != 0 {
+		t.Error("the server reads only the status", w.Body.String())
+	}
 }
 
 func TestBackChannelNeedsAnIndex(t *testing.T) {
@@ -325,4 +330,10 @@ func TestLogoutOnlyReturnsToThisSite(t *testing.T) {
 			t.Error(value, redirect.Location, err)
 		}
 	}
+	t.Run("an address of the application is this site", func(t *testing.T) {
+		redirect, err := a.logout.Start(request("/", nil), logout.ZitadelLogoutStartOptions{ReturnTo: "http://127.0.0.1:8080/bye"})
+		if err != nil || redirect.Location.String() != "/bye" {
+			t.Error(redirect.Location, err)
+		}
+	})
 }

@@ -200,6 +200,13 @@ func (h hook) AfterLogin(_ context.Context, s session.ZitadelUserSession) (sessi
 	return s, h.err
 }
 
+type changing func(*session.ZitadelUserSession)
+
+func (c changing) AfterLogin(_ context.Context, s session.ZitadelUserSession) (session.ZitadelUserSession, error) {
+	c(&s)
+	return s, nil
+}
+
 func TestHookRefuses(t *testing.T) {
 	t.Parallel()
 	a := newApp(t, func(p *login.ZitadelLoginParts) {
@@ -209,6 +216,31 @@ func TestHookRefuses(t *testing.T) {
 	if _, err := a.login.Finish(browse(t, redirect)); !errors.Is(err, failure.CodeLoginRefused) {
 		t.Fatal(err)
 	}
+	t.Run("a hook cannot change the login", func(t *testing.T) {
+		t.Parallel()
+		for name, change := range map[string]func(*session.ZitadelUserSession){
+			"user":           func(s *session.ZitadelUserSession) { s.UserID = "eve" },
+			"server session": func(s *session.ZitadelUserSession) { s.ServerSessionID = "other" },
+			"tokens":         func(s *session.ZitadelUserSession) { s.Tokens.Scopes = []identifier.ZitadelScope{"all"} },
+		} {
+			a := newApp(t, func(p *login.ZitadelLoginParts) {
+				p.Hooks = []login.ZitadelLoginHook{changing(change)}
+			})
+			redirect, _ := a.login.Start(t.Context(), login.ZitadelLoginStartOptions{})
+			if _, err := a.login.Finish(browse(t, redirect)); !errors.Is(err, failure.CodeConfigInvalid) {
+				t.Error(name, err)
+			}
+		}
+	})
+	t.Run("another team than the asked one is refused", func(t *testing.T) {
+		t.Parallel()
+		a := newApp(t, nil)
+		a.issuer.LogIn(testkit.NewFakeUser("ada", testkit.WithTeam("acme")))
+		redirect, _ := a.login.Start(t.Context(), login.ZitadelLoginStartOptions{Team: "other"})
+		if _, err := a.login.Finish(browse(t, redirect)); !errors.Is(err, failure.CodeLoginRefused) {
+			t.Error(err)
+		}
+	})
 }
 
 func TestAssuranceRefused(t *testing.T) {
@@ -223,7 +255,7 @@ func TestAssuranceRefused(t *testing.T) {
 type replacing struct{ authorize.ZitadelIssuerStep }
 
 func (replacing) Prepare(_ context.Context, r authorize.ZitadelAuthorizeRequest) (authorize.ZitadelAuthorizeRequest, error) {
-	r.Params.Set("state", "mine")
+	r.Params.Set(r.Params.Get("ui_locales"), "mine")
 	return r, nil
 }
 
@@ -232,8 +264,11 @@ func TestOwnStepCannotReplaceSecurityValues(t *testing.T) {
 	a := newApp(t, func(p *login.ZitadelLoginParts) {
 		p.Steps = []authorize.ZitadelAuthorizeStep{replacing{}}
 	})
-	if _, err := a.login.Start(t.Context(), login.ZitadelLoginStartOptions{}); !errors.Is(err, failure.CodeConfigInvalid) {
-		t.Fatal(err)
+	// The step replaces the parameter that ui_locales names.
+	for _, name := range []string{"state", "scope", "request"} {
+		if _, err := a.login.Start(t.Context(), login.ZitadelLoginStartOptions{UILocales: []string{name}}); !errors.Is(err, failure.CodeConfigInvalid) {
+			t.Error(name, err)
+		}
 	}
 }
 

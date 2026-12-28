@@ -5,6 +5,7 @@ package proxy
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"net"
 	"net/http"
@@ -205,7 +206,11 @@ func NewHostedProxy(hosted *session.ZitadelHostedSession, server, app *url.URL, 
 			}
 		},
 		ModifyResponse: p.answer,
-		ErrorHandler: func(w http.ResponseWriter, _ *http.Request, _ error) {
+		ErrorHandler: func(w http.ResponseWriter, _ *http.Request, err error) {
+			if tooLarge := new(http.MaxBytesError); errors.As(err, &tooLarge) {
+				w.WriteHeader(http.StatusRequestEntityTooLarge)
+				return
+			}
 			problem := failure.ZitadelProblem{Status: http.StatusBadGateway, Title: "ZITADEL is not reachable"}
 			problem.Write(w)
 		},
@@ -318,6 +323,7 @@ func (p *ZitadelHostedProxy) answer(res *http.Response) error {
 func (p *ZitadelHostedProxy) allowed(r *http.Request) (ok, foreign bool) {
 	own := "/oauth/" + string(p.hosted.ProjectID())
 	clean := path.Clean(r.URL.Path) == strings.TrimSuffix(r.URL.Path, "/") &&
+		!strings.Contains(r.URL.Path, `\`) &&
 		!strings.Contains(strings.ToLower(r.URL.EscapedPath()), "%2f")
 	if rest, found := strings.CutPrefix(r.URL.Path, WellKnownPath); found {
 		ok = clean && rest == string(p.hosted.ProjectID())
@@ -359,6 +365,10 @@ func (p *ZitadelHostedProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	case !ok:
 		http.NotFound(w, r)
+		return
+	}
+	if r.ContentLength > maxBody {
+		w.WriteHeader(http.StatusRequestEntityTooLarge)
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), p.hosted.Timeout())

@@ -406,7 +406,7 @@ async fn the_cookie_of_the_server_becomes_the_one_of_the_application() {
         let cookies = [
             (
                 "set-cookie",
-                "__Host-zitadel_session=new; Path=/x; Domain=id.example.com",
+                "__Host-zitadel_session=new; Path=/x; Domain=id.example.com; Partitioned",
             ),
             ("set-cookie", "zitadel_session_other=x"),
         ];
@@ -418,7 +418,7 @@ async fn the_cookie_of_the_server_becomes_the_one_of_the_application() {
     let cookies: Vec<_> = response.headers().get_all("set-cookie").iter().collect();
     assert_eq!(
         cookies,
-        ["__Host-zitadel_session_abc=new; Path=/; HttpOnly; SameSite=Lax; Secure"]
+        ["__Host-zitadel_session_abc=new; Path=/; Partitioned; HttpOnly; SameSite=Lax; Secure"]
     );
     assert_eq!(response.headers()["cache-control"], "private, no-store");
 }

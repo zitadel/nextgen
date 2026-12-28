@@ -354,6 +354,18 @@ where
             let hosted = auth.sessions().is_ok_and(ZitadelSessions::is_hosted);
             let cookies = match found {
                 Ok((Some(renewed), _)) => {
+                    // In the minute after expiry another server can still be renewing.
+                    let waiting = renewed
+                        .session
+                        .access_token()
+                        .err()
+                        .filter(|e| matches!(e, ZitadelAuthError::TryAgain { .. }));
+                    if let Some(error) = waiting {
+                        let refuse = ZitadelRefuse::from(error);
+                        let mut answer = response(refuse.into_response()).await;
+                        set_cookies(answer.headers_mut(), &renewed.cookies);
+                        return Ok(request.into_response(answer).map_into_right_body());
+                    }
                     if let Ok(principal) = renewed.session.principal(auth.dialect().as_ref()) {
                         request.extensions_mut().insert(principal);
                     }
@@ -371,16 +383,16 @@ where
                 }
             };
             let mut answer = service.call(request).await?;
-            // A handler that wrote the session itself, such as at logout, wins.
-            let own = ZitadelSessions::writes_cookie(
-                answer
-                    .headers()
-                    .get_all(actix_web::http::header::SET_COOKIE)
-                    .map(HeaderValue::as_bytes),
-            );
-            if !own {
-                set_cookies(answer.headers_mut(), &cookies);
-            }
+            // A cookie that the handler wrote itself, such as at logout, wins by its name.
+            let name = |c: &[u8]| c.split(|b| *b == b'=').next().map(<[u8]>::to_vec);
+            let own: Vec<_> = answer
+                .headers()
+                .get_all(actix_web::http::header::SET_COOKIE)
+                .map(|c| name(c.as_bytes()))
+                .collect();
+            let mut cookies = cookies;
+            cookies.retain(|c| !own.contains(&name(c.as_bytes())));
+            set_cookies(answer.headers_mut(), &cookies);
             Ok(answer.map_into_left_body())
         })
     }

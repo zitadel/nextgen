@@ -256,8 +256,20 @@ func New(cfg config.ZitadelAuthConfig, opts ...ZitadelOption) (*ZitadelAuth, err
 }
 
 func (a *ZitadelAuth) buildRoutes(app, issuer *url.URL, receivers []receiver) (http.Handler, error) {
-	parts := routes.Parts{Receivers: map[string]logout.ZitadelLogoutReceiver{}}
+	callback := defaultCallbackPath
+	if app != nil && app.Path != "" && app.Path != "/" {
+		callback = app.Path
+	}
+	// The receivers are next to the callback. The hosted mode has fixed paths.
+	base := callback[:strings.LastIndex(callback, "/")+1]
+	if _, isHosted := a.parts.SessionSource.(*session.ZitadelHostedSession); isHosted {
+		base = "/auth/"
+	}
+	parts := routes.Parts{Receivers: map[string]logout.ZitadelLogoutReceiver{}, App: app}
 	for _, r := range receivers {
+		if r.path != "" && !strings.HasPrefix(r.path, "/") {
+			r.path = base + r.path
+		}
 		if _, twice := parts.Receivers[r.path]; twice {
 			return nil, fail.ConfigInvalid("logoutReceivers")
 		}
@@ -265,7 +277,7 @@ func (a *ZitadelAuth) buildRoutes(app, issuer *url.URL, receivers []receiver) (h
 	}
 	if len(receivers) == 0 {
 		if back, err := a.logout.BackChannel(); err == nil {
-			parts.Receivers[BackChannelLogoutPath] = back
+			parts.Receivers[base+"backchannel-logout"] = back
 		}
 	}
 	hosted, isHosted := a.parts.SessionSource.(*session.ZitadelHostedSession)
@@ -284,12 +296,12 @@ func (a *ZitadelAuth) buildRoutes(app, issuer *url.URL, receivers []receiver) (h
 			return nil, err
 		}
 		parts.Proxy, parts.ProxyPath = p, proxy.Path
+		parts.Host = func(r *http.Request) string {
+			_, host := bridge.Hosted(hosted).Origin(r)
+			return host
+		}
 	} else if app != nil && a.parts.SessionSource != nil {
 		parts.Login = a.login
-		callback := app.Path
-		if callback == "" || callback == "/" {
-			callback = defaultCallbackPath
-		}
 		parts.Routes.Login, parts.Routes.Callback = LoginPath, strings.TrimSuffix(callback, "/")
 	}
 	return routes.New(parts)

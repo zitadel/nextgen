@@ -205,6 +205,20 @@ func TestPrincipalAndContext(t *testing.T) {
 	if _, ok := session.From(t.Context()); ok {
 		t.Fatal("found")
 	}
+	t.Run("the principal is that of the session", func(t *testing.T) {
+		t.Parallel()
+		s := login(newWorld())
+		s.Team, s.Actor, s.ACR, s.AMR = "acme", "support", "mfa", []string{"pwd", "mfa"}
+		s.AuthTime = time.Unix(9_000, 0)
+		p, err := s.Principal(dialect.NewV4())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if p.Claims().String("sid") != "z1" || p.Team() != "acme" || p.Actor() != "support" ||
+			p.ACR() != "mfa" || len(p.AMR()) != 2 || p.AuthTime().Unix() != 9_000 {
+			t.Error(p.Claims(), p.Team(), p.Actor(), p.ACR(), p.AMR(), p.AuthTime())
+		}
+	})
 }
 
 func TestTheGrantedScopesOfASessionAreThoseOfItsPrincipal(t *testing.T) {

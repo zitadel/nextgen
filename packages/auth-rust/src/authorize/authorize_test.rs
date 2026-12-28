@@ -274,3 +274,12 @@ fn assurance_has_one_json_form() {
     let back: ZitadelAssurance = serde_json::from_str(&raw).unwrap();
     assert_eq!(back.max_age_seconds, Some(300));
 }
+
+#[test]
+fn the_scope_cannot_be_set_twice() {
+    let got = request()
+        .parameter("scope", "openid")
+        .unwrap()
+        .parameter("scope", "more");
+    assert!(got.is_err());
+}

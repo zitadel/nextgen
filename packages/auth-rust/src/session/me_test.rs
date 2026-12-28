@@ -55,7 +55,11 @@ async fn me_sends_the_query_and_the_named_project() {
 async fn me_fails_when_the_server_refuses() {
     let zitadel = Zitadel::live();
     let me = reads(&zitadel).await;
-    for (status, code) in [(401, "server_refused"), (502, "server_unavailable")] {
+    for (status, code) in [
+        (401, "server_refused"),
+        (502, "server_unavailable"),
+        (429, "server_unavailable"),
+    ] {
         zitadel.set_status(status);
         let error = me.profile(&[]).await.unwrap_err();
         assert_eq!(error.code().as_str(), code);

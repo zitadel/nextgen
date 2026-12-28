@@ -87,9 +87,10 @@ gate = mcp(auth, handler, ZitadelMcpEndpointOptions(resource_url="https://tools.
 app = mcp_asgi_app(gate)
 ```
 
-The gate keeps the event streams of a `GET` and of `subscriptions/listen` open and reads every
-other answer whole, so stateless JSON responses are the simplest setup. `auth_info(ctx)` gives a tool its caller, and `tool_context`
-with `gate.ask_url` asks the user a question on a page of the application.
+The gate keeps the event streams of a `GET` and of `subscriptions/listen` open and reads
+every other answer whole, so stateless JSON responses are the simplest setup.
+`auth_info(ctx)` gives a tool its caller, and `tool_context` with `gate.ask_url` asks the
+user a question on a page of the application.
 
 ## MCP client
 
