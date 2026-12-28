@@ -555,6 +555,7 @@
   },
   "checked": [
     "go",
+    "swift",
     "php",
     "rust",
     "node",
@@ -672,7 +673,10 @@
     }
   },
   "testExceptions": {
-    "swift": {},
+    "swift": {
+      "auth/auth#DecoratorRunsAfterAllOptions": "Swift has no decorator: every part is a field of ZitadelAuthOptions.",
+      "policy/endpoint#AClaimedSessionClosesItsAnonymousStream": "A ZitadelHttpResponse holds its whole body, so the endpoint serves no stream that stays open."
+    },
     "dotnet": {},
     "go": {},
     "rust": {

@@ -11,7 +11,8 @@
         "@zitadel/auth-php#test",
         "@zitadel/auth-rust#test",
         "@zitadel/auth-python#test",
-        "@zitadel/auth-dotnet#test"
+        "@zitadel/auth-dotnet#test",
+        "@zitadel/auth-swift#test"
       ],
       "inputs": [
         "$TURBO_DEFAULT$",
@@ -25,7 +26,9 @@
         "$TURBO_ROOT$/packages/auth-python/tests/**/*.py",
         "$TURBO_ROOT$/packages/auth-dotnet/src/**/*.cs",
         "$TURBO_ROOT$/packages/auth-dotnet/tests/**/*.cs",
-        "!$TURBO_ROOT$/packages/auth-dotnet/**/{bin,obj}/**"
+        "!$TURBO_ROOT$/packages/auth-dotnet/**/{bin,obj}/**",
+        "$TURBO_ROOT$/packages/auth-swift/Sources/**/*.swift",
+        "$TURBO_ROOT$/packages/auth-swift/Tests/**/*.swift"
       ],
       "outputs": []
     }
