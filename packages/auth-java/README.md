@@ -200,7 +200,7 @@ The default session is an encrypted cookie, read with `ZitadelServletFilter.sess
 
 ### APIs and guards
 
-`ZitadelProtectedResource.Options` takes `audiences` (default: the resource address), `tokenType`, `scopes` (all needed), `roles` (one needed), `callers` (default: users only), `verifier`, `proofs` and `problemDetails` (RFC 9457). `ZitadelRejectOptions` takes `callers`, `expectation`, `proofAddress`, `proofs` and `problemDetails`. `ZitadelWebhookVerifier.Options` takes `toleranceSeconds`, `bodyLimit`, `decrypter`, `replay`, `keys` and `replayProtection`.
+`ZitadelProtectedResource.Options` takes `audiences` (default: the resource address), `tokenType`, `scopes` (all needed), `roles` (all needed, in the active team), `callers` (default: users only), `verifier`, `proofs` and `problemDetails` (RFC 9457). `ZitadelRejectOptions` takes `callers`, `expectation`, `proofAddress`, `proofs` and `problemDetails`. `ZitadelWebhookVerifier.Options` takes `toleranceSeconds`, `bodyLimit`, `decrypter`, `replay`, `keys` and `replayProtection`.
 
 ### Tokens
 

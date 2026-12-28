@@ -7,7 +7,7 @@ ZitadelProtectedResource orders = auth.resource(ZitadelResourceUrl.of("https://o
 Filter guard = new ZitadelGuardFilter(orders.guard());
 ```
 
-The options are audiences, token type, scopes, roles, callers, verifier, proof checkers and problem details (RFC 9457). Only users are callers unless you name `SERVICE`. ZITADEL v4 puts the project ID into `aud`, so add it as an audience.
+The options are audiences, token type, scopes, roles (all of them, in the active team), callers, verifier, proof checkers and problem details (RFC 9457). Only users are callers unless you name `SERVICE`. ZITADEL v4 puts the project ID into `aud`, so add it as an audience.
 
 A JWT token is checked with the keys of the issuer. An opaque token is checked at the server (introspection).
 

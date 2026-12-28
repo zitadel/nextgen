@@ -120,7 +120,8 @@ public final class ZitadelProtectedResource {
             return ZitadelRefuse.of(403, ZitadelErrorCode.PERMISSION_MISSING,
                     challenges(sent, "insufficient_scope", needed), binding.headers(), details, null);
         }
-        if (!allowed || (!roles.isEmpty() && roles.stream().noneMatch(r -> principal.holds(r, principal.team())))) {
+        if (!allowed || (!roles.isEmpty()
+                && !roles.stream().allMatch(r -> principal.holds(r, principal.team())))) {
             return ZitadelRefuse.of(403, ZitadelErrorCode.PERMISSION_MISSING, List.of(), binding.headers(), details,
                     null);
         }
