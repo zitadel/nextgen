@@ -6,6 +6,7 @@ import (
 	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/rsa"
+	"encoding/base64"
 	"reflect"
 	"testing"
 
@@ -63,7 +64,7 @@ func TestParseRefusesBadKeys(t *testing.T) {
 	for name, key := range map[string]map[string]any{
 		"off the curve": {"kty": "EC", "crv": "P-256", "x": one, "y": one},
 		"short":         {"kty": "OKP", "crv": "Ed25519", "x": "YQ"},
-		"shared":        {"kty": "oct", "k": "YQ"},
+		"shared":        {"kty": "oct", "k": base64.RawURLEncoding.EncodeToString([]byte(rand.Text()))},
 		"exponent":      {"kty": "RSA", "n": one, "e": "AQ"},
 		"other case":    {"KTY": "OKP", "crv": "Ed25519", "x": one},
 	} {

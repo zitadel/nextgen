@@ -10,6 +10,7 @@ import (
 	"errors"
 	"go.zitadel.com/auth/identifier"
 	"io"
+	"maps"
 	"math/big"
 	"net/http"
 	"net/http/httptest"
@@ -155,37 +156,53 @@ func TestSignature(t *testing.T) {
 	})
 }
 
+func newSignatureKey(t *testing.T) *ecdsa.PrivateKey {
+	t.Helper()
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return key
+}
+
+func signatureJWK(t *testing.T, kid string, key *ecdsa.PrivateKey) map[string]any {
+	t.Helper()
+	members := ecMembers(t, &key.PublicKey)
+	members["use"], members["kid"], members["alg"] = "sig", kid, "ES256"
+	return members
+}
+
+func signatureOf(t *testing.T, key *ecdsa.PrivateKey, params string, components map[string]string) string {
+	t.Helper()
+	covered, _, _ := strings.Cut(strings.TrimPrefix(params, "("), ")")
+	var base strings.Builder
+	for quoted := range strings.FieldsSeq(covered) {
+		base.WriteString(quoted + ": " + components[strings.Trim(quoted, `"`)] + "\n")
+	}
+	base.WriteString(`"@signature-params": ` + params)
+	return "sig1=:" + base64.StdEncoding.EncodeToString(p1363(t, key, base.String())) + ":"
+}
+
 func TestSignatureVectors(t *testing.T) {
 	t.Parallel()
 	v := struct {
 		Now, MaxAgeSeconds int64
 		JWKS               struct{ Keys []map[string]any }
 	}{
-		JWKS: struct{ Keys []map[string]any }{
-			Keys: []map[string]any{
-				{
-					"use": "sig",
-					"kty": "EC",
-					"kid": "ec-1",
-					"crv": "P-256",
-					"alg": "ES256",
-					"x":   "DB39wf8werXn6Yahl3T5FmjUe6EJwF3y628cx3TqfOM",
-					"y":   "sSIig7XdNunVc1l-ok3zhfTzWg5gr-Uvl4qnP-PBOzM",
-				},
-				{
-					"use": "sig",
-					"kty": "EC",
-					"x":   "8rHJfdSBB109vCgKUOzhMbeH2cc-SOSbe7bYav5sado",
-					"y":   "5fcybzsB2qexlD8cnNO1en6lgMYWhXswgwun5dPOwBo",
-					"crv": "P-256",
-					"kid": "ec-2",
-					"alg": "ES256",
-				},
-			},
-		},
 		MaxAgeSeconds: 60,
 		Now:           1800000000,
 	}
+	ec1, ec2 := newSignatureKey(t), newSignatureKey(t)
+	orders := map[string]string{"@method": "GET", "@authority": "shop.example.com", "@path": "/orders", "@query": "?page=2"}
+	posted := maps.Clone(orders)
+	posted["@method"], posted["@query"] = "POST", "?"
+	posted["content-digest"] = "sha-256=:AVq9f1zFei3ZS3WQ8ErYCEJzkF7jPsXOvq5iJ2qX+GI=:"
+	getSignature := signatureOf(t, ec1, `("@method" "@authority" "@path" "@query");created=1800000000;keyid="ec-1";alg="ecdsa-p256-sha256";tag="agent"`, orders)
+	postSignature := signatureOf(t, ec1, `("@method" "@authority" "@path" "@query" "content-digest");created=1800000000;keyid="ec-1";alg="ecdsa-p256-sha256";tag="agent"`, posted)
+	expiresLaterSignature := signatureOf(t, ec2, `("@method" "@authority" "@path" "@query");created=1800000000;expires=1800000030;keyid="ec-2";alg="ecdsa-p256-sha256";tag="agent"`, orders)
+	expiredSignature := signatureOf(t, ec2, `("@method" "@authority" "@path" "@query");created=1800000000;expires=1799999970;keyid="ec-2";alg="ecdsa-p256-sha256";tag="agent"`, orders)
+	unreadableExpirySignature := signatureOf(t, ec2, `("@method" "@authority" "@path" "@query");created=1800000000;expires=soon;keyid="ec-2";alg="ecdsa-p256-sha256";tag="agent"`, orders)
+	v.JWKS.Keys = []map[string]any{signatureJWK(t, "ec-1", ec1), signatureJWK(t, "ec-2", ec2)}
 	var keys []jose.ZitadelPublicKey
 	for _, k := range v.JWKS.Keys {
 		public, ok := jwk.Parse(k)
@@ -212,7 +229,7 @@ func TestSignatureVectors(t *testing.T) {
 			Method: "GET",
 			URL:    "https://shop.example.com/orders?page=2",
 			Headers: map[string]string{
-				"Signature":       "sig1=:QvUL3oseRBLBrYYnqAwD2APbCQGMpZp90XRZYOejBMfitrsuGhl7pgrqpa5keYHUqffkiFYRR9ed5BwnvlfXrg==:",
+				"Signature":       getSignature,
 				"Signature-Input": "sig1=(\"@method\" \"@authority\" \"@path\" \"@query\");created=1800000000;keyid=\"ec-1\";alg=\"ecdsa-p256-sha256\";tag=\"agent\"",
 			},
 			Valid: true,
@@ -223,7 +240,7 @@ func TestSignatureVectors(t *testing.T) {
 			URL:    "https://shop.example.com/orders",
 			Headers: map[string]string{
 				"Content-Digest":  "sha-256=:AVq9f1zFei3ZS3WQ8ErYCEJzkF7jPsXOvq5iJ2qX+GI=:",
-				"Signature":       "sig1=:QlCCO4sLh37U2ejEXHejgH7b/FjqRj+uesJlUd06znblhryM6LAsSi0dmec3du07XA/Go0E/EcUIt1vdXxFruw==:",
+				"Signature":       postSignature,
 				"Signature-Input": "sig1=(\"@method\" \"@authority\" \"@path\" \"@query\" \"content-digest\");created=1800000000;keyid=\"ec-1\";alg=\"ecdsa-p256-sha256\";tag=\"agent\"",
 			},
 			Body:  "{\"a\":1}",
@@ -234,7 +251,7 @@ func TestSignatureVectors(t *testing.T) {
 			Method: "DELETE",
 			URL:    "https://shop.example.com/orders?page=2",
 			Headers: map[string]string{
-				"Signature":       "sig1=:QvUL3oseRBLBrYYnqAwD2APbCQGMpZp90XRZYOejBMfitrsuGhl7pgrqpa5keYHUqffkiFYRR9ed5BwnvlfXrg==:",
+				"Signature":       getSignature,
 				"Signature-Input": "sig1=(\"@method\" \"@authority\" \"@path\" \"@query\");created=1800000000;keyid=\"ec-1\";alg=\"ecdsa-p256-sha256\";tag=\"agent\"",
 			},
 			Valid: false,
@@ -244,7 +261,7 @@ func TestSignatureVectors(t *testing.T) {
 			Method: "GET",
 			URL:    "https://evil.example.com/orders?page=2",
 			Headers: map[string]string{
-				"Signature":       "sig1=:QvUL3oseRBLBrYYnqAwD2APbCQGMpZp90XRZYOejBMfitrsuGhl7pgrqpa5keYHUqffkiFYRR9ed5BwnvlfXrg==:",
+				"Signature":       getSignature,
 				"Signature-Input": "sig1=(\"@method\" \"@authority\" \"@path\" \"@query\");created=1800000000;keyid=\"ec-1\";alg=\"ecdsa-p256-sha256\";tag=\"agent\"",
 			},
 			Valid: false,
@@ -254,7 +271,7 @@ func TestSignatureVectors(t *testing.T) {
 			Method: "GET",
 			URL:    "https://shop.example.com/orders?page=3",
 			Headers: map[string]string{
-				"Signature":       "sig1=:QvUL3oseRBLBrYYnqAwD2APbCQGMpZp90XRZYOejBMfitrsuGhl7pgrqpa5keYHUqffkiFYRR9ed5BwnvlfXrg==:",
+				"Signature":       getSignature,
 				"Signature-Input": "sig1=(\"@method\" \"@authority\" \"@path\" \"@query\");created=1800000000;keyid=\"ec-1\";alg=\"ecdsa-p256-sha256\";tag=\"agent\"",
 			},
 			Valid: false,
@@ -265,7 +282,7 @@ func TestSignatureVectors(t *testing.T) {
 			URL:    "https://shop.example.com/orders",
 			Headers: map[string]string{
 				"Content-Digest":  "sha-256=:AVq9f1zFei3ZS3WQ8ErYCEJzkF7jPsXOvq5iJ2qX+GI=:",
-				"Signature":       "sig1=:QlCCO4sLh37U2ejEXHejgH7b/FjqRj+uesJlUd06znblhryM6LAsSi0dmec3du07XA/Go0E/EcUIt1vdXxFruw==:",
+				"Signature":       postSignature,
 				"Signature-Input": "sig1=(\"@method\" \"@authority\" \"@path\" \"@query\" \"content-digest\");created=1800000000;keyid=\"ec-1\";alg=\"ecdsa-p256-sha256\";tag=\"agent\"",
 			},
 			Body:  "{\"a\":2}",
@@ -285,7 +302,7 @@ func TestSignatureVectors(t *testing.T) {
 			Method: "GET",
 			URL:    "https://shop.example.com/orders?page=2",
 			Headers: map[string]string{
-				"Signature":       "sig1=:NIuier8NMAEIcB5g7lS0ybHpMP/p5mmURFTn3nbAcPhoBadAK9SURd8np1nyNJGCaywdRBc5asJDP44BlX8oZw==:",
+				"Signature":       expiresLaterSignature,
 				"Signature-Input": "sig1=(\"@method\" \"@authority\" \"@path\" \"@query\");created=1800000000;expires=1800000030;keyid=\"ec-2\";alg=\"ecdsa-p256-sha256\";tag=\"agent\"",
 			},
 			Valid: true,
@@ -295,7 +312,7 @@ func TestSignatureVectors(t *testing.T) {
 			Method: "GET",
 			URL:    "https://shop.example.com/orders?page=2",
 			Headers: map[string]string{
-				"Signature":       "sig1=:PuN6Qqhx9SY2z1F6HXxvhSOn99zH/MdtSN1dXRB3bIok+Xb7PLz89mS8Yu2fJKF4FNinowYS38IbjKrIcfTbkA==:",
+				"Signature":       expiredSignature,
 				"Signature-Input": "sig1=(\"@method\" \"@authority\" \"@path\" \"@query\");created=1800000000;expires=1799999970;keyid=\"ec-2\";alg=\"ecdsa-p256-sha256\";tag=\"agent\"",
 			},
 			Valid: false,
@@ -305,7 +322,7 @@ func TestSignatureVectors(t *testing.T) {
 			Method: "GET",
 			URL:    "https://shop.example.com/orders?page=2",
 			Headers: map[string]string{
-				"Signature":       "sig1=:shWqhSc0ukRtJShx7Tm5CKz7cBsGLvXrNcSvwW+/NkfscMj8rOw5d5aZJvOyenNiC66DuHXzjZoA9wruET/SmQ==:",
+				"Signature":       unreadableExpirySignature,
 				"Signature-Input": "sig1=(\"@method\" \"@authority\" \"@path\" \"@query\");created=1800000000;expires=soon;keyid=\"ec-2\";alg=\"ecdsa-p256-sha256\";tag=\"agent\"",
 			},
 			Valid: false,
