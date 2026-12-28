@@ -18,9 +18,14 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 
-/** Lets a request through only if the guard does. The body stays unread for the application. */
+/**
+ * Lets a request through only if the guard does. The application can still read the body. A signed request has its
+ * body read first; multipart parts of such a request are not available afterwards.
+ */
 public final class ZitadelGuardFilter implements Filter {
     private static final String PRINCIPAL = "com.zitadel.auth.principal";
+    // An HTTP signature covers the body; one byte more than the library takes is refused.
+    private static final int SIGNED_BODY = 1024 * 1024;
     private final ZitadelGuard guard;
 
     public ZitadelGuardFilter(ZitadelGuard guard) {
@@ -34,9 +39,10 @@ public final class ZitadelGuardFilter implements Filter {
                 || !(servletResponse instanceof HttpServletResponse response)) {
             throw new ServletException("an HTTP request is needed");
         }
+        boolean signed = request.getHeader("signature-input") != null;
         ZitadelHttpRequest found;
         try {
-            found = ZitadelServlets.request(request, -1);
+            found = ZitadelServlets.request(request, signed ? SIGNED_BODY : -1);
         } catch (IllegalArgumentException e) {
             response.setStatus(400);
             return;
@@ -49,7 +55,7 @@ public final class ZitadelGuardFilter implements Filter {
             if (proceed.principal() != null) {
                 request.setAttribute(PRINCIPAL, proceed.principal());
             }
-            chain.doFilter(request, response);
+            chain.doFilter(signed ? new ReplayedRequest(request, found.body()) : request, response);
         } else if (result instanceof ZitadelRedirect redirect) {
             redirect.cookies().forEach(cookie -> response.addHeader("set-cookie", cookie));
             ZitadelServlets.write(ZitadelHttpResponse.redirect(redirect.location())

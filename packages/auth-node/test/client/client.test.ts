@@ -385,6 +385,34 @@ describe("OnlyPublicAddressesAreDialed", () => {
   );
 });
 
+describe("TheClientChecksItsSettings", () => {
+  const auth = async () => new ZitadelAuth((await ZitadelFakeIssuer.create()).config());
+
+  it("needs secrets for a store of the application", async () => {
+    const held = new ZitadelMemoryTokenStore();
+    const own = {
+      get: held.get.bind(held),
+      put: held.put.bind(held),
+      take: held.take.bind(held),
+    };
+    const found = await auth();
+    const plain = new ZitadelAuth({ issuer: found.config.issuer, clientId: found.config.clientId });
+    const redirectUrl = "https://app.example.com/auth/callback";
+    expect(() => new ZitadelMcpClient(plain, { store: own, redirectUrl })).toThrow(
+      "config_invalid (secrets)",
+    );
+    expect(() => new ZitadelMcpClient(plain, { store: held, redirectUrl })).not.toThrow();
+  });
+
+  it("refuses a redirect address with a fragment", async () => {
+    const found = await auth();
+    const redirectUrl = "https://app.example.com/auth/callback#part";
+    expect(() => new ZitadelMcpClient(found, { redirectUrl })).toThrow(
+      "config_invalid (redirectUrl)",
+    );
+  });
+});
+
 interface AppClientCase {
   readonly name: string;
   readonly listed: readonly string[];

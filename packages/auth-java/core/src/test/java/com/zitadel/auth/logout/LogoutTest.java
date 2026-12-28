@@ -19,11 +19,14 @@ import com.zitadel.auth.identifier.ZitadelSessionId;
 import com.zitadel.auth.internal.Json;
 import com.zitadel.auth.internal.Params;
 import com.zitadel.auth.jose.ZitadelJwt;
+import com.zitadel.auth.port.ZitadelCache;
 import com.zitadel.auth.port.ZitadelHttpRequest;
 import com.zitadel.auth.port.ZitadelHttpResponse;
 import com.zitadel.auth.session.ZitadelMemoryStore;
+import com.zitadel.auth.session.ZitadelSessionIndex;
 import com.zitadel.auth.session.ZitadelStoredSession;
 import com.zitadel.auth.session.ZitadelUserSession;
+import com.zitadel.auth.session.ZitadelUserSessionStore;
 import com.zitadel.auth.testkit.ZitadelFakeIssuer;
 import com.zitadel.auth.testkit.ZitadelFixedClock;
 import com.zitadel.auth.testkit.ZitadelScriptedTransport;
@@ -174,6 +177,81 @@ class LogoutTest {
         assertFalse(stored());
         assertEquals(400, post(Map.of(), "JWT"));
         assertEquals(200, post(Map.of("jti", "2"), "logout+jwt"));
+    }
+
+    @Test
+    void backChannelTypeIsOptional() {
+        var claims = Map.<String, Object>of("iss", ISSUER, "sub", "ada", "aud", "app", "jti", "9", "iat", 10_000,
+                "exp", 10_600, "events", Map.of("http://schemas.openid.net/event/backchannel-logout", Map.of()));
+        var receiver = auth.logout().backChannel();
+        var wrong = new ZitadelJwt(clock).sign(claims, signer, Map.of("typ", "at+jwt"));
+        assertEquals(400, receiver.receive(message(wrong)).status());
+        var upper = new ZitadelJwt(clock).sign(claims, signer, Map.of("typ", "application/LOGOUT+JWT"));
+        assertEquals(200, receiver.receive(message(upper)).status());
+        var none = new java.util.HashMap<String, Object>();
+        none.put("typ", null);
+        var other = new java.util.HashMap<>(claims);
+        other.put("jti", "10");
+        assertEquals(200, receiver.receive(message(new ZitadelJwt(clock).sign(other, signer, none))).status());
+    }
+
+    @Test
+    void backChannelCanBeSentAgainAfterAFailedDelete() {
+        var fail = new java.util.concurrent.atomic.AtomicBoolean(true);
+        var failing = (ZitadelUserSessionStore) java.lang.reflect.Proxy.newProxyInstance(
+                getClass().getClassLoader(),
+                new Class<?>[] {ZitadelUserSessionStore.class, ZitadelSessionIndex.class},
+                (proxy, method, arguments) -> {
+                    if (method.getName().startsWith("deleteBy") && fail.getAndSet(false)) {
+                        throw new IllegalStateException("down");
+                    }
+                    return method.invoke(store, arguments);
+                });
+        var other = new ZitadelAuth(config, ZitadelAuthOptions.builder().http(issuer).clock(clock)
+                .sessionSource(new ZitadelStoredSession(failing, new ZitadelSealer(config.secrets()),
+                        config.lifetime(), clock, true))
+                .build());
+        var token = new ZitadelJwt(clock).sign(Map.of("iss", ISSUER, "sub", "ada", "aud", "app", "jti", "1", "iat",
+                10_000, "exp", 10_600, "events",
+                Map.of("http://schemas.openid.net/event/backchannel-logout", Map.of())), signer, Map.of());
+        assertEquals(503, other.logout().backChannel().receive(message(token)).status());
+        clock.advance(java.time.Duration.ofSeconds(2));
+        assertEquals(200, other.logout().backChannel().receive(message(token)).status());
+        assertFalse(stored());
+    }
+
+    @Test
+    void backChannelEventIsAnObject() {
+        String event = "http://schemas.openid.net/event/backchannel-logout";
+        assertEquals(400, post(Map.of("events", List.of(event)), "logout+jwt"));
+        assertEquals(400, post(Map.of("events", Map.of(event, "yes")), "logout+jwt"));
+        assertTrue(stored());
+    }
+
+    @Test
+    void backChannelMarksTheMessageBeforeItEndsSessions() {
+        var taken = new ZitadelCache() {
+            @Override
+            public String get(String key) {
+                return null;
+            }
+
+            @Override
+            public void put(String key, String value, long lifeSeconds) {
+            }
+
+            @Override
+            public boolean addIfAbsent(String key, long lifeSeconds) {
+                return false;
+            }
+        };
+        var other = new ZitadelAuth(config, ZitadelAuthOptions.builder().http(issuer).clock(clock)
+                .sessionSource(source).cache(taken).build());
+        var token = new ZitadelJwt(clock).sign(Map.of("iss", ISSUER, "sub", "ada", "aud", "app", "jti", "1", "iat",
+                10_000, "exp", 10_600, "events",
+                Map.of("http://schemas.openid.net/event/backchannel-logout", Map.of())), signer, Map.of());
+        assertEquals(400, other.logout().backChannel().receive(message(token)).status());
+        assertTrue(stored());
     }
 
     @Test

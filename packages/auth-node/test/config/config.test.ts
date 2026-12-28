@@ -106,6 +106,8 @@ describe("ValidateWebLogin", () => {
 
   it.each([
     ["redirectUrl", { redirectUrl: "http://app.example/cb" }],
+    ["redirectUrl", { redirectUrl: "https://app.example/cb#part" }],
+    ["redirectUrl", { redirectUrl: "https://app.example/cb#" }],
     ["secrets", { secrets: [ZitadelSecret.from("short")] }],
     ["lifetime.max", { lifetime: { idleSeconds: 10, maxSeconds: 5 } }],
   ])("refuses a wrong %s", (field, change) => {

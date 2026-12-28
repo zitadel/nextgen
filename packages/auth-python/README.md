@@ -103,7 +103,9 @@ user a question on a page of the application.
 returns a function that sends a `Request` to the server with the token of that user. It raises
 `ZitadelAuthError("login_required")` with `login_url`; `finish(request, owner=...)` handles the
 redirect back. `connect_service(server)` calls as the application. Use a shared
-`ZitadelTokenStore` when there is more than one process.
+`ZitadelTokenStore` when there is more than one process. A store of your own needs the
+`secrets` of the configuration, which seal its values: without them the client raises
+`config_invalid`. Without a store, tokens stay in memory.
 
 The client uses the application's own client only for listed servers: `ZitadelMcpClientOptions(app_client_servers=["https://tools.example.com"])`. For the official SDK client, wrap the returned function with `zitadel_auth.integrations.mcp.mcp_http_client`.
 

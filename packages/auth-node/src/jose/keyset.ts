@@ -54,6 +54,10 @@ export class ZitadelKeySet {
     }
     if (this.#pending !== undefined && (this.#keys.length === 0 || unknown)) {
       await this.#pending;
+      // That fetch can have read a cache that does not have this key yet.
+      if (this.#keys.length > 0 && this.#failed === undefined && !this.#has(keyId)) {
+        return this.keys(keyId);
+      }
     } else {
       // A refresh that only renews known keys never delays or fails a check.
       this.#pending?.catch(() => undefined);
@@ -84,6 +88,7 @@ export class ZitadelKeySet {
         if (this.#keys.length > 0 && this.#has(keyId)) {
           this.#readAt = now;
           this.#triedAt = Number.NEGATIVE_INFINITY;
+          this.#failed = undefined;
           return;
         }
       }

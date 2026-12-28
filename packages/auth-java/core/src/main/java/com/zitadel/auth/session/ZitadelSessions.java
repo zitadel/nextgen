@@ -62,6 +62,9 @@ public final class ZitadelSessions {
     }
 
     private ZitadelOpenedSession touch(ZitadelUserSession session, ZitadelUserSession next) {
+        if (next.storage.refused) {
+            return new ZitadelOpenedSession(next, List.of());
+        }
         boolean stale = clock.now().toEpochMilli() - next.lastUsed().toEpochMilli() >= 60_000;
         if (next == session && !stale) {
             return new ZitadelOpenedSession(session, List.of());
@@ -77,7 +80,8 @@ public final class ZitadelSessions {
     }
 
     public List<String> save(ZitadelUserSession session) {
-        return source.save(session);
+        // After a refused renewal another server can hold the newer cookie, so none is written.
+        return session.storage.refused ? List.of() : source.save(session);
     }
 
     public List<String> end(ZitadelUserSession session) {
@@ -124,6 +128,7 @@ public final class ZitadelSessions {
             source.end(session);
             throw error;
         }
+        session.storage.refused = true;
         boolean late = clock.now().toEpochMilli() - expires.toEpochMilli() >= 60_000;
         return session.toBuilder().unavailable(late
                 ? ZitadelAuthException.loginRequired(loginUrl.apply(session.team(), null), null)

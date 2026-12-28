@@ -398,6 +398,7 @@ class ZitadelJwt:
         audiences: Iterable[str] | None = None,
         types: Iterable[str] | None = None,
         require_expiry: bool = True,
+        require_type: bool = True,
     ) -> ZitadelClaims:
         parts = token.split(".")
         if len(parts) != 3:
@@ -420,6 +421,8 @@ class ZitadelJwt:
             for key in keys(kid)
         ):
             raise _invalid("signature")
+        if not require_type and header.get("typ") is None:
+            types = None
         self._check(header, claims, issuer, audiences, types, require_expiry)
         return claims
 

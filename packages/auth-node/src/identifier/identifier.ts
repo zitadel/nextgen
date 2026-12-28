@@ -84,6 +84,15 @@ declare const issuerBrand: unique symbol;
 const loopback = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
 /**
+ * Whether the host name of a URL is the own machine, where development runs on
+ * `http`. These three names count and no other.
+ * @internal
+ */
+export function isLoopback(hostname: string): boolean {
+  return loopback.has(hostname);
+}
+
+/**
  * The address of the Zitadel instance.
  * The text stays exactly as written, so no slash is added or removed.
  */

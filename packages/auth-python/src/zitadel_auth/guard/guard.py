@@ -11,7 +11,7 @@ from urllib.parse import urlsplit
 from zitadel_auth.credential.token import ZitadelAccessToken
 from zitadel_auth.dialect.dialect import ZitadelPrincipal
 from zitadel_auth.failure.failure import ZitadelAuthError, ZitadelChallenge, ZitadelProblem
-from zitadel_auth.internal.text import host_of
+from zitadel_auth.internal.text import host_of, is_local_host
 from zitadel_auth.port.web import Headers, Request, Response
 from zitadel_auth.session.session import (
     ZitadelOpenedSession,
@@ -119,13 +119,8 @@ def session_cookies(request: Request) -> list[str]:
 
 
 def is_loopback(hostname: str) -> bool:
-    hostname = hostname.strip("[]")
-    return (
-        hostname == "localhost"
-        or hostname.endswith(".localhost")
-        or hostname == "::1"
-        or re.fullmatch(r"127\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}", hostname) is not None
-    )
+    name = hostname.strip("[]")
+    return name.endswith(".localhost") or is_local_host(name)
 
 
 def secured(request: Request, cookies: Sequence[str]) -> list[str]:
@@ -138,11 +133,16 @@ def secured(request: Request, cookies: Sequence[str]) -> list[str]:
     ]
 
 
+def unwritten(written: Iterable[str], cookies: Sequence[str]) -> list[str]:
+    """The cookies that the handler did not write: its own cookie of a name wins."""
+    names = {one.partition("=")[0].strip() for one in written}
+    return [c for c in cookies if c.partition("=")[0].strip() not in names]
+
+
 def with_session_cookies(response: Response, cookies: Sequence[str]) -> Response:
     if not cookies:
         return response
-    present = set(response.headers.get_all("set-cookie"))
-    out = with_cookies(response, [c for c in cookies if c not in present])
+    out = with_cookies(response, unwritten(response.headers.get_all("set-cookie"), cookies))
     headers = out.headers.copy()
     headers.set("cache-control", "private, no-store")
     return replace(out, headers=headers)

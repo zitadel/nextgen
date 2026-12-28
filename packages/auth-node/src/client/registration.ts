@@ -4,7 +4,7 @@ import {
   ZitadelSignedCredential,
 } from "../credential/credential.ts";
 import { ZitadelAuthError } from "../failure/failure.ts";
-import type { ZitadelClientId, ZitadelIssuer } from "../identifier/identifier.ts";
+import { type ZitadelClientId, type ZitadelIssuer, isLoopback } from "../identifier/identifier.ts";
 import type { ZitadelSigner } from "../jose/jose.ts";
 import type { ZitadelServerMetadata } from "../metadata/metadata.ts";
 import type { ZitadelCallOptions } from "../port/port.ts";
@@ -85,10 +85,7 @@ export interface ZitadelClientInfo {
 }
 
 function local(url: URL): boolean {
-  return (
-    !["http:", "https:"].includes(url.protocol) ||
-    ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)
-  );
+  return !["http:", "https:"].includes(url.protocol) || isLoopback(url.hostname);
 }
 
 /**

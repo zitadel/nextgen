@@ -1,3 +1,4 @@
+import { isLoopback } from "../identifier/identifier.ts";
 import { ZitadelAttributes } from "../telemetry/telemetry.ts";
 import { observe } from "../telemetry/channel.ts";
 import { ZitadelAccessToken } from "../credential/credential.ts";
@@ -179,16 +180,8 @@ export function sessionCookies(request: Request): readonly string[] {
   return secured(request, opened.get(request)?.cookies ?? []);
 }
 
-/**
- * The host name is the own machine, where development runs on http.
- */
-export function isLoopback(hostname: string): boolean {
-  return (
-    hostname === "localhost" ||
-    hostname.endsWith(".localhost") ||
-    hostname === "[::1]" ||
-    /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(hostname)
-  );
+function cookieNameOf(cookie: string): string {
+  return cookie.split("=", 1)[0]?.trim() ?? "";
 }
 
 // A cookie only travels over https, except to the own machine.
@@ -205,7 +198,7 @@ function secured(request: Request, cookies: readonly string[]): readonly string[
 
 /**
  * The response with the cookies of a session, which no cache may keep. A cookie
- * that the response already sets is not set twice.
+ * that the response already sets keeps the value of the response.
  *
  * @example
  * ```ts
@@ -216,10 +209,11 @@ export function withSessionCookies(response: Response, cookies: readonly string[
   if (cookies.length === 0) {
     return response;
   }
-  const set = new Set(response.headers.getSetCookie());
+  // A cookie that the handler wrote wins by name, such as after a logout.
+  const set = new Set(response.headers.getSetCookie().map(cookieNameOf));
   const added = withCookies(
     response,
-    cookies.filter((one) => !set.has(one)),
+    cookies.filter((one) => !set.has(cookieNameOf(one))),
   );
   const headers = new Headers(added.headers);
   headers.set("cache-control", "private, no-store");

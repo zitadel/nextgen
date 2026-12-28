@@ -64,6 +64,8 @@ def test_RefusedRenewalKeepsTheCookie(offset: int, code: str) -> None:
     assert opened.session is not None
     # The cookie is never deleted after a refusal.
     assert not any(c.startswith("__Host-zitadel-session=;") for c in opened.cookies)
+    # Nor written, also when the time of its last use is old.
+    assert not opened.cookies
     assert _error(opened.session.access_token) == code
     # Without a refresh token the login ends with its token.
     last = login(

@@ -5,11 +5,12 @@ import {
   type ZitadelSecret,
 } from "../credential/credential.ts";
 import { ZitadelAuthError } from "../failure/failure.ts";
-import type {
-  ZitadelProjectId,
-  ZitadelServerSessionId,
-  ZitadelSessionId,
-  ZitadelUserId,
+import {
+  type ZitadelProjectId,
+  type ZitadelServerSessionId,
+  type ZitadelSessionId,
+  type ZitadelUserId,
+  isLoopback,
 } from "../identifier/identifier.ts";
 import { type ZitadelCallOptions, type ZitadelClock, systemClock } from "../port/port.ts";
 import { ZitadelMe } from "./me.ts";
@@ -467,11 +468,6 @@ function escapeName(value: string): string {
   return out;
 }
 
-function loopback(host: string): boolean {
-  const name = URL.parse(`http://${host}`)?.hostname ?? "";
-  return name === "localhost" || name === "[::1]" || /^127(\.\d+){3}$/.test(name);
-}
-
 function first(headers: Headers, name: string): string {
   return (headers.get(name) ?? "").split(",", 1)[0]?.trim() ?? "";
 }
@@ -686,8 +682,8 @@ export class ZitadelHostedSession implements ZitadelUserSessionSource {
     if (this.#options.perRequestOrigin !== true || request === undefined) {
       return !this.#insecure;
     }
-    const { protocol, host } = this.origin(request);
-    return protocol !== "http:" || !loopback(host);
+    const { protocol, hostname } = this.origin(request);
+    return protocol !== "http:" || !isLoopback(hostname);
   }
 
   /**

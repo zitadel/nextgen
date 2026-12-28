@@ -47,6 +47,8 @@ const maxBody = 1 << 20;
 const maxComponents = 32;
 const maxBase = 64 << 10;
 const label = "sig1";
+// A time of a signature: digits only.
+const seconds = /^\d{1,15}$/;
 const standard = "RFC 9421";
 
 const httpAlgorithms: Readonly<Record<string, string>> = {
@@ -284,7 +286,10 @@ function parseInput(header: string | null):
       return undefined;
     }
     const value = item.slice(at + 1);
-    params.set(item.slice(0, at), unquote(value) ?? value);
+    const name = item.slice(0, at);
+    // The times are numbers, so a quoted one stays as it is and is refused.
+    const numeric = name === "created" || name === "expires";
+    params.set(name, numeric ? value : (unquote(value) ?? value));
   }
   return { raw, names, params };
 }
@@ -378,13 +383,13 @@ export class ZitadelHttpSignatureChecker implements ZitadelProofChecker {
       throw invalid();
     }
     const now = (this.#clock?.now() ?? new Date()).getTime() / 1000;
-    const created = Number(input.params.get("created") ?? Number.NaN);
-    if (!(Math.abs(now - created) <= this.#maxAgeSeconds)) {
+    const created = input.params.get("created") ?? "";
+    if (!(seconds.test(created) && Math.abs(now - Number(created)) <= this.#maxAgeSeconds)) {
       throw invalid();
     }
     // The signer can end its signature earlier (RFC 9421 section 2.3).
     const expires = input.params.get("expires");
-    if (expires !== undefined && !(/^\d{1,15}$/.test(expires) && now <= Number(expires))) {
+    if (expires !== undefined && !(seconds.test(expires) && now <= Number(expires))) {
       throw invalid();
     }
     const header = request.headers.get("signature") ?? "";
