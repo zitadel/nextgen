@@ -804,7 +804,7 @@ final readonly class ZitadelMcpEndpoint implements MiddlewareInterface
             return $this->status(403);
         }
         $team = $principal->team;
-        if ($rule->roles !== [] && ($team === null || !array_any(
+        if ($rule->roles !== [] && ($team === null || !array_all(
             $rule->roles,
             static fn(string $role): bool => $principal->hasRole(new ZitadelRole($role), $team),
         ))) {

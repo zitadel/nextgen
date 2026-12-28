@@ -256,6 +256,19 @@ final class ResourceTest extends AuthTestCase
         self::assertSame(403, $result->status);
     }
 
+    public function testEveryRoleIsNeededInOneTeam(): void
+    {
+        $team = new ZitadelTeamId('acme');
+        $both = $this->issuer->user('ada')->inTeam($team)->withRole(new ZitadelRole('admin'))->withRole(new ZitadelRole('reader'))->token(self::API);
+        $one = $this->issuer->user('ada')->inTeam($team)->withRole(new ZitadelRole('admin'))->token(self::API);
+        $resource = $this->resource(roles: ['admin', 'reader']);
+
+        self::assertInstanceOf(ZitadelProceed::class, $resource->decide($this->call(['Bearer ' . $both->reveal()])));
+        $result = $resource->decide($this->call(['Bearer ' . $one->reveal()]));
+        self::assertInstanceOf(ZitadelRefuse::class, $result);
+        self::assertSame(403, $result->status);
+    }
+
     #[DataProvider('challenges')]
     public function testEveryChallengeNamesTheScopes(string $who): void
     {

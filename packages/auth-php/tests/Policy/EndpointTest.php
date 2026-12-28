@@ -1458,6 +1458,24 @@ final class EndpointTest extends McpTestCase
         self::assertSame(403, $this->send($this->guard(), $token, 'tools/call', ['name' => 'roled'])->getStatusCode());
     }
 
+    public function testEveryRoleOfARuleIsNeededInTheTeam(): void
+    {
+        $registry = new Registry();
+        $registry->registerTool($this->tool('pair', new ZitadelPolicy(roles: ['admin', 'reader'])), static fn(): string => '');
+        $endpoint = new ZitadelMcpEndpoint($this->auth(), $registry, new ZitadelResourceUrl(self::URL));
+        $claims = static function (string ...$roles): array {
+            $granted = [];
+            foreach ($roles as $role) {
+                $granted[$role] = ['acme' => 'acme'];
+            }
+
+            return ['urn:zitadel:iam:user:resourceowner:id' => 'acme', 'urn:zitadel:iam:org:project:roles' => $granted];
+        };
+
+        self::assertNotSame(403, $this->send($endpoint, $this->bearer($claims('admin', 'reader')), 'tools/call', ['name' => 'pair'])->getStatusCode());
+        self::assertSame(403, $this->send($endpoint, $this->bearer($claims('admin')), 'tools/call', ['name' => 'pair'])->getStatusCode());
+    }
+
     #[DataProvider('aResourceAddressMustBeInNormalFormCases')]
     public function testAResourceAddressMustBeInNormalForm(\Closure $case): void
     {
