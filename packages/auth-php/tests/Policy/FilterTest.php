@@ -436,7 +436,7 @@ final class FilterTest extends McpTestCase
     private function callsAsTheVector(array $case): void
     {
         $endpoint = new ZitadelMcpEndpoint($this->auth(), $this->visibilityRegistry(), new ZitadelResourceUrl(self::URL));
-        $response = $this->send($endpoint, $this->tokenOf($case['caller']), 'tools/call', ['name' => $case['name']]);
+        $response = $this->send($endpoint, $this->tokenOf($case['caller']), 'tools/call', ['name' => $case['tool']]);
 
         self::assertSame($case['status'], $response->getStatusCode());
     }

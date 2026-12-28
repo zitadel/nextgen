@@ -21,7 +21,7 @@ const sharedVectors = (() => {
     visibility: {
       entries: Record<string, Record<string, unknown> | null>;
       lists: { visibleToEveryone: boolean; caller: string | null; names: string[] }[];
-      calls: { caller: string | null; name: string; status: number }[];
+      calls: { caller: string | null; tool: string; status: number }[];
       malformed: Record<string, unknown>[];
     };
     sessions: {
@@ -539,11 +539,11 @@ describe("SharedVisibilityVectors", () => {
   );
 
   it.each(sharedVectors.shared.visibility.calls)(
-    "answers a call of $name by $caller with $status",
-    ran(sharedVectors.shared.visibility.calls, async ({ caller, name, status }) => {
+    "answers a call of $tool by $caller with $status",
+    ran(sharedVectors.shared.visibility.calls, async ({ caller, tool, status }) => {
       const { gate, entries } = sharedVectors;
       const { request } = await gate(entries, { visibleToEveryone: true });
-      expect((await request(caller, "tools/call", { name })).status).toBe(status);
+      expect((await request(caller, "tools/call", { name: tool })).status).toBe(status);
     }),
   );
 });
