@@ -106,3 +106,26 @@ def test_SubscriptionsFollowTheMappings() -> None:
     assert b"-32001" in listen(["file:///mapped"]).body
     before = len(policy.seen)
     assert listen(["file:///mapped"] * 101).status == 400 and len(policy.seen) == before
+
+
+def _asked(id: Any) -> str:
+    mapping = {
+        "action": {"name": "read"},
+        "resource": {"type": "doc", "id": "$params.arguments.id"},
+    }
+    values = {"token": {"sub": "ada"}, "params": {"arguments": {"id": id}}}
+    return str(fill_coaz(mapping, values).resource.id)
+
+
+@pytest.mark.parametrize(
+    ("id", "text"),
+    [(42, "42"), (-7, "-7"), (1.0, "1"), (9_007_199_254_740_991, "9007199254740991")],
+)
+def test_AuthorizesAWholeNumber(id: Any, text: str) -> None:
+    assert _asked(id) == text
+
+
+@pytest.mark.parametrize("id", [1.5, 1e-7, 9_007_199_254_740_992, 1e21, 1e30])
+def test_RefusesANumberThatIsNoExactID(id: Any) -> None:
+    with pytest.raises(ZitadelAuthError, match="config_invalid"):
+        _asked(id)

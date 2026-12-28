@@ -74,13 +74,11 @@ def _decimal(text: str) -> tuple[str, int]:
 
 def _float(text: str) -> float:
     value = float(text)
-    lossy = not math.isfinite(value) or (
-        value.is_integer() and _decimal(text) != _decimal(repr(value))
-    )
+    lossy = not math.isfinite(value) or _decimal(text) != _decimal(repr(value))
     return _Lossy(value) if lossy else value
 
 
-def _build(value: Any, depth: int, in_arguments: bool) -> Any:
+def _build(value: Any, depth: int, in_arguments: bool, in_params: bool = False) -> Any:
     if isinstance(value, _Pairs):
         if depth >= _MAX_DEPTH:
             raise ValueError("too deep")
@@ -93,13 +91,15 @@ def _build(value: Any, depth: int, in_arguments: bool) -> Any:
             seen.add(folded)
             if not in_arguments and key != folded and folded in _PROTOCOL_KEYS:
                 raise ValueError("key in another case")
-            out[key] = _build(item, depth + 1, in_arguments or key == "arguments")
+            out[key] = _build(
+                item, depth + 1, in_arguments or key == "arguments", in_params or key == "params"
+            )
         return out
     if isinstance(value, list):
         if depth >= _MAX_DEPTH:
             raise ValueError("too deep")
-        return [_build(item, depth + 1, in_arguments) for item in value]
-    if in_arguments and (type(value) is _Lossy or (type(value) is int and abs(value) > _EXACT)):
+        return [_build(item, depth + 1, in_arguments, in_params) for item in value]
+    if in_params and (type(value) is _Lossy or (type(value) is int and abs(value) > _EXACT)):
         raise ValueError("number that loses digits")
     return value
 
@@ -127,6 +127,7 @@ def parse_strict(text: str) -> Any:
     message = _members(value, ("method",))
     read = _members(message.get("params"), ("name", "uri"))
     _members(read.get("arguments"), ())
+    _members(read, ("taskId",))
     named = read
     if message.get("method") == "completion/complete":
         named = _members(read.get("ref"), ("type", "name", "uri"))
