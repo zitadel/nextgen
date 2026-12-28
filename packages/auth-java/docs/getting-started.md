@@ -32,3 +32,18 @@ The last four belong to web login: when one is set, all are needed. The hosted m
 ## Next
 
 [Login](login.md), [sessions](sessions.md), [logout](logout.md), [guards](guards.md), [API protection](api-protection.md) and [MCP](mcp.md).
+
+## Supported frameworks
+
+| Framework | Artifact | Tested |
+| --- | --- | --- |
+| Jakarta Servlet: Tomcat | `auth-servlet` | Guard filter, by the end-to-end specs (they need Docker) |
+| Jakarta Servlet: Jetty 12 | `auth-servlet` | `ZitadelServletFilter` with the hosted proxy, inside Dropwizard |
+| Jakarta Servlet: Spring Boot | `auth-servlet`, with `FilterRegistrationBean` | No |
+| Jakarta REST: Jersey 3.1 | `auth-jaxrs` | Yes |
+| [Dropwizard](../examples/dropwizard) 5.0 | `auth-jaxrs` | Yes |
+| [Helidon MP](../examples/helidon) 4.5 | `auth-jaxrs` | Yes |
+| [Quarkus](../examples/quarkus) 4.0 (Quarkus REST) | `auth-quarkus` | Yes |
+| Jakarta REST: RESTEasy | `auth-jaxrs` | No |
+
+"Tested" means that a test of this repository runs the framework. "Compiled only" means that the adapter is built but no test runs it. Helidon 27 has no Helidon MP, so use Helidon 4.5.
