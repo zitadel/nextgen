@@ -49,6 +49,28 @@ func each(_ file: String, _ section: String, _ body: (ZitadelJSON) async throws 
     }
 }
 
+/// One case of a list, for `@Test(arguments:)`. Call `ran()` as the last statement of the
+/// test, so that only a case that passed to its end is recorded.
+struct Vector: Sendable, CustomTestStringConvertible {
+    let id: String
+    let value: ZitadelJSON
+
+    var testDescription: String { id }
+    subscript(_ key: String) -> ZitadelJSON? { value[key] }
+    func ran() throws { try recorder.add(id) }
+}
+
+/// The cases of the list at `section`.
+func cases(_ file: String, _ section: String) -> [Vector] {
+    var value = try? vectors(file)
+    for key in section.split(separator: ".") { value = value?[String(key)] }
+    let found = value?.array ?? []
+    precondition(!found.isEmpty, "no cases at \(file)#\(section)")
+    return found.enumerated().map { index, one in
+        Vector(id: "\(file).json#\(section)/\(one["name"]?.string ?? String(index))", value: one)
+    }
+}
+
 func list(_ value: ZitadelJSON?) throws -> [ZitadelJSON] {
     let found = try #require(value?.array)
     #expect(!found.isEmpty)
