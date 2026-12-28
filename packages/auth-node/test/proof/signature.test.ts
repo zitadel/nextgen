@@ -330,3 +330,46 @@ describe("SignatureVectors", () => {
     }),
   );
 });
+
+describe("TheCreatedTimeIsDigitsOnly", () => {
+  const sent = async (change: (created: string) => string) => {
+    const altering = {
+      publicKey: () => signer.publicKey(),
+      sign: async (data: Uint8Array) => {
+        const text = new TextDecoder().decode(data);
+        const altered = text.replace(/created=(\d+)/, (_, found) => `created=${change(found)}`);
+        return signer.sign(new TextEncoder().encode(altered));
+      },
+    };
+    const request = await new ZitadelHttpSignatureSender(altering as never, { clock }).prove(
+      new Request("https://api.example.com/orders"),
+      token,
+      undefined,
+    );
+    const input = request.headers.get("signature-input") as string;
+    const headers = new Headers(request.headers);
+    headers.set(
+      "signature-input",
+      input.replace(/created=(\d+)/, (_, found) => `created=${change(found)}`),
+    );
+    return new Request(request.url, { headers });
+  };
+
+  it("accepts digits", async () => {
+    const check = await checker();
+    await expect(check.check(await sent((found) => found), {})).resolves.toBeDefined();
+  });
+
+  it.each([
+    ["a fraction", (found: string) => `${found}.0`],
+    ["an exponent", (found: string) => `${found}e0`],
+    ["a sign", (found: string) => `+${found}`],
+    ["a hex number", (found: string) => `0x${Number(found).toString(16)}`],
+    ["a quoted number", (found: string) => `"${found}"`],
+  ])("refuses %s", async (_name, change) => {
+    const check = await checker();
+    await expect(check.check(await sent(change), {})).rejects.toMatchObject({
+      code: "proof_invalid",
+    });
+  });
+});

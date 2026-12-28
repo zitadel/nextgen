@@ -154,8 +154,9 @@ describe("RefusedRenewalKeepsTheCookie", () => {
     const { issuer, clock, sessions, cookies } = await openSessions();
     issuer.answers.set("/token", refused);
     clock.advance(seconds);
-    const { session } = await sessions.open(request(cookies));
+    const { session, cookies: written } = await sessions.open(request(cookies));
     expect(() => session?.accessToken()).toThrow(code);
+    expect(written).toEqual([]);
   });
 
   it("ends a login without a refresh token with its token", async () => {

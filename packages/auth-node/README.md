@@ -321,7 +321,7 @@ The library reads no other variable. `ZITADEL_SIGNING_KEY` in the examples is a 
 | `sessionSource` | Where sessions live. Default: the encrypted cookie. |
 | `credential` | How the application proves itself. Default: from `clientSecret`. |
 | `algorithms` | Signature algorithms. |
-| `authorizeSteps` | Extra parameters of the login request. |
+| `authorizeSteps` | Extra parameters of the login request. They cannot change `state`, `nonce`, the PKCE values, `client_id`, `redirect_uri`, `response_type`, `scope` or `request`. |
 | `proofSender` | Adds a proof to each call with a token. |
 | `dpop` | A signing key for ES256 or EdDSA. Token requests and `authorizedFetch` then send DPoP proofs. Not with `proofSender`. |
 | `loginHooks` | Your rules at login. |
@@ -406,7 +406,7 @@ The library reads no other variable. `ZITADEL_SIGNING_KEY` in the examples is a 
 | `authzen` | Address of an AuthZEN decision point, with the default settings. Give this or `decider`. |
 | `expressionEvaluator` | Fills mapping expressions. |
 
-`ZitadelMcpClient` takes `appClientServers`, `registrations`, `store`, `redirectUrl`, `scopes`, `allowedIssuers`, `maxStepUps` and `serverScopes` (by default every scope of a server but the reserved `urn:zitadel:`, `team:` and `idp:` ones).
+`ZitadelMcpClient` takes `appClientServers`, `registrations`, `store`, `redirectUrl`, `scopes`, `allowedIssuers`, `maxStepUps` and `serverScopes` (by default every scope of a server but the reserved `urn:zitadel:`, `team:` and `idp:` ones). A `store` of your own needs the `secrets` of the configuration, which seal its values: without them the client throws `config_invalid`.
 
 ### AuthZEN
 

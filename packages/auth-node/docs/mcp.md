@@ -191,6 +191,8 @@ const jobFetch = await client.connectService(server);
 
 The client uses the client ID and credential of your application only for the MCP server origins in `appClientServers`, and by default for none. An entry is an `https` origin, or `http` on your own machine. Another server needs one of your `registrations`, or the call fails with `server_refused`.
 
+Without a `store`, tokens stay in the memory of the process. A store of your own needs the `secrets` of the configuration, which seal its values: without them the client throws `config_invalid`.
+
 `connect` needs a login of the user first. It fails with `login_required` and the address to open. Call `client.finish` with the address the browser returns to.
 
 ## Scopes that a server asks for
