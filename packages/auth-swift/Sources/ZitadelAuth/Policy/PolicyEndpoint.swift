@@ -599,7 +599,8 @@ public final class ZitadelMcpEndpoint: Sendable {
     }
 
     private func verify(_ token: ZitadelAccessToken) async throws -> ZitadelPrincipal {
-        let audiences = try [ZitadelAudience(options.resourceURL.value)] + (options.audiences ?? [])
+        let given = options.audiences ?? []
+        let audiences = given.isEmpty ? [try ZitadelAudience(options.resourceURL.value)] : given
         return try await (options.verifier ?? auth.tokenVerifier).verify(
             token, expecting: ZitadelExpectation(issuer: auth.issuer, audiences: audiences))
     }

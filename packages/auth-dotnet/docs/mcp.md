@@ -33,7 +33,7 @@ A rule has `Public`, `Roles`, `Scopes`, `Callers`, `Team`, `Login`, `Proof`, `Vi
 - `Callers` defaults to users only. Set it to let services call.
 - `Public` needs no token, and it stands alone.
 
-The endpoint option `Scopes` lists scopes that every call with a token needs. A token must name the server in its `aud` claim. By default the endpoint accepts the `ResourceUrl` there. On ZITADEL v4, set `Audiences` to the project ID. Every token for a shared audience works at each server that accepts it, so the endpoint warns through `ZitadelAuthOptions.Warn`.
+The endpoint option `Scopes` lists scopes that every call with a token needs. A token must name the server in its `aud` claim. By default the endpoint accepts the `ResourceUrl` there. On ZITADEL v4, set `Audiences` to the project ID. The list replaces the resource address. Every token for a shared audience works at each server that accepts it, so the endpoint warns through `ZitadelAuthOptions.Warn`.
 
 ## Who sees each tool
 

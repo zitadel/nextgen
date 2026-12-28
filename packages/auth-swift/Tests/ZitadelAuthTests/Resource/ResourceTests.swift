@@ -417,3 +417,17 @@ private let algorithms = ["RS256", "PS256", "ES256", "ES384", "EdDSA"]
         #expect(response.text == "order")
     }
 }
+
+@Test(arguments: [(["client"], address, 401), (["client"], "client", 200), ([], address, 200)])
+private func aCustomListOfAudiencesReplacesTheAddress(
+    _ listed: [String], _ audience: String, _ status: Int
+) async throws {
+    let app = try App()
+    let resource = try app.auth.resource(
+        try ZitadelResourceUrl(address),
+        options: ZitadelProtectedResourceOptions(audiences: try listed.map { try ZitadelAudience($0) }))
+    var headers = ZitadelHeaders()
+    headers.set("authorization", try await app.bearer(ZitadelJSONObject([("aud", .string(audience))])))
+    let response = await respond(resource, ZitadelHttpRequest(url: address, headers: headers))
+    #expect(response.status == status)
+}

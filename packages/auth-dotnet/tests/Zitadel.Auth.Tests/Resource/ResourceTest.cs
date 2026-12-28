@@ -137,6 +137,23 @@ public class ResourceTest
             Code("config_invalid", () => ZitadelResourceUrl.From(address));
     }
 
+    public class ACustomListOfAudiencesReplacesTheAddress
+    {
+        [Theory]
+        [InlineData("client", Address, 401)]
+        [InlineData("client", "client", 200)]
+        [InlineData(null, Address, 200)]
+        public async Task AcceptsOnlyTheConfiguredAudiences(string? listed, string audience, int status)
+        {
+            var api = new Api();
+            var resource = api.Auth.Resource(ZitadelResourceUrl.From(Address),
+                audiences: listed is null ? [] : [ZitadelAudience.From(listed)]);
+            var authorization = await api.BearerAsync(new() { ["aud"] = audience });
+            var response = await HandleAsync(resource.Guard(), Get(Address, ("authorization", authorization)));
+            Assert.Equal(status, (int)response.StatusCode);
+        }
+    }
+
     public class EveryChallengeNamesTheScopes
     {
         [Theory]

@@ -99,7 +99,7 @@ class ZitadelProtectedResource:
         address = ZitadelResourceUrl.from_string(str(address))
         self.expectation = ZitadelExpectation(
             issuer=issuer,
-            audiences=(str(address), *(str(a) for a in audiences)),
+            audiences=tuple(str(a) for a in audiences) or (str(address),),
             token_type=token_type,
         )
         check_expectation(self.expectation)

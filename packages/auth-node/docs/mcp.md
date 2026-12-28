@@ -44,7 +44,7 @@ const endpoint = new ZitadelMcpEndpoint(auth, createMcpHandler(createServer), {
 createHttpServer(toNodeHandler(endpoint.fetch)).listen(3000, "localhost");
 ```
 
-A token must name the server in its `aud` claim. By default the endpoint accepts the `resourceUrl` there. On ZITADEL v4, set `audiences` to the project ID. Every token for a shared audience works at each server that accepts it, so the endpoint logs a warning.
+A token must name the server in its `aud` claim. By default the endpoint accepts the `resourceUrl` there. On ZITADEL v4, set `audiences` to the project ID. The list replaces the resource address. Every token for a shared audience works at each server that accepts it, so the endpoint logs a warning.
 
 `caller(ctx)` gives the user inside a tool.
 

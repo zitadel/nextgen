@@ -40,7 +40,7 @@ The options of `resource()`:
 
 | Option | Meaning |
 | --- | --- |
-| `audiences` | Further accepted values of `aud`, besides the address |
+| `audiences` | Accepted values of `aud`, instead of the address |
 | `scopes` | All of them are needed |
 | `roles` | One of them is needed, in the active team |
 | `callers` | `User`, `Service` or both. The default is `User` |

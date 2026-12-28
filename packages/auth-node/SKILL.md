@@ -10,7 +10,7 @@ description: Add ZITADEL login, sessions, logout, route guards, API protection a
 - Use Node 24, or a runtime with Fetch and Web Crypto. ES modules only.
 - Public names start with `Zitadel`. `public-api.json` lists them for each entry.
 - Never print tokens or secrets. Keep configuration in `.env`.
-- On ZITADEL v4, add the project ID to `audiences`, and give the API a client secret, because access tokens are opaque.
+- On ZITADEL v4, set `audiences` to the project ID, and give the API a client secret, because access tokens are opaque. The list replaces the resource address.
 - A token is a service if `sub` or `username` equals `client_id`. It is also a service if it has no `auth_time`, `acr`, `amr`, `sid` and, on ZITADEL v4, `aud` does not name the client.
 - `ZitadelMemoryStore`, `ZitadelMemoryCache` and `ZitadelMemoryLocker` serve one process only.
 

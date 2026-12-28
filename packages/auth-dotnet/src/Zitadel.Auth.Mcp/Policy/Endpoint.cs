@@ -283,7 +283,7 @@ public sealed partial class ZitadelMcpEndpoint : IListSource
         {
             try
             {
-                IReadOnlyList<ZitadelAudience> audiences = [ZitadelAudience.From(_options.ResourceUrl.Value), .. _options.Audiences ?? []];
+                IReadOnlyList<ZitadelAudience> audiences = _options.Audiences is { Count: > 0 } given ? given : [ZitadelAudience.From(_options.ResourceUrl.Value)];
                 principal = await (_options.Verifier ?? _auth.TokenVerifier).VerifyAsync(ZitadelAccessToken.From(token),
                     new ZitadelExpectation(ZitadelIssuer.From(_auth.Issuer), audiences, null), cancellationToken).ConfigureAwait(false);
             }

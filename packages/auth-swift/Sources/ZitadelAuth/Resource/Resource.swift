@@ -67,8 +67,9 @@ public final class ZitadelProtectedResource: ZitadelGuardInterface {
         _ address: ZitadelResourceUrl, issuer: ZitadelIssuer, verifier: any ZitadelTokenVerifier,
         options: ZitadelProtectedResourceOptions = ZitadelProtectedResourceOptions()
     ) throws {
+        let audiences = options.audiences.isEmpty ? [try ZitadelAudience(address.value)] : options.audiences
         expectation = ZitadelExpectation(
-            issuer: issuer, audiences: [try ZitadelAudience(address.value)] + options.audiences,
+            issuer: issuer, audiences: audiences,
             tokenType: options.tokenType)
         try expectation.check()
         guard !options.callers.isEmpty else { throw ZitadelAuthError.config("callers") }

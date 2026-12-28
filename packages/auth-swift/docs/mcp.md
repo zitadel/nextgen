@@ -24,7 +24,7 @@ let endpoint = try ZitadelMcpEndpoint(
 let response = await endpoint.fetch(request)
 ```
 
-Send `/mcp` and `/.well-known/` to `endpoint.fetch`. The endpoint does not stream: it answers each request with one body. A token must name the server in its `aud` claim. By default the endpoint accepts the `resourceURL` there. On ZITADEL v4, set `audiences` to the project ID. The [example](../examples/mcp) is a complete server.
+Send `/mcp` and `/.well-known/` to `endpoint.fetch`. The endpoint does not stream: it answers each request with one body. A token must name the server in its `aud` claim. By default the endpoint accepts the `resourceURL` there. On ZITADEL v4, set `audiences` to the project ID. The list replaces the resource address. The [example](../examples/mcp) is a complete server.
 
 ## Require scopes per tool
 

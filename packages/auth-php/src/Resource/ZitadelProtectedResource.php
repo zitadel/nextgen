@@ -39,7 +39,7 @@ final readonly class ZitadelProtectedResource implements ZitadelGuardInterface
      * @param list<ZitadelRole> $roles one of them is needed, when the list is not empty
      * @param non-empty-list<ZitadelPrincipalKind> $callers who may call
      * @param ZitadelTokenVerifierInterface|null $opaque checks a token that is not a JWT
-     * @param list<ZitadelAudience> $audiences further accepted audiences, besides the address
+     * @param list<ZitadelAudience> $audiences accepted audiences, instead of the address
      * @param list<ZitadelProofCheckerInterface> $proofs
      */
     public function __construct(
@@ -86,7 +86,7 @@ final readonly class ZitadelProtectedResource implements ZitadelGuardInterface
     {
         return new ZitadelExpectation(
             $this->issuer,
-            [ZitadelAudience::fromResourceUrl($this->url), ...$this->audiences],
+            $this->audiences !== [] ? $this->audiences : [ZitadelAudience::fromResourceUrl($this->url)],
             $this->tokenType,
         );
     }

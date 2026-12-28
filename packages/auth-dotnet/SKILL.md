@@ -11,7 +11,7 @@ description: Add ZITADEL login, sessions, logout, route guards, API protection a
 - A transport of your own must not follow redirects and must have a time limit.
 - Never print tokens or secrets.
 - With more than one server, give a shared cache and locker, never the memory ones.
-- ZITADEL v4: add the project ID to `audiences`, and give the API a client secret, because access tokens are opaque.
+- ZITADEL v4: set `audiences` to the project ID, and give the API a client secret, because access tokens are opaque. The list replaces the resource address.
 - Do not write your own token checks. Use a guard, a resource or the endpoint.
 - Logout is `POST`.
 

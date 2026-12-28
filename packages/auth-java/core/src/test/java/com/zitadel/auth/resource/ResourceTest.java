@@ -223,6 +223,18 @@ class ResourceTest {
     }
 
     @Nested
+    class ACustomListOfAudiencesReplacesTheAddress {
+        @ParameterizedTest
+        @CsvSource({"client," + ADDRESS + ",401", "client,client,200", "," + ADDRESS + ",200"})
+        void acceptsOnlyTheConfiguredAudiences(String listed, String audience, int expected) {
+            var audiences = listed == null ? List.<ZitadelAudience>of() : List.of(ZitadelAudience.of(listed));
+            var api = auth.resource(ZitadelResourceUrl.of(ADDRESS),
+                    new ZitadelProtectedResource.Options(audiences, null, null, null, null, null, null, false));
+            assertEquals(expected, status(call(api, "Bearer " + token(Map.of("aud", audience)))));
+        }
+    }
+
+    @Nested
     class EveryChallengeNamesTheScopes {
         @ParameterizedTest
         @ValueSource(booleans = {false, true})

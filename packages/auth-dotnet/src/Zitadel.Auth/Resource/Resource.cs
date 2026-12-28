@@ -58,7 +58,7 @@ public sealed class ZitadelProtectedResource
         IReadOnlyList<ZitadelRole>? roles = null, IReadOnlyList<ZitadelPrincipalKind>? callers = null,
         IReadOnlyList<IZitadelProofChecker>? proofs = null, bool problemDetails = false)
     {
-        Expectation = new(issuer, [ZitadelAudience.From(address.Value), .. audiences ?? []], tokenType);
+        Expectation = new(issuer, audiences is { Count: > 0 } ? audiences : [ZitadelAudience.From(address.Value)], tokenType);
         Expectation.Check();
         if (callers is { Count: 0 }) throw ZitadelAuthException.Config("callers");
         Document = new(address, [issuer.Value], scopes, proofs);

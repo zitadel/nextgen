@@ -15,6 +15,6 @@ framework in `zitadel_auth.integrations`; do not write your own middleware.
 - A replaced `transport` must not follow redirects and must have a time limit.
 - Never print tokens or secrets. Keep them in the environment.
 - With more than one process, give a shared cache, locker and token store.
-- ZITADEL v4: add the project ID to `audiences`, and give the API a client secret.
+- ZITADEL v4: set `audiences` to the project ID, and give the API a client secret. The list replaces the resource address.
 - Logout is a `POST`.
 - Test with `ZitadelFakeIssuer`, not with a real issuer.

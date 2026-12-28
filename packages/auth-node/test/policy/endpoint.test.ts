@@ -1940,6 +1940,12 @@ describe("DiscoveryDocumentsAndHosts", () => {
     expect((await request("ping", {}, { aud: url })).status).toBe(200);
   });
 
+  it("keeps the address as the audience of an empty list", async () => {
+    const { hard } = bypass;
+    const { request } = await hard({ audiences: [] });
+    expect((await request("ping", {}, { aud: url })).status).toBe(200);
+  });
+
   it("takes a configured host with the default port", async () => {
     const { hard } = bypass;
     const { request } = await hard({ hosts: ["Other.example:443"] });
