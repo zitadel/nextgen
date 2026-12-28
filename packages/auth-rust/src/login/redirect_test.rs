@@ -61,6 +61,11 @@ mod parse_return_to {
     }
 
     #[test]
+    fn encoded_backslash_in_the_query() {
+        check("/a?x=%5Cb", "/a?x=%5Cb");
+    }
+
+    #[test]
     fn encoded_slashes() {
         check("/%2F%2Fevil", "");
     }

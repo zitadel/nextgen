@@ -297,3 +297,30 @@ func TestPendingSignInVectors(t *testing.T) {
 		})
 	}
 }
+
+func TestParseReturnToNormalizesLikeABrowser(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		origin, value string
+		accepted      bool
+	}{
+		{"https://app.example.com/cb", "/a/../b", true},
+		{"https://app.example.com/cb", "/.//evil.com", false},
+		{"https://app.example.com/cb", "/..//evil.com", false},
+		{"https://app.example.com/cb", "/a/..//evil.com", false},
+		{"https://app.example.com/cb", "/%2e//evil.com", false},
+		{"https://app.example.com/cb", "/a/%2E%2e//evil.com", false},
+		{"https://app.example.com/cb", "/a/../%5Cevil.com", false},
+		{"https://app.example.com/cb", "https://app.example.com/a/..//evil.com", false},
+		{"https://app.example.com/cb", "https://app.example.com:443/a", true},
+		{"https://app.example.com/cb", "https://app.example.com:443", true},
+		{"https://app.example.com:443/cb", "https://app.example.com/a", true},
+		{"http://app.example.com/cb", "http://app.example.com:80/a", true},
+		{"https://app.example.com/cb", "https://app.example.com:80/a", false},
+		{"https://app.example.com/cb", "https://app.example.com:8443/a", false},
+	} {
+		if _, ok := login.ParseReturnTo(c.value, mustURL(t, c.origin)); ok != c.accepted {
+			t.Errorf("%q from %s: %v", c.value, c.origin, ok)
+		}
+	}
+}

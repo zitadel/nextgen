@@ -326,6 +326,22 @@ async fn forwarded_for_vectors() {
 }
 
 #[tokio::test]
+async fn the_client_address_wins_over_the_connection() {
+    let cases = [(Some("203.0.113.7"), "203.0.113.7"), (None, "198.51.100.1")];
+    for (read, wanted) in cases {
+        let mut world = pinned();
+        let found: Option<std::net::IpAddr> = read.map(|address| address.parse().unwrap());
+        world.proxy = world.proxy.client_address(move |_| found);
+
+        world
+            .send(Method::GET, PROBE, &[], Some("198.51.100.1"))
+            .await;
+
+        assert_eq!(header(&world.sent(), "x-forwarded-for"), wanted);
+    }
+}
+
+#[tokio::test]
 async fn the_exchange_gets_the_secret_of_the_project() {
     let cases: [&[(&str, &str)]; 3] = [
         &[("sec-fetch-site", "same-origin")],

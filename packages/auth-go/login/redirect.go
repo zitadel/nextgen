@@ -91,15 +91,52 @@ func ParseReturnTo(value string, origin *url.URL) (ZitadelReturnTo, bool) {
 		return ZitadelReturnTo{}, false
 	}
 	if u.Scheme != "" || u.Host != "" {
-		if origin == nil || u.Scheme != origin.Scheme || !strings.EqualFold(u.Host, origin.Host) {
+		if origin == nil || u.Scheme != origin.Scheme || authority(u) != authority(origin) {
 			return ZitadelReturnTo{}, false
 		}
 		u.Scheme, u.Host = "", ""
+		if u.Path == "" {
+			u.Path = "/"
+		}
 	}
-	if !strings.HasPrefix(u.Path, "/") || strings.HasPrefix(u.Path, "//") || strings.HasPrefix(u.Path, `/\`) {
+	path, err := url.PathUnescape(withoutDotSegments(u.EscapedPath()))
+	if err != nil || !strings.HasPrefix(u.Path, "/") || strings.HasPrefix(path, "//") || strings.HasPrefix(path, `/\`) {
 		return ZitadelReturnTo{}, false
 	}
 	return ZitadelReturnTo{url: u}, true
+}
+
+// authority is the host and port of an address, with the default port of its
+// scheme filled in.
+func authority(u *url.URL) string {
+	port := u.Port()
+	if port == "" && u.Scheme == "https" {
+		port = "443"
+	} else if port == "" && u.Scheme == "http" {
+		port = "80"
+	}
+	return strings.ToLower(u.Hostname()) + ":" + port
+}
+
+// withoutDotSegments resolves "." and ".." as a browser does, and keeps empty
+// segments, so that a leading "//" shows.
+func withoutDotSegments(escaped string) string {
+	segments := strings.Split(strings.TrimPrefix(escaped, "/"), "/")
+	kept := make([]string, 0, len(segments))
+	for i, segment := range segments {
+		switch strings.ReplaceAll(strings.ToLower(segment), "%2e", ".") {
+		case ".":
+		case "..":
+			kept = kept[:max(0, len(kept)-1)]
+		default:
+			kept = append(kept, segment)
+			continue
+		}
+		if i == len(segments)-1 {
+			kept = append(kept, "")
+		}
+	}
+	return "/" + strings.Join(kept, "/")
 }
 
 // loginAttempt is the record of one login.

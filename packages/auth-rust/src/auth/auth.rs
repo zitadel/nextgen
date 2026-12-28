@@ -31,6 +31,7 @@ use crate::port::{
     ZitadelCache, ZitadelClock, ZitadelMemoryCache, ZitadelMemoryLocker, ZitadelRuntime,
     ZitadelServices,
 };
+use crate::proxy::ClientAddress;
 use crate::resource::{
     DefaultVerifier, ZitadelLocalVerifier, ZitadelProtectedResource, ZitadelRemoteVerifier,
 };
@@ -336,6 +337,7 @@ impl ZitadelAuthBuilder {
                     &renewer,
                     &services,
                     receivers_left,
+                    self.client_address,
                 )
             })
         });
@@ -464,6 +466,7 @@ fn hosted_web(
     renewer: &ZitadelTokenRenewer,
     services: &ZitadelServices,
     receivers: Vec<(String, Arc<dyn ZitadelLogoutReceiver>)>,
+    client_address: Option<ClientAddress>,
 ) -> Web {
     let sessions = ZitadelSessions::with_page(
         Arc::new(session.clone()),
@@ -482,7 +485,8 @@ fn hosted_web(
         config.issuer.as_str().to_owned(),
     );
     let proxy = ZitadelHostedProxy::with(session, public_address(config).cloned())
-        .login_path(&config.login_path);
+        .login_path(&config.login_path)
+        .with_client_address(client_address);
     let routes = ZitadelRouteHandler::new(Routes {
         login: login.clone(),
         logout: logout.clone(),
