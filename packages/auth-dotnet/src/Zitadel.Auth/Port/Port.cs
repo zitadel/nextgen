@@ -4,7 +4,6 @@ using System.Text;
 
 namespace Zitadel.Auth;
 
-/// <summary>Shared state: keys, metadata, tokens and replay marks. Share it between all instances of an application.</summary>
 /// <summary>Who a key counts against, and how many keys that owner can hold.</summary>
 public sealed record ZitadelQuota(string Owner, int Limit);
 
@@ -16,6 +15,7 @@ public enum ZitadelAddOutcome
     OverLimit = 3,
 }
 
+/// <summary>Shared state: keys, metadata, tokens and replay marks. Share it between all instances of an application.</summary>
 public interface IZitadelCache
 {
     ValueTask<string?> GetAsync(string key, CancellationToken cancellationToken = default);
