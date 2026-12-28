@@ -93,7 +93,7 @@ public sealed record ZitadelAuthConfig
         }
         if (DefaultReturnTo is { } to && !(to.StartsWith('/') && (to.Length == 1 || to[1] is not ('/' or '\\'))))
             throw ZitadelAuthException.Config("defaultReturnTo");
-        if (Leeway is { } leeway && leeway < TimeSpan.Zero) throw ZitadelAuthException.Config("leewaySeconds");
+        if (Leeway is { } leeway && (leeway < TimeSpan.Zero || leeway > TimeSpan.FromMinutes(5))) throw ZitadelAuthException.Config("leewaySeconds");
         return this with
         {
             LoginPath = loginPath,

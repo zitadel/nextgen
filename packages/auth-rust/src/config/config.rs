@@ -231,6 +231,9 @@ impl ZitadelAuthConfig {
     /// The accepted difference of the clocks, when no other is set.
     pub const DEFAULT_LEEWAY: Duration = Duration::from_secs(60);
 
+    /// A longer leeway keeps expired tokens in use.
+    pub(crate) const MAX_LEEWAY: Duration = Duration::from_mins(5);
+
     /// The two values that every application needs.
     pub fn new(issuer: ZitadelIssuer, client_id: ZitadelClientId) -> Self {
         Self {
@@ -371,7 +374,7 @@ impl ZitadelAuthConfig {
         self
     }
 
-    /// The accepted clock difference.
+    /// The accepted clock difference, at most 5 minutes.
     #[must_use]
     pub fn leeway(mut self, leeway: Duration) -> Self {
         self.leeway = leeway;

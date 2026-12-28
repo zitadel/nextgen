@@ -118,7 +118,7 @@ A hosted session is for the login that runs in the Zitadel web components on you
 
 ### `ZitadelAuthConfig`
 
-`ZitadelAuthConfig.builder()` takes `issuer`, `clientId`, `clientSecret`, `redirectUrl`, `secrets`, `lifetime`, `scopes` (default `offline_access`, next to `openid`), `defaultReturnTo` (default `/`), `leewaySeconds` (default 60), `projectId`, `projectSecret`, `loginPath` (default `/login`), `signIn`, `trustForwardedHeaders` (default off) and `proxyTimeout` (default 5 seconds).
+`ZitadelAuthConfig.builder()` takes `issuer`, `clientId`, `clientSecret`, `redirectUrl`, `secrets`, `lifetime`, `scopes` (default `offline_access`, next to `openid`), `defaultReturnTo` (default `/`), `leewaySeconds` (default 60, at most 300), `projectId`, `projectSecret`, `loginPath` (default `/login`), `signIn`, `trustForwardedHeaders` (default off) and `proxyTimeout` (default 5 seconds).
 
 ### `ZitadelAuth` options
 

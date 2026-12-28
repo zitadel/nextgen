@@ -158,6 +158,9 @@ impl ZitadelAuthBuilder {
         #[cfg(all(feature = "mcp", feature = "reqwest"))]
         let own_transport = self.http_client.is_some();
         let config = self.config;
+        if config.leeway > ZitadelAuthConfig::MAX_LEEWAY {
+            return Err(ZitadelAuthError::config_invalid("leeway"));
+        }
         let issuer = config.issuer.clone();
         let confidential = self.credential.is_some() || config.client_secret.is_some();
         let credential: Arc<dyn ZitadelCredential> = match (self.credential, &config.client_secret)

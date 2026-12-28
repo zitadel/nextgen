@@ -152,8 +152,9 @@ class ZitadelKeySet:
                     stored = None
                 at = now if stored is None else _fetched_at(stored, now)
                 expired = now - at >= _MAX_AGE
-                self._keys = () if stored is None or expired else _public_keys(stored)
+                # The time goes first: another thread drops keys that look too old.
                 self._fetched_at = at
+                self._keys = () if stored is None or expired else _public_keys(stored)
                 # A cache that does not have a new key yet must not hide it.
                 if self._keys and self._has(key_id):
                     self._read_at = now
@@ -171,9 +172,9 @@ class ZitadelKeySet:
             keys = _public_keys(text)
             if not keys:
                 raise ValueError("no usable signing key")
+            self._fetched_at = now
             self._keys = keys
             self._read_at = now
-            self._fetched_at = now
             self._failed = None
             # A failing cache only costs another fetch.
             with contextlib.suppress(Exception):
