@@ -58,7 +58,7 @@ public sealed class ZitadelDiscovery(ZitadelServices services)
     public async Task<ZitadelServerMetadata> DiscoverAsync(string issuer, CancellationToken cancellationToken = default)
     {
         var key = $"zitadel:metadata:{issuer}";
-        var cached = await services.Cache.GetAsync(key, cancellationToken).ConfigureAwait(false);
+        var cached = await Tolerate(async () => await services.Cache.GetAsync(key, cancellationToken).ConfigureAwait(false), null, cancellationToken).ConfigureAwait(false);
         ZitadelServerMetadata? old = null;
         if (cached is not null)
         {
@@ -71,7 +71,7 @@ public sealed class ZitadelDiscovery(ZitadelServices services)
                 if (until.GetInt64() > services.Seconds) return old;
             }
         }
-        if (old is not null && !await services.Cache.AddIfAbsentAsync($"zitadel:metadata-retry:{issuer}", Retry, cancellationToken).ConfigureAwait(false))
+        if (old is not null && !await Tolerate(async () => await services.Cache.AddIfAbsentAsync($"zitadel:metadata-retry:{issuer}", Retry, cancellationToken).ConfigureAwait(false), true, cancellationToken).ConfigureAwait(false))
             return old;
         var outcome = new Outcome();
         try
@@ -84,10 +84,24 @@ public sealed class ZitadelDiscovery(ZitadelServices services)
         }
         catch (ZitadelAuthException) when (old is not null && outcome.Invalid)
         {
-            await services.Cache.PutAsync(key, "{}", TimeSpan.FromSeconds(1), cancellationToken).ConfigureAwait(false);
+            await PutAsync(key, "{}", TimeSpan.FromSeconds(1), cancellationToken).ConfigureAwait(false);
             throw;
         }
     }
+
+    // A cache that fails holds nothing and takes nothing.
+    private static async Task<T> Tolerate<T>(Func<Task<T>> work, T otherwise, CancellationToken cancellationToken)
+    {
+        try { return await work().ConfigureAwait(false); }
+        catch (Exception) when (!cancellationToken.IsCancellationRequested) { return otherwise; }
+    }
+
+    private Task<bool> PutAsync(string key, string value, TimeSpan life, CancellationToken cancellationToken) =>
+        Tolerate(async () =>
+        {
+            await services.Cache.PutAsync(key, value, life, cancellationToken).ConfigureAwait(false);
+            return true;
+        }, false, cancellationToken);
 
     private Task<ZitadelServerMetadata> FetchAsync(string issuer, string key, Outcome outcome, CancellationToken cancellationToken) =>
         Telemetry.Observe(ZitadelAttributes.SpanMetadataFetch, async activity =>
@@ -124,7 +138,7 @@ public sealed class ZitadelDiscovery(ZitadelServices services)
                         using var document = JsonDocument.Parse(body);
                         var metadata = ZitadelServerMetadata.Parse(document.RootElement, issuer);
                         var entry = $$"""{"until":{{services.Seconds + FreshSeconds}},"document":{{body}}}""";
-                        await services.Cache.PutAsync(key, entry, Kept, cancellationToken).ConfigureAwait(false);
+                        await PutAsync(key, entry, Kept, cancellationToken).ConfigureAwait(false);
                         return metadata;
                     }
                     catch (JsonException cause)

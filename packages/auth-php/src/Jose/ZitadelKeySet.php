@@ -10,6 +10,7 @@ use Zitadel\Auth\Failure\ZitadelServerUnavailableException;
 use Zitadel\Auth\Failure\ZitadelTokenInvalidException;
 use Zitadel\Auth\Identifier\ZitadelKeyId;
 use Zitadel\Auth\Internal\Json;
+use Zitadel\Auth\Internal\LenientCache;
 use Zitadel\Auth\Internal\Telemetry;
 use Zitadel\Auth\Internal\Transport;
 use Zitadel\Auth\Metadata\ZitadelDiscovery;
@@ -31,6 +32,8 @@ final readonly class ZitadelKeySet
     private const int STALE_SECONDS = 600;
     private const int REFRESH_SECONDS = 30;
 
+    private readonly LenientCache $cache;
+
     /**
      * @param list<string> $allowedPrivateHosts hosts that can have a private address
      * @param list<ZitadelPublicKey> $fixed keys given by hand; then `jwks_uri` is never read
@@ -38,10 +41,12 @@ final readonly class ZitadelKeySet
     public function __construct(
         private ZitadelDiscovery $discovery,
         private ZitadelHttp $http,
-        private ZitadelCacheInterface $cache,
+        ZitadelCacheInterface $cache,
         private array $allowedPrivateHosts = [],
         private array $fixed = [],
-    ) {}
+    ) {
+        $this->cache = new LenientCache($cache);
+    }
 
     /**
      * The first key that fits.

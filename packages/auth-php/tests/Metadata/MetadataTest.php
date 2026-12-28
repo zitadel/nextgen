@@ -15,6 +15,7 @@ use Zitadel\Auth\Failure\ZitadelServerRefusedException;
 use Zitadel\Auth\Failure\ZitadelServerUnavailableException;
 use Zitadel\Auth\Identifier\ZitadelIssuer;
 use Zitadel\Auth\Metadata\ZitadelDiscovery;
+use Zitadel\Auth\Port\ZitadelCacheInterface;
 use Zitadel\Auth\Port\ZitadelHttp;
 use Zitadel\Auth\Port\ZitadelMemoryCache;
 use Zitadel\Auth\Testkit\ZitadelScriptedTransport;
@@ -307,6 +308,23 @@ final class MetadataTest extends AuthTestCase
     {
         $this->expectException(ZitadelServerUnavailableException::class);
         $this->serving(503, '')->metadata();
+    }
+
+    public function testAFailingCacheCountsAsEmptyAndTakesNothing(): void
+    {
+        $server = new ZitadelScriptedTransport(static fn(): ResponseInterface => new Response(
+            200,
+            [],
+            '{"issuer":"https://id.example.com","token_endpoint":"https://id.example.com/token"}',
+        ));
+        $cache = self::createStub(ZitadelCacheInterface::class);
+        $cache->method('get')->willThrowException(new \RuntimeException('down'));
+        $cache->method('put')->willThrowException(new \RuntimeException('down'));
+        $cache->method('addIfAbsent')->willThrowException(new \RuntimeException('down'));
+        $discovery = new ZitadelDiscovery(new ZitadelIssuer(self::ISSUER), ZitadelHttp::from($server, $this->factory), $cache);
+        $discovery->metadata();
+        self::assertSame(self::ISSUER, $discovery->metadata()->issuer->value);
+        self::assertCount(2, $server->requests);
     }
 
     /** @return array{ZitadelDiscovery, ZitadelScriptedTransport} */

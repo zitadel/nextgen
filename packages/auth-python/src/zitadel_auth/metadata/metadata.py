@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 from dataclasses import dataclass
 from typing import Any
 from urllib.parse import urlsplit
@@ -106,12 +107,19 @@ class ZitadelDiscovery:
 
     def discover(self, issuer: str) -> ZitadelServerMetadata:
         key = f"zitadel:metadata:{issuer}"
-        entry = _kept(self._services.cache.get(key))
+        stored = None
+        with contextlib.suppress(Exception):
+            stored = self._services.cache.get(key)
+        entry = _kept(stored)
         old = None if entry is None else parse_server_metadata(entry[1], issuer)
         if entry is not None and old is not None and entry[0] > self._services.clock.now():
             return old
         gate = f"zitadel:metadata-retry:{issuer}"
-        if old is not None and not self._services.cache.add_if_absent(gate, _RETRY):
+        added = True
+        if old is not None:
+            with contextlib.suppress(Exception):
+                added = self._services.cache.add_if_absent(gate, _RETRY)
+        if old is not None and not added:
             return old
         outcome = _Outcome()
         try:
@@ -121,7 +129,8 @@ class ZitadelDiscovery:
             if old is not None and outcome.temporary:
                 return old
             if old is not None and outcome.invalid:
-                self._services.cache.put(key, "{}", 1)
+                with contextlib.suppress(Exception):
+                    self._services.cache.put(key, "{}", 1)
             raise
 
     def _fetch(
@@ -156,9 +165,10 @@ class ZitadelDiscovery:
                     outcome.invalid = True
                     raise
                 until = int(self._services.clock.now()) + _FRESH
-                self._services.cache.put(
-                    key, to_json({"until": until, "document": document}), _KEPT
-                )
+                with contextlib.suppress(Exception):
+                    self._services.cache.put(
+                        key, to_json({"until": until, "document": document}), _KEPT
+                    )
                 return metadata
             down = down or answer.status >= 500 or answer.status == 429
         outcome.temporary = down

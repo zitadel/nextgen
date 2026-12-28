@@ -287,3 +287,20 @@ describe("OldCopy", () => {
     await expect(discovery.discover(issuer)).rejects.toMatchObject({ code: "server_unavailable" });
   });
 });
+
+describe("FailingCache", () => {
+  it("counts as empty, and takes nothing", async () => {
+    const issuer = await ZitadelFakeIssuer.create();
+    const down = async () => Promise.reject(new Error("down"));
+    const services = createServices({
+      fetch: issuer.fetch,
+      cache: { get: down, put: down, addIfAbsent: down, addWithinLimit: down },
+    });
+    const discovery = new ZitadelDiscovery(services);
+    await discovery.discover(issuer.issuer);
+    await expect(discovery.discover(issuer.issuer)).resolves.toMatchObject({
+      issuer: issuer.issuer,
+    });
+    expect(issuer.requests).toHaveLength(2);
+  });
+});
