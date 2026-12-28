@@ -13,7 +13,7 @@ import ZitadelAuthTestKit
         #expect((found.team?.value ?? "") == one["team"]?.string, "\(name)")
         for (role, teams) in try #require(one["roles"]?.object) {
             for team in teams.strings! {
-                #expect(found.holds(try ZitadelRole(role), team: try ZitadelTeamId(team)), "\(name) \(role)")
+                #expect(found.hasRole(try ZitadelRole(role), team: try ZitadelTeamId(team)), "\(name) \(role)")
             }
         }
         let expected = try #require(one["roles"]?.object)
@@ -24,7 +24,7 @@ import ZitadelAuthTestKit
                 }
             }
         }
-        if expected.keys.isEmpty { #expect(found.roles().isEmpty, "\(name)") }
+        #expect(found.roles().map(\.value).sorted() == expected.keys.sorted(), "\(name)")
     }
 }
 
