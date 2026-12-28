@@ -53,7 +53,13 @@ _MCP = {
     },
     "callers": {
         "ada": {"team": "acme", "roles": [], "scopes": [], "mfa": False},
-        "boss": {"team": "acme", "roles": ["owner"], "scopes": ["todos:delete"], "mfa": True},
+        "boss": {
+            "team": "acme",
+            "roles": ["admin", "owner"],
+            "scopes": ["todos:delete"],
+            "mfa": True,
+        },
+        "lead": {"team": "acme", "roles": ["owner"], "scopes": [], "mfa": False},
     },
     "malformedRules": [
         {"rols": ["a"]},
@@ -134,6 +140,17 @@ _MCP = {
             "name": "role",
             "caller": "boss",
             "status": 200,
+            "body": {
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "tools/call",
+                "params": {"name": "admin", "arguments": {}},
+            },
+        },
+        {
+            "name": "one of two roles",
+            "caller": "lead",
+            "status": 403,
             "body": {
                 "jsonrpc": "2.0",
                 "id": 1,
@@ -1345,8 +1362,9 @@ def test_Gate() -> None:
     world = World(Server(rules))
     ada = world.token("ada", team="acme")
     boss = world.token(
-        "boss", team="acme", roles=("owner",), amr=["pwd", "mfa"], scope="todos:delete"
+        "boss", team="acme", roles=("admin", "owner"), amr=["pwd", "mfa"], scope="todos:delete"
     )
+    lead = world.token("lead", team="acme", roles=("owner",))
     twice = b'{"jsonrpc":"2.0","id":1,"method":"ping","method":"tools/call"}'
     huge = b'{"method":"' + b"a" * (2 << 20) + b'"}'
     for token, body, status, says in (
@@ -1357,6 +1375,7 @@ def test_Gate() -> None:
         (ada + "x", call("open"), 401, "invalid_token"),
         (ada, call("admin"), 403, ""),
         (boss, call("admin"), 200, "admin"),
+        (lead, call("admin"), 403, ""),
         (ada, call("scoped"), 403, "insufficient_scope"),
         (boss, call("scoped"), 200, "scoped"),
         (ada, call("strong"), 401, "insufficient_user_authentication"),

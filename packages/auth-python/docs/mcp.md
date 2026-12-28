@@ -52,7 +52,7 @@ Each entry without a policy needs a token. A tool reads the caller with `caller(
 def delete(id: str) -> str: ...
 ```
 
-The caller needs all scopes of the policy, else 403 `insufficient_scope`. A policy can also ask for more: `roles` (one of them in the active team), `team` (an active team, or the team that an argument names), `login` (two factors, a recent login or an `acr`; a weak login gets 401 `insufficient_user_authentication`), `callers`, and `public` (no token, no other field).
+The caller needs all scopes of the policy, else 403 `insufficient_scope`. A policy can also ask for more: `roles` (all of them in the active team), `team` (an active team, or the team that an argument names), `login` (two factors, a recent login or an `acr`; a weak login gets 401 `insufficient_user_authentication`), `callers`, and `public` (no token, no other field).
 
 ## Control who sees each tool
 

@@ -351,7 +351,7 @@ def _owner(principal: ZitadelPrincipal | None) -> str:
 
 def _has_role(access: ZitadelPolicy, principal: ZitadelPrincipal) -> bool:
     roles = access.roles or ()
-    return not roles or any(principal.holds(ZitadelRole.from_string(r)) for r in roles)
+    return not roles or all(principal.holds(ZitadelRole.from_string(r)) for r in roles)
 
 
 def _subscribed(message: dict[str, Any]) -> list[dict[str, Any]] | None:
