@@ -180,9 +180,7 @@ class ZitadelHostedProxy:
         own, shared = hosted.cookies(request)
         theirs = jar.get(shared)
         probes = (
-            request.method == "GET"
-            and own not in jar
-            and self._is_session(found, "/sessions/me")
+            request.method == "GET" and own not in jar and self._is_session(found, "/sessions/me")
         )
         app = self._app or hosted.origin(request)
         peer = self._client_address(request) if self._client_address else None
@@ -277,9 +275,7 @@ class ZitadelHostedProxy:
         path = _decoded(raw)
         if path is None:
             return None
-        clean = not re.search(r"%2f", raw, re.I) and not re.search(
-            r"(^|/)\.{1,2}(/|$)|//|\\", path
-        )
+        clean = not re.search(r"%2f", raw, re.I) and not re.search(r"(^|/)\.{1,2}(/|$)|//|\\", path)
         own = f"/oauth/{self._hosted.project_id}"
         if path.startswith(WELL_KNOWN_PATH):
             if clean and path[len(WELL_KNOWN_PATH) :] == self._hosted.project_id:
@@ -292,7 +288,9 @@ class ZitadelHostedProxy:
         read = _decoded(head)
         if read != head and (read or "").lower() in ("oauth", ".well-known"):
             return "foreign"
-        issuer = re.sub(r"^/\.well-known/(oauth-authorization-server|openid-configuration)", "", rest)
+        issuer = re.sub(
+            r"^/\.well-known/(oauth-authorization-server|openid-configuration)", "", rest
+        )
         if issuer == "/oauth" or issuer.startswith("/oauth/"):
             ours = issuer == own or issuer.startswith(f"{own}/")
             return rest if clean and ours else "foreign"

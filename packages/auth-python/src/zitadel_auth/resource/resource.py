@@ -64,9 +64,7 @@ class ZitadelResourceDocument:
         return dict(self._fields)
 
     def to_response(self) -> Response:
-        headers = Headers(
-            {"content-type": "application/json", "access-control-allow-origin": "*"}
-        )
+        headers = Headers({"content-type": "application/json", "access-control-allow-origin": "*"})
         return Response(200, headers, to_json(self._fields).encode())
 
 

@@ -128,6 +128,4 @@ class ZitadelPermissions:
         return answers
 
     def _find(self, kind: str) -> ZitadelDecider | None:
-        return next(
-            (d for d in self._deciders if kind in getattr(d, "answers", ("action",))), None
-        )
+        return next((d for d in self._deciders if kind in getattr(d, "answers", ("action",))), None)

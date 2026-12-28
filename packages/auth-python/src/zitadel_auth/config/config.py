@@ -54,7 +54,11 @@ def check_sign_in_options(options: ZitadelSignInOptions) -> None:
 
 def parse_local_path(value: str) -> str | None:
     """The value if it is a path on this application, else None."""
-    if not value.startswith("/") or value.startswith("//") or re.search(r"[\\\x00-\x1f\x7f\ud800-\udfff]", value):
+    if (
+        not value.startswith("/")
+        or value.startswith("//")
+        or re.search(r"[\\\x00-\x1f\x7f\ud800-\udfff]", value)
+    ):
         return None
     path = re.split(r"[?#]", value, maxsplit=1)[0]
     segments = path[1:].split("/")

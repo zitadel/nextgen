@@ -187,9 +187,7 @@ class ZitadelPemSigner:
             return bytes(self._key.sign(data, pad, hashes.SHA256()))
         if self._algorithm in _EC_ALGORITHMS:
             length = _CURVES[_EC_ALGORITHMS[self._algorithm]][1]
-            r, s = decode_dss_signature(
-                self._key.sign(data, ec.ECDSA(_HASHES[self._algorithm]()))
-            )
+            r, s = decode_dss_signature(self._key.sign(data, ec.ECDSA(_HASHES[self._algorithm]())))
             return r.to_bytes(length, "big") + s.to_bytes(length, "big")
         return bytes(self._key.sign(data))
 
@@ -468,7 +466,11 @@ class ZitadelJwt:
 class ZitadelThumbprint:
     """The JWK thumbprint of RFC 7638."""
 
-    _MEMBERS = {"RSA": ("e", "kty", "n"), "EC": ("crv", "kty", "x", "y"), "OKP": ("crv", "kty", "x")}
+    _MEMBERS = {
+        "RSA": ("e", "kty", "n"),
+        "EC": ("crv", "kty", "x", "y"),
+        "OKP": ("crv", "kty", "x"),
+    }
 
     @staticmethod
     def of(key: ZitadelPublicKey) -> str:

@@ -141,9 +141,7 @@ class ZitadelCookieSession:
         name = cookie_name(_SESSION_NAME, self._secure)
         out = [set_cookie(name, "", 0, self._secure)]
         # Every part, so that a part of an earlier login cannot come back.
-        out += [
-            set_cookie(f"{name}.{i}", "", 0, self._secure) for i in range(1, _MAX_CHUNKS + 1)
-        ]
+        out += [set_cookie(f"{name}.{i}", "", 0, self._secure) for i in range(1, _MAX_CHUNKS + 1)]
         return out
 
 
@@ -500,9 +498,7 @@ class ZitadelHostedSession:
             last_used=now,
         )
         session.storage.origin = self.origin(request)
-        cookies = (
-            (self.cookie(request, own, value, self._lifetime(me)),) if name == shared else ()
-        )
+        cookies = (self.cookie(request, own, value, self._lifetime(me)),) if name == shared else ()
         return ZitadelOpenedSession(session, cookies)
 
     def load(self, request: Request) -> ZitadelUserSession | None:
@@ -616,9 +612,7 @@ class ZitadelHostedSession:
         project = quote(self.project_id, safe=_URI_SAFE)
         return self._send(method, f"api/v1/projects/{project}/{path}", token, headers or {})
 
-    def _send(
-        self, method: str, path: str, token: str, headers: Mapping[str, str]
-    ) -> Response:
+    def _send(self, method: str, path: str, token: str, headers: Mapping[str, str]) -> Response:
         if self._server is None:
             raise config_invalid("server")
         try:

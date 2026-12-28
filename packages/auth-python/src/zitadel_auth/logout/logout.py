@@ -219,9 +219,7 @@ class ZitadelLogout:
             "post_logout_redirect_uri": urljoin(redirect_url, "logout/callback"),
             "state": state,
         }
-        query = [
-            (k, v) for k, v in parse_qsl(url.query, keep_blank_values=True) if k not in values
-        ]
+        query = [(k, v) for k, v in parse_qsl(url.query, keep_blank_values=True) if k not in values]
         query += [(k, str(v)) for k, v in values.items() if v is not None]
         location = urlunsplit(url._replace(query=urlencode(query, safe="*")))
         return ZitadelRedirect(location, tuple(cookies))

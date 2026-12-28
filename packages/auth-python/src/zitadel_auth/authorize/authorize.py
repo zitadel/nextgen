@@ -123,10 +123,10 @@ class ZitadelAssurance:
     acr: tuple[str, ...] | None = None
 
 
-def assurance_to_wire(assurance: ZitadelAssurance | None) -> dict[str, Any]:
-    wire: dict[str, Any] = {}
+def assurance_to_wire(assurance: ZitadelAssurance | None) -> dict[str, Any] | None:
     if assurance is None:
-        return wire
+        return None
+    wire: dict[str, Any] = {}
     if assurance.mfa:
         wire["mfa"] = True
     # The other libraries read a whole number.

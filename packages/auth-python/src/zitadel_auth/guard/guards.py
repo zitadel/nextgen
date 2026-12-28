@@ -565,9 +565,7 @@ class ZitadelGuards:
     def permission(
         self, action: ZitadelAction, object: ZitadelObjectRef | None = None
     ) -> ZitadelGuard:
-        return ZitadelPermissionGuard(
-            self.login(), self._parts.permissions, action, object=object
-        )
+        return ZitadelPermissionGuard(self.login(), self._parts.permissions, action, object=object)
 
     def step_up(
         self, assurance: ZitadelAssurance, first: ZitadelGuard | None = None

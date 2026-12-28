@@ -239,9 +239,7 @@ class ZitadelTokens:
                 self._sources[key] = source
             return source
 
-    def access_token_for(
-        self, session: ZitadelUserSession, resource: str
-    ) -> ZitadelUserSession:
+    def access_token_for(self, session: ZitadelUserSession, resource: str) -> ZitadelUserSession:
         """The session with a token for one of the APIs that the login asked for."""
         held = session.resource_tokens.get(resource)
         if held is None and resource not in session.requested_resources:

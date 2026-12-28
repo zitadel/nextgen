@@ -29,7 +29,9 @@ def _public_keys(text: str) -> tuple[ZitadelPublicKey, ...]:
             name = (
                 "RS256"
                 if jwk.get("kty") == "RSA"
-                else {"P-256": "ES256", "P-384": "ES384", "Ed25519": "EdDSA"}.get(str(jwk.get("crv")))
+                else {"P-256": "ES256", "P-384": "ES384", "Ed25519": "EdDSA"}.get(
+                    str(jwk.get("crv"))
+                )
             )
         if name is None or jwk.get("use") == "enc":
             continue

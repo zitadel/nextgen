@@ -356,9 +356,9 @@ def check_binding(
         refused = not has_scheme or _jkt(claims) is None
     else:
         # A token that is bound to a key is worthless without a check of that key.
-        refused = (
-            "cnf" in claims and (has_scheme or not any(c.binds_key for c in checkers))
-        ) or (has_scheme and not allows_bearer(checkers))
+        refused = ("cnf" in claims and (has_scheme or not any(c.binds_key for c in checkers))) or (
+            has_scheme and not allows_bearer(checkers)
+        )
     if refused:
         return headers, Refusal(401, "invalid_token", "proof_invalid")
 

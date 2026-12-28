@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import http.client
-import socket
 import time
 import urllib.error
 import urllib.request
@@ -122,10 +121,15 @@ Transport = Callable[[Request, float], Response]
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(
-        self, req: urllib.request.Request, fp: IO[bytes], code: int, msg: str, headers: Message, newurl: str
+        self,
+        req: urllib.request.Request,
+        fp: IO[bytes],
+        code: int,
+        msg: str,
+        headers: Message,
+        newurl: str,
     ) -> None:
         return None
-
 
 
 _OPENER = urllib.request.build_opener(_NoRedirect)
@@ -163,7 +167,7 @@ def urllib_transport(request: Request, timeout: float) -> Response:
                     raise TimeoutError("the answer is too slow")
                 chunks.append(chunk)
             return Response(answer.status, Headers(answer.headers.items()), b"".join(chunks))
-    except (urllib.error.URLError, http.client.HTTPException, socket.timeout, ValueError) as error:
+    except (TimeoutError, urllib.error.URLError, http.client.HTTPException, ValueError) as error:
         raise OSError("the server is not reached") from error
 
 

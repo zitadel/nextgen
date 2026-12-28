@@ -103,7 +103,9 @@ class ZitadelAuth:
             services=self.services,
             client_id=self.config.client_id or "",
         )
-        self.token_client = client.with_dpop(proof) if isinstance(proof, ZitadelDPoPSender) else client
+        self.token_client = (
+            client.with_dpop(proof) if isinstance(proof, ZitadelDPoPSender) else client
+        )
         sealer = ZitadelSealer(self.config.secrets) if self.config.secrets else None
         renewer = (
             None

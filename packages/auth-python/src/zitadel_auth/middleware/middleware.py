@@ -166,9 +166,7 @@ class ZitadelRouteHandler:
                         () if resource is None else (ZitadelResourceUrl.from_string(resource),)
                     )
                 except ZitadelAuthError:
-                    return Response(
-                        400, Headers({"cache-control": "no-store"}), b"config_invalid"
-                    )
+                    return Response(400, Headers({"cache-control": "no-store"}), b"config_invalid")
                 found = login.start(
                     ZitadelLoginStartOptions(
                         return_to=_first(query, "return_to"),

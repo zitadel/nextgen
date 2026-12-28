@@ -1,0 +1,26 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "format": {
+      "command": ["uv", "run", "--all-extras", "ruff", "format", "--check", "src", "tests"]
+    },
+    "lint": {
+      "dependsOn": ["format"],
+      "command": "uv run --all-extras ruff check src tests && uv run --all-extras mypy"
+    },
+    "build": {
+      "extends": false
+    },
+    "test": {
+      "outputs": [],
+      "command": ["uv", "run", "--all-extras", "pytest"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/auth-testdata/**"]
+    },
+    "parity": {
+      "outputs": [],
+      "command": ["uv", "run", "--all-extras", "pytest", "tests/parity_test.py"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/auth-testdata/**"]
+    }
+  }
+}

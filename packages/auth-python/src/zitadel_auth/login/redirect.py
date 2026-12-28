@@ -183,9 +183,7 @@ def login_page_url(
     ]
     # The slashes are collapsed, so that `next` is never read as another host.
     path = "/" + normal_path(request.path).lstrip("/")
-    values = [
-        (k, v) for k, v in parse_qsl(page.query, keep_blank_values=True) if k != "next"
-    ]
+    values = [(k, v) for k, v in parse_qsl(page.query, keep_blank_values=True) if k != "next"]
     values.append(("next", f"{path}?{'&'.join(kept)}" if kept else path))
     for name, value in (
         ("account_name", options.account_name),

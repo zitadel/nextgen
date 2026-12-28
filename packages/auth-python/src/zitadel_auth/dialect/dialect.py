@@ -150,13 +150,19 @@ def _principal(
     # A machine token of ZITADEL v4 has the account name of the machine as client_id, and its
     # introspection has amr and auth_time too. A signed access token of a person has no claim of
     # the login, but its audience holds the ID of the application. A machine is never in its own.
-    machine = client_id is not None and (client_id == subject or client_id == claims.get("username"))
+    machine = client_id is not None and (
+        client_id == subject or client_id == claims.get("username")
+    )
     person = not machine and (
         _number(auth_time)
         or _text(claims.get("acr")) is not None
         or bool(_texts(claims.get("amr")))
         or _text(claims.get("sid")) is not None
-        or (audience_shows_login and client_id is not None and client_id in _texts(claims.get("aud")))
+        or (
+            audience_shows_login
+            and client_id is not None
+            and client_id in _texts(claims.get("aud"))
+        )
     )
     scope = claims.get("scope")
     scopes = scope.split(" ") if isinstance(scope, str) else _texts(scope)
