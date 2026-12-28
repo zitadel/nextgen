@@ -203,7 +203,6 @@ public sealed partial class ZitadelHostedProxy
         ZitadelProxyHeaders headers, bool probed, CancellationToken deadline,
         CancellationToken cancellationToken)
     {
-        await response.Content.LoadIntoBufferAsync(deadline).ConfigureAwait(false);
         var signedIn = response.Headers.NonValidated.TryGetValues("set-cookie", out var cookies)
             && cookies.Any(c => ZitadelProxyHeaders.Bare(c.Split('=')[0].Trim()) == ZitadelProxyHeaders.ServerCookie);
         var @out = headers.Response(Headers(response.Headers, response.Content), request.RequestUri!).ToList();
@@ -226,16 +225,50 @@ public sealed partial class ZitadelHostedProxy
             }
             else if (probed && response.StatusCode == HttpStatusCode.OK && !signedIn)
             {
-                var text = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+                var text = await ZitadelServices.ReadBoundedAsync(response.Content, deadline).ConfigureAwait(false);
                 content = new StringContent(text);
                 content.Headers.Clear();
                 if (_hosted.Copy(request, token, 200, text) is { } copied) Add(copied);
             }
         }
-        var answer = new HttpResponseMessage(response.StatusCode) { Content = new StreamContent(await content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false)) };
+        var body = await content.ReadAsStreamAsync(deadline).ConfigureAwait(false);
+        var answer = new HttpResponseMessage(response.StatusCode) { Content = new StreamContent(new LimitedReads(body, _timeout)) };
         foreach (var (name, value) in @out)
             if (!answer.Headers.TryAddWithoutValidation(name, value)) answer.Content.Headers.TryAddWithoutValidation(name, value);
         return answer;
+    }
+
+    /// <summary>A stream that gives up on a read that takes longer than the limit.</summary>
+    private sealed class LimitedReads(Stream inner, TimeSpan limit) : Stream
+    {
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            using var source = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            source.CancelAfter(limit);
+            return await inner.ReadAsync(buffer, source.Token).ConfigureAwait(false);
+        }
+
+        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
+            ReadAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
+
+        public override int Read(byte[] buffer, int offset, int count) => ReadAsync(buffer, offset, count, CancellationToken.None).GetAwaiter().GetResult();
+
+        public override void Flush() { }
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) inner.Dispose();
+            base.Dispose(disposing);
+        }
     }
 
     private static HttpResponseMessage ForeignIssuer()

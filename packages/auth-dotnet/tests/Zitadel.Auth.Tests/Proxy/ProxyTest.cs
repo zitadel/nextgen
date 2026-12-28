@@ -428,14 +428,41 @@ public class ProxyTest
         }
     }
 
+    private sealed class Silent : MemoryStream
+    {
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+            return 0;
+        }
+
+        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
+            ReadAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
+    }
+
     public class AStalledAnswerIsCutOff
     {
         [Fact]
-        public async Task Answers502AfterTheTimeLimit()
+        public async Task FailsTheReadAfterTheTimeLimit()
         {
-            var behind = new Behind(timeout: TimeSpan.FromMilliseconds(10), reply: _ => new() { Content = new Stalled() });
+            var behind = new Behind(timeout: TimeSpan.FromMilliseconds(10), reply: _ => new() { Content = new StreamContent(new Silent()) });
             using var response = await behind.CallAsync(HttpMethod.Get, "/__nextgen/api/v1/projects/abc");
-            Assert.Equal(502, (int)response.StatusCode);
+            await using var body = await response.Content.ReadAsStreamAsync(TestContext.Current.CancellationToken);
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
+                await body.ReadExactlyAsync(new byte[1], TestContext.Current.CancellationToken));
+        }
+    }
+
+    public class ALargeAnswerIsStreamed
+    {
+        [Fact]
+        public async Task IsNotReadBeforeTheCallerReadsIt()
+        {
+            var sent = new MemoryStream(new byte[8 << 20]);
+            var behind = new Behind(reply: _ => new() { Content = new StreamContent(sent) });
+            using var response = await behind.CallAsync(HttpMethod.Get, "/__nextgen/api/v1/projects/abc");
+            Assert.Equal(0, sent.Position);
+            Assert.Equal(8 << 20, (await response.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken)).Length);
         }
     }
 
