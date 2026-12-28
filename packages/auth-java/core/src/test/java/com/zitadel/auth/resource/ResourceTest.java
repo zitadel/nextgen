@@ -223,6 +223,18 @@ class ResourceTest {
     }
 
     @Nested
+    class AnIssuerWithATrailingSlashIsAConfigurationError {
+        @Test
+        void refusesTheTokenWithTheConfigurationStatus() {
+            var slashed = new ZitadelAuth(
+                    ZitadelAuthConfig.builder().issuer(issuer.issuer() + "/").clientId("app").build(),
+                    ZitadelAuthOptions.builder().http(issuer).clock(clock).build());
+            var api = slashed.resource(ZitadelResourceUrl.of(ADDRESS), new Values().build());
+            assertEquals(500, status(call(api, "Bearer " + token(Map.of()))));
+        }
+    }
+
+    @Nested
     class DocumentAndConfiguration {
         @Test
         void publishesItsMetadata() {
