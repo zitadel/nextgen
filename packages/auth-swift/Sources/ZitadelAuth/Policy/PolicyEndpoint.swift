@@ -260,7 +260,7 @@ public final class ZitadelMcpEndpoint: Sendable {
     public init(_ auth: ZitadelAuth, _ handler: any ZitadelMcpHandler, _ options: ZitadelMcpEndpointOptions) throws {
         let invalid = { (field: String) in ZitadelAuthError.config(field) }
         guard let resource = ZitadelURL(options.resourceURL.value),
-            resource.scheme == "https" || ["localhost", "127.0.0.1", "[::1]"].contains(resource.host)
+            resource.scheme == "https" || resource.isLoopback
         else { throw invalid("resourceUrl") }
         let metadataURL =
             try options.metadataURL ?? ZitadelResourceDocument(resource: options.resourceURL, issuers: []).url

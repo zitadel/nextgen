@@ -96,7 +96,7 @@ private func serverOrigin(_ entry: String) throws -> String {
     let refused = ZitadelAuthError.config("appClientServers")
     guard let url = ZitadelURL(entry), !entry.contains(where: { "?#*".contains($0) }), url.userInfo == nil,
         !url.host.isEmpty, url.path == "/" || url.path.isEmpty,
-        url.scheme == "https" || (url.scheme == "http" && ["localhost", "127.0.0.1", "[::1]"].contains(url.host))
+        url.scheme == "https" || (url.scheme == "http" && url.isLoopback)
     else { throw refused }
     return url.origin.lowercased()
 }
@@ -147,7 +147,7 @@ public final class ZitadelMcpClient: Sendable {
     public init(_ auth: ZitadelAuth, _ options: ZitadelMcpClientOptions = ZitadelMcpClientOptions()) throws {
         let redirectURL = options.redirectURL ?? auth.config.redirectURL
         guard let redirectURL, let url = ZitadelURL(redirectURL),
-            url.scheme == "https" || ["localhost", "127.0.0.1", "[::1]"].contains(url.host)
+            url.scheme == "https" || url.isLoopback
         else { throw ZitadelAuthError.config("redirectUrl") }
         if let registrations = options.registrations, registrations.isEmpty {
             throw ZitadelAuthError.config("registrations")
