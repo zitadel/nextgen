@@ -91,6 +91,9 @@ impl ZitadelServerMetadata {
     /// The issuer must match, and every address must be secure.
     pub(crate) fn check(&self, issuer: &ZitadelIssuer) -> Result<()> {
         if self.issuer != issuer.as_str() {
+            if issuer.as_str().ends_with('/') {
+                return Err(ZitadelAuthError::config_invalid("issuer"));
+            }
             return Err(ZitadelAuthError::IssuerMismatch);
         }
         let addresses = [

@@ -100,6 +100,14 @@ mod parse_refusals {
     }
 
     #[tokio::test]
+    async fn a_configured_issuer_with_a_trailing_slash() {
+        let body = json!({"issuer": ISSUER});
+        let error = read("https://id.example.com/", &body).await.unwrap_err();
+        assert_eq!(error.code().as_str(), "config_invalid");
+        assert_eq!(error.status(), http::StatusCode::INTERNAL_SERVER_ERROR);
+    }
+
+    #[tokio::test]
     async fn a_plain_http_token_endpoint() {
         assert_eq!(
             code(json!({"issuer": ISSUER, "token_endpoint": "http://evil.example"})).await,
