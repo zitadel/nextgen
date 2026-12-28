@@ -15,6 +15,7 @@ Set `ZITADEL_CLIENT_SECRET` to any text and `ZITADEL_AUDIENCE` to the printed cl
 - `ZitadelAuth` reads the settings from the environment.
 - `auth.resource` in `src/main.ts` describes this API. A token must name `ZITADEL_AUDIENCE` in its `aud` claim.
 - `orders.guard()` checks the token before the handler runs. The handler answers with the caller of the token.
+- The 401 answer points to the protected resource metadata. `orders.document` serves it at `/.well-known/oauth-protected-resource`, so the example answers that path too.
 
 ## Try it
 
