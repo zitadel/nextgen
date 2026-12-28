@@ -25,6 +25,7 @@ public final class ZitadelGuardContext {
     private final Map<ZitadelSessions, ZitadelAuthException> undecided = new IdentityHashMap<>();
     ZitadelPrincipal principal;
     ZitadelUserSession session;
+    Object owner;
     final Map<ZitadelGuard, ZitadelProceed> passed = new IdentityHashMap<>();
     boolean checked;
     private boolean recording;
