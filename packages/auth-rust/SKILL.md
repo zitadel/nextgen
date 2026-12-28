@@ -216,7 +216,7 @@ fn build() -> Result<ZitadelAuth, Box<dyn std::error::Error>> {
 
 The application serves the login page itself, at the login path (default `/login`), with the web components. Do not protect that page with the login guard: it answers 500. Protect it with `signed_out("/")`, which sends a signed-in user away unless the query has work to finish (`auth_request`, `flow`, or a `flow_purpose` of `profiling`, `reauth` or `link_account`).
 
-- The login guard sends a page load without a session to the login page, with `next`, `account_name`, `flow_purpose` and `team_id`. `auth.guards().login_with(options)` sets the last three for one guard. A write without a session gets 401.
+- The login guard sends a page load without a session to the login page, with `next`, `account_name`, `flow_purpose` and `team_id`. `auth.guards().login_with(options)` sets the last three for one guard of the hosted login, and gives `config_invalid` without it. A write without a session gets 401.
 - When the server cannot be asked, the guard answers 503 and keeps the cookie. Public pages still render. The signed-out guard lets the request pass.
 - The session names the user with `identifier`, `identifier_property` and `display`. Show `display`, else `identifier`, else `user_id`.
 - `auth.me(&session)` reads the own data of the user: `profile`, `user_schema`, `session_details`, `sessions`, `passkeys`, `identity_links`, `consents`, `password_state`, `access_tokens` and `teams`. Each returns the JSON document of the server.

@@ -19,6 +19,8 @@ The login guard sends a `GET` or `HEAD` request without a session to the login p
 
 The permission and step-up guards of `auth.guards()` find the session themselves. You do not add the login guard before them. The step-up guard sends a page load to a stronger login, and answers other requests with a challenge.
 
+A guard refuses an option that it does not use, with `config_invalid`. `login_with(..)` needs the hosted login. `team(..)` on a scope needs `object(..)` first, because no team changes a scope of the caller. `callers` with services needs `tokens`, and `proofs` needs `tokens` and a checker.
+
 `reject()` passes users with a session. To pass access tokens too, add `tokens(verifier, expectation)`. To pass services, call `callers` after it. A request without a session or a token gets 401. A caller of another kind gets 403. A token that is bound to a key (`cnf`) gets 401, because this guard does not prove the key. With `proofs(address, checkers)` after `tokens`, the guard checks DPoP proofs against the public address of the API.
 
 A guard always runs the guards inside it, also after a session middleware. Only `ZitadelAllGuards` gives the caller of one guard to the next one, so that the library checks a proof once. `ZitadelRejectGuard::new(..)` with `tokens` and without `sessions` takes a token only. `auth.guards().reject()` also takes a session.

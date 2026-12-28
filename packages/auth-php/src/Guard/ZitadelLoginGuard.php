@@ -29,7 +29,11 @@ final readonly class ZitadelLoginGuard implements ZitadelGuardInterface
         private ZitadelDialectInterface $dialect,
         private string $loginPath = '/auth/login',
         private ?ZitadelSignInOptions $signIn = null,
-    ) {}
+    ) {
+        if ($signIn !== null && !$sessions->hosted()) {
+            throw new ZitadelConfigInvalidException('signIn', 'is used by the hosted mode only');
+        }
+    }
 
     #[\Override]
     public function decide(ServerRequestInterface $request): ZitadelProceed|ZitadelRedirect|ZitadelRefuse

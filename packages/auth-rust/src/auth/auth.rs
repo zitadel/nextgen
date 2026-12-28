@@ -664,15 +664,16 @@ impl ZitadelGuards<'_> {
     /// The login guard with its own options of the login page of the hosted login.
     ///
     /// # Errors
-    /// `config_invalid` without a login guard, or for a value that is not accepted.
+    /// `config_invalid` without a login guard or the hosted login, or for a value that is not
+    /// accepted.
     pub fn login_with(&self, sign_in: ZitadelSignInOptions) -> Result<ZitadelLoginGuard> {
         sign_in.validate()?;
         self.auth
             .inner
             .login_guard
             .clone()
-            .map(|guard| guard.sign_in(sign_in))
-            .ok_or_else(|| ZitadelAuthError::config_invalid("web_login"))
+            .ok_or_else(|| ZitadelAuthError::config_invalid("web_login"))?
+            .sign_in(sign_in)
     }
 
     /// Keeps signed-in users away from a page, such as the login page. They go to

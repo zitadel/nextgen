@@ -48,3 +48,5 @@ A page is sent to a new login. An API answers 401 with `insufficient_user_authen
 ## Signed-out pages
 
 `auth.guards.signedOut("/home")` passes a request without a session, and sends a signed-in user to the path that you give. It serves pages such as the login page of the [hosted login](web-components.md). In that mode `auth.guards.login({ signIn })` sends a page load without a session to the login page of your application.
+
+A guard refuses an option that it would not read, such as `team` on a scope guard or `signIn` outside the hosted mode: it throws `ZitadelAuthError` with `config_invalid` and the name of the option in `field`.

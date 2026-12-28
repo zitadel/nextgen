@@ -154,6 +154,7 @@
         "ActorGuard",
         "AllKeepsTheHeadersOfEveryGuard",
         "BuiltInGuards",
+        "GuardOptionsThatTheGuardDoesNotUseAreRefused",
         "PermissionGuard",
         "SignedOutGuard"
       ]
