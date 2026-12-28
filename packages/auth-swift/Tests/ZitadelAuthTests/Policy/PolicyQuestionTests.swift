@@ -98,12 +98,13 @@ private struct Asking {
         #expect(result["content"]?[0]?["text"]?.string?.contains("/connect/google?question=") == true)
     }
 
-    @Test(arguments: [
-        ("https://evil.example/x", "Connect first.", nil),
-        ("//evil.example/x", "Connect first.", nil),
-        ("/connect/google", "", nil),
-        ("/connect/google", "Connect first.", 3601),
-    ] as [(String, String, Int?)])
+    @Test(
+        arguments: [
+            ("https://evil.example/x", "Connect first.", nil),
+            ("//evil.example/x", "Connect first.", nil),
+            ("/connect/google", "", nil),
+            ("/connect/google", "Connect first.", 3601),
+        ] as [(String, String, Int?)])
     func refuses(_ path: String, _ message: String, _ ttlSeconds: Int?) async throws {
         let app = try Asking(path: path, message: message, ttlSeconds: ttlSeconds)
         #expect(try await app.call()["isError"]?.bool == true)

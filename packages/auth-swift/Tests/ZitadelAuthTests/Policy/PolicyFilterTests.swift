@@ -259,10 +259,12 @@ private func pages(_ count: Int, _ seen: Box<[String?]> = Box([])) -> ClosureMcp
         #expect(!found.contains(shown("hidden", method)))
     }
 
-    @Test(arguments: [
-        (false, true, true, true), (false, true, false, false), (false, true, nil, false), (false, nil, true, false),
-        (false, nil, nil, false), (true, nil, false, false), (true, false, nil, false), (true, nil, nil, true),
-    ] as [(Bool, Bool?, Bool?, Bool)])
+    @Test(
+        arguments: [
+            (false, true, true, true), (false, true, false, false), (false, true, nil, false),
+            (false, nil, true, false),
+            (false, nil, nil, false), (true, nil, false, false), (true, false, nil, false), (true, nil, nil, true),
+        ] as [(Bool, Bool?, Bool?, Bool)])
     func listsAResource(_ gate: Bool, _ own: Bool?, _ template: Bool?, _ expected: Bool) async throws {
         let built = try app(overlap(own, template)) { $0.visibleToEveryone = gate }
         let found = try listed(try await built.request("resources/list", [:], [:]), "uri")
@@ -276,8 +278,10 @@ private func pages(_ count: Int, _ seen: Box<[String?]> = Box([])) -> ClosureMcp
         #expect(!found.contains("pubmapped"))
     }
 
-    @Test(arguments: [("tools/call", "name", "shown"), ("prompts/get", "name", "shown"),
-        ("resources/read", "uri", "note://shown")])
+    @Test(arguments: [
+        ("tools/call", "name", "shown"), ("prompts/get", "name", "shown"),
+        ("resources/read", "uri", "note://shown"),
+    ])
     func neverLetsAnEntryRunBecauseItIsVisible(_ method: String, _ key: String, _ value: String) async throws {
         let gate = try app(visibleServer()) { $0.visibleToEveryone = true }
         let params = ZitadelJSON.object(ZitadelJSONObject([(key, .string(value))]))
@@ -285,11 +289,12 @@ private func pages(_ count: Int, _ seen: Box<[String?]> = Box([])) -> ClosureMcp
         #expect(try await gate.request(method, params, [:]).status == 403)
     }
 
-    @Test(arguments: [
-        ("nobody", nil, ["plain", "pub"]),
-        ("a user without roles", [:], ["plain", "pub", "scoped"]),
-        ("an admin", adminInTeam, ["admin", "owner_team", "plain", "pub", "scoped"]),
-    ] as [(String, ZitadelJSON?, [String])])
+    @Test(
+        arguments: [
+            ("nobody", nil, ["plain", "pub"]),
+            ("a user without roles", [:], ["plain", "pub", "scoped"]),
+            ("an admin", adminInTeam, ["admin", "owner_team", "plain", "pub", "scoped"]),
+        ] as [(String, ZitadelJSON?, [String])])
     func listsOnlyTheToolsThatTheCallerCanCall(_ name: String, _ claims: ZitadelJSON?, _ tools: [String])
         async throws
     {
