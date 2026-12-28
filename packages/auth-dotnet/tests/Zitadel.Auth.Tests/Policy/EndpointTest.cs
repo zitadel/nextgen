@@ -570,6 +570,15 @@ public class EndpointTest
             Assert.Equal(403, (await Read(new McpGate(admins), uri, User)).Status);
         }
 
+        [Fact]
+        public async Task ReadsTheHostOfAnOwnSchemeWithoutItsCase()
+        {
+            var server = new FakeMcpServer();
+            server.Templates.Add(("note://{+rest}", Rule(new() { Public = true })));
+            server.Resources.Add(("note://vault", Rule(new() { Roles = ["admin"] })));
+            Assert.Equal(401, (await Read(new McpGate(server), "note://VAULT")).Status);
+        }
+
         [Theory]
         [InlineData("https://files.example./admin")]
         [InlineData("https://user@files.example/admin")]

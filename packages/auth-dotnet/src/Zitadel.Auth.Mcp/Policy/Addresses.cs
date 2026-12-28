@@ -70,7 +70,7 @@ internal static partial class Addresses
 
     public static string Bare(string address)
     {
-        var href = UserInfo().Replace(Normal(address) ?? address, "$1");
+        var href = UserInfo().Replace(Uri.TryCreate(address, UriKind.Absolute, out var url) ? url.AbsoluteUri : address, "$1");
         var path = Uri.UnescapeDataString(href.Split('?')[0]);
         var colon = path.IndexOf(':') + 1;
         var segments = path[colon..].Split('/').Where(s => s is not ("" or "." or "..")).ToList();

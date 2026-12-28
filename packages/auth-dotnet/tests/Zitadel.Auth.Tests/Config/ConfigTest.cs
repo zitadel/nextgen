@@ -22,11 +22,10 @@ public class ConfigTest
             Assert.Equal(path, (Base with { LoginPath = path }).Check().LoginPath);
             Ran.Case("hosted", "loginPaths.valid", at);
         }
-        // Empty means the default.
         foreach (var (at, path) in file["invalid"].Texts().Index())
         {
-            if (path == "") { Ran.Case("hosted", "loginPaths.invalid", at); continue; }
-            Assert.Equal("config_invalid", Assert.Throws<ZitadelAuthException>(() => (Base with { LoginPath = path }).Check()).Code);
+            // An empty setting means the default, so only a path is refused.
+            if (path != "") Assert.Equal("config_invalid", Assert.Throws<ZitadelAuthException>(() => (Base with { LoginPath = path }).Check()).Code);
             Assert.Null(ZitadelAuthConfig.LocalPath(path));
             Ran.Case("hosted", "loginPaths.invalid", at);
         }
