@@ -720,6 +720,16 @@ def test_AUserHoldsALimitedNumberOfProofs_counts_tokens_without_a_subject_agains
     _limit_check(checker, sender, token, {**claims, "sub": "alice", "client_id": "web"})
 
 
+def test_AUserHoldsALimitedNumberOfProofs_keeps_a_separate_limit_for_each_issuer() -> None:
+    _, sender, checker, token, claims = _dpop(max_proofs_per_user=1)
+    for user in ({**claims, "sub": "alice", "client_id": "web"}, claims):
+        one = {**user, "iss": "https://a.example"}
+        _limit_check(checker, sender, token, one)
+        with pytest.raises(ZitadelAuthError, match="proof_limit_reached"):
+            _limit_check(checker, sender, token, one)
+        _limit_check(checker, sender, token, {**user, "iss": "https://b.example"})
+
+
 def test_AUserHoldsALimitedNumberOfProofs_does_not_count_a_refused_proof() -> None:
     _, sender, checker, token, claims = _dpop(max_proofs_per_user=1)
     with pytest.raises(ZitadelAuthError, match="proof_invalid"):
@@ -739,9 +749,14 @@ def test_AUserHoldsALimitedNumberOfProofs_stores_only_the_hash_of_the_owner() ->
 
     clock, sender, _, token, claims = _dpop()
     checker = ZitadelDPoPChecker(ZitadelReplayGuard(Recording()), clock=clock)
-    user = {**claims, "sub": '<a>&/é\u2028\b\x01"\\', "client_id": ""}
+    user = {
+        **claims,
+        "iss": 'https://a.example/<é>&"',
+        "sub": '<a>&/é\u2028\b\x01"\\',
+        "client_id": "",
+    }
     _limit_check(checker, sender, token, user)
-    raw = '["sub","<a>&/é\u2028\\b\\u0001\\"\\\\",""]'
+    raw = '["sub","https://a.example/<é>&\\"","<a>&/é\u2028\\b\\u0001\\"\\\\",""]'
     digest = hashlib.sha256(raw.encode()).digest()
     assert owners == [f"zitadel:replay:owner:{b64url(digest)}"]
 

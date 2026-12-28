@@ -190,9 +190,15 @@ def _owner(claims: Mapping[str, Any], thumbprint: str) -> str:
     A token without ``sub`` counts against its key, so that such tokens do not share one limit.
     """
     sub, client = claims.get("sub"), claims.get("client_id")
-    user = ["sub", sub] if isinstance(sub, str) and sub else ["jkt", thumbprint]
+    kind, user = ("sub", sub) if isinstance(sub, str) and sub else ("jkt", thumbprint)
+    issuer = claims.get("iss")
     return json.dumps(
-        [*user, client if isinstance(client, str) else None],
+        [
+            kind,
+            issuer if isinstance(issuer, str) else None,
+            user,
+            client if isinstance(client, str) else None,
+        ],
         ensure_ascii=False,
         separators=(",", ":"),
     )
@@ -202,7 +208,7 @@ class ZitadelDPoPChecker:
     """Checks the proof of one request. ``allow_bearer`` also accepts unbound bearer tokens.
 
     ``max_proofs_per_user`` is the most unexpired proofs that one user and client can hold, by
-    the ``sub`` and ``client_id`` of the token. The next one is ``proof_limit_reached``.
+    the ``iss``, ``sub`` and ``client_id`` of the token. The next one is ``proof_limit_reached``.
     """
 
     binds_key = True

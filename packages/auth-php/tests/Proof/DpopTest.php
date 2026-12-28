@@ -603,6 +603,26 @@ final class DpopTest extends TestCase
         $checker->check(self::proven($sender), self::bound($sender->thumbprint));
     }
 
+    public function testAUserHoldsALimitedNumberOfProofsKeepsASeparateLimitForEachIssuer(): void
+    {
+        $sender = new ZitadelDPoPSender(DpopKeys::es256());
+        $clock = new ZitadelFixedClock(time());
+        $checker = new ZitadelDPoPChecker(self::replay($clock), $clock, maxProofsPerUser: 1);
+        $alice = self::user($sender->thumbprint, 'alice', 'web');
+        $none = new ZitadelClaims(['cnf' => ['jkt' => $sender->thumbprint]]);
+        foreach ([$alice, $none] as $claims) {
+            $one = self::issued('https://a.example', $claims);
+            self::assertSame('ok', self::outcome($checker, self::proven($sender), $one));
+            self::assertNotSame('ok', self::outcome($checker, self::proven($sender), $one));
+            self::assertSame('ok', self::outcome($checker, self::proven($sender), self::issued('https://b.example', $claims)));
+        }
+    }
+
+    private static function issued(string $issuer, ZitadelClaims $claims): ZitadelClaims
+    {
+        return new ZitadelClaims(['iss' => $issuer] + $claims->all());
+    }
+
     public function testAUserHoldsALimitedNumberOfProofsDoesNotCountARefusedProof(): void
     {
         $sender = new ZitadelDPoPSender(DpopKeys::es256());
@@ -627,9 +647,10 @@ final class DpopTest extends TestCase
             },
         );
         $checker = new ZitadelDPoPChecker(new ZitadelReplayGuard($cache), new ZitadelFixedClock(time()));
-        $checker->check(self::proven($sender), self::user($sender->thumbprint, "<a>&/é\u{2028}\x08\x01\"\\", ''));
+        $user = self::user($sender->thumbprint, "<a>&/é\u{2028}\x08\x01\"\\", '');
+        $checker->check(self::proven($sender), self::issued('https://a.example/<é>&"', $user));
 
-        $raw = "[\"sub\",\"<a>&/é\u{2028}\\b\\u0001\\\"\\\\\",\"\"]";
+        $raw = "[\"sub\",\"https://a.example/<é>&\\\"\",\"<a>&/é\u{2028}\\b\\u0001\\\"\\\\\",\"\"]";
         self::assertSame('zitadel:replay:owner:' . rtrim(strtr(base64_encode(hash('sha256', $raw, true)), '+/', '-_'), '='), $owner);
     }
 

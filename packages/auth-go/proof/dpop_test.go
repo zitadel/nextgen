@@ -699,6 +699,13 @@ func (brokenCache) AddWithinLimit(context.Context, string, time.Duration, port.Z
 	return "", errors.New("down")
 }
 
+// issued is a copy of the claims with that issuer.
+func issued(issuer string, claims jose.ZitadelClaims) jose.ZitadelClaims {
+	out := maps.Clone(claims)
+	out["iss"] = issuer
+	return out
+}
+
 // ownerCache keeps the owner of the last proof.
 type ownerCache struct {
 	port.ZitadelCache
@@ -743,6 +750,15 @@ func TestAUserHoldsALimitedNumberOfProofs(t *testing.T) {
 			}
 		}
 	})
+	t.Run("keeps a separate limit for each issuer", func(t *testing.T) {
+		c, none := checker(t, clock, proof.WithMaxProofsPerUser(1)), boundTo(string(sender.Thumbprint()))
+		for _, claims := range []jose.ZitadelClaims{user("alice", "web"), none} {
+			one, other := issued("https://a.example", claims), issued("https://b.example", claims)
+			if first, next, second := check(c, one), check(c, one), check(c, other); first != "" || next != failure.CodeProofLimitReached || second != "" {
+				t.Error(first, next, second)
+			}
+		}
+	})
 	t.Run("counts tokens without a subject against their key", func(t *testing.T) {
 		c, claims := checker(t, clock, proof.WithMaxProofsPerUser(1)), boundTo(string(sender.Thumbprint()))
 		if first, next, other := check(c, claims), check(c, claims), check(c, alice); first != "" || next != failure.CodeProofLimitReached || other != "" {
@@ -766,10 +782,10 @@ func TestAUserHoldsALimitedNumberOfProofs(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if code := check(c, user("<a>&/é\u2028\b\x01\"\\", "")); code != "" {
+		if code := check(c, issued("https://a.example/<é>&\"", user("<a>&/é\u2028\b\x01\"\\", ""))); code != "" {
 			t.Fatal(code)
 		}
-		sum := sha256.Sum256([]byte("[\"sub\",\"<a>&/é\u2028\\b\\u0001\\\"\\\\\",\"\"]"))
+		sum := sha256.Sum256([]byte("[\"sub\",\"https://a.example/<é>&\\\"\",\"<a>&/é\u2028\\b\\u0001\\\"\\\\\",\"\"]"))
 		if owner != "zitadel:replay:owner:"+base64.RawURLEncoding.EncodeToString(sum[:]) {
 			t.Error(owner)
 		}

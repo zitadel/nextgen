@@ -51,7 +51,7 @@ final readonly class ZitadelDPoPChecker implements SchemeChecker
      * @param bool $allowBearer also accepts tokens that are bound to no key, sent with `Bearer`;
      *                          a bound token is never accepted with `Bearer`
      * @param int $maxProofsPerUser the most unexpired proofs that one user and client can hold, by
-     *                              the `sub` and `client_id` of the token; a token without `sub`
+     *                              the `iss`, `sub` and `client_id` of the token; a token without `sub`
      *                              counts against its key
      */
     public function __construct(
@@ -167,9 +167,15 @@ final readonly class ZitadelDPoPChecker implements SchemeChecker
     {
         $subject = $claims->string('sub');
         $client = $claims->get('client_id');
+        $issuer = $claims->get('iss');
 
         return json_encode(
-            [...($subject === null ? ['jkt', $thumbprint] : ['sub', $subject]), is_string($client) ? $client : null],
+            [
+                $subject === null ? 'jkt' : 'sub',
+                is_string($issuer) ? $issuer : null,
+                $subject ?? $thumbprint,
+                is_string($client) ? $client : null,
+            ],
             JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_LINE_TERMINATORS,
         );
     }
