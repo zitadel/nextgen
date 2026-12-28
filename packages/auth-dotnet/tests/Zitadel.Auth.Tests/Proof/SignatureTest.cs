@@ -22,6 +22,14 @@ public class SignatureTest
         try { await checker.CheckAsync(request, new ZitadelClaims(new System.Text.Json.Nodes.JsonObject().Element()), TestContext.Current.CancellationToken); }
         catch (ZitadelAuthException) { passed = false; }
         Assert.True(one["valid"]!.GetValue<bool>() == passed, name);
+        if (passed && request.Headers.TryGetValues("signature", out var signed))
+        {
+            // The padding of the signature is optional.
+            var unpadded = signed.Single().Replace("=:", ":", StringComparison.Ordinal).Replace("=:", ":", StringComparison.Ordinal);
+            request.Headers.Remove("signature");
+            request.Headers.TryAddWithoutValidation("signature", unpadded);
+            await checker.CheckAsync(request, new ZitadelClaims(new System.Text.Json.Nodes.JsonObject().Element()), TestContext.Current.CancellationToken);
+        }
         Ran.Case("http_signature", "cases", index);
     }
 }

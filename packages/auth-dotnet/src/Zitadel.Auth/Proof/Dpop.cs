@@ -237,13 +237,14 @@ internal static class Binding
     public static bool AllowsBearer(IReadOnlyList<IZitadelProofChecker> checkers) => !checkers.OfType<ZitadelDPoPChecker>().Any(c => !c.AllowBearer);
 
     /// <summary>The request with the public address of the API in place of the Host header.</summary>
-    private static async Task<HttpRequestMessage> PublicAsync(HttpRequestMessage request, string? address, CancellationToken cancellationToken)
+    private static async Task<HttpRequestMessage> PublicAsync(HttpRequestMessage request, string? address, bool body,
+        CancellationToken cancellationToken)
     {
         var url = request.RequestUri!;
         var origin = (address is null ? url : new Uri(address)).GetLeftPart(UriPartial.Authority);
         var copy = new HttpRequestMessage(request.Method, origin + url.PathAndQuery);
         foreach (var header in request.Headers.NonValidated) copy.Headers.TryAddWithoutValidation(header.Key, header.Value);
-        if (request.Content is not null)
+        if (body && request.Content is not null)
         {
             if (await Messages.BodyAsync(request, cancellationToken).ConfigureAwait(false) is { } data)
             {
@@ -274,7 +275,7 @@ internal static class Binding
             if (checker is ZitadelDPoPChecker && scheme != "DPoP") continue;
             try
             {
-                var seen = await PublicAsync(request, address, cancellationToken).ConfigureAwait(false);
+                var seen = await PublicAsync(request, address, checker is not ZitadelDPoPChecker, cancellationToken).ConfigureAwait(false);
                 Collect(await checker.CheckAsync(seen, claims, cancellationToken).ConfigureAwait(false));
             }
             catch (Exception cause)
