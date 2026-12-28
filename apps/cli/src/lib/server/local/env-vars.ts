@@ -5,8 +5,8 @@
  * spawns it, the CLI reads `.env.local`, then `.env`, and hands every
  * `NEXTGEN_*` variable to the runtime: that is the server's own configuration
  * namespace (`server.data_dir` is `NEXTGEN_SERVER_DATA_DIR`, and so on). The
- * three keys the CLI sets itself, address, data dir and public base, are not
- * read from the files at all.
+ * three keys the CLI sets itself, address, data dir and public base, and the
+ * `NEXTGEN_SERVER_TLS_*` family are not read from the files at all.
  *
  * On top of the files, the CLI adds `LOCAL_DEFAULTS`: settings a server on the
  * developer's machine needs and a deployed one must not have.
@@ -35,6 +35,13 @@ const CLI_OWNED = new Set([
   "NEXTGEN_SERVER_DATA_DIR",
   "NEXTGEN_SERVER_PUBLIC_BASE",
 ]);
+
+/**
+ * Settings the CLI owns as a family: the server's TLS listener. A file may not
+ * set them, or a local runtime would stop answering on the loopback address
+ * the CLI waits on, or listen on every interface.
+ */
+const CLI_OWNED_PREFIXES = ["NEXTGEN_SERVER_TLS_"] as const;
 
 /**
  * Server settings a local runtime gets unless the developer sets them. A key
@@ -126,7 +133,13 @@ export const loadProjectEnv = async (
   shell: Readonly<Record<string, string | undefined>> = process.env,
 ): Promise<ResolvedEnv> => {
   const declared = Object.entries(await loadEnvFiles(cwd)).filter(([name]) => {
-    return name.startsWith(ENV_PREFIX) && !CLI_OWNED.has(name);
+    return (
+      name.startsWith(ENV_PREFIX) &&
+      !CLI_OWNED.has(name) &&
+      !CLI_OWNED_PREFIXES.some((prefix) => {
+        return name.startsWith(prefix);
+      })
+    );
   });
   const defaults = Object.entries(LOCAL_DEFAULTS).filter(([name]) => {
     return (

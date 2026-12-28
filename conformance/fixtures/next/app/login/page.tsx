@@ -20,7 +20,6 @@ const ZitadelLogin = dynamic(
         <Login
           variant="page"
           project={project}
-          purpose="login"
           postSignInUrl="/profile"
         />
       );

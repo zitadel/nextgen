@@ -60,14 +60,15 @@ func (c documentClient) authorize(t *testing.T, change map[string]string) (*http
 	return browser(t, http.MethodGet, "/oauth/"+c.f.project.ID+"/authorize?"+query.Encode(), nil)
 }
 
-// token posts form to the token endpoint with the client's ID and nothing
-// that authenticates it.
-func (c documentClient) token(t *testing.T, form url.Values) (*http.Response, map[string]any) {
+// token posts form to the token endpoint with the client's ID, the DPoP proofs
+// given, and nothing that authenticates it.
+func (c documentClient) token(t *testing.T, form url.Values, proofs ...string) (*http.Response, map[string]any) {
 	t.Helper()
 	form.Set("client_id", c.clientID)
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, harness.EnsureTestServer(t).URL+"/oauth/"+c.f.project.ID+"/token", strings.NewReader(form.Encode()))
 	require.NoError(t, err)
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header["Dpop"] = proofs
 	//egress:allow integration-test harness talking to the server under test
 	resp, err := http.DefaultClient.Do(req)
 	require.NoError(t, err)
@@ -134,16 +135,19 @@ func TestOAuthClientWithADocument(t *testing.T) {
 			verifier:    helpers.RandString(48),
 		}
 	}
-	codeClient := func(t *testing.T) documentClient {
-		t.Helper()
-		// A command-line client's document: loopback redirects without a
-		// port, since it listens on whichever is free.
-		return publish(t, map[string]any{
+	// A command-line client's document: loopback redirects without a port,
+	// since it listens on whichever is free.
+	document := func() map[string]any {
+		return map[string]any{
 			"client_name":                "Example Code",
 			"redirect_uris":              []string{"http://localhost/callback", "http://127.0.0.1/callback"},
 			"grant_types":                []string{"authorization_code", "refresh_token"},
 			"token_endpoint_auth_method": "none",
-		})
+		}
+	}
+	codeClient := func(t *testing.T) documentClient {
+		t.Helper()
+		return publish(t, document())
 	}
 
 	t.Run("the issuer says that it reads client documents", func(t *testing.T) {
@@ -204,10 +208,17 @@ func TestOAuthClientWithADocument(t *testing.T) {
 
 		// A document that its host withdrew describes no client any more:
 		// the grant is not renewed, and the client is told no more than that.
-		host.Withdraw(strings.TrimPrefix(client.clientID, "https://"+host.Host()))
+		path := strings.TrimPrefix(client.clientID, "https://"+host.Host())
+		host.Withdraw(path)
 		resp, body := client.token(t, url.Values{"grant_type": {"refresh_token"}, "refresh_token": {refreshTokenOf(t, renewed)}})
 		require.Equal(t, http.StatusUnauthorized, resp.StatusCode, body)
 		assert.Equal(t, "invalid_client", body["error"])
+
+		// Its host may have lost the document for a moment only: the grant
+		// is renewed once it is back.
+		require.Equal(t, client.clientID, host.Publish(t, path, document()))
+		resp, body = client.token(t, url.Values{"grant_type": {"refresh_token"}, "refresh_token": {refreshTokenOf(t, renewed)}})
+		require.Equal(t, http.StatusOK, resp.StatusCode, body)
 	})
 
 	// The person unticks staying connected: the allow names the scopes it

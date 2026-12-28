@@ -11,6 +11,7 @@ import (
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/cell"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/dpop"
 )
 
 // platformAuthorization is the platform's answer about one credential, for
@@ -225,6 +226,12 @@ func (s SecurityHandler) handlePlatformBearer(ctx context.Context, operationName
 		return nil, err
 	}
 	p := authorization.answer.Principal
+	// The proof came with this request, so its key is compared here, on a
+	// cached answer too; the platform only says which key the token is bound
+	// to (ADR 082, amendment of 2026-12-22).
+	if err := dpop.CheckBinding(ctx, p.KeyThumbprint); err != nil {
+		return nil, err
+	}
 	switch kind {
 	case credentialPlatformPAT, credentialPlatformAccessToken:
 		if p.UserID == "" || p.Ceiling != cell.CeilingScopes {

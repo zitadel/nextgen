@@ -166,7 +166,6 @@ export class ZlSelect extends FormAtom {
             part="native"
             id=${`${this.baseId}-native`}
             data-testid=${ifDefined(this.nativeTestId("select", "native"))}
-            aria-labelledby=${this.label ? labelId : nothing}
             aria-label=${ifDefined(this.label ? undefined : this.ariaLabelText)}
             aria-invalid=${this.invalid || showError ? "true" : "false"}
             aria-describedby=${showError ? errorId : nothing}
@@ -221,7 +220,7 @@ export class ZlSelect extends FormAtom {
       return null;
     }
     return html`
-      <label class="zr-select__label" part="label" id=${labelId} @click=${this.handleLabelClick}>
+      <label class="zr-select__label" part="label" id=${labelId} for=${`${this.baseId}-native`} @click=${this.handleLabelClick}>
         <span>${this.label}</span>
         ${
           this.required ? html`<span class="zr-select__required" aria-hidden="true">*</span>` : null

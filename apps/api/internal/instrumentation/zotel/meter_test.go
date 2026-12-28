@@ -1,6 +1,8 @@
 package zotel_test
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"slices"
 	"testing"
 
@@ -132,13 +134,56 @@ func TestMeterViews_DropRemovesOnlyTheNamedInstruments(t *testing.T) {
 // series it was meant to remove, so the server refuses to start with it.
 func TestNewMeterProvider_RefusesAnUnknownDrop(t *testing.T) {
 	t.Parallel()
-	_, err := zotel.NewMeterProvider(t.Context(), zotel.ExporterConfig{}, []string{"db.client.operation.durations"}, resource.Empty())
+	_, _, err := zotel.NewMeterProvider(t.Context(), zotel.ExporterConfig{}, []string{"db.client.operation.durations"}, resource.Empty())
 	require.ErrorContains(t, err, `unknown instrument "db.client.operation.durations"`)
 
-	_, err = zotel.NewMeterProvider(t.Context(), zotel.ExporterConfig{}, []string{"db.client.operation.duration", " ogen.server.duration", ""}, resource.Empty())
+	_, _, err = zotel.NewMeterProvider(t.Context(), zotel.ExporterConfig{}, []string{"db.client.operation.duration", " ogen.server.duration", ""}, resource.Empty())
 	require.NoError(t, err, "spaces and a trailing comma in the environment are not names")
 
-	provider, err := zotel.NewMeterProvider(t.Context(), zotel.ExporterConfig{}, zotel.DroppableInstruments(), resource.Empty())
+	provider, _, err := zotel.NewMeterProvider(t.Context(), zotel.ExporterConfig{}, zotel.DroppableInstruments(), resource.Empty())
 	require.NoError(t, err)
 	require.NoError(t, provider.Shutdown(t.Context()))
+}
+
+func TestNewMeterProvider_ServesPrometheusOnlyForThePrometheusExporter(t *testing.T) {
+	t.Parallel()
+	for _, typ := range []zotel.ExporterType{zotel.ExporterTypeUnspecified, zotel.ExporterTypeNone, zotel.ExporterTypeStdOut} {
+		_, scrape, err := zotel.NewMeterProvider(t.Context(), zotel.ExporterConfig{Type: typ}, nil, resource.Empty())
+		require.NoError(t, err)
+		assert.Nil(t, scrape, typ.String())
+	}
+
+	provider, scrape, err := zotel.NewMeterProvider(t.Context(), zotel.ExporterConfig{Type: zotel.ExporterTypePrometheus}, nil, resource.Empty())
+	require.NoError(t, err)
+	require.NotNil(t, scrape)
+	counter, err := provider.Meter("test").Int64Counter("scrape.requests")
+	require.NoError(t, err)
+	counter.Add(t.Context(), 3)
+
+	rec := httptest.NewRecorder()
+	scrape.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/metrics", nil))
+	assert.Equal(t, http.StatusOK, rec.Code)
+	assert.Contains(t, rec.Body.String(), "scrape_requests_total 3")
+
+	_, second, err := zotel.NewMeterProvider(t.Context(), zotel.ExporterConfig{Type: zotel.ExporterTypePrometheus}, nil, resource.Empty())
+	require.NoError(t, err, "a second provider registers in a registry of its own")
+	assert.NotNil(t, second)
+}
+
+func TestNewMeterProvider_AutoServesPrometheusWhenTheStandardVariableAsksForIt(t *testing.T) {
+	t.Setenv("OTEL_METRICS_EXPORTER", "prometheus")
+	_, scrape, err := zotel.NewMeterProvider(t.Context(), zotel.ExporterConfig{Type: zotel.ExporterTypeAuto}, nil, resource.Empty())
+	require.NoError(t, err)
+	assert.NotNil(t, scrape)
+
+	t.Setenv("OTEL_EXPORTER_PROMETHEUS_PORT", "9999")
+	_, scrape, err = zotel.NewMeterProvider(t.Context(), zotel.ExporterConfig{Type: zotel.ExporterTypeAuto}, nil, resource.Empty())
+	require.NoError(t, err)
+	assert.Nil(t, scrape, "a listener address of its own keeps the SDK's listener")
+
+	t.Setenv("OTEL_EXPORTER_PROMETHEUS_PORT", "")
+	t.Setenv("OTEL_METRICS_EXPORTER", "none")
+	_, scrape, err = zotel.NewMeterProvider(t.Context(), zotel.ExporterConfig{Type: zotel.ExporterTypeAuto}, nil, resource.Empty())
+	require.NoError(t, err)
+	assert.Nil(t, scrape, "any other value is left to the OpenTelemetry environment")
 }

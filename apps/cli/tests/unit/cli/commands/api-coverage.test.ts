@@ -51,6 +51,8 @@ const NOT_RESOURCES: Readonly<Record<string, string>> = {
     "the cells a project can be created in, read by `zitadel project create` (listResidencies in NOT_CALLED)",
   flows: "the runtime login flow protocol, driven by the login UI and the SDKs",
   auth_attempts: "the runtime authentication protocol, driven by the login UI and the SDKs",
+  sign_ins: "the runtime sign-in of a login the app draws, called by the app's own server",
+  sign_ups: "the runtime sign-up of a login the app draws, called by the app's own server",
   // Deployments are acts, not files: creating one is `zitadel deploy`'s
   // orchestration (build the release, then make it live — ADR 035), and the
   // history is that command's to read. Registry CRUD would offer a `create`

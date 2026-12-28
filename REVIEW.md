@@ -29,8 +29,6 @@ broken:
   that is not a `catalog:` entry. Never ask for exact-version matches.
 - Journey gate: changes to the journey steps in `.github/workflows/ci.yml`
   follow `e2e/journey/AGENTS.md`.
-- Cloud workflows: `.github/workflows/cloud-*.yml`, `infra.yml` and
-  `.github/actions/cloud-images/` follow `deploy/cloud/AGENTS.md`.
 
 ## What Important means here
 

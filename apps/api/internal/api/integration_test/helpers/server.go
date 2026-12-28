@@ -88,6 +88,7 @@ func (h *Harness) newTestServer(t testing.TB, servers api.Servers) *httptest.Ser
 	mux.Handle(api.IDPCallbackUpstreamPattern, callback)
 	mux.Handle(api.IDPProjectCallbackPattern, callback)
 	mux.Handle(api.IDPProjectCallbackUpstreamPattern, callback)
+	servers.Proofs = func(next http.Handler) http.Handler { return WithProofs(t, next) }
 	api.MountAPI(mux, func(next http.Handler) http.Handler {
 		return h.SpecChecked(t, h.withServerLog(api.WithSessionStateNoStore(api.WithCSRFRequest(api.WithAuthRequestBinding(api.WithFlowCookies(api.WithBrowserSessionCookie(next)))))))
 	}, h.withServerLog, servers)
@@ -257,6 +258,7 @@ func (h *Harness) EnsureHandler(t testing.TB) *api.Handler {
 			WithPolicyService(h.EnsurePolicyService(t)).
 			WithOAuthSettingsService(h.EnsureOAuthSettingsService(t)).
 			WithInvitationService(h.EnsureInvitationService(t)).
+			WithSignInService(h.NewSignInService(t, h.RootAccount(t))).
 			WithRootAccount(h.RootAccount(t)).
 			WithPersonalAccessTokenService(h.PersonalAccessTokenService(t))
 	}

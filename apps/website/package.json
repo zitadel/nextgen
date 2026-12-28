@@ -16,12 +16,9 @@
     "test": "vitest run --coverage"
   },
   "dependencies": {
-    "@opentelemetry/exporter-trace-otlp-proto": "catalog:",
     "@vercel/analytics": "catalog:",
-    "@vercel/otel": "catalog:",
     "@vercel/speed-insights": "catalog:",
     "@zitadel/components": "workspace:*",
-    "google-auth-library": "catalog:",
     "next": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",

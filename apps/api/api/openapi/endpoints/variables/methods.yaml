@@ -127,6 +127,8 @@ patch:
       $ref: ../../components/responses/service-unavailable-response.yaml
     '421':
       $ref: ../../components/responses/misdirected-request-response.yaml
+    '413':
+      $ref: ../../components/responses/request-entity-too-large-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:

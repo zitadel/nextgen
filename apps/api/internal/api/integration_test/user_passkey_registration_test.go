@@ -255,10 +255,11 @@ func TestUserPasskeyRegistrationManagement(t *testing.T) {
 		assert.Contains(t, helpers.MustMarshal(t, verified), "att.not_found",
 			"an internal ceremony attempt must never be verified")
 
-		// The refused calls wrote nothing onto the internal attempt...
+		// The refused calls wrote nothing onto the internal attempt. Its checks
+		// come back in no fixed order...
 		after, err := stmts.GetAuthAttemptByID(t.Context(), projectID, string(begun.RegistrationID))
 		require.NoError(t, err)
-		assert.Equal(t, before.Checks, after.Checks, "a refused call must not change the internal attempt's checks")
+		assert.ElementsMatch(t, before.Checks, after.Checks, "a refused call must not change the internal attempt's checks")
 
 		// ...and the enrollment still finishes.
 		finished, err := client.CompleteUserPasskeyRegistration(t.Context(), &api.FinishUserPasskeyRegistrationRequest{

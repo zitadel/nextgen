@@ -11,9 +11,10 @@ import type {
 import { joinURL } from "ufo";
 import type { EventHandler, H3Event } from "h3";
 
-import { useRuntimeConfig } from "#imports";
+import { getRouteRules, useRuntimeConfig } from "#imports";
 import {
   assertLoginPath,
+  assertSignInOptions,
   decideEnsureAuthenticated,
   decideEnsureUnauthenticated,
   ENSURE_UNAVAILABLE_STATUS,
@@ -22,6 +23,7 @@ import {
   INTERNAL_HEADERS,
   filterResponseHeaders,
   loginRedirectUrl,
+  matchesProtectedRoutes,
   matchesRoutes,
   proxyRoute,
   proxySessionCookies,
@@ -49,6 +51,7 @@ import {
 } from "h3";
 
 import { resolveProjectSecret, resolveUrl } from "../lib/settings";
+import type { ZitadelLoginPageOptions } from "@zitadel/sdk-core/session";
 
 /**
  * The process environment, or an empty map when there is none.
@@ -217,6 +220,7 @@ export function createZitadelMiddleware(options: ZitadelMiddlewareOptions = {}):
     protectedRoutes = [],
     ignoredRoutes = [],
     loginPath = "/login",
+    signInOptions,
     allowedAlgorithms = ["RS256", "ES256"] as const,
     clockSkewMs = 5000,
     audience,
@@ -231,6 +235,7 @@ export function createZitadelMiddleware(options: ZitadelMiddlewareOptions = {}):
   const url = resolveUrl({ url: options.url });
 
   assertLoginPath(loginPath);
+  assertSignInOptions(signInOptions);
 
   return defineEventHandler(async (event: H3Event) => {
     // Clients never send x-zitadel-auth-token: it is an internal channel. Refuse any
@@ -269,6 +274,7 @@ export function createZitadelMiddleware(options: ZitadelMiddlewareOptions = {}):
       projectId,
       protectedRoutes,
       loginPath,
+      signInOptions,
       allowedAlgorithms,
       clockSkewMs,
       audience,
@@ -414,7 +420,27 @@ async function proxyRequest(
 interface AuthHandlerOptions extends ZitadelResolveSessionOptions {
   readonly protectedRoutes: readonly string[];
   readonly loginPath: string;
+  /**
+   * The sign-in options that the redirect to the login page carries.
+   */
+  readonly signInOptions?: ZitadelLoginPageOptions;
   readonly pathname: string;
+}
+
+/**
+ * Whether the answer to a request is stored and sent to other visitors too.
+ *
+ * Nitro stores the answers of a route with the route rule `swr` or `cache`, and the hosting platform
+ * those of a route with `isr`. Both store what a `GET` or a `HEAD` reads. A `cache` rule that varies
+ * on the cookie is no exception: Nitro then keeps one answer per cookie, but it still tells a CDN in
+ * front of the app to store that answer for everybody.
+ *
+ * @param event - The current H3 event.
+ * @returns `true` when another visitor may be sent this answer.
+ */
+function isSharedAnswer(event: H3Event): boolean {
+  const { cache, isr } = getRouteRules(event);
+  return Boolean(cache || isr) && ["GET", "HEAD"].includes(getMethod(event));
 }
 
 /**
@@ -425,13 +451,16 @@ interface AuthHandlerOptions extends ZitadelResolveSessionOptions {
  * when nobody is signed in. When the backend cannot say whether the session is live, a protected
  * route answers `503` instead.
  *
+ * An answer that other visitors are sent too ({@link isSharedAnswer}) is made signed out and sets no
+ * session cookie. The route policy still judges the visitor who asks.
+ *
  * @param event - The current H3 event.
  * @param opts - The auth handler options.
  * @returns The body of a response this handler answers itself, or `undefined` to let the request
  *   continue.
  */
 async function handleAuth(event: H3Event, opts: AuthHandlerOptions): Promise<string | undefined> {
-  const { protectedRoutes, loginPath, pathname, ...verification } = opts;
+  const { protectedRoutes, loginPath, signInOptions, pathname, ...verification } = opts;
 
   const authHeader = getRequestHeader(event, "authorization");
   const bearerToken = authHeader?.startsWith("Bearer ") ? authHeader.slice(7) : null;
@@ -446,7 +475,8 @@ async function handleAuth(event: H3Event, opts: AuthHandlerOptions): Promise<str
     verification,
   );
 
-  event.context.zitadelAuth = auth;
+  const shared = isSharedAnswer(event);
+  event.context.zitadelAuth = shared ? { isAuthenticated: false, session: null } : auth;
   event.context.zitadelUndecided = undecided;
   event.context.zitadelLoginPath = loginPath;
   event.context.zitadelConnection = { url: verification.url, projectId: verification.projectId };
@@ -454,7 +484,7 @@ async function handleAuth(event: H3Event, opts: AuthHandlerOptions): Promise<str
   // The backend could not say whether the session is live. The user may well
   // be signed in, so a protected route answers 503 rather than send them to
   // the login page.
-  if (undecided && matchesRoutes(pathname, protectedRoutes)) {
+  if (undecided && matchesProtectedRoutes(pathname, protectedRoutes)) {
     setResponseStatus(event, 503);
     return "Service Unavailable";
   }
@@ -463,16 +493,21 @@ async function handleAuth(event: H3Event, opts: AuthHandlerOptions): Promise<str
   // session of this project still under the shared name is copied to the
   // project's own cookie. A live session that signs no one in here (an
   // anonymous one, whose sign-in may still complete, or one of another project)
-  // keeps its cookie, and so does one the backend gave no verdict on.
-  for (const cookie of cookies) {
-    appendResponseHeader(event, "set-cookie", serializeSessionCookie(cookie));
-  }
-  if (cookies.length > 0) {
+  // keeps its cookie, and so does one the backend gave no verdict on. On a shared
+  // answer the cookies wait for the visitor's next request.
+  if (!shared && cookies.length > 0) {
+    for (const cookie of cookies) {
+      appendResponseHeader(event, "set-cookie", serializeSessionCookie(cookie));
+    }
     setResponseHeader(event, "cache-control", SESSION_COOKIE_CACHE_CONTROL);
   }
 
-  if (!auth.isAuthenticated && matchesRoutes(pathname, protectedRoutes)) {
-    await sendRedirect(event, loginRedirectUrl(loginPath, getRequestURL(event)).toString(), 302);
+  if (!auth.isAuthenticated && matchesProtectedRoutes(pathname, protectedRoutes)) {
+    await sendRedirect(
+      event,
+      loginRedirectUrl(loginPath, getRequestURL(event), signInOptions).toString(),
+      302,
+    );
   }
   return undefined;
 }
@@ -484,6 +519,12 @@ async function handleAuth(event: H3Event, opts: AuthHandlerOptions): Promise<str
  * on an ignored route. Unlike `useAuth()`, the result includes the raw token, so use it when the
  * token is needed to call an upstream API on the visitor's behalf. Never forward it to the
  * browser.
+ *
+ * On a route with the route rule `swr`, `cache` or `isr`, and in a handler that you wrap in
+ * `defineCachedEventHandler`, the result is signed out, because the stored answer goes to other
+ * visitors too. Only `headersOnly: true` is not recognised there, so read no session in such a
+ * handler. To cache data per user, read the session in a handler that is not cached and pass the
+ * user id to a `defineCachedFunction`.
  *
  * Naming: Takes the framework's own request event or context and returns the verified result
  * that the handler stored on it. It reads and never creates, so it is called getAuth, and it is
@@ -507,7 +548,9 @@ async function handleAuth(event: H3Event, opts: AuthHandlerOptions): Promise<str
  * ```
  */
 export function getAuth(event: H3Event): ZitadelAuthResult {
-  return event.context.zitadelAuth ?? { isAuthenticated: false, session: null };
+  // Nitro sets `cache` on the context while a handler runs whose answer it stores.
+  const { cache, zitadelAuth } = event.context;
+  return (!cache && zitadelAuth) || { isAuthenticated: false, session: null };
 }
 
 /**
@@ -546,10 +589,15 @@ function redirectAndStop(event: H3Event, to: string): never {
  * read the session.
  *
  * @param event - The current H3 event.
- * @param options - The sign-in page. Omit it to use the `loginPath` of the middleware.
+ * @param options - The sign-in page, and the account name, screen and team to open it with. They go
+ *   on the redirect as the `account_name`, `flow_purpose` and `team_id` query parameters, the same
+ *   URL that `signIn()` builds. `loginPath` defaults to that of the middleware.
  * @returns The state of the signed-in visitor, so `session` needs no null check.
  * @throws The H3 error that stops the request: a `303` redirect to the sign-in page, or a `503`
  *   when the session could not be judged.
+ * @throws {ZitadelRuntimeError} `E_ZITADEL_NAVIGATION_REFUSED` when `flowPurpose` is not a known
+ *   purpose, `accountName` has more than 254 characters or a control or bidirectional control character, or `teamId`
+ *   has more than 128 characters or a control or bidirectional control character.
  * @example
  * ```ts
  * import { ensureAuthenticated } from "@zitadel/sdk-nuxt/server";
@@ -572,9 +620,8 @@ export function ensureAuthenticated(
       url: getRequestURL(event),
     },
     {
+      ...options,
       loginPath: options.loginPath ?? event.context.zitadelLoginPath,
-      basePath: options.basePath,
-      pageUrl: options.pageUrl,
     },
   );
   if (decision.action === "redirect") {
@@ -594,7 +641,8 @@ export function ensureAuthenticated(
  *
  * A signed-in visitor is redirected with `303` to
  * {@link ZitadelEnsureUnauthenticatedOptions.redirectTo}. A request with a sign-in pending
- * (`auth_request` or `flow`), a signed-out visitor and a session that could not be judged all stay.
+ * (`auth_request`, `flow`, or a `flow_purpose` of `profiling`, `reauth` or `link_account`), a
+ * signed-out visitor and a session that could not be judged all stay.
  *
  * Naming: The mirror of {@link ensureAuthenticated}; it stops the request when the visitor is signed
  * in, so it is called ensureUnauthenticated.

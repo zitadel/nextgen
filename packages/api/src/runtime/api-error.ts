@@ -121,6 +121,14 @@ export class HttpGoneError extends HttpClientError {
 }
 
 /**
+ * A `413` response: the body of the request is longer than the server takes.
+ */
+export class HttpRequestEntityTooLargeError extends HttpClientError {
+  static readonly status = 413 as const;
+  override readonly name: string = "HttpRequestEntityTooLargeError";
+}
+
+/**
  * A `421` response: the request reached a server that does not serve it, such
  * as a cell asked about another cell's project. The error names the server
  * that does.
@@ -247,6 +255,7 @@ export const statusErrors: Readonly<Partial<Record<number, ApiErrorConstructor>>
   405: HttpMethodNotAllowedError,
   409: HttpConflictError,
   410: HttpGoneError,
+  413: HttpRequestEntityTooLargeError,
   421: HttpMisdirectedRequestError,
   422: HttpUnprocessableEntityError,
   429: HttpTooManyRequestsError,

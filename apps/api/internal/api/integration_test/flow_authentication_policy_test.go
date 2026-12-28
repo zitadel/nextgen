@@ -22,7 +22,7 @@ import (
 // enrolls a passkey or skips it (#3478, rows 1, 9 and 10).
 func TestFlowAuthenticationPolicy(t *testing.T) {
 	for name, tc := range map[string]struct {
-		// mfaBeforeStart deploys mfa_enabled before the flow starts, else after.
+		// mfaBeforeStart deploys mfa_enforced before the flow starts, else after.
 		mfaBeforeStart bool
 		skip           bool
 		// refused expects the skip to be refused and recorded.
@@ -31,7 +31,7 @@ func TestFlowAuthenticationPolicy(t *testing.T) {
 		"a password alone is refused, then an enrolled passkey completes": {mfaBeforeStart: true, skip: true, refused: true},
 		"a password and an enrolled passkey complete with no denial":      {mfaBeforeStart: true},
 		// The flow keeps the release it started under.
-		"mfa_enabled deployed after the flow started": {skip: true},
+		"mfa_enforced deployed after the flow started": {skip: true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			testServer := harness.EnsureTestServer(t)
@@ -42,7 +42,7 @@ func TestFlowAuthenticationPolicy(t *testing.T) {
 			harness.SetProjectSecretOnApiClient(t, client, project)
 
 			if tc.mfaBeforeStart {
-				publishMFAEnabled(t, project)
+				publishMFAEnforced(t, project)
 			} else {
 				publishPasswordPasskeyFlow(t, project)
 			}
@@ -55,7 +55,7 @@ func TestFlowAuthenticationPolicy(t *testing.T) {
 			flowID := created.(*api.FlowResponseHeaders).Response.ID
 			zflow := mustExtractZflow(t, created.(*api.FlowResponseHeaders).SetCookie)
 			if !tc.mfaBeforeStart {
-				publishMFAEnabled(t, project)
+				publishMFAEnforced(t, project)
 				deployPrimary(t, project.ID)
 			}
 

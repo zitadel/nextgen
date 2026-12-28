@@ -107,6 +107,8 @@ post:
       $ref: ../../components/responses/misdirected-request-response.yaml
     '404':
       $ref: errors/createProject-not-found.yaml
+    '413':
+      $ref: ../../components/responses/request-entity-too-large-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:

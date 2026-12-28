@@ -122,6 +122,9 @@ type endpointOperation struct {
 	// operation reads a cookie of another project and answers
 	// sess.project_mismatch itself.
 	projectOnPath bool
+	// hasBody: the operation reads a body, which can be longer than the server
+	// takes (req.too_large).
+	hasBody bool
 }
 
 // sharedResponsesDir is where the shared error responses are written, relative
@@ -133,16 +136,18 @@ const sharedResponsesDir = "components/responses"
 const errorsDir = "errors"
 
 // sharedResponses are the errors any operation can answer with, the same way
-// everywhere: a request the schema rejects, a missing credential, and the
-// server's own faults. An operation whose errors at one of these statuses are
-// exactly these references the shared response instead of a copy of its own.
+// everywhere: a request the schema rejects, a missing credential, a body that is
+// too long, and the server's own faults. An operation whose errors at one of
+// these statuses are exactly these references the shared response instead of a
+// copy of its own.
 var sharedResponses = map[int][]string{
-	http.StatusBadRequest:          {"req.invalid"},
-	http.StatusUnauthorized:        {"auth.unauthorized"},
-	http.StatusInternalServerError: {"internal"},
-	http.StatusNotImplemented:      {"not_implemented"},
-	http.StatusServiceUnavailable:  {"platform.unavailable", "unavailable"},
-	http.StatusMisdirectedRequest:  {"cell.misdirected"},
+	http.StatusBadRequest:            {"req.invalid"},
+	http.StatusUnauthorized:          {"auth.unauthorized"},
+	http.StatusRequestEntityTooLarge: {"req.too_large"},
+	http.StatusInternalServerError:   {"internal"},
+	http.StatusNotImplemented:        {"not_implemented"},
+	http.StatusServiceUnavailable:    {"platform.unavailable", "unavailable"},
+	http.StatusMisdirectedRequest:    {"cell.misdirected"},
 }
 
 // serverFaultStatuses carry only the server's own faults. An operation that
@@ -391,6 +396,9 @@ func writeErrorResponses(
 		}
 		if !servedEverywhere[endpoint.operationID] {
 			errFuncs = append(errFuncs, routingErrors...)
+		}
+		if endpoint.hasBody {
+			errFuncs = append(errFuncs, bodyErrors...)
 		}
 		errFuncs = slices.DeleteFunc(errFuncs, func(errFunc string) bool {
 			return slices.Contains(remappedErrors, errFunc)
@@ -957,6 +965,7 @@ type methodsFileOperation struct {
 		Name string `yaml:"name"`
 		In   string `yaml:"in"`
 	} `yaml:"parameters"`
+	RequestBody any `yaml:"requestBody"`
 }
 
 // namesProjectInPath reports whether the operation takes the project_id path
@@ -1042,6 +1051,7 @@ func discoverEndpointsWithDefaultErrorResponse(openapiBasePath string) ([]endpoi
 				csrfChecked:   acceptsSessionCookie(op) && !httputil.IsSafeMethod(op.Method),
 				personToken:   acceptsBearer(op) && op.Plane != "app" && !op.SecretOnly,
 				projectOnPath: namesProjectInPath(op) && (acceptsBearer(op) || acceptsSessionCookie(op) && !op.Self),
+				hasBody:       op.RequestBody != nil,
 			})
 		}
 
@@ -1352,6 +1362,12 @@ var projectOnPathErrors = []string{
 	"domain.ErrAuthProjectMismatch",
 }
 
+// bodyErrors join for operations that read a body: OgenErrorHandler refuses one
+// that is longer than the server takes, before dispatch.
+var bodyErrors = []string{
+	"domain.ErrRequestTooLarge",
+}
+
 // acceptsBearer reports whether the operation lists the oauth2 scheme among
 // its security requirements.
 func acceptsBearer(op methodsFileOperation) bool {
@@ -1454,11 +1470,12 @@ var operationExcludedErrors = map[string][]string{
 	// the step; the analysis cannot see that check prune the error. The SSO
 	// resolver turns a user schema the project does not hold into
 	// domain.ErrInternal (storedUserSchemaMatches), so sch.not_found never
-	// reaches the response.
+	// reaches the response. A closed sign-up renders the step too, with
+	// error.sso_creation_disabled.
 	// The analysis follows UserAction.Apply to every action, so it also picks
 	// up the errors of removing a passkey and ending sessions, which no flow
 	// runs.
-	"getFlowStep": {"domain.ErrJSONSchemaNotFound", "domain.ErrSSOStateInvalid", "domain.ErrUserPasskeyNotFound", "domain.ErrUserSignInRequired"},
+	"getFlowStep": {"domain.ErrJSONSchemaNotFound", "domain.ErrSSOStateInvalid", "domain.ErrSignUpClosed", "domain.ErrUserPasskeyNotFound", "domain.ErrUserSignInRequired"},
 	// All are consumed in the state machine's sso branch: a missing
 	// connection becomes flow.invalid_action, an unavailable provider
 	// re-renders the step with error.sso_unavailable, and a parked row that is

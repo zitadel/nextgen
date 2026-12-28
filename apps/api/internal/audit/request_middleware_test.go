@@ -136,6 +136,30 @@ func TestRequestEventMiddleware_ClientMetadataFromUserAgentAndOrigin(t *testing.
 	assert.Equal(t, "https://app.example.com", meta.Client.Origin)
 }
 
+// An application's server says whom it signs in. The event keeps that apart
+// from the caller it observed: one is a claim, the other is not.
+func TestRequestEventMiddleware_KeepsTheNamedVisitorBesideTheCaller(t *testing.T) {
+	ins, buf := startPathA(t)
+	h := middleware.WithUserAgentMiddleware(WithRequestEventMiddleware(buf, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		BindVisitor(r.Context(), "203.0.113.9\x00", "Mozilla/5.0 (visitor)", "https://app.example.com")
+		stampProject("proj_1").ServeHTTP(w, r)
+	})))
+
+	req := httptest.NewRequest(http.MethodPost, "/sign-ins", nil)
+	req.Header.Set("User-Agent", "node")
+	req.Header.Set("X-Forwarded-For", "198.51.100.7")
+	h.ServeHTTP(httptest.NewRecorder(), req)
+
+	require.Eventually(t, func() bool { return buf.Flushed() >= 1 }, 2*time.Second, 10*time.Millisecond)
+	ins.mu.Lock()
+	defer ins.mu.Unlock()
+	require.Len(t, ins.events, 1)
+	assert.JSONEq(t, `{
+		"client": {"ip": "198.51.100.7", "user_agent": "node"},
+		"visitor": {"ip": "203.0.113.9", "user_agent": "Mozilla/5.0 (visitor)", "origin": "https://app.example.com"}
+	}`, string(ins.events[0].Metadata))
+}
+
 func TestRequestEventMiddleware_OmitsOriginWhenHeaderMissing(t *testing.T) {
 	ins, buf := startPathA(t)
 	h := WithRequestEventMiddleware(buf, stampProject("proj_1"))
@@ -321,6 +345,26 @@ func TestRequestEventMiddleware_CarriesTheAuthorizationMark(t *testing.T) {
 // its prefix and at the root alias (ADR 077), so the mux pattern there names
 // only the mount: a request refused before the operation ran records no
 // route. A path of its own, the IdP callback, records its pattern.
+func TestRequestEventMiddleware_NamesTheProjectTheRequestActedOn(t *testing.T) {
+	ins, buf := startPathA(t)
+	h := WithRequestEventMiddleware(buf, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ac, ok := ActorSlotFromContext(r.Context())
+		require.True(t, ok)
+		ac.ProjectID = "proj_platform"
+		MarkTargetProject(r.Context(), "proj_customer")
+		w.WriteHeader(http.StatusOK)
+	}))
+	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/projects/proj_customer/users", nil))
+
+	require.Eventually(t, func() bool { return buf.Flushed() >= 1 }, 2*time.Second, 10*time.Millisecond)
+	ins.mu.Lock()
+	defer ins.mu.Unlock()
+	require.Len(t, ins.events, 1)
+	ev := ins.events[0]
+	assert.Equal(t, "proj_platform", ev.ProjectID)
+	assert.JSONEq(t, `{"target_project_id":"proj_customer"}`, string(ev.Metadata))
+}
+
 func TestRequestEventMiddleware_RecordsTheOperationAsTheRoute(t *testing.T) {
 	for _, tt := range []struct {
 		name, pattern, path, operationID, want string

@@ -50,9 +50,9 @@ func newMCPServer(t *testing.T) *httptest.Server {
 		},
 	})
 	require.NoError(t, err)
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := httptest.NewServer(helpers.WithProofs(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		handler.ServeHTTP(w, r.WithContext(middleware.WithCorrelation(r.Context())))
-	}))
+	})))
 	t.Cleanup(server.Close)
 	return server
 }
@@ -287,13 +287,15 @@ func TestMCPEndpoint(t *testing.T) {
 		}
 		require.NoError(t, json.Unmarshal([]byte(mcpText(t, created)), &team))
 
-		// The endpoint answers the call with its question. This client has
-		// nobody to put it to, so the call ends there and nothing was sent.
-		_, err = session.CallTool(t.Context(), &sdk.CallToolParams{
+		// This client declares that it asks nobody, so the endpoint refuses
+		// the call and says why, and nothing was sent.
+		refused, err := session.CallTool(t.Context(), &sdk.CallToolParams{
 			Name:      "deactivateTeam",
 			Arguments: map[string]any{"team_id": team.ID},
 		})
-		require.ErrorContains(t, err, "confirm")
+		require.NoError(t, err)
+		require.True(t, refused.IsError)
+		assert.Contains(t, mcpText(t, refused), "cannot ask its user")
 
 		read, err := session.CallTool(t.Context(), &sdk.CallToolParams{
 			Name:      "getTeam",

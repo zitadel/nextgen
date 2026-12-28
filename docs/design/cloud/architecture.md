@@ -14,9 +14,11 @@ flowchart LR
   edge --> fn[Cloud functions]
   fn -->|Session and teams| api
   api --> db[(PlanetScale Postgres)]
+  jobs[Go server as daemon] -->|Background jobs| db
   build[Vercel build] -->|Migrate and seed| db
   edge -->|Drains| axiom[(Axiom)]
   api -->|OTLP| axiom
+  jobs -->|OTLP| axiom
   fn -->|PlanetScale metrics| axiom
   gh[GitHub] -->|Push| build
   gh -->|CI| axiom
@@ -26,7 +28,7 @@ flowchart LR
 
 The [rewrites](../../../vercel.json) match the Go host first and the
 website last. Keep the server's runtime config ahead of the console SPA.
-Unmatched paths reach the website's 404 without starting the Go function.
+Unmatched paths reach the website's 404 without starting the Go server.
 
 | Service | Requests |
 | --- | --- |
@@ -37,6 +39,11 @@ Unmatched paths reach the website's 404 without starting the Go function.
 | [`cloud-functions`](../../../apps/cloud-functions/) | `/cloud/*` and the [Mixpanel relay](../../../apps/cloud-functions/src/telemetry.ts) at `/telemetry/mixpanel/*` |
 | [`docs`](../../../apps/docs/) | `/docs` and everything under it, including assets, search, MCP and the examples' service worker |
 | [`website`](../../../apps/website/) | Everything else, including `/`, `/changelog`, `/_next/*`, `/llms.txt` and shared favicons |
+
+The server runs in a container that Vercel starts and stops with traffic.
+Two pieces have no route. The `jobs` daemon is the same image, always on, for
+[background work](../../runbooks/cloud.md#scheduled-jobs). The `database`
+service exists for its build, which [migrates and seeds](../../runbooks/cloud.md#deploying).
 
 Until 1.0 the server also accepts a fixed set of unprefixed API resources
 with a `Deprecation` header. Add new resources only under `/api/v1`
@@ -55,7 +62,7 @@ with a `Deprecation` header. Add new resources only under `/api/v1`
   its CSP in `vercel.json`. The docs and website [hash inline scripts](csp-docs-and-website.md)
   at build time. The docs scope their mock worker to `/docs/`.
 - `main` deploys to [production](../../runbooks/cloud.md#deploying). The Go
-  function and database run in Frankfurt. Regional replicas would need a
+  server, its daemon and the database run in Frankfurt. Regional replicas would need a
   separate read path first. Previews share a dedicated cluster and
   credentials, with [one database per branch](../../runbooks/cloud.md#database).
 - [Axiom](../../runbooks/cloud.md#observability-and-alerting) holds telemetry.

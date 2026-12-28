@@ -6,8 +6,9 @@ description: |
   For pbkdf2_sha256_5000_l1, try counters 0 through 511, deriving 32 bytes with
   PBKDF2-HMAC-SHA256 (5000 iterations), password nonce || uint32_be(counter),
   and the supplied salt. Match the first 16 derived bytes to key_prefix.
-  Submit gate_proofs.signup_pow as a JSON string containing protocol,
-  challenge_id and derived_key (the full 32 bytes in lowercase hex).
+  Submit gate_proofs.signup_pow, or captcha in createSignUp, as a JSON string
+  containing protocol, challenge_id and derived_key (the full 32 bytes in
+  lowercase hex).
   The proof is spent before the user is created (for a password, before it
   is hashed), even if user creation fails.
 properties:

@@ -126,6 +126,7 @@
 | What the server decides about a console write: that it lands, that it persists, what it changes for another person | `e2e/console/src-real` without the platform project, `src-platform` with it |
 | The path a request takes to a self-hosted server: the embed base, the Go mux | `console-smoke`, `console-embedded` |
 | Onboarding across the CLI, an app and the console | `e2e/journey` |
+| That an OAuth client we did not write, and the CLI, can sign a person in, call, refresh and be cut off | `e2e/oauth` |
 | A service of the cloud, on the artifact Vercel built: its paths and what they need behind them | that service's deployment suite (§2) |
 
 - A suite asserts only what no row above it can prove. A journey asserts only

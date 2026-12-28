@@ -724,7 +724,7 @@ func (s *Server) handleAddProjectOriginRequest(args [1]string, argsEscaped bool,
 // fields. A well-formed bundle is then checked resource by resource, as each kind's create endpoint
 // checks it, and every failure is reported at once. The request answers `400` with `rel.invalid`, and
 // `details.resources` lists each resource that failed. Fix each listed resource and build again. The
-// `mfa_enabled` check that `createRelease` (`POST /releases`) describes runs on the whole release: it
+// `mfa_enforced` check that `createRelease` (`POST /releases`) describes runs on the whole release: it
 // answers `rel.invalid` with one message and no `details.resources`. A handle that resolves neither in
 // the bundle nor in the project answers `rel.unresolved_reference`, naming the pointer and the handle.
 // Add the missing resource to the bundle.
@@ -947,7 +947,7 @@ func (s *Server) handleBuildPlatformReleaseRequest(args [0]string, argsEscaped b
 // fields. A well-formed bundle is then checked resource by resource, as each kind's create endpoint
 // checks it, and every failure is reported at once. The request answers `400` with `rel.invalid`, and
 // `details.resources` lists each resource that failed. Fix each listed resource and build again. The
-// `mfa_enabled` check that `createRelease` (`POST /releases`) describes runs on the whole release: it
+// `mfa_enforced` check that `createRelease` (`POST /releases`) describes runs on the whole release: it
 // answers `rel.invalid` with one message and no `details.resources`. A handle that resolves neither in
 // the bundle nor in the project answers `rel.unresolved_reference`, naming the pointer and the handle.
 // Add the missing resource to the bundle.
@@ -2513,6 +2513,9 @@ func (s *Server) handleCompleteUserPasskeyRegistrationRequest(args [3]string, ar
 // `session_id` and its `session_token`, as `createSession` (`POST /sessions`) or `exchangeHandoff`
 // returned them. The attempt's `attempt_id` in the response is the ID every later call takes.
 //
+// Make the calls up to the handoff from your server: they take only the project secret, and answer the
+// publishable key with `401`. `exchangeHandoff` takes either key.
+//
 // The project comes from the project secret. A body `project_id` that names another project answers
 // `403` with `proj.mismatch`: send the credential's own project. The attempt seals the project's
 // newest primary deployment, whatever the caller's `Origin`. With none it answers `409` with
@@ -2936,7 +2939,7 @@ func (s *Server) handleCreateAuthAttemptChallengeRequest(args [2]string, argsEsc
 // passkey or external sign-in answers `409` with `att.not_completed`: verify one, then call again.
 //
 // The release the attempt was created under can hold an `authentication` policy, for example with
-// `mfa_enabled`. When the verified factors do not meet that policy, the attempt stays `in_progress`
+// `mfa_enforced`. When the verified factors do not meet that policy, the attempt stays `in_progress`
 // and this call returns `409` with `att.unmet_authentication_requirements`: verify one of the methods
 // in `required_factors`, such as a passkey after a password, then call again. The refusal is recorded
 // as a `policy.evaluate.denied` event, which the webhook of the same name delivers. The event is
@@ -4995,6 +4998,9 @@ func (s *Server) handleCreatePlatformAdminRequest(args [0]string, argsEscaped bo
 // `session_id` and its `session_token`, as `createSession` (`POST /sessions`) or `exchangeHandoff`
 // returned them. The attempt's `attempt_id` in the response is the ID every later call takes.
 //
+// Make the calls up to the handoff from your server: they take only the project secret, and answer the
+// publishable key with `401`. `exchangeHandoff` takes either key.
+//
 // The project comes from the project secret. A body `project_id` that names another project answers
 // `403` with `proj.mismatch`: send the credential's own project. The attempt seals the project's
 // newest primary deployment, whatever the caller's `Origin`. With none it answers `409` with
@@ -5405,7 +5411,7 @@ func (s *Server) handleCreatePlatformAuthAttemptChallengeRequest(args [1]string,
 // passkey or external sign-in answers `409` with `att.not_completed`: verify one, then call again.
 //
 // The release the attempt was created under can hold an `authentication` policy, for example with
-// `mfa_enabled`. When the verified factors do not meet that policy, the attempt stays `in_progress`
+// `mfa_enforced`. When the verified factors do not meet that policy, the attempt stays `in_progress`
 // and this call returns `409` with `att.unmet_authentication_requirements`: verify one of the methods
 // in `required_factors`, such as a passkey after a password, then call again. The refusal is recorded
 // as a `policy.evaluate.denied` event, which the webhook of the same name delivers. The event is
@@ -6092,7 +6098,7 @@ func (s *Server) handleCreatePlatformFlowRequest(args [0]string, argsEscaped boo
 //   - Every flow is validated as on save, against the user schema revision in the release. A flow that
 //     fails answers `rel.invalid`, with the reason in `details`. Fix the flow and send the request
 //     again.
-//   - With `mfa_enabled: true` in the `authentication` policy, the `factor_enrollment` policy must set
+//   - With `mfa_enforced: true` in the `authentication` policy, the `factor_enrollment` policy must set
 //     `first_enrollment`, and every user schema whose users sign in must enable `passkey` in
 //     `x-auth-methods`. A release that fails answers `rel.invalid` with the message
 //     `policy factor_enrollment: invalid` or `schema <object type>: invalid`, and the fix in `details`.
@@ -6305,6 +6311,9 @@ func (s *Server) handleCreatePlatformReleaseRequest(args [0]string, argsEscaped 
 //     correlated with the eventual authenticated session from the start.
 //   - Track anonymous state (bot detection, device fingerprint) that survives until authentication.
 //
+// The call runs on your server: it takes the project secret, and answers the publishable key with
+// `401`.
+//
 // The session belongs to the project of the project secret. A `project_id` that names another project
 // answers `403` with `proj.mismatch` and creates nothing: send the credential's own project.
 //
@@ -6515,8 +6524,8 @@ func (s *Server) handleCreatePlatformSessionRequest(args [0]string, argsEscaped 
 // `409 team.already_exists`: choose another name. The new team has no members yet, with one exception:
 // on the platform project, a person signed in to it creates a team without a role there and becomes
 // its first member and its admin. Such a person is refused with `403 team.permission_denied`, reason
-// `team_limit`, once they are a member of 50 teams of the platform project, and a name of the form the
-// server gives a personal team is refused with `400 team.name_invalid`.
+// `team_limit`, once they are the admin of 50 teams of the platform project, and a name of the form
+// the server gives a personal team is refused with `400 team.name_invalid`.
 //
 // The platform's own `createTeam`: the same operation for the platform project, whose users are the
 // people who sign in to the console and manage projects.
@@ -7903,7 +7912,7 @@ func (s *Server) handleCreateProjectClaimRequest(args [1]string, argsEscaped boo
 //   - Every flow is validated as on save, against the user schema revision in the release. A flow that
 //     fails answers `rel.invalid`, with the reason in `details`. Fix the flow and send the request
 //     again.
-//   - With `mfa_enabled: true` in the `authentication` policy, the `factor_enrollment` policy must set
+//   - With `mfa_enforced: true` in the `authentication` policy, the `factor_enrollment` policy must set
 //     `first_enrollment`, and every user schema whose users sign in must enable `passkey` in
 //     `x-auth-methods`. A release that fails answers `rel.invalid` with the message
 //     `policy factor_enrollment: invalid` or `schema <object type>: invalid`, and the fix in `details`.
@@ -8372,6 +8381,9 @@ func (s *Server) handleCreateRoleAssignmentRequest(args [1]string, argsEscaped b
 //     correlated with the eventual authenticated session from the start.
 //   - Track anonymous state (bot detection, device fingerprint) that survives until authentication.
 //
+// The call runs on your server: it takes the project secret, and answers the publishable key with
+// `401`.
+//
 // The session belongs to the project of the project secret. A `project_id` that names another project
 // answers `403` with `proj.mismatch` and creates nothing: send the credential's own project.
 //
@@ -8586,6 +8598,432 @@ func (s *Server) handleCreateSessionRequest(args [1]string, argsEscaped bool, w 
 	}
 }
 
+// handleCreateSignInRequest handles createSignIn operation.
+//
+// Starts a sign-in from a login page you draw yourself, and checks the password when you send one.
+// With a correct password and no second factor required, this one call returns the session.
+//
+// Call it from your server with the project secret. A wrong password and an unknown login name answer
+// the same `403` with `sign_in.refused`.
+//
+// When `state` is `in_progress`, continue with `verifySignIn` (`POST /sign_ins/{attempt_id}/verify`).
+//
+// POST /projects/{project_id}/sign_ins
+func (s *Server) handleCreateSignInRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("createSignIn"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/sign_ins"),
+	}
+	// Add attributes from config.
+	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
+
+	// Start a span for this request.
+	ctx, span := s.cfg.Tracer.Start(r.Context(), CreateSignInOperation,
+		trace.WithAttributes(otelAttrs...),
+		serverSpanKind,
+	)
+	defer span.End()
+
+	// Add Labeler to context.
+	labeler := &Labeler{attrs: otelAttrs}
+	ctx = contextWithLabeler(ctx, labeler)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		elapsedDuration := time.Since(startTime)
+
+		attrSet := labeler.AttributeSet()
+		attrs := attrSet.ToSlice()
+		code := statusWriter.status
+		if code != 0 {
+			codeAttr := semconv.HTTPResponseStatusCode(code)
+			attrs = append(attrs, codeAttr)
+			span.SetAttributes(attrs...)
+		}
+		attrOpt := metric.WithAttributes(attrs...)
+
+		// Increment request counter.
+		s.requests.Add(ctx, 1, attrOpt)
+
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
+	}()
+
+	var (
+		recordError = func(stage string, err error) {
+			span.RecordError(err)
+
+			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
+			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
+			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
+			// max redirects exceeded), in which case status MUST be set to Error.
+			code := statusWriter.status
+			if code < 100 || code >= 500 {
+				span.SetStatus(codes.Error, stage)
+			}
+
+			attrSet := labeler.AttributeSet()
+			attrs := attrSet.ToSlice()
+			if code != 0 {
+				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
+			}
+
+			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
+		}
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: CreateSignInOperation,
+			ID:   "createSignIn",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securityOAuth2(ctx, CreateSignInOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "OAuth2",
+					Err:              err,
+				}
+				defer recordError("Security:OAuth2", err)
+				s.cfg.ErrorHandler(ctx, w, r, err)
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			defer recordError("Security", err)
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+	}
+	params, err := decodeCreateSignInParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeCreateSignInRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response CreateSignInRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    CreateSignInOperation,
+			OperationSummary: "Sign a person in from your own login",
+			OperationID:      "createSignIn",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "project_id",
+					In:   "path",
+				}: params.ProjectID,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *CreateSignInRequest
+			Params   = CreateSignInParams
+			Response = CreateSignInRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackCreateSignInParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.CreateSignIn(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.CreateSignIn(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeCreateSignInResponse(response, w, span); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleCreateSignUpRequest handles createSignUp operation.
+//
+// Creates an account for a stranger and signs them in. Use `createUser` (`POST /users`) for people
+// your application already knows.
+//
+// Call it without `attributes` before you draw the page. It creates no account and answers what the
+// project asks for: the `actions` to offer and the `captcha`. Then send what the person entered, with
+// the `attempt_id` of that answer.
+//
+// With a `password`, this call creates the account. Without one, it answers the action
+// `passkey_register`, and `verifySignIn` (`POST /sign_ins/{attempt_id}/verify`) creates the account
+// together with the passkey the person set up.
+//
+// The project's `sign_up` policy decides whether sign-up is open and which captcha applies. A closed
+// sign-up answers `403` with `sign_up.closed`. A solved captcha is good for one try, also when the
+// sign-up then fails, so ask again before a retry. One that was not solved answers `403` with
+// `sign_up.captcha_refused`.
+//
+// Call it from your server with the project secret.
+//
+// POST /projects/{project_id}/sign_ups
+func (s *Server) handleCreateSignUpRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("createSignUp"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/sign_ups"),
+	}
+	// Add attributes from config.
+	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
+
+	// Start a span for this request.
+	ctx, span := s.cfg.Tracer.Start(r.Context(), CreateSignUpOperation,
+		trace.WithAttributes(otelAttrs...),
+		serverSpanKind,
+	)
+	defer span.End()
+
+	// Add Labeler to context.
+	labeler := &Labeler{attrs: otelAttrs}
+	ctx = contextWithLabeler(ctx, labeler)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		elapsedDuration := time.Since(startTime)
+
+		attrSet := labeler.AttributeSet()
+		attrs := attrSet.ToSlice()
+		code := statusWriter.status
+		if code != 0 {
+			codeAttr := semconv.HTTPResponseStatusCode(code)
+			attrs = append(attrs, codeAttr)
+			span.SetAttributes(attrs...)
+		}
+		attrOpt := metric.WithAttributes(attrs...)
+
+		// Increment request counter.
+		s.requests.Add(ctx, 1, attrOpt)
+
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
+	}()
+
+	var (
+		recordError = func(stage string, err error) {
+			span.RecordError(err)
+
+			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
+			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
+			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
+			// max redirects exceeded), in which case status MUST be set to Error.
+			code := statusWriter.status
+			if code < 100 || code >= 500 {
+				span.SetStatus(codes.Error, stage)
+			}
+
+			attrSet := labeler.AttributeSet()
+			attrs := attrSet.ToSlice()
+			if code != 0 {
+				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
+			}
+
+			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
+		}
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: CreateSignUpOperation,
+			ID:   "createSignUp",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securityOAuth2(ctx, CreateSignUpOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "OAuth2",
+					Err:              err,
+				}
+				defer recordError("Security:OAuth2", err)
+				s.cfg.ErrorHandler(ctx, w, r, err)
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			defer recordError("Security", err)
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+	}
+	params, err := decodeCreateSignUpParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeCreateSignUpRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response CreateSignUpRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    CreateSignUpOperation,
+			OperationSummary: "Create an account from your own sign-up page",
+			OperationID:      "createSignUp",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "project_id",
+					In:   "path",
+				}: params.ProjectID,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *CreateSignUpRequest
+			Params   = CreateSignUpParams
+			Response = CreateSignUpRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackCreateSignUpParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.CreateSignUp(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.CreateSignUp(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeCreateSignUpResponse(response, w, span); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleCreateTeamRequest handles createTeam operation.
 //
 // Creates a team in the project, with a name no other team in the project has.
@@ -8594,8 +9032,8 @@ func (s *Server) handleCreateSessionRequest(args [1]string, argsEscaped bool, w 
 // `409 team.already_exists`: choose another name. The new team has no members yet, with one exception:
 // on the platform project, a person signed in to it creates a team without a role there and becomes
 // its first member and its admin. Such a person is refused with `403 team.permission_denied`, reason
-// `team_limit`, once they are a member of 50 teams of the platform project, and a name of the form the
-// server gives a personal team is refused with `400 team.name_invalid`.
+// `team_limit`, once they are the admin of 50 teams of the platform project, and a name of the form
+// the server gives a personal team is refused with `400 team.name_invalid`.
 //
 // POST /projects/{project_id}/teams
 func (s *Server) handleCreateTeamRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -11266,8 +11704,8 @@ func (s *Server) handleDeletePlatformTeamMembershipRequest(args [2]string, argsE
 
 // handleDeletePlatformTeamRoleRequest handles deletePlatformTeamRole operation.
 //
-// Takes a member's role on a team away; they stay a member, which gives nothing on the team's projects
-// ([ADR 099] §2).
+// Takes a member's role on a team away; they stay a member, which gives nothing on the team's
+// projects. See [ADR 099] §2.
 //
 // The caller needs what `setPlatformTeamRole` needs. The request is idempotent: a member who holds no
 // role answers `204` and changes nothing. A change sends a `role_assignment.deleted` event. Taking
@@ -14634,8 +15072,7 @@ func (s *Server) handleGetApplicationRevisionRequest(args [2]string, argsEscaped
 // the `authentication` policy refuses the verified factors, `required_factors` names the methods that
 // can complete the attempt.
 //
-// Use it to poll during long-running factor verifications, for example waiting for a federated
-// identity provider (IdP) callback or a device flow.
+// An attempt that a login flow opened answers `404`: the flow completes it itself.
 //
 // GET /projects/{project_id}/auth_attempts/{attempt_id}
 func (s *Server) handleGetAuthAttemptRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -19639,8 +20076,7 @@ func (s *Server) handleGetPlatformApplicationRevisionRequest(args [1]string, arg
 // the `authentication` policy refuses the verified factors, `required_factors` names the methods that
 // can complete the attempt.
 //
-// Use it to poll during long-running factor verifications, for example waiting for a federated
-// identity provider (IdP) callback or a device flow.
+// An attempt that a login flow opened answers `404`: the flow completes it itself.
 //
 // The platform's own `getAuthAttempt`: the same operation for the platform project, which signs in the
 // people who use the console, the CLI and other clients of the platform.
@@ -27755,7 +28191,8 @@ func (s *Server) handleListDeploymentsRequest(args [1]string, argsEscaped bool, 
 // One sign-in writes several events, which share a `correlation_id`: filter by it to read that
 // sign-in. It starts with `auth.request.created` or `auth.attempt.created`, a failed check is
 // `auth.check.failed`, and it ends with `session.established` or `auth.token.issued`. Only
-// `request.api` events carry the caller's IP address and user agent, in `metadata.client`.
+// `request.api` events carry the caller's IP address and user agent, in `metadata.client`. When an
+// app's server makes a sign-in call, the visitor it named is in `metadata.visitor`.
 //
 // Filters combine. These are answered from an index and fill their pages: no filter, `category`,
 // `event_type`, `status_class`, `operation_id` with or without `status_class`, `request_id`,
@@ -32251,7 +32688,8 @@ func (s *Server) handleListPlatformDeploymentsRequest(args [0]string, argsEscape
 // One sign-in writes several events, which share a `correlation_id`: filter by it to read that
 // sign-in. It starts with `auth.request.created` or `auth.attempt.created`, a failed check is
 // `auth.check.failed`, and it ends with `session.established` or `auth.token.issued`. Only
-// `request.api` events carry the caller's IP address and user agent, in `metadata.client`.
+// `request.api` events carry the caller's IP address and user agent, in `metadata.client`. When an
+// app's server makes a sign-in call, the visitor it named is in `metadata.visitor`.
 //
 // Filters combine. These are answered from an index and fill their pages: no filter, `category`,
 // `event_type`, `status_class`, `operation_id` with or without `status_class`, `request_id`,
@@ -48552,7 +48990,7 @@ func (s *Server) handleSearchProjectRequest(args [1]string, argsEscaped bool, w 
 // handleSetPlatformTeamRoleRequest handles setPlatformTeamRole operation.
 //
 // Gives an active member of a team `admin`, `editor` or `viewer` on the team, in place of the role
-// they held there ([ADR 099] §1). A role on a team holds on every project the team holds.
+// they held there. A role on a team holds on every project the team holds ([ADR 099] §1).
 //
 // The caller needs the `admin` role on the team, or is a platform admin. A team that holds a project
 // is changed by its admins and platform admins only (`403 team.permission_denied`, reason
@@ -49821,9 +50259,8 @@ func (s *Server) handleSetVariablesRequest(args [1]string, argsEscaped bool, w h
 // `{action: "sso", sso_provider_id, return_target}` on a step that offers `sso_providers` returns the
 // server-emitted `sso-redirect` step, whose `redirect_url` the frontend navigates to.
 //
-//   - The flow state does not change, but its cookie is re-sealed like on every response, so its
-//     ten-minute window restarts at this submission; the external sign-in and the return must complete
-//     within it.
+//   - The flow stays on its step, but its cookie is re-sealed like on every response, so its ten-minute
+//     window restarts at this submission; the external sign-in and the return must complete within it.
 //   - A second `Set-Cookie` line carries the browser-binding cookie the callback checks: `HttpOnly`,
 //     `Path=/`, `SameSite=Lax`.
 //   - On every host except http loopback it is `__Host-_zsso` with `Secure`.
@@ -49835,8 +50272,25 @@ func (s *Server) handleSetVariablesRequest(args [1]string, argsEscaped bool, w h
 // with, including a reference with no variable behind it, re-renders the step with
 // `error.sso_unavailable`.
 //
+// A submission of another action may carry `return_target` too. The server reads it only after the
+// flow sent the user to a provider, and ignores one that does not parse or is not on the request's
+// `Origin`. It uses it when the action needs the user's external sign-in to be recent: a passkey
+// enrollment by a user without a passkey whose only sign-in in the flow is an external one, where the
+// provider did not report an authentication during the flow.
+//
+//   - The response is the `sso-redirect` step for the provider of the user's external sign-in. The
+//     authorize request carries `max_age=0`, so the provider authenticates the user again.
+//   - After the return the step is shown again, and the user submits the action again. A return with an
+//     identity that is not linked to the user shows that step with `error.sso_account_mismatch`.
+//   - Without a `return_target` the server can use, in a flow that sent the user to no provider, or
+//     when the sign-in after the return is not recent either, the step is returned with
+//     `error.unmet_authentication_requirements`.
+//   - A user who has a passkey is not sent to the provider. The enrollment needs a passkey check with
+//     user verification, and the step is returned with `error.unmet_authentication_requirements`.
+//   - A provider the server cannot start a sign-in with returns the step with `error.sso_unavailable`.
+//
 // The release the flow started under can hold an `authentication` policy, for example with
-// `mfa_enabled`. When an action would complete the flow and the verified checks do not meet that
+// `mfa_enforced`. When an action would complete the flow and the verified checks do not meet that
 // policy, the response is the step of the action with `error.unmet_authentication_requirements` and no
 // `handoff_token`. The user then verifies another check, such as a passkey after a password, or
 // repeats a passkey with user verification. A step that asks for the identifier continues on a new
@@ -50063,9 +50517,8 @@ func (s *Server) handleSubmitFlowStepRequest(args [2]string, argsEscaped bool, w
 // `{action: "sso", sso_provider_id, return_target}` on a step that offers `sso_providers` returns the
 // server-emitted `sso-redirect` step, whose `redirect_url` the frontend navigates to.
 //
-//   - The flow state does not change, but its cookie is re-sealed like on every response, so its
-//     ten-minute window restarts at this submission; the external sign-in and the return must complete
-//     within it.
+//   - The flow stays on its step, but its cookie is re-sealed like on every response, so its ten-minute
+//     window restarts at this submission; the external sign-in and the return must complete within it.
 //   - A second `Set-Cookie` line carries the browser-binding cookie the callback checks: `HttpOnly`,
 //     `Path=/`, `SameSite=Lax`.
 //   - On every host except http loopback it is `__Host-_zsso` with `Secure`.
@@ -50077,8 +50530,25 @@ func (s *Server) handleSubmitFlowStepRequest(args [2]string, argsEscaped bool, w
 // with, including a reference with no variable behind it, re-renders the step with
 // `error.sso_unavailable`.
 //
+// A submission of another action may carry `return_target` too. The server reads it only after the
+// flow sent the user to a provider, and ignores one that does not parse or is not on the request's
+// `Origin`. It uses it when the action needs the user's external sign-in to be recent: a passkey
+// enrollment by a user without a passkey whose only sign-in in the flow is an external one, where the
+// provider did not report an authentication during the flow.
+//
+//   - The response is the `sso-redirect` step for the provider of the user's external sign-in. The
+//     authorize request carries `max_age=0`, so the provider authenticates the user again.
+//   - After the return the step is shown again, and the user submits the action again. A return with an
+//     identity that is not linked to the user shows that step with `error.sso_account_mismatch`.
+//   - Without a `return_target` the server can use, in a flow that sent the user to no provider, or
+//     when the sign-in after the return is not recent either, the step is returned with
+//     `error.unmet_authentication_requirements`.
+//   - A user who has a passkey is not sent to the provider. The enrollment needs a passkey check with
+//     user verification, and the step is returned with `error.unmet_authentication_requirements`.
+//   - A provider the server cannot start a sign-in with returns the step with `error.sso_unavailable`.
+//
 // The release the flow started under can hold an `authentication` policy, for example with
-// `mfa_enabled`. When an action would complete the flow and the verified checks do not meet that
+// `mfa_enforced`. When an action would complete the flow and the verified checks do not meet that
 // policy, the response is the step of the action with `error.unmet_authentication_requirements` and no
 // `handoff_token`. The user then verifies another check, such as a passkey after a password, or
 // repeats a passkey with user verification. A step that asks for the identifier continues on a new
@@ -52987,6 +53457,214 @@ func (s *Server) handleVerifyPlatformAuthAttemptChallengeRequest(args [2]string,
 	}
 
 	if err := encodeVerifyPlatformAuthAttemptChallengeResponse(response, w, span); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleVerifySignInRequest handles verifySignIn operation.
+//
+// Checks the next proof of a sign-in in progress: a password, or the browser's answer to the passkey
+// `options` the sign-in returned last. For a sign-up without a password, that answer creates the
+// account. Without a proof, it answers where the sign-in stands, with fresh `options`.
+//
+// POST /projects/{project_id}/sign_ins/{attempt_id}/verify
+func (s *Server) handleVerifySignInRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("verifySignIn"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/sign_ins/{attempt_id}/verify"),
+	}
+	// Add attributes from config.
+	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
+
+	// Start a span for this request.
+	ctx, span := s.cfg.Tracer.Start(r.Context(), VerifySignInOperation,
+		trace.WithAttributes(otelAttrs...),
+		serverSpanKind,
+	)
+	defer span.End()
+
+	// Add Labeler to context.
+	labeler := &Labeler{attrs: otelAttrs}
+	ctx = contextWithLabeler(ctx, labeler)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		elapsedDuration := time.Since(startTime)
+
+		attrSet := labeler.AttributeSet()
+		attrs := attrSet.ToSlice()
+		code := statusWriter.status
+		if code != 0 {
+			codeAttr := semconv.HTTPResponseStatusCode(code)
+			attrs = append(attrs, codeAttr)
+			span.SetAttributes(attrs...)
+		}
+		attrOpt := metric.WithAttributes(attrs...)
+
+		// Increment request counter.
+		s.requests.Add(ctx, 1, attrOpt)
+
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
+	}()
+
+	var (
+		recordError = func(stage string, err error) {
+			span.RecordError(err)
+
+			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
+			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
+			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
+			// max redirects exceeded), in which case status MUST be set to Error.
+			code := statusWriter.status
+			if code < 100 || code >= 500 {
+				span.SetStatus(codes.Error, stage)
+			}
+
+			attrSet := labeler.AttributeSet()
+			attrs := attrSet.ToSlice()
+			if code != 0 {
+				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
+			}
+
+			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
+		}
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: VerifySignInOperation,
+			ID:   "verifySignIn",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securityOAuth2(ctx, VerifySignInOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "OAuth2",
+					Err:              err,
+				}
+				defer recordError("Security:OAuth2", err)
+				s.cfg.ErrorHandler(ctx, w, r, err)
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			defer recordError("Security", err)
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+	}
+	params, err := decodeVerifySignInParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeVerifySignInRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response VerifySignInRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    VerifySignInOperation,
+			OperationSummary: "Continue a sign-in with the next proof",
+			OperationID:      "verifySignIn",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "project_id",
+					In:   "path",
+				}: params.ProjectID,
+				{
+					Name: "attempt_id",
+					In:   "path",
+				}: params.AttemptID,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *VerifySignInRequest
+			Params   = VerifySignInParams
+			Response = VerifySignInRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackVerifySignInParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.VerifySignIn(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.VerifySignIn(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeVerifySignInResponse(response, w, span); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)

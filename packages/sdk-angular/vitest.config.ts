@@ -45,8 +45,9 @@ const alias = {
 
 /**
  * The browser project renders through the Angular server build, which it boots on first use, and
- * a cold boot outruns the default per-test budget, so that project raises `testTimeout`. Every
- * file running then waits for that boot, in a hook as well as in a test, so `hookTimeout` matches.
+ * a cold boot outruns the default per-test budget, so that project raises `testTimeout`. The page
+ * can stall just as long in the cleanup hook Angular runs before each test, so `hookTimeout`
+ * matches it.
  */
 export default defineConfig({
   cacheDir: ".vitest",

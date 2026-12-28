@@ -2,6 +2,7 @@ post:
   operationId: createTeamMembership
   x-zitadel-cli: team member add
   x-zitadel-availability: both
+  x-zitadel-asks: true
   summary: Create a team membership
   description: |
     Adds an existing user of the team's project to the team as an active member.
@@ -81,6 +82,8 @@ post:
       $ref: ../../../../components/responses/service-unavailable-response.yaml
     '421':
       $ref: ../../../../components/responses/misdirected-request-response.yaml
+    '413':
+      $ref: ../../../../components/responses/request-entity-too-large-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:

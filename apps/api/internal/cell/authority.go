@@ -66,6 +66,11 @@ type Principal struct {
 	// ClientID is the OAuth client an access token was issued to, for the
 	// event's actor; empty for any other credential.
 	ClientID string `json:"client_id,omitempty"`
+	// KeyThumbprint is the key an access token is bound to, its `cnf.jkt`
+	// (RFC 9449 §6.1); empty for a token, or any other credential, bound to
+	// none. The asking server took the request, so it holds the proof sent
+	// with it to this key; the platform sees no proof.
+	KeyThumbprint string `json:"key_thumbprint,omitempty"`
 	// SessionID is the session the credential belongs to, when it has one.
 	SessionID string `json:"session_id,omitempty"`
 	// Scopes are the scopes the credential was issued with. Ceiling says

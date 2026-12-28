@@ -323,6 +323,41 @@ export function describeServerMiddleware(adapter: ServerSdkAdapter): void {
       expect(location.searchParams.getAll("next")).toEqual(["/admin?tab=x"]);
     });
 
+    it("puts the sign-in options of the configuration beside next, the URL ensureAuthenticated() builds", async () => {
+      const served = await serve(
+        `${ORIGIN}/admin?tab=x`,
+        {},
+        {
+          ...OPTIONS,
+          signInOptions: {
+            accountName: "ada@example.com",
+            flowPurpose: "register",
+            teamId: "team-1",
+          },
+        },
+      );
+
+      expect(served.status).toBe(302);
+      const location = new URL(served.headers.get("location") ?? "", ORIGIN);
+      expect(location.pathname).toBe("/login");
+      expect(Object.fromEntries(location.searchParams)).toEqual({
+        account_name: "ada@example.com",
+        flow_purpose: "register",
+        team_id: "team-1",
+        next: "/admin?tab=x",
+      });
+    });
+
+    it.each([
+      ["a flowPurpose that is not a purpose", { flowPurpose: "foo" }],
+      ["an accountName with a control character", { accountName: "ada\n@example.com" }],
+      ["a teamId with a control character", { teamId: "team\n1" }],
+    ])("refuses the redirect for %s", async (_name, signInOptions) => {
+      await expect(
+        serve(`${ORIGIN}/admin`, {}, { ...OPTIONS, signInOptions: signInOptions as never }),
+      ).rejects.toMatchObject({ code: "E_ZITADEL_NAVIGATION_REFUSED" });
+    });
+
     // Routers that canonicalise to a trailing slash request `/profile/`, which
     // must not slip past `protectedRoutes: ["/profile"]`.
     it("protected route requested with a trailing slash redirects to login", async () => {
@@ -335,6 +370,21 @@ export function describeServerMiddleware(adapter: ServerSdkAdapter): void {
       expect(served.status).toBe(302);
       expect(served.headers.get("location")).toContain("/login");
     });
+
+    // The tests of `matchesProtectedRoutes` in sdk-core have the full list.
+    it.each(["/PROFILE", "/%50rofile/", "/profile%3F", "/profile%20", "/pro%09file"])(
+      "protected route requested as %s redirects to login",
+      async (path) => {
+        const served = await serve(
+          `${ORIGIN}${path}`,
+          {},
+          { ...OPTIONS, protectedRoutes: ["/profile"] },
+        );
+
+        expect(served.status).toBe(302);
+        expect(served.headers.get("location")).toContain("/login");
+      },
+    );
 
     it("protected route with a valid cookie token authenticates", async () => {
       const sign = signer();

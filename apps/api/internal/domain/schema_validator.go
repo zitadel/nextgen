@@ -278,14 +278,15 @@ func ValidationErrAttributeKey(ve *types.ValidationError, doc map[string]any) (k
 }
 
 // locateItemFailures returns the failures of doc against schema with every
-// failing array item named by its index, or failure itself if they cannot be
-// told. The library stops at an array's first failing item and leaves the index
-// out of the location, so this validates doc again with the array keywords
-// checking every item. It changes schema, and only what its failures report:
-// the wrapped keywords accept and refuse what the library's do.
-func locateItemFailures(schema *jsonschema.Schema, doc map[string]any, failure error) error {
+// failing array item named by its index, or failure itself, which names the
+// array, if they cannot be told or are more than a check collects. The library
+// stops at an array's first failing item and leaves the index out of the
+// location, so this validates doc again with the array keywords checking every
+// item. It changes schema, and only what its failures report: the wrapped
+// keywords accept and refuse what the library's do.
+func locateItemFailures(check *AttributeCheck, schema *jsonschema.Schema, doc map[string]any, failure error) error {
 	reportEveryItem(schema, make(map[*jsonschema.Schema]bool))
-	located := schema.Validate(doc)
+	located := check.validate(schema, doc, nil)
 	if !jsonschema.IsValidationError(located) {
 		return failure
 	}
@@ -375,6 +376,10 @@ func keywordReportingEveryItem(keyword *types.Keyword) *types.Keyword {
 				// ValidateSubSchema leaves no failure without a location.
 				*failure.Loc = append([]string{keyword.Name + "/" + strconv.Itoa(i)}, *failure.Loc...)
 				failures = append(failures, failure)
+			}
+			if len(failures) > maxAttributeFailures {
+				// The check refuses this many.
+				break
 			}
 		}
 		if len(failures) == 0 {

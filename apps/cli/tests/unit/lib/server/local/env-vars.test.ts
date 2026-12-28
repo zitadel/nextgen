@@ -81,6 +81,17 @@ describe("dev-runtime env", () => {
     });
   });
 
+  it("never reads the server's TLS settings", async ({ dir: cwd }) => {
+    await projectWith(cwd, {
+      ".env.local":
+        "NEXTGEN_SERVER_TLS_CERT_FILE=/c\nNEXTGEN_SERVER_TLS_PLAIN_DISABLED=true\nNEXTGEN_OK=1\n",
+    });
+    await expect(loadProjectEnv(cwd, NO_DEFAULTS)).resolves.toEqual({
+      values: { NEXTGEN_OK: "1" },
+      injected: ["NEXTGEN_OK"],
+    });
+  });
+
   it("treats an empty value as unset", async ({ dir: cwd }) => {
     await projectWith(cwd, { ".env.local": "NEXTGEN_EMPTY=\nNEXTGEN_SET=x\n" });
     await expect(loadProjectEnv(cwd, NO_DEFAULTS)).resolves.toEqual({

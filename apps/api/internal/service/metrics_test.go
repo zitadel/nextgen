@@ -150,8 +150,7 @@ func TestAuthAttemptService_VerifyProof_password_metrics(t *testing.T) {
 		// The check never ran, so it is neither a rejection nor an error, and
 		// no failed check is recorded against the user.
 		{"hashing busy", nil, "", crypto.ErrHashingBusy, metrics.AuthBusy, metrics.PasswordBusy},
-		// The storage failure is wrapped as a rejected proof; the metric
-		// reads the cause and still counts it as an error.
+		// Nothing was compared either, so again no failed check is recorded.
 		{"password store unavailable", database.NewUnavailableError(errors.New("down")), "", nil, metrics.AuthError, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -161,12 +160,17 @@ func TestAuthAttemptService_VerifyProof_password_metrics(t *testing.T) {
 			stmts := mocks.NewMockAllStatements(ctrl)
 			stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), gomock.Any(), gomock.Any()).Return(newAttempt(), nil)
 			password := &domain.UserPassword{EncodedHash: domaintest.Hashed(t, "encoded")}
+			if tc.wantOutcome != metrics.AuthError {
+				hashers.EXPECT().HasherForProject(gomock.Any(), gomock.Any()).Return(projectHasher, nil)
+			}
 			if tc.passwordErr != nil {
 				stmts.EXPECT().GetUserPassword(gomock.Any(), gomock.Any()).Return(nil, tc.passwordErr)
 			} else {
 				stmts.EXPECT().GetUserPassword(gomock.Any(), gomock.Any()).Return(password, nil)
-				hashers.EXPECT().HasherForProject(gomock.Any(), gomock.Any()).Return(projectHasher, nil)
 				projectHasher.EXPECT().VerifyAndRehash(gomock.Any(), "encoded", "pw").Return(tc.updated, tc.verifyErr)
+			}
+			if tc.passwordErr != nil && tc.wantOutcome == metrics.AuthRejected {
+				projectHasher.EXPECT().Hash(gomock.Any(), "pw").Return("", nil)
 			}
 			if tc.updated != "" {
 				stmts.EXPECT().UpdateUserPasswordHash(gomock.Any(), password, domaintest.Hashed(t, tc.updated)).Return(nil)
@@ -174,7 +178,7 @@ func TestAuthAttemptService_VerifyProof_password_metrics(t *testing.T) {
 			switch tc.wantOutcome {
 			case metrics.AuthSuccess:
 				stmts.EXPECT().AuthAttemptChallengeSucceeded(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
-			case metrics.AuthBusy:
+			case metrics.AuthBusy, metrics.AuthError:
 				// Neither succeeded nor failed is recorded.
 			default:
 				stmts.EXPECT().AuthAttemptChallengeFailed(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
@@ -283,31 +287,31 @@ func TestFlowService_metrics(t *testing.T) {
 	}{
 		{"start at a step", func(t *testing.T) error {
 			sm := &fakeStateMachine{startResult: flowengine.StepResult{State: &flowengine.State{ProjectID: def.ProjectID}, Step: &flowengine.Step{Name: "start"}}}
-			_, err := service.NewFlowService(stubDB(t), sm, domain.BuiltinSchemaBases{}, nil, nil).Start(withPinnedSchema(t, t.Context(), "human-user", testUserSchema.URL), service.StartFlowRequest{Definition: def, Purpose: domain.FlowDefinitionPurposeLogin})
+			_, err := service.NewFlowService(stubDB(t), sm, domain.BuiltinSchemaBases{}, nil, nil, nil).Start(withPinnedSchema(t, t.Context(), "human-user", testUserSchema.URL), service.StartFlowRequest{Definition: def, Purpose: domain.FlowDefinitionPurposeLogin})
 			return err
 		}, metrics.FlowStart, metrics.FlowStep},
 		{"start completes", func(t *testing.T) error {
 			sm := &fakeStateMachine{startResult: flowengine.StepResult{State: &flowengine.State{ProjectID: def.ProjectID}, Step: completeStep}}
-			_, err := service.NewFlowService(stubDB(t), sm, domain.BuiltinSchemaBases{}, nil, nil).Start(withPinnedSchema(t, t.Context(), "human-user", testUserSchema.URL), service.StartFlowRequest{Definition: def, Purpose: domain.FlowDefinitionPurposeLogin})
+			_, err := service.NewFlowService(stubDB(t), sm, domain.BuiltinSchemaBases{}, nil, nil, nil).Start(withPinnedSchema(t, t.Context(), "human-user", testUserSchema.URL), service.StartFlowRequest{Definition: def, Purpose: domain.FlowDefinitionPurposeLogin})
 			return err
 		}, metrics.FlowStart, metrics.FlowComplete},
 		{"start fails", func(t *testing.T) error {
-			_, err := service.NewFlowService(stubDB(t), &fakeStateMachine{}, domain.BuiltinSchemaBases{}, nil, nil).Start(t.Context(), service.StartFlowRequest{})
+			_, err := service.NewFlowService(stubDB(t), &fakeStateMachine{}, domain.BuiltinSchemaBases{}, nil, nil, nil).Start(t.Context(), service.StartFlowRequest{})
 			return err
 		}, metrics.FlowStart, metrics.FlowFailed},
 		{"submit completes", func(t *testing.T) error {
 			sm := &fakeStateMachine{processResult: flowengine.StepResult{State: state, Step: completeStep}}
-			_, err := service.NewFlowService(stubSubmitDB(t, def), sm, domain.BuiltinSchemaBases{}, nil, nil).Submit(t.Context(), service.SubmitFlowRequest{State: state})
+			_, err := service.NewFlowService(stubSubmitDB(t, def), sm, domain.BuiltinSchemaBases{}, nil, nil, nil).Submit(t.Context(), service.SubmitFlowRequest{State: state})
 			return err
 		}, metrics.FlowSubmit, metrics.FlowComplete},
 		{"submit fails", func(t *testing.T) error {
 			sm := &fakeStateMachine{processErr: domain.ErrFlowIntegrity()}
-			_, err := service.NewFlowService(stubSubmitDB(t, def), sm, domain.BuiltinSchemaBases{}, nil, nil).Submit(t.Context(), service.SubmitFlowRequest{State: state})
+			_, err := service.NewFlowService(stubSubmitDB(t, def), sm, domain.BuiltinSchemaBases{}, nil, nil, nil).Submit(t.Context(), service.SubmitFlowRequest{State: state})
 			return err
 		}, metrics.FlowSubmit, metrics.FlowFailed},
 		{"render a step", func(t *testing.T) error {
 			sm := &fakeStateMachine{renderResult: flowengine.StepResult{State: state, Step: &flowengine.Step{Name: "password"}}}
-			_, err := service.NewFlowService(stubGetFlowDefinition(t, def), sm, domain.BuiltinSchemaBases{}, nil, nil).GetStep(t.Context(), service.GetFlowStepRequest{State: state})
+			_, err := service.NewFlowService(stubGetFlowDefinition(t, def), sm, domain.BuiltinSchemaBases{}, nil, nil, nil).GetStep(t.Context(), service.GetFlowStepRequest{State: state})
 			return err
 		}, metrics.FlowRender, metrics.FlowStep},
 	} {

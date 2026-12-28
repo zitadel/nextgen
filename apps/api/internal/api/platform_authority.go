@@ -225,6 +225,7 @@ func (c *platformCredential) principal() cell.Principal {
 		p.TokenID = c.accessToken.TokenID
 		p.TokenType = domain.TokenTypeOIDCAccessToken.String()
 		p.ClientID = c.accessToken.ClientID
+		p.KeyThumbprint = c.accessToken.KeyThumbprint
 		p.Scopes = c.accessToken.Scopes
 		p.Ceiling = cell.CeilingScopes
 	case credentialPlatformPAT:

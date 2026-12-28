@@ -16,6 +16,7 @@ import (
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/cell"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/dpop"
 	"github.com/zitadel/nextgen/internal/httputil"
 	"github.com/zitadel/nextgen/internal/service"
 )
@@ -26,6 +27,9 @@ type SecurityHandler struct {
 	// session of a user homed there carries it in ScopeContext, which is what
 	// opens the platform admin path; empty opens it for nobody.
 	platformProjectID string
+	// localSignIn is set on a server that runs on the caller's own machine
+	// (WithLocalSignIn).
+	localSignIn bool
 	// accessTokens verifies an access token a client presents for a person
 	// (ADR 036, amendment of 2026-11-25). Nil refuses every such token, as
 	// before the API took one.
@@ -68,6 +72,16 @@ func NewSecurityHandler(
 // they are.
 func (s *SecurityHandler) WithPlatformProject(projectID string) *SecurityHandler {
 	s.platformProjectID = projectID
+	return s
+}
+
+// WithLocalSignIn lets the platform project's publishable key open an
+// authentication attempt if publicBase, the deployment's own address, is a
+// loopback one. The CLI signs the admin of the server it runs on the same
+// machine in this way, and holds no secret of the platform project.
+func (s *SecurityHandler) WithLocalSignIn(publicBase string) *SecurityHandler {
+	base, err := url.Parse(publicBase)
+	s.localSignIn = err == nil && isLoopbackHost(base.Hostname())
 	return s
 }
 
@@ -139,12 +153,20 @@ func (s SecurityHandler) HandleOAuth2(ctx context.Context, operationName api.Ope
 	// one that sent no bearer, which is how it was answered before such a
 	// read took one. A session cookie beside it may still be. Nothing of it
 	// is read, so it is not sorted either.
-	if !strings.HasPrefix(t.Token, domain.PersonalAccessTokenPrefix) && !isAccessToken(t.Token) && takesNoSecret(operationName) {
-		return nil, ogenerrors.ErrSkipServerSecurity
+	if !strings.HasPrefix(t.Token, domain.PersonalAccessTokenPrefix) && !isAccessToken(t.Token) {
+		if err := dpop.CheckBinding(ctx, ""); err != nil {
+			return nil, err
+		}
+		if takesNoSecret(operationName) {
+			return nil, ogenerrors.ErrSkipServerSecurity
+		}
 	}
 	// Sorted before anything is decrypted or looked up (ADR 103 §5). The
 	// platform's credentials are still checked here, as every project's own.
 	kind, err := s.classifyCredential(ctx, t.Token)
+	if operationName != "" && errors.Is(err, domain.ErrAuthProjectMismatch()) {
+		s.recordMismatchedSecret(ctx, t.Token)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -178,7 +200,13 @@ func (s SecurityHandler) HandleOAuth2(ctx context.Context, operationName api.Ope
 	// A secret acts on its own project only: a path naming another is
 	// refused here, before any lookup could answer from the secret's own.
 	if pathProject, ok := PathProject(ctx); ok && pathProject != payload.ProjectID {
+		// The refused request is an event of the project whose secret it is.
+		withActorFromToken(ctx, payload)
 		return nil, domain.ErrAuthProjectMismatch()
+	}
+	if payload.Type == domain.TokenTypeProjectPreview && s.needsProjectSecret(operationName, payload.ProjectID) {
+		return nil, domain.ErrAuthUnauthorized(nil).
+			WithMessage("The publishable key does not open this operation. Send the project secret, from your server.")
 	}
 
 	scope := ScopeContext{
@@ -200,6 +228,36 @@ func (s SecurityHandler) HandleOAuth2(ctx context.Context, operationName api.Ope
 	ctx = WithScopeContext(ctx, scope)
 	ctx = withActorFromToken(ctx, payload)
 	return ctx, nil
+}
+
+// recordMismatchedSecret makes a request refused with a secret of another
+// project than its path's an event of the secret's own project (ADR 048). The
+// refusal stands already, so a secret this server cannot open, another cell's
+// or a forged one, only leaves no event, as it belongs to no project here.
+func (s SecurityHandler) recordMismatchedSecret(ctx context.Context, raw string) {
+	secret, err := s.tokenService.IntrospectToken(ctx, raw)
+	if err != nil || !secret.Type.IsProjectSecret() {
+		return
+	}
+	withActorFromToken(ctx, secret)
+}
+
+// needsProjectSecret reports whether operation is one an application's server
+// makes with the project secret, which the publishable key does not open
+// (ADR 036). WithLocalSignIn makes the one exception.
+func (s SecurityHandler) needsProjectSecret(operation api.OperationName, projectID string) bool {
+	switch operation {
+	case api.CreateSessionOperation, api.GetAuthAttemptOperation,
+		api.CreateSignInOperation, api.VerifySignInOperation, api.CreateSignUpOperation:
+		return true
+	case api.CreateAuthAttemptOperation,
+		api.CreateAuthAttemptChallengeOperation,
+		api.VerifyAuthAttemptChallengeOperation,
+		api.CreateAuthAttemptHandoffOperation:
+		return !s.localSignIn || projectID != s.platformProjectID
+	default:
+		return false
+	}
 }
 
 // isAccessToken reports whether a bearer has the shape of a signed token
@@ -228,6 +286,12 @@ func (s SecurityHandler) handleAccessToken(ctx context.Context, operationName ap
 			return nil, introspectionFailure(err)
 		}
 		ctx = withVerifiedBearer(ctx, &verifiedBearer{raw: t.Token, accessToken: token})
+	}
+	// A token bound to a key is no bearer token: it is refused without a
+	// proof of that key, wherever it was issued for (ADR 082, amendment of
+	// 2026-12-22).
+	if err := dpop.CheckBinding(ctx, token.KeyThumbprint); err != nil {
+		return nil, err
 	}
 	if !s.issuedFor(ctx, token.Audience) {
 		return nil, ogenerrors.ErrSecurityRequirementIsNotSatisfied
@@ -268,6 +332,9 @@ func (s SecurityHandler) handleAccessToken(ctx context.Context, operationName ap
 func (s SecurityHandler) handlePersonalAccessToken(ctx context.Context, operationName api.OperationName, t api.OAuth2) (context.Context, error) {
 	if s.personalAccessTokens == nil || s.platformProjectID == "" {
 		return nil, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+	}
+	if err := dpop.CheckBinding(ctx, ""); err != nil {
+		return nil, err
 	}
 	var token *domain.Token
 	if verified := verifiedBearerFromContext(ctx); verified != nil && verified.raw == t.Token && verified.pat != nil {
@@ -630,8 +697,8 @@ func personOperation(operationID string) (api.OperationName, bool) {
 }
 
 // CredentialOfBearer says what a bearer is. ok is false for a credential
-// HandleOAuth2 refuses. err is a server that could not decide, which is never
-// a refusal.
+// HandleOAuth2 refuses. err is a server that could not decide, or a
+// [*dpop.Error]: a credential refused for the key it is, or is not, bound to.
 func (s SecurityHandler) CredentialOfBearer(ctx context.Context, bearer string) (credential BearerCredential, ok bool, err error) {
 	authenticated, err := s.HandleOAuth2(ctx, "", api.OAuth2{Token: bearer})
 	if errors.Is(err, ogenerrors.ErrSecurityRequirementIsNotSatisfied) {

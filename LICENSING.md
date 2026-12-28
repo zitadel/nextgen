@@ -68,6 +68,7 @@ apps/demo-nuxt/
 packages/api/
 packages/components/
 packages/go/
+packages/helm/
 packages/config/
 packages/design-tokens/
 packages/testing/

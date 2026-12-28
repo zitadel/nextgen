@@ -117,16 +117,18 @@ func TestCredentialKind(t *testing.T) {
 }
 
 // A bearer is sorted before it is introspected: one of another project, or
-// one naming none, never reaches the token service, and one of the path's
+// one naming none, is refused by what it claims, and one of the path's
 // project or of the platform does.
 func TestHandleOAuth2SortsTheBearerFirst(t *testing.T) {
 	t.Parallel()
 
 	onPath := withPathProject(t.Context(), sortProject)
 
-	t.Run("a secret of another project is refused before it is decrypted", func(t *testing.T) {
+	t.Run("a secret of another project is refused whether or not it opens", func(t *testing.T) {
 		t.Parallel()
-		tokens := mocks.NewMockTokenService(gomock.NewController(t)) // no call expected
+		tokens := mocks.NewMockTokenService(gomock.NewController(t))
+		// Opened only to name its project on the request's event.
+		tokens.EXPECT().IntrospectToken(gomock.Any(), sealedFixture(sortOther)).Return(nil, domain.ErrInvalidToken())
 		_, err := NewSecurityHandler(tokens).WithPlatformProject(sortPlatform).
 			HandleOAuth2(onPath, api.GetProjectOperation, api.OAuth2{Token: sealedFixture(sortOther)})
 		require.ErrorIs(t, err, domain.ErrAuthProjectMismatch())

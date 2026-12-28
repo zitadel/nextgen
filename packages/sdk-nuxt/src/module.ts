@@ -202,6 +202,13 @@ const zitadelModule: NuxtModule<ModuleOptions> = defineNuxtModule<ModuleOptions>
       proxyPath,
       loginPath: options.loginPath ?? "/login",
       protectedRoutes: [...(options.protectedRoutes ?? [])],
+      // Empty strings, not undefined, so each can be set at run time through
+      // `NUXT_ZITADEL_SIGN_IN_OPTIONS_<NAME>`; the handler reads "" as unset.
+      signInOptions: {
+        accountName: options.signInOptions?.accountName ?? "",
+        flowPurpose: options.signInOptions?.flowPurpose ?? "",
+        teamId: options.signInOptions?.teamId ?? "",
+      },
       // Left unset, these take the middleware's defaults; the handler reads
       // the "" Nitro stores for them as unset.
       ignoredRoutes: options.ignoredRoutes,

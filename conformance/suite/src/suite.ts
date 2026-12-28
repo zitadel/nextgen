@@ -28,6 +28,11 @@ export function conformanceSuite(options: ConformanceOptions = {}): void {
   }) => {
     const { protectedRoute } = options;
     if (protectedRoute) {
+      // Whether a router ignores the case of a path is its own choice.
+      await test.step(`${protectedRoute} in capitals lands on /login or nowhere`, async () => {
+        const response = await page.goto(protectedRoute.toUpperCase());
+        expect(loginUrl.test(page.url()) || response?.status() === 404).toBe(true);
+      });
       await test.step(`a signed-out visit to ${protectedRoute} lands on /login`, async () => {
         await page.goto(protectedRoute);
         await expect(page).toHaveURL(loginUrl);

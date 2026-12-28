@@ -59,7 +59,6 @@ import "@zitadel/components";
  * ```html
  * <zitadel-auth-login
  *   [project]="project"
- *   purpose="login"
  *   postSignInUrl="/"
  *   [onFlowComplete]="onComplete"
  * />
@@ -91,6 +90,9 @@ import "@zitadel/components";
     [attr.lang]="lang() ?? null"
     [attr.purpose]="purpose()"
     [attr.flow-name]="flowName()"
+    [attr.flow-purpose]="flowPurpose()"
+    [attr.account-name]="accountName()"
+    [attr.team-id]="teamId()"
     [attr.post-sign-in-url]="postSignInUrl() || null"
     [attr.force-post-sign-in-url]="forcePostSignInUrl() ? '' : null"
     [attr.resume-flow-id]="resumeFlowId() || null"
@@ -147,20 +149,35 @@ export class ZitadelLogin {
    */
   readonly proxyPath = input<string>();
   /**
-   * The kind of flow the widget starts.
+   * The purpose of the flow. The older name of {@link ZitadelLogin.flowPurpose}: both set the same
+   * thing, and {@link ZitadelLogin.flowPurpose} wins when both are set. A purpose that is set,
+   * `login` included, wins over the page's `flow_purpose` query parameter.
    *
    * Use `"login"` on a sign-in page and the registration purpose on a sign-up page. It is ignored
    * when {@link ZitadelLogin.resumeFlowId} resolves to an existing flow. It is written as
    * the `purpose` attribute.
    *
-   * @defaultValue "login"
+   * @defaultValue unset, which starts a `login` flow unless the page's `flow_purpose` says otherwise
    *
    * @example
    * ```html
    * <zitadel-auth-login purpose="register" />
    * ```
    */
-  readonly purpose = input<ZitadelFlowPurpose | undefined>("login");
+  readonly purpose = input<ZitadelFlowPurpose | undefined>(undefined);
+  /**
+   * The screen to open, such as `"register"` for the sign-up screen.
+   *
+   * It sets the same thing as {@link ZitadelLogin.purpose}, and wins over it when both are set.
+   * When unset, and `purpose` is unset or `login`, the `flow_purpose` query parameter of the page
+   * is used, which `signIn()`, the server `ensureAuthenticated()` and the `signedIn()` guards set;
+   * a value of that parameter that is not a known purpose is ignored. A value set here is sent as
+   * it is, without a check, and the server refuses a purpose that it does not know.
+   *
+   * @defaultValue unset, so {@link ZitadelLogin.purpose} applies
+   * @example "register"
+   */
+  readonly flowPurpose = input<ZitadelFlowPurpose | undefined>();
   /**
    * The name of the flow definition to run.
    *
@@ -174,6 +191,26 @@ export class ZitadelLogin {
    * ```
    */
   readonly flowName = input<string>();
+  /**
+   * The account name to pre-fill in the sign-in field, such as an email address.
+   *
+   * It must have at most 254 characters and no control or bidirectional control character. The widget never submits it for
+   * the user and never looks it up, and the login hint of an authorization request takes its place.
+   * When unset, the `account_name` query parameter of the page is used. It is visible in the URL
+   * and in logs, and carries no secret. A value that is not acceptable is ignored with a warning.
+   *
+   * @example "ada@example.com"
+   */
+  readonly accountName = input<string>();
+  /**
+   * The team to scope the sign-in to.
+   *
+   * It must have at most 128 characters and no control or bidirectional control character. When unset, the `team_id` query
+   * parameter of the page is used. A value that is not acceptable is ignored with a warning.
+   *
+   * @example "team-1"
+   */
+  readonly teamId = input<string>();
   /**
    * The URL the widget navigates to after a completed sign-in.
    *

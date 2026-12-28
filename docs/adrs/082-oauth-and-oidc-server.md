@@ -111,6 +111,12 @@
 > person, or its client is gone. Signing out and changing one's own password
 > end none. The Console origin's content security policy, not a login-only
 > host, replaces §9's reliance on the session.
+>
+> **Amended 2026-12-22** (§2, §7, §10, §11):
+> [a client may bind its tokens to a key](#amendment-2026-12-22-tokens-bound-to-a-clients-key)
+> with DPoP. A client that sends no proof gets bearer tokens as before. A
+> bound token is refused without a proof of its key, at the API and at the
+> MCP endpoint.
 
 ## TL;DR
 
@@ -204,6 +210,9 @@ writes. Each path has one writer: a declared resource is read-only outside
 - **Refresh tokens** rotate on every use (ADR 037). A third-party client gets
   one only when the user consents to `offline_access`.
 - **Client credentials** for service applications.
+- **DPoP** ([RFC 9449](https://www.rfc-editor.org/rfc/rfc9449)) for every
+  client that wants it: tokens
+  [bound to a key of the client's](#amendment-2026-12-22-tokens-bound-to-a-clients-key).
 - **No implicit or hybrid flow and no password grant.**
 - Discovery (ADR 081 §6), JWKS, userinfo, refresh token revocation (RFC 7009)
   and RP-initiated logout. APIs validate access tokens as JWTs against the
@@ -569,9 +578,9 @@ for that user.
   ([catalog](../design/policies/catalog.md#client_admission)). Built is its
   list of admitted hosts, `document_hosts`: the server asks it before it
   fetches a document, so a host it does not name is never contacted, and
-  again at every refresh, so a client it stops naming is refused there
-  (its grant is not deleted, and is answered again if the host returns to
-  the list before the session ends). The
+  again at every refresh, so a client it stops naming is refused there and
+  its grant ends
+  ([amendment of 2026-12-03](#amendment-2026-12-03-what-ends-a-grant)). The
   platform project's policy is the server's `oauth.client_document_hosts`,
   deployed with the platform's release at start. Loopback clients and
   scopes are not settings yet.
@@ -644,7 +653,9 @@ enterprise-managed authorization builds on token exchange and comes with it
 - Back-channel logout for third-party clients (first-party ones share the
   session, ADR 081 §12).
 - Pushed authorization requests (RFC 9126).
-- DPoP (RFC 9449).
+- What the [DPoP amendment](#amendment-2026-12-22-tokens-bound-to-a-clients-key)
+  leaves open: server nonces, a client that must use DPoP, an authorization
+  code bound to a key.
 - The user's roles and permissions in tokens
   ([#425](https://github.com/zitadel/nextgen/issues/425)).
 - Credentials as a resource of their own, so a client holds several secrets
@@ -1017,6 +1028,19 @@ answered without interaction unless the client's identity can be assured.
   the person's answer to it, yes or no; a scope it did not offer keeps the
   answer remembered. Unticking a scope declines it; asking for less changes
   no answer.
+- **Declining a scope takes it back (2026-12-25).** When the person declines
+  a scope the consent held as granted, the client's refresh grants for that
+  person and its unredeemed codes end with the answer. A grant keeps the
+  scopes it was given as long as it is renewed, and the answer is about the
+  client, not about one grant. A grant's row records neither its scopes nor
+  its API, so every grant of the client ends, as with a revoke: the client goes
+  on from the code of the new answer, and the same client on another device
+  signs in again. An expired consent, and one given to the client before its
+  document changed, still say what was granted: such a consent carries no
+  answer over, so what it granted and the new answer does not is taken back
+  too. The same holds for a scope the step never starts ticked (one that
+  returns a credential, or one that deletes for a client on the person's
+  device): allowing the step without ticking it declines it.
 - **A client whose identity is assured skips the step** when the person has
   answered for every scope the request names, for that API, granted at
   least one of its API scopes, and the request names no scope that is
@@ -1067,7 +1091,9 @@ answered without interaction unless the client's identity can be assured.
   that an operation marked `x-zitadel-returns-secret` names (ADR 094 §5),
   and a scope granted only on the consent step
   (`personal_access_token.create`, ADR 095 §5), is never remembered,
-  granted or declined, and never starts ticked. A request that names one
+  granted or declined, and never starts ticked. The consent still records
+  the answer (2026-12-25), so `listMyConsents` and `auth.consent.granted`
+  name everything the client was granted. A request that names one
   shows the step, with the rest ticked as answered: a skip never leaves
   out a scope the request named. A scope granted only on the step shows
   it to a first-party client too. The list is read from the API's document,
@@ -1112,8 +1138,8 @@ answered without interaction unless the client's identity can be assured.
   users list and revoke through the same me operations. The connected-apps
   component of §8 is not built.
 - **Before the skip is on for the hosted cloud,** a person must reach
-  revoking from the Console; today only the API reaches it, and no Console
-  page or CLI command calls it.
+  revoking from the Console. The Console's connected apps now offer it
+  (2026-12-25); the skip is still off there.
 
 Open, to decide with the policy work: how long a consent lasts, whether
 using it renews it, and whether that becomes a policy setting
@@ -1171,7 +1197,12 @@ gets a refresh token (§2).
     held, who may have consented a client of their own;
   - its client is deleted, or a refresh finds the client no longer
     admitted (§9). The grant is deleted then, rather than refused and kept,
-    so a client that returns to the list asks again.
+    so a client that returns to the list asks again. A metadata document
+    that is gone, broken or cannot be fetched only refuses the refresh: its
+    host may have lost it for a moment;
+  - the person's answer on the consent step leaves its client without a
+    scope they had granted it
+    ([remembered consent](#amendment-2026-12-02-remembered-consent)).
 - **What ends no grant:** the session ending, expiring or being revoked; the
   person signing out; the person changing their own password; a factor
   added or removed, a passkey, or an identity link. A release revoked, OAuth
@@ -1226,3 +1257,87 @@ should end grants obtained with it, as Microsoft does, which needs the grant
 to record how its session authenticated; and whether a password set by an
 administrator keeps ending grants in every project, which waits for the
 same policy work as the consent's lifetime.
+
+## Amendment 2026-12-22: tokens bound to a client's key
+
+§11 left DPoP ([RFC 9449](https://www.rfc-editor.org/rfc/rfc9449)) for later.
+A bearer token works for whoever holds it, so one that leaks through a log or
+a proxy is good until it expires, and a public client's refresh token has no
+client authentication behind it at all. With DPoP a client makes a key pair,
+signs a short proof with it for each request, and gets tokens that work only
+beside such a proof.
+
+- **The client chooses, by sending a proof.** A token request with a `DPoP`
+  header gets bound tokens and `token_type: DPoP`; one without gets bearer
+  tokens as before. No project or client setting turns it on, and nothing
+  requires it yet: Claude Code, Codex and VS Code send bearer tokens only, as
+  checked on 2026-12-21. A broken proof is refused with `invalid_dpop_proof`
+  and never answered with a bearer token, so a client cannot lose the binding
+  without noticing.
+- **Every grant issues them:** the code redemption, the refresh and the
+  identity assertion. The access token names the key in `cnf.jkt`, its
+  SHA-256 thumbprint ([RFC 7638](https://www.rfc-editor.org/rfc/rfc7638)).
+- **An identity assertion may be bound to a key itself.** One whose issuer put
+  a `cnf.jkt` in it is taken only with a proof of that key. One bound another
+  way, such as to a client's certificate, is refused as `invalid_grant`,
+  since this server checks no other method.
+- **A public client's refresh token is bound too.** The grant keeps the
+  thumbprint, so a refresh needs a proof of the same key, whichever of the
+  grant's tokens it presents. One without it is refused, and the grant stays
+  for the client that holds the key. A grant that is not bound yet is bound
+  from the first rotation with a proof on, and the token that rotation
+  replaced is no way around the key. A confidential client authenticates on
+  each refresh, so its refresh token is not bound, and it may change its key
+  ([RFC 9449 §5](https://www.rfc-editor.org/rfc/rfc9449#section-5)).
+- **Revoking needs no proof.** A public client revokes with the token alone
+  ([RFC 7009 §2.1](https://www.rfc-editor.org/rfc/rfc7009#section-2.1)), and
+  client libraries send no proof there. So whoever copied a bound refresh
+  token can end its grant, and not use it.
+- **The API and the MCP endpoint check the proof** of a request that sends
+  `Authorization: DPoP`, and that its key is the one the token names. The
+  scheme and the token must agree: a bound token sent as `Bearer` is refused,
+  and so is a token without a key, a secret or a personal access token sent
+  as `DPoP`. Such a refusal carries a challenge for each scheme, and the DPoP
+  one says what was wrong. The MCP endpoint offers both on every `401`, as
+  [MCP's DPoP profile](https://github.com/modelcontextprotocol/ext-auth/blob/main/specification/experimental/dpop.mdx)
+  asks, which is still experimental. Bearer comes first, because some clients
+  read no other challenge.
+- **Checking ships before issuing,** so that no instance, during a deploy,
+  meets a bound token it would take for a bearer token.
+- **Two algorithms: ES256 and EdDSA,** listed as
+  `dpop_signing_alg_values_supported` in the server's and the protected
+  resource's metadata. MCP's own SDK signs with ES256 unless told otherwise.
+  [RFC 9864](https://www.rfc-editor.org/rfc/rfc9864) names EdDSA with an
+  Ed25519 key `Ed25519`, and `oauth4webapi` already sends that name; it is
+  accepted, and listed, once the JOSE library this server uses reads it.
+- **The URL is the configured one.** A proof names the method and the URL it
+  was made for. The server compares the URL with its own configured public
+  address and the request's path, never with forwarded headers, which a
+  client can write
+  ([ADR 081](081-customer-hosted-login-and-oidc-provider.md)). Scheme, host,
+  default port and escapes are normalized first; the query is ignored. The
+  refusal names the URL the server expected, since a wrong public address in
+  the configuration is the likely cause.
+- **A proof is good for one minute** before and after the server's time. A
+  server setting may allow up to five, the most MCP's profile allows.
+- **A proof works once at the token endpoint,** where a second use could
+  issue a second token: its `jti` is remembered, as an identity assertion's
+  is, until it expires. At the API and the MCP endpoint it is not remembered,
+  because that would add a write to every call. There, whoever captures a
+  request whole can repeat it for that minute, to the same method and URL
+  and with a body of their choice; TLS is what keeps it from being captured.
+- **One package checks proofs** (`internal/dpop`), for the token endpoint,
+  the API and the MCP endpoint. It may move to `zitadel/oidc`, which has only
+  the client's half, once all three use it.
+
+Not decided here:
+
+- **Server nonces** (RFC 9449 §8, §9), which bound a proof's life by the
+  server's clock instead of the client's, and cost each client one more
+  request when the nonce changes.
+- **A client that must use DPoP** (`dpop_bound_access_tokens`), and a project
+  or an API that asks it of every client.
+- **An authorization code bound to the key** (`dpop_jkt`, RFC 9449 §10). PKCE
+  covers a stolen code until then.
+- **Who sends proofs of ours:** the SDKs, the CLI, and how a customer's own
+  API checks them.

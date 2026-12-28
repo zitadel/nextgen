@@ -268,8 +268,11 @@ type UserChallenge struct{}
 
 func (UserChallenge) ChallengeCheckType() domain.AuthCheckType { return domain.AuthCheckTypeUser }
 
-// PasswordChallenge carries the plaintext password for verification.
-type PasswordChallenge struct{}
+// PasswordChallenge asks for the password of the user the attempt identified.
+type PasswordChallenge struct {
+	// withOwner is set when the [PasswordProof] brings the user along.
+	withOwner bool
+}
 
 func (PasswordChallenge) ChallengeCheckType() domain.AuthCheckType {
 	return domain.AuthCheckTypePassword
@@ -295,6 +298,10 @@ func (PasskeyChallenge) ChallengeCheckType() domain.AuthCheckType { return domai
 //
 // UserSchemaURL is the user schema revision of the flow that asks; empty
 // outside a flow.
+//
+// SSOReauthFollows: the caller sends the user to the provider again on a
+// refusal for an external sign-in that is not recent, so that refusal writes
+// no event.
 type PasskeyRegistrationChallenge struct {
 	UserID        string
 	Username      string
@@ -302,6 +309,10 @@ type PasskeyRegistrationChallenge struct {
 	UserSchemaURL string
 	RPID          string
 	RPOrigins     []url.URL
+	// WaitingUser is kept on a provisional challenge for the caller that
+	// verifies it; see [domain.AuthChallengePasskeyRegistration].
+	WaitingUser      string
+	SSOReauthFollows bool
 }
 
 func (PasskeyRegistrationChallenge) ChallengeCheckType() domain.AuthCheckType {
@@ -341,6 +352,20 @@ func (UserProof) proofCheckType() domain.AuthCheckType { return domain.AuthCheck
 // PasswordProof carries the plaintext password for verification.
 type PasswordProof struct {
 	Password string
+	// owner is whose password it is, when the login name came together with it.
+	// The attempt keeps the user only once the password is right: one kept after
+	// a wrong password would tell whoever continues the attempt that somebody
+	// has the login name.
+	owner *passwordOwner
+}
+
+// passwordOwner is who a login name names.
+type passwordOwner struct {
+	// userID is empty when the login name names nobody.
+	userID string
+	// refused is set for a user who may not sign in with a password. The proof
+	// is then rejected whatever the password is, at the cost of a wrong one.
+	refused bool
 }
 
 func (PasswordProof) proofCheckType() domain.AuthCheckType { return domain.AuthCheckTypePassword }
@@ -546,7 +571,7 @@ func (s *authAttemptService) CheckRequirements(ctx context.Context, attempt *dom
 }
 
 // ListCompletingMethods counts a passkey with user verification, which a
-// passkey challenge under mfa_enabled asks for, so a passkey checked without
+// passkey challenge under mfa_enforced asks for, so a passkey checked without
 // it is listed again. The order is passkey, then password.
 func (s *authAttemptService) ListCompletingMethods(ctx context.Context, attempt *domain.AuthAttempt) (_ []domain.AuthCheckType, err error) {
 	ctx, end := startSpan(ctx, "AuthAttemptService.ListCompletingMethods")
@@ -867,10 +892,11 @@ func (s *authAttemptService) Handoff(ctx context.Context, input HandoffInput) (_
 // recordDirectAuthFactor upserts a proof-equivalent factor on the attempt and
 // emits its auth.check.succeeded event, inside the caller's transaction. A
 // direct write is legitimate only when the fact was just established by other
-// verified means in the same transaction: a created user during sign-up, or a
-// user resolved cryptographically from a discoverable assertion. userID is
-// the user the factor belongs to; storage refuses the write with a
-// [*database.GuardError] when the attempt's user does not allow it.
+// verified means in the same transaction: a created user during sign-up, a
+// user resolved cryptographically from a discoverable assertion, or one whose
+// password was right. userID is the user the factor belongs to; storage refuses
+// the write with a [*database.GuardError] when the attempt's user does not allow
+// it.
 func recordDirectAuthFactor(ctx context.Context, stmts AllStatements, attempt *domain.AuthAttempt, factor domain.AuthFactor, userID string) (string, error) {
 	invalidateRequestAttemptCache(ctx)
 	checkID, err := stmts.SetAuthAttemptFactor(ctx, attempt.ProjectID, attempt.ID, factor, userID)
@@ -878,6 +904,15 @@ func recordDirectAuthFactor(ctx context.Context, stmts AllStatements, attempt *d
 		return "", err
 	}
 	return checkID, emitDirectAuthFactor(ctx, stmts, attempt, factor, checkID)
+}
+
+// bindUser is the write that records the user a verified proof names, for the
+// transaction that records the proof's success.
+func bindUser(attempt *domain.AuthAttempt, user *domain.AuthFactorUser) func(context.Context, AllStatements) error {
+	return func(ctx context.Context, stmts AllStatements) error {
+		_, err := recordDirectAuthFactor(ctx, stmts, attempt, user, user.UserID)
+		return err
+	}
 }
 
 // attemptUserGuardError answers a factor write storage refused because the
@@ -998,7 +1033,7 @@ func parseOrigins(raw []string) ([]url.URL, error) {
 
 // passkeyUserVerification is the user verification a passkey ceremony, a
 // sign-in or a registration, asks for: the requested one, unless the release
-// the attempt was created under sets mfa_enabled in its authentication policy.
+// the attempt was created under sets mfa_enforced in its authentication policy.
 // Then the user schema decides, in the revision that release pins. The flow
 // names its schema (schemaURL), and otherwise the attempt's user does. The
 // release is read even when revoked.
@@ -1019,11 +1054,11 @@ func (s *authAttemptService) passkeyUserVerification(ctx context.Context, attemp
 	if err != nil {
 		return "", domain.ErrInternal(err).WithMessage("failed to get the authentication policy")
 	}
-	mfaEnabled, err := domain.PolicyMFAEnabled(policy)
+	mfaEnforced, err := domain.PolicyMFAEnforced(policy)
 	if err != nil {
 		return "", err
 	}
-	if !mfaEnabled {
+	if !mfaEnforced {
 		return requested, nil
 	}
 	// A passkey check, an enrollment included, that leaves the attempt short
@@ -1074,7 +1109,11 @@ func (s *authAttemptService) buildChallenge(ctx context.Context, attempt *domain
 		return attempt.SetUserChallenge(), nil
 
 	case PasswordChallenge:
-		if err := attempt.PreparePasswordChallenge(); err != nil {
+		prepare := attempt.PreparePasswordChallenge
+		if typ.withOwner {
+			prepare = attempt.PrepareUserChallenge
+		}
+		if err := prepare(); err != nil {
 			return nil, err
 		}
 		return attempt.SetPasswordChallenge(), nil
@@ -1120,7 +1159,7 @@ func (s *authAttemptService) buildChallenge(ctx context.Context, attempt *domain
 		userID, provisional, err := attempt.PreparePasskeyRegistrationChallenge(typ.UserID, len(passkeys) > 0)
 		if err != nil {
 			if ok {
-				s.recordPasskeyEnrollmentRefusal(ctx, attempt, pinned.UserID, err)
+				s.recordPasskeyEnrollmentRefusal(ctx, attempt, pinned.UserID, err, typ.SSOReauthFollows)
 			}
 			return nil, err
 		}
@@ -1158,7 +1197,9 @@ func (s *authAttemptService) buildChallenge(ctx context.Context, attempt *domain
 			// server fault.
 			return nil, domain.ErrAuthAttemptInvalidRequest().WithParent(err).WithMessage("invalid relying-party configuration")
 		}
-		return attempt.SetPasskeyRegistrationChallenge(registrationChallenge, provisional), nil
+		check := attempt.SetPasskeyRegistrationChallenge(registrationChallenge, provisional)
+		check.WaitingUser = typ.WaitingUser
+		return check, nil
 
 	default:
 		return nil, domain.ErrAuthAttemptInvalidRequest()
@@ -1225,6 +1266,19 @@ func (s *authAttemptService) verify(ctx context.Context, attempt *domain.AuthAtt
 		return userChallenge, attempt.SetUserFactor(user), nil, nil
 
 	case PasswordProof:
+		var (
+			refused bool
+			txExtra func(context.Context, AllStatements) error
+		)
+		if p.owner != nil {
+			if err := attempt.PrepareUserChallenge(); err != nil {
+				return nil, nil, nil, err
+			}
+			refused = p.owner.refused
+			// Set in memory at once, because the event of a wrong password names
+			// the user too.
+			txExtra = bindUser(attempt, attempt.SetUserFactor(&domain.User{ID: p.owner.userID}))
+		}
 		passwordChallenge, userFactor, err := attempt.PreparePasswordVerification(challengeID)
 		if err != nil {
 			return nil, nil, nil, err
@@ -1233,14 +1287,22 @@ func (s *authAttemptService) verify(ctx context.Context, attempt *domain.AuthAtt
 			database.Equal(database.Col(domain.UserPasswordFieldProjectID), attempt.ProjectID),
 			database.Equal(database.Col(domain.UserPasswordFieldUserID), userFactor.UserID),
 		))
-		if err != nil {
+		if err != nil && !isNoRowFound(err) {
+			// As for a fault of the user lookup above: nobody checked the
+			// password, so no failed check.
+			return nil, nil, nil, domain.ErrInternal(err).WithMessage("failed to read the user's password")
+		}
+		if err != nil || refused {
+			if busy := spendPasswordCheck(ctx, s.hashers, attempt.ProjectID, p.Password); busy != nil {
+				return nil, nil, nil, busy
+			}
 			return passwordChallenge, nil, nil, domain.ErrAuthAttemptProofRejected(err)
 		}
 		// Verifying with the project's hasher moves an outdated hash to the
 		// project's method. When the policy no longer resolves, the default
-		// verifies instead. Verifiers ignore the limits, so users of a policy
-		// refused for its cost can still sign in. A hash whose algorithm was
-		// removed from the verifiers stays unreadable, as it is for any project.
+		// verifies instead: it reads what the project's hasher would. A hash
+		// above the limits, or whose algorithm was removed from the verifiers,
+		// stays unreadable, as it is for any project.
 		// The default's method is not the project's, so it computes no rehash.
 		hasher, resolveErr := s.hashers.HasherForProject(ctx, attempt.ProjectID)
 		var verifier crypto.RehashingVerifier = hasher
@@ -1271,6 +1333,17 @@ func (s *authAttemptService) verify(ctx context.Context, attempt *domain.AuthAtt
 				slog.Any("error", verifyErr),
 			)
 		case errors.Is(verifyErr, domain.ErrUserPasswordInvalid()):
+			if errors.Is(verifyErr, crypto.ErrBoundsError) {
+				// Answered like a wrong password, so only the log tells.
+				getLoggingContext(ctx, "auth_attempt").WarnContext(ctx, "the stored password hash is above password_hasher.limits, so it was not checked",
+					slog.String("project_id", password.ProjectID),
+					slog.String("user_id", password.UserID),
+					slog.Any("error", verifyErr),
+				)
+				if busy := spendPasswordCheck(ctx, s.hashers, attempt.ProjectID, p.Password); busy != nil {
+					return nil, nil, nil, busy
+				}
+			}
 			return passwordChallenge, nil, nil, domain.ErrAuthAttemptProofRejected(verifyErr)
 		case errors.Is(verifyErr, domain.ErrUserPasswordHashingBusy()):
 			// The check never ran: no failed check, as for a fault above, or
@@ -1292,7 +1365,7 @@ func (s *authAttemptService) verify(ctx context.Context, attempt *domain.AuthAtt
 				)
 			}
 		}
-		return passwordChallenge, attempt.SetPasswordFactor(), nil, nil
+		return passwordChallenge, attempt.SetPasswordFactor(), txExtra, nil
 
 	case PasskeyProof:
 		challenge, userFactor, err := attempt.PreparePasskeyVerification(challengeID)
@@ -1346,11 +1419,7 @@ func (s *authAttemptService) verify(ctx context.Context, attempt *domain.AuthAtt
 		// login the user factor is already present and unchanged.
 		var txExtra func(context.Context, AllStatements) error
 		if userFactor == nil && verification.UserID != "" {
-			resolvedUser := attempt.SetUserFactor(&domain.User{ID: verification.UserID})
-			txExtra = func(ctx context.Context, stmts AllStatements) error {
-				_, err := recordDirectAuthFactor(ctx, stmts, attempt, resolvedUser, resolvedUser.UserID)
-				return err
-			}
+			txExtra = bindUser(attempt, attempt.SetUserFactor(&domain.User{ID: verification.UserID}))
 		}
 		// Use the verified user as the source of truth: it is set for both identified and
 		// discoverable logins, whereas userFactor is nil in the discoverable case.
@@ -1376,7 +1445,7 @@ func (s *authAttemptService) verify(ctx context.Context, attempt *domain.AuthAtt
 		registrationChallenge, err := attempt.PreparePasskeyRegistrationVerification(challengeID, userHasPasskey)
 		if err != nil {
 			if ok {
-				s.recordPasskeyEnrollmentRefusal(ctx, attempt, pinned.UserID, err)
+				s.recordPasskeyEnrollmentRefusal(ctx, attempt, pinned.UserID, err, false)
 			}
 			return nil, nil, nil, err
 		}
@@ -1476,14 +1545,18 @@ func (s *authAttemptService) recordProofFailure(ctx context.Context, attempt *do
 // A flow's attempt records each reason once: a visitor who resubmits
 // passkey_register would otherwise write an event, and send a webhook, on
 // every click. The events of one flow are a range of their own index.
-func (s *authAttemptService) recordPasskeyEnrollmentRefusal(ctx context.Context, attempt *domain.AuthAttempt, userID string, err error) {
+//
+// With ssoReauthFollows the caller sends the user to the provider again when
+// the external sign-in is not recent. That refusal is a step of an enrollment
+// that can still succeed, so it writes no event.
+func (s *authAttemptService) recordPasskeyEnrollmentRefusal(ctx context.Context, attempt *domain.AuthAttempt, userID string, err error, ssoReauthFollows bool) {
 	refusal, ok := errors.AsType[domain.Error](err)
 	if !ok || !errors.Is(err, domain.ErrAuthAttemptUnmetAuthenticationRequirements()) {
 		return
 	}
 	details, _ := refusal.Details.(map[string]any)
 	reason, _ := details["reason"].(string)
-	if reason == "" {
+	if reason == "" || ssoReauthFollows && reason == domain.PasskeyEnrollmentRefusedExternalSignInNotRecent {
 		return
 	}
 	stmts := s.stmts.Statements()

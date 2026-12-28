@@ -66,7 +66,7 @@ type tracedPurger struct {
 	seen trace.SpanContext
 }
 
-func (p *tracedPurger) DeleteEventsOlderThan(ctx context.Context, _ time.Time) (int64, error) {
+func (p *tracedPurger) DeleteEventsOlderThan(ctx context.Context, _ time.Time, _ int) (int64, error) {
 	p.seen = trace.SpanContextFromContext(ctx)
 	return 0, p.err
 }

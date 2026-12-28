@@ -3,6 +3,7 @@ package zotel
 import (
 	"context"
 	"errors"
+	"net/http"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -137,4 +138,12 @@ type countingExporter struct {
 func (e countingExporter) Export(context.Context, *metricdata.ResourceMetrics) error {
 	e.exported.Add(1)
 	return nil
+}
+
+func TestOtelMetrics_ScrapeHandler(t *testing.T) {
+	t.Parallel()
+	assert.Nil(t, (&OtelMetrics{}).ScrapeHandler(), "no handler unless the exporter is Prometheus")
+
+	handler := http.NotFoundHandler()
+	assert.NotNil(t, (&OtelMetrics{scrape: handler}).ScrapeHandler())
 }

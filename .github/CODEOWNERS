@@ -1,9 +1,0 @@
-# Merging a change to these paths deploys it, or changes what deploys and who
-# may (deploy/cloud/release/README.md). With "Require review from Code
-# Owners" on in main's protection, such a change needs an approval from
-# someone other than its author.
-/.github/CODEOWNERS                @zitadel/engineers
-/.github/actions/cloud-images/     @zitadel/engineers
-/.github/workflows/cloud-*.yml     @zitadel/engineers
-/.github/workflows/infra.yml       @zitadel/engineers
-/deploy/cloud/                     @zitadel/engineers

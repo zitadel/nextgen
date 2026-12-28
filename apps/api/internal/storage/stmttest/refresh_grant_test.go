@@ -47,6 +47,16 @@ func TestRefreshGrantStatements_CreateAndGet(t *testing.T) {
 		got, err := d.stmts.GetRefreshGrant(t.Context(), grant.ProjectID, grant.ID)
 		require.NoError(t, err)
 		assert.Equal(t, &grant, got, "no previous token before the first rotation")
+
+		bound := grant
+		bound.ID, bound.TokenID, bound.KeyThumbprint = "", "tkn_bound", "key_1"
+		require.NoError(t, d.stmts.CreateRefreshGrant(t.Context(), &bound))
+		got, err = d.stmts.GetRefreshGrant(t.Context(), bound.ProjectID, bound.ID)
+		require.NoError(t, err)
+		assert.Equal(t, &bound, got)
+		read, err := d.stmts.GetRefreshGrantForVerification(t.Context(), bound.ProjectID, bound.ID)
+		require.NoError(t, err)
+		assert.Equal(t, &bound, read.Grant)
 	})
 }
 
@@ -86,10 +96,11 @@ func TestRefreshGrantStatements_Rotate(t *testing.T) {
 		rotatedAt := authRequestNow()
 		expiresAt := rotatedAt.Add(2 * time.Hour)
 
-		require.NoError(t, d.stmts.RotateRefreshGrant(t.Context(), grant.ProjectID, grant.ID, "tkn_first", "tkn_second", rotatedAt, expiresAt))
+		require.NoError(t, d.stmts.RotateRefreshGrant(t.Context(), grant.ProjectID, grant.ID, "tkn_first", "tkn_second", "key_1", rotatedAt, expiresAt))
 
 		want := grant
 		want.TokenID, want.PreviousTokenID, want.RotatedAt, want.ExpiresAt = "tkn_second", "tkn_first", &rotatedAt, expiresAt
+		want.KeyThumbprint = "key_1"
 		got, err := d.stmts.GetRefreshGrant(t.Context(), grant.ProjectID, grant.ID)
 		require.NoError(t, err)
 		assert.Equal(t, &want, got)
@@ -97,16 +108,16 @@ func TestRefreshGrantStatements_Rotate(t *testing.T) {
 		later := rotatedAt.Add(time.Minute)
 		for name, rotate := range map[string]func() error{
 			"the token that was replaced": func() error {
-				return d.stmts.RotateRefreshGrant(t.Context(), grant.ProjectID, grant.ID, "tkn_first", "tkn_other", later, later.Add(time.Hour))
+				return d.stmts.RotateRefreshGrant(t.Context(), grant.ProjectID, grant.ID, "tkn_first", "tkn_other", "key_2", later, later.Add(time.Hour))
 			},
 			"a token the grant never had": func() error {
-				return d.stmts.RotateRefreshGrant(t.Context(), grant.ProjectID, grant.ID, "tkn_never", "tkn_other", later, later.Add(time.Hour))
+				return d.stmts.RotateRefreshGrant(t.Context(), grant.ProjectID, grant.ID, "tkn_never", "tkn_other", "key_2", later, later.Add(time.Hour))
 			},
 			"an unknown grant": func() error {
-				return d.stmts.RotateRefreshGrant(t.Context(), grant.ProjectID, "refresh_unknown", "tkn_second", "tkn_other", later, later.Add(time.Hour))
+				return d.stmts.RotateRefreshGrant(t.Context(), grant.ProjectID, "refresh_unknown", "tkn_second", "tkn_other", "key_2", later, later.Add(time.Hour))
 			},
 			"another project": func() error {
-				return d.stmts.RotateRefreshGrant(t.Context(), ensureProject(t, d.stmts), grant.ID, "tkn_second", "tkn_other", later, later.Add(time.Hour))
+				return d.stmts.RotateRefreshGrant(t.Context(), ensureProject(t, d.stmts), grant.ID, "tkn_second", "tkn_other", "key_2", later, later.Add(time.Hour))
 			},
 		} {
 			assert.ErrorIs(t, rotate(), new(database.NoRowFoundError), name)
@@ -116,12 +127,13 @@ func TestRefreshGrantStatements_Rotate(t *testing.T) {
 		assert.Equal(t, &want, got, "a refused rotation changes nothing")
 
 		// The next rotation forgets the token before the previous one.
-		require.NoError(t, d.stmts.RotateRefreshGrant(t.Context(), grant.ProjectID, grant.ID, "tkn_second", "tkn_third", later, later.Add(time.Hour)))
+		require.NoError(t, d.stmts.RotateRefreshGrant(t.Context(), grant.ProjectID, grant.ID, "tkn_second", "tkn_third", "", later, later.Add(time.Hour)))
 		got, err = d.stmts.GetRefreshGrant(t.Context(), grant.ProjectID, grant.ID)
 		require.NoError(t, err)
 		assert.Equal(t, "tkn_third", got.TokenID)
 		assert.Equal(t, "tkn_second", got.PreviousTokenID)
 		assert.Equal(t, &later, got.RotatedAt)
+		assert.Empty(t, got.KeyThumbprint, "and the key, when the new token is bound to none")
 	})
 }
 

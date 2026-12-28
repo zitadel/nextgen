@@ -1,0 +1,70 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "extends": ["//"],
+  // The Zitadel Helm chart, published to Artifact Hub: the chart sits at the
+  // package root, and the Go module turbo finds through go.work as the
+  // package `helm` holds its tests (tests/). A Go module has no scripts, so
+  // each task gives its `command`; turbo's built-in `dev` is dropped.
+  "tasks": {
+    // Tracked Go files only, as the server project checks them. Turbo's own
+    // `format` (go fmt) rewrites and stays uncached; this one only checks.
+    "format": {
+      "cache": true,
+      "command": ["node", "../../scripts/go-format-check.mjs"],
+      "inputs": ["**/*.go", "$TURBO_ROOT$/scripts/go-format-check.mjs", "$TURBO_ROOT$/scripts/dev-process.mjs"]
+    },
+    "vet": {
+      "command": ["go", "vet", "./..."],
+      "inputs": ["$TURBO_DEFAULT$"],
+      "env": ["GOFLAGS", "CGO_ENABLED", "GOOS", "GOARCH"]
+    },
+    // Fails when go fix's modernizers would rewrite a file (`go fix ./...`
+    // applies them), as the server's `fix` does.
+    "fix": {
+      "command": ["go", "fix", "-diff", "-omitzero=false", "./..."],
+      "inputs": ["$TURBO_DEFAULT$"],
+      "env": ["GOFLAGS", "CGO_ENABLED", "GOOS", "GOARCH"]
+    },
+    // Helm's own check of the chart. Needs the Helm CLI on PATH.
+    "helm-lint": {
+      "command": ["helm", "lint", "."],
+      "inputs": ["Chart.yaml", "values.yaml", "values.schema.json", ".helmignore", "templates/**"]
+    },
+    // Renders the chart once with the value it requires, so a template
+    // that no longer renders fails here and not in a cluster.
+    "helm-template": {
+      "command": [
+        "helm",
+        "template",
+        "zitadel",
+        ".",
+        "--set",
+        "zitadel.database.host=localhost"
+      ],
+      "inputs": ["Chart.yaml", "values.yaml", "values.schema.json", ".helmignore", "templates/**"]
+    },
+    // The lint group: the chart checks, then vet, fix and format. A Go
+    // module's task always gets turbo's built-in command (go vet for lint),
+    // hence the no-op.
+    "lint": {
+      "extends": false,
+      "dependsOn": ["helm-lint", "helm-template", "vet", "fix", "format"],
+      "command": ["node", "-e", "0"]
+    },
+    "dev": { "extends": false },
+    // The chart is the artifact: there is nothing to compile.
+    "build": { "extends": false },
+    // Every test of the chart, on a K3s cluster started through testcontainers,
+    // so it needs Docker and takes about half an hour. It is run by hand and is
+    // not part of `test` or CI. It is cached on the chart, the tests, the
+    // Dockerfile and the server's migrate, seed and config code. `-p 1` starts
+    // one cluster at a time.
+    "test": { "extends": false },
+    "test:cluster": {
+      "command": ["go", "test", "-count=1", "-p", "1", "-timeout", "60m", "./tests/..."],
+      "inputs": ["Chart.yaml", "values.yaml", "values.schema.json", ".helmignore", "templates/**", "tests/**", "go.mod", "go.sum", ".env", "$TURBO_ROOT$/Dockerfile", "$TURBO_ROOT$/apps/api/cmd/server/{migrate,seed,config}.go"],
+      "env": ["GOFLAGS", "TEST_IMAGE_REPOSITORY", "TEST_IMAGE_TAG", "TEST_IMAGE_LOCAL"],
+      "passThroughEnv": ["TEST_IMAGE_PULL_SECRET_SERVER", "TEST_IMAGE_PULL_SECRET_USERNAME", "TEST_IMAGE_PULL_SECRET_PASSWORD"]
+    }
+  }
+}

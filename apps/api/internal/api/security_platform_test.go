@@ -13,6 +13,7 @@ import (
 	api "github.com/zitadel/nextgen/internal/api/generated"
 	"github.com/zitadel/nextgen/internal/cell"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/dpop/dpoptest"
 )
 
 // stubAuthority answers every question with what a case gives it.
@@ -136,4 +137,48 @@ func TestHandleOAuth2SortsAPlatformAccessTokenByTheIssuerItIsGiven(t *testing.T)
 		require.ErrorIs(t, err, ogenerrors.ErrSecurityRequirementIsNotSatisfied)
 		assert.Empty(t, authority.asked)
 	})
+}
+
+// A cell sees the proof sent with a token, the platform the token: the answer
+// names the key the token is bound to, and the cell holds the request to it,
+// on every request, as the platform does on its own (ADR 082, amendment of
+// 2026-12-22).
+func TestHandleOAuth2HoldsATokenToTheKeyThePlatformNames(t *testing.T) {
+	t.Parallel()
+	key := dpoptest.NewKey(t)
+	for name, tt := range map[string]struct {
+		thumbprint string
+		ctx        context.Context
+		refused    string
+	}{
+		"bound, with a proof of its key":     {thumbprint: key.Thumbprint, ctx: withProof(t, key, testAccessToken)},
+		"bound, sent as a bearer token":      {thumbprint: key.Thumbprint, ctx: t.Context(), refused: "must be sent with the DPoP scheme"},
+		"bound, with a proof of another key": {thumbprint: key.Thumbprint, ctx: withProof(t, dpoptest.NewKey(t), testAccessToken), refused: "another key"},
+		"unbound, sent as a bearer token":    {ctx: t.Context()},
+		"unbound, with a proof":              {ctx: withProof(t, key, testAccessToken), refused: "must be sent with the Bearer scheme"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			handler := NewSecurityHandler(nil).WithPlatformProject(domain.PlatformProjectID).WithPlatformIssuer(testPlatformIssuer).
+				WithPlatformAuthority(&stubAuthority{answer: &cell.Answer{
+					Principal: cell.Principal{
+						UserID: "user_1", HomeProjectID: domain.PlatformProjectID, Active: true,
+						TokenID: "tkn_1", TokenType: string(domain.TokenTypeOIDCAccessToken),
+						Scopes: []string{"user.read"}, Ceiling: cell.CeilingScopes, KeyThumbprint: tt.thumbprint,
+					},
+					ExpiresAt: time.Now().Add(time.Minute),
+				}})
+			_, err := handler.HandleOAuth2(withPathProject(tt.ctx, "proj_us1_1"), api.QueryUsersOperation,
+				api.OAuth2{Token: testAccessToken, Scopes: []string{"user.read"}})
+			_, ok, credentialErr := handler.CredentialOfBearer(tt.ctx, testAccessToken)
+			if tt.refused == "" {
+				require.NoError(t, err)
+				require.NoError(t, credentialErr)
+				assert.True(t, ok)
+				return
+			}
+			requireBindingRefused(t, err, tt.refused)
+			requireBindingRefused(t, credentialErr, tt.refused)
+		})
+	}
 }

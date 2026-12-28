@@ -56,7 +56,11 @@ handle from `configureZitadel()` via `getZitadelConfig()`:
 TS types — discover, don't assume): `variant` (`widget` default: content-sized,
 transparent, no font injection, no focus grab / `page`: full-page chrome),
 `theme` (`light`/`dark`/`auto`, resolved value lands on `data-theme`), `purpose`
-(`login`/`register`/`reset_password`/…), `flow-name`, `project` (object property,
+(`login`, `register`, `recovery`, `profiling`, `reauth` or `link_account`),
+`flow-purpose` (the newer name of `purpose`, wins when both are set, and falls
+back to the `flow_purpose` query parameter), `account-name` (pre-fills the
+identifier field; also read from `account_name`), `team-id` (also read from
+`team_id`), `flow-name`, `project` (object property,
 not an attribute — assign via `ref`/JS, not markup), `lang` + `locales`,
 `post-sign-in-url` (`force-post-sign-in-url`: see below), `resume-flow-id`,
 `preview-state` / `preview-success-step`.

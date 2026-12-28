@@ -270,7 +270,7 @@ unless it should become the project default.
 
 ## Warnings when MFA is required
 
-With `"mfa_enabled": true` in the `authentication` policy, `deploy`,
+With `"mfa_enforced": true` in the `authentication` policy, `deploy`,
 `deploy --dry-run`, `preview`, `release create` and `doctor` warn about each flow
 with a transition that ends it without a passkey action. The warning names the
 step and the action or outcome, such as `"skip" on step "passkey"`. The command

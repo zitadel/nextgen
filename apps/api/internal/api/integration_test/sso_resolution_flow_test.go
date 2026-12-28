@@ -7,12 +7,14 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/descope/virtualwebauthn"
 	"github.com/go-faster/jx"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	internalapi "github.com/zitadel/nextgen/internal/api"
 	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/flowengine"
@@ -188,6 +190,15 @@ func (f *ssoResolutionFixture) attempt(t *testing.T, flow ssoFlow) *domain.AuthA
 // attempt, consumed, and given its result.
 func parkSSOResult(t *testing.T, projectID, attemptID, revisionID, subject string, claims map[string]any, verified map[string]bool) {
 	t.Helper()
+	// A sign-in at the provider during the attempt, so it counts for a
+	// passkey enrollment.
+	parkSSOResultAt(t, projectID, attemptID, revisionID, subject, claims, verified, time.Now())
+}
+
+// parkSSOResultAt is parkSSOResult with the provider's auth_time; the zero
+// time is a provider that sent none.
+func parkSSOResultAt(t *testing.T, projectID, attemptID, revisionID, subject string, claims map[string]any, verified map[string]bool, authTime time.Time) {
+	t.Helper()
 	stmts := harness.EnsureServiceDB(t).Statements()
 	sso, err := domain.NewSSOState(projectID, "google", revisionID, "https://auth.example.com/__nextgen/idp/google/callback", "/after-login", nil)
 	require.NoError(t, err)
@@ -199,6 +210,7 @@ func parkSSOResult(t *testing.T, projectID, attemptID, revisionID, subject strin
 		ConnectionRevisionID: revisionID,
 		Claims:               claims,
 		Verified:             verified,
+		AuthTime:             authTime,
 	}))
 }
 
@@ -289,7 +301,104 @@ func TestSSOResolutionExistingLinkRoutesAuthenticated(t *testing.T) {
 	assert.Equal(t, before.Attributes, after.Attributes, "resolution does not touch the user")
 }
 
-// Under mfa_enabled an external sign-in alone is refused. On a passkey step
+// A linked user's external sign-in counts for a passkey enrollment only when
+// the provider reports that the user authenticated there during the attempt
+// (#3481, rows 2 and 3).
+func TestSSOResolutionPasskeyEnrollmentNeedsRecentSignIn(t *testing.T) {
+	for name, authTime := range map[string]time.Time{
+		"the provider sent no auth_time":  {},
+		"an auth_time before the attempt": time.Now().Add(-time.Hour),
+	} {
+		t.Run(name, func(t *testing.T) {
+			// Static endpoints: the redirect is built without a discovery fetch.
+			connection := helpers.OIDCConnection("google")
+			oidcConn := connection.Oidc.Value
+			oidcConn.AuthorizationEndpoint = api.NewOptString("https://accounts.example.test/authorize")
+			oidcConn.TokenEndpoint = api.NewOptString("https://accounts.example.test/token")
+			oidcConn.UserinfoEndpoint = api.NewOptString("https://accounts.example.test/userinfo")
+			oidcConn.JwksURI = api.NewOptString("https://accounts.example.test/keys")
+			connection.Oidc = api.NewOptConnectionOidc(oidcConn)
+			f := newSSOResolutionFixture(t, connection)
+			definition := ssoLoginFlowDefinition(defaultSchemaURL())
+			definition.Name = "sso-enroll-recent"
+			definition.Steps[0].Transitions.Value["sso_authenticated"] = api.FlowDefinitionStepTransitionsItem{Target: api.NewOptString("enroll")}
+			definition.Steps = append(definition.Steps, passkeyRegisterEnrollStep())
+			published, err := f.client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
+				FlowDefinition: definition,
+			}, api.PublishFlowDefinitionParams{ProjectID: f.projectID()})
+			require.NoError(t, err)
+			require.IsType(t, &api.FlowDefinitionResponse{}, published, helpers.MustMarshal(t, published))
+			f.definitionName = definition.Name
+
+			userID := "user_" + helpers.RandString(8)
+			createAttemptUser(t, f.project, f.team, defaultSchemaURL(), userID, map[string]string{"email": "a@example.com"})
+			f.link(t, f.connection.ID, "sub-1", userID)
+
+			flow := f.startFlow(t, nil)
+			parkSSOResultAt(t, f.project.ID, flow.attemptID, f.connection.RevisionID, "sub-1", emailClaims(), map[string]bool{"email": true}, authTime)
+			require.Equal(t, "enroll", advance(t, &flow, f.getStep(t, flow)).Step.Name)
+
+			origin := passkeyOrigin(t, harness.EnsureTestServer(t).URL)
+			resp, err := f.client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), flow.zflow), &api.FlowSubmitRequest{
+				Action: "passkey_register",
+			}, api.SubmitFlowStepParams{ProjectID: f.projectID(), FlowID: flow.id, Origin: api.NewOptURI(*origin)})
+			require.NoError(t, err)
+			require.IsType(t, &api.SubmitFlowStepBadRequestHeaders{}, resp, helpers.MustMarshal(t, resp))
+			flow.zflow = mustExtractZflow(t, resp.(*api.SubmitFlowStepBadRequestHeaders).SetCookie)
+			refused := badRequestStep(t, resp)
+			assert.Equal(t, "enroll", refused.Step.Name)
+			assert.Equal(t, flowengine.StepErrorUnmetAuthenticationRequirements, refused.Step.Error.Or(""))
+			assert.False(t, refused.Step.Challenge.Set, "no registration challenge is issued")
+
+			shown := f.getStep(t, flow)
+			require.IsType(t, &api.FlowResponseHeaders{}, shown, helpers.MustMarshal(t, shown))
+			assert.Equal(t, "enroll", shown.(*api.FlowResponseHeaders).Response.Step.Name)
+			stored, err := harness.EnsureUserPasskeyFixture(t).ListByUser(t.Context(), f.project.ID, userID)
+			require.NoError(t, err)
+			assert.Empty(t, stored, "a refused enrollment stores no passkey")
+
+			refusals := enrollmentRefusals(t, f.project.ID)
+			require.Len(t, refusals, 1)
+			require.NotNil(t, refusals[0].UserID)
+			assert.Equal(t, userID, *refusals[0].UserID)
+			var payload domain.AuthFactorPasskeyEnrollmentRefusedPayload
+			require.NoError(t, json.Unmarshal(refusals[0].Payload, &payload))
+			assert.Equal(t, domain.PasskeyEnrollmentRefusedExternalSignInNotRecent, payload.Reason)
+
+			// With a return page the same submission sends the user to the
+			// provider again. The sign-in above was parked without the trip
+			// the engine records, so the state gets it here.
+			state := openFlowState(t, f.project.ID, flow.zflow)
+			state.SSOProviderID = "google"
+			flow.zflow = sealFlowState(t, state)
+			submitEnroll := func() api.SubmitFlowStepRes {
+				resp, err := f.client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), flow.zflow), &api.FlowSubmitRequest{
+					Action:       "passkey_register",
+					ReturnTarget: api.NewOptString(origin.String() + "/login?flow=" + flow.id),
+				}, api.SubmitFlowStepParams{ProjectID: f.projectID(), FlowID: flow.id, Origin: api.NewOptURI(*origin)})
+				require.NoError(t, err)
+				require.IsType(t, &api.FlowResponseHeaders{}, resp, helpers.MustMarshal(t, resp))
+				flow.zflow = mustExtractZflow(t, resp.(*api.FlowResponseHeaders).SetCookie)
+				return resp
+			}
+			redirected := submitEnroll().(*api.FlowResponseHeaders).Response.Step
+			require.Equal(t, flowengine.StepNameSSORedirect, redirected.Name)
+			require.True(t, redirected.RedirectURL.IsSet())
+			assert.Equal(t, "0", redirected.RedirectURL.Value.Query().Get("max_age"))
+			assert.Equal(t, origin.String()+internalapi.IDPCallbackPathFor(f.project.ID, "google"), redirected.RedirectURL.Value.Query().Get("redirect_uri"))
+
+			// The user returns with a new sign-in: the step shows again, and
+			// the enrollment is allowed.
+			parkSSOResultAt(t, f.project.ID, flow.attemptID, f.connection.RevisionID, "sub-1", emailClaims(), map[string]bool{"email": true}, time.Now())
+			returned := advance(t, &flow, f.getStep(t, flow))
+			assert.Equal(t, "enroll", returned.Step.Name)
+			assert.False(t, returned.Step.Error.Set)
+			assert.True(t, submitEnroll().(*api.FlowResponseHeaders).Response.Step.Challenge.Set, "a registration challenge is issued")
+		})
+	}
+}
+
+// Under mfa_enforced an external sign-in alone is refused. On a passkey step
 // a passkey enrolled without user verification is refused too, and one
 // enrolled with it completes (#3478, rows 5, 11 and 12).
 func TestSSOResolutionUnmetAuthenticationRequirements(t *testing.T) {
@@ -311,7 +420,7 @@ func TestSSOResolutionUnmetAuthenticationRequirements(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := newSSOResolutionFixture(t, helpers.OIDCConnection("google"))
-			publishMFAEnabled(t, f.project)
+			publishMFAEnforced(t, f.project)
 			// The preset's login flow, with the provider on its first step.
 			def := passwordPasskeyFlow(t)
 			def.Name = "sso-login"
@@ -488,8 +597,10 @@ func TestSSOResolutionStoresNoProviderToken(t *testing.T) {
 	require.True(t, ok)
 	payload, err := json.Marshal(ssoFactor.Payload())
 	require.NoError(t, err)
-	assert.JSONEq(t, `{"connection_id":"`+f.connection.ID+`","link_id":"`+link.ID+`","attempt_id":"`+flow.attemptID+`"}`, string(payload),
-		"the sso factor holds the connection, link and attempt ids, nothing the provider asserted")
+	authTime, err := json.Marshal(ssoFactor.AuthTime)
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"connection_id":"`+f.connection.ID+`","link_id":"`+link.ID+`","attempt_id":"`+flow.attemptID+`","auth_time":`+string(authTime)+`}`, string(payload),
+		"the sso factor holds the connection, link and attempt ids and the provider's auth_time, nothing the provider asserted about the user")
 }
 
 func TestSSOResolutionOtherSchemaReturns409(t *testing.T) {
@@ -579,6 +690,59 @@ func TestSSOResolutionCreationDisabledRerendersWithError(t *testing.T) {
 	require.IsType(t, &api.FlowResponseHeaders{}, again, helpers.MustMarshal(t, again))
 	assert.Equal(t, "identifier", again.(*api.FlowResponseHeaders).Response.Step.Name)
 	assert.False(t, again.(*api.FlowResponseHeaders).Response.Step.Error.Set)
+}
+
+// A closed sign-up takes no stranger in through a provider either. Whoever has
+// an account still signs in, with the link or by proving they own it.
+func TestSSOResolutionClosedSignUp(t *testing.T) {
+	f := newSSOResolutionFixture(t, helpers.OIDCConnection("google"))
+	closed, err := f.client.PublishPolicy(t.Context(), api.NewUserCreatePolicyInputPublishPolicyRequest(api.UserCreatePolicyInput{
+		Policy: api.SignUpPolicyNameSignUp,
+		Config: api.UserCreateConfig{Open: api.NewOptBool(false)},
+	}), api.PublishPolicyParams{ProjectID: f.projectID()})
+	require.NoError(t, err)
+	require.False(t, userCreatePolicy(t, closed).Config.Open.Or(true))
+	resolve := func(t *testing.T, subject string, claims map[string]any) (ssoFlow, api.FlowResponse) {
+		t.Helper()
+		flow := f.startFlow(t, nil)
+		parkSSOResult(t, f.project.ID, flow.attemptID, f.connection.RevisionID, subject, claims, map[string]bool{"email": true})
+		resp := f.getStep(t, flow)
+		require.IsType(t, &api.FlowResponseHeaders{}, resp, helpers.MustMarshal(t, resp))
+		return flow, resp.(*api.FlowResponseHeaders).Response
+	}
+
+	t.Run("a stranger gets no account", func(t *testing.T) {
+		email := helpers.RandString(8) + "@example.com"
+		_, got := resolve(t, "sub-stranger", map[string]any{"email": email})
+		assert.Equal(t, "identifier", got.Step.Name)
+		assert.Equal(t, flowengine.StepErrorSSOCreationDisabled, got.Step.Error.Value)
+		_, err := f.userByEmail(t, email)
+		require.ErrorAs(t, err, new(*database.NoRowFoundError))
+	})
+
+	t.Run("a stranger is not asked for what the provider left out", func(t *testing.T) {
+		_, got := resolve(t, "sub-incomplete", map[string]any{})
+		assert.Equal(t, "identifier", got.Step.Name)
+		assert.Equal(t, flowengine.StepErrorSSOCreationDisabled, got.Step.Error.Value)
+	})
+
+	t.Run("a linked user signs in", func(t *testing.T) {
+		f.link(t, f.connection.ID, "sub-linked", f.createUser(t, defaultSchemaURL()))
+		_, got := resolve(t, "sub-linked", emailClaims())
+		assert.False(t, got.Step.Error.Set)
+		assert.True(t, got.HandoffToken.Set)
+	})
+
+	t.Run("the owner of the email still proves it is theirs", func(t *testing.T) {
+		email := helpers.RandString(8) + "@example.com"
+		ownerID := "user_" + helpers.RandString(8)
+		createAttemptUser(t, f.project, f.team, defaultSchemaURL(), ownerID, map[string]string{"email": email})
+		flow, got := resolve(t, "sub-owner", map[string]any{"email": email})
+		assert.False(t, got.Step.Error.Set)
+		bound, ok := domain.CheckAs[*domain.AuthFactorUser](f.attempt(t, flow), domain.AuthCheckTypeUser)
+		require.True(t, ok)
+		assert.Equal(t, ownerID, bound.UserID)
+	})
 }
 
 func TestSSOResolutionOnBoundAttemptRebindsNothing(t *testing.T) {
@@ -749,12 +913,12 @@ func TestSSOResolutionAutoCreateRollsBackOnLinkFailure(t *testing.T) {
 	parkSSOResult(t, f.project.ID, flow.attemptID, f.connection.RevisionID, "sub-taken", emailClaims(), map[string]bool{"email": true})
 	email := helpers.RandString(8) + "@example.com"
 	resolver := service.NewFlowSSOIdentityResolver(
-		harness.EnsureServiceDB(t), harness.EnsureIDPConnectionService(t), harness.EnsureUserService(t), harness.EnsureSchemaStore(t), harness.EnsureProjectHashers(t), harness.EnsurePasswordPolicy(t),
+		harness.EnsureServiceDB(t), harness.EnsureIDPConnectionService(t), harness.EnsureUserService(t), harness.EnsureSchemaStore(t), harness.EnsureProjectHashers(t), harness.EnsurePasswordPolicy(t), harness.EnsureUserCreatePolicy(t),
 	)
 	parked, ok := f.attempt(t, flow).SSOCallback()
 	require.True(t, ok)
 
-	_, err := resolver.CreateLinked(t.Context(), flowengine.SSOCreateInput{
+	_, err := resolver.CreateLinked(releaseContext(t), flowengine.SSOCreateInput{
 		ProjectID:     f.project.ID,
 		AttemptID:     flow.attemptID,
 		CheckID:       parked.ID,

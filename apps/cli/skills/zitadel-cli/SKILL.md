@@ -644,8 +644,10 @@ Each invocation prints one JSON object:
   config would lock existing users out: users of a
   schema who lack its `x-identifier` property while a step on the login path
   collects it (it cannot tell who signs in with a password, so it counts them
-  all), users of a schema no flow uses any more, who cannot sign in at all
-  (the warning counts those with an SSO link on top), or users whose only
+  all), users of a schema no flow uses any more, who cannot sign in through a
+  flow (the warning counts those with an SSO link on top; a project that has no
+  flow and had none live draws its login itself and gets no such warning), or
+  users whose only
   credential is a method the release disables on their schema, such as a
   passkey once passkeys are off. Each lockout is listed in `warnings`, and a
   non-interactive run fails with `E_CONFIRMATION_REQUIRED`; `--force` deploys
@@ -1149,6 +1151,14 @@ than one. `--schema` takes the schema's file name or its `objectType`;
   `.env.local`, `.env` or the shell sets it, and setting it empty turns it off.
   Under `--runtime docker` localhost is the container, so the provider is not
   reachable. Otherwise `connection add` warns in `warnings` that sign-in will fail.
+  `start` ignores `NEXTGEN_SERVER_TLS_*` from `.env.local` and `.env`, so a local
+  runtime serves plain HTTP on its own loopback port. With `--runtime binary`, a
+  `NEXTGEN_SERVER_TLS_*` variable, or `TLS_CERT_FILE` or `TLS_KEY_FILE`, exported
+  in the shell still reaches the server:
+  with a certificate and key it also serves HTTPS on `:8443` on every interface,
+  and with `NEXTGEN_SERVER_TLS_PLAIN_DISABLED=true` it serves no plain port, so
+  `start` fails. Leave them unset for a local runtime. `--runtime docker` forwards
+  no shell variable.
   `connection remove google` removes a provider; a custom one
   is named by its slug, as in `connection remove acme-sso`.
   A provider the schema and its flows do not offer fails with `E_NOT_FOUND`,
@@ -1330,10 +1340,10 @@ client ID that is no such URL. No project's own issuer admits such clients
 yet, so the file changes nothing when deployed; a self-hosted server sets it
 for its own API with `oauth.client_document_hosts`.
 Two more policies are ones `project create` does not write: `authentication`
-(`mfa_enabled`: `true` or `false`) and `factor_enrollment`
+(`mfa_enforced`: `true` or `false`) and `factor_enrollment`
 (`first_enrollment`: `none`; `factor_enrollment_link_seconds`: 1 to
 2147483647), in `authentication.json` and `factor_enrollment.json`. `deploy`
-carries both and the release pins them. With `mfa_enabled: true` a sign-in
+carries both and the release pins them. With `mfa_enforced: true` a sign-in
 completes only with a password and a passkey, or a passkey that verified the
 user. With a password alone, a passkey without user verification or an
 external sign-in alone, the flow stays on its step with
@@ -1345,7 +1355,21 @@ passkey without user verification, the next passkey challenge asks for it as
 `required`. The list is empty until a password, a passkey or an external
 sign-in is verified, or taken over from the session of a step-up attempt. It is
 empty for a user who has to enroll a passkey first, which starts from a flow.
-A sign-in follows the policy of the release it started under. A token refresh and a session
+In every project, with or without the policy, a user without a passkey who
+signed in only at an external provider can add one in a flow only when the
+provider's `auth_time` is in that sign-in. Otherwise `passkey_register` sent with a
+`return_target` returns the `sso-redirect` step for that provider with
+`max_age=0`, and `<zitadel-login>` follows it. After the return the step is
+shown again: with `error.sso_account_mismatch` when the provider account is
+not linked to the user, and with `error.unmet_authentication_requirements` on
+the next `passkey_register` when the sign-in is still not recent.
+For a user who has a passkey, the step does not list `passkey_register`, and
+one sent anyway returns the step with
+`error.unmet_authentication_requirements` and no redirect to the provider.
+A sign-in follows the policy of the release it started under. A session answers an
+authorization request without a sign-in only when its checks meet the policy of the
+release that serves the request; otherwise the user gets the sign-in step, a
+`prompt=none` request gets `login_required`, and the server does not end the session. A token refresh and a session
 read do not evaluate `authentication` yet, and no enrollment evaluates
 `factor_enrollment`, so its settings have no effect.
 `policy test` takes `authentication.test.json`, and no test file for
@@ -1354,18 +1378,18 @@ read do not evaluate `authentication` yet, and no enrollment evaluates
 states the checks in `facts.completed_factors`, each
 `{"method": "password", "verified_at": "<RFC 3339>"}`, a passkey with
 `"payload": {"method": "passkey", "credential_id": "…", "user_verified": true}`.
-With `mfa_enabled: true` a password and a passkey together are allowed, and so
+With `mfa_enforced: true` a password and a passkey together are allowed, and so
 is a passkey with `user_verified: true`. Anything else is refused with the
 violation `mfa`, and for `auth.attempt.hand_off` with the `code`
 `att.unmet_authentication_requirements` when the checks hold a password, a
 passkey or an `sso` check.
-With `mfa_enabled: true`, `deploy`, `deploy --dry-run`, `preview` and
+With `mfa_enforced: true`, `deploy`, `deploy --dry-run`, `preview` and
 `release create` add a `warnings` entry, and `doctor` reports one, per flow with
 a transition that ends it without a passkey action, naming each such step and
 action or outcome. The command still succeeds. Only that last transition is
 checked, so an earlier passkey still counts: a user who has not used one by then
 is refused once the policy is enforced.
-With `mfa_enabled: true` the server refuses the release with `rel.invalid`
+With `mfa_enforced: true` the server refuses the release with `rel.invalid`
 when `factor_enrollment.json` does not set `first_enrollment` (the message
 starts with `policy factor_enrollment`), or when a user schema enables
 `password` or `sso` but not `passkey` (the message starts with `schema` and

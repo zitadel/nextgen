@@ -1,0 +1,151 @@
+{{- if and .Values.metrics.enabled .Values.metrics.serviceMonitor.enabled }}
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ include "zitadel.fullname" . }}
+  {{- if .Values.metrics.serviceMonitor.namespace }}
+  namespace: {{ .Values.metrics.serviceMonitor.namespace }}
+  {{- else }}
+  namespace: {{ (include "zitadel.namespace" $) }}
+  {{- end }}
+  labels:
+    {{- include "zitadel.labels" . | nindent 4 }}
+    {{- with .Values.metrics.serviceMonitor.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+  {{- if or .Values.metrics.serviceMonitor.annotations .Values.commonAnnotations }}
+  annotations:
+    {{- with .Values.metrics.serviceMonitor.annotations }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+    {{- with .Values.commonAnnotations }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+  {{- end }}
+spec:
+  {{- with .Values.metrics.serviceMonitor.jobLabel }}
+  jobLabel: {{ . }}
+  {{- end }}
+  {{- with .Values.metrics.serviceMonitor.targetLabels }}
+  targetLabels:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  {{- with .Values.metrics.serviceMonitor.podTargetLabels }}
+  podTargetLabels:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  {{- if .Values.metrics.serviceMonitor.sampleLimit }}
+  sampleLimit: {{ .Values.metrics.serviceMonitor.sampleLimit }}
+  {{- end }}
+  {{- if .Values.metrics.serviceMonitor.targetLimit }}
+  targetLimit: {{ .Values.metrics.serviceMonitor.targetLimit }}
+  {{- end }}
+  {{- if .Values.metrics.serviceMonitor.labelLimit }}
+  labelLimit: {{ .Values.metrics.serviceMonitor.labelLimit }}
+  {{- end }}
+  {{- if .Values.metrics.serviceMonitor.labelNameLengthLimit }}
+  labelNameLengthLimit: {{ .Values.metrics.serviceMonitor.labelNameLengthLimit }}
+  {{- end }}
+  {{- if .Values.metrics.serviceMonitor.labelValueLengthLimit }}
+  labelValueLengthLimit: {{ .Values.metrics.serviceMonitor.labelValueLengthLimit }}
+  {{- end }}
+  {{- if not (kindIs "invalid" .Values.metrics.serviceMonitor.keepDroppedTargets) }}
+  keepDroppedTargets: {{ .Values.metrics.serviceMonitor.keepDroppedTargets }}
+  {{- end }}
+  {{- with .Values.metrics.serviceMonitor.scrapeClass }}
+  scrapeClass: {{ . }}
+  {{- end }}
+  {{- with .Values.metrics.serviceMonitor.scrapeProtocols }}
+  scrapeProtocols:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  {{- with .Values.metrics.serviceMonitor.fallbackScrapeProtocol }}
+  fallbackScrapeProtocol: {{ . }}
+  {{- end }}
+  {{- with .Values.metrics.serviceMonitor.attachMetadata }}
+  attachMetadata:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  {{- with .Values.metrics.serviceMonitor.bodySizeLimit }}
+  bodySizeLimit: {{ . }}
+  {{- end }}
+  {{- with .Values.metrics.serviceMonitor.selector }}
+  selector:
+    {{- toYaml . | nindent 4 }}
+  {{- else }}
+  selector:
+    matchLabels:
+      {{- include "zitadel.server.selectorLabels" . | nindent 6 }}
+  {{- end }}
+  endpoints:
+    - port: {{ .Values.metrics.serviceMonitor.port | default "http" }}
+      path: {{ .Values.metrics.serviceMonitor.path | default "/metrics" }}
+      {{- with .Values.metrics.serviceMonitor.scheme }}
+      scheme: {{ . }}
+      {{- end }}
+      {{- with .Values.metrics.serviceMonitor.tlsConfig }}
+      tlsConfig:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.metrics.serviceMonitor.basicAuth }}
+      basicAuth:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.metrics.serviceMonitor.bearerTokenSecret }}
+      bearerTokenSecret:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.metrics.serviceMonitor.authorization }}
+      authorization:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.metrics.serviceMonitor.params }}
+      params:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.metrics.serviceMonitor.proxyUrl }}
+      proxyUrl: {{ . }}
+      {{- end }}
+      {{- if not (kindIs "invalid" .Values.metrics.serviceMonitor.followRedirects) }}
+      followRedirects: {{ .Values.metrics.serviceMonitor.followRedirects }}
+      {{- end }}
+      {{- if not (kindIs "invalid" .Values.metrics.serviceMonitor.enableHttp2) }}
+      enableHttp2: {{ .Values.metrics.serviceMonitor.enableHttp2 }}
+      {{- end }}
+      {{- if not (kindIs "invalid" .Values.metrics.serviceMonitor.filterRunning) }}
+      filterRunning: {{ .Values.metrics.serviceMonitor.filterRunning }}
+      {{- end }}
+      {{- with .Values.metrics.serviceMonitor.oauth2 }}
+      oauth2:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- if not (kindIs "invalid" .Values.metrics.serviceMonitor.trackTimestampsStaleness) }}
+      trackTimestampsStaleness: {{ .Values.metrics.serviceMonitor.trackTimestampsStaleness }}
+      {{- end }}
+      {{- if .Values.metrics.serviceMonitor.interval }}
+      interval: {{ .Values.metrics.serviceMonitor.interval }}
+      {{- end }}
+      {{- if .Values.metrics.serviceMonitor.scrapeTimeout }}
+      scrapeTimeout: {{ .Values.metrics.serviceMonitor.scrapeTimeout }}
+      {{- end }}
+      honorLabels: {{ .Values.metrics.serviceMonitor.honorLabels }}
+      {{- if not .Values.metrics.serviceMonitor.honorTimestamps }}
+      honorTimestamps: false
+      {{- end }}
+      {{- with .Values.metrics.serviceMonitor.relabelings }}
+      relabelings:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.metrics.serviceMonitor.metricRelabelings }}
+      metricRelabelings:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+  {{- with .Values.metrics.serviceMonitor.namespaceSelector }}
+  namespaceSelector:
+    {{- toYaml . | nindent 4 }}
+  {{- else }}
+  namespaceSelector:
+    matchNames:
+      - {{ (include "zitadel.namespace" $) }}
+  {{- end }}
+{{- end }}

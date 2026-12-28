@@ -250,6 +250,14 @@ func TestAuthRequestService_RedeemCode(t *testing.T) {
 		},
 		{name: "issued_on_retry", retried: true, reach: reachIssue},
 		{
+			// A token for the client's own backend says its key too.
+			name: "issued_to_a_key",
+			change: func(_ *domain.AuthRequest, in *service.RedeemCodeInput) {
+				in.Key = service.KeyBinding{Thumbprint: "key_1", RefreshToken: true}
+			},
+			reach: reachIssue,
+		},
+		{
 			name:   "issued_with_scopes",
 			change: func(r *domain.AuthRequest, _ *service.RedeemCodeInput) { r.Scopes = []string{"read", "write"} },
 			reach:  reachIssue,
@@ -605,6 +613,9 @@ func TestAuthRequestService_RedeemCode(t *testing.T) {
 			if len(request.Scopes) > 0 {
 				want["scope"] = "read write"
 				wantPayload = `{"client_id":"shop","scopes":["read","write"]}`
+			}
+			if input.Key.Thumbprint != "" {
+				want["cnf"] = map[string]any{"jkt": "key_1"}
 			}
 			assert.Equal(t, want, claims, "no nbf, sid only for an API, and scope only with stored scopes")
 

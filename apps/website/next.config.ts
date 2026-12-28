@@ -41,18 +41,6 @@ const enforcedPolicy = [
 // prefix: its other assets already load from /_next/.
 const config: NextConfig = {
   reactStrictMode: true,
-  // A container image of the app (deploy/cloud/web): `next build` with
-  // NEXT_OUTPUT=standalone writes a server that needs no node_modules of the
-  // workspace beside it, traced from the repository's root.
-  ...(process.env.NEXT_OUTPUT === "standalone" && {
-    output: "standalone",
-    outputFileTracingRoot: fileURLToPath(new URL("../..", import.meta.url)),
-    // The build's commit, so a tab open across a deploy reloads instead of
-    // asking the new revision for chunks it lacks (version skew). Vercel sets
-    // its own. Turbo passes it through unhashed: a cache hit keeps the ID of
-    // the unchanged build it restores.
-    deploymentId: process.env.CLOUD_DEPLOYMENT_ID || undefined,
-  }),
   // The commit the cloud deploys, which every analytics event reports as
   // website_version (app/analytics.ts); empty outside Vercel.
   env: { WEBSITE_VERSION: process.env.VERCEL_GIT_COMMIT_SHA ?? "" },

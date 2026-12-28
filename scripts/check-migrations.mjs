@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 // Checks the Postgres migrations a change adds or edits against what a
-// release needs when its migration runs while the previous server still
-// serves (deploy/cloud/release/README.md, "Migrations"):
+// deployment needs when its migration runs while the previous server still
+// serves (docs/runbooks/cloud.md, "Migrations"):
 //
-//   - a migration already on main never changes: staging and production
-//     never run it again, so an edit leaves their schema behind the code;
+//   - a migration already on main never changes: production never runs it
+//     again, so an edit leaves its schema behind the code;
 //   - a new migration comes after every migration on main: goose refuses a
-//     database that holds a newer one, so the release job would stop;
+//     database that holds a newer one, so the deployment's build would fail;
 //   - a new migration only expands: dropping, renaming, retyping or
 //     emptying what the running server reads, or a NOT NULL column it does
 //     not write, breaks it. Such a "contract" step ships once production
@@ -19,10 +19,6 @@
 //
 //   node scripts/check-migrations.mjs --base <commit>
 //       the migrations HEAD adds or edits since base (CI, pull requests)
-//   node scripts/check-migrations.mjs --promotion <running> <next>
-//       what a production release from <running> to <next> migrates, as
-//       Markdown; fails when a contract step names a commit production
-//       does not run yet (cloud-promote.yml)
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { basename } from "node:path";
@@ -171,7 +167,7 @@ function checkChanges(base, read = (path) => readFileSync(path, "utf8")) {
     if (!path.endsWith(".sql")) continue;
     if (status !== "A") {
       problems.push(
-        `${path}: already on main, so staging and production never run it again; leave it as it is and add a new migration`,
+        `${path}: already on main, so production never runs it again; leave it as it is and add a new migration`,
       );
       continue;
     }
@@ -200,94 +196,18 @@ function checkChanges(base, read = (path) => readFileSync(path, "utf8")) {
   return problems;
 }
 
-/**
- * What a production release from `running` to `next` migrates, as Markdown
- * lines, and the problems that refuse it: a contract step whose commit
- * production does not run yet. A rollback lists the migrations production
- * keeps, contract steps first.
- */
-function promotion(running, next) {
-  const lines = [];
-  const problems = [];
-  const added = (range) =>
-    git("log", "--format=", "--name-only", "--diff-filter=A", ...range, "--", migrationDir)
-      .split("\n")
-      .filter((p) => p.endsWith(".sql"))
-      .filter((p, i, all) => all.indexOf(p) === i)
-      .sort();
-  const contract = (commit, path) => {
-    try {
-      return contractSince(git("show", `${commit}:${path}`));
-    } catch {
-      return "";
-    }
-  };
-  if (!running) {
-    lines.push("Production's first release: the release job runs every migration.");
-    return { lines, problems };
-  }
-  if (isAncestor(next, running)) {
-    const kept = added([`${next}..${running}`]);
-    lines.push(
-      kept.length === 0
-        ? "A rollback: production keeps no migration the older release lacks."
-        : "A rollback: the release job does not run, and production keeps these migrations, which the older server runs beside:",
-    );
-    for (const p of kept) {
-      const since = contract(running, p);
-      lines.push(
-        since
-          ? `- \`${basename(p)}\` **contract step**: the older server may still use what it removed; deploy.sh refuses this rollback`
-          : `- \`${basename(p)}\``,
-      );
-    }
-    return { lines, problems };
-  }
-  const shipped = added([`${running}..${next}`]);
-  if (shipped.length === 0) {
-    lines.push("No new migrations.");
-    return { lines, problems };
-  }
-  lines.push("Migrations the release job runs before the server rolls:");
-  for (const p of shipped) {
-    const since = contract(next, p);
-    if (!since) {
-      lines.push(`- \`${basename(p)}\``);
-      continue;
-    }
-    const ready = isAncestor(since, running);
-    lines.push(
-      `- \`${basename(p)}\` **contract step**, safe once production runs ${since.slice(0, 12)}: ${ready ? "it does" : "**it does not yet**"}`,
-    );
-    if (!ready) {
-      problems.push(
-        `${basename(p)} removes what production's server may still use: promote a release that contains ${since} first`,
-      );
-    }
-  }
-  return { lines, problems };
-}
-
 function main(argv) {
-  if (argv[0] === "--promotion" && argv.length === 3) {
-    const { lines, problems } = promotion(argv[1], argv[2]);
-    for (const l of lines) console.log(l);
-    for (const p of problems) console.error(p);
-    return problems.length > 0 ? 1 : 0;
-  }
   const at = argv.indexOf("--base");
   const base = at >= 0 ? argv[at + 1] : "";
   if (!base) {
-    console.error(
-      "usage: check-migrations.mjs --base <commit> | --promotion <running commit or ''> <next commit>",
-    );
+    console.error("usage: check-migrations.mjs --base <commit>");
     return 64;
   }
   const problems = checkChanges(base);
   for (const p of problems) console.error(p);
   if (problems.length > 0) {
     console.error(
-      `\n${problems.length} migration problem(s); the rules: deploy/cloud/release/README.md#migrations`,
+      `\n${problems.length} migration problem(s); the rules: docs/runbooks/cloud.md#migrations`,
     );
     return 1;
   }

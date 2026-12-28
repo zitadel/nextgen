@@ -1,4 +1,5 @@
 import type { ZitadelMiddlewareOptions } from "@zitadel/sdk-core/middleware";
+import type { ZitadelLoginPageOptions } from "@zitadel/sdk-core/session";
 
 import { useRuntimeConfig } from "#imports";
 
@@ -52,6 +53,51 @@ function finiteNumber(value: unknown): number | undefined {
 }
 
 /**
+ * Narrows a value to a non-empty string, turning a safe integer back into its digits.
+ *
+ * Nitro parses an environment override, so `NUXT_ZITADEL_SIGN_IN_OPTIONS_TEAM_ID=123456` arrives
+ * as the number 123456. A string passes through as {@link nonEmptyString} reads it. A number too
+ * large to hold exactly has already lost digits and counts as unset.
+ *
+ * @param value - The value to check.
+ * @returns The text, or `undefined` when the value holds none.
+ */
+function textOrNumber(value: unknown): string | undefined {
+  if (typeof value === "number") {
+    return Number.isSafeInteger(value) ? String(value) : undefined;
+  }
+  return nonEmptyString(value);
+}
+
+/**
+ * Reads the sign-in options of `runtimeConfig.zitadel.signInOptions`.
+ *
+ * An empty string, or a value that is neither a string nor a safe integer, counts as unset. A
+ * value that is not acceptable is kept as it is and refuses the redirect, as it does in every
+ * other SDK.
+ *
+ * @param value - The `signInOptions` entry of the runtime configuration.
+ * @returns The options, or `undefined` when none is set.
+ */
+function signInOptionsOf(value: unknown): ZitadelMiddlewareOptions["signInOptions"] {
+  const options =
+    typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {};
+  const accountName = textOrNumber(options.accountName);
+  const flowPurpose = nonEmptyString(options.flowPurpose);
+  const teamId = textOrNumber(options.teamId);
+  if (accountName === undefined && flowPurpose === undefined && teamId === undefined) {
+    return undefined;
+  }
+  return {
+    ...(accountName === undefined ? {} : { accountName }),
+    ...(flowPurpose === undefined
+      ? {}
+      : { flowPurpose: flowPurpose as ZitadelLoginPageOptions["flowPurpose"] }),
+    ...(teamId === undefined ? {} : { teamId }),
+  };
+}
+
+/**
  * Turns the module's `runtimeConfig.zitadel` into middleware options.
  *
  * Nitro stores an option the app left unset as an empty string, which keeps it settable at
@@ -85,6 +131,7 @@ export function middlewareOptions(
     proxyPath: nonEmptyString(zitadel.proxyPath) ?? "/__nextgen",
     loginPath: nonEmptyString(zitadel.loginPath) ?? "/login",
     protectedRoutes: stringList(zitadel.protectedRoutes) ?? [],
+    signInOptions: signInOptionsOf(zitadel.signInOptions),
     ignoredRoutes: stringList(zitadel.ignoredRoutes),
     allowedAlgorithms: stringList(zitadel.allowedAlgorithms),
     allowedTokenTypes: stringList(zitadel.allowedTokenTypes),

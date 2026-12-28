@@ -28,6 +28,7 @@ export {
 } from "./hooks/session-store.js";
 export * from "./hooks/user-store.js";
 export { signIn, type ZitadelSignInOptions } from "./sign-in.js";
+export type { ZitadelLoginPageOptions } from "./sign-in-options.js";
 export { signOut, type ZitadelSignOutOptions } from "./sign-out.js";
 export { requireHookContext } from "./hooks/guard.js";
 export {

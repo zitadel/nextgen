@@ -9,7 +9,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -49,20 +51,6 @@ func mustParseURL(t *testing.T, raw string) *url.URL {
 	return u
 }
 
-func TestNewJSONSchemaResolver(t *testing.T) {
-	t.Run("success", func(t *testing.T) {
-		cache := mustJSONSchemaCache(t, 128)
-		r := domain.NewJSONSchemaResolver(cache, 0, 0, nil, nil)
-		require.NotNil(t, r)
-	})
-
-	t.Run("nil cache panics", func(t *testing.T) {
-		assert.Panics(t, func() {
-			domain.NewJSONSchemaResolver(nil, 0, 0, nil, nil)
-		})
-	})
-}
-
 func TestJSONSchemaResolver_Resolve(t *testing.T) {
 	ctx := context.Background()
 	const (
@@ -93,6 +81,42 @@ func TestJSONSchemaResolver_Resolve(t *testing.T) {
 				require.NoError(t, err)
 				require.NotNil(t, got2)
 				assert.Same(t, got1, got2)
+			},
+		},
+		{
+			name: "large schemas have a small cache of their own",
+			run: func(t *testing.T, ctrl *gomock.Controller) {
+				const allowed = 16
+				reads := map[string]int{}
+				store := domainmock.NewMockJSONSchemaStore(ctrl)
+				store.EXPECT().GetJSONSchemaByID(gomock.Any(), projectID, gomock.Any()).
+					DoAndReturn(func(_ context.Context, _, schemaURL string) (*domain.JSONSchema, error) {
+						reads[schemaURL]++
+						if schemaURL == simpleURL {
+							return &domain.JSONSchema{Schema: []byte(simpleSchema)}, nil
+						}
+						return &domain.JSONSchema{
+							Schema: []byte(`{"$schema":"https://json-schema.org/draft/2020-12/schema","$comment":"` + strings.Repeat("x", 8<<10) + `"}`),
+						}, nil
+					}).AnyTimes()
+
+				resolver := newTestResolver(t, nil)
+				resolve := func(schemaURL string) {
+					_, err := resolver.Resolve(ctx, store, projectID, schemaURL, nil)
+					require.NoError(t, err)
+				}
+				large := func(i int) string { return fmt.Sprintf("https://example.test/large/%d.json", i) }
+				resolve(simpleURL)
+				for i := range allowed {
+					resolve(large(i))
+					resolve(large(i))
+				}
+				assert.Equal(t, 1, reads[large(0)])
+				resolve(large(allowed))
+				resolve(large(0))
+				assert.Equal(t, 2, reads[large(0)], "the oldest made room")
+				resolve(simpleURL)
+				assert.Equal(t, 1, reads[simpleURL])
 			},
 		},
 		{
@@ -633,6 +657,62 @@ func TestJSONSchemaResolver_EgressGuards(t *testing.T) {
 
 		_, err := resolver.Resolve(ctx, newStore(ctrl), projectID, srv.URL, nil)
 		require.ErrorIs(t, err, domain.ErrJSONSchemaFetchTooLarge())
+	})
+
+	t.Run("a schema that refers to too many documents yields fetch_too_large", func(t *testing.T) {
+		ctrl := gomock.NewController(t)
+		const allowed = 50
+		var requests atomic.Int64
+		// Every document refers to two others.
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			requests.Add(1)
+			n, _ := strconv.Atoi(strings.TrimPrefix(r.URL.Path, "/"))
+			serveJSON(fmt.Sprintf(`{"$schema":"https://json-schema.org/draft/2020-12/schema","allOf":[{"$ref":"http://%[1]s/%[2]d"},{"$ref":"http://%[1]s/%[3]d"}]}`, r.Host, 2*n, 2*n+1))(w, r)
+		}))
+		defer srv.Close()
+
+		resolver := newTestResolverWithDepth(t, 1000, newEgressClient(t, httputil.ClientConfig{}))
+		_, err := resolver.Resolve(ctx, newStore(ctrl), projectID, srv.URL+"/1", nil)
+		require.ErrorIs(t, err, domain.ErrJSONSchemaFetchTooLarge())
+		assert.ErrorContains(t, err, "at most 50 documents")
+		assert.LessOrEqual(t, requests.Load(), int64(allowed+1), "nothing is fetched after the limit")
+	})
+
+	t.Run("documents that are too large together yield fetch_too_large", func(t *testing.T) {
+		ctrl := gomock.NewController(t)
+		const size = 80 << 10
+		var requests atomic.Int64
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			requests.Add(1)
+			serveJSON(`{"$schema":"https://json-schema.org/draft/2020-12/schema","$comment":"`+strings.Repeat("x", size)+`"}`)(w, r)
+		}))
+		defer srv.Close()
+
+		resolver := newTestResolver(t, newEgressClient(t, httputil.ClientConfig{}))
+		root := func(refs int) []byte {
+			var allOf []string
+			for i := range refs {
+				allOf = append(allOf, fmt.Sprintf(`{"$ref":"%s/%d"}`, srv.URL, i))
+			}
+			return fmt.Appendf(nil, `{"$schema":"https://json-schema.org/draft/2020-12/schema","allOf":[%s]}`, strings.Join(allOf, ","))
+		}
+		_, err := resolver.Resolve(ctx, newStore(ctrl), projectID, "https://example.test/three.json", root(3))
+		require.NoError(t, err)
+		requests.Store(0)
+		_, err = resolver.Resolve(ctx, newStore(ctrl), projectID, "https://example.test/ten.json", root(10))
+		require.ErrorIs(t, err, domain.ErrJSONSchemaFetchTooLarge())
+		assert.EqualValues(t, 4, requests.Load(), "nothing is fetched after the limit")
+	})
+
+	t.Run("a stored schema that is too large is the server's fault", func(t *testing.T) {
+		store := domainmock.NewMockJSONSchemaStore(gomock.NewController(t))
+		store.EXPECT().GetJSONSchemaByID(gomock.Any(), projectID, "https://example.test/stored.json").Return(&domain.JSONSchema{
+			Schema: []byte(`{"$schema":"https://json-schema.org/draft/2020-12/schema","$comment":"` + strings.Repeat("x", 256<<10) + `"}`),
+		}, nil)
+
+		_, err := newTestResolver(t, nil).Resolve(ctx, store, projectID, "https://example.test/stored.json", nil)
+		require.ErrorIs(t, err, domain.ErrInternal(nil))
+		assert.ErrorContains(t, err, "too large")
 	})
 
 	t.Run("slow origin yields fetch_timeout", func(t *testing.T) {

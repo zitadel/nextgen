@@ -49,7 +49,7 @@ export default component$(() => {
     proxyPath: '/__nextgen',
   });
 
-  return <ZitadelLogin project={project} purpose="login" postSignInUrl="/" />;
+  return <ZitadelLogin project={project} postSignInUrl="/" />;
 });
 ```
 

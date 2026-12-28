@@ -285,6 +285,14 @@ type CreateSessionRes interface {
 	createSessionRes()
 }
 
+type CreateSignInRes interface {
+	createSignInRes()
+}
+
+type CreateSignUpRes interface {
+	createSignUpRes()
+}
+
 type CreateTeamMembershipRes interface {
 	createTeamMembershipRes()
 }
@@ -1271,4 +1279,8 @@ type VerifyAuthAttemptChallengeRes interface {
 
 type VerifyPlatformAuthAttemptChallengeRes interface {
 	verifyPlatformAuthAttemptChallengeRes()
+}
+
+type VerifySignInRes interface {
+	verifySignInRes()
 }

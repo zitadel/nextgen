@@ -18,6 +18,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/zitadel/nextgen/internal/api"
 	gen "github.com/zitadel/nextgen/internal/api/generated"
+	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/crypto"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/flowengine"
@@ -48,10 +49,12 @@ type fakeFlowSvc struct {
 	gotAdmit    service.AdmitAuthRequestInput
 	gotResolves []service.ResolveFlowRequest
 	// resolve, when set, answers Resolve.
-	resolve      func(service.ResolveFlowRequest) (*domain.FlowDefinition, error)
-	gotStartReq  service.StartFlowRequest
-	gotSubmitReq service.SubmitFlowRequest
-	gotGetReq    service.GetFlowStepRequest
+	resolve     func(service.ResolveFlowRequest) (*domain.FlowDefinition, error)
+	gotStartReq service.StartFlowRequest
+	// The session the request's events name while Start runs.
+	gotStartSession *string
+	gotSubmitReq    service.SubmitFlowRequest
+	gotGetReq       service.GetFlowStepRequest
 }
 
 func (f *fakeFlowSvc) Resolve(_ context.Context, req service.ResolveFlowRequest) (*domain.FlowDefinition, error) {
@@ -73,8 +76,11 @@ func (f *fakeFlowSvc) AdmitAuthRequest(_ context.Context, in service.AdmitAuthRe
 	return f.admitResult, f.admitErr
 }
 
-func (f *fakeFlowSvc) Start(_ context.Context, req service.StartFlowRequest) (flowengine.StepResult, error) {
+func (f *fakeFlowSvc) Start(ctx context.Context, req service.StartFlowRequest) (flowengine.StepResult, error) {
 	f.gotStartReq = req
+	if slot, ok := audit.ActorSlotFromContext(ctx); ok {
+		f.gotStartSession = slot.SessionID
+	}
 	return f.startResult, f.startErr
 }
 
@@ -503,7 +509,7 @@ func TestCreateFlow_HandsTheBrowsersSessionToTheRequest(t *testing.T) {
 					if tt.cookie != "" {
 						r.AddCookie(&http.Cookie{Name: "__Host-zitadel_session", Value: tt.cookie})
 					}
-					next.ServeHTTP(w, r)
+					next.ServeHTTP(w, r.WithContext(audit.WithActorSlot(r.Context())))
 				})
 			}
 			ts := newTestServer(t, withCookie)
@@ -525,6 +531,11 @@ func TestCreateFlow_HandsTheBrowsersSessionToTheRequest(t *testing.T) {
 
 			require.Equal(t, http.StatusCreated, resp.StatusCode, string(respBody))
 			assert.Equal(t, tt.wantSession, ts.fake.gotStartReq.BrowserSession)
+			if tt.wantSession == nil {
+				assert.Nil(t, ts.fake.gotStartSession)
+			} else if assert.NotNil(t, ts.fake.gotStartSession, "a denial of the session names it") {
+				assert.Equal(t, tt.wantSession.ID, *ts.fake.gotStartSession)
+			}
 			assert.Empty(t, resp.Header.Values("Set-Cookie"), "nothing is left to continue")
 			var fr gen.FlowResponse
 			require.NoError(t, json.Unmarshal(respBody, &fr))
@@ -1092,6 +1103,48 @@ func TestSubmitFlowStep_SSO_ProviderIDAloneDoesNotSelectTheBranch(t *testing.T) 
 	require.Equal(t, "google", *ts.fake.gotSubmitReq.SSOProviderID)
 	require.Nil(t, ts.fake.gotSubmitReq.SSOReturn)
 	require.Contains(t, string(body), "flow.invalid_action")
+}
+
+// Another action may carry a return_target: the engine uses it when the action
+// sends the user to the provider they last left for. It is held to the request
+// origin like the one of an sso submission, and the callback route is the one
+// of that provider. A flow that made no trip to a provider passes none on.
+func TestSubmitFlowStep_ReturnTargetOnAnotherAction(t *testing.T) {
+	const origin = "https://login.example.com"
+	tests := []struct {
+		name         string
+		provider     string
+		returnTarget string
+		wantReturn   *domain.FlowSSOReturn
+	}{
+		{
+			name:         "a flow that left for a provider",
+			provider:     "google",
+			returnTarget: origin + "/login?flow=flow_1",
+			wantReturn: &domain.FlowSSOReturn{
+				RedirectURI:  origin + "/__nextgen/idp/google/callback",
+				ReturnTarget: origin + "/login?flow=flow_1",
+			},
+		},
+		{name: "a flow that left for none", returnTarget: origin + "/login?flow=flow_1"},
+		{name: "a return_target on another origin is dropped", provider: "google", returnTarget: "https://evil.example.com/login"},
+		{name: "a return_target that does not parse is dropped", provider: "google", returnTarget: origin + "//evil.example.com/login"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ts := newTestServer(t)
+			state := &flowengine.State{ID: "flow_1", ProjectID: "proj_1", SessionID: "sess_1", IssuedAt: time.Now(), SSOProviderID: tt.provider}
+			ts.fake.submitResult = flowengine.StepResult{State: state, Step: &flowengine.Step{Name: "passkey"}}
+
+			resp, body := doRequestWithOrigin(t, http.MethodPost, ts.srv.URL+"/projects/proj_1/flows/flow_1/submit", map[string]any{
+				"action":        "passkey_register",
+				"return_target": tt.returnTarget,
+			}, ts.sealCookie(t, state), origin)
+			require.Equal(t, http.StatusOK, resp.StatusCode, string(body))
+			require.Equal(t, "passkey_register", ts.fake.gotSubmitReq.Action)
+			require.Equal(t, tt.wantReturn, ts.fake.gotSubmitReq.SSOReturn)
+		})
+	}
 }
 
 // A handed-off attempt cannot start another sign-in. Only a client that

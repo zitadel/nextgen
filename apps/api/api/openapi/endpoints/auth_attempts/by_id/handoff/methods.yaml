@@ -13,7 +13,7 @@ post:
     answers `409` with `att.not_completed`: verify one, then call again.
 
     The release the attempt was created under can hold an `authentication`
-    policy, for example with `mfa_enabled`. When the verified factors do not
+    policy, for example with `mfa_enforced`. When the verified factors do not
     meet that policy, the attempt stays `in_progress` and this call returns
     `409` with `att.unmet_authentication_requirements`: verify one of the
     methods in `required_factors`, such as a passkey after a password, then

@@ -306,7 +306,7 @@ func TestPolicies(t *testing.T) {
 		}
 		params := api.PublishPolicyParams{ProjectID: api.ProjectID(project.ID)}
 
-		authenticationConfig := api.AuthenticationConfig{MfaEnabled: api.NewOptBool(true)}
+		authenticationConfig := api.AuthenticationConfig{MfaEnforced: api.NewOptBool(true)}
 		resp, err := client.PublishPolicy(t.Context(), api.NewAuthenticationPolicyInputPublishPolicyRequest(api.AuthenticationPolicyInput{
 			Policy: api.AuthenticationPolicyNameAuthentication,
 			Config: authenticationConfig,
@@ -710,7 +710,7 @@ func TestEvaluatePolicy(t *testing.T) {
 			factor.VerifiedAt = time.Now()
 			resp, err := client.EvaluatePolicy(t.Context(), api.NewAuthenticationEvaluateRequestEvaluatePolicyRequest(api.AuthenticationEvaluateRequest{
 				Policy:    api.AuthenticationPolicyNameAuthentication,
-				Config:    api.AuthenticationConfig{MfaEnabled: api.NewOptBool(true)},
+				Config:    api.AuthenticationConfig{MfaEnforced: api.NewOptBool(true)},
 				Operation: api.AuthenticationEvaluateOperationAuthAttemptHandOff,
 				Facts:     api.NewOptAuthenticationEvaluateFacts(api.AuthenticationEvaluateFacts{CompletedFactors: []api.CompletedFactor{factor}}),
 			}), api.EvaluatePolicyParams{ProjectID: api.ProjectID(project.ID)})

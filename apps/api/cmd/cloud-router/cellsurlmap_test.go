@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/base64"
 	"encoding/json"
+	"flag"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -19,6 +20,8 @@ import (
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/httputil"
 )
+
+var update = flag.Bool("update", false, "rewrite deploy/cells/urlmap.json")
 
 // cellsDir is deploy/cells.
 func cellsDir() string {

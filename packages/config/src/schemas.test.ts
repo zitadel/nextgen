@@ -590,7 +590,7 @@ describe("policyConfigSchema", () => {
     // No host named admits none, and no list admits any.
     expect(parses({ policy: "client_admission", config: { document_hosts: [] } })).toBe(true);
     expect(parses({ policy: "client_admission", config: {} })).toBe(true);
-    expect(parses({ policy: "authentication", config: { mfa_enabled: true } })).toBe(true);
+    expect(parses({ policy: "authentication", config: { mfa_enforced: true } })).toBe(true);
     expect(
       parses({
         policy: "factor_enrollment",
@@ -611,7 +611,7 @@ describe("policyConfigSchema", () => {
     ],
     [
       "a challenge the server cannot issue",
-      { policy: "sign_up", config: { challenge: "turnstile" } },
+      { policy: "sign_up", config: { challenge: "recaptcha" } },
     ],
     ["an unknown policy", { policy: "auth_check", config: {} }],
     [

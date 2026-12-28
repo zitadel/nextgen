@@ -16,7 +16,7 @@ import (
 	api "go.zitadel.com/zitadel/v5/api"
 )
 
-// Under a release whose authentication policy sets mfa_enabled, a passkey
+// Under a release whose authentication policy sets mfa_enforced, a passkey
 // sign-in challenge asks for the user verification the user schema needs: a
 // schema without password requires it, any other schema prefers it.
 
@@ -162,7 +162,7 @@ func uvProject(t *testing.T) (*domain.Project, *domain.Team) {
 }
 
 // uvDeploy deploys a release of one user schema with authMethods, and, when
-// mfa is set, the authentication policy with mfa_enabled and the
+// mfa is set, the authentication policy with mfa_enforced and the
 // factor_enrollment policy it needs. It returns the schema revision the
 // release pins.
 func uvDeploy(t *testing.T, projectID, authMethods string, mfa bool, flows []service.BuildFlowDefinition) string {
@@ -183,7 +183,7 @@ func uvDeploy(t *testing.T, projectID, authMethods string, mfa bool, flows []ser
 	}
 	if mfa {
 		bundle.Policies = []service.BuildPolicy{
-			{Index: 0, Name: domain.PolicyAuthentication, Config: map[string]any{"mfa_enabled": true}},
+			{Index: 0, Name: domain.PolicyAuthentication, Config: map[string]any{"mfa_enforced": true}},
 			{Index: 1, Name: domain.PolicyFactorEnrollment, Config: map[string]any{"first_enrollment": "none"}},
 		}
 	}

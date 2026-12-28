@@ -253,6 +253,20 @@ type CreateSessionParams struct {
 	ProjectID ProjectID
 }
 
+// CreateSignInParams is parameters of createSignIn operation.
+type CreateSignInParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
+	// `zitadel project create` also prints as `project_id`.
+	ProjectID ProjectID
+}
+
+// CreateSignUpParams is parameters of createSignUp operation.
+type CreateSignUpParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
+	// `zitadel project create` also prints as `project_id`.
+	ProjectID ProjectID
+}
+
 // CreateTeamParams is parameters of createTeam operation.
 type CreateTeamParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
@@ -2069,10 +2083,9 @@ type SubmitFlowStepParams struct {
 	// response.
 	FlowID string
 	// Standard browser `Origin` header. When a step issues a passkey challenge, the server derives the
-	// WebAuthn relying-party ID and the allowed origin from this value. An sso submission is bound to it
-	// as well: `return_target` must be on this origin, and the callback route is built under it (see
-	// External sign-in above). Browsers send it automatically on the fetch POST; no client action is
-	// required.
+	// WebAuthn relying-party ID and the allowed origin from this value. A `return_target` is bound to it
+	// as well: it must be on this origin, and the callback route is built under it (see External sign-in
+	// above). Browsers send it automatically on the fetch POST; no client action is required.
 	Origin OptURI `json:",omitempty,omitzero"`
 }
 
@@ -2084,10 +2097,9 @@ type SubmitPlatformFlowStepParams struct {
 	// response.
 	FlowID string
 	// Standard browser `Origin` header. When a step issues a passkey challenge, the server derives the
-	// WebAuthn relying-party ID and the allowed origin from this value. An sso submission is bound to it
-	// as well: `return_target` must be on this origin, and the callback route is built under it (see
-	// External sign-in above). Browsers send it automatically on the fetch POST; no client action is
-	// required.
+	// WebAuthn relying-party ID and the allowed origin from this value. A `return_target` is bound to it
+	// as well: it must be on this origin, and the callback route is built under it (see External sign-in
+	// above). Browsers send it automatically on the fetch POST; no client action is required.
 	Origin OptURI `json:",omitempty,omitzero"`
 }
 
@@ -2181,4 +2193,13 @@ type VerifyPlatformAuthAttemptChallengeParams struct {
 	// window return the cached payload without creating a new resource. See details in the endpoint
 	// description.
 	IdempotencyKey OptString `json:",omitempty,omitzero"`
+}
+
+// VerifySignInParams is parameters of verifySignIn operation.
+type VerifySignInParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
+	// `zitadel project create` also prints as `project_id`.
+	ProjectID ProjectID
+	// The `attempt_id` that `createAuthAttempt` (`POST /auth_attempts`) returns.
+	AttemptID AttemptID
 }

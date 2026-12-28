@@ -92,9 +92,21 @@ configureZitadel({
 import { ZitadelLogin } from "@zitadel/sdk-remix/components";
 
 export function LoginPage() {
-  return () => <ZitadelLogin purpose="login" postSignInUrl="/profile" />;
+  return () => <ZitadelLogin postSignInUrl="/profile" />;
 }
 ```
+
+| Prop | Type | Default | Components | Description |
+| --- | --- | --- | --- | --- |
+| `purpose` | `ZitadelFlowPurpose` | `"login"` | Login | Older name of `flowPurpose`, still accepted. `flowPurpose` wins when both are set. |
+| `flowPurpose` | `ZitadelFlowPurpose` | unset | Login | Screen to open: `login`, `register`, `recovery`, `profiling`, `reauth` or `link_account`. Also read from the `flow_purpose` query parameter. |
+| `accountName` | `string` | unset | Login | Pre-fills the sign-in field, at most 254 characters and no control or bidirectional control characters. Never submitted or looked up. Also read from the `account_name` query parameter. |
+| `teamId` | `string` | unset | Login | Scopes the sign-in to one team, at most 128 characters and no control or bidirectional control characters. Also read from the `team_id` query parameter. |
+| `flowName` | `string` | unset | Login | Runs the flow definition with this `name`. Unset runs the project's default flow for the `purpose`. |
+
+`accountName`, `flowPurpose` and `teamId` win over their query parameters. A `purpose` that is set, `login` included, wins over the `flow_purpose` query parameter; when it is unset, the parameter decides.
+
+**Security:** the account name is visible in the URL, in logs and in browser history. It carries no secret and the server never trusts it, so pass an address and never a password or token.
 
 `ZitadelSession` renders the signed-in "signed in as" card with a sign-out button, and `ZitadelLogout` a sign-out control on its own. `ZitadelSignedIn` and `ZitadelSignedOut` show their content by session:
 
@@ -136,9 +148,11 @@ export function loader(context) {
 }
 ```
 
-A signed-out visitor is redirected with `303` to `loginPath` (default: the `loginPath` of the middleware, else `/login`), with the page they asked for in `next`, so the sign-in page can return them there. When the URL of the request is not the page, as in a server function that a client-side navigation calls, pass the page as `pageUrl`: only its path and query are used. When the app is served under a base path, pass it as `basePath`, so a sign-in page behind the guard is still found. A `redirectTo` must stay on the origin of the request, and a page that is its own `redirectTo` throws `E_ZITADEL_ENSURE_REDIRECT_LOOP`. Next.js adds the base path to a redirect itself, so its `loginPath` and `redirectTo` leave it out. When the session cannot be judged yet, it answers `503` and never redirects.
+A signed-out visitor is redirected with `303` to `loginPath` (default: the `loginPath` of the middleware, else `/login`), with the page they asked for in `next`, so the sign-in page can return them there. When the URL of the request is not the page, as in a server function that a client-side navigation calls, pass the page as `pageUrl`: only its path and query are used. When the app is served under a base path, pass it as `basePath`, so a sign-in page behind the guard is still found. A `redirectTo` must stay on the origin of the request, and a page that is its own `redirectTo` throws `E_ZITADEL_ENSURE_REDIRECT_LOOP`. Next.js adds the base path to a redirect itself, so its `loginPath` and `redirectTo` leave it out. `accountName`, `flowPurpose` and `teamId` pre-fill the sign-in page or scope it to a team; they go to the login page the way `signIn()` sends them, and the README has the rules. When the session cannot be judged yet, it answers `503` and never redirects.
 
-`ensureUnauthenticated(context, { redirectTo })` is the mirror for a sign-in page. A signed-in visitor goes to `redirectTo` (default `/`). A visitor with a sign-in pending, an `auth_request` or `flow` in the URL, stays on the page, and so does a signed-out visitor or one whose session cannot be judged.
+The redirect of a `protectedRoutes` page takes the same three options from `signInOptions` in the middleware options.
+
+`ensureUnauthenticated(context, { redirectTo })` is the mirror for a sign-in page. A signed-in visitor goes to `redirectTo` (default `/`). A visitor with a sign-in pending, an `auth_request`, `flow`, or a `flow_purpose` of `profiling`, `reauth` or `link_account` in the URL, stays on the page, and so does a signed-out visitor or one whose session cannot be judged.
 
 ## Read the session
 
@@ -154,6 +168,8 @@ if (!auth.isAuthenticated) {
 ```
 
 In the browser, `sessionStore`, `userStore`, `signIn` and `signOut` come from `@zitadel/sdk-remix/components`. The stores are shared by the whole page. Inside a component, the [hooks](/docs/sdks/remix/hooks) read the same state, and each takes the component handle as its first argument.
+
+`signIn({ redirectTo, loginPath, accountName, flowPurpose, teamId })` also puts `accountName`, `flowPurpose` and `teamId` on the login URL as the `account_name`, `flow_purpose` and `team_id` query parameters, next to `next`. Omitted options add nothing. An invalid `flowPurpose`, `accountName` or `teamId` is refused with the error code `E_ZITADEL_NAVIGATION_REFUSED`, and nothing is navigated; the message never holds the account name. For example, `signIn({ accountName: "ada@example.com", flowPurpose: "register" })` goes to `/login?account_name=ada%40example.com&flow_purpose=register`.
 
 Pass only the fields a component needs from `getAuth()` to the browser. The result carries the session token, and everything passed to the browser is part of the page.
 

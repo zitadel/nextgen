@@ -63,7 +63,7 @@ properties:
       `passkey` or `sso` factor, which a step-up attempt can take over from its session.
       It is empty before that, after an `identifier` too, so it does not show which
       methods a user has. It is empty for an attempt that is not `in_progress`, and under
-      a release with no `authentication` policy or with `mfa_enabled: false`.
+      a release with no `authentication` policy or with `mfa_enforced: false`.
 
       Any one of the listed methods completes the attempt. `passkey` is listed after a
       passkey verified without user verification too: the next passkey challenge asks

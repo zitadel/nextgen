@@ -50,7 +50,7 @@ const project = configureZitadel({
 });
 
 export function LoginPage() {
-  return <ZitadelLogin project={project} purpose="login" postSignInUrl="/" />;
+  return <ZitadelLogin project={project} postSignInUrl="/" />;
 }
 
 export function ProfilePage() {

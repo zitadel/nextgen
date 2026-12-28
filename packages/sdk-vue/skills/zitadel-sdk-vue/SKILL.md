@@ -63,7 +63,7 @@ import { ZitadelLogin } from '@zitadel/sdk-vue';
 </script>
 
 <template>
-  <ZitadelLogin purpose="login" postSignInUrl="/" />
+  <ZitadelLogin postSignInUrl="/" />
 </template>
 ```
 

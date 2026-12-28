@@ -285,7 +285,7 @@ func TestMyPasskeys(t *testing.T) {
 		assert.Equal(t, []string{only}, remaining(t, client))
 	})
 
-	t.Run("mfa_enabled changes nothing", func(t *testing.T) {
+	t.Run("mfa_enforced changes nothing", func(t *testing.T) {
 		t.Parallel()
 		enforced, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
 		require.NoError(t, err)
@@ -299,7 +299,7 @@ func TestMyPasskeys(t *testing.T) {
 			ID:         userID,
 			Attributes: domain.CreateAttributes{*email},
 		}))
-		publishMFAEnabled(t, enforced)
+		publishMFAEnforced(t, enforced)
 		deployPrimary(t, enforced.ID)
 		var ids []string
 		var credentials [][]byte
@@ -812,11 +812,11 @@ func TestDeleteUserPasskey(t *testing.T) {
 		assert.Equal(t, api.ErrorCode(domain.ErrUserPasskeyNotFound().Code), api.ErrorCode(resp.(*api.DeleteUserPasskeyNotFound).Type))
 	})
 
-	t.Run("mfa_enabled changes nothing", func(t *testing.T) {
+	t.Run("mfa_enforced changes nothing", func(t *testing.T) {
 		t.Parallel()
 		project := newProject(t)
 		f := arrange(t, project)
-		publishMFAEnabled(t, project)
+		publishMFAEnforced(t, project)
 		deployPrimary(t, project.ID)
 		client := operatorOf(t, project)
 

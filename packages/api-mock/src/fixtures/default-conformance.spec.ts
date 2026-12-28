@@ -23,6 +23,8 @@
 import defaultLogin from "@zitadel/config/defaults/default-login.json";
 import { describe, expect, it } from "vitest";
 
+import { SERVED_PURPOSES } from "../handlers.js";
+
 import {
   identifierStep,
   passwordStep,
@@ -96,5 +98,11 @@ describe("fixture action surface vs default-login.json", () => {
         ).not.toContain(extra);
       }
     }
+  });
+});
+
+describe("the purposes the mock serves", () => {
+  it("are the purposes of the default flow", () => {
+    expect([...SERVED_PURPOSES].sort()).toEqual(Object.keys(defaultLogin.purposes).sort());
   });
 });
