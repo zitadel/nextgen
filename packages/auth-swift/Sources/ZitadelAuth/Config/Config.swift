@@ -109,7 +109,9 @@ public struct ZitadelAuthConfig: Sendable {
         guard parseLocalPath(loginPath) != nil else { throw ZitadelAuthError.config("loginPath") }
         try signIn.check()
         guard proxyTimeout > 0 else { throw ZitadelAuthError.config("proxyTimeout") }
-        if let redirectURL, !isSecureURL(redirectURL) { throw ZitadelAuthError.config("redirectUrl") }
+        if let redirectURL, !isSecureURL(redirectURL) || redirectURL.contains("#") {
+            throw ZitadelAuthError.config("redirectUrl")
+        }
         // The hosted mode keeps no session of its own, so it needs no secret.
         if !isHosted, redirectURL != nil || secrets != nil || lifetime != nil {
             guard redirectURL != nil else { throw ZitadelAuthError.config("redirectUrl") }
