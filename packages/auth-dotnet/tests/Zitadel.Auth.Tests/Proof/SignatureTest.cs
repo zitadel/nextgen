@@ -2,11 +2,146 @@ using System.Numerics;
 using System.Security.Cryptography;
 using System.Text;
 using static Zitadel.Auth.Tests.Support;
+using System.Text.Json.Nodes;
 
 namespace Zitadel.Auth.Tests;
 
 public class SignatureTest
 {
+    private static JsonObject HttpSignatureData => JsonNode.Parse("""
+    {
+      "cases": [
+        {
+          "name": "get",
+          "method": "GET",
+          "url": "https://shop.example.com/orders?page=2",
+          "headers": {
+            "Signature": "sig1=:QvUL3oseRBLBrYYnqAwD2APbCQGMpZp90XRZYOejBMfitrsuGhl7pgrqpa5keYHUqffkiFYRR9ed5BwnvlfXrg==:",
+            "Signature-Input": "sig1=(\"@method\" \"@authority\" \"@path\" \"@query\");created=1800000000;keyid=\"ec-1\";alg=\"ecdsa-p256-sha256\";tag=\"agent\""
+          },
+          "valid": true
+        },
+        {
+          "name": "post with body",
+          "method": "POST",
+          "url": "https://shop.example.com/orders",
+          "headers": {
+            "Content-Digest": "sha-256=:AVq9f1zFei3ZS3WQ8ErYCEJzkF7jPsXOvq5iJ2qX+GI=:",
+            "Signature": "sig1=:QlCCO4sLh37U2ejEXHejgH7b/FjqRj+uesJlUd06znblhryM6LAsSi0dmec3du07XA/Go0E/EcUIt1vdXxFruw==:",
+            "Signature-Input": "sig1=(\"@method\" \"@authority\" \"@path\" \"@query\" \"content-digest\");created=1800000000;keyid=\"ec-1\";alg=\"ecdsa-p256-sha256\";tag=\"agent\""
+          },
+          "body": "{\"a\":1}",
+          "valid": true
+        },
+        {
+          "name": "other method",
+          "method": "DELETE",
+          "url": "https://shop.example.com/orders?page=2",
+          "headers": {
+            "Signature": "sig1=:QvUL3oseRBLBrYYnqAwD2APbCQGMpZp90XRZYOejBMfitrsuGhl7pgrqpa5keYHUqffkiFYRR9ed5BwnvlfXrg==:",
+            "Signature-Input": "sig1=(\"@method\" \"@authority\" \"@path\" \"@query\");created=1800000000;keyid=\"ec-1\";alg=\"ecdsa-p256-sha256\";tag=\"agent\""
+          },
+          "valid": false
+        },
+        {
+          "name": "other host",
+          "method": "GET",
+          "url": "https://evil.example.com/orders?page=2",
+          "headers": {
+            "Signature": "sig1=:QvUL3oseRBLBrYYnqAwD2APbCQGMpZp90XRZYOejBMfitrsuGhl7pgrqpa5keYHUqffkiFYRR9ed5BwnvlfXrg==:",
+            "Signature-Input": "sig1=(\"@method\" \"@authority\" \"@path\" \"@query\");created=1800000000;keyid=\"ec-1\";alg=\"ecdsa-p256-sha256\";tag=\"agent\""
+          },
+          "valid": false
+        },
+        {
+          "name": "other query",
+          "method": "GET",
+          "url": "https://shop.example.com/orders?page=3",
+          "headers": {
+            "Signature": "sig1=:QvUL3oseRBLBrYYnqAwD2APbCQGMpZp90XRZYOejBMfitrsuGhl7pgrqpa5keYHUqffkiFYRR9ed5BwnvlfXrg==:",
+            "Signature-Input": "sig1=(\"@method\" \"@authority\" \"@path\" \"@query\");created=1800000000;keyid=\"ec-1\";alg=\"ecdsa-p256-sha256\";tag=\"agent\""
+          },
+          "valid": false
+        },
+        {
+          "name": "changed body",
+          "method": "POST",
+          "url": "https://shop.example.com/orders",
+          "headers": {
+            "Content-Digest": "sha-256=:AVq9f1zFei3ZS3WQ8ErYCEJzkF7jPsXOvq5iJ2qX+GI=:",
+            "Signature": "sig1=:QlCCO4sLh37U2ejEXHejgH7b/FjqRj+uesJlUd06znblhryM6LAsSi0dmec3du07XA/Go0E/EcUIt1vdXxFruw==:",
+            "Signature-Input": "sig1=(\"@method\" \"@authority\" \"@path\" \"@query\" \"content-digest\");created=1800000000;keyid=\"ec-1\";alg=\"ecdsa-p256-sha256\";tag=\"agent\""
+          },
+          "body": "{\"a\":2}",
+          "valid": false
+        },
+        {
+          "name": "no signature",
+          "method": "GET",
+          "url": "https://shop.example.com/orders?page=2",
+          "headers": {
+            "Signature-Input": "sig1=(\"@method\" \"@authority\" \"@path\" \"@query\");created=1800000000;keyid=\"ec-1\";alg=\"ecdsa-p256-sha256\";tag=\"agent\""
+          },
+          "valid": false
+        },
+        {
+          "name": "expires later",
+          "method": "GET",
+          "url": "https://shop.example.com/orders?page=2",
+          "headers": {
+            "Signature": "sig1=:NIuier8NMAEIcB5g7lS0ybHpMP/p5mmURFTn3nbAcPhoBadAK9SURd8np1nyNJGCaywdRBc5asJDP44BlX8oZw==:",
+            "Signature-Input": "sig1=(\"@method\" \"@authority\" \"@path\" \"@query\");created=1800000000;expires=1800000030;keyid=\"ec-2\";alg=\"ecdsa-p256-sha256\";tag=\"agent\""
+          },
+          "valid": true
+        },
+        {
+          "name": "expired by its own parameter",
+          "method": "GET",
+          "url": "https://shop.example.com/orders?page=2",
+          "headers": {
+            "Signature": "sig1=:PuN6Qqhx9SY2z1F6HXxvhSOn99zH/MdtSN1dXRB3bIok+Xb7PLz89mS8Yu2fJKF4FNinowYS38IbjKrIcfTbkA==:",
+            "Signature-Input": "sig1=(\"@method\" \"@authority\" \"@path\" \"@query\");created=1800000000;expires=1799999970;keyid=\"ec-2\";alg=\"ecdsa-p256-sha256\";tag=\"agent\""
+          },
+          "valid": false
+        },
+        {
+          "name": "expires that is not a number",
+          "method": "GET",
+          "url": "https://shop.example.com/orders?page=2",
+          "headers": {
+            "Signature": "sig1=:shWqhSc0ukRtJShx7Tm5CKz7cBsGLvXrNcSvwW+/NkfscMj8rOw5d5aZJvOyenNiC66DuHXzjZoA9wruET/SmQ==:",
+            "Signature-Input": "sig1=(\"@method\" \"@authority\" \"@path\" \"@query\");created=1800000000;expires=soon;keyid=\"ec-2\";alg=\"ecdsa-p256-sha256\";tag=\"agent\""
+          },
+          "valid": false
+        }
+      ],
+      "jwks": {
+        "keys": [
+          {
+            "use": "sig",
+            "kty": "EC",
+            "kid": "ec-1",
+            "crv": "P-256",
+            "alg": "ES256",
+            "x": "DB39wf8werXn6Yahl3T5FmjUe6EJwF3y628cx3TqfOM",
+            "y": "sSIig7XdNunVc1l-ok3zhfTzWg5gr-Uvl4qnP-PBOzM"
+          },
+          {
+            "use": "sig",
+            "kty": "EC",
+            "x": "8rHJfdSBB109vCgKUOzhMbeH2cc-SOSbe7bYav5sado",
+            "y": "5fcybzsB2qexlD8cnNO1en6lgMYWhXswgwun5dPOwBo",
+            "crv": "P-256",
+            "kid": "ec-2",
+            "alg": "ES256"
+          }
+        ]
+      },
+      "maxAgeSeconds": 60,
+      "now": 1800000000
+    }
+    """)!.AsObject();
+
     private const long Start = 1_767_225_600;
     private const string Orders = "https://api.example.com/orders?a=1";
 
@@ -21,7 +156,7 @@ public class SignatureTest
         {
             Content = content ?? (body is null ? null : new ByteArrayContent(Encoding.UTF8.GetBytes(body))),
         };
-        await new ZitadelHttpSignatureSender(Signer, clock: Vectors.Clock(Start)).ProveAsync(request, ZitadelAccessToken.From("access"), null);
+        await new ZitadelHttpSignatureSender(Signer, clock: Support.Clock(Start)).ProveAsync(request, ZitadelAccessToken.From("access"), null);
         return request;
     }
 
@@ -44,7 +179,7 @@ public class SignatureTest
 
     private static ZitadelHttpSignatureChecker Checker(IZitadelClock? clock = null, ZitadelReplayGuard? replay = null,
         bool replayProtection = true) =>
-        new([Signer.PublicKey()], clock ?? Vectors.Clock(Start), replay: replay, replayProtection: replayProtection);
+        new([Signer.PublicKey()], clock ?? Support.Clock(Start), replay: replay, replayProtection: replayProtection);
 
     private static Task CheckAsync(ZitadelHttpSignatureChecker checker, HttpRequestMessage request) => checker.CheckAsync(request, Claims());
 
@@ -75,7 +210,7 @@ public class SignatureTest
         [Fact]
         public async Task RemembersASignatureUntilAfterTheEndOfItsWindow()
         {
-            var clock = Vectors.Clock(Start - 60);
+            var clock = Support.Clock(Start - 60);
             var checker = Checker(clock);
             var request = await ProveAsync();
             await CheckAsync(checker, request);
@@ -214,7 +349,7 @@ public class SignatureTest
 
         [Fact]
         public async Task RefusesAnOldSignature() =>
-            await RefusedAsync("proof_invalid", Checker(Vectors.Clock(Start + 100)), await ProveAsync());
+            await RefusedAsync("proof_invalid", Checker(Support.Clock(Start + 100)), await ProveAsync());
 
         [Fact]
         public async Task RefusesASignatureThatWasUsedBefore()
@@ -310,16 +445,16 @@ public class SignatureTest
 
     public class SignatureVectors
     {
-        public static TheoryData<int, string> Cases => Vectors.Rows("http_signature", "cases");
+        public static TheoryData<int, string> Cases => Support.Rows(HttpSignatureData["cases"]!.AsArray());
 
         [Theory, MemberData(nameof(Cases))]
         public async Task RunsTheCase(int index, string name)
         {
-            var file = Vectors.Load("http_signature");
+            var file = HttpSignatureData;
             var one = file["cases"]![index]!;
             var keys = file["jwks"]!["keys"]!.AsArray().Select(k => new ZitadelPublicKey(k!.DeepClone().AsObject(), k["alg"].Text(),
                 ZitadelKeyId.From(k["kid"].Text()))).ToList();
-            var clock = Vectors.Clock(file["now"]!.GetValue<long>());
+            var clock = Support.Clock(file["now"]!.GetValue<long>());
             var checker = new ZitadelHttpSignatureChecker(keys, clock, TimeSpan.FromSeconds(file["maxAgeSeconds"]!.GetValue<int>()));
             var request = new HttpRequestMessage(new HttpMethod(one["method"].Text()), one["url"].Text());
             if (one["body"]?.GetValue<string>() is { Length: > 0 } body) request.Content = new ByteArrayContent(System.Text.Encoding.UTF8.GetBytes(body));
@@ -339,7 +474,6 @@ public class SignatureTest
                 var again = new ZitadelHttpSignatureChecker(keys, clock, TimeSpan.FromSeconds(file["maxAgeSeconds"]!.GetValue<int>()));
                 await again.CheckAsync(request, new ZitadelClaims(new System.Text.Json.Nodes.JsonObject().Element()), TestContext.Current.CancellationToken);
             }
-            Ran.Case("http_signature", "cases", index);
         }
     }
 }
