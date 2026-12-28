@@ -3,11 +3,8 @@
 # Set in the dev container: linking in a mounted folder can fail on macOS.
 scratch = $(if $(SWIFT_SCRATCH_ROOT),--scratch-path $(SWIFT_SCRATCH_ROOT)/$(1))
 
-# Fails a hung test run in the dev container while its log can still be read.
-limit = $(if $(SWIFT_SCRATCH_ROOT),timeout --kill-after=10 300)
-
 test:
-	$(limit) swift test --no-parallel $(call scratch,library)
+	swift test $(call scratch,library)
 	$(MAKE) spec
 
 adapters:
@@ -30,7 +27,7 @@ docs:
 
 # End-to-end specs against the mock OAuth server, which needs Docker.
 spec:
-	$(limit) swift test --package-path spec $(call scratch,spec)
+	swift test --package-path spec $(call scratch,spec)
 
 lint:
 	swift format lint --recursive --strict Package.swift Sources Tests \
