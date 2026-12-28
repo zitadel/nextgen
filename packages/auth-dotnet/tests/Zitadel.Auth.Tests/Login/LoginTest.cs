@@ -110,6 +110,11 @@ public class LoginTest
         nonce.Issuer.Nonce = "other";
         await CodeAsync("token_invalid", () => nonce.Auth.Login.FinishAsync(three.Answer()));
 
+        var foreign = new World();
+        var theirs = await foreign.BeginAsync();
+        foreign.Issuer.Claims["azp"] = "other";
+        await CodeAsync("token_invalid", () => foreign.Auth.Login.FinishAsync(theirs.Answer()));
+
         var team = new World();
         var four = await team.BeginAsync(new() { Team = ZitadelTeamId.From("t1") });
         await CodeAsync("login_refused", () => team.Auth.Login.FinishAsync(four.Answer()));
@@ -156,11 +161,23 @@ public class LoginTest
         public ValueTask<ZitadelAuthorizeAnswer> AcceptAsync(ZitadelAuthorizeAnswer answer, CancellationToken cancellationToken = default) => new(answer);
     }
 
+    private sealed class Adds(string name) : IZitadelAuthorizeStep
+    {
+        public ValueTask<ZitadelAuthorizeRequest> PrepareAsync(ZitadelAuthorizeRequest request, CancellationToken cancellationToken = default) =>
+            new(request with { Params = [.. request.Params, new(name, "mine")] });
+        public ValueTask<ZitadelAuthorizeAnswer> AcceptAsync(ZitadelAuthorizeAnswer answer, CancellationToken cancellationToken = default) => new(answer);
+    }
+
     [Fact]
     public async Task OwnStepCannotReplaceSecurityValues()
     {
         var world = new World(o => o with { AuthorizeSteps = [new Mine()] });
         await CodeAsync("config_invalid", () => world.Auth.Login.StartAsync());
+        foreach (var name in new[] { "scope", "request" })
+        {
+            var added = new World(o => o with { AuthorizeSteps = [new Adds(name)] });
+            await CodeAsync("config_invalid", () => added.Auth.Login.StartAsync());
+        }
     }
 
     [Fact]
