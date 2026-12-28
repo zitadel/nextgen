@@ -57,12 +57,14 @@ private struct OwnStore: ZitadelTokenStore {
     var config = try issuer.config()
     config.secrets = nil
     config.redirectURL = nil
+    let redirect = "https://app.example.com/callback"
     let auth = try ZitadelAuth(config, options: ZitadelAuthOptions(services: issuer.services))
     do {
-        _ = try ZitadelMcpClient(auth, ZitadelMcpClientOptions(store: OwnStore()))
+        _ = try ZitadelMcpClient(auth, ZitadelMcpClientOptions(store: OwnStore(), redirectURL: redirect))
         Issue.record("accepted")
     } catch let error as ZitadelAuthError {
         #expect(error.field == "secrets")
     }
-    _ = try ZitadelMcpClient(auth, ZitadelMcpClientOptions(store: ZitadelMemoryTokenStore()))
+    _ = try ZitadelMcpClient(
+        auth, ZitadelMcpClientOptions(store: ZitadelMemoryTokenStore(), redirectURL: redirect))
 }

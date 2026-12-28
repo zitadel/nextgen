@@ -39,6 +39,8 @@ private func hummingbirdResponse(_ response: ZitadelHttpResponse) -> Response {
 }
 
 /// Serves the login, logout and proxy routes of ZITADEL, and passes other requests on.
+///
+/// The proxy tells ZITADEL the peer address only when the context is a `RemoteAddressRequestContext`.
 public struct ZitadelHummingbirdMiddleware<Context: RequestContext>: RouterMiddleware {
     private let auth: ZitadelAuth
     private let bodyLimit: Int

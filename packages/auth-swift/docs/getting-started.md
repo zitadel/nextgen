@@ -37,3 +37,5 @@ When one of the four web login variables is set, all of them are needed. A varia
 | Official MCP Swift SDK 1.0 | `mcp-adapter/` | `ZitadelMcpSDKHandler` (server), `ZitadelMcpTransport` (client), `ZitadelPinnedHttpClient` | Compiled only |
 
 "Tested" means that a test of this repository runs the framework. "Compiled only" means that the adapter is built but no test runs it. Every other server works through `ZitadelHttpRequest` and `ZitadelHttpResponse`.
+
+The proxy of the hosted login tells ZITADEL the peer address with Hummingbird only when the context is a `RemoteAddressRequestContext`.

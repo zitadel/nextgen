@@ -69,4 +69,9 @@ import ZitadelAuthTestKit
     let good = try await issuer.logoutToken(sessionId: "server-session-1")
     #expect(await send(good) == 200)
     #expect(await send(good) == 400)
+    let untyped = ZitadelJSONObject([
+        ("sid", "server-session-2"), ("jti", "two"), ("auth_time", .null),
+        ("events", .object(ZitadelJSONObject([(event, .object(ZitadelJSONObject()))]))),
+    ])
+    #expect(await send(try await issuer.token(untyped, type: "")) == 200)
 }

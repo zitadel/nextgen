@@ -40,6 +40,7 @@ private func proxy() throws -> ZitadelHostedProxy {
             projectId: try ZitadelProjectId("p"), projectSecret: try ZitadelSecret(zitadelTestSecret), http: seen),
         server: "https://issuer.example.com")
     _ = await proxy.fetch(
-        ZitadelHttpRequest(url: "https://app.example.com/__zitadel/x", peerAddress: "203.0.113.7"))
+        ZitadelHttpRequest(
+            url: "https://app.example.com\(ZitadelHostedProxy.path)/sessions/me", peerAddress: "203.0.113.7"))
     #expect(seen.calls.first?.headers["x-forwarded-for"] == "203.0.113.7")
 }

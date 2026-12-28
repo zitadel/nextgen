@@ -22,6 +22,7 @@ import ZitadelAuthTestKit
         ZitadelHttpRequest(url: "https://app.example.com/", headers: headers))
     #expect(opened.session != nil)
     #expect(opened.cookies.isEmpty)
+    #expect(throws: ZitadelAuthError.self) { try opened.session?.accessToken() }
 }
 
 @Test func PrincipalAndContext() throws {
