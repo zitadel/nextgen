@@ -126,7 +126,11 @@ public sealed record ZitadelPolicy
             meta[AccessKey] = access;
         }
         var questions = policy.Coaz ?? [];
-        foreach (var question in questions) ZitadelCoaz.Check(question.ToJson());
+        foreach (var question in questions)
+        {
+            if (question.Action is null || question.Resource is null) throw ZitadelAuthException.Config("coaz");
+            ZitadelCoaz.Check(question.ToJson());
+        }
         JsonObject Caller() => new() { ["type"] = "identity", ["id"] = "$token.sub" };
         if (questions.Count == 1)
         {
