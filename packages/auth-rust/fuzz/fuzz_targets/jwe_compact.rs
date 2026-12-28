@@ -1,13 +1,20 @@
 #![no_main]
 use std::sync::LazyLock;
 
+use p256::pkcs8::{EncodePrivateKey as _, LineEnding};
 use zitadel_auth::jose::{ZitadelDecrypter as _, ZitadelPemDecrypter};
 
-// The key of the test vectors. It protects nothing.
-static KEY: LazyLock<ZitadelPemDecrypter> =
-    LazyLock::new(|| ZitadelPemDecrypter::from_pem(EC_PRIVATE_KEY_PEM).expect("a key"));
-
-const EC_PRIVATE_KEY_PEM: &str = "-----BEGIN PRIVATE KEY-----\nMIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgY4zq4VEmWxS40SUV\ns4bwqu/MtxjflMDDcQkCGqFe0OChRANCAAT8R6r+7EQA8mpYDrXxKteQU62Wo5ZD\nfAnaJHexKVcwFK0VRDXti/s3aRfpBU3HO/wK6M9Qw0vGSWtIxsyNAp0a\n-----END PRIVATE KEY-----\n";
+static KEY: LazyLock<ZitadelPemDecrypter> = LazyLock::new(|| {
+    let key = loop {
+        let mut bytes = [0_u8; 32];
+        getrandom::fill(&mut bytes).expect("the system random source works");
+        if let Ok(key) = p256::SecretKey::from_slice(&bytes) {
+            break key;
+        }
+    };
+    let pem = key.to_pkcs8_pem(LineEnding::LF).expect("a key encodes");
+    ZitadelPemDecrypter::from_pem(&pem).expect("a key")
+});
 
 libfuzzer_sys::fuzz_target!(|data: &[u8]| {
     let runtime = tokio::runtime::Builder::new_current_thread()

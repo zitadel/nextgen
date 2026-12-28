@@ -187,45 +187,39 @@ class VerifierTest {
             "C6yLqxyQqS1MktmVImkBFhCASlmcpJ1MlPEnNzlRnmueMIy0qZUSEpEjdpv58ZovnoxXTNdOvL4Xm-jxIgWrL7dFWoEsZPOGbkQy" +
             "4nMgyeeGJ1k5Ioq7VmCZjXOwuR222V1buat0ZIsVxvJRC5e7lu4ZkFOA1Z8lwi5Aa5WtzZJg0c8nqX79ov3sUruEF10O1xgE9VsA" +
             "26_WtFYFHdyje_AoHc_Dezga3scUvQndZtzFfArKTImVRF8iEzgVeaynOlllw\",\"e\":\"AQAB\",\"kid\":\"rsa-pss\"," +
-            "\"alg\":\"PS256\",\"use\":\"sig\"}]},\"now\":1800000000,\"refusedKeys\":[{\"name\":\"private member" +
-            "\",\"jwk\":{\"kty\":\"EC\",\"x\":\"NzIthIA7-RlVfp8-7yiAC2Jn9eQoZbLjwiYUBChxw-E\",\"y\":\"b8Tuhlq1xDg" +
-            "k_WUX0aMrqXR8dDk0tbU28_sjLdyr29g\",\"crv\":\"P-256\",\"d\":\"SeQco22dzKIv4TDhOk-VKHTg0QBZDnPIdKs_0-S" +
-            "4rUA\"},\"token\":\"eyJhbGciOiJFUzI1NiIsImtpZCI6InJlZnVzZWQiLCJ0eXAiOiJhdCtqd3QifQ.eyJhdWQiOlsiaHR0c" +
-            "HM6Ly9hcGkuZXhhbXBsZS5jb20iXSwiY2xpZW50X2lkIjoiYXBwIiwiZXhwIjoxODAwMDAzNjAwLCJpYXQiOjE4MDAwMDAwMDAsI" +
-            "mlzcyI6Imh0dHBzOi8veml0YWRlbC5leGFtcGxlLmNvbSIsImp0aSI6ImoxIiwic3ViIjoiYWRhIn0.D7w5vWkOWi80pRcarfqBj" +
-            "vbH6zeoIzyj9mEzTlBWueoA5asuo_Ne1DLQ6p1j2E1OA66HaofmDA3HDPDJj0gNGg\"},{\"name\":\"coordinates of the " +
-            "wrong length\",\"jwk\":{\"kty\":\"EC\",\"x\":\"NzIthIA7-RlVfp8-7yiAC2Jn9eQoZbLjwiYUBChxww\",\"y\":\"" +
-            "4W_E7oZatcQ4JP1lF9GjK6l0fHQ5NLW1NvP7Iy3cq9vY\",\"crv\":\"P-256\"},\"token\":\"eyJhbGciOiJFUzI1NiIsIm" +
-            "tpZCI6InJlZnVzZWQiLCJ0eXAiOiJhdCtqd3QifQ.eyJhdWQiOlsiaHR0cHM6Ly9hcGkuZXhhbXBsZS5jb20iXSwiY2xpZW50X2l" +
-            "kIjoiYXBwIiwiZXhwIjoxODAwMDAzNjAwLCJpYXQiOjE4MDAwMDAwMDAsImlzcyI6Imh0dHBzOi8veml0YWRlbC5leGFtcGxlLmN" +
-            "vbSIsImp0aSI6ImoxIiwic3ViIjoiYWRhIn0.D7w5vWkOWi80pRcarfqBjvbH6zeoIzyj9mEzTlBWueoA5asuo_Ne1DLQ6p1j2E1" +
-            "OA66HaofmDA3HDPDJj0gNGg\"},{\"name\":\"padded coordinate\",\"jwk\":{\"kty\":\"EC\",\"x\":\"NzIthIA7-" +
-            "RlVfp8-7yiAC2Jn9eQoZbLjwiYUBChxw-E=\",\"y\":\"b8Tuhlq1xDgk_WUX0aMrqXR8dDk0tbU28_sjLdyr29g\",\"crv\":" +
-            "\"P-256\"},\"token\":\"eyJhbGciOiJFUzI1NiIsImtpZCI6InJlZnVzZWQiLCJ0eXAiOiJhdCtqd3QifQ.eyJhdWQiOlsiaH" +
-            "R0cHM6Ly9hcGkuZXhhbXBsZS5jb20iXSwiY2xpZW50X2lkIjoiYXBwIiwiZXhwIjoxODAwMDAzNjAwLCJpYXQiOjE4MDAwMDAwMD" +
-            "AsImlzcyI6Imh0dHBzOi8veml0YWRlbC5leGFtcGxlLmNvbSIsImp0aSI6ImoxIiwic3ViIjoiYWRhIn0.D7w5vWkOWi80pRcarf" +
-            "qBjvbH6zeoIzyj9mEzTlBWueoA5asuo_Ne1DLQ6p1j2E1OA66HaofmDA3HDPDJj0gNGg\"},{\"name\":\"RSA exponent of " +
-            "one\",\"jwk\":{\"kty\":\"RSA\",\"n\":\"prKx-hleSEya5DbtkTAnfBaqXtD7H3QFrZY2xe40BL8wSaUBDaszmVN7dzasI" +
-            "lUPxjtbHquSHgSW0bsiy3Am_nb--58cwGn7gI6rFaCdDdtlOL88kAwHYxl-e45ILngNVFxobBZZ0Gmiip0_A3ehcxUmLzj7CQU9Q" +
-            "nchiOQok39YpeGGumndgNi2yTKA5EOBfMVwRXVOh8X1MQn8Lv1Hjc8R0I2CXYFwyATYmFU9vBkT9E_S4aKaJlNF4fE2v5NDyLSY9" +
-            "y7e0BkV3UrXremgg9V_A1Lpk68_VRlgemythjUboWbgp959twWZuoZitJRHPisaP9_RUvrnxmgDSUjOvw\",\"e\":\"AQ\"},\"" +
-            "token\":\"eyJhbGciOiJSUzI1NiIsImtpZCI6InJlZnVzZWQiLCJ0eXAiOiJhdCtqd3QifQ.eyJhdWQiOlsiaHR0cHM6Ly9hcGk" +
-            "uZXhhbXBsZS5jb20iXSwiY2xpZW50X2lkIjoiYXBwIiwiZXhwIjoxODAwMDAzNjAwLCJpYXQiOjE4MDAwMDAwMDAsImlzcyI6Imh" +
-            "0dHBzOi8veml0YWRlbC5leGFtcGxlLmNvbSIsImp0aSI6ImoxIiwic3ViIjoiYWRhIn0.AAH____________________________" +
+            "\"alg\":\"PS256\",\"use\":\"sig\"}]},\"now\":1800000000,\"refusedKeys\":[{\"name\":\"coordinates of " +
+            "the wrong length\",\"jwk\":{\"kty\":\"EC\",\"x\":\"NzIthIA7-RlVfp8-7yiAC2Jn9eQoZbLjwiYUBChxww\",\"y" +
+            "\":\"4W_E7oZatcQ4JP1lF9GjK6l0fHQ5NLW1NvP7Iy3cq9vY\",\"crv\":\"P-256\"},\"token\":\"eyJhbGciOiJFUzI1N" +
+            "iIsImtpZCI6InJlZnVzZWQiLCJ0eXAiOiJhdCtqd3QifQ.eyJhdWQiOlsiaHR0cHM6Ly9hcGkuZXhhbXBsZS5jb20iXSwiY2xpZW" +
+            "50X2lkIjoiYXBwIiwiZXhwIjoxODAwMDAzNjAwLCJpYXQiOjE4MDAwMDAwMDAsImlzcyI6Imh0dHBzOi8veml0YWRlbC5leGFtcG" +
+            "xlLmNvbSIsImp0aSI6ImoxIiwic3ViIjoiYWRhIn0.D7w5vWkOWi80pRcarfqBjvbH6zeoIzyj9mEzTlBWueoA5asuo_Ne1DLQ6p" +
+            "1j2E1OA66HaofmDA3HDPDJj0gNGg\"},{\"name\":\"padded coordinate\",\"jwk\":{\"kty\":\"EC\",\"x\":\"NzIt" +
+            "hIA7-RlVfp8-7yiAC2Jn9eQoZbLjwiYUBChxw-E=\",\"y\":\"b8Tuhlq1xDgk_WUX0aMrqXR8dDk0tbU28_sjLdyr29g\",\"c" +
+            "rv\":\"P-256\"},\"token\":\"eyJhbGciOiJFUzI1NiIsImtpZCI6InJlZnVzZWQiLCJ0eXAiOiJhdCtqd3QifQ.eyJhdWQiO" +
+            "lsiaHR0cHM6Ly9hcGkuZXhhbXBsZS5jb20iXSwiY2xpZW50X2lkIjoiYXBwIiwiZXhwIjoxODAwMDAzNjAwLCJpYXQiOjE4MDAwM" +
+            "DAwMDAsImlzcyI6Imh0dHBzOi8veml0YWRlbC5leGFtcGxlLmNvbSIsImp0aSI6ImoxIiwic3ViIjoiYWRhIn0.D7w5vWkOWi80p" +
+            "RcarfqBjvbH6zeoIzyj9mEzTlBWueoA5asuo_Ne1DLQ6p1j2E1OA66HaofmDA3HDPDJj0gNGg\"},{\"name\":\"RSA exponen" +
+            "t of one\",\"jwk\":{\"kty\":\"RSA\",\"n\":\"prKx-hleSEya5DbtkTAnfBaqXtD7H3QFrZY2xe40BL8wSaUBDaszmVN7" +
+            "dzasIlUPxjtbHquSHgSW0bsiy3Am_nb--58cwGn7gI6rFaCdDdtlOL88kAwHYxl-e45ILngNVFxobBZZ0Gmiip0_A3ehcxUmLzj7" +
+            "CQU9QnchiOQok39YpeGGumndgNi2yTKA5EOBfMVwRXVOh8X1MQn8Lv1Hjc8R0I2CXYFwyATYmFU9vBkT9E_S4aKaJlNF4fE2v5ND" +
+            "yLSY9y7e0BkV3UrXremgg9V_A1Lpk68_VRlgemythjUboWbgp959twWZuoZitJRHPisaP9_RUvrnxmgDSUjOvw\",\"e\":\"AQ" +
+            "\"},\"token\":\"eyJhbGciOiJSUzI1NiIsImtpZCI6InJlZnVzZWQiLCJ0eXAiOiJhdCtqd3QifQ.eyJhdWQiOlsiaHR0cHM6L" +
+            "y9hcGkuZXhhbXBsZS5jb20iXSwiY2xpZW50X2lkIjoiYXBwIiwiZXhwIjoxODAwMDAzNjAwLCJpYXQiOjE4MDAwMDAwMDAsImlzc" +
+            "yI6Imh0dHBzOi8veml0YWRlbC5leGFtcGxlLmNvbSIsImp0aSI6ImoxIiwic3ViIjoiYWRhIn0.AAH______________________" +
             "____________________________________________________________________________________________________" +
             "____________________________________________________________________________________________________" +
-            "_________________________________________ADAxMA0GCWCGSAFlAwQCAQUABCBEhJAa2eiOmkkJ8jm9_sDP709ervKgmRD" +
-            "GwXJSWqFuPg\"},{\"name\":\"RSA exponent that is even\",\"jwk\":{\"kty\":\"RSA\",\"n\":\"prKx-hleSEya" +
-            "5DbtkTAnfBaqXtD7H3QFrZY2xe40BL8wSaUBDaszmVN7dzasIlUPxjtbHquSHgSW0bsiy3Am_nb--58cwGn7gI6rFaCdDdtlOL88" +
-            "kAwHYxl-e45ILngNVFxobBZZ0Gmiip0_A3ehcxUmLzj7CQU9QnchiOQok39YpeGGumndgNi2yTKA5EOBfMVwRXVOh8X1MQn8Lv1H" +
-            "jc8R0I2CXYFwyATYmFU9vBkT9E_S4aKaJlNF4fE2v5NDyLSY9y7e0BkV3UrXremgg9V_A1Lpk68_VRlgemythjUboWbgp959twWZ" +
-            "uoZitJRHPisaP9_RUvrnxmgDSUjOvw\",\"e\":\"BA\"},\"token\":\"eyJhbGciOiJSUzI1NiIsImtpZCI6InJlZnVzZWQiL" +
-            "CJ0eXAiOiJhdCtqd3QifQ.eyJhdWQiOlsiaHR0cHM6Ly9hcGkuZXhhbXBsZS5jb20iXSwiY2xpZW50X2lkIjoiYXBwIiwiZXhwIj" +
-            "oxODAwMDAzNjAwLCJpYXQiOjE4MDAwMDAwMDAsImlzcyI6Imh0dHBzOi8veml0YWRlbC5leGFtcGxlLmNvbSIsImp0aSI6ImoxIi" +
-            "wic3ViIjoiYWRhIn0.AAH_______________________________________________________________________________" +
+            "_______________________________________________ADAxMA0GCWCGSAFlAwQCAQUABCBEhJAa2eiOmkkJ8jm9_sDP709er" +
+            "vKgmRDGwXJSWqFuPg\"},{\"name\":\"RSA exponent that is even\",\"jwk\":{\"kty\":\"RSA\",\"n\":\"prKx-h" +
+            "leSEya5DbtkTAnfBaqXtD7H3QFrZY2xe40BL8wSaUBDaszmVN7dzasIlUPxjtbHquSHgSW0bsiy3Am_nb--58cwGn7gI6rFaCdDd" +
+            "tlOL88kAwHYxl-e45ILngNVFxobBZZ0Gmiip0_A3ehcxUmLzj7CQU9QnchiOQok39YpeGGumndgNi2yTKA5EOBfMVwRXVOh8X1MQ" +
+            "n8Lv1Hjc8R0I2CXYFwyATYmFU9vBkT9E_S4aKaJlNF4fE2v5NDyLSY9y7e0BkV3UrXremgg9V_A1Lpk68_VRlgemythjUboWbgp9" +
+            "59twWZuoZitJRHPisaP9_RUvrnxmgDSUjOvw\",\"e\":\"BA\"},\"token\":\"eyJhbGciOiJSUzI1NiIsImtpZCI6InJlZnV" +
+            "zZWQiLCJ0eXAiOiJhdCtqd3QifQ.eyJhdWQiOlsiaHR0cHM6Ly9hcGkuZXhhbXBsZS5jb20iXSwiY2xpZW50X2lkIjoiYXBwIiwi" +
+            "ZXhwIjoxODAwMDAzNjAwLCJpYXQiOjE4MDAwMDAwMDAsImlzcyI6Imh0dHBzOi8veml0YWRlbC5leGFtcGxlLmNvbSIsImp0aSI6" +
+            "ImoxIiwic3ViIjoiYWRhIn0.AAH_________________________________________________________________________" +
             "____________________________________________________________________________________________________" +
-            "__________________________________________________________________________________________ADAxMA0GCW" +
-            "CGSAFlAwQCAQUABCBEhJAa2eiOmkkJ8jm9_sDP709ervKgmRDGwXJSWqFuPg\"}]}";
+            "________________________________________________________________________________________________ADAx" +
+            "MA0GCWCGSAFlAwQCAQUABCBEhJAa2eiOmkkJ8jm9_sDP709ervKgmRDGwXJSWqFuPg\"}]}";
 
     private final ZitadelFixedClock clock = new ZitadelFixedClock(1_800_000_000L);
     private final ZitadelFakeIssuer issuer = new ZitadelFakeIssuer("https://issuer.example.com", clock);

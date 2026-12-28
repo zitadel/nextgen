@@ -5,6 +5,8 @@ mod contracts;
 mod fakes;
 #[cfg(feature = "tokio")]
 mod issuer;
+#[cfg(test)]
+pub(crate) mod keys;
 
 #[cfg(feature = "tokio")]
 pub use contracts::*;
