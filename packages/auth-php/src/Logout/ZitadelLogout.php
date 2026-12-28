@@ -48,6 +48,7 @@ final readonly class ZitadelLogout
         private string $defaultReturnTo = '/',
         private bool $secure = true,
         private ?ZitadelLogoutReceiverInterface $receiver = null,
+        private ?\Uri\Rfc3986\Uri $app = null,
     ) {
         $this->stateName = ($secure ? '__Host-' : '') . 'zitadel-logout';
     }
@@ -68,8 +69,8 @@ final readonly class ZitadelLogout
         ServerRequestInterface $request,
         ZitadelLogoutStartOptions $options = new ZitadelLogoutStartOptions(),
     ): ZitadelRedirect {
-        $origin = $this->returnUrl === null ? null : new \Uri\Rfc3986\Uri($this->returnUrl);
-        if ($this->sessions instanceof ZitadelHostedSession) {
+        $origin = $this->returnUrl === null ? $this->app : new \Uri\Rfc3986\Uri($this->returnUrl);
+        if ($origin === null && $this->sessions instanceof ZitadelHostedSession) {
             [$scheme, $host] = $this->sessions->origin($request);
             $origin = \Uri\Rfc3986\Uri::parse($scheme . '://' . $host);
         }
@@ -99,17 +100,16 @@ final readonly class ZitadelLogout
             return new ZitadelRedirect($local, $cookies);
         }
         $query = ['id_token_hint' => $idToken->reveal(), 'client_id' => $this->clientId->value];
-        if ($this->returnUrl !== null) {
-            $state = Base64Url::encode(new Randomizer($this->services->random)->getBytes(32));
-            $query['post_logout_redirect_uri'] = $this->returnUrl;
-            $query['state'] = $state;
-            $cookies[] = new ZitadelCookie(
-                $this->stateName,
-                $this->sealer()->seal(self::PURPOSE, $state . "\n" . $returnTo),
-                self::STATE_SECONDS,
-                $this->secure,
-            );
-        }
+        $state = Base64Url::encode(new Randomizer($this->services->random)->getBytes(32));
+        $query['post_logout_redirect_uri'] = $this->returnUrl
+            ?? throw new ZitadelConfigInvalidException('redirectUrl', 'is required for logout at ZITADEL');
+        $query['state'] = $state;
+        $cookies[] = new ZitadelCookie(
+            $this->stateName,
+            $this->sealer()->seal(self::PURPOSE, $state . "\n" . $returnTo),
+            self::STATE_SECONDS,
+            $this->secure,
+        );
         $existing = $address->getRawQuery();
         $query = ($existing === null ? '' : $existing . '&') . http_build_query($query, '', '&', PHP_QUERY_RFC3986);
 
