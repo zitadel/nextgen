@@ -42,32 +42,25 @@ private func hummingbirdResponse(_ response: ZitadelHttpResponse) -> Response {
 ///
 /// The proxy tells ZITADEL the peer address only when the context is a `RemoteAddressRequestContext`.
 public struct ZitadelHummingbirdMiddleware<Context: RequestContext>: RouterMiddleware {
-    private let auth: ZitadelAuth
+    private let routes: ZitadelRouteHandler
     private let bodyLimit: Int
 
-    public init(_ auth: ZitadelAuth, bodyLimit: Int = 1024 * 1024) {
-        self.auth = auth
+    public init(_ auth: ZitadelAuth, bodyLimit: Int = 1024 * 1024) throws {
+        routes = try auth.routes()
         self.bodyLimit = bodyLimit
     }
 
     public func handle(
         _ input: Request, context: Context, next: (Request, Context) async throws -> Response
     ) async throws -> Response {
-        var request = input
-        _ = try await request.collectBody(upTo: bodyLimit)
-        var found = try await zitadelRequest(request, bodyLimit: bodyLimit)
+        guard routes.owns(input.uri.path) else { return try await next(input, context) }
+        var found = try await zitadelRequest(input, bodyLimit: bodyLimit)
         found.peerAddress = peer(context)
-        let response = try await auth.middleware().handle(found) { _, _ in
-            try await collected(request, context, next)
-        }
-        return hummingbirdResponse(response)
+        return hummingbirdResponse(await routes.handle(found))
     }
 }
 
-private func collected<Context>(
-    _ request: Request, _ context: Context, _ next: (Request, Context) async throws -> Response
-) async throws -> ZitadelHttpResponse {
-    let answer = try await next(request, context)
+private func collected(_ answer: Response) async throws -> ZitadelHttpResponse {
     let writer = Collected()
     try await answer.body.write(writer)
     var headers = ZitadelHeaders()
@@ -92,8 +85,16 @@ public struct ZitadelHummingbirdGuard<Context: RequestContext>: RouterMiddleware
     ) async throws -> Response {
         var request = input
         _ = try await request.collectBody(upTo: 1024 * 1024)
+        let collectedRequest = request
+        return try await protect(collectedRequest) { _ in try await next(collectedRequest, context) }
+    }
+
+    /// Runs `handler` only when the request may proceed, and tells it who calls.
+    public func protect(_ request: Request, _ handler: (ZitadelGuardContext) async throws -> Response) async throws
+        -> Response
+    {
         let found = try await zitadelRequest(request, bodyLimit: 1024 * 1024)
-        let response = try await guardian.wrap(found) { _, _ in try await collected(request, context, next) }
+        let response = try await guardian.wrap(found) { _, caller in try await collected(handler(caller)) }
         return hummingbirdResponse(response)
     }
 }
