@@ -1893,6 +1893,24 @@ public class EndpointTest
         }
 
         [Fact]
+        public async Task EndsTheStreamWhenTheSessionIsDeleted()
+        {
+            var (gate, read) = await ListeningAsync();
+            await gate.Endpoint.HandleAsync(await gate.BuildAsync(HttpMethod.Delete, null, null, InSession),
+                TestContext.Current.CancellationToken);
+            Assert.Equal(0, await read.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
+        }
+
+        [Fact]
+        public async Task EndsTheStreamWhenTheIdleSessionIsDropped()
+        {
+            var (gate, read) = await ListeningAsync();
+            gate.Issuer.Clock.Advance(TimeSpan.FromMinutes(31));
+            await gate.RequestAsync("initialize");
+            Assert.Equal(0, await read.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
+        }
+
+        [Fact]
         public async Task LeavesThePlaceOfTheStreamFreeForTheOwner()
         {
             var (gate, _) = await ListeningAsync();

@@ -376,7 +376,8 @@ public sealed partial class ZitadelMcpEndpoint : IListSource
         var answer = await _handler(forwarded, cancellationToken).ConfigureAwait(false);
         if (anonymousStream && answer.IsSuccessStatusCode && answer.Content is not null)
             answer = await EndWhenClaimedAsync(key!, answer, cancellationToken).ConfigureAwait(false);
-        if (request.Method == HttpMethod.Delete && key is not null && answer.IsSuccessStatusCode) _anonymous.TryRemove(key, out _);
+        if (request.Method == HttpMethod.Delete && key is not null && answer.IsSuccessStatusCode && _anonymous.TryRemove(key, out _))
+            EndStreams(key);
         var made = answer.Headers.NonValidated.TryGetValues("mcp-session-id", out var madeValues) ? madeValues.First() : null;
         if (made is not null && made != session)
         {
@@ -474,11 +475,13 @@ public sealed partial class ZitadelMcpEndpoint : IListSource
             if (principal is null)
             {
                 (string Key, string Session)? evicted;
+                var idle = new List<string>();
                 lock (_anonymousGate)
                 {
-                    evicted = MakeRoom(key);
+                    evicted = MakeRoom(key, idle);
                     _anonymous[key] = new(session, _auth.Services.Clock.Now(), Interlocked.Increment(ref _uses));
                 }
+                idle.ForEach(EndStreams);
                 if (evicted is { } one) await CloseAsync(one.Key, one.Session, cancellationToken).ConfigureAwait(false);
             }
         }
@@ -490,13 +493,16 @@ public sealed partial class ZitadelMcpEndpoint : IListSource
         return null;
     }
 
-    private (string, string)? MakeRoom(string next)
+    private (string, string)? MakeRoom(string next, List<string> ended)
     {
         var idle = _auth.Services.Clock.Now().AddSeconds(-IdleSeconds);
         KeyValuePair<string, Seen>? oldest = null;
         foreach (var entry in _anonymous)
         {
-            if (entry.Value.At < idle) _anonymous.TryRemove(entry.Key, out _);
+            if (entry.Value.At < idle)
+            {
+                if (_anonymous.TryRemove(entry.Key, out _)) ended.Add(entry.Key);
+            }
             else if (oldest is null || entry.Value.Order < oldest.Value.Value.Order) oldest = entry;
         }
         if (oldest is not { } found || _anonymous.ContainsKey(next) || _anonymous.Count < MaxAnonymous) return null;
