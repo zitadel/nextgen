@@ -236,7 +236,12 @@ func (r *projectResource) Create(ctx context.Context, req resource.CreateRequest
 		return
 	}
 	plan.ID = types.StringValue(created.ID)
-	plan.Residency = residencyOf(created.ID)
+	// The server took the project where the configuration said, or nowhere in
+	// particular. Its id says no more: a server without cells puts its own
+	// cell ID into the ids and takes no residency.
+	if plan.Residency.IsUnknown() {
+		plan.Residency = types.StringNull()
+	}
 	plan.ProjectSecret = types.StringValue(created.ProjectSecret)
 	plan.PreviewSecret = types.StringValue(created.PreviewSecret)
 	plan.CreatedAt = rfc3339Value(created.CreatedAt)
@@ -327,6 +332,10 @@ func (r *projectResource) Update(ctx context.Context, req resource.UpdateRequest
 		return
 	}
 	plan.setFromAPI(project)
+	// Without a residency in the state, the plan does not know one either.
+	if plan.Residency.IsUnknown() {
+		plan.Residency = state.Residency
+	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 
@@ -338,11 +347,38 @@ func (r *projectResource) Delete(_ context.Context, _ resource.DeleteRequest, re
 func (r *projectResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
 	resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("seed_defaults"), true)...)
+	residency, err := r.importedResidency(ctx, req.ID)
+	if err != nil {
+		resp.Diagnostics.AddError("Cannot import the project", err.Error())
+		return
+	}
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("residency"), residency)...)
 }
 
+// importedResidency is the residency of a project Terraform did not create:
+// the cell its id names, proj_<cell>_<ulid>, on a deployment with cells, which
+// lists at least the platform's own. A server without cells lists none, and
+// its ids name a cell all the same. The project's cell need not be listed:
+// one that takes no new projects is not.
+func (r *projectResource) importedResidency(ctx context.Context, projectID string) (types.String, error) {
+	parts := strings.Split(projectID, "_")
+	if len(parts) != 3 {
+		return types.StringNull(), nil // from before ids named a cell
+	}
+	listed, err := successResponse[*api.ListResidenciesResponse](r.data.client.ListResidencies(ctx))
+	if err != nil {
+		return types.StringNull(), fmt.Errorf("cannot tell whether the server has cells: %w", err)
+	}
+	if len(listed.Residencies) == 0 {
+		return types.StringNull(), nil
+	}
+	return types.StringValue(parts[1]), nil
+}
+
+// setFromAPI takes over what the API answers about the project, which is not
+// its residency: that stays as it was created or imported.
 func (m *projectResourceModel) setFromAPI(p *api.ProjectResponse) {
 	m.ID = types.StringValue(p.ID)
-	m.Residency = residencyOf(p.ID)
 	m.Name = types.StringValue(p.Name)
 	m.CreatedAt = rfc3339Value(p.CreatedAt)
 	if policy, ok := p.PasswordHash.Get(); ok {
@@ -350,17 +386,6 @@ func (m *projectResourceModel) setFromAPI(p *api.ProjectResponse) {
 	} else {
 		m.PasswordHash = nil
 	}
-}
-
-// residencyOf is the cell the id of a project names, proj_<cell>_<ulid>:
-// null for a server without cells, whose ids name the cell local, and for a
-// project from before ids named one.
-func residencyOf(projectID string) types.String {
-	parts := strings.Split(projectID, "_")
-	if len(parts) != 3 || parts[1] == "local" {
-		return types.StringNull()
-	}
-	return types.StringValue(parts[1])
 }
 
 func (m *passwordHashModel) toAPI() api.PasswordHashPolicy {

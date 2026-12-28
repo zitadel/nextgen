@@ -17,11 +17,14 @@ import (
 
 // TestProjectIsCreatedInItsResidency creates a project in the cell its
 // configuration names, and one on a server without cells, which is asked for
-// none.
+// none. The state holds what the server took, now and after a refresh,
+// whatever cell the id names.
 func TestProjectIsCreatedInItsResidency(t *testing.T) {
 	for _, tt := range []struct{ name, residency, id, target string }{
 		{name: "in a cell", residency: "us1", id: "proj_us1_01M9A4M28BGASK74HRPCH1KEW2", target: "/api/v1/projects?residency=us1"},
+		{name: "in a cell called local", residency: "local", id: "proj_local_01M9A4M28BGASK74HRPCH1KEW2", target: "/api/v1/projects?residency=local"},
 		{name: "without cells", id: "proj_local_01M9A4M28BGASK74HRPCH1KEW2", target: "/api/v1/projects"},
+		{name: "without cells, on a server with a cell ID", id: "proj_eu1_01M9A4M28BGASK74HRPCH1KEW2", target: "/api/v1/projects"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			project := `"id":"` + tt.id + `","name":"Acme","origins":[],"created_at":"2026-12-22T08:00:00Z"`
@@ -33,7 +36,7 @@ func TestProjectIsCreatedInItsResidency(t *testing.T) {
 					_, _ = w.Write([]byte(body))
 				}
 				switch {
-				case r.Method == http.MethodPatch && strings.HasSuffix(r.URL.Path, "/projects/"+tt.id):
+				case r.Method != http.MethodPost && strings.HasSuffix(r.URL.Path, "/projects/"+tt.id):
 					answer(http.StatusOK, `{`+project+`,"updated_at":"2026-12-22T08:00:00Z"}`)
 				case r.Method == http.MethodPost:
 					creates = append(creates, r.URL.RequestURI())
@@ -49,13 +52,53 @@ func TestProjectIsCreatedInItsResidency(t *testing.T) {
 				config["residency"] = tt.residency
 			}
 
-			created := applyProject(t, server.URL, "header.payload.signature", config)
-
-			if created["id"] != tt.id || created["residency"] != tt.residency {
-				t.Errorf("the state holds %v, want %s in %q", created, tt.id, tt.residency)
+			provider := newProjectProvider(t, server.URL, "header.payload.signature")
+			applied := provider.apply(t, nil, config)
+			refreshed := provider.refresh(t, applied)
+			config["seed_defaults"] = false // a change, so that the plan has to know the rest
+			updated := provider.apply(t, refreshed, config)
+			for step, state := range map[string]*tfprotov6.DynamicValue{"apply": applied, "refresh": refreshed, "update": updated} {
+				if got := provider.texts(t, state); got["id"] != tt.id || got["residency"] != tt.residency {
+					t.Errorf("after %s the state holds %v, want %s in %q", step, got, tt.id, tt.residency)
+				}
 			}
 			if !slices.Equal(creates, []string{tt.target}) {
 				t.Errorf("created at %q, want once at %q", creates, tt.target)
+			}
+		})
+	}
+}
+
+// TestImportedProjectHasTheResidencyOfItsServer imports a project: only a
+// deployment with cells, which lists them, keeps it in the cell its id names.
+func TestImportedProjectHasTheResidencyOfItsServer(t *testing.T) {
+	for _, tt := range []struct{ name, id, residencies, want string }{
+		{name: "with cells", id: "proj_us1_01M9A4M28BGASK74HRPCH1KEW2", residencies: `{"id":"eu1","jurisdiction":"eu","platform":true},{"id":"us1","jurisdiction":"us","platform":false}`, want: "us1"},
+		{name: "in a cell that takes no new projects", id: "proj_us1_01M9A4M28BGASK74HRPCH1KEW2", residencies: `{"id":"eu1","jurisdiction":"eu","platform":true}`, want: "us1"},
+		{name: "in a cell called local", id: "proj_local_01M9A4M28BGASK74HRPCH1KEW2", residencies: `{"id":"local","jurisdiction":"eu","platform":true}`, want: "local"},
+		{name: "without cells, on a server with a cell ID", id: "proj_eu1_01M9A4M28BGASK74HRPCH1KEW2"},
+		{name: "from before cells", id: "proj_01M9A4M28BGASK74HRPCH1KEW2"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				switch {
+				case strings.HasSuffix(r.URL.Path, "/platform/residencies"):
+					_, _ = w.Write([]byte(`{"residencies":[` + tt.residencies + `]}`))
+				case strings.HasSuffix(r.URL.Path, "/projects/"+tt.id):
+					_, _ = w.Write([]byte(`{"id":"` + tt.id + `","name":"Acme","origins":[],"created_at":"2026-12-22T08:00:00Z","updated_at":"2026-12-22T08:00:00Z"}`))
+				default:
+					w.WriteHeader(http.StatusForbidden)
+					_, _ = w.Write([]byte(`{"code":"auth.scope_insufficient","message":"the token lacks user.read"}`))
+				}
+			}))
+			t.Cleanup(server.Close)
+
+			provider := newProjectProvider(t, server.URL, "header.payload.signature")
+			got := provider.texts(t, provider.refresh(t, provider.importState(t, tt.id)))
+
+			if got["name"] != "Acme" || got["residency"] != tt.want {
+				t.Errorf("imported %v, want it in %q", got, tt.want)
 			}
 		})
 	}
@@ -124,10 +167,14 @@ func objectOf(t *testing.T, schema *tfprotov6.Schema, attrs map[string]any) *tfp
 	return &dynamic
 }
 
-// applyProject creates a zitadel_project of attributes as Terraform's apply does,
-// through the provider's own server configured with url and token, and returns
-// the text attributes of the state it leaves.
-func applyProject(t *testing.T, url, token string, attributes map[string]any) map[string]string {
+// projectProvider is the provider's own server, configured, for what
+// Terraform does with a zitadel_project.
+type projectProvider struct {
+	server tfprotov6.ProviderServer
+	schema *tfprotov6.Schema
+}
+
+func newProjectProvider(t *testing.T, url, token string) projectProvider {
 	t.Helper()
 	ctx := context.Background()
 	server, err := providerserver.NewProtocol6WithError(New("test")())()
@@ -138,51 +185,87 @@ func applyProject(t *testing.T, url, token string, attributes map[string]any) ma
 	if err != nil {
 		t.Fatal(err)
 	}
-	failOn := func(diagnostics []*tfprotov6.Diagnostic) {
-		t.Helper()
-		for _, d := range diagnostics {
-			if d.Severity == tfprotov6.DiagnosticSeverityError {
-				t.Fatalf("%s: %s", d.Summary, d.Detail)
-			}
-		}
-	}
-
 	configured, err := server.ConfigureProvider(ctx, &tfprotov6.ConfigureProviderRequest{
 		Config: objectOf(t, schemas.Provider, map[string]any{"url": url, "token": token}),
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	failOn(configured.Diagnostics)
+	failOnErrors(t, configured.Diagnostics)
+	return projectProvider{server: server, schema: schemas.ResourceSchemas["zitadel_project"]}
+}
 
-	schema := schemas.ResourceSchemas["zitadel_project"]
-	typ := schema.ValueType()
-	none, err := tfprotov6.NewDynamicValue(typ, tftypes.NewValue(typ, nil))
-	if err != nil {
-		t.Fatal(err)
+func failOnErrors(t *testing.T, diagnostics []*tfprotov6.Diagnostic) {
+	t.Helper()
+	for _, d := range diagnostics {
+		if d.Severity == tfprotov6.DiagnosticSeverityError {
+			t.Fatalf("%s: %s", d.Summary, d.Detail)
+		}
 	}
-	config := objectOf(t, schema, attributes)
-	planned, err := server.PlanResourceChange(ctx, &tfprotov6.PlanResourceChangeRequest{
-		TypeName: "zitadel_project", PriorState: &none, ProposedNewState: config, Config: config,
+}
+
+// apply makes the project of prior one of attributes as Terraform's apply
+// does, or creates it when prior is nil, and returns the state it leaves.
+func (p projectProvider) apply(t *testing.T, prior *tfprotov6.DynamicValue, attributes map[string]any) *tfprotov6.DynamicValue {
+	t.Helper()
+	ctx := context.Background()
+	typ := p.schema.ValueType()
+	if prior == nil {
+		none, err := tfprotov6.NewDynamicValue(typ, tftypes.NewValue(typ, nil))
+		if err != nil {
+			t.Fatal(err)
+		}
+		prior = &none
+	}
+	config := objectOf(t, p.schema, attributes)
+	planned, err := p.server.PlanResourceChange(ctx, &tfprotov6.PlanResourceChangeRequest{
+		TypeName: "zitadel_project", PriorState: prior, ProposedNewState: config, Config: config,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	failOn(planned.Diagnostics)
-	applied, err := server.ApplyResourceChange(ctx, &tfprotov6.ApplyResourceChangeRequest{
-		TypeName: "zitadel_project", PriorState: &none, PlannedState: planned.PlannedState, Config: config,
+	failOnErrors(t, planned.Diagnostics)
+	applied, err := p.server.ApplyResourceChange(ctx, &tfprotov6.ApplyResourceChangeRequest{
+		TypeName: "zitadel_project", PriorState: prior, PlannedState: planned.PlannedState, Config: config,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	failOn(applied.Diagnostics)
+	failOnErrors(t, applied.Diagnostics)
+	return applied.NewState
+}
 
-	state, err := applied.NewState.Unmarshal(typ)
+// refresh reads the project of state again.
+func (p projectProvider) refresh(t *testing.T, state *tfprotov6.DynamicValue) *tfprotov6.DynamicValue {
+	t.Helper()
+	read, err := p.server.ReadResource(context.Background(), &tfprotov6.ReadResourceRequest{TypeName: "zitadel_project", CurrentState: state})
+	if err != nil {
+		t.Fatal(err)
+	}
+	failOnErrors(t, read.Diagnostics)
+	return read.NewState
+}
+
+// importState is the state an import of the project id starts from.
+func (p projectProvider) importState(t *testing.T, id string) *tfprotov6.DynamicValue {
+	t.Helper()
+	imported, err := p.server.ImportResourceState(context.Background(), &tfprotov6.ImportResourceStateRequest{TypeName: "zitadel_project", ID: id})
+	if err != nil {
+		t.Fatal(err)
+	}
+	failOnErrors(t, imported.Diagnostics)
+	return imported.ImportedResources[0].State
+}
+
+// texts are the text attributes state holds.
+func (p projectProvider) texts(t *testing.T, state *tfprotov6.DynamicValue) map[string]string {
+	t.Helper()
+	value, err := state.Unmarshal(p.schema.ValueType())
 	if err != nil {
 		t.Fatal(err)
 	}
 	var attrs map[string]tftypes.Value
-	if err := state.As(&attrs); err != nil {
+	if err := value.As(&attrs); err != nil {
 		t.Fatal(err)
 	}
 	texts := map[string]string{}
