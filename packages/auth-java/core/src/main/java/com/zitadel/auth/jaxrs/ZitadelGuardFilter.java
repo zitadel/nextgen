@@ -44,7 +44,7 @@ public class ZitadelGuardFilter implements ContainerRequestFilter, ContainerResp
         if (result instanceof ZitadelProceed proceed) {
             ZitadelJaxRs.signIn(context, proceed.principal(), proceed.session());
         } else if (result instanceof ZitadelRedirect redirect) {
-            ZitadelJaxRs.keep(context, redirect.cookies(), java.util.Map.of());
+            ZitadelJaxRs.keep(context, ZitadelGuardContext.secured(found, redirect.cookies()), java.util.Map.of());
             context.abortWith(ZitadelJaxRs.response(ZitadelHttpResponse.redirect(redirect.location())
                     .withHeader("cache-control", "no-store")));
         } else if (result instanceof ZitadelRefuse refuse) {

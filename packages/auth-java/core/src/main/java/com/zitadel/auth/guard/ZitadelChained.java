@@ -1,5 +1,6 @@
 package com.zitadel.auth.guard;
 
+import com.zitadel.auth.telemetry.ZitadelTelemetry;
 import com.zitadel.auth.port.ZitadelHttpRequest;
 
 /** A guard that checks more after a first guard. */
@@ -15,6 +16,15 @@ abstract class ZitadelChained implements ZitadelGuard {
             return authenticating(chained.first);
         }
         return guard instanceof ZitadelAllGuards all ? authenticating(all.head()) : guard;
+    }
+
+    // The telemetry of the guard that finds the caller; an own guard has none.
+    ZitadelTelemetry telemetry() {
+        ZitadelGuard found = authenticating(first);
+        if (found instanceof ZitadelLoginGuard login) {
+            return login.parts().telemetry();
+        }
+        return found instanceof ZitadelRejectGuard reject ? reject.parts().telemetry() : ZitadelTelemetry.NONE;
     }
 
     ZitadelGuardResult current(ZitadelHttpRequest request, ZitadelGuardContext context) {

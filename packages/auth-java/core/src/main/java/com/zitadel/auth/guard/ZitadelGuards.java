@@ -104,11 +104,6 @@ public final class ZitadelGuards {
         return new ZitadelPermissionGuard(first, parts.permissions(), subject, object, team);
     }
 
-    public static boolean isLoopback(String host) {
-        return host != null && (host.equals("localhost") || host.endsWith(".localhost") || host.equals("[::1]")
-                || host.matches("127\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}"));
-    }
-
     static boolean pageLoad(ZitadelHttpRequest request) {
         return request.method().equals("GET") || request.method().equals("HEAD");
     }
