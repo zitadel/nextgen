@@ -1,0 +1,125 @@
+package com.zitadel.auth.spec;
+
+import com.zitadel.auth.auth.ZitadelAuth;
+import com.zitadel.auth.auth.ZitadelAuthOptions;
+import com.zitadel.auth.config.ZitadelAuthConfig;
+import com.zitadel.auth.config.ZitadelLifetime;
+import com.zitadel.auth.credential.ZitadelAccessToken;
+import com.zitadel.auth.credential.ZitadelSealer;
+import com.zitadel.auth.credential.ZitadelSecret;
+import com.zitadel.auth.guard.ZitadelGuard;
+import com.zitadel.auth.identifier.ZitadelResourceUrl;
+import com.zitadel.auth.jose.ZitadelPemSigner;
+import com.zitadel.auth.jose.ZitadelSigner;
+import com.zitadel.auth.port.ZitadelClock;
+import com.zitadel.auth.port.ZitadelHttp;
+import com.zitadel.auth.port.ZitadelHttpResponse;
+import com.zitadel.auth.port.ZitadelJdkHttp;
+import com.zitadel.auth.session.ZitadelMemoryStore;
+import com.zitadel.auth.session.ZitadelStoredSession;
+import com.zitadel.auth.session.ZitadelUserSessionSource;
+import java.io.IOException;
+import java.security.KeyPairGenerator;
+import java.security.spec.ECGenParameterSpec;
+import java.time.Instant;
+import java.util.Base64;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
+
+final class Fixture {
+    static final ZitadelResourceUrl API = ZitadelResourceUrl.of("https://orders.example.com");
+    static final ZitadelResourceUrl BILLING = ZitadelResourceUrl.of("https://billing.example.com");
+    static final String SEAL = "0123456789abcdef0123456789abcdef";
+
+    private Fixture() {
+    }
+
+    /** An application that logs in at one issuer of the mock server. */
+    static App app(String issuer) {
+        return app(issuer, ZitadelAuthOptions.builder());
+    }
+
+    static App app(String issuer, ZitadelAuthOptions.Builder options) {
+        return new App(base -> new ZitadelAuth(ZitadelAuthConfig.builder().issuer(Mock.server() + "/" + issuer)
+                .clientId("test-client").clientSecret("test-client-secret").redirectUrl(base + "/auth/callback")
+                .secrets(SEAL).lifetime(900, 3600).build(), options.build()));
+    }
+
+    static ZitadelUserSessionSource stored() {
+        return new ZitadelStoredSession(new ZitadelMemoryStore(), new ZitadelSealer(List.of(ZitadelSecret.of(SEAL))),
+                new ZitadelLifetime(3600, 7200), ZitadelClock.SYSTEM, false);
+    }
+
+    static ZitadelAccessToken serviceToken(ZitadelAuth auth) {
+        return auth.tokens().service(null, API, null, null).token();
+    }
+
+    /** A new key of the application. */
+    static ZitadelSigner signer() {
+        try {
+            KeyPairGenerator generator = KeyPairGenerator.getInstance("EC");
+            generator.initialize(new ECGenParameterSpec("secp256r1"));
+            String key = Base64.getMimeEncoder().encodeToString(generator.generateKeyPair().getPrivate().getEncoded());
+            return new ZitadelPemSigner("-----BEGIN PRIVATE KEY-----\n" + key + "\n-----END PRIVATE KEY-----\n");
+        } catch (java.security.GeneralSecurityException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** Answers with the user of the session and their access token. */
+    static App.Page whoami(ZitadelAuth auth) {
+        return (request, context) -> {
+            var session = context.open(auth.sessions(), request).session();
+            return ZitadelHttpResponse.of(200, session.userId().value()).withHeader("x-token",
+                    session.accessToken().reveal());
+        };
+    }
+
+    /** A login at /orders. */
+    static App protect(App app) {
+        ZitadelGuard login = app.auth.guards().login();
+        app.on("/orders", login, whoami(app.auth));
+        return app;
+    }
+
+    static final class MovableClock implements ZitadelClock {
+        private volatile long ahead;
+
+        @Override
+        public Instant now() {
+            return Instant.now().plusSeconds(ahead);
+        }
+
+        void advance(long seconds) {
+            ahead += seconds;
+        }
+    }
+
+    /** Stands between the application and the server: counts renewals, refuses, or is down. */
+    static final class Faults implements ZitadelHttp {
+        private final ZitadelHttp network = new ZitadelJdkHttp();
+        final AtomicInteger renewals = new AtomicInteger();
+        final AtomicInteger calls = new AtomicInteger();
+        volatile boolean refuse;
+        volatile boolean down;
+        volatile String code = "invalid_grant";
+
+        @Override
+        public ZitadelHttpResponse send(com.zitadel.auth.port.ZitadelHttpRequest request,
+                java.time.Duration timeout) throws IOException {
+            calls.incrementAndGet();
+            if (down) {
+                throw new IOException("the server is down");
+            }
+            if (request.method().equals("POST") && request.url().getPath().endsWith("/token")) {
+                if (request.text().contains("grant_type=refresh_token")) {
+                    renewals.incrementAndGet();
+                }
+                if (refuse) {
+                    return ZitadelHttpResponse.json(400, "{\"error\":\"" + code + "\"}");
+                }
+            }
+            return network.send(request, timeout);
+        }
+    }
+}

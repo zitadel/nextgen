@@ -21,8 +21,8 @@ import java.util.Map;
 public final class ZitadelKeySet {
     private final String url;
     private final ZitadelServices services;
-    private List<ZitadelPublicKey> held = List.of();
-    private Long readAt;
+    private volatile List<ZitadelPublicKey> held = List.of();
+    private volatile Long readAt;
     private Long triedAt;
     private ZitadelAuthException failed;
 
@@ -31,7 +31,18 @@ public final class ZitadelKeySet {
         this.services = services;
     }
 
-    public synchronized List<ZitadelPublicKey> keys(String keyId) {
+    public List<ZitadelPublicKey> keys(String keyId) {
+        // A known key does not wait for the fetch of another one.
+        List<ZitadelPublicKey> current = held;
+        Long at = readAt;
+        if (keyId != null && at != null && services.clock().now().toEpochMilli() - at <= 600_000
+                && has(keyId)) {
+            return current;
+        }
+        return refreshed(keyId);
+    }
+
+    private synchronized List<ZitadelPublicKey> refreshed(String keyId) {
         long now = services.clock().now().toEpochMilli();
         boolean stale = readAt == null || now - readAt > 600_000;
         boolean unknown = keyId != null && !has(keyId);
