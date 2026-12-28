@@ -4,9 +4,13 @@ use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::time::Duration;
 
-use rmcp::model::{ElicitRequest, ElicitRequestParams, InputRequest, InputRequiredResult};
+use rmcp::model::{
+    CallToolResult, ContentBlock, ElicitRequest, ElicitRequestParams, InputRequest,
+    InputRequiredResult,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use url::Url;
 
 use crate::credential::ZitadelSealer;
 use crate::failure::{Result, ZitadelAuthError};
@@ -37,6 +41,16 @@ impl ZitadelUrlQuestion {
             ttl: QUESTION_LIFE,
         }
     }
+}
+
+/// What a tool returns when its user must give consent.
+#[derive(Debug)]
+#[non_exhaustive]
+pub enum ZitadelConsentPrompt {
+    /// The client opens the consent page from the link.
+    Link(InputRequiredResult),
+    /// The client cannot open links, so the text asks the user to give consent in a browser.
+    Text(CallToolResult),
 }
 
 /// The state of a question in one tool call.
@@ -195,6 +209,73 @@ impl ZitadelMcpEndpoint {
             answered: false,
             result: Some(result),
         })
+    }
+
+    /// Asks the user of the tool call to give consent on the page that a `consent_required` error
+    /// names. The link must be `https` on the origin of the login server or on a listed
+    /// `consent_origins` origin, and it is never fetched. A client without URL mode gets a text
+    /// without the link. Retrying the call after consent works. The consent page of the login
+    /// server must check that it is the same user. The error is returned unchanged when it names
+    /// no link.
+    ///
+    /// # Errors
+    /// `login_required` without a caller, `config_invalid` for a missing tool and `server_refused`
+    /// for a link that does not lead to a listed origin.
+    pub fn ask_consent(
+        &self,
+        parts: &http::request::Parts,
+        error: &ZitadelAuthError,
+    ) -> Result<ZitadelConsentPrompt> {
+        let ZitadelAuthError::ServerRefused {
+            consent: Some(consent),
+            ..
+        } = error
+        else {
+            return Err(error.clone());
+        };
+        let consent_url = &consent.0;
+        let caller =
+            super::policy::caller(parts).ok_or_else(|| ZitadelAuthError::login_required(None))?;
+        let tool = parts
+            .extensions
+            .get::<CalledTool>()
+            .ok_or_else(|| ZitadelAuthError::config_invalid("tool"))?;
+        let refused = || ZitadelAuthError::server_refused(None, None);
+        let link = Url::parse(consent_url).map_err(|_| refused())?;
+        if link.scheme() != "https"
+            || !link.username().is_empty()
+            || link.password().is_some()
+            || !self.consent().contains(&link.origin())
+        {
+            return Err(refused());
+        }
+        if !tool.url_mode {
+            let text = "Give consent in your browser, then try again.";
+            return Ok(ZitadelConsentPrompt::Text(CallToolResult::error(vec![
+                ContentBlock::text(text),
+            ])));
+        }
+        let bound = serde_json::to_vec(&canonical(&Value::Array(vec![
+            self.auth().config().issuer.as_str().into(),
+            caller.id.as_str().into(),
+            tool.name.clone().into(),
+            tool.arguments.clone(),
+            link.as_str().into(),
+        ])))
+        .map_err(|_| refused())?;
+        let digest = crate::jose::sha256(&bound);
+        let id = hex(digest.first_chunk::<16>().ok_or_else(refused)?);
+        let elicit = ElicitRequest::new(ElicitRequestParams::UrlElicitationParams {
+            meta: None,
+            message: "Give consent to continue, then try again.".into(),
+            url: link.to_string(),
+            elicitation_id: id.clone(),
+        });
+        let mut requests = BTreeMap::new();
+        requests.insert("url".to_owned(), InputRequest::Elicitation(elicit));
+        let mut result = InputRequiredResult::from_input_requests(requests);
+        result.request_state = Some(id);
+        Ok(ZitadelConsentPrompt::Link(result))
     }
 
     /// Reads the question of a page request. The request must carry the web session of the user

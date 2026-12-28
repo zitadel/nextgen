@@ -117,6 +117,10 @@ With a decider the endpoint asks the policy about each call of a caller with a t
 
 `ZitadelMcpServer::resource_mappings` sets the question for a resource or a resource template. A request for a resource with a mapping is an error without a decider on the endpoint. A resource whose URI has no `{` is a single resource. Another spelling of its URI, such as one with a query, a userinfo, a default port or a dot after the host, gets 403, also when a template matches it. One `subscriptions/listen` can name at most 19 resources.
 
+## Consent
+
+A tool whose call fails with `consent_required` gets the page of the login server in the error: the `consent` field of `ZitadelAuthError::ServerRefused` holds the link and the cause. `ZitadelMcpEndpoint::ask_consent` turns that error into an MCP URL mode elicitation, so the client opens the page. The link must be `https` on the origin of the login server or on an origin in `consent_origins` of the builder. The library never fetches it. A client without URL mode gets a text without the link. Retrying the call after consent works. The consent page of the login server must check that it is the same user who is logged in.
+
 ## Sender-bound tokens (DPoP)
 
 An endpoint can ask for a DPoP proof on each request with a token. See [stolen token protection](stolen-token-protection.md).
