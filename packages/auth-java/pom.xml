@@ -11,6 +11,7 @@
     <module>core</module>
     <module>servlet</module>
     <module>jaxrs</module>
+    <module>quarkus</module>
     <module>mcp</module>
     <module>examples/mcp</module>
     <module>examples/web</module>
@@ -18,6 +19,7 @@
     <module>examples/hosted</module>
     <module>examples/dropwizard</module>
     <module>examples/helidon</module>
+    <module>examples/quarkus</module>
   </modules>
   <properties>
     <maven.compiler.release>21</maven.compiler.release>
@@ -28,6 +30,7 @@
     <servlet.version>6.1.0</servlet.version>
     <jaxrs.version>3.1.0</jaxrs.version>
     <jersey.version>3.1.11</jersey.version>
+    <quarkus.version>4.0.2.1</quarkus.version>
   </properties>
   <build>
     <pluginManagement>
