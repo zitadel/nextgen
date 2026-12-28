@@ -128,10 +128,15 @@ function opensLinks(context: ZitadelToolContext): boolean {
 export class ZitadelUrlQuestions {
   readonly #auth: ZitadelAuth;
   readonly #origin: string;
+  readonly #consentOrigins: readonly string[];
 
-  constructor(auth: ZitadelAuth, resourceUrl: string) {
+  constructor(auth: ZitadelAuth, resourceUrl: string, consentOrigins: readonly string[] = []) {
     this.#auth = auth;
     this.#origin = new URL(resourceUrl).origin;
+    if (consentOrigins.some((one) => URL.parse(one)?.origin !== one || !one.startsWith("https:"))) {
+      throw new ZitadelAuthError("config_invalid", { field: "consentOrigins" });
+    }
+    this.#consentOrigins = [new URL(auth.config.issuer).origin, ...consentOrigins];
   }
 
   #sealer(): ZitadelSealer {
@@ -217,6 +222,74 @@ export class ZitadelUrlQuestions {
         },
         requestState: short,
       },
+    };
+  }
+
+  /**
+   * Asks the caller of a tool to give consent on the page that a `consent_required`
+   * error names. The link must be `https` on the origin of the login server or on
+   * a listed `consentOrigins` origin, and it is never fetched. A client without URL
+   * mode gets the text without the link. Retrying the call after consent works. The
+   * consent page of the login server must check that it is the same user.
+   *
+   * @throws ZitadelAuthError `login_required`, or `server_refused` for another link.
+   * @example
+   * ```ts
+   * const result = await endpoint.askConsent(ctx, error);
+   * ```
+   */
+  async consent(
+    context: ZitadelToolContext,
+    error: ZitadelAuthError,
+  ): Promise<ZitadelQuestionResult> {
+    if (error.consentUrl === undefined) {
+      throw error;
+    }
+    const extra = context.http?.authInfo?.extra;
+    const principal = extra?.principal as ZitadelPrincipal | undefined;
+    const calls = extra?.calls as ReadonlyMap<unknown, ZitadelToolCall> | undefined;
+    const call = calls?.get(context.mcpReq.id);
+    if (principal === undefined || call === undefined) {
+      throw new ZitadelAuthError("login_required", { loginUrl: undefined });
+    }
+    const link = URL.parse(error.consentUrl);
+    if (
+      link?.protocol !== "https:" ||
+      link.username !== "" ||
+      link.password !== "" ||
+      !this.#consentOrigins.includes(link.origin)
+    ) {
+      throw new ZitadelAuthError("server_refused", {});
+    }
+    if (!opensLinks(context)) {
+      const text = "Give consent in your browser, then try again.";
+      return { content: [{ type: "text", text }], isError: true };
+    }
+    const bound = stable([
+      this.#auth.issuer,
+      principal.id,
+      call.name,
+      call.arguments ?? null,
+      link.href,
+    ]);
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(bound));
+    const short = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0"))
+      .join("")
+      .slice(0, 32);
+    return {
+      resultType: "input_required",
+      inputRequests: {
+        url: {
+          method: "elicitation/create",
+          params: {
+            mode: "url",
+            message: "Give consent to continue, then try again.",
+            url: link.href,
+            elicitationId: short,
+          },
+        },
+      },
+      requestState: short,
     };
   }
 

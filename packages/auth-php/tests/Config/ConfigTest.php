@@ -176,6 +176,18 @@ final class ConfigTest extends TestCase
         yield 'an empty client id' => [static function (self $t): void {
             self::assertField('clientId', static fn(): ZitadelAuthConfig => new ZitadelAuthConfig('https://id.example.com', new ZitadelClientId('')));
         }];
+        yield 'a web login without a client' => [static function (self $t): void {
+            self::assertField('clientId', static fn(): ZitadelAuthConfig => new ZitadelAuthConfig('https://id.example.com', redirectUrl: 'https://app.example.com/callback'));
+        }];
+        yield 'a client secret without a client' => [static function (self $t): void {
+            self::assertField('clientSecret', static fn(): ZitadelAuthConfig => new ZitadelAuthConfig('https://id.example.com', clientSecret: new ZitadelSecret('secret')));
+        }];
+        yield 'an API without a client' => [static function (self $t): void {
+            self::assertNull(new ZitadelAuthConfig('https://id.example.com')->clientId);
+        }];
+        yield 'an environment of an API without a client' => [static function (self $t): void {
+            self::assertNull(ZitadelAuthConfig::fromEnv(['ZITADEL_ISSUER' => 'https://id.example.com'])->clientId);
+        }];
         yield 'a negative leeway' => [static function (self $t): void {
             $negative = new \DateInterval('PT1S');
             $negative->invert = 1;

@@ -784,3 +784,28 @@ async fn a_dpop_client_never_takes_a_bearer_token() {
 fn json_refresh() -> serde_json::Value {
     serde_json::json!({ "cases": serde_json::Value::Array(vec![serde_json::json!({ "name": serde_json::Value::from("renewed"), "status": serde_json::Value::from(200), "body": serde_json::json!({ "access_token": serde_json::Value::from("new"), "token_type": serde_json::Value::from("Bearer"), "expires_in": serde_json::Value::from(3600), "refresh_token": serde_json::Value::from("r2") }), "error": serde_json::Value::Null }), serde_json::json!({ "name": serde_json::Value::from("invalid grant"), "status": serde_json::Value::from(400), "body": serde_json::json!({ "error": serde_json::Value::from("invalid_grant") }), "error": serde_json::Value::from("renewal_refused") }), serde_json::json!({ "name": serde_json::Value::from("invalid request"), "status": serde_json::Value::from(400), "body": serde_json::json!({ "error": serde_json::Value::from("invalid_request") }), "error": serde_json::Value::from("renewal_refused") }), serde_json::json!({ "name": serde_json::Value::from("invalid client"), "status": serde_json::Value::from(401), "body": serde_json::json!({ "error": serde_json::Value::from("invalid_client") }), "error": serde_json::Value::from("server_refused") }), serde_json::json!({ "name": serde_json::Value::from("server error"), "status": serde_json::Value::from(500), "body": serde_json::json!({}), "error": serde_json::Value::from("server_unavailable") }), serde_json::json!({ "name": serde_json::Value::from("too many requests"), "status": serde_json::Value::from(429), "body": serde_json::json!({}), "error": serde_json::Value::from("server_unavailable") })]) })
 }
+
+mod without_a_client_id {
+    use super::*;
+
+    #[tokio::test]
+    async fn a_grant_names_the_client_id() {
+        let issuer: ZitadelIssuer = "https://issuer.test".parse().unwrap();
+        let services = services(
+            Server(Box::new(|_, _| (200, json!({})))),
+            ZitadelFixedClock::at(1000),
+        );
+        let client = ZitadelTokenClient::new(
+            issuer.clone(),
+            ZitadelClientId::new(""),
+            Arc::new(ZitadelPublicCredential),
+            ZitadelDiscovery::new(issuer, services.clone()),
+            services,
+        );
+        let code = match client.send(&old()).await {
+            Ok(_) => "ok",
+            Err(error) => error.code().as_str(),
+        };
+        assert_eq!(code, "config_invalid");
+    }
+}

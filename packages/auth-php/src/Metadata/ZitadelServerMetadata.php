@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Zitadel\Auth\Metadata;
 
+use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
 use Zitadel\Auth\Failure\ZitadelIssuerMismatchException;
 use Zitadel\Auth\Failure\ZitadelServerRefusedException;
 use Zitadel\Auth\Identifier\ZitadelIssuer;
@@ -23,11 +24,16 @@ final readonly class ZitadelServerMetadata
 
     /**
      * @param array<string, mixed> $values
+     * @throws ZitadelConfigInvalidException when the issuer differs from the document only by a trailing slash
      * @throws ZitadelIssuerMismatchException when the document names another issuer
      */
     public static function fromArray(ZitadelIssuer $expected, array $values): self
     {
-        if (($values['issuer'] ?? null) !== $expected->value) {
+        $named = $values['issuer'] ?? null;
+        if ($named !== $expected->value) {
+            if (is_string($named) && rtrim($named, '/') === rtrim($expected->value, '/')) {
+                throw new ZitadelConfigInvalidException('issuer', 'differs from the server only by a trailing slash');
+            }
             throw new ZitadelIssuerMismatchException('The metadata names another issuer.');
         }
 

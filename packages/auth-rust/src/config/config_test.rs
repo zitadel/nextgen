@@ -133,6 +133,45 @@ mod from_env_names_the_variable {
     }
 }
 
+mod from_env_without_a_client {
+    use super::*;
+
+    fn issuer_only() -> HashMap<&'static str, String> {
+        HashMap::from([("ZITADEL_ISSUER", "https://id.example.com".to_owned())])
+    }
+
+    #[test]
+    fn a_protected_api_needs_no_client_id() {
+        let config = read(&issuer_only()).unwrap();
+        assert_eq!(config.client_id().as_str(), "");
+        assert!(!config.is_hosted());
+    }
+
+    #[test]
+    fn a_client_secret_needs_a_client_id() {
+        let mut variables = issuer_only();
+        variables.insert("ZITADEL_CLIENT_SECRET", "s".repeat(32));
+        assert_eq!(field(read(&variables)), "ZITADEL_CLIENT_ID");
+    }
+
+    #[test]
+    fn a_web_login_needs_a_client_id() {
+        let mut variables = issuer_only();
+        variables.insert(
+            "ZITADEL_REDIRECT_URL",
+            "https://app.example.com/cb".to_owned(),
+        );
+        assert_eq!(field(read(&variables)), "ZITADEL_CLIENT_ID");
+    }
+
+    #[test]
+    fn an_empty_client_id_is_still_refused() {
+        let mut variables = issuer_only();
+        variables.insert("ZITADEL_CLIENT_ID", String::new());
+        assert_eq!(field(read(&variables)), "ZITADEL_CLIENT_ID");
+    }
+}
+
 mod validate_web_login {
     use super::*;
 

@@ -147,11 +147,8 @@ func (c ZitadelAuthConfig) WithDefaults() (ZitadelAuthConfig, error) {
 	if err != nil || !wire.Secure(issuer) || issuer.User != nil || issuer.RawQuery != "" || issuer.Fragment != "" {
 		return c, fail.ConfigInvalid("issuer")
 	}
-	switch {
-	case c.Hosted() && c.ProjectSecret.IsZero():
+	if c.Hosted() && c.ProjectSecret.IsZero() {
 		return c, fail.ConfigInvalid("projectSecret")
-	case !c.Hosted() && c.ClientID == "":
-		return c, fail.ConfigInvalid("clientId")
 	}
 	if c.LoginPath == "" {
 		c.LoginPath = DefaultLoginPath
@@ -231,10 +228,7 @@ func FromEnv(lookup func(string) (string, bool)) (ZitadelAuthConfig, error) {
 	if err != nil {
 		return c, err
 	}
-	client, err := required("ZITADEL_CLIENT_ID")
-	if err != nil {
-		return c, err
-	}
+	client, _ := lookup("ZITADEL_CLIENT_ID")
 	c.Issuer, c.ClientID = identifier.ZitadelIssuer(issuer), identifier.ZitadelClientID(client)
 	if v, ok := lookup("ZITADEL_CLIENT_SECRET"); ok {
 		if c.ClientSecret, err = credential.NewSecret(v); err != nil {

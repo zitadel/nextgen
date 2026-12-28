@@ -6,7 +6,7 @@ import logging
 from collections.abc import Callable, Sequence
 from dataclasses import replace
 from typing import Any
-from urllib.parse import urlencode, urljoin
+from urllib.parse import urlencode, urljoin, urlsplit
 
 from zitadel_auth.config.config import ZitadelAuthConfig, check_config, is_hosted
 from zitadel_auth.credential.sealer import ZitadelSealer
@@ -84,6 +84,7 @@ class ZitadelAuth:
         leeway = 60 if self.config.leeway_seconds is None else self.config.leeway_seconds
         self._leeway = leeway
         self._check_metadata(options.server_metadata)
+        self._check_consent_origins(options.consent_origins)
         check_receivers(options.logout_receivers or {})
         parts = create_parts(self.config, options)
         self.services, self.dialect, self.credential = (
@@ -377,6 +378,19 @@ class ZitadelAuth:
             or (metadata.keys_url is None and self.options.signing_keys is None)
         ):
             raise config_invalid("serverMetadata")
+
+    def _check_consent_origins(self, origins: Sequence[str]) -> None:
+        for one in origins:
+            parts = urlsplit(str(one))
+            if (
+                parts.scheme != "https"
+                or not parts.hostname
+                or "@" in parts.netloc
+                or parts.path not in ("", "/")
+                or parts.query
+                or parts.fragment
+            ):
+                raise config_invalid("consentOrigins")
 
     def _hosted_source(self) -> ZitadelHostedSession | None:
         config, services = self.config, self.services

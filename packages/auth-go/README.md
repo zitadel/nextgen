@@ -137,6 +137,8 @@ router.GET("/orders", ginauth.Require(a.Guards().Login()), func(c *gin.Context) 
 })
 ```
 
+These guards are for browser pages. A request without a session is sent to the login page, and on an API a valid token is sent there too, so an API must use the API form below, with the guard of `a.Resource`, which answers 401 and 403.
+
 ## Protect an API
 
 The address of the API is the audience of its tokens. The guard accepts users only, so use `resource.WithCallers` to accept services.
@@ -369,7 +371,7 @@ Options of the hosted login:
 Options of `a.Resource`:
 
 - `WithAudiences(audiences ...identifier.ZitadelAudience)`
-- `WithRoles(roles ...identifier.ZitadelRole)`
+- `WithRoles(roles ...identifier.ZitadelRole)` (every role is needed, in the active team)
 - `WithScopes(scopes ...identifier.ZitadelScope)`
 - `WithCallers(kinds ...dialect.ZitadelPrincipalKind)`
 - `WithProofs(checkers ...proof.ZitadelProofChecker)`

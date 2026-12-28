@@ -12,6 +12,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -417,6 +418,62 @@ func TestATokenWithALifetimeOfZeroIsNotKept(t *testing.T) {
 	first := get(t, s)
 	if get(t, s) == first {
 		t.Fatal("kept")
+	}
+}
+
+func TestAWaitingCallerCanStopWithoutStoppingTheFetch(t *testing.T) {
+	t.Parallel()
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	releaseOnce := sync.OnceFunc(func() { close(release) })
+	var asked atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if asked.Add(1) == 1 {
+			close(entered)
+		}
+		<-release
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = fmt.Fprint(w, `{"access_token":"t1","token_type":"Bearer","expires_in":3600}`)
+	}))
+	t.Cleanup(server.Close)
+	t.Cleanup(releaseOnce)
+	endpoint, err := url.Parse(server.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	clock := testkit.NewFixedClock(time.Unix(1_700_000_000, 0))
+	services := port.ZitadelServices{Clock: clock.Now}.WithDefaults()
+	client := grant.NewTokenClient(services, func(context.Context) (metadata.ZitadelServerMetadata, error) {
+		return metadata.ZitadelServerMetadata{TokenEndpoint: endpoint}, nil
+	}, credential.NewPublicCredential(), "web")
+	s, err := token.NewTokens(token.ZitadelTokensParts{Services: services, Tokens: client}).Service(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := make(chan error, 1)
+	go func() {
+		_, err := s.Token(t.Context())
+		first <- err
+	}()
+	<-entered
+	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
+	defer cancel()
+	second := make(chan error, 1)
+	go func() {
+		_, err := s.Token(ctx)
+		second <- err
+	}()
+	select {
+	case err := <-second:
+		if !errors.Is(err, context.DeadlineExceeded) {
+			t.Fatal(err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("the waiting caller did not stop")
+	}
+	releaseOnce()
+	if err := <-first; err != nil {
+		t.Fatal(err)
 	}
 }
 

@@ -139,6 +139,9 @@ impl ZitadelLogout {
         request: &Parts,
         options: ZitadelLogoutStartOptions,
     ) -> Result<ZitadelRedirect> {
+        if matches!(&self.kind, Kind::Client(parts) if parts.client_id.as_str().is_empty()) {
+            return Err(ZitadelAuthError::config_invalid("client_id"));
+        }
         let mut operation = Operation::new(
             telemetry::SPAN_LOGOUT_START,
             telemetry::span!(telemetry::SPAN_LOGOUT_START, zitadel.logout.revoke),

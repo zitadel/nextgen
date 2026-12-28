@@ -49,6 +49,8 @@ app.Run();
 | `ZITADEL_SESSION_IDLE`, `ZITADEL_SESSION_MAX` | `Lifetime`, in seconds |
 | `ZITADEL_URL`, `ZITADEL_PROJECT_ID`, `ZITADEL_PROJECT_SECRET` | The hosted mode, when there is no client ID |
 
+Login, logout and token calls need the client ID. An API that only verifies tokens can leave it out.
+
 Other settings: `Scopes`, `DefaultReturnTo`, `Leeway`, `Timeout`, `MfaAcrValues`, `LoginPath`, `SignIn`, `TrustForwardedHeaders`, `ProxyTimeout`. `Leeway` is the accepted clock difference, 60 seconds by default and at most 5 minutes. `ZitadelAuthOptions` replaces the parts: transport, clock, cache, locker, session source, credential, decider, dialect and more.
 
 ## Login
@@ -113,7 +115,10 @@ var orders = auth.Resource(ZitadelResourceUrl.From("https://orders.example.com")
     callers: [ZitadelPrincipalKind.User, ZitadelPrincipalKind.Service],
     problemDetails: true);
 app.MapGet("/orders", () => "ok").RequireZitadel(orders.Guard());
+app.MapGet(new Uri(orders.Document.Url).AbsolutePath, () => Results.Content(orders.Document.ToJson(), "application/json"));
 ```
+
+The last line serves the RFC 9728 document that the 401 points to. Without it, the metadata URL returns 404.
 
 On ZITADEL v4, set `audiences` to the project ID, and give the API a client secret. The list replaces the resource address. More: [API protection](docs/api-protection.md) and [tokens](docs/tokens.md).
 

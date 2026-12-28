@@ -666,7 +666,7 @@ mod built_in_guards {
         };
 
         assert_eq!(proceed.principal.unwrap().id.as_str(), "ada");
-        assert_eq!(proceed.session.unwrap().user_id.as_str(), "ada");
+        assert!(proceed.session.is_none());
     }
 
     #[tokio::test]
@@ -1087,5 +1087,44 @@ impl ZitadelGuard for SeesOnly {
             let error = ZitadelAuthError::permission_missing(Vec::new());
             ZitadelGuardResult::Refuse(ZitadelRefuse::from(error))
         }
+    }
+}
+
+struct Refusing;
+
+#[async_trait]
+impl ZitadelTokenVerifier for Refusing {
+    async fn verify(
+        &self,
+        _: &ZitadelAccessToken,
+        _: &ZitadelExpectation,
+    ) -> Result<ZitadelPrincipal> {
+        Err(ZitadelAuthError::token_invalid("another instance"))
+    }
+}
+
+mod two_instances {
+    use super::*;
+
+    fn expectation() -> ZitadelExpectation {
+        ZitadelExpectation::new(
+            "https://issuer.test".parse().unwrap(),
+            vec![ZitadelAudience::new("api")],
+        )
+        .unwrap()
+    }
+
+    #[tokio::test]
+    async fn a_caller_of_another_instance_is_checked_again() {
+        let first = ZitadelRejectGuard::new(dialect()).tokens(Arc::new(Fixed), expectation());
+        let second = ZitadelRejectGuard::new(dialect()).tokens(Arc::new(Refusing), expectation());
+        let guard = ZitadelAllGuards::new([first.into_shared(), second.into_shared()]).unwrap();
+        let request = http::Request::get("/")
+            .header(http::header::AUTHORIZATION, "Bearer user")
+            .body(ZitadelBody::empty())
+            .unwrap();
+        let mut service = guard.into_layer().layer(Passed);
+        let response = service.call(request).await.unwrap();
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
     }
 }

@@ -114,6 +114,9 @@ func (l *ZitadelLogout) Start(r *http.Request, o ZitadelLogoutStartOptions) (red
 	defer func() {
 		end(err, telemetry.ZitadelAttribute{Key: telemetry.AttributeLogoutRevoke, Value: o.RevokeTokens})
 	}()
+	if l.parts.ClientID == "" {
+		return redirect, failure.New(failure.CodeConfigInvalid, failure.Field("clientId"))
+	}
 	returnTo := l.returnTo(r, o.ReturnTo)
 	local, err := url.Parse(returnTo)
 	if err != nil {

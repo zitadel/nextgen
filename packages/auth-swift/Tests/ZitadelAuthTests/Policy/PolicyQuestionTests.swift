@@ -126,3 +126,71 @@ private struct Asking {
         #expect(app.refused.value?.field == "question")
     }
 }
+
+private let capable: ZitadelJSON = ["io.modelcontextprotocol/clientCapabilities": ["elicitation": ["url": [:]]]]
+private let incapable: ZitadelJSON = ["io.modelcontextprotocol/clientCapabilities": ["elicitation": [:]]]
+
+private struct Consent {
+    let issuer = ZitadelFakeIssuer()
+    let questions: ZitadelUrlQuestions
+
+    init(origins: [String] = []) throws {
+        let auth = try ZitadelAuth(
+            issuer.config(), options: ZitadelAuthOptions(services: issuer.services, consentOrigins: origins))
+        questions = try ZitadelUrlQuestions(auth, resourceURL: "https://mcp.example.com/mcp")
+    }
+
+    func ask(_ link: String?, _ envelope: ZitadelJSON? = capable) throws -> ZitadelUrlQuestionState {
+        var error = ZitadelAuthError(.serverRefused, serverError: "consent_required")
+        error.consentURL = link
+        error.consentCause = "scope"
+        let context = ZitadelToolContext(requestId: ZitadelJSON(1), authInfo: nil, envelope: envelope)
+        return try questions.askConsent(context, error)
+    }
+}
+
+private func linkOf(_ state: ZitadelUrlQuestionState) -> String? {
+    guard case .unanswered(let result) = state else { return nil }
+    return result["inputRequests"]?["url"]?["params"]?["url"]?.string
+}
+
+@Suite private struct ConsentLinks {
+    @Test func offersTheLinkOfTheLoginServerAsAURLQuestion() throws {
+        let link = "https://issuer.example.com/ui/consent?id=1"
+        #expect(linkOf(try Consent().ask(link)) == link)
+    }
+
+    @Test func offersALinkOfAnAllowedOrigin() throws {
+        let link = "https://consent.example.com/c"
+        #expect(linkOf(try Consent(origins: ["https://consent.example.com"]).ask(link)) == link)
+    }
+
+    @Test(arguments: [
+        "https://evil.example.com/c", "http://issuer.example.com/c", "https://u:p@issuer.example.com/c",
+        "/relative", "https://issuer.example.com.evil.example/c",
+    ])
+    func refusesALinkThatIsNotAnHttpsLinkOfAnAllowedOrigin(_ link: String) throws {
+        let consent = try Consent(origins: ["https://consent.example.com"])
+        #expect(throws: ZitadelAuthError.self) { try consent.ask(link) }
+    }
+
+    @Test func refusesAnErrorWithoutAConsentLink() throws {
+        #expect(throws: ZitadelAuthError.self) { try Consent().ask(nil) }
+    }
+
+    @Test func answersWithoutURLModeWithoutALink() throws {
+        guard case .unanswered(let result) = try Consent().ask("https://issuer.example.com/ui/consent?id=1", incapable)
+        else {
+            Issue.record("expected an unanswered question")
+            return
+        }
+        #expect(result["isError"]?.bool == true)
+        #expect(!result.text().contains("example.com"))
+    }
+
+    @Test func neverFetchesTheLink() throws {
+        let consent = try Consent()
+        _ = try consent.ask("https://issuer.example.com/ui/consent?id=1")
+        #expect(consent.issuer.requests.isEmpty)
+    }
+}

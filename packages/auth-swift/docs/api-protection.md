@@ -11,7 +11,9 @@ return await orders.wrap(request) { _, caller in
 }
 ```
 
-`resource` accepts bearer tokens for one address. A JWT token is checked with the keys of the issuer. An opaque token is checked at the server (introspection), which needs a client secret. `audiences` replaces the resource address as the accepted audience; ZITADEL v4 puts the project ID into `aud`. Set `callers` to let services in.
+`resource` accepts bearer tokens for one address. A JWT token is checked with the keys of the issuer. An opaque token is checked at the server (introspection), which needs a client ID and a client secret. Protecting a JWT API needs only the issuer; a client ID is required for login, logout and the calls to the token endpoint. `audiences` replaces the resource address as the accepted audience; ZITADEL v4 puts the project ID into `aud`. Set `callers` to let services in.
+
+`roles` need all the listed roles in the active team of the caller. A role in another team, or a caller without an active team, gets 403.
 
 `orders.document` holds the protected resource metadata (RFC 9728).
 

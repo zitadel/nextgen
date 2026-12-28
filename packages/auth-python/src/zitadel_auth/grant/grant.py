@@ -327,11 +327,16 @@ class ZitadelTokenClient:
             return parsed or {}
         error = (parsed or {}).get("error")
         description = (parsed or {}).get("error_description")
+        link = (parsed or {}).get("consent_url")
+        reason = (parsed or {}).get("cause")
+        consent = error == "consent_required"
         down = answer.status >= 500 or answer.status == 429 or answer.ok
         raise ZitadelAuthError(
             "server_unavailable" if down else "server_refused",
             server_error=error if isinstance(error, str) else None,
             server_description=description if isinstance(description, str) else None,
+            consent_url=link if consent and isinstance(link, str) else None,
+            consent_cause=reason if consent and isinstance(reason, str) else None,
         )
 
 

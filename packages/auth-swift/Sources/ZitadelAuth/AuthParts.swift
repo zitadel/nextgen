@@ -15,11 +15,22 @@ struct Parts {
         services = options.services
         dialect = options.dialect ?? ZitadelV4Dialect()
         // The hosted mode has no client, and never calls with its credential.
-        let clientId = try config.clientId ?? ZitadelClientId("hosted")
-        self.clientId = clientId
-        credential =
-            options.credential
-            ?? config.clientSecret.map { ZitadelSecretCredential(clientId, $0) as any ZitadelCredential }
-            ?? ZitadelPublicCredential(clientId)
+        self.clientId = try config.clientId ?? ZitadelClientId("hosted")
+        if let given = options.credential {
+            credential = given
+        } else if let configured = config.clientId {
+            credential =
+                config.clientSecret.map { ZitadelSecretCredential(configured, $0) as any ZitadelCredential }
+                ?? ZitadelPublicCredential(configured)
+        } else {
+            credential = ZitadelNoClientCredential()
+        }
+    }
+}
+
+/// The credential of a setting without a client ID. A call that needs one fails before it is sent.
+struct ZitadelNoClientCredential: ZitadelCredential {
+    func authenticate(_ request: ZitadelTokenRequest) async throws -> ZitadelTokenRequest {
+        throw ZitadelAuthError.config("clientId")
     }
 }

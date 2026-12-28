@@ -113,10 +113,13 @@ class ZitadelAuthConfig:
                 )
             )
         issuer = required("ZITADEL_ISSUER")
-        client_id = required("ZITADEL_CLIENT_ID")
-        # Set but empty is an error, so a lost value never makes the client public.
+        # An API needs no client ID. Set but empty is an error, so a lost value never makes
+        # the client public.
+        client_id = required("ZITADEL_CLIENT_ID") if "ZITADEL_CLIENT_ID" in env else None
         secret = None
         if "ZITADEL_CLIENT_SECRET" in env:
+            if client_id is None:
+                raise config_invalid("ZITADEL_CLIENT_ID")
             secret = ZitadelSecret(required("ZITADEL_CLIENT_SECRET"))
         config = cls(issuer=issuer, client_id=client_id, client_secret=secret)
         web = (
@@ -151,7 +154,10 @@ def check_config(config: ZitadelAuthConfig) -> ZitadelAuthConfig:
     hosted = is_hosted(config)
     if hosted and config.project_secret is None:
         raise config_invalid("projectSecret")
-    client_id = None if hosted else ZitadelClientId.from_string(config.client_id or "")
+    # Protecting an API needs no client ID. The flows that use one check it when they run.
+    client_id = None
+    if not hosted and config.client_id is not None:
+        client_id = ZitadelClientId.from_string(config.client_id)
     login_path = config.login_path or DEFAULT_LOGIN_PATH
     if parse_local_path(login_path) is None:
         raise config_invalid("loginPath")
@@ -164,6 +170,8 @@ def check_config(config: ZitadelAuthConfig) -> ZitadelAuthConfig:
         raise config_invalid("redirectUrl")
     # The hosted mode keeps no session of its own, so it needs no secret.
     if not hosted and (redirect is not None or secrets is not None or lifetime is not None):
+        if client_id is None:
+            raise config_invalid("clientId")
         if redirect is None:
             raise config_invalid("redirectUrl")
         if not secrets or any(len(one.reveal().encode()) < 32 for one in secrets):

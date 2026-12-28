@@ -31,6 +31,7 @@ use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
 use Zitadel\Auth\Failure\ZitadelErrorCode;
 use Zitadel\Auth\Failure\ZitadelLoginRequiredException;
 use Zitadel\Auth\Failure\ZitadelPermissionMissingException;
+use Zitadel\Auth\Failure\ZitadelServerRefusedException;
 use Zitadel\Auth\Failure\ZitadelTokenInvalidException;
 use Zitadel\Auth\Guard\ZitadelRefuse;
 use Zitadel\Auth\Identifier\ZitadelAudience;
@@ -659,6 +660,57 @@ final readonly class ZitadelMcpEndpoint implements MiddlewareInterface
     }
 
     /**
+     * Asks the user to give consent on the page that a `consent_required` error names. The link is
+     * only offered, never fetched, and only when it is https on the origin of the login server or
+     * one of `consentOrigins`. The consent page must check that it is the user who made the call.
+     * The call is retried after the consent, so a retry that still needs it asks again.
+     *
+     * @throws ZitadelServerRefusedException when the error has no link or the link is not allowed
+     * @throws ZitadelPermissionMissingException when the client cannot open a page; the message has no link
+     */
+    public function askConsent(RequestContext $context, ZitadelServerRefusedException $error): ZitadelUrlAnswer
+    {
+        $link = $error->consentUrl ?? throw new ZitadelServerRefusedException('The server sent no consent link.');
+        if (!$this->allowedConsentLink($link)) {
+            throw new ZitadelServerRefusedException('The consent link is not on an allowed origin.');
+        }
+        if (!$context->getClientGateway()->supportsElicitationUrl()) {
+            throw new ZitadelPermissionMissingException('The client cannot open a consent page, so the user cannot give consent.');
+        }
+
+        return new ZitadelUrlAnswer(false, new InputRequiredResult(
+            ['url' => ElicitRequest::forUrl('Consent is needed to continue.', $link)],
+            $context->mintRequestState(['consent' => hash('sha256', $link)]),
+        ));
+    }
+
+    /** True for an https link on the origin of the login server or one of the `consentOrigins`. */
+    private function allowedConsentLink(string $link): bool
+    {
+        $uri = \Uri\Rfc3986\Uri::parse($link);
+        if ($uri === null || $uri->getScheme() !== 'https' || $uri->getRawUserInfo() !== null || ($uri->getHost() ?? '') === '') {
+            return false;
+        }
+        $origin = self::originOf($uri);
+        foreach ([$this->auth->config->issuer->value, ...$this->auth->options->consentOrigins] as $allowed) {
+            $other = \Uri\Rfc3986\Uri::parse($allowed);
+            if ($other !== null && self::originOf($other) === $origin) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static function originOf(\Uri\Rfc3986\Uri $uri): string
+    {
+        $port = $uri->getPort();
+
+        return strtolower((string) $uri->getScheme()) . '://' . strtolower((string) $uri->getHost())
+            . ($port === null || $port === 443 ? '' : ':' . $port);
+    }
+
+    /**
      * Reads the question of the page request. Mount the page behind the login guard: only the
      * user who was asked can complete it.
      */
@@ -804,7 +856,7 @@ final readonly class ZitadelMcpEndpoint implements MiddlewareInterface
             return $this->status(403);
         }
         $team = $principal->team;
-        if ($rule->roles !== [] && ($team === null || !array_any(
+        if ($rule->roles !== [] && ($team === null || !array_all(
             $rule->roles,
             static fn(string $role): bool => $principal->hasRole(new ZitadelRole($role), $team),
         ))) {

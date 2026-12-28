@@ -112,7 +112,7 @@ public sealed class ZitadelProtectedResource
         if (!_callers.Contains(principal.Kind)) return ZitadelRefuse.Of(403, ZitadelErrorCode.PermissionMissing, headers: headers, problemDetails: _problemDetails);
         if (!_scopes.All(principal.HasScope))
             return ZitadelRefuse.Of(403, ZitadelErrorCode.PermissionMissing, Challenges(new() { Error = "insufficient_scope", Scope = scopes }), headers, _problemDetails);
-        if (_roles.Count > 0 && !_roles.Any(r => principal.Holds(r)))
+        if (_roles.Count > 0 && !_roles.All(r => principal.Holds(r)))
             return ZitadelRefuse.Of(403, ZitadelErrorCode.PermissionMissing, headers: headers, problemDetails: _problemDetails);
         return new ZitadelProceed(principal, null, headers);
     }

@@ -48,6 +48,8 @@ type ZitadelGuardParts struct {
 	// a session goes there, with SignIn in the query.
 	LoginPath string
 	SignIn    config.ZitadelSignInOptions
+	// owner tells the guards of one instance apart. NewGuards sets it.
+	owner *byte
 }
 
 type options struct {
@@ -413,6 +415,8 @@ func (g *ZitadelRejectGuard) pass(result ZitadelGuardResult) ZitadelGuardResult 
 type checkedCaller struct {
 	principal dialect.ZitadelPrincipal
 	session   *session.ZitadelUserSession
+	// owner is the instance whose guard checked the principal.
+	owner *byte
 	// passed are the guards that authenticated and passed, each with what it
 	// found.
 	passed []passedGuard
@@ -448,9 +452,31 @@ func same(a, b ZitadelGuard) bool {
 	return a != nil && reflect.TypeOf(a).Kind() == reflect.Pointer && a == b
 }
 
-// current decides with inner, which finds the caller of the request.
+// ownerOf is the instance that made the guard, or nil.
+func ownerOf(g ZitadelGuard) *byte {
+	switch w := g.(type) {
+	case *ZitadelLoginGuard:
+		return w.parts.owner
+	case *ZitadelRejectGuard:
+		return w.parts.owner
+	case *ZitadelPermissionGuard:
+		return ownerOf(w.inner)
+	case *ZitadelAssuranceGuard:
+		return ownerOf(w.inner)
+	case *ZitadelActorGuard:
+		return ownerOf(w.inner)
+	case *ZitadelAllGuards:
+		return ownerOf(w.guards[0])
+	}
+	return nil
+}
+
+// current decides with inner, which finds the caller of the request. A caller
+// that an earlier guard of All found is reused only by guards of the same
+// instance.
 func current(inner ZitadelGuard, r *http.Request) ZitadelGuardResult {
 	c, checked := r.Context().Value(checkedCallerKey{}).(checkedCaller)
+	mine := checked && !c.principal.IsZero() && c.owner == ownerOf(inner)
 	// The guard that already passed in this All does not authenticate twice,
 	// because a proof works once. Any other guard always runs.
 	for _, p := range c.passed {
@@ -461,7 +487,7 @@ func current(inner ZitadelGuard, r *http.Request) ZitadelGuardResult {
 	switch g := inner.(type) {
 	case nil:
 		// Without an inner guard the caller comes from the request.
-		if checked {
+		if mine {
 			return Proceed(c.principal, c.session)
 		}
 		p, ok := PrincipalFrom(r.Context())
@@ -478,14 +504,17 @@ func current(inner ZitadelGuard, r *http.Request) ZitadelGuardResult {
 		return Proceed(p, s)
 	// A login guard only reads the session, which an earlier one did.
 	case *ZitadelLoginGuard:
-		if checked {
+		if mine {
 			return Proceed(c.principal, c.session)
 		}
 	// Without proofs a token can be checked again. A guard with proofs checks
 	// them itself.
 	case *ZitadelRejectGuard:
-		if checked && len(g.options.proofs) == 0 && (!g.tokenOnly || c.session == nil) {
+		if mine && len(g.options.proofs) == 0 && (!g.tokenOnly || c.session == nil) {
 			return g.again(r, c)
+		}
+		if _, scheme, err := binding.Token(r); mine && err == nil && scheme == "" && !g.tokenOnly && c.session != nil {
+			return g.pass(Proceed(c.principal, c.session))
 		}
 	}
 	// A built-in inner guard is part of this decision and not a second one.
@@ -708,29 +737,35 @@ func All(guards ...ZitadelGuard) (*ZitadelAllGuards, error) {
 func (a *ZitadelAllGuards) Decide(r *http.Request) ZitadelGuardResult {
 	var out ZitadelGuardResult
 	out.outcome = proceed
-	checked, _ := r.Context().Value(checkedCallerKey{}).(checkedCaller)
+	base := r.Context()
+	checked, _ := base.Value(checkedCallerKey{}).(checkedCaller)
 	for _, g := range a.guards {
 		result := g.Decide(r)
 		if !result.Allowed() {
 			return result.WithCookies(out.cookies...)
 		}
+		if out.principal.IsZero() && !result.principal.IsZero() {
+			checked.owner = ownerOf(g)
+		}
 		if out.principal.IsZero() {
 			out.principal = result.principal
+		}
+		// A caller that a token guard checked replaces an earlier session.
+		if !result.principal.IsZero() && result.session == nil {
+			out.session, checked.session = nil, nil
 		}
 		if out.session == nil {
 			out.session = result.session
 		}
 		out.cookies = append(out.cookies, result.cookies...)
 		out = out.WithHeaders(result.header)
-		ctx := result.Context(r.Context())
 		if !result.principal.IsZero() {
 			checked.passed = append(slices.Clip(checked.passed), passedGuard{authenticating(g), result.principal, result.session})
 		}
 		if !out.principal.IsZero() {
 			checked.principal, checked.session = out.principal, out.session
-			ctx = context.WithValue(ctx, checkedCallerKey{}, checked)
 		}
-		r = r.WithContext(ctx)
+		r = r.WithContext(context.WithValue(base, checkedCallerKey{}, checked))
 	}
 	return out
 }
@@ -739,7 +774,10 @@ func (a *ZitadelAllGuards) Decide(r *http.Request) ZitadelGuardResult {
 type ZitadelGuards struct{ parts ZitadelGuardParts }
 
 // NewGuards needs the parts.
-func NewGuards(parts ZitadelGuardParts) *ZitadelGuards { return &ZitadelGuards{parts: parts} }
+func NewGuards(parts ZitadelGuardParts) *ZitadelGuards {
+	parts.owner = new(byte)
+	return &ZitadelGuards{parts: parts}
+}
 
 // Login sends users without a session to the login page.
 func (g *ZitadelGuards) Login() *ZitadelLoginGuard { return NewLogin(g.parts) }

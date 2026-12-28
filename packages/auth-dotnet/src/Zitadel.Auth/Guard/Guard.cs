@@ -36,7 +36,12 @@ public sealed record ZitadelGuardContext(ZitadelPrincipal? Principal = null, Zit
     internal Checked? Checked { get; init; }
 }
 
-internal sealed record Checked(ZitadelPrincipal Principal, ZitadelUserSession? Session, IReadOnlyDictionary<IZitadelGuard, ZitadelProceed> Passed);
+internal sealed record Checked(ZitadelPrincipal Principal, ZitadelUserSession? Session, IReadOnlyDictionary<IZitadelGuard, ZitadelProceed> Passed, object? Owner);
+
+internal interface IOwnedGuard
+{
+    object? Owner { get; }
+}
 
 /// <summary>A rule in front of a route.</summary>
 public interface IZitadelGuard

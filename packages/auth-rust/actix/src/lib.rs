@@ -76,6 +76,10 @@ fn parts(request: &HttpRequest) -> http::request::Parts {
     parts
 }
 
+/// The instance of the last guard that let the request on.
+#[derive(Clone, Copy)]
+struct GuardOwner(Option<usize>);
+
 /// The session middleware asked about this request, with this outcome.
 struct Checked(Option<ZitadelAuthError>, ZitadelSessions);
 
@@ -241,7 +245,18 @@ where
         let guard = Arc::clone(&self.guard);
         let service = Rc::clone(&self.service);
         Box::pin(async move {
+            let owner = guard.owner();
             let mut seen = ZitadelGuardRequest::new(parts(request.request()));
+            // A caller that a guard of another instance let on is no input of this guard.
+            if request
+                .request()
+                .extensions()
+                .get::<GuardOwner>()
+                .is_some_and(|found| found.0 != owner)
+            {
+                seen.parts.extensions.remove::<ZitadelPrincipal>();
+                seen.parts.extensions.remove::<ZitadelUserSession>();
+            }
             let limit = guard.body_limit();
             if limit > 0 {
                 let mut payload = request.take_payload();
@@ -266,6 +281,7 @@ where
             };
             match guard.decide(seen).await {
                 ZitadelGuardResult::Proceed(proceed) => {
+                    request.extensions_mut().insert(GuardOwner(owner));
                     if let Some(principal) = proceed.principal {
                         request.extensions_mut().insert(principal);
                     }

@@ -108,7 +108,11 @@ class ZitadelServiceTokenSource:
         )
 
     def token(self) -> ZitadelAccessToken:
-        with self._lock:
+        # A caller that waits for the fetch of another gives up after the timeout of the
+        # services. The fetch goes on for the caller that holds the lock.
+        if not self._lock.acquire(timeout=self._services.timeout):
+            raise ZitadelAuthError("try_again")
+        try:
             if (
                 self._held is not None
                 and self._held[1] > self._services.clock.now()
@@ -116,6 +120,8 @@ class ZitadelServiceTokenSource:
             ):
                 return self._held[0]
             return self._fetch()
+        finally:
+            self._lock.release()
 
     def _fetch(self) -> ZitadelAccessToken:
         digest = hashlib.sha256(self._identity().encode()).digest()

@@ -61,6 +61,10 @@ Put `create(...)` in the `_meta` of a tool, prompt or resource. A rule has `publ
 
 The endpoint option `scopes` lists scopes that every call with a token needs.
 
+## Ask the user for consent
+
+When a call fails with `consent_required`, the error carries `consentUrl` and `consentCause`. Return `endpoint.askConsent(ctx, error)` from the tool. A client with URL mode gets the link as an elicitation; a client without it gets a text without a link. The link must be `https` on the origin of the login server or on an origin listed in `consentOrigins` of the endpoint. The library never fetches it. Retrying the call after consent works. The consent page of the login server must check that the signed-in user is the one who made the call.
+
 ## Control who sees each tool
 
 By default the list methods show only what the caller can call. A caller without a token can list. It sees the `public` entries, the entries with no rule and no mapping, and the entries that are visible to everyone. An entry that needs only one more scope or a stronger login stays in the list, so the client learns how to get it. With `coaz`, the endpoint asks the decision point about each listed entry of a caller with a token, except templates and mappings that read arguments.

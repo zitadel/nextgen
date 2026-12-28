@@ -227,6 +227,13 @@ pub trait ZitadelGuard: Send + Sync {
     fn telemetry_name(&self) -> Option<&'static str> {
         None
     }
+
+    /// The auth instance that the guard belongs to. A caller that one instance found is reused
+    /// only by guards of that instance.
+    #[doc(hidden)]
+    fn owner(&self) -> Option<usize> {
+        None
+    }
 }
 
 #[async_trait]
@@ -239,6 +246,9 @@ impl<G: ZitadelGuard + ?Sized> ZitadelGuard for Arc<G> {
     }
     fn telemetry_name(&self) -> Option<&'static str> {
         (**self).telemetry_name()
+    }
+    fn owner(&self) -> Option<usize> {
+        (**self).owner()
     }
 }
 
@@ -392,6 +402,10 @@ where
             match decision {
                 ZitadelGuardResult::Proceed(proceed) => {
                     let extensions = &mut seen.parts.extensions;
+                    // A caller from a token is no session: an earlier cookie session is removed.
+                    if proceed.principal.is_some() && proceed.session.is_none() {
+                        extensions.remove::<ZitadelUserSession>();
+                    }
                     if let Some(principal) = proceed.principal {
                         extensions.insert(principal);
                     }
@@ -428,6 +442,11 @@ where
                     Ok(response)
                 }
                 ZitadelGuardResult::Refuse(refuse) => {
+                    tracing::warn!(
+                        code = %refuse.code,
+                        status = refuse.status.as_u16(),
+                        "a request was refused"
+                    );
                     let mut response = refuse.into_response();
                     secure_cookies(local, response.headers_mut());
                     Ok(response)

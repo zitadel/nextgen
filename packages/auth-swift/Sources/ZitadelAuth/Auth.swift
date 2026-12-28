@@ -75,6 +75,11 @@ public final class ZitadelAuth: Sendable {
 
     public init(_ config: ZitadelAuthConfig, options: ZitadelAuthOptions = ZitadelAuthOptions()) throws {
         try config.check()
+        for origin in options.consentOrigins {
+            guard let link = ZitadelURL(origin), link.scheme == "https", link.userInfo == nil, link.path == "/",
+                link.query == nil, link.fragment == nil
+            else { throw ZitadelAuthError.config("consentOrigins") }
+        }
         if config.clientSecret != nil, options.credential != nil {
             throw ZitadelAuthError.config("clientSecret, credential")
         }

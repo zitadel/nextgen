@@ -83,6 +83,8 @@ class ZitadelAuthError(Exception):
         standard: str | None = None,
         server_error: str | None = None,
         server_description: str | None = None,
+        consent_url: str | None = None,
+        consent_cause: str | None = None,
     ) -> None:
         self.code = ZitadelErrorCode(code)
         self.setting = setting
@@ -91,6 +93,9 @@ class ZitadelAuthError(Exception):
         self.standard = standard
         self.server_error = server_error
         self.server_description = server_description
+        # The page where the user gives consent, and the reason, of a consent_required error.
+        self.consent_url = consent_url
+        self.consent_cause = consent_cause
         super().__init__(f"{self.code}{f' ({setting})' if setting is not None else ''}")
         if cause is not None:
             self.__cause__ = cause

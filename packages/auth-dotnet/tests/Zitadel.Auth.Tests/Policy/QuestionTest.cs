@@ -60,4 +60,53 @@ public class QuestionTest
         var second = await new UrlQuestions(other, Url).AskAsync(context, question, TestContext.Current.CancellationToken);
         Assert.NotEqual(first.Result!["requestState"]!.GetValue<string>(), second.Result!["requestState"]!.GetValue<string>());
     }
+
+    public class AConsentLinkNeedsAnAllowedOrigin
+    {
+        private const string Login = "https://issuer.example.com";
+        private static readonly string[] Listed = ["https://consent.example.net"];
+
+        private static ZitadelAuthException Refusal(string url, string? cause = null) =>
+            new(ZitadelErrorCode.LoginRefused, consentUrl: new Uri(url), consentCause: cause);
+
+        private static ZitadelToolContext Context(bool opensLinks = true) => new(null, "connect", null, opensLinks);
+
+        private static UrlQuestions Questions()
+        {
+            var issuer = new ZitadelFakeIssuer();
+            return new(new ZitadelAuth(issuer.Config(), issuer.Options()), Url);
+        }
+
+        [Theory]
+        [InlineData(Login + "/consent?id=1", true)]
+        [InlineData("https://consent.example.net/grant", true)]
+        [InlineData("https://evil.example/grant", false)]
+        [InlineData("http://issuer.example.com/consent", false)]
+        [InlineData("https://user:pw@issuer.example.com/consent", false)]
+        public void OffersOnlyAnAllowedLink(string url, bool offered)
+        {
+            var state = Questions().AskConsent(Context(), Refusal(url), Listed);
+            if (offered) Assert.Equal(url, state.Result!["inputRequests"]!["url"]!["params"]!["url"]!.GetValue<string>());
+            else
+            {
+                Assert.True(state.Result!["isError"]!.GetValue<bool>());
+                Assert.DoesNotContain(url, state.Result!.ToJsonString(), StringComparison.Ordinal);
+            }
+        }
+
+        [Fact]
+        public void AClientWithoutUrlModeGetsAnErrorWithoutTheLink()
+        {
+            var state = Questions().AskConsent(Context(opensLinks: false), Refusal(Login + "/consent", "terms"), Listed);
+            Assert.True(state.Result!["isError"]!.GetValue<bool>());
+            Assert.DoesNotContain("https://", state.Result!.ToJsonString(), StringComparison.Ordinal);
+        }
+
+        [Fact]
+        public void TheCauseIsTheMessageOfTheElicitation()
+        {
+            var state = Questions().AskConsent(Context(), Refusal(Login + "/consent", "terms"), Listed);
+            Assert.Equal("terms", state.Result!["inputRequests"]!["url"]!["params"]!["message"]!.GetValue<string>());
+        }
+    }
 }
