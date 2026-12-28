@@ -6,7 +6,7 @@ Copy `.env.example` to `.env` and set the values. Then load the file into the en
 
 ```sh
 set -a; . ./.env; set +a
-go run .
+GOWORK=off go run .
 ```
 
 The page http://localhost:3000/token shows your access token, for a try of the API and the MCP server. Do not copy that page into a real application.
