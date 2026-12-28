@@ -23,6 +23,7 @@ import java.util.Optional;
 public final class ZitadelServletFilter implements Filter {
     private static final String SESSION = "com.zitadel.auth.session";
     private static final String PRINCIPAL = "com.zitadel.auth.principal";
+    static final String CONTEXT = "com.zitadel.auth.context";
     private static final int ROUTE_BODY = 1024 * 1024;
 
     private final ZitadelRouteHandler routes;
@@ -70,6 +71,8 @@ public final class ZitadelServletFilter implements Filter {
             ZitadelServlets.write(opened.response(), response);
             return;
         }
+        // The guard filters behind this one take the context, so that the session is opened once.
+        request.setAttribute(CONTEXT, opened.context());
         request.setAttribute(SESSION, opened.session());
         request.setAttribute(PRINCIPAL, opened.principal());
         if (!opened.cookies().isEmpty()) {
