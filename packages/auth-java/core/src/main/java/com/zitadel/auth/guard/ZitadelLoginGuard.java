@@ -27,8 +27,16 @@ public final class ZitadelLoginGuard implements ZitadelGuard {
         }
     }
 
+    ZitadelGuardParts parts() {
+        return parts;
+    }
+
     @Override
     public ZitadelGuardResult decide(ZitadelHttpRequest request, ZitadelGuardContext context) {
+        return context.recorded(parts.telemetry(), this, () -> evaluate(request, context));
+    }
+
+    private ZitadelGuardResult evaluate(ZitadelHttpRequest request, ZitadelGuardContext context) {
         try {
             ZitadelUserSession session = parts.sessions() == null ? null
                     : context.open(parts.sessions(), request).session();

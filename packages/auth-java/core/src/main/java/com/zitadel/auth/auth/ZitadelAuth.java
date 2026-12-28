@@ -133,7 +133,7 @@ public final class ZitadelAuth {
         };
         this.guards = new ZitadelGuards(new ZitadelGuardParts(sessions, dialect, start, tokenVerifier, permissions,
                 services.clock(), config.leeway(), mfaValues(), hosted == null ? null : config.loginPath(),
-                hosted == null ? null : config.signIn()));
+                hosted == null ? null : config.signIn(), services.telemetry()));
     }
 
     private List<String> mfaValues() {

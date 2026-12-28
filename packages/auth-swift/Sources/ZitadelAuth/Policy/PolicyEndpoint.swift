@@ -468,8 +468,8 @@ public final class ZitadelMcpEndpoint: Sendable {
                     name: one["params"]?["name"] ?? .null, arguments: one["params"]?["arguments"] ?? .null)
             }
             guard let targets = subscribed(one) else { return ZitadelHttpResponse(status: 400) }
-            var mappings: [ZitadelJSON] = []
             for target in targets {
+                var mappings: [ZitadelJSON] = []
                 if let refused = await check(target, principal, authInfo(), &mappings, context, scheme) {
                     return refused.status == 503 ? (stranger ?? refused) : refused
                 }
@@ -835,8 +835,9 @@ public final class ZitadelMcpEndpoint: Sendable {
                             match: match, meta: item["_meta"] ?? .null, address: key == "uri" ? name : nil,
                             names: names))
                 }
-                cursor = result["nextCursor"].flatMap { $0 == .null ? nil : $0 }
-                if cursor == nil { return out }
+                // A server can write the last cursor as `null`.
+                guard let next = result["nextCursor"], next != .null else { return out }
+                cursor = next
             }
             throw ZitadelAuthError(.serverUnavailable)
         }

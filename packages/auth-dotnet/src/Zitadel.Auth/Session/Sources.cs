@@ -126,7 +126,7 @@ public interface IZitadelSessionIndex
     Task DeleteByServerSessionAsync(ZitadelServerSessionId id, CancellationToken cancellationToken = default);
 }
 
-public sealed class ZitadelMemoryStore : IZitadelUserSessionStore, IZitadelSessionIndex
+public sealed class ZitadelMemoryStore : IZitadelIndexedStore
 {
     private readonly ConcurrentDictionary<ZitadelSessionId, ZitadelUserSessionRecord> _records = new();
 

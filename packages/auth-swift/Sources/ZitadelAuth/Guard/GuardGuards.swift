@@ -11,12 +11,14 @@ public struct ZitadelGuardParts: Sendable {
     public var mfaAcrValues: [String]
     public var loginPath: String?
     public var signIn: ZitadelSignInOptions
+    public var observer: (@Sendable (ZitadelEvent) -> Void)?
 
     public init(
         sessions: ZitadelSessions? = nil, dialect: any ZitadelDialect, login: ZitadelLogin? = nil,
         verifier: any ZitadelTokenVerifier, permissions: ZitadelPermissions = ZitadelPermissions(),
         clock: any ZitadelClock = ZitadelSystemClock(), leewaySeconds: Int = 60, mfaAcrValues: [String] = ["mfa"],
-        loginPath: String? = nil, signIn: ZitadelSignInOptions = ZitadelSignInOptions()
+        loginPath: String? = nil, signIn: ZitadelSignInOptions = ZitadelSignInOptions(),
+        observer: (@Sendable (ZitadelEvent) -> Void)? = nil
     ) {
         self.sessions = sessions
         self.dialect = dialect
@@ -28,6 +30,7 @@ public struct ZitadelGuardParts: Sendable {
         self.mfaAcrValues = mfaAcrValues
         self.loginPath = loginPath
         self.signIn = signIn
+        self.observer = observer
     }
 }
 
@@ -92,6 +95,7 @@ public final class ZitadelLoginGuard: ZitadelGuardInterface {
     }
 
     public func decide(_ request: ZitadelHttpRequest, context: ZitadelGuardContext) async -> ZitadelGuardResult {
+        await context.state.observe(with: parts.observer)
         do {
             guard let sessions = parts.sessions, let session = try await context.state.open(sessions, request).session
             else { return await login(request) }
@@ -144,6 +148,7 @@ public final class ZitadelSignedOutGuard: ZitadelGuardInterface {
     }
 
     public func decide(_ request: ZitadelHttpRequest, context: ZitadelGuardContext) async -> ZitadelGuardResult {
+        await context.state.observe(with: parts.observer)
         guard let sessions = parts.sessions else { return .proceed(ZitadelProceed()) }
         do {
             guard let session = try await context.state.open(sessions, request).session else {
@@ -208,6 +213,7 @@ public final class ZitadelRejectGuard: ZitadelGuardInterface {
     }
 
     public func decide(_ request: ZitadelHttpRequest, context: ZitadelGuardContext) async -> ZitadelGuardResult {
+        await context.state.observe(with: parts.observer)
         let details = options.problemDetails
         if let expectation = options.expectation {
             let sent = readToken(request)

@@ -226,12 +226,17 @@ public struct ZitadelSessions: Sendable {
         -> ZitadelOpenedSession
     {
         try Task.checkCancellation()
-        return try await locker.withLock("zitadel:session:\(session.id)", leaseSeconds: lease, waitSeconds: lease) {
-            guard let current = try await store.read(session.id) else { return ZitadelOpenedSession(session: nil) }
-            let next = try await renew(current)
-            try Task.checkCancellation()
-            return try await touch(current, next)
+        // The refresh token works once, so the renewal and the save go on when the caller
+        // stops waiting.
+        let work = Task {
+            try await locker.withLock("zitadel:session:\(session.id)", leaseSeconds: lease, waitSeconds: lease) {
+                guard let current = try await store.read(session.id) else {
+                    return ZitadelOpenedSession(session: nil)
+                }
+                return try await touch(current, try await renew(current))
+            }
         }
+        return try await work.value
     }
 
     private func touch(_ session: ZitadelUserSession, _ next: (ZitadelUserSession, changed: Bool?)) async throws
@@ -291,7 +296,7 @@ public struct ZitadelSessions: Sendable {
             if let other = try await store.read(session.id),
                 other.tokens.refreshToken?.reveal() != session.tokens.refreshToken?.reveal()
             {
-                return (other, true)
+                return (other, nil)
             }
             _ = try await source.end(session)
             throw error
