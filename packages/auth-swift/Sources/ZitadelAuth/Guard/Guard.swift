@@ -1,0 +1,201 @@
+import Foundation
+
+/// What is known about one request. The guards and the middleware share it, so that a
+/// session is opened once and a proof is checked once.
+public actor ZitadelRequestState {
+    private var opened: ZitadelOpenedSession?
+    private var undecided: ZitadelAuthError?
+
+    public init() {}
+
+    public func open(_ sessions: ZitadelSessions, _ request: ZitadelHttpRequest) async throws -> ZitadelOpenedSession {
+        if let opened { return opened }
+        if let undecided { throw undecided }
+        do {
+            let found = try await sessions.open(request)
+            opened = found
+            return found
+        } catch let error as ZitadelAuthError where error.code == .serverUnavailable && sessions.hosted != nil {
+            undecided = error
+            throw error
+        }
+    }
+
+    /// The cookies of the answer. A cookie only travels over https, except to the own machine.
+    public func cookies(_ request: ZitadelHttpRequest) -> [String] {
+        secured(request, opened?.cookies ?? [])
+    }
+}
+
+public struct ZitadelProceed: Sendable {
+    public var principal: ZitadelPrincipal?
+    public var session: ZitadelUserSession?
+    public var headers: ZitadelHeaders
+
+    public init(
+        principal: ZitadelPrincipal? = nil, session: ZitadelUserSession? = nil,
+        headers: ZitadelHeaders = ZitadelHeaders()
+    ) {
+        self.principal = principal
+        self.session = session
+        self.headers = headers
+    }
+}
+
+public struct ZitadelRefuse: Sendable {
+    public var status: Int
+    public var code: ZitadelErrorCode
+    public var headers: ZitadelHeaders
+    public var problem: ZitadelProblem?
+    public var cause: (any Error)?
+
+    public init(
+        status: Int, code: ZitadelErrorCode, challenges: [ZitadelChallenge] = [],
+        headers: ZitadelHeaders = ZitadelHeaders(), problemDetails: Bool = false, cause: (any Error)? = nil
+    ) {
+        var headers = headers
+        for challenge in challenges { headers.add("www-authenticate", challenge.description) }
+        self.status = status
+        self.code = code
+        self.headers = headers
+        problem = problemDetails ? try? ZitadelProblem(title: code.rawValue, status: status) : nil
+        self.cause = cause
+    }
+
+    public var response: ZitadelHttpResponse {
+        problem?.response(headers: headers)
+            ?? ZitadelHttpResponse(status: status < 400 ? 500 : status, headers: headers)
+    }
+}
+
+public enum ZitadelGuardResult: Sendable {
+    case proceed(ZitadelProceed)
+    case redirect(ZitadelRedirect)
+    case refuse(ZitadelRefuse)
+
+    public var refusal: ZitadelRefuse? { if case .refuse(let refuse) = self { refuse } else { nil } }
+}
+
+public struct ZitadelGuardContext: Sendable {
+    public var principal: ZitadelPrincipal?
+    public var session: ZitadelUserSession?
+    public var state: ZitadelRequestState
+    // What the earlier guards of one `ZitadelAllGuards` found.
+    var checked: Checked?
+
+    public init(
+        principal: ZitadelPrincipal? = nil, session: ZitadelUserSession? = nil,
+        state: ZitadelRequestState = ZitadelRequestState()
+    ) {
+        self.principal = principal
+        self.session = session
+        self.state = state
+    }
+}
+
+struct Checked: Sendable {
+    var principal: ZitadelPrincipal
+    var session: ZitadelUserSession?
+    var passed: [(ObjectIdentifier, ZitadelProceed)]
+}
+
+public protocol ZitadelGuardInterface: AnyObject, Sendable {
+    func decide(_ request: ZitadelHttpRequest, context: ZitadelGuardContext) async -> ZitadelGuardResult
+}
+
+extension ZitadelGuardInterface {
+    public func decide(_ request: ZitadelHttpRequest) async -> ZitadelGuardResult {
+        await decide(request, context: ZitadelGuardContext())
+    }
+
+    /// Runs `handler` only when the request may proceed.
+    public func wrap(
+        _ request: ZitadelHttpRequest,
+        _ handler: (ZitadelHttpRequest, ZitadelGuardContext) async throws -> ZitadelHttpResponse
+    ) async rethrows -> ZitadelHttpResponse {
+        let state = ZitadelRequestState()
+        let result = await decide(request, context: ZitadelGuardContext(state: state))
+        switch result {
+        case .redirect(let redirect):
+            let cookies = await state.cookies(request) + secured(request, redirect.cookies)
+            return withSessionCookies(ZitadelHttpResponse.redirect(redirect.location), cookies)
+        case .refuse(let refuse):
+            return withSessionCookies(refuse.response, await state.cookies(request))
+        case .proceed(let proceed):
+            var response = try await handler(
+                request, ZitadelGuardContext(principal: proceed.principal, session: proceed.session, state: state))
+            response.headers.append(contentsOf: proceed.headers)
+            return withSessionCookies(response, await state.cookies(request))
+        }
+    }
+}
+
+func refusal(_ error: any Error, problemDetails: Bool = false) -> ZitadelRefuse {
+    let error = error as? ZitadelAuthError ?? ZitadelAuthError(.serverRefused, cause: error)
+    if error.code.isTemporary {
+        var headers = ZitadelHeaders()
+        headers.set("retry-after", "1")
+        return ZitadelRefuse(
+            status: 503, code: error.code, headers: headers, problemDetails: problemDetails, cause: error)
+    }
+    return ZitadelRefuse(
+        status: error.code.httpStatus, code: error.code, problemDetails: problemDetails, cause: error)
+}
+
+func isLoopbackName(_ host: String) -> Bool {
+    if host == "localhost" || host.hasSuffix(".localhost") || host == "[::1]" { return true }
+    let parts = host.split(separator: ".", omittingEmptySubsequences: false)
+    return parts.count == 4 && parts[0] == "127" && parts.allSatisfy { UInt8($0) != nil }
+}
+
+func secured(_ request: ZitadelHttpRequest, _ cookies: [String]) -> [String] {
+    if let host = request.address?.host, isLoopbackName(host) { return cookies }
+    return cookies.map { cookie in
+        cookie.split(separator: ";").contains { $0.trimmingCharacters(in: .whitespaces).lowercased() == "secure" }
+            ? cookie : "\(cookie); Secure"
+    }
+}
+
+func withSessionCookies(_ response: ZitadelHttpResponse, _ cookies: [String]) -> ZitadelHttpResponse {
+    if cookies.isEmpty { return response }
+    let set = response.headers.values("set-cookie")
+    var out = response.adding(cookies: cookies.filter { !set.contains($0) })
+    out.headers.set("cache-control", "private, no-store")
+    return out
+}
+
+/// A change from another site, which a session cookie must not allow.
+func crossSite(_ request: ZitadelHttpRequest, _ sessions: ZitadelSessions, problemDetails: Bool = false)
+    -> ZitadelRefuse?
+{
+    if ["GET", "HEAD", "OPTIONS"].contains(request.method) { return nil }
+    let site = request.headers["sec-fetch-site"]
+    let origin = request.headers["origin"]
+    let host =
+        sessions.hosted.flatMap { ZitadelURL($0.origin(request))?.hostWithPort } ?? request.address?.hostWithPort
+    let own =
+        if let site {
+            site == "same-origin" || site == "none"
+        } else {
+            origin == nil || ZitadelURL(origin!)?.hostWithPort == host
+        }
+    return own ? nil : ZitadelRefuse(status: 403, code: .permissionMissing, problemDetails: problemDetails)
+}
+
+/// The bearer token of the request, or `nil` when none was sent.
+public func bearerToken(_ request: ZitadelHttpRequest) throws -> ZitadelAccessToken? {
+    let invalid = ZitadelAuthError(.tokenInvalid, serverError: "invalid_request")
+    if request.address?.queryValue("access_token") != nil { throw invalid }
+    guard let header = request.headers["authorization"] else { return nil }
+    let parts = header.split(separator: " ", omittingEmptySubsequences: true)
+    guard header.split(separator: " ", omittingEmptySubsequences: false).first?.lowercased() == "bearer" else {
+        return nil
+    }
+    let allowed = "._~+/=-"
+    guard parts.count == 2,
+        parts[1].unicodeScalars.allSatisfy({
+            $0.isASCII && ($0.properties.isAlphabetic || ("0"..."9").contains($0) || allowed.unicodeScalars.contains($0))
+        })
+    else { throw invalid }
+    return try ZitadelAccessToken(String(parts[1]))
+}
