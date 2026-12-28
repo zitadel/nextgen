@@ -222,6 +222,14 @@ public struct ZitadelServices: Sendable {
         observer?(ZitadelEvent(name, attributes))
     }
 
+    /// Reports a problem that does not stop the call, as the event `warn`.
+    func warn(_ error: any Error) {
+        let known = error as? ZitadelAuthError
+        var attributes = ["code": known?.code.rawValue ?? "unknown"]
+        attributes["field"] = known?.field
+        observe("warn", attributes)
+    }
+
     /// Sends a request with the timeout of the library.
     func send(_ request: ZitadelHttpRequest) async throws -> ZitadelHttpResponse {
         var request = request

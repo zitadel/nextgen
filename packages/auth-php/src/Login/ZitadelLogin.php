@@ -55,7 +55,7 @@ final readonly class ZitadelLogin
     private const array PROTOCOL_CLAIMS = ['nonce', 'at_hash', 'c_hash', 'iss', 'aud', 'exp', 'iat', 'nbf', 'jti', 'azp'];
 
     /** Parameters that no own step can change. */
-    private const array GUARDED = ['response_type', 'client_id', 'redirect_uri', 'scope', 'state', 'nonce', 'code_challenge', 'code_challenge_method'];
+    private const array GUARDED = ['response_type', 'client_id', 'redirect_uri', 'scope', 'state', 'nonce', 'code_challenge', 'code_challenge_method', 'request'];
 
     /**
      * @param list<ZitadelAuthorizeStepInterface> $steps own steps, after the built-in ones
@@ -203,12 +203,20 @@ final readonly class ZitadelLogin
         }
         foreach ($this->hooks as $hook) {
             try {
-                $session = $hook->afterLogin($session);
-            } catch (ZitadelAuthException $e) {
+                $next = $hook->afterLogin($session);
+            } catch (ZitadelLoginRefusedException $e) {
                 throw $e;
             } catch (\Throwable $e) {
                 throw new ZitadelLoginRefusedException('A login rule refused the login.', $e);
             }
+            if (
+                $next->userId->value !== $session->userId->value
+                || $next->serverSessionId?->value !== $session->serverSessionId?->value
+                || $next->tokens !== $session->tokens
+            ) {
+                throw new ZitadelConfigInvalidException('loginHooks', 'must not change the user, the server session or the tokens');
+            }
+            $session = $next;
         }
         $cookies = $sessions->save($session);
         $cookies[] = $attemptCookie->write(array_values(array_filter(
@@ -270,6 +278,9 @@ final readonly class ZitadelLogin
             );
         }
         $claims = $this->checkIdToken($set, $attempt->nonce);
+        if ($attempt->team !== null && $this->dialect->principal($claims)->team?->value !== $attempt->team) {
+            throw new ZitadelLoginRefusedException('The login is for another team.');
+        }
         $now = $this->services->clock->now()->getTimestamp();
         if ($attempt->assurance !== null && !$attempt->assurance->isMet(
             $claims->string('acr'),

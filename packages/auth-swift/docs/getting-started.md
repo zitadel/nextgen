@@ -27,3 +27,13 @@ let routes = try auth.routes()
 | `ZITADEL_URL`, `ZITADEL_PROJECT_ID`, `ZITADEL_PROJECT_SECRET` | The hosted mode, without a client ID |
 
 When one of the four web login variables is set, all of them are needed. A variable that is set but empty is refused.
+
+## Supported frameworks
+
+| Framework | Package | Product | Tested |
+| --- | --- | --- | --- |
+| Vapor 4 | `vapor-adapter/` | `ZitadelVaporMiddleware`, `ZitadelVaporGuard` | Compiled only |
+| Hummingbird 2 | `hummingbird-adapter/` | `ZitadelHummingbirdMiddleware`, `ZitadelHummingbirdGuard` | Compiled only |
+| Official MCP Swift SDK 1.0 | `mcp-adapter/` | `ZitadelMcpSDKHandler` (server), `ZitadelMcpTransport` (client), `ZitadelPinnedHttpClient` | Compiled only |
+
+"Tested" means that a test of this repository runs the framework. "Compiled only" means that the adapter is built but no test runs it. Every other server works through `ZitadelHttpRequest` and `ZitadelHttpResponse`.

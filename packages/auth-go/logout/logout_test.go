@@ -130,7 +130,7 @@ func TestStartAndFinish(t *testing.T) {
 	if _, found, _ := a.store.Read(t.Context(), "session-ada"); found {
 		t.Fatal("session kept")
 	}
-	if got := a.issuer.Revoked(); len(got) != 1 || got[0] != "refresh" {
+	if got := a.issuer.Revoked(); len(got) != 2 || got[0] != "refresh" {
 		t.Fatal(got)
 	}
 	back, err := a.logout.Finish(request("/auth/logout/callback?state="+url.QueryEscape(q.Get("state")), redirect.Cookies))
@@ -159,7 +159,7 @@ func TestRevocationSkipsAResourceWithoutAToken(t *testing.T) {
 	if _, err := a.logout.Start(request("/", cookies), logout.ZitadelLogoutStartOptions{RevokeTokens: true}); err != nil {
 		t.Fatal(err)
 	}
-	if got := a.issuer.Revoked(); len(got) != 1 || got[0] != "refresh" {
+	if got := a.issuer.Revoked(); len(got) != 2 || got[0] != "refresh" {
 		t.Fatal(got)
 	}
 }
@@ -232,6 +232,11 @@ func TestBackChannel(t *testing.T) {
 			t.Fatal("session kept")
 		}
 	})
+	w = httptest.NewRecorder()
+	receiver.ServeHTTP(w, post("nonsense"))
+	if w.Body.Len() != 0 {
+		t.Error("the server reads only the status", w.Body.String())
+	}
 }
 
 func TestBackChannelNeedsAnIndex(t *testing.T) {
@@ -325,4 +330,10 @@ func TestLogoutOnlyReturnsToThisSite(t *testing.T) {
 			t.Error(value, redirect.Location, err)
 		}
 	}
+	t.Run("an address of the application is this site", func(t *testing.T) {
+		redirect, err := a.logout.Start(request("/", nil), logout.ZitadelLogoutStartOptions{ReturnTo: "http://127.0.0.1:8080/bye"})
+		if err != nil || redirect.Location.String() != "/bye" {
+			t.Error(redirect.Location, err)
+		}
+	})
 }

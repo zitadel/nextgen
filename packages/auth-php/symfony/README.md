@@ -87,6 +87,8 @@ php bin/console zitadel:check
 | `/__nextgen/*` | The proxy of the hosted login. |
 | `/.well-known/oauth-authorization-server/__nextgen/oauth/{project}` | The metadata of the OAuth issuer, in hosted mode. |
 
+The routes are next to the callback. With a callback outside `/auth/`, the paths move with it.
+
 ## Hosted mode
 
 Set `url`, `project_id` and `project_secret`, and no `client_id`. The login page is then your own page at `login_path`, `/login` by default, and it needs `PUBLIC_ACCESS`. The keys `sign_in`, `trust_forwarded_headers` and `proxy_timeout` are optional. Read [hosted mode](../docs/web-components.md).

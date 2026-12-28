@@ -48,7 +48,7 @@ final class LogoutTest extends AuthTestCase
 {
     use HostedFixture;
 
-    private const array EVENTS = ['http://schemas.openid.net/event/backchannel-logout' => []];
+    private const string EVENT = 'http://schemas.openid.net/event/backchannel-logout';
 
     private ZitadelMemoryStore $store;
 
@@ -198,7 +198,10 @@ final class LogoutTest extends AuthTestCase
         yield 'no event' => [static function (self $t): void {
             $receiver = $t->receiver();
 
-            self::assertSame(400, $receiver->receive($t->message(['events' => []]))->getStatusCode());
+            $response = $receiver->receive($t->message(['events' => []]));
+            self::assertSame(400, $response->getStatusCode());
+            self::assertSame('', (string) $response->getBody());
+            self::assertSame(400, $receiver->receive($t->message(['events' => [self::EVENT => []]]))->getStatusCode());
             self::assertNotNull($t->store->read(new ZitadelSessionId('local')));
         }];
         yield 'another audience' => [static function (self $t): void {
@@ -395,7 +398,7 @@ final class LogoutTest extends AuthTestCase
     private function message(array $claims): ServerRequestInterface
     {
         return $this->post($this->issuer->sign(
-            [...['aud' => self::CLIENT, 'jti' => 'j1', 'sid' => 'sid-1', 'events' => self::EVENTS], ...$claims],
+            [...['aud' => self::CLIENT, 'jti' => 'j1', 'sid' => 'sid-1', 'events' => [self::EVENT => new \stdClass()]], ...$claims],
             $this->clock->now()->getTimestamp(),
             'logout+jwt',
         ));
@@ -418,10 +421,16 @@ final class LogoutTest extends AuthTestCase
 
     public function testLogoutOnlyReturnsToThisSite(): void
     {
+        // A form of another origin cannot log the user out.
+        foreach (['https://evil.example.com' => 403, 'http://app.example.com' => 403, 'https://APP.example.com:443' => 303] as $origin => $status) {
+            $form = $this->request(method: 'POST', path: '/auth/logout')->withHeader('Origin', $origin);
+            self::assertSame($status, $this->auth()->routes()->handle($form)->getStatusCode(), $origin);
+        }
         $values = [
             '/orders?page=2' => '/orders?page=2', '/' => '/', '//evil.example.com' => '/',
             '/\\evil.example.com' => '/', '/%2F%2Fevil.example.com' => '/', '/%5Cevil.example.com' => '/',
             'https://evil.example.com/a' => '/', 'javascript:alert(1)' => '/', 'orders' => '/',
+            'https://app.example.com/orders' => '/orders',
         ];
         foreach ($values as $value => $wanted) {
             $redirect = $this->auth()->logout->start($this->request(), new ZitadelLogoutStartOptions($value));

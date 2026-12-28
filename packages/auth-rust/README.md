@@ -4,11 +4,13 @@ Login and API protection with [ZITADEL](https://zitadel.com) for Rust. It works 
 
 ## Supported frameworks
 
-| Framework | Crate | What it gives |
-| --- | --- | --- |
-| Any `tower` server | `zitadel-auth` | guard layers, the session middleware and the login routes as services |
-| [axum](https://github.com/tokio-rs/axum) | [`zitadel-auth-axum`](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/axum/README.md) | the extractors `ZitadelCurrentSession` and `ZitadelCurrentPrincipal`, next to the `tower` services |
-| [Actix Web](https://actix.rs) | [`zitadel-auth-actix`](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/actix/README.md) | the guard, the session middleware, the login routes and extractors |
+| Framework | Crate | What it gives | Tested |
+| --- | --- | --- | --- |
+| Any `tower` server | `zitadel-auth` | guard layers, the session middleware and the login routes as services | With axum |
+| [axum](https://github.com/tokio-rs/axum) | [`zitadel-auth-axum`](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/axum/README.md) | the extractors `ZitadelCurrentSession` and `ZitadelCurrentPrincipal`, next to the `tower` services | Yes |
+| [Actix Web](https://actix.rs) | [`zitadel-auth-actix`](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/actix/README.md) | the guard, the session middleware, the login routes and extractors | Yes |
+
+"Tested" means that a test of this repository runs the framework. "Compiled only" means that the adapter is built but no test runs it.
 
 ## Install
 

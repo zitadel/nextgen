@@ -12,3 +12,11 @@ await auth.ReadyAsync();
 `UseZitadel` serves the routes `/auth/login`, `/auth/callback`, `/auth/logout`, `/auth/logout/callback` and `/auth/backchannel-logout`, and opens the session of every other request. Without ASP.NET Core, pass `HttpRequestMessage` to `auth.Routes().HandleAsync`.
 
 With more than one server, give a shared `IZitadelCache` and `IZitadelLocker` in `ZitadelAuthOptions`.
+
+## Supported frameworks
+
+| Framework | Package | Tested |
+| --- | --- | --- |
+| ASP.NET Core | `Zitadel.Auth.AspNetCore` | Yes |
+
+"Tested" means that a test of this repository runs the framework. "Compiled only" means that the adapter is built but no test runs it.

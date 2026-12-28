@@ -83,7 +83,8 @@ impl ZitadelAssurance {
 }
 
 /// Parameters that own steps cannot replace once they are set.
-const PROTECTED: [&str; 8] = [
+const PROTECTED: [&str; 9] = [
+    "scope",
     "client_id",
     "redirect_uri",
     "response_type",
@@ -125,6 +126,14 @@ impl ZitadelAuthorizeRequest {
             .iter()
             .find(|(n, _)| n == name)
             .map(|(_, v)| v.as_str())
+    }
+
+    /// The values that own steps leave as they are, absent ones too.
+    pub(crate) fn protected(&self) -> [Vec<String>; PROTECTED.len()] {
+        PROTECTED.map(|name| {
+            let named = self.parameters.iter().filter(|(n, _)| n == name);
+            named.map(|(_, v)| v.clone()).collect()
+        })
     }
 
     /// The address of the login page with all parameters.

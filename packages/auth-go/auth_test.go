@@ -104,6 +104,48 @@ func TestCrossSiteLogoutIsRefused(t *testing.T) {
 	if res.StatusCode != http.StatusForbidden {
 		t.Fatal(res.StatusCode)
 	}
+	t.Run("routes answer as those of the other libraries", func(t *testing.T) {
+		t.Parallel()
+		for name, c := range map[string]struct {
+			method, path, origin, body string
+			status                     int
+		}{
+			"wrong method of the login":  {http.MethodPost, "/auth/login", "", "", http.StatusNotFound},
+			"wrong method of the logout": {http.MethodGet, "/auth/logout", "", "", http.StatusNotFound},
+			"head of the callback":       {http.MethodHead, "/auth/callback", "", "", http.StatusNotFound},
+			"an answer without a login":  {http.MethodGet, "/auth/callback", "", "callback_invalid", http.StatusBadRequest},
+			"a resource that is no API":  {http.MethodGet, "/auth/login?resource=nonsense&resource=https://a.example.com", "", "config_invalid", http.StatusBadRequest},
+			"logout from another origin": {http.MethodPost, "/auth/logout", "https://evil.example", "", http.StatusForbidden},
+		} {
+			r, _ := http.NewRequest(c.method, server.URL+c.path, nil)
+			if c.origin != "" {
+				r.Header.Set("Origin", c.origin)
+			}
+			res, err := http.DefaultClient.Do(r)
+			if got := read(t, res, err); res.StatusCode != c.status || got != c.body {
+				t.Error(name, res.StatusCode, got)
+			}
+		}
+	})
+	t.Run("receivers are next to the callback", func(t *testing.T) {
+		t.Parallel()
+		issuer := testkit.NewFakeIssuer(t, testkit.NewFixedClock(time.Now()))
+		cfg := issuer.Config()
+		cfg.RedirectURL = "https://app.example.com/account/callback"
+		own := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusAccepted) })
+		a, err := auth.New(cfg, auth.WithLogoutReceiver("messages", own))
+		if err != nil {
+			t.Fatal(err)
+		}
+		w := httptest.NewRecorder()
+		a.Routes().ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/account/messages", nil))
+		if w.Code != http.StatusAccepted {
+			t.Error(w.Code)
+		}
+		if _, err := auth.New(cfg, auth.WithLogoutReceiver("/auth/logout", own)); !errors.Is(err, failure.CodeConfigInvalid) {
+			t.Error("a receiver on the logout route", err)
+		}
+	})
 }
 
 func TestProtectedAPI(t *testing.T) {

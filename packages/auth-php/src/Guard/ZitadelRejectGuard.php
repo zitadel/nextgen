@@ -75,9 +75,10 @@ final readonly class ZitadelRejectGuard implements ZitadelGuardInterface
                     [$session, $cookies] = $this->sessions->fresh($request);
                 }
                 if ($session instanceof ZitadelUserSession) {
+                    $session->accessToken();
                     $principal = $session->principal($this->dialect);
 
-                    return CrossSite::refusal($request, $cookies) ?? $this->pass($principal, $session, $cookies);
+                    return CrossSite::refusal($request, $cookies, $this->sessions->host($request)) ?? $this->pass($principal, $session, $cookies);
                 }
             }
         } catch (ZitadelTemporaryException $e) {

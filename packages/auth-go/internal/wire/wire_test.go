@@ -60,7 +60,7 @@ func TestJSONKeepsServerError(t *testing.T) {
 
 func TestSecure(t *testing.T) {
 	t.Parallel()
-	for in, want := range map[string]bool{"https://x.com": true, "http://localhost:1": true, "http://127.0.0.1": true, "http://a.localhost": true, "http://x.com": false, "/path": false} {
+	for in, want := range map[string]bool{"https://x.com": true, "http://localhost:1": true, "http://127.0.0.1": true, "http://[::1]:1": true, "http://a.localhost": false, "http://127.0.0.2": false, "http://x.com": false, "/path": false} {
 		u, err := url.Parse(in)
 		if err != nil || wire.Secure(u) != want {
 			t.Error(in)

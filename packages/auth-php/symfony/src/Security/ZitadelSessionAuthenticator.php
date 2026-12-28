@@ -26,6 +26,7 @@ use Zitadel\Auth\Failure\ZitadelTemporaryException;
 use Zitadel\Auth\Guard\ZitadelGuardMiddleware;
 use Zitadel\Auth\Internal\CrossSite;
 use Zitadel\Auth\Login\ZitadelLoginResult;
+use Zitadel\Auth\Middleware\ZitadelRouteHandler;
 use Zitadel\Auth\Session\ZitadelUserSession;
 use Zitadel\Auth\Symfony\ZitadelRequestAdapter;
 use Zitadel\Auth\ZitadelAuth;
@@ -149,7 +150,7 @@ final readonly class ZitadelSessionAuthenticator implements AuthenticatorInterfa
     public function start(Request $request, ?AuthenticationException $authException = null): Response
     {
         // A redirect from the login itself would never end.
-        if (str_starts_with($request->getPathInfo(), '/auth/')) {
+        if (str_starts_with($request->getPathInfo(), ZitadelRouteHandler::base($this->callbackPath))) {
             return new Response('', 401);
         }
         // The middleware writes the answer of the guard, with its cookies.

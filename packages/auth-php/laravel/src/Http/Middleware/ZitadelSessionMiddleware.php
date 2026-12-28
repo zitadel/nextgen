@@ -10,7 +10,6 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Zitadel\Auth\Laravel\ZitadelRequestAdapter;
 use Zitadel\Auth\Laravel\ZitadelServiceProvider;
-use Zitadel\Auth\Middleware\ZitadelRouteHandler;
 use Zitadel\Auth\Proxy\ZitadelHostedProxy;
 use Zitadel\Auth\Session\ZitadelUserSessionSourceInterface;
 use Zitadel\Auth\ZitadelAuth;
@@ -53,10 +52,10 @@ final readonly class ZitadelSessionMiddleware
         $path = rtrim($request->getPathInfo(), '/');
         $redirectUrl = $this->app->make(Repository::class)->get('zitadel.redirect_url');
         $own = [
-            ZitadelRouteHandler::LOGIN,
-            ZitadelRouteHandler::LOGOUT,
-            ZitadelRouteHandler::LOGOUT_RETURN,
-            ZitadelRouteHandler::BACK_CHANNEL,
+            ZitadelServiceProvider::routePath($redirectUrl, 'login'),
+            ZitadelServiceProvider::routePath($redirectUrl, 'logout'),
+            ZitadelServiceProvider::routePath($redirectUrl, 'logout/callback'),
+            ZitadelServiceProvider::routePath($redirectUrl, 'backchannel-logout'),
             ZitadelServiceProvider::callbackPath($redirectUrl),
         ];
 

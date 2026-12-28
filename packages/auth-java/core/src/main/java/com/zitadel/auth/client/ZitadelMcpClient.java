@@ -26,6 +26,7 @@ import com.zitadel.auth.internal.Bytes;
 import com.zitadel.auth.internal.Json;
 import com.zitadel.auth.internal.Params;
 import com.zitadel.auth.internal.Urls;
+import com.zitadel.auth.internal.Warnings;
 import com.zitadel.auth.metadata.ZitadelServerMetadata;
 import com.zitadel.auth.port.ZitadelHttp;
 import com.zitadel.auth.port.ZitadelHttpRequest;
@@ -142,6 +143,9 @@ public final class ZitadelMcpClient {
         }
         if (options.registrations != null && options.registrations.isEmpty()) {
             throw ZitadelAuthException.config("registrations");
+        }
+        if (options.store == null) {
+            Warnings.warn(ZitadelAuthException.config("store"));
         }
         this.auth = auth;
         this.options = options;

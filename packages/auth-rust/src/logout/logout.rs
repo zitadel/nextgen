@@ -113,6 +113,26 @@ impl ZitadelLogout {
         }
     }
 
+    /// True when a form of another origin sent the request.
+    pub(crate) fn cross_site(&self, parts: &Parts) -> bool {
+        use crate::middleware::{fetch_site, same_host, sent_origin};
+        let site = fetch_site(parts);
+        if site == Some(false) {
+            return true;
+        }
+        let Some(origin) = sent_origin(parts) else {
+            return false;
+        };
+        match &self.kind {
+            Kind::Client(p) => {
+                !Url::parse(origin).is_ok_and(|o| o.origin() == p.redirect_url.origin())
+            }
+            Kind::Hosted { session, .. } => {
+                site.is_none() && !same_host(origin, session.origin(parts).authority())
+            }
+        }
+    }
+
     /// Ends the session, and sends the browser to the logout page of the server.
     pub async fn start(
         &self,
@@ -286,7 +306,6 @@ pub(crate) struct ZitadelBackChannelReceiver {
 
 impl ZitadelBackChannelReceiver {
     /// The oldest accepted message.
-    const MAX_AGE: u64 = 600;
     const EVENT: &'static str = "http://schemas.openid.net/event/backchannel-logout";
 
     #[allow(clippy::too_many_arguments)]
@@ -316,7 +335,12 @@ impl ZitadelBackChannelReceiver {
     async fn check(&self, token: &str) -> Result<ZitadelClaims> {
         let jwt = ZitadelJwt::parse(token)?;
         // ZITADEL v4 sends the type JWT.
-        if !matches!(jwt.header("typ"), Some("logout+jwt" | "JWT") | None) {
+        let typed = jwt.header("typ").is_none_or(|typ| {
+            ["logout+jwt", "jwt"]
+                .iter()
+                .any(|accepted| typ.eq_ignore_ascii_case(accepted))
+        });
+        if !typed {
             return Err(ZitadelAuthError::token_invalid("typ"));
         }
         let keys = self
@@ -333,9 +357,9 @@ impl ZitadelBackChannelReceiver {
             })
             .await?;
         let key = keys
-            .key(jwt.header("kid"), jwt.header("alg").unwrap_or_default())
+            .matching(jwt.header("kid"), jwt.header("alg").unwrap_or_default())
             .await?;
-        let claims = jwt.verify(&key, &self.algorithms)?;
+        let claims = jwt.verify_any(&key, &self.algorithms)?;
         let now = self.services.unix_now();
         claims.check(
             self.issuer.as_str(),
@@ -343,14 +367,12 @@ impl ZitadelBackChannelReceiver {
             now,
             self.leeway,
         )?;
-        let recent = claims.number("iat").is_some_and(|iat| {
-            now <= iat + Self::MAX_AGE + self.leeway && iat <= now + self.leeway
-        });
+        let issued = claims.number("iat").is_some();
         let event = claims
             .get("events")
             .and_then(|e| e.get(Self::EVENT))
             .is_some_and(Value::is_object);
-        if !recent || !event || claims.get("nonce").is_some() {
+        if !issued || !event || claims.get("nonce").is_some() {
             return Err(ZitadelAuthError::token_invalid("not a logout token"));
         }
         Ok(claims.clone())
@@ -414,11 +436,7 @@ impl ZitadelLogoutReceiver for ZitadelBackChannelReceiver {
                 Err(error) => {
                     tracing::warn!(code = %error.code(), "a logout message was refused");
                     // The message can be good, so the server sends it again.
-                    if matches!(
-                        error,
-                        ZitadelAuthError::StoreUnavailable { .. }
-                            | ZitadelAuthError::ServerUnavailable { .. }
-                    ) {
+                    if error.is_temporary() {
                         http::StatusCode::SERVICE_UNAVAILABLE
                     } else {
                         http::StatusCode::BAD_REQUEST

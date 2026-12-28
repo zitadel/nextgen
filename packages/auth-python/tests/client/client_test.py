@@ -1,4 +1,5 @@
 import datetime
+import gc
 import http.server
 import json
 import ssl
@@ -65,6 +66,22 @@ def _certificate(tmp_path: Path) -> tuple[str, str]:
     return str(cert), str(secret)
 
 
+def _an_event_stream_releases_its_socket(port: int, monkeypatch: pytest.MonkeyPatch) -> None:
+    with monkeypatch.context() as patch:
+        patch.setattr(address_module, "resolve_host", lambda host: ["127.0.0.1"])
+        patch.setattr(address_module, "is_private_address", lambda address: False)
+        request = Request(f"https://pinned.test:{port}/events", live=True)
+        answer = address_module.checked_transport(request, 5)
+    assert answer.stream is not None
+    sock = answer.stream._answer.reader._sock  # type: ignore[attr-defined]
+    gc.disable()
+    try:
+        assert b"".join(answer.stream) == b"data: 1\n\n"
+        assert sock.fileno() == -1
+    finally:
+        gc.enable()
+
+
 def test_OnlyPublicAddressesAreDialed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     for address in _ADDRESSES["private"]:
         assert is_private_address(address), address
@@ -80,6 +97,15 @@ def test_OnlyPublicAddressesAreDialed(tmp_path: Path, monkeypatch: pytest.Monkey
 
     class Handler(http.server.BaseHTTPRequestHandler):
         def do_GET(self) -> None:
+            if self.path == "/events":
+                # Kept alive, so that nothing but the client closes the socket.
+                self.protocol_version = "HTTP/1.1"
+                self.send_response(200)
+                self.send_header("content-type", "text/event-stream")
+                self.send_header("content-length", "9")
+                self.end_headers()
+                self.wfile.write(b"data: 1\n\n")
+                return
             hosts.append(self.headers["host"])
             self.send_response(302)
             self.send_header("location", "https://elsewhere.test/")
@@ -99,10 +125,11 @@ def test_OnlyPublicAddressesAreDialed(tmp_path: Path, monkeypatch: pytest.Monkey
         connection.request("GET", "/")
         assert connection.getresponse().status == 302
         connection.close()
+        assert names == ["pinned.test"] and hosts == [f"pinned.test:{port}"]
+        _an_event_stream_releases_its_socket(port, monkeypatch)
     finally:
         server.shutdown()
         server.server_close()
-    assert names == ["pinned.test"] and hosts == [f"pinned.test:{port}"]
     # A name that leads to a private address is never dialed.
     monkeypatch.setattr(address_module, "resolve_host", lambda host: ["93.184.216.34", "10.0.0.1"])
     with pytest.raises(ZitadelAuthError, match="server_refused"):

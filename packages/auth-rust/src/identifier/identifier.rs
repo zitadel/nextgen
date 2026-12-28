@@ -69,12 +69,12 @@ fn scope(value: &str, field: &'static str) -> Result<()> {
     }
 }
 
-/// True for `localhost` and loopback addresses, where plain `http` is accepted.
+/// True for `localhost`, `127.0.0.1` and `[::1]`, where plain `http` is accepted.
 pub(crate) fn is_loopback(url: &Url) -> bool {
     match url.host() {
-        Some(url::Host::Domain(host)) => host == "localhost" || host.ends_with(".localhost"),
-        Some(url::Host::Ipv4(ip)) => ip.is_loopback(),
-        Some(url::Host::Ipv6(ip)) => ip.is_loopback(),
+        Some(url::Host::Domain(host)) => host == "localhost",
+        Some(url::Host::Ipv4(ip)) => ip == std::net::Ipv4Addr::LOCALHOST,
+        Some(url::Host::Ipv6(ip)) => ip == std::net::Ipv6Addr::LOCALHOST,
         None => false,
     }
 }

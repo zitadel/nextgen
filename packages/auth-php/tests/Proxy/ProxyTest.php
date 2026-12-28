@@ -106,6 +106,13 @@ final class ProxyTest extends AuthTestCase
 
         self::assertSame([self::OWN . '=new; Path=/; Max-Age=5; HttpOnly; Secure; SameSite=Lax'], $response->getHeader('Set-Cookie'));
         self::assertSame('private, no-store', $response->getHeaderLine('Cache-Control'));
+        $this->override = static fn(): ResponseInterface => new Response(200, ['Set-Cookie' => self::ISSUED . '; Domain=x.test; Partitioned']);
+        self::assertSame(
+            [self::OWN . '=new; Path=/; Partitioned; HttpOnly; Secure; SameSite=Lax'],
+            $this->pass('POST', self::EXCHANGE)->getHeader('Set-Cookie'),
+        );
+        // The path is matched as the server reads it, so an escaped letter changes nothing.
+        self::assertSame(200, $this->pass('GET', '/__nextgen/%61pi/v1/x')->getStatusCode());
     }
 
     public function testAnAnswerWithoutACookieKeepsItsCacheControl(): void

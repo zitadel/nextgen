@@ -40,8 +40,28 @@ def _one_deadline() -> None:
             server.join(5)
 
 
+def _an_event_stream_outlives_the_deadline() -> None:
+    head = b"HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\nconnection: close\r\n\r\n"
+    with socket.create_server(("127.0.0.1", 0)) as listener:
+        stop = threading.Event()
+        server = threading.Thread(target=_trickle, args=(listener, head, b"a" * 100, stop))
+        server.start()
+        url = f"http://127.0.0.1:{listener.getsockname()[1]}/"
+        answer = urllib_transport(Request(url, live=True), 0.3)
+        assert answer.stream is not None
+        read, started = b"", time.monotonic()
+        for chunk in answer.stream:
+            read += chunk
+            if len(read) >= 5:
+                answer.stream.close()
+        assert time.monotonic() - started > 0.3
+        stop.set()
+        server.join(5)
+
+
 def test_WithDefaults() -> None:
     _one_deadline()
+    _an_event_stream_outlives_the_deadline()
     services = create_services()
     assert services.timeout == 10.0 and services.clock.now() > 0 and len(services.random(8)) == 8
 

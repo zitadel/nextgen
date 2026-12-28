@@ -334,6 +334,26 @@ mod session_middleware {
     use super::*;
 
     #[tokio::test]
+    async fn another_server_that_still_renews_asks_to_try_again() {
+        let mut app = App::new(false);
+        app.log_in().await;
+        let refuse = Arc::new(std::sync::atomic::AtomicBool::new(true));
+        let config = app.auth.config().clone();
+        app.auth = ZitadelAuth::builder(config)
+            .http_client(Refusing(app.issuer.clone(), refuse))
+            .clock(app.clock.clone())
+            .build()
+            .unwrap();
+        // Just after the expiry of the token of the fake issuer.
+        app.clock.advance(Duration::from_secs(3601));
+
+        let answer = app.page().await;
+
+        assert_eq!(answer.status(), 503);
+        assert_eq!(answer.headers()["retry-after"], "5");
+    }
+
+    #[tokio::test]
     async fn the_caller_reaches_the_handler() {
         reaches_the_handler(true, "ada").await;
     }
@@ -394,6 +414,41 @@ mod session_middleware {
         assert_eq!(response.status(), 302);
         assert!(app.session().is_none());
     }
+
+    /// A handler that ends the session cookie itself.
+    #[derive(Clone)]
+    struct Clearing;
+
+    impl Service<http::Request<ZitadelBody>> for Clearing {
+        type Response = Response;
+        type Error = Infallible;
+        type Future = std::future::Ready<std::result::Result<Response, Infallible>>;
+        fn poll_ready(&mut self, _: &mut Context<'_>) -> Poll<std::result::Result<(), Infallible>> {
+            Poll::Ready(Ok(()))
+        }
+        fn call(&mut self, _: http::Request<ZitadelBody>) -> Self::Future {
+            let mut response = http::Response::new(ZitadelBody::empty());
+            response.headers_mut().insert(
+                http::header::SET_COOKIE,
+                http::HeaderValue::from_static("__Host-zitadel-session=mine"),
+            );
+            std::future::ready(Ok(response))
+        }
+    }
+
+    #[tokio::test]
+    async fn a_cookie_of_the_handler_wins_by_its_name() {
+        let mut app = App::new(false);
+        app.log_in().await;
+        app.clock.advance(Duration::from_secs(3590));
+        let mut service = app.auth.session_middleware().unwrap().layer(Clearing);
+        let request = app.request(Method::GET, "https://app.test/orders", String::new());
+
+        let response = service.call(request).await.unwrap();
+
+        let cookies = response.headers().get_all(http::header::SET_COOKIE);
+        assert_eq!(cookies.iter().count(), 1);
+    }
 }
 
 mod route_configuration {
@@ -412,6 +467,9 @@ mod route_configuration {
     #[tokio::test]
     async fn a_logout_of_the_own_origin_passes() {
         assert_eq!(logout_with("origin", "https://app.test").await, 303);
+        assert_eq!(logout_with("origin", "https://APP.test").await, 303);
+        // The scheme is part of the origin of the redirect address.
+        assert_eq!(logout_with("origin", "http://app.test").await, 403);
     }
 
     #[test]
@@ -452,11 +510,33 @@ mod route_configuration {
     }
 
     #[tokio::test]
-    async fn the_login_route_passes_every_resource() {
+    async fn the_login_route_passes_the_first_resource() {
         let uri = "/auth/login?resource=https%3A%2F%2Fa.test&resource=https%3A%2F%2Fb.test";
         let query = login_query(uri).await;
-        let resources = values(&query, "resource");
-        assert_eq!(resources, ["https://a.test", "https://b.test"]);
+        assert_eq!(values(&query, "resource"), ["https://a.test"]);
+    }
+
+    #[tokio::test]
+    async fn an_invalid_resource_is_answered_with_the_code() {
+        let mut app = App::new(false);
+        let answer = app
+            .route(Method::GET, "/auth/login?resource=nonsense", String::new())
+            .await;
+        assert_eq!(answer.status(), 400);
+        assert_eq!(answer.headers()["cache-control"], "no-store");
+    }
+
+    #[tokio::test]
+    async fn another_method_finds_no_route() {
+        let mut app = App::new(false);
+        for (method, uri) in [
+            (Method::GET, "/auth/logout"),
+            (Method::POST, "/auth/callback"),
+            (Method::GET, "/auth/login/"),
+        ] {
+            let answer = app.route(method, uri, String::new()).await;
+            assert_eq!(answer.status(), 404, "{uri}");
+        }
     }
 
     #[test]

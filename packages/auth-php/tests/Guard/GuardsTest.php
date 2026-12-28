@@ -225,6 +225,32 @@ final class GuardsTest extends AuthTestCase
 
             self::assertSame(401, $result instanceof ZitadelRefuse ? $result->status : 299);
         }];
+        yield 'a permission guard asks for the login first' => [static function (self $t): void {
+            $guards = $t->auth()->guards;
+            foreach ([$guards->role(new ZitadelRole('admin')), $guards->noActor(), $guards->stepUp(new ZitadelAssurance(mfa: true))] as $guard) {
+                self::assertInstanceOf(ZitadelRedirect::class, $guard->decide($t->request()));
+            }
+        }];
+        yield 'a hosted write behind a proxy passes the inner guard' => [static function (self $t): void {
+            $sessions = self::createStub(\Zitadel\Auth\Session\ZitadelUserSessionSourceInterface::class);
+            $guard = new \Zitadel\Auth\Guard\ZitadelActorGuard(null, new \Zitadel\Auth\Session\ZitadelSessions($sessions, null, $t->clock));
+            $request = $t->request(method: 'POST')->withHeader('Host', 'app.example.com')->withHeader('Origin', 'https://app.example.com')
+                ->withAttribute(ZitadelPrincipal::class, $t->recent())
+                ->withAttribute(\Zitadel\Auth\Session\ZitadelUserSession::class, $t->logIn($t->auth())->session);
+
+            self::assertInstanceOf(\Zitadel\Auth\Guard\ZitadelProceed::class, $guard->decide($request));
+        }];
+        yield 'the session names the caller' => [static function (self $t): void {
+            $session = $t->logIn($t->auth(), ['acr' => 'silver', 'amr' => ['pwd'], 'auth_time' => 7, 'act' => ['sub' => 'eve']])->session;
+            $principal = $session->principal(new \Zitadel\Auth\Dialect\ZitadelV4Dialect());
+
+            self::assertSame('sid-1', $principal->claims->string('sid'));
+            self::assertSame(['silver', 7, 'eve'], [$principal->acr, $principal->authTime, $principal->actor?->value]);
+        }];
+        yield 'a decider takes its own kind of question' => [static function (self $t): void {
+            $t->expectException(ZitadelConfigInvalidException::class);
+            new \Zitadel\Auth\Guard\ZitadelPermissionGuard(new \Zitadel\Auth\Permission\ZitadelRoleDecider(), new ZitadelScope('a'));
+        }];
         yield 'no guard refuses' => [static function (self $t): void {
             $guards = $t->auth()->guards;
 

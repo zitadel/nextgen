@@ -93,6 +93,22 @@ func TestProxyPathVectors(t *testing.T) {
 			t.Error(target, res.Code)
 		}
 	})
+	t.Run("a backslash and a large body are refused", func(t *testing.T) {
+		t.Parallel()
+		w := pinned(t)
+		if res := w.call(http.MethodGet, "/__nextgen/api/v1/a%5c..%5cb"); res.Code != http.StatusNotFound || len(w.got) != 0 {
+			t.Error("backslash", res.Code)
+		}
+		for name, length := range map[string]int64{"known": 1<<20 + 1, "unknown": -1} {
+			r := httptest.NewRequest(http.MethodPost, "http://app.internal/__nextgen/api/v1/a", strings.NewReader(strings.Repeat("x", 1<<20+1)))
+			r.ContentLength = length
+			rw := httptest.NewRecorder()
+			w.proxy.ServeHTTP(rw, r)
+			if rw.Code != http.StatusRequestEntityTooLarge || len(w.got) != 0 {
+				t.Error(name, rw.Code)
+			}
+		}
+	})
 }
 
 func TestAnotherIssuerIsRefusedLikeTheServerRefusesIt(t *testing.T) {

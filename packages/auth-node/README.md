@@ -10,6 +10,18 @@ npm install @zitadel/auth
 
 The package needs Node 24, or a runtime with the Fetch API and Web Crypto. It has ES modules only.
 
+## Supported frameworks
+
+| Framework | How to integrate | Tested |
+| --- | --- | --- |
+| Express 4 and 5 | `toNodeHandler` and `toNodeMiddleware` of `@zitadel/auth/node` | Yes |
+| Plain `node:http` | `toNodeHandler` of `@zitadel/auth/node` | Yes |
+| Hono 5 | `context.req.raw` is a web `Request` | Yes |
+| H3 2 | `event.req` is a web `Request` | Yes |
+| Other servers that give a web `Request` | `auth.routes()` and the guards take it | No |
+
+"Tested" means that a test of this repository runs the framework. "Compiled only" means that the adapter is built but no test runs it.
+
 ## Quick start
 
 Set the variables of [Configuration](#configuration), then serve the routes of the library and protect your own.

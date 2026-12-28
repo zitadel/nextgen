@@ -19,22 +19,41 @@ public struct ZitadelPinnedHttpClient: ZitadelHttpClient {
         }
         // One client for each call, so that no connection outlives its address check.
         let client = HTTPClient(eventLoopGroupProvider: .singleton, configuration: configuration)
+        let seconds = request.timeout.rounded(.up)
         do {
             var wire = HTTPClientRequest(url: request.url)
             wire.method = HTTPMethod(rawValue: request.method)
             for (name, value) in request.headers { wire.headers.add(name: name, value: value) }
             if !request.body.isEmpty { wire.body = .bytes(ByteBuffer(bytes: request.body)) }
-            let response = try await client.execute(
-                wire, timeout: .seconds(Int64((request.timeout ?? 10).rounded(.up))))
-            var headers = ZitadelHeaders()
-            for (name, value) in response.headers { headers.add(name, value) }
-            let body = try await response.body.collect(upTo: responseLimit)
+            let answer = try await exchange(client, wire, seconds: seconds)
             try await client.shutdown()
-            return ZitadelHttpResponse(
-                status: Int(response.status.code), headers: headers, body: Data(body.readableBytesView))
+            return answer
         } catch {
             try? await client.shutdown()
             throw error
+        }
+    }
+
+    // The timeout of `execute` ends at the head of the answer, so one deadline covers the
+    // body too.
+    private func exchange(_ client: HTTPClient, _ wire: HTTPClientRequest, seconds: Double) async throws
+        -> ZitadelHttpResponse
+    {
+        try await withThrowingTaskGroup(of: ZitadelHttpResponse.self) { group in
+            group.addTask {
+                let response = try await client.execute(wire, timeout: .seconds(Int64(seconds)))
+                var headers = ZitadelHeaders()
+                for (name, value) in response.headers { headers.add(name, value) }
+                let body = try await response.body.collect(upTo: responseLimit)
+                return ZitadelHttpResponse(
+                    status: Int(response.status.code), headers: headers, body: Data(body.readableBytesView))
+            }
+            group.addTask {
+                try await Task.sleep(for: .seconds(seconds))
+                throw HTTPClientError.deadlineExceeded
+            }
+            defer { group.cancelAll() }
+            return try await group.next()!
         }
     }
 }

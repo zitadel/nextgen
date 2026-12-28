@@ -8,6 +8,7 @@ import (
 	"go.zitadel.com/auth/dialect"
 	"go.zitadel.com/auth/failure"
 	"go.zitadel.com/auth/identifier"
+	"go.zitadel.com/auth/internal/deciders"
 	"go.zitadel.com/auth/internal/fail"
 )
 
@@ -51,6 +52,9 @@ type ZitadelAnswer struct {
 }
 
 // ZitadelDecider answers questions, one answer for each in the same order.
+// A decider can also have a method `Answers() []string` that names the kinds of
+// subject that it answers: "role", "scope" or "action". For a kind that it names,
+// the built-in decider is not asked. Without the method it answers actions.
 type ZitadelDecider interface {
 	Decide(ctx context.Context, questions []ZitadelQuestion) ([]ZitadelAnswer, error)
 }
@@ -112,6 +116,13 @@ func Decide(ctx context.Context, own ZitadelDecider, questions []ZitadelQuestion
 	var at []int
 	for i, q := range questions {
 		var builtIn ZitadelDecider
+		if _, action := q.Subject.(ZitadelAction); !action && q.Object != nil {
+			return make([]ZitadelAnswer, len(questions)), fail.ConfigInvalid("decider")
+		}
+		if own != nil && deciders.Answers(own, kind(q.Subject)) {
+			rest, at = append(rest, q), append(at, i)
+			continue
+		}
 		if q.Object == nil {
 			switch q.Subject.(type) {
 			case Role:
@@ -147,4 +158,15 @@ func Decide(ctx context.Context, own ZitadelDecider, questions []ZitadelQuestion
 		answers[at[i]] = answer
 	}
 	return answers, nil
+}
+
+// kind is the name of a kind of subject, as a decider lists it.
+func kind(subject ZitadelSubject) string {
+	switch subject.(type) {
+	case Role:
+		return "role"
+	case Scope:
+		return "scope"
+	}
+	return "action"
 }

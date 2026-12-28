@@ -96,10 +96,13 @@ final class MiddlewareTest extends AuthTestCase
             self::assertSame(302, $t->auth()->routes()->handle($t->request(method: 'GET', path: '/auth/login'))->getStatusCode());
         }];
         yield 'GET /auth/callback' => [static function (self $t): void {
-            self::assertSame(400, $t->auth()->routes()->handle($t->request(method: 'GET', path: '/auth/callback'))->getStatusCode());
+            $response = $t->auth()->routes()->handle($t->request(method: 'GET', path: '/auth/callback'));
+            self::assertSame(400, $response->getStatusCode());
+            self::assertSame('callback_invalid', (string) $response->getBody());
+            self::assertSame('no-store', $response->getHeaderLine('Cache-Control'));
         }];
         yield 'GET /auth/logout' => [static function (self $t): void {
-            self::assertSame(405, $t->auth()->routes()->handle($t->request(method: 'GET', path: '/auth/logout'))->getStatusCode());
+            self::assertSame(404, $t->auth()->routes()->handle($t->request(method: 'GET', path: '/auth/logout'))->getStatusCode());
         }];
         yield 'POST /auth/logout' => [static function (self $t): void {
             self::assertSame(303, $t->auth()->routes()->handle($t->request(method: 'POST', path: '/auth/logout'))->getStatusCode());
@@ -117,6 +120,53 @@ final class MiddlewareTest extends AuthTestCase
             $request = $t->request(query: ['resource' => 'nonsense'], path: '/auth/login');
 
             self::assertSame(400, $t->auth()->routes()->handle($request)->getStatusCode());
+        }];
+        yield 'the first resource of several counts' => [static function (self $t): void {
+            $request = new \Nyholm\Psr7\ServerRequest('GET', 'https://app.example.com/auth/login?resource=https%3A%2F%2Fpay.test&resource=nonsense');
+
+            self::assertSame(302, $t->auth()->routes()->handle($request)->getStatusCode());
+        }];
+        yield 'an expired token that cannot be renewed yet' => [static function (self $t): void {
+            $auth = $t->auth();
+            $cookies = $t->logIn($auth)->cookies;
+            $t->issuer->answer('/token', ['error' => 'invalid_grant'], 400);
+            $t->clock->advance(330);
+            $handler = self::createStub(\Psr\Http\Server\RequestHandlerInterface::class);
+            $response = $auth->sessionMiddleware()->process($t->request($cookies), $handler);
+
+            self::assertSame(503, $response->getStatusCode());
+            self::assertSame('5', $response->getHeaderLine('Retry-After'));
+            $guard = $auth->guards->login()->decide($t->request($cookies));
+            self::assertInstanceOf(\Zitadel\Auth\Guard\ZitadelRefuse::class, $guard);
+            self::assertSame(503, $guard->status);
+        }];
+        yield 'the routes are next to the callback' => [static function (self $t): void {
+            $config = $t->config();
+            $auth = new \Zitadel\Auth\ZitadelAuth(new \Zitadel\Auth\Config\ZitadelAuthConfig(
+                $config->issuer,
+                $config->clientId,
+                $config->clientSecret,
+                'https://app.example.com/sign/callback/',
+                $config->secrets,
+                $config->lifetime,
+            ), $t->http(), $t->cache, new \Zitadel\Auth\ZitadelAuthOptions(clock: $t->clock));
+
+            self::assertSame(302, $auth->routes()->handle($t->request(path: '/sign/login'))->getStatusCode());
+            self::assertSame(404, $auth->routes()->handle($t->request(path: '/auth/login'))->getStatusCode());
+            $redirect = $auth->guards->login()->decide($t->request());
+            self::assertInstanceOf(\Zitadel\Auth\Login\ZitadelRedirect::class, $redirect);
+            self::assertStringStartsWith('/sign/login?', $redirect->location->toString());
+        }];
+        yield 'a cookie of the handler wins' => [static function (self $t): void {
+            $auth = $t->auth();
+            $cookies = $t->logIn($auth)->cookies;
+            $t->clock->advance(90);
+            $handler = self::createStub(\Psr\Http\Server\RequestHandlerInterface::class);
+            $handler->method('handle')->willReturn(new \Nyholm\Psr7\Response(200, ['Set-Cookie' => '__Host-zitadel-session=mine']));
+            $response = $auth->guards->middleware($auth->guards->login())->process($t->request($cookies), $handler);
+            $own = array_filter($response->getHeader('Set-Cookie'), static fn(string $line): bool => str_starts_with($line, '__Host-zitadel-session='));
+
+            self::assertSame(['__Host-zitadel-session=mine'], array_values($own));
         }];
         yield 'the login takes a resource' => [static function (self $t): void {
             $request = $t->request(query: ['resource' => 'https://pay.test'], path: '/auth/login');

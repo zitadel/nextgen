@@ -46,6 +46,8 @@ php artisan zitadel:check
 | `/__nextgen/*` | The proxy of the hosted login, without CSRF check. |
 | `/.well-known/oauth-authorization-server/__nextgen/oauth/{project}` | The metadata of the OAuth issuer, in hosted mode. |
 
+The routes are next to the callback. With a callback outside `/auth/`, the paths move with it.
+
 A global middleware loads and renews the session of every other request.
 
 ## Hosted mode

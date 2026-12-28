@@ -117,7 +117,8 @@ private struct Responder: HTTPResponder {
         guard path == "/mcp" || path.hasPrefix("/.well-known/") else { return Response(status: .notFound) }
         var headers = ZitadelHeaders()
         for field in request.headers { headers.add(field.name.rawName, field.value) }
-        headers.set("host", "localhost:3002")
+        // The endpoint checks the address that the caller asked for.
+        headers.set("host", request.head.authority ?? "")
         var copy = request
         let body = try await copy.collectBody(upTo: 1024 * 1024)
         let answer = await mcp.fetch(

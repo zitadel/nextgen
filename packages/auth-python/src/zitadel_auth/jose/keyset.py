@@ -85,6 +85,9 @@ class ZitadelKeySet:
         elif pending is not None and (not self._keys or unknown):
             # A known key never waits for the fetch of another request.
             pending.wait()
+            # That fetch can have read a cache that does not have this key yet.
+            if self._keys and self._failed is None and not self._has(key_id):
+                return self.keys(key_id)
         if not self._keys:
             raise ZitadelAuthError("server_unavailable")
         # The key can be a new one that the failed fetch would have brought.

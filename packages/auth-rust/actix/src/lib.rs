@@ -110,6 +110,18 @@ fn set_cookies(headers: &mut actix_web::http::header::HeaderMap, cookies: &[http
     );
 }
 
+/// A cookie that the handler wrote itself, such as at logout, wins by its name.
+fn set_own_cookies<B>(answer: &mut ServiceResponse<B>, mut cookies: Vec<http::HeaderValue>) {
+    let name = |c: &[u8]| c.split(|b| *b == b'=').next().map(<[u8]>::to_vec);
+    let written: Vec<_> = answer
+        .headers()
+        .get_all(actix_web::http::header::SET_COOKIE)
+        .map(|c| name(c.as_bytes()))
+        .collect();
+    cookies.retain(|c| !written.contains(&name(c.as_bytes())));
+    set_cookies(answer.headers_mut(), &cookies);
+}
+
 fn append<'a>(
     headers: &mut actix_web::http::header::HeaderMap,
     values: impl IntoIterator<Item = (&'a str, &'a [u8])>,
@@ -268,7 +280,7 @@ where
                             .iter()
                             .map(|(n, v)| (n.as_str(), v.as_bytes())),
                     );
-                    set_cookies(answer.headers_mut(), &secure(proceed.cookies));
+                    set_own_cookies(&mut answer, secure(proceed.cookies));
                     Ok(answer.map_into_left_body())
                 }
                 ZitadelGuardResult::Redirect(mut redirect) => {
@@ -354,6 +366,18 @@ where
             let hosted = auth.sessions().is_ok_and(ZitadelSessions::is_hosted);
             let cookies = match found {
                 Ok((Some(renewed), _)) => {
+                    // In the minute after expiry another server can still be renewing.
+                    let waiting = renewed
+                        .session
+                        .access_token()
+                        .err()
+                        .filter(|e| matches!(e, ZitadelAuthError::TryAgain { .. }));
+                    if let Some(error) = waiting {
+                        let refuse = ZitadelRefuse::from(error);
+                        let mut answer = response(refuse.into_response()).await;
+                        set_cookies(answer.headers_mut(), &renewed.cookies);
+                        return Ok(request.into_response(answer).map_into_right_body());
+                    }
                     if let Ok(principal) = renewed.session.principal(auth.dialect().as_ref()) {
                         request.extensions_mut().insert(principal);
                     }
@@ -371,16 +395,7 @@ where
                 }
             };
             let mut answer = service.call(request).await?;
-            // A handler that wrote the session itself, such as at logout, wins.
-            let own = ZitadelSessions::writes_cookie(
-                answer
-                    .headers()
-                    .get_all(actix_web::http::header::SET_COOKIE)
-                    .map(HeaderValue::as_bytes),
-            );
-            if !own {
-                set_cookies(answer.headers_mut(), &cookies);
-            }
+            set_own_cookies(&mut answer, cookies);
             Ok(answer.map_into_left_body())
         })
     }

@@ -71,7 +71,8 @@ func WithAppClientServers(origins ...string) ZitadelClientOption {
 	return func(o *clientOptions) { o.appServers = slices.Clone(origins) }
 }
 
-// WithStore replaces the memory store.
+// WithStore replaces the memory store. Another store needs secrets in the
+// configuration.
 func WithStore(s ZitadelTokenStore) ZitadelClientOption {
 	return func(o *clientOptions) { o.store = s }
 }
@@ -189,6 +190,11 @@ func NewClient(a *auth.ZitadelAuth, opts ...ZitadelClientOption) (*ZitadelMCPCli
 			return nil, fail.ConfigInvalid("appClientServers")
 		}
 		origins = append(origins, origin(u))
+	}
+	// The key of this process cannot open what a store of the caller kept before,
+	// so such a store needs secrets.
+	if _, own := o.store.(*ZitadelMemoryTokenStore); o.store != nil && !own && len(a.Config().Secrets) == 0 {
+		return nil, fail.ConfigInvalid("secrets")
 	}
 	if o.store == nil {
 		o.store = NewMemoryTokenStore()

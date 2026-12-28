@@ -16,6 +16,8 @@ from zitadel_auth.port.web import (
     Request,
     Response,
     _BoundedHttpsConnection,
+    _SocketStream,
+    _stays_open,
 )
 
 _PRIVATE_4 = tuple(
@@ -81,12 +83,22 @@ def checked_transport(request: Request, timeout: float) -> Response:
     if url.scheme != "https" or not addresses or any(map(is_private_address, addresses)):
         raise ZitadelAuthError("server_refused")
     connection = _Pinned(host, url.port or 443, addresses[0], timeout)
+    streaming = False
     try:
         headers = {name: value for name, value in request.headers}
         headers.setdefault("user-agent", "zitadel-auth-python")
         path = (url.path or "/") + (f"?{url.query}" if url.query else "")
         connection.request(request.method, path, request.body or None, headers)
         answer = connection.getresponse()
+        if _stays_open(request, answer.status, answer.getheader("content-type")):
+            events = _SocketStream(answer)
+            # Closing the connection would close the answer too.
+            streaming = True
+            if connection.sock is not None:
+                # The reference of the reader keeps the socket open until the stream ends.
+                connection.sock.close()
+                connection.sock = None
+            return Response(answer.status, Headers(answer.getheaders()), stream=events)
         body = answer.read(MAX_ANSWER + 1)
         if len(body) > MAX_ANSWER:
             raise OSError("the answer is too large")
@@ -94,4 +106,5 @@ def checked_transport(request: Request, timeout: float) -> Response:
     except (http.client.HTTPException, ValueError) as error:
         raise OSError("the server is not reached") from error
     finally:
-        connection.close()
+        if not streaming:
+            connection.close()

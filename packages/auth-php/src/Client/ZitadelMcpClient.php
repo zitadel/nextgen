@@ -110,10 +110,11 @@ final readonly class ZitadelMcpClient
             }
         }
         $this->redirectUrl = $redirectUrl ?? $auth->config->redirectUrl?->toRawString();
-        // Without secrets the stored values are sealed with a key of this process.
+        // Without secrets the stored values are sealed with a key that lasts as long as the
+        // process, under PHP-FPM one request. A store that outlives it could not be read again.
         $secrets = $auth->config->secrets;
-        if ($secrets === [] && $store !== null) {
-            $auth->services->logger->warning('Without secrets, only this process can read the stored values of the MCP client.');
+        if ($secrets === [] && $store !== null && !$store instanceof ZitadelMemoryTokenStore) {
+            throw new ZitadelConfigInvalidException('secrets', 'is required with a token store');
         }
         $this->sealer = new ZitadelSealer($secrets === [] ? [self::processSecret()] : $secrets);
         $this->registrations = $registrations;

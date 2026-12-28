@@ -280,9 +280,26 @@ final class LoginTest extends AuthTestCase
                 throw new \DomainException('blocked');
             }
         };
-        $this->expectException(ZitadelLoginRefusedException::class);
-
-        $this->logIn($this->auth(new ZitadelAuthOptions(clock: $this->clock, loginHooks: [$hook])));
+        try {
+            $this->logIn($this->auth(new ZitadelAuthOptions(clock: $this->clock, loginHooks: [$hook])));
+            self::fail('The hook did not refuse.');
+        } catch (ZitadelLoginRefusedException) {
+        }
+        // A login for a team must give a session of that team.
+        try {
+            $this->logIn($this->auth(), options: new ZitadelLoginStartOptions(team: new \Zitadel\Auth\Identifier\ZitadelTeamId('other')));
+            self::fail('The session has another team.');
+        } catch (ZitadelLoginRefusedException) {
+        }
+        $changing = new class implements ZitadelLoginHookInterface {
+            #[\Override]
+            public function afterLogin(ZitadelUserSession $session): ZitadelUserSession
+            {
+                return $session->withTokens(clone $session->tokens);
+            }
+        };
+        $this->expectException(ZitadelConfigInvalidException::class);
+        $this->logIn($this->auth(new ZitadelAuthOptions(clock: $this->clock, loginHooks: [$changing])));
     }
 
     public function testAssuranceRefused(): void
@@ -311,6 +328,12 @@ final class LoginTest extends AuthTestCase
         }];
         yield 'redirect_uri' => [static function (self $t): void {
             $t->refusesAStepThatReplaces('redirect_uri');
+        }];
+        yield 'scope' => [static function (self $t): void {
+            $t->refusesAStepThatReplaces('scope');
+        }];
+        yield 'request' => [static function (self $t): void {
+            $t->refusesAStepThatReplaces('request');
         }];
     }
 
@@ -382,8 +405,13 @@ final class LoginTest extends AuthTestCase
                 self::assertIsString($query['redirect_uri'] ?? null);
                 $t->answer($query['redirect_uri'], 'code=c&state=wrong');
             };
-            $t->expectException(ZitadelCallbackInvalidException::class);
-            $t->loopback()->login($wrong, new ZitadelLoginStartOptions(), new \DateInterval('PT5S'));
+            // The listener waits for the answer of this login, so it gives up.
+            $t->expectException(ZitadelTryAgainException::class);
+            $t->loopback()->login($wrong, new ZitadelLoginStartOptions(), new \DateInterval('PT1S'));
+        }];
+        yield 'an address that cannot be opened' => [static function (self $t): void {
+            $t->expectException(ZitadelLoginRefusedException::class);
+            $t->loopback()->login(static fn() => throw new \RuntimeException('no browser'), new ZitadelLoginStartOptions());
         }];
         yield 'gives up after the time limit' => [static function (self $t): void {
             $t->expectException(ZitadelTryAgainException::class);

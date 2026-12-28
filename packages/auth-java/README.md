@@ -8,6 +8,7 @@ protection, webhooks, MCP server authorization and the MCP client.
 | `auth` (`core/`) | The library, with no dependency. |
 | `auth-servlet` (`servlet/`) | `ZitadelServletFilter` (routes and sessions) and `ZitadelGuardFilter` for Jakarta Servlet. |
 | `auth-jaxrs` (`jaxrs/`) | `ZitadelJaxRsFilter`, `ZitadelGuardFilter`, `ZitadelGuardFeature` and `ZitadelWebhookFilter` for Jakarta REST. |
+| `auth-quarkus` (`quarkus/`) | Routes, sessions and guards for Quarkus REST, on `auth-jaxrs`. |
 | `auth-mcp` (`mcp/`) | `ZitadelMcpServlet` and `ZitadelMcpHttpClient` for the [MCP Java SDK](https://github.com/modelcontextprotocol/java-sdk). |
 
 Examples: [web](examples/web), [API](examples/api), [hosted](examples/hosted), [MCP](examples/mcp)
@@ -18,6 +19,21 @@ Guides: [getting started](docs/getting-started.md), [login](docs/login.md), [ses
 [permission](docs/permission.md), [MCP](docs/mcp.md), [errors](docs/errors.md), [testing](docs/testing.md),
 [your own implementations](docs/own-implementations.md), [stolen token protection](docs/stolen-token-protection.md),
 [web components](docs/web-components.md), [standards](docs/standards.md).
+
+## Supported frameworks
+
+| Framework | Artifact | Tested |
+| --- | --- | --- |
+| Jakarta Servlet: Tomcat | `auth-servlet` | Guard filter, by the end-to-end specs (they need Docker) |
+| Jakarta Servlet: Jetty 12 | `auth-servlet` | `ZitadelServletFilter` with the hosted proxy, inside Dropwizard |
+| Jakarta Servlet: Spring Boot | `auth-servlet`, with `FilterRegistrationBean` | No |
+| Jakarta REST: Jersey 3.1 | `auth-jaxrs` | Yes |
+| [Dropwizard](examples/dropwizard) 5.0 | `auth-jaxrs` | Yes |
+| [Helidon MP](examples/helidon) 4.5 | `auth-jaxrs` | Yes |
+| [Quarkus](examples/quarkus) 4.0 (Quarkus REST) | `auth-quarkus` | Yes |
+| Jakarta REST: RESTEasy | `auth-jaxrs` | No |
+
+"Tested" means that a test of this repository runs the framework. "Compiled only" means that the adapter is built but no test runs it. Helidon 27 has no Helidon MP, so use Helidon 4.5.
 
 ## Web application
 
@@ -31,7 +47,7 @@ A Spring Boot application registers both with `FilterRegistrationBean`. There is
 
 ## Jakarta REST
 
-For Quarkus, Dropwizard, Helidon MP, Jersey and RESTEasy.
+For Dropwizard, Helidon MP, Jersey and RESTEasy. Quarkus has [its own section](#quarkus).
 
 ```java
 @Retention(RetentionPolicy.RUNTIME) @interface SignedIn {}
@@ -55,25 +71,43 @@ answers `ZitadelJaxRs.response(api.document().toResponse())` to everybody. `Zita
 `config.register(new ZitadelGuardFilter(guard), Priorities.AUTHENTICATION)` protects every resource. A container
 takes one instance of a class, so combine several guards with `ZitadelAllGuards` or use the feature.
 
-A framework that does not take instances needs subclasses of yours with `@Provider`. Quarkus REST runs
-pre-matching filters on the event loop, where the library must not block. There, leave `@PreMatching` off the
-subclass of `ZitadelJaxRsFilter` and give the routes a resource, which the filter answers before:
+Dropwizard takes the three instances with `environment.jersey().register(...)`, and Helidon MP from
+`getSingletons()` of your `Application`.
+
+## Quarkus
+
+Add `auth-quarkus` and make two beans. There is nothing to register.
 
 ```java
-@Path("{route:auth/.*|__nextgen/.*|\\.well-known/oauth-authorization-server/__nextgen/.*}")
-public class Routes {
-    @GET @POST @PUT @PATCH @DELETE
-    public void never() {
+@ApplicationScoped
+public class Auth {
+    @Produces @Singleton
+    ZitadelAuth auth() {
+        return new ZitadelAuth(ZitadelAuthConfig.fromEnv(System.getenv()));
+    }
+
+    @Produces @Singleton
+    ZitadelGuardFeature guards(ZitadelAuth auth) {
+        return new ZitadelGuardFeature().guard(SignedIn.class, auth.guards().login());
     }
 }
 ```
 
+The login and logout routes and the hosted proxy are routes of the HTTP server, so `quarkus.rest.path` does not
+move them. The library may block, so the adapter runs it on a worker thread, also for a resource method that
+returns `Uni`. Do not register the classes of `auth-jaxrs` yourself.
+
 ## Limits of the adapters
 
-- Jakarta REST filters see only paths below the application path, so the login and logout routes and the hosted
-  proxy need the application at `/`.
+- Jakarta REST filters see only paths below the application path. Set the redirect URL below it, such as
+  `/api/auth/callback`. The hosted proxy is at the root of the site: with another application path, Dropwizard
+  uses `ZitadelServletFilter` for it, as [the example](examples/dropwizard) does, and Helidon MP needs the
+  application at `/`. With `auth-quarkus`, both work under any `quarkus.rest.path`.
 - `ZitadelMcpServlet` buffers each answer of the server, so progress notifications of one call arrive with
-  its result. The standalone event stream of a `GET` is not buffered.
+  its result. The standalone event stream of a `GET` is not buffered: each event is filtered as it passes.
+- If the MCP server routes resource templates with a matcher of its own, give it to the endpoint with
+  `resourceTemplates`. The servlet adds the matcher of the SDK.
+- Warnings go to the `System.Logger` named `zitadel.auth`. They hold the error code and the setting.
 - `ZitadelMcpHttpClient` reads answers in full and does not open the standalone stream of a server.
 - A transport of your own (`ZitadelHttp`) must not follow redirects.
 

@@ -17,6 +17,7 @@ use Zitadel\Auth\Identifier\ZitadelRole;
 use Zitadel\Auth\Identifier\ZitadelScope;
 use Zitadel\Auth\Identifier\ZitadelTeamId;
 use Zitadel\Auth\Identifier\ZitadelUserId;
+use Zitadel\Auth\Internal\AfterLogin;
 use Zitadel\Auth\Internal\RefuseAll;
 use Zitadel\Auth\Login\ZitadelLogin;
 use Zitadel\Auth\Permission\ZitadelAction;
@@ -75,29 +76,30 @@ final readonly class ZitadelGuards
         );
     }
 
-    public function role(ZitadelRole $role, ?ZitadelTeamId $team = null): ZitadelPermissionGuard
+    public function role(ZitadelRole $role, ?ZitadelTeamId $team = null): ZitadelGuardInterface
     {
-        return new ZitadelPermissionGuard(new ZitadelRoleDecider(), $role, $team);
+        return $this->afterLogin(new ZitadelPermissionGuard(new ZitadelRoleDecider(), $role, $team, sessions: $this->sessions));
     }
 
-    public function scope(ZitadelScope $scope): ZitadelPermissionGuard
+    public function scope(ZitadelScope $scope): ZitadelGuardInterface
     {
-        return new ZitadelPermissionGuard(new ZitadelScopeDecider(), $scope);
+        return $this->afterLogin(new ZitadelPermissionGuard(new ZitadelScopeDecider(), $scope, sessions: $this->sessions));
     }
 
     /** @throws ZitadelConfigInvalidException without the `decider` option */
-    public function can(ZitadelAction $action, ?ZitadelObjectRef $object = null): ZitadelPermissionGuard
+    public function can(ZitadelAction $action, ?ZitadelObjectRef $object = null): ZitadelGuardInterface
     {
-        return new ZitadelPermissionGuard(
+        return $this->afterLogin(new ZitadelPermissionGuard(
             $this->decider ?? throw new ZitadelConfigInvalidException('decider', 'is required for an action'),
             $action,
             object: $object,
-        );
+            sessions: $this->sessions,
+        ));
     }
 
-    public function stepUp(ZitadelAssurance $assurance): ZitadelAssuranceGuard
+    public function stepUp(ZitadelAssurance $assurance): ZitadelGuardInterface
     {
-        return new ZitadelAssuranceGuard($assurance, $this->clock, $this->mfaAcrValues, $this->leeway, $this->webLogin);
+        return $this->afterLogin(new ZitadelAssuranceGuard($assurance, $this->clock, $this->mfaAcrValues, $this->leeway, $this->webLogin, $this->sessions));
     }
 
     /**
@@ -147,13 +149,19 @@ final readonly class ZitadelGuards
     /**
      * @param (\Closure(ZitadelUserId): bool)|null $allowed which other person may act
      */
-    public function noActor(?\Closure $allowed = null): ZitadelActorGuard
+    public function noActor(?\Closure $allowed = null): ZitadelGuardInterface
     {
-        return new ZitadelActorGuard($allowed);
+        return $this->afterLogin(new ZitadelActorGuard($allowed, $this->sessions));
     }
 
     public function all(ZitadelGuardInterface ...$guards): ZitadelAllGuards
     {
         return new ZitadelAllGuards(...$guards);
+    }
+
+    /** Without web login no request has a session, so there is no login to check first. */
+    private function afterLogin(ZitadelGuardInterface $guard): ZitadelGuardInterface
+    {
+        return $this->sessions === null ? $guard : new AfterLogin($this->login(), $guard);
     }
 }

@@ -41,7 +41,7 @@ func (m *ZitadelSessionMiddleware) Handler(next http.Handler) http.Handler {
 		// A hosted session that could not be checked does not stop a public
 		// page: a guard answers 503.
 		if err != nil && (!hosted || !errors.Is(err, failure.CodeServerUnavailable)) {
-			routes.Fail(w, http.StatusServiceUnavailable, err)
+			refuse(w, err)
 			return
 		}
 		routes.SetSessionCookies(w, cookies)
@@ -49,6 +49,12 @@ func (m *ZitadelSessionMiddleware) Handler(next http.Handler) http.Handler {
 			r = r.WithContext(requestctx.WithChecked(r.Context(), err))
 		}
 		if found {
+			// In the minute after expiry another server can still be renewing.
+			if _, err := s.AccessToken(); errors.Is(err, failure.CodeTryAgain) {
+				w.Header().Set("Retry-After", "5")
+				w.WriteHeader(http.StatusServiceUnavailable)
+				return
+			}
 			ctx := requestctx.WithSession(r.Context(), s)
 			if p, err := s.Principal(m.dialect); err == nil {
 				ctx = requestctx.WithPrincipal(ctx, p)
@@ -57,6 +63,22 @@ func (m *ZitadelSessionMiddleware) Handler(next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// refuse answers a session that could not be read. A temporary failure asks to
+// try again.
+func refuse(w http.ResponseWriter, err error) {
+	code := failure.CodeOf(err)
+	status := http.StatusServiceUnavailable
+	switch {
+	case code == "":
+		status = http.StatusInternalServerError
+	case code.Temporary():
+		w.Header().Set("Retry-After", "5")
+	default:
+		status = code.HTTPStatus()
+	}
+	w.WriteHeader(status)
 }
 
 func ownRoute(path string) bool {

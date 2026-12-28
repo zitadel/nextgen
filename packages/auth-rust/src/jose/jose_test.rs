@@ -121,6 +121,15 @@ mod verify_refuses_none_and_critical {
     use super::*;
 
     #[test]
+    fn another_algorithm_than_the_one_of_an_rsa_key() {
+        let mut jwk = crate::testkit::rsa_signer().public_key().to_jwk();
+        jwk.as_object_mut().unwrap().remove("alg");
+        let key = ZitadelPublicKey::from_jwk(&jwk).unwrap();
+        assert!(key.allows("RS256"));
+        assert!(!key.allows("PS256"));
+    }
+
+    #[test]
     fn none() {
         let none = ZitadelJwt::parse(&token(r#"{"alg":"none"}"#, "{}")).unwrap();
         let algorithms = ZitadelStandardAlgorithms::all();
@@ -134,6 +143,20 @@ mod verify_refuses_none_and_critical {
             .await
             .unwrap();
         assert_eq!(code(ZitadelJwt::parse(&critical)), Some("token_invalid"));
+    }
+
+    #[tokio::test]
+    async fn every_key_that_can_be_meant_is_tried() {
+        let signer = crate::testkit::rsa_signer();
+        let token = ZitadelJwt::sign(&signer, json!({}), &json!({"sub": "ada"}))
+            .await
+            .unwrap();
+        let jwt = ZitadelJwt::parse(&token).unwrap();
+        let other = crate::testkit::ec_signer().public_key().clone();
+        let keys = [other, signer.public_key().clone()];
+        let algorithms = ZitadelStandardAlgorithms::all();
+        assert!(jwt.verify_any(&keys, &algorithms).is_ok());
+        assert!(jwt.verify_any(&keys[..1], &algorithms).is_err());
     }
 }
 

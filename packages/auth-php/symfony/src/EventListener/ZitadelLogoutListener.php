@@ -12,13 +12,13 @@ use Zitadel\Auth\ZitadelAuth;
 
 /**
  * Serves the logout of the firewall: the library ends the session, and the browser goes on to
- * ZITADEL. Set `logout.path` of the firewall to `/auth/logout`.
+ * ZITADEL. Set `logout.path` of the firewall to `logout` next to the callback.
  *
  * @internal
  */
 final readonly class ZitadelLogoutListener implements EventSubscriberInterface
 {
-    public function __construct(private ZitadelAuth $auth, private ZitadelRequestAdapter $adapter) {}
+    public function __construct(private ZitadelAuth $auth, private ZitadelRequestAdapter $adapter, private string $callbackPath = '/auth/callback') {}
 
     /** @return array<string, array{string, int}> */
     #[\Override]
@@ -31,7 +31,7 @@ final readonly class ZitadelLogoutListener implements EventSubscriberInterface
     public function onLogout(LogoutEvent $event): void
     {
         $request = $event->getRequest();
-        if (rtrim($request->getPathInfo(), '/') !== ZitadelRouteHandler::LOGOUT) {
+        if (rtrim($request->getPathInfo(), '/') !== ZitadelRouteHandler::base($this->callbackPath) . 'logout') {
             return;
         }
         $response = $this->auth->routes()->handle($this->adapter->toPsrWithBody($request));

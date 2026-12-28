@@ -8,6 +8,7 @@ import com.zitadel.auth.port.ZitadelHttpResponse;
 import com.zitadel.auth.servlet.ZitadelServlets;
 import io.modelcontextprotocol.common.McpTransportContext;
 import io.modelcontextprotocol.server.McpTransportContextExtractor;
+import io.modelcontextprotocol.util.DefaultMcpUriTemplateManager;
 import jakarta.servlet.ServletConfig;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServlet;
@@ -20,11 +21,10 @@ import java.util.Optional;
 /**
  * Puts a {@link ZitadelMcpEndpoint} in front of a servlet transport of the MCP Java SDK, stateless or
  * streamable. Map it to the MCP path and to the metadata path. Answers are buffered, so that lists can be
- * filtered; only the standalone event stream of a {@code GET} goes straight through.
+ * filtered; the standalone event stream of a {@code GET} stays open and is filtered event by event.
  */
 public final class ZitadelMcpServlet extends HttpServlet {
     private static final String PRINCIPAL = "com.zitadel.auth.principal";
-    private static final String STREAM = "x-zitadel-stream";
     private static final int MAX_BODY = 16 << 20;
 
     private final transient HttpServlet transport;
@@ -34,6 +34,11 @@ public final class ZitadelMcpServlet extends HttpServlet {
 
     public ZitadelMcpServlet(ZitadelAuth auth, HttpServlet transport, ZitadelMcpEndpoint.Options options) {
         this.transport = transport;
+        // The server of the SDK routes a resource template with this matcher.
+        options.resourceTemplates(template -> {
+            DefaultMcpUriTemplateManager matcher = new DefaultMcpUriTemplateManager(template);
+            return matcher::matches;
+        });
         this.endpoint = new ZitadelMcpEndpoint(auth, this::forward, options);
     }
 
@@ -78,20 +83,52 @@ public final class ZitadelMcpServlet extends HttpServlet {
             return;
         }
         current.set(request);
-        ZitadelHttpResponse answer;
+        ZitadelMcpEndpoint.Opened opened;
         try {
-            answer = endpoint.handle(found);
+            opened = endpoint.open(found);
         } finally {
             current.remove();
         }
-        if (answer.header(STREAM) == null) {
+        ZitadelHttpResponse answer = opened.response();
+        if (opened.events() == null) {
             ZitadelServlets.write(answer, response);
             return;
         }
-        answer.withHeader(STREAM, null).headers()
-                .forEach((name, values) -> values.forEach(value -> response.addHeader(name, value)));
+        answer.headers().forEach((name, values) -> values.forEach(value -> response.addHeader(name, value)));
         request.setAttribute(PRINCIPAL, null);
-        transport.service(request, response);
+        stream(request, response, opened.events());
+    }
+
+    private void stream(HttpServletRequest request, HttpServletResponse response, ZitadelMcpEndpoint.Events events)
+            throws ServletException, IOException {
+        // A filtered list asks the server for its pages, with the request of this stream.
+        EventResponse filtered = new EventResponse(response, events, work -> {
+            HttpServletRequest previous = current.get();
+            current.set(request);
+            try {
+                return work.get();
+            } finally {
+                if (previous == null) {
+                    current.remove();
+                } else {
+                    current.set(previous);
+                }
+            }
+        });
+        boolean open = false;
+        try {
+            transport.service(filtered.request(request), filtered);
+            open = request.isAsyncStarted();
+            if (open) {
+                filtered.opened();
+            } else {
+                filtered.finish();
+            }
+        } finally {
+            if (!open) {
+                events.close();
+            }
+        }
     }
 
     private ZitadelHttpResponse forward(ZitadelHttpRequest request, ZitadelPrincipal principal) {
@@ -99,8 +136,9 @@ public final class ZitadelMcpServlet extends HttpServlet {
         if (original == null) {
             return ZitadelHttpResponse.of(500);
         }
+        // The stream of a GET is opened by service, once the endpoint has admitted it.
         if (request.method().equals("GET")) {
-            return ZitadelHttpResponse.of(200).withHeader(STREAM, "1");
+            return ZitadelHttpResponse.of(200);
         }
         BufferedResponse response = new BufferedResponse();
         try {

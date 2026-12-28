@@ -33,3 +33,13 @@ The examples in `examples/` show an API, a web application and an MCP server.
 | `mcp` | the MCP endpoint and the MCP client |
 | `opentelemetry` | metrics on the global meter |
 | `testkit` | a login server in memory and contract tests |
+
+## Supported frameworks
+
+| Framework | Crate | What it gives | Tested |
+| --- | --- | --- | --- |
+| Any `tower` server | `zitadel-auth` | guard layers, the session middleware and the login routes as services | With axum |
+| [axum](https://github.com/tokio-rs/axum) | [`zitadel-auth-axum`](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/axum/README.md) | the extractors `ZitadelCurrentSession` and `ZitadelCurrentPrincipal`, next to the `tower` services | Yes |
+| [Actix Web](https://actix.rs) | [`zitadel-auth-actix`](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/actix/README.md) | the guard, the session middleware, the login routes and extractors | Yes |
+
+"Tested" means that a test of this repository runs the framework. "Compiled only" means that the adapter is built but no test runs it.

@@ -107,6 +107,16 @@ final class ZitadelServiceProvider extends ServiceProvider
         return $path === '' ? '/auth/callback' : $path;
     }
 
+    /**
+     * The path of another route of the library, which is next to the callback.
+     *
+     * @internal
+     */
+    public static function routePath(mixed $redirectUrl, string $name): string
+    {
+        return ZitadelRouteHandler::base(self::callbackPath($redirectUrl)) . $name;
+    }
+
     #[\Override]
     public function register(): void
     {
@@ -472,7 +482,7 @@ final class ZitadelServiceProvider extends ServiceProvider
                 }
                 $return = $request->isMethod('GET') ? '?return_to=' . rawurlencode($request->getRequestUri()) : '';
 
-                return ZitadelRouteHandler::LOGIN . $return;
+                return self::routePath($auth->config->redirectUrl?->toRawString(), 'login') . $return;
             });
         });
     }

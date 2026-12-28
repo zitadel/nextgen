@@ -124,6 +124,15 @@ mod state_step {
         services.random = Arc::new(NoRandom);
         assert!(services.random_token().is_err());
     }
+
+    #[test]
+    fn the_scope_cannot_be_set_twice() {
+        let got = request()
+            .parameter("scope", "openid")
+            .unwrap()
+            .parameter("scope", "more");
+        assert!(got.is_err());
+    }
 }
 
 mod pkce_step {

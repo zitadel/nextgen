@@ -9,6 +9,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Zitadel\Auth\Dialect\ZitadelPrincipal;
+use Zitadel\Auth\Internal\AfterLogin;
 use Zitadel\Auth\Internal\SecureCookies;
 use Zitadel\Auth\Internal\Telemetry;
 use Zitadel\Auth\Login\ZitadelRedirect;
@@ -50,12 +51,13 @@ final readonly class ZitadelGuardMiddleware implements MiddlewareInterface
             $response = $response->withAddedHeader($name, $value);
         }
 
-        return ZitadelCookie::apply($result->cookies, $response);
+        return ZitadelCookie::apply(ZitadelCookie::unset($result->cookies, $response), $response);
     }
 
     private function decide(ServerRequestInterface $request): ZitadelProceed|ZitadelRedirect|ZitadelRefuse
     {
-        $name = new \ReflectionClass($this->guard)->getShortName();
+        // The name of the guard that was asked for, not of the login in front of it.
+        $name = new \ReflectionClass($this->guard instanceof AfterLogin ? $this->guard->guard : $this->guard)->getShortName();
 
         return Telemetry::span(
             ZitadelAttributes::SPAN_GUARD_DECIDE,

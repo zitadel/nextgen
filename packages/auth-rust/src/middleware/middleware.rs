@@ -100,6 +100,23 @@ where
             }
             let cookies = match opened {
                 Ok((Some(renewed), _)) => {
+                    // In the minute after expiry another server can still be renewing.
+                    if matches!(
+                        renewed.session.access_token(),
+                        Err(ZitadelAuthError::TryAgain)
+                    ) {
+                        let mut refuse =
+                            ZitadelRefuse::from(ZitadelAuthError::TryAgain).into_response();
+                        if !renewed.cookies.is_empty() {
+                            crate::proxy::private(refuse.headers_mut());
+                        }
+                        for cookie in renewed.cookies {
+                            refuse
+                                .headers_mut()
+                                .append(http::header::SET_COOKIE, cookie);
+                        }
+                        return Ok(refuse);
+                    }
                     if let Ok(principal) = renewed.session.principal(dialect.as_ref()) {
                         parts.extensions.insert(principal);
                     }
@@ -119,15 +136,22 @@ where
                 .call(http::Request::from_parts(parts, body))
                 .await
                 .map_err(Into::into)?;
-            // A handler that wrote the session itself, such as at logout, wins.
-            let own = ZitadelSessions::writes_cookie(
-                response
-                    .headers()
-                    .get_all(http::header::SET_COOKIE)
-                    .iter()
-                    .map(http::HeaderValue::as_bytes),
-            );
-            if !own && !cookies.is_empty() {
+            // A cookie that the handler wrote itself, such as at logout, wins by its name.
+            let name = |c: &http::HeaderValue| {
+                c.as_bytes()
+                    .split(|b| *b == b'=')
+                    .next()
+                    .map(<[u8]>::to_vec)
+            };
+            let own: Vec<_> = response
+                .headers()
+                .get_all(http::header::SET_COOKIE)
+                .iter()
+                .map(name)
+                .collect();
+            let mut cookies = cookies;
+            cookies.retain(|c| !own.contains(&name(c)));
+            if !cookies.is_empty() {
                 crate::proxy::private(response.headers_mut());
                 for cookie in cookies {
                     response
@@ -145,9 +169,9 @@ pub(crate) fn check_receivers(
     receivers: &[(String, Arc<dyn ZitadelLogoutReceiver>)],
 ) -> Result<()> {
     let mut seen = std::collections::HashSet::new();
-    let plain = receivers
-        .iter()
-        .all(|(path, _)| !path.is_empty() && !path.contains(['{', '}']) && seen.insert(path));
+    let plain = receivers.iter().all(|(path, _)| {
+        !path.is_empty() && !path.contains(['{', '}', '?', '#']) && seen.insert(path)
+    });
     if plain {
         Ok(())
     } else {
@@ -186,9 +210,9 @@ impl ZitadelRouteHandler {
 
     /// The name of the route that a path asks for. A mount can strip the prefix.
     fn route<'a>(&'a self, path: &'a str) -> &'a str {
-        let base = self.routes.base.trim_end_matches('/');
-        let rest = path.strip_prefix(base).unwrap_or(path);
-        rest.trim_matches('/')
+        path.strip_prefix(&self.routes.base)
+            .or_else(|| path.strip_prefix('/'))
+            .unwrap_or(path)
     }
 
     async fn handle<B>(&self, request: http::Request<B>) -> Result<http::Response<ZitadelBody>>
@@ -213,7 +237,7 @@ impl ZitadelRouteHandler {
         if !login && (route == callback || route == "login") {
             return Ok(status(StatusCode::NOT_FOUND));
         }
-        if route == callback && matches!(method, Method::GET | Method::POST) {
+        if route == callback && method == Method::GET {
             let result = self.routes.login.finish(request).await?;
             let redirect = ZitadelRedirect {
                 location: result.return_to,
@@ -224,7 +248,9 @@ impl ZitadelRouteHandler {
         if let Some((_, receiver)) = self.routes.receivers.iter().find(|(p, _)| p == route) {
             let receiver = Arc::clone(receiver);
             let (parts, body) = request.into_parts();
-            let body = read_limited(body, Self::MESSAGE_LIMIT).await?;
+            let Ok(body) = read_limited(body, Self::MESSAGE_LIMIT).await else {
+                return Ok(failed(StatusCode::BAD_REQUEST, ""));
+            };
             let response = receiver
                 .receive(http::Request::from_parts(parts, body))
                 .await;
@@ -246,20 +272,18 @@ impl ZitadelRouteHandler {
                     options = options.team(team);
                 }
                 // The login server decides which APIs the application can ask for.
-                let query = parts.uri.query().unwrap_or_default();
-                for (name, value) in url::form_urlencoded::parse(query.as_bytes()) {
-                    if name == "resource"
-                        && let Ok(resource) = value.parse::<ZitadelResourceUrl>()
-                    {
-                        options = options.resource(resource);
-                    }
+                if let Some(value) = query(&parts, "resource") {
+                    let Ok(resource) = value.parse::<ZitadelResourceUrl>() else {
+                        return Ok(failed(StatusCode::BAD_REQUEST, "config_invalid"));
+                    };
+                    options = options.resource(resource);
                 }
                 Ok(self.routes.login.start_for(&parts, options).await?.found())
             }
             // Logout changes state, so a link from another site cannot do it.
             ("logout", &Method::POST) => {
                 let parts = request.into_parts().0;
-                if cross_site(&parts) {
+                if self.routes.logout.cross_site(&parts) {
                     return Ok(status(StatusCode::FORBIDDEN));
                 }
                 let mut options = ZitadelLogoutStartOptions::new().revoke_tokens();
@@ -272,10 +296,6 @@ impl ZitadelRouteHandler {
                 let parts = request.into_parts().0;
                 Ok(self.routes.logout.finish(&parts)?.into())
             }
-            ("logout/callback", _) if !login => Ok(status(StatusCode::NOT_FOUND)),
-            ("login" | "logout" | "logout/callback", _) => {
-                Ok(status(StatusCode::METHOD_NOT_ALLOWED))
-            }
             _ => Ok(status(StatusCode::NOT_FOUND)),
         }
     }
@@ -286,26 +306,61 @@ fn query(parts: &http::request::Parts, name: &str) -> Option<String> {
         .find_map(|(k, v)| (k == name).then(|| v.into_owned()))
 }
 
-/// True when the browser says that another origin sent the request. A browser without
-/// `Sec-Fetch-Site` names the origin, whose host must be the one of the request.
-pub(crate) fn cross_site(parts: &http::request::Parts) -> bool {
-    let header = |name: http::HeaderName| parts.headers.get(name).filter(|v| !v.is_empty());
-    if let Some(site) = header(http::HeaderName::from_static("sec-fetch-site")) {
-        return site != "same-origin" && site != "none";
-    }
-    let Some(origin) = header(http::header::ORIGIN) else {
+/// What `Sec-Fetch-Site` says, when the browser sends it.
+pub(crate) fn fetch_site(parts: &http::request::Parts) -> Option<bool> {
+    let site = parts
+        .headers
+        .get("sec-fetch-site")
+        .filter(|v| !v.is_empty())?;
+    Some(site == "same-origin" || site == "none")
+}
+
+pub(crate) fn sent_origin(parts: &http::request::Parts) -> Option<&str> {
+    let origin = parts.headers.get(http::header::ORIGIN)?;
+    (!origin.is_empty()).then(|| origin.to_str().unwrap_or_default())
+}
+
+/// True when the origin names this host. A host name has no case.
+pub(crate) fn same_host(origin: &str, host: &str) -> bool {
+    let Ok(origin) = url::Url::parse(origin) else {
         return false;
     };
-    let host = header(http::header::HOST)
-        .and_then(|h| h.to_str().ok())
-        .or_else(|| parts.uri.authority().map(http::uri::Authority::as_str));
-    let origin = origin
-        .to_str()
-        .ok()
-        .and_then(|o| o.parse::<http::Uri>().ok());
-    origin
-        .filter(|o| o.scheme().is_some())
-        .is_none_or(|o| o.authority().map(http::uri::Authority::as_str) != host)
+    url::Url::parse(&format!("{}://{host}", origin.scheme())).is_ok_and(|own| {
+        origin.host().is_some()
+            && own.host() == origin.host()
+            && own.port_or_known_default() == origin.port_or_known_default()
+    })
+}
+
+/// True when the browser says that another origin sent the request. A browser without
+/// `Sec-Fetch-Site` names the origin, whose host must be the one of the application.
+pub(crate) fn cross_site(parts: &http::request::Parts, application: Option<&url::Url>) -> bool {
+    if let Some(own) = fetch_site(parts) {
+        return !own;
+    }
+    let Some(origin) = sent_origin(parts) else {
+        return false;
+    };
+    let host = match application {
+        Some(url) => Some(url.authority()),
+        None => parts
+            .headers
+            .get(http::header::HOST)
+            .and_then(|h| h.to_str().ok())
+            .or_else(|| parts.uri.authority().map(http::uri::Authority::as_str)),
+    };
+    !host.is_some_and(|host| same_host(origin, host))
+}
+
+/// A refusal of a route: the code as text, which no cache keeps.
+fn failed(code: StatusCode, text: &'static str) -> http::Response<ZitadelBody> {
+    let mut response = http::Response::new(ZitadelBody::from(Bytes::from_static(text.as_bytes())));
+    *response.status_mut() = code;
+    response.headers_mut().insert(
+        http::header::CACHE_CONTROL,
+        http::HeaderValue::from_static("no-store"),
+    );
+    response
 }
 
 fn status(code: StatusCode) -> http::Response<ZitadelBody> {
@@ -333,7 +388,7 @@ where
             Ok(handler
                 .handle(request)
                 .await
-                .unwrap_or_else(|error| ZitadelRefuse::from(error).into_response()))
+                .unwrap_or_else(|error| failed(error.status(), error.code().as_str())))
         })
     }
 }

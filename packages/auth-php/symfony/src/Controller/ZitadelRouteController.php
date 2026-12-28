@@ -18,12 +18,17 @@ use Zitadel\Auth\ZitadelAuth;
  */
 final readonly class ZitadelRouteController
 {
-    public function __construct(private ZitadelAuth $auth, private ZitadelRequestAdapter $adapter) {}
+    public function __construct(
+        private ZitadelAuth $auth,
+        private ZitadelRequestAdapter $adapter,
+        private string $callbackPath = '/auth/callback',
+    ) {}
 
     public function __invoke(Request $request): Response
     {
-        if (rtrim($request->getPathInfo(), '/') === ZitadelRouteHandler::LOGOUT) {
-            throw new \LogicException('Set `logout: { path: /auth/logout, enable_csrf: true }` on the firewall.');
+        $logout = ZitadelRouteHandler::base($this->callbackPath) . 'logout';
+        if (rtrim($request->getPathInfo(), '/') === $logout) {
+            throw new \LogicException(sprintf('Set `logout: { path: %s, enable_csrf: true }` on the firewall.', $logout));
         }
 
         return $this->adapter->toSymfony($this->auth->routes()->handle($this->adapter->toPsrWithBody($request)));

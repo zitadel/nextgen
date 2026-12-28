@@ -2,6 +2,7 @@
 package routes
 
 import (
+	"io"
 	"net/http"
 	"net/url"
 	"slices"
@@ -10,6 +11,7 @@ import (
 	"go.zitadel.com/auth/failure"
 	"go.zitadel.com/auth/identifier"
 	"go.zitadel.com/auth/internal/fail"
+	"go.zitadel.com/auth/internal/wire"
 	"go.zitadel.com/auth/login"
 	"go.zitadel.com/auth/logout"
 	"go.zitadel.com/auth/proxy"
@@ -25,14 +27,48 @@ func SetSessionCookies(w http.ResponseWriter, cookies []*http.Cookie) {
 	}
 }
 
-// Fail answers with a problem document.
-func Fail(w http.ResponseWriter, status int, err error) {
-	code := failure.CodeOf(err)
-	problem := failure.ZitadelProblem{Status: status, Title: http.StatusText(status)}
-	if code != "" {
-		problem.Extensions = map[string]any{"code": string(code)}
+// refuse answers a route with the code as text.
+func refuse(w http.ResponseWriter, err error) {
+	answer(w, status(err), err)
+}
+
+func answer(w http.ResponseWriter, code int, err error) {
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Content-Type", "text/plain;charset=UTF-8")
+	w.WriteHeader(code)
+	_, _ = io.WriteString(w, string(failure.CodeOf(err))) //nolint:gosec // One of the fixed codes.
+}
+
+// crossSite reports a form of another site, which must not act for the user.
+// Without a configured address the browser's own statement decides, else the host.
+func (h *Handler) crossSite(r *http.Request) bool {
+	site, origin := r.Header.Get("Sec-Fetch-Site"), r.Header.Get("Origin")
+	if site != "" && site != "same-origin" && site != "none" {
+		return true
 	}
-	problem.Write(w)
+	if origin == "" {
+		return false
+	}
+	if app := h.parts.App; app != nil {
+		return !strings.EqualFold(origin, app.Scheme+"://"+withoutDefaultPort(app))
+	}
+	host := r.Host
+	if h.parts.Host != nil {
+		host = h.parts.Host(r)
+	}
+	u, err := url.Parse(origin)
+	return site == "" && (err != nil || !strings.EqualFold(u.Host, host))
+}
+
+func withoutDefaultPort(u *url.URL) string {
+	port := map[string]string{"https": ":443", "http": ":80"}[u.Scheme]
+	return strings.TrimSuffix(u.Host, port)
+}
+
+// resource reports whether the value can name an API.
+func resource(value string) bool {
+	u, err := url.Parse(value)
+	return err == nil && wire.Secure(u) && strings.TrimSpace(value) == value && !strings.ContainsAny(value, "?#")
 }
 
 func status(err error) int {
@@ -66,6 +102,10 @@ type Parts struct {
 	// Proxy serves the reserved path of the web components, and proxy.WellKnownPath.
 	ProxyPath string
 	Proxy     http.Handler
+	// App is the configured address of the application, or nil.
+	App *url.URL
+	// Host is the public host of a request. Nil reads the request.
+	Host func(*http.Request) string
 }
 
 // Handler serves the login, callback, logout and proxy routes.
@@ -80,16 +120,34 @@ type Handler struct {
 func New(parts Parts) (*Handler, error) {
 	h := &Handler{mux: http.NewServeMux(), parts: parts}
 	seen := map[string]bool{}
+	methods := map[string]map[string]http.Handler{}
 	add := func(method, path string, handler http.Handler) error {
 		if path == "" {
 			return nil
 		}
-		if !strings.HasPrefix(path, "/") || strings.ContainsAny(path, "{}") || seen[method+path] {
+		if !strings.HasPrefix(path, "/") || strings.ContainsAny(path, "{}") || seen[method+path] || seen[path] || (method == "" && methods[path] != nil) {
 			return fail.ConfigInvalid("routes")
 		}
 		seen[method+path] = true
-		h.mux.Handle(strings.TrimSpace(method+" "+path), handler)
-		h.patterns = append(h.patterns, strings.TrimSpace(method+" "+path))
+		// A receiver answers every method itself.
+		if method == "" {
+			h.mux.Handle(path, handler)
+			h.patterns = append(h.patterns, "POST "+path)
+			return nil
+		}
+		if methods[path] == nil {
+			byMethod := map[string]http.Handler{}
+			methods[path] = byMethod
+			h.mux.HandleFunc(path, func(w http.ResponseWriter, r *http.Request) {
+				if found := byMethod[r.Method]; found != nil {
+					found.ServeHTTP(w, r)
+					return
+				}
+				w.WriteHeader(http.StatusNotFound)
+			})
+		}
+		methods[path][method] = handler
+		h.patterns = append(h.patterns, method+" "+path)
 		return nil
 	}
 	if parts.Login != nil {
@@ -101,8 +159,7 @@ func New(parts Parts) (*Handler, error) {
 		}
 	}
 	if parts.Logout != nil {
-		sameOrigin := http.NewCrossOriginProtection()
-		if err := add("POST", parts.Routes.Logout, sameOrigin.Handler(http.HandlerFunc(h.logout))); err != nil {
+		if err := add("POST", parts.Routes.Logout, http.HandlerFunc(h.logout)); err != nil {
 			return nil, err
 		}
 		if err := add("GET", parts.Routes.LogoutReturn, http.HandlerFunc(h.logoutReturn)); err != nil {
@@ -113,7 +170,7 @@ func New(parts Parts) (*Handler, error) {
 		if receiver == nil {
 			return nil, fail.ConfigInvalid("logoutReceivers")
 		}
-		if err := add("POST", path, receiver); err != nil {
+		if err := add("", path, receiver); err != nil {
 			return nil, err
 		}
 	}
@@ -143,23 +200,24 @@ func send(w http.ResponseWriter, r *http.Request, cookies []*http.Cookie, to *ur
 
 // resources are the APIs that the address of the login names. The login server
 // decides which of them it grants.
-func resources(values []string) []identifier.ZitadelResourceURL {
-	var out []identifier.ZitadelResourceURL
-	for _, value := range values {
-		out = append(out, identifier.ZitadelResourceURL(value))
-	}
-	return out
-}
-
 func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
+	var resources []identifier.ZitadelResourceURL
+	if q.Has("resource") {
+		// The first one counts. The browser sent it, so a wrong one is not a fault of the configuration.
+		if !resource(q.Get("resource")) {
+			answer(w, http.StatusBadRequest, failure.New(failure.CodeConfigInvalid))
+			return
+		}
+		resources = []identifier.ZitadelResourceURL{identifier.ZitadelResourceURL(q.Get("resource"))}
+	}
 	redirect, err := h.parts.Login.Start(r.Context(), login.ZitadelLoginStartOptions{
 		ReturnTo: q.Get("return_to"), Team: identifier.ZitadelTeamID(q.Get("team")),
 		LoginHint: q.Get("login_hint"), Previous: r.Cookies(),
-		Resources: resources(q["resource"]),
+		Resources: resources,
 	})
 	if err != nil {
-		Fail(w, status(err), err)
+		refuse(w, err)
 		return
 	}
 	send(w, r, redirect.Cookies, redirect.Location, http.StatusFound)
@@ -168,19 +226,23 @@ func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) callback(w http.ResponseWriter, r *http.Request) {
 	result, err := h.parts.Login.Finish(r)
 	if err != nil {
-		Fail(w, status(err), err)
+		refuse(w, err)
 		return
 	}
 	send(w, r, result.Cookies, result.ReturnTo, http.StatusSeeOther)
 }
 
 func (h *Handler) logout(w http.ResponseWriter, r *http.Request) {
+	if h.crossSite(r) {
+		w.WriteHeader(http.StatusForbidden)
+		return
+	}
 	r.Body = http.MaxBytesReader(w, r.Body, 1<<14)
 	redirect, err := h.parts.Logout.Start(r, logout.ZitadelLogoutStartOptions{
 		ReturnTo: r.FormValue("return_to"), RevokeTokens: true,
 	})
 	if err != nil {
-		Fail(w, status(err), err)
+		refuse(w, err)
 		return
 	}
 	send(w, r, redirect.Cookies, redirect.Location, http.StatusSeeOther)
@@ -189,7 +251,7 @@ func (h *Handler) logout(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) logoutReturn(w http.ResponseWriter, r *http.Request) {
 	redirect, err := h.parts.Logout.Finish(r)
 	if err != nil {
-		Fail(w, status(err), err)
+		refuse(w, err)
 		return
 	}
 	send(w, r, redirect.Cookies, redirect.Location, http.StatusSeeOther)

@@ -56,8 +56,17 @@ final readonly class ZitadelSignedOutGuard implements ZitadelGuardInterface
         if ($session === null) {
             return new ZitadelProceed(cookies: $cookies);
         }
+        try {
+            $session->accessToken();
+        } catch (ZitadelTemporaryException $e) {
+            if ($e instanceof ZitadelServerUnavailableException && $this->sessions->hosted()) {
+                return new ZitadelProceed(cookies: $cookies);
+            }
+
+            return new ZitadelRefuse(503, $e->errorCode, headers: ['Retry-After' => '5'], previous: $e, cookies: $cookies);
+        }
         if (ZitadelLogin::pendingSignIn($request->getUri()->getQuery())) {
-            return CrossSite::refusal($request, $cookies)
+            return CrossSite::refusal($request, $cookies, $this->sessions->host($request))
                 ?? new ZitadelProceed($session->principal($this->dialect), $session, $cookies);
         }
         $target = new \Uri\Rfc3986\Uri($this->redirectTo);

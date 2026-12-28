@@ -9,6 +9,14 @@ Authentication for .NET 10: web login, sessions, logout, route guards, API prote
 | `Zitadel.Auth.AspNetCore.Mcp` | The MCP server adapter for ASP.NET Core |
 | `Zitadel.Auth.Mcp` | The MCP endpoint, the MCP client and the rules, on `ModelContextProtocol.Core` |
 
+## Supported frameworks
+
+| Framework | Package | Tested |
+| --- | --- | --- |
+| ASP.NET Core | `Zitadel.Auth.AspNetCore` | Yes |
+
+"Tested" means that a test of this repository runs the framework. "Compiled only" means that the adapter is built but no test runs it.
+
 ## Quick start
 
 ```csharp

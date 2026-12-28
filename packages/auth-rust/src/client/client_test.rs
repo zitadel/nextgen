@@ -305,6 +305,11 @@ mod only_public_addresses_are_dialed {
         }
     }
 
+    #[test]
+    fn a_mapped_address_is_refused() {
+        assert!(private("::ffff:8.8.8.8".parse().unwrap()));
+    }
+
     #[tokio::test]
     async fn private_addresses_are_refused() {
         for ip in [
@@ -556,6 +561,45 @@ mod renewal_and_step_ups {
         let stored = it.client.settings.store.get(&name).await.unwrap().unwrap();
         assert!(serde_json::from_slice::<serde_json::Value>(&stored).is_err());
         assert!(it.client.settings.load(&name).await.unwrap().is_some());
+    }
+
+    /// A store of the application, such as one in a database.
+    struct Shared(ZitadelMemoryTokenStore);
+
+    #[async_trait::async_trait]
+    impl ZitadelTokenStore for Shared {
+        async fn get(&self, key: &str) -> Result<Option<Bytes>> {
+            self.0.get(key).await
+        }
+        async fn put(&self, key: &str, value: Bytes, life: Option<Duration>) -> Result<()> {
+            self.0.put(key, value, life).await
+        }
+        async fn take(&self, key: &str) -> Result<Option<Bytes>> {
+            self.0.take(key).await
+        }
+    }
+
+    #[tokio::test]
+    async fn a_store_of_the_application_needs_secrets() {
+        let (_, auth, clock) = setup(&["mcp.test", "issuer.test"]);
+        let store = |clock| ZitadelMemoryTokenStore::new(Arc::new(clock));
+        let client = || {
+            ZitadelMcpClient::with_client(&auth, Server::default())
+                .redirect_url(CALLBACK.parse().unwrap())
+                .app_client_servers(["https://mcp.test"])
+                .unwrap()
+        };
+
+        let shared = client().store(Shared(store(clock.clone())));
+        let error = shared.connect(SERVER, "u").await.err().unwrap();
+        assert!(
+            matches!(&error, ZitadelAuthError::ConfigInvalid { field } if field == "secrets"),
+            "{error:?}"
+        );
+
+        let own = client().store(store(clock));
+        let error = own.connect(SERVER, "u").await.err().unwrap();
+        assert!(matches!(error, ZitadelAuthError::LoginRequired { .. }));
     }
 
     #[tokio::test]

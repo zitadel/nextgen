@@ -33,7 +33,7 @@ async fn a_link_cannot_log_a_user_out() {
         .send()
         .await;
 
-    assert_eq!(response.unwrap().status(), 405);
+    assert_eq!(response.unwrap().status(), 404);
     let after = app.still.get(format!("{}/orders", app.url)).send().await;
     assert_eq!(after.unwrap().status(), 200);
 }
