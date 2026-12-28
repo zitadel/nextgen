@@ -90,7 +90,8 @@ impl ZitadelServiceTokenSource {
     ) -> Self {
         let mut key = head.to_owned();
         if let Some(sender) = client.dpop() {
-            key.push_str(&format!("\0dpop:{}", sender.thumbprint().as_str()));
+            key.push_str("\0dpop:");
+            key.push_str(sender.thumbprint().as_str());
         }
         key.push_str(tail);
         Self {
