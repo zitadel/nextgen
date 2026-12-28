@@ -132,7 +132,7 @@ final class CoazQuestionsTest extends TestCase
         $questions = $this->build($meta('$token.sub'), 'tools/call', ['arguments' => ['id' => '7']]);
         self::assertSame('7', $questions[0]->resource->id ?? null);
         // A number is written as JavaScript writes it.
-        foreach (['1' => 1.0, '1000' => 1e3, '1000000000000000' => 1e15, '0' => -0.0, '1.5' => 1.5, '1e-7' => 1e-7, '1e+21' => 1e21, '0.00001' => 1e-5] as $text => $number) {
+        foreach (['1' => 1.0, '1000' => 1e3, '1000000000000000' => 1e15, '0' => -0.0, '-7' => -7, '9007199254740991' => 9007199254740991] as $text => $number) {
             self::assertSame((string) $text, $this->build($meta('$token.sub'), 'tools/call', ['arguments' => ['id' => $number]])[0]->resource->id ?? null);
         }
         foreach (["$'x'", '$true', '$1e3'] as $literal) {
@@ -147,6 +147,22 @@ final class CoazQuestionsTest extends TestCase
 
         $this->expectException(ZitadelConfigInvalidException::class);
         $this->build($meta('admin'), 'tools/call', ['arguments' => ['id' => '7']]);
+    }
+
+    #[\PHPUnit\Framework\Attributes\TestWith([1.5])]
+    #[\PHPUnit\Framework\Attributes\TestWith([1e-7])]
+    #[\PHPUnit\Framework\Attributes\TestWith([9007199254740992])]
+    #[\PHPUnit\Framework\Attributes\TestWith([1e21])]
+    #[\PHPUnit\Framework\Attributes\TestWith([1e30])]
+    public function testRefusesTheNumber(int|float $number): void
+    {
+        $meta = ['net.openid.authzen/coaz-mcp' => ['evaluation' => [
+            'action' => ['name' => 'read'],
+            'resource' => ['type' => 'doc', 'id' => '$params.arguments.id'],
+        ]]];
+        $this->expectException(ZitadelConfigInvalidException::class);
+
+        $this->build($meta, 'tools/call', ['arguments' => ['id' => $number]]);
     }
 
     /**

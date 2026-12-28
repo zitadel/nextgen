@@ -44,5 +44,10 @@ final class StrictJsonTest extends TestCase
         yield ['{"params":{"arguments":[1]}}', false];
         yield ['{"method":"completion/complete","params":{"ref":{"uri":2}}}', false];
         yield ['{"params":{"name":"a\ufffd"}}', false];
+        yield 'refuses the fraction that loses digits 1.0000000000000001' => ['{"params":{"arguments":{"n":1.0000000000000001}}}', false];
+        yield 'refuses the fraction that loses digits 0.1000000000000000000001' => ['{"params":{"arguments":{"n":0.1000000000000000000001}}}', false];
+        yield 'refuses the fraction that loses digits 1.5000000000000001e0' => ['{"params":{"arguments":{"n":1.5000000000000001e0}}}', false];
+        yield 'refuses a number that loses digits outside the arguments' => ['{"params":{"_meta":{"id":9007199254740993}}}', false];
+        yield 'refuses a task ID that is a number' => ['{"method":"tasks/get","params":{"taskId":1}}', false];
     }
 }
