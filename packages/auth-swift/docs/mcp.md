@@ -36,7 +36,7 @@ let rule = try ZitadelPolicyMeta.roles("admin")
 
 - A tool without a rule needs a valid token.
 - `scopes` need all of the listed scopes. A missing scope gives 403 with `error="insufficient_scope"`.
-- `roles` need at least one of them. A role counts only in the active team of the caller.
+- `roles` need all of them in one team, the active team of the caller. A role in another team does not count.
 - `callers` defaults to users only. Set it to let services call.
 - `public` needs no token, and it stands alone.
 
@@ -53,6 +53,14 @@ let options = ZitadelMcpEndpointOptions(
 ```
 
 The subject is always the caller. A decision point that does not answer refuses the call. The endpoint only checks what the mapping names, so the tool must still make sure that the object belongs to it.
+
+## Consent
+
+A token exchange can fail with `consent_required`. The error then holds `consentURL` and `consentCause`. Pass the error to `askConsent` of `ZitadelUrlQuestions` in the tool. The client opens the link as a URL mode elicitation. A client without URL mode gets a text answer with no link.
+
+The link must be https, and its origin must be the login server's or one listed in `consentOrigins` of `ZitadelAuthOptions`. Any other link is refused, and the library never fetches it. Calling the tool again after consent works, since the library keeps no state of the question.
+
+The consent page must check that the signed-in user is the one who asked for the tool, because the link does not carry a session of the application.
 
 ## Sender-bound tokens and browsers
 

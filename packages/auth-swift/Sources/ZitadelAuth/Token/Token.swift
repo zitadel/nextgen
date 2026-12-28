@@ -87,11 +87,13 @@ public actor ZitadelServiceTokenSource: ZitadelTokenSource {
     public func token() async throws -> ZitadelAccessToken {
         try Task.checkCancellation()
         if let held, held.until > services.clock.now(), !revocations.has(held.token.reveal()) { return held.token }
-        if let pending { return try await pending.value }
-        let work = Task { try await self.fetch() }
+        if let pending { return try await awaitShared(pending) }
+        let work = Task {
+            defer { self.pending = nil }
+            return try await self.fetch()
+        }
         pending = work
-        defer { pending = nil }
-        return try await work.value
+        return try await awaitShared(work)
     }
 
     private func fetch() async throws -> ZitadelAccessToken {
@@ -124,6 +126,49 @@ public actor ZitadelServiceTokenSource: ZitadelTokenSource {
             }
         }
         return set.accessToken
+    }
+}
+
+/// Waits for a fetch that other callers share. A cancelled caller stops its own wait with a
+/// `CancellationError`, and the fetch goes on for the others.
+private func awaitShared(_ work: Task<ZitadelAccessToken, any Error>) async throws -> ZitadelAccessToken {
+    let wait = SharedWait()
+    return try await withTaskCancellationHandler {
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<ZitadelAccessToken, any Error>) in
+            wait.install(continuation)
+            Task { wait.finish(await work.result) }
+        }
+    } onCancel: {
+        wait.cancel()
+    }
+}
+
+private final class SharedWait: @unchecked Sendable {
+    private let lock = NSLock()
+    private var continuation: CheckedContinuation<ZitadelAccessToken, any Error>?
+    private var cancelled = false
+
+    func install(_ next: CheckedContinuation<ZitadelAccessToken, any Error>) {
+        let stop = lock.withLock { () -> Bool in
+            if !cancelled { continuation = next }
+            return cancelled
+        }
+        if stop { next.resume(throwing: CancellationError()) }
+    }
+
+    func finish(_ result: Result<ZitadelAccessToken, any Error>) { resume(result) }
+
+    func cancel() {
+        lock.withLock { cancelled = true }
+        resume(.failure(CancellationError()))
+    }
+
+    private func resume(_ result: Result<ZitadelAccessToken, any Error>) {
+        let next = lock.withLock { () -> CheckedContinuation<ZitadelAccessToken, any Error>? in
+            defer { continuation = nil }
+            return continuation
+        }
+        next?.resume(with: result)
     }
 }
 

@@ -99,10 +99,26 @@ private struct Teamless: ZitadelTokenVerifier {
     }
 }
 
+private struct Holding: ZitadelTokenVerifier {
+    let roles: [String]
+    func verify(_ token: ZitadelAccessToken, expecting: ZitadelExpectation) async throws -> ZitadelPrincipal {
+        try ZitadelV5Dialect().principal(
+            ZitadelJSONObject([("sub", "u"), ("sid", "s"), ("team_id", "acme"), ("roles", ZitadelJSON(roles))]),
+            token: token)
+    }
+}
+
 @Suite private struct ARoleNeedsAnActiveTeam {
     @Test func refusesARoleOfACallerWithoutAnActiveTeam() async throws {
         let app = try App(try options(roles: ["admin"]), verifier: Teamless())
         #expect(await app.call("Bearer t").status == 403)
+    }
+
+    @Test func needsEveryListedRoleInTheActiveTeam() async throws {
+        let one = try App(try options(roles: ["admin", "owner"]), verifier: Holding(roles: ["admin"]))
+        #expect(await one.call("Bearer t").status == 403)
+        let both = try App(try options(roles: ["admin", "owner"]), verifier: Holding(roles: ["admin", "owner"]))
+        #expect(await both.call("Bearer t").status == 200)
     }
 
     @Test func needsARoleInTheOwnTeamAndAUser() async throws {

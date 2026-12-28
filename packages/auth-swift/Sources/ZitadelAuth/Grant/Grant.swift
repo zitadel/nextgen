@@ -281,9 +281,14 @@ public struct ZitadelTokenClient: Sendable {
         let parsed = (try? ZitadelJSON.parse(response.body))?.object
         if response.ok, parsed != nil || empty { return parsed ?? ZitadelJSONObject() }
         let down = response.status >= 500 || response.status == 429 || response.ok
-        throw ZitadelAuthError(
+        var failure = ZitadelAuthError(
             down ? .serverUnavailable : .serverRefused, serverError: parsed?["error"]?.string,
             serverDescription: parsed?["error_description"]?.string)
+        if parsed?["error"]?.string == "consent_required" {
+            failure.consentURL = parsed?["consent_url"]?.string
+            failure.consentCause = parsed?["cause"]?.string
+        }
+        throw failure
     }
 }
 

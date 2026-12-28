@@ -114,6 +114,8 @@ struct Checked: Sendable {
     var principal: ZitadelPrincipal
     var session: ZitadelUserSession?
     var passed: [(ObjectIdentifier, ZitadelProceed)]
+    // The instance whose guard found the principal. Only its guards may reuse the record.
+    var owner: ObjectIdentifier?
 }
 
 public protocol ZitadelGuardInterface: AnyObject, Sendable {

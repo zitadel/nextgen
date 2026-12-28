@@ -141,6 +141,7 @@ private func base() throws -> ZitadelAuthConfig {
         ("secrets", { $0.secrets = nil }),
         ("lifetime", { $0.lifetime = nil }),
         ("lifetime.idle", { $0.lifetime = ZitadelLifetime(idleSeconds: 0, maxSeconds: 5) }),
+        ("clientId", { $0.clientId = nil }),
     ]
     for (name, change) in changes {
         var config = good
@@ -158,6 +159,10 @@ private func base() throws -> ZitadelAuthConfig {
         changed[name] = nil
         #expect(field { _ = try ZitadelAuthConfig.fromEnv(changed) } == name)
     }
+}
+
+@Test private func AnAPINeedsNoClientID() throws {
+    try ZitadelAuthConfig(issuer: try ZitadelIssuer("https://a.example")).check()
 }
 
 @Test private func AClientIDKeepsTheOIDCSettings() throws {

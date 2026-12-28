@@ -23,6 +23,8 @@ public struct ZitadelAuthOptions: Sendable {
     public var signingKeys: [ZitadelPublicKey]?
     /// Hosts of a private network that the MCP client may call.
     public var allowedPrivateHosts: [String]
+    /// Origins, such as `https://consent.example.com`, that a consent link may use besides the login server.
+    public var consentOrigins: [String]
 
     public init(
         services: ZitadelServices = ZitadelServices(),
@@ -35,7 +37,7 @@ public struct ZitadelAuthOptions: Sendable {
         tokenVerifier: (any ZitadelTokenVerifier)? = nil, decider: (any ZitadelDecider)? = nil,
         defaultGuard: (any ZitadelGuardInterface)? = nil, dialect: (any ZitadelDialect)? = nil,
         mfaAcrValues: [String] = ["mfa"], serverMetadata: ZitadelServerMetadata? = nil,
-        signingKeys: [ZitadelPublicKey]? = nil, allowedPrivateHosts: [String] = []
+        signingKeys: [ZitadelPublicKey]? = nil, allowedPrivateHosts: [String] = [], consentOrigins: [String] = []
     ) {
         self.services = services
         self.clientAddress = clientAddress
@@ -55,5 +57,6 @@ public struct ZitadelAuthOptions: Sendable {
         self.serverMetadata = serverMetadata
         self.signingKeys = signingKeys
         self.allowedPrivateHosts = allowedPrivateHosts
+        self.consentOrigins = consentOrigins
     }
 }
