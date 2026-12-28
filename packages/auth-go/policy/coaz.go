@@ -6,6 +6,7 @@ import (
 	"errors"
 	"maps"
 	"net/http"
+	"reflect"
 	"regexp"
 	"slices"
 	"strings"
@@ -117,10 +118,11 @@ func (g *ZitadelMCPEndpoint) mapping(meta map[string]any) (*coazMapping, error) 
 	switch {
 	case single && len(top) == 1:
 		list = []map[string]any{one}
-	case several && len(many) > 0:
+	case top["evaluation"] == nil && several && len(many) > 0:
 		for _, item := range many {
 			object, ok := item.(map[string]any)
-			if !ok {
+			// The subject is the caller of all questions, never of one.
+			if !ok || object["subject"] != nil {
 				return nil, malformed
 			}
 			merged := map[string]any{}
@@ -141,8 +143,17 @@ func (g *ZitadelMCPEndpoint) mapping(meta map[string]any) (*coazMapping, error) 
 				return nil, malformed
 			}
 		}
-		if q["action"] == nil || q["resource"] == nil {
-			return nil, malformed
+		action, _ := q["action"].(map[string]any)
+		resource, _ := q["resource"].(map[string]any)
+		for _, value := range []any{action["name"], resource["type"], resource["id"]} {
+			if _, ok := value.(string); !ok {
+				return nil, malformed
+			}
+		}
+		if declared, set := q["subject"]; set {
+			if subject, _ := declared.(map[string]any); subject["id"] != "$token.sub" {
+				return nil, malformed
+			}
 		}
 		if err := g.checkExpressions(q); err != nil {
 			return nil, err
@@ -269,6 +280,26 @@ func (g *ZitadelMCPEndpoint) defaults(claims map[string]any, m message) ([]map[s
 		}
 		return s
 	}
+	var escaped func(any) any
+	escaped = func(value any) any {
+		switch v := value.(type) {
+		case string:
+			return data(v)
+		case map[string]any:
+			out := make(map[string]any, len(v))
+			for key, item := range v {
+				out[key] = escaped(item)
+			}
+			return out
+		case []any:
+			out := make([]any, len(v))
+			for i, item := range v {
+				out[i] = escaped(item)
+			}
+			return out
+		}
+		return value
+	}
 	text := func(key string) string {
 		s, _ := m.params[key].(string)
 		return data(s)
@@ -298,17 +329,49 @@ func (g *ZitadelMCPEndpoint) defaults(claims map[string]any, m message) ([]map[s
 		return one(question(m.method, "task", text("taskId"))), nil
 	case "subscriptions/listen":
 		// Each resource is a question of its own, with its own mapping.
-		return one(question(m.method, "mcp_server", data(server))), nil
+		q := question(m.method, "mcp_server", data(server))
+		if notifications, set := m.params["notifications"]; set {
+			q["context"].(map[string]any)["notifications"] = escaped(notifications)
+		}
+		return one(q), nil
 	}
 	return nil, errNoMapping
 }
 
-func (g *ZitadelMCPEndpoint) questions(p dialect.ZitadelPrincipal, mapping *coazMapping, m message) ([]authzen.ZitadelEvaluation, error) {
+// identifierText is a text or a number as the text of an ID. A number is
+// written as JavaScript writes it, so that 1.0 is "1" in every library.
+func identifierText(value any) (string, bool) {
+	switch v := value.(type) {
+	case string:
+		return v, true
+	case json.Number:
+		f, err := v.Float64()
+		if err != nil {
+			return "", false
+		}
+		value = f
+	}
+	switch reflect.ValueOf(value).Kind() {
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
+		reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64,
+		reflect.Float32, reflect.Float64:
+	default:
+		return "", false
+	}
+	raw, err := json.Marshal(value)
+	if string(raw) == "-0" {
+		return "0", err == nil
+	}
+	return string(raw), err == nil
+}
+
+func (g *ZitadelMCPEndpoint) questions(p dialect.ZitadelPrincipal, mappings []*coazMapping, m message) ([]authzen.ZitadelEvaluation, error) {
 	claims := map[string]any(p.Claims())
 	var templates []map[string]any
-	if mapping != nil {
-		templates = mapping.questions
-	} else {
+	for _, mapping := range mappings {
+		templates = append(templates, mapping.questions...)
+	}
+	if len(mappings) == 0 {
 		var err error
 		if templates, err = g.defaults(claims, m); err != nil {
 			return nil, err
@@ -323,8 +386,8 @@ func (g *ZitadelMCPEndpoint) questions(p dialect.ZitadelPrincipal, mapping *coaz
 		q := filled.(map[string]any)
 		entity := func(key string) (authzen.ZitadelEntity, bool) {
 			object, _ := q[key].(map[string]any)
-			kind, ok1 := object["type"].(string)
-			id, ok2 := object["id"].(string)
+			kind, ok1 := identifierText(object["type"])
+			id, ok2 := identifierText(object["id"])
 			return authzen.ZitadelEntity{Type: kind, ID: id}, ok1 && ok2 && kind != "" && id != ""
 		}
 		subject := authzen.ZitadelEntity{Type: "identity", ID: string(p.ID())}
@@ -337,7 +400,7 @@ func (g *ZitadelMCPEndpoint) questions(p dialect.ZitadelPrincipal, mapping *coaz
 		}
 		resource, ok := entity("resource")
 		action, _ := q["action"].(map[string]any)
-		name, _ := action["name"].(string)
+		name, _ := identifierText(action["name"])
 		if !ok || name == "" || subject.ID == "" {
 			return nil, fail.ConfigInvalid(CoazKey)
 		}
@@ -349,8 +412,8 @@ func (g *ZitadelMCPEndpoint) questions(p dialect.ZitadelPrincipal, mapping *coaz
 
 // asked is one message that the policy decides about.
 type asked struct {
-	message message
-	mapping *coazMapping
+	message  message
+	mappings []*coazMapping
 }
 
 // decide is the policy enforcement point. Every doubt refuses the request.
@@ -374,33 +437,36 @@ func (g *ZitadelMCPEndpoint) decide(w http.ResponseWriter, r *http.Request, p di
 		})
 		return false
 	}
-	var questions []authzen.ZitadelEvaluation
-	var err error
+	// Each message is asked on its own, so that one request stays in a batch.
 	for _, a := range all {
-		var next []authzen.ZitadelEvaluation
-		if next, err = g.questions(p, a.mapping, a.message); err != nil {
-			break
-		}
-		questions = append(questions, next...)
-	}
-	switch {
-	case errors.Is(err, errNoMapping):
-		return deny(-32001, failure.CodePermissionMissing)
-	case err != nil:
-		return deny(-32602, failure.CodeConfigInvalid)
-	}
-	answers, err := g.options.decider.Evaluate(r.Context(), questions)
-	if errors.Is(err, failure.CodeConfigInvalid) {
-		return deny(-32602, failure.CodeConfigInvalid)
-	}
-	if err != nil || len(answers) != len(questions) {
-		bridge.Internals(g.auth).Services.Logger.Error("the policy decision point gave no answer")
-		return deny(-32603, failure.CodePermissionMissing)
-	}
-	for _, a := range answers {
-		if !a.Allowed {
-			return deny(-32001, failure.CodePermissionMissing)
+		if code, reason, ok := g.decided(r.Context(), p, a); !ok {
+			return deny(code, reason)
 		}
 	}
 	return true
+}
+
+// decided asks about one message, and gives the refusal of a no.
+func (g *ZitadelMCPEndpoint) decided(ctx context.Context, p dialect.ZitadelPrincipal, a asked) (int, failure.ZitadelErrorCode, bool) {
+	questions, err := g.questions(p, a.mappings, a.message)
+	switch {
+	case errors.Is(err, errNoMapping):
+		return -32001, failure.CodePermissionMissing, false
+	case err != nil:
+		return -32602, failure.CodeConfigInvalid, false
+	}
+	answers, err := g.options.decider.Evaluate(ctx, questions)
+	if errors.Is(err, failure.CodeConfigInvalid) {
+		return -32602, failure.CodeConfigInvalid, false
+	}
+	if err != nil || len(answers) != len(questions) {
+		bridge.Internals(g.auth).Services.Logger.Error("the policy decision point gave no answer")
+		return -32603, failure.CodePermissionMissing, false
+	}
+	for _, answer := range answers {
+		if !answer.Allowed {
+			return -32001, failure.CodePermissionMissing, false
+		}
+	}
+	return 0, "", true
 }

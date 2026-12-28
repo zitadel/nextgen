@@ -30,6 +30,12 @@ func TestParseRule(t *testing.T) {
 		"public and more": map[string]any{"public": true, "roles": []string{"a"}},
 		"not an object":   "public",
 		"null":            nil,
+		"null roles":      map[string]any{"roles": nil},
+		"null scopes":     map[string]any{"scopes": nil},
+		"null login":      map[string]any{"login": nil},
+		"empty argument":  map[string]any{"team": map[string]any{"argument": ""}},
+		"other case":      map[string]any{"Roles": []string{"a"}},
+		"inner case":      map[string]any{"login": map[string]any{"MFA": true}},
 	} {
 		if _, _, err := parseRule(map[string]any{AccessKey: value}); err == nil {
 			t.Error(name)
