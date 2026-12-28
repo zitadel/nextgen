@@ -61,6 +61,4 @@ A token with a `cnf` claim is bound to a key. It passes only a checker whose `bi
 
 The signature covers the public address of the API and the digest of the body. The checker refuses a signature that was used before. It keeps them in the memory of one process, so give several servers a replay guard of a shared cache.
 
-## Also
-
 Keep tokens on the server with [stored sessions](sessions.md), keep access tokens short-lived, and revoke tokens that leaked.

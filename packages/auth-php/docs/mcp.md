@@ -203,7 +203,7 @@ A server without `setSession` answers without sessions. Give a session store whe
 
 ## Try it
 
-Start the demo servers in `examples/mcp` with `make serve`. The [example README](../examples/mcp/README.md#try-it) has `curl` commands and the status code that each one returns.
+Start the demo servers in `examples/mcp` with `make serve`. The [demo README](../examples/mcp/demo/README.md#try-it) has `curl` commands and the status code that each one returns.
 
 ## Production checklist
 

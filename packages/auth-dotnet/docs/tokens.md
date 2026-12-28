@@ -9,9 +9,9 @@ var token = await service.TokenAsync();
 var next = await auth.Tokens.AccessTokenForAsync(session, ZitadelResourceUrl.From("https://payroll.example.com"));
 ```
 
-`auth.Tokens.Assertion` uses the JWT bearer grant, `auth.Tokens.RevokeAsync` revokes and removes the token from its sources and the cache, and `ZitadelTokenClient` sends any `IZitadelGrant` and introspects. Secrets and tokens never appear in messages, logs or dumps; `Reveal()` reads one.
+`auth.Tokens.Assertion` uses the JWT bearer grant, and `ZitadelTokenClient` sends any `IZitadelGrant` and introspects. Secrets and tokens never appear in messages, logs or dumps; `Reveal()` reads one.
 
-## Call an API with a token
+## A token for a job
 
 `ZitadelAuthorizedClient` is an `HttpClient` handler that adds the token of a source. The token goes only to the listed origins.
 
@@ -34,3 +34,7 @@ var token = await source.TokenAsync();
 A login asks for `openid` and `offline_access`, which gives a refresh token. If you set `Scopes` in the configuration, your list replaces `offline_access`, so name it there to keep the refresh token.
 
 `auth.Tokens.AccessTokenForAsync(session, resource)` returns a session that also holds a token for the resource (RFC 8707). Save that session. ZITADEL v4 ignores the resource. The resource must be one of `Resources` of the login, or the call fails with `config_invalid`. On v4, name its project in `Projects`. A `ZitadelResourceTokenException` means that the token was refused but the server rotated the refresh token: save its `Session`.
+
+## Revoke a token
+
+`auth.Tokens.RevokeAsync` revokes the token and removes it from its sources and the cache.

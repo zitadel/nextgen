@@ -11,7 +11,7 @@ Without servlets, give each request to `auth.routes()` when `routes().handles(pa
 
 The library also checks the issuer of the answer (RFC 9207). `/auth/login?return_to=/orders&team=acme` returns to `/orders` and asks for the team `acme`. The library refuses an answer for another team. `return_to` must be a path of the application. `?resource=https://api.example.com` asks for a token of that API (RFC 8707).
 
-## Options of one login
+To set the options of one login, pass them to `auth.login().start`:
 
 ```java
 auth.login().start(request, ZitadelLoginStartOptions.builder()

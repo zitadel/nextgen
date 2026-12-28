@@ -11,4 +11,6 @@ var answer = await auth.DecideAsync(principal, ZitadelRole.From("admin")); // wi
 
 `CanAllAsync` is true only if every object is allowed, and `DecideAllAsync` gives each answer. A denied answer or a decider error is 403; `server_unavailable` and `store_unavailable` are 503.
 
+## Ask a policy service
+
 `ZitadelAuthZenDecider` asks a service that speaks the OpenID AuthZEN Authorization API. It answers only an action on an object, and every answer of the service must hold a `decision`.

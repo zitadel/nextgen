@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Starts the to-do demo with the PHP MCP server, and stops all of it at the end.
-# Usage: run.sh php <demo|serve|check>
+# Usage: run.sh <demo|serve|check>
 set -euo pipefail
 
-language=${1:?language}
-mode=${2:?mode}
+mode=${1:?mode}
 here=$(cd "$(dirname "$0")" && pwd)
+server_dir=$(cd "$here/.." && pwd)
 work=$(mktemp -d)
 server=
 
@@ -32,11 +32,8 @@ export ZITADEL_ISSUER=http://localhost:8080/zitadel
 export ZITADEL_CLIENT_ID=todo-server
 export ZITADEL_CLIENT_SECRET=demo-secret
 
-echo "Building the $language server..."
-case $language in
-  php) (cd "$here" && composer install -q --no-interaction) ;;
-  *) echo "Unknown language: $language" >&2 && exit 1 ;;
-esac </dev/null
+echo "Building the library..."
+(cd "$server_dir" && composer install -q --no-interaction) </dev/null
 
 echo "Starting the login server and OpenFGA..."
 compose up -d --wait >"$work/compose.log" 2>&1 || { cat "$work/compose.log" >&2; exit 1; }
@@ -47,7 +44,7 @@ export AUTHZEN_ENDPOINT
 
 echo "Starting the MCP server..."
 set -m
-(cd "$here" && exec php -S localhost:3002 public/index.php) >"$work/server.log" 2>&1 &
+(cd "$server_dir" && exec php -S localhost:3002 public/index.php) >"$work/server.log" 2>&1 &
 server=$!
 set +m
 
