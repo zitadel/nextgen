@@ -44,11 +44,24 @@ public actor ZitadelRequestState {
     }
 }
 
-/// The caller that a guard around the current work approved.
+/// The caller that guards approved, bound to their instances and to the request.
+@_spi(ZitadelAdapters)
+public struct ZitadelApproval: Sendable {
+    let proceed: ZitadelProceed
+    let owners: [ObjectIdentifier]
+    let credentials: String
+
+    static func credentials(of request: ZitadelHttpRequest) -> String {
+        (["authorization", "cookie", "signature"].flatMap { request.headers.values($0) } + [request.method])
+            .joined(separator: "\n")
+    }
+}
+
+/// The approval that a guard around the current work gave.
 @_spi(ZitadelAdapters)
 public enum ZitadelApproved {
     /// Set while the handler of a guard runs.
-    @TaskLocal public static var caller: ZitadelProceed?
+    @TaskLocal public static var caller: ZitadelApproval?
 }
 
 public struct ZitadelProceed: Sendable {
@@ -140,8 +153,10 @@ extension ZitadelGuardInterface {
         _ handler: (ZitadelHttpRequest, ZitadelGuardContext) async throws -> ZitadelHttpResponse
     ) async rethrows -> ZitadelHttpResponse {
         let state = ZitadelRequestState()
-        let approved = ZitadelApproved.caller
-        let result = onCaller(approved?.principal, await decide(request, context: ZitadelGuardContext(state: state)))
+        let credentials = ZitadelApproval.credentials(of: request)
+        let approved = ZitadelApproved.caller.flatMap { $0.credentials == credentials ? $0 : nil }
+        let result = onCaller(
+            approved?.proceed.principal, await decide(request, context: ZitadelGuardContext(state: state)))
         await state.record(result)
         switch result {
         case .redirect(let redirect):
@@ -150,7 +165,11 @@ extension ZitadelGuardInterface {
         case .refuse(let refuse):
             return withSessionCookies(refuse.response, await state.cookies(request))
         case .proceed(let proceed):
-            var response = try await ZitadelApproved.$caller.withValue(proceed.principal == nil ? approved : proceed) {
+            let owners = (approved?.owners ?? []) + [guardOwner(self)].compactMap { $0 }
+            let next =
+                proceed.principal == nil
+                ? approved : ZitadelApproval(proceed: proceed, owners: owners, credentials: credentials)
+            var response = try await ZitadelApproved.$caller.withValue(next) {
                 try await handler(
                     request, ZitadelGuardContext(principal: proceed.principal, session: proceed.session, state: state))
             }

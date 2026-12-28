@@ -4,10 +4,16 @@ import Foundation
 public struct ZitadelSessionMiddleware: Sendable {
     private let sessions: ZitadelSessions
     private let dialect: (any ZitadelDialect)?
+    private let owner: GuardOwner?
 
     public init(_ sessions: ZitadelSessions, dialect: (any ZitadelDialect)? = nil) {
+        self.init(sessions, dialect: dialect, owner: nil)
+    }
+
+    init(_ sessions: ZitadelSessions, dialect: (any ZitadelDialect)?, owner: GuardOwner?) {
         self.sessions = sessions
         self.dialect = dialect
+        self.owner = owner
     }
 
     public func handle(
@@ -49,7 +55,11 @@ public struct ZitadelSessionMiddleware: Sendable {
         let principal = dialect.flatMap { dialect in
             usable ? session.flatMap { try? $0.principal(dialect) } : nil
         }
-        let approved = ZitadelApproved.caller
+        let credentials = ZitadelApproval.credentials(of: request)
+        let approved = ZitadelApproved.caller.flatMap { approval in
+            let mine = owner.map { approval.owners.contains(ObjectIdentifier($0)) } ?? false
+            return mine && approval.credentials == credentials ? approval.proceed : nil
+        }
         let response = try await next(
             request,
             ZitadelGuardContext(

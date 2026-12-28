@@ -57,7 +57,7 @@ public struct ZitadelVaporMiddleware: AsyncMiddleware {
 }
 
 private struct ApprovedCaller: StorageKey {
-    typealias Value = ZitadelProceed
+    typealias Value = ZitadelApproval
 }
 
 /// Protects a route with a guard of ZITADEL.

@@ -408,6 +408,20 @@ private func adminSession(amr: [String] = []) async throws -> Setup {
         #expect(response.status == 403)
     }
 
+    @Test func keepsAnotherInstanceSignedOutBehindAGuard() async throws {
+        let first = try await adminSession()
+        let second = try await Setup(secret: String(repeating: "z", count: 32))
+        let login = try first.auth.guards.login()
+        let middleware = try second.auth.middleware()
+        let headers = ZitadelHeaders([("cookie", first.cookie)])
+        let response = try await login.wrap(ZitadelHttpRequest(url: url, headers: headers)) { request, _ in
+            try await middleware.handle(request) { _, context in
+                ZitadelHttpResponse(status: 200, body: Data((context.principal?.id.value ?? "none").utf8))
+            }
+        }
+        #expect(response.text == "none")
+    }
+
     @Test func keepsTheCheckedCallerBehindTheSessionMiddleware() async throws {
         let mixed = try await Mixed(try await adminSession())
         let middleware = try mixed.setup.auth.middleware()

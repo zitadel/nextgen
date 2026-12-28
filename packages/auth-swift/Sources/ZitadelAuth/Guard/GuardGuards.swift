@@ -70,7 +70,7 @@ private func authenticating(_ found: any ZitadelGuardInterface) -> ObjectIdentif
 }
 
 // The instance whose guard is `found`, or nil for a guard of another kind.
-private func guardOwner(_ found: any ZitadelGuardInterface) -> ObjectIdentifier? {
+func guardOwner(_ found: any ZitadelGuardInterface) -> ObjectIdentifier? {
     if let wrapping = found as? any WrappingGuard { return guardOwner(wrapping.inner) }
     if let login = found as? ZitadelLoginGuard { return login.owner }
     if let signedOut = found as? ZitadelSignedOutGuard { return signedOut.owner }
