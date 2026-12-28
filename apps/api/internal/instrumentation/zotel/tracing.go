@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"strings"
 	"time"
 
 	google_trace "github.com/GoogleCloudPlatform/opentelemetry-operations-go/exporter/trace"
@@ -141,7 +142,12 @@ func traceGrpcExporter(ctx context.Context, cfg ExporterConfig) (trace.SpanExpor
 }
 
 func traceHttpExporter(ctx context.Context, cfg ExporterConfig) (trace.SpanExporter, error) {
-	httpOpts := []otlptracehttp.Option{otlptracehttp.WithHTTPClient(exportClient("TRACES"))}
+	client := exportClient("TRACES")
+	if socket, ok := strings.CutPrefix(cfg.Endpoint, socketScheme); ok {
+		client = socketClient("TRACES", socket)
+		cfg.Endpoint, cfg.Insecure = "localhost", true
+	}
+	httpOpts := []otlptracehttp.Option{otlptracehttp.WithHTTPClient(client)}
 	if cfg.Endpoint != "" {
 		httpOpts = append(httpOpts, otlptracehttp.WithEndpoint(cfg.Endpoint))
 	}

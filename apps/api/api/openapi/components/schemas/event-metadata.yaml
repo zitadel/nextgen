@@ -33,6 +33,15 @@ properties:
       actor_home_project_id:
         type: string
         description: The project the actor's user belongs to.
+  # ADR 075 §5.
+  target_project_id:
+    type: string
+    description: |
+      The project the request named, set only on events from an API request
+      (`request.api`) whose caller belongs to another project and may know
+      that this one exists. The event is in the caller's own project, so this
+      says which project's data it was about. A search over several projects
+      names none.
   # ADR 048, amendment of 2026-11-26. The trust of an incoming trace context is ADR 080.
   trace_id:
     type: string
@@ -110,3 +119,28 @@ properties:
       origin:
         type: string
         description: The `Origin` header, when present.
+  # ADR 103 §2: what an application's server says about its visitor.
+  visitor:
+    description: |
+      The visitor an application's server signs in, as that server named them
+      in the sign-in call, set only on events from an API request
+      (`request.api`). Nothing verifies it: the request itself came from
+      `client`, which is the server.
+    type: object
+    additionalProperties: false
+    properties:
+      ip:
+        type: string
+        description: |
+          The visitor's IP address, when the call sent one. Answered only to an
+          admin of the event's project, as `client.ip` is; absent for anyone
+          else.
+      user_agent:
+        type: string
+        description: |
+          The visitor's user agent, when the call sent one. Answered only to an
+          admin of the event's project, as `client.user_agent` is; absent for
+          anyone else.
+      origin:
+        type: string
+        description: The origin the login page runs on, as the call named it.

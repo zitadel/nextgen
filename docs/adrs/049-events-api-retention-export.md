@@ -395,7 +395,8 @@ Per [ADR 046](046-claim-lifecycle-v2.md) and
   (or extend retention). Metric `events_purged_undelivered` surfaces the gap.
 - **Webhook reliability:** at-least-once delivery requires consumer idempotency;
   document clearly. Head-of-line blocking means one poison event stalls that
-  `(sink, project)` until retention drops it or ops intervenes.
+  `(sink, project)` until retention drops it or ops intervenes. A sink that
+  answers with a redirect has not taken the event: the shipper follows none.
 - **Deployment sink identity:** v1 mints deployment sink ids through dialect
   `Ensure` on first insert (ADR 047). Identity is the natural unique key
   `(type, scope, url)`. Changing a webhook URL starts a new sink and re-ships
@@ -444,7 +445,8 @@ scheduler outside the process.
 - A run is the same purge: it deletes what is older than the window. A missed
   run leaves its events to the next, and a second run at the same time
   deletes what the first left, or nothing; within one process, runs wait for
-  each other.
+  each other. It deletes in batches that commit on their own, so a run that
+  is out of time keeps what it deleted.
 - The path is the operator's, not the API's: it is not in the OpenAPI
   document and takes no API credential.
 - The hosted cloud calls it hourly from a Vercel Cron Job in `vercel.json`,

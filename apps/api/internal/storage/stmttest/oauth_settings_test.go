@@ -100,7 +100,7 @@ func TestOAuthSettingsStatements_Create_IndexesResourceScope(t *testing.T) {
 
 		require.NoError(t, d.stmts.CreateOAuthSettings(t.Context(), sampleOAuthSettings(projectID, settingsID)))
 
-		scope, err := d.stmts.GetResourceScope(t.Context(), settingsID)
+		scope, err := d.stmts.GetResourceScope(t.Context(), domain.ResourceKindOAuthSettings, settingsID)
 		require.NoError(t, err)
 		assert.Equal(t, domain.ResourceKindOAuthSettings, scope.ResourceKind)
 		assert.Equal(t, projectID, scope.ProjectID)

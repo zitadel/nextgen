@@ -10,21 +10,23 @@
  * a person runs the script directly, it runs the command once and passes on
  * its exit status or signal.
  *
- * The lock is a directory under the OS temp dir, keyed by the repository
- * root, so two checkouts never block each other. The holder's pid is written
- * into it; a lock whose holder is gone is reclaimed. Retries re-run the whole
- * command while the lock is held: a failed module import fails the whole test
- * file, which a per-test retry would not run again (#1490).
+ * The lock is a directory under the user's `~/.cache` (the OS temp dir can be
+ * shared with other users), keyed by the repository root, so two checkouts
+ * never block each other. The holder's pid is written into it; a lock whose
+ * holder is gone is reclaimed. Retries re-run the whole command while the lock
+ * is held: a failed module import fails the whole test file, which a per-test
+ * retry would not run again (#1490).
  */
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { constants, tmpdir } from "node:os";
+import { constants, homedir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
 const repoRoot = fileURLToPath(new URL("..", import.meta.url));
+const LOCK_BASE = join(homedir(), ".cache");
 const POLL_MS = 250;
 const MAX_WAIT_MS = 30 * 60 * 1000;
 // A lock directory with no pid file is one whose holder died between creating
@@ -68,7 +70,7 @@ export function parseArgs(argv) {
   return options;
 }
 
-export function lockDir(name, root = repoRoot, base = tmpdir()) {
+export function lockDir(name, root = repoRoot, base = LOCK_BASE) {
   const key = createHash("sha1").update(root).digest("hex").slice(0, 12);
   return join(base, "zitadel-nextgen-locks", key, `${name}.lock`);
 }
@@ -160,7 +162,7 @@ export async function guard(
   options,
   {
     env = process.env,
-    lockBase = tmpdir(),
+    lockBase = LOCK_BASE,
     log = (line) => console.error(`[task-guard] ${line}`),
   } = {},
 ) {

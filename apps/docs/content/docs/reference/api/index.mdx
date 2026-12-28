@@ -77,6 +77,8 @@ A request that fails answers with a `4xx` or `5xx` status and the error envelope
 
 [Errors](/docs/reference/api/errors) lists every code, what it means, and the operations that return it.
 
+A request's body can have at most 4 MiB. A longer one answers `413` with the code `req.too_large`, whatever the operation.
+
 ## Timestamps
 
 Every timestamp the API returns is a UTC [RFC 3339](https://www.rfc-editor.org/rfc/rfc3339) string ending in `Z`, such as `2026-04-28T15:45:00Z`. The API returns no other offset, and never epoch seconds or milliseconds. Fractional seconds appear only when the value has them, so parse the string instead of matching a fixed length.

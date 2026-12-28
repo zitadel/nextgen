@@ -426,6 +426,15 @@ func TestInvitationRedeem(t *testing.T) {
 		assert.Equal(t, api.InvitationStatusAccepted, member.Status)
 	}
 
+	t.Run("accept by a person whose id a schema of another project has too", func(t *testing.T) {
+		t.Parallel()
+		_, token := invite(t, owner, api.InvitationProjectMemberPayloadRoleViewer)
+		colleagueID, colleague := newColleague(t)
+		publishSchemaWithID(t, colleagueID)
+
+		accepted(t, accept(t, colleague, token))
+	})
+
 	t.Run("look up and accept", func(t *testing.T) {
 		t.Parallel()
 		created, token := invite(t, owner, api.InvitationProjectMemberPayloadRoleAdmin)

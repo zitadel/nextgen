@@ -1,9 +1,14 @@
 package service_test
 
 import (
+	"cmp"
 	"context"
 	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -301,6 +306,40 @@ func TestBuildRelease_NeverFetchesTheBuiltinNamespace(t *testing.T) {
 	require.Len(t, bundleErr.Resources, 1)
 	assert.Equal(t, domain.ReleasePointerKindSchema, bundleErr.Resources[0].Kind)
 	assert.Equal(t, domain.ErrJSONSchemaNotFound().Code, bundleErr.Resources[0].Err.Code)
+}
+
+// The limit on a schema and what it refers to holds for a whole bundle, and
+// nothing is fetched once it is reached.
+func TestBuildRelease_LimitsWhatTheBundleFetches(t *testing.T) {
+	t.Parallel()
+	const allowed, entries = 50, 50
+	var requests atomic.Int64
+	origin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		refs := ""
+		if entry, ok := strings.CutPrefix(r.URL.Path, "/entry/"); ok {
+			refs = fmt.Sprintf(`{"$ref":"http://%[1]s/%[2]s/a"},{"$ref":"http://%[1]s/%[2]s/b"}`, r.Host, entry)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = fmt.Fprintf(w, `{"$schema":"https://json-schema.org/draft/2020-12/schema","prefixItems":[{},%s]}`, cmp.Or(refs, "{}"))
+	}))
+	t.Cleanup(origin.Close)
+
+	pool, statements := mockedBuildPool(t)
+	statements.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj_1", gomock.Any()).Return(nil, new(database.NoRowFoundError)).AnyTimes()
+	statements.EXPECT().CreateJSONSchema(gomock.Any(), gomock.Any()).Return(nil).Times(allowed)
+	resolver := domain.NewJSONSchemaResolver(nil, 0, 0, origin.Client(), nil)
+	svc := service.NewReleaseService(pool, service.NewSchemaService(pool, resolver, nil, testBuiltinBases), nil, nil, nil, nil, nil, nil, testBuiltinBases)
+
+	input := service.BuildReleaseInput{ProjectID: "proj_1"}
+	for i := range entries {
+		input.Schemas = append(input.Schemas, service.BuildSchema{Index: i, URL: fmt.Sprintf("%s/entry/%d", origin.URL, i)})
+	}
+	_, err := svc.Build(t.Context(), input)
+	var bundleErr *service.BundleValidationError
+	require.ErrorAs(t, err, &bundleErr)
+	assert.Equal(t, domain.ErrJSONSchemaFetchTooLarge().Code, bundleErr.Resources[0].Err.Code)
+	assert.EqualValues(t, allowed+1, requests.Load())
 }
 
 // A policy write that trips the project's foreign key answers like every

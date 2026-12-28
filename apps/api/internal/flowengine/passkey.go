@@ -78,7 +78,7 @@ func (r *Runtime) offersPasskey(ctx context.Context, state *State, step *domain.
 // offersPasskeyRegistration reports whether the step's passkey_register
 // actions are shown. They are, except when the enrollment waits for a passkey
 // check with user verification (ADR 097 §4.3, rule 1): a user who has a
-// passkey and proved themselves another way could only be refused. A flow that
+// passkey and signed in another way could only be refused. A flow that
 // lets such a user add a passkey offers that check before the enrollment.
 func (r *Runtime) offersPasskeyRegistration(ctx context.Context, state *State, step *domain.FlowDefinitionStep) (bool, error) {
 	if state.AuthAttemptID == "" || state.CollectedData.UserID == "" {

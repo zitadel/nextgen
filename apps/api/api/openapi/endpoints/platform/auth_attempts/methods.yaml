@@ -32,6 +32,10 @@ post:
     `session_token`, as `createSession` (`POST /sessions`) or `exchangeHandoff` returned them.
     The attempt's `attempt_id` in the response is the ID every later call takes.
 
+    Make the calls up to the handoff from your server: they take only the project
+    secret, and answer the publishable key with `401`. `exchangeHandoff` takes
+    either key.
+
     The project comes from the project secret. A body `project_id` that names
     another project answers `403` with `proj.mismatch`: send the credential's own
     project. The attempt seals the project's newest primary deployment, whatever
@@ -77,6 +81,8 @@ post:
       $ref: ../../../components/responses/not-implemented-response.yaml
     '503':
       $ref: ../../../components/responses/service-unavailable-response.yaml
+    '413':
+      $ref: ../../../components/responses/request-entity-too-large-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:

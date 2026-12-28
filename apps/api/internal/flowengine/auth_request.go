@@ -28,7 +28,7 @@ type AuthRequestService interface {
 	Deny(ctx context.Context, in AuthRequestInput) (redirectURI string, err error)
 	// Refuse returns the client's registered redirect URI with the refusal, the
 	// request's state and the issuer, for a request that cannot be answered
-	// without a page. The request stays open.
+	// without a page. The request is spent, as a denied one is.
 	Refuse(ctx context.Context, in AuthRequestInput, refusal string) (redirectURI string, err error)
 }
 

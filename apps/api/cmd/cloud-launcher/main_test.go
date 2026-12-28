@@ -354,6 +354,7 @@ func TestPrepareServerLeavesThePurgeToTheCronJob(t *testing.T) {
 	// A quote is the one character the YAML string has to escape.
 	const secret = "0123456789'abcdef"
 	t.Setenv("CRON_SECRET", secret)
+	t.Setenv("CLOUD_MIGRATOR_DATABASE_URL", migratorURL)
 
 	_, err := prepareServer(nil)
 	require.NoError(t, err)
@@ -374,6 +375,7 @@ func TestPrepareServerLeavesThePurgeToTheCronJob(t *testing.T) {
 	assert.Equal(t, secret, config.Events.Retention.TriggerSecret)
 	assert.Equal(t, secret, config.Jobs.TriggerSecret)
 	assert.Empty(t, os.Getenv("CRON_SECRET"), "the secret leaves the environment once it is on disk")
+	assert.Empty(t, os.Getenv("CLOUD_MIGRATOR_DATABASE_URL"), "the server does not carry the migrator's login")
 }
 
 // The daemon runs between requests, so its server polls for due jobs and
@@ -385,6 +387,7 @@ func TestPrepareDaemonRunsTheBackgroundWorkItself(t *testing.T) {
 	t.Setenv("CLOUD_DATABASE_URL", pooledURL)
 	t.Setenv("CRON_SECRET", testCronSecret)
 	t.Setenv("PORT", "3000")
+	t.Setenv("CLOUD_MIGRATOR_DATABASE_URL", migratorURL)
 	t.Setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "https://otlp.example.com")
 	t.Setenv("OTEL_RESOURCE_ATTRIBUTES", "")
 
@@ -395,6 +398,7 @@ func TestPrepareDaemonRunsTheBackgroundWorkItself(t *testing.T) {
 	require.NoError(t, err)
 	assert.NotContains(t, string(raw), "trigger_secret")
 	assert.Empty(t, os.Getenv("CRON_SECRET"), "the secret does not stay in the environment either")
+	assert.Empty(t, os.Getenv("CLOUD_MIGRATOR_DATABASE_URL"), "nor does the migrator's login")
 	assert.Contains(t, args, "--seed=false", "the build seeded")
 	assert.Equal(t, daemonAddress, os.Getenv("NEXTGEN_SERVER_ADDRESS"), "loopback, whatever PORT says")
 	assert.Equal(t, "966367638", os.Getenv("GOMEMLIMIT"), "90% of 1 GiB")
@@ -539,7 +543,7 @@ func TestPrepareServerPinsTheDeploymentShape(t *testing.T) {
 	assert.Equal(t, "https://nextgen-preview-cloud.vercel.app", os.Getenv("NEXTGEN_SERVER_PUBLIC_BASE"))
 	assert.Equal(t, "https://nextgen-preview-cloud.vercel.app", os.Getenv("NEXTGEN_SERVER_CONSOLE_ORIGINS"))
 	assert.Equal(t, "true", os.Getenv("NEXTGEN_OAUTH_ENABLED"), "an MCP client signs a person in")
-	assert.Equal(t, "false", os.Getenv("NEXTGEN_OAUTH_CONSENT_SKIP"), "a person revokes a consent only through the API until the Console offers it")
+	assert.Equal(t, "false", os.Getenv("NEXTGEN_OAUTH_CONSENT_SKIP"), "the consent step shows each time, with the last answer ticked")
 	assert.Equal(t, "claude.ai,chatgpt.com,vscode.dev,zed.dev,goose-docs.ai,antigravity.google", os.Getenv("NEXTGEN_OAUTH_CLIENT_DOCUMENT_HOSTS"),
 		"the platform issuer fetches no client document from any other host")
 }
@@ -1038,8 +1042,8 @@ func TestPrepareServerExportsTelemetryOnlyWithAnOTLPEndpoint(t *testing.T) {
 		require.NoError(t, err)
 	}
 
-	t.Run("without", func(t *testing.T) {
-		prepare(t, "")
+	t.Run("without, off Vercel", func(t *testing.T) {
+		prepare(t, "", "VERCEL_ENV", "", "CLOUD_DATABASE_URL", "")
 		assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_TYPE"), "no exporter would retry localhost:4318")
 		assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_TYPE"))
 		assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_SERVICE_NAME"))
@@ -1152,12 +1156,54 @@ func TestPrepareServerExportsOnlyToANamedEndpoint(t *testing.T) {
 		assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_TYPE"))
 		assert.Equal(t, "zitadel.server", os.Getenv("NEXTGEN_INSTRUMENTATION_SERVICE_NAME"))
 	})
-	t.Run("no endpoint exports nothing and still serves", func(t *testing.T) {
+	t.Run("no endpoint exports only the spans, to Vercel, and still serves", func(t *testing.T) {
 		prepare(t, map[string]string{"DD_API_KEY": "key123", "DD_SITE": "datadoghq.eu"})
 		assert.Empty(t, os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT"), "no vendor key picks a backend")
-		assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_TYPE"))
+		assert.Equal(t, collectorAddress, os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_ENDPOINT"))
+		assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_TYPE"), "Vercel's collector refuses metrics")
+		assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_TYPE"))
 		assert.Equal(t, "true", os.Getenv("NEXTGEN_INSTRUMENTATION_LOG_ERRORS_STACK_TRACE"), "the log drain carries error lines without an exporter")
 	})
+}
+
+func TestSpansGoToVercelsCollectorWithoutAnEndpointOfTheirOwn(t *testing.T) {
+	const socket = "/run/vercel/otel.sock"
+	for name, tt := range map[string]struct {
+		env      map[string]string
+		daemon   bool
+		endpoint string
+	}{
+		"a container":                    {endpoint: collectorAddress},
+		"a preview":                      {env: map[string]string{"VERCEL_ENV": "preview", "VERCEL_GIT_COMMIT_REF": "feature"}, endpoint: collectorAddress},
+		"the daemon":                     {env: map[string]string{collectorSocketVar: socket}, daemon: true, endpoint: "unix://" + socket},
+		"the daemon without a socket":    {daemon: true},
+		"an endpoint for spans":          {env: map[string]string{"OTEL_EXPORTER_OTLP_TRACES_ENDPOINT": "https://otlp.example.com/v1/traces"}},
+		"an endpoint for every signal":   {env: map[string]string{"OTEL_EXPORTER_OTLP_ENDPOINT": "https://otlp.example.com"}},
+		"an endpoint for only metrics":   {env: map[string]string{"OTEL_EXPORTER_OTLP_METRICS_ENDPOINT": "https://otlp.example.com/v1/metrics"}, endpoint: collectorAddress},
+		"a container that is not Vercel": {env: map[string]string{"NEXTGEN_ENV": "production", "NEXTGEN_SERVER_PUBLIC_BASE": "https://zitadel.example"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			setLauncherEnv(t, t.TempDir())
+			t.Setenv(collectorSocketVar, "")
+			t.Setenv("VERCEL_ENV", "production")
+			t.Setenv("CLOUD_DATABASE_URL", pooledURL)
+			t.Setenv("PORT", "34567")
+			for key, value := range tt.env {
+				t.Setenv(key, value)
+			}
+
+			_, err := prepareServing(nil, tt.daemon)
+			require.NoError(t, err)
+
+			assert.Equal(t, tt.endpoint, os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_ENDPOINT"))
+			if tt.endpoint != "" {
+				assert.Equal(t, "http", os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_TYPE"))
+				assert.Equal(t, "true", os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_INSECURE"))
+				assert.Equal(t, "zitadel.server", os.Getenv("NEXTGEN_INSTRUMENTATION_SERVICE_NAME"))
+				assert.Equal(t, "true", os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_TRUST_REMOTE_SPANS"), "the spans join Vercel's trace")
+			}
+		})
+	}
 }
 
 func TestConsoleOrigins(t *testing.T) {

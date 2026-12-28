@@ -32,6 +32,9 @@ func (backHandler) process(r *Runtime, pc *processCtx) (StepResult, error) {
 	pc.state.CurrentStep = prev.StepName
 	pc.state.CurrentPurpose = prev.Purpose
 	pc.state.ClearPendingChallenge()
+	// The trip the engine sent the user on belongs to the step they left: a
+	// return after this is handled as one of a trip the user chose.
+	pc.state.SSOReauth = false
 
 	// One resolution serves both the identifier check and the render below:
 	// it is the same step either way, and resolving twice would double the

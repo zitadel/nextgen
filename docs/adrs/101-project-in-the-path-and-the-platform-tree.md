@@ -157,4 +157,5 @@ move in the same release.
 - On the platform project nobody but an operator takes a user out of the
   personal team sign-up gave them or deactivates one, and no team takes a
   name of the form personal teams get. A person creates teams without a role
-  until they are a member of 50.
+  until they are the admin of 50. Teams they are only a member of don't
+  count.

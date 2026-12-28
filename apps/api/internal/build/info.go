@@ -39,6 +39,15 @@ func Commit() string {
 	return commit
 }
 
+// StampCommit names the commit of a binary whose build could not stamp one, for
+// a host that says at runtime what it deployed. A stamped commit stays. Call it
+// before anything reads Commit concurrently.
+func StampCommit(deployed string) {
+	if !Stamped(commit) && Stamped(deployed) {
+		commit = deployed
+	}
+}
+
 // Date returns the build date of the current build of Zitadel
 func Date() time.Time {
 	return dateTime

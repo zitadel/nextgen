@@ -17,6 +17,7 @@ import {
   decideEnsureAuthenticated,
   decideEnsureUnauthenticated,
   loginRedirectUrl,
+  matchesProtectedRoutes,
   matchesRoutes,
   jwtNamesProject,
   proxyRoute,
@@ -62,6 +63,12 @@ const REFUSED_OPTIONS: [string, ZitadelEnsureAuthenticatedOptions][] = [
   ["an account name with a control character", { accountName: "secret-ada\n" }],
   ["a team id of 129 characters", { teamId: `secret-${"t".repeat(122)}` }],
 ];
+
+/** The CPU time since `started`: a busy machine stretches wall-clock time, and not this. */
+function cpuMilliseconds(started: NodeJS.CpuUsage): number {
+  const { user, system } = process.threadCpuUsage(started);
+  return (user + system) / 1000;
+}
 
 /** The upstream response headers for one proxied call. */
 function upstream(entries: Record<string, string>): Headers {
@@ -223,10 +230,84 @@ describe("matchesRoutes", () => {
   // takes quadratic time on a long run of slashes; this must stay linear.
   it("matches a pathname of many slashes in linear time", () => {
     const pathname = `/${"/".repeat(200_000)}x`;
-    const started = performance.now();
+    const started = process.threadCpuUsage();
 
     expect(matchesRoutes(pathname, ["/profile"])).toBe(false);
-    expect(performance.now() - started).toBeLessThan(250);
+    expect(cpuMilliseconds(started)).toBeLessThan(250);
+  });
+});
+
+describe("matchesProtectedRoutes", () => {
+  it.each([
+    ["/profile", ["/profile"]],
+    ["/profile/", ["/profile"]],
+    ["/%E0%A4%A", ["/%E0%A4%A"]],
+    ["/anything", ["*"]],
+  ])("matches %s against %j, as matchesRoutes does", (pathname, routes) => {
+    expect(matchesRoutes(pathname, routes)).toBe(true);
+    expect(matchesProtectedRoutes(pathname, routes)).toBe(true);
+  });
+
+  it.each([
+    ["another case", "/PROFILE", ["/profile"]],
+    ["another case in the pattern", "/profile", ["/Profile"]],
+    ["an escaped capital", "/%50rofile", ["/profile"]],
+    ["another case under a wildcard", "/ADMIN/users", ["/admin*"]],
+    ["another case under a wildcard with a slash", "/ADMIN/", ["/admin/*"]],
+    ["another case beyond ASCII", "/%C3%9Cber", ["/\u00fcber"]],
+    ["an escaped question mark", "/profile%3F", ["/profile"]],
+    ["an escaped query", "/profile%3Fx=1", ["/profile"]],
+    ["an escaped fragment", "/profile%23x", ["/profile"]],
+    ["an escaped space at the end", "/profile%20", ["/profile"]],
+    ["an escaped tab", "/pro%09file", ["/profile"]],
+    ["an escaped null", "/pro%00file", ["/profile"]],
+    ["an escaped slash", "/admin%2Fusers", ["/admin/*"]],
+    ["an escaped slash in front", "/%2Fprofile", ["/profile"]],
+    ["an escaped backslash", "/%5Cprofile", ["/profile"]],
+    ["two slashes", "/admin//users", ["/admin/users"]],
+    ["an escaped parent segment", "/login/..%2Fprofile", ["/profile"]],
+    ["a malformed escape behind the match", "/%41dmin/%FF", ["/admin*"]],
+    ["a segment that Next.js prefetches", "/profile.segments/_full.segment", ["/profile"]],
+    ["a segment of the index page", "/index.segments/_tree.segment.rsc", ["/"]],
+    ["the payload of a cached page of Nuxt", "/profile/_payload.json", ["/profile"]],
+    ["the payload of a cached page as a script", "/profile/_payload.js", ["/profile"]],
+    ["the payload of the index page", "/_payload.json", ["/"]],
+    ["an escaped star", "/Files/%2A", ["/files/*"]],
+    ["a star for an escaped one", "/Files/*", ["/files/%2A"]],
+  ])("matches %s: %s against %j", (_name, pathname, routes) => {
+    expect(matchesProtectedRoutes(pathname, routes)).toBe(true);
+  });
+
+  it.each([
+    ["/", ["/profile"]],
+    ["/profiles", ["/profile"]],
+    ["/PROFILES", ["/profile"]],
+    ["/profile/edit", ["/profile"]],
+    ["/Admin", ["/admin/*"]],
+    ["/blog/what%3F", ["/blog"]],
+    ["/blog/what%3Fprofile", ["/profile"]],
+    ["/search%20profile", ["/profile"]],
+    ["/profile", ["/"]],
+    ["/profile", ["profile"]],
+    ["/files/report", ["/files/%2A"]],
+    ["/", [""]],
+    ["/profile", []],
+  ])("does not match %s against %j", (pathname, routes) => {
+    expect(matchesProtectedRoutes(pathname, routes)).toBe(false);
+  });
+
+  it.each([
+    ["slashes", "/"],
+    ["escaped slashes", "%2F"],
+    ["parent segments", "..%2F"],
+    ["malformed escapes", "%F"],
+    ["prefetched segments", ".segments/"],
+  ])("matches a pathname of many %s in linear time", (_name, part) => {
+    const pathname = `/${part.repeat(50_000)}x`;
+    const started = process.threadCpuUsage();
+
+    expect(matchesProtectedRoutes(pathname, ["/profile"])).toBe(false);
+    expect(cpuMilliseconds(started)).toBeLessThan(250);
   });
 });
 

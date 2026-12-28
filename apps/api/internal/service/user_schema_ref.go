@@ -190,6 +190,9 @@ func isUserSchemaID(ref string) bool {
 // PinnedSignIn is the set of ways in a user's schema, as the release that
 // serves the request pins it, lets the user sign in.
 type PinnedSignIn struct {
+	// Unpinned is set when a release serves the request and pins no revision of
+	// the user's schema. The ways in are then all on.
+	Unpinned bool
 	Password bool
 	Passkey  bool
 	// SSOAll is set when nothing is pinned, so every linked account counts.
@@ -229,7 +232,7 @@ func pinnedSignInMethods(ctx context.Context, stmts pinnedSignInStatements, proj
 	// A schema that declares no objectType, and a release that pins none of it,
 	// both leave the document nil and turn nothing off.
 	if document == nil {
-		return PinnedSignIn{Password: true, Passkey: true, SSOAll: true}, nil
+		return PinnedSignIn{Unpinned: true, Password: true, Passkey: true, SSOAll: true}, nil
 	}
 	authMethods, err := domain.NewSchemaReader(document).AuthMethods()
 	if err != nil {

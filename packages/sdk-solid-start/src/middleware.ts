@@ -21,6 +21,7 @@ import {
   INTERNAL_HEADERS,
   filterResponseHeaders,
   loginRedirectUrl,
+  matchesProtectedRoutes,
   matchesRoutes,
   proxyRoute,
   proxySessionCookies,
@@ -411,11 +412,11 @@ async function handleAuth(
   // The backend could not say whether the session is live. The user may well
   // be signed in, so a protected route answers 503 rather than send them to
   // the login page.
-  if (undecided && matchesRoutes(pathname, protectedRoutes)) {
+  if (undecided && matchesProtectedRoutes(pathname, protectedRoutes)) {
     return new Response("Service Unavailable", { status: 503 });
   }
 
-  if (!auth.isAuthenticated && matchesRoutes(pathname, protectedRoutes)) {
+  if (!auth.isAuthenticated && matchesProtectedRoutes(pathname, protectedRoutes)) {
     const headers = new Headers({
       location: loginRedirectUrl(loginPath, url2, signInOptions).toString(),
     });

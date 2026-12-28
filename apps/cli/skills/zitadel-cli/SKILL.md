@@ -637,8 +637,10 @@ Each invocation prints one JSON object:
   config would lock existing users out: users of a
   schema who lack its `x-identifier` property while a step on the login path
   collects it (it cannot tell who signs in with a password, so it counts them
-  all), users of a schema no flow uses any more, who cannot sign in at all
-  (the warning counts those with an SSO link on top), or users whose only
+  all), users of a schema no flow uses any more, who cannot sign in through a
+  flow (the warning counts those with an SSO link on top; a project that has no
+  flow and had none live draws its login itself and gets no such warning), or
+  users whose only
   credential is a method the release disables on their schema, such as a
   passkey once passkeys are off. Each lockout is listed in `warnings`, and a
   non-interactive run fails with `E_CONFIRMATION_REQUIRED`; `--force` deploys
@@ -1339,6 +1341,17 @@ passkey without user verification, the next passkey challenge asks for it as
 `required`. The list is empty until a password, a passkey or an external
 sign-in is verified, or taken over from the session of a step-up attempt. It is
 empty for a user who has to enroll a passkey first, which starts from a flow.
+In every project, with or without the policy, a user without a passkey who
+signed in only at an external provider can add one in a flow only when the
+provider's `auth_time` is in that sign-in. Otherwise `passkey_register` sent with a
+`return_target` returns the `sso-redirect` step for that provider with
+`max_age=0`, and `<zitadel-login>` follows it. After the return the step is
+shown again: with `error.sso_account_mismatch` when the provider account is
+not linked to the user, and with `error.unmet_authentication_requirements` on
+the next `passkey_register` when the sign-in is still not recent.
+For a user who has a passkey, the step does not list `passkey_register`, and
+one sent anyway returns the step with
+`error.unmet_authentication_requirements` and no redirect to the provider.
 A sign-in follows the policy of the release it started under. A session answers an
 authorization request without a sign-in only when its checks meet the policy of the
 release that serves the request; otherwise the user gets the sign-in step, a

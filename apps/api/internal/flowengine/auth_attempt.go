@@ -50,7 +50,8 @@ type AuthAttemptService interface {
 	Handoff(ctx context.Context, in HandoffInput) (HandoffOutput, error)
 	// PasskeyEnrollmentNeedsPasskeyCheck reports whether a passkey enrollment
 	// on the attempt waits for a passkey check with user verification: the
-	// attempt proved its user, who has a passkey, and holds no such check.
+	// user has a passkey and the attempt holds no such check. The attempt
+	// proved its user or holds an external sign-in of the user, recent or not.
 	PasskeyEnrollmentNeedsPasskeyCheck(ctx context.Context, projectID, attemptID string) (bool, error)
 }
 
@@ -97,6 +98,11 @@ type IssueChallengeInput struct {
 	ProjectID string
 	AttemptID string
 	Params    ChallengeParams
+	// SSOReauthFollows: the engine sends the user to the provider again when
+	// a passkey enrollment is refused for an external sign-in that is not
+	// recent, so that refusal is not recorded as an event. It is false once
+	// such a trip was made and its return was not bound on the step.
+	SSOReauthFollows bool
 }
 
 // ChallengeParams is what one check type's ceremony is issued with.

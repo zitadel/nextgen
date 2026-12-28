@@ -235,8 +235,9 @@ func (h storedPasswordHistory) matches(ctx context.Context, in SetPasswordInput,
 	}
 
 	// A hash that cannot be verified is not "different": reading it as a
-	// mismatch would let that password be reused. Only a real mismatch counts
-	// as no match; anything else fails the set closed.
+	// mismatch would let that password be reused. Only a real mismatch and a
+	// hash above the limits count as no match; anything else fails the set
+	// closed.
 	candidate := domain.NormalizePassword(in.Password)
 	matches := make([]bool, 0, min(int64(len(kept)), depth))
 	for _, pw := range kept[:min(int64(len(kept)), depth)] {
@@ -254,6 +255,10 @@ func (h storedPasswordHistory) matches(ctx context.Context, in SetPasswordInput,
 		case err == nil:
 			matches = append(matches, true)
 		case errors.Is(err, crypto.ErrHashMismatch):
+			matches = append(matches, false)
+		case errors.Is(err, crypto.ErrBoundsError):
+			// Above the limits, so no sign-in accepts it either. Failing here
+			// would keep the user from replacing it.
 			matches = append(matches, false)
 		case errors.Is(err, crypto.ErrHashingBusy):
 			// Not a verdict on the password either way: the client retries.

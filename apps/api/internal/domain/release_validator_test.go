@@ -716,3 +716,64 @@ func TestValidateReleaseMFAFlows(t *testing.T) {
 		})
 	}
 }
+
+func TestValidateReleaseSignUpChallenge(t *testing.T) {
+	t.Parallel()
+
+	signUp := func(config string) []*domain.Policy {
+		return []*domain.Policy{{RevisionID: "polrev_1", Name: domain.PolicySignUp, Config: []byte(config)}}
+	}
+	registering := func(kind domain.FlowActionKind) *domain.FlowDefinition {
+		flow := loginFlow()
+		flow.Purposes[domain.FlowDefinitionPurposeRegister] = flow.Purposes[domain.FlowDefinitionPurposeLogin]
+		flow.Steps[0].Actions = append(flow.Steps[0].Actions, domain.FlowStepAction{Name: "new", Kind: kind})
+		flow.Steps[0].Transitions["new"] = domain.FlowStepTransition{Target: "done"}
+		return flow
+	}
+	// turning is a flow that only signs in, and changes to signing up on outcome.
+	turning := func(outcome string) *domain.FlowDefinition {
+		flow := registering(domain.FlowActionKindPasskeyRegister)
+		delete(flow.Purposes, domain.FlowDefinitionPurposeRegister)
+		flow.Steps[0].Transitions[outcome] = domain.FlowStepTransition{Target: flow.Steps[0].Name}
+		return flow
+	}
+	offering := registering(domain.FlowActionKindPasskeyRegister)
+	delete(offering.Purposes, domain.FlowDefinitionPurposeRegister)
+	schema := humanUser([]byte(`{
+  "type": "object",
+  "x-identifier": "email",
+  "x-auth-methods": {"password": {"enabled": true}, "passkey": {"enabled": true}},
+  "properties": {"email": {"type": "string", "format": "email", "x-unique": "team"}}
+}`))
+	tests := []struct {
+		name     string
+		policies []*domain.Policy
+		flows    []*domain.FlowDefinition
+		refused  bool
+	}{
+		{name: "the application's captcha without a flow", policies: signUp(`{"challenge": "turnstile"}`)},
+		{name: "the application's captcha and a flow that only signs in", policies: signUp(`{"challenge": "turnstile"}`), flows: []*domain.FlowDefinition{loginFlow()}},
+		{name: "the application's captcha and a flow that signs up", policies: signUp(`{"challenge": "turnstile"}`), flows: []*domain.FlowDefinition{registering(domain.FlowActionKindPasskeyRegister)}, refused: true},
+		{name: "the application's captcha and a flow that offers a passkey after signing in", policies: signUp(`{"challenge": "turnstile"}`), flows: []*domain.FlowDefinition{offering}},
+		{name: "the application's captcha and a flow that signs up an unknown person", policies: signUp(`{"challenge": "turnstile"}`), flows: []*domain.FlowDefinition{turning(domain.FlowImplicitOutcomeUserNotFound)}, refused: true},
+		{name: "the application's captcha and a flow that signs up a stranger from a provider", policies: signUp(`{"challenge": "turnstile"}`), flows: []*domain.FlowDefinition{turning(domain.FlowImplicitOutcomeSSOUserNotFound)}, refused: true},
+		{name: "the built-in captcha and a flow that signs up", policies: signUp(`{"challenge": "zitadel_pow"}`), flows: []*domain.FlowDefinition{registering(domain.FlowActionKindPasskeyRegister)}},
+		{name: "no captcha named and a flow that signs up", policies: signUp(`{"open": true}`), flows: []*domain.FlowDefinition{registering(domain.FlowActionKindPasskeyRegister)}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			err := domain.ValidateRelease(domain.ReleaseContent{
+				Schemas: []*domain.JSONSchema{schema}, FlowDefinitions: tt.flows, Policies: tt.policies,
+			})
+			if !tt.refused {
+				require.NoError(t, err)
+				return
+			}
+			domErr, ok := errors.AsType[domain.Error](err)
+			require.True(t, ok, "got %v", err)
+			assert.Equal(t, domain.ErrReleaseInvalid("", nil).Code, domErr.Code)
+			assert.Equal(t, "flow_definition default-login: invalid", domErr.Message)
+		})
+	}
+}

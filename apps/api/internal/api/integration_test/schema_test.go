@@ -3,10 +3,16 @@
 package integration_test
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -532,4 +538,87 @@ func TestPublishSchemaReturnsTheStoredSchema(t *testing.T) {
 	require.NoError(t, err)
 	require.IsType(t, &api.Schema{}, read, helpers.MustMarshal(t, read))
 	assert.JSONEq(t, helpers.MustMarshal(t, read), helpers.MustMarshal(t, created))
+}
+
+// A schema's documents are fetched before the transaction that stores them, so
+// the database answers meanwhile, on SQLite too.
+func TestSchemaDocumentsAreFetchedFirst(t *testing.T) {
+	t.Parallel()
+
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	require.NoError(t, err)
+	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
+	require.NoError(t, err)
+	harness.SetProjectSecretOnApiClient(t, client, project)
+	statements := harness.EnsureServiceDB(t).Statements()
+
+	document := func(objectType, property string) string {
+		return fmt.Sprintf(`{
+			"$schema": "https://json-schema.org/draft/2020-12/schema",
+			"kind": "user-schema",
+			"metaSchema": "%s/user-schema.json",
+			"objectType": %q,
+			"type": "object",
+			"x-auth-methods": {"passkey": {"enabled": true}},
+			"properties": {"nickname": %s}
+		}`, helpers.BuiltinSchemaBaseURL, objectType, property)
+	}
+	remote := document("remote", `{"type": "string"}`)
+	var requests atomic.Int64
+	origin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_, err := statements.GetProjectByID(ctx, project.ID)
+		assert.NoError(t, err, "a read while %s is fetched", r.URL.Path)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(remote))
+	}))
+	t.Cleanup(origin.Close)
+	schemaURL := func(path string) api.SchemaURL {
+		parsed, err := url.Parse(origin.URL + path)
+		require.NoError(t, err)
+		return api.SchemaURL{Kind: "schema-url", URL: *parsed}
+	}
+	publish := func(t *testing.T, req api.PublishSchemaReq) {
+		t.Helper()
+		resp, err := client.PublishSchema(t.Context(), req, api.PublishSchemaParams{ProjectID: api.ProjectID(project.ID)})
+		require.NoError(t, err)
+		require.IsType(t, &api.Schema{}, resp, helpers.MustMarshal(t, resp))
+	}
+
+	t.Run("a schema published by its URL", func(t *testing.T) {
+		publish(t, api.PublishSchemaReq{Type: api.SchemaURLPublishSchemaReq, SchemaURL: schemaURL("/by-url.json")})
+		stored, err := statements.GetJSONSchemaByID(t.Context(), project.ID, origin.URL+"/by-url.json")
+		require.NoError(t, err)
+		assert.JSONEq(t, remote, string(stored.Schema))
+	})
+
+	t.Run("the documents that a published schema refers to", func(t *testing.T) {
+		requests.Store(0)
+		for _, objectType := range []string{"fetched-member", "fetched-guest"} {
+			var schema api.UserSchema
+			require.NoError(t, schema.UnmarshalJSON([]byte(document(objectType, fmt.Sprintf(`{"$ref": "%s/nickname.json"}`, origin.URL)))))
+			publish(t, api.PublishSchemaReq{Type: api.UserSchemaPublishSchemaReq, UserSchema: schema})
+		}
+		assert.EqualValues(t, 1, requests.Load(), "a document that the project holds is not fetched again")
+		stored, err := statements.GetJSONSchemaByID(t.Context(), project.ID, origin.URL+"/nickname.json")
+		require.NoError(t, err)
+		assert.JSONEq(t, remote, string(stored.Schema))
+	})
+
+	t.Run("a schema that a release names by its URL", func(t *testing.T) {
+		resp, err := client.BuildRelease(t.Context(), &api.BuildReleaseRequest{Bundle: api.ConfigurationBundle{
+			Schemas: []api.ConfigurationBundleSchemasItem{{
+				Type:      api.SchemaURLConfigurationBundleSchemasItem,
+				SchemaURL: schemaURL("/released.json"),
+			}},
+		}}, api.BuildReleaseParams{ProjectID: api.ProjectID(project.ID)})
+		require.NoError(t, err)
+		// A fetched document is stored without its objectType (#812).
+		require.IsType(t, &api.BuildReleaseBadRequest{}, resp, helpers.MustMarshal(t, resp))
+		resources := resp.(*api.BuildReleaseBadRequest).Details.Value.Resources
+		require.Len(t, resources, 1)
+		assert.Contains(t, helpers.MustMarshal(t, resources[0]), "declares no objectType")
+	})
 }

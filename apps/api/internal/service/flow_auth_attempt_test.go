@@ -244,9 +244,10 @@ func TestFlowAuthAttempts_Usable(t *testing.T) {
 	}
 }
 
-// The enrollment waits for a passkey check only for a proven user who has a
-// passkey and no passkey check with user verification in the attempt. The
-// passkeys of a user the attempt only identified are not read.
+// The enrollment waits for a passkey check only for a user who signed in
+// during the attempt, has a passkey and has no passkey check with user
+// verification in it. The passkeys of a user the attempt only identified are
+// not read.
 func TestFlowAuthAttempts_PasskeyEnrollmentNeedsPasskeyCheck(t *testing.T) {
 	now := time.Now()
 	verified := func(factor domain.AuthFactor) domain.AuthCheck {
@@ -267,6 +268,10 @@ func TestFlowAuthAttempts_PasskeyEnrollmentNeedsPasskeyCheck(t *testing.T) {
 		{name: "password, user with a passkey", checks: []domain.AuthCheck{user, verified(&domain.AuthFactorPassword{})}, passkeys: existing, readsKey: true, want: true},
 		{name: "password, user without a passkey", checks: []domain.AuthCheck{user, verified(&domain.AuthFactorPassword{})}, readsKey: true},
 		{name: "user verified passkey", checks: []domain.AuthCheck{user, verified(&domain.AuthFactorPasskey{UserID: "user-1", UserVerified: true})}, passkeys: existing, readsKey: true},
+		// A trip to the provider could not end in an enrollment for a user who
+		// has a passkey, so the step does not offer the registration.
+		{name: "external sign-in that is not recent, user with a passkey", checks: []domain.AuthCheck{user, verified(&domain.AuthFactorSSO{LinkID: "l"})}, passkeys: existing, readsKey: true, want: true},
+		{name: "external sign-in that is not recent, user without a passkey", checks: []domain.AuthCheck{user, verified(&domain.AuthFactorSSO{LinkID: "l"})}, readsKey: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ctrl := gomock.NewController(t)
@@ -527,6 +532,7 @@ func TestFlowAuthAttempts_IssueChallenge_PasskeyRegistration(t *testing.T) {
 			RPID:        "example.com",
 			RPOrigins:   []string{"https://example.com"},
 		},
+		SSOReauthFollows: true,
 	})
 	require.NoError(t, err)
 	assert.Equal(t, "ch-reg", out.ChallengeID)
@@ -538,6 +544,7 @@ func TestFlowAuthAttempts_IssueChallenge_PasskeyRegistration(t *testing.T) {
 	assert.Empty(t, challenge.UserID)
 	assert.Equal(t, "alice@example.com", challenge.Username)
 	assert.Equal(t, "example.com", challenge.RPID)
+	assert.True(t, challenge.SSOReauthFollows)
 }
 
 // A flow enrolls no passkey for the root account: configuration manages its

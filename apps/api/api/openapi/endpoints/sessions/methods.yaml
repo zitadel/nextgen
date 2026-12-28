@@ -15,6 +15,9 @@ post:
       can be correlated with the eventual authenticated session from the start.
     - Track anonymous state (bot detection, device fingerprint) that survives until authentication.
 
+    The call runs on your server: it takes the project secret, and answers the
+    publishable key with `401`.
+
     The session belongs to the project of the project secret. A `project_id` that
     names another project answers `403` with `proj.mismatch` and creates nothing:
     send the credential's own project.
@@ -70,6 +73,8 @@ post:
       $ref: ../../components/responses/not-implemented-response.yaml
     '503':
       $ref: ../../components/responses/service-unavailable-response.yaml
+    '413':
+      $ref: ../../components/responses/request-entity-too-large-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:

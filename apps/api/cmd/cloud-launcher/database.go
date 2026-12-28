@@ -37,9 +37,10 @@ const (
 )
 
 // buildRef is the Git branch the binary was built from, stamped in by
-// build-launcher.sh. A CLI deployment carries no Git metadata at runtime,
-// so the serving function would otherwise not know its preview database;
-// with the stamp, the build and the function always agree on it.
+// build-launcher.sh and the image's build. A CLI deployment carries no Git
+// metadata at runtime, so the serving container would otherwise not know its
+// preview database. The image of a Git deployment has no stamp, because Vercel
+// passes its build no Git variables, and takes the branch from the runtime's.
 var buildRef string
 
 // gitRef is the branch this deployment was built from.

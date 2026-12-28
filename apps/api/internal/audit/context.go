@@ -40,12 +40,17 @@ type ActorContext struct {
 	SessionID      *string
 	RequestID      *string
 	Authenticated  bool
+	// Visitor is whom an application's server signs in, as that server named
+	// them ([BindVisitor]).
+	Visitor *domain.EventClientMetadata
 }
 
 // authorizationMark holds the path that authorized a request when it was not
-// a grant on the protected project (ADR 053 §8, ADR 075 §5).
+// a grant on the protected project (ADR 053 §8, ADR 075 §5), and the project
+// the request acted on when it is not the actor's.
 type authorizationMark struct {
-	metadata atomic.Pointer[domain.EventAuthorizationMetadata]
+	metadata      atomic.Pointer[domain.EventAuthorizationMetadata]
+	targetProject atomic.Pointer[string]
 }
 
 // WithActorSlot plants a mutable actor slot on ctx so net/http middleware can
@@ -111,6 +116,23 @@ func BindPublicClient(ctx context.Context, clientID string) {
 		return
 	}
 	slot.ClientID = clientID
+}
+
+// BindVisitor names the visitor an application's server acts for. The request
+// event carries them beside its client, which is that server: the caller proved
+// it is the project, but what it says about its visitor stays its own claim.
+// No-op when all are empty or there is no slot.
+func BindVisitor(ctx context.Context, ip, userAgent, origin string) {
+	visitor := domain.EventClientMetadata{
+		IP:        printable(ip),
+		UserAgent: boundHeader(printable(userAgent), maxEventUserAgentBytes),
+		Origin:    boundHeader(origin, maxEventOriginBytes),
+	}
+	slot, ok := ActorSlotFromContext(ctx)
+	if !ok || visitor == (domain.EventClientMetadata{}) {
+		return
+	}
+	slot.Visitor = &visitor
 }
 
 // BindFlow names the login flow of a request that names none itself: the
@@ -185,6 +207,24 @@ func AuthorizationFromContext(ctx context.Context) *domain.EventAuthorizationMet
 		return mark.metadata.Load()
 	}
 	return nil
+}
+
+// MarkTargetProject records the project a request acts on when it is not its
+// actor's: the request.api event lands in the actor's project and names this
+// one. Outside a request there is nothing to mark.
+func MarkTargetProject(ctx context.Context, projectID string) {
+	if mark, ok := ctx.Value(authorizationKey{}).(*authorizationMark); ok {
+		mark.targetProject.Store(&projectID)
+	}
+}
+
+func targetProjectFromContext(ctx context.Context) string {
+	if mark, ok := ctx.Value(authorizationKey{}).(*authorizationMark); ok {
+		if id := mark.targetProject.Load(); id != nil {
+			return *id
+		}
+	}
+	return ""
 }
 
 // WithActorContext stores ActorContext on ctx and updates any actor slot. A

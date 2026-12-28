@@ -385,11 +385,14 @@ func TestFlowStateMachine_Back_DropsPendingChallenge(t *testing.T) {
 	// step2; back must drop it so a downstream verify can't resurrect it
 	// against a different step.
 	advanced.State.PendingChallenge = &flowengine.PendingChallenge{ID: "ch-1", Method: flowengine.ChallengeMethodPasskey}
+	// The engine sent the user to the provider from step2.
+	advanced.State.SSOReauth = true
 
 	afterBack, err := w.sm.Process(t.Context(), served(def), advanced.State, flowengine.SubmitInput{Action: "back"})
 	require.NoError(t, err)
 	assert.Equal(t, "step1", afterBack.Step.Name)
 	assert.Nil(t, afterBack.State.PendingChallenge, "back must drop the pending challenge")
+	assert.False(t, afterBack.State.SSOReauth, "a return after back is not bound on step1")
 }
 
 // Regression: back restoration across a purposed navigation is existing

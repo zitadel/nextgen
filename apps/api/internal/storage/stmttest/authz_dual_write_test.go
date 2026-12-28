@@ -23,7 +23,7 @@ func TestUserStatements_CreateDelete_DualWriteResourceScope(t *testing.T) {
 		user.InitialMembershipTeamID = &teamID
 		require.NoError(t, d.stmts.CreateUser(t.Context(), user))
 
-		scope, err := d.stmts.GetResourceScope(t.Context(), userID)
+		scope, err := d.stmts.GetResourceScope(t.Context(), domain.ResourceKindUser, userID)
 		require.NoError(t, err)
 		assert.Equal(t, domain.ResourceKindUser, scope.ResourceKind)
 		assert.Nil(t, scope.TeamID)
@@ -33,7 +33,7 @@ func TestUserStatements_CreateDelete_DualWriteResourceScope(t *testing.T) {
 		assert.Equal(t, userID, edge.MemberID)
 
 		require.NoError(t, d.stmts.DeleteUserByID(t.Context(), projectID, userID))
-		_, err = d.stmts.GetResourceScope(t.Context(), userID)
+		_, err = d.stmts.GetResourceScope(t.Context(), domain.ResourceKindUser, userID)
 		assert.ErrorIs(t, err, new(database.NoRowFoundError))
 		_, err = d.stmts.GetAuthzMembershipEdge(t.Context(), domain.NewUserTeamMembershipEdgeKey(projectID, teamID, userID))
 		assert.ErrorIs(t, err, new(database.NoRowFoundError))
@@ -57,7 +57,7 @@ func TestUserStatements_Deactivate_clearsMembershipEdges(t *testing.T) {
 		_, err = d.stmts.GetAuthzMembershipEdge(t.Context(), domain.NewUserTeamMembershipEdgeKey(projectID, teamID, userID))
 		assert.ErrorIs(t, err, new(database.NoRowFoundError))
 
-		scope, err := d.stmts.GetResourceScope(t.Context(), userID)
+		scope, err := d.stmts.GetResourceScope(t.Context(), domain.ResourceKindUser, userID)
 		require.NoError(t, err)
 		assert.Equal(t, domain.ResourceKindUser, scope.ResourceKind)
 	})
@@ -82,7 +82,7 @@ func TestTeamStatements_Deactivate_clearsMembershipEdges(t *testing.T) {
 		_, err = d.stmts.GetAuthzMembershipEdge(t.Context(), domain.NewUserTeamMembershipEdgeKey(projectID, teamID, userID))
 		assert.ErrorIs(t, err, new(database.NoRowFoundError))
 
-		scope, err := d.stmts.GetResourceScope(t.Context(), teamID)
+		scope, err := d.stmts.GetResourceScope(t.Context(), domain.ResourceKindTeam, teamID)
 		require.NoError(t, err)
 		assert.Equal(t, domain.ResourceKindTeam, scope.ResourceKind)
 	})
@@ -218,13 +218,37 @@ func TestJSONSchemaStatements_SharedPublicURL_ScopedPerProject(t *testing.T) {
 	})
 }
 
+// A schema's publisher chooses its id, which may be the id of a resource of
+// another project.
+func TestResourceScopeStatements_SchemaWithTheIDOfATeam(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		home, other := ensureProject(t, d.stmts), ensureProject(t, d.stmts)
+		teamID := "team_" + uniqueSuffix(t)
+		require.NoError(t, d.stmts.CreateTeam(t.Context(), newTestTeam(home, teamID)))
+		require.NoError(t, d.stmts.CreateJSONSchema(t.Context(), &domain.JSONSchema{
+			ProjectID: other,
+			URL:       teamID,
+			Schema:    []byte(`{"type":"object","$id":"` + teamID + `"}`),
+		}))
+
+		scope, err := d.stmts.GetResourceScope(t.Context(), domain.ResourceKindTeam, teamID)
+		require.NoError(t, err)
+		assert.Equal(t, domain.ResourceKindTeam, scope.ResourceKind)
+		assert.Equal(t, home, scope.ProjectID)
+
+		scope, err = d.stmts.GetResourceScope(t.Context(), domain.ResourceKindSchema, teamID)
+		require.NoError(t, err)
+		assert.Equal(t, other, scope.ProjectID)
+	})
+}
+
 func TestBrandingStatements_Create_DualWriteResourceScope(t *testing.T) {
 	forEachDialect(t, func(t *testing.T, d dialect) {
 		projectID := ensureProject(t, d.stmts)
 		brandingID := "brnd_" + uniqueSuffix(t)
 		require.NoError(t, d.stmts.CreateBranding(t.Context(), sampleBranding(projectID, brandingID)))
 
-		scope, err := d.stmts.GetResourceScope(t.Context(), brandingID)
+		scope, err := d.stmts.GetResourceScope(t.Context(), domain.ResourceKindBranding, brandingID)
 		require.NoError(t, err)
 		assert.Equal(t, domain.ResourceKindBranding, scope.ResourceKind)
 		assert.Equal(t, projectID, scope.ProjectID)
@@ -238,19 +262,19 @@ func TestFlowDefinitionStatements_CreateDelete_DualWriteResourceScope(t *testing
 		flowID := "flowdef_" + uniqueSuffix(t)
 		require.NoError(t, d.stmts.CreateFlowDefinition(t.Context(), sampleFlowDefinition(projectID, flowID, "Default Login")))
 
-		scope, err := d.stmts.GetResourceScope(t.Context(), flowID)
+		scope, err := d.stmts.GetResourceScope(t.Context(), domain.ResourceKindFlowDefinition, flowID)
 		require.NoError(t, err)
 		assert.Equal(t, domain.ResourceKindFlowDefinition, scope.ResourceKind)
 		assert.Equal(t, projectID, scope.ProjectID)
 
 		otherProjectID := ensureProject(t, d.stmts)
 		require.NoError(t, d.stmts.DeleteFlowDefinitionByID(t.Context(), otherProjectID, flowID))
-		scope, err = d.stmts.GetResourceScope(t.Context(), flowID)
+		scope, err = d.stmts.GetResourceScope(t.Context(), domain.ResourceKindFlowDefinition, flowID)
 		require.NoError(t, err)
 		assert.Equal(t, projectID, scope.ProjectID)
 
 		require.NoError(t, d.stmts.DeleteFlowDefinitionByID(t.Context(), projectID, flowID))
-		_, err = d.stmts.GetResourceScope(t.Context(), flowID)
+		_, err = d.stmts.GetResourceScope(t.Context(), domain.ResourceKindFlowDefinition, flowID)
 		assert.ErrorIs(t, err, new(database.NoRowFoundError))
 	})
 }
@@ -263,7 +287,7 @@ func TestSessionStatements_CreateDelete_DualWriteResourceScope(t *testing.T) {
 		require.NoError(t, d.stmts.CreateSession(t.Context(), session))
 		require.NotEmpty(t, session.ID)
 
-		scope, err := d.stmts.GetResourceScope(t.Context(), session.ID)
+		scope, err := d.stmts.GetResourceScope(t.Context(), domain.ResourceKindSession, session.ID)
 		require.NoError(t, err)
 		assert.Equal(t, domain.ResourceKindSession, scope.ResourceKind)
 		assert.Equal(t, projectID, scope.ProjectID)
@@ -271,12 +295,12 @@ func TestSessionStatements_CreateDelete_DualWriteResourceScope(t *testing.T) {
 		otherProjectID := ensureProject(t, d.stmts)
 		err = d.stmts.DeleteSessionByID(t.Context(), otherProjectID, session.ID)
 		assert.ErrorIs(t, err, domain.ErrSessionNotFound())
-		scope, err = d.stmts.GetResourceScope(t.Context(), session.ID)
+		scope, err = d.stmts.GetResourceScope(t.Context(), domain.ResourceKindSession, session.ID)
 		require.NoError(t, err)
 		assert.Equal(t, projectID, scope.ProjectID)
 
 		require.NoError(t, d.stmts.DeleteSessionByID(t.Context(), projectID, session.ID))
-		_, err = d.stmts.GetResourceScope(t.Context(), session.ID)
+		_, err = d.stmts.GetResourceScope(t.Context(), domain.ResourceKindSession, session.ID)
 		assert.ErrorIs(t, err, new(database.NoRowFoundError))
 	})
 }

@@ -190,4 +190,15 @@ func scanRefreshGrantWith(row pgx.CollectableRow, extra ...any) (*domain.Refresh
 	return &grant, nil
 }
 
+// deleteRefreshGrantsExpiredBeforeStmt names its rows by ctid, which leaves the
+// planner no join of the whole table with the few rows to delete.
+const deleteRefreshGrantsExpiredBeforeStmt = `DELETE FROM zitadel_nextgen.refresh_grants WHERE ctid = ANY(ARRAY(` +
+	`SELECT ctid FROM zitadel_nextgen.refresh_grants WHERE expires_at < $1 ORDER BY expires_at LIMIT $2))`
+
+// DeleteRefreshGrantsExpiredBefore implements [service.RefreshGrantStatements].
+func (s refreshGrantStatements) DeleteRefreshGrantsExpiredBefore(ctx context.Context, before time.Time, limit uint32) (int64, error) {
+	tag, err := s.client.Exec(ctx, deleteRefreshGrantsExpiredBeforeStmt, before, limit)
+	return tag.RowsAffected(), wrapError(err)
+}
+
 var _ service.RefreshGrantStatements = (*refreshGrantStatements)(nil)
