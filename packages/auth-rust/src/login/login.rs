@@ -584,6 +584,7 @@ impl ZitadelLogin {
     async fn check_id_token(&self, token: &str, nonce: &str) -> Result<ZitadelClaims> {
         let p = &self.parts;
         let jwt = ZitadelJwt::parse(token)?;
+        jwt.accepted(&p.algorithms)?;
         let metadata = p.discovery.metadata().await?;
         let keys = p
             .keys
@@ -609,8 +610,8 @@ impl ZitadelLogin {
             return Err(ZitadelAuthError::token_invalid("nonce"));
         }
         if claims
-            .string("azp")
-            .is_some_and(|azp| azp != p.client_id.as_str())
+            .get("azp")
+            .is_some_and(|azp| azp.as_str() != Some(p.client_id.as_str()))
         {
             return Err(ZitadelAuthError::token_invalid("azp"));
         }

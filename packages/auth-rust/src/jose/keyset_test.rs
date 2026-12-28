@@ -50,6 +50,21 @@ mod fixed_key_set {
     }
 }
 
+#[tokio::test]
+async fn a_key_without_a_key_id_is_tried_for_a_token_with_one() {
+    let set = ZitadelKeySet::fixed(vec![ec_signer().public_key().clone()]);
+    set.key(Some("a"), "ES256").await.unwrap();
+}
+
+#[tokio::test]
+async fn a_set_without_keys_is_unavailable() {
+    let transport = ZitadelScriptedTransport::default();
+    transport.answer(200, &json!({"keys": []}));
+    let set = ZitadelKeySet::remote(url(), services(transport, ZitadelFixedClock::at(1000)));
+    let found = set.key(Some("k"), "ES256").await;
+    assert_eq!(code(found), Some("server_unavailable"));
+}
+
 /// A remote set of the key `k1`, with the answers for two requests.
 fn caching() -> (ZitadelScriptedTransport, ZitadelFixedClock, ZitadelKeySet) {
     let transport = ZitadelScriptedTransport::default();

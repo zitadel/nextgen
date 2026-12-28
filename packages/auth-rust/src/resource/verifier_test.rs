@@ -239,6 +239,19 @@ mod jwt_vectors {
     }
 
     #[test]
+    fn a_type_that_is_a_number_is_refused() {
+        let token =
+            ZitadelJwt::parse(&keys::jws("ec", r#"{"alg":"ES256","typ":5}"#, "{}")).unwrap();
+        assert!(!access_type(&token, None));
+    }
+
+    #[test]
+    fn a_token_id_that_is_a_number_is_refused() {
+        let token = jwt("JWT", r#"{"jti":5}"#);
+        assert!(!access_type(&token, None));
+    }
+
+    #[test]
     fn declared_type() {
         let token = jwt("at+jwt", "{}");
         assert!(access_type(&token, None));

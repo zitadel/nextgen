@@ -115,6 +115,7 @@ impl ZitadelLocalVerifier {
         if !access_type(&jwt, want.token_type.as_deref()) {
             return Err(ZitadelAuthError::token_invalid("typ"));
         }
+        jwt.accepted(&self.algorithms)?;
         let keys = self
             .keys
             .get_or_try_init(|| async {
@@ -145,7 +146,11 @@ impl ZitadelLocalVerifier {
 /// True when the header and claims are those of an access token. ZITADEL v4 writes the type
 /// `JWT`, so an ID or logout token is told apart by its claims.
 pub(super) fn access_type(token: &ZitadelJwt, want: Option<&str>) -> bool {
-    let typ = token.header("typ").unwrap_or_default();
+    let typ = match token.header_value("typ") {
+        None | Some(Value::Null) => "",
+        Some(Value::String(typ)) => typ,
+        Some(_) => return false,
+    };
     if let Some(want) = want {
         return same_type(typ, want);
     }
@@ -159,7 +164,7 @@ pub(super) fn access_type(token: &ZitadelJwt, want: Option<&str>) -> bool {
     ["nonce", "at_hash", "sid", "azp", "events"]
         .iter()
         .all(|c| claims.get(c).is_none())
-        && claims.get("jti").is_some()
+        && claims.get("jti").is_some_and(Value::is_string)
 }
 
 /// Asks the server about each token (RFC 7662). For opaque tokens.

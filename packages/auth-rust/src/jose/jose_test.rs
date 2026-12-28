@@ -90,22 +90,82 @@ mod sign_and_verify_every_algorithm {
         signs_and_verifies(ed25519_signer(), "EdDSA").await;
     }
 
-    #[tokio::test]
-    async fn es384_with_a_sec1_key() {
+    #[test]
+    fn a_sec1_p384_key_is_refused() {
         // SEQUENCE { version 1, the key, [0] the ID of the curve }
         let mut der = vec![0x30, 0x3e, 2, 1, 1, 4, 0x30];
         let key = p384::SecretKey::from_pkcs8_pem(&keys::pem("p384")).unwrap();
         der.extend(key.to_bytes());
         der.extend([0xa0, 7, 6, 5, 0x2b, 0x81, 4, 0, 0x22]);
-        let signer = ZitadelPemSigner::from_pem(&pem("EC PRIVATE KEY", &der)).unwrap();
-        signs_and_verifies(signer, "ES384").await;
+        let got = ZitadelPemSigner::from_pem(&pem("EC PRIVATE KEY", &der));
+        assert_eq!(code(got), Some("config_invalid"));
     }
 
-    #[tokio::test]
-    async fn es256_with_a_sec1_key() {
-        let signer = ZitadelPemSigner::from_pem(&sec1_pem("ec")).unwrap();
-        signs_and_verifies(signer, "ES256").await;
+    #[test]
+    fn a_sec1_p256_key_is_refused() {
+        let got = ZitadelPemSigner::from_pem(&sec1_pem("ec"));
+        assert_eq!(code(got), Some("config_invalid"));
     }
+}
+
+/// An own algorithm that accepts every signature.
+struct Trusts(&'static str);
+
+impl ZitadelAlgorithm for Trusts {
+    fn name(&self) -> &'static str {
+        self.0
+    }
+
+    fn verify(&self, _: &ZitadelPublicKey, _: &[u8], _: &[u8]) -> Result<()> {
+        Ok(())
+    }
+}
+
+fn blocks_the_own_algorithm(name: &'static str) {
+    let jwt = ZitadelJwt::parse(&token(&format!(r#"{{"alg":"{name}"}}"#), "{}")).unwrap();
+    let algorithms: [Arc<dyn ZitadelAlgorithm>; 1] = [Arc::new(Trusts(name))];
+    let got = jwt.verify(ec_signer().public_key(), &algorithms);
+    assert_eq!(code(got), Some("token_invalid"));
+}
+
+mod own_algorithms_named_none_or_hmac_are_blocked {
+    use super::*;
+
+    #[test]
+    fn none() {
+        blocks_the_own_algorithm("none");
+    }
+
+    #[test]
+    fn none_in_capitals() {
+        blocks_the_own_algorithm("None");
+    }
+
+    #[test]
+    fn hs256() {
+        blocks_the_own_algorithm("HS256");
+    }
+}
+
+#[test]
+fn an_rsa_key_of_2047_bits_is_refused() {
+    use rsa::pkcs8::EncodePrivateKey as _;
+    let mut rng = getrandom::rand_core::UnwrapErr(getrandom::SysRng);
+    let key = rsa::PrivateKey::new(&mut rng, 2047).unwrap();
+    let pem = key.to_pkcs8_pem(rsa::pkcs8::LineEnding::LF).unwrap();
+    assert_eq!(
+        code(ZitadelPemSigner::from_pem(&pem)),
+        Some("config_invalid")
+    );
+    assert_eq!(
+        code(ZitadelPemDecrypter::from_pem(&pem)),
+        Some("config_invalid")
+    );
+    let jwk = json!({"kty": "RSA", "e": encode(&key.e_bytes()), "n": encode(&key.n_bytes())});
+    assert_eq!(
+        code(ZitadelPublicKey::from_jwk(&jwk)),
+        Some("config_invalid")
+    );
 }
 
 mod verify_refuses_none_and_critical {
@@ -252,6 +312,41 @@ mod check_time {
     }
 }
 
+mod check_time_reads_numbers_as_node_does {
+    use super::*;
+
+    #[test]
+    fn an_integer_past_the_limit_is_refused() {
+        checked(
+            json!({"exp": 10_000_000_000_000_000_u64}),
+            Some("token_invalid"),
+        );
+    }
+
+    #[test]
+    fn a_negative_not_before_is_accepted() {
+        checked(json!({"exp": 1100, "nbf": -1, "iat": -1}), None);
+    }
+
+    #[test]
+    fn a_negative_expiry_is_expired() {
+        checked(json!({"exp": -1}), Some("token_expired"));
+    }
+
+    #[test]
+    fn a_fraction_of_a_second_is_kept() {
+        checked(json!({"exp": 1100, "nbf": 1060.5}), Some("token_invalid"));
+    }
+
+    #[test]
+    fn an_expired_token_for_another_audience_is_expired() {
+        let claims: ZitadelClaims =
+            serde_json::from_value(json!({"iss": "a", "aud": "b", "exp": 1})).unwrap();
+        let got = claims.check("x", &["y"], 1000, 60);
+        assert_eq!(code(got), Some("token_expired"));
+    }
+}
+
 mod claims {
     use super::*;
 
@@ -371,11 +466,10 @@ mod pem_decrypter {
         assert_eq!(opened.unwrap(), b"body");
     }
 
-    #[tokio::test]
-    async fn opens_with_a_sec1_key() {
-        let decrypter = ZitadelPemDecrypter::from_pem(&sec1_pem("ec")).unwrap();
-        let opened = decrypter.decrypt(encrypted(b"body").as_bytes()).await;
-        assert_eq!(opened.unwrap(), b"body");
+    #[test]
+    fn a_sec1_key_is_refused() {
+        let got = ZitadelPemDecrypter::from_pem(&sec1_pem("ec"));
+        assert_eq!(code(got), Some("config_invalid"));
     }
 
     #[tokio::test]

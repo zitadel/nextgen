@@ -138,13 +138,14 @@ impl ZitadelKeySet {
                 (Some(shared), Some(own)) if own.fetched < shared.fetched => Some(shared),
                 (shared, own) => own.or(shared),
             };
-            let found = stored
-                .as_ref()
-                .map(|stored| find(&parse_keys(&stored.keys), key_id, algorithm));
+            let found = stored.as_ref().map(|stored| {
+                let keys = parse_keys(&stored.keys);
+                (known(&keys, key_id), find_remote(&keys, key_id, algorithm))
+            });
             let fresh = stored
                 .as_ref()
                 .is_some_and(|s| now.saturating_sub(s.fetched) < Self::REFRESH_AFTER);
-            if let Some(Ok(key)) = &found
+            if let Some((true, Ok(key))) = &found
                 && (fresh || state.running.is_some())
             {
                 return Ok(key.clone());
@@ -161,14 +162,14 @@ impl ZitadelKeySet {
                 if asked && let Some(found) = found {
                     // The key can be a new one that the failed fetch would have brought.
                     return match (found, &state.failed) {
-                        (Err(_), Some(failed)) => Err(failed.clone()),
-                        (found, _) => found,
+                        ((false, _), Some(failed)) => Err(failed.clone()),
+                        ((_, found), _) => found,
                     };
                 }
                 let reason = match &found {
                     None => "start",
-                    Some(Err(_)) => "unknown_key",
-                    Some(Ok(_)) => "refresh",
+                    Some((false, _)) => "unknown_key",
+                    Some(_) => "refresh",
                 };
                 let (sender, receiver) = watch::channel(None);
                 state.tried = Some(now);
@@ -193,10 +194,10 @@ impl ZitadelKeySet {
             .and_then(|outcome| outcome.clone())
             .unwrap_or_else(|| Err(ZitadelAuthError::unavailable()));
         match fetched {
-            Ok(keys) => find(&parse_keys(&keys), key_id, algorithm),
+            Ok(keys) => find_remote(&parse_keys(&keys), key_id, algorithm),
             // Old keys keep working while the server is unreachable.
             Err(error) => match (stored, found) {
-                (Some(_), Some(Ok(key))) => Ok(key),
+                (Some(_), Some((true, found))) => found.or(Err(error)),
                 _ => Err(error),
             },
         }
@@ -264,7 +265,7 @@ fn find(
         .iter()
         .filter(|key| {
             key.allows(algorithm)
-                && key_id.is_none_or(|kid| key.key_id().map(ZitadelKeyId::as_str) == Some(kid))
+                && key_id.is_none_or(|kid| key.key_id().is_none_or(|own| own.as_str() == kid))
         })
         .cloned()
         .collect();
@@ -272,6 +273,26 @@ fn find(
         return Err(ZitadelAuthError::token_invalid("unknown key"));
     }
     Ok(matching)
+}
+
+/// The keys of a server. A set without a usable key is an outage.
+fn find_remote(
+    keys: &[ZitadelPublicKey],
+    key_id: Option<&str>,
+    algorithm: &str,
+) -> Result<Vec<ZitadelPublicKey>> {
+    if keys.is_empty() {
+        return Err(ZitadelAuthError::unavailable());
+    }
+    find(keys, key_id, algorithm)
+}
+
+/// False for a key ID that no key names, which the server is then asked for.
+fn known(keys: &[ZitadelPublicKey], key_id: Option<&str>) -> bool {
+    key_id.is_none_or(|kid| {
+        keys.iter()
+            .any(|key| key.key_id().map(ZitadelKeyId::as_str) == Some(kid))
+    })
 }
 
 async fn fetch_keys(url: &Url, services: &ZitadelServices) -> Result<Vec<Value>> {

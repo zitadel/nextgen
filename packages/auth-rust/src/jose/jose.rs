@@ -97,7 +97,7 @@ fn member<'a>(jwk: &'a Value, name: &str) -> Result<&'a str> {
 
 /// True for an RSA key of at least 2048 bits (RFC 8725).
 fn strong(key: &rsa::PrivateKey) -> bool {
-    key.size() >= 256
+    key.n().bit_width() >= 2048
 }
 
 fn bad_key() -> ZitadelAuthError {
@@ -133,7 +133,7 @@ impl ZitadelPublicKey {
                 }
                 let e = rsa::BoxedUint::from_be_slice_vartime(&exponent);
                 let key = rsa::PublicKey::new(n, e).map_err(|_| bad_key())?;
-                if key.size() < 256 {
+                if key.n().bit_width() < 2048 {
                     return Err(bad_key());
                 }
                 Material::Rsa(key)
@@ -352,17 +352,13 @@ impl std::fmt::Debug for ZitadelPemSigner {
 }
 
 impl ZitadelPemSigner {
-    /// Reads a PKCS#8 key (RSA, P-256, P-384, Ed25519), a PKCS#1 RSA key or a SEC 1
-    /// key (P-256, P-384).
+    /// Reads a PKCS#8 key (RSA, P-256, P-384, Ed25519) or a PKCS#1 RSA key. A SEC 1
+    /// key is refused.
     pub fn from_pem(pem: &str) -> Result<Self> {
         let private = if let Ok(key) = p256::ecdsa::SigningKey::from_pkcs8_pem(pem) {
             Private::P256(key)
         } else if let Ok(key) = p384::ecdsa::SigningKey::from_pkcs8_pem(pem) {
             Private::P384(key)
-        } else if let Ok(key) = p256::SecretKey::from_sec1_pem(pem) {
-            Private::P256(key.into())
-        } else if let Ok(key) = p384::SecretKey::from_sec1_pem(pem) {
-            Private::P384(key.into())
         } else if let Ok(key) = ed25519_dalek::SigningKey::from_pkcs8_pem(pem) {
             Private::Ed25519(Box::new(key))
         } else {
@@ -540,11 +536,16 @@ impl ZitadelClaims {
     /// One claim that is a time or a count.
     pub fn number(&self, name: &str) -> Option<u64> {
         let value = self.get(name)?;
-        value.as_u64().or_else(|| {
-            let float = value.as_f64().filter(|f| *f >= 0.0 && *f < 1e15)?;
-            #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-            Some(float as u64)
-        })
+        let float = value.as_f64().filter(|f| *f >= 0.0 && *f < 1e15)?;
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        value.as_u64().or(Some(float as u64))
+    }
+
+    /// A time in seconds, with its fraction.
+    fn time(&self, name: &str) -> Option<f64> {
+        self.get(name)
+            .and_then(Value::as_f64)
+            .filter(|time| time.abs() < 1e15)
     }
 
     /// A claim that is one string or a list of strings.
@@ -561,7 +562,7 @@ impl ZitadelClaims {
         &self.0
     }
 
-    /// Checks `iss`, `aud`, `exp` and `nbf`. `exp` must be present.
+    /// Checks `exp`, `nbf`, `iat`, `iss` and `aud`. `exp` must be present.
     pub(crate) fn check(
         &self,
         issuer: &str,
@@ -569,6 +570,7 @@ impl ZitadelClaims {
         now: u64,
         leeway: u64,
     ) -> Result<()> {
+        self.check_time(now, leeway)?;
         if self.string("iss") != Some(issuer) {
             return Err(ZitadelAuthError::token_invalid("issuer"));
         }
@@ -579,22 +581,30 @@ impl ZitadelClaims {
         {
             return Err(ZitadelAuthError::token_invalid("audience"));
         }
-        self.check_time(now, leeway)
+        Ok(())
     }
 
     pub(crate) fn check_time(&self, now: u64, leeway: u64) -> Result<()> {
-        let exp = self
-            .number("exp")
-            .ok_or_else(|| ZitadelAuthError::token_invalid("exp"))?;
-        if now >= exp.saturating_add(leeway) {
-            return Err(ZitadelAuthError::TokenExpired);
+        if self.get("exp").is_none() {
+            return Err(ZitadelAuthError::token_invalid("exp"));
+        }
+        self.check_present_time(now, leeway)
+    }
+
+    /// Checks the times that the token has, so `exp` can be missing.
+    pub(crate) fn check_present_time(&self, now: u64, leeway: u64) -> Result<()> {
+        #[allow(clippy::cast_precision_loss)]
+        let (now, leeway) = (now as f64, leeway as f64);
+        if self.get("exp").is_some() {
+            let exp = self
+                .time("exp")
+                .ok_or_else(|| ZitadelAuthError::token_invalid("exp"))?;
+            if now >= exp + leeway {
+                return Err(ZitadelAuthError::TokenExpired);
+            }
         }
         for name in ["nbf", "iat"] {
-            if self.get(name).is_some()
-                && self
-                    .number(name)
-                    .is_none_or(|time| time > now.saturating_add(leeway))
-            {
+            if self.get(name).is_some() && self.time(name).is_none_or(|time| now < time - leeway) {
                 return Err(ZitadelAuthError::token_invalid(name));
             }
         }
@@ -657,13 +667,24 @@ impl ZitadelJwt {
         key: &ZitadelPublicKey,
         algorithms: &[Arc<dyn ZitadelAlgorithm>],
     ) -> Result<&ZitadelClaims> {
-        let name = self.header("alg");
+        self.accepted(algorithms)?
+            .verify(key, self.signed.as_bytes(), &self.signature)?;
+        Ok(&self.claims)
+    }
+
+    /// The accepted algorithm that the header names. `none` and HMAC names are never
+    /// accepted, also from an own algorithm.
+    pub(crate) fn accepted<'a>(
+        &self,
+        algorithms: &'a [Arc<dyn ZitadelAlgorithm>],
+    ) -> Result<&'a Arc<dyn ZitadelAlgorithm>> {
+        let name = self.header("alg").filter(|name| {
+            !name.eq_ignore_ascii_case("none") && !name.to_ascii_uppercase().starts_with("HS")
+        });
         algorithms
             .iter()
             .find(|a| Some(a.name()) == name)
-            .ok_or_else(|| ZitadelAuthError::token_invalid("algorithm"))?
-            .verify(key, self.signed.as_bytes(), &self.signature)?;
-        Ok(&self.claims)
+            .ok_or_else(|| ZitadelAuthError::token_invalid("algorithm"))
     }
 
     /// Checks the signature with the keys that the header can mean.
@@ -724,10 +745,7 @@ impl ZitadelPemDecrypter {
     pub fn from_pem(pem: &str) -> Result<Self> {
         use p256::pkcs8::DecodePrivateKey;
         use rsa::pkcs1::DecodeRsaPrivateKey;
-        let ec = p256::SecretKey::from_pkcs8_pem(pem)
-            .ok()
-            .or_else(|| p256::SecretKey::from_sec1_pem(pem).ok());
-        let key = if let Some(key) = ec {
+        let key = if let Ok(key) = p256::SecretKey::from_pkcs8_pem(pem) {
             DecryptionKey::Ec(Box::new(key))
         } else {
             let key = rsa::PrivateKey::from_pkcs8_pem(pem)
@@ -744,9 +762,11 @@ impl ZitadelPemDecrypter {
         let refused = || ZitadelAuthError::token_invalid("jwe");
         let algorithm = header.get("alg").and_then(Value::as_str);
         match (&self.key, algorithm) {
-            (DecryptionKey::Rsa(key), Some("RSA-OAEP-256")) => key
-                .decrypt(rsa::Oaep::<Sha256>::new(), wrapped)
-                .map_err(|_| refused()),
+            (DecryptionKey::Rsa(key), Some("RSA-OAEP-256")) => {
+                let mut rng = getrandom::rand_core::UnwrapErr(getrandom::SysRng);
+                key.decrypt_blinded(&mut rng, rsa::Oaep::<Sha256>::new(), wrapped)
+                    .map_err(|_| refused())
+            }
             (DecryptionKey::Ec(key), Some("ECDH-ES+A256KW")) => {
                 let epk = header
                     .get("epk")
