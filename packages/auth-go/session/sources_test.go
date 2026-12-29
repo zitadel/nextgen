@@ -747,3 +747,50 @@ func jsonValue(t *testing.T, v any) any {
 	}
 	return out
 }
+
+func TestCookieHasNoPrefixOverHTTP(t *testing.T) {
+	t.Parallel()
+	w := newWorld()
+	c, err := session.NewCookie(sealer(t), lifetime, w.clock, session.Insecure())
+	if err != nil {
+		t.Fatal(err)
+	}
+	cookies, err := c.Save(t.Context(), login(w))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cookies[0].Name != "zitadel-session" || cookies[0].Secure {
+		t.Fatal(cookies[0])
+	}
+}
+
+func TestStoredSessionEndDeletesTheRecord(t *testing.T) {
+	t.Parallel()
+	w := newWorld()
+	store := session.NewMemoryStore()
+	c, err := session.NewStored(store, sealer(t), lifetime, w.clock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := login(w)
+	if _, err := c.Save(t.Context(), s); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.End(t.Context(), s); err != nil {
+		t.Fatal(err)
+	}
+	if _, found, _ := store.Read(t.Context(), s.ID); found {
+		t.Fatal("the record of an ended session is still there")
+	}
+}
+
+func TestStoredSessionOffersItsIndex(t *testing.T) {
+	t.Parallel()
+	c, err := session.NewStored(session.NewMemoryStore(), sealer(t), lifetime, newWorld().clock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Index() == nil {
+		t.Fatal("no index")
+	}
+}
