@@ -13,7 +13,7 @@ use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
 use Zitadel\Auth\Failure\ZitadelProblem;
 use Zitadel\Auth\Identifier\ZitadelIssuer;
 use Zitadel\Auth\Login\ZitadelReturnTo;
-use Zitadel\Auth\Port\ZitadelHttp;
+use Zitadel\Auth\Port\ZitadelHttpClient;
 use Zitadel\Auth\Session\ZitadelCookie;
 use Zitadel\Auth\Session\ZitadelHostedSession;
 
@@ -41,7 +41,7 @@ final readonly class ZitadelHostedProxy implements RequestHandlerInterface
         private ZitadelHostedSession $hosted,
         private ZitadelIssuer $server,
         private ?\Uri\Rfc3986\Uri $app,
-        private ZitadelHttp $http,
+        private ZitadelHttpClient $http,
         private string $loginPath = ZitadelAuthConfig::DEFAULT_LOGIN_PATH,
         private ?\Closure $clientAddress = null,
     ) {

@@ -16,7 +16,7 @@ use Zitadel\Auth\Internal\Caller;
 use Zitadel\Auth\Internal\SecureCookies;
 use Zitadel\Auth\Internal\Telemetry;
 use Zitadel\Auth\Login\ZitadelRedirect;
-use Zitadel\Auth\Port\ZitadelHttp;
+use Zitadel\Auth\Port\ZitadelHttpClient;
 use Zitadel\Auth\Session\ZitadelCookie;
 use Zitadel\Auth\Session\ZitadelUserSession;
 use Zitadel\Auth\Telemetry\ZitadelAttributes;
@@ -29,7 +29,7 @@ use Zitadel\Auth\Telemetry\ZitadelAttributes;
  */
 final readonly class ZitadelGuardMiddleware implements MiddlewareInterface
 {
-    public function __construct(private ZitadelGuardInterface $guard, private ZitadelHttp $http) {}
+    public function __construct(private ZitadelGuardInterface $guard, private ZitadelHttpClient $http) {}
 
     #[\Override]
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface

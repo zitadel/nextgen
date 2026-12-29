@@ -282,7 +282,7 @@ use Zitadel\Auth\Client\ZitadelClientInfo;
 use Zitadel\Auth\Client\ZitadelFixedRegistration;
 use Zitadel\Auth\Client\ZitadelMcpClient;
 use Zitadel\Auth\Client\ZitadelTokenStoreInterface;
-use Zitadel\Auth\Port\ZitadelHttp;
+use Zitadel\Auth\Port\ZitadelHttpClient;
 use Zitadel\Auth\ZitadelAuth;
 
 function document(): ZitadelClientDocument
@@ -293,7 +293,7 @@ function document(): ZitadelClientDocument
     );
 }
 
-function serveDocument(ZitadelHttp $http, ServerRequestInterface $request): ResponseInterface
+function serveDocument(ZitadelHttpClient $http, ServerRequestInterface $request): ResponseInterface
 {
     return new ZitadelClientDocumentHandler(document(), $http)->handle($request);
 }

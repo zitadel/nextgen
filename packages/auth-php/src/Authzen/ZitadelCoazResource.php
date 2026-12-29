@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Zitadel\Auth\Policy;
+namespace Zitadel\Auth\Authzen;
 
 /**
  * The resource of a question. A value that starts with `$` is an expression.

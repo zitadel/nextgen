@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Zitadel\Auth\Policy;
 
+use Zitadel\Auth\Authzen\ZitadelCoazEvaluation;
 use Zitadel\Auth\Dialect\ZitadelPrincipalKind;
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
 use Zitadel\Auth\Internal\Json;

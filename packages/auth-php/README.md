@@ -36,7 +36,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Zitadel\Auth\Config\ZitadelAuthConfig;
 use Zitadel\Auth\Port\ZitadelCacheInterface;
-use Zitadel\Auth\Port\ZitadelHttp;
+use Zitadel\Auth\Port\ZitadelHttpClient;
 use Zitadel\Auth\ZitadelAuth;
 
 function setup(ZitadelCacheInterface $cache): ZitadelAuth
@@ -45,7 +45,7 @@ function setup(ZitadelCacheInterface $cache): ZitadelAuth
 
     return new ZitadelAuth(
         ZitadelAuthConfig::fromEnv(getenv()),
-        ZitadelHttp::from($client, new Psr17Factory()),
+        ZitadelHttpClient::from($client, new Psr17Factory()),
         $cache,
     );
 }
@@ -248,7 +248,7 @@ function mayRefund(ZitadelAuth $auth, ZitadelPrincipal $principal): bool
 
 ## Configuration
 
-`new ZitadelAuth($config, $http, $cache, $options)` takes four arguments. `ZitadelHttp::from($client, $factory)` wraps your PSR-18 client and PSR-17 factory. The client must not follow redirects and must have a time limit. `ZitadelMemoryCache` works in one process only, so under PHP-FPM give `ZitadelRedisCache`, `ZitadelPdoCache` or your own `ZitadelCacheInterface`.
+`new ZitadelAuth($config, $http, $cache, $options)` takes four arguments. `ZitadelHttpClient::from($client, $factory)` wraps your PSR-18 client and PSR-17 factory. The client must not follow redirects and must have a time limit. `ZitadelMemoryCache` works in one process only, so under PHP-FPM give `ZitadelRedisCache`, `ZitadelPdoCache` or your own `ZitadelCacheInterface`.
 
 `ZitadelAuthConfig` holds the settings. `ZitadelAuthConfig::fromEnv(getenv(), $scopes, $defaultReturnTo, $leeway)` reads the variables. PHP does not read `.env` itself.
 
@@ -305,7 +305,7 @@ function mayRefund(ZitadelAuth $auth, ZitadelPrincipal $principal): bool
 use Nyholm\Psr7\Factory\Psr17Factory;
 use Psr\Http\Message\ServerRequestInterface;
 use Zitadel\Auth\Identifier\ZitadelRole;
-use Zitadel\Auth\Port\ZitadelHttp;
+use Zitadel\Auth\Port\ZitadelHttpClient;
 use Zitadel\Auth\Port\ZitadelMemoryCache;
 use Zitadel\Auth\Testkit\ZitadelFakeIssuer;
 use Zitadel\Auth\ZitadelAuth;
@@ -314,7 +314,7 @@ function fakeAuth(ZitadelFakeIssuer $issuer): ZitadelAuth
 {
     return new ZitadelAuth(
         $issuer->config(),
-        ZitadelHttp::from($issuer->httpClient(), new Psr17Factory()),
+        ZitadelHttpClient::from($issuer->httpClient(), new Psr17Factory()),
         new ZitadelMemoryCache(),
     );
 }

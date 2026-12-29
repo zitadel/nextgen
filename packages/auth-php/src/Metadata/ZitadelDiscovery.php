@@ -16,7 +16,7 @@ use Zitadel\Auth\Internal\SystemClock;
 use Zitadel\Auth\Internal\Telemetry;
 use Zitadel\Auth\Internal\Transport;
 use Zitadel\Auth\Port\ZitadelCacheInterface;
-use Zitadel\Auth\Port\ZitadelHttp;
+use Zitadel\Auth\Port\ZitadelHttpClient;
 use Zitadel\Auth\Telemetry\ZitadelAttributes;
 
 /**
@@ -43,7 +43,7 @@ final readonly class ZitadelDiscovery
      */
     public function __construct(
         private ZitadelIssuer $issuer,
-        private ZitadelHttp $http,
+        private ZitadelHttpClient $http,
         ZitadelCacheInterface $cache,
         ?array $trustedHosts = null,
         private ?ZitadelServerMetadata $fixed = null,

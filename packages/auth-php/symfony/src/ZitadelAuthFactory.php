@@ -27,7 +27,7 @@ use Zitadel\Auth\Login\ZitadelLoginHookInterface;
 use Zitadel\Auth\Permission\ZitadelDeciderInterface;
 use Zitadel\Auth\Port\ZitadelCacheInterface;
 use Zitadel\Auth\Port\ZitadelFileLocker;
-use Zitadel\Auth\Port\ZitadelHttp;
+use Zitadel\Auth\Port\ZitadelHttpClient;
 use Zitadel\Auth\Port\ZitadelLockerInterface;
 use Zitadel\Auth\Proof\ZitadelProofCheckerInterface;
 use Zitadel\Auth\Resource\ZitadelProtectedResource;
@@ -165,7 +165,7 @@ final class ZitadelAuthFactory
             dpop: $base->dpop,
         );
 
-        return new ZitadelAuth($config, ZitadelHttp::from($client, $factory), $cache, $merged);
+        return new ZitadelAuth($config, ZitadelHttpClient::from($client, $factory), $cache, $merged);
     }
 
     /**

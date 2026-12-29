@@ -12,7 +12,7 @@ use Zitadel\Auth\Config\ZitadelLifetime;
 use Zitadel\Auth\Credential\ZitadelSecret;
 use Zitadel\Auth\Identifier\ZitadelClientId;
 use Zitadel\Auth\Identifier\ZitadelIssuer;
-use Zitadel\Auth\Port\ZitadelHttp;
+use Zitadel\Auth\Port\ZitadelHttpClient;
 use Zitadel\Auth\Port\ZitadelMemoryCache;
 use Zitadel\Auth\Session\ZitadelCookie;
 use Zitadel\Auth\Testkit\ZitadelFakeIssuer;
@@ -41,9 +41,9 @@ abstract class AuthTestCase extends TestCase
         $this->cache = new ZitadelMemoryCache(clock: $this->clock);
     }
 
-    protected function http(): ZitadelHttp
+    protected function http(): ZitadelHttpClient
     {
-        return ZitadelHttp::from($this->issuer, $this->factory);
+        return ZitadelHttpClient::from($this->issuer, $this->factory);
     }
 
     protected function otherIssuer(): ZitadelFakeIssuer
@@ -55,7 +55,7 @@ abstract class AuthTestCase extends TestCase
     {
         return new ZitadelAuth(
             $this->config($issuer->issuer),
-            ZitadelHttp::from($issuer, $this->factory),
+            ZitadelHttpClient::from($issuer, $this->factory),
             $this->cache,
             new ZitadelAuthOptions(clock: $this->clock),
         );

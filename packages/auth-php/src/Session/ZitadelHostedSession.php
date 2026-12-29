@@ -22,7 +22,7 @@ use Zitadel\Auth\Internal\Address;
 use Zitadel\Auth\Internal\Json;
 use Zitadel\Auth\Internal\Transport;
 use Zitadel\Auth\Port\ZitadelCacheInterface;
-use Zitadel\Auth\Port\ZitadelHttp;
+use Zitadel\Auth\Port\ZitadelHttpClient;
 use Zitadel\Auth\Port\ZitadelMemoryCache;
 
 /**
@@ -50,7 +50,7 @@ final readonly class ZitadelHostedSession implements ZitadelUserSessionSourceInt
         public ZitadelProjectId $projectId,
         #[\SensitiveParameter]
         public ZitadelSecret $projectSecret,
-        private ZitadelHttp $http,
+        private ZitadelHttpClient $http,
         private ClockInterface $clock,
         private ?ZitadelIssuer $server = null,
         private bool $secure = true,
