@@ -44,21 +44,42 @@ public final class ZitadelStoredSession implements ZitadelUserSessionSource {
 
     @Override
     public ZitadelUserSession load(ZitadelHttpRequest request) {
-        String value = request.cookie(ZitadelCookie.name(ZitadelCookieSession.NAME, secure));
-        String id = value == null ? null : sealer.open("session-id", value);
+        String id = sessionId(request);
         return id == null ? null : read(ZitadelSessionId.of(id));
     }
 
+    /**
+     * The cookie that clears a session which the request carries but which is past its idle or maximum life. Any
+     * other request gets none.
+     */
+    List<String> expired(ZitadelHttpRequest request) {
+        String id = sessionId(request);
+        ZitadelUserSession session = id == null ? null : unended(ZitadelSessionId.of(id));
+        return session != null && ZitadelCookieSession.ended(session, lifetime, clock.now())
+                ? List.of(ZitadelCookie.set(ZitadelCookie.name(ZitadelCookieSession.NAME, secure), "", 0L, secure))
+                : List.of();
+    }
+
     public ZitadelUserSession read(ZitadelSessionId id) {
-        ZitadelUserSessionRecord record = stored(() -> store.read(id));
-        String plain = record == null ? null : sealer.open("session", record.data());
-        ZitadelUserSession session = plain == null ? null : ZitadelUserSession.decode(plain, clock);
-        if (session == null || !session.id().equals(id)
-                || ZitadelCookieSession.ended(session, lifetime, clock.now())) {
+        ZitadelUserSession session = unended(id);
+        if (session == null || ZitadelCookieSession.ended(session, lifetime, clock.now())) {
             return null;
         }
         session.storage.stored = true;
         return session;
+    }
+
+    private String sessionId(ZitadelHttpRequest request) {
+        String value = request.cookie(ZitadelCookie.name(ZitadelCookieSession.NAME, secure));
+        return value == null ? null : sealer.open("session-id", value);
+    }
+
+    /** The session of the record with the ID, whatever its life. */
+    private ZitadelUserSession unended(ZitadelSessionId id) {
+        ZitadelUserSessionRecord record = stored(() -> store.read(id));
+        String plain = record == null ? null : sealer.open("session", record.data());
+        ZitadelUserSession session = plain == null ? null : ZitadelUserSession.decode(plain, clock);
+        return session == null || !session.id().equals(id) ? null : session;
     }
 
     @Override

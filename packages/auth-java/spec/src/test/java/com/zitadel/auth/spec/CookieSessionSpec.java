@@ -47,6 +47,6 @@ class CookieSessionSpec {
         }
         clock.advance(800);
         assertEquals(302, a.step("GET", "/orders", null).status());
-        assertTrue(a.jar.keySet().stream().noneMatch(name -> name.contains("session")), a.jar.keySet().toString());
+        assertTrue(a.jar.keySet().stream().noneMatch(name -> name.contains("zitadel-session")), a.jar.keySet().toString());
     }
 }

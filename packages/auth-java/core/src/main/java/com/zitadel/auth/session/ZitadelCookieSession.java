@@ -41,6 +41,25 @@ public final class ZitadelCookieSession implements ZitadelUserSessionSource {
 
     @Override
     public ZitadelUserSession load(ZitadelHttpRequest request) {
+        ZitadelUserSession session = read(request);
+        if (session == null || ended(session, lifetime, clock.now())) {
+            return null;
+        }
+        session.storage.stored = true;
+        return session;
+    }
+
+    /**
+     * The cookies that clear a session which the request carries but which is past its idle or maximum life. Any
+     * other request gets none.
+     */
+    List<String> expired(ZitadelHttpRequest request) {
+        ZitadelUserSession session = read(request);
+        return session != null && ended(session, lifetime, clock.now()) ? clear() : List.of();
+    }
+
+    /** The session of the cookies of the request, whatever its life. */
+    private ZitadelUserSession read(ZitadelHttpRequest request) {
         Map<String, String> cookies = request.cookies();
         String name = ZitadelCookie.name(NAME, secure);
         StringBuilder value = new StringBuilder(cookies.getOrDefault(name, ""));
@@ -53,11 +72,9 @@ public final class ZitadelCookieSession implements ZitadelUserSessionSource {
         }
         String plain = value.isEmpty() ? null : sealer.open("session", value.toString());
         ZitadelUserSession session = plain == null ? null : ZitadelUserSession.decode(plain, clock);
-        if (session == null || ended(session, lifetime, clock.now())) {
-            return null;
+        if (session != null) {
+            session.storage.chunks = chunks;
         }
-        session.storage.chunks = chunks;
-        session.storage.stored = true;
         return session;
     }
 
@@ -91,6 +108,11 @@ public final class ZitadelCookieSession implements ZitadelUserSessionSource {
 
     @Override
     public List<String> end(ZitadelUserSession session) {
+        return clear();
+    }
+
+    /** The {@code Set-Cookie} values that clear the cookie and every one of its chunks. */
+    private List<String> clear() {
         String name = ZitadelCookie.name(NAME, secure);
         List<String> out = new ArrayList<>();
         out.add(ZitadelCookie.set(name, "", 0L, secure));

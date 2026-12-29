@@ -116,6 +116,18 @@ class SessionTest {
     }
 
     @Test
+    void clearsTheCookieOfAnExpiredSession() {
+        var held = cookies().save(login(clock, "r"));
+        var later = new ZitadelFixedClock(10_000 + 3600);
+        var opened = new ZitadelSessions(new ZitadelCookieSession(sealer(), LIFETIME, later, true), null, later,
+                null, null, 10).open(request(held));
+        assertNull(opened.session());
+        assertEquals(10, opened.cookies().size());
+        assertEquals("__Host-zitadel-session=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax; Secure",
+                opened.cookies().get(0));
+    }
+
+    @Test
     void endsALoginWithoutARefreshTokenWithItsToken() {
         var expired = login(clock, null).toBuilder().tokens(new ZitadelTokenSet(
                 com.zitadel.auth.credential.ZitadelAccessToken.of("access-old"), clock.now(), null, null,

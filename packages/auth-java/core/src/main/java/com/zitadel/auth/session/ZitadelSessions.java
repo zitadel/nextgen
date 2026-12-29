@@ -52,8 +52,12 @@ public final class ZitadelSessions {
             return hosted.probe(request);
         }
         ZitadelUserSession session = source.load(request);
-        if (session == null || (session.tokens().refreshToken() == null && session.tokens().expiresAt() != null
-                && !session.tokens().expiresAt().isAfter(clock.now()))) {
+        if (session == null) {
+            // A session past its idle or maximum life is refused, and its cookie is cleared.
+            return new ZitadelOpenedSession(null, expired(request));
+        }
+        if (session.tokens().refreshToken() == null && session.tokens().expiresAt() != null
+                && !session.tokens().expiresAt().isAfter(clock.now())) {
             return ZitadelOpenedSession.none();
         }
         if (source instanceof ZitadelStoredSession stored && renewable(session)) {
@@ -67,6 +71,17 @@ public final class ZitadelSessions {
 
     public ZitadelUserSession load(ZitadelHttpRequest request) {
         return source.load(request);
+    }
+
+    /** The cookies that clear a refused session, so that the browser drops them. Only the cookie and stored sources have cookies of their own. */
+    private List<String> expired(ZitadelHttpRequest request) {
+        if (source instanceof ZitadelCookieSession cookie) {
+            return cookie.expired(request);
+        }
+        if (source instanceof ZitadelStoredSession stored) {
+            return stored.expired(request);
+        }
+        return List.of();
     }
 
     private ZitadelOpenedSession touch(ZitadelUserSession session, ZitadelUserSession next) {

@@ -224,6 +224,30 @@ class SourcesTest {
     }
 
     @Test
+    void clearsTheCookieOfAnExpiredSession() {
+        var cookies = cookies().save(login(clock, "r"));
+        var later = new ZitadelFixedClock(10_000 + 3600);
+        var cleared = new ZitadelCookieSession(sealer(), LIFETIME, later, true).expired(request(cookies));
+        assertEquals(10, cleared.size());
+        assertEquals("__Host-zitadel-session=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax; Secure", cleared.get(0));
+        assertEquals("__Host-zitadel-session.9=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax; Secure", cleared.get(9));
+    }
+
+    @Test
+    void clearsTheCookieOfAnExpiredStoredSession() {
+        var store = new ZitadelMemoryStore();
+        var cookies = new ZitadelStoredSession(store, sealer(), LIFETIME, clock, true).save(login(clock, "r"));
+        var later = new ZitadelFixedClock(10_000 + 3600);
+        assertEquals(List.of("__Host-zitadel-session=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax; Secure"),
+                new ZitadelStoredSession(store, sealer(), LIFETIME, later, true).expired(request(cookies)));
+    }
+
+    @Test
+    void clearsNothingForACookieThatIsNotASession() {
+        assertEquals(List.of(), cookies().expired(holding("app=1")));
+    }
+
+    @Test
     void storedSession() {
         var store = new ZitadelMemoryStore();
         var source = new ZitadelStoredSession(store, sealer(), LIFETIME, clock, true);
