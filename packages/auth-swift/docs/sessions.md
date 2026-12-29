@@ -14,7 +14,7 @@ let store = ZitadelStoredSession(
 let auth = try ZitadelAuth(config, options: ZitadelAuthOptions(sessionSource: store))
 ```
 
-`ZitadelMemoryStore` holds the sessions of one process. For more processes, write a `ZitadelUserSessionStore` and test it with `zitadelUserSessionStoreContract`.
+`ZitadelMemoryStore` holds the sessions of one process. It keeps at most 100 records per user and 100000 in total, removes expired records on create, and refuses creates over the total limit. For more processes, write a `ZitadelUserSessionStore` and test it with `zitadelUserSessionStoreContract`.
 
 ## Use the session of the web components
 

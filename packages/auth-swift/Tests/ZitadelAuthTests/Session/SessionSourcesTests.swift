@@ -389,6 +389,57 @@ private struct DownStore: ZitadelUserSessionStore {
     @Test func offersTheIndexOfItsStore() {
         #expect(storedSource(ZitadelMemoryStore()).1.index != nil)
     }
+
+    @Test func removesAnExpiredRecordWhenARecordIsCreated() async throws {
+        let store = ZitadelMemoryStore()
+        let expired = ZitadelUserSessionRecord(
+            id: try ZitadelSessionId("expired"), userId: try ZitadelUserId("ada"), data: "sealed",
+            expiresAt: Date(timeIntervalSince1970: 1))
+        let live = ZitadelUserSessionRecord(
+            id: try ZitadelSessionId("live"), userId: try ZitadelUserId("grace"), data: "sealed",
+            expiresAt: Date(timeIntervalSince1970: 4_000_000_000))
+        try await store.create(expired)
+        try await store.create(live)
+        #expect(await store.read(expired.id) == nil)
+        #expect(await store.read(live.id) != nil)
+    }
+
+    @Test func dropsTheOldestRecordOfAUserWhoHoldsOneHundred() async throws {
+        let store = ZitadelMemoryStore()
+        let owner = try ZitadelUserId("ada")
+        let far = Date(timeIntervalSince1970: 4_000_000_000)
+        for index in 0...100 {
+            try await store.create(
+                ZitadelUserSessionRecord(
+                    id: try ZitadelSessionId("session-\(index)"), userId: owner, data: "sealed", expiresAt: far))
+        }
+        #expect(await store.read(try ZitadelSessionId("session-0")) == nil)
+        for index in 1...100 {
+            #expect(await store.read(try ZitadelSessionId("session-\(index)")) != nil)
+        }
+    }
+
+    @Test func refusesACreateOverTheTotalAndRemovesNothingLive() async throws {
+        let store = ZitadelMemoryStore()
+        let far = Date(timeIntervalSince1970: 4_000_000_000)
+        for index in 0..<100_000 {
+            try await store.create(
+                ZitadelUserSessionRecord(
+                    id: try ZitadelSessionId("session-\(index)"), userId: try ZitadelUserId("user-\(index)"),
+                    data: "sealed", expiresAt: far))
+        }
+        let extra = ZitadelUserSessionRecord(
+            id: try ZitadelSessionId("extra"), userId: try ZitadelUserId("extra-user"), data: "sealed",
+            expiresAt: far)
+        #expect(await refusal { try await store.create(extra) } == .storeUnavailable)
+        var missing = 0
+        for index in 0..<100_000 {
+            let id = try ZitadelSessionId("session-\(index)")
+            if await store.read(id) == nil { missing += 1 }
+        }
+        #expect(missing == 0)
+        #expect(await store.read(extra.id) == nil)
+    }
 }
 
 private let own = "__Host-zitadel_session_abc"
