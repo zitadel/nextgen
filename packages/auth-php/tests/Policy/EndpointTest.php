@@ -25,6 +25,8 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Zitadel\Auth\Authzen\ZitadelAuthZenDecider;
+use Zitadel\Auth\Authzen\ZitadelCoazEvaluation;
+use Zitadel\Auth\Authzen\ZitadelCoazResource;
 use Zitadel\Auth\Credential\ZitadelAccessToken;
 use Zitadel\Auth\Credential\ZitadelSealer;
 use Zitadel\Auth\Credential\ZitadelSecret;
@@ -1322,6 +1324,33 @@ final class EndpointTest extends McpTestCase
         foreach (self::bound() as $name => $row) {
             yield 'bound token: ' . self::named($name, $row) => [static fn(self $t) => $t->refusesABoundToken(...$row)];
         }
+        foreach (self::allowed() as $name => $row) {
+            yield 'allowed: ' . self::named($name, $row) => [static fn(self $t) => $t->answersWithTheCase(...$row)];
+        }
+        foreach (self::emptyBodyRefusals() as $name => $row) {
+            yield 'refused by an empty body: ' . self::named($name, $row) => [static fn(self $t) => $t->refusesWithAnEmptyBody(...$row)];
+        }
+        yield 'refuses the body of an empty array' => [static fn(self $t) => $t->refusesTheRawBody('[]', 400)];
+        yield 'refuses another host, and a GET without a token' => [static fn(self $t) => $t->refusesAnotherHostAndAGetWithoutAToken()];
+        yield 'takes a token for the portless form of an address' => [static fn(self $t) => $t->takesATokenForThePortlessForm()];
+        yield 'keeps the address as the audience of an empty list' => [static fn(self $t) => $t->keepsTheAddressAsTheAudienceOfAnEmptyList()];
+    }
+
+    /** @return iterable<string, array{string, array<string, mixed>, array<string, mixed>, int}> */
+    public static function allowed(): iterable
+    {
+        yield 'a role of the caller' => ['roled', [], ['urn:zitadel:iam:user:resourceowner:id' => 't', 'urn:zitadel:iam:org:project:roles' => ['admin' => ['t' => 't']]], 200];
+        yield 'a scope of the caller' => ['scoped', [], ['scope' => 'todos:delete'], 200];
+        yield 'the team of the caller' => ['teamed', ['teamId' => 't'], ['urn:zitadel:iam:user:resourceowner:id' => 't'], 200];
+        yield 'a login with MFA' => ['strong', [], ['amr' => ['mfa']], 200];
+    }
+
+    /** @return iterable<string, array{string, ?array<string, mixed>, int}> */
+    public static function emptyBodyRefusals(): iterable
+    {
+        yield 'without a token' => ['plain', null, 401];
+        yield 'without the scope' => ['scoped', [], 403];
+        yield 'for another audience' => ['plain', ['aud' => 'https://other.test'], 401];
     }
 
     #[DataProvider('discoveryDocumentsAndHostsCases')]
@@ -1382,6 +1411,8 @@ final class EndpointTest extends McpTestCase
         yield 'public entries only when allowed' => [static fn(self $t) => $t->listsAndCallsPublicEntriesWithoutTokenOnlyWhenAllowed()];
         yield 'lists by default' => [static fn(self $t) => $t->listsForCallersWithoutTokenByDefault()];
         yield 'a protected subscription' => [static fn(self $t) => $t->refusesAProtectedSubscription()];
+        yield 'an unknown subscription' => [static fn(self $t) => $t->refusesASubscriptionTo(['nothing://x'])];
+        yield 'a subscription to a protected resource of the endpoint' => [static fn(self $t) => $t->refusesASubscriptionTo(['todo://archive'])];
         foreach (['nope', 'admin', 'roled'] as $tool) {
             yield 'a call without a token: ' . $tool => [static fn(self $t) => $t->asksForALogin($tool)];
         }
@@ -1414,6 +1445,7 @@ final class EndpointTest extends McpTestCase
         }
         foreach (self::MCP['malformedRules'] as $at => $rule) {
             yield 'malformed: ' . json_encode($rule) . ' ' . $at => [static fn(self $t) => $t->neverReadsTheRule($rule)];
+            yield 'answers the broken rule ' . json_encode($rule) . ' with 500' => [static fn(self $t) => $t->answersTheBrokenRuleWith500($rule)];
         }
     }
 
@@ -1472,6 +1504,11 @@ final class EndpointTest extends McpTestCase
         yield 'a method without an entry' => [static fn(self $t) => $t->passesAMethodWithoutAnEntry()];
         yield 'a public ref without a token' => [static fn(self $t) => $t->ignoresAPublicRef()];
         yield 'a plain ref with a token' => [static fn(self $t) => $t->ignoresAPlainRef()];
+        yield 'a ref does not replace the entry of a resource read' => [static fn(self $t) => $t->ignoresARefOnAResourceRead()];
+        yield 'arguments in another letter case: a capital name' => [static fn(self $t) => $t->refusesArgumentsInAnotherLetterCase(['City' => new \stdClass()])];
+        yield 'arguments in another letter case: a nested name' => [static fn(self $t) => $t->refusesArgumentsInAnotherLetterCase(['city' => ['ZIP' => '1']])];
+        yield 'another letter case of a mapped argument' => [static fn(self $t) => $t->refusesAnotherCaseOfAMappedArgument('$params.arguments.account')];
+        yield 'another letter case of a mapped argument with a mark' => [static fn(self $t) => $t->refusesAnotherCaseOfAMappedArgument('$params.arguments.?account')];
     }
 
     public function testARoleRuleNeedsAnActiveTeam(): void
@@ -1508,6 +1545,9 @@ final class EndpointTest extends McpTestCase
     /** @return iterable<string, array{\Closure(self): void}> */
     public static function aResourceAddressMustBeInNormalFormCases(): iterable
     {
+        foreach (['https://files.example/public/../secret', 'https://files.example/public/%2e%2e/secret'] as $uri) {
+            yield 'not written as served, without a question: ' . json_encode($uri, JSON_UNESCAPED_SLASHES) => [static fn(self $t) => $t->refusesANonNormalAddressWithoutAsking($uri)];
+        }
         foreach (['file:///docs/a/b', 'file:///docs/my%20file', 'note://AbC123', 'file:///items/a'] as $uri) {
             yield 'served: ' . json_encode($uri, JSON_UNESCAPED_SLASHES) => [static fn(self $t) => $t->readsAnAddress($uri, 200)];
         }
@@ -1529,13 +1569,22 @@ final class EndpointTest extends McpTestCase
     /** @return iterable<string, array{\Closure(self): void}> */
     public static function aTemplateDoesNotBypassTheRuleOfAResourceCases(): iterable
     {
-        foreach (['todo://a/secret', "todo://a/secret\n", "todo://a\n", 'todo://a/secret?x', 'todo://a/secret/', 'todo://a//secret', 'todo://a/./secret', 'todo://a/b/../secret'] as $uri) {
+        foreach (['todo://a/secret', "todo://a/secret\n", "todo://a\n", "todo://arch\tive", 'todo://a/secret?x', 'todo://a/secret/', 'todo://a//secret', 'todo://a/./secret', 'todo://a/b/../secret'] as $uri) {
             yield 'template refused: ' . json_encode($uri, JSON_UNESCAPED_SLASHES) => [static fn(self $t) => $t->readsBesideATemplate($uri, 403)];
+        }
+        foreach (['note://payroll?x', 'note://payroll#x'] as $uri) {
+            yield 'the rule of the matched template: ' . json_encode($uri, JSON_UNESCAPED_SLASHES) => [static fn(self $t) => $t->refusesATemplateMatchWithAQueryOrFragment($uri)];
+        }
+        foreach (['https://files.example./admin', 'https://user@files.example/admin', 'https://user:pw@files.example/admin', 'https://files.example:443/admin', 'https://u%2Fx@files.example.:443/admin', 'note://files.example./admin', 'note://user@files.example/admin', 'note://user:pw@files.example./admin'] as $uri) {
+            yield 'steps around the rule: ' . json_encode($uri, JSON_UNESCAPED_SLASHES) => [static fn(self $t) => $t->refusesAnAddressThatStepsAroundTheRule($uri)];
+        }
+        foreach (['note://vault', "note://va\nult", 'note://vault?x', 'note://vault/', 'note://vault//', 'note://vault#x', 'note://x/../vault', 'note://vault/.', 'note:////vault', 'note://a//b', 'note://%76ault', 'note://./vault', 'note://../vault', 'note://%2E/vault', 'NOTE://vault'] as $uri) {
+            yield 'does not read the admin resource as ' . json_encode($uri, JSON_UNESCAPED_SLASHES) => [static fn(self $t) => $t->refusesTheAdminVaultAddress($uri)];
         }
         foreach (['todo://a'] as $uri) {
             yield 'template served: ' . json_encode($uri, JSON_UNESCAPED_SLASHES) => [static fn(self $t) => $t->readsBesideATemplate($uri, 200)];
         }
-        foreach (['doc://secret', 'doc://secret?x=1', 'doc://./secret', 'doc://../secret', 'doc://%2E/secret', 'doc://secr%65t', 'doc://public/..', 'doc://public/%2e%2e', 'doc://a\\b', 'doc://a#b', 'DOC://public', 'doc://pub%6Cic', 'doc://a%2Fb', 'doc://a%zz'] as $uri) {
+        foreach (['doc://secret', 'doc://secret?x=1', 'doc://./secret', 'doc://../secret', 'doc://%2E/secret', 'doc://secr%65t', 'doc://public/..', 'doc://public/%2e%2e', 'doc://a\\b', 'doc://a#b', 'DOC://public', 'doc://pub%6Cic', 'doc://a%2Fb', 'doc://a%zz', 'doc://x/a%20b', 'doc://x/%C3%A9', 'doc://x/%c3%a9'] as $uri) {
             yield 'resource refused: ' . json_encode($uri, JSON_UNESCAPED_SLASHES) => [static fn(self $t) => $t->readsBesideAResource($uri, 403)];
         }
         foreach (['doc://public', 'doc://public/page'] as $uri) {
@@ -1556,6 +1605,7 @@ final class EndpointTest extends McpTestCase
             yield 'mapping: ' . self::named($name, $row) => [static fn(self $t) => $t->refusesAMappingWithoutADecider(...$row)];
         }
         yield 'the list omits it' => [static fn(self $t) => $t->omitsAMappedEntryFromTheList()];
+        yield 'mapping: the public mapped tool' => [static fn(self $t) => $t->refusesThePublicMappedTool()];
     }
 
     #[DataProvider('anotherSiteIsRefusedCases')]
@@ -1575,6 +1625,20 @@ final class EndpointTest extends McpTestCase
         yield 'the default port' => [static fn(self $t) => $t->acceptsAListedOriginWithTheDefaultPort()];
         yield 'a browser reads answers and refusals' => [static fn(self $t) => $t->letsABrowserReadTheAnswersAndRefusals()];
         yield 'the preflight of the metadata' => [static fn(self $t) => $t->answersThePreflightOfTheMetadata()];
+        foreach ([
+            'its own origin' => [[], 'https://mcp.example.com'],
+            'its own origin with the port' => [[], 'https://mcp.example.com:443'],
+            'a listed origin' => [['https://app.example'], 'https://app.example'],
+            'a listed origin with the port' => [['https://app.example:443'], 'https://app.example'],
+            'a listed origin without the port' => [['https://app.example'], 'https://app.example:443'],
+            'a listed http origin with the port' => [['http://app.example:80'], 'http://app.example'],
+        ] as $label => [$origins, $origin]) {
+            yield 'takes with origins ' . json_encode($origins) . ' the origin ' . $label => [static fn(self $t) => $t->takesAnOriginWithOrigins($origins, $origin)];
+        }
+        yield 'the parameter headers that the browser asks for, and no others' => [static fn(self $t) => $t->allowsExactlyTheParameterHeaders()];
+        yield 'the preflight of a listed origin, with its exposed headers' => [static fn(self $t) => $t->answersThePreflightOfAListedOriginWithExposeAndVary()];
+        yield 'a browser reads the answer of tools/list' => [static fn(self $t) => $t->letsABrowserReadAnAnswer('tools/list', 200)];
+        yield 'a browser reads the 401 of logging/setLevel' => [static fn(self $t) => $t->letsABrowserReadAnAnswer('logging/setLevel', 401)];
     }
 
     #[DataProvider('theChallengeNamesTheScopesCases')]
@@ -1592,6 +1656,27 @@ final class EndpointTest extends McpTestCase
         yield 'endpoint scopes without a token' => [static fn(self $t) => $t->namesTheScopesOfTheEndpoint(null)];
         yield 'endpoint scopes with a bad token' => [static fn(self $t) => $t->namesTheScopesOfTheEndpoint('x.y.z')];
         yield 'endpoint and entry scopes' => [static fn(self $t) => $t->joinsTheScopesOfEndpointAndEntry()];
+        yield 'the scope and the login that a challenge names' => [static fn(self $t) => $t->namesTheMissingScopeAndTheNeededLogin()];
+        yield 'the scope of the endpoint in a 401 of logging/setLevel' => [static fn(self $t) => $t->namesTheScopesOfTheEndpointIn401('logging/setLevel', [], null)];
+        yield 'the scope of the endpoint in a 401 of a call' => [static fn(self $t) => $t->namesTheScopesOfTheEndpointIn401('tools/call', ['name' => 'plain'], null)];
+        yield 'the scope of the endpoint in a 401 for another audience' => [static fn(self $t) => $t->namesTheScopesOfTheEndpointIn401('tools/call', ['name' => 'plain'], ['aud' => 'https://other.test'])];
+        yield 'the scopes of the rules in a 401 of logging/setLevel' => [static fn(self $t) => $t->namesTheScopesOfTheRulesIn401('logging/setLevel', [], null)];
+        yield 'the scopes of the rules in a 401 of a call' => [static fn(self $t) => $t->namesTheScopesOfTheRulesIn401('tools/call', ['name' => 'plain'], null)];
+        yield 'the scopes of the rules in a 401 for another audience' => [static fn(self $t) => $t->namesTheScopesOfTheRulesIn401('tools/call', ['name' => 'plain'], ['aud' => 'https://other.test'])];
+    }
+
+    #[DataProvider('sessionOfItsUserCases')]
+    public function testASessionOfItsUser(\Closure $case): void
+    {
+        $case($this);
+    }
+
+    /** @return iterable<string, array{\Closure(self): void}> */
+    public static function sessionOfItsUserCases(): iterable
+    {
+        yield 'a GET gives the stream to its user only' => [static fn(self $t) => $t->givesASessionToItsUserOnly('GET', 405)];
+        yield 'a DELETE ends the session of its user only' => [static fn(self $t) => $t->givesASessionToItsUserOnly('DELETE', 200)];
+        yield 'a session opened without a token goes to one client of the user' => [static fn(self $t) => $t->givesASessionOpenedWithoutATokenToOneClient()];
     }
 
     public function testASessionBelongsToOneCaller(): void
@@ -1702,6 +1787,7 @@ final class EndpointTest extends McpTestCase
         self::assertSame(401, $this->exchange($server, $endpoint, null, $call, $session)->getStatusCode());
 
         self::assertStringContainsString('ran', (string) $this->exchange($server, $endpoint, $this->bearer(), $call, $session)->getBody());
+        self::assertSame(404, $this->exchange($server, $endpoint, $this->bearer(['sub' => 'other']), $call, $session)->getStatusCode());
     }
 
     #[DataProvider('sharedNoAnonymousListingVectorsCases')]
@@ -1832,6 +1918,8 @@ final class EndpointTest extends McpTestCase
         yield 'a listed host with another port' => [self::URL, ['api.example.com'], 'api.example.com:8443', 421];
         yield 'another port' => ['https://mcp.example.com:8443/mcp', [], 'mcp.example.com', 421];
         yield 'the port of another scheme' => ['https://mcp.example.com:80/mcp', [], 'mcp.example.com', 421];
+        yield 'an IPv6 loopback address with its port' => ['http://[::1]:80/mcp', [], '[::1]', 401];
+        yield 'an IPv6 loopback address with the default port in the header' => ['http://[::1]/mcp', [], '[::1]:80', 401];
     }
 
     private function listsForCallersWithoutTokenByDefault(): void
@@ -2013,6 +2101,10 @@ final class EndpointTest extends McpTestCase
         yield 'another scheme' => ['POST', 'http://mcp.example.com', 403];
         yield 'opaque' => ['POST', 'null', 403];
         yield 'another preflight' => ['OPTIONS', 'https://evil.test', 403];
+        yield 'another port of its own origin' => ['POST', 'https://mcp.example.com:8443', 403];
+        yield 'its own origin with a user name' => ['POST', 'https://user@mcp.example.com', 403];
+        yield 'its own origin with a path' => ['POST', 'https://mcp.example.com/path', 403];
+        yield 'its own origin with a trailing slash' => ['POST', 'https://mcp.example.com/', 403];
     }
 
     private function answersThePreflightOfAListedOriginItself(): void
@@ -2364,6 +2456,264 @@ final class EndpointTest extends McpTestCase
         self::assertSame($want, $status);
     }
 
+    /** @param array<string, mixed> $claims */
+    private function answersWithTheCase(string $tool, array $arguments, array $claims, int $status): void
+    {
+        $seen = null;
+        $response = $this->endpoint()->process($this->call($tool, $arguments, $claims), $this->handler($seen));
+
+        self::assertSame($status, $response->getStatusCode());
+    }
+
+    /** @param array<string, mixed>|null $claims */
+    private function refusesWithAnEmptyBody(string $tool, ?array $claims, int $status): void
+    {
+        $token = $claims === null ? null : $this->bearer($claims);
+        $response = $this->send($this->endpoint(), $token, 'tools/call', ['name' => $tool]);
+
+        self::assertSame($status, $response->getStatusCode());
+        self::assertSame('', (string) $response->getBody());
+    }
+
+    private function refusesTheRawBody(string $body, int $status): void
+    {
+        $seen = null;
+
+        self::assertSame($status, $this->endpoint()->process($this->message($body), $this->handler($seen))->getStatusCode());
+        self::assertNull($seen);
+    }
+
+    private function refusesAnotherHostAndAGetWithoutAToken(): void
+    {
+        $seen = null;
+        $endpoint = $this->endpoint();
+
+        self::assertSame(421, $endpoint->process($this->message('{"jsonrpc":"2.0","id":1,"method":"ping"}')->withHeader('Host', 'evil.example'), $this->handler($seen))->getStatusCode());
+        self::assertSame(405, $endpoint->process($this->request(method: 'GET')->withHeader('Host', 'mcp.example.com'), $this->handler($seen))->getStatusCode());
+    }
+
+    private function takesATokenForThePortlessForm(): void
+    {
+        $endpoint = new ZitadelMcpEndpoint($this->auth(), $this->catalog(), new ZitadelResourceUrl('https://mcp.example.com:443/mcp'));
+
+        self::assertSame(200, $this->send($endpoint, $this->bearer(), 'ping')->getStatusCode());
+    }
+
+    private function keepsTheAddressAsTheAudienceOfAnEmptyList(): void
+    {
+        $endpoint = new ZitadelMcpEndpoint($this->auth(), $this->catalog(), new ZitadelResourceUrl(self::URL), audiences: []);
+
+        self::assertSame(200, $this->send($endpoint, $this->bearer(), 'ping')->getStatusCode());
+    }
+
+    private function namesTheMissingScopeAndTheNeededLogin(): void
+    {
+        $endpoint = $this->endpoint();
+
+        self::assertStringContainsString('scope="todos:delete"', $this->send($endpoint, $this->bearer(), 'tools/call', ['name' => 'scoped'])->getHeaderLine('WWW-Authenticate'));
+        self::assertStringContainsString('error="insufficient_user_authentication", acr_values="mfa"', $this->send($endpoint, $this->bearer(), 'tools/call', ['name' => 'strong'])->getHeaderLine('WWW-Authenticate'));
+        self::assertSame('', $this->send($endpoint, $this->bearer(), 'tools/call', ['name' => 'roled'])->getHeaderLine('WWW-Authenticate'));
+    }
+
+    /**
+     * @param array<array-key, mixed> $params
+     * @param array<string, mixed>|null $claims
+     */
+    private function namesTheScopesOfTheEndpointIn401(string $method, array $params, ?array $claims): void
+    {
+        $endpoint = new ZitadelMcpEndpoint($this->auth(), $this->catalog(), new ZitadelResourceUrl(self::URL), scopes: [new ZitadelScope('mcp')]);
+        $response = $this->send($endpoint, $claims === null ? null : $this->bearer($claims), $method, $params);
+
+        self::assertSame(401, $response->getStatusCode());
+        self::assertMatchesRegularExpression('/scope="mcp[ "]/', $response->getHeaderLine('WWW-Authenticate'));
+    }
+
+    /**
+     * @param array<array-key, mixed> $params
+     * @param array<string, mixed>|null $claims
+     */
+    private function namesTheScopesOfTheRulesIn401(string $method, array $params, ?array $claims): void
+    {
+        $response = $this->send($this->endpoint(), $claims === null ? null : $this->bearer($claims), $method, $params);
+
+        self::assertSame(401, $response->getStatusCode());
+        self::assertStringContainsString('scope="todos:delete"', $response->getHeaderLine('WWW-Authenticate'));
+    }
+
+    private function givesASessionToItsUserOnly(string $method, int $ownerStatus): void
+    {
+        $registry = $this->catalog();
+        $endpoint = new ZitadelMcpEndpoint($this->auth(), $registry, new ZitadelResourceUrl(self::URL));
+        $server = $this->server($registry);
+        $session = $this->exchange($server, $endpoint, $this->bearer(['sub' => 'alice']), self::initialize())->getHeaderLine('Mcp-Session-Id');
+        self::assertNotSame('', $session);
+        $use = fn(?string $token, string $id = ''): int => $this->exchange($server, $endpoint, $token, null, ['Mcp-Session-Id' => $id === '' ? $session : $id], $method)->getStatusCode();
+
+        self::assertSame($ownerStatus, $use($this->bearer(['sub' => 'alice'])));
+        self::assertSame(404, $use($this->bearer(['sub' => 'bob'])));
+        self::assertSame(404, $use($this->bearer(['sub' => 'alice']), 'e0a2b3c4-0000-4000-8000-000000000000'));
+        self::assertSame(404, $use(null));
+    }
+
+    private function givesASessionOpenedWithoutATokenToOneClient(): void
+    {
+        $registry = $this->catalog();
+        $endpoint = new ZitadelMcpEndpoint($this->auth(), $registry, new ZitadelResourceUrl(self::URL));
+        $server = $this->server($registry);
+        $session = $this->exchange($server, $endpoint, null, self::initialize())->getHeaderLine('Mcp-Session-Id');
+        $status = fn(string $client): int => $this->exchange($server, $endpoint, $this->bearer(['sub' => 'alice', 'client_id' => $client]), self::rpc('tools/list'), ['Mcp-Session-Id' => $session])->getStatusCode();
+
+        self::assertSame(200, $status('first'));
+        self::assertSame(404, $status('second'));
+        self::assertSame(200, $status('first'));
+    }
+
+    /** @param list<string> $uris */
+    private function refusesASubscriptionTo(array $uris): void
+    {
+        self::assertSame(403, $this->send($this->guard(), $this->bearer(), 'subscriptions/listen', ['notifications' => ['resourceSubscriptions' => $uris]])->getStatusCode());
+    }
+
+    private function refusesANonNormalAddressWithoutAsking(string $uri): void
+    {
+        $endpoint = new ZitadelMcpEndpoint($this->auth(), $this->catalog(), new ZitadelResourceUrl(self::URL), decider: $this->decider());
+
+        self::assertSame(403, $this->send($endpoint, $this->bearer(), 'resources/read', ['uri' => $uri])->getStatusCode());
+        self::assertSame(403, $this->send($endpoint, $this->bearer(), 'resources/subscribe', ['uri' => $uri])->getStatusCode());
+        self::assertSame([], $this->asked);
+    }
+
+    private function refusesATemplateMatchWithAQueryOrFragment(string $uri): void
+    {
+        $registry = new Registry();
+        $registry->registerResourceTemplate(new ResourceTemplate('note://{id}', 'payroll', meta: \Zitadel\Auth\Policy\roles('admin')), static fn(): string => '');
+        $endpoint = new ZitadelMcpEndpoint($this->auth(), $registry, new ZitadelResourceUrl(self::URL));
+
+        self::assertSame(401, $this->send($endpoint, null, 'resources/read', ['uri' => $uri])->getStatusCode());
+        self::assertSame(403, $this->send($endpoint, $this->bearer(), 'resources/read', ['uri' => $uri])->getStatusCode());
+    }
+
+    private function refusesAnAddressThatStepsAroundTheRule(string $uri): void
+    {
+        $registry = new Registry();
+        $registry->registerResource(new ResourceDefinition('https://files.example/admin', 'admin', meta: \Zitadel\Auth\Policy\roles('admin')), static fn(): string => '');
+        $registry->registerResource(new ResourceDefinition('note://files.example/admin', 'note', meta: \Zitadel\Auth\Policy\roles('admin')), static fn(): string => '');
+        $endpoint = new ZitadelMcpEndpoint($this->auth(), $registry, new ZitadelResourceUrl(self::URL));
+
+        foreach (['resources/read', 'resources/subscribe'] as $method) {
+            self::assertSame(401, $this->send($endpoint, null, $method, ['uri' => $uri])->getStatusCode());
+            self::assertSame(403, $this->send($endpoint, $this->bearer(), $method, ['uri' => $uri])->getStatusCode());
+        }
+    }
+
+    private function refusesTheAdminVaultAddress(string $uri): void
+    {
+        $registry = new Registry();
+        $registry->registerResource(new ResourceDefinition('note://vault', 'vault', meta: \Zitadel\Auth\Policy\roles('admin')), static fn(): string => '');
+        $registry->registerResourceTemplate(new ResourceTemplate('note://{id}', 'any'), static fn(): string => '');
+        $endpoint = new ZitadelMcpEndpoint($this->auth(), $registry, new ZitadelResourceUrl(self::URL));
+
+        self::assertSame(403, $this->send($endpoint, $this->bearer(), 'resources/read', ['uri' => $uri])->getStatusCode());
+    }
+
+    private function answersTheBrokenRuleWith500(mixed $rule): void
+    {
+        $registry = new Registry();
+        $registry->registerTool($this->tool('malformed', $rule), static fn(): string => '');
+        $endpoint = new ZitadelMcpEndpoint($this->auth(), $registry, new ZitadelResourceUrl(self::URL));
+
+        self::assertSame(500, $this->send($endpoint, $this->bearer(), 'tools/call', ['name' => 'malformed'])->getStatusCode());
+    }
+
+    private function refusesThePublicMappedTool(): void
+    {
+        $mapping = (new ZitadelPolicy(coaz: [new ZitadelCoazEvaluation('secret', new ZitadelCoazResource('doc', 'x'))]))->meta()[ZitadelPolicy::COAZ_KEY];
+        $registry = new Registry();
+        $registry->registerTool($this->tool('pubmapped', new ZitadelPolicy(public: true), $mapping), static fn(): string => '');
+        $endpoint = new ZitadelMcpEndpoint($this->auth(), $registry, new ZitadelResourceUrl(self::URL));
+
+        self::assertSame(500, $this->send($endpoint, $this->bearer(), 'tools/call', ['name' => 'pubmapped'])->getStatusCode());
+    }
+
+    /** @param list<string> $origins */
+    private function takesAnOriginWithOrigins(array $origins, string $origin): void
+    {
+        $seen = null;
+        $request = $this->message('{"jsonrpc":"2.0","id":1,"method":"tools/list"}')->withHeader('Origin', $origin);
+        $response = $this->guard(listing: true, origins: $origins)->process($request, $this->handler($seen));
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame($origin, $response->getHeaderLine('Access-Control-Allow-Origin'));
+    }
+
+    private function allowsExactlyTheParameterHeaders(): void
+    {
+        $seen = null;
+        $request = $this->request(method: 'OPTIONS')->withHeader('Host', 'mcp.example.com')
+            ->withHeader('Origin', 'https://mcp.example.com')->withHeader('Access-Control-Request-Method', 'POST')
+            ->withHeader('Access-Control-Request-Headers', 'content-type, mcp-param-region, x-evil, Mcp-Param-Tenant-Id, mcp-param-, mcp-param-a b');
+
+        self::assertSame(
+            'Authorization, Content-Type, Accept, DPoP, Last-Event-ID, Mcp-Session-Id, Mcp-Protocol-Version, Mcp-Method, Mcp-Name, mcp-param-region, Mcp-Param-Tenant-Id',
+            $this->guard()->process($request, $this->handler($seen))->getHeaderLine('Access-Control-Allow-Headers'),
+        );
+    }
+
+    private function answersThePreflightOfAListedOriginWithExposeAndVary(): void
+    {
+        $seen = null;
+        $endpoint = $this->guard(origins: ['https://app.example.com']);
+        $listed = $endpoint->process($this->request(method: 'OPTIONS')->withHeader('Host', 'mcp.example.com')
+            ->withHeader('Origin', 'https://app.example.com')->withHeader('Access-Control-Request-Method', 'POST'), $this->handler($seen));
+        $other = $endpoint->process($this->request(method: 'OPTIONS')->withHeader('Host', 'mcp.example.com')
+            ->withHeader('Origin', 'https://evil.example')->withHeader('Access-Control-Request-Method', 'POST'), $this->handler($seen));
+
+        self::assertSame(204, $listed->getStatusCode());
+        self::assertSame('Mcp-Session-Id, WWW-Authenticate, DPoP-Nonce', $listed->getHeaderLine('Access-Control-Expose-Headers'));
+        self::assertContains('Origin', $listed->getHeader('Vary'));
+        self::assertSame(403, $other->getStatusCode());
+        self::assertNull($seen);
+    }
+
+    private function letsABrowserReadAnAnswer(string $method, int $status): void
+    {
+        $seen = null;
+        $request = $this->message(json_encode(['jsonrpc' => '2.0', 'id' => 1, 'method' => $method], JSON_THROW_ON_ERROR))->withHeader('Origin', 'https://app.example');
+        $response = $this->guard(listing: true, origins: ['https://app.example'])->process($request, $this->handler($seen));
+
+        self::assertSame($status, $response->getStatusCode());
+        self::assertSame('https://app.example', $response->getHeaderLine('Access-Control-Allow-Origin'));
+        self::assertSame('Mcp-Session-Id, WWW-Authenticate, DPoP-Nonce', $response->getHeaderLine('Access-Control-Expose-Headers'));
+        self::assertContains('Origin', $response->getHeader('Vary'));
+    }
+
+    private function ignoresARefOnAResourceRead(): void
+    {
+        $endpoint = $this->guard();
+
+        self::assertSame(403, $this->send($endpoint, $this->bearer(), 'resources/read', ['uri' => 'doc://admin', 'ref' => ['type' => 'ref/prompt', 'name' => 'plain']])->getStatusCode());
+    }
+
+    /** @param array<array-key, mixed> $arguments */
+    private function refusesArgumentsInAnotherLetterCase(array $arguments): void
+    {
+        $registry = new Registry();
+        $registry->registerTool(new Tool('typed', null, ['type' => 'object', 'properties' => ['city' => ['type' => 'object', 'properties' => ['zip' => ['type' => 'string']]]], 'required' => []], null, null), static fn(): string => '');
+        $endpoint = new ZitadelMcpEndpoint($this->auth(), $registry, new ZitadelResourceUrl(self::URL));
+
+        self::assertSame(400, $this->send($endpoint, $this->bearer(), 'tools/call', ['name' => 'typed', 'arguments' => $arguments])->getStatusCode());
+    }
+
+    private function refusesAnotherCaseOfAMappedArgument(string $id): void
+    {
+        $mapping = (new ZitadelPolicy(coaz: [new ZitadelCoazEvaluation('pay', new ZitadelCoazResource('account', $id))]))->meta()[ZitadelPolicy::COAZ_KEY];
+        $registry = new Registry();
+        $registry->registerTool($this->tool('pay', null, $mapping), static fn(): string => '');
+        $endpoint = new ZitadelMcpEndpoint($this->auth(), $registry, new ZitadelResourceUrl(self::URL), decider: $this->decider());
+
+        self::assertSame(400, $this->send($endpoint, $this->bearer(), 'tools/call', ['name' => 'pay', 'arguments' => ['Account' => '1']])->getStatusCode());
+    }
+
     public function testAToolThatNeedsDPoP(): void
     {
         $sender = new ZitadelDPoPSender(DpopKeys::es256(), $this->clock);
@@ -2426,6 +2776,28 @@ final class EndpointTest extends McpTestCase
         self::assertSame(429, $response->getStatusCode());
         self::assertSame('5', $response->getHeaderLine('Retry-After'));
         self::assertSame('', $response->getHeaderLine('WWW-Authenticate'));
+    }
+
+    public function testABrowserReadsTheNonce(): void
+    {
+        $sender = new ZitadelDPoPSender(DpopKeys::es256(), $this->clock);
+        $sealer = new ZitadelSealer([new ZitadelSecret(str_repeat('k', 32))]);
+        $endpoint = $this->dpopEndpoint([new ZitadelDPoPChecker(
+            new ZitadelReplayGuard($this->cache),
+            $this->clock,
+            window: new \DateInterval('PT60S'),
+            nonce: $sealer,
+            allowBearer: true,
+        )]);
+        $seen = null;
+
+        $response = $this->toolCall($endpoint, $sender, 'DPoP', $this->boundTo($sender), 'proof');
+
+        self::assertSame(401, $response->getStatusCode());
+        self::assertStringContainsString('DPoP error="use_dpop_nonce"', implode("\n", $response->getHeader('WWW-Authenticate')));
+        self::assertNotSame('', $response->getHeaderLine('DPoP-Nonce'));
+        $browser = $endpoint->process($this->request(method: 'DELETE')->withHeader('Origin', 'https://mcp.example.com'), $this->handler($seen));
+        self::assertStringContainsString('DPoP-Nonce', $browser->getHeaderLine('Access-Control-Expose-Headers'));
     }
 
     public function testAGateWithoutBearerTokens(): void
