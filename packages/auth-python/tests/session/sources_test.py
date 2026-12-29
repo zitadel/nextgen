@@ -1,6 +1,9 @@
+import re
+
 import pytest
 from helpers import (
     LIFETIME,
+    LIVE,
     OWN,
     SHARED,
     Clock,
@@ -698,6 +701,7 @@ def test_OnlyARefusedSharedCookieIsCleared() -> None:
         ("app.example.com", "", False, OWN),
         ("localhost:3000", "https", False, "zitadel_session_abc"),
         ("localhost:3000", "https", True, OWN),
+        ("127.0.0.2:3000", "", False, OWN),
     ],
 )
 def test_TheCookieNameFollowsTheRequest(host: str, proto: str, trust: bool, want: str) -> None:
@@ -736,3 +740,93 @@ def test_SignOutRetiresTheSharedSessionOfTheProject(
 def test_AHostedSessionNeedsItsSettings() -> None:
     with pytest.raises(ZitadelAuthError, match="config_invalid"):
         ZitadelHostedSession(project_id="", project_secret=ZitadelSecret("x"), transport=Zitadel())
+
+
+def test_ASmallerSessionClearsTheChunksItNoLongerUses() -> None:
+    clock = Clock(10_000)
+    source = cookie_source(clock)
+    large = source.save(login(clock, claims={"x": "a" * 9000}))
+    chunks = [one for one in large if re.search(r"session\.\d=[^;]", one)]
+    session = source.load(browser(large))
+    assert session is not None
+    cleared = [one for one in source.save(session.replace(claims={})) if "Max-Age=0" in one]
+    assert len(cleared) == len(chunks)
+
+
+def test_ACookieOverHttpHasNoPrefixAndNoSecure() -> None:
+    clock = Clock(10_000)
+    source = ZitadelCookieSession(sealer=sealer(), lifetime=LIFETIME, clock=clock, secure=False)
+    cookies = source.save(login(clock))
+    assert cookies[0].startswith("zitadel-session=") and "Secure" not in cookies[0]
+
+
+def test_TheSharedSessionCookieOpensToItsUserTeamAndTokens() -> None:
+    payload = next(one for one in _COOKIE["payloads"] if one["purpose"] == "session")
+    source = ZitadelCookieSession(
+        sealer=_sealer(_COOKIE["secret"]), lifetime=LIFETIME, clock=Clock(payload["now"])
+    )
+    session = source.load(browser([f"__Host-zitadel-session={payload['sealed']}"]))
+    assert session is not None
+    assert (session.user_id, session.team) == ("ada", "acme")
+    assert session.access_token().reveal() == "access-1"
+    refresh = session.resource_tokens["https://api.example.com"].refresh_token
+    assert refresh is not None and refresh.reveal() == "refresh-1"
+
+
+def test_AStoredSessionOffersTheIndexOfItsStore() -> None:
+    source = ZitadelStoredSession(
+        sealer=sealer(), lifetime=LIFETIME, store=ZitadelMemoryStore(), clock=Clock(10_000)
+    )
+    assert source.index is not None
+
+
+def test_EndDeletesTheStoredRecord() -> None:
+    clock = Clock(10_000)
+    store = ZitadelMemoryStore()
+    source = ZitadelStoredSession(sealer=sealer(), lifetime=LIFETIME, store=store, clock=clock)
+    session = login(clock)
+    source.save(session)
+    source.end(session)
+    assert store.read("s1") is None
+
+
+def test_AnAnswerIsRememberedByEveryCopyOfTheSource() -> None:
+    zitadel = Zitadel(403, {"code": "sess.project_mismatch"})
+    source = hosted(zitadel)
+    copy = source.for_server("https://id.example.com", False)
+    for one in (source, copy, source):
+        opened = ZitadelSessions(source=one).open(browser([f"{SHARED}=console"]))
+        assert opened.session is None and not opened.cookies
+    assert len(zitadel.calls) == 1
+
+
+def test_ASharedCookieWithoutAnEndHasNoMaxAge() -> None:
+    body = {key: value for key, value in LIVE.items() if key != "expires_at"}
+    opened = ZitadelSessions(source=hosted(Zitadel(200, body))).open(browser([f"{SHARED}=tok"]))
+    assert len(opened.cookies) == 1
+    cookie = opened.cookies[0]
+    assert cookie.startswith(f"{OWN}=tok;") and "Max-Age" not in cookie
+    for flag in ("HttpOnly", "Secure", "Path=/", "SameSite=Lax"):
+        assert flag in cookie
+
+
+def test_ASessionLoadedFromZitadelEndsAtZitadel() -> None:
+    zitadel = Zitadel()
+    source = hosted(zitadel)
+    session = source.load(browser([f"{OWN}=tok"]))
+    assert session is not None
+    cookies = source.end(session)
+    assert cookies[0].startswith(f"{OWN}=;") and "Max-Age=0" in cookies[0]
+    assert "DELETE /api/v1/projects/abc/sessions/me" in zitadel.calls
+
+
+def test_AHostedSessionNeedsItsSecretAndFetch() -> None:
+    for options in ({"project_secret": None}, {"transport": None}):
+        settings = {
+            "project_id": "abc",
+            "project_secret": ZitadelSecret("x"),
+            "transport": Zitadel(),
+            **options,
+        }
+        with pytest.raises(ZitadelAuthError, match="config_invalid"):
+            ZitadelHostedSession(**settings)
