@@ -1,13 +1,14 @@
 package com.zitadel.auth.proxy;
 
 import com.zitadel.auth.failure.ZitadelAuthException;
+import com.zitadel.auth.internal.Bytes;
 import com.zitadel.auth.internal.Urls;
 import com.zitadel.auth.port.ZitadelHttpRequest;
 import com.zitadel.auth.port.ZitadelHttpResponse;
 import com.zitadel.auth.session.ZitadelHostedSession;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.net.URI;
-import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.function.Function;
@@ -42,9 +43,39 @@ public final class ZitadelHostedProxy {
         this.clientAddress = clientAddress == null ? r -> null : clientAddress;
     }
 
+    private static int hex(char c) {
+        if (c >= '0' && c <= '9') {
+            return c - '0';
+        }
+        if (c >= 'a' && c <= 'f') {
+            return c - 'a' + 10;
+        }
+        if (c >= 'A' && c <= 'F') {
+            return c - 'A' + 10;
+        }
+        return -1;
+    }
+
+    /** The path with its escapes undone, or null when an escape is malformed or the bytes are not UTF-8. */
     private static String decoded(String path) {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        int at = 0;
+        while (at < path.length()) {
+            if (path.charAt(at) == '%') {
+                if (at + 2 >= path.length() || hex(path.charAt(at + 1)) < 0 || hex(path.charAt(at + 2)) < 0) {
+                    return null;
+                }
+                out.write(hex(path.charAt(at + 1)) * 16 + hex(path.charAt(at + 2)));
+                at += 3;
+            } else {
+                int end = path.indexOf('%', at);
+                byte[] plain = path.substring(at, end < 0 ? path.length() : end).getBytes(StandardCharsets.UTF_8);
+                out.write(plain, 0, plain.length);
+                at = end < 0 ? path.length() : end;
+            }
+        }
         try {
-            return URLDecoder.decode(path.replace("+", "%2B"), StandardCharsets.UTF_8);
+            return Bytes.strictUtf8(out.toByteArray());
         } catch (IllegalArgumentException e) {
             return null;
         }
