@@ -31,14 +31,43 @@ def _client(source, reply=None, **options):  # type: ignore[no-untyped-def]
     return ZitadelAuthorizedClient(source, transport=transport, **options), sent
 
 
-def test_ClientSendsTheTokenToOneOriginOnly() -> None:
+def test_AddsTheTokenAndRefusesRedirects() -> None:
+    client, sent = _client(_Source())
+    client.send(Request(_API))
+    assert sent[0].headers.get("authorization") == "Bearer tok"
+    redirecting, _ = _client(_Source(), lambda count: Response(302, Headers({"location": "https://evil.example.com/"})))
+    with pytest.raises(OSError):
+        redirecting.send(Request(_API))
+
+
+def test_NeverSendsTheTokenToAnotherOrigin() -> None:
+    client, sent = _client(_Source(), origins=["https://api.example.com"])
+    client.send(Request("https://evil.example.com/"))
+    assert sent[0].headers.get("authorization") is None
+
+
+def test_AppliesAProof() -> None:
+    client, sent = _client(_Source(ZitadelDPoPSender(fake_signer())))
+    client.send(Request(_API))
+    assert sent[0].headers.get("dpop")
+
+
+def test_AddsTheProofOfTheApplicationToAnAuthorizedFetch() -> None:
+    client, sent = _client(_Source(ZitadelDPoPSender(fake_signer())))
+    client.send(Request(_API))
+    assert sent[0].headers.get("authorization") == "DPoP tok" and sent[0].headers.get("dpop")
+
+
+def test_RefusesPlainHttpAndKeepsOtherOriginsWithoutAToken() -> None:
     client, sent = _client(_Source())
     client.send(Request(_API))
     client.send(Request("https://other.example.com/x"))
     assert [r.headers.get("authorization") for r in sent] == ["Bearer tok", None]
+    assert code_of(lambda: client.send(Request("http://api.example.com/x"))) == "config_invalid"
+    assert len(sent) == 2
 
 
-def test_ClientSendsAProofAndTheNonce() -> None:
+def test_LearnsTheNonceAndSendsAProof() -> None:
     def reply(count: int) -> Response:
         if count > 1:
             return Response(200)
@@ -50,7 +79,7 @@ def test_ClientSendsAProofAndTheNonce() -> None:
     assert len(sent) == 2 and sent[1].headers.get("authorization") == "DPoP tok"
 
 
-def test_AProofNeverGoesToAnotherOrigin() -> None:
+def test_SendsNeitherTheTokenNorAProofThere() -> None:
     client, sent = _client(
         _Source(ZitadelDPoPSender(fake_signer())), origins=["https://api.example.com"]
     )
@@ -58,7 +87,7 @@ def test_AProofNeverGoesToAnotherOrigin() -> None:
     assert "dpop" not in sent[0].headers and "authorization" not in sent[0].headers
 
 
-def test_ClientRefusesARedirectSoTheTokenDoesNotFollowIt() -> None:
+def test_RefusesARedirectSoTheTokenDoesNotFollowIt() -> None:
     def reply(count: int) -> Response:
         return Response(302, Headers({"location": "https://evil.example.com/"}))
 
@@ -68,13 +97,13 @@ def test_ClientRefusesARedirectSoTheTokenDoesNotFollowIt() -> None:
     assert len(sent) == 1 and sent[0].headers.get("authorization") == "Bearer tok"
 
 
-def test_ClientRefusesPlainHttp() -> None:
+def test_RefusesPlainHttp() -> None:
     client, sent = _client(_Source())
     assert code_of(lambda: client.send(Request("http://api.example.com/x"))) == "config_invalid"
     assert sent == []
 
 
-def test_ClientSendsTheBodyAgainAndKeepsTheNonce() -> None:
+def test_LearnsTheNonceSendsTheBodyAgainAndKeepsTheNonce() -> None:
     def reply(count: int) -> Response:
         if count > 1:
             return Response(200)
@@ -90,7 +119,7 @@ def test_ClientSendsTheBodyAgainAndKeepsTheNonce() -> None:
     assert json.loads(from_b64url(proof.split(".")[1]))["nonce"] == "n"
 
 
-def test_ClientTriesTheNonceOnlyOnce() -> None:
+def test_TriesOnlyOnceMore() -> None:
     def reply(count: int) -> Response:
         headers = {"www-authenticate": 'DPoP error="use_dpop_nonce"', "dpop-nonce": "n"}
         return Response(401, Headers(headers))
