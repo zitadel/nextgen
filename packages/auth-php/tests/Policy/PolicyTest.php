@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace Zitadel\Auth\Tests\Policy;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use Zitadel\Auth\Authzen\ZitadelCoazEvaluation;
+use Zitadel\Auth\Authzen\ZitadelCoazResource;
 use Zitadel\Auth\Dialect\ZitadelPrincipalKind;
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
 use Zitadel\Auth\Internal\Json;
-use Zitadel\Auth\Authzen\ZitadelCoazEvaluation;
-use Zitadel\Auth\Authzen\ZitadelCoazResource;
 use Zitadel\Auth\Policy\ZitadelLoginRule;
 use Zitadel\Auth\Policy\ZitadelPolicy;
 use Zitadel\Auth\Policy\ZitadelProof;
