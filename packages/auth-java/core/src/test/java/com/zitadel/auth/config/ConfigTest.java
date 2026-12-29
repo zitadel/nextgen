@@ -6,6 +6,8 @@ import com.zitadel.auth.failure.ZitadelAuthException;
 import com.zitadel.auth.internal.Json;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class ConfigTest {
     private static final String LOGIN_PATHS_VALID =
@@ -160,5 +162,21 @@ class ConfigTest {
                 .proxyTimeout(java.time.Duration.ofSeconds(-1)).build()));
         assertThrows(ZitadelAuthException.class,
                 () -> new ZitadelSignInOptions(null, "other", null).check());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"ZITADEL_ISSUER", "ZITADEL_REDIRECT_URL", "ZITADEL_SECRET", "ZITADEL_SESSION_IDLE",
+            "ZITADEL_SESSION_MAX"})
+    void namesTheMissingVariable(String name) {
+        var env = full();
+        env.remove(name);
+        assertEquals(name, field(() -> ZitadelAuthConfig.fromEnv(env)));
+    }
+
+    @Test
+    void needsNoWebSecretWithARedirectAddress() {
+        var config = ZitadelAuthConfig.builder().issuer("https://id.example.com").projectId("abc")
+                .projectSecret("s").redirectUrl("https://app.example/auth/callback").build();
+        assertTrue(config.hosted());
     }
 }

@@ -14,6 +14,7 @@ import com.zitadel.auth.failure.ZitadelErrorCode;
 import com.zitadel.auth.identifier.ZitadelClientId;
 import com.zitadel.auth.identifier.ZitadelResourceUrl;
 import com.zitadel.auth.identifier.ZitadelScope;
+import com.zitadel.auth.internal.Bytes;
 import com.zitadel.auth.internal.Json;
 import com.zitadel.auth.internal.Params;
 import com.zitadel.auth.jose.ZitadelJwt;
@@ -21,6 +22,7 @@ import com.zitadel.auth.metadata.ZitadelServerMetadata;
 import com.zitadel.auth.port.ZitadelHttpClient;
 import com.zitadel.auth.port.ZitadelHttpRequest;
 import com.zitadel.auth.port.ZitadelHttpResponse;
+import com.zitadel.auth.port.ZitadelMemoryCache;
 import com.zitadel.auth.port.ZitadelServices;
 import com.zitadel.auth.proof.ZitadelDPoPSender;
 import java.net.URLDecoder;
@@ -333,5 +335,88 @@ class GrantTest {
         });
         assertEquals(ZitadelErrorCode.SERVER_REFUSED, code(() -> asking.request(new ZitadelServiceGrant())));
         assertEquals(2, calls.get());
+    }
+
+    private static ZitadelTokenRenewer renewerWithCache(ZitadelHttpClient http, ZitadelMemoryCache cache) {
+        var metadata = new ZitadelServerMetadata(ID, null, ID + "/token", null, ID + "/introspect", ID + "/revoke", null,
+                null, false, false, null);
+        var client = new ZitadelTokenClient(() -> metadata, new ZitadelPublicCredential(ZitadelClientId.of("app")),
+                ZitadelServices.builder().http(http).cache(cache).build(), ZitadelClientId.of("app"));
+        return new ZitadelTokenRenewer(client, new ZitadelSealer(List.of(ZitadelSecret.of("s".repeat(32)))),
+                client.services());
+    }
+
+    @Test
+    void roundTripTheSealedForm() {
+        var set = new ZitadelTokenSet(ZitadelAccessToken.of("at"), java.time.Instant.ofEpochSecond(1_800_000_300L),
+                ZitadelRefreshToken.of("refresh-1"), null, List.of(ZitadelScope.of("a")));
+        assertEquals(set.toWire(), ZitadelTokenSet.fromWire(set.toWire()).toWire());
+    }
+
+    @Test
+    void keepsTheConsentLinkAndCauseOfAConsentRequiredAnswer() {
+        var client = client((request, timeout) -> json(400,
+                "{\"error\":\"consent_required\",\"consent_url\":\"https://login.example/consent\",\"cause\":\"scope\"}"),
+                null);
+        var error = assertThrows(ZitadelAuthException.class, () -> client.request(new ZitadelServiceGrant()));
+        assertEquals(ZitadelErrorCode.SERVER_REFUSED, error.code());
+        assertEquals("https://login.example/consent", error.consentUrl());
+        assertEquals("scope", error.consentCause());
+    }
+
+    @Test
+    void introspectsAndRevokesWithTheRightHint() {
+        var hints = new ArrayList<String>();
+        var client = client((request, timeout) -> {
+            if (request.url().getPath().equals("/introspect")) {
+                return json(200, "{\"active\":true}");
+            }
+            hints.add(form(request).get("token_type_hint"));
+            return ZitadelHttpResponse.of(200);
+        }, null);
+        assertEquals(true, client.introspect(ZitadelAccessToken.of("at")).get("active"));
+        client.revoke(ZitadelRefreshToken.of("refresh-1"));
+        assertEquals(List.of("refresh_token"), hints);
+    }
+
+    @Test
+    void keepsTheScopesWhenTheAnswerNamesNone() {
+        var old = new ZitadelTokenSet(ZitadelAccessToken.of("old"), null, ZitadelRefreshToken.of("old"), null,
+                List.of(ZitadelScope.of("openid"), ZitadelScope.of("orders")));
+        var renewed = renewer((request, timeout) -> json(200, "{\"access_token\":\"new\",\"token_type\":\"Bearer\"}"))
+                .renew(old);
+        assertEquals(old.scopes(), renewed.scopes());
+    }
+
+    @Test
+    void hasTheFormAndTheKeyThatAllLibrariesShare() {
+        var cache = new ZitadelMemoryCache();
+        var renewer = renewerWithCache((request, timeout) -> json(200,
+                "{\"access_token\":\"new\",\"token_type\":\"Bearer\",\"expires_in\":3600,\"refresh_token\":\"next\"}"),
+                cache);
+        var next = renewer.renew(held("old"));
+        var sealed = cache.get("zitadel:renewal:" + Bytes.sha256Url("old"));
+        var stored = Json.object(new ZitadelSealer(List.of(ZitadelSecret.of("s".repeat(32)))).open("renewal", sealed));
+        assertEquals("next", stored.get("RefreshToken"));
+        var slot = Json.map(Json.map(stored.get("Sets")).get(""));
+        assertEquals("new", slot.get("AccessToken"));
+        assertEquals(next.expiresAt().toString(), slot.get("ExpiresAt"));
+        assertEquals("", slot.get("IDToken"));
+        assertNull(slot.get("Scopes"));
+    }
+
+    @Test
+    void refusesASetWithoutARefreshToken() {
+        var renewer = renewer((request, timeout) -> ZitadelHttpResponse.of(500));
+        var set = new ZitadelTokenSet(ZitadelAccessToken.of("old"), null, null, null, List.of());
+        assertEquals(ZitadelErrorCode.RENEWAL_REFUSED, code(() -> renewer.renew(set)));
+    }
+
+    @Test
+    void asksForTheGivenScopes() {
+        var parameters = new ZitadelRefreshGrant(ZitadelRefreshToken.of("refresh-1"), List.of(ZitadelScope.of("a")),
+                List.of()).parameters();
+        assertEquals("refresh-1", parameters.get("refresh_token"));
+        assertEquals("a", parameters.get("scope"));
     }
 }

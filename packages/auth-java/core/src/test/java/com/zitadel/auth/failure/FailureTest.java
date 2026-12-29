@@ -2,6 +2,9 @@ package com.zitadel.auth.failure;
 
 import static org.junit.jupiter.api.Assertions.*;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import java.time.Duration;
 import java.util.Map;
 import com.zitadel.auth.internal.Json;
 import java.util.Arrays;
@@ -213,5 +216,30 @@ class FailureTest {
             builder.maxAgeSeconds(((Number) fields.get("maxAgeSeconds")).longValue());
         }
         return builder.build();
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {200, 600})
+    void refusesAStatusOutsideTheErrorRange(int status) {
+        var error = assertThrows(ZitadelAuthException.class, () -> new ZitadelProblem("x", status));
+        assertEquals("status", error.field());
+    }
+
+    @Test
+    void readsARunOfDashesQuickly() {
+        var header = "Bearer " + "-".repeat(200_000);
+        assertTimeout(Duration.ofSeconds(1), () -> {
+            var challenge = ZitadelChallenge.parse(header);
+            assertTrue(challenge == null || challenge.error() == null);
+        });
+    }
+
+    @Test
+    void readsQuotedValuesThatNeverEndQuickly() {
+        var header = "Bearer " + "a=\"\\".repeat(50_000);
+        assertTimeout(Duration.ofSeconds(1), () -> {
+            var challenge = ZitadelChallenge.parse(header);
+            assertTrue(challenge == null || challenge.error() == null);
+        });
     }
 }

@@ -3,6 +3,7 @@ package com.zitadel.auth.credential;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.zitadel.auth.failure.ZitadelAuthException;
+import com.zitadel.auth.failure.ZitadelErrorCode;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -50,5 +51,13 @@ class CredentialTest {
         assertEquals("app", claims.text("sub"));
         assertNotNull(claims.text("jti"));
         assertThrows(RuntimeException.class, () -> new ZitadelSignedCredential(null).authenticate(request()));
+    }
+
+    @Test
+    void signedCredentialIsRefusedWithoutAnyClientId() {
+        var noClient = new ZitadelTokenRequest("https://a.example", Map.of(), new Params(), null, null);
+        var error = assertThrows(ZitadelAuthException.class,
+                () -> new ZitadelSignedCredential(com.zitadel.auth.TestKeys.signer()).authenticate(noClient));
+        assertEquals(ZitadelErrorCode.CONFIG_INVALID, error.code());
     }
 }

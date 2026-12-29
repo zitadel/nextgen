@@ -592,4 +592,28 @@ class JoseTest {
         assertEquals("NzbLsXh8uDCcd-6MNwXF4W_7noWXFZAfHkxZsRGC9Xs", ZitadelThumbprint
                 .of(new ZitadelPublicKey(Map.of("kty", "RSA", "n", n, "e", "AQAB"), "RS256", null)));
     }
+
+    @Test
+    void tellsAJWTFromAnOpaqueToken() {
+        assertTrue(ZitadelJwt.looksLike("a.b.c"));
+        assertFalse(ZitadelJwt.looksLike("abc"));
+        assertEquals(ZitadelErrorCode.TOKEN_INVALID, code(() -> ZitadelJwt.peek("abc")));
+    }
+
+    @Test
+    void signsWithAPEMKeyAndShowsOnlyThePublicKey() {
+        var signer = new ZitadelPemSigner(pemOf("EC", "secp256r1"), "ES256",
+                com.zitadel.auth.identifier.ZitadelKeyId.of("k1"));
+        var jwt = new ZitadelJwt();
+        var token = jwt.sign(Map.of("sub", "ada"), signer);
+        assertFalse(signer.publicKey().jwk().containsKey("d"));
+        assertEquals("ada", jwt.verify(token, id -> List.of(signer.publicKey()), ZitadelJwtExpectation.any()
+                .expiryOptional()).text("sub"));
+    }
+
+    @Test
+    void listsOnlyAsymmetricAlgorithms() {
+        assertEquals(List.of("RS256", "PS256", "ES256", "ES384", "EdDSA"),
+                ZitadelStandardAlgorithms.all().stream().map(ZitadelAlgorithm::name).toList());
+    }
 }

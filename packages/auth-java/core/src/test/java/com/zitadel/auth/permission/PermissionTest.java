@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import com.zitadel.auth.dialect.ZitadelPrincipal;
 import com.zitadel.auth.dialect.ZitadelV4Dialect;
 import com.zitadel.auth.failure.ZitadelAuthException;
+import com.zitadel.auth.failure.ZitadelErrorCode;
 import com.zitadel.auth.identifier.ZitadelRole;
 import com.zitadel.auth.identifier.ZitadelScope;
 import com.zitadel.auth.identifier.ZitadelTeamId;
@@ -63,5 +64,15 @@ class PermissionTest {
         var got = new ZitadelRoleDecider()
                 .decide(List.of(new ZitadelQuestion(principal(false), ZitadelRole.of("admin"), null, null)));
         assertFalse(got.get(0).allowed());
+    }
+
+    @Test
+    void refusesEmptyNames() {
+        var action = assertThrows(ZitadelAuthException.class, () -> ZitadelAction.of(""));
+        assertEquals(ZitadelErrorCode.CONFIG_INVALID, action.code());
+        assertEquals("action", action.field());
+        var object = assertThrows(ZitadelAuthException.class, () -> new ZitadelObjectRef("", "1"));
+        assertEquals(ZitadelErrorCode.CONFIG_INVALID, object.code());
+        assertEquals("object", object.field());
     }
 }

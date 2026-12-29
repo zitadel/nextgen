@@ -296,4 +296,33 @@ class KeysetTest {
                 ZitadelServices.builder().http(serving()).cache(new FailingCache()).clock(clock).build());
         assertTrue(has(set.keys("k1"), "k1"));
     }
+
+    @Test
+    void letsASecondKeySetStartWithoutARequest() {
+        var shared = new ZitadelMemoryCache(10, clock);
+        assertTrue(has(set(serving(), shared).keys("k1"), "k1"));
+        assertTrue(has(set(serving(), shared).keys("k1"), "k1"));
+        assertEquals(1, calls.get());
+    }
+
+    @Test
+    void keepsTheOtherKeysWhenOneEntryIsNull() {
+        var jwk = new LinkedHashMap<String, Object>(TestKeys.signer().publicKey().jwk());
+        jwk.put("kid", "k1");
+        jwk.put("alg", "ES256");
+        served.set("{\"keys\":[null," + Json.write(jwk) + "]}");
+        var keys = set(serving(), new ZitadelMemoryCache(10, clock)).keys("k1");
+        assertEquals(1, keys.size());
+        assertTrue(has(keys, "k1"));
+    }
+
+    @Test
+    void asksAgainAtOnceWhileItHasNoKey() {
+        var answers = new AtomicInteger();
+        var set = set((request, timeout) -> answers.incrementAndGet() == 1 ? ZitadelHttpResponse.of(500)
+                : ZitadelHttpResponse.json(200, served.get()), new ZitadelMemoryCache(10, clock));
+        var error = assertThrows(ZitadelAuthException.class, () -> set.keys("k1"));
+        assertEquals(ZitadelErrorCode.SERVER_UNAVAILABLE, error.code());
+        assertEquals(1, set.keys("k1").size());
+    }
 }

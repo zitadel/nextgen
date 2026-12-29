@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import com.zitadel.auth.authorize.ZitadelAssurance;
 import com.zitadel.auth.config.ZitadelAuthConfig;
 import com.zitadel.auth.credential.ZitadelAccessToken;
+import com.zitadel.auth.credential.ZitadelSealer;
 import com.zitadel.auth.credential.ZitadelSecret;
 import com.zitadel.auth.identifier.ZitadelProjectId;
 import com.zitadel.auth.session.ZitadelHostedSession;
@@ -31,8 +32,14 @@ import com.zitadel.auth.port.ZitadelHttpRequest;
 import com.zitadel.auth.port.ZitadelHttpResponse;
 import com.zitadel.auth.testkit.ZitadelFakeIssuer;
 import com.zitadel.auth.testkit.ZitadelFakeUser;
+import com.zitadel.auth.session.ZitadelMemoryStore;
+import com.zitadel.auth.session.ZitadelStoredSession;
 import com.zitadel.auth.testkit.ZitadelFixedClock;
+import java.io.IOException;
 import java.net.URI;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -40,6 +47,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -498,5 +506,93 @@ class AuthTest {
         clock.advance(java.time.Duration.ofSeconds(31));
         assertEquals("ada", verify.apply(rotated.get()).id().value());
         assertThrows(ZitadelAuthException.class, () -> verify.apply(issued.get()));
+    }
+
+    @Nested
+    class SharedNames {
+        private static final List<String> ERROR_CODES = List.of("assurance_required", "callback_invalid",
+                "config_invalid", "credential_failed", "issuer_mismatch", "issuer_not_allowed", "login_refused",
+                "login_required", "permission_missing", "proof_invalid", "proof_limit_reached", "proof_repeated",
+                "renewal_refused", "server_refused", "server_unavailable", "session_too_large", "store_unavailable",
+                "token_expired", "token_invalid", "try_again", "webhook_invalid");
+        private static final List<String> ENVIRONMENT = List.of("ZITADEL_ISSUER", "ZITADEL_CLIENT_ID",
+                "ZITADEL_CLIENT_SECRET", "ZITADEL_REDIRECT_URL", "ZITADEL_SECRET", "ZITADEL_SESSION_IDLE",
+                "ZITADEL_SESSION_MAX", "ZITADEL_URL", "ZITADEL_PROJECT_ID", "ZITADEL_PROJECT_SECRET");
+        private static final List<String> SETTINGS = List.of("issuer", "clientId", "clientSecret", "redirectUrl",
+                "secrets", "lifetime", "scopes", "defaultReturnTo", "leewaySeconds", "timeout", "mfaAcrValues",
+                "projectId", "projectSecret", "loginPath", "signIn", "trustForwardedHeaders", "proxyTimeout");
+        private static final List<String> CACHE_KEYS = List.of("zitadel:keys:", "zitadel:metadata:",
+                "zitadel:token:", "zitadel:renewal:", "zitadel:introspection:", "zitadel:attempt:",
+                "zitadel:replay:", "zitadel:mcp:", "zitadel:mcp:question:");
+
+        private static String source() throws IOException {
+            try (Stream<Path> files = Files.walk(Path.of("src/main/java"))) {
+                StringBuilder text = new StringBuilder();
+                for (Path file : files.filter(f -> f.toString().endsWith(".java")).sorted().toList()) {
+                    text.append(Files.readString(file)).append('\n');
+                }
+                return text.toString();
+            }
+        }
+
+        @Test
+        void hasTheSameErrorCodes() {
+            var wires = Arrays.stream(ZitadelErrorCode.values()).map(ZitadelErrorCode::wire).sorted().toList();
+            assertEquals(ERROR_CODES.stream().sorted().toList(), wires);
+        }
+
+        @Test
+        void readsTheSameVariables() throws IOException {
+            var source = source();
+            for (String name : ENVIRONMENT) {
+                assertTrue(source.contains("\"" + name + "\""), name);
+            }
+        }
+
+        @Test
+        void hasTheSameSettings() throws IOException {
+            var source = Files.readString(Path.of("src/main/java/com/zitadel/auth/config/ZitadelAuthConfig.java"))
+                    + Files.readString(Path.of("src/main/java/com/zitadel/auth/ZitadelAuthOptions.java"));
+            for (String name : SETTINGS) {
+                assertTrue(source.contains(" " + name + "("), name);
+            }
+        }
+
+        @ParameterizedTest(name = "serves the route {0}")
+        @CsvSource({
+                "/auth/login,GET,302",
+                "/auth/callback,GET,400",
+                "/auth/logout,POST,303",
+                "/auth/logout/callback,GET,400",
+                "/auth/backchannel-logout,POST,400",
+        })
+        void servesTheRoute(String path, String method, int status) {
+            var config = web().build();
+            var sessions = new ZitadelStoredSession(new ZitadelMemoryStore(), new ZitadelSealer(config.secrets()),
+                    config.lifetime(), clock, true);
+            var auth = new ZitadelAuth(config, options().sessionSource(sessions).build());
+            assertEquals(status, auth.routes().handle(ZitadelHttpRequest.of(method, APP + path)).status());
+        }
+
+        @Test
+        void splitsTheSessionCookieInTheSameWay() throws IOException {
+            assertTrue(source().contains("4000"));
+        }
+
+        @Test
+        void namesTheCookiesTheSame() throws IOException {
+            var source = source();
+            for (String name : List.of("zitadel-session", "zitadel-attempt", "zitadel-logout")) {
+                assertTrue(source.contains("\"" + name + "\""), name);
+            }
+        }
+
+        @Test
+        void usesTheSameCacheKeys() throws IOException {
+            var source = source();
+            for (String prefix : CACHE_KEYS) {
+                assertTrue(source.contains(prefix), prefix);
+            }
+        }
     }
 }
