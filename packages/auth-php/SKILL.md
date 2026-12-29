@@ -246,7 +246,7 @@ Details: [sessions](docs/sessions.md), [logout](docs/logout.md).
 ## Permissions
 
 ```php
-use Zitadel\Auth\AuthZen\ZitadelAuthZenDecider;
+use Zitadel\Auth\Authzen\ZitadelAuthZenDecider;
 use Zitadel\Auth\Dialect\ZitadelPrincipal;
 use Zitadel\Auth\Identifier\ZitadelRole;
 use Zitadel\Auth\Permission\ZitadelAction;

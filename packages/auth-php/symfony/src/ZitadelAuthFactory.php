@@ -11,7 +11,7 @@ use Psr\Log\NullLogger;
 use Symfony\Component\HttpClient\HttpClient;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 use Zitadel\Auth\Authorize\ZitadelAuthorizeStepInterface;
-use Zitadel\Auth\AuthZen\ZitadelIdEncoding;
+use Zitadel\Auth\Authzen\ZitadelIdEncoding;
 use Zitadel\Auth\Config\ZitadelAuthConfig;
 use Zitadel\Auth\Config\ZitadelSignInOptions;
 use Zitadel\Auth\Credential\ZitadelSealer;

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Zitadel\Auth\AuthZen;
+namespace Zitadel\Auth\Authzen;
 
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
 use Zitadel\Auth\Failure\ZitadelServerRefusedException;

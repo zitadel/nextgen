@@ -1,4 +1,4 @@
-.PHONY: docs install lint build test bounds
+.PHONY: docs install lint build test spec bounds
 
 PACKAGES := . laravel symfony
 
@@ -20,10 +20,13 @@ lint: install
 build: install
 
 test: install
-	for package in $(PACKAGES); do \
-		composer --working-dir="$$package" test && composer --working-dir="$$package" spec || exit 1; \
-	done
+	for package in $(PACKAGES); do composer --working-dir="$$package" test || exit 1; done
+	$(MAKE) spec
 	$(MAKE) bounds
+
+# Runs the specs of every package. Needs the dependencies, which `test` installs first.
+spec:
+	for package in $(PACKAGES); do composer --working-dir="$$package" spec || exit 1; done
 
 # Tests the lowest and the newest allowed versions in a copy, so the lock files stay as they are.
 bounds:

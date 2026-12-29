@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Zitadel\Auth\Tests\AuthZen;
+namespace Zitadel\Auth\Tests\Authzen;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use Zitadel\Auth\AuthZen\ZitadelCelSubset;
-use Zitadel\Auth\AuthZen\ZitadelEntity;
-use Zitadel\Auth\AuthZen\ZitadelEvaluation;
-use Zitadel\Auth\AuthZen\ZitadelIdEncoding;
+use Zitadel\Auth\Authzen\ZitadelCelSubset;
+use Zitadel\Auth\Authzen\ZitadelEntity;
+use Zitadel\Auth\Authzen\ZitadelEvaluation;
+use Zitadel\Auth\Authzen\ZitadelIdEncoding;
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
 
 final class ExpressionTest extends TestCase
