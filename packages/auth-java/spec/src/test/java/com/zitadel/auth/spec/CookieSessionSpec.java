@@ -32,7 +32,7 @@ class CookieSessionSpec {
         var clock = new MovableClock();
         App a = protect(app("zitadel", ZitadelAuthOptions.builder().clock(clock)));
         a.get("/orders");
-        clock.advance(48 * 3600);
+        clock.advance(901);
         assertEquals(302, a.send("GET", "/orders", a.jar, null).status());
     }
 
@@ -41,10 +41,11 @@ class CookieSessionSpec {
         var clock = new MovableClock();
         App a = protect(app("zitadel", ZitadelAuthOptions.builder().clock(clock)));
         a.get("/orders");
-        for (int i = 0; i < 3; i++) {
-            clock.advance(3000);
-            a.step("GET", "/orders", null);
+        for (int i = 0; i < 4; i++) {
+            clock.advance(800);
+            assertEquals(200, a.step("GET", "/orders", null).status());
         }
+        clock.advance(800);
         assertEquals(302, a.step("GET", "/orders", null).status());
         assertTrue(a.jar.keySet().stream().noneMatch(name -> name.contains("session")), a.jar.keySet().toString());
     }
