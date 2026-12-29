@@ -17,7 +17,7 @@ public class StoredSessionSpec
     }
 
     [Fact]
-    public async Task AStoreThatFailsAnswersUnavailable()
+    public async Task Answers503AndKeepsTheCookie()
     {
         var store = new FailingStore(new ZitadelMemoryStore());
         var source = new ZitadelStoredSession(new ZitadelSealer([ZitadelSecret.From(App.Seal)]), new(TimeSpan.FromHours(1), TimeSpan.FromHours(2)), store, secure: false);
@@ -26,6 +26,7 @@ public class StoredSessionSpec
         store.Down = true;
         var response = await app.SendAsync(HttpMethod.Get, "/orders", app.Cookies());
         Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        Assert.False(response.Headers.Contains("set-cookie"));
     }
 
     [Fact]
