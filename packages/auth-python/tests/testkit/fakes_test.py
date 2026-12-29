@@ -3,6 +3,7 @@ import pytest
 from zitadel_auth.auth import ZitadelAuth
 from zitadel_auth.dialect.dialect import ZitadelV4Dialect
 from zitadel_auth.identifier.identifier import ZitadelRole, ZitadelScope
+from zitadel_auth.jose.jose import ZitadelJwt
 from zitadel_auth.options import ZitadelAuthOptions
 from zitadel_auth.port.transport import Request, Response
 from zitadel_auth.testkit.fakes import (
@@ -10,8 +11,9 @@ from zitadel_auth.testkit.fakes import (
     ZitadelFixedClock,
     ZitadelFixedRandom,
     ZitadelScriptedTransport,
+    fake_user,
 )
-from zitadel_auth.testkit.issuer import ZitadelFakeIssuer
+from zitadel_auth.testkit.issuer import ZitadelFakeIssuer, fake_opaque_token
 
 
 def _session(user: ZitadelFakeUser, method: str = "GET", path: str = "/"):
@@ -71,3 +73,17 @@ def test_ClockAndRandom() -> None:
 def test_FakeUserRequest() -> None:
     _, session, request = _session(ZitadelFakeUser("ada").with_mfa(), path="/x")
     assert request.path == "/x" and session is not None and session.user_id == "ada"
+
+
+def test_FakeUserAndOpaqueToken() -> None:
+    assert fake_user().tokens.access_token.reveal() == "fake-access-token"
+    assert not ZitadelJwt.looks_like(fake_opaque_token().reveal())
+
+
+def test_FakeUserTokenCarriesItsClaims() -> None:
+    issuer = ZitadelFakeIssuer()
+    ada = ZitadelFakeUser("ada").as_service().with_scope(ZitadelScope("s"))
+    token = issuer.token({**ada.claims(), "aud": ["a"]})
+    claims = ZitadelJwt(clock=issuer.clock).verify(token, lambda kid: [issuer.public_key()])
+    assert claims["sub"] == "ada" and claims["client_id"] == "ada"
+    assert claims["aud"] == ["a"] and claims["scope"] == "s"
