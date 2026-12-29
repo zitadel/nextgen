@@ -158,7 +158,7 @@ mod lists_show_what_the_caller_can_call {
     }
 
     #[tokio::test]
-    async fn a_list_that_answers_another_request() {
+    async fn filters_a_list_that_answers_another_method() {
         let event = "data: {\"result\":{\"tools\":[{\"name\":\"closed\"}]},\"id\":7}\n\n";
         for logged_in in [true, false] {
             for inner in [
@@ -605,7 +605,7 @@ async fn expect_lists(world: &World, token: Option<&str>, want: &Value) {
 }
 
 #[tokio::test]
-async fn shared_visibility_vectors() {
+async fn lists_with_the_gate_to_each_caller() {
     let vectors = shared();
     let visibility = &vectors["visibility"];
     let entries = visibility["entries"].as_object().unwrap();
@@ -627,6 +627,17 @@ async fn shared_visibility_vectors() {
             expect_lists(&world, of(&tokens, &case["caller"]), &case["names"]).await;
         }
         assert_eq!(lists, 3);
+    }
+}
+
+#[tokio::test]
+async fn answers_a_call_of_each_tool_by_each_caller_with_its_status() {
+    let vectors = shared();
+    let visibility = &vectors["visibility"];
+    let entries = visibility["entries"].as_object().unwrap();
+    for everyone in [false, true] {
+        let world = entries_world(entries, None, everyone);
+        let tokens: BTreeMap<_, _> = tokens(&world, &vectors).await;
         for case in json_mcp_gate()
             .pointer("/visibility/calls")
             .expect("a section")
@@ -646,7 +657,7 @@ async fn shared_visibility_vectors() {
 }
 
 #[tokio::test]
-async fn shared_malformed_visibility_is_refused() {
+async fn answers_the_broken_rule_with_500() {
     let malformed = json_mcp_gate()
         .pointer("/visibility/malformed")
         .expect("a section")
@@ -667,7 +678,7 @@ async fn shared_malformed_visibility_is_refused() {
 }
 
 #[tokio::test]
-async fn shared_policy_visibility_vectors() {
+async fn lists_with_the_gate_to_a_caller_without_a_token() {
     let vectors = shared();
     let cases = &vectors["policy"];
     let entries = cases["entries"].as_object().unwrap();
