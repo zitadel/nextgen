@@ -340,11 +340,11 @@ public class ProxyTest
 
     public static TheoryData<string> RefusedPaths() => PathsOf(HostedData["proxyPaths"]!["refused"]);
 
-    public static TheoryData<string, bool, string, string, string> ForwardedForCases()
+    public static TheoryData<bool, string, string, string> ForwardedForCases()
     {
-        var data = new TheoryData<string, bool, string, string, string>();
+        var data = new TheoryData<bool, string, string, string>();
         foreach (var one in HostedData["forwardedFor"]!.AsArray())
-            data.Add(one!["name"].Text(), one["trust"]!.GetValue<bool>(), one["peer"].Text(), one["sent"].Text(), one["forwarded"].Text());
+            data.Add(one!["trust"]!.GetValue<bool>(), one["peer"].Text(), one["sent"].Text(), one["forwarded"].Text());
         return data;
     }
 
@@ -425,9 +425,9 @@ public class ProxyTest
     }
 
     [Theory]
-    [InlineData("not trusted", false, "app.internal", "http")]
-    [InlineData("trusted", true, "app.example.com", "https")]
-    public async Task ReadsHeadersThatAreTrustedOrNot(string name, bool trust, string host, string proto)
+    [InlineData(false, "app.internal", "http")]
+    [InlineData(true, "app.example.com", "https")]
+    public async Task ReadsHeadersThatAreTrustedOrNot(bool trust, string host, string proto)
     {
         var behind = new Behind(perRequest: true, trust: trust);
         await behind.CallAsync(HttpMethod.Get, Probe, ("x-forwarded-host", "app.example.com"), ("x-forwarded-proto", "https"));
@@ -436,7 +436,7 @@ public class ProxyTest
 
     [Theory]
     [MemberData(nameof(ForwardedForCases))]
-    public async Task SendsTheChainForEachCase(string name, bool trust, string peer, string sent, string forwarded)
+    public async Task SendsTheChainForEachCase(bool trust, string peer, string sent, string forwarded)
     {
         var (proxy, got) = World(trust, peer);
         var request = Get("/__nextgen/api/v1/projects/abc/sessions/me");
@@ -449,10 +449,10 @@ public class ProxyTest
     private static (string, string)[] OneHeader(string name, string value) => name.Length == 0 ? [] : [(name, value)];
 
     [Theory]
-    [InlineData("same origin fetch", "sec-fetch-site", "same-origin")]
-    [InlineData("same origin", "origin", "https://app.example.com")]
-    [InlineData("no browser", "", "")]
-    public async Task AddsItForEachCaller(string name, string header, string value)
+    [InlineData("sec-fetch-site", "same-origin")]
+    [InlineData("origin", "https://app.example.com")]
+    [InlineData("", "")]
+    public async Task AddsItForEachCaller(string header, string value)
     {
         var behind = new Behind();
         await behind.CallAsync(HttpMethod.Post, Exchange, OneHeader(header, value));
@@ -468,12 +468,12 @@ public class ProxyTest
     }
 
     [Theory]
-    [InlineData("cross site", "POST", Exchange, "sec-fetch-site", "cross-site")]
-    [InlineData("another origin", "POST", Exchange, "origin", "https://evil.example")]
-    [InlineData("not a post", "GET", Exchange, "", "")]
-    [InlineData("another path", "POST", Probe, "", "")]
-    [InlineData("another project", "POST", "/__nextgen/api/v1/projects/abcd/sessions/exchange", "sec-fetch-site", "same-origin")]
-    public async Task GivesNoneForEachCall(string name, string method, string path, string header, string value)
+    [InlineData("POST", Exchange, "sec-fetch-site", "cross-site")]
+    [InlineData("POST", Exchange, "origin", "https://evil.example")]
+    [InlineData("GET", Exchange, "", "")]
+    [InlineData("POST", Probe, "", "")]
+    [InlineData("POST", "/__nextgen/api/v1/projects/abcd/sessions/exchange", "sec-fetch-site", "same-origin")]
+    public async Task GivesNoneForEachCall(string method, string path, string header, string value)
     {
         var behind = new Behind();
         await behind.CallAsync(new HttpMethod(method), path, OneHeader(header, value));
@@ -557,10 +557,10 @@ public class ProxyTest
     }
 
     [Theory]
-    [InlineData("sign in", "POST", Exchange, "abc", true, false)]
-    [InlineData("sign out", "DELETE", Probe, "abc", true, true)]
-    [InlineData("sign out of another project", "DELETE", Probe, "abcd", false, false)]
-    public async Task HandlesEachSignInOrOutCase(string name, string method, string path, string project, bool cleared, bool revoked)
+    [InlineData("POST", Exchange, "abc", true, false)]
+    [InlineData("DELETE", Probe, "abc", true, true)]
+    [InlineData("DELETE", Probe, "abcd", false, false)]
+    public async Task HandlesEachSignInOrOutCase(string method, string path, string project, bool cleared, bool revoked)
     {
         var behind = new Behind(reply: r =>
         {
