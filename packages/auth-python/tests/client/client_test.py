@@ -595,3 +595,16 @@ def test_refuses_a_redirect_address_with_a_fragment() -> None:
     with pytest.raises(ZitadelAuthError) as raised:
         ZitadelMcpClient(auth, options)
     assert raised.value.setting == "redirectUrl"
+
+
+def test_gets_a_new_token_once_for_invalid_token() -> None:
+    issuer = ZitadelFakeIssuer()
+    answers = [
+        Response(401, Headers({"www-authenticate": 'Bearer error="invalid_token"'})),
+        Response(200, Headers(), b"ok"),
+    ]
+    client = _client(issuer, reply=lambda request: answers.pop(0))
+    call = client.connect_service(_SERVER)
+    assert call(Request(_SERVER)).status == 200
+    tokens = [one for one in issuer.requests if urlsplit(one.url).path == "/token"]
+    assert len(tokens) == 2
