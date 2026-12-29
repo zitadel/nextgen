@@ -106,7 +106,10 @@ public final class ZitadelGuardContext {
         }
     }
 
-    private ZitadelGuardResult ofOneCaller(ZitadelGuardResult result) {
+    /**
+     * The result of a guard, refused with 403 when the request already has another caller. It keeps the first one.
+     */
+    public ZitadelGuardResult ofOneCaller(ZitadelGuardResult result) {
         ZitadelGuardResult found = ZitadelChained.onCaller(approved, result);
         if (!(found instanceof ZitadelProceed proceed) || proceed.principal() == null) {
             return found;

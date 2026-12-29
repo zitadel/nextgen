@@ -96,7 +96,7 @@ public final class ZitadelProtectedResource {
         @Override
         public ZitadelGuardResult decide(ZitadelHttpRequest request,
                 com.zitadel.auth.guard.ZitadelGuardContext context) {
-            return check(request);
+            return context.ofOneCaller(check(request));
         }
 
         @Override
