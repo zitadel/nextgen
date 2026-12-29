@@ -2,6 +2,8 @@
 
 A guard decides whether one request can pass.
 
+A request with a `Bearer` or `DPoP` token is decided by the token alone: the session cookie is not read, and a bad token is refused. Without such a header the cookie works as before.
+
 ```go
 admins, err := a.Guards().Role("admin")
 if err != nil {

@@ -106,7 +106,7 @@ if err != nil {
 own := a.Guards().Actor(nil) // nobody can act for the user
 ```
 
-`Login` sends a browser to the login page. `Reject` answers 401 or 403. `StepUp` asks for a stronger or newer login. Implement `guard.ZitadelGuard` for your own rule. A guard refuses a write with a session cookie from another origin with 403, so call such a route with a token. In Gin, use the package `ginauth` of the module `go.zitadel.com/auth/gin`.
+`Login` sends a browser to the login page. `Reject` answers 401 or 403. `StepUp` asks for a stronger or newer login. Implement `guard.ZitadelGuard` for your own rule. A guard refuses a write with a session cookie from another origin with 403, so call such a route with a token. A request with a `Bearer` or `DPoP` token is decided by the token alone: the session cookie is not read, and a bad token is refused. Without such a header the cookie works as before. In Gin, use the package `ginauth` of the module `go.zitadel.com/auth/gin`.
 
 ```go
 router := gin.New()

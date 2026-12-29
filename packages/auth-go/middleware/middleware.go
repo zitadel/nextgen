@@ -10,6 +10,7 @@ import (
 
 	"go.zitadel.com/auth/dialect"
 	"go.zitadel.com/auth/failure"
+	"go.zitadel.com/auth/internal/binding"
 	"go.zitadel.com/auth/internal/bridge"
 	"go.zitadel.com/auth/internal/requestctx"
 	"go.zitadel.com/auth/internal/routes"
@@ -49,6 +50,15 @@ func (m *ZitadelSessionMiddleware) Handler(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
+		approval, approved := requestctx.Approved(r.Context(), r)
+		kept := approved && m.owner != nil && slices.Contains(approval.Owners, m.owner)
+		if approved && !kept {
+			r = r.WithContext(requestctx.WithPrincipal(requestctx.WithSession(r.Context(), nil), nil))
+		}
+		if binding.Carries(r) {
+			next.ServeHTTP(w, r.WithContext(requestctx.WithSession(r.Context(), nil)))
+			return
+		}
 		s, found, cookies, err := m.sessions.Fresh(r)
 		// A hosted session that could not be checked does not stop a public
 		// page: a guard answers 503.
@@ -59,11 +69,6 @@ func (m *ZitadelSessionMiddleware) Handler(next http.Handler) http.Handler {
 		routes.SetSessionCookies(w, cookies)
 		if hosted {
 			r = r.WithContext(requestctx.WithChecked(r.Context(), m.sessions, err))
-		}
-		approval, approved := requestctx.Approved(r.Context(), r)
-		kept := approved && m.owner != nil && slices.Contains(approval.Owners, m.owner)
-		if approved && !kept {
-			r = r.WithContext(requestctx.WithPrincipal(requestctx.WithSession(r.Context(), nil), nil))
 		}
 		if found {
 			// In the minute after expiry another server can still be renewing.

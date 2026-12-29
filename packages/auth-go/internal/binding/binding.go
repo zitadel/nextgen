@@ -51,6 +51,15 @@ func Token(r *http.Request) (token, scheme string, err error) {
 	return value, scheme, nil
 }
 
+// Carries reports whether the request names a token scheme. Such a request is
+// decided by its token alone, also when the token is malformed.
+func Carries(r *http.Request) bool {
+	return slices.ContainsFunc(r.Header.Values("Authorization"), func(value string) bool {
+		name, _, _ := strings.Cut(strings.TrimSpace(value), " ")
+		return strings.EqualFold(name, Bearer) || strings.EqualFold(name, DPoP)
+	})
+}
+
 // SchemeChecker is a checker of proofs that come with the DPoP scheme.
 type SchemeChecker interface {
 	proof.ZitadelBindingChecker

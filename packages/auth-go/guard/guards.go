@@ -112,6 +112,9 @@ func read(opts []ZitadelGuardOption) options {
 func sessionResult(p ZitadelGuardParts, r *http.Request) (result ZitadelGuardResult, found bool) {
 	var s session.ZitadelUserSession
 	var cookies []*http.Cookie
+	if binding.Carries(r) {
+		return result, false
+	}
 	s, found = session.From(r.Context())
 	if found && p.Sessions != nil && bridge.ForeignSession(s, p.Sessions) {
 		s, found = session.ZitadelUserSession{}, false
