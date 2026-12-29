@@ -19,6 +19,13 @@ it('gets a token without a user and can revoke it', function (): void {
         ->and($app->lastForm('/token'))->toMatchArray(['grant_type' => 'client_credentials', 'scope' => 'jobs', 'resource' => SpecFixture::API]);
 });
 
+it('revokes a token without a user', function (): void {
+    $app = SpecFixture::start();
+    $token = $app->auth->serviceTokens([new ZitadelScope('jobs')], new ZitadelResourceUrl(SpecFixture::API))->token();
+
+    expect(fn() => $app->auth->tokens->revoke($token))->not->toThrow(\Throwable::class);
+});
+
 it('passes on the refusal of a client that proves nothing', function (): void {
     $app = SpecFixture::start(clientSecret: null);
     $error = null;
