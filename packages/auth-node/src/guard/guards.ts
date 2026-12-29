@@ -85,6 +85,17 @@ export function ownGuard(guard: ZitadelGuard, parts: ZitadelGuardParts): void {
   owners.set(guard, parts);
 }
 
+// The instance whose guard found a caller, where the guard alone does not say it.
+const finders = new WeakMap<ZitadelPrincipal, ZitadelGuardParts>();
+
+/** @internal */
+export function finderOf(
+  guard: ZitadelGuard,
+  principal: ZitadelPrincipal,
+): ZitadelGuardParts | undefined {
+  return finders.get(principal) ?? ownerOf(guard);
+}
+
 // A guard that found another caller than the chain returns refuses the chain.
 async function onCaller(
   principal: ZitadelPrincipal | undefined,
@@ -764,7 +775,7 @@ export class ZitadelAllGuards implements ZitadelGuard {
         return result;
       }
       if (principal === undefined && result.principal !== undefined) {
-        owner ??= ownerOf(guard);
+        owner ??= finderOf(guard, result.principal);
       }
       principal ??= result.principal;
       session ??= result.session;
@@ -781,6 +792,9 @@ export class ZitadelAllGuards implements ZitadelGuard {
         checked = { principal, session, passed, owner };
       }
       result.headers?.forEach((value, name) => void headers.append(name, value));
+    }
+    if (principal !== undefined && owner !== undefined) {
+      finders.set(principal, owner as ZitadelGuardParts);
     }
     return { kind: "proceed", principal, session, headers };
   }

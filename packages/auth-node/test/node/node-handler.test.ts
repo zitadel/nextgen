@@ -220,7 +220,7 @@ describe.each([
     await expect((await app.get("/me", session)).text()).resolves.toBe("user-1");
   });
 
-  it("keeps the first caller when another instance finds none", async () => {
+  it("does not take the caller of another instance", async () => {
     using app = await start();
     const secrets = [ZitadelSecret.from("another-secret-".repeat(3))];
     const other = new ZitadelAuth(app.issuer.config({ secrets }), {
@@ -248,7 +248,7 @@ describe.each([
     const headers = { cookie: await app.cookie() };
     for (const path of ["/one", "/all"]) {
       const response = await fetch(`${origin}${path}`, { headers });
-      await expect(response.text()).resolves.toBe("user-1,user-1");
+      await expect(response.text()).resolves.toBe("undefined,undefined");
     }
     listening.close();
   });

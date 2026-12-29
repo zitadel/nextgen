@@ -4,6 +4,7 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 
 import { keepCaller, wrap, type ZitadelGuard, type ZitadelGuardContext } from "../guard/guard.ts";
+import { finderOf, type ZitadelGuardParts } from "../guard/guards.ts";
 import type { ZitadelSessionMiddleware } from "../middleware/middleware.ts";
 
 const sockets = new WeakMap<Request, string>();
@@ -18,6 +19,7 @@ type Incoming = IncomingMessage & {
 
 const contexts = new WeakMap<IncomingMessage, ZitadelGuardContext>();
 const requests = new WeakMap<IncomingMessage, Request>();
+const approvers = new WeakMap<IncomingMessage, ZitadelGuardParts>();
 
 // A `Host` with a path, a query or a user in it would change the path that
 // guards check a proof against.
@@ -191,8 +193,14 @@ export function toNodeMiddleware(
         // The parsers of Express then leave the request as it is.
         incoming._body = true;
       }
-      // Every step has the same caller, so a later one only adds to the first.
-      const kept = contexts.get(incoming);
+      const approver = approvers.get(incoming);
+      const another = !("decide" in step) && approver && !step.opens(approver.sessions);
+      const owner =
+        "decide" in step && context.principal ? finderOf(step, context.principal) : undefined;
+      if (owner !== undefined && approver === undefined) {
+        approvers.set(incoming, owner);
+      }
+      const kept = another ? undefined : contexts.get(incoming);
       contexts.set(incoming, {
         ...context,
         principal: kept?.principal ?? context.principal,
