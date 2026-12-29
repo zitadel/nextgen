@@ -41,8 +41,9 @@ use crate::resource::{
     DefaultVerifier, ZitadelLocalVerifier, ZitadelProtectedResource, ZitadelRemoteVerifier,
 };
 use crate::session::{
-    ZitadelCookieSession, ZitadelHostedSession, ZitadelMe, ZitadelSessionIndex, ZitadelSessions,
-    ZitadelStoredSession, ZitadelUserSession, ZitadelUserSessionSource, ZitadelUserSessionStore,
+    LapsingSource, ZitadelCookieSession, ZitadelHostedSession, ZitadelMe, ZitadelSessionIndex,
+    ZitadelSessions, ZitadelStoredSession, ZitadelUserSession, ZitadelUserSessionSource,
+    ZitadelUserSessionStore,
 };
 use crate::token::{ZitadelServiceTokenSource, ZitadelTokens};
 use std::future::Future;
@@ -185,7 +186,7 @@ impl ZitadelAuthBuilder {
             self.algorithms
         };
         let session_store = self.session_store;
-        let (session_source, session_index) = match &config.web_login {
+        let (session_source, session_index, lapsing) = match &config.web_login {
             _ if config.is_hosted() => {
                 if session_store.is_some() {
                     return Err(ZitadelAuthError::config_invalid("session_source"));
@@ -193,14 +194,15 @@ impl ZitadelAuthBuilder {
                 (
                     Some(hosted_source(&config, self.session_source, &services)?),
                     None,
+                    None,
                 )
             }
             Some(web) => {
-                let (source, index) =
+                let (source, index, lapsing) =
                     session_source(web, self.session_source, session_store, &services)?;
-                (Some(source), index)
+                (Some(source), index, lapsing)
             }
-            None => (self.session_source, None),
+            None => (self.session_source, None, None),
         };
         let mut parts = ZitadelParts {
             issuer: issuer.clone(),
@@ -305,6 +307,7 @@ impl ZitadelAuthBuilder {
                 WebParts {
                     source,
                     session_index,
+                    lapsing,
                     receivers,
                     issuer: issuer.clone(),
                     client_id: config.client_id.clone(),
@@ -393,6 +396,8 @@ struct Web {
 
 struct WebParts {
     source: Arc<dyn ZitadelUserSessionSource>,
+    /// Set for the library's own sources, which clear the cookie of an ended session.
+    lapsing: Option<Arc<dyn LapsingSource>>,
     /// Set for a session store, which can end sessions on a logout message.
     session_index: Option<Arc<dyn ZitadelSessionIndex>>,
     receivers: Vec<(String, Arc<dyn ZitadelLogoutReceiver>)>,
@@ -410,6 +415,7 @@ struct WebParts {
 type SessionSource = (
     Arc<dyn ZitadelUserSessionSource>,
     Option<Arc<dyn ZitadelSessionIndex>>,
+    Option<Arc<dyn LapsingSource>>,
 );
 
 /// The session source of the hosted settings, or the one of the application.
@@ -525,26 +531,26 @@ fn session_source(
     let sealer = || ZitadelSealer::with_random(web.secrets(), Arc::clone(&services.random));
     Ok(match (source, store) {
         (Some(_), Some(_)) => return Err(ZitadelAuthError::config_invalid("session_source")),
-        (Some(source), None) => (source, None),
-        (None, Some((store, index))) => (
-            Arc::new(ZitadelStoredSession::new(
+        (Some(source), None) => (source, None, None),
+        (None, Some((store, index))) => {
+            let source = Arc::new(ZitadelStoredSession::new(
                 store,
                 sealer()?,
                 web.lifetime(),
                 redirect_url,
                 services.clone(),
-            )),
-            Some(index),
-        ),
-        (None, None) => (
-            Arc::new(ZitadelCookieSession::new(
+            ));
+            (source.clone(), Some(index), Some(source))
+        }
+        (None, None) => {
+            let source = Arc::new(ZitadelCookieSession::new(
                 sealer()?,
                 web.lifetime(),
                 redirect_url,
                 services.clone(),
-            )),
-            None,
-        ),
+            ));
+            (source.clone(), None, Some(source))
+        }
     })
 }
 
@@ -590,7 +596,8 @@ impl WebDraft {
             parts.renewer,
             services,
             redirect_url.join("login").invalid("url")?,
-        );
+        )
+        .with_lapsing(parts.lapsing);
         let logout = ZitadelLogout::new(LogoutParts {
             client_id: parts.client_id,
             redirect_url: redirect_url.clone(),

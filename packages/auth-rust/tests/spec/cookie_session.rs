@@ -73,7 +73,19 @@ async fn ends_after_its_maximum_life_although_it_was_used() {
     let clock = ZitadelFixedClock::at(now);
     let mut app = app_with("zitadel", |builder| builder.clock(clock.clone())).await;
     app.serve(Router::new().route("/orders", app.guarded()));
-    app.get("/orders").await;
+    let callback = app.callback("/orders").await;
+    let finished = app.still.get(callback).send().await.unwrap();
+    let held = finished
+        .headers()
+        .get_all("set-cookie")
+        .iter()
+        .map(|v| v.to_str().unwrap())
+        .find(|v| v.starts_with("zitadel-session="))
+        .expect("a session cookie")
+        .split(';')
+        .next()
+        .unwrap()
+        .to_owned();
 
     for _ in 0..3 {
         clock.advance(Duration::from_mins(50));
@@ -84,11 +96,22 @@ async fn ends_after_its_maximum_life_although_it_was_used() {
             .unwrap();
     }
 
-    let status = app
-        .still
+    let plain = reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+        .unwrap();
+    let status = plain
         .get(format!("{}/orders", app.url))
+        .header(reqwest::header::COOKIE, held)
         .send()
         .await
         .unwrap();
     assert_eq!(status.status(), 302);
+    let cleared = status
+        .headers()
+        .get_all("set-cookie")
+        .iter()
+        .map(|v| v.to_str().unwrap())
+        .any(|v| v.starts_with("zitadel-session=") && v.contains("Max-Age=0"));
+    assert!(cleared, "kept the cookie of the expired session");
 }

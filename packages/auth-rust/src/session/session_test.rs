@@ -511,6 +511,27 @@ mod renewed_tokens_are_kept {
     }
 }
 
+mod lapsed_session {
+    use super::*;
+
+    #[tokio::test]
+    async fn clears_the_cookie_of_an_expired_session() {
+        let world = World::new();
+        let source = Arc::new(world.cookie_source());
+        let sessions = world
+            .sessions(source.clone())
+            .with_lapsing(Some(source.clone()));
+        let cookies = source.save(&login()).await.unwrap();
+        world.clock.advance(Duration::from_secs(5 * 3600));
+
+        let (session, cleared) = sessions.fresh(&request(&cookies)).await.unwrap();
+
+        assert!(session.is_none());
+        assert_eq!(cleared.len(), 10);
+        assert!(sessions.open(&request(&cookies)).await.unwrap().is_none());
+    }
+}
+
 mod load_does_not_renew {
     use super::*;
 

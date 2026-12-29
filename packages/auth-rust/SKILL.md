@@ -182,7 +182,7 @@ A tool without a rule needs a token to call, and a list without a token shows it
 
 ## Sessions and logout
 
-The default session is a sealed cookie. `.session_store(store)` keeps sessions on the server, which back-channel logout needs. A store implements `ZitadelUserSessionStore` and `ZitadelSessionIndex`.
+The default session is a sealed cookie. `.session_store(store)` keeps sessions on the server, which back-channel logout needs. A store implements `ZitadelUserSessionStore` and `ZitadelSessionIndex`. A request whose session has passed its idle or maximum lifetime is refused, and the response clears the session cookie with its parts; a stored session also has its record deleted.
 
 ```rust,no_run
 use http::request::Parts;
