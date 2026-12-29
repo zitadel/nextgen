@@ -83,6 +83,10 @@ class _Claimed:
         return ZitadelV4Dialect().principal(self._claims, token)
 
 
+def _challenge(response: Response) -> str:
+    return "\n".join(response.headers.get_all("www-authenticate"))
+
+
 def _serve(guard: Any, request: Request) -> Response:
     return wrap(guard, lambda r, c: Response(299))(request)
 
@@ -197,7 +201,7 @@ def test_ActorGuard(actor: str | None, allowed: tuple[str, ...], status: int) ->
     assert _serve(guard, get("/")).status == status
 
 
-def test_ARefusalWithoutACauseIsRecorded() -> None:
+def test_RecordsTheCodeOnTheSpanOfTheGuard() -> None:
     from zitadel_auth.guard.guard import decide
     from zitadel_auth.telemetry import telemetry
 
@@ -259,7 +263,7 @@ _ORDER = ZitadelObjectRef("order", "1")
         (_Decides(True), ZitadelAction("edit"), _ORDER, 299),
     ],
 )
-def test_PermissionGuard(decider: Any, subject: Any, obj: Any, status: int) -> None:
+def test_FollowsADeciderThatAnswers(decider: Any, subject: Any, obj: Any, status: int) -> None:
     if isinstance(subject, str):
         subject = ZitadelScope(subject)
     deciders = [*([decider] if decider else []), ZitadelRoleDecider(), ZitadelScopeDecider()]
@@ -312,13 +316,13 @@ def _decide(guard: Any, method: str, path: str) -> Response:
     return _serve(guard, Request(f"https://app.example.com{path}", method, headers))
 
 
-def test_AHostedUserPassesTheLoginGuard() -> None:
+def test_NamesTheCaller() -> None:
     request = Request("https://app.example.com/a", "GET", Headers({"cookie": _HOSTED}))
     result = ZitadelGuards(_hosted(200)).login().decide(request)
     assert result.kind == "proceed" and result.principal.id == "ada"
 
 
-def test_AHostedGuardSendsToTheLoginPage() -> None:
+def test_KeepsTheRequestedPageAndClearsTheRefusedCookie() -> None:
     parts = _hosted(401, sign_in=ZitadelSignInOptions(team_id="acme"))
     response = _decide(ZitadelGuards(parts).login(), "GET", "/reports?tab=open")
     assert response.status == 302
@@ -329,22 +333,22 @@ def test_AHostedGuardSendsToTheLoginPage() -> None:
     assert response.headers.get("cache-control") == "private, no-store"
 
 
-def test_AGuardCanHaveItsOwnSignInOptions() -> None:
+def test_ReplacesThoseOfTheSettings() -> None:
     guards = ZitadelGuards(_hosted(401))
     guard = guards.login(sign_in=ZitadelSignInOptions(flow_purpose="reauth"))
     response = _decide(guard, "GET", "/a")
     assert response.headers.get("location") == "/login?flow_purpose=reauth&next=%2Fa"
 
 
-def test_AHostedGuardRefusesAWrite() -> None:
+def test_Answers401() -> None:
     assert _decide(ZitadelGuards(_hosted(401)).login(), "POST", "/a").status == 401
 
 
-def test_ALoginPageBehindItsGuardIsAnError() -> None:
+def test_Answers500InsteadOfALoop() -> None:
     assert _decide(ZitadelGuards(_hosted(401)).login(), "GET", "/login/").status == 500
 
 
-def test_AHostedGuardAnswers503WithoutAVerdict() -> None:
+def test_KeepsTheCookie() -> None:
     response = _decide(ZitadelGuards(_hosted(500)).login(), "GET", "/a")
     assert response.status == 503 and not response.headers.get_all("set-cookie")
 
@@ -362,13 +366,13 @@ def test_AHostedGuardAnswers503WithoutAVerdict() -> None:
         (200, 500, "/home/", None),
     ],
 )
-def test_SignedOutGuard(status: int, code: int, path: str, to: str | None) -> None:
+def test_HandlesEachSignedOutCase(status: int, code: int, path: str, to: str | None) -> None:
     response = _decide(ZitadelGuards(_hosted(status)).signed_out("/home"), "GET", path)
     assert (response.status, response.headers.get("location")) == (code, to)
 
 
 @pytest.mark.parametrize("status", [401, 500])
-def test_AVisitorOfTheSignedOutPageHasNoCaller(status: int) -> None:
+def test_PassesWithoutOneAfter401Or500(status: int) -> None:
     seen: list[ZitadelGuardContext] = []
     guard = ZitadelGuards(_hosted(status)).signed_out("/home")
 
@@ -383,7 +387,7 @@ def test_AVisitorOfTheSignedOutPageHasNoCaller(status: int) -> None:
     assert session is None
 
 
-def test_ASignedOutGuardNeedsALocalTarget() -> None:
+def test_RefusesAnotherSite() -> None:
     with pytest.raises(ZitadelAuthError, match="config_invalid"):
         ZitadelGuards(_hosted(200)).signed_out("//evil.example")
 
@@ -397,7 +401,7 @@ class _Adding:
         return ZitadelProceed(principal, headers=Headers([self._header]))
 
 
-def test_AllKeepsTheHeadersOfEveryGuard() -> None:
+def test_AddsTheHeadersOfBothGuards() -> None:
     guard = ZitadelAllGuards(_Adding("dpop-nonce", "n"), _Adding("x-other", "o"))
     response = _serve(guard, get("/"))
     assert response.headers.get("dpop-nonce") == "n"
@@ -413,7 +417,7 @@ def _sender() -> ZitadelDPoPSender:
     return ZitadelDPoPSender(ZitadelPemSigner(pem.decode(), algorithm="ES256"))
 
 
-def test_ARejectGuardChecksProofs_answers_429_to_a_user_with_too_many_unexpired_proofs() -> None:
+def test_Answers429ToAUserWithTooManyUnexpiredProofs() -> None:
     sender = _sender()
     claims = {"sub": "ada", "auth_time": 1_700_000_000, "cnf": {"jkt": str(sender.thumbprint())}}
     checker = ZitadelDPoPChecker(ZitadelReplayGuard(ZitadelMemoryCache()), max_proofs_per_user=1)
@@ -498,7 +502,7 @@ def test_ARejectGuardChecksProofs() -> None:
             guards.reject(**options)  # type: ignore[arg-type]
 
 
-def test_GuardOptionsThatTheGuardDoesNotUseAreRefused() -> None:
+def test_RefusesTheGuardOptionsThatItDoesNotUseOnEachKind() -> None:
     guards = ZitadelGuards(_session_parts())
     cases: list[tuple[str, Any]] = [
         ("signIn", lambda: guards.login(sign_in=ZitadelSignInOptions(flow_purpose="reauth"))),
@@ -603,3 +607,241 @@ def test_RefusesStackedGuardsThatFindDifferentCallers() -> None:
     inner = wrap(auth.guards.role(_ADMIN), lambda r, c: Response(200))
     outer = wrap(resource.guard(), lambda r, c: inner(r))
     assert outer(_both(cookie, authorization)).status == 302
+
+
+
+def _bearer(token: str = "at") -> Request:
+    return Request(f"{_API}/orders", "GET", Headers({"authorization": f"Bearer {token}"}))
+
+
+def _bearer_claims() -> dict[str, Any]:
+    return {"sub": "ada", "auth_time": 1_700_000_000, "amr": ["pwd"]}
+
+
+def _expect() -> ZitadelExpectation:
+    return ZitadelExpectation("https://id.example.com", (_API,))
+
+
+def _issued() -> tuple[ZitadelFakeIssuer, ZitadelAuth]:
+    issuer = ZitadelFakeIssuer()
+    return issuer, ZitadelAuth(
+        issuer.config(), ZitadelAuthOptions(transport=issuer, clock=issuer.clock)
+    )
+
+
+def test_LetsASessionThrough() -> None:
+    guards = ZitadelGuards(_session_parts())
+    assert _named(guards.login(), _ada()).body == b"ada"
+
+
+def test_SendsAUserWithoutASessionToTheLogin() -> None:
+    _, auth = _issued()
+    response = _serve(auth.guards.login(), get("/admin"))
+    assert response.status == 302
+    assert "/authorize?" in (response.headers.get("location") or "")
+    assert "zitadel-attempt" in response.headers.get_all("set-cookie")[0]
+
+
+def test_Answers401OnAnAPIRoute() -> None:
+    response = _serve(ZitadelGuards(_session_parts()).reject(), get("/"))
+    assert response.status == 401
+    assert response.headers.get("www-authenticate") == "Bearer"
+
+
+def test_AcceptsASessionOnAnAPIRoute() -> None:
+    assert _serve(ZitadelGuards(_session_parts()).reject(), _ada()).status == 299
+
+
+def test_AcceptsAServiceTokenOnlyWhereServicesAreCallers() -> None:
+    parts = _parts(verifier=_Claimed({"sub": "svc", "client_id": "svc"}))
+    open_guard = ZitadelGuards(parts).reject(callers=("user", "service"), expectation=_expect())
+    users = ZitadelGuards(parts).reject(expectation=_expect())
+    assert _named(open_guard, _bearer()).body == b"svc"
+    assert _serve(users, _bearer()).status == 403
+
+
+def test_AnswersAnAPICallerWithAChallengeAfterTheGuardOfTheAPI() -> None:
+    guards = ZitadelGuards(_parts(verifier=_Claimed(_bearer_claims())))
+    api = guards.reject(expectation=_expect())
+    response = _serve(guards.step_up(ZitadelAssurance(mfa=True), api), _bearer())
+    assert 'error="insufficient_user_authentication"' in _challenge(response)
+
+
+def test_LetsAStrongEnoughLoginPass() -> None:
+    guards = ZitadelGuards(_session_parts())
+    strong = _ada(mfa=True)
+    assert _serve(guards.step_up(ZitadelAssurance(mfa=True)), strong).status == 299
+
+
+def test_RefusesToBuildAStepUpWithAMaximumAgeOf0() -> None:
+    with pytest.raises(ZitadelAuthError, match="config_invalid"):
+        ZitadelGuards(_session_parts()).step_up(ZitadelAssurance(max_age_seconds=0))
+
+
+def test_PassesARequestThatEveryGuardPasses() -> None:
+    guards = ZitadelGuards(_session_parts())
+    both = ZitadelAllGuards(guards.login(), guards.role(ZitadelRole("admin"), team="acme"))
+    assert _serve(both, _ada()).status == 299
+
+
+def test_StopsAtTheFirstGuardThatDoesNotProceed() -> None:
+    guards = ZitadelGuards(_session_parts())
+    refusing = guards.role(ZitadelRole("admin"), team="other")
+    assert _serve(ZitadelAllGuards(refusing, guards.login()), get("/")).status == 403
+
+
+def test_RefusesAnEmptyList() -> None:
+    with pytest.raises(ZitadelAuthError) as raised:
+        ZitadelAllGuards()
+    assert (raised.value.code, raised.value.setting) == ("config_invalid", "guards")
+
+
+def test_NamesABadBearerTokenInTheChallenge() -> None:
+    issuer, auth = _issued()
+    guard = auth.guards.reject(expectation=ZitadelExpectation(issuer.issuer, (issuer.client_id,)))
+    response = _serve(guard, _bearer("nonsense"))
+    assert _challenge(response) == 'Bearer error="invalid_token"'
+
+
+def test_AnswersAnAmbiguousBearerWith400() -> None:
+    guard = ZitadelGuards(_parts()).reject(expectation=_expect())
+    request = Request(f"{_API}/orders", "GET", Headers({"authorization": "Bearer a b"}))
+    response = _serve(guard, request)
+    assert response.status == 400
+    assert response.headers.get("www-authenticate") == 'Bearer error="invalid_request"'
+
+
+def test_ChecksTheCallerOfTheGuardBeforeIt() -> None:
+    guards = ZitadelGuards(_parts(verifier=_Claimed(_bearer_claims())))
+    chain = ZitadelAllGuards(
+        guards.reject(expectation=_expect()), guards.step_up(ZitadelAssurance(mfa=True))
+    )
+    assert 'error="insufficient_user_authentication"' in _challenge(_serve(chain, _bearer()))
+
+
+@pytest.mark.parametrize("kind", ["login", "step-up"])
+def test_DoesNotSendAPOSTToTheLoginPage(kind: str) -> None:
+    guards = ZitadelGuards(_session_parts())
+    if kind == "login":
+        assert _serve(guards.login(), Request(f"{_API}/admin", "POST")).status == 401
+    else:
+        assert _serve(guards.step_up(ZitadelAssurance(mfa=True)), _ada("POST")).status == 401
+
+
+def test_RunsTheInnerGuardAlsoWithACallerThatAMiddlewareFound() -> None:
+    guards = ZitadelGuards(_session_parts())
+    principal = ZitadelV4Dialect().principal(ZitadelFakeUser("grace").claims())
+    guard = guards.step_up(ZitadelAssurance(mfa=True), guards.role(ZitadelRole("admin")))
+    result = guard.decide(get("/"), ZitadelGuardContext(principal, None))
+    assert result.kind == "refuse"
+
+
+def test_LetsALoginGuardInsideAllTakeTheCheckedTokenCaller() -> None:
+    guards = ZitadelGuards(_parts(verifier=_Claimed(_bearer_claims())))
+    chain = ZitadelAllGuards(guards.reject(expectation=_expect()), guards.actor())
+    assert _serve(chain, _bearer()).status == 299
+
+
+def test_AppliesTheCallersOfALaterAPIGuardToTheCheckedCaller() -> None:
+    parts = _parts(verifier=_Claimed({"sub": "svc", "client_id": "svc"}))
+    guards = ZitadelGuards(parts)
+    both = guards.reject(callers=("user", "service"), expectation=_expect())
+    users = guards.step_up(ZitadelAssurance(mfa=True), guards.reject(expectation=_expect()))
+    response = _serve(ZitadelAllGuards(both, users), _bearer())
+    assert response.status == 403
+    assert response.headers.get("www-authenticate") is None
+
+
+def test_GivesAGuardWithoutSessionsNoCallerOfASession() -> None:
+    guards = ZitadelGuards(_session_parts())
+    tokens_only = ZitadelGuards(_parts()).reject()
+    step_up = guards.step_up(ZitadelAssurance(mfa=True), tokens_only)
+    chain = ZitadelAllGuards(guards.login(), step_up)
+    assert _serve(chain, _ada()).status == 401
+
+
+def test_LetsATokenWriteFromAnotherSite() -> None:
+    parts = _parts(verifier=_Claimed(_bearer_claims()))
+    request = _bearer()
+    request.headers.set("sec-fetch-site", "cross-site")
+    guard = ZitadelGuards(parts).reject(expectation=_expect())
+    post = Request(request.url, "POST", request.headers)
+    assert _serve(guard, post).status == 299
+
+
+def test_RefusesACallerThatActsForAnotherPerson() -> None:
+    assert _serve(ZitadelActorGuard(_Actor("support")), get("/")).status == 403
+    allowed = ZitadelActorGuard(_Actor("support"), allowed=("support",))
+    assert _serve(allowed, get("/")).status == 299
+
+
+def test_LetsACallerThatActsForNobodyPass() -> None:
+    assert _serve(ZitadelActorGuard(_Actor(None)), get("/")).status == 299
+
+
+def test_RefusesAnActorThatIsNotAllowed() -> None:
+    guard = ZitadelActorGuard(_Actor("eve"), allowed=("support",))
+    assert _serve(guard, get("/")).status == 403
+
+
+def test_LooksAtTheNamedTeam() -> None:
+    guards = ZitadelGuards(_session_parts())
+    assert _serve(guards.role(ZitadelRole("admin"), team="other"), _ada()).status == 403
+
+
+@pytest.mark.parametrize(("scope", "status"), [("orders:read", 299), ("admin", 403)])
+def test_AnswersTheScopeWithItsStatus(scope: str, status: int) -> None:
+    guards = ZitadelGuards(_session_parts())
+    user = ZitadelFakeUser("ada", team="acme", scopes=(ZitadelScope("orders:read"),))
+    assert _serve(guards.scope(ZitadelScope(scope)), user.request("GET", "/")).status == status
+
+
+@pytest.mark.parametrize(("team", "roles", "status"), [("t", ("admin",), 299), ("other", (), 403)])
+def test_AnswersARoleWithItsStatus(team: str, roles: tuple[str, ...], status: int) -> None:
+    guards = ZitadelGuards(_session_parts())
+    user = ZitadelFakeUser("ada", team=team, roles=tuple(ZitadelRole(one) for one in roles))
+    assert _serve(guards.role(ZitadelRole("admin")), user.request("GET", "/")).status == status
+
+
+def test_RefusesToBuildForAnActionWithoutADecider() -> None:
+    guards = ZitadelGuards(_session_parts())
+    with pytest.raises(ZitadelAuthError, match="config_invalid"):
+        guards.permission(ZitadelAction("edit"))
+
+
+def test_RefusesWrongOnes() -> None:
+    guard = ZitadelGuards(_hosted(401)).login(sign_in=ZitadelSignInOptions(flow_purpose="other"))
+    assert _decide(guard, "GET", "/a").status == 500
+
+
+@pytest.mark.parametrize(
+    "case", ["no expectation", "plain http", "no checker", "a missing checker"]
+)
+def test_RefusesToBuildWithAnInvalidProofRequirement(case: str) -> None:
+    checker = ZitadelDPoPChecker(ZitadelReplayGuard(ZitadelMemoryCache()))
+    options: dict[str, Any] = {
+        "no expectation": {"proofs": ZitadelProofRequirement(_API, [checker])},
+        "plain http": {
+            "expectation": _expect(),
+            "proofs": ZitadelProofRequirement("http://orders.example.com", [checker]),
+        },
+        "no checker": {"expectation": _expect(), "proofs": ZitadelProofRequirement(_API, [])},
+        "a missing checker": {
+            "expectation": _expect(),
+            "proofs": ZitadelProofRequirement(_API, [None]),
+        },
+    }
+    with pytest.raises(ZitadelAuthError, match="config_invalid"):
+        ZitadelGuards(_parts()).reject(**options[case])
+
+
+def test_RefusesAResourceGuardThatFindsAnotherCallerThanTheSession() -> None:
+    auth, resource, cookie, authorization = _mixed()
+    chain = ZitadelAllGuards(auth.guards.login(), resource.guard())
+    assert _named(chain, _both(cookie, authorization)).status == 302
+
+
+def test_KeepsTheOptionsThatAGuardUses() -> None:
+    guards = ZitadelGuards(_session_parts())
+    guards.role(ZitadelRole("admin"), team="acme", callers=("user",))
+    guards.reject(problem_details=True)
