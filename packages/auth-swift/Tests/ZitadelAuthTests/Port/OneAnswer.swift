@@ -11,7 +11,7 @@ import Foundation
 #if canImport(Glibc)
     let streamType = Int32(SOCK_STREAM.rawValue)
 #else
-    private let streamType = SOCK_STREAM
+    let streamType = SOCK_STREAM
 #endif
 
 /// Answers one request on a loopback port, and keeps what it received.
