@@ -48,10 +48,12 @@ class RefreshSpec {
 
     @Test
     void keepsATokenThatIsNotDue() {
-        var e = expiring(ZitadelAuthOptions.builder());
-        e.faults.renewals.set(0);
-        assertEquals(200, orders(e.app, e.app.jar));
-        assertEquals(0, e.faults.renewals.get());
+        var faults = new Faults();
+        App a = protect(app("zitadel", ZitadelAuthOptions.builder().http(faults)));
+        assertEquals("ada", a.get("/orders").body());
+        faults.renewals.set(0);
+        assertEquals(200, orders(a, a.jar));
+        assertEquals(0, faults.renewals.get());
     }
 
     @Test
