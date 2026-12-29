@@ -1256,12 +1256,10 @@ class ZitadelMcpEndpoint(
             return refuse(500, ZitadelErrorCode.CONFIG_INVALID)
         }
         val arguments = Coaz.objectOf(params["arguments"])
-        if (principal != null) {
-            for (access in entries) {
-                val refused = apply(access, principal, arguments, list, scheme)
-                if (refused != null) {
-                    return refused
-                }
+        for (access in entries) {
+            val refused = apply(access, principal, arguments, list, scheme)
+            if (refused != null) {
+                return refused
             }
         }
         val takes = method == "tools/call" || method == "prompts/get"
@@ -1349,7 +1347,7 @@ class ZitadelMcpEndpoint(
             team != null &&
                 ((team.required == true && principal.team == null) ||
                     (argument != null &&
-                        (principal.team == null || principal.team?.value != arguments[argument])))
+                        (principal.team == null || principal.team.value != arguments[argument])))
         ) {
             return refuse(403, ZitadelErrorCode.PERMISSION_MISSING)
         }

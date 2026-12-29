@@ -1627,6 +1627,25 @@ internal class EndpointTest {
         }
     }
 
+    class SharedAnonymousCallCases {
+        @Test
+        fun refusesACallToAPrivateToolWithoutAToken() {
+            val shared = Shared()
+            val response =
+                shared.send(
+                    shared.mcp.endpoint(notes(), options()),
+                    null,
+                    "POST",
+                    message(
+                        "tools/call",
+                        mapOf("name" to "secret", "arguments" to emptyMap<String, Any>()),
+                    ),
+                    null,
+                )
+            assertEquals(401, response.status)
+        }
+    }
+
     class ASessionKeepsTheRulesOfItsServer {
         @Test
         fun keepsTheRulesWhenALaterRequestAsksForAnotherServer() {
