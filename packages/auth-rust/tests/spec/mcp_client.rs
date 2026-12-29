@@ -9,7 +9,7 @@ use crate::fixture::{app_with, location};
 use crate::mcp_server::serve_mcp;
 
 #[tokio::test]
-async fn an_agent_logs_in_before_it_calls_an_mcp_server() {
+async fn logs_in_and_reaches_a_protected_server() {
     let mut app = app_with("zitadel", |builder| {
         builder.allowed_private_hosts(["127.0.0.1", "localhost"])
     })
@@ -46,4 +46,18 @@ async fn an_agent_logs_in_before_it_calls_an_mcp_server() {
     let result = session.call_tool(CallToolRequestParams::new("list")).await;
 
     assert!(format!("{result:?}").contains("none"), "{result:?}");
+}
+
+#[tokio::test]
+async fn refuses_a_server_with_a_private_address() {
+    let app = app_with("zitadel", |builder| builder).await;
+    let client = ZitadelMcpClient::new(&app.auth).unwrap();
+
+    let error = client
+        .connect("https://127.0.0.1/mcp", "ada")
+        .await
+        .err()
+        .unwrap();
+
+    assert!(!error.code().as_str().is_empty());
 }
