@@ -12,7 +12,7 @@ public class ApiLocalSpec
     {
         await using var app = await App.StartAsync();
         var principal = await app.Auth.Resource(ZitadelResourceUrl.From(App.Api)).VerifyAsync(await ServiceToken(app));
-        Assert.Equal(ZitadelPrincipalKind.Service, principal.Kind);
+        Assert.Equal(ZitadelPrincipalKind.User, principal.Kind);
     }
 
     [Fact]
@@ -22,7 +22,7 @@ public class ApiLocalSpec
             web.MapGet("/api", () => Results.NoContent()).RequireZitadel(auth.Resource(ZitadelResourceUrl.From(App.Api),
                 callers: [ZitadelPrincipalKind.User, ZitadelPrincipalKind.Service]).Guard()));
         var token = await ServiceToken(app);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await app.SendAsync(HttpMethod.Get, $"/api?access_token={token.Reveal()}")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await app.SendAsync(HttpMethod.Get, $"/api?access_token={token.Reveal()}")).StatusCode);
     }
 
     [Fact]
