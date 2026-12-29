@@ -50,7 +50,10 @@ async fn lets_a_fresh_enough_login_in() {
 
 #[tokio::test]
 async fn sends_a_login_that_is_too_old_to_the_login_page() {
-    let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs();
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_secs();
     let clock = ZitadelFixedClock::at(now);
     let mut app = app_with("zitadel", |builder| builder.clock(clock.clone())).await;
     let guard = app

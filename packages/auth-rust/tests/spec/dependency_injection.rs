@@ -112,6 +112,11 @@ async fn ends_a_login_that_the_hook_refuses() {
     let response = app.browser.get(back).send().await.unwrap();
     assert_eq!(response.status(), 403);
 
-    let after = app.still.get(format!("{}/orders", app.url)).send().await.unwrap();
+    let after = app
+        .still
+        .get(format!("{}/orders", app.url))
+        .send()
+        .await
+        .unwrap();
     assert_eq!(after.status(), 302);
 }

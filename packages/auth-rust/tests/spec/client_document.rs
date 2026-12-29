@@ -23,13 +23,19 @@ async fn is_served_at_its_own_address() {
 
 #[test]
 fn cannot_use_as_client_id() {
-    for address in ["http://app.example.com/client.json", "https://app.example.com"] {
+    for address in [
+        "http://app.example.com/client.json",
+        "https://app.example.com",
+    ] {
         let info = ZitadelClientInfo::new(
             "Orders",
             ["https://app.example.com/callback".parse().unwrap()],
         );
 
-        assert!(ZitadelClientDocument::new(address.parse().unwrap(), info).is_err(), "{address}");
+        assert!(
+            ZitadelClientDocument::new(address.parse().unwrap(), info).is_err(),
+            "{address}"
+        );
     }
 }
 

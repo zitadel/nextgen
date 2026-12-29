@@ -44,8 +44,16 @@ async fn reuses_the_token_while_it_lasts() {
     let transport = ZitadelScriptedTransport::over(ZitadelReqwestClient::new().unwrap());
     let app = app_with("zitadel", |builder| builder.http_client(transport.clone())).await;
 
-    app.auth.service_tokens(Vec::new(), Vec::new()).token().await.unwrap();
-    app.auth.service_tokens(Vec::new(), Vec::new()).token().await.unwrap();
+    app.auth
+        .service_tokens(Vec::new(), Vec::new())
+        .token()
+        .await
+        .unwrap();
+    app.auth
+        .service_tokens(Vec::new(), Vec::new())
+        .token()
+        .await
+        .unwrap();
 
     assert_eq!(token_requests(&transport), 1);
 }
@@ -53,16 +61,27 @@ async fn reuses_the_token_while_it_lasts() {
 #[tokio::test]
 async fn gets_a_new_token_before_the_old_one_expires() {
     let transport = ZitadelScriptedTransport::over(ZitadelReqwestClient::new().unwrap());
-    let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs();
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_secs();
     let clock = ZitadelFixedClock::at(now);
     let app = app_with("zitadel", |builder| {
         builder.http_client(transport.clone()).clock(clock.clone())
     })
     .await;
-    app.auth.service_tokens(Vec::new(), Vec::new()).token().await.unwrap();
+    app.auth
+        .service_tokens(Vec::new(), Vec::new())
+        .token()
+        .await
+        .unwrap();
 
     clock.advance(Duration::from_secs(280));
-    app.auth.service_tokens(Vec::new(), Vec::new()).token().await.unwrap();
+    app.auth
+        .service_tokens(Vec::new(), Vec::new())
+        .token()
+        .await
+        .unwrap();
 
     assert_eq!(token_requests(&transport), 2);
 }

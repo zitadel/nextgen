@@ -37,9 +37,18 @@ async fn sends_the_browser_to_the_login_server_with_pkce() {
     let mut app = app("zitadel").await;
     app.serve(Router::new().route("/orders", app.guarded()));
 
-    let first = app.still.get(format!("{}/orders", app.url)).send().await.unwrap();
+    let first = app
+        .still
+        .get(format!("{}/orders", app.url))
+        .send()
+        .await
+        .unwrap();
 
-    assert!(location(&first).contains("code_challenge_method=S256"), "{}", location(&first));
+    assert!(
+        location(&first).contains("code_challenge_method=S256"),
+        "{}",
+        location(&first)
+    );
 }
 
 #[tokio::test]
@@ -73,7 +82,12 @@ async fn refuses_a_callback_that_was_used_before() {
 async fn refuses_a_login_that_the_login_server_refused() {
     let mut app = app("zitadel").await;
     app.serve(Router::new().route("/orders", app.guarded()));
-    let started = app.still.get(format!("{}/orders", app.url)).send().await.unwrap();
+    let started = app
+        .still
+        .get(format!("{}/orders", app.url))
+        .send()
+        .await
+        .unwrap();
     let state = url::Url::parse(&location(&started))
         .unwrap()
         .query_pairs()
@@ -84,7 +98,10 @@ async fn refuses_a_login_that_the_login_server_refused() {
 
     let response = app
         .still
-        .get(format!("{}/auth/callback?error=access_denied&state={state}", app.url))
+        .get(format!(
+            "{}/auth/callback?error=access_denied&state={state}",
+            app.url
+        ))
         .send()
         .await
         .unwrap();
@@ -99,7 +116,10 @@ async fn never_returns_to_another_site() {
 
     let response = app
         .browser
-        .get(format!("{}/auth/login?return_to=https://evil.example.com/", app.url))
+        .get(format!(
+            "{}/auth/login?return_to=https://evil.example.com/",
+            app.url
+        ))
         .send()
         .await
         .unwrap();

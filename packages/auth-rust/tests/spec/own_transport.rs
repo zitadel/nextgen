@@ -38,7 +38,10 @@ async fn carries_every_call_to_the_server() {
     app.browser.get(back).send().await.unwrap();
 
     let urls = urls.lock().unwrap();
-    assert!(urls.iter().any(|url| url.ends_with("/zitadel/token")), "{urls:?}");
+    assert!(
+        urls.iter().any(|url| url.ends_with("/zitadel/token")),
+        "{urls:?}"
+    );
 }
 
 #[tokio::test]

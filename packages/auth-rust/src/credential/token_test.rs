@@ -60,7 +60,10 @@ mod secrets_never_print {
         let token = ZitadelAccessToken::new("s3cret");
         let shown = format!("{secret:?} {secret:#?} {token:?} {token:#?}");
         let json = serde_json::to_string(&(&secret, &token)).unwrap();
-        assert!(!shown.contains("s3cret") && !json.contains("s3cret"), "{shown} {json}");
+        assert!(
+            !shown.contains("s3cret") && !json.contains("s3cret"),
+            "{shown} {json}"
+        );
         assert_eq!(secret.reveal(), "s3cret");
         assert_eq!(token.reveal(), "s3cret");
     }

@@ -67,9 +67,10 @@ async fn refuses_a_service_where_only_users_may_call() {
         .resource(API.parse().unwrap())
         .verifier(app.auth.remote_verifier())
         .callers([ZitadelPrincipalKind::User]);
-    let routes = Router::new()
-        .route("/orders", app.guarded())
-        .route("/users", get(no_content).route_layer(users.guard().into_layer()));
+    let routes = Router::new().route("/orders", app.guarded()).route(
+        "/users",
+        get(no_content).route_layer(users.guard().into_layer()),
+    );
     app.serve(routes);
     let token = app.get("/orders").await.headers()["x-token"]
         .to_str()
@@ -93,7 +94,10 @@ async fn names_the_scope_that_is_missing() {
         .auth
         .resource(API.parse().unwrap())
         .scopes(["orders:write".parse().unwrap()]);
-    app.serve(Router::new().route("/api", get(no_content).route_layer(scoped.guard().into_layer())));
+    app.serve(Router::new().route(
+        "/api",
+        get(no_content).route_layer(scoped.guard().into_layer()),
+    ));
     let token = app.service_token().await;
 
     let response = reqwest::Client::new()
@@ -116,7 +120,10 @@ async fn names_the_scope_that_is_missing() {
 async fn starts_no_login_at_an_api_guard() {
     let mut app = app("zitadel").await;
     let api = app.auth.resource(API.parse().unwrap());
-    app.serve(Router::new().route("/api", get(no_content).route_layer(api.guard().into_layer())));
+    app.serve(Router::new().route(
+        "/api",
+        get(no_content).route_layer(api.guard().into_layer()),
+    ));
 
     let response = app
         .still
