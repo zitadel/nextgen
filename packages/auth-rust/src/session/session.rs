@@ -1,4 +1,4 @@
-use super::sources::ZitadelHostedSession;
+use super::sources::{LapsingSource, ZitadelHostedSession};
 use crate::config::{ZitadelLifetime, ZitadelSignInOptions};
 use crate::credential::ZitadelAccessToken;
 use crate::dialect::{ZitadelDialect, ZitadelPrincipal};
@@ -246,6 +246,7 @@ pub struct ZitadelSessions {
     renewer: ZitadelTokenRenewer,
     services: ZitadelServices,
     entry: Entry,
+    lapsing: Option<Arc<dyn LapsingSource>>,
 }
 
 /// Where a user logs in.
@@ -298,7 +299,14 @@ impl ZitadelSessions {
             renewer,
             services,
             entry: Entry::Route(login_url),
+            lapsing: None,
         }
+    }
+
+    /// The source of the library, which also clears the cookie of a session whose lifetime ended.
+    pub(crate) fn with_lapsing(mut self, lapsing: Option<Arc<dyn LapsingSource>>) -> Self {
+        self.lapsing = lapsing;
+        self
     }
 
     /// The sessions of the hosted login, whose login page belongs to the application.
@@ -314,6 +322,7 @@ impl ZitadelSessions {
             renewer,
             services,
             entry: Entry::Page { path, sign_in },
+            lapsing: None,
         }
     }
 
@@ -411,30 +420,50 @@ impl ZitadelSessions {
 
     /// Loads the session, renews its token when it is about to expire, and saves it.
     pub async fn open(&self, parts: &Parts) -> Result<Option<ZitadelRenewedSession>> {
-        match self.fresh(parts).await? {
+        match self.opened(parts, false).await? {
             (None, cleared) if !cleared.is_empty() && !self.is_hosted() => {
                 Err(ZitadelAuthError::RenewalRefused)
             }
-            (session, _) => Ok(session),
+            (session, _) => Ok(self.owned(session)),
         }
     }
 
     /// The session of [`Self::open`], for a framework wrapper. A session that a refused
-    /// renewal ended is none, with the cookies that clear it.
+    /// renewal ended is none, with the cookies that clear it. A session whose lifetime ended is
+    /// none, with the cookies that clear it too.
     pub async fn fresh(
         &self,
         parts: &Parts,
     ) -> Result<(Option<ZitadelRenewedSession>, Vec<HeaderValue>)> {
-        let (mut renewed, cleared) = self.opened(parts).await?;
+        let (renewed, cleared) = self.opened(parts, true).await?;
+        Ok((self.owned(renewed), cleared))
+    }
+
+    /// Records that this service owns the session.
+    fn owned(&self, mut renewed: Option<ZitadelRenewedSession>) -> Option<ZitadelRenewedSession> {
         if let Some(found) = &mut renewed {
             found.session.owner = self.identity();
         }
-        Ok((renewed, cleared))
+        renewed
+    }
+
+    /// Loads the session. With `clear_lapsed`, a session whose lifetime ended comes with the
+    /// cookies that clear it, when this service has a source of its own.
+    async fn load_for(
+        &self,
+        parts: &Parts,
+        clear_lapsed: bool,
+    ) -> Result<(Option<ZitadelUserSession>, Vec<HeaderValue>)> {
+        match &self.lapsing {
+            Some(lapsing) if clear_lapsed => lapsing.load_lapsing(parts).await,
+            _ => Ok((self.source.load(parts).await?, Vec::new())),
+        }
     }
 
     async fn opened(
         &self,
         parts: &Parts,
+        clear_lapsed: bool,
     ) -> Result<(Option<ZitadelRenewedSession>, Vec<HeaderValue>)> {
         if crate::proof::dpop::carries_token(parts) {
             return Ok((None, Vec::new()));
@@ -448,8 +477,9 @@ impl ZitadelSessions {
                 (None, cookies) => (None, cookies),
             });
         }
-        let Some(session) = self.source.load(parts).await? else {
-            return Ok((None, Vec::new()));
+        let (loaded, lapsed) = self.load_for(parts, clear_lapsed).await?;
+        let Some(session) = loaded else {
+            return Ok((None, lapsed));
         };
         if self.source.keeps_sessions() && self.renewal_due(&session) {
             // Read, renew and save under one lock, so that another request of the same session
@@ -460,9 +490,9 @@ impl ZitadelSessions {
                 .locker
                 .lock(&key, Self::LOCK, Self::LOCK)
                 .await?;
-            let renewed = match self.source.load(parts).await {
-                Ok(Some(current)) => self.renewed(parts, current).await,
-                Ok(None) => Ok((None, Vec::new())),
+            let renewed = match self.load_for(parts, clear_lapsed).await {
+                Ok((Some(current), _)) => self.renewed(parts, current).await,
+                Ok((None, cleared)) => Ok((None, cleared)),
                 Err(error) => Err(error),
             };
             lease.release().await;

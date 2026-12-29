@@ -90,6 +90,18 @@ const CHUNK: usize = 4000;
 
 const CHUNKS: usize = 9;
 
+/// A source of the library that clears its own cookies when a session has passed its idle or
+/// maximum lifetime.
+#[async_trait]
+pub(crate) trait LapsingSource: Send + Sync {
+    /// The session of a request. When its lifetime has passed, it is none, with the cookies that
+    /// clear it, and a stored session is deleted.
+    async fn load_lapsing(
+        &self,
+        request: &Parts,
+    ) -> Result<(Option<ZitadelUserSession>, Vec<HeaderValue>)>;
+}
+
 /// Keeps the whole session in an encrypted cookie, in at most nine chunks.
 #[derive(Clone)]
 pub struct ZitadelCookieSession {
@@ -121,11 +133,9 @@ impl ZitadelCookieSession {
             .map(|i| self.cookies.clear(&format!("{name}.{i}")))
             .collect()
     }
-}
 
-#[async_trait]
-impl ZitadelUserSessionSource for ZitadelCookieSession {
-    async fn load(&self, request: &Parts) -> Result<Option<ZitadelUserSession>> {
+    /// The session of the cookie, whatever its age. A cookie that cannot be opened is none.
+    fn read(&self, request: &Parts) -> Option<ZitadelUserSession> {
         let jar = Cookies::read(request);
         let name = self.cookies.name(SESSION_COOKIE);
         let mut chunks = 0;
@@ -137,17 +147,34 @@ impl ZitadelUserSessionSource for ZitadelCookieSession {
                 .copied()
                 .collect(),
         };
-        let Ok(plain) = self.sealer.open(PURPOSE, &value) else {
-            return Ok(None);
-        };
-        let Ok(mut session) = serde_json::from_slice::<ZitadelUserSession>(&plain) else {
-            return Ok(None);
-        };
-        let now = self.services.unix_now();
-        session.checked_at = now;
+        let plain = self.sealer.open(PURPOSE, &value).ok()?;
+        let mut session = serde_json::from_slice::<ZitadelUserSession>(&plain).ok()?;
+        session.checked_at = self.services.unix_now();
         session.chunks = chunks;
         session.stored = true;
-        Ok((!session.ended(self.lifetime, now)).then_some(session))
+        Some(session)
+    }
+}
+
+#[async_trait]
+impl LapsingSource for ZitadelCookieSession {
+    async fn load_lapsing(
+        &self,
+        request: &Parts,
+    ) -> Result<(Option<ZitadelUserSession>, Vec<HeaderValue>)> {
+        match self.read(request) {
+            Some(session) if session.ended(self.lifetime, session.checked_at) => {
+                Ok((None, self.end(session).await?))
+            }
+            session => Ok((session, Vec::new())),
+        }
+    }
+}
+
+#[async_trait]
+impl ZitadelUserSessionSource for ZitadelCookieSession {
+    async fn load(&self, request: &Parts) -> Result<Option<ZitadelUserSession>> {
+        Ok(self.load_lapsing(request).await?.0)
     }
 
     async fn save(&self, session: &ZitadelUserSession) -> Result<Vec<HeaderValue>> {
@@ -426,13 +453,9 @@ impl ZitadelStoredSession {
     }
 }
 
-#[async_trait]
-impl ZitadelUserSessionSource for ZitadelStoredSession {
-    fn keeps_sessions(&self) -> bool {
-        true
-    }
-
-    async fn load(&self, request: &Parts) -> Result<Option<ZitadelUserSession>> {
+impl ZitadelStoredSession {
+    /// The session that the cookie names, whatever its age.
+    async fn read(&self, request: &Parts) -> Result<Option<ZitadelUserSession>> {
         let jar = Cookies::read(request);
         let Some(id) = jar
             .get(self.cookies.name(SESSION_COOKIE))
@@ -454,14 +477,35 @@ impl ZitadelUserSessionSource for ZitadelStoredSession {
         else {
             return Ok(None);
         };
-        let now = self.services.unix_now();
-        session.checked_at = now;
+        session.checked_at = self.services.unix_now();
         session.stored = true;
-        if session.ended(self.lifetime, now) {
-            self.store.delete(&id).await?;
-            return Ok(None);
-        }
         Ok(Some(session))
+    }
+}
+
+#[async_trait]
+impl LapsingSource for ZitadelStoredSession {
+    async fn load_lapsing(
+        &self,
+        request: &Parts,
+    ) -> Result<(Option<ZitadelUserSession>, Vec<HeaderValue>)> {
+        match self.read(request).await? {
+            Some(session) if session.ended(self.lifetime, session.checked_at) => {
+                Ok((None, self.end(session).await?))
+            }
+            session => Ok((session, Vec::new())),
+        }
+    }
+}
+
+#[async_trait]
+impl ZitadelUserSessionSource for ZitadelStoredSession {
+    fn keeps_sessions(&self) -> bool {
+        true
+    }
+
+    async fn load(&self, request: &Parts) -> Result<Option<ZitadelUserSession>> {
+        Ok(self.load_lapsing(request).await?.0)
     }
 
     async fn save(&self, session: &ZitadelUserSession) -> Result<Vec<HeaderValue>> {

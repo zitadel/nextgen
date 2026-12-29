@@ -257,6 +257,49 @@ mod cookie_ends {
     }
 }
 
+#[tokio::test]
+async fn clears_the_cookie_of_an_expired_session() {
+    let world = World::new();
+    let cookie = world.cookie_source();
+    let cookies = cookie.save(&login()).await.unwrap();
+    let store = ZitadelMemoryStore::default();
+    let stored = ZitadelStoredSession::new(
+        store.clone(),
+        sealer(),
+        LIFETIME,
+        &url(),
+        world.services.clone(),
+    );
+    let stored_cookies = stored.save(&login()).await.unwrap();
+    world.clock.advance(Duration::from_secs(5 * 3600));
+
+    let (none, nothing) = cookie.load_lapsing(&request(&[])).await.unwrap();
+    assert!(none.is_none() && nothing.is_empty());
+
+    let (session, cleared) = cookie.load_lapsing(&request(&cookies)).await.unwrap();
+    let names: Vec<&str> = cleared.iter().map(name).collect();
+    assert!(session.is_none());
+    assert_eq!(names.len(), 10);
+    assert!(names.contains(&SESSION_COOKIE));
+    assert!(names.contains(&"__Host-zitadel-session.9"));
+    assert!(
+        cleared
+            .iter()
+            .all(|c| c.to_str().unwrap().contains("Max-Age=0"))
+    );
+
+    let (session, cleared) = stored
+        .load_lapsing(&request(&stored_cookies))
+        .await
+        .unwrap();
+    assert!(session.is_none());
+    assert_eq!(cleared.len(), 1);
+    assert_eq!(name(&cleared[0]), SESSION_COOKIE);
+    assert!(cleared[0].to_str().unwrap().contains("Max-Age=0"));
+    let id = "s1".parse().unwrap();
+    assert!(store.read(&id).await.unwrap().is_none());
+}
+
 mod stored_session {
     use super::*;
 
