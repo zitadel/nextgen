@@ -433,7 +433,9 @@ def test_BackChannelRefusesAnEventThatIsNotAnObject(value: Any) -> None:
     claims = ZitadelJwt.peek(issuer.logout_token(session_id="sid-ada"))
     issuer.claims = {}
     event = "http://schemas.openid.net/event/backchannel-logout"
-    token = issuer.token({**claims, "jti": "event", "events": {event: value}}, {"typ": "logout+jwt"})
+    token = issuer.token(
+        {**claims, "jti": "event", "events": {event: value}}, {"typ": "logout+jwt"}
+    )
     assert auth.logout.back_channel().receive(_message(token)).status == 400
     assert store.read("session-ada") is not None
 
