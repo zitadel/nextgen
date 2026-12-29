@@ -11,6 +11,7 @@ import com.zitadel.auth.grant.ZitadelTokenClient;
 import com.zitadel.auth.grant.ZitadelTokenRenewer;
 import com.zitadel.auth.grant.ZitadelTokenSet;
 import com.zitadel.auth.identifier.ZitadelClientId;
+import com.zitadel.auth.identifier.ZitadelResourceUrl;
 import com.zitadel.auth.identifier.ZitadelScope;
 import com.zitadel.auth.identifier.ZitadelTeamId;
 import com.zitadel.auth.metadata.ZitadelServerMetadata;
@@ -99,6 +100,35 @@ class SessionTest {
         var error = assertThrows(ZitadelAuthException.class, () -> sessions.open(request(held)));
         assertEquals(ZitadelErrorCode.RENEWAL_REFUSED, error.code());
         assertNull(store.read(com.zitadel.auth.identifier.ZitadelSessionId.of("s1")), "not deleted");
+    }
+
+    @Test
+    void keepsTheSessionWhenTheServerIsDown() {
+        var source = cookies();
+        var held = source.save(login(clock, "refresh-old"));
+        clock.advance(Duration.ofSeconds(601));
+        var opened = sessions(source, renewer(503, "{\"error\":\"unavailable\"}")).open(request(held));
+        assertNotNull(opened.session());
+        var error = assertThrows(ZitadelAuthException.class, () -> opened.session().accessToken());
+        assertEquals(ZitadelErrorCode.SERVER_UNAVAILABLE, error.code());
+    }
+
+    @Test
+    void doesNotRenewOnLoad() {
+        var source = cookies();
+        var held = source.save(login(clock, "refresh-old"));
+        clock.advance(Duration.ofSeconds(599));
+        var loaded = sessions(source, renewer(200, "{\"access_token\":\"access-new\",\"token_type\":\"Bearer\","
+                + "\"expires_in\":600,\"refresh_token\":\"refresh-new\"}")).load(request(held));
+        assertEquals("access-old", loaded.accessToken().reveal());
+    }
+
+    @Test
+    void needsALoginForAResourceWithoutAToken() {
+        var session = login(clock, "r");
+        var error = assertThrows(ZitadelAuthException.class,
+                () -> session.accessTokenFor(ZitadelResourceUrl.of("https://a")));
+        assertEquals(ZitadelErrorCode.LOGIN_REQUIRED, error.code());
     }
 
     @Test
