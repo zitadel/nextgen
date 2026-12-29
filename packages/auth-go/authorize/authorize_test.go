@@ -58,7 +58,7 @@ func TestAcceptsTheStateOfTheAttempt(t *testing.T) {
 func TestRefusesTheAnswer(t *testing.T) {
 	t.Parallel()
 	step := authorize.NewStateStep(rand.Reader)
-	for _, params := range []url.Values{{}, {"state": {"x"}}} {
+	for _, params := range []url.Values{{}, {"state": {""}}, {"state": {"x"}}} {
 		_, err := step.Accept(t.Context(), authorize.ZitadelAuthorizeAnswer{State: "s", Params: params})
 		if !errors.Is(err, failure.CodeCallbackInvalid) {
 			t.Error(params, err)
@@ -152,6 +152,7 @@ func TestWithGives(t *testing.T) {
 		{authorize.ZitadelAssurance{MFA: true}, "", []string{"mfa"}, time.Time{}, true},
 		{authorize.ZitadelAssurance{MFA: true}, "mfa", nil, time.Time{}, true},
 		{authorize.ZitadelAssurance{MFA: true}, "", []string{"pwd"}, time.Time{}, false},
+		{authorize.ZitadelAssurance{MFA: true}, "pwd", nil, now, false},
 		{authorize.ZitadelAssurance{ACRValues: []string{"gold"}}, "gold", nil, time.Time{}, true},
 		{authorize.ZitadelAssurance{ACRValues: []string{"gold"}}, "", nil, time.Time{}, false},
 		{authorize.ZitadelAssurance{MaxAge: time.Minute}, "", nil, now.Add(-50 * time.Second), true},
@@ -205,10 +206,7 @@ func TestGivesTheChallengeOf(t *testing.T) {
 	} {
 		t.Run(strconv.Itoa(i), func(t *testing.T) {
 			raw, err := base64.RawURLEncoding.DecodeString(c.Verifier)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if base64.RawURLEncoding.EncodeToString(raw) != c.Verifier {
+			if err != nil || base64.RawURLEncoding.EncodeToString(raw) != c.Verifier {
 				if got := authorize.Challenge(c.Verifier); got != c.Challenge {
 					t.Error(c.Verifier, got)
 				}
