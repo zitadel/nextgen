@@ -62,3 +62,24 @@ async fn a_bad_logout_message_is_refused() {
     assert_eq!(sent.status(), 400);
     assert_eq!(app.get("/orders").await.status(), 200);
 }
+
+#[tokio::test]
+async fn a_changed_logout_message_is_refused() {
+    let mut app = app_with("zitadel", |builder| {
+        builder.session_store(ZitadelMemoryStore::default())
+    })
+    .await;
+    app.serve(Router::new().route("/orders", app.guarded()));
+    app.get("/orders").await;
+
+    let changed = format!("{}x", logout_token(&app).await);
+    let sent = reqwest::Client::new()
+        .post(format!("{}/auth/backchannel-logout", app.url))
+        .form(&[("logout_token", changed)])
+        .send()
+        .await
+        .unwrap();
+
+    assert_eq!(sent.status(), 400);
+    assert_eq!(app.get("/orders").await.status(), 200);
+}

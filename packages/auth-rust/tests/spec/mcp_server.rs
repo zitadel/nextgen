@@ -85,3 +85,13 @@ async fn an_mcp_server_refuses_a_call_without_a_token() {
 
     assert_eq!(response.status(), 401);
 }
+
+#[tokio::test]
+async fn an_mcp_server_refuses_a_token_that_is_not_one() {
+    let mut app = app("zitadel").await;
+    let address = serve_mcp(&mut app);
+
+    let response = post(&address, "tools/call", Some("nonsense")).await;
+
+    assert_eq!(response.status(), 401);
+}

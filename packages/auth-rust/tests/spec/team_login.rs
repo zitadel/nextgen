@@ -27,3 +27,22 @@ async fn a_project_of_an_api_that_is_not_asked_for_is_refused() {
 
     assert_eq!(error.code().as_str(), "config_invalid");
 }
+
+#[tokio::test]
+async fn a_login_without_a_team_asks_for_no_team() {
+    let app = app("zitadel").await;
+
+    let redirect = app
+        .auth
+        .login()
+        .start(ZitadelLoginStartOptions::new())
+        .await
+        .unwrap();
+
+    let response: http::Response<()> = redirect.into();
+    let location = response.headers()["location"].to_str().unwrap();
+    assert!(
+        !location.contains("urn%3Azitadel%3Aiam%3Aorg%3Aid"),
+        "{location}"
+    );
+}
