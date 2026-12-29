@@ -75,7 +75,7 @@ final class MeTest extends AuthTestCase
     }
 
     #[DataProvider('refusedStatuses')]
-    public function testMeFailsWhenTheServerRefuses(int $status, string $want): void
+    public function testMapsStatusToTheErrorCode(int $status, string $want): void
     {
         $me = $this->me();
         $this->override = static fn(): ResponseInterface => self::json($status, ['code' => 'x']);
