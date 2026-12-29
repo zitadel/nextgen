@@ -2,12 +2,14 @@ package client_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -18,6 +20,7 @@ import (
 
 	"go.zitadel.com/auth"
 	"go.zitadel.com/auth/client"
+	"go.zitadel.com/auth/credential"
 	"go.zitadel.com/auth/failure"
 	"go.zitadel.com/auth/identifier"
 	"go.zitadel.com/auth/policy"
@@ -129,12 +132,14 @@ type recording struct {
 	locks *port.ZitadelMemoryLocker
 
 	mu     sync.Mutex
+	keys   []string
 	values []string
 	locked int
 }
 
 func (r *recording) Put(ctx context.Context, key string, value []byte, life time.Duration) error {
 	r.mu.Lock()
+	r.keys = append(r.keys, key)
 	r.values = append(r.values, string(value))
 	r.mu.Unlock()
 	return r.ZitadelMemoryTokenStore.Put(ctx, key, value, life)
@@ -605,5 +610,231 @@ func TestAppClientServerVectors(t *testing.T) {
 				t.Fatal(err)
 			}
 		})
+	}
+}
+
+func TestConnectAsksForALoginWithPKCE(t *testing.T) {
+	t.Parallel()
+	c, w := platform(t, local)
+	_, err := c.Connect(t.Context(), w.api, "user-1")
+	failed, ok := errors.AsType[*auth.ZitadelAuthError](err)
+	if !ok || failed.LoginURL == nil {
+		t.Fatal(err)
+	}
+	query := failed.LoginURL.Query()
+	if query.Get("resource") != w.api || query.Get("code_challenge_method") != "S256" || query.Get("client_id") != string(w.issuer.Config().ClientID) {
+		t.Fatal(failed.LoginURL.String())
+	}
+}
+
+func TestConnectRefusesAnswerOfAnotherIssuer(t *testing.T) {
+	t.Parallel()
+	c, w := platform(t, local)
+	_, err := c.Connect(t.Context(), w.api, "user-1")
+	callback := follow(t, err)
+	query := callback.URL.Query()
+	query.Set("iss", "https://evil.example")
+	answer := httptest.NewRequest(http.MethodGet, "/callback?"+query.Encode(), nil)
+	if _, err := c.Finish(answer, "user-1"); !errors.Is(err, failure.CodeIssuerMismatch) {
+		t.Fatal(err)
+	}
+}
+
+// loggedIn returns a client that holds the token of one owner at the server.
+func loggedIn(t *testing.T) (*http.Client, world) {
+	t.Helper()
+	c, w := platform(t, local)
+	_, err := c.Connect(t.Context(), w.api, "user-1")
+	connected, err := c.Finish(follow(t, err), "user-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return connected, w
+}
+
+func TestTheTokenIsNotSentOutsideTheServerAddress(t *testing.T) {
+	t.Parallel()
+	connected, w := loggedIn(t)
+	for name, address := range map[string]string{
+		"another host":   "https://evil.example/mcp",
+		"a longer path":  w.api + "x",
+		"encoded dots":   w.api + "/..%2fadmin",
+		"encoded dots 2": w.api + "/%2e%2e%2fadmin",
+		"backslash":      w.api + "/..%5Cadmin",
+		"encoded slash":  w.api + "/a%2Fb",
+	} {
+		t.Run(name, func(t *testing.T) {
+			res, err := connected.Get(address)
+			if err == nil {
+				_ = res.Body.Close()
+			}
+			if !errors.Is(err, failure.CodeConfigInvalid) {
+				t.Error(address, err)
+			}
+		})
+	}
+}
+
+func TestServiceTokenIsNotSentToOtherAddresses(t *testing.T) {
+	t.Parallel()
+	c, w := platform(t, local)
+	svc, err := c.ConnectService(t.Context(), w.api)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := svc.Get("https://other.example.com/")
+	if err == nil {
+		_ = res.Body.Close()
+	}
+	if !errors.Is(err, failure.CodeConfigInvalid) {
+		t.Fatal(err)
+	}
+}
+
+// answering serves the address that a server publishes, and answers every other
+// call with the status and the challenge.
+func answering(t *testing.T, published func(address string) string, status int, challenge string) (*client.ZitadelMCPClient, string) {
+	t.Helper()
+	issuer := testkit.NewFakeIssuer(t, testkit.NewFixedClock(time.Now()))
+	cfg := issuer.Config()
+	cfg.RedirectURL = "http://localhost:9/callback"
+	var address string
+	web := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/.well-known/oauth-protected-resource") {
+			_, _ = fmt.Fprintf(w, `{"resource":%q,"authorization_servers":[%q]}`, published(address), cfg.Issuer)
+			return
+		}
+		if challenge != "" {
+			w.Header().Set("WWW-Authenticate", challenge)
+		}
+		w.WriteHeader(status)
+	}))
+	t.Cleanup(web.Close)
+	address = web.URL + "/mcp"
+	a, err := auth.New(cfg, local)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := client.NewClient(a, client.WithAppClientServers(web.URL))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c, address
+}
+
+func TestServiceCallIsRefusedWhenAScopeIsMissing(t *testing.T) {
+	t.Parallel()
+	c, address := answering(t, func(address string) string { return address }, http.StatusForbidden, `Bearer error="insufficient_scope"`)
+	svc, err := c.ConnectService(t.Context(), address)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := svc.Get(address)
+	if err == nil {
+		_ = res.Body.Close()
+	}
+	if !errors.Is(err, failure.CodePermissionMissing) {
+		t.Fatal(err)
+	}
+}
+
+func TestConnectRefusesAServerThatPublishesAnotherAddress(t *testing.T) {
+	t.Parallel()
+	for _, published := range []string{"https://mcp.example.com:8443/mcp", "not an address"} {
+		t.Run(published, func(t *testing.T) {
+			c, address := answering(t, func(string) string { return published }, http.StatusOK, "")
+			if _, err := c.Connect(t.Context(), address, "u"); !errors.Is(err, failure.CodeServerRefused) {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
+func TestConnectRefusesAnUnresolvableName(t *testing.T) {
+	t.Parallel()
+	c, _ := platform(t)
+	if _, err := c.Connect(t.Context(), "https://nowhere.invalid/mcp", "u"); !errors.Is(err, failure.CodeServerRefused) {
+		t.Fatal(err)
+	}
+}
+
+func TestNewClientRefusesARedirectAddressThatIsNotSecure(t *testing.T) {
+	t.Parallel()
+	issuer := testkit.NewFakeIssuer(t, testkit.NewFixedClock(time.Now()))
+	a, err := auth.New(issuer.Config())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, redirect := range []string{"https://app.example.com/auth/callback#part", "http://app.example.com/cb"} {
+		t.Run(redirect, func(t *testing.T) {
+			_, err := client.NewClient(a, client.WithRedirectURL(redirect))
+			failed, ok := errors.AsType[*auth.ZitadelAuthError](err)
+			if !ok || !errors.Is(err, failure.CodeConfigInvalid) || failed.Field != "redirectUrl" {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
+func TestStoredRecordsKeepTheSharedForm(t *testing.T) {
+	t.Parallel()
+	w := serve(t)
+	cfg := w.issuer.Config()
+	cfg.RedirectURL = "http://localhost:9/callback"
+	kept := &recording{ZitadelMemoryTokenStore: client.NewMemoryTokenStore(), locks: port.NewMemoryLocker()}
+	a, err := auth.New(cfg, local, auth.WithLocker(kept))
+	if err != nil {
+		t.Fatal(err)
+	}
+	connector, err := client.NewClient(a, client.WithAppClientServers(w.url), client.WithStore(kept))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = connector.Connect(t.Context(), w.api, "u")
+	if _, err := connector.Finish(follow(t, err), "u"); err != nil {
+		t.Fatal(err)
+	}
+	sealer, err := credential.NewSealer(cfg.Secrets)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(kept.values) != 2 || len(kept.keys) != 2 {
+		t.Fatal(len(kept.values), len(kept.keys))
+	}
+	keyForm := regexp.MustCompile(`^zitadel:mcp:[0-9a-f]{64}$`)
+	for _, key := range kept.keys {
+		if !keyForm.MatchString(key) {
+			t.Error(key)
+		}
+	}
+	opened := func(value string) map[string]any {
+		t.Helper()
+		raw, err := sealer.Open("mcp-client", value)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var record map[string]any
+		if err := json.Unmarshal(raw, &record); err != nil {
+			t.Fatal(err)
+		}
+		return record
+	}
+	attempt, token := opened(kept.values[0]), opened(kept.values[1])
+	shared := map[string]any{"owner": "u", "server": w.api, "issuer": string(cfg.Issuer)}
+	for _, record := range []map[string]any{attempt, token} {
+		for field, want := range shared {
+			if record[field] != want {
+				t.Error(field, record[field])
+			}
+		}
+	}
+	if _, ok := attempt["verifier"].(string); !ok {
+		t.Error("the attempt has no verifier", attempt)
+	}
+	if token["clientId"] != string(cfg.ClientID) || token["access"] == nil || token["expires"] == nil {
+		t.Error("the token record", token)
+	}
+	if _, has := token["verifier"]; has {
+		t.Error("the token record keeps the verifier", token)
 	}
 }

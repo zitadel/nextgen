@@ -34,10 +34,12 @@ import (
 	"go.zitadel.com/auth/dialect"
 	"go.zitadel.com/auth/grant"
 	"go.zitadel.com/auth/guard"
+	"go.zitadel.com/auth/identifier"
 	"go.zitadel.com/auth/jose"
 	"go.zitadel.com/auth/login"
 	"go.zitadel.com/auth/logout"
 	"go.zitadel.com/auth/permission"
+	"go.zitadel.com/auth/port"
 	"go.zitadel.com/auth/session"
 	"go.zitadel.com/auth/testkit"
 )
@@ -669,6 +671,165 @@ func TestThePlumbingIsNotExported(t *testing.T) {
 		for _, method := range methods {
 			if _, found := reflect.TypeOf(value).MethodByName(method); found {
 				t.Errorf("%T.%s is exported", value, method)
+			}
+		}
+	}
+}
+
+func TestTheCacheAndClockAreTheOnesGiven(t *testing.T) {
+	t.Parallel()
+	issuer := testkit.NewFakeIssuer(t, testkit.NewFixedClock(time.Now()))
+	cache := port.NewMemoryCache(time.Now, 0)
+	now := time.Date(2031, 5, 6, 7, 8, 9, 0, time.UTC)
+	a, err := auth.New(issuer.Config(), auth.WithCache(cache), auth.WithClock(func() time.Time { return now }))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a.Cache() != cache {
+		t.Fatal("the cache is not the one given")
+	}
+	if got := a.Clock()(); !got.Equal(now) {
+		t.Fatal(got)
+	}
+}
+
+func TestNewMakesNoCallToTheIssuer(t *testing.T) {
+	t.Parallel()
+	gone := httptest.NewServer(http.NotFoundHandler())
+	address := gone.URL
+	gone.Close()
+	if _, err := auth.New(config.ZitadelAuthConfig{Issuer: identifier.ZitadelIssuer(address), ClientID: "app"}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestReadyNeedsTheIssuer(t *testing.T) {
+	t.Parallel()
+	gone := httptest.NewServer(http.NotFoundHandler())
+	address := gone.URL
+	gone.Close()
+	a, err := auth.New(config.ZitadelAuthConfig{Issuer: identifier.ZitadelIssuer(address), ClientID: "app"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := a.Ready(t.Context()); err == nil {
+		t.Fatal("ready without an issuer")
+	}
+}
+
+func TestTheDefaultGuardProtectsWithoutWebSettings(t *testing.T) {
+	t.Parallel()
+	issuer := testkit.NewFakeIssuer(t, testkit.NewFixedClock(time.Now()))
+	a, err := auth.New(config.ZitadelAuthConfig{Issuer: identifier.ZitadelIssuer(issuer.URL), ClientID: "app"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	page := guard.Middleware(a.DefaultGuard())(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	w := httptest.NewRecorder()
+	page.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "https://app.example.com/orders", nil))
+	if w.Code != http.StatusUnauthorized {
+		t.Fatal(w.Code)
+	}
+}
+
+func TestLogoutReturnsToTheNamedPageLoggedOut(t *testing.T) {
+	t.Parallel()
+	server, _, _ := serve(t)
+	client := browser(t)
+	res, err := client.Get(server.URL + "/orders")
+	read(t, res, err)
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	res, err = client.PostForm(server.URL+"/auth/logout", url.Values{"return_to": {"/bye"}})
+	read(t, res, err)
+	location, err := url.Parse(res.Header.Get("Location"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err = client.Get(server.URL + "/auth/logout/callback?state=" + url.QueryEscape(location.Query().Get("state")))
+	read(t, res, err)
+	if res.StatusCode != http.StatusSeeOther || res.Header.Get("Location") != "/bye" {
+		t.Fatal(res.StatusCode, res.Header.Get("Location"))
+	}
+	res, err = client.Get(server.URL + "/orders")
+	read(t, res, err)
+	if res.StatusCode != http.StatusFound {
+		t.Fatal("still logged in", res.StatusCode)
+	}
+}
+
+func TestTheRoutesAreAtTheSharedPaths(t *testing.T) {
+	t.Parallel()
+	server, _, _ := serve(t)
+	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	for name, c := range map[string]struct {
+		method, path string
+		status       int
+	}{
+		"login":             {http.MethodGet, "/auth/login", http.StatusFound},
+		"callback":          {http.MethodGet, "/auth/callback", http.StatusBadRequest},
+		"logout":            {http.MethodPost, "/auth/logout", http.StatusSeeOther},
+		"logoutReturn":      {http.MethodGet, "/auth/logout/callback", http.StatusBadRequest},
+		"backChannelLogout": {http.MethodPost, "/auth/backchannel-logout", http.StatusBadRequest},
+	} {
+		r, _ := http.NewRequestWithContext(t.Context(), c.method, server.URL+c.path, nil)
+		res, err := client.Do(r)
+		read(t, res, err)
+		if res.StatusCode != c.status {
+			t.Error(name, res.StatusCode)
+		}
+	}
+}
+
+func TestDecideAllKeepsTheOrder(t *testing.T) {
+	t.Parallel()
+	_, issuer, a := serve(t, auth.WithDecider(firstObject{}))
+	p := caller(t, issuer, a)
+	one := permission.ZitadelObjectRef{Type: "d", ID: "1"}
+	two := permission.ZitadelObjectRef{Type: "d", ID: "2"}
+	answers, err := a.DecideAll(t.Context(), p, permission.Action("view"), []permission.ZitadelObjectRef{one, two})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(answers) != 2 || !answers[0].Allowed || answers[1].Allowed {
+		t.Fatal(answers)
+	}
+}
+
+func TestHostedReadyNeedsNoCall(t *testing.T) {
+	t.Parallel()
+	_, a := hostedApp(t)
+	if err := a.Ready(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestExportedTypesStartWithZitadel(t *testing.T) {
+	t.Parallel()
+	files, err := filepath.Glob("*.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	fset := token.NewFileSet()
+	for _, file := range files {
+		if strings.HasSuffix(file, "_test.go") {
+			continue
+		}
+		f, err := parser.ParseFile(fset, file, nil, parser.SkipObjectResolution)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, decl := range f.Decls {
+			gen, ok := decl.(*ast.GenDecl)
+			if !ok || gen.Tok != token.TYPE {
+				continue
+			}
+			for _, spec := range gen.Specs {
+				name := spec.(*ast.TypeSpec).Name.Name
+				if ast.IsExported(name) && !strings.HasPrefix(name, "Zitadel") {
+					t.Error(file, name)
+				}
 			}
 		}
 	}

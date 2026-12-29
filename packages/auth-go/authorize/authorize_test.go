@@ -141,3 +141,44 @@ func TestPKCEVectors(t *testing.T) {
 		})
 	}
 }
+
+func TestPKCEStepNeverSendsTheVerifier(t *testing.T) {
+	t.Parallel()
+	r, err := authorize.NewPKCEStep(rand.Reader).Prepare(t.Context(), request())
+	if err != nil || r.Verifier == "" {
+		t.Fatal(r, err)
+	}
+	if r.Params.Get("code_challenge_method") != "S256" || r.Params.Get("code_challenge") != authorize.Challenge(r.Verifier) {
+		t.Fatal(r.Params)
+	}
+	if strings.Contains(r.Params.Encode(), r.Verifier) {
+		t.Fatal("the verifier was sent")
+	}
+}
+
+func TestAssuranceMetDecidesEachRule(t *testing.T) {
+	t.Parallel()
+	now := time.Unix(100, 0)
+	mfa := []string{"mfa"}
+	for _, c := range []struct {
+		name      string
+		assurance authorize.ZitadelAssurance
+		acr       string
+		amr       []string
+		authTime  time.Time
+		want      bool
+	}{
+		{"mfa by amr", authorize.ZitadelAssurance{MFA: true}, "", []string{"mfa"}, time.Time{}, true},
+		{"mfa by acr", authorize.ZitadelAssurance{MFA: true}, "mfa", nil, time.Time{}, true},
+		{"mfa refused by pwd", authorize.ZitadelAssurance{MFA: true}, "", []string{"pwd"}, time.Time{}, false},
+		{"acr listed", authorize.ZitadelAssurance{ACRValues: []string{"gold"}}, "gold", nil, time.Time{}, true},
+		{"acr missing", authorize.ZitadelAssurance{ACRValues: []string{"gold"}}, "", nil, time.Time{}, false},
+		{"age within limit", authorize.ZitadelAssurance{MaxAge: time.Minute}, "", nil, now.Add(-50 * time.Second), true},
+		{"age over limit", authorize.ZitadelAssurance{MaxAge: 10 * time.Second}, "", nil, now.Add(-50 * time.Second), false},
+		{"age without auth time", authorize.ZitadelAssurance{MaxAge: 10 * time.Second}, "", nil, time.Time{}, false},
+	} {
+		if got := c.assurance.Met(c.acr, c.amr, c.authTime, mfa, now, 0); got != c.want {
+			t.Error(c.name, got)
+		}
+	}
+}

@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"go.zitadel.com/auth/failure"
 )
@@ -360,6 +361,97 @@ func TestADPoPChallengeNamesTheAlgorithms(t *testing.T) {
 		t.Fatal(got)
 	}
 	if got, ok := failure.ParseChallenge([]string{want}); !ok || got.String() != want {
+		t.Fatal(got)
+	}
+}
+
+func TestErrorCarriesFieldAndCause(t *testing.T) {
+	t.Parallel()
+	cause := errors.New("x")
+	err := failure.New(failure.CodeConfigInvalid, failure.Field("issuer"), failure.Cause(cause))
+	if err.Field != "issuer" || !errors.Is(err, cause) || err.Temporary {
+		t.Fatalf("%#v", err)
+	}
+	if got := err.Error(); got != "zitadel: config_invalid: issuer" {
+		t.Fatal(got)
+	}
+}
+
+func TestCodeConstantsAreTheContractCodes(t *testing.T) {
+	t.Parallel()
+	for code, want := range map[failure.ZitadelErrorCode]string{
+		failure.CodeAssuranceRequired: "assurance_required",
+		failure.CodeCallbackInvalid:   "callback_invalid",
+		failure.CodeConfigInvalid:     "config_invalid",
+		failure.CodeCredentialFailed:  "credential_failed",
+		failure.CodeIssuerMismatch:    "issuer_mismatch",
+		failure.CodeIssuerNotAllowed:  "issuer_not_allowed",
+		failure.CodeLoginRefused:      "login_refused",
+		failure.CodeLoginRequired:     "login_required",
+		failure.CodePermissionMissing: "permission_missing",
+		failure.CodeProofInvalid:      "proof_invalid",
+		failure.CodeProofLimitReached: "proof_limit_reached",
+		failure.CodeProofRepeated:     "proof_repeated",
+		failure.CodeRenewalRefused:    "renewal_refused",
+		failure.CodeServerRefused:     "server_refused",
+		failure.CodeServerUnavailable: "server_unavailable",
+		failure.CodeSessionTooLarge:   "session_too_large",
+		failure.CodeStoreUnavailable:  "store_unavailable",
+		failure.CodeTokenExpired:      "token_expired",
+		failure.CodeTokenInvalid:      "token_invalid",
+		failure.CodeTryAgain:          "try_again",
+		failure.CodeWebhookInvalid:    "webhook_invalid",
+	} {
+		if string(code) != want {
+			t.Errorf("%q, want %q", code, want)
+		}
+	}
+}
+
+func TestChallengeReadsTheRealmItWrites(t *testing.T) {
+	t.Parallel()
+	in := failure.ZitadelChallenge{Error: "insufficient_scope", Scope: []string{"a"}, Realm: `x "y"`}
+	out, ok := failure.ParseChallenge([]string{in.String()})
+	if !ok || out.Realm != in.Realm || out.Error != in.Error || !slices.Equal(out.Scope, in.Scope) {
+		t.Fatalf("%#v", out)
+	}
+}
+
+func TestChallengeCannotInjectHeaderLinesThroughTheError(t *testing.T) {
+	t.Parallel()
+	in := failure.ZitadelChallenge{Error: "a\r\nb"}
+	if got := in.String(); got != `Bearer error="ab"` {
+		t.Fatal(got)
+	}
+}
+
+func TestParseChallengeReadsLongHeadersQuickly(t *testing.T) {
+	t.Parallel()
+	for name, header := range map[string]string{
+		"a run of dashes":              "Bearer " + strings.Repeat("-", 200_000),
+		"quoted values that never end": "Bearer " + strings.Repeat(`a="\`, 50_000),
+	} {
+		t.Run(name, func(t *testing.T) {
+			start := time.Now()
+			got, ok := failure.ParseChallenge([]string{header})
+			if !ok || got.Error != "" {
+				t.Fatal(ok, got)
+			}
+			if elapsed := time.Since(start); elapsed >= time.Second {
+				t.Fatal(elapsed)
+			}
+		})
+	}
+}
+
+func TestADPoPChallengeNamesTheAlgorithmsAfterTheMetadata(t *testing.T) {
+	t.Parallel()
+	c := failure.ZitadelChallenge{Scheme: "DPoP", ResourceMetadata: "https://a.example/m", Algs: []string{"ES256", "EdDSA"}}
+	want := `DPoP resource_metadata="https://a.example/m", algs="ES256 EdDSA"`
+	if got := c.String(); got != want {
+		t.Fatal(got)
+	}
+	if got, ok := failure.ParseChallenge([]string{want}); !ok || !slices.Equal(got.Algs, c.Algs) {
 		t.Fatal(got)
 	}
 }

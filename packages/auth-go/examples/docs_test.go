@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -114,5 +115,53 @@ func TestTheReadmeNamesEveryOptionAndVariable(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+func sectionHeadings(t *testing.T, document string) []string {
+	t.Helper()
+	text, err := os.ReadFile(filepath.Join("..", document))
+	if err != nil {
+		t.Fatal(err)
+	}
+	unfenced := regexp.MustCompile("(?s)```.*?```").ReplaceAllString(string(text), "")
+	var headings []string
+	for _, found := range regexp.MustCompile(`(?m)^## (.+)$`).FindAllStringSubmatch(unfenced, -1) {
+		headings = append(headings, found[1])
+	}
+	return headings
+}
+
+func TestTheReadmeHasTheSectionsOfAllLibraries(t *testing.T) {
+	t.Parallel()
+	want := []string{
+		"Install",
+		"Supported frameworks",
+		"Quick start",
+		"Login",
+		"Protect routes",
+		"Protect an API",
+		"Protect an MCP server",
+		"Sessions and logout",
+		"Hosted login",
+		"Permissions",
+		"Configuration",
+		"Testing",
+		"Examples",
+		"License",
+	}
+	if got := sectionHeadings(t, "README.md"); !slices.Equal(got, want) {
+		t.Fatal(got)
+	}
+}
+
+func TestTheSkillHasNoDeeperHeadings(t *testing.T) {
+	t.Parallel()
+	text, err := os.ReadFile("../SKILL.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if regexp.MustCompile(`(?m)^###`).Match(text) {
+		t.Fatal("SKILL.md has a heading below level two")
 	}
 }
