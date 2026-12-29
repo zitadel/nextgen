@@ -10,7 +10,9 @@ use crate::proof::{
     ZitadelDPoPChecker, ZitadelDPoPSender, ZitadelHttpSignatureChecker, ZitadelHttpSignatureSender,
     ZitadelProofSender as _, ZitadelReplayGuard,
 };
-use crate::testkit::{ZitadelFakeIssuer, ZitadelFakeUser, ZitadelFixedClock, ec_signer};
+use crate::testkit::{
+    ZitadelFakeIssuer, ZitadelFakeUser, ZitadelFixedClock, ZitadelScriptedTransport, ec_signer,
+};
 use http_body_util::BodyExt as _;
 use serde_json::{Value, json};
 use std::time::Duration;
@@ -242,6 +244,31 @@ mod guard {
     }
 
     #[tokio::test]
+    async fn a_bare_dpop_scheme() {
+        let app = app();
+        let bare = ["DPoP".to_owned()];
+        answers(&app.resource(), "/", &bare, 400, "invalid_request").await;
+    }
+
+    #[tokio::test]
+    async fn a_token_for_the_portless_address_with_the_default_port() {
+        let app = app();
+        let headers = ada(&app, API).await;
+        let address = "https://orders.example.com:443".parse().unwrap();
+        answers(&app.auth.resource(address), "/", &headers, 200, "").await;
+    }
+
+    #[tokio::test]
+    async fn asks_the_server_about_an_opaque_token() {
+        let app = app();
+        let headers = ada(&app, API).await;
+        let resource = app.resource().verifier(app.auth.remote_verifier());
+        answers(&resource, "/", &headers, 200, "").await;
+        let calls = app.issuer.calls();
+        assert_eq!(calls.last().map(String::as_str), Some("/introspect"));
+    }
+
+    #[tokio::test]
     async fn token_in_the_query() {
         let app = app();
         let headers = ada(&app, API).await;
@@ -283,6 +310,20 @@ mod guard {
             "",
         )
         .await;
+    }
+
+    #[tokio::test]
+    async fn both_roles_in_the_active_team() {
+        let app = app();
+        let user = ZitadelFakeUser::new("ada")
+            .team("acme")
+            .role("reader", "acme")
+            .role("admin", "acme");
+        let token = app.issuer.access_token(&user, API, 3600).await;
+        let resource = app
+            .resource()
+            .roles(["reader".parse().unwrap(), "admin".parse().unwrap()]);
+        answers(&resource, "/", &bearer(&token), 200, "").await;
     }
 
     #[tokio::test]
@@ -389,6 +430,57 @@ mod expired_and_bound_and_forged_tokens {
         let answer = call(&app.resource(), "/", &bearer(&format!("{token}A"))).await;
         assert_eq!(answer.status, 401);
     }
+
+    async fn refused_as_invalid_token(typ: &str, change: Value) {
+        let app = app();
+        let token = app.token(typ, change).await;
+        answers(&app.resource(), "/", &bearer(&token), 401, "invalid_token").await;
+    }
+
+    #[tokio::test]
+    async fn expired_says_invalid_token() {
+        refused_as_invalid_token("at+jwt", json!({"exp": NOW - 120})).await;
+    }
+
+    #[tokio::test]
+    async fn id_token_says_invalid_token() {
+        refused_as_invalid_token("JWT", json!({"nonce": "n"})).await;
+    }
+
+    #[tokio::test]
+    async fn bound_says_invalid_token() {
+        refused_as_invalid_token("at+jwt", json!({"cnf": {"jkt": "x"}})).await;
+    }
+
+    #[tokio::test]
+    async fn other_issuer_says_invalid_token() {
+        refused_as_invalid_token("at+jwt", json!({"iss": "https://evil"})).await;
+    }
+
+    #[tokio::test]
+    async fn v4_without_sid_or_auth_time_for_a_user_and_a_service() {
+        let app = app();
+        let token = app.token("JWT", json!({"auth_time": null})).await;
+        let resource = app
+            .resource()
+            .callers([ZitadelPrincipalKind::User, ZitadelPrincipalKind::Service]);
+        answers(&resource, "/", &bearer(&token), 200, "").await;
+    }
+
+    #[tokio::test]
+    async fn v4_without_sid_or_auth_time_is_no_user() {
+        let app = app();
+        let token = app.token("JWT", json!({"auth_time": null})).await;
+        answers(&app.resource(), "/", &bearer(&token), 403, "").await;
+    }
+
+    #[tokio::test]
+    async fn a_service_token_with_a_user_id_is_no_user() {
+        let app = app();
+        let claims = json!({"sub": "123", "client_id": "robot", "auth_time": null});
+        let token = app.token("at+jwt", claims).await;
+        answers(&app.resource(), "/", &bearer(&token), 403, "").await;
+    }
 }
 
 fn address_of(url: &str) -> String {
@@ -482,6 +574,25 @@ impl ZitadelProofChecker for IgnoresTheKey {
     }
 }
 
+/// A checker that binds keys and accepts the proof of the key.
+struct BindsTheKey;
+
+#[async_trait]
+impl ZitadelProofChecker for BindsTheKey {
+    async fn check(
+        &self,
+        _: &http::request::Parts,
+        _: &Bytes,
+        _: &ZitadelClaims,
+    ) -> Result<http::HeaderMap> {
+        Ok(http::HeaderMap::new())
+    }
+
+    fn binds_key(&self, _: &ZitadelClaims) -> bool {
+        true
+    }
+}
+
 /// A token that is bound to a key.
 async fn bound_token(app: &App) -> String {
     let claims = json!({"cnf": {"jkt": "someoneElsesKey"}});
@@ -532,6 +643,14 @@ mod a_bound_token_needs_a_check_of_its_key {
     }
 
     #[tokio::test]
+    async fn a_checker_that_binds_keys() {
+        let app = app();
+        let token = bound_token(&app).await;
+        let answer = call(&app.resource().proof(BindsTheKey), "/", &bearer(&token)).await;
+        assert_eq!(answer.status, 200);
+    }
+
+    #[tokio::test]
     async fn the_ignoring_checker_first() {
         refuses_the_bound_token(|a| a.resource().proof(IgnoresTheKey).proof(signature(a))).await;
     }
@@ -566,6 +685,31 @@ mod a_bound_token_needs_a_check_of_its_key {
 }
 
 #[tokio::test]
+struct Counting(Arc<std::sync::atomic::AtomicUsize>);
+
+#[async_trait]
+impl ZitadelProofChecker for Counting {
+    async fn check(
+        &self,
+        _: &http::request::Parts,
+        _: &Bytes,
+        _: &ZitadelClaims,
+    ) -> Result<http::HeaderMap> {
+        self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Ok(http::HeaderMap::new())
+    }
+}
+
+#[tokio::test]
+async fn runs_every_proof_checker() {
+    let app = app();
+    let headers = ada(&app, API).await;
+    let checks = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let resource = app.resource().proof(Counting(Arc::clone(&checks)));
+    answers(&resource, "/", &headers, 200, "").await;
+    assert_eq!(checks.load(std::sync::atomic::Ordering::SeqCst), 1);
+}
+
 async fn a_role_needs_an_active_team() {
     let app = app();
     let ada = ZitadelFakeUser::new("ada").claim(
@@ -956,6 +1100,7 @@ mod a_custom_list_of_audiences_replaces_the_address {
 async fn a_resource_of_another_issuer_reads_the_keys_of_that_issuer() {
     let clock = ZitadelFixedClock::at(NOW);
     let named = ZitadelFakeIssuer::new(clock.clone());
+    let transport = ZitadelScriptedTransport::over(named.clone());
     let variables = [
         ("ZITADEL_ISSUER", "https://app.example.net"),
         ("ZITADEL_CLIENT_ID", "client"),
@@ -966,7 +1111,7 @@ async fn a_resource_of_another_issuer_reads_the_keys_of_that_issuer() {
     ]
     .map(|(k, v)| (k.into(), v.into()));
     let auth = ZitadelAuth::builder(ZitadelAuthConfig::from_env(variables).unwrap())
-        .http_client(named.clone())
+        .http_client(transport.clone())
         .clock(clock.clone())
         .build()
         .unwrap();
@@ -987,4 +1132,9 @@ async fn a_resource_of_another_issuer_reads_the_keys_of_that_issuer() {
         .unwrap();
 
     assert_eq!(principal.id.to_string(), "ada");
+    let requests = transport.requests();
+    assert!(!requests.is_empty());
+    assert!(requests.iter().all(|(_, url, _)| {
+        url::Url::parse(url).unwrap().origin().ascii_serialization() == ZitadelFakeIssuer::ISSUER
+    }));
 }

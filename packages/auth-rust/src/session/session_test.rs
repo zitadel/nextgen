@@ -407,3 +407,48 @@ fn the_granted_scopes_of_a_session_are_those_of_its_principal() {
     assert!(principal.has_scope(&"orders:read".parse().unwrap()));
     assert!(!principal.has_scope(&"orders:write".parse().unwrap()));
 }
+
+mod renewed_tokens_are_kept {
+    use super::*;
+
+    #[tokio::test]
+    async fn a_stored_session_keeps_the_renewed_refresh_token() {
+        let world = World::new();
+        let store = ZitadelMemoryStore::default();
+        let source = Arc::new(ZitadelStoredSession::new(
+            store,
+            sealer(),
+            LIFETIME,
+            &url(),
+            world.services.clone(),
+        ));
+        let sessions = world.sessions(source.clone());
+        world.transport.answer(
+            200,
+            &serde_json::json!({"access_token": "access-new", "token_type": "Bearer",
+                "expires_in": 600, "refresh_token": "refresh-new"}),
+        );
+        let cookies = source.save(&login()).await.unwrap();
+        world.clock.advance(Duration::from_secs(600));
+        assert!(sessions.open(&request(&cookies)).await.unwrap().is_some());
+
+        let after = sessions.load(&request(&cookies)).await.unwrap().unwrap();
+
+        let refresh = after.tokens.refresh_token.as_ref().map(|t| t.reveal());
+        assert_eq!(refresh, Some("refresh-new"));
+    }
+}
+
+mod load_does_not_renew {
+    use super::*;
+
+    #[tokio::test]
+    async fn no_token_request_is_sent_on_load() {
+        let world = World::new();
+        let source = Arc::new(world.cookie_source());
+        let sessions = world.sessions(source.clone());
+        let cookies = source.save(&login()).await.unwrap();
+        sessions.load(&request(&cookies)).await.unwrap();
+        assert!(world.transport.requests().is_empty());
+    }
+}
