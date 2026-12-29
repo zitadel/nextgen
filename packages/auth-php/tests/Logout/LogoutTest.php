@@ -12,15 +12,19 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Log\NullLogger;
 use Zitadel\Auth\Config\ZitadelAuthConfig;
+use Zitadel\Auth\Credential\ZitadelAccessToken;
+use Zitadel\Auth\Credential\ZitadelSealer;
 use Zitadel\Auth\Failure\ZitadelCallbackInvalidException;
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
 use Zitadel\Auth\Failure\ZitadelTokenInvalidException;
+use Zitadel\Auth\Grant\ZitadelTokenSet;
 use Zitadel\Auth\Identifier\ZitadelClientId;
 use Zitadel\Auth\Identifier\ZitadelIssuer;
 use Zitadel\Auth\Identifier\ZitadelResourceUrl;
 use Zitadel\Auth\Identifier\ZitadelServerSessionId;
 use Zitadel\Auth\Identifier\ZitadelSessionId;
 use Zitadel\Auth\Identifier\ZitadelUserId;
+use Zitadel\Auth\Internal\Base64Url;
 use Zitadel\Auth\Jose\ZitadelJwt;
 use Zitadel\Auth\Jose\ZitadelKeySet;
 use Zitadel\Auth\Jose\ZitadelPublicKey;
@@ -97,6 +101,16 @@ final class LogoutTest extends AuthTestCase
                 [
                     'name' => 'no user and no session',
                     'token' => TestKeys::jws('rsa-1', '{"alg":"RS256","kid":"rsa-1","typ":"logout+jwt"}', '{"aud":"app","events":{"http://schemas.openid.net/event/backchannel-logout":{}},"exp":1800000120,"iat":1800000000,"iss":"https://zitadel.example.com","jti":"h"}'),
+                    'accepted' => false,
+                ],
+                [
+                    'name' => 'empty type',
+                    'token' => TestKeys::jws('rsa-1', '{"alg":"RS256","kid":"rsa-1","typ":""}', '{"aud":"app","events":{"http://schemas.openid.net/event/backchannel-logout":{}},"exp":1800000120,"iat":1800000000,"iss":"https://zitadel.example.com","jti":"m","sid":"s1"}'),
+                    'accepted' => false,
+                ],
+                [
+                    'name' => 'empty token ID',
+                    'token' => TestKeys::jws('rsa-1', '{"alg":"RS256","kid":"rsa-1","typ":"logout+jwt"}', '{"aud":"app","events":{"http://schemas.openid.net/event/backchannel-logout":{}},"exp":1800000120,"iat":1800000000,"iss":"https://zitadel.example.com","jti":"","sid":"s1"}'),
                     'accepted' => false,
                 ],
                 [
@@ -200,6 +214,31 @@ final class LogoutTest extends AuthTestCase
 
             self::assertSame('/goodbye', $back->location->toString());
         }];
+        yield 'keeps a dot in the return address' => [static function (self $t): void {
+            $auth = $t->stored();
+            $login = $t->logIn($auth);
+            $redirect = $auth->logout->start($t->request($login->cookies), new ZitadelLogoutStartOptions('/bye.html', revokeTokens: true));
+            parse_str((string) $redirect->location->getRawQuery(), $query);
+
+            self::assertIsString($query['state'] ?? null);
+            $back = $auth->logout->finish($t->request($redirect->cookies, ['state' => $query['state']]));
+
+            self::assertSame('/bye.html', $back->location->toString());
+        }];
+        yield 'refuses a shorter state' => [static function (self $t): void {
+            $t->refusesAChangedState(static fn(string $state): string => substr($state, 1));
+        }];
+        yield 'refuses a longer state' => [static function (self $t): void {
+            $t->refusesAChangedState(static fn(string $state): string => $state . 'x');
+        }];
+        yield 'refuses a state in another case' => [static function (self $t): void {
+            $t->refusesAChangedState(static fn(string $state): string => strtoupper($state));
+        }];
+        yield 'is refused when the application did not seal the cookie' => [static function (self $t): void {
+            $t->expectException(ZitadelCallbackInvalidException::class);
+
+            $t->auth()->logout->finish($t->request([new ZitadelCookie('__Host-zitadel-logout', 'x./bye', null)], ['state' => 'x']));
+        }];
         yield 'refuses another state' => [static function (self $t): void {
             $auth = $t->stored();
             $login = $t->logIn($auth);
@@ -215,13 +254,65 @@ final class LogoutTest extends AuthTestCase
     {
         $auth = $this->stored();
         $login = $this->logIn($auth);
-        $asked = $login->session->withResource(new ZitadelResourceUrl('https://payroll.example.com'), null);
+        $asked = $login->session
+            ->withResource(new ZitadelResourceUrl('https://payroll.example.com'), null)
+            ->withResourceTokens(new ZitadelResourceUrl('https://orders.example.com'), new ZitadelTokenSet(new ZitadelAccessToken('orders-token')));
         self::assertNotSame([], $auth->sessions->save($asked));
-        self::assertCount(1, $auth->sessions->load($this->request($login->cookies))->resources ?? []);
+        self::assertCount(2, $auth->sessions->load($this->request($login->cookies))->resources ?? []);
 
         $auth->logout->start($this->request($login->cookies), new ZitadelLogoutStartOptions(revokeTokens: true));
 
-        self::assertSame(['refresh-1', 'access-1'], $this->revoked());
+        self::assertSame(['refresh-1', 'access-1', 'orders-token'], $this->revoked());
+    }
+
+    public function testTheSessionEndsWhenATokenCannotBeCancelled(): void
+    {
+        $auth = $this->stored();
+        $login = $this->logIn($auth);
+        $this->issuer->answer('/revoke', [], 500);
+
+        $auth->logout->start($this->request($login->cookies), new ZitadelLogoutStartOptions(revokeTokens: true));
+
+        self::assertNull($this->store->read($login->session->id));
+    }
+
+    public function testTheCookieIsClearedWhenTheMetadataCannotBeRead(): void
+    {
+        $login = $this->logIn($this->stored());
+        $this->issuer->answer('/.well-known/openid-configuration', [], 500);
+        $cold = new ZitadelAuth($this->config(), $this->http(), new ZitadelMemoryCache(clock: $this->clock), new ZitadelAuthOptions(sessionSource: $this->storedSource(), clock: $this->clock));
+
+        $redirect = $cold->logout->start($this->request($login->cookies), new ZitadelLogoutStartOptions('/bye'));
+
+        self::assertSame('/bye', $redirect->location->toString());
+        self::assertSame(0, $redirect->cookies[0]->maxAge);
+    }
+
+    #[TestWith(['JWT'], 'a JWT')]
+    #[TestWith(['logout+jwt'], 'a logout token')]
+    public function testAMessageOfTypeEndsTheSession(string $type): void
+    {
+        $receiver = $this->receiver();
+        $token = $this->issuer->sign(
+            ['aud' => self::CLIENT, 'jti' => 'j1', 'sid' => 'sid-1', 'events' => [self::EVENT => new \stdClass()]],
+            $this->clock->now()->getTimestamp(),
+            $type,
+        );
+
+        self::assertSame(200, $receiver->receive($this->post($token))->getStatusCode());
+        self::assertNull($this->store->read(new ZitadelSessionId('local')));
+    }
+
+    private function refusesAChangedState(\Closure $change): void
+    {
+        $auth = $this->stored();
+        $login = $this->logIn($auth);
+        $redirect = $auth->logout->start($this->request($login->cookies), new ZitadelLogoutStartOptions('/goodbye', revokeTokens: true));
+        parse_str((string) $redirect->location->getRawQuery(), $query);
+        self::assertIsString($query['state'] ?? null);
+
+        $this->expectException(ZitadelCallbackInvalidException::class);
+        $auth->logout->finish($this->request($redirect->cookies, ['state' => $change($query['state'])]));
     }
 
     /** @param \Closure(self): void $case */
@@ -292,6 +383,12 @@ final class LogoutTest extends AuthTestCase
             $receiver = $t->receiver();
 
             self::assertSame(400, $receiver->receive($t->message(['jti' => null]))->getStatusCode());
+            self::assertNotNull($t->store->read(new ZitadelSessionId('local')));
+        }];
+        yield 'an event that is no object' => [static function (self $t): void {
+            $receiver = $t->receiver();
+
+            self::assertSame(400, $receiver->receive($t->message(['events' => [self::EVENT => 'yes']]))->getStatusCode());
             self::assertNotNull($t->store->read(new ZitadelSessionId('local')));
         }];
         yield 'no subject' => [static function (self $t): void {
@@ -401,6 +498,21 @@ final class LogoutTest extends AuthTestCase
         }];
     }
 
+    public function testALogoutMessageIsMarkedUnderTheSharedReplayKey(): void
+    {
+        $this->receiver()->receive($this->message([]));
+
+        self::assertNotNull($this->cache->get('zitadel:replay:logout:' . Base64Url::encode(hash('sha256', $this->issuer->issuer->value . "\n" . 'j1', true))));
+    }
+
+    public function testAnOversizedLogoutTokenIsRefused(): void
+    {
+        $receiver = $this->receiver();
+
+        self::assertSame(400, $receiver->receive($this->message(['padding' => str_repeat('a', 1024 * 1024)]))->getStatusCode());
+        self::assertNotNull($this->store->read(new ZitadelSessionId('local')));
+    }
+
     public function testBackChannelNeedsAnIndex(): void
     {
         $this->expectException(ZitadelConfigInvalidException::class);
@@ -463,11 +575,16 @@ final class LogoutTest extends AuthTestCase
     private function stored(): ZitadelAuth
     {
         $this->store = new ZitadelMemoryStore();
+
+        return $this->auth(new ZitadelAuthOptions(sessionSource: $this->storedSource(), clock: $this->clock));
+    }
+
+    private function storedSource(): ZitadelStoredSession
+    {
         $config = $this->config();
         self::assertNotNull($config->lifetime);
-        $source = new ZitadelStoredSession($this->store, new \Zitadel\Auth\Credential\ZitadelSealer($config->secrets), $config->lifetime, $this->clock, true);
 
-        return $this->auth(new ZitadelAuthOptions(sessionSource: $source, clock: $this->clock));
+        return new ZitadelStoredSession($this->store, new ZitadelSealer($config->secrets), $config->lifetime, $this->clock, true);
     }
 
     /** @return list<string> */
@@ -511,6 +628,7 @@ final class LogoutTest extends AuthTestCase
 
     /** @param array<string, mixed> $header */
     #[TestWith([['typ' => 'application/logout+jwt'], 200], 'the media type')]
+    #[TestWith([['typ' => 'Logout+JWT'], 200], 'a type in another case')]
     #[TestWith([[], 200], 'no type')]
     #[TestWith([['typ' => null], 400], 'a null type')]
     #[TestWith([['typ' => 5], 400], 'a type that is a number')]
