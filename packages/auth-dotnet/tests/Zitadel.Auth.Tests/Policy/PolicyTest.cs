@@ -311,19 +311,24 @@ public class PolicyTest
         JsonNode.Parse("""{"com.zitadel/access":{"roles":["admin"],"team":{"argument":"team_id"}}}"""),
         ZitadelPolicy.Create(new() { Roles = ["admin"], Team = new(Argument: "team_id") })));
 
+    public static TheoryData<string> MalformedRules => new()
+    {
+        """{"public":true,"scopes":["a"]}""",
+        """{"visibleToEveryone":"yes"}""",
+        """{"public":true,"visibleToEveryone":true}""",
+        """{"public":"false"}""",
+        """{"other":1}""",
+        """{"scopes":[""]}""",
+        """{"callers":[]}""",
+        """{"callers":["robot"]}""",
+        """{"login":{"maxAgeSeconds":0}}""",
+        """{"team":{"name":"x"}}""",
+        "\"text\"",
+    };
+
     [Theory]
-    [InlineData("""{"public":true,"scopes":["a"]}""")]
-    [InlineData("""{"visibleToEveryone":"yes"}""")]
-    [InlineData("""{"public":true,"visibleToEveryone":true}""")]
-    [InlineData("""{"public":"false"}""")]
-    [InlineData("""{"other":1}""")]
-    [InlineData("""{"scopes":[""]}""")]
-    [InlineData("""{"callers":[]}""")]
-    [InlineData("""{"callers":["robot"]}""")]
-    [InlineData("""{"login":{"maxAgeSeconds":0}}""")]
-    [InlineData("""{"team":{"name":"x"}}""")]
-    [InlineData("\"text\"")]
-    public void RefusesTheMalformedRule(string rule) => Support.Field("access", () => ZitadelPolicy.Parse(JsonNode.Parse(rule)));
+    [MemberData(nameof(MalformedRules))]
+        public void RefusesTheMalformedRule(string rule) => Support.Field("access", () => ZitadelPolicy.Parse(JsonNode.Parse(rule)));
 
     [Fact]
     public void WritesAndReadsIt()
