@@ -163,6 +163,14 @@ describe("judgeClaim", () => {
     });
   });
 
+  it("passes an object whose keys come back in another order, and no list that does", () => {
+    const sent = { street: "Main St 1", geo: { lat: 47, lng: 8 } };
+    const stored = { geo: { lng: 8, lat: 47 }, street: "Main St 1" };
+    expect(judgeClaim({ ...mapping, sent, stored }).ok).toBe(true);
+    expect(judgeClaim({ ...mapping, sent, stored: { ...stored, more: 1 } }).ok).toBe(false);
+    expect(judgeClaim({ ...mapping, sent: ["a", "b"], stored: ["b", "a"] }).ok).toBe(false);
+  });
+
   it("fails a claim the provider never sends, even when nothing is stored", () => {
     const verdict = judgeClaim({ ...mapping, sent: undefined, stored: undefined });
     expect(verdict.ok).toBe(false);

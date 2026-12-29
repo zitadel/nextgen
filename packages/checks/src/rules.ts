@@ -2,6 +2,8 @@
  * The verdicts the checks reach, kept apart from the walking so each rule
  * can be read, and tested, on its own.
  */
+import { isDeepStrictEqual } from "node:util";
+
 import { wayThrough } from "./ways";
 
 /**
@@ -186,7 +188,8 @@ export function judgeClaim(input: {
       line: `"${property}" should come from the "${claim}" claim, which ${provider} does not send, ${holds}${typed}`,
     };
   }
-  if (JSON.stringify(stored) === JSON.stringify(sent)) {
+  // An object comes back with its keys in the order the database keeps them.
+  if (isDeepStrictEqual(stored, sent)) {
     return { ok: true, line: `${property} ← claim ${claim} ✓` };
   }
   return {
