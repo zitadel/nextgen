@@ -61,6 +61,27 @@ public class QuestionTest
         Assert.NotEqual(first.Result!["requestState"]!.GetValue<string>(), second.Result!["requestState"]!.GetValue<string>());
     }
 
+    [Fact]
+    public async Task AnAnswerUnderOneIssuerDoesNotAnswerTheOther()
+    {
+        var issuer = new ZitadelFakeIssuer();
+        var cache = new ZitadelMemoryCache();
+        var auth = new ZitadelAuth(issuer.Config(), issuer.Options() with { Cache = cache });
+        var other = new ZitadelAuth(issuer.Config() with { Issuer = "https://other.example.com" }, issuer.Options() with { Cache = cache });
+        var principal = ZitadelFakes.User(issuer.Clock).Principal(auth.Dialect);
+        var context = new ZitadelToolContext(principal, "connect", new JsonObject(), true);
+        var question = new ZitadelUrlQuestion("/connect/google", "Connect first.");
+        var first = new UrlQuestions(auth, Url);
+        var second = new UrlQuestions(other, Url);
+        var link = (await first.AskAsync(context, question, TestContext.Current.CancellationToken))
+            .Result!["inputRequests"]!["url"]!["params"]!["url"]!.GetValue<string>();
+        var request = await ZitadelFakeUser.Named("user-1").RequestAsync(HttpMethod.Get, new Uri(link).AbsolutePath, issuer.Clock);
+        request.RequestUri = new Uri(link);
+        await (await first.AnswerAsync(request, TestContext.Current.CancellationToken)).CompleteAsync(TestContext.Current.CancellationToken);
+        Assert.True((await first.AskAsync(context, question, TestContext.Current.CancellationToken)).Answered);
+        Assert.False((await second.AskAsync(context, question, TestContext.Current.CancellationToken)).Answered);
+    }
+
     public class AConsentLinkNeedsAnAllowedOrigin
     {
         private const string Login = "https://issuer.example.com";
