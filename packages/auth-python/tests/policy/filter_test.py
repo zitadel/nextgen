@@ -267,7 +267,7 @@ _GATE = {
 }
 
 
-def test_ListsToOnlyTheToolsThatItCanCall() -> None:
+def test_ListsShowWhatTheCallerCanCall() -> None:
     for stateful in (False, True):
         world = guarded(stateful=stateful)
         for token, shows, hides in (
@@ -566,8 +566,31 @@ def test_DoesNotPassTheCursorOfAClientToTheServer() -> None:
 
 
 def test_ListsNothingWithoutATokenWhenAnonymousListingIsOff() -> None:
-    world = guarded(Recording(), anonymous_listing=False, visible_to_everyone=True)
+    world = guarded(anonymous_listing=False, visible_to_everyone=True)
     assert world.send("", rpc("tools/list")).status == 401
+
+
+def test_ListsToOnlyTheToolsThatItCanCall() -> None:
+    world = World(
+        Server(
+            {
+                "plain": None,
+                "pub": create(public=True),
+                "admin": ADMIN,
+                "scoped": create(scopes=["todos:delete"]),
+                "owner_team": create(team={"required": True}),
+            }
+        )
+    )
+    assert names(world.send("", rpc("tools/list"))) == ["plain", "pub"]
+    assert names(world.send(world.token("low"), rpc("tools/list"))) == ["plain", "pub", "scoped"]
+    assert names(world.send(world.boss(), rpc("tools/list"))) == [
+        "admin",
+        "owner_team",
+        "plain",
+        "pub",
+        "scoped",
+    ]
 
 
 def _visibility_world(visible_to_everyone: bool | None = None) -> World:
