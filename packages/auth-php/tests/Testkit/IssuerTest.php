@@ -12,6 +12,7 @@ use Zitadel\Auth\Identifier\ZitadelRole;
 use Zitadel\Auth\Identifier\ZitadelServerSessionId;
 use Zitadel\Auth\Identifier\ZitadelUserId;
 use Zitadel\Auth\Jose\ZitadelJwt;
+use Zitadel\Auth\Testkit\ZitadelFakeIssuer;
 use Zitadel\Auth\Testkit\ZitadelScriptedTransport;
 use Zitadel\Auth\Tests\AuthTestCase;
 
