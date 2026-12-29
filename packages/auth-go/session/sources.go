@@ -1,6 +1,7 @@
 package session
 
 import (
+	"container/list"
 	"context"
 	"crypto/sha256"
 	"encoding/base64"
@@ -309,22 +310,49 @@ func (s *ZitadelStoredSession) End(ctx context.Context, session ZitadelUserSessi
 	return []*http.Cookie{s.names.cookie(s.names.name, "", -1)}, nil
 }
 
-// ZitadelMemoryStore is a store and index for tests and development.
+// ZitadelMemoryStore is a store and index for tests and development. The memory store keeps at most 100 records per user and 100000 in total; when a limit is reached, the oldest record is dropped.
 type ZitadelMemoryStore struct {
 	mu      sync.Mutex
-	records map[identifier.ZitadelSessionID]ZitadelUserSessionRecord
+	records map[identifier.ZitadelSessionID]memoryRecord
+	users   map[identifier.ZitadelUserID]*list.List
+	order   list.List
+}
+
+const (
+	memoryPerUser = 100
+	memoryTotal   = 100000
+)
+
+// memoryRecord is a record with its places in the order of creation and in the
+// records of its user.
+type memoryRecord struct {
+	record ZitadelUserSessionRecord
+	order  *list.Element
+	user   *list.Element
 }
 
 // NewMemoryStore builds an empty store.
 func NewMemoryStore() *ZitadelMemoryStore {
-	return &ZitadelMemoryStore{records: map[identifier.ZitadelSessionID]ZitadelUserSessionRecord{}}
+	return &ZitadelMemoryStore{
+		records: map[identifier.ZitadelSessionID]memoryRecord{},
+		users:   map[identifier.ZitadelUserID]*list.List{},
+	}
 }
 
-// Create adds a record.
+// Create adds a record. It first removes a record with the same ID. A user who
+// holds the limit of records loses the oldest one, and so does the store when
+// it holds the total limit. Create never refuses a record.
 func (m *ZitadelMemoryStore) Create(_ context.Context, r ZitadelUserSessionRecord) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.records[r.ID] = r
+	m.remove(r.ID)
+	if l := m.users[r.UserID]; l != nil && l.Len() >= memoryPerUser {
+		m.remove(l.Front().Value.(identifier.ZitadelSessionID))
+	}
+	if m.order.Len() >= memoryTotal {
+		m.remove(m.order.Front().Value.(identifier.ZitadelSessionID))
+	}
+	m.records[r.ID] = memoryRecord{record: r, order: m.order.PushBack(r.ID), user: m.link(r.UserID, r.ID)}
 	return nil
 }
 
@@ -332,18 +360,25 @@ func (m *ZitadelMemoryStore) Create(_ context.Context, r ZitadelUserSessionRecor
 func (m *ZitadelMemoryStore) Read(_ context.Context, id identifier.ZitadelSessionID) (ZitadelUserSessionRecord, bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	r, ok := m.records[id]
-	return r, ok, nil
+	entry, ok := m.records[id]
+	return entry.record, ok, nil
 }
 
-// UpdateIfPresent replaces an existing record.
+// UpdateIfPresent replaces an existing record and keeps its place in the order
+// of creation.
 func (m *ZitadelMemoryStore) UpdateIfPresent(_ context.Context, r ZitadelUserSessionRecord) (bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if _, ok := m.records[r.ID]; !ok {
+	entry, ok := m.records[r.ID]
+	if !ok {
 		return false, nil
 	}
-	m.records[r.ID] = r
+	if entry.record.UserID != r.UserID {
+		m.unlink(entry.record.UserID, entry.user)
+		entry.user = m.link(r.UserID, r.ID)
+	}
+	entry.record = r
+	m.records[r.ID] = entry
 	return true, nil
 }
 
@@ -351,16 +386,41 @@ func (m *ZitadelMemoryStore) UpdateIfPresent(_ context.Context, r ZitadelUserSes
 func (m *ZitadelMemoryStore) Delete(_ context.Context, id identifier.ZitadelSessionID) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	delete(m.records, id)
+	m.remove(id)
 	return nil
+}
+
+func (m *ZitadelMemoryStore) remove(id identifier.ZitadelSessionID) {
+	entry, ok := m.records[id]
+	if !ok {
+		return
+	}
+	delete(m.records, id)
+	m.order.Remove(entry.order)
+	m.unlink(entry.record.UserID, entry.user)
+}
+
+func (m *ZitadelMemoryStore) link(user identifier.ZitadelUserID, id identifier.ZitadelSessionID) *list.Element {
+	if m.users[user] == nil {
+		m.users[user] = list.New()
+	}
+	return m.users[user].PushBack(id)
+}
+
+func (m *ZitadelMemoryStore) unlink(user identifier.ZitadelUserID, e *list.Element) {
+	l := m.users[user]
+	l.Remove(e)
+	if l.Len() == 0 {
+		delete(m.users, user)
+	}
 }
 
 func (m *ZitadelMemoryStore) deleteIf(match func(ZitadelUserSessionRecord) bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	for id, r := range m.records {
-		if match(r) {
-			delete(m.records, id)
+	for id, entry := range m.records {
+		if match(entry.record) {
+			m.remove(id)
 		}
 	}
 }

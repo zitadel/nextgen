@@ -126,6 +126,57 @@ func TestStoredSession(t *testing.T) {
 	}
 }
 
+func TestMemoryStoreDropsOldestRecordOfFullUser(t *testing.T) {
+	t.Parallel()
+	store := session.NewMemoryStore()
+	for i := range 101 {
+		record := session.ZitadelUserSessionRecord{
+			ID:        identifier.ZitadelSessionID("s" + strconv.Itoa(i)),
+			UserID:    "ada",
+			ExpiresAt: time.Now().Add(time.Hour),
+		}
+		if err := store.Create(t.Context(), record); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, found, _ := store.Read(t.Context(), "s0"); found {
+		t.Fatal("oldest record kept")
+	}
+	for i := 1; i < 101; i++ {
+		if _, found, _ := store.Read(t.Context(), identifier.ZitadelSessionID("s"+strconv.Itoa(i))); !found {
+			t.Fatal("newer record removed", i)
+		}
+	}
+}
+
+func TestMemoryStoreDropsOldestRecordAtTotalLimit(t *testing.T) {
+	t.Parallel()
+	store := session.NewMemoryStore()
+	expires := time.Now().Add(time.Hour)
+	for i := range 100000 {
+		record := session.ZitadelUserSessionRecord{
+			ID:        identifier.ZitadelSessionID("s" + strconv.Itoa(i)),
+			UserID:    identifier.ZitadelUserID("user" + strconv.Itoa(i)),
+			ExpiresAt: expires,
+		}
+		if err := store.Create(t.Context(), record); err != nil {
+			t.Fatal(i, err)
+		}
+	}
+	if err := store.Create(t.Context(), session.ZitadelUserSessionRecord{ID: "extra", UserID: "extra", ExpiresAt: expires}); err != nil {
+		t.Fatal(err)
+	}
+	if _, found, _ := store.Read(t.Context(), "s0"); found {
+		t.Fatal("oldest record kept")
+	}
+	if _, found, _ := store.Read(t.Context(), "s99999"); !found {
+		t.Fatal("newest record removed")
+	}
+	if _, found, _ := store.Read(t.Context(), "extra"); !found {
+		t.Fatal("new record refused")
+	}
+}
+
 // zitadel stands for the session server. The answer is that of GET
 // sessions/me.
 type zitadel struct {

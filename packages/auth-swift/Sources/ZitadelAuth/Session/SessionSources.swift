@@ -156,22 +156,67 @@ public protocol ZitadelSessionIndex: Sendable {
 }
 
 /// Sessions in the memory of one process.
+///
+/// Sessions in the memory of one process.
+///
+/// It keeps at most 100 records per user and 100000 in total. A create that reaches a limit drops the oldest record.
 public actor ZitadelMemoryStore: ZitadelUserSessionStore, ZitadelSessionIndex {
-    private var records: [ZitadelSessionId: ZitadelUserSessionRecord] = [:]
+    private static let maxRecords = 100_000
+    private static let maxRecordsPerUser = 100
+
+    private struct Entry {
+        let record: ZitadelUserSessionRecord
+        let sequence: Int
+    }
+
+    private var records: [ZitadelSessionId: Entry] = [:]
+    private var idsByUser: [ZitadelUserId: Set<ZitadelSessionId>] = [:]
+    private var sequence = 0
 
     public init() {}
 
-    public func create(_ record: ZitadelUserSessionRecord) { records[record.id] = record }
-    public func read(_ id: ZitadelSessionId) -> ZitadelUserSessionRecord? { records[id] }
+    public func create(_ record: ZitadelUserSessionRecord) throws {
+        remove(record.id)
+        let owned = idsByUser[record.userId, default: []]
+        if owned.count >= Self.maxRecordsPerUser, let victim = oldestId(in: owned) { remove(victim) }
+        if records.count >= Self.maxRecords, let victim = oldestId(in: records.keys) { remove(victim) }
+        sequence += 1
+        insert(record, sequence: sequence)
+    }
+
+    public func read(_ id: ZitadelSessionId) -> ZitadelUserSessionRecord? { records[id]?.record }
+
     public func updateIfPresent(_ record: ZitadelUserSessionRecord) -> Bool {
-        guard records[record.id] != nil else { return false }
-        records[record.id] = record
+        guard let entry = records[record.id] else { return false }
+        remove(record.id)
+        insert(record, sequence: entry.sequence)
         return true
     }
-    public func delete(_ id: ZitadelSessionId) { records[id] = nil }
-    public func deleteByUser(_ id: ZitadelUserId) { records = records.filter { $0.value.userId != id } }
+
+    public func delete(_ id: ZitadelSessionId) { remove(id) }
+
+    public func deleteByUser(_ id: ZitadelUserId) {
+        for sessionId in idsByUser[id, default: []] { remove(sessionId) }
+    }
+
     public func deleteByServerSession(_ id: ZitadelServerSessionId) {
-        records = records.filter { $0.value.serverSessionId != id }
+        let matching = records.values.filter { $0.record.serverSessionId == id }.map { $0.record.id }
+        for sessionId in matching { remove(sessionId) }
+    }
+
+    private func insert(_ record: ZitadelUserSessionRecord, sequence: Int) {
+        records[record.id] = Entry(record: record, sequence: sequence)
+        idsByUser[record.userId, default: []].insert(record.id)
+    }
+
+    private func remove(_ id: ZitadelSessionId) {
+        guard let entry = records.removeValue(forKey: id) else { return }
+        idsByUser[entry.record.userId]?.remove(id)
+        if idsByUser[entry.record.userId]?.isEmpty == true { idsByUser[entry.record.userId] = nil }
+    }
+
+    private func oldestId<Ids: Sequence>(in ids: Ids) -> ZitadelSessionId? where Ids.Element == ZitadelSessionId {
+        ids.min { (records[$0]?.sequence ?? 0) < (records[$1]?.sequence ?? 0) }
     }
 }
 

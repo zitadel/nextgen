@@ -32,6 +32,7 @@ from zitadel_auth.session.sources import (
     ZitadelHostedSession,
     ZitadelMemoryStore,
     ZitadelStoredSession,
+    ZitadelUserSessionRecord,
 )
 
 _COOKIE = {
@@ -622,6 +623,31 @@ def test_StoredSession() -> None:
     assert source.load(browser(cookies)) is None
     with pytest.raises(ZitadelAuthError, match="login_required"):
         source.save(session)
+
+
+def _record(id: str, user_id: str) -> ZitadelUserSessionRecord:
+    return ZitadelUserSessionRecord(
+        id=id, user_id=user_id, data="sealed", expires_at=1_900_000_000.0
+    )
+
+
+def test_AUserKeepsTheNewest100Records() -> None:
+    store = ZitadelMemoryStore()
+    for index in range(101):
+        store.create(_record(f"s{index}", "ada"))
+    assert store.read("s0") is None
+    assert all(store.read(f"s{index}") is not None for index in range(1, 101))
+
+
+def test_TheOldestRecordIsDroppedAtTheTotalLimit() -> None:
+    store = ZitadelMemoryStore()
+    for index in range(100_000):
+        store.create(_record(f"s{index}", f"user{index}"))
+    store.create(_record("newest", "newcomer"))
+    assert store.read("s0") is None
+    assert store.read("s1") is not None
+    assert store.read("s99999") is not None
+    assert store.read("newest") is not None
 
 
 def test_AHostedSessionNamesItsUser() -> None:

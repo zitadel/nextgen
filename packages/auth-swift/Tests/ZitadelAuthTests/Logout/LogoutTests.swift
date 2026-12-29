@@ -19,7 +19,7 @@ private actor Store: ZitadelUserSessionStore, ZitadelSessionIndex {
     private var failures = 0
 
     func failNext() { failures += 1 }
-    func create(_ record: ZitadelUserSessionRecord) async throws { await inner.create(record) }
+    func create(_ record: ZitadelUserSessionRecord) async throws { try await inner.create(record) }
     func read(_ id: ZitadelSessionId) async throws -> ZitadelUserSessionRecord? { await inner.read(id) }
     func updateIfPresent(_ record: ZitadelUserSessionRecord) async throws -> Bool {
         await inner.updateIfPresent(record)

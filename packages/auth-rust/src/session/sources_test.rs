@@ -271,6 +271,57 @@ mod stored_session {
     }
 }
 
+mod memory_store {
+    use super::*;
+
+    fn record(id: &str, user: &str) -> ZitadelUserSessionRecord {
+        ZitadelUserSessionRecord {
+            id: id.parse().unwrap(),
+            user_id: user.parse().unwrap(),
+            server_session_id: None,
+            sealed: Bytes::from_static(b"sealed"),
+            expires_at: u64::MAX,
+        }
+    }
+
+    #[tokio::test]
+    async fn the_oldest_record_of_a_user_is_dropped_beyond_one_hundred() {
+        let store = ZitadelMemoryStore::default();
+        for index in 0..=100 {
+            let id = format!("r{index}");
+            store.create(record(&id, "ada")).await.unwrap();
+        }
+
+        assert!(store.read(&"r0".parse().unwrap()).await.unwrap().is_none());
+        for index in 1..=100 {
+            let id = format!("r{index}");
+            assert!(store.read(&id.parse().unwrap()).await.unwrap().is_some());
+        }
+    }
+
+    #[tokio::test]
+    async fn the_oldest_record_is_dropped_at_the_total_limit() {
+        let store = ZitadelMemoryStore::default();
+        for index in 0..100_000 {
+            let id = format!("s{index}");
+            let user = format!("u{index}");
+            store.create(record(&id, &user)).await.unwrap();
+        }
+
+        store.create(record("newest", "late")).await.unwrap();
+
+        assert!(store.read(&"s0".parse().unwrap()).await.unwrap().is_none());
+        assert!(
+            store
+                .read(&"newest".parse().unwrap())
+                .await
+                .unwrap()
+                .is_some()
+        );
+        assert!(store.read(&"s1".parse().unwrap()).await.unwrap().is_some());
+    }
+}
+
 /// The answer of `GET sessions/me` of a live session.
 pub(crate) const LIVE: &str = r#"{"session_id":"s","project_id":"abc","user_id":"ada","expires_at":"2100-01-01T00:00:00Z","user":{"identifier":"ada@example.com","identifier_property":"email","display":"Ada"}}"#;
 

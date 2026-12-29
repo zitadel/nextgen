@@ -18,4 +18,4 @@ auth = ZitadelAuth(config, ZitadelAuthOptions(session_source=source))
 
 A hosted session is for the login that ZITADEL hosts under `/__nextgen`. The settings of the [hosted login](web-components.md) build it.
 
-The memory store is for development. Implement `ZitadelUserSessionStore` for a database.
+The memory store is for development. The memory store keeps at most 100 records per user and 100000 in total; when a limit is reached, the oldest record is dropped. Implement `ZitadelUserSessionStore` for a database.

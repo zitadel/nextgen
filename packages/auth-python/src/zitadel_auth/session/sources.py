@@ -37,6 +37,8 @@ _SERVER_COOKIE = "zitadel_session"
 # The answers of another project are remembered, so that the server is asked once for them.
 _FOREIGN_SECONDS = 5 * 60
 _FOREIGN_MAX = 1024
+_MEMORY_MAX_RECORDS = 100_000
+_MEMORY_MAX_PER_USER = 100
 
 
 def read_cookies(request: Request) -> dict[str, str]:
@@ -172,15 +174,27 @@ class ZitadelSessionIndex(Protocol):
 
 
 class ZitadelMemoryStore:
-    """A store of one process, with the index for back-channel logout."""
+    """A store of one process, with the index for back-channel logout.
+
+    It keeps at most 100 records per user and 100000 in total. When a limit is reached, the
+    oldest record is dropped.
+    """
 
     def __init__(self) -> None:
         self._records: dict[str, ZitadelUserSessionRecord] = {}
+        self._by_user: dict[str, dict[str, None]] = {}
         self._lock = threading.Lock()
 
     def create(self, record: ZitadelUserSessionRecord) -> None:
         with self._lock:
+            self._remove(record.id)
+            owned = self._by_user.get(record.user_id, {})
+            if len(owned) >= _MEMORY_MAX_PER_USER:
+                self._remove(next(iter(owned)))
+            if len(self._records) >= _MEMORY_MAX_RECORDS:
+                self._remove(next(iter(self._records)))
             self._records[record.id] = record
+            self._link(record)
 
     def read(self, id: str) -> ZitadelUserSessionRecord | None:
         with self._lock:
@@ -188,14 +202,18 @@ class ZitadelMemoryStore:
 
     def update_if_present(self, record: ZitadelUserSessionRecord) -> bool:
         with self._lock:
-            if record.id not in self._records:
+            old = self._records.get(record.id)
+            if old is None:
                 return False
+            if old.user_id != record.user_id:
+                self._unlink(old)
+                self._link(record)
             self._records[record.id] = record
             return True
 
     def delete(self, id: str) -> None:
         with self._lock:
-            self._records.pop(id, None)
+            self._remove(id)
 
     def delete_by_user(self, user_id: str) -> None:
         self._delete_where(lambda r: r.user_id == user_id)
@@ -206,7 +224,21 @@ class ZitadelMemoryStore:
     def _delete_where(self, matches: Callable[[ZitadelUserSessionRecord], bool]) -> None:
         with self._lock:
             for key in [k for k, r in self._records.items() if matches(r)]:
-                del self._records[key]
+                self._remove(key)
+
+    def _link(self, record: ZitadelUserSessionRecord) -> None:
+        self._by_user.setdefault(record.user_id, {})[record.id] = None
+
+    def _remove(self, id: str) -> None:
+        record = self._records.pop(id, None)
+        if record is not None:
+            self._unlink(record)
+
+    def _unlink(self, record: ZitadelUserSessionRecord) -> None:
+        owned = self._by_user[record.user_id]
+        del owned[record.id]
+        if not owned:
+            del self._by_user[record.user_id]
 
 
 def _stored(work: Callable[[], T]) -> T:

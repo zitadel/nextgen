@@ -262,8 +262,11 @@ export interface ZitadelSessionIndex {
   deleteByServerSession(id: ZitadelServerSessionId, options?: ZitadelCallOptions): Promise<void>;
 }
 
+const maxMemoryRecords = 100_000;
+const maxMemoryRecordsPerUser = 100;
+
 /**
- * A store and index in memory, for tests and development only.
+ * A store and index in memory, for tests and development only. It keeps at most 100 records per user and 100000 in total; when a limit is reached, the oldest record is dropped.
  *
  * @example
  * ```ts
@@ -272,9 +275,26 @@ export interface ZitadelSessionIndex {
  */
 export class ZitadelMemoryStore implements ZitadelUserSessionStore, ZitadelSessionIndex {
   readonly #records = new Map<ZitadelSessionId, ZitadelUserSessionRecord>();
+  readonly #byUser = new Map<ZitadelUserId, Set<ZitadelSessionId>>();
 
   async create(record: ZitadelUserSessionRecord): Promise<void> {
+    this.#remove(record.id);
+    const owned = this.#byUser.get(record.userId) ?? new Set<ZitadelSessionId>();
+    if (owned.size >= maxMemoryRecordsPerUser) {
+      const [oldest] = owned;
+      if (oldest !== undefined) {
+        this.#remove(oldest);
+      }
+    }
+    if (this.#records.size >= maxMemoryRecords) {
+      const [oldest] = this.#records.keys();
+      if (oldest !== undefined) {
+        this.#remove(oldest);
+      }
+    }
     this.#records.set(record.id, record);
+    owned.add(record.id);
+    this.#byUser.set(record.userId, owned);
   }
 
   async read(id: ZitadelSessionId): Promise<ZitadelUserSessionRecord | undefined> {
@@ -282,19 +302,27 @@ export class ZitadelMemoryStore implements ZitadelUserSessionStore, ZitadelSessi
   }
 
   async updateIfPresent(record: ZitadelUserSessionRecord): Promise<boolean> {
-    if (!this.#records.has(record.id)) {
+    const previous = this.#records.get(record.id);
+    if (previous === undefined) {
       return false;
+    }
+    if (previous.userId !== record.userId) {
+      this.#remove(record.id);
+      await this.create(record);
+      return true;
     }
     this.#records.set(record.id, record);
     return true;
   }
 
   async delete(id: ZitadelSessionId): Promise<void> {
-    this.#records.delete(id);
+    this.#remove(id);
   }
 
   async deleteByUser(id: ZitadelUserId): Promise<void> {
-    this.#deleteWhere((record) => record.userId === id);
+    for (const session of [...(this.#byUser.get(id) ?? [])]) {
+      this.#remove(session);
+    }
   }
 
   async deleteByServerSession(id: ZitadelServerSessionId): Promise<void> {
@@ -302,10 +330,23 @@ export class ZitadelMemoryStore implements ZitadelUserSessionStore, ZitadelSessi
   }
 
   #deleteWhere(matches: (record: ZitadelUserSessionRecord) => boolean): void {
-    for (const [id, record] of this.#records) {
+    for (const record of [...this.#records.values()]) {
       if (matches(record)) {
-        this.#records.delete(id);
+        this.#remove(record.id);
       }
+    }
+  }
+
+  #remove(id: ZitadelSessionId): void {
+    const record = this.#records.get(id);
+    if (record === undefined) {
+      return;
+    }
+    this.#records.delete(id);
+    const owned = this.#byUser.get(record.userId);
+    owned?.delete(id);
+    if (owned?.size === 0) {
+      this.#byUser.delete(record.userId);
     }
   }
 }

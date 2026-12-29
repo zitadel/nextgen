@@ -389,6 +389,39 @@ private struct DownStore: ZitadelUserSessionStore {
     @Test func offersTheIndexOfItsStore() {
         #expect(storedSource(ZitadelMemoryStore()).1.index != nil)
     }
+
+    @Test func dropsTheOldestRecordOfAUserWhoHoldsOneHundred() async throws {
+        let store = ZitadelMemoryStore()
+        let owner = try ZitadelUserId("ada")
+        let far = Date(timeIntervalSince1970: 4_000_000_000)
+        for index in 0...100 {
+            try await store.create(
+                ZitadelUserSessionRecord(
+                    id: try ZitadelSessionId("session-\(index)"), userId: owner, data: "sealed", expiresAt: far))
+        }
+        #expect(await store.read(try ZitadelSessionId("session-0")) == nil)
+        for index in 1...100 {
+            #expect(await store.read(try ZitadelSessionId("session-\(index)")) != nil)
+        }
+    }
+
+    @Test func dropsTheOldestRecordWhenTheTotalIsReached() async throws {
+        let store = ZitadelMemoryStore()
+        let far = Date(timeIntervalSince1970: 4_000_000_000)
+        for index in 0..<100_000 {
+            try await store.create(
+                ZitadelUserSessionRecord(
+                    id: try ZitadelSessionId("session-\(index)"), userId: try ZitadelUserId("user-\(index)"),
+                    data: "sealed", expiresAt: far))
+        }
+        let newest = ZitadelUserSessionRecord(
+            id: try ZitadelSessionId("newest"), userId: try ZitadelUserId("newest-user"), data: "sealed",
+            expiresAt: far)
+        try await store.create(newest)
+        #expect(await store.read(try ZitadelSessionId("session-0")) == nil)
+        #expect(await store.read(try ZitadelSessionId("session-1")) != nil)
+        #expect(await store.read(newest.id) != nil)
+    }
 }
 
 private let own = "__Host-zitadel_session_abc"

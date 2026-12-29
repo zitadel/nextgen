@@ -13,7 +13,11 @@ import {
   ZitadelStoredSession,
 } from "../../src/session/sources.ts";
 import { fakeUser, ZitadelFixedClock } from "../../src/testkit/fakes.ts";
-import { ZitadelProjectId } from "../../src/identifier/identifier.ts";
+import {
+  ZitadelProjectId,
+  ZitadelSessionId,
+  ZitadelUserId,
+} from "../../src/identifier/identifier.ts";
 
 const sealer = new ZitadelSealer([ZitadelSecret.from("a".repeat(32))]);
 
@@ -920,5 +924,37 @@ describe("AHostedSessionNeedsItsSettings", () => {
       [name]: undefined,
     };
     expect(() => new ZitadelHostedSession(options)).toThrow(`config_invalid (${name})`);
+  });
+});
+
+describe("MemoryStoreLimits", () => {
+  function record(id: string, userId: string) {
+    return {
+      id: ZitadelSessionId.from(id),
+      userId: ZitadelUserId.from(userId),
+      data: "sealed",
+      expiresAt: new Date("2100-01-01T00:00:00Z"),
+    };
+  }
+
+  it("drops the oldest record of a user who holds one hundred", async () => {
+    const store = new ZitadelMemoryStore();
+    for (let index = 0; index <= 100; index++) {
+      await store.create(record(`session-${index}`, "user"));
+    }
+    expect(await store.read(ZitadelSessionId.from("session-0"))).toBeUndefined();
+    expect(await store.read(ZitadelSessionId.from("session-1"))).toBeDefined();
+    expect(await store.read(ZitadelSessionId.from("session-100"))).toBeDefined();
+  });
+
+  it("drops the oldest record overall when the store is full", async () => {
+    const store = new ZitadelMemoryStore();
+    for (let index = 0; index < 100_000; index++) {
+      await store.create(record(`session-${index}`, `user-${index}`));
+    }
+    await store.create(record("newest", "user-newest"));
+    expect(await store.read(ZitadelSessionId.from("session-0"))).toBeUndefined();
+    expect(await store.read(ZitadelSessionId.from("session-1"))).toBeDefined();
+    expect(await store.read(ZitadelSessionId.from("newest"))).toBeDefined();
   });
 });

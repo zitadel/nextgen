@@ -25,7 +25,7 @@ var auth = new ZitadelAuth(config, new()
 });
 ```
 
-`ZitadelMemoryStore` holds the sessions of one process. For more processes, write an `IZitadelUserSessionStore` and test it with `ZitadelContracts.SessionStore`.
+`ZitadelMemoryStore` holds the sessions of one process. The memory store keeps at most 100 records per user and 100000 in total; when a limit is reached, the oldest record is dropped. For more processes, write an `IZitadelUserSessionStore` and test it with `ZitadelContracts.SessionStore`.
 
 ## Use the session of the web components
 
