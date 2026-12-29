@@ -28,12 +28,12 @@ const SCHEMA = {
 };
 
 /** A server with one deployed project, recording every write it takes. */
-function serve({ deployed = true, conflict = false } = {}) {
+function serve({ deployed = true, conflicts = 0 } = {}) {
   const writes: { path: string; body: unknown }[] = [];
-  const write = (path: string, answer: object, status = 201) =>
+  const write = (path: string, answer: object) =>
     http.post(`${PROJECT}/${path}`, async ({ request }) => {
       writes.push({ path, body: await request.json() });
-      return HttpResponse.json(answer, { status });
+      return HttpResponse.json(answer, { status: 201 });
     });
   const pointers = [
     { kind: "flow_definition", handle: "default-login", revision_id: "flow_1" },
@@ -67,9 +67,12 @@ function serve({ deployed = true, conflict = false } = {}) {
       write("flow_definitions", { id: "flow_2" }),
       write("policies", { revision_id: "polrev_2" }),
       write("releases", { id: "rel_2" }),
-      conflict
-        ? write("deployments", { code: "dep.conflict", message: "changed" }, 409)
-        : write("deployments", { id: "dep_2" }),
+      http.post(`${PROJECT}/deployments`, async ({ request }) => {
+        writes.push({ path: "deployments", body: await request.json() });
+        return conflicts-- > 0
+          ? HttpResponse.json({ code: "dep.conflict", message: "changed" }, { status: 409 })
+          : HttpResponse.json({ id: "dep_2" }, { status: 201 });
+      }),
     ],
   };
 }
@@ -170,8 +173,16 @@ describe("signup", () => {
     });
   });
 
-  mockIt("rejects when another change was faster, or nothing is deployed", async ({ server }) => {
-    server.use(...serve({ conflict: true }).handlers);
+  mockIt("starts over when another change was faster", async ({ server }) => {
+    const { handlers, writes } = serve({ conflicts: 1 });
+    server.use(...handlers);
+
+    await zitadel.signup.update(project, { password: { minLength: 12 } });
+    expect(writes.filter(({ path }) => path === "deployments")).toHaveLength(2);
+  });
+
+  mockIt("rejects when others stay faster, or nothing is deployed", async ({ server }) => {
+    server.use(...serve({ conflicts: 3 }).handlers);
     await expect(
       zitadel.signup.update(project, { password: { minLength: 12 } }),
     ).rejects.toBeInstanceOf(DepConflictError);

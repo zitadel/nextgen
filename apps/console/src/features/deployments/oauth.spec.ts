@@ -28,13 +28,13 @@ describe("issuer URLs", () => {
 
 describe("pointersOAuthState", () => {
   it("reads off for a release that pins no OAuth settings", () => {
-    expect(pointersOAuthState([])).toBe("off");
+    expect(pointersOAuthState("proj_1", [])).toBe("off");
   });
 
   it("reads the pinned switch, and unknown when its revision could not be read", () => {
-    expect(pointersOAuthState([oauthPointer({ enabled: true })])).toBe("on");
-    expect(pointersOAuthState([oauthPointer({ enabled: false })])).toBe("off");
-    expect(pointersOAuthState([oauthPointer(undefined)])).toBe("unknown");
+    expect(pointersOAuthState("proj_1", [oauthPointer({ enabled: true })])).toBe("on");
+    expect(pointersOAuthState("proj_1", [oauthPointer({ enabled: false })])).toBe("off");
+    expect(pointersOAuthState("proj_1", [oauthPointer(undefined)])).toBe("unknown");
   });
 });
 

@@ -711,8 +711,6 @@ func TestConsoleSessionReadsTargetProjectByID(t *testing.T) {
 
 	t.Run("policies", func(t *testing.T) {
 		t.Parallel()
-		// The console shows a project's policies read-only (#898); the
-		// project's own credentials publish them.
 		published := passwordSetPolicy(t, publishPolicy(t, customerSecret, customer.ID, api.PasswordSetConfig{MinLength: api.NewOptInt(12)}))
 
 		list, err := session.ListPolicies(t.Context(), api.ListPoliciesParams{ProjectID: customerProjectID})
@@ -733,16 +731,14 @@ func TestConsoleSessionReadsTargetProjectByID(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, published.RevisionID, passwordSetPolicy(t, revision).RevisionID)
 
-		// Publishing stays with the project's credentials: a policy is
-		// authored as a file and applied, so publish does not take the
-		// session, even with the CSRF token the console would send.
+		// The console publishes with the session and its CSRF token.
 		status, body := consoleCall(t, platformSessionCookie(t, operatorID), http.MethodPost,
 			"/projects/"+customer.ID+"/policies",
-			`{"policy": "password", "config": {"min_length": 1}}`)
-		assert.Equal(t, http.StatusUnauthorized, status, body)
+			`{"policy": "password", "config": {"min_length": 10}}`)
+		assert.Equal(t, http.StatusCreated, status, body)
 		got, err = session.GetPolicy(t.Context(), api.GetPolicyParams{ProjectID: customerProjectID, PolicyID: published.ID})
 		require.NoError(t, err)
-		assert.Equal(t, published.RevisionID, passwordSetPolicy(t, got).RevisionID, "the session published nothing")
+		assert.NotEqual(t, published.RevisionID, passwordSetPolicy(t, got).RevisionID, "the session's revision is the newest")
 	})
 
 	t.Run("team read and update", func(t *testing.T) {

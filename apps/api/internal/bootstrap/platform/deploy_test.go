@@ -8,7 +8,6 @@ import (
 
 	"github.com/zitadel/nextgen/api/openapi/endpoints/flow_definitions"
 	"github.com/zitadel/nextgen/internal/domain"
-	"github.com/zitadel/nextgen/internal/service"
 )
 
 // What a server that does not seed reports when it starts: only what keeps
@@ -50,11 +49,11 @@ func TestDrift(t *testing.T) {
 	}
 }
 
-func TestAddDefaultsIsWhatANewProjectStartsWith(t *testing.T) {
+func TestPlatformBundleIsWhatANewProjectStartsWith(t *testing.T) {
 	const builtinBase = "https://example.com/api/schemas"
 
-	bundle := oauthBundle(OAuth{})
-	require.NoError(t, addDefaults(&bundle, builtinBase))
+	bundle, err := platformBundle(builtinBase)
+	require.NoError(t, err)
 
 	assert.Equal(t, domain.PlatformProjectID, bundle.ProjectID)
 	require.Len(t, bundle.Schemas, 1, "the platform user schema")
@@ -72,23 +71,4 @@ func TestAddDefaultsIsWhatANewProjectStartsWith(t *testing.T) {
 	assert.InDelta(t, 15, bundle.Policies[0].Config["min_length"], 0)
 	assert.Equal(t, "sign_up", bundle.Policies[1].Name)
 	assert.Equal(t, map[string]any{"challenge": domain.SignupGateProvider}, bundle.Policies[1].Config)
-}
-
-// The server's oauth settings become the platform issuer's OAuth settings and
-// its client admission policy, and only where the platform issuer is on.
-func TestOAuthBundle(t *testing.T) {
-	hosts := []string{"claude.ai", "chatgpt.com"}
-
-	off := oauthBundle(OAuth{ClientDocumentHosts: hosts})
-	assert.Nil(t, off.OAuth, "oauth.enabled off: the platform issuer stays off")
-	assert.Empty(t, off.Policies, "oauth.enabled off: no issuer admits a client")
-
-	on := oauthBundle(OAuth{Enabled: true})
-	assert.Equal(t, &service.CreateOAuthSettingsInput{ProjectID: domain.PlatformProjectID, Enabled: true}, on.OAuth)
-	assert.Empty(t, on.Policies, "no host named: the client admission policy is left alone")
-
-	on = oauthBundle(OAuth{Enabled: true, ClientDocumentHosts: hosts})
-	require.Len(t, on.Policies, 1)
-	assert.Equal(t, domain.PolicyClientAdmission, on.Policies[0].Name)
-	assert.Equal(t, map[string]any{"document_hosts": hosts}, on.Policies[0].Config)
 }

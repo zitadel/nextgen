@@ -169,7 +169,7 @@ describe("project sign-up", () => {
     const length = card.getByLabelText("Minimum password length");
     await user.clear(length);
     await user.type(length, "12");
-    await user.click(card.getByRole("button", { name: "Save" }));
+    await user.click(card.getByRole("button", { name: "Save minimum password length" }));
 
     await waitFor(() => expect(writes.deployments).toBeDefined());
     expect(writes.policies).toEqual({

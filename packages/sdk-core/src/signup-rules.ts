@@ -9,6 +9,7 @@ import {
   publishPolicy,
   publishSchema,
 } from "@zitadel/api/generated/endpoints/zitadelNextGen";
+import { DepConflictError } from "@zitadel/api/generated/errors";
 import type {
   ListDeployments200DeploymentsItemReleasePointersItem as Pointer,
   PublishFlowDefinitionBody,
@@ -82,7 +83,9 @@ export interface SignupChange {
   password?: SignupRules["password"];
 }
 
-/** The keywords of a schema property that a {@link SignupField} shows. */
+/**
+ * The keywords of a schema property that a {@link SignupField} shows.
+ */
 const FIELD_KEYWORDS = ["type", "title", "format", "enum"] as const;
 
 type Flow = PublishFlowDefinitionBody["flow_definition"];
@@ -91,22 +94,32 @@ type UserSchema = Record<string, unknown> & {
   required: string[];
 };
 
-/** The documents sign-up is made of, as the project's primary origins serve them. */
+/**
+ * The documents sign-up is made of, as the project's primary origins serve them.
+ */
 interface LiveSignup {
   deploymentId: string;
-  /** Everything the live release pins, which a change keeps. */
+  /**
+   * Everything the live release pins, which a change keeps.
+   */
   pointers: readonly Pointer[];
-  /** Left out when no flow of the project signs people up. */
+  /**
+   * Left out when no flow of the project signs people up.
+   */
   form?: {
     flow: Flow;
-    /** The first step of signing up, which holds the fields. */
+    /**
+     * The first step of signing up, which holds the fields.
+     */
     step: Flow["steps"][number];
     schema: UserSchema;
   };
   password: { min_length?: number; history_depth?: number; [setting: string]: unknown };
 }
 
-/** Reads what a project's sign-up asks for. */
+/**
+ * Reads what a project's sign-up asks for.
+ */
 export async function getSignupRules(
   client: ZitadelClient,
   projectId: string,
@@ -130,15 +143,41 @@ export async function getSignupRules(
   };
 }
 
-/** Changes what a project's sign-up asks for, and makes it live. */
+/**
+ * How often an update tries while others change the project too.
+ */
+const UPDATE_ATTEMPTS = 3;
+
+/**
+ * Changes what a project's sign-up asks for, and makes it live.
+ */
 export async function updateSignupRules(
   client: ZitadelClient,
   projectId: string,
   change: SignupChange,
   init: RequestInit,
 ): Promise<void> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await update(client, projectId, change, init);
+    } catch (error) {
+      if (!(error instanceof DepConflictError) || attempt === UPDATE_ATTEMPTS) {
+        throw error;
+      }
+    }
+  }
+}
+
+async function update(
+  client: ZitadelClient,
+  projectId: string,
+  change: SignupChange,
+  init: RequestInit,
+): Promise<void> {
   const live = await readLive(client, projectId, init);
-  /** The new revision of each document that changes, over the live one. */
+  /**
+   * The new revision of each document that changes, over the live one.
+   */
   const changed: Pointer[] = [];
 
   const asked = Object.entries(change.ask ?? {});
@@ -243,7 +282,9 @@ async function readLive(
   };
 }
 
-/** The deployment the project's primary origins serve, with its release. */
+/**
+ * The deployment the project's primary origins serve, with its release.
+ */
 async function livePrimary(client: ZitadelClient, projectId: string, init: RequestInit) {
   let page_token: string | undefined;
   do {

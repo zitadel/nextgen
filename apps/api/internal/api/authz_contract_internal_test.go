@@ -197,7 +197,7 @@ var gateRows = []gateRow{
 
 	// Flow definitions.
 	{op: "ListFlowDefinitions", cookie: true, relation: viewer, target: onProject, list: true, miss: flowDefCodes.readMiss},
-	{op: "PublishFlowDefinition", relation: editor, target: onProject, denied: flowDefCodes.denied, miss: flowDefCodes.writeMiss},
+	{op: "PublishFlowDefinition", cookie: true, relation: editor, target: onProject, denied: flowDefCodes.denied, miss: flowDefCodes.writeMiss},
 	{op: "GetFlowDefinition", cookie: true, relation: viewer, target: onResource, idField: "FlowDefinitionID", kind: domain.ResourceKindFlowDefinition, denied: flowDefCodes.denied, miss: flowDefCodes.readMiss},
 
 	// Grants.
@@ -262,7 +262,7 @@ var gateRows = []gateRow{
 
 	// Operation policies.
 	{op: "ListPolicies", cookie: true, relation: viewer, target: onProject, list: true, miss: policyCodes.readMiss},
-	{op: "PublishPolicy", relation: editor, target: onProject, denied: policyCodes.denied, miss: policyCodes.writeMiss},
+	{op: "PublishPolicy", cookie: true, relation: editor, target: onProject, denied: policyCodes.denied, miss: policyCodes.writeMiss},
 	{op: "EvaluatePolicy", cookie: true, relation: viewer, why: whyEvaluate, target: onProject, denied: policyCodes.denied, miss: policyCodes.readMiss},
 	{op: "GetPolicyRevision", cookie: true, relation: viewer, target: onProject, denied: policyCodes.denied, miss: policyCodes.readMiss},
 	{op: "GetPolicy", cookie: true, relation: viewer, target: onResource, idField: "PolicyID", kind: domain.ResourceKindPolicy, denied: policyCodes.denied, miss: policyCodes.readMiss},
@@ -280,14 +280,14 @@ var gateRows = []gateRow{
 
 	// Releases.
 	{op: "ListReleases", cookie: true, relation: viewer, target: onProject, list: true, miss: releaseCodes.readMiss},
-	{op: "CreateRelease", relation: editor, target: onProject, denied: releaseCodes.denied, miss: releaseCodes.writeMiss},
+	{op: "CreateRelease", cookie: true, relation: editor, target: onProject, denied: releaseCodes.denied, miss: releaseCodes.writeMiss},
 	{op: "BuildRelease", relation: editor, target: onProject, denied: releaseCodes.denied, miss: releaseCodes.writeMiss},
 	{op: "GetRelease", cookie: true, relation: viewer, target: onProject, denied: releaseCodes.denied, miss: releaseCodes.readMiss},
 	{op: "RevokeRelease", cookie: true, relation: editor, why: whyReleaseRevoke, target: onProject, denied: releaseCodes.denied, miss: releaseCodes.writeMiss, open: openWriteIsNotDelete},
 
 	// User schemas.
 	{op: "ListSchemas", cookie: true, relation: viewer, target: onProject, list: true, miss: schemaCodes.readMiss},
-	{op: "PublishSchema", relation: editor, target: onProject, denied: schemaCodes.denied, miss: schemaCodes.writeMiss},
+	{op: "PublishSchema", cookie: true, relation: editor, target: onProject, denied: schemaCodes.denied, miss: schemaCodes.writeMiss},
 	{op: "GetSchema", cookie: true, relation: viewer, target: onResource, idField: "SchemaID", kind: domain.ResourceKindSchema, denied: schemaCodes.denied, miss: schemaCodes.readMiss},
 
 	// Search answers for the project before it reads any type.

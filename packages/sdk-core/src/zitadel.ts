@@ -152,8 +152,8 @@ export interface Zitadel {
      * Changes the rules and makes them live at once, on the project's primary origins. Everything
      * the change doesn't name stays. People who signed up before are not asked again.
      *
-     * Two changes at once don't overwrite each other: the later one is refused with `dep.conflict`,
-     * so run it again.
+     * It adds to a change someone else makes at the same time. Only when others keep being faster is
+     * it refused, with a `DepConflictError`.
      *
      * @param project - The project people sign up to. The person must be an admin of it.
      * @param change - What to change.

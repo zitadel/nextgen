@@ -20,9 +20,8 @@ A third policy is one that `project create` does not write: `client_admission`
 names the hosts whose OAuth clients an authorization server admits without
 registration, by their client ID metadata document. No project's own issuer
 admits such clients yet, so the file changes nothing in your project. On a
-server you run yourself, its setting `oauth.client_document_hosts` writes this
-policy for the server's own API and MCP endpoint at every start. Emptying the
-setting leaves the last policy in place.
+server you run yourself, its setting `oauth.client_document_hosts` does the
+same for the server's own API and MCP endpoint.
 
 Two more policies are ones that `project create` does not write. `authentication` sets
 what a session has to prove, with the setting `mfa_enforced`.

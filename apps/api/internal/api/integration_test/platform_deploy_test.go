@@ -31,7 +31,7 @@ func TestPlatformProjectSignsInFromTheConsole(t *testing.T) {
 	})
 	deploy := func() error {
 		return platformbootstrap.EnsureDeployed(t.Context(), helpers.BuiltinSchemaBaseURL,
-			helpers.ConsoleOrigin, platformbootstrap.OAuth{}, projects, harness.EnsureReleaseService(t), harness.EnsureDeploymentService(t))
+			helpers.ConsoleOrigin, projects, harness.EnsureReleaseService(t), harness.EnsureDeploymentService(t))
 	}
 	served := func() []domain.OriginDeployment {
 		t.Helper()

@@ -41,6 +41,18 @@ type ClientAdmissionPolicy struct {
 	// current finds the project's newest primary deployment, for
 	// CheckCurrent. Nil, such a caller is held to what its request resolved.
 	current CurrentDeployment
+	// platform is the platform project's policy, nil when it has none.
+	platform *policy.Instance
+}
+
+// WithPlatformHosts holds the platform project's clients to the server's own
+// oauth.client_document_hosts, whatever its release pins. No host admits a
+// document from any.
+func (p *ClientAdmissionPolicy) WithPlatformHosts(hosts []string) *ClientAdmissionPolicy {
+	if len(hosts) > 0 {
+		p.platform = &policy.Instance{Kind: policy.KindPolicy, Name: domain.PolicyClientAdmission, Config: ClientAdmissionConfig(hosts)}
+	}
+	return p
 }
 
 // CurrentDeployment finds the release a project serves now: its newest
@@ -114,6 +126,9 @@ func (p *ClientAdmissionPolicy) check(ctx context.Context, projectID, deployment
 			return domain.ErrUnavailable().WithParent(err)
 		}
 		return domain.ErrInternal(err).WithMessage("failed to resolve the client admission policy")
+	}
+	if projectID == domain.PlatformProjectID {
+		inst = p.platform
 	}
 	bound, err := p.engine.Bind(ctx, domain.PolicyClientAdmission, inst)
 	if err != nil {

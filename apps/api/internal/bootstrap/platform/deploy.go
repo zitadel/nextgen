@@ -17,30 +17,16 @@ import (
 // maxBuildAttempts bounds how often a start builds the platform release.
 const maxBuildAttempts = 3
 
-// OAuth is what the server's oauth settings make of the platform project's
-// release.
-type OAuth struct {
-	// Enabled is oauth.enabled: the release carries the platform issuer's
-	// OAuth settings.
-	Enabled bool
-	// ClientDocumentHosts is oauth.client_document_hosts: when it names a
-	// host, the release carries the policy that admits a client's metadata
-	// document from those hosts only (ADR 082 §9).
-	ClientDocumentHosts []string
-}
-
 // EnsureDeployed makes the console's sign-in work: it deploys the platform
 // project to consoleOrigin, the project's one primary origin. The first time,
 // the release is what `zitadel project create` writes for a new project, with a
 // display name on the user schema. From then on the project's configuration is
 // its admins' to change, as any project's is, and a start keeps the release
-// that is live. Only what the server's own oauth settings name is brought up to
-// date in it. A seeding that changes nothing deploys nothing.
+// that is live. A seeding that changes nothing deploys nothing.
 func EnsureDeployed(
 	ctx context.Context,
 	builtinBase string,
 	consoleOrigin string,
-	oauth OAuth,
 	projects service.ProjectService,
 	releases service.ReleaseService,
 	deployments *service.DeploymentService,
@@ -50,25 +36,19 @@ func EnsureDeployed(
 	if err != nil {
 		return fmt.Errorf("read the platform deployment: %w", err)
 	}
-
-	// What the settings name goes over what is live, or over the defaults.
-	bundle := oauthBundle(oauth)
 	deploy := service.DeployInput{
 		ProjectID: domain.PlatformProjectID,
 		To:        domain.DeployToPrimary(),
 		Reason:    domain.DeploymentReasonDeploy,
 	}
-	live := primaryDeployment(list.Items)
-	if live != nil {
+	if live := primaryDeployment(list.Items); live != nil {
 		deploy.ReleaseID, deploy.ExpectedDeploymentID = live.ReleaseID, &live.ID
-	} else if err := addDefaults(&bundle, builtinBase); err != nil {
-		return err
-	}
-	if live == nil || oauth.Enabled {
-		built, err := buildRelease(ctx, releases, bundle)
-		if err == nil && live != nil {
-			built, err = overlayRelease(ctx, releases, live.ReleaseID, built.Release)
+	} else {
+		bundle, err := platformBundle(builtinBase)
+		if err != nil {
+			return err
 		}
+		built, err := buildRelease(ctx, releases, bundle)
 		if err != nil {
 			return fmt.Errorf("build platform release: %w", err)
 		}
@@ -108,28 +88,6 @@ func buildRelease(ctx context.Context, releases service.ReleaseService, bundle s
 	}
 }
 
-// overlayRelease is the release that pins what over pins, and what the live
-// release pins beside it.
-func overlayRelease(ctx context.Context, releases service.ReleaseService, liveID string, over *domain.Release) (*service.CreateReleaseOutput, error) {
-	live, err := releases.Get(ctx, domain.PlatformProjectID, liveID)
-	if err != nil {
-		return nil, err
-	}
-	input := service.CreateReleaseInput{ProjectID: domain.PlatformProjectID}
-	pin := func(pointer domain.ReleasePointer) {
-		input.Pointers = append(input.Pointers, service.CreateReleasePointer{Kind: pointer.Kind, RevisionID: pointer.RevisionID})
-	}
-	for _, pointer := range over.Pointers {
-		pin(pointer)
-	}
-	for _, pointer := range live.Pointers {
-		if _, replaced := over.Pins(pointer.Kind)[pointer.Handle]; !replaced {
-			pin(pointer)
-		}
-	}
-	return releases.Create(ctx, input)
-}
-
 // primaryDeployment is the newest primary deployment among live, what the
 // console is served; nil when there is none.
 func primaryDeployment(live []*domain.Deployment) *domain.Deployment {
@@ -166,43 +124,27 @@ func ownPrimaryOrigin(ctx context.Context, projects service.ProjectService, cons
 	return nil
 }
 
-// oauthBundle is what the server's oauth settings ask of the platform
-// project's release: the issuer's OAuth settings and the client admission
-// policy. It is empty while oauth is off, which closes the issuer by itself.
-func oauthBundle(oauth OAuth) service.BuildReleaseInput {
-	bundle := service.BuildReleaseInput{ProjectID: domain.PlatformProjectID}
-	if !oauth.Enabled {
-		return bundle
-	}
-	bundle.OAuth = &service.CreateOAuthSettingsInput{ProjectID: domain.PlatformProjectID, Enabled: true}
-	// No host named leaves the policy alone, not published empty, which would
-	// admit none.
-	if len(oauth.ClientDocumentHosts) > 0 {
-		bundle.Policies = append(bundle.Policies, service.BuildPolicy{
-			Name:   domain.PolicyClientAdmission,
-			Config: service.ClientAdmissionConfig(oauth.ClientDocumentHosts),
-		})
-	}
-	return bundle
-}
-
-// addDefaults adds what a new project starts with: the user schema, the login
-// flow and the policies.
-func addDefaults(bundle *service.BuildReleaseInput, builtinBase string) error {
+// platformBundle is what the platform project starts with, as a release bundle:
+// the documents a `.zitadel/` directory would hold, so the build stores them
+// under ids it mints, as for any project.
+func platformBundle(builtinBase string) (service.BuildReleaseInput, error) {
 	schema, err := schemas.PlatformHumanUserSchema(builtinBase)
 	if err != nil {
-		return fmt.Errorf("platform user schema: %w", err)
+		return service.BuildReleaseInput{}, fmt.Errorf("platform user schema: %w", err)
 	}
 	flows, err := flow_definitions.DefaultLoginFlowDefinitions(builtinBase, domain.PlatformProjectID)
 	if err != nil {
-		return fmt.Errorf("platform login flows: %w", err)
+		return service.BuildReleaseInput{}, fmt.Errorf("platform login flows: %w", err)
 	}
 	policies, err := platformPolicies()
 	if err != nil {
-		return err
+		return service.BuildReleaseInput{}, err
 	}
-	bundle.Schemas = []service.BuildSchema{{Document: schema}}
-	bundle.Policies = append(policies, bundle.Policies...)
+	bundle := service.BuildReleaseInput{
+		ProjectID: domain.PlatformProjectID,
+		Schemas:   []service.BuildSchema{{Document: schema}},
+		Policies:  policies,
+	}
 	for i, flow := range flows {
 		purposes := make(map[string]string, len(flow.Purposes))
 		for purpose, entryStep := range flow.Purposes {
@@ -220,7 +162,7 @@ func addDefaults(bundle *service.BuildReleaseInput, builtinBase string) error {
 			},
 		})
 	}
-	return nil
+	return bundle, nil
 }
 
 // platformPolicies are the policies `zitadel project create` writes for a new project:

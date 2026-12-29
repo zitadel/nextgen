@@ -114,7 +114,7 @@ The reserved project is a **control project**, not a super-project:
 > the platform to keep, and the server holds them to it. The reserved project
 > manages who may use the platform. It is a project like any other in what
 > it has (users, teams, grants, and the configuration that signs them in),
-> and the server deploys its defaults at every start
+> and the server deploys its defaults at the first start
 > (`internal/bootstrap/platform`).
 >
 > Writing its configuration asks for its admin role. On the reserved project

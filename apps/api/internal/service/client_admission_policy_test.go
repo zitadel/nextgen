@@ -202,6 +202,24 @@ func TestClientAdmissionPolicy_NoDeploymentNamedMeansTheCurrentPolicy(t *testing
 	require.ErrorIs(t, err, domain.ErrInternal(nil))
 }
 
+// The platform project's clients are held to the hosts the server is set to,
+// whatever its release pins; other projects keep their own policy.
+func TestClientAdmissionPolicy_PlatformHosts(t *testing.T) {
+	t.Parallel()
+	const claude, other = "https://claude.ai/client.json", "https://client.example.com/client.json"
+	policies := resolvedPolicy{"dep_now": {"document_hosts": []any{"client.example.com"}}}
+	gate := func(hosts ...string) *service.ClientAdmissionPolicy {
+		gate, err := service.NewClientAdmissionPolicy(mustPolicyEngine(t), policies, currentDeployment{deploymentID: "dep_now"})
+		require.NoError(t, err)
+		return gate.WithPlatformHosts(hosts)
+	}
+
+	require.NoError(t, gate("claude.ai").CheckCurrent(t.Context(), domain.PlatformProjectID, claude))
+	require.ErrorIs(t, gate("claude.ai").CheckCurrent(t.Context(), domain.PlatformProjectID, other), domain.ErrClientDocumentNotAdmitted())
+	require.NoError(t, gate("claude.ai").CheckCurrent(t.Context(), "proj_1", other))
+	require.NoError(t, gate().CheckCurrent(t.Context(), domain.PlatformProjectID, claude), "no host set: any host, though the release pins another")
+}
+
 func TestClientAdmissionConfig(t *testing.T) {
 	t.Parallel()
 	hosts := []string{"claude.ai", "chatgpt.com"}

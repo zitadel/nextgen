@@ -581,8 +581,8 @@ for that user.
   again at every refresh, so a client it stops naming is refused there and
   its grant ends
   ([amendment of 2026-12-03](#amendment-2026-12-03-what-ends-a-grant)). The
-  platform project's policy is the server's `oauth.client_document_hosts`,
-  deployed with the platform's release at start. Loopback clients and
+  platform project's policy is the server's `oauth.client_document_hosts`.
+  Loopback clients and
   scopes are not settings yet.
 - **What no policy switches off** for a client that is admitted and not
   vouched for:

@@ -75,10 +75,31 @@ await zitadel.signup.update(project, {
 const { ask, password } = await zitadel.signup.get(project);
 ```
 
+A field takes:
+
+| Key | Meaning |
+| --- | --- |
+| `type` | `"string"`, `"number"`, `"integer"` or `"boolean"` |
+| `title` | The label on the form. Left out, it is made from the name: "Company name" |
+| `required` | Whether nobody can sign up without it. Left out, answering is optional |
+| `enum` | The values to choose from, such as `["1-10", "11-50"]` |
+| `format` | A stricter text: `"email"`, `"uri"` or `"date"` |
+
 Only what you name changes. A field you name is replaced as a whole, and `null`
-stops asking for it: `ask: { company_name: null }`. Answers are stored on the
-user under the field's name, and stay when you stop asking. People who signed
-up before are not asked again.
+stops asking for it, also when nobody was asked: `ask: { company_name: null }`.
+What people sign in with, such as `email`, can't be taken away. `get` returns every field
+the form asks for, the ones a new project starts with included. Answers are
+stored on the user under the field's name, and stay when you stop asking.
+People who signed up before are not asked again.
+
+`password` takes `minLength`, and `historyDepth`: how many of the person's last
+passwords a new one can't repeat.
+
+A refused call rejects with an error whose `code` says why, such as
+`dep.permission_denied`, and leaves what is live as it was. When someone else
+changes the project at the same time, `update` starts over on top of their
+change, so both stay, and for the same field the later one does. After three
+tries it gives up with `dep.conflict`.
 
 `token` is an access token of an admin of the project, or the project secret. An
 access token needs the scopes `deployment.read`, `flow_definition.read`,

@@ -201,6 +201,7 @@ function MinimumLength({
         <span className="flex-1 text-sm text-muted-foreground">characters at least</span>
         <Button
           type="submit"
+          aria-label="Save minimum password length"
           variant="secondary"
           size="sm"
           className={CARD_ACTION_BUTTON}

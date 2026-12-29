@@ -266,17 +266,8 @@ func TestOAuthPlatformIssuerMetadata(t *testing.T) {
 	resp, body := getMetadata(t, wellKnown("/oauth"), headers)
 	assert.Equal(t, http.StatusNotFound, resp.StatusCode, "nothing deployed: %s", body)
 
-	// The platform release is the server's own, as a start deploys it.
-	deployPlatform := func(oauthEnabled bool) {
-		t.Helper()
-		require.NoError(t, platformbootstrap.EnsureDeployed(t.Context(), helpers.BuiltinSchemaBaseURL,
-			helpers.ConsoleOrigin, platformbootstrap.OAuth{Enabled: oauthEnabled}, projects, harness.EnsureReleaseService(t), harness.EnsureDeploymentService(t)))
-	}
-	deployPlatform(false)
-	resp, body = getMetadata(t, wellKnown("/oauth"), headers)
-	assert.Equal(t, http.StatusNotFound, resp.StatusCode, "started without oauth.enabled: %s", body)
-
-	deployPlatform(true)
+	require.NoError(t, platformbootstrap.EnsureDeployed(t.Context(), helpers.BuiltinSchemaBaseURL,
+		helpers.ConsoleOrigin, projects, harness.EnsureReleaseService(t), harness.EnsureDeploymentService(t)))
 	resp, body = getMetadata(t, wellKnown("/oauth"), headers)
 	assertMetadata(t, resp, body, helpers.ConsoleOrigin+"/oauth", helpers.ConsoleOrigin+"/oauth")
 

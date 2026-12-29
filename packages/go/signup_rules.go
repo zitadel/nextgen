@@ -3,12 +3,16 @@ package zitadel
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
 
 	"go.zitadel.com/zitadel/v5/api"
 )
+
+// updateAttempts is how often Update tries while others change the project too.
+const updateAttempts = 3
 
 // SignupField is something sign-up asks a person for, stored on their user.
 type SignupField struct {
@@ -20,7 +24,7 @@ type SignupField struct {
 	Title string `json:"title,omitempty"`
 	// Format is a stricter text, such as "email", "uri" or "date".
 	Format string `json:"format,omitempty"`
-	// Enum are the values to choose from.
+	// Enum are the values to choose from, such as []any{"1-10", "11-50"}.
 	Enum []any `json:"enum,omitempty"`
 	// Required says that nobody can sign up without it.
 	Required bool `json:"-"`
@@ -86,9 +90,18 @@ func (s *SignupSettings) Get(ctx context.Context, project Project) (*SignupRules
 // primary origins. Everything the change doesn't name stays. People who signed
 // up before are not asked again. The person must be an admin of the project.
 //
-// Two changes at once don't overwrite each other: the later one is refused
-// with the code "dep.conflict", so run it again.
+// It adds to a change someone else makes at the same time. Only when others
+// keep being faster is it refused, with the code "dep.conflict".
 func (s *SignupSettings) Update(ctx context.Context, project Project, change SignupRules) error {
+	for attempt := 1; ; attempt++ {
+		err := s.update(ctx, project, change)
+		if refused, is := errors.AsType[*Error](err); !is || refused.Code != "dep.conflict" || attempt == updateAttempts {
+			return err
+		}
+	}
+}
+
+func (s *SignupSettings) update(ctx context.Context, project Project, change SignupRules) error {
 	if len(change.Ask) == 0 && change.Password == (PasswordRules{}) {
 		return nil
 	}

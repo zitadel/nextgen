@@ -1324,7 +1324,7 @@
         },
         {
           "name": "team-name",
-          "description": "Team name, unique per project case-insensitively.",
+          "description": "Team name, matched case-insensitively.",
           "type": "option",
           "helpGroup": "TEAM FIELD"
         },
