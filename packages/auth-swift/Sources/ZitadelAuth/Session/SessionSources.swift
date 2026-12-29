@@ -43,8 +43,13 @@ private func remaining(_ session: ZitadelUserSession, _ lifetime: ZitadelLifetim
     max(1, Int(session.createdAt.timeIntervalSince(now).rounded(.down)) + lifetime.maxSeconds)
 }
 
+/// A source that can clear the cookies of a session its idle or maximum lifetime has ended.
+protocol ZitadelEndedSessionSource: ZitadelUserSessionSource {
+    func endedCookies(_ request: ZitadelHttpRequest) async throws -> [String]
+}
+
 /// Keeps the whole session, sealed, in the cookie of the browser.
-public struct ZitadelCookieSession: ZitadelUserSessionSource {
+public struct ZitadelCookieSession: ZitadelEndedSessionSource {
     private let sealer: ZitadelSealer
     private let lifetime: ZitadelLifetime
     private let clock: any ZitadelClock
@@ -62,6 +67,18 @@ public struct ZitadelCookieSession: ZitadelUserSessionSource {
 
     public func load(_ request: ZitadelHttpRequest) async throws -> ZitadelUserSession? {
         try Task.checkCancellation()
+        guard let session = read(request), !ended(session, lifetime, clock.now()) else { return nil }
+        return session
+    }
+
+    /// The cookies that clear a session its lifetime has ended; none for any other request.
+    func endedCookies(_ request: ZitadelHttpRequest) async throws -> [String] {
+        try Task.checkCancellation()
+        guard let session = read(request), ended(session, lifetime, clock.now()) else { return [] }
+        return try await end(session)
+    }
+
+    private func read(_ request: ZitadelHttpRequest) -> ZitadelUserSession? {
         let cookies = readCookies(request)
         let name = cookieName(sessionName, secure: secure)
         var value = cookies[name] ?? ""
@@ -74,7 +91,7 @@ public struct ZitadelCookieSession: ZitadelUserSessionSource {
             }
         }
         guard !value.isEmpty, let plain = sealer.open("session", value),
-            let session = ZitadelUserSession.decode(plain, clock: clock), !ended(session, lifetime, clock.now())
+            let session = ZitadelUserSession.decode(plain, clock: clock)
         else { return nil }
         session.storage.chunks = chunks
         session.storage.stored = true
@@ -231,7 +248,7 @@ private func stored<T: Sendable>(_ work: () async throws -> T) async throws -> T
 }
 
 /// Keeps the session in a store of the application. The cookie holds only the sealed ID.
-public struct ZitadelStoredSession: ZitadelUserSessionSource {
+public struct ZitadelStoredSession: ZitadelEndedSessionSource {
     private let store: any ZitadelUserSessionStore
     private let sealer: ZitadelSealer
     private let lifetime: ZitadelLifetime
@@ -259,13 +276,26 @@ public struct ZitadelStoredSession: ZitadelUserSessionSource {
     }
 
     public func read(_ id: ZitadelSessionId) async throws -> ZitadelUserSession? {
+        guard let session = try await recorded(id), !ended(session, lifetime, clock.now()) else { return nil }
+        session.storage.stored = true
+        return session
+    }
+
+    /// The cookies that clear a session its lifetime has ended; none for any other request.
+    func endedCookies(_ request: ZitadelHttpRequest) async throws -> [String] {
+        guard let value = readCookies(request)[cookieName(sessionName, secure: secure)],
+            let id = sealer.open("session-id", value), let sessionId = try? ZitadelSessionId(id),
+            let session = try await recorded(sessionId), ended(session, lifetime, clock.now())
+        else { return [] }
+        return try await end(session)
+    }
+
+    private func recorded(_ id: ZitadelSessionId) async throws -> ZitadelUserSession? {
         let record = try await stored { try await store.read(id) }
         // The record must belong to the ID, so that a store mix-up ends the session.
         guard let record, let plain = sealer.open("session", record.data),
-            let session = ZitadelUserSession.decode(plain, clock: clock), session.id == id,
-            !ended(session, lifetime, clock.now())
+            let session = ZitadelUserSession.decode(plain, clock: clock), session.id == id
         else { return nil }
-        session.storage.stored = true
         return session
     }
 

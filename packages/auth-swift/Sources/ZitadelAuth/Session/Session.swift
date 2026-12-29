@@ -209,9 +209,11 @@ public struct ZitadelSessions: Sendable {
         // The hosted session needs no renewal, and says what to do with its cookie.
         if let hosted { return try await hosted.probe(request) }
         let session = try await source.load(request)
+        guard let session else {
+            return ZitadelOpenedSession(session: nil, cookies: try await endedCookies(request))
+        }
         // Nothing can renew it, so the login ends with its token.
-        guard let session,
-            !(session.tokens.refreshToken == nil && session.tokens.expiresAt.map { $0 <= clock.now() } == true)
+        guard !(session.tokens.refreshToken == nil && session.tokens.expiresAt.map { $0 <= clock.now() } == true)
         else { return ZitadelOpenedSession(session: nil) }
         if let stored = source as? ZitadelStoredSession, renewable(session) {
             return try await openStored(stored, session)
@@ -221,6 +223,10 @@ public struct ZitadelSessions: Sendable {
 
     public func load(_ request: ZitadelHttpRequest) async throws -> ZitadelUserSession? {
         try await source.load(request)
+    }
+
+    private func endedCookies(_ request: ZitadelHttpRequest) async throws -> [String] {
+        try await (source as? any ZitadelEndedSessionSource)?.endedCookies(request) ?? []
     }
 
     private func openStored(_ store: ZitadelStoredSession, _ session: ZitadelUserSession) async throws

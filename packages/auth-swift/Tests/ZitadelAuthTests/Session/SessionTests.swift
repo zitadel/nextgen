@@ -75,6 +75,14 @@ private func code(_ work: () throws -> Void) -> ZitadelErrorCode? {
         #expect(code { _ = try later.session?.accessToken() } == .serverUnavailable)
     }
 
+    @Test(arguments: [false, true]) func clearsTheCookieOfAnExpiredSession(stored: Bool) async throws {
+        let opened = try await openSessions(stored: stored)
+        opened.clock.advance(660)
+        let next = try await opened.sessions.open(request(opened.cookies))
+        #expect(next.session == nil)
+        #expect(next.cookies.contains { $0.hasPrefix("__Host-zitadel-session=; Path=/; Max-Age=0") })
+    }
+
     @Test func renewsAStoredSessionOnceForParallelRequestsAndSavesIt() async throws {
         let opened = try await openSessions(stored: true)
         async let first = opened.sessions.open(request(opened.cookies))
