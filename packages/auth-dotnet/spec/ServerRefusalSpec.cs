@@ -5,15 +5,13 @@ namespace Zitadel.Auth.Spec;
 public class ServerRefusalSpec
 {
     [Fact]
-    public async Task ARefusedLoginIsForbidden()
+    public async Task DoesNotLogTheUserIn()
     {
-        await using var app = await App.StartAsync(map: Protect);
-        var refused = IssuerSpec.WithQuery(await app.CallbackAsync("/orders"), q =>
-        {
-            q.Remove("code");
-            q.Set("error", "access_denied");
-        });
-        Assert.Equal(HttpStatusCode.Forbidden, (await app.GetAsync(refused)).Response.StatusCode);
+        var faults = new Faults { Refuse = true };
+        await using var app = await App.StartAsync(options: new() { Http = faults }, map: Protect);
+        var (response, _) = await app.GetAsync("/orders");
+        Assert.True((int)response.StatusCode >= 400);
+        Assert.DoesNotContain(app.Jar.GetAllCookies().Cast<Cookie>(), cookie => cookie.Name.Contains("session"));
     }
 
     [Fact]

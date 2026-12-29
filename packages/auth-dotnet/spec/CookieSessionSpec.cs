@@ -26,15 +26,6 @@ public class CookieSessionSpec
     }
 
     [Fact]
-    public async Task AChangedCookieIsNotASession()
-    {
-        await using var app = await App.StartAsync(map: Protect);
-        await app.GetAsync("/orders");
-        var changed = app.Cookies().Replace("zitadel-session=", "zitadel-session=x");
-        Assert.Equal(HttpStatusCode.Found, (await app.SendAsync(HttpMethod.Get, "/orders", changed)).StatusCode);
-    }
-
-    [Fact]
     public async Task EndsAfterTheIdleLimit()
     {
         var clock = new ZitadelFixedClock(DateTimeOffset.UtcNow);

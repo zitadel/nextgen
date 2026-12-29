@@ -51,4 +51,14 @@ public class ApiLocalSpec
         var changed = ZitadelAccessToken.From((await ServiceToken(app)).Reveal() + "x");
         await Throws(ZitadelErrorCode.TokenInvalid, () => resource.VerifyAsync(changed));
     }
+
+    [Fact]
+    public async Task RefusesAnExpiredToken()
+    {
+        var clock = new ZitadelFixedClock(DateTimeOffset.UtcNow);
+        await using var app = await App.StartAsync("short", new() { Clock = clock });
+        var token = await ServiceToken(app);
+        clock.Advance(TimeSpan.FromMinutes(1));
+        await Throws(ZitadelErrorCode.TokenExpired, () => app.Auth.Resource(ZitadelResourceUrl.From(App.Api)).VerifyAsync(token));
+    }
 }

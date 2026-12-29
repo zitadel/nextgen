@@ -67,11 +67,15 @@ public class MiddlewareSpec
     }
 
     [Fact]
-    public async Task TheMiddlewareEndsTheSessionOnLogout()
+    public async Task LogsInGivesTheSessionAndLogsOut()
     {
         await using var app = await Who();
+        Assert.Equal("user=", (await app.GetAsync("/who")).Body);
         await app.GetAsync("/auth/login");
-        await app.Stay.PostAsync(app.Url + "/auth/logout", new FormUrlEncodedContent(new Dictionary<string, string>()));
+        Assert.Equal("user=ada", (await app.GetAsync("/who")).Body);
+        var response = await app.Stay.PostAsync(app.Url + "/auth/logout", new FormUrlEncodedContent(new Dictionary<string, string>()));
+        Assert.Equal(HttpStatusCode.SeeOther, response.StatusCode);
+        Assert.DoesNotContain(app.Jar.GetAllCookies().Cast<Cookie>(), cookie => cookie.Name.Contains("session"));
         Assert.Equal("user=", (await app.GetAsync("/who")).Body);
     }
 

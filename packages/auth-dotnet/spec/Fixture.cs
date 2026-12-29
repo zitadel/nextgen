@@ -45,15 +45,31 @@ public sealed class Faults() : DelegatingHandler(new SocketsHttpHandler { AllowA
 {
     public int Renewals;
     public int Calls;
+    public int Discoveries;
+    public int Revocations;
+    public int Tokens;
+    public HttpStatusCode? RevokeAnswer;
     public volatile bool Refuse, Down;
     public string Code = "invalid_grant";
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         Interlocked.Increment(ref Calls);
+        if (request.RequestUri!.AbsolutePath.EndsWith("/.well-known/openid-configuration", StringComparison.Ordinal)) Interlocked.Increment(ref Discoveries);
         if (Down) throw new HttpRequestException("the server is down");
+        if (request.Method == HttpMethod.Post && request.RequestUri!.AbsolutePath.EndsWith("/revoke", StringComparison.Ordinal))
+        {
+            Interlocked.Increment(ref Revocations);
+            if (RevokeAnswer is { } answer)
+                return new HttpResponseMessage(answer)
+                {
+                    RequestMessage = request,
+                    Content = new StringContent("{\"error\":\"unsupported_token_type\"}", System.Text.Encoding.UTF8, "application/json"),
+                };
+        }
         if (request.Method == HttpMethod.Post && request.RequestUri!.AbsolutePath.EndsWith("/token", StringComparison.Ordinal))
         {
+            Interlocked.Increment(ref Tokens);
             var body = await request.Content!.ReadAsStringAsync(cancellationToken);
             if (body.Contains("grant_type=refresh_token")) Interlocked.Increment(ref Renewals);
             if (Refuse)

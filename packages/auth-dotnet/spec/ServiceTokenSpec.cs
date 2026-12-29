@@ -9,7 +9,7 @@ public class ServiceTokenSpec
     }
 
     [Fact]
-    public async Task AJobGetsATokenWithoutAUser()
+    public async Task GetsATokenWithoutAUserAndCanRevokeIt()
     {
         await using var app = await App.StartAsync();
         var token = await Spec.ServiceToken(app);
@@ -18,10 +18,32 @@ public class ServiceTokenSpec
     }
 
     [Fact]
-    public async Task AJobWithARefusedCredentialGetsNoToken()
+    public async Task PassesOnTheRefusalOfAClientThatProvesNothing()
     {
         await using var app = await App.StartAsync(options: new() { Http = new Faults { Refuse = true } });
         await RefusedAsync(app.Auth.Tokens.Service(resource: ZitadelResourceUrl.From(App.Api)));
+    }
+
+    [Fact]
+    public async Task ReusesTheTokenWhileItLasts()
+    {
+        var faults = new Faults();
+        await using var app = await App.StartAsync(options: new() { Http = faults });
+        await Spec.ServiceToken(app);
+        await Spec.ServiceToken(app);
+        Assert.Equal(1, faults.Tokens);
+    }
+
+    [Fact]
+    public async Task GetsANewTokenBeforeTheOldOneExpires()
+    {
+        var clock = new ZitadelFixedClock(DateTimeOffset.UtcNow);
+        var faults = new Faults();
+        await using var app = await App.StartAsync("short", new() { Http = faults, Clock = clock });
+        await Spec.ServiceToken(app);
+        clock.Advance(TimeSpan.FromSeconds(280));
+        await Spec.ServiceToken(app);
+        Assert.Equal(2, faults.Tokens);
     }
 
     [Fact]

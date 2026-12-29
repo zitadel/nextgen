@@ -40,15 +40,15 @@ public class ResourceTokenSpec
     }
 
     [Fact]
-    public async Task ALoginGetsATokenForAnotherApiOnce() => Assert.Equal(("token", 1), await Billed("plain", Billing));
+    public async Task IsAddedToTheSession() => Assert.Equal(("token", 1), await Billed("plain", Billing));
 
     [Fact]
-    public async Task ATokenForAnApiThatTheLoginDidNotAskForIsRefused() =>
+    public async Task IsRefusedForAnApiThatTheLoginDidNotAskFor() =>
         Assert.Equal((ZitadelErrorCode.ConfigInvalid, 0), await Billed("plain", "https://payroll.example.com"));
 
     // This issuer of the mock server names only the orders API in "aud".
     [Fact]
-    public async Task ATokenWithAnotherAudienceIsRefused() =>
+    public async Task IsRefusedWhenTheNewTokenDoesNotNameTheApi() =>
         Assert.Equal(ZitadelErrorCode.TokenInvalid, (await Billed("zitadel", Billing)).Body);
 
     // A nextgen server grants the API of a login only, and refuses another one with invalid_target.

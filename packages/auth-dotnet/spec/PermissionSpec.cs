@@ -21,6 +21,16 @@ public class PermissionSpec
         Assert.Equal(HttpStatusCode.OK, (await app.GetAsync("/can")).Response.StatusCode);
     }
 
+    [Theory]
+    [InlineData("admin", HttpStatusCode.OK)]
+    [InlineData("owner", HttpStatusCode.Forbidden)]
+    public async Task AnswersAUserWithTheRoleWithTheStatus(string role, HttpStatusCode status)
+    {
+        await using var app = await App.StartAsync(map: (web, auth, _) =>
+            web.MapGet("/orders", Whoami).RequireZitadel(auth.Guards.Role(ZitadelRole.From(role))));
+        Assert.Equal(status, (await app.GetAsync("/orders")).Response.StatusCode);
+    }
+
     [Fact]
     public async Task RefusesAnActionWithoutADecisionPoint()
     {

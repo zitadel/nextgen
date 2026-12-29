@@ -44,18 +44,46 @@ public class McpServerSpec
         await CallAsync(client, app.Url + "/mcp");
     }
 
+    private static async Task<HttpStatusCode> PostToolAsync(App app, string name, string? authorization)
+    {
+        using var client = new HttpClient();
+        using var request = new HttpRequestMessage(HttpMethod.Post, app.Url + "/mcp")
+        {
+            Content = new StringContent(new JsonObject { ["jsonrpc"] = "2.0", ["id"] = 1, ["method"] = "tools/call", ["params"] = new JsonObject { ["name"] = name } }.ToJsonString(), Encoding.UTF8, "application/json"),
+        };
+        if (authorization is not null) request.Headers.TryAddWithoutValidation("authorization", authorization);
+        request.Headers.TryAddWithoutValidation("accept", "application/json, text/event-stream");
+        return (await client.SendAsync(request)).StatusCode;
+    }
+
+    [Theory]
+    [InlineData("list", HttpStatusCode.OK)]
+    [InlineData("wipe", HttpStatusCode.Forbidden)]
+    public async Task AnswersAnAdminThatCallsAToolWithTheStatus(string name, HttpStatusCode status)
+    {
+        await using var app = await ServeAsync();
+        Assert.Equal(status, await PostToolAsync(app, name, $"Bearer {(await ServiceToken(app)).Reveal()}"));
+    }
+
     [Fact]
-    public async Task AServiceIsRefusedAToolThatNeedsARoleItLacks()
+    public async Task RefusesATokenThatIsNotOne()
+    {
+        await using var app = await ServeAsync();
+        Assert.Equal(HttpStatusCode.Unauthorized, await PostToolAsync(app, "list", "Bearer nonsense"));
+    }
+
+    [Fact]
+    public async Task RefusesARequestForAnotherHost()
     {
         await using var app = await ServeAsync();
         using var client = new HttpClient();
         using var request = new HttpRequestMessage(HttpMethod.Post, app.Url + "/mcp")
         {
-            Content = new StringContent(new JsonObject { ["jsonrpc"] = "2.0", ["id"] = 1, ["method"] = "tools/call", ["params"] = new JsonObject { ["name"] = "wipe" } }.ToJsonString(), Encoding.UTF8, "application/json"),
+            Content = new StringContent(new JsonObject { ["jsonrpc"] = "2.0", ["id"] = 1, ["method"] = "tools/call", ["params"] = new JsonObject { ["name"] = "list" } }.ToJsonString(), Encoding.UTF8, "application/json"),
         };
-        request.Headers.TryAddWithoutValidation("authorization", $"Bearer {(await ServiceToken(app)).Reveal()}");
+        request.Headers.Host = "evil.example.com";
         request.Headers.TryAddWithoutValidation("accept", "application/json, text/event-stream");
-        Assert.Equal(HttpStatusCode.Forbidden, (await client.SendAsync(request)).StatusCode);
+        Assert.True((int)(await client.SendAsync(request)).StatusCode >= 400);
     }
 
     [Fact]
