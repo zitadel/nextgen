@@ -33,18 +33,15 @@ func full() map[string]string {
 	}
 }
 
-func TestFromEnv(t *testing.T) {
+func TestReadsEveryVariable(t *testing.T) {
 	t.Parallel()
 	c, err := config.FromEnv(env(full()))
 	if err != nil || len(c.Secrets) != 2 || c.Lifetime.Idle != time.Minute || c.Lifetime.Max != 2*time.Minute || !c.ClientSecret.IsZero() {
 		t.Fatal(c, err)
 	}
-	if err := c.ValidateWebLogin(); err != nil {
-		t.Fatal(err)
-	}
 }
 
-func TestFromEnvNeedsOnlyIssuerAndClientIDWithoutWebLogin(t *testing.T) {
+func TestNeedsOnlyTwoVariablesWithoutWebLogin(t *testing.T) {
 	t.Parallel()
 	c, err := config.FromEnv(env(map[string]string{"ZITADEL_ISSUER": "https://id.example.com", "ZITADEL_CLIENT_ID": "app"}))
 	if err != nil || c.RedirectURL != "" {
@@ -52,15 +49,40 @@ func TestFromEnvNeedsOnlyIssuerAndClientIDWithoutWebLogin(t *testing.T) {
 	}
 }
 
-func TestFromEnvNamesTheVariable(t *testing.T) {
+
+func TestNamesTheWrongVariableSetTo(t *testing.T) {
 	t.Parallel()
 	for name, value := range map[string]string{
-		"ZITADEL_ISSUER": "", "ZITADEL_CLIENT_SECRET": "",
-		"ZITADEL_SESSION_IDLE": "x", "ZITADEL_SESSION_MAX": "0", "ZITADEL_SECRET": "a,,b",
+		"ZITADEL_ISSUER": "", "ZITADEL_SESSION_IDLE": "x", "ZITADEL_SESSION_MAX": "0", "ZITADEL_SECRET": "a,,b",
 	} {
 		m := full()
 		m[name] = value
 		if _, err := config.FromEnv(env(m)); field(err) != name {
+			t.Error(name, err)
+		}
+	}
+}
+
+func TestRefusesASecretThatIsSetButEmpty(t *testing.T) {
+	t.Parallel()
+	m := full()
+	m["ZITADEL_CLIENT_SECRET"] = ""
+	if _, err := config.FromEnv(env(m)); field(err) != "ZITADEL_CLIENT_SECRET" {
+		t.Error(err)
+	}
+}
+
+func TestNamesTheMissingVariable(t *testing.T) {
+	t.Parallel()
+	m := full()
+	delete(m, "ZITADEL_ISSUER")
+	if _, err := config.FromEnv(env(m)); field(err) != "ZITADEL_ISSUER" {
+		t.Error(err)
+	}
+	for _, name := range []string{"ZITADEL_URL", "ZITADEL_PROJECT_SECRET"} {
+		h := hostedEnv()
+		delete(h, name)
+		if _, err := config.FromEnv(env(h)); field(err) != name {
 			t.Error(name, err)
 		}
 	}
@@ -79,26 +101,43 @@ func TestFromEnvRefusesASignOrALeadingZeroInSeconds(t *testing.T) {
 	}
 }
 
-func TestWithDefaults(t *testing.T) {
+
+func TestFillsTheLeewayAndTheReturnAddress(t *testing.T) {
 	t.Parallel()
 	base := config.ZitadelAuthConfig{Issuer: "https://id.example.com", ClientID: "app"}
 	c, err := base.WithDefaults()
 	if err != nil || c.Leeway != time.Minute || c.DefaultReturnTo != "/" || c.MFAAcrValues[0] != "mfa" || c.WebLogin() {
 		t.Fatal(c, err)
 	}
+}
+
+func TestKeepsALeewayOf0(t *testing.T) {
+	t.Parallel()
+	base := config.ZitadelAuthConfig{Issuer: "https://id.example.com", ClientID: "app"}
 	off := base
 	off.Leeway = config.NoLeeway
+	if c, _ := off.WithDefaults(); c.Leeway != 0 {
+		t.Error("leeway", c.Leeway)
+	}
+}
+
+func TestKeepsALeewayOf5Minutes(t *testing.T) {
+	t.Parallel()
+	base := config.ZitadelAuthConfig{Issuer: "https://id.example.com", ClientID: "app"}
 	most := base
 	most.Leeway = 5 * time.Minute
 	if c, err := most.WithDefaults(); err != nil || c.Leeway != 5*time.Minute {
 		t.Error("leeway", c.Leeway, err)
 	}
-	most.Leeway += time.Nanosecond
+}
+
+func TestRefusesAWrongSetting(t *testing.T) {
+	t.Parallel()
+	base := config.ZitadelAuthConfig{Issuer: "https://id.example.com", ClientID: "app"}
+	most := base
+	most.Leeway = 5*time.Minute + time.Nanosecond
 	if _, err := most.WithDefaults(); field(err) != "leeway" {
 		t.Error("leeway", err)
-	}
-	if c, _ := off.WithDefaults(); c.Leeway != 0 {
-		t.Error("leeway", c.Leeway)
 	}
 	for want, change := range map[string]func(*config.ZitadelAuthConfig){
 		"issuer":          func(c *config.ZitadelAuthConfig) { c.Issuer = "http://id.example.com" },
@@ -123,7 +162,7 @@ func TestWithDefaultsRefusesUserInfoInTheIssuer(t *testing.T) {
 	}
 }
 
-func TestValidateWebLogin(t *testing.T) {
+func TestRefusesAMissingSetting(t *testing.T) {
 	t.Parallel()
 	for want, name := range map[string]string{"redirectUrl": "ZITADEL_REDIRECT_URL", "secrets": "ZITADEL_SECRET", "lifetime.idle": "ZITADEL_SESSION_IDLE", "lifetime.max": "ZITADEL_SESSION_MAX"} {
 		m := full()
@@ -144,22 +183,16 @@ func hostedEnv() map[string]string {
 	}
 }
 
-func TestHostedSettingsFromEnv(t *testing.T) {
+
+func TestReadsTheThreeVariables(t *testing.T) {
 	t.Parallel()
 	c, err := config.FromEnv(env(hostedEnv()))
 	if err != nil || !c.Hosted() || c.Issuer != "https://id.example.com" || c.ProjectID != "abc" || c.ProjectSecret.IsZero() {
 		t.Fatal(c, err)
 	}
-	for _, name := range []string{"ZITADEL_URL", "ZITADEL_PROJECT_SECRET"} {
-		m := hostedEnv()
-		delete(m, name)
-		if _, err := config.FromEnv(env(m)); field(err) != name {
-			t.Error(name, err)
-		}
-	}
 }
 
-func TestAnAPINeedsNoClientID(t *testing.T) {
+func TestNeedsNoClientIDToCheckTokens(t *testing.T) {
 	t.Parallel()
 	c, err := config.ZitadelAuthConfig{Issuer: "https://id.example.com"}.WithDefaults()
 	if err != nil || c.Hosted() || c.ClientID != "" {
@@ -173,7 +206,7 @@ func TestAnAPINeedsNoClientID(t *testing.T) {
 	}
 }
 
-func TestAClientIDKeepsTheOIDCSettings(t *testing.T) {
+func TestStaysInTheOIDCModeWithAProjectID(t *testing.T) {
 	t.Parallel()
 	m := full()
 	m["ZITADEL_PROJECT_ID"] = "abc"
@@ -183,7 +216,8 @@ func TestAClientIDKeepsTheOIDCSettings(t *testing.T) {
 	}
 }
 
-func TestHostedDefaults(t *testing.T) {
+
+func TestFillsTheLoginPageAndTheTimeLimit(t *testing.T) {
 	t.Parallel()
 	c, err := config.FromEnv(env(hostedEnv()))
 	if err != nil {
@@ -192,6 +226,18 @@ func TestHostedDefaults(t *testing.T) {
 	c, err = c.WithDefaults()
 	if err != nil || c.LoginPath != "/login" || c.ProxyTimeout != 5*time.Second || c.TrustForwardedHeaders {
 		t.Fatal(c, err)
+	}
+}
+
+func TestRefusesAWrongSettingForHosted(t *testing.T) {
+	t.Parallel()
+	c, err := config.FromEnv(env(hostedEnv()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err = c.WithDefaults()
+	if err != nil {
+		t.Fatal(err)
 	}
 	for want, change := range map[string]func(*config.ZitadelAuthConfig){
 		"projectSecret": func(c *config.ZitadelAuthConfig) { c.ProjectSecret = credential.ZitadelSecret{} },
@@ -206,7 +252,7 @@ func TestHostedDefaults(t *testing.T) {
 	}
 }
 
-func TestLoginPathVectors(t *testing.T) {
+func TestAcceptsALoginPath(t *testing.T) {
 	t.Parallel()
 	base := config.ZitadelAuthConfig{Issuer: "https://id.example.com", ClientID: "app"}
 	for _, path := range []string{
@@ -224,6 +270,11 @@ func TestLoginPathVectors(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestRefusesALoginPath(t *testing.T) {
+	t.Parallel()
+	base := config.ZitadelAuthConfig{Issuer: "https://id.example.com", ClientID: "app"}
 	for _, path := range []string{
 		"",
 		"login",
@@ -257,7 +308,7 @@ func TestLoginPathVectors(t *testing.T) {
 	}
 }
 
-func TestSignInOptionVectors(t *testing.T) {
+func TestAcceptsSignInOptions(t *testing.T) {
 	t.Parallel()
 	for i, o := range []config.ZitadelSignInOptions{
 		{},
@@ -276,6 +327,10 @@ func TestSignInOptionVectors(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestRefusesSignInOptions(t *testing.T) {
+	t.Parallel()
 	for i, o := range []config.ZitadelSignInOptions{
 		{
 			FlowPurpose: "other",
@@ -304,7 +359,7 @@ func TestSignInOptionVectors(t *testing.T) {
 	}
 }
 
-func TestValidateWebLoginRefusesWrongValues(t *testing.T) {
+func TestRefusesAWrongSettingForWebLogin(t *testing.T) {
 	t.Parallel()
 	short, _ := credential.NewSecret("short")
 	for _, c := range []struct {
@@ -317,7 +372,6 @@ func TestValidateWebLoginRefusesWrongValues(t *testing.T) {
 		{"lifetime.max", func(c *config.ZitadelAuthConfig) {
 			c.Lifetime = config.ZitadelLifetime{Idle: 10 * time.Second, Max: 5 * time.Second}
 		}},
-		{"lifetime.idle", func(c *config.ZitadelAuthConfig) { c.Lifetime = config.ZitadelLifetime{Idle: 0, Max: 5 * time.Second} }},
 	} {
 		cfg, err := config.FromEnv(env(full()))
 		if err != nil {
@@ -338,7 +392,7 @@ func TestWithDefaultsKeepsAnAtSignInTheIssuerPath(t *testing.T) {
 	}
 }
 
-func TestHostedWithARedirectNeedsNoWebSecret(t *testing.T) {
+func TestNeedsNoWebSecretWithARedirectAddress(t *testing.T) {
 	t.Parallel()
 	c, err := config.FromEnv(env(hostedEnv()))
 	if err != nil {
@@ -346,6 +400,29 @@ func TestHostedWithARedirectNeedsNoWebSecret(t *testing.T) {
 	}
 	c.RedirectURL = "https://app.example.com/auth/callback"
 	if _, err := c.WithDefaults(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestRefusesAnIdleTimeOf0(t *testing.T) {
+	t.Parallel()
+	cfg, err := config.FromEnv(env(full()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.Lifetime = config.ZitadelLifetime{Idle: 0, Max: 5 * time.Second}
+	if err := cfg.ValidateWebLogin(); field(err) != "lifetime.idle" {
+		t.Error(err)
+	}
+}
+
+func TestAcceptsCompleteWebSettings(t *testing.T) {
+	t.Parallel()
+	c, err := config.FromEnv(env(full()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.ValidateWebLogin(); err != nil {
 		t.Fatal(err)
 	}
 }
