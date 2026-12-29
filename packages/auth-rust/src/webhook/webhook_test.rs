@@ -124,6 +124,16 @@ mod verify {
     }
 
     #[tokio::test]
+    async fn from_the_future() {
+        rejects(call("signing", "{}", 10_000 + 301)).await;
+    }
+
+    #[tokio::test]
+    async fn encrypted_without_a_decrypter() {
+        rejects(call("signing", "a.b.c.d.e", 10_000)).await;
+    }
+
+    #[tokio::test]
     async fn an_empty_secret() {
         let clock = Arc::new(ZitadelFixedClock::at(10_000));
         let empty = ZitadelWebhookVerifier::new(ZitadelSecret::new(""), clock);
