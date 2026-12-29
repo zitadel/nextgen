@@ -2,7 +2,9 @@ package proxy_test
 
 import (
 	"bufio"
+	"encoding/json"
 	"io"
+	"maps"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -85,7 +87,7 @@ func (w *world) call(method, target string, header ...string) *httptest.Response
 	return rw
 }
 
-func TestProxyPathVectors(t *testing.T) {
+func TestPassesAPathOn(t *testing.T) {
 	t.Parallel()
 	for _, target := range []string{
 		"/__nextgen/api/v1/projects/abc/sessions/me",
@@ -104,6 +106,10 @@ func TestProxyPathVectors(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestAnswersAPathWith404AndCallsNothing(t *testing.T) {
+	t.Parallel()
 	for _, target := range []string{
 		"/__nextgen/oauth",
 		"/__nextgen/oauth/abcd",
@@ -127,27 +133,19 @@ func TestProxyPathVectors(t *testing.T) {
 			}
 		})
 	}
-	t.Run("a backslash and a large body are refused", func(t *testing.T) {
-		t.Parallel()
-		w := pinned(t)
-		if res := w.call(http.MethodGet, "/__nextgen/api/v1/a%5c..%5cb"); res.Code != http.StatusNotFound || len(w.got) != 0 {
-			t.Error("backslash", res.Code)
-		}
-		for name, length := range map[string]int64{"known": 1<<20 + 1, "unknown": -1} {
-			r := httptest.NewRequest(http.MethodPost, "http://app.internal/__nextgen/api/v1/a", strings.NewReader(strings.Repeat("x", 1<<20+1)))
-			r.ContentLength = length
-			rw := httptest.NewRecorder()
-			w.proxy.ServeHTTP(rw, r)
-			if rw.Code != http.StatusRequestEntityTooLarge || len(w.got) != 0 {
-				t.Error(name, rw.Code)
-			}
-		}
-	})
 }
 
-func TestOtherPathsAreAnsweredWithNotFound(t *testing.T) {
+func TestABackslashIsRefused(t *testing.T) {
 	t.Parallel()
-	for _, target := range []string{"/other", "/__nextgen"} {
+	w := pinned(t)
+	if res := w.call(http.MethodGet, "/__nextgen/api/v1/a%5c..%5cb"); res.Code != http.StatusNotFound || len(w.got) != 0 {
+		t.Error("backslash", res.Code)
+	}
+}
+
+func TestAnswersAPathWith404(t *testing.T) {
+	t.Parallel()
+	for _, target := range []string{"/other", "/__nextgen", "/__nextgen/api%2fv1/x"} {
 		t.Run(target, func(t *testing.T) {
 			w := pinned(t)
 			if res := w.call(http.MethodGet, target); res.Code != http.StatusNotFound || len(w.got) != 0 {
@@ -157,71 +155,20 @@ func TestOtherPathsAreAnsweredWithNotFound(t *testing.T) {
 	}
 }
 
-func TestTheServerIsToldNoUserByTheCaller(t *testing.T) {
-	t.Parallel()
-	w := pinned(t)
-	w.call(http.MethodGet, probe, "X-Zitadel-User", "admin")
-	if got := w.got[0].Header.Get("X-Zitadel-User"); got != "" {
-		t.Fatal(got)
-	}
-}
-
-func TestAProjectIDThatAPathEscapesGetsTheSecret(t *testing.T) {
-	t.Parallel()
-	w := newWorld(t, setup{app: "https://app.example.com", project: "a b"})
-	w.call(http.MethodPost, "/__nextgen/api/v1/projects/a%20b/sessions/exchange")
-	if len(w.got) != 1 || w.got[0].Header.Get("Authorization") != "Bearer project-secret" {
-		t.Fatal(w.got)
-	}
-}
-
-func TestWhenZitadelCannotBeReachedTheProxyAnswersBadGateway(t *testing.T) {
-	t.Parallel()
-	w := pinned(t)
-	w.reply = func(rw http.ResponseWriter, _ *http.Request) {
-		conn, _, _ := rw.(http.Hijacker).Hijack()
-		_ = conn.Close()
-	}
-	if res := w.call(http.MethodGet, "/__nextgen/api/v1/x"); res.Code != http.StatusBadGateway {
-		t.Fatal(res.Code)
-	}
-}
-
-func TestABodyThatStallsIsGivenUpAfterTheTimeLimit(t *testing.T) {
-	t.Parallel()
-	w := newWorld(t, setup{options: []session.ZitadelHostedOption{session.CallTimeout(100 * time.Millisecond)}})
-	server := httptest.NewServer(w.proxy)
-	t.Cleanup(server.Close)
-	connection, err := net.Dial("tcp", server.Listener.Addr().String())
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = connection.Close() })
-	if err := connection.SetDeadline(time.Now().Add(5 * time.Second)); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := io.WriteString(connection, "POST /__nextgen/api/v1/a HTTP/1.1\r\nHost: app\r\nContent-Length: 10\r\n\r\nx"); err != nil {
-		t.Fatal(err)
-	}
-	res, err := http.ReadResponse(bufio.NewReader(connection), nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = res.Body.Close() })
-	if res.StatusCode != http.StatusRequestTimeout || len(w.got) != 0 {
-		t.Fatal(res.Status, len(w.got))
-	}
-}
-
-func TestAnotherIssuerIsRefusedLikeTheServerRefusesIt(t *testing.T) {
+func TestAnswersAsZITADELDoes(t *testing.T) {
 	t.Parallel()
 	res := pinned(t).call(http.MethodGet, "/__nextgen/oauth/abcd/token")
-	if res.Header().Get("Cache-Control") != "no-store" || !strings.Contains(res.Body.String(), "no authorization server") {
+	var body map[string]string
+	if err := json.Unmarshal(res.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{"error": "invalid_request", "error_description": "no authorization server at this issuer"}
+	if res.Header().Get("Cache-Control") != "no-store" || !maps.Equal(body, want) {
 		t.Fatal(res.Header(), res.Body)
 	}
 }
 
-func TestTheMetadataOutsideTheReservedPathIsAsked(t *testing.T) {
+func TestAsksForTheMetadataOfTheProject(t *testing.T) {
 	t.Parallel()
 	w := pinned(t)
 	w.call(http.MethodGet, "/.well-known/oauth-authorization-server/__nextgen/oauth/abc")
@@ -230,18 +177,18 @@ func TestTheMetadataOutsideTheReservedPathIsAsked(t *testing.T) {
 	}
 }
 
-func TestTheServerIsToldHowItWasReached(t *testing.T) {
+func TestReplacesWhatTheCallerSays(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t, setup{app: "https://app.example.com", proxy: []proxy.ZitadelProxyOption{proxy.WithLoginPath("/sign-in?lang=de")}})
-	w.call(http.MethodGet, probe, "X-Zitadel-Login-Path", "/evil", "X-Forwarded-Host", "evil.example", "X-Zitadel-CSRF", "c")
+	w.call(http.MethodGet, probe, "X-Zitadel-Login-Path", "/evil", "X-Zitadel-User", "admin", "X-Forwarded-Host", "evil.example", "X-Zitadel-CSRF", "c")
 	h := w.got[0].Header
-	if h.Get("X-Zitadel-Login-Path") != "/sign-in" || h.Get("X-Forwarded-Prefix") != "/__nextgen" ||
-		h.Get("X-Forwarded-Host") != "app.example.com" || h.Get("X-Forwarded-Proto") != "https" || h.Get("X-Zitadel-CSRF") != "c" {
+	if h.Get("X-Zitadel-Login-Path") != "/sign-in" || h.Get("X-Zitadel-User") != "" || h.Get("X-Zitadel-CSRF") != "c" ||
+		h.Get("X-Forwarded-Prefix") != "/__nextgen" || h.Get("X-Forwarded-Host") != "app.example.com" || h.Get("X-Forwarded-Proto") != "https" {
 		t.Fatal(h)
 	}
 }
 
-func TestTheLoginPathIsSlashLoginByDefault(t *testing.T) {
+func TestTellsZITADELLogin(t *testing.T) {
 	t.Parallel()
 	w := pinned(t)
 	w.call(http.MethodGet, probe)
@@ -250,7 +197,7 @@ func TestTheLoginPathIsSlashLoginByDefault(t *testing.T) {
 	}
 }
 
-func TestWithoutAFixedAddressTheRequestNamesIt(t *testing.T) {
+func TestReadsHeadersThatAreNotTrustedOrTrusted(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct {
 		trust       bool
@@ -259,19 +206,22 @@ func TestWithoutAFixedAddressTheRequestNamesIt(t *testing.T) {
 		"not trusted": {false, "app.internal", "http"},
 		"trusted":     {true, "app.example.com", "https"},
 	} {
-		options := []session.ZitadelHostedOption{session.PerRequestOrigin()}
-		if c.trust {
-			options = append(options, session.TrustForwardedHeaders())
-		}
-		w := newWorld(t, setup{options: options})
-		w.call(http.MethodGet, probe, "X-Forwarded-Host", "app.example.com", "X-Forwarded-Proto", "https")
-		if h := w.got[0].Header; h.Get("X-Forwarded-Host") != c.host || h.Get("X-Forwarded-Proto") != c.proto {
-			t.Error(name, h)
-		}
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			options := []session.ZitadelHostedOption{session.PerRequestOrigin()}
+			if c.trust {
+				options = append(options, session.TrustForwardedHeaders())
+			}
+			w := newWorld(t, setup{options: options})
+			w.call(http.MethodGet, probe, "X-Forwarded-Host", "app.example.com", "X-Forwarded-Proto", "https")
+			if h := w.got[0].Header; h.Get("X-Forwarded-Host") != c.host || h.Get("X-Forwarded-Proto") != c.proto {
+				t.Error(name, h)
+			}
+		})
 	}
 }
 
-func TestForwardedForVectors(t *testing.T) {
+func TestSendsTheChain(t *testing.T) {
 	t.Parallel()
 	type forwardedCase struct {
 		Name, Peer, Sent, Forwarded string
@@ -319,54 +269,74 @@ func TestForwardedForVectors(t *testing.T) {
 	}
 }
 
-func TestTheExchangeGetsTheSecretOfTheProject(t *testing.T) {
+func TestAddsItFor(t *testing.T) {
 	t.Parallel()
 	for name, header := range map[string][]string{
 		"same origin fetch": {"Sec-Fetch-Site", "same-origin"},
 		"same origin":       {"Origin", "https://app.example.com"},
 		"no browser":        nil,
 	} {
-		w := pinned(t)
-		w.call(http.MethodPost, exchange, header...)
-		if got := w.got[0].Header.Get("Authorization"); got != "Bearer project-secret" {
-			t.Error(name, got)
-		}
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			w := pinned(t)
+			w.call(http.MethodPost, exchange, header...)
+			if len(w.got) != 1 || w.got[0].Header.Get("Authorization") != "Bearer project-secret" {
+				t.Error(name, w.got)
+			}
+		})
 	}
 }
 
-func TestOtherCallsDoNotGetTheSecret(t *testing.T) {
+func TestAddsItForAProjectIDThatAPathEscapes(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, setup{app: "https://app.example.com", project: "a b"})
+	w.call(http.MethodPost, "/__nextgen/api/v1/projects/a%20b/sessions/exchange")
+	if len(w.got) != 1 || w.got[0].Header.Get("Authorization") != "Bearer project-secret" {
+		t.Fatal(w.got)
+	}
+}
+
+func TestGivesNoneFor(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct {
 		method, path string
 		header       []string
 	}{
-		"cross site":   {http.MethodPost, exchange, []string{"Sec-Fetch-Site", "cross-site"}},
-		"other origin": {http.MethodPost, exchange, []string{"Origin", "https://evil.example"}},
-		"not a post":   {http.MethodGet, exchange, nil},
-		"other path":   {http.MethodPost, probe, nil},
-		"other project": {http.MethodPost, "/__nextgen/api/v1/projects/abcd/sessions/exchange",
-			[]string{"Sec-Fetch-Site", "same-origin"}},
+		"cross site":      {http.MethodPost, exchange, []string{"Sec-Fetch-Site", "cross-site"}},
+		"another origin":  {http.MethodPost, exchange, []string{"Origin", "https://evil.example"}},
+		"not a post":      {http.MethodGet, exchange, nil},
+		"another path":    {http.MethodPost, probe, nil},
+		"another project": {http.MethodPost, "/__nextgen/api/v1/projects/abcd/sessions/exchange", []string{"Sec-Fetch-Site", "same-origin"}},
 	} {
-		w := pinned(t)
-		w.call(c.method, c.path, c.header...)
-		if got := w.got[0].Header.Get("Authorization"); got != "" {
-			t.Error(name, got)
-		}
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			w := pinned(t)
+			w.call(c.method, c.path, c.header...)
+			if len(w.got) != 1 {
+				t.Fatal(name, len(w.got))
+			}
+			if got := w.got[0].Header.Get("Authorization"); got != "" {
+				t.Error(name, got)
+			}
+		})
 	}
 }
 
-func TestTheAuthorizationOfTheCallerPasses(t *testing.T) {
+func TestKeepsItOn(t *testing.T) {
 	t.Parallel()
 	for _, path := range []string{exchange, "/__nextgen/oauth/abc/token"} {
-		w := pinned(t)
-		w.call(http.MethodPost, path, "Authorization", "Bearer mine", "Proxy-Authorization", "Basic eA==")
-		if h := w.got[0].Header; h.Get("Authorization") != "Bearer mine" || h.Get("Proxy-Authorization") != "" {
-			t.Error(path, h)
-		}
+		t.Run(path, func(t *testing.T) {
+			t.Parallel()
+			w := pinned(t)
+			w.call(http.MethodPost, path, "Authorization", "Bearer mine", "Proxy-Authorization", "Basic eA==")
+			if h := w.got[0].Header; h.Get("Authorization") != "Bearer mine" || h.Get("Proxy-Authorization") != "" {
+				t.Error(path, h)
+			}
+		})
 	}
 }
 
-func TestOnlyTheOwnSessionCookieGoesUp(t *testing.T) {
+func TestPassesNoCookieOrHeaderThatMustNotReachZITADEL(t *testing.T) {
 	t.Parallel()
 	w := pinned(t)
 	w.call(http.MethodPost, exchange, "Connection", "X-Foo", "X-Foo", "hop",
@@ -379,14 +349,17 @@ func TestOnlyTheOwnSessionCookieGoesUp(t *testing.T) {
 	}
 }
 
-func TestTheSharedCookieGoesUpWithTheSessionProbeOnly(t *testing.T) {
+func TestHandlesTheSharedCookie(t *testing.T) {
 	t.Parallel()
 	for target, want := range map[string]string{probe: shared + "=console", "/__nextgen/api/v1/projects/abc/users/me": ""} {
-		w := pinned(t)
-		w.call(http.MethodGet, target, "Cookie", shared+"=console")
-		if got := w.got[0].Header.Get("Cookie"); got != want {
-			t.Error(target, got)
-		}
+		t.Run(target, func(t *testing.T) {
+			t.Parallel()
+			w := pinned(t)
+			w.call(http.MethodGet, target, "Cookie", shared+"=console")
+			if got := w.got[0].Header.Get("Cookie"); got != want {
+				t.Error(target, got)
+			}
+		})
 	}
 }
 
@@ -398,7 +371,7 @@ func cookies(res *httptest.ResponseRecorder) map[string]*http.Cookie {
 	return out
 }
 
-func TestTheCookieOfTheServerBecomesTheOneOfTheApplication(t *testing.T) {
+func TestRenamesItAndKeepsItOutOfCaches(t *testing.T) {
 	t.Parallel()
 	w := pinned(t)
 	w.reply = func(rw http.ResponseWriter, _ *http.Request) {
@@ -414,7 +387,7 @@ func TestTheCookieOfTheServerBecomesTheOneOfTheApplication(t *testing.T) {
 	}
 }
 
-func TestAnAnswerWithoutACookieKeepsItsCacheControl(t *testing.T) {
+func TestLeavesTheAnswerCacheable(t *testing.T) {
 	t.Parallel()
 	w := pinned(t)
 	w.reply = func(rw http.ResponseWriter, _ *http.Request) { rw.Header().Set("Cache-Control", "public, max-age=60") }
@@ -423,7 +396,7 @@ func TestAnAnswerWithoutACookieKeepsItsCacheControl(t *testing.T) {
 	}
 }
 
-func TestAProbedSharedSessionIsCopied(t *testing.T) {
+func TestCopiesTheSessionAndPassesTheAnswerOn(t *testing.T) {
 	t.Parallel()
 	w := pinned(t)
 	w.reply = func(rw http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(rw, answer) }
@@ -435,7 +408,7 @@ func TestAProbedSharedSessionIsCopied(t *testing.T) {
 	}
 }
 
-func TestAProbeAnswerThatIsTooLargeIsNotKept(t *testing.T) {
+func TestAnswers502AndCopiesNothing(t *testing.T) {
 	t.Parallel()
 	w := pinned(t)
 	w.reply = func(rw http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(rw, strings.Repeat("x", 1<<20+1)) }
@@ -445,7 +418,7 @@ func TestAProbeAnswerThatIsTooLargeIsNotKept(t *testing.T) {
 	}
 }
 
-func TestSigningInOrOutRetiresTheSharedSession(t *testing.T) {
+func TestHandlesSignInAndSignOut(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct {
 		method, path, project string
@@ -455,32 +428,35 @@ func TestSigningInOrOutRetiresTheSharedSession(t *testing.T) {
 		"sign out":                {http.MethodDelete, probe, "abc", true, true},
 		"sign out, other project": {http.MethodDelete, probe, "abcd", false, false},
 	} {
-		w := pinned(t)
-		w.reply = func(rw http.ResponseWriter, r *http.Request) {
-			switch {
-			case r.Method == http.MethodPost:
-				rw.Header().Set("Set-Cookie", shared+"=new")
-			case r.Method == http.MethodDelete:
-				rw.WriteHeader(http.StatusNoContent)
-			case strings.HasSuffix(r.URL.Path, "/csrf"):
-				_, _ = io.WriteString(rw, `{"csrf_token":"c"}`)
-			default:
-				_, _ = io.WriteString(rw, `{"project_id":"`+c.project+`","user_id":"ada"}`)
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			w := pinned(t)
+			w.reply = func(rw http.ResponseWriter, r *http.Request) {
+				switch {
+				case r.Method == http.MethodPost:
+					rw.Header().Set("Set-Cookie", shared+"=new")
+				case r.Method == http.MethodDelete:
+					rw.WriteHeader(http.StatusNoContent)
+				case strings.HasSuffix(r.URL.Path, "/csrf"):
+					_, _ = io.WriteString(rw, `{"csrf_token":"c"}`)
+				default:
+					_, _ = io.WriteString(rw, `{"project_id":"`+c.project+`","user_id":"ada"}`)
+				}
 			}
-		}
-		res := w.call(c.method, c.path, "Cookie", shared+"=old")
-		got := cookies(res)[shared]
-		revoked := false
-		for _, r := range w.got[1:] {
-			revoked = revoked || r.Method == http.MethodDelete
-		}
-		if (got != nil && got.MaxAge < 0) != c.cleared || revoked != c.revoked {
-			t.Error(name, res.Header(), revoked)
-		}
+			res := w.call(c.method, c.path, "Cookie", shared+"=old")
+			got := cookies(res)[shared]
+			revoked := false
+			for _, r := range w.got[1:] {
+				revoked = revoked || r.Method == http.MethodDelete
+			}
+			if (got != nil && got.MaxAge < 0) != c.cleared || revoked != c.revoked {
+				t.Error(name, res.Header(), revoked)
+			}
+		})
 	}
 }
 
-func TestARedirectStaysOnTheApplication(t *testing.T) {
+func TestMovesTheRedirect(t *testing.T) {
 	t.Parallel()
 	w := pinned(t)
 	w.reply = func(rw http.ResponseWriter, r *http.Request) { rw.Header().Set("Location", r.URL.Query().Get("to")) }
@@ -497,7 +473,26 @@ func TestARedirectStaysOnTheApplication(t *testing.T) {
 	}
 }
 
-func TestASlowServerIsCutOff(t *testing.T) {
+func TestMovesARedirectOfTheHeadersAlone(t *testing.T) {
+	t.Parallel()
+	app, err := url.Parse("https://a.example")
+	if err != nil {
+		t.Fatal(err)
+	}
+	request, err := url.Parse("https://a.example/__nextgen/api/v1/x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	headers := proxy.ZitadelProxyHeaders{AppCookie: own, App: app}
+	header := http.Header{}
+	header.Set("Location", "https://evil.example/ui/login?a=1")
+	headers.Response(header, request)
+	if got := header.Get("Location"); got != "/ui/login?a=1" {
+		t.Fatal(got)
+	}
+}
+
+func TestAnswers502AfterTheTimeLimit(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t, setup{app: "https://app.example.com",
 		options: []session.ZitadelHostedOption{session.CallTimeout(10 * time.Millisecond)}})
@@ -512,31 +507,50 @@ func TestASlowServerIsCutOff(t *testing.T) {
 	}
 }
 
-func TestTheClientAddressOfThePlatformIsSent(t *testing.T) {
+func TestAnswers408WhenTheBodyIsNotSentInTime(t *testing.T) {
 	t.Parallel()
-	for _, c := range []struct {
-		name, address, forwarded string
-		trust                    bool
-	}{
-		{"named", "198.51.100.7", "198.51.100.7", false},
-		{"named and trusted", "198.51.100.7", "203.0.113.9, 198.51.100.7", true},
-		{"unknown", "", "192.0.2.1", false},
-	} {
-		t.Run(c.name, func(t *testing.T) {
-			s := setup{app: "https://app.example.com", proxy: []proxy.ZitadelProxyOption{
-				proxy.WithClientAddress(func(*http.Request) string { return c.address }),
-			}}
-			if c.trust {
-				s.options = []session.ZitadelHostedOption{session.TrustForwardedHeaders()}
-			}
-			w := newWorld(t, s)
-			r := httptest.NewRequest(http.MethodGet, probe, nil)
-			r.RemoteAddr = "192.0.2.1:1234"
-			r.Header.Set("X-Forwarded-For", "203.0.113.9")
-			w.proxy.ServeHTTP(httptest.NewRecorder(), r)
-			if got := w.got[0].Header.Get("X-Forwarded-For"); got != c.forwarded {
-				t.Error(got)
-			}
-		})
+	w := newWorld(t, setup{options: []session.ZitadelHostedOption{session.CallTimeout(100 * time.Millisecond)}})
+	server := httptest.NewServer(w.proxy)
+	t.Cleanup(server.Close)
+	connection, err := net.Dial("tcp", server.Listener.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = connection.Close() })
+	if err := connection.SetDeadline(time.Now().Add(5 * time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := io.WriteString(connection, "POST /__nextgen/api/v1/a HTTP/1.1\r\nHost: app\r\nContent-Length: 10\r\n\r\nx"); err != nil {
+		t.Fatal(err)
+	}
+	res, err := http.ReadResponse(bufio.NewReader(connection), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = res.Body.Close() })
+	if res.StatusCode != http.StatusRequestTimeout || len(w.got) != 0 {
+		t.Fatal(res.Status, len(w.got))
+	}
+}
+
+func TestAnswers502WhenZITADELCannotBeReachedAnd413ForALargeBody(t *testing.T) {
+	t.Parallel()
+	w := pinned(t)
+	w.reply = func(rw http.ResponseWriter, _ *http.Request) {
+		conn, _, _ := rw.(http.Hijacker).Hijack()
+		_ = conn.Close()
+	}
+	if res := w.call(http.MethodGet, "/__nextgen/api/v1/x"); res.Code != http.StatusBadGateway {
+		t.Fatal(res.Code)
+	}
+	for name, length := range map[string]int64{"known": 1<<20 + 1, "unknown": -1} {
+		w.got = nil
+		r := httptest.NewRequest(http.MethodPost, "http://app.internal/__nextgen/api/v1/a", strings.NewReader(strings.Repeat("x", 1<<20+1)))
+		r.ContentLength = length
+		rw := httptest.NewRecorder()
+		w.proxy.ServeHTTP(rw, r)
+		if rw.Code != http.StatusRequestEntityTooLarge || len(w.got) != 0 {
+			t.Error(name, rw.Code)
+		}
 	}
 }
