@@ -5,7 +5,17 @@ import { describe, expect, it } from "vitest";
 import { SoftwareAuthenticator } from "../../src/authenticator";
 import type { SchemaProperty } from "../../src/configuration";
 import { solveSignupPow } from "../../src/pow";
-import { Persona, attributesOf, fieldFor, generate, makePassword, valueAt } from "../../src/values";
+import {
+  Persona,
+  attributesOf,
+  fieldFor,
+  generate,
+  knowing,
+  lengthFor,
+  makePassword,
+  valueAt,
+  type LengthBounds,
+} from "../../src/values";
 
 describe("attributes by path", () => {
   it("puts a value where its path says, beside what is there", () => {
@@ -62,7 +72,7 @@ describe("generate", () => {
   it("answers what a schema's property allows, also one that holds others", () => {
     const answer = (definition: SchemaProperty) => generate(fieldFor("it", definition), persona);
 
-    expect(answer({ type: ["null", "integer"] })).toBe(42);
+    expect(answer({ type: ["null", "integer"] })).toBeGreaterThan(0);
     expect(answer({ type: "object", properties: { terms: { type: "boolean" } } })).toEqual({
       terms: true,
     });
@@ -103,6 +113,76 @@ describe("generate", () => {
     }
     expect(String(new Persona("p").valueFor(short))).toHaveLength(6);
   });
+
+  it.each<[SchemaProperty, (value: number) => boolean]>([
+    [{ type: "integer" }, (value) => value > 0],
+    [{ type: "integer", minimum: 18, maximum: 35 }, (value) => value >= 18 && value <= 35],
+    [{ type: "integer", exclusiveMinimum: 18, exclusiveMaximum: 20 }, (value) => value === 19],
+    [{ type: "integer", maximum: 5 }, (value) => value > 0 && value <= 5],
+    [{ type: "integer", maximum: -5 }, (value) => value <= -5],
+    [{ type: "integer", minimum: 100, multipleOf: 25 }, (value) => value % 25 === 0],
+    [{ type: "integer", multipleOf: 1.5, maximum: 4 }, (value) => value === 3],
+    [{ type: "number", minimum: 0.1, maximum: 0.9 }, (value) => value > 0.1 && value < 0.9],
+    [{ type: "number", exclusiveMinimum: 0, maximum: 0.3, multipleOf: 0.1 }, (value) => value > 0],
+  ])("answers a number within its limits: %j", (definition, holds) => {
+    const { minimum = -Infinity, maximum = Infinity, multipleOf } = definition;
+    for (let time = 0; time < 50; time += 1) {
+      const value = new Persona("p").valueFor(fieldFor("age", definition)) as number;
+      expect(value).toSatisfy(holds);
+      expect(value).toBeGreaterThanOrEqual(minimum);
+      expect(value).toBeLessThanOrEqual(maximum);
+      if (definition.type === "integer") {
+        expect(Number.isInteger(value)).toBe(true);
+      }
+      if (multipleOf) {
+        expect(value / multipleOf).toBeCloseTo(Math.round(value / multipleOf), 9);
+      }
+    }
+  });
+
+  it("knows the limits of a number that a step does not tell", () => {
+    const step = { name: "age", type: "text", required: true };
+    const age = { type: "integer", minimum: 18, maximum: 35 };
+
+    expect(generate(knowing(step, age), persona)).toSatisfy(
+      (value: number) => value >= 18 && value <= 35,
+    );
+    expect(knowing(step, undefined)).toEqual(step);
+    expect(knowing(step, { type: "string" })).toEqual(step);
+  });
+
+  it.each<[LengthBounds | undefined, RegExp]>([
+    [undefined, /^before-password-[\da-f]{10}@outcome\.example\.com$/],
+    [{ max: 40 }, /^before-password-[\da-f]{10}@example\.com$/],
+    [{ max: 33 }, /^before-password-[\da-f]{10}@a\.test$/],
+    [{ max: 24 }, /^[a-z\d]+-[\da-f]{10}@a\.test$/],
+    [{ max: 17 }, /^[\da-f]{10}@a\.test$/],
+    [{ min: 60 }, /^x+before-password-[\da-f]{10}@outcome\.example\.com$/],
+  ])("gives somebody an address as long as it may be: %j", (email, looks) => {
+    const person = new Persona("before-password", { email });
+    expect(person.email).toMatch(looks);
+    expect(person.email.length).toBeLessThanOrEqual(email?.max ?? 64);
+    expect(person.email.length).toBeGreaterThanOrEqual(email?.min ?? 0);
+  });
+
+  it("goes by the narrowest of the properties one value ends up in", () => {
+    expect(lengthFor([])).toEqual({ min: 0, max: Infinity });
+    expect(lengthFor([{ maxLength: 40, minLength: 3 }, undefined, { maxLength: 32 }])).toEqual({
+      min: 3,
+      max: 32,
+    });
+  });
+
+  it.each(["uri", "iri-reference", "hostname", "json-pointer"])(
+    "answers a property of the format %s with one as long as it may be",
+    (format) => {
+      const short = generate(fieldFor("it", { format, maxLength: 26 }), persona);
+      const long = generate(fieldFor("it", { format, minLength: 50 }), persona);
+      expect(String(short).length).toBeLessThanOrEqual(26);
+      expect(String(short)).toContain(persona.tag);
+      expect(String(long)).toHaveLength(50);
+    },
+  );
 
   it("gives a persona the same answer each time a step asks", () => {
     const person = new Persona("p");

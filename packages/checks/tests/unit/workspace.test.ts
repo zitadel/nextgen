@@ -2,11 +2,21 @@ import { lstat, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import {
+  publishConnectionBodyConnectionOidcAuthorizationEndpointRegExp,
+  publishConnectionBodyConnectionOidcIssuerRegExp,
+  publishConnectionBodyConnectionOidcJwksUriRegExp,
+  publishConnectionBodyConnectionOidcTokenEndpointRegExp,
+  publishConnectionBodyConnectionOidcUserinfoEndpointRegExp,
+} from "@zitadel/api/generated/endpoints/zitadelNextGen.zod";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { IdpDouble } from "../../src/idp";
 import {
   copyConfiguration,
   disposableClientSecrets,
+  ENDPOINT,
+  ISSUER,
   pointConnectionsAtDouble,
 } from "../../src/workspace";
 
@@ -82,6 +92,99 @@ describe("copyConfiguration", () => {
     await expect(
       readFile(join(copy, ".zitadel", "policies", "password.json"), "utf8"),
     ).resolves.toBe("{}");
+  });
+});
+
+describe("pointConnectionsAtDouble", () => {
+  let dir: string;
+
+  beforeEach(async () => {
+    dir = await mkdtemp(join(tmpdir(), "checks-connections-"));
+    await mkdir(join(dir, "connections"));
+  });
+
+  afterEach(async () => {
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  const at = "http://127.0.0.1:9999/google";
+
+  /** What the copy says once a connection with these `oidc` settings was pointed at the double. */
+  async function pointed(oidc: unknown) {
+    const path = join(dir, "connections", "google.json");
+    await writeFile(path, JSON.stringify({ ...google, oidc }));
+    const variables = await pointConnectionsAtDouble(dir, double);
+    return { oidc: JSON.parse(await readFile(path, "utf8")).oidc, variables };
+  }
+
+  it("sets the variables a connection names, and keeps the rest as it is written", async () => {
+    const written = {
+      ...google.oidc,
+      pkce_enabled: false,
+      token_endpoint_auth_method: "client_secret_post",
+      a_typo: true,
+    };
+
+    await expect(pointed(written)).resolves.toEqual({
+      oidc: { ...written, issuer: at },
+      variables: {
+        GOOGLE_CLIENT_ID: { value: IdpDouble.clientId, secret: false },
+        GOOGLE_CLIENT_SECRET: { value: IdpDouble.clientSecret, secret: true },
+      },
+    });
+  });
+
+  it("takes the place of a client id written out", async () => {
+    const { oidc, variables } = await pointed({ ...google.oidc, client_id: "123.apps.example" });
+
+    expect(oidc.client_id).toBe(IdpDouble.clientId);
+    expect(Object.keys(variables)).toEqual(["GOOGLE_CLIENT_SECRET"]);
+  });
+
+  it("answers at every endpoint a connection names, and adds none", async () => {
+    const { oidc } = await pointed({
+      ...google.oidc,
+      authorization_endpoint: "https://accounts.google.com/o/oauth2/v2/auth",
+      jwks_uri: "https://www.googleapis.com/oauth2/v3/certs?v=1",
+    });
+
+    expect(oidc).toMatchObject({
+      authorization_endpoint: `${at}/authorize`,
+      jwks_uri: `${at}/jwks`,
+    });
+    expect(oidc).not.toHaveProperty("token_endpoint");
+    expect(oidc).not.toHaveProperty("userinfo_endpoint");
+  });
+
+  it.each([
+    ["client_secret", undefined],
+    ["client_secret", "written-out"],
+    ["client_secret", "Bearer ${{ GOOGLE_CLIENT_SECRET }}"],
+    ["client_id", undefined],
+    ["client_id", ""],
+    ["client_id", "x".repeat(513)],
+    ["client_id", "app-${{ GOOGLE_CLIENT_ID }}"],
+    ["issuer", undefined],
+    ["issuer", "accounts.google.com"],
+    ["issuer", "http://accounts.google.com"],
+    ["token_endpoint", "/token"],
+    ["scopes", "openid"],
+  ])("leaves what a deploy refuses for the apply to refuse: %s %s", async (name, value) => {
+    const { oidc } = await pointed({ ...google.oidc, [name]: value });
+
+    expect(oidc[name]).toBe(value);
+  });
+
+  it("goes by the addresses the contract takes", () => {
+    expect(ISSUER.source).toBe(publishConnectionBodyConnectionOidcIssuerRegExp.source);
+    for (const { source } of [
+      publishConnectionBodyConnectionOidcAuthorizationEndpointRegExp,
+      publishConnectionBodyConnectionOidcTokenEndpointRegExp,
+      publishConnectionBodyConnectionOidcUserinfoEndpointRegExp,
+      publishConnectionBodyConnectionOidcJwksUriRegExp,
+    ]) {
+      expect(ENDPOINT.source).toBe(source);
+    }
   });
 });
 

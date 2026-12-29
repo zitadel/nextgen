@@ -605,7 +605,7 @@ export function explainPromiseBreak(broken: PromiseBreak, places: Places): Expla
     case "lost":
       return {
         explanation:
-          "The promise says this must end in a refusal, and Zitadel signed the person in. Only the app lost their session, which keeps nobody out.",
+          "The promise says this must end in a refusal, and Zitadel signed the person in. Only the app did not let them in, which keeps nobody out: the session is theirs all the same.",
         suggestedFix: KEEP_OUT,
       };
     case "created":

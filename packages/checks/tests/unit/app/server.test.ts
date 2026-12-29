@@ -99,6 +99,32 @@ describe("startApp", () => {
     15_000,
   );
 
+  it.skipIf(process.platform !== "linux")(
+    "does not wait for what has ended and nothing collected",
+    async () => {
+      await writeFile(
+        join(dir, "app.mjs"),
+        `import { createServer } from "node:http";
+        createServer((_, response) => response.end("up")).listen(process.env.PORT);`,
+      );
+      const target = targetOn(await freePort());
+      // What the app was started by has left for a group of its own, and never asks how it went.
+      const app = await startApp(
+        "(node app.mjs & exec setsid sleep 8 >/dev/null 2>&1) & wait",
+        dir,
+        target,
+      );
+      expect(await answers(target.origin)).toBe("up");
+
+      const told = Date.now();
+      await app.stop();
+
+      expect(Date.now() - told).toBeLessThan(3_000);
+      await expect(answers(target.origin)).resolves.toBeUndefined();
+    },
+    15_000,
+  );
+
   it("says what an app that does not come up printed about it", async () => {
     const command = `node -e 'console.log("starting"); console.error("Error: no database"); console.log("bye"); process.exit(3)'`;
     const target = targetOn(await freePort());

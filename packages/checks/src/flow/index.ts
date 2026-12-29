@@ -9,7 +9,7 @@ import { walkFlow } from "./walk";
 export const storedFlow: Login = {
   async open(target, idp) {
     return {
-      walk: (person, intent) => walkFlow(target, person, intent, idp),
+      walk: (person, intent, facts) => walkFlow(target, person, intent, facts, idp),
       async close() {},
     };
   },

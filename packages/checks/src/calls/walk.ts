@@ -11,7 +11,7 @@ import type {
 import { solveSignupPow } from "../pow";
 import { visitProvider } from "../provider";
 import { readSession } from "../session";
-import { attributesOf, fieldFor, isCredentialField, type AskedField } from "../values";
+import { attributesOf, fieldFor, isCredentialField, knowing, type AskedField } from "../values";
 import {
   SignInCallError,
   type SignInAction,
@@ -103,7 +103,7 @@ export async function walkCalls(
       if (!field.read_only && field.value === undefined && !asked.has(field.name)) {
         asked.set(field.name, screen.name);
       }
-      typed.set(field, person.valueFor(field));
+      typed.set(field, person.valueFor(knowing(field, facts.properties.get(field.name))));
     }
     if (!hadPassword && person.hasPassword()) {
       enrolled.push("password");

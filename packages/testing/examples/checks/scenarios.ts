@@ -397,6 +397,12 @@ const PASSWORD_HOLDERS_GET_IN = {
   who: "password",
   ends: "signed_in",
 };
+const EVERYONE_NEW_HAS_A_PASSWORD = {
+  name: "everyone-new-has-a-password",
+  who: "new",
+  does: "sign_up",
+  enrolls: "password",
+};
 const CAN_ENROLL = {
   name: "password-holders-can-enroll",
   who: "password",
@@ -877,6 +883,85 @@ const overlooked: Scenario[] = [
       "A new person can sign up with a password",
       "Someone who holds only a password can sign in",
     ],
+  },
+  {
+    id: "36",
+    change: "Take the client secret out of the Google connection",
+    edit: (dir) =>
+      edit(dir, "connections/google.json", (connection) => {
+        delete connection.oidc.client_secret;
+      }),
+    fails: ["Apply the change"],
+  },
+  {
+    id: "37",
+    change: "Promise that everyone new chooses a password, where a passkey alone signs up as well",
+    alone: true,
+    edit: async (dir) => {
+      await passkeySignUp(dir);
+      await removeGoogle(dir);
+      await promise(dir, [EVERYONE_NEW_HAS_A_PASSWORD]);
+    },
+    fails: ["Promised (everyone-new-has-a-password)"],
+    passes: ["A new person can sign up with a password", "A new person can sign up with a passkey"],
+  },
+  {
+    id: "38",
+    change:
+      "Add a schema for passkeys only, where people with only a password are promised to get in",
+    before: async (dir) => {
+      await removeGoogle(dir);
+      await promise(dir, [PASSWORD_HOLDERS_GET_IN]);
+    },
+    edit: async (dir) => {
+      await removeGoogle(dir);
+      await promise(dir, [PASSWORD_HOLDERS_GET_IN]);
+      await addPartners(dir);
+      await edit(dir, "schemas/partner-user.json", (schema) => {
+        schema["x-auth-methods"].password.enabled = false;
+      });
+    },
+    fails: [],
+    overCalls: {
+      fails: [
+        'Someone of "partner-user" who holds only a password can sign in',
+        "Promised (password-holders-get-in)",
+      ],
+      passes: ["Someone who holds only a password can still sign in"],
+    },
+  },
+  {
+    id: "39",
+    change: "Take email addresses of up to 32 characters",
+    alone: true,
+    edit: (dir) =>
+      edit(dir, "schemas/default-human-user.json", (schema) => {
+        schema.properties.email.maxLength = 32;
+      }),
+    fails: [],
+    passes: [
+      "A new person can sign up with a password",
+      "A new person can sign up with google",
+      "Someone who holds only a password can sign in",
+    ],
+  },
+  {
+    id: "40",
+    change: "Ask everyone for their age, from 18 to 35",
+    alone: true,
+    edit: async (dir) => {
+      await removeGoogle(dir);
+      await edit(dir, "schemas/default-human-user.json", (schema) => {
+        schema.properties.age = { type: "integer", minimum: 18, maximum: 35 };
+        schema.required.push("age");
+      });
+      await askOn(dir, "age", ["register"]);
+    },
+    // A step of a stored flow asks for a number as text, and the server
+    // takes no text for one. An app that calls sign-up itself sends a number.
+    fails: ["A new person can sign up with a password"],
+    passes: ["Someone who holds only a password can sign in"],
+    overCalls: { fails: [], passes: ["A new person can sign up with a password"] },
   },
 ];
 

@@ -15,7 +15,7 @@ import {
   type Places,
 } from "./explain";
 import type { Credential, StuckStep } from "./login";
-import { PROFILE_PHRASES } from "./profiles";
+import { holders, PROFILE_PHRASES, type Holder } from "./profiles";
 import type { CheckStatus, Verdict } from "./rules";
 import { connectionOf, howOf, isOwnWay, OWN_WAYS } from "./ways";
 
@@ -28,6 +28,11 @@ import { connectionOf, howOf, isOwnWay, OWN_WAYS } from "./ways";
 export interface Outcome {
   /** The person got a session. */
   signedIn: boolean;
+  /**
+   * The ways the session was proven that Zitadel gave out although the app
+   * did not let them in. It keeps no promise that they stay out.
+   */
+  session?: string[];
   /**
    * How the walk ended when the person did not get what they came for:
    * `refused` by the server, `stuck` on a step they could not answer, or
@@ -310,13 +315,51 @@ export function promisedProfiles(promises: readonly CheckPromise[]): string[] {
   return [...new Set(promises.map((promise) => promise.who).filter(isProfile))];
 }
 
+/**
+ * The returning users that promises are about under a schema the change adds.
+ * Nobody has an account there before the change, so a run that compares with
+ * it would leave them out, and what a promise says of them with them.
+ */
+export function addedHolders(
+  facts: ConfigFacts,
+  before: Pick<ConfigFacts, "schemas"> | undefined,
+  promises: readonly CheckPromise[],
+): Holder[] {
+  return holders(facts, promisedProfiles(promises)).flatMap((holder) => {
+    const { userType: of } = holder.facts;
+    const isAdded = before !== undefined && of !== undefined && !before.schemas.has(of);
+    return isAdded && isPromised(promises, holder) ? [{ ...holder, of }] : [];
+  });
+}
+
+/**
+ * Whether some promise is about returning users like these.
+ *
+ * @param after - Only count promises about this moment.
+ */
+export const isPromised = (
+  promises: readonly CheckPromise[],
+  { profile }: Pick<Holder, "profile">,
+  after?: CheckPromise["after"],
+): boolean =>
+  promises.some(
+    (promise) =>
+      (promise.who === profile.key || isEveryone(promise.who)) &&
+      (after === undefined || promise.after === after),
+  );
+
 /** What new people try to sign up with beside the connections. */
 export interface SignUpTries {
   ways: Credential[];
   /**
-   * The ways they try only because a promise says that nobody new signs up,
-   * each as a promise of its own. No check was derived for these, so being
-   * turned away is what they show, also when the change brings the promise.
+   * The ways they try only because a promise is about new people whichever
+   * way they take. Nothing says that the login offers these.
+   */
+  extra: ReadonlySet<Credential>;
+  /**
+   * The same ways, where a promise says that nobody new signs up, each as a
+   * promise of its own. No check was derived for these, so being turned away
+   * is what they show, also when the change brings the promise.
    */
   probes: CheckPromise[];
 }
@@ -324,8 +367,9 @@ export interface SignUpTries {
 /**
  * New people try what the configuration has them choose, what the one before
  * it did, since a change that takes that away has to say so, and what a
- * promise names. A promise that nobody new signs up is about every way there
- * might be: the one people are shown can be closed while another works.
+ * promise names. A promise about new people that names no way is about every
+ * way there might be: the one people are shown can keep it, or be closed,
+ * while another does not.
  */
 export function signUpTries(
   facts: Pick<ConfigFacts, "signsUpWith" | "maySignUpWith">,
@@ -338,23 +382,38 @@ export function signUpTries(
     ...promises.filter(({ who }) => isNew(who)).map((promise) => promise.with),
   ]);
   const closing = promises.find(closesSignUp);
-  const untried = facts.maySignUpWith.filter((way) => !tried.has(way));
-  const probes = closing
-    ? untried.map((way): CheckPromise => ({ ...closing, who: "new", with: way }))
-    : [];
+  const extra = new Set(
+    promises.some(isAboutEveryWay) ? facts.maySignUpWith.filter((way) => !tried.has(way)) : [],
+  );
   return {
-    ways: OWN_WAYS.filter((way) => tried.has(way) || probes.some((probe) => probe.with === way)),
-    probes,
+    ways: OWN_WAYS.filter((way) => tried.has(way) || extra.has(way)),
+    extra,
+    probes: closing
+      ? [...extra].map((way): CheckPromise => ({ ...closing, who: "new", with: way }))
+      : [],
   };
 }
 
+/** Whether a promise is about new people, whichever way they take. */
+const isAboutEveryWay = ({ who, with: way }: CheckPromise): boolean =>
+  (isNew(who) || isEveryone(who)) && way === undefined;
+
+/** What proved the session somebody got, also one that only the app did not let them in with. */
+const provenBy = ({ signedIn, methods, session }: Outcome): string[] =>
+  signedIn ? methods : (session ?? []);
+
+/** Whether somebody new signed up with `way`, and not with something else instead. */
+export const signedUpWith = (way: Credential, outcome: Outcome): boolean =>
+  provenBy(outcome).includes(way) &&
+  // Whoever chose a password on the way did not sign up with a passkey alone.
+  (way !== "passkey" || !outcome.enrolled.includes("password"));
+
 /** Whether a promise says that nobody new signs up, whichever way they try. */
-const closesSignUp = ({ who, does, with: way, after, ends }: CheckPromise): boolean =>
-  ends === "refused" &&
-  (isNew(who) || isEveryone(who)) &&
-  way === undefined &&
-  does !== "sign_in" &&
-  after === undefined;
+const closesSignUp = (promise: CheckPromise): boolean =>
+  isAboutEveryWay(promise) &&
+  promise.ends === "refused" &&
+  promise.does !== "sign_in" &&
+  promise.after === undefined;
 
 /** How a promise must end, when it says so or implies it. */
 export function endOf(promise: CheckPromise): CheckPromise["ends"] {
@@ -415,8 +474,8 @@ export function subjectsOf(
  */
 const stayedOut = (outcome: Outcome): boolean =>
   !outcome.signedIn &&
+  !outcome.session &&
   !outcome.created &&
-  outcome.stuck?.why !== "lost" &&
   outcome.stopped !== "broken" &&
   !outcome.inconclusive;
 
@@ -427,14 +486,14 @@ const stayedOut = (outcome: Outcome): boolean =>
  * passkey.
  */
 export function refusalHolds(promise: CheckPromise, outcome: Outcome): boolean {
-  const { signedIn, methods, enrolled } = outcome;
+  const { enrolled } = outcome;
+  const methods = provenBy(outcome);
   const way = promise.with;
   return (
     stayedOut(outcome) ||
     (isOwnWay(way) &&
       promise.does !== "sign_in" &&
       promise.after === undefined &&
-      signedIn &&
       methods.length > 0 &&
       !methods.includes(way) &&
       !enrolled.includes(way))
@@ -607,11 +666,11 @@ function readSubject(
       };
     }
     const why = outcome.problems.join("; ") || "no reason given";
-    if (outcome.stuck?.why === "lost") {
+    if (outcome.session) {
       return {
         broken: [
           {
-            text: `Zitadel signed them in, and only the app lost them (${why})`,
+            text: `Zitadel signed them in, and only the app kept them out (${why})`,
             explained: explainPromiseBreak({ kind: "lost" }, places),
           },
         ],

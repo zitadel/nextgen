@@ -13,7 +13,7 @@ import { SoftwareAuthenticator } from "./authenticator";
 import type { ConfigFacts } from "./configuration";
 import type { IdpDouble } from "./idp";
 import type { SessionFactor } from "./rules";
-import { Persona } from "./values";
+import { Persona, type PersonaOptions } from "./values";
 
 /** The throwaway project a run checks on, and the server it lives on. */
 export interface CheckTarget {
@@ -80,7 +80,7 @@ export class Person extends Persona {
   readonly subjects = new Map<string, string>();
   userId: string | undefined;
 
-  constructor(label: string, origin: string, options: { shortestPassword?: boolean } = {}) {
+  constructor(label: string, origin: string, options: PersonaOptions = {}) {
     super(label, options);
     this.authenticator = new SoftwareAuthenticator(origin);
   }
@@ -170,6 +170,12 @@ export interface JourneyResult {
   inconclusive?: true;
   /** Whether the person got a session, even one that is not what they came for. */
   signedIn: boolean;
+  /**
+   * What proved the session Zitadel gave out on a walk that is not
+   * `signedIn`: the app lost it, or turned them away all the same. Whoever
+   * has to stay out did not.
+   */
+  session?: SessionFactor[];
   /** The purpose no flow serves, when the server would not start one for it. */
   closed?: "login" | "register";
   userId?: string;

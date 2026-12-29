@@ -9,12 +9,13 @@ import type {
   JourneyResult,
   Person,
   StuckStep,
+  UserFacts,
 } from "../login";
 import { solveSignupPow } from "../pow";
 import { visitProvider } from "../provider";
 import { MFA_REFUSAL } from "../rules";
 import { readSession, type SignedIn, type WireSession } from "../session";
-import { isCredentialField } from "../values";
+import { isCredentialField, knowing } from "../values";
 import {
   FlowCallError,
   FlowDriver,
@@ -48,6 +49,7 @@ export async function walkFlow(
   target: CheckTarget,
   person: Person,
   intent: JourneyIntent,
+  facts: Pick<UserFacts, "properties">,
   idp: IdpDouble | undefined,
 ): Promise<JourneyResult> {
   const driver = new FlowDriver(target);
@@ -68,7 +70,9 @@ export async function walkFlow(
       if (!field.read_only && field.value === undefined && !asked.has(field.name)) {
         asked.set(field.name, step.name);
       }
-      fields[field.name] = person.valueFor(field);
+      const value = person.valueFor(knowing(field, facts.properties.get(field.name)));
+      // The login that draws the step sends what is typed in a text field as text.
+      fields[field.name] = field.type === "text" && value !== null ? String(value) : value;
     }
     if (!hadPassword && person.hasPassword() && !enrolled.includes("password")) {
       enrolled.push("password");

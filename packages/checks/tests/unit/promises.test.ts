@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { ConfigurationError } from "../../src/configuration";
+import { ConfigurationError, type ConfigFacts } from "../../src/configuration";
 import {
+  addedHolders,
   declaredPromises,
   describePromise,
   expectedRefusals,
@@ -10,6 +11,7 @@ import {
   promisedProfiles,
   promisesInForce,
   refusedTitle,
+  signedUpWith,
   subjectsOf,
   signUpTries,
   type CheckPromise,
@@ -388,15 +390,15 @@ describe("judgePromise", () => {
       expect(verdict.reason).toContain("does not say they may not (that name is taken)");
     });
 
-    it("is broken when only the app lost somebody Zitadel signed in", () => {
-      const lost: Outcome = {
-        ...turnedAway("stuck"),
-        stuck: { step: "/account", why: "lost", fields: [], offers: [], lacks: [] },
-      };
-      const verdict = judge(promise, [check("signup:password", lost)]);
-      expect(verdict.status).toBe("failed");
-      expect(verdict.reason).toContain("Zitadel signed them in, and only the app lost them");
-    });
+    it.each(["refused", "stuck", "broken"] as const)(
+      "is broken when Zitadel signed somebody in and only the app did not: %s",
+      (stopped) => {
+        const lost: Outcome = { ...turnedAway(stopped), inconclusive: true, session: ["password"] };
+        const verdict = judge(promise, [check("signup:password", lost)]);
+        expect(verdict.status).toBe("failed");
+        expect(verdict.reason).toContain("Zitadel signed them in, and only the app kept them out");
+      },
+    );
 
     it("is broken when they have an account now, whatever stopped them after it", () => {
       for (const stopped of ["refused", "broken"] as const) {
@@ -571,6 +573,12 @@ describe("a refusal of one way to sign up", () => {
     expect(judged([check("signup:password", gotIn())])).toBe("failed");
   });
 
+  it("is read from the session Zitadel gave out where the app did not let them in", () => {
+    const lost = (...session: string[]) => ({ ...turnedAway("stuck"), session });
+    expect(judged([check("signup:password", lost("passkey"))])).toBe("passed");
+    expect(judged([check("signup:password", lost("password"))])).toBe("failed");
+  });
+
   it("is broken where nobody can say what the session was proven with", () => {
     expect(judged([check("signup:password", gotIn({ methods: [] }))])).toBe("failed");
   });
@@ -605,13 +613,18 @@ describe("signUpTries", () => {
   it("tries what a promise names, and leaves connections to their own checks", () => {
     const tries = (way: string) => signUpTries(facts("password"), undefined, named(way));
 
-    expect(tries("passkey")).toEqual({ ways: ["password", "passkey"], probes: [] });
+    expect(tries("passkey")).toEqual({
+      ways: ["password", "passkey"],
+      extra: new Set(),
+      probes: [],
+    });
     expect(tries("connection:passkey").ways).toEqual(["password"]);
   });
 
   it("tries every way there might be where a promise says that nobody new signs up", () => {
     expect(signUpTries(facts("password"), undefined, [closed])).toEqual({
       ways: ["password", "passkey"],
+      extra: new Set(["passkey"]),
       probes: [{ ...closed, with: "passkey" }],
     });
     expect(signUpTries(facts("password", ["password"]), undefined, [closed]).ways).toEqual([
@@ -620,15 +633,74 @@ describe("signUpTries", () => {
   });
 
   it.each([
+    { ends: "signed_in" as const },
+    { ends: undefined, enrolls: "password" as const },
+    { ends: undefined, factors: 2 as const },
+    { ends: undefined, factors: 2 as const, who: "everyone" },
     { does: "sign_in" as const },
     { after: "revert" as const },
-    { who: "password" },
-    { with: "google" },
-    { ends: "signed_in" as const },
-  ])("tries nothing more for a promise that is not about every sign-up: %o", (more) => {
-    expect(signUpTries(facts("password"), undefined, [{ ...closed, ...more }]).ways).toEqual([
-      "password",
+  ])("tries them for any other promise about everybody new, and closes nothing: %o", (more) => {
+    expect(signUpTries(facts("password"), undefined, [{ ...closed, ...more }])).toEqual({
+      ways: ["password", "passkey"],
+      extra: new Set(["passkey"]),
+      probes: [],
+    });
+  });
+
+  it.each([{ who: "password" }, { with: "google" }])(
+    "tries nothing more for a promise about somebody else: %o",
+    (more) => {
+      expect(signUpTries(facts("password"), undefined, [{ ...closed, ...more }]).ways).toEqual([
+        "password",
+      ]);
+    },
+  );
+});
+
+describe("signedUpWith", () => {
+  it("tells who signed up with a credential from who was given another", () => {
+    const alone = gotIn({ methods: ["passkey"], enrolled: ["passkey"] });
+    const both = gotIn({ methods: ["password", "passkey"], enrolled: ["password", "passkey"] });
+
+    expect(signedUpWith("passkey", alone)).toBe(true);
+    expect(signedUpWith("passkey", both)).toBe(false);
+    expect(signedUpWith("password", both)).toBe(true);
+    expect(signedUpWith("passkey", gotIn())).toBe(false);
+    expect(signedUpWith("password", turnedAway())).toBe(false);
+    expect(signedUpWith("password", { ...turnedAway(), session: ["password"] })).toBe(true);
+  });
+});
+
+describe("addedHolders", () => {
+  const facts = (userType: string, password: boolean, others: ConfigFacts[] = []) =>
+    ({
+      userType,
+      methods: { password, passkey: true, passkeyAlone: true },
+      others,
+      schemas: new Set([userType, ...others.map((other) => other.userType)]),
+    }) as unknown as ConfigFacts;
+  const customers = facts("customer", true);
+  const change = facts("customer", true, [facts("partner", false)]);
+  const added = (promises: CheckPromise[], before: ConfigFacts | undefined = customers) =>
+    addedHolders(change, before, promises).map(({ of, profile }) => `${of}:${profile.key}`);
+
+  it("has whom a promise names under a schema the change adds, whatever that allows", () => {
+    expect(added([{ name: "p", who: "password", ends: "signed_in" }])).toEqual([
+      "partner:password",
     ]);
+  });
+
+  it("has whom that schema gives rise to for a promise about everyone", () => {
+    expect(added([{ name: "p", who: "everyone", factors: 2 }])).toEqual(["partner:passkey"]);
+  });
+
+  it("has nobody where no promise is about them, or no schema is new", () => {
+    expect(added([])).toEqual([]);
+    expect(added([{ name: "p", who: "new", ends: "signed_in" }])).toEqual([]);
+    expect(added([{ name: "p", who: "everyone", factors: 2 }], change)).toEqual([]);
+    expect(
+      addedHolders(change, undefined, [{ name: "p", who: "password", ends: "signed_in" }]),
+    ).toEqual([]);
   });
 });
 

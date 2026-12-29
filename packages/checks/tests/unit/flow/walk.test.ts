@@ -56,7 +56,8 @@ async function serve(script: (asked: Asked) => object) {
   return {
     baseUrl,
     requests,
-    walk: (intent: JourneyIntent) => walkFlow(target, new Person("someone", origin), intent, idp),
+    walk: (intent: JourneyIntent) =>
+      walkFlow(target, new Person("someone", origin), intent, { properties: new Map() }, idp),
   };
 }
 

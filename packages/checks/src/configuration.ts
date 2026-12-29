@@ -48,6 +48,11 @@ export interface SchemaProperty {
   const?: unknown;
   minLength?: number;
   maxLength?: number;
+  minimum?: number;
+  maximum?: number;
+  exclusiveMinimum?: number;
+  exclusiveMaximum?: number;
+  multipleOf?: number;
   /** What an object holds. */
   properties?: Record<string, SchemaProperty>;
   required?: string[];
