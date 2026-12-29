@@ -82,45 +82,37 @@ final class WebhookTest extends AuthTestCase
         'toleranceSeconds' => 300,
     ];
 
-    #[DataProvider('calls')]
+    #[DataProvider('callsProvider')]
     public function testVerify(\Closure $case): void
     {
         $case($this);
     }
 
     /** @return iterable<string, array{\Closure}> */
-    public static function calls(): iterable
+    public static function callsProvider(): iterable
     {
-        yield 'gives the body and keeps it readable' => [static function (self $t): void {
+        yield 'returns the signed body' => [static function (self $t): void {
             $request = $t->signed('{"a":1}', $t->clock->now()->getTimestamp());
             self::assertSame('{"a":1}', $t->verifier()->verify($request));
             self::assertSame('{"a":1}', (string) $request->getBody(), 'the body can still be read');
         }];
-        $refused = [
-            'replay' => static function (self $t, ZitadelWebhookVerifier $verifier, int $now): ServerRequest {
+        yield 'refuses a repeated call without a configured guard' => [self::refusing(
+            static function (self $t, ZitadelWebhookVerifier $verifier, int $now): ServerRequest {
                 $verifier->verify($t->signed('{"a":1}', $now));
 
                 return $t->signed('{"a":1}', $now);
             },
-            'wrong key' => static fn(self $t, ZitadelWebhookVerifier $v, int $now): ServerRequest => $t->signed('{}', $now, 'other'),
-            'old' => static fn(self $t, ZitadelWebhookVerifier $v, int $now): ServerRequest => $t->signed('{}', $now - 301),
-            'from the future' => static fn(self $t, ZitadelWebhookVerifier $v, int $now): ServerRequest => $t->signed('{}', $now + 301),
-            'tampered' => static fn(self $t, ZitadelWebhookVerifier $v, int $now): ServerRequest => $t->signed('{"a":2}', $now)->withBody(\Nyholm\Psr7\Stream::create('{"a":3}')),
-            'missing' => static fn(self $t, ZitadelWebhookVerifier $v, int $now): ServerRequest => $t->signed('{}', $now)->withoutHeader('ZITADEL-Signature'),
-            'too large' => static fn(self $t, ZitadelWebhookVerifier $v, int $now): ServerRequest => $t->signed('{"a":"' . str_repeat('x', 1_048_576) . '"}', $now),
-            'not JSON' => static fn(self $t, ZitadelWebhookVerifier $v, int $now): ServerRequest => $t->signed('nonsense', $now),
-            'not an object' => static fn(self $t, ZitadelWebhookVerifier $v, int $now): ServerRequest => $t->signed('[]', $now),
-            'encrypted without a decrypter' => static fn(self $t, ZitadelWebhookVerifier $v, int $now): ServerRequest => $t->signed('a.b.c.d.e', $now),
-            'no signature of many matches' => static fn(self $t, ZitadelWebhookVerifier $v, int $now): ServerRequest => $t->signed('{}', $now)->withHeader('ZITADEL-Signature', "t={$now},v1=00,v1=01"),
-        ];
-        foreach ($refused as $name => $make) {
-            yield 'refuses: ' . $name => [static function (self $t) use ($make): void {
-                $verifier = $t->verifier();
-                $request = $make($t, $verifier, $t->clock->now()->getTimestamp());
-                $t->expectException(ZitadelWebhookInvalidException::class);
-                $verifier->verify($request);
-            }];
-        }
+        )];
+        yield 'refuses: wrong key' => [self::refusing(static fn(self $t, ZitadelWebhookVerifier $v, int $now): ServerRequest => $t->signed('{}', $now, 'other'))];
+        yield 'refuses a old call' => [self::refusing(static fn(self $t, ZitadelWebhookVerifier $v, int $now): ServerRequest => $t->signed('{}', $now - 301))];
+        yield 'refuses a from the future call' => [self::refusing(static fn(self $t, ZitadelWebhookVerifier $v, int $now): ServerRequest => $t->signed('{}', $now + 301))];
+        yield 'refuses a changed call' => [self::refusing(static fn(self $t, ZitadelWebhookVerifier $v, int $now): ServerRequest => $t->signed('{"a":2}', $now)->withBody(\Nyholm\Psr7\Stream::create('{"a":3}')))];
+        yield 'refuses: missing' => [self::refusing(static fn(self $t, ZitadelWebhookVerifier $v, int $now): ServerRequest => $t->signed('{}', $now)->withoutHeader('ZITADEL-Signature'))];
+        yield 'refuses a too large call' => [self::refusing(static fn(self $t, ZitadelWebhookVerifier $v, int $now): ServerRequest => $t->signed('{"a":"' . str_repeat('x', 1_048_576) . '"}', $now))];
+        yield 'is refused' => [self::refusing(static fn(self $t, ZitadelWebhookVerifier $v, int $now): ServerRequest => $t->signed('nonsense', $now))];
+        yield 'refuses: not an object' => [self::refusing(static fn(self $t, ZitadelWebhookVerifier $v, int $now): ServerRequest => $t->signed('[]', $now))];
+        yield 'refuses a encrypted without a decrypter call' => [self::refusing(static fn(self $t, ZitadelWebhookVerifier $v, int $now): ServerRequest => $t->signed('a.b.c.d.e', $now))];
+        yield 'refuses: no signature of many matches' => [self::refusing(static fn(self $t, ZitadelWebhookVerifier $v, int $now): ServerRequest => $t->signed('{}', $now)->withHeader('ZITADEL-Signature', "t={$now},v1=00,v1=01"))];
         yield 'records the key of every library' => [static function (self $t): void {
             $now = $t->clock->now()->getTimestamp();
             $t->verifier()->verify($t->signed('{"a":1}', $now));
@@ -137,14 +129,14 @@ final class WebhookTest extends AuthTestCase
             $t->expectException(ZitadelConfigInvalidException::class);
             new ZitadelWebhookVerifier(new ZitadelSecret(''), $t->clock, $t->cache);
         }];
-        yield 'a tolerance below one second' => [static function (self $t): void {
+        yield 'refuses a wrong tolerance' => [static function (self $t): void {
             $t->expectException(ZitadelConfigInvalidException::class);
             new ZitadelWebhookVerifier(new ZitadelSecret('key'), $t->clock, $t->cache, toleranceSeconds: 0);
         }];
     }
 
     /** The header is not signed, so a captured call with one more value in it is the same call. */
-    public function testAChangedHeaderIsStillAReplay(): void
+    public function testIsRefusedWhenTheHeaderHasOneMoreSignature(): void
     {
         $verifier = $this->verifier();
         $request = $this->signed('{}', $this->clock->now()->getTimestamp());
@@ -155,7 +147,7 @@ final class WebhookTest extends AuthTestCase
     }
 
     /** A call with a time ahead of this clock stays fresh for twice the tolerance. */
-    public function testAReplayAtTheLastMomentIsRefused(): void
+    public function testIsRefusedAtTheLastMomentOfItsWindow(): void
     {
         $verifier = $this->verifier();
         $request = $this->signed('{}', $this->clock->now()->getTimestamp() + 300);
@@ -166,14 +158,65 @@ final class WebhookTest extends AuthTestCase
         $verifier->verify($request);
     }
 
-    #[DataProvider('encryptedBodies')]
+    public function testPassesWhenOneOfManySignaturesMatches(): void
+    {
+        $now = $this->clock->now()->getTimestamp();
+        $mac = hash_hmac('sha256', $now . '.{}', 'key');
+        $request = $this->signed('{}', $now)->withHeader('ZITADEL-Signature', "t={$now},{$this->nearMiss($mac)},v1=00,v1={$mac}");
+
+        self::assertSame('{}', $this->verifier()->verify($request));
+    }
+
+    public function testIsRefusedWhenNoneOfManySignaturesMatches(): void
+    {
+        $now = $this->clock->now()->getTimestamp();
+        $near = $this->nearMiss(hash_hmac('sha256', $now . '.{}', 'key'));
+        $request = $this->signed('{}', $now)->withHeader('ZITADEL-Signature', "t={$now},{$near},v1=00,{$near}");
+        $this->expectException(ZitadelWebhookInvalidException::class);
+
+        $this->verifier()->verify($request);
+    }
+
+    public function testOpensAnEncryptedBodyOnlyWithAGoodSignatureInside(): void
+    {
+        $now = $this->clock->now()->getTimestamp();
+        $inner = ZitadelJwt::sign($this->issuer->signer, ['a' => 1]);
+        $other = ZitadelJwt::sign($this->otherIssuer()->signer, ['a' => 1]);
+
+        self::assertSame('{"a":1}', $this->encryptingVerifier()->verify($this->signed($this->encrypted($inner), $now)));
+
+        $this->expectException(ZitadelWebhookInvalidException::class);
+
+        $this->encryptingVerifier()->verify($this->signed($this->encrypted($other), $now));
+    }
+
+    public function testRefusesARepeatedCallAndOneWithoutASignature(): void
+    {
+        $now = $this->clock->now()->getTimestamp();
+        $verifier = $this->verifier();
+        $verifier->verify($this->signed('1', $now));
+
+        try {
+            $verifier->verify($this->signed('1', $now));
+            self::fail('a repeated call was accepted');
+        } catch (ZitadelWebhookInvalidException) {
+        }
+
+        try {
+            $verifier->verify(new ServerRequest('POST', '/hook', [], 'a'));
+            self::fail('a call without a signature was accepted');
+        } catch (ZitadelWebhookInvalidException) {
+        }
+    }
+
+    #[DataProvider('encryptedBodiesProvider')]
     public function testEncryptedBody(\Closure $case): void
     {
         $case($this);
     }
 
     /** @return iterable<string, array{\Closure}> */
-    public static function encryptedBodies(): iterable
+    public static function encryptedBodiesProvider(): iterable
     {
         yield 'opens a signed body' => [static function (self $t): void {
             $now = $t->clock->now()->getTimestamp();
@@ -195,7 +238,7 @@ final class WebhookTest extends AuthTestCase
                 $t->encryptingVerifier()->verify($t->signed($body, $now));
             }];
         }
-        yield 'a key set that cannot be read stays a server failure' => [static function (self $t): void {
+        yield 'passes on that the keys cannot be read now' => [static function (self $t): void {
             $now = $t->clock->now()->getTimestamp();
             $token = $t->issuer->sign(['sub' => 'u'], $now, 'JWT');
             $down = new ZitadelAuth(
@@ -214,12 +257,12 @@ final class WebhookTest extends AuthTestCase
             $t->expectException(ZitadelServerUnavailableException::class);
             $verifier->verify($t->signed($t->encrypted($token), $now));
         }];
-        yield 'refuses: not encrypted' => [static function (self $t): void {
+        yield 'refuses a body that is not encrypted' => [static function (self $t): void {
             $now = $t->clock->now()->getTimestamp();
             $t->expectException(ZitadelWebhookInvalidException::class);
             $t->encryptingVerifier()->verify($t->signed('{"sub":"u"}', $now));
         }];
-        yield 'a decrypter needs the keys of the issuer' => [static function (self $t): void {
+        yield 'refuses a wrong decrypter' => [static function (self $t): void {
             $t->expectException(ZitadelConfigInvalidException::class);
             new ZitadelWebhookVerifier(new ZitadelSecret('key'), $t->clock, new ZitadelMemoryCache(clock: $t->clock), decrypter: ZitadelPemDecrypter::fromPem(self::pem()));
         }];
@@ -256,7 +299,7 @@ final class WebhookTest extends AuthTestCase
         self::assertStringContainsString('"a":{}', $body);
     }
 
-    #[DataProvider('webhookVectors')]
+    #[DataProvider('webhookVectorsProvider')]
     public function testWebhookVectors(string $name): void
     {
         foreach (self::WEBHOOK['cases'] as $case) {
@@ -282,7 +325,7 @@ final class WebhookTest extends AuthTestCase
     }
 
     /** @return iterable<string, array{string}> */
-    public static function webhookVectors(): iterable
+    public static function webhookVectorsProvider(): iterable
     {
         foreach (self::WEBHOOK['cases'] as $case) {
             yield $case['name'] => [$case['name']];
@@ -330,6 +373,21 @@ final class WebhookTest extends AuthTestCase
         self::assertNotFalse($ciphertext);
 
         return implode('.', [$header, $b64($wrapped), $b64($iv), $b64($ciphertext), $b64($tag)]);
+    }
+
+    private function nearMiss(string $mac): string
+    {
+        return 'v1=' . substr($mac, 0, -1) . ('0' === substr($mac, -1) ? '1' : '0');
+    }
+
+    private static function refusing(\Closure $make): \Closure
+    {
+        return static function (self $t) use ($make): void {
+            $verifier = $t->verifier();
+            $request = $make($t, $verifier, $t->clock->now()->getTimestamp());
+            $t->expectException(ZitadelWebhookInvalidException::class);
+            $verifier->verify($request);
+        };
     }
 
     private function verifier(): ZitadelWebhookVerifier
