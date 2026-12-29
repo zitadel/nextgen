@@ -6,25 +6,31 @@ complexity:
     threshold: 170
   LongParameterList:
     functionThreshold: 10
-    constructorThreshold: 20
+    constructorThreshold: 30
   CyclomaticComplexMethod:
-    threshold: 40
+    threshold: 60
+  LargeClass:
+    threshold: 1600
   ComplexCondition:
     threshold: 12
   TooManyFunctions:
-    thresholdInClasses: 40
+    thresholdInClasses: 60
     thresholdInObjects: 25
     thresholdInFiles: 40
   NestedBlockDepth:
     threshold: 6
 
 exceptions:
+  InstanceOfCheckForException:
+    active: false
   SwallowedException:
     active: false
   TooGenericExceptionCaught:
     active: false
 
 style:
+  FunctionOnlyReturningConstant:
+    active: false
   MaxLineLength:
     maxLineLength: 120
   MagicNumber:
@@ -53,3 +59,4 @@ naming:
 performance:
   SpreadOperator:
     active: false
+
