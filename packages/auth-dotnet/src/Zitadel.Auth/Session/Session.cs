@@ -179,7 +179,9 @@ public sealed class ZitadelSessions
     {
         if (_source is ZitadelHostedSession hosted) return await hosted.ProbeAsync(request, cancellationToken).ConfigureAwait(false);
         var session = await _source.LoadAsync(request, cancellationToken).ConfigureAwait(false);
-        if (session is null || (session.Tokens.RefreshToken is null && session.Tokens.ExpiresAt <= _clock.Now()))
+        if (session is null)
+            return new(null, _source is IZitadelEndedSessionSource ended ? await ended.EndedAsync(request, cancellationToken).ConfigureAwait(false) : []);
+        if (session.Tokens.RefreshToken is null && session.Tokens.ExpiresAt <= _clock.Now())
             return ZitadelOpenedSession.None;
         if (_source is ZitadelStoredSession stored && Renewable(session))
         {

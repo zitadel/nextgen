@@ -46,6 +46,18 @@ public class SessionTest
         Assert.NotEmpty(opened.Cookies);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ClearsTheCookieOfAnExpiredSession(bool stored)
+    {
+        var world = await World.StartAsync(stored);
+        world.Clock.Advance(TimeSpan.FromMinutes(11));
+        var opened = await world.OpenAsync();
+        Assert.Null(opened.Session);
+        Assert.Contains(opened.Cookies, c => c.StartsWith("__Host-zitadel-session=; Path=/; Max-Age=0", StringComparison.Ordinal));
+    }
+
     [Fact]
     public async Task KeepsTheSessionWhenTheServerIsDown()
     {
