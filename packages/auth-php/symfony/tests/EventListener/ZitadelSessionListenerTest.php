@@ -49,6 +49,16 @@ final class ZitadelSessionListenerTest extends TestCase
         self::assertNull($request->attributes->get(ZitadelPrincipal::class));
     }
 
+    public function testReadsNoSessionCookieBehindAToken(): void
+    {
+        $request = Request::create('http://localhost/', cookies: $this->cookies());
+        $request->headers->set('Authorization', 'Bearer nonsense');
+
+        $this->listen($request);
+
+        self::assertNull($request->attributes->get(ZitadelUserSession::class));
+    }
+
     public function testLoadsTheSession(): void
     {
         $request = Request::create('http://localhost/', cookies: $this->cookies());

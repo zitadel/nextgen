@@ -516,6 +516,20 @@ function schemeOf(value: string): SentToken["scheme"] {
   return name === "bearer" ? "Bearer" : name === "dpop" ? "DPoP" : "";
 }
 
+/**
+ * Whether the `Authorization` header names the Bearer or DPoP scheme, also when
+ * the token is empty or malformed. Such a request is decided by its token alone.
+ *
+ * @internal
+ */
+export function carriesToken(request: Request): boolean {
+  const header = request.headers.get("authorization");
+  return (
+    header !== null &&
+    header.split(",").some((one) => schemeOf(one.trim().split(/\s+/, 1)[0] as string) !== "")
+  );
+}
+
 export function readToken(request: Request): SentToken {
   if (new URL(request.url).searchParams.has("access_token")) {
     return { scheme: "Bearer", invalid: true };

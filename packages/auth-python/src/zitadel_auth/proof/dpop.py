@@ -349,6 +349,14 @@ def read_token(request: Request) -> SentToken:
     return SentToken(scheme, token)
 
 
+def carries_token(request: Request) -> bool:
+    """Whether a request names the Bearer or DPoP scheme in any Authorization header. Only the
+    scheme counts, so an empty or malformed token counts too."""
+    return any(
+        _scheme_of(" ".join(value.split())) for value in request.headers.get_all("authorization")
+    )
+
+
 def scheme_checker(checkers: Sequence[ZitadelProofChecker]) -> ZitadelDPoPChecker | None:
     return next((c for c in checkers if _is_scheme(c)), None)
 

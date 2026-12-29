@@ -13,6 +13,7 @@ import com.zitadel.auth.credential.ZitadelSecret;
 import com.zitadel.auth.dialect.ZitadelExpectation;
 import com.zitadel.auth.dialect.ZitadelPrincipal;
 import com.zitadel.auth.dialect.ZitadelPrincipalKind;
+import com.zitadel.auth.dialect.ZitadelTokenVerifier;
 import com.zitadel.auth.dialect.ZitadelV4Dialect;
 import com.zitadel.auth.failure.ZitadelAuthException;
 import com.zitadel.auth.failure.ZitadelErrorCode;
@@ -585,13 +586,13 @@ class GuardsTest {
         @Test
         void refusesAResourceGuardThatFindsAnotherCallerThanTheSession() {
             var all = new ZitadelAllGuards(app.guards().login(), resource);
-            assertEquals(403, status(all, mixed(admin(), Map.of())));
+            assertEquals(302, status(all, mixed(admin(), Map.of())));
         }
 
         @Test
         void doesNotPassTheRoleOfAnotherInstanceOnTheTokenCaller() {
             var all = new ZitadelAllGuards(resource, auth().guards().role(ADMIN));
-            assertEquals(403, status(all, mixed(admin(), Map.of())));
+            assertEquals(302, status(all, mixed(admin(), Map.of())));
         }
 
         @Test
@@ -599,7 +600,51 @@ class GuardsTest {
             var context = new ZitadelGuardContext();
             var request = mixed(admin(), Map.of());
             assertEquals(200, status(context.approve(resource, resource.decide(request, context))));
-            assertEquals(403, status(context.approve(app.guards().role(ADMIN), app.guards().role(ADMIN).decide(request, context))));
+            assertEquals(302, status(context.approve(app.guards().role(ADMIN), app.guards().role(ADMIN).decide(request, context))));
+        }
+    }
+
+    @Nested
+    class ATokenDecidesTheRequest {
+        private final ZitadelAuth app = auth();
+
+        private ZitadelHttpRequest badTokenBesideACookie() {
+            return signedIn().withHeader("authorization", "Bearer nonsense");
+        }
+
+        @Test
+        void refusesABadTokenNextToAGoodCookie() {
+            assertEquals(302, status(app.guards().login(), badTokenBesideACookie()));
+        }
+
+        @Test
+        void givesTheHandlerNoSessionForABadTokenNextToAGoodCookie() {
+            var opened = app.middleware().open(badTokenBesideACookie());
+            assertNull(opened.response());
+            assertNull(opened.session());
+        }
+
+        @Test
+        void doesNotUseTheCookieOfALoginGuardNextToAToken() {
+            assertEquals(200, status(app.guards().login(), signedIn()));
+            assertEquals(302, status(app.guards().login(), bearer(apiToken()).withHeader("cookie", cookie(user()))));
+        }
+
+        @Test
+        void refusesTwoInstancesThatFindDifferentCallers() {
+            var all = new ZitadelAllGuards(guardVerifying("ada"), guardVerifying("bob"));
+            assertEquals(403, status(all, bearer(apiToken())));
+        }
+
+        private ZitadelGuard guardVerifying(String user) {
+            ZitadelTokenVerifier verifier = (token, want) -> principal(user);
+            var instance = new ZitadelAuth(ZitadelAuthConfig.builder().issuer(issuer.issuer()).clientId("app")
+                    .redirectUrl("https://app.example.com/auth/callback").secrets(ZitadelFakeUser.TEST_SECRET)
+                    .lifetime(3600, 86_400).build(),
+                    ZitadelAuthOptions.builder().http(issuer).clock(clock).tokenVerifier(verifier).build());
+            return instance.resource(ZitadelResourceUrl.of("https://app.example.com"),
+                    new ZitadelProtectedResource.Options(List.of(ZitadelAudience.of("app")), null, null, null, null,
+                            null, null, false)).guard();
         }
     }
 

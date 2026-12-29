@@ -15,6 +15,7 @@ const (
 	principalKey
 	checkedKey
 	approvedKey
+	sessionUserKey
 )
 
 type checked struct {
@@ -84,6 +85,24 @@ func Approved(ctx context.Context, r *http.Request) (Approval, bool) {
 		return Approval{}, false
 	}
 	return a, true
+}
+
+// sessionUser is the caller of a session that has no principal.
+type sessionUser struct{ user, request string }
+
+// WithSessionUser notes the user of a session that has no principal.
+func WithSessionUser(ctx context.Context, r *http.Request, user string) context.Context {
+	return context.WithValue(ctx, sessionUserKey, sessionUser{user, Credentials(r)})
+}
+
+// SessionUser returns what WithSessionUser noted for the request, or an empty
+// string.
+func SessionUser(ctx context.Context, r *http.Request) string {
+	u, ok := ctx.Value(sessionUserKey).(sessionUser)
+	if !ok || u.request != Credentials(r) {
+		return ""
+	}
+	return u.user
 }
 
 // WithTeam takes a dialect.ZitadelPrincipal and gives it with another active

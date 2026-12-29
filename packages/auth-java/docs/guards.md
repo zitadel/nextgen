@@ -2,6 +2,8 @@
 
 A `ZitadelGuard` decides about one request: proceed, redirect or refuse. `ZitadelGuardFilter` runs it in a servlet application, and `ZitadelGuardFilter` or `ZitadelGuardFeature` of `com.zitadel.auth.jaxrs` in a Jakarta REST one.
 
+A request with a `Bearer` or `DPoP` token is decided by the token alone: the session cookie is not read, and a bad token is refused. Without such a header the cookie works as before.
+
 | Guard | Lets through |
 | --- | --- |
 | `guards().login()` | a signed-in user; others go to the login |
@@ -22,7 +24,7 @@ A guard refuses a `POST`, `PUT`, `PATCH` or `DELETE` with a session when a brows
 
 A guard always runs the guards inside it, also after the session filter. Only `ZitadelAllGuards` hands the caller of one guard to the next, so that a proof is checked once.
 
-Guards that run after each other approve one caller. Every role, step-up and actor check runs on the caller that the chain returns. A request with a token of one caller and a session of another is refused, inside `ZitadelAllGuards` and across stacked guards and filters. A session filter is held to the same rule: it refuses a session of another caller than an earlier step approved.
+Guards that run after each other approve one caller. Every role, step-up and actor check runs on the caller that the chain returns. Two guards that find different callers refuse the request, inside `ZitadelAllGuards` and across stacked guards and filters. The session filter refuses a session of another caller than an earlier step approved; a request with a token does not read its session at all. Code that calls `ZitadelSessionMiddleware.open` itself passes the context of the request as the second argument, `open(request, earlier)`, so that another caller is refused.
 
 ## Ask for a stronger login
 

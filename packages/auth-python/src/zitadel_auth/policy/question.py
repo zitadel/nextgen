@@ -16,6 +16,7 @@ from zitadel_auth.credential.sealer import ZitadelSealer
 from zitadel_auth.failure.failure import ZitadelAuthError, config_invalid
 from zitadel_auth.internal.text import origin, to_json
 from zitadel_auth.port.web import Request
+from zitadel_auth.proof.dpop import carries_token
 
 _DEFAULT_SECONDS = 600
 _MAXIMUM_SECONDS = 3600
@@ -176,7 +177,7 @@ class ZitadelUrlQuestions:
 
         if left() <= 0:
             raise ZitadelAuthError("callback_invalid")
-        session = self._auth.sessions.load(request)
+        session = None if carries_token(request) else self._auth.sessions.load(request)
         if session is None:
             raise ZitadelAuthError("login_required")
         if session.user_id != question["user"]:

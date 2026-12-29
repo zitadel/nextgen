@@ -53,6 +53,19 @@ final class Binding
     }
 
     /**
+     * Whether a request names a token scheme, `Bearer` or `DPoP`, in any Authorization header. Only
+     * the scheme counts, so a malformed or empty token counts too. Such a request is decided by its
+     * token alone, and the session cookie is never read for it.
+     */
+    public static function carriesToken(ServerRequestInterface $request): bool
+    {
+        return array_any(
+            $request->getHeader('Authorization'),
+            static fn(string $value): bool => preg_match('/^\s*(bearer|dpop)(\s|$)/i', $value) === 1,
+        );
+    }
+
+    /**
      * The first DPoP checker.
      *
      * @param array<ZitadelProofCheckerInterface> $checkers

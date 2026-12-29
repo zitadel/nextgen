@@ -242,6 +242,9 @@ async fn session_of(
     sessions: &ZitadelSessions,
     parts: &http::request::Parts,
 ) -> Result<(Option<ZitadelUserSession>, Vec<HeaderValue>)> {
+    if crate::proof::binding::carries_token(parts) {
+        return Ok((None, Vec::new()));
+    }
     let own = sessions.identity();
     if let Some(session) = parts.extensions.get::<ZitadelUserSession>()
         && (session.owner == 0 || session.owner == own)

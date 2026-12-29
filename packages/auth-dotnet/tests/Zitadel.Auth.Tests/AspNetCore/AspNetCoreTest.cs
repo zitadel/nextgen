@@ -78,32 +78,79 @@ public class AspNetCoreTest
     }
 
     [Fact]
-    public async Task RefusesStackedGuardsThatFindDifferentCallers()
+    public async Task ALoginGuardNextToATokenDoesNotUseTheCookie()
     {
         var (status, _) = await TokenNextToSessionAsync(stacked: true);
-        Assert.Equal(HttpStatusCode.Forbidden, status);
+        Assert.Equal(HttpStatusCode.Found, status);
     }
 
     [Fact]
-    public async Task RefusesASessionOfAnotherUserBehindAResourceGuard()
+    public async Task TheTokenCallerPassesAResourceGuardNextToACookieOfAnotherUser()
     {
-        var (status, _) = await TokenNextToSessionAsync(stacked: false);
-        Assert.Equal(HttpStatusCode.Forbidden, status);
+        var (status, body) = await TokenNextToSessionAsync(stacked: false);
+        Assert.Equal((HttpStatusCode.OK, "bob"), (status, body));
     }
 
     [Fact]
-    public Task RefusesASessionOfAnotherUserBehindTheGuardsOfTwoInstances() => OneCallerAsync(async (first, second, client, request) =>
+    public Task TheLoginGuardOfAStackDoesNotUseTheCookieNextToAToken() => OneCallerAsync(async (first, second, client, request) =>
     {
         using var response = await client.SendAsync(request("/guards"), TestContext.Current.CancellationToken);
-        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Equal(HttpStatusCode.Found, response.StatusCode);
     });
 
     [Fact]
-    public Task RefusesATokenOfAnotherUserBehindTheSessionMiddlewareOfAnotherInstance() => OneCallerAsync(async (first, second, client, request) =>
+    public Task TheSessionMiddlewareOfAnotherInstanceDoesNotRefuseTheTokenCaller() => OneCallerAsync(async (first, second, client, request) =>
     {
         using var response = await client.SendAsync(request("/token"), TestContext.Current.CancellationToken);
-        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Equal((HttpStatusCode.OK, "ran"), (response.StatusCode, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)));
     });
+
+    [Fact]
+    public async Task ABadTokenIsRefusedNextToAGoodCookieAndTheHandlerDoesNotRun()
+    {
+        var issuer = new ZitadelFakeIssuer();
+        var auth = new ZitadelAuth(issuer.Config(), issuer.Options());
+        var saved = await auth.Sessions.SaveAsync(ZitadelFakes.User(issuer.Clock), TestContext.Current.CancellationToken);
+        var ran = false;
+        var (app, client) = await StartAsync(b => b.Services.AddZitadelAuth(auth), a =>
+        {
+            a.UseZitadel();
+            a.MapGet("/orders", () => { ran = true; return "ran"; }).RequireZitadel(auth.Guards.Reject());
+        });
+        await using var _ = app;
+        var request = new HttpRequestMessage(HttpMethod.Get, "/orders");
+        request.Headers.TryAddWithoutValidation("cookie", string.Join("; ", saved.Select(c => c.Split(';')[0])));
+        request.Headers.TryAddWithoutValidation("authorization", "Bearer nonsense");
+        using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.False(ran);
+    }
+
+    [Fact]
+    public async Task DoesNotExposeTheFirstSessionToAnotherInstanceBehindAllGuards()
+    {
+        var issuer = new ZitadelFakeIssuer();
+        var first = new ZitadelAuth(issuer.Config(), issuer.Options());
+        var second = new ZitadelAuth(issuer.Config() with { Secrets = [ZitadelSecret.From(new string('z', 32))] }, issuer.Options());
+        var saved = await first.Sessions.SaveAsync(ZitadelFakes.User(issuer.Clock), TestContext.Current.CancellationToken);
+        var (app, client) = await StartAsync(b => b.Services.AddZitadelAuth(second), a =>
+        {
+            var branch = ((IApplicationBuilder)a).New();
+            branch.UseZitadel();
+            branch.Run(c => c.Response.WriteAsync(c.GetZitadelPrincipal()?.Id.Value ?? "none"));
+            var inner = branch.Build();
+            a.MapGet("/orders", async (HttpContext c) =>
+            {
+                await inner(c);
+                return Results.Empty;
+            }).RequireZitadel(new ZitadelAllGuards(second.Guards.SignedOut("/home"), first.Guards.Login()));
+        });
+        await using var _ = app;
+        var request = new HttpRequestMessage(HttpMethod.Get, "/orders");
+        request.Headers.TryAddWithoutValidation("cookie", string.Join("; ", saved.Select(c => c.Split(';')[0])));
+        using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+        Assert.Equal("none", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+    }
 
     private static async Task OneCallerAsync(Func<ZitadelAuth, ZitadelAuth, HttpClient, Func<string, HttpRequestMessage>, Task> check)
     {

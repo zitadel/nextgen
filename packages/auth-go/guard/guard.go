@@ -221,7 +221,9 @@ func sameCaller(one, other dialect.ZitadelPrincipal) bool {
 func chained(r *http.Request, result ZitadelGuardResult) ZitadelGuardResult {
 	approval, _ := requestctx.Approved(r.Context(), r)
 	earlier, approved := approval.Principal.(dialect.ZitadelPrincipal)
-	if p, ok := result.Principal(); ok && approved && !sameCaller(earlier, p) {
+	p, ok := result.Principal()
+	user := requestctx.SessionUser(r.Context(), r)
+	if ok && ((approved && !sameCaller(earlier, p)) || (!approved && user != "" && user != string(p.ID()))) {
 		return otherCaller(result)
 	}
 	return result

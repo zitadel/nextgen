@@ -93,6 +93,16 @@ final class ZitadelSessionGuardTest extends TestCase
     }
 
     /** A request that carries the session cookie of `ada`. */
+    public function testABadTokenIsNotReplacedByTheCookie(): void
+    {
+        $request = $this->signedIn();
+        $request->headers->set('Authorization', 'Bearer nonsense');
+        $guard = $this->guardFor($request);
+
+        self::assertTrue($guard->guest());
+        self::assertNull($guard->id());
+    }
+
     private function signedIn(): Request
     {
         $this->actingAsZitadel('ada');

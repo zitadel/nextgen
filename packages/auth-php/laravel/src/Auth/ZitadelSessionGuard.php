@@ -9,6 +9,7 @@ use Illuminate\Contracts\Auth\Guard;
 use Illuminate\Http\Request;
 use Zitadel\Auth\Dialect\ZitadelPrincipal;
 use Zitadel\Auth\Failure\ZitadelTemporaryException;
+use Zitadel\Auth\Internal\Binding;
 use Zitadel\Auth\Internal\CrossSite;
 use Zitadel\Auth\Laravel\ZitadelRequestAdapter;
 use Zitadel\Auth\Session\ZitadelUserSession;
@@ -120,8 +121,9 @@ final class ZitadelSessionGuard implements Guard
             return $principal;
         }
         $session = $this->request->attributes->get(ZitadelUserSession::class);
-        if (!$this->request->attributes->has(ZitadelUserSession::class) && ($this->auth->config->redirectUrl !== null || $this->auth->hosted)) {
-            $session = $this->auth->sessions->load($this->adapter->toPsr($this->request));
+        $psr = $this->adapter->toPsr($this->request);
+        if (!$this->request->attributes->has(ZitadelUserSession::class) && !Binding::carriesToken($psr) && ($this->auth->config->redirectUrl !== null || $this->auth->hosted)) {
+            $session = $this->auth->sessions->load($psr);
         }
 
         if (!$session instanceof ZitadelUserSession) {

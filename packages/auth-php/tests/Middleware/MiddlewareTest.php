@@ -12,13 +12,19 @@ use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Zitadel\Auth\Config\ZitadelAuthConfig;
 use Zitadel\Auth\Config\ZitadelLifetime;
+use Zitadel\Auth\Credential\ZitadelAccessToken;
 use Zitadel\Auth\Credential\ZitadelSecret;
+use Zitadel\Auth\Dialect\ZitadelExpectation;
 use Zitadel\Auth\Dialect\ZitadelPrincipal;
+use Zitadel\Auth\Dialect\ZitadelPrincipalKind;
+use Zitadel\Auth\Dialect\ZitadelTokenVerifierInterface;
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
 use Zitadel\Auth\Guard\ZitadelAllGuards;
 use Zitadel\Auth\Guard\ZitadelGuardInterface;
 use Zitadel\Auth\Identifier\ZitadelClientId;
 use Zitadel\Auth\Identifier\ZitadelResourceUrl;
+use Zitadel\Auth\Identifier\ZitadelUserId;
+use Zitadel\Auth\Jose\ZitadelClaims;
 use Zitadel\Auth\Logout\ZitadelLogoutReceiverInterface;
 use Zitadel\Auth\Middleware\ZitadelRouteHandler;
 use Zitadel\Auth\Session\ZitadelUserSession;
@@ -120,12 +126,64 @@ final class MiddlewareTest extends AuthTestCase
         self::assertSame(403, $auth->guards->middleware($this->api($auth))->process($request, $second)->getStatusCode());
     }
 
-    public function testRefusesASessionOfAnotherUserBehindAResourceGuard(): void
+    public function testHandsTheTokenCallerToTheHandlerBehindASessionWithoutAPrincipal(): void
+    {
+        [$auth, , $request] = $this->twoInstances();
+        $this->clock->advance(400);
+        $this->issuer->answer('/token', ['error' => 'invalid_grant'], 500);
+        $now = $this->clock->now()->getTimestamp();
+        $token = $this->issuer->sign(['aud' => 'https://orders.example.com', 'sub' => 'bob', 'auth_time' => $now], $now);
+        $resource = self::chain($auth->guards->middleware($this->api($auth)), self::echoing());
+
+        $response = $auth->sessionMiddleware()->process($request->withHeader('Authorization', 'Bearer ' . $token), $resource);
+
+        self::assertSame('bob', (string) $response->getBody());
+    }
+
+    public function testHandsTheTokenCallerToTheHandlerBehindAResourceGuard(): void
     {
         [$auth, , $request] = $this->twoInstances();
         $session = self::chain($auth->sessionMiddleware(), self::echoing());
 
-        self::assertSame(403, $auth->guards->middleware($this->api($auth))->process($request, $session)->getStatusCode());
+        $response = $auth->guards->middleware($this->api($auth))->process($request, $session);
+
+        self::assertSame('bob', (string) $response->getBody());
+    }
+
+    public function testABadTokenIsRefusedWithAGoodCookie(): void
+    {
+        $auth = $this->auth();
+        $cookies = $this->logIn($auth)->cookies;
+        $request = $this->request($cookies)->withHeader('Authorization', 'Bearer nonsense');
+        $session = self::chain($auth->sessionMiddleware(), self::echoing());
+
+        $response = $auth->guards->middleware($auth->guards->login())->process($request, $session);
+
+        self::assertSame(302, $response->getStatusCode());
+        self::assertSame('', (string) $response->getBody());
+    }
+
+    public function testALoginGuardDoesNotUseTheCookieBehindAToken(): void
+    {
+        [$auth, , $request] = $this->twoInstances();
+
+        $response = $auth->guards->middleware($auth->guards->login())->process($request, self::echoing());
+
+        self::assertSame(302, $response->getStatusCode());
+        self::assertSame('', (string) $response->getBody());
+    }
+
+    public function testRefusesTwoInstancesThatFindDifferentCallers(): void
+    {
+        $outer = $this->verifying('ada');
+        $inner = $this->verifying('bob');
+        $request = $this->request()->withHeader('Authorization', 'Bearer opaque');
+        $handler = self::chain(
+            $outer->guards->middleware($this->api($outer)),
+            self::chain($inner->guards->middleware($this->api($inner)), self::echoing()),
+        );
+
+        self::assertSame(403, $handler->handle($request)->getStatusCode());
     }
 
     public function testDoesNotExposeTheFirstSessionToAnotherInstanceBehindAllGuards(): void
@@ -139,13 +197,39 @@ final class MiddlewareTest extends AuthTestCase
         self::assertSame('', (string) $response->getBody());
     }
 
-    public function testRefusesATokenOfAnotherUserBehindTheSessionMiddlewareOfAnotherInstance(): void
+    public function testDoesNotTakeTheCookieOfAnotherInstanceBehindAToken(): void
     {
         [$auth, $other, $request] = $this->twoInstances();
         $resource = self::chain($other->guards->middleware($this->api($other)), self::echoing());
         $session = self::chain($other->sessionMiddleware(), $resource);
 
-        self::assertSame(403, $auth->guards->middleware($auth->guards->login())->process($request, $session)->getStatusCode());
+        $response = $auth->guards->middleware($auth->guards->login())->process($request, $session);
+
+        self::assertSame(302, $response->getStatusCode());
+    }
+
+    private function verifying(string $user): ZitadelAuth
+    {
+        $principal = new ZitadelPrincipal(ZitadelPrincipalKind::User, new ZitadelUserId($user), new ZitadelClaims([]));
+        $verifier = new readonly class ($principal) implements ZitadelTokenVerifierInterface {
+            public function __construct(private ZitadelPrincipal $principal) {}
+
+            #[\Override]
+            public function verify(ZitadelAccessToken $token, ZitadelExpectation $want): ZitadelPrincipal
+            {
+                return $this->principal;
+            }
+        };
+        $config = new ZitadelAuthConfig(
+            $this->issuer->issuer,
+            new ZitadelClientId(self::CLIENT),
+            new ZitadelSecret('client-secret'),
+            'https://app.example.com/auth/callback',
+            [new ZitadelSecret(str_repeat('o', 32))],
+            new ZitadelLifetime(new \DateInterval('PT1H'), new \DateInterval('PT8H')),
+        );
+
+        return new ZitadelAuth($config, $this->http(), $this->cache, new ZitadelAuthOptions(clock: $this->clock, tokenVerifier: $verifier));
     }
 
     private function api(ZitadelAuth $auth): ZitadelGuardInterface

@@ -88,6 +88,8 @@ function startLogin(ZitadelAuth $auth, ResponseFactoryInterface $responses): Res
 
 A guard decides about a request, and `guards->middleware` turns it into PSR-15 middleware. See [docs/guards.md](docs/guards.md).
 
+A request with a `Bearer` or `DPoP` token is decided by the token alone: the session cookie is not read, and a bad token is refused. Without such a header the cookie works as before.
+
 ```php
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;

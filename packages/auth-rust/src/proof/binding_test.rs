@@ -25,6 +25,20 @@ fn a_token_and_its_scheme() {
 }
 
 #[test]
+fn a_scheme_of_bearer_or_dpop_carries_a_token() {
+    for (value, want) in [
+        ("Bearer a", true),
+        ("dpop a", true),
+        ("DPoP", true),
+        ("Bearer a b", true),
+        ("Basic a", false),
+        ("Bearers a", false),
+    ] {
+        assert_eq!(carries_token(&parts(value, "/")), want, "{value}");
+    }
+}
+
+#[test]
 fn public_does_not_change_the_request() {
     let request = parts("Bearer a", "/a%2Fb?c=1");
     let got = public(&request, "https://api.example.com/base");

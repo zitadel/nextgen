@@ -444,6 +444,23 @@ mod built_in_guards {
     }
 
     #[tokio::test]
+    async fn login_does_not_use_the_cookie_next_to_a_token() {
+        let mut app = App::new(false);
+        app.log_in().await;
+        assert_eq!(
+            status(&login_guard(&app).decide(browser(&app, Method::POST)).await),
+            200
+        );
+        let mut posted = browser(&app, Method::POST);
+        posted.parts.headers.insert(
+            http::header::AUTHORIZATION,
+            "Bearer nonsense".parse().unwrap(),
+        );
+        let result = login_guard(&app).decide(posted).await;
+        assert_eq!(status(&result), 401);
+    }
+
+    #[tokio::test]
     async fn login_without_session() {
         let mut posted = request(None);
         posted.parts.method = Method::POST;
@@ -1169,6 +1186,14 @@ mod a_chain_checks_the_caller_it_returns {
     }
 
     #[tokio::test]
+    async fn refuses_two_instances_that_find_different_callers() {
+        let (first, second) = (App::new(false), App::new(false));
+        let other = second.auth.resource(API.parse().unwrap());
+        let other = other.verifier(Claimed(json!({"sub": "alice", "sid": "a"})));
+        chain([api(&first, json!({})), other.into_shared()], ada(), 403).await;
+    }
+
+    #[tokio::test]
     async fn refuses_step_up_on_the_token_caller_next_to_a_stronger_session() {
         let app = App::new(false);
         chain([api(&app, json!({})), step_up(&app)], ada().mfa(), 401).await;
@@ -1193,7 +1218,7 @@ mod a_chain_checks_the_caller_it_returns {
     async fn refuses_a_resource_guard_that_finds_another_caller_than_the_session() {
         let app = App::new(false);
         let guards = [login_guard(&app), api(&app, json!({}))];
-        chain(guards, ada(), 403).await;
+        chain(guards, ada(), 302).await;
     }
 
     #[tokio::test]
@@ -1202,7 +1227,7 @@ mod a_chain_checks_the_caller_it_returns {
         let other = App::new(false);
         let roles = json!({"urn:zitadel:iam:org:project:roles": {"admin": {"acme": "acme"}},
             "urn:zitadel:iam:user:resourceowner:id": "acme"});
-        chain([api(&app, roles), admin(&other)], ada(), 403).await;
+        chain([api(&app, roles), admin(&other)], ada(), 302).await;
     }
 
     #[tokio::test]
@@ -1219,6 +1244,6 @@ mod a_chain_checks_the_caller_it_returns {
 
         let response = outer.call(request).await.unwrap();
 
-        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+        assert_eq!(response.status(), StatusCode::FOUND);
     }
 }

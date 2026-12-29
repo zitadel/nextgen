@@ -361,7 +361,7 @@ func TestTwoInstancesDoNotShareACaller(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if w := serve(mixed, withBearer(get())); w.Code == http.StatusOK {
+	if w := serve(mixed, withBearer(get())); w.Code == 299 {
 		t.Error("the second instance reused the caller of the first", w.Code)
 	}
 	firstRole, err := guard.NewRole(firstReject, "admin")
@@ -372,7 +372,7 @@ func TestTwoInstancesDoNotShareACaller(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if w := serve(same, withBearer(get())); w.Code != http.StatusOK {
+	if w := serve(same, withBearer(get())); w.Code != 299 {
 		t.Error(w.Code)
 	}
 }

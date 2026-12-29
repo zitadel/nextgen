@@ -8,9 +8,13 @@ import com.zitadel.auth.config.ZitadelAuthConfig;
 import com.zitadel.auth.credential.ZitadelAccessToken;
 import com.zitadel.auth.credential.ZitadelRefreshToken;
 import com.zitadel.auth.failure.ZitadelAuthException;
+import com.zitadel.auth.guard.ZitadelGuard;
+import com.zitadel.auth.guard.ZitadelGuardContext;
+import com.zitadel.auth.guard.ZitadelProceed;
 import com.zitadel.auth.guard.ZitadelRedirect;
 import com.zitadel.auth.guard.ZitadelRefuse;
 import com.zitadel.auth.grant.ZitadelTokenSet;
+import com.zitadel.auth.identifier.ZitadelResourceUrl;
 import com.zitadel.auth.internal.Params;
 import com.zitadel.auth.logout.ZitadelLogoutReceiver;
 import com.zitadel.auth.port.ZitadelHttpRequest;
@@ -154,6 +158,44 @@ class ZitadelSessionMiddlewareTest {
             var opened = auth.middleware().open(ZitadelHttpRequest.get(APP + "/").withHeader("cookie", cookie));
             assertNull(opened.principal());
             assertNotNull(opened.session());
+        }
+
+        @Test
+        void handsTheTokenCallerToTheHandlerBehindAResourceGuard() {
+            var request = besideATokenOfBob(cookie());
+            var context = new ZitadelGuardContext();
+            var guard = resource();
+            context.approve(guard, guard.decide(request, context));
+
+            var opened = auth.middleware().open(request, context);
+
+            assertNull(opened.response());
+            assertNull(opened.session());
+            assertTrue(context.approved());
+        }
+
+        @Test
+        void handsTheTokenCallerToTheHandlerOverASessionWithoutAPrincipal() {
+            issuer.answer("/token", 400, "{\"error\":\"invalid_grant\"}");
+            var user = ZitadelFakeUser.session(clock).tokens(new ZitadelTokenSet(
+                    ZitadelAccessToken.of("fake-access-token"), clock.now().minusSeconds(61),
+                    ZitadelRefreshToken.of("r"), null, List.of())).build();
+            var request = besideATokenOfBob(String.join("; ", auth.sessions().save(user).stream()
+                    .map(one -> one.split(";", 2)[0]).toList()));
+            var opened = auth.middleware().open(request);
+
+            var result = resource().decide(request, opened.context());
+
+            assertEquals("bob", ((ZitadelProceed) result).principal().id().value());
+        }
+
+        private ZitadelGuard resource() {
+            return auth.resource(ZitadelResourceUrl.of(APP)).guard();
+        }
+
+        private ZitadelHttpRequest besideATokenOfBob(String cookie) {
+            return ZitadelHttpRequest.get(APP + "/").withHeader("cookie", cookie)
+                    .withHeader("authorization", "Bearer " + issuer.token(ZitadelFakeUser.named("bob"), APP));
         }
 
         @Test

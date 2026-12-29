@@ -13,6 +13,8 @@ A guard decides about one request: it proceeds, redirects or refuses. `ZitadelGu
 
 `$auth->guards` needs web login. For an API without it, see [API protection](api-protection.md).
 
+A request with a `Bearer` or `DPoP` token is decided by the token alone: the session cookie is not read, and a bad token is refused. Without such a header the cookie works as before.
+
 ```php
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -42,7 +44,7 @@ A guard refuses a `POST`, `PUT`, `PATCH` or `DELETE` with a session when a brows
 
 A guard that needs a principal runs after `login()` or `reject()`. `can()` needs the `decider` option. Without it, `$auth->guards->can()` throws `ZitadelConfigInvalidException`.
 
-Guards that run after each other approve one caller. Every role, step-up and actor check runs on the caller that the chain returns. A request with a token of one caller and a session of another is refused, inside `ZitadelAllGuards` and across stacked guards and middleware. The session middleware is held to the same rule: it refuses a session of another caller than an earlier step approved.
+Guards that run after each other approve one caller. Every role, step-up and actor check runs on the caller that the chain returns. Two guards that find different callers refuse the request, inside `ZitadelAllGuards` and across stacked guards and middleware. The session middleware refuses a session of another caller than an earlier step approved; a request with a token does not read its session at all.
 
 A guard refuses an option that it would not use with `ZitadelConfigInvalidException`, and `field` names the option: `signIn` of `login()` outside the hosted mode, a `team` on a scope check, `address` or `proofs` of `reject()` without the other or without an expectation, and `expectation`, `proofs` or service `callers` without a token verifier.
 

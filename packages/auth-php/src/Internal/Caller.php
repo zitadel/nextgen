@@ -17,6 +17,9 @@ final class Caller
     /** The request attribute with the first caller of the request. Nothing removes it. */
     public const string FIRST = self::class;
 
+    /** The request attribute with the user of the first session that named no caller. */
+    public const string USER = self::class . '.user';
+
     /** @var \WeakMap<ZitadelPrincipal, \WeakReference<object>>|null */
     private static ?\WeakMap $owners = null;
 

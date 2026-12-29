@@ -183,7 +183,9 @@ public struct ZitadelUrlQuestions: Sendable {
         let services = auth.services
         let left: @Sendable () -> Int = { Int((expires - services.clock.now().timeIntervalSince1970).rounded(.up)) }
         guard left() > 0 else { throw invalid }
-        guard let session = try await auth.sessions.load(request) else { throw ZitadelAuthError(.loginRequired) }
+        guard !carriesToken(request), let session = try await auth.sessions.load(request) else {
+            throw ZitadelAuthError(.loginRequired)
+        }
         guard session.userId.value == user else { throw ZitadelAuthError(.permissionMissing) }
         return ZitadelUrlAnswer {
             guard left() > 0 else { throw invalid }

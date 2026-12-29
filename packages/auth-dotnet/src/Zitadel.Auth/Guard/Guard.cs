@@ -60,13 +60,32 @@ internal static class Guarding
     {
         public readonly Dictionary<ZitadelSessions, ZitadelOpenedSession> Opened = [];
         public readonly Dictionary<ZitadelSessions, ZitadelAuthException> Undecided = [];
+        public ZitadelPrincipal? Caller;
+        public ZitadelUserId? User;
     }
 
     private static readonly ConditionalWeakTable<HttpRequestMessage, State> States = new();
 
+    /// <summary>
+    /// Whether a request names a token scheme (Bearer or DPoP) in any Authorization value, also when the token is
+    /// empty or malformed. Such a request is decided by its token alone, and its session cookie is not read.
+    /// </summary>
+    internal static bool CarriesToken(HttpRequestMessage request)
+    {
+        var values = new List<string>();
+        if (request.Headers.NonValidated.TryGetValues("authorization", out var header)) values.AddRange(header);
+        if (request.Content?.Headers.NonValidated.TryGetValues("authorization", out var content) == true) values.AddRange(content);
+        return values.Any(value =>
+        {
+            var scheme = value.Trim().Split((char[]?)null)[0];
+            return scheme.Equals("bearer", StringComparison.OrdinalIgnoreCase) || scheme.Equals("dpop", StringComparison.OrdinalIgnoreCase);
+        });
+    }
+
     /// <summary>Opens the session of a request once for each instance, however many guards ask.</summary>
     public static async Task<ZitadelOpenedSession> OpenAsync(ZitadelSessions sessions, HttpRequestMessage request, CancellationToken cancellationToken)
     {
+        if (CarriesToken(request)) return ZitadelOpenedSession.None;
         var state = States.GetOrCreateValue(request);
         if (!state.Opened.TryGetValue(sessions, out var found))
         {
@@ -84,6 +103,28 @@ internal static class Guarding
         }
         return found;
     }
+
+    /// <summary>
+    /// Keeps the first caller of a request, and is false for another one. A session without a principal names its
+    /// caller by the user.
+    /// </summary>
+    public static bool Claim(HttpRequestMessage request, ZitadelPrincipal? principal, ZitadelUserSession? session = null)
+    {
+        if ((principal?.Id ?? session?.UserId) is not { } user) return true;
+        var state = States.GetOrCreateValue(request);
+        if (state.Caller is { } caller)
+            return principal is null ? caller.Id == user : GuardChain.OnCaller(caller, new ZitadelProceed(principal)) is ZitadelProceed;
+        if (state.User is { } named && named != user) return false;
+        if (principal is not null) state.Caller = principal;
+        else state.User = user;
+        return true;
+    }
+
+    /// <summary>The result of a guard, refused when the request already has another caller.</summary>
+    public static ZitadelGuardResult Claimed(HttpRequestMessage request, ZitadelGuardResult result) =>
+        result is ZitadelProceed proceed && !Claim(request, proceed.Principal, proceed.Session)
+            ? ZitadelRefuse.Of(403, ZitadelErrorCode.PermissionMissing)
+            : result;
 
     public static IReadOnlyList<string> SessionCookies(HttpRequestMessage request) =>
         Secured(request, States.TryGetValue(request, out var state) ? [.. state.Opened.Values.SelectMany(found => found.Cookies)] : []);

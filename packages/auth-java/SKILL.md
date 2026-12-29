@@ -32,6 +32,8 @@ The session filter serves `/auth/login`, `/auth/callback` and `/auth/logout`. `/
 
 A guard decides about each request.
 
+A request with a `Bearer` or `DPoP` token is decided by the token alone: the session cookie is not read, and a bad token is refused. Without such a header the cookie works as before.
+
 ```java
 Filter admin = new ZitadelGuardFilter(auth.guards().role(ZitadelRole.of("admin")));
 ZitadelGuard read = auth.guards().scope(ZitadelScope.of("orders:read"));

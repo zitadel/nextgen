@@ -897,6 +897,30 @@ def test_AProofNeedsOneTokenOfTheDPoPScheme_reads_the_token_of(
     assert dpop.read_token(Request("https://a.example/", "GET", headers)) == want
 
 
+@pytest.mark.parametrize(
+    ("authorization", "want"),
+    [
+        ("Bearer", True),
+        ("bearer tok", True),
+        ("DPoP ", True),
+        ("DPoP a, b", True),
+        ("Basic a", False),
+        ("Basicbearer a", False),
+        ("", False),
+    ],
+)
+def test_ACarriedTokenIsTheSchemeAlone_is_detected_in_any_header(
+    authorization: str, want: bool
+) -> None:
+    request = Request("https://a.example/", "GET", Headers({"authorization": authorization}))
+    assert dpop.carries_token(request) is want
+
+
+def test_ACarriedTokenIsTheSchemeAlone_is_found_in_a_second_header() -> None:
+    headers = Headers([("authorization", "Basic a"), ("authorization", "DPoP tok")])
+    assert dpop.carries_token(Request("https://a.example/", "GET", headers))
+
+
 def test_AProofNeedsOneTokenOfTheDPoPScheme_gives_a_checker_the_public_address() -> None:
     request = Request("http://10.0.0.1:8080/a%2Fb?c=1", "POST", Headers(), b"x")
     seen = dpop.public_request(request, "https://api.example.com/base")

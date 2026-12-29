@@ -1,6 +1,7 @@
 package middleware_test
 
 import (
+	"context"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -14,10 +15,12 @@ import (
 	"go.zitadel.com/auth/credential"
 	"go.zitadel.com/auth/dialect"
 	"go.zitadel.com/auth/guard"
+	"go.zitadel.com/auth/identifier"
 	"go.zitadel.com/auth/internal/requestctx"
 	"go.zitadel.com/auth/internal/routes"
 	"go.zitadel.com/auth/logout"
 	"go.zitadel.com/auth/middleware"
+	"go.zitadel.com/auth/resource"
 	"go.zitadel.com/auth/session"
 	"go.zitadel.com/auth/testkit"
 )
@@ -68,6 +71,44 @@ func TestSessionMiddleware(t *testing.T) {
 
 // behindTheMiddleware serves a request with bob's token and ada's session cookie
 // through the guard of one instance and then the middleware of another or the same.
+func TestASessionWithoutAPrincipalNamesTheCaller(t *testing.T) {
+	t.Parallel()
+	t.Run("hands the handler the token caller instead of a session without a principal", func(t *testing.T) {
+		t.Parallel()
+		issuer := testkit.NewFakeIssuer(t, testkit.NewFixedClock(time.Now()))
+		a, err := auth.New(issuer.Config(), auth.WithHTTPClient(&http.Client{Transport: failingRefresh{}}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		api, err := a.Resource("https://app.example.com")
+		if err != nil {
+			t.Fatal(err)
+		}
+		m, err := a.SessionMiddleware()
+		if err != nil {
+			t.Fatal(err)
+		}
+		s := testkit.NewFakeUser("ada").Session()
+		s.Tokens.ExpiresAt = time.Now().Add(-61 * time.Second)
+		s.Tokens.RefreshToken, _ = credential.NewRefreshToken("r")
+		cookies, err := a.Sessions().Save(t.Context(), s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		h := m.Handler(guard.Middleware(api.Guard())(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})))
+		r := httptest.NewRequest(http.MethodGet, "/", nil)
+		for _, c := range cookies {
+			r.AddCookie(c)
+		}
+		r.Header.Set("Authorization", "Bearer "+issuer.Token(testkit.NewFakeUser("bob"), "https://app.example.com"))
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if w.Code != http.StatusOK {
+			t.Error(w.Code)
+		}
+	})
+}
+
 func behindTheMiddleware(t *testing.T, same bool) string {
 	t.Helper()
 	issuer := testkit.NewFakeIssuer(t, testkit.NewFixedClock(time.Now()))
@@ -113,9 +154,9 @@ func behindTheMiddleware(t *testing.T, same bool) string {
 
 func TestAGuardedCallerStays(t *testing.T) {
 	t.Parallel()
-	t.Run("refuses a session of another user behind a resource guard", func(t *testing.T) {
+	t.Run("hands the handler the token caller next to a session of another user", func(t *testing.T) {
 		t.Parallel()
-		if body := behindTheMiddleware(t, true); body != "" {
+		if body := behindTheMiddleware(t, true); body != "bob" {
 			t.Error(body)
 		}
 	})
@@ -316,10 +357,6 @@ func TestARequestHasOneCaller(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	firstAPI, err := first.Resource("https://app.example.com")
-	if err != nil {
-		t.Fatal(err)
-	}
 	secondAPI, err := second.Resource("https://app.example.com")
 	if err != nil {
 		t.Fatal(err)
@@ -333,6 +370,7 @@ func TestARequestHasOneCaller(t *testing.T) {
 		t.Fatal(err)
 	}
 	login := first.Guards().Login()
+	cookieOnly := guard.NewLogin(guard.ZitadelGuardParts{Sessions: first.Sessions(), Dialect: first.Dialect()})
 	signedOut, err := second.Guards().SignedOut("/home")
 	if err != nil {
 		t.Fatal(err)
@@ -359,33 +397,82 @@ func TestARequestHasOneCaller(t *testing.T) {
 		h.ServeHTTP(w, r)
 		return w
 	}
-	t.Run("refuses a session of another user behind the guards of two instances", func(t *testing.T) {
+	t.Run("refuses two instances that find different callers", func(t *testing.T) {
 		t.Parallel()
-		h := guard.Middleware(secondAPI.Guard())(guard.Middleware(firstAPI.Guard())(firstSession.Handler(who)))
+		h := guard.Middleware(verifying(t, issuer, "ada").Guard())(
+			guard.Middleware(verifying(t, issuer, "bob").Guard())(who))
 		if code := serve(h, true).Code; code != http.StatusForbidden {
 			t.Error(code)
 		}
 	})
-	t.Run("refuses a session of another user behind a resource guard", func(t *testing.T) {
+	t.Run("refuses a bad token next to a good session", func(t *testing.T) {
 		t.Parallel()
-		public := middleware.NewSessionMiddleware(first.Sessions(), first.Dialect())
-		h := guard.Middleware(firstAPI.Guard())(public.Handler(who))
-		if code := serve(h, true).Code; code != http.StatusForbidden {
+		h := firstSession.Handler(guard.Middleware(cookieOnly)(who))
+		r := testkit.NewFakeUser("ada").Request(http.MethodGet, "/")
+		r.Header.Set("Authorization", "Bearer nonsense")
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if w.Code != http.StatusUnauthorized || w.Body.String() != "" {
+			t.Error(w.Code, w.Body.String())
+		}
+	})
+	t.Run("does not use the session for a login guard next to a token", func(t *testing.T) {
+		t.Parallel()
+		h := guard.Middleware(cookieOnly)(who)
+		if code := serve(h, false).Code; code != http.StatusOK {
+			t.Error(code)
+		}
+		if code := serve(h, true).Code; code != http.StatusUnauthorized {
 			t.Error(code)
 		}
 	})
 	t.Run("does not expose the first session to another instance behind all guards", func(t *testing.T) {
 		t.Parallel()
 		h := guard.Middleware(all)(secondSession.Handler(who))
-		if body := serve(h, false).Body.String(); body != "none" {
+		cookies, err := first.Sessions().Save(t.Context(), testkit.NewFakeUser("ada").Session())
+		if err != nil {
+			t.Fatal(err)
+		}
+		r := httptest.NewRequest(http.MethodGet, "/", nil)
+		for _, c := range cookies {
+			r.AddCookie(c)
+		}
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if body := w.Body.String(); body != "none" {
 			t.Error(body)
 		}
 	})
-	t.Run("refuses a token of another user behind the session middleware of another instance", func(t *testing.T) {
+	t.Run("does not take the session of a login guard behind the middleware of another instance", func(t *testing.T) {
 		t.Parallel()
-		h := guard.Middleware(login)(secondSession.Handler(guard.Middleware(secondAPI.Guard())(who)))
-		if code := serve(h, true).Code; code != http.StatusForbidden {
+		h := guard.Middleware(cookieOnly)(secondSession.Handler(guard.Middleware(secondAPI.Guard())(who)))
+		if code := serve(h, true).Code; code != http.StatusUnauthorized {
 			t.Error(code)
 		}
 	})
+}
+
+// verifying is an API of an instance that takes every token for one user.
+func verifying(t *testing.T, issuer *testkit.ZitadelFakeIssuer, user string) *resource.ZitadelProtectedResource {
+	t.Helper()
+	caller, err := testkit.NewFakeUser(identifier.ZitadelUserID(user)).Session().Principal(dialect.NewV4())
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err := auth.New(issuer.Config(), auth.WithTokenVerifier(accepting{caller}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	api, err := a.Resource("https://app.example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return api
+}
+
+// accepting is a token verifier that takes every token for one caller.
+type accepting struct{ p dialect.ZitadelPrincipal }
+
+func (a accepting) Verify(context.Context, credential.ZitadelAccessToken, dialect.ZitadelExpectation) (dialect.ZitadelPrincipal, error) {
+	return a.p, nil
 }

@@ -88,6 +88,8 @@ A command-line tool uses `ZitadelLoopbackLogin::new(auth.login()).login(open).aw
 | `auth.guards().actor(allow)` | who can act for a user |
 | `ZitadelAllGuards::new(..)` | all of several guards |
 
+A request with a `Bearer` or `DPoP` token is decided by the token alone: the session cookie is not read, and a bad token is refused. Without such a header the cookie works as before.
+
 ```rust,no_run
 use axum::Router;
 use axum::routing::post;

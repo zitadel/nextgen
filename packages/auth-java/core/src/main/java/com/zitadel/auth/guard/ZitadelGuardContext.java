@@ -75,7 +75,7 @@ public final class ZitadelGuardContext {
 
     /** Whether a guard or a session approved a caller of this request. */
     public boolean approved() {
-        return approved != null;
+        return approved != null || user != null;
     }
 
     /** Whether a guard of the same instance as {@code guard} approved the caller. */
@@ -93,7 +93,7 @@ public final class ZitadelGuardContext {
         recording = true;
         try {
             return telemetry.observe(ZitadelAttributes.SPAN_GUARD_DECIDE, new LinkedHashMap<>(), attributes -> {
-                ZitadelGuardResult result = decision.get();
+                ZitadelGuardResult result = ofOneCaller(decision.get());
                 attributes.put(ZitadelAttributes.GUARD_NAME, guard.name());
                 attributes.put(ZitadelAttributes.GUARD_RESULT, result.kind());
                 if (result instanceof ZitadelRefuse refuse) {
@@ -104,6 +104,23 @@ public final class ZitadelGuardContext {
         } finally {
             recording = false;
         }
+    }
+
+    /**
+     * The result of a guard, refused with 403 when the request already has another caller. It keeps the first one.
+     */
+    public ZitadelGuardResult ofOneCaller(ZitadelGuardResult result) {
+        ZitadelGuardResult found = ZitadelChained.onCaller(approved, result);
+        if (!(found instanceof ZitadelProceed proceed) || proceed.principal() == null) {
+            return found;
+        }
+        if (user != null && !proceed.principal().id().equals(user)) {
+            return ZitadelRefuse.of(403, ZitadelErrorCode.PERMISSION_MISSING);
+        }
+        if (approved == null) {
+            approved = proceed.principal();
+        }
+        return found;
     }
 
     public ZitadelPrincipal principal() {

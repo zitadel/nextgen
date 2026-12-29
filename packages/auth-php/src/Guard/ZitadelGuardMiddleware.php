@@ -10,6 +10,7 @@ use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Zitadel\Auth\Dialect\ZitadelPrincipal;
 use Zitadel\Auth\Failure\ZitadelErrorCode;
+use Zitadel\Auth\Identifier\ZitadelUserId;
 use Zitadel\Auth\Internal\AfterLogin;
 use Zitadel\Auth\Internal\Caller;
 use Zitadel\Auth\Internal\SecureCookies;
@@ -36,10 +37,12 @@ final readonly class ZitadelGuardMiddleware implements MiddlewareInterface
         $decided = $this->decide($request);
         // Middleware that runs after each other is one chain, so it approves one caller.
         $earlier = $request->getAttribute(Caller::FIRST);
+        $user = $request->getAttribute(Caller::USER);
         if (
             $decided instanceof ZitadelProceed && $decided->principal !== null
-            && $earlier instanceof ZitadelPrincipal
-            && !Caller::same($earlier, $decided->principal)
+            && ($earlier instanceof ZitadelPrincipal
+                ? !Caller::same($earlier, $decided->principal)
+                : $user instanceof ZitadelUserId && $user->value !== $decided->principal->id->value)
         ) {
             $decided = new ZitadelRefuse(403, ZitadelErrorCode::PermissionMissing, headers: $decided->headers, cookies: $decided->cookies);
         }

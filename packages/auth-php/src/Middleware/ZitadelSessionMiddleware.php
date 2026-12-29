@@ -15,6 +15,7 @@ use Zitadel\Auth\Failure\ZitadelTemporaryException;
 use Zitadel\Auth\Failure\ZitadelTokenInvalidException;
 use Zitadel\Auth\Failure\ZitadelTryAgainException;
 use Zitadel\Auth\Guard\ZitadelRefuse;
+use Zitadel\Auth\Identifier\ZitadelUserId;
 use Zitadel\Auth\Internal\Caller;
 use Zitadel\Auth\Port\ZitadelHttp;
 use Zitadel\Auth\Proxy\ZitadelHostedProxy;
@@ -42,6 +43,8 @@ final readonly class ZitadelSessionMiddleware implements MiddlewareInterface
         // A caller that a guard passed stays, so the handler gets the one that was checked.
         $first = $request->getAttribute(Caller::FIRST);
         $first = $first instanceof ZitadelPrincipal ? $first : null;
+        $user = $request->getAttribute(Caller::USER);
+        $user = $user instanceof ZitadelUserId ? $user : null;
         $approved = $first !== null && !Caller::elsewhere($first, $this->sessions) ? $first : null;
         $request = $request
             ->withoutAttribute(ZitadelUserSession::class)
@@ -79,8 +82,9 @@ final readonly class ZitadelSessionMiddleware implements MiddlewareInterface
         } catch (ZitadelTokenInvalidException) {
             // A guard refuses a session without a readable caller.
         }
-        if ($first !== null && $session !== null
-            && ($principal !== null ? !Caller::same($first, $principal) : $first->id->value !== $session->userId->value)
+        if ($session !== null && ($first !== null
+            ? ($principal !== null ? !Caller::same($first, $principal) : $first->id->value !== $session->userId->value)
+            : $user !== null && $user->value !== $session->userId->value)
         ) {
             $refused = new ZitadelRefuse(403, ZitadelErrorCode::PermissionMissing);
 
@@ -93,6 +97,8 @@ final readonly class ZitadelSessionMiddleware implements MiddlewareInterface
         if ($principal !== null) {
             $request = $request->withAttribute(ZitadelPrincipal::class, $principal)
                 ->withAttribute(Caller::FIRST, $first ?? $principal);
+        } elseif ($session !== null && $first === null) {
+            $request = $request->withAttribute(Caller::USER, $user ?? $session->userId);
         }
         $response = $handler->handle($request);
         return ZitadelCookie::apply(ZitadelCookie::unset($cookies, $response), $response);

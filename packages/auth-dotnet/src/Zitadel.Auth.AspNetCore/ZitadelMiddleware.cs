@@ -17,7 +17,7 @@ public static class ZitadelApplicationExtensions
     internal static ZitadelGuardResult Approve(this HttpContext context, IZitadelGuard guard, ZitadelGuardResult result)
     {
         var approved = context.Items.TryGetValue(ApprovedKey, out var found) ? found as ZitadelApproval : null;
-        var checkedResult = GuardChain.OnCaller(approved?.Principal, result);
+        var checkedResult = GuardChain.OnCaller(approved?.Principal, Guarding.Claimed(HttpMessages.Of(context), result));
         if (checkedResult is ZitadelProceed { Principal: { } principal })
             context.Items[ApprovedKey] = new ZitadelApproval(principal, [.. approved?.Owners ?? [], ((ZitadelProceed)checkedResult).Owner ?? GuardChain.OwnerOf(guard)]);
         return checkedResult;

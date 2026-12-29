@@ -323,6 +323,7 @@ export const home = wrap(auth.guards.login(), async (_request, { session }) => {
 - When the server cannot be asked, the guard answers 503 and keeps the cookie. Public pages still render.
 - `auth.me(session)` reads the own data of the user: `profile`, `userSchema`, `sessionDetails`, `sessions`, `passkeys`, `identityLinks`, `consents`, `passwordState`, `accessTokens` and `teams`.
 - The cookie is `__Host-zitadel_session_<project>`, without the prefix over http on a loopback address.
+- A request with a `Bearer` or `DPoP` token is decided by the token alone: the session cookie is not read, and a bad token is refused. Without such a header the cookie works as before.
 - A hosted session names no assurance, so `guards.stepUp` refuses it.
 - Behind a proxy, set `trustForwardedHeaders`, or set `redirectUrl` to fix the public address.
 

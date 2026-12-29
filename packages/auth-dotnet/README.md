@@ -97,6 +97,8 @@ More: [login](docs/login.md) and [web components](docs/web-components.md).
 
 A guard decides about each request. `RequireZitadel` runs your endpoint only if the guard agrees.
 
+A request with a `Bearer` or `DPoP` token is decided by the token alone: the session cookie is not read, and a bad token is refused. Without such a header the cookie works as before.
+
 ```csharp
 app.MapGet("/admin", () => "ok").RequireZitadel(auth.Guards.Role(ZitadelRole.From("admin")));
 var read = auth.Guards.Scope(ZitadelScope.From("orders:read"));

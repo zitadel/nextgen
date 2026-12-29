@@ -11,6 +11,8 @@ A role or scope guard with `Callers`, `Expectation` or `Proofs` in its `ZitadelR
 
 A write with a session cookie from another origin gets 403. A refusal has an empty body unless `ProblemDetails` is set. A temporary error gets 503 with `Retry-After: 5`.
 
+A request with a `Bearer` or `DPoP` token is decided by the token alone: the session cookie is not read, and a bad token is refused. Without such a header the cookie works as before.
+
 | Guard | Proceeds when |
 | --- | --- |
 | `Login()` | the request has a session |
@@ -23,7 +25,7 @@ A service token passes a guard only with `Callers = [ZitadelPrincipalKind.Servic
 
 A guard always runs the guards inside it, also after the session middleware. Only `ZitadelAllGuards` hands the caller of one guard to the next, so that a proof is checked once.
 
-Guards that run after each other approve one caller. Every role, step-up and actor check runs on the caller that the chain returns. A request with a token of one caller and a session of another is refused, inside `ZitadelAllGuards` and across stacked filters and middleware. `UseZitadel` is held to the same rule: it refuses a session of another caller than an earlier step approved.
+Guards that run after each other approve one caller. Every role, step-up and actor check runs on the caller that the chain returns. Two guards that find different callers refuse the request, inside `ZitadelAllGuards` and across stacked guards and middleware. `UseZitadel` refuses a session of another caller than an earlier step approved; a request with a token does not read its session at all.
 
 ## Ask for a stronger login
 

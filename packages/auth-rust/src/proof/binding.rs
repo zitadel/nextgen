@@ -25,6 +25,23 @@ pub(crate) struct Unreadable {
     pub(crate) error: ZitadelAuthError,
 }
 
+/// True when the request names the `Bearer` or `DPoP` scheme, even with a malformed token. Such a
+/// request is decided by its token alone, so the session cookie is never read for it.
+pub(crate) fn carries_token(parts: &Parts) -> bool {
+    parts
+        .headers
+        .get_all(header::AUTHORIZATION)
+        .iter()
+        .any(|value| {
+            let name = value
+                .as_bytes()
+                .split(u8::is_ascii_whitespace)
+                .find(|part| !part.is_empty())
+                .unwrap_or_default();
+            name.eq_ignore_ascii_case(b"bearer") || name.eq_ignore_ascii_case(b"dpop")
+        })
+}
+
 /// The one token of the request, and how it came. A token in the address (FR-065) and two
 /// headers are an error (RFC 6750 section 3.1).
 pub(crate) fn token(

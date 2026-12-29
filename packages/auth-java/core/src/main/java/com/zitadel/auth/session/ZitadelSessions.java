@@ -8,6 +8,7 @@ import com.zitadel.auth.port.ZitadelClock;
 import com.zitadel.auth.port.ZitadelHttpRequest;
 import com.zitadel.auth.port.ZitadelLocker;
 import com.zitadel.auth.port.ZitadelMemoryLocker;
+import com.zitadel.auth.resource.ZitadelSentToken;
 import java.net.URI;
 import java.time.Instant;
 import java.util.List;
@@ -39,7 +40,14 @@ public final class ZitadelSessions {
         return source instanceof ZitadelHostedSession hosted ? hosted : null;
     }
 
+    /**
+     * The session of the request. A request with a Bearer or DPoP token is decided by the token alone, so no session
+     * is loaded for it.
+     */
     public ZitadelOpenedSession open(ZitadelHttpRequest request) {
+        if (ZitadelSentToken.carries(request)) {
+            return ZitadelOpenedSession.none();
+        }
         if (source instanceof ZitadelHostedSession hosted) {
             return hosted.probe(request);
         }

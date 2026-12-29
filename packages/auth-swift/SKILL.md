@@ -40,7 +40,7 @@ With Hummingbird, add `ZitadelHummingbirdMiddleware<BasicRequestContext>(auth)` 
 
 ## Login and routes
 
-Guards: `auth.guards.login()`, `signedOut`, `reject`, `role`, `scope`, `permission`, `stepUp`, `actor`, and `ZitadelAllGuards`. Run a handler with `guard.wrap`, or with the `protect` of the adapter guard. `auth.login.start` starts a login in your own handler. `ZitadelLoopbackLogin(auth.login)` logs in a command-line tool.
+Guards: `auth.guards.login()`, `signedOut`, `reject`, `role`, `scope`, `permission`, `stepUp`, `actor`, and `ZitadelAllGuards`. Run a handler with `guard.wrap`, or with the `protect` of the adapter guard. A request with a `Bearer` or `DPoP` token is decided by the token alone: the session cookie is not read, and a bad token is refused. `auth.login.start` starts a login in your own handler. `ZitadelLoopbackLogin(auth.login)` logs in a command-line tool.
 
 ## API
 

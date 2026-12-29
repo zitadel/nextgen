@@ -15,6 +15,7 @@ import type {
   ZitadelUserSession,
 } from "../session/session.ts";
 import { withCookies } from "../session/sources.ts";
+import { carriesToken } from "../proof/dpop.ts";
 
 /**
  * Continue, with the caller.
@@ -150,6 +151,9 @@ export async function openSession(
   sessions: ZitadelSessions,
   request: Request,
 ): Promise<ZitadelOpenedSession> {
+  if (carriesToken(request)) {
+    return { session: undefined, cookies: [] };
+  }
   let found = opened.get(request)?.get(sessions);
   if (found === undefined) {
     if (undecided.get(request)?.has(sessions) === true) {
@@ -286,6 +290,15 @@ export function keepCaller(from: Request, to: Request): void {
   if (caller !== undefined) {
     approved.set(to, caller);
   }
+}
+
+/**
+ * The caller that a guard approved for the request before, if there is one.
+ *
+ * @internal
+ */
+export function approvedPrincipal(request: Request): ZitadelPrincipal | undefined {
+  return approved.get(request)?.principal;
 }
 
 function sameUser(one: Caller, other: Caller): boolean {

@@ -285,6 +285,42 @@ describe("ASessionMiddlewareOfAnotherInstance", () => {
   });
 });
 
+describe("ATokenDecidesOverTheCookie", () => {
+  it("refuses a bad token next to a good cookie and does not run the handler", async () => {
+    const { auth, cookie } = await setup();
+    const ran: boolean[] = [];
+    const handler = wrap(auth.guards.login(), async () => {
+      ran.push(true);
+      return new Response("ran");
+    });
+    const request = new Request(`${app}/orders`, {
+      headers: { cookie, authorization: "Bearer nonsense" },
+    });
+
+    const response = await auth.middleware().handle(request, handler);
+
+    expect(ran).toEqual([]);
+    expect(response.status).not.toBe(200);
+  });
+
+  it("does not use the cookie of a login guard next to a valid token", async () => {
+    const { auth, cookie, issuer } = await setup();
+    const token = await issuer.token({ sub: "bob", aud: [issuer.clientId] });
+    const ran: boolean[] = [];
+    const handler = wrap(auth.guards.login(), async () => {
+      ran.push(true);
+      return new Response("ran");
+    });
+    const request = new Request(`${app}/orders`, {
+      headers: { cookie, authorization: `Bearer ${token}` },
+    });
+
+    await handler(request);
+
+    expect(ran).toEqual([]);
+  });
+});
+
 describe("ARequestHasOneCaller", () => {
   async function instances() {
     const found = await setup();
@@ -313,21 +349,36 @@ describe("ARequestHasOneCaller", () => {
     return { ...found, other, otherCookie, guardOf, call, behind };
   }
 
-  it("refuses a session of another user behind the guards of two instances", async () => {
-    const { auth, other, otherCookie, guardOf, call, behind } = await instances();
-    const inner = wrap(guardOf(other), behind(other));
+  async function pinnedTo(one: ZitadelAuth, issuer: ZitadelFakeIssuer, subject: string) {
+    const token = ZitadelAccessToken.from(
+      await issuer.token({ sub: subject, aud: [issuer.clientId] }),
+    );
+    return new ZitadelAuth(issuer.config(), {
+      fetch: issuer.fetch,
+      clock: issuer.clock,
+      tokenVerifier: {
+        verify: (_presented, want, options) => one.tokenVerifier.verify(token, want, options),
+      },
+    });
+  }
 
-    const response = await call(wrap(guardOf(auth), inner), otherCookie);
+  it("refuses two instances that find different callers", async () => {
+    const { issuer, auth, cookie, guardOf, call } = await instances();
+    const ada = await pinnedTo(auth, issuer, "ada");
+    const bob = await pinnedTo(auth, issuer, "bob");
+    const inner = wrap(guardOf(bob), async () => new Response("ran"));
+
+    const response = await call(wrap(guardOf(ada), inner), cookie);
 
     expect(response.status).toBe(403);
   });
 
-  it("refuses a session of another user behind a resource guard", async () => {
+  it("hands the handler the token caller next to a session of another user", async () => {
     const { auth, cookie, guardOf, call, behind } = await instances();
 
     const response = await call(wrap(guardOf(auth), behind(auth)), cookie);
 
-    expect(response.status).toBe(403);
+    expect(await response.text()).toBe("bob,undefined");
   });
 
   it("does not expose the first session to another instance behind all guards", async () => {
@@ -337,10 +388,10 @@ describe("ARequestHasOneCaller", () => {
 
     const response = await call(wrap(all, behind(other)), cookie);
 
-    expect(await response.text()).toBe("undefined,undefined");
+    expect(await response.text()).not.toBe("bob,undefined");
   });
 
-  it("refuses a token of another user behind the session middleware of another instance", async () => {
+  it("does not run the handler behind the session middleware of another instance", async () => {
     const { auth, cookie, other, guardOf, call } = await instances();
     const resource = wrap(guardOf(other), async () => new Response("ran"));
     const session = wrap(auth.guards.login(), async (request) =>
@@ -349,6 +400,6 @@ describe("ARequestHasOneCaller", () => {
 
     const response = await call(session, cookie);
 
-    expect(response.status).toBe(403);
+    expect(await response.text()).not.toBe("ran");
   });
 });

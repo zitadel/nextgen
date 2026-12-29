@@ -112,6 +112,53 @@ public class MiddlewareTest
         Assert.NotNull(seen.Session);
     }
 
+    [Fact]
+    public async Task ReadsNoSessionCookieBehindAResourceGuard()
+    {
+        var world = await World.StartAsync();
+        var request = await BesideATokenAsync(world, world.Cookie);
+        Assert.IsType<ZitadelProceed>(await Resource(world.Auth).DecideAsync(request, cancellationToken: TestContext.Current.CancellationToken));
+
+        ZitadelGuardContext? seen = null;
+
+        var response = await world.Auth.Middleware().HandleAsync(request, (_, c, _) => { seen = c; return Task.FromResult(Text("ran")); }, TestContext.Current.CancellationToken);
+
+        Assert.Equal(200, (int)response.StatusCode);
+        Assert.Null(seen!.Session);
+        Assert.Null(seen.Principal);
+    }
+
+    [Fact]
+    public async Task HandsTheHandlerTheTokenCallerNextToAnExpiredSession()
+    {
+        var world = await World.StartAsync();
+        world.Issuer.Answers["/token"] = () => Stub.Json("""{"error":"invalid_grant"}""", 400);
+        var user = ZitadelFakes.User(world.Issuer.Clock) with
+        {
+            Tokens = new ZitadelTokenSet(ZitadelAccessToken.From("fake-access-token"))
+            {
+                ExpiresAt = world.Issuer.Clock.Now().AddSeconds(-61),
+                RefreshToken = ZitadelRefreshToken.From("r"),
+            },
+        };
+        var saved = await world.Auth.Sessions.SaveAsync(user);
+        var request = await BesideATokenAsync(world, string.Join("; ", saved.Select(c => c.Split(';')[0])));
+        ZitadelGuardResult? decided = null;
+
+        await world.Auth.Middleware().HandleAsync(request, async (r, c, t) =>
+        {
+            decided = await Resource(world.Auth).DecideAsync(r, c, t);
+            return Text("");
+        }, TestContext.Current.CancellationToken);
+
+        Assert.Equal("bob", Assert.IsType<ZitadelProceed>(decided).Principal?.Id.Value);
+    }
+
+    private static IZitadelGuard Resource(ZitadelAuth auth) => auth.Resource(ZitadelResourceUrl.From("https://api.example.com")).Guard();
+
+    private static async Task<HttpRequestMessage> BesideATokenAsync(World world, string cookie) => Get("/", ("cookie", cookie),
+        ("authorization", $"Bearer {await world.Issuer.TokenAsync(new() { ["sub"] = "bob", ["aud"] = "https://api.example.com" })}"));
+
     // An application of the hosted mode behind the middleware, whose server answers each probe with the status.
     private sealed class Hosted
     {

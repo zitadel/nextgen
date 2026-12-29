@@ -89,7 +89,8 @@ public sealed class ZitadelLoginGuard : IZitadelGuard, IOwnedGuard
             var session = sessions is null ? null : (await Guarding.OpenAsync(sessions, request, cancellationToken).ConfigureAwait(false)).Session;
             if (session is null) return await LoginAsync(request, cancellationToken).ConfigureAwait(false);
             session.AccessToken();
-            return Guarding.CrossSite(request, sessions!) ?? (ZitadelGuardResult)new ZitadelProceed(session.Principal(_parts.Dialect), session);
+            return Guarding.CrossSite(request, sessions!)
+                ?? Guarding.Claimed(request, new ZitadelProceed(session.Principal(_parts.Dialect), session));
         }
         catch (ZitadelAuthException error) when (error.Code is ZitadelErrorCode.LoginRequired or ZitadelErrorCode.RenewalRefused)
         {
@@ -154,7 +155,7 @@ public sealed class ZitadelSignedOutGuard : IZitadelGuard, IOwnedGuard
             if (session is null) return new ZitadelProceed();
             session.AccessToken();
             var url = request.RequestUri!;
-            if (LoginPages.Pending(url)) return new ZitadelProceed(session.Principal(_parts.Dialect), session);
+            if (LoginPages.Pending(url)) return Guarding.Claimed(request, new ZitadelProceed(session.Principal(_parts.Dialect), session));
             if (GuardChain.SamePath(new Uri(url, _redirectTo).AbsolutePath, url.AbsolutePath)) return GuardChain.Loop("redirectTo");
             return new ZitadelRedirectResult(new Uri(_redirectTo, UriKind.Relative), []);
         }
@@ -217,7 +218,7 @@ public sealed class ZitadelRejectGuard : IZitadelGuard, IOwnedGuard
             session?.AccessToken();
             var principal = session?.Principal(_parts.Dialect);
             if (sessions is null || principal is null) return LoginRequired();
-            return Guarding.CrossSite(request, sessions, _options.ProblemDetails) ?? Pass(new(principal, session));
+            return Guarding.CrossSite(request, sessions, _options.ProblemDetails) ?? Guarding.Claimed(request, Pass(new(principal, session)));
         }
         catch (ZitadelAuthException error) when (error.Code is ZitadelErrorCode.LoginRequired or ZitadelErrorCode.RenewalRefused)
         {
@@ -270,7 +271,7 @@ public sealed class ZitadelRejectGuard : IZitadelGuard, IOwnedGuard
         var (principal, failed) = await VerifyAsync(sent, expectation, cancellationToken).ConfigureAwait(false);
         if (principal is null) return failed!;
         var (headers, refused) = await Binding.CheckAsync(request, _options.ProofAddress?.Value, sent.Scheme, principal.Claims, _options.Proofs ?? [], cancellationToken).ConfigureAwait(false);
-        if (refused is null) return Pass(new(principal, null, headers));
+        if (refused is null) return Guarding.Claimed(request, Pass(new(principal, null, headers)));
         return refused.Status != 401
             ? ZitadelRefuse.Of(refused.Status, refused.Code, headers: new Dictionary<string, string> { ["retry-after"] = "5" }, problemDetails: _options.ProblemDetails, cause: refused.Cause)
             : ZitadelRefuse.Of(401, refused.Code, Challenges(sent.Scheme, refused.Name), headers, _options.ProblemDetails, refused.Cause);

@@ -31,6 +31,9 @@ final class SessionOwner
      */
     public static function held(ServerRequestInterface $request, ?ZitadelSessions $sessions): ?ZitadelUserSession
     {
+        if (Binding::carriesToken($request)) {
+            return null;
+        }
         $session = $request->getAttribute(ZitadelUserSession::class);
         if (!$session instanceof ZitadelUserSession) {
             return null;

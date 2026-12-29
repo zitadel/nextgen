@@ -2,6 +2,8 @@
 
 A guard decides whether one request can pass.
 
+A request with a `Bearer` or `DPoP` token is decided by the token alone: the session cookie is not read, and a bad token is refused. Without such a header the cookie works as before.
+
 ```go
 admins, err := a.Guards().Role("admin")
 if err != nil {
@@ -24,7 +26,7 @@ These guards are for browser pages. A request without a session is sent to the l
 
 A guard always runs the guards inside it, also after a session middleware. Only `guard.All` hands the caller of one guard to the next, so that a proof is checked once. A guard of `guard.NewReject` takes a token only, and `Reject` also takes a session.
 
-Guards that run after each other approve one caller. Every role, step-up and actor check runs on the caller that the chain returns. A request with a token of one caller and a session of another is refused, inside `guard.All` and across stacked guards and middleware. The session middleware is held to the same rule: it refuses a session of another caller than an earlier step approved.
+Guards that run after each other approve one caller. Every role, step-up and actor check runs on the caller that the chain returns. Two guards that find different callers refuse the request, inside `guard.All` and across stacked guards and middleware. The session middleware refuses a session of another caller than an earlier step approved; a request with a token does not read its session at all.
 
 A guard refuses a `POST`, `PUT`, `PATCH` or `DELETE` with a session when a browser sends it for another origin, also for another subdomain of your site. It answers 403. A request with a token is not affected.
 

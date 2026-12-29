@@ -209,7 +209,7 @@ private func cookie(_ response: ZitadelHttpResponse) -> String {
         return ZitadelHttpResponse(status: 200, body: Data(text.utf8))
     }
 
-    @Test func refusesASessionOfAnotherUserBehindTheGuardsOfTwoInstances() async throws {
+    @Test func leavesTheCookieOutBehindTheGuardsOfTwoInstances() async throws {
         let found = try await Instances()
         let second = try found.other.resource(
             ZitadelResourceUrl("https://app.example.com"),
@@ -221,17 +221,28 @@ private func cookie(_ response: ZitadelHttpResponse) -> String {
                 try await middleware.handle(inner) { _, context in seen(context) }
             }
         }
-        #expect(response.status == 403)
+        #expect(response.status == 200 && response.text == "bob,none")
     }
 
-    @Test func refusesASessionOfAnotherUserBehindAResourceGuard() async throws {
+    @Test func handsTheHandlerTheTokenCallerBehindAResourceGuard() async throws {
         let found = try await Instances()
-        let middleware = ZitadelSessionMiddleware(try found.setup.auth.sessions)
+        let middleware = try found.setup.auth.middleware()
         let response = try await found.resource.wrap(request(found.setup.cookie, found.bearer)) {
             outer, _ in
             try await middleware.handle(outer) { _, context in seen(context) }
         }
-        #expect(response.status == 403)
+        #expect(response.status == 200 && response.text == "bob,none")
+    }
+
+    @Test func refusesABadTokenNextToAGoodCookieBehindTheSessionMiddleware() async throws {
+        let found = try await Instances()
+        let middleware = try found.setup.auth.middleware()
+        let headers: ZitadelHeaders = ["cookie": found.setup.cookie, "authorization": "Bearer nonsense"]
+        let response = try await found.setup.auth.guards.login().wrap(ZitadelHttpRequest(url: url, headers: headers)) {
+            outer, _ in
+            try await middleware.handle(outer) { _, context in seen(context) }
+        }
+        #expect(response.status == 302)
     }
 
     @Test func doesNotExposeTheFirstSessionToAnotherInstanceBehindAllGuards() async throws {
@@ -248,7 +259,7 @@ private func cookie(_ response: ZitadelHttpResponse) -> String {
         #expect(response.text == "none,none")
     }
 
-    @Test func refusesATokenOfAnotherUserBehindTheSessionMiddlewareOfAnotherInstance() async throws {
+    @Test func redirectsATokenAtTheLoginGuardOfAnotherInstance() async throws {
         let found = try await Instances()
         let middleware = try found.other.middleware()
         let resource = found.resource
@@ -258,7 +269,7 @@ private func cookie(_ response: ZitadelHttpResponse) -> String {
                 try await resource.wrap(inner) { _, context in seen(context) }
             }
         }
-        #expect(response.status == 403)
+        #expect(response.status == 302)
     }
 }
 
