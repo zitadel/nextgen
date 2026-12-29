@@ -1064,7 +1064,7 @@ async fn does_not_use_the_cookie_of_a_login_guard_next_to_a_valid_token() {
 }
 
 #[tokio::test]
-async fn refuses_a_bad_token_next_to_a_good_cookie_and_does_not_run_the_handler() {
+async fn refuses_a_bad_token_next_to_a_good_cookie() {
     let mut app = App::new(false);
     app.log_in().await;
     let login = app.auth.guards().login().unwrap();
