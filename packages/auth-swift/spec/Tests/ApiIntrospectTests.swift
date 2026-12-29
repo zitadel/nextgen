@@ -26,3 +26,11 @@ private func asked(_ app: App) throws -> ZitadelProtectedResource {
     faults.state.change { $0.down = true }
     #expect(await refused(resource, token) == .serverUnavailable)
 }
+
+@Test private func AnActiveTokenForAnotherAPIIsRefused() async throws {
+    let app = try await App.start()
+    let resource = try asked(app)
+    let other = try await app.auth.tokens.service(resource: ZitadelResourceUrl("https://other.example.com"))
+        .token().reveal()
+    #expect(await refused(resource, other) == .tokenInvalid)
+}
