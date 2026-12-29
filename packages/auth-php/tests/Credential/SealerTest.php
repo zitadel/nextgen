@@ -125,7 +125,7 @@ final class SealerTest extends TestCase
         $rotated = new ZitadelSealer([$new, $old]);
         $middle = intdiv(strlen($sealed), 2);
         $tampered = substr_replace($sealed, $sealed[$middle] === 'A' ? 'B' : 'A', $middle, 1);
-        if ($case === 'an old secret still opens') {
+        if ($case === 'opens what it sealed, also after a new first secret') {
             self::assertSame('data', $rotated->open('session', $sealed));
 
             return;
@@ -153,14 +153,14 @@ final class SealerTest extends TestCase
     /** @return iterable<string, array{string}> */
     public static function sealed(): iterable
     {
-        foreach (['an old secret still opens', 'each seal differs', 'another purpose', 'a dropped secret', 'a changed middle', 'a changed end', 'an empty value', 'not base64', 'too short'] as $case) {
+        foreach (['opens what it sealed, also after a new first secret', 'each seal differs', 'another purpose', 'a dropped secret', 'a changed middle', 'a changed end', 'an empty value', 'not base64', 'too short'] as $case) {
             yield $case => [$case];
         }
     }
 
     /** @param list<string> $secrets */
-    #[TestWith([[]], 'none')]
-    #[TestWith([['short']], 'a short one')]
+    #[TestWith([[]], 'refuses the secrets none')]
+    #[TestWith([['short']], 'refuses the secrets a short one')]
     public function testSealerNeedsLongSecrets(array $secrets): void
     {
         try {
@@ -168,6 +168,27 @@ final class SealerTest extends TestCase
             self::fail('The secrets were accepted.');
         } catch (ZitadelConfigInvalidException $error) {
             self::assertSame('secrets', $error->field);
+        }
+    }
+
+    public function testRefusesAChangeAnotherPurposeAnotherSecretAndJunk(): void
+    {
+        $sealer = new ZitadelSealer([new ZitadelSecret(str_repeat('a', 32))]);
+        $value = $sealer->seal('session', 'text');
+        $changed = substr($value, 0, -2) . (str_ends_with($value, 'AA') ? 'BB' : 'AA');
+        $others = [
+            [$sealer, 'session', $changed],
+            [$sealer, 'attempt', $value],
+            [new ZitadelSealer([new ZitadelSecret(str_repeat('c', 32))]), 'session', $value],
+            [$sealer, 'session', '%%'],
+        ];
+        foreach ($others as [$candidate, $purpose, $sealed]) {
+            try {
+                $candidate->open($purpose, $sealed);
+                self::fail('A refused value was opened.');
+            } catch (ZitadelTokenInvalidException) {
+                $this->addToAssertionCount(1);
+            }
         }
     }
 
@@ -181,7 +202,7 @@ final class SealerTest extends TestCase
     public static function cookies(): iterable
     {
         foreach (self::COOKIE['cases'] as $name => $case) {
-            yield (string) $name => [self::COOKIE['secret'], $case['purpose'], $case['sealed'], $case['plaintext']];
+            yield 'opens the value sealed for ' . $case['purpose'] => [self::COOKIE['secret'], $case['purpose'], $case['sealed'], $case['plaintext']];
         }
     }
 }

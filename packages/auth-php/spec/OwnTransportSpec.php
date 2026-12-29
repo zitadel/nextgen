@@ -32,7 +32,7 @@ function zitadelStrict(string $issuer = 'zitadel'): SpecFixture
     return $app;
 }
 
-it('runs a login over the transport of the application', function (): void {
+it('carries every call to the server', function (): void {
     $app = zitadelStrict();
 
     $response = $app->visit('/orders');

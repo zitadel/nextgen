@@ -27,7 +27,7 @@ function zitadelBearer(SpecFixture $app, string $token): \Psr\Http\Message\Respo
     return $app->send('GET', '/api', ['Authorization' => 'Bearer ' . $token]);
 }
 
-it('accepts the access token of a login', function (): void {
+it('accepts an unchanged token', function (): void {
     $app = zitadelApi();
     $token = $app->session()->accessToken()->reveal();
 
@@ -125,4 +125,13 @@ it('publishes the metadata of the API', function (): void {
     $document = $app->auth->resource(new ZitadelResourceUrl(SpecFixture::API))->document()->jsonSerialize();
 
     expect($document)->toMatchArray(['resource' => SpecFixture::API, 'authorization_servers' => [$app->server . '/zitadel']]);
+});
+
+it('accepts a token for this API and refuses one for another', function (): void {
+    $app = zitadelApi();
+    $token = $app->session()->accessToken()->reveal();
+    $app->protect('/other', $app->auth->resource(new ZitadelResourceUrl('https://other.example.com')));
+
+    expect($app->send('GET', '/api', ['Authorization' => 'Bearer ' . $token])->getStatusCode())->toBe(200)
+        ->and($app->send('GET', '/other', ['Authorization' => 'Bearer ' . $token])->getStatusCode())->toBe(401);
 });

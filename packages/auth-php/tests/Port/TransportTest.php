@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Zitadel\Auth\Tests\Internal;
+namespace Zitadel\Auth\Tests\Port;
 
 use Nyholm\Psr7\Factory\Psr17Factory;
 use Nyholm\Psr7\Request;
@@ -64,7 +64,7 @@ final class TransportTest extends TestCase
         yield [500, ZitadelServerUnavailableException::class];
     }
 
-    public function testSendsTheRequestAndKeepsTheStatusHeadersAndBody(): void
+    public function testSendsTheBodyAndGivesTheAnswer(): void
     {
         $client = new ZitadelScriptedTransport(static fn(RequestInterface $request): Response => new Response(
             201,

@@ -41,7 +41,7 @@ it('refuses an old call', function (): void {
         ->toThrow(ZitadelWebhookInvalidException::class);
 });
 
-it('accepts each call once', function (): void {
+it('accepts a signed call once', function (): void {
     $app = SpecFixture::start();
     $time = $app->clock->now()->getTimestamp();
     zitadelWebhook($app, '{"a":1}', $time);

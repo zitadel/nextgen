@@ -28,15 +28,16 @@ final class RegistrationTest extends McpTestCase
     /** @return iterable<string, array{\Closure(self): void}> */
     public static function clientDocumentCases(): iterable
     {
-        yield 'describes a public client' => [static fn(self $t) => $t->describesAPublicClientForServersThatReadDocuments()];
+        yield 'applies where the server reads documents' => [static fn(self $t) => $t->describesAPublicClientForServersThatReadDocuments()];
         foreach (self::badIds() as $name => $row) {
-            yield 'bad address: ' . self::named($name, $row) => [static fn(self $t) => $t->refusesABadAddress(...$row)];
+            yield 'refuses ' . self::named($name, $row) => [static fn(self $t) => $t->refusesABadAddress(...$row)];
         }
         yield 'a negative cache time' => [static fn(self $t) => $t->refusesANegativeCacheTime()];
-        yield 'the key of its signer' => [static fn(self $t) => $t->publishesTheKeyOfItsSigner()];
+        yield 'lists the public key of a signer' => [static fn(self $t) => $t->publishesTheKeyOfItsSigner()];
         yield 'needs a redirect address' => [static fn(self $t) => $t->needsARedirectAddress()];
         yield 'readers only' => [static fn(self $t) => $t->servesTheDocumentToReadersOnly()];
-        yield 'the cache time' => [static fn(self $t) => $t->saysHowLongToCache()];
+        yield 'serves itself with a lifetime' => [static fn(self $t) => $t->saysHowLongToCache()];
+        yield 'says native for local redirect addresses only' => [static fn(self $t) => $t->saysNativeForLocalAddressesOnly()];
         yield 'its login server only' => [static fn(self $t) => $t->appliesToItsLoginServerOnly()];
         yield 'id and credential' => [static fn(self $t) => $t->keepsIdAndCredential()];
     }
@@ -129,6 +130,18 @@ final class RegistrationTest extends McpTestCase
             $this->http(),
         );
 
-        self::assertSame('public, max-age=60', $cached->handle($this->request())->getHeaderLine('Cache-Control'));
+        $response = $cached->handle($this->request());
+
+        self::assertSame('public, max-age=60', $response->getHeaderLine('Cache-Control'));
+        self::assertStringContainsString('"application_type":"web"', (string) $response->getBody());
+        self::assertStringContainsString('"token_endpoint_auth_method":"none"', (string) $response->getBody());
+        self::assertSame(405, $cached->handle($this->request(method: 'POST'))->getStatusCode());
+    }
+
+    private function saysNativeForLocalAddressesOnly(): void
+    {
+        $document = new ZitadelClientDocument('https://app.test/client.json', new ZitadelClientInfo('App', ['http://127.0.0.1/cb']));
+
+        self::assertSame('native', $document->jsonSerialize()['application_type']);
     }
 }

@@ -52,3 +52,11 @@ it('refuses a logout by a link', function (): void {
 
     expect($response->getStatusCode())->toBe(404)->and($app->cookies)->toHaveKey('__Host-zitadel-session');
 });
+
+it('ends the session in the application and at the server', function (): void {
+    $app = zitadelLoggedIn();
+
+    $response = $app->send('POST', '/auth/logout');
+
+    expect($response->getHeaderLine('Location'))->toStartWith($app->server . '/zitadel/endsession?')->and($app->get('/orders')->getStatusCode())->toBe(302);
+});

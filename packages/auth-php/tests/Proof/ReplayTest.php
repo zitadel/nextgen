@@ -30,6 +30,12 @@ final class ReplayTest extends TestCase
     /** @return iterable<string, array{\Closure}> */
     public static function replayGuardCases(): iterable
     {
+        yield 'accepts a value once for each kind' => [static function (): void {
+            $guard = new ZitadelReplayGuard(new ZitadelMemoryCache(2));
+            self::assertTrue($guard->first('jti', 'a', 60));
+            self::assertFalse($guard->first('jti', 'a', 60));
+            self::assertTrue($guard->first('other', 'a', 60));
+        }];
         yield 'the first use' => [static function (): void {
             $guard = new ZitadelReplayGuard(new ZitadelMemoryCache(2));
             self::assertTrue($guard->first('jti', 'a', 60));
@@ -44,7 +50,7 @@ final class ReplayTest extends TestCase
             $guard->first('jti', 'a', 60);
             self::assertTrue($guard->first('other', 'a', 60));
         }];
-        yield 'a full cache fails closed' => [static function (self $t): void {
+        yield 'fails closed when the cache is full' => [static function (self $t): void {
             $guard = new ZitadelReplayGuard(new ZitadelMemoryCache(2));
             $guard->first('jti', 'a', 60);
             $guard->first('other', 'a', 60);

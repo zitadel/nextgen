@@ -20,12 +20,12 @@ final class StoreTest extends McpTestCase
     /** @return iterable<string, array{\Closure(self): void}> */
     public static function memoryTokenStoreCases(): iterable
     {
-        yield 'takes once and forgets old ones' => [static fn(self $t) => $t->takesAValueOnceAndForgetsOldOnes()];
+        yield 'gives a value once and not after its life' => [static fn(self $t) => $t->takesAValueOnceAndForgetsOldOnes()];
         yield 'an expired value' => [static fn(self $t) => $t->neverReturnsAnExpiredValue()];
-        yield 'the limit of a user' => [static fn(self $t) => $t->dropsTheOldestRecordOfAUser()];
-        yield 'a record written again' => [static fn(self $t) => $t->dropsNothingWhenARecordIsWrittenAgain()];
-        yield 'a taken record' => [static fn(self $t) => $t->freesThePlaceOfATakenRecord()];
-        yield 'the total limit' => [static fn(self $t) => $t->dropsTheOldestRecordAtTheTotalLimit()];
+        yield 'drops the oldest record of a user at the limit of the user' => [static fn(self $t) => $t->dropsTheOldestRecordOfAUser()];
+        yield 'drops nothing when a record is written again' => [static fn(self $t) => $t->dropsNothingWhenARecordIsWrittenAgain()];
+        yield 'frees the place of a taken record' => [static fn(self $t) => $t->freesThePlaceOfATakenRecord()];
+        yield 'drops the oldest record at the total limit' => [static fn(self $t) => $t->dropsTheOldestRecordAtTheTotalLimit()];
     }
 
     private function takesAValueOnceAndForgetsOldOnes(): void

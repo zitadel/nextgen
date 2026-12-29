@@ -24,7 +24,7 @@ function zitadelServed(string $method = 'GET'): ResponseInterface
     return new ZitadelClientDocumentHandler(zitadelDocument(), $app->http)->handle(new ServerRequest($method, ZITADEL_DOCUMENT));
 }
 
-it('serves a document whose client ID is its own address', function (): void {
+it('is served at its own address', function (): void {
     $response = zitadelServed();
 
     expect(json_decode((string) $response->getBody(), true))->toMatchArray([

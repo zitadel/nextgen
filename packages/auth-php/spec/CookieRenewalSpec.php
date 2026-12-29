@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use Zitadel\Auth\Spec\SpecFixture;
 
-it('sends the renewed cookie with the answer that renewed', function (): void {
+it('writes the renewed tokens back to the cookie', function (): void {
     $app = SpecFixture::start('short');
     $app->visit('/orders');
     $old = $app->cookies['__Host-zitadel-session'];

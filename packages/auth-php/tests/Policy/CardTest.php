@@ -19,9 +19,10 @@ final class CardTest extends McpTestCase
     /** @return iterable<string, array{\Closure(self): void}> */
     public static function serverCardAndCatalogCases(): iterable
     {
-        yield 'the card' => [static fn(self $t) => $t->servesTheCard()];
+        yield 'describes the endpoint and nothing about its tools' => [static fn(self $t) => $t->servesTheCard()];
         yield 'an incomplete card' => [static fn(self $t) => $t->refusesAnIncompleteCard()];
-        yield 'the catalog' => [static fn(self $t) => $t->listsTheCardInTheCatalog()];
+        yield 'lists the cards' => [static fn(self $t) => $t->listsTheCardInTheCatalog()];
+        yield 'takes only GET and HEAD' => [static fn(self $t) => $t->takesOnlyGetAndHead()];
         yield 'keeps its values' => [static fn(self $t) => $t->keepsItsValues()];
     }
 
@@ -37,6 +38,13 @@ final class CardTest extends McpTestCase
         self::assertSame(200, $card->getStatusCode());
         self::assertStringContainsString('"url":"' . self::URL . '"', (string) $card->getBody());
         self::assertSame('*', $card->getHeaderLine('Access-Control-Allow-Origin'));
+    }
+
+    private function takesOnlyGetAndHead(): void
+    {
+        $card = $this->endpoint()->serverCard(new ZitadelServerCard('com.example/todos', '1', 'Todos.'))->handle($this->request(method: 'POST'));
+
+        self::assertSame(405, $card->getStatusCode());
     }
 
     private function refusesAnIncompleteCard(): void

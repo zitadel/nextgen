@@ -17,7 +17,7 @@ use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
 final class TokenTest extends TestCase
 {
     #[DataProvider('printed')]
-    public function testSecretsNeverPrint(string $class, string $way): void
+    public function testHidesTheValueOfEachTypeOnEveryPath(string $class, string $way): void
     {
         if ($class === ZitadelTokenRequest::class) {
             $request = new ZitadelTokenRequest(new \Uri\Rfc3986\Uri('https://z.example.com/token'), ['code' => 'zzz-code']);
@@ -77,6 +77,15 @@ final class TokenTest extends TestCase
     #[TestWith([ZitadelRefreshToken::class], 'RefreshToken')]
     #[TestWith([ZitadelIdToken::class], 'IdToken')]
     public function testRefusesAnEmptyValue(string $class): void
+    {
+        $this->expectException(ZitadelConfigInvalidException::class);
+        new $class('');
+    }
+
+    #[TestWith([ZitadelAccessToken::class])]
+    #[TestWith([ZitadelRefreshToken::class])]
+    #[TestWith([ZitadelIdToken::class])]
+    public function testRefusesEmptyTokens(string $class): void
     {
         $this->expectException(ZitadelConfigInvalidException::class);
         new $class('');
