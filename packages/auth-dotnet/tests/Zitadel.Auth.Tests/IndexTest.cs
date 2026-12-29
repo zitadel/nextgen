@@ -153,6 +153,6 @@ public class IndexTest
             .Select(m => m.Value)
             .Where(name => name != "ZITADEL_")
             .Concat(Regex.Matches(options, @"public [^\n]*? (\w+) \{ get").Select(m => m.Groups[1].Value));
-        Assert.Empty(read.Where(name => !readme.Contains($"`{name}`", StringComparison.Ordinal)));
+        Assert.DoesNotContain(read, name => !readme.Contains($"`{name}`", StringComparison.Ordinal));
     }
 }

@@ -226,8 +226,11 @@ public class DialectTest
         var want = one["roles"] as JsonObject ?? [];
         var teamsSeen = want.SelectMany(r => r.Value.Texts()).Append(one["team"]?.GetValue<string>()).Where(t => !string.IsNullOrEmpty(t)).Distinct();
         foreach (var team in teamsSeen)
-            Assert.Equal(want.Where(r => r.Value.Texts().Contains(team!)).Select(r => r.Key).Order(StringComparer.Ordinal),
-                principal.Roles(ZitadelTeamId.From(team!)).Select(r => r.Value).Order(StringComparer.Ordinal));
+        {
+            var expected = want.Where(r => r.Value.Texts().Contains(team!)).Select(r => r.Key).Order(StringComparer.Ordinal);
+            var actual = principal.Roles(ZitadelTeamId.From(team!)).Select(r => r.Value).Order(StringComparer.Ordinal);
+            Assert.True(expected.SequenceEqual(actual), name);
+        }
     }
 
     private static readonly ZitadelV4Dialect V4 = new();

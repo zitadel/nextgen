@@ -318,8 +318,8 @@ public class FailureTest
     {
         var one = ErrorsData["codes"]!.AsArray()[index]!;
         var error = new ZitadelAuthException(one["code"].Text());
-        Assert.Equal(one["temporary"]!.GetValue<bool>(), error.Temporary);
-        Assert.Equal(one["httpStatus"]!.GetValue<int>(), error.HttpStatus);
+        Assert.True(one["temporary"]!.GetValue<bool>() == error.Temporary, name);
+        Assert.True(one["httpStatus"]!.GetValue<int>() == error.HttpStatus, name);
     }
 
     [Fact]

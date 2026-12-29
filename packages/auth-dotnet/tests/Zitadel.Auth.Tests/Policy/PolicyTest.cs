@@ -328,7 +328,7 @@ public class PolicyTest
 
     [Theory]
     [MemberData(nameof(MalformedRules))]
-        public void RefusesTheMalformedRule(string rule) => Support.Field("access", () => ZitadelPolicy.Parse(JsonNode.Parse(rule)));
+    public void RefusesTheMalformedRule(string rule) => Support.Field("access", () => ZitadelPolicy.Parse(JsonNode.Parse(rule)));
 
     [Fact]
     public void WritesAndReadsIt()
