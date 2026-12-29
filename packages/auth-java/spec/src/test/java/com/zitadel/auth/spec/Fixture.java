@@ -144,6 +144,7 @@ final class Fixture {
         private final ZitadelHttpClient network = new ZitadelJdkHttp();
         final AtomicInteger renewals = new AtomicInteger();
         final AtomicInteger revocations = new AtomicInteger();
+        final AtomicInteger tokens = new AtomicInteger();
         final AtomicInteger calls = new AtomicInteger();
         volatile boolean refuse;
         volatile boolean down;
@@ -158,6 +159,7 @@ final class Fixture {
                 throw new IOException("the server is down");
             }
             if (request.method().equals("POST") && request.url().getPath().endsWith("/token")) {
+                tokens.incrementAndGet();
                 if (request.text().contains("grant_type=refresh_token")) {
                     renewals.incrementAndGet();
                 }
