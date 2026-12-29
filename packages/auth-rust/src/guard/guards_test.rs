@@ -468,7 +468,7 @@ mod built_in_guards {
     }
 
     #[tokio::test]
-    async fn sends_a_user_without_a_session_to_the_login() {
+    async fn posts_without_a_session_are_refused() {
         let mut posted = request(None);
         posted.parts.method = Method::POST;
         let result = login_guard(&App::new(false)).decide(posted).await;
@@ -676,6 +676,34 @@ mod built_in_guards {
     }
 
     #[tokio::test]
+    async fn answers_a_session_with() {
+        let mut app = App::new(false);
+        app.log_in().await;
+        let guards = [login_guard(&app), app.auth.guards().reject().into_shared()];
+        let rows: [(&str, Option<(&str, &str)>, Method, u16); 9] = [
+            ("a read of another site", Some(("sec-fetch-site", "cross-site")), Method::GET, 200),
+            ("a write of the own page", Some(("sec-fetch-site", "same-origin")), Method::POST, 200),
+            ("a write that the user typed", Some(("sec-fetch-site", "none")), Method::POST, 200),
+            ("a write without a browser", None, Method::DELETE, 200),
+            ("a write of the own origin", Some(("origin", "https://app.test")), Method::PUT, 200),
+            ("a write of a sibling subdomain", Some(("sec-fetch-site", "same-site")), Method::POST, 403),
+            ("a write of another site", Some(("sec-fetch-site", "cross-site")), Method::PATCH, 403),
+            ("a write of another origin", Some(("origin", "https://evil.example")), Method::POST, 403),
+            ("a write of an opaque origin", Some(("origin", "null")), Method::POST, 403),
+        ];
+        for (name, header, method, want) in rows {
+            for guard in &guards {
+                let mut request = browser(&app, method.clone());
+                if let Some((key, value)) = header {
+                    request.parts.headers.insert(key, value.parse().unwrap());
+                }
+                let result = guard.decide(request).await;
+                assert_eq!(status(&result), want, "{name}");
+            }
+        }
+    }
+
+    #[tokio::test]
     async fn a_guard_for_tokens_takes_no_session_of_a_middleware() {
         let got = tokens_of("ada")
             .decide(behind(Method::GET, &[]).await)
@@ -703,26 +731,6 @@ mod built_in_guards {
             .insert("authorization", "Bearer at".parse().unwrap());
 
         assert_eq!(status(&all.decide(with_token).await), 403);
-    }
-
-    #[tokio::test]
-    async fn gives_a_guard_without_sessions_no_caller_of_a_session() {
-        let mut app = App::new(false);
-        app.log_in().await;
-        let all = ZitadelAllGuards::new([
-            login_guard(&app),
-            ZitadelRejectGuard::new(dialect()).into_shared(),
-        ])
-        .unwrap();
-        let result = all.decide(browser(&app, Method::GET)).await;
-        assert_eq!(status(&result), 401);
-    }
-
-    #[tokio::test]
-    async fn gives_all_no_caller_that_only_a_middleware_found() {
-        let all = ZitadelAllGuards::new([adding("x-none", "1")]).unwrap();
-        let result = all.decide(behind(Method::GET, &[]).await).await;
-        assert!(matches!(result, ZitadelGuardResult::Refuse(_)));
     }
 
     #[tokio::test]
@@ -951,7 +959,7 @@ impl ZitadelTokenVerifier for Claimed {
 }
 
 #[tokio::test]
-async fn a_reject_guard_checks_proofs() {
+async fn answers_the_proof_cases() {
     const API: &str = "https://orders.example.com";
     let clock = Arc::new(ZitadelSystemClock);
     let sender = ZitadelDPoPSender::new(ec_signer()).unwrap();
@@ -1255,7 +1263,11 @@ mod a_chain_checks_the_caller_it_returns {
     async fn checks_the_token_caller_next_to_a_weaker_session() {
         let app = App::new(false);
         let token = api(&app, json!({"amr": ["mfa"]}));
-        chain([token, step_up(&app)], ada(), 200).await;
+        let all = ZitadelAllGuards::new([token, step_up(&app)]).unwrap();
+        let ZitadelGuardResult::Proceed(proceed) = all.decide(both(&ada())).await else {
+            panic!("refused");
+        };
+        assert_eq!(proceed.principal.unwrap().id.as_str(), "bob");
     }
 
     #[tokio::test]
@@ -1341,7 +1353,7 @@ mod node_parity {
     }
 
     #[tokio::test]
-    async fn a_page_load_goes_to_the_authorize_page() {
+    async fn sends_a_user_without_a_session_to_the_login() {
         let app = App::new(false);
         let found = login_guard(&app).decide(browser(&app, Method::GET)).await;
         let ZitadelGuardResult::Redirect(redirect) = found else {
