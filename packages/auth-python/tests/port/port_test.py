@@ -166,9 +166,11 @@ def test_MemoryLockerWaiterGivesUp() -> None:
 
 def test_MemoryLockerReleasesTheLockWhenAJobFails() -> None:
     locker = ZitadelMemoryLocker()
-    with pytest.raises(RuntimeError, match="boom"):
-        with locker.lock("k", lease_seconds=1, wait_seconds=1):
-            raise RuntimeError("boom")
+    with (
+        pytest.raises(RuntimeError, match="boom"),
+        locker.lock("k", lease_seconds=1, wait_seconds=1),
+    ):
+        raise RuntimeError("boom")
     ran = False
     with locker.lock("k", lease_seconds=1, wait_seconds=0):
         ran = True
