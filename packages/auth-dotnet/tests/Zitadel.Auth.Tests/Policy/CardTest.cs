@@ -34,7 +34,7 @@ public class CardTest
         }
 
         [Fact]
-        public void NamesTheVersionsOfTheSdk() =>
+        public void NamesVersionsThatTheSdkServes() =>
             Assert.Equal(["2026-07-28", "2025-11-25", "2025-06-18"], ZitadelServerCards.ProtocolVersions);
 
         [Fact]
