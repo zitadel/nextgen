@@ -62,9 +62,9 @@ jobs:
     runs-on:
       group: 32-arm-linux
     # A run of every task, with no cache at all, takes about 7.5 minutes, and
-    # the coverage upload has 2 more, so 30 stops a runaway task without
+    # the coverage upload has 2 more, so 15 stops a runaway task without
     # cutting a slow run short.
-    timeout-minutes: 30
+    timeout-minutes: 15
     permissions:
       contents: read
       # The remote-cache step trades this for a Turborepo token.
