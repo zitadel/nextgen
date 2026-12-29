@@ -158,6 +158,21 @@ final class VerifierTest extends AuthTestCase
                     'error' => 'token_invalid',
                 ],
                 [
+                    'name' => 'typ that is a number',
+                    'token' => TestKeys::jws('ec-strict', '{"alg":"ES256","kid":"ec-strict","typ":5}', '{"aud":["https://api.example.com"],"client_id":"app","exp":1800003600,"iat":1800000000,"iss":"https://zitadel.example.com","jti":"j1","sub":"ada"}'),
+                    'error' => 'token_invalid',
+                ],
+                [
+                    'name' => 'typ that is a list',
+                    'token' => TestKeys::jws('ec-strict', '{"alg":"ES256","kid":"ec-strict","typ":["at+jwt"]}', '{"aud":["https://api.example.com"],"client_id":"app","exp":1800003600,"iat":1800000000,"iss":"https://zitadel.example.com","jti":"j1","sub":"ada"}'),
+                    'error' => 'token_invalid',
+                ],
+                [
+                    'name' => 'empty kid',
+                    'token' => TestKeys::jws('ec-strict', '{"alg":"ES256","kid":"","typ":"at+jwt"}', '{"aud":["https://api.example.com"],"client_id":"app","exp":1800003600,"iat":1800000000,"iss":"https://zitadel.example.com","jti":"j1","sub":"ada"}'),
+                    'error' => 'token_invalid',
+                ],
+                [
                     'name' => 'PS256',
                     'token' => TestKeys::jws('rsa-pss', '{"alg":"PS256","kid":"rsa-pss","typ":"at+jwt"}', '{"aud":["https://api.example.com"],"client_id":"app","exp":1800003600,"iat":1800000000,"iss":"https://zitadel.example.com","jti":"j1","sub":"ada"}'),
                     'error' => null,
