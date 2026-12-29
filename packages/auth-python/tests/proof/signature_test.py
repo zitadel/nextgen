@@ -339,9 +339,7 @@ def test_ASignatureMayCoverThirtyTwoNames() -> None:
     covered = _base(request, names, params)
     assert covered is not None
     request.headers.set("signature-input", f"sig1={params}")
-    request.headers.set(
-        "signature", f"sig1=:{base64.b64encode(signer.sign(covered)).decode()}:"
-    )
+    request.headers.set("signature", f"sig1=:{base64.b64encode(signer.sign(covered)).decode()}:")
     assert _code(checker, request) is None
 
 
