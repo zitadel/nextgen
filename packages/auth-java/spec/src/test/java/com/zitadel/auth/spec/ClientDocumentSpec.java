@@ -26,6 +26,14 @@ class ClientDocumentSpec {
     }
 
     @Test
+    void theClientDocumentIsServedOnlyForReading() {
+        String address = "https://app.example.com/oauth/client.json";
+        var handler = new ZitadelClientDocument(URI.create(address), INFO).handler();
+        App a = app("zitadel").on("/oauth/client.json", (request, context) -> handler.handle(request));
+        assertTrue(a.send("POST", "/oauth/client.json", null, null).status() >= 400);
+    }
+
+    @Test
     void aClientDocumentNeedsAnAddressThatCanBeAClientId() {
         for (String address : new String[] {"http://app.example.com/client.json", "https://app.example.com"}) {
             var error = assertThrows(ZitadelAuthException.class,
