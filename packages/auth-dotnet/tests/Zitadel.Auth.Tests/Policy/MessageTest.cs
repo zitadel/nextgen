@@ -69,12 +69,12 @@ public class MessageTest
     [Theory]
     [MemberData(nameof(OutOfRangeArgumentNumbers))]
     public void RefusesTheArgumentNumber(string number) =>
-        Assert.Throws<JsonException>(() => Read($$"""{"params":{"arguments":{"n":{{number}}}}}"""));
+        Assert.Throws<JsonException>(() => Read("""{"params":{"arguments":{"n":""" + number + """}}}"""));
 
     [Theory]
     [MemberData(nameof(LosingFractions))]
     public void RefusesTheFractionThatLosesDigits(string number) =>
-        Assert.Throws<JsonException>(() => Read($$"""{"params":{"arguments":{"n":{{number}}}}}"""));
+        Assert.Throws<JsonException>(() => Read("""{"params":{"arguments":{"n":""" + number + """}}}"""));
 
     [Fact]
     public void RefusesANumberThatLosesDigitsOutsideTheArguments() =>
