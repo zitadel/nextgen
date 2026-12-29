@@ -84,3 +84,30 @@ func TestARoleNeedsATeam(t *testing.T) {
 		t.Error(got, err)
 	}
 }
+
+func TestRolesAndScopesAreKeptApart(t *testing.T) {
+	t.Parallel()
+	p := principal(t)
+	got, err := permission.Decide(t.Context(), allow{1}, []permission.ZitadelQuestion{
+		{Principal: p, Subject: permission.Scope("admin")},
+		{Principal: p, Subject: permission.Role("root")},
+	})
+	if err != nil || got[0].Allowed || got[1].Allowed {
+		t.Error(got, err)
+	}
+}
+
+func TestARoleOfNoTeamIsRefused(t *testing.T) {
+	t.Parallel()
+	p, err := dialect.NewV4().Principal(jose.ZitadelClaims{
+		"sub": "ada", "auth_time": float64(1),
+		"urn:zitadel:iam:org:project:roles": map[string]any{"admin": map[string]any{}},
+	}, credential.ZitadelAccessToken{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := permission.ZitadelRoleDecider{}.Decide(t.Context(), []permission.ZitadelQuestion{{Principal: p, Subject: permission.Role("admin")}})
+	if err != nil || got[0].Allowed {
+		t.Error(got, err)
+	}
+}
