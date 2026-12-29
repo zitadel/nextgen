@@ -307,6 +307,12 @@ type prober interface {
 	probe(r *http.Request) (ZitadelUserSession, bool, []*http.Cookie, error)
 }
 
+// lapser is a source that clears its own cookies when a session has ended by
+// its idle or maximum lifetime.
+type lapser interface {
+	lapsed(ctx context.Context, r *http.Request) []*http.Cookie
+}
+
 // Hosted reports whether the sessions are those of the hosted login.
 func (s *ZitadelSessions) Hosted() bool {
 	_, ok := s.source.(*ZitadelHostedSession)
@@ -328,8 +334,11 @@ func (s *ZitadelSessions) Fresh(r *http.Request) (session ZitadelUserSession, fo
 		return p.probe(r)
 	}
 	session, found, err = s.source.Load(r)
-	if err != nil || !found {
+	if err != nil {
 		return ZitadelUserSession{}, false, nil, err
+	}
+	if !found {
+		return ZitadelUserSession{}, false, s.lapsed(r), nil
 	}
 	ctx := r.Context()
 	now := s.clock()
@@ -369,6 +378,16 @@ func (s *ZitadelSessions) Fresh(r *http.Request) (session ZitadelUserSession, fo
 		session.stored = true
 	}
 	return session, true, cookies, nil
+}
+
+// lapsed returns the cookies that clear a session of the library's own source
+// whose lifetime has passed. Another source owns no cookie for the library to
+// clear.
+func (s *ZitadelSessions) lapsed(r *http.Request) []*http.Cookie {
+	if l, ok := s.source.(lapser); ok {
+		return l.lapsed(r.Context(), r)
+	}
+	return nil
 }
 
 // refused applies the rule for a refused renewal. A store ends the session

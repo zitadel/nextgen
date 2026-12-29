@@ -93,6 +93,26 @@ func NewCookie(sealer credential.ZitadelSealer, lifetime config.ZitadelLifetime,
 // Load reads the cookie. A cookie that cannot be opened or has ended counts as
 // no session.
 func (c *ZitadelCookieSession) Load(r *http.Request) (ZitadelUserSession, bool, error) {
+	s, ok := c.open(r)
+	if !ok || expired(s, c.lifetime, c.clock()) {
+		return ZitadelUserSession{}, false, nil
+	}
+	return s, true, nil
+}
+
+// lapsed returns the cookies that clear the session of the request when its idle
+// or maximum lifetime has passed. A cookie that cannot be opened is not cleared.
+func (c *ZitadelCookieSession) lapsed(ctx context.Context, r *http.Request) []*http.Cookie {
+	s, ok := c.open(r)
+	if !ok || !expired(s, c.lifetime, c.clock()) {
+		return nil
+	}
+	cookies, _ := c.End(ctx, s)
+	return cookies
+}
+
+// open reads and opens the session in the cookie or its chunks, whatever its age.
+func (c *ZitadelCookieSession) open(r *http.Request) (ZitadelUserSession, bool) {
 	var value strings.Builder
 	chunks := 0
 	if one, err := r.Cookie(c.names.name); err == nil {
@@ -108,18 +128,18 @@ func (c *ZitadelCookieSession) Load(r *http.Request) (ZitadelUserSession, bool, 
 		}
 	}
 	if value.Len() == 0 {
-		return ZitadelUserSession{}, false, nil
+		return ZitadelUserSession{}, false
 	}
 	raw, err := c.sealer.Open(purpose, value.String())
 	if err != nil {
-		return ZitadelUserSession{}, false, nil
+		return ZitadelUserSession{}, false
 	}
 	s, err := decode(raw, c.clock)
-	if err != nil || expired(s, c.lifetime, c.clock()) {
-		return ZitadelUserSession{}, false, nil
+	if err != nil {
+		return ZitadelUserSession{}, false
 	}
 	s.chunks, s.stored = chunks, true
-	return s, true, nil
+	return s, true
 }
 
 // Save seals the session into one cookie or several chunks, and clears the
@@ -237,18 +257,55 @@ func storeError(err error) error {
 
 // Load reads the session that the cookie names.
 func (s *ZitadelStoredSession) Load(r *http.Request) (ZitadelUserSession, bool, error) {
+	id, ok := s.cookieID(r)
+	if !ok {
+		return ZitadelUserSession{}, false, nil
+	}
+	return s.reload(r.Context(), id)
+}
+
+// lapsed deletes the record of the session of the request when its idle or
+// maximum lifetime has passed, and returns the cookies that clear it.
+func (s *ZitadelStoredSession) lapsed(ctx context.Context, r *http.Request) []*http.Cookie {
+	id, ok := s.cookieID(r)
+	if !ok {
+		return nil
+	}
+	session, found, err := s.fetch(ctx, id)
+	if err != nil || !found || !expired(session, s.lifetime, s.clock()) {
+		return nil
+	}
+	cookies, err := s.End(ctx, session)
+	if err != nil {
+		return []*http.Cookie{s.names.cookie(s.names.name, "", -1)}
+	}
+	return cookies
+}
+
+// cookieID opens the session ID that the cookie of the request holds.
+func (s *ZitadelStoredSession) cookieID(r *http.Request) (identifier.ZitadelSessionID, bool) {
 	cookie, err := r.Cookie(s.names.name)
 	if err != nil {
-		return ZitadelUserSession{}, false, nil
+		return "", false
 	}
 	id, err := s.sealer.Open(idPurpose, cookie.Value)
 	if err != nil {
-		return ZitadelUserSession{}, false, nil
+		return "", false
 	}
-	return s.reload(r.Context(), identifier.ZitadelSessionID(id))
+	return identifier.ZitadelSessionID(id), true
 }
 
 func (s *ZitadelStoredSession) reload(ctx context.Context, id identifier.ZitadelSessionID) (ZitadelUserSession, bool, error) {
+	session, found, err := s.fetch(ctx, id)
+	if err != nil || !found || expired(session, s.lifetime, s.clock()) {
+		return ZitadelUserSession{}, false, err
+	}
+	session.stored = true
+	return session, true, nil
+}
+
+// fetch reads the record of the session, whatever its age.
+func (s *ZitadelStoredSession) fetch(ctx context.Context, id identifier.ZitadelSessionID) (ZitadelUserSession, bool, error) {
 	record, found, err := s.store.Read(ctx, id)
 	if err != nil {
 		return ZitadelUserSession{}, false, storeError(err)
@@ -262,10 +319,9 @@ func (s *ZitadelStoredSession) reload(ctx context.Context, id identifier.Zitadel
 	}
 	session, err := decode(raw, s.clock)
 	// The record must belong to the ID, so that a store mix-up ends the session.
-	if err != nil || session.ID != id || expired(session, s.lifetime, s.clock()) {
+	if err != nil || session.ID != id {
 		return ZitadelUserSession{}, false, nil
 	}
-	session.stored = true
 	return session, true, nil
 }
 

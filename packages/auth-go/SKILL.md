@@ -245,6 +245,8 @@ if err != nil {
 a, err := auth.New(cfg, auth.WithSessionSource(source))
 ```
 
+A request whose session has passed its idle or maximum lifetime is refused, and the response clears the session cookie with its chunks. A stored session also has its record deleted.
+
 ## Hosted login
 
 A hosted session is for the login that runs in the Zitadel web components on your own page. It needs no OIDC client. Set the address of the server, the project and its secret.

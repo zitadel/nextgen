@@ -2,7 +2,7 @@
 
 A session is the logged-in state of one user. The library has three kinds.
 
-The default is a sealed cookie. It needs no database.
+The default is a sealed cookie. It needs no database. A request whose session has passed its idle or maximum lifetime is refused, and the response clears the cookie with its chunks. A stored session also has its record deleted.
 
 A stored session keeps the data on the server. The cookie holds only the sealed session ID. Back-channel logout needs this kind, with a store that also implements `session.ZitadelSessionIndex`. The memory store does.
 
