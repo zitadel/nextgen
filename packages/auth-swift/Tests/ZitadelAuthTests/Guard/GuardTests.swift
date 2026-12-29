@@ -21,11 +21,13 @@ private func refuse(_ status: Int, _ code: ZitadelErrorCode, problemDetails: Boo
 }
 
 // A result without a kind and a missing guard do not compile.
-@Test(arguments: [
-    (ZitadelGuardResult.proceed(ZitadelProceed()), 299), (refuse(403, .permissionMissing), 403),
-    (refuse(200, .permissionMissing), 500), (refuse(503, .tryAgain, problemDetails: true), 503),
+@Test("writes a result %s", arguments: [
+    ("that proceeds", ZitadelGuardResult.proceed(ZitadelProceed()), 299),
+    ("that refuses", refuse(403, .permissionMissing), 403),
+    ("that refuses with 200", refuse(200, .permissionMissing), 500),
+    ("with problem details", refuse(503, .tryAgain, problemDetails: true), 503),
 ])
-private func Results(_ result: ZitadelGuardResult, _ status: Int) async {
+private func writesAResult(_ name: String, _ result: ZitadelGuardResult, _ status: Int) async {
     #expect(await serve(Fixed(result)).status == status)
 }
 
@@ -38,7 +40,7 @@ private func read(_ authorization: String, _ address: String = url) throws -> Zi
         #expect(try read("bearer abc")?.reveal() == "abc")
     }
 
-    @Test(arguments: ["Bearer", "Bearer a b", "Bearer a,b"])
+    @Test("refuses the header %j", arguments: ["Bearer", "Bearer a b", "Bearer a,b"])
     func refusesTheHeader(_ header: String) {
         #expect(throws: ZitadelAuthError.self) { _ = try read(header) }
     }
@@ -70,17 +72,11 @@ private struct Parts {
         }
     }
 
-    @Test func refusesToBuildWithoutCallers() {
-        #expect(throws: ZitadelAuthError.self) {
-            _ = try ZitadelRejectGuard(try Parts.make(), ZitadelRejectOptions(callers: []))
-        }
-    }
-
-    @Test func refusesToBuildWithAnExpectationWithoutAudiences() {
-        #expect(throws: ZitadelAuthError.self) {
-            let expectation = ZitadelExpectation(issuer: try ZitadelIssuer("https://i.example"), audiences: [])
-            _ = try ZitadelRejectGuard(try Parts.make(), ZitadelRejectOptions(expectation: expectation))
-        }
+    @Test("refuses to build %s", arguments: ["without callers", "with an expectation without audiences"])
+    func refusesToBuild(_ name: String) throws {
+        let expectation = ZitadelExpectation(issuer: try ZitadelIssuer("https://i.example"), audiences: [])
+        let options = name == "without callers" ? ZitadelRejectOptions(callers: []) : ZitadelRejectOptions(expectation: expectation)
+        #expect(throws: ZitadelAuthError.self) { _ = try ZitadelRejectGuard(try Parts.make(), options) }
     }
 
     @Test func challengesACallerWithoutAVerifier() async throws {
@@ -90,12 +86,12 @@ private struct Parts {
     }
 }
 
-@Test private func ARefusalHasNoBodyWithoutProblemDetails() async {
+@Test private func writesAnEmpty403() async {
     let response = await serve(Fixed(refuse(403, .permissionMissing)))
     #expect(response.status == 403 && response.body.isEmpty)
 }
 
-@Test private func ABearerTokenIsNotADPoPToken() throws {
+@Test private func leavesATokenOfTheDPoPSchemeAlone() throws {
     #expect(try read("DPoP at") == nil)
 }
 
@@ -121,7 +117,7 @@ private struct Parts {
 private let cookie = "a=1; Path=/"
 
 @Suite private struct CookiesAreSecureExceptOnTheOwnMachine {
-    @Test(arguments: [
+    @Test("on %s", arguments: [
         ("app.example.com", true), ("localhost.evil.example", true), ("10.0.0.2:8080", true),
         ("localhost:3000", false), ("127.0.0.1", false), ("[::1]:8080", false), ("app.localhost", true),
         ("127.0.0.2", true),
@@ -148,7 +144,7 @@ private actor CountingSource: ZitadelUserSessionSource {
     func end(_ session: ZitadelUserSession) async throws -> [String] { [] }
 }
 
-@Test private func aSessionIsOpenedOnceForEachInstance() async throws {
+@Test private func doesNotGiveOneInstanceTheSessionThatAnotherOpened() async throws {
     let (first, second) = (CountingSource(), CountingSource())
     let (one, other) = (ZitadelSessions(source: first), ZitadelSessions(source: second))
     let state = ZitadelRequestState()
