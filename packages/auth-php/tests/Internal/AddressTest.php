@@ -84,6 +84,9 @@ final class AddressTest extends TestCase
             '224.0.0.1' => false, 'ff02::1' => false,
             '64:ff9b::a9fe:a9fe' => false, '64:ff9b:1::1' => false, '2002:7f00:1::' => false,
             '::ffff:100.64.0.1' => false, '::ffff:8.8.8.8' => false, '2606:4700::1111' => true,
+            '172.32.0.1' => true, '::7f00:1' => false, '0:0:0:0:0:ffff:127.0.0.1' => false,
+            '64:ff9b::7f00:1' => false, '2001:0:4136:e378::1' => false, 'not an address' => false,
+            'fe80::1%en0' => false,
         ];
         foreach ($cases as $address => $public) {
             yield $address => [$address, $public];

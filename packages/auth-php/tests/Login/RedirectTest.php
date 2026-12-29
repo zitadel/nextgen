@@ -7,6 +7,7 @@ namespace Zitadel\Auth\Tests\Login;
 use Nyholm\Psr7\Factory\Psr17Factory;
 use Nyholm\Psr7\ServerRequest;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use Zitadel\Auth\Authorize\ZitadelAssurance;
 use Zitadel\Auth\Config\ZitadelSignInOptions;
 use Zitadel\Auth\Credential\ZitadelSealer;
@@ -570,6 +571,41 @@ final class RedirectTest extends AuthTestCase
         $url = ZitadelLogin::loginPageUrl('/login?z=1&lang=a+b', '/a', new ZitadelSignInOptions('ada', 'reauth', 'acme'));
 
         self::assertSame('account_name=ada&flow_purpose=reauth&lang=a+b&next=%2Fa&team_id=acme&z=1', $url->getRawQuery());
+    }
+
+    public function testTheAssuranceIsWrittenInTheSharedForm(): void
+    {
+        $sealer = new ZitadelSealer([new ZitadelSecret(str_repeat('s', 32))]);
+        $cookie = new ZitadelAttemptCookie($sealer, $this->clock);
+        $now = $this->clock->now()->getTimestamp();
+
+        $written = $cookie->write([new ZitadelLoginAttempt('s', 'n', 'v', '/', $now, new ZitadelAssurance(true, new \DateInterval('PT2S'), ['x']))]);
+
+        self::assertSame(
+            [['state' => 's', 'nonce' => 'n', 'verifier' => 'v', 'return_to' => '/', 'created_at' => $now, 'assurance' => ['mfa' => true, 'maxAgeSeconds' => 2, 'acrValues' => ['x']]]],
+            json_decode($sealer->open('attempt', $written->value), true),
+        );
+    }
+
+    #[TestWith([[], null], 'an empty assurance is none')]
+    #[TestWith([['mfa' => true, 'maxAgeSeconds' => 3, 'acrValues' => ['x']], ['mfa' => true, 'maxAgeSeconds' => 3, 'acrValues' => ['x']]], 'the shared form is read')]
+    public function testTheAssuranceOfAnAttemptIsReadInTheSharedForm(array $wire, ?array $expected): void
+    {
+        $sealer = new ZitadelSealer([new ZitadelSecret(str_repeat('s', 32))]);
+        $cookie = new ZitadelAttemptCookie($sealer, $this->clock);
+        $now = $this->clock->now()->getTimestamp();
+        $value = $sealer->seal('attempt', json_encode([['state' => 's', 'nonce' => 'n', 'verifier' => 'v', 'return_to' => '/', 'created_at' => $now, 'assurance' => $wire]], JSON_THROW_ON_ERROR));
+        $request = new ServerRequest('GET', 'https://app.example.com/')->withCookieParams([$cookie->name => $value]);
+
+        self::assertSame($expected, $cookie->read($request)[0]->toArray()['assurance'] ?? null);
+    }
+
+    public function testTheLoginPageNamesNoOtherHostInNext(): void
+    {
+        $url = ZitadelLogin::loginPageUrl('/login', '//evil.example');
+
+        self::assertSame('/login', $url->getRawPath());
+        self::assertSame('next=%2Fevil.example', $url->getRawQuery());
     }
 
     public function testPendingSignInVectors(): void

@@ -15,6 +15,7 @@ use Zitadel\Auth\Identifier\ZitadelAudience;
 use Zitadel\Auth\Identifier\ZitadelIssuer;
 use Zitadel\Auth\Identifier\ZitadelKeyId;
 use Zitadel\Auth\Internal\Base64Url;
+use Zitadel\Auth\Internal\Der;
 use Zitadel\Auth\Internal\Json;
 use Zitadel\Auth\Jose\ZitadelAlgorithmInterface;
 use Zitadel\Auth\Jose\ZitadelClaims;
@@ -302,6 +303,15 @@ final class JoseTest extends AuthTestCase
 
     private const int NOW = 1_800_000_000;
 
+    public function testThePublicKeyShowsNoPrivateMember(): void
+    {
+        $signer = new ZitadelPemSigner(new ZitadelSecret(self::pem(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1'])), 'ES256');
+        $jwt = ZitadelJwt::parse(ZitadelJwt::sign($signer, ['sub' => 'ada']));
+
+        $jwt->verify($signer->publicKey(), ZitadelStandardAlgorithms::all());
+        self::assertArrayNotHasKey('d', $signer->publicKey()->toJwk());
+    }
+
     /** @param array<string, mixed>|null $options no options for a name that is no algorithm */
     #[DataProvider('algorithms')]
     public function testSignAndVerifyEveryAlgorithm(string $name, ?array $options): void
@@ -424,6 +434,14 @@ final class JoseTest extends AuthTestCase
         self::assertSame('fake-1', $jwt->keyId()?->value);
     }
 
+    public function testATokenOfAnotherTypeIsRefused(): void
+    {
+        $jwt = ZitadelJwt::parse($this->issuer->sign(['aud' => 'api', 'exp' => self::NOW + 100], self::NOW, 'JWT'));
+
+        $this->expectException(ZitadelTokenInvalidException::class);
+        $jwt->validate($this->issuer->issuer, [new ZitadelAudience('api')], self::NOW, 'at+jwt', 60);
+    }
+
     /** @return iterable<string, array{array<string, mixed>, ?class-string<ZitadelAuthException>}> */
     public static function times(): iterable
     {
@@ -437,6 +455,7 @@ final class JoseTest extends AuthTestCase
         yield 'issuer' => [['iss' => 'https://evil.example.com'], ZitadelTokenInvalidException::class];
         yield 'audience' => [['aud' => 'other'], ZitadelTokenInvalidException::class];
         yield 'an audience list' => [['aud' => ['api'], 'sub' => 'u'], null];
+        yield 'a future iat within the leeway' => [['exp' => $now - 10, 'iat' => $now + 10], null];
     }
 
 
@@ -536,6 +555,10 @@ final class JoseTest extends AuthTestCase
             $signer = new ZitadelPemSigner(new ZitadelSecret($ec), 'ES256');
             self::assertFalse(ZitadelStandardAlgorithms::named('RS256')?->verify($signer->publicKey(), 'd', $signer->sign('d')));
         }];
+        yield 'an RSA key of fewer than 2048 bits' => [static function (self $t): void {
+            $t->expectException(ZitadelConfigInvalidException::class);
+            new ZitadelPemSigner(new ZitadelSecret(self::pem(['private_key_type' => OPENSSL_KEYTYPE_RSA, 'private_key_bits' => 1024])), 'RS256');
+        }];
         yield 'a signature of other data' => [static function (self $t): void {
             $ec = self::pem(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
             $signer = new ZitadelPemSigner(new ZitadelSecret($ec), 'ES256');
@@ -581,9 +604,33 @@ final class JoseTest extends AuthTestCase
             $t->expectException(ZitadelConfigInvalidException::class);
             new ZitadelKeyFileSigner(new ZitadelSecret('{"keyId":"1","userId":"2","key":"x"}'));
         }];
+        yield 'a JSON null' => [static function (self $t): void {
+            $t->expectException(ZitadelConfigInvalidException::class);
+            new ZitadelKeyFileSigner(new ZitadelSecret('null'));
+        }];
         yield 'a file that is missing' => [static function (self $t): void {
             $t->expectException(ZitadelConfigInvalidException::class);
             ZitadelKeyFileSigner::open('does-not-exist.json');
+        }];
+        yield 'a ZITADEL key file with a PKCS#1 key' => [static function (self $t): void {
+            $file = json_encode(['type' => 'serviceaccount', 'keyId' => '7', 'userId' => 'svc', 'key' => self::pkcs1()], JSON_THROW_ON_ERROR);
+            $signer = new ZitadelKeyFileSigner(new ZitadelSecret($file));
+
+            self::assertSame('svc', $signer->subject());
+            ZitadelJwt::parse(ZitadelJwt::sign($signer, ['sub' => 'ada']))->verify($signer->publicKey(), ZitadelStandardAlgorithms::all());
+        }];
+        yield 'a file with a key of the service account' => [static function (self $t): void {
+            $path = tempnam(sys_get_temp_dir(), 'key');
+            self::assertIsString($path);
+            try {
+                file_put_contents($path, json_encode(['type' => 'serviceaccount', 'keyId' => 'k', 'userId' => 'u', 'key' => self::pkcs1()], JSON_THROW_ON_ERROR));
+                $signer = ZitadelKeyFileSigner::open($path);
+
+                self::assertSame('u', $signer->subject());
+                self::assertSame(256, strlen($signer->sign('x')));
+            } finally {
+                unlink($path);
+            }
         }];
     }
 
@@ -807,6 +854,17 @@ final class JoseTest extends AuthTestCase
         assert(is_string($token));
 
         self::assertSame($case['plaintext'], ZitadelPemDecrypter::fromPem($pem)->decrypt($token));
+    }
+
+    private static function pkcs1(): string
+    {
+        $key = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_RSA, 'private_key_bits' => 2048]);
+        self::assertNotFalse($key);
+        $rsa = openssl_pkey_get_details($key)['rsa'] ?? [];
+        $numbers = [$rsa['n'], $rsa['e'], $rsa['d'], $rsa['p'], $rsa['q'], $rsa['dmp1'], $rsa['dmq1'], $rsa['iqmp']];
+        $der = Der::sequence(Der::integer("\0"), ...array_map(Der::integer(...), $numbers));
+
+        return "-----BEGIN RSA PRIVATE KEY-----\n" . chunk_split(base64_encode($der), 64, "\n") . "-----END RSA PRIVATE KEY-----\n";
     }
 
     /** @param array<string, mixed> $options */

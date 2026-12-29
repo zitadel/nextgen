@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Zitadel\Auth\Tests\Login;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use Psr\Http\Message\RequestInterface;
 use Zitadel\Auth\Authorize\ZitadelAssurance;
 use Zitadel\Auth\Authorize\ZitadelAuthorizeAnswer;
@@ -25,6 +26,8 @@ use Zitadel\Auth\Identifier\ZitadelClientId;
 use Zitadel\Auth\Identifier\ZitadelProjectId;
 use Zitadel\Auth\Identifier\ZitadelResourceUrl;
 use Zitadel\Auth\Identifier\ZitadelScope;
+use Zitadel\Auth\Identifier\ZitadelTeamId;
+use Zitadel\Auth\Identifier\ZitadelUserId;
 use Zitadel\Auth\Login\ZitadelLoginHookInterface;
 use Zitadel\Auth\Login\ZitadelLoginStartOptions;
 use Zitadel\Auth\Login\ZitadelLoopbackLogin;
@@ -63,6 +66,31 @@ final class LoginTest extends AuthTestCase
             parse_str((string) $redirect->location->getRawQuery(), $query);
 
             self::assertSame('S256', $query['code_challenge_method'] ?? null);
+        }];
+        yield 'starts with the team, the login hint and the prompt' => [static function (self $t): void {
+            $redirect = $t->auth()->login->start(new ZitadelLoginStartOptions(
+                loginHint: 'a@b.c',
+                team: new ZitadelTeamId('t1'),
+                prompt: ZitadelPrompt::Login,
+            ));
+            parse_str((string) $redirect->location->getRawQuery(), $query);
+
+            self::assertIsString($query['scope'] ?? null);
+            self::assertStringContainsString('urn:zitadel:iam:org:id:t1', $query['scope']);
+            self::assertSame('a@b.c', $query['login_hint'] ?? null);
+            self::assertSame('login', $query['prompt'] ?? null);
+            self::assertStringStartsWith('__Host-zitadel-attempt=', $redirect->cookies[0]);
+            self::assertStringNotContainsString((string) ($query['state'] ?? ''), $redirect->cookies[0]);
+        }];
+        yield 'keeps offline_access when it is configured' => [static function (self $t): void {
+            parse_str((string) $t->configured([new ZitadelScope('offline_access')])->login->start()->location->getRawQuery(), $query);
+
+            self::assertSame('openid offline_access', $query['scope'] ?? null);
+        }];
+        yield 'keeps offline_access when the configured list is empty' => [static function (self $t): void {
+            parse_str((string) $t->configured([])->login->start()->location->getRawQuery(), $query);
+
+            self::assertSame('openid offline_access', $query['scope'] ?? null);
         }];
         yield 'names the callback' => [static function (self $t): void {
             $auth = $t->auth();
@@ -250,6 +278,29 @@ final class LoginTest extends AuthTestCase
             $t->clock->advance(1);
             self::assertNull($t->cache->get($key));
         }];
+        yield 'a state without a code' => [static function (self $t): void {
+            [$auth, $redirect, $state] = $t->attemptLogin();
+            try {
+                $auth->login->finish($t->request($redirect->cookies, ['state' => $state]));
+                self::fail('The callback was accepted.');
+            } catch (ZitadelAuthException $e) {
+                self::assertInstanceOf(ZitadelCallbackInvalidException::class, $e);
+            }
+
+            self::assertSame([], array_values(array_filter(
+                $t->issuer->requests,
+                static fn(RequestInterface $r): bool => $r->getUri()->getPath() === '/token',
+            )));
+        }];
+        yield 'an expired attempt' => [static function (self $t): void {
+            [$auth, $redirect, $state] = $t->attemptLogin();
+            $t->answerWithUser($redirect);
+            $callback = $t->request($redirect->cookies, ['code' => 'c', 'state' => $state]);
+            $t->clock->advance(601);
+            $t->expectException(ZitadelCallbackInvalidException::class);
+
+            $auth->login->finish($callback);
+        }];
         yield 'an ID token with another nonce' => [static function (self $t): void {
             $t->expectException(ZitadelTokenInvalidException::class);
             $t->logIn($t->auth(), ['nonce' => 'other']);
@@ -269,6 +320,39 @@ final class LoginTest extends AuthTestCase
         yield 'a return address of another site is dropped' => [static function (self $t): void {
             self::assertSame('/', $t->logIn($t->auth(), returnTo: '//evil.com')->returnTo->toString());
         }];
+    }
+
+    public function testTheRefusalKeepsTheCauseOfAHook(): void
+    {
+        $cause = new \DomainException('blocked');
+        $hook = new readonly class ($cause) implements ZitadelLoginHookInterface {
+            public function __construct(private \Throwable $cause) {}
+
+            #[\Override]
+            public function afterLogin(ZitadelUserSession $session): ZitadelUserSession
+            {
+                throw $this->cause;
+            }
+        };
+        try {
+            $this->logIn($this->auth(new ZitadelAuthOptions(clock: $this->clock, loginHooks: [$hook])));
+            self::fail('The hook did not refuse.');
+        } catch (ZitadelLoginRefusedException $e) {
+            self::assertSame($cause, $e->getPrevious());
+        }
+    }
+
+    public function testAHookMayNotChangeTheUser(): void
+    {
+        $changing = new readonly class implements ZitadelLoginHookInterface {
+            #[\Override]
+            public function afterLogin(ZitadelUserSession $session): ZitadelUserSession
+            {
+                return clone($session, ['userId' => new ZitadelUserId('other-user')]);
+            }
+        };
+        $this->expectException(ZitadelConfigInvalidException::class);
+        $this->logIn($this->auth(new ZitadelAuthOptions(clock: $this->clock, loginHooks: [$changing])));
     }
 
     public function testHookRefuses(): void
@@ -302,7 +386,9 @@ final class LoginTest extends AuthTestCase
         $this->logIn($this->auth(new ZitadelAuthOptions(clock: $this->clock, loginHooks: [$changing])));
     }
 
-    public function testAnAuthorizedPartyThatIsNotAStringIsRefused(): void
+    #[TestWith([['other'], 'a list'])]
+    #[TestWith([1, 'a number'])]
+    public function testAnAuthorizedPartyThatIsNotAStringIsRefused(mixed $party): void
     {
         [$auth, $redirect, $state] = $this->attemptLogin();
         parse_str((string) $redirect->location->getRawQuery(), $query);
@@ -310,7 +396,7 @@ final class LoginTest extends AuthTestCase
             'access_token' => 'a',
             'token_type' => 'Bearer',
             'id_token' => $this->issuer->sign(
-                ['aud' => self::CLIENT, 'sub' => 'u', 'nonce' => $query['nonce'] ?? null, 'azp' => ['other']],
+                ['aud' => self::CLIENT, 'sub' => 'u', 'nonce' => $query['nonce'] ?? null, 'azp' => $party],
                 $this->clock->now()->getTimestamp(),
                 'JWT',
             ),
@@ -353,17 +439,28 @@ final class LoginTest extends AuthTestCase
         yield 'request' => [static function (self $t): void {
             $t->refusesAStepThatReplaces('request');
         }];
+        yield 'appends scope' => [static function (self $t): void {
+            $t->refusesAStepThatReplaces('scope', true);
+        }];
+        yield 'appends state' => [static function (self $t): void {
+            $t->refusesAStepThatReplaces('state', true);
+        }];
     }
 
-    private function refusesAStepThatReplaces(string $name): void
+    private function refusesAStepThatReplaces(string $name, bool $append = false): void
     {
-        $step = new readonly class ($name) implements ZitadelAuthorizeStepInterface {
-            public function __construct(private string $name) {}
+        $step = new readonly class ($name, $append) implements ZitadelAuthorizeStepInterface {
+            public function __construct(private string $name, private bool $append) {}
 
             #[\Override]
             public function prepare(ZitadelAuthorizeRequest $request): ZitadelAuthorizeRequest
             {
-                return $request->withParameter($this->name, 'mine');
+                if (!$this->append) {
+                    return $request->withParameter($this->name, 'mine');
+                }
+                $current = $request->parameters[$this->name] ?? '';
+
+                return $request->withParameter($this->name, [is_string($current) ? $current : '', 'mine']);
             }
 
             #[\Override]
@@ -435,6 +532,25 @@ final class LoginTest extends AuthTestCase
             $t->expectException(ZitadelTryAgainException::class);
             $t->loopback()->login(static function (): void {}, new ZitadelLoginStartOptions(), new \DateInterval('PT0S'));
         }];
+    }
+
+    public function testAnotherStateIsAnsweredNotFoundWhileTheLoginWaits(): void
+    {
+        $wrong = function (\Uri\Rfc3986\Uri $address): void {
+            parse_str((string) $address->getRawQuery(), $query);
+            self::assertIsString($query['redirect_uri'] ?? null);
+            $this->answer($query['redirect_uri'], 'code=c&state=wrong');
+        };
+        try {
+            $this->loopback()->login($wrong, new ZitadelLoginStartOptions(), new \DateInterval('PT1S'));
+            self::fail('The login did not wait for its answer.');
+        } catch (ZitadelTryAgainException) {
+        }
+        $socket = array_last($this->sockets);
+        self::assertIsResource($socket);
+        stream_set_timeout($socket, 1);
+
+        self::assertSame("HTTP/1.1 404 Not Found\r\n", fgets($socket));
     }
 
     /** Answers the login as a browser does. */
@@ -545,7 +661,8 @@ final class LoginTest extends AuthTestCase
         }
     }
 
-    private function configured(): ZitadelAuth
+    /** @param list<ZitadelScope> $scopes */
+    private function configured(array $scopes = [new ZitadelScope('profile')]): ZitadelAuth
     {
         $config = $this->config();
 
@@ -557,7 +674,7 @@ final class LoginTest extends AuthTestCase
                 $config->redirectUrl,
                 $config->secrets,
                 $config->lifetime,
-                [new ZitadelScope('profile')],
+                $scopes,
             ),
             $this->http(),
             $this->cache,

@@ -25,10 +25,10 @@ final class IdentifierTest extends TestCase
 {
     private const array ADDRESSES = [
         'https://acme.zitadel.cloud', 'https://ACME.zitadel.cloud/', 'http://localhost:8080',
-        'http://127.0.0.1', 'http://[::1]:9000/path',
+        'http://127.0.0.1', 'http://[::1]:9000/path', 'https://a.example/@x',
     ];
 
-    private const array BAD_ADDRESSES = ['not a url', '/relative', 'ftp://example.com', 'http://example.com', 'https://example.com/#x', '', 'https://user:s3cret@a.example', 'https://user@a.example/x', 'https://@a.example'];
+    private const array BAD_ADDRESSES = ['not a url', '/relative', 'ftp://example.com', 'http://example.com', 'https://example.com/#x', '', 'https://user:s3cret@a.example', 'https://user@a.example/x', 'https://@a.example', ' https://a.example', 'acme.zitadel.cloud'];
 
     #[DataProvider('addresses')]
     public function testResourceUrlAudienceKeepsText(string $class, string $how, string $address): void
@@ -89,6 +89,13 @@ final class IdentifierTest extends TestCase
             yield "$name refuses an empty value" => [$class, 'refused', ''];
         }
         yield 'a scope refuses a space' => [ZitadelScope::class, 'refused', 'read write'];
+    }
+
+    public function testScopesWriteBackTheValuesThatTheyRead(): void
+    {
+        $scopes = array_map(static fn(string $one): ZitadelScope => new ZitadelScope($one), ['a', 'b']);
+
+        self::assertSame(['a', 'b'], array_map(static fn(ZitadelScope $scope): string => (string) $scope, $scopes));
     }
 
     private static function assertRefused(\Closure $build): void

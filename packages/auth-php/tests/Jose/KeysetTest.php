@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Zitadel\Auth\Tests\Jose;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use Psr\Http\Message\RequestInterface;
 use Zitadel\Auth\Credential\ZitadelSecret;
 use Zitadel\Auth\Failure\ZitadelServerUnavailableException;
@@ -16,6 +17,8 @@ use Zitadel\Auth\Jose\ZitadelPublicKey;
 use Zitadel\Auth\Jose\ZitadelStandardAlgorithms;
 use Zitadel\Auth\Metadata\ZitadelDiscovery;
 use Zitadel\Auth\Port\ZitadelCacheInterface;
+use Zitadel\Auth\Port\ZitadelHttpClient;
+use Zitadel\Auth\Testkit\ZitadelScriptedTransport;
 use Zitadel\Auth\Tests\AuthTestCase;
 
 final class KeysetTest extends AuthTestCase
@@ -143,6 +146,52 @@ final class KeysetTest extends AuthTestCase
             $t->expectException(ZitadelTokenInvalidException::class);
             $keys->key($id);
         }];
+    }
+
+    #[TestWith([599, 1], 'a known key is not read again before ten minutes')]
+    #[TestWith([601, 2], 'a known key is read again after ten minutes')]
+    public function testAKnownKeyIsReadAgainAfterTenMinutes(int $seconds, int $reads): void
+    {
+        $keys = $this->keys();
+        $id = $this->issuer->signer->publicKey()->keyId;
+        $keys->key($id);
+        $this->clock->advance($seconds);
+        $keys->key($id);
+
+        self::assertSame($reads, $this->fetches());
+    }
+
+    public function testAnUnreachableServerIsUnavailable(): void
+    {
+        $transport = new ZitadelScriptedTransport($this->issuer);
+        $http = ZitadelHttpClient::from($transport, $this->factory);
+        $discovery = new ZitadelDiscovery($this->issuer->issuer, $http, $this->cache, clock: $this->clock);
+        $discovery->metadata();
+        $transport->failNext(1);
+        $this->expectException(ZitadelServerUnavailableException::class);
+
+        (new ZitadelKeySet($discovery, $http, $this->cache))->keys(null);
+    }
+
+    public function testANullKeyEntryIsSkipped(): void
+    {
+        $this->issuer->answer('/keys', ['keys' => [null, $this->issuer->signer->publicKey()->toJwk()]]);
+
+        self::assertCount(1, $this->keys()->keys(null));
+    }
+
+    public function testAFirstLoadThatFailsIsAskedAgainAtOnce(): void
+    {
+        $keys = $this->keys();
+        $this->issuer->answer('/keys', [], 500);
+        try {
+            $keys->keys(null);
+            self::fail('A key was found.');
+        } catch (ZitadelServerUnavailableException) {
+        }
+        $this->issuer->answer('/keys', ['keys' => [$this->issuer->signer->publicKey()->toJwk()]]);
+
+        self::assertCount(1, $keys->keys(null));
     }
 
     public function testKeySetUnavailable(): void
