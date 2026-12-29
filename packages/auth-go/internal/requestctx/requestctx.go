@@ -56,6 +56,8 @@ func Principal(ctx context.Context) any { return ctx.Value(principalKey) }
 // Approval is the caller that guards approved for one request.
 type Approval struct {
 	Principal any
+	// User names the caller of a session that has no principal.
+	User string
 	// Owners are the instances of the guards that approved the caller.
 	Owners []any
 	// Request is the credentials of the request, or empty for any request.

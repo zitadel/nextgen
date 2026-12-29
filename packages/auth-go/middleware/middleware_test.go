@@ -68,6 +68,41 @@ func TestSessionMiddleware(t *testing.T) {
 
 // behindTheMiddleware serves a request with bob's token and ada's session cookie
 // through the guard of one instance and then the middleware of another or the same.
+func TestASessionWithoutAPrincipalNamesTheCaller(t *testing.T) {
+	t.Parallel()
+	issuer := testkit.NewFakeIssuer(t, testkit.NewFixedClock(time.Now()))
+	a, err := auth.New(issuer.Config(), auth.WithHTTPClient(&http.Client{Transport: failingRefresh{}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	api, err := a.Resource("https://app.example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := a.SessionMiddleware()
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := testkit.NewFakeUser("ada").Session()
+	s.Tokens.ExpiresAt = time.Now().Add(-61 * time.Second)
+	s.Tokens.RefreshToken, _ = credential.NewRefreshToken("r")
+	cookies, err := a.Sessions().Save(t.Context(), s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := m.Handler(guard.Middleware(api.Guard())(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})))
+	r := httptest.NewRequest(http.MethodGet, "/", nil)
+	for _, c := range cookies {
+		r.AddCookie(c)
+	}
+	r.Header.Set("Authorization", "Bearer "+issuer.Token(testkit.NewFakeUser("bob"), "https://app.example.com"))
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	if w.Code != http.StatusForbidden {
+		t.Error("refuses a token of another user behind a session without a principal", w.Code)
+	}
+}
+
 func behindTheMiddleware(t *testing.T, same bool) string {
 	t.Helper()
 	issuer := testkit.NewFakeIssuer(t, testkit.NewFixedClock(time.Now()))
