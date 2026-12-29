@@ -291,9 +291,48 @@ final class PolicyTest extends McpTestCase
     public static function parseRuleCases(): iterable
     {
         yield 'the wire form' => [static fn(self $t) => $t->roundTripsTheWireForm()];
-        foreach (self::malformed() as $name => $row) {
-            yield 'malformed: ' . self::named($name, $row) => [static fn(self $t) => $t->neverReadsAMistakeAsOpen(...$row)];
-        }
+        yield 'a login rule' => [static fn(self $t) => $t->writesOnlyWhatIsSetOfALogin()];
+        yield 'a team rule' => [static fn(self $t) => $t->writesOnlyWhatIsSetOfATeam()];
+    }
+
+    public function testWritesAndReadsIt(): void
+    {
+        $rule = new ZitadelPolicy(proof: ZitadelProof::DPoP);
+
+        self::assertSame(['com.zitadel/access' => ['proof' => 'dpop']], \Zitadel\Auth\Policy\create($rule));
+        self::assertSame(ZitadelProof::DPoP, ZitadelPolicy::fromMeta(['proof' => 'dpop'])->proof);
+    }
+
+    #[DataProvider('refusesTheProofCases')]
+    public function testRefusesTheProof(mixed $proof): void
+    {
+        $this->throws(ZitadelConfigInvalidException::class, fn() => ZitadelPolicy::fromMeta(['proof' => $proof]));
+    }
+
+    /** @return iterable<string, array{mixed}> */
+    public static function refusesTheProofCases(): iterable
+    {
+        yield 'refuses the proof "mtls"' => ['mtls'];
+        yield 'refuses the proof ""' => [''];
+        yield 'refuses the proof "DPoP"' => ['DPoP'];
+        yield 'refuses the proof true' => [true];
+        yield 'refuses the proof null' => [null];
+    }
+
+    public function testRefusesAPublicRuleWithAProof(): void
+    {
+        $this->throws(ZitadelConfigInvalidException::class, fn() => ZitadelPolicy::fromMeta(['public' => true, 'proof' => 'dpop']));
+    }
+
+    #[DataProvider('refusesTheMalformedRuleCases')]
+    public function testRefusesTheMalformedRule(\Closure $case): void
+    {
+        $case($this);
+    }
+
+    /** @return iterable<string, array{\Closure(self): void}> */
+    public static function refusesTheMalformedRuleCases(): iterable
+    {
         yield 'refuses the malformed rule {"public":true,"scopes":["a"]}' => [static fn(self $t) => $t->neverReadsAMistakeAsOpen(['public' => true, 'scopes' => ['a']])];
         yield 'refuses the malformed rule {"visibleToEveryone":"yes"}' => [static fn(self $t) => $t->neverReadsAMistakeAsOpen(['visibleToEveryone' => 'yes'])];
         yield 'refuses the malformed rule {"public":true,"visibleToEveryone":true}' => [static fn(self $t) => $t->neverReadsAMistakeAsOpen(['public' => true, 'visibleToEveryone' => true])];
@@ -305,26 +344,9 @@ final class PolicyTest extends McpTestCase
         yield 'refuses the malformed rule {"login":{"maxAgeSeconds":0}}' => [static fn(self $t) => $t->neverReadsAMistakeAsOpen(['login' => ['maxAgeSeconds' => 0]])];
         yield 'refuses the malformed rule {"team":{"name":"x"}}' => [static fn(self $t) => $t->neverReadsAMistakeAsOpen(['team' => ['name' => 'x']])];
         yield 'refuses the malformed rule "text"' => [static fn(self $t) => $t->neverReadsAMistakeAsOpen('text')];
-        yield 'a login rule' => [static fn(self $t) => $t->writesOnlyWhatIsSetOfALogin()];
-        yield 'a team rule' => [static fn(self $t) => $t->writesOnlyWhatIsSetOfATeam()];
-    }
-
-    #[DataProvider('ruleWritesTheProofCases')]
-    public function testRuleWritesTheProof(\Closure $case): void
-    {
-        $case($this);
-    }
-
-    /** @return iterable<string, array{\Closure(self): void}> */
-    public static function ruleWritesTheProofCases(): iterable
-    {
-        yield 'writes and reads it' => [static fn(self $t) => $t->writesAndReadsTheProof()];
-        yield 'refuses the proof "mtls"' => [static fn(self $t) => $t->neverReadsAMistakeAsOpen(['proof' => 'mtls'])];
-        yield 'refuses the proof ""' => [static fn(self $t) => $t->neverReadsAMistakeAsOpen(['proof' => ''])];
-        yield 'refuses the proof "DPoP"' => [static fn(self $t) => $t->neverReadsAMistakeAsOpen(['proof' => 'DPoP'])];
-        yield 'refuses the proof true' => [static fn(self $t) => $t->neverReadsAMistakeAsOpen(['proof' => true])];
-        yield 'refuses the proof null' => [static fn(self $t) => $t->neverReadsAMistakeAsOpen(['proof' => null])];
-        yield 'refuses a public rule with a proof' => [static fn(self $t) => $t->neverReadsAMistakeAsOpen(['public' => true, 'proof' => 'dpop'])];
+        foreach (self::malformed() as $name => $row) {
+            yield 'malformed: ' . self::named($name, $row) => [static fn(self $t) => $t->neverReadsAMistakeAsOpen(...$row)];
+        }
     }
 
     #[DataProvider('ruleWritesTheVisibilityCases')]
@@ -339,7 +361,6 @@ final class PolicyTest extends McpTestCase
         yield 'to everyone' => [static fn(self $t) => $t->keepsWhoSeesTheEntryAsWritten(true)];
         yield 'to nobody else' => [static fn(self $t) => $t->keepsWhoSeesTheEntryAsWritten(false)];
         yield 'not said' => [static fn(self $t) => $t->leavesTheVisibilityOpen()];
-        yield 'writes the wire form' => [static fn(self $t) => $t->writesTheAccessObjectWithATeam()];
     }
 
     private function roundTripsTheWireForm(): void
@@ -361,18 +382,13 @@ final class PolicyTest extends McpTestCase
         yield ['public'];
         yield [['publik' => true]];
         yield [['public' => 'true']];
-        yield [['public' => true, 'scopes' => ['a']]];
         yield [['scopes' => 'a']];
         yield [['roles' => [1]]];
         yield [['roles' => ['']]];
-        yield [['login' => ['maxAgeSeconds' => 0]]];
         yield [['login' => ['maxAge' => 1]]];
         yield [['team' => ['argument' => '']]];
-        yield [['callers' => []]];
-        yield [['callers' => ['robot']]];
         yield [['visibleToEveryone' => 'true']];
         yield [['visibleToEveryone' => null]];
-        yield [['public' => true, 'visibleToEveryone' => true]];
     }
 
     private function keepsWhoSeesTheEntryAsWritten(bool $everyone): void
@@ -395,7 +411,7 @@ final class PolicyTest extends McpTestCase
         self::assertSame(['argument' => 't'], new ZitadelTeamRule('t', false)->jsonSerialize());
     }
 
-    private function writesTheAccessObjectWithATeam(): void
+    public function testWritesTheWireForm(): void
     {
         self::assertSame(
             ['com.zitadel/access' => ['roles' => ['admin'], 'team' => ['argument' => 'team_id']]],
@@ -406,14 +422,6 @@ final class PolicyTest extends McpTestCase
     private function leavesTheVisibilityOpen(): void
     {
         self::assertNull(ZitadelPolicy::fromMeta([])->visibleToEveryone);
-    }
-
-    private function writesAndReadsTheProof(): void
-    {
-        $rule = new ZitadelPolicy(proof: ZitadelProof::DPoP);
-
-        self::assertSame(['com.zitadel/access' => ['proof' => 'dpop']], \Zitadel\Auth\Policy\create($rule));
-        self::assertSame(ZitadelProof::DPoP, ZitadelPolicy::fromMeta(['proof' => 'dpop'])->proof);
     }
 
     /** @return iterable<string, array{array<string, mixed>}> */
