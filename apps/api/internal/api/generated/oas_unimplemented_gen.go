@@ -1770,6 +1770,10 @@ func (UnimplementedHandler) DeletePlatformVariable(ctx context.Context, params D
 // claimed yet has no admin, so its secret is the only way to delete it. A person's token needs the
 // `project.delete` scope; `project.write` does not cover it.
 //
+// Roles that the project's users and teams hold on other projects are revoked. While one of its teams
+// owns another project, the delete is refused with `409` and `proj.team_owns_project`: delete that
+// project first.
+//
 // A second delete of the same project answers `404`. With the project secret it answers `401`, since
 // the secret was deleted with the project.
 //

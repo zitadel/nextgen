@@ -160,3 +160,53 @@ func TestDeleteProjectAsAPerson(t *testing.T) {
 		assert.Len(t, projectDeletedEvents(t, project.ID), 1)
 	})
 }
+
+// A role sits on the project it was given on, so the delete of the project its
+// holder lives in does not cascade to it. Ownership cannot be revoked without
+// leaving the owned project stuck, so it refuses the delete instead.
+func TestDeleteProjectEndsRolesOnOtherProjects(t *testing.T) {
+	t.Parallel()
+
+	home, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	require.NoError(t, err)
+	granted, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	require.NoError(t, err)
+	harness.CleanupProject(t, home.ID)
+	harness.CleanupProject(t, granted.ID)
+
+	userID, teamID := harness.CreateUserOwnedByTeam(t, home.ID)
+	role := harness.SeedProjectEditor(t, granted.ID, userID)
+	stmts := harness.EnsureServiceDB(t).Statements()
+	ownership := domain.NewClaimTeamAssignment(granted.ID, teamID)
+	require.NoError(t, stmts.CreateAuthzAssignment(t.Context(), ownership))
+
+	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
+	require.NoError(t, err)
+	harness.SetProjectSecretOnApiClient(t, client, home)
+	params := api.DeleteProjectParams{ProjectID: api.ProjectID(home.ID)}
+
+	refused, err := client.DeleteProject(t.Context(), params)
+	require.NoError(t, err)
+	require.IsType(t, &api.DeleteProjectConflict{}, refused, helpers.MustMarshal(t, refused))
+	assert.Contains(t, string(helpers.MustMarshal(t, refused)), granted.ID, "the refusal names the owned project")
+	kept, err := stmts.GetAuthzAssignment(t.Context(), granted.ID, role.ID)
+	require.NoError(t, err)
+	assert.Nil(t, kept.RevokedAt, "a refused delete revokes nothing")
+
+	require.NoError(t, stmts.RevokeAuthzAssignment(t.Context(), granted.ID, ownership.ID))
+	deleted, err := client.DeleteProject(t.Context(), params)
+	require.NoError(t, err)
+	require.IsType(t, &api.DeleteProjectNoContent{}, deleted, helpers.MustMarshal(t, deleted))
+
+	ended, err := stmts.GetAuthzAssignment(t.Context(), granted.ID, role.ID)
+	require.NoError(t, err)
+	assert.NotNil(t, ended.RevokedAt)
+	opts := events.ListOptions(granted.ID, 10)
+	opts.Filter = database.And(opts.Filter,
+		database.Equal(database.Col(domain.EventFieldEventType), string(domain.EventTypeRoleAssignmentDeleted)),
+		database.Equal(database.Col(domain.EventFieldEntityID), role.ID),
+	)
+	recorded, err := stmts.ListEvents(t.Context(), opts)
+	require.NoError(t, err)
+	assert.Len(t, recorded.Items, 1)
+}

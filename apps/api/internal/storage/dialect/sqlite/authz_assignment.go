@@ -56,6 +56,26 @@ WHERE principal_type = ? AND principal_id = ?
   AND revoked_at IS NULL
 ORDER BY project_id, created_at, id`
 
+	listAuthzAssignmentsOnOtherProjectsStmt = `
+SELECT a.id AS id, a.project_id AS project_id, a.catalog_id,
+       a.principal_type, a.principal_id, a.object_type, a.relation,
+       a.scope_kind, a.scope_team_id, a.scope_resource_id,
+       a.grantor_type, a.grantor_id, a.delegation_id,
+       a.expires_at, a.revoked_at, a.created_at AS created_at, a.updated_at
+FROM users u
+JOIN authz_assignments a ON a.principal_type = 'user' AND a.principal_id = u.id
+WHERE u.project_id = ?1 AND a.project_id <> ?1 AND a.revoked_at IS NULL
+UNION ALL
+SELECT a.id, a.project_id, a.catalog_id,
+       a.principal_type, a.principal_id, a.object_type, a.relation,
+       a.scope_kind, a.scope_team_id, a.scope_resource_id,
+       a.grantor_type, a.grantor_id, a.delegation_id,
+       a.expires_at, a.revoked_at, a.created_at, a.updated_at
+FROM teams t
+JOIN authz_assignments a ON a.principal_type = 'team' AND a.principal_id = t.id
+WHERE t.project_id = ?1 AND a.project_id <> ?1 AND a.revoked_at IS NULL
+ORDER BY project_id, created_at, id`
+
 	listActiveAuthzAssignmentsByRelationStmt = `
 SELECT id, project_id, catalog_id,
        principal_type, principal_id, object_type, relation,
@@ -195,6 +215,20 @@ func (s authzAssignmentStatements) ListActiveAuthzAssignmentsByRelation(ctx cont
 // ListActiveAuthzAssignmentsByPrincipal implements [service.AuthzAssignmentStatements].
 func (s authzAssignmentStatements) ListActiveAuthzAssignmentsByPrincipal(ctx context.Context, principalType domain.AuthzPrincipalType, principalID string) ([]*domain.AuthzAssignment, error) {
 	rows, err := s.client.Query(ctx, listActiveAuthzAssignmentsByPrincipalStmt, principalType.String(), principalID)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	defer rows.Close()
+	assignments, err := collectRows(rows, scanAuthzAssignment)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	return assignments, nil
+}
+
+// ListAuthzAssignmentsOnOtherProjects implements [service.AuthzAssignmentStatements].
+func (s authzAssignmentStatements) ListAuthzAssignmentsOnOtherProjects(ctx context.Context, projectID string) ([]*domain.AuthzAssignment, error) {
+	rows, err := s.client.Query(ctx, listAuthzAssignmentsOnOtherProjectsStmt, projectID)
 	if err != nil {
 		return nil, wrapError(err)
 	}

@@ -440,6 +440,7 @@ func projectErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 		domain.ErrProjectPasswordHashInvalid().Code:
 		return errorResponseWithStatusCode(http.StatusBadRequest, err)
 	case domain.ErrProjectAlreadyClaimed().Code,
+		domain.ErrProjectTeamOwnsProject(nil).Code,
 		domain.ErrProjectLastOwner(nil).Code:
 		return errorResponseWithStatusCode(http.StatusConflict, err)
 	case domain.ErrProjectClaimExpired().Code:

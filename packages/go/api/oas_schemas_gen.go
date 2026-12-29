@@ -40199,6 +40199,49 @@ func NewReqInvalidDeleteProjectBadRequest(v ReqInvalid) DeleteProjectBadRequest 
 
 func (*DeleteProjectBadRequest) deleteProjectRes() {}
 
+// DeleteProjectConflict represents sum type.
+type DeleteProjectConflict struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                DeleteProjectConflictType
+	ProjTeamOwnsProject ProjTeamOwnsProject
+}
+
+// DeleteProjectConflictType is oneOf type of DeleteProjectConflict.
+type DeleteProjectConflictType string
+
+// Possible values for DeleteProjectConflictType.
+const (
+	ProjTeamOwnsProjectDeleteProjectConflict DeleteProjectConflictType = "proj.team_owns_project"
+)
+
+// IsProjTeamOwnsProject reports whether DeleteProjectConflict is ProjTeamOwnsProject.
+func (s DeleteProjectConflict) IsProjTeamOwnsProject() bool {
+	return s.Type == ProjTeamOwnsProjectDeleteProjectConflict
+}
+
+// SetProjTeamOwnsProject sets DeleteProjectConflict to ProjTeamOwnsProject.
+func (s *DeleteProjectConflict) SetProjTeamOwnsProject(v ProjTeamOwnsProject) {
+	s.Type = ProjTeamOwnsProjectDeleteProjectConflict
+	s.ProjTeamOwnsProject = v
+}
+
+// GetProjTeamOwnsProject returns ProjTeamOwnsProject and true boolean if DeleteProjectConflict is ProjTeamOwnsProject.
+func (s DeleteProjectConflict) GetProjTeamOwnsProject() (v ProjTeamOwnsProject, ok bool) {
+	if !s.IsProjTeamOwnsProject() {
+		return v, false
+	}
+	return s.ProjTeamOwnsProject, true
+}
+
+// NewProjTeamOwnsProjectDeleteProjectConflict returns new DeleteProjectConflict from ProjTeamOwnsProject.
+func NewProjTeamOwnsProjectDeleteProjectConflict(v ProjTeamOwnsProject) DeleteProjectConflict {
+	var s DeleteProjectConflict
+	s.SetProjTeamOwnsProject(v)
+	return s
+}
+
+func (*DeleteProjectConflict) deleteProjectRes() {}
+
 // DeleteProjectForbidden represents sum type.
 type DeleteProjectForbidden struct {
 	// Type selects the active sum variant, switch on this field.
@@ -90482,6 +90525,52 @@ func (o OptProjPreviewNotLiveDetails) Or(d ProjPreviewNotLiveDetails) ProjPrevie
 	return d
 }
 
+// NewOptProjTeamOwnsProjectDetails returns new OptProjTeamOwnsProjectDetails with value set to v.
+func NewOptProjTeamOwnsProjectDetails(v ProjTeamOwnsProjectDetails) OptProjTeamOwnsProjectDetails {
+	return OptProjTeamOwnsProjectDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptProjTeamOwnsProjectDetails is optional ProjTeamOwnsProjectDetails.
+type OptProjTeamOwnsProjectDetails struct {
+	Value ProjTeamOwnsProjectDetails
+	Set   bool
+}
+
+// IsSet returns true if OptProjTeamOwnsProjectDetails was set.
+func (o OptProjTeamOwnsProjectDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptProjTeamOwnsProjectDetails) Reset() {
+	var v ProjTeamOwnsProjectDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptProjTeamOwnsProjectDetails) SetTo(v ProjTeamOwnsProjectDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptProjTeamOwnsProjectDetails) Get() (v ProjTeamOwnsProjectDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptProjTeamOwnsProjectDetails) Or(d ProjTeamOwnsProjectDetails) ProjTeamOwnsProjectDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptProjectCreatedEventDelegationType returns new OptProjectCreatedEventDelegationType with value set to v.
 func NewOptProjectCreatedEventDelegationType(v ProjectCreatedEventDelegationType) OptProjectCreatedEventDelegationType {
 	return OptProjectCreatedEventDelegationType{
@@ -104234,6 +104323,59 @@ func (s *ProjPreviewNotLive) SetDetails(val OptProjPreviewNotLiveDetails) {
 type ProjPreviewNotLiveDetails map[string]jx.Raw
 
 func (s *ProjPreviewNotLiveDetails) init() ProjPreviewNotLiveDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type ProjTeamOwnsProject struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptProjTeamOwnsProjectDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *ProjTeamOwnsProject) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *ProjTeamOwnsProject) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *ProjTeamOwnsProject) GetDetails() OptProjTeamOwnsProjectDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *ProjTeamOwnsProject) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *ProjTeamOwnsProject) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *ProjTeamOwnsProject) SetDetails(val OptProjTeamOwnsProjectDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type ProjTeamOwnsProjectDetails map[string]jx.Raw
+
+func (s *ProjTeamOwnsProjectDetails) init() ProjTeamOwnsProjectDetails {
 	m := *s
 	if m == nil {
 		m = map[string]jx.Raw{}

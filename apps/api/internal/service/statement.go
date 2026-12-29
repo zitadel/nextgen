@@ -1334,6 +1334,12 @@ type AuthzAssignmentStatements interface {
 	// grants sit on the projects it was granted on: it answers what adding a
 	// member to a team would confer (ADR 094 §7).
 	ListActiveAuthzAssignmentsByPrincipal(ctx context.Context, principalType domain.AuthzPrincipalType, principalID string) ([]*domain.AuthzAssignment, error)
+	// ListAuthzAssignmentsOnOtherProjects lists the unrevoked assignments that
+	// users and teams of the project hold on any other project, ordered by
+	// project and creation. Expiry is not consulted. No cascade reaches them
+	// when the project is deleted: they sit on the projects they were granted
+	// on.
+	ListAuthzAssignmentsOnOtherProjects(ctx context.Context, projectID string) ([]*domain.AuthzAssignment, error)
 	// ListManagedGrants lists unrevoked collaboration grants (user/team
 	// viewer|editor|admin) with cursor pagination. Setup and owning-team
 	// rows are excluded in SQL. projectID is required and always ANDed

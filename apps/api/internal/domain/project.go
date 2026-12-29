@@ -91,6 +91,18 @@ func ErrProjectLastOwner(projectIDs []string) Error {
 	)
 }
 
+// ErrProjectTeamOwnsProject refuses to delete a project while one of its teams
+// owns another project, which would be left without an owner that can be
+// replaced. The details name the owned projects.
+func ErrProjectTeamOwnsProject(projectIDs []string) Error {
+	return newError(
+		PrefixProject.ErrorCodePrefix("team_owns_project"),
+		"A team of this project owns another project. Delete that project first, then try again.",
+		map[string]any{"project_ids": projectIDs},
+		nil,
+	)
+}
+
 // Project is a minimal representation of the object defined [here](https://github.com/zitadel/nextgen/blob/main/docs/design/api/resource-map.md#projects)
 // It is hardly ever modified but read a lot therefore it should be stored in global tables.
 type Project struct {

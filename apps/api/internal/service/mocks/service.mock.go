@@ -7450,6 +7450,45 @@ func (c *MockAllStatementsListAuthzAssignmentsCall) DoAndReturn(f func(context.C
 	return c
 }
 
+// ListAuthzAssignmentsOnOtherProjects mocks base method.
+func (m *MockAllStatements) ListAuthzAssignmentsOnOtherProjects(ctx context.Context, projectID string) ([]*domain.AuthzAssignment, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListAuthzAssignmentsOnOtherProjects", ctx, projectID)
+	ret0, _ := ret[0].([]*domain.AuthzAssignment)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListAuthzAssignmentsOnOtherProjects indicates an expected call of ListAuthzAssignmentsOnOtherProjects.
+func (mr *MockAllStatementsMockRecorder) ListAuthzAssignmentsOnOtherProjects(ctx, projectID any) *MockAllStatementsListAuthzAssignmentsOnOtherProjectsCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListAuthzAssignmentsOnOtherProjects", reflect.TypeOf((*MockAllStatements)(nil).ListAuthzAssignmentsOnOtherProjects), ctx, projectID)
+	return &MockAllStatementsListAuthzAssignmentsOnOtherProjectsCall{Call: call}
+}
+
+// MockAllStatementsListAuthzAssignmentsOnOtherProjectsCall wrap *gomock.Call
+type MockAllStatementsListAuthzAssignmentsOnOtherProjectsCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsListAuthzAssignmentsOnOtherProjectsCall) Return(arg0 []*domain.AuthzAssignment, arg1 error) *MockAllStatementsListAuthzAssignmentsOnOtherProjectsCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsListAuthzAssignmentsOnOtherProjectsCall) Do(f func(context.Context, string) ([]*domain.AuthzAssignment, error)) *MockAllStatementsListAuthzAssignmentsOnOtherProjectsCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsListAuthzAssignmentsOnOtherProjectsCall) DoAndReturn(f func(context.Context, string) ([]*domain.AuthzAssignment, error)) *MockAllStatementsListAuthzAssignmentsOnOtherProjectsCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // ListAuthzMembershipEdgesByMember mocks base method.
 func (m *MockAllStatements) ListAuthzMembershipEdgesByMember(ctx context.Context, projectID string, memberType domain.AuthzMemberType, memberID string) ([]*domain.AuthzMembershipEdge, error) {
 	m.ctrl.T.Helper()
@@ -18478,6 +18517,45 @@ func (c *MockAuthzAssignmentStatementsListAuthzAssignmentsCall) Do(f func(contex
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockAuthzAssignmentStatementsListAuthzAssignmentsCall) DoAndReturn(f func(context.Context, string, domain.AuthzPrincipalType, string, bool) ([]*domain.AuthzAssignment, error)) *MockAuthzAssignmentStatementsListAuthzAssignmentsCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// ListAuthzAssignmentsOnOtherProjects mocks base method.
+func (m *MockAuthzAssignmentStatements) ListAuthzAssignmentsOnOtherProjects(ctx context.Context, projectID string) ([]*domain.AuthzAssignment, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListAuthzAssignmentsOnOtherProjects", ctx, projectID)
+	ret0, _ := ret[0].([]*domain.AuthzAssignment)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListAuthzAssignmentsOnOtherProjects indicates an expected call of ListAuthzAssignmentsOnOtherProjects.
+func (mr *MockAuthzAssignmentStatementsMockRecorder) ListAuthzAssignmentsOnOtherProjects(ctx, projectID any) *MockAuthzAssignmentStatementsListAuthzAssignmentsOnOtherProjectsCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListAuthzAssignmentsOnOtherProjects", reflect.TypeOf((*MockAuthzAssignmentStatements)(nil).ListAuthzAssignmentsOnOtherProjects), ctx, projectID)
+	return &MockAuthzAssignmentStatementsListAuthzAssignmentsOnOtherProjectsCall{Call: call}
+}
+
+// MockAuthzAssignmentStatementsListAuthzAssignmentsOnOtherProjectsCall wrap *gomock.Call
+type MockAuthzAssignmentStatementsListAuthzAssignmentsOnOtherProjectsCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAuthzAssignmentStatementsListAuthzAssignmentsOnOtherProjectsCall) Return(arg0 []*domain.AuthzAssignment, arg1 error) *MockAuthzAssignmentStatementsListAuthzAssignmentsOnOtherProjectsCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAuthzAssignmentStatementsListAuthzAssignmentsOnOtherProjectsCall) Do(f func(context.Context, string) ([]*domain.AuthzAssignment, error)) *MockAuthzAssignmentStatementsListAuthzAssignmentsOnOtherProjectsCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAuthzAssignmentStatementsListAuthzAssignmentsOnOtherProjectsCall) DoAndReturn(f func(context.Context, string) ([]*domain.AuthzAssignment, error)) *MockAuthzAssignmentStatementsListAuthzAssignmentsOnOtherProjectsCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
