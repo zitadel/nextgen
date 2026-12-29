@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.WebUtilities;
 using static Zitadel.Auth.Spec.Spec;
 
 namespace Zitadel.Auth.Spec;
@@ -39,15 +40,50 @@ public class LoginSpec
     }
 
     [Fact]
-    public async Task ACallbackWorksOnceAndOnlyForTheBrowserThatStarted()
+    public async Task SendsTheBrowserToTheLoginServerWithPKCE()
+    {
+        await using var app = await App.StartAsync(map: Protect);
+        var location = (await app.SendAsync(HttpMethod.Get, "/orders")).Headers.Location!;
+        Assert.Equal("S256", QueryHelpers.ParseQuery(location.Query)["code_challenge_method"].ToString());
+    }
+
+    [Fact]
+    public async Task RefusesACallbackThatNoLoginOfTheBrowserStarted()
+    {
+        await using var app = await App.StartAsync(map: Protect);
+        var path = (await app.CallbackAsync("/orders")).PathAndQuery;
+        Assert.Equal(HttpStatusCode.BadRequest, (await app.SendAsync(HttpMethod.Get, path)).StatusCode);
+    }
+
+    [Fact]
+    public async Task RefusesACallbackThatWasUsedBefore()
     {
         await using var app = await App.StartAsync(map: Protect);
         var path = (await app.CallbackAsync("/orders")).PathAndQuery;
         var cookies = app.Cookies();
-        Assert.Equal(HttpStatusCode.BadRequest, (await app.SendAsync(HttpMethod.Get, path)).StatusCode);
         Assert.True((int)(await app.SendAsync(HttpMethod.Get, path, cookies)).StatusCode < 400);
-        // The server takes a code once; the browser no longer holds the attempt either.
         Assert.Equal(HttpStatusCode.BadRequest, (await app.SendAsync(HttpMethod.Get, path, cookies)).StatusCode);
+    }
+
+    [Fact]
+    public async Task RefusesALoginThatTheLoginServerRefused()
+    {
+        await using var app = await App.StartAsync(map: Protect);
+        var refused = IssuerSpec.WithQuery(await app.CallbackAsync("/orders"), q =>
+        {
+            q.Remove("code");
+            q.Set("error", "access_denied");
+        });
+        Assert.Equal(HttpStatusCode.Forbidden, (await app.GetAsync(refused)).Response.StatusCode);
+    }
+
+    [Fact]
+    public async Task RefusesACookieThatWasChanged()
+    {
+        await using var app = await App.StartAsync(map: Protect);
+        await app.GetAsync("/orders");
+        var changed = app.Cookies().Replace("zitadel-session=", "zitadel-session=x");
+        Assert.Equal(HttpStatusCode.Found, (await app.SendAsync(HttpMethod.Get, "/orders", changed)).StatusCode);
     }
 
     [Fact]
