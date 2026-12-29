@@ -429,7 +429,17 @@ func TestARequestHasOneCaller(t *testing.T) {
 	t.Run("does not expose the first session to another instance behind all guards", func(t *testing.T) {
 		t.Parallel()
 		h := guard.Middleware(all)(secondSession.Handler(who))
-		if body := serve(h, false).Body.String(); body != "none" {
+		cookies, err := first.Sessions().Save(t.Context(), testkit.NewFakeUser("ada").Session())
+		if err != nil {
+			t.Fatal(err)
+		}
+		r := httptest.NewRequest(http.MethodGet, "/", nil)
+		for _, c := range cookies {
+			r.AddCookie(c)
+		}
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if body := w.Body.String(); body != "none" {
 			t.Error(body)
 		}
 	})

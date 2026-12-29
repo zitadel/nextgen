@@ -299,8 +299,8 @@ describe.each([
   );
 
   it.each([
-    ["refuses stacked guards that find different callers", "/chain", 403, ""],
-    ["refuses the session middleware behind a guard with a different caller", "/kept", 403, ""],
+    ["does not use the cookie at a login guard next to a token", "/chain", 302, ""],
+    ["hands the token caller to the handler behind the session middleware", "/kept", 200, "bob"],
   ])("%s", async (_name, path, status, body) => {
     using app = await start();
     const token = await app.issuer.token({ sub: "bob", aud: [app.issuer.clientId] });

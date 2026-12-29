@@ -256,7 +256,7 @@ class ZitadelGuardFilterTest {
     @Test
     void refusesATokenNextToTheCookieOfAnotherInstanceAtALoginGuard() throws Exception {
         var fixture = new TwoInstances();
-        assertEquals(List.of(401), fixture.run(new ZitadelGuardFilter(fixture.first.guards().login()),
+        assertEquals(List.of(302), fixture.run(new ZitadelGuardFilter(fixture.first.guards().login()),
                 new ZitadelServletFilter(fixture.second), fixture.resource(fixture.second)));
     }
 

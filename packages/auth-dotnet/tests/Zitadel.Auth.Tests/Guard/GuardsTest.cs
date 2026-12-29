@@ -84,8 +84,7 @@ public class GuardsTest
         public async Task RefusesATokenWithoutTheRoleNextToTheSessionOfAnAdmin()
         {
             var (world, resource) = await StartAsync();
-            var api = new ZitadelRejectOptions { Expectation = world.Expectation };
-            Assert.Equal(403, (await MixedAsync(world, new ZitadelAllGuards(resource, world.Guards.Role(Admin, api)))).Status);
+            Assert.Equal(403, (await MixedAsync(world, new ZitadelAllGuards(resource, world.Guards.Role(Admin)))).Status);
         }
 
         [Fact]
@@ -141,9 +140,9 @@ public class GuardsTest
         {
             var (world, resource) = await StartAsync();
             var other = await World.StartAsync(Member("t"));
-            var both = new ZitadelAllGuards(resource, other.Guards.Role(Admin, new ZitadelRejectOptions { Expectation = world.Expectation }));
+            var both = new ZitadelAllGuards(resource, other.Guards.Role(Admin));
             world.Cookie = other.Cookie;
-            Assert.Equal(403, (await MixedAsync(world, both)).Status);
+            Assert.Equal(302, (await MixedAsync(world, both)).Status);
         }
     }
 

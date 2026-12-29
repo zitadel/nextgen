@@ -52,7 +52,6 @@ export class ZitadelSessionMiddleware {
     if (hosted && ownRoute(new URL(request.url).pathname)) {
       return next(request, { signal: request.signal });
     }
-    // A request with a token is decided by the token alone: no cookie is read or written.
     if (carriesToken(request)) {
       return next(request, { principal: approvedPrincipal(request), signal: request.signal });
     }

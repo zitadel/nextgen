@@ -126,6 +126,32 @@ public class AspNetCoreTest
         Assert.False(ran);
     }
 
+    [Fact]
+    public async Task DoesNotExposeTheFirstSessionToAnotherInstanceBehindAllGuards()
+    {
+        var issuer = new ZitadelFakeIssuer();
+        var first = new ZitadelAuth(issuer.Config(), issuer.Options());
+        var second = new ZitadelAuth(issuer.Config() with { Secrets = [ZitadelSecret.From(new string('z', 32))] }, issuer.Options());
+        var saved = await first.Sessions.SaveAsync(ZitadelFakes.User(issuer.Clock), TestContext.Current.CancellationToken);
+        var (app, client) = await StartAsync(b => b.Services.AddZitadelAuth(second), a =>
+        {
+            var branch = ((IApplicationBuilder)a).New();
+            branch.UseZitadel();
+            branch.Run(c => c.Response.WriteAsync(c.GetZitadelPrincipal()?.Id.Value ?? "none"));
+            var inner = branch.Build();
+            a.MapGet("/orders", async (HttpContext c) =>
+            {
+                await inner(c);
+                return Results.Empty;
+            }).RequireZitadel(new ZitadelAllGuards(second.Guards.SignedOut("/home"), first.Guards.Login()));
+        });
+        await using var _ = app;
+        var request = new HttpRequestMessage(HttpMethod.Get, "/orders");
+        request.Headers.TryAddWithoutValidation("cookie", string.Join("; ", saved.Select(c => c.Split(';')[0])));
+        using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+        Assert.Equal("none", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+    }
+
     private static async Task OneCallerAsync(Func<ZitadelAuth, ZitadelAuth, HttpClient, Func<string, HttpRequestMessage>, Task> check)
     {
         var issuer = new ZitadelFakeIssuer();

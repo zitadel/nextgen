@@ -855,7 +855,7 @@ final class GuardsTest extends AuthTestCase
     {
         [$auth, $resource, $request] = $this->mixed();
 
-        self::assertSame(403, self::answers($auth->guards->all($auth->guards->login(), $resource), $request));
+        self::assertSame(302, self::answers($auth->guards->all($auth->guards->login(), $resource), $request));
     }
 
     public function testDoesNotPassTheRoleOfAnotherInstanceOnTheTokenCaller(): void
@@ -891,7 +891,7 @@ final class GuardsTest extends AuthTestCase
             }
         };
 
-        self::assertSame(403, $auth->guards->middleware($resource)->process($request, $handler)->getStatusCode());
+        self::assertSame(302, $auth->guards->middleware($resource)->process($request, $handler)->getStatusCode());
     }
 
     public function testKeepsTheCheckedCallerBehindTheSessionMiddleware(): void

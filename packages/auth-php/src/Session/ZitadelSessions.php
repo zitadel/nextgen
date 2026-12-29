@@ -108,7 +108,6 @@ final readonly class ZitadelSessions
      */
     public function fresh(ServerRequestInterface $request): array
     {
-        // A request with a token gets no session from its cookie, and no cookie is set for it.
         if (Binding::carriesToken($request)) {
             return [null, []];
         }
