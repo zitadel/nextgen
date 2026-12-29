@@ -1,10 +1,13 @@
 package authorize_test
 
 import (
+	"bytes"
 	"crypto/rand"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -18,10 +21,19 @@ func request() authorize.ZitadelAuthorizeRequest {
 	return authorize.ZitadelAuthorizeRequest{Params: url.Values{}}
 }
 
-func TestPKCEVectorOfRFC7636(t *testing.T) {
+func TestGivesTheChallengeOfTheRFC(t *testing.T) {
 	t.Parallel()
-	if got := authorize.Challenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"); got != "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM" {
+	const verifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"
+	if got := authorize.Challenge(verifier); got != "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM" {
 		t.Fatal(got)
+	}
+	raw, err := base64.RawURLEncoding.DecodeString(verifier)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := authorize.NewPKCEStep(bytes.NewReader(raw)).Prepare(t.Context(), request())
+	if err != nil || r.Verifier != verifier || r.Params.Get("code_challenge") != "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM" {
+		t.Fatal(r, err)
 	}
 }
 
@@ -32,93 +44,150 @@ func TestStateStep(t *testing.T) {
 	if err != nil || r.State == "" || r.Nonce == "" || r.State == r.Nonce {
 		t.Fatal(r, err)
 	}
-	for got, ok := range map[string]bool{r.State: true, "other": false, "": false} {
-		_, err := step.Accept(t.Context(), authorize.ZitadelAuthorizeAnswer{State: r.State, Params: url.Values{"state": {got}}})
-		if (err == nil) != ok {
-			t.Error(got, err)
-		}
-	}
-	if _, err := authorize.NewStateStep(strings.NewReader("")).Prepare(t.Context(), request()); err == nil {
-		t.Error("no random")
-	}
 }
 
-func TestPKCEStep(t *testing.T) {
+func TestAcceptsTheStateOfTheAttempt(t *testing.T) {
 	t.Parallel()
-	step := authorize.NewPKCEStep(rand.Reader)
-	r, err := step.Prepare(t.Context(), request())
-	if err != nil || r.Params.Get("code_challenge") != authorize.Challenge(r.Verifier) || r.Params.Get("code_challenge_method") != "S256" {
-		t.Fatal(r, err)
-	}
-	if _, err := step.Accept(t.Context(), authorize.ZitadelAuthorizeAnswer{}); !errors.Is(err, failure.CodeCallbackInvalid) {
+	step := authorize.NewStateStep(rand.Reader)
+	answer := authorize.ZitadelAuthorizeAnswer{State: "s", Params: url.Values{"state": {"s"}}}
+	if _, err := step.Accept(t.Context(), answer); err != nil {
 		t.Error(err)
 	}
 }
 
-func TestIssuerStep(t *testing.T) {
+func TestRefusesTheAnswer(t *testing.T) {
 	t.Parallel()
-	for name, c := range map[string]struct {
-		iss      []string
-		required bool
-		ok       bool
-	}{
-		"equal":            {[]string{"i"}, true, true},
-		"absent, optional": {nil, false, true},
-		"absent, required": {nil, true, false},
-		"other":            {[]string{"j"}, false, false},
-	} {
-		params := url.Values{}
-		if c.iss != nil {
-			params["iss"] = c.iss
-		}
-		_, err := authorize.NewIssuerStep().Accept(t.Context(), authorize.ZitadelAuthorizeAnswer{Issuer: "i", IssuerRequired: c.required, Params: params})
-		if (err == nil) != c.ok || (!c.ok && !errors.Is(err, failure.CodeIssuerMismatch)) {
-			t.Error(name, err)
+	step := authorize.NewStateStep(rand.Reader)
+	for _, params := range []url.Values{{}, {"state": {"x"}}} {
+		_, err := step.Accept(t.Context(), authorize.ZitadelAuthorizeAnswer{State: "s", Params: params})
+		if !errors.Is(err, failure.CodeCallbackInvalid) {
+			t.Error(params, err)
 		}
 	}
 }
 
-func TestResourceAndAssuranceSteps(t *testing.T) {
+func TestFailsWithoutRandomBytes(t *testing.T) {
 	t.Parallel()
-	r, _ := authorize.NewResourceStep("https://a", "https://b").Prepare(t.Context(), request())
-	if len(r.Params["resource"]) != 2 {
-		t.Fatal(r.Params)
+	if _, err := authorize.NewStateStep(strings.NewReader("")).Prepare(t.Context(), request()); err == nil {
+		t.Error("no random")
 	}
-	r, _ = authorize.NewAssuranceStep(authorize.ZitadelAssurance{MFA: true, MaxAge: time.Hour}, []string{"mfa"}).Prepare(t.Context(), request())
-	if r.Params.Get("max_age") != "3600" || r.Params.Get("acr_values") != "mfa" {
-		t.Fatal(r.Params)
+	if _, err := authorize.NewPKCEStep(strings.NewReader("")).Prepare(t.Context(), request()); err == nil {
+		t.Error("no random")
 	}
 }
 
-func TestAssuranceMet(t *testing.T) {
+func TestSendsTheS256ChallengeAndNeverTheVerifier(t *testing.T) {
 	t.Parallel()
-	now := time.Unix(10_000, 0)
-	a := authorize.ZitadelAssurance{MFA: true, MaxAge: time.Minute}
+	r, err := authorize.NewPKCEStep(rand.Reader).Prepare(t.Context(), request())
+	if err != nil || r.Verifier == "" {
+		t.Fatal(r, err)
+	}
+	if r.Params.Get("code_challenge_method") != "S256" || r.Params.Get("code_challenge") != authorize.Challenge(r.Verifier) {
+		t.Fatal(r.Params)
+	}
+	if strings.Contains(r.Params.Encode(), r.Verifier) {
+		t.Fatal("the verifier was sent")
+	}
+}
+
+func TestRefusesAnAnswerWithoutAVerifier(t *testing.T) {
+	t.Parallel()
+	if _, err := authorize.NewPKCEStep(rand.Reader).Accept(t.Context(), authorize.ZitadelAuthorizeAnswer{}); !errors.Is(err, failure.CodeCallbackInvalid) {
+		t.Error(err)
+	}
+}
+
+func TestAcceptsTheRightIssuerOrNoneIfNotAnnounced(t *testing.T) {
+	t.Parallel()
+	step := authorize.NewIssuerStep()
+	answer := authorize.ZitadelAuthorizeAnswer{Issuer: "https://a.example"}
+	answer.Params = url.Values{"iss": {"https://a.example"}}
+	if _, err := step.Accept(t.Context(), answer); err != nil {
+		t.Error(err)
+	}
+	answer.Params = url.Values{}
+	if _, err := step.Accept(t.Context(), answer); err != nil {
+		t.Error(err)
+	}
+}
+
+func TestRefusesAnotherOrAMissingAnnouncedIssuer(t *testing.T) {
+	t.Parallel()
+	step := authorize.NewIssuerStep()
+	answer := authorize.ZitadelAuthorizeAnswer{Issuer: "https://a.example"}
+	answer.Params = url.Values{"iss": {"https://a.example/"}}
+	if _, err := step.Accept(t.Context(), answer); !errors.Is(err, failure.CodeIssuerMismatch) {
+		t.Error(err)
+	}
+	answer.Params = url.Values{}
+	answer.IssuerRequired = true
+	if _, err := step.Accept(t.Context(), answer); !errors.Is(err, failure.CodeIssuerMismatch) {
+		t.Error(err)
+	}
+}
+
+func TestAddTheirParameters(t *testing.T) {
+	t.Parallel()
+	r, err := authorize.NewResourceStep("https://a/1", "https://a/2").Prepare(t.Context(), request())
+	if err != nil || len(r.Params["resource"]) != 2 {
+		t.Fatal(r.Params, err)
+	}
+	r, err = authorize.NewAssuranceStep(authorize.ZitadelAssurance{MFA: true, MaxAge: time.Minute}, []string{"mfa"}).Prepare(t.Context(), request())
+	if err != nil || r.Params.Get("max_age") != "60" || r.Params.Get("acr_values") != "mfa" {
+		t.Fatal(r.Params, err)
+	}
+}
+
+func TestWithGives(t *testing.T) {
+	t.Parallel()
+	now := time.Unix(100_000, 0)
 	mfa := []string{"mfa"}
-	if !a.Met("mfa", nil, now, mfa, now, 0) || !a.Met("", []string{"mfa"}, now, mfa, now, 0) {
-		t.Error("should pass")
-	}
-	if a.Met("pwd", nil, now, mfa, now, 0) || a.Met("mfa", nil, now.Add(-time.Hour), mfa, now, 0) || a.Met("mfa", nil, time.Time{}, mfa, now, 0) {
-		t.Error("should fail")
-	}
-	if (authorize.ZitadelAssurance{ACRValues: []string{"x"}}).Met("y", nil, now, mfa, now, 0) {
-		t.Error("acr")
+	for _, c := range []struct {
+		assurance authorize.ZitadelAssurance
+		acr       string
+		amr       []string
+		authTime  time.Time
+		want      bool
+	}{
+		{authorize.ZitadelAssurance{MFA: true}, "", []string{"mfa"}, time.Time{}, true},
+		{authorize.ZitadelAssurance{MFA: true}, "mfa", nil, time.Time{}, true},
+		{authorize.ZitadelAssurance{MFA: true}, "", []string{"pwd"}, time.Time{}, false},
+		{authorize.ZitadelAssurance{ACRValues: []string{"gold"}}, "gold", nil, time.Time{}, true},
+		{authorize.ZitadelAssurance{ACRValues: []string{"gold"}}, "", nil, time.Time{}, false},
+		{authorize.ZitadelAssurance{MaxAge: time.Minute}, "", nil, now.Add(-50 * time.Second), true},
+		{authorize.ZitadelAssurance{MaxAge: 10 * time.Second}, "", nil, now.Add(-50 * time.Second), false},
+		{authorize.ZitadelAssurance{MaxAge: 10 * time.Second}, "", nil, time.Time{}, false},
+		{authorize.ZitadelAssurance{ACRValues: []string{"x"}}, "y", nil, time.Time{}, false},
+		{authorize.ZitadelAssurance{MFA: true, MaxAge: time.Minute}, "mfa", nil, now.Add(-time.Hour), false},
+		{authorize.ZitadelAssurance{MFA: true, MaxAge: time.Minute}, "mfa", nil, time.Time{}, false},
+	} {
+		if got := c.assurance.Met(c.acr, c.amr, c.authTime, mfa, now, 0); got != c.want {
+			t.Error(c.assurance, got)
+		}
 	}
 }
 
-func TestAssuranceHasOneJSONForm(t *testing.T) {
+func TestWritesTheSharedNames(t *testing.T) {
 	t.Parallel()
 	raw, err := json.Marshal(authorize.ZitadelAssurance{MFA: true, MaxAge: 5 * time.Minute, ACRValues: []string{"a"}})
 	if err != nil || string(raw) != `{"mfa":true,"maxAgeSeconds":300,"acrValues":["a"]}` {
 		t.Fatal(string(raw), err)
 	}
+}
+
+func TestReadsWhatItWrote(t *testing.T) {
+	t.Parallel()
+	raw, err := json.Marshal(authorize.ZitadelAssurance{MFA: true, MaxAge: 5 * time.Minute, ACRValues: []string{"a"}})
+	if err != nil {
+		t.Fatal(err)
+	}
 	var back authorize.ZitadelAssurance
-	if err := json.Unmarshal(raw, &back); err != nil || back.MaxAge != 5*time.Minute {
+	if err := json.Unmarshal(raw, &back); err != nil || !back.MFA || back.MaxAge != 5*time.Minute || !slices.Equal(back.ACRValues, []string{"a"}) {
 		t.Fatal(back, err)
 	}
 }
 
-func TestPKCEVectors(t *testing.T) {
+func TestGivesTheChallengeOf(t *testing.T) {
 	t.Parallel()
 	for i, c := range []struct{ Verifier, Challenge string }{
 		{
@@ -135,50 +204,28 @@ func TestPKCEVectors(t *testing.T) {
 		},
 	} {
 		t.Run(strconv.Itoa(i), func(t *testing.T) {
-			if got := authorize.Challenge(c.Verifier); got != c.Challenge {
-				t.Error(c.Verifier, got)
+			raw, err := base64.RawURLEncoding.DecodeString(c.Verifier)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if base64.RawURLEncoding.EncodeToString(raw) != c.Verifier {
+				if got := authorize.Challenge(c.Verifier); got != c.Challenge {
+					t.Error(c.Verifier, got)
+				}
+				return
+			}
+			r, err := authorize.NewPKCEStep(bytes.NewReader(raw)).Prepare(t.Context(), request())
+			if err != nil || r.Params.Get("code_challenge") != c.Challenge {
+				t.Error(c.Verifier, r.Params, err)
 			}
 		})
 	}
 }
 
-func TestPKCEStepNeverSendsTheVerifier(t *testing.T) {
+func TestPKCEStep(t *testing.T) {
 	t.Parallel()
 	r, err := authorize.NewPKCEStep(rand.Reader).Prepare(t.Context(), request())
-	if err != nil || r.Verifier == "" {
+	if err != nil || r.Params.Get("code_challenge") != authorize.Challenge(r.Verifier) || r.Params.Get("code_challenge_method") != "S256" {
 		t.Fatal(r, err)
-	}
-	if r.Params.Get("code_challenge_method") != "S256" || r.Params.Get("code_challenge") != authorize.Challenge(r.Verifier) {
-		t.Fatal(r.Params)
-	}
-	if strings.Contains(r.Params.Encode(), r.Verifier) {
-		t.Fatal("the verifier was sent")
-	}
-}
-
-func TestAssuranceMetDecidesEachRule(t *testing.T) {
-	t.Parallel()
-	now := time.Unix(100, 0)
-	mfa := []string{"mfa"}
-	for _, c := range []struct {
-		name      string
-		assurance authorize.ZitadelAssurance
-		acr       string
-		amr       []string
-		authTime  time.Time
-		want      bool
-	}{
-		{"mfa by amr", authorize.ZitadelAssurance{MFA: true}, "", []string{"mfa"}, time.Time{}, true},
-		{"mfa by acr", authorize.ZitadelAssurance{MFA: true}, "mfa", nil, time.Time{}, true},
-		{"mfa refused by pwd", authorize.ZitadelAssurance{MFA: true}, "", []string{"pwd"}, time.Time{}, false},
-		{"acr listed", authorize.ZitadelAssurance{ACRValues: []string{"gold"}}, "gold", nil, time.Time{}, true},
-		{"acr missing", authorize.ZitadelAssurance{ACRValues: []string{"gold"}}, "", nil, time.Time{}, false},
-		{"age within limit", authorize.ZitadelAssurance{MaxAge: time.Minute}, "", nil, now.Add(-50 * time.Second), true},
-		{"age over limit", authorize.ZitadelAssurance{MaxAge: 10 * time.Second}, "", nil, now.Add(-50 * time.Second), false},
-		{"age without auth time", authorize.ZitadelAssurance{MaxAge: 10 * time.Second}, "", nil, time.Time{}, false},
-	} {
-		if got := c.assurance.Met(c.acr, c.amr, c.authTime, mfa, now, 0); got != c.want {
-			t.Error(c.name, got)
-		}
 	}
 }
