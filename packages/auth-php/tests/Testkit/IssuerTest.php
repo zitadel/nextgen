@@ -19,7 +19,7 @@ use Zitadel\Auth\Tests\AuthTestCase;
 final class IssuerTest extends AuthTestCase
 {
     #[DataProvider('tokens')]
-    public function testFakeIssuerSignsTokens(string $kind, string $claim, string $want): void
+    public function testSignsUserServiceAndLogoutTokens(string $kind, string $claim, string $want): void
     {
         $api = 'https://api.example.com';
         $token = match ($kind) {
@@ -45,11 +45,36 @@ final class IssuerTest extends AuthTestCase
         self::assertGreaterThan(time(), $exp);
     }
 
-    public function testALogoutTokenNamesTheUser(): void
+    public function testBuildsALogoutTokenForAUserThatLoggedIn(): void
     {
         $token = $this->issuer->logoutToken(new ZitadelUserId('grace'));
 
         self::assertSame('grace', ZitadelJwt::parse($token)->claims->string('sub'));
+    }
+
+    public function testSignsTokensThatItsOwnKeysVerify(): void
+    {
+        $token = $this->issuer->user('ada')->token('https://api.example.com')->reveal();
+        $jwt = ZitadelJwt::parse($token);
+
+        $jwt->verify($this->issuer->signer->publicKey(), [$jwt->algorithm()]);
+
+        self::assertSame($this->issuer->issuer->value, $jwt->claims->string('iss'));
+        self::assertSame(404, $this->issuer->sendRequest(new Request('GET', $this->issuer->issuer->value . '/nothing'))->getStatusCode());
+    }
+
+    public function testAnswersThroughABrokenTransport(): void
+    {
+        $transport = new ZitadelScriptedTransport($this->issuer);
+        $discovery = new Request('GET', $this->issuer->issuer->value . '/.well-known/openid-configuration');
+        $transport->failNext(1);
+        try {
+            $transport->sendRequest($discovery);
+            self::fail('the scripted call was not broken');
+        } catch (\Psr\Http\Client\ClientExceptionInterface) {
+        }
+
+        self::assertSame(200, $transport->sendRequest($discovery)->getStatusCode());
     }
 
     /** @return iterable<string, array{string, string, string}> */
@@ -76,16 +101,6 @@ final class IssuerTest extends AuthTestCase
             $transport->failNext(1);
             $t->expectException(\Psr\Http\Client\ClientExceptionInterface::class);
             $transport->sendRequest($discovery);
-        }];
-        yield 'the issuer answers after it' => [static function (self $t): void {
-            $transport = new ZitadelScriptedTransport($t->issuer);
-            $discovery = new Request('GET', $t->issuer->issuer->value . '/.well-known/openid-configuration');
-            $transport->failNext(1);
-            try {
-                $transport->sendRequest($discovery);
-            } catch (\Psr\Http\Client\ClientExceptionInterface) {
-            }
-            self::assertSame(200, $transport->sendRequest($discovery)->getStatusCode());
         }];
         yield 'a token names the user and roles' => [static function (self $t): void {
             $token = $t->issuer->user('ada')->withRole(new ZitadelRole('admin'))->token('https://api')->reveal();
