@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import com.zitadel.auth.authzen.ZitadelCelSubset;
 import com.zitadel.auth.authzen.ZitadelEvaluation;
+import com.zitadel.auth.failure.ZitadelAuthException;
 import com.zitadel.auth.internal.Json;
 import org.junit.jupiter.params.provider.ValueSource;
 import com.zitadel.auth.port.ZitadelHttpResponse;
@@ -13,10 +14,12 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
 
 class CoazTest {
     private static final String COAZ_TOKEN =
@@ -339,5 +342,32 @@ class CoazTest {
             }
             assertEquals(List.of(Json.map(want.get("action")).get("name")), found);
         }
+    }
+
+    static Stream<Map<String, Object>> refusedChanges() {
+        return Stream.of(
+                Map.<String, Object>of("subject", Map.of("type", "identity", "id", "someone")),
+                Map.<String, Object>of("resource", Map.of("type", "x", "id", "$a.b")),
+                Map.<String, Object>of("for_each", "x"));
+    }
+
+    @ParameterizedTest
+    @MethodSource("refusedChanges")
+    void refusesTheMapping(Map<String, Object> change) {
+        var evaluation = new LinkedHashMap<String, Object>(Map.of("action", Map.of("name", "refund"),
+                "resource", Map.of("type", "invoice", "id", "$params.arguments.id"),
+                "context", Map.of("agent", "$token.?client_id")));
+        evaluation.putAll(change);
+        var error = assertThrows(ZitadelAuthException.class, () -> com.zitadel.auth.policy.Coaz.questions(Map.of("evaluation", evaluation)));
+        assertEquals("coaz", error.field());
+    }
+
+    @Test
+    void refusesASubjectInsideOneOfTheEvaluations() {
+        var mapping = Map.<String, Object>of("evaluations",
+                List.of(Map.of("subject", Map.of("type", "group", "id", "$token.sub"))),
+                "action", Map.of("name", "a"), "resource", Map.of("type", "t", "id", "1"));
+        var error = assertThrows(ZitadelAuthException.class, () -> com.zitadel.auth.policy.Coaz.questions(mapping));
+        assertEquals("coaz", error.field());
     }
 }
