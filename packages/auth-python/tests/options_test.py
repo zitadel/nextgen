@@ -24,7 +24,7 @@ class _Receiver:
 @pytest.mark.parametrize(
     "receivers", [{"logout-messages": None}, {"/logout": _Receiver()}, {"": _Receiver()}]
 )
-def test_MissingPartsAreRefused(receivers: Any) -> None:
+def test_RefusesAMissingPart(receivers: Any) -> None:
     with pytest.raises(ZitadelAuthError, match="config_invalid"):
         ZitadelAuth(_CONFIG, ZitadelAuthOptions(logout_receivers=receivers))
 
@@ -38,18 +38,6 @@ def _signer(curve: ec.EllipticCurve, algorithm: Any) -> ZitadelPemSigner:
     return ZitadelPemSigner(pem.decode(), algorithm=algorithm)
 
 
-def test_DPoPNeedsAKeyThatItCanUse() -> None:
-    good = _signer(ec.SECP256R1(), "ES256")
-    ZitadelAuth(_CONFIG, ZitadelAuthOptions(dpop=good))
-    refused = [
-        ZitadelAuthOptions(dpop=good, proof_sender=ZitadelDPoPSender(good)),
-    ]
-    with pytest.raises(ZitadelAuthError, match="config_invalid"):
-        ZitadelAuth(_CONFIG, refused[0])
-    with pytest.raises(ZitadelAuthError, match="config_invalid"):
-        ZitadelAuth(_CONFIG, ZitadelAuthOptions(dpop=_signer(ec.SECP384R1(), "ES384")))
-
-
 def _rsa_signer() -> ZitadelPemSigner:
     pem = rsa.generate_private_key(65537, 2048).private_bytes(
         serialization.Encoding.PEM,
@@ -59,12 +47,20 @@ def _rsa_signer() -> ZitadelPemSigner:
     return ZitadelPemSigner(pem.decode(), algorithm="RS256")
 
 
-def test_DPoPRefusesAKeyWithoutAPublicPart() -> None:
-    no_public_part: Any = object()
-    with pytest.raises(ZitadelAuthError, match="config_invalid"):
-        ZitadelAuth(_CONFIG, ZitadelAuthOptions(dpop=no_public_part))
+def test_BuildsWithAnES256Key() -> None:
+    ZitadelAuth(_CONFIG, ZitadelAuthOptions(dpop=_signer(ec.SECP256R1(), "ES256")))
 
 
-def test_DPoPRefusesAnRS256Key() -> None:
+_GOOD = _signer(ec.SECP256R1(), "ES256")
+_REFUSED: list[tuple[str, dict[str, Any]]] = [
+    ("a key without a public part", {"dpop": object()}),
+    ("an RS256 key", {"dpop": _rsa_signer()}),
+    ("an ES384 key", {"dpop": _signer(ec.SECP384R1(), "ES384")}),
+    ("two proofs", {"dpop": _GOOD, "proof_sender": ZitadelDPoPSender(_GOOD)}),
+]
+
+
+@pytest.mark.parametrize(("_name", "options"), _REFUSED)
+def test_RefusesAKeyThatItCannotUse(_name: str, options: dict[str, Any]) -> None:
     with pytest.raises(ZitadelAuthError, match="config_invalid"):
-        ZitadelAuth(_CONFIG, ZitadelAuthOptions(dpop=_rsa_signer()))
+        ZitadelAuth(_CONFIG, ZitadelAuthOptions(**options))
