@@ -1,5 +1,5 @@
 import { createRequire } from "node:module";
-import { join } from "node:path";
+import { resolve } from "node:path";
 
 import type { Browser, BrowserType } from "@playwright/test";
 
@@ -19,7 +19,7 @@ const INSTALL = "npm install --save-dev playwright && npx playwright install chr
  * @throws {AppError} When Playwright or its Chromium is not installed.
  */
 export async function launchBrowser(projectDir: string): Promise<Browser> {
-  const chromium = findChromium([join(projectDir, "package.json"), import.meta.url]);
+  const chromium = findChromium([resolve(projectDir, "package.json"), import.meta.url]);
   if (!chromium) {
     throw new AppError(
       "browser",

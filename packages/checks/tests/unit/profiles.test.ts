@@ -231,10 +231,14 @@ describe("comparedWithBefore", () => {
       outcome: { signedIn: true },
     } as const;
 
-    const compared = comparedWithBefore(otherAccount, lockedOutBefore);
+    const brokeBefore = { ok: false, failure: "503", signedIn: false, stopped: "broken" } as const;
 
-    expect(compared.status).toBe("failed");
-    expect(compared.reason).toContain("signed in as user_b");
+    for (const before of [lockedOutBefore, brokeBefore]) {
+      const compared = comparedWithBefore(otherAccount, before);
+
+      expect(compared.status).toBe("failed");
+      expect(compared.reason).toContain("signed in as user_b");
+    }
   });
 
   it("leaves it unverified when a walk broke on a server error, before or after the change", () => {
@@ -248,6 +252,21 @@ describe("comparedWithBefore", () => {
     expect(comparedWithBefore(serverError, brokeBefore).status).toBe("unverified");
     expect(comparedWithBefore(serverError, lockedOutBefore).status).toBe("unverified");
     expect(comparedWithBefore(lockedOut, brokeBefore).status).toBe("unverified");
+  });
+
+  it("leaves it unverified when they were turned away for a reason that is not about them", () => {
+    // Too many requests at the very step that locks them out now.
+    const tooMany = { ...lockedOutBefore, failure: "429", inconclusive: true } as const;
+    const tooManyNow = {
+      ...lockedOut,
+      outcome: { ...lockedOut.outcome, inconclusive: true },
+    } as const;
+
+    expect(comparedWithBefore(lockedOut, tooMany).status).toBe("unverified");
+    expect(comparedWithBefore(tooManyNow, lockedOutBefore).status).toBe("unverified");
+    expect(comparedWithBefore(tooManyNow, tooMany).status).toBe("unverified");
+    // Whoever got in before the change does not get in now, whatever the reason.
+    expect(comparedWithBefore(tooManyNow, { ok: true }).status).toBe("failed");
   });
 
   it("notes a lockout the change ends", () => {
