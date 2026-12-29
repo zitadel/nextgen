@@ -376,7 +376,7 @@ public class ClientTest
         [InlineData("no allowed issuer", "issuer_not_allowed")]
         [InlineData("no PKCE", "server_refused")]
         [InlineData("a private address", "server_refused")]
-        public async Task FailsWith(string what, string code)
+        public async Task FailsWithOptionsAndExtraByCode(string what, string code)
         {
             var world = new World(
                 new() { AllowedIssuers = what == "no allowed issuer" ? [] : null },
@@ -537,11 +537,20 @@ public class ClientTest
             Assert.True(error.Code == (used ? "login_required" : "server_refused"), $"{one["name"]}: {error.Code}");
             if (used) Assert.Contains("client_id=client-1", error.LoginUrl!.Query, StringComparison.Ordinal);
         }
-        var refused = AppClientData["refused"]!.AsArray().Texts();
-        for (var index = 0; index < refused.Count; index++)
-        {
-            var error = Assert.Throws<ZitadelAuthException>(() => ClientFor([refused[index]], "https://mcp.example.com/mcp"));
-            Assert.Equal(("config_invalid", "appClientServers"), (error.Code, error.Field));
-        }
+    }
+
+    public static TheoryData<string> RefusedAppClientEntries()
+    {
+        var data = new TheoryData<string>();
+        foreach (var entry in AppClientData["refused"]!.AsArray().Texts()) data.Add(entry);
+        return data;
+    }
+
+    [Theory]
+    [MemberData(nameof(RefusedAppClientEntries))]
+    public void RefusesTheEntry(string entry)
+    {
+        var error = Assert.Throws<ZitadelAuthException>(() => ClientFor([entry], "https://mcp.example.com/mcp"));
+        Assert.Equal(("config_invalid", "appClientServers"), (error.Code, error.Field));
     }
 }

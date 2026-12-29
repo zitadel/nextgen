@@ -7,65 +7,146 @@ public class AuthTest
 {
     private static readonly ZitadelResourceUrl Api = ZitadelResourceUrl.From("https://orders.example.com");
 
+    private static ZitadelHostedSession HostedSession(Func<HttpRequestMessage, HttpResponseMessage> answer) =>
+        new(ZitadelProjectId.From("proj-1"), ZitadelSecret.From(new string('p', 32)),
+            new ZitadelServices(new Stub(r => Task.FromResult(answer(r)))));
+
     [Fact]
-    public async Task Configuration()
+    public void GivesItsCacheAndClockNotItsTransport()
     {
         var issuer = new ZitadelFakeIssuer();
         var auth = new ZitadelAuth(issuer.Config(), issuer.Options());
         Assert.Same(auth.Services.Cache, auth.Cache);
         Assert.Same(auth.Services.Clock, auth.Clock);
         Assert.DoesNotContain(typeof(ZitadelAuth).GetProperties(), p => p.Name is "Http" or "Timeout");
+    }
+
+    [Fact]
+    public void MakesNoCallWhenItIsBuilt()
+    {
+        var issuer = new ZitadelFakeIssuer();
+        _ = new ZitadelAuth(issuer.Config(), issuer.Options());
         Assert.Empty(issuer.Requests);
+    }
+
+    [Fact]
+    public async Task ReadsMetadataAndKeysWhenAsked()
+    {
+        var issuer = new ZitadelFakeIssuer();
+        var auth = new ZitadelAuth(issuer.Config(), issuer.Options());
         await auth.ReadyAsync();
         Assert.Equal(["/.well-known/openid-configuration", "/keys"], issuer.Requests.Select(r => r.Url.AbsolutePath));
+    }
 
+    [Fact]
+    public void RefusesASecretAndACredentialTogether()
+    {
+        var issuer = new ZitadelFakeIssuer();
         var credential = new ZitadelPublicCredential(ZitadelClientId.From("c"));
         Code("config_invalid", () => new ZitadelAuth(issuer.Config() with { ClientSecret = ZitadelSecret.From("s") }, new() { Credential = credential }));
-        foreach (var metadata in new[]
-        {
-            new ZitadelServerMetadata("https://other.example", "https://a/t") { KeysUrl = "https://a/k" },
-            new ZitadelServerMetadata("https://issuer.example.com", "https://a/t"),
-        })
-            Field("serverMetadata", () => new ZitadelAuth(issuer.Config(), new() { ServerMetadata = metadata }));
-        Code("config_invalid", () => new ZitadelAuth(issuer.Config() with { Issuer = "" }));
-        Field("redirectUrl", () => new ZitadelAuth(issuer.Config() with { RedirectUrl = "http://app.example.com/cb" }));
+    }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void RefusesTheHandWrittenMetadata(int which)
+    {
+        var issuer = new ZitadelFakeIssuer();
+        var metadata = which == 0
+            ? new ZitadelServerMetadata("https://other.example", "https://a/t") { KeysUrl = "https://a/k" }
+            : new ZitadelServerMetadata("https://issuer.example.com", "https://a/t");
+        Field("serverMetadata", () => new ZitadelAuth(issuer.Config(), new() { ServerMetadata = metadata }));
+    }
+
+    [Fact]
+    public void RefusesAMissingIssuer()
+    {
+        var issuer = new ZitadelFakeIssuer();
+        Code("config_invalid", () => new ZitadelAuth(issuer.Config() with { Issuer = "" }));
+    }
+
+    [Fact]
+    public void RefusesAPlainHttpRedirectAddress()
+    {
+        var issuer = new ZitadelFakeIssuer();
+        Field("redirectUrl", () => new ZitadelAuth(issuer.Config() with { RedirectUrl = "http://app.example.com/cb" }));
+    }
+
+    [Fact]
+    public async Task WorksAsAnApiWithoutWebSettings()
+    {
+        var issuer = new ZitadelFakeIssuer();
         var api = new ZitadelAuth(issuer.Config() with { RedirectUrl = null, Secrets = null, Lifetime = null }, issuer.Options());
         Field("redirectUrl", () => api.Logout);
-        Field("redirectUrl", () => api.Sessions);
-        Field("redirectUrl", () => api.Middleware());
         Assert.Equal("redirectUrl", (await CodeAsync("config_invalid", () => api.Login.StartAsync())).Field);
         Assert.NotNull(api.Resource(ZitadelResourceUrl.From("https://a.example")));
+    }
+
+    [Fact]
+    public void HasNoSessionsWithoutWebSettings()
+    {
+        var issuer = new ZitadelFakeIssuer();
+        var api = new ZitadelAuth(issuer.Config() with { RedirectUrl = null, Secrets = null, Lifetime = null }, issuer.Options());
+        Field("redirectUrl", () => api.Sessions);
+        Field("redirectUrl", () => api.Middleware());
+    }
+
+    [Fact]
+    public async Task HasADefaultGuardWithoutWebSettings()
+    {
+        var issuer = new ZitadelFakeIssuer();
+        var api = new ZitadelAuth(issuer.Config() with { RedirectUrl = null, Secrets = null, Lifetime = null }, issuer.Options());
         var refused = Assert.IsType<ZitadelRefuse>(await api.DefaultGuard.DecideAsync(Get("/orders")));
         Assert.Equal(401, refused.Status);
     }
 
     [Fact]
-    public async Task LoginAndLogoutThroughTheRoutes()
+    public async Task LogsInToReachTheProtectedPage()
     {
         var browser = new Browser();
         Assert.Equal("orders of user-1", await (await browser.FollowAsync("/orders")).Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task LogsOutAtTheServerAndRevokesTheTokens()
+    {
+        var browser = new Browser();
+        await browser.FollowAsync("/orders");
         var left = await browser.LogOutAsync();
         Assert.Equal((HttpStatusCode.SeeOther, "/logout"), (left.StatusCode, left.Headers.Location!.AbsolutePath));
         Assert.NotEmpty(browser.Issuer.Revoked);
-        var state = Query.Parse(left.Headers.Location.Query).Get("state")!;
+    }
+
+    [Fact]
+    public async Task ReturnsFromTheLogoutToTheNamedPageLoggedOut()
+    {
+        var browser = new Browser();
+        await browser.FollowAsync("/orders");
+        var left = await browser.LogOutAsync();
+        var state = Query.Parse(left.Headers.Location!.Query).Get("state")!;
         var back = await browser.SendAsync($"/auth/logout/callback?state={Uri.EscapeDataString(state)}");
         Assert.Equal((HttpStatusCode.SeeOther, "/bye"), (back.StatusCode, back.Headers.Location!.OriginalString));
         Assert.Equal(HttpStatusCode.Found, (await browser.SendAsync("/orders")).StatusCode);
+    }
 
+    [Fact]
+    public async Task ServesTheReservedPathAndHasNoLoginRoute()
+    {
         var issuer = new ZitadelFakeIssuer();
-        ZitadelHostedSession Hosted(Func<HttpRequestMessage, HttpResponseMessage> answer) =>
-            new(ZitadelProjectId.From("proj-1"), ZitadelSecret.From(new string('p', 32)),
-                new ZitadelServices(new Stub(r => Task.FromResult(answer(r)))));
-        // The proxy goes through the transport of the application, as in Go.
         issuer.Answers["/api/v1/x"] = () => Stub.Json("ok");
-        var routes = new ZitadelAuth(issuer.Config(), issuer.Options() with { SessionSource = Hosted(_ => Stub.Json("{}")) }).Routes();
+        var routes = new ZitadelAuth(issuer.Config(), issuer.Options() with { SessionSource = HostedSession(_ => Stub.Json("{}")) }).Routes();
         Assert.Equal(HttpStatusCode.OK, (await routes.HandleAsync(Get("/__nextgen/api/v1/x"))).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await routes.HandleAsync(Get("/auth/login"))).StatusCode);
         Assert.Equal([$"{issuer.Issuer}/api/v1/x"], issuer.Requests.Select(r => r.Url.AbsoluteUri));
+    }
+
+    [Fact]
+    public async Task LogsOutWithoutACallToTheEndSessionEndpoint()
+    {
+        var issuer = new ZitadelFakeIssuer();
         var auth = new ZitadelAuth(issuer.Config(), issuer.Options() with
         {
-            SessionSource = Hosted(r => r.RequestUri!.AbsolutePath.EndsWith("/csrf", StringComparison.Ordinal)
+            SessionSource = HostedSession(r => r.RequestUri!.AbsolutePath.EndsWith("/csrf", StringComparison.Ordinal)
                 ? Stub.Json("""{"csrf_token":"c"}""")
                 : Stub.Json("""{"session_id":"s","project_id":"proj-1","user_id":"u"}""")),
         });
@@ -74,14 +155,14 @@ public class AuthTest
     }
 
     [Fact]
-    public async Task CrossSiteLogoutIsRefused()
+    public async Task AnswersACrossSiteLogoutWith403()
     {
         var response = await new Browser().SendAsync("/auth/logout", HttpMethod.Post, null, ("sec-fetch-site", "cross-site"));
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
 
     [Fact]
-    public async Task ProtectedAPI()
+    public async Task VerifiesATokenOfTheApi()
     {
         var issuer = new ZitadelFakeIssuer();
         var auth = new ZitadelAuth(issuer.Config(), issuer.Options());
@@ -90,7 +171,25 @@ public class AuthTest
         var token = ZitadelAccessToken.From(await issuer.TokenAsync(new() { ["aud"] = Api.Value }));
         var principal = await auth.TokenVerifier.VerifyAsync(token, auth.Resource(Api).Expectation);
         Assert.Equal("ada", principal.Id.Value);
+    }
+
+    [Fact]
+    public async Task RefusesAnActionThatNoDeciderAnswers()
+    {
+        var issuer = new ZitadelFakeIssuer();
+        var auth = new ZitadelAuth(issuer.Config(), issuer.Options());
+        await auth.ReadyAsync();
+        issuer.LogIn(ZitadelFakeUser.Named("ada").InTeam(ZitadelTeamId.From("acme")).WithRole(ZitadelRole.From("admin")));
+        var token = ZitadelAccessToken.From(await issuer.TokenAsync(new() { ["aud"] = Api.Value }));
+        var principal = await auth.TokenVerifier.VerifyAsync(token, auth.Resource(Api).Expectation);
         await CodeAsync("config_invalid", () => auth.CanAllAsync(principal, ZitadelAction.From("view"), [new ZitadelObjectRef("d", "1")]));
+    }
+
+    [Fact]
+    public void BuildsAStepUpGuard()
+    {
+        var issuer = new ZitadelFakeIssuer();
+        var auth = new ZitadelAuth(issuer.Config(), issuer.Options());
         Assert.NotNull(auth.Guards.StepUp(new(Mfa: true)));
     }
 
@@ -109,7 +208,7 @@ public class AuthTest
     }
 
     [Fact]
-    public async Task CanAnswersABoolean()
+    public async Task AnswersTrueOrFalseAndDecideGivesTheWholeAnswer()
     {
         var (auth, principal, view, a, b) = Decided();
         Assert.True(await auth.CanAsync(principal, view, a));
@@ -118,7 +217,7 @@ public class AuthTest
     }
 
     [Fact]
-    public async Task CanAllIsTrueOnlyWhenEveryObjectIsAllowed()
+    public async Task AnswersFalseForOneRefusedObjectAndDecideAllKeepsTheOrder()
     {
         var (auth, principal, view, a, b) = Decided();
         Assert.True(await auth.CanAllAsync(principal, view, [a]));
@@ -128,7 +227,7 @@ public class AuthTest
     }
 
     [Fact]
-    public async Task HostedModeFromTheEnvironment()
+    public async Task IsReadyWithoutACallAndProtectsAPage()
     {
         var app = new HostedApp();
         await app.Auth.ReadyAsync();
@@ -142,33 +241,40 @@ public class AuthTest
     [InlineData("/auth/callback")]
     [InlineData("/auth/logout/callback")]
     [InlineData("/auth/backchannel-logout")]
-    public async Task HostedModeHasNoOIDCRoutes(string path) =>
+    public async Task ServesNo(string path) =>
         Assert.Equal(HttpStatusCode.NotFound, (await new HostedApp().SendAsync(path)).StatusCode);
 
     [Fact]
-    public void MeNeedsTheSessionOfTheRequest() => Assert.Null(new HostedApp().Auth.Me(null));
+    public void HasNoReadsWithoutOne() => Assert.Null(new HostedApp().Auth.Me(null));
 
     [Fact]
-    public async Task AHostedLogoutEndsTheSessionThroughTheRoute()
+    public async Task EndsItAtZitadel()
     {
         var app = new HostedApp();
         var response = await app.SendAsync("/auth/logout", method: HttpMethod.Post);
         Assert.Equal((HttpStatusCode.SeeOther, "/"), (response.StatusCode, response.Headers.Location!.OriginalString));
         Assert.Single(response.SetCookies());
         Assert.Equal(HttpStatusCode.Found, (await app.SendAsync("/orders")).StatusCode);
+    }
+
+    [Fact]
+    public async Task RefusesAFormOfAnotherSite()
+    {
         var foreign = await new HostedApp().Auth.Routes().HandleAsync(Request("/auth/logout", HttpMethod.Post, ("origin", "https://evil.example")));
         Assert.Equal(HttpStatusCode.Forbidden, foreign.StatusCode);
     }
 
     [Fact]
-    public async Task AHostedStepUpRefuses()
+    public async Task Answers401WithoutARedirect()
     {
         var result = await new HostedApp().Auth.Guards.StepUp(new(Mfa: true)).DecideAsync(HostedApp.Request("/a"));
-        Assert.Equal(401, Assert.IsType<ZitadelRefuse>(result).Status);
+        var refused = Assert.IsType<ZitadelRefuse>(result);
+        Assert.Equal(401, refused.Status);
+        Assert.DoesNotContain(refused.Headers, h => h.Key.Equals("location", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]
-    public async Task AHostedTeamSwitchGoesToTheLoginPage()
+    public async Task NamesTheTeam()
     {
         var app = new HostedApp();
         var session = await app.Auth.Sessions.LoadAsync(HostedApp.Request("/a"));
@@ -196,7 +302,7 @@ public class AuthTest
     }
 
     [Fact]
-    public async Task AChangedKeysAddressIsFollowed()
+    public async Task KeepsTheOldKeysUntilTheNewAddressHasAUsableSet()
     {
         var issuer = new ZitadelFakeIssuer();
         var auth = new ZitadelAuth(issuer.Config(), issuer.Options());

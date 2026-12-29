@@ -324,37 +324,29 @@ public class ConfigTest
         Lifetime = new(TimeSpan.FromHours(1), TimeSpan.FromDays(1))
     };
 
-    [Fact]
-    public void LoginPathVectors()
-    {
-        var file = HostedData["loginPaths"]!;
-        foreach (var (at, path) in file["valid"].Texts().Index())
-        {
-            Assert.Equal(path, (Base with { LoginPath = path }).Check().LoginPath);
-        }
-        foreach (var (at, path) in file["invalid"].Texts().Index())
-        {
-            // An empty setting means the default, so only a path is refused.
-            if (path != "") Assert.Equal("config_invalid", Assert.Throws<ZitadelAuthException>(() => (Base with { LoginPath = path }).Check()).Code);
-            Assert.Null(ZitadelAuthConfig.LocalPath(path));
-        }
-    }
-
     internal static ZitadelSignInOptions Options(JsonNode node) => new(node["accountName"]?.GetValue<string>(),
         node["flowPurpose"]?.GetValue<string>(), node["teamId"]?.GetValue<string>());
 
-    [Fact]
-    public void SignInOptionVectors()
+    public static TheoryData<string> ValidLoginPaths => Texts("loginPaths", "valid");
+
+    public static TheoryData<string> InvalidLoginPaths => Texts("loginPaths", "invalid");
+
+    public static TheoryData<string> ValidSignInOptions => Objects("signInOptions", "valid");
+
+    public static TheoryData<string> InvalidSignInOptions => Objects("signInOptions", "invalid");
+
+    private static TheoryData<string> Texts(string group, string kind)
     {
-        var file = HostedData["signInOptions"]!;
-        foreach (var (at, one) in file["valid"]!.AsArray().Index())
-        {
-            Options(one!).Check();
-        }
-        foreach (var (at, one) in file["invalid"]!.AsArray().Index())
-        {
-            Assert.Equal("config_invalid", Assert.Throws<ZitadelAuthException>(() => Options(one!).Check()).Code);
-        }
+        var data = new TheoryData<string>();
+        foreach (var text in HostedData[group]![kind]!.AsArray().Texts()) data.Add(text);
+        return data;
+    }
+
+    private static TheoryData<string> Objects(string group, string kind)
+    {
+        var data = new TheoryData<string>();
+        foreach (var node in HostedData[group]![kind]!.AsArray()) data.Add(node!.ToJsonString());
+        return data;
     }
 
     private static Dictionary<string, string?> Env => new()
@@ -382,77 +374,138 @@ public class ConfigTest
     }
 
     [Fact]
-    public void FromEnv()
+    public void KeepsTheInternalPartsOutOfThePublicModule() =>
+        Assert.DoesNotContain(typeof(ZitadelAuthConfig).GetMethods(), m => m.Name is "CheckConfig" or "CheckSignInOptions");
+
+    [Fact]
+    public void ReadsEveryVariable()
     {
         var config = ZitadelAuthConfig.FromEnv(Env);
         Assert.Equal(new(TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(120)), config.Lifetime);
         Assert.Equal(2, config.Secrets!.Count);
         Assert.Null(config.ClientSecret);
-        Assert.Null(ZitadelAuthConfig.FromEnv(new Dictionary<string, string?> { ["ZITADEL_ISSUER"] = "https://a.example", ["ZITADEL_CLIENT_ID"] = "c" }).RedirectUrl);
     }
 
     [Fact]
-    public void FromEnvNeedsNoClientIdToCheckTokens()
+    public void NeedsNoClientIdToCheckTokens()
     {
         var config = ZitadelAuthConfig.FromEnv(new Dictionary<string, string?> { ["ZITADEL_ISSUER"] = "https://a.example" });
         Assert.Null(config.ClientId);
     }
 
+    [Fact]
+    public void NeedsOnlyTwoVariablesWithoutWebLogin() =>
+        Assert.Null(ZitadelAuthConfig.FromEnv(new Dictionary<string, string?> { ["ZITADEL_ISSUER"] = "https://a.example", ["ZITADEL_CLIENT_ID"] = "c" }).RedirectUrl);
+
     [Theory]
-    [InlineData("ZITADEL_ISSUER", null)]
-    [InlineData("ZITADEL_REDIRECT_URL", null)]
-    [InlineData("ZITADEL_SECRET", null)]
-    [InlineData("ZITADEL_SESSION_IDLE", null)]
-    [InlineData("ZITADEL_SESSION_MAX", null)]
-    [InlineData("ZITADEL_CLIENT_SECRET", "")]
+    [InlineData("ZITADEL_ISSUER")]
+    [InlineData("ZITADEL_REDIRECT_URL")]
+    [InlineData("ZITADEL_SECRET")]
+    [InlineData("ZITADEL_SESSION_IDLE")]
+    [InlineData("ZITADEL_SESSION_MAX")]
+    public void NamesTheMissingVariable(string name) =>
+        Support.Field(name, () => ZitadelAuthConfig.FromEnv(With(Env, name, null)));
+
+    [Fact]
+    public void RefusesASecretThatIsSetButEmpty() =>
+        Support.Field("ZITADEL_CLIENT_SECRET", () => ZitadelAuthConfig.FromEnv(With(Env, "ZITADEL_CLIENT_SECRET", "")));
+
+    [Theory]
     [InlineData("ZITADEL_ISSUER", "")]
+    [InlineData("ZITADEL_CLIENT_ID", "")]
     [InlineData("ZITADEL_SESSION_IDLE", "x")]
     [InlineData("ZITADEL_SESSION_MAX", "0")]
     [InlineData("ZITADEL_SECRET", "a,,b")]
-    public void FromEnvNamesTheVariable(string name, string? value) =>
+    public void NamesTheWrongVariableSetToTheValue(string name, string value) =>
         Support.Field(name, () => ZitadelAuthConfig.FromEnv(With(Env, name, value)));
 
     [Fact]
-    public void WithDefaults()
+    public void FillsTheLeewayAndTheReturnAddress()
     {
-        var plain = new ZitadelAuthConfig { Issuer = "https://a.example", ClientId = "app" };
-        var config = plain.Check();
+        var config = new ZitadelAuthConfig { Issuer = "https://a.example", ClientId = "app" }.Check();
         Assert.Equal((TimeSpan.FromSeconds(60), "/"), (config.Leeway, config.DefaultReturnTo));
         Assert.Null(config.RedirectUrl);
-        Assert.Equal(TimeSpan.Zero, (plain with { Leeway = TimeSpan.Zero }).Check().Leeway);
-        Support.Field("issuer", () => (plain with { Issuer = "http://id.example.com" }).Check());
-        Assert.Equal("", (plain with { ClientId = "" }).Check().ClientId);
-        Support.Field("defaultReturnTo", () => (plain with { DefaultReturnTo = "//evil.example" }).Check());
-        Support.Field("leewaySeconds", () => (plain with { Leeway = TimeSpan.FromSeconds(-1) }).Check());
-        Support.Field("leewaySeconds", () => (plain with { Leeway = TimeSpan.FromSeconds(301) }).Check());
-        Assert.Equal(TimeSpan.FromMinutes(5), (plain with { Leeway = TimeSpan.FromMinutes(5) }).Check().Leeway);
     }
 
     [Fact]
-    public void ValidateWebLogin()
-    {
-        Base.Check();
+    public void KeepsALeewayOf0() =>
+        Assert.Equal(TimeSpan.Zero, (new ZitadelAuthConfig { Issuer = "https://a.example", ClientId = "app", Leeway = TimeSpan.Zero }).Check().Leeway);
+
+    [Fact]
+    public void KeepsALeewayOf5Minutes() =>
+        Assert.Equal(TimeSpan.FromMinutes(5), (new ZitadelAuthConfig { Issuer = "https://a.example", ClientId = "app", Leeway = TimeSpan.FromMinutes(5) }).Check().Leeway);
+
+    [Fact]
+    public void RefusesWebSettingsWithoutAClientId() =>
+        Support.Field("clientId", () => (Base with { ClientId = null }).Check());
+
+    [Fact]
+    public void RefusesAWrongIssuer() =>
+        Support.Field("issuer", () => (new ZitadelAuthConfig { Issuer = "http://id.example.com", ClientId = "app" }).Check());
+
+    [Fact]
+    public void AcceptsAnEmptyClientId() =>
+        Assert.Equal("", (new ZitadelAuthConfig { Issuer = "https://a.example", ClientId = "" }).Check().ClientId);
+
+    [Fact]
+    public void RefusesAWrongDefaultReturnTo() =>
+        Support.Field("defaultReturnTo", () => (new ZitadelAuthConfig { Issuer = "https://a.example", ClientId = "app", DefaultReturnTo = "//evil.example" }).Check());
+
+    [Fact]
+    public void RefusesAWrongLeewayBelowZero() =>
+        Support.Field("leewaySeconds", () => (new ZitadelAuthConfig { Issuer = "https://a.example", ClientId = "app", Leeway = TimeSpan.FromSeconds(-1) }).Check());
+
+    [Fact]
+    public void RefusesAWrongLeewayAboveFiveMinutes() =>
+        Support.Field("leewaySeconds", () => (new ZitadelAuthConfig { Issuer = "https://a.example", ClientId = "app", Leeway = TimeSpan.FromSeconds(301) }).Check());
+
+    [Fact]
+    public void AcceptsCompleteWebSettings() => Base.Check();
+
+    [Fact]
+    public void RefusesAWrongRedirectUrl() =>
         Support.Field("redirectUrl", () => (Base with { RedirectUrl = "http://app.example/cb" }).Check());
-        Support.Field("secrets", () => (Base with { Secrets = [ZitadelSecret.From("short")] }).Check());
-        Support.Field("lifetime.max", () => (Base with { Lifetime = new(TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(5)) }).Check());
-        Support.Field("redirectUrl", () => (Base with { RedirectUrl = null }).Check());
-        Support.Field("secrets", () => (Base with { Secrets = null }).Check());
-        Support.Field("lifetime", () => (Base with { Lifetime = null }).Check());
-        Support.Field("lifetime.idle", () => (Base with { Lifetime = new(TimeSpan.Zero, TimeSpan.FromSeconds(5)) }).Check());
-    }
 
     [Fact]
-    public void HostedSettingsFromEnv()
+    public void RefusesAWrongSecrets() =>
+        Support.Field("secrets", () => (Base with { Secrets = [ZitadelSecret.From("short")] }).Check());
+
+    [Fact]
+    public void RefusesAWrongLifetimeMax() =>
+        Support.Field("lifetime.max", () => (Base with { Lifetime = new(TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(5)) }).Check());
+
+    [Fact]
+    public void RefusesAMissingRedirectUrl() =>
+        Support.Field("redirectUrl", () => (Base with { RedirectUrl = null }).Check());
+
+    [Fact]
+    public void RefusesAMissingSecrets() =>
+        Support.Field("secrets", () => (Base with { Secrets = null }).Check());
+
+    [Fact]
+    public void RefusesAMissingLifetime() =>
+        Support.Field("lifetime", () => (Base with { Lifetime = null }).Check());
+
+    [Fact]
+    public void RefusesAnIdleTimeOf0() =>
+        Support.Field("lifetime.idle", () => (Base with { Lifetime = new(TimeSpan.Zero, TimeSpan.FromSeconds(5)) }).Check());
+
+    [Fact]
+    public void ReadsTheThreeVariables()
     {
         var config = ZitadelAuthConfig.FromEnv(HostedEnv);
         Assert.True(config.IsHosted);
         Assert.Equal(("https://id.example.com", "abc", "s"), (config.Issuer, config.ProjectId, config.ProjectSecret!.Reveal()));
-        foreach (var name in new[] { "ZITADEL_URL", "ZITADEL_PROJECT_SECRET" })
-            Support.Field(name, () => ZitadelAuthConfig.FromEnv(With(HostedEnv, name, null)));
     }
 
+    [Theory]
+    [InlineData("ZITADEL_URL")]
+    [InlineData("ZITADEL_PROJECT_SECRET")]
+    public void NamesTheMissingHostedVariable(string name) =>
+        Support.Field(name, () => ZitadelAuthConfig.FromEnv(With(HostedEnv, name, null)));
+
     [Fact]
-    public void AClientIDKeepsTheOIDCSettings()
+    public void StaysInTheOidcModeWithAProjectId()
     {
         var config = ZitadelAuthConfig.FromEnv(With(Env, "ZITADEL_PROJECT_ID", "abc"));
         Assert.False(config.IsHosted);
@@ -460,13 +513,48 @@ public class ConfigTest
     }
 
     [Fact]
-    public void HostedDefaults()
+    public void FillsTheLoginPageAndTheTimeLimit()
     {
         var config = ZitadelAuthConfig.FromEnv(HostedEnv);
         Assert.Equal(("/login", TimeSpan.FromSeconds(5), false), (config.LoginPath, config.ProxyTimeout, config.TrustForwardedHeaders));
-        Support.Field("projectSecret", () => (config with { ProjectSecret = null }).Check());
-        Support.Field("proxyTimeout", () => (config with { ProxyTimeout = TimeSpan.FromMilliseconds(-1) }).Check());
-        Support.Field("flowPurpose", () => (config with { SignIn = new(FlowPurpose: "other") }).Check());
-        (config with { RedirectUrl = "https://app.example/auth/callback" }).Check();
     }
+
+    [Fact]
+    public void RefusesAWrongProjectSecret() =>
+        Support.Field("projectSecret", () => (ZitadelAuthConfig.FromEnv(HostedEnv) with { ProjectSecret = null }).Check());
+
+    [Fact]
+    public void RefusesAWrongProxyTimeout() =>
+        Support.Field("proxyTimeout", () => (ZitadelAuthConfig.FromEnv(HostedEnv) with { ProxyTimeout = TimeSpan.FromMilliseconds(-1) }).Check());
+
+    [Fact]
+    public void RefusesAWrongFlowPurpose() =>
+        Support.Field("flowPurpose", () => (ZitadelAuthConfig.FromEnv(HostedEnv) with { SignIn = new(FlowPurpose: "other") }).Check());
+
+    [Fact]
+    public void NeedsNoWebSecretWithARedirectAddress() =>
+        (ZitadelAuthConfig.FromEnv(HostedEnv) with { RedirectUrl = "https://app.example/auth/callback" }).Check();
+
+    [Theory]
+    [MemberData(nameof(ValidLoginPaths))]
+    public void AcceptsTheLoginPath(string loginPath) =>
+        Assert.Equal(loginPath, (Base with { LoginPath = loginPath }).Check().LoginPath);
+
+    [Theory]
+    [MemberData(nameof(InvalidLoginPaths))]
+    public void RefusesTheInvalidLoginPath(string loginPath)
+    {
+        // An empty setting means the default, so only a path is refused.
+        if (loginPath != "") Assert.Equal("config_invalid", Assert.Throws<ZitadelAuthException>(() => (Base with { LoginPath = loginPath }).Check()).Code);
+        Assert.Null(ZitadelAuthConfig.LocalPath(loginPath));
+    }
+
+    [Theory]
+    [MemberData(nameof(ValidSignInOptions))]
+    public void AcceptsTheSignInOptions(string options) => Options(JsonNode.Parse(options)!).Check();
+
+    [Theory]
+    [MemberData(nameof(InvalidSignInOptions))]
+    public void RefusesTheInvalidSignInOptions(string options) =>
+        Assert.Equal("config_invalid", Assert.Throws<ZitadelAuthException>(() => Options(JsonNode.Parse(options)!).Check()).Code);
 }
