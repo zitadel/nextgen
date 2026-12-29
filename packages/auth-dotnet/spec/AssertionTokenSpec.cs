@@ -6,7 +6,7 @@ namespace Zitadel.Auth.Spec;
 public class AssertionTokenSpec
 {
     [Fact]
-    public async Task AMachineKeyGetsAToken()
+    public async Task GetsATokenWithASignedAssertion()
     {
         await using var app = await App.StartAsync();
         var source = app.Auth.Tokens.Assertion("robot", ZitadelFakes.Signer(), [ZitadelScope.From("openid")], ZitadelResourceUrl.From(App.Api));
@@ -14,7 +14,7 @@ public class AssertionTokenSpec
     }
 
     [Fact]
-    public async Task AServerRefusalOfTheAssertionIsPassedOn()
+    public async Task PassesOnTheRefusalOfTheServer()
     {
         var faults = new Faults();
         await using var app = await App.StartAsync(options: new() { Http = faults });
@@ -25,7 +25,7 @@ public class AssertionTokenSpec
     }
 
     [Fact]
-    public void AFileThatIsNotAKeyIsRefused() =>
+    public void RefusesAFileThatIsNotAKey() =>
         Assert.Equal(ZitadelErrorCode.ConfigInvalid,
             Assert.Throws<ZitadelAuthException>(() => new ZitadelKeyFileSigner("{\"type\":\"serviceaccount\"}")).Code);
 }
