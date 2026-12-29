@@ -71,6 +71,27 @@ describe("generate", () => {
     expect(answer({ type: "array" })).toEqual([]);
   });
 
+  it.each([
+    ["date", /^\d{4}-\d\d-\d\d$/],
+    ["date-time", /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/],
+    ["time", /^\d\d:\d\d:\d\dZ$/],
+    ["duration", /^P\d+D$/],
+    ["uri", /^https:\/\//],
+    ["iri-reference", /^https:\/\//],
+    ["uuid", /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/],
+    ["idn-email", /@/],
+    ["hostname", /^[a-z\d.-]+$/],
+    ["ipv4", /^\d+(\.\d+){3}$/],
+    ["ipv6", /^[\da-f:]+$/],
+    ["json-pointer", /^\//],
+    ["relative-json-pointer", /^\d+\//],
+  ])("answers a property of the format %s with one", (format, looks) => {
+    const definition = { type: "string", format };
+    expect(generate(fieldFor("it", definition), persona)).toMatch(looks);
+    // The same where a step says the format and calls the field a text.
+    expect(generate({ name: "it", type: "text", validation: { format } }, persona)).toMatch(looks);
+  });
+
   it("gives no two people the same answer where one may have to be the only one with it", () => {
     const nick = { name: "nick", type: "text" };
     const formats = ["uuid", "uri", "email"].map((format) => ({ ...nick, validation: { format } }));

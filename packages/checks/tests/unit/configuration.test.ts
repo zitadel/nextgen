@@ -224,7 +224,8 @@ describe("readConfigFacts", () => {
     const facts = await readConfigFacts(dir, { kind: "calls" });
 
     expect(facts.userType).toBe("b-people");
-    expect(facts.others.map(({ userType }) => userType)).toEqual(["c-partners"]);
+    // The people of a schema that lets nobody in are still there to promise something about.
+    expect(facts.others.map(({ userType }) => userType)).toEqual(["a-retired", "c-partners"]);
     // The change that turns it off has to say so: its people stay who signs up.
     await put("b-people", false);
     expect((await readConfigFacts(dir, { kind: "calls" }, facts)).userType).toBe("b-people");

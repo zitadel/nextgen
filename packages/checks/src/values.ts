@@ -44,6 +44,41 @@ const FIELD_TYPES: Record<string, string> = {
   array: "list",
 };
 
+/**
+ * A valid value of each format the server checks, by the name the format has
+ * in a schema. One that has room for it sets people apart.
+ */
+const FORMATS = new Map<string, (person: Pick<Persona, "email" | "tag">) => string>(
+  Object.entries({
+    email: ({ email }) => email,
+    "idn-email": ({ email }) => email,
+    uuid: ({ tag }) => `8f9c3c5e-3f0a-4c55-9a43-7a${tag}`,
+    uri: ({ tag }) => `https://outcome.example.com/${tag}`,
+    "uri-reference": ({ tag }) => `https://outcome.example.com/${tag}`,
+    "uri-template": ({ tag }) => `https://outcome.example.com/${tag}`,
+    iri: ({ tag }) => `https://outcome.example.com/${tag}`,
+    "iri-reference": ({ tag }) => `https://outcome.example.com/${tag}`,
+    hostname: ({ tag }) => `${tag}.example.com`,
+    "idn-hostname": ({ tag }) => `${tag}.example.com`,
+    ipv4: () => "192.0.2.42",
+    ipv6: ({ tag }) => `2001:db8::${tag.slice(0, 4)}:${tag.slice(4, 8)}`,
+    date: () => "1990-01-31",
+    "date-time": () => "2026-01-31T10:00:00Z",
+    time: () => "10:00:00Z",
+    duration: () => "P3D",
+    "json-pointer": ({ tag }) => `/${tag}`,
+    "relative-json-pointer": ({ tag }) => `0/${tag}`,
+  }),
+);
+
+/** The format a field type stands for. */
+const TYPE_FORMATS: Record<string, string> = {
+  email: "email",
+  url: "uri",
+  date: "date",
+  date_time: "date-time",
+};
+
 /** What a login that asks for `property` asks, read off its definition in the user schema. */
 export function fieldFor(property: string, definition: SchemaProperty = {}): AskedField {
   const type = [definition.type ?? (definition.properties ? "object" : "string")]
@@ -208,10 +243,8 @@ export function asksForHeldPassword(field: AskedField, purpose: string): boolean
  * sign-up refused because someone has that name already says nothing about
  * whether people can sign up.
  */
-export function generate(
-  field: AskedField,
-  { email, tag }: Pick<Persona, "email" | "tag">,
-): unknown {
+export function generate(field: AskedField, person: Pick<Persona, "email" | "tag">): unknown {
+  const { tag } = person;
   const rules = field.validation ?? {};
   if (rules.const !== undefined) {
     return rules.const;
@@ -220,35 +253,22 @@ export function generate(
     return rules.enum[0];
   }
   switch (field.type) {
-    case "email":
-      return email;
     case "checkbox":
       return true;
     case "number":
       return 42;
-    case "url":
-      return `https://outcome.example.com/${tag}`;
-    case "date":
-      return "1990-01-31";
-    case "date_time":
-      return "2026-01-31T10:00:00Z";
     case "tel":
       return `+4179${digits(tag, 7)}`;
     case "object":
-      return field.holds ? { [field.holds.name]: generate(field.holds, { email, tag }) } : {};
+      return field.holds ? { [field.holds.name]: generate(field.holds, person) } : {};
     case "list":
-      return field.holds ? [generate(field.holds, { email, tag })] : [];
+      return field.holds ? [generate(field.holds, person)] : [];
     default:
       break;
   }
-  if (rules.format === "email") {
-    return email;
-  }
-  if (rules.format === "uuid") {
-    return `8f9c3c5e-3f0a-4c55-9a43-7a${tag}`;
-  }
-  if (rules.format === "uri") {
-    return `https://outcome.example.com/${tag}`;
+  const format = FORMATS.get(TYPE_FORMATS[field.type] ?? rules.format ?? "");
+  if (format) {
+    return format(person);
   }
   const min = rules.min_length ?? 1;
   const max = rules.max_length ?? 64;

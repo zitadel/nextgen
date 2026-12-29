@@ -841,6 +841,43 @@ const overlooked: Scenario[] = [
       passes: ["Someone who holds only a password can sign in"],
     },
   },
+  {
+    id: "34",
+    change:
+      "Promise that people with only a password get in, beside a schema with every method off",
+    alone: true,
+    edit: async (dir) => {
+      await removeGoogle(dir);
+      await addPartners(dir);
+      await edit(dir, "schemas/partner-user.json", (schema) => {
+        schema["x-auth-methods"].password.enabled = false;
+        schema["x-auth-methods"].passkey.enabled = false;
+      });
+      await promise(dir, [PASSWORD_HOLDERS_GET_IN]);
+    },
+    fails: [],
+    overCalls: {
+      fails: [
+        'Someone of "partner-user" who holds only a password can sign in',
+        "Promised (password-holders-get-in)",
+      ],
+      passes: ["Someone who holds only a password can sign in"],
+    },
+  },
+  {
+    id: "35",
+    change: "Ask everyone for the day they were born and when to call them first",
+    alone: true,
+    edit: async (dir) => {
+      await removeGoogle(dir);
+      await addDates(dir, ["register"]);
+    },
+    fails: [],
+    passes: [
+      "A new person can sign up with a password",
+      "Someone who holds only a password can sign in",
+    ],
+  },
 ];
 
 /** The project as it is, for a test that is not about a change. */
@@ -1161,6 +1198,16 @@ async function mfaOff(dir: string): Promise<void> {
     join(dir, ".zitadel", "policies", "authentication.json"),
     JSON.stringify({ policy: "authentication", config: { mfa_enforced: false } }, null, 2),
   );
+}
+
+async function addDates(dir: string, steps: string[]): Promise<void> {
+  await edit(dir, "schemas/default-human-user.json", (schema) => {
+    schema.properties.birthdate = { type: "string", format: "date" };
+    schema.properties.call_at = { type: "string", format: "date-time" };
+    schema.required.push("birthdate", "call_at");
+  });
+  await askOn(dir, "birthdate", steps);
+  await askOn(dir, "call_at", steps);
 }
 
 async function addTerms(dir: string, steps: string[]): Promise<void> {

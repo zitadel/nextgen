@@ -187,6 +187,7 @@ describe("judgeClaim", () => {
 
 const nothing = { mfa: false, connections: [], others: [], schemas: new Set<string>() };
 const facts = (more: Partial<Removable>): Removable => ({ ...nothing, ...more });
+const partners = { userType: "partner", methods: { password: true, passkey: false } };
 const named = (removed: readonly Removal[]) => removed.map((removal) => removal.id);
 const through = (...slugs: string[]) => ({ connections: slugs.map((slug) => ({ slug })) });
 
@@ -209,7 +210,7 @@ describe("removals", () => {
   it("names a schema the change removes, new people's own or another one", () => {
     const both = facts({
       userType: "customer",
-      others: [{ userType: "partner" }],
+      others: [partners],
       schemas: new Set(["customer", "partner", "machine"]),
     });
     const kept = (...schemas: string[]) => facts({ schemas: new Set(schemas) });
@@ -220,6 +221,12 @@ describe("removals", () => {
       "schema-off:customer",
       "schema-off:partner",
     ]);
+  });
+
+  it("does not name a schema nobody could sign in with any more", () => {
+    const retired = { ...partners, methods: { password: false, passkey: false } };
+    const before = facts({ others: [retired], schemas: new Set(["partner"]) });
+    expect(removals(before, facts({}))).toEqual([]);
   });
 });
 
@@ -255,7 +262,7 @@ describe("acceptedBy", () => {
   it("lets a removed schema cover its own people, and nobody else's", () => {
     const schemas = removed({
       userType: "customer",
-      others: [{ userType: "partner" }],
+      others: [partners],
       schemas: new Set(["customer", "partner"]),
     });
     const partner = ["schema-off:partner"];

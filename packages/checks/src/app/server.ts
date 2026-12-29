@@ -9,6 +9,8 @@ import type { CheckTarget } from "../login";
 const START_TIMEOUT_MS = 300_000;
 /** How long it may take to go once told to. */
 const STOP_TIMEOUT_MS = 5_000;
+/** How long its output may stay open once it has gone. */
+const CLOSE_TIMEOUT_MS = 1_000;
 /** How much of what an app prints is kept. */
 const KEPT_OUTPUT = 32_768;
 
@@ -136,12 +138,21 @@ export async function startApp(
     output: (since = 0) => tail(printed > since ? output.slice(since - printed) : ""),
     async stop() {
       kill("SIGTERM");
-      const stopped = await Promise.race([
-        gone.then(() => true),
-        delay(STOP_TIMEOUT_MS, false, { ref: false }),
-      ]);
-      if (!stopped) {
+      const until = Date.now() + STOP_TIMEOUT_MS;
+      while (isRunning(child, posix) && Date.now() < until) {
+        await delay(20);
+      }
+      if (isRunning(child, posix)) {
         kill("SIGKILL");
+      }
+      const closed = await Promise.race([
+        gone.then(() => true),
+        delay(CLOSE_TIMEOUT_MS, false, { ref: false }),
+      ]);
+      if (!closed) {
+        // What left the group is out of reach, and may hold the output open for good.
+        child.stdout?.destroy();
+        child.stderr?.destroy();
         await gone;
       }
       process.off("exit", killNow);
@@ -193,20 +204,36 @@ function notStarted(why: string, output: string): AppError {
   );
 }
 
+/**
+ * Whether a command, or anything it started, still runs. A shell goes as soon
+ * as it is told to, and what it started can take longer. Windows has no
+ * process groups to ask, so there it is about the command alone.
+ */
+function isRunning(child: ChildProcess, posix: boolean): boolean {
+  if (child.pid === undefined) {
+    return false;
+  }
+  return posix ? signalGroup(child.pid, 0) : child.exitCode === null && child.signalCode === null;
+}
+
 /** Stop a command and everything it started. */
 function killTree(child: ChildProcess, posix: boolean, how: NodeJS.Signals): void {
-  if (child.pid === undefined || child.exitCode !== null || child.signalCode !== null) {
+  if (child.pid === undefined || !isRunning(child, posix)) {
     return;
   }
-  if (!posix) {
-    // Windows has no process groups to signal.
+  if (posix) {
+    signalGroup(child.pid, how);
+  } else {
     spawn("taskkill", ["/pid", String(child.pid), "/T", "/F"], { windowsHide: true });
-    return;
   }
+}
+
+/** Signal a process group. Returns whether there was anything left in it. */
+function signalGroup(id: number, signal: NodeJS.Signals | 0): boolean {
   try {
-    process.kill(-child.pid, how);
+    return process.kill(-id, signal);
   } catch {
-    // It went by itself in the meantime.
+    return false;
   }
 }
 
