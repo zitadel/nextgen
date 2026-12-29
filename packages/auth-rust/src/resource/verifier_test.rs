@@ -63,7 +63,7 @@ mod introspection_refuses_inactive {
     }
 
     #[tokio::test]
-    async fn an_inactive_token() {
+    async fn refuses_an_inactive_token() {
         let (auth, _) = app();
         let resource = auth.resource("https://api.test".parse().unwrap());
         let checked = resource.verify(&ZitadelAccessToken::new("unknown")).await;
@@ -105,7 +105,7 @@ mod introspection_needs_expiry_issuer_and_start {
     }
 
     #[tokio::test]
-    async fn without_expiry() {
+    async fn refuses_a_token_without_exp() {
         introspected("exp", Value::Null, false).await;
     }
 
@@ -115,7 +115,7 @@ mod introspection_needs_expiry_issuer_and_start {
     }
 
     #[tokio::test]
-    async fn without_issuer() {
+    async fn refuses_a_token_without_an_issuer() {
         introspected("iss", Value::Null, false).await;
     }
 
@@ -125,7 +125,7 @@ mod introspection_needs_expiry_issuer_and_start {
     }
 
     #[tokio::test]
-    async fn not_yet_valid() {
+    async fn refuses_a_token_that_is_not_valid_yet() {
         introspected("nbf", json!(4600), false).await;
     }
 
@@ -135,7 +135,7 @@ mod introspection_needs_expiry_issuer_and_start {
     }
 
     #[tokio::test]
-    async fn a_refresh_token() {
+    async fn refuses_a_refresh_token_that_introspection_calls_active() {
         introspected("token_type", json!("refresh_token"), false).await;
     }
 
