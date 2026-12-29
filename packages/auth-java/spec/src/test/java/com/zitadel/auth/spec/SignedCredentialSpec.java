@@ -11,19 +11,21 @@ import com.zitadel.auth.credential.ZitadelSignedCredential;
 
 class SignedCredentialSpec {
     @Test
-    void aJobProvesItselfWithASignedToken() {
+    void getsATokenWithoutAClientSecret() {
         var source = app("zitadel").auth.tokens().service(null, API, null, new ZitadelSignedCredential(signer()));
         assertNotNull(source.token());
     }
 
     @Test
-    void aSignedProofThatTheServerRefusesGivesNoToken() {
+    void passesOnTheRefusalOfTheServer() {
         var faults = new Faults();
         faults.refuse = true;
+        faults.code = "invalid_client";
         var source = app("zitadel", ZitadelAuthOptions.builder().http(faults)).auth.tokens()
                 .service(null, API, null, new ZitadelSignedCredential(signer()));
         var error = assertThrows(ZitadelAuthException.class, source::token);
         assertTrue(error.code() == ZitadelErrorCode.SERVER_REFUSED || error.code() == ZitadelErrorCode.RENEWAL_REFUSED,
                 error.code().wire());
+        assertEquals("invalid_client", error.serverError());
     }
 }
