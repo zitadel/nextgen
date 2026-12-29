@@ -9,7 +9,6 @@ use OpenTelemetry\SDK\Metrics\Data\Sum;
 use OpenTelemetry\SDK\Metrics\MeterProvider;
 use OpenTelemetry\SDK\Metrics\MetricExporter\InMemoryExporter;
 use OpenTelemetry\SDK\Metrics\MetricReader\ExportingReader;
-use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Zitadel\Auth\Failure\ZitadelProofLimitReachedException;
 use Zitadel\Auth\Failure\ZitadelStoreUnavailableException;
