@@ -95,7 +95,10 @@ final class MessageTest extends McpTestCase
         $seen = null;
 
         self::assertSame(200, $this->endpoint()->process($this->call('open', ['Name' => 'data', 'team_id' => 'a']), $this->handler($seen))->getStatusCode());
-        self::assertSame(['Name' => 'data', 'team_id' => 'a'], json_decode((string) $seen?->getBody(), true, 512, JSON_THROW_ON_ERROR)['params']['arguments']);
+        $sent = json_decode((string) $seen?->getBody(), true, 512, JSON_THROW_ON_ERROR);
+        self::assertIsArray($sent);
+        self::assertIsArray($sent['params']);
+        self::assertSame(['Name' => 'data', 'team_id' => 'a'], $sent['params']['arguments']);
     }
 
     public function testKeepsExactArgumentNumbers(): void
@@ -103,7 +106,11 @@ final class MessageTest extends McpTestCase
         $seen = null;
 
         self::assertSame(200, $this->endpoint()->process($this->call('open', ['n' => [1.0, 1e30, -1.5e30, 0.0, 0.30000000000000004]]), $this->handler($seen))->getStatusCode());
-        self::assertSame([1.0, 1e30, -1.5e30, 0.0, 0.30000000000000004], json_decode((string) $seen?->getBody(), true, 512, JSON_THROW_ON_ERROR)['params']['arguments']['n']);
+        $sent = json_decode((string) $seen?->getBody(), true, 512, JSON_THROW_ON_ERROR);
+        self::assertIsArray($sent);
+        self::assertIsArray($sent['params']);
+        self::assertIsArray($sent['params']['arguments']);
+        self::assertSame([1.0, 1e30, -1.5e30, 0.0, 0.30000000000000004], $sent['params']['arguments']['n']);
     }
 
     private function refusesTheBody(string $body, int $status): void

@@ -74,6 +74,7 @@ final class MeTest extends AuthTestCase
         yield 'maps 502 to server_unavailable' => [502, ZitadelServerUnavailableException::class];
     }
 
+    /** @param class-string<ZitadelServerRefusedException|ZitadelServerUnavailableException> $want */
     #[DataProvider('refusedStatuses')]
     public function testMeFailsWhenTheServerRefuses(int $status, string $want): void
     {

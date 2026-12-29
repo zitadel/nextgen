@@ -2456,7 +2456,10 @@ final class EndpointTest extends McpTestCase
         self::assertSame($want, $status);
     }
 
-    /** @param array<string, mixed> $claims */
+    /**
+     * @param array<string, mixed> $arguments
+     * @param array<string, mixed> $claims
+     */
     private function answersWithTheCase(string $tool, array $arguments, array $claims, int $status): void
     {
         $seen = null;

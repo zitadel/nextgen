@@ -411,7 +411,7 @@ final class TokenTest extends AuthTestCase
             $accepted = false;
             if ($case['dialect'] === 'v5') {
                 self::assertSame('rotated', $e->session?->tokens->refreshToken?->reveal());
-                self::assertSame($before, $e->session?->tokens->accessToken->reveal());
+                self::assertSame($before, $e->session->tokens->accessToken->reveal());
             }
         }
 

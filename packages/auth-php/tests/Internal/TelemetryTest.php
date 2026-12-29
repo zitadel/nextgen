@@ -40,6 +40,7 @@ final class TelemetryTest extends TestCase
         $operations = [];
         foreach ($metrics->collect() as $metric) {
             self::assertSame(ZitadelAttributes::METRIC_DURATION, $metric->name);
+            self::assertInstanceOf(\OpenTelemetry\SDK\Metrics\Data\Histogram::class, $metric->data);
             foreach ($metric->data->dataPoints as $point) {
                 $operations[] = $point->attributes->get(ZitadelAttributes::OPERATION);
             }
