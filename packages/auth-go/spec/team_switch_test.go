@@ -10,7 +10,7 @@ import (
 	"go.zitadel.com/auth/session"
 )
 
-func TestAnotherTeamNeedsANewLogin(t *testing.T) {
+func TestNeedsANewLoginForAnotherTeam(t *testing.T) {
 	t.Parallel()
 	a := newApp(t, "zitadel")
 	a.mux.Handle("/orders", guard.Middleware(a.auth.Guards().Login())(whoami))

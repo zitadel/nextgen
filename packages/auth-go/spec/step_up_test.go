@@ -1,10 +1,12 @@
 package authspec_test
 
 import (
-	"go.zitadel.com/auth/login"
 	"net/http"
 	"strings"
 	"testing"
+	"time"
+
+	"go.zitadel.com/auth/login"
 
 	"go.zitadel.com/auth/authorize"
 	"go.zitadel.com/auth/guard"
@@ -26,7 +28,7 @@ func TestARiskyActionAsksForAStrongerLogin(t *testing.T) {
 	}
 }
 
-func TestALoginThatIsWeakerThanAskedIsRefused(t *testing.T) {
+func TestRefusesAPasswordLoginWhereTwoFactorsAreAsked(t *testing.T) {
 	t.Parallel()
 	a := newApp(t, "zitadel")
 	a.mux.HandleFunc("/start", func(w http.ResponseWriter, r *http.Request) {
@@ -42,5 +44,18 @@ func TestALoginThatIsWeakerThanAskedIsRefused(t *testing.T) {
 	})
 	if res, _ := a.get(t, "/start"); res.StatusCode < http.StatusBadRequest {
 		t.Fatal(res.StatusCode)
+	}
+}
+
+func TestLetsAFreshEnoughLoginIn(t *testing.T) {
+	t.Parallel()
+	a := newApp(t, "zitadel")
+	stepUp, err := a.auth.Guards().StepUp(authorize.ZitadelAssurance{MaxAge: 10 * time.Minute})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.mux.Handle("/safe", guard.Middleware(stepUp)(whoami))
+	if res, body := a.get(t, "/safe"); res.StatusCode != http.StatusOK {
+		t.Fatal(res.StatusCode, body)
 	}
 }
