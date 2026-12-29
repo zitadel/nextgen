@@ -130,7 +130,7 @@ class FilterTest {
         private final Map<String, Object> entries = Json.map(Json.parse(VISIBILITY_ENTRIES));
 
         @Test
-        void listAsShared() {
+        void listsWithTheGateToTheCaller() {
             for (var one : Json.list(Json.parse(VISIBILITY_LISTS))) {
                 Map<String, Object> c = Json.map(one);
                 var endpoint = shared.mcp.endpoint(shared.entries(entries),
@@ -141,7 +141,7 @@ class FilterTest {
         }
 
         @Test
-        void answerCallsAsShared() {
+        void answersACallOfToolByCallerWithStatus() {
             var endpoint = shared.mcp.endpoint(shared.entries(entries), options().visibleToEveryone(true));
             for (var one : Json.list(Json.parse(VISIBILITY_CALLS))) {
                 Map<String, Object> c = Json.map(one);
@@ -221,7 +221,7 @@ class FilterTest {
             "tools/list,name,shown", "prompts/list,name,shown", "resources/list,uri,note://shown",
             "resources/templates/list,uriTemplate,shown://{id}"
         })
-        void letsOneEntryBeVisibleToEveryone(String method, String key, String shown) {
+        void letsOneEntryOfEachMethodBeVisibleToEveryone(String method, String key, String shown) {
             var endpoint = mcp.endpoint(visible(), options());
             assertEquals(List.of(shown), names(send(endpoint, method, Map.of(), null), key));
             assertEquals(List.of(shown), names(send(endpoint, method, Map.of(), CLAIMS), key));
@@ -232,7 +232,7 @@ class FilterTest {
             "tools/list,name,hidden", "prompts/list,name,hidden", "resources/list,uri,note://hidden",
             "resources/templates/list,uriTemplate,hidden://{id}"
         })
-        void letsOneEntryStayHiddenFromTheRest(String method, String key, String hidden) {
+        void letsOneEntryOfEachMethodStayHiddenFromTheRest(String method, String key, String hidden) {
             var endpoint = mcp.endpoint(visible(), options().visibleToEveryone(true));
             var listed = names(send(endpoint, method, Map.of(), null), key);
             assertEquals(2, listed.size(), listed.toString());
@@ -244,7 +244,7 @@ class FilterTest {
             "false,true,true,note://one", "false,true,false,''", "false,true,,''", "false,,true,''",
             "false,,,''", "true,,false,''", "true,false,,''", "true,,,note://one"
         })
-        void listsAResource(boolean gate, Boolean own, Boolean template, String expected) {
+        void listsAResourceWithTheGateItsRuleAndItsTemplate(boolean gate, Boolean own, Boolean template, String expected) {
             var server = new Server().resource("note://one", overlap(own))
                     .template("note://{id}", overlap(template));
             var endpoint = mcp.endpoint(server, options().visibleToEveryone(gate));
@@ -269,14 +269,14 @@ class FilterTest {
 
         @ParameterizedTest
         @CsvSource({"tools/call,name,shown", "prompts/get,name,shown", "resources/read,uri,note://shown"})
-        void neverLetsAnEntryRunBecauseItIsVisible(String method, String key, String value) {
+        void neverLetsAnyMethodRunBecauseTheEntryIsVisible(String method, String key, String value) {
             var endpoint = mcp.endpoint(visible(), options().visibleToEveryone(true));
             assertEquals(401, send(endpoint, method, Map.of(key, value), null).status());
             assertEquals(403, send(endpoint, method, Map.of(key, value), CLAIMS).status());
         }
 
         @Test
-        void listsOnlyTheToolsThatTheCallerCanCall() {
+        void listsToACallerOnlyTheToolsThatItCanCall() {
             var endpoint = hard(options());
             assertEquals(List.of("plain", "pub"), names(send(endpoint, "tools/list", Map.of(), null), "name"));
             assertEquals(List.of("plain", "pub", "scoped"),
@@ -307,7 +307,7 @@ class FilterTest {
         }
 
         @Test
-        void filtersAListThatAStreamReplays() {
+        void filtersAListThatAStatefulTransportReplays() {
             var opened = mcp.endpoint(todos(), options()).open(get(mcp));
             String sent = new String(opened.events().filter(listEvent(todos()).getBytes()));
             assertTrue(sent.contains("\"plain\""), sent);
@@ -446,7 +446,7 @@ class FilterTest {
     @Nested
     class TheFirstRequestsAreFilteredToo {
         @Test
-        void filtersListsThatAreAskedForAtOnceOnAFreshGate() {
+        void filtersListsThatAreAskedForAtOnceOnAFreshStatefulGate() {
             var mcp = new McpFixture();
             var server = new Server().tool("plain", null).tool("secret", ZitadelPolicy.ofRoles("admin"));
             var endpoint = mcp.endpoint(server, options());
@@ -465,7 +465,7 @@ class FilterTest {
 
         @ParameterizedTest
         @CsvSource({"101,503", "100,200"})
-        void hasNoRulesWhenTheServerHasMorePages(int count, int status) {
+        void hasNoRulesWhenTheServerHasMorePagesThanTheGateReads(int count, int status) {
             var endpoint = mcp.endpoint(pages(count, null), options());
             var call = mcp.request("tools/call", Map.of("name", "t0"), CLAIMS);
             assertEquals(status, endpoint.handle(call).status());
@@ -485,7 +485,7 @@ class FilterTest {
         private final Map<String, Object> entries = Json.map(Json.parse(POLICY_ENTRIES));
 
         @Test
-        void listToACallerWithoutAToken() {
+        void listsWithTheGateToACallerWithoutAToken() {
             for (var one : Json.list(Json.parse(POLICY_ANONYMOUS_LISTS))) {
                 Map<String, Object> c = Json.map(one);
                 var policy = Decisions.all(true);

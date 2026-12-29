@@ -33,10 +33,14 @@ import com.zitadel.auth.testkit.ZitadelFixedClock;
 import com.zitadel.auth.testkit.ZitadelScriptedTransport;
 import java.net.URI;
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class LogoutTest {
     private static final String LOGOUT =
@@ -181,8 +185,11 @@ class LogoutTest {
     }
 
     private int post(Map<String, Object> changes, String type) {
+        return postWithHeader(changes, Map.of("typ", type));
+    }
+
+    private int postWithHeader(Map<String, Object> changes, Map<String, Object> header) {
         Map<String, Object> claims = new LinkedHashMap<>(Map.of("iss", ISSUER, "sub", "ada", "aud", "app", "sid",
-                "server-session-1", "jti", "1", "iat", 10_000, "exp", 10_600, "events",
                 Map.of("http://schemas.openid.net/event/backchannel-logout", Map.of())));
         changes.forEach((key, value) -> {
             if ("".equals(value)) {
@@ -191,83 +198,128 @@ class LogoutTest {
                 claims.put(key, value);
             }
         });
-        var token = new ZitadelJwt(clock).sign(claims, signer, Map.of("typ", type));
+        var token = new ZitadelJwt(clock).sign(claims, signer, header);
         return auth.logout().backChannel().receive(message(token)).status();
     }
 
-    @Test
-    void startAndFinish() {
-        assertEquals(ZitadelErrorCode.CALLBACK_INVALID, assertThrows(ZitadelAuthException.class,
-                () -> auth.logout().finish(back("x", null))).code());
-        assertThrows(ZitadelAuthException.class,
-                () -> auth.logout().finish(back("x", "__Host-zitadel-logout=x./bye")));
-        var redirect = auth.logout().start(request(), new ZitadelLogoutStartOptions("/bye.html", false));
-        var location = URI.create(redirect.location());
-        assertEquals("/logout", location.getPath());
-        var params = Params.parse(location.getRawQuery());
-        assertEquals("https://app.example.com/auth/logout/callback", params.get("post_logout_redirect_uri"));
-        assertEquals("id-token", params.get("id_token_hint"));
-        assertFalse(stored());
-        assertTrue(redirect.cookies().get(0).contains("Max-Age=0"));
-        var finished = auth.logout().finish(back(stateOf(redirect.location()), redirect.cookies().get(1).split(";")[0]));
-        assertEquals("/bye.html", finished.location());
-    }
+    @Nested
+    class StartAndFinish {
+        @Test
+        void clearsTheCookieAlsoWhenTheMetadataCannotBeRead() {
+            issuer.answer("/.well-known/openid-configuration", 500, "{}");
+            var redirect = auth.logout().start(request(), new ZitadelLogoutStartOptions("/bye", false));
+            assertEquals("/bye", redirect.location());
+            assertTrue(redirect.cookies().get(0).contains("Max-Age=0"));
+        }
 
-    @Test
-    void revocationSkipsAResourceWithoutAToken() {
-        source.save(session("refresh", Map.of(ZitadelResourceUrl.of("https://orders.example.com"),
-                new ZitadelTokenSet(ZitadelAccessToken.of("orders-token"), null, null, null, List.of()))));
-        auth.logout().start(request(), new ZitadelLogoutStartOptions(null, true));
-        var revoked = issuer.requests().stream().filter(r -> r.url().getPath().equals("/revoke"))
-                .map(r -> Params.parse(r.text()).get("token")).toList();
-        assertEquals(List.of("refresh", "fake-access-token", "orders-token"), revoked);
-        var again = source.save(session(null, Map.of())).get(0).split(";")[0];
-        issuer.answer("/revoke", 500, "{}");
-        var logout = ZitadelHttpRequest.get("https://app.example.com/logout").withHeader("cookie", again);
-        auth.logout().start(logout, new ZitadelLogoutStartOptions(null, true));
-        assertFalse(stored());
-    }
+        @Test
+        void endsTheSessionAndSendsTheUserToTheServer() {
+            var redirect = auth.logout().start(request(), new ZitadelLogoutStartOptions("/bye", false));
+            var location = URI.create(redirect.location());
+            assertEquals("/logout", location.getPath());
+            assertEquals("https://app.example.com/auth/logout/callback",
+                    Params.parse(location.getRawQuery()).get("post_logout_redirect_uri"));
+            assertFalse(stored());
+            assertTrue(redirect.cookies().get(0).contains("Max-Age=0"));
+            var finished = auth.logout().finish(back(stateOf(redirect.location()),
+                    redirect.cookies().get(1).split(";")[0]));
+            assertEquals("/bye", finished.location());
+        }
 
-    @Test
-    void startWithoutSessionAndForeignReturn() {
-        var bare = ZitadelHttpRequest.get("https://app.example.com/");
-        var redirect = auth.logout().start(bare, new ZitadelLogoutStartOptions("/bye", false));
-        assertEquals("/bye", redirect.location());
-        assertTrue(redirect.cookies().isEmpty());
-        var away = new ZitadelLogoutStartOptions("https://evil.example.com", false);
-        assertEquals("/", auth.logout().start(bare, away).location());
-    }
+        @Test
+        void keepsADotInTheReturnAddress() {
+            var redirect = auth.logout().start(request(), new ZitadelLogoutStartOptions("/bye.html", false));
+            var finished = auth.logout().finish(back(stateOf(redirect.location()),
+                    redirect.cookies().get(1).split(";")[0]));
+            assertEquals("/bye.html", finished.location());
+        }
 
-    @Test
-    void logoutOnlyReturnsToThisSite() {
-        var bare = ZitadelHttpRequest.get("https://app.example.com/logout");
-        for (var one : new String[][] {{"/orders?page=2", "/orders?page=2"}, {"/", "/"}, {"//evil.example.com", "/"},
-                {"/\\evil.example.com", "/"}, {"/%2F%2Fevil.example.com", "/"}, {"/%5Cevil.example.com", "/"},
-                {"https://evil.example.com/a", "/"}, {"javascript:alert(1)", "/"}, {"orders", "/"}}) {
-            assertEquals(one[1], auth.logout().start(bare, new ZitadelLogoutStartOptions(one[0], false)).location(), one[0]);
+        @Test
+        void refusesAReturnWithAWrongState() {
+            assertEquals(ZitadelErrorCode.CALLBACK_INVALID, assertThrows(ZitadelAuthException.class,
+                    () -> auth.logout().finish(back("x", null))).code());
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"shorter", "longer", "in another case"})
+        void refusesAStateThatIs(String change) {
+            var redirect = auth.logout().start(request(), ZitadelLogoutStartOptions.none());
+            var state = stateOf(redirect.location());
+            var changed = switch (change) {
+                case "shorter" -> state.substring(1);
+                case "longer" -> state + "x";
+                default -> state.toUpperCase(Locale.ROOT);
+            };
+            var cookie = redirect.cookies().get(1).split(";")[0];
+            assertEquals(ZitadelErrorCode.CALLBACK_INVALID, assertThrows(ZitadelAuthException.class,
+                    () -> auth.logout().finish(back(changed, cookie))).code());
+        }
+
+        @Test
+        void isRefusedWhenTheApplicationDidNotSealIt() {
+            assertEquals(ZitadelErrorCode.CALLBACK_INVALID, assertThrows(ZitadelAuthException.class,
+                    () -> auth.logout().finish(back("x", "__Host-zitadel-logout=x./bye"))).code());
+        }
+
+        @Test
+        void sendsTheIdTokenAndCancelsTheRefreshToken() {
+            var redirect = auth.logout().start(request(), new ZitadelLogoutStartOptions(null, true));
+            assertEquals("id-token", Params.parse(URI.create(redirect.location()).getRawQuery()).get("id_token_hint"));
+            assertTrue(issuer.requests().stream().anyMatch(r -> r.url().getPath().equals("/revoke")));
         }
     }
 
     @Nested
-    class BackChannel {
+    class RevocationSkipsAResourceWithoutAToken {
         @Test
-        void backChannel() {
-            assertEquals(400, post(Map.of("nonce", "n"), "logout+jwt"));
-            assertEquals(400, post(Map.of("events", Map.of()), "logout+jwt"));
-            assertEquals(400, post(Map.of("jti", ""), "logout+jwt"));
-            assertEquals(400, post(Map.of("sid", "", "sub", ""), "logout+jwt"));
-            assertEquals(400, post(Map.of("aud", "x"), "logout+jwt"));
-            assertEquals(400, post(Map.of("padding", "a".repeat(1 << 20)), "logout+jwt"));
-            assertEquals(400, auth.logout().backChannel().receive(message("nonsense")).status());
-            assertEquals(405, auth.logout().backChannel()
-                    .receive(ZitadelHttpRequest.get("https://app.example.com/auth/backchannel-logout")).status());
-            assertTrue(stored());
-            assertEquals(200, post(Map.of(), "JWT"));
+        void endsTheLocalSessionAlsoWhenATokenCannotBeCancelled() {
+            issuer.answer("/revoke", 500, "{}");
+            auth.logout().start(request(), new ZitadelLogoutStartOptions(null, true));
             assertFalse(stored());
-            assertEquals(400, post(Map.of(), "JWT"));
-            assertEquals(200, post(Map.of("jti", "2"), "logout+jwt"));
         }
 
+        @Test
+        void cancelsTheTokensOfEachResourceAndSkipsOneWithoutAToken() {
+            source.save(session("refresh", Map.of(ZitadelResourceUrl.of("https://orders.example.com"),
+                    new ZitadelTokenSet(ZitadelAccessToken.of("orders-token"), null, null, null, List.of()))));
+            auth.logout().start(request(), new ZitadelLogoutStartOptions(null, true));
+            var revoked = issuer.requests().stream().filter(r -> r.url().getPath().equals("/revoke"))
+                    .map(r -> Params.parse(r.text()).get("token")).toList();
+            assertEquals(List.of("refresh", "fake-access-token", "orders-token"), revoked);
+        }
+    }
+
+    @Nested
+    class StartWithoutSessionAndForeignReturn {
+        @Test
+        void goesToTheReturnPageWithoutASession() {
+            var bare = ZitadelHttpRequest.get("https://app.example.com/");
+            var redirect = auth.logout().start(bare, new ZitadelLogoutStartOptions("/bye", false));
+            assertEquals("/bye", redirect.location());
+            assertTrue(redirect.cookies().isEmpty());
+        }
+
+        @Test
+        void doesNotReturnToAForeignAddress() {
+            var bare = ZitadelHttpRequest.get("https://app.example.com/");
+            var away = new ZitadelLogoutStartOptions("https://evil.example.com", false);
+            assertEquals("/", auth.logout().start(bare, away).location());
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "/orders?page=2|/orders?page=2", "/|/", "//evil.example.com|/", "/\\evil.example.com|/",
+        "/%2F%2Fevil.example.com|/", "/%5Cevil.example.com|/", "https://evil.example.com/a|/",
+        "javascript:alert(1)|/", "orders|/"
+    })
+    void returnsFrom(String returnTo, String location) {
+        var bare = ZitadelHttpRequest.get("https://app.example.com/logout");
+        assertEquals(location, auth.logout().start(bare, new ZitadelLogoutStartOptions(returnTo, false)).location());
+    }
+
+    @Nested
+    class BackChannel {
         @Test
         void acceptsOnlyOneOfTwoEqualMessagesAtTheSameMoment() {
             var token = new ZitadelJwt(clock).sign(Map.of("iss", ISSUER, "sub", "ada", "aud", "app", "sid",
@@ -297,7 +349,7 @@ class LogoutTest {
         }
 
         @Test
-        void backChannelCanBeSentAgainAfterAFailedDelete() {
+        void acceptsTheSameMessageAgainAfterAFailedDelete() {
             var fail = new java.util.concurrent.atomic.AtomicBoolean(true);
             var failing = (ZitadelUserSessionStore) java.lang.reflect.Proxy.newProxyInstance(
                     getClass().getClassLoader(),
@@ -361,7 +413,7 @@ class LogoutTest {
         }
 
         @Test
-        void theSameJtiFromTwoIssuersIsNotARepeat() {
+        void keepsTheSameMessageIdOfTwoIssuersApart() {
             String otherIssuer = "https://other.example.com";
             var cache = new com.zitadel.auth.port.ZitadelMemoryCache(1000, clock);
             var otherFake = new ZitadelFakeIssuer(otherIssuer, clock);
@@ -379,27 +431,90 @@ class LogoutTest {
                     10_600, "events", events), Map.of("typ", "logout+jwt"));
             assertEquals(200, first.logout().backChannel().receive(message(fromFirst)).status());
             assertEquals(200, second.logout().backChannel().receive(message(fromSecond)).status());
+            assertEquals(400, first.logout().backChannel().receive(message(fromFirst)).status());
+        }
+
+        private static final String LOGOUT_EVENT = "http://schemas.openid.net/event/backchannel-logout";
+
+        @ParameterizedTest
+        @ValueSource(strings = {"JWT", "logout+jwt"})
+        void endsTheSessionsForATokenOfType(String type) {
+            assertEquals(200, post(Map.of(), type));
+            assertFalse(stored());
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {
+            "a nonce", "no event", "an event that is no object", "an event that is a list", "no jti",
+            "no subject or session", "another audience"
+        })
+        void refusesATokenWith(String flaw) {
+            Map<String, Object> changes = switch (flaw) {
+                case "a nonce" -> Map.of("nonce", "n");
+                case "no event" -> Map.of("events", Map.of());
+                case "an event that is no object" -> Map.of("events", Map.of(LOGOUT_EVENT, "yes"));
+                case "an event that is a list" -> Map.of("events", Map.of(LOGOUT_EVENT, List.of()));
+                case "no jti" -> Map.of("jti", "");
+                case "no subject or session" -> Map.of("sid", "", "sub", "");
+                default -> Map.of("aud", "x");
+            };
+            assertEquals(400, post(changes, "logout+jwt"));
+            assertTrue(stored());
+        }
+
+        @ParameterizedTest
+        @CsvSource({"no type,200", "a type in another case,200", "a type that is no text,400", "another type,400"})
+        void answersATokenWith(String flaw, int status) {
+            Map<String, Object> header = switch (flaw) {
+                case "no type" -> Map.of();
+                case "a type in another case" -> Map.of("typ", "Logout+JWT");
+                case "a type that is no text" -> Map.of("typ", 5);
+                default -> Map.of("typ", "at+jwt");
+            };
+            assertEquals(status, postWithHeader(Map.of(), header));
+        }
+
+        @Test
+        void refusesARepeatedMessageAndAnotherMethod() {
+            assertEquals(200, post(Map.of(), "JWT"));
+            assertEquals(400, post(Map.of(), "JWT"));
+            assertEquals(405, auth.logout().backChannel()
+                    .receive(ZitadelHttpRequest.get("https://app.example.com/auth/backchannel-logout")).status());
+        }
+
+        @Test
+        void refusesTextThatIsNoToken() {
+            assertEquals(400, auth.logout().backChannel().receive(message("nonsense")).status());
+        }
+
+        @Test
+        void refusesABodyOfMoreThan1MiB() {
+            assertEquals(400, post(Map.of("padding", "a".repeat(1 << 20)), "logout+jwt"));
+            assertTrue(stored());
         }
     }
 
     @Test
-    void backChannelNeedsAnIndex() {
+    void hasNoBackChannelWithTheCookieSession() {
         var cookies = new ZitadelAuth(config, ZitadelAuthOptions.builder().http(issuer).build());
         var error = assertThrows(ZitadelAuthException.class, () -> cookies.logout().backChannel());
         assertEquals(ZitadelErrorCode.CONFIG_INVALID, error.code());
     }
 
-    @Test
-    void aHostedLogoutClearsTheCookieWhenTheServerIsDown() {
-        var hosted = new ZitadelAuth(ZitadelAuthConfig.builder().issuer(ISSUER).projectId("abc").projectSecret("x")
-                .defaultReturnTo("/bye").build(), ZitadelAuthOptions.builder().http((request, timeout) -> {
-                    throw new java.io.IOException("down");
-                }).build());
-        var redirect = hosted.logout().start(ZitadelHttpRequest.of("POST", "https://app.example.com/auth/logout")
-                .withHeader("cookie", "__Host-zitadel_session_abc=tok"), ZitadelLogoutStartOptions.none());
-        assertEquals("/bye", redirect.location());
-        assertEquals(List.of("__Host-zitadel_session_abc=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax; Secure"),
-                redirect.cookies());
+    @Nested
+    class AHostedLogoutClearsTheCookieWhenTheServerIsDown {
+        @Test
+        void goesToTheReturnPage() {
+            var hosted = new ZitadelAuth(ZitadelAuthConfig.builder().issuer(ISSUER).projectId("abc").projectSecret("x")
+                    .defaultReturnTo("/bye").build(), ZitadelAuthOptions.builder().http((request, timeout) -> {
+                        throw new java.io.IOException("down");
+                    }).build());
+            var redirect = hosted.logout().start(ZitadelHttpRequest.of("POST", "https://app.example.com/auth/logout")
+                    .withHeader("cookie", "__Host-zitadel_session_abc=tok"), ZitadelLogoutStartOptions.none());
+            assertEquals("/bye", redirect.location());
+            assertEquals(List.of("__Host-zitadel_session_abc=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax; Secure"),
+                    redirect.cookies());
+        }
     }
 
     @Test

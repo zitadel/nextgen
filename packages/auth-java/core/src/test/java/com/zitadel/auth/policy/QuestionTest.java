@@ -122,9 +122,15 @@ class QuestionTest {
             return (String) url.get("url");
         }
 
-        @ParameterizedTest
-        @ValueSource(strings = {"https://zitadel.example.com/consent?id=1", "https://accounts.example.com/consent"})
-        void offersALinkOnTheLoginServerOrAListedOrigin(String link) {
+        @Test
+        void offersTheConsentPageOfTheLoginServerAsALink() {
+            var link = "https://zitadel.example.com/consent?id=1";
+            assertEquals(link, linkOf(consent(link, true)));
+        }
+
+        @Test
+        void offersALinkOnAListedConsentOrigin() {
+            var link = "https://accounts.example.com/consent";
             assertEquals(link, linkOf(consent(link, true)));
         }
 
@@ -134,23 +140,23 @@ class QuestionTest {
             "https://zitadel.example.com@evil.example/consent", "https://zitadel.example.com.evil.example/consent",
             "http://accounts.example.com/consent"
         })
-        void refusesAnyOtherLink(String link) {
+        void refusesTheLink(String link) {
             var error = assertThrows(ZitadelAuthException.class, () -> consent(link, true));
             assertEquals("consentUrl", error.field());
         }
 
         @Test
-        void givesNoLinkToAClientThatCannotOpenOne() {
+        void givesTheTextWithoutALinkToAClientThatCannotOpenOne() {
             var result = consent("https://accounts.example.com/consent", false).result();
             assertEquals(true, result.get("isError"));
             assertFalse(Json.write(result.get("content")).contains("https://"));
         }
 
         @Test
-        void refusesAnOriginWithAPathOrAnHttpScheme() {
+        void refusesAConsentOriginThatIsNotAnHttpsOrigin() {
             var error = assertThrows(ZitadelAuthException.class, () -> mcp.endpoint(server,
                     McpFixture.options().consentOrigins("http://accounts.example.com")));
-            assertEquals("consentOrigins", error.field());
+            assertEquals("config_invalid (consentOrigins)", error.getMessage());
         }
     }
 }

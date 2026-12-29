@@ -33,7 +33,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
-class ZitadelAuthZenDeciderTest {
+class AuthzenTest {
     private static final String ISSUER = "https://a.example";
     private static final String ENDPOINT = "https://pdp.example/v1/one";
 
@@ -138,11 +138,15 @@ class ZitadelAuthZenDeciderTest {
 
     @Nested
     class EvaluateFailsClosed {
+        @Test
+        void failsOnAnythingButABooleanDecision() {
+            var decider = answering("{\"evaluations\":[{\"decision\":\"true\"},{\"decision\":true}]}");
+            assertThrows(ZitadelAuthException.class, () -> decider.evaluate(TWO));
+        }
+
         @ParameterizedTest
-        @ValueSource(strings = {
-            "{\"evaluations\":[{\"decision\":\"true\"},{\"decision\":true}]}", "{\"evaluations\":[]}", "\"x\""
-        })
-        void failsOnAnythingButABooleanDecisionPerQuestion(String body) {
+        @ValueSource(strings = {"{\"evaluations\":[]}", "\"x\""})
+        void failsOnTheAnswer(String body) {
             var decider = answering(body);
             assertThrows(ZitadelAuthException.class, () -> decider.evaluate(TWO));
         }

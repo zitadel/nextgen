@@ -14,6 +14,7 @@ import com.zitadel.auth.identifier.ZitadelClientId;
 import com.zitadel.auth.identifier.ZitadelResourceUrl;
 import com.zitadel.auth.identifier.ZitadelScope;
 import com.zitadel.auth.identifier.ZitadelTeamId;
+import com.zitadel.auth.identifier.ZitadelUserId;
 import com.zitadel.auth.metadata.ZitadelServerMetadata;
 import com.zitadel.auth.port.ZitadelHttpResponse;
 import com.zitadel.auth.port.ZitadelServices;
@@ -21,14 +22,21 @@ import com.zitadel.auth.testkit.ZitadelFixedClock;
 import java.net.URI;
 import java.time.Duration;
 import java.util.List;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 
 class SessionTest {
     private final ZitadelFixedClock clock = new ZitadelFixedClock(10_000);
 
+    private final AtomicInteger tokenCalls = new AtomicInteger();
+
     private ZitadelTokenRenewer renewer(int status, String body) {
         var services = ZitadelServices.builder()
-                .http((request, timeout) -> ZitadelHttpResponse.json(status, body)).clock(clock).build();
+                .http((request, timeout) -> {
+                    tokenCalls.incrementAndGet();
+                    return ZitadelHttpResponse.json(status, body);
+                }).clock(clock).build();
         var metadata = new ZitadelServerMetadata("https://id", null, "https://id/token", null, null, null, null, null,
                 false, false, null);
         return new ZitadelTokenRenewer(new ZitadelTokenClient(() -> metadata,
@@ -45,7 +53,7 @@ class SessionTest {
     }
 
     @Test
-    void freshRenews() {
+    void renewsAnExpiringTokenAndReturnsTheNewCookie() {
         var source = cookies();
         var before = login(clock, "refresh-old");
         before = before.toBuilder().tokens(new ZitadelTokenSet(before.tokens().accessToken(),
@@ -62,7 +70,28 @@ class SessionTest {
     }
 
     @Test
-    void refusedRenewalKeepsTheCookie() {
+    void renewsAStoredSessionOnceForParallelRequestsAndSavesIt() throws Exception {
+        var store = new ZitadelMemoryStore();
+        var source = new ZitadelStoredSession(store, sealer(), LIFETIME, clock, true);
+        var held = source.save(login(clock, "refresh-old"));
+        clock.advance(Duration.ofMinutes(10));
+        var sessions = sessions(source, renewer(200, "{\"access_token\":\"access-new\",\"token_type\":\"Bearer\","
+                + "\"expires_in\":600,\"refresh_token\":\"refresh-new\"}"));
+        var pool = Executors.newFixedThreadPool(2);
+        try {
+            var first = pool.submit(() -> sessions.open(request(held)));
+            var second = pool.submit(() -> sessions.open(request(held)));
+            first.get();
+            second.get();
+        } finally {
+            pool.shutdownNow();
+        }
+        assertEquals(1, tokenCalls.get());
+        assertEquals("refresh-new", sessions.load(request(held)).tokens().refreshToken().reveal());
+    }
+
+    @Test
+    void neverDeletesTheCookieAfterARefusalSecondsLaterGivesTheCode() {
         var source = cookies();
         var held = source.save(login(clock, "refresh-old"));
         var sessions = sessions(source, renewer(400, "{\"error\":\"invalid_request\"}"));
@@ -84,14 +113,19 @@ class SessionTest {
                         assertThrows(ZitadelAuthException.class, session::accessToken).code());
             }
         }
-        var other = new ZitadelFixedClock(10_000);
-        var last = source.save(login(other, null));
-        var expired = sessions(source, null).open(request(last));
-        assertNull(expired.session(), "an expired login without a refresh token");
     }
 
     @Test
-    void refusedRenewalEndsAStoredSession() {
+    void endsALoginWithoutARefreshTokenWithItsToken() {
+        var expired = login(clock, null).toBuilder().tokens(new ZitadelTokenSet(
+                com.zitadel.auth.credential.ZitadelAccessToken.of("access-old"), clock.now(), null, null,
+                List.of())).build();
+        var held = cookies().save(expired);
+        assertNull(sessions(cookies(), null).open(request(held)).session());
+    }
+
+    @Test
+    void endsAStoredSessionAfterARefusal() {
         var store = new ZitadelMemoryStore();
         var source = new ZitadelStoredSession(store, sealer(), LIFETIME, clock, true);
         var held = source.save(login(clock, "refresh-old"));
@@ -114,17 +148,26 @@ class SessionTest {
     }
 
     @Test
-    void doesNotRenewOnLoad() {
+    void doesNotRenewOnLoadSoThatNoCookieIsLost() {
         var source = cookies();
         var held = source.save(login(clock, "refresh-old"));
         clock.advance(Duration.ofSeconds(599));
         var loaded = sessions(source, renewer(200, "{\"access_token\":\"access-new\",\"token_type\":\"Bearer\","
                 + "\"expires_in\":600,\"refresh_token\":\"refresh-new\"}")).load(request(held));
         assertEquals("access-old", loaded.accessToken().reveal());
+        assertEquals(0, tokenCalls.get());
     }
 
     @Test
-    void needsALoginForAResourceWithoutAToken() {
+    void givesTheTokenUntilItExpiresThenTryAgain() {
+        var session = login(clock, "r");
+        assertEquals("access-old", session.accessToken().reveal());
+        clock.advance(Duration.ofSeconds(3600));
+        assertEquals(ZitadelErrorCode.TRY_AGAIN, assertThrows(ZitadelAuthException.class, session::accessToken).code());
+    }
+
+    @Test
+    void needsALoginForAResourceThatItHasNoTokenFor() {
         var session = login(clock, "r");
         var error = assertThrows(ZitadelAuthException.class,
                 () -> session.accessTokenFor(ZitadelResourceUrl.of("https://a")));
@@ -132,7 +175,7 @@ class SessionTest {
     }
 
     @Test
-    void switchTeam() {
+    void switchesOnlyToTheActiveTeamWithoutANewLogin() {
         var to = URI.create("/auth/login?team=b");
         var sessions = new ZitadelSessions(cookies(), null, clock, (team, origin) -> to, null, 10);
         var session = login(clock, "r").toBuilder().team(ZitadelTeamId.of("a")).build();
@@ -144,14 +187,16 @@ class SessionTest {
     }
 
     @Test
-    void principalAndContext() {
-        var principal = login(clock, "r").principal(new ZitadelV4Dialect());
-        assertEquals("user", principal.kind().wire());
+    void describesTheCaller() {
+        var session = login(clock, "r").toBuilder().amr(List.of("mfa")).actor(ZitadelUserId.of("boss")).build();
+        var principal = session.principal(new ZitadelV4Dialect());
         assertEquals("ada", principal.id().value());
+        assertEquals("boss", principal.actor().value());
+        assertEquals(List.of("mfa"), principal.amr());
     }
 
     @Test
-    void theGrantedScopesOfASessionAreThoseOfItsPrincipal() {
+    void givesThePrincipalTheGrantedScopes() {
         var session = login(clock, "r").toBuilder().tokens(new ZitadelTokenSet(
                 com.zitadel.auth.credential.ZitadelAccessToken.of("a"), null, null, null,
                 List.of(ZitadelScope.of("orders:read")))).build();

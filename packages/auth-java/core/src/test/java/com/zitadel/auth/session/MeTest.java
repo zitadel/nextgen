@@ -45,7 +45,7 @@ class MeTest {
     }
 
     @Test
-    void meReadCases() throws ReflectiveOperationException {
+    void readsEachPath() throws ReflectiveOperationException {
         var reads = Json.map(Json.parse(ME_READS));
         assertEquals(10, reads.size());
         var me = me();
@@ -57,13 +57,13 @@ class MeTest {
     }
 
     @Test
-    void meSendsTheQueryAndTheNamedProject() {
+    void namesTheOtherProjectInThePath() {
         me().sessions(Map.of("limit", "2", "project_id", "other"));
         assertEquals(List.of("GET /api/v1/projects/other/users/me/sessions?limit=2"), calls);
     }
 
     @Test
-    void meFailsWhenTheServerRefuses() {
+    void mapsTheStatusToTheCode() {
         var me = me();
         for (var want : Map.of(401, ZitadelErrorCode.SERVER_REFUSED, 502, ZitadelErrorCode.SERVER_UNAVAILABLE)
                 .entrySet()) {
@@ -74,7 +74,7 @@ class MeTest {
     }
 
     @Test
-    void meNeedsASession() {
+    void hasNoReadsWithoutOne() {
         assertNull(hosted().me(null));
     }
 }
