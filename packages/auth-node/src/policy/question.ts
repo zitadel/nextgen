@@ -3,6 +3,7 @@ import { randomValue } from "../authorize/authorize.ts";
 import { ZitadelSealer } from "../credential/credential.ts";
 import type { ZitadelPrincipal } from "../dialect/dialect.ts";
 import { ZitadelAuthError } from "../failure/failure.ts";
+import { carriesToken } from "../proof/dpop.ts";
 import type { ZitadelCallOptions } from "../port/port.ts";
 
 const defaultSeconds = 600;
@@ -317,7 +318,9 @@ export class ZitadelUrlQuestions {
     if (left() <= 0) {
       throw invalid();
     }
-    const session = await this.#auth.sessions.load(request, options);
+    const session = carriesToken(request)
+      ? undefined
+      : await this.#auth.sessions.load(request, options);
     if (session === undefined) {
       throw new ZitadelAuthError("login_required", { loginUrl: undefined });
     }

@@ -1,6 +1,6 @@
 # Guards
 
-A guard decides about one request: proceed, redirect, or refuse. `wrap` puts a guard before a handler.
+A guard decides about one request: proceed, redirect, or refuse. `wrap` puts a guard before a handler. A request with a `Bearer` or `DPoP` token is decided by the token alone: the session cookie is not read, and a bad token is refused. Without such a header the cookie works as before.
 
 ```ts
 import type { ZitadelAuth } from "@zitadel/auth";

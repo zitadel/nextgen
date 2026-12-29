@@ -2,6 +2,7 @@ import type { ZitadelDialect, ZitadelPrincipal } from "../dialect/dialect.ts";
 import { ZitadelAuthError } from "../failure/failure.ts";
 import { ZitadelResourceUrl, type ZitadelTeamId } from "../identifier/identifier.ts";
 import {
+  approvedPrincipal,
   claimCaller,
   openSession,
   refusal,
@@ -11,6 +12,7 @@ import {
 } from "../guard/guard.ts";
 import type { ZitadelLogin } from "../login/login.ts";
 import { hostedProxyPath, wellKnownPath } from "../proxy/proxy.ts";
+import { carriesToken } from "../proof/dpop.ts";
 import type { ZitadelLogout, ZitadelLogoutReceiver } from "../logout/logout.ts";
 import type { ZitadelSessions, ZitadelUserSession } from "../session/session.ts";
 import { publishLog } from "../telemetry/channel.ts";
@@ -49,6 +51,10 @@ export class ZitadelSessionMiddleware {
     // The routes of the hosted login handle their cookies themselves.
     if (hosted && ownRoute(new URL(request.url).pathname)) {
       return next(request, { signal: request.signal });
+    }
+    // A request with a token is decided by the token alone: no cookie is read or written.
+    if (carriesToken(request)) {
+      return next(request, { principal: approvedPrincipal(request), signal: request.signal });
     }
     let session: ZitadelUserSession | undefined;
     try {
