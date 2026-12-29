@@ -965,7 +965,7 @@ async fn refuses_a_bad_token_next_to_a_good_cookie() {
     );
     let response = service.call(request).await.unwrap();
 
-    assert_ne!(response.status(), StatusCode::OK);
+    assert_eq!(response.status(), StatusCode::FOUND);
 }
 
 #[tokio::test]
@@ -986,12 +986,21 @@ async fn hands_the_handler_the_token_caller_instead_of_a_session_without_a_princ
 
 #[tokio::test]
 async fn hands_the_handler_the_token_caller_next_to_a_session_of_another_user() {
+    use http_body_util::BodyExt as _;
     let mut app = App::new(false);
     app.log_in().await;
     let session = app.auth.session_middleware().unwrap().layer(Who);
-    let service = api(&app.auth).into_layer().layer(session);
+    let mut service = api(&app.auth).into_layer().layer(session);
+    let mut request = app.request(Method::GET, "https://app.test/orders", String::new());
+    let token = bearer(&app).await.parse().unwrap();
+    request
+        .headers_mut()
+        .insert(http::header::AUTHORIZATION, token);
 
-    assert_eq!(status_of(&app, service).await, 200);
+    let response = service.call(request).await.unwrap();
+
+    let body = response.into_body().collect().await.unwrap().to_bytes();
+    assert_eq!(body, "bob");
 }
 
 #[tokio::test]
