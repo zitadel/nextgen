@@ -12,6 +12,7 @@ import com.zitadel.auth.port.ZitadelServices;
 import com.zitadel.auth.port.ZitadelAddOutcome;
 import com.zitadel.auth.port.ZitadelCache;
 import com.zitadel.auth.port.ZitadelQuota;
+import com.zitadel.auth.port.ZitadelMemoryCache;
 import java.util.List;
 import java.io.IOException;
 import java.time.Duration;
@@ -276,5 +277,37 @@ class MetadataTest {
             assertEquals(ISSUER, new ZitadelDiscovery(services).discover(ISSUER).issuer());
             assertEquals(1, requests.get());
         }
+    }
+
+    @Test
+    void dropsAddressesThatAreNotSecure() {
+        var found = ZitadelServerMetadata.parse(Json.parse("{\"issuer\":\"" + ISSUER + "\",\"token_endpoint\":\""
+                + ISSUER + "/token\",\"jwks_uri\":\"http://evil.example/keys\"}"), ISSUER);
+        assertEquals(ISSUER + "/token", found.tokenEndpoint());
+        assertNull(found.keysUrl());
+    }
+
+    @Test
+    void readsItsCachedDocumentAsTheOneOfTheServer() {
+        var document = Json.parse("{\"issuer\":\"" + ISSUER + "\",\"token_endpoint\":\"" + ISSUER
+                + "/token\",\"jwks_uri\":\"" + ISSUER + "/keys\"}");
+        var clock = new ZitadelFixedClock(1000);
+        var cache = new ZitadelMemoryCache(10, clock);
+        var discovery = new ZitadelDiscovery(ZitadelServices.builder()
+                .http((request, timeout) -> ZitadelHttpResponse.json(200, Json.write(document)))
+                .cache(cache).clock(clock).build());
+        var read = discovery.discover(ISSUER);
+        var entry = Json.object(cache.get("zitadel:metadata:" + ISSUER));
+        assertEquals(document, entry.get("document"));
+        assertEquals(read, ZitadelServerMetadata.parse(entry.get("document"), ISSUER));
+    }
+
+    @Test
+    void mapsANetworkFailure() {
+        var discovery = discovery((request, timeout) -> {
+            throw new IOException("offline");
+        });
+        assertEquals(ZitadelErrorCode.SERVER_UNAVAILABLE,
+                assertThrows(ZitadelAuthException.class, () -> discovery.discover(ISSUER)).code());
     }
 }
