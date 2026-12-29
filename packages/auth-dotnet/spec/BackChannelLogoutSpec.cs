@@ -31,15 +31,21 @@ public class BackChannelLogoutSpec
     }
 
     [Fact]
-    public async Task ALogoutMessageThatWasChangedOrIsNoLogoutMessageIsRefused()
+    public async Task RefusesAMessageThatWasChanged()
     {
         await using var app = await Receiving();
         Assert.Equal(HttpStatusCode.BadRequest, await DeliverAsync(app, await LogoutTokenAsync() + "x"));
+    }
+
+    [Fact]
+    public async Task RefusesAnAccessTokenAsAMessage()
+    {
+        await using var app = await Receiving();
         Assert.Equal(HttpStatusCode.BadRequest, await DeliverAsync(app, (await ServiceToken(app)).Reveal()));
     }
 
     [Fact]
-    public async Task ALogoutMessageIsAcceptedOnce()
+    public async Task RefusesAMessageThatWasReceivedBefore()
     {
         await using var app = await Receiving();
         var message = await LogoutTokenAsync();
@@ -48,7 +54,7 @@ public class BackChannelLogoutSpec
     }
 
     [Fact]
-    public async Task ALogoutMessageEndsTheStoredSession()
+    public async Task EndsTheStoredSession()
     {
         await using var app = await Receiving();
         Assert.Equal("ada", (await app.GetAsync("/orders")).Body);
