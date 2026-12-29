@@ -101,7 +101,7 @@ private struct BackChannelReceiver: ZitadelLogoutReceiver {
             algorithms: parts.algorithms, clock: parts.services.clock, leewaySeconds: parts.config.leewaySeconds
         ).verify(
             token, keys: { try await keys.keys($0) },
-            expecting: ZitadelJwt.Expectation(
+            expecting: ZitadelJwtExpectation(
                 issuer: metadata.issuer, audiences: [parts.config.clientId?.value ?? ""]))
         let sub = claims["sub"]?.string
         let sid = claims["sid"]?.string

@@ -336,25 +336,25 @@ struct ZitadelReason: Error, CustomStringConvertible {
     init(_ description: String) { self.description = description }
 }
 
+/// What a token must say.
+public struct ZitadelJwtExpectation: Sendable {
+    public var issuer: String?
+    public var audiences: [String]?
+    public var types: [String]?
+    public var requireExpiry: Bool
+
+    public init(
+        issuer: String? = nil, audiences: [String]? = nil, types: [String]? = nil, requireExpiry: Bool = true
+    ) {
+        self.issuer = issuer
+        self.audiences = audiences
+        self.types = types
+        self.requireExpiry = requireExpiry
+    }
+}
+
 /// Signs and verifies compact JWS.
 public struct ZitadelJwt: Sendable {
-    /// What a token must say.
-    public struct Expectation: Sendable {
-        public var issuer: String?
-        public var audiences: [String]?
-        public var types: [String]?
-        public var requireExpiry: Bool
-
-        public init(
-            issuer: String? = nil, audiences: [String]? = nil, types: [String]? = nil, requireExpiry: Bool = true
-        ) {
-            self.issuer = issuer
-            self.audiences = audiences
-            self.types = types
-            self.requireExpiry = requireExpiry
-        }
-    }
-
     private let algorithms: [any ZitadelAlgorithm]
     private let clock: any ZitadelClock
     private let leeway: Double
@@ -394,7 +394,7 @@ public struct ZitadelJwt: Sendable {
 
     public func verify(
         _ token: String, keys: @Sendable (String?) async throws -> [ZitadelPublicKey],
-        expecting want: Expectation = Expectation()
+        expecting want: ZitadelJwtExpectation = ZitadelJwtExpectation()
     ) async throws -> ZitadelClaims {
         let parts = token.split(separator: ".", omittingEmptySubsequences: false).map(String.init)
         guard parts.count == 3, let header = try? jwtRecord(parts[0]), let claims = try? jwtRecord(parts[1]),
@@ -419,7 +419,7 @@ public struct ZitadelJwt: Sendable {
         return claims
     }
 
-    private func check(_ header: ZitadelJSONObject, _ claims: ZitadelJSONObject, _ want: Expectation) throws {
+    private func check(_ header: ZitadelJSONObject, _ claims: ZitadelJSONObject, _ want: ZitadelJwtExpectation) throws {
         let now = clock.now().timeIntervalSince1970
         // The largest time in seconds that is read, as in each Zitadel library.
         func time(_ value: ZitadelJSON) -> Double? { value.number.flatMap { abs($0) < 1e15 ? $0 : nil } }

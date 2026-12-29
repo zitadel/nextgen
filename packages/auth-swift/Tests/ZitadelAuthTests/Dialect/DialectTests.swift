@@ -236,7 +236,7 @@ private func kind(_ json: String) throws -> ZitadelPrincipalKind {
         let taken = await errorCode {
             _ = try await jwt.verify(
                 token, keys: { _ in [try signer.publicKey()] },
-                expecting: ZitadelJwt.Expectation(issuer: "i", audiences: ["a"]))
+                expecting: ZitadelJwtExpectation(issuer: "i", audiences: ["a"]))
         }
         #expect((taken == nil) == accepted, "\(claims)")
     }
