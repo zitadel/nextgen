@@ -36,6 +36,7 @@ import com.zitadel.auth.session.ZitadelMemoryStore;
 import com.zitadel.auth.session.ZitadelStoredSession;
 import com.zitadel.auth.testkit.ZitadelFixedClock;
 import java.io.IOException;
+import java.lang.reflect.Method;
 import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -154,10 +155,12 @@ class AuthTest {
     @Nested
     class Configuration {
         @Test
-        void givesItsCacheAndClock() {
+        void givesItsCacheAndClockNotItsTransport() {
             var auth = auth();
             assertNotNull(auth.services().cache());
             assertSame(clock, auth.services().clock());
+            assertEquals(List.of(), Arrays.stream(ZitadelAuth.class.getMethods()).map(Method::getName)
+                    .filter(name -> Set.of("http", "fetch", "timeout", "timeoutMs").contains(name)).toList());
         }
 
         @Test
@@ -471,7 +474,7 @@ class AuthTest {
     }
 
     @Test
-    void aChangedKeysAddressIsFollowed() {
+    void keepsTheOldKeysUntilTheNewAddressHasAUsableSet() {
         var clock = new ZitadelFixedClock(1000);
         var issuer = new ZitadelFakeIssuer("https://issuer.example.com", clock);
         var auth = new com.zitadel.auth.ZitadelAuth(
