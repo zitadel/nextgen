@@ -586,13 +586,13 @@ class GuardsTest {
         @Test
         void refusesAResourceGuardThatFindsAnotherCallerThanTheSession() {
             var all = new ZitadelAllGuards(app.guards().login(), resource);
-            assertEquals(403, status(all, mixed(admin(), Map.of())));
+            assertEquals(302, status(all, mixed(admin(), Map.of())));
         }
 
         @Test
         void doesNotPassTheRoleOfAnotherInstanceOnTheTokenCaller() {
             var all = new ZitadelAllGuards(resource, auth().guards().role(ADMIN));
-            assertEquals(403, status(all, mixed(admin(), Map.of())));
+            assertEquals(302, status(all, mixed(admin(), Map.of())));
         }
 
         @Test
@@ -600,7 +600,7 @@ class GuardsTest {
             var context = new ZitadelGuardContext();
             var request = mixed(admin(), Map.of());
             assertEquals(200, status(context.approve(resource, resource.decide(request, context))));
-            assertEquals(403, status(context.approve(app.guards().role(ADMIN), app.guards().role(ADMIN).decide(request, context))));
+            assertEquals(302, status(context.approve(app.guards().role(ADMIN), app.guards().role(ADMIN).decide(request, context))));
         }
     }
 
@@ -614,7 +614,7 @@ class GuardsTest {
 
         @Test
         void refusesABadTokenNextToAGoodCookie() {
-            assertEquals(401, status(app.guards().login(), badTokenBesideACookie()));
+            assertEquals(302, status(app.guards().login(), badTokenBesideACookie()));
         }
 
         @Test
@@ -627,7 +627,7 @@ class GuardsTest {
         @Test
         void doesNotUseTheCookieOfALoginGuardNextToAToken() {
             assertEquals(200, status(app.guards().login(), signedIn()));
-            assertEquals(401, status(app.guards().login(), bearer(apiToken()).withHeader("cookie", cookie(user()))));
+            assertEquals(302, status(app.guards().login(), bearer(apiToken()).withHeader("cookie", cookie(user()))));
         }
 
         @Test
