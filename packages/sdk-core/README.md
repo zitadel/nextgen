@@ -24,6 +24,10 @@ It also exports `resolveZitadelRuntime` / `resolveZitadelRuntimeEnv` and
 
 ## When someone signs up
 
+This is for the people of Zitadel itself: those who have teams and projects, as
+in its console. The users of your own app live inside one of those projects, and
+can't sign up this way.
+
 `onSignup` holds what a new person starts with. It returns a function to call
 after every sign-in: it runs your code for a person who was never on a team,
 once, however many tabs they have open, and does nothing for anyone else.
@@ -42,13 +46,13 @@ const zitadel = createZitadel({ url: "https://zitadel.example.com", token });
 await welcome(zitadel);
 ```
 
-Create the person's team first: it is what lets only one run through. Whoever
-creates a team is its admin. The token needs the scopes `user.read`,
-`team.read`, `team.write` and `project.write`; a page on Zitadel's own origin
-leaves it out and acts with the session cookie.
+Create the person's team first: it is what lets only one run through. In every
+other tab, and for anyone who signed up before, `welcome` resolves with
+`undefined` without waiting. If your code fails after the team is made, `welcome`
+rejects and is not run for that person again, so let them create what is missing.
 
-It covers the people, teams and projects of Zitadel itself, as its console
-does. The users of your own app live inside one of those projects.
+Whoever creates a team is its admin. `person.name` is never empty. The token
+needs the scopes `user.read`, `team.read`, `team.write` and `project.write`.
 
 ## How JWT verification works
 

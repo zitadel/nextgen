@@ -10,7 +10,6 @@
 import {
   createPlatformTeam,
   createProject,
-  getMyPlatformSessionCsrfToken,
   getMyPlatformUser,
   listMyPlatformTeams,
 } from "@zitadel/api/generated/endpoints/zitadelNextGen";
@@ -75,12 +74,12 @@ export interface ZitadelOptions {
    */
   url: string;
   /**
-   * The person's access token. Left out, the browser's session cookie signs the calls.
+   * The person's access token. Left out, `fetch` signs the calls: Zitadel's own console sends its
+   * session cookie and CSRF token there.
    */
   token?: string;
   /**
-   * The `fetch` to send every request through, for an app that adds a header to each. Left out,
-   * the runtime's own.
+   * The `fetch` to send every request through. Left out, the runtime's own.
    */
   fetch?: typeof fetch;
 }
@@ -147,14 +146,6 @@ export function createZitadel(options: ZitadelOptions): Zitadel {
   const { url, token, fetch } = options;
   const client = new ZitadelClient({ baseUrl: url, token, fetch });
   const init: RequestInit = token === undefined ? { credentials: "include" } : {};
-  // A write signed by the session cookie also carries the session's CSRF token.
-  const write = async (): Promise<RequestInit> => {
-    if (token !== undefined) {
-      return init;
-    }
-    const { csrf_token } = await getMyPlatformSessionCsrfToken(client, init);
-    return { ...init, headers: { "X-Zitadel-CSRF": csrf_token } };
-  };
   return {
     async me() {
       const { id, display, identifier } = await getMyPlatformUser(client, init);
@@ -173,13 +164,13 @@ export function createZitadel(options: ZitadelOptions): Zitadel {
       },
       async create({ name, onlyIfNone }) {
         const body = { name, only_if_none: onlyIfNone };
-        const team = await createPlatformTeam(client, body, await write());
+        const team = await createPlatformTeam(client, body, init);
         return { id: team.id, name: team.name, role: "admin" };
       },
     },
     projects: {
       async create({ name, team }) {
-        const project = await createProject(client, { name, team_id: team.id }, await write());
+        const project = await createProject(client, { name, team_id: team.id }, init);
         return { id: project.id, name: project.name };
       },
     },
@@ -224,13 +215,16 @@ export function onSignup<T>(
       return undefined;
     }
     const person = await zitadel.me();
-    let first = true;
+    let signedUp = false;
     const teams: Zitadel["teams"] = {
       ...zitadel.teams,
-      create(team) {
-        const onlyIfNone = first || team.onlyIfNone;
-        first = false;
-        return zitadel.teams.create({ ...team, onlyIfNone });
+      async create(team) {
+        const created = await zitadel.teams.create({
+          ...team,
+          onlyIfNone: !signedUp || team.onlyIfNone,
+        });
+        signedUp = true;
+        return created;
       },
     };
     try {

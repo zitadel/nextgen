@@ -1,3 +1,4 @@
+import type { ZitadelTeam } from "@zitadel/sdk-core/zitadel";
 import { ZitadelLogin } from "@zitadel/sdk-react";
 import { Loader2 } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
@@ -138,9 +139,9 @@ export function CompleteClaim({
   const startedRef = useRef(false);
 
   const run = useCallback(
-    (retrying: boolean) => {
+    (retrying: boolean, team?: ZitadelTeam) => {
       setOutcome(null);
-      void spendClaim(projectId, challengeId, retrying).then((result) => {
+      void spendClaim(projectId, challengeId, retrying, team).then((result) => {
         // The claim just granted a project. A projects list read before it
         // (`lib/session-cache.ts`) would pick the default without it, so
         // "Open the console" asks again.
@@ -151,7 +152,7 @@ export function CompleteClaim({
     [projectId, challengeId],
   );
 
-  const retry = useCallback(() => run(true), [run]);
+  const retry = useCallback((team?: ZitadelTeam) => run(true, team), [run]);
 
   useEffect(() => {
     if (startedRef.current) return;

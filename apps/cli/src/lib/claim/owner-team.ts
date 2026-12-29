@@ -32,6 +32,6 @@ export async function ownerTeams(
   const me = await client.getMyPlatformUser(read);
   const name = `${me.display || me.identifier || me.id}'s team`;
   return [
-    await client.createPlatformTeam({ name, only_if_none: teams.length === 0 }, await write?.()),
+    await client.createPlatformTeam({ name }, await write?.()),
   ];
 }

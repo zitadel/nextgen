@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import type { ZitadelTeam } from "@zitadel/sdk-core/zitadel";
 import { ExternalLink } from "lucide-react";
 
 import { STANDALONE_BODY, StandaloneMessage } from "@/components/standalone-screen";
@@ -9,7 +10,13 @@ import type { ClaimOutcome } from "@/features/claim/api";
  * The screen for one completion outcome. Every branch is a state the contract
  * enumerates (`claim/complete` in the OpenAPI source), not an exception.
  */
-export function ClaimOutcomeCard({ outcome, retry }: { outcome: ClaimOutcome; retry: () => void }) {
+export function ClaimOutcomeCard({
+  outcome,
+  retry,
+}: {
+  outcome: ClaimOutcome;
+  retry: (team?: ZitadelTeam) => void;
+}) {
   switch (outcome.kind) {
     case "claimed":
       return (
@@ -21,6 +28,19 @@ export function ClaimOutcomeCard({ outcome, retry }: { outcome: ClaimOutcome; re
           <Button asChild className="mx-auto w-fit">
             <Link to="/">Open the console</Link>
           </Button>
+        </StandaloneMessage>
+      );
+    case "choose_team":
+      return (
+        <StandaloneMessage title="Which team gets this project?">
+          <p className={STANDALONE_BODY}>
+            Everyone on the team can open the project, and its admins can manage it.
+          </p>
+          {outcome.teams.map((team) => (
+            <Button key={team.id} onClick={() => retry(team)} variant="outline" className="mx-auto">
+              {team.name}
+            </Button>
+          ))}
         </StandaloneMessage>
       );
     case "already_claimed": {
@@ -52,7 +72,7 @@ export function ClaimOutcomeCard({ outcome, retry }: { outcome: ClaimOutcome; re
       return (
         <StandaloneMessage title="Your team cannot claim this project">
           <p className={STANDALONE_BODY}>{outcome.message}</p>
-          <Button onClick={retry} variant="outline" className="mx-auto w-fit">
+          <Button onClick={() => retry()} variant="outline" className="mx-auto w-fit">
             Try again
           </Button>
         </StandaloneMessage>
@@ -81,7 +101,7 @@ export function ClaimOutcomeCard({ outcome, retry }: { outcome: ClaimOutcome; re
             Then reopen the claim link from your terminal to create an account or sign in for this
             project.
           </p>
-          <Button onClick={retry} variant="outline" className="mx-auto w-fit">
+          <Button onClick={() => retry()} variant="outline" className="mx-auto w-fit">
             Try again
           </Button>
         </StandaloneMessage>
@@ -111,7 +131,7 @@ export function ClaimOutcomeCard({ outcome, retry }: { outcome: ClaimOutcome; re
       return (
         <StandaloneMessage title="The claim did not complete">
           <p className={STANDALONE_BODY}>{outcome.message}</p>
-          <Button onClick={retry} variant="outline" className="mx-auto w-fit">
+          <Button onClick={() => retry()} variant="outline" className="mx-auto w-fit">
             Try again
           </Button>
         </StandaloneMessage>

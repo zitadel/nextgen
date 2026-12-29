@@ -116,9 +116,9 @@ func (c *Client) Me(ctx context.Context) (*Person, error) {
 
 // Teams are the person's teams.
 type Teams struct {
-	api        *api.Client
-	signingUp  bool
-	firstAsked atomic.Bool
+	api       *api.Client
+	signingUp bool
+	signedUp  atomic.Bool
 }
 
 // List lists the teams the person is on, ordered by name.
@@ -145,7 +145,7 @@ func (t *Teams) List(ctx context.Context) ([]Team, error) {
 
 // Create creates a team. The person becomes its first member and its admin.
 func (t *Teams) Create(ctx context.Context, team NewTeam) (Team, error) {
-	first := t.signingUp && t.firstAsked.CompareAndSwap(false, true)
+	first := t.signingUp && !t.signedUp.Load()
 	res, err := t.api.CreatePlatformTeam(ctx, &api.CreateTeamRequest{
 		Name:       team.Name,
 		OnlyIfNone: api.NewOptBool(team.OnlyIfNone || first),
@@ -154,6 +154,7 @@ func (t *Teams) Create(ctx context.Context, team NewTeam) (Team, error) {
 	if err != nil {
 		return Team{}, err
 	}
+	t.signedUp.Store(true)
 	return Team{ID: string(created.ID), Name: created.Name, Role: "admin"}, nil
 }
 

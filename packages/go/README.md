@@ -8,12 +8,18 @@ wire format needs (an ISO 8601 duration).
 
 ## When someone signs up
 
+This is for the people of Zitadel itself: those who have teams and projects, as
+in its console. The users of your own app live inside one of those projects, and
+can't sign up this way.
+
 `zitadel.OnSignup` holds what a new person starts with. It returns a function to
 call after every sign-in: it runs your code for a person who was never on a
 team, once, however many requests they send at once, and does nothing for
 anyone else.
 
 ```go
+import "go.zitadel.com/zitadel/v5"
+
 var welcome = zitadel.OnSignup(func(ctx context.Context, s *zitadel.Signup) error {
 	team, err := s.Teams.Create(ctx, zitadel.NewTeam{Name: s.Person.Name + "'s team"})
 	if err != nil {
@@ -33,12 +39,13 @@ func afterSignIn(ctx context.Context, token string) error {
 }
 ```
 
-Create the person's team first: it is what lets only one run through. Whoever
-creates a team is its admin. The token needs the scopes `user.read`,
-`team.read`, `team.write` and `project.write`.
+Create the person's team first: it is what lets only one run through. For every
+other request, and for anyone who signed up before, `welcome` returns nil without
+waiting. If your code fails after the team is made, `welcome` returns the error
+and is not run for that person again, so let them create what is missing.
 
-It covers the people, teams and projects of Zitadel itself, as its console
-does. The users of your own app live inside one of those projects.
+Whoever creates a team is its admin. `Person.Name` is never empty. The token
+needs the scopes `user.read`, `team.read`, `team.write` and `project.write`.
 
 ## Every operation
 

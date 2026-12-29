@@ -177,8 +177,33 @@ describe("claim page", () => {
     await renderAt(CLAIM_PATH);
 
     expect(await screen.findByRole("heading", { name: "Project claimed" })).toBeInTheDocument();
-    expect(created).toEqual([{ name: "Ada's team", only_if_none: true }]);
+    expect(created).toEqual([{ name: "Ada's team" }]);
     expect(bodies).toEqual([{ challenge_id: CHALLENGE_ID, team_id: "team_new" }]);
+  });
+
+  it("asks which team gets the project when they administer several", async () => {
+    fetchSession.mockResolvedValue(makeTestSession());
+    stubTeams([
+      { id: "team_ada", name: "Ada's team", role: "admin" },
+      { id: "team_guest", name: "Guests", role: "viewer" },
+      { id: "team_work", name: "Work", role: "admin" },
+    ]);
+    const bodies = stubComplete(() =>
+      HttpResponse.json({
+        project_id: PROJECT_ID,
+        team_id: "team_work",
+        claimed_at: "2026-08-24T10:00:00Z",
+      }),
+    );
+    await renderAt(CLAIM_PATH);
+
+    const work = await screen.findByRole("button", { name: "Work" });
+    expect(screen.queryByRole("button", { name: "Guests" })).not.toBeInTheDocument();
+    expect(bodies).toEqual([]);
+
+    await userEvent.click(work);
+    expect(await screen.findByText(/belongs to Work/)).toBeInTheDocument();
+    expect(bodies).toEqual([{ challenge_id: CHALLENGE_ID, team_id: "team_work" }]);
   });
 
   it("opens the console on the project just claimed, not a list read before it", async () => {

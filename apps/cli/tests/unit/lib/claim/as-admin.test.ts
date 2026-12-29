@@ -130,7 +130,7 @@ describe("claiming a project as the local admin", () => {
     expect(teams).toEqual([
       {
         csrf: "csrf_admin",
-        body: { name: "admin@zitadel.localhost's team", only_if_none: true },
+        body: { name: "admin@zitadel.localhost's team" },
       },
     ]);
   });

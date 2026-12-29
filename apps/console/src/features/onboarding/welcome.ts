@@ -20,14 +20,13 @@ export const welcomeOnce = sessionCached(async () => {
 }, Number.POSITIVE_INFINITY);
 
 /**
- * The team a claimed project goes to: one the person administers, else a new
- * one. Someone who arrives with a project to claim needs a team, not another
- * project, so this is not {@link welcome}.
+ * The teams a claimed project can go to: those the person administers, else a
+ * new one. Someone who arrives with a project to claim needs a team, not
+ * another project, so this is not {@link welcome}.
  */
-export async function teamForClaim() {
-  const teams = await zitadel.teams.list();
-  const theirs = teams.find((team) => team.role === "admin");
-  if (theirs) return theirs;
+export async function teamsForClaim() {
+  const theirs = (await zitadel.teams.list()).filter((team) => team.role === "admin");
+  if (theirs.length > 0) return theirs;
   const { name } = await zitadel.me();
-  return zitadel.teams.create({ name: `${name}'s team`, onlyIfNone: teams.length === 0 });
+  return [await zitadel.teams.create({ name: `${name}'s team` })];
 }

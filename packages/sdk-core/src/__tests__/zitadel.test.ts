@@ -10,12 +10,11 @@ const PLATFORM = `${SERVER}/api/v1/platform`;
 
 /** A server whose person is on `teams`, recording every write it takes. */
 function serve(teams: { id: string; name: string }[], refuse?: { status: number; code: string }) {
-  const writes: { path: string; body: unknown; csrf: string | null }[] = [];
+  const writes: { path: string; body: unknown }[] = [];
   const record = async (request: Request) => {
     writes.push({
       path: new URL(request.url).pathname,
       body: await request.json(),
-      csrf: request.headers.get("X-Zitadel-CSRF"),
     });
   };
   return {
@@ -24,7 +23,6 @@ function serve(teams: { id: string; name: string }[], refuse?: { status: number;
       http.get(`${PLATFORM}/users/me`, () =>
         HttpResponse.json({ id: "user_ada", display: "Ada", attributes: {}, metadata: {} }),
       ),
-      http.get(`${PLATFORM}/sessions/me/csrf`, () => HttpResponse.json({ csrf_token: "csrf_1" })),
       http.get(`${PLATFORM}/users/me/teams`, () => HttpResponse.json({ teams })),
       http.post(`${PLATFORM}/teams`, async ({ request }) => {
         await record(request);
@@ -61,12 +59,10 @@ describe("onSignup", () => {
       {
         path: "/api/v1/platform/teams",
         body: { name: "Ada's team", only_if_none: true },
-        csrf: null,
       },
       {
         path: "/api/v1/projects",
         body: { name: "My first project", team_id: "team_1" },
-        csrf: null,
       },
     ]);
   });
@@ -110,18 +106,31 @@ describe("onSignup", () => {
       { name: "Two" },
     ]);
   });
+
+  mockIt("keeps asking for the first team until one is made", async ({ server }) => {
+    const { handlers, writes } = serve([], { status: 503, code: "internal" });
+    server.use(...handlers);
+
+    await onSignup(async ({ zitadel }) => {
+      await zitadel.teams.create({ name: "One" }).catch(() => undefined);
+      await zitadel.teams.create({ name: "One" }).catch(() => undefined);
+    })(zitadel);
+    expect(writes.map(({ body }) => body)).toEqual([
+      { name: "One", only_if_none: true },
+      { name: "One", only_if_none: true },
+    ]);
+  });
 });
 
 describe("createZitadel", () => {
-  mockIt("signs a write of the browser's session with its CSRF token", async ({ server }) => {
+  mockIt("sends through the fetch it is given, with the session cookie", async ({ server }) => {
     const { handlers, writes } = serve([]);
     server.use(...handlers);
     const send = vi.fn(fetch);
-    const session = createZitadel({ url: SERVER, fetch: send });
 
-    await session.teams.create({ name: "Acme" });
-    expect(writes[0]?.csrf).toBe("csrf_1");
-    expect(send).toHaveBeenLastCalledWith(
+    await createZitadel({ url: SERVER, fetch: send }).teams.create({ name: "Acme" });
+    expect(writes).toHaveLength(1);
+    expect(send).toHaveBeenCalledExactlyOnceWith(
       expect.any(String),
       expect.objectContaining({ credentials: "include" }),
     );

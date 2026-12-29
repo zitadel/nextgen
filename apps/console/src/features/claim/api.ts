@@ -10,7 +10,9 @@ import {
 } from "@zitadel/api/runtime/fetch";
 
 import { api } from "@/api/zitadel";
-import { teamForClaim } from "@/features/onboarding/welcome";
+import type { ZitadelTeam } from "@zitadel/sdk-core/zitadel";
+
+import { teamsForClaim } from "@/features/onboarding/welcome";
 import { describeError } from "@/lib/api-error";
 import { getPlatformProjectId } from "@/runtime/runtime";
 
@@ -22,6 +24,8 @@ import { getPlatformProjectId } from "@/runtime/runtime";
  */
 export type ClaimOutcome =
   | { kind: "claimed"; teamId: string; teamName: string; claimedAt: string }
+  /** Nothing was sent: they administer several teams, so they say which one gets it. */
+  | { kind: "choose_team"; teams: ZitadelTeam[] }
   /** 409 — single-use, first-claim-wins; `details` names the owning team. */
   | { kind: "already_claimed"; message: string; teamId?: string; dashboardUrl?: string }
   /** 410 — the challenge aged out; only `claim/init` (the CLI) can mint a new one. */
@@ -50,7 +54,8 @@ export type ClaimOutcome =
   | { kind: "error"; message: string };
 
 /**
- * Spend a claim challenge for the person's team ({@link teamForClaim}):
+ * Spend a claim challenge for the person's team ({@link teamsForClaim}), or for
+ * `team`, the one they chose of several:
  * `POST /projects/{project_id}/claim/complete`, authenticated by the session
  * cookie.
  *
@@ -62,11 +67,16 @@ export type ClaimOutcome =
 export async function completeProjectClaim(
   projectId: string,
   challengeId: string,
+  team?: ZitadelTeam,
 ): Promise<ClaimOutcome> {
   // No platform project, so no teams to claim for (see `unauthenticated`).
   if (!getPlatformProjectId()) return { kind: "unauthenticated" };
   try {
-    const team = await teamForClaim();
+    if (!team) {
+      const teams = await teamsForClaim();
+      if (teams.length > 1) return { kind: "choose_team", teams };
+      team = teams[0] as ZitadelTeam;
+    }
     const result = await api.completeProjectClaim(
       projectId,
       { challenge_id: challengeId, team_id: team.id },
@@ -200,7 +210,12 @@ export function _resetClaimAttemptsForTesting() {
   claimAttempts().clear();
 }
 
-export function spendClaim(projectId: string, challengeId: string, retrying: boolean) {
+export function spendClaim(
+  projectId: string,
+  challengeId: string,
+  retrying: boolean,
+  team?: ZitadelTeam,
+) {
   const key = `${projectId}:${challengeId}`;
   const attempts = claimAttempts();
   const attempt = attempts.get(key);
@@ -209,7 +224,7 @@ export function spendClaim(projectId: string, challengeId: string, retrying: boo
   // rather than reading it.
   if (attempt && !retrying) return attempt;
 
-  const started = completeProjectClaim(projectId, challengeId);
+  const started = completeProjectClaim(projectId, challengeId, team);
   attempts.set(key, started);
   return started;
 }

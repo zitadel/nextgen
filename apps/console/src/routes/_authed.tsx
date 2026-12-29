@@ -61,8 +61,8 @@ export const Route = createFileRoute("/_authed")({
     if (!session) {
       throw redirect({ to: "/login", search: { next: routerRelativeHref(location.href) } });
     }
-    // A failure leaves the console without a first project, and the next
-    // navigation tries again.
+    // A failure before the team is made is tried again on the next navigation.
+    // After it, Projects is empty and offers to create one.
     await welcomeOnce().catch(() => undefined);
     const leaf = matches[matches.length - 1];
     if (!leaf) return { session };
