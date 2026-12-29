@@ -790,13 +790,18 @@ private func challenge(_ response: ZitadelHttpResponse) -> String {
         #expect(try await app.request("ping", [:], ["aud": .string(mcpURL)]).status == 200)
     }
 
-    @Test(arguments: [(["other"], mcpURL, 401), (["other"], "other", 200), ([], mcpURL, 200)])
+    @Test(arguments: [(["other"], mcpURL, 401), (["other"], "other", 200)])
     func aCustomListOfAudiencesReplacesTheAddress(
         _ listed: [String], _ audience: String, _ status: Int
     ) async throws {
         let audiences = try listed.map { try ZitadelAudience($0) }
         let app = try hard { $0.audiences = audiences }
         #expect(try await app.request("ping", [:], ["aud": .string(audience)]).status == status)
+    }
+
+    @Test func keepsTheAddressAsTheAudienceOfAnEmptyList() async throws {
+        let app = try hard { $0.audiences = [] }
+        #expect(try await app.request("ping", [:], ["aud": .string(mcpURL)]).status == 200)
     }
 
     @Test func takesAConfiguredHostWithTheDefaultPort() async throws {
