@@ -88,7 +88,7 @@ fn name(outcome: &std::result::Result<HeaderMap, Box<Refused>>) -> &'static str 
 }
 
 #[tokio::test]
-async fn dpop_vectors() {
+async fn gives_the_result_for_each_vector() {
     let mut wrong = Vec::new();
     for case in json_dpop()
         .pointer("/cases")
@@ -115,8 +115,16 @@ async fn dpop_vectors() {
     assert!(wrong.is_empty(), "{wrong:#?}");
 }
 
+#[test]
+fn names_its_key_and_algorithm() {
+    let vectors = vectors();
+    let sender = sender(&clock());
+    assert_eq!(sender.thumbprint().as_str(), text(&vectors, "thumbprint"));
+    assert_eq!(sender.algorithm(), "EdDSA");
+}
+
 #[tokio::test]
-async fn dpop_sender() {
+async fn signs_the_method_the_address_the_token_and_the_nonce() {
     let vectors = vectors();
     let sender = sender(&clock());
     assert_eq!(sender.thumbprint().as_str(), text(&vectors, "thumbprint"));
@@ -159,7 +167,7 @@ async fn dpop_sender() {
 }
 
 #[tokio::test]
-async fn dpop_targets() {
+async fn writes_each_address_as_its_htu() {
     let sender = sender(&clock());
     for target in json_dpop()
         .pointer("/targets")
@@ -219,7 +227,7 @@ impl ZitadelCache for Broken {
 }
 
 #[tokio::test]
-async fn a_proof_works_once() {
+async fn keeps_a_proof_used_for_as_long_as_it_is_fresh_and_no_longer_refused_ones() {
     let now = clock();
     // The client is ahead by the whole window, so the proof stays fresh for two windows.
     let ahead = sender(&Arc::new(ZitadelFixedClock::at(NOW + 300)));
@@ -240,6 +248,12 @@ async fn a_proof_works_once() {
         assert_eq!(refused.error.code().as_str(), "proof_repeated", "{later}");
         assert_eq!(refused.name, "invalid_dpop_proof");
     }
+}
+
+#[tokio::test]
+async fn fails_closed_with_a_cache_that_fails() {
+    let ahead = sender(&Arc::new(ZitadelFixedClock::at(NOW + 300)));
+    let claims = bound_to(ahead.thumbprint().as_str());
     let now = Arc::new(ZitadelFixedClock::at(NOW + 300));
     let down = ZitadelDPoPChecker::new(ZitadelReplayGuard::new(Arc::new(Broken)), now.clone());
     let refused = down
@@ -250,7 +264,7 @@ async fn a_proof_works_once() {
 }
 
 #[tokio::test]
-async fn dpop_nonce() {
+async fn asks_for_its_own_nonce_and_renews_it_after_half_a_window() {
     let now = clock();
     let sender = sender(&now);
     let claims = bound_to(sender.thumbprint().as_str());
@@ -377,7 +391,7 @@ fn dot_segments_are_removed() {
 }
 
 #[test]
-fn the_path_is_escaped_as_the_other_libraries_do() {
+fn escapes_the_path_of_each_address_as_the_other_libraries_do() {
     for (htu, want) in [
         (
             "https://a.example/%24%26%2B%3A%3D%40",
@@ -572,7 +586,7 @@ fn parts(value: &str, address: &str) -> Parts {
 }
 
 #[test]
-fn a_token_and_its_scheme() {
+fn reads_the_token_of_each_authorization() {
     for (value, want) in [
         ("Bearer a", Ok(Some((Scheme::Bearer, "a")))),
         ("dpop a", Ok(Some((Scheme::DPoP, "a")))),
@@ -580,6 +594,7 @@ fn a_token_and_its_scheme() {
         ("Basic a", Ok(None)),
         ("DPoP", Err(Scheme::DPoP)),
         ("DPoP a, b", Err(Scheme::DPoP)),
+        ("Basic a, Bearer b", Err(Scheme::Bearer)),
     ] {
         let got = token(&parts(value, "/"));
         let got = match &got {
@@ -605,7 +620,7 @@ fn a_scheme_of_bearer_or_dpop_carries_a_token() {
 }
 
 #[test]
-fn public_does_not_change_the_request() {
+fn gives_a_checker_the_public_address_and_leaves_the_body_of_the_request() {
     let request = parts("Bearer a", "/a%2Fb?c=1");
     let got = public(&request, "https://api.example.com/base");
     assert_eq!(got.uri, "https://api.example.com/a%2Fb?c=1");
@@ -613,7 +628,7 @@ fn public_does_not_change_the_request() {
 }
 
 #[test]
-fn challenges_without_a_dpop_checker() {
+fn offers_bearer_only_without_a_dpop_checker() {
     let base = ZitadelChallenge::bearer().with("error", "invalid_token");
     let got = challenges(base, Some(Scheme::DPoP), &[]);
     let got: Vec<_> = got.iter().map(ToString::to_string).collect();
