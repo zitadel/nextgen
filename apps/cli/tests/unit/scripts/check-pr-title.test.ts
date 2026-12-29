@@ -98,6 +98,8 @@ describe("isNonShippingFile", () => {
     "apps/console/src/routes/users.tsx",
     // On the release train since #692 — customers install it from npm.
     "packages/testing/src/passkey.ts",
+    // Bundled into the CLI, as `zitadel check`, and into the test kit.
+    "packages/checks/src/checks.ts",
   ])("treats %s as shipping", async (file) => {
     const { isNonShippingFile } = await load();
     expect(isNonShippingFile(file)).toBe(false);

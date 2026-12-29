@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The default editable schema for human users.",
+  "kind": "user-schema",
+  "metaSchema": "https://zitadel.com/schemas/v1/user-schema.json",
+  "objectType": "human-user",
+  "properties": {
+    "email": {
+      "description": "The user's email address.",
+      "format": "email",
+      "type": "string",
+      "x-unique": "project"
+    }
+  },
+  "required": [
+    "email"
+  ],
+  "title": "DefaultHumanUserSchema",
+  "type": "object",
+  "x-auth-methods": {
+    "passkey": {
+      "enabled": true
+    },
+    "password": {
+      "enabled": true
+    },
+    "sso": {
+      "enabled": true,
+      "providers": [
+        "google"
+      ]
+    }
+  },
+  "x-identifier": "email"
+}
