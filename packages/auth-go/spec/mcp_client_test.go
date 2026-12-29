@@ -11,7 +11,7 @@ import (
 	"go.zitadel.com/auth/client"
 )
 
-func TestAnAgentLogsInBeforeItCallsAnMCPServer(t *testing.T) {
+func TestLogsInAndReachesAProtectedServer(t *testing.T) {
 	t.Parallel()
 	local := auth.WithAllowedPrivateHosts(netip.MustParsePrefix("127.0.0.0/8"), netip.MustParsePrefix("::1/128"))
 	a := newApp(t, "zitadel", local)
@@ -44,7 +44,7 @@ func TestAnAgentLogsInBeforeItCallsAnMCPServer(t *testing.T) {
 	}
 }
 
-func TestAnAgentDoesNotCallALoginServerOnAPrivateAddress(t *testing.T) {
+func TestRefusesAServerWithAPrivateAddress(t *testing.T) {
 	t.Parallel()
 	a := newApp(t, "zitadel")
 	address := serveMCP(t, a)

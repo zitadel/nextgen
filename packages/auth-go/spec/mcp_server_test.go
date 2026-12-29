@@ -3,6 +3,7 @@ package authspec_test
 import (
 	"context"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -64,10 +65,52 @@ func TestAnMCPServerAnswersACallWithAToken(t *testing.T) {
 	}
 }
 
-func TestAnMCPServerRefusesACallWithoutAToken(t *testing.T) {
+func TestRefusesACallWithoutATokenAndNamesItsLoginServer(t *testing.T) {
 	t.Parallel()
 	address := serveMCP(t, newApp(t, "zitadel"))
 	if err := call(t, http.DefaultClient, address); err == nil {
 		t.Fatal("accepted")
+	}
+	r, err := http.NewRequestWithContext(t.Context(), http.MethodPost, address, strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list"}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.Header.Set("Content-Type", "application/json")
+	r.Header.Set("Accept", "application/json, text/event-stream")
+	res, err := http.DefaultClient.Do(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = res.Body.Close()
+	if res.StatusCode != http.StatusUnauthorized || !strings.Contains(res.Header.Get("WWW-Authenticate"), "resource_metadata=") {
+		t.Fatal(res.StatusCode, res.Header.Get("WWW-Authenticate"))
+	}
+}
+
+func TestRefusesATokenThatIsNotOne(t *testing.T) {
+	t.Parallel()
+	address := serveMCP(t, newApp(t, "zitadel"))
+	if err := call(t, &http.Client{Transport: bearer("nonsense")}, address); err == nil {
+		t.Fatal("accepted")
+	}
+}
+
+func TestRefusesARequestForAnotherHost(t *testing.T) {
+	t.Parallel()
+	address := serveMCP(t, newApp(t, "zitadel"))
+	r, err := http.NewRequestWithContext(t.Context(), http.MethodPost, address, strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list"}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.Host = "evil.example.com"
+	r.Header.Set("Content-Type", "application/json")
+	r.Header.Set("Accept", "application/json, text/event-stream")
+	res, err := http.DefaultClient.Do(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = res.Body.Close()
+	if res.StatusCode < http.StatusBadRequest {
+		t.Fatal(res.StatusCode)
 	}
 }
