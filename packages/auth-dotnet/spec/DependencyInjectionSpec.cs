@@ -17,14 +17,25 @@ public class DependencyInjectionSpec
             return _inner.GetAsync(key, cancellationToken);
         }
 
-        public ValueTask PutAsync(string key, string value, TimeSpan life, CancellationToken cancellationToken = default) =>
-            _inner.PutAsync(key, value, life, cancellationToken);
+        public int Writes;
+
+        public ValueTask PutAsync(string key, string value, TimeSpan life, CancellationToken cancellationToken = default)
+        {
+            Interlocked.Increment(ref Writes);
+            return _inner.PutAsync(key, value, life, cancellationToken);
+        }
 
         public ValueTask<bool> AddIfAbsentAsync(string key, TimeSpan life, CancellationToken cancellationToken = default) =>
             _inner.AddIfAbsentAsync(key, life, cancellationToken);
 
         public ValueTask<ZitadelAddOutcome> AddWithinLimitAsync(string key, TimeSpan life, ZitadelQuota quota, CancellationToken cancellationToken = default) =>
             _inner.AddWithinLimitAsync(key, life, quota, cancellationToken);
+    }
+
+    private sealed class Refusing : IZitadelLoginHook
+    {
+        public Task<ZitadelUserSession> AfterLoginAsync(ZitadelUserSession session, CancellationToken cancellationToken = default) =>
+            throw new ZitadelAuthException("login_refused");
     }
 
     private sealed class Closed : IZitadelGuard
@@ -41,6 +52,26 @@ public class DependencyInjectionSpec
             seen.Add(session.UserId.Value);
             return Task.FromResult(session);
         }
+    }
+
+    [Fact]
+    public async Task UsesTheCacheAndTheLoginHookOfTheApplication()
+    {
+        var seen = new List<string>();
+        var cache = new Cache();
+        await using var app = await App.StartAsync(options: new() { Cache = cache, LoginHooks = [new Hook(seen)] }, map: Protect);
+        await app.GetAsync("/orders");
+        Assert.Contains("ada", seen);
+        Assert.NotEqual(0, cache.Writes);
+    }
+
+    [Fact]
+    public async Task EndsALoginThatTheHookRefuses()
+    {
+        await using var app = await App.StartAsync(options: new() { LoginHooks = [new Refusing()] }, map: Protect);
+        var (response, _) = await app.GetAsync("/orders");
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.DoesNotContain("zitadel-session=", app.Cookies());
     }
 
     [Fact]
