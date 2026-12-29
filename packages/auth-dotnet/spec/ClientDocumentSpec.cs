@@ -26,7 +26,7 @@ public class ClientDocumentSpec
     [Theory]
     [InlineData("http://app.example.com/client.json")]
     [InlineData("https://app.example.com")]
-    public void CannotUseEachAddressAsClientId(string address) =>
+    public void CannotUseAnAddressAsClientId(string address) =>
         Assert.Equal(ZitadelErrorCode.ConfigInvalid,
             Assert.Throws<ZitadelAuthException>(() => new ZitadelClientDocument(new Uri(address), Info)).Code);
 
