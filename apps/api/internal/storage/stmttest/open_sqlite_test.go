@@ -43,5 +43,8 @@ func init() {
 		func(ctx context.Context, pool dbtest.Pool) (map[string]map[string]bool, error) {
 			return sqlite.LiveColumnNullability(ctx, pool)
 		},
+		func(ctx context.Context, pool dbtest.Pool) (map[string][]string, error) {
+			return sqlite.CascadingParents(ctx, pool)
+		},
 	)
 }

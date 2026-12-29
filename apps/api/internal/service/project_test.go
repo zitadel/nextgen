@@ -579,6 +579,13 @@ func TestProjectService_Delete(t *testing.T) {
 				s.EXPECT().DeleteProjectByID(gomock.Any(), "proj_aaa").Return(false, nil)
 				// InsertEvent must not be required.
 			},
+			wantErr: domain.ErrProjectNotFound(),
+		},
+		{
+			name:      "the platform project is never deleted",
+			id:        domain.PlatformProjectID,
+			setupStmt: func(*servicemocks.MockAllStatements) {},
+			wantErr:   domain.ErrInternal(nil),
 		},
 		{
 			name: "delete failed",

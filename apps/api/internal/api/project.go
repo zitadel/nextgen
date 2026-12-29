@@ -119,6 +119,19 @@ func (h *Handler) UpdateProject(ctx context.Context, req *api.PatchProjectReques
 	return projectDetailResponse(project), nil
 }
 
+// DeleteProject deletes the project with everything in it, the caller's own
+// project secret included, so a second call with that secret is a 401.
+func (h *Handler) DeleteProject(ctx context.Context, params api.DeleteProjectParams) (api.DeleteProjectRes, error) {
+	projectID := string(params.ProjectID)
+	if err := h.requireProjectAccess(ctx, projectID, projectAccess, opDelete); err != nil {
+		return nil, err
+	}
+	if err := h.projectService.Delete(ctx, projectID); err != nil {
+		return nil, err
+	}
+	return &api.DeleteProjectNoContent{}, nil
+}
+
 // QueryProjects has no project parameter: results are restricted to the
 // caller's project. The authz gate rejects an unbound / no-foothold scope, so the
 // ProjectID passed on is always set.

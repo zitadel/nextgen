@@ -5037,6 +5037,67 @@
             }
           }
         }
+      },
+      "delete": {
+        "operationId": "deleteProject",
+        "x-zitadel-availability": "project",
+        "summary": "Delete a project",
+        "description": "Deletes a project and everything in it: its users, teams, sessions,\napplications, releases, deployments and variables. This cannot be undone.\n\nThe project's secrets and every token issued in it stop working at once.\nThe deletion emits one `project.deleted` event. The project's events stay\nstored until their retention ends, but its members can no longer read them,\nsince their roles were deleted too.\n\nWho may call it: an admin of the project, or the holder of its project\nsecret. A project nobody has claimed yet has no admin, so its secret is\nthe only way to delete it. A person's token needs the `project.delete`\nscope; `project.write` does not cover it.\n\nA second delete of the same project answers `404`. With the project secret\nit answers `401`, since the secret was deleted with the project.\n",
+        "tags": [
+          "Projects"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id-path"
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "project.delete"
+            ]
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The project was deleted."
+          },
+          "400": {
+            "$ref": "#/components/responses/deleteProject-bad-request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid credentials."
+          },
+          "403": {
+            "$ref": "#/components/responses/deleteProject-forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/deleteProject-not-found"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal-server-error-response"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/projects/{project_id}/members": {
@@ -29343,6 +29404,7 @@
               "flow_definition.delete": "Permission to delete flow definitions",
               "project.read": "Permission to read projects",
               "project.write": "Permission to create and manage projects",
+              "project.delete": "Permission to delete projects",
               "role_assignment.create": "Permission to create role assignments",
               "role_assignment.read": "Permission to read role assignments",
               "role_assignment.delete": "Permission to delete role assignments",
@@ -29412,6 +29474,7 @@
               "flow_definition.delete": "Permission to delete flow definitions",
               "project.read": "Permission to read projects",
               "project.write": "Permission to create and manage projects",
+              "project.delete": "Permission to delete projects",
               "role_assignment.create": "Permission to create role assignments",
               "role_assignment.read": "Permission to read role assignments",
               "role_assignment.delete": "Permission to delete role assignments",
@@ -55574,6 +55637,116 @@
         }
       },
       "getProject-not-found": {
+        "description": "Not Found",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/proj-not_found"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "proj.not_found": "#/components/schemas/proj-not_found"
+                }
+              }
+            },
+            "examples": {
+              "proj.not_found": {
+                "$ref": "#/components/examples/proj-not_found"
+              }
+            }
+          }
+        }
+      },
+      "deleteProject-bad-request": {
+        "description": "Bad Request",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-missing_id"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "evt.invalid": "#/components/schemas/evt-invalid",
+                  "proj.missing_id": "#/components/schemas/proj-missing_id",
+                  "req.invalid": "#/components/schemas/req-invalid"
+                }
+              }
+            },
+            "examples": {
+              "evt.invalid": {
+                "$ref": "#/components/examples/evt-invalid"
+              },
+              "proj.missing_id": {
+                "$ref": "#/components/examples/proj-missing_id"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              }
+            }
+          }
+        }
+      },
+      "deleteProject-forbidden": {
+        "description": "Forbidden",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-csrf_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-project_mismatch"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-permission_denied"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "auth.project_mismatch": "#/components/schemas/auth-project_mismatch",
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
+                  "proj.permission_denied": "#/components/schemas/proj-permission_denied"
+                }
+              }
+            },
+            "examples": {
+              "auth.csrf_invalid": {
+                "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "auth.project_mismatch": {
+                "$ref": "#/components/examples/auth-project_mismatch"
+              },
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
+              "proj.permission_denied": {
+                "$ref": "#/components/examples/proj-permission_denied"
+              }
+            }
+          }
+        }
+      },
+      "deleteProject-not-found": {
         "description": "Not Found",
         "content": {
           "application/json": {

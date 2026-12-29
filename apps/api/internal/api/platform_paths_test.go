@@ -59,13 +59,13 @@ func TestPlatformPathsServeThePlatformProject(t *testing.T) {
 		"/api/v1/platformx":                                  "",
 		"/api/v1/projects/proj_1/users":                      "",
 	} {
-		got, ok := platformProjectPath(path, client.PathPrefix, "proj_platform")
+		got, ok := platformProjectPath(http.MethodGet, path, client.PathPrefix, "proj_platform")
 		assert.Equal(t, want != "", ok, path)
 		assert.Equal(t, want, got, path)
 	}
-	_, ok := platformProjectPath("/api/v1/platform/users", client.PathPrefix, "")
+	_, ok := platformProjectPath(http.MethodGet, "/api/v1/platform/users", client.PathPrefix, "")
 	assert.False(t, ok, "no platform project, no platform paths")
-	got, ok := platformProjectPath("/platform/users/me", "", "proj_platform")
+	got, ok := platformProjectPath(http.MethodGet, "/platform/users/me", "", "proj_platform")
 	assert.True(t, ok, "the root path alias has the platform's paths too")
 	assert.Equal(t, "/projects/proj_platform/users/me", got)
 }
@@ -141,6 +141,50 @@ func TestThePlatformProjectPathIsRefused(t *testing.T) {
 	w := httptest.NewRecorder()
 	assert.False(t, refusePlatformProjectPath(w, httptest.NewRequest(http.MethodGet, "/api/v1/projects/proj_platform", nil), "/api/v1/projects/proj_platform", client.PathPrefix, ""),
 		"no platform project, nothing refused")
+}
+
+// TestThePlatformProjectIsNotDeleted: deleteProject shares its path with
+// getProject, which the platform has, but is available on projects only: a
+// DELETE of /platform must not be put on the platform project's path, and
+// that path stays refused, without sending the caller to /platform.
+func TestThePlatformProjectIsNotDeleted(t *testing.T) {
+	var deleted []string
+	servers, err := NewServers(deleteProjectHandler{deleted: &deleted}, NewSecurityHandler(nil),
+		api.WithErrorHandler(OgenErrorHandler(0)), api.WithNotFound(OgenNotFound(nil)), api.WithMethodNotAllowed(OgenMethodNotAllowed))
+	require.NoError(t, err)
+	servers.PlatformProjectID = "proj_platform"
+	mux := http.NewServeMux()
+	identity := func(h http.Handler) http.Handler { return h }
+	MountAPI(mux, identity, identity, servers)
+
+	for path, want := range map[string]int{
+		"/api/v1/platform":                 http.StatusMethodNotAllowed,
+		"/api/v1/%70latform":               http.StatusMethodNotAllowed,
+		"/platform":                        http.StatusMethodNotAllowed,
+		"/api/v1/projects/proj_platform":   http.StatusNotFound,
+		"/api/v1/projects/%70roj_platform": http.StatusNotFound,
+		"/projects/proj_platform":          http.StatusNotFound,
+	} {
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodDelete, path, nil))
+		assert.Equal(t, want, rec.Code, path)
+		assert.NotContains(t, rec.Body.String(), "use /api/v1/platform", path)
+	}
+	assert.Empty(t, deleted)
+
+	got, ok := platformProjectPath(http.MethodPatch, "/api/v1/platform", client.PathPrefix, "proj_platform")
+	assert.True(t, ok, "the path's other methods are the platform's")
+	assert.Equal(t, "/api/v1/projects/proj_platform", got)
+}
+
+type deleteProjectHandler struct {
+	api.UnimplementedHandler
+	deleted *[]string
+}
+
+func (h deleteProjectHandler) DeleteProject(_ context.Context, params api.DeleteProjectParams) (api.DeleteProjectRes, error) {
+	*h.deleted = append(*h.deleted, string(params.ProjectID))
+	return &api.DeleteProjectNoContent{}, nil
 }
 
 // TestAnEscapedPlatformProjectPathIsRefused: the generated router undoes the

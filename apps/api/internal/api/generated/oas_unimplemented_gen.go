@@ -1757,6 +1757,27 @@ func (UnimplementedHandler) DeletePlatformVariable(ctx context.Context, params D
 	return r, ht.ErrNotImplemented
 }
 
+// DeleteProject implements deleteProject operation.
+//
+// Deletes a project and everything in it: its users, teams, sessions, applications, releases,
+// deployments and variables. This cannot be undone.
+//
+// The project's secrets and every token issued in it stop working at once. The deletion emits one
+// `project.deleted` event. The project's events stay stored until their retention ends, but its
+// members can no longer read them, since their roles were deleted too.
+//
+// Who may call it: an admin of the project, or the holder of its project secret. A project nobody has
+// claimed yet has no admin, so its secret is the only way to delete it. A person's token needs the
+// `project.delete` scope; `project.write` does not cover it.
+//
+// A second delete of the same project answers `404`. With the project secret it answers `401`, since
+// the secret was deleted with the project.
+//
+// DELETE /projects/{project_id}
+func (UnimplementedHandler) DeleteProject(ctx context.Context, params DeleteProjectParams) (r DeleteProjectRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // DeleteRoleAssignment implements deleteRoleAssignment operation.
 //
 // Revokes a role assignment this API manages and emits `role_assignment.deleted`.
