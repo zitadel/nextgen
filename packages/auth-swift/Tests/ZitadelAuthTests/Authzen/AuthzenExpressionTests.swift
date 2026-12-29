@@ -13,6 +13,12 @@ private func run(_ expression: String) throws -> ZitadelJSON? {
     try ZitadelCelSubset().evaluate(expression, token: token, params: params)
 }
 
+private let mappingChanges: [ZitadelCoazEvaluation] = [
+    ZitadelCoazEvaluation(
+        subject: ZitadelCoazResource(type: "identity", id: "someone"), action: "refund", resource: evaluation.resource),
+    ZitadelCoazEvaluation(action: "refund", resource: ZitadelCoazResource(type: "x", id: "$a.b")),
+]
+
 private let coazToken: ZitadelJSON = ["sub": "ada", "aud": ["x"]]
 private let coazParams: ZitadelJSON = ["name": "refund", "arguments": ["invoiceId": "7", "amount": 2]]
 
@@ -64,20 +70,14 @@ private let coazRefusedCases: [Vector] = [
         #expect(filled.context.keys.isEmpty)
     }
 
-    @Test(arguments: [
-        ZitadelCoazEvaluation(
-            subject: ZitadelCoazResource(type: "identity", id: "someone"), action: "refund",
-            resource: evaluation.resource),
-        ZitadelCoazEvaluation(action: "refund", resource: ZitadelCoazResource(type: "x", id: "$a.b")),
-    ])
-    func refusesTheMapping(_ changed: ZitadelCoazEvaluation) {
+    @Test(arguments: mappingChanges) func refusesTheMapping(_ changed: ZitadelCoazEvaluation) {
         let error = #expect(throws: ZitadelAuthError.self) {
             _ = try ZitadelPolicyMeta.create(ZitadelPolicy(coaz: [changed]))
         }
         #expect(error?.field == "coaz")
     }
 
-    @Test func refusesAMappingThatRepeatsOverAList() {
+    @Test func refusesTheMappingThatRepeatsOverAList() {
         let mapping: ZitadelJSON = [
             "evaluation": ["action": ["name": "a"], "resource": ["type": "t", "id": "1"], "for_each": "x"]
         ]
