@@ -33,108 +33,6 @@ use Zitadel\Auth\ZitadelAuthOptions;
 
 final class ClientTest extends McpTestCase
 {
-    private const array APP_CLIENT = [
-        'cases' => [
-            [
-                'name' => 'the listed origin',
-                'listed' => [
-                    'https://mcp.example.com',
-                ],
-                'server' => 'https://mcp.example.com/mcp',
-                'used' => true,
-            ],
-            [
-                'name' => 'a trailing slash',
-                'listed' => [
-                    'https://mcp.example.com/',
-                ],
-                'server' => 'https://mcp.example.com/mcp',
-                'used' => true,
-            ],
-            [
-                'name' => 'the default port',
-                'listed' => [
-                    'https://mcp.example.com:443',
-                ],
-                'server' => 'https://mcp.example.com/mcp',
-                'used' => true,
-            ],
-            [
-                'name' => 'another letter case',
-                'listed' => [
-                    'https://MCP.example.com',
-                ],
-                'server' => 'https://mcp.example.com/mcp',
-                'used' => true,
-            ],
-            [
-                'name' => 'a local server',
-                'listed' => [
-                    'http://localhost:3000',
-                ],
-                'server' => 'http://localhost:3000/mcp',
-                'used' => true,
-            ],
-            [
-                'name' => 'an empty list',
-                'listed' => [],
-                'server' => 'https://mcp.example.com/mcp',
-                'used' => false,
-            ],
-            [
-                'name' => 'another host',
-                'listed' => [
-                    'https://mcp.example.com',
-                ],
-                'server' => 'https://other.example.com/mcp',
-                'used' => false,
-            ],
-            [
-                'name' => 'a subdomain',
-                'listed' => [
-                    'https://example.com',
-                ],
-                'server' => 'https://mcp.example.com/mcp',
-                'used' => false,
-            ],
-            [
-                'name' => 'a longer host',
-                'listed' => [
-                    'https://mcp.example.com',
-                ],
-                'server' => 'https://mcp.example.com.other.test/mcp',
-                'used' => false,
-            ],
-            [
-                'name' => 'another port',
-                'listed' => [
-                    'https://mcp.example.com',
-                ],
-                'server' => 'https://mcp.example.com:8443/mcp',
-                'used' => false,
-            ],
-            [
-                'name' => 'another scheme',
-                'listed' => [
-                    'https://localhost:3000',
-                ],
-                'server' => 'http://localhost:3000/mcp',
-                'used' => false,
-            ],
-        ],
-        'refused' => [
-            '',
-            'mcp.example.com',
-            'http://mcp.example.com',
-            'ftp://mcp.example.com',
-            'https://mcp.example.com/mcp',
-            'https://mcp.example.com?a=1',
-            'https://mcp.example.com#a',
-            'https://user@mcp.example.com',
-            'https://*.example.com',
-        ],
-    ];
-
     private const string SERVER = 'https://mcp.test/mcp';
 
     private ZitadelScriptedTransport $transport;
@@ -149,23 +47,23 @@ final class ClientTest extends McpTestCase
     /** @var list<array{int, string}> the next answers of the MCP server: status and challenge */
     private array $challenges = [];
 
-    #[DataProvider('connectLogsInAndCallsTheServerCases')]
+    #[DataProvider('connectLogsInAndCallsTheServerProvider')]
     public function testConnectLogsInAndCallsTheServer(\Closure $case): void
     {
         $case($this);
     }
 
     /** @return iterable<string, array{\Closure(self): void}> */
-    public static function connectLogsInAndCallsTheServerCases(): iterable
+    public static function connectLogsInAndCallsTheServerProvider(): iterable
     {
-        yield 'logs in and adds the token' => [static fn(self $t) => $t->logsInAndAddsTheTokenForThisServerOnly()];
+        yield 'sends the token of the owner after the login' => [static fn(self $t) => $t->logsInAndAddsTheTokenForThisServerOnly()];
         yield 'a metadata document of another server' => [static fn(self $t) => $t->refusesAMetadataDocumentOfAnotherServer()];
         yield 'another owner at the callback' => [static fn(self $t) => $t->refusesAnotherOwnerAtTheCallback()];
-        yield 'the attempt is used up' => [static fn(self $t) => $t->usesTheAttemptUp()];
+        yield 'completes a login once, and only for its owner' => [static fn(self $t) => $t->usesTheAttemptUp()];
         yield 'a connection belongs to its owner' => [static fn(self $t) => $t->connectsTheOwnerOnly()];
-        yield 'no reserved scope of a server' => [static fn(self $t) => $t->asksOnlyForScopes(null, ['admin', 'mail'])];
-        yield 'only the listed scopes of a server' => [static fn(self $t) => $t->asksOnlyForScopes([new ZitadelScope('mail'), new ZitadelScope('team:1')], ['mail', 'team:1'])];
-        yield 'no scope of a server' => [static fn(self $t) => $t->asksOnlyForScopes([], [])];
+        yield 'takes no reserved scope by default' => [static fn(self $t) => $t->asksOnlyForScopes(null, ['admin', 'mail'])];
+        yield 'takes only the listed server scopes' => [static fn(self $t) => $t->asksOnlyForScopes([new ZitadelScope('mail'), new ZitadelScope('team:1')], ['mail', 'team:1'])];
+        yield 'takes no server scope for an empty list' => [static fn(self $t) => $t->asksOnlyForScopes([], [])];
     }
 
     #[DataProvider('connectRefusesPrivateAndPlainAddressesCases')]
@@ -186,35 +84,50 @@ final class ClientTest extends McpTestCase
         yield 'no owner' => [static fn(self $t) => $t->refusesAServer('https://mcp.example.com/x', '', ZitadelConfigInvalidException::class)];
     }
 
-    #[DataProvider('onlyPublicAddressesAreDialedCases')]
+    #[DataProvider('onlyPublicAddressesAreDialedProvider')]
+    #[DataProvider('onlyPublicAddressesAreDialedRestProvider')]
     public function testOnlyPublicAddressesAreDialed(\Closure $case): void
     {
         $case($this);
     }
 
     /** @return iterable<string, array{\Closure(self): void}> */
-    public static function onlyPublicAddressesAreDialedCases(): iterable
+    public static function onlyPublicAddressesAreDialedProvider(): iterable
     {
-        foreach ([
-            '127.0.0.1', '[::1]', '169.254.169.254', '10.0.0.1', '100.100.100.200', '0.0.0.0',
-            '[::ffff:127.0.0.1]', '[64:ff9b::a9fe:a9fe]', '[64:ff9b:1::a00:1]', '[2002:7f00:1::]',
-            '[::127.0.0.1]', '198.18.0.1', '198.19.255.1', '192.0.0.192', '240.0.0.1', '[2001::1]',
-        ] as $host) {
-            yield $host => [static fn(self $t) => $t->neverDials($host)];
-        }
+        yield 'refuses a name that answers with a private address while it connects: 127.0.0.1' => [static fn(self $t) => $t->neverDials('127.0.0.1')];
+        yield 'refuses a name that answers with a private address while it connects: [::1]' => [static fn(self $t) => $t->neverDials('[::1]')];
+        yield 'refuses a name that answers with a private address while it connects: 169.254.169.254' => [static fn(self $t) => $t->neverDials('169.254.169.254')];
+        yield 'refuses a name that answers with a private address while it connects: 10.0.0.1' => [static fn(self $t) => $t->neverDials('10.0.0.1')];
+        yield 'refuses a name that answers with a private address while it connects: 100.100.100.200' => [static fn(self $t) => $t->neverDials('100.100.100.200')];
+        yield 'refuses a name that answers with a private address while it connects: 0.0.0.0' => [static fn(self $t) => $t->neverDials('0.0.0.0')];
+        yield 'refuses a name that answers with a private address while it connects: [::ffff:127.0.0.1]' => [static fn(self $t) => $t->neverDials('[::ffff:127.0.0.1]')];
+        yield 'refuses a name that answers with a private address while it connects: [64:ff9b::a9fe:a9fe]' => [static fn(self $t) => $t->neverDials('[64:ff9b::a9fe:a9fe]')];
     }
 
-    #[DataProvider('renewalAndStepUpsCases')]
+    /** @return iterable<string, array{\Closure(self): void}> */
+    public static function onlyPublicAddressesAreDialedRestProvider(): iterable
+    {
+        yield 'refuses a name that answers with a private address while it connects: [64:ff9b:1::a00:1]' => [static fn(self $t) => $t->neverDials('[64:ff9b:1::a00:1]')];
+        yield 'refuses a name that answers with a private address while it connects: [2002:7f00:1::]' => [static fn(self $t) => $t->neverDials('[2002:7f00:1::]')];
+        yield 'refuses a name that answers with a private address while it connects: [::127.0.0.1]' => [static fn(self $t) => $t->neverDials('[::127.0.0.1]')];
+        yield 'refuses a name that answers with a private address while it connects: 198.18.0.1' => [static fn(self $t) => $t->neverDials('198.18.0.1')];
+        yield 'refuses a name that answers with a private address while it connects: 198.19.255.1' => [static fn(self $t) => $t->neverDials('198.19.255.1')];
+        yield 'refuses a name that answers with a private address while it connects: 192.0.0.192' => [static fn(self $t) => $t->neverDials('192.0.0.192')];
+        yield 'refuses a name that answers with a private address while it connects: 240.0.0.1' => [static fn(self $t) => $t->neverDials('240.0.0.1')];
+        yield 'refuses a name that answers with a private address while it connects: [2001::1]' => [static fn(self $t) => $t->neverDials('[2001::1]')];
+    }
+
+    #[DataProvider('renewalAndStepUpsProvider')]
     public function testRenewalAndStepUps(\Closure $case): void
     {
         $case($this);
     }
 
     /** @return iterable<string, array{\Closure(self): void}> */
-    public static function renewalAndStepUpsCases(): iterable
+    public static function renewalAndStepUpsProvider(): iterable
     {
-        yield 'renews a token' => [static fn(self $t) => $t->renewsAnExpiringOrRejectedToken()];
-        yield 'a higher scope at most twice' => [static fn(self $t) => $t->asksForAHigherScopeAtMostTwice()];
+        yield 'renews before expiry and after invalid_token' => [static fn(self $t) => $t->renewsAnExpiringOrRejectedToken()];
+        yield 'starts a new login with the larger scope, at most twice' => [static fn(self $t) => $t->asksForAHigherScopeAtMostTwice()];
         yield 'a step-up for each operation' => [static fn(self $t) => $t->countsStepUpsForEachOperation()];
         yield 'abandoned logins count' => [static fn(self $t) => $t->countsAbandonedStepUps()];
         yield 'a refused login' => [static fn(self $t) => $t->saysThatTheLoginWasRefused()];
@@ -225,20 +138,51 @@ final class ClientTest extends McpTestCase
         yield 'a refused renewal' => [static fn(self $t) => $t->logsInAgainAfterARefusedRenewal()];
     }
 
-    public function testAppClientServerVectors(): void
+    /** @return iterable<string, array{list<string>, string, bool}> */
+    public static function appClientServerProvider(): iterable
     {
-        foreach (self::APP_CLIENT['cases'] as $case) {
-            $label = $case['name'];
-            $listed = $case['listed'];
-            self::assertSame($case['used'], $this->usesTheApplication($listed, $case['server']), $label);
-        }
-        foreach (self::APP_CLIENT['refused'] as $index => $entry) {
-            try {
-                new ZitadelMcpClient($this->auth(), appClientServers: [$entry]);
-                self::fail($index . ' was accepted.');
-            } catch (ZitadelConfigInvalidException $e) {
-                self::assertSame('appClientServers', $e->field, (string) $index);
-            }
+        yield 'the listed origin' => [['https://mcp.example.com'], 'https://mcp.example.com/mcp', true];
+        yield 'a trailing slash' => [['https://mcp.example.com/'], 'https://mcp.example.com/mcp', true];
+        yield 'the default port' => [['https://mcp.example.com:443'], 'https://mcp.example.com/mcp', true];
+        yield 'another letter case' => [['https://MCP.example.com'], 'https://mcp.example.com/mcp', true];
+        yield 'a local server' => [['http://localhost:3000'], 'http://localhost:3000/mcp', true];
+        yield 'an empty list' => [[], 'https://mcp.example.com/mcp', false];
+        yield 'another host' => [['https://mcp.example.com'], 'https://other.example.com/mcp', false];
+        yield 'a subdomain' => [['https://example.com'], 'https://mcp.example.com/mcp', false];
+        yield 'a longer host' => [['https://mcp.example.com'], 'https://mcp.example.com.other.test/mcp', false];
+        yield 'another port' => [['https://mcp.example.com'], 'https://mcp.example.com:8443/mcp', false];
+        yield 'another scheme' => [['https://localhost:3000'], 'http://localhost:3000/mcp', false];
+    }
+
+    /** @param list<string> $listed */
+    #[DataProvider('appClientServerProvider')]
+    public function testAppClientServerVectors(array $listed, string $server, bool $used): void
+    {
+        self::assertSame($used, $this->usesTheApplication($listed, $server));
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function refusedAppClientEntryProvider(): iterable
+    {
+        yield 'refuses the entry empty' => [''];
+        yield 'refuses the entry mcp.example.com' => ['mcp.example.com'];
+        yield 'refuses the entry http://mcp.example.com' => ['http://mcp.example.com'];
+        yield 'refuses the entry ftp://mcp.example.com' => ['ftp://mcp.example.com'];
+        yield 'refuses the entry https://mcp.example.com/mcp' => ['https://mcp.example.com/mcp'];
+        yield 'refuses the entry https://mcp.example.com?a=1' => ['https://mcp.example.com?a=1'];
+        yield 'refuses the entry https://mcp.example.com#a' => ['https://mcp.example.com#a'];
+        yield 'refuses the entry https://user@mcp.example.com' => ['https://user@mcp.example.com'];
+        yield 'refuses the entry https://*.example.com' => ['https://*.example.com'];
+    }
+
+    #[DataProvider('refusedAppClientEntryProvider')]
+    public function testRefusesTheAppClientEntry(string $entry): void
+    {
+        try {
+            new ZitadelMcpClient($this->auth(), appClientServers: [$entry]);
+            self::fail('The entry was accepted.');
+        } catch (ZitadelConfigInvalidException $e) {
+            self::assertSame('appClientServers', $e->field);
         }
     }
 

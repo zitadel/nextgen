@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Zitadel\Auth\Tests;
 
-use PHPUnit\Framework\Attributes\DataProvider;
 use Zitadel\Auth\Credential\ZitadelPublicCredential;
 use Zitadel\Auth\Dialect\ZitadelV4Dialect;
 use Zitadel\Auth\Grant\ZitadelTokenClient;
@@ -15,50 +14,58 @@ use Zitadel\Auth\ZitadelAuthOptions;
 
 final class PartsTest extends AuthTestCase
 {
-    /** @param \Closure(self): void $case */
-    #[DataProvider('defaults')]
-    public function testPartsHaveDefaultsAndADecoratorSeesThem(\Closure $case): void
+    public function testFillsEveryPartWithADefault(): void
     {
-        $case($this);
+        $auth = new ZitadelAuth($this->issuer->config(), $this->http(), $this->cache);
+
+        self::assertSame($this->cache, $auth->services->cache);
+        self::assertInstanceOf(ZitadelFileLocker::class, $auth->services->locker);
+        self::assertInstanceOf(ZitadelPublicCredential::class, $auth->credential);
+        self::assertInstanceOf(ZitadelV4Dialect::class, $auth->options->dialect);
     }
 
-    /** @return iterable<string, array{\Closure(self): void}> */
-    public static function defaults(): iterable
+    public function testUsesThePartThatAnOptionNames(): void
     {
-        yield 'the configuration' => [static function (self $t): void {
-            self::assertSame($t->issuer->issuer->value, (new ZitadelAuth($t->issuer->config(), $t->http(), $t->cache))->config->issuer->value);
-        }];
-        yield 'the cache' => [static function (self $t): void {
-            self::assertSame($t->cache, (new ZitadelAuth($t->issuer->config(), $t->http(), $t->cache))->cache());
-        }];
-        yield 'the clock' => [static function (self $t): void {
-            $options = new ZitadelAuthOptions(clock: $t->clock);
-            self::assertSame($t->clock, (new ZitadelAuth($t->issuer->config(), $t->http(), $t->cache, $options))->clock());
-        }];
-        yield 'no post of a caller\'s own form' => [static function (self $t): void {
-            self::assertNotContains('post', get_class_methods(ZitadelTokenClient::class));
-        }];
-        yield 'fills every part with a default' => [static function (self $t): void {
-            $auth = new ZitadelAuth($t->issuer->config(), $t->http(), $t->cache);
-            self::assertSame($t->cache, $auth->services->cache);
-            self::assertInstanceOf(ZitadelFileLocker::class, $auth->services->locker);
-            self::assertInstanceOf(ZitadelPublicCredential::class, $auth->credential);
-            self::assertInstanceOf(ZitadelV4Dialect::class, $auth->options->dialect);
-        }];
-        yield 'uses the part that an option names' => [static function (self $t): void {
-            $credential = new ZitadelPublicCredential(new ZitadelClientId('other'));
-            $auth = new ZitadelAuth($t->issuer->config(), $t->http(), $t->cache, new ZitadelAuthOptions(credential: $credential));
-            self::assertSame($credential, $auth->credential);
-        }];
-        yield 'no session source' => [static function (self $t): void {
-            self::assertNull(new ZitadelAuthOptions()->sessionSource);
-        }];
-        yield 'the standard algorithms' => [static function (self $t): void {
-            // An empty list means the standard algorithms.
-            self::assertSame([], new ZitadelAuthOptions()->algorithms);
-        }];
-        yield 'mfa' => [static function (self $t): void {
-            self::assertSame(['mfa'], new ZitadelAuthOptions()->mfaAcrValues);
-        }];
+        $credential = new ZitadelPublicCredential(new ZitadelClientId('other'));
+        $auth = new ZitadelAuth($this->issuer->config(), $this->http(), $this->cache, new ZitadelAuthOptions(credential: $credential));
+
+        self::assertSame($credential, $auth->credential);
+    }
+
+    public function testTheConfigurationIsTheOneGiven(): void
+    {
+        self::assertSame($this->issuer->issuer->value, (new ZitadelAuth($this->issuer->config(), $this->http(), $this->cache))->config->issuer->value);
+    }
+
+    public function testTheCacheIsTheOneGiven(): void
+    {
+        self::assertSame($this->cache, (new ZitadelAuth($this->issuer->config(), $this->http(), $this->cache))->cache());
+    }
+
+    public function testTheClockIsTheOneGiven(): void
+    {
+        $options = new ZitadelAuthOptions(clock: $this->clock);
+
+        self::assertSame($this->clock, (new ZitadelAuth($this->issuer->config(), $this->http(), $this->cache, $options))->clock());
+    }
+
+    public function testNoPostOfACallersOwnForm(): void
+    {
+        self::assertNotContains('post', get_class_methods(ZitadelTokenClient::class));
+    }
+
+    public function testNoSessionSourceByDefault(): void
+    {
+        self::assertNull(new ZitadelAuthOptions()->sessionSource);
+    }
+
+    public function testTheStandardAlgorithms(): void
+    {
+        self::assertSame([], new ZitadelAuthOptions()->algorithms);
+    }
+
+    public function testMfa(): void
+    {
+        self::assertSame(['mfa'], new ZitadelAuthOptions()->mfaAcrValues);
     }
 }

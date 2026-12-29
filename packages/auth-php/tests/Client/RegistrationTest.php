@@ -19,19 +19,22 @@ use Zitadel\Auth\Tests\McpTestCase;
 
 final class RegistrationTest extends McpTestCase
 {
-    #[DataProvider('clientDocumentCases')]
+    #[DataProvider('clientDocumentProvider')]
     public function testClientDocument(\Closure $case): void
     {
         $case($this);
     }
 
     /** @return iterable<string, array{\Closure(self): void}> */
-    public static function clientDocumentCases(): iterable
+    public static function clientDocumentProvider(): iterable
     {
         yield 'applies where the server reads documents' => [static fn(self $t) => $t->describesAPublicClientForServersThatReadDocuments()];
-        foreach (self::badIds() as $name => $row) {
-            yield 'refuses ' . self::named($name, $row) => [static fn(self $t) => $t->refusesABadAddress(...$row)];
-        }
+        yield 'refuses http://app.test/client.json' => [static fn(self $t) => $t->refusesABadAddress('http://app.test/client.json')];
+        yield 'refuses https://app.test' => [static fn(self $t) => $t->refusesABadAddress('https://app.test')];
+        yield 'refuses https://app.test/' => [static fn(self $t) => $t->refusesABadAddress('https://app.test/')];
+        yield 'refuses https://app.test/a/../b' => [static fn(self $t) => $t->refusesABadAddress('https://app.test/a/../b')];
+        yield 'refuses https://user@app.test/c' => [static fn(self $t) => $t->refusesABadAddress('https://user@app.test/c')];
+        yield 'refuses https://app.test/c#f' => [static fn(self $t) => $t->refusesABadAddress('https://app.test/c#f')];
         yield 'a negative cache time' => [static fn(self $t) => $t->refusesANegativeCacheTime()];
         yield 'lists the public key of a signer' => [static fn(self $t) => $t->publishesTheKeyOfItsSigner()];
         yield 'needs a redirect address' => [static fn(self $t) => $t->needsARedirectAddress()];
@@ -56,17 +59,6 @@ final class RegistrationTest extends McpTestCase
     private function refusesABadAddress(string $url): void
     {
         $this->throws(ZitadelConfigInvalidException::class, fn() => new ZitadelClientDocument($url, new ZitadelClientInfo('App', ['https://app.test/cb'])));
-    }
-
-    /** @return iterable<array{string}> */
-    public static function badIds(): iterable
-    {
-        yield ['http://app.test/client.json'];
-        yield ['https://app.test'];
-        yield ['https://app.test/'];
-        yield ['https://app.test/a/../b'];
-        yield ['https://user@app.test/c'];
-        yield ['https://app.test/c#f'];
     }
 
     private function refusesANegativeCacheTime(): void

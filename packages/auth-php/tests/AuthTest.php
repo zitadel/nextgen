@@ -73,39 +73,6 @@ final class AuthTest extends AuthTestCase
             $jar = [];
             self::assertSame(303, $t->signIn($t->auth(), $jar)->getStatusCode());
         }];
-        yield 'the page then shows the user' => [static function (self $t): void {
-            $auth = $t->auth();
-            $jar = [];
-            $t->signIn($auth, $jar);
-            self::assertSame('orders of ada', (string) $t->orders($auth, $jar)->getBody());
-        }];
-        yield 'logout goes to the login server' => [static function (self $t): void {
-            $auth = $t->auth();
-            $jar = [];
-            $t->signIn($auth, $jar);
-            $logout = $t->keep($jar, $auth->routes()->handle($t->visit($jar, '/auth/logout', 'POST')));
-            self::assertSame(303, $logout->getStatusCode());
-            self::assertSame('/logout', parse_url($logout->getHeaderLine('Location'), PHP_URL_PATH));
-        }];
-        yield 'logout revokes the tokens' => [static function (self $t): void {
-            $auth = $t->auth();
-            $jar = [];
-            $t->signIn($auth, $jar);
-            $t->keep($jar, $auth->routes()->handle($t->visit($jar, '/auth/logout', 'POST')));
-            self::assertContains('/revoke', array_map(static fn(RequestInterface $r): string => $r->getUri()->getPath(), $t->issuer->requests));
-        }];
-        yield 'the logout callback comes back and ends the session' => [static function (self $t): void {
-            $auth = $t->auth();
-            $jar = [];
-            $t->signIn($auth, $jar);
-            $logout = $t->keep($jar, $auth->routes()->handle($t->visit($jar, '/auth/logout', 'POST')));
-            parse_str((string) parse_url($logout->getHeaderLine('Location'), PHP_URL_QUERY), $end);
-            $back = $t->keep($jar, $auth->routes()->handle(
-                $t->visit($jar, '/auth/logout/callback')->withQueryParams(['state' => $end['state'] ?? null]),
-            ));
-            self::assertSame(303, $back->getStatusCode());
-            self::assertSame(302, $t->orders($auth, $jar)->getStatusCode());
-        }];
         yield 'a logout receiver of the application' => [static function (self $t): void {
             $receiver = new class implements ZitadelLogoutReceiverInterface {
                 public function receive(ServerRequestInterface $request): ResponseInterface
@@ -116,6 +83,56 @@ final class AuthTest extends AuthTestCase
             $own = $t->auth(new ZitadelAuthOptions(clock: $t->clock, logoutReceivers: ['own' => $receiver]))->routes();
             self::assertSame(202, $own->handle($t->request(method: 'POST', path: '/auth/own'))->getStatusCode());
         }];
+    }
+
+    public function testLogsInToReachTheProtectedPage(): void
+    {
+        $auth = $this->auth();
+        $jar = [];
+        $this->signIn($auth, $jar);
+
+        self::assertSame('orders of ada', (string) $this->orders($auth, $jar)->getBody());
+    }
+
+    public function testLogsOutAtTheServerAndRevokesTheTokens(): void
+    {
+        $auth = $this->auth();
+        $jar = [];
+        $this->signIn($auth, $jar);
+
+        $logout = $this->keep($jar, $auth->routes()->handle($this->visit($jar, '/auth/logout', 'POST')));
+
+        self::assertSame(303, $logout->getStatusCode());
+        self::assertSame('/logout', parse_url($logout->getHeaderLine('Location'), PHP_URL_PATH));
+        self::assertContains('/revoke', array_map(static fn(RequestInterface $r): string => $r->getUri()->getPath(), $this->issuer->requests));
+    }
+
+    public function testReturnsFromTheLogoutToTheNamedPageLoggedOut(): void
+    {
+        $auth = $this->auth();
+        $jar = [];
+        $this->signIn($auth, $jar);
+        $logout = $this->keep($jar, $auth->routes()->handle($this->visit($jar, '/auth/logout?return_to=%2Fbye', 'POST')));
+        parse_str((string) parse_url($logout->getHeaderLine('Location'), PHP_URL_QUERY), $end);
+
+        $back = $this->keep($jar, $auth->routes()->handle(
+            $this->visit($jar, '/auth/logout/callback')->withQueryParams(['state' => $end['state'] ?? null]),
+        ));
+
+        self::assertSame(303, $back->getStatusCode());
+        self::assertSame('/bye', $back->getHeaderLine('Location'));
+        self::assertSame(302, $this->orders($auth, $jar)->getStatusCode());
+    }
+
+    public function testServesTheReservedPathAndHasNoLoginRoute(): void
+    {
+        $routes = $this->hosted();
+
+        self::assertSame(200, $routes->handle($this->request(path: '/__nextgen/api/v1/x'))->getStatusCode());
+        self::assertSame(404, $routes->handle($this->request(path: '/auth/login'))->getStatusCode());
+        $asked = array_last($this->issuer->requests);
+        self::assertInstanceOf(RequestInterface::class, $asked);
+        self::assertSame('/api/v1/x', $asked->getUri()->getPath());
     }
 
     /** @param array<string, string> $jar */
@@ -161,11 +178,17 @@ final class AuthTest extends AuthTestCase
         ));
     }
 
-    #[TestWith(['Sec-Fetch-Site', 'cross-site', 403], 'cross-site fetch')]
-    #[TestWith(['Sec-Fetch-Site', 'same-site', 403], 'same-site fetch')]
-    #[TestWith(['Origin', 'https://evil.example.com', 403], 'another origin')]
-    #[TestWith(['Sec-Fetch-Site', 'same-origin', 303], 'same-origin fetch')]
-    #[TestWith(['Origin', 'https://app.example.com', 303], 'own origin')]
+    /** @return iterable<string, array{string, string, int}> */
+    public static function crossSiteLogoutProvider(): iterable
+    {
+        yield 'answers a cross-site logout with 403' => ['Sec-Fetch-Site', 'cross-site', 403];
+        yield 'answers a same-site logout with 403' => ['Sec-Fetch-Site', 'same-site', 403];
+        yield 'refuses a form of another site' => ['Origin', 'https://evil.example.com', 403];
+        yield 'lets a same-origin logout through' => ['Sec-Fetch-Site', 'same-origin', 303];
+        yield 'lets an own-origin logout through' => ['Origin', 'https://app.example.com', 303];
+    }
+
+    #[DataProvider('crossSiteLogoutProvider')]
     public function testCrossSiteLogoutIsRefused(string $header, string $value, int $status): void
     {
         $logout = $this->request(method: 'POST', path: '/auth/logout')->withHeader($header, $value);
@@ -196,11 +219,6 @@ final class AuthTest extends AuthTestCase
             $principal = $t->principal($auth = $t->auth());
             self::assertTrue($auth->can($principal, new \Zitadel\Auth\Identifier\ZitadelScope('a')));
         }];
-        yield 'an action without a decider' => [static function (self $t): void {
-            $principal = $t->principal($auth = $t->auth());
-            $t->expectException(ZitadelConfigInvalidException::class);
-            $auth->can($principal, new ZitadelAction('x'));
-        }];
         yield 'objects without a decider' => [static function (self $t): void {
             $principal = $t->principal($auth = $t->auth());
             $t->expectException(ZitadelConfigInvalidException::class);
@@ -210,9 +228,26 @@ final class AuthTest extends AuthTestCase
             $principal = $t->principal($auth = $t->auth());
             self::assertSame([], $auth->decideAll($principal, new ZitadelAction('view'), []));
         }];
-        yield 'a step-up guard' => [static function (self $t): void {
-            self::assertInstanceOf(\Zitadel\Auth\Internal\AfterLogin::class, $t->auth()->guards->stepUp(new ZitadelAssurance(mfa: true)));
-        }];
+    }
+
+    public function testVerifiesATokenOfTheAPI(): void
+    {
+        $principal = $this->principal($this->auth());
+
+        self::assertSame('ada', $principal->claims()->string('sub'));
+    }
+
+    public function testRefusesAnActionThatNoDeciderAnswers(): void
+    {
+        $principal = $this->principal($auth = $this->auth());
+        $this->expectException(ZitadelConfigInvalidException::class);
+
+        $auth->can($principal, new ZitadelAction('x'));
+    }
+
+    public function testBuildsAStepUpGuard(): void
+    {
+        self::assertInstanceOf(\Zitadel\Auth\Internal\AfterLogin::class, $this->auth()->guards->stepUp(new ZitadelAssurance(mfa: true)));
     }
 
     /** @param \Closure(self): void $case */
@@ -225,53 +260,12 @@ final class AuthTest extends AuthTestCase
     /** @return iterable<string, array{\Closure(self): void}> */
     public static function configurations(): iterable
     {
-        yield 'an empty issuer' => [static function (self $t): void {
-            $t->refuses('issuer', static fn(): ZitadelAuth => new ZitadelAuth(new ZitadelAuthConfig('', new ZitadelClientId('app')), $t->http(), $t->cache));
-        }];
-        yield 'a public credential for web login' => [static function (self $t): void {
-            $t->refuses('clientSecret', static fn(): ZitadelAuth => $t->auth(new ZitadelAuthOptions(credential: new ZitadelPublicCredential(new ZitadelClientId('app')))));
-        }];
-        yield 'a plain redirect address' => [static function (self $t): void {
-            $t->refuses('redirectUrl', static fn(): ZitadelAuth => new ZitadelAuth(
-                new ZitadelAuthConfig($t->issuer->issuer, new ZitadelClientId('app'), redirectUrl: 'http://app.example.com/cb', secrets: [new ZitadelSecret(str_repeat('k', 32))], lifetime: $t->config()->lifetime),
-                $t->http(),
-                $t->cache,
-            ));
-        }];
-        yield 'building makes no network call' => [static function (self $t): void {
-            $t->api();
-            self::assertSame([], $t->issuer->requests);
-        }];
-        yield 'an API asks for a token by default' => [static function (self $t): void {
-            $answer = $t->api()->defaultGuard()->decide($t->request());
-            self::assertInstanceOf(ZitadelRefuse::class, $answer);
-            self::assertSame([401, ZitadelErrorCode::LoginRequired], [$answer->status, $answer->errorCode]);
-        }];
         yield 'an API has role guards' => [static function (self $t): void {
             self::assertNotNull($t->api()->guards->role(new ZitadelRole('a')));
-        }];
-        yield 'an API protects a resource without web settings' => [static function (self $t): void {
-            self::assertInstanceOf(ZitadelProtectedResource::class, $t->api()->resource(new ZitadelResourceUrl('https://a.example')));
-        }];
-        yield 'logout needs web login' => [static function (self $t): void {
-            $t->refuses('redirectUrl', static fn(): ZitadelLogout => $t->api()->logout);
-        }];
-        yield 'sessions need web login' => [static function (self $t): void {
-            $t->expectException(ZitadelConfigInvalidException::class);
-            $t->api()->sessions;
-        }];
-        yield 'session middleware need web login' => [static function (self $t): void {
-            $t->expectException(ZitadelConfigInvalidException::class);
-            $build = $t->api()->sessionMiddleware(...);
-            $build();
         }];
         yield 'login guard need web login' => [static function (self $t): void {
             $t->expectException(ZitadelConfigInvalidException::class);
             $t->api()->guards->login();
-        }];
-        yield 'login start need web login' => [static function (self $t): void {
-            $t->expectException(ZitadelConfigInvalidException::class);
-            $t->api()->login->start();
         }];
         yield 'web login guards by login' => [static function (self $t): void {
             self::assertInstanceOf(ZitadelLoginGuard::class, $t->auth()->defaultGuard());
@@ -280,17 +274,73 @@ final class AuthTest extends AuthTestCase
             $guard = new ZitadelActorGuard();
             self::assertSame($guard, $t->auth(new ZitadelAuthOptions(defaultGuard: $guard))->defaultGuard());
         }];
-        yield 'a hosted session has no login route' => [static function (self $t): void {
-            self::assertSame(404, $t->hosted()->handle($t->request(path: '/auth/login'))->getStatusCode());
-        }];
-        yield 'a hosted session mounts the proxy' => [static function (self $t): void {
-            $t->hosted()->handle($t->request(path: '/__nextgen/api/v1/x'));
-            $asked = array_last($t->issuer->requests);
-            self::assertInstanceOf(RequestInterface::class, $asked);
-            $uri = $asked->getUri();
-            self::assertInstanceOf(UriInterface::class, $uri);
-            self::assertSame('/api/v1/x', $uri->getPath());
-        }];
+    }
+
+    public function testRefusesAMissingIssuer(): void
+    {
+        $this->refuses('issuer', static fn(): ZitadelAuth => new ZitadelAuth(new ZitadelAuthConfig('', new ZitadelClientId('app')), $this->http(), $this->cache));
+    }
+
+    public function testRefusesASecretAndACredentialTogether(): void
+    {
+        $this->refuses('clientSecret', fn(): ZitadelAuth => $this->auth(new ZitadelAuthOptions(credential: new ZitadelPublicCredential(new ZitadelClientId('app')))));
+    }
+
+    public function testRefusesAPlainHttpRedirectAddress(): void
+    {
+        $this->refuses('redirectUrl', fn(): ZitadelAuth => new ZitadelAuth(
+            new ZitadelAuthConfig($this->issuer->issuer, new ZitadelClientId('app'), redirectUrl: 'http://app.example.com/cb', secrets: [new ZitadelSecret(str_repeat('k', 32))], lifetime: $this->config()->lifetime),
+            $this->http(),
+            $this->cache,
+        ));
+    }
+
+    public function testGivesItsCacheAndClockNotItsTransport(): void
+    {
+        $auth = $this->auth();
+
+        self::assertSame($auth->services->cache, $auth->cache());
+        self::assertSame($auth->services->clock, $auth->clock());
+        self::assertFalse(property_exists($auth, 'http'));
+    }
+
+    public function testMakesNoCallWhenItIsBuilt(): void
+    {
+        $this->api();
+
+        self::assertSame([], $this->issuer->requests);
+    }
+
+    public function testReadsMetadataAndKeysWhenAsked(): void
+    {
+        $this->api()->ready();
+
+        self::assertSame(['/.well-known/openid-configuration', '/keys'], array_map(static fn(RequestInterface $r): string => $r->getUri()->getPath(), $this->issuer->requests));
+    }
+
+    public function testWorksAsAnApiWithoutWebSettings(): void
+    {
+        $api = $this->api();
+
+        $this->refuses('redirectUrl', static fn(): ZitadelLogout => $api->logout);
+        $this->refuses('redirectUrl', static fn(): mixed => $api->login->start());
+        self::assertInstanceOf(ZitadelProtectedResource::class, $api->resource(new ZitadelResourceUrl('https://a.example')));
+    }
+
+    public function testHasNoSessionsWithoutWebSettings(): void
+    {
+        $api = $this->api();
+
+        $this->refuses('redirectUrl', static fn(): mixed => $api->sessions);
+        $this->refuses('redirectUrl', static fn(): mixed => $api->sessionMiddleware());
+    }
+
+    public function testHasADefaultGuardWithoutWebSettings(): void
+    {
+        $answer = $this->api()->defaultGuard()->decide($this->request());
+
+        self::assertInstanceOf(ZitadelRefuse::class, $answer);
+        self::assertSame([401, ZitadelErrorCode::LoginRequired], [$answer->status, $answer->errorCode]);
     }
 
     /** @param array<string, string> $jar */
@@ -319,7 +369,7 @@ final class AuthTest extends AuthTestCase
         return $response;
     }
 
-    public function testCanAnswersABoolean(): void
+    public function testAnswersTrueOrFalseAndDecideGivesTheWholeAnswer(): void
     {
         $auth = $this->auth();
         $principal = $this->principal($auth);
@@ -329,7 +379,7 @@ final class AuthTest extends AuthTestCase
         self::assertFalse($auth->decide($principal, new ZitadelRole('other'))->allowed);
     }
 
-    public function testCanAllIsTrueOnlyWhenEveryObjectIsAllowed(): void
+    public function testAnswersFalseForOneRefusedObjectAndDecideAllKeepsTheOrder(): void
     {
         $decider = new class implements ZitadelDeciderInterface {
             public function decide(array $questions): array
@@ -383,7 +433,7 @@ final class AuthTest extends AuthTestCase
         return $this->auth(new ZitadelAuthOptions(sessionSource: $source, clock: $this->clock))->routes();
     }
 
-    public function testHostedModeFromTheEnvironment(): void
+    public function testIsReadyWithoutACall(): void
     {
         $config = ZitadelAuthConfig::fromEnv(['ZITADEL_URL' => self::SERVER, 'ZITADEL_PROJECT_ID' => 'abc', 'ZITADEL_PROJECT_SECRET' => 's']);
         $auth = $this->hostedAuth($config);
@@ -393,17 +443,27 @@ final class AuthTest extends AuthTestCase
         self::assertSame([], $this->server()->requests);
     }
 
-    public function testHostedModeHasNoOidcRoutes(): void
+    /** @return iterable<string, array{string}> */
+    public static function hostedOidcPathsProvider(): iterable
     {
-        $routes = $this->hostedAuth()->routes();
-
-        foreach (['/auth/login', '/auth/callback', '/auth/logout/callback', '/auth/backchannel-logout'] as $path) {
-            self::assertSame(404, $routes->handle($this->browse('GET', $path))->getStatusCode(), $path);
-        }
-        self::assertSame(200, $routes->handle($this->browse('GET', '/.well-known/oauth-authorization-server/__nextgen/oauth/abc'))->getStatusCode());
+        yield 'serves no /auth/login' => ['/auth/login'];
+        yield 'serves no /auth/callback' => ['/auth/callback'];
+        yield 'serves no /auth/logout/callback' => ['/auth/logout/callback'];
+        yield 'serves no /auth/backchannel-logout' => ['/auth/backchannel-logout'];
     }
 
-    public function testAHostedLogoutEndsTheSessionThroughTheRoute(): void
+    #[DataProvider('hostedOidcPathsProvider')]
+    public function testServesNoOidcPath(string $path): void
+    {
+        self::assertSame(404, $this->hostedAuth()->routes()->handle($this->browse('GET', $path))->getStatusCode());
+    }
+
+    public function testServesTheOAuthMetadataOfTheHostedApp(): void
+    {
+        self::assertSame(200, $this->hostedAuth()->routes()->handle($this->browse('GET', '/.well-known/oauth-authorization-server/__nextgen/oauth/abc'))->getStatusCode());
+    }
+
+    public function testEndsItAtZitadel(): void
     {
         $response = $this->hostedAuth()->routes()->handle(
             $this->browse('POST', '/auth/logout?return_to=/bye', [self::OWN => 'live'], ['Sec-Fetch-Site' => 'same-origin']),
@@ -415,7 +475,7 @@ final class AuthTest extends AuthTestCase
         self::assertSame('DELETE', $this->sent()->getMethod());
     }
 
-    public function testAHostedStepUpRefuses(): void
+    public function testAnswers401WithoutARedirect(): void
     {
         $auth = $this->hostedAuth();
         $guard = $auth->guards->all($auth->guards->login(), $auth->guards->stepUp(new ZitadelAssurance(mfa: true)));
@@ -425,7 +485,7 @@ final class AuthTest extends AuthTestCase
         self::assertSame(401, $result->status);
     }
 
-    public function testAHostedTeamSwitchGoesToTheLoginPage(): void
+    public function testNamesTheTeam(): void
     {
         $auth = $this->hostedAuth();
         [$session] = $auth->sessions->fresh($this->browse('GET', '/', [self::OWN => 'live']));
@@ -439,7 +499,7 @@ final class AuthTest extends AuthTestCase
         }
     }
 
-    public function testMeNeedsTheSessionOfTheRequest(): void
+    public function testHasNoReadsWithoutOne(): void
     {
         $auth = $this->hostedAuth();
         $request = $this->browse('GET', '/', [self::OWN => 'live']);

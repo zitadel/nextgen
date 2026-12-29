@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Zitadel\Auth\Tests\Authzen;
 
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\Attributes\TestWith;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use Zitadel\Auth\Authzen\ZitadelAuthZenDecider;
@@ -41,221 +40,236 @@ final class AuthzenTest extends AuthTestCase
         $this->issuer->answer('/token', ['access_token' => 'svc', 'token_type' => 'Bearer']);
     }
 
-    /** @param \Closure(self): void $case */
-    #[DataProvider('evaluations')]
-    public function testEvaluate(\Closure $case): void
+    public function testAsksOneQuestionAndReadsTheDecision(): void
     {
-        $case($this);
+        $this->issuer->answer(self::ONE, ['decision' => true]);
+        $decider = new ZitadelAuthZenDecider($this->auth(), self::PDP, idEncoding: ZitadelIdEncoding::OpenFga);
+
+        self::assertSame([true], array_column($decider->evaluate([$this->question('a:b c')]), 'allowed'));
+        self::assertSame(self::ONE, array_last($this->issuer->requests)?->getUri()->getPath());
     }
 
-    /** @return iterable<string, array{\Closure(self): void}> */
-    public static function evaluations(): iterable
+    public function testAsksSeveralQuestionsInOneCall(): void
     {
-        yield 'one question' => [static function (self $t): void {
-            $t->issuer->answer(self::ONE, ['decision' => true]);
-            $decider = new ZitadelAuthZenDecider($t->auth(), self::PDP, idEncoding: ZitadelIdEncoding::OpenFga);
-            self::assertTrue($decider->evaluate([$t->question('a:b c')])[0]->allowed);
-        }];
-        yield 'the service token is sent' => [static function (self $t): void {
-            $t->issuer->answer(self::ONE, ['decision' => true]);
-            $decider = new ZitadelAuthZenDecider($t->auth(), self::PDP, idEncoding: ZitadelIdEncoding::OpenFga);
-            $decider->evaluate([$t->question('a')]);
-            self::assertSame('Bearer svc', array_last($t->issuer->requests)?->getHeaderLine('Authorization'));
-        }];
-        yield 'the id is encoded' => [static function (self $t): void {
-            $t->issuer->answer(self::ONE, ['decision' => true]);
-            $decider = new ZitadelAuthZenDecider($t->auth(), self::PDP, idEncoding: ZitadelIdEncoding::OpenFga);
-            $decider->evaluate([$t->question('a:b c')]);
-            self::assertStringContainsString('"id":"a%3Ab%20c"', (string) array_last($t->issuer->requests)?->getBody());
-        }];
-        yield 'two questions' => [static function (self $t): void {
-            $t->issuer->answer(self::ALL, ['evaluations' => [['decision' => true], ['decision' => false]]]);
-            $decider = new ZitadelAuthZenDecider($t->auth(), self::PDP);
-            self::assertSame([true, false], array_column($decider->evaluate([$t->question('a'), $t->question('b')]), 'allowed'));
-        }];
-        yield 'two questions go to the batch address' => [static function (self $t): void {
-            $t->issuer->answer(self::ALL, ['evaluations' => [['decision' => true], ['decision' => false]]]);
-            $decider = new ZitadelAuthZenDecider($t->auth(), self::PDP);
-            $decider->evaluate([$t->question('a'), $t->question('b')]);
-            self::assertSame(self::ALL, array_last($t->issuer->requests)?->getUri()->getPath());
-        }];
-        yield 'a short list that ends with a refusal is complete' => [static function (self $t): void {
-            $t->issuer->answer(self::ALL, ['evaluations' => [['decision' => true], ['decision' => false]]]);
-            $decider = new ZitadelAuthZenDecider($t->auth(), self::PDP);
-            $three = $decider->evaluate([$t->question('1'), $t->question('2'), $t->question('3')]);
-            self::assertSame([true, false, false], array_column($three, 'allowed'));
-        }];
-        yield 'it stops at the first refusal' => [static function (self $t): void {
-            $t->issuer->answer(self::ALL, ['evaluations' => [['decision' => true], ['decision' => false]]]);
-            $decider = new ZitadelAuthZenDecider($t->auth(), self::PDP);
-            $decider->evaluate([$t->question('a'), $t->question('b')]);
-            self::assertStringContainsString('"deny_on_first_deny"', (string) array_last($t->issuer->requests)?->getBody());
-        }];
-        yield 'without the batch address each is answered' => [static function (self $t): void {
-            $t->issuer->answer(self::ONE, ['decision' => true]);
-            $t->issuer->answer(self::ALL, [], 404);
-            $decider = new ZitadelAuthZenDecider($t->auth(), self::PDP);
-            self::assertSame([true, true], array_column($decider->evaluate([$t->question('a'), $t->question('b')]), 'allowed'));
-        }];
-        yield 'without the batch address one is asked at a time' => [static function (self $t): void {
-            $t->issuer->answer(self::ONE, ['decision' => true]);
-            $t->issuer->answer(self::ALL, [], 404);
-            $decider = new ZitadelAuthZenDecider($t->auth(), self::PDP);
-            $decider->evaluate([$t->question('a'), $t->question('b')]);
-            self::assertCount(3, array_filter($t->issuer->requests, static fn($r): bool => str_starts_with($r->getUri()->getPath(), '/access/')));
-        }];
+        $this->issuer->answer(self::ALL, ['evaluations' => [['decision' => true], ['decision' => false]]]);
+        $decider = new ZitadelAuthZenDecider($this->auth(), self::PDP);
+
+        self::assertSame([true, false], array_column($decider->evaluate([$this->question('a'), $this->question('b')]), 'allowed'));
+        self::assertSame(self::ALL, array_last($this->issuer->requests)?->getUri()->getPath());
     }
 
-    /** @param \Closure(self): void $case */
-    #[DataProvider('closed')]
-    public function testEvaluateFailsClosed(\Closure $case): void
+    public function testSendsTheServiceToken(): void
     {
-        $case($this);
+        $this->issuer->answer(self::ONE, ['decision' => true]);
+        $decider = new ZitadelAuthZenDecider($this->auth(), self::PDP, idEncoding: ZitadelIdEncoding::OpenFga);
+
+        $decider->evaluate([$this->question('a')]);
+
+        self::assertSame('Bearer svc', array_last($this->issuer->requests)?->getHeaderLine('Authorization'));
     }
 
-    /** @return iterable<string, array{\Closure(self): void}> */
-    public static function closed(): iterable
+    public function testEncodesIdsForOpenFga(): void
     {
-        yield 'an error status' => [static function (self $t): void {
-            $t->issuer->answer(self::ONE, ['decision' => true], 500);
-            $t->assertNoAnswer(new ZitadelAuthZenDecider($t->auth(), self::PDP), [$t->question('a')], 'an error status');
-        }];
-        yield 'a redirect' => [static function (self $t): void {
-            $t->issuer->answer(self::ONE, ['decision' => true], 302);
-            $t->assertNoAnswer(new ZitadelAuthZenDecider($t->auth(), self::PDP), [$t->question('a')], 'a redirect');
-        }];
-        yield 'no decision' => [static function (self $t): void {
-            $t->issuer->answer(self::ONE, [], 200);
-            $t->assertNoAnswer(new ZitadelAuthZenDecider($t->auth(), self::PDP), [$t->question('a')], 'no decision');
-        }];
-        yield 'a text as decision' => [static function (self $t): void {
-            $t->issuer->answer(self::ONE, ['decision' => 'true'], 200);
-            $t->assertNoAnswer(new ZitadelAuthZenDecider($t->auth(), self::PDP), [$t->question('a')], 'a text as decision');
-        }];
-        yield 'an empty list of answers' => [static function (self $t): void {
-            $t->issuer->answer(self::ALL, ['evaluations' => []]);
-            $t->expectException(ZitadelServerRefusedException::class);
-            new ZitadelAuthZenDecider($t->auth(), self::PDP)->evaluate([$t->question('a'), $t->question('b')]);
-        }];
-        yield 'a longer answer that ends with a no' => [static function (self $t): void {
-            $t->issuer->answer(self::ALL, ['evaluations' => [['decision' => true], ['decision' => true], ['decision' => false]]]);
-            $t->expectException(ZitadelServerRefusedException::class);
-            new ZitadelAuthZenDecider($t->auth(), self::PDP)->evaluate([$t->question('a'), $t->question('b')]);
-        }];
-        yield 'a longer answer that is all yes' => [static function (self $t): void {
-            $t->issuer->answer(self::ALL, ['evaluations' => [['decision' => true], ['decision' => true], ['decision' => true]]]);
-            $t->expectException(ZitadelServerRefusedException::class);
-            new ZitadelAuthZenDecider($t->auth(), self::PDP)->evaluate([$t->question('a'), $t->question('b')]);
-        }];
-        yield 'status 201' => [static function (self $t): void {
-            $t->issuer->answer(self::ONE, ['decision' => true], 201);
-            $t->assertNoAnswer(new ZitadelAuthZenDecider($t->auth(), self::PDP), [$t->question('a')], 'status 201');
-        }];
-        yield 'too many questions' => [static function (self $t): void {
-            $t->expectException(ZitadelConfigInvalidException::class);
-            new ZitadelAuthZenDecider($t->auth(), self::PDP, maxEvaluations: 1)->evaluate([$t->question('a'), $t->question('b')]);
-        }];
-        yield 'a plain address' => [static function (self $t): void {
-            $t->expectException(ZitadelConfigInvalidException::class);
-            new ZitadelAuthZenDecider($t->auth(), 'http://pdp.example.com');
-        }];
+        $this->issuer->answer(self::ONE, ['decision' => true]);
+        $decider = new ZitadelAuthZenDecider($this->auth(), self::PDP, idEncoding: ZitadelIdEncoding::OpenFga);
+
+        $decider->evaluate([$this->question('a:b c')]);
+
+        self::assertStringContainsString('"id":"a%3Ab%20c"', (string) array_last($this->issuer->requests)?->getBody());
     }
 
-    /** @param \Closure(self): void $case */
-    #[DataProvider('decisions')]
-    public function testDecideAsksForEveryAnswerAndFindsTheDecisionPoint(\Closure $case): void
+    public function testAsksOneByOneWhereTheServerHasNoPluralAddress(): void
     {
-        $case($this);
+        $this->issuer->answer(self::ONE, ['decision' => true]);
+        $this->issuer->answer(self::ALL, [], 404);
+        $decider = new ZitadelAuthZenDecider($this->auth(), self::PDP);
+
+        self::assertSame([true, true], array_column($decider->evaluate([$this->question('a'), $this->question('b')]), 'allowed'));
+        self::assertCount(3, array_filter($this->issuer->requests, static fn($r): bool => str_starts_with($r->getUri()->getPath(), '/access/')));
     }
 
-    /** @return iterable<string, array{\Closure(self): void}> */
-    public static function decisions(): iterable
+    public function testReadsAYesAndThenANoAsARefusalOfTheRest(): void
     {
-        yield 'every answer' => [static function (self $t): void {
-            $t->issuer->answer(self::ALL, ['evaluations' => [['decision' => true], ['decision' => false]]]);
-            $decider = new ZitadelAuthZenDecider($t->auth(), self::PDP);
-            $question = $t->asked();
-            self::assertSame([true, false], array_column($decider->decide([$question, $question]), 'allowed'));
-        }];
-        yield 'it asks to execute all' => [static function (self $t): void {
-            $t->issuer->answer(self::ALL, ['evaluations' => [['decision' => true], ['decision' => false]]]);
-            $decider = new ZitadelAuthZenDecider($t->auth(), self::PDP);
-            $question = $t->asked();
-            $decider->decide([$question, $question]);
-            self::assertStringContainsString('"execute_all"', (string) array_last($t->issuer->requests)?->getBody());
-        }];
-        yield 'a short answer is refused' => [static function (self $t): void {
-            $t->issuer->answer(self::ALL, ['evaluations' => [['decision' => false]]]);
-            $question = $t->asked();
-            $t->expectException(ZitadelServerRefusedException::class);
-            new ZitadelAuthZenDecider($t->auth(), self::PDP)->decide([$question, $question]);
-        }];
-        yield 'a refusal ends an evaluation' => [static function (self $t): void {
-            $t->issuer->answer(self::ALL, ['evaluations' => [['decision' => false]]]);
-            $two = (new ZitadelAuthZenDecider($t->auth(), self::PDP))->evaluate([$t->question('a'), $t->question('b')]);
-            self::assertSame([false, false], array_column($two, 'allowed'));
-        }];
-        yield 'an evaluation stops at the first refusal' => [static function (self $t): void {
-            $t->issuer->answer(self::ALL, ['evaluations' => [['decision' => false]]]);
-            (new ZitadelAuthZenDecider($t->auth(), self::PDP))->evaluate([$t->question('a'), $t->question('b')]);
-            self::assertStringContainsString('"deny_on_first_deny"', (string) array_last($t->issuer->requests)?->getBody());
-        }];
-        yield 'no configuration of a decision point' => [static function (self $t): void {
-            // The fake issuer serves no configuration of a decision point.
-            $t->expectException(ZitadelAuthException::class);
-            new ZitadelAuthZenDecider($t->auth())->evaluate([$t->question('a')]);
-        }];
+        $this->issuer->answer(self::ALL, ['evaluations' => [['decision' => true], ['decision' => false]]]);
+        $decider = new ZitadelAuthZenDecider($this->auth(), self::PDP);
+
+        $three = $decider->evaluate([$this->question('1'), $this->question('2'), $this->question('3')]);
+
+        self::assertSame([true, false, false], array_column($three, 'allowed'));
     }
 
-    /** @param \Closure(self): void $case */
-    #[DataProvider('discoveries')]
-    public function testDiscoveryOfTheDecisionPoint(\Closure $case): void
+    public function testFailsOnAnythingButABooleanDecision(): void
     {
-        $case($this);
+        $this->issuer->answer(self::ALL, ['evaluations' => [['decision' => 'true'], ['decision' => true]]]);
+        $this->assertNoAnswer(new ZitadelAuthZenDecider($this->auth(), self::PDP), [$this->question('a'), $this->question('b')], 'a text');
     }
 
-    /** @return iterable<string, array{\Closure(self): void}> */
-    public static function discoveries(): iterable
+    /** @return iterable<string, array{array<string, mixed>|null, int}> */
+    public static function failClosedProvider(): iterable
     {
-        yield 'an issuer at the root' => [static function (self $t): void {
-            // The well-known part goes between the host and the path of the issuer (AuthZEN 1.0, 9.2).
-            $t->discoverable('', self::PDP . '');
-            $t->issuer->answer(self::ONE, ['decision' => true]);
-            self::assertTrue(new ZitadelAuthZenDecider($t->auth())->evaluate([$t->question('1')])[0]->allowed);
-        }];
-        yield 'an issuer with a path' => [static function (self $t): void {
-            // The well-known part goes between the host and the path of the issuer (AuthZEN 1.0, 9.2).
-            $t->discoverable('/tenant1', self::PDP . '/tenant1');
-            $t->issuer->answer(self::ONE, ['decision' => true]);
-            self::assertTrue(new ZitadelAuthZenDecider($t->auth())->evaluate([$t->question('1')])[0]->allowed);
-        }];
-        yield 'a trailing slash' => [static function (self $t): void {
-            // The well-known part goes between the host and the path of the issuer (AuthZEN 1.0, 9.2).
-            $t->discoverable('/tenant1/', self::PDP . '/tenant1/');
-            $t->issuer->answer(self::ONE, ['decision' => true]);
-            self::assertTrue(new ZitadelAuthZenDecider($t->auth())->evaluate([$t->question('1')])[0]->allowed);
-        }];
-        yield 'a plain address' => [static function (self $t): void {
-            $t->expectException(ZitadelConfigInvalidException::class);
-            new ZitadelAuthZenDecider($t->auth(), 'http://localhost:x@evil.example.com');
-        }];
-        yield 'a decision point of another host' => [static function (self $t): void {
-            $t->discoverable('', 'https://other.example.com');
-            $t->expectException(ZitadelConfigInvalidException::class);
-            new ZitadelAuthZenDecider($t->auth())->evaluate([$t->question('1')]);
-        }];
-        yield 'a decision point over http' => [static function (self $t): void {
-            $t->discoverable('', self::PDP, 'http://issuer.example.com' . self::ONE);
-            $t->expectException(ZitadelConfigInvalidException::class);
-            new ZitadelAuthZenDecider($t->auth())->evaluate([$t->question('1')]);
-        }];
-        yield 'a user name in the address' => [static function (self $t): void {
-            $t->expectException(ZitadelConfigInvalidException::class);
-            new ZitadelAuthZenDecider($t->auth(), 'https://a@pdp.example');
-        }];
+        yield 'fails closed for status 500' => [['decision' => true], 500];
+        yield 'fails closed for a redirect' => [['decision' => true], 302];
+        yield 'fails closed for status 201' => [['decision' => true], 201];
+        yield 'fails closed for no decision' => [[], 200];
+        yield 'fails closed for a text as the decision' => [['decision' => 'true'], 200];
     }
 
-    #[DataProvider('tooLong')]
+    /** @param array<string, mixed> $body */
+    #[DataProvider('failClosedProvider')]
+    public function testFailsClosedForTheAnswer(array $body, int $status): void
+    {
+        $this->issuer->answer(self::ONE, $body, $status);
+
+        $this->assertNoAnswer(new ZitadelAuthZenDecider($this->auth(), self::PDP), [$this->question('a')], 'the answer');
+    }
+
+    /** @return iterable<string, array{list<bool>}> */
+    public static function longerAnswerProvider(): iterable
+    {
+        yield 'refuses the longer answer [true,true,false]' => [[true, true, false]];
+        yield 'refuses the longer answer [true,true,true]' => [[true, true, true]];
+    }
+
+    /** @param list<bool> $decisions */
+    #[DataProvider('longerAnswerProvider')]
+    public function testRefusesTheLongerAnswer(array $decisions): void
+    {
+        $this->issuer->answer(self::ALL, ['evaluations' => array_map(static fn(bool $decision): array => ['decision' => $decision], $decisions)]);
+        $this->expectException(ZitadelServerRefusedException::class);
+
+        new ZitadelAuthZenDecider($this->auth(), self::PDP)->evaluate([$this->question('a'), $this->question('b')]);
+    }
+
+    public function testLimitsTheNumberOfQuestionsAndRequiresHttps(): void
+    {
+        try {
+            new ZitadelAuthZenDecider($this->auth(), self::PDP, maxEvaluations: 1)->evaluate([$this->question('a'), $this->question('b')]);
+            self::fail('Accepted too many questions.');
+        } catch (ZitadelConfigInvalidException) {
+            $this->addToAssertionCount(1);
+        }
+        $this->expectException(ZitadelConfigInvalidException::class);
+
+        new ZitadelAuthZenDecider($this->auth(), 'http://pdp.example.com');
+    }
+
+    /** @return iterable<string, array{array<string, mixed>}> */
+    public static function refusedEvaluationsProvider(): iterable
+    {
+        yield 'fails on the answer {"evaluations":[]}' => [['evaluations' => []]];
+    }
+
+    /** @param array<string, mixed> $answer */
+    #[DataProvider('refusedEvaluationsProvider')]
+    public function testFailsOnTheAnswer(array $answer): void
+    {
+        $this->issuer->answer(self::ALL, $answer);
+        $this->expectException(ZitadelServerRefusedException::class);
+
+        new ZitadelAuthZenDecider($this->auth(), self::PDP)->evaluate([$this->question('a'), $this->question('b')]);
+    }
+
+    public function testTakesAShortAnswerThatEndsWithANoOnlyForMcpCalls(): void
+    {
+        $this->issuer->answer(self::ALL, ['evaluations' => [['decision' => false]]]);
+        $decider = new ZitadelAuthZenDecider($this->auth(), self::PDP);
+
+        $two = $decider->evaluate([$this->question('a'), $this->question('b')]);
+
+        self::assertSame([false, false], array_column($two, 'allowed'));
+        self::assertStringContainsString('"deny_on_first_deny"', (string) array_last($this->issuer->requests)?->getBody());
+    }
+
+    public function testAsksForEveryAnswerOfADecision(): void
+    {
+        $this->issuer->answer(self::ALL, ['evaluations' => [['decision' => true], ['decision' => false]]]);
+        $decider = new ZitadelAuthZenDecider($this->auth(), self::PDP);
+        $question = $this->asked();
+
+        self::assertSame([true, false], array_column($decider->decide([$question, $question]), 'allowed'));
+        self::assertStringContainsString('"execute_all"', (string) array_last($this->issuer->requests)?->getBody());
+    }
+
+    public function testRefusesAShortAnswerToADecision(): void
+    {
+        $this->issuer->answer(self::ALL, ['evaluations' => [['decision' => false]]]);
+        $question = $this->asked();
+        $this->expectException(ZitadelServerRefusedException::class);
+
+        new ZitadelAuthZenDecider($this->auth(), self::PDP)->decide([$question, $question]);
+    }
+
+    public function testFailsWithoutADecisionPoint(): void
+    {
+        $this->expectException(ZitadelAuthException::class);
+
+        new ZitadelAuthZenDecider($this->auth())->evaluate([$this->question('a')]);
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function discoveryProvider(): iterable
+    {
+        yield 'finds the endpoints of https://a.example' => ['', self::PDP];
+        yield 'finds the endpoints of /tenant1' => ['/tenant1', self::PDP . '/tenant1'];
+        yield 'finds the endpoints of /tenant1/' => ['/tenant1/', self::PDP . '/tenant1/'];
+    }
+
+    #[DataProvider('discoveryProvider')]
+    public function testFindsTheEndpointsOf(string $path, string $named): void
+    {
+        $this->discoverable($path, $named);
+        $this->issuer->answer(self::ONE, ['decision' => true]);
+
+        self::assertTrue(new ZitadelAuthZenDecider($this->auth())->evaluate([$this->question('1')])[0]->allowed);
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function refusedMetadataProvider(): iterable
+    {
+        yield 'refuses the metadata of another host' => ['https://other.example.com'];
+    }
+
+    #[DataProvider('refusedMetadataProvider')]
+    public function testRefusesTheMetadata(string $named): void
+    {
+        $this->discoverable('', $named);
+        $this->expectException(ZitadelConfigInvalidException::class);
+
+        new ZitadelAuthZenDecider($this->auth())->evaluate([$this->question('1')]);
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function refusedEndpointProvider(): iterable
+    {
+        yield 'refuses the endpoint http://localhost:x@evil.example.com' => ['http://localhost:x@evil.example.com'];
+        yield 'refuses the endpoint https://a@pdp.example' => ['https://a@pdp.example'];
+    }
+
+    #[DataProvider('refusedEndpointProvider')]
+    public function testRefusesTheEndpoint(string $address): void
+    {
+        $this->expectException(ZitadelConfigInvalidException::class);
+
+        new ZitadelAuthZenDecider($this->auth(), $address);
+    }
+
+    public function testRefusesAnOverHttpDecisionPoint(): void
+    {
+        $this->discoverable('', self::PDP, 'http://issuer.example.com' . self::ONE);
+        $this->expectException(ZitadelConfigInvalidException::class);
+
+        new ZitadelAuthZenDecider($this->auth())->evaluate([$this->question('1')]);
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function tooLongProvider(): iterable
+    {
+        yield 'refuses an answer that is more after the answer' => ['more after the answer'];
+        yield 'refuses an answer that is too large' => ['too large'];
+        yield 'refuses an answer that is cut off' => ['cut off'];
+    }
+
+    #[DataProvider('tooLongProvider')]
     public function testAnAnswerThatIsTooLongIsNoAnswer(string $name): void
     {
         $body = match ($name) {
@@ -267,7 +281,7 @@ final class AuthzenTest extends AuthTestCase
             public function __construct(private ZitadelFakeIssuer $issuer, private string $body) {}
 
             #[\Override]
-            public function sendRequest(\Psr\Http\Message\RequestInterface $request): \Psr\Http\Message\ResponseInterface
+            public function sendRequest(RequestInterface $request): ResponseInterface
             {
                 return str_starts_with($request->getUri()->getPath(), '/access/')
                     ? new \Nyholm\Psr7\Response(200, [], $this->body)
@@ -276,35 +290,22 @@ final class AuthzenTest extends AuthTestCase
         };
         $auth = new \Zitadel\Auth\ZitadelAuth(
             $this->config(),
-            \Zitadel\Auth\Port\ZitadelHttpClient::from($client, $this->factory),
+            ZitadelHttpClient::from($client, $this->factory),
             $this->cache,
-            new \Zitadel\Auth\ZitadelAuthOptions(clock: $this->clock),
+            new ZitadelAuthOptions(clock: $this->clock),
         );
         $this->assertNoAnswer(new ZitadelAuthZenDecider($auth, self::PDP), [$this->question('a')], $name);
     }
 
-    /** @return iterable<string, array{string}> */
-    public static function tooLong(): iterable
-    {
-        yield 'more after the answer' => ['more after the answer'];
-        yield 'too large' => ['too large'];
-        yield 'cut off' => ['cut off'];
-    }
-
-    #[TestWith(['answers'], 'every answer')]
-    #[TestWith(['semantics'], 'it asks to execute all')]
-    public function testEvaluateAllAsksForEveryAnswer(string $claim): void
+    public function testAsksForEveryAnswer(): void
     {
         $this->issuer->answer(self::ALL, ['evaluations' => [['decision' => true], ['decision' => false]]]);
         $decider = new ZitadelAuthZenDecider($this->auth(), self::PDP);
 
         $answers = $decider->evaluateAll([$this->question('a'), $this->question('b')]);
 
-        if ($claim === 'answers') {
-            self::assertSame([true, false], array_column($answers, 'allowed'));
-        } else {
-            self::assertStringContainsString('"execute_all"', (string) array_last($this->issuer->requests)?->getBody());
-        }
+        self::assertSame([true, false], array_column($answers, 'allowed'));
+        self::assertStringContainsString('"execute_all"', (string) array_last($this->issuer->requests)?->getBody());
     }
 
     /** @param list<ZitadelEvaluation> $questions */
@@ -350,7 +351,7 @@ final class AuthzenTest extends AuthTestCase
         return new ZitadelEvaluation(new ZitadelEntity('identity', 'ada'), 'read', new ZitadelEntity('doc', $id));
     }
 
-    public function testABoundTokenGoesWithAProof(): void
+    public function testSendsTheDPoPSchemeAndAProof(): void
     {
         $server = new DpopServer(static fn(RequestInterface $request): ResponseInterface => str_ends_with($request->getUri()->getPath(), '/token')
             ? DpopServer::json(['access_token' => 'at', 'token_type' => 'DPoP'])

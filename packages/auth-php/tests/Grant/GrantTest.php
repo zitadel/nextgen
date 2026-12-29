@@ -94,21 +94,15 @@ final class GrantTest extends AuthTestCase
     ];
 
     /** @param \Closure(self): void $case */
-    #[DataProvider('sendCases')]
+    #[DataProvider('sendProvider')]
     public function testSend(\Closure $case): void
     {
         $case($this);
     }
 
     /** @return iterable<string, array{\Closure(self): void}> */
-    public static function sendCases(): iterable
+    public static function sendProvider(): iterable
     {
-        yield 'gives the token set' => [static function (self $t): void {
-            $set = $t->sendServiceGrant();
-
-            self::assertSame('at', $set->accessToken->reveal());
-            self::assertCount(2, $set->scopes);
-        }];
         yield 'counts the expiry from now' => [static function (self $t): void {
             self::assertSame($t->clock->now()->getTimestamp() + 60, $t->sendServiceGrant()->expiresAt);
         }];
@@ -124,18 +118,13 @@ final class GrantTest extends AuthTestCase
 
             self::assertSame('Basic ' . base64_encode('app:client-secret'), array_last($t->issuer->requests)?->getHeaderLine('Authorization'));
         }];
-        yield 'posts the grant and the scopes' => [static function (self $t): void {
-            $t->sendServiceGrant();
-
-            self::assertSame(['grant_type' => 'client_credentials', 'scope' => 'a b'], $t->issuer->lastForm());
-        }];
     }
 
     /**
      * @param array<string, string> $body
      * @param class-string<ZitadelAuthException> $expected
      */
-    #[DataProvider('refusals')]
+    #[DataProvider('refusalsProvider')]
     public function testSendRefusals(array $body, int $status, string $expected, ?string $serverError): void
     {
         $this->issuer->answer('/token', $body, $status);
@@ -150,13 +139,13 @@ final class GrantTest extends AuthTestCase
     }
 
     /** @return iterable<string, array{array<string, string>, int, class-string<ZitadelAuthException>, ?string}> */
-    public static function refusals(): iterable
+    public static function refusalsProvider(): iterable
     {
-        yield 'another token type' => [['access_token' => 'at', 'token_type' => 'DPoP'], 200, ZitadelTokenInvalidException::class, null];
-        yield 'no token' => [['token_type' => 'Bearer'], 200, ZitadelTokenInvalidException::class, null];
-        yield 'a refused scope' => [['error' => 'invalid_scope', 'error_description' => 'private detail'], 400, ZitadelServerRefusedException::class, 'invalid_scope'];
-        yield 'a refused credential' => [['error' => 'invalid_client'], 401, ZitadelServerRefusedException::class, 'invalid_client'];
-        yield 'a server that is down' => [[], 500, ZitadelServerUnavailableException::class, null];
+        yield 'maps the answer another token type' => [['access_token' => 'at', 'token_type' => 'DPoP'], 200, ZitadelTokenInvalidException::class, null];
+        yield 'maps the answer no token' => [['token_type' => 'Bearer'], 200, ZitadelTokenInvalidException::class, null];
+        yield 'maps the answer a refused scope' => [['error' => 'invalid_scope', 'error_description' => 'private detail'], 400, ZitadelServerRefusedException::class, 'invalid_scope'];
+        yield 'maps the answer a refused credential' => [['error' => 'invalid_client'], 401, ZitadelServerRefusedException::class, 'invalid_client'];
+        yield 'maps the answer a server that is down' => [[], 500, ZitadelServerUnavailableException::class, null];
     }
 
     public function testRevoke(): void
@@ -175,16 +164,16 @@ final class GrantTest extends AuthTestCase
     }
 
     /** @param \Closure(self): void $case */
-    #[DataProvider('renewOnceForParallelCallersCases')]
+    #[DataProvider('renewOnceForParallelCallersProvider')]
     public function testRenewOnceForParallelCallers(\Closure $case): void
     {
         $case($this);
     }
 
     /** @return iterable<string, array{\Closure(self): void}> */
-    public static function renewOnceForParallelCallersCases(): iterable
+    public static function renewOnceForParallelCallersProvider(): iterable
     {
-        yield 'asks once and gives every caller the same token' => [static function (self $t): void {
+        yield 'renews once for parallel calls and keeps the result for late ones' => [static function (self $t): void {
             $t->issuer->answer('/token', ['access_token' => 'new', 'refresh_token' => 'next', 'token_type' => 'Bearer']);
             $renewer = $t->renewer();
             $sets = [];
@@ -195,7 +184,7 @@ final class GrantTest extends AuthTestCase
             self::assertSame(['next'], array_values(array_unique(array_map(static fn(ZitadelTokenSet $s): ?string => $s->refreshToken?->reveal(), $sets))));
             self::assertCount(1, $t->tokenRequests());
         }];
-        yield 'writes the cache entry that every library reads' => [static function (self $t): void {
+        yield 'has the form and the key that all libraries share' => [static function (self $t): void {
             $t->issuer->answer('/token', ['access_token' => 'new', 'refresh_token' => 'next', 'token_type' => 'Bearer', 'expires_in' => 60]);
             $t->renewer()->renew(new ZitadelRefreshGrant(new ZitadelRefreshToken('old')));
 
@@ -243,22 +232,22 @@ final class GrantTest extends AuthTestCase
     }
 
     /** @param \Closure(self): void $case */
-    #[DataProvider('renewRefusedCases')]
+    #[DataProvider('renewRefusedProvider')]
     public function testRenewRefused(\Closure $case): void
     {
         $case($this);
     }
 
     /** @return iterable<string, array{\Closure(self): void}> */
-    public static function renewRefusedCases(): iterable
+    public static function renewRefusedProvider(): iterable
     {
-        yield 'invalid grant' => [static function (self $t): void {
+        yield 'treats invalid_grant as a refused renewal' => [static function (self $t): void {
             $t->refusesTheRenewal('invalid_grant');
         }];
-        yield 'invalid request' => [static function (self $t): void {
+        yield 'treats invalid_request as a refused renewal' => [static function (self $t): void {
             $t->refusesTheRenewal('invalid_request');
         }];
-        yield 'a server that is down is no refusal' => [static function (self $t): void {
+        yield 'is unavailable, not refused, when the server is down' => [static function (self $t): void {
             $t->issuer->answer('/token', [], 503);
             $t->expectException(ZitadelServerUnavailableException::class);
             $t->renewer()->renew(new ZitadelRefreshGrant(new ZitadelRefreshToken('old')));
@@ -277,7 +266,7 @@ final class GrantTest extends AuthTestCase
     }
 
     /** @return iterable<string, array{string}> */
-    public static function refusedRenewals(): iterable
+    public static function refusedRenewalsProvider(): iterable
     {
         yield 'invalid grant' => ['invalid_grant'];
         yield 'invalid request' => ['invalid_request'];
@@ -324,17 +313,13 @@ final class GrantTest extends AuthTestCase
                 new ZitadelRefreshGrant(new ZitadelRefreshToken('r'), [new ZitadelScope('a')])->parameters(),
             );
         }];
-        yield 'of an assertion' => [static function (self $t): void {
+        yield 'signs the subject and the audience into the assertion' => [static function (self $t): void {
             $fields = new ZitadelAssertionGrant($t->issuer->signer, new ZitadelUserId('u'), $t->issuer->issuer, $t->clock)->parameters();
             self::assertSame('urn:ietf:params:oauth:grant-type:jwt-bearer', $fields['grant_type'] ?? null);
             $claims = ZitadelJwt::parse(is_string($fields['assertion'] ?? null) ? $fields['assertion'] : '')->claims;
             self::assertSame('u', $claims->string('iss'));
             self::assertSame('u', $claims->string('sub'));
             self::assertSame($t->issuer->issuer->value, $claims->string('aud'));
-        }];
-        yield 'a token set is read back' => [static function (self $t): void {
-            $set = ['access_token' => 'a', 'expires_at' => 5, 'refresh_token' => 'r', 'id_token' => 'i', 'scopes' => ['s']];
-            self::assertSame($set, ZitadelTokenSet::fromArray($set)?->toArray());
         }];
         yield 'an empty token set is none' => [static function (self $t): void {
             self::assertNull(ZitadelTokenSet::fromArray([]));
@@ -424,7 +409,7 @@ final class GrantTest extends AuthTestCase
         ));
     }
 
-    public function testADPoPTokenRequest(): void
+    public function testSendsAProofTakesTheNonceAndKeepsItAlsoWithAnotherCredential(): void
     {
         $server = new DpopServer(static function (RequestInterface $request): ResponseInterface {
             $proof = DpopServer::proof($request);
@@ -446,7 +431,7 @@ final class GrantTest extends AuthTestCase
         self::assertCount(4, $server->requests);
     }
 
-    public function testADPoPClientNeverTakesABearerToken(): void
+    public function testRefusesABearerAnswer(): void
     {
         $server = new DpopServer(static fn(): ResponseInterface => DpopServer::json(['access_token' => 'at', 'token_type' => 'Bearer']));
         try {
@@ -589,5 +574,26 @@ final class GrantTest extends AuthTestCase
             ['issuer.example.com'],
             new ZitadelDPoPSender(DpopKeys::es256(), $this->clock),
         );
+    }
+
+    public function testReturnsATokenSetWithItsExpiry(): void
+    {
+        $set = $this->sendServiceGrant();
+
+        self::assertSame('at', $set->accessToken->reveal());
+        self::assertCount(2, $set->scopes);
+    }
+
+    public function testSendsTheClientIdTheGrantAndTheScopes(): void
+    {
+        $this->sendServiceGrant();
+
+        self::assertSame(['grant_type' => 'client_credentials', 'scope' => 'a b'], $this->issuer->lastForm());
+    }
+
+    public function testRoundTripTheSealedForm(): void
+    {
+        $set = ['access_token' => 'a', 'expires_at' => 5, 'refresh_token' => 'r', 'id_token' => 'i', 'scopes' => ['s']];
+        self::assertSame($set, ZitadelTokenSet::fromArray($set)?->toArray());
     }
 }

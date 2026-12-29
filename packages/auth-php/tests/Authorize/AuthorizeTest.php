@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Zitadel\Auth\Tests\Authorize;
 
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Random\CryptoSafeEngine;
 use Random\Engine\Secure;
@@ -40,231 +39,217 @@ final class AuthorizeTest extends TestCase
         ],
     ];
 
-    public function testPkceVectorOfRfc7636(): void
+    public function testGivesTheChallengeOfTheRfc(): void
     {
         $request = self::pkce('dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk');
 
+        self::assertSame('dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk', $request->verifier);
         self::assertSame('E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM', $request->parameters['code_challenge'] ?? null);
     }
 
-    /** @param \Closure(self): void $case */
-    #[DataProvider('stateCases')]
-    public function testStateStep(\Closure $case): void
+    public function testAddsANewStateAndNonceWithoutChangingTheRequest(): void
     {
-        $case($this);
+        $input = new ZitadelAuthorizeRequest();
+        $request = new ZitadelStateStep(new Secure())->prepare($input);
+
+        self::assertNotEmpty($request->state);
+        self::assertNotEmpty($request->nonce);
+        self::assertNotSame($request->state, $request->nonce);
+        self::assertSame([], $input->parameters);
     }
 
-    /** @return iterable<string, array{\Closure(self): void}> */
-    public static function stateCases(): iterable
+    public function testAcceptsTheStateOfTheAttempt(): void
     {
-        yield 'a state' => [static function (self $t): void {
-            $step = new ZitadelStateStep(new Secure());
-            $request = $step->prepare(new ZitadelAuthorizeRequest());
-            self::assertNotEmpty($request->state);
-        }];
-        yield 'a nonce' => [static function (self $t): void {
-            $step = new ZitadelStateStep(new Secure());
-            $request = $step->prepare(new ZitadelAuthorizeRequest());
-            self::assertNotEmpty($request->nonce);
-        }];
-        yield 'the nonce is not the state' => [static function (self $t): void {
-            $step = new ZitadelStateStep(new Secure());
-            $request = $step->prepare(new ZitadelAuthorizeRequest());
-            self::assertNotSame($request->state, $request->nonce);
-        }];
-        yield 'prepare does not change the request' => [static function (self $t): void {
-            $request = new ZitadelAuthorizeRequest();
-            new ZitadelStateStep(new Secure())->prepare($request);
-            self::assertSame([], $request->parameters);
-        }];
-        yield 'accepts its state' => [static function (self $t): void {
-            $step = new ZitadelStateStep(new Secure());
-            $request = $step->prepare(new ZitadelAuthorizeRequest());
-            $good = new ZitadelAuthorizeAnswer(['state' => $request->state], (string) $request->state, new ZitadelIssuer('https://a.test'));
-            self::assertSame($good, $step->accept($good));
-        }];
-        yield 'refuses another state' => [static function (self $t): void {
-            $step = new ZitadelStateStep(new Secure());
-            $request = $step->prepare(new ZitadelAuthorizeRequest());
-            $t->expectException(ZitadelCallbackInvalidException::class);
-            $step->accept(new ZitadelAuthorizeAnswer(['state' => 'other'], (string) $request->state, new ZitadelIssuer('https://a.test')));
-        }];
-        yield 'refuses an empty state' => [static function (self $t): void {
-            $step = new ZitadelStateStep(new Secure());
-            $request = $step->prepare(new ZitadelAuthorizeRequest());
-            $t->expectException(ZitadelCallbackInvalidException::class);
-            $step->accept(new ZitadelAuthorizeAnswer(['state' => ''], (string) $request->state, new ZitadelIssuer('https://a.test')));
-        }];
-        yield 'a parameter of the answer' => [static function (self $t): void {
-            self::assertSame('b', new ZitadelAuthorizeAnswer(['a' => 'b'], 's', new ZitadelIssuer('https://a.test'))->parameter('a'));
-        }];
-        yield 'a list is no parameter' => [static function (self $t): void {
-            self::assertNull(new ZitadelAuthorizeAnswer(['l' => ['x']], 's', new ZitadelIssuer('https://a.test'))->parameter('l'));
-        }];
-        yield 'a broken random source' => [static function (self $t): void {
-            $broken = new class implements CryptoSafeEngine {
-                public function generate(): string
-                {
-                    return '';
-                }
-            };
-            $t->expectException(\Random\BrokenRandomEngineError::class);
-            new ZitadelStateStep($broken)->prepare(new ZitadelAuthorizeRequest());
-        }];
-    }
+        $step = new ZitadelStateStep(new Secure());
+        $request = $step->prepare(new ZitadelAuthorizeRequest());
+        $good = new ZitadelAuthorizeAnswer(['state' => $request->state], (string) $request->state, new ZitadelIssuer('https://a.test'));
 
-    /** @param \Closure(self): void $case */
-    #[DataProvider('pkceCases')]
-    public function testPkceStep(\Closure $case): void
-    {
-        $case($this);
-    }
-
-    /** @return iterable<string, array{\Closure(self): void}> */
-    public static function pkceCases(): iterable
-    {
-        yield 'a verifier of 43 characters' => [static function (self $t): void {
-            $request = new ZitadelPkceStep(new Secure())->prepare(new ZitadelAuthorizeRequest());
-            self::assertSame(43, strlen((string) $request->verifier));
-        }];
-        yield 'the challenge of the verifier' => [static function (self $t): void {
-            $request = new ZitadelPkceStep(new Secure())->prepare(new ZitadelAuthorizeRequest());
-            self::assertSame(self::hash((string) $request->verifier), $request->parameters['code_challenge'] ?? null);
-        }];
-        yield 'the method S256' => [static function (self $t): void {
-            $request = new ZitadelPkceStep(new Secure())->prepare(new ZitadelAuthorizeRequest());
-            self::assertSame('S256', $request->parameters['code_challenge_method'] ?? null);
-        }];
-        yield 'the verifier is never sent' => [static function (self $t): void {
-            $request = new ZitadelPkceStep(new Secure())->prepare(new ZitadelAuthorizeRequest());
-            self::assertStringNotContainsString((string) $request->verifier, http_build_query($request->parameters));
-        }];
-        yield 'refuses an answer without the verifier' => [static function (self $t): void {
-            $t->expectException(ZitadelCallbackInvalidException::class);
-            new ZitadelPkceStep(new Secure())->accept(new ZitadelAuthorizeAnswer([], 's', new ZitadelIssuer('https://a.test')));
-        }];
+        self::assertSame($good, $step->accept($good));
     }
 
     /** @param array<string, string> $parameters */
-    #[TestWith([['iss' => 'https://a.test'], true, true], 'equal')]
-    #[TestWith([[], false, true], 'absent, optional')]
-    #[TestWith([[], true, false], 'absent, required')]
-    #[TestWith([['iss' => 'https://evil.test'], false, false], 'other')]
-    public function testIssuerStep(array $parameters, bool $required, bool $ok): void
+    #[DataProvider('refusedStateAnswersProvider')]
+    public function testRefusesTheAnswer(array $parameters): void
     {
-        $answer = new ZitadelAuthorizeAnswer($parameters, 's', new ZitadelIssuer('https://a.test'), $required);
-        if (!$ok) {
-            $this->expectException(ZitadelIssuerMismatchException::class);
+        $step = new ZitadelStateStep(new Secure());
+        $request = $step->prepare(new ZitadelAuthorizeRequest());
+        $this->expectException(ZitadelCallbackInvalidException::class);
+
+        $step->accept(new ZitadelAuthorizeAnswer($parameters, (string) $request->state, new ZitadelIssuer('https://a.test')));
+    }
+
+    /** @return iterable<string, array{array<string, string>}> */
+    public static function refusedStateAnswersProvider(): iterable
+    {
+        yield 'refuses the answer ' => [[]];
+        yield 'refuses the answer state=x' => [['state' => 'x']];
+        yield 'refuses an empty state' => [['state' => '']];
+    }
+
+    public function testFailsWithoutRandomBytes(): void
+    {
+        $broken = new class implements CryptoSafeEngine {
+            public function generate(): string
+            {
+                return '';
+            }
+        };
+        $this->expectException(\Random\BrokenRandomEngineError::class);
+
+        new ZitadelStateStep($broken)->prepare(new ZitadelAuthorizeRequest());
+    }
+
+    public function testAddsOneResourceAsAString(): void
+    {
+        $one = new ZitadelResourceStep(new ZitadelResourceUrl('https://api.test'))->prepare(new ZitadelAuthorizeRequest());
+
+        self::assertSame(['resource' => 'https://api.test'], $one->parameters);
+    }
+
+    public function testWithParameterDoesNotChangeTheRequest(): void
+    {
+        $empty = new ZitadelAuthorizeRequest();
+        (void) $empty->withParameter('a', 'b');
+
+        self::assertSame([], $empty->parameters);
+    }
+
+    public function testAChangedRequestHoldsTheValues(): void
+    {
+        $full = new ZitadelAuthorizeRequest()->withParameter('a', 'b')->withState('s')->withNonce('n')->withVerifier('v');
+
+        self::assertSame([['a' => 'b'], 's', 'n', 'v'], [$full->parameters, $full->state, $full->nonce, $full->verifier]);
+    }
+
+    public function testAVerifierOf43Characters(): void
+    {
+        $request = new ZitadelPkceStep(new Secure())->prepare(new ZitadelAuthorizeRequest());
+
+        self::assertSame(43, strlen((string) $request->verifier));
+    }
+
+    public function testParameterOfTheAnswer(): void
+    {
+        self::assertSame('b', new ZitadelAuthorizeAnswer(['a' => 'b'], 's', new ZitadelIssuer('https://a.test'))->parameter('a'));
+        self::assertNull(new ZitadelAuthorizeAnswer(['l' => ['x']], 's', new ZitadelIssuer('https://a.test'))->parameter('l'));
+    }
+
+    public function testSendsTheS256ChallengeAndNeverTheVerifier(): void
+    {
+        $request = new ZitadelPkceStep(new Secure())->prepare(new ZitadelAuthorizeRequest());
+
+        self::assertSame('S256', $request->parameters['code_challenge_method'] ?? null);
+        self::assertSame(self::hash((string) $request->verifier), $request->parameters['code_challenge'] ?? null);
+        self::assertStringNotContainsString((string) $request->verifier, http_build_query($request->parameters));
+    }
+
+    public function testRefusesAnAnswerWithoutAVerifier(): void
+    {
+        $this->expectException(ZitadelCallbackInvalidException::class);
+
+        new ZitadelPkceStep(new Secure())->accept(new ZitadelAuthorizeAnswer([], 's', new ZitadelIssuer('https://a.test')));
+    }
+
+    public function testAcceptsTheRightIssuerOrNoneIfNotAnnounced(): void
+    {
+        $step = new ZitadelIssuerStep();
+        $announced = new ZitadelAuthorizeAnswer(['iss' => 'https://a.test'], 's', new ZitadelIssuer('https://a.test'));
+        $silent = new ZitadelAuthorizeAnswer([], 's', new ZitadelIssuer('https://a.test'));
+
+        self::assertSame($announced, $step->accept($announced));
+        self::assertSame($silent, $step->accept($silent));
+    }
+
+    public function testRefusesAnotherOrAMissingAnnouncedIssuer(): void
+    {
+        $step = new ZitadelIssuerStep();
+        $cases = [
+            [new ZitadelAuthorizeAnswer(['iss' => 'https://evil.test'], 's', new ZitadelIssuer('https://a.test'), false)],
+            [new ZitadelAuthorizeAnswer([], 's', new ZitadelIssuer('https://a.test'), true)],
+        ];
+        foreach ($cases as [$answer]) {
+            try {
+                $step->accept($answer);
+                self::fail('Accepted the issuer.');
+            } catch (ZitadelIssuerMismatchException) {
+                $this->addToAssertionCount(1);
+            }
         }
-
-        self::assertSame($answer, new ZitadelIssuerStep()->accept($answer));
     }
 
-    /** @param \Closure(self): void $case */
-    #[DataProvider('stepCases')]
-    public function testResourceAndAssuranceSteps(\Closure $case): void
+    public function testAddTheirParameters(): void
     {
-        $case($this);
+        $two = new ZitadelResourceStep(new ZitadelResourceUrl('https://a.test'), new ZitadelResourceUrl('https://b.test'))->prepare(new ZitadelAuthorizeRequest());
+        $strong = new ZitadelAssuranceStep(new ZitadelAssurance(mfa: true, maxAge: new \DateInterval('PT1H')), ['mfa'])->prepare(new ZitadelAuthorizeRequest());
+
+        self::assertSame(['resource' => ['https://a.test', 'https://b.test']], $two->parameters);
+        self::assertSame(['acr_values' => 'mfa', 'max_age' => '3600'], $strong->parameters);
     }
 
-    /** @return iterable<string, array{\Closure(self): void}> */
-    public static function stepCases(): iterable
+    public function testRefusesAMaximumAgeOf0(): void
     {
-        yield 'two resources' => [static function (self $t): void {
-            $two = new ZitadelResourceStep(new ZitadelResourceUrl('https://a.test'), new ZitadelResourceUrl('https://b.test'))->prepare(new ZitadelAuthorizeRequest());
-            self::assertSame(['resource' => ['https://a.test', 'https://b.test']], $two->parameters);
-        }];
-        yield 'one resource' => [static function (self $t): void {
-            $one = new ZitadelResourceStep(new ZitadelResourceUrl('https://api.test'))->prepare(new ZitadelAuthorizeRequest());
-            self::assertSame(['resource' => 'https://api.test'], $one->parameters);
-        }];
-        yield 'an assurance' => [static function (self $t): void {
-            $strong = new ZitadelAssuranceStep(new ZitadelAssurance(mfa: true, maxAge: new \DateInterval('PT1H')), ['mfa'])->prepare(new ZitadelAuthorizeRequest());
-            self::assertSame(['acr_values' => 'mfa', 'max_age' => '3600'], $strong->parameters);
-        }];
-        yield 'a request is not changed' => [static function (self $t): void {
-            $empty = new ZitadelAuthorizeRequest();
-            (void) $empty->withParameter('a', 'b');
-            self::assertSame([], $empty->parameters);
-        }];
-        yield 'a changed request holds the values' => [static function (self $t): void {
-            $full = new ZitadelAuthorizeRequest()->withParameter('a', 'b')->withState('s')->withNonce('n')->withVerifier('v');
-            self::assertSame([['a' => 'b'], 's', 'n', 'v'], [$full->parameters, $full->state, $full->nonce, $full->verifier]);
-        }];
+        $this->expectException(ZitadelConfigInvalidException::class);
+
+        new ZitadelAssurance(maxAge: new \DateInterval('PT0S'));
     }
 
-    /** @param \Closure(self): void $case */
-    #[DataProvider('assuranceCases')]
-    public function testAssuranceMet(\Closure $case): void
+    /** @return iterable<string, array{ZitadelAssurance, array<string, mixed>, bool}> */
+    public static function assuranceMetProvider(): iterable
     {
-        $case($this);
+        yield '{mfa: true} with {amr: [mfa]} gives true' => [new ZitadelAssurance(mfa: true), ['amr' => ['mfa']], true];
+        yield '{mfa: true} with {acr: mfa} gives true' => [new ZitadelAssurance(mfa: true), ['acr' => 'mfa'], true];
+        yield '{mfa: true} with {amr: [pwd]} gives false' => [new ZitadelAssurance(mfa: true), ['amr' => ['pwd']], false];
+        yield '{acr: [gold]} with {acr: gold} gives true' => [new ZitadelAssurance(acr: ['gold']), ['acr' => 'gold'], true];
+        yield '{acr: [gold]} with {} gives false' => [new ZitadelAssurance(acr: ['gold']), [], false];
+        yield '{maxAgeSeconds: 60} with {authTime: 9950} gives true' => [new ZitadelAssurance(maxAge: new \DateInterval('PT60S')), ['authTime' => 9_950], true];
+        yield '{maxAgeSeconds: 10} with {authTime: 9950} gives false' => [new ZitadelAssurance(maxAge: new \DateInterval('PT10S')), ['authTime' => 9_950], false];
+        yield '{maxAgeSeconds: 60} with {authTime: 9940} gives true' => [new ZitadelAssurance(maxAge: new \DateInterval('PT60S')), ['authTime' => 9_940], true];
+        yield '{maxAgeSeconds: 60} with {authTime: 9939} gives false' => [new ZitadelAssurance(maxAge: new \DateInterval('PT60S')), ['authTime' => 9_939], false];
+        yield '{maxAgeSeconds: 60} with {authTime: 6400} gives false' => [new ZitadelAssurance(maxAge: new \DateInterval('PT60S')), ['authTime' => 6_400], false];
+        yield '{acr: [x]} with {acr: y} gives false' => [new ZitadelAssurance(acr: ['x']), ['acr' => 'y'], false];
+        yield '{maxAgeSeconds: 10} with {} gives false' => [new ZitadelAssurance(maxAge: new \DateInterval('PT10S')), [], false];
     }
 
-    /** @return iterable<string, array{\Closure(self): void}> */
-    public static function assuranceCases(): iterable
+    /** @param array<string, mixed> $login */
+    #[DataProvider('assuranceMetProvider')]
+    public function testAssuranceMet(ZitadelAssurance $assurance, array $login, bool $expected): void
     {
-        yield 'the acr value' => [static function (self $t): void {
-            $minute = new ZitadelAssurance(mfa: true, maxAge: new \DateInterval('PT60S'));
-            self::assertTrue($minute->isMet('mfa', [], 10_000, 10_000, ['mfa'], 0));
-        }];
-        yield 'the amr value' => [static function (self $t): void {
-            $minute = new ZitadelAssurance(mfa: true, maxAge: new \DateInterval('PT60S'));
-            self::assertTrue($minute->isMet(null, ['mfa'], 10_000, 10_000, ['mfa'], 0));
-        }];
-        yield 'at the maximum age' => [static function (self $t): void {
-            $minute = new ZitadelAssurance(mfa: true, maxAge: new \DateInterval('PT60S'));
-            self::assertTrue($minute->isMet('mfa', [], 9_940, 10_000, ['mfa'], 0));
-        }];
-        yield 'past the maximum age' => [static function (self $t): void {
-            $minute = new ZitadelAssurance(mfa: true, maxAge: new \DateInterval('PT60S'));
-            self::assertFalse($minute->isMet('mfa', [], 9_939, 10_000, ['mfa'], 0));
-        }];
-        yield 'a password only' => [static function (self $t): void {
-            $minute = new ZitadelAssurance(mfa: true, maxAge: new \DateInterval('PT60S'));
-            self::assertFalse($minute->isMet('pwd', ['pwd'], 10_000, 10_000, ['mfa'], 0));
-        }];
-        yield 'an hour old' => [static function (self $t): void {
-            $minute = new ZitadelAssurance(mfa: true, maxAge: new \DateInterval('PT60S'));
-            self::assertFalse($minute->isMet('mfa', [], 6_400, 10_000, ['mfa'], 0));
-        }];
-        yield 'no login time' => [static function (self $t): void {
-            $minute = new ZitadelAssurance(mfa: true, maxAge: new \DateInterval('PT60S'));
-            self::assertFalse($minute->isMet('mfa', [], null, 10_000, ['mfa'], 0));
-        }];
-        yield 'another acr' => [static function (self $t): void {
-            self::assertFalse(new ZitadelAssurance(acr: ['x'])->isMet('y', [], 10_000, 10_000, ['mfa'], 0));
-        }];
-        yield 'a zero age is refused' => [static function (self $t): void {
-            $t->expectException(ZitadelConfigInvalidException::class);
-            new ZitadelAssurance(maxAge: new \DateInterval('PT0S'));
-        }];
+        $acr = is_string($login['acr'] ?? null) ? $login['acr'] : null;
+        $amr = is_array($login['amr'] ?? null) ? $login['amr'] : [];
+        $authTime = is_int($login['authTime'] ?? null) ? $login['authTime'] : null;
+
+        self::assertSame($expected, $assurance->isMet($acr, $amr, $authTime, 10_000, ['mfa'], 0));
     }
 
-    /** @param \Closure(self): void $case */
-    #[DataProvider('jsonCases')]
-    public function testAssuranceHasOneJsonForm(\Closure $case): void
+    public function testAnEmptyOneIsEmptyJson(): void
     {
-        $case($this);
+        self::assertSame('{}', json_encode(new ZitadelAssurance()));
     }
 
-    /** @return iterable<string, array{\Closure(self): void}> */
-    public static function jsonCases(): iterable
+    public function testWritesTheSharedNames(): void
     {
-        yield 'written' => [static function (self $t): void {
-            $json = json_encode(new ZitadelAssurance(true, new \DateInterval('PT300S'), ['a']), JSON_THROW_ON_ERROR);
-            self::assertSame('{"mfa":true,"maxAgeSeconds":300,"acrValues":["a"]}', $json);
-        }];
-        yield 'read back' => [static function (self $t): void {
-            $json = json_encode(new ZitadelAssurance(true, new \DateInterval('PT300S'), ['a']), JSON_THROW_ON_ERROR);
-            $back = ZitadelAssurance::fromArray(json_decode($json, true));
-            self::assertSame([true, 300, ['a']], [$back?->mfa, $back?->maxAgeSeconds, $back?->acr]);
-        }];
-        yield 'an empty one' => [static function (self $t): void {
-            self::assertSame('{}', json_encode(new ZitadelAssurance()));
-        }];
+        $json = json_encode(new ZitadelAssurance(true, new \DateInterval('PT300S'), ['a']), JSON_THROW_ON_ERROR);
+
+        self::assertSame('{"mfa":true,"maxAgeSeconds":300,"acrValues":["a"]}', $json);
     }
 
-    #[DataProvider('pkceVectors')]
+    public function testReadsWhatItWrote(): void
+    {
+        $json = json_encode(new ZitadelAssurance(true, new \DateInterval('PT300S'), ['a']), JSON_THROW_ON_ERROR);
+        $back = ZitadelAssurance::fromArray(json_decode($json, true));
+
+        self::assertSame([true, 300, ['a']], [$back?->mfa, $back?->maxAgeSeconds, $back?->acr]);
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function pkceVectorsProvider(): iterable
+    {
+        yield 'gives the challenge of dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk' => ['dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk', 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM'];
+        yield 'gives the challenge of aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' => ['aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'ZtNPunH49FD35FWYhT5Tv8I7vRKQJ8uxMaL0_9eHjNA'];
+        yield 'gives the challenge of 0123456789-._~ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefgh' => ['0123456789-._~ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefgh', 'i_caBufRJjOkDKFmp-Kjis2bTbI-Qv4ZqkKLiIwoPp8'];
+    }
+
+    #[DataProvider('pkceVectorsProvider')]
     public function testPkceVectors(string $verifier, string $challenge): void
     {
         $bytes = base64_decode(strtr($verifier, '-_', '+/'), true);
@@ -277,14 +262,6 @@ final class AuthorizeTest extends TestCase
         $request = self::pkce($verifier);
 
         self::assertSame([$verifier, $challenge], [$request->verifier, $request->parameters['code_challenge'] ?? null]);
-    }
-
-    /** @return iterable<string, array{string, string}> */
-    public static function pkceVectors(): iterable
-    {
-        foreach (self::PKCE as $index => $case) {
-            yield (string) $index => [$case['verifier'], $case['challenge']];
-        }
     }
 
     private static function hash(string $verifier): string
